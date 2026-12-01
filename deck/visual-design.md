@@ -27,7 +27,7 @@ How to lay out a screen with the [tokens](./?c=%2Ftokens.md). [Principles](./?c=
 - **The tag follows structure, the size follows hierarchy.** A settings view's `<h1>` is `text-lg` or `text-xl`, not a browser-default 32px. App section titles are `text-md` strong, or an `text-xs` uppercase eyebrow in `fg-muted` with `tracking-caps`. Big type is for content: the flashcard prompt, the book title on the player stage.
 - **Actions follow hierarchy, not meaning.** One `.x3-primary` per view, then `.x3-secondary`, then `.x3-quiet`. Red only inside its own confirmation (see [Principles](./?c=%2Fprinciples.md)).
 
-### Labels are a last resort
+### Let values speak; label only when context can't
 
 A `Label: value` list gives every field the same weight. For data on display (not form inputs):
 
