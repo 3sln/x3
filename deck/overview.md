@@ -1,0 +1,51 @@
+---
+title: Overview
+summary: "What @3sln/ui is, what it will contain, and how to read these docs."
+tags: [core, composition, overview]
+slug: overview
+---
+
+# Overview
+
+`@3sln/ui` is the shared design system for 3sln apps. It has five parts:
+
+1. **Design-system docs** (these cards): principles, mobile and desktop guidance, tokens, conventions. They are the source of truth for every decided rule.
+2. **An install factory**: `install(document)` registers properties, layers, fonts, the icon sprite and the custom elements, and returns a *package* of constructed stylesheets to adopt anywhere, shadow roots included. No CSS files are shipped. See [Install and styling](./?c=%2Finstall.md).
+3. **Custom elements and utilities**: every component is a custom element, built on native HTML first. The core baseline is deliberately light: icon, tooltip and popover (with placement), menu and context menu, dialog and confirm, toolbar, keys and layers, motion.
+4. **A theme generator**, `@3sln/ui/theme`: pure and DOM-free, it derives a contrast-checked token set from two seed colours. See [Theming](./?c=%2Ftheming.md).
+5. **Compositions** (later): larger components built on core, such as the command registry, palette and search, keymap editor, nook navigation frame, toasts and the media and audiobook player.
+
+## Core and compositions
+
+The docs are organised around one split.
+
+- **Core** is the design system and its baseline primitives: principles, tokens, theming, install, conventions, icons, motion, accessibility, and the small set of primitives everything else needs (tooltip and popover, menu, dialog). It is kept light and changes rarely. Core cards are tagged `core`.
+- **Compositions** are big components that build on core without being part of it: nook, command palette, search, keymap editor, toasts, the media and audiobook player. They arrive as their own cards, tagged `composition`, and depend on core, never the reverse. Toasts are treated as a composition, not a core primitive.
+
+The exact boundary is still being finalised (see [Open decisions](./?c=%2Fopen-decisions.md)). Only core is documented so far.
+
+## Status
+
+Concept phase. The rules in these cards are decided, but the runtime is not built yet: there is no published package and no component demos. Components arrive with their own card and demo each (see [Contributing](./?c=%2Fcontributing.md)). Anything still undecided is listed in [Open decisions](./?c=%2Fopen-decisions.md).
+
+## How to read these docs
+
+Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run dev` at the repo root) for search, theming and, later, live demos.
+
+| Card | Read it for |
+|---|---|
+| [Principles](./?c=%2Fprinciples.md) | What the UI should feel like, and the disclosure ladder |
+| [Mobile vs desktop](./?c=%2Fmobile-desktop.md) | Which signal decides which behaviour |
+| [Tokens](./?c=%2Ftokens.md) | The `--x3-*` vocabulary |
+| [Theming](./?c=%2Ftheming.md) | Themes, per-app sheets, the generator |
+| [Install and styling](./?c=%2Finstall.md) | `install()`, sheets, layers, shadow roots, SSR |
+| [Conventions](./?c=%2Fconventions.md) | Prefixes, classes vs attributes, events, gestures |
+| [Icons](./?c=%2Ficons.md) | `<x3ui-icon>`, sets, shards, pins |
+| [Motion](./?c=%2Fmotion.md) | `ui.motion` and `@keyframes x3-*` |
+| [Accessibility and contrast](./?c=%2Faccessibility.md) | Contrast floors, focus, keyboard |
+| [Contributing](./?c=%2Fcontributing.md) | Adding a component |
+| [Open decisions](./?c=%2Fopen-decisions.md) | What is still undecided |
+
+## Not in scope
+
+No `x3ui-button` or `x3ui-input` wrappers (use native elements and a role class), no layout system or utility classes, tables, router, form or validation library, date picker, rich-text editor, carousel, charts, icon font, CSS-in-JS runtime, theme-editor UI, floating action button or nav-rail element (a nav rail is a recipe: the same `<nav>` plus a media query).

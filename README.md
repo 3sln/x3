@@ -2,4 +2,6 @@
 
 Shared design system, styling runtime and custom elements for 3sln apps.
 
-Status: concept phase. See `concepts/`.
+The documentation lives in the deck cards under [`deck/`](deck/). Read them as Markdown on GitHub (start with [`deck/overview.md`](deck/overview.md)), or run `bun install && bun run dev` for the deck site with search and demos.
+
+Status: concept phase. The runtime is not built yet.

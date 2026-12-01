@@ -1,0 +1,104 @@
+---
+title: Install and styling
+summary: "install(document) returns a styling package; sheets, cascade layers, shadow-root rules and SSR."
+tags: [core, install, css]
+slug: install
+---
+
+# Install and styling
+
+`@3sln/ui` ships no CSS files. It ships a factory: `install(document)` registers the top-level things through JS and returns a **package** of constructed stylesheets and services.
+
+```js
+import {install} from '@3sln/ui';
+
+const ui = install(document, {
+  fonts: [],        // [{family, src, descriptors}] -> FontFace, added to document.fonts
+  elements: true,   // false: register no custom elements (sheets only)
+  tooltips: true,   // the derived tooltip controller
+  norm: true,       // false: do not adopt the normalise sheet (script-tag embeds)
+  nonce: undefined, // CSP nonce for the <style data-x3ui-order> it inserts
+});
+```
+
+There are no theme options: a theme is the app's own sheet ([Theming](./?c=%2Ftheming.md)).
+
+## The package
+
+| Member | What it is |
+|---|---|
+| `ui.css` | Constructed sheets: `{norm, base, anim, icon, popover, menu, tooltip, toast, toolbar}`. The token sheet is adopted internally and not exposed |
+| `` ui.sheet`...` `` | Tagged template building an app sheet in **this document's realm** |
+| `ui.motion` | Named keyframes, timing and playback ([Motion](./?c=%2Fmotion.md)) |
+| `ui.icons` | Icon registry ([Icons](./?c=%2Ficons.md)) |
+| `ui.layers` | Open-overlay stack: `depth, top, all, modal, topModal, blocking, contains(node), push(el, {modal, passive, container}), remove`, plus a `change` event |
+| `ui.keys` | Key binding registry |
+| `ui.place(el, anchorOrPoint, opts)` | Viewport-aware placement, returns the side used |
+| `ui.dialog(dialogEl, {presentation})` | Enhances a native `<dialog>`; `show()` resolves with its return value |
+| `ui.confirm(...)`, `ui.contextMenu(...)` | Helpers (`contextMenu` returns a disposer and supports delegation with `for: '.row'`) |
+| `ui.color(token, el?)` | A token resolved to a concrete colour for canvas or WebGL |
+| `ui.env()`, `ui.breakpoints` | `{touch, hover, compact, expanded, reducedMotion}`; `{compact: 640, expanded: 1024}` |
+
+`norm` is the Tailwind-preflight-like reset (with Tailwind's default font stacks). `base` styles native elements and the `.x3-*` role classes. `anim` holds the compiled motion keyframes.
+
+## What install does
+
+1. Finds or creates the window-level registry (`window[Symbol.for('@3sln/ui')]`). If this document already has a package, from this copy or another, it is returned (the first call's options win).
+2. Registers the typed properties (`@property`), tolerating duplicates.
+3. Pins the layer order: prepends `<style data-x3ui-order>@layer x3.norm, x3.tokens, x3.base;</style>` to `<head>` unless present.
+4. Builds and adopts `norm`, the token sheet, `base` and `anim` into the document; exposes the rest as `ui.css`.
+5. Adds fonts (document level only: `@font-face` inside shadow roots is ignored by browsers).
+6. Installs the icon sprite once per document, as real `<symbol>`s.
+7. Starts the viewport provider: `--x3-keyboard-inset`, `--x3-vv-height`.
+8. Starts layers, keys, motion and invoker tracking (through `composedPath()`, so invokers inside shadow roots anchor correctly).
+9. Defines the custom elements from **this window's** `HTMLElement`, skipping names already defined.
+10. Starts the tooltip controller (delegated listeners that pierce shadow roots).
+
+Services such as keys, tooltips and the viewport writer are side effects of `install()`.
+
+## One instance per window
+
+`install(doc)` is idempotent per `Document` and keeps **one instance per window**. If an app and a library such as nook each load a copy of `@3sln/ui`, the second delegates to the first: same API, same package, one sprite, one sheet set, one key handler run per keypress. Libraries must still not bundle their own copy; depend on `@3sln/ui` and call `install(document)`.
+
+**Multiple documents (iframes).** A constructed sheet can only be adopted by the document that built it, and element classes must extend the target realm's `HTMLElement`. So call `install(iframe.contentDocument)`; each document gets its own package.
+
+## Cascade layers
+
+All x3 sheets are layered: `x3.norm, x3.tokens, x3.base`. Every sheet opens with the full order statement, and the order is also pinned first in `<head>`. **App CSS always wins**, layered or not, because unlayered CSS beats any layer and app layers declared after x3's come later. No `!important` is needed to override x3.
+
+## Shadow roots: choose sheets explicitly
+
+There is no adopt helper. A shadow root lists the sheets it needs:
+
+```js
+root.adoptedStyleSheets = [ui.css.norm, ui.css.base, viewSheet];
+```
+
+1. **x3 sheets first, app sheets after.** Layer order is per tree scope (the `<head>` pin does not reach into a shadow root), but each x3 sheet carries the full order statement, so any subset orders correctly and your sheet still wins.
+2. **Tokens are never adopted into shadow roots.** Custom properties inherit through shadow boundaries; `color-scheme`, `--x3-density` and `--x3-contrast` do too.
+3. **Add `ui.css.anim` only if the root's CSS names an x3 animation** (`animation: x3-enter ...`), since engines differ on cross-scope `@keyframes` lookup. WAAPI use (`el.animate(ui.motion.enter, ...)`) needs no sheet.
+
+With dodo, `ui.sheet` is the counterpart of dodo's `css`: `reconcileShadow(this, view, [ui.css.base, ui.css.menu, styles])`.
+
+## Hosts position, inner parts paint
+
+For a host element, document rules beat `:host` rules regardless of specificity or layer. A normalise rule like `* { padding: 0 }` would silently zero a component host's padding. So **component hosts carry only positioning; surfaces (background, padding, shadow) live on an inner part** (`part="surface"`). This is an authoring rule for this repo and for nook.
+
+## SSR and no-JS
+
+```js
+import {ssr} from '@3sln/ui/ssr';        // pure strings, no DOM
+import {themeCss} from '@3sln/ui/theme';
+
+`<head>${ssr.head({nonce, schemeKey: 'app:scheme'})}
+   <style nonce="${nonce}">${themeCss({seeds})}</style></head>
+ <button class="x3-primary">${ssr.iconSvg('play')} Listen</button>`
+```
+
+- `ssr.head()` emits the order `<style data-x3ui-order>` first, then `<style data-x3ui>` with the same source strings the constructed sheets are built from (norm, default tokens, base, anim), then an optional pre-paint script that applies a stored `color-scheme` before first paint. Each tag carries the nonce.
+- Whatever the server sent stays. `install()` leaves `<style data-x3ui>` and the theme style in place and adopts only `anim`, so hydration cannot change the cascade or cause a flash.
+- `ssr.iconSvg(key, {sets})` inlines SVG for contexts without a sprite (epub chrome, e-mail, embeds). `ssr.iconPreloads(keys, {sets})` emits `modulepreload` links for the shards a page will hydrate.
+- **Without JS**, native `<dialog>` and `[popover]` open through `popovertarget`/`commandfor` invokers with light dismiss and Escape. They are centred by default; a popover with class `x3-anchored` is anchored to its invoker with CSS anchor positioning where supported (Chromium, Safari 26) and stays centred elsewhere.
+- Embeds that are an iframe can leave `norm` on; script-tag embeds that share a host page use `install(document, {norm: false})`.
+
+Related: [Conventions](./?c=%2Fconventions.md), [Tokens](./?c=%2Ftokens.md).

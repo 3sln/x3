@@ -1,5 +1,7 @@
 # @3sln/ui — design system concept
 
+> Superseded by the deck cards for decided material; kept for history during the concept phase.
+
 Status: **concept for review, revision 2** (2026-12-01): revised after the independent review in `.claude/coord/review/ds-review.md`; §13 answers it item by item. Nothing here is built for real. Every claim that can be tested in a browser is tested in the prototypes next to this file. Every decision has a number (**D1…**) so critics can attack it by reference. Where a decision could reasonably go the other way, it says what would change my mind.
 
 | File | What it proves |

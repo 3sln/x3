@@ -1,0 +1,21 @@
+{
+  "name": "3sln-ui-workspace",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Design system docs, styling runtime and custom elements for 3sln apps.",
+  "author": "Ray Stubbs",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/3sln/ui.git"
+  },
+  "workspaces": [
+    "packages/*",
+    "deck"
+  ],
+  "scripts": {
+    "dev": "bun run --cwd deck dev",
+    "build": "bun run --cwd deck build"
+  }
+}

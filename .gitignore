@@ -2,3 +2,4 @@ node_modules/
 .claude/coord/
 dist/
 .DS_Store
+out/
