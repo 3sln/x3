@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>x3ui install</title>
+<script src="x3ui.proto.js"></script>
+<!-- The theme generator is a separate, DOM-free module (@3sln/ui/theme); the runtime never loads it. -->
+<script src="x3ui-theme.proto.js"></script>
+<style>
+  body{padding-bottom:var(--x3-space-9)}
+  main{max-inline-size:64rem;margin:auto;padding:0 var(--x3-space-5);}
+  header{padding:var(--x3-space-8) 0 var(--x3-space-5);}
+  .eyebrow{font-size:var(--x3-text-xs);letter-spacing:var(--x3-tracking-caps);text-transform:uppercase;color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);}
+  h1{font-size:var(--x3-text-4xl);line-height:var(--x3-leading-tight);letter-spacing:var(--x3-tracking-tight);font-weight:var(--x3-weight-strong);margin:var(--x3-space-2) 0 var(--x3-space-3);}
+  .lede{font-size:var(--x3-text-lg);color:var(--x3-fg-muted);max-inline-size:var(--x3-measure);}
+  section{padding:var(--x3-space-6) 0 var(--x3-space-3);}
+  h2{font-size:var(--x3-text-xl);font-weight:var(--x3-weight-strong);letter-spacing:var(--x3-tracking-tight);margin-bottom:var(--x3-space-2)}
+  .note{color:var(--x3-fg-muted);max-inline-size:var(--x3-measure);margin-bottom:var(--x3-space-4)}
+  pre{background:var(--x3-surface-1);border-radius:var(--x3-radius-card);padding:var(--x3-space-4);overflow:auto;font-size:var(--x3-text-sm);line-height:1.6;color:var(--x3-fg)}
+  pre .c{color:var(--x3-fg-muted)}
+  .checks{display:grid;gap:1px;border-radius:var(--x3-radius-card);overflow:hidden;background:var(--x3-line);box-shadow:0 0 0 1px var(--x3-line)}
+  .checks div{display:grid;grid-template-columns:1.5rem 1fr auto;gap:var(--x3-space-3);align-items:center;padding:var(--x3-space-3) var(--x3-space-4);background:var(--x3-surface-float);font-size:var(--x3-text-sm)}
+  .checks code{color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
+  .ok{--x3-icon-color:var(--x3-success-text)} .bad{--x3-icon-color:var(--x3-danger-text)}
+  .two{display:grid;gap:var(--x3-space-5);grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))}
+  .panel{border-radius:var(--x3-radius-card);background:var(--x3-surface-1);padding:var(--x3-space-4)}
+  .panel h3{font-size:var(--x3-text-sm);font-weight:var(--x3-weight-strong);margin-bottom:var(--x3-space-3);color:var(--x3-fg-muted)}
+  iframe{inline-size:100%;block-size:15rem;border-radius:var(--x3-radius-2);background:var(--x3-bg);box-shadow:0 0 0 1px var(--x3-line)}
+  .icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr));gap:var(--x3-space-1)}
+  .icons button{display:grid;justify-items:center;gap:var(--x3-space-2);padding:var(--x3-space-3) var(--x3-space-1);border-radius:var(--x3-radius-2);font-size:11px;color:var(--x3-fg-muted);--x3-icon-size:1.5rem;--x3-icon-color:var(--x3-fg)}
+  .icons button:hover{background:var(--x3-state-hover)}
+  .tools{display:flex;flex-wrap:wrap;gap:var(--x3-space-4);align-items:center;margin-bottom:var(--x3-space-4);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+  .tools input[type=search]{max-inline-size:16rem}
+  .multi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:var(--x3-space-3)}
+  .multi .panel{display:grid;gap:var(--x3-space-2);justify-items:start}
+  .multi x3ui-icon{--x3-icon-size:2.5rem;--x3-icon-stroke:2px}
+  .multi code{font-size:11px;color:var(--x3-fg-muted);line-height:1.5}
+  .align{display:grid;gap:var(--x3-space-3)}
+  .align p{position:relative;display:flex;gap:var(--x3-space-5);align-items:baseline;flex-wrap:wrap}
+  .align span{background:linear-gradient(transparent calc(100% - 1px),color-mix(in oklch,var(--x3-accent) 50%,transparent) 0)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">@3sln/ui · install factory</div>
+    <h1><code style="font-size:.8em">install(document)</code> → package</h1>
+    <p class="lede">No CSS files. One call registers properties, the icon sprite, the motion registry and the elements, adopts norm + (internal) tokens + base + anim into the document, and exposes <code>ui.css.norm/base/anim/…</code> for shadow roots to pick from.</p>
+  </header>
+
+  <section>
+    <h2>What this page's install did</h2>
+    <p class="note">Each line is checked live against the document, not asserted.</p>
+    <div class="checks" id="checks"></div>
+  </section>
+
+  <section>
+    <h2>The API</h2>
+<pre><span class="c">// app entry (storia, tomo, plume) — light DOM</span>
+const ui = install(document);
+<span class="c">// theming: no SDK. A theme is a sheet the app owns (unlayered, so it beats the x3.tokens defaults)</span>
+document.adoptedStyleSheets.push(ui.sheet`${themeCss(schemesFor('#c8581f'))}`);
+<span class="c">// scheme / density / contrast: plain CSS properties, inherited through shadow roots</span>
+.inspector { --x3-density: -1 }   .player { color-scheme: dark }   :root { --x3-contrast: 1 }
+
+<span class="c">// donki — every view owns a shadow root</span>
+class DeckView extends HTMLElement {
+  constructor() {
+    super();
+    const root = this.attachShadow({mode: 'open'});
+    root.adoptedStyleSheets = [ui.css.norm, ui.css.base, styles]; // x3 sheets first; tokens inherit
+  }
+}
+const styles = ui.sheet`:host{display:block} .card{border-radius:var(--x3-radius-card)}`;
+
+<span class="c">// motion: Web Animations from a JS registry (timing from tokens, reduced motion honoured)</span>
+el.animate(ui.motion.enter, ui.motion.timing('enter'));
+<span class="c">// …or from CSS, same definition: compiled into ui.css.anim as @keyframes x3-enter</span>
+.panel { animation: x3-enter var(--x3-duration-3) var(--x3-ease-enter) backwards }
+withPresence(open$, view, {spawn: ui.motion.spec('enter'), despawn: ui.motion.spec('exit')}); <span class="c">// dodo</span>
+
+<span class="c">// iframe / second document: its own sheets, its own registry, same API</span>
+const frameUi = install(iframe.contentDocument);
+
+<span class="c">// storia Worker (no DOM): pure strings</span>
+html`&lt;style data-x3ui&gt;${ssr.styleText({theme: {bg, accent}})}&lt;/style&gt; ${ssr.iconSvg('play')}`;</pre>
+  </section>
+
+  <section>
+    <h2>Shadow roots and other documents</h2>
+    <p class="note">Left: a donki-style custom element whose shadow root picked <code>[ui.css.norm, ui.css.base, viewSheet]</code> — native buttons and fields get system styling, icons render, tokens inherit. Right: an iframe with a separate <code>install()</code> (its own sheets and <code>customElements</code> registry), and below it an SSR-only page with no JavaScript at all.</p>
+    <div class="two">
+      <div class="panel"><h3>&lt;demo-study-card&gt; · shadow DOM</h3><demo-study-card></demo-study-card></div>
+      <div class="panel" style="display:grid;gap:var(--x3-space-3)">
+        <h3>iframe · install(iframe.contentDocument)</h3><iframe id="frame" title="Installed iframe"></iframe>
+        <h3>iframe · SSR strings only, no JS</h3><iframe id="ssr" title="SSR iframe" sandbox="allow-same-origin"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Icons</h2>
+    <p class="note"><code>&lt;x3ui-icon key="…"&gt;</code> is an inline box sized in <code>em</code> and centred on the cap height, so it sits right in any text. Strokes don't scale (<code>vector-effect</code>), so a 16px and a 24px icon share one line weight. Click an icon to copy its tag.</p>
+    <div class="tools">
+      <input type="search" id="q" placeholder="Filter icons">
+      <label>Size <input type="range" id="size" min="1" max="3" step=".25" value="1.5"></label>
+      <label>Stroke <input type="range" id="stroke" min="1" max="2.5" step=".25" value="1.5"></label>
+      <label><input type="checkbox" id="filled"> Solid state (--x3-icon-fill)</label>
+    </div>
+    <div class="icons" id="icons"></div>
+
+    <h3 style="font-size:var(--x3-text-md);font-weight:var(--x3-weight-strong);margin:var(--x3-space-6) 0 var(--x3-space-3)">Icon sets: a chain in CSS, per-key fallthrough, pins</h3>
+    <p class="note">Keys are semantic. <code>--x3-icons</code> names a chain of sets (inherited, scopeable); each key resolves through it, then Lucide (the default, always last), then the error glyph. Row 1 follows the switch; row 2 is a subtree with <code>--x3-icons: storia-brand, material</code> — a partial brand set overriding 3 keys. Captions show which set drew each icon. The last two are <em>pins</em> (<code>&lt;set&gt;:&lt;vendor-name&gt;</code>): exact glyphs that ignore the chain.</p>
+    <div class="row" id="setSwitch" style="display:flex;gap:var(--x3-space-2);flex-wrap:wrap;margin-bottom:var(--x3-space-3)">
+      <button data-variant="primary" data-chain="">lucide (default)</button><button data-variant="secondary" data-chain="material">material</button><button data-variant="secondary" data-chain="storia-brand, material">storia-brand, material</button>
+    </div>
+    <div class="setrows">
+      <div class="setrow" id="row1"></div>
+      <div class="setrow" id="row2" style="--x3-icons: storia-brand, material"></div>
+    </div>
+    <style>
+      .setrows{display:grid;gap:var(--x3-space-2)}
+      .setrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr));gap:var(--x3-space-1);padding:var(--x3-space-2);border-radius:var(--x3-radius-card);background:var(--x3-surface-1)}
+      .setrow div{display:grid;justify-items:center;gap:4px;padding:var(--x3-space-2) 0;font-size:11px;color:var(--x3-fg-muted);text-align:center;--x3-icon-size:1.75rem;--x3-icon-color-2:var(--x3-accent-graphic)}
+      .setrow div b{font-weight:var(--x3-weight-strong);color:var(--x3-fg)}
+      .setrow div.pin{background:var(--x3-surface-2);border-radius:var(--x3-radius-2)}
+    </style>
+
+    <h3 style="font-size:var(--x3-text-md);font-weight:var(--x3-weight-strong);margin:var(--x3-space-6) 0 var(--x3-space-3)">Lazy shards: pending → loaded, preload, unknown, failed</h3>
+    <p class="note">Core icons ship with the runtime; groups load on demand (one fetch per window, deduped). A <em>slow</em> fake shard (800ms) shows the pending box — same size, empty, <code>:state(pending)</code> after 100ms (tinted here). <code>preload()</code> warms a shard before use. Unknown keys and failed shards render the dashed glyph with <code>:state(error)</code> and fire <code>x3ui-icon-error</code>.</p>
+    <style>.lazy x3ui-icon:state(pending){background:var(--x3-surface-2);border-radius:var(--x3-radius-1)} .lazy x3ui-icon:state(error){--x3-icon-error-color:var(--x3-danger-text)} #lazyReplay x3ui-icon{--x3-icon-size:1.25rem;--x3-icon-stroke:1.5px}</style>
+    <div class="multi lazy" id="lazy">
+      <div class="panel"><x3ui-icon data-k="demo-slow"></x3ui-icon><code>slow shard: pending → loaded</code></div>
+      <div class="panel"><x3ui-icon data-k="demo-warm"></x3ui-icon><code>preload()ed: instant</code></div>
+      <div class="panel"><x3ui-icon data-k="demo-nope"></x3ui-icon><code>unknown key → error</code></div>
+      <div class="panel"><x3ui-icon data-k="demo-broken"></x3ui-icon><code>failed shard → error, retry on reconnect</code></div>
+      <div class="panel" style="align-content:center"><button data-variant="secondary" id="lazyReplay"><x3ui-icon key="refresh"></x3ui-icon>Replay</button></div>
+    </div>
+
+    <h3 style="font-size:var(--x3-text-md);font-weight:var(--x3-weight-strong);margin:var(--x3-space-6) 0 var(--x3-space-3)">Multi-colour via custom properties</h3>
+    <div class="multi">
+      <div class="panel"><x3ui-icon key="bell-dot" style="--x3-icon-color-2:var(--x3-danger-text);--x3-icon-fill-2:var(--x3-danger-text)"></x3ui-icon><code>--x3-icon-color-2<br>--x3-icon-fill-2</code></div>
+      <div class="panel"><x3ui-icon key="cloud-download" style="--x3-icon-color:var(--x3-fg-muted);--x3-icon-color-2:var(--x3-accent-text)"></x3ui-icon><code>muted cloud,<br>accent arrow</code></div>
+      <div class="panel"><x3ui-icon key="success" style="--x3-icon-color:var(--x3-success-text);--x3-icon-color-2:var(--x3-success-text);--x3-icon-fill-2:var(--x3-success-soft)"></x3ui-icon><code>tinted fill + stroke</code></div>
+      <div class="panel"><x3ui-icon key="offline" style="--x3-icon-color-2:var(--x3-danger-text)"></x3ui-icon><code>slash in danger</code></div>
+      <div class="panel"><button data-variant="quiet" aria-label="Favourite" aria-pressed="false" id="fav" style="--x3-icon-size:1.75rem;inline-size:3rem;block-size:3rem"><x3ui-icon key="heart"></x3ui-icon></button><code>aria-pressed=true ⇒<br>--x3-icon-fill:currentColor</code></div>
+      <div class="panel"><x3ui-icon key="record" style="--x3-icon-color-2:var(--x3-danger-text);--x3-icon-fill-2:var(--x3-danger-text);--x3-icon-size:1.75rem"></x3ui-icon><code>record = l2 + fill</code></div>
+    </div>
+
+    <h3 style="font-size:var(--x3-text-md);font-weight:var(--x3-weight-strong);margin:var(--x3-space-6) 0 var(--x3-space-3)">Inline alignment (underline = baseline)</h3>
+    <div class="align">
+      <p style="font-size:var(--x3-text-sm)"><span><x3ui-icon key="clock"></x3ui-icon> 14 min left</span><span><x3ui-icon key="download"></x3ui-icon> Downloaded</span><span><x3ui-icon key="star"></x3ui-icon> 4.8</span></p>
+      <p style="font-size:var(--x3-text-lg)"><span><x3ui-icon key="headphones"></x3ui-icon> Narrated by Tomas Reyes</span><span><x3ui-icon key="book"></x3ui-icon> 12 chapters</span></p>
+      <p style="font-size:var(--x3-text-3xl);font-weight:var(--x3-weight-strong);letter-spacing:var(--x3-tracking-tight)"><span><x3ui-icon key="library"></x3ui-icon> Library</span><span style="font-family:var(--x3-font-serif)"><x3ui-icon key="quote"></x3ui-icon> Serif too</span></p>
+    </div>
+  </section>
+</main>
+
+<script>
+  const X = window.X3UI;
+  const ui = X.install(document);
+  const again = X.install(document);
+  const $ = s => document.querySelector(s);
+
+  // A donki-style element: owns its shadow root, adopts the package.
+  const cardStyles = ui.sheet`
+    :host{display:block}
+    .card{display:grid;gap:var(--x3-space-4);padding:var(--x3-space-5);border-radius:var(--x3-radius-card);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-raised)}
+    .q{font-size:var(--x3-text-2xl);font-weight:var(--x3-weight-strong);text-align:center;padding:var(--x3-space-4) 0}
+    .meta{display:flex;justify-content:space-between;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+    .rate{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--x3-space-2)}
+    .rate button{flex-direction:column;gap:2px;padding-block:var(--x3-space-2)} .rate small{font-weight:400;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}`;
+  customElements.define('demo-study-card', class extends HTMLElement {
+    constructor() {
+      super();
+      const root = this.attachShadow({mode: 'open'});
+      root.adoptedStyleSheets = [ui.css.norm, ui.css.base, cardStyles];
+      root.innerHTML = `<div class="card">
+        <div class="meta"><span><x3ui-icon key="study"></x3ui-icon> Japanese N4</span><span>12 left</span></div>
+        <div class="q">食べる</div>
+        <input placeholder="Type the reading">
+        <div class="rate"><button data-variant="secondary">Again<small>1m</small></button><button data-variant="secondary">Hard<small>6m</small></button><button data-variant="primary">Good<small>1d</small></button><button data-variant="secondary">Easy<small>4d</small></button></div>
+      </div>`;
+    }
+  });
+
+  // iframe with its own install (multi-document).
+  const frame = $('#frame');
+  frame.srcdoc = `<!doctype html><body style="padding:16px;display:grid;gap:12px;align-content:start"><p>A second document, installed from the parent.</p><div style="display:flex;gap:8px"><button data-variant="primary"><x3ui-icon key="play"></x3ui-icon>Play</button><button data-variant="secondary" aria-label="Share"><x3ui-icon key="share"></x3ui-icon></button></div><p style="font-size:14px;color:var(--x3-fg-muted)" id="r"></p></body>`;
+  let frameUi;
+  frame.addEventListener('load', () => {
+    const d = frame.contentDocument;
+    frameUi = X.install(d);
+    d.adoptedStyleSheets = [...d.adoptedStyleSheets, frameUi.sheet`${X3Theme.themeCss(X3Theme.schemesFor('#2f6fd6'))}`];
+    d.getElementById('r').textContent = `Own sheets: ${frameUi.css.base !== ui.css.base}. Own registry: ${frame.contentWindow.customElements !== customElements}. Accent: #2f6fd6.`;
+    runChecks();
+  });
+
+  // SSR iframe: sandboxed, scripts disabled. Only strings from X3UI.ssr.
+  $('#ssr').srcdoc = `<!doctype html><html><head>${X.ssr.head()}<style>${X3Theme.themeCss({bg: '#14161f', accent: '#e8b04a'})}</style></head>
+    <body style="padding:16px;display:grid;gap:12px;align-content:start">
+      <p style="font-weight:600">${X.ssr.iconSvg('book')} Server-rendered (storia Worker), JavaScript disabled</p>
+      <p style="color:var(--x3-fg-muted);font-size:14px">x3 from <code>ssr.head()</code>; publisher theme is a plain <code>&lt;style&gt;\${themeCss(seeds)}&lt;/style&gt;</code>; icons from <code>ssr.iconSvg()</code>.</p>
+      <div style="display:flex;gap:8px"><button data-variant="primary">${X.ssr.iconSvg('play')} Listen</button><a data-variant="secondary" href="#">${X.ssr.iconSvg('download')} Get the app</a></div>
+    </body></html>`;
+
+  // Icon gallery
+  const grid = $('#icons');
+  function drawIcons() {
+    const q = $('#q').value.trim().toLowerCase();
+    grid.replaceChildren(...X.iconNames.filter(n => n.includes(q)).map(n => {
+      const b = document.createElement('button');
+      b.innerHTML = `<x3ui-icon key="${n}"></x3ui-icon>${n}`;
+      b.onclick = () => { navigator.clipboard?.writeText(`<x3ui-icon key="${n}"></x3ui-icon>`).catch(() => {}); ui.toast(`Copied <x3ui-icon key="${n}">`); };
+      return b;
+    }));
+  }
+  $('#q').addEventListener('input', drawIcons);
+  $('#size').addEventListener('input', e => grid.style.setProperty('--x3-icon-size', e.target.value + 'rem'));
+  $('#stroke').addEventListener('input', e => grid.style.setProperty('--x3-icon-stroke', e.target.value + 'px'));
+  $('#filled').addEventListener('change', e => grid.style.setProperty('--x3-icon-fill', e.target.checked ? 'currentColor' : 'none'));
+  $('#fav').onclick = e => { const b = e.currentTarget; b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); };
+  drawIcons();
+
+  // Async probes (run once): a second library copy, a native-form dialog, layers depth.
+  const extra = {};
+  const probes = (async () => {
+    const s = document.createElement('script'); s.src = 'x3ui.proto.js'; document.head.append(s);
+    await new Promise(r => { s.onload = r; s.onerror = r; });
+    extra.single = window.X3UI === X && X.install(document) === ui && document.querySelectorAll('svg[data-x3ui-sprite]').length === 1;
+    const d = document.createElement('x3ui-dialog');
+    d.innerHTML = '<form method="dialog"><button value="yes" id="fy">Yes</button></form>';
+    document.body.append(d);
+    const p = d.show();
+    extra.depthOpen = ui.layers.depth; extra.modal = ui.layers.modal;
+    d.querySelector('#fy').click();
+    extra.formValue = await p; extra.depthClosed = ui.layers.depth; d.remove();
+    await iconProbes();
+    await setProbes();
+    // Motion: registry + token timing + reduced-motion stripping + custom definitions.
+    const t = ui.motion.timing('enter'), probe = document.createElement('div'); document.body.append(probe);
+    const anim = probe.animate(ui.motion.enter, t); await anim.finished; probe.remove();
+    document.documentElement.style.setProperty('--x3-motion-scale', '0');
+    const reducedFrames = ui.motion.keyframes('enter'), sheetReduced = ui.motion.keyframes('sheet-up');
+    document.documentElement.style.removeProperty('--x3-motion-scale');
+    X.defineMotion('nudge', [{translate: '0 0'}, {translate: '4px 0'}, {translate: '0 0'}], {duration: '--x3-duration-1'});
+    extra.motion = t.duration === 220 && /cubic-bezier/.test(t.easing) && anim.playState === 'finished'
+      && !reducedFrames.some(f => 'translate' in f || 'scale' in f) && sheetReduced.every(f => 'opacity' in f) && ui.motion.timing('nudge').duration === 80 && Array.isArray(ui.motion.nudge);
+    extra.motionNote = `${t.duration}ms ${t.easing}; reduced → opacity only; defineMotion('nudge') → ${ui.motion.timing('nudge').duration}ms`;
+    // One source, two outputs: a define()d motion runs from CSS inside a shadow root (via the
+    // shared ui.css.anim, updated live) and from JS via el.animate.
+    const host = document.createElement('div'); document.body.append(host);
+    const sr = host.attachShadow({mode: 'open'});
+    sr.adoptedStyleSheets = [ui.css.anim, ui.sheet`.w{animation:x3-wiggle var(--x3-duration-4) var(--x3-ease-standard) infinite}`];
+    sr.innerHTML = '<div class="w">w</div>';
+    const w = sr.querySelector('.w');
+    const before = w.getAnimations().filter(a => a.animationName === 'x3-wiggle').length;
+    X.defineMotion('wiggle', [{translate: '0 0'}, {translate: '3px 0'}, {translate: '0 0'}], {duration: '--x3-duration-2'});
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const cssAnim = w.getAnimations().find(a => a.animationName === 'x3-wiggle');
+    const jsAnim = w.animate(ui.motion.wiggle, ui.motion.timing('wiggle'));
+    extra.cssMotion = before === 0 && !!cssAnim && cssAnim.effect.getKeyframes().length === 3 && jsAnim.effect.getKeyframes().length === 3
+      && [...ui.css.anim.cssRules].some(r => r.name === 'x3-wiggle');
+    host.remove();
+    // Scheme / density / contrast as plain CSS properties, at shadow depth.
+    const outer = document.createElement('div'); outer.style.colorScheme = 'dark'; document.body.append(outer);
+    const sh1 = outer.attachShadow({mode: 'open'}); sh1.adoptedStyleSheets = [ui.css.norm, ui.css.base];
+    sh1.innerHTML = '<div id="a" style="background:var(--x3-bg)"><div id="h2"></div></div>';
+    const sh2 = sh1.getElementById('h2').attachShadow({mode: 'open'}); sh2.adoptedStyleSheets = [ui.css.norm, ui.css.base];
+    sh2.innerHTML = '<div id="b" style="color-scheme:light;background:var(--x3-bg)"><button data-variant="secondary" id="d0">x</button><div style="--x3-density:-1"><button data-variant="secondary" id="dm">x</button></div></div>';
+    const bgOf = el => getComputedStyle(el).backgroundColor, L = c => parseFloat(c.match(/oklch\(([\d.]+)/)?.[1] ?? 'NaN');
+    const pageBg = getComputedStyle(document.documentElement).backgroundColor;
+    const darkAtDepth1 = L(bgOf(sh1.getElementById('a'))), lightAtDepth2 = L(bgOf(sh2.getElementById('b')));
+    const h0 = parseFloat(getComputedStyle(sh2.getElementById('d0')).minBlockSize), hm = parseFloat(getComputedStyle(sh2.getElementById('dm')).minBlockSize);
+    const mutedBefore = ui.color('--x3-fg-muted'); document.documentElement.style.setProperty('--x3-contrast', '1');
+    const mutedMore = ui.color('--x3-fg-muted'); document.documentElement.style.removeProperty('--x3-contrast'); outer.remove();
+    extra.props = darkAtDepth1 < 0.3 && lightAtDepth2 > 0.9 && h0 === 40 && hm === 32 && mutedBefore !== mutedMore;
+    extra.propsNote = `color-scheme:dark → bg L ${darkAtDepth1}; nested color-scheme:light (2 shadow roots deep) → ${lightAtDepth2}; button ${h0}px → ${hm}px with --x3-density:-1; --x3-contrast:1 changes fg-muted`;
+    // Theming without an SDK: a scoped sheet from the pure themeCss() beats the x3.tokens defaults.
+    const card = document.createElement('div'); card.dataset.pub = 'probe'; document.body.append(card);
+    const themeSheet = ui.sheet`${X3Theme.themeCss({bg: '#14161f', accent: '#e8b04a'}, '[data-pub="probe"]')}`;
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, themeSheet];
+    const scoped = ui.color('--x3-bg', card), page = ui.color('--x3-bg');
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== themeSheet); card.remove();
+    extra.themeSheet = scoped !== page && !('setTheme' in ui) && !('tokens' in ui.css) && typeof X3Theme.themeCss === 'function' && !('deriveTheme' in X) && !('themeCss' in X);
+    extra.themeNote = `card --x3-bg ${scoped} vs page ${page}`;
+    runChecks();
+  })();
+  // ---- Icon sets demo. Material is OPTIONAL: registered explicitly (real: import '@3sln/ui/icons/material').
+  X.registerMaterialRounded('material');
+  extra.materialLazy = ui.icons.sets.material.shards.semantic.status === 'idle' && ui.icons.sets.material.catalogue > 0;
+  // A partial brand set: only 3 semantic keys (+ a test key), its own drawings, lazily loaded.
+  const BRAND = {
+    play: {nodes: [['circle', {cx: '12', cy: '12', r: '9.5'}], ['path', {d: 'M10.2 8.6v6.8l5.3-3.4z'}]], layers: {1: 'accent solid'}},
+    bookmark: {nodes: [['path', {d: 'M6.5 3.5h11v17l-5.5-3.6-5.5 3.6z'}], ['path', {d: 'M9.5 8h5'}]], layers: {1: 'accent'}},
+    star: {nodes: [['path', {d: 'M12 3.2l2.5 5.4 5.9.7-4.4 4 1.2 5.9L12 16.3l-5.2 2.9 1.2-5.9-4.4-4 5.9-.7z'}], ['circle', {cx: '12', cy: '11.8', r: '1.6'}]], layers: {1: 'accent solid'}},
+    'demo-top': {nodes: [['rect', {x: '6', y: '6', width: '12', height: '12'}]]},
+  };
+  ui.icons.registerSet('storia-brand', {metrics: {viewBox: '0 0 24 24', paint: 'stroke', strokeScale: 1.1},
+    shards: {all: {keys: Object.keys(BRAND), load: () => new Promise(r => setTimeout(() => r(BRAND), 120))}}});
+  const SET_KEYS = ['play', 'bookmark', 'star', 'close', 'check', 'warning', 'bell', 'heart', 'search'];
+  const PINS = ['material:notifications', 'lucide:audio-waveform'];
+  const cell = (k, pin) => `<div class="${pin ? 'pin' : ''}"><x3ui-icon key="${k}"></x3ui-icon><b>${k}</b><span class="by">…</span></div>`;
+  for (const id of ['row1', 'row2']) $('#' + id).innerHTML = SET_KEYS.map(k => cell(k)).join('') + (id === 'row1' ? PINS.map(k => cell(k, true)).join('') : '');
+  const captions = () => document.querySelectorAll('.setrow x3ui-icon').forEach(el => { el.parentElement.querySelector('.by').textContent = el.iconSet ? `by ${el.iconSet}` : '…'; });
+  setInterval(captions, 200);
+  $('#setSwitch').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $('#setSwitch').querySelectorAll('button').forEach(x => x.dataset.variant = x === b ? 'primary' : 'secondary');
+    b.dataset.chain ? $('#row1').style.setProperty('--x3-icons', b.dataset.chain) : $('#row1').style.removeProperty('--x3-icons');
+    ui.icons.refresh($('#row1')); // no CSS change event: re-resolve explicitly
+  });
+  async function setProbes() {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const box = document.createElement('div'); document.body.append(box);
+    const mk = (k, parent = box) => { const el = document.createElement('x3ui-icon'); el.setAttribute('key', k); parent.append(el); return el; };
+    const scoped = document.createElement('div'); scoped.style.setProperty('--x3-icons', 'storia-brand, material'); box.append(scoped);
+    const [p, c, h] = ['play', 'close', 'heart'].map(k => mk(k, scoped));
+    await wait(450);
+    const fall = p.iconSet === 'storia-brand' && c.iconSet === 'material' && h.iconSet === 'lucide';
+    const svgOf = el => el.shadowRoot.querySelector('svg');
+    const metrics = svgOf(c).getAttribute('viewBox') === '0 -960 960 960' && svgOf(c).dataset.paint === 'fill' && svgOf(h).getAttribute('viewBox') === '0 0 24 24';
+    const layers = !!svgOf(p).querySelector('.accent') && !svgOf(c).querySelector('.accent');
+    // switch the chain: nothing changes until refresh(); then it does
+    scoped.style.setProperty('--x3-icons', 'lucide'); await wait(60);
+    const stale = c.iconSet === 'material';
+    ui.icons.refresh(scoped); await wait(80);
+    extra.sets = fall && metrics && layers && stale && c.iconSet === 'lucide' && p.iconSet === 'lucide';
+    extra.setsNote = `play→brand, close→material, heart→lucide; switch + refresh() → all lucide`;
+    // defineIcon sits above every set
+    X.defineIcon('demo-top', [['circle', {cx: '12', cy: '12', r: '4'}]]);
+    scoped.style.setProperty('--x3-icons', 'storia-brand'); const top = mk('demo-top', scoped); await wait(250);
+    extra.overrideTop = top.iconSet === 'override';
+    // pins: exact glyphs, ignore the chain; unknown pin / unregistered set -> error
+    const errs = []; box.addEventListener('x3ui-icon-error', e => errs.push(e.detail));
+    const pin = mk('material:notifications', scoped), themed = mk('bell', scoped), bad = mk('material:nope'), noset = mk('nosuchset:thing');
+    await wait(200);
+    const pinOk = pin.iconSet === 'material' && svgOf(pin).getAttribute('viewBox') === '0 -960 960 960' && themed.iconSet === 'lucide';
+    scoped.style.setProperty('--x3-icons', 'material'); ui.icons.refresh(scoped); await wait(200);
+    extra.pins = pinOk && pin.iconSet === 'material' && themed.iconSet === 'material' && errs.some(e => e.key === 'material:nope' && e.reason === 'unknown') && errs.some(e => e.key === 'nosuchset:thing' && e.reason === 'unknown-set');
+    extra.pinsNote = `material:notifications stays Material under a lucide chain; its semantic sibling "bell" follows the chain; bad pins → error`;
+    // SSR: explicit chain
+    extra.ssr = X.ssr.iconSvg('close', {sets: ['material']}).includes('0 -960 960 960') && X.ssr.iconSvg('heart', {sets: ['material']}).includes('0 0 24 24')
+      && X.ssr.iconSvg('material:notifications').includes('0 -960 960 960') && X3Theme.themeCss(X3Theme.DEFAULT_SEEDS.light, '.x', {icons: ['storia-brand', 'material']}).includes('--x3-icons:storia-brand, material');
+    // cost: 500 icons resolved in one batched frame
+    const many = document.createElement('div'); many.style.setProperty('--x3-icons', 'storia-brand, material'); box.append(many);
+    many.innerHTML = Array.from({length: 500}, (_, i) => `<x3ui-icon key="${['play', 'close', 'heart', 'check', 'search'][i % 5]}"></x3ui-icon>`).join('');
+    await wait(100);
+    const st = ui.icons.stats.last;
+    extra.perf = st.count >= 500 && [...many.children].every(el => el.shadowRoot.querySelector('svg').childElementCount > 0);
+    extra.perfNote = `${st.count} icons resolved in one flush: ${st.ms}ms (getComputedStyle reads batched, then renders)`;
+    box.remove();
+  }
+
+  // ---- Lazy icon demo: fake shards (setTimeout-backed, since file:// can't dynamic-import reliably)
+  const fakeCalls = {};
+  let brokenOnline = false;
+  const fake = (id, names, ms, fail) => ui.icons.registerShard(id, {names: Object.keys(names), load: () => new Promise((res, rej) => {
+    fakeCalls[id] = (fakeCalls[id] || 0) + 1;
+    setTimeout(() => (fail && fail() ? rej(new Error('network')) : res(Object.fromEntries(Object.entries(names).map(([n, src]) => [n, X3UIIconData(src)])))), ms);
+  })});
+  // Borrow real glyph data from the always-loaded core so the fake shards look real.
+  const X3UIIconData = src => [...document.querySelector(`svg[data-x3ui-sprite] #x3-i-${src}`).children].map(el => [el.tagName, Object.fromEntries([...el.attributes].filter(a => a.name !== 'class').map(a => [a.name, a.value]))]);
+  fake('demo-slow', {'demo-slow': 'search'}, 800);
+  fake('demo-warm', {'demo-warm': 'check'}, 300);
+  fake('demo-quick', {'demo-quick': 'add'}, 30);
+  fake('demo-broken', {'demo-broken': 'info'}, 150, () => !brokenOnline);
+  fake('demo-def', {'demo-def': 'close', 'demo-def-2': 'menu'}, 50);
+  const lazyKeys = () => document.querySelectorAll('#lazy x3ui-icon[data-k]').forEach(el => el.setAttribute('key', el.dataset.k));
+  ui.icons.preload('demo-warm').then(lazyKeys);
+  $('#lazyReplay').onclick = () => location.reload();
+  const st = (el, n) => { try { return el.matches(`:state(${n})`); } catch { try { return el.matches(`:--${n}`); } catch { return false; } } };
+  async function iconProbes() {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const box = document.createElement('div'); document.body.append(box);
+    const errors = []; box.addEventListener('x3ui-icon-error', e => errors.push(e.detail));
+    const mk = k => { const el = document.createElement('x3ui-icon'); el.setAttribute('key', k); box.append(el); return el; };
+    // pending -> loaded, no layout shift, dedupe (2 icons + preload = 1 fetch)
+    const before = fakeCalls['demo-slow'] || 0;
+    const a = mk('demo-slow'), b = mk('demo-slow'); ui.icons.preload(['demo-slow']);
+    const r0 = a.getBoundingClientRect();
+    let pendingSeen = false; const tp = performance.now();
+    while (performance.now() - tp < 700 && !pendingSeen) { pendingSeen = st(a, 'pending') && a.shadowRoot.querySelector('svg').childElementCount === 0; await wait(20); }
+    await wait(900);
+    const r1 = a.getBoundingClientRect();
+    extra.lazyLoaded = pendingSeen && !st(a, 'pending') && a.shadowRoot.querySelector('svg').childElementCount > 0 && r0.width === r1.width && r0.height === r1.height
+      && (fakeCalls['demo-slow'] || 0) - before <= 1 && b.shadowRoot.querySelector('svg').childElementCount > 0;
+    // fast shard: the pending state never appears (no flicker)
+    const q = mk('demo-quick'); let flicker = false; const t0 = performance.now();
+    while (performance.now() - t0 < 160) { if (st(q, 'pending')) flicker = true; await wait(10); }
+    extra.noFlicker = !flicker && q.shadowRoot.querySelector('svg').childElementCount > 0;
+    // preload -> synchronous ready
+    const pre = await ui.icons.preload('demo-warm');
+    const w = mk('demo-warm'); await frame();
+    extra.preload = pre.failed.length === 0 && ui.icons.status('demo-warm') === 'ready' && w.shadowRoot.querySelector('svg').childElementCount > 0 && !st(w, 'pending');
+    // unknown -> error state + event + single warning
+    const u = mk('nope-not-an-icon'); await frame();
+    extra.unknown = ui.icons.status('nope-not-an-icon') === 'unknown' && st(u, 'error') && errors.some(e => e.key === 'nope-not-an-icon' && e.reason === 'unknown');
+    // failed shard -> error; retry succeeds on reconnect
+    const f = mk('demo-broken'); await wait(250);
+    const failedOk = st(f, 'error') && errors.some(e => e.key === 'demo-broken' && e.reason === 'load') && ui.icons.status('demo-broken') === 'error';
+    brokenOnline = true; f.remove(); box.append(f); await wait(250);
+    extra.failRetry = failedOk && !st(f, 'error') && f.shadowRoot.querySelector('svg').childElementCount > 0;
+    // defineIcon wins over a shard that arrives later
+    X.defineIcon('demo-def', [['circle', {cx: '12', cy: '12', r: '3'}]]);
+    await ui.icons.preload('demo-def-2');
+    const dd = mk('demo-def'); await frame();
+    extra.defineWins = dd.shadowRoot.querySelector('svg circle')?.getAttribute('r') === '3' && ui.icons.status('demo-def-2') === 'ready';
+    box.remove();
+  }
+
+  function runChecks() {
+    const layersOk = [...document.adoptedStyleSheets].some(s => [...s.cssRules].some(r => r.constructor.name === 'CSSLayerBlockRule'));
+    const probe = document.createElement('div'); document.body.append(probe);
+    probe.style.setProperty('--x3-roundness', 'nonsense');
+    const registered = getComputedStyle(probe).getPropertyValue('--x3-roundness').trim() === '1'; probe.remove();
+    const card = $('demo-study-card').shadowRoot;
+    const btnBg = getComputedStyle(card.querySelector('button[data-variant=primary]')).backgroundColor;
+    const icon = $('x3ui-icon');
+    const rows = [
+      [registered, '@property registered', '--x3-roundness rejects "nonsense", falls back to 1'],
+      [document.adoptedStyleSheets.length === 4 && !('tokens' in ui.css), 'Document adopted 4 sheets', 'norm · tokens (internal, not exposed) · base · anim (compiled from ui.motion)'],
+      [layersOk, 'Sheets are layered', '@layer x3.norm, x3.tokens, x3.base — app CSS wins'],
+      [again === ui, 'Idempotent', 'install(document) twice returns the same package'],
+      [!!document.querySelector('svg[data-x3ui-sprite]') && document.querySelectorAll('svg[data-x3ui-sprite] symbol').length >= 16, 'Icon sprite mounted (core + loaded shards)', `${X.iconNames.length} known names; core always present, group shards (${Object.keys(ui.icons.shards).join(', ')}) load on demand`],
+      [['x3ui-icon', 'x3ui-menu', 'x3ui-popover', 'x3ui-dialog', 'x3ui-toolbar', 'x3ui-tooltip', 'x3ui-toasts'].every(n => customElements.get(n)), 'Elements defined', 'icon · popover · menu · tooltip · toasts · dialog · toolbar'],
+      [icon.shadowRoot.querySelector('svg').childElementCount > 0, '<x3ui-icon> renders in its own shadow root', 'paths cloned from the sprite; no cross-root <use>'],
+      [card.adoptedStyleSheets.includes(ui.css.base) && btnBg !== 'rgba(0, 0, 0, 0)', 'Shadow root adopted base', `primary button inside shadow: ${btnBg}`],
+      [!!frameUi && frameUi.css.base !== ui.css.base, 'Second document installed', 'iframe got its own constructed sheets and registry'],
+      [['norm', 'base', 'anim', 'icon', 'menu', 'popover', 'toast'].every(k => ui.css[k].cssRules[0]?.cssText.replace(/\s/g, '') === '@layerx3.norm,x3.tokens,x3.base;'), 'Every sheet opens with the full layer order', 'any subset adopted in a shadow root orders correctly (order is per tree scope)'],
+      [extra.materialLazy === true && extra.sets === true, 'Icon sets: chain + per-key fallthrough', extra.setsNote ?? '…'],
+      [extra.overrideTop === true && extra.pins === true, 'defineIcon on top; pins ignore the chain', extra.pinsNote ?? '…'],
+      [extra.ssr === true, 'SSR takes the chain explicitly', 'ssr.iconSvg(key, {sets}) · pins · themeCss(…, {icons}) emits --x3-icons'],
+      [extra.perf === true, 'Resolution cost, 500 icons', extra.perfNote ?? '…'],
+      [extra.lazyLoaded === true, 'Lazy icon: pending → loaded', 'same box (no layout shift), :state(pending) after 100ms, 2 icons + preload = 1 shard fetch'],
+      [extra.noFlicker === true && extra.preload === true, 'Fast shard never flickers; preload() → no pending', 'a 30ms shard never shows :state(pending); a preloaded shard renders on the first resolution frame'],
+      [extra.unknown === true && extra.failRetry === true, 'Unknown → error; failed shard → error, then retry', ':state(error) + x3ui-icon-error {key, reason: unknown|load}; reconnect re-requests the shard'],
+      [extra.defineWins === true, 'defineIcon() wins over shards', 'a synchronous definition is kept when its shard arrives later'],
+      [extra.props === true, 'Scheme, density, contrast = CSS properties', extra.propsNote ?? '…'],
+      [extra.themeSheet === true, 'Theme = a sheet; solver is a separate module', `X3Theme.themeCss(seeds, '[data-pub=probe]') adopted as a sheet; the runtime has no solver: ${extra.themeNote ?? '…'}`],
+      [extra.cssMotion === true, 'defineMotion() → CSS and JS', 'x3-wiggle defined after a shadow root adopted ui.css.anim: runs from its CSS and via el.animate'],
+      [extra.motion === true, 'ui.motion (Web Animations)', `el.animate(ui.motion.enter, ui.motion.timing('enter')): ${extra.motionNote ?? '…'}`],
+      [document.head.firstElementChild?.matches('style[data-x3ui-order]'), 'Layer order pinned first in <head>', '<style data-x3ui-order>@layer x3.norm, x3.tokens, x3.base — layered app CSS ranks above'],
+      [extra.single === true, 'One instance per window', 'a second copy of the script delegates: same API, same package, one sprite'],
+      [extra.formValue === 'yes' && extra.depthOpen === 1 && extra.modal && extra.depthClosed === 0, 'Native dialog + layers', `<form method=dialog> closed it ("${extra.formValue ?? '…'}"); layers.depth ${extra.depthOpen ?? '…'} → ${extra.depthClosed ?? '…'}, modal while open`],
+    ];
+    $('#checks').innerHTML = rows.map(([ok, t, d]) => `<div><x3ui-icon class="${ok ? 'ok' : 'bad'}" key="${ok ? 'check' : 'close'}"></x3ui-icon><span>${t.replace(/</g, '&lt;')}</span><code>${d.replace(/</g, '&lt;')}</code></div>`).join('');
+    document.body.dataset.checks = rows.every(r => r[0]) ? 'pass' : 'fail';
+  }
+  runChecks();
+</script>
+</body>
+</html>

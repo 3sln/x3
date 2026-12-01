@@ -1,0 +1,1183 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nook desktop prototype</title>
+<style>
+/* Stand-ins for @3sln/ui --x3-* semantic tokens (names match concepts/design-system/x3ui.proto.js); the nook declares no colours of its own. */
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --x3-font-ui: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --x3-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --x3-bg: #f5f6f8; --x3-surface-1: #ffffff; --x3-surface-2: #f0f2f5; --x3-surface-3: #e6e9ee;
+  --x3-fg: #18202b; --x3-fg-muted: #4d5868; --x3-fg-subtle: #7d8796;
+  --x3-line: rgb(20 30 45 / .09); --x3-line-strong: rgb(20 30 45 / .17);
+  --x3-accent: #3a64d8; --x3-accent-ink: #fff; --x3-accent-soft: rgb(58 100 216 / .10); --x3-accent-text: #2c50b8;
+  --x3-danger: #c4373a; --x3-success: #23835a; --x3-warning: #a86a00;
+  --x3-elevation-float: 0 1px 2px rgb(15 25 40 / .06), 0 6px 18px rgb(15 25 40 / .08);
+  --x3-elevation-sheet: 0 2px 6px rgb(15 25 40 / .08), 0 24px 60px rgb(15 25 40 / .18);
+  --x3-scrim: rgb(15 22 35 / .18);
+  --x3-radius-float: 10px; --x3-radius-dialog: 14px;
+  --x3-ease-standard: cubic-bezier(.2,.8,.2,1); --x3-duration-2: 150ms;
+  --x3-kbd-bg: #fff; --x3-kbd-line: rgb(20 30 45 / .18);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --x3-bg: #0f141b; --x3-surface-1: #171d26; --x3-surface-2: #1e2531; --x3-surface-3: #27303e;
+  --x3-fg: #eef2f7; --x3-fg-muted: #b6c0ce; --x3-fg-subtle: #7f8a9a;
+  --x3-line: rgb(220 230 245 / .08); --x3-line-strong: rgb(220 230 245 / .16);
+  --x3-accent: #6f95ff; --x3-accent-ink: #0b1220; --x3-accent-soft: rgb(111 149 255 / .14); --x3-accent-text: #9db7ff;
+  --x3-elevation-float: 0 1px 2px rgb(0 0 0 / .4), 0 6px 18px rgb(0 0 0 / .35);
+  --x3-elevation-sheet: 0 2px 6px rgb(0 0 0 / .4), 0 24px 60px rgb(0 0 0 / .55);
+  --x3-scrim: rgb(0 0 0 / .4);
+  --x3-kbd-bg: #222a36; --x3-kbd-line: rgb(220 230 245 / .2);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 14px/1.45 var(--x3-font-ui); background: var(--x3-bg); color: var(--x3-fg); display: flex; flex-direction: column; }
+button, input { font: inherit; color: inherit; }
+.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+:focus-visible { outline: 2px solid var(--x3-accent); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+kbd, .kc { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; font: 500 11.5px/1 var(--x3-font-ui); background: var(--x3-kbd-bg); border: 1px solid var(--x3-kbd-line); border-bottom-width: 2px; color: var(--x3-fg-muted); white-space: nowrap; }
+.keys { display: inline-flex; gap: 3px; align-items: center; }
+.keys .then { font-size: 11px; color: var(--x3-fg-subtle); margin: 0 1px; }
+
+/* ---------- review bar (not part of nook) ---------- */
+.review { display: flex; align-items: center; gap: 14px; padding: 7px 14px; font-size: 12.5px; color: var(--x3-fg-subtle); border-bottom: 1px dashed var(--x3-line-strong); background: repeating-linear-gradient(135deg, transparent 0 8px, var(--x3-line) 8px 9px); flex-wrap: wrap; }
+.review b { color: var(--x3-fg-muted); }
+.review button { border: 1px solid var(--x3-line-strong); background: var(--x3-surface-1); border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 12px; }
+.review button[aria-pressed="true"] { background: var(--x3-fg); color: var(--x3-bg); }
+.review .tips { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; }
+
+/* ---------- fake app (donki-like) ---------- */
+.app { flex: 1; display: grid; grid-template-columns: 232px 1fr; min-height: 0; }
+.side { border-right: 1px solid var(--x3-line); padding: 16px 10px; display: flex; flex-direction: column; gap: 2px; background: var(--x3-surface-1); }
+.brand { font-weight: 700; font-size: 16px; padding: 4px 10px 14px; letter-spacing: -.01em; display: flex; gap: 8px; align-items: center; }
+.brand i { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, var(--x3-accent), #8a5cf6); }
+.navh { font-size: 11.5px; font-weight: 600; color: var(--x3-fg-subtle); padding: 14px 10px 4px; letter-spacing: .03em; }
+.nav { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; border: 0; background: none; text-align: left; cursor: pointer; color: var(--x3-fg-muted); }
+.nav:hover { background: var(--x3-surface-2); }
+.nav[aria-current="page"] { background: var(--x3-accent-soft); color: var(--x3-accent-text); font-weight: 600; }
+.nav .due { margin-left: auto; font-size: 12px; color: var(--x3-fg-subtle); }
+main { overflow: auto; padding: 28px 40px 120px; }
+main h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -.015em; }
+main .sub { color: var(--x3-fg-subtle); margin: 0 0 20px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--x3-line-strong); background: var(--x3-surface-1); cursor: pointer; font-weight: 500; }
+.btn.primary { background: var(--x3-accent); color: var(--x3-accent-ink); border-color: transparent; }
+.btn .kc { background: transparent; border-color: currentColor; opacity: .55; color: inherit; }
+.toolbar { display: flex; gap: 8px; margin-bottom: 18px; align-items: center; }
+.cards { border: 1px solid var(--x3-line); border-radius: var(--x3-radius-dialog); background: var(--x3-surface-1); overflow: hidden; max-width: 760px; }
+.card-row { display: grid; grid-template-columns: 1fr 1fr 90px; gap: 16px; padding: 11px 16px; border: 0; border-bottom: 1px solid var(--x3-line); width: 100%; background: none; text-align: left; cursor: pointer; }
+.card-row:last-child { border-bottom: 0; }
+.card-row:hover { background: var(--x3-surface-2); }
+.card-row[aria-selected="true"] { background: var(--x3-accent-soft); box-shadow: inset 3px 0 0 var(--x3-accent); }
+.card-row .f { font-weight: 600; }
+.card-row .b { color: var(--x3-fg-muted); }
+.card-row .d { color: var(--x3-fg-subtle); font-size: 12.5px; text-align: right; }
+.study { max-width: 560px; margin: 40px auto 0; text-align: center; }
+.flash { border: 1px solid var(--x3-line); background: var(--x3-surface-1); border-radius: 18px; padding: 48px 24px; box-shadow: var(--x3-elevation-float); }
+.flash .front { font-size: 44px; font-weight: 600; }
+.flash .back { font-size: 20px; color: var(--x3-fg-muted); margin-top: 18px; padding-top: 18px; border-top: 1px dashed var(--x3-line-strong); }
+.grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; }
+.grades .btn { justify-content: center; height: 46px; }
+.grades .btn:nth-child(1) { color: var(--x3-danger); } .grades .btn:nth-child(2) { color: var(--x3-warning); } .grades .btn:nth-child(3) { color: var(--x3-success); } .grades .btn:nth-child(4) { color: var(--x3-accent-text); }
+.progress { color: var(--x3-fg-subtle); font-size: 13px; margin-bottom: 14px; }
+.dash { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; max-width: 760px; }
+.deck-card { border: 1px solid var(--x3-line); background: var(--x3-surface-1); border-radius: var(--x3-radius-dialog); padding: 16px; text-align: left; cursor: pointer; }
+.deck-card b { display: block; font-size: 15px; margin-bottom: 4px; }
+.deck-card span { color: var(--x3-fg-subtle); font-size: 13px; }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 10px); opacity: 0; background: var(--x3-fg); color: var(--x3-bg); padding: 8px 14px; border-radius: 9px; font-size: 13px; pointer-events: none; transition: opacity var(--x3-duration-2), transform var(--x3-duration-2) var(--x3-ease-standard); z-index: 90; display: flex; gap: 10px; align-items: center; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast .kc { background: transparent; color: inherit; border-color: currentColor; opacity: .6; }
+
+/* ---------- NOOK ---------- */
+.handle { position: fixed; right: 18px; bottom: 18px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--x3-surface-1); color: var(--x3-fg-muted); box-shadow: var(--x3-elevation-float), inset 0 0 0 1px var(--x3-line); display: grid; place-items: center; cursor: pointer; z-index: 60; transition: transform 120ms var(--x3-ease-standard); }
+.handle:hover { transform: scale(1.06); color: var(--x3-fg); }
+.handle[aria-expanded="true"] { color: var(--x3-accent); }
+body[data-side="left"] .handle { right: auto; left: 18px; }
+.tip { position: fixed; z-index: 70; background: var(--x3-fg); color: var(--x3-bg); font-size: 12px; padding: 7px 10px; border-radius: 8px; pointer-events: none; opacity: 0; transition: opacity 120ms; line-height: 1.7; max-width: 280px; }
+.tip.show { opacity: 1; }
+.tip .kc { background: transparent; color: inherit; border-color: currentColor; opacity: .7; height: 18px; }
+.surface { position: fixed; z-index: 65; background: var(--x3-surface-1); border-radius: var(--x3-radius-dialog); box-shadow: var(--x3-elevation-sheet), 0 0 0 1px var(--x3-line); opacity: 0; transform: translateY(6px) scale(.985); transition: opacity 120ms, transform 160ms var(--x3-ease-standard); display: flex; flex-direction: column; }
+.surface.in { opacity: 1; transform: none; }
+.anchored { right: 18px; bottom: 68px; transform-origin: bottom right; }
+body[data-side="left"] .anchored { right: auto; left: 18px; transform-origin: bottom left; }
+/* quick strip */
+.quick { flex-direction: row; padding: 6px; gap: 4px; border-radius: 16px; }
+.qi { position: relative; width: 52px; height: 52px; border-radius: 11px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; color: var(--x3-fg-muted); }
+.qi .ic { width: 22px; height: 22px; }
+.qi:hover { background: var(--x3-surface-2); }
+.qi.hot { background: var(--x3-accent); color: var(--x3-accent-ink); }
+.qi[aria-disabled="true"] { opacity: .38; }
+.qi .badge { position: absolute; top: 3px; right: 4px; font: 600 10.5px/1 var(--x3-font-ui); color: var(--x3-fg-subtle); }
+.qi.hot .badge { color: inherit; opacity: .8; }
+.qi.on::after { content: ""; position: absolute; bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--x3-accent); }
+.qi.hot.on::after { background: var(--x3-accent-ink); }
+.qcap { position: fixed; z-index: 66; font-size: 12.5px; background: var(--x3-fg); color: var(--x3-bg); padding: 4px 9px; border-radius: 7px; white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
+.qcap small { opacity: .7; margin-left: 6px; }
+.qhint { font-size: 11.5px; color: var(--x3-fg-subtle); position: fixed; z-index: 66; white-space: nowrap; }
+/* menu + nook menu */
+.menu { width: 380px; max-height: min(620px, calc(100vh - 140px)); }
+.nookmenu { width: 320px; }
+.s-head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 8px 14px; border-bottom: 1px solid var(--x3-line); }
+.s-head h2 { font-size: 14px; margin: 0; flex: 1; }
+.s-head h2 small { display: block; font-weight: 400; color: var(--x3-fg-subtle); font-size: 12px; }
+.field { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.field input { flex: 1; border: 0; outline: none; background: none; height: 42px; font-size: 14.5px; min-width: 0; }
+.field .ic { color: var(--x3-fg-subtle); }
+.list { overflow: auto; padding: 4px 6px 8px; flex: 1; scroll-padding: 30px; }
+.gh { font-size: 11.5px; font-weight: 600; color: var(--x3-fg-subtle); padding: 10px 10px 4px; letter-spacing: .02em; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.gh.ctx { color: var(--x3-accent-text); }
+.gh em { font-style: normal; font-weight: 400; }
+.opt { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 8px; cursor: pointer; min-height: 38px; }
+.opt .ic { color: var(--x3-fg-subtle); }
+.opt .t { flex: 1; min-width: 0; }
+.opt .t b { font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opt .t span { display: block; font-size: 12px; color: var(--x3-fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opt .v { font-size: 12.5px; color: var(--x3-fg-muted); }
+.opt.active { background: var(--x3-surface-2); box-shadow: inset 0 0 0 1px var(--x3-line-strong); }
+.opt.active .ic { color: var(--x3-fg); }
+.opt[aria-disabled="true"] { opacity: .5; }
+.opt.sub { padding-left: 40px; min-height: 32px; }
+.opt.sub[aria-checked="true"] .t b::before { content: "● "; color: var(--x3-accent); }
+.opt mark { background: none; color: var(--x3-accent-text); font-weight: 650; }
+.switch { width: 30px; height: 18px; border-radius: 9px; background: var(--x3-line-strong); position: relative; flex: none; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform 140ms var(--x3-ease-standard); }
+.switch.on { background: var(--x3-accent); } .switch.on::after { transform: translateX(12px); }
+.s-foot { border-top: 1px solid var(--x3-line); padding: 7px 12px; font-size: 12px; color: var(--x3-fg-subtle); display: flex; gap: 14px; flex-wrap: wrap; }
+.s-foot span { display: inline-flex; gap: 5px; align-items: center; }
+.s-foot .kc { height: 18px; min-width: 18px; font-size: 11px; }
+.icon-btn { width: 30px; height: 30px; border-radius: 7px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; color: var(--x3-fg-subtle); }
+.icon-btn:hover { background: var(--x3-surface-2); color: var(--x3-fg); }
+/* find */
+.find { left: 50%; top: 12vh; width: min(640px, calc(100vw - 32px)); max-height: 70vh; transform-origin: top center; translate: -50% 0; }
+.find .field { border-bottom: 1px solid var(--x3-line); padding: 4px 14px; }
+.find .field input { height: 48px; font-size: 16px; }
+.crumb { font-size: 12.5px; padding: 3px 8px; border-radius: 6px; background: var(--x3-accent-soft); color: var(--x3-accent-text); white-space: nowrap; font-weight: 600; }
+.scopes { display: flex; gap: 4px; padding: 8px 12px 2px; }
+.scopes button { border: 0; background: none; padding: 4px 10px; border-radius: 99px; font-size: 12.5px; color: var(--x3-fg-muted); cursor: pointer; }
+.scopes button[aria-pressed="true"] { background: var(--x3-fg); color: var(--x3-bg); }
+.spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--x3-line-strong); border-top-color: var(--x3-accent); border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+.empty { padding: 14px 12px; color: var(--x3-fg-subtle); }
+.scrim { position: fixed; inset: 0; z-index: 64; background: var(--x3-scrim); opacity: 0; transition: opacity 150ms; }
+.scrim.in { opacity: 1; }
+/* sequence overlay */
+.seq { width: 260px; padding: 10px 12px 12px; }
+.seq .so { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px; color: var(--x3-fg-subtle); }
+.seq .row { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.seq .row .t { flex: 1; color: var(--x3-fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seq .bar { height: 2px; background: var(--x3-line); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+.seq .bar i { display: block; height: 100%; background: var(--x3-accent); transform-origin: left; }
+.seq.miss .so { color: var(--x3-danger); }
+/* dialogs (keymap, quick customise, export) */
+dialog.dlg { border: 0; padding: 0; border-radius: var(--x3-radius-dialog); background: var(--x3-surface-1); color: var(--x3-fg); box-shadow: var(--x3-elevation-sheet), 0 0 0 1px var(--x3-line); width: min(720px, calc(100vw - 32px)); max-height: min(720px, calc(100vh - 64px)); }
+dialog.dlg[open] { display: flex; flex-direction: column; }
+dialog.dlg::backdrop { background: var(--x3-scrim); }
+.km-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 6px 10px; border-radius: 8px; min-height: 40px; }
+.km-row:hover, .km-row:focus-within { background: var(--x3-surface-2); }
+.km-row .t b { font-weight: 500; }
+.km-row .t span { font-size: 12px; color: var(--x3-fg-subtle); margin-left: 8px; }
+.km-row .custom { width: 6px; height: 6px; border-radius: 50%; background: var(--x3-accent); display: inline-block; margin-left: 6px; vertical-align: 2px; }
+.km-row .keys button { border: 0; background: none; padding: 2px; border-radius: 6px; cursor: pointer; display: inline-flex; gap: 3px; align-items: center; }
+.km-row .keys button:hover .kc { border-color: var(--x3-accent); }
+.km-row .none { color: var(--x3-fg-subtle); font-size: 12.5px; padding: 0 6px; }
+.km-row.rec { background: var(--x3-accent-soft); box-shadow: inset 0 0 0 1px var(--x3-accent); }
+.km-rec { font-size: 12.5px; color: var(--x3-accent-text); display: flex; gap: 6px; align-items: center; }
+.km-msg { grid-column: 1 / -1; font-size: 12.5px; padding: 6px 10px; border-radius: 7px; background: var(--x3-surface-3); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.km-msg.err { color: var(--x3-danger); }
+.km-msg button { border: 1px solid var(--x3-line-strong); background: var(--x3-surface-1); border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 12px; }
+.km-scope { font-size: 11px; color: var(--x3-fg-subtle); border: 1px solid var(--x3-line); border-radius: 5px; padding: 0 5px; }
+.dlg-foot { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 10px 14px; border-top: 1px solid var(--x3-line); font-size: 12px; color: var(--x3-fg-subtle); }
+.dlg-foot button { border: 1px solid var(--x3-line-strong); background: var(--x3-surface-1); border-radius: 7px; padding: 5px 10px; cursor: pointer; font-size: 12.5px; }
+textarea.export { margin: 12px 14px; height: 220px; font: 12px var(--x3-font-mono); border-radius: 8px; border: 1px solid var(--x3-line-strong); background: var(--x3-surface-2); color: var(--x3-fg); padding: 8px; resize: vertical; }
+.qc-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; }
+.qc-row:focus-within { background: var(--x3-surface-2); }
+.qc-row .n { width: 18px; color: var(--x3-fg-subtle); font-size: 12px; text-align: center; }
+.qc-row .grow { flex: 1; }
+.qc-row.off .grow, .qc-row.off .ic { opacity: .45; }
+/* coach */
+.coach { position: fixed; right: 18px; top: 58px; width: 320px; z-index: 80; background: var(--x3-surface-1); border-radius: var(--x3-radius-dialog); box-shadow: var(--x3-elevation-sheet), 0 0 0 1px var(--x3-line); padding: 14px 16px 12px; }
+.coach .step { font-size: 12px; color: var(--x3-fg-subtle); display: flex; justify-content: space-between; }
+.coach h3 { margin: 4px 0; font-size: 15px; }
+.coach p { margin: 0 0 10px; color: var(--x3-fg-muted); font-size: 13px; }
+.coach .acts { display: flex; justify-content: space-between; }
+.coach .acts button { border: 0; background: none; color: var(--x3-fg-muted); cursor: pointer; padding: 4px 2px; font-size: 12.5px; }
+.coach .acts button.primary { color: var(--x3-accent-text); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; } }
+</style>
+</head>
+<body data-side="right">
+<div class="review" role="note">
+  <b>Nook · desktop prototype</b>
+  <span>Platform (simulated): <button id="platMac">Mac</button> <button id="platPc">Windows/Linux</button></span>
+  <button id="resetAll">Clear localStorage</button>
+  <span class="tips" id="tips"></span>
+</div>
+<div class="app" id="app">
+  <nav class="side" id="side" aria-label="Decks"></nav>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="nookRoot">
+  <button class="handle" id="handle" aria-haspopup="menu" aria-expanded="false" aria-label="Nook">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><path d="M5 17V7a2 2 0 0 1 2-2h10M11 19v-6a2 2 0 0 1 2-2h6"/><circle cx="18" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg>
+  </button>
+  <div class="tip" id="tip" aria-hidden="true"></div>
+  <div id="live" class="sr" aria-live="polite"></div>
+</div>
+<dialog class="dlg" id="keymap" aria-labelledby="kmTitle"></dialog>
+<dialog class="dlg" id="quickDlg" aria-labelledby="qcTitle" style="width:min(480px,calc(100vw - 32px))"></dialog>
+
+<script type="module">
+// ============================================================================
+// Basics
+// ============================================================================
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const val = (v, ...a) => (typeof v === 'function' ? v(...a) : v);
+const ICONS = {
+  nook: '<path d="M5 17V7a2 2 0 0 1 2-2h10M11 19v-6a2 2 0 0 1 2-2h6"/><circle cx="18" cy="18" r="1.2" fill="currentColor" stroke="none"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  newdeck: '<rect x="4" y="6" width="13" height="14" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12M10.5 10v6M7.5 13h6"/>',
+  deck: '<rect x="4" y="6" width="13" height="14" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/>',
+  card: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M7 10h10M7 14h6"/>',
+  home: '<path d="M4 11l8-6.5 8 6.5V20h-5.5v-5h-5v5H4z"/>',
+  import: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
+  export: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 14v5h14v-5"/>',
+  sync: '<path d="M19.5 9A8 8 0 0 0 5 8M4.5 15A8 8 0 0 0 19 16"/><path d="M19.5 4v5h-5M4.5 20v-5h5"/>',
+  theme: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+  speak: '<path d="M5 9.5h3l4-3.5v12l-4-3.5H5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  again: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/>',
+  hard: '<path d="M6 18L18 6M8 6h10v10"/>',
+  good: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  easy: '<path d="M4 13l4 4L19 6M10 17l1 1L22 7"/>',
+  edit: '<path d="M5 19h4L19.5 8.5a2.1 2.1 0 0 0-3-3L6 16z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  trash: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>',
+  undo: '<path d="M9 14L4.5 9.5 9 5"/><path d="M4.5 9.5H15a5 5 0 0 1 0 10h-3"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M8 14h8"/>',
+  guide: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><circle cx="12" cy="16.8" r=".6" fill="currentColor"/>',
+  pin: '<path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3z"/><path d="M12 13.5V20"/>',
+  reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/>',
+  side: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M15 4.5v15"/>',
+  menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
+  bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
+  chevron: '<path d="M9.5 6l6 6-6 6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  up: '<path d="M7 14l5-5 5 5"/>', down: '<path d="M7 10l5 5 5-5"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+};
+const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ICONS.nook}</svg>`;
+
+// ============================================================================
+// Storage: cross-app shared prefs vs per-app prefs (CONCEPT.md §8)
+// ============================================================================
+const store = {
+  mem: new Map(),
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return this.mem.get(k) ?? d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { this.mem.set(k, v); } },
+  del(k) { try { localStorage.removeItem(k); } catch { this.mem.delete(k); } },
+};
+const SHARED_KEY = 'nook:v1:shared', APP_KEY = 'nook:v1:app:donki';
+const SHARED_DEFAULTS = { v: 1, side: 'right', sensitivity: 'normal', haptics: true, singleKeys: true, hintSeen: false, guideSeen: { mobile: false, desktop: false } };
+const APP_DEFAULTS = { v: 1, keys: {}, pins: null, recents: [], uses: {} };
+let shared = { ...SHARED_DEFAULTS, ...store.get(SHARED_KEY, {}) };
+let appPrefs = { ...APP_DEFAULTS, ...store.get(APP_KEY, {}) };
+const saveShared = () => store.set(SHARED_KEY, shared);
+const saveApp = () => store.set(APP_KEY, appPrefs);
+
+// ============================================================================
+// Keys: normalised chord strings ("Mod+K", "Alt+1", "?", "G D" for sequences)
+// Mod = ⌘ on Mac, Ctrl elsewhere. Letters match by produced character (layout aware);
+// with Alt held (Option mangles characters on Mac) and for digits, by physical code.
+// ============================================================================
+let MAC = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+const MOD_ORDER = ['Mod', 'Ctrl', 'Meta', 'Alt', 'Shift'];
+const CODE_KEYS = { Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`', Space: 'Space' };
+function codeToKey(code) { if (/^Key[A-Z]$/.test(code)) return code.slice(3); if (/^Digit\d$/.test(code)) return code.slice(5); return CODE_KEYS[code]; }
+// Matching (DS ruling, refined; CONCEPT §5.2): digits by physical code; a printable ASCII
+// e.key wins (so AZERTY Alt+M is the key labelled M on Windows/Linux); a non-ASCII or dead
+// e.key (Option-mangled µ, Cyrillic л) falls back to the physical code, read through
+// navigator.keyboard.getLayoutMap() where available (Chromium) so Mac AZERTY ⌥ + [,] means ⌥,.
+let LAYOUT = null;
+try { navigator.keyboard?.getLayoutMap?.().then((m) => { LAYOUT = m; }).catch(() => {}); } catch {}
+const ascii1 = (k) => k.length === 1 && k.charCodeAt(0) > 32 && k.charCodeAt(0) < 127;
+function physKey(code) { const l = LAYOUT?.get?.(code); if (l && ascii1(l)) return l.toUpperCase(); return codeToKey(code); }
+function chordFromEvent(e) {
+  const k = e.key;
+  if (!k || ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'OS', 'Process'].includes(k)) return null;
+  let key;
+  if (/^Digit\d$/.test(e.code)) key = e.code.slice(5);
+  else if (k === ' ') key = 'Space';
+  else if (ascii1(k)) key = k.toUpperCase();
+  else if (k.length === 1 || k === 'Dead' || k === 'Unidentified') key = physKey(e.code) ?? k;
+  else key = k;
+  const mods = [];
+  if (e.getModifierState?.('AltGraph')) return null; // AltGr types characters; never a shortcut
+  if (MAC ? e.metaKey : e.ctrlKey) mods.push('Mod');
+  if (MAC && e.ctrlKey) mods.push('Ctrl');
+  if (!MAC && e.metaKey) mods.push('Meta');
+  if (e.altKey) mods.push('Alt');
+  const symbol = key.length === 1 && !/[A-Z0-9]/.test(key);
+  if (e.shiftKey && !symbol) mods.push('Shift');
+  return [...mods, key].join('+');
+}
+function normChord(c) {
+  const parts = c.split('+'); let key = parts.pop() || '+';
+  if (key.length === 1) key = key.toUpperCase();
+  if (key === ' ') key = 'Space';
+  const mods = parts.map((m) => ({ cmd: 'Mod', mod: 'Mod', ctrl: 'Ctrl', control: 'Ctrl', alt: 'Alt', opt: 'Alt', option: 'Alt', shift: 'Shift', meta: 'Meta' })[m.toLowerCase()] || m);
+  return [...MOD_ORDER.filter((m) => mods.includes(m)), key].join('+');
+}
+const normBinding = (b) => b.trim().split(/\s+/).map(normChord).join(' ');
+const KEY_NAMES = { Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Enter: '↵', Backspace: MAC ? '⌫' : 'Backspace', Delete: 'Del', Space: 'Space' };
+function chordParts(c) {
+  const parts = c.split('+'); const key = parts.pop();
+  const plainLetter = !parts.length && /^[A-Z]$/.test(key);
+  const out = parts.map((m) => MAC ? { Mod: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' }[m] : { Mod: 'Ctrl', Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Meta: 'Win' }[m]);
+  out.push(KEY_NAMES[key] || (plainLetter ? key.toLowerCase() : key));
+  return out;
+}
+function keysHtml(binding) {
+  if (!binding) return '';
+  return `<span class="keys">${binding.split(' ').map((c, i) => (i ? '<span class="then">then</span>' : '') + (MAC ? `<span class="kc">${chordParts(c).join('')}</span>` : chordParts(c).map((p) => `<span class="kc">${esc(p)}</span>`).join(''))).join('')}</span>`;
+}
+const ariaKeys = (b) => (/ /.test(b) ? '' : b.replace('Mod', MAC ? 'Meta' : 'Control').replace(/\+([A-Z])$/, (m, c) => '+' + c.toLowerCase()));
+const keysText = (b) => b ? b.split(' ').map((c) => chordParts(c).join(MAC ? '' : '+')).join(' then ') : '';
+// Browser/OS keys a page can't (or shouldn't) take. Checked when users remap.
+const RESERVED = () => ({
+  'Mod+W': 'closes the tab', 'Mod+T': 'opens a tab', 'Mod+N': 'opens a window', 'Mod+Q': 'quits the browser (Mac) / Firefox on Linux',
+  'Mod+Shift+N': 'private window (Chrome)', 'Mod+Shift+P': 'private window (Firefox)', 'Mod+Shift+T': 'reopens a tab', 'Mod+L': 'focuses the address bar',
+  'Mod+R': 'reloads', 'Mod+Tab': 'switches apps/tabs', 'Ctrl+Tab': 'switches tabs', 'Mod+Shift+I': 'opens devtools', 'Mod+Shift+J': 'opens devtools', 'Mod+Shift+C': 'opens devtools',
+  F5: 'reloads', F11: 'full screen', F12: 'devtools',
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`Alt+${n}`, `picks quick item ${n} (and switches tabs in some Linux browsers)`])),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`Mod+${n}`, 'switches tabs'])),
+  ...(MAC ? { 'Mod+[': 'goes back', 'Mod+]': 'goes forward', 'Mod+H': 'hides the app', 'Mod+M': 'minimises', 'Mod+,': 'browser settings' } :
+    { 'Alt+ArrowLeft': 'goes back', 'Alt+ArrowRight': 'goes forward', 'Alt+D': 'focuses the address bar', 'Alt+F': 'opens the browser menu', 'Alt+E': 'opens the browser menu', 'Alt+F4': 'closes the window' }),
+});
+
+// ============================================================================
+// Registry (CONCEPT.md §6). Items are plain objects; props may be fns of ctx.
+// ============================================================================
+function createNook(app) {
+  const items = new Map(), groups = new Map(), providers = [];
+  let ctx = {};
+  return {
+    app,
+    group(id, def) { groups.set(id, { id, order: groups.size, ...def }); },
+    register(def) { const it = { kind: 'do', priority: 0, scope: 'global', keys: [], ...def }; it.keys = it.keys.map(normBinding); items.set(def.id, it); return { dispose: () => items.delete(def.id) }; },
+    provide(p) { providers.push(p); },
+    setContext(patch) { ctx = { ...ctx, ...patch }; },
+    get ctx() { return ctx; },
+    providers, items,
+    groups: () => [...groups.values()].sort((a, b) => a.order - b.order),
+    groupOf: (id) => groups.get(id),
+    all: () => [...items.values()].filter((i) => !i.when || i.when(ctx)),
+    get: (id) => items.get(id),
+  };
+}
+const nook = createNook('donki');
+const keysFor = (it) => (it.id in appPrefs.keys ? (appPrefs.keys[it.id] ? [appPrefs.keys[it.id]] : []) : it.keys);
+const isCustom = (it) => it.id in appPrefs.keys;
+
+// ============================================================================
+// Fake app: donki-like flashcards
+// ============================================================================
+const DECKS = [
+  { id: 'ja', name: 'Japanese N5', cards: [['食べる', 'to eat'], ['飲む', 'to drink'], ['見る', 'to see'], ['行く', 'to go'], ['来る', 'to come'], ['読む', 'to read'], ['書く', 'to write'], ['話す', 'to speak']], due: 12 },
+  { id: 'es', name: 'Spanish verbs', cards: [['hablar', 'to speak'], ['comer', 'to eat'], ['vivir', 'to live'], ['tener', 'to have'], ['hacer', 'to do / make'], ['poder', 'to be able'], ['decir', 'to say']], due: 5 },
+  { id: 'an', name: 'Anatomy', cards: [['Femur', 'Thigh bone; longest bone in the body'], ['Radius', 'Lateral forearm bone'], ['Sternum', 'Breastbone'], ['Tibia', 'Shin bone'], ['Scapula', 'Shoulder blade']], due: 0 },
+];
+const S = { view: 'deck', deck: DECKS[0], card: null, study: null, theme: 'light', tts: false, history: [] };
+const deckRoute = (d) => ({ view: 'deck', deck: d, card: null, study: null });
+function go(patch) { Object.assign(S, patch); syncCtx(); renderApp(); }
+function syncCtx() { nook.setContext({ view: S.view, deck: S.deck, card: S.card, study: S.study }); }
+let toastT;
+function toast(msg, binding) { const t = $('#toast'); t.innerHTML = esc(msg) + (binding ? keysHtml(binding) : ''); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1700); }
+
+function renderApp() {
+  document.documentElement.dataset.theme = S.theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : S.theme;
+  $('#side').innerHTML = `<div class="brand"><i></i>Donki</div>
+    <button class="nav" data-go="dash" ${S.view === 'dash' ? 'aria-current="page"' : ''}>${icon('home')}Dashboard</button>
+    <div class="navh">DECKS</div>
+    ${DECKS.map((d) => `<button class="nav" data-deck="${d.id}" ${S.deck === d && S.view !== 'dash' ? 'aria-current="page"' : ''}>${icon('deck')}${esc(d.name)}<span class="due">${d.due || ''}</span></button>`).join('')}`;
+  const m = $('#main');
+  if (S.view === 'dash') {
+    m.innerHTML = `<h1>Dashboard</h1><p class="sub">${DECKS.reduce((a, d) => a + d.due, 0)} cards due today</p>
+      <div class="dash">${DECKS.map((d) => `<button class="deck-card" data-deck="${d.id}"><b>${esc(d.name)}</b><span>${d.cards.length} cards · ${d.due} due</span></button>`).join('')}</div>`;
+  } else if (S.view === 'deck') {
+    const k = (id) => keysFor(nook.get(id))[0];
+    m.innerHTML = `<h1>${esc(S.deck.name)}</h1><p class="sub">${S.deck.cards.length} cards · ${S.deck.due} due</p>
+      <div class="toolbar"><button class="btn primary" data-act="deck.study">${icon('play')}Study ${keysHtml(k('deck.study'))}</button><button class="btn" data-act="deck.add">${icon('plus')}Add card ${keysHtml(k('deck.add'))}</button></div>
+      <div class="cards" role="listbox" aria-label="Cards" id="cardList">${S.deck.cards.map((c, i) => `<button class="card-row" role="option" data-card="${i}" aria-selected="${S.card === c}" tabindex="${(S.card ? S.card === c : i === 0) ? 0 : -1}"><span class="f">${esc(c[0])}</span><span class="b">${esc(c[1])}</span><span class="d">${['in 2d', 'today', 'in 5d', 'new', 'in 1d', 'today', 'in 9d', 'new'][i % 8]}</span></button>`).join('')}</div>`;
+  } else if (S.view === 'study') {
+    const st = S.study, c = st.cards[st.i];
+    const k = (id) => keysFor(nook.get(id))[0];
+    m.innerHTML = c ? `<div class="study"><div class="progress">${esc(S.deck.name)} · card ${st.i + 1} of ${st.cards.length}</div>
+      <div class="flash"><div class="front">${esc(c[0])}</div>${st.revealed ? `<div class="back">${esc(c[1])}</div>` : ''}</div>
+      ${st.revealed ? `<div class="grades">${['again', 'hard', 'good', 'easy'].map((g) => `<button class="btn" data-act="study.${g}">${g[0].toUpperCase() + g.slice(1)} ${keysHtml(k('study.' + g))}</button>`).join('')}</div>`
+        : `<div style="margin-top:18px"><button class="btn primary" data-act="study.reveal">Show answer ${keysHtml(k('study.reveal'))}</button></div>`}</div>`
+      : `<div class="study"><div class="flash"><div class="front" style="font-size:26px">Session complete</div><div class="back">${st.cards.length} cards reviewed</div></div><div style="margin-top:18px"><button class="btn" data-act="study.end">Back to deck ${keysHtml(k('study.end'))}</button></div></div>`;
+  } else if (S.view === 'import') {
+    m.innerHTML = `<h1>Import</h1><p class="sub">Paste a deck file or drop it here (fake).</p>`;
+  }
+}
+$('#app').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.go === 'dash') go({ view: 'dash', card: null, study: null });
+  else if (b.dataset.deck) go(deckRoute(DECKS.find((d) => d.id === b.dataset.deck)));
+  else if (b.dataset.card) { const c = S.deck.cards[+b.dataset.card]; go({ card: S.card === c ? null : c }); $(`[data-card="${b.dataset.card}"]`)?.focus(); }
+  else if (b.dataset.act) runItem(nook.get(b.dataset.act), 'app');
+});
+// Widget-local keys (list arrows) stay in the app: the registry is for commands, not widget navigation.
+$('#main').addEventListener('keydown', (e) => {
+  const row = e.target.closest('.card-row'); if (!row || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  e.preventDefault(); const n = row[e.key === 'ArrowDown' ? 'nextElementSibling' : 'previousElementSibling']; if (!n) return;
+  go({ card: S.deck.cards[+n.dataset.card] }); $(`[data-card="${n.dataset.card}"]`).focus();
+});
+
+// ============================================================================
+// What donki registers (CONCEPT.md §7 shows the production version)
+// ============================================================================
+nook.group('study', { label: (c) => `Studying · ${c.deck?.name}`, context: true });
+nook.group('card', { label: (c) => `Card · ${c.card?.[0]}`, context: true });
+nook.group('deck', { label: (c) => `Deck · ${c.deck?.name}` });
+nook.group('go', { label: 'Go to' });
+nook.group('view', { label: 'View' });
+nook.group('app', { label: 'App' });
+nook.group('nook', { label: 'Nook' });
+
+const inStudy = (c) => c.view === 'study';
+const studying = (c) => inStudy(c) && c.study?.cards[c.study.i];
+function grade(name) { return () => { const st = S.study; S.history.push({ i: st.i, revealed: true }); st.i++; st.revealed = false; toast(`${name}`); syncCtx(); renderApp(); }; }
+nook.register({ id: 'study.reveal', group: 'study', scope: 'study', priority: 99, icon: 'eye', label: 'Show answer', keys: ['Space'], when: (c) => studying(c) && !c.study.revealed, run() { S.study.revealed = true; renderApp(); } });
+nook.register({ id: 'study.again', group: 'study', scope: 'study', priority: 104, icon: 'again', label: 'Again', description: 'Forgot it · see again in 1 min', keys: ['1'], unavailable: 'after Show answer', when: (c) => studying(c) && c.study.revealed, run: grade('Again — see it in 1 min') });
+nook.register({ id: 'study.hard', group: 'study', scope: 'study', priority: 103, icon: 'hard', label: 'Hard', description: 'Recalled with effort · 6 min', keys: ['2'], unavailable: 'after Show answer', when: (c) => studying(c) && c.study.revealed, run: grade('Hard — 6 min') });
+nook.register({ id: 'study.good', group: 'study', scope: 'study', priority: 102, icon: 'good', label: 'Good', description: 'Recalled · 1 day', keys: ['3'], unavailable: 'after Show answer', when: (c) => studying(c) && c.study.revealed, run: grade('Good — 1 day') });
+nook.register({ id: 'study.easy', group: 'study', scope: 'study', priority: 101, icon: 'easy', label: 'Easy', description: 'Instant · 4 days', keys: ['4'], unavailable: 'after Show answer', when: (c) => studying(c) && c.study.revealed, run: grade('Easy — 4 days') });
+nook.register({ id: 'study.undo', group: 'study', scope: 'study', priority: 60, icon: 'undo', label: 'Undo last grade', keys: ['Mod+Z'], when: (c) => inStudy(c) && S.history.length > 0, run() { const h = S.history.pop(); S.study.i = h.i; S.study.revealed = true; toast('Grade undone'); syncCtx(); renderApp(); } });
+nook.register({ id: 'study.end', group: 'study', scope: 'study', priority: 50, icon: 'stop', label: 'End session', keys: ['Escape'], when: inStudy, run() { go(deckRoute(S.deck)); toast('Session ended'); } });
+
+nook.register({ id: 'card.edit', group: 'card', scope: 'card', priority: 80, icon: 'edit', label: 'Edit card', keys: ['E'], when: (c) => c.view === 'deck' && !!c.card, run(c) { toast(`Edit “${c.card[0]}” (app dialog)`); } });
+nook.register({ id: 'card.speak', group: 'card', scope: 'card', priority: 70, icon: 'speak', label: 'Read card aloud', keys: ['R'], when: (c) => c.view === 'deck' && !!c.card, run(c) { toast(`🔊 ${c.card[0]}`); } });
+nook.register({ id: 'card.delete', group: 'card', scope: 'card', priority: 20, icon: 'trash', label: 'Delete card', keys: ['Mod+Backspace'], when: (c) => c.view === 'deck' && !!c.card, run(c) { toast(`Deleted “${c.card[0]}” · undo in toast`); } });
+
+nook.register({ id: 'deck.study', group: 'deck', scope: 'deck', priority: 90, icon: 'play', label: 'Study now', description: (c) => `${c.deck?.due} due`, keys: ['S'], when: (c) => c.view === 'deck',
+  run() { go({ view: 'study', card: null, study: { cards: [...S.deck.cards].slice(0, 5), i: 0, revealed: false } }); } });
+nook.register({ id: 'deck.add', group: 'deck', scope: 'deck', priority: 85, icon: 'plus', label: 'Add card', keys: ['C C'], when: (c) => c.view === 'deck', run(c) { toast(`New card in ${c.deck.name} (app dialog)`); } });
+nook.register({ id: 'deck.export', group: 'deck', scope: 'deck', priority: 30, icon: 'export', label: 'Export deck', description: 'Download as a deck file', when: (c) => c.view === 'deck', run(c) { toast(`Exported ${c.deck.name}.donki`); } });
+
+nook.register({ id: 'go.dash', kind: 'go', group: 'go', priority: 40, icon: 'home', label: 'Dashboard', keys: ['G D'], current: (c) => c.view === 'dash', run() { go({ view: 'dash', card: null, study: null }); } });
+DECKS.forEach((d, i) => nook.register({ id: `go.deck.${d.id}`, dedupe: `deck:${d.id}`, kind: 'go', group: 'go', priority: 39 - i, icon: 'deck', label: d.name, description: `${d.cards.length} cards · ${d.due} due`, keys: [`G ${i + 1}`], current: (c) => c.view === 'deck' && c.deck === d, run() { go(deckRoute(d)); } }));
+nook.register({ id: 'go.import', kind: 'go', group: 'go', priority: 30, icon: 'import', label: 'Import deck', keys: ['G I'], current: (c) => c.view === 'import', run() { go({ view: 'import', card: null, study: null }); } });
+nook.register({ id: 'app.newdeck', group: 'app', priority: 75, icon: 'newdeck', label: 'New deck', keys: ['C D'], run() { toast('New deck (app dialog)'); } });
+nook.register({ id: 'app.sync', group: 'app', priority: 70, icon: 'sync', label: 'Sync now', description: 'Last synced 3 min ago', run() { toast('Synced'); } });
+nook.register({ id: 'view.theme', kind: 'choice', group: 'view', priority: 65, icon: 'theme', label: 'Theme', options: [{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], value: () => S.theme, set(v) { S.theme = v; renderApp(); toast(`Theme: ${v}`); } });
+nook.register({ id: 'view.tts', kind: 'toggle', group: 'view', priority: 60, icon: 'speak', label: 'Read cards aloud', description: 'Speak the front when a card appears', keys: ['Alt+R'], value: () => S.tts, run() { S.tts = !S.tts; toast(`Read aloud ${S.tts ? 'on' : 'off'}`); } });
+
+// The nook's own actions: every one has a default, all remappable except the quick modifier.
+nook.register({ id: 'nook.find', group: 'nook', priority: -1, icon: 'search', label: 'Find', description: 'Search Donki and run actions', keys: ['Mod+K'], palette: false, quick: false, allowInInput: true, run() { openFind(); } });
+nook.register({ id: 'nook.actions', group: 'nook', priority: -2, icon: 'bolt', label: 'Actions', description: 'Find, limited to actions (same as typing >)', keys: ['Alt+P'], palette: false, quick: false, run() { openFind('>'); } });
+nook.register({ id: 'nook.menu', group: 'nook', priority: -3, icon: 'menu', label: 'Open menu', description: 'Everything, grouped', keys: ['Alt+M'], palette: false, quick: false, run() { openMenu(); } });
+nook.register({ id: 'nook.quick', group: 'nook', priority: -4, icon: 'bolt', label: 'Quick items', description: 'Tap Alt; Alt+1…9 runs one directly', fixed: 'Alt', palette: false, quick: false, run() { openQuick(); } });
+nook.register({ id: 'nook.self', group: 'nook', priority: -5, icon: 'nook', label: 'Nook options', description: 'Guide, shortcuts, quick items, reset', keys: ['Alt+,'], quick: false, run() { openNookMenu(); } });
+nook.register({ id: 'nook.keys', group: 'nook', priority: -6, icon: 'keyboard', label: 'Keyboard shortcuts', description: 'See and change every shortcut', keys: ['?'], quick: false, run() { openKeymap(); } });
+nook.register({ id: 'nook.guide', group: 'nook', priority: -7, icon: 'guide', label: 'Nook guide', description: 'Hands-on, 5 steps', keys: ['Alt+G'], quick: false, run() { startCoach(); } });
+
+// Two omni-search providers with different latency. Both are abortable.
+const delay = (ms, signal) => new Promise((r, j) => { const t = setTimeout(r, ms); signal.addEventListener('abort', () => { clearTimeout(t); j(new DOMException('aborted', 'AbortError')); }); });
+nook.provide({ id: 'decks', label: 'Decks', icon: 'deck', async search(q, { signal }) {
+  await delay(30, signal);
+  return DECKS.map((d) => ({ id: d.id, dedupe: `deck:${d.id}`, title: d.name, subtitle: `${d.cards.length} cards · ${d.due} due`, score: fuzzy(q, d.name)?.score, run: () => go(deckRoute(d)) })).filter((r) => r.score != null);
+} });
+nook.provide({ id: 'cards', label: 'Cards', icon: 'card', async search(q, { signal }) {
+  await delay(260, signal);
+  const out = [];
+  for (const d of DECKS) for (const c of d.cards) { const m = fuzzy(q, c[0]) || fuzzy(q, c[1]); if (m) out.push({ id: `${d.id}:${c[0]}`, title: c[0], subtitle: `${c[1]} · ${d.name}`, score: m.score * 0.95, run: () => { go({ ...deckRoute(d), card: c }); } }); }
+  return out.sort((a, b) => b.score - a.score);
+} });
+
+// ============================================================================
+// Matching + ranking
+// ============================================================================
+function fuzzy(q, text) {
+  q = q.toLowerCase().trim(); const t = String(text).toLowerCase();
+  if (!q) return { score: 0, hits: [] };
+  const sub = t.indexOf(q);
+  if (sub >= 0) { const hits = [...Array(q.length)].map((_, i) => sub + i); return { score: 1 - sub / (t.length + 8) * 0.3 + (sub === 0 || t[sub - 1] === ' ' ? .2 : 0), hits }; }
+  let ti = 0; const hits = [];
+  for (const ch of q) { if (ch === ' ') continue; ti = t.indexOf(ch, ti); if (ti < 0) return null; hits.push(ti++); }
+  const spread = hits[hits.length - 1] - hits[0] + 1;
+  return { score: 0.5 * q.length / spread, hits };
+}
+function hl(text, hits) { if (!hits?.length) return esc(text); const s = new Set(hits); return [...String(text)].map((ch, i) => (s.has(i) ? `<mark>${esc(ch)}</mark>` : esc(ch))).join(''); }
+// Frecency: uses decay with a 7-day half-life. Only reorders Find results; never the quick strip.
+function frecency(id) { const u = appPrefs.uses[id]; if (!u) return 0; const days = (Date.now() - u.t) / 864e5; return Math.min(1, u.n / 10) * Math.pow(0.5, days / 7); }
+function recordUse(id, label, icon_) { const u = appPrefs.uses[id] || { n: 0 }; appPrefs.uses[id] = { n: u.n + 1, t: Date.now() }; appPrefs.recents = [{ id, label, icon: icon_ }, ...appPrefs.recents.filter((r) => r.id !== id)].slice(0, 20); saveApp(); }
+
+// ============================================================================
+// Running items
+// ============================================================================
+function runItem(it, via) {
+  if (!it) return;
+  const ctx = nook.ctx;
+  if (it.when && !it.when(ctx)) return;
+  if (it.kind === 'choice') { const o = it.options, i = o.findIndex((x) => x.value === val(it.value, ctx)); it.set(o[(i + 1) % o.length].value, ctx); }
+  else it.run(ctx);
+  if (it.group !== 'nook') recordUse(it.id, val(it.label, ctx), val(it.icon, ctx));
+  coachEvent('run:' + it.id + ':' + via);
+}
+
+// ============================================================================
+// Surfaces. One nook surface at a time; focus returns to where it came from.
+// ============================================================================
+let surface = null; // {name, el, close}
+let opener = null;
+function openSurface(name, el, { scrim = false, onClose } = {}) {
+  closeSurface(true);
+  opener = document.activeElement;
+  document.body.append(el);
+  let sc = null;
+  if (scrim) { sc = document.createElement('div'); sc.className = 'scrim'; document.body.append(sc); sc.addEventListener('mousedown', () => closeSurface()); requestAnimationFrame(() => sc.classList.add('in')); }
+  requestAnimationFrame(() => el.classList.add('in'));
+  surface = { name, el, sc, onClose };
+  $('#handle').setAttribute('aria-expanded', String(name === 'menu' || name === 'nookmenu'));
+}
+function closeSurface(silent) {
+  if (!surface) return;
+  const s = surface; surface = null;
+  s.el.remove(); s.sc?.remove(); s.onClose?.();
+  $('#handle').setAttribute('aria-expanded', 'false');
+  if (!silent && opener && document.contains(opener)) opener.focus({ preventScroll: true });
+}
+document.addEventListener('mousedown', (e) => { if (surface && !surface.sc && !surface.el.contains(e.target) && !e.target.closest('#handle')) closeSurface(true); });
+const announce = (t) => { $('#live').textContent = t; };
+
+// ---------- Quick strip ----------
+// Stable slots (review D10): candidates come from the *active scopes*, not from `when`.
+// Contextual groups never enter below priority 100; `when`-false items keep their slot, disabled.
+const SCOPE_ACTIVE = { global: () => true, deck: (c) => c.view === 'deck', card: (c) => c.view === 'deck' && !!c.card, study: (c) => c.view === 'study' };
+const enabled = (it) => !it.when || it.when(nook.ctx);
+function quickCandidates() {
+  return [...nook.items.values()].filter((i) => i.icon && i.quick !== false && i.group !== 'nook' && (SCOPE_ACTIVE[i.scope] || SCOPE_ACTIVE.global)(nook.ctx));
+}
+function quickItems(n = 9) {
+  const cand = quickCandidates();
+  // Scope takeover: items at priority ≥ 100 own the strip while their scope is active (grading while studying).
+  const takeover = cand.filter((i) => i.priority >= 100).sort((a, b) => b.priority - a.priority);
+  if (takeover.length) return takeover.slice(0, n);
+  const base = cand.filter((i) => !nook.groupOf(i.group)?.context);
+  if (appPrefs.pins) return appPrefs.pins.map((id) => base.find((i) => i.id === id)).filter(Boolean).slice(0, n);
+  return base.filter((i) => i.priority >= 60 && i.priority < 100).sort((a, b) => b.priority - a.priority).slice(0, Math.min(n, 6));
+}
+let Q = null;
+// Opened by a clean Alt tap (or the menu). Always keyboard-focused; badges read 1…N left to right like the digit row.
+function openQuick() {
+  const items = quickItems();
+  if (!items.length) return;
+  const el = document.createElement('div');
+  el.className = 'surface anchored quick'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Quick items');
+  el.innerHTML = items.map((it, i) => `<button class="qi ${it.kind === 'toggle' && val(it.value, nook.ctx) ? 'on' : ''}" data-i="${i}" tabindex="-1" aria-label="${esc(val(it.label, nook.ctx))}" aria-keyshortcuts="${i + 1} Alt+${i + 1}" ${enabled(it) ? '' : 'aria-disabled="true"'}>${icon(val(it.icon, nook.ctx))}<span class="badge" aria-hidden="true">${i + 1}</span></button>`).join('');
+  openSurface('quick', el, { onClose: () => { $('.qcap')?.remove(); $('.qhint')?.remove(); Q = null; } });
+  Q = { items, i: Math.max(0, items.findIndex(enabled)), el };
+  el.addEventListener('click', (e) => { const b = e.target.closest('.qi'); if (b) pickQuick(+b.dataset.i, 'click'); });
+  el.addEventListener('mousemove', (e) => { const b = e.target.closest('.qi'); if (b && +b.dataset.i !== Q.i) { Q.i = +b.dataset.i; paintQuick(); } });
+  el.addEventListener('keydown', quickKeys);
+  const hint = document.createElement('div'); hint.className = 'qhint'; document.body.append(hint);
+  paintQuick(); coachEvent('quick');
+  announce(`Quick items: ${items.map((it, i) => `${i + 1} ${val(it.label, nook.ctx)}${enabled(it) ? '' : ' (not available)'}`).join(', ')}`);
+}
+function paintQuick() {
+  if (!Q) return;
+  const btns = [...Q.el.querySelectorAll('.qi')];
+  btns.forEach((b, i) => { b.classList.toggle('hot', i === Q.i); b.tabIndex = i === Q.i ? 0 : -1; });
+  btns[Q.i]?.focus({ preventScroll: true });
+  let cap = $('.qcap'); if (!cap) { cap = document.createElement('div'); cap.className = 'qcap'; cap.setAttribute('aria-hidden', 'true'); document.body.append(cap); }
+  const it = Q.items[Q.i], r = btns[Q.i].getBoundingClientRect();
+  let extra = !enabled(it) ? (it.unavailable || 'not available here') : it.kind === 'toggle' ? (val(it.value, nook.ctx) ? 'on' : 'off') : it.kind === 'choice' ? it.options.find((o) => o.value === val(it.value))?.label + ' → next' : '';
+  cap.innerHTML = `${esc(val(it.label, nook.ctx))}${extra ? `<small>${esc(extra)}</small>` : ''}`;
+  cap.style.left = Math.min(innerWidth - 90, Math.max(90, r.left + r.width / 2)) + 'px'; cap.style.top = (r.top - 36) + 'px';
+  const qr = Q.el.getBoundingClientRect(), hint = $('.qhint');
+  hint.innerHTML = `1–${Q.items.length} or ← → ↵ · Esc · next time: ${MAC ? '⌥' : 'Alt'}+1–${Q.items.length} directly`;
+  hint.style.top = (qr.bottom + 6) + 'px';
+  if (shared.side === 'right') { hint.style.right = '70px'; hint.style.left = 'auto'; } else { hint.style.left = '70px'; hint.style.right = 'auto'; }
+}
+function runQuick(it) {
+  if (!enabled(it)) { toast(`${val(it.label, nook.ctx)}: ${it.unavailable || 'not available here'}`); return; }
+  runItem(it, 'quick'); coachEvent('quickpick');
+}
+function pickQuick(i) { const it = Q?.items[i]; if (!it) return; closeSurface(); runQuick(it); }
+function quickKeys(e) {
+  const chord = chordFromEvent(e); if (!chord) return;
+  const m = /^(?:Alt\+)?([1-9])$/.exec(chord);
+  const done = () => { e.preventDefault(); e.stopPropagation(); };
+  if (m) { done(); pickQuick(+m[1] - 1); return; }
+  if (chord === 'ArrowLeft' || chord === 'ArrowRight') { done(); Q.i = (Q.i + (chord === 'ArrowRight' ? 1 : -1) + Q.items.length) % Q.items.length; paintQuick(); return; }
+  if (chord === 'Home' || chord === 'End') { done(); Q.i = chord === 'Home' ? 0 : Q.items.length - 1; paintQuick(); return; }
+  if (chord === 'Enter' || chord === 'Space') { done(); pickQuick(Q.i); return; }
+  if (chord === 'Escape') { done(); closeSurface(); return; }
+  if (chord === 'Tab' || chord === 'Shift+Tab') { closeSurface(); return; }
+}
+
+// ---------- Find: command palette + omni search in one field ----------
+// Stability (review D7/D8): the Top hit is decided once, synchronously, from actions only
+// (providers never take it over); provider sections render below in registration order;
+// rows are kept by id; provider results that duplicate an action (same `dedupe` key) are dropped.
+let F = null;
+function openFind(prefill = '') {
+  const el = document.createElement('div');
+  el.className = 'surface find'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Find in Donki');
+  el.innerHTML = `<div class="field">${icon('search')}<span class="crumb" hidden></span><input id="findInput" role="combobox" aria-expanded="true" aria-controls="findList" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search Donki, or type > for actions"><span class="kc">Esc</span></div>
+    <div class="scopes" role="group" aria-label="Search in"></div>
+    <div class="list" id="findList" role="listbox" aria-label="Results"></div>
+    <div class="s-foot"><span><span class="kc">↑</span><span class="kc">↓</span> move</span><span><span class="kc">↵</span> open</span><span><span class="kc">Tab</span> scopes</span><span><span class="kc">&gt;</span> actions only</span><span style="margin-left:auto">${keysHtml('Alt+,')} nook</span></div>`;
+  openSurface('find', el, { scrim: true, onClose: () => { F?.ac?.abort(); F = null; } });
+  F = { el, input: $('#findInput', el), scope: 'all', q: '', sel: 0, rows: [], res: {}, pending: new Set(), ac: null, ask: null, top: null, queuedEnter: false };
+  F.input.value = prefill;
+  F.input.addEventListener('input', (e) => { if (!e.isComposing) findQuery(); });
+  F.input.addEventListener('compositionend', () => findQuery());
+  F.input.addEventListener('keydown', findKeys);
+  $('.scopes', el).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { F.scope = b.dataset.scope; findQuery(); F.input.focus(); } });
+  $('.list', el).addEventListener('click', (e) => { const r = e.target.closest('.opt'); if (r) { F.sel = +r.dataset.i; findActivate(); } });
+  $('.list', el).addEventListener('mousemove', (e) => { const r = e.target.closest('.opt'); if (r && +r.dataset.i !== F.sel) { F.sel = +r.dataset.i; F.userMoved = true; paintSel(); } });
+  F.input.focus();
+  findQuery();
+  coachEvent('find');
+}
+function renderScopes() {
+  const scopes = [['all', 'All'], ['actions', 'Actions'], ...nook.providers.map((p) => [p.id, p.label])];
+  $('.scopes', F.el).innerHTML = scopes.map(([id, l]) => `<button data-scope="${id}" aria-pressed="${F.scope === id}" tabindex="-1">${l}</button>`).join('');
+}
+const TOP_HIT_MIN = 1.1; // only a strong, word-start action match earns "Top hit"
+function findQuery() {
+  let raw = F.input.value;
+  if (raw.startsWith('>')) { F.scope = 'actions'; raw = raw.slice(1); }
+  const q = raw.trim();
+  F.q = q; F.sel = 0; F.res = {}; F.userMoved = false; F.queuedEnter = false;
+  F.ac?.abort(); F.ac = new AbortController();
+  const sig = F.ac.signal;
+  renderScopes();
+  F.acts = q && !F.ask && (F.scope === 'all' || F.scope === 'actions') ? actionMatches(q) : [];
+  F.top = F.scope === 'all' && F.acts[0]?.score >= TOP_HIT_MIN ? F.acts[0] : null;
+  if (!F.ask && q) {
+    const provs = nook.providers.filter((p) => F.scope === 'all' || F.scope === p.id);
+    F.pending = new Set(provs.map((p) => p.id));
+    for (const p of provs) p.search(q, { signal: sig, limit: 6 }).then((r) => {
+      if (sig.aborted || !F) return;
+      F.res[p.id] = r.slice(0, 6); F.pending.delete(p.id); renderFind();
+      if (F.queuedEnter && F.rows.length) { F.queuedEnter = false; findActivate(); }
+    }).catch(() => {});
+  } else F.pending = new Set();
+  renderFind();
+}
+function actionMatches(q) {
+  const ctx = nook.ctx;
+  return nook.all().filter((it) => it.palette !== false).map((it) => {
+    const label = val(it.label, ctx), grp = val(nook.groupOf(it.group)?.label, ctx) || '';
+    const m = fuzzy(q, label) || (q && fuzzy(q, grp + ' ' + (val(it.description, ctx) || '')) && { score: 0.15, hits: [] });
+    if (!m) return null;
+    const ctxBoost = nook.groupOf(it.group)?.context ? 0.15 : 0;
+    return { kind: 'item', it, label, hits: m.hits, score: m.score + 0.25 * frecency(it.id) + ctxBoost + it.priority / 2000 };
+  }).filter(Boolean).sort((a, b) => b.score - a.score);
+}
+function renderFind() {
+  if (!F) return;
+  const crumb = $('.crumb', F.el);
+  const rows = [], sections = [];
+  const q = F.q;
+  if (F.ask) {
+    crumb.hidden = false; crumb.textContent = `${val(F.ask.it.label, nook.ctx)} ›`;
+    const cur = val(F.ask.it.value, nook.ctx);
+    const opts = F.ask.it.options.map((o) => ({ o, m: fuzzy(q, o.label) })).filter((x) => x.m);
+    sections.push({ id: 'choose', label: 'Choose', rows: opts.map(({ o, m }) => ({ kind: 'option', o, label: o.label, hits: m.hits, checked: o.value === cur })) });
+  } else {
+    crumb.hidden = true;
+    if (!q) {
+      const rec = appPrefs.recents.map((r) => nook.get(r.id)).filter((it) => it && (!it.when || it.when(nook.ctx)) && it.palette !== false).slice(0, 4);
+      if (rec.length && F.scope !== 'actions') sections.push({ id: 'recent', label: 'Recent', rows: rec.map((it) => ({ kind: 'item', it, label: val(it.label, nook.ctx) })) });
+      const sugg = nook.all().filter((it) => it.palette !== false && !rec.includes(it) && it.group !== 'nook').sort((a, b) => (nook.groupOf(b.group)?.context ? 1 : 0) - (nook.groupOf(a.group)?.context ? 1 : 0) || b.priority - a.priority).slice(0, F.scope === 'actions' ? 40 : 6);
+      sections.push({ id: 'sugg', label: F.scope === 'actions' ? 'All actions' : 'Suggested here', rows: sugg.map((it) => ({ kind: 'item', it, label: val(it.label, nook.ctx) })) });
+    } else {
+      if (F.top) sections.push({ id: 'top', label: 'Top hit', rows: [F.top] });
+      const actRows = F.acts.filter((a) => a !== F.top).slice(0, F.scope === 'actions' ? 30 : 5);
+      if (actRows.length) sections.push({ id: 'acts', label: 'Actions', rows: actRows });
+      const seen = new Set(F.acts.map((a) => a.it.dedupe).filter(Boolean));
+      for (const p of nook.providers.filter((p) => F.scope === 'all' || F.scope === p.id)) {
+        const r = (F.res[p.id] || []).filter((x) => !(x.dedupe && seen.has(x.dedupe)));
+        const pending = F.pending.has(p.id);
+        if (pending || r.length) sections.push({ id: p.id, label: p.label, pending, rows: r.map((x) => ({ kind: 'result', p, r: x, hits: fuzzy(q, x.title)?.hits })) });
+      }
+    }
+  }
+  let html = '';
+  for (const s of sections) {
+    html += `<div role="group" aria-labelledby="fg-${s.id}"><div class="gh" id="fg-${s.id}">${esc(s.label)}${s.pending ? ' <span class="spin" aria-label="searching"></span>' : ''}</div>`;
+    for (const r of s.rows) { r.i = rows.length; rows.push(r); html += rowHtml(r); }
+    html += '</div>';
+  }
+  if (!rows.length && !F.pending.size) html += `<div class="empty">Nothing matches “${esc(q)}”. ${F.scope !== 'all' ? 'Try All.' : ''}</div>`;
+  const keyOf = (r) => r && (r.it?.id ?? r.r?.id ?? r.o?.value);
+  const prevId = keyOf(F.rows[F.sel]);
+  F.rows = rows;
+  const keep = rows.findIndex((r) => keyOf(r) === prevId);
+  if (keep >= 0) F.sel = keep;          // never move the highlight under the user
+  F.sel = Math.min(F.sel, Math.max(0, rows.length - 1));
+  $('.list', F.el).innerHTML = html;
+  paintSel();
+}
+function rowHtml(r) {
+  const ctx = nook.ctx;
+  if (r.kind === 'option') return `<div class="opt sub" role="option" id="fr${r.i}" data-i="${r.i}" aria-checked="${r.checked}"><span class="t"><b>${hl(r.label, r.hits)}</b></span>${r.checked ? '<span class="v" aria-hidden="true">current</span>' : ''}</div>`;
+  if (r.kind === 'result') return `<div class="opt" role="option" id="fr${r.i}" data-i="${r.i}">${icon(r.p.icon)}<span class="t"><b>${hl(r.r.title, r.hits || fuzzy(F.q, r.r.title)?.hits)}</b><span>${esc(r.r.subtitle)}</span></span><span class="v" aria-hidden="true">${esc(r.p.label.replace(/s$/, ''))}</span></div>`;
+  const it = r.it, k = keysFor(it)[0];
+  const grp = val(nook.groupOf(it.group)?.label, ctx);
+  let right = k ? `<span aria-hidden="true">${keysHtml(k)}</span>` : '';
+  if (it.kind === 'toggle') right = `<span class="switch ${val(it.value, ctx) ? 'on' : ''}"></span>` + right;
+  if (it.kind === 'choice') right = `<span class="v">${esc(it.options.find((o) => o.value === val(it.value, ctx))?.label)} ›</span>`;
+  return `<div class="opt" role="option" id="fr${r.i}" data-i="${r.i}" ${k ? `aria-keyshortcuts="${esc(ariaKeys(k))}"` : ''}>${icon(val(it.icon, ctx))}<span class="t"><b>${hl(r.label, r.hits)}</b><span>${esc(grp)}${val(it.description, ctx) ? ' · ' + esc(val(it.description, ctx)) : ''}</span></span>${right}</div>`;
+}
+function paintSel() {
+  if (!F) return;
+  F.el.querySelectorAll('.opt').forEach((o) => { const on = +o.dataset.i === F.sel; o.classList.toggle('active', on); o.setAttribute('aria-selected', on); if (on) o.scrollIntoView({ block: 'nearest' }); });
+  F.input.setAttribute('aria-activedescendant', F.rows.length ? `fr${F.sel}` : '');
+}
+function findKeys(e) {
+  if (!F || e.isComposing) return;
+  const chord = chordFromEvent(e);
+  if (chord === 'ArrowDown' || chord === 'ArrowUp') { e.preventDefault(); if (F.rows.length) { F.sel = (F.sel + (chord === 'ArrowDown' ? 1 : -1) + F.rows.length) % F.rows.length; F.userMoved = true; paintSel(); } return; }
+  if (chord === 'Enter') { e.preventDefault(); if (!F.rows.length && F.pending.size) F.queuedEnter = true; else findActivate(); return; } // Enter before any row exists waits for the first
+  if (chord === 'Tab' || chord === 'Shift+Tab') { e.preventDefault(); const sc = ['all', 'actions', ...nook.providers.map((p) => p.id)]; F.scope = sc[(sc.indexOf(F.scope) + (chord === 'Tab' ? 1 : -1) + sc.length) % sc.length]; if (F.input.value.startsWith('>') && F.scope !== 'actions') F.input.value = F.input.value.slice(1); findQuery(); return; }
+  if (chord === 'Backspace' && !F.input.value && F.ask) { e.preventDefault(); F.ask = null; findQuery(); return; }
+  if (chord === 'Backspace' && !F.input.value && F.scope !== 'all') { e.preventDefault(); F.scope = 'all'; findQuery(); return; }
+  if (chord === 'Escape') { e.preventDefault(); e.stopPropagation(); if (F.ask) { F.ask = null; F.input.value = ''; findQuery(); } else closeSurface(); }
+}
+function findActivate() {
+  const r = F.rows[F.sel]; if (!r) return;
+  if (r.kind === 'option') { const it = F.ask.it; it.set(r.o.value, nook.ctx); recordUse(it.id, val(it.label, nook.ctx), val(it.icon, nook.ctx)); closeSurface(); return; }
+  if (r.kind === 'result') { appPrefs.recents = appPrefs.recents.filter((x) => x.id !== r.r.id); saveApp(); closeSurface(); r.r.run(); toast(`Opened ${r.r.title}`); coachEvent('findresult'); return; }
+  const it = r.it;
+  if (it.kind === 'choice') { F.ask = { it }; F.input.value = ''; findQuery(); return; } // ask(): chained choice in the same field
+  if (it.kind === 'toggle') { runItem(it, 'find'); renderFind(); return; }   // toggles keep the surface open
+  closeSurface(); runItem(it, 'find'); coachEvent('findresult');
+}
+
+// ---------- Menu: the full annotated grouped list ----------
+let M = null;
+function openMenu() {
+  const el = document.createElement('div');
+  el.className = 'surface anchored menu'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Donki menu');
+  el.innerHTML = `<div class="s-head"><h2>Donki<small>Everything available here</small></h2><button class="icon-btn" data-nook aria-label="Nook options" title="Nook options">${icon('nook')}</button></div>
+    <div class="field" style="border-bottom:1px solid var(--x3-line)">${icon('search')}<input id="menuInput" role="combobox" aria-expanded="true" aria-controls="menuList" autocomplete="off" placeholder="Filter"></div>
+    <div class="list" id="menuList" role="listbox" aria-label="Menu items"></div>
+    <div class="s-foot"><span>${keysHtml('Mod+K')} find</span><span>${keysHtml('?')} shortcuts</span><span>${keysHtml('Alt+,')} nook</span></div>`;
+  openSurface('menu', el, { onClose: () => { M = null; } });
+  M = { el, input: $('#menuInput', el), sel: 0, rows: [], open: null };
+  M.input.addEventListener('input', () => { M.sel = 0; renderMenu(); });
+  M.input.addEventListener('keydown', menuKeys);
+  $('[data-nook]', el).addEventListener('click', () => openNookMenu());
+  $('.list', el).addEventListener('click', (e) => { const r = e.target.closest('.opt'); if (r) { M.sel = +r.dataset.i; menuActivate(); } });
+  M.input.focus();
+  renderMenu();
+  coachEvent('menu');
+}
+function renderMenu() {
+  const ctx = nook.ctx, q = M.input.value.trim(), rows = [];
+  let html = '';
+  const quick = quickItems();
+  for (const g of nook.groups()) {
+    let list = nook.all().filter((i) => i.group === g.id && !(g.id === 'nook' && !q));
+    if (q) list = list.map((it) => ({ it, m: fuzzy(q, val(it.label, ctx)) })).filter((x) => x.m).map((x) => (x.it._hits = x.m.hits, x.it));
+    if (!list.length) continue;
+    list.sort((a, b) => b.priority - a.priority);
+    html += `<div role="group" aria-labelledby="mg-${g.id}"><div class="gh ${g.context ? 'ctx' : ''}" id="mg-${g.id}">${esc(val(g.label, ctx))}</div>`;
+    for (const it of list) {
+      const i = rows.length; rows.push({ it });
+      const k = keysFor(it)[0], qn = quick.indexOf(it);
+      let right = `<span aria-hidden="true">${k ? keysHtml(k) : (qn >= 0 ? keysHtml(`Alt+${qn + 1}`) : '')}</span>`;
+      if (it.kind === 'toggle') right = `<span class="switch ${val(it.value, ctx) ? 'on' : ''}"></span>${right}`;
+      if (it.kind === 'choice') right = `<span class="v">${esc(it.options.find((o) => o.value === val(it.value, ctx))?.label)} ${M.open === it.id ? '⌄' : '›'}</span>`;
+      const desc = val(it.description, ctx);
+      html += `<div class="opt" role="option" id="mr${i}" data-i="${i}" ${k && ariaKeys(k) ? `aria-keyshortcuts="${esc(ariaKeys(k))}"` : ''} ${!k && qn >= 0 ? `aria-keyshortcuts="Alt+${qn + 1}"` : ''} ${it.current && val(it.current, ctx) ? 'aria-current="page"' : ''} ${it.kind === 'toggle' ? `aria-checked="${!!val(it.value, ctx)}"` : ''}>${icon(val(it.icon, ctx))}<span class="t"><b>${hl(val(it.label, ctx), q ? it._hits : null)}${it.current && val(it.current, ctx) ? ' <i style="color:var(--x3-fg-subtle);font-weight:400;font-style:normal">· here</i>' : ''}</b>${desc ? `<span>${esc(desc)}</span>` : ''}</span>${right}</div>`;
+      if (it.kind === 'choice' && M.open === it.id) for (const o of it.options) { const j = rows.length; rows.push({ it, o }); html += `<div class="opt sub" role="option" id="mr${j}" data-i="${j}" aria-checked="${o.value === val(it.value, ctx)}"><span class="t"><b>${esc(o.label)}</b></span></div>`; }
+    }
+    html += '</div>';
+  }
+  if (!rows.length) html = `<div class="empty">No matches. ${keysHtml('Mod+K')} searches content too.</div>`;
+  M.rows = rows; M.sel = Math.min(M.sel, Math.max(0, rows.length - 1));
+  $('.list', M.el).innerHTML = html;
+  M.el.querySelectorAll('.opt').forEach((o) => { const on = +o.dataset.i === M.sel; o.classList.toggle('active', on); o.setAttribute('aria-selected', on); if (on) o.scrollIntoView({ block: 'nearest' }); });
+  M.input.setAttribute('aria-activedescendant', rows.length ? `mr${M.sel}` : '');
+}
+function menuKeys(e) {
+  if (!M) return;
+  const chord = chordFromEvent(e), r = M.rows[M.sel];
+  if (chord === 'ArrowDown' || chord === 'ArrowUp') { e.preventDefault(); if (M.rows.length) { M.sel = (M.sel + (chord === 'ArrowDown' ? 1 : -1) + M.rows.length) % M.rows.length; renderMenu(); } return; }
+  if (chord === 'Home' || chord === 'End') { if (M.input.value) return; e.preventDefault(); M.sel = chord === 'Home' ? 0 : M.rows.length - 1; renderMenu(); return; }
+  if (chord === 'ArrowRight' && r?.it.kind === 'choice' && !r.o && !M.input.value) { e.preventDefault(); M.open = r.it.id; M.sel++; renderMenu(); return; }
+  if (chord === 'ArrowLeft' && r && M.open === r.it.id && !M.input.value) { e.preventDefault(); M.open = null; M.sel = M.rows.findIndex((x) => x.it === r.it && !x.o); renderMenu(); return; }
+  if (chord === 'Enter' || (chord === 'Space' && !M.input.value)) { e.preventDefault(); menuActivate(); return; }
+  if (chord === 'Escape') { e.preventDefault(); e.stopPropagation(); if (M.open) { M.open = null; renderMenu(); } else closeSurface(); }
+}
+function menuActivate() {
+  const r = M.rows[M.sel]; if (!r) return;
+  if (r.o) { r.it.set(r.o.value, nook.ctx); recordUse(r.it.id, val(r.it.label, nook.ctx), r.it.icon); renderMenu(); return; }
+  if (r.it.kind === 'choice') { M.open = M.open === r.it.id ? null : r.it.id; if (M.open) M.sel = M.sel + 1 + Math.max(0, r.it.options.findIndex((o) => o.value === val(r.it.value))); renderMenu(); return; }
+  if (r.it.kind === 'toggle') { runItem(r.it, 'menu'); renderMenu(); return; } // toggles keep it open
+  closeSurface(); runItem(r.it, 'menu');
+}
+
+// ---------- Nook's own menu ----------
+function openNookMenu() {
+  const el = document.createElement('div');
+  el.className = 'surface anchored menu nookmenu'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Nook options');
+  const rows = [
+    ['guide', 'guide', 'Guide', 'Hands-on, 5 steps', 'nook.guide'],
+    ['keys', 'keyboard', 'Keyboard shortcuts', 'See, search and change every shortcut', 'nook.keys'],
+    ['quick', 'pin', 'Quick items', appPrefs.pins ? 'Your order' : 'Automatic, by priority', null],
+    ['side', 'side', `Nook side: ${shared.side === 'right' ? 'Right' : 'Left'}`, 'Shared by every 3sln app on this site', null],
+    ['single', 'keyboard', `Single-key shortcuts: ${shared.singleKeys ? 'On' : 'Off'}`, 'Keys like g, s, ? (WCAG 2.1.4). Shared by 3sln apps here', null],
+    ['reset', 'reset', 'Reset nook for Donki', 'Shortcuts, quick items, recents', null],
+  ];
+  el.innerHTML = `<div class="s-head"><span style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--x3-surface-2)">${icon('nook')}</span><h2>Nook<small>The same in every 3sln app</small></h2></div>
+    <div class="list">${rows.map(([id, ic, l, d, kid], i) => `<div class="opt" role="menuitem" tabindex="${i ? -1 : 0}" data-n="${id}">${icon(ic)}<span class="t"><b>${l}</b><span>${d}</span></span>${kid ? keysHtml(keysFor(nook.get(kid))[0]) : ''}</div>`).join('')}</div>`;
+  openSurface('nookmenu', el);
+  const items = [...el.querySelectorAll('.opt')];
+  let i = 0;
+  const paint = () => items.forEach((o, j) => { o.classList.toggle('active', j === i); o.tabIndex = j === i ? 0 : -1; if (j === i) o.focus(); });
+  paint();
+  const act = (id) => {
+    closeSurface(true);
+    if (id === 'guide') startCoach();
+    if (id === 'keys') openKeymap();
+    if (id === 'quick') openQuickCustomize();
+    if (id === 'side') { shared.side = shared.side === 'right' ? 'left' : 'right'; saveShared(); document.body.dataset.side = shared.side; toast(`Nook moved ${shared.side}`); }
+    if (id === 'single') { shared.singleKeys = !shared.singleKeys; saveShared(); toast(`Single-key shortcuts ${shared.singleKeys ? 'on' : 'off'}`); }
+    if (id === 'reset') { appPrefs = structuredClone(APP_DEFAULTS); saveApp(); renderApp(); toast('Nook reset for Donki'); }
+  };
+  el.addEventListener('click', (e) => { const o = e.target.closest('.opt'); if (o) act(o.dataset.n); });
+  el.addEventListener('keydown', (e) => {
+    const c = chordFromEvent(e);
+    if (c === 'ArrowDown' || c === 'ArrowUp') { e.preventDefault(); i = (i + (c === 'ArrowDown' ? 1 : -1) + items.length) % items.length; paint(); }
+    else if (c === 'Home' || c === 'End') { e.preventDefault(); i = c === 'Home' ? 0 : items.length - 1; paint(); }
+    else if (c === 'Enter' || c === 'Space') { e.preventDefault(); act(items[i].dataset.n); }
+    else if (c === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSurface(); }
+    else if (c === 'Tab' || c === 'Shift+Tab') { e.preventDefault(); }
+    else if (c && c.length === 1) { const j = items.findIndex((o, k) => k > i && o.textContent.trim().toUpperCase().startsWith(c)) ; const jj = j >= 0 ? j : items.findIndex((o) => o.textContent.trim().toUpperCase().startsWith(c)); if (jj >= 0) { i = jj; paint(); } }
+  });
+  coachEvent('nookmenu');
+}
+
+// ---------- Sequence-in-progress overlay ----------
+// No timeout: once the overlay shows (after a 300 ms pause) it waits for the next key,
+// Esc, a click or window blur (review D9). Experts typing "g d" fast never see it.
+let seq = [], seqShowT = null, seqEl = null;
+function seqCandidates(prefix) {
+  return activeBindings().filter((b) => b.chords.length > prefix.length && prefix.every((c, i) => b.chords[i] === c));
+}
+function showSeq(prefix, miss) {
+  if (!seqEl) { seqEl = document.createElement('div'); seqEl.className = 'surface anchored seq'; seqEl.setAttribute('role', 'status'); document.body.append(seqEl); requestAnimationFrame(() => seqEl?.classList.add('in')); }
+  seqEl.classList.toggle('miss', !!miss);
+  const cands = miss ? [] : seqCandidates(prefix);
+  seqEl.innerHTML = `<div class="so"><span>${keysHtml(prefix.join(' '))} ${miss ? 'isn’t a shortcut' : '…'}</span><span>${miss ? '' : '<span class="kc">Esc</span>'}</span></div>
+    ${cands.slice(0, 8).map((b) => `<div class="row">${keysHtml(b.chords.slice(prefix.length).join(' '))}<span class="t">${esc(val(b.it.label, nook.ctx))}</span></div>`).join('')}`;
+  coachEvent('seq');
+}
+function hideSeq() { clearTimeout(seqShowT); seqEl?.remove(); seqEl = null; }
+function cancelSeq() { seq = []; hideSeq(); }
+const SEQ_DELAY = 300;
+window.addEventListener('blur', cancelSeq);
+document.addEventListener('mousedown', () => { if (seq.length) cancelSeq(); });
+
+// ============================================================================
+// Dispatcher. Mirrors the ui.keys semantics (CONCEPT §5.6): bubble phase, respects
+// defaultPrevented, editable check on composedPath()[0] (shadow roots), no repeats
+// unless opted in, and activation keys stay with a focused interactive element.
+// ============================================================================
+function activeBindings() {
+  const out = [];
+  for (const it of nook.all()) for (const b of keysFor(it)) out.push({ it, binding: b, chords: b.split(' ') });
+  return out;
+}
+const SCOPE_RANK = { study: 3, card: 2, deck: 1, global: 0 };
+const editable = (t) => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
+const INTERACTIVE = 'button,a[href],input,select,textarea,summary,[contenteditable],[tabindex]:not([tabindex="-1"])[role],[role=button],[role=option],[role=tab],[role=slider],[role=checkbox],[role=radio],[role=switch],[role=menuitem],[role=treeitem],[role=gridcell]';
+const ACTIVATION = /^(Space|Enter|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown)$/;
+const isPlain = (chord) => !/\b(Mod|Ctrl|Meta|Alt)\+/.test(chord);
+const isInteractive = (t) => !!t?.closest?.(INTERACTIVE) && t !== document.body;
+
+// ---- Alt: tap-only (review D1–D3). Opens on keyup if Alt went down and up within 350 ms
+// with nothing else in between: no other key or modifier (Alt+Shift layout switch, ⌥⌃ VoiceOver),
+// no pointer or wheel event (Option-click, Alt-drag). Alt+digit is the direct path.
+let alt = null;
+const altDirty = () => { if (alt) alt.dirty = true; };
+window.addEventListener('pointerdown', altDirty, true);
+window.addEventListener('wheel', altDirty, { capture: true, passive: true });
+window.addEventListener('blur', () => { alt = null; });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Alt') {
+    if (e.repeat) return;
+    alt = (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.getModifierState?.('AltGraph')) ? { t: performance.now(), dirty: false, wasOpen: surface?.name === 'quick' } : null;
+    return;
+  }
+  altDirty(); // any other key, modifiers included, means this was not a tap
+}, true);
+window.addEventListener('keyup', (e) => {
+  if (e.key !== 'Alt' || !alt) return;
+  const a = alt; alt = null;
+  if (a.dirty || performance.now() - a.t > 350) return;
+  if (recording || $('dialog[open]') || editable(e.composedPath()[0])) return;
+  e.preventDefault(); // Windows: keep the browser's menu bar from taking a nook tap (F10 still works)
+  if (surface?.name === 'quick') { closeSurface(); return; }   // second tap closes
+  if (!surface) openQuick();
+}, true);
+
+window.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || recording) return;
+  const chord = chordFromEvent(e); if (!chord) return;
+  if ($('dialog[open]')) return; // modal layer: only its own keys
+  const target = e.composedPath()[0];
+  const typing = editable(target);
+  if (surface) {
+    // Inside a nook surface only nook toggles are live (surfaces handle and preventDefault their own keys).
+    if (chord === keysFor(nook.get('nook.find'))[0]) { e.preventDefault(); surface.name === 'find' ? closeSurface() : openFind(); }
+    else if (chord === 'Escape' && !surface.el.contains(target)) { e.preventDefault(); closeSurface(); }
+    return;
+  }
+  // Alt+digit runs quick item N without showing anything (not while typing: Option+digit types on Mac).
+  if (/^Alt\+[1-9]$/.test(chord) && !typing) {
+    const it = quickItems()[+chord.slice(4) - 1];
+    if (it) { e.preventDefault(); runQuick(it); }
+    return;
+  }
+  const interactive = isInteractive(target);
+  const live = activeBindings().filter((b) => {
+    const first = b.chords[0];
+    if (typing && !((b.it.allowInInput || /\b(Mod|Ctrl|Meta)\+/.test(first)) && !seq.length)) return false;
+    if (interactive && ACTIVATION.test(first) && !b.it.onInteractive) return false; // Space on a focused button is the button's
+    if (e.repeat && !b.it.repeat) return false;
+    if (!shared.singleKeys && isPlain(first) && first !== 'Escape') return false;    // WCAG 2.1.4 switch
+    return true;
+  });
+  const match = (prefix) => ({
+    exact: live.filter((b) => b.chords.length === prefix.length && prefix.every((c, i) => b.chords[i] === c)),
+    longer: live.filter((b) => b.chords.length > prefix.length && prefix.every((c, i) => b.chords[i] === c)),
+  });
+  if (seq.length) {
+    const prefix = [...seq, chord], m = match(prefix);
+    if (m.exact.length || m.longer.length) return step(prefix, m);
+    // Dead end (DS ruling): plain keys are swallowed and explained; Esc swallowed; Tab/arrows
+    // cancel without preventDefault; a modified chord cancels and is then processed normally.
+    cancelSeq();
+    if (chord === 'Escape') { e.preventDefault(); return; }
+    if (/^(Shift\+)?Tab$|^Arrow/.test(chord)) return;
+    if (isPlain(chord)) { e.preventDefault(); showSeq(prefix, true); setTimeout(hideSeq, 900); return; }
+  }
+  const m = match([chord]);
+  if (m.exact.length || m.longer.length) step([chord], m);
+  function step(prefix, { exact, longer }) {
+    e.preventDefault();
+    if (exact.length) { // prefix clashes are refused at registration/remap, so exact never coexists with longer
+      const win = exact.sort((a, b) => (SCOPE_RANK[b.it.scope] - SCOPE_RANK[a.it.scope]) || (b.it.priority - a.it.priority))[0];
+      cancelSeq();
+      runItem(win.it, 'key');
+      if (prefix.length > 1) coachEvent('seqdone');
+      return;
+    }
+    seq = prefix; clearTimeout(seqShowT);
+    if (seqEl) showSeq(seq); else seqShowT = setTimeout(() => showSeq(seq), SEQ_DELAY);
+  }
+});
+
+// ---------- Handle: click = menu, right-click = nook's own menu, hover = what it does ----------
+const handle = $('#handle'), tip = $('#tip');
+handle.addEventListener('click', () => { if (surface?.name === 'menu') closeSurface(); else openMenu(); });
+handle.addEventListener('contextmenu', (e) => { e.preventDefault(); openNookMenu(); });
+const showTip = () => {
+  tip.innerHTML = `<b>Nook</b> · click for menu<br>${keysHtml('Mod+K')} find · tap ${MAC ? '⌥' : 'Alt'} quick items<br>${keysHtml('Alt+M')} menu · ${keysHtml('?')} shortcuts<br>Right-click or ${keysHtml('Alt+,')} for nook options`;
+  const r = handle.getBoundingClientRect();
+  tip.style.bottom = (innerHeight - r.top + 8) + 'px';
+  if (shared.side === 'right') { tip.style.right = '18px'; tip.style.left = 'auto'; } else { tip.style.left = '18px'; tip.style.right = 'auto'; }
+  tip.classList.add('show');
+};
+handle.addEventListener('mouseenter', () => { if (!surface) showTip(); });
+handle.addEventListener('mouseleave', () => tip.classList.remove('show'));
+handle.addEventListener('focus', () => { if (!surface && handle.matches(':focus-visible')) showTip(); });
+handle.addEventListener('blur', () => tip.classList.remove('show'));
+handle.addEventListener('mousedown', () => tip.classList.remove('show'));
+
+// ============================================================================
+// Keymap editor (modal; persists to nook:v1:app:donki.keys)
+// ============================================================================
+const kmDlg = $('#keymap');
+let recording = null; // {id, chords, timer}
+let kmMsg = null; // {id, kind, text, binding, other}
+function scopesOverlap(a, b) { if (a === 'global' || b === 'global') return true; if (a === b) return true; return !((a === 'study') !== (b === 'study')) ; }
+function validate(it, binding) {
+  if (!binding) return null;
+  const chords = binding.split(' ');
+  const R = RESERVED();
+  for (const c of chords) if (R[c]) return { kind: 'err', text: /^Alt\+\d$/.test(c) ? `${keysText(c)} ${R[c]}.` : `${keysText(c)} ${R[c]} — the browser keeps it.` };
+  if (chords.length === 1 && !/\b(Mod|Ctrl|Alt|Meta)\+/.test(binding) && /^[A-Z0-9]$|^Space$/.test(chords[0]) && it.allowInInput) return { kind: 'err', text: 'Plain keys can’t fire while typing; pick a combo with a modifier.' };
+  if (MAC && /^Alt\+[EUIN`]$/.test(chords[0])) return { kind: 'err', text: `${keysText(chords[0])} is a dead key on Mac layouts (accents).` };
+  for (const other of nook.items.values()) {
+    if (other === it || !scopesOverlap(it.scope, other.scope)) continue;
+    for (const ob of keysFor(other)) {
+      const oc = ob.split(' ');
+      if (ob === binding) return { kind: 'conflict', other, text: `Already used by “${val(other.label, nook.ctx) || other.id}”.` };
+      const n = Math.min(oc.length, chords.length);
+      if (oc.length !== chords.length && oc.slice(0, n).join(' ') === chords.slice(0, n).join(' ')) return { kind: 'err', text: `${keysText(chords.length < oc.length ? binding : ob)} starts “${keysText(chords.length < oc.length ? ob : binding)}” (${val(other.label, nook.ctx) || other.id}). Sequences can’t share a prefix with a shortcut.` };
+    }
+  }
+  return null;
+}
+function openKeymap(filter = '') {
+  closeSurface(true);
+  kmMsg = null;
+  kmDlg.innerHTML = `<div class="s-head"><h2 id="kmTitle">Keyboard shortcuts<small>Donki. Changes save in this browser and apply immediately.</small></h2><button class="icon-btn" data-km="close" aria-label="Close">${icon('close')}</button></div>
+    <div class="field" style="border-bottom:1px solid var(--x3-line)">${icon('search')}<input id="kmFilter" placeholder="Filter by name or key" autocomplete="off" value="${esc(filter)}"></div>
+    <div class="list" id="kmList"></div>
+    <div class="dlg-foot"><span>Enter or click a shortcut to change it · Backspace while recording clears · <span class="km-scope">study</span> = only while studying</span><button data-km="resetall">Reset all</button></div>`;
+  kmDlg.showModal();
+  renderKeymap();
+  $('#kmFilter').focus();
+  $('#kmFilter').addEventListener('input', renderKeymap);
+  coachEvent('keymap');
+}
+function renderKeymap() {
+  const f = ($('#kmFilter')?.value || '').toLowerCase();
+  let html = '';
+  for (const g of nook.groups()) {
+    const list = [...nook.items.values()].filter((it) => it.group === g.id).filter((it) => !f || (labelOf(it) + ' ' + keysFor(it).map(keysText).join(' ')).toLowerCase().includes(f));
+    if (!list.length) continue;
+    html += `<div class="gh">${esc(g.id === 'study' ? 'Studying' : g.id === 'card' ? 'Selected card' : g.id === 'deck' ? 'Deck' : val(g.label, nook.ctx))}</div>`;
+    for (const it of list) {
+      const rec = recording?.id === it.id, ks = keysFor(it);
+      html += `<div class="km-row ${rec ? 'rec' : ''}" data-id="${it.id}"><span class="t"><b>${esc(labelOf(it))}</b>${isCustom(it) ? '<i class="custom" title="Changed by you"></i>' : ''}${it.scope !== 'global' ? ` <span class="km-scope">${it.scope}</span>` : ''}</span>
+        <span class="keys">${rec ? `<span class="km-rec" aria-live="polite">${recording.chords.length ? keysHtml(recording.chords.join(' ')) + ' …' : 'Press keys…'} <span class="kc">Esc</span> cancel</span>`
+          : it.fixed ? `<span class="none">Hold or tap ${MAC ? '⌥ Option' : 'Alt'} · fixed</span>`
+          : `<button data-edit="${it.id}" aria-label="Change shortcut for ${esc(labelOf(it))}: ${esc(ks.map(keysText).join(', ') || 'none')}">${ks.length ? ks.map(keysHtml).join('') : '<span class="none">Add shortcut</span>'}</button>`}</span>
+        <span>${isCustom(it) && !rec ? `<button class="icon-btn" data-reset="${it.id}" aria-label="Reset to default ${esc(it.keys.map(keysText).join(', ') || 'none')}" title="Reset to default">${icon('reset')}</button>` : ''}</span>
+        ${kmMsg?.id === it.id ? `<div class="km-msg ${kmMsg.kind === 'err' ? 'err' : ''}" role="alert">${esc(kmMsg.text)} ${kmMsg.kind === 'conflict' ? `<button data-km="replace">Use here, unassign there</button><button data-km="swap">Swap</button><button data-km="cancelmsg">Cancel</button>` : ''}</div>` : ''}</div>`;
+    }
+  }
+  $('#kmList').innerHTML = html || '<div class="empty">No shortcuts match.</div>';
+}
+function labelOf(it) { try { const l = val(it.label, nook.ctx); if (l) return l; } catch {} return it.id; }
+kmDlg.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.km === 'close') return kmDlg.close();
+  if (b.dataset.km === 'resetall') { appPrefs.keys = {}; saveApp(); kmMsg = null; renderKeymap(); renderApp(); toast('All shortcuts reset'); return; }
+  if (b.dataset.edit) return startRecording(b.dataset.edit);
+  if (b.dataset.reset) { delete appPrefs.keys[b.dataset.reset]; saveApp(); renderKeymap(); renderApp(); $(`[data-edit="${b.dataset.reset}"]`)?.focus(); return; }
+  if (b.dataset.km === 'replace' || b.dataset.km === 'swap') {
+    const { id, binding, other } = kmMsg; const it = nook.get(id);
+    if (b.dataset.km === 'swap') appPrefs.keys[other.id] = keysFor(it)[0] || ''; else appPrefs.keys[other.id] = '';
+    appPrefs.keys[id] = binding; saveApp(); kmMsg = null; renderKeymap(); renderApp(); $(`[data-edit="${id}"]`)?.focus(); toast(`${labelOf(it)}: ${keysText(binding)}`); return;
+  }
+  if (b.dataset.km === 'cancelmsg') { const id = kmMsg.id; kmMsg = null; renderKeymap(); $(`[data-edit="${id}"]`)?.focus(); }
+});
+kmDlg.addEventListener('close', () => { recording = null; kmDlg.innerHTML = ''; });
+kmDlg.addEventListener('cancel', (e) => { if (recording || kmMsg) { e.preventDefault(); } });
+function startRecording(id) { recording = { id, chords: [] }; kmMsg = null; renderKeymap(); }
+function commitRecording() {
+  const { id, chords } = recording; recording = null; clearTimeout(recT);
+  const it = nook.get(id);
+  if (!chords.length) { renderKeymap(); $(`[data-edit="${id}"]`)?.focus(); return; }
+  const binding = normBinding(chords.join(' '));
+  const v = validate(it, binding);
+  if (v) { kmMsg = { id, binding, ...v }; renderKeymap(); (kmDlg.querySelector('.km-msg button') || $(`[data-edit="${id}"]`))?.focus(); return; }
+  appPrefs.keys[id] = binding === (it.keys[0] || '') ? undefined : binding;
+  if (appPrefs.keys[id] === undefined) delete appPrefs.keys[id];
+  saveApp(); renderKeymap(); renderApp(); $(`[data-edit="${id}"]`)?.focus();
+  toast(`${labelOf(it)}: ${keysText(binding)}`); coachEvent('remap');
+}
+let recT = null;
+window.addEventListener('keydown', (e) => {
+  if (!recording) return;
+  if (e.isComposing) return;
+  e.preventDefault(); e.stopPropagation();
+  const chord = chordFromEvent(e); if (!chord) return;
+  clearTimeout(recT);
+  if (chord === 'Escape' && !recording.chords.length) { const id = recording.id; recording = null; renderKeymap(); $(`[data-edit="${id}"]`)?.focus(); return; }
+  if (chord === 'Escape' || chord === 'Enter') { if (recording.chords.length) return commitRecording(); }
+  if (chord === 'Backspace' && !recording.chords.length) { const id = recording.id; recording = null; appPrefs.keys[id] = ''; saveApp(); renderKeymap(); renderApp(); $(`[data-edit="${id}"]`)?.focus(); return; }
+  recording.chords.push(chord);
+  renderKeymap();
+  // Modified chord → done. Plain key → wait briefly for a second key (sequence), max 2.
+  if (/\b(Mod|Ctrl|Alt|Meta)\+/.test(chord) || recording.chords.length >= 2 || /^F\d+$/.test(chord)) return commitRecording();
+  recT = setTimeout(commitRecording, 900);
+}, true);
+
+// ---------- Quick item customisation ----------
+const qDlg = $('#quickDlg');
+function openQuickCustomize() {
+  const render = (focusSel) => {
+    const cand = quickCandidates().filter((i) => i.priority < 100).sort((a, b) => b.priority - a.priority);
+    const cur = (appPrefs.pins || quickItems().filter((i) => i.priority < 100).map((i) => i.id)).filter((id) => cand.some((c) => c.id === id));
+    const order = [...cur, ...cand.map((c) => c.id).filter((id) => !cur.includes(id))];
+    qDlg.innerHTML = `<div class="s-head"><h2 id="qcTitle">Quick items<small>${keysHtml('Alt+1')} … in this order. The strip never reorders itself.</small></h2><button class="icon-btn" data-q="close" aria-label="Close">${icon('close')}</button></div>
+      <div class="list">${order.map((id) => { const it = nook.get(id), on = cur.includes(id), i = cur.indexOf(id); return `<div class="qc-row ${on ? '' : 'off'}"><span class="n">${on ? i + 1 : ''}</span>${icon(val(it.icon, nook.ctx))}<span class="grow">${esc(labelOf(it))}</span>
+        <button class="icon-btn" data-pin="${id}" aria-pressed="${on}" aria-label="${on ? 'Unpin' : 'Pin'} ${esc(labelOf(it))}">${on ? icon('check') : icon('pin')}</button>
+        <button class="icon-btn" data-mv="${id}" data-d="-1" aria-label="Move ${esc(labelOf(it))} earlier" ${!on || i === 0 ? 'disabled' : ''}>${icon('up')}</button>
+        <button class="icon-btn" data-mv="${id}" data-d="1" aria-label="Move ${esc(labelOf(it))} later" ${!on || i === cur.length - 1 ? 'disabled' : ''}>${icon('down')}</button></div>`; }).join('')}</div>
+      <div class="dlg-foot"><span>While studying, the grading buttons take over the strip.</span><button data-q="auto">Back to automatic</button></div>`;
+    (focusSel && qDlg.querySelector(focusSel) || qDlg.querySelector('button')).focus();
+    return cur;
+  };
+  let cur = null;
+  qDlg.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.q === 'close') return qDlg.close();
+    if (b.dataset.q === 'auto') { appPrefs.pins = null; saveApp(); cur = render(); return; }
+    if (b.dataset.pin) { const id = b.dataset.pin; appPrefs.pins = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(0, 9); saveApp(); cur = render(`[data-pin="${id}"]`); }
+    if (b.dataset.mv) { const id = b.dataset.mv, i = cur.indexOf(id), j = i + +b.dataset.d; const n = [...cur]; [n[i], n[j]] = [n[j], n[i]]; appPrefs.pins = n; saveApp(); cur = render(`[data-mv="${id}"][data-d="${b.dataset.d}"]:not([disabled])`) ; }
+  };
+  qDlg.showModal(); cur = render();
+}
+// ============================================================================
+// Guide: hands-on coach; each step completes when you actually do it.
+// ============================================================================
+const STEPS = () => [
+  { t: `Tap ${MAC ? '⌥ Option' : 'Alt'} once`, p: `Press and release it on its own. Quick items appear beside the nook, numbered 1, 2, 3… like your digit row.${MAC ? '' : ' (On Windows this replaces Alt’s “focus the browser menu”; F10 still does that.)'}`, ev: 'quick' },
+  { t: 'Press a number', p: `Runs that item. Next time skip the strip: ${keysHtml('Alt+1')} runs item 1 directly. Same in every 3sln app.`, ev: 'quickpick' },
+  { t: `Press ${keysText('Mod+K')} and search`, p: 'One field finds actions and content: try “spa” or “to eat”. Type > for actions only.', ev: 'findresult' },
+  { t: 'Type g and pause', p: 'Multi-key shortcuts show what can come next, beside the nook. Then press d.', ev: 'seqdone' },
+  { t: 'Press ?', p: 'Every shortcut, from every part of the app, in one place. Click one to change it.', ev: 'keymap' },
+];
+let coach = null;
+function startCoach() { closeSurface(true); coach = { i: 0 }; renderCoach(); }
+function renderCoach() {
+  let el = $('.coach');
+  if (!coach) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.className = 'coach'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.append(el); el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c === 'end') { coach = null; } else coach.i++; renderCoach(); }); }
+  const steps = STEPS();
+  if (coach.i >= steps.length) { el.innerHTML = `<div class="step"><span>Done</span></div><h3>That’s the whole nook.</h3><p>Same corner, same keys in Storia, Tomo, Donki and Plume. ${keysHtml('Alt+,')} brings this back.</p><div class="acts"><span></span><button class="primary" data-c="end">Close</button></div>`; shared.guideSeen.desktop = true; saveShared(); return; }
+  const s = steps[coach.i];
+  el.innerHTML = `<div class="step"><span>Step ${coach.i + 1} of ${steps.length}</span><span>${steps.map((_, i) => i < coach.i ? '●' : i === coach.i ? '◉' : '○').join(' ')}</span></div><h3>${s.t}</h3><p>${s.p}</p><div class="acts"><button data-c="end">Skip guide</button><button data-c="next">Skip step</button></div>`;
+}
+function coachEvent(ev) {
+  if (!coach) return;
+  const s = STEPS()[coach.i];
+  if (s && (s.ev === ev || ev.startsWith(s.ev))) { coach.i++; setTimeout(renderCoach, 200); }
+}
+
+// ============================================================================
+// Review chrome
+// ============================================================================
+function setPlatform(mac) { MAC = mac; $('#platMac').setAttribute('aria-pressed', mac); $('#platPc').setAttribute('aria-pressed', !mac); $('#tips').innerHTML = `<span>tap ${MAC ? '⌥' : 'Alt'} · ${keysHtml('Alt+1')}</span><span>${keysHtml('Mod+K')}</span><span>g … pause</span><span>${keysHtml('Alt+M')}</span><span>${keysHtml('Alt+,')}</span><span>${keysHtml('?')}</span><span>click a card row, then e</span>`; renderApp(); renderCoach(); }
+$('#platMac').addEventListener('click', () => setPlatform(true));
+$('#platPc').addEventListener('click', () => setPlatform(false));
+$('#resetAll').addEventListener('click', () => { store.del(SHARED_KEY); store.del(APP_KEY); shared = structuredClone(SHARED_DEFAULTS); appPrefs = structuredClone(APP_DEFAULTS); document.body.dataset.side = shared.side; renderApp(); toast('Storage cleared'); });
+document.body.dataset.side = shared.side;
+syncCtx(); setPlatform(MAC);
+window.__nook = { nook, S, get appPrefs() { return appPrefs; }, quickItems, get surface() { return surface?.name; }, get seq() { return seq; }, get MAC() { return MAC; } };
+</script>
+</body>
+</html>

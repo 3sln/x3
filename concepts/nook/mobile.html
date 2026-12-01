@@ -1,0 +1,1120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nook mobile prototype</title>
+<style>
+/* Stand-ins for @3sln/ui --x3-* semantic tokens (names match concepts/design-system/). Nook declares no colours of its own. */
+:root {
+  color-scheme: light dark;
+  --x3-font-ui: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --demo-page: #ecebe8;
+  --x3-fg: #1d1c1a; --x3-fg-muted: #5b5853; --x3-fg-subtle: #8c8882;
+  --x3-line: rgb(30 25 20 / .10); --x3-line-strong: rgb(30 25 20 / .2);
+  --x3-surface-1: #fff; --x3-surface-2: #f3f2ef; --x3-surface-float: #ffffffee;
+  --x3-accent: #5b5bd6; --x3-accent-ink: #fff;
+  --x3-elevation-float: 0 1px 2px rgb(0 0 0 / .06), 0 6px 20px rgb(0 0 0 / .10);
+  --x3-elevation-sheet: 0 2px 6px rgb(0 0 0 / .08), 0 22px 56px rgb(0 0 0 / .20);
+  --x3-scrim: rgb(20 18 16 / .32);
+  --x3-radius-float: 12px; --x3-radius-dialog: 20px;
+  --x3-ease-standard: cubic-bezier(.2,.8,.2,1);
+  --x3-duration-2: 170ms;
+}
+@media (prefers-color-scheme: dark) { :root { --demo-page: #121212; } }
+.phone, .phone[data-theme="light"] {
+  --x3-fg: #1f1a15; --x3-fg-muted: #5f564c; --x3-fg-subtle: #8a8075;
+  --x3-line: rgb(60 40 20 / .11); --x3-line-strong: rgb(60 40 20 / .22);
+  --x3-surface-1: #fffdf9; --x3-surface-2: #f3eee6; --x3-surface-float: rgb(255 253 249 / .92);
+  --app-bg: #f6f2ec; --x3-accent: #c8581f; --x3-accent-ink: #fff; --x3-scrim: rgb(40 25 10 / .28);
+}
+.phone[data-theme="dark"] {
+  --x3-fg: #f4efe8; --x3-fg-muted: #c4bab0; --x3-fg-subtle: #93897e;
+  --x3-line: rgb(255 240 225 / .10); --x3-line-strong: rgb(255 240 225 / .2);
+  --x3-surface-1: #1d1b19; --x3-surface-2: #282522; --x3-surface-float: rgb(38 35 32 / .92);
+  --app-bg: #121110; --x3-accent: #f08c4f; --x3-accent-ink: #1a0d05; --x3-scrim: rgb(0 0 0 / .5);
+  --x3-elevation-float: 0 1px 2px rgb(0 0 0 / .4), 0 6px 20px rgb(0 0 0 / .4);
+  --x3-elevation-sheet: 0 2px 6px rgb(0 0 0 / .4), 0 22px 56px rgb(0 0 0 / .6);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 15px/1.45 var(--x3-font-ui); background: var(--demo-page); color: var(--x3-fg); display: grid; grid-template-columns: minmax(260px, 340px) 1fr; }
+@media (prefers-color-scheme: dark) { body { color: #e8e6e3; } }
+button { font: inherit; color: inherit; }
+.ic { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; display: inline-block; vertical-align: -.25em; }
+
+/* ---------- review chrome (not part of nook) ---------- */
+.side { padding: 28px 24px; overflow: auto; font-size: 14px; }
+.side h1 { font-size: 17px; margin: 0 0 4px; }
+.side p { color: #7a766f; margin: 0 0 14px; }
+.side ul { padding-left: 18px; margin: 0 0 18px; color: #6c6862; }
+.side li { margin-bottom: 6px; }
+.side kbd { font: 12px ui-monospace, monospace; padding: 1px 5px; border: 1px solid #0002; border-radius: 4px; }
+.side .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.side button { border: 1px solid #0002; background: #fff8; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+.side button[aria-pressed="true"] { background: #1d1c1a; color: #fff; }
+@media (prefers-color-scheme: dark) { .side p, .side ul { color: #a29d96; } .side button { background: #fff1; border-color: #fff3; } .side kbd { border-color: #fff3; } .side button[aria-pressed="true"] { background: #eee; color: #111; } }
+.stage { display: grid; place-items: center; padding: 20px; min-height: 0; }
+#debug { position: fixed; left: 12px; bottom: 12px; margin: 0; width: 270px; font: 11.5px/1.5 ui-monospace, monospace; background: #111d; color: #d6f5d6; padding: 10px 12px; border-radius: 10px; z-index: 50; pointer-events: none; white-space: pre-wrap; }
+
+/* ---------- phone + fake app (tomo-like) ---------- */
+.phone { position: relative; width: min(390px, calc((100dvh - 40px) * 390 / 844)); height: min(844px, calc(100dvh - 40px)); border-radius: 46px; border: 10px solid #1b1b1d; overflow: hidden; background: var(--app-bg); color: var(--x3-fg); box-shadow: 0 30px 80px #0004; }
+/* A real phone (portrait or landscape) gets the phone frame full-bleed. */
+@media (max-width: 560px), (pointer: coarse) and (max-height: 500px) {
+  body { display: block; }
+  .side { display: none; }
+  .stage { padding: 0; }
+  .phone { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+}
+.app { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: 44px; }
+.app header { display: flex; align-items: center; justify-content: space-between; padding: 8px 20px 10px; }
+.app h2 { font: 600 26px/1.2 "Iowan Old Style", Georgia, serif; margin: 0; letter-spacing: -.01em; }
+.app .chips { display: flex; gap: 6px; padding: 0 20px 12px; overflow: hidden; }
+.app .chip { font-size: 13px; padding: 5px 11px; border-radius: 99px; background: var(--x3-surface-2); color: var(--x3-fg-muted); white-space: nowrap; }
+.app .chip.on { background: var(--x3-fg); color: var(--app-bg); }
+.books { flex: 1; overflow: auto; padding: 0 12px 190px; overscroll-behavior: contain; }
+.book { display: flex; gap: 12px; align-items: center; padding: 9px 8px; border-radius: 14px; cursor: pointer; border: 0; background: none; width: 100%; text-align: left; }
+.book[aria-selected="true"] { background: var(--x3-surface-2); box-shadow: inset 0 0 0 1px var(--x3-line-strong); }
+.cover { width: 50px; height: 66px; border-radius: 6px; flex: none; box-shadow: 0 2px 6px #0002; }
+.book b { display: block; font-weight: 600; font-size: 15px; }
+.book span { color: var(--x3-fg-subtle); font-size: 13px; }
+.book .prog { height: 3px; background: var(--x3-line); border-radius: 2px; margin-top: 6px; width: 120px; }
+.book .prog i { display: block; height: 100%; background: var(--x3-accent); border-radius: 2px; }
+/* Floating mode: the mini player avoids the handle via the generic overlay insets nook writes
+   (--x3-overlay-inset-inline / --x3-overlay-inset-bottom, per the DS ruling: no product-named token). */
+.mini { position: absolute; left: 10px; right: 10px; bottom: calc(26px + var(--x3-overlay-inset-bottom, 0px)); height: 60px; border-radius: 16px; background: var(--x3-surface-1); box-shadow: var(--x3-elevation-float); display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.phone[data-dock="float"][data-side="right"] .mini { right: var(--x3-overlay-inset-inline, 10px); }
+.phone[data-dock="float"][data-side="left"] .mini { left: var(--x3-overlay-inset-inline, 10px); }
+.phone[data-dock="tabbar"] .mini { bottom: 90px; }
+.mini .cover { width: 34px; height: 44px; }
+.mini .t { flex: 1; min-width: 0; font-size: 13px; }
+.mini .t b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.mini .t span { color: var(--x3-fg-subtle); font-variant-numeric: tabular-nums; }
+.mini .bar { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 2px; background: var(--x3-line); border-radius: 2px; }
+.mini .bar i { display: block; height: 100%; background: var(--x3-accent); border-radius: 2px; }
+.mini .pp { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: none; border: 0; }
+/* Tomo's bottom tab bar. In dock mode the nook is the bar's end cell (on the nook's side). */
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 14px 24px; display: none; background: var(--x3-surface-1); border-top: 1px solid var(--x3-line); }
+.phone[data-dock="tabbar"] .tabbar { display: flex; }
+.tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 4px; border: 0; background: none; font-size: 11px; color: var(--x3-fg-subtle); }
+.tab .ic { width: 22px; height: 22px; }
+.tab[aria-current="page"] { color: var(--x3-accent); }
+.tab.nook-slot { visibility: hidden; flex: 0 0 68px; } /* fixed cell: centre = 14 + 34 = 48 px from the edge on every width */
+.phone[data-side="left"] .tab.nook-slot { order: -1; }
+.toast { position: absolute; left: 50%; top: 52px; transform: translate(-50%, -10px); opacity: 0; background: var(--x3-fg); color: var(--app-bg); padding: 8px 8px 8px 14px; border-radius: 99px; font-size: 13.5px; transition: opacity var(--x3-duration-2), transform var(--x3-duration-2) var(--x3-ease-standard); pointer-events: none; z-index: 40; white-space: nowrap; display: flex; gap: 6px; align-items: center; min-height: 36px; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.show.has-undo { pointer-events: auto; }
+.toast button { border: 0; background: none; color: inherit; font-weight: 700; padding: 2px 8px; border-radius: 99px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.toast:not(.has-undo) { padding-right: 14px; }
+/* A full-screen app modal that registers its own nook scope (storia's reader, here inside tomo). */
+.reader { position: absolute; inset: 0; z-index: 15; background: #f4ecd8; color: #3a2f1e; padding: 52px 26px 120px; overflow: auto; display: none; font: 400 calc(18px * var(--rs, 1))/1.7 "Iowan Old Style", Georgia, serif; }
+.reader.open { display: block; }
+.reader[data-rt="light"] { background: #faf9f7; color: #1a1a1a; }
+.reader[data-rt="night"] { background: #15141b; color: #d7d3e0; }
+.reader h3 { font-size: 13px; font-family: var(--x3-font-ui); letter-spacing: .06em; text-transform: uppercase; opacity: .6; margin: 0 0 16px; display: flex; justify-content: space-between; }
+.reader h3 button { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.confirm-back { position: absolute; inset: 0; z-index: 16; background: var(--x3-scrim); display: none; place-items: center; padding: 24px; }
+.confirm-back.open { display: grid; }
+.confirm { background: var(--x3-surface-1); border-radius: 18px; padding: 20px; box-shadow: var(--x3-elevation-sheet); }
+.confirm h4 { margin: 0 0 6px; font-size: 17px; }
+.confirm p { margin: 0 0 16px; color: var(--x3-fg-muted); font-size: 14px; }
+.confirm .acts { display: flex; gap: 8px; justify-content: flex-end; }
+.confirm button { border: 1px solid var(--x3-line-strong); background: var(--x3-surface-1); border-radius: 10px; padding: 9px 14px; cursor: pointer; }
+.confirm button.danger { background: #b3261e; color: #fff; border-color: transparent; }
+
+/* ---------- NOOK ---------- */
+.nook { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+.nook > * { pointer-events: auto; }
+.handle { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 0; background: var(--x3-surface-float); box-shadow: var(--x3-elevation-float), inset 0 0 0 1px var(--x3-line); color: var(--x3-fg-muted); display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; transition: transform 140ms var(--x3-ease-standard), opacity 140ms; }
+.handle[hidden] { display: none; }
+/* 60 px hit target that never extends toward the screen edge (Android back / iOS edge swipe). */
+.handle::before { content: ""; position: absolute; inset: -8px; }
+.phone[data-side="right"] .handle::before { right: 0; }
+.phone[data-side="left"] .handle::before { left: 0; }
+.handle .ic { width: 22px; height: 22px; }
+.handle.active { transform: scale(.92); }
+.handle:focus-visible { outline: 2px solid var(--x3-accent); outline-offset: 3px; }
+/* hold ring: fills over 480 ms; on release without movement → nook's own menu */
+.handle .ring { position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; opacity: 0; background: conic-gradient(var(--x3-accent) calc(var(--p, 0) * 1turn), transparent 0); -webkit-mask: radial-gradient(circle, transparent 23px, #000 24px); mask: radial-gradient(circle, transparent 23px, #000 24px); }
+.handle.holding .ring { opacity: .9; animation: ring 480ms linear forwards; }
+.handle.held .ring { opacity: 1; --p: 1; animation: none; }
+@property --p { syntax: "<number>"; inherits: false; initial-value: 0; }
+@keyframes ring { from { --p: 0; } to { --p: 1; } }
+/* Docked in a tab bar: same element, same gestures, tab-shaped. */
+.phone[data-dock="tabbar"]:not([data-layer]) .handle { width: var(--cell-w, 70px); height: 52px; margin: -26px 0 0 calc(var(--cell-w, 70px) / -2); border-radius: 14px; background: none; box-shadow: none; flex-direction: column; gap: 2px; font-size: 11px; color: var(--x3-fg-subtle); display: flex; align-items: center; justify-content: center; }
+.phone[data-dock="tabbar"]:not([data-layer]) .handle::before { inset: 0; }
+.handle .tlabel { display: none; }
+.phone[data-dock="tabbar"]:not([data-layer]) .handle .tlabel { display: block; }
+.phone[data-dock="tabbar"]:not([data-layer]) .handle .ring { inset: auto; width: 34px; height: 34px; top: 1px; -webkit-mask: radial-gradient(circle, transparent 15px, #000 16px); mask: radial-gradient(circle, transparent 15px, #000 16px); }
+.firstrun { position: absolute; display: flex; gap: 6px; align-items: center; font-size: 12.5px; padding: 5px 6px 5px 11px; border-radius: 10px; background: var(--x3-fg); color: var(--app-bg); white-space: nowrap; transition: opacity .3s; }
+.firstrun button { border: 0; background: color-mix(in oklab, var(--app-bg) 18%, transparent); color: inherit; border-radius: 7px; padding: 3px 8px; font-size: 12px; cursor: pointer; }
+.firstrun[hidden] { display: none; }
+
+/* Quick strip: rendered above the finger, highlight follows finger x. */
+.strip-layer { position: absolute; inset: 0; pointer-events: none; }
+.strip { position: absolute; height: 56px; border-radius: 28px; background: var(--x3-surface-float); box-shadow: var(--x3-elevation-sheet), inset 0 0 0 1px var(--x3-line); backdrop-filter: blur(10px); opacity: 0; transform: translateY(8px) scale(.98); transition: opacity 120ms, transform 160ms var(--x3-ease-standard); }
+.strip.in { opacity: 1; transform: none; }
+.slot { position: absolute; top: 0; width: 56px; height: 56px; display: grid; place-items: center; color: var(--x3-fg-muted); transition: transform 110ms var(--x3-ease-standard), color 110ms; }
+.slot .ic { width: 24px; height: 24px; }
+.slot::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--x3-accent); opacity: 0; transform: scale(.6); transition: opacity 110ms, transform 140ms var(--x3-ease-standard); z-index: -1; }
+.slot.hot { color: var(--x3-accent-ink); transform: translateY(-14px) scale(1.18); }
+.slot.hot::after { opacity: 1; transform: none; }
+.slot.off { opacity: .35; }
+.slot.hot.off::after { background: var(--x3-fg-subtle); }
+.slot .dot { position: absolute; bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--x3-accent); }
+.slot.hot .dot { background: var(--x3-accent-ink); }
+.slot .more { position: absolute; top: 4px; right: 8px; width: 0; height: 0; border: 4px solid transparent; border-bottom-color: currentColor; opacity: .45; }
+.slot.armed .more { opacity: 1; }
+.caption { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 9px; background: var(--x3-fg); color: var(--app-bg); transition: opacity 100ms; }
+.caption small { font-weight: 400; opacity: .75; margin-left: 6px; }
+.origin { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 1.5px dashed var(--x3-line-strong); display: grid; place-items: center; color: var(--x3-fg-subtle); font-size: 10px; transition: border-color 100ms, color 100ms; }
+.origin.hot { border-color: var(--x3-fg-muted); color: var(--x3-fg); border-style: solid; }
+.opts { position: absolute; display: flex; flex-direction: column-reverse; gap: 4px; padding: 6px; border-radius: 16px; background: var(--x3-surface-1); box-shadow: var(--x3-elevation-sheet), inset 0 0 0 1px var(--x3-line); min-width: 130px; transform: translateX(-50%); }
+.opts > * { padding: 8px 12px; border-radius: 10px; font-size: 14px; white-space: nowrap; display: flex; justify-content: space-between; gap: 12px; border: 0; background: none; text-align: left; color: inherit; }
+.opts .cur::after { content: "current"; font-size: 11px; color: var(--x3-fg-subtle); }
+.opts .hot { background: var(--x3-accent); color: var(--x3-accent-ink); }
+.opts .hot::after { color: inherit; opacity: .7; }
+.opts.tap { pointer-events: auto; }
+.opts.tap button { min-height: 44px; align-items: center; cursor: pointer; }
+.opts .head { font-size: 12px; color: var(--x3-fg-subtle); padding: 4px 12px 0; }
+.scrub { position: absolute; left: 20px; right: 20px; padding: 12px 14px 14px; border-radius: 16px; background: var(--x3-surface-1); box-shadow: var(--x3-elevation-sheet), inset 0 0 0 1px var(--x3-line); font-variant-numeric: tabular-nums; }
+.scrub .row { display: flex; justify-content: space-between; font-size: 13px; color: var(--x3-fg-muted); }
+.scrub .row b { color: var(--x3-fg); font-size: 17px; }
+.scrub .track { position: relative; height: 4px; margin-top: 10px; background: var(--x3-line-strong); border-radius: 2px; }
+.scrub .track i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--x3-accent); border-radius: 2px; }
+.scrub .track s { position: absolute; top: -5px; width: 2px; height: 14px; background: var(--x3-fg-muted); text-decoration: none; }
+.scrub .fine { font-size: 11.5px; color: var(--x3-fg-subtle); margin-top: 8px; }
+
+/* Sheets: full annotated menu + nook's own menu */
+.scrim { position: absolute; inset: 0; background: var(--x3-scrim); opacity: 0; pointer-events: none; transition: opacity 200ms; }
+.scrim.on { pointer-events: auto; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 82%; display: flex; flex-direction: column; background: var(--x3-surface-1); border-radius: var(--x3-radius-dialog) var(--x3-radius-dialog) 0 0; box-shadow: var(--x3-elevation-sheet); transform: translateY(105%); visibility: hidden; }
+.sheet.anim { transition: transform 260ms var(--x3-ease-standard), visibility 0s linear 260ms; }
+.sheet.anim.open { transition: transform 260ms var(--x3-ease-standard), visibility 0s; }
+.nook.sheet-open .handle, .nook.sheet-open .firstrun { opacity: 0; pointer-events: none; }
+.sheet.open, .sheet.dragging { visibility: visible; }
+.sheet.open { transform: none; }
+.sheet:focus { outline: none; }
+.grip { width: 36px; height: 4px; border-radius: 2px; background: var(--x3-line-strong); margin: 8px auto 2px; flex: none; }
+.sheet-head { display: flex; align-items: center; gap: 10px; padding: 6px 12px 8px 18px; flex: none; }
+.sheet-head h3 { margin: 0; font-size: 16px; flex: 1; }
+.sheet-head h3 small { display: block; font-weight: 400; font-size: 12.5px; color: var(--x3-fg-subtle); }
+.icon-btn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: none; display: grid; place-items: center; color: var(--x3-fg-muted); cursor: pointer; }
+.icon-btn:focus-visible, .row-btn:focus-visible, .q:focus-visible, .seg button:focus-visible { outline: 2px solid var(--x3-accent); outline-offset: -2px; }
+.sheet-body { overflow: auto; padding: 0 8px 28px; overscroll-behavior: contain; }
+.find { margin: 2px 10px 6px; display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 42px; border-radius: 12px; background: var(--x3-surface-2); color: var(--x3-fg-subtle); flex: none; }
+.find input { flex: 1; border: 0; background: none; font: inherit; font-size: 16px; color: var(--x3-fg); outline: none; min-width: 0; }
+.quickrow { display: flex; gap: 4px; padding: 8px 6px 10px; }
+.phone[data-side="right"] .quickrow { flex-direction: row-reverse; } /* same positions as the strip: 1 nearest the nook */
+.q { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; border: 0; background: none; padding: 8px 2px; border-radius: 14px; font-size: 11.5px; color: var(--x3-fg-muted); cursor: pointer; position: relative; }
+.q > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q .ic { width: 24px; height: 24px; color: var(--x3-fg); }
+.q .n { position: absolute; top: 2px; right: 10px; font-size: 10px; color: var(--x3-fg-subtle); }
+.q[aria-disabled="true"] { opacity: .4; }
+.group-h { font-size: 12px; font-weight: 600; letter-spacing: .03em; color: var(--x3-fg-subtle); padding: 14px 12px 4px; margin: 0; }
+.group-h.ctx { color: var(--x3-accent); }
+.row-btn { width: 100%; display: flex; align-items: center; gap: 14px; padding: 10px 12px; min-height: 52px; border: 0; background: none; text-align: left; border-radius: 12px; cursor: pointer; }
+.row-btn:active { background: var(--x3-surface-2); }
+.row-btn .ic { width: 22px; height: 22px; color: var(--x3-fg-muted); }
+.row-btn .txt { flex: 1; min-width: 0; }
+.row-btn .txt b { display: block; font-weight: 500; font-size: 15px; }
+.row-btn .txt span { display: block; font-size: 12.5px; color: var(--x3-fg-subtle); line-height: 1.35; }
+.row-btn .val { font-size: 13px; color: var(--x3-fg-muted); white-space: nowrap; }
+.row-btn .tag { font-size: 10.5px; color: var(--x3-fg-subtle); white-space: nowrap; }
+.row-btn[aria-current="page"] .txt b::after { content: " · here"; color: var(--x3-fg-subtle); font-weight: 400; }
+.switch { width: 38px; height: 22px; border-radius: 11px; background: var(--x3-line-strong); position: relative; flex: none; transition: background 150ms; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform 150ms var(--x3-ease-standard); }
+[aria-checked="true"] .switch, .switch.on { background: var(--x3-accent); }
+[aria-checked="true"] .switch::after, .switch.on::after { transform: translateX(16px); }
+.seg { display: flex; gap: 2px; padding: 3px; margin: 0 12px 8px 48px; border-radius: 10px; background: var(--x3-surface-2); }
+.seg button { flex: 1; border: 0; background: none; padding: 7px 4px; border-radius: 8px; font-size: 13px; color: var(--x3-fg-muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--x3-surface-1); color: var(--x3-fg); box-shadow: var(--x3-elevation-float); font-weight: 600; }
+.empty { padding: 18px 12px; color: var(--x3-fg-subtle); font-size: 14px; }
+.spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--x3-line-strong); border-top-color: var(--x3-accent); border-radius: 50%; animation: spin .7s linear infinite; margin-left: 6px; }
+@keyframes spin { to { transform: rotate(1turn); } }
+.nook-sheet .sheet-head .mark { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--x3-surface-2); }
+.reorder { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 12px; }
+.reorder .grow { flex: 1; font-size: 15px; }
+.reorder .num { width: 18px; font-size: 12px; color: var(--x3-fg-subtle); text-align: center; }
+.reorder.off .grow, .reorder.off .ic { opacity: .45; }
+.note { font-size: 12.5px; color: var(--x3-fg-subtle); padding: 4px 12px 10px; margin: 0; }
+
+/* Guide coach card */
+.coach { position: absolute; left: 12px; right: 12px; top: 48px; padding: 14px 14px 12px; border-radius: 18px; background: var(--x3-surface-1); box-shadow: var(--x3-elevation-sheet), inset 0 0 0 1px var(--x3-line); z-index: 30; }
+.coach .step { font-size: 12px; color: var(--x3-fg-subtle); display: flex; justify-content: space-between; }
+.coach h4 { margin: 4px 0 4px; font-size: 16px; }
+.coach p { margin: 0 0 10px; color: var(--x3-fg-muted); font-size: 13.5px; }
+.coach .demo { height: 64px; border-radius: 12px; background: var(--x3-surface-2); position: relative; overflow: hidden; margin-bottom: 10px; }
+.coach .demo .h { position: absolute; bottom: 10px; right: 16px; width: 22px; height: 22px; border-radius: 50%; background: var(--x3-surface-float); box-shadow: inset 0 0 0 1px var(--x3-line-strong); }
+.coach .demo .f { position: absolute; right: 18px; width: 18px; height: 18px; border-radius: 50%; background: var(--x3-accent); opacity: .7; bottom: 12px; }
+.coach .demo[data-k="strip"] .f { animation: dStrip 1.8s var(--x3-ease-standard) infinite; }
+.coach .demo[data-k="menu"] .f { animation: dMenu 1.8s var(--x3-ease-standard) infinite; }
+.coach .demo[data-k="hold"] .f { animation: dHold 1.8s ease-in-out infinite; }
+.coach .demo[data-k="lift"] .f { animation: dLift 2.4s var(--x3-ease-standard) infinite; }
+@keyframes dStrip { 0% { transform: translateX(0); opacity: 0 } 15% { opacity: .8 } 70% { transform: translateX(-150px); opacity: .8 } 100% { transform: translateX(-150px); opacity: 0 } }
+@keyframes dMenu { 0% { transform: translate(0,0); opacity: 0 } 15% { opacity: .8 } 70% { transform: translate(-30px,-36px); opacity: .8 } 100% { transform: translate(-30px,-36px); opacity: 0 } }
+@keyframes dHold { 0%,100% { transform: scale(.7); opacity: .4 } 50% { transform: scale(1.4); opacity: .9 } }
+@keyframes dLift { 0% { transform: translate(0,0); opacity: 0 } 10% { opacity: .8 } 40% { transform: translate(-200px,0) } 55% { transform: translate(-200px,0) } 75% { transform: translate(-200px,-34px) } 90% { opacity: .8 } 100% { transform: translate(-200px,-34px); opacity: 0 } }
+.coach .demo[data-side="left"] { transform: scaleX(-1); }
+.coach .acts { display: flex; justify-content: space-between; align-items: center; }
+.coach .acts button { border: 0; background: none; color: var(--x3-fg-muted); padding: 6px 4px; cursor: pointer; font-size: 13.5px; }
+.coach .acts button.primary { color: var(--x3-accent); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
+}
+</style>
+</head>
+<body>
+<aside class="side">
+  <h1>Nook · mobile prototype (rev 2)</h1>
+  <p>Fake “tomo” audiobook app. Gestures start on the nook (the end cell of the tab bar, or a floating button). Mouse drag works the same as touch.</p>
+  <ul>
+    <li><b>Swipe sideways</b> → quick strip. Icons sit above your finger and the highlight follows it. Let go to run. Slide back onto the dashed ring to cancel.</li>
+    <li><b>Rest on Speed, Sleep or Seek (150 ms), then slide up</b> → options or scrubber. Higher on Seek = finer. A seek only commits if you slid sideways while scrubbing, and you get an Undo.</li>
+    <li><b>Swipe up or diagonally</b>, or <b>tap</b> → full annotated menu.</li>
+    <li><b>Press and hold</b> (ring fills), <b>then let go</b> → the nook's own menu. Holding then moving is still a swipe.</li>
+    <li>Tap a book: the menu gains a contextual group. From it, <i>Open ebook</i> shows nook inside an app modal (reader scope); <i>Remove download</i> shows nook suspended under a confirm.</li>
+  </ul>
+  <div class="row"><button id="dockTab" aria-pressed="true">Dock in tab bar</button><button id="dockFloat" aria-pressed="false">Floating</button></div>
+  <div class="row"><button id="dbgBtn" aria-pressed="false">Gesture debug <kbd>D</kbd></button><button id="guideBtn">Start guide</button></div>
+  <div class="row"><button id="sideBtn">Flip side</button><button id="resetBtn">Clear localStorage</button></div>
+  <p style="margin-top:16px">Prefs persist in <kbd>nook:v1:shared</kbd> (side, sensitivity, haptics, hints) and <kbd>nook:v1:app:tomo</kbd> (quick strip pins, recents).</p>
+</aside>
+<main class="stage">
+  <div class="phone" id="phone" data-side="right" data-theme="light" data-dock="tabbar">
+    <div class="app" id="app" aria-label="Tomo (fake app)">
+      <header><h2>Library</h2><span style="color:var(--x3-fg-subtle);font-size:13px">6 books</span></header>
+      <div class="chips"><span class="chip on">All</span><span class="chip">In progress</span><span class="chip">Downloaded</span><span class="chip">Finished</span></div>
+      <div class="books" id="books" role="listbox" aria-label="Books"></div>
+      <div class="mini" id="mini"></div>
+      <nav class="tabbar" id="tabbar" aria-label="Tomo">
+        <button class="tab">ICON_home<span>Home</span></button>
+        <button class="tab" aria-current="page">ICON_library<span>Library</span></button>
+        <button class="tab">ICON_search<span>Search</span></button>
+        <button class="tab">ICON_download<span>Downloads</span></button>
+        <span class="tab nook-slot" id="nookSlot" aria-hidden="true">ICON_nook<span>More</span></span>
+      </nav>
+    </div>
+    <section class="reader" id="reader" role="dialog" aria-modal="true" aria-label="Reader">
+      <h3><span id="readerTitle">The Hobbit · Chapter 4</span><button id="readerClose" aria-label="Close reader">Close</button></h3>
+      <p>The rain was a pleasant soft rain at first, the kind that hums. Then the hills drew in, the path climbed, and the ponies stumbled on stones that slid under them like loose teeth.</p>
+      <p>They came to a great dark place where the cliffs leaned together. There was a cave there, dry enough, and Thorin said they would rest. Nobody slept well. Bilbo dreamed that a crack in the wall widened, and widened, and that the floor was a door.</p>
+      <p>When he woke the ponies were gone and the crack was a door after all.</p>
+    </section>
+    <div class="confirm-back" id="confirm" role="dialog" aria-modal="true" aria-labelledby="cfH">
+      <div class="confirm"><h4 id="cfH">Remove download?</h4><p>The book stays in your library; the 212 MB audio is deleted from this phone.</p><div class="acts"><button id="cfNo">Cancel</button><button class="danger" id="cfYes">Remove</button></div></div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="nook" id="nook">
+      <div class="scrim" id="scrim"></div>
+      <div class="strip-layer" id="stripLayer" aria-hidden="true"></div>
+      <section class="sheet" id="menu" role="dialog" aria-modal="true" aria-label="Tomo menu" tabindex="-1"></section>
+      <section class="sheet nook-sheet" id="nookMenu" role="dialog" aria-modal="true" aria-label="Nook" tabindex="-1"></section>
+      <div class="firstrun" id="firstrun" hidden><span>Tap or swipe</span><button id="frSide"></button></div>
+      <button class="handle" id="handle" aria-haspopup="dialog" aria-expanded="false" aria-label="Nook: everything Tomo can do here. Hold for nook options.">
+        <span class="ring"></span>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17V7a2 2 0 0 1 2-2h10M11 19v-6a2 2 0 0 1 2-2h6"/><circle cx="18" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg>
+        <span class="tlabel" aria-hidden="true">More</span>
+      </button>
+    </div>
+  </div>
+</main>
+<pre id="debug" hidden></pre>
+
+<script type="module">
+// ============================================================================
+// Icons (stand-in for <x3ui-icon key="…">)
+// ============================================================================
+const ICONS = {
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  back: '<path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4.5h4.5"/><text x="12" y="15.2" font-size="7" text-anchor="middle" fill="currentColor" stroke="none" font-family="system-ui" font-weight="700">10</text>',
+  fwd: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4.5h-4.5"/><text x="12" y="15.2" font-size="7" text-anchor="middle" fill="currentColor" stroke="none" font-family="system-ui" font-weight="700">30</text>',
+  seek: '<path d="M3 12h18"/><circle cx="14" cy="12" r="3" fill="currentColor"/><path d="M3 8v8M21 8v8"/>',
+  speed: '<path d="M4.5 16a8 8 0 1 1 15 0"/><path d="M12 13l4-4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  theme: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+  home: '<path d="M4 11l8-6.5 8 6.5V20h-5.5v-5h-5v5H4z"/>',
+  library: '<path d="M5 4v16M9.5 4v16M14 5l4.5 14.5"/>',
+  collection: '<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M7 4h10"/>',
+  download: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  sync: '<path d="M19.5 9A8 8 0 0 0 5 8M4.5 15A8 8 0 0 0 19 16"/><path d="M19.5 4v5h-5M4.5 20v-5h5"/>',
+  install: '<rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M12 8v6M9.5 11.5L12 14l2.5-2.5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
+  chevron: '<path d="M9.5 6l6 6-6 6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  nook: '<path d="M5 17V7a2 2 0 0 1 2-2h10M11 19v-6a2 2 0 0 1 2-2h6"/><circle cx="18" cy="18" r="1.2" fill="currentColor" stroke="none"/>',
+  guide: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><circle cx="12" cy="16.8" r=".6" fill="currentColor"/>',
+  hand: '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.6-2.2L4.2 15a1.5 1.5 0 0 1 2.3-1.9L8 15"/>',
+  sens: '<path d="M4 12h3l2-5 3 10 2-7 1.5 2H20"/>',
+  vibrate: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 8v8M19.5 8v8"/>',
+  pin: '<path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3z"/><path d="M12 13.5V20"/>',
+  up: '<path d="M7 14l5-5 5 5"/>',
+  down: '<path d="M7 10l5 5 5-5"/>',
+  reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/>',
+  book: '<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v14H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/>',
+  back2: '<path d="M14.5 6l-6 6 6 6"/>',
+  chapter: '<path d="M5 6h14M5 12h14M5 18h9"/>',
+  text: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>',
+  trash: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>',
+  dock: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 15.5h17"/>',
+};
+const icon = (n, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ICONS.nook}</svg>`;
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const val = (v, ...a) => (typeof v === 'function' ? v(...a) : v);
+$('#tabbar').innerHTML = $('#tabbar').innerHTML.replace(/ICON_(\w+)/g, (_, n) => icon(n));
+
+// ============================================================================
+// Storage — localStorage with in-memory fallback. Shared prefs vs per-app prefs.
+// ============================================================================
+const store = {
+  mem: new Map(),
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return this.mem.get(k) ?? d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { this.mem.set(k, v); } },
+  del(k) { try { localStorage.removeItem(k); } catch { this.mem.delete(k); } },
+};
+const SHARED_KEY = 'nook:v1:shared', APP_KEY = 'nook:v1:app:tomo';
+const SHARED_DEFAULTS = { v: 1, side: 'right', sensitivity: 'normal', haptics: true, hintSeen: false, guideSeen: { mobile: false, desktop: false } };
+let shared = { ...structuredClone(SHARED_DEFAULTS), ...store.get(SHARED_KEY, {}) };
+let appPrefs = { v: 1, pins: null, recents: [], ...store.get(APP_KEY, {}) };
+const saveShared = () => store.set(SHARED_KEY, shared);
+const saveApp = () => store.set(APP_KEY, appPrefs);
+
+// ============================================================================
+// Mini nook registry (the real API is in CONCEPT.md §6) — pull model.
+// Items registered by a modal scope carry `layer`; while that layer is open the
+// nook shows only its items. An app modal with no registered items suspends nook.
+// ============================================================================
+function createNook(app) {
+  const items = new Map(), groups = new Map(), providers = [];
+  let ctx = {};
+  const api = {
+    app,
+    group(id, def) { groups.set(id, { id, order: groups.size, ...def }); },
+    register(def) { items.set(def.id, { kind: 'do', priority: 0, group: 'app', ...def }); return { dispose: () => items.delete(def.id) }; },
+    provide(p) { providers.push(p); },
+    setContext(patch) { ctx = { ...ctx, ...patch }; },
+    get ctx() { return ctx; },
+    get providers() { return ctx.layer ? [] : providers; },
+    groups: () => [...groups.values()].sort((a, b) => a.order - b.order),
+    inLayer: () => [...items.values()].filter((i) => (i.layer || null) === (ctx.layer || null)),
+    all: () => api.inLayer().filter((i) => !i.when || i.when(ctx)),
+    get: (id) => items.get(id),
+    suspended: () => !!ctx.layer && !api.inLayer().length,
+  };
+  return api;
+}
+const nook = createNook('tomo');
+
+// ============================================================================
+// Fake app state (tomo)
+// ============================================================================
+const BOOKS = [
+  { id: 'hobbit', title: 'The Hobbit', author: 'J.R.R. Tolkien', dur: 2462, prog: .3, c: ['#3b6e5a', '#a6c48a'] },
+  { id: 'dune', title: 'Dune', author: 'Frank Herbert', dur: 3100, prog: .62, c: ['#b5651d', '#f2c57c'] },
+  { id: 'piranesi', title: 'Piranesi', author: 'Susanna Clarke', dur: 1880, prog: 0, c: ['#2b4c7e', '#9ec1e6'] },
+  { id: 'circe', title: 'Circe', author: 'Madeline Miller', dur: 2600, prog: .05, c: ['#7a2e3a', '#e0a96d'] },
+  { id: 'earthsea', title: 'A Wizard of Earthsea', author: 'Ursula K. Le Guin', dur: 2100, prog: 1, c: ['#4a4e69', '#c9ada7'] },
+  { id: 'remains', title: 'The Remains of the Day', author: 'Kazuo Ishiguro', dur: 2300, prog: 0, c: ['#5c5346', '#d8c3a5'] },
+];
+const S = { book: BOOKS[0], playing: false, pos: 751, speed: 1, sleep: 'off', theme: 'light', selected: null, route: 'library', reader: { size: 100, theme: 'sepia' } };
+const fmt = (s) => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60), r = s % 60; return `${m}:${String(r).padStart(2, '0')}`; };
+const phone = $('#phone');
+
+function renderApp() {
+  $('#books').innerHTML = BOOKS.map((b) => `
+    <button class="book" role="option" data-id="${b.id}" aria-selected="${S.selected?.id === b.id}">
+      <span class="cover" style="background:linear-gradient(160deg,${b.c[0]},${b.c[1]})"></span>
+      <span style="flex:1;min-width:0"><b>${esc(b.title)}</b><span>${esc(b.author)}</span>
+      <span class="prog" style="display:block"><i style="width:${b.prog * 100}%"></i></span></span>
+    </button>`).join('');
+  $('#mini').innerHTML = `
+    <span class="cover" style="background:linear-gradient(160deg,${S.book.c[0]},${S.book.c[1]})"></span>
+    <span class="t"><b>${esc(S.book.title)}</b><span>Ch 4 · ${fmt(S.pos)} / ${fmt(S.book.dur)}${S.speed !== 1 ? ` · ${S.speed}×` : ''}${S.sleep !== 'off' ? ' · ☾' : ''}</span></span>
+    <button class="pp" aria-label="${S.playing ? 'Pause' : 'Play'}">${icon(S.playing ? 'pause' : 'play')}</button>
+    <span class="bar"><i style="width:${(S.pos / S.book.dur) * 100}%"></i></span>`;
+  const sys = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  phone.dataset.theme = S.theme === 'system' ? sys : S.theme;
+  const rd = $('#reader'); rd.dataset.rt = S.reader.theme; rd.style.setProperty('--rs', S.reader.size / 100);
+  syncHandle();
+}
+$('#books').addEventListener('click', (e) => {
+  const b = e.target.closest('.book'); if (!b) return;
+  const book = BOOKS.find((x) => x.id === b.dataset.id);
+  S.selected = S.selected === book ? null : book;
+  nook.setContext({ selection: S.selected });
+  renderApp();
+});
+$('#mini').addEventListener('click', (e) => { if (e.target.closest('.pp')) nook.get('player.toggle').run(); });
+let toastT;
+function toast(msg, undo) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button">Undo</button>' : ''}`;
+  t.classList.toggle('has-undo', !!undo);
+  if (undo) t.querySelector('button').onclick = () => { undo(); t.classList.remove('show'); };
+  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), undo ? 4000 : 1600);
+}
+setInterval(() => { if (S.playing) { S.pos = Math.min(S.book.dur, S.pos + S.speed); renderApp(); } }, 1000);
+
+// App modals: one opts into nook (reader registers a scope), one does not (confirm).
+function openLayer(name) {
+  nook.setContext({ layer: name }); phone.dataset.layer = name;
+  $('#app').inert = true;
+  if (name === 'reader') { $('#reader').classList.add('open'); $('#readerTitle').textContent = `${S.book.title} · Chapter 4`; }
+  if (name === 'confirm') { $('#confirm').classList.add('open'); $('#cfNo').focus(); }
+  syncHandle();
+}
+function closeLayer() {
+  const name = nook.ctx.layer; nook.setContext({ layer: null }); delete phone.dataset.layer;
+  $('#app').inert = false; $('#reader').classList.remove('open'); $('#confirm').classList.remove('open');
+  syncHandle();
+  return name;
+}
+$('#readerClose').onclick = closeLayer;
+$('#cfNo').onclick = closeLayer;
+$('#cfYes').onclick = () => { closeLayer(); toast(`Removed ${S.selected?.title ?? 'download'} from this phone`); };
+
+// ============================================================================
+// What tomo registers (see CONCEPT.md §7 for the real code)
+// ============================================================================
+nook.group('context', { label: (c) => c.selection ? `Selected · ${c.selection.title}` : 'Selected', context: true });
+nook.group('player', { label: () => `Now playing · ${S.book.title}` });
+nook.group('reader', { label: 'Reader' });
+nook.group('go', { label: 'Go to' });
+nook.group('view', { label: 'View' });
+nook.group('app', { label: 'App' });
+
+// Play/pause is a `do` with a dynamic label+icon, not a toggle ("Pause: on" reads wrong).
+nook.register({ id: 'player.toggle', group: 'player', priority: 99, icon: () => (S.playing ? 'pause' : 'play'),
+  label: () => (S.playing ? 'Pause' : 'Play'), run() { S.playing = !S.playing; toast(S.playing ? 'Playing' : 'Paused'); renderApp(); } });
+nook.register({ id: 'player.back', group: 'player', priority: 95, icon: 'back', label: 'Back 10 seconds', short: '−10s', description: 'Repeat what you just missed',
+  run() { S.pos -= 10; toast('Back 10s'); renderApp(); } });
+nook.register({ id: 'player.fwd', group: 'player', priority: 90, icon: 'fwd', label: 'Forward 30 seconds', short: '+30s', description: 'Skip ahead',
+  run() { S.pos += 30; toast('Forward 30s'); renderApp(); } });
+nook.register({ id: 'player.seek', kind: 'range', group: 'player', priority: 85, icon: 'seek', label: 'Seek', description: 'Strip: rest on it, slide up, then slide sideways',
+  value: () => S.pos, min: 0, max: () => S.book.dur, perPx: 6, step: 60, bigStep: 300, format: fmt,
+  set(v) { const before = S.pos; S.pos = v; renderApp(); toast(`Jumped to ${fmt(v)}`, () => { S.pos = before; renderApp(); toast(`Back at ${fmt(before)}`); }); } });
+nook.register({ id: 'player.speed', kind: 'choice', group: 'player', priority: 80, icon: 'speed', label: 'Speed', description: 'Strip: let go or slide up to pick',
+  value: () => S.speed, options: [0.8, 1, 1.25, 1.5, 2].map((v) => ({ value: v, label: `${v}×` })),
+  set(v) { S.speed = v; renderApp(); toast(`Speed ${v}×`); } });
+nook.register({ id: 'player.sleep', kind: 'choice', group: 'player', priority: 60, icon: 'moon', label: 'Sleep timer', short: 'Sleep',
+  value: () => S.sleep, options: [{ value: 'off', label: 'Off' }, { value: '15', label: '15 min' }, { value: '30', label: '30 min' }, { value: 'chapter', label: 'End of chapter' }],
+  set(v) { S.sleep = v; renderApp(); toast(v === 'off' ? 'Sleep timer off' : `Sleep timer: ${v === 'chapter' ? 'end of chapter' : v + ' min'}`); } });
+nook.register({ id: 'player.chapters', kind: 'go', group: 'player', priority: 40, icon: 'chapter', label: 'Chapters', description: '24 chapters · Ch 4 “Over Hill and Under Hill”', run() { toast('Chapters (app view)'); } });
+nook.register({ id: 'player.ebook', kind: 'go', group: 'player', priority: 35, icon: 'book', label: 'Open ebook', description: 'Read along; nook follows you into the reader', run() { openLayer('reader'); } });
+
+nook.register({ id: 'ctx.play', group: 'context', priority: 70, icon: 'play', label: 'Play this book', when: (c) => !!c.selection && c.selection !== S.book,
+  run(c) { S.book = c.selection; S.pos = c.selection.dur * c.selection.prog; S.playing = true; toast(`Playing ${S.book.title}`); renderApp(); } });
+nook.register({ id: 'ctx.download', group: 'context', priority: 60, icon: 'download', label: 'Download for offline', description: '212 MB', when: (c) => !!c.selection,
+  run(c) { toast(`Downloading ${c.selection.title}`); } });
+nook.register({ id: 'ctx.remove', group: 'context', priority: 55, icon: 'trash', label: 'Remove download…', description: 'Asks first (the nook steps aside)', when: (c) => !!c.selection, run() { openLayer('confirm'); } });
+nook.register({ id: 'ctx.finished', kind: 'toggle', group: 'context', priority: 50, icon: 'check', label: 'Finished', when: (c) => !!c.selection,
+  value: (c) => c.selection.prog >= 1, run(c) { c.selection.prog = c.selection.prog >= 1 ? 0 : 1; renderApp(); toast(c.selection.prog >= 1 ? 'Marked finished' : 'Marked unfinished'); } });
+
+for (const [id, label, ic] of [['home', 'Home', 'home'], ['library', 'Library', 'library'], ['search', 'Search', 'search'], ['collections', 'Collections', 'collection'], ['downloads', 'Downloads', 'download'], ['settings', 'Tomo settings', 'settings']])
+  nook.register({ id: `go.${id}`, kind: 'go', group: 'go', priority: id === 'search' ? 70 : 20, quick: id === 'search', icon: ic, label, current: () => S.route === id,
+    run() { S.route = id; toast(`→ ${label}`); } });
+
+nook.register({ id: 'view.theme', kind: 'choice', group: 'view', priority: 30, icon: 'theme', label: 'Theme', options: [{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }],
+  value: () => S.theme, set(v) { S.theme = v; renderApp(); toast(`Theme: ${v}`); } });
+nook.register({ id: 'app.sync', group: 'app', priority: 10, icon: 'sync', label: 'Sync now', description: 'Last synced 4 min ago', run() { toast('Synced'); } });
+nook.register({ id: 'app.install', group: 'app', priority: 5, icon: 'install', label: 'Install Tomo', description: 'Add to home screen', run() { toast('Install prompt (browser)'); } });
+
+// The reader modal's own scope (registered via nook.scope(..., {layer}) in the real API).
+nook.register({ id: 'reader.size', layer: 'reader', kind: 'range', group: 'reader', priority: 90, icon: 'text', label: 'Text size', short: 'Size',
+  value: () => S.reader.size, min: 80, max: 160, perPx: 0.5, step: 5, bigStep: 20, format: (v) => `${Math.round(v)}%`,
+  set(v) { const b = S.reader.size; S.reader.size = Math.round(v / 5) * 5; renderApp(); toast(`Text ${S.reader.size}%`, () => { S.reader.size = b; renderApp(); }); } });
+nook.register({ id: 'reader.theme', layer: 'reader', kind: 'choice', group: 'reader', priority: 85, icon: 'theme', label: 'Reader theme', short: 'Theme',
+  value: () => S.reader.theme, options: [{ value: 'light', label: 'Light' }, { value: 'sepia', label: 'Sepia' }, { value: 'night', label: 'Night' }],
+  set(v) { S.reader.theme = v; renderApp(); toast(`Reader: ${v}`); } });
+nook.register({ id: 'reader.play', layer: 'reader', group: 'reader', priority: 80, icon: () => (S.playing ? 'pause' : 'play'), label: () => (S.playing ? 'Pause' : 'Play'), run() { nook.get('player.toggle').run(); } });
+nook.register({ id: 'reader.close', layer: 'reader', group: 'reader', priority: 70, icon: 'close', label: 'Close reader', run() { closeLayer(); } });
+
+nook.provide({ id: 'books', label: 'Books', icon: 'book', async search(q, { signal }) {
+  await new Promise((r, j) => { const t = setTimeout(r, 160); signal.addEventListener('abort', () => { clearTimeout(t); j(new DOMException('aborted', 'AbortError')); }); });
+  q = q.toLowerCase();
+  return BOOKS.filter((b) => (b.title + ' ' + b.author).toLowerCase().includes(q)).map((b) => ({ id: b.id, title: b.title, subtitle: b.author, run() { S.selected = b; nook.setContext({ selection: b }); renderApp(); toast(`Opened ${b.title}`); } }));
+} });
+
+// ============================================================================
+// Quick strip: stable slots. Pins win; otherwise priority 60–99 (≥100 = scope takeover).
+// Contextual-group items never enter. `when`-false items keep their slot, disabled.
+// Capacity depends on where the handle is; the menu's quick row uses the same number.
+// ============================================================================
+const TH = { slop: 10, angle: 35, originR: 26, slotW: 56, lift: 60, liftFine: 150, dwell: 150, scrubMove: 8, longPress: 480, menuCommit: 80, flick: 0.45 };
+const LOCK = { gentle: 26, normal: 16, quick: 10 };
+const isCtx = (i) => !!nook.groups().find((g) => g.id === i.group)?.context;
+function quickCandidates() { return nook.inLayer().filter((i) => i.icon && i.quick !== false && !isCtx(i)); }
+function stripCapacity() {
+  const p = handleCentre(), w = nookEl.clientWidth;
+  const avail = (shared.side === 'right' ? p.x : w - p.x) - TH.originR - 14;
+  return Math.max(1, Math.min(Math.floor(avail / TH.slotW), w < 360 ? 4 : 6));
+}
+function quickItems(n = stripCapacity()) {
+  if (!nook.all().length) return [];
+  const cand = quickCandidates();
+  const takeover = cand.filter((i) => i.priority >= 100).sort((a, b) => b.priority - a.priority);
+  let list;
+  if (takeover.length) list = takeover;
+  else if (appPrefs.pins && !nook.ctx.layer) list = appPrefs.pins.map((id) => cand.find((i) => i.id === id)).filter(Boolean);
+  else list = cand.filter((i) => i.quick === true || (i.priority >= 60 && i.priority < 100)).sort((a, b) => b.priority - a.priority);
+  return list.slice(0, n);
+}
+const enabled = (it) => !it.when || it.when(nook.ctx);
+
+// ============================================================================
+// Handle placement: floating (≥48 px centre from the side, hit area never toward
+// the edge) or docked as the tab bar's end cell. Writes the generic overlay insets.
+// ============================================================================
+const handle = $('#handle'), layer = $('#stripLayer'), nookEl = $('#nook');
+function handleCentre() { return { x: parseFloat(handle.dataset.cx || 0), y: parseFloat(handle.dataset.cy || 0) }; }
+function placeHandle() {
+  const w = nookEl.clientWidth, h = nookEl.clientHeight;
+  let cx, cy;
+  const docked = phone.dataset.dock === 'tabbar' && !nook.ctx.layer;
+  if (docked) {
+    const r = $('#nookSlot').getBoundingClientRect(), n = nookEl.getBoundingClientRect();
+    cx = r.left - n.left + r.width / 2; cy = r.top - n.top + r.height / 2;
+    phone.style.setProperty('--cell-w', r.width + 'px');
+    phone.style.setProperty('--x3-overlay-inset-inline', '10px');
+  } else {
+    const edge = 48; // centre ≥ 48 px from the side: clear of Android's back-gesture inset at default sensitivity
+    cx = shared.side === 'right' ? w - edge : edge; cy = h - 56;
+    phone.style.setProperty('--x3-overlay-inset-inline', (edge + 22 + 12) + 'px');
+  }
+  handle.style.left = cx + 'px'; handle.style.top = cy + 'px';
+  handle.dataset.cx = cx; handle.dataset.cy = cy;
+  const fr = $('#firstrun');
+  fr.style.top = (cy - (docked ? 64 : 62)) + 'px';
+  if (shared.side === 'right') { fr.style.right = Math.max(8, w - cx - 30) + 'px'; fr.style.left = 'auto'; }
+  else { fr.style.left = Math.max(8, cx - 30) + 'px'; fr.style.right = 'auto'; }
+}
+function syncHandle() {
+  // Hidden with nothing to show, and suspended under app modals that registered no scope.
+  const nothing = !nook.all().length && !nook.providers.length;
+  handle.hidden = nothing || nook.suspended();
+  placeHandle();
+}
+setInterval(syncHandle, 500);
+addEventListener('resize', placeHandle);
+
+// ============================================================================
+// Gesture engine
+// ============================================================================
+let G = { phase: 'idle' };
+let suppressClick = false;
+const dbg = $('#debug');
+let lastEvent = '—';
+function local(e) { const r = nookEl.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }; }
+function haptic(ms = 8) { lastEvent = `haptic ${ms}ms${navigator.vibrate ? '' : ' (unsupported)'}`; if (shared.haptics && navigator.vibrate) try { navigator.vibrate(ms); } catch {} }
+const inwardSign = () => (shared.side === 'right' ? -1 : 1);
+
+handle.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (G.phase !== 'idle') return;
+  e.preventDefault();
+  dismissFirstRun();
+  closeTapOptions();
+  try { handle.setPointerCapture(e.pointerId); } catch {}
+  const p = local(e), c = handleCentre();
+  G = { phase: 'pressed', pid: e.pointerId, ptype: e.pointerType, x0: c.x, y0: c.y, px0: p.x, py0: p.y, x: p.x, y: p.y, w: p.w, h: p.h, t0: performance.now(), samples: [{ x: p.x, y: p.y, t: performance.now() }], slot: -1, mode: null };
+  // Hold arms the nook menu; it opens on release only if the finger did not move (rev 2).
+  handle.classList.add('active', 'holding');
+  G.lp = setTimeout(() => { if (G.phase === 'pressed') { G.held = true; handle.classList.add('held'); haptic(12); lastEvent = 'hold armed (release to open nook menu)'; showDebug(); } }, TH.longPress);
+  suppressClick = false;
+  showDebug();
+});
+handle.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== G.pid) return;
+  const p = local(e), now = performance.now();
+  // Gesture geometry is measured from the handle centre, plus the touch offset inside the handle.
+  G.x = p.x - (G.px0 - G.x0); G.y = p.y - (G.py0 - G.y0);
+  G.samples.push({ x: G.x, y: G.y, t: now }); if (G.samples.length > 6) G.samples.shift();
+  const dx = G.x - G.x0, dy = G.y - G.y0, dist = Math.hypot(dx, dy);
+  if (G.phase === 'pressed') {
+    if (dist > TH.slop) { clearTimeout(G.lp); G.held = false; handle.classList.remove('holding', 'held'); }
+    if (dist >= LOCK[shared.sensitivity]) {
+      const angle = Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI;
+      const inward = dx * inwardSign();
+      G.angle = angle;
+      if (angle < TH.angle && inward > 0) { G.u = { x: dx / dist, y: dy / dist }; startStrip(); }
+      else if (dy < 0) startMenuDrag();
+      else { G.phase = 'void'; lastEvent = 'ignored (outward/down)'; }
+    }
+  } else if (G.phase === 'strip') updateStrip();
+  else if (G.phase === 'menu') updateMenuDrag();
+  showDebug();
+});
+handle.addEventListener('pointerup', (e) => { if (e.pointerId === G.pid) finish(false); });
+handle.addEventListener('pointercancel', (e) => { if (e.pointerId === G.pid) finish(true); });
+handle.addEventListener('lostpointercapture', (e) => { if (e.pointerId === G.pid && G.phase !== 'idle') finish(true); });
+handle.addEventListener('contextmenu', (e) => e.preventDefault());
+handle.addEventListener('click', (e) => {
+  if (suppressClick) { suppressClick = false; e.preventDefault(); return; }
+  if (menuOpen) closeSheet(menuEl); else openMenu();
+});
+
+function finish(cancelled) {
+  clearTimeout(G.lp);
+  handle.classList.remove('active', 'holding', 'held');
+  const phase = G.phase;
+  if (phase !== 'pressed' && phase !== 'idle') suppressClick = true;
+  if (phase === 'strip') endStrip(cancelled);
+  else if (phase === 'menu') endMenuDrag(cancelled);
+  else if (phase === 'pressed' && cancelled) lastEvent = 'cancelled';
+  else if (phase === 'pressed' && G.held) { suppressClick = true; lastEvent = 'hold + release → nook menu'; openNookMenu(); emitGuide('hold'); }
+  else if (phase === 'pressed') lastEvent = 'tap → menu';
+  G = { phase: 'idle', last: G };
+  showDebug();
+}
+
+// ---------- strip ----------
+let stripEls = null;
+function slotCenterX(i) { return G.x0 + inwardSign() * (TH.originR + TH.slotW * (i + 0.5)); }
+function startStrip() {
+  G.items = quickItems();
+  if (!G.items.length) { lastEvent = 'no quick items → menu'; G.phase = 'void'; openMenu(); return; } // no dead gesture
+  G.phase = 'strip'; G.slot = -1; G.mode = 'strip'; G.slotSince = performance.now();
+  G.stripY = G.y0 - 92; // centre of icon row: above the fingertip and the thumb pad
+  lastEvent = `strip (${G.items.length} slots)`;
+  const left = Math.min(slotCenterX(0), slotCenterX(G.items.length - 1)) - TH.slotW / 2;
+  const width = G.items.length * TH.slotW;
+  layer.innerHTML = `
+    <div class="origin" style="left:${G.x0}px;top:${G.y0}px">${icon('close', 'ic')}</div>
+    <div class="strip" style="left:${left - 4}px;top:${G.stripY - 28}px;width:${width + 8}px">${G.items.map((it, i) => {
+      const x = slotCenterX(i) - left + 4 - TH.slotW / 2;
+      const on = it.kind === 'toggle' && val(it.value, nook.ctx);
+      return `<div class="slot ${enabled(it) ? '' : 'off'}" data-i="${i}" style="left:${x}px">${icon(val(it.icon, nook.ctx))}${on ? '<span class="dot"></span>' : ''}${it.kind === 'range' || it.kind === 'choice' ? '<span class="more"></span>' : ''}</div>`;
+    }).join('')}</div>
+    <div class="caption" style="opacity:0"></div>`;
+  stripEls = { strip: $('.strip', layer), caption: $('.caption', layer), origin: $('.origin', layer), slots: [...layer.querySelectorAll('.slot')] };
+  requestAnimationFrame(() => stripEls.strip.classList.add('in'));
+  haptic(6);
+  emitGuide('strip');
+  updateStrip();
+}
+function slotFromX() {
+  const inward = (G.x - G.x0) * inwardSign();
+  if (inward < TH.originR) return -1;
+  const i = Math.floor((inward - TH.originR) / TH.slotW);
+  if (i >= G.items.length) return inward > TH.originR + G.items.length * TH.slotW + 36 ? -1 : G.items.length - 1;
+  if (G.slot >= 0 && i !== G.slot) {
+    const border = TH.originR + TH.slotW * (i > G.slot ? i : G.slot);
+    if (Math.abs(inward - border) < 6) return G.slot;
+  }
+  return i;
+}
+// "Slide up" is measured perpendicular to the swipe's own direction line (fixed at lock),
+// so a rising thumb arc never counts as sliding up (fixes review M1).
+function perpLift() {
+  const u = G.u || { x: inwardSign(), y: 0 };
+  let n = { x: u.y, y: -u.x }; if (n.y > 0) n = { x: -n.x, y: -n.y };
+  return (G.x - G.x0) * n.x + (G.y - G.y0) * n.y;
+}
+function updateStrip() {
+  const lift = perpLift(), now = performance.now();
+  G.lift = lift;
+  if (G.mode === 'strip') {
+    const s = slotFromX();
+    if (s !== G.slot) { G.slot = s; G.slotSince = now; if (s >= 0) haptic(5); }
+    G.dwell = now - G.slotSince;
+    const it = G.items[G.slot];
+    const expandable = it && enabled(it) && (it.kind === 'choice' || it.kind === 'range');
+    G.armed = expandable && G.dwell >= TH.dwell;
+    paintStrip();
+    if (G.armed && lift > TH.lift) return enterExpand(it);
+    if (expandable && !G.armed) clearTimeout(G.armT), (G.armT = setTimeout(() => { if (G.phase === 'strip' && G.mode === 'strip') updateStrip(); }, TH.dwell - G.dwell + 5));
+  } else if (G.mode === 'choice') {
+    if (lift < TH.lift / 2) return exitExpand();
+    const opts = G.expandItem.options;
+    const k = Math.max(0, Math.min(opts.length - 1, Math.floor((lift - TH.lift) / 34)));
+    if (k !== G.opt) { G.opt = k; haptic(5); }
+    layer.querySelectorAll('.opts > div').forEach((d, i) => d.classList.toggle('hot', i === G.opt));
+  } else if (G.mode === 'range') {
+    if (lift < TH.lift / 2) return exitExpand();
+    const it = G.expandItem;
+    const fine = lift > TH.liftFine;
+    if (fine !== G.fine) { G.fine = fine; G.anchorX = G.x; G.anchorV = G.rv; haptic(10); }
+    if (Math.abs(G.x - G.scrubX0) > TH.scrubMove) G.scrubbed = true; // a range commits only after sideways movement in scrub
+    const perPx = it.perPx * (fine ? 0.2 : 1);
+    G.rv = Math.max(it.min, Math.min(val(it.max), G.anchorV + (G.x - G.anchorX) * perPx)); // rightward = later/larger, whatever the side
+    paintScrub();
+  }
+}
+function paintStrip() {
+  const it = G.items[G.slot];
+  stripEls.slots.forEach((el, i) => { el.classList.toggle('hot', i === G.slot); el.classList.toggle('armed', i === G.slot && !!G.armed); });
+  stripEls.origin.classList.toggle('hot', G.slot < 0);
+  const c = stripEls.caption;
+  if (it) {
+    let extra = '';
+    if (!enabled(it)) extra = 'not available here';
+    else if (it.kind === 'toggle') extra = val(it.value, nook.ctx) ? 'on' : 'off';
+    else if (it.kind === 'choice') extra = (it.options.find((o) => o.value === val(it.value)) || {}).label + (G.armed ? ' · slide up' : '');
+    else if (it.kind === 'range') extra = G.armed ? 'slide up to scrub' : 'rest, then slide up';
+    c.innerHTML = `${esc(val(it.label, nook.ctx))}${extra ? `<small>${esc(extra)}</small>` : ''}`;
+    c.style.left = Math.max(80, Math.min(G.w - 80, slotCenterX(G.slot))) + 'px';
+    c.style.top = (G.stripY - 76) + 'px';
+    c.style.opacity = 1;
+  } else { c.innerHTML = 'Let go to cancel'; c.style.left = Math.max(80, Math.min(G.w - 80, G.x0)) + 'px'; c.style.top = (G.stripY - 76) + 'px'; c.style.opacity = .9; }
+}
+function enterExpand(it) {
+  G.mode = it.kind; G.expandItem = it; haptic(12); emitGuide('lift');
+  paintStrip(); // keep the strip's highlight in sync with what expanded (review M2)
+  stripEls.caption.style.opacity = 0;
+  const cx = Math.max(80, Math.min(G.w - 80, slotCenterX(G.slot)));
+  if (it.kind === 'choice') {
+    const cur = val(it.value);
+    G.opt = Math.max(0, it.options.findIndex((o) => o.value === cur));
+    const el = document.createElement('div');
+    el.className = 'opts';
+    el.style.left = cx + 'px'; el.style.bottom = (G.h - (G.stripY - 40)) + 'px';
+    el.innerHTML = it.options.map((o) => `<div class="${o.value === cur ? 'cur' : ''}">${esc(o.label)}</div>`).join('');
+    layer.append(el);
+  } else {
+    G.rv = val(it.value); G.r0 = G.rv; G.anchorX = G.x; G.anchorV = G.rv; G.fine = false; G.scrubX0 = G.x; G.scrubbed = false;
+    const el = document.createElement('div');
+    el.className = 'scrub'; el.style.bottom = (G.h - (G.stripY - 40)) + 'px';
+    layer.append(el);
+    paintScrub();
+  }
+  updateStrip();
+}
+function exitExpand() { G.mode = 'strip'; G.slotSince = performance.now(); G.armed = false; layer.querySelectorAll('.opts,.scrub').forEach((e) => e.remove()); haptic(6); paintStrip(); }
+function paintScrub() {
+  const it = G.expandItem, max = val(it.max), min = it.min, d = G.rv - G.r0;
+  const el = $('.scrub', layer); if (!el) return;
+  el.innerHTML = `<div class="row"><span>${esc(val(it.label))}</span><span>${G.scrubbed ? (d >= 0 ? '+' : '−') + it.format(Math.abs(d)) : 'slide sideways'}</span></div>
+    <div class="row" style="margin-top:2px"><b>${it.format(G.rv)}</b><span>${it.format(max)}</span></div>
+    <div class="track"><i style="width:${((G.rv - min) / (max - min)) * 100}%"></i><s style="left:${((G.r0 - min) / (max - min)) * 100}%"></s></div>
+    <div class="fine">${G.fine ? 'Fine (×0.2)' : 'Higher = finer'} · slide down to cancel · nothing changes until you slide sideways</div>`;
+}
+function endStrip(cancelled) {
+  clearTimeout(G.armT);
+  const it = G.items?.[G.slot];
+  let msg = 'strip: cancelled', keepLayer = false;
+  if (!cancelled && G.mode === 'choice') { const o = G.expandItem.options[G.opt]; G.expandItem.set(o.value, nook.ctx); msg = `choice → ${o.label}`; recordUse(G.expandItem); }
+  else if (!cancelled && G.mode === 'range') {
+    if (G.scrubbed && Math.round(G.rv) !== Math.round(G.r0)) { G.expandItem.set(Math.round(G.rv), nook.ctx); msg = `range → ${G.expandItem.format(G.rv)}`; recordUse(G.expandItem); }
+    else msg = 'range: no sideways movement → nothing changed';
+  }
+  else if (!cancelled && it && !enabled(it)) { msg = `${val(it.label, nook.ctx)} is not available here`; toast(msg); }
+  else if (!cancelled && it) {
+    if (it.kind === 'choice' && it.options.length === 2) { const o = it.options, cur = o.findIndex((x) => x.value === val(it.value)); it.set(o[(cur + 1) % 2].value, nook.ctx); }
+    else if (it.kind === 'choice') { openTapOptions(it, slotCenterX(G.slot)); keepLayer = true; } // no hidden cycling of N>2 options (review D5e)
+    else if (it.kind === 'range') toast('Rest on it, then slide up to scrub');
+    else it.run(nook.ctx);
+    msg = `strip → ${val(it.label, nook.ctx)}`; recordUse(it); haptic(14); emitGuide('pick');
+  }
+  lastEvent = msg;
+  const s = stripEls?.strip; if (s) s.classList.remove('in');
+  const hot = layer.querySelector('.slot.hot');
+  if (hot && !cancelled && !keepLayer) hot.animate([{ transform: 'translateY(-14px) scale(1.18)' }, { transform: 'translateY(-20px) scale(1.35)', opacity: 0 }], { duration: 180 });
+  if (!keepLayer) setTimeout(() => { if (G.phase !== 'strip') layer.querySelectorAll('.strip,.origin,.caption,.scrub,.opts:not(.tap)').forEach((e) => e.remove()); }, 170);
+  else layer.querySelectorAll('.strip,.origin,.caption').forEach((e) => e.remove());
+}
+// Release on a multi-option choice: options stay up as tappable buttons.
+function openTapOptions(it, x) {
+  closeTapOptions();
+  const el = document.createElement('div');
+  el.className = 'opts tap'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', val(it.label));
+  el.style.left = Math.max(80, Math.min(nookEl.clientWidth - 80, x)) + 'px'; el.style.bottom = (nookEl.clientHeight - (handleCentre().y - 120)) + 'px';
+  const cur = val(it.value);
+  el.innerHTML = it.options.map((o) => `<button type="button" class="${o.value === cur ? 'cur' : ''}" data-v="${o.value}">${esc(o.label)}</button>`).join('') + `<div class="head">${esc(val(it.label))}</div>`;
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const o = it.options.find((x) => String(x.value) === b.dataset.v); it.set(o.value, nook.ctx); closeTapOptions(); });
+  layer.append(el);
+  layer.style.pointerEvents = 'none';
+  setTimeout(() => phone.addEventListener('pointerdown', outsideTap, true), 0);
+}
+function outsideTap(e) { if (!e.target.closest('.opts.tap')) closeTapOptions(); }
+function closeTapOptions() { layer.querySelectorAll('.opts.tap').forEach((e) => e.remove()); phone.removeEventListener('pointerdown', outsideTap, true); }
+function recordUse(it) { appPrefs.recents = [it.id, ...appPrefs.recents.filter((x) => x !== it.id)].slice(0, 20); saveApp(); }
+
+// ---------- menu sheet drag ----------
+const menuEl = $('#menu'), nookMenuEl = $('#nookMenu'), scrim = $('#scrim');
+let menuOpen = false, nookOpen = false;
+function startMenuDrag() {
+  G.phase = 'menu'; lastEvent = 'menu drag';
+  renderMenuShell();
+  menuEl.classList.remove('anim'); menuEl.classList.add('dragging');
+  G.sheetH = menuEl.offsetHeight;
+  scrim.style.transition = 'none';
+  updateMenuDrag();
+}
+function updateMenuDrag() {
+  const lift = Math.max(0, G.y0 - G.y + 40);
+  G.lift = lift;
+  const t = Math.max(0, G.sheetH - lift * 1.6);
+  menuEl.style.transform = `translateY(${t}px)`;
+  scrim.style.opacity = Math.min(1, (G.sheetH - t) / G.sheetH);
+}
+function velocityY(g = G) { const s = g.samples || []; if (s.length < 2) return 0; const a = s[0], b = s[s.length - 1]; return (b.y - a.y) / Math.max(1, b.t - a.t); }
+function endMenuDrag(cancelled) {
+  const vy = velocityY();
+  const commit = !cancelled && (G.y0 - G.y > TH.menuCommit || vy < -TH.flick);
+  menuEl.classList.add('anim'); menuEl.classList.remove('dragging'); scrim.style.transition = '';
+  menuEl.style.transform = '';
+  if (commit) { openSheet(menuEl); lastEvent = `menu committed (vy ${vy.toFixed(2)})`; emitGuide('menu'); }
+  else { scrim.style.opacity = 0; lastEvent = 'menu cancelled'; }
+}
+
+// ---------- sheets ----------
+let appInertBefore = false;
+function openSheet(el) {
+  closeAllSheets(el);
+  el.classList.add('anim', 'open'); el.style.transform = '';
+  scrim.classList.add('on'); scrim.style.opacity = 1;
+  if (el === menuEl) { menuOpen = true; handle.setAttribute('aria-expanded', 'true'); }
+  else nookOpen = true;
+  $('#app').inert = true; nookEl.classList.add('sheet-open');
+  el.focus({ preventScroll: true });
+}
+function closeSheet(el) {
+  el.classList.remove('open');
+  if (el === menuEl) { menuOpen = false; handle.setAttribute('aria-expanded', 'false'); } else nookOpen = false;
+  if (!menuOpen && !nookOpen) { scrim.classList.remove('on'); scrim.style.opacity = 0; $('#app').inert = !!nook.ctx.layer; nookEl.classList.remove('sheet-open'); if (el.contains(document.activeElement)) handle.focus({ preventScroll: true }); }
+}
+function closeAllSheets(except) { for (const el of [menuEl, nookMenuEl]) if (el !== except && el.classList.contains('open')) closeSheet(el); }
+scrim.addEventListener('click', () => closeAllSheets());
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && (menuOpen || nookOpen)) { closeAllSheets(); handle.focus(); return; }
+  if (e.key === 'Escape' && nook.ctx.layer) { closeLayer(); return; }
+  if ((e.key === 'd' || e.key === 'D') && !e.composedPath()[0].closest?.('input,textarea')) toggleDebug();
+});
+
+// ---------- full annotated grouped menu ----------
+// The shell (head + search field) renders once per open; typing only re-renders the
+// body, so IME composition and the on-screen keyboard are never disturbed (review M6).
+let query = '', searchAbort = null, results = null, openChoice = null;
+function resetFind() { query = ''; results = null; searchAbort?.abort(); openChoice = null; }
+function openMenu() {
+  if (!menuEl.classList.contains('dragging')) renderMenuShell();
+  openSheet(menuEl); lastEvent = 'menu (tap)'; emitGuide('menu');
+  if (!nook.all().length) $('#menuFind')?.focus(); // search-only app: tap = Find, focused
+}
+function renderMenuShell() {
+  resetFind();
+  const title = nook.ctx.layer === 'reader' ? 'Reader' : 'Tomo';
+  menuEl.setAttribute('aria-label', `${title} menu`);
+  menuEl.innerHTML = `<div class="grip"></div>
+    <div class="sheet-head"><h3>${title}<small>${nook.ctx.layer ? 'Only what the reader offers' : 'Everything Tomo can do here'}</small></h3>
+      <button class="icon-btn" data-act="nook" aria-label="Nook options">${icon('nook')}</button>
+      <button class="icon-btn" data-act="close" aria-label="Close">${icon('close')}</button></div>
+    ${nook.providers.length || !nook.ctx.layer ? `<label class="find">${icon('search')}<input type="search" id="menuFind" placeholder="${nook.providers.length ? 'Search books and actions' : 'Filter'}" autocomplete="off" enterkeyhint="search" aria-controls="menuBody"></label>` : ''}
+    <div class="sheet-body" id="menuBody"></div>`;
+  renderMenuBody();
+}
+function renderMenuBody() {
+  const body = $('#menuBody'); if (!body) return;
+  const st = body.scrollTop;
+  const ctx = nook.ctx;
+  const q = quickItems();
+  const items = nook.all();
+  const ql = query.trim().toLowerCase();
+  let html = '';
+  if (!ql && q.length) {
+    html += `<div class="quickrow" role="toolbar" aria-label="Quick strip, nearest the nook first">${q.map((it, i) => {
+      const on = it.kind === 'toggle' && val(it.value, ctx);
+      return `<button class="q ${on ? 'on' : ''}" data-id="${it.id}" ${enabled(it) ? '' : 'aria-disabled="true"'}><span class="n" aria-hidden="true">${i + 1}</span>${icon(val(it.icon, ctx))}<span>${esc(it.short ? val(it.short, ctx) : val(it.label, ctx))}</span></button>`;
+    }).join('')}</div>`;
+  }
+  for (const g of nook.groups()) {
+    let list = items.filter((i) => i.group === g.id);
+    if (ql) list = list.filter((i) => (val(i.label, ctx) + ' ' + (val(i.description, ctx) || '')).toLowerCase().includes(ql));
+    if (!list.length) continue;
+    list.sort((a, b) => b.priority - a.priority);
+    html += `<div role="group" aria-labelledby="gh-${g.id}"><h4 class="group-h ${g.context ? 'ctx' : ''}" id="gh-${g.id}">${esc(val(g.label, ctx))}</h4>`;
+    html += list.map((it) => rowHtml(it, q)).join('') + '</div>';
+  }
+  if (ql && nook.providers.length) {
+    html += `<div role="group" aria-labelledby="gh-books"><h4 class="group-h" id="gh-books">Books${results === null ? '<span class="spin" aria-label="searching"></span>' : ''}</h4>`;
+    if (results && results.length) html += results.map((r) => `<button class="row-btn" data-result="${r.id}">${icon('book')}<span class="txt"><b>${esc(r.title)}</b><span>${esc(r.subtitle)}</span></span>${icon('chevron')}</button>`).join('');
+    else if (results) html += `<div class="empty">No books match “${esc(query)}”.</div>`;
+    html += '</div>';
+  }
+  if (!html) html = `<p class="empty">${ql ? 'Nothing matches.' : 'Nothing to do here yet.'}</p>`;
+  body.innerHTML = html;
+  body.scrollTop = st;
+}
+function rowHtml(it, q) {
+  const ctx = nook.ctx, slot = q.indexOf(it);
+  const tag = slot >= 0 ? `<span class="tag" aria-hidden="true">strip ${slot + 1}</span>` : '';
+  const desc = val(it.description, ctx);
+  let right = '', role = '', aria = '';
+  if (it.kind === 'toggle') { role = 'role="switch"'; aria = `aria-checked="${!!val(it.value, ctx)}"`; right = `<span class="switch"></span>`; }
+  else if (it.kind === 'choice') { const o = it.options.find((o) => o.value === val(it.value, ctx)); right = `<span class="val">${esc(o?.label || '')}</span>`; aria = `aria-expanded="${openChoice === it.id}"`; }
+  else if (it.kind === 'range') { right = `<span class="val">${esc(it.format(val(it.value, ctx)))}</span>`; aria = `aria-expanded="${openChoice === it.id}"`; }
+  else if (it.kind === 'go') right = icon('chevron');
+  const cur = it.current && val(it.current, ctx) ? 'aria-current="page"' : '';
+  let html = `<button class="row-btn" data-id="${it.id}" ${role} ${aria} ${cur}>${icon(val(it.icon, ctx))}<span class="txt"><b>${esc(val(it.label, ctx))}</b>${desc ? `<span>${esc(desc)}</span>` : ''}</span>${tag}${right}</button>`;
+  if (it.kind === 'choice' && openChoice === it.id) {
+    html += `<div class="seg" role="group" aria-label="${esc(val(it.label, ctx))}">${it.options.map((o) => `<button data-choice="${it.id}" data-v="${o.value}" aria-pressed="${o.value === val(it.value, ctx)}">${esc(o.label)}</button>`).join('')}</div>`;
+  }
+  if (it.kind === 'range' && openChoice === it.id) {
+    // Nudges come from the item's own step/bigStep/format (review M7).
+    const steps = [-(it.bigStep ?? it.step * 5), -it.step, it.step, it.bigStep ?? it.step * 5];
+    html += `<div class="seg" role="group" aria-label="${esc(val(it.label, ctx))}">${steps.map((d) => `<button data-nudge="${it.id}" data-d="${d}">${d < 0 ? '−' : '+'}${esc(it.format(Math.abs(d)))}</button>`).join('')}</div>`;
+  }
+  return html;
+}
+menuEl.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.act === 'close') return closeSheet(menuEl);
+  if (b.dataset.act === 'nook') return openNookMenu();
+  if (b.dataset.choice) { const it = nook.get(b.dataset.choice); const o = it.options.find((x) => String(x.value) === b.dataset.v); it.set(o.value, nook.ctx); recordUse(it); return renderMenuBody(); }
+  if (b.dataset.nudge) { const it = nook.get(b.dataset.nudge); it.set(Math.max(it.min, Math.min(val(it.max), val(it.value) + +b.dataset.d)), nook.ctx); return renderMenuBody(); }
+  if (b.dataset.result) { const r = results.find((x) => x.id === b.dataset.result); closeSheet(menuEl); appPrefs.recents = [`books:${r.id}`, ...appPrefs.recents].slice(0, 20); saveApp(); return r.run(); }
+  const it = b.dataset.id && nook.get(b.dataset.id); if (!it || b.getAttribute('aria-disabled') === 'true') return;
+  recordUse(it);
+  // Rule: toggles and choices keep the menu open (you see the new state); acts and gos close it.
+  if (it.kind === 'toggle') { it.run(nook.ctx); return renderMenuBody(); }
+  if (it.kind === 'choice' || it.kind === 'range') { openChoice = openChoice === it.id ? null : it.id; renderMenuBody(); menuEl.querySelector(`.row-btn[data-id="${it.id}"]`)?.focus(); return; }
+  closeSheet(menuEl); it.run(nook.ctx);
+});
+menuEl.addEventListener('input', (e) => {
+  if (e.target.id !== 'menuFind') return;
+  query = e.target.value;
+  renderMenuBody();
+  if (e.isComposing) return;             // providers wait for committed text
+  runProviders();
+});
+menuEl.addEventListener('compositionend', (e) => { if (e.target.id === 'menuFind') { query = e.target.value; runProviders(); } });
+function runProviders() {
+  results = null; searchAbort?.abort(); searchAbort = new AbortController();
+  const sig = searchAbort.signal;
+  renderMenuBody();
+  if (query.trim() && nook.providers.length) nook.providers[0].search(query.trim(), { signal: sig }).then((r) => { if (!sig.aborted) { results = r; renderMenuBody(); } }).catch(() => {});
+}
+
+// ---------- the nook's own menu (never part of the app) ----------
+let nookView = 'main';
+function openNookMenu(view = 'main') { nookView = view; renderNookMenu(); openSheet(nookMenuEl); }
+function renderNookMenu() {
+  const head = (t, sub, back) => `<div class="grip"></div><div class="sheet-head">${back ? `<button class="icon-btn" data-nv="main" aria-label="Back">${icon('back2')}</button>` : `<span class="mark">${icon('nook')}</span>`}<h3>${t}<small>${sub}</small></h3><button class="icon-btn" data-nact="close" aria-label="Close">${icon('close')}</button></div>`;
+  let h = '';
+  if (nookView === 'main') {
+    h = head('Nook', 'Same corner, same moves, in every 3sln app') + `<div class="sheet-body">
+      <button class="row-btn" data-nv="guide">${icon('guide')}<span class="txt"><b>How the nook works</b><span>A 5-step, hands-on guide for touch</span></span>${icon('chevron')}</button>
+      <div role="group" aria-labelledby="nm-feel"><h4 class="group-h" id="nm-feel">Feel</h4>
+      <div class="row-btn" style="cursor:default">${icon('hand')}<span class="txt"><b>Nook side</b><span>Applies to every 3sln app on this site</span></span></div>
+      <div class="seg" role="group" aria-label="Nook side">${['left', 'right'].map((s) => `<button data-side="${s}" aria-pressed="${shared.side === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div>
+      <div class="row-btn" style="cursor:default">${icon('sens')}<span class="txt"><b>Swipe sensitivity</b><span>How far you move before the nook decides: ${LOCK[shared.sensitivity]}px</span></span></div>
+      <div class="seg" role="group" aria-label="Swipe sensitivity">${['gentle', 'normal', 'quick'].map((s) => `<button data-sens="${s}" aria-pressed="${shared.sensitivity === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div>
+      <button class="row-btn" role="switch" aria-checked="${shared.haptics}" data-nact="haptics">${icon('vibrate')}<span class="txt"><b>Haptics</b><span>${navigator.vibrate ? 'Tick as the highlight moves' : 'Not supported by this browser'}</span></span><span class="switch"></span></button></div>
+      <div role="group" aria-labelledby="nm-app"><h4 class="group-h" id="nm-app">Tomo</h4>
+      <button class="row-btn" data-nv="strip">${icon('pin')}<span class="txt"><b>Quick strip</b><span>${appPrefs.pins ? 'Your order' : 'Automatic (by priority)'} · ${stripCapacity()} fit here</span></span>${icon('chevron')}</button>
+      <button class="row-btn" data-nact="reset">${icon('reset')}<span class="txt"><b>Reset nook for Tomo</b><span>Quick strip order and recents. Side and feel are kept.</span></span></button></div>
+    </div>`;
+  } else if (nookView === 'strip') {
+    const cand = quickCandidates().filter((i) => i.priority < 100).sort((a, b) => b.priority - a.priority);
+    const cur = quickItems(6).map((i) => i.id);
+    const order = [...cur, ...cand.map((i) => i.id).filter((id) => !cur.includes(id))];
+    h = head('Quick strip', `${stripCapacity()} fit beside the nook on this screen`, true) + `<div class="sheet-body">
+      <p class="note">Item 1 sits nearest your thumb. The strip never reorders itself; items that don’t apply right now stay in place, dimmed.</p>
+      ${order.map((id) => { const it = nook.get(id), on = cur.includes(id), i = cur.indexOf(id); return `<div class="reorder ${on ? '' : 'off'}"><span class="num">${on ? i + 1 : ''}</span>${icon(val(it.icon, nook.ctx))}<span class="grow">${esc(val(it.label, nook.ctx))}</span>
+        <button class="icon-btn" data-pin="${id}" aria-pressed="${on}" aria-label="${on ? 'Unpin' : 'Pin'} ${esc(val(it.label, nook.ctx))}">${on ? icon('check') : icon('pin')}</button>
+        ${on ? `<button class="icon-btn" data-mv="${id}" data-d="-1" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button><button class="icon-btn" data-mv="${id}" data-d="1" aria-label="Move down" ${i === cur.length - 1 ? 'disabled' : ''}>${icon('down')}</button>` : ''}</div>`; }).join('')}
+      <button class="row-btn" data-nact="autopins">${icon('reset')}<span class="txt"><b>Back to automatic</b></span></button></div>`;
+  } else if (nookView === 'guide') {
+    h = head('How the nook works', 'Touch guide', true) + `<div class="sheet-body">
+      <p class="note">Every 3sln app keeps everything it can do behind this one button. A few moves, then you know them all:</p>
+      ${[['Swipe sideways', 'Quick strip: the few things you do most. Icons appear above your finger; let go on one.'], ['Rest on Speed or Seek, then slide up', 'Pick or scrub without opening anything. Nothing changes until you choose.'], ['Swipe up, or tap', 'The full menu, grouped and explained. Search lives here too.'], ['Hold until the ring fills, then let go', 'This menu: the nook itself. Never the app’s.']].map(([a, b], i) => `<div class="row-btn" style="cursor:default"><span class="num" style="width:22px;color:var(--x3-accent);font-weight:700">${i + 1}</span><span class="txt"><b>${a}</b><span>${b}</span></span></div>`).join('')}
+      <button class="row-btn" data-nact="coach">${icon('hand')}<span class="txt"><b>Try it now</b><span>Hands-on: each step waits until you do it</span></span>${icon('chevron')}</button></div>`;
+  }
+  nookMenuEl.innerHTML = h;
+}
+nookMenuEl.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.nv) { nookView = b.dataset.nv; renderNookMenu(); nookMenuEl.querySelector('.sheet-head button')?.focus(); return; }
+  if (b.dataset.side) { shared.side = b.dataset.side; saveShared(); applySide(); return renderNookMenu(); }
+  if (b.dataset.sens) { shared.sensitivity = b.dataset.sens; saveShared(); return renderNookMenu(); }
+  if (b.dataset.pin) { const cur = quickItems(6).map((i) => i.id); const id = b.dataset.pin; appPrefs.pins = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(0, 6); saveApp(); return renderNookMenu(); }
+  if (b.dataset.mv) { const cur = quickItems(6).map((i) => i.id); const i = cur.indexOf(b.dataset.mv), j = i + +b.dataset.d; [cur[i], cur[j]] = [cur[j], cur[i]]; appPrefs.pins = cur; saveApp(); renderNookMenu(); nookMenuEl.querySelector(`[data-mv="${b.dataset.mv}"][data-d="${b.dataset.d}"]`)?.focus(); return; }
+  const a = b.dataset.nact;
+  if (a === 'close') return closeSheet(nookMenuEl);
+  if (a === 'haptics') { shared.haptics = !shared.haptics; saveShared(); haptic(20); return renderNookMenu(); }
+  if (a === 'autopins') { appPrefs.pins = null; saveApp(); return renderNookMenu(); }
+  if (a === 'reset') { appPrefs = { v: 1, pins: null, recents: [] }; saveApp(); toast('Nook reset for Tomo'); return renderNookMenu(); }
+  if (a === 'coach') { closeAllSheets(); startCoach(); }
+});
+
+// ---------- first-run hint: one quiet caption, once, with the one setting that matters ----------
+function firstRun() {
+  const fr = $('#firstrun');
+  if (shared.hintSeen) { fr.hidden = true; return; }
+  $('#frSide').textContent = shared.side === 'right' ? 'Left-handed?' : 'Right-handed?';
+  fr.hidden = false;
+}
+function dismissFirstRun() { if (!shared.hintSeen) { shared.hintSeen = true; saveShared(); } $('#firstrun').hidden = true; }
+$('#frSide').addEventListener('click', () => { shared.side = shared.side === 'right' ? 'left' : 'right'; saveShared(); applySide(); dismissFirstRun(); toast(`Nook moved ${shared.side}. Change it any time: hold the nook.`); });
+
+// ---------- guide (hands-on coach) ----------
+const STEPS = [
+  { k: 'strip', t: 'Swipe sideways from the nook', p: 'Put your thumb on the nook and slide toward the middle of the screen.', done: 'strip' },
+  { k: 'strip', t: 'Slide to “Back 10 seconds”, let go', p: 'The highlight follows your finger. Icons stay above it so you can always see them.', done: 'pick' },
+  { k: 'lift', t: 'Rest on Speed, then slide up', p: 'Pause on Speed until its little arrow lights, then slide up to pick a speed.', done: 'lift' },
+  { k: 'menu', t: 'Swipe up from the nook', p: 'Up or diagonally opens everything, grouped and explained. A tap does the same.', done: 'menu' },
+  { k: 'hold', t: 'Hold the nook, then let go', p: 'When the ring fills, let go: the nook’s own menu (guide, side, sensitivity).', done: 'hold' },
+];
+let coach = null;
+function startCoach() { coach = { i: 0 }; renderCoach(); }
+function renderCoach() {
+  let el = $('.coach', phone);
+  if (!coach) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.className = 'coach'; el.setAttribute('role', 'status'); phone.append(el); }
+  if (coach.i >= STEPS.length) {
+    el.innerHTML = `<div class="step"><span>Guide complete</span></div><h4>That’s the whole nook.</h4><p>Same moves in Storia, Tomo, Donki and Plume. Hold the nook any time to see this again.</p><div class="acts"><span></span><button class="primary" data-c="end">Done</button></div>`;
+    shared.guideSeen.mobile = true; saveShared();
+  } else {
+    const s = STEPS[coach.i];
+    el.innerHTML = `<div class="step"><span>Step ${coach.i + 1} of ${STEPS.length}</span><span>${STEPS.map((_, i) => i < coach.i ? '●' : i === coach.i ? '◉' : '○').join(' ')}</span></div>
+      <h4>${s.t}</h4><p>${s.p}</p>
+      <div class="demo" data-k="${s.k}" data-side="${shared.side}"><span class="h"></span><span class="f"></span></div>
+      <div class="acts"><button data-c="end">Skip guide</button><button data-c="next">Skip step</button></div>`;
+  }
+}
+phone.addEventListener('click', (e) => { const b = e.target.closest('.coach button'); if (!b) return; if (b.dataset.c === 'end') { coach = null; renderCoach(); } else { coach.i++; renderCoach(); } });
+function emitGuide(ev) {
+  if (!coach || coach.i >= STEPS.length) return;
+  const s = STEPS[coach.i];
+  if (s.done === ev && (coach.i !== 1 || G.items?.[G.slot]?.id === 'player.back')) { coach.i++; setTimeout(renderCoach, ev === 'menu' || ev === 'hold' ? 0 : 250); if (ev === 'menu' || ev === 'hold') setTimeout(() => { closeAllSheets(); }, 900); }
+}
+
+// ---------- side / dock / debug / review chrome ----------
+function applySide() { phone.dataset.side = shared.side; placeHandle(); renderCoach(); firstRun(); }
+function setDock(mode) { phone.dataset.dock = mode; $('#dockTab').setAttribute('aria-pressed', mode === 'tabbar'); $('#dockFloat').setAttribute('aria-pressed', mode === 'float'); placeHandle(); }
+function toggleDebug() { dbg.hidden = !dbg.hidden; $('#dbgBtn').setAttribute('aria-pressed', String(!dbg.hidden)); showDebug(); }
+function showDebug() {
+  if (dbg.hidden) return;
+  const g = G.phase === 'idle' && G.last ? G.last : G;
+  const dx = (g.x ?? 0) - (g.x0 ?? 0), dy = (g.y ?? 0) - (g.y0 ?? 0);
+  dbg.textContent = [
+    `phase     ${G.phase}${G.phase === 'idle' && G.last ? ` (last: ${G.last.phase})` : ''}`,
+    `pointer   ${g.ptype ?? '—'}   held ${!!g.held}`,
+    `dx, dy    ${dx.toFixed(0)}, ${dy.toFixed(0)}`,
+    `dist      ${Math.hypot(dx, dy).toFixed(0)}  lock@${LOCK[shared.sensitivity]}`,
+    `angle     ${g.angle != null ? g.angle.toFixed(0) + '°' : '—'}  (<${TH.angle}° = strip)`,
+    `mode      ${g.mode ?? '—'}`,
+    `slot      ${g.slot ?? '—'}  ${g.items?.[g.slot] ? val(g.items[g.slot].label, nook.ctx) : ''}`,
+    `dwell     ${g.dwell != null ? g.dwell.toFixed(0) : '—'} ms  armed ${!!g.armed} (≥${TH.dwell})`,
+    `lift⊥     ${g.lift != null ? g.lift.toFixed(0) : '—'}  (expand>${TH.lift}, fine>${TH.liftFine})`,
+    `vy        ${velocityY(g).toFixed(2)} px/ms (flick<-${TH.flick})`,
+    `side      ${shared.side}  dock ${phone.dataset.dock}  layer ${nook.ctx.layer ?? '—'}`,
+    `last      ${lastEvent}`,
+  ].join('\n');
+}
+$('#dbgBtn').addEventListener('click', toggleDebug);
+$('#guideBtn').addEventListener('click', () => { closeAllSheets(); startCoach(); });
+$('#sideBtn').addEventListener('click', () => { shared.side = shared.side === 'right' ? 'left' : 'right'; saveShared(); applySide(); });
+$('#dockTab').addEventListener('click', () => setDock('tabbar'));
+$('#dockFloat').addEventListener('click', () => setDock('float'));
+$('#resetBtn').addEventListener('click', () => { store.del(SHARED_KEY); store.del(APP_KEY); shared = structuredClone(SHARED_DEFAULTS); appPrefs = { v: 1, pins: null, recents: [] }; applySide(); toast('Storage cleared'); });
+
+renderApp(); applySide();
+window.__nook = { get G() { return G; }, get shared() { return shared; }, get appPrefs() { return appPrefs; }, S, nook, quickItems, setDock, openLayer, closeLayer, stripCapacity };
+</script>
+</body>
+</html>

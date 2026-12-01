@@ -1,0 +1,12 @@
+@3sln/ui — third-party icon notices (concept prototype)
+
+Lucide (https://lucide.dev) — ISC licence, see lucide-ISC.txt.
+  Used as the default icon set. Path data copied verbatim from lucide-react v0.547.0;
+  renamed to semantic keys (e.g. trash-2 -> delete); vendor names kept in the pin catalogue.
+  Layer annotations (accent/solid classes) added; no path data modified.
+
+Material Symbols Rounded (https://github.com/google/material-design-icons) — Apache License 2.0,
+see material-symbols-Apache-2.0.txt.
+  Optional set (@3sln/ui/icons/material). Path data (weight 400, 24px, viewBox 0 -960 960 960)
+  copied verbatim. CHANGES: mapped to semantic keys (e.g. notifications -> bell); rendered with a
+  0.92 scale transform for optical alignment with the default set. No path data modified.

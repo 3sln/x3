@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x3ui screens</title>
+<script src="x3ui.proto.js"></script>
+<!-- The theme generator is a separate, DOM-free module (@3sln/ui/theme); the runtime never loads it. -->
+<script src="x3ui-theme.proto.js"></script>
+<style>
+  body{padding-bottom:var(--x3-space-9);background:var(--x3-surface-1)}
+  .wrap{max-inline-size:96rem;margin:auto;padding:0 var(--x3-space-5)}
+  header.top{padding:var(--x3-space-7) 0 var(--x3-space-4);max-inline-size:52rem}
+  .eyebrow{font-size:var(--x3-text-xs);letter-spacing:var(--x3-tracking-caps);text-transform:uppercase;color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong)}
+  h1{font-size:var(--x3-text-4xl);line-height:var(--x3-leading-tight);letter-spacing:var(--x3-tracking-tight);font-weight:var(--x3-weight-strong);margin:var(--x3-space-2) 0 var(--x3-space-3)}
+  .lede{font-size:var(--x3-text-lg);color:var(--x3-fg-muted);max-inline-size:var(--x3-measure)}
+  .ladder{display:flex;flex-wrap:wrap;gap:var(--x3-space-2);margin-top:var(--x3-space-5)}
+  .ladder span{font-size:var(--x3-text-xs);padding:.2rem .6rem;border-radius:var(--x3-radius-full);background:var(--x3-bg);box-shadow:inset 0 0 0 1px var(--x3-line);color:var(--x3-fg-muted)}
+  .ladder b{color:var(--x3-fg);font-weight:var(--x3-weight-strong)}
+  section.screen{padding:var(--x3-space-7) 0 var(--x3-space-4);border-top:1px solid var(--x3-line);margin-top:var(--x3-space-5)}
+  .sh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--x3-space-4);align-items:end;margin-bottom:var(--x3-space-5)}
+  .sh h2{font-size:var(--x3-text-2xl);font-weight:var(--x3-weight-strong);letter-spacing:var(--x3-tracking-tight)}
+  .sh p{color:var(--x3-fg-muted);max-inline-size:44rem}
+  .stage{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--x3-space-6);align-items:start}
+  .device{position:relative;inline-size:390px;block-size:800px;border-radius:44px;padding:10px;background:#141414;box-shadow:var(--x3-elevation-modal)}
+  .device iframe{inline-size:370px;block-size:780px;border-radius:34px;display:block;background:var(--x3-bg)}
+  .device .status{position:absolute;inset:10px 10px auto;block-size:44px;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 36px;font:600 14px/1 var(--x3-font-sans);pointer-events:none;border-radius:34px 34px 0 0}
+  .device .home{position:absolute;inset:auto 0 18px;margin:auto;inline-size:120px;block-size:5px;border-radius:3px;background:currentColor;opacity:.35;pointer-events:none}
+  .desk{min-inline-size:0}
+  .win{border-radius:var(--x3-radius-3);overflow:hidden;box-shadow:var(--x3-elevation-sheet),0 0 0 1px var(--x3-line);background:var(--x3-bg)}
+  .win .chrome{block-size:2rem;display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--x3-surface-2)}
+  .win .chrome i{inline-size:10px;block-size:10px;border-radius:50%;background:var(--x3-line-strong)}
+  .win .chrome span{margin:auto;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
+  .scaler{position:relative;overflow:hidden}
+  .scaler iframe{inline-size:1180px;block-size:720px;transform-origin:0 0;display:block}
+  .rules{margin-top:var(--x3-space-5);display:grid;gap:var(--x3-space-2);grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))}
+  .rules div{padding:var(--x3-space-3) var(--x3-space-4);border-radius:var(--x3-radius-card);background:var(--x3-bg);font-size:var(--x3-text-sm);color:var(--x3-fg-muted);line-height:1.5}
+  .rules b{display:block;color:var(--x3-fg);font-weight:var(--x3-weight-strong);margin-bottom:2px}
+  .lbl{font-size:var(--x3-text-xs);color:var(--x3-fg-muted);margin-bottom:var(--x3-space-2);letter-spacing:var(--x3-tracking-caps);text-transform:uppercase;font-weight:var(--x3-weight-strong)}
+  .picker{display:flex;gap:var(--x3-space-2);flex-wrap:wrap}
+  @media (max-width:72rem){.stage{grid-template-columns:1fr}.device{margin:auto}}
+  @media (max-width:30rem){.wrap{padding:0 var(--x3-space-4)}.device{zoom:.86}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">@3sln/ui · example screens</div>
+    <h1>One markup, two presentations.</h1>
+    <p class="lede">Each screen is a single document rendered twice: in a 370px phone (touch input, safe areas) and a 1180px desktop window. Each frame runs its own <code>install()</code>. Menus become sheets in compact width, tooltips and shortcut hints only exist with a fine pointer, and secondary actions live one step down the disclosure ladder. Everything is live — tap, right-click, long-press, use the keyboard.</p>
+    <div class="ladder"><span><b>L0</b> content + one primary action</span><span><b>L1</b> persistent chrome (≤3 phone, ≤7 desktop)</span><span><b>L2</b> view overflow ⋯</span><span><b>L3</b> object context menu</span><span><b>L4</b> detail zoom (sheet / inspector)</span><span><b>L5</b> command palette (nook)</span></div>
+  </header>
+  <div id="screens"></div>
+</div>
+
+<script>
+const X = window.X3UI;
+const pageUi = X.install(document);
+
+/* -------- App CSS shared by the example frames (unlayered app styles over x3 layers) -------- */
+const APP_CSS = `
+body{min-block-size:100dvh;overflow-x:hidden}
+.cover{aspect-ratio:1;border-radius:var(--x3-radius-2);background:linear-gradient(155deg,oklch(62% .12 var(--h)),oklch(32% .07 calc(var(--h) + 30)));color:oklch(97% .02 var(--h));
+  display:grid;align-content:end;padding:12%;font:600 clamp(9px,1.6cqi,22px)/1.1 var(--x3-font-serif);container-type:inline-size;box-shadow:inset 0 0 0 1px oklch(0% 0 0 / .08)}
+.cover b{font-size:13cqi;font-weight:600;line-height:1.05}.cover small{font:500 6cqi/1.3 var(--x3-font-sans);opacity:.8;text-transform:uppercase;letter-spacing:.06em}
+.muted{color:var(--x3-fg-muted)} .subtle{color:var(--x3-fg-muted)}
+.top{display:flex;align-items:center;gap:var(--x3-space-1);padding:calc(var(--x3-inset-top) + var(--x3-space-2)) var(--x3-space-3) var(--x3-space-2)}
+.top .title{flex:1;min-inline-size:0;text-align:center;font-size:var(--x3-text-sm);color:var(--x3-fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+x3ui-menu button[aria-checked=true]::after{content:"✓";margin-inline-start:auto;color:var(--x3-accent-text)}
+
+/* ---------------- Player ---------------- */
+.pl{display:grid;grid-template-columns:minmax(0,1fr);block-size:100dvh}
+.pl-stage{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);min-block-size:0;min-inline-size:0}
+.pl-art{display:grid;place-items:center;padding:var(--x3-space-4) var(--x3-space-6);min-block-size:0}
+.pl-art .cover{block-size:100%;max-block-size:22rem;inline-size:auto;max-inline-size:100%;box-shadow:var(--x3-elevation-sheet)}
+.pl-controls{display:grid;gap:var(--x3-space-4);padding:0 var(--x3-space-5) calc(var(--x3-space-4) + var(--x3-inset-bottom));max-inline-size:32rem;inline-size:100%;margin:auto}
+.pl-meta{display:flex;align-items:center;gap:var(--x3-space-3)}
+.pl-meta div{flex:1;min-inline-size:0}
+.pl-meta h1{font-size:var(--x3-text-xl);font-weight:var(--x3-weight-strong);letter-spacing:var(--x3-tracking-tight);line-height:var(--x3-leading-tight)}
+.pl-meta p{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+.scrub{block-size:var(--x3-hit);display:grid;align-items:center;cursor:pointer;touch-action:none}
+.scrub .tr{block-size:4px;border-radius:2px;background:var(--x3-surface-3);position:relative}
+.scrub .tr i{position:absolute;inset-block:0;inset-inline-start:0;border-radius:2px;background:var(--x3-accent-graphic)}
+.scrub .tr i::after{content:"";position:absolute;inset-inline-end:-6px;top:-4px;inline-size:12px;block-size:12px;border-radius:50%;background:var(--x3-accent-graphic);box-shadow:var(--x3-elevation-raised)}
+.times{display:flex;justify-content:space-between;font-size:var(--x3-text-xs);color:var(--x3-fg-muted);font-variant-numeric:tabular-nums;margin-top:-6px}
+.transport{display:flex;align-items:center;justify-content:space-evenly}
+.transport .big{inline-size:4.25rem;block-size:4.25rem;--x3-icon-size:1.75rem;--x3-icon-fill:currentColor}
+.transport .skip{--x3-icon-size:1.6rem;inline-size:3.25rem;block-size:3.25rem}
+.pl-foot{display:flex;justify-content:space-between;align-items:center}
+.pl-foot button{font-weight:var(--x3-weight-regular);color:var(--x3-fg-muted)}
+.chapters{display:grid;gap:1px;padding:var(--x3-space-1)}
+.chapters button{display:grid;grid-template-columns:2rem 1fr auto;gap:var(--x3-space-2);align-items:center;text-align:start;min-block-size:var(--x3-row-h);padding:var(--x3-space-2) var(--x3-space-3);border-radius:var(--x3-radius-2);font-size:var(--x3-control-text)}
+.chapters button:hover{background:var(--x3-state-hover)}
+.chapters button[aria-current=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+.chapters span:first-child,.chapters span:last-child{color:var(--x3-fg-muted);font-size:var(--x3-text-sm);font-variant-numeric:tabular-nums}
+.chapters button[aria-current=true] span{color:inherit}
+.pl-side{display:none}
+x3ui-popover#pl-ch{min-inline-size:22rem}
+@media (min-width:64rem){
+  .pl{grid-template-columns:minmax(0,1fr) 22rem}
+  .pl-side{display:flex;flex-direction:column;min-block-size:0;padding:var(--x3-space-5) var(--x3-space-3) var(--x3-space-5) 0}
+  .pl-side h2{font-size:var(--x3-text-sm);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);padding:0 var(--x3-space-3) var(--x3-space-2)}
+  .pl-side .chapters{overflow:auto}
+  .pl-foot .ch-btn{visibility:hidden}
+  .pl-art .cover{max-block-size:24rem}
+}
+
+/* ---------------- Study ---------------- */
+.st{display:grid;grid-template-rows:auto minmax(0,1fr) auto;block-size:100dvh}
+.st .prog{flex:1;block-size:4px;border-radius:2px;background:var(--x3-surface-3);margin:0 var(--x3-space-3);position:relative;max-inline-size:28rem}
+.st .prog i{position:absolute;inset:0 60% 0 0;border-radius:2px;background:var(--x3-accent-graphic)}
+.st .left{font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-variant-numeric:tabular-nums;min-inline-size:4.5rem;text-align:end}
+.st-main{display:grid;place-items:center;padding:var(--x3-space-4);min-block-size:0}
+.card{inline-size:min(100%,36rem);min-block-size:min(100%,22rem);display:grid;align-content:center;justify-items:center;gap:var(--x3-space-4);text-align:center;
+  padding:var(--x3-space-6) var(--x3-space-5);border-radius:var(--x3-radius-4);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-raised),0 0 0 1px var(--x3-line);user-select:none;-webkit-user-select:none}
+.card .deck{font-size:var(--x3-text-xs);letter-spacing:var(--x3-tracking-caps);text-transform:uppercase;color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong)}
+.card .q{font-size:var(--x3-text-5xl);font-weight:var(--x3-weight-strong);line-height:1.1}
+.card .a{display:grid;gap:var(--x3-space-2);padding-top:var(--x3-space-4);border-top:1px solid var(--x3-line);inline-size:100%}
+.card .reading{font-size:var(--x3-text-xl);color:var(--x3-accent-text);font-weight:var(--x3-weight-strong)}
+.card .mean{font-size:var(--x3-text-lg)}
+.card .ex{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+.st-actions{padding:var(--x3-space-3) var(--x3-space-4) calc(var(--x3-space-4) + var(--x3-inset-bottom));display:grid;justify-items:center}
+.st-actions > *{inline-size:min(100%,36rem)}
+.reveal{min-block-size:3.25rem}
+.rate{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--x3-space-2)}
+.rate button{flex-direction:column;gap:1px;min-block-size:3.25rem;padding:0 var(--x3-space-1)}
+.rate button small{font-size:var(--x3-text-xs);font-weight:var(--x3-weight-regular);opacity:.75}
+.rate kbd{position:absolute;inset:4px 4px auto auto;font-size:10px;min-inline-size:1.3em}
+
+/* ---------------- Editor ---------------- */
+.ed{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);block-size:100dvh}
+.ed .top{border-bottom:1px solid var(--x3-line);padding-inline:var(--x3-space-3)}
+.crumb{flex:1;min-inline-size:0;font-size:var(--x3-text-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:var(--x3-space-2)}
+.crumb span{color:var(--x3-fg-muted)} .crumb b{font-weight:var(--x3-weight-strong)}
+.saved{font-size:var(--x3-text-xs);color:var(--x3-fg-muted);margin-inline-end:var(--x3-space-2);display:flex;gap:4px;align-items:center}
+.ed-body{display:grid;grid-template-columns:minmax(0,1fr);min-block-size:0}
+.ed-main{display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:0}
+.ed-tools{padding:var(--x3-space-1) var(--x3-space-3);border-bottom:1px solid var(--x3-line);background:var(--x3-bg)}
+.ed-tools hr{block-size:1.25rem;inline-size:0;border:0;border-inline-start:1px solid var(--x3-line);margin:0 var(--x3-space-1)}
+.ms{overflow:auto;padding:var(--x3-space-6) var(--x3-space-5) var(--x3-space-9)}
+.ms > *{max-inline-size:var(--x3-measure);margin-inline:auto}
+.ms h2{font:var(--x3-weight-strong) var(--x3-text-2xl)/var(--x3-leading-tight) var(--x3-font-reading);margin-bottom:var(--x3-space-5)}
+.ms p{font:var(--x3-text-lg)/var(--x3-leading-relaxed) var(--x3-font-reading);margin-bottom:var(--x3-space-4);border-radius:var(--x3-radius-1)}
+.ms p:focus-within,.ms p.ctx{background:var(--x3-state-hover);box-shadow:0 0 0 6px var(--x3-state-hover)}
+.ms mark{background:var(--x3-warning-soft);color:inherit;border-radius:2px;box-shadow:0 2px 0 var(--x3-warning-text)}
+.insp{display:none}
+.insp-body{display:grid;gap:var(--x3-space-5);padding:var(--x3-space-5) var(--x3-space-4)}
+.insp h3{font-size:var(--x3-text-xs);letter-spacing:var(--x3-tracking-caps);text-transform:uppercase;color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);margin-bottom:var(--x3-space-2)}
+.insp dl{display:grid;grid-template-columns:auto 1fr;gap:var(--x3-space-2) var(--x3-space-4);font-size:var(--x3-text-sm)}
+.insp dt{color:var(--x3-fg-muted)}
+.chipset{display:flex;flex-wrap:wrap;gap:var(--x3-space-1)}
+.chipset span{font-size:var(--x3-text-xs);padding:.2rem .6rem;border-radius:var(--x3-radius-full);background:var(--x3-surface-2)}
+.note{font-size:var(--x3-text-sm);color:var(--x3-fg-muted);line-height:1.6}
+@media (min-width:64rem){
+  .ed-body.with-insp{grid-template-columns:minmax(0,1fr) 18rem}
+  .ed-body.with-insp .insp{display:block;border-inline-start:1px solid var(--x3-line);overflow:auto;background:var(--x3-surface-1)}
+}
+@media (max-width:40rem){
+  .ed-main{grid-template-rows:minmax(0,1fr)}
+  .ed-tools{position:fixed;inset:auto 0 calc(var(--x3-keyboard-inset));z-index:var(--x3-z-chrome);border-bottom:0;border-top:1px solid var(--x3-line);
+    padding:var(--x3-space-1) var(--x3-space-2) calc(var(--x3-space-1) + var(--x3-inset-bottom));background:var(--x3-surface-float);box-shadow:var(--x3-elevation-sheet)}
+  .ms{padding:var(--x3-space-5) var(--x3-space-4) var(--x3-space-10)}
+  .ms p{font-size:var(--x3-text-md)}
+  .saved{display:none}
+}
+
+/* ---------------- Library ---------------- */
+.lib{display:grid;grid-template-rows:minmax(0,1fr) auto;block-size:100dvh}
+.lib-main{overflow:auto;padding:calc(var(--x3-inset-top) + var(--x3-space-3)) var(--x3-space-4) var(--x3-space-6)}
+.lib-head{display:flex;align-items:center;gap:var(--x3-space-1);margin-bottom:var(--x3-space-3)}
+.lib-head h1{flex:1;font-size:var(--x3-text-3xl);font-weight:var(--x3-weight-strong);letter-spacing:var(--x3-tracking-tight)}
+.chips{display:flex;gap:var(--x3-space-2);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--x3-space-4)) var(--x3-space-3);padding:0 var(--x3-space-4)}
+.chips button{flex:none;min-block-size:2.25rem;padding:0 var(--x3-space-4);border-radius:var(--x3-radius-full);font-size:var(--x3-text-sm);background:var(--x3-surface-1);box-shadow:inset 0 0 0 1px var(--x3-line);position:relative}
+.chips button::after{content:"";position:absolute;inset:min(0px,calc((2.25rem - var(--x3-hit)) / 2)) 0}
+.chips button[aria-pressed=true]{background:var(--x3-fg);color:var(--x3-bg);box-shadow:none}
+.rows{display:grid}
+.row{display:grid;grid-template-columns:3.5rem minmax(0,1fr) auto auto;gap:var(--x3-space-3);align-items:center;padding:var(--x3-space-2);margin:0 calc(-1 * var(--x3-space-2));border-radius:var(--x3-radius-3);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.row:hover{background:var(--x3-state-hover)}
+.row.ctx{background:var(--x3-state-press)}
+.row .t{font-weight:var(--x3-weight-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{font-size:var(--x3-text-sm);color:var(--x3-fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .p{font-size:var(--x3-text-xs);color:var(--x3-fg-muted);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:var(--x3-space-2)}
+.ring{inline-size:1.25rem;block-size:1.25rem;border-radius:50%;background:conic-gradient(var(--x3-accent-graphic) var(--x3-progress),var(--x3-surface-3) 0);mask:radial-gradient(circle,transparent 52%,#000 54%)}
+.row .more{color:var(--x3-fg-muted)}
+.nav{display:flex;justify-content:space-around;padding:var(--x3-space-1) var(--x3-space-2) calc(var(--x3-space-1) + var(--x3-inset-bottom));background:var(--x3-surface-float);box-shadow:0 -1px 0 var(--x3-line)}
+.nav a{display:grid;justify-items:center;gap:2px;min-inline-size:4rem;padding:var(--x3-space-1);font-size:11px;color:var(--x3-fg-muted);text-decoration:none;--x3-icon-size:1.5rem}
+.nav a[aria-current=page]{color:var(--x3-accent-text);--x3-icon-fill:color-mix(in oklch,currentColor 15%,transparent)}
+.brand{display:none}
+@media (min-width:64rem){
+  .lib{grid-template-columns:14rem minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .nav{order:-1;flex-direction:column;justify-content:flex-start;gap:2px;padding:var(--x3-space-5) var(--x3-space-3);background:transparent;box-shadow:inset -1px 0 0 var(--x3-line)}
+  .nav a{display:flex;gap:var(--x3-space-3);font-size:var(--x3-text-sm);padding:0 var(--x3-space-3);min-block-size:2.5rem;align-items:center;border-radius:var(--x3-radius-2);color:var(--x3-fg-muted);--x3-icon-size:1.25rem}
+  .nav a:hover{background:var(--x3-state-hover)}
+  .nav a[aria-current=page]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+  .brand{display:block;font:600 var(--x3-text-xl)/1 var(--x3-font-serif);padding:0 var(--x3-space-3) var(--x3-space-5)}
+  .lib-main{padding:var(--x3-space-6) var(--x3-space-7)}
+  .row{grid-template-columns:3.5rem minmax(0,2fr) minmax(0,1fr) auto auto}
+  .row .p{justify-content:flex-end}
+  .row .more{opacity:0;transition:opacity var(--x3-duration-2)}
+  .row:hover .more,.row:focus-within .more,.row.ctx .more{opacity:1}
+}
+@media (max-width:63.99rem){.row .col-extra{display:none}}
+`;
+
+/* ---------------- Screens ---------------- */
+const BOOKS = [
+  ['The Salt Road', 'Ines Varga', 28, '11h 4m', 62], ['Small Hours', 'J. Okafor', 210, '7h 52m', 18], ['Undergrowth', 'Pell & Rowan', 150, '9h 30m', 100],
+  ['Bright Static', 'Kit Moreau', 95, '6h 12m', 0], ['Velvet Year', 'A. Laine', 330, '12h 40m', 41], ['The Cartographer', 'Mina Oduya', 250, '10h 5m', 77], ['North of Quiet', 'S. Halvorsen', 190, '8h 20m', 5],
+];
+const coverHtml = (t, a, h) => `<div class="cover" style="--h:${h}"><small>${a}</small><b>${t}</b></div>`;
+const CHAPTERS = ['Harbour Lights', 'The Ledger', 'Low Tide', 'A Letter from Vigo', 'Salt and Iron', 'The Long Night', 'Crossing', 'The Keeper', 'Fog Signal', 'Weather Station', 'Return'];
+
+const SCREENS = [
+  {
+    id: 'player', title: 'Player — tomo / storia',
+    blurb: 'Publisher-themed now-playing. The cover and transport earn the canvas; chapters are L1 on desktop (there is room) and an L4 sheet on phones; everything else is in ⋯.',
+    picker: true,
+    rules: [
+      ['L0/L1 · canvas', 'Cover, title, scrubber, transport. Nothing else is persistent on the phone except Chapters and Speed — the two things listeners change mid-chapter.'],
+      ['Space decides chapters', 'Same markup: ≥64rem shows the chapter list as a side panel; below, the button opens it as a sheet (presentation=auto).'],
+      ['Keyboard is free on desktop', 'Space/k, j/←, l/→ are registered in ui.keys with a target button; the tooltip reads the label and aria-keyshortcuts. No tooltips on the phone.'],
+      ['⋯ = L2', 'Sleep timer, download, share, details, report. Popover menu with typeahead on desktop, bottom sheet with 48px rows on the phone.'],
+    ],
+    html: `<div class="pl">
+      <div class="pl-stage">
+        <div class="top"><button data-variant="quiet" aria-label="Close player" aria-keyshortcuts="Escape"><x3ui-icon key="chevron-down"></x3ui-icon></button>
+          <div class="title">Playing from Library</div>
+          <button data-variant="quiet" aria-label="More" popovertarget="pl-more"><x3ui-icon key="more"></x3ui-icon></button></div>
+        <div class="pl-art">${coverHtml('The Salt Road', 'Ines Varga', 28)}</div>
+        <div class="pl-controls">
+          <div class="pl-meta"><div><h1>The Salt Road</h1><p>Ines Varga · Ch 6 · The Long Night</p></div>
+            <button data-variant="quiet" aria-label="Bookmark this moment" aria-pressed="false" class="bm"><x3ui-icon key="bookmark"></x3ui-icon></button></div>
+          <div><div class="scrub" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="38" tabindex="0"><div class="tr"><i style="inline-size:38%"></i></div></div>
+            <div class="times"><span class="cur">14:02</span><span>−22:51</span></div></div>
+          <div class="transport">
+            <button data-variant="quiet" data-shape="round" class="skip" aria-label="Back 10 seconds"><x3ui-icon key="replay"></x3ui-icon></button>
+            <button data-variant="primary" data-shape="round" class="big play" aria-label="Play"><x3ui-icon key="play"></x3ui-icon></button>
+            <button data-variant="quiet" data-shape="round" class="skip" aria-label="Forward 30 seconds"><x3ui-icon key="forward-skip"></x3ui-icon></button>
+          </div>
+          <div class="pl-foot"><button data-variant="quiet" class="ch-btn" popovertarget="pl-ch"><x3ui-icon key="chapters"></x3ui-icon>Chapters</button>
+            <button data-variant="quiet" popovertarget="pl-speed" class="speed-btn">1.0×</button></div>
+        </div>
+      </div>
+      <aside class="pl-side"><h2>Chapters</h2><div class="chapters" id="ch-side"></div></aside>
+    </div>
+    <x3ui-menu id="pl-more" label="The Salt Road" placement="bottom-end">
+      <button value="sleep"><x3ui-icon key="timer"></x3ui-icon>Sleep timer<kbd>T</kbd></button>
+      <button value="download"><x3ui-icon key="download"></x3ui-icon>Download<kbd>D</kbd></button>
+      <button value="share"><x3ui-icon key="share"></x3ui-icon>Share…</button>
+      <button value="details"><x3ui-icon key="info"></x3ui-icon>Book details</button>
+      <hr><button value="report"><x3ui-icon key="flag"></x3ui-icon>Report a problem</button>
+    </x3ui-menu>
+    <x3ui-popover id="pl-ch" label="Chapters" placement="top-start"><div class="chapters" id="ch-pop"></div></x3ui-popover>
+    <x3ui-menu id="pl-speed" label="Playback speed" placement="top-end">
+      ${['0.8', '1.0', '1.2', '1.5', '2.0'].map(s => `<button value="${s}" role="menuitemradio" aria-checked="${s === '1.0'}">${s}×</button>`).join('')}
+    </x3ui-menu>`,
+    setup(doc, ui) {
+      const $ = s => doc.querySelector(s);
+      const fill = box => { box.innerHTML = CHAPTERS.map((c, i) => `<button ${i === 5 ? 'aria-current="true"' : ''}><span>${i + 1}</span><span>${c}</span><span>${12 + (i * 7) % 23}:${String((i * 13) % 60).padStart(2, '0')}</span></button>`).join(''); };
+      fill($('#ch-side')); fill($('#ch-pop'));
+      let playing = false, t = 842, timer = 0;
+      const play = $('.play'), cur = $('.cur'), bar = $('.scrub i');
+      const tick = () => { cur.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; bar.style.inlineSize = `${(t / 2213) * 100}%`; };
+      const toggle = () => {
+        playing = !playing;
+        play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+        play.querySelector('x3ui-icon').setAttribute('key', playing ? 'pause' : 'play');
+        clearInterval(timer); if (playing) timer = setInterval(() => { t++; tick(); }, 1000);
+      };
+      const skip = d => () => { t = Math.max(0, t + d); tick(); };
+      play.onclick = toggle;
+      const [back, fwd] = doc.querySelectorAll('.skip'); back.onclick = skip(-10); fwd.onclick = skip(30);
+      ui.keys.bind({id: 'player.toggle', label: 'Play / pause', group: 'Playback', keys: ['Space', 'k'], target: play, run: toggle});
+      ui.keys.bind({id: 'player.back', label: 'Back 10 seconds', group: 'Playback', keys: ['j', 'ArrowLeft'], target: back, run: skip(-10)});
+      ui.keys.bind({id: 'player.fwd', label: 'Forward 30 seconds', group: 'Playback', keys: ['l', 'ArrowRight'], target: fwd, run: skip(30)});
+      ui.keys.bind({id: 'player.download', label: 'Download', keys: 'd', run: () => ui.toast('Downloading “The Salt Road”…', {action: {label: 'Cancel'}})});
+      $('.bm').onclick = e => { const b = e.currentTarget, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); if (on) ui.toast('Bookmarked at 14:02', {action: {label: 'Add note'}}); };
+      $('#pl-more').addEventListener('x3ui-select', e => {
+        const v = e.detail.value;
+        if (v === 'download') ui.toast('Downloading “The Salt Road”…', {action: {label: 'Cancel'}});
+        else if (v === 'sleep') ui.toast('Sleep timer: end of chapter');
+        else ui.toast(e.detail.item.textContent.trim().replace(/[A-Z]$/, ''));
+      });
+      $('#pl-speed').addEventListener('x3ui-select', e => {
+        doc.querySelectorAll('#pl-speed button').forEach(b => b.setAttribute('aria-checked', b === e.detail.item));
+        $('.speed-btn').textContent = `${e.detail.value}×`;
+      });
+    },
+  },
+  {
+    id: 'study', title: 'Study card — donki',
+    blurb: 'One card, one action. Ratings don\'t exist until the answer is shown; card actions live in ⋯ and in the card\'s own context menu (long-press on the phone, right-click or Shift+F10 on desktop).',
+    rules: [
+      ['L0 = the card + Show answer', 'The primary action sits in the thumb zone on the phone, full width, 52px. After reveal it is replaced — not joined — by the four ratings.'],
+      ['Semantics are secondary', '"Good" is the primary (most common) rating. "Again" is not red; colour is not the signal, position and label are.'],
+      ['L3 context = the object', 'Long-press / right-click the card: Edit, Read aloud, Bury, Suspend, Delete. Same items as ⋯ — two doors, one list.'],
+      ['Hints only where keys exist', 'Space and 1–4 hints render as <kbd> on desktop and disappear with touch input (base sheet rule).'],
+    ],
+    html: `<div class="st">
+      <div class="top"><button data-variant="quiet" aria-label="End session"><x3ui-icon key="close"></x3ui-icon></button>
+        <div class="prog" role="progressbar" aria-valuenow="40" aria-label="Session progress"><i></i></div><span class="left">12 left</span>
+        <button data-variant="quiet" aria-label="Card actions" popovertarget="st-more"><x3ui-icon key="more"></x3ui-icon></button></div>
+      <div class="st-main"><article class="card" tabindex="0" aria-label="Card: 食べる">
+        <div class="deck">Japanese · N4 verbs</div><div class="q" lang="ja">食べる</div>
+        <div class="a" hidden><div class="reading" lang="ja">たべる · taberu</div><div class="mean">to eat</div><p class="ex" lang="ja">毎朝パンを食べる。<br><span>I eat bread every morning.</span></p></div>
+      </article></div>
+      <div class="st-actions">
+        <button data-variant="primary" class="reveal">Show answer<kbd>Space</kbd></button>
+        <div class="rate" hidden>
+          <button data-variant="secondary" value="1">Again<small>1 min</small><kbd>1</kbd></button>
+          <button data-variant="secondary" value="2">Hard<small>6 min</small><kbd>2</kbd></button>
+          <button data-variant="primary" value="3">Good<small>1 day</small><kbd>3</kbd></button>
+          <button data-variant="secondary" value="4">Easy<small>4 days</small><kbd>4</kbd></button>
+        </div>
+      </div>
+    </div>
+    <x3ui-menu id="st-more" label="This card" placement="bottom-end">
+      <button value="edit"><x3ui-icon key="edit"></x3ui-icon>Edit card<kbd>E</kbd></button>
+      <button value="speak"><x3ui-icon key="volume"></x3ui-icon>Read aloud<kbd>R</kbd></button>
+      <button value="copy"><x3ui-icon key="copy"></x3ui-icon>Copy text</button>
+      <hr><button value="bury"><x3ui-icon key="clock"></x3ui-icon>Bury until tomorrow</button>
+      <button value="suspend"><x3ui-icon key="hide"></x3ui-icon>Suspend card</button>
+      <button value="delete" data-tone="danger"><x3ui-icon key="delete"></x3ui-icon>Delete card…</button>
+    </x3ui-menu>`,
+    setup(doc, ui) {
+      const $ = s => doc.querySelector(s);
+      const card = $('.card'), menu = $('#st-more');
+      let left = 12;
+      const reveal = () => { if (!$('.a').hidden) return; $('.a').hidden = false; $('.reveal').hidden = true; $('.rate').hidden = false; };
+      const next = () => { $('.a').hidden = true; $('.reveal').hidden = false; $('.rate').hidden = true; left--; $('.left').textContent = `${left} left`; $('.prog i').style.inset = `0 ${Math.max(0, 60 - (12 - left) * 4)}% 0 0`; };
+      $('.reveal').onclick = reveal;
+      const rate = n => { if ($('.a').hidden) return; const b = doc.querySelectorAll('.rate button')[n - 1]; ui.toast(`${b.firstChild.textContent} · next review in ${b.querySelector('small').textContent}`, {action: {label: 'Undo'}, timeout: 2500}); next(); };
+      doc.querySelectorAll('.rate button').forEach((b, i) => b.onclick = () => rate(i + 1));
+      ui.keys.bind({id: 'study.reveal', label: 'Show answer', keys: ['Space', 'Enter'], target: $('.reveal'), run: reveal});
+      for (const n of [1, 2, 3, 4]) ui.keys.bind({id: `study.rate${n}`, label: `Rate ${n}`, keys: String(n), run: () => rate(n)});
+      ui.contextMenu(card, menu, {onOpen: () => { card.classList.add('ctx'); }});
+      menu.addEventListener('x3ui-close', () => card.classList.remove('ctx'));
+      menu.addEventListener('x3ui-select', async e => {
+        if (e.detail.value === 'delete') {
+          const ok = await ui.confirm({title: 'Delete this card?', body: 'Its review history goes with it. This can\'t be undone.', confirm: 'Delete card', danger: true});
+          if (ok) { ui.toast('Card deleted'); next(); }
+        } else ui.toast(e.detail.item.textContent.trim().replace(/[A-Z]$/, ''));
+      });
+    },
+  },
+  {
+    id: 'editor', title: 'Editor toolbar — plume studio',
+    blurb: 'The audit found 45 visible buttons in Produce. Here the toolbar is an <x3ui-toolbar>: every action has a priority, the ones that fit stay, the rest fold into ⋯ in DOM order. The phone keeps Bold, Italic, Annotate, Undo, Heading and folds the rest; the desktop window has room for all ten (resize your browser to watch it re-flow).',
+    density: -1,
+    rules: [
+      ['Priority, not breakpoints', 'Bold 9, Italic 9, Annotate 8, Undo 7, Heading 6, Redo 5, Quote 4, Highlight 3, Dictate 2, Read aloud 1. Width decides how many show; the order of loss is designed once.'],
+      ['L4 detail zoom', 'Scene details are an inspector panel on desktop (toggle in the top bar) and a sheet on the phone — same content, moved, not duplicated.'],
+      ['Keyboard-docked on phones', 'The toolbar is fixed to var(--x3-keyboard-inset), which install() keeps in sync with visualViewport, so it rides above the on-screen keyboard.'],
+      ['Text keeps native long-press', 'On touch, prose surfaces never hijack long-press (selection wins). Paragraph actions are a right-click / Shift+F10 menu on desktop only.'],
+    ],
+    html: `<div class="ed">
+      <div class="top"><button data-variant="quiet" aria-label="Back to chapters"><x3ui-icon key="back"></x3ui-icon></button>
+        <div class="crumb"><span>The Salt Road /</span> <b>3 · Low Tide</b></div>
+        <span class="saved"><x3ui-icon key="check" size="sm"></x3ui-icon>Saved</span>
+        <button data-variant="quiet" aria-label="Scene details" aria-pressed="true" class="insp-btn" aria-keyshortcuts="Meta+i"><x3ui-icon key="inspector"></x3ui-icon></button>
+        <button data-variant="quiet" aria-label="More" popovertarget="ed-more"><x3ui-icon key="more"></x3ui-icon></button></div>
+      <div class="ed-body with-insp">
+        <div class="ed-main">
+          <x3ui-toolbar class="ed-tools" label="Formatting">
+            <button data-variant="quiet" data-priority="9" aria-label="Bold" aria-keyshortcuts="Meta+b"><x3ui-icon key="bold"></x3ui-icon></button>
+            <button data-variant="quiet" data-priority="9" aria-label="Italic" aria-keyshortcuts="Meta+i"><x3ui-icon key="italic"></x3ui-icon></button>
+            <button data-variant="quiet" data-priority="6" aria-label="Heading"><x3ui-icon key="heading"></x3ui-icon></button>
+            <button data-variant="quiet" data-priority="4" aria-label="Quote"><x3ui-icon key="quote"></x3ui-icon></button>
+            <hr>
+            <button data-variant="quiet" data-priority="8" aria-label="Annotate" aria-keyshortcuts="Meta+Shift+a"><x3ui-icon key="annotate"></x3ui-icon></button>
+            <button data-variant="quiet" data-priority="3" aria-label="Highlight"><x3ui-icon key="highlight"></x3ui-icon></button>
+            <hr>
+            <button data-variant="quiet" data-priority="7" aria-label="Undo" aria-keyshortcuts="Meta+z"><x3ui-icon key="undo"></x3ui-icon></button>
+            <button data-variant="quiet" data-priority="5" aria-label="Redo" aria-keyshortcuts="Meta+Shift+z"><x3ui-icon key="redo"></x3ui-icon></button>
+            <hr>
+            <button data-variant="quiet" data-priority="2" aria-label="Dictate"><x3ui-icon key="mic"></x3ui-icon></button>
+            <button data-variant="quiet" data-priority="1" aria-label="Read aloud"><x3ui-icon key="headphones"></x3ui-icon></button>
+          </x3ui-toolbar>
+          <div class="ms">
+            <h2>Low Tide</h2>
+            <p tabindex="0">The harbour emptied the way a lung empties, slowly and then all at once, and by the time Ines reached the sea wall the boats were lying on their sides in the mud like sleeping dogs.</p>
+            <p tabindex="0">She had the ledger under her arm. <mark>Her father had kept it for thirty years</mark>, every catch and every debt in the same cramped hand, and it smelled of tar and of the drawer where he had kept his cigarettes.</p>
+            <p tabindex="0">“You'll want the eleven o'clock,” said the man at the ticket hut, without looking up. “The other one doesn't run in fog.”</p>
+            <p tabindex="0">There was no fog. There had not been fog for a week. She bought the ticket anyway.</p>
+          </div>
+        </div>
+        <aside class="insp" aria-label="Scene details"><div class="insp-body" id="insp">
+          <div><h3>Scene</h3><dl><dt>POV</dt><dd>Ines</dd><dt>Place</dt><dd>Harbour, Vigo</dd><dt>Time</dt><dd>Day 3 · morning</dd><dt>Words</dt><dd>1,284</dd></dl></div>
+          <div><h3>Characters</h3><div class="chipset"><span>Ines</span><span>Ticket clerk</span><span>Father (mentioned)</span></div></div>
+          <div><h3>Continuity</h3><p class="note"><x3ui-icon key="warning" style="--x3-icon-color:var(--x3-warning-text)"></x3ui-icon> “Fog” contradicts the weather in ch. 2 (clear for a week). Intentional?</p></div>
+        </div></aside>
+      </div>
+    </div>
+    <x3ui-menu id="ed-more" label="Chapter" placement="bottom-end">
+      <button value="details" class="details-item"><x3ui-icon key="inspector"></x3ui-icon>Scene details</button>
+      <button value="search"><x3ui-icon key="search"></x3ui-icon>Find in chapter<kbd>⌘F</kbd></button>
+      <button value="audio"><x3ui-icon key="waveform"></x3ui-icon>Open audio margin</button>
+      <button value="export"><x3ui-icon key="download"></x3ui-icon>Export chapter…</button>
+      <hr><button value="history"><x3ui-icon key="clock"></x3ui-icon>Version history</button>
+    </x3ui-menu>
+    <x3ui-menu id="ed-para" label="Paragraph">
+      <button value="annotate"><x3ui-icon key="annotate"></x3ui-icon>Annotate<kbd>⇧⌘A</kbd></button>
+      <button value="split"><x3ui-icon key="drag"></x3ui-icon>Split scene here</button>
+      <button value="review"><x3ui-icon key="flag"></x3ui-icon>Mark for review</button>
+      <button value="copy"><x3ui-icon key="copy"></x3ui-icon>Copy</button>
+    </x3ui-menu>
+    <x3ui-popover id="ed-insp-sheet" label="Scene details" presentation="sheet"></x3ui-popover>`,
+    setup(doc, ui) {
+      const $ = s => doc.querySelector(s);
+      const body = $('.ed-body'), btn = $('.insp-btn'), sheet = $('#ed-insp-sheet'), insp = $('#insp'), aside = $('.insp');
+      const openDetails = () => {
+        if (ui.env().expanded) { const on = !body.classList.contains('with-insp'); body.classList.toggle('with-insp', on); btn.setAttribute('aria-pressed', on); }
+        else { sheet.append(insp); sheet.show(); }
+      };
+      sheet.addEventListener('x3ui-close', () => aside.append(insp)); // move back, never duplicate
+      if (!ui.env().expanded) btn.setAttribute('aria-pressed', 'false');
+      btn.onclick = openDetails;
+      $('#ed-more').addEventListener('x3ui-select', e => { if (e.detail.value === 'details') openDetails(); else ui.toast(e.detail.item.textContent.trim().replace(/⌘F$/, '')); });
+      doc.querySelectorAll('x3ui-toolbar button').forEach(b => b.addEventListener('click', () => ui.toast(b.getAttribute('aria-label'), {timeout: 1200})));
+      ui.keys.bind({id: 'editor.details', label: 'Scene details', keys: 'Mod+Alt+i', run: openDetails});
+      if (!ui.env().touch) ui.contextMenu($('.ms'), $('#ed-para'), {for: 'p', onOpen: p => { doc.querySelectorAll('.ms p').forEach(x => x.classList.toggle('ctx', x === p)); }});
+      $('#ed-para').addEventListener('x3ui-close', () => doc.querySelectorAll('.ms p.ctx').forEach(x => x.classList.remove('ctx')));
+      $('#ed-para').addEventListener('x3ui-select', e => ui.toast(e.detail.item.textContent.trim().replace(/⇧⌘A$/, '')));
+    },
+  },
+  {
+    id: 'library', title: 'Library rows — tomo',
+    blurb: 'Lists are where clutter accumulates. Row actions are L3: on desktop they appear on hover/focus and on right-click; on the phone a quiet ⋯ stays visible (long-press is an accelerator, never the only door).',
+    rules: [
+      ['Navigation swaps, content doesn\'t', 'Rail at ≥64rem, bottom tab bar below — same <nav>, four destinations, current one filled (not just coloured).'],
+      ['Hover is a bonus', 'Desktop rows reveal ⋯ on hover and focus-within, so keyboard users get it too. Touch rows keep it visible but muted.'],
+      ['Confirm only the irreversible', '"Remove from library" asks once (danger dialog → bottom sheet on the phone); then a toast offers Undo. Everything else is immediate.'],
+      ['Labels are a last resort', '"62%" and "11h 4m" need no labels; filters are chips, sort is a ⋯-style menu in the header.'],
+    ],
+    html: `<div class="lib">
+      <main class="lib-main">
+        <div class="lib-head"><h1>Library</h1>
+          <button data-variant="quiet" aria-label="Search library" aria-keyshortcuts="/"><x3ui-icon key="search"></x3ui-icon></button>
+          <button data-variant="quiet" aria-label="Sort" popovertarget="lib-sort"><x3ui-icon key="sort"></x3ui-icon></button></div>
+        <div class="chips" role="group" aria-label="Filter"><button aria-pressed="true">All</button><button aria-pressed="false">In progress</button><button aria-pressed="false">Finished</button><button aria-pressed="false">Downloaded</button></div>
+        <ul class="rows">${BOOKS.map(([t, a, h, d, p], i) => `<li class="row" tabindex="0" data-i="${i}">${coverHtml(t, a, h)}<div><div class="t">${t}</div><div class="s">${a}</div></div><div class="s col-extra">${d}</div><div class="p">${p === 100 ? 'Finished' : p === 0 ? 'New' : `<span class="ring" style="--x3-progress:${p}%"></span>${p}%`}</div><button data-variant="quiet" class="more" aria-label="Actions for ${t}"><x3ui-icon key="more"></x3ui-icon></button></li>`).join('')}</ul>
+      </main>
+      <nav class="nav" aria-label="Main"><div class="brand">tomo</div>
+        <a href="#"><x3ui-icon key="home"></x3ui-icon>Home</a><a href="#" aria-current="page"><x3ui-icon key="library"></x3ui-icon>Library</a>
+        <a href="#"><x3ui-icon key="search"></x3ui-icon>Search</a><a href="#"><x3ui-icon key="cloud-download"></x3ui-icon>Downloads</a></nav>
+    </div>
+    <x3ui-menu id="lib-row" label="Book">
+      <button value="play"><x3ui-icon key="play"></x3ui-icon>Continue listening</button>
+      <button value="finished"><x3ui-icon key="check"></x3ui-icon>Mark as finished</button>
+      <button value="download"><x3ui-icon key="download"></x3ui-icon>Download</button>
+      <button value="collection"><x3ui-icon key="add"></x3ui-icon>Add to collection…</button>
+      <button value="share"><x3ui-icon key="share"></x3ui-icon>Share…</button>
+      <hr><button value="remove" data-tone="danger"><x3ui-icon key="delete"></x3ui-icon>Remove from library…</button>
+    </x3ui-menu>
+    <x3ui-menu id="lib-sort" label="Sort by" placement="bottom-end">
+      ${['Recently played', 'Title', 'Author', 'Progress'].map((s, i) => `<button role="menuitemradio" aria-checked="${i === 0}">${s}</button>`).join('')}
+    </x3ui-menu>`,
+    setup(doc, ui) {
+      const $ = s => doc.querySelector(s);
+      const menu = $('#lib-row');
+      let row = null;
+      const mark = r => { doc.querySelectorAll('.row.ctx').forEach(x => x.classList.remove('ctx')); row = r; r?.classList.add('ctx'); menu.setAttribute('label', r?.querySelector('.t').textContent || 'Book'); };
+      // One delegated binding for the whole list (not 4 listeners per row).
+      ui.contextMenu($('.rows'), menu, {for: '.row', onOpen: r => mark(r)});
+      doc.querySelectorAll('.row .more').forEach(b => b.onclick = e => { e.stopPropagation(); mark(b.closest('.row')); menu.anchor = b; menu.show(); });
+      menu.addEventListener('x3ui-close', () => doc.querySelectorAll('.row.ctx').forEach(x => x.classList.remove('ctx')));
+      menu.addEventListener('x3ui-select', async e => {
+        const r = row, title = r.querySelector('.t').textContent;
+        if (e.detail.value === 'remove') {
+          const ok = await ui.confirm({title: `Remove “${title}”?`, body: 'Downloads and listening progress on this device are deleted. The book stays on your server.', confirm: 'Remove', danger: true});
+          if (!ok) return;
+          r.hidden = true;
+          ui.toast(`Removed “${title}”`, {action: {label: 'Undo', run: () => { r.hidden = false; }}, timeout: 6000});
+        } else ui.toast(`${e.detail.item.textContent.trim()} · ${title}`);
+      });
+      $('.chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; doc.querySelectorAll('.chips button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+      $('#lib-sort').addEventListener('x3ui-select', e => doc.querySelectorAll('#lib-sort button').forEach(b => b.setAttribute('aria-checked', b === e.detail.item)));
+    },
+  },
+];
+
+const PUBLISHERS = [['App default', null], ['Midnight press', {bg: '#14161f', accent: '#e8b04a'}], ['Linen & ink', {bg: '#f3ede2', accent: '#7a2e2e'}], ['Neon (stress)', {bg: '#fafafa', accent: '#ffe14d'}]];
+
+/* ---------------- Mount ---------------- */
+const host = document.getElementById('screens');
+const frames = [];
+for (const s of SCREENS) {
+  const sec = document.createElement('section');
+  sec.className = 'screen'; sec.id = s.id;
+  sec.innerHTML = `<div class="sh"><div><h2>${s.title}</h2><p>${s.blurb.replace(/</g, '&lt;')}</p></div>${s.picker ? `<div><div class="lbl">Publisher theme</div><div class="picker">${PUBLISHERS.map(([n], i) => `<button data-variant="${i ? 'secondary' : 'primary'}" data-i="${i}">${n}</button>`).join('')}</div></div>` : ''}</div>
+    <div class="stage">
+      <div><div class="lbl">Phone · 370 × 780 · touch</div><div class="device"><iframe title="${s.title} on a phone"></iframe><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="home"></div></div></div>
+      <div class="desk"><div class="lbl">Desktop · 1180 × 720 · mouse + keyboard</div><div class="win"><div class="chrome"><i></i><i></i><i></i><span>${s.id}.3sln.app</span></div><div class="scaler"><iframe title="${s.title} on desktop"></iframe></div></div></div>
+    </div>
+    <div class="rules">${s.rules.map(([b, t]) => `<div><b>${b}</b>${t.replace(/</g, '&lt;')}</div>`).join('')}</div>`;
+  host.append(sec);
+  const [phone, desk] = sec.querySelectorAll('iframe');
+  for (const [frame, mode] of [[phone, 'touch'], [desk, 'mouse']]) {
+    const insets = mode === 'touch' ? ' style="--x3-inset-top:40px;--x3-inset-bottom:22px"' : s.density && mode === 'mouse' ? ` style="--x3-density:${s.density}"` : '';
+    frame.srcdoc = `<!doctype html><html lang="en" data-x3-input="${mode}"${insets}><head><meta charset="utf-8"><style>${APP_CSS}</style></head><body>${s.html}</body></html>`;
+    frame.addEventListener('load', () => {
+      const doc = frame.contentDocument;
+      const ui = X.install(doc);
+      s.setup(doc, ui, mode);
+      frames.push({s, frame, ui, doc, mode});
+      if (mode === 'touch') syncStatus(sec, doc);
+      frame.dataset.ready = '1';
+    });
+  }
+  // Scale the desktop frame to fit its column.
+  const scaler = sec.querySelector('.scaler'), dframe = desk;
+  new ResizeObserver(() => { const k = Math.min(1, scaler.clientWidth / 1180); dframe.style.transform = `scale(${k})`; scaler.style.blockSize = `${720 * k}px`; }).observe(scaler);
+  sec.querySelector('.picker')?.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    sec.querySelectorAll('.picker button').forEach(x => x.dataset.variant = x === b ? 'primary' : 'secondary');
+    const seeds = PUBLISHERS[+b.dataset.i][1];
+    for (const f of frames.filter(f => f.s === s)) {
+      // A theme is just a sheet (publisher seeds -> themeCss); swap it, no SDK.
+      const next = seeds ? f.ui.sheet`${X3Theme.themeCss(seeds)}` : null;
+      f.doc.adoptedStyleSheets = [...f.doc.adoptedStyleSheets.filter(x => x !== f.themeSheet), ...(next ? [next] : [])];
+      f.themeSheet = next;
+      if (f.mode === 'touch') syncStatus(sec, f.doc);
+    }
+  });
+}
+function syncStatus(sec, doc) {
+  const st = sec.querySelector('.status');
+  requestAnimationFrame(() => { const cs = getComputedStyle(doc.documentElement); st.style.color = cs.color; st.style.background = cs.backgroundColor; sec.querySelector('.home').style.color = cs.color; });
+}
+</script>
+</body>
+</html>
