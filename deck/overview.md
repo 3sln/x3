@@ -36,6 +36,7 @@ Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run de
 |---|---|
 | [Principles](./?c=%2Fprinciples.md) | What the UI should feel like, and the disclosure ladder |
 | [Mobile vs desktop](./?c=%2Fmobile-desktop.md) | Which signal decides which behaviour |
+| [Visual design](./?c=%2Fvisual-design.md) | Hierarchy, labels, spacing, width, type, colour, depth, empty states |
 | [Tokens](./?c=%2Ftokens.md) | The `--x3-*` vocabulary |
 | [Theming](./?c=%2Ftheming.md) | Themes, per-app sheets, the generator |
 | [Install and styling](./?c=%2Finstall.md) | `install()`, sheets, layers, shadow roots, SSR |

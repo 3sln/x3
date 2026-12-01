@@ -43,7 +43,8 @@ slug: principles
 | Hand-built modals without focus trap or `aria-modal` | One native `<dialog>` modal: inert background, Escape, focus restore |
 | A `<details>` menu that opens off-screen | `x3ui-menu` flips, shifts and caps height inside the visual viewport |
 | Showing actions that cannot be taken yet | Do not render them until they can be (ratings appear after the answer is revealed) |
+| A disabled "coming soon" control for an unbuilt feature | Nothing, until it ships: design the smallest real version |
 | Hand-rolled outside-click, Escape and arrow handling | `popover="auto"` for light dismiss and Escape, `x3ui-menu` for roving focus |
 | A keydown switch per app | Register bindings with `ui.keys`, which guards editable targets, IME and repeat |
 
-See [Mobile vs desktop](./?c=%2Fmobile-desktop.md) for how each level adapts.
+See [Mobile vs desktop](./?c=%2Fmobile-desktop.md) for how each level adapts, and [Visual design](./?c=%2Fvisual-design.md) for hierarchy, spacing, type and layout within a view.

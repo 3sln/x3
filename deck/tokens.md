@@ -62,11 +62,11 @@ Fonts are Tailwind's stacks verbatim: `--x3-font-sans`, `--x3-font-serif`, `--x3
 | `--x3-text-4xl` | 36px | marketing h1 |
 | `--x3-text-5xl` | 48px | hero, flashcard prompt |
 
-Leading: `--x3-leading-tight` 1.2, `-snug` 1.35, `-normal` 1.5, `-relaxed` 1.7 (reader text). Weights: only two, `--x3-weight-regular` 400 and `--x3-weight-strong` 600; de-emphasise with colour, not lighter weight. Tracking: `--x3-tracking-tight` (-.02em, for xl and up in strong) and `--x3-tracking-caps` (.06em, uppercase eyebrows only). Measure: `--x3-measure` 34em.
+Leading: `--x3-leading-tight` 1.2, `-snug` 1.35, `-normal` 1.5, `-relaxed` 1.7 (reader text). Weights: only two, `--x3-weight-regular` 400 and `--x3-weight-strong` 600; de-emphasise with colour, not lighter weight. Tracking: `--x3-tracking-tight` (-.02em, for xl and up in strong) and `--x3-tracking-caps` (.06em, uppercase eyebrows only). Measure: `--x3-measure` 34em. Sizes are rem: never set a font size in `em`. Titles step down on compact width; body text does not (see [Visual design](./?c=%2Fvisual-design.md)).
 
 ## Spacing
 
-`--x3-space-1..10` = 4, 8, 12, 16, 24, 32, 48, 64, 96, 128px (in rem), each at least 25% apart. Use less space within a group than between groups (label to field 8, field to field 24, section to section 48).
+`--x3-space-1..10` = 4, 8, 12, 16, 24, 32, 48, 64, 96, 128px (in rem), each at least 25% apart. Use less space within a group than between groups (label to field 8, field to field 24, section to section 48), and more space above a heading than below it.
 
 ## Radius
 

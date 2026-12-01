@@ -37,6 +37,10 @@ All four reference apps independently grew a third text colour at 3.5 to 3.75:1.
 - Below 3:1 starts to read as disabled, so the floor is 3:1 on every surface.
 - It is automatically raised to 4.5 under `prefers-contrast: more` and by `--x3-contrast`.
 
+## Colour is never the only signal
+
+Every state that colour shows is also shown another way: errors and warnings carry their icon and words, selected rows carry `aria-selected` plus a check or weight change, overdue or failing counts say so in text, and chart series differ in lightness, not only hue. Check a screen with `filter: grayscale(1)`.
+
 ## More contrast
 
 `prefers-contrast: more` is supported with a second solved set at higher floors (the table above). Tokens interpolate between the two sets through `--x3-contrast` (0 or 1 are the exact solves); see [Tokens](./?c=%2Ftokens.md).
