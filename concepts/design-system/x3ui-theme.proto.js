@@ -125,7 +125,7 @@ const SURF = ['--x3-bg', '--x3-surface-1', '--x3-surface-2', '--x3-surface-3', '
 const CHECKS = [
   ['fg', '--x3-fg', SURF, 'fg', 'body text'],
   ['fg-muted', '--x3-fg-muted', SURF, 'muted', 'secondary text, meta, times'],
-  ['fg-subtle (non-text)', '--x3-fg-subtle', SURF, 'subtle', 'placeholders, disabled, decoration'],
+  ['fg-subtle (tertiary)', '--x3-fg-subtle', SURF, 'subtle', 'tertiary text: counts, times, numbering, dividers, placeholders'],
   ['line-strong', '--x3-line-strong', SURF, 'lineStrong', 'field boundaries'],
   ['fg-inverse', '--x3-fg-inverse', ['--x3-surface-inverse'], 'inverse', 'tooltip, toast'],
   ['accent-ink', '--x3-accent-ink', ['--x3-accent'], 'ink', 'primary button label'],
@@ -307,12 +307,18 @@ function rampDecls(t) {
 }
 
 /**
- * themeCss(input, selector = ':root', {ramps = false, icons} = {}) -> string
+ * themeCss(input, selector = ':root', {ramps = false, icons, diff = false} = {}) -> string
  * A theme is just a stylesheet setting --x3-* on a scope. Unlayered, so it beats the
  * runtime's x3.tokens defaults. Contrast follows --x3-contrast (prefers-contrast sets it).
  */
-function themeCss(input, selector = ':root', {ramps = false, icons} = {}) {
+function themeCss(input, selector = ':root', {ramps = false, icons, diff = false} = {}) {
   const d = themeDecls(input);
+  // diff: emit only the declarations that differ from the shipped default theme — an
+  // accent-only app adjustment becomes a dozen lines instead of the whole palette.
+  if (diff) {
+    const base = new Set(themeDecls(DEFAULT_SEEDS).css.split(';'));
+    d.css = d.css.split(';').filter(x => x && !base.has(x)).map(x => x + ';').join('');
+  }
   // icons: an icon-set chain for this scope, e.g. ['storia-brand', 'material'] -> --x3-icons
   const chain = icons ? `--x3-icons:${[].concat(icons).join(', ')};` : '';
   return `${selector}{${d.css}${chain}${ramps ? rampDecls(d.theme) : ''}}`;

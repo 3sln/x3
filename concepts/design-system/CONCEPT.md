@@ -5,7 +5,7 @@ Status: **concept for review, revision 2** (2026-12-01): revised after the indep
 | File | What it proves |
 |---|---|
 | `tokens.html` | Living specimen: the derived palette, type, space, radius, elevation, motion and density. It has scheme, density, roundness, motion and *more contrast* toggles, plus a seed picker that re-derives the whole page and a contrast report giving each guarantee's minimum over every surface (the storia publisher case). |
-| `install.html` | `install(document) → package`, checked live (25 checks: plus properties at shadow depth, lazy icon shards, and icon sets/chains/pins). Covers @property, layered sheets (every sheet opening with the full layer order, and the order pinned first in `<head>`), idempotence, one instance per window (a second script copy delegates), the icon sprite, a shadow root picking `ui.css.norm/base/anim`, a second document (iframe), a native `<form method=dialog>` with `ui.layers`, and an SSR-only page with JS disabled. Also has the icon gallery, multi-colour icons and inline alignment. |
+| `install.html` | `install(document) → package`, checked live (26 checks: plus properties at shadow depth, lazy icon shards, and icon sets/chains/pins). Covers @property, layered sheets (every sheet opening with the full layer order, and the order pinned first in `<head>`), idempotence, one instance per window (a second script copy delegates), the icon sprite, a shadow root picking `ui.css.norm/base/anim`, a second document (iframe), a native `<form method=dialog>` with `ui.layers`, and an SSR-only page with JS disabled. Also has the icon gallery, multi-colour icons and inline alignment. |
 | `screens.html` | Four screens (player, study card, editor toolbar, library rows). Each is **one markup rendered twice**, in a 370px touch phone and a 1180px desktop window, each with its own `install()`. Menus, sheets, context menus, tooltips, keys, the toolbar overflow and confirm → toast all work. |
 | `x3ui.proto.js` | The runtime prototype (`@3sln/ui`): one classic script, opens from `file://`. It has **no colour solver**: the default tokens are baked in at build time. The icon data is Lucide (ISC). |
 | `x3ui-theme.proto.js` / `.mjs` | The theme generator (`@3sln/ui/theme`, §4.6): a pure, DOM-free module, as a classic script for pages and ESM for Node/Bun. Proven under both (`scratch/ds/gen-theme.mjs` writes theme CSS files + a contrast report). |
@@ -24,9 +24,9 @@ Contents: 1 Decisions at a glance · 2 Principles · 3 Mobile vs desktop · 4 To
 | D4 | **Primitive colour ramps are generated and inspectable but not emitted as CSS** by default. Apps get semantic tokens only. | Data-viz-heavy screens needing >6 hues routinely. |
 | D5 | **Every x3 sheet lives in a cascade layer** (`@layer x3.norm, x3.tokens, x3.base`), **every sheet opens with that full order statement** (so any subset a shadow root picks orders correctly: layer order is per tree scope), **and the order statement is pinned as the first `<style>` in `<head>`** (`<style data-x3ui-order>`, written by `install()` and `ssr.head()`, never removed). So unlayered *and* layered app CSS (Tailwind v4, `@layer app`) always ranks above x3, under SSR and after hydration alike. | None. This is a correctness fix (two of them: adopted sheets sort after `<style>`, and layer order is fixed by first declaration). |
 | D6 | **Native first.** `<button>`, `<a>`, `<input>`, `<select>`, `<dialog>` and `[popover]` are styled or used directly. Custom elements exist only where HTML lacks *behaviour* (anchoring, menus, overflow, icons). There is no `x3ui-button`, and `x3ui-dialog` only *enhances* a light-DOM `<dialog>`, so `form method=dialog`, `autofocus` and `returnValue` stay native. | A11y or form-association gaps that only a wrapper can fix. |
-| D7 | **Buttons and links opt in** with `data-variant` (primary / secondary / quiet / danger / link) on `<button>` *or* `<a>`. A plain `<button>` or `<a>` stays reset, Tailwind-style; prose (`[data-x3-prose]`) styles its own links. Text fields are styled by default (there is no "bare" field) at their intrinsic width. | Apps forgetting the attribute en masse. |
+| D7 | **Styling hooks are classes** (one `x3-` class per role): buttons opt in with `.x3-primary` / `.x3-secondary` / `.x3-quiet` / `.x3-danger` (+ `.x3-round`) on `<button>` *or* `<a>`; standalone text links use `.x3-link`; prose (`.x3-prose`) styles its own links. A plain `<button>`/`<a>` stays reset. Attributes are kept only where they carry behaviour, data or state (audit in §7.7). Text fields are styled by default at their intrinsic width. | Needing variants that combine in ways one-class-per-role can't express. |
 | D8 | **The top layer for all overlays** (popover API + `<dialog>`). A z-index scale is kept only for in-flow stacking (sticky, chrome). Nook moves to the top layer too. Caveat that shapes the design: a modal `<dialog>` makes every other top-layer element *inert*, so toasts mount inside the topmost modal, and nook suspends under an app modal (§8). | A required overlay that can't live in the top layer. |
-| D9 | **JS placement engine** for x3 popovers and point anchors (flip, shift, CSS-respecting max-size, close when the anchor leaves its scroll clip, ResizeObserver, RTL, visualViewport). **CSS anchor positioning as progressive enhancement** for native `popovertarget` popovers (`data-x3-anchor`), which gives storia anchored menus with no JS where supported. | Anchor positioning reaching Baseline *and* gaining visualViewport (keyboard) awareness: then the JS engine shrinks to point anchors. |
+| D9 | **JS placement engine** for x3 popovers and point anchors (flip, shift, CSS-respecting max-size, close when the anchor leaves its scroll clip, ResizeObserver, RTL, visualViewport). **CSS anchor positioning as progressive enhancement** for native `popovertarget` popovers (`.x3-anchored`), which gives storia anchored menus with no JS where supported. | Anchor positioning reaching Baseline *and* gaining visualViewport (keyboard) awareness: then the JS engine shrinks to point anchors. |
 | D10 | **Presentation follows width, not device.** Menus and dialogs become bottom sheets below 40rem (`presentation="auto"`). Tooltips follow the *event* (`pointerType` mouse/pen, or keyboard focus), so an iPad with a trackpad gets them; kbd hints follow `any-pointer: fine`. Density follows the primary input. Hit targets follow input and never density. | Field data showing iPad users want sheets. |
 | D11 | **Icons are Lucide** (ISC; *open taste call, Q1*), renamed to semantic keys, stroke-based. Strokes are non-scaling, so 16px and 24px icons share one line weight. Multi-colour and "solid" states come from custom properties. Each `<x3ui-icon>` clones paths into its own shadow root (no cross-root `<use>`). Apps and nook add glyphs with `defineIcon()`. | The maintainer preferring Material Symbols Rounded (3 of 4 apps use Material today). See Q1. |
 | D12 | **The disclosure ladder L0–L5** is the rule for what earns a place on a canvas (§2). Every hidden action has at least two doors: a visible one, and the palette or keyboard. | — |
@@ -93,7 +93,7 @@ Contents: 1 Decisions at a glance · 2 Principles · 3 Mobile vs desktop · 4 To
 There are three independent signals, and none of them is the user agent:
 
 - **Width** (`compact < 40rem ≤ medium < 64rem ≤ expanded`) decides *layout and presentation*: rail vs tab bar, side panel vs sheet, menu popover vs sheet. Container queries are preferred inside components, and the same three tiers apply. (Custom properties can't be used in media queries, so the tiers are JS constants plus documented literals.)
-- **Input** decides *affordances*. The primary pointer (`pointer: coarse`) sets hit size and default density; `any-pointer: fine` keeps kbd hints (iPad + keyboard); each pointer *event's* `pointerType` decides tooltips and long-press. `data-x3-input="touch|mouse"` on the root is kept only as an **emulation hook** (tests, the prototype phone frames, kiosk modes). It is not part of the styling contract.
+- **Input** decides *affordances*. The primary pointer (`pointer: coarse`) sets hit size and default density; `any-pointer: fine` keeps kbd hints (iPad + keyboard); each pointer *event's* `pointerType` decides tooltips and long-press. There is no forcing attribute (`data-x3-input` was removed): tests emulate pointers and media with Playwright, and the prototype's phone mock sets the touch sizing as properties.
 - **Viewport reality** (`visualViewport`, safe areas) decides *insets*. `install()` keeps `--x3-keyboard-inset` and `--x3-vv-height` live. The safe-area tokens `--x3-inset-*` wrap `env()`. Bottom chrome is reserved through two writers that never clobber each other: `--x3-app-inset-bottom` (the app's own dock, e.g. tomo's mini-player) and `--x3-overlay-inset-bottom` (floating chrome such as nook's strip). `--x3-reserve-bottom` is their sum plus the safe area; toasts and sheets use it. `--x3-keyboard-inset` ignores pinch zoom (it only updates when `visualViewport.scale ≈ 1`).
 
 ### 3.2 Decision table
@@ -171,7 +171,7 @@ The algorithm (`deriveTheme({seeds, overrides, contrast})` in the theme module, 
 |---|---|---|---|
 | `fg` | target 13, **floor 7** / 12 | every surface | body text |
 | `fg-muted` | **4.5** / 7 | every surface | secondary text, meta, times, captions: **all real text is ≥ 4.5** |
-| `fg-subtle` | 3 / 4.5 | every surface | **non-text only**: placeholders, disabled, decorative icons, empty tracks (Q3) |
+| `fg-subtle` | **3** (≈3.6–3.7 on the ground) / 4.5 | every surface | **tertiary text** that is redundant or ordinal: counts, times, numbering, dividers, placeholders. Not for instructions, errors, links or values (§4.3.1) |
 | `line-strong` | 3 / 4.5 | every surface | field boundaries (1.4.11) |
 | `line` | 1.3 / 1.6 | bg | decorative separators only |
 | `accent-ink` | 4.5 / 7 | `accent` | primary button label |
@@ -190,6 +190,32 @@ The algorithm (`deriveTheme({seeds, overrides, contrast})` in the theme module, 
 
 **Named presets** (reader sepia and night, plume's warm paper) are just seed pairs, so they get the same guarantees.
 
+### 4.3.1 Does a lower-contrast text tier earn its place? (evaluation)
+
+The maintainer's position: no WCAG floor for its own sake; if lower-contrast text makes sense somewhere, people with good eyes shouldn't get a poorer experience.
+
+**What the apps actually do.** All four apps independently grew a *third* text tier, measured against their own grounds:
+
+| App | Token | Ratio | Used for |
+|---|---|---|---|
+| tomo | `--muted #8a8075` on `#f6f2ec` | **3.47:1** | field help, page subtitles, the back link, the offline pill, the search-field icon |
+| donki | `--color-text-muted #64748b` on `#0f172a` | **3.75:1** | choice hints, placeholders, struck-through and URL text in markdown |
+| plume | `--text-subtle` (`--st-muted-light`) | ~3.5:1 | scene numbers, breadcrumb dividers, placeholders |
+| storia | `--dim` (fg at 52%) | ~3.6:1 | placeholders |
+
+**Verdict: it earns its place, for a narrower job than the apps gave it.** Refactoring UI's hierarchy uses three text colours (dark, grey, light grey) and de-emphasises by colour rather than size or weight. Where the tertiary item is *redundant or ordinal* (chapter numbers, durations next to titles, progress %, "Saved", breadcrumb parents, list counts, placeholders), dropping it one step lets the primary column read as the list. The A/B below is the same frame with the tier on and off:
+
+| With tertiary tier (3:1 floor) | Without (everything secondary at 4.5) |
+|---|---|
+| ![](eval/tertiary-with-player.png) | ![](eval/tertiary-without-player.png) |
+| ![](eval/tertiary-with-library.png) | ![](eval/tertiary-without-library.png) |
+
+The effect is modest but real: titles separate from their meta, and the eye stops reading every number. Some of the apps' uses were *arbitrary* and stay at secondary (4.5): tomo's field help and back link (instructions and navigation), and donki's choice hints (instructions).
+
+**The number.** The floor is **3:1 against every surface**, which lands at ≈3.6–3.7:1 on the ground (defaults: 3.04 on surface-3, worst case). That is where the apps converged (3.47–3.75). It is also the WCAG threshold for large text and UI graphics, so it is legible for normal vision at 12–14px meta sizes, and it stays a clear step below secondary (4.5) so the hierarchy is visible. Lower than 3 starts reading as disabled. It is **raised automatically** under `prefers-contrast: more` (to 4.5) and by `--x3-contrast`, which interpolates the solved sets.
+
+**Rules for use**: redundant or ordinal information only; never instructions, errors, links, input values or anything that must be read to act; ≥ 12px. The main and secondary tiers keep their solver floors (fg ≥ 7, muted ≥ 4.5).
+
 ### 4.4 Colour tokens: default values
 
 Light ground `oklch(98.6% .004 75)`, accent `oklch(57% .15 42)` (terracotta, which tomo `#c8581f` and plume `#a34a37` already converged on). Dark ground `oklch(18.5% .006 75)`, accent `oklch(72% .13 48)`. Values are generated by `deriveTheme` (OKLCH L% C H). Revision 2 made fg and muted darker in light mode (they are now solved against surface-3, not just bg). It also made the light `accent-text` darker than the seed (#a73e04 vs #bd5223), because the seed is only 4.0:1 on surface-3.
@@ -204,7 +230,7 @@ Light ground `oklch(98.6% .004 75)`, accent `oklch(57% .15 42)` (terracotta, whi
 | `--x3-surface-inverse` | 25.0% .006 75 | #23211e | 93.0% .006 75 | #eae7e3 |
 | `--x3-fg` | 20.2% .008 75 | #191613 | 96.1% .008 75 | #f5f1ec |
 | `--x3-fg-muted` | 48.9% .006 75 | #62605c | 65.2% .006 75 | #928f8c |
-| `--x3-fg-subtle` (non-text) | 58.4% .006 75 | #7e7b78 | 55.2% .006 75 | #74726e |
+| `--x3-fg-subtle` (tertiary) | 58.4% .006 75 | #7e7b78 | 55.2% .006 75 | #74726e |
 | `--x3-fg-inverse` / `-inverse-muted` | 90.4% / 67.9% | #e2dfdb / #9a9794 | 27.6% / 47.1% | #2a2725 / #5d5b57 |
 | `--x3-line` | 89.8% .006 75 | #e0ddd9 | 28.6% .006 75 | #2c2a27 |
 | `--x3-line-strong` | 58.4% .006 75 | #7e7b78 | 55.2% .006 75 | #74726e |
@@ -256,7 +282,7 @@ Leading: `--x3-leading-tight 1.2`, `snug 1.35`, `normal 1.5`, `relaxed 1.7` (man
 
 **Space** (≥ 25% apart): `--x3-space-1…10` = 4, 8, 12, 16, 24, 32, 48, 64, 96, 128px (in rem). Within a group, use less space than between groups (label→field 8, field→field 24, section 48).
 
-**Radius**: `--x3-radius-1…5` = 4, 8, 12, 16, 24px × `--x3-roundness` (registered `<number>`, default 1), plus `--x3-radius-full`. Semantic aliases: `control` 2, `card` 3, `float` 3, `dialog` 4, `sheet` 5. **Pills only for chips, tags and toasts.** Buttons are rounded rectangles; the exception is round transport buttons (`data-shape="round"`). Nested rule: inner radius = outer − padding.
+**Radius**: `--x3-radius-1…5` = 4, 8, 12, 16, 24px × `--x3-roundness` (registered `<number>`, default 1), plus `--x3-radius-full`. Semantic aliases: `control` 2, `card` 3, `float` 3, `dialog` 4, `sheet` 5. **Pills only for chips, tags and toasts.** Buttons are rounded rectangles; the exception is round transport buttons (`.x3-round`). Nested rule: inner radius = outer − padding.
 
 **Elevation**: four levels, each a direct + ambient pair tinted with the neutral hue, scaled by `--x3-shadow-color`'s alpha:
 
@@ -383,6 +409,27 @@ for (const [file, input] of Object.entries(themes)) {
 
 The prototype's version, `.claude/coord/scratch/ds/gen-theme.mjs`, runs under both Bun and Node. It writes `gen/{storia-midnight-press,plume,tomo,storia-bad-override}.css` plus `gen/report.json`, and the bad-override case reports both failures with their suggestions.
 
+### 4.7 The default theme and per-app adjustment sheets
+
+The runtime ships **one shared theme** (light + dark, terracotta accent, comfortable density, roundness 1), precomputed into the `x3.tokens` layer. Our apps use it as is, plus a **small adjustment sheet** each. `themeCss(…, {diff: true})` emits only the declarations that differ from the default, so an accent change is ~9 declarations, not the whole palette. Generated examples are in `themes/` (by `scratch/ds/gen-app-themes.mjs`), and you can try them live in `tokens.html` → "App adjustment sheets":
+
+| App | Sheet | Size |
+|---|---|---|
+| storia | `:root{--x3-roundness:1.25}`. Its books are themed per publisher at request time (`themeCss({seeds}, '[data-publisher=…]')`) | 0.2KB |
+| tomo | its terracotta `#c8581f` (diff), `--x3-roundness:1.25`, serif display type | 1.5KB |
+| donki | blue `#3b82f6` (diff). The solver gives it a *dark* ink, because white on that blue is only 3.7:1 | 1.5KB |
+| plume | brick `#a34a37` (diff), `--x3-roundness:.75`, a serif reading font, and `.st-workbench,.st-inspector{--x3-density:-1}` | 1.6KB |
+
+```css
+/* themes/plume.css (excerpt) */
+:root{
+  --x3-accent:color-mix(in oklch,light-dark(oklch(…),oklch(…)),light-dark(…) calc(var(--x3-contrast,0) * 100%));
+  /* … 8 more accent-derived tokens … */
+  --x3-roundness:.75;
+}
+.st-workbench,.st-inspector{--x3-density:-1}
+```
+
 ---
 
 ## 5. The install factory
@@ -459,14 +506,14 @@ import {themeCss} from '@3sln/ui/theme';        // pure, runs in the Worker
 `<head>${ssr.head({nonce, schemeKey: 'storia:scheme'})}
    <style nonce="${nonce}">${themeCss({seeds: publisher.seeds})}</style>…app styles…</head>
  <body>…<article data-publisher="${id}">…</article>
- <button data-variant="primary">${ssr.iconSvg('play')} Listen</button>
- <button popovertarget="m">More</button><div popover id="m" data-x3-anchor>…</div>`
+ <button class="x3-primary">${ssr.iconSvg('play')} Listen</button>
+ <button popovertarget="m">More</button><div popover id="m" class="x3-anchored">…</div>`
 ```
 
 - `ssr.head()` = the order `<style data-x3ui-order>` **first**, then `<style data-x3ui>` with `styleText()` (norm + default tokens + base + anim, in layers named to match, **the same source strings** the constructed sheets are built from), then the optional pre-paint script (applies a stored `color-scheme` to `<html>` before first paint). Each tag carries the CSP `nonce` if given.
 - The publisher's theme is just the app's own `<style>`. **Everything the server sent stays**: `install()` leaves `<style data-x3ui>` and the theme style in place and only adopts `anim`, so hydration can't change the cascade or the theme (the reviewer's SSR repro gives 20px before and 20px after).
 - `iconSvg(name)` inlines the paths (`<svg class="x3-icon">`). That is portable to the epub reader's `innerHTML` chrome, and to e-mails or embeds that can't see a sprite.
-- **Without JS**: native `<dialog>` and `[popover]` open via `popovertarget`/`commandfor` invokers and get light dismiss and Escape. `norm` keeps their UA `margin:auto`, so they are **centred**, and base styles them as float surfaces. Popovers marked `data-x3-anchor` are **anchored to their invoker with CSS anchor positioning** where supported (Chromium; Safari 26). Elsewhere they stay centred.
+- **Without JS**: native `<dialog>` and `[popover]` open via `popovertarget`/`commandfor` invokers and get light dismiss and Escape. `norm` keeps their UA `margin:auto`, so they are **centred**, and base styles them as float surfaces. Popovers with class `x3-anchored` are **anchored to their invoker with CSS anchor positioning** where supported (Chromium; Safari 26). Elsewhere they stay centred.
 - The embeddable player (oEmbed) is an iframe, so `norm` is harmless there. `install({norm:false})` exists for script-tag embeds.
 
 ---
@@ -576,7 +623,7 @@ Ranked by need in the apps survey. "Plain" = a vanilla custom element; dodo is u
 - **Phone**: `presentation=auto` → a bottom sheet with a `::backdrop` scrim, a grip (drag to dismiss), a label header, safe-area padding, and `bottom: var(--x3-keyboard-inset)`.
 
 ### 7.2 `x3ui-menu` (extends popover)
-- **Children**: native `<button value>` items (an optional `<x3ui-icon>`, the label, and `<kbd>` hints that are hidden on touch), `<hr>` separators, `role="menuitemradio" aria-checked` for choices, and `data-tone="danger"`.
+- **Children**: native `<button value>` items (an optional `<x3ui-icon>`, the label, and `<kbd>` hints that are hidden on touch), `<hr>` separators, `role="menuitemradio" aria-checked` for choices, and `.x3-tone-danger`.
 - **Event**: `x3ui-select` `{value, item}`, after which the menu closes. Items' own click handlers still run, so dodo users can use either.
 - **Keyboard (APG)**: the first item is focused on open; ↑/↓/Home/End move (using the *tree-scoped* `activeElement`, so it works in any shadow root, including the toolbar's own ⋯ menu); typeahead (600ms window); Enter/Space activate; Tab closes; Escape is native. Touch sheets focus the sheet, not the first item, so there is no ring flash.
 - **Context menus**: `ui.contextMenu(target, menu, {onOpen, for})` wires right-click, long-press (touch/pen only, 480ms, cancel on 8px, haptic tick) and Shift+F10/ContextMenu, anchored at the point. It **returns a disposer**. `for: '.row'` delegates, so 500 rows cost one set of listeners, not 2000. After a long-press it suppresses the follow-up `click`, and it sets `-webkit-touch-callout:none` on the target (`[data-x3-context]`).
@@ -587,7 +634,7 @@ Ranked by need in the apps survey. "Plain" = a vanilla custom element; dodo is u
 - `ui.dialog(anyDialogEl, {presentation})` is the same enhancement without the element. `show() → Promise<returnValue>`; it registers a **modal** layer and removes it on `close`.
 - **Dismissal**: native Escape (`cancel`); `closedby="any"` where supported, otherwise a scrim click that only counts if the pointer went *down* on the scrim too (a text-selection drag that ends outside no longer closes it). `button[data-close][value]` closes with that value outside forms.
 - **Helpers**: `ui.confirm` (a native `form method=dialog`; danger confirms autofocus *Cancel*, as donki does). `ui.prompt` and `ui.choose` are planned.
-- **Phone**: `data-presentation=sheet`, a bottom sheet above `--x3-keyboard-inset`.
+- **Phone**: `data-presentation="sheet"` on the native `<dialog>` (an attribute, because a native element can't carry custom states), a bottom sheet above `--x3-keyboard-inset`.
 
 ### 7.4 Tooltips (D13)
 A single `x3ui-tooltip` per document (`popover="hint"` where supported, else `manual`, so it never light-dismisses open menus) and a controller. Targets are any `[data-tip]`, or an *icon-only* `button[aria-label]` / `a[aria-label]`. The content is the label plus the formatted `aria-keyshortcuts` (`⌘K` on Mac, `Ctrl+K` elsewhere). Timing: hover 550ms, focus-visible 250ms, and a 400ms warm window that makes the next tooltip instant. It hides on pointerdown, scroll, Escape and blur. It is **hoverable** (WCAG 1.4.13): moving onto the tooltip keeps it open, with a 150ms grace. Gating is **per event** (mouse and pen `pointerType`, or focus-visible when the last pointer wasn't touch), so an iPad with a trackpad gets tooltips and fingers never do. Rich hovercards are `x3ui-popover`s, not tooltips.
@@ -603,8 +650,23 @@ A single `x3ui-tooltip` per document (`popover="hint"` where supported, else `ma
 ### 7.6 `x3ui-toolbar`
 Light-DOM children with `data-priority` (higher = kept longer, default 0). Items keep their DOM order, and `<hr>` separators collapse when a neighbour folds. **Scope (stated):** only `<button>` children fold. They are mirrored into the built-in ⋯ menu, labelled from `aria-label` and keeping their icon; a toggle (`aria-pressed`) becomes `menuitemcheckbox` with `aria-checked`, and activation calls `.click()` on the original. Other controls (`<select>`, range, fields) are **pinned** and never fold. Priority is **strict**: the first item that doesn't fit stops the fill, so the order of loss is predictable. `role=toolbar`, with ←/→/Home/End moving focus across visible controls and ⋯ (RTL-aware; fields keep their own arrows). A single-tab-stop roving tabindex is still to do.
 
-### 7.7 Base CSS (not components)
-Buttons are styled through `data-variant` with `aria-pressed`, `disabled` and `aria-disabled` states, and `data-shape=round`. Icon-only means `[aria-label]` plus a lone icon, so an unlabelled icon button *stays text-shaped and looks wrong*: accessible by construction. Fields (intrinsic width), `kbd` and focus rings are styled. Links are styled in prose and with `data-variant="link"` (Q2). `accent-color: var(--x3-accent-graphic)` drives native checkboxes, radios and ranges, and scrollbars are tinted. **Prose recipe** `[data-x3-prose]`: headings, lists (restoring the bullets and semantics `norm` removes), links, blockquote, code, measure and relaxed leading, for storia descriptions, donki markdown cards and the plume manuscript. **Forced colors**: buttons get `ButtonText` borders; pressed, current, checked and selected states use `Highlight`/`HighlightText`; menus, popovers, tooltips, toasts and dialogs get a `CanvasText` border; icons use `CanvasText`. **Segmented controls and chips are native radio or toggle buttons plus a recipe** (`aria-pressed`), not elements.
+### 7.7 Base CSS (not components) and the hook audit
+
+**Naming scheme: `x3-` + one class per role.** Use `.x3-primary` rather than `.x3-button.x3-button--primary`: the role *is* the opt-in, so there's no base class to forget. It reads like intent in markup, it's short enough for dodo's `.classes()`, and the `x3-` prefix keeps it out of app namespaces. Roles: `.x3-primary` `.x3-secondary` `.x3-quiet` `.x3-danger` (buttons on `<button>` or `<a>`), `.x3-round` (shape), `.x3-link` (standalone text link), `.x3-tone-danger` (danger text in menus and rows), `.x3-prose` (the prose recipe), `.x3-anchored` (a native popover anchored with CSS), `.x3-sr-only`. Icon-only means a role class + `aria-label` + a lone icon, so an unlabelled icon button stays text-shaped and looks wrong: accessible by construction. States stay on ARIA (`aria-pressed`, `aria-current`, `aria-disabled`, `disabled`). Fields, `kbd` and focus rings are styled; `accent-color: var(--x3-accent-graphic)` drives native checkboxes, radios and ranges. **Forced colors**: role buttons get `ButtonText` borders; pressed, current, checked and selected states use `Highlight`/`HighlightText`; float surfaces get a `CanvasText` border.
+
+**Attribute audit.** Every former styling hook is now a class. What remains is behaviour, data or state, each for a stated reason:
+
+| Hook | Now | Why |
+|---|---|---|
+| `data-variant`, `data-shape`, `data-tone` | **classes** `.x3-{primary,secondary,quiet,danger,link}`, `.x3-round`, `.x3-tone-danger` | pure styling |
+| `data-x3-prose`, `data-x3-anchor`, `data-x3-context` | **classes** `.x3-prose`, `.x3-anchored`, `.x3-context` (the last is added by `contextMenu()`) | pure styling |
+| `data-x3-input` | **removed** | tests emulate pointers with Playwright |
+| `data-x3-scheme/density/contrast` | **removed** (previous round) | `color-scheme`, `--x3-density`, `--x3-contrast` |
+| `x3ui-popover` resolved presentation and side | **custom states** `:state(sheet)`, `:state(top)` + a `presentation` getter | state of a custom element, so `ElementInternals` |
+| `data-presentation` on a native `<dialog>` | **kept** (attribute) | a native element can't carry custom states |
+| `data-close`, `data-tip`, `data-tip-placement`, `data-priority` | **kept** | behaviour/data read by JS (close value, tooltip text, toolbar priority), not styling |
+| `data-x3-layer="none"` | **kept** | behaviour: excludes an overlay from `ui.layers` |
+| internal flags (dialog wiring) | **WeakSets** | bookkeeping doesn't belong in the DOM |
 
 ### 7.8 `ui.keys` (the nook seam)
 
@@ -651,7 +713,7 @@ ui.keys.addEventListener('run' | 'change', …)
 `validate()` refuses reserved combos (⌘W, ⌘T, ⌘Q, ⌘L, Tab, Escape …), prefix clashes (`g` vs `g h`) and invalid combos, and reports duplicates. `bind()` warns in dev on everything but duplicates. A remap UI should call `validate` first.
 
 ### 7.9 What we deliberately won't build
-`x3ui-button`/`x3ui-input` wrappers (they break forms, labels and focus; use native + `data-variant`) · a layout or grid system and utility classes (apps own layout; Refactoring UI: grids are a tool, not a religion) · data tables · a router · form state or validation libraries · date pickers (native `<input type=date>` until proven insufficient) · a rich-text editor · carousels (a `scroller` with snap is enough) · charts (ramps are exposed for them) · an icon font · a CSS-in-JS runtime · a theme-editor UI (a seed picker in the docs only) · a FAB · a nav-rail element (it is a recipe: the same `<nav>` and a media query) · splash or onboarding frameworks (nook's guide covers it).
+`x3ui-button`/`x3ui-input` wrappers (they break forms, labels and focus; use native + a role class) · a layout or grid system and utility classes (apps own layout; Refactoring UI: grids are a tool, not a religion) · data tables · a router · form state or validation libraries · date pickers (native `<input type=date>` until proven insufficient) · a rich-text editor · carousels (a `scroller` with snap is enough) · charts (ramps are exposed for them) · an icon font · a CSS-in-JS runtime · a theme-editor UI (a seed picker in the docs only) · a FAB · a nav-rail element (it is a recipe: the same `<nav>` and a media query) · splash or onboarding frameworks (nook's guide covers it).
 
 ### 7.10 Docs and tests
 Each element gets a deck card with a `<deck-demo>` (§10). Tests use Playwright like nook. The reviewer's scripts plus mine (`screens-test.mjs`) are the seed suite: placement at all viewport edges (15/15), sheet vs popover by width, a random-seed contrast property test on emitted strings, idempotence and two copies, the iframe install, no-JS SSR, the cascade with layered app CSS, forced colors and reduced motion. Still to add: **every demo re-run mounted inside a shadow root** (the donki case).
@@ -680,6 +742,8 @@ The first wave is plain custom elements. They are slot-based wrappers around nat
 
 Component-authoring rule for nook too: **hosts position, inner parts paint** (§5.3 gotcha).
 
+**Upcoming, not designed here:** nook and the storia player move into this repo as *composite components*, and nook is being split into reusable parts (command registry + palette, keymap registry + editor, omni search). Another designer owns that. This concept commits to keeping their seams stable: `ui.keys` (bind/list/validate/remap/configure/format, `pending`), `ui.layers` (push/remove/modal/blocking/contains), `ui.place`, `ui.motion`, `ui.icons` (sets, `defineIcon`) and the `--x3-*` tokens. Any change to these goes through a SUMMARY "renamed/removed" entry.
+
 ---
 
 ## 9. Migration sketch (no back-compat; re-baseline)
@@ -694,7 +758,7 @@ Component-authoring rule for nook too: **hosts position, inner parts paint** (§
 
 **Tomo** (light DOM, warm palette, theme toggle)
 - `app.css` tokens (and the duplicated dark block) → `install(document)` + a build-time `tomo.css` from `themeCss({seeds: schemesFor('#c8581f')})` + `--x3-font-display: "Iowan Old Style", var(--x3-font-serif)`. The theme toggle sets `color-scheme` on `<html>`; `public/theme.js` → `ssr.prepaint('tomo:scheme')`.
-- `.btn/.icon-btn/.pill/.chip/.seg` → native + `data-variant` / `aria-pressed` recipes. `<details class=menu>` → `x3ui-menu`. `collectionDialog` → `x3ui-dialog`. The toast → `ui.toast`, with `--x3-app-inset-bottom = dock height`.
+- `.btn/.icon-btn/.pill/.chip/.seg` → native + `.x3-*` role classes / `aria-pressed` recipes. `<details class=menu>` → `x3ui-menu`. `collectionDialog` → `x3ui-dialog`. The toast → `ui.toast`, with `--x3-app-inset-bottom = dock height`.
 - The icons copy → `<x3ui-icon>`. The rail↔tab bar recipe matches §3 (899px → 64rem).
 - `<storia-player>` reads `--x3-*`, so tomo's theme flows in without `--storia-*` mapping.
 
@@ -707,7 +771,7 @@ Component-authoring rule for nook too: **hosts position, inner parts paint** (§
 
 **Plume Studio** (light only, dense, nook)
 - `theme.js` palette + `--st-*`/`--ap-*` aliases + ~70 off-token hexes → `install(document)` + a build-time `plume.css` (`themeCss({seeds: {light: {bg: '#fffdf9', accent: '#a34a37'}, dark: {bg: '#1d1a17', accent: '#e08a6f'}}})`, §4.6) + `--x3-density: -1` on the workbench. Dark mode follows once the hexes are gone. That is *not free*: it means replacing the literals with semantic tokens (an audit script can enforce it), and moving canvas meters and waveforms to `ui.color()` + the `theme` event.
-- Two button systems (`.st-button--*`, `.ap-btn`) → one `data-variant`. `!important` × 20 goes, thanks to layers.
+- Two button systems (`.st-button--*`, `.ap-btn`) → the `.x3-*` role classes. `!important` × 20 goes, thanks to layers.
 - `toggleRecordActions` placement → `ui.place`. `.st-menu` → `x3ui-menu`. The `.st-overlay/.st-dialog` branches → `x3ui-dialog`, with the focus-guard sentinels and inert handling deleted. Keyboard-aware variants → `--x3-keyboard-inset`.
 - `shortcuts()` + the hand-written shortcut modal → `ui.keys` + a generated help sheet. Produce/Write toolbars → `x3ui-toolbar` with priorities (the 45-button audit).
 - `installIconSprite` per root + `studioIcon` → `<x3ui-icon>`. The unicode glyphs go.
@@ -722,33 +786,29 @@ Order: tokens + install + icons (all apps) → layers/popover/menu/dialog/toast 
 
 ---
 
-## 11. Open questions
+## 11. Decisions and remaining questions
 
-### 11.1 Taste calls for the maintainer (kept open; the prototype applies the recommended default)
+### 11.1 Decided by the maintainer (2026-12-01)
 
-| # | Question | Reviewer | Me (designer) | Prototype default |
-|---|---|---|---|---|
-| Q1 | **Lucide** (stroke, layers, outline→solid) or **Material Symbols Rounded** (continuity in 3 apps)? | Lucide: calmer at 16–20px; layers and fill only work on stroke geometry; migration is a re-key either way | Lucide, same reasons. Material only if continuity with today's apps matters more than multi-colour | Lucide |
-| Q2 | **Links**: accent + underline on every `<a>`, or only in prose? | Prose only (`[data-x3-prose] a`), matching opt-in buttons; storia and tomo are full of whole-card anchors | Agree. Plus `data-variant="link"` for standalone text links outside prose (Refactoring UI's tertiary action) | Prose + `data-variant=link` |
-| Q3 | **Drop the 3:1 text tier**, so every text tier is ≥ 4.5 on every surface? | Yes: meta text is text (1.4.3); Radix and Primer pay the same price | Yes. `--x3-fg-subtle` survives for non-text only (placeholders, disabled, decoration). Cost: timestamps read a touch darker | Dropped as text |
-| Q4 | **Mid-tone publisher grounds**: nudge minimally, or snap to a clean tone? | Snap (L ≥ .90 or ≤ .25), show a before/after, offer the other direction | Snap. My nudge produced a muddy grey (`#777` → `~#aaa`). The report carries both alternatives for the console UI | Snap |
-| Q5 | **Desktop density and shape**: comfortable 40px by default, compact scoped to plume? Rounded 8px buttons, pills only for chips/tags/toasts? Roundness knob default 1? | Agree with the concept | Same. Tomo loses its pill buttons; `--x3-roundness` stays a per-app knob (0–2) | Comfortable, 8px, roundness 1 |
-| Q6 | **Nook under an app modal**: suspended, or usable? | Suspend (handle hidden, only Esc) | Suspend. The top layer can't make it interactive without mounting nook inside the dialog | Specified in §8 (nook's prototype owns it) |
+| # | Question | Decision |
+|---|---|---|
+| Q1 | Lucide vs Material Symbols Rounded | **Both, as sets** (§6.1): Lucide is the built-in default, always last in the chain; Material Rounded is an optional set entry |
+| Q2 | Links everywhere, or only in prose? | **Classes**: links are styled only inside `.x3-prose`, and standalone text links use `.x3-link`. Every styling hook is a class (§7.7) |
+| Q3 | Drop the 3:1 text tier? | **Evaluated, then kept as a deliberate tertiary tier** (§4.3.1): 3:1 on every surface, auto-raised by `prefers-contrast: more` and `--x3-contrast`. Main/secondary keep the solver floors |
+| Q4 | Mid-tone publisher grounds | **Snap** to a clean tone, with both alternatives reported |
+| Q5 | Density, shape, roundness | **Approved**: comfortable 40px default, compact for plume, 8px control radius, pills only for chips/tags/toasts, a roundness knob |
+| — | Default theme | **Shared terracotta default**, plus small per-app adjustment sheets (§4.7) |
+| — | Theme generator | Stays the subpath `@3sln/ui/theme` |
+| — | Agreed defaults | Prefixes (`x3ui-` elements/events, `--x3-` tokens); WCAG floors used by the solver only where kept (fg, muted, accents, status); no web font; `light-dark()` baseline; ui owns key matching/data, nook owns its UI; register all elements on install; sharded icons; no theme CLI (yet); no util sheet |
 
-### 11.2 Other questions (recommendation)
+### 11.2 Still open
 
-7. **Token prefix `--x3-` vs `--x3ui-`?** `--x3-` (family-owned tokens, package-owned elements).
-8. **Default accent: terracotta for the family, per-app accents?** Yes. Family resemblance comes from neutrals, type, shape and motion.
-9. **WCAG 2 ratios or APCA?** WCAG 2 floors now (legal baseline, simple to assert), with APCA Lc as an advisory column later. `prefers-contrast: more` covers the "needs more" case today.
-10. **Web font?** No. System stacks; `install({fonts})` exists.
-11. **`light-dark()` baseline (Safari 17.5+).** Accept for app UI. For storia's public pages, `ssr.styleText` can add an `@supports not (color: light-dark(red,red))` light block (~1KB).
-12. **Key registry ownership.** ui owns matching, guards, validation and data; nook owns UI, remapping UX and persistence.
-13. **Register all elements on install?** Yes. `elements:false` is the escape. Revisit with scoped custom-element registries.
-14. **Prefixed events (`x3ui-select`)?** Yes: unprefixed names collide with native `select`/`toggle`.
-18. **Default icon set?** *Recommend Lucide* as the built-in default (always last in every chain): stroke geometry suits the layer vocabulary, and ISC is the lightest licence. Material Symbols Rounded ships as an optional entry for apps that want continuity with today's storia/tomo/donki look (Q1 stays open as the taste call on *which is default*).
-17. **Icon shard granularity for app packs?** *Recommend the same rule: per group of 10–25.* Nook's own icons should be one shard, preloaded when its handle first renders.
-16. **A tiny CLI** (`bunx @3sln/ui theme --bg … --accent … > theme.css`)? *Recommend not yet.* The build-script example (§4.6) is 15 lines and handles overrides, multiple themes and contrast-failing builds, which a flag-based CLI would need a config file for anyway. Revisit if non-JS consumers (designers, other stacks) ask.
-15. **A tiny `util` sheet (visually-hidden, truncate, stack/cluster)?** *Recommend no, for now.* The system's stance is no utility classes, and layout belongs to apps. Keep the one accessibility primitive that must be shared (`.x3-sr-only`, already in `base`); add `truncate`/stack only if three apps hand-roll the same rule.
+| # | Question | Recommendation |
+|---|---|---|
+| Q6 | Nook under an app modal: suspended or usable? | Suspend (handle hidden, only Esc). §8; the nook designer owns the final behaviour |
+| Q9 | APCA alongside WCAG 2 in the report? | An advisory APCA column later; the solver stays on WCAG 2 ratios |
+| Q11 | `light-dark()` fallback for storia's public pages on old Safari? | An optional `@supports not (color: light-dark(red,red))` light block in `ssr.styleText` (~1KB) |
+| Q17 | Icon shard granularity for app packs | Per group of 10–25; nook's icons as one shard, preloaded when its handle first renders |
 
 ---
 
@@ -760,7 +820,7 @@ Order: tokens + install + icons (all apps) → layers/popover/menu/dialog/toast 
 - The theme `report` checks colour tokens only; ramps (for charts) are not contrast-checked.
 - `--x3-keyboard-inset` uses `visualViewport` gated on scale ≈ 1. `navigator.virtualKeyboard` (with `overlaysContent`) is the better source where it exists, and is not used yet.
 - The Playwright suite has not yet been re-run with every demo mounted inside a shadow root. The shadow-root menu and toolbar cases from the review do pass.
-- **Engines.** The full suite runs in headless **Chromium**: the reviewer's `t1`/`t2`/`t3`/`shots` (patched copies in `scratch/ds/review-v2/`, which only swap `x.shadowRoot.querySelector('dialog')` for the new `x.dialog` getter) plus my `screens-test.mjs`. **Firefox** passes all 25 `install.html` checks and the `light-dark()` subtree flip. **WebKit is unverified**: the local Playwright WebKit build is mismatched (`Unknown setting: PushAPIEnabled`). Check Safari first for `cap` units, popover `::backdrop`, `vector-effect`, `light-dark()` and `position-area`.
+- **Engines.** The full suite runs in headless **Chromium**: the reviewer's `t1`/`t2`/`t3`/`shots` (patched copies in `scratch/ds/review-v2/`, which only swap `x.shadowRoot.querySelector('dialog')` for the new `x.dialog` getter) plus my `screens-test.mjs`. **Firefox** passes all 26 `install.html` checks and the `light-dark()` subtree flip. **WebKit is unverified**: the local Playwright WebKit build is mismatched (`Unknown setting: PushAPIEnabled`). Check Safari first for `cap` units, popover `::backdrop`, `vector-effect`, `light-dark()` and `position-area`.
 
 ---
 
@@ -786,7 +846,7 @@ Source: `.claude/coord/review/ds-review.md` (plus the seam rulings in §3 of tha
 | B12 | Key glyph order, `formatAria`, Shift+Space, ⌥M, ⌥1, Cyrillic, prefix shadowing, dead ends | **Fixed** | `⇧⌘P`, `⌃K`; Shift+Space doesn't fire Space; ⌥M, ⌥1 and Cyrillic ⌘K match; `g e` runs nothing. `g` vs `g h` is now refused by `validate()` and warned by `bind()`. At runtime the single still wins, as VS Code does |
 | B13 | Emitted values below floors | **Fixed** | Solved on emitted strings with a margin. 400 random pairs: 0 failures; 2000-pair worst case: all floors met |
 | B14 | Contrast only against bg | **Fixed / changed** | Solved against bg, surface-1…3 and float. Muted on surface-3 is 4.54 light / 4.55 dark |
-| B15 | 3:1 tier used for real text | **Fixed / changed** | Text moved to `fg-muted`, including menu group headers; `fg-subtle` is non-text only (Q3) |
+| B15 | 3:1 tier used for real text | **Fixed, then revised by the maintainer** (§4.3.1: kept for redundant/ordinal text only) | Text moved to `fg-muted`, including menu group headers; `fg-subtle` is non-text only (Q3) |
 | B16 | No graphic-accent check (yellow scrubber vanishes) | **Fixed** | `--x3-accent-graphic` ≥ 3:1 on every surface, plus a `fillVsGround` warning |
 | B17 | No-JS overlays at (0,0) | **Fixed + claim corrected** | Preflight keeps `margin:auto` (centred), and `data-x3-anchor` uses CSS anchor positioning where supported. The reviewer's (0,0) reading for the popover in `t1` comes from opening a modal right after it, which closes `auto` popovers; shown alone, it centres |
 | B18 | Phone frames overflow | **Fixed** | `minmax(0,1fr)` tracks: all four frames are 370/370 |
@@ -808,7 +868,7 @@ Source: `.claude/coord/review/ds-review.md` (plus the seam rulings in §3 of tha
 | D10 per-event tooltip gating, `any-pointer` kbd hints | **Changed** | §7.4, base CSS |
 | D11 `icons.define`, unknown-key warning, render once | **Changed** | `defineIcon()` |
 | D13 hoverable `hint` tooltip | **Changed** | 1.4.13 |
-| D14 `data-x3-input=mouse` resets `--x3-hit` | **Fixed** | Kept as a root-only emulation hook |
+| D14 `data-x3-input=mouse` resets `--x3-hit` | **Superseded** | `data-x3-input` removed; `--x3-hit` follows pointer media only |
 | Single instance per window | **Changed** | D16 |
 | `ui.layers` computed + `modal` | **Changed** | D17 |
 | `ui.keys` matching per ruling, dead ends swallow plain / pass modified | **Adopted** | §7.8 |
@@ -824,6 +884,9 @@ Source: `.claude/coord/review/ds-review.md` (plus the seam rulings in §3 of tha
 | *(maintainer)* No theming SDK | **Changed** | `setTheme`/`applyTheme`/`setScheme`/`setDensity`/`setContrast`/`configure`, the theme install options and `ssr.themeStyle` are removed. A theme is a stylesheet (`themeCss`); scheme, density and contrast are attributes (D18) |
 | *(maintainer)* Theme generator as its own module | **Changed** | `@3sln/ui/theme` (§4.6): pure, DOM-free (`deriveTheme({seeds, overrides, contrast})`, `themeCss(input, selector)`, `ramp`, `schemesFor`). Overrides re-validated and flagged. The runtime ships precomputed defaults and never imports it (D19). Static generation proven under Bun and Node |
 | *(maintainer)* Motion through the JS SDK | **Changed** | `ui.motion` (WAAPI keyframes + token timing + dodo `spec()`), compiled into `ui.css.anim` as `@keyframes x3-<name>`; `defineMotion()` updates both live; reduced-motion variants on both sides; overlays use transitions (D20) |
+| *(maintainer)* Classes over data attributes | **Changed** | One `x3-` class per role; the hook audit is in §7.7; `data-x3-input` removed; popover state → custom states |
+| *(maintainer)* Lower-contrast text tier | **Evaluated → kept** | §4.3.1: what the apps use, A/B screenshots, the 3:1 rationale, auto-raised under more contrast |
+| *(maintainer)* Default theme + app sheets | **Changed** | §4.7, `themes/*.css`, `themeCss({diff})` |
 | *(maintainer)* Properties, not attributes | **Changed** | `data-x3-scheme/density/contrast` → native `color-scheme`, registered `--x3-density`, `--x3-contrast` (D21). Duplicated scope rules removed from `base`. Verified at shadow depth |
 | *(maintainer)* Themable icon sets | **Changed** | D23, §6.1. `registerSet` (lazy manifests + metrics), `--x3-icons` chain with per-key fallthrough to Lucide, `refresh()`, shared layer vocabulary, explicit SSR chain, pins via a per-icon vendor catalogue, and the `LICENSES/` plan |
 | *(maintainer)* Sharded icons | **Changed** | D22, §6.1. Core + manifest, group shards, `preload()`, `:state(pending/error)`, `x3ui-icon-error`, retry, `defineIcon` wins |

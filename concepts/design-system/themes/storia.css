@@ -1,0 +1,4 @@
+/* storia: shared default chrome; slightly softer shapes. Each book's player is themed per
+   publisher at request time: <style>${themeCss({seeds: publisher}, '[data-publisher="…"]')}</style>. */
+:root{
+  --x3-roundness:1.25}

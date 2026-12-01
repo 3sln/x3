@@ -113,7 +113,7 @@ html`&lt;style data-x3ui&gt;${ssr.styleText({theme: {bg, accent}})}&lt;/style&gt
     <h3 style="font-size:var(--x3-text-md);font-weight:var(--x3-weight-strong);margin:var(--x3-space-6) 0 var(--x3-space-3)">Icon sets: a chain in CSS, per-key fallthrough, pins</h3>
     <p class="note">Keys are semantic. <code>--x3-icons</code> names a chain of sets (inherited, scopeable); each key resolves through it, then Lucide (the default, always last), then the error glyph. Row 1 follows the switch; row 2 is a subtree with <code>--x3-icons: storia-brand, material</code> — a partial brand set overriding 3 keys. Captions show which set drew each icon. The last two are <em>pins</em> (<code>&lt;set&gt;:&lt;vendor-name&gt;</code>): exact glyphs that ignore the chain.</p>
     <div class="row" id="setSwitch" style="display:flex;gap:var(--x3-space-2);flex-wrap:wrap;margin-bottom:var(--x3-space-3)">
-      <button data-variant="primary" data-chain="">lucide (default)</button><button data-variant="secondary" data-chain="material">material</button><button data-variant="secondary" data-chain="storia-brand, material">storia-brand, material</button>
+      <button class="x3-primary" data-chain="">lucide (default)</button><button class="x3-secondary" data-chain="material">material</button><button class="x3-secondary" data-chain="storia-brand, material">storia-brand, material</button>
     </div>
     <div class="setrows">
       <div class="setrow" id="row1"></div>
@@ -135,7 +135,7 @@ html`&lt;style data-x3ui&gt;${ssr.styleText({theme: {bg, accent}})}&lt;/style&gt
       <div class="panel"><x3ui-icon data-k="demo-warm"></x3ui-icon><code>preload()ed: instant</code></div>
       <div class="panel"><x3ui-icon data-k="demo-nope"></x3ui-icon><code>unknown key → error</code></div>
       <div class="panel"><x3ui-icon data-k="demo-broken"></x3ui-icon><code>failed shard → error, retry on reconnect</code></div>
-      <div class="panel" style="align-content:center"><button data-variant="secondary" id="lazyReplay"><x3ui-icon key="refresh"></x3ui-icon>Replay</button></div>
+      <div class="panel" style="align-content:center"><button class="x3-secondary" id="lazyReplay"><x3ui-icon key="refresh"></x3ui-icon>Replay</button></div>
     </div>
 
     <h3 style="font-size:var(--x3-text-md);font-weight:var(--x3-weight-strong);margin:var(--x3-space-6) 0 var(--x3-space-3)">Multi-colour via custom properties</h3>
@@ -144,7 +144,7 @@ html`&lt;style data-x3ui&gt;${ssr.styleText({theme: {bg, accent}})}&lt;/style&gt
       <div class="panel"><x3ui-icon key="cloud-download" style="--x3-icon-color:var(--x3-fg-muted);--x3-icon-color-2:var(--x3-accent-text)"></x3ui-icon><code>muted cloud,<br>accent arrow</code></div>
       <div class="panel"><x3ui-icon key="success" style="--x3-icon-color:var(--x3-success-text);--x3-icon-color-2:var(--x3-success-text);--x3-icon-fill-2:var(--x3-success-soft)"></x3ui-icon><code>tinted fill + stroke</code></div>
       <div class="panel"><x3ui-icon key="offline" style="--x3-icon-color-2:var(--x3-danger-text)"></x3ui-icon><code>slash in danger</code></div>
-      <div class="panel"><button data-variant="quiet" aria-label="Favourite" aria-pressed="false" id="fav" style="--x3-icon-size:1.75rem;inline-size:3rem;block-size:3rem"><x3ui-icon key="heart"></x3ui-icon></button><code>aria-pressed=true ⇒<br>--x3-icon-fill:currentColor</code></div>
+      <div class="panel"><button class="x3-quiet" aria-label="Favourite" aria-pressed="false" id="fav" style="--x3-icon-size:1.75rem;inline-size:3rem;block-size:3rem"><x3ui-icon key="heart"></x3ui-icon></button><code>aria-pressed=true ⇒<br>--x3-icon-fill:currentColor</code></div>
       <div class="panel"><x3ui-icon key="record" style="--x3-icon-color-2:var(--x3-danger-text);--x3-icon-fill-2:var(--x3-danger-text);--x3-icon-size:1.75rem"></x3ui-icon><code>record = l2 + fill</code></div>
     </div>
 
@@ -180,14 +180,14 @@ html`&lt;style data-x3ui&gt;${ssr.styleText({theme: {bg, accent}})}&lt;/style&gt
         <div class="meta"><span><x3ui-icon key="study"></x3ui-icon> Japanese N4</span><span>12 left</span></div>
         <div class="q">食べる</div>
         <input placeholder="Type the reading">
-        <div class="rate"><button data-variant="secondary">Again<small>1m</small></button><button data-variant="secondary">Hard<small>6m</small></button><button data-variant="primary">Good<small>1d</small></button><button data-variant="secondary">Easy<small>4d</small></button></div>
+        <div class="rate"><button class="x3-secondary">Again<small>1m</small></button><button class="x3-secondary">Hard<small>6m</small></button><button class="x3-primary">Good<small>1d</small></button><button class="x3-secondary">Easy<small>4d</small></button></div>
       </div>`;
     }
   });
 
   // iframe with its own install (multi-document).
   const frame = $('#frame');
-  frame.srcdoc = `<!doctype html><body style="padding:16px;display:grid;gap:12px;align-content:start"><p>A second document, installed from the parent.</p><div style="display:flex;gap:8px"><button data-variant="primary"><x3ui-icon key="play"></x3ui-icon>Play</button><button data-variant="secondary" aria-label="Share"><x3ui-icon key="share"></x3ui-icon></button></div><p style="font-size:14px;color:var(--x3-fg-muted)" id="r"></p></body>`;
+  frame.srcdoc = `<!doctype html><body style="padding:16px;display:grid;gap:12px;align-content:start"><p>A second document, installed from the parent.</p><div style="display:flex;gap:8px"><button class="x3-primary"><x3ui-icon key="play"></x3ui-icon>Play</button><button class="x3-secondary" aria-label="Share"><x3ui-icon key="share"></x3ui-icon></button></div><p style="font-size:14px;color:var(--x3-fg-muted)" id="r"></p></body>`;
   let frameUi;
   frame.addEventListener('load', () => {
     const d = frame.contentDocument;
@@ -202,7 +202,7 @@ html`&lt;style data-x3ui&gt;${ssr.styleText({theme: {bg, accent}})}&lt;/style&gt
     <body style="padding:16px;display:grid;gap:12px;align-content:start">
       <p style="font-weight:600">${X.ssr.iconSvg('book')} Server-rendered (storia Worker), JavaScript disabled</p>
       <p style="color:var(--x3-fg-muted);font-size:14px">x3 from <code>ssr.head()</code>; publisher theme is a plain <code>&lt;style&gt;\${themeCss(seeds)}&lt;/style&gt;</code>; icons from <code>ssr.iconSvg()</code>.</p>
-      <div style="display:flex;gap:8px"><button data-variant="primary">${X.ssr.iconSvg('play')} Listen</button><a data-variant="secondary" href="#">${X.ssr.iconSvg('download')} Get the app</a></div>
+      <div style="display:flex;gap:8px"><button class="x3-primary">${X.ssr.iconSvg('play')} Listen</button><a class="x3-secondary" href="#">${X.ssr.iconSvg('download')} Get the app</a></div>
     </body></html>`;
 
   // Icon gallery
@@ -268,7 +268,7 @@ html`&lt;style data-x3ui&gt;${ssr.styleText({theme: {bg, accent}})}&lt;/style&gt
     const sh1 = outer.attachShadow({mode: 'open'}); sh1.adoptedStyleSheets = [ui.css.norm, ui.css.base];
     sh1.innerHTML = '<div id="a" style="background:var(--x3-bg)"><div id="h2"></div></div>';
     const sh2 = sh1.getElementById('h2').attachShadow({mode: 'open'}); sh2.adoptedStyleSheets = [ui.css.norm, ui.css.base];
-    sh2.innerHTML = '<div id="b" style="color-scheme:light;background:var(--x3-bg)"><button data-variant="secondary" id="d0">x</button><div style="--x3-density:-1"><button data-variant="secondary" id="dm">x</button></div></div>';
+    sh2.innerHTML = '<div id="b" style="color-scheme:light;background:var(--x3-bg)"><button class="x3-secondary" id="d0">x</button><div style="--x3-density:-1"><button class="x3-secondary" id="dm">x</button></div></div>';
     const bgOf = el => getComputedStyle(el).backgroundColor, L = c => parseFloat(c.match(/oklch\(([\d.]+)/)?.[1] ?? 'NaN');
     const pageBg = getComputedStyle(document.documentElement).backgroundColor;
     const darkAtDepth1 = L(bgOf(sh1.getElementById('a'))), lightAtDepth2 = L(bgOf(sh2.getElementById('b')));
@@ -307,7 +307,7 @@ html`&lt;style data-x3ui&gt;${ssr.styleText({theme: {bg, accent}})}&lt;/style&gt
   setInterval(captions, 200);
   $('#setSwitch').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    $('#setSwitch').querySelectorAll('button').forEach(x => x.dataset.variant = x === b ? 'primary' : 'secondary');
+    $('#setSwitch').querySelectorAll('button').forEach(x => (x.classList.toggle('x3-primary', x === b), x.classList.toggle('x3-secondary', x !== b)));
     b.dataset.chain ? $('#row1').style.setProperty('--x3-icons', b.dataset.chain) : $('#row1').style.removeProperty('--x3-icons');
     ui.icons.refresh($('#row1')); // no CSS change event: re-resolve explicitly
   });
@@ -411,13 +411,22 @@ html`&lt;style data-x3ui&gt;${ssr.styleText({theme: {bg, accent}})}&lt;/style&gt
     box.remove();
   }
 
+  function hookProbe() {
+    const box = document.createElement('div'); document.body.append(box);
+    box.innerHTML = '<a href="#" class="x3-primary" id="h1">a</a><button data-variant="primary" id="h2">b</button><a href="#" id="h3">plain</a><p class="x3-prose"><a href="#" id="h4">prose</a></p><a href="#" class="x3-link" id="h5">link</a>';
+    const g = id => getComputedStyle(document.getElementById(id));
+    const accent = g('h1').backgroundColor;
+    const ok = accent !== 'rgba(0, 0, 0, 0)' && g('h2').backgroundColor !== accent && g('h3').textDecorationLine === 'none'
+      && g('h4').textDecorationLine === 'underline' && g('h5').textDecorationLine === 'underline';
+    box.remove(); return ok;
+  }
   function runChecks() {
     const layersOk = [...document.adoptedStyleSheets].some(s => [...s.cssRules].some(r => r.constructor.name === 'CSSLayerBlockRule'));
     const probe = document.createElement('div'); document.body.append(probe);
     probe.style.setProperty('--x3-roundness', 'nonsense');
     const registered = getComputedStyle(probe).getPropertyValue('--x3-roundness').trim() === '1'; probe.remove();
     const card = $('demo-study-card').shadowRoot;
-    const btnBg = getComputedStyle(card.querySelector('button[data-variant=primary]')).backgroundColor;
+    const btnBg = getComputedStyle(card.querySelector('.x3-primary')).backgroundColor;
     const icon = $('x3ui-icon');
     const rows = [
       [registered, '@property registered', '--x3-roundness rejects "nonsense", falls back to 1'],
@@ -438,6 +447,7 @@ html`&lt;style data-x3ui&gt;${ssr.styleText({theme: {bg, accent}})}&lt;/style&gt
       [extra.noFlicker === true && extra.preload === true, 'Fast shard never flickers; preload() → no pending', 'a 30ms shard never shows :state(pending); a preloaded shard renders on the first resolution frame'],
       [extra.unknown === true && extra.failRetry === true, 'Unknown → error; failed shard → error, then retry', ':state(error) + x3ui-icon-error {key, reason: unknown|load}; reconnect re-requests the shard'],
       [extra.defineWins === true, 'defineIcon() wins over shards', 'a synchronous definition is kept when its shard arrives later'],
+      [hookProbe(), 'Styling hooks are classes', '.x3-primary styles <a>/<button>; data-variant does nothing; links styled only in .x3-prose or with .x3-link'],
       [extra.props === true, 'Scheme, density, contrast = CSS properties', extra.propsNote ?? '…'],
       [extra.themeSheet === true, 'Theme = a sheet; solver is a separate module', `X3Theme.themeCss(seeds, '[data-pub=probe]') adopted as a sheet; the runtime has no solver: ${extra.themeNote ?? '…'}`],
       [extra.cssMotion === true, 'defineMotion() → CSS and JS', 'x3-wiggle defined after a shadow root adopted ui.css.anim: runs from its CSS and via el.animate'],

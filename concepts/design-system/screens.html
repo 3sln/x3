@@ -82,7 +82,7 @@ x3ui-menu button[aria-checked=true]::after{content:"✓";margin-inline-start:aut
 .scrub .tr{block-size:4px;border-radius:2px;background:var(--x3-surface-3);position:relative}
 .scrub .tr i{position:absolute;inset-block:0;inset-inline-start:0;border-radius:2px;background:var(--x3-accent-graphic)}
 .scrub .tr i::after{content:"";position:absolute;inset-inline-end:-6px;top:-4px;inline-size:12px;block-size:12px;border-radius:50%;background:var(--x3-accent-graphic);box-shadow:var(--x3-elevation-raised)}
-.times{display:flex;justify-content:space-between;font-size:var(--x3-text-xs);color:var(--x3-fg-muted);font-variant-numeric:tabular-nums;margin-top:-6px}
+.times{display:flex;justify-content:space-between;font-size:var(--x3-text-xs);color:var(--x3-fg-subtle);font-variant-numeric:tabular-nums;margin-top:-6px}
 .transport{display:flex;align-items:center;justify-content:space-evenly}
 .transport .big{inline-size:4.25rem;block-size:4.25rem;--x3-icon-size:1.75rem;--x3-icon-fill:currentColor}
 .transport .skip{--x3-icon-size:1.6rem;inline-size:3.25rem;block-size:3.25rem}
@@ -92,7 +92,7 @@ x3ui-menu button[aria-checked=true]::after{content:"✓";margin-inline-start:aut
 .chapters button{display:grid;grid-template-columns:2rem 1fr auto;gap:var(--x3-space-2);align-items:center;text-align:start;min-block-size:var(--x3-row-h);padding:var(--x3-space-2) var(--x3-space-3);border-radius:var(--x3-radius-2);font-size:var(--x3-control-text)}
 .chapters button:hover{background:var(--x3-state-hover)}
 .chapters button[aria-current=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
-.chapters span:first-child,.chapters span:last-child{color:var(--x3-fg-muted);font-size:var(--x3-text-sm);font-variant-numeric:tabular-nums}
+.chapters span:first-child,.chapters span:last-child{color:var(--x3-fg-subtle);font-size:var(--x3-text-sm);font-variant-numeric:tabular-nums}
 .chapters button[aria-current=true] span{color:inherit}
 .pl-side{display:none}
 x3ui-popover#pl-ch{min-inline-size:22rem}
@@ -131,8 +131,8 @@ x3ui-popover#pl-ch{min-inline-size:22rem}
 .ed{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);block-size:100dvh}
 .ed .top{border-bottom:1px solid var(--x3-line);padding-inline:var(--x3-space-3)}
 .crumb{flex:1;min-inline-size:0;font-size:var(--x3-text-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:var(--x3-space-2)}
-.crumb span{color:var(--x3-fg-muted)} .crumb b{font-weight:var(--x3-weight-strong)}
-.saved{font-size:var(--x3-text-xs);color:var(--x3-fg-muted);margin-inline-end:var(--x3-space-2);display:flex;gap:4px;align-items:center}
+.crumb span{color:var(--x3-fg-subtle)} .crumb b{font-weight:var(--x3-weight-strong)}
+.saved{font-size:var(--x3-text-xs);color:var(--x3-fg-subtle);margin-inline-end:var(--x3-space-2);display:flex;gap:4px;align-items:center}
 .ed-body{display:grid;grid-template-columns:minmax(0,1fr);min-block-size:0}
 .ed-main{display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:0}
 .ed-tools{padding:var(--x3-space-1) var(--x3-space-3);border-bottom:1px solid var(--x3-line);background:var(--x3-bg)}
@@ -179,7 +179,7 @@ x3ui-popover#pl-ch{min-inline-size:22rem}
 .row.ctx{background:var(--x3-state-press)}
 .row .t{font-weight:var(--x3-weight-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .s{font-size:var(--x3-text-sm);color:var(--x3-fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .p{font-size:var(--x3-text-xs);color:var(--x3-fg-muted);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:var(--x3-space-2)}
+.row .p{font-size:var(--x3-text-xs);color:var(--x3-fg-subtle);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:var(--x3-space-2)}
 .ring{inline-size:1.25rem;block-size:1.25rem;border-radius:50%;background:conic-gradient(var(--x3-accent-graphic) var(--x3-progress),var(--x3-surface-3) 0);mask:radial-gradient(circle,transparent 52%,#000 54%)}
 .row .more{color:var(--x3-fg-muted)}
 .nav{display:flex;justify-content:space-around;padding:var(--x3-space-1) var(--x3-space-2) calc(var(--x3-space-1) + var(--x3-inset-bottom));background:var(--x3-surface-float);box-shadow:0 -1px 0 var(--x3-line)}
@@ -202,6 +202,10 @@ x3ui-popover#pl-ch{min-inline-size:22rem}
 @media (max-width:63.99rem){.row .col-extra{display:none}}
 `;
 
+/* The phone mock runs in a desktop browser, which can't fake (pointer: coarse): hide the shortcut
+   hints the base sheet hides on real touch devices. (Tests emulate real touch via Playwright.) */
+const PHONE_MOCK_CSS = `button kbd,[role=menuitem] kbd{display:none}`;
+
 /* ---------------- Screens ---------------- */
 const BOOKS = [
   ['The Salt Road', 'Ines Varga', 28, '11h 4m', 62], ['Small Hours', 'J. Okafor', 210, '7h 52m', 18], ['Undergrowth', 'Pell & Rowan', 150, '9h 30m', 100],
@@ -223,22 +227,22 @@ const SCREENS = [
     ],
     html: `<div class="pl">
       <div class="pl-stage">
-        <div class="top"><button data-variant="quiet" aria-label="Close player" aria-keyshortcuts="Escape"><x3ui-icon key="chevron-down"></x3ui-icon></button>
+        <div class="top"><button class="x3-quiet" aria-label="Close player" aria-keyshortcuts="Escape"><x3ui-icon key="chevron-down"></x3ui-icon></button>
           <div class="title">Playing from Library</div>
-          <button data-variant="quiet" aria-label="More" popovertarget="pl-more"><x3ui-icon key="more"></x3ui-icon></button></div>
+          <button class="x3-quiet" aria-label="More" popovertarget="pl-more"><x3ui-icon key="more"></x3ui-icon></button></div>
         <div class="pl-art">${coverHtml('The Salt Road', 'Ines Varga', 28)}</div>
         <div class="pl-controls">
           <div class="pl-meta"><div><h1>The Salt Road</h1><p>Ines Varga · Ch 6 · The Long Night</p></div>
-            <button data-variant="quiet" aria-label="Bookmark this moment" aria-pressed="false" class="bm"><x3ui-icon key="bookmark"></x3ui-icon></button></div>
+            <button aria-label="Bookmark this moment" aria-pressed="false" class="bm x3-quiet"><x3ui-icon key="bookmark"></x3ui-icon></button></div>
           <div><div class="scrub" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="38" tabindex="0"><div class="tr"><i style="inline-size:38%"></i></div></div>
             <div class="times"><span class="cur">14:02</span><span>−22:51</span></div></div>
           <div class="transport">
-            <button data-variant="quiet" data-shape="round" class="skip" aria-label="Back 10 seconds"><x3ui-icon key="replay"></x3ui-icon></button>
-            <button data-variant="primary" data-shape="round" class="big play" aria-label="Play"><x3ui-icon key="play"></x3ui-icon></button>
-            <button data-variant="quiet" data-shape="round" class="skip" aria-label="Forward 30 seconds"><x3ui-icon key="forward-skip"></x3ui-icon></button>
+            <button class="skip x3-quiet x3-round" aria-label="Back 10 seconds"><x3ui-icon key="replay"></x3ui-icon></button>
+            <button class="big play x3-primary x3-round" aria-label="Play"><x3ui-icon key="play"></x3ui-icon></button>
+            <button class="skip x3-quiet x3-round" aria-label="Forward 30 seconds"><x3ui-icon key="forward-skip"></x3ui-icon></button>
           </div>
-          <div class="pl-foot"><button data-variant="quiet" class="ch-btn" popovertarget="pl-ch"><x3ui-icon key="chapters"></x3ui-icon>Chapters</button>
-            <button data-variant="quiet" popovertarget="pl-speed" class="speed-btn">1.0×</button></div>
+          <div class="pl-foot"><button class="ch-btn x3-quiet" popovertarget="pl-ch"><x3ui-icon key="chapters"></x3ui-icon>Chapters</button>
+            <button popovertarget="pl-speed" class="speed-btn x3-quiet">1.0×</button></div>
         </div>
       </div>
       <aside class="pl-side"><h2>Chapters</h2><div class="chapters" id="ch-side"></div></aside>
@@ -297,20 +301,20 @@ const SCREENS = [
       ['Hints only where keys exist', 'Space and 1–4 hints render as <kbd> on desktop and disappear with touch input (base sheet rule).'],
     ],
     html: `<div class="st">
-      <div class="top"><button data-variant="quiet" aria-label="End session"><x3ui-icon key="close"></x3ui-icon></button>
+      <div class="top"><button class="x3-quiet" aria-label="End session"><x3ui-icon key="close"></x3ui-icon></button>
         <div class="prog" role="progressbar" aria-valuenow="40" aria-label="Session progress"><i></i></div><span class="left">12 left</span>
-        <button data-variant="quiet" aria-label="Card actions" popovertarget="st-more"><x3ui-icon key="more"></x3ui-icon></button></div>
+        <button class="x3-quiet" aria-label="Card actions" popovertarget="st-more"><x3ui-icon key="more"></x3ui-icon></button></div>
       <div class="st-main"><article class="card" tabindex="0" aria-label="Card: 食べる">
         <div class="deck">Japanese · N4 verbs</div><div class="q" lang="ja">食べる</div>
         <div class="a" hidden><div class="reading" lang="ja">たべる · taberu</div><div class="mean">to eat</div><p class="ex" lang="ja">毎朝パンを食べる。<br><span>I eat bread every morning.</span></p></div>
       </article></div>
       <div class="st-actions">
-        <button data-variant="primary" class="reveal">Show answer<kbd>Space</kbd></button>
+        <button class="reveal x3-primary">Show answer<kbd>Space</kbd></button>
         <div class="rate" hidden>
-          <button data-variant="secondary" value="1">Again<small>1 min</small><kbd>1</kbd></button>
-          <button data-variant="secondary" value="2">Hard<small>6 min</small><kbd>2</kbd></button>
-          <button data-variant="primary" value="3">Good<small>1 day</small><kbd>3</kbd></button>
-          <button data-variant="secondary" value="4">Easy<small>4 days</small><kbd>4</kbd></button>
+          <button class="x3-secondary" value="1">Again<small>1 min</small><kbd>1</kbd></button>
+          <button class="x3-secondary" value="2">Hard<small>6 min</small><kbd>2</kbd></button>
+          <button class="x3-primary" value="3">Good<small>1 day</small><kbd>3</kbd></button>
+          <button class="x3-secondary" value="4">Easy<small>4 days</small><kbd>4</kbd></button>
         </div>
       </div>
     </div>
@@ -320,7 +324,7 @@ const SCREENS = [
       <button value="copy"><x3ui-icon key="copy"></x3ui-icon>Copy text</button>
       <hr><button value="bury"><x3ui-icon key="clock"></x3ui-icon>Bury until tomorrow</button>
       <button value="suspend"><x3ui-icon key="hide"></x3ui-icon>Suspend card</button>
-      <button value="delete" data-tone="danger"><x3ui-icon key="delete"></x3ui-icon>Delete card…</button>
+      <button class="x3-tone-danger" value="delete"><x3ui-icon key="delete"></x3ui-icon>Delete card…</button>
     </x3ui-menu>`,
     setup(doc, ui) {
       const $ = s => doc.querySelector(s);
@@ -354,27 +358,27 @@ const SCREENS = [
       ['Text keeps native long-press', 'On touch, prose surfaces never hijack long-press (selection wins). Paragraph actions are a right-click / Shift+F10 menu on desktop only.'],
     ],
     html: `<div class="ed">
-      <div class="top"><button data-variant="quiet" aria-label="Back to chapters"><x3ui-icon key="back"></x3ui-icon></button>
+      <div class="top"><button class="x3-quiet" aria-label="Back to chapters"><x3ui-icon key="back"></x3ui-icon></button>
         <div class="crumb"><span>The Salt Road /</span> <b>3 · Low Tide</b></div>
         <span class="saved"><x3ui-icon key="check" size="sm"></x3ui-icon>Saved</span>
-        <button data-variant="quiet" aria-label="Scene details" aria-pressed="true" class="insp-btn" aria-keyshortcuts="Meta+i"><x3ui-icon key="inspector"></x3ui-icon></button>
-        <button data-variant="quiet" aria-label="More" popovertarget="ed-more"><x3ui-icon key="more"></x3ui-icon></button></div>
+        <button aria-label="Scene details" aria-pressed="true" class="insp-btn x3-quiet" aria-keyshortcuts="Meta+i"><x3ui-icon key="inspector"></x3ui-icon></button>
+        <button class="x3-quiet" aria-label="More" popovertarget="ed-more"><x3ui-icon key="more"></x3ui-icon></button></div>
       <div class="ed-body with-insp">
         <div class="ed-main">
           <x3ui-toolbar class="ed-tools" label="Formatting">
-            <button data-variant="quiet" data-priority="9" aria-label="Bold" aria-keyshortcuts="Meta+b"><x3ui-icon key="bold"></x3ui-icon></button>
-            <button data-variant="quiet" data-priority="9" aria-label="Italic" aria-keyshortcuts="Meta+i"><x3ui-icon key="italic"></x3ui-icon></button>
-            <button data-variant="quiet" data-priority="6" aria-label="Heading"><x3ui-icon key="heading"></x3ui-icon></button>
-            <button data-variant="quiet" data-priority="4" aria-label="Quote"><x3ui-icon key="quote"></x3ui-icon></button>
+            <button class="x3-quiet" data-priority="9" aria-label="Bold" aria-keyshortcuts="Meta+b"><x3ui-icon key="bold"></x3ui-icon></button>
+            <button class="x3-quiet" data-priority="9" aria-label="Italic" aria-keyshortcuts="Meta+i"><x3ui-icon key="italic"></x3ui-icon></button>
+            <button class="x3-quiet" data-priority="6" aria-label="Heading"><x3ui-icon key="heading"></x3ui-icon></button>
+            <button class="x3-quiet" data-priority="4" aria-label="Quote"><x3ui-icon key="quote"></x3ui-icon></button>
             <hr>
-            <button data-variant="quiet" data-priority="8" aria-label="Annotate" aria-keyshortcuts="Meta+Shift+a"><x3ui-icon key="annotate"></x3ui-icon></button>
-            <button data-variant="quiet" data-priority="3" aria-label="Highlight"><x3ui-icon key="highlight"></x3ui-icon></button>
+            <button class="x3-quiet" data-priority="8" aria-label="Annotate" aria-keyshortcuts="Meta+Shift+a"><x3ui-icon key="annotate"></x3ui-icon></button>
+            <button class="x3-quiet" data-priority="3" aria-label="Highlight"><x3ui-icon key="highlight"></x3ui-icon></button>
             <hr>
-            <button data-variant="quiet" data-priority="7" aria-label="Undo" aria-keyshortcuts="Meta+z"><x3ui-icon key="undo"></x3ui-icon></button>
-            <button data-variant="quiet" data-priority="5" aria-label="Redo" aria-keyshortcuts="Meta+Shift+z"><x3ui-icon key="redo"></x3ui-icon></button>
+            <button class="x3-quiet" data-priority="7" aria-label="Undo" aria-keyshortcuts="Meta+z"><x3ui-icon key="undo"></x3ui-icon></button>
+            <button class="x3-quiet" data-priority="5" aria-label="Redo" aria-keyshortcuts="Meta+Shift+z"><x3ui-icon key="redo"></x3ui-icon></button>
             <hr>
-            <button data-variant="quiet" data-priority="2" aria-label="Dictate"><x3ui-icon key="mic"></x3ui-icon></button>
-            <button data-variant="quiet" data-priority="1" aria-label="Read aloud"><x3ui-icon key="headphones"></x3ui-icon></button>
+            <button class="x3-quiet" data-priority="2" aria-label="Dictate"><x3ui-icon key="mic"></x3ui-icon></button>
+            <button class="x3-quiet" data-priority="1" aria-label="Read aloud"><x3ui-icon key="headphones"></x3ui-icon></button>
           </x3ui-toolbar>
           <div class="ms">
             <h2>Low Tide</h2>
@@ -405,7 +409,7 @@ const SCREENS = [
       <button value="copy"><x3ui-icon key="copy"></x3ui-icon>Copy</button>
     </x3ui-menu>
     <x3ui-popover id="ed-insp-sheet" label="Scene details" presentation="sheet"></x3ui-popover>`,
-    setup(doc, ui) {
+    setup(doc, ui, mode) {
       const $ = s => doc.querySelector(s);
       const body = $('.ed-body'), btn = $('.insp-btn'), sheet = $('#ed-insp-sheet'), insp = $('#insp'), aside = $('.insp');
       const openDetails = () => {
@@ -418,7 +422,7 @@ const SCREENS = [
       $('#ed-more').addEventListener('x3ui-select', e => { if (e.detail.value === 'details') openDetails(); else ui.toast(e.detail.item.textContent.trim().replace(/⌘F$/, '')); });
       doc.querySelectorAll('x3ui-toolbar button').forEach(b => b.addEventListener('click', () => ui.toast(b.getAttribute('aria-label'), {timeout: 1200})));
       ui.keys.bind({id: 'editor.details', label: 'Scene details', keys: 'Mod+Alt+i', run: openDetails});
-      if (!ui.env().touch) ui.contextMenu($('.ms'), $('#ed-para'), {for: 'p', onOpen: p => { doc.querySelectorAll('.ms p').forEach(x => x.classList.toggle('ctx', x === p)); }});
+      if (mode !== 'touch') ui.contextMenu($('.ms'), $('#ed-para'), {for: 'p', onOpen: p => { doc.querySelectorAll('.ms p').forEach(x => x.classList.toggle('ctx', x === p)); }});
       $('#ed-para').addEventListener('x3ui-close', () => doc.querySelectorAll('.ms p.ctx').forEach(x => x.classList.remove('ctx')));
       $('#ed-para').addEventListener('x3ui-select', e => ui.toast(e.detail.item.textContent.trim().replace(/⇧⌘A$/, '')));
     },
@@ -435,10 +439,10 @@ const SCREENS = [
     html: `<div class="lib">
       <main class="lib-main">
         <div class="lib-head"><h1>Library</h1>
-          <button data-variant="quiet" aria-label="Search library" aria-keyshortcuts="/"><x3ui-icon key="search"></x3ui-icon></button>
-          <button data-variant="quiet" aria-label="Sort" popovertarget="lib-sort"><x3ui-icon key="sort"></x3ui-icon></button></div>
+          <button class="x3-quiet" aria-label="Search library" aria-keyshortcuts="/"><x3ui-icon key="search"></x3ui-icon></button>
+          <button class="x3-quiet" aria-label="Sort" popovertarget="lib-sort"><x3ui-icon key="sort"></x3ui-icon></button></div>
         <div class="chips" role="group" aria-label="Filter"><button aria-pressed="true">All</button><button aria-pressed="false">In progress</button><button aria-pressed="false">Finished</button><button aria-pressed="false">Downloaded</button></div>
-        <ul class="rows">${BOOKS.map(([t, a, h, d, p], i) => `<li class="row" tabindex="0" data-i="${i}">${coverHtml(t, a, h)}<div><div class="t">${t}</div><div class="s">${a}</div></div><div class="s col-extra">${d}</div><div class="p">${p === 100 ? 'Finished' : p === 0 ? 'New' : `<span class="ring" style="--x3-progress:${p}%"></span>${p}%`}</div><button data-variant="quiet" class="more" aria-label="Actions for ${t}"><x3ui-icon key="more"></x3ui-icon></button></li>`).join('')}</ul>
+        <ul class="rows">${BOOKS.map(([t, a, h, d, p], i) => `<li class="row" tabindex="0" data-i="${i}">${coverHtml(t, a, h)}<div><div class="t">${t}</div><div class="s">${a}</div></div><div class="s col-extra">${d}</div><div class="p">${p === 100 ? 'Finished' : p === 0 ? 'New' : `<span class="ring" style="--x3-progress:${p}%"></span>${p}%`}</div><button class="more x3-quiet" aria-label="Actions for ${t}"><x3ui-icon key="more"></x3ui-icon></button></li>`).join('')}</ul>
       </main>
       <nav class="nav" aria-label="Main"><div class="brand">tomo</div>
         <a href="#"><x3ui-icon key="home"></x3ui-icon>Home</a><a href="#" aria-current="page"><x3ui-icon key="library"></x3ui-icon>Library</a>
@@ -450,7 +454,7 @@ const SCREENS = [
       <button value="download"><x3ui-icon key="download"></x3ui-icon>Download</button>
       <button value="collection"><x3ui-icon key="add"></x3ui-icon>Add to collection…</button>
       <button value="share"><x3ui-icon key="share"></x3ui-icon>Share…</button>
-      <hr><button value="remove" data-tone="danger"><x3ui-icon key="delete"></x3ui-icon>Remove from library…</button>
+      <hr><button class="x3-tone-danger" value="remove"><x3ui-icon key="delete"></x3ui-icon>Remove from library…</button>
     </x3ui-menu>
     <x3ui-menu id="lib-sort" label="Sort by" placement="bottom-end">
       ${['Recently played', 'Title', 'Author', 'Progress'].map((s, i) => `<button role="menuitemradio" aria-checked="${i === 0}">${s}</button>`).join('')}
@@ -487,7 +491,7 @@ const frames = [];
 for (const s of SCREENS) {
   const sec = document.createElement('section');
   sec.className = 'screen'; sec.id = s.id;
-  sec.innerHTML = `<div class="sh"><div><h2>${s.title}</h2><p>${s.blurb.replace(/</g, '&lt;')}</p></div>${s.picker ? `<div><div class="lbl">Publisher theme</div><div class="picker">${PUBLISHERS.map(([n], i) => `<button data-variant="${i ? 'secondary' : 'primary'}" data-i="${i}">${n}</button>`).join('')}</div></div>` : ''}</div>
+  sec.innerHTML = `<div class="sh"><div><h2>${s.title}</h2><p>${s.blurb.replace(/</g, '&lt;')}</p></div>${s.picker ? `<div><div class="lbl">Publisher theme</div><div class="picker">${PUBLISHERS.map(([n], i) => `<button class="x3-${i ? 'secondary' : 'primary'}" data-i="${i}">${n}</button>`).join('')}</div></div>` : ''}</div>
     <div class="stage">
       <div><div class="lbl">Phone · 370 × 780 · touch</div><div class="device"><iframe title="${s.title} on a phone"></iframe><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="home"></div></div></div>
       <div class="desk"><div class="lbl">Desktop · 1180 × 720 · mouse + keyboard</div><div class="win"><div class="chrome"><i></i><i></i><i></i><span>${s.id}.3sln.app</span></div><div class="scaler"><iframe title="${s.title} on desktop"></iframe></div></div></div>
@@ -496,11 +500,11 @@ for (const s of SCREENS) {
   host.append(sec);
   const [phone, desk] = sec.querySelectorAll('iframe');
   for (const [frame, mode] of [[phone, 'touch'], [desk, 'mouse']]) {
-    const insets = mode === 'touch' ? ' style="--x3-inset-top:40px;--x3-inset-bottom:22px"' : s.density && mode === 'mouse' ? ` style="--x3-density:${s.density}"` : '';
-    frame.srcdoc = `<!doctype html><html lang="en" data-x3-input="${mode}"${insets}><head><meta charset="utf-8"><style>${APP_CSS}</style></head><body>${s.html}</body></html>`;
+    const insets = mode === 'touch' ? ' style="--x3-inset-top:40px;--x3-inset-bottom:22px;--x3-density:1;--x3-hit:2.75rem"' : s.density && mode === 'mouse' ? ` style="--x3-density:${s.density}"` : '';
+    frame.srcdoc = `<!doctype html><html lang="en"${insets}><head><meta charset="utf-8"><style>${APP_CSS}${mode === 'touch' ? PHONE_MOCK_CSS : ''}</style></head><body>${s.html}</body></html>`;
     frame.addEventListener('load', () => {
       const doc = frame.contentDocument;
-      const ui = X.install(doc);
+      const ui = X.install(doc, {tooltips: mode !== 'touch'});
       s.setup(doc, ui, mode);
       frames.push({s, frame, ui, doc, mode});
       if (mode === 'touch') syncStatus(sec, doc);
@@ -512,7 +516,7 @@ for (const s of SCREENS) {
   new ResizeObserver(() => { const k = Math.min(1, scaler.clientWidth / 1180); dframe.style.transform = `scale(${k})`; scaler.style.blockSize = `${720 * k}px`; }).observe(scaler);
   sec.querySelector('.picker')?.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    sec.querySelectorAll('.picker button').forEach(x => x.dataset.variant = x === b ? 'primary' : 'secondary');
+    sec.querySelectorAll('.picker button').forEach(x => (x.classList.toggle('x3-primary', x === b), x.classList.toggle('x3-secondary', x !== b)));
     const seeds = PUBLISHERS[+b.dataset.i][1];
     for (const f of frames.filter(f => f.s === s)) {
       // A theme is just a sheet (publisher seeds -> themeCss); swap it, no SDK.

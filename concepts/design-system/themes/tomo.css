@@ -1,0 +1,13 @@
+/* tomo: its own terracotta, serif display type, softer shapes. */
+:root{
+  --x3-accent:color-mix(in oklch,light-dark(oklch(57.8% 0.158 43.7),oklch(72.0% 0.140 43.7)),light-dark(oklch(47.3% 0.139 43.7),oklch(72.3% 0.140 43.7)) calc(var(--x3-contrast,0) * 100%));
+  --x3-accent-hover:color-mix(in oklch,light-dark(oklch(53.3% 0.156 43.7),oklch(76.5% 0.140 43.7)),light-dark(oklch(42.8% 0.126 43.7),oklch(76.8% 0.140 43.7)) calc(var(--x3-contrast,0) * 100%));
+  --x3-accent-ink:light-dark(oklch(99.5% 0.003 43.7),oklch(20.0% 0.020 43.7));
+  --x3-accent-text:color-mix(in oklch,light-dark(oklch(50.4% 0.148 43.7),oklch(72.0% 0.140 43.7)),light-dark(oklch(39.8% 0.117 43.7),oklch(78.3% 0.134 43.7)) calc(var(--x3-contrast,0) * 100%));
+  --x3-accent-graphic:color-mix(in oklch,light-dark(oklch(59.4% 0.158 43.7),oklch(72.0% 0.140 43.7)),light-dark(oklch(50.4% 0.148 43.7),oklch(72.0% 0.140 43.7)) calc(var(--x3-contrast,0) * 100%));
+  --x3-focus:color-mix(in oklch,light-dark(oklch(59.4% 0.158 43.7),oklch(72.0% 0.140 43.7)),light-dark(oklch(50.4% 0.148 43.7),oklch(72.0% 0.140 43.7)) calc(var(--x3-contrast,0) * 100%));
+  --x3-accent-soft:light-dark(oklch(92.6% 0.040 43.7),oklch(27.5% 0.063 43.7));
+  --x3-accent-soft-ink:color-mix(in oklch,light-dark(oklch(50.4% 0.148 43.7),oklch(72.0% 0.140 43.7)),light-dark(oklch(39.8% 0.117 43.7),oklch(78.3% 0.134 43.7)) calc(var(--x3-contrast,0) * 100%));
+  --x3-danger-ink:light-dark(oklch(99.5% 0.003 43.7),oklch(99.5% 0.003 43.7));}
+:root{--x3-roundness:1.25;
+  --x3-font-display:"Iowan Old Style",var(--x3-font-serif)}

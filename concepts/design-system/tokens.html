@@ -145,9 +145,12 @@
     <div class="row" style="gap:var(--x3-space-5);margin-block-end:var(--x3-space-4)">
       <label class="ctl">Ground <input type="color" id="bg" value="#fcfaf7"></label>
       <label class="ctl">Accent <input type="color" id="accent" value="#bd5223"></label>
-      <button data-variant="secondary" id="reset"><x3ui-icon key="refresh"></x3ui-icon>App default</button>
+      <button class="x3-secondary" id="reset"><x3ui-icon key="refresh"></x3ui-icon>App default</button>
     </div>
     <div class="presets" id="presets"></div>
+    <h3 style="font-size:var(--x3-text-sm);color:var(--x3-fg-muted);margin:var(--x3-space-5) 0 var(--x3-space-2)">App adjustment sheets — the shared default + a few lines per app (<code>themeCss(…, {diff: true})</code>)</h3>
+    <div class="presets" id="apps"></div>
+    <pre id="appCss" hidden style="margin-top:var(--x3-space-3);max-block-size:12rem;overflow:auto;font-size:11px;line-height:1.5;padding:var(--x3-space-3);border-radius:var(--x3-radius-card);background:var(--x3-surface-1);color:var(--x3-fg-muted);white-space:pre-wrap"></pre>
     <div id="groundWarn" class="warn" hidden style="margin-top:var(--x3-space-4)"><x3ui-icon key="warning"></x3ui-icon><span></span></div>
   </section>
 
@@ -160,14 +163,14 @@
         <div><div class="t">Chapter 7 · The Long Night</div><div class="a">Mara Ellison · read by Tomas Reyes</div></div>
         <div><div class="track"><i></i></div><div class="times"><span>14:02</span><span>−22:51</span></div></div>
         <div class="transport">
-          <button data-variant="quiet" data-shape="round" aria-label="Back 10 seconds" aria-keyshortcuts="j"><x3ui-icon key="replay"></x3ui-icon></button>
-          <button data-variant="primary" data-shape="round" class="play" aria-label="Play" aria-keyshortcuts="Space"><x3ui-icon key="play"></x3ui-icon></button>
-          <button data-variant="quiet" data-shape="round" aria-label="Forward 30 seconds" aria-keyshortcuts="l"><x3ui-icon key="forward-skip"></x3ui-icon></button>
+          <button class="x3-quiet x3-round" aria-label="Back 10 seconds" aria-keyshortcuts="j"><x3ui-icon key="replay"></x3ui-icon></button>
+          <button class="play x3-primary x3-round" aria-label="Play" aria-keyshortcuts="Space"><x3ui-icon key="play"></x3ui-icon></button>
+          <button class="x3-quiet x3-round" aria-label="Forward 30 seconds" aria-keyshortcuts="l"><x3ui-icon key="forward-skip"></x3ui-icon></button>
         </div>
         <div class="row">
           <span class="tag" style="background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)">New chapter</span>
           <span class="tag" style="background:var(--x3-success-soft);color:var(--x3-success-text)"><x3ui-icon key="check" size="sm"></x3ui-icon>Downloaded</span>
-          <a href="#publisher" data-variant="link">About this book</a>
+          <a class="x3-link" href="#publisher">About this book</a>
         </div>
       </div>
       <div><table id="report"></table></div>
@@ -221,8 +224,8 @@
   <section id="motion">
     <h2>Motion</h2>
     <p class="note">Five durations, four easings. Enter decelerates, exit accelerates and is shorter. Reduced motion sets the registered <code>--x3-motion-scale</code> to 0: distances collapse, fades remain. Untick "Motion" in the bar to preview.</p>
-    <div class="row" style="margin-block-end:var(--x3-space-4)"><button data-variant="secondary" id="play"><x3ui-icon key="play"></x3ui-icon>Play all</button>
-      <button data-variant="secondary" id="toastBtn"><x3ui-icon key="bell-dot"></x3ui-icon>Toast</button></div>
+    <div class="row" style="margin-block-end:var(--x3-space-4)"><button class="x3-secondary" id="play"><x3ui-icon key="play"></x3ui-icon>Play all</button>
+      <button class="x3-secondary" id="toastBtn"><x3ui-icon key="bell-dot"></x3ui-icon>Toast</button></div>
     <div class="motion" id="lanes"></div>
     <h3 style="font-size:var(--x3-text-sm);color:var(--x3-fg-muted);margin:var(--x3-space-6) 0 var(--x3-space-3)">Web Animations registry — <code>el.animate(ui.motion.enter, ui.motion.timing('enter'))</code></h3>
     <div class="row" style="gap:var(--x3-space-4);align-items:center">
@@ -244,7 +247,7 @@
 </main>
 
 <template id="controls">
-  <div class="row"><button data-variant="primary">Save</button><button data-variant="secondary">Cancel</button><button data-variant="quiet" aria-label="More"><x3ui-icon key="more"></x3ui-icon></button></div>
+  <div class="row"><button class="x3-primary">Save</button><button class="x3-secondary">Cancel</button><button class="x3-quiet" aria-label="More"><x3ui-icon key="more"></x3ui-icon></button></div>
   <input placeholder="Search library">
   <div class="list-demo"><div><x3ui-icon key="edit"></x3ui-icon>Rename<kbd>R</kbd></div><div><x3ui-icon key="download"></x3ui-icon>Download<kbd>D</kbd></div><div><x3ui-icon key="delete"></x3ui-icon>Delete</div></div>
 </template>
@@ -301,6 +304,28 @@
   $('#bg').addEventListener('input', () => { presetBox.querySelectorAll('.preset').forEach(x => x.setAttribute('aria-pressed', false)); setSeeds({bg: $('#bg').value, accent: $('#accent').value}); });
   $('#accent').addEventListener('input', () => { presetBox.querySelectorAll('.preset').forEach(x => x.setAttribute('aria-pressed', false)); setSeeds({bg: $('#bg').value, accent: $('#accent').value}); });
   $('#reset').onclick = () => { custom = null; setThemeSheet(null); presetBox.querySelectorAll('.preset').forEach(x => x.setAttribute('aria-pressed', false)); render(); };
+
+  // App adjustment sheets (same recipe as scratch/ds/gen-app-themes.mjs).
+  const accentDiff = hex => X3Theme.themeCss({seeds: X3Theme.schemesFor(hex)}, ':root', {diff: true});
+  const APPS = {
+    storia: () => ':root{--x3-roundness:1.25}',
+    tomo: () => accentDiff('#c8581f') + ':root{--x3-roundness:1.25;--x3-font-display:"Iowan Old Style",var(--x3-font-serif)}',
+    donki: () => accentDiff('#3b82f6'),
+    plume: () => accentDiff('#a34a37') + ':root{--x3-roundness:.75;--x3-font-reading:"Iowan Old Style",var(--x3-font-serif)}',
+  };
+  for (const [name, css] of Object.entries(APPS)) {
+    const b = h(`<button class="preset" aria-pressed="false">${name}</button>`);
+    b.onclick = () => {
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      $('#apps').querySelectorAll('.preset').forEach(x => x.setAttribute('aria-pressed', on && x === b));
+      presetBox.querySelectorAll('.preset').forEach(x => x.setAttribute('aria-pressed', false));
+      custom = null; setThemeSheet(on ? ui.sheet`${css()}` : null);
+      const pre = $('#appCss'); pre.hidden = !on;
+      if (on) { const decls = css().split(';').filter(Boolean).length; pre.textContent = `/* ${name}: ${decls} declarations, ${(css().length / 1024).toFixed(1)}KB */\n` + css().replace(/;/g, ';\n'); }
+      render();
+    };
+    $('#apps').append(b);
+  }
 
   // Which derived theme is on screen right now?
   function current() {
@@ -365,7 +390,7 @@
   // Discover shelf: scoped themes, independent of the page theme.
   const books = [['The Salt Road', 'Ines Varga', PRESETS[0]], ['Small Hours', 'J. Okafor', PRESETS[1]], ['Undergrowth', 'Pell & Rowan', PRESETS[2]], ['Bright Static', 'Kit Moreau', PRESETS[3]], ['Velvet Year', 'A. Laine', PRESETS[5]]];
   const shelf = books.map(([title, author, p], i) => {
-    $('#discover').append(h(`<article class="dcard" data-pub="p${i}"><span>${author}</span><b>${title}</b><a href="#discover" data-variant="link">Listen <x3ui-icon key="chevron-right" size="sm"></x3ui-icon></a></article>`));
+    $('#discover').append(h(`<article class="dcard" data-pub="p${i}"><span>${author}</span><b>${title}</b><a class="x3-link" href="#discover">Listen <x3ui-icon key="chevron-right" size="sm"></x3ui-icon></a></article>`));
     return X3Theme.themeCss({bg: p.bg, accent: p.accent}, `[data-pub="p${i}"]`); // storia SSR emits the same strings in a <style>
   });
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, ui.sheet`${shelf.join('\n')}`];
@@ -392,7 +417,7 @@
   }
   $('#play').onclick = () => $('#lanes').querySelectorAll('.track2').forEach(t => t.classList.toggle('go'));
   for (const n of ['enter', 'exit', 'rise', 'pop', 'fade', 'sheet-up']) {
-    const b = h(`<button data-variant="secondary">${n}</button>`);
+    const b = h(`<button class="x3-secondary">${n}</button>`);
     b.onclick = () => ui.motion.play($('#mdemo'), n);
     $('#mbtns').append(b);
   }

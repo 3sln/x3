@@ -118,7 +118,7 @@
   a{color:inherit;text-decoration:inherit;}
   b,strong{font-weight:var(--x3-weight-strong);}
   code,kbd,samp,pre{font-family:var(--x3-font-mono);font-size:1em;}
-  ol,ul,menu{list-style:none;} /* Safari drops list semantics: add role=list where it matters (or use [data-x3-prose]) */
+  ol,ul,menu{list-style:none;} /* Safari drops list semantics: add role=list where it matters (or use .x3-prose) */
   img,svg,video,canvas,audio,iframe,embed,object{display:block;vertical-align:middle;}
   img,video{max-inline-size:100%;block-size:auto;}
   button,input,select,optgroup,textarea,::file-selector-button{font:inherit;letter-spacing:inherit;color:inherit;background:transparent;border-radius:0;}
@@ -142,37 +142,38 @@
     border-radius:var(--x3-radius-1);box-shadow:inset 0 -1px 0 var(--x3-line);}
   :where(hr){border-color:var(--x3-line);}
   /* Shortcut hints only where a keyboard-ish pointer exists (iPad + trackpad keeps them). */
-  @media not (any-pointer:fine){:where(:root:not([data-x3-input=mouse])) :where(button,[role=menuitem]) kbd{display:none}}
-  :where([data-x3-input=touch]) :where(button,[role=menuitem]) kbd{display:none}
-  :where(:is(button,a)[data-variant]) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:color-mix(in oklch,currentColor 10%,transparent);color:inherit;box-shadow:none;opacity:.8}
+  @media not (any-pointer:fine){:where(button,[role=menuitem]) kbd{display:none}}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:color-mix(in oklch,currentColor 10%,transparent);color:inherit;box-shadow:none;opacity:.8}
 
   /* Links: styled in prose and when asked (Q2 default: prose only), not on every <a>. */
-  :where([data-x3-prose] a:not([data-variant]),a[data-variant=link],button[data-variant=link]){color:var(--x3-accent-text);text-decoration:underline;
+  /* Styling hooks are CLASSES (x3- prefix, one class per role); attributes only carry behaviour or state. */
+  :where(.x3-prose a:not([class]),.x3-link){color:var(--x3-accent-text);text-decoration:underline;
     text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:color-mix(in oklch,currentColor 45%,transparent);}
-  :where(a[data-variant=link],button[data-variant=link]):hover{text-decoration-color:currentColor;}
+  :where(.x3-link):hover{text-decoration-color:currentColor;}
 
-  /* Buttons: native <button> or <a>, opt in with data-variant. No wrapper element. */
-  :where(:is(button,a)[data-variant]:not([data-variant=link])){position:relative;display:inline-flex;align-items:center;justify-content:center;
+  /* Buttons: native <button> or <a>, opt in with ONE role class: .x3-primary | .x3-secondary | .x3-quiet | .x3-danger
+     (+ .x3-round). No wrapper element, no base class to forget. */
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)){position:relative;display:inline-flex;align-items:center;justify-content:center;
     gap:var(--x3-control-gap);min-block-size:var(--x3-control-h);padding-inline:var(--x3-control-px);
     font-size:var(--x3-control-text);font-weight:var(--x3-weight-strong);line-height:1;white-space:nowrap;
     border-radius:var(--x3-radius-control);color:var(--x3-fg);background-color:var(--x3-surface-2);text-decoration:none;
     --x3-icon-size:var(--x3-icon-control);user-select:none;
     transition:background-color var(--x3-duration-2) var(--x3-ease-standard),scale var(--x3-duration-1) var(--x3-ease-standard),color var(--x3-duration-2);}
-  :where(:is(button,a)[data-variant]:not([data-variant=link]))::after{content:"";position:absolute;
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger))::after{content:"";position:absolute;
     inset:min(0px,calc((var(--x3-control-h) - var(--x3-hit)) / 2));}
-  @media (hover:hover){:where(:is(button,a)[data-variant]:not([data-variant=link])):where(:hover:not(:disabled)){background-image:linear-gradient(var(--x3-state-hover),var(--x3-state-hover));}}
-  :where(:is(button,a)[data-variant]:not([data-variant=link])):where(:active:not(:disabled)){background-image:linear-gradient(var(--x3-state-press),var(--x3-state-press));scale:calc(1 - .03 * var(--x3-motion-scale));}
-  :where(:is(button,a)[data-variant=primary]){background-color:var(--x3-accent);color:var(--x3-accent-ink);}
-  @media (hover:hover){:where(:is(button,a)[data-variant=primary]:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}}
-  :where(:is(button,a)[data-variant=quiet]){background-color:transparent;color:var(--x3-fg-muted);}
-  :where(:is(button,a)[data-variant=quiet]:hover){color:var(--x3-fg);}
-  :where(:is(button,a)[data-variant=danger]){background-color:var(--x3-danger);color:var(--x3-danger-ink);}
+  @media (hover:hover){:where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)):where(:hover:not(:disabled)){background-image:linear-gradient(var(--x3-state-hover),var(--x3-state-hover));}}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)):where(:active:not(:disabled)){background-image:linear-gradient(var(--x3-state-press),var(--x3-state-press));scale:calc(1 - .03 * var(--x3-motion-scale));}
+  :where(.x3-primary){background-color:var(--x3-accent);color:var(--x3-accent-ink);}
+  @media (hover:hover){:where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}}
+  :where(.x3-quiet){background-color:transparent;color:var(--x3-fg-muted);}
+  :where(.x3-quiet:hover){color:var(--x3-fg);}
+  :where(.x3-danger){background-color:var(--x3-danger);color:var(--x3-danger-ink);}
   /* Icon-only = labelled + a lone icon. Unlabelled icon buttons stay text-shaped (and fail review). */
-  :where(:is(button,a)[data-variant][aria-label]:has(> x3ui-icon:only-child,> svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
-  :where(:is(button,a)[data-shape=round]){border-radius:var(--x3-radius-full);}
-  :where(:is(button,a)[data-variant][aria-pressed=true]){background-color:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
-  :where(:is(button,a)[data-variant]:disabled,:is(button,a)[data-variant][aria-disabled=true]){opacity:.45;cursor:not-allowed;}
-  :where([data-tone=danger]){color:var(--x3-danger-text);}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-label]:has(> x3ui-icon:only-child,> svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
+  :where(.x3-round){border-radius:var(--x3-radius-full);}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-pressed=true]){background-color:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):disabled,:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-disabled=true]){opacity:.45;cursor:not-allowed;}
+  :where(.x3-tone-danger){color:var(--x3-danger-text);}
 
   /* Fields: styled by default; intrinsic width (forms set their own). */
   :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],[type=submit]),select,textarea){
@@ -205,19 +206,19 @@
   :where([popover]:not(${X3_HOSTS})){padding:var(--x3-space-1);color:var(--x3-fg);background:var(--x3-surface-float);
     border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);}
   @supports (position-area:block-end){
-    :where([popover][data-x3-anchor]:not(${X3_HOSTS})){inset:auto;margin:6px 0;position-area:block-end span-inline-end;
+    :where([popover].x3-anchored:not(${X3_HOSTS})){inset:auto;margin:6px 0;position-area:block-end span-inline-end;
       position-try-fallbacks:flip-block,flip-inline;}
   }
 
   /* Prose recipe: descriptions, markdown cards, manuscript. Not a utility class. */
-  :where([data-x3-prose]){line-height:var(--x3-leading-relaxed);max-inline-size:var(--x3-measure);}
-  :where([data-x3-prose]) :where(p,ul,ol,blockquote,pre,figure,table){margin-block:0 1em;}
-  :where([data-x3-prose]) :where(h1,h2,h3,h4){font-weight:var(--x3-weight-strong);line-height:var(--x3-leading-tight);letter-spacing:var(--x3-tracking-tight);margin-block:1.5em .5em;}
-  :where([data-x3-prose]) :where(h1){font-size:var(--x3-text-2xl)} :where([data-x3-prose]) :where(h2){font-size:var(--x3-text-xl)}
-  :where([data-x3-prose]) :where(h3){font-size:var(--x3-text-lg)} :where([data-x3-prose]) :where(ul){list-style:disc;padding-inline-start:1.4em}
-  :where([data-x3-prose]) :where(ol){list-style:decimal;padding-inline-start:1.4em}
-  :where([data-x3-prose]) :where(blockquote){padding-inline-start:1em;border-inline-start:3px solid var(--x3-line);color:var(--x3-fg-muted)}
-  :where([data-x3-prose]) :where(code){padding:.1em .3em;border-radius:var(--x3-radius-1);background:var(--x3-surface-2);font-size:.9em}
+  :where(.x3-prose){line-height:var(--x3-leading-relaxed);max-inline-size:var(--x3-measure);}
+  :where(.x3-prose) :where(p,ul,ol,blockquote,pre,figure,table){margin-block:0 1em;}
+  :where(.x3-prose) :where(h1,h2,h3,h4){font-weight:var(--x3-weight-strong);line-height:var(--x3-leading-tight);letter-spacing:var(--x3-tracking-tight);margin-block:1.5em .5em;}
+  :where(.x3-prose) :where(h1){font-size:var(--x3-text-2xl)} :where(.x3-prose) :where(h2){font-size:var(--x3-text-xl)}
+  :where(.x3-prose) :where(h3){font-size:var(--x3-text-lg)} :where(.x3-prose) :where(ul){list-style:disc;padding-inline-start:1.4em}
+  :where(.x3-prose) :where(ol){list-style:decimal;padding-inline-start:1.4em}
+  :where(.x3-prose) :where(blockquote){padding-inline-start:1em;border-inline-start:3px solid var(--x3-line);color:var(--x3-fg-muted)}
+  :where(.x3-prose) :where(code){padding:.1em .3em;border-radius:var(--x3-radius-1);background:var(--x3-surface-2);font-size:.9em}
 
   /* SSR icons: same look as <x3ui-icon> without JS. */
   :where(svg.x3-icon){display:inline-block;inline-size:var(--x3-icon-size,1.25em);block-size:var(--x3-icon-size,1.25em);
@@ -228,11 +229,11 @@
   :where(svg.x3-icon .solid){fill:var(--x3-icon-fill,none);}
   :where(svg.x3-icon .accent){stroke:var(--x3-icon-color-2,currentColor);}
   :where(.x3-sr-only){position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
-  [data-x3-context]{-webkit-touch-callout:none;}
+  .x3-context{-webkit-touch-callout:none;}
 
   /* Forced colors: boundaries and states that were drawn with shadow or tint. */
   @media (forced-colors:active){
-    :where(:is(button,a)[data-variant]:not([data-variant=link])){border:1px solid ButtonText;}
+    :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)){border:1px solid ButtonText;}
     :where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true],[aria-selected=true]){
       forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}
     :where(dialog,[popover]:not(${X3_HOSTS})){border:1px solid CanvasText;}
@@ -272,6 +273,7 @@
   const OVERRIDES = {}; // defineIcon(): key -> glyph
   const MISSING = {nodes: [['rect', {x: '4', y: '4', width: '16', height: '16', rx: '3', 'stroke-dasharray': '3 2.5'}], ['path', {d: 'M8.5 15.5l7-7'}]]};
   const livePackages = new Set();
+  const wired = new WeakSet(), closeWired = new WeakSet(); // dialog enhancement bookkeeping (not attributes)
   const warned = new Set();
   const warnOnce = (k, msg) => { if (!warned.has(k)) { warned.add(k); console.warn(msg); } };
   /** Normalise any glyph form: nodes array, raw markup string, Material-style path string, or {nodes, layers}. */
@@ -710,7 +712,6 @@
     y = clamp(y, vp.y + margin, Math.max(vp.y + margin, vp.y + vp.h - margin - Math.min(el.offsetHeight, vp.h - margin * 2)));
     el.style.left = `${Math.round(x)}px`;
     el.style.top = `${Math.round(y)}px`;
-    el.dataset.side = side;
     return side;
   }
 
@@ -816,24 +817,24 @@
     transition:opacity var(--x3-duration-2) var(--x3-ease-exit),translate var(--x3-duration-2) var(--x3-ease-exit),overlay var(--x3-duration-2) allow-discrete,display var(--x3-duration-2) allow-discrete;}
   :host(:popover-open){display:flex;flex-direction:column;opacity:1;translate:0 0;transition-duration:var(--x3-duration-3);transition-timing-function:var(--x3-ease-enter);}
   @starting-style{:host(:popover-open){opacity:0;translate:0 calc(var(--x3-motion-scale) * var(--x3-rise-from,6px))}}
-  :host([data-side=top]){--x3-rise-from:-6px}
+  :host(:state(top)){--x3-rise-from:-6px}
   .surface{flex:1 1 auto;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-1);min-inline-size:min(12rem,100%);
     background:var(--x3-surface-float);border-radius:var(--x3-radius-float);
     box-shadow:var(--x3-elevation-float),inset 0 1px 0 var(--x3-edge-light),0 0 0 1px var(--x3-line);}
-  :host([data-presentation=sheet]){inset:auto 0 var(--x3-keyboard-inset) 0;inline-size:100%;max-inline-size:none;
+  :host(:state(sheet)){inset:auto 0 var(--x3-keyboard-inset) 0;inline-size:100%;max-inline-size:none;
     max-block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - 3rem));}
-  :host([data-presentation=sheet]){--x3-rise-from:100%;transition-duration:var(--x3-duration-3)}
-  :host([data-presentation=sheet]:popover-open){transition-duration:var(--x3-duration-4)}
-  :host([data-presentation=sheet]) .surface{min-inline-size:0;border-radius:var(--x3-radius-sheet) var(--x3-radius-sheet) 0 0;
+  :host(:state(sheet)){--x3-rise-from:100%;transition-duration:var(--x3-duration-3)}
+  :host(:state(sheet):popover-open){transition-duration:var(--x3-duration-4)}
+  :host(:state(sheet)) .surface{min-inline-size:0;border-radius:var(--x3-radius-sheet) var(--x3-radius-sheet) 0 0;
     padding:var(--x3-space-2) var(--x3-space-2) calc(var(--x3-space-3) + var(--x3-inset-bottom));box-shadow:var(--x3-elevation-sheet);}
-  :host([data-presentation=sheet])::backdrop{background:var(--x3-scrim);opacity:0;transition:opacity var(--x3-duration-3),overlay var(--x3-duration-3) allow-discrete,display var(--x3-duration-3) allow-discrete;}
-  :host([data-presentation=sheet]:popover-open)::backdrop{opacity:1}
-  @starting-style{:host([data-presentation=sheet]:popover-open)::backdrop{opacity:0}}
+  :host(:state(sheet))::backdrop{background:var(--x3-scrim);opacity:0;transition:opacity var(--x3-duration-3),overlay var(--x3-duration-3) allow-discrete,display var(--x3-duration-3) allow-discrete;}
+  :host(:state(sheet):popover-open)::backdrop{opacity:1}
+  @starting-style{:host(:state(sheet):popover-open)::backdrop{opacity:0}}
   .grip{display:none}
-  :host([data-presentation=sheet]) .grip{display:block;block-size:1.25rem;margin:-.25rem 0 .25rem;touch-action:none;cursor:grab;}
-  :host([data-presentation=sheet]) .grip::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:.5rem auto 0;}
+  :host(:state(sheet)) .grip{display:block;block-size:1.25rem;margin:-.25rem 0 .25rem;touch-action:none;cursor:grab;}
+  :host(:state(sheet)) .grip::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:.5rem auto 0;}
   .head{display:none}
-  :host([data-presentation=sheet]) .head:not(:empty){display:block;padding:0 var(--x3-space-3) var(--x3-space-2);
+  :host(:state(sheet)) .head:not(:empty){display:block;padding:0 var(--x3-space-3) var(--x3-space-2);
     font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);}
   @media (forced-colors:active){.surface{border:1px solid CanvasText}}
   `;
@@ -845,11 +846,11 @@
     font-size:var(--x3-control-text);color:var(--x3-fg);--x3-icon-size:var(--x3-icon-control);--x3-icon-color:var(--x3-fg-muted);outline-offset:-2px;}
   ::slotted(button:hover),::slotted(button:focus-visible){background:var(--x3-state-hover);}
   ::slotted(button:focus-visible){outline:none;}
-  ::slotted(button[data-tone=danger]){color:var(--x3-danger-text);--x3-icon-color:var(--x3-danger-text);}
+  ::slotted(button.x3-tone-danger){color:var(--x3-danger-text);--x3-icon-color:var(--x3-danger-text);}
   ::slotted(hr){margin:var(--x3-space-1) var(--x3-space-3);border:0;border-top:1px solid var(--x3-line);}
   ::slotted([role=presentation]){padding:var(--x3-space-2) var(--x3-space-3) var(--x3-space-1);font-size:var(--x3-text-xs);
     color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);letter-spacing:var(--x3-tracking-caps);text-transform:uppercase;}
-  :host([data-presentation=sheet]) ::slotted(button){min-block-size:3rem;font-size:var(--x3-text-md);}
+  :host(:state(sheet)) ::slotted(button){min-block-size:3rem;font-size:var(--x3-text-md);}
   @media (forced-colors:active){::slotted(button:focus-visible){outline:2px solid Highlight}}
   `;
 
@@ -962,9 +963,13 @@
 
     class X3Popover extends H {
       anchor = null;
-      #cleanup = null; #restore = null;
+      #cleanup = null; #restore = null; #int = null; #pres = 'popover';
+      /** Resolved presentation ('popover' | 'sheet'); exposed to CSS as :state(sheet). */
+      get presentation() { return this.#pres; }
+      _state(name, on) { const st = this.#int?.states; if (!st) return; try { on ? st.add(name) : st.delete(name); } catch { try { on ? st.add(`--${name}`) : st.delete(`--${name}`); } catch {} } }
       constructor() {
         super();
+        try { this.#int = this.attachInternals(); } catch {}
         const root = this.attachShadow({mode: 'open'});
         root.adoptedStyleSheets = sheetsFor(this, 'popover', ...(this.constructor.extraSheets || []));
         root.innerHTML = '<div class="surface" part="surface"><div class="grip" part="grip"></div><div class="head" part="head"></div><slot></slot></div>';
@@ -990,7 +995,7 @@
           this.anchor = inv?.getRootNode() === root && inv.getAttribute('popovertarget') === this.id ? inv : root.querySelector?.(`[popovertarget="${this.id}"]`) ?? null;
         }
         const pres = this.presentationFor;
-        this.dataset.presentation = pres;
+        this.#pres = pres; this._state('sheet', pres === 'sheet');
         this.shadowRoot.querySelector('.head').textContent = pres === 'sheet' ? this.getAttribute('label') || '' : '';
         if (pres === 'sheet') { this.style.left = this.style.top = ''; }
         this.#restore = deepActive(this.ownerDocument);
@@ -999,14 +1004,14 @@
         const pk = P(this), w = this.ownerDocument.defaultView;
         if (e.newState === 'open') {
           pk.layers.push(this, {modal: false, passive: this.getAttribute('popover') === 'manual'});
-          if (this.dataset.presentation !== 'sheet' && this.anchor) {
+          if (this.#pres !== 'sheet' && this.anchor) {
             let raf = 0;
             const isEl = typeof this.anchor.getBoundingClientRect === 'function';
             const reposition = () => {
               raf = 0;
               if (!this.matches(':popover-open') || !this.anchor) return;
               if (isEl && !anchorVisible(w, this.anchor)) { this.hide(); return; } // anchor left its clip: close
-              place(w, this, this.anchor, {placement: this.placement});
+              this._state('top', place(w, this, this.anchor, {placement: this.placement}) === 'top');
             };
             const schedule = () => { if (!raf) raf = w.requestAnimationFrame(reposition); };
             reposition();
@@ -1068,7 +1073,7 @@
       get items() { return [...this.querySelectorAll(':scope > button:not([disabled]):not([hidden])')]; }
       opened() {
         for (const b of this.querySelectorAll(':scope > button')) { if (!b.hasAttribute('role')) b.setAttribute('role', 'menuitem'); b.tabIndex = -1; }
-        if (this.dataset.presentation === 'sheet') { this.tabIndex = -1; this.focus({preventScroll: true}); }
+        if (this.presentation === 'sheet') { this.tabIndex = -1; this.focus({preventScroll: true}); }
         else this.items[0]?.focus({preventScroll: true});
       }
       #key(e) {
@@ -1143,7 +1148,7 @@
         super();
         const root = this.attachShadow({mode: 'open'});
         root.adoptedStyleSheets = sheetsFor(this, 'toolbar');
-        root.innerHTML = `<slot></slot><button class="more" part="more" data-variant="quiet" aria-label="More actions" aria-haspopup="menu"><x3ui-icon key="more"></x3ui-icon></button><x3ui-menu part="menu" placement="bottom-end"></x3ui-menu>`;
+        root.innerHTML = `<slot></slot><button class="more x3-quiet" part="more" aria-label="More actions" aria-haspopup="menu"><x3ui-icon key="more"></x3ui-icon></button><x3ui-menu part="menu" placement="bottom-end"></x3ui-menu>`;
         this.#more = root.querySelector('.more');
         this.#menu = root.querySelector('x3ui-menu');
         this.#more.addEventListener('click', () => this.#menu.toggle(this.#more));
@@ -1227,9 +1232,7 @@
       @media (pointer:coarse){:root{--x3-density:1;--x3-hit:2.75rem}}
       @media (prefers-reduced-motion:reduce){:root{--x3-motion-scale:0}}
       @media (prefers-contrast:more){:root{--x3-contrast:1}}
-      /* emulation hook for tests/kiosks (input modality, not styling API) */
-      :root[data-x3-input=touch]{--x3-density:1;--x3-hit:2.75rem}
-      :root[data-x3-input=mouse]{--x3-density:0;--x3-hit:24px}}`;
+      }`;
   }
   function ensureOrder(doc, nonce) {
     if (doc.querySelector('style[data-x3ui-order]')) return;
@@ -1359,10 +1362,9 @@
       /** Tagged template: an app sheet constructed in THIS document's realm. */
       sheet: (strings, ...vals) => make(String.raw(strings, ...vals)),
       env() {
-        const forced = doc.documentElement.dataset.x3Input;
         return {
-          touch: forced ? forced === 'touch' : win.matchMedia('(pointer: coarse)').matches,
-          hover: forced ? forced !== 'touch' : win.matchMedia('(any-hover: hover)').matches,
+          touch: win.matchMedia('(pointer: coarse)').matches,
+          hover: win.matchMedia('(any-hover: hover)').matches,
           compact: win.innerWidth < breakpoints.compact,
           expanded: win.innerWidth >= breakpoints.expanded,
           reducedMotion: win.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -1376,20 +1378,20 @@
         el.append(probe);
         const v = win.getComputedStyle(probe).color; probe.remove(); return v;
       },
-      /** Enhance any native <dialog>: presentation, layers, scrim dismiss. Returns {show(): Promise<returnValue>, close(v)}. */
+      /** Enhance any native <dialog>: presentation (data-presentation: a native element can't carry custom states), layers, scrim dismiss. Returns {show(): Promise<returnValue>, close(v)}. */
       dialog(dlg, {presentation = 'auto', layer = dlg} = {}) {
         const res = {
           show() {
             dlg.dataset.presentation = presentation === 'auto' ? (api.env().compact ? 'sheet' : 'dialog') : presentation;
             if ('closedBy' in win.HTMLDialogElement.prototype) dlg.setAttribute('closedby', dlg.getAttribute('closedby') || 'any');
-            else if (!dlg.dataset.x3Scrim) {
-              dlg.dataset.x3Scrim = '1';
+            else if (!wired.has(dlg)) {
+              wired.add(dlg);
               let downOnScrim = false; // a text-selection drag that ends outside must not close
               dlg.addEventListener('pointerdown', e => { downOnScrim = e.target === dlg && outside(e); });
               dlg.addEventListener('click', e => { if (downOnScrim && e.target === dlg && outside(e)) dlg.close(''); downOnScrim = false; });
             }
-            if (!dlg.dataset.x3Close) {
-              dlg.dataset.x3Close = '1';
+            if (!closeWired.has(dlg)) {
+              closeWired.add(dlg);
               dlg.addEventListener('click', e => { const b = e.target.closest?.('button[data-close]'); if (b && !b.form?.method?.match(/dialog/i)) dlg.close(b.value || b.dataset.close || ''); });
             }
             dlg.returnValue = '';
@@ -1435,7 +1437,7 @@
         const d = doc.createElement('x3ui-dialog');
         d.innerHTML = `<dialog><form method="dialog" style="display:grid;gap:var(--x3-space-4)"><h2 style="font-size:var(--x3-text-lg);font-weight:var(--x3-weight-strong)"></h2><p style="color:var(--x3-fg-muted)"></p>
           <div style="display:flex;gap:var(--x3-space-2);justify-content:flex-end;flex-wrap:wrap-reverse">
-          <button data-variant="secondary" value="cancel"></button><button data-variant="${danger ? 'danger' : 'primary'}" value="ok"></button></div></form></dialog>`;
+          <button class="x3-secondary" value="cancel"></button><button class="${danger ? 'x3-danger' : 'x3-primary'}" value="ok"></button></div></form></dialog>`;
         d.querySelector('h2').textContent = title; d.querySelector('p').textContent = body || '';
         const [c, ok] = d.querySelectorAll('button'); c.textContent = cancel; ok.textContent = confirm;
         (danger ? c : ok).setAttribute('autofocus', '');
@@ -1450,12 +1452,12 @@
         const item = e => (selector ? e.composedPath().find(n => n.matches?.(selector) && target.contains(n)) : target);
         let t = 0, sx = 0, sy = 0, suppress = false;
         const open = (pt, src) => { onOpen?.(src); menu.anchor = pt; menu.show(); };
-        if (!selector) target.dataset.x3Context = '';
+        if (!selector) target.classList.add('x3-context');
         target.addEventListener('contextmenu', e => { const it = item(e); if (!it) return; e.preventDefault(); if (!menu.matches(':popover-open')) open({x: e.clientX, y: e.clientY}, it); }, o);
         target.addEventListener('pointerdown', e => {
           if (e.pointerType === 'mouse') return;
           const it = item(e); if (!it) return;
-          it.dataset.x3Context = '';
+          it.classList.add('x3-context');
           sx = e.clientX; sy = e.clientY;
           t = setTimeout(() => { suppress = true; open({x: sx, y: sy}, it); win.navigator.vibrate?.(8); }, 480);
         }, o);
@@ -1508,7 +1510,7 @@
       }
       return null;
     };
-    const blocked = () => doc.documentElement.dataset.x3Input === 'touch';
+    const blocked = () => false;
     const show = (el, delay) => {
       clearTimeout(timer); clearTimeout(hideTimer);
       if (blocked()) return;
