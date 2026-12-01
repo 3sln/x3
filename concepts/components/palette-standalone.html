@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-x3-app="palette-demo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command palette, standalone</title>
+<script src="../design-system/x3ui.proto.js"></script>
+<script src="x3ui-components.proto.js"></script>
+<style>
+  body{background:var(--x3-surface-1);padding:var(--x3-space-6) var(--x3-space-4) var(--x3-space-9)}
+  .wrap{max-inline-size:62rem;margin:auto;display:grid;gap:var(--x3-space-5)}
+  h1{font-size:var(--x3-text-2xl);font-weight:var(--x3-weight-strong);letter-spacing:var(--x3-tracking-tight)}
+  .lede{color:var(--x3-fg-muted);max-inline-size:var(--x3-measure)}
+  .card{background:var(--x3-bg);border-radius:var(--x3-radius-card);padding:var(--x3-space-4);box-shadow:0 0 0 1px var(--x3-line)}
+  .toolbar{display:flex;gap:var(--x3-space-1);align-items:center;flex-wrap:wrap;padding-block-end:var(--x3-space-3);border-block-end:1px solid var(--x3-line)}
+  .toolbar button{inline-size:2.25rem;block-size:2.25rem;display:grid;place-items:center;border-radius:var(--x3-radius-2)}
+  .toolbar button[aria-pressed=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+  .toolbar button[aria-disabled=true]{opacity:.4}
+  .toolbar .sep{inline-size:1px;block-size:1.5rem;background:var(--x3-line);margin-inline:var(--x3-space-1)}
+  .toolbar .txt{inline-size:auto;padding-inline:.6rem;font-size:var(--x3-text-sm)}
+  .doc{padding:var(--x3-space-4) 0;font-family:var(--x3-font-reading, var(--x3-font-serif));font-size:calc(var(--zoom, 100) * 1% * 1.05);line-height:1.6;min-block-size:8rem;outline:none}
+  .doc.b{font-weight:700} .doc.i{font-style:italic}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,22rem);gap:var(--x3-space-4)}
+  @media (max-width: 52rem){.grid{grid-template-columns:1fr}}
+  #log{font:12px/1.45 var(--x3-font-mono);color:var(--x3-fg-muted);max-block-size:20rem;overflow:auto;white-space:pre-wrap}
+  code{font-family:var(--x3-font-mono);font-size:.9em}
+  .row{display:flex;gap:var(--x3-space-2);flex-wrap:wrap;align-items:center}
+</style>
+</head>
+<body>
+<!-- 1. Commands declared in the DOM. Identity = id (or name). Children <option> = a choice's options. -->
+<x3ui-command id="fmt.bold" label="Bold" icon="bold" kind="toggle" keys="Mod+B" group="Format" priority="70"></x3ui-command>
+<x3ui-command id="fmt.italic" label="Italic" icon="italic" kind="toggle" keys="Mod+I" group="Format" priority="69"></x3ui-command>
+<x3ui-command id="edit.undo" label="Undo" icon="undo" keys="Mod+Z" group="Edit" priority="80" disabled unavailable="nothing to undo"></x3ui-command>
+<x3ui-command id="edit.redo" label="Redo" icon="redo" keys="Mod+Shift+Z" group="Edit" priority="79" disabled unavailable="nothing to redo"></x3ui-command>
+<x3ui-command id="view.theme" label="Theme" icon="system" kind="choice" value="light dark" group="View" aliases="dark mode, appearance">
+  <option value="light dark">System</option><option value="light">Light</option><option value="dark">Dark</option>
+</x3ui-command>
+<x3ui-command id="view.zoom" label="Text size" icon="text" kind="range" min="60" max="200" step="10" big-step="50" value="100" group="View" aliases="zoom, font size"></x3ui-command>
+<x3ui-command id="doc.export" label="Export as Markdown" description="Downloads the manuscript" icon="download" keys="G E" group="Document"></x3ui-command>
+
+<x3ui-command-palette keys="Mod+Shift+P, Mod+K"></x3ui-command-palette>
+
+<div class="wrap">
+  <header>
+    <h1>Command palette, standalone</h1>
+    <p class="lede">No nook here. Commands are declared with <code>&lt;x3ui-command&gt;</code> or registered from JS. The toolbar buttons are native <b>invokers</b> (<code>commandfor</code> + <code>command="--invoke"</code>) that share each command’s state, availability and shortcut with the palette. Press <kbd>⇧⌘P</kbd>/<kbd>Ctrl+Shift+P</kbd> (or <kbd>⌘K</kbd>/<kbd>Ctrl+K</kbd>, because this page has no search).</p>
+  </header>
+  <div class="grid">
+    <section class="card">
+      <div class="toolbar" role="toolbar" aria-label="Format">
+        <button commandfor="fmt.bold" command="--invoke"><x3ui-icon key="bold"></x3ui-icon></button>
+        <button commandfor="fmt.italic" command="--invoke"><x3ui-icon key="italic"></x3ui-icon></button>
+        <span class="sep"></span>
+        <button commandfor="edit.undo" command="--invoke"><x3ui-icon key="undo"></x3ui-icon></button>
+        <button commandfor="edit.redo" command="--invoke"><x3ui-icon key="redo"></x3ui-icon></button>
+        <span class="sep"></span>
+        <!-- A choice: one invoker per option; value = payload. aria-pressed follows the command's value. -->
+        <button commandfor="view.theme" command="--invoke" value="light" class="txt">Light</button>
+        <button commandfor="view.theme" command="--invoke" value="dark" class="txt">Dark</button>
+        <span class="sep"></span>
+        <button class="txt" id="openPal">All commands…</button>
+      </div>
+      <div class="doc" id="doc" tabindex="0">The keeper of the lighthouse wrote everything down: the weather, the ships, the strange lights over the shoals. Type into the field below to see that single-key shortcuts never fire while typing. <label style="display:block;margin-top:1rem;font-family:var(--x3-font-ui);font-size:var(--x3-text-sm)">A field <input id="field" placeholder="type g e here"></label></div>
+      <p class="row" style="margin-top:var(--x3-space-3)">
+        <demo-shadow-card></demo-shadow-card>
+        <button class="x3-secondary" id="payload">Trigger “Text size” with payload 150 (JS)</button>
+        <button class="x3-secondary" id="dyn">Add a dynamic command</button>
+      </p>
+    </section>
+    <aside class="card">
+      <div class="caps" style="font-size:var(--x3-text-xs);letter-spacing:var(--x3-tracking-caps);text-transform:uppercase;color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);margin-bottom:.5rem">x3ui-invoke events</div>
+      <div id="log"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+// A widget with its OWN shadow root (the donki case). commandfor can't cross the boundary,
+// so it binds its button with ui.commands.bind(); state and shortcut still reflect.
+customElements.define('demo-shadow-card', class extends HTMLElement {
+  connectedCallback() {
+    const ui = X3C.extend(X3UI.install(document));
+    const r = this.attachShadow({mode: 'open'});
+    r.adoptedStyleSheets = [ui.css.norm, ui.css.base];
+    r.innerHTML = `<button class="x3-secondary" style="display:inline-flex;gap:.4rem;align-items:center"><x3ui-icon key="bold"></x3ui-icon><span>Bold (inside a shadow root)</span></button>`;
+    ui.commands.bind(r.querySelector('button'), 'fmt.bold');
+  }
+});
+(() => {
+  const ui = X3C.extend(X3UI.install(document), {app: 'palette-demo'});
+  const doc = document.getElementById('doc'), logEl = document.getElementById('log');
+  const log = (m) => { logEl.textContent = `${m}\n${logEl.textContent}`.slice(0, 4000); (window.__log ||= []).push(m); };
+  const history = [];
+  const record = (what) => { history.push(what); document.getElementById('edit.undo').removeAttribute('disabled'); };
+
+  // 2. The element IS the API: listen for x3ui-invoke (bubbles from each <x3ui-command>).
+  document.addEventListener('x3ui-invoke', (e) => {
+    const {name, value, source, invoker} = e.detail;
+    log(`${name} ← ${source}${invoker ? ` (${invoker.tagName.toLowerCase()})` : ''}${value !== undefined ? ` value=${JSON.stringify(value)}` : ''}`);
+    if (name === 'fmt.bold') { doc.classList.toggle('b', value); record(name); }
+    if (name === 'fmt.italic') { doc.classList.toggle('i', value); record(name); }
+    if (name === 'view.theme') document.documentElement.style.colorScheme = value;
+    if (name === 'view.zoom') doc.style.setProperty('--zoom', value);
+    if (name === 'doc.export') ui.toastAt('Exported manuscript.md');
+    if (name === 'edit.undo') {
+      // Controlled mode: preventDefault keeps the element's own state; we set it ourselves.
+      const last = history.pop(); if (!history.length) document.getElementById('edit.undo').setAttribute('disabled', '');
+      if (last) { const el = document.getElementById(last); el.toggleAttribute('checked'); doc.classList.toggle(last === 'fmt.bold' ? 'b' : 'i', el.hasAttribute('checked')); }
+    }
+  });
+
+  // 3. JS registration for dynamic apps (same registry).
+  let n = 0;
+  document.getElementById('dyn').onclick = () => { n++; ui.commands.register({name: `doc.open.${n}`, label: `Open “Chapter ${n}”`, icon: 'file', group: 'Recent documents', run: () => ui.toastAt(`Opened Chapter ${n}`)}); ui.toastAt(`Registered “Open Chapter ${n}”. Look in the palette.`); };
+  // 4. Manual trigger with a payload.
+  document.getElementById('payload').onclick = () => document.getElementById('view.zoom').invoke(150, {source: 'button'});
+  document.getElementById('openPal').onclick = () => document.querySelector('x3ui-command-palette').open();
+  ui.commands.addEventListener('refused', (e) => { log(`${e.detail.name} refused: ${e.detail.why}`); ui.toastAt(`${ui.commands.get(e.detail.name).label}: ${e.detail.why}`); });
+})();
+</script>
+</body>
+</html>

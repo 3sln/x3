@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" data-x3-app="search-demo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omni search, standalone</title>
+<script src="../design-system/x3ui.proto.js"></script>
+<script src="x3ui-components.proto.js"></script>
+<style>
+  body{background:var(--x3-surface-1);padding:var(--x3-space-6) var(--x3-space-4) var(--x3-space-9)}
+  .wrap{max-inline-size:64rem;margin:auto;display:grid;gap:var(--x3-space-5)}
+  h1{font-size:var(--x3-text-2xl);font-weight:var(--x3-weight-strong);letter-spacing:var(--x3-tracking-tight)}
+  .lede{color:var(--x3-fg-muted);max-inline-size:var(--x3-measure)}
+  .card{background:var(--x3-bg);border-radius:var(--x3-radius-card);padding:var(--x3-space-4);box-shadow:0 0 0 1px var(--x3-line)}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,22rem);gap:var(--x3-space-4);align-items:start}
+  @media (max-width: 52rem){.grid{grid-template-columns:1fr}}
+  .seg{display:flex;gap:4px;flex-wrap:wrap}
+  .seg button{padding:.3rem .7rem;border-radius:999px;box-shadow:inset 0 0 0 1px var(--x3-line-strong);font-size:var(--x3-text-sm)}
+  .seg button[aria-pressed=true]{background:var(--x3-accent);color:var(--x3-accent-ink);box-shadow:none}
+  .ctl{display:grid;gap:var(--x3-space-3)}
+  .caps{font-size:var(--x3-text-xs);letter-spacing:var(--x3-tracking-caps);text-transform:uppercase;color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong)}
+  #log{font:12px/1.45 var(--x3-font-mono);color:var(--x3-fg-muted);max-block-size:18rem;overflow:auto;white-space:pre-wrap}
+  x3ui-search[presentation=inline]{display:block}
+  .try{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)} .try button{text-decoration:underline;color:var(--x3-accent-text)}
+  code{font-family:var(--x3-font-mono);font-size:.9em}
+</style>
+</head>
+<body>
+<x3ui-command id="lib.sync" label="Sync library" icon="refresh" group="Library" aliases="refresh, update"></x3ui-command>
+<x3ui-command id="view.theme" label="Theme" icon="system" kind="choice" value="light dark" group="View" aliases="dark mode"><option value="light dark">System</option><option value="light">Light</option><option value="dark">Dark</option></x3ui-command>
+<x3ui-command id="sleep.timer" label="Sleep timer" icon="timer" group="Player" aliases="bedtime"></x3ui-command>
+
+<!-- The dialog form (Mod+K) and an inline form share the registry and engine. -->
+<x3ui-search id="find" commands keys="Mod+K" placeholder="Search books, authors and actions" show-why></x3ui-search>
+
+<div class="wrap">
+  <header>
+    <h1>Omni search, standalone</h1>
+    <p class="lede">Sources plug into one registry. Document sources are matched by the app’s chosen <b>engine</b> (lexical, semantic or hybrid; the app computes vectors). Retrieving sources run their own search (a server). The UI streams sections, never moves rows under you, and is IME-safe. <kbd>⌘K</kbd>/<kbd>Ctrl+K</kbd> opens the dialog. <code>&gt;</code> narrows to commands.</p>
+  </header>
+  <div class="grid">
+    <section class="card" style="display:grid;gap:var(--x3-space-3)">
+      <div class="caps">Inline form (Discover keeps a visible field)</div>
+      <x3ui-search id="inline" presentation="inline" keys="" sources="books,catalogue" placeholder="Search the catalogue" show-why settle="250"></x3ui-search>
+      <p class="try">Try: <button data-q="earthsea">earthsea</button> · <button data-q="space war">space war</button> · <button data-q="sleepy">sleepy</button> · <button data-q="ship at sea">ship at sea</button> · <button data-q="leguin">leguin</button> · <button data-q="食べる">食べる</button></p>
+    </section>
+    <aside class="card ctl">
+      <div class="caps">Engine (app decides)</div>
+      <div class="seg" id="engine"><button data-e="lexical">Lexical</button><button data-e="semantic">Semantic (toy)</button><button data-e="hybrid">Hybrid (RRF)</button></div>
+      <div class="caps">Catalogue server latency</div>
+      <div class="seg" id="lat"><button data-l="120">120 ms</button><button data-l="900">900 ms</button></div>
+      <div class="caps">Stream log</div>
+      <div id="log"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+  const ui = X3C.extend(X3UI.install(document), {app: 'search-demo'});
+  const {createLexicalEngine, createSemanticEngine, hybrid, fold} = X3C;
+  const logEl = document.getElementById('log');
+  const t0 = () => Math.round(performance.now() - (window.__qt || 0));
+  const log = (m) => { logEl.textContent = `${m}\n${logEl.textContent}`.slice(0, 4000); (window.__log ||= []).push(m); };
+
+  /* ---- data: a local library (document source) ---- */
+  const BOOKS = [
+    ['A Wizard of Earthsea', 'Ursula K. Le Guin', 'a young mage on an island archipelago learns the true names of things'],
+    ['The Left Hand of Darkness', 'Ursula K. Le Guin', 'an envoy on an icy planet; politics, gender and loyalty'],
+    ['Leviathan Wakes', 'James S. A. Corey', 'detectives and a ship crew uncover a conspiracy across the solar system; interplanetary conflict'],
+    ['The Forever War', 'Joe Haldeman', 'a soldier fights an interstellar battle while centuries pass at home'],
+    ['Moby-Dick', 'Herman Melville', 'a whaling voyage, an obsessed captain and the open ocean'],
+    ['Master and Commander', "Patrick O'Brian", 'naval adventure aboard a frigate in the Napoleonic wars'],
+    ['Goodnight Moon', 'Margaret Wise Brown', 'a gentle bedtime story for little ones drifting off'],
+    ['The Little Book of Sleep', 'Dr. Nerina Ramlakhan', 'rest, insomnia and calmer nights'],
+    ['Klara and the Sun', 'Kazuo Ishiguro', 'an artificial friend, a robot, watches a family'],
+    ['Station Eleven', 'Emily St. John Mandel', 'a travelling theatre after a pandemic'],
+    ['Piranesi', 'Susanna Clarke', 'an endless house of halls and tides; a mystery'],
+    ['The Name of the Rose', 'Umberto Eco', 'murder in a medieval monastery; detective story'],
+    ['Kitchen Confidential', 'Anthony Bourdain', 'restaurant life and cooking'],
+    ['食べる日本語', '山田 花子', 'Japanese food vocabulary for learners; cooking and eating'],
+    ['Dune', 'Frank Herbert', 'desert planet, empire, war and prophecy'],
+    ['Small Gods', 'Terry Pratchett', 'a comic fantasy about belief and religion'],
+  ].map(([title, author, blurb], i) => ({id: `b${i}`, title, subtitle: author, keywords: `${author} ${blurb}`, icon: 'book', blurb}));
+
+  /* ---- toy semantic embedding: the APP owns this (a real app runs a model in a Worker) ---- */
+  const CONCEPTS = {
+    space: ['space', 'planet', 'interplanetary', 'interstellar', 'solar', 'star', 'galaxy', 'astronaut', 'ship'],
+    war: ['war', 'battle', 'soldier', 'conflict', 'fight', 'naval', 'military', 'empire'],
+    sea: ['sea', 'ocean', 'ship', 'naval', 'whaling', 'voyage', 'frigate', 'sailing', 'tides', 'archipelago', 'island'],
+    sleep: ['sleep', 'sleepy', 'bedtime', 'night', 'nights', 'insomnia', 'rest', 'drifting', 'goodnight', 'tired'],
+    magic: ['magic', 'mage', 'wizard', 'fantasy', 'names', 'spell'],
+    crime: ['murder', 'detective', 'mystery', 'conspiracy', 'crime'],
+    food: ['food', 'cooking', 'eating', 'restaurant', 'kitchen', '食べる', 'recipe'],
+    robot: ['robot', 'artificial', 'ai', 'android', 'machine'],
+  };
+  const DIMS = Object.keys(CONCEPTS);
+  const embed = async (text) => {
+    const v = new Float32Array(DIMS.length);
+    const toks = fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    for (const tk of toks) DIMS.forEach((d, i) => { if (CONCEPTS[d].some((w) => w === tk || (tk.length > 3 && w.startsWith(tk.slice(0, -1))) || tk.includes(w) && /[぀-鿿]/.test(w))) v[i] += 1; });
+    return v;
+  };
+  window.demo = {embed, createSemanticEngine};
+  const ENGINES = {
+    lexical: () => createLexicalEngine(),
+    semantic: () => createSemanticEngine({embed, latency: 180, threshold: 0.45}),
+    hybrid: () => hybrid([createLexicalEngine(), createSemanticEngine({embed, latency: 180, threshold: 0.45})]),
+  };
+
+  /* ---- sources ---- */
+  ui.search.provide({id: 'books', label: 'Your library', icon: 'library', priority: 20,
+    documents: () => BOOKS, open: (d) => ui.toastAt(`Open “${d.title}”`)});
+  // A retrieving source: its own matching on "the server", with latency, streaming two pages.
+  let LAT = 120;
+  const CATALOGUE = ['Earthsea Revisited (essays)', 'The Sea, the Sea', 'Sleep Stories for Grown-ups', 'Space Opera', 'War and Peace', 'A Wizard’s Guide to Defensive Baking', 'Seafaring for Beginners', 'The Quiet Night Sky'];
+  ui.search.provide({id: 'catalogue', label: 'Catalogue', icon: 'discover', priority: 10, minQuery: 2, debounce: 60,
+    async *search(q, {signal}) {
+      const hits = CATALOGUE.filter((t) => q.tokens.every((tk) => fold(t).includes(tk.slice(0, 4))));
+      await new Promise((r, j) => { const tm = setTimeout(r, LAT); signal.addEventListener('abort', () => { clearTimeout(tm); j(new DOMException('', 'AbortError')); }); });
+      yield hits.slice(0, 2).map((t) => ({id: t, title: t, subtitle: 'from the catalogue', icon: 'discover'}));
+      await new Promise((r) => setTimeout(r, LAT / 2));
+      yield hits.slice(2, 5).map((t) => ({id: t, title: t, subtitle: 'from the catalogue', icon: 'discover'}));
+    },
+    open: (r) => ui.toastAt(`Open catalogue entry “${r.title}”`)});
+
+  /* ---- controls ---- */
+  const setEngine = async (e) => { await ui.search.configure({engine: ENGINES[e]()}); for (const b of document.querySelectorAll('#engine button')) b.setAttribute('aria-pressed', String(b.dataset.e === e)); log(`engine → ${e}`); window.__engine = e; const inl = document.getElementById('inline').pick; if (inl.input.value) inl.query(); };
+  document.getElementById('engine').onclick = (e) => e.target.dataset.e && setEngine(e.target.dataset.e);
+  document.getElementById('lat').onclick = (e) => { if (!e.target.dataset.l) return; LAT = Number(e.target.dataset.l); for (const b of document.querySelectorAll('#lat button')) b.setAttribute('aria-pressed', String(b === e.target)); };
+  document.querySelector('#lat button').setAttribute('aria-pressed', 'true');
+  setEngine('lexical');
+  for (const b of document.querySelectorAll('[data-q]')) b.onclick = () => { const p = document.getElementById('inline').pick; p.input.value = b.dataset.q; window.__qt = performance.now(); p.query(); p.input.focus(); };
+  // Observe the stream (for the log and tests)
+  for (const el of document.querySelectorAll('x3ui-search')) customElements.whenDefined('x3ui-search').then(() => queueMicrotask(() => {
+    const p = el.pick; const paint = p.paint.bind(p);
+    p.paint = () => { paint(); const secs = [...p.sections.values()].map((s) => `${s.meta.id}:${s.rows.length}${s.final ? '' : '…'}`).join(' '); if (secs !== p.__last) { p.__last = secs; log(`${el.id} +${t0()}ms ${p.frozen ? '[frozen] ' : ''}${secs}`); } };
+    p.input.addEventListener('input', () => { window.__qt = performance.now(); });
+  }));
+})();
+</script>
+</body>
+</html>

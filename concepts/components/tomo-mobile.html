@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en" data-x3-app="tomo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tomo, nook optional</title>
+<script src="../design-system/x3ui.proto.js"></script>
+<script src="x3ui-components.proto.js"></script>
+<style>
+  :root{--tab-h:64px}
+  body{background:var(--x3-bg);min-block-size:100dvh}
+  .app{max-inline-size:480px;margin:0 auto;padding-block-end:calc(var(--tab-h) + 150px + var(--x3-inset-bottom))}
+  header.top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:var(--x3-space-2);padding:calc(var(--x3-space-3) + var(--x3-inset-top)) var(--x3-space-4) var(--x3-space-3);background:color-mix(in oklab, var(--x3-bg) 92%, transparent);backdrop-filter:blur(8px)}
+  header.top h1{font:600 var(--x3-text-xl)/1.2 var(--x3-font-display, var(--x3-font-serif));flex:1}
+  .view{display:none;padding:0 var(--x3-space-4)} .view.on{display:block}
+  .books{list-style:none;padding:0;margin:0}
+  .books button{display:flex;gap:var(--x3-space-3);align-items:center;inline-size:100%;padding:var(--x3-space-2) 0;text-align:start;border-block-end:1px solid var(--x3-line)}
+  .cover{inline-size:44px;block-size:60px;border-radius:6px;flex:none}
+  .books .t{font-weight:var(--x3-weight-strong)} .books .a{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+  .settings{display:grid;gap:var(--x3-space-3);padding-block:var(--x3-space-3)}
+  .setting{display:flex;align-items:center;justify-content:space-between;gap:var(--x3-space-3);padding:var(--x3-space-3);border-radius:var(--x3-radius-card);background:var(--x3-surface-1)}
+  .setting small{display:block;color:var(--x3-fg-muted)}
+  .switch-btn{inline-size:3rem;block-size:1.75rem;border-radius:999px;background:var(--x3-line-strong);position:relative;flex:none}
+  .switch-btn::after{content:'';position:absolute;inset-block:3px;inset-inline-start:3px;inline-size:calc(1.75rem - 6px);border-radius:50%;background:var(--x3-bg);transition:translate .2s}
+  .switch-btn[aria-pressed=true]{background:var(--x3-accent)} .switch-btn[aria-pressed=true]::after{translate:1.25rem}
+  /* Mini-player: content, not chrome. It stays in every nook mode. */
+  .mini{position:fixed;inset-inline:0;margin:0 auto;max-inline-size:480px;inset-block-end:calc(var(--tab-h) + var(--x3-inset-bottom));z-index:3;padding:var(--x3-space-2) var(--x3-space-4) var(--x3-space-1);background:var(--x3-surface-float);box-shadow:0 -1px 0 var(--x3-line)}
+  .mini .row{display:flex;align-items:center;gap:var(--x3-space-2)}
+  .mini .ti{flex:1;min-inline-size:0;font-size:var(--x3-text-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mini .time{font:var(--x3-text-xs)/1 var(--x3-font-mono);color:var(--x3-fg-muted);display:flex;justify-content:space-between}
+  .mini button{inline-size:2.75rem;block-size:2.75rem;display:grid;place-items:center;border-radius:50%}
+  .mini button[aria-disabled=true]{opacity:.4}
+  /* Conventional chrome: the tab bar. */
+  .tabbar{position:fixed;inset-inline:0;inset-block-end:0;z-index:4;margin:0 auto;max-inline-size:480px;display:grid;grid-template-columns:repeat(5,1fr);block-size:calc(var(--tab-h) + var(--x3-inset-bottom));padding:0 14px var(--x3-inset-bottom);background:var(--x3-surface-1);box-shadow:0 -1px 0 var(--x3-line)}
+  .tabbar a,.tabbar x3ui-nook-dock > a{display:grid;place-items:center;gap:2px;font-size:var(--x3-text-xs);color:var(--x3-fg-muted);padding-block:var(--x3-space-2)}
+  .tabbar a[aria-current=page]{color:var(--x3-accent-text)}
+  .tabbar x3ui-icon{--x3-icon-size:1.35rem}
+  /* D: the app maps nook states to ITS chrome. Floating nook = minimal: no tab bar. */
+  x3ui-nook-frame:state(floating) .tabbar, x3ui-nook-frame[data-mode=floating] .tabbar{display:none}
+  x3ui-nook-frame:state(floating) .mini, x3ui-nook-frame[data-mode=floating] .mini{inset-block-end:var(--x3-inset-bottom);padding-inline-end:84px;padding-block-end:calc(var(--x3-space-2) + var(--x3-inset-bottom))}
+  x3ui-nook-frame:state(floating) .app, x3ui-nook-frame[data-mode=floating] .app{padding-block-end:170px}
+  .demo{position:fixed;inset-block-start:calc(8px + var(--x3-inset-top));inset-inline-end:8px;z-index:5}
+  .demo summary{list-style:none;cursor:pointer;font-size:var(--x3-text-xs);padding:.3rem .6rem;border-radius:999px;background:var(--x3-surface-inverse);color:var(--x3-fg-inverse)}
+  .demo .panel{margin-block-start:6px;inline-size:min(20rem, calc(100vw - 16px));padding:var(--x3-space-3);border-radius:var(--x3-radius-card);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float);font-size:var(--x3-text-sm);display:grid;gap:var(--x3-space-2)}
+  .demo .seg{display:flex;flex-wrap:wrap;gap:4px} .demo .seg button{padding:.25rem .5rem;border-radius:999px;box-shadow:inset 0 0 0 1px var(--x3-line-strong);font-size:var(--x3-text-xs)}
+  .demo .seg button[aria-pressed=true]{background:var(--x3-accent);color:var(--x3-accent-ink)}
+  #log{font:11px/1.35 var(--x3-font-mono);max-block-size:9rem;overflow:auto;color:var(--x3-fg-muted);white-space:pre-wrap}
+  @media (min-width: 700px){ body::before{content:'Tomo mobile case. Best viewed at phone width (devtools device mode); the nook handle is viewport-fixed.';display:block;text-align:center;font-size:var(--x3-text-sm);color:var(--x3-fg-muted);padding:.5rem} }
+</style>
+</head>
+<body>
+<x3ui-nook-frame app="tomo" default="off">
+  <div class="app">
+    <header class="top"><h1 id="title">Library</h1></header>
+
+    <section class="view" id="v-home"><p class="muted">Home shelves would be here.</p></section>
+    <section class="view on" id="v-library"><ul class="books" id="books"></ul></section>
+    <section class="view" id="v-search"><p class="muted">The Search tab keeps its own visible field (the nook is never the only door). <button class="x3-secondary" id="openFind">Find…</button></p></section>
+    <section class="view" id="v-downloads"><p class="muted">Downloads.</p></section>
+    <section class="view" id="v-settings">
+      <div class="settings">
+        <!-- Shared logic: this switch and the nook's own option are the SAME command (nook.enabled). -->
+        <div class="setting"><span>Nook<small>One corner button instead of the tab bar. Swipe it for quick controls.</small></span><button class="switch-btn" id="nookSwitch" aria-label="Nook"></button></div>
+        <div class="setting"><span>Collections<small>conventional destination behind “More”</small></span></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="mini" id="mini">
+    <div class="row">
+      <span class="ti" id="np">Nothing playing</span>
+      <button data-command="player.back"><x3ui-icon key="replay" data-command-icon></x3ui-icon></button>
+      <button data-command="player.toggle"><x3ui-icon key="play" data-command-icon></x3ui-icon></button>
+      <button data-command="player.forward"><x3ui-icon key="forward-skip" data-command-icon></x3ui-icon></button>
+    </div>
+    <x3ui-media-scrubber command="player.seek" id="seek" label="Seek"></x3ui-media-scrubber>
+    <div class="time"><span id="pos">0:00</span><span id="dur">–</span></div>
+  </div>
+
+  <nav class="tabbar" aria-label="Primary">
+    <a href="#home" data-go="home"><x3ui-icon key="home"></x3ui-icon>Home</a>
+    <a href="#library" data-go="library" aria-current="page"><x3ui-icon key="library"></x3ui-icon>Library</a>
+    <a href="#search" data-go="search"><x3ui-icon key="search"></x3ui-icon>Search</a>
+    <a href="#downloads" data-go="downloads"><x3ui-icon key="cloud-download"></x3ui-icon>Downloads</a>
+    <!-- The dock spot: children are the conventional fallback; when the nook docks here it renders its cell instead. -->
+    <x3ui-nook-dock label="More"><a href="#settings" data-go="settings"><x3ui-icon key="menu"></x3ui-icon>More</a></x3ui-nook-dock>
+  </nav>
+</x3ui-nook-frame>
+
+<x3ui-search commands placeholder="Search books and actions" keys="Mod+K"></x3ui-search>
+
+<details class="demo"><summary>Demo</summary><div class="panel">
+  <div><b>Nook</b> (user pref; normally in the nook’s own menu or Settings)</div>
+  <div class="seg" id="modes">
+    <button data-m="off">Off: tab bar</button><button data-m="docked">Docked in “More”</button><button data-m="floating">Minimal: floating</button>
+  </div>
+  <div><b>Strip choice/range</b> (open question)</div>
+  <div class="seg" id="expand"><button data-x="slide-up">Rest, then slide up</button><button data-x="tap">Release, then tap</button></div>
+  <button class="x3-secondary" id="reset">Reset demo</button>
+  <div id="log"></div>
+</div></details>
+
+<script>
+(() => {
+  const ui = X3C.extend(X3UI.install(document), {app: 'tomo'});
+  const {h, mediaCommands, fakeTransport, fmtTime} = X3C;
+  const log = (m) => { const el = document.getElementById('log'); el.textContent = `${m}\n${el.textContent}`.slice(0, 2000); window.__log = (window.__log || []).concat(m); };
+
+  /* ---- data ---- */
+  const BOOKS = ['The Long Way Home','Small Gods','A Wizard of Earthsea','Piranesi','The Left Hand of Darkness','Kindred','Station Eleven','The Dispossessed','Circe','Never Let Me Go','The Remains of the Day','Klara and the Sun','The Name of the Wind','Hyperion','Dune','Annihilation','Leviathan Wakes','The Fifth Season','Middlemarch','Moby-Dick','Beloved','The Overstory','Gilead','Housekeeping','The Road','Blood Meridian','The Hobbit','Watership Down','Jonathan Strange','The Bell Jar','Rebecca','Persuasion','Emma','Ulysses','Dracula','Frankenstein','Les Misérables','Pachinko','Shōgun','The Wind-Up Bird Chronicle']
+    .map((t, i) => ({id: `b${i}`, title: t, author: ['Le Guin','Pratchett','Clarke','Butler','Mandel','Miller','Ishiguro','Rothfuss','Simmons','Herbert'][i % 10], hue: (i * 47) % 360}));
+  const list = document.getElementById('books');
+  for (const b of BOOKS) list.append(h('li', {}, h('button', {type: 'button', 'data-book': b.id, onclick: () => { window.__rowClicks = (window.__rowClicks || 0) + 1; play(b); log(`row click: ${b.title}`); }},
+    h('span', {class: 'cover', style: `background:linear-gradient(135deg, oklch(.62 .12 ${b.hue}), oklch(.42 .1 ${b.hue + 40}))`}), h('span', {}, h('div', {class: 't'}, b.title), h('div', {class: 'a'}, b.author)))));
+
+  /* ---- player: one transport, one set of commands, many surfaces ---- */
+  const tr = fakeTransport({duration: 5400, chapters: [{start: 0, title: 'One'}, {start: 1300, title: 'Two'}, {start: 2900, title: 'Three'}]});
+  window.__tr = tr;
+  mediaCommands(ui, tr, {quick: {toggle: 99, seek: 85, rate: 80}});
+  function play(b) { tr.load(b.title); tr.play(); }
+  tr.addEventListener('change', () => { const s = tr.state(); document.getElementById('np').textContent = s.title ? `${s.title} · ${s.chapter?.title ?? ''}` : 'Nothing playing'; document.getElementById('pos').textContent = fmtTime(s.position); document.getElementById('dur').textContent = s.title ? `-${fmtTime(s.duration - s.position)}` : '–'; });
+  for (const b of document.querySelectorAll('[data-command]')) ui.commands.bind(b, b.dataset.command);
+  document.getElementById('seek').addEventListener('x3ui-scrub', (e) => { const prev = e.detail.previous; ui.toastAt(`Moved to ${fmtTime(e.detail.value)}`, {undo: () => ui.commands.invoke('player.seek', prev, {source: 'undo'})}); });
+
+  /* ---- navigation: go commands are the shared logic for tabs AND nook ---- */
+  const ROUTES = [['home', 'Home', 'home', 'H', 40], ['library', 'Library', 'library', 'L', 97], ['search', 'Search', 'search', 'S', 96], ['downloads', 'Downloads', 'cloud-download', 'D', 41], ['settings', 'Settings', 'settings', ',', 20]];
+  let route = 'library';
+  const go = (r) => { route = r; for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === `v-${r}`); document.getElementById('title').textContent = ROUTES.find((x) => x[0] === r)[1]; for (const a of document.querySelectorAll('[data-go]')) a.setAttribute('aria-current', a.dataset.go === r ? 'page' : 'false'); ui.commands.context.set({route}); log(`go ${r}`); };
+  ui.commands.register(ROUTES.map(([id, label, icon, key, prio]) => ({name: `go.${id}`, kind: 'go', label, icon, group: 'Go to', priority: prio, quick: prio >= 90 ? prio : false, keys: [`G ${key}`], current: (c) => c.route === id, run: () => { location.hash = id; } })));
+  addEventListener('hashchange', () => go(location.hash.slice(1) || 'library'));
+  ui.commands.register({name: 'app.sync', label: 'Sync now', icon: 'refresh', group: 'App', run: () => ui.toastAt('Synced')});
+  ui.commands.register({name: 'view.theme', kind: 'choice', label: 'Theme', icon: 'system', group: 'View', options: [{value: 'light dark', label: 'System'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], value: () => document.documentElement.style.colorScheme || 'light dark', run: (v) => { document.documentElement.style.colorScheme = v; }});
+
+  /* ---- search source ---- */
+  ui.search.provide({id: 'books', label: 'Books', icon: 'book', priority: 10, documents: () => BOOKS.map((b) => ({id: b.id, title: b.title, subtitle: b.author, keywords: b.author, icon: 'book'})), open: (d) => play(BOOKS.find((b) => b.id === d.id))});
+  document.getElementById('openFind').onclick = () => document.querySelector('x3ui-search').open();
+
+  /* ---- settings switch bound to the nook's own command ---- */
+  const frame = document.querySelector('x3ui-nook-frame');
+  customElements.whenDefined('x3ui-nook-frame').then(() => queueMicrotask(() => ui.commands.bind(document.getElementById('nookSwitch'), 'nook.enabled')));
+
+  /* ---- demo panel ---- */
+  const paintDemo = () => {
+    const p = frame.prefs, m = !p.enabled ? 'off' : frame.mode;
+    for (const b of document.querySelectorAll('#modes button')) b.setAttribute('aria-pressed', String(b.dataset.m === m));
+    for (const b of document.querySelectorAll('#expand button')) b.setAttribute('aria-pressed', String(b.dataset.x === p.expand));
+  };
+  document.getElementById('modes').onclick = (e) => { const m = e.target.dataset.m; if (!m) return; frame.setPref(m === 'off' ? {enabled: false} : {enabled: true, handle: m}); };
+  document.getElementById('expand').onclick = (e) => { const x = e.target.dataset.x; if (x) frame.setPref({expand: x}); };
+  document.getElementById('reset').onclick = () => { localStorage.clear(); location.reload(); };
+  frame.addEventListener('x3ui-nook-change', (e) => { paintDemo(); log(`nook: ${e.detail.enabled ? frame.mode : 'off'}`); });
+  ui.commands.addEventListener('invoke', (e) => log(`invoke ${e.detail.name} ← ${e.detail.source}${e.detail.value !== undefined ? ' = ' + (typeof e.detail.value === 'number' ? Math.round(e.detail.value) : e.detail.value) : ''}`));
+  ui.gesture.addEventListener('claim', (e) => log(`gesture claimed by ${e.detail.owner.className || e.detail.owner.tagName.toLowerCase()}`));
+  setTimeout(paintDemo, 0);
+  go(location.hash.slice(1) || 'library');
+})();
+</script>
+</body>
+</html>
