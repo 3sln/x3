@@ -34,11 +34,11 @@ Read [Principles](./?c=%2Fprinciples.md) for how a 3sln screen should feel, then
 - **Core** (`@3sln/ui`) is the baseline every app gets: install, tokens, icons, popover, menu, dialog, tooltips, motion, gestures and the registries. Core cards are tagged `core`.
 - **Compositions** are opt-in subpaths, `@3sln/ui/<name>`: `pick`, `palette`, `search`, `keymap`, `nook`, `toast`, `toolbar`, `media`. Cards are tagged `composition`. Core never imports a composition.
 
-Import a composition once, before or after `install()`. It registers its API, elements and sheet with every package `install()` makes:
+`install(document)` sets up core only. A composition is opt-in: importing its subpath is what adds it. An app that never imports `@3sln/ui/nook` ships none of nook's code. Once imported, a composition is available on every package `install()` returns, whether you import it before or after calling `install()`:
 
 ```js
 import {install} from '@3sln/ui';
-import '@3sln/ui/toast';
+import '@3sln/ui/toast';   // opt in: adds ui.toast
 
 const ui = install(document);
 ui.toast('Saved');
