@@ -114,6 +114,8 @@ A palette, search box or menu takes focus, which would change the context its co
 | `kind(id)` | `'focus'`, `'visible'` or `'manual'` |
 | `label(id)` | chip text for `'x'` or `'!x'` (`not` if defined, else `Not: <label>`) |
 | `unknown(when)` | flag ids in a `when` that nothing defines, sets or tracks, likely typos |
+| `flags()` | `[{id, label, kind}]` for every flag defined with a label: what a user may build a condition from (the keymap editor's Advanced picker) |
+| `fromData(data)` | the `when` cell for `toData()`'s data, or `null` when the data is not a when-clause |
 | `active()` | `[{id, label}]` for every flag that is on |
 | `version` | a counter that changes with every flag change |
 | `frozen`, `freeze()` | see above |
@@ -129,6 +131,7 @@ A palette, search box or menu takes focus, which would change the context its co
 | `specificity(when)`, `compare(a, b)` | the weight; a comparator, most specific first |
 | `chips(when)` | `[{id, negated, label, live}]` for keymap editors and palettes |
 | `terms(when)` | `['a', '!b']` for a plain `all` of flags, else `null` |
+| `toData(when, ctx?)` | the `when` as JSON-safe data (`'a'`, `{not: d}`, `{all: [d…]}`, `{any: [d…]}`), or `null` when it holds an app cell (or, with `ctx`, another context's flag). Saved user conditions use it |
 
 To rank your own bindings the way the keys driver does:
 

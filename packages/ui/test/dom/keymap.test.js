@@ -7,7 +7,9 @@ import {createKeymap, install as installKeymap} from '../../src/compositions/key
 import {makeKeyHints} from '../../src/compositions/keymap/hints.js';
 import {makeEditor} from '../../src/compositions/keymap/editor.js';
 import {anchors} from '../../src/internal/anchors.js';
-import {storageKey, parseOverrides} from '../../src/compositions/keymap/store.js';
+import {storageKey, parseLayer} from '../../src/compositions/keymap/store.js';
+import {createCommands} from '../../src/spine/commands.js';
+import {cell, derive} from '../../src/cell/index.js';
 import {spine} from './spine.js';
 
 const base = install(document);
@@ -440,17 +442,26 @@ describe('<x3ui-key-hints>', () => {
 /* ---------------- editor ---------------- */
 const rows = el => [...el.shadowRoot.querySelectorAll('li[data-id]')];
 const row = (el, id) => el.shadowRoot.querySelector(`li[data-id="${id}"]`);
-const recBtn = (el, id) => el.shadowRoot.querySelector(`[data-f="rec:${id}"]`);
-const say = el => el.shadowRoot.querySelector('[role=status]').textContent;
-const rec = (el, id, ...presses) => {
-  recBtn(el, id).click();
-  for (const p of presses) fire('keydown', {key: p.key, code: p.code ?? '', ctrlKey: !!p.ctrl, altKey: !!p.alt, shiftKey: !!p.shift, metaKey: !!p.meta});
+const $ = (el, f) => el.shadowRoot.querySelector(`[data-f="${f}"]`);
+/** The shortcut button of record `id`'s `i`th combo. */
+const scBtn = (el, id, i = 0) => $(el, `k:${id}:${i}`);
+/** The button that records for `id`: "Change keys" in the shortcut's panel (opened if needed), or Add when it has none. */
+const recBtn = (el, id, i = 0) => {
+  if ($(el, `rec:${id}:${i}`)) return $(el, `rec:${id}:${i}`);
+  const sc = scBtn(el, id, i);
+  if (!sc) return $(el, `add:${id}`);
+  sc.click();
+  return $(el, `rec:${id}:${i}`);
 };
+const say = el => el.shadowRoot.querySelector('[role=status]').textContent;
+const press = p => fire('keydown', {key: p.key, code: p.code ?? '', ctrlKey: !!p.ctrl, altKey: !!p.alt, shiftKey: !!p.shift, metaKey: !!p.meta});
+const rec = (el, id, ...presses) => { recBtn(el, id).click(); presses.forEach(press); };
+const add = (el, id, ...presses) => { $(el, `add:${id}`).click(); presses.forEach(press); };
 async function settle() {
   await sleep(0); await frames(1);
 }
 
-describe('<x3ui-keymap-editor>', () => {
+describe('<x3ui-keymap-editor> over binding records', () => {
   let r, ed;
   beforeEach(async () => {
     r = rig();
@@ -464,27 +475,29 @@ describe('<x3ui-keymap-editor>', () => {
     await settle();
   });
 
-  it('lists every binding by group with its keys and context chips', () => {
+  it('lists every record by group, one button per shortcut, with context chips', () => {
     expect(rows(ed).map(li => li.dataset.id)).to.deep.equal(['player.toggle', 'player.mute', 'go.home', 'edit.bold']);
     expect([...ed.shadowRoot.querySelectorAll('h3')].map(h => h.textContent)).to.deep.equal(['Playback', 'Navigation', 'Editing']);
     expect([...row(ed, 'edit.bold').querySelectorAll('.ctx')].map(c => c.textContent)).to.deep.equal(['editing']);
     expect(row(ed, 'go.home').querySelectorAll('kbd')).to.have.length(2);
-    expect(row(ed, 'player.toggle').querySelector('.keys').textContent).to.include('Space').and.include('K');
+    expect([scBtn(ed, 'player.toggle', 0).textContent, scBtn(ed, 'player.toggle', 1).textContent]).to.deep.equal(['Space', 'K']);
+    expect(scBtn(ed, 'player.toggle', 0).getAttribute('aria-label')).to.include('Play / pause');
   });
 
-  it('shows no stray text below the list when nothing is remapped', () => {
+  it('shows no stray text below the list when nothing is changed', () => {
     expect(ed.shadowRoot.textContent).to.not.include('null');
+    expect($(ed, 'all')).to.equal(null);
   });
 
   it('the live chip is highlighted and follows context without a re-render (focus stays)', async () => {
     const li = row(ed, 'edit.bold');
     expect(li.querySelector('.ctx').hasAttribute('data-live')).to.equal(false);
-    recBtn(ed, 'edit.bold').focus();
+    scBtn(ed, 'edit.bold').focus();
     r.context.set('editing', true);
     await settle();
     expect(row(ed, 'edit.bold'), 'the row node is reused').to.equal(li);
     expect(li.querySelector('.ctx').hasAttribute('data-live')).to.equal(true);
-    expect(ed.shadowRoot.activeElement).to.equal(recBtn(ed, 'edit.bold'));
+    expect(ed.shadowRoot.activeElement).to.equal(scBtn(ed, 'edit.bold'));
   });
 
   it('filters by label, group or context chip', () => {
@@ -498,14 +511,23 @@ describe('<x3ui-keymap-editor>', () => {
     expect(ed.shadowRoot.querySelector('.empty')).to.not.equal(null);
   });
 
-  it('records a chord, applies and persists at once', async () => {
-    rec(ed, 'player.mute', {key: 'j', code: 'KeyJ', ctrl: true, shift: true});
+  it('a shortcut opens its panel with focus on Change keys; Escape closes it', async () => {
+    scBtn(ed, 'player.mute').click();
+    expect(scBtn(ed, 'player.mute').getAttribute('aria-expanded')).to.equal('true');
+    expect(ed.shadowRoot.activeElement).to.equal($(ed, 'rec:player.mute:0'));
+    expect(row(ed, 'player.mute').querySelector('.pan').textContent).to.include('Remove');
+    $(ed, 'rec:player.mute:0').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true}));
+    expect(row(ed, 'player.mute').querySelector('.pan')).to.equal(null);
+    expect(ed.shadowRoot.activeElement).to.equal(scBtn(ed, 'player.mute'));
+  });
+
+  it('changing one shortcut keeps the others, applies and saves at once', async () => {
+    rec(ed, 'player.toggle', {key: 'j', code: 'KeyJ', ctrl: true, shift: true});
     await settle();
-    expect(r.keys.normalize(r.keys.keysOf('player.mute')[0])).to.equal(r.keys.normalize('Mod+Shift+J'));
-    expect(parseOverrides(r.storage.data[storageKey('studio')]).map['player.mute']).to.have.length(1);
-    expect(row(ed, 'player.mute').querySelector('.keys').textContent).to.include('Shift');
-    expect(row(ed, 'player.mute').querySelector('.mine')).to.not.equal(null);
-    expect(say(ed)).to.include('Mute');
+    expect(r.keys.keysOf('player.toggle').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Mod+Shift+J'), r.keys.normalize('k')]);
+    expect(parseLayer(r.storage.data[storageKey('studio')]).layer.change['player.toggle'].keys).to.have.length(2);
+    expect(row(ed, 'player.toggle').querySelector('.mine')).to.not.equal(null);
+    expect(say(ed)).to.include('Play / pause');
   });
 
   it('records with the shared identity rule: AZERTY Ctrl + the key labelled A is Mod+A', async () => {
@@ -518,13 +540,20 @@ describe('<x3ui-keymap-editor>', () => {
     rec(ed, 'player.mute', {key: 'x', code: 'KeyX'}, {key: 'y', code: 'KeyY'});
     await settle();
     expect(r.keys.keysOf('player.mute').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('x y')]);
-    expect(row(ed, 'player.mute').querySelectorAll('kbd')).to.have.length(2);
+    expect(scBtn(ed, 'player.mute').querySelectorAll('kbd')).to.have.length(2);
   });
 
   it('a plain key waits for a second key, then becomes a single key', async () => {
     rec(ed, 'player.mute', {key: 'q', code: 'KeyQ'});
     await sleep(1000);
     expect(r.keys.keysOf('player.mute').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('q')]);
+  });
+
+  it('Add appends a shortcut to a record of no command', async () => {
+    add(ed, 'player.mute', {key: 'u', code: 'KeyU', alt: true});
+    await settle();
+    expect(r.keys.keysOf('player.mute').map(r.keys.normalize)).to.deep.equal(['m', r.keys.normalize('Alt+U')]);
+    expect(ed.shadowRoot.activeElement).to.equal($(ed, 'add:player.mute'));
   });
 
   it('refuses a reserved chord with the reason, and changes nothing', async () => {
@@ -560,8 +589,7 @@ describe('<x3ui-keymap-editor>', () => {
     expect(row(ed, 'player.mute').querySelector('.msg').textContent).to.include('Go home');
   });
 
-  it('a duplicate offers Use here (unassigns there) or Swap, and Cancel leaves everything', async () => {
-    // Mod+B is Bold's (in context "editing"); same context is required for a true duplicate, so use two unconditioned ones
+  it('a duplicate offers Use here (removes it there) or Swap, and Cancel leaves everything', async () => {
     r.bind('a.one', 'Alt+Q', {label: 'One', group: 'Dups'}); r.bind('a.two', 'Alt+W', {label: 'Two', group: 'Dups'});
     await settle();
     rec(ed, 'a.two', {key: 'q', code: 'KeyQ', alt: true});
@@ -573,16 +601,16 @@ describe('<x3ui-keymap-editor>', () => {
     msg.querySelectorAll('button')[2].click();
     await settle();
     expect(row(ed, 'a.two').querySelector('.msg')).to.equal(null);
-    expect(ed.shadowRoot.activeElement, 'focus returns to the record button').to.equal(recBtn(ed, 'a.two'));
+    expect(ed.shadowRoot.activeElement, 'focus returns to the button that recorded').to.equal($(ed, 'rec:a.two:0'));
 
     rec(ed, 'a.two', {key: 'q', code: 'KeyQ', alt: true});
     await settle();
     row(ed, 'a.two').querySelectorAll('.msg button')[0].click(); // Use here
     await settle();
     expect(r.keys.keysOf('a.two').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Alt+Q')]);
-    expect(r.keys.keysOf('a.one')).to.deep.equal([], 'unassigned there');
+    expect(r.keys.keysOf('a.one')).to.deep.equal([], 'removed there');
 
-    rec(ed, 'a.one', {key: 'w', code: 'KeyW', alt: true}); // now free: plain assign
+    add(ed, 'a.one', {key: 'w', code: 'KeyW', alt: true}); // now free: plain assign
     await settle();
     expect(r.keys.keysOf('a.one').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Alt+W')]);
 
@@ -592,11 +620,10 @@ describe('<x3ui-keymap-editor>', () => {
     await settle();
     expect(r.keys.keysOf('a.two').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Alt+W')]);
     expect(r.keys.keysOf('a.one').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Alt+Q')]);
-    const saved = parseOverrides(r.storage.data[storageKey('studio')]).map;
-    expect(Object.keys(saved).sort()).to.deep.equal(['a.one', 'a.two']);
+    expect(Object.keys(parseLayer(r.storage.data[storageKey('studio')]).layer.change).sort()).to.deep.equal(['a.one', 'a.two']);
   });
 
-  it('a nook quick slot can always record Alt+digit again; Swap is not offered when the other command could not keep it', async () => {
+  it('a nook quick slot can always record Alt+digit again; Swap is not offered when the other could not keep it', async () => {
     r.bind('quick.1', 'Alt+1', {label: 'Quick item 1', group: 'Nook'});
     r.bind('quick.2', 'Alt+2', {label: 'Quick item 2', group: 'Nook'});
     r.bind('app.find', 'Alt+F', {label: 'Find', group: 'Nook'});
@@ -627,7 +654,7 @@ describe('<x3ui-keymap-editor>', () => {
     expect(info.textContent).to.include('Zed').and.include('another context');
   });
 
-  it('Escape cancels, Backspace unassigns, Reset and Reset all restore', async () => {
+  it('Escape cancels, Backspace and Remove take a shortcut away, Reset and Reset all restore', async () => {
     rec(ed, 'player.mute', {key: 'Escape', code: 'Escape'});
     await settle();
     expect(r.keys.keysOf('player.mute')).to.deep.equal(['m']);
@@ -636,19 +663,25 @@ describe('<x3ui-keymap-editor>', () => {
     await settle();
     expect(r.keys.keysOf('player.mute')).to.deep.equal([]);
     expect(row(ed, 'player.mute').querySelector('.none')).to.not.equal(null);
-    row(ed, 'player.mute').querySelector('[data-f^="reset:"]').click();
+    expect($(ed, 'add:player.mute').textContent, 'an unbound row shows the Add shortcut slot').to.equal('Add shortcut');
+    $(ed, 'reset:player.mute').click();
     await settle();
     expect(r.keys.keysOf('player.mute')).to.deep.equal(['m']);
+    scBtn(ed, 'player.toggle', 1).click();
+    $(ed, 'rm:player.toggle:1').click();
+    await settle();
+    expect(r.keys.keysOf('player.toggle')).to.deep.equal(['Space'], 'Remove takes only that shortcut');
     rec(ed, 'player.mute', {key: 'u', code: 'KeyU', ctrl: true});
     rec(ed, 'go.home', {key: 'b', code: 'KeyB', ctrl: true, alt: true});
     await settle();
-    expect(Object.keys(r.km.overrides())).to.have.length(2);
-    ed.shadowRoot.querySelector('[data-f="all"]').click();
+    expect(Object.keys(r.km.user().change)).to.have.length(3);
+    $(ed, 'all').click();
     await settle();
     expect(r.keys.keysOf('player.mute')).to.deep.equal(['m']);
     expect(r.keys.keysOf('go.home')).to.deep.equal(['g h']);
+    expect(r.keys.keysOf('player.toggle')).to.deep.equal(['Space', 'k']);
     expect(r.storage.data[storageKey('studio')]).to.equal(undefined);
-    expect(ed.shadowRoot.querySelector('[data-f="all"]')).to.equal(null);
+    expect($(ed, 'all')).to.equal(null);
   });
 
   it('while recording, the pressed chord does not run its command or show a hint', async () => {
@@ -671,7 +704,7 @@ describe('<x3ui-keymap-editor>', () => {
   });
 
   it('survives unknown ids in the store and reflects load() live', async () => {
-    r.storage.setItem(storageKey('studio'), JSON.stringify({v: 1, keys: {'removed.command': ['Alt+Y'], 'player.mute': ['Alt+M']}}));
+    r.storage.setItem(storageKey('studio'), JSON.stringify({v: 1, change: {'removed.command': {keys: ['Alt+Y']}, 'player.mute': {keys: ['Alt+M']}}}));
     r.km.load('studio');
     await settle();
     expect(rows(ed)).to.have.length(4);
@@ -679,26 +712,166 @@ describe('<x3ui-keymap-editor>', () => {
     expect(row(ed, 'player.mute').querySelector('.mine')).to.not.equal(null);
   });
 
-  it('is fully keyboard operable (real keys): Tab to Record, Enter, press the shortcut', async () => {
+  it('is fully keyboard operable (real keys): Tab to a shortcut, Enter, Enter, press the new one', async () => {
     ed.shadowRoot.querySelector('input').focus();
     await sendKeys({press: 'Tab'});
-    expect(ed.shadowRoot.activeElement).to.equal(recBtn(ed, 'player.toggle'));
-    await sendKeys({press: 'Tab'}); // Mute's Record button (no Reset button on an untouched row)
-    expect(ed.shadowRoot.activeElement).to.equal(recBtn(ed, 'player.mute'));
+    expect(ed.shadowRoot.activeElement).to.equal(scBtn(ed, 'player.toggle', 0));
+    await sendKeys({press: 'Tab'}); await sendKeys({press: 'Tab'}); await sendKeys({press: 'Tab'}); // K, +, then Mute's shortcut
+    expect(ed.shadowRoot.activeElement).to.equal(scBtn(ed, 'player.mute'));
     await sendKeys({press: 'Enter'});
-    expect(recBtn(ed, 'player.mute').getAttribute('aria-pressed')).to.equal('true');
+    expect(ed.shadowRoot.activeElement).to.equal($(ed, 'rec:player.mute:0'));
+    await sendKeys({press: 'Enter'});
+    expect($(ed, 'rec:player.mute:0').getAttribute('aria-pressed')).to.equal('true');
     await sendKeys({press: 'Control+Shift+Y'});
     await settle();
     expect(r.keys.normalize(r.keys.keysOf('player.mute')[0])).to.equal(r.keys.normalize('Mod+Shift+Y'));
-    expect(ed.shadowRoot.activeElement, 'focus stays on the row').to.equal(recBtn(ed, 'player.mute'));
-    expect(recBtn(ed, 'player.mute').getAttribute('aria-pressed')).to.equal('false');
+    expect(ed.shadowRoot.activeElement, 'focus stays on the panel').to.equal($(ed, 'rec:player.mute:0'));
+    expect($(ed, 'rec:player.mute:0').getAttribute('aria-pressed')).to.equal('false');
     // the key that finished the recording must not re-trigger the button
     await sendKeys({press: 'Space'});
     await sleep(50);
-    expect(recBtn(ed, 'player.mute').getAttribute('aria-pressed')).to.equal('true');
+    expect($(ed, 'rec:player.mute:0').getAttribute('aria-pressed')).to.equal('true');
     await sendKeys({press: 'Escape'});
     await settle();
-    expect(recBtn(ed, 'player.mute').getAttribute('aria-pressed')).to.equal('false');
+    expect($(ed, 'rec:player.mute:0').getAttribute('aria-pressed')).to.equal('false');
+  });
+});
+
+describe('<x3ui-keymap-editor> with commands: user-created bindings, values and conditions', () => {
+  let r, ed, km, commands, context, keys, sort, pos;
+  beforeEach(async () => {
+    r = rig();
+    context = r.context; keys = r.keys;
+    commands = createCommands({keys, context, i18n: null, layers: base.layers});
+    km = Object.assign(createKeymap(base, {commands, storage: r.storage, timers: r.timers}), {css: keymap.css});
+    later(() => { km.dispose(); commands.dispose(); });
+    await keys.loadReserved();
+    km.load('cmds');
+    context.define('player.focused', {label: 'Player is focused'}).define('reading', {label: 'Reading'});
+    sort = cell('name'); pos = cell(30);
+    later(commands.register([
+      {name: 'note.archive', label: 'Archive', group: 'Notes', run() {}},
+      {name: 'note.secret', label: 'Secret', group: 'Notes', listed: false, run() {}},
+      {name: 'note.sort', label: 'Sort by', group: 'Notes', kind: 'choice', value: sort, options: [{value: 'name', label: 'Name'}, {value: 'date', label: 'Date'}], run: v => sort.setValue(v)},
+      {name: 'player.seek', label: 'Seek', group: 'Player', kind: 'range', min: 0, max: 100, step: 5, value: pos, when: context.cell('player.focused'), run: v => pos.setValue(v)},
+      {name: 'app.mystery', label: 'Mystery', group: 'App', keys: ['Alt+Y'], when: derive([], () => true), whenLabel: 'App decides', run() {}},
+    ]));
+    const n = ++tags;
+    customElements.define(`x3ui-keymap-editor-c${n}`, makeEditor(window, () => ({ui: base, km})));
+    ed = document.createElement(`x3ui-keymap-editor-c${n}`);
+    document.body.append(ed);
+    later(() => ed.remove());
+    await settle();
+  });
+
+  it('lists every listed command, unbound ones with an Add shortcut slot; unlisted unbound ones are left out', () => {
+    expect(rows(ed).map(li => li.dataset.id)).to.deep.equal(['note.archive', 'note.sort', 'player.seek', 'app.mystery']);
+    expect($(ed, 'add:note.archive').textContent).to.equal('Add shortcut');
+    expect($(ed, 'add:note.archive').hasAttribute('data-slot')).to.equal(true);
+    expect($(ed, 'add:app.mystery').textContent).to.equal('+');
+    expect($(ed, 'add:app.mystery').getAttribute('aria-label')).to.include('Mystery');
+  });
+
+  it('the Add affordance is quiet: no border on any row', () => {
+    for (const b of ed.shadowRoot.querySelectorAll('.add')) expect(getComputedStyle(b).borderTopWidth).to.equal('0px');
+  });
+
+  it('adds a shortcut to an unbound command: a user record that runs it', async () => {
+    let ran = 0;
+    later(commands.register({name: 'note.archive', label: 'Archive', group: 'Notes', run: () => ran++}));
+    await settle();
+    add(ed, 'note.archive', {key: 'a', code: 'KeyA', alt: true});
+    await settle();
+    expect(keys.keysOf('note.archive').map(keys.normalize)).to.deep.equal([keys.normalize('Alt+A')]);
+    const [u] = km.user().add;
+    expect([u.command, u.keys.map(keys.normalize)]).to.deep.equal(['note.archive', [keys.normalize('Alt+A')]]);
+    fire('keydown', {key: 'a', code: 'KeyA', altKey: true});
+    await settle();
+    expect(ran).to.equal(1);
+    expect(scBtn(ed, u.id)).to.not.equal(null);
+    expect(row(ed, 'note.archive').querySelector('.mine')).to.not.equal(null);
+  });
+
+  it('a choice asks for its value before saving ("Sort by: Date")', async () => {
+    add(ed, 'note.sort', {key: 'd', code: 'KeyD', alt: true});
+    await settle();
+    expect(km.user().add, 'nothing saved before the value is chosen').to.deep.equal([]);
+    const sel = row(ed, 'note.sort').querySelector('.pan select');
+    sel.value = 'date'; sel.dispatchEvent(new Event('change'));
+    $(ed, 'save:note.sort').click();
+    await settle();
+    expect(km.user().add[0].args).to.equal('date');
+    expect(keys.list({command: 'note.sort'}).find(e => e.user).label).to.equal('Sort by: Date');
+    expect(row(ed, 'note.sort').querySelector('.arg').textContent).to.equal('Date');
+    fire('keydown', {key: 'd', code: 'KeyD', altKey: true});
+    await settle();
+    expect(sort.getValue()).to.equal('date');
+  });
+
+  it('a range asks for a step: a +/- seek pair, each following the command\'s when', async () => {
+    context.set('player.focused', true);
+    later(() => context.set('player.focused', false));
+    for (const [k, by] of [['l', 10], ['j', -10]]) {
+      add(ed, 'player.seek', {key: k, code: `Key${k.toUpperCase()}`});
+      await sleep(1000);
+      const num = row(ed, 'player.seek').querySelector('.pan input[type=number]');
+      expect(num.value, 'the command\'s step is the default').to.equal('5');
+      num.value = String(by); num.dispatchEvent(new Event('change'));
+      $(ed, 'save:player.seek').click();
+      await settle();
+    }
+    expect(km.user().add.map(u => u.args)).to.deep.equal([{by: 10}, {by: -10}]);
+    expect([...row(ed, 'player.seek').querySelectorAll('.arg')].map(a => a.textContent)).to.deep.equal(['+10', '−10']);
+    fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
+    fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
+    fire('keydown', {key: 'j', code: 'KeyJ'}); await settle();
+    expect(pos.getValue()).to.equal(40);
+    context.set('player.focused', false);
+    fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
+    expect(pos.getValue(), 'not while the player is unfocused').to.equal(40);
+  });
+
+  it('Advanced: pick a condition from the app\'s labelled flags; it is saved as data and works', async () => {
+    let ran = 0;
+    later(commands.register({name: 'note.archive', label: 'Archive', group: 'Notes', run: () => ran++}));
+    await settle();
+    add(ed, 'note.archive', {key: 'a', code: 'KeyA', alt: true});
+    await settle();
+    const id = km.user().add[0].id;
+    scBtn(ed, id).click();
+    const pan = () => row(ed, 'note.archive').querySelector('.pan');
+    expect(pan().querySelector('details').open).to.equal(false, 'behind a disclosure');
+    pan().querySelector('summary').click();
+    $(ed, 'w:only').click();
+    await settle();
+    const flag = $(ed, 'wf:reading');
+    expect(flag.closest('label').textContent).to.include('Reading');
+    flag.value = 'off'; flag.dispatchEvent(new Event('change'));
+    await settle();
+    expect(km.user().add[0].when).to.deep.equal({all: [{not: 'reading'}]});
+    expect([...scBtn(ed, id).querySelectorAll('.ctx')].map(c => c.textContent)).to.deep.equal(['Not: reading']);
+    context.set('reading', true);
+    later(() => context.set('reading', false));
+    fire('keydown', {key: 'a', code: 'KeyA', altKey: true}); await settle();
+    expect(ran).to.equal(0);
+    context.set('reading', false);
+    fire('keydown', {key: 'a', code: 'KeyA', altKey: true}); await settle();
+    expect(ran).to.equal(1);
+    $(ed, 'w:same').click();
+    await settle();
+    expect('when' in km.user().add[0]).to.equal(false, 'Default: back to the command\'s condition');
+  });
+
+  it('an app cell condition is shown as set by the app, not editable', async () => {
+    scBtn(ed, 'app.mystery').click();
+    const pan = row(ed, 'app.mystery').querySelector('.pan');
+    expect(pan.querySelector('details').textContent).to.include('Set by the app');
+    expect(pan.querySelector('input[type=radio]')).to.equal(null);
+  });
+
+  it('reveal(command) scrolls to the row and focuses its Add button', async () => {
+    ed.reveal('player.seek');
+    expect(ed.shadowRoot.activeElement).to.equal($(ed, 'add:player.seek'));
   });
 });
 

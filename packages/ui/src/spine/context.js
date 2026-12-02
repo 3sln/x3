@@ -65,6 +65,17 @@ export function chips(w) {
 
 const parse = term => (term[0] === '!' ? {id: term.slice(1), negated: true} : {id: term, negated: false});
 
+/**
+ * A `when` as plain data, or null when it holds an app cell (or another context's flag): a flag id,
+ * `{not: d}`, `{all: [d…]}` or `{any: [d…]}`. Store it as JSON; `ctx.fromData(d)` makes the cell again.
+ */
+export function toData(w, ctx) {
+  const walk = e => (e.op === 'flag' ? (!ctx || e.ctx === ctx ? e.id : null) : e.op === 'not' ? wrap('not', walk(e.of))
+    : e.op === 'all' || e.op === 'any' ? ((xs) => (xs.includes(null) ? null : {[e.op]: xs}))(e.of.map(walk)) : null);
+  const wrap = (k, x) => (x == null ? null : {[k]: x});
+  return w == null ? null : walk(exprOf(w));
+}
+
 /** `<x3ui-command when="a !b">`: space-separated flag ids that must all hold, `!` negates. Nothing else. */
 export const fromAttribute = (ctx, src) => {
   const cs = (src || '').trim().split(/\s+/).filter(Boolean).map(parse).map(p => (p.negated ? not(ctx.cell(p.id)) : ctx.cell(p.id)));
@@ -182,6 +193,20 @@ export function createContext({window: win = globalThis} = {}) {
     cell,
     /** What a flag tests: 'focus' | 'visible' | 'manual' (its weight). */
     kind,
+
+    /** The defined flags with a label, `[{id, label, kind}]`: what a user may pick a condition from. */
+    flags: () => [...defs].filter(([, d]) => d.label).map(([id, d]) => ({id, label: d.label, kind: kind(id)})),
+
+    /** A `when` from `toData()`'s data, or null when the data is not a when-clause. */
+    fromData(d) {
+      const k = d && typeof d === 'object' && Object.keys(d);
+      if (typeof d === 'string') return d ? cell(d) : null;
+      if (!k || k.length !== 1) return null;
+      if (k[0] === 'not') { const x = t.fromData(d.not); return x && not(x); }
+      if (!['all', 'any'].includes(k[0]) || !Array.isArray(d[k[0]])) return null;
+      const xs = d[k[0]].map(t.fromData);
+      return xs.includes(null) ? null : (k[0] === 'all' ? all : any)(...xs);
+    },
 
     /** Chip text for one term ('x' or '!x'). */
     label,

@@ -42,15 +42,15 @@ export default [
   entry('icons: material shard (media)', 'src/icons/material/media.js', 4),
   entry('internal: composition drivers (shared by every composition)', 'src/internal/driver.js', 0.7),
   entry('@3sln/ui/cell', 'src/cell/index.js', 0.6), // 0.48: cell, derive, constant, isCell, ready (P5.8)
-  entry('@3sln/ui/context', 'src/spine/context.js', 2.7), // 2.66: flag cells, followed cells, all/any/not with their structure, chips and weights over it (P5.8; was 2.2)
-  entry('@3sln/ui/keys', 'src/spine/keys.js', 4.5), // 4.26: dispatcher + reserved-table loader; key identity is core's (P5.6)
-  entry('@3sln/ui/commands', 'src/spine/commands.js', 5.3), // 5.26: + cell subscriptions, loading/error states, the element's cells (P5.8; was 5)
+  entry('@3sln/ui/context', 'src/spine/context.js', 3), // 2.92: + toData/fromData/flags() for user conditions (P5.9; was 2.7)
+  entry('@3sln/ui/keys', 'src/spine/keys.js', 5), // 4.96: + binding records (command source, own/inherited when, args), the bindings cell (P5.9; was 4.5)
+  entry('@3sln/ui/commands', 'src/spine/commands.js', 6.1), // 6.08: + default records, the command source, {by} steps, <x3ui-command-keybinding> (P5.9; was 5.3)
   entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.25), // 7.21: the driver (create + live picks) replaces the service (P5.3a)
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
-  entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),
+  entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2.5), // 2.42: + the Add shortcut row action (P5.9; was 2)
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
   entry('@3sln/ui/search/engines', 'src/compositions/search/engines.js', 3),
-  entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 8.7), // 8.63: own code ~7.4 + internal anchors ~1.2; takes the keys driver (P5.6)
+  entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 12.4), // 12.28: + the user layer (add/change/remove, conditions as data), editor rows per command, shortcut panel, values, Advanced conditions, edit() (P5.9; was 8.7)
   entry('@3sln/ui/nook', 'src/compositions/nook/index.js', 10), // eager: frame, dock, prefs, model, anchors; the parts below load on demand
   entry('@3sln/ui/nook: menu (lazy)', 'src/compositions/nook/menu.js', 3.1), // 3.0: freezes the commands driver's context (P5.6)
   entry('@3sln/ui/nook: options (lazy)', 'src/compositions/nook/options.js', 2),

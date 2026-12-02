@@ -15,7 +15,7 @@
 import {DEV} from '#dev';
 import {i18n as defaultI18n} from '../core/i18n.js';
 import {aria} from '../core/keys-identity.js';
-import {single, driverOf} from '../internal/driver.js';
+import {single, driverOf, uiOf} from '../internal/driver.js';
 import {isCell, ready, cell} from '../cell/index.js';
 import {holds, chips, fromAttribute} from './context.js';
 
@@ -137,20 +137,42 @@ export function createCommands({context = null, keys = null, layers = null, i18n
     };
   }
 
-  /** (Re)bind default keys for whichever registration is live; remaps in the keys driver survive because the id is the name. */
+  /**
+   * (Re)bind the default records of whichever registration is live: its plain keys are one record with the
+   * command's id (remaps survive because the id is the name); each `{keys, args?, when?, id?}` entry is its own.
+   */
   function activate(name) {
     for (const r of stacks.get(name) ?? []) { r.keyOff?.(); r.keyOff = null; }
     const rec = live(name);
     if (!rec || !keys) return;
-    const d = rec.def, s = snap(rec);
-    rec.keyOff = keys.bind({
-      id: name, keys: list(d.keys), when: d.when, whenLabel: s.whenLabel, priority: d.priority ?? 0, repeat: !!d.repeat,
-      allowInEditable: !!d.allowInEditable, overrideControls: !!d.overrideControls, inLayer: true,
-      label: String(s.label ?? name), group: String(s.group ?? 'General'),
-      enabled: () => availability(rec, {forKeys: true}).ok,
-      run: event => { invoke(name, undefined, {source: 'key', event}); },
-    });
+    const ks = list(rec.def.keys), offs = [keys.bind({id: name, command: name, keys: ks.filter(k => typeof k === 'string')})];
+    ks.forEach((k, i) => { if (typeof k === 'object') offs.push(keys.bind({id: `${name}#${i}`, ...k, command: name})); });
+    rec.keyOff = () => offs.forEach(f => f());
   }
+
+  // what a record's `args` reads as: a choice's option label, a range step (+10) or value
+  const argText = (d, s, a) => {
+    if (a === undefined) return null;
+    const f = v => (d.format ? d.format(v) : String(v));
+    if (d.kind === 'choice') return (s.options ?? []).find(o => String(o.value) === String(a))?.label ?? String(a);
+    if (a?.by != null) return `${a.by < 0 ? '−' : '+'}${f(Math.abs(a.by))}`;
+    return typeof a === 'object' ? JSON.stringify(a) : f(a);
+  };
+  // the keys driver's command source: records with `command` read labels and availability here and run through invoke
+  if (keys?.provide) cleanups.push(keys.provide({
+    info(name, args) {
+      const rec = live(name);
+      if (!rec) return null;
+      const d = rec.def, s = snap(rec);
+      return {
+        label: String(s.label ?? name), arg: argText(d, s, args), group: String(s.group ?? 'General'), when: d.when, whenLabel: s.whenLabel,
+        enabled: availability(rec, {forKeys: true}, s).ok, priority: d.priority ?? 0, repeat: !!d.repeat,
+        allowInEditable: !!d.allowInEditable, overrideControls: !!d.overrideControls,
+      };
+    },
+    run: (name, args, event) => { invoke(name, args, {source: 'key', event}); },
+    subscribe: fn => { t.addEventListener('change', fn); return () => t.removeEventListener('change', fn); },
+  }));
 
   const normalize = def => {
     if (DEV && !def?.name) throw new TypeError('commands.register: name required');
@@ -213,7 +235,8 @@ export function createCommands({context = null, keys = null, layers = null, i18n
   async function invoke(name, payload, meta = {}) {
     const rec = live(name);
     if (!rec) return {ok: false, why: 'unknown command'};
-    const s = snap(rec), a = availability(rec, {}, s);
+    // from a key, the binding record's own `when` already held (it may differ from the command's)
+    const s = snap(rec), a = availability(rec, {forKeys: meta.source === 'key'}, s);
     if (!a.ok) {
       t.dispatchEvent(new CustomEvent('refused', {detail: {name, why: a.why, ...meta}}));
       return {ok: false, why: a.why};
@@ -226,7 +249,7 @@ export function createCommands({context = null, keys = null, layers = null, i18n
       else if (typeof value === 'string') value = value === 'true' || value === 'on';
     }
     if (d.kind === 'range' && value !== undefined) {
-      value = Number(value);
+      value = value?.by != null ? (Number(cur) || 0) + Number(value.by) : Number(value); // {by: n} steps from the current value
       const lo = s.min, hi = s.max;
       if (Number.isFinite(lo)) value = Math.max(lo, value);
       if (Number.isFinite(hi)) value = Math.min(hi, value);
@@ -371,7 +394,56 @@ export function createCommands({context = null, keys = null, layers = null, i18n
  */
 export function install(ui, options = {}) {
   return single('commands', ui, options, () => createCommands({keys: options.keys ?? null, context: options.context ?? null, layers: ui.layers, doc: ui.doc}),
-    win => defineCommand({window: win}));
+    win => { defineCommand({window: win}); defineKeybinding(win); });
+}
+
+const KB_SHEET = ':host{display:inline}';
+/**
+ * `<x3ui-command-keybinding command="note.bold" show="first|all|live" separator=" or ">`: the shortcut(s) that run a
+ * command as it is, as text for the platform and the element's language (⌘B / Ctrl+B, "G then H"), one `<kbd part="key">`
+ * per chord. Follows remaps, added and removed records and (with `show="live"`) each record's `when`. Unbound, it
+ * renders nothing and matches `:state(unbound)`. `install()` defines it; it reads the commands driver of its document.
+ */
+export function defineKeybinding(win, of = el => driverOf('commands', el)?.keys) {
+  if (win.customElements.get('x3ui-command-keybinding')) return;
+  win.customElements.define('x3ui-command-keybinding', class extends win.HTMLElement {
+    static observedAttributes = ['command', 'show', 'separator'];
+    #in = this.attachInternals?.(); #offs = []; #keys = null; #sig = null;
+    connectedCallback() {
+      this.#keys = of(this);
+      if (!this.shadowRoot) {
+        const root = this.attachShadow({mode: 'open'}), u = uiOf(this);
+        try { const s = new win.CSSStyleSheet(); s.replaceSync(KB_SHEET); root.adoptedStyleSheets = [u?.css.base, s].filter(Boolean); } catch { /* older engines: unstyled */ }
+      }
+      if (this.#keys) this.#offs.push(this.#keys.bindings.onDirty(() => this.#paint()));
+      this.#offs.push(defaultI18n.watch(this, () => this.#paint()));
+      this.#paint();
+    }
+    disconnectedCallback() { this.#offs.splice(0).forEach(f => f?.()); }
+    attributeChangedCallback() { if (this.shadowRoot) this.#paint(); }
+    #paint() {
+      const k = this.#keys, name = this.getAttribute('command'), show = this.getAttribute('show') || 'first';
+      const tr = defaultI18n.for(this, 'x3ui.keymap'), t = w => String(tr(w)), doc = this.ownerDocument;
+      let combos = k && name ? k.list({command: name}).filter(e => e.args === undefined && (show !== 'live' || e.live)).flatMap(e => e.keys) : [];
+      if (show !== 'all' && show !== 'live') combos = combos.slice(0, 1);
+      const sig = [t('or'), this.getAttribute('separator'), ...combos.map(c => { try { return k.format(c, {t}); } catch { return c; } })].join('\0');
+      if (sig === this.#sig) return; // a command's state ticks often; the text rarely moves
+      this.#sig = sig;
+      const out = [];
+      combos.forEach((c, i) => {
+        if (i) out.push(this.getAttribute('separator') ?? ` ${t('or')} `);
+        c.trim().split(/\s+/).forEach((chord, j) => {
+          if (j) out.push(` ${t('then')} `);
+          const kbd = doc.createElement('kbd');
+          kbd.setAttribute('part', 'key');
+          try { kbd.textContent = k.format(chord, {t}); } catch { kbd.textContent = chord; }
+          out.push(kbd);
+        });
+      });
+      this.shadowRoot.replaceChildren(...out);
+      try { this.#in?.states[combos.length ? 'delete' : 'add']('unbound'); } catch { /* no custom states */ }
+    }
+  });
 }
 
 const SHEET = ':host{display:none !important}';

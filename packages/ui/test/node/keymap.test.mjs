@@ -1,57 +1,69 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseOverrides, stringifyOverrides, storageKey} from '../../src/compositions/keymap/store.js';
+import {parseLayer, stringifyLayer, storageKey} from '../../src/compositions/keymap/store.js';
 import {createKeymap} from '../../src/compositions/keymap/index.js';
 import {createKeys} from '../../src/spine/keys.js';
-import {createContext} from '../../src/spine/context.js';
+import {createContext, all, not} from '../../src/spine/context.js';
+import {createCommands} from '../../src/spine/commands.js';
+import {cell} from '../../src/cell/index.js';
+import {DEV} from '#dev';
 
 const memory = (init = {}) => {
   const data = {...init};
   return {data, getItem: k => data[k] ?? null, setItem: (k, v) => { data[k] = String(v); }, removeItem: k => { delete data[k]; }};
 };
 // a DOM-free "ui": the registry (it never touches the DOM until it must) and the globals Node has
-const make = (storage, {mac = false, tabDigits = !mac, app} = {}) => {
+const make = (storage, {mac = false, tabDigits = !mac, app, context = null, commands = false} = {}) => {
   const keys = createKeys({platform: mac, window: {}});
   const ui = {win: globalThis, doc: {}, keys, layers: {blocking: false}, app};
-  return {ui, keys, km: createKeymap(ui, {keys, storage, tabDigits})};
+  const cmds = commands ? createCommands({keys, context, i18n: null}) : null;
+  return {ui, keys, cmds, km: createKeymap(ui, cmds ? {commands: cmds, storage, tabDigits} : {keys, context, storage, tabDigits})};
 };
 const bind = (keys, id, ks, extra = {}) => keys.bind({id, keys: ks, run() {}, label: id, ...extra});
+// stored text for plain key changes, and the plain key changes of stored text
+const remaps = map => stringifyLayer({change: Object.fromEntries(Object.entries(map).map(([id, k]) => [id, {keys: k}])), add: []});
+const keysIn = text => Object.fromEntries(Object.entries(parseLayer(text).layer.change).map(([id, p]) => [id, p.keys]));
 
 test('storage key is per app and versioned', () => {
   assert.equal(storageKey('studio'), 'x3ui:v1:app:studio:keys');
 });
 
-test('parse: garbage, other versions and wrong shapes are "no remaps", never an exception', () => {
-  for (const text of ['', 'nope', '{', 'null', '3', '[]', '{"v":2,"keys":{"a":["x"]}}', '{"v":1}', '{"v":1,"keys":[]}', '{"v":1,"keys":"x"}'])
-    assert.deepEqual(parseOverrides(text).map, {}, text);
+test('parse: garbage, other versions and wrong shapes are "nothing changed", never an exception', () => {
+  for (const text of ['', 'nope', '{', 'null', '3', '[]', '{"v":2,"change":{"a":{"keys":["x"]}}}', '{"v":1}', '{"v":1,"change":[]}', '{"v":1,"change":"x","add":{}}', '{"v":1,"keys":{"a":["x"]}}']) {
+    assert.deepEqual(parseLayer(text).layer, {change: {}, add: []}, text);
+  }
 });
 
-test('parse: keeps unknown ids, drops bad entries, reports refused combos, keeps explicit unassign', () => {
-  const text = JSON.stringify({v: 1, keys: {gone: ['Mod+J'], a: ['Mod+K', 'bad+', 7], b: 'Mod+L', c: [], d: ['Mod+W']}});
-  const check = (id, combo) => (combo === 'Mod+W' ? 'reserved' : /bad/.test(combo) ? 'invalid' : null);
-  const {map, dropped} = parseOverrides(text, check);
-  assert.deepEqual(map.gone, ['Mod+J']);
-  assert.equal('a' in map, false, 'a list with a non-string is not trusted at all');
-  assert.deepEqual(map.b, ['Mod+L']);
-  assert.deepEqual(map.c, [], 'an empty list is a real choice');
-  assert.equal('d' in map, false);
-  assert.deepEqual(dropped, [{id: 'd', combo: 'Mod+W', reason: 'reserved'}]);
+test('parse: keeps unknown ids, drops bad entries, reports refused combos, keeps an explicit removal', () => {
+  const text = JSON.stringify({v: 1, change: {gone: {keys: ['Mod+J']}, a: {keys: ['Mod+K', 7]}, b: {keys: ['Mod+L']}, c: {keys: []}, d: {keys: ['Mod+W']}, e: {when: {all: ['x', {not: 'y'}]}}, f: {when: {nope: 1}}},
+    add: [{id: 'user:1', command: 'seek', keys: ['L'], args: {by: 10}}, {id: 'user:2', keys: ['J']}, {id: 'user:3', command: 'x', keys: ['Mod+W']}]});
+  const check = (id, combo) => (combo === 'Mod+W' ? 'reserved' : null);
+  const {layer, dropped} = parseLayer(text, check);
+  assert.deepEqual(layer.change.gone, {keys: ['Mod+J']});
+  assert.equal('a' in layer.change, false, 'a list with a non-string is not trusted at all');
+  assert.deepEqual(layer.change.b, {keys: ['Mod+L']});
+  assert.deepEqual(layer.change.c, {keys: []}, 'an empty list is a real choice: removed');
+  assert.equal('d' in layer.change, false, 'every combo dropped: unchanged');
+  assert.deepEqual(layer.change.e, {when: {all: ['x', {not: 'y'}]}});
+  assert.equal('f' in layer.change, false, 'a condition that is not when-data');
+  assert.deepEqual(layer.add, [{id: 'user:1', command: 'seek', keys: ['L'], args: {by: 10}}], 'no command, or no keys left: dropped');
+  assert.deepEqual(dropped, [{id: 'd', combo: 'Mod+W', reason: 'reserved'}, {id: 'user:3', combo: 'Mod+W', reason: 'reserved'}]);
 });
 
 test('round trip', () => {
-  const map = {x: ['Mod+K', 'g h'], y: []};
-  assert.deepEqual(parseOverrides(stringifyOverrides(map)).map, map);
+  const layer = {change: {x: {keys: ['Mod+K', 'g h']}, y: {keys: []}, z: {when: 'a'}}, add: [{id: 'user:1', command: 'c', keys: ['L'], args: 'date'}]};
+  assert.deepEqual(parseLayer(stringifyLayer(layer)).layer, layer);
 });
 
 test('load applies remaps, also for commands that are bound later or never', async () => {
-  const s = memory({[storageKey('app')]: stringifyOverrides({late: ['Alt+L'], gone: ['Alt+G']})});
+  const s = memory({[storageKey('app')]: remaps({late: ['Alt+L'], gone: ['Alt+G']})});
   const {keys, km} = make(s);
   const r = km.load('app');
   assert.deepEqual(r.applied.sort(), ['gone', 'late']);
   bind(keys, 'late', ['Mod+K']);
   assert.deepEqual(keys.keysOf('late'), ['Alt+L'], 'the override wins when the command arrives');
   assert.deepEqual(keys.keysOf('gone'), ['Alt+G']);
-  assert.deepEqual(km.overrides().gone, ['Alt+G'], 'an unknown command stays stored for later');
+  assert.deepEqual(km.user().change.gone, {keys: ['Alt+G']}, 'an unknown record stays stored for later');
 });
 
 test('load survives a throwing or missing storage', () => {
@@ -66,7 +78,7 @@ test('load survives a throwing or missing storage', () => {
 });
 
 test('load drops stored combos that are invalid or now reserved', async () => {
-  const {keys, km} = make(memory({[storageKey('app')]: stringifyOverrides({a: ['Mod+K'], b: ['Nonsense+Q'], c: ['Alt+1']})}));
+  const {keys, km} = make(memory({[storageKey('app')]: remaps({a: ['Mod+K'], b: ['Nonsense+Q'], c: ['Alt+1']})}));
   await keys.loadReserved();
   const r = km.load('app');
   assert.deepEqual(r.applied, ['a']);
@@ -79,18 +91,18 @@ test('remap persists immediately; reset(id) and reset() clear; empty removes the
   bind(keys, 'a', ['Mod+K']); bind(keys, 'b', ['Mod+J']);
   km.load('app');
   km.remap('a', 'Alt+K');
-  assert.deepEqual(parseOverrides(s.data[storageKey('app')]).map, {a: ['Alt+K']});
+  assert.deepEqual(keysIn(s.data[storageKey('app')]), {a: ['Alt+K']});
   km.remap('b', []);
   assert.deepEqual(keys.keysOf('b'), []);
   km.reset('a');
-  assert.deepEqual(parseOverrides(s.data[storageKey('app')]).map, {b: []});
+  assert.deepEqual(keysIn(s.data[storageKey('app')]), {b: []});
   km.reset();
   assert.equal(storageKey('app') in s.data, false);
   assert.deepEqual(keys.keysOf('a'), ['Mod+K']);
 });
 
 test('without load() nothing is written; switching apps swaps the remaps', () => {
-  const s = memory({[storageKey('two')]: stringifyOverrides({a: ['Alt+Q']})});
+  const s = memory({[storageKey('two')]: remaps({a: ['Alt+Q']})});
   const {keys, km} = make(s);
   bind(keys, 'a', ['Mod+K']);
   km.remap('a', 'Alt+X');
@@ -153,7 +165,7 @@ test('Alt+digit stays recordable for the nook quick slots, and their remaps surv
 });
 
 test('load() defaults to the install() app id', () => {
-  const s = memory({[storageKey('notes')]: stringifyOverrides({a: ['Alt+K']})});
+  const s = memory({[storageKey('notes')]: remaps({a: ['Alt+K']})});
   const {keys, km} = make(s, {app: 'notes'});
   bind(keys, 'a', ['Mod+K']);
   km.load();

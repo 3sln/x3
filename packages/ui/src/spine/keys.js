@@ -1,5 +1,6 @@
 // @3sln/ui/keys: the keyboard registry. Identity (core/keys-identity.js) is pure; this is the
-// dispatcher on top of it: bindings with `when` (a Cell<boolean>, usually built from context flags),
+// dispatcher on top of it: binding records `{id?, keys, run | command, args?, when?}` (many per command;
+// `when` is a Cell<boolean>, usually from context flags; a command record without one uses its command's),
 // sequences, guards (editable, IME, repeat, activatable controls, blocking layers) and the events
 // that nook-style hint UIs listen to. Nothing touches the DOM until the first bind().
 // `install(ui)` returns the keys driver for that document (one per ui).
@@ -41,9 +42,9 @@ export function originOf(e) {
 export function createKeys({window: win = globalThis, layers = null, platform, layout = null, timers = null} = {}) {
   const setT = (fn, ms) => (timers?.setTimeout ?? win.setTimeout.bind(win))(fn, ms), clearT = id => (timers?.clearTimeout ?? win.clearTimeout?.bind(win))?.(id);
   const t = new EventTarget();
-  const binds = new Map(), overrides = new Map();
+  const binds = new Map(), overrides = new Map(), ovOffs = new Map(), table = new Set();
   const cfg = {sequenceTimeout: 1500, reserved: {}};
-  let order = 0, pending = null, depth = 0, timer = 0, wired = false, liveSoon = false, mac = null, blocker = layers;
+  let order = 0, pending = null, depth = 0, timer = 0, wired = false, liveSoon = false, mac = null, blocker = layers, src = null, srcOff = null;
   const cleanups = [];
   const env = {
     get mac() { return mac ??= typeof platform === 'boolean' ? platform : isMac(typeof platform === 'string' ? {platform} : win.navigator); },
@@ -52,15 +53,25 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
   // key names (Shift, Space, then…) in the document's language unless the caller passes its own `t`
   const tw = {t: w => i18n.for(win.document?.documentElement, 'x3ui.keymap')(w)};
   const fmt = (combo, o) => format(combo, env, {...tw, ...o});
-  const fire = (type, detail) => t.dispatchEvent(new CustomEvent(type, {detail}));
+  const fire = (type, detail) => {
+    t.dispatchEvent(new CustomEvent(type, {detail}));
+    if (type === 'change' || type === 'live') for (const fn of [...table]) { try { fn(); } catch (e) { console.error(e); } }
+  };
   // a binding's when-clause cell moved: one `live` per microtask burst
   const onLive = () => { if (!liveSoon) { liveSoon = true; queueMicrotask(() => { liveSoon = false; fire('live'); }); } };
   const drop = b => { b.off?.(); b.off = null; };
-  const whenLabels = b => [...chips(b.when).map(c => c.label), ...(b.whenLabel ? [b.whenLabel] : [])];
   const blocking = () => !!(typeof blocker === 'function' ? blocker() : blocker?.blocking);
 
-  /* ---- bindings ---- */
-  const combosOf = b => overrides.get(b.id) ?? b.keys;
+  /* ---- records ---- */
+  // a command record reads label, group, availability and (unless it has its own) `when` from the command source
+  const info = b => (b.command ? src?.info(b.command, b.args) ?? null : null);
+  const own = b => (overrides.get(b.id)?.when !== undefined ? 'user' : b.when !== undefined ? 'record' : null);
+  const whenOf = b => { const o = overrides.get(b.id)?.when; return o !== undefined ? o : b.when !== undefined ? b.when : info(b)?.when; };
+  const opt = (b, k) => b[k] ?? info(b)?.[k];
+  const pri = b => opt(b, 'priority') ?? 0;
+  const labelOf = (b, i = info(b)) => (i ? (i.arg != null ? `${i.label}: ${i.arg}` : i.label) : b.label);
+  const whenLabels = b => { const wl = own(b) ? b.whenLabel : opt(b, 'whenLabel'); return [...chips(whenOf(b)).map(c => c.label), ...(wl ? [wl] : [])]; };
+  const combosOf = b => overrides.get(b.id)?.keys ?? b.keys;
   function parsed(b) {
     const src = combosOf(b), key = src.join('\0');
     if (b.cache?.key === key && b.cache.mac === env.mac) return b.cache.list;
@@ -72,13 +83,13 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     b.cache = {key, mac: env.mac, list};
     return list;
   }
-  const live = b => holds(b.when) && !(b.enabled && !b.enabled());
-  const rank = (a, b) => compare(a.when, b.when) || b.priority - a.priority || b.order - a.order;
+  const live = b => (!b.command || !!info(b)?.enabled) && holds(whenOf(b)) && !(b.enabled && !b.enabled());
+  const rank = (a, b) => compare(whenOf(a), whenOf(b)) || pri(b) - pri(a) || b.order - a.order;
   const best = list => list.reduce((x, y) => (rank(x.b, y.b) <= 0 ? x : y));
 
   /** problems for `keys` as bound to `id`: invalid | reserved | duplicate | context | prefix. */
   function validate(id, keys, {when} = {}) {
-    const problems = [], res = reservedFor(env, cfg.reserved), self = binds.get(id), w = when ?? self?.when;
+    const problems = [], res = reservedFor(env, cfg.reserved), self = binds.get(id), w = when ?? (self && whenOf(self));
     // same `when` = the same flag terms (or the very same cell); disjoint = one negates a term of the other
     const sig = x => { const ts = terms(x); return ts ? JSON.stringify(ts.sort()) : x; };
     const disjoint = (a, b) => { const A = terms(a), B = terms(b); return !!A && !!B && A.some(x => B.includes(x[0] === '!' ? x.slice(1) : `!${x}`)); };
@@ -91,8 +102,8 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
         if (b.id === id) continue;
         for (const {chords: oc} of parsed(b)) {
           const o = oc.map(c => c.canon).join(' ');
-          if (o === n) (sig(b.when) === sig(w) ? dup : shadow).push(b.id);
-          else if ((o.startsWith(`${n} `) || n.startsWith(`${o} `)) && !disjoint(b.when, w)) pre.push(b.id);
+          if (o === n) (sig(whenOf(b)) === sig(w) ? dup : shadow).push(b.id);
+          else if ((o.startsWith(`${n} `) || n.startsWith(`${o} `)) && !disjoint(whenOf(b), w)) pre.push(b.id);
         }
       }
       if (dup.length) problems.push({combo, reason: 'duplicate', with: dup});
@@ -109,11 +120,12 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     const activates = plain && origin?.closest?.(ACTIVATES) && (e.key === ' ' || e.key === 'Enter');
     const arrows = plain && origin?.closest?.(ARROWS) && /^Arrow|^Home$|^End$/.test(e.key);
     const blocked = blocking();
-    return [...binds.values()].filter(b => live(b) && !(inField && !b.allowInEditable) && !(blocked && !b.inLayer)
-      && !(e.repeat && !b.repeat) && !((activates || arrows) && !b.overrideControls));
+    return [...binds.values()].filter(b => live(b) && !(inField && !opt(b, 'allowInEditable')) && !(blocked && !inLayer(b))
+      && !(e.repeat && !opt(b, 'repeat')) && !((activates || arrows) && !opt(b, 'overrideControls')));
   }
   const prefixOf = list => list[0].chords.slice(0, depth).map(c => c.canon).join(' ');
-  const describe = (c, from) => ({id: c.b.id, label: c.b.label, keys: fmt(c.combo), next: c.combo.trim().split(/\s+/).slice(from).join(' ')});
+  const inLayer = b => b.inLayer ?? !!b.command; // a command's own availability knows its layer
+  const describe = (c, from) => ({id: c.b.id, command: c.b.command ?? null, label: labelOf(c.b), keys: fmt(c.combo), next: c.combo.trim().split(/\s+/).slice(from).join(' ')});
 
   function arm(list) {
     clearT(timer);
@@ -127,7 +139,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
   }
   function run(c, e) {
     e.preventDefault(); reset();
-    try { c.b.run(e); } finally { fire('run', {id: c.b.id}); }
+    try { c.b.command ? src?.run(c.b.command, c.b.args, e) : c.b.run(e); } finally { fire('run', {id: c.b.id}); }
   }
 
   /** The keydown handler. Attached to the document on the first bind(); call it yourself to feed other event sources. */
@@ -180,25 +192,32 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     const v = parsed(b).filter(p => p.chords.length === 1).map(p => aria(p.combo, env));
     v.length ? b.target.setAttribute('aria-keyshortcuts', v.join(' ')) : b.target.removeAttribute('aria-keyshortcuts');
   };
-  const entry = b => ({
-    id: b.id, label: b.label, group: b.group, priority: b.priority, keys: [...combosOf(b)],
-    display: combosOf(b).map(c => { try { return fmt(c); } catch { return c; } }),
-    when: b.when, whenLabels: whenLabels(b), live: live(b),
-  });
+  const entry = b => {
+    const i = info(b);
+    return {
+      id: b.id, command: b.command ?? null, args: b.args, arg: i?.arg ?? null, label: labelOf(b, i), group: b.group ?? i?.group ?? 'General',
+      priority: pri(b), keys: [...combosOf(b)], display: combosOf(b).map(c => { try { return fmt(c); } catch { return c; } }),
+      when: whenOf(b), base: b.when !== undefined ? b.when : i?.when, own: own(b), whenLabels: whenLabels(b), live: live(b),
+      user: !!b.user, custom: !!b.user || overrides.has(b.id),
+    };
+  };
+  const plain = (b, name) => (b.command ?? b.id) === name && b.args === undefined;
 
   return Object.defineProperties(t, {
     isMac: {get: () => env.mac},
     /**
-     * bind({id, keys, run, label?, group?, when?, whenLabel?, enabled?, priority?, target?, allowInEditable?, inLayer?,
-     * repeat?, overrideControls?}) -> unbind. Rebinding an id replaces it. `when` is a Cell<boolean>
-     * (context flags and `all`/`any`/`not` from @3sln/ui/context, or any app cell; `whenLabel` names an app cell's chip).
+     * bind(record) -> unbind. A record is {id?, keys, run | command, args?, when?, whenLabel?, label?, group?, enabled?,
+     * priority?, target?, allowInEditable?, inLayer?, repeat?, overrideControls?, user?}. Rebinding an id replaces it.
+     * `when` is a Cell<boolean> (context flags and `all`/`any`/`not` from @3sln/ui/context, or any app cell;
+     * `whenLabel` names an app cell's chip). A `command` record runs that command with `args` through the command
+     * source (the commands driver) and reads its label, group, availability and, without its own, its `when`.
      */
     bind: {value(def) {
-      if (DEV && (!def?.id || typeof def.run !== 'function')) throw new TypeError('keys.bind needs {id, run}');
+      if (DEV && typeof def?.run !== 'function' && !def?.command) throw new TypeError('keys.bind needs {run} or {command}');
       if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`keys.bind("${def.id}"): \`when\` takes a Cell<boolean> (ctx.cell('x'), all/any/not from @3sln/ui/context)`);
-      const b = {repeat: false, group: 'General', priority: 0, ...def, keys: [].concat(def.keys ?? []), order: ++order};
+      const b = {...def, id: def.id ?? `${def.command ?? ''}#${order + 1}`, keys: [].concat(def.keys ?? []), order: ++order};
       if (DEV) {
-        const bad = validate(b.id, b.keys, {when: b.when}).problems.filter(p => !['duplicate', 'context'].includes(p.reason));
+        const bad = validate(b.id, b.keys, {when: whenOf(b)}).problems.filter(p => !['duplicate', 'context'].includes(p.reason));
         if (bad.length) console.warn(`keys.bind("${b.id}"):`, bad.map(p => `${p.combo} ${p.reason}${p.note ? ` (${p.note})` : ''}${p.with.length ? ` with ${p.with.join(',')}` : ''}`).join('; '));
       }
       const was = binds.get(b.id);
@@ -208,12 +227,34 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
       fire('change');
       return () => { if (binds.get(b.id) === b) { drop(b); binds.delete(b.id); b.target?.removeAttribute('aria-keyshortcuts'); reset(); fire('change'); } };
     }},
-    /** User overrides, in memory (persist them yourself). `null` clears. */
-    remap: {value(id, keys) {
-      keys == null ? overrides.delete(id) : overrides.set(id, [].concat(keys));
+    /**
+     * A user override of record `id`, in memory (the keymap persists them): keys (string or array), or
+     * `{keys?, when?}` (`when` a Cell<boolean>; leave a field out to keep the record's own). `null` clears.
+     */
+    remap: {value(id, v) {
+      ovOffs.get(id)?.(); ovOffs.delete(id);
+      if (v == null) overrides.delete(id);
+      else {
+        const p = typeof v === 'string' || Array.isArray(v) ? {keys: v} : {...v};
+        if (p.keys != null) p.keys = [].concat(p.keys); else delete p.keys;
+        if (isCell(p.when)) ovOffs.set(id, p.when.onDirty(onLive));
+        overrides.set(id, p);
+      }
       const b = binds.get(id); if (b) syncAria(b);
       reset(); fire('change');
     }},
+    /**
+     * The command source `command` records run through: {info(name, args) -> {label, arg, group, when, whenLabel,
+     * enabled, priority, repeat, allowInEditable, overrideControls} | null, run(name, args, event), subscribe(fn) -> off}.
+     * The commands driver provides itself. Returns a function that removes it.
+     */
+    provide: {value(p) {
+      srcOff?.(); src = p; srcOff = p.subscribe?.(onLive);
+      fire('change');
+      return () => { if (src === p) { srcOff?.(); src = srcOff = null; fire('change'); } };
+    }},
+    /** The binding table (`list()`) as a Cell: dirty when a record, a remap, a `when` or a command's state moves. */
+    bindings: {value: {onDirty: fn => { table.add(fn); return () => table.delete(fn); }, getValue: () => t.list(), hasValue: () => true}},
     validate: {value: validate},
     /** Resolves once the reserved-chord tables `validate` checks against are loaded (the default build loads them on demand). */
     loadReserved: {value: loadReserved},
@@ -232,16 +273,20 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     /** Ends a pending sequence. No key event is synthesised. */
     cancel: {value: () => reset()},
     pending: {get: () => !!pending},
-    list: {value: () => [...binds.values()].map(entry)},
-    /** The effective combos of a binding (remaps applied), without evaluating any `when`. */
-    keysOf: {value: id => { const b = binds.get(id); return b ? [...combosOf(b)] : [...(overrides.get(id) ?? [])]; }},
+    /** Every record as an entry; `{command}` keeps that command's. */
+    list: {value: ({command} = {}) => [...binds.values()].filter(b => command == null || b.command === command).map(entry)},
+    /**
+     * The effective combos (remaps applied) that run command or record `name` as it is (records with `args` left
+     * out), without evaluating any `when`.
+     */
+    keysOf: {value: name => { const bs = [...binds.values()].filter(b => plain(b, name)); return bs.length ? bs.flatMap(combosOf) : [...(overrides.get(name)?.keys ?? [])]; }},
     /** candidates({mods:['Alt'] | prefix:'g', inField}) -> the live winner per key that could follow the partial input. */
     candidates: {value({mods, prefix, inField = false} = {}) {
       const want = mods ? new Set([...mods].map(m => (m === 'Mod' ? (env.mac ? 'Meta' : 'Ctrl') : ({Control: 'Ctrl', Option: 'Alt', Cmd: 'Meta'})[m] ?? m))) : null;
       const pre = prefix != null ? normalize(prefix, env) : null, n = pre?.split(' ').length, blocked = blocking();
       const byKey = new Map();
       for (const b of binds.values()) {
-        if (!live(b) || (inField && !b.allowInEditable) || (blocked && !b.inLayer)) continue;
+        if (!live(b) || (inField && !opt(b, 'allowInEditable')) || (blocked && !inLayer(b))) continue;
         for (const {combo, chords} of parsed(b)) {
           let item;
           if (pre != null) {
@@ -270,7 +315,10 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     reserved: {get: () => reservedFor(env, cfg.reserved)},
     mods: {value: MODS},
     /** Remove every listener and binding. */
-    dispose: {value() { reset(); cleanups.splice(0).forEach(f => f()); binds.forEach(drop); binds.clear(); overrides.clear(); wired = false; }, writable: true}, // writable: the driver seam wraps it
+    dispose: {value() {
+      reset(); cleanups.splice(0).forEach(f => f()); binds.forEach(drop); binds.clear(); overrides.clear();
+      ovOffs.forEach(f => f()); ovOffs.clear(); srcOff?.(); src = null; wired = false;
+    }, writable: true}, // writable: the driver seam wraps it
   });
 }
 

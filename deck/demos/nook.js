@@ -12,7 +12,7 @@ import * as km from '@3sln/ui/keymap';
 export default driver => {
   driver.panel('Reading app', (container, signal) => {
     const ui = adopt(container), {commands, keys} = spine(ui);
-    const n = nook.install(ui, {commands, toast: toast.install(ui), keymap: km.install(ui, {keys})});
+    const n = nook.install(ui, {commands, toast: toast.install(ui), keymap: km.install(ui, {commands})});
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Type in the search field, then press <b>Use the nook</b>: it takes the place of More in the tab bar, and the field keeps its text.',

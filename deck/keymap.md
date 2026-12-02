@@ -1,15 +1,15 @@
 ---
 title: Keymap
-summary: "Let users see, change and keep keyboard shortcuts: hold-a-modifier hints, sequence hints, and a shortcut editor that saves remaps."
+summary: "Let users see, change, add and keep keyboard shortcuts: hold-a-modifier hints, sequence hints, and a shortcut editor that saves their changes per app."
 tags: [composition, keys]
 slug: keymap
 ---
 
 # Keymap
 
-`@3sln/ui/keymap` lets users see, change and keep the shortcuts registered with the [keys driver](./?c=%2Fkeys.md). Holding a modifier or starting a sequence shows what can follow; the editor lets users record new shortcuts; remaps are saved to `localStorage`.
+`@3sln/ui/keymap` lets users see, change and keep their keyboard shortcuts. Holding a modifier or starting a sequence shows what can follow; the editor lists every command, lets users change, remove and add shortcuts (with a value for a choice or a range, and a condition for when it works); changes are saved to `localStorage` for the app.
 
-`install(ui, {keys})` takes the keys driver, returns the keymap driver and defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document. Nothing listens to the page until a hints element is added (or `start()` is called).
+`install(ui, {commands})` takes the [commands](./?c=%2Fcommands.md) driver (and uses its keys and context drivers), returns the keymap driver and defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document. Nothing listens to the page until a hints element is added (or `start()` is called).
 
 <deck-demo id="x3ui-keymap" src="/demos/keymap.js"></deck-demo>
 
@@ -17,46 +17,61 @@ slug: keymap
 import {install} from '@3sln/ui';
 import * as context from '@3sln/ui/context';
 import * as keys from '@3sln/ui/keys';
+import * as commands from '@3sln/ui/commands';
 import * as km from '@3sln/ui/keymap';
 
 const ui = install(document, {app: 'studio'});
-const kb = keys.install(ui);
-const keymap = km.install(ui, {keys: kb});
-keymap.load();                  // apply this user's remaps for the app "studio"
+const cmd = commands.install(ui, {keys: keys.install(ui), context: context.install(ui)});
+const keymap = km.install(ui, {commands: cmd});
+keymap.load();                  // apply this user's changes for the app "studio"
 document.body.append(document.createElement('x3ui-key-hints'));   // hold Alt, press g...
 settings.append(document.createElement('x3ui-keymap-editor'));    // a list the user can change
 ```
 
 ## The keymap driver
 
-`install(ui, {keys, storage, tabDigits})`: `keys` is the keys driver it works on (required, and `keymap.keys`); `storage` replaces `localStorage` (`null` keeps remaps for this session only); `tabDigits` says whether the browser takes Alt+digit (default: Linux and ChromeOS).
+`install(ui, {commands, storage, tabDigits})`: `commands` is the commands driver (`keymap.commands`; its `keys` and `context` are `keymap.keys` and `keymap.context`). Without commands, pass `{keys, context?}`: the editor then lists the keys driver's records only. `storage` replaces `localStorage` (`null` keeps changes for this session only); `tabDigits` says whether the browser takes Alt+digit (default: Linux and ChromeOS).
+
+The user's changes are a **layer** over the app's [binding records](./?c=%2Fkeys.md): new keys or a new condition for an app record (removing one is new keys `[]`), and records the user created.
 
 | Call | What it does |
 |---|---|
-| `load(app?)` | Reads saved remaps, applies them and returns `{applied, dropped}`. `app` defaults to the id given to `install(document, {app})` (see [install](./?c=%2Finstall.md)). Call once at start-up, before or after commands are registered |
-| `remap(id, keys)` | Sets a command's keys (string or array; `[]` unassigns) and saves. `null` restores the default |
-| `reset(id?)` | Restores defaults for one command, or all |
-| `overrides()` | A copy of the saved remaps, `{id: [combos]}` |
-| `validate(id, keys)` | the keys driver's `validate` plus the editor's refusals (below) |
+| `load(app?)` | Reads the saved layer, applies it and returns `{applied, dropped}`. `app` defaults to the id given to `install(document, {app})` (see [install](./?c=%2Finstall.md)). Call once at start-up, before or after commands are registered |
+| `add({command, keys, args?, when?})` | A new shortcut for a command (any command, including one with no shortcut of its own). Returns its id. Without `when` it works wherever the command does |
+| `change(id, {keys?, when?, args?})` | New keys, condition or (for a user's record) value for a record. `when: undefined` goes back to the app's condition |
+| `remove(id)` | A user's record goes; an app record loses its keys until reset |
+| `remap(id, keys)` | `change(id, {keys})`; `null` resets |
+| `reset(id?)` | One record back to the app's (a user's record is removed), or everything |
+| `user()` | A copy of the saved layer (below) |
+| `edit(command?)` | Opens the editor in a dialog, at `command` (its Add button focused). Resolves when it closes |
+| `validate(id, keys, {when}?)` | the keys driver's `validate` plus the editor's refusals (below) |
 | `reserve(chord, reason)` | Makes the editor refuse a chord, showing your reason. Returns an undo function |
 | `configure({holdHints, holdMod, holdDelay, seqDelay, holdUnderModal})` | Settings (below). Returns the current values |
 | `start()` | Starts hold and sequence hints without an element. Counted; returns a stop function |
 | `pause()` | Suspends hints while something else owns the keyboard. Returns a release function |
 | `css.hints`, `css.editor` | The elements' stylesheets (they adopt them themselves) |
-| `dispose()` | Stops listening |
+| `dispose()` | Stops listening and removes the user's records from the keys driver |
+
+A condition (`when`) the user picks is data: a flag id, `{not}`, `{all: […]}` or `{any: […]}` over the context's flags (`toData()` in [context](./?c=%2Fcontext.md)). `change` and `add` take that data or a cell built from flags with `all`/`any`/`not`; an app cell cannot be saved.
 
 `holdUnderModal(topModal) → boolean` lets hold hints show under a modal that has its own shortcuts (the nook uses this).
 
-Events on the driver: `change` (remaps changed, in this tab or another), `hold` (`{fam, candidates}` or `null`) and `sequence` (`{prefix, candidates}`, `{deadEnd, prefix}` or `null`). Listen to these to build your own hint display.
+Events on the driver: `change` (the layer changed, in this tab or another), `hold` (`{fam, candidates}` or `null`) and `sequence` (`{prefix, candidates}`, `{deadEnd, prefix}` or `null`). Listen to these to build your own hint display.
 
-### Saved remaps
+### Saved changes
 
-Remaps are stored under `x3ui:v1:app:<app>:keys` as `{"v":1,"keys":{"<command id>":["Mod+K"]}}`.
+The layer is stored under `x3ui:v1:app:<app>:keys`:
 
-- Until you call `load()`, remaps are kept in memory only.
-- Reading never throws: blocked storage or bad data means "no remaps". If saving fails (quota, private mode), the remap still holds for the session.
-- A remap for a command that isn't registered yet is kept and applies when the command appears.
-- A saved combo that no longer parses, or is now reserved, is skipped and listed in `load()`'s `dropped`.
+```json
+{"v": 1,
+ "change": {"note.bold": {"keys": ["Alt+B"]}, "player.toggle": {"when": {"all": ["player.focused"]}}},
+ "add": [{"id": "user:lq3x1", "command": "player.seek", "keys": ["l"], "args": {"by": 10}}]}
+```
+
+- Until you call `load()`, changes are kept in memory only.
+- Reading never throws: blocked storage or bad data means "no changes". If saving fails (quota, private mode), the change still holds for the session.
+- A change for a record that isn't registered yet is kept and applies when it appears.
+- A saved combo that no longer parses, or is now reserved, is skipped and listed in `load()`'s `dropped`; so is a saved condition when the keymap has no context driver.
 - Changes from another tab apply live.
 
 ## Hold-a-modifier hints
@@ -91,16 +106,20 @@ It sits at the bottom inline-end corner of the visible viewport, so it stays in 
 
 ## `<x3ui-keymap-editor>`
 
-Lists every binding from the keys driver's `list()`, grouped, with its keys and **context chips**. Chips of a currently live binding are highlighted and update as context changes, without moving focus. A filter box matches label, group and chip text. Set `editor.filter = entry => boolean` to hide bindings (for example the nook's quick slots).
+Lists every listed command (`listed !== false`), and any other command or binding record that has a shortcut, grouped, with its shortcuts and **context chips**. Chips of a live binding are highlighted and update as context changes, without moving focus. A filter box matches label, group and chip text. Set `editor.filter = row => boolean` to hide rows (`row` is `{id, command, label, group, keys}`; the nook hides its empty quick slots). `editor.reveal(command)` scrolls to a command and focuses its Add button; a `command` attribute does that on connect.
 
-### Recording
+Each row shows its shortcuts as buttons, and a quiet **Add shortcut** slot when it has none (a quiet **+** otherwise, shown on hover or focus with a mouse). A row can hold several shortcuts. A shortcut that runs the command with a value shows it ("L **+10**"); one with its own condition shows that condition's chips.
 
-Each row has a **Record** button, shown on hover or focus with a mouse and always on touch. Press it, then the new shortcut:
+### Changing and adding
+
+Press **Add shortcut** (or **+**) and then the new keys to add one. Press a shortcut to open its panel: **Change keys**, **Remove**, its value, and **Advanced**.
 
 - A chord with Ctrl, Alt or Cmd is taken at once. A plain key waits about a second for a second key, so `g h` is two presses and `?` is one.
 - What you record fires on the same keypress on any layout (AZERTY, QWERTZ, Dvorak, Mac Option).
-- Escape cancels; Backspace unassigns. Clicking away, leaving the window or removing the editor also cancels. While recording, no command runs, no hint shows, and the final key-up is swallowed so it can't activate anything.
-- A new shortcut **replaces** the command's keys and saves immediately. **Reset** (per row) and **Reset all** restore defaults.
+- Escape cancels; Backspace removes the shortcut being changed. Clicking away, leaving the window or removing the editor also cancels. While recording, no command runs, no hint shows, and the final key-up is swallowed so it can't activate anything.
+- Changes save immediately. **Reset** (per row) and **Reset all** restore the app's shortcuts and remove the user's own.
+- A new shortcut for a **choice** asks which option it picks ("Sort by: Date"); for a **range**, how much it changes the value by ("Text size: +1", default the command's `step`). Then **Save**.
+- **Advanced: when it works**, behind a disclosure: **Default** (the command's own condition), **Everywhere**, or **Only when…** all (or any) of the app's labelled context flags you pick are on or off. The flags are the context's `flags()`: those defined with a label. When the app's own condition is an app cell rather than flags, the panel says "Set by the app" and offers no choice.
 
 ### Refused shortcuts
 
@@ -116,17 +135,19 @@ The reason is shown in the row and announced:
 
 ### Clashes
 
-If another command already uses the key in the same context, the row offers:
+If another shortcut already uses the key in the same context, the row offers:
 
-- **Use here**: the other command loses the key;
-- **Swap**: the other command takes this command's keys (offered only when exactly one command clashes and it can take those keys);
+- **Use here**: the other shortcut loses the key;
+- **Swap**: when changing a shortcut, the other one takes this shortcut's old key (offered only when exactly one clashes and it can take that key);
 - **Cancel**.
 
 The same key in a different context is not a clash. It applies, and a note names the other commands using it; the most specific context wins.
 
 ### Keyboard
 
-Focus returns to the row's Record button after every outcome.
+Tab reaches each shortcut, then the row's Add button. Enter on a shortcut opens its panel with **Change keys** focused; Escape closes the panel. Focus returns to the button that started each recording.
+
+On phones and tablets without a keyboard there is nothing to record; the editor is for keyboards.
 
 ## Text
 

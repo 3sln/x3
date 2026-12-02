@@ -42,6 +42,20 @@ const off = kb.bind({
 
 `Mod` is Cmd on Mac and Ctrl elsewhere. Other options: `enabled()` (return false to skip), and `allowInEditable`, `inLayer`, `repeat`, `overrideControls`, which lift the guards listed under "When a key does not fire". Binding an id again replaces it; the returned function removes only its own binding.
 
+## Binding records
+
+Each `bind()` adds one **record**: `{id?, keys, run | command, args?, when?, whenLabel?}`. A command can have many records, each with its own keys, `when` and `args`:
+
+```js
+kb.bind({command: 'player.seek', keys: 'l', args: {by: 10}});
+kb.bind({command: 'player.seek', keys: 'j', args: {by: -10}});
+kb.bind({command: 'player.toggle', keys: 'k', when: null});   // anywhere, even where the command's own `when` does not hold
+```
+
+A record with `command` runs that command through the [commands driver](./?c=%2Fcommands.md) with `args` as its value, and takes its label, group and availability from the command. Without its own `when` it follows the command's; `when: null` means "always". `args` is a choice's option value, a range's value, or `{by: n}` to step a range from its current value. Records list as "Seek: +10".
+
+A command's own `keys` become its **default records**: its plain keys are one record whose id is the command's name, and each `{keys, args?, when?}` entry is a record of its own (`player.seek#1`, …). The [keymap](./?c=%2Fkeymap.md) saves the user's changes to these records and the records users create.
+
 ## Which key a press is
 
 Matching, recording (`identify`) and display (`format`) share one rule, so a recorded shortcut fires on the same press and displays the same way. The first that applies:
@@ -94,9 +108,11 @@ kb.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
 | `loadReserved()` | resolves once the browser/OS reserved-key table is loaded. The development build includes it; the default build loads it on demand, so `await kb.loadReserved()` before `validate()` or `reserved` problems are never reported |
 | `configure({sequenceTimeout, layers, reserved})` | settings; `reserved` adds `{combo: reason}` entries |
 | `candidates({mods, prefix, inField})` | the winning binding per key that could follow the held modifiers or sequence prefix, for hold-to-reveal and sequence hints |
-| `keysOf(id)` | the binding's effective keys (remaps applied), ignoring `when` |
-| `list()` | `[{id, label, group, priority, keys, display, when, whenLabels, live}]` for help sheets |
-| `remap(id, keys)` | a user override, in memory only (`null` clears); save it yourself |
+| `keysOf(name)` | the effective keys (remaps applied) of the records that run command or record `name` as it is (records with `args` left out), ignoring `when` |
+| `list({command}?)` | every record, or one command's: `[{id, command, args, arg, label, group, priority, keys, display, when, own, whenLabels, live, user, custom}]`. `own` is `'record'` or `'user'` when the record has its own condition |
+| `bindings` | `list()` as a Cell: dirty when a record, a remap, a `when` or a command's state changes |
+| `remap(id, keys \| {keys?, when?})` | a user override of a record, in memory only (`null` clears); the keymap saves them |
+| `provide(source)` | the command source `command` records use; the commands driver provides itself |
 | `cancel()`, `pending` | end a waiting sequence; whether one is waiting |
 | `formatAria(value)` | an `aria-keyshortcuts` value as display text (`Control+K` is `⌃K` on Mac) |
 | `handle(event)` | the keydown handler, for another document or event source |

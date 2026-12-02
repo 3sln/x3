@@ -5,18 +5,20 @@ import * as km from '@3sln/ui/keymap';
 import {cell} from '@3sln/ui/cell';
 
 // A voice recorder with its "Keyboard shortcuts" settings. The app registers commands with default
-// keys; the keymap shows them while Alt is held or a sequence is waiting, and the editor lets the user
-// change them. Changes are saved for this app ("deck-keymap-demo"), so they survive a reload.
+// shortcuts (Seek has two: L forward, J back, the same command with different values); Export has none.
+// The keymap shows shortcuts while Alt is held or a sequence waits, and the editor lets the user change,
+// remove and add them. Changes are saved for this app ("deck-keymap-demo"), so they survive a reload.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), {keys, commands, context} = spine(ui), keymap = km.install(ui, {keys});
+    const ui = adopt(container), {keys, commands, context} = spine(ui), keymap = km.install(ui, {commands});
     const {steps, narrate} = explain(container);
     const k = c => `<kbd>${keys.format(c)}</kbd>`;
     const held = fam => (fam === 'Alt' ? (keys.isMac ? '⌥' : 'Alt') : keys.isMac ? '⌘' : 'Ctrl');
     container.append(steps(
-      `Hold <kbd>${held('Alt')}</kbd> for half a second: the shortcuts that work right now appear. Start recording and hold it again: <b>Add marker</b> joins them.`,
-      `Press ${k('g')} and wait: the keys that can follow appear.`,
-      `Under <b>Keyboard shortcuts</b>, press <b>Record</b> on a row, then a new chord. It works at once and is still there after a reload.`,
+      `Press ${k('l')} and ${k('j')}: the playhead jumps 10 s either way. Both are shortcuts of one command, <b>Seek</b>, with a different value.`,
+      `Under <b>Keyboard shortcuts</b>, <b>Export</b> has none: press <b>Add shortcut</b>, then a chord. It works at once and survives a reload.`,
+      `Press a shortcut in the list to change or remove it. Under <b>Advanced</b>, choose when it works (for example only while recording).`,
+      `Hold <kbd>${held('Alt')}</kbd> for half a second: the shortcuts that work right now appear.`,
     ));
     const app = document.createElement('div');
     app.innerHTML = `<style>
@@ -27,7 +29,7 @@ export default driver => {
       <div class="rec">
         <div class="bar">
           <button class="x3-primary" data-command="rec.toggle">Record</button>
-          <button class="x3-secondary" data-command="rec.marker">Add marker</button>
+          <button class="x3-secondary" data-command="rec.export">Export</button>
           <span id="status"></span>
         </div>
         <h4>Keyboard shortcuts</h4>
@@ -36,35 +38,31 @@ export default driver => {
     container.append(app);
     const say = narrate();
     const status = app.querySelector('#status');
-    const recording = cell(false);
-    let markers = 0, page = 'Library';
-    const paint = () => { status.textContent = `${page}${recording.getValue() ? ` · recording · ${markers} marker${markers === 1 ? '' : 's'}` : ''}`; };
+    const recording = cell(false), at = cell(60);
+    const paint = () => { status.textContent = `${recording.getValue() ? 'Recording · ' : ''}at ${at.getValue()} s of 300`; };
 
-    keymap.load('deck-keymap-demo'); // apply this user's saved remaps
+    keymap.load('deck-keymap-demo'); // apply this user's saved changes
     context.define('rec.recording', {label: 'Recording'});
     context.set('rec.recording', recording); // the flag follows the recorder's own cell
-    const go = name => ({name: `rec.go.${name.toLowerCase()}`, label: `Go to ${name}`, group: 'Navigate', keys: [`g ${name[0].toLowerCase()}`],
-      run: () => { page = name; paint(); }});
     const off = commands.register([
       {name: 'rec.toggle', label: 'Record', kind: 'toggle', group: 'Recorder', keys: ['Alt+R'], value: recording,
-        run: on => { markers = 0; recording.setValue(on); paint(); }},
-      {name: 'rec.marker', label: 'Add marker', group: 'Recorder', keys: ['Alt+M'], when: context.cell('rec.recording'), unavailable: 'Start recording first',
-        run: () => { markers++; paint(); }},
-      go('Library'), go('Settings'),
+        run: on => { recording.setValue(on); paint(); }},
+      {name: 'rec.seek', label: 'Seek', kind: 'range', group: 'Recorder', min: 0, max: 300, step: 5, value: at, format: v => `${v} s`,
+        keys: [{keys: 'l', args: {by: 10}}, {keys: 'j', args: {by: -10}}],
+        run: v => { at.setValue(v); paint(); say(`Seek ran with its shortcut's own value: now at ${v} s.`); }},
+      {name: 'rec.export', label: 'Export', group: 'Recorder', run: () => say('Exported. Your shortcut runs the same command as the button.')},
+      {name: 'rec.go.library', label: 'Go to Library', group: 'Navigate', keys: ['g l'], run: () => say('Library.')},
     ]);
     const unbind = commands.bindAll(app);
     const editor = document.createElement('x3ui-keymap-editor');
-    editor.filter = entry => entry.id.startsWith('rec.');
+    editor.filter = row => row.id.startsWith('rec.');
     app.querySelector('.rec').append(editor);
     paint();
 
     keymap.addEventListener('hold', ({detail}) => {
       if (detail) say(`Holding ${held(detail.fam)} lists what it can do right now. Nothing runs until you press a letter; a quick tap shows nothing.`);
     }, {signal});
-    keymap.addEventListener('change', () => say('Saved for this app. The buttons, the hints and the shortcut itself use the new keys straight away.'), {signal});
-    keys.addEventListener('pending', ({detail}) => {
-      if (detail && !detail.deadEnd) say(`${keys.format(detail.prefix)} starts a sequence; the hint waits a moment, so typing it quickly never flashes.`);
-    }, {signal});
+    keymap.addEventListener('change', () => say('Saved for this app. The buttons, the hints and the shortcut itself follow at once.'), {signal});
 
     signal.addEventListener('abort', () => {
       unbind();

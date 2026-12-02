@@ -29,7 +29,7 @@ const cmd = commands.install(ui, {keys: kb, context: ctx});
 | `keys` | default keys, remappable shortcuts, `aria-keyshortcuts` on bound controls | commands have no shortcuts |
 | `context` | surfaces freeze it while open; `<x3ui-command when>` reads its flags | the `when` attribute is ignored |
 
-`commands.install(ui)` returns the same driver for that `ui` on every call and defines `<x3ui-command>`. `cmd.keys` and `cmd.context` are the drivers it was given (or `null`); the [palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the [nook](./?c=%2Fnook.md) take `cmd` and reach keys and context through it. `cmd.dispose()` removes every registration and its key bindings.
+`commands.install(ui)` returns the same driver for that `ui` on every call and defines `<x3ui-command>` and `<x3ui-command-keybinding>`. `cmd.keys` and `cmd.context` are the drivers it was given (or `null`); the [palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the [nook](./?c=%2Fnook.md) take `cmd` and reach keys and context through it. `cmd.dispose()` removes every registration and its key bindings.
 
 <deck-demo id="x3ui-commands" src="/demos/commands.js"></deck-demo>
 
@@ -44,7 +44,7 @@ const off = cmd.register({
   kind: 'toggle',                        // 'do' (default) | 'toggle' | 'choice' | 'range'
   label: ui.i18n.cell(document.documentElement, t => t('Play'), 'app'), // a cell or a constant
   icon: derive([playing], p => (p ? 'pause' : 'play')), description, group, aliases: ['resume'],
-  keys: ['Space', 'k'],                  // default keys; users can remap them in the keys driver
+  keys: ['Space', 'k'],                  // default shortcuts; users can change, remove and add to them
   when: all(ctx.cell('player.visible'), not(ctx.cell('player.seeking'))), // a Cell<boolean>
   disabled: derive([book], b => !b),     // truthy text is the reason
   unavailable: 'Start a book first',     // reason shown while unavailable
@@ -70,6 +70,20 @@ For a label in the user's language, use `ui.i18n.cell(el, t => t('Bold'), scope)
 ### When
 
 `when` is a `Cell<boolean>`. Build it from context flags with `all`, `any` and `not` from `@3sln/ui/context`, so the palette and keymap editor can show its chips and the keys driver can rank it; or pass any app cell, and name it with `whenLabel` (shown as its chip and in the reason).
+
+### Shortcuts
+
+`keys` are the command's default [binding records](./?c=%2Fkeys.md): its plain keys share the command's `when`. An entry `{keys, args?, when?}` is a record of its own, so one command can have several shortcuts that do different things:
+
+```js
+cmd.register({
+  name: 'player.seek', label: 'Seek', kind: 'range', min: 0, max: duration, value: position,
+  keys: [{keys: 'l', args: {by: 10}}, {keys: 'j', args: {by: -10}}],  // "Seek: +10", "Seek: −10"
+  run: v => position.setValue(v),
+});
+```
+
+`args` is what the shortcut runs with: a choice's option value, a range value, or `{by: n}` to step a range from its current value (clamped). A record's own `when` replaces the command's for that shortcut (`when: null`: anywhere). Users change these and add their own in the [keymap editor](./?c=%2Fkeymap.md).
 
 ### Other options
 
@@ -99,7 +113,7 @@ A palette, search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a sur
 `cmd.invoke(name, payload, {source})` runs a command and resolves `{ok, value, result}` or `{ok: false, why}`.
 
 - A toggle with no payload flips.
-- A range payload is clamped to `min`/`max`.
+- A range payload is clamped to `min`/`max`; `{by: n}` steps from the current value.
 - A choice payload is matched to its option by string.
 - An unavailable command does not run; a `refused` event carries the reason.
 
@@ -144,6 +158,30 @@ document.addEventListener('x3ui-invoke', e => {
 ```
 
 Native `commandfor` invokers are not supported.
+
+## `<x3ui-command-keybinding>`
+
+Shows a command's shortcut in text: in prose, menus, empty states and onboarding.
+
+```html
+<p>Press <x3ui-command-keybinding command="search.open"></x3ui-command-keybinding> to search.</p>
+```
+
+<deck-demo id="x3ui-command-keybinding" src="/demos/keybinding.js"></deck-demo>
+
+It reads `⌘K` on Mac and `Ctrl+K` elsewhere, a sequence reads `G then H`, and key names follow the element's language. It follows the user's changes (a changed, added or removed shortcut) as they happen. Each chord is a `<kbd part="key">`, so style it with `x3ui-command-keybinding::part(key)`. Screen readers read its text.
+
+| Attribute | Default | Meaning |
+|---|---|---|
+| `command` | | the command's name |
+| `show` | `first` | `first`: the first shortcut; `all`: every shortcut; `live`: those whose `when` holds right now |
+| `separator` | " or " | between shortcuts with `show="all"` or `live` |
+
+Only shortcuts that run the command as it is are shown (records with `args` are left out). With none, it renders nothing and matches `:state(unbound)`, so you can hide the sentence around it:
+
+```css
+.tip:has(x3ui-command-keybinding:state(unbound)) { display: none; }
+```
 
 ## Buttons: `bind` and `bindAll`
 

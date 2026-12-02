@@ -17,6 +17,7 @@ function make(extra = {}) {
     bind(def) { bound.set(def.id, def); return () => { if (bound.get(def.id) === def) bound.delete(def.id); }; },
     keysOf: id => bound.get(id)?.keys ?? [],
     format: k => k,
+    provide(p) { this.src = p; return () => {}; }, // the command source records read labels and availability from
   });
   const c = createCommands({context, keys, i18n: null, ...extra});
   return {c, context, keys, bound};
@@ -337,17 +338,17 @@ test('a command registered for a layer is unavailable (with a reason) while that
     all: {get: () => (open ? [{el: dialog, container: dialog, modal: true}] : [])},
     isSurface: {value: () => false},
   });
-  const {c, bound} = make({layers});
+  const {c, keys} = make({layers});
   c.register({name: 'app'});
   c.register({name: 'mine', keys: ['Mod+S']}, {layer: dialog});
   assert.equal(c.get('mine').enabled, false);
   assert.equal(c.get('mine').unavailable, 'its dialog is closed');
   assert.equal(c.get('mine').suspended, true);
   assert.deepEqual(c.list().map(s => s.name), ['app'], 'the palette and search do not list it');
-  assert.equal(bound.get('mine').enabled(), false, 'its keys do not run');
+  assert.equal(keys.src.info('mine').enabled, false, 'its keys do not run');
   open = true;
   assert.equal(c.get('mine').enabled, true);
-  assert.equal(bound.get('mine').enabled(), true);
+  assert.equal(keys.src.info('mine').enabled, true);
   assert.deepEqual(c.list().map(s => s.name), ['mine']);
 });
 

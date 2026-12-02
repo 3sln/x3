@@ -2047,6 +2047,107 @@ core patches.
     the verbs' state is the transport's; ngin/dodo players plug in directly. **Alternatives:** keep `state()` and wrap
     it in one cell (coarse, every tick repaints every verb).
 
+- [x] **P5.9 — Binding records + user-created bindings.** Maintainer (2026-12-02, `.claude/coord/bindings-seed.md`):
+  keybindings are VS Code-style records, many per command; the user's layer adds, changes and removes them per app;
+  `<x3ui-command-keybinding>` shows a command's shortcut in text. Commit: see branch.
+  - **Keys (records):** `bind({id?, keys, run | command, args?, when?, whenLabel?, user?, …})`. A `command` record runs
+    through the command source (`keys.provide({info(name, args), run(name, args, event), subscribe(fn)})`; the commands
+    driver provides itself) and reads label ("Seek: +10"), group, availability, priority, repeat/allowInEditable/
+    overrideControls and, without its own, its `when` from the command (inherited dynamically: a command re-registered
+    with another `when` moves its records too). `when: null` = always. `remap(id, keys | {keys?, when?})` overrides a
+    record's keys and/or condition (in memory). `list({command}?)` entries gain `command, args, arg, base, own
+    ('record'|'user'|null), user, custom`; `keysOf(name)` = the records that run command/record `name` as it is
+    (records with `args` left out); `bindings` = `list()` as a Cell, dirtied by `change` and `live` (and command
+    state through the source). Hold-Alt candidates, sequences, validate (duplicate/context/prefix) and ranking all work
+    per record (`with` names record ids). Id defaults to `<command>#<n>` (not stable: only the user layer needs ids).
+  - **Commands:** a command's plain `keys` are one default record with id = the command name (so `remap(name)` and every
+    existing `keysOf(name)` keep working); each `{keys, args?, when?, id?}` entry of `keys` is its own record
+    (`name#i`). `invoke(name, {by: n})` steps a range from its current value (clamped). From a key, invoke checks
+    availability without the command's `when` (the record's own `when` already held). `<x3ui-command-keybinding
+    command show="first|all|live" separator>` is defined by `commands.install`: one `<kbd part="key">` per chord,
+    `G then H`, `or` between shortcuts, localised via `x3ui.keymap`, follows `keys.bindings` and i18n refresh,
+    `:state(unbound)` (ElementInternals custom state) and empty when unbound, readable text (not aria-hidden);
+    repaints only when its text changes (a ticking command would otherwise rebuild it).
+  - **Context:** `toData(when, ctx?)` (flag id, `{not}`, `{all}`, `{any}`; null for an app cell or another context's
+    flag), `ctx.fromData(d)` (null for anything else) and `ctx.flags()` (defined, labelled flags).
+  - **Keymap (user layer):** `install(ui, {commands})` (keys/context from it) or `{keys, context?}`. Stored at
+    `x3ui:v1:app:<id>:keys` as `{v:1, change: {id: {keys?, when?}}, add: [{id: 'user:…', command, keys, args?, when?}]}`
+    (replaces the remap format, no migration). API: `add`, `change(id, {keys?, when?, args?})`, `remove`, `remap`
+    (sugar), `reset(id?)`, `user()`, `edit(command?)` (editor in a dialog, Add focused), `load` reports
+    `dropped` combos and conditions it cannot rebuild (no context). `overrides()`, `parseOverrides`,
+    `stringifyOverrides` are gone (`parseLayer`, `stringifyLayer`). Parsing: a change whose every combo is now refused
+    is dropped (not turned into a removal); a user record with no command or no keys left is dropped.
+  - **Editor:** rows per command (listed, or with keys or a user change) plus per record of no command; several
+    shortcut buttons per row; unbound rows show an "Add shortcut" slot; bound rows a quiet `+` (hover/focus on fine
+    pointers, always on touch); `button{border:0}` in the editor sheet (the old Record button had the UA's 2px
+    border: the phone weakness). A shortcut opens a panel: Change keys (focused), Remove, value (choice select /
+    range "Change by", default `step`), `<details>` "Advanced: when it works" (Default / Everywhere / Only when… all|any
+    of `ctx.flags()` each on/off; "Set by the app" when the base condition is an app cell). A new shortcut for a
+    choice/range opens a draft (value, Advanced, Save/Cancel); for anything else it saves at once. Dup → Use here /
+    Swap (only when changing) / Cancel, per record. `reveal(command)` and a `command` attribute.
+  - **Palette:** `keymap` option; an aria-hidden keyboard button on the highlighted/hovered row (hidden on touch-only)
+    and Alt+Enter (captured at the pick's shadow root, before the field's Enter) close the palette and call
+    `keymap.edit(name)`; the field gets an `aria-description` naming Alt+Enter. Built on pick's `onPaint` hook: pick
+    unchanged.
+  - Tests: node+bun `bindings.test.mjs` (records, inheritance, args, user layer, conditions as data, reload, context
+    data round trip, per-record conflicts), keymap/commands node tests moved to the layer format; DOM: editor tests
+    rewritten for records (panel, Add, Remove, Swap, keyboard flow with real keys) plus a commands-backed suite
+    (unbound Add slot, quiet Add, choice and range drafts with a +/- seek pair, Advanced condition, "Set by the app",
+    reveal), `keybinding.test.js` (element: platform text, all/separator, sequences, reactive add/change/remove,
+    `:state(unbound)`, `show="live"`, Spanish; palette Add shortcut by click and Alt+Enter, then recording).
+  - Cards/demos: keys (records), commands (shortcuts with args, the element), context (toData/fromData/flags), keymap
+    (layer, API, editor), palette (Add shortcut). Keymap demo: a recorder whose Seek has L/J (+10/−10 via args) and
+    whose Export has no shortcut (Add it), Advanced conditions; new `keybinding` demo (prose empty state whose
+    shortcuts follow a remap and whose tip hides when unbound); palette demo passes a keymap. Nook demos install the
+    keymap with `{commands}`.
+  - Budgets (justify): context 2.7 → 3 (2.92: data conditions), keys 4.5 → 5 (4.96: records, command source, bindings
+    cell), commands 5.3 → 6.1 (6.02: default records, source, `{by}`, the element ~0.5), palette 2 → 2.5 (2.42: row
+    action), keymap 8.7 → 12.4 (12.28: user layer + editor panel/values/conditions/Add + `edit()`; the editor is
+    ~2× its old size). Core untouched (25.71).
+  - **Decision (D-pending, big): binding records.** A key binding is a record `{id?, keys, run | command, args?,
+    when?}` owned by the keys driver, many per command; a command's `keys` are its default records (plain keys: one
+    record whose id is the command name; `{keys, args, when}` entries: one each); a record without `when` follows its
+    command's; the user's layer (keymap) is `{change: {recordId: {keys?, when?}}, add: [records]}` saved per app, with
+    conditions as flag data. **Why:** maintainer brief (VS Code-style records, user-created bindings, args for
+    choices/ranges); keeping the plain keys as one record named after the command keeps `remap(name)`, `keysOf(name)`,
+    nook's quick slots and every current caller working while records with args/when are added beside it; conditions
+    as data are the only serialisable form (D156). **Alternatives:** one record per combo with ids like
+    `name@Mod+K` (VS Code's `-command` removal shape; churns every id-based caller and breaks when the app changes
+    a default key); user records copying the command's `when` at creation (goes stale when the command's changes,
+    and an app cell cannot be copied into storage).
+    - [ ] **Signed off** (@raystubbs)
+  - **Decision (D-pending):** a record's own `when` replaces its command's for that shortcut (the key runs where the
+    record says, and `invoke` from a key skips the command's `when`). **Why:** "Space only while the player is focused,
+    `k` anywhere" needs records to be wider or narrower than the command; availability (disabled, loading, layers)
+    still applies. **Alternatives:** AND the record's condition with the command's (a record could only narrow).
+  - **Decision (D-pending):** the editor lists listed commands plus any other command that has a shortcut or a user
+    change (so `palette.open`, `listed: false`, stays remappable); unlisted commands without shortcuts get no Add slot.
+    **Alternatives:** strictly `listed !== false` (Mod+K would vanish from the editor).
+  - **Decision (D-pending):** a new shortcut for a `do`/`toggle` command saves at once (the condition is edited later
+    from its panel); a choice/range opens a draft that asks the value first. **Why:** the common case stays one
+    recording; a value is required to make sense of a choice/range shortcut. **Alternatives:** always a draft (one
+    more step for every add).
+  - **Decision (D-pending):** `args` shapes for the coming shared field schema: a choice's option value, a range's
+    value or `{by: n}` (relative); any JSON value for a future `params` command. The editor derives its control from
+    the command (`choice` → `{type: 'choice', options}`, `range` → `{type: 'number', step}` for `by`), the same
+    `{type, options, min, max, step}` a fields driver will describe, so swapping the editor's two inline controls for
+    `fields` controls needs no stored-data change. **Alternatives:** `{value}` / `{step}` objects (two shapes to
+    validate, no gain).
+  - **Decision (D-pending):** palette's "Add shortcut" is an aria-hidden pointer button plus Alt+Enter announced through
+    the field's `aria-description`, added by the palette through pick's `onPaint`, not a pick row-action API. **Why:**
+    pick is at its budget and an interactive control inside `role=option` is an ARIA anti-pattern; the combobox keeps
+    one focus. **Alternatives:** a generic `actions` field on pick rows (grows pick; a later settings/fields item may
+    want it); Mod+Enter (kept free for "run with last-used args" in the desktop heuristics).
+  - Open: the Advanced picker lists every labelled flag of the document's context, so on a deck page it also shows
+    other demos' flags (an app has one context; fine there). User records whose command never registers stay stored
+    and invisible. `keys.list()` calls the command source per record (cheap now; worth a per-dispatch cache if apps
+    grow to hundreds of records).
+  - Gates (all run locally): node 250/250, bun 250/250; DOM (serial, 29 files) Chromium 813/813, Firefox 807 + 6
+    skipped in the first full run; in the second full run Firefox's nook-mobile hit the known 120 s file timeout
+    (P5.6), then nook-mobile + shadow-rtl passed alone (Chromium 172, Firefox 198). `bun run lint` ok; `bun run size` ok
+    (core 25.71/26.6, context 2.92/3, keys 4.96/5, commands 6.08/6.1, palette 2.42/2.5, keymap 12.28/12.4);
+    `bun run build` ok (32 cards).
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's

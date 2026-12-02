@@ -2,6 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import {install} from '@3sln/ui/palette';
+import * as km from '@3sln/ui/keymap';
 import {cell, derive} from '@3sln/ui/cell';
 
 // A notes app whose commands you find in the palette. The app only registers commands; the palette
@@ -9,12 +10,13 @@ import {cell, derive} from '@3sln/ui/cell';
 // a toggle stays open, a choice or a range asks for the value in the same field.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), {commands, context, keys} = spine(ui), palette = install(ui, {commands});
+    const ui = adopt(container), {commands, context, keys} = spine(ui), palette = install(ui, {commands, keymap: km.install(ui, {commands})});
     const {steps, narrate} = explain(container);
     container.append(steps(
       `Press <kbd>${keys.format('Mod+K')}</kbd> (or click <b>Commands</b>) and type <code>prev</code>. Turn <b>Show previews</b> on: the palette stays open for the next toggle.`,
       `Pick <b>Sort notes</b> or <b>Text size</b>: the palette asks for the value in the same field.`,
       `Click a note, then open the palette: <b>Delete note</b> is listed now, with the reason it applies.`,
+      `With the mouse on a row, press its keyboard button (or <kbd>${keys.format('Alt+Enter')}</kbd>): the shortcut editor opens at that command.`,
     ));
     const app = document.createElement('div');
     app.innerHTML = `<style>

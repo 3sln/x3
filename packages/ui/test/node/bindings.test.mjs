@@ -1,0 +1,203 @@
+// Binding records: many per command, each with its own keys, `when` and `args`; the user's layer over them
+// (add, change, remove, reset), saved per app as data. DOM-free: keys, commands, context and keymap under Node.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createKeys} from '../../src/spine/keys.js';
+import {createCommands} from '../../src/spine/commands.js';
+import {createContext, all, any, not, toData} from '../../src/spine/context.js';
+import {createKeymap} from '../../src/compositions/keymap/index.js';
+import {storageKey, parseLayer} from '../../src/compositions/keymap/store.js';
+import {cell, derive} from '../../src/cell/index.js';
+import {DEV} from '#dev';
+
+const tick = () => new Promise(r => setTimeout(r, 0));
+const memory = () => {
+  const data = {};
+  return {data, getItem: k => data[k] ?? null, setItem: (k, v) => { data[k] = String(v); }, removeItem: k => { delete data[k]; }};
+};
+// a keydown the keys driver can handle without a DOM
+const key = (k, init = {}) => ({key: k, code: init.code ?? (k.length === 1 ? `Key${k.toUpperCase()}` : k), ctrlKey: false, metaKey: false, altKey: false, shiftKey: false,
+  repeat: false, isComposing: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, composedPath: () => [], target: null, ...init});
+function rig({app = 'app'} = {}) {
+  const ctx = createContext({window: {}});
+  const keys = createKeys({platform: false, window: {}});
+  const commands = createCommands({keys, context: ctx, i18n: null});
+  const storage = memory();
+  const ui = {win: globalThis, doc: {}, layers: {blocking: false}, app};
+  const km = createKeymap(ui, {commands, storage});
+  return {ctx, keys, commands, km, storage};
+}
+
+test('a command\'s keys are its default record; `{keys, args}` entries are records of their own', async () => {
+  const {keys, commands} = rig();
+  const pos = cell(30), ran = [];
+  commands.register({name: 'seek', label: 'Seek', kind: 'range', min: 0, max: 100, value: pos, keys: ['s', {keys: 'l', args: {by: 10}}, {keys: 'j', args: {by: -10}}],
+    run: v => { ran.push(v); pos.setValue(v); }});
+  const list = keys.list({command: 'seek'});
+  assert.deepEqual(list.map(e => [e.id, e.keys, e.arg]), [['seek', ['s'], null], ['seek#1', ['l'], '+10'], ['seek#2', ['j'], '−10']]);
+  assert.deepEqual(list.map(e => e.label), ['Seek', 'Seek: +10', 'Seek: −10']);
+  assert.deepEqual(keys.keysOf('seek'), ['s'], 'keysOf: the records that run the command as it is');
+  assert.deepEqual(commands.get('seek').keys, ['s']);
+  keys.handle(key('l')); await tick();
+  keys.handle(key('l')); await tick();
+  keys.handle(key('j')); await tick();
+  assert.deepEqual(ran, [40, 50, 40], '{by} steps from the current value');
+  pos.setValue(95);
+  keys.handle(key('l')); await tick();
+  assert.equal(pos.getValue(), 100, 'clamped to max');
+});
+
+test('a record without `when` follows its command\'s; one with its own uses that, even where the command\'s does not hold', async () => {
+  const {ctx, keys, commands} = rig();
+  let n = 0;
+  commands.register({name: 'play', label: 'Play', when: ctx.cell('player.focused'), keys: ['Space', {keys: 'k', when: null}], run: () => n++});
+  keys.handle(key(' ', {code: 'Space'})); await tick();
+  assert.equal(n, 0, 'Space follows the command: the player is not focused');
+  keys.handle(key('k')); await tick();
+  assert.equal(n, 1, 'k has its own when (none): it runs anywhere');
+  const [space, k] = keys.list({command: 'play'});
+  assert.deepEqual([space.own, k.own], [null, 'record']);
+  ctx.set('player.focused');
+  keys.handle(key(' ', {code: 'Space'})); await tick();
+  assert.equal(n, 2);
+});
+
+test('a command record is live only while its command is registered and available', async () => {
+  const {keys, commands} = rig();
+  const off = commands.register({name: 'a', label: 'A', disabled: true, keys: ['x']});
+  assert.equal(keys.list()[0].live, false);
+  off();
+  keys.bind({id: 'orphan', command: 'a', keys: ['y']});
+  assert.equal(keys.list().find(e => e.id === 'orphan').live, false, 'no command: never runs');
+});
+
+test('the bindings cell is dirtied by records, remaps, user records and command state', async () => {
+  const {keys, commands, km} = rig();
+  let n = 0;
+  const off = keys.bindings.onDirty(() => n++);
+  const label = cell('One');
+  commands.register({name: 'a', label, keys: ['x']});
+  const was = n;
+  assert.ok(was > 0);
+  km.remap('a', 'Alt+Q');
+  assert.ok(n > was);
+  const before = n;
+  label.setValue('Uno');
+  await tick(); await tick();
+  assert.ok(n > before, 'a command label change reaches the table');
+  assert.equal(keys.bindings.getValue().find(e => e.id === 'a').label, 'Uno');
+  off();
+});
+
+test('user layer: add a binding to an unbound command, change, remove and reset; saved per app', async () => {
+  const {keys, commands, km, storage} = rig();
+  km.load('app');
+  let ran = 0;
+  commands.register({name: 'note.archive', label: 'Archive', run: () => ran++});
+  const id = km.add({command: 'note.archive', keys: 'Alt+A'});
+  assert.match(id, /^user:/);
+  assert.deepEqual(keys.keysOf('note.archive'), ['Alt+A']);
+  keys.handle(key('a', {altKey: true})); await tick();
+  assert.equal(ran, 1);
+  const saved = parseLayer(storage.data[storageKey('app')]).layer;
+  assert.deepEqual(saved.add, [{id, command: 'note.archive', keys: ['Alt+A']}]);
+  km.change(id, {keys: ['Alt+Z']});
+  assert.deepEqual(keys.keysOf('note.archive'), ['Alt+Z']);
+  km.remove(id);
+  assert.deepEqual(keys.keysOf('note.archive'), []);
+  assert.equal(storageKey('app') in storage.data, false, 'nothing left: the key is removed');
+});
+
+test('user layer: a default record can be removed and reset; reset() restores everything', () => {
+  const {keys, commands, km} = rig();
+  km.load('app');
+  commands.register({name: 'bold', label: 'Bold', keys: ['Mod+B']});
+  km.remove('bold');
+  assert.deepEqual(keys.keysOf('bold'), []);
+  assert.deepEqual(km.user().change, {bold: {keys: []}});
+  km.reset('bold');
+  assert.deepEqual(keys.keysOf('bold'), ['Mod+B']);
+  km.remove('bold');
+  km.add({command: 'bold', keys: 'Alt+B'});
+  km.reset();
+  assert.deepEqual(keys.keysOf('bold'), ['Mod+B']);
+  assert.deepEqual(km.user(), {change: {}, add: []});
+});
+
+test('user conditions are data over the app\'s flags, saved and rebuilt on load', async () => {
+  const {ctx, keys, commands, km, storage} = rig();
+  ctx.define('editor.focused', {label: 'Editor is focused'}).define('reading', {label: 'Reading'});
+  km.load('app');
+  let n = 0;
+  commands.register({name: 'bold', label: 'Bold', keys: ['Mod+B'], run: () => n++});
+  km.change('bold', {when: all(ctx.cell('editor.focused'), not(ctx.cell('reading')))});
+  assert.deepEqual(km.user().change.bold, {when: {all: ['editor.focused', {not: 'reading'}]}});
+  const e = keys.list({command: 'bold'})[0];
+  assert.equal(e.own, 'user');
+  assert.deepEqual(e.whenLabels, ['Editor is focused', 'Not: reading']);
+  keys.handle(key('b', {ctrlKey: true})); await tick();
+  assert.equal(n, 0);
+  ctx.set('editor.focused');
+  keys.handle(key('b', {ctrlKey: true})); await tick();
+  assert.equal(n, 1);
+  // a new driver over the same storage rebuilds the condition from the data
+  const again = createKeymap({win: globalThis, doc: {}, layers: {blocking: false}}, {commands, storage});
+  ctx.set('editor.focused', false);
+  km.dispose();
+  again.load('app');
+  keys.handle(key('b', {ctrlKey: true})); await tick();
+  assert.equal(n, 1, 'still conditioned after reload');
+  again.change('bold', {when: undefined});
+  assert.deepEqual(again.user().change, {}, 'back to the app\'s: nothing stored');
+  if (DEV) assert.throws(() => again.change('bold', {when: cell(true)}), /context flags/, 'an app cell cannot be saved');
+});
+
+test('user records with args: a choice value and a range step', async () => {
+  const {keys, commands, km} = rig();
+  km.load('app');
+  const sort = cell('name'), size = cell(3);
+  commands.register([
+    {name: 'sort', label: 'Sort by', kind: 'choice', value: sort, options: [{value: 'name', label: 'Name'}, {value: 'date', label: 'Date'}], run: v => sort.setValue(v)},
+    {name: 'size', label: 'Text size', kind: 'range', min: 1, max: 5, step: 1, value: size, run: v => size.setValue(v)},
+  ]);
+  km.add({command: 'sort', keys: 'Alt+D', args: 'date'});
+  km.add({command: 'size', keys: 'Alt+=', args: {by: 1}});
+  assert.deepEqual(keys.list().filter(e => e.user).map(e => e.label), ['Sort by: Date', 'Text size: +1']);
+  keys.handle(key('d', {altKey: true})); await tick();
+  keys.handle(key('=', {altKey: true, code: 'Equal'})); await tick();
+  assert.deepEqual([sort.getValue(), size.getValue()], ['date', 4]);
+  assert.deepEqual(keys.keysOf('sort'), [], 'records with args do not count as the command\'s own shortcut');
+});
+
+test('a saved condition is dropped without a context driver', () => {
+  const keys = createKeys({platform: false, window: {}});
+  const storage = memory();
+  storage.setItem(storageKey('app'), JSON.stringify({v: 1, change: {a: {when: 'x'}}, add: [{id: 'user:1', command: 'c', keys: ['L'], when: 'x'}]}));
+  const km = createKeymap({win: globalThis, doc: {}, layers: {blocking: false}}, {keys, storage});
+  const r = km.load('app');
+  assert.deepEqual(r.dropped.map(d => [d.id, d.reason]), [['a', 'condition'], ['user:1', 'condition']]);
+});
+
+test('context: toData / fromData round-trip flag structures; an app cell has no data', () => {
+  const ctx = createContext({window: {}});
+  ctx.define('a', {label: 'A'}).define('b', {label: 'B'});
+  ctx.set('c', true);
+  const w = any(all(ctx.cell('a'), not(ctx.cell('b'))), ctx.cell('c'));
+  const d = toData(w, ctx);
+  assert.deepEqual(d, {any: [{all: ['a', {not: 'b'}]}, 'c']});
+  const back = ctx.fromData(d);
+  assert.deepEqual(toData(back, ctx), d);
+  assert.equal(back.getValue(), true);
+  assert.equal(toData(all(ctx.cell('a'), derive([], () => true)), ctx), null);
+  assert.equal(toData(createContext({window: {}}).cell('a'), ctx), null, 'another context\'s flag');
+  for (const bad of [null, 3, '', {x: 1}, {all: 'a'}, {not: 7}, {all: ['a'], any: []}]) assert.equal(ctx.fromData(bad), null, JSON.stringify(bad));
+  assert.deepEqual(ctx.flags(), [{id: 'a', label: 'A', kind: 'manual'}, {id: 'b', label: 'B', kind: 'manual'}], 'only labelled, defined flags');
+});
+
+test('validate and conflicts work per record', () => {
+  const {keys, commands} = rig();
+  commands.register([{name: 'a', label: 'A', keys: ['x', {keys: 'y', args: 1}]}, {name: 'b', label: 'B', keys: ['z']}]);
+  const v = keys.validate('b', 'y');
+  assert.deepEqual(v.problems.map(p => [p.reason, p.with]), [['duplicate', ['a#1']]]);
+  assert.equal(keys.validate('a#1', 'y').problems.length, 0, 'a record never clashes with itself');
+});

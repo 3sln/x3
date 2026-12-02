@@ -31,7 +31,7 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 
 | | |
 |---|---|
-| `install(ui, {commands, shortcuts, showUnavailable, presentation, placeholder, recents})` | The palette for `ui` over the [commands](./?c=%2Fcommands.md) driver `commands` (required). `shortcuts` are the keys of `palette.open` (`false`: no command). Returns `open(text?)`, `close()`, `pick` (created on first open), `css` (empty: the pick styles itself), `dispose()` |
+| `install(ui, {commands, keymap, shortcuts, showUnavailable, presentation, placeholder, recents})` | The palette for `ui` over the [commands](./?c=%2Fcommands.md) driver `commands` (required). `keymap` (the [keymap](./?c=%2Fkeymap.md) driver) adds the **Add shortcut** row action. `shortcuts` are the keys of `palette.open` (`false`: no command). Returns `open(text?)`, `close()`, `pick` (created on first open), `css` (empty: the pick styles itself), `dispose()` |
 | `palette.open` | Command (`listed: false`, `allowInEditable`) bound to **Mod+K** and **Mod+Shift+P**. Remap with the keys driver's `remap('palette.open', [...])` (see [keys](./?c=%2Fkeys.md)) |
 | `<x3ui-command-palette>` | Hidden element, over the palette driver's commands. Attributes `keys` (its shortcuts), `show-unavailable`, `presentation`, `placeholder`; methods `.open()`, `.close()`; property `.palette` |
 | `createPalette(ui, {commands, shortcuts, showUnavailable, presentation, placeholder, recents})` | Another palette. `shortcuts: false` registers no command |
@@ -56,6 +56,8 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 | `range` | Asks in the same field: `±step`, `±bigStep`, or type a number |
 | unavailable (shown dimmed) | Nothing; the palette stays open |
 
+**Add shortcut.** With a `keymap`, the highlighted (or hovered) row shows a keyboard button, and **Alt+Enter** (⌥↩ on Mac) does the same from the field: the palette closes and the [shortcut editor](./?c=%2Fkeymap.md) opens in a dialog at that command, its Add button focused, so Enter and a chord bind it. The field's description tells screen-reader users about Alt+Enter. The button is not shown on touch-only devices.
+
 Every run goes through the commands driver's `invoke(name, value, {source: 'palette'})`, like a button or a key. Commands that closed the palette appear first next time, under "Recent" ([pick recents](./?c=%2Fpick.md) stored as `palette`).
 
 The palette freezes the [context](./?c=%2Fcontext.md) of its commands driver while open, so it keeps the context it was opened from: a command that needs `table.focused` is still listed when the palette was opened from a table. The list updates when commands are added or removed or when their availability changes.
@@ -68,4 +70,4 @@ The palette freezes the [context](./?c=%2Fcontext.md) of its commands driver whi
 
 ## Text
 
-Library text is in the `x3ui.palette` [i18n](./?c=%2Fi18n.md) scope ("Command palette", "Run a command…", "No commands", "Commands"; English and Spanish ship). Command labels, groups and descriptions come from your app.
+Library text is in the `x3ui.palette` [i18n](./?c=%2Fi18n.md) scope ("Command palette", "Run a command…", "No commands", "Commands", "Add shortcut"; English and Spanish ship). Command labels, groups and descriptions come from your app.

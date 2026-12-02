@@ -19,7 +19,7 @@ export default driver => {
     container.append(page);
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
-    const ui = install(doc), {commands, keys} = spine(ui), keymap = km.install(ui, {keys}), toaster = toast.install(ui), n = nook.install(ui, {commands, keymap, toast: toaster});
+    const ui = install(doc), {commands, keys} = spine(ui), keymap = km.install(ui, {commands}), toaster = toast.install(ui), n = nook.install(ui, {commands, keymap, toast: toaster});
     const k = c => `<kbd>${keys.format(c)}</kbd>`, alt = `<kbd>${keys.isMac ? '⌥' : 'Alt'}</kbd>`;
     container.insertBefore(steps(
       `Click inside the app, then hold ${alt} for half a second: the quick items appear by the nook, numbered. Press <kbd>1</kbd> while holding to study.`,

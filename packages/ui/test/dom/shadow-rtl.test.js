@@ -20,6 +20,7 @@ import icons from '../../../../deck/demos/icons.js';
 import installDemo from '../../../../deck/demos/install.js';
 import keys from '../../../../deck/demos/keys.js';
 import keymapDemo from '../../../../deck/demos/keymap.js';
+import keybindingDemo from '../../../../deck/demos/keybinding.js';
 import media from '../../../../deck/demos/media.js';
 import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
@@ -37,7 +38,7 @@ import toast from '../../../../deck/demos/toast.js';
 import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
-const DEMOS = {cell: cellDemo, commands, 'complex-views': complexViews, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, media, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'place-basic': placeBasic,
+const DEMOS = {cell: cellDemo, commands, 'complex-views': complexViews, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, keybinding: keybindingDemo, media, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'place-basic': placeBasic,
   palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
