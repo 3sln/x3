@@ -141,8 +141,8 @@ describe('nook mobile: tap, hold and the menu swipe', () => {
     const f = await ready(mount());
     const c = centre(f);
     await input('down', c.x, c.y);
-    await sleep(TH.hold + 120);
-    expect(f.root.querySelector('.ml .rg[data-held]'), 'the ring is full').to.not.equal(null);
+    await sleep(TH.hold);
+    expect(await until(() => !!f.root.querySelector('.ml .rg[data-held]')), 'the ring is full').to.equal(true);
     expect(optionsOpen(f), 'nothing opens on the timer').to.equal(false);
     await input('up', c.x, c.y);
     expect(await until(() => optionsOpen(f))).to.equal(true);
@@ -256,7 +256,7 @@ describe('nook mobile: the quick strip', () => {
     await input('down', b.left + b.width / 2, b.top + b.height / 2);
     await input('up', b.left + b.width / 2, b.top + b.height / 2);
     expect(await until(() => speed === 1.5)).to.equal(true);
-    expect(f.root.querySelector('.op')).to.equal(null);
+    expect(await until(() => !f.root.querySelector('.op')), 'the options are gone').to.equal(true);
   });
 
   it('rest on a choice, then slide up: options above the strip, picked by height (M2: the strip keeps that slot lit)', async () => {
@@ -321,14 +321,20 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
   });
 
   it('a slide up before the dwell does not expand', async () => {
-    const f = await ready(mount());
-    const c = centre(f);
-    await input('down', c.x, c.y);
-    await input('move', c.x - 30, c.y);
-    await input('move', slotX(f, 0), c.y);
-    await input('move', slotX(f, 0), c.y - 100);
-    expect(f.root.querySelector('.ml .sc')).to.equal(null);
-    await input('up', slotX(f, 0), c.y - 100);
+    // Each real input is a server round trip; on a loaded machine two of them outlast the 150 ms dwell, so the
+    // dwell is made long here: the test is about the order (slide up before resting), not the clock.
+    const dwell = TH.dwell;
+    TH.dwell = 60_000;
+    try {
+      const f = await ready(mount());
+      const c = centre(f);
+      await input('down', c.x, c.y);
+      await input('move', c.x - 30, c.y);
+      await input('move', slotX(f, 0), c.y);
+      await input('move', slotX(f, 0), c.y - 100);
+      expect(!!f.root.querySelector('.ml .sc'), 'no scrubber').to.equal(false);
+      await input('up', slotX(f, 0), c.y - 100);
+    } finally { TH.dwell = dwell; }
   });
 
   it('rest, slide up, scrub sideways: commits once, with Undo when nook has a toast driver', async () => {

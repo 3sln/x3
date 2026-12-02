@@ -37,6 +37,32 @@ function inputPlugin() {
   };
 }
 
+// web-test-runner sends each file's results through structuredClone (its web-socket `stable()`). A failing
+// assertion whose actual or expected value is an element, a function or anything holding one (a cell, a claim)
+// throws DataCloneError there, the results never arrive, and the file sits until the 120 s testsFinishTimeout
+// instead of failing. For that one caller only, retry with a plain copy (functions and nodes as text).
+const cloneSafe = `<script>(() => {
+  const clone = structuredClone;
+  const plain = (v, seen) => {
+    if (typeof v === 'function') return \`[Function \${v.name || 'anonymous'}]\`;
+    if (v === null || typeof v !== 'object') return v;
+    if (typeof Node === 'function' && v instanceof Node) return \`<\${v.nodeName.toLowerCase()}\${v.id ? '#' + v.id : ''}\${v.className && typeof v.className === 'string' ? '.' + v.className.trim().split(/\\s+/).join('.') : ''}>\`;
+    if (seen.has(v)) return '[Circular]';
+    seen.add(v);
+    try { return clone(v); } catch { /* holds something uncloneable: copy by hand */ }
+    if (Array.isArray(v)) return v.map(x => plain(x, seen));
+    const o = {};
+    for (const k of Object.keys(v)) o[k] = plain(v[k], seen);
+    return o;
+  };
+  globalThis.structuredClone = function (v, opts) {
+    try { return clone(v, opts); } catch (e) {
+      if (!String(new Error().stack).includes('__web-dev-server__web-socket')) throw e;
+      return clone(plain(v, new WeakSet()), opts);
+    }
+  };
+})();</script>`;
+
 // Real browsers for DOM modules (D043). WebKit is unavailable locally.
 export default {
   files: ['test/dom/**/*.test.js'],
@@ -49,4 +75,5 @@ export default {
   // files run one at a time per browser (D070).
   concurrency: 1,
   testFramework: {config: {timeout: '5000'}},
+  testRunnerHtml: framework => `<!DOCTYPE html><html><head>${cloneSafe}</head><body><script type="module" src="${framework}"></script></body></html>`,
 };

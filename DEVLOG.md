@@ -2148,6 +2148,36 @@ core patches.
     (core 25.71/26.6, context 2.92/3, keys 4.96/5, commands 6.08/6.1, palette 2.42/2.5, keymap 12.28/12.4);
     `bun run build` ok (32 cards).
 
+- [x] **P5.10b — nook-mobile timeout.** Firefox's `nook-mobile.test.js` hit web-test-runner's 120 s file timeout in
+  about half the full DOM runs while passing alone.
+  - Cause, in two parts. (1) web-test-runner sends a file's results through `structuredClone` (`stable()` in its
+    web-socket module). A failing assertion whose actual or expected value is an element, a function or an object
+    holding one (a cell, a gesture claim, `expect(el).to.equal(null)`) throws DataCloneError there; the results never
+    reach the server and the file waits out `testsFinishTimeout`. Chromium and Firefox alike (probe: `expect(div)`,
+    `expect(fn)`, `expect(cell(1))`, a claim, `deep.equal([el])` all hung both engines; a plain record did not). This
+    is also why the P5.8 "failing assertion on a cell hangs" note holds. (2) The assertion that failed was "a slide up
+    before the dwell does not expand": the 150 ms dwell races two real-input round trips, which outlast it on a
+    loaded machine, and the failing `expect(querySelector('.ml .sc')).to.equal(null)` carries an element. Reproduced
+    by delaying each `mouse` command 200 ms in a scratch config: the unchanged file hangs 150 s in Firefox; with the
+    fix it fails in seconds (net on) or passes (test fixed).
+  - Fix: `web-test-runner.config.mjs` serves a `testRunnerHtml` with a small classic script that wraps
+    `structuredClone`: when the call comes from wtr's web-socket module and throws, it retries with a plain copy
+    (functions and nodes as text, cycles marked). Any engine, any file. In nook-mobile, the dwell test sets
+    `TH.dwell` to 60 s for its duration (it is about order, not the clock), the hold test waits for the full ring with
+    `until` instead of a fixed sleep, and the 3+ option test waits for the options popover to go (it is removed from a
+    `toggle` task).
+  - **Decision (D-pending):** the DOM test page wraps `structuredClone` for web-test-runner's own calls only, so an
+    uncloneable assertion value fails the test instead of hanging the file. **Why:** a hang costs 120 s and hides the
+    failing test's name; asserting on booleans everywhere is a rule nobody can keep. **Alternatives:** convert every
+    element/cell assertion to booleans (fragile, per file); a global `structuredClone` fallback (changes behaviour for
+    code under test, e.g. keymap's `structuredClone(layer)`); patch wtr (upstream, below).
+  - Found upstream: @web/dev-server-core's web-socket `stable()` calls `structuredClone(obj)` on the results; it should
+    fall back (or the mocha adapter should stringify `actual`/`expected`) rather than drop the session. Not filed.
+  - Gates: probe files (7 uncloneable/plain cases) fail promptly in Chromium and Firefox with the net, hang without it;
+    nook-mobile alone with 200 ms injected input delay passes in Firefox. Full DOM runs (`bun run test:dom`, serial):
+    4 traced baseline runs before the fix all clean (no repro unloaded), then 4 consecutive clean runs with the fix
+    (Chromium 813/813, Firefox 807 + 6 skipped, 134-138 s). Commit: see branch.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
@@ -3031,6 +3061,8 @@ page flow; accent overuse broke "one accent per screen".
 - Events with a relatedTarget (pointerover/out, mouseover/out, focusin/out) are not dispatched to the document when the pointer or focus moves between two elements of the same shadow root (DOM dispatch: the path stops where the retargeted target equals the retargeted relatedTarget; verified in Chromium and Firefox). Document-level delegation of these events must also listen in the shadow roots (core `delegate`, P5.5).
 
 - Test flakes seen during P3 (all pass on rerun): Chromium occasionally drops the click of the first tap after page load (nook-mobile does a warm-up tap); Firefox occasionally hits the 120 s browser timeout on a file. Watch; if they recur on main, investigate the wtr/playwright launch rather than adding waits.
+
+- A "120 s browser timeout" on a DOM test file is usually a failing assertion, not a hang: web-test-runner's results go through `structuredClone`, and an element, function or cell as an assertion's actual/expected made it throw, so the file never reported (P5.10b). The test page now retries those clones with a plain copy, so such failures report normally with the test's name.
 
 - `.claude/coord/` (requirements, research, reviews) is gitignored, so the
   concept-phase reviews cited above exist only locally. Commit them under
