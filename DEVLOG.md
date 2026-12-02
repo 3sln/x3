@@ -2218,7 +2218,7 @@ core patches.
     settle first, then await. Under a nook dialog the app's commands are suspended, so `commands.list()` there
     hides them: an editor that lists commands must use `list({all: true})`. A repaint triggered twice by one
     `set` (optimistic, then settled) loses focus unless the control re-finds the focused item itself.
-  - **Decision (D-pending, big): settings and fields drivers.** Two opt-in drivers. Fields: one schema, built-in
+  - **Decision (D169, big): settings and fields drivers.** Two opt-in drivers. Fields: one schema, built-in
     types and controls, app types/overrides/per-field controls, a presentation resolver with rules and a fixed
     fallback chain; controls are `(field, {cell, set, surface, presentation, signal})`. Settings: a registry of
     field definitions over Cell stores (`{cell, set}`), values read only as Cells (`cell`, `status`), optimistic
@@ -2230,26 +2230,26 @@ core patches.
     cells and no watch); one record per app in localStorage (a key per setting lets the `storage` event dirty one
     cell); fields inside settings (commands' params and nook need it without settings).
     - [ ] **Signed off** (@raystubbs)
-  - **Decision (D-pending):** nook requires `settings` (no fallback in-memory prefs). **Why:** "old ad-hoc nook
+  - **Decision (D163):** nook requires `settings` (no fallback in-memory prefs). **Why:** "old ad-hoc nook
     prefs go away"; a second, page-only path would be the ad-hoc code under another name, and every nook app
     should persist its options. **Alternatives:** optional `settings` with page-lifetime preferences without it.
-  - **Decision (D-pending):** nook defines only `nook.enabled` and `nook.sensitivity` as commands (as before);
+  - **Decision (D164):** nook defines only `nook.enabled` and `nook.sensitivity` as commands (as before);
     hand, button, quick items, vibration and hold hints are `command: false`. **Why:** they are reachable in nook
     options, the settings screen and search; as commands they would crowd the nook menu's Nook group.
     **Alternatives:** every nook setting a command.
-  - **Decision (D-pending):** the frame's `default="on"` and `hand` become stacked definitions of `nook.enabled` /
+  - **Decision (D165):** the frame's `default="on"` and `hand` become stacked definitions of `nook.enabled` /
     `nook.hand` while the frame is connected (newest frame wins); the frame's `app` attribute now only picks the
     saved shortcuts; nook settings live under the settings driver's `app`. **Alternatives:** a Cell-valued default
     per frame (works only for one frame); keep a per-frame key (two stores for one preference).
-  - **Decision (D-pending):** a setting that is also a command shows once in search, in the Settings section (with
+  - **Decision (D166):** a setting that is also a command shows once in search, in the Settings section (with
     its value, save state and link), through the source's `owns(name)`. **Why:** the link back is a settings-row
     action; a duplicate command row would offer the same change without it. **Alternatives:** settings rows with
     `dedupe` (the command row wins and the link is lost).
-  - **Decision (D-pending):** `prefs.set` never rejects; failures show in `status` and the `error` event, and a
+  - **Decision (D167):** `prefs.set` never rejects; failures show in `status` and the `error` event, and a
     wrong value throws in development. **Why:** controls and commands call `set` without catching; an unhandled
     rejection per offline toggle would be noise (and hangs DOM tests). **Alternatives:** reject (every caller
     catches).
-  - **Decision (D-pending):** the `<x3ui-settings>` screen loads lazily (own size entry) and has a filter at both
+  - **Decision (D168):** the `<x3ui-settings>` screen loads lazily (own size entry) and has a filter at both
     widths. **Why:** the screen is ~3 KB that most pages never show; a filter on a phone list costs nothing and
     helps. **Alternatives:** eager (settings 4.65 → 7.7 KB); filter only when wide.
   - Open: the search link action on touch takes the label area, so on touch a toggle row flips only from its
@@ -3134,6 +3134,41 @@ page flow; accent overuse broke "one accent per screen".
 ### D162 — P5.9: key bindings are records; users add, change and remove them
 **Decision**: a binding is a record `{id?, keys, run | command, args?, when?, whenLabel?}`, many per command; a command's `keys` are its default record. The keymap user layer (per app, `x3ui:v1:app:<id>:keys`) adds, changes (keys, when, args) and removes records, including defaults; users can bind any listed command; conditions are editable behind Advanced when they are data. `<x3ui-command-keybinding>` renders a command's current bindings. **Why:** maintainer decisions (2026-12-02), VS Code-style records without exposing a condition language to most users. **Alternatives:** one binding per id with a remap of its key list (replaced).
 (Recorded in the P5.9 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D163 — P5.10: nook requires `settings` (no fallback in-memory …
+**Decision**: nook requires `settings` (no fallback in-memory prefs). **Why:** "old ad-hoc nook prefs go away"; a second, page-only path would be the ad-hoc code under another name, and every nook app should persist its options. **Alternatives:** optional `settings` with page-lifetime preferences without it.
+(Recorded in the P5.10 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D164 — P5.10: nook defines only `nook.enabled` and `nook.sensitivity` as commands (as before); hand …
+**Decision**: nook defines only `nook.enabled` and `nook.sensitivity` as commands (as before); hand, button, quick items, vibration and hold hints are `command: false`. **Why:** they are reachable in nook options, the settings screen and search; as commands they would crowd the nook menu's Nook group. **Alternatives:** every nook setting a command.
+(Recorded in the P5.10 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D165 — P5.10: the frame's `default="on"` and `hand` become stacked definitions of `nook.enabled` / …
+**Decision**: the frame's `default="on"` and `hand` become stacked definitions of `nook.enabled` / `nook.hand` while the frame is connected (newest frame wins); the frame's `app` attribute now only picks the saved shortcuts; nook settings live under the settings driver's `app`. **Alternatives:** a Cell-valued default per frame (works only for one frame); keep a per-frame key (two stores for one preference).
+(Recorded in the P5.10 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D166 — P5.10: a setting that is also a command shows once in search, in the Settings section (with its …
+**Decision**: a setting that is also a command shows once in search, in the Settings section (with its value, save state and link), through the source's `owns(name)`. **Why:** the link back is a settings-row action; a duplicate command row would offer the same change without it. **Alternatives:** settings rows with `dedupe` (the command row wins and the link is lost).
+(Recorded in the P5.10 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D167 — P5.10: `prefs.set` never rejects; failures show in `status` and the `error` event, and a wrong …
+**Decision**: `prefs.set` never rejects; failures show in `status` and the `error` event, and a wrong value throws in development. **Why:** controls and commands call `set` without catching; an unhandled rejection per offline toggle would be noise (and hangs DOM tests). **Alternatives:** reject (every caller catches).
+(Recorded in the P5.10 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D168 — P5.10: the `<x3ui-settings>` screen loads lazily (own size entry) and has a filter at both …
+**Decision**: the `<x3ui-settings>` screen loads lazily (own size entry) and has a filter at both widths. **Why:** the screen is ~3 KB that most pages never show; a filter on a phone list costs nothing and helps. **Alternatives:** eager (settings 4.65 → 7.7 KB); filter only when wide.
+(Recorded in the P5.10 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D169 — P5.10: settings and fields drivers
+**Decision**: `@3sln/ui/fields` (one field schema, built-in types and controls per presentation, overrides, custom types, the presentation resolver) and `@3sln/ui/settings` (per-app settings as Cells with status, a Cell-based store contract `{cell(id), set(id, v)}`, local by default or synced per setting, link back to the app's settings UI, settings as commands, an omni-search source, `<x3ui-settings>`). Nook's options and quick slots are settings. **Why:** maintainer decisions (2026-12-02): settings and command parameters share types and controls; apps choose persistence; no cross-app state built in. **Alternatives:** nook's ad-hoc prefs (replaced).
+(Recorded in the P5.10 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
