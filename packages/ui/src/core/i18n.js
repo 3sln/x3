@@ -1,0 +1,182 @@
+/**
+ * i18n on the @3sln/bab contract. One chain per window, owned here:
+ *
+ *   app catalogues -> shipped @3sln/ui catalogue (lazy) -> source text
+ *
+ * Scopes are hierarchical: `x3ui.nook` is looked up as `x3ui.nook`, then
+ * `x3ui`, then `''`, within each catalogue in turn. The locale comes from the
+ * nearest `[lang]` ancestor (through shadow hosts), else `<html lang>`.
+ * Nothing observes the DOM: call `refresh(root?)` after a locale or catalogue
+ * change, and elements that `watch()` themselves re-render.
+ *
+ * DOM-free apart from duck-typed element access, so it runs under Node.
+ */
+import {createTranslator} from '@3sln/bab';
+
+/** Scopes to try for `x3ui.nook`: ['x3ui.nook', 'x3ui', '']. */
+export const scopeWalk = scope => {
+  const out = [];
+  for (let s = scope || ''; s; s = s.slice(0, Math.max(0, s.lastIndexOf('.')))) out.push(s);
+  out.push('');
+  return out;
+};
+
+/** Locale tags to try for `es-MX`: ['es-MX', 'es']. */
+export const localeWalk = tag => {
+  const out = [];
+  for (let t = String(tag || ''); t; t = t.includes('-') ? t.slice(0, t.lastIndexOf('-')) : '') out.push(t);
+  return out;
+};
+
+// Exact-scope lookup; the walk is ours, so bab's own '' fallback must not
+// shortcut it.
+const exact = messages => ({
+  lookup(scope, id, category) {
+    const entry = messages[scope]?.[id];
+    if (entry == null) return undefined;
+    return typeof entry === 'string' ? entry : entry[category] ?? entry.other;
+  },
+});
+
+const asCatalogue = c =>
+  typeof c === 'function' ? {lookup: c} : typeof c?.lookup === 'function' ? c : exact(c ?? {});
+
+const within = (root, el) => {
+  for (let n = el; n; n = n.parentNode ?? n.host) if (n === root) return true;
+  return false;
+};
+
+/** The locale in force at `el`: nearest [lang], through shadow roots, else <html lang>, else `fallback`. */
+export const localeOf = (el, fallback = 'en') => {
+  for (let n = el; n; n = n.parentNode ?? n.host) {
+    const lang = n.getAttribute?.('lang');
+    if (lang) return lang;
+  }
+  const doc = el?.ownerDocument ?? el ?? globalThis.document;
+  return doc?.documentElement?.getAttribute?.('lang') || fallback;
+};
+
+/**
+ * @param {object} [o]
+ * @param {Record<string, () => Promise<{default: object}>>} [o.shipped]  lazy per-language catalogues
+ * @param {(scope: string, id: string, locale: string) => void} [o.onMissing]  dev coverage hook
+ * @param {string} [o.sourceLocale='en']  language whose source text is already right; never reported missing
+ */
+export function createI18n({shipped = {}, onMissing, sourceLocale = 'en'} = {}) {
+  const apps = new Map(); // locale tag -> catalogue[]
+  const loaded = new Map(); // language -> catalogue | 'pending' | 'failed'
+  const translators = new Map();
+  const watchers = new Map(); // el -> fn
+  const reported = new Set();
+  let missingHook = onMissing;
+
+  const load = lang => {
+    if (loaded.has(lang) || !shipped[lang]) return;
+    loaded.set(lang, 'pending');
+    Promise.resolve()
+      .then(shipped[lang])
+      .then(
+        m => loaded.set(lang, exact(m.default ?? m)),
+        () => loaded.set(lang, 'failed'),
+      )
+      .then(() => api.refresh());
+  };
+
+  const chain = locale => ({
+    lookup(scope, id, category) {
+      const scopes = scopeWalk(scope);
+      const tags = localeWalk(locale);
+      const sources = [];
+      for (const t of tags) for (const c of apps.get(t) ?? []) sources.push(c);
+      const lang = tags[tags.length - 1];
+      load(lang);
+      const s = loaded.get(lang);
+      const pending = s === 'pending';
+      if (s && !pending && s !== 'failed') sources.push(s);
+      for (const c of sources)
+        for (const sc of scopes) {
+          const found = c.lookup(sc, id, category);
+          if (found != null) return found;
+        }
+      // Source text. Report only when a translation was expected and could exist.
+      if (missingHook && !pending && lang !== sourceLocale) {
+        const key = `${locale} ${scope} ${id}`;
+        if (!reported.has(key)) {
+          reported.add(key);
+          missingHook(scope, id, locale);
+        }
+      }
+      return undefined;
+    },
+  });
+
+  const translator = locale => {
+    let tr = translators.get(locale);
+    if (!tr) translators.set(locale, (tr = createTranslator({locale, catalogue: chain(locale)})));
+    return tr;
+  };
+
+  const api = {
+    /** The locale in force at `el`. */
+    locale: el => localeOf(el),
+    /** A translator for `el`'s locale, optionally scoped (`'x3ui.nook'`). */
+    for(el, scope = '') {
+      const tr = translator(localeOf(el));
+      return scope ? tr.scope(scope) : tr;
+    },
+    /** Add an app catalogue for a locale tag or language: messages object, catalogue or function. Earlier adds win. */
+    add(locale, catalogue) {
+      const list = apps.get(locale) ?? [];
+      list.push(asCatalogue(catalogue));
+      apps.set(locale, list);
+      return api;
+    },
+    /** Replace the dev coverage hook `(scope, id, locale)`. */
+    onMissing(fn) {
+      missingHook = fn;
+      reported.clear();
+    },
+    /** Resolve a label: a string as is, or a function of the scoped translator. */
+    text(el, label, scope = '') {
+      return String(typeof label === 'function' ? label(api.for(el, scope)) : label ?? '');
+    },
+    /** Re-run every watcher under `root` (default: all). Returns how many ran. */
+    refresh(root) {
+      let n = 0;
+      for (const [el, fn] of [...watchers])
+        if (!root || within(root, el)) {
+          fn(el);
+          n++;
+        }
+      return n;
+    },
+    /** Register `fn(el)` to run on refresh. Returns an unwatch function; call it on disconnect. */
+    watch(el, fn) {
+      watchers.set(el, fn);
+      return () => watchers.delete(el);
+    },
+    /** Resolves when every shipped catalogue requested so far has settled. */
+    async ready() {
+      while ([...loaded.values()].includes('pending')) await new Promise(r => setTimeout(r, 0));
+    },
+    /** Format a number in `el`'s locale. */
+    number: (el, n, opts) => new Intl.NumberFormat(localeOf(el), opts).format(n),
+    /** Format seconds as a clock, `1:05:03` or `5:03`, with the locale's digits. */
+    duration(el, seconds) {
+      const total = Math.max(0, Math.round(seconds));
+      const locale = localeOf(el);
+      const one = new Intl.NumberFormat(locale);
+      const two = new Intl.NumberFormat(locale, {minimumIntegerDigits: 2});
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      return h ? `${one.format(h)}:${two.format(m)}:${two.format(s)}` : `${one.format(m)}:${two.format(s)}`;
+    },
+  };
+  return api;
+}
+
+/** The window's chain. */
+export const i18n = createI18n({
+  shipped: {es: () => import('../i18n/es.js')},
+});

@@ -1,0 +1,24 @@
+{
+  "x3ui": {
+    "Cancel": null,
+    "Close": null,
+    "Dismiss": null,
+    "More": null,
+    "No results": null,
+    "OK": null,
+    "Search": null,
+    "Undo": null,
+    "{#} items": {
+      "one": null,
+      "other": null
+    },
+    "{#} selected": {
+      "one": null,
+      "other": null
+    }
+  },
+  "x3ui.nook": {
+    "Back": null,
+    "Menu": null
+  }
+}

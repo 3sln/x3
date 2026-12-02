@@ -1,0 +1,36 @@
+import {i18n} from '@3sln/ui';
+
+// One label, resolved per element through the chain. Change the lang to see the
+// shipped catalogue arrive lazily and the labels refresh themselves.
+export default driver => {
+  const lang$ = driver.property('lang', {type: 'text', defaultValue: 'es'});
+  const override$ = driver.property('App override for Close', {type: 'text', defaultValue: ''});
+
+  driver.panel('Demo', (container, signal) => {
+    const host = document.createElement('div');
+    container.append(host);
+    const root = host.attachShadow({mode: 'open'});
+    root.innerHTML = `<style>.row{display:flex;gap:8px;padding:12px;font:14px system-ui;align-items:center}</style>
+      <div class="row"><button id="close"></button><button id="cancel"></button><span id="count"></span><span id="time"></span><code id="loc"></code></div>`;
+    const $ = id => root.getElementById(id);
+    const fill = () => {
+      $('close').textContent = i18n.text($('close'), tr => tr('Close'), 'x3ui');
+      $('cancel').textContent = i18n.text($('cancel'), tr => tr('Cancel'), 'x3ui');
+      $('count').textContent = String(i18n.for(host, 'x3ui')('{#} items', {count: 1234}));
+      $('time').textContent = i18n.duration(host, 3723);
+      $('loc').textContent = i18n.locale(host);
+    };
+    let override = '';
+    for (const l of ['en', 'es']) i18n.add(l, (scope, id) => (scope === 'x3ui' && id === 'Close' && override) || undefined);
+    const stops = [i18n.watch(host, fill)];
+    const subs = [
+      lang$.subscribe(v => { host.lang = v || 'en'; fill(); i18n.refresh(root); }),
+      override$.subscribe(v => { override = v; fill(); }),
+    ];
+    signal.addEventListener('abort', () => {
+      stops.forEach(s => s());
+      subs.forEach(s => s.unsubscribe());
+      container.replaceChildren();
+    });
+  });
+};
