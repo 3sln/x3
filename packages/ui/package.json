@@ -33,6 +33,7 @@
   },
   "size-limit": [
     {"name": "@3sln/ui (core)", "path": "src/core/index.js", "limit": "30 KB", "gzip": true},
+    {"name": "@3sln/ui/theme", "path": "src/theme/index.js", "limit": "6 KB", "gzip": true},
     {"name": "@3sln/ui/pick", "path": "src/compositions/pick/index.js", "limit": "7 KB", "gzip": true},
     {"name": "@3sln/ui/palette", "path": "src/compositions/palette/index.js", "limit": "2 KB", "gzip": true},
     {"name": "@3sln/ui/search", "path": "src/compositions/search/index.js", "limit": "6 KB", "gzip": true},
