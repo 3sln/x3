@@ -34,7 +34,8 @@ const detect = nav => /Mac|iPhone|iPad/.test(nav?.platform || nav?.userAgent || 
  *    `inLayer` bindings run. Can be set later with `configure({layers})`;
  *  - `layout`: anything with `get(code)` (default `navigator.keyboard.getLayoutMap()`, when it exists).
  */
-export function createKeys({window: win = globalThis, context = defaultContext, layers = null, platform, layout = null} = {}) {
+export function createKeys({window: win = globalThis, context = defaultContext, layers = null, platform, layout = null, timers = null} = {}) {
+  const setT = (fn, ms) => (timers?.setTimeout ?? win.setTimeout.bind(win))(fn, ms), clearT = id => (timers?.clearTimeout ?? win.clearTimeout?.bind(win))?.(id);
   const t = new EventTarget();
   const binds = new Map(), overrides = new Map();
   const cfg = {sequenceTimeout: 1500, reserved: {}};
@@ -103,13 +104,13 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
   const describe = (c, from) => ({id: c.b.id, label: c.b.label, keys: format(c.combo, env), next: c.combo.trim().split(/\s+/).slice(from).join(' ')});
 
   function arm(list) {
-    win.clearTimeout?.(timer);
-    if (Number.isFinite(cfg.sequenceTimeout) && cfg.sequenceTimeout <= MAX_TIMER) timer = win.setTimeout(() => reset(), cfg.sequenceTimeout);
+    clearT(timer);
+    if (Number.isFinite(cfg.sequenceTimeout) && cfg.sequenceTimeout <= MAX_TIMER) timer = setT(() => reset(), cfg.sequenceTimeout);
     fire('pending', {depth, prefix: prefixOf(list), candidates: list.map(c => describe(c, depth))});
   }
   function reset(deadEnd) {
     if (!pending) return;
-    pending = null; depth = 0; win.clearTimeout?.(timer);
+    pending = null; depth = 0; clearT(timer);
     fire('pending', deadEnd != null ? {deadEnd: true, prefix: deadEnd} : null);
   }
   function run(c, e) {

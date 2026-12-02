@@ -29,6 +29,22 @@ function mount(html) {
   later(() => host.remove());
   return host;
 }
+// Input commands resolve when the browser has sent the input, not when the page has handled it
+// (Firefox under load): wait on the keys `pending` event instead of assuming it already happened.
+const untilPending = (k, want) => k.pending === want ? Promise.resolve() : new Promise(r => {
+  const on = () => { if (k.pending === want) { k.removeEventListener('pending', on); r(); } };
+  k.addEventListener('pending', on);
+});
+// WTR runs every test file in its own page at once; Firefox routes real mouse input to one
+// page only, so a click can land in a sibling page and never reach this one. Clicking is
+// idempotent here, so repeat it until the page has seen it (`seen()` is true), never a longer sleep.
+async function clickUntil(position, seen) {
+  for (let i = 0; i < 40 && !seen(); i++) {
+    await sendMouse({type: 'click', position});
+    if (!seen()) await new Promise(r => setTimeout(r, 50));
+  }
+  expect(seen(), 'the click reached the page').to.equal(true);
+}
 function make(opts) {
   const k = createKeys(opts);
   later(() => k.dispose());
@@ -136,13 +152,15 @@ for (const [name, platform, mac] of [['Mac', 'MacIntel', true], ['PC', 'Win32', 
 
 describe('sequences: end on click, focus, blur; never complete in an editable', () => {
   it('G pending, click into a field, type d: no command, the field gets d', async () => {
-    const {k, bind, ran} = make({});
+    const {k, bind, ran} = make({timers: {setTimeout: () => 0, clearTimeout() {}}}); // only the click may end it
     const h = mount('<button id="b" style="position:fixed;left:10px;top:10px;width:80px;height:30px">b</button><input id="f" style="position:fixed;left:10px;top:60px;width:120px">');
     bind('go.decks', 'g d');
     h.querySelector('#b').focus();
     await sendKeys({press: 'g'});
-    expect(k.pending).to.equal(true);
-    await sendMouse({type: 'click', position: [40, 75]});
+    await untilPending(k, true, 'g');
+    const f = h.querySelector('#f');
+    await clickUntil([40, 75], () => document.activeElement === f);
+    await untilPending(k, false);
     expect(k.pending, 'a click ends the sequence').to.equal(false);
     await sendKeys({type: 'd'});
     expect(ran).to.deep.equal([]);
@@ -218,15 +236,18 @@ describe('sequenceTimeout', () => {
   });
 
   it('a finite timeout ends the sequence and says so', async () => {
-    const {k, bind} = make({});
+    // an injected clock: the timeout fires when the test says, not when a loaded machine does
+    const clock = {fns: [], setTimeout: (fn, ms) => (clock.ms = ms, clock.fns.push(fn)), clearTimeout: id => { clock.fns[id - 1] = null; }};
+    const {k, bind} = make({timers: clock});
     mount('<button id="b">b</button>').querySelector('#b').focus();
     bind('s', 'g h');
     k.configure({sequenceTimeout: 80});
     const seen = [];
     k.addEventListener('pending', e => seen.push(e.detail));
     await sendKeys({press: 'g'});
-    expect(k.pending).to.equal(true);
-    await sleep(200);
+    await untilPending(k, true);
+    expect(clock.ms).to.equal(80);
+    clock.fns.at(-1)();
     expect(k.pending).to.equal(false);
     expect(seen.at(-1)).to.equal(null);
   });

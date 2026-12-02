@@ -195,6 +195,10 @@ concept-phase test repros over as real tests.
   per-level guard (rejected: normal and more would mix different grounds); lowering the
   more floor (rejected: D011/accessibility card). Cost: light grounds below about L 0.92
   and dark grounds above about L 0.22 now snap (the default theme is unaffected).
+  - Follow-up: the Bun run of theme.test.mjs "0 contrast failures over 400 random
+    seeds" hit bun's 5 s default timeout under load (~4.6 s unloaded). It now passes
+    `{timeout: 60_000}` (node:test and bun both honour the options form); the seed
+    count and coverage are unchanged.
 
 - [x] **P1.3 — Tokens and default theme bake.**
   *Brief*: build script using P1.2 to precompute the terracotta light/dark and
@@ -491,6 +495,18 @@ concept-phase test repros over as real tests.
     Alt+digit reservation and Mac dead-key refusal (it can add to `reserved` via
     `configure`). Not tested: WebKit, real Mac hardware, getLayoutMap on non-US
     layouts (covered by an injected `layout`).
+  - Follow-up: the two keys DOM flakes in Firefox under load had test causes, not
+    a keys.js bug. (1) `sequenceTimeout: 80` raced a real 80 ms timer against the
+    `sendKeys` round-trip: `createKeys` now takes `timers: {setTimeout, clearTimeout}`
+    (default: the window's) and the test fires an injected clock by hand. (2) The
+    click test never saw the click: WTR runs every test file in its own page at once
+    and Firefox routes real mouse input to one page, so `sendMouse` can land in a
+    sibling page (no mousemove/pointerdown reached ours at all). The test now waits on
+    the keys `pending` event and repeats the (idempotent) click until focus moves; it
+    also stubs the timer so only the click can end the sequence. Proof: 20 full
+    Chromium+Firefox DOM runs, two loops concurrently: 0 keys failures (2 runs lost to
+    EADDRINUSE :8000 from the concurrent loops, 1 to the same mouse-routing issue in
+    gesture.test.js "ownership (Rule A) > works inside a shadow root", not fixed here).
 
 - [x] **P1.12 — Commands.**
   *Brief*: `ui.commands` registry (stacked per name), `<x3ui-command>` (12
