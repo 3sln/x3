@@ -1,0 +1,601 @@
+# @3sln/ui — DEVLOG
+
+The live tracker. The deck cards in `deck/` say what @3sln/ui is; this file
+says what is being built, in what order, and why that order. Steps, findings
+and decisions are added here as work happens. Modelled on snug's and emon's
+`DEVLOG.md`.
+
+**Status keys:** `[ ]` not started · `[~]` in progress · `[x]` done ·
+`[!]` blocked (say on what) · `[?]` open question, must be answered before the
+item starts.
+
+**How to take an item.** Every item has a *Brief* (what to build), *Files*
+(where), and *Done when* (the check that goes green). An item is done when its
+check is green **and** its entry here says what was learnt, with the commit. A
+decision taken while doing it gets the next `D###` in the Decisions section —
+decisions do not block work, but they must be written down. Sign-off boxes are
+the maintainer's (@raystubbs) and are never pre-ticked.
+
+**What blocks.** Nothing but pivotal decisions, marked `[!] needs maintainer`:
+making the repo public or publishing to npm (private until the maintainer has
+seen the deck demo), changes to other repos (moving the storia player source,
+deprecating the standalone nook repo, migrating apps), licence changes.
+Everything else: decide, record, continue. Working rules: `AGENTS.md`.
+
+**Every P1–P3 item ships a deck card and a live demo** (`deck/contributing.md`),
+tests in Chromium and Firefox, and stays inside its size budget (D044).
+
+Origin: requirements from the maintainer, 2026-12-01
+(`.claude/coord/requirements.md`, local). Managed by a Claude coordinator with
+Claude subagents.
+
+---
+
+## Current milestones
+
+1. [x] **P0 — Concept phase.** Design system, nook and components concepts,
+   each independently reviewed and revised; deck scaffolded.
+2. [ ] **P1 — Core runtime** in `packages/ui` (≤ 30 KB min+gz).
+3. [ ] **P2 — Compositions**: pick, palette, search, keymap, toast, toolbar, media.
+4. [ ] **P3 — Nook** rebuilt on core + compositions.
+5. [!] **P4 — `@3sln/audiobook` + `<x3ui-audiobook>`** — needs maintainer
+   (moving the player source out of storia).
+6. [!] **P5 — Deck demo review → publish** — needs maintainer.
+7. [!] **P6 — App migrations** — needs maintainer, per app.
+
+**Next up:** P1.1 alone (scaffold; everything else imports it), then batch A in
+parallel worktrees: P1.2, P1.6, P1.7, P1.9, P1.10, P1.13.
+
+## The ordering principle
+
+**1. Pure before DOM.** The theme generator (DOM-free) comes before the baked
+tokens, which come before `install()`; contexts come before keys, keys before
+commands.
+
+**2. Core before compositions.** Nothing in P2 starts until the core API it
+uses has landed with its card; compositions only add, never patch core.
+
+**3. Budgets are gates, not reports.** `size-limit` per entry and the import
+lint exist from P1.1, so core cannot drift heavy.
+
+**4. Docs ship with the code.** An item without its card and demo is not done.
+The deck demo (P5) is therefore a review of finished cards, not a docs sprint.
+
+**5. Other repos last, and only on the maintainer's word.** P4's source move
+and P6's migrations change sibling repos; they wait for the maintainer.
+
+### Parallel batches (P1)
+
+| Batch | Items | Needs |
+|---|---|---|
+| — | P1.1 scaffold | — |
+| A | P1.2 theme · P1.6 motion · P1.7 place + layers · P1.9 gesture · P1.10 context · P1.13 i18n | P1.1 |
+| B | P1.3 tokens bake · P1.11 keys | P1.2 · P1.10 |
+| C | P1.4 install + sheets + SSR · P1.12 commands | P1.3, P1.6 · P1.11, P1.13 |
+| D | P1.5 icons · P1.8 popover/menu/dialog/tooltip | P1.4 · P1.4, P1.7, P1.9 |
+| E | P1.14 budget + shadow-root pass · P1.15 retire DS concept | all of P1 |
+
+---
+
+## Phase 0 — Concept phase
+
+- [x] **P0.1 — Requirements and research.**
+  *Brief*: capture the maintainer's requirements; research the apps (storia,
+  tomo, donki, plume/studio), nook, deck/dodo, Refactoring UI.
+  *Files*: `.claude/coord/{requirements.md,research/}` (local, gitignored).
+  *Done 2026-12-01.*
+
+- [x] **P0.2 — Design system concept, rev 1 → rev 2.**
+  *Brief*: tokens, colour derivation, install factory, sheets, icons, motion,
+  baseline primitives, prototypes.
+  *Files*: `concepts/design-system/`.
+  *Done when*: independent review answered; maintainer amendments folded in.
+  *Done 2026-12-01* (`db3e346`, `a15e561`). Review
+  `.claude/coord/review/ds-review.md`: three broken seams (layer depth always
+  0, layered app CSS losing to x3 layers, contrast solved only against
+  `--x3-bg`) all fixed; response in CONCEPT §13. Install checks 26/26 in
+  Chromium and Firefox; WebKit unverified (local build mismatched).
+
+- [x] **P0.3 — Nook concept, rev 1 → rev 2.**
+  *Files*: `concepts/nook/`.
+  *Done 2026-12-01* (`db3e346`). Review `.claude/coord/review/nook-review.md`:
+  lift-to-expand misfired on a rising thumb arc; bare Alt fired on Alt+Shift,
+  Option-drag, VoiceOver. Both redesigned (rev 2 §15). 43/43 mobile, 60/60
+  desktop headless checks.
+
+- [x] **P0.4 — Composite components concept, rev 1 → rev 2.**
+  *Brief*: core/composition boundary, commands, contexts, i18n, palette,
+  search, keymap, nook frame, media, player plan.
+  *Files*: `concepts/components/`.
+  *Done 2026-12-01* (`5182d67`, `d290004`). Review
+  `.claude/coord/review/components-review.md`: 21 bugs (lifecycle, state
+  churn, failure paths, Tab trap, no live region), all fixed, repros ported
+  into `test-review.mjs`. Chromium 208/208, Firefox 178/178 (touch suites
+  Chromium-only). Learnt: `Object.assign` copying accessors made rev 1's claim
+  checks vacuous — test the test.
+
+- [x] **P0.5 — Deck scaffold and design-system cards.**
+  *Files*: `deck/*.md`, `deck/package.json`, `deck/vite.config.js`.
+  *Done 2026-12-01* (`9fb95b9`, `7d54ddc`, `44debd5`). Cards: overview,
+  principles, visual-design, tokens, theming, install, icons, motion,
+  accessibility, mobile-desktop, conventions, contributing, open-decisions.
+  Refactoring UI coverage audited (`.claude/coord/review/refactoring-ui-coverage.md`).
+  No `deck/demos/` yet.
+
+## Phase 1 — Core runtime (`packages/ui`)
+
+Port the prototypes (`concepts/design-system/x3ui.proto.js`,
+`x3ui-theme.proto.mjs`, `concepts/components/x3ui-components.proto.js`) into
+real ESM modules with tests. Port behaviour, not structure; carry the
+concept-phase test repros over as real tests.
+
+- [ ] **P1.1 — Package scaffold, exports map, gates.**
+  *Brief*: `packages/ui` (`@3sln/ui`, `private: true`), `src/{core,compositions,theme,internal}`;
+  exports map with every subpath stubbed (D028) and a `development` condition
+  (D025 cut 1); web-test-runner + Playwright (Chromium, Firefox) and `node:test`
+  wired (D043); `size-limit` with per-entry budgets from components CONCEPT
+  §2.3 and an import lint (no `core` → `compositions`) (D044); `.scratch/` in
+  `.gitignore`; `deck/demos/` with one smoke demo; root scripts `test`, `size`,
+  `lint`.
+  *Files*: `packages/ui/**`, `package.json`, `.gitignore`, `deck/demos/`.
+  *Done when*: `bun run test` runs a trivial test in Chromium, Firefox, Node
+  and Bun; `bun run size` prints every entry; the lint fails on a planted
+  core→composition import and passes without it.
+
+- [ ] **P1.2 — Theme generator `@3sln/ui/theme`.**
+  *Brief*: `deriveTheme`, `themeCss` (incl. `{diff}`, `{icons}`), `ramp`,
+  `contrast`, `parseColor`, `fmt`, `toHex`, `schemesFor`, `DEFAULT_SEEDS`,
+  `FLOORS`, the report (snapped grounds, failing overrides with nearest pass).
+  DOM-free (D008). Floors per D011, WCAG 2 ratios (D033).
+  *Files*: `packages/ui/src/theme/`, `deck/theming.md`, `deck/demos/theme-*.js`.
+  *Done when*: `node:test` under Node and Bun: 0 contrast failures over 400
+  random seeds against every surface; floors hold; mid-grey snap reported;
+  overrides re-validated. Demo: seeds → live preview.
+
+- [ ] **P1.3 — Tokens and default theme bake.**
+  *Brief*: build script using P1.2 to precompute the terracotta light/dark and
+  contrast-more token strings (shared between blocks, D025 cut 2), static
+  tokens, the `@property` list (typed lengths/numbers only), `--x3-density`
+  and `--x3-contrast` (D010). Per-app adjustment sheets (storia, tomo, donki,
+  plume) as deck examples (D012).
+  *Files*: `packages/ui/src/core/tokens*`, `packages/ui/scripts/`,
+  `deck/tokens.md`.
+  *Done when*: a drift test regenerates and diffs the baked tokens; density
+  and contrast flip two shadow roots deep (Chromium, Firefox).
+
+- [ ] **P1.4 — `install(document)`, sheets, layer order, SSR.**
+  *Brief*: idempotent per Document, one instance per window
+  (`Symbol.for('@3sln/ui')`), registers properties/keyframes/elements (D036);
+  `ui.css.{norm,base,anim,…}` (D005), `ui.sheet`, every sheet opens with the
+  layer order; Tailwind font fallback stacks, no web font (D034); `light-dark()`
+  (D035); keeps server styles; `@3sln/ui/ssr` (`head`, `styleText`,
+  `prepaint`, `iconSvg`, `iconPreloads`).
+  *Files*: `packages/ui/src/core/install*`, `src/ssr/`, `deck/install.md`,
+  `deck/conventions.md`.
+  *Done when*: the 26 concept install checks pass as tests in Chromium and
+  Firefox, plus layered app CSS beating x3 and SSR hydration without a
+  cascade flip (DS review).
+
+- [ ] **P1.5 — Icons.**
+  *Brief*: build pipeline from the pinned Lucide npm package → semantic key
+  map (94 keys), 16 core glyphs, manifest, group shards (D038); `x3ui-icon`
+  (`:state(pending)` after 100 ms, `:state(error)`, `x3ui-icon-error`, retry);
+  `registerSet`, `--x3-icons` chain with per-key fallback, pins `set:name`,
+  `refresh`, `preload`, `defineIcon`; Material Rounded at
+  `@3sln/ui/icons/material`; `LICENSES/` (ISC, Apache-2.0) (D014).
+  *Files*: `packages/ui/src/core/icons*`, `packages/ui/scripts/icons*`,
+  `deck/icons.md`, demo.
+  *Done when*: generated files drift-checked; chain/fallback/pin/shard tests
+  in Chromium and Firefox; 500 icons resolve in one frame batch (concept:
+  ≈ 6 ms Chromium, 11 ms Firefox — record ours).
+
+- [ ] **P1.6 — Motion.**
+  *Brief*: `ui.motion` (keyframes, `timing()`, `spec()` for dodo
+  `withPresence`), `defineMotion` updating WAAPI and `ui.css.anim` live,
+  reduced-motion variants both sides (D006).
+  *Files*: `packages/ui/src/core/motion*`, `deck/motion.md`, demo.
+  *Done when*: tests show both outputs agree and reduced motion swaps both.
+
+- [ ] **P1.7 — Place and layers.**
+  *Brief*: `ui.place` (flip, shift, close when the anchor leaves its clip,
+  resize tracking, RTL, pinch-zoom and keyboard aware); `ui.layers` computed
+  (`modal`, `passive`, `blocking`, `{surface}`, notices plain `showModal()`);
+  `--x3-keyboard-inset`, `--x3-overlay-inset-bottom`.
+  *Files*: `packages/ui/src/core/{place,layers}*`, new card, demo.
+  *Done when*: tests for flip/shift/clip/RTL and layer depth > 0 with nested
+  modals (DS review bug) in Chromium and Firefox.
+
+- [ ] **P1.8 — Popover, menu, dialog, tooltip, `ui.confirm`.**
+  *Brief*: `x3ui-popover` (`:state(sheet|top)`, `presentation`), `x3ui-menu`
+  + `contextMenu()` (disposer), `x3ui-dialog` over a light-DOM `<dialog>`,
+  `ui.dialog`, `ui.confirm` in core (D026), tooltips from `aria-label` +
+  `aria-keyshortcuts` (`popover=hint`); forced colours; sheet drag via
+  `ui.gesture`.
+  *Files*: `packages/ui/src/core/{popover,menu,dialog,tooltip}*`, one card
+  each, demos.
+  *Done when*: keyboard, focus-return, top-layer, shadow-root and
+  forced-colours tests in Chromium and Firefox.
+
+- [ ] **P1.9 — Gesture ownership.**
+  *Brief*: `ui.gesture.drag`, internal `claim` with auto-release, the
+  ownership rule (D017); underlay opt-in (D029).
+  *Files*: `packages/ui/src/core/gesture*`, card, demo.
+  *Done when*: CDP-touch tests (Chromium) and pointer tests (Firefox): a
+  gesture starting on a control is never seen by another; claims exclusive;
+  `ui.gesture.active` is live (concept bug: frozen by `Object.assign`).
+
+- [ ] **P1.10 — Contexts.**
+  *Brief*: `ui.context.define/track/set`, focus (focusin + composedPath),
+  visibility (one IntersectionObserver per element), manual; `when` tags with
+  `!` and a function escape hatch; weights (D027); freeze for surfaces (D019).
+  *Files*: `packages/ui/src/core/context*`, card, demo.
+  *Done when*: shadow-safe focus tests; most-specific resolution table tests.
+
+- [ ] **P1.11 — Keys.**
+  *Brief*: `ui.keys` with one identity rule (`identify`; AZERTY, QWERTZ,
+  Cyrillic, Mac ⌥ round-trip), `when`, sequences (end on click/focus/blur,
+  never in an editable), `validate`, `configure`, `priority`, `candidates`,
+  `cancel`, `keysOf`, `format({t})`, `Infinity` timeout. Pure identity code
+  under `node:test`.
+  *Files*: `packages/ui/src/core/keys*`, card, demo.
+  *Done when*: the 16 identity fixtures round-trip; spoofed Mac + PC suites
+  in Chromium and Firefox.
+
+- [ ] **P1.12 — Commands.**
+  *Brief*: `ui.commands` registry (stacked per name), `<x3ui-command>` (12
+  attributes), `bind`/`bindAll` over `[data-command]`, `x3ui-invoke` and `run`;
+  no native invokers, no observers (D020); prefixed composed events (D037).
+  *Files*: `packages/ui/src/core/commands*`, card, demo.
+  *Done when*: duplicate-name lifecycle tests (review bug 1), state events
+  without re-registration (bug 6).
+
+- [ ] **P1.13 — i18n chain.**
+  *Brief*: `ui.i18n` on `@3sln/bab` (`ChainCatalogue`, `createTranslator`):
+  app catalogues → lazy shipped catalogue → source; hierarchical scopes
+  (D032); per-element locale; `refresh`, `onMissing`, Intl helpers; shipped
+  `es` catalogue (D021).
+  *Files*: `packages/ui/src/core/i18n*`, `packages/ui/src/i18n/`, card, demo.
+  *Done when*: chain order, scope walk, lazy self-refresh tests.
+
+- [ ] **P1.14 — Core budget and shadow-root pass.**
+  *Brief*: measure core with `size-limit`; apply the named cuts in order
+  (D025); run every core demo mounted inside a shadow root; RTL pass.
+  *Done when*: core ≤ 30 KB min+gz green; shadow-root and RTL suites green.
+
+- [ ] **P1.15 — Retire the design-system concept.**
+  *Brief*: confirm every rule in `concepts/design-system/` lives in a card;
+  update `deck/open-decisions.md` and `deck/overview.md` status; delete or
+  mark the concept as history.
+  *Done when*: no concept-only rule remains (listed in this entry).
+
+## Phase 2 — Compositions
+
+Each: subpath entry, card (`tags: [composition]`), demo, own size budget, no
+core patches.
+
+- [ ] **P2.1 — Anchors (internal) + `@3sln/ui/toast`.** `x3ui-toasts`,
+  `toast()`, undo; mounts inside an app modal (D031). *Done when*: tests +
+  budget 2 KB.
+- [ ] **P2.2 — `@3sln/ui/pick`.** Quick-pick shell: in-place repaint on ticks,
+  re-query only on registry change, polite live region, "Show N more", Tab
+  never captured. *Needs*: P1.12. *Done when*: review bugs 3, 5, 7, 8 as
+  tests; budget 7 KB.
+- [ ] **P2.3 — `@3sln/ui/palette`.** Commands view; unavailable hidden;
+  context chips; `>` narrows. *Needs*: P2.2. Budget 2 KB.
+- [ ] **P2.4 — `@3sln/ui/search` + engines.** Lexical, semantic shell, hybrid
+  RRF; one final per source (rows, error, timeout); no scope chips.
+  *Needs*: P2.2. *Done when*: failure-mode tests (bugs 9–11); budget 6 KB.
+- [ ] **P2.5 — `@3sln/ui/keymap`.** Hints, hold controller (Alt 450 ms, Mod
+  off on Mac, D016, D030), editor (reserved keys, swap, prefix and dead-key
+  refusal), persistence. *Needs*: P1.11. Budget 6 KB.
+- [ ] **P2.6 — `@3sln/ui/toolbar`.** Priority overflow, roving tabindex
+  (D031). Budget 2 KB.
+- [ ] **P2.7 — `@3sln/ui/media`.** `mediaCommands`, `mediaSession()` (single
+  owner, skip policy default), `x3ui-media-scrubber` (D041). Budget 4 KB.
+
+## Phase 3 — Nook
+
+- [ ] **P3.1 — `x3ui-nook-frame` + dock.** Opt-in per user and app,
+  `:state(on|off|docked|floating)`, clean disconnect, suspends under a modal
+  (D042), storage `nook:v1:*`. *Needs*: P2.1–P2.5.
+- [ ] **P3.2 — Mobile gestures.** Strip above the finger, menu, slide-up-to-
+  scrub with safeguards (D018), 48 px edge clearance; CDP-touch tests.
+- [ ] **P3.3 — Desktop.** Alt-hold quick options (D016), lazy palette/search/
+  keymap, sequences overlay, guide.
+- [ ] **P3.4 — Nook card, demos (tomo mobile, donki desktop), i18n.** Budget
+  10 KB.
+- [!] **P3.5 — Deprecate the standalone `../nook` repo.** Needs maintainer.
+
+## Phase 4 — Audiobook
+
+- [!] **P4.1 — Move the storia player source into this repo.** Needs
+  maintainer (changes storia). Plan: components CONCEPT §9.2.
+- [ ] **P4.2 — `@3sln/audiobook`** (DOM-free core, media, lpf; `node:test`).
+  *Needs*: P4.1.
+- [ ] **P4.3 — `<x3ui-audiobook>`** at `@3sln/ui/audiobook` on tokens, icons,
+  commands, media parts; slots kept, render hooks replaced by commands.
+  *Needs*: P4.2, P2.7.
+
+## Phase 5 — Deck demo and publish
+
+- [ ] **P5.1 — Demo pack.** Every card and demo complete; deck builds;
+  checks run listed with engines.
+- [!] **P5.2 — Deck demo review with the maintainer.** Needs maintainer.
+- [!] **P5.3 — Make 3sln/ui public; publish `@3sln/ui`, `@3sln/audiobook`.**
+  Needs maintainer, after P5.2.
+
+## Phase 6 — App migrations
+
+No back-compat: re-baseline (DS CONCEPT §9). Each needs the maintainer's
+go-ahead.
+
+- [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
+- [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
+- [!] **P6.3 — donki** (desktop, grading takeover). Needs maintainer.
+- [!] **P6.4 — plume/studio** (compact density, transport). Needs maintainer.
+
+---
+
+## Decisions
+
+Append-only. Each entry says what was decided, why, and what else was
+considered. D001–D023 were decided by the maintainer in conversation on
+2026-12-01 and need no sign-off. D024 onwards were taken by the architect or
+designer; an unticked box is a decision not yet read, and does not block work.
+Rejecting one means striking it through with what replaces it.
+
+### D001 — Repository 3sln/ui, package `@3sln/ui`, MIT; private until the deck demo
+**Decision**: github.com/3sln/ui, MIT. The repo stays private until the
+maintainer has seen the deck demo (P5.2).
+Decided by the maintainer, 2026-12-01.
+
+### D002 — Deck cards are the canonical documentation
+**Decision**: cards in `deck/` read as plain Markdown or via the deck server;
+README is a short pointer; no duplication. Every component ships with a card
+and a live demo. `concepts/` is history, retired as cards land.
+Decided by the maintainer, 2026-12-01.
+
+### D003 — Core vs compositions; a light framework
+**Decision**: core stays light and separate from big compositions, which are
+opt-in and never loaded by `install()`.
+Decided by the maintainer, 2026-12-01.
+
+### D004 — No CSS files shipped; an `install(document)` factory
+**Decision**: install registers properties, keyframes, elements and the icon
+sprite through JS and returns the styling package (constructed sheets etc.).
+Decided by the maintainer, 2026-12-01.
+
+### D005 — Shadow roots select sheets explicitly
+**Decision**: `ui.css.{norm,base,anim,…components}`; no `ui.adopt`; the
+tokens sheet is not exposed (tokens inherit); `ui.sheet` tagged template.
+Decided by the maintainer, 2026-12-01.
+
+### D006 — Motion: one registry, two outputs
+**Decision**: WAAPI keyframes as `ui.motion` and `@keyframes` in `ui.css.anim`.
+Decided by the maintainer, 2026-12-01.
+
+### D007 — Themes are plain stylesheets
+**Decision**: a theme sets `--x3-*`; no `setTheme` SDK.
+Decided by the maintainer, 2026-12-01.
+
+### D008 — Independent theme generator at `@3sln/ui/theme`
+**Decision**: DOM-free; runs in a page, a Worker, Node and Bun, so static
+generation is first-class. The runtime never imports it.
+Decided by the maintainer, 2026-12-01.
+
+### D009 — Classes are the styling hooks; links styled only in prose
+**Decision**: `.x3-<role>` classes, not data attributes; links styled inside
+`.x3-prose` or with `.x3-link` only.
+Decided by the maintainer, 2026-12-01.
+
+### D010 — Scoped settings are CSS custom properties
+**Decision**: `--x3-density` (number), native `color-scheme`, `--x3-contrast`;
+`data-x3-input` dropped.
+Decided by the maintainer, 2026-12-01.
+
+### D011 — A subtle text tier for redundant/ordinal text
+**Decision**: kept; raised under `prefers-contrast: more` and
+`--x3-contrast`. WCAG floors apply only to main and secondary text.
+Decided by the maintainer, 2026-12-01.
+
+### D012 — Default theme and per-app sheets; snap mid-grey grounds
+**Decision**: one light/dark default with a terracotta accent plus small
+per-app adjustment sheets; mid-grey publisher grounds snap to a clean tone.
+Decided by the maintainer, 2026-12-01.
+
+### D013 — Density and shape
+**Decision**: comfortable 40 px default, compact for plume, 8 px radius, pills
+only for chips, tags and toasts.
+Decided by the maintainer, 2026-12-01.
+
+### D014 — Icons
+**Decision**: Lucide default (ISC), Material optional (Apache-2.0); themable
+sets via the `--x3-icons` chain with per-key fallback; semantic keys; vendor
+pins `set:name`; lazy shards, preload, pending and error states.
+Decided by the maintainer, 2026-12-01.
+
+### D015 — Nook: `x3ui-nook-frame`, split, opt-in
+**Decision**: element `x3ui-nook-frame`; nook split into commands/palette,
+keymap, search and nook; opt-in per user. Nook moves into this repo (D022).
+Decided by the maintainer, 2026-12-01.
+
+### D016 — Holding Alt shows quick options until released
+Decided by the maintainer, 2026-12-01.
+
+### D017 — Gesture ownership
+**Decision**: controls react only to gestures that begin on them; a claimed
+gesture is exclusive.
+Decided by the maintainer, 2026-12-01.
+
+### D018 — Slide-up-to-scrub kept, with safeguards
+Decided by the maintainer, 2026-12-01. Real-phone tuning is future work.
+
+### D019 — Contexts and when-clauses with labelled tags
+Decided by the maintainer, 2026-12-01 (`requirements.md`, components round).
+
+### D020 — No native `commandfor` support; no global MutationObservers
+**Decision**: commands register via `<x3ui-command>` or JS only.
+Decided by the maintainer, 2026-12-01.
+
+### D021 — i18n via `@3sln/bab`, with app overrides
+Decided by the maintainer, 2026-12-01.
+
+### D022 — Nook and the storia player move into this repo
+**Decision**: both live here. The cross-repo steps (moving source out of
+storia, deprecating `../nook`) still wait for the maintainer (P3.5, P4.1).
+Decided by the maintainer, 2026-12-01.
+
+### D023 — Refactoring UI distilled in our own words only
+**Decision**: no copied text in cards.
+Decided by the maintainer, 2026-12-01.
+
+### D024 — Process: decide and record; only pivotal decisions block
+**Decision**: as the header and `AGENTS.md` say.
+Decided by the maintainer, 2026-12-01.
+
+### D025 — Core budget ≤ 30 KB min+gz, with named cuts
+**Decision**: hold 30 KB (prototype measures 32.2). Cuts in order: dev-only
+validation to a `development` condition (≈ 1–1.5 KB); shared token strings
+(≈ 0.5 KB); then `ui.confirm/prompt` to `@3sln/ui/dialogs`.
+**Why**: the maintainer wants a light core; the cuts are known and cheap.
+**Alternatives**: 35 KB (rejected unless real code proves the cuts short).
+- [ ] **Signed off** (@raystubbs)
+
+### D026 — `ui.confirm` in core
+**Decision**: core, unless D025's third cut is needed.
+**Why**: apps and compositions (undo, destructive actions) all need it.
+**Alternatives**: `@3sln/ui/dialogs`.
+- [ ] **Signed off** (@raystubbs)
+
+### D027 — Context weights focus 4 > manual 2 > visible 1
+**Decision**: most-specific binding wins, weighted; surfaces freeze context.
+**Why**: focus is the strongest signal of intent; visibility the weakest.
+**Alternatives**: VS Code's recency tie-break; an explicit `rank` (added only
+if a real conflict resolves wrongly).
+- [ ] **Signed off** (@raystubbs)
+
+### D028 — One package with subpaths; `@3sln/audiobook` separate
+**Decision**: `@3sln/ui` with subpaths for everything DOM; a separate DOM-free
+`@3sln/audiobook` (tomo's server imports it).
+**Why**: lightness comes from the import graph; one version can't skew; one
+instance per window stays trivially true.
+**Alternatives**: a package per composition (peer-range matrix, dedupe risk).
+- [ ] **Signed off** (@raystubbs)
+
+### D029 — Underlay opt-in
+**Why**: measured no benefit in Chromium or Firefox. WebKit run pending.
+- [ ] **Signed off** (@raystubbs)
+
+### D030 — Mod-hold off by default on Mac
+**Why**: ⌘-hold collides with OS and app habits; pref `holdMod` turns it on.
+- [ ] **Signed off** (@raystubbs)
+
+### D031 — Toast and toolbar are compositions
+**Decision**: `@3sln/ui/toast` (the maintainer named toast) and
+`@3sln/ui/toolbar` (same test: not every app needs it).
+- [ ] **Signed off** (@raystubbs)
+
+### D032 — Hierarchical i18n scopes
+**Decision**: `x3ui.nook → x3ui → ''`, walked by our chain; bab's format is
+unchanged. Upstreaming to bab is proposed in "Found upstream", not done.
+**Alternatives**: translate shared words per scope; upstream first.
+- [ ] **Signed off** (@raystubbs)
+
+### D033 — WCAG 2 ratios now, APCA later
+**Decision**: the solver uses WCAG 2; an advisory APCA column later.
+- [ ] **Signed off** (@raystubbs)
+
+### D034 — No web font
+**Decision**: system stacks (Tailwind's fallbacks).
+- [ ] **Signed off** (@raystubbs)
+
+### D035 — `light-dark()` baseline
+**Decision**: baseline; an optional `@supports` light block in the SSR sheet
+for old Safari (≈ 1 KB).
+- [ ] **Signed off** (@raystubbs)
+
+### D036 — Register all elements on install
+**Why**: tiny, avoids per-element imports; compositions register their own.
+- [ ] **Signed off** (@raystubbs)
+
+### D037 — Prefixed, composed events
+**Decision**: `x3ui-*` event names, composed.
+- [ ] **Signed off** (@raystubbs)
+
+### D038 — Icon shard granularity
+**Decision**: groups of 10–25 icons; nook's icons one shard, preloaded when
+its handle first renders.
+- [ ] **Signed off** (@raystubbs)
+
+### D039 — No theme CLI yet
+**Why**: a 15-line build script over `@3sln/ui/theme` covers it.
+- [ ] **Signed off** (@raystubbs)
+
+### D040 — No util sheet
+**Why**: layout and utility classes are out of scope (overview "won't build").
+- [ ] **Signed off** (@raystubbs)
+
+### D041 — The rest of components §21
+**Decision**: `quick` explicit, takeover as a scope option; `go` folded into
+`do`; two handler styles (`x3ui-invoke`, `run`); `<x3ui-command>` at 12
+attributes; anchors and `gesture.claim` internal; no scope chips in search;
+`x3ui-media-rate/time/transport` deferred; no "hidden" handle mode;
+`@3sln/ui/media` owns MediaSession with storia's skip policy as default;
+shipped catalogues lazy and self-refreshing.
+- [ ] **Signed off** (@raystubbs)
+
+### D042 — Nook suspends under an app modal
+**Decision**: handle hidden, surfaces closed, only Esc; a modal may opt in
+with `nook.scope(name, items, {layer})`.
+**Alternatives**: usable under modals (focus-trap conflicts).
+- [ ] **Signed off** (@raystubbs)
+
+### D043 — Test runners
+**Decision**: DOM modules: web-test-runner + `@web/test-runner-playwright`,
+Chromium and Firefox (dodo). DOM-free modules: `node:test`, under Node and
+Bun (nook). WebKit is unavailable locally (mismatched Playwright build); see
+Future work.
+**Why**: follows the sibling repos we build on; real browsers for DOM, fast
+pure tests for the theme, audiobook, key identity and i18n.
+**Alternatives**: Playwright Test for everything (heavier for pure modules);
+happy-dom (misses top layer, `:state()`, adoptedStyleSheets fidelity).
+- [ ] **Signed off** (@raystubbs)
+
+### D044 — Lightness is enforced: `size-limit` per entry + an import lint
+**Decision**: per-entry budgets from components CONCEPT §2.3; a lint refusing
+`core` → `compositions` imports. Both run from P1.1.
+- [ ] **Signed off** (@raystubbs)
+
+---
+
+## Findings
+
+- `.claude/coord/` (requirements, research, reviews) is gitignored, so the
+  concept-phase reviews cited above exist only locally. Commit them under
+  `concepts/` if they should survive the checkout.
+
+## Found upstream
+
+Not ours to fix here; file or note, never edit the sibling repo.
+
+- **deck #7** (links) — filed at 3sln/deck. Our cards use `./?c=%2Fname.md`
+  as the workaround (`deck/contributing.md`).
+- **deck #8** (bun / highlight.js) — filed at 3sln/deck.
+- **deck `deck-demo.md`** shows stale `$styling` props in its full example;
+  dodo now uses chained `.style()`. Not yet filed.
+- **bab: hierarchical scopes** (D032) — propose a `ChainCatalogue` option
+  so scope parents are walked in bab itself. Not yet filed.
+
+## Future work
+
+- Safari/WebKit verification on a real device (`cap` units, popover
+  `::backdrop`, `vector-effect`, `light-dark()`, `position-area`, `:state()`,
+  IntersectionObserver thresholds, the underlay).
+- Real-phone gesture tuning (slide-up-to-scrub, 35°, edge clearance).
+- APCA advisory column (D033).
+- Theme CLI, if a second consumer wants it (D039).
+- Upstream bab hierarchical scopes (D032).
+- Deck link fix (#7); drop the `./?c=` workaround when it lands.
+- Not yet built (concept gaps): submenus, checkbox menu items, `ui.prompt`,
+  `ui.choose`, logical placement sides, drag-to-dismiss beyond the grip,
+  top-layer exit animation, `navigator.virtualKeyboard` inset.
