@@ -1479,34 +1479,34 @@ core patches.
     skipped. `bun run lint` ok. `bun run build` ok (31 cards). `bun run size`: nook 6.4 of 10, menu 2.72 of 3, options 1.6
     of 2, guide (new) 3.03 of 3.2, touch 5.41 of 6, desktop 4.18 of 4.5, keymap 8.28 of 8.5, search 3.34 of 6; core
     unchanged.
-  - **Decision (D-pending):** the guide is hands-on through a nook scope on its own dialog: the real nook moves into the
+  - **Decision (D117):** the guide is hands-on through a nook scope on its own dialog: the real nook moves into the
     guide with three practice items and steps tick when done. **Why:** "live practice where cheap": the scope mechanism
     (D042 opt-in) already mounts the nook in a modal, so practice costs three registrations, and nothing the app owns can be
     run by accident while learning. **Alternatives:** a text-only dialog (the P3.1 placeholder); a coach-mark tour over the
     app's own quick items (runs real app verbs; differs per app).
-  - **Decision (D-pending):** the first-run hint is stored as shown the moment it appears (not on dismissal), per app.
+  - **Decision (D118):** the first-run hint is stored as shown the moment it appears (not on dismissal), per app.
     **Why:** "never intrudes again": a reload, a crash or a closed tab must not bring it back; the guide stays one tap away
     in options. **Alternatives:** store on dismissal (it reappears on every load until dismissed); shared across apps (one
     hint per origin, though each app's dock differs).
-  - **Decision (D-pending):** the guide and hint are one lazy module with their own size entry, 3.2 KB (measured 3.03,
+  - **Decision (D119):** the guide and hint are one lazy module with their own size entry, 3.2 KB (measured 3.03,
     mostly English text). **Why:** D105's pattern: loaded only when the guide opens or the hint is due, so the eager frame
     and options keep their budgets. **Alternatives:** inside options.js (its 2 KB budget breaks).
-  - **Decision (D-pending):** keymap gets an explicit opt-in, `configure({holdUnderModal: (topModal) => boolean})`; nook
+  - **Decision (D120):** keymap gets an explicit opt-in, `configure({holdUnderModal: (topModal) => boolean})`; nook
     passes "the nook is scoped". **Why:** the hold controller's `blocked` rule protects every app modal; only a modal that
     opted into the nook should arm it, and `candidates()` already filters by `inLayer`. **Alternatives:** drop `blocked` and
     rely on `inLayer` filtering everywhere (holding Alt in a confirm would arm too).
-  - **Decision (D-pending):** D8 dedupe lives in search and applies only when the search shows commands: a source row is
+  - **Decision (D121):** D8 dedupe lives in search and applies only when the search shows commands: a source row is
     dropped when its `dedupe` equals an available, listed command's name, or its `href` equals that command's `href`, and
     that command matches the text (lexical >= 0.2 over title, keywords, subtitle). **Why:** a duplicate is only redundant
     while the command row is on screen; no core change (command state already carries `href`; core is at budget).
     **Alternatives:** a `dedupe` field on commands (core state change); drop duplicates whether or not the command matched
     (loses the row).
-  - **Decision (D-pending):** the handle hides for the on-screen keyboard by viewport geometry (visual viewport > 150 px
+  - **Decision (D122):** the handle hides for the on-screen keyboard by viewport geometry (visual viewport > 150 px
     shorter than the window at page scale 1), in the touch layer, floating handle only. **Why:** a focused field is not a
     keyboard (hardware keyboards, touchscreen laptops); pinch zoom is excluded by the scale check, as in core's
     `--x3-keyboard-inset`; 150 px clears browser toolbar changes. **Alternatives:** hide while an editable has focus on a
     coarse pointer (the concept's rule); read `--x3-keyboard-inset` (same geometry, a style read per resize).
-  - **Decision (D-pending):** the menu's quick row mirrors the strip only on touch; with a keyboard it reads 1..N left to
+  - **Decision (D123):** the menu's quick row mirrors the strip only on touch; with a keyboard it reads 1..N left to
     right. **Why:** each input's row matches the strip that input shows (touch: 1 nearest the thumb; hold Alt: the digit
     row). **Alternatives:** always mirror by hand (the concept's M4 fix; on desktop it would contradict Alt+1).
   - **Audit: `concepts/nook/`** (section -> where it lives now):
@@ -2237,6 +2237,41 @@ suite gets slow).
 ### D116 — P3.2: `@3sln/ui/nook/touch` export, so an app (or the demo) can attach the gestures on a device …
 **Decision**: `@3sln/ui/nook/touch` export, so an app (or the demo) can attach the gestures on a device without a coarse pointer (`ui.nook.use(touch)`). Touch budget 6 KB (5.41: the engine plus its own sheet; loaded only on coarse-pointer devices). **Alternatives:** a frame attribute (frame.js is shared).
 (Recorded in the P3.2 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D117 — P3.4: the guide is hands-on through a nook scope on its own dialog: the real nook moves into …
+**Decision**: the guide is hands-on through a nook scope on its own dialog: the real nook moves into the guide with three practice items and steps tick when done. **Why:** "live practice where cheap": the scope mechanism (D042 opt-in) already mounts the nook in a modal, so practice costs three registrations, and nothing the app owns can be run by accident while learning. **Alternatives:** a text-only dialog (the P3.1 placeholder); a coach-mark tour over the app's own quick items (runs real app verbs; differs per app).
+(Recorded in the P3.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D118 — P3.4: the first-run hint is stored as shown the moment it appears (not on dismissal), per …
+**Decision**: the first-run hint is stored as shown the moment it appears (not on dismissal), per app. **Why:** "never intrudes again": a reload, a crash or a closed tab must not bring it back; the guide stays one tap away in options. **Alternatives:** store on dismissal (it reappears on every load until dismissed); shared across apps (one hint per origin, though each app's dock differs).
+(Recorded in the P3.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D119 — P3.4: the guide and hint are one lazy module with their own size entry, 3.2 KB (measured 3.03 …
+**Decision**: the guide and hint are one lazy module with their own size entry, 3.2 KB (measured 3.03, mostly English text). **Why:** D105's pattern: loaded only when the guide opens or the hint is due, so the eager frame and options keep their budgets. **Alternatives:** inside options.js (its 2 KB budget breaks).
+(Recorded in the P3.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D120 — P3.4: keymap gets an explicit opt-in, `configure({holdUnderModal: (topModal) => boolean})` …
+**Decision**: keymap gets an explicit opt-in, `configure({holdUnderModal: (topModal) => boolean})`; nook passes "the nook is scoped". **Why:** the hold controller's `blocked` rule protects every app modal; only a modal that opted into the nook should arm it, and `candidates()` already filters by `inLayer`. **Alternatives:** drop `blocked` and rely on `inLayer` filtering everywhere (holding Alt in a confirm would arm too).
+(Recorded in the P3.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D121 — P3.4: D8 dedupe lives in search and applies only when the search shows commands: a source row …
+**Decision**: D8 dedupe lives in search and applies only when the search shows commands: a source row is dropped when its `dedupe` equals an available, listed command's name, or its `href` equals that command's `href`, and that command matches the text (lexical >= 0.2 over title, keywords, subtitle). **Why:** a duplicate is only redundant while the command row is on screen; no core change (command state already carries `href`; core is at budget). **Alternatives:** a `dedupe` field on commands (core state change); drop duplicates whether or not the command matched (loses the row).
+(Recorded in the P3.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D122 — P3.4: the handle hides for the on-screen keyboard by viewport geometry (visual viewport > 150 …
+**Decision**: the handle hides for the on-screen keyboard by viewport geometry (visual viewport > 150 px shorter than the window at page scale 1), in the touch layer, floating handle only. **Why:** a focused field is not a keyboard (hardware keyboards, touchscreen laptops); pinch zoom is excluded by the scale check, as in core's `--x3-keyboard-inset`; 150 px clears browser toolbar changes. **Alternatives:** hide while an editable has focus on a coarse pointer (the concept's rule); read `--x3-keyboard-inset` (same geometry, a style read per resize).
+(Recorded in the P3.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D123 — P3.4: the menu's quick row mirrors the strip only on touch; with a keyboard it reads 1..N left …
+**Decision**: the menu's quick row mirrors the strip only on touch; with a keyboard it reads 1..N left to right. **Why:** each input's row matches the strip that input shows (touch: 1 nearest the thumb; hold Alt: the digit row). **Alternatives:** always mirror by hand (the concept's M4 fix; on desktop it would contradict Alt+1).
+(Recorded in the P3.4 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
