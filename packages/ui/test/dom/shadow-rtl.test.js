@@ -5,6 +5,7 @@
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
+import '../../src/compositions/toast/index.js';
 
 import commands from '../../../../deck/demos/commands.js';
 import context from '../../../../deck/demos/context.js';
@@ -21,10 +22,11 @@ import placeBasic from '../../../../deck/demos/place-basic.js';
 import popover from '../../../../deck/demos/popover.js';
 import themePlayground from '../../../../deck/demos/theme-playground.js';
 import tokens from '../../../../deck/demos/tokens.js';
+import toast from '../../../../deck/demos/toast.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
 const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, media, menu, motion, 'place-basic': placeBasic,
-  popover, 'theme-playground': themePlayground, tokens, tooltip};
+  popover, 'theme-playground': themePlayground, toast, tokens, tooltip};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -229,6 +231,31 @@ for (const mode of MODES) {
       if (mode.rtl) expect(yr.left).to.be.below(nr.left); else expect(yr.left).to.be.above(nr.left);
       yes.click();
       expect(await until(() => /confirm: true/.test(m.$('#out').textContent))).to.equal(true);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('toast: a toast appears bottom-centre inside the viewport and Undo runs; with a provider it sits beside it', async () => {
+      m = await mount(toast, mode);
+      m.$('#undo').click();
+      const region = () => ui.toast?.region;
+      expect(await until(() => region()?.shadowRoot.querySelector('.t')), 'the toast renders').to.be.ok;
+      await frames(4);
+      const t = region().shadowRoot.querySelector('.t');
+      expect(inViewport(t.getBoundingClientRect())).to.equal(true);
+      expect(region().dataset.anchoredBy).to.equal('viewport');
+      const cx = region().getBoundingClientRect();
+      expect(Math.abs(cx.left + cx.width / 2 - innerWidth / 2)).to.be.below(2);
+      t.querySelector('button').click();
+      expect(m.$('#out').textContent).to.match(/^restored item/);
+      m.$('#provider').click();
+      m.$('#undo').click();
+      expect(await until(() => region().dataset.anchoredBy === 'demo' && region().shadowRoot.querySelector('.t:not(.out)'))).to.be.ok;
+      await frames(4);
+      const spot = m.$('#spot').getBoundingClientRect(), rr = region().getBoundingClientRect();
+      expect(rr.bottom <= spot.top + 1 || rr.top >= spot.bottom - 1, 'beside the anchor, flipped below when there is no room above').to.equal(true);
+      if (mode.rtl) expect(rr.right, 'top-start is the right edge in rtl').to.be.closeTo(spot.right, 10); // 8px viewport margin
+      else expect(rr.left).to.be.closeTo(spot.left, 10);
+      ui.toast.clear();
       expect(errors).to.deep.equal([]);
     });
 

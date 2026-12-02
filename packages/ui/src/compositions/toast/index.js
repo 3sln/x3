@@ -1,1 +1,189 @@
-export {};
+// @3sln/ui/toast: `ui.toast(message, {action, undo, timeout, kind})` and the `<x3ui-toasts>` region.
+//
+// Importing this module registers the sheet, the element and the `toast` service through install()'s
+// seams (D036); install() itself never loads it. The region is one `popover=manual` element holding a
+// polite live region. It mounts inside the topmost modal while one is open (anything outside a modal is
+// inert, so an Undo there would not be clickable), moves back to <body> when the modal closes, and is
+// placed through the internal anchors seam by purpose `status`: bottom-centre of the visible viewport by
+// default, or wherever a provider such as nook answers.
+import {registerSheet, registerElements, registerService} from '../../core/registry.js';
+import {i18n} from '../../core/i18n.js';
+import {anchors} from '../../internal/anchors.js';
+
+export const TOAST_CSS = `
+:host{position:fixed;inset:auto;margin:0;border:0;background:none;overflow:visible;pointer-events:none;
+  inline-size:max-content;max-inline-size:min(32rem,calc(var(--x3-place-max-inline,100vw) - var(--x3-inset-left) - var(--x3-inset-right)));
+}
+:host(:popover-open){display:block}
+.list{display:grid;justify-items:center;gap:var(--x3-space-2);padding-block-end:var(--x3-reserve-bottom);}
+.t{pointer-events:auto;display:flex;align-items:center;gap:var(--x3-space-2);min-block-size:2.75rem;padding:.5rem .5rem .5rem 1rem;
+  max-inline-size:100%;color:var(--x3-fg-inverse);background:var(--x3-surface-inverse);border-radius:var(--x3-radius-3);
+  box-shadow:var(--x3-elevation-sheet);font:var(--x3-weight-regular) var(--x3-text-sm)/1.4 var(--x3-font-ui);
+  border-inline-start:.25rem solid var(--k,transparent);
+  transition:opacity var(--x3-duration-3) var(--x3-ease-enter),translate var(--x3-duration-3) var(--x3-ease-enter);}
+.t[data-kind=success]{--k:var(--x3-success-text)}
+.t[data-kind=warning]{--k:var(--x3-warning-text)}
+.t[data-kind=error]{--k:var(--x3-danger)}
+@starting-style{.t{opacity:0;translate:0 calc(var(--x3-motion-scale) * 8px)}}
+.t.out{opacity:0;transition-duration:var(--x3-duration-2);transition-timing-function:var(--x3-ease-exit);}
+.msg{flex:1;min-inline-size:0;overflow-wrap:anywhere;padding-inline-end:.5rem}
+button{font:inherit;font-weight:var(--x3-weight-strong);color:var(--x3-fg-inverse);padding:.4rem .7rem;border:0;background:none;border-radius:var(--x3-radius-2);cursor:pointer;}
+button:hover{background:color-mix(in oklch,var(--x3-fg-inverse) 12%,transparent);}
+button:focus-visible{outline:2px solid var(--x3-fg-inverse);outline-offset:1px}
+@media (forced-colors:active){.t{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}button{color:CanvasText}}
+`;
+
+registerSheet('toast', TOAST_CSS);
+
+registerElements((ui, win) => {
+  if (win.customElements.get('x3ui-toasts')) return;
+  win.customElements.define('x3ui-toasts', class X3Toasts extends win.HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({mode: 'open'}).innerHTML = '<div class="list" role="status" aria-live="polite" part="list"></div>';
+    }
+    connectedCallback() {
+      const root = this.shadowRoot;
+      root.adoptedStyleSheets = [ui.css.base, ui.css.toast].filter(Boolean);
+      this.setAttribute('popover', 'manual');
+      this.dataset.x3Layer = 'none'; // never a layer: it must not block keys or count as a modal
+      const label = () => root.querySelector('.list').setAttribute('aria-label', i18n.text(this, tr => tr('Notifications'), 'x3ui'));
+      label();
+      this.unwatch = i18n.watch(this, label);
+    }
+    disconnectedCallback() { this.unwatch?.(); }
+  });
+});
+
+const MAX = 4; // toasts shown at once; the oldest makes way
+const EXIT_MS = 160;
+
+/**
+ * The `toast` service for one package. `toast(message, options)` returns a dismiss function.
+ * `message` and `action.label` are strings or `tr => message` (translated in the `x3ui` scope).
+ * Options: `action: {label, run}`, `undo: fn` (sugar for a translated Undo action), `timeout` in ms
+ * (default 5000, 10000 with an action; 0 keeps it until dismissed), `kind: info|success|warning|error`.
+ */
+export function createToasts(ui) {
+  const {doc, win} = ui;
+  const A = anchors(ui);
+  let region = null, stopTracking = null;
+  const items = new Set();
+  const t = (el, l) => i18n.text(el, l, 'x3ui');
+
+  const host = () => ui.layers.topModal?.container ?? doc.body;
+  const open = () => region?.matches(':popover-open');
+
+  function track() {
+    let raf = 0;
+    const run = () => { raf = 0; if (open()) A.place(region, 'status'); };
+    const schedule = () => { if (!raf) raf = win.requestAnimationFrame(run); };
+    const ro = new win.ResizeObserver(schedule);
+    ro.observe(region);
+    const vv = win.visualViewport;
+    A.addEventListener('change', schedule);
+    win.addEventListener('resize', schedule);
+    win.addEventListener('scroll', schedule, true);
+    vv?.addEventListener('resize', schedule);
+    vv?.addEventListener('scroll', schedule);
+    run();
+    return () => {
+      win.cancelAnimationFrame(raf);
+      ro.disconnect();
+      A.removeEventListener('change', schedule);
+      win.removeEventListener('resize', schedule);
+      win.removeEventListener('scroll', schedule, true);
+      vv?.removeEventListener('resize', schedule);
+      vv?.removeEventListener('scroll', schedule);
+    };
+  }
+
+  function show() {
+    region ??= doc.createElement('x3ui-toasts');
+    const h = host();
+    if (region.parentNode !== h) { hide(); h.append(region); }
+    if (!open()) { region.showPopover(); stopTracking = track(); }
+  }
+  function hide() {
+    stopTracking?.(); stopTracking = null;
+    if (open()) region.hidePopover();
+  }
+
+  // A modal opened or closed: keep the region where it stays clickable.
+  const onLayers = () => {
+    if (!items.size || !region || region.parentNode === host()) return;
+    show();
+  };
+  ui.layers.addEventListener('change', onLayers);
+
+  function toast(message, {action, undo, timeout, kind = 'info'} = {}) {
+    show();
+    const list = region.shadowRoot.querySelector('.list');
+    const el = doc.createElement('div');
+    el.className = 't';
+    el.dataset.kind = kind;
+    const msg = doc.createElement('span');
+    msg.className = 'msg';
+    el.append(msg);
+    if (undo) action = {label: tr => tr('Undo'), run: undo};
+    const life = timeout ?? (action ? 10000 : 5000); // actions need time (WCAG 2.2.1)
+    const persistent = !(life > 0) || life === Infinity;
+    let timer = 0, gone = false;
+    const dismiss = () => {
+      if (gone) return;
+      gone = true;
+      clearTimeout(timer);
+      items.delete(dismiss);
+      unwatch();
+      el.classList.add('out');
+      setTimeout(() => { el.remove(); if (!items.size) hide(); }, ui.env().reducedMotion ? 0 : EXIT_MS);
+    };
+    const button = (label, fn) => {
+      const b = doc.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      el.append(b);
+      return b;
+    };
+    const act = action ? button('', () => { if (!gone) { dismiss(); action.run?.(); } }) : null;
+    const x = persistent ? button('×', dismiss) : null;
+    // chrome text is re-rendered when a catalogue arrives late (the shipped ones load on first use)
+    const render = () => {
+      msg.textContent = t(region, message);
+      if (act) act.textContent = t(region, action.label);
+      x?.setAttribute('aria-label', t(region, tr => tr('Dismiss')));
+    };
+    render();
+    const unwatch = i18n.watch(el, render);
+    const arm = ms => { clearTimeout(timer); if (!persistent) timer = setTimeout(dismiss, ms); };
+    // paused while hovered or focused (WCAG 2.2.1), then a short grace period
+    el.addEventListener('pointerenter', () => clearTimeout(timer));
+    el.addEventListener('pointerleave', () => arm(2000));
+    el.addEventListener('focusin', () => clearTimeout(timer));
+    el.addEventListener('focusout', () => arm(2000));
+    el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); dismiss(); } });
+    items.add(dismiss);
+    while (items.size > MAX) items.values().next().value();
+    // appended after the region is laid out, so screen readers announce the first message too
+    win.requestAnimationFrame(() => { if (!gone) { list.append(el); arm(life); } });
+    return dismiss;
+  }
+
+  return Object.defineProperties(toast, {
+    /** Dismiss every toast. */
+    clear: {value() { for (const d of [...items]) d(); }},
+    /** The `<x3ui-toasts>` element, once the first toast has been shown. */
+    region: {get: () => region},
+    dispose: {value() {
+      ui.layers.removeEventListener('change', onLayers);
+      items.clear();
+      hide();
+      region?.remove();
+      region = null;
+      A.dispose();
+    }},
+  });
+}
+
+registerService('toast', (ui, options) => (options.elements === false ? undefined : createToasts(ui)));

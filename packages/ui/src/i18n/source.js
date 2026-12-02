@@ -14,6 +14,7 @@ export const source = {
   ok: tr('OK'),
   dismiss: tr('Dismiss'),
   undo: tr('Undo'),
+  notifications: tr('Notifications'),
   search: tr('Search'),
   noResults: tr('No results'),
   more: tr('More'),

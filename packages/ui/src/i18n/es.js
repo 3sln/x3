@@ -6,6 +6,7 @@ export default {
     OK: 'Aceptar',
     Dismiss: 'Descartar',
     Undo: 'Deshacer',
+    Notifications: 'Notificaciones',
     Search: 'Buscar',
     'No results': 'Sin resultados',
     More: 'Más',

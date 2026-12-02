@@ -887,9 +887,56 @@ concept-phase test repros over as real tests.
 Each: subpath entry, card (`tags: [composition]`), demo, own size budget, no
 core patches.
 
-- [ ] **P2.1 — Anchors (internal) + `@3sln/ui/toast`.** `x3ui-toasts`,
+- [x] **P2.1 — Anchors (internal) + `@3sln/ui/toast`.** `x3ui-toasts`,
   `toast()`, undo; mounts inside an app modal (D031). *Done when*: tests +
   budget 2 KB.
+
+  *Built* (commit: see branch): `src/internal/anchors.js` (`anchors(ui)` per package:
+  `provide(purpose, {id, element, rect, placement, when, priority, offset})` -> disposer,
+  `resolve(purpose, {shape})`, `place(el, purpose)`, `changed()`, `ids`, `change` event;
+  `inertUnderModal`; defaults `status` bottom-centre and `hints` bottom-end of the visual viewport) and
+  `src/compositions/toast/index.js` (importing registers sheet `ui.css.toast`, element
+  `x3ui-toasts` and service `ui.toast(message, {action, undo, timeout, kind})` -> dismiss; plus
+  `ui.toast.clear()` / `.region`; `createToasts(ui)` and `TOAST_CSS` exported). Core untouched
+  (package.json `sideEffects` lists the toast entry, since importing it registers). Polite labelled
+  live region; actions 10 s by default and timers pause on hover and focus; Escape dismisses;
+  `timeout: 0` adds a labelled dismiss button; max 4 shown; mounts in the topmost modal and follows
+  the layer stack; not a layer. Chrome text through i18n (new `Notifications` in source.js, es.js,
+  template.json; Undo and Dismiss existed) and re-rendered when a shipped catalogue arrives late.
+  Reduced motion: `--x3-motion-scale` plus zero exit delay. Tests: `test/node/anchors.test.mjs`
+  (10, DOM-free, incl. the rect()-provider-inert regression), `test/dom/toast.test.js` (16, Chromium
+  and Firefox: live region, default placement above the app inset, narrow wrap, undo once, i18n late
+  load, timeouts, pause, Escape, cap, modal mount and return, modal opening while shown, provider
+  placement and off-fallback, rect() provider skipped under a plain modal, reduced motion), plus a
+  toast drive test in all four shadow-root/RTL modes. Card `deck/toast.md`, demo
+  `deck/demos/toast.js`, overview row. Size: `@3sln/ui/toast` 3.1 KB (anchors included); core 34.32 of 35, limit
+  raised to 3.2. Not verified in WebKit.
+  - **Decision (D075):** the size entries of compositions now exclude core. `.size-limit.mjs`
+    leaves imports that resolve into `src/core/` external for entries under `compositions/`.
+    **Why:** a composition's budget is what it adds on top of core; without this every composition
+    would be measured at 35 KB. **Alternatives:** composition imports `@3sln/ui` by package name
+    with `ignore: ['@3sln/ui']` (rejected: self-reference does not resolve in web-test-runner and a
+    second module copy would split the registry).
+  - **Decision (D076):** toast budget 3.2 KB, not 2. **Why:** the concept's 2 KB did not count
+    anchors (1.2 KB, shared with nook and hints later); measured toast about 2 KB + anchors about
+    1 KB. **Alternatives:** trim kinds, dismiss button or the i18n re-render (about 0.3 KB).
+  - **Decision (D077):** default `status` position is computed from the visual viewport, with
+    the bottom reserve (`--x3-reserve-bottom`) and safe area applied as padding on the region's
+    inner list (CSS, not measured: a custom property holding `env()` is unresolved text in
+    `getComputedStyle`, and the prototype's `parseFloat` silently read 0). Padding on the host does
+    not work: the norm sheet's `*{padding:0}` outranks a `:host` rule. **Alternatives:** read the
+    reserve in JS (needs a probe element).
+  - **Decision (D078):** toasts use `popover=manual` plus the `data-x3-layer=none` exclusion
+    (already in layers.js and X3_HOSTS), and `ui.toast` exists only after importing the composition
+    (no `toast()` module export taking a document). **Alternatives:** a module-level
+    `toast(msg, opts)` that calls `install(document)`: hides which document it targets.
+  - Later items: nook calls `anchors(ui).provide('status' | 'hints', {id: 'nook', element, rect,
+    when, placement: {row, column}})` and `anchors(ui).changed()` whenever it moves; the element
+    must be its own (inert check). Compositions import core by relative path
+    (`../../core/registry.js`), never by package name: a second module copy would not see the
+    package's registry. Gotcha: `Object.assign(fn, {get x() {}})` copies the getter's value once;
+    use `defineProperties`. Not done: restoring focus after an action button is activated (focus
+    falls to the body), and a keyboard shortcut to reach a toast.
 - [ ] **P2.2 — `@3sln/ui/pick`.** Quick-pick shell: in-place repaint on ticks,
   re-query only on registry change, polite live region, "Show N more", Tab
   never captured. *Needs*: P1.12. *Done when*: review bugs 3, 5, 7, 8 as
@@ -1391,6 +1438,26 @@ suite gets slow).
 (Recorded in the P2.7 item block.)
 - [ ] **Signed off** (@raystubbs)
 
+### D075 — P2.1: the size entries of compositions now exclude core. `.size-limit.mjs` leaves imports that …
+**Decision**: the size entries of compositions now exclude core. `.size-limit.mjs` leaves imports that resolve into `src/core/` external for entries under `compositions/`. **Why:** a composition's budget is what it adds on top of core; without this every composition would be measured at 35 KB. **Alternatives:** composition imports `@3sln/ui` by package name with `ignore: ['@3sln/ui']` (rejected: self-reference does not resolve in web-test-runner and a second module copy would split the registry).
+(Recorded in the P2.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D076 — P2.1: toast budget 3.2 KB, not …
+**Decision**: toast budget 3.2 KB, not 2. **Why:** the concept's 2 KB did not count anchors (1.2 KB, shared with nook and hints later); measured toast about 2 KB + anchors about 1 KB. **Alternatives:** trim kinds, dismiss button or the i18n re-render (about 0.3 KB).
+(Recorded in the P2.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D077 — P2.1: default `status` position is computed from the visual viewport, with the bottom reserve …
+**Decision**: default `status` position is computed from the visual viewport, with the bottom reserve (`--x3-reserve-bottom`) and safe area applied as padding on the region's inner list (CSS, not measured: a custom property holding `env()` is unresolved text in `getComputedStyle`, and the prototype's `parseFloat` silently read 0). Padding on the host does not work: the norm sheet's `*{padding:0}` outranks a `:host` rule. **Alternatives:** read the reserve in JS (needs a probe element).
+(Recorded in the P2.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D078 — P2.1: toasts use `popover=manual` plus the `data-x3-layer=none` exclusion (already in layers.js …
+**Decision**: toasts use `popover=manual` plus the `data-x3-layer=none` exclusion (already in layers.js and X3_HOSTS), and `ui.toast` exists only after importing the composition (no `toast()` module export taking a document). **Alternatives:** a module-level `toast(msg, opts)` that calls `install(document)`: hides which document it targets.
+(Recorded in the P2.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
 ---
 
 ## Findings
@@ -1414,6 +1481,8 @@ Not ours to fix here; file or note, never edit the sibling repo.
   so scope parents are walked in bab itself. Not yet filed.
 
 ## Future work
+
+- Toast a11y gaps (P2.1): restore focus after a toast action is clicked (it falls to body) and add a keyboard shortcut to reach the toast region (e.g. F6/landmark or a command).
 
 - Decided in the concept but not built (found by P1.15; listed in deck/open-decisions.md): `ui.color()` + `theme` change event for canvas code, `ui.prompt`/`ui.choose`, logical placement sides, `dir`/`lang` from a shadow host for context menu and `ui.confirm`. Build when a composition or app needs them.
 
