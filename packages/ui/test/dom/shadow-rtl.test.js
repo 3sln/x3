@@ -7,6 +7,7 @@ import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
+import {anchors} from '../../src/internal/anchors.js';
 
 import commands from '../../../../deck/demos/commands.js';
 import complexViews from '../../../../deck/demos/complex-views.js';
@@ -322,9 +323,12 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('toast: a toast appears bottom-centre inside the viewport and Undo runs; with a provider it sits beside it', async () => {
+    it('toast: Delete shows an Undo toast bottom-centre inside the viewport and Undo restores the note; with a status provider it sits beside it', async () => {
       m = await mount(toast, mode);
-      m.$('#undo').click();
+      const titles = () => [...m.container.querySelectorAll('#notes li span')].map(s => s.textContent);
+      const before = titles();
+      m.$('#notes li button').click();
+      expect(titles(), 'deleted at once').to.deep.equal(before.slice(1));
       const region = () => installToast(ui).region; // the demo's toaster: one per package
       expect(await until(() => region()?.shadowRoot.querySelector('.t')), 'the toast renders').to.be.ok;
       await frames(4);
@@ -334,15 +338,18 @@ for (const mode of MODES) {
       const cx = region().getBoundingClientRect();
       expect(Math.abs(cx.left + cx.width / 2 - innerWidth / 2)).to.be.below(2);
       t.querySelector('button').click();
-      expect(m.$('#out').textContent).to.match(/^restored item/);
-      m.$('#provider').click();
-      m.$('#undo').click();
-      expect(await until(() => region().dataset.anchoredBy === 'demo' && region().shadowRoot.querySelector('.t:not(.out)'))).to.be.ok;
-      await frames(4);
-      const spot = m.$('#spot').getBoundingClientRect(), rr = region().getBoundingClientRect();
-      expect(rr.bottom <= spot.top + 1 || rr.top >= spot.bottom - 1, 'beside the anchor, flipped below when there is no room above').to.equal(true);
-      if (mode.rtl) expect(rr.right, 'top-start is the right edge in rtl').to.be.closeTo(spot.right, 10); // 8px viewport margin
-      else expect(rr.left).to.be.closeTo(spot.left, 10);
+      expect(titles(), 'Undo puts the note back in its place').to.deep.equal(before);
+      // app chrome that answers `status` (as nook does) moves the toasts beside it, in the writing direction
+      const el = m.$('#save'), off = anchors(ui).provide('status', {id: 'demo', element: el, placement: {column: 'top-start'}, offset: 8});
+      try {
+        m.$('#notes li button').click();
+        expect(await until(() => region().dataset.anchoredBy === 'demo' && region().shadowRoot.querySelector('.t:not(.out)'))).to.be.ok;
+        await frames(4);
+        const spot = el.getBoundingClientRect(), rr = region().getBoundingClientRect();
+        expect(rr.bottom <= spot.top + 1 || rr.top >= spot.bottom - 1, 'beside the anchor, flipped below when there is no room above').to.equal(true);
+        if (mode.rtl) expect(rr.right, 'top-start is the right edge in rtl').to.be.closeTo(spot.right, 10); // 8px viewport margin
+        else expect(rr.left).to.be.closeTo(spot.left, 10);
+      } finally { off(); }
       installToast(ui).clear();
       expect(errors).to.deep.equal([]);
     });
@@ -350,7 +357,7 @@ for (const mode of MODES) {
     it('toolbar: narrow folds the low priorities into the menu; the menu opens inside the viewport; arrows follow the direction', async () => {
       m = await mount(toolbar, mode);
       const bar = m.$('x3ui-toolbar'), w = m.$('#w');
-      w.value = '20'; w.dispatchEvent(new Event('input'));
+      w.value = w.min; w.dispatchEvent(new Event('input'));
       expect(await until(() => bar.folded.length > 0), 'something folds').to.equal(true);
       const more = bar.shadowRoot.querySelector('.more');
       expect(more.hidden).to.equal(false);
@@ -373,11 +380,11 @@ for (const mode of MODES) {
     it('nook: the switch turns it on without remounting; the dock cell opens the menu inside the viewport; floating keeps the physical side', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nook, mode);
-      const f = m.$('x3ui-nook-frame'), field = m.$('input:not([type])');
+      const f = m.$('x3ui-nook-frame'), field = m.$('input[type=search]');
       field.value = 'kept';
       m.$('[data-command="nook.enabled"]').click();
       expect(await until(() => f.matches(':state(docked)')), 'docked in the tab bar').to.equal(true);
-      expect(m.$('input:not([type])')).to.equal(field);
+      expect(m.$('input[type=search]')).to.equal(field);
       expect(field.value).to.equal('kept');
       f.handle.click();
       const menu = () => f.root.querySelector('x3ui-popover.menu');
@@ -385,8 +392,9 @@ for (const mode of MODES) {
       await settle(menu());
       expect(inViewport(menu().getBoundingClientRect())).to.equal(true);
       menu().hide();
-      m.$('#dock').click();
+      f.setPref({handle: 'floating'}); // the person's Button option in nook options
       expect(await until(() => f.matches(':state(floating)'))).to.equal(true);
+      expect(getComputedStyle(m.$('.tabbar')).display, 'the app CSS hides its tab bar').to.equal('none');
       const r = f.handle.getBoundingClientRect();
       expect(r.left > innerWidth / 2, 'the right hand stays on the physical right, in rtl too').to.equal(true);
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
@@ -414,7 +422,7 @@ for (const mode of MODES) {
       const s1 = f.root.querySelectorAll('.ml .s > *')[1].getBoundingClientRect();
       await go('move', off.left + b + s1.left + s1.width / 2, y0 - 30);
       await go('up', off.left + b + s1.left + s1.width / 2, y0 - 30);
-      expect(await until(() => d.querySelector('#out').textContent === 'Back 15 s')).to.equal(true);
+      expect(await until(() => /^Back 15 seconds ran from the quick strip/.test(m.$('.demo-say').textContent)), 'the caption says what ran').to.equal(true);
       expect(d.querySelector('.seek').dataset.touches ?? '0', 'the seek bar never saw it').to.equal('0');
       expect(time()).to.not.equal(before); // only the command moved the position (back 15 s)
       expect(w.document.querySelector('x3ui-popover.menu')).to.equal(null);
@@ -434,16 +442,17 @@ for (const mode of MODES) {
       w.focus();
       doc.activeElement?.blur?.();
       await sendKeys({press: 'Alt+1'});
-      expect(await until(() => m.$('#out').textContent.startsWith('studying'))).to.equal(true);
+      expect(await until(() => m.$('#status').textContent.startsWith('Studying'))).to.equal(true);
       expect(f.quick().map(s => s.name)).to.deep.equal(['study.again', 'study.hard', 'study.good', 'study.easy'], 'the session took the strip over');
       await sendKeys({press: 'Space'});
       expect(await until(() => ui.commands.get('study.good')?.enabled)).to.equal(true);
       await sendKeys({press: 'Alt+3'});
-      expect(await until(() => m.$('#out').textContent === 'graded good')).to.equal(true);
+      expect(await until(() => m.$('.card small').textContent === 'Card 2 of 3'), 'graded: on to the next card').to.equal(true);
       installKeymap(ui).configure({holdDelay: {Alt: 60, Mod: 900}});
       await sendKeys({down: 'Alt'});
       const card = () => f.root.querySelector('.qh:popover-open');
       expect(await until(card), 'held Alt shows the strip').to.be.ok;
+      expect(m.container.querySelector('.demo-say').textContent, 'the caption explains the hold row').to.match(/^Holding Alt/);
       await settle(card());
       const xs = [...card().querySelectorAll('.q')].map(q => q.getBoundingClientRect().left);
       expect(xs[0]).to.be.below(xs[3], '1 is leftmost in rtl too');

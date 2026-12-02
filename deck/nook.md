@@ -33,7 +33,7 @@ The nook has three depths, the same in every app:
 
 Every gesture starts on the nook and belongs to it until the finger lifts. Nothing underneath reacts, not even a seek bar the swipe crosses.
 
-Try it in the phone below: swipe sideways from More for the quick strip, swipe up for everything, tap for the menu, or hold and let go for nook options. Rest on Seek or Speed, then slide up. A mouse drag works the same way.
+Try it in the phone below, an audiobook app with the nook docked in its tab bar. A mouse drag works the same way.
 
 <deck-demo id="x3ui-nook-touch" src="/demos/nook-touch.js"></deck-demo>
 
@@ -85,9 +85,9 @@ These keys follow the [keys](./?c=%2Fkeys.md) rules: digits match by key positio
 
 On Linux and ChromeOS the browser may take Alt+1 … 9 to switch tabs. The shortcut editor there won't assign Alt+digit to app commands, but always lets the person record Alt+N back onto `quick.1` … `quick.9`.
 
-<deck-demo id="x3ui-nook-desktop" src="/demos/nook-desktop.js"></deck-demo>
+The demo below is a flashcard app with the nook docked in its status bar. Click inside it first: it is its own page.
 
-The demo is a small flashcard app in its own iframe (click inside it first). Decks are on `g 1` … `g 3`, deck actions are quick items, and a study session takes over the strip so Alt+1 … Alt+4 grade a card (Again, Hard, Good, Easy) once the answer shows.
+<deck-demo id="x3ui-nook-desktop" src="/demos/nook-desktop.js"></deck-demo>
 
 ### Guide and first-run hint
 

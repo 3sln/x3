@@ -2,20 +2,21 @@ import {install} from '@3sln/ui';
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import touch from '@3sln/ui/nook/touch';
+import {explain} from './explain.js';
 
-// A tomo-like phone (an iframe, so the nook's fixed overlay and the strip stay inside the phone): a book
+// An audiobook app on a phone (an iframe, so the nook's overlay and strip stay inside the phone): a book
 // list, a mini player with a real seek bar, and a tab bar whose last cell is the nook dock. The seek bar
-// sits right where a sideways swipe from the nook travels; its counter proves it never sees that swipe.
-// On a device without a touch screen the touch layer is attached by hand, so a mouse drag works too.
+// sits right where a sideways swipe from the nook travels, and never reacts to it. On a device without a
+// touch screen the touch layer is attached by hand, so a mouse drag works too.
+const LEN = 4 * 3600 + 12 * 60;
 const PAGE = `
 <style>
   html,body{margin:0;block-size:100%}
   body{font:14px/1.4 system-ui,sans-serif;background:var(--x3-bg);color:var(--x3-fg);overflow:hidden}
   x3ui-nook-frame{display:block;block-size:100%}
   .app{display:grid;grid-template-rows:auto 1fr auto auto;block-size:100dvh}
-  header{padding:12px 16px 6px;font-weight:600;font-size:18px;display:flex;gap:10px;align-items:baseline}
-  header small{font-weight:400;font-size:12px;color:var(--x3-fg-muted)}
-  .list{overflow:auto;padding:0 16px;display:grid;gap:10px;align-content:start}
+  header{padding:12px 16px 6px;font-weight:600;font-size:18px}
+  .list{overflow:hidden;padding:0 16px;display:grid;gap:10px;align-content:start}
   .book{display:flex;gap:12px;align-items:center;padding:8px;border-radius:12px;background:var(--x3-surface-2)}
   .book i{inline-size:40px;block-size:56px;border-radius:6px;background:var(--x3-accent-soft)}
   .player{padding:6px 16px 4px;border-block-start:1px solid var(--x3-line);display:grid;gap:6px;background:var(--x3-surface-1)}
@@ -34,7 +35,7 @@ const PAGE = `
 </style>
 <x3ui-nook-frame app="nook-touch-demo" default="on">
   <div class="app">
-    <header>Library <small id="out" role="status"></small></header>
+    <header>Library</header>
     <div class="list">
       <div class="book"><i></i><div><b>The Long Road</b><br><small>12 h 10 min</small></div></div>
       <div class="book"><i></i><div><b>Quiet Rivers</b><br><small>8 h 2 min</small></div></div>
@@ -42,7 +43,7 @@ const PAGE = `
     </div>
     <div class="player">
       <div class="row"><b>The Long Road, chapter 4</b><small id="time"></small></div>
-      <div class="seek" role="slider" tabindex="0" aria-label="Position"><i></i><b></b></div>
+      <div class="seek" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="${LEN}"><i></i><b></b></div>
     </div>
     <nav class="tabs" aria-label="Sections">
       <a href="#home">Home</a><a href="#library" aria-current="page">Library</a><a href="#search">Search</a>
@@ -55,17 +56,22 @@ export default driver => {
   driver.panel('Phone', (container, signal) => {
     const outer = container.ownerDocument ?? document;
     const phone = outer.createElement('iframe');
-    phone.title = 'A tomo-like app on a phone';
+    phone.title = 'An audiobook app on a phone';
     phone.style.cssText = 'display:block;box-sizing:border-box;inline-size:min(360px,100%);block-size:424px;margin:0 auto;border:8px solid #1c1c1e;border-radius:28px;background:#fff';
-    container.append(phone);
+    const {steps, narrate} = explain(container);
+    container.append(steps(
+      '<b>Tap</b> More (the nook): the menu, with everything the app can do.',
+      '<b>Swipe sideways</b> from More toward the middle: the quick strip shows above your finger. Slide to Back 15 seconds and let go. The seek bar you crossed doesn\'t move.',
+      '<b>Swipe up</b> from More: the menu again. Or rest on Speed in the strip, then slide up to pick a speed.',
+      '<b>Hold</b> More until the ring fills, then let go: the nook\'s own options.'), phone);
+    const say = narrate();
+    say('No touch screen? Drag with the mouse, or turn on touch in your browser\'s device toolbar (DevTools, Ctrl+Shift+M or ⌘⇧M) and reload.');
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
     const ui = install(doc), toaster = toast.install(ui), n = nook.install(ui, {toast: toaster});
-    const $ = s => doc.querySelector(s), say = t => { $('#out').textContent = t; };
-
-    const LEN = 4 * 3600 + 12 * 60;
-    let pos = 1520, playing = false, speed = 1, sleep = 0, dark = false, hits = 0;
+    const $ = s => doc.querySelector(s);
+    let pos = 1520, playing = false, speed = 1, dark = false, hits = 0;
     const clock = v => `${Math.floor(v / 3600)}:${String(Math.floor(v / 60) % 60).padStart(2, '0')}:${String(Math.floor(v % 60)).padStart(2, '0')}`;
     const seekBar = $('.seek');
     const paint = () => {
@@ -82,32 +88,30 @@ export default driver => {
     // The app's own seek bar: reacts only to gestures that begin on it (ui.gesture).
     const at = e => { const r = seekBar.getBoundingClientRect(); setPos(((e.clientX - r.left) / r.width) * LEN); };
     const offs = [ui.gesture.drag(seekBar, {axis: 'x', threshold: 4,
-      onMove: e => at(e), onTap: e => at(e), onEnd: () => { seekBar.dataset.touches = String(++hits); say(`Seek bar: ${clock(pos)}`); }})];
-    seekBar.setAttribute('aria-valuemin', '0');
-    seekBar.setAttribute('aria-valuemax', String(LEN));
-    seekBar.addEventListener('keydown', e => {
-      const d = {ArrowRight: 15, ArrowLeft: -15}[e.key];
-      if (d) { e.preventDefault(); setPos(pos + d); }
-    }, {signal});
-
+      onMove: e => at(e), onTap: e => at(e), onEnd: () => { seekBar.dataset.touches = String(++hits); }})];
+    seekBar.addEventListener('keydown', e => { const d = {ArrowRight: 15, ArrowLeft: -15}[e.key]; if (d) { e.preventDefault(); setPos(pos + d); } }, {signal});
     offs.push(ui.commands.register([
       {name: 'player.toggle', label: () => (playing ? 'Pause' : 'Play'), icon: () => (playing ? 'pause' : 'play'), group: 'Now playing', quick: 99,
-        run: () => { playing = !playing; say(playing ? 'Playing' : 'Paused'); }},
-      {name: 'player.back', label: 'Back 15 seconds', icon: 'replay', group: 'Now playing', quick: 90, run: () => { setPos(pos - 15); say('Back 15 s'); }},
+        run: () => { playing = !playing; }},
+      {name: 'player.back', label: 'Back 15 seconds', icon: 'replay', group: 'Now playing', quick: 90, run: () => setPos(pos - 15)},
       {name: 'player.seek', kind: 'range', label: 'Seek', icon: 'waveform', group: 'Now playing', quick: 85, min: 0, max: LEN, step: 5,
-        value: () => pos, format: clock, run: v => { setPos(v); say(`Seek to ${clock(v)}`); }},
+        value: () => pos, format: clock, run: v => setPos(v)},
       {name: 'player.speed', kind: 'choice', label: 'Speed', icon: 'speed', group: 'Now playing', quick: 70, value: () => speed,
-        options: [0.8, 1, 1.25, 1.5, 2].map(v => ({value: v, label: `${v}×`})), run: v => { speed = v; say(`Speed ${v}×`); }},
-      {name: 'player.sleep', kind: 'choice', label: 'Sleep timer', icon: 'timer', group: 'Now playing', quick: 60, value: () => sleep,
-        options: [{value: 0, label: 'Off'}, {value: 15, label: '15 min'}], run: v => { sleep = v; say(`Sleep timer ${v ? `${v} min` : 'off'}`); }},
-      {name: 'view.dark', kind: 'toggle', label: 'Dark reading', icon: 'dark', group: 'View', quick: 40, value: () => dark, run: v => { dark = v; say(`Dark reading ${v ? 'on' : 'off'}`); }},
-      {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', run: () => say('Library')},
-      {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', run: () => say('Search')},
+        options: [0.8, 1, 1.25, 1.5, 2].map(v => ({value: v, label: `${v}×`})), run: v => { speed = v; }},
+      {name: 'view.dark', kind: 'toggle', label: 'Dark reading', icon: 'dark', group: 'View', quick: 40, value: () => dark, run: v => { dark = v; }},
+      {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', run() {}},
+      {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', run() {}},
     ]));
+    // what just happened, in words (the commands themselves just change the app)
+    const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
+    on(ui.commands, 'invoke', ({detail: d}) => d.source === 'strip' && say(`${ui.commands.get(d.name).label} ran from the quick strip. ${d.name === 'player.back'
+      ? 'The seek bar never moved: a swipe that starts on the nook belongs to the nook until you lift your finger.' : 'Actions close the strip; switches keep it open.'}`));
+    on(n.frame, 'x3ui-nook-open', ({detail: {view}}) => view === 'menu' ? say('The menu: everything the app can do, grouped. A tap and a swipe up both open it.')
+      : view === 'options' && say('Nook options: your own settings for the nook (side, sensitivity, vibration). Apps can\'t add to it.'));
     paint();
     // The frame loads the touch layer itself on touch screens; attach it here too everywhere else.
     if (!win.matchMedia('(any-pointer:coarse)').matches) offs.push((l => () => l.dispose())(n.frame.use(touch)));
     // Removing an iframe unloads its document without disconnecting its elements: disconnect the app first.
-    signal.addEventListener('abort', () => { offs.forEach(f => f()); doc.body.replaceChildren(); n.dispose(); toaster.dispose(); ui.dispose(); phone.remove(); });
+    signal.addEventListener('abort', () => { offs.forEach(f => f()); doc.body.replaceChildren(); n.dispose(); toaster.dispose(); ui.dispose(); container.replaceChildren(); });
   });
 };
