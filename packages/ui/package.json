@@ -50,6 +50,10 @@
       "development": "./src/compositions/fields/index.js",
       "default": "./src/compositions/fields/index.js"
     },
+    "./fields/fast": {
+      "development": "./src/compositions/fields/fast.js",
+      "default": "./src/compositions/fields/fast.js"
+    },
     "./settings": {
       "development": "./src/compositions/settings/index.js",
       "default": "./src/compositions/settings/index.js"

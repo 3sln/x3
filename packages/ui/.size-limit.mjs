@@ -45,12 +45,12 @@ export default [
   entry('@3sln/ui/cell', 'src/cell/index.js', 0.6), // 0.48: cell, derive, constant, isCell, ready (P5.8)
   entry('@3sln/ui/context', 'src/spine/context.js', 3), // 2.92: + toData/fromData/flags() for user conditions (P5.9; was 2.7)
   entry('@3sln/ui/keys', 'src/spine/keys.js', 5), // 4.96: + binding records (command source, own/inherited when, args), the bindings cell (P5.9; was 4.5)
-  entry('@3sln/ui/commands', 'src/spine/commands.js', 6.1), // 6.08: + default records, the command source, {by} steps, <x3ui-command-keybinding> (P5.9; was 5.3)
+  entry('@3sln/ui/commands', 'src/spine/commands.js', 6.3), // 6.2: + params (state, run(values) with defaults, the fields option) (P5.11; was 6.1)
   entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.25), // 7.21: the driver (create + live picks) replaces the service (P5.3a)
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2.5), // 2.42: + the Add shortcut row action (P5.9; was 2)
-  entry('@3sln/ui/fields', 'src/compositions/fields/index.js', 4), // P5.10: schema, built-in types and controls, resolver
-  entry('@3sln/ui/fields: fast-path controls (lazy, loaded by nook)', 'src/compositions/fields/fast.js', 3),
+  entry('@3sln/ui/fields', 'src/compositions/fields/index.js', 4.3), // 4.22: + FAST, the resolver table, paramsOf, provide(), the toggle step (P5.11; was 4)
+  entry('@3sln/ui/fields/fast: strip, drag and hint controls (lazy, loaded by nook)', 'src/compositions/fields/fast.js', 4), // 3.88: three presentations for list and range types, their sheet and the drag geometry (P5.11)
   entry('@3sln/ui/settings', 'src/compositions/settings/index.js', 5), // P5.10: prefs over stores, local store, search source, the element
   entry('@3sln/ui/settings: view (lazy)', 'src/compositions/settings/view.js', 3.1), // P5.10: the <x3ui-settings> screen, loaded on first connect
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
@@ -61,8 +61,8 @@ export default [
   entry('@3sln/ui/nook: options (lazy)', 'src/compositions/nook/options.js', 2),
   entry('@3sln/ui/nook: guide (lazy)', 'src/compositions/nook/guide.js', 3.2), // ~3.0: the guide, its practice scope and the first-run hint; mostly English text (D-pending in P3.4)
   entry('@3sln/ui/nook: touch (lazy)', 'src/compositions/nook/mobile.js', 6), // 5.4: the gesture engine + its own sheet; coarse-pointer devices only (D-pending in P3.2)
-  entry('@3sln/ui/nook: tap presentations (lazy)', 'src/compositions/nook/present.js', 2),
-  entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 4.5), // own code ~2.8 + internal anchors ~1.2 counted again (D075); keymap loads on demand
+  entry('@3sln/ui/nook: tap presentations (lazy)', 'src/compositions/nook/present.js', 2.6), // 2.48: strip, panel and step for an item that asks (P5.11)
+  entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 5.4), // 5.27: + the hint mode (keys owned until Alt lifts), the status region, paramsOf (P5.11; was 4.5; own code + internal anchors ~1.2 counted again, D075)
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
   entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 3.2), // 3.16: roving, commands mirror, RTL, coarse targets; the element resolves its driver (P5.3a)
   entry('@3sln/ui/media', 'src/compositions/media/index.js', 4.5), // 4.46: the transport is cells; verbs derive from them (P5.8; was 4.3)

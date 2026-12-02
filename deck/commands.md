@@ -21,15 +21,17 @@ import * as commands from '@3sln/ui/commands';
 const ui = install(document);
 const ctx = context.install(ui);
 const kb  = keys.install(ui);
-const cmd = commands.install(ui, {keys: kb, context: ctx});
+const fl  = fields.install(ui);          // import * as fields from '@3sln/ui/fields'
+const cmd = commands.install(ui, {keys: kb, context: ctx, fields: fl});
 ```
 
 | Option | Gives | Without it |
 |---|---|---|
 | `keys` | default keys, remappable shortcuts, `aria-keyshortcuts` on bound controls | commands have no shortcuts |
 | `context` | surfaces freeze it while open; `<x3ui-command when>` reads its flags | the `when` attribute is ignored |
+| `fields` | `params` are checked in development, and the palette, search and nook ask for them | a command with `params` runs with their defaults |
 
-`commands.install(ui)` returns the same driver for that `ui` on every call and defines `<x3ui-command>` and `<x3ui-command-keybinding>`. `cmd.keys` and `cmd.context` are the drivers it was given (or `null`); the [palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the [nook](./?c=%2Fnook.md) take `cmd` and reach keys and context through it. `cmd.dispose()` removes every registration and its key bindings.
+`commands.install(ui)` returns the same driver for that `ui` on every call and defines `<x3ui-command>` and `<x3ui-command-keybinding>`. `cmd.keys`, `cmd.context` and `cmd.fields` are the drivers it was given (or `null`); the [palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the [nook](./?c=%2Fnook.md) take `cmd` and reach keys and context through it. `cmd.dispose()` removes every registration and its key bindings.
 
 <deck-demo id="x3ui-commands" src="/demos/commands.js"></deck-demo>
 
@@ -86,6 +88,25 @@ cmd.register({
 ```
 
 `args` is what the shortcut runs with: a choice's option value, a range value, or `{by: n}` to step a range from its current value (clamped). A record's own `when` replaces the command's for that shortcut (`when: null`: anywhere). Users change these and add their own in the [keymap editor](./?c=%2Fkeymap.md).
+
+### Parameters
+
+A `do` command that needs values before it runs lists them as `params`: [fields](./?c=%2Ffields.md), the same schema settings use. `run` gets one value per field, by id; a value nobody gave is the field's `default`.
+
+```js
+cmd.register({
+  name: 'player.sleep', label: 'Sleep timer', icon: 'timer', quick: 50,
+  params: [
+    {id: 'minutes', label: 'Minutes', type: 'range', min: 5, max: 90, step: 5, default: 30},
+    {id: 'fade', label: 'Fade out', type: 'toggle', default: true},
+  ],
+  keys: [{keys: 'z', args: {minutes: 15}}],   // a shortcut gives some or all of them
+  run: ({minutes, fade}) => sleep(minutes, {fade}),
+});
+cmd.invoke('player.sleep', {minutes: 45});    // run({minutes: 45, fade: true})
+```
+
+A toggle, choice or range command is the one-parameter case: the same surfaces treat it as a field with the command's own `options`, `min`, `max` and `step`. The palette and search ask each parameter in turn in their field (starting from the values it last ran with), and the [nook](./?c=%2Fnook.md) asks with its fast paths. `get(name).params` lists them.
 
 ### Other options
 

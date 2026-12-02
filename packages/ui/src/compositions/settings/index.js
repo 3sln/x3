@@ -51,7 +51,8 @@ function defineView(win) {
     #ready = Promise.resolve();
     connectedCallback() {
       const ui = uiOf(this), p = driverOf('settings', this), g = ++this.#gen;
-      if (p) this.#ready = import('./view.js').then(m => { if (g === this.#gen && this.isConnected) this.#v = m.mount(this, ui, p); });
+      // a removed iframe unloads its document but keeps its elements connected: never mount into it
+      if (p) this.#ready = import('./view.js').then(m => { if (g === this.#gen && this.isConnected && this.ownerDocument.defaultView) this.#v = m.mount(this, ui, p); });
     }
     disconnectedCallback() { this.#gen++; this.#v?.dispose(); this.#v = null; }
     attributeChangedCallback(_, __, v) { if (v != null) this.#v?.open(v); }

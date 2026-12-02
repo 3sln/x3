@@ -36,9 +36,9 @@ export const FAST_CSS = `
 .x3f-call small{display:block;font-size:var(--x3-text-xs);font-weight:400;color:var(--x3-fg-inverse-muted)}
 .x3f-drag .x3f-g{inline-size:10px;block-size:var(--h);transform:translate(-50%,-100%);border-radius:5px;background:linear-gradient(to top,var(--x3-accent) var(--v),var(--x3-line) 0);
   box-shadow:0 0 0 3px var(--x3-surface-float)}
-.x3f-hint{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-1) var(--x3-space-3);font-size:var(--x3-text-sm);direction:ltr}
+.x3f-hint{display:flex;flex-wrap:wrap;align-items:center;gap:var(--x3-space-1) var(--x3-space-2);padding:var(--x3-space-1) var(--x3-space-3);font-size:var(--x3-text-sm);direction:ltr}
 .x3f-hint b{font-weight:600;margin-inline-end:var(--x3-space-2)}
-.x3f-hint span{display:grid;justify-items:center;gap:.15rem;min-inline-size:3.5rem;padding:var(--x3-space-1) var(--x3-space-2);border-radius:var(--x3-radius-3)}
+.x3f-hint span{display:grid;justify-items:center;gap:.15rem;min-inline-size:3rem;padding:var(--x3-space-1) var(--x3-space-2);border-radius:var(--x3-radius-3)}
 .x3f-hint span[data-cur]{background:var(--x3-surface-3)}
 .x3f-hint i{font:10px/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-subtle)}
 .x3f-hint output{font-size:var(--x3-text-lg);font-variant-numeric:tabular-nums;min-inline-size:5ch;text-align:center}

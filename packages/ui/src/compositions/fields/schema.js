@@ -120,7 +120,7 @@ export const FAST = {
   // ranges
   span: 240, // travel across the whole range when it has few steps
   stepPx: 5, // the least travel per step
-  accel: 1.35, // > 1: far travel moves faster
+  accel: 1.15, // > 1: far travel moves faster
   // desktop
   big: 10, // Shift multiplies a range step
 };
