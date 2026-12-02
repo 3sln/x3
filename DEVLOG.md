@@ -402,13 +402,49 @@ concept-phase test repros over as real tests.
   *Done when*: duplicate-name lifecycle tests (review bug 1), state events
   without re-registration (bug 6).
 
-- [ ] **P1.13 — i18n chain.**
+- [x] **P1.13 — i18n chain.**
   *Brief*: `ui.i18n` on `@3sln/bab` (`ChainCatalogue`, `createTranslator`):
   app catalogues → lazy shipped catalogue → source; hierarchical scopes
   (D032); per-element locale; `refresh`, `onMissing`, Intl helpers; shipped
   `es` catalogue (D021).
   *Files*: `packages/ui/src/core/i18n*`, `packages/ui/src/i18n/`, card, demo.
   *Done when*: chain order, scope walk, lazy self-refresh tests.
+  *Done* (commit: see branch). `core/i18n.js` (`i18n`, `createI18n`,
+  `localeOf`, `scopeWalk`, `localeWalk`; exported from core), `src/i18n/es.js`
+  (shipped, lazy via dynamic import), `src/i18n/source.js` (manifest for
+  extraction), `scripts/i18n-extract.mjs` (`bun run i18n` writes
+  `src/i18n/template.json` with `@3sln/bab-extract`), `deck/i18n.md`,
+  `deck/demos/i18n.js`. `@3sln/bab@0.2.0` is a dependency of `packages/ui`;
+  `@3sln/bab-extract@0.2.0` a devDependency. 12 Node/Bun tests (chain order,
+  scope walk, region fallback, lazy arrival + self-refresh, failed load,
+  scoped refresh, onMissing, function labels, Intl, es-vs-template check) and
+  2 DOM tests (shadow-root locale, refresh) in Chromium and Firefox. Core
+  size 3.71 kB gz (bab included; `es` is a separate lazy chunk).
+  - Chain per locale is one live catalogue handed to bab's `createTranslator`
+    (translators cached per locale), so `add()` and the lazy arrival need no
+    rebuild. Lookup order: app catalogues (`es-MX` then `es`), then shipped;
+    inside each catalogue the scope walk `x3ui.nook -> x3ui -> ''`. Our own
+    exact-scope buckets are used (not `ObjectCatalogue`, whose built-in `''`
+    fallback would pre-empt the walk). Earlier `add()`s win.
+  - Refresh is explicit: components `watch(el, fn)` on connect and call the
+    returned unwatch on disconnect; `refresh(root?)` runs watchers under `root`
+    (shadow hosts count as parents). The lazy load calls `refresh()` itself.
+  - First lookup of a language starts its load (there is no separate preload);
+    `ready()` waits for loads started so far. A failed load degrades to source.
+  - `onMissing(scope, id, locale)` is our own once-per-message hook, not bab's
+    (bab's would fire for strings that are only "missing" while a catalogue is
+    loading); it skips `en` and loads in flight.
+  - The shipped strings are seed strings for the components still to come
+    (Close, Cancel, ...); later items should add to `source.js`, `es.js` and
+    re-run `bun run i18n`.
+  - **Applies D032 (no new decision):** the hierarchical walk lives in `@3sln/ui`, bab's
+    format unchanged. **Why:** D032; ships now. **Alternatives:** upstream first.
+  - **Upstream (bab):** yes, hierarchical scopes should go upstream: a
+    `ChainCatalogue` (or `createTranslator`) option to walk parent scopes
+    (`a.b -> a -> ''`) before falling to `''` would remove our wrapper; and
+    `ObjectCatalogue`'s `scope ?? ''` fallback is entry-level, which is
+    compatible. Also useful upstream: a first-class "pending" signal so
+    `onMissing` can stay quiet while a lazy catalogue loads.
 
 - [ ] **P1.14 — Core budget and shadow-root pass.**
   *Brief*: measure core with `size-limit`; apply the named cuts in order
@@ -791,6 +827,8 @@ supported, observer only as a fallback. Tracked in Future work.
   `concepts/` if they should survive the checkout.
 
 ## Found upstream
+
+- bab (P1.13): option for hierarchical scope walk (`a.b -> a -> ''`) in ChainCatalogue/createTranslator, and a "pending" signal so `onMissing` stays quiet while a lazy catalogue loads. Not filed yet.
 
 Not ours to fix here; file or note, never edit the sibling repo.
 
