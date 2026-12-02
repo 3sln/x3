@@ -17,14 +17,16 @@ export {storageKey, parseOverrides, stringifyOverrides} from './store.js';
 export {createHold} from './hold.js';
 
 const DEAD = /^Alt\+[euin`]$/i;        // Mac: Option + these starts an accent
-const TAB_DIGIT = /^Alt\+[1-9]$/;       // Linux and Firefox switch browser tabs with Alt+digit
+const TAB_DIGIT = /^Alt\+[1-9]$/;       // Linux browsers switch tabs (ChromeOS: shelf apps) with Alt+digit
+const QUICK = /^quick\./;               // the nook's quick slots: Alt+digit is theirs by design
 const num = (v, d) => (typeof v === 'number' && v >= 0 && !Number.isNaN(v) ? v : d);
 
 /**
  * @param {object} ui  the install() package (needs ui.keys, ui.layers, ui.win)
- * @param {{storage?: {getItem, setItem, removeItem}|null, timers?: object}} [options]
+ * @param {{storage?: {getItem, setItem, removeItem}|null, timers?: object, tabDigits?: boolean}} [options]
+ *   `tabDigits`: does the browser take Alt+digit here (default: Linux and ChromeOS, never Mac)?
  */
-export function createKeymap(ui, {storage, timers} = {}) {
+export function createKeymap(ui, {storage, timers, tabDigits} = {}) {
   const win = ui.win, doc = ui.doc, keys = ui.keys;
   const t = new win.EventTarget();
   const emit = (type, detail) => t.dispatchEvent(new win.CustomEvent(type, {detail}));
@@ -37,12 +39,15 @@ export function createKeymap(ui, {storage, timers} = {}) {
 
   /* ---- reserved keys: the registry's tables plus the editor's own policy ---- */
   const chordsOf = combo => { try { return keys.normalize(combo).split(' '); } catch { return null; } };
-  const policy = chord => extra.get(chord)
-    ?? (keys.isMac ? (DEAD.test(chord) ? 'starts an accent on Mac' : null) : (TAB_DIGIT.test(chord) ? 'switches browser tabs on Linux and in Firefox' : null));
+  const ua = String(win.navigator?.userAgent ?? '');
+  const tabs = tabDigits ?? (/Linux|X11|CrOS/.test(ua) && !/Android/.test(ua));
+  // Alt+digit is refused only where the browser takes it, and never for the nook's quick slots (their default)
+  const policy = (chord, id) => extra.get(chord)
+    ?? (keys.isMac ? (DEAD.test(chord) ? 'starts an accent on Mac' : null) : (tabs && TAB_DIGIT.test(chord) && !QUICK.test(id) ? 'switches browser tabs on Linux' : null));
   function validate(id, combos, opts) {
     const v = keys.validate(id, combos, opts);
     for (const combo of [].concat(combos)) {
-      const note = chordsOf(combo)?.map(policy).find(Boolean);
+      const note = chordsOf(combo)?.map(c => policy(c, id)).find(Boolean);
       if (note && !v.problems.some(p => p.combo === combo && p.reason === 'reserved')) v.problems.push({combo, reason: 'reserved', note, with: []});
     }
     v.ok = !v.problems.some(p => p.reason !== 'duplicate' && p.reason !== 'context');
@@ -66,7 +71,8 @@ export function createKeymap(ui, {storage, timers} = {}) {
       Object.keys(overrides).length ? s?.setItem(storageKey(app), stringifyOverrides(overrides)) : s?.removeItem(storageKey(app));
     } catch { /* quota or blocked: the remap still holds for this session */ }
   }
-  function load(name) {
+  /** Load `name`'s remaps (default: `install(document, {app})`'s id). */
+  function load(name = ui.app ?? 'app') {
     app = String(name);
     let text = null;
     try { text = store()?.getItem(storageKey(app)); } catch { /* blocked */ }

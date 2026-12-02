@@ -57,6 +57,8 @@ function build(doc, options) {
 
   const ui = {
     version: VERSION, doc, win, options, css, disposed: false,
+    /** The app id saved state is keyed by (`x3ui:v1:app:<app>:…`): nook preferences, keymap remaps, pick recents. */
+    app: String(options.app ?? 'app'),
     /** Tagged template (or plain string): a sheet built in THIS document's realm. Raw text, so CSS escapes survive. */
     sheet: (strings, ...values) => make(typeof strings === 'string' ? strings
       : strings.raw.reduce((text, part, i) => text + part + (i < values.length ? values[i] : ''), '')),
@@ -101,7 +103,7 @@ function build(doc, options) {
 
 /**
  * @param {Document} doc
- * @param {{fonts?: {family: string, src: string, descriptors?: object}[], elements?: boolean,
+ * @param {{app?: string, fonts?: {family: string, src: string, descriptors?: object}[], elements?: boolean,
  *   tooltips?: boolean, norm?: boolean, nonce?: string}} [options]
  */
 export function install(doc = globalThis.document, options = {}) {

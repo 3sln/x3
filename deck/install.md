@@ -18,9 +18,18 @@ const ui = install(document, {
   tooltips: true,   // the derived tooltip controller
   norm: true,       // false: do not adopt the normalise sheet (script-tag embeds)
   nonce: undefined, // CSP nonce for the <style data-x3ui-order> it inserts
-  app: undefined,   // app id that namespaces saved state, e.g. quick pick recents under x3ui:v1:app:<app>:…
+  app: 'app',       // the app id every saved state is keyed by (below)
 });
 ```
+
+**One app id.** `app` is read once, as `ui.app` (default `'app'`), and everything @3sln/ui saves for the app is keyed by it: the nook frame's preferences (its `app` attribute overrides, for a page that hosts two apps), `ui.keymap.load()` (its argument overrides) and quick pick recents. Give each app its own id; apps that share an origin and an id share their saved state.
+
+Saved state follows one `localStorage` key scheme, versioned in the key and in the record (a record from another version reads as "nothing stored": no migration):
+
+| Key | Holds |
+|---|---|
+| `x3ui:v1:shared:<what>` | what belongs to the person in every 3sln app on this origin (`nook`: hand, swipe sensitivity, vibration, hold hints) |
+| `x3ui:v1:app:<app>:<what>` | one app's state: `nook` (on or off, the button, the first-run hint), `keys` (shortcut remaps), `pick:<key>` (recents) |
 
 There are no theme options: a theme is the app's own sheet ([Theming](./?c=%2Ftheming.md)).
 
@@ -32,6 +41,7 @@ There are no theme options: a theme is the app's own sheet ([Theming](./?c=%2Fth
 |---|---|
 | `ui.css` | Constructed sheets: `{norm, base, anim}` plus one per registered component (`icon`, `popover`, `menu`, `tooltip`; compositions add their own). The token sheet is adopted internally and not exposed. Dialog styles live in `base` |
 | `` ui.sheet`...` `` | Tagged template building an app sheet in **this document's realm** |
+| `ui.app` | The app id saved state is keyed by (`install(document, {app})`, default `'app'`) |
 | `ui.motion` | Named keyframes, timing and playback ([Motion](./?c=%2Fmotion.md)) |
 | `ui.context`, `ui.gesture`, `ui.i18n` | Context flags and when-clauses ([Context](./?c=%2Fcontext.md)), pointer ownership ([Gesture](./?c=%2Fgesture.md)), the translation chain ([i18n](./?c=%2Fi18n.md)) |
 | `ui.overlayInset(px)` | Reserve space under floating bottom chrome (`--x3-overlay-inset-bottom`) |

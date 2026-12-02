@@ -9,10 +9,10 @@ const memory = (init = {}) => {
   return {data, getItem: k => data[k] ?? null, setItem: (k, v) => { data[k] = String(v); }, removeItem: k => { delete data[k]; }};
 };
 // a DOM-free "ui": the registry (it never touches the DOM until it must) and the globals Node has
-const make = (storage, {mac = false} = {}) => {
+const make = (storage, {mac = false, tabDigits = !mac, app} = {}) => {
   const keys = createKeys({platform: mac, window: {}});
-  const ui = {win: globalThis, doc: {}, keys, layers: {blocking: false}};
-  return {ui, keys, km: createKeymap(ui, {storage})};
+  const ui = {win: globalThis, doc: {}, keys, layers: {blocking: false}, app};
+  return {ui, keys, km: createKeymap(ui, {storage, tabDigits})};
 };
 const bind = (keys, id, ks, extra = {}) => keys.bind({id, keys: ks, run() {}, label: id, ...extra});
 
@@ -110,8 +110,8 @@ test('change event fires for remap, reset and load', () => {
   assert.equal(n, 4);
 });
 
-test('validate: registry rules plus the editor policy (Alt+digit off Mac, dead keys on Mac, reserve())', async () => {
-  const pc = make(memory());
+test('validate: registry rules plus the editor policy (Alt+digit where the browser takes it, dead keys on Mac, reserve())', async () => {
+  const pc = make(memory()); // a Linux-like PC: the browser switches tabs on Alt+digit
   await pc.keys.loadReserved();
   bind(pc.keys, 'a', ['Mod+K']);
   assert.equal(pc.km.validate('a', 'Alt+3').ok, false);
@@ -128,7 +128,36 @@ test('validate: registry rules plus the editor policy (Alt+digit off Mac, dead k
   bind(mac.keys, 'a', ['Mod+K']);
   assert.equal(mac.km.validate('a', 'Alt+E').ok, false);
   assert.equal(mac.km.validate('a', 'Alt+5').ok, true, 'Alt+digit is fine on Mac');
+
+  const win = make(memory(), {tabDigits: false});
+  bind(win.keys, 'a', ['Mod+K']);
+  assert.equal(win.km.validate('a', 'Alt+5').ok, true, 'and on Windows (its browsers switch tabs with Ctrl+digit)');
   assert.throws(() => mac.km.reserve('g h', 'x'), TypeError);
+});
+
+test('Alt+digit stays recordable for the nook quick slots, and their remaps survive load()', () => {
+  const s = memory();
+  const {keys, km} = make(s); // tabs on Alt+digit: other commands are refused
+  bind(keys, 'quick.1', ['Alt+1']); bind(keys, 'quick.2', ['Alt+2']); bind(keys, 'a', ['Mod+K']);
+  km.load('app');
+  km.remap('quick.1', ['Alt+Q']);
+  assert.equal(km.validate('quick.1', 'Alt+1').ok, true, 'its default can always come back');
+  assert.equal(km.validate('quick.1', 'Alt+3').ok, true);
+  assert.equal(km.validate('a', 'Alt+3').ok, false);
+  km.remap('quick.1', ['Alt+2']); km.remap('quick.2', ['Alt+1']); // a swap
+  const again = make(s);
+  bind(again.keys, 'quick.1', ['Alt+1']); bind(again.keys, 'quick.2', ['Alt+2']);
+  assert.deepEqual(again.km.load('app').dropped, []);
+  assert.deepEqual(again.keys.keysOf('quick.1'), ['Alt+2']);
+});
+
+test('load() defaults to the install() app id', () => {
+  const s = memory({[storageKey('notes')]: stringifyOverrides({a: ['Alt+K']})});
+  const {keys, km} = make(s, {app: 'notes'});
+  bind(keys, 'a', ['Mod+K']);
+  km.load();
+  assert.equal(km.app, 'notes');
+  assert.deepEqual(keys.keysOf('a'), ['Alt+K']);
 });
 
 test('validate: duplicate is a problem to resolve, a different context is only info, a prefix is refused', () => {

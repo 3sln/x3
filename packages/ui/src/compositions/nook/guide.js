@@ -130,16 +130,21 @@ export function hint(nook, ui) {
   // touch: the side in one tap (it is the one preference that matters before anything else)
   const side = touch && btn('', () => nook.setPref({hand: nook.prefs.hand === 'left' ? 'right' : 'left'}));
   btn('Got it', close);
+  // follows the handle as the page scrolls; out of sight while the handle is (it stays for when it is back)
+  let stop = null;
+  const vis = v => () => { pop.style.visibility = v; };
   const end = () => {
+    stop?.();
     const a = nook.handle;
     if (!a || nook.scoped) return close();
     if (side) side.textContent = T(nook.prefs.hand === 'left' ? 'Right-handed?' : 'Left-handed?');
-    ui.place(pop, a, {placement: (nook.prefs.hand === 'right') !== nook.matches(':dir(rtl)') ? 'top-end' : 'top-start', offset: 12});
+    stop = ui.place.track(pop, a, {placement: (nook.prefs.hand === 'right') !== nook.matches(':dir(rtl)') ? 'top-end' : 'top-start', offset: 12,
+      onClose: vis('hidden'), onPlace: vis('')});
   };
+  offs.push(() => stop?.());
   on(nook, 'x3ui-nook-open', close);
   on(nook, 'x3ui-nook-change', end);
   on(h, 'pointerdown', close);
-  on(ui.win, 'resize', end);
   root.append(pop);
   pop.showPopover();
   end();

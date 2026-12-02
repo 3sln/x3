@@ -402,3 +402,18 @@ test('pending binding cancelled when its sequence is unbound or remapped', () =>
   off();
   assert.equal(r.k.pending, false);
 });
+
+test('format translates key names in the document language by default; a given t wins', async () => {
+  const {i18n} = await import('../../src/core/i18n.js');
+  const off = i18n.add('es', {'x3ui.keymap': {Shift: 'Mayús', Space: 'Espacio', then: 'luego'}});
+  try {
+    const doc = {documentElement: {getAttribute: n => (n === 'lang' ? 'es' : null)}, addEventListener() {}, removeEventListener() {}};
+    const k = createKeys({platform: false, window: {document: doc, addEventListener() {}, removeEventListener() {}}});
+    assert.equal(k.format('Shift+Space'), 'Mayús+Espacio');
+    assert.equal(k.format('g h'), 'G luego H');
+    assert.equal(k.format('Shift+K', {t: w => w}), 'Shift+K');
+    assert.equal(createKeys({platform: true, window: {document: doc}}).format('Shift+K'), '⇧K', 'Mac glyphs are never translated');
+    k.bind({id: 'x', keys: ['Shift+Space'], run() {}});
+    assert.deepEqual(k.list()[0].display, ['Mayús+Espacio']);
+  } finally { off(); }
+});

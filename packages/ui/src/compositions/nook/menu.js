@@ -9,21 +9,27 @@ import {commandRow, runCommand} from '../pick/commands.js';
 import {menuGroups} from './model.js';
 
 export const MENU_CSS = `
-.menu{inline-size:min(26rem,calc(100vw - 16px));padding:0}
+.menu:not(:state(sheet)){inline-size:min(26rem,calc(100vw - 16px));--x3ui-popover-max-inline-size:26rem}
 .menu::part(surface){padding:0;display:flex;flex-direction:column;max-block-size:min(34rem,80dvh);overflow:hidden}
-.mhd{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-2) var(--x3-space-3);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+.menu:state(sheet)::part(surface){max-block-size:none;padding-block-end:var(--x3-inset-bottom)}
+.menu::part(head){display:none}
+.mhd,.qr{flex:none}
+.mhd{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-1) var(--x3-space-1) var(--x3-space-1) var(--x3-space-4);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
 .mhd span{flex:1}
-.mhd button,.qr button{display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg);cursor:pointer}
+.mhd button{display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg-muted);cursor:pointer}
+.qr{display:flex;justify-content:safe center;gap:var(--x3-space-1);padding:0 var(--x3-space-2) var(--x3-space-2);overflow-x:auto;scrollbar-width:none}
+.qr button{flex:0 0 4.5rem;display:grid;justify-items:center;align-content:start;gap:.2rem;padding:var(--x3-space-2) 2px;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg);font-size:var(--x3-text-xs);cursor:pointer;--x3-icon-size:1.35rem}
+.qr span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;text-align:center;color:var(--x3-fg-muted)}
 .mhd button:hover,.qr button:hover{background:var(--x3-state-hover)}
-.qr{display:flex;gap:var(--x3-space-1);padding:0 var(--x3-space-3) var(--x3-space-2);border-block-end:1px solid var(--x3-line)}
-.qr button{background:var(--x3-surface-2)}
 .qr button[aria-disabled=true]{opacity:.4}
-.qr button[aria-pressed=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+.qr button[aria-pressed=true]{background:var(--x3-surface-3)}
 .qr[hidden]{display:none}
 .qr[data-rev]{flex-direction:row-reverse}
-.pk{display:flex;flex-direction:column;min-block-size:0;flex:1}
+.pk{display:flex;flex-direction:column;min-block-size:0;flex:1;border-block-start:1px solid var(--x3-line)}
 `;
 registerSheet('nookMenu', MENU_CSS);
+// the embedded pick is part of this one surface, not a card inside it
+registerSheet('nookMenuPick', '.inline .shell{background:none;border-radius:0;box-shadow:none}');
 
 const menus = new WeakMap(); // frame -> controller
 
@@ -69,6 +75,8 @@ function build(nook, ui) {
     },
     onEscape: close,
   });
+  const pr = pick.host.shadowRoot;
+  pr.adoptedStyleSheets = [...pr.adoptedStyleSheets, ui.css.nookMenuPick].filter(Boolean);
 
   /* the quick row: diff-painted, so keyboard focus survives state ticks (review bug 7) */
   async function quick(i) {
@@ -85,15 +93,15 @@ function build(nook, ui) {
         const b = doc.createElement('button');
         b.type = 'button';
         b.dataset.name = s.name;
-        b.append(doc.createElement('x3ui-icon'));
+        b.append(doc.createElement('x3ui-icon'), doc.createElement('span'));
         b.addEventListener('click', () => quick(i));
         return b;
       }));
     }
     q.forEach((s, i) => {
       const b = qr.children[i];
-      b.setAttribute('aria-label', s.label);
-      b.title = s.enabled ? s.label : `${s.label}: ${s.unavailable}`;
+      b.lastChild.textContent = s.label;
+      b.title = s.enabled ? '' : `${s.label}: ${s.unavailable}`;
       b.toggleAttribute('aria-disabled', !s.enabled);
       if (s.kind === 'toggle') b.setAttribute('aria-pressed', String(!!s.checked)); else b.removeAttribute('aria-pressed');
       if (b.firstChild.getAttribute('key') !== s.icon) b.firstChild.setAttribute('key', s.icon);

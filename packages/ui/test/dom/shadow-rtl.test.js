@@ -337,7 +337,7 @@ for (const mode of MODES) {
     });
 
     it('nook: the switch turns it on without remounting; the dock cell opens the menu inside the viewport; floating keeps the physical side', async () => {
-      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nook, mode);
       const f = m.$('x3ui-nook-frame'), field = m.$('input:not([type])');
       field.value = 'kept';
@@ -355,12 +355,12 @@ for (const mode of MODES) {
       expect(await until(() => f.matches(':state(floating)'))).to.equal(true);
       const r = f.handle.getBoundingClientRect();
       expect(r.left > innerWidth / 2, 'the right hand stays on the physical right, in rtl too').to.equal(true);
-      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       expect(errors).to.deep.equal([]);
     });
 
     it('nook-touch: a sideways swipe from the docked cell crosses the seek bar without moving it, and runs the slot', async () => {
-      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nookTouch, mode);
       const phone = m.$('iframe'), w = phone.contentWindow, d = phone.contentDocument;
       const f = d.querySelector('x3ui-nook-frame');
@@ -384,16 +384,21 @@ for (const mode of MODES) {
       expect(d.querySelector('.seek').dataset.touches ?? '0', 'the seek bar never saw it').to.equal('0');
       expect(time()).to.not.equal(before); // only the command moved the position (back 15 s)
       expect(w.document.querySelector('x3ui-popover.menu')).to.equal(null);
-      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       expect(errors).to.deep.equal([]);
     });
 
     it('nook-desktop: real keys: Alt+1 starts a session, Space reveals, Alt+3 grades from the takeover strip; held Alt shows the badges by the nook', async () => {
-      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:') || k.startsWith('x3ui:')) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nookDesktop, mode);
+      // the demo is its own page (an iframe): its own window, package, registry and nook
+      const page = m.$('iframe'), w = page.contentWindow, doc = page.contentDocument, ui = install(doc);
+      m.$ = sel => doc.querySelector(sel);
       const f = m.$('x3ui-nook-frame');
       expect(await until(() => ui.commands.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000), 'keyboard layer attached').to.equal(true);
-      document.activeElement?.blur?.();
+      page.scrollIntoView({block: 'center'});
+      w.focus();
+      doc.activeElement?.blur?.();
       await sendKeys({press: 'Alt+1'});
       expect(await until(() => m.$('#out').textContent.startsWith('studying'))).to.equal(true);
       expect(f.quick().map(s => s.name)).to.deep.equal(['study.again', 'study.hard', 'study.good', 'study.easy'], 'the session took the strip over');
@@ -408,11 +413,11 @@ for (const mode of MODES) {
       await settle(card());
       const xs = [...card().querySelectorAll('.q')].map(q => q.getBoundingClientRect().left);
       expect(xs[0]).to.be.below(xs[3], '1 is leftmost in rtl too');
-      expect(inViewport(card().getBoundingClientRect())).to.equal(true);
+      const box = page.getBoundingClientRect(), r = card().getBoundingClientRect();
+      expect(r.left >= -1 && r.top >= -1 && r.right <= box.width + 1 && r.bottom <= box.height + 1, 'inside the page').to.equal(true);
       await sendKeys({up: 'Alt'});
       expect(await until(() => !card())).to.equal(true);
-      ui.keymap.configure({holdDelay: {Alt: 450, Mod: 900}});
-      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:') || k.startsWith('x3ui:')) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       expect(errors).to.deep.equal([]);
     });
 

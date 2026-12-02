@@ -52,11 +52,11 @@ Nook's **own** menu (hold and let go on touch; right-click, Shift+F10 or Alt+, o
 
 ## The frame
 
-`<x3ui-nook-frame>` wraps the app (a `<slot>`: the app's own elements stay where they are) and provides the nook. One per document; it sets `ui.nook` while connected.
+`<x3ui-nook-frame>` wraps the app (a `<slot>`: the app's own elements stay where they are) and provides the nook. Normally one per document; it sets `ui.nook` while connected. It claims only the `<x3ui-nook-dock>` spots **inside its own subtree** (shadow roots included), so a page that shows several frames (a docs page, say) never has one frame dock into another's spot. Frames in one document still share that window's command registry: the most recently connected one owns `ui.nook` and the nook keys. Give each its own window (an iframe, as the demos below do) when they must be fully apart.
 
 | Attribute | Meaning |
 |---|---|
-| `app` | The app id: the storage key for this app's nook preferences |
+| `app` | The app id its preferences are stored under; default: the id given to [`install(document, {app})`](./?c=%2Finstall.md), else `app`. Set it only to override that one id |
 | `default` | `on` makes the nook on for people who have not chosen (default off) |
 | `hand` | The default hand, `right` (default) or `left`, until the person picks one |
 
@@ -159,16 +159,18 @@ With a mouse or trackpad the frame loads its keyboard layer, and with it [`@3sln
 
 They follow the [keys](./?c=%2Fkeys.md) rules: digits by position (AZERTY and ⌥ work), letters by what the key types, never while typing in a field (shadow-DOM fields included), Space and Enter left to a focused control, and none of them act while the nook is off or suspended under a dialog. Every app item is reachable by Find and `?`; "everything has a default key" applies to nook's own surfaces, not to every app command.
 
-- **Hold Alt (⌥)** for about half a second and the quick items appear beside the nook, **numbered 1 to N from left to right** like the digit row (in a right-to-left page too), unavailable ones dimmed in place, with the app's other Alt shortcuts listed below. Press a digit while holding to run that item; let go and they disappear. A quick tap does nothing (Windows keeps its menu-bar Alt). It is the keymap's hold controller, so Alt+Shift (switching keyboard layouts), Option-click and Alt-drag, VoiceOver's Control+Option, AltGr, Option-typing in a field and Alt+Tab never show it. **Alt+digit** works without the hold. The person can turn these hints off (**Hints while holding a key**); Alt+digit keeps working.
+- **Hold Alt (⌥)** for about half a second and the quick items appear beside the nook in **one row**, each icon with a small quiet digit under it, **1 to N from left to right** like the digit row (in a right-to-left page too), and its label; unavailable ones dimmed in place. The row never wraps: on a narrow window it shows the slots that fit (Alt+digit still runs the rest). The app's other live Alt shortcuts follow as a quiet list below. Press a digit while holding to run that item; let go and they disappear. A quick tap does nothing (Windows keeps its menu-bar Alt). It is the keymap's hold controller, so Alt+Shift (switching keyboard layouts), Option-click and Alt-drag, VoiceOver's Control+Option, AltGr, Option-typing in a field and Alt+Tab never show it. **Alt+digit** works without the hold. The person can turn these hints off (**Hints while holding a key**); Alt+digit keeps working.
 - **Sequences** (`g d`, `c c`): the keys that can follow appear beside the nook after a short pause, and the sequence then waits for the next key, Escape, a click or a blur, with no timeout, so a slow typist still gets there. Conventions across apps: `g x` goes somewhere, `c x` creates.
 - **The handle with keyboard focus** shows the same numbered strip: a digit picks, ↑ opens the menu, Enter opens it too. Its tooltip names the menu's shortcut and sits beside the handle, clear of the strip; `aria-keyshortcuts` carries the same keys.
 - **A choice with three or more options, or a range,** picked by key opens the menu and asks there (the options, or the value), instead of guessing.
 
-The nook mounts its own `<x3ui-key-hints>` while it is on, so an app with the nook should not add another. If the app has not called `ui.keymap.load(app)`, the nook loads the remaps saved for its own `app` id.
+**Alt+digit and the browser.** On Linux (and ChromeOS) the browser may take Alt+1 … 9 to switch tabs. The shortcut editor refuses Alt+digit there for app commands, but never for `quick.1` … `quick.9`: they are Alt+digit by design, so after any remap the person can record Alt+N back (or Reset). On Windows and Mac, Alt+digit is free and any command may take it. Key names in tooltips, menus, the strip and the hints are translated (Shift is Mayús in Spanish).
+
+The nook mounts its own `<x3ui-key-hints>` while it is on, so an app with the nook should not add another. If the app has not called `ui.keymap.load()`, the nook loads the remaps saved for its own `app` id (the same id, unless the frame's attribute overrides it). The shortcut editor it opens lists `quick.N` only for slots that hold an item.
 
 <deck-demo id="x3ui-nook-desktop" src="/demos/nook-desktop.js"></deck-demo>
 
-The demo is a small flashcard app: decks reached by `g 1` … `g 3`, deck verbs as quick items, and a study session that takes the strip over, so Alt+1 … Alt+4 grade (Again, Hard, Good, Easy) once the answer shows.
+The demo is a small flashcard app in its own iframe (so its nook, keys and commands are its own and the floating handle sits in its corner; click inside it first): decks reached by `g 1` … `g 3`, deck verbs as quick items, and a study session that takes the strip over, so Alt+1 … Alt+4 grade (Again, Hard, Good, Easy) once the answer shows.
 
 ## Under an app's modal
 
@@ -208,12 +210,12 @@ ui.search.provide({id: 'books', label: 'Books', search: (q, o) => library.search
 
 ## Preferences
 
-Stored in `localStorage`, apart from the app's own storage, synced across tabs, and never trusted: a stored value from another version or of the wrong shape is ignored (no migration).
+Stored in `localStorage` under @3sln/ui's one key scheme ([install](./?c=%2Finstall.md)), apart from the app's own storage, synced across tabs, and never trusted: a stored value from another version or of the wrong shape is ignored (no migration).
 
 | Key | Holds |
 |---|---|
-| `nook:v1:shared` | what belongs to the person, for every 3sln app on this origin: `hand` (left or right), an "everywhere" `enabled`, `sensitivity` (gentle, normal, quick), `haptics` (vibration, default on) and `holdHints` (unset until chosen: the app's keymap setting stands) |
-| `nook:v1:app:<app>` | this app's `enabled`, `handle` (auto, docked, floating) and `hinted` (the first-run hint was shown) |
+| `x3ui:v1:shared:nook` | what belongs to the person, for every 3sln app on this origin: `hand` (left or right), an "everywhere" `enabled`, `sensitivity` (gentle, normal, quick), `haptics` (vibration, default on) and `holdHints` (unset until chosen: the app's keymap setting stands) |
+| `x3ui:v1:app:<app>:nook` | this app's `enabled`, `handle` (auto, docked, floating) and `hinted` (the first-run hint was shown) |
 
 On or off resolves app, then everywhere, then the frame's `default`. `ui.nook.setPref(patch, {everywhere})` writes (`everywhere` sends `enabled` to the shared record); `ui.nook.reset()` forgets this app's record (on or off, the button, the hint) and keeps the shared one. Apps on different origins cannot share; there is no export or import.
 

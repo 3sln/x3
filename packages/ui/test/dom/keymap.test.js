@@ -40,13 +40,13 @@ afterEach(() => { while (cleanups.length) cleanups.pop()(); document.activeEleme
 const later = fn => cleanups.push(fn);
 
 /** A keymap over its own registry for `mac`, plus <x3ui-key-hints> and <x3ui-keymap-editor> defined under unique tags. */
-function rig({mac = false, storage = memory()} = {}) {
+function rig({mac = false, storage = memory(), tabDigits = !mac} = {}) {
   const context = createContext();
   const keys = createKeys({platform: mac, context});
   keys.configure({layers: base.layers});
   const timers = clock();
   const ui = Object.create(base, {keys: {value: keys}, context: {value: context}});
-  const km = createKeymap(ui, {storage, timers});
+  const km = createKeymap(ui, {storage, timers, tabDigits});
   Object.defineProperty(ui, 'keymap', {value: km});
   const n = ++tags, hintsTag = `x3ui-key-hints-t${n}`, editorTag = `x3ui-keymap-editor-t${n}`;
   customElements.define(hintsTag, makeKeyHints(window, ui));
@@ -586,6 +586,25 @@ describe('<x3ui-keymap-editor>', () => {
     expect(r.keys.keysOf('a.one').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Alt+Q')]);
     const saved = parseOverrides(r.storage.data[storageKey('studio')]).map;
     expect(Object.keys(saved).sort()).to.deep.equal(['a.one', 'a.two']);
+  });
+
+  it('a nook quick slot can always record Alt+digit again; Swap is not offered when the other command could not keep it', async () => {
+    r.bind('quick.1', 'Alt+1', {label: 'Quick item 1', group: 'Nook'});
+    r.bind('quick.2', 'Alt+2', {label: 'Quick item 2', group: 'Nook'});
+    r.bind('app.find', 'Alt+F', {label: 'Find', group: 'Nook'});
+    await settle();
+    rec(ed, 'quick.1', {key: 'q', code: 'KeyQ', alt: true});
+    await settle();
+    rec(ed, 'quick.1', {key: '1', code: 'Digit1', alt: true});
+    await settle();
+    expect(r.keys.keysOf('quick.1').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Alt+1')], 'back on Alt+1');
+    expect(row(ed, 'quick.1').querySelector('.msg')).to.equal(null);
+    rec(ed, 'app.find', {key: '2', code: 'Digit2', alt: true}); // refused for an app command here (tabs)
+    await settle();
+    expect(row(ed, 'app.find').querySelector('.msg').textContent).to.include('tabs');
+    rec(ed, 'quick.2', {key: 'f', code: 'KeyF', alt: true}); // Find has Alt+F: a duplicate; Find could not take Alt+2
+    await settle();
+    expect([...row(ed, 'quick.2').querySelectorAll('.msg button')].map(b => b.textContent)).to.deep.equal(['Use here', 'Cancel']);
   });
 
   it('the same key in another context is info, not a conflict, and applies', async () => {

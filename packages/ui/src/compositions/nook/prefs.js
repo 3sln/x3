@@ -1,8 +1,9 @@
 // Nook preferences. DOM-free, so the rules run under Node.
 //
-// Two localStorage records, independent of the app's own storage:
-//   nook:v1:shared        every 3sln app on this origin: {v, hand, enabled?, sensitivity?, haptics?, holdHints?}
-//   nook:v1:app:<id>      one app:                       {v, enabled?, handle?, hinted?}
+// Two localStorage records, independent of the app's own storage, in @3sln/ui's one key scheme
+// (`x3ui:v1:shared:<what>` for the person, `x3ui:v1:app:<app id>:<what>` for one app; see deck/install.md):
+//   x3ui:v1:shared:nook      every 3sln app on this origin: {v, hand, enabled?, sensitivity?, haptics?, holdHints?}
+//   x3ui:v1:app:<id>:nook    one app:                       {v, enabled?, handle?, hinted?}
 // `enabled` resolves app -> shared -> the app's default (off unless the frame says `default="on"`):
 // the user opts in per app, or everywhere at once. `hand` (which thumb) is shared: it is about the
 // person, not the app, and so are the touch `sensitivity`, `haptics` and the keyboard's `holdHints`.
@@ -11,8 +12,8 @@
 // Reading never throws and never trusts the text: another version or a wrong shape is "nothing
 // stored" (re-baseline, no migration); a legacy `hidden` handle reads as `auto`.
 export const VERSION = 1;
-export const SHARED = 'nook:v1:shared';
-export const appKey = app => `nook:v1:app:${app}`;
+export const SHARED = 'x3ui:v1:shared:nook';
+export const appKey = app => `x3ui:v1:app:${app}:nook`;
 export const HANDLES = ['auto', 'docked', 'floating'];
 export const SENSITIVITY = ['gentle', 'normal', 'quick'];
 const PERSON = ['haptics', 'holdHints']; // shared switches

@@ -4,6 +4,7 @@
 // that nook-style hint UIs listen to. Nothing touches the DOM until the first bind().
 import {DEV} from '#dev';
 import {context as defaultContext} from './context.js';
+import {i18n} from './i18n.js';
 import {
   MODS, aria, canonOf, eventMods, format, formatAria, identify, keyOf, normalize, parseCombo, reserved as reservedFor, loadReserved,
 } from './keys-identity.js';
@@ -46,6 +47,9 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
     get mac() { return mac ??= typeof platform === 'boolean' ? platform : detect(typeof platform === 'string' ? {platform} : win.navigator); },
     layout,
   };
+  // key names (Shift, Space, then…) in the document's language unless the caller passes its own `t`
+  const tw = {t: w => i18n.for(win.document?.documentElement, 'x3ui.keymap')(w)};
+  const fmt = (combo, o) => format(combo, env, {...tw, ...o});
   const fire = (type, detail) => t.dispatchEvent(new CustomEvent(type, {detail}));
   const blocking = () => !!(typeof blocker === 'function' ? blocker() : blocker?.blocking);
 
@@ -102,7 +106,7 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
       && !(e.repeat && !b.repeat) && !((activates || arrows) && !b.overrideControls));
   }
   const prefixOf = list => list[0].chords.slice(0, depth).map(c => c.canon).join(' ');
-  const describe = (c, from) => ({id: c.b.id, label: c.b.label, keys: format(c.combo, env), next: c.combo.trim().split(/\s+/).slice(from).join(' ')});
+  const describe = (c, from) => ({id: c.b.id, label: c.b.label, keys: fmt(c.combo), next: c.combo.trim().split(/\s+/).slice(from).join(' ')});
 
   function arm(list) {
     clearT(timer);
@@ -172,7 +176,7 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
   };
   const entry = b => ({
     id: b.id, label: b.label, group: b.group, priority: b.priority, keys: [...combosOf(b)],
-    display: combosOf(b).map(c => { try { return format(c, env); } catch { return c; } }),
+    display: combosOf(b).map(c => { try { return fmt(c); } catch { return c; } }),
     when: b.when, whenLabels: typeof b.when === 'function' ? ['(custom condition)'] : context.terms(b.when).map(context.label), live: live(b),
   });
 
@@ -246,9 +250,12 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
     identify: {value: e => identify(e, env)},
     keyOf: {value: e => keyOf(e, env)},
     normalize: {value: combo => normalize(combo, env)},
-    /** format(combo, {t}): ⇧⌘P on Mac, 'Ctrl+Shift+P' elsewhere. `t` translates the word forms only. */
-    format: {value: (combo, opts) => format(combo, env, opts)},
-    formatAria: {value: (v, opts) => formatAria(v, env, opts)},
+    /**
+     * format(combo, {t}): ⇧⌘P on Mac, 'Ctrl+Shift+P' elsewhere. Word forms (Shift, Space, then…) are
+     * translated in the document's language (scope `x3ui.keymap`); pass `t` for an element's own locale.
+     */
+    format: {value: fmt},
+    formatAria: {value: (v, opts) => formatAria(v, env, {...tw, ...opts})},
     reserved: {get: () => reservedFor(env, cfg.reserved)},
     mods: {value: MODS},
     /** Remove every listener and binding. */
