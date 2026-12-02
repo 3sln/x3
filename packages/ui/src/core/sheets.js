@@ -1,0 +1,155 @@
+// The x3 sheets that are plain text (D004): `norm` and `base`, each opening with the full
+// layer-order statement so any subset a shadow root adopts orders correctly. DOM-free, so the
+// SSR entry emits exactly the strings install() constructs sheets from.
+import {LAYERS, densityCss, tokensCss} from './tokens.js';
+import {animCss} from './motion.js';
+
+// Custom-element hosts position only; their surfaces live on an inner part. The native-overlay
+// rules below must not reach them (components style themselves).
+const X3_HOSTS = 'x3ui-popover,x3ui-menu,x3ui-tooltip,x3ui-toasts';
+
+const NORM = `@layer x3.norm{
+  *,::before,::after,::backdrop{box-sizing:border-box;margin:0;padding:0;border:0 solid;}
+  html,:host{line-height:var(--x3-leading-normal,1.5);-webkit-text-size-adjust:100%;tab-size:4;
+    font-family:var(--x3-font-ui);-webkit-tap-highlight-color:transparent;}
+  html{background:var(--x3-bg);color:var(--x3-fg);}
+  body{min-block-size:100dvh;-webkit-font-smoothing:antialiased;}
+  hr{block-size:0;color:inherit;border-top-width:1px;}
+  h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit;text-wrap:balance;}
+  p{text-wrap:pretty;}
+  a{color:inherit;text-decoration:inherit;}
+  b,strong{font-weight:var(--x3-weight-strong);}
+  code,kbd,samp,pre{font-family:var(--x3-font-mono);font-size:1em;}
+  ol,ul,menu{list-style:none;} /* Safari drops list semantics: add role=list where it matters (or use .x3-prose) */
+  img,svg,video,canvas,audio,iframe,embed,object{display:block;vertical-align:middle;}
+  img,video{max-inline-size:100%;block-size:auto;}
+  button,input,select,optgroup,textarea,::file-selector-button{font:inherit;letter-spacing:inherit;color:inherit;background:transparent;border-radius:0;}
+  button,[role=button]{cursor:pointer;}
+  :disabled{cursor:default;}
+  textarea{resize:vertical;}
+  ::placeholder{opacity:1;color:var(--x3-fg-subtle);}
+  table{border-collapse:collapse;text-indent:0;}
+  [hidden]:where(:not([hidden=until-found])){display:none!important;}
+  /* Keep the UA centring of native overlays (no-JS pages): "*{margin:0}" would pin them to (0,0). */
+  :where(dialog,[popover]):not(${X3_HOSTS}){margin:auto;}
+  }`;
+
+const BASE = `@layer x3.base{
+  ${densityCss()}
+  :where(:root,:host){accent-color:var(--x3-accent-graphic);scrollbar-color:var(--x3-line-strong) transparent;}
+  ::selection{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);}
+  :where(:focus-visible){outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset);}
+  :where(kbd){display:inline-flex;align-items:center;min-inline-size:1.6em;justify-content:center;padding:0 .4em;
+    font:var(--x3-weight-regular) .8em/1.6 var(--x3-font-sans);color:var(--x3-fg-muted);background:var(--x3-surface-2);
+    border-radius:var(--x3-radius-1);box-shadow:inset 0 -1px 0 var(--x3-line);}
+  :where(hr){border-color:var(--x3-line);}
+  /* Shortcut hints only where a keyboard-ish pointer exists (iPad + trackpad keeps them). */
+  @media not (any-pointer:fine){:where(button,[role=menuitem]) kbd{display:none}}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:color-mix(in oklch,currentColor 10%,transparent);color:inherit;box-shadow:none;opacity:.8}
+
+  /* Links: styled in prose and when asked (Q2 default: prose only), not on every <a>. */
+  /* Styling hooks are CLASSES (x3- prefix, one class per role); attributes only carry behaviour or state. */
+  :where(.x3-prose a:not([class]),.x3-link){color:var(--x3-accent-text);text-decoration:underline;
+    text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:color-mix(in oklch,currentColor 45%,transparent);}
+  :where(.x3-link):hover{text-decoration-color:currentColor;}
+
+  /* Buttons: native <button> or <a>, opt in with ONE role class: .x3-primary | .x3-secondary | .x3-quiet | .x3-danger
+     (+ .x3-round). No wrapper element, no base class to forget. */
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)){position:relative;display:inline-flex;align-items:center;justify-content:center;
+    gap:var(--x3-control-gap);min-block-size:var(--x3-control-h);padding-inline:var(--x3-control-px);
+    font-size:var(--x3-control-text);font-weight:var(--x3-weight-strong);line-height:1;white-space:nowrap;
+    border-radius:var(--x3-radius-control);color:var(--x3-fg);background-color:var(--x3-surface-2);text-decoration:none;
+    --x3-icon-size:var(--x3-icon-control);user-select:none;
+    transition:background-color var(--x3-duration-2) var(--x3-ease-standard),scale var(--x3-duration-1) var(--x3-ease-standard),color var(--x3-duration-2);}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger))::after{content:"";position:absolute;
+    inset:min(0px,calc((var(--x3-control-h) - var(--x3-hit)) / 2));}
+  @media (hover:hover){:where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)):where(:hover:not(:disabled)){background-image:linear-gradient(var(--x3-state-hover),var(--x3-state-hover));}}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)):where(:active:not(:disabled)){background-image:linear-gradient(var(--x3-state-press),var(--x3-state-press));scale:calc(1 - .03 * var(--x3-motion-scale));}
+  :where(.x3-primary){background-color:var(--x3-accent);color:var(--x3-accent-ink);}
+  @media (hover:hover){:where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}}
+  :where(.x3-quiet){background-color:transparent;color:var(--x3-fg-muted);}
+  :where(.x3-quiet:hover){color:var(--x3-fg);}
+  :where(.x3-danger){background-color:var(--x3-danger);color:var(--x3-danger-ink);}
+  /* Icon-only = labelled + a lone icon. Unlabelled icon buttons stay text-shaped (and fail review). */
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-label]:has(> x3ui-icon:only-child,> svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
+  :where(.x3-round){border-radius:var(--x3-radius-full);}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-pressed=true]){background-color:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):disabled,:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-disabled=true]){opacity:.45;cursor:not-allowed;}
+  :where(.x3-tone-danger){color:var(--x3-danger-text);}
+
+  /* Fields: styled by default; intrinsic width (forms set their own). */
+  :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],[type=submit]),select,textarea){
+    min-block-size:var(--x3-control-h);padding:0 calc(var(--x3-control-px) * .75);max-inline-size:100%;
+    font-size:max(var(--x3-control-text),var(--x3-field-min-text,0px));color:var(--x3-fg);background:var(--x3-surface-1);
+    border:1px solid var(--x3-line-strong);border-radius:var(--x3-radius-control);}
+  :where(textarea){padding-block:.5em;line-height:var(--x3-leading-normal);}
+  :where(input,select,textarea):focus-visible{outline-offset:0;border-color:var(--x3-focus);}
+  @media (pointer:coarse){:where(:root){--x3-field-min-text:16px;}}
+
+  /* Native dialog, styled directly (x3ui-dialog / ui.dialog only enhance it). */
+  :where(dialog){inline-size:min(32rem,calc(100vw - 2rem));max-block-size:calc(100dvh - 2rem);padding:var(--x3-space-5);
+    color:var(--x3-fg);background:var(--x3-surface-float);border-radius:var(--x3-radius-dialog);
+    box-shadow:var(--x3-elevation-modal),inset 0 1px 0 var(--x3-edge-light);overflow:auto;overscroll-behavior:contain;}
+  /* Open/close are CSS transitions (+ @starting-style), not keyframes: no keyframes sheet to share. */
+  :where(dialog){opacity:0;translate:0 calc(var(--x3-motion-scale) * 8px);
+    transition:opacity var(--x3-duration-2) var(--x3-ease-exit),translate var(--x3-duration-2) var(--x3-ease-exit),overlay var(--x3-duration-2) allow-discrete,display var(--x3-duration-2) allow-discrete;}
+  :where(dialog[open]){opacity:1;translate:0 0;transition-duration:var(--x3-duration-4);transition-timing-function:var(--x3-ease-enter);}
+  @starting-style{:where(dialog[open]){opacity:0;translate:0 calc(var(--x3-motion-scale) * 8px)}}
+  :where(dialog)::backdrop{background:var(--x3-scrim);opacity:0;transition:opacity var(--x3-duration-3),overlay var(--x3-duration-3) allow-discrete,display var(--x3-duration-3) allow-discrete;}
+  :where(dialog[open])::backdrop{opacity:1}
+  @starting-style{:where(dialog[open])::backdrop{opacity:0}}
+  :where(dialog[data-presentation=sheet]){margin:auto 0 var(--x3-keyboard-inset);inline-size:100%;max-inline-size:none;
+    border-radius:var(--x3-radius-sheet) var(--x3-radius-sheet) 0 0;padding:var(--x3-space-4) var(--x3-space-4) calc(var(--x3-space-4) + var(--x3-inset-bottom));}
+  :where(dialog[data-presentation=sheet]){translate:0 calc(var(--x3-motion-scale) * 100%)}
+  :where(dialog[data-presentation=sheet][open]){translate:0 0}
+  @starting-style{:where(dialog[data-presentation=sheet][open]){translate:0 calc(var(--x3-motion-scale) * 100%)}}
+
+  /* Native popovers (SSR / no-JS menus): a float surface; anchored with CSS where supported. */
+  :where([popover]:not(${X3_HOSTS})){padding:var(--x3-space-1);color:var(--x3-fg);background:var(--x3-surface-float);
+    border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);}
+  @supports (position-area:block-end){
+    :where([popover].x3-anchored:not(${X3_HOSTS})){inset:auto;margin:6px 0;position-area:block-end span-inline-end;
+      position-try-fallbacks:flip-block,flip-inline;}
+  }
+
+  /* Prose recipe: descriptions, markdown cards, manuscript. Not a utility class. */
+  :where(.x3-prose){line-height:var(--x3-leading-relaxed);max-inline-size:var(--x3-measure);}
+  :where(.x3-prose) :where(p,ul,ol,blockquote,pre,figure,table){margin-block:0 1em;}
+  :where(.x3-prose) :where(h1,h2,h3,h4){font-weight:var(--x3-weight-strong);line-height:var(--x3-leading-tight);letter-spacing:var(--x3-tracking-tight);margin-block:1.5em .5em;}
+  :where(.x3-prose) :where(h1){font-size:var(--x3-text-2xl)} :where(.x3-prose) :where(h2){font-size:var(--x3-text-xl)}
+  :where(.x3-prose) :where(h3){font-size:var(--x3-text-lg)} :where(.x3-prose) :where(ul){list-style:disc;padding-inline-start:1.4em}
+  :where(.x3-prose) :where(ol){list-style:decimal;padding-inline-start:1.4em}
+  :where(.x3-prose) :where(blockquote){padding-inline-start:1em;border-inline-start:3px solid var(--x3-line);color:var(--x3-fg-muted)}
+  :where(.x3-prose) :where(code){padding:.1em .3em;border-radius:var(--x3-radius-1);background:var(--x3-surface-2);font-size:.9em}
+
+  /* SSR icons: same look as <x3ui-icon> without JS. */
+  :where(svg.x3-icon){display:inline-block;inline-size:var(--x3-icon-size,1.25em);block-size:var(--x3-icon-size,1.25em);
+    vertical-align:-.25em;vertical-align:calc((1cap - var(--x3-icon-size,1.25em)) / 2);flex:none;fill:none;stroke:currentColor;
+    stroke-width:var(--x3-icon-stroke,1.5px);stroke-linecap:round;stroke-linejoin:round;}
+  :where(svg.x3-icon *){vector-effect:non-scaling-stroke;}
+  :where(svg.x3-icon[data-paint=fill]){fill:currentColor;stroke:none;}
+  :where(svg.x3-icon .solid){fill:var(--x3-icon-fill,none);}
+  :where(svg.x3-icon .accent){stroke:var(--x3-icon-color-2,currentColor);}
+  :where(.x3-sr-only){position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+  .x3-context{-webkit-touch-callout:none;}
+
+  /* Forced colors: boundaries and states that were drawn with shadow or tint. */
+  @media (forced-colors:active){
+    :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)){border:1px solid ButtonText;}
+    :where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true],[aria-selected=true]){
+      forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}
+    :where(dialog,[popover]:not(${X3_HOSTS})){border:1px solid CanvasText;}
+  }
+  }`;
+
+/** Tailwind-preflight-like reset (layer `x3.norm`), keeping the UA centring of native overlays. */
+export const normCss = () => LAYERS + NORM;
+
+/** Native-element styling and the `.x3-*` role classes (layer `x3.base`), plus the density-derived sizes. */
+export const baseCss = () => LAYERS + BASE;
+
+/** Prefix a component sheet (unlayered, so it wins inside its own shadow root) with the layer order. */
+export const componentCss = css => LAYERS + css;
+
+/** Everything install() adopts into a document, as one string: norm, default tokens, base, anim. */
+export const styleText = () => normCss() + tokensCss() + baseCss() + animCss({prelude: LAYERS});

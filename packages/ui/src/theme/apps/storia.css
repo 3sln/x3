@@ -1,5 +1,0 @@
-/* storia: the shared default chrome with softer shapes. Each book player is themed per
-   publisher at request time with themeCss({seeds}, '[data-publisher="..."]'). */
-:root{
-  --x3-roundness:1.25;
-}

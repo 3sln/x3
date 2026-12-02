@@ -226,7 +226,7 @@ concept-phase test repros over as real tests.
   JS strings. **Why:** keeps the 6 KB theme entry JS free of them and lets apps `<link>` them.
   **Alternatives:** JS exports (rejected: bundle weight); deck-only examples (rejected: drift).
 
-- [ ] **P1.4 — `install(document)`, sheets, layer order, SSR.**
+- [x] **P1.4 — `install(document)`, sheets, layer order, SSR.**
   *Brief*: idempotent per Document, one instance per window
   (`Symbol.for('@3sln/ui')`), registers properties/keyframes/elements (D036);
   `ui.css.{norm,base,anim,…}` (D005), `ui.sheet`, every sheet opens with the
@@ -238,6 +238,38 @@ concept-phase test repros over as real tests.
   *Done when*: the 26 concept install checks pass as tests in Chromium and
   Firefox, plus layered app CSS beating x3 and SSR hydration without a
   cascade flip (DS review).
+
+  *Built* (commit: see branch): `core/install.js` (`install`, idempotent per Document; the
+  window registry at `window[Symbol.for('@3sln/ui')]` holds the first copy's `install`, so a
+  second copy delegates), `core/sheets.js` (DOM-free `normCss/baseCss/styleText`, ported from the
+  proto with `densityCss()` in base), `core/registry.js` (seams), `src/ssr/index.js`
+  (`@3sln/ui/ssr`: `head`, `orderStyle`, `styleText`, `prepaint`), D053 (below). The package has
+  `css.{norm,base,anim}` + registered sheets, `sheet`, `motion`, `layers`, `place`,
+  `overlayInset`, `context`, `i18n`, `gesture`, `env()`, `breakpoints`, `dispose()`. Tests:
+  `test/dom/install.test.js` (33, Chromium and Firefox, every test in a fresh iframe: one
+  instance and a second module copy, order pin, sheet shape, norm:false, typed properties,
+  layered app CSS beating x3, ui.sheet realm, motion/layers/viewport wiring, seams, base hooks,
+  SSR hydration with identical computed styles before and after, prepaint) and
+  `test/node/ssr.test.mjs` (DOM-free). Core 16.0 KB of 30; ssr entry 7.7 KB (limit 9; it carries
+  the motion registry and tokens). Card `deck/install.md` + demo `deck/demos/install.js` (an
+  iframe; built, not driven in a browser). The concept's 26 checks were ported by theme, not
+  one for one. WebKit not run.
+  - **Seams for later items**: `registerSheet(name, css)` -> `ui.css[name]` (unlayered, opens with
+    the layer order); `registerElements((ui, win) => ...)` runs per install with that window
+    (P1.8 etc. define from `win.HTMLElement`, skipped by `elements:false`);
+    `registerService(name, (ui, options) => api)` -> `ui[name]` (icons sprite, keys, tooltips,
+    dialog; `api.dispose()` is called by `ui.dispose()`). Registrations made after install reach
+    live packages (detached iframes are skipped). Exported from core index. `ssr.iconSvg` and
+    `ssr.iconPreloads` are for P1.5 to add to `src/ssr`.
+  - **Bug found by the SSR parity test**: registered `@property` initial values do not exist
+    until JS registers them, so a server-rendered page had `--x3-roundness` invalid (every radius
+    0px) and density unset. `tokensCss()` now also declares the registered properties' initial
+    values on `:root` (inherited ones, derived from `PROPERTIES`).
+  - x3 sheets are adopted first in `document.adoptedStyleSheets` (before any existing app sheet).
+  - Role buttons transition `background-color`, so a test must not read it right after a change.
+  - **D053 done**: `bun run bake` writes `src/theme/apps/<app>.js` (default export = CSS text),
+    exports map `./theme/apps/*` -> `.js`, `.css` files deleted, `--check` and a test guard (no
+    `.css` under `src`), theming card updated.
 
 - [ ] **P1.5 — Icons.**
   *Brief*: build pipeline from the pinned Lucide npm package → semantic key
