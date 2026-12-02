@@ -2385,7 +2385,7 @@ core patches.
     returning to the nook handle while a nook popover is closing made Firefox refuse `showPopover` for the focus
     strip: the handle's focus strip now opens a microtask later. The settings element mounted its lazy view into a
     removed iframe's dead window (a shadow/RTL flake): it now checks `defaultView`.
-  - **Decision (D-pending, big): params and presentations model.** A command's arguments are fields (`params`,
+  - **Decision (D177, big): params and presentations model.** A command's arguments are fields (`params`,
     the settings schema); toggle/choice/range are the one-field shorthand (`paramsOf`); `run(values)` by id, defaults
     fill gaps, binding-record args are partial values. Every surface asks through the fields driver's resolver keyed
     by (surface, input: touch-drag | touch-tap | keyboard | pointer, type, option count, field count), with app rules
@@ -2398,7 +2398,7 @@ core patches.
     controls (not overridable, not reusable by other surfaces); params as positional arrays (args and settings are
     keyed by id); the drag control reusing the tap control under the finger (occluded, absolute hit-testing).
     - [ ] **Signed off** (@raystubbs)
-  - **Decision (D-pending):** first thresholds (all in `FAST`, tuned by data): `stripMax` 5 (a strip of 5 short
+  - **Decision (D172):** first thresholds (all in `FAST`, tuned by data): `stripMax` 5 (a strip of 5 short
     labels fits a 320 px phone with Back), `dragMax` 6 (6 × 44 px rows + 72 px gap stay on screen above a thumb
     ~60% down a phone), `hintMax` 9 (digits 1–9), `dwell` 150 ms and `lift` 60 px (kept from the old expand: tested
     safeguards against sweeping past, review M1), `dead` 14 px (bigger than touch jitter and the 10 px slop, smaller
@@ -2408,23 +2408,23 @@ core patches.
     range `span` 240 px / `stepPx` 5 / `accel` 1.15 (mild: at 1.35 the 71 px past the dead zone in the screenshot
     run took a 20-step volume 11 steps instead of 6; a full span still covers the range), `big` 10. **Why:** reasoning above; each is a lab knob so the maintainer's phone trial replaces
     them. **Alternatives:** absolute hit-testing (the finger hides its target); per-type thresholds (premature).
-  - **Decision (D-pending):** touch heuristics: release on an item that asks opens its tap presentation (strip,
+  - **Decision (D173):** touch heuristics: release on an item that asks opens its tap presentation (strip,
     panel, or the menu's step); rest + slide up opens its drag presentation; a 2-option choice still flips on release
     and a toggle never expands (one gesture, no reading); items without a drag control say "Let go to choose" and open
     the tap presentation on release. A range committed by drag or changed in the strip says so with Undo.
     **Alternatives:** release on a choice cycles (hidden state, rejected before); every item expandable (toggle drag
     adds nothing).
-  - **Decision (D-pending):** desktop heuristics: Alt+digit or a focused-handle digit answers in the hold row
+  - **Decision (D174):** desktop heuristics: Alt+digit or a focused-handle digit answers in the hold row
     (`hint`) for lists ≤ 9 and ranges; the layer owns the keyboard until done (window capture; any unrelated key
     cancels and passes through); releasing Alt sets a range and picks nothing for a choice; Enter sets, Escape
     reverts; the current choice is marked, not moved first (the numbers must not shift between uses). Bigger lists,
     typed values and several params open a step in the menu or a panel above the nook (Tab, Enter runs from any
     field, Escape closes). **Alternatives:** last-used first (renumbers options between uses); open the menu for
     every asking item (the old behaviour: two steps more).
-  - **Decision (D-pending):** palette/search ask params as one step each (titles "Command · Field"), starting from
+  - **Decision (D175):** palette/search ask params as one step each (titles "Command · Field"), starting from
     the last-used values kept for the page; Mod+Enter "run with last-used args" is not built yet. **Alternatives:** a
     form in the palette (no pick API for it; steps keep one field and one focus).
-  - **Decision (D-pending):** the nook gets the fields driver from `settings.fields` (settings is required, D163)
+  - **Decision (D176):** the nook gets the fields driver from `settings.fields` (settings is required, D163)
     rather than a new nook option. **Alternatives:** `nook.install(ui, {fields})` (a second way to say the same).
   - Open: on desktop, a mouse click on a quick item in the menu's quick row still asks in the menu (not yet a
     popover anchored to the item); the wheel works in the strip range only. Last-used args are per page (not
@@ -3353,6 +3353,36 @@ page flow; accent overuse broke "one accent per screen".
 ### D171 — P5.10: a setting's link is only a trailing "open in settings" icon button (semantic `go-to`) …
 **Decision**: a setting's link is only a trailing "open in settings" icon button (semantic `go-to`), present only when a link is configured; every other part of a row operates the setting at every width and input. **Why:** maintainer decision; a label that navigates on touch but operates on desktop made toggles flip only from one side. **Alternatives:** the label as the link on touch (previous behaviour); a row menu with "Open in settings"; reusing the `external` icon (reads as leaving the app).
 (Recorded in the P5.10 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D172 — P5.11: first thresholds (all in `FAST`, tuned by data): `stripMax` 5 (a strip of 5 short labels …
+**Decision**: first thresholds (all in `FAST`, tuned by data): `stripMax` 5 (a strip of 5 short labels fits a 320 px phone with Back), `dragMax` 6 (6 × 44 px rows + 72 px gap stay on screen above a thumb ~60% down a phone), `hintMax` 9 (digits 1–9), `dwell` 150 ms and `lift` 60 px (kept from the old expand: tested safeguards against sweeping past, review M1), `dead` 14 px (bigger than touch jitter and the 10 px slop, smaller than one option), `travel` 36 px per option (≈ a fingertip's width; 6 options in ~230 px of thumb reach), `off` 140 px sideways, `gap` 72 px and `offset` 56 px (the options clear a ~45 px fingertip plus the pad below it, and sit beside the finger on the side away from the thumb), `callout` 76 px, column layout (arc available), range `span` 240 px / `stepPx` 5 / `accel` 1.15 (mild: at 1.35 the 71 px past the dead zone in the screenshot run took a 20-step volume 11 steps instead of 6; a full span still covers the range), `big` 10. **Why:** reasoning above; each is a lab knob so the maintainer's phone trial replaces them. **Alternatives:** absolute hit-testing (the finger hides its target); per-type thresholds (premature).
+(Recorded in the P5.11 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D173 — P5.11: touch heuristics: release on an item that asks opens its tap presentation (strip, panel …
+**Decision**: touch heuristics: release on an item that asks opens its tap presentation (strip, panel, or the menu's step); rest + slide up opens its drag presentation; a 2-option choice still flips on release and a toggle never expands (one gesture, no reading); items without a drag control say "Let go to choose" and open the tap presentation on release. A range committed by drag or changed in the strip says so with Undo. **Alternatives:** release on a choice cycles (hidden state, rejected before); every item expandable (toggle drag adds nothing).
+(Recorded in the P5.11 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D174 — P5.11: desktop heuristics: Alt+digit or a focused-handle digit answers in the hold row (`hint`) …
+**Decision**: desktop heuristics: Alt+digit or a focused-handle digit answers in the hold row (`hint`) for lists ≤ 9 and ranges; the layer owns the keyboard until done (window capture; any unrelated key cancels and passes through); releasing Alt sets a range and picks nothing for a choice; Enter sets, Escape reverts; the current choice is marked, not moved first (the numbers must not shift between uses). Bigger lists, typed values and several params open a step in the menu or a panel above the nook (Tab, Enter runs from any field, Escape closes). **Alternatives:** last-used first (renumbers options between uses); open the menu for every asking item (the old behaviour: two steps more).
+(Recorded in the P5.11 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D175 — P5.11: palette/search ask params as one step each (titles "Command · Field"), starting from the …
+**Decision**: palette/search ask params as one step each (titles "Command · Field"), starting from the last-used values kept for the page; Mod+Enter "run with last-used args" is not built yet. **Alternatives:** a form in the palette (no pick API for it; steps keep one field and one focus).
+(Recorded in the P5.11 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D176 — P5.11: the nook gets the fields driver from `settings.fields` (settings is required, D163) …
+**Decision**: the nook gets the fields driver from `settings.fields` (settings is required, D163) rather than a new nook option. **Alternatives:** `nook.install(ui, {fields})` (a second way to say the same).
+(Recorded in the P5.11 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D177 — P5.11: command params and presentation fast paths
+**Decision**: a command's arguments are fields (`params`), shared with settings and binding-record `args`; the fields driver resolves a presentation per (surface, input, type, option count) from a pure table (`defaultRule`, overridable); nook gets `strip`, `drag` (occlusion-aware, relative travel) and `hint` (hold-Alt) controls from the lazy `@3sln/ui/fields/fast`; all thresholds live in one tunable `FAST` object; the Nook lab card tunes them live. **Why:** maintainer vision (2026-12-02): polished, transferable fast paths are what make nook worth it; feel is judged on a real phone. **Alternatives:** per-command bespoke UI.
+(Recorded in the P5.11 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
