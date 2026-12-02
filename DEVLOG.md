@@ -1342,20 +1342,20 @@ core patches.
     120 s timeout; the first touch tap on a fresh page once lost its click in Chromium, so the file warms up input once). `bun run lint` ok, `bun run build` ok, `bun run size`: nook: touch
     (lazy) 5.47 KB of 6 (new), desktop 4.08 of 4.5, nook 6.13 of 10, menu 2.56 of 3, options 1.54 of 2, core 34.32 of 35, all unchanged. WebKit
     unavailable; no real phone: thresholds are the concept's, untuned (D018).
-  - **Decision (D-pending):** swipe sensitivity is a `nook.sensitivity` choice command the touch layer registers (Nook group of
+  - **Decision (D112):** swipe sensitivity is a `nook.sensitivity` choice command the touch layer registers (Nook group of
     the menu), stored as `sensitivity` in `nook:v1:shared` by mobile.js itself (`writePrefs` keeps unknown fields). **Why:**
     P3.2 was scoped to mobile.js; prefs.js/options.js are shared with P3.3. **Alternatives:** a `sensitivity` field in
     `readPrefs/writePrefs` and a Sensitivity submenu in nook options (better home; fold in at P3.4).
-  - **Decision (D-pending):** the strip and options are popovers in `nook.root` (manual for the live strip, auto for
+  - **Decision (D113):** the strip and options are popovers in `nook.root` (manual for the live strip, auto for
     tap options), not fixed divs. **Why:** top layer above app popovers and modals' content without z-index fights, viewport
     coordinates even inside a scoped dialog, light dismiss for free. **Alternatives:** fixed elements at `--x3-z-chrome`.
-  - **Decision (D-pending):** the inward direction comes from the handle's position (right half -> strip runs left), not
+  - **Decision (D114):** the inward direction comes from the handle's position (right half -> strip runs left), not
     from the `hand` pref. **Why:** a dock cell is wherever the app put it; for the floating handle both agree.
     **Alternatives:** `hand` only.
-  - **Decision (D-pending):** a 3+ option choice released on the strip opens tappable options; a range released without
+  - **Decision (D115):** a 3+ option choice released on the strip opens tappable options; a range released without
     slide-up does nothing and says "Rest on it, then slide up to adjust" via `say()`. **Why:** no hidden state change
     (review D5e/Q-G); the range stays reachable in the menu. **Alternatives:** open the menu at that item.
-  - **Decision (D-pending):** `@3sln/ui/nook/touch` export, so an app (or the demo) can attach the gestures on a device
+  - **Decision (D116):** `@3sln/ui/nook/touch` export, so an app (or the demo) can attach the gestures on a device
     without a coarse pointer (`ui.nook.use(touch)`). Touch budget 6 KB (5.41: the engine plus its own sheet; loaded only on
     coarse-pointer devices). **Alternatives:** a frame attribute (frame.js is shared).
   - Found upstream / for later: core `gesture`'s click guard ate the next click anywhere within 350 ms of a claimed
@@ -2057,6 +2057,31 @@ suite gets slow).
 ### D111 — P3.3: the desktop layer has its own lazy size entry, 4.5 KB (measured 4.08: ~2.9 own code + …
 **Decision**: the desktop layer has its own lazy size entry, 4.5 KB (measured 4.08: ~2.9 own code + ~1.2 internal anchors, counted again per D075; keymap and pick/commands load on demand and are excluded). **Why:** D105's pattern for lazy nook parts. **Alternatives:** place the strip with `ui.place` against the handle to drop anchors from the measurement (a second placement rule beside the `hints` anchor).
 (Recorded in the P3.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D112 — P3.2: swipe sensitivity is a `nook.sensitivity` choice command the touch layer registers (Nook …
+**Decision**: swipe sensitivity is a `nook.sensitivity` choice command the touch layer registers (Nook group of the menu), stored as `sensitivity` in `nook:v1:shared` by mobile.js itself (`writePrefs` keeps unknown fields). **Why:** P3.2 was scoped to mobile.js; prefs.js/options.js are shared with P3.3. **Alternatives:** a `sensitivity` field in `readPrefs/writePrefs` and a Sensitivity submenu in nook options (better home; fold in at P3.4).
+(Recorded in the P3.2 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D113 — P3.2: the strip and options are popovers in `nook.root` (manual for the live strip, auto for …
+**Decision**: the strip and options are popovers in `nook.root` (manual for the live strip, auto for tap options), not fixed divs. **Why:** top layer above app popovers and modals' content without z-index fights, viewport coordinates even inside a scoped dialog, light dismiss for free. **Alternatives:** fixed elements at `--x3-z-chrome`.
+(Recorded in the P3.2 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D114 — P3.2: the inward direction comes from the handle's position (right half -> strip runs left) …
+**Decision**: the inward direction comes from the handle's position (right half -> strip runs left), not from the `hand` pref. **Why:** a dock cell is wherever the app put it; for the floating handle both agree. **Alternatives:** `hand` only.
+(Recorded in the P3.2 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D115 — P3.2: a 3+ option choice released on the strip opens tappable options; a range released without …
+**Decision**: a 3+ option choice released on the strip opens tappable options; a range released without slide-up does nothing and says "Rest on it, then slide up to adjust" via `say()`. **Why:** no hidden state change (review D5e/Q-G); the range stays reachable in the menu. **Alternatives:** open the menu at that item.
+(Recorded in the P3.2 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D116 — P3.2: `@3sln/ui/nook/touch` export, so an app (or the demo) can attach the gestures on a device …
+**Decision**: `@3sln/ui/nook/touch` export, so an app (or the demo) can attach the gestures on a device without a coarse pointer (`ui.nook.use(touch)`). Touch budget 6 KB (5.41: the engine plus its own sheet; loaded only on coarse-pointer devices). **Alternatives:** a frame attribute (frame.js is shared).
+(Recorded in the P3.2 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
