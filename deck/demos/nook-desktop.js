@@ -12,7 +12,7 @@ export default driver => {
     const outer = container.ownerDocument ?? document;
     const page = outer.createElement('iframe');
     page.title = 'A donki-like page with the nook';
-    page.style.cssText = 'display:block;inline-size:100%;block-size:25rem;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)';
+    page.style.cssText = 'display:block;inline-size:100%;block-size:28rem;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)';
     container.append(page);
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
@@ -20,11 +20,11 @@ export default driver => {
     doc.body.innerHTML = `
       <style>
         body{margin:0;padding:16px;background:var(--x3-bg);color:var(--x3-fg)}
-        .dk{display:grid;gap:12px;font:13px system-ui;max-inline-size:40rem;min-block-size:0}
+        .dk{display:grid;gap:12px;font-size:var(--x3-text-sm);max-inline-size:40rem;min-block-size:0}
         .dk .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
         .dk .card{display:grid;place-items:center;gap:6px;min-block-size:7rem;padding:12px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);font-size:1.4rem}
-        .dk .card small{font-size:13px;color:var(--x3-fg-muted)}
-        .dk kbd{font:12px ui-monospace,monospace}
+        .dk .card small{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+        .dk kbd{font:var(--x3-text-xs) var(--x3-font-mono,ui-monospace,monospace)}
       </style>
       <x3ui-nook-frame app="nook-desktop-demo" default="on">
         <div class="dk">
@@ -34,7 +34,7 @@ export default driver => {
             Tab to the nook button: digits pick, <kbd>↑</kbd> opens the menu.</p>
           <div class="row" id="decks" role="group" aria-label="Decks"></div>
           <div class="card" id="card" aria-live="polite"></div>
-          <div class="row"><span id="note-host"></span><output id="out" style="font:12px ui-monospace,monospace">-</output></div>
+          <div class="row"><span id="note-host" style="flex:1 1 16rem;min-inline-size:0"></span><output id="out" style="font-size:var(--x3-text-xs);color:var(--x3-fg-muted)"></output></div>
         </div>
       </x3ui-nook-frame>`;
     const $ = s => doc.querySelector(s);
@@ -67,7 +67,8 @@ export default driver => {
 
     // the note field: a shadow-DOM textarea (donki renders everything in shadow roots)
     const note = $('#note-host').attachShadow({mode: 'open'});
-    note.innerHTML = '<textarea rows="1" placeholder="A note: typing here never fires single-key shortcuts" style="inline-size:22rem;font:inherit"></textarea>';
+    note.adoptedStyleSheets = [ui.css.norm, ui.css.base]; // a shadow root does not inherit the document's sheets
+    note.innerHTML = '<textarea rows="1" placeholder="A note: typing here never fires single-key shortcuts" style="display:block;inline-size:100%;resize:vertical"></textarea>';
 
     const grade = g => () => { done.push([deck.id, i, g]); say(`graded ${g}`); revealed = false; i++; paint(); };
     function study() {

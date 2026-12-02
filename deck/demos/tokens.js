@@ -10,7 +10,7 @@ export default driver => {
 
     container.innerHTML = `
       <style>
-        .tk{font:13px system-ui;display:grid;gap:10px}
+        .tk{font-size:var(--x3-text-sm);display:grid;gap:10px}
         .tk .knobs{display:flex;gap:14px;flex-wrap:wrap}
       </style>
       <div class="tk">

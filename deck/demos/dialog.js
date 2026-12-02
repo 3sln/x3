@@ -6,7 +6,7 @@ export default driver => {
   driver.panel('Dialogs', (container, signal) => {
     const ui = adopt(container);
     container.innerHTML = `
-      <div style="display:grid;gap:12px;font:13px system-ui">
+      <div style="display:grid;gap:12px;font-size:var(--x3-text-sm)">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="x3-secondary" id="open">Open dialog</button>
           <button class="x3-secondary" id="sheet">Open as sheet</button>

@@ -11,7 +11,7 @@
 // it), so what folds is predictable. Visible items never reorder; ties fold last-in-DOM first. Other
 // children (select, range, fields) are pinned and never fold. An `<hr>` collapses when a neighbour folds.
 // Folded buttons are mirrored into an `x3ui-menu` (labelled from aria-label or text, a toggle becomes a
-// menuitemcheckbox, a click calls `.click()` on the original), so a `ui.commands.bind`-ed button and its
+// menuitemcheckbox (menuitemradio for a choice button), a click calls `.click()` on the original), so a `ui.commands.bind`-ed button and its
 // menu entry share one command and one state. A child with `data-command="name"` is bound by the toolbar.
 //
 // Roving tabindex: one tab stop; arrows (RTL-aware), Home and End move across visible controls and the
@@ -175,7 +175,8 @@ registerElements((ui, win) => {
     #sync() {
       for (const [e, o] of this.#pairs) {
         e.querySelector('span').textContent = labelOf(o);
-        if (o.hasAttribute('aria-pressed')) { e.setAttribute('role', 'menuitemcheckbox'); e.setAttribute('aria-checked', o.getAttribute('aria-pressed')); }
+        // a choice button (`<button value>`) is one of a set: menuitemradio; a plain toggle is a checkbox
+        if (o.hasAttribute('aria-pressed')) { e.setAttribute('role', o.hasAttribute('value') ? 'menuitemradio' : 'menuitemcheckbox'); e.setAttribute('aria-checked', o.getAttribute('aria-pressed')); }
         e.disabled = o.disabled;
         if (o.getAttribute('aria-disabled') === 'true') e.setAttribute('aria-disabled', 'true'); else e.removeAttribute('aria-disabled');
         const why = o.getAttribute('aria-description');

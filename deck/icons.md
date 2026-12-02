@@ -35,7 +35,7 @@ Icons are styled with custom properties, which makes multi-colour icons easy.
 | `--x3-icon-color-2` | `--x3-icon-color` | the **accent** layer (second colour) |
 | `--x3-icon-fill-2` | `--x3-icon-fill` | fills on accent shapes |
 
-Sets annotate glyph parts with the shared vocabulary `base`, `accent`, `solid`; anything unannotated renders in the base colour. Examples: a notification dot is accent plus solid; heart, star, bookmark and play are solid. `aria-pressed="true"` on a button sets `--x3-icon-fill: currentColor`, giving a free outline-to-solid toggle. Fill is opt-in per icon.
+Sets annotate glyph parts with the shared vocabulary `base`, `accent`, `solid`; anything unannotated renders in the base colour. Examples: a notification dot is accent plus solid; heart, star, bookmark and play are solid. `aria-pressed="true"` on a button with a role class (`x3-primary`, `x3-secondary`, `x3-quiet`, `x3-danger`) sets `--x3-icon-fill: currentColor`, giving a free outline-to-solid toggle; elsewhere set `--x3-icon-fill` yourself. Fill is opt-in per icon.
 
 ## Semantic keys
 
@@ -86,7 +86,7 @@ The runtime ships a small core (16 glyphs: close, back, more, more-vertical, the
 
 ### On the server
 
-`ssr.iconSvg(key, {label, size, sets})` returns an inline `<svg class="x3-icon">` and takes the chain explicitly (servers cannot read computed styles). Core glyphs render at once; for others `await ssr.loadIcons(keys, {sets})` first (a server imports shards freely). `ssr.iconPreloads(keys, {sets, base})` returns `<link rel="modulepreload">` tags for the shards (and pin modules) a page will hydrate; `base` is where the package's `src/icons/` is served.
+`ssr.iconSvg(key, {label, size, sets})` (`size` is a CSS length such as `'1rem'`, not `sm|md|lg`) returns an inline `<svg class="x3-icon">` and takes the chain explicitly (servers cannot read computed styles). Core glyphs render at once; for others `await ssr.loadIcons(keys, {sets})` first (a server imports shards freely). `ssr.iconPreloads(keys, {sets, base})` returns `<link rel="modulepreload">` tags for the shards (and pin modules) a page will hydrate; `base` is where the package's `src/icons/` is served.
 
 ## Build pipeline
 

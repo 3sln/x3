@@ -21,7 +21,8 @@ This is a bun workspace. Run the docs with `bun install` then `bun run dev` at t
 ## Adding a component
 
 1. **Check it belongs.** Prefer native HTML and a role class. Wrappers, layout systems and the other items in [Overview](./?c=%2Foverview.md) are out of scope. Decide whether it is a **core** primitive or a composition built on core (see the split in Overview); keep core light.
-2. **Code** goes in the runtime package under `packages/`, as a custom element that follows [Conventions](./?c=%2Fconventions.md): `x3ui-` name, light-DOM native parts where possible, hosts position and inner parts paint, composed prefixed events, state as custom states, knobs as `--x3ui-<el>-*`. Build on dodo where the element renders lists from data; use a plain `HTMLElement` for leaf primitives.
+2. **Code** goes in the runtime package under `packages/`, as a custom element that follows [Conventions](./?c=%2Fconventions.md): `x3ui-` name, light-DOM native parts where possible, hosts position and inner parts paint, composed prefixed events, state as custom states, knobs as `--x3ui-<el>-*`. Use a plain `HTMLElement` (defined through `registerElements`, from the installing window).
+   **dodo is not a dependency today.** No shipped element uses it: core elements are small leaves, form-adjacent controls or hand-tuned imperative code (pick's keyed rows, toolbar folding), where dodo's reconciliation buys nothing and would add size and a second shared copy to every entry. Apps built on dodo use these elements and sheets unchanged. Reach for dodo when a component renders a large, data-driven tree that changes as a whole (the coming audiobook player is the first candidate); record that as a decision, since it adds a dependency.
 3. **Sheets**: add a component sheet to `ui.css` that starts with the full `@layer x3.norm, x3.tokens, x3.base;` statement, and uses only semantic tokens.
 4. **Accessibility**: label, keyboard, forced colours, reduced motion, hit targets ([Accessibility and contrast](./?c=%2Faccessibility.md)). Test it inside a shadow root as well as the document.
 5. **A card and a demo are required for every component.** The card is `deck/<name>.md` with front matter and the essential content (attributes, properties, events, states, tokens, mobile and desktop behaviour) written in prose, tables and code so it reads on GitHub. The demo is supplementary:
@@ -32,18 +33,21 @@ This is a bun workspace. Run the docs with `bun install` then `bun run dev` at t
 
 ```js
 // deck/demos/popover-basic.js
+import {adopt} from './adopt.js';
+
 export default driver => {
   const placement$ = driver.property('Placement', {type: 'text', defaultValue: 'bottom-start'});
   driver.panel('Demo', (container, signal) => {
+    const ui = adopt(container); // the panel is a shadow root: adopt norm, base and anim into it
     const sub = placement$.subscribe(p => {
-      container.innerHTML = `<button popovertarget="p">Open</button><x3ui-popover id="p" placement="${p}">Hello</x3ui-popover>`;
+      container.innerHTML = `<button class="x3-secondary" popovertarget="p">Open</button><x3ui-popover id="p" placement="${p}">Hello</x3ui-popover>`;
     });
     signal.addEventListener('abort', () => { sub.unsubscribe(); container.replaceChildren(); });
   });
 };
 ```
 
-The `id` must be unique across the deck, and the tag must be closed (not self-closing). Expose the interesting knobs as `driver.property`: placement, presentation, density, seeds.
+The `id` must be unique across the deck, and the tag must be closed (not self-closing). Expose the interesting knobs as `driver.property`: placement, presentation, density, seeds. Deck mounts each panel in a shadow root, so a demo adopts the x3 sheets it uses (`deck/demos/adopt.js`, a demo helper, not library API) and paints with tokens only, never literal colours. Keep the first view calm: the component, one line of instructions, no debug borders or log lines. A demo whose component owns the window (the nook) runs in an iframe so it does not share keys and corners with the card's other demos.
 
 ## Development and default builds
 

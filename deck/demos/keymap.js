@@ -10,10 +10,10 @@ export default driver => {
     const {keys, context, keymap} = ui;
     container.innerHTML = `
       <style>
-        .km{font:13px system-ui;display:grid;gap:12px;max-inline-size:44rem}
+        .km{font-size:var(--x3-text-sm);display:grid;gap:12px;max-inline-size:44rem}
         .km .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
         .km ol{margin:0;padding-inline-start:1.1rem;max-block-size:6rem;overflow:auto}
-        .km kbd{font:12px ui-monospace,monospace}
+        .km kbd{font:var(--x3-text-xs) var(--x3-font-mono,ui-monospace,monospace)}
       </style>
       <div class="km">
         <p style="margin:0">Hold <kbd id="alt"></kbd> for about half a second: the chords that work right now appear, and go when you let go.

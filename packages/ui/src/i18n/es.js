@@ -170,6 +170,7 @@ export default {
     'Next chapter': 'Capítulo siguiente',
     'Previous chapter': 'Capítulo anterior',
     'Now playing': 'Reproduciendo',
+    'Nothing is loaded': 'No hay nada cargado',
     '{current} of {total}': '{current} de {total}',
     'Back {#} seconds': {one: 'Retroceder {#} segundo', other: 'Retroceder {#} segundos'},
     'Forward {#} seconds': {one: 'Avanzar {#} segundo', other: 'Avanzar {#} segundos'},

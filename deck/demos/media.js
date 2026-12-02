@@ -18,11 +18,10 @@ export default driver => {
     const ui = adopt(container);
     container.innerHTML = `
       <style>
-        .md{font:13px system-ui;display:grid;gap:10px;max-width:30rem}
+        .md{font-size:var(--x3-text-sm);display:grid;gap:10px;max-width:30rem}
         .md .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
         .md button{font:inherit;padding:4px 10px;min-height:2rem}
         .md button.x3-unavailable{opacity:.5}
-        .md button[aria-pressed=true]{background:#4a6fd833}
         .md output{font-variant-numeric:tabular-nums}
       </style>
       <div class="md">

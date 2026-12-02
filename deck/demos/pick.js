@@ -8,7 +8,7 @@ export default driver => {
   driver.panel('Quick pick', (container, signal) => {
     const ui = adopt(container);
     container.innerHTML = `
-      <div style="display:grid;gap:12px;font:13px system-ui">
+      <div style="display:grid;gap:12px;font-size:var(--x3-text-sm)">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="x3-secondary" id="open">Open the pick</button>
           <button class="x3-secondary" id="sheet">As a bottom sheet</button></div>
@@ -20,7 +20,7 @@ export default driver => {
     const has = (r, t) => !t || r.title.toLowerCase().includes(t.toLowerCase());
     const sources = [
       {id: 'settings', label: 'Settings', order: 5, run: t => [
-        {id: 'dark', title: 'Dark mode', icon: 'check', state: 'off'},
+        {id: 'dark', title: 'Dark mode', icon: 'dark', state: 'off'},
         {id: 'theme', title: 'Theme', value: theme},
         {id: 'volume', title: 'Volume', value: `${volume}%`},
       ].filter(r => has(r, t))},

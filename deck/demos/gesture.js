@@ -15,13 +15,13 @@ export default driver => {
     gesture.addEventListener('claim', show);
     gesture.addEventListener('release', show);
 
-    const slider = (label, color) => {
+    const slider = (label, color, ink) => {
       const track = document.createElement('div');
-      track.style.cssText = 'position:relative;height:44px;margin:8px 0;border-radius:22px;background:#8883';
+      track.style.cssText = 'position:relative;height:44px;margin:8px 0;border-radius:22px;background:var(--x3-surface-2)';
       const thumb = document.createElement('div');
       thumb.style.cssText =
-        `position:absolute;top:4px;left:4px;width:36px;height:36px;border-radius:50%;background:${color};` +
-        'display:grid;place-items:center;color:#fff;font:600 14px sans-serif;user-select:none';
+        `position:absolute;top:4px;left:4px;width:36px;height:36px;border-radius:50%;background:${color};color:${ink};` +
+        'display:grid;place-items:center;font-weight:600;font-size:var(--x3-text-sm);user-select:none';
       thumb.textContent = label;
       track.append(thumb);
       let x0 = 0;
@@ -35,7 +35,7 @@ export default driver => {
       });
       return {track, wire};
     };
-    const a = slider('A', '#b5502f'), b = slider('B', '#2f6fb5');
+    const a = slider('A', 'var(--x3-accent)', 'var(--x3-accent-ink)'), b = slider('B', 'var(--x3-surface-inverse)', 'var(--x3-fg-inverse)');
     container.append(a.track, b.track, readout);
     const arm = () => { offs.forEach(o => o()); offs = [a.wire(), b.wire()]; };
     arm(); show();

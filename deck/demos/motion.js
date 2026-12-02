@@ -1,4 +1,5 @@
-import {motion, animSheet} from '../../packages/ui/src/core/motion.js';
+import {motion} from '@3sln/ui';
+import {adopt} from './adopt.js';
 
 // One definition, two outputs: the left box runs `el.animate(ui.motion.<name>)`,
 // the right box runs the same motion from the `x3-<name>` @keyframes in the anim sheet.
@@ -16,10 +17,12 @@ export default driver => {
     local.replaceSync(`
       :host{display:block}
       .row{display:flex;gap:24px;padding:16px}
-      figure{margin:0;text-align:center;font:12px system-ui}
-      .box{width:96px;height:64px;margin-bottom:6px;border-radius:8px;background:#4a6fd8}
-      .overflow{overflow:hidden;padding:8px}`);
-    root.adoptedStyleSheets = [local, animSheet(document)];
+      figure{margin:0;text-align:center;font-size:var(--x3-text-sm,.875rem);color:var(--x3-fg-muted)}
+      .box{width:96px;height:64px;margin-bottom:6px;border-radius:8px;background:var(--x3-accent)}
+      .overflow{overflow:hidden;padding:8px}
+      #note{font-size:var(--x3-text-sm,.875rem);color:var(--x3-fg-muted);padding-inline:16px}`);
+    root.adoptedStyleSheets = [local];
+    adopt(root);
     root.innerHTML = `<div class="row overflow">
       <figure><div class="box" id="waapi"></div>WAAPI</figure>
       <figure><div class="box" id="css"></div>@keyframes</figure></div>

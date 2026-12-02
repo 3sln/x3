@@ -17,7 +17,7 @@ const page = `<div style="display:grid;gap:12px;padding:12px">
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     container.innerHTML = `
-      <style>.in{display:grid;gap:8px;font:13px system-ui}.in iframe{inline-size:100%;block-size:230px;border:1px solid #8884;border-radius:8px}
+      <style>.in{display:grid;gap:8px;font-size:var(--x3-text-sm)}.in iframe{inline-size:100%;block-size:230px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)}
         .in .bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}</style>
       <div class="in"><div class="bar"><button id="go">install(document)</button><span id="state">server styles only (no JS yet)</span></div>
       <iframe id="f"></iframe></div>`;

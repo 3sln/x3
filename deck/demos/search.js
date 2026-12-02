@@ -10,8 +10,8 @@ export default driver => {
   driver.panel('Search', (container, signal) => {
     const ui = adopt(container);
     container.innerHTML = `
-      <div style="display:grid;gap:12px;font:13px system-ui">
-        <x3ui-search commands placeholder="Search books, servers and commands" keys="Mod+Alt+K" style="max-inline-size:36rem"></x3ui-search>
+      <div style="display:grid;gap:12px;font-size:var(--x3-text-sm)">
+        <x3ui-search commands placeholder="Search books and commands" keys="Mod+Alt+K" style="max-inline-size:36rem"></x3ui-search>
         <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
           <button class="x3-secondary" id="open">Open the dialog</button>
           <label><input type="checkbox" id="broken"> The embedding model fails to load</label></div>

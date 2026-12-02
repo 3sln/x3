@@ -9,14 +9,14 @@ export default driver => {
   driver.panel('Toasts', (container, signal) => {
     const ui = adopt(container);
     container.innerHTML = `
-      <div style="display:grid;gap:12px;font:13px system-ui">
+      <div style="display:grid;gap:12px;font-size:var(--x3-text-sm)">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="x3-secondary" id="plain">Saved</button>
           <button class="x3-secondary" id="undo">Delete with Undo</button>
           <button class="x3-secondary" id="error">Show an error</button>
           <button class="x3-secondary" id="modal">Open a modal</button></div>
         <label><input type="checkbox" id="provider"> A provider answers <code>status</code></label>
-        <div id="spot" style="inline-size:9rem;padding:8px;border:1px dashed currentColor;border-radius:8px">App chrome</div>
+        <div id="spot" style="inline-size:9rem;padding:8px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);color:var(--x3-fg-muted)">App chrome</div>
         <dialog id="d" aria-labelledby="t"><form method="dialog" style="display:grid;gap:12px">
           <h2 id="t" style="font-size:var(--x3-text-lg)">A modal</h2>
           <button class="x3-secondary" type="button" id="inner">Toast from here</button>

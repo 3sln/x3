@@ -1649,8 +1649,68 @@ core patches.
 
 ## Phase 5 — Deck demo and publish
 
-- [ ] **P5.1 — Demo pack.** Every card and demo complete; deck builds;
-  checks run listed with engines.
+- [x] **P5.1 — Demo pack.** Every card and demo complete; deck builds;
+  checks run listed with engines. Commit: see branch.
+  - **Visual pass** (Playwright, Chromium only): every `<deck-demo>` of the 25 demo cards screenshotted at 1280×800 and
+    390×844 (touch, DPR 2), light and dark (100 shots), then opened by hand: palette (open, typed), search (inline focus,
+    typed, dialog), pick (dialog, sheet), dialog (dialog, sheet, confirm), menu (popover, phone sheet), popover, toast
+    with Undo, toolbar overflow (desktop, phone sheet), media playing, tooltip, keymap editor, nook frame (on, menu,
+    reader scope), nook desktop iframe (first-run hint, Alt hold strip, Alt+M) and nook touch phone (hint, menu sheet).
+    Every screenshot was looked at.
+  - **Fixed in demos:** every demo font/colour now comes from tokens (no `system-ui` 13px, no `#4a6fd833` pressed fills,
+    `#888` borders or the bright blue motion boxes); motion demo imports `@3sln/ui` and adopts the sheets; toolbar demo
+    starts at 22rem (buttons fold, no >7 dev warning) in a calm solid frame; toast "App chrome" spot and install-free
+    debug dashes gone; nook demo's selected tab is accent text, not an accent fill; nook-desktop note field is a styled,
+    full-width textarea (it pushed the phone iframe sideways) and the iframe is 28rem tall (Alt+M menu fits); the stray `-`
+    output is gone; i18n demo row wraps on phones; misleading `check` icons in pick/palette demo rows replaced; the
+    reader dialog leaves room for the handle; shorter search placeholder.
+  - **Fixed in the library:** (1) the nook frame now observes its own shadow root for modals (`ui.layers.observe`): in
+    the deck (frame inside a demo shadow root) "Open a dialog" never suspended the nook and the reader scope never
+    mounted; a frame-in-shadow-root test covers it. (2) The storia-reader scope items showed in the nook menu and strip
+    while the reader was closed: a nook bug, not the demo's. `scopeNames()` now leaves out the items of layered scopes
+    whose modal is not on top (test added). The palette and keys still offer such commands (core availability; Future
+    work and open-decisions). (3) B12: `mediaCommands` keeps the app's `when` as a when-clause and adds
+    `disabled: "Nothing is loaded"` (en + es), so the chip shows the real terms and the strip says why. (4) B14: an
+    `<x3ui-search>` dialog remembers recents under `search:<id>` (`search:element`), never `ui.search.open`'s `search`.
+    (5) Toolbar: a folded choice button (`<button value>`) is a `menuitemradio`. (6) Pick recents keyed by `ui.app`
+    (`x3ui:v1:app:<app>:pick:<key>`). (7) `ssr.prepaint()` defaults to `x3ui:v1:shared:scheme` (`SCHEME_KEY`;
+    `head({schemeKey: true})`).
+  - Verified: pick, palette and search use no accent (grep: no `accent` token in pick/palette/search/nook menu; highlight
+    is `surface-3` in the shots).
+  - **Docs:** install (`ui.place` returns `{side,x,y,maxInline,maxBlock,flipped}|null`; `ui.layers` adds `isSurface`,
+    `observe`, `surface`; no invoker tracker; tooltips skipped with `elements:false`; the scheme key), tokens
+    (`--x3-control-px` .8125/1/1.1875rem), i18n (one chain per loaded copy; command labels get `({t, context})`; one
+    watcher per element), nook (Mod+K only for a mounted search; Find works in fields; media reason; closed-scope items;
+    shadow-root modals), search (event only for source rows, recents key), pick (Set to N is added), icons
+    (`aria-pressed` fill needs a role class; `iconSvg` size is a length), toolbar (choice buttons), media (disabled
+    reason), contributing (D124: dodo not used and when to use it; demos adopt sheets, use tokens, stay calm, iframe
+    for window owners), overview (run it, a 5-step tour, current status), open-decisions (only open questions; decided-
+    not-built; not verified), README status. Already fixed by batches A-B3 (checked): commands `changed()`/arrays/
+    `bigStep`/`unavailable`, palette and search Mod+K, keymap `holdUnderModal`, events bubbling.
+  - Future work: dropped the B1 leftovers line (all done here) and "submenus, checkbox menu items" (built).
+  - **Decision (D-pending):** the default stored scheme key is shared by the person across 3sln apps on the origin
+    (`x3ui:v1:shared:scheme`). **Why:** light/dark is a personal preference like hand and sensitivity, which are shared
+    (D126); apps on one origin should not flash differently. **Alternatives:** per app (`x3ui:v1:app:<app>:scheme`,
+    still available by passing the key); keep `x3:scheme` (outside the scheme D126 set).
+  - **Decision (D-pending):** a nook scope tied to a modal is invisible to the nook while that modal is closed, decided
+    in the nook (`scopeNames()`), not in core availability. **Why:** core is at 34.5/35 KB and changing what `layer`
+    means for availability touches every surface; the nook was the one showing the wrong items. **Alternatives:** core
+    rule "a command with a layer is unavailable while that layer is closed" (open-decisions recommends it later); the
+    demo registering the scope only while open (hides the bug instead of fixing it).
+  - **Decision (D-pending):** `<x3ui-nook-frame>` observes its own shadow root for layers. **Why:** apps such as donki
+    render inside shadow roots; without it their modals neither suspend nor scope the nook. Observes one root (its own),
+    not the document tree, so no document-wide observer. **Alternatives:** require apps to call `ui.layers.observe`
+    (the deck's own demo got it wrong).
+  - Still weak: the first-run hint covers app content above the handle on small demo frames (by design: shown once);
+    the phone keymap editor shows bordered Record buttons on every row (no hover on touch); palette/keys still offer a
+    closed modal's scoped commands; dialog/sheet and nook were not driven in Firefox or WebKit visually.
+  - Learnt: the deck dev server must be restarted with `--force` after edits under `.claude/worktrees` (B3's note held);
+    deck navigates back on Escape, so screenshot scripts close dialogs with their buttons.
+  - Gates (all run locally): `bun run test`: Node 221/221, Bun 221/221, DOM Chromium 750/750, Firefox 743 + 6 skipped
+    with 1 failure (pick "hanging source … timed out", a timing test; passed 50/50 on rerun of pick.test.js in both
+    engines; logic untouched). `bun run lint` ok. `bun run size` ok: core 34.51/35, pick 7.19/7.2, nook 6.57/10, menu
+    3.00/3, toolbar 3.08/3.1, media 4.08/4.2, search 3.41/6. `bun run build` ok (31 cards).
+  - Found upstream: none.
 - [!] **P5.2 — Deck demo review with the maintainer.** Needs maintainer.
 - [!] **P5.3 — Make 3sln/ui public; publish `@3sln/ui`, `@3sln/audiobook`.**
   Needs maintainer, after P5.2.
@@ -2387,8 +2447,6 @@ Not ours to fix here; file or note, never edit the sibling repo.
 
 ## Future work
 
-- Final-review leftovers (B1): `mediaCommands` wraps `when` in a function so the dimmed reason is generic (split `loaded()` from the `when` terms); toolbar card lacks choice buttons / `menuitemradio`; toolbar demo's 34rem width slider on phones.
-
 - Nook (after P3.4): the single-key-shortcut switch (WCAG 2.1.4), quick-item pins and reordering, `--x3-overlay-inset-inline`, sideways option columns on landscape phones; verify the on-screen-keyboard hide and haptics on a real phone.
 
 - Toast a11y gaps (P2.1): restore focus after a toast action is clicked (it falls to body) and add a keyboard shortcut to reach the toast region (e.g. F6/landmark or a command).
@@ -2407,6 +2465,8 @@ Not ours to fix here; file or note, never edit the sibling repo.
 - Theme CLI, if a second consumer wants it (D039).
 - Upstream bab hierarchical scopes (D032).
 - Deck link fix (#7); drop the `./?c=` workaround when it lands.
-- Not yet built (concept gaps): submenus, checkbox menu items, `ui.prompt`,
-  `ui.choose`, logical placement sides, drag-to-dismiss beyond the grip,
-  top-layer exit animation, `navigator.virtualKeyboard` inset.
+- Not yet built (concept gaps; deck/open-decisions.md): drag-to-dismiss beyond the grip, top-layer exit animation,
+  `navigator.virtualKeyboard` inset (`ui.prompt`/`ui.choose` and logical sides are in the line above).
+- Commands registered for a modal (`register(defs, {layer})`, nook scopes) stay available to the palette and keys while
+  that modal is closed (the nook hides them since P5.1). Make "my layer is open" part of core availability when core has
+  room (deck/open-decisions.md).

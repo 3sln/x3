@@ -152,6 +152,7 @@ export const source = {
   searchTop: tr('Top hit'),
   searchCommands: tr('Commands'),
   mediaNow: media('Now playing'),
+  mediaNothing: media('Nothing is loaded'),
   mediaPosition: media('{current} of {total}'),
   mediaBack: media('Back {#} seconds', {count: 2}).singular('Back {#} second'),
   mediaForward: media('Forward {#} seconds', {count: 2}).singular('Forward {#} second'),

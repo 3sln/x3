@@ -25,7 +25,7 @@ transport.addEventListener('change', fn)   // an EventTarget; fire it whenever s
 // optional: skipBy(delta), next(), prev(), setSleep('off' | '15' | '30' | 'chapter')
 ```
 
-A transport is **loaded** while it has a `title` or a known `duration`; until then every verb is unavailable. `fromMediaElement(audioOrVideo, {title})` adapts a media element (the title defaults to its `title` attribute); add anything the element cannot know with `Object.assign(fromMediaElement(el), {next, prev})`. Call `transport.dispose()` to detach its listeners.
+A transport is **loaded** while it has a `title` or a known `duration`; until then every verb is disabled, with the reason "Nothing is loaded" (the app's `when` stays a separate when-clause, so its own labels show too). `fromMediaElement(audioOrVideo, {title})` adapts a media element (the title defaults to its `title` attribute); add anything the element cannot know with `Object.assign(fromMediaElement(el), {next, prev})`. Call `transport.dispose()` to detach its listeners.
 
 ## `mediaCommands(ui, transport, options) -> dispose`
 

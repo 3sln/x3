@@ -8,7 +8,7 @@ export default driver => {
   driver.panel('Popover', (container, signal) => {
     const ui = adopt(container);
     container.innerHTML = `
-      <div style="position:relative;height:260px;overflow:auto;border:1px solid #8886;border-radius:8px">
+      <div style="position:relative;height:260px;overflow:auto;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)">
         <div style="height:520px;position:relative;padding:24px">
           <button class="x3-secondary" id="a" popovertarget="p">Filters</button>
           <x3ui-popover id="p" label="Filters" placement="bottom-start">

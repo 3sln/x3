@@ -67,6 +67,17 @@ describe('media: a real <audio> element as the Transport', () => {
     const off = mediaCommands(ui, t);
     expect(ui.commands.get('player.toggle').enabled).to.equal(false);
     expect(ui.commands.get('player.seek').enabled).to.equal(false);
+    expect(ui.commands.get('player.toggle').unavailable, 'the reason names what is missing').to.equal('Nothing is loaded');
+    off(); t.dispose();
+  });
+
+  it('a string `when` stays a when-clause (its labels and specificity), not a wrapped function', async () => {
+    const bare = document.createElement('audio');
+    const t = fromMediaElement(bare, {title: () => 'Book'});
+    const off = mediaCommands(ui, t, {when: 'player.visible'});
+    const s = ui.commands.get('player.toggle');
+    expect(s.enabled).to.equal(false);
+    expect(s.whenLabels).to.have.length(1).and.not.include('(custom condition)');
     off(); t.dispose();
   });
 

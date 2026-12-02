@@ -9,7 +9,7 @@ export default driver => {
     const ui = adopt(container);
     const {commands, context} = ui;
     container.innerHTML = `
-      <div style="display:grid;gap:12px;font:13px system-ui;max-inline-size:36rem">
+      <div style="display:grid;gap:12px;font-size:var(--x3-text-sm);max-inline-size:36rem">
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <button class="x3-secondary" id="open">Open the palette</button>
           <label><input type="checkbox" id="sel"> A row is selected (a context flag)</label>
@@ -22,7 +22,7 @@ export default driver => {
     let dark = false, theme = 'auto', volume = 40;
     context.define('demo.selected', {label: 'A row is selected'});
     const offs = commands.register([
-      {name: 'demo.hello', label: 'Say hello', description: 'A plain command', group: 'Demo', icon: 'check', run: () => say('hello')},
+      {name: 'demo.hello', label: 'Say hello', description: 'A plain command', group: 'Demo', icon: 'bell', run: () => say('hello')},
       {name: 'demo.dark', label: 'Dark mode', kind: 'toggle', group: 'View', value: () => dark, run: v => { dark = v; say(`dark mode ${v ? 'on' : 'off'}`); }},
       {name: 'demo.theme', label: 'Theme', kind: 'choice', group: 'View', value: () => theme, run: v => { theme = v; say(`theme ${v}`); },
         options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}, {value: 'auto', label: 'Match system'}]},

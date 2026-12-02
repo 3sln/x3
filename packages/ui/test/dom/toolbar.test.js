@@ -186,6 +186,14 @@ describe('@3sln/ui/toolbar: the overflow menu', () => {
     expect(item.disabled).to.equal(true);
   });
 
+  it('renders a choice button (<button value>) as a menuitemradio', async () => {
+    const m = mount(BTN('Left', 'value="left" aria-pressed="true" data-priority="1"') + BTN('Keep', 'data-priority="9"'), {width: 600});
+    await m.resize(70);
+    const item = menuOf(m.bar).querySelector('button');
+    expect(item.getAttribute('role')).to.equal('menuitemradio');
+    expect(item.getAttribute('aria-checked')).to.equal('true');
+  });
+
   it('puts a separator between entries whose separator folded', async () => {
     const html = BTN('A', 'data-priority="1"') + '<hr>' + BTN('B', 'data-priority="1"') + BTN('K', 'data-priority="9"');
     const m = mount(html, {width: 600});

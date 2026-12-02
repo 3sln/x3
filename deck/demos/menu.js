@@ -6,7 +6,7 @@ export default driver => {
   driver.panel('Menus', (container, signal) => {
     const ui = adopt(container);
     container.innerHTML = `
-      <div style="display:grid;gap:12px;font:13px system-ui">
+      <div style="display:grid;gap:12px;font-size:var(--x3-text-sm)">
         <div><button class="x3-secondary" id="b" popovertarget="m">Actions</button>
           <x3ui-menu id="m" placement="bottom-start">
             <button value="rename">Rename</button><button value="dup">Duplicate</button>
@@ -14,10 +14,10 @@ export default driver => {
             <x3ui-menu><button value="inbox">Inbox</button><button value="archive">Archive</button></x3ui-menu>
             <hr><button value="delete" class="x3-tone-danger">Delete</button>
           </x3ui-menu></div>
-        <ul id="list" style="margin:0;padding:0;list-style:none;border:1px solid #8886;border-radius:8px;max-inline-size:20rem">
+        <ul id="list" style="margin:0;padding:0;list-style:none;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);max-inline-size:20rem">
           <li data-id="1" style="padding:10px 12px">Quarterly notes</li>
-          <li data-id="2" style="padding:10px 12px;border-block-start:1px solid #8884">Reading list</li>
-          <li data-id="3" style="padding:10px 12px;border-block-start:1px solid #8884">Trip plan</li></ul>
+          <li data-id="2" style="padding:10px 12px;border-block-start:1px solid var(--x3-line)">Reading list</li>
+          <li data-id="3" style="padding:10px 12px;border-block-start:1px solid var(--x3-line)">Trip plan</li></ul>
         <p>Right-click a row, long-press it on touch, or focus a row and press Shift+F10.</p>
         <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output></div>`;
     const out = container.querySelector('#out');

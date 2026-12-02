@@ -92,7 +92,7 @@ onAccept: row => row.id === 'theme' && {ask: choiceStep(ui, {title: 'Theme', val
   options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], onPick: v => { setTheme(v); return 'close'; }})}
 ```
 
-`choiceStep` filters as you type and marks the current value. `rangeStep` offers `±step` and `±bigStep` rows (with where each lands), or "Set to N" when you type a number, clamped to `min` and `max`; `format` shows the value.
+`choiceStep` filters as you type and marks the current value. `rangeStep` offers `±step` and `±bigStep` rows (with where each lands); typing a number adds a "Set to N" row above them, clamped to `min` and `max`; `format` shows the value.
 
 ## Recents
 

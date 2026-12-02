@@ -7,7 +7,7 @@
 // Verbs: toggle, back, forward, seek (range), rate (choice), plus sleep, next and prev when the
 // transport supports them. Options:
 //   prefix  'player'            command names are `${prefix}.toggle`, ...
-//   when    context tags / fn   e.g. 'player.visible': every verb needs it (and a loaded transport)
+//   when    context tags / fn   e.g. 'player.visible': every verb needs it (a verb is also disabled until loaded)
 //   skip    [10, 30]            seconds for back and forward
 //   rates   [0.8, 1, 1.25, 1.5, 2]
 //   quick   {toggle: 99, seek: 85}   nook-strip priorities by verb (the rest stay out of the strip)
@@ -27,9 +27,12 @@ export function mediaCommands(ui, tr, {prefix = 'player', when, skip = [10, 30],
   const T = mediaText(ui), st = () => tr.state(), root = ui.doc.documentElement;
   const back = n => T(t => t('Back {#} seconds', {count: n}).singular('Back {#} second'));
   const fwd = n => T(t => t('Forward {#} seconds', {count: n}).singular('Forward {#} second'));
+  // `loaded` is a disabled reason, not part of `when`: the app's when-terms keep their specificity and labels,
+  // and a dimmed verb says why ("Nothing is loaded") instead of the generic refusal.
   const common = {
     group: () => T(t => t('Now playing')),
-    when: c => loaded(st()) && (when == null || ui.context.matches(when, c)),
+    disabled: () => !loaded(st()) && T(t => t('Nothing is loaded')),
+    ...(when != null && {when}),
   };
   const skipBy = d => (tr.skipBy ? tr.skipBy(d) : tr.seek(Math.max(0, st().position + d)));
   const defs = [

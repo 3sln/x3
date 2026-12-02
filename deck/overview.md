@@ -1,6 +1,6 @@
 ---
 title: Overview
-summary: "What @3sln/ui is, what it will contain, and how to read these docs."
+summary: "What @3sln/ui is, how to run these docs, and a guided tour: foundations, core primitives, the command spine, compositions and the nook."
 tags: [core, composition, overview]
 slug: overview
 ---
@@ -15,6 +15,26 @@ slug: overview
 4. **A theme generator**, `@3sln/ui/theme`: pure and DOM-free, it derives a contrast-checked token set from two seed colours. See [Theming](./?c=%2Ftheming.md).
 5. **Compositions**: larger components built on core, such as the quick pick, palette and search, keymap editor, nook navigation frame, toolbar, toasts and the media and audiobook player.
 
+## Run it
+
+```sh
+bun install
+bun run dev      # the deck with live demos, at the URL vite prints (http://localhost:5173)
+bun run build    # the static site, in deck/out
+```
+
+Every card below also reads as plain Markdown on GitHub; the demos need the deck. Each demo has a **Source** tab beside it, and many have **Properties** (knobs such as placement, density or seeds). Try each demo at a desktop width and at phone width (the browser's device toolbar with touch), in light and dark.
+
+## A tour
+
+About half an hour, in this order:
+
+1. **Foundations.** [Principles](./?c=%2Fprinciples.md) (calm, one accent per screen, the disclosure ladder), [Visual design](./?c=%2Fvisual-design.md), [Tokens](./?c=%2Ftokens.md) (flip density, contrast and scheme two shadow roots deep) and [Theming](./?c=%2Ftheming.md) (change the two seeds and watch the contrast report).
+2. **Core primitives.** [Install and styling](./?c=%2Finstall.md) (role buttons, the one-app-id storage scheme, SSR), [Icons](./?c=%2Ficons.md), [Popover](./?c=%2Fpopover.md), [Menu](./?c=%2Fmenu.md) (right-click or long-press a row), [Dialog](./?c=%2Fdialog.md) (a bottom sheet below 40rem), [Tooltips](./?c=%2Ftooltip.md), [Motion](./?c=%2Fmotion.md), [Gesture ownership](./?c=%2Fgesture.md).
+3. **The command spine.** [Context](./?c=%2Fcontext.md), [Keys](./?c=%2Fkeys.md) and [Commands](./?c=%2Fcommands.md): one `register()` gives a command its label, icon, state, availability with a reason, and keys. Everything after this point is a surface over that one registry.
+4. **Compositions.** [Quick pick](./?c=%2Fpick.md) (the shell), then the surfaces on it: [Command palette](./?c=%2Fpalette.md) (Mod+K; toggles stay open), [Search](./?c=%2Fsearch.md) (type `coffee`, `>` for commands). Then [Keymap](./?c=%2Fkeymap.md) (hold Alt, remap a shortcut), [Toolbar](./?c=%2Ftoolbar.md) (drag the width), [Toasts](./?c=%2Ftoast.md) (Undo) and [Media](./?c=%2Fmedia.md) (one transport, every surface in sync).
+5. **The nook.** [Nook](./?c=%2Fnook.md) has three demos: the frame (turn it on, dock it in the tab bar or let it float, open the reader to see a modal scope), the desktop page (click inside it, then hold Alt, Alt+M, `?`) and the phone (tap or swipe the More cell sideways for the quick strip; on a desktop use the browser's touch emulation). The guide (nook options, or "The guide") teaches it hands-on.
+
 ## Core and compositions
 
 The docs are organised around one split.
@@ -28,11 +48,9 @@ It is one package with subpaths, not a package per composition: `@3sln/ui` is co
 
 ## Status
 
-The core runtime is built (`packages/ui`) and these cards describe it as shipped; the package is private and unpublished. The compositions are built too, each with its own card and demo (see [Contributing](./?c=%2Fcontributing.md)), except the audiobook player, which is still to come. Anything still undecided or not yet built is listed in [Open decisions](./?c=%2Fopen-decisions.md).
+Core, the theme generator and every composition except the audiobook player are built in `packages/ui`, each with its card and a live demo, tested in Chromium and Firefox and held to a size budget. These cards describe what ships. The package is private and unpublished until this deck has been reviewed. WebKit and real phones are not yet verified. What is still open or decided-but-unbuilt is in [Open decisions](./?c=%2Fopen-decisions.md).
 
-## How to read these docs
-
-Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run dev` at the repo root) for search, theming and, later, live demos.
+## All cards
 
 | Card | Read it for |
 |---|---|

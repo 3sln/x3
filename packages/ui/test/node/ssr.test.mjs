@@ -49,6 +49,8 @@ test('head: order style first, then the x3 style, then the optional prepaint, ea
   assert.ok(html.includes(`<style data-x3ui-order nonce="n&quot;1">${LAYERS}</style>`));
   assert.ok(html.includes('"app:scheme"'));
   assert.ok(!ssr.head().includes('<script'));
+  assert.ok(ssr.head({schemeKey: true}).includes('"x3ui:v1:shared:scheme"'), 'true reads the shared key');
+  assert.ok(ssr.prepaint().includes('"x3ui:v1:shared:scheme"'));
 });
 
 test('anim in the SSR text follows defineMotion', () => {

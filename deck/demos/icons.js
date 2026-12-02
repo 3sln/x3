@@ -9,7 +9,7 @@ const KEYS = ['close', 'back', 'more', 'check', 'add', 'search', 'menu', 'info',
   'bookmark', 'heart', 'star', 'bell', 'bell-dot', 'user', 'light', 'dark', 'settings', 'delete', 'share', 'calendar', 'keyboard', 'cloud-download'];
 
 const page = `<style>
-  body{margin:0;padding:12px;font:13px system-ui}
+  body{margin:0;padding:12px;font-size:var(--x3-text-sm)}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr));gap:6px}
   .cell{display:grid;justify-items:center;gap:4px;padding:8px 4px;border-radius:8px;background:var(--x3-surface-2,#8881);font-size:11px}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
@@ -36,7 +36,7 @@ const page = `<style>
 
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    container.innerHTML = '<iframe style="inline-size:100%;block-size:520px;border:1px solid #8884;border-radius:8px"></iframe>';
+    container.innerHTML = '<iframe style="inline-size:100%;block-size:520px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)"></iframe>';
     const frame = container.querySelector('iframe');
     frame.srcdoc = `<!doctype html><html><head>${ssr.head()}</head><body>${page}</body></html>`;
     frame.addEventListener('load', () => {

@@ -9,11 +9,10 @@ export default driver => {
     const {commands, context, keys} = ui;
     container.innerHTML = `
       <style>
-        .cm{font:13px system-ui;display:grid;gap:10px}
+        .cm{font-size:var(--x3-text-sm);display:grid;gap:10px}
         .cm .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
         .cm button{font:inherit;padding:3px 10px}
         .cm button.x3-unavailable{opacity:.5}
-        .cm button[aria-pressed=true]{background:#4a6fd833}
         .cm output{font-weight:600}
         .cm #log{margin:0;padding-left:1.1rem;max-height:7rem;overflow:auto}
       </style>

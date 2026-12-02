@@ -9,11 +9,11 @@ export default driver => {
     adopt(container);
     container.innerHTML = `
       <style>
-        .k{font:13px system-ui;display:grid;gap:10px}
-        .k kbd{font:12px ui-monospace,monospace;padding:1px 6px;border:1px solid #8886;border-radius:4px;background:#8881}
+        .k{font-size:var(--x3-text-sm);display:grid;gap:10px}
+        .k kbd{font:var(--x3-text-xs) var(--x3-font-mono,ui-monospace,monospace);padding:1px 6px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-1);background:var(--x3-surface-1)}
         .k .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
         .k output{font-weight:600}
-        .k #rec{width:16rem;padding:6px;border:1px dashed #8888;border-radius:6px}
+        .k #rec{width:16rem;padding:6px;border:1px dashed var(--x3-line-strong);border-radius:var(--x3-radius-2)}
         .k #log{margin:0;padding-left:1.1rem;max-height:7rem;overflow:auto}
       </style>
       <div class="k">

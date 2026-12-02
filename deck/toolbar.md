@@ -43,7 +43,7 @@ Call `refresh()` after anything the toolbar cannot see: a label or font that cha
 
 ## The menu and commands
 
-Folded buttons are mirrored into an [`<x3ui-menu>`](./?c=%2Fmenu.md): the entry is labelled from the button's `aria-label` (or its text), keeps its icon, a toggle (`aria-pressed`) becomes a `menuitemcheckbox` with `aria-checked`, and choosing an entry calls `.click()` on the original. So there is only ever one thing to wire.
+Folded buttons are mirrored into an [`<x3ui-menu>`](./?c=%2Fmenu.md): the entry is labelled from the button's `aria-label` (or its text), keeps its icon, a toggle (`aria-pressed`) becomes a `menuitemcheckbox` with `aria-checked`, and choosing an entry calls `.click()` on the original. **Choice buttons** (`<button value="left" data-command="doc.align">`, one per option of a `choice` command: the bound button is pressed while the command's value equals its `value`) become `menuitemradio` entries, checked on the current option. So there is only ever one thing to wire.
 
 With [commands](./?c=%2Fcommands.md) that one thing is the command:
 

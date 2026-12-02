@@ -13,7 +13,7 @@ export default driver => {
     container.append(host);
     const root = host.attachShadow({mode: 'open'});
     adopt(root);
-    root.innerHTML = `<style>.row{display:flex;gap:8px;padding:12px;font:14px system-ui;align-items:center}</style>
+    root.innerHTML = `<style>.row{display:flex;flex-wrap:wrap;gap:8px 12px;padding:12px;font-size:var(--x3-text-sm);align-items:center}.row span,.row code{white-space:nowrap;color:var(--x3-fg-muted)}</style>
       <div class="row"><button class="x3-secondary" id="close"></button><button class="x3-secondary" id="cancel"></button><span id="count"></span><span id="time"></span><code id="loc"></code></div>`;
     const $ = id => root.getElementById(id);
     const fill = () => {

@@ -12,10 +12,10 @@ export default driver => {
     const ui = adopt(container);
     container.innerHTML = `
       <style>
-        .app{display:grid;gap:12px;font:13px system-ui;max-inline-size:36rem}
+        .app{display:grid;gap:12px;font-size:var(--x3-text-sm);max-inline-size:36rem}
         .tabbar{display:flex;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);overflow:hidden}
         .tabbar > *{flex:1;display:grid;place-items:center;min-block-size:3rem;text-decoration:none;color:inherit}
-        .tabbar [aria-current]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+        .tabbar [aria-current]{color:var(--x3-accent-text);font-weight:600}
         x3ui-nook-frame:state(floating) .tabbar{display:none}
         .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
       </style>
@@ -41,7 +41,7 @@ export default driver => {
         </div>
         <dialog id="d" aria-label="A dialog"><form method="dialog" style="display:grid;gap:12px">
           <p>The nook is suspended while this dialog is open.</p><button class="x3-primary">Close</button></form></dialog>
-        <dialog id="r" aria-label="Reader"><div style="display:grid;gap:12px;min-inline-size:16rem">
+        <dialog id="r" aria-label="Reader"><div style="display:grid;gap:12px;min-inline-size:16rem;max-inline-size:24rem;padding-block-end:4rem">
           <p id="page">Chapter one. The nook moved into this dialog and shows only the reader's items.</p></div></dialog>
       </x3ui-nook-frame>`;
     const $ = s => container.querySelector(s);

@@ -6,7 +6,7 @@ export default driver => {
   driver.panel('Tooltips', (container, signal) => {
     adopt(container);
     container.innerHTML = `
-      <div style="display:flex;gap:8px;padding:48px 16px;font:13px system-ui;align-items:center">
+      <div style="display:flex;gap:8px;padding:48px 16px;font-size:var(--x3-text-sm);align-items:center">
         <button class="x3-quiet" aria-label="Save" aria-keyshortcuts="Control+S"><x3ui-icon key="check"></x3ui-icon></button>
         <button class="x3-quiet" aria-label="Search" aria-keyshortcuts="Control+K Meta+K"><x3ui-icon key="search"></x3ui-icon></button>
         <button class="x3-quiet" aria-label="More"><x3ui-icon key="more"></x3ui-icon></button>

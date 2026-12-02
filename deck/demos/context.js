@@ -9,11 +9,11 @@ export default driver => {
     const ctx = createContext();
     container.innerHTML = `
       <style>
-        .ctx{font:13px system-ui;display:grid;gap:10px}
-        .ctx .scroller{height:110px;overflow:auto;border:1px solid #8886;border-radius:6px;padding:6px}
+        .ctx{font-size:var(--x3-text-sm);display:grid;gap:10px}
+        .ctx .scroller{height:110px;overflow:auto;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);padding:6px}
         .ctx .spacer{height:140px}
-        .ctx .chips span{display:inline-block;margin:2px 4px 2px 0;padding:1px 8px;border-radius:99px;background:#4a6fd833}
-        .ctx .chips .off{background:#8882;text-decoration:line-through}
+        .ctx .chips span{display:inline-block;margin:2px 4px 2px 0;padding:1px 8px;border-radius:99px;background:var(--x3-surface-3)}
+        .ctx .chips .off{background:transparent;color:var(--x3-fg-subtle);text-decoration:line-through}
         .ctx output{font-weight:600}
       </style>
       <div class="ctx">

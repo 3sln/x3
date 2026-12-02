@@ -441,7 +441,7 @@ describe('pick: toggles stay open; recents are recorded on close', () => {
     expect(heads(p)).to.not.include('Recent');
     for (const [id, top] of before) expect(rel(p, p.list.querySelector(`[id="${id}"]`))).to.equal(top);
     expect(rowsOf(p)[0].getAttribute('aria-checked')).to.equal('true');
-    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:x3:pick:r1') ?? '[]'), 'nothing recorded for a stay').to.deep.equal([]);
+    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:app:pick:r1') ?? '[]'), 'nothing recorded for a stay').to.deep.equal([]);
   });
 
   it('a pick that closes is remembered and shown first, as "Recent", on the next empty query', async () => {
@@ -534,7 +534,7 @@ describe('pick: choice and range steps in the same field', () => {
     await enter(p);
     await enter(p);
     await until(() => !p.dialog.open);
-    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:x3:pick:r4')).map(r => [r.source, r.id])).to.deep.equal([['a', 'theme']]);
+    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:app:pick:r4')).map(r => [r.source, r.id])).to.deep.equal([['a', 'theme']]);
   });
 });
 

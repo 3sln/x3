@@ -8,9 +8,9 @@ export default driver => {
   driver.panel('Toolbar', (container, signal) => {
     const ui = adopt(container);
     container.innerHTML = `
-      <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;font:13px system-ui">
-        <label style="display:flex;gap:8px;align-items:center">Width <input type="range" id="w" min="6" max="34" value="34" step="0.5" style="inline-size:14rem"> <output id="wv">34rem</output></label>
-        <div id="frame" style="inline-size:34rem;max-inline-size:100%;border:1px dashed currentColor;border-radius:8px;padding:4px">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;font-size:var(--x3-text-sm)">
+        <label style="display:flex;gap:8px;align-items:center">Width <input type="range" id="w" min="6" max="34" value="22" step="0.5" style="inline-size:min(14rem,50%)"> <output id="wv">22rem</output></label>
+        <div id="frame" style="inline-size:22rem;max-inline-size:100%;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);padding:4px">
           <x3ui-toolbar aria-label="Format" id="bar">
             <button class="x3-quiet" data-command="tbdemo.undo" data-priority="6"><x3ui-icon key="undo"></x3ui-icon></button>
             <button class="x3-quiet" data-command="tbdemo.redo" data-priority="5"><x3ui-icon key="redo"></x3ui-icon></button>

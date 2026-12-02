@@ -507,6 +507,25 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     expect(handleOf(f).hidden).to.equal(false);
   });
 
+  it('a frame inside a shadow root sees the modals of its own tree (it observes that root for layers)', async () => {
+    sample();
+    const host = document.createElement('div');
+    document.body.append(host);
+    made.push(host);
+    const sr = host.attachShadow({mode: 'open'});
+    const f = document.createElement('x3ui-nook-frame');
+    f.setAttribute('app', 't');
+    f.setAttribute('default', 'on');
+    f.innerHTML = '<main>app</main><dialog><button>in</button></dialog>';
+    sr.append(f);
+    await frames(2);
+    expect(f.suspended).to.equal(false);
+    f.querySelector('dialog').showModal();
+    expect(await until(() => f.suspended)).to.equal(true, 'a modal in the frame\'s shadow tree suspends it');
+    f.querySelector('dialog').close();
+    expect(await until(() => !f.suspended)).to.equal(true);
+  });
+
   it('a modal scope: the nook mounts inside the dialog with only that scope\'s items, and works there', async () => {
     sample();
     const f = mount({on: true});
@@ -520,6 +539,12 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
       {name: 'reader.size', kind: 'choice', label: 'Text size', icon: 'search', quick: 2, options: [{value: 1, label: 'S'}, {value: 2, label: 'L'}], value: () => size, run: v => { size = v; }},
       {name: 'reader.close', label: 'Close reader', icon: 'close', quick: 1, run: () => d.close()},
     ], {layer: d}));
+    // closed: the scope's items belong to the dialog, so neither the strip nor the menu shows them
+    expect(f.quick().map(s => s.name)).to.not.include.members(['reader.size', 'reader.close']);
+    await f.open('menu');
+    await until(() => rows(f).length);
+    expect(rows(f).map(r => r.textContent).join(' ')).to.not.include('Close reader');
+    f.close();
     d.showModal();
     await until(() => f.scoped);
     expect(f.suspended).to.equal(false);

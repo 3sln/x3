@@ -164,11 +164,18 @@ export function defineNook(ui, win) {
       const take = S.scopes.findLast(s => s.takeover && !s.layer);
       return quickSlots(ui.commands.list(), {
         cap: capFor({touch: ui.env().touch, width: win.innerWidth}),
-        only: this.#scoped?.names ?? take?.names ?? null,
+        only: this.#scoped?.names ?? take?.names ?? this.scopeNames(),
       });
     }
-    /** Names the menu is narrowed to (a scoped modal), or null for everything. */
-    scopeNames() { return this.#scoped?.names ?? null; }
+    /**
+     * Names the menu is narrowed to, or null for everything: a scoped modal's own items while it is on top;
+     * otherwise everything except the items of layered scopes, which belong to a modal that is not open.
+     */
+    scopeNames() {
+      if (this.#scoped) return this.#scoped.names;
+      const away = new Set(S.scopes.flatMap(s => (s.layer ? [...s.names] : [])));
+      return away.size ? new Set(ui.commands.list().map(s => s.name).filter(n => !away.has(n))) : null;
+    }
 
     /**
      * Run quick slot `i`. Re-checks at the moment of running that the nook is on, connected and not
@@ -275,6 +282,9 @@ export function defineNook(ui, win) {
       ]));
       const on = (target, type, fn) => { target.addEventListener(type, fn); this.#offs.push(() => target.removeEventListener(type, fn)); };
       on(ui.layers, 'change', this.#sync);
+      // a frame inside a shadow root: the app's modals live there too, and layers watch only the document by default
+      const tree = this.getRootNode();
+      if (tree !== doc && tree.host) this.#offs.push(ui.layers.observe(tree));
       on(S, 'change', this.#sync);
       on(win, 'resize', this.#sync);
       on(win, 'storage', e => { if (e.key == null || e.key === SHARED || e.key === appKey(this.app)) this.#load(); });

@@ -153,11 +153,11 @@ With a mouse or trackpad the frame loads its keyboard layer, and with it [`@3sln
 | Quick item N | `quick.1` … `quick.9` | Alt+1 … Alt+9 (⌥1 … ⌥9) |
 | Everything (the menu) | `nook.menu` | Alt+M (⌥M) |
 | Nook options | `nook.options` | Alt+, (⌥,) |
-| Find | `nook.find` | Mod+K: search or the palette own it when loaded (the palette keeps Mod+Shift+P); without them it opens the menu's field |
+| Find | `nook.find` | Mod+K: a mounted `<x3ui-search>` or a loaded palette takes it first (the palette keeps Mod+Shift+P); without them it opens the menu's field. Works inside a text field |
 | Keyboard shortcuts (the editor) | `nook.keys` | ? |
 | Guide | `nook.guide` | Alt+G (⌥G) |
 
-They follow the [keys](./?c=%2Fkeys.md) rules: digits by position (AZERTY and ⌥ work), letters by what the key types, never while typing in a field (shadow-DOM fields included), Space and Enter left to a focused control, and none of them act while the nook is off or suspended under a dialog. Every app item is reachable by Find and `?`; "everything has a default key" applies to nook's own surfaces, not to every app command.
+They follow the [keys](./?c=%2Fkeys.md) rules: digits by position (AZERTY and ⌥ work), letters by what the key types, never while typing in a field (shadow-DOM fields included; Find's Mod+K is the one exception), Space and Enter left to a focused control, and none of them act while the nook is off or suspended under a dialog. Every app item is reachable by Find and `?`; "everything has a default key" applies to nook's own surfaces, not to every app command.
 
 - **Hold Alt (⌥)** for about half a second and the quick items appear beside the nook in **one row**, each icon with a small quiet digit under it, **1 to N from left to right** like the digit row (in a right-to-left page too), and its label; unavailable ones dimmed in place. The row never wraps: on a narrow window it shows the slots that fit (Alt+digit still runs the rest). The app's other live Alt shortcuts follow as a quiet list below. Press a digit while holding to run that item; let go and they disappear. A quick tap does nothing (Windows keeps its menu-bar Alt). It is the keymap's hold controller, so Alt+Shift (switching keyboard layouts), Option-click and Alt-drag, VoiceOver's Control+Option, AltGr, Option-typing in a field and Alt+Tab never show it. **Alt+digit** works without the hold. The person can turn these hints off (**Hints while holding a key**); Alt+digit keeps working.
 - **Sequences** (`g d`, `c c`): the keys that can follow appear beside the nook after a short pause, and the sequence then waits for the next key, Escape, a click or a blur, with no timeout, so a slow typist still gets there. Conventions across apps: `g x` goes somewhere, `c x` creates.
@@ -174,9 +174,9 @@ The demo is a small flashcard app in its own iframe (so its nook, keys and comma
 
 ## Under an app's modal
 
-While an app's modal dialog is open (a plain `dialog.showModal()` included) the nook **suspends**: the handle hides, its surfaces close, any gesture in flight is cancelled, its anchors step aside, and none of its keys or gestures act (Escape belongs to the dialog). Nook's own dialogs (the guide, the shortcut editor) suspend it the same way but are not closed by that.
+While an app's modal dialog is open (a plain `dialog.showModal()` included) the nook **suspends**: the handle hides, its surfaces close, any gesture in flight is cancelled, its anchors step aside, and none of its keys or gestures act (Escape belongs to the dialog). Nook's own dialogs (the guide, the shortcut editor) suspend it the same way but are not closed by that. A frame inside a shadow root watches that root for modals too (`ui.layers.observe`), so an app rendered in a shadow root needs nothing extra; a modal in some other shadow root needs `ui.layers.observe(root)` from the app.
 
-A modal that wants the nook registers a **scope** tied to it. While that modal is the top one, the nook mounts inside it (so it is not inert there), floating, with only that scope's items plus nook's own; Alt+digit, the handle's strip and holding Alt all work there:
+A modal that wants the nook registers a **scope** tied to it. While that modal is closed, the scope's items are left out of the strip and the menu; while it is the top one, the nook mounts inside it (so it is not inert there), floating, with only that scope's items plus nook's own; Alt+digit, the handle's strip and holding Alt all work there:
 
 ```js
 import {scope} from '@3sln/ui/nook';
@@ -192,7 +192,7 @@ const off = scope(ui, 'reader', [
 
 Sketches of how each app uses it (the migrations themselves are separate work, per app).
 
-**A shared player.** Storia and tomo get their player verbs from [`mediaCommands`](./?c=%2Fmedia.md) with quick priorities, so the two cannot drift: `mediaCommands(ui, transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: 'player.loaded'})`. Before playback starts the strip keeps its slots, dimmed with "when a book is loaded".
+**A shared player.** Storia and tomo get their player verbs from [`mediaCommands`](./?c=%2Fmedia.md) with quick priorities, so the two cannot drift: `mediaCommands(ui, transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: 'player.loaded'})`. Before playback starts the strip keeps its slots, dimmed with the reason "Nothing is loaded".
 
 **Tomo** (phone first). The tab bar keeps its nouns (Home, Library, Search, Downloads) and its last cell is a dock labelled "More"; on wide screens, where the rail replaces the tab bar, the dock is hidden by CSS and the nook floats. Routes are `go` commands with `g` sequences, the visible Search tab stays, and contextual verbs use `when`:
 

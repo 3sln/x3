@@ -191,7 +191,7 @@ registerElements((ui, win) => {
       const p = this.pick = ui.search.pick({
         presentation, collapsible: inline, onEscape: () => this.pick.input.blur(), container: this, commands: this.hasAttribute('commands'), placeholder: g('placeholder'), label: g('label') ?? undefined,
         sources: g('sources')?.split(',').map(s => s.trim()),
-        recents: inline ? undefined : {key: this.id || 'search'},
+        recents: inline ? undefined : {key: `search:${this.id || 'element'}`}, // never 'search' (ui.search.open's list)
         onPick: (row, meta) => this.dispatchEvent(new CustomEvent('x3ui-pick', {bubbles: true, composed: true, detail: {...meta, row}})),
       });
       const keys = (g('keys') ?? 'Mod+K').split(',').map(k => k.trim()).filter(Boolean);

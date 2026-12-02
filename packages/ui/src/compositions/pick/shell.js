@@ -110,7 +110,7 @@ export function createPick(ui, options) {
   const expanded = new Set();
   const offs = [];
   const recents = o.recents && {
-    key: `x3ui:v1:app:${ui.options.app ?? 'x3'}:pick:${o.recents.key}`,
+    key: `x3ui:v1:app:${ui.app}:pick:${o.recents.key}`,
     get() { try { return o.recents.store ? o.recents.store.get() : JSON.parse(ui.win.localStorage.getItem(this.key)) ?? []; } catch { return []; } },
     set(l) { try { o.recents.store ? o.recents.store.set(l) : ui.win.localStorage.setItem(this.key, JSON.stringify(l)); } catch { /* storage unavailable */ } },
   };

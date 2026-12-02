@@ -101,7 +101,7 @@ Borders: `--x3-border` 1px, `--x3-border-thick` 2px; focus ring `--x3-focus-widt
 | Derived token | Compact | Comfortable | Touch |
 |---|---|---|---|
 | `--x3-control-h` | 2rem | 2.5rem | 3rem |
-| `--x3-control-px` | .75rem | 1rem | 1.125rem |
+| `--x3-control-px` | .8125rem | 1rem | 1.1875rem |
 | `--x3-control-gap` | .375rem | .5rem | .5rem |
 | `--x3-control-text` | 14px | 16px | 16px |
 | `--x3-row-h` | 2rem | 2.5rem | 3rem |
