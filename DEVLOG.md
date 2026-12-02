@@ -452,7 +452,7 @@ concept-phase test repros over as real tests.
     and refreshes watchers on add and on dispose. Tag specificity (`es-MX`
     before `es`) still outranks priority. Tests (Node/Bun + DOM) and
     `deck/i18n.md` updated; demo disposes its override on teardown.
-    **Decision (D-pending):** newest-wins plus `{priority}`, replacing
+    **Decision (D052):** newest-wins plus `{priority}`, replacing
     first-wins. **Why:** apps add corrections after a base or library
     catalogue; first-wins made overriding impossible without ordering imports.
     **Alternatives:** keep first-wins and add `prepend`; priority only (no
@@ -828,6 +828,14 @@ engines), the prototype's focusin signature hack.
 said to avoid (re `commandfor`). It's narrow (one attribute), but the
 alternative is worth testing: capture-phase `toggle` listeners for dialogs where
 supported, observer only as a fallback. Tracked in Future work.
+- [ ] **Signed off** (@raystubbs)
+
+### D052 — i18n catalogues: newest wins, optional priority
+**Decision**: `i18n.add()` stacks: the newest catalogue wins; `{priority}` (higher
+wins, ties newest) lets libraries sit below apps; a more specific locale tag
+still outranks priority; `add()` returns a disposer. (P1.13 follow-up)
+**Why**: apps add corrections after base/library catalogues.
+**Alternatives**: first-wins plus `prepend`; priority only.
 - [ ] **Signed off** (@raystubbs)
 
 ---
