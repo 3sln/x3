@@ -5,12 +5,22 @@ import {scope} from '@3sln/ui/nook';
 // `g 1`..`g 3` sequences, deck verbs are quick items, and a study session is a takeover scope whose
 // strip IS the grade bar (Alt+1..4 = Again..Easy, dimmed until the answer shows; plain 1..4 work too).
 // The note field lives in a shadow root: typing "s" or "?" there types, it never starts a session.
+// The page is an iframe: its own window, so its nook, keys and commands are its own (the card's other
+// demos have theirs), and the floating handle sits in this page's corner. Click inside it first.
 export default driver => {
   driver.panel('Nook on desktop', (container, signal) => {
-    const ui = install(document);
-    container.innerHTML = `
+    const outer = container.ownerDocument ?? document;
+    const page = outer.createElement('iframe');
+    page.title = 'A donki-like page with the nook';
+    page.style.cssText = 'display:block;inline-size:100%;block-size:25rem;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)';
+    container.append(page);
+    const doc = page.contentDocument;
+    doc.documentElement.style.colorScheme = 'light dark';
+    const ui = install(doc);
+    doc.body.innerHTML = `
       <style>
-        .dk{display:grid;gap:12px;font:13px system-ui;max-inline-size:40rem;min-block-size:18rem}
+        body{margin:0;padding:16px;background:var(--x3-bg);color:var(--x3-fg)}
+        .dk{display:grid;gap:12px;font:13px system-ui;max-inline-size:40rem;min-block-size:0}
         .dk .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
         .dk .card{display:grid;place-items:center;gap:6px;min-block-size:7rem;padding:12px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);font-size:1.4rem}
         .dk .card small{font-size:13px;color:var(--x3-fg-muted)}
@@ -27,7 +37,7 @@ export default driver => {
           <div class="row"><span id="note-host"></span><output id="out" style="font:12px ui-monospace,monospace">-</output></div>
         </div>
       </x3ui-nook-frame>`;
-    const $ = s => container.querySelector(s);
+    const $ = s => doc.querySelector(s);
     const fmt = k => ui.keys.format(k);
     for (const [cls, k] of [['.alt', 'Alt'], ['.alt1', 'Alt+1'], ['.altm', 'Alt+M'], ['.altc', 'Alt+,']]) $(cls).textContent = k === 'Alt' ? (ui.keys.isMac ? '⌥' : 'Alt') : fmt(k);
     const say = t => { $('#out').textContent = t; };
@@ -47,7 +57,7 @@ export default driver => {
       ui.commands.changed();
     };
     $('#decks').append(...decks.map(d => {
-      const b = document.createElement('button');
+      const b = doc.createElement('button');
       b.className = 'x3-secondary';
       b.dataset.id = d.id;
       b.textContent = d.name;
@@ -86,6 +96,7 @@ export default driver => {
         current: () => deck === d, run: () => { deck = d; paint(); say(`went to ${d.name}`); }})),
     ])];
     paint();
-    signal.addEventListener('abort', () => { session?.(); offs.forEach(f => f()); container.replaceChildren(); });
+    // removing an iframe unloads its document without disconnecting its elements: disconnect the app first
+    signal.addEventListener('abort', () => { session?.(); offs.forEach(f => f()); doc.body.replaceChildren(); ui.dispose(); page.remove(); });
   });
 };

@@ -54,7 +54,7 @@ afterEach(async () => {
   for (const f of made) f.root?.querySelectorAll(':popover-open').forEach(p => p.hidePopover());
   offs.splice(0).forEach(f => f());
   for (const el of made.splice(0)) el.remove();
-  for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
   ui.toast?.clear();
   await frames(2);
 });
@@ -152,6 +152,52 @@ describe('x3ui-nook-frame: opt-in and states', () => {
     localStorage.setItem(appKey('t'), JSON.stringify({v: 1, enabled: true}));
     window.dispatchEvent(new StorageEvent('storage', {key: appKey('t')}));
     expect(state(f, 'on')).to.equal(true);
+  });
+});
+
+describe('x3ui-nook-frame: several frames, one app id, events', () => {
+  it('claims only the docks inside it: two frames each dock into their own; a third, without one, floats', async () => {
+    const a = mount({app: 'a', on: true, dock: true}), b = mount({app: 'b', on: true, dock: true});
+    expect(await until(() => state(a, 'docked') && state(b, 'docked'))).to.equal(true);
+    expect(a.handle).to.equal(a.querySelector('x3ui-nook-dock').shadowRoot.querySelector('.cell'));
+    expect(b.handle).to.equal(b.querySelector('x3ui-nook-dock').shadowRoot.querySelector('.cell'));
+    expect(a.docks).to.deep.equal([a.querySelector('x3ui-nook-dock')]);
+    const c = mount({app: 'c', on: true});
+    await frames(2);
+    expect(states(c)).to.deep.equal(['on', 'floating'], 'a dock in another frame is never this one\'s');
+    expect(state(a, 'docked') && state(b, 'docked')).to.equal(true, 'and the others keep theirs');
+  });
+
+  it('x3ui-nook-open bubbles and is composed, like x3ui-nook-change', async () => {
+    const f = mount({on: true});
+    await frames(2);
+    const seen = [], on = e => seen.push([e.detail.view, e.bubbles, e.composed]);
+    document.addEventListener('x3ui-nook-open', on);
+    await f.open('menu');
+    document.removeEventListener('x3ui-nook-open', on);
+    expect(seen).to.deep.equal([['menu', true, true]]);
+  });
+
+  it('the app id: the frame\'s `app` attribute, else install(document, {app})', async () => {
+    const fr = document.createElement('iframe');
+    fr.srcdoc = '<!doctype html><body></body>';
+    const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
+    document.body.append(fr);
+    await loaded;
+    try {
+      const u = install(fr.contentDocument, {app: 'notes'});
+      expect(u.app).to.equal('notes');
+      expect(ui.app).to.equal('app', 'the default id');
+      const f = fr.contentDocument.createElement('x3ui-nook-frame');
+      fr.contentDocument.body.append(f);
+      expect(f.app).to.equal('notes');
+      f.setAttribute('app', 'other');
+      expect(f.app).to.equal('other');
+      f.setPref({enabled: true});
+      expect(JSON.parse(fr.contentWindow.localStorage.getItem('x3ui:v1:app:other:nook')).enabled).to.equal(true);
+      f.remove();
+      await frames(2); await sleep(30); // let the detached frame's queued work finish before its window goes
+    } finally { fr.remove(); }
   });
 });
 

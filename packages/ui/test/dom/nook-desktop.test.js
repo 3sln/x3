@@ -160,7 +160,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       r.altDown();
       expect(await until(r.shown)).to.equal(true);
       const qs = [...r.card().querySelectorAll('.q')];
-      expect(qs.map(q => q.querySelector('b').textContent)).to.deep.equal(['1', '2', '3', '4']);
+      expect(qs.map(q => q.querySelector('i').textContent)).to.deep.equal(['1', '2', '3', '4']);
       const xs = qs.map(q => q.getBoundingClientRect().left);
       expect([...xs].sort((a, b) => a - b)).to.deep.equal(xs, '1 is leftmost');
       expect(qs[3].hasAttribute('data-off')).to.equal(true);

@@ -12,9 +12,9 @@ const memory = (init = {}) => {
   return {getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), m};
 };
 
-test('prefs: storage keys are nook:v1:shared and nook:v1:app:<id>', () => {
-  assert.equal(SHARED, 'nook:v1:shared');
-  assert.equal(appKey('tomo'), 'nook:v1:app:tomo');
+test('prefs: storage keys follow the one scheme, x3ui:v1:shared:nook and x3ui:v1:app:<id>:nook', () => {
+  assert.equal(SHARED, 'x3ui:v1:shared:nook');
+  assert.equal(appKey('tomo'), 'x3ui:v1:app:tomo:nook');
 });
 
 test('prefs: off by default, right hand, auto handle; the app default and hand apply when nothing is stored', () => {

@@ -9,24 +9,26 @@ import {h} from './dom.js';
 export const EDITOR_CSS = `
 :host{display:block;color:var(--x3-fg)}
 .f{inline-size:100%;margin-block-end:var(--x3-space-3)}
-.sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 h3{margin:var(--x3-space-4) 0 var(--x3-space-1);font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong)}
 ul{list-style:none;margin:0;padding:0}
-li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--x3-space-2);align-items:center;padding:.4rem 0;border-block-end:1px solid var(--x3-line)}
-.keys{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:flex-end}
-.chord{display:inline-flex;gap:.25rem;align-items:center}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--x3-space-2);align-items:center;min-block-size:2.75rem;padding:.25rem 0;border-block-end:1px solid var(--x3-line)}
+.keys{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:flex-end;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+.chord{display:inline-flex;gap:.3rem;align-items:center}
+kbd{padding:0 .5em;border:1px solid var(--x3-line-strong);border-block-end-width:2px;background:var(--x3-surface-1);color:var(--x3-fg);font-size:1em;font-weight:var(--x3-weight-strong)}
 .none{color:var(--x3-fg-subtle)}
+.acts button{min-block-size:2rem;padding:0 .6rem;font-size:var(--x3-text-sm)}
+@media (hover:hover){li:not(:hover,:focus-within) .rec{opacity:0}}
+.rec[aria-pressed=true]{color:var(--x3-accent-text)}
 .ctx{display:inline-block;margin-inline-start:.4rem;padding:.05rem .45rem;border-radius:999px;background:var(--x3-surface-2);color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
 .ctx[data-live]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
 .mine{margin-inline-start:.4rem;color:var(--x3-accent-text);font-size:var(--x3-text-xs)}
 .acts{display:flex;gap:.25rem}
-button[aria-pressed=true]{background:var(--x3-accent);color:var(--x3-accent-ink)}
 .msg{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--x3-space-2);align-items:center;padding:.4rem .6rem;border-radius:var(--x3-radius-2);
   background:var(--x3-warning-soft);color:var(--x3-warning-text);font-size:var(--x3-text-sm)}
 .msg[data-info]{background:var(--x3-surface-2);color:var(--x3-fg-muted)}
 .note,.empty{margin-block:var(--x3-space-3);color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .foot{display:flex;justify-content:flex-end}
-@media (forced-colors:active){.ctx[data-live]{border:1px solid Highlight}.msg{border:1px solid CanvasText}}
+@media (forced-colors:active){.ctx[data-live]{border:1px solid Highlight}.msg{border:1px solid CanvasText}kbd{border-color:CanvasText}}
 `;
 
 const MODS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'OS', 'Fn', 'FnLock']);
@@ -49,7 +51,7 @@ export function makeEditor(win, ui) {
       if (!this.shadowRoot) {
         this.attachShadow({mode: 'open'}).adoptedStyleSheets = [ui.css.base, ui.css.keymapEditor].filter(Boolean);
         this.#input = h(doc, 'input', {class: 'f', type: 'search', oninput: () => this.render()});
-        this.#status = h(doc, 'p', {class: 'sr', role: 'status'});
+        this.#status = h(doc, 'p', {class: 'x3-sr-only', role: 'status'});
         this.#list = h(doc, 'div');
         this.#foot = h(doc, 'div', 'foot');
         this.shadowRoot.append(this.#input, this.#status, this.#list, this.#foot);
@@ -109,7 +111,7 @@ export function makeEditor(win, ui) {
         h(doc, 'span', '', e.label, ...chips, custom ? h(doc, 'span', 'mine', tr('Customised')) : null),
         h(doc, 'span', 'keys', ...(e.keys.length ? e.keys.map(k => h(doc, 'span', 'chord', ...k.split(/\s+/).flatMap((c, i) => [i ? tr('then') : null, h(doc, 'kbd', '', this.#fmt(c))]))) : [h(doc, 'span', 'none', tr('none'))])),
         h(doc, 'span', 'acts',
-          h(doc, 'button', {class: 'x3-secondary', type: 'button', 'data-f': `rec:${e.id}`, 'aria-pressed': String(rec), 'aria-label': tr('Record shortcut for {label}', {label: e.label}), onclick: ev => this.#record(e, ev.currentTarget)}, rec ? tr('Press keys…') : tr('Record')),
+          h(doc, 'button', {class: 'x3-quiet rec', type: 'button', 'data-f': `rec:${e.id}`, 'aria-pressed': String(rec), 'aria-label': tr('Record shortcut for {label}', {label: e.label}), onclick: ev => this.#record(e, ev.currentTarget)}, rec ? tr('Press keys…') : tr('Record')),
           custom ? h(doc, 'button', {class: 'x3-quiet', type: 'button', 'data-f': `reset:${e.id}`, 'aria-label': tr('Reset {label}', {label: e.label}), onclick: () => { this.#msgs.delete(e.id); ui.keymap.reset(e.id); this.#say(tr('Reset {label}', {label: e.label})); }}, tr('Reset')) : null),
         msg ? this.#message(doc, e, msg) : null);
     }
@@ -128,7 +130,7 @@ export function makeEditor(win, ui) {
       };
       return h(doc, 'div', {class: 'msg'}, tr('{keys} is already used by {other}', {keys: m.shown, other: names}),
         h(doc, 'button', {class: 'x3-secondary', type: 'button', 'data-f': `use:${e.id}`, onclick: () => apply(false)}, tr('Use here')),
-        m.with.length === 1 ? h(doc, 'button', {class: 'x3-secondary', type: 'button', onclick: () => apply(true)}, tr('Swap')) : null,
+        m.with.length === 1 && km.validate(m.with[0], e.keys).ok ? h(doc, 'button', {class: 'x3-secondary', type: 'button', onclick: () => apply(true)}, tr('Swap')) : null,
         h(doc, 'button', {class: 'x3-quiet', type: 'button', onclick: close}, tr('Cancel')));
     }
 

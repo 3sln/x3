@@ -3,15 +3,19 @@
 // and there is a keyboard-class pointer), side, button mode, swipe sensitivity and vibration (touch),
 // hold-key hints (keyboard), off, and reset for this app. The guide itself is guide.js.
 import {fillMenu} from '../../core/menu.js';
-import {shared} from './frame.js';
 
 export function open(nook, view, {ui, at, from}) {
   const T = s => nook.t(s), mq = q => !!ui.win.matchMedia?.(q).matches;
   const touchOnly = mq('(any-pointer:coarse)') && !mq('(any-pointer:fine)');
   const keys = ui.keymap && !touchOnly && ui.keys.list().length > 0;
-  if (view === 'keys') return keys ? dialog(ui, T('Keyboard shortcuts'), p => p.replaceWith(ui.doc.createElement('x3ui-keymap-editor'))) : null;
+  if (view === 'keys') return keys ? dialog(ui, T('Keyboard shortcuts'), p => {
+    // quick.N rows only for the slots that hold an item now (an empty slot's Alt+N does nothing)
+    const ed = ui.doc.createElement('x3ui-keymap-editor'), n = /^quick\.(\d)$/;
+    ed.filter = e => !n.test(e.id) || +n.exec(e.id)[1] <= nook.quick().length;
+    p.replaceWith(ed);
+  }) : null;
 
-  const p = nook.prefs, dock = [...shared(ui).docks].some(d => d.offered);
+  const p = nook.prefs, dock = nook.docks.some(d => d.offered);
   const pick = (key, list) => list.filter(Boolean).map(([v, label]) => ({label, checked: p[key] === v, run: () => nook.setPref({[key]: v})}));
   const flip = (key, label, on) => ({label: T(label), checked: on, run: () => nook.setPref({[key]: !on})});
   const touch = mq('(any-pointer:coarse)');

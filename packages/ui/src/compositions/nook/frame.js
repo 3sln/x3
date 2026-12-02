@@ -64,6 +64,8 @@ export function scope(ui, name, defs, {layer = null, takeover = false} = {}) {
   };
 }
 
+/** Is `node` inside `root`, through shadow roots? A frame claims only the docks in its own subtree. */
+const within = (root, node) => { for (let n = node; n; n = n.parentNode ?? n.host) if (n === root) return true; return false; };
 const setStates = (int, on) => {
   for (const [k, v] of Object.entries(on)) { try { v ? int?.states.add(k) : int?.states.delete(k); } catch { /* no CustomStateSet */ } }
 };
@@ -134,7 +136,10 @@ export function defineNook(ui, win) {
     }
 
     /* ---- what the layers and surfaces read ---- */
-    get app() { return this.getAttribute('app') || 'app'; }
+    /** The app id its preferences are stored under: the `app` attribute, else `install(document, {app})`'s. */
+    get app() { return this.getAttribute('app') || ui.app || 'app'; }
+    /** The `<x3ui-nook-dock>` spots inside this frame (several frames on one page never share one). */
+    get docks() { return [...S.docks].filter(d => within(this, d)); }
     get prefs() { return {...this.#prefs}; }
     /** 'off' | 'docked' | 'floating': the user's preference constrained by what the app offers. */
     get mode() {
@@ -223,7 +228,7 @@ export function defineNook(ui, win) {
     async open(view, {at} = {}) {
       if (!view) return this.close();
       if (!this.handle) return null;
-      const asked = view, opened = s => { if (s) this.dispatchEvent(new win.CustomEvent('x3ui-nook-open', {detail: {view: asked}})); return s; };
+      const asked = view, opened = s => { if (s) this.dispatchEvent(new win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: asked}})); return s; };
       if (view === 'find' || view === 'palette') {
         const other = (view === 'find' && ui.search) || ui.palette;
         if (other) { this.#shut(); other.open(); return opened(other); }
@@ -256,7 +261,8 @@ export function defineNook(ui, win) {
 
     /* ---- lifecycle ---- */
     connectedCallback() {
-      if (DEV && ui.nook && ui.nook !== this && ui.nook.isConnected) console.warn('x3ui-nook-frame: a second frame takes over the nook');
+      if (DEV && ui.nook && ui.nook !== this && ui.nook.isConnected && ui.nook.getRootNode() === this.getRootNode())
+        console.warn('x3ui-nook-frame: a second frame in the same tree takes over ui.nook and the nook keys');
       ui.nook = this;
       adopt(this.#root);
       this.#prefs = null;
@@ -292,7 +298,7 @@ export function defineNook(ui, win) {
       this.#hint = null;
       this.#idleOff();
       this.#ov.remove();
-      for (const d of S.docks) d._render(false, s => this.t(s));
+      for (const d of this.docks) d._render(false, s => this.t(s));
       if (ui.nook === this) delete ui.nook;
       ui.overlayInset(null);
       anchors(ui).changed();
@@ -309,7 +315,7 @@ export function defineNook(ui, win) {
       ui.commands.changed();
     }
 
-    #dock() { return [...S.docks].findLast(d => d.offered); }
+    #dock() { return this.docks.findLast(d => d.offered); }
     #abort() { for (const ac of [...this.#ix]) ac.abort(); }
 
     #wire(el) {
@@ -330,12 +336,12 @@ export function defineNook(ui, win) {
       const scoped = top ? S.scopes.findLast(s => s.layer && (s.layer === top.el || s.layer === top.container || top.el.contains?.(s.layer))) ?? null : null;
       this.#susp = !!top && !scoped;
       this.#scoped = this.#susp ? null : scoped;
-      const mode = this.mode, dock = mode === 'docked' ? this.#dock() : null, h = this.#handle;
-      const key = `${mode}|${this.#susp}|${scoped?.name}|${p.hand}|${dock && [...S.docks].indexOf(dock)}`;
+      const mode = this.mode, dock = mode === 'docked' ? this.#dock() : null, h = this.#handle, mine = this.docks;
+      const key = `${mode}|${this.#susp}|${scoped?.name}|${p.hand}|${dock && mine.indexOf(dock)}`;
 
       // A dock spot or the handle the user can reach; everything else is closed.
-      for (const d of S.docks) { d._render(d === dock && !this.#scoped, T); this.#wire(d.cell); }
-      for (const [el, offs] of this.#wired) if (el !== h && ![...S.docks].some(d => d.cell === el)) { offs.forEach(f => f()); this.#wired.delete(el); }
+      for (const d of mine) { d._render(d === dock && !this.#scoped, T); this.#wire(d.cell); }
+      for (const [el, offs] of this.#wired) if (el !== h && !mine.some(d => d.cell === el)) { offs.forEach(f => f()); this.#wired.delete(el); }
       this.#wire(h);
       const target = this.#scoped ? top.container : this.shadowRoot;
       if (this.#ov.parentNode !== target) target.append(this.#ov);

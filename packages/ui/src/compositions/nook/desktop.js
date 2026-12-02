@@ -28,24 +28,27 @@ export const DESKTOP_CSS = `
 .qh{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg)}
 .qh:not(:popover-open){display:none}
 .qh .card{padding:var(--x3-space-2) 0;border-radius:var(--x3-radius-float);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);
-  font:var(--x3-weight-regular) var(--x3-text-sm)/1.4 var(--x3-font-ui);max-inline-size:min(40rem,calc(100vw - 16px))}
-.qh .hd{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3) var(--x3-space-2);color:var(--x3-fg-muted)}
-.qh .row{display:flex;flex-wrap:wrap;gap:var(--x3-space-1);padding:0 var(--x3-space-2)}
-.qh .q{position:relative;display:grid;justify-items:center;gap:2px;inline-size:4.25rem;padding:var(--x3-space-2) 2px var(--x3-space-1);border-radius:var(--x3-radius-3);--x3-icon-size:1.35rem}
-.qh .q span{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
+  font:var(--x3-weight-regular) var(--x3-text-sm)/1.4 var(--x3-font-ui);min-inline-size:16rem;max-inline-size:min(42rem,calc(100vw - 16px))}
+.qh .hd{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3) var(--x3-space-1);color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
+.qh .row{display:flex;flex-wrap:nowrap;overflow:hidden;padding:0 var(--x3-space-2)}
+.qh .q{flex:0 0 4.5rem;display:grid;justify-items:center;align-content:start;gap:.2rem;padding:var(--x3-space-2) 2px var(--x3-space-1);border-radius:var(--x3-radius-3);--x3-icon-size:1.35rem}
+.qh .q i{font:var(--x3-weight-regular) 10px/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-subtle)}
+.qh .q span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.25;text-align:center;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .qh .q[data-off]{opacity:.4}
-.qh .q[data-on]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
-.qh .q b{position:absolute;inset-block-start:2px;right:.55rem;min-inline-size:1.15rem;block-size:1.15rem;border-radius:999px;background:var(--x3-accent);color:var(--x3-accent-ink);font:700 11px/1.15rem var(--x3-font-mono);text-align:center}
-.qh ul{list-style:none;margin:var(--x3-space-2) 0 0;padding:var(--x3-space-2) 0 0;border-block-start:1px solid var(--x3-line)}
-.qh li{display:flex;align-items:center;gap:var(--x3-space-2);padding:.2rem var(--x3-space-3)}
-.qh li span{flex:1;min-inline-size:0}
+.qh .q[data-on]{background:var(--x3-surface-3)}
+.qh ul{list-style:none;contain:inline-size;display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));column-gap:var(--x3-space-4);margin:var(--x3-space-1) 0 0;padding:var(--x3-space-2) var(--x3-space-3) 0;
+  border-block-start:1px solid var(--x3-line);font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
+.qh li{display:flex;align-items:center;gap:var(--x3-space-2);padding:.1rem 0}
+.qh li span{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qh li kbd{font-size:var(--x3-text-xs)}
 .handle:focus-visible,.cell:focus-visible{opacity:1;outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
-@media (forced-colors:active){.qh .card{border:1px solid CanvasText;box-shadow:none}.qh .q b{border:1px solid CanvasText}}
+@media (forced-colors:active){.qh .card{border:1px solid CanvasText;box-shadow:none}.qh .q[data-on]{outline:1px solid CanvasText}}
 `;
 registerSheet('nookDesktop', DESKTOP_CSS);
 
 const SLOTS = 9; // Alt+1..9
 const MAX_REST = 8; // other Alt chords listed under the strip
+const ITEM = 72, PAD = 16; // a strip item and the card's inline padding, in px: one row, as many as fit
 
 export default function attach(nook) {
   const doc = nook.ownerDocument, ui = install(doc), root = nook.root;
@@ -112,10 +115,12 @@ export default function attach(nook) {
     if (card.parentNode !== root) root.append(card);
     const row = el('div', 'row');
     row.dir = 'ltr'; // 1 is leftmost, like the digit row, in every direction
-    q.forEach((s, i) => {
+    // one row, never wrapped: the slots that fit (Alt+N still runs the rest); the digit sits quietly under the icon
+    const fit = Math.max(1, Math.floor((Math.min(672, ui.win.innerWidth - 16) - PAD) / ITEM));
+    q.slice(0, fit).forEach((s, i) => {
       const icon = el('x3ui-icon');
       icon.setAttribute('key', s.icon);
-      const b = el('div', 'q', icon, el('b', '', String(i + 1)), el('span', '', String(s.label ?? '')));
+      const b = el('div', 'q', icon, el('i', '', String(i + 1)), el('span', '', String(s.label ?? '')));
       b.dataset.name = s.name;
       b.toggleAttribute('data-off', !s.enabled);
       b.toggleAttribute('data-on', !!s.checked);
@@ -142,7 +147,7 @@ export default function attach(nook) {
     if (!d) { if (shown === 'hold') hide(); return; }
     if (d.fam !== 'Alt' || !show('hold', d.candidates.filter(c => !/^quick\./.test(c.id)))) return;
     e.stopImmediatePropagation();
-    if (!ix) nook.dispatchEvent(new ui.win.CustomEvent('x3ui-nook-open', {detail: {view: 'quick'}}));
+    if (!ix) nook.dispatchEvent(new ui.win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: 'quick'}}));
     if (!ix) {
       ix = nook.interaction();
       ix.signal.addEventListener('abort', () => { ix = null; hide(); ui.keymap?.pause()(); }); // off or suspended mid-hold

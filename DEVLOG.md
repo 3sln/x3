@@ -1589,6 +1589,52 @@ core patches.
     concept), `x3ui-media-rate/-time/-transport`, `ui.i18n.dirOf`, localised command refusal reasons, `install({app})` as
     the one persistence namespace.
   - Found upstream: none.
+- [x] **FR.B3 — Final-review fixes: nook, keymap, key names, one app id.** From `.claude/coord/review/final-review.md`
+  (Blocker 3, B7, B8, B9, B11 in part, friction 1, the Alt-hold and keymap-editor taste notes). Commit: see branch.
+  - Docks: a frame claims only `<x3ui-nook-dock>` spots inside its own subtree (through shadow roots), exposed as
+    `frame.docks`; nook options read it too. The "second frame" dev warning now fires only for two frames in one tree.
+    The nook card's desktop demo runs in its own iframe (own window, registry and corner), so the card's demos no
+    longer share one nook (its keys, quick items and handle were the other demo's).
+  - Menu sheet (B7): the `26rem` width applies only outside the sheet, the popover's own sheet title is hidden (one
+    header), the embedded pick gets a nook sheet (`nookMenuPick`, adopted into the pick's open shadow root) that drops
+    its card surface, and the quick row shows icon + label (two-line clamp), centred, scrolling sideways when it
+    overflows; header and row no longer shrink when the menu is short. Pressed quick items use `surface-3`, not accent.
+  - Alt-hold strip: one row (no wrap; the slots that fit the window, Alt+N still runs the rest), the digit small and
+    subdued under the icon (no pill badge), labels in a two-line clamp, toggled items on `surface-3`; the other live Alt
+    chords are a quiet small-text list below (`contain: inline-size`, so it never widens the card).
+  - Keymap editor: keycaps are the prominent part (bordered, strong weight, full contrast); Record is `x3-quiet`, small,
+    and shown on row hover or focus where there is hover; the status region uses base `.x3-sr-only`.
+  - `x3ui-nook-open` bubbles and is composed (frame and the hold strip), as the card always said.
+  - Key names (B11): `ui.keys.format`/`formatAria` translate word forms through core i18n (`x3ui.keymap`, the
+    document's `<html lang>`) unless a `{t}` is passed, so `list().display`, `candidates()`/`pending` `keys`, tooltips,
+    `fillMenu` kbd, the sequence hints and the nook strip are translated with no change in those files. +~80 B core.
+  - **Decision (D-pending):** one app id and one storage key scheme. `install(document, {app})` is read once as
+    `ui.app` (default `'app'`); the nook frame's `app` attribute and `ui.keymap.load(app)` default to it (both still
+    override). Keys: `x3ui:v1:shared:<what>` for the person (nook: `x3ui:v1:shared:nook`) and `x3ui:v1:app:<app>:<what>`
+    for one app (`…:nook`, `…:keys`, `…:pick:<key>`). Old `nook:v1:*` records are not read (unpublished, no migration).
+    **Why:** the review's sample app ended up with three ids and three prefixes for one app. **Alternatives:** keep
+    per-module ids and document how they relate; a `ui.storageKey()` helper in core (rejected: core budget).
+  - **Decision (D-pending):** Alt+digit in the keymap editor is refused only where the browser takes it (Linux and
+    ChromeOS, detected from the user agent; `createKeymap(ui, {tabDigits})` overrides), and never for the nook's
+    `quick.1..9`; Swap is offered only when the other command may take the keys. Revises D096's "off Mac" rule.
+    **Why:** B8: Windows users could remap a quick slot and never record Alt+N back, and a Swap could save what the
+    next `load()` dropped. **Alternatives:** change the nook's quick defaults off Mac (loses the one keyboard rule the
+    nook teaches); exempt every command's own defaults (needs the registry's default keys, a core change).
+  - **Decision (D-pending):** the first-run hint follows its handle with `ui.place.track` and hides while the handle is
+    out of view (it used to stay where it was placed when the page scrolled). **Why:** seen in the review screenshots
+    and in this round's. **Alternatives:** close it on scroll (it would never be seen again: it is stored as shown).
+  - The editor the nook opens lists `quick.N` only for slots that hold an item now.
+  - Sizes: core 34.43/35 kB, keymap 8.48/8.5, nook 6.47/10, menu 3.00/3, options 1.52/2, guide 3.08/3.2,
+    desktop 4.34/4.5, touch 5.41/6. Menu and keymap are at their budgets.
+  - Learnt: the deck's vite watcher misses edits under `.claude/worktrees/…` (a dot directory): restart it with
+    `--force` to see a change. A detached iframe's queued work (anchors) throws `Event is not a constructor` once the
+    iframe is removed: tests wait a couple of frames after removing a frame from an iframe before removing the iframe.
+  - For other batches: `pick/shell.js:105` still keys recents by `ui.options.app ?? 'x3'`; it should read `ui.app` so
+    an app without an id uses `app` everywhere. `ssr.prepaint()` defaults to `x3:scheme`; under the scheme above it
+    would be `x3ui:v1:app:<app>:scheme` (or `x3ui:v1:shared:scheme` if the scheme choice belongs to the person).
+    Commands registered by two frames in one document stack (newest wins), so `data-command="nook.enabled"` in a page
+    with two frames drives the newer one; only an iframe separates them fully.
+  - Found upstream: none.
 - [!] **P3.5 — Deprecate the standalone `../nook` repo.** Needs maintainer.
 
 ## Phase 4 — Audiobook

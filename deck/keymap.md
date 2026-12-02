@@ -15,8 +15,8 @@ slug: keymap
 import {install} from '@3sln/ui';
 import '@3sln/ui/keymap';
 
-const ui = install(document);
-ui.keymap.load('studio');          // apply this user's remaps for the app "studio"
+const ui = install(document, {app: 'studio'});
+ui.keymap.load();                  // apply this user's remaps for the app "studio"
 document.body.append(document.createElement('x3ui-key-hints'));   // hold Alt, press g...
 settings.append(document.createElement('x3ui-keymap-editor'));    // a list the user can change
 ```
@@ -25,13 +25,13 @@ settings.append(document.createElement('x3ui-keymap-editor'));    // a list the 
 
 | Call | What it does |
 |---|---|
-| `load(app)` | Reads `x3ui:v1:app:<app>:keys`, applies the remaps and returns `{applied, dropped}`. Call it once at start-up, before or after the commands exist. |
+| `load(app?)` | Reads `x3ui:v1:app:<app>:keys`, applies the remaps and returns `{applied, dropped}`. `app` defaults to the id given to `install(document, {app})` (see [install](./?c=%2Finstall.md)). Call it once at start-up, before or after the commands exist. |
 | `remap(id, keys)` | Sets a command's keys (a string or array; `[]` unassigns) and saves at once. `null` goes back to the default. |
 | `reset(id?)` | Back to defaults for one command, or for all. |
 | `overrides()` | A copy of the saved remaps, `{id: [combos]}`. |
 | `validate(id, keys)` | `ui.keys.validate` plus the editor's own refusals (below). |
 | `reserve(chord, reason)` | Refuse a chord in the editor, with the reason shown. Returns an undo function. |
-| `configure({holdHints, holdMod, holdDelay, seqDelay})` | Settings, below. Returns the current values. |
+| `configure({holdHints, holdMod, holdDelay, seqDelay, holdUnderModal})` | Settings, below; `holdUnderModal(topModal) → boolean` lets the hold arm under a modal that has its own shortcuts (the nook passes "the top modal has a nook scope"). Returns the current values. |
 | `start()` | Start the hold controller and the sequence hints without an element (counted; returns a stop function). `<x3ui-key-hints>` calls it when it connects. |
 | `pause()` | Suspend hints while something else owns the keyboard (the editor does this while recording). Returns a release function. |
 
@@ -83,7 +83,7 @@ One element per page. It is `aria-hidden`, `inert`, `pointer-events: none` and n
 
 Lists every binding from `ui.keys.list()`, grouped, with its keys and **context chips** (the contexts it applies in; chips of a live binding are highlighted and follow `ui.context` without re-rendering, so focus stays). A filter box matches label, group and chip text. Set `editor.filter = entry => boolean` to hide bindings (a nook's quick slots, say).
 
-**Recording.** Each row has a **Record** button. Press it, then the shortcut:
+**Recording.** The keys are the row's prominent part (clear keycaps); each row has a quiet **Record** button, shown on hover or focus where there is a mouse and always on touch. Press it, then the shortcut:
 
 - A chord with Ctrl, Alt or Cmd is taken at once. A plain key waits about a second for a second key, so `g h` is two presses and `?` is one.
 - Recording uses `ui.keys.identify`, the same rule the matcher uses, so what is recorded fires on the same press (AZERTY, QWERTZ, Dvorak, Mac Option).
@@ -95,16 +95,16 @@ Lists every binding from `ui.keys.list()`, grouped, with its keys and **context 
 | Case | Why |
 |---|---|
 | Reserved by the browser or OS (`Mod+W`, `Mod+Tab`, `F5`, `Tab`, Escape…) | the page never sees it; the table's own reason is shown |
-| `Alt+1`…`Alt+9` off Mac | Linux and Firefox switch tabs with them |
+| `Alt+1`…`Alt+9` on Linux and ChromeOS, except for the nook's `quick.1`…`quick.9` | the browser switches tabs (ChromeOS: shelf apps) with them. The quick slots are Alt+digit by design, so the person can always record Alt+N back for them; Windows and Mac leave Alt+digit free. `createKeymap(ui, {tabDigits})` overrides the detection |
 | `Alt+E U I N` and `` Alt+` `` on Mac | the start of an accent |
 | Anything added with `reserve()` | your own reason |
 | A key that starts a sequence, or a sequence it would shadow (`g` against `g h`) | one would hide the other; the clashing command is named |
 | Not a valid shortcut | cannot be parsed |
 
-**Clashes.** If another command already uses the key in the same context, the row offers **Use here** (the other command loses it), **Swap** (the other gets this command's keys; only when one command clashes) or **Cancel**. The same key in a *different* context is not a clash: it applies, and a note says which commands also use it and that the most specific context wins.
+**Clashes.** If another command already uses the key in the same context, the row offers **Use here** (the other command loses it), **Swap** (the other gets this command's keys; only when one command clashes and the other may take those keys, so a swap never saves what the next `load()` would drop) or **Cancel**. The same key in a *different* context is not a clash: it applies, and a note says which commands also use it and that the most specific context wins.
 
 **Keyboard.** Everything is reachable with Tab: filter, each row's Record and Reset, the clash buttons. Focus returns to the row's Record button after every outcome.
 
 ## i18n and look
 
-Text lives in the `x3ui.keymap` scope (shipped English source and Spanish); key names that `format` translates (Ctrl, Alt, Shift, Space, then…) use the same scope. Both elements adopt the base sheet and use semantic tokens; forced colours get borders instead of fills.
+Text lives in the `x3ui.keymap` scope (shipped English source and Spanish); key names (Ctrl, Alt, Shift, Space, then…) use the same scope: `ui.keys.format` translates them in the document's language by default, so tooltips, menus, the hints and the nook's strip all say Mayús in Spanish; the elements pass their own locale. Both elements adopt the base sheet and use semantic tokens; forced colours get borders instead of fills.

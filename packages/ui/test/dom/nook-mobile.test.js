@@ -79,7 +79,7 @@ afterEach(async () => {
   for (const f of made) f.root?.querySelectorAll(':popover-open').forEach(p => p.hidePopover());
   offs.splice(0).forEach(f => f());
   for (const el of made.splice(0)) el.remove();
-  for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
   ui.toast?.clear();
   ran.length = 0; seek = 600; speed = 1; sub = 'off'; bold = false;
   await sleep(30);
@@ -387,7 +387,7 @@ describe('nook mobile: ownership and guards', () => {
     const f = await ready(mount());
     expect(ui.commands.get('nook.sensitivity').value).to.equal('normal');
     await ui.commands.invoke('nook.sensitivity', 'gentle');
-    expect(JSON.parse(localStorage.getItem('nook:v1:shared')).sensitivity).to.equal('gentle');
+    expect(JSON.parse(localStorage.getItem('x3ui:v1:shared:nook')).sensitivity).to.equal('gentle');
     const c = await swipe(f, [[-10, 0], [-20, 0]], {release: false});
     expect(strip(f), '20 px: not yet').to.equal(null);
     await input('move', c.x - 30, c.y);

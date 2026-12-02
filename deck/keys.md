@@ -57,7 +57,7 @@ Symbols ignore Shift (`?` is `?` on every layout); letters, digits and named key
 
 ## Format and display
 
-`format('Mod+Shift+P')` is `⇧⌘P` on Mac (Apple order ⌃⌥⇧⌘, glyphs never translated) and `Ctrl+Shift+P` elsewhere; sequences join with the word "then" (`G then H`). `{t}` translates only the word forms (Ctrl, Alt, Shift, Win, Space, Esc, then, Tab…), so composites pass `w => ui.i18n.t(w, 'x3ui.keymap')`. Letters are never re-mapped through the layout map for display.
+`format('Mod+Shift+P')` is `⇧⌘P` on Mac (Apple order ⌃⌥⇧⌘, glyphs never translated) and `Ctrl+Shift+P` elsewhere; sequences join with the word "then" (`G then H`). The word forms (Ctrl, Alt, Shift, Win, Space, Esc, then, Tab…) are translated through [i18n](./?c=%2Fi18n.md) in scope `x3ui.keymap`, in the document's language (`<html lang>`), so every tooltip, menu, hint and `list()` display says `Mayús+Espacio` in Spanish with no extra code; the same goes for `formatAria` and the `keys` of `candidates()` and the `pending` event. An element in another locale passes its own `{t}`: `format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')})`. Letters are never re-mapped through the layout map for display.
 
 ## Validation, candidates and the rest
 
