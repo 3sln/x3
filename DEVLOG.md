@@ -1803,17 +1803,17 @@ core patches.
     queries the next container up); put an inner wrapper in the container. A sticky cell in a grid row needs the row
     `inline-size: max-content`, or it unsticks once the row's own width scrolls past. Deck dev server again served stale
     demo code after edits in the worktree until restarted with a cleared `node_modules/.vite`.
-  - **Decision (D-pending):** no library addition for scroll-collapse or state hints; the card documents the CSS
+  - **Decision (D139):** no library addition for scroll-collapse or state hints; the card documents the CSS
     pattern (sticky cell + `animation-timeline: scroll()` + container queries) and the state vocabulary (existing icon
     keys `error`/`warning`/`edit`, status `-soft`/`-text` tokens). **Why:** core has ~0.6 KB left and the pattern is a
     dozen lines of app CSS whose widths and travel are app-specific; a generic `.x3-*` class would need the same custom
     properties anyway. **Alternatives:** an `.x3-collapse-head` class plus `@keyframes x3-collapse` in base (~250 B);
     a `scroll-collapse` motion name (motions are time-based, not scroll-based).
-  - **Decision (D-pending):** on touch, actions on prose come from a selection bar shown once a native selection
+  - **Decision (D140):** on touch, actions on prose come from a selection bar shown once a native selection
     exists, never from taking over long-press on text (mobile-desktop rule kept). **Why:** the maintainer wants
     long-press selection options in the manuscript; this gives them without breaking system selection handles.
     **Alternatives:** a context menu on long-press over selected text (fights iOS/Android selection callouts).
-  - **Decision (D-pending):** state hints use icon shape + tone + words in the accessible name, and containers show
+  - **Decision (D141):** state hints use icon shape + tone + words in the accessible name, and containers show
     their worst state so a collapsed header still hints. **Alternatives:** colour-only tints (fails grayscale check).
   - Found upstream: none (plume was read-only; findings above are for its rebuild).
   - Gates (all run locally): `bun run test`: Node 221/221, Bun 221/221, DOM Chromium 768/768, Firefox 762 + 6 skipped
@@ -2574,6 +2574,21 @@ page flow; accent overuse broke "one accent per screen".
 ### D138 — P5.3: compositions install explicitly and return their own driver
 **Decision**: each composition subpath exports `install(ui, options)` returning a driver (API, `css`, `dispose()`); nothing registers on import and nothing is added to `ui`; one driver per composition per `ui`; dependencies between compositions are driver options (nook `{toast, keymap, palette, search}`); elements find the driver of their own document. Core's registration seams are internal. **Why:** maintainer decision (2026-12-02): `ui` stays core-only, drivers go into the app's DI (ngin), rendering code reads `driver.css`. **Alternatives:** side-effect import registering `ui.<name>` (replaced).
 (Recorded in the P5.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D139 — P5.4: no library addition for scroll-collapse or state hints; the card documents the CSS …
+**Decision**: no library addition for scroll-collapse or state hints; the card documents the CSS pattern (sticky cell + `animation-timeline: scroll()` + container queries) and the state vocabulary (existing icon keys `error`/`warning`/`edit`, status `-soft`/`-text` tokens). **Why:** core has ~0.6 KB left and the pattern is a dozen lines of app CSS whose widths and travel are app-specific; a generic `.x3-*` class would need the same custom properties anyway. **Alternatives:** an `.x3-collapse-head` class plus `@keyframes x3-collapse` in base (~250 B); a `scroll-collapse` motion name (motions are time-based, not scroll-based).
+(Recorded in the P5.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D140 — P5.4: on touch, actions on prose come from a selection bar shown once a native selection …
+**Decision**: on touch, actions on prose come from a selection bar shown once a native selection exists, never from taking over long-press on text (mobile-desktop rule kept). **Why:** the maintainer wants long-press selection options in the manuscript; this gives them without breaking system selection handles. **Alternatives:** a context menu on long-press over selected text (fights iOS/Android selection callouts).
+(Recorded in the P5.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D141 — P5.4: state hints use icon shape + tone + words in the accessible name, and containers show …
+**Decision**: state hints use icon shape + tone + words in the accessible name, and containers show their worst state so a collapsed header still hints. **Alternatives:** colour-only tints (fails grayscale check).
+(Recorded in the P5.4 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
