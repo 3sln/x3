@@ -1,1 +1,1 @@
-export {};
+export {gesture} from './gesture.js';
