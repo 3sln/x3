@@ -8,7 +8,7 @@
 // a modal that registered a nook scope (D042 opt-in), so it is never inert where it is shown.
 import {DEV} from '#dev';
 import {anchors} from '../../internal/anchors.js';
-import {readPrefs, writePrefs, resetPrefs, SHARED, appKey} from './prefs.js';
+import {readPrefs, writePrefs, resetPrefs, appKey} from './prefs.js';
 import {quickSlots, capFor} from './model.js';
 
 export const NOOK_CSS = `
@@ -270,11 +270,8 @@ function build(win, ui, D) {
     close() { for (const s of this.#surf.values()) s.close(); }
     #shut() { for (const s of this.#surf.values()) if (!s.modal) s.close(); }
 
-    /**
-     * Change preferences: `{enabled, hand, handle, sensitivity, haptics, holdHints, hinted}`;
-     * `{everywhere: true}` sets `enabled` for every app.
-     */
-    setPref(patch, opts) { writePrefs(store(), this.app, patch, opts); this.#load(); }
+    /** Change this app's preferences: `{enabled, hand, handle, sensitivity, haptics, holdHints, hinted}`. */
+    setPref(patch) { writePrefs(store(), this.app, patch); this.#load(); }
     /** Forget this app's nook preferences. */
     reset() { resetPrefs(store(), this.app); this.#load(); }
     /** See `scope()` in @3sln/ui/nook. */
@@ -304,7 +301,7 @@ function build(win, ui, D) {
       if (tree !== doc && tree.host) this.#offs.push(ui.layers.observe(tree));
       on(S, 'change', this.#sync);
       on(win, 'resize', this.#sync);
-      on(win, 'storage', e => { if (e.key == null || e.key === SHARED || e.key === appKey(this.app)) this.#load(); });
+      on(win, 'storage', e => { if (e.key == null || e.key === appKey(this.app)) this.#load(); });
       this.#offs.push(ui.i18n.watch(this.#ov, () => { this.#key = ''; this.#sync(); }));
       this.#load();
       const g = this.#gen, mq = q => !!win.matchMedia?.(q).matches;

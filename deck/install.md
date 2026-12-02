@@ -30,12 +30,14 @@ There are no theme options: a theme is your own stylesheet ([Theming](./?c=%2Fth
 
 `app` becomes `ui.app`. Everything @3sln/ui saves for your app is keyed by it: nook frame preferences (the frame's `app` attribute overrides it, for a page that hosts two apps), the keymap driver's `load()` (its argument overrides it) and quick pick recents. Give each app its own id. Apps on the same origin with the same id share saved state.
 
-Saved state lives in `localStorage` under these keys:
+Saved state lives in `localStorage` under `x3ui:v1:app:<app>:<what>`. Every key belongs to one app:
 
-| Key | Holds |
+| `<what>` | Holds |
 |---|---|
-| `x3ui:v1:shared:<what>` | the person's settings for every 3sln app on this origin: `nook` (hand, swipe sensitivity, vibration, hold hints), `scheme` (`light` or `dark`, read by `ssr.prepaint()`) |
-| `x3ui:v1:app:<app>:<what>` | one app's state: `nook` (on or off, the button, the first-run hint), `keys` (shortcut remaps), `pick:<key>` (recents) |
+| `nook` | nook preferences: on or off, side, button, swipe sensitivity, vibration, hold hints, the first-run hint |
+| `keys` | shortcut remaps |
+| `pick:<key>` | quick pick recents |
+| `scheme` | `light` or `dark`, written by your app and read by `ssr.prepaint(app)` |
 
 A record saved under a different version reads as nothing stored.
 
@@ -126,13 +128,13 @@ Document rules beat `:host` rules, whatever the specificity or layer, so a reset
 import {ssr} from '@3sln/ui/ssr';        // strings only, no DOM
 import {themeCss} from '@3sln/ui/theme';
 
-`<head>${ssr.head({nonce, schemeKey: true})}
+`<head>${ssr.head({nonce, app: 'tomo'})}
    <style nonce="${nonce}">${themeCss({seeds})}</style></head>
  <button class="x3-primary">${ssr.iconSvg('play')} Listen</button>`
 ```
 
-- `ssr.head({nonce, schemeKey})` emits the layer order style, then `<style data-x3ui>` with `ssr.styleText()` (norm, default tokens, base, anim), then an optional script that applies a stored `color-scheme` before first paint. Each tag carries the nonce. `ssr.orderStyle()` and `ssr.prepaint(key)` give you the parts.
-- Your app stores the scheme: write `'light'` or `'dark'` to `localStorage`, or remove the key to follow the system. `schemeKey: true` and `ssr.prepaint()` read `x3ui:v1:shared:scheme` (exported as `SCHEME_KEY`), shared across 3sln apps on the origin. To keep a per-app choice, pass `x3ui:v1:app:<app>:scheme`.
+- `ssr.head({nonce, app})` emits the layer order style, then `<style data-x3ui>` with `ssr.styleText()` (norm, default tokens, base, anim). With `app`, it adds a script that applies the app's stored `color-scheme` before first paint. Each tag carries the nonce. `ssr.orderStyle()` and `ssr.prepaint(app)` give you the parts. Pass the same `app` id as `install()`.
+- Your app stores the scheme: write `'light'` or `'dark'` to `localStorage` under `schemeKey(app)` (`x3ui:v1:app:<app>:scheme`, exported from `@3sln/ui/ssr`), or remove the key to follow the system.
 - `install()` keeps the server's `<style data-x3ui>` and theme style and adopts only `anim`, so the page does not flash on hydration.
 - Icons on the server: `ssr.iconSvg`, `ssr.iconPreloads` ([Icons](./?c=%2Ficons.md)).
 - **Without JS**, native `<dialog>` and `[popover]` open with `popovertarget` / `commandfor` invokers, with light dismiss and Escape. They are centred; a popover with class `x3-anchored` is anchored to its invoker where CSS anchor positioning is supported (Chromium, Safari 26) and centred elsewhere.

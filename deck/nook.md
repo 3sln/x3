@@ -9,7 +9,7 @@ slug: nook
 
 The nook is a navigation and actions surface that people learn once and use in every 3sln app. It is one button, either the last cell of the app's bottom bar or floating in the bottom corner on the person's side. Everything the app can **do** or **go to** is behind it.
 
-The nook is **opt-in**. It is off unless the app turns it on by default, and each person can turn it on or off for one app or for every app. When it is on, the app hides its own chrome with CSS.
+The nook is **opt-in**. It is off unless the app turns it on by default, and each person can turn it on or off in each app. When it is on, the app hides its own chrome with CSS.
 
 <deck-demo id="x3ui-nook" src="/demos/nook.js"></deck-demo>
 
@@ -23,7 +23,7 @@ The nook has three depths, the same in every app:
 | Everything | tap, or swipe up | click, or Alt+M | every command, grouped; unavailable ones dimmed with the reason |
 | Find | the field at the top of the menu | Mod+K | [search](./?c=%2Fsearch.md), or the [palette](./?c=%2Fpalette.md), when nook is given one |
 
-**Nook options** is the nook's own menu: the guide and the person's preferences. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it.
+**Nook options** is the nook's own menu: the guide and the nook's preferences for this app. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it.
 
 **Quick items keep their places.** Slot 3 is always the same item, even when that item can't run right now. It stays in place, dimmed, and says why when picked. Phones show 4 to 6 slots depending on width (4 at 320 px, 5 at 390 px, 6 at 430 px); with a keyboard there are up to 9.
 
@@ -247,14 +247,19 @@ n.frame.use((await import('@3sln/ui/nook/touch')).default);
 
 ### Preferences and storage
 
-Preferences live in `localStorage` under @3sln/ui's key scheme ([install](./?c=%2Finstall.md)), separate from the app's own storage, and sync across tabs.
+Preferences belong to one app. They live in `localStorage` under `x3ui:v1:app:<app>:nook` ([install](./?c=%2Finstall.md)), separate from the app's own storage, and sync across tabs:
 
-| Key | Holds |
+| Field | Holds |
 |---|---|
-| `x3ui:v1:shared:nook` | The person's settings for every 3sln app on this origin: `hand` (`left`/`right`), an "everywhere" `enabled`, `sensitivity` (`gentle`/`normal`/`quick`), `haptics` (default on) and `holdHints` (unset until chosen; the app's keymap setting applies until then) |
-| `x3ui:v1:app:<app>:nook` | This app's `enabled`, `handle` (`auto`/`docked`/`floating`) and `hinted` (the first-run hint was shown) |
+| `enabled` | on or off; the frame's `default` until the person chooses |
+| `hand` | `left` or `right`; the frame's `hand` until the person chooses |
+| `handle` | `auto`, `docked` or `floating` |
+| `sensitivity` | swipe sensitivity: `gentle`, `normal` (default) or `quick` |
+| `haptics` | vibration on touch (default on) |
+| `holdHints` | hints while holding a key; the app's keymap setting until the person chooses |
+| `hinted` | the first-run hint was shown |
 
-On or off resolves from the app record, then the everywhere setting, then the frame's `default`. `n.frame.setPref(patch, {everywhere})` writes; `everywhere` sends `enabled` to the shared record. `n.frame.reset()` forgets this app's record and keeps the shared one.
+`n.frame.setPref(patch)` writes; `n.frame.reset()` forgets every preference for this app.
 
 ## Accessibility
 
@@ -296,7 +301,7 @@ On or off resolves from the app record, then the everywhere setting, then the fr
 | `runQuick(i, {source, signal})` | pick quick slot `i`; returns `{ok, why}` |
 | `open(view, {at})` | open `menu`, `options`, `find`, `palette`, `keys` or `guide`. `find` opens the search driver, else the palette driver, else the menu's field |
 | `close()`, `toggle(view)` | close, or toggle a view |
-| `setPref(patch, {everywhere})` | change `{enabled, hand, handle, sensitivity, haptics, holdHints, hinted}` |
+| `setPref(patch)` | change this app's `{enabled, hand, handle, sensitivity, haptics, holdHints, hinted}` |
 | `reset()` | forget this app's preferences |
 | `scope(…)` | same as the driver's `scope` |
 | `drivers` | the driver's `drivers` |
@@ -307,7 +312,7 @@ On or off resolves from the app record, then the everywhere setting, then the fr
 
 ### Module exports
 
-From `@3sln/ui/nook`: `install`, `readPrefs`, `writePrefs`, `resetPrefs`, `SHARED`, `appKey`, and the DOM-free model `quickSlots`, `menuGroups`, `capFor`, `isQuick`. `@3sln/ui/nook/touch` exports the touch layer factory.
+From `@3sln/ui/nook`: `install`, `readPrefs`, `writePrefs`, `resetPrefs`, `appKey`, and the DOM-free model `quickSlots`, `menuGroups`, `capFor`, `isQuick`. `@3sln/ui/nook/touch` exports the touch layer factory.
 
 ### Anchors
 

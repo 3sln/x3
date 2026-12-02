@@ -23,7 +23,7 @@ export function open(nook, view, {ui, at, from}) {
   menu.setAttribute('aria-label', T('Nook options'));
   nook.root.append(menu);
   fillMenu(menu, [
-    {group: T('Nook · the same in every 3sln app')},
+    {group: T('Nook · for this app')},
     {label: T('Guide'), icon: 'info', run: () => nook.open('guide')},
     keys && {label: T('Keyboard shortcuts'), icon: 'keyboard', run: () => nook.open('keys')},
     '-',
@@ -35,7 +35,7 @@ export function open(nook, view, {ui, at, from}) {
     {label: T('Turn the nook off'), run: () => nook.setPref({enabled: false})},
     '-',
     {label: T('Reset nook for this app'), danger: true, async run() {
-      if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Its on or off, its button and the first-run hint go back to the defaults. Settings shared by every 3sln app stay.'), confirm: T('Reset'), danger: true})) nook.reset();
+      if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Every nook setting for this app goes back to its default.'), confirm: T('Reset'), danger: true})) nook.reset();
     }},
   ].filter(Boolean));
   menu.addEventListener('x3ui-close', () => menu.remove());

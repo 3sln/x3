@@ -6,7 +6,7 @@ import {DEV} from '#dev';
 import {single, sheet} from '../../internal/driver.js';
 import {NOOK_CSS, defineNook, scope} from './frame.js';
 
-export {readPrefs, writePrefs, resetPrefs, SHARED, appKey} from './prefs.js';
+export {readPrefs, writePrefs, resetPrefs, appKey} from './prefs.js';
 export {quickSlots, menuGroups, capFor, isQuick} from './model.js';
 
 /**

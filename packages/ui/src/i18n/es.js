@@ -54,7 +54,7 @@ export default {
     "Quick items": "Accesos rápidos",
     "Guide": "Guía",
     "Keyboard shortcuts": "Atajos de teclado",
-    "Nook · the same in every 3sln app": "Nook · el mismo en todas las apps de 3sln",
+    "Nook · for this app": "Nook · para esta app",
     "Side": "Lado",
     "Left": "Izquierda",
     "Right": "Derecha",
@@ -112,7 +112,7 @@ export default {
     "Got it": "Entendido",
     "Vibration": "Vibración",
     "Hints while holding a key": "Pistas al mantener una tecla",
-    "Its on or off, its button and the first-run hint go back to the defaults. Settings shared by every 3sln app stay.": "Si está activado, su botón y la pista inicial vuelven a los valores predeterminados. Los ajustes compartidos por todas las apps de 3sln se mantienen.",
+    "Every nook setting for this app goes back to its default.": "Todos los ajustes del nook para esta app vuelven a sus valores predeterminados.",
   },
   'x3ui.keymap': {
     'Ctrl': 'Ctrl',

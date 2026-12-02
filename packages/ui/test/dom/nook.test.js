@@ -5,7 +5,7 @@ import {expect} from 'chai';
 import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {anchors} from '../../src/internal/anchors.js';
-import {install as installNook, SHARED, appKey} from '../../src/compositions/nook/index.js';
+import {install as installNook, appKey} from '../../src/compositions/nook/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {spine} from './spine.js';
@@ -102,14 +102,20 @@ describe('x3ui-nook-frame: opt-in and states', () => {
     expect(inset()).to.equal('');
   });
 
-  it('default="on" and a shared everywhere choice; the app choice wins', async () => {
-    localStorage.setItem(SHARED, JSON.stringify({v: 1, enabled: true}));
-    const f = mount({app: 'other'});
+  it('on or off is per app: another app\'s choice does not carry; default="on" applies until the app chooses', async () => {
+    localStorage.setItem(appKey('other'), JSON.stringify({v: 1, enabled: true}));
+    const f = mount();
     await frames(1);
-    expect(state(f, 'on')).to.equal(true);
-    f.setPref({enabled: false});
-    expect(state(f, 'off')).to.equal(true);
-    expect(JSON.parse(localStorage.getItem(SHARED)).enabled).to.equal(true, 'the shared choice is untouched');
+    expect(states(f)).to.deep.equal(['off'], 'app t has no record: its default stands');
+    f.remove();
+    const g = mount({on: true});
+    await frames(1);
+    expect(state(g, 'on')).to.equal(true);
+    g.setPref({enabled: false});
+    expect(state(g, 'off')).to.equal(true);
+    expect(JSON.parse(localStorage.getItem(appKey('t'))).enabled).to.equal(false, 'the app record wins over default="on"');
+    expect(JSON.parse(localStorage.getItem(appKey('other'))).enabled).to.equal(true, 'the other app is untouched');
+    expect(Object.keys(localStorage).filter(k => k.startsWith('x3ui:v1:') && !k.startsWith('x3ui:v1:app:'))).to.deep.equal([], 'no key outside an app');
   });
 
   it('auto docks into a visible dock: the cell is named by its text, described as Nook; floating gives the children back', async () => {
@@ -225,12 +231,12 @@ describe('x3ui-nook-frame: the handle', () => {
     }
   });
 
-  it('the hand preference is shared and moves the handle', async () => {
+  it('the hand preference is stored for this app and moves the handle', async () => {
     const f = mount({on: true});
     await frames(1);
     f.setPref({hand: 'left'});
     expect(handleOf(f).dataset.hand).to.equal('left');
-    expect(JSON.parse(localStorage.getItem(SHARED)).hand).to.equal('left');
+    expect(JSON.parse(localStorage.getItem(appKey('t'))).hand).to.equal('left');
     expect(handleOf(f).getBoundingClientRect().left).to.be.below(innerWidth / 2);
   });
 
@@ -447,7 +453,7 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
     });
   });
 
-  it('preferences flow through setPref: sensitivity, vibration and hold hints are shared; every write tells the layers', async () => {
+  it('preferences flow through setPref into the app record; every write tells the layers; reset forgets them all', async () => {
     localStorage.setItem(appKey('t'), JSON.stringify({v: 1, hinted: true}));
     const f = mount({on: true});
     await frames(2);
@@ -455,9 +461,10 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
     f.addEventListener('x3ui-nook-change', e => seen.push(e.detail.prefs));
     f.setPref({sensitivity: 'quick', haptics: false, holdHints: false});
     expect(seen.at(-1)).to.deep.include({sensitivity: 'quick', haptics: false, holdHints: false});
-    expect(JSON.parse(localStorage.getItem(SHARED))).to.deep.include({sensitivity: 'quick', haptics: false, holdHints: false});
+    expect(JSON.parse(localStorage.getItem(appKey('t')))).to.deep.include({sensitivity: 'quick', haptics: false, holdHints: false, hinted: true});
     f.reset();
-    expect(f.prefs).to.deep.include({sensitivity: 'quick', hinted: false});
+    expect(f.prefs).to.deep.include({sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false});
+    expect(seen.at(-1)).to.deep.include({sensitivity: 'normal', haptics: true, hinted: false});
   });
 
   it('the menu quick row mirrors the strip on touch (1 nearest the thumb) and arrows move along it as drawn', async () => {

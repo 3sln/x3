@@ -350,7 +350,7 @@ describe('ssr hydration', () => {
   it('the prepaint script applies a stored scheme before first paint', async () => {
     const f = document.createElement('iframe');
     frames.push(f);
-    f.srcdoc = `<!doctype html><head><script>localStorage.setItem('k','dark')</script>${ssr.head({schemeKey: 'k'})}</head><body></body>`;
+    f.srcdoc = `<!doctype html><head><script>localStorage.setItem('x3ui:v1:app:k:scheme','dark')</script>${ssr.head({app: 'k'})}</head><body></body>`;
     const loaded = new Promise(r => f.addEventListener('load', r, {once: true}));
     document.body.append(f);
     await loaded;

@@ -386,11 +386,11 @@ describe('nook mobile: ownership and guards', () => {
     expect(ran).to.deep.equal([]);
   });
 
-  it('swipe sensitivity: gentle needs 26 px before a swipe counts; it is nook\'s own choice command, stored shared', async () => {
+  it('swipe sensitivity: gentle needs 26 px before a swipe counts; it is nook\'s own choice command, stored for this app', async () => {
     const f = await ready(mount());
     expect(sp.commands.get('nook.sensitivity').value).to.equal('normal');
     await sp.commands.invoke('nook.sensitivity', 'gentle');
-    expect(JSON.parse(localStorage.getItem('x3ui:v1:shared:nook')).sensitivity).to.equal('gentle');
+    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:m:nook')).sensitivity).to.equal('gentle');
     const c = await swipe(f, [[-10, 0], [-20, 0]], {release: false});
     expect(strip(f), '20 px: not yet').to.equal(null);
     await input('move', c.x - 30, c.y);

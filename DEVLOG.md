@@ -1924,6 +1924,32 @@ core patches.
   - Learnt: the driver seam wraps `driver.dispose`, so a driver built with `Object.defineProperties` needs a writable
     `dispose` (keys and commands threw on install until fixed); node tests did not catch it (they call createX).
 
+- [x] **P5.7 — Per-app storage only.** Maintainer (2026-12-02): "Settings state shouldn't be shared across apps,
+  that's a misunderstanding." Every stored preference belongs to one app (`x3ui:v1:app:<id>:*`); the
+  `x3ui:v1:shared:*` scope is gone. No migration of old keys (unpublished). Commit: see branch.
+  - Nook: one record `x3ui:v1:app:<id>:nook` `{v, enabled?, hand?, handle?, sensitivity?, haptics?, holdHints?,
+    hinted?}`. Resolution is app record → frame attribute (`default`, `hand`) → built-in default. `SHARED` export,
+    `setPref(patch, {everywhere})` and `writePrefs(…, {everywhere})` removed; `setPref(patch)` only. `reset()` forgets
+    every preference of the app (side, sensitivity, vibration, hold hints included). The `storage` listener watches only
+    the app key. Options menu group header is "Nook · for this app" (was "the same in every 3sln app"); the reset
+    confirmation says every nook setting for this app goes back to its default (es updated, template regenerated). The
+    guide's "works the same in every 3sln app, so you learn it once" stays: it is about behaviour, not stored state.
+  - Scheme: `SCHEME_KEY` removed; `@3sln/ui/ssr` exports `schemeKey(app = 'app')` → `x3ui:v1:app:<app>:scheme` (also
+    `ssr.schemeKey`); `ssr.prepaint(app)` takes the app id; `ssr.head({nonce, app})` adds the prepaint when `app` is
+    given (`schemeKey` option removed).
+  - Cards: install.md storage table is per-app only (adds `scheme`), SSR section uses `ssr.head({nonce, app})`;
+    nook.md storage section is one record with a field table, `setPref(patch)`, exports without `SHARED`. No demo used
+    the shared scope.
+  - **Decision (D-pending):** `ssr.prepaint` and `ssr.head` take the app id (`prepaint(app)`, `head({nonce, app})`),
+    not a storage key; `schemeKey(app)` names the key for the app's own writes; `app` defaults to `'app'` like
+    `install()`. **Why:** the key is fixed by the per-app scheme, so the only input is the id, the same one passed to
+    `install()`; a free-form key invited a cross-app key again. **Alternatives:** keep `head({schemeKey})` taking a
+    key string (callers must build the key themselves); `head({app, prepaint: true})` (two options for one switch).
+  - **Decision (D-pending):** nook keeps every preference, including `hand`, `sensitivity`, `haptics` and `holdHints`,
+    in the one app record, and `reset()` clears all of it. **Why:** maintainer rule: no state across apps; one record
+    per app is the simplest shape and a reset that leaves some settings behind would surprise. **Alternatives:** two
+    per-app records (person-ish vs app-ish settings) with reset keeping the first (no reader needs the split).
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
