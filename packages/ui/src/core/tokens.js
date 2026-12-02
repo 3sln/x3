@@ -56,6 +56,10 @@ export const PROPERTIES = [
   {name: '--x3-progress', syntax: '<percentage>', inherits: false, initialValue: '0%'},
 ];
 
+// The registered properties' initial values, declared too: until JS registers them (server-rendered
+// pages, no-JS pages) an unregistered `--x3-roundness` would make every `calc(8px * var(--x3-roundness))` invalid.
+const INHERITED_DEFAULTS = PROPERTIES.filter(p => p.inherits).map(p => `${p.name}:${p.initialValue};`).join('');
+
 /**
  * Density-derived sizes. var() in a custom property resolves where it is declared, so
  * these are declared on every element and shadow host (the `base` layer, P1.4), not on
@@ -76,7 +80,7 @@ export const densityCss = () => `:where(*,:host){${DENSITY_DERIVED}}`;
  * The x3.tokens layer: static scales, the baked default theme, and the input/preference
  * defaults. Starts with the layer order so any subset a shadow root adopts orders correctly.
  */
-export const tokensCss = () => `${LAYERS}@layer x3.tokens{:root{${STATIC_TOKENS}${DEFAULT_DECLS}--x3-hit:24px}
+export const tokensCss = () => `${LAYERS}@layer x3.tokens{:root{${STATIC_TOKENS}${DEFAULT_DECLS}${INHERITED_DEFAULTS}}
 @media (pointer:coarse){:root{--x3-density:1;--x3-hit:2.75rem}}
 @media (prefers-reduced-motion:reduce){:root{--x3-motion-scale:0}}
 @media (prefers-contrast:more){:root{--x3-contrast:1}}

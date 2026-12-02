@@ -7,3 +7,6 @@ export {trackViewport, setOverlayInset} from './viewport.js';
 export {i18n, createI18n, localeOf, scopeWalk, localeWalk} from './i18n.js';
 export {tokensCss, densityCss, registerProperties, PROPERTIES} from './tokens.js';
 export {keys, createKeys} from './keys.js';
+export {install, KEY as REGISTRY_KEY, BREAKPOINTS} from './install.js';
+export {registerSheet, registerElements, registerService} from './registry.js';
+export {normCss, baseCss, styleText} from './sheets.js';
