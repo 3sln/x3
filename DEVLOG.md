@@ -925,15 +925,15 @@ core patches.
     DOM tests click first. Dropped from the prototype: `fakeTransport` (tests
     and demo build their own), adapter chapters, `stop` as its own handler
     (it shares pause).
-  - **Decision (D-pending):** the scrubber binds to a range *command*
+  - **Decision (D072):** the scrubber binds to a range *command*
     (`command` attribute, default `player.seek`), not to a transport. **Why:**
     one path for state, availability and undo, works for any range command.
     **Alternatives:** a `.transport` property (duplicates availability).
-  - **Decision (D-pending):** commands are unavailable until the transport has
+  - **Decision (D073):** commands are unavailable until the transport has
     a title or a duration (`loaded`). **Why:** nothing to control, and the
     palette hides them. **Alternatives:** always available (a lock screen with
     no media would start nothing).
-  - **Decision (D-pending):** no `toggle` in the Transport contract; the
+  - **Decision (D074):** no `toggle` in the Transport contract; the
     `player.toggle` command reads `state().playing` and calls explicit
     play/pause. **Why:** review C14 bug (pause toggling).
   - Found in the review's list, not done here: speed up/down keys and a
@@ -1374,6 +1374,21 @@ suite gets slow).
 ### D071 — P1.14: raise the core budget from 30 to **35 KB** (current 34.25, ~0.7 KB headroom for …
 **Decision**: raise the core budget from 30 to **35 KB** (current 34.25, ~0.7 KB headroom for P1.5/P1.12 follow-ups; icons and commands are already counted). **Why:** the measured breakdown above: the remaining bytes are behaviour and styling the API promises (overlays alone are 11 KB minified; keys + commands + context are 21 KB minified), and the three D025 cuts recovered 1.6 KB of the 5.9 KB overshoot, which D025 estimated at 2-3 KB in total. **Alternatives:** keep 30 and move `commands`/menus into compositions (breaks `ui.commands` as core API and the menu's use by every overlay); lazy `commands` behind an async facade (breaks sync `invoke/get`); ship a pre-minified CSS build (adds a build step to a source-shipped package).
 (Recorded in the P1.14 item block.) **Coordinator note**: applied provisionally so the size gate is green; the alternative of moving keys/commands/context into an opt-in subpath (core well under 30) is put to the maintainer.
+- [ ] **Signed off** (@raystubbs)
+
+### D072 — P2.7: the scrubber binds to a range *command* (`command` attribute, default `player.seek`), not …
+**Decision**: the scrubber binds to a range *command* (`command` attribute, default `player.seek`), not to a transport. **Why:** one path for state, availability and undo, works for any range command. **Alternatives:** a `.transport` property (duplicates availability).
+(Recorded in the P2.7 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D073 — P2.7: commands are unavailable until the transport has a title or a duration …
+**Decision**: commands are unavailable until the transport has a title or a duration (`loaded`). **Why:** nothing to control, and the palette hides them. **Alternatives:** always available (a lock screen with no media would start nothing).
+(Recorded in the P2.7 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D074 — P2.7: no `toggle` in the Transport contract; the `player.toggle` command reads …
+**Decision**: no `toggle` in the Transport contract; the `player.toggle` command reads `state().playing` and calls explicit play/pause. **Why:** review C14 bug (pause toggling).
+(Recorded in the P2.7 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
