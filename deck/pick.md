@@ -49,6 +49,7 @@ pick.open();            // modal dialog, or a bottom sheet on a narrow screen
 | `recents` | `{key, max = 8, store?}`: remembered picks, see below |
 | `limit` (50), `settle` (250), `announce` (350) | Rows per section before "Show N more"; ms before painted rows stop moving; ms before the live region speaks |
 | `onClose`, `onEscape`, `onPaint` | Hooks. `onEscape` is for `inline` |
+| `context` | A [context](./?c=%2Fcontext.md) driver to freeze while the dialog or sheet is open (the palette, search and nook menu pass their commands driver's context) |
 
 The handle has `open(text)`, `close()`, `refresh()`, `requery()`, `track(target, {state = 'change', registry = 'registry'})` (calls `refresh()` and `requery()` on those events; returns an off function), `ask(step)`, `back()`, `dispose()`, and `input`, `list`, `status`, `dialog`, `host`, `isOpen`.
 
@@ -93,7 +94,7 @@ After `slowAfter` ms without a result, the header says "still searching…". Aft
 
 - Rows don't move once painted. Sections may reorder as they arrive until the user interacts (arrows, hover, click) or `settle` ms pass. After that, late sections append below, late rows of an earlier section go in a continuation group at the end, and a repeated `id` updates in place.
 - The highlight follows the first row until the user moves it, then stays on that row. Enter pressed before any row exists runs the first row to arrive, or does nothing if every source finishes empty.
-- `refresh()` re-reads `live(row)` and patches only changed rows: same elements, highlight kept, nothing re-announced. Only `requery()` runs the sources again. `track(ui.commands)` wires both to the [commands](./?c=%2Fcommands.md) registry.
+- `refresh()` re-reads `live(row)` and patches only changed rows: same elements, highlight kept, nothing re-announced. Only `requery()` runs the sources again. `track(cmd)` wires both to a [commands](./?c=%2Fcommands.md) driver.
 - A section shows its first `limit` rows and then a "Show N more" row; Enter on it expands the section in place.
 - `'stay'` from `onAccept` keeps the surface open, repaints in place and records nothing in recents.
 - With an IME, the field is never replaced, queries run on committed text, and Enter or arrows during composition go to the IME.
@@ -124,7 +125,7 @@ With `recents: {key: 'palette'}`, picks that close the surface are remembered an
 ## Presentation
 
 - Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (after stepping back), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip.
-- While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and holds [`ui.context.freeze()`](./?c=%2Fcontext.md), so focusing the field does not turn off contexts such as `table.focused`. Commands stay listed; only their shortcuts pause.
+- While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and freezes its `context` option, so focusing the field does not turn off contexts such as `table.focused`. Commands stay listed; only their shortcuts pause.
 - `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3ui-popover>`). Escape clears the field, then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
 
 ## Keyboard

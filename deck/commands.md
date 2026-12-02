@@ -1,25 +1,47 @@
 ---
 title: Commands
-summary: "ui.commands registers what your app can do, once, so buttons, menus, the palette and keyboard shortcuts share the same label, state and availability."
-tags: [core, commands, keys]
+summary: "The commands driver registers what your app can do, once, so buttons, menus, the palette and keyboard shortcuts share the same label, state and availability."
+tags: [commands, keys, drivers]
 slug: commands
 ---
 
 # Commands
 
-A command is something your app can do: a name, a label, a kind, optional state and a handler. Register it once and every way of triggering it (a button, a menu, the palette, a [keyboard shortcut](./?c=%2Fkeys.md)) shows the same label, state and availability. A [context](./?c=%2Fcontext.md) `when` says where it applies. Every surface runs it through `ui.commands.invoke`.
+A command is something your app can do: a name, a label, a kind, optional state and a handler. Register it once and every way of triggering it (a button, a menu, the palette, a [keyboard shortcut](./?c=%2Fkeys.md)) shows the same label, state and availability. A [context](./?c=%2Fcontext.md) `when` says where it applies. Every surface runs it through `cmd.invoke`.
+
+## Install
+
+The commands driver is opt-in. Install it once per document, after the drivers it uses:
+
+```js
+import {install} from '@3sln/ui';
+import * as context from '@3sln/ui/context';
+import * as keys from '@3sln/ui/keys';
+import * as commands from '@3sln/ui/commands';
+const ui = install(document);
+const ctx = context.install(ui);
+const kb  = keys.install(ui, {context: ctx});
+const cmd = commands.install(ui, {keys: kb, context: ctx});
+```
+
+| Option | Gives | Without it |
+|---|---|---|
+| `keys` | default keys, remappable shortcuts, `aria-keyshortcuts` on bound controls | commands have no shortcuts |
+| `context` | `when`, context chips, `current` | `when` is ignored (a development build warns) |
+
+`commands.install(ui)` returns the same driver for that `ui` on every call and defines `<x3ui-command>`. `cmd.keys` and `cmd.context` are the drivers it was given (or `null`); the [palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the [nook](./?c=%2Fnook.md) take `cmd` and reach keys and context through it. `cmd.dispose()` removes every registration and its key bindings.
 
 <deck-demo id="x3ui-commands" src="/demos/commands.js"></deck-demo>
 
 ## Register
 
 ```js
-const off = ui.commands.register({
-  name: 'player.toggle',                 // identity, and the ui.keys binding id
+const off = cmd.register({
+  name: 'player.toggle',                 // identity, and the keys driver binding id
   kind: 'toggle',                        // 'do' (default) | 'toggle' | 'choice' | 'range'
   label: ({t}) => t('Play'),             // a value, or a function re-read on every paint
   icon: () => (playing ? 'pause' : 'play'), description, group, aliases: ['resume'],
-  keys: ['Space', 'k'],                  // default keys; users can remap them in ui.keys
+  keys: ['Space', 'k'],                  // default keys; users can remap them in the keys driver
   when: 'player.visible',                // context terms, or (ctx) => boolean
   disabled: () => !book,                 // boolean or function; truthy text is the reason
   unavailable: 'Start a book first',     // reason shown while unavailable
@@ -29,13 +51,13 @@ const off = ui.commands.register({
 off();                                   // or off.update({label: 'New'}) to change it in place
 ```
 
-`label`, `icon`, `group`, `description`, `disabled`, `unavailable`, `value`, `options`, `min` and `max` may be functions. Each receives `{t, context}`: `t` translates in the `x3ui.commands` scope for the document's locale, and `context` is the live [context](./?c=%2Fcontext.md).
+`label`, `icon`, `group`, `description`, `disabled`, `unavailable`, `value`, `options`, `min` and `max` may be functions. Each receives `{t, context}`: `t` translates in the `x3ui.commands` scope for the document's locale, and `context` is the [context](./?c=%2Fcontext.md) driver (or `null`).
 
 `register([def, def, …])` registers several and returns one function that removes them all (it has no `update()`).
 
 ### Tell the registry when your state changes
 
-Commands read your own state (`value: () => playing`, `disabled: () => !book`), which the registry cannot see change. After changing it, call **`ui.commands.changed()`**. Every bound button, toolbar entry, palette row and nook strip then repaints. Changes to `ui.context`, `ui.keys` and i18n trigger this for you.
+Commands read your own state (`value: () => playing`, `disabled: () => !book`), which the registry cannot see change. After changing it, call **`cmd.changed()`**. Every bound button, toolbar entry, palette row and nook strip then repaints. Changes to the context, the keys and i18n trigger this for you.
 
 ### Other options
 
@@ -44,23 +66,24 @@ Commands read your own state (`value: () => playing`, `disabled: () => !book`), 
 - `group` defaults to `General`. `quick` orders the nook strip; `priority` orders within the group and breaks key ties; `listed: false` keeps it out of lists.
 - `allowInEditable`, `repeat` and `overrideControls` pass to the [key binding](./?c=%2Fkeys.md); `inLayer` keeps it available under a modal.
 
-`register(def, {layer})` ties a command to a dialog: it stays available while that dialog is the top modal.
+`register(def, {layer})` ties a command to a dialog: it is available while that dialog is open and the top modal, and suspended while the dialog is closed ("its dialog is closed"), so the palette, search and keys skip it.
 
 ## Availability
 
 A command is available when all of these hold:
 
 1. No modal it does not belong to is on top (unless it has `inLayer`, or its `layer` is that modal).
-2. It is not `disabled`.
-3. Its `when` matches.
+2. If it has a `layer`, that layer is open.
+3. It is not `disabled`.
+4. Its `when` matches (always, without a context driver).
 
-Otherwise it reports the first failed reason: "not while a dialog is open", the `disabled` text, or `unavailable` (default: "needs: " and the missing context labels). A truthy `unavailable` wins over `disabled` text.
+Otherwise it reports the first failed reason: "not while a dialog is open", "its dialog is closed", the `disabled` text, or `unavailable` (default: "needs: " and the missing context labels). A truthy `unavailable` wins over `disabled` text.
 
 A palette, search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a surface does not block commands: they stay available to pick from it. Only their keys pause, except `allowInEditable` ones such as `palette.open`.
 
 ## Invoke and read
 
-`ui.commands.invoke(name, payload, {source})` runs a command and resolves `{ok, value, result}` or `{ok: false, why}`.
+`cmd.invoke(name, payload, {source})` runs a command and resolves `{ok, value, result}` or `{ok: false, why}`.
 
 - A toggle with no payload flips.
 - A range payload is clamped to `min`/`max`.
@@ -70,7 +93,7 @@ A palette, search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a sur
 | Call | Returns |
 |---|---|
 | `get(name)` | resolved, translated state: `label`, `enabled`, `unavailable`, `checked`, `value`, `keys`, `display`, `whenLabels`, … |
-| `list()` | every registered command |
+| `list()` | every registered command, except suspended ones (`list({all: true})` includes them) |
 | `has(name)` | whether it is registered |
 | `depth(name)` | how many registrations are stacked |
 | `asSource()` | the registry as search documents, for a palette |
@@ -91,7 +114,7 @@ Declare a command in HTML:
 </x3ui-command>
 ```
 
-The command is registered while the element is in the DOM. The element renders nothing, so `hidden` on it means what your app wants.
+The command is registered with the commands driver of the element's document while the element is in the DOM; without one installed it registers nothing. The element renders nothing, so `hidden` on it means what your app wants.
 
 Attributes: `name` (or `id`), `label`, `description`, `icon`, `group`, `aliases`, `when`, `quick`, `kind` (`do`, `toggle`, `choice`), `checked` or `value` for state, `unlisted` (registered, not listed), `disabled` (its text is the reason), and `keys`, comma separated (`Comma` is the comma key).
 
@@ -110,8 +133,8 @@ Native `commandfor` invokers are not supported.
 ## Buttons: `bind` and `bindAll`
 
 ```js
-ui.commands.bind(button, 'fmt.bold');          // any element, shadow roots included; returns unbind
-ui.commands.bindAll(document);                 // binds every [data-command]; call again for new markup
+cmd.bind(button, 'fmt.bold');          // any element, shadow roots included; returns unbind
+cmd.bindAll(document);                 // binds every [data-command]; call again for new markup
 ```
 
 A bound control runs the command on click. A `<button value>` passes its value, a range input passes its number, and a `role=switch` element also responds to Enter and Space. The control shows the command's state:
@@ -134,6 +157,6 @@ Binding a control again replaces its earlier binding.
 
 `change` and `registry` are batched per microtask. Calling `changed()` alone never fires `registry`.
 
-## Without install
+## Separate registries
 
-`install()` creates `ui.keys` and `ui.commands` and defines `<x3ui-command>`. To set them up yourself, `createCommands({keys, context, layers, i18n})` builds a registry and `defineCommand({commands, window})` defines the element against it.
+There is one commands driver per `ui`, so an iframe's document has its own. For tests, `createCommands({keys, context, layers, i18n})` builds an independent registry and `defineCommand({commands, window})` defines the element against it.

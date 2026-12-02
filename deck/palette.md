@@ -9,7 +9,7 @@ slug: palette
 
 The command palette lists the app's [commands](./?c=%2Fcommands.md) in a [quick pick](./?c=%2Fpick.md): press Mod+K, type, press Enter. Commands appear grouped as the app grouped them, with their icons and shortcuts.
 
-`install(ui, options)` returns the palette, registers the `palette.open` command and defines the `<x3ui-command-palette>` element.
+`install(ui, {commands})` returns the palette over a [commands](./?c=%2Fcommands.md) driver, registers the `palette.open` command and defines the `<x3ui-command-palette>` element.
 
 <deck-demo id="x3ui-palette" src="/demos/palette.js"></deck-demo>
 
@@ -18,7 +18,7 @@ import {install} from '@3sln/ui';
 import * as commandPalette from '@3sln/ui/palette';
 
 const ui = install(document, {app: 'docs'});
-const palette = commandPalette.install(ui);
+const palette = commandPalette.install(ui, {commands: cmd});   // the commands driver
 palette.open();              // or press Mod+K / Mod+Shift+P
 ```
 
@@ -31,11 +31,11 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 
 | | |
 |---|---|
-| `install(ui, {keys, showUnavailable, presentation, placeholder, recents})` | The palette for `ui`: `open(text?)`, `close()`, `pick` (created on first open), `css` (empty: the pick styles itself), `dispose()` |
-| `palette.open` | Command (`listed: false`, `allowInEditable`) bound to **Mod+K** and **Mod+Shift+P**. Remap with `ui.keys.remap('palette.open', [...])` (see [keys](./?c=%2Fkeys.md)) |
-| `<x3ui-command-palette>` | Hidden element. Attributes `keys`, `show-unavailable`, `presentation`, `placeholder`; methods `.open()`, `.close()`; property `.palette` |
-| `createPalette(ui, {keys, showUnavailable, presentation, placeholder, recents})` | Another palette. `keys: false` registers no command |
-| `commandsSource(ui, {showUnavailable, label, order})` | A pick source of commands, for a search that includes them |
+| `install(ui, {commands, shortcuts, showUnavailable, presentation, placeholder, recents})` | The palette for `ui` over the [commands](./?c=%2Fcommands.md) driver `commands` (required). `shortcuts` are the keys of `palette.open` (`false`: no command). Returns `open(text?)`, `close()`, `pick` (created on first open), `css` (empty: the pick styles itself), `dispose()` |
+| `palette.open` | Command (`listed: false`, `allowInEditable`) bound to **Mod+K** and **Mod+Shift+P**. Remap with the keys driver's `remap('palette.open', [...])` (see [keys](./?c=%2Fkeys.md)) |
+| `<x3ui-command-palette>` | Hidden element, over the palette driver's commands. Attributes `keys` (its shortcuts), `show-unavailable`, `presentation`, `placeholder`; methods `.open()`, `.close()`; property `.palette` |
+| `createPalette(ui, {commands, shortcuts, showUnavailable, presentation, placeholder, recents})` | Another palette. `shortcuts: false` registers no command |
+| `commandsSource(ui, commands, {showUnavailable, label, order})` | A pick source of commands, for a search that includes them |
 
 ## What it shows
 
@@ -56,9 +56,9 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 | `range` | Asks in the same field: `±step`, `±bigStep`, or type a number |
 | unavailable (shown dimmed) | Nothing; the palette stays open |
 
-Every run goes through `ui.commands.invoke(name, value, {source: 'palette'})`, like a button or a key. Commands that closed the palette appear first next time, under "Recent" ([pick recents](./?c=%2Fpick.md) stored as `palette`).
+Every run goes through the commands driver's `invoke(name, value, {source: 'palette'})`, like a button or a key. Commands that closed the palette appear first next time, under "Recent" ([pick recents](./?c=%2Fpick.md) stored as `palette`).
 
-The palette keeps the [context](./?c=%2Fcontext.md) it was opened from: a command that needs `table.focused` is still listed when the palette was opened from a table. The list updates when commands are added or removed or when their availability changes.
+The palette freezes the [context](./?c=%2Fcontext.md) of its commands driver while open, so it keeps the context it was opened from: a command that needs `table.focused` is still listed when the palette was opened from a table. The list updates when commands are added or removed or when their availability changes.
 
 ## Shortcuts
 

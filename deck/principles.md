@@ -45,6 +45,6 @@ slug: principles
 | Actions that cannot be taken yet | Render them when they can be (ratings appear after the answer is revealed) |
 | A disabled "coming soon" control | Nothing, until the feature exists |
 | Hand-written outside-click, Escape and arrow handling | `popover="auto"` for light dismiss and Escape, `x3ui-menu` for arrow keys |
-| A keydown switch per app | `ui.keys` bindings, which handle editable targets, IME and key repeat |
+| A keydown switch per app | [Keys](./?c=%2Fkeys.md) driver bindings, which handle editable targets, IME and key repeat |
 
 See also: [Mobile vs desktop](./?c=%2Fmobile-desktop.md) for how each level adapts, [Visual design](./?c=%2Fvisual-design.md) for layout within a view.

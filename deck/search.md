@@ -16,7 +16,7 @@ import {install} from '@3sln/ui';
 import * as appSearch from '@3sln/ui/search';
 
 const ui = install(document);
-const search = appSearch.install(ui);   // also defines <x3ui-search>
+const search = appSearch.install(ui, {commands: cmd});   // cmd: the commands driver; also defines <x3ui-search>
 search.provide({id: 'catalogue', label: 'Books', search: (text, {signal}) => api.discover(text, {signal})});
 ```
 
@@ -24,7 +24,7 @@ search.provide({id: 'catalogue', label: 'Books', search: (text, {signal}) => api
 <x3ui-search commands keys="Mod+K" placeholder="Search"></x3ui-search>
 ```
 
-`install(ui, {engine})` returns the search driver: `provide`, `configure`, `sources()`, `refresh`, `open`, `pick`, `engine`, `css` (empty) and `dispose()`. The examples below call it `search`.
+`install(ui, {commands, engine})` returns the search driver: `provide`, `configure`, `sources()`, `refresh`, `open`, `pick`, `engine`, `commands`, `css` (empty) and `dispose()`. `commands` is the [commands](./?c=%2Fcommands.md) driver; without it the search shows no commands and `<x3ui-search keys>` registers no shortcut. The examples below call it `search`.
 
 ## Sources
 
@@ -69,7 +69,7 @@ search.configure({engine: hybrid([lexical(), semantic({embed})])});
 
 ## Commands and the top hit
 
-With `commands` (an attribute, or an option to `search.pick`), the [commands](./?c=%2Fcommands.md) registry becomes a section, and:
+With `commands` (an attribute, or an option to `search.pick`), the commands driver's registry becomes a section, and:
 
 - A top hit shows one available command, decided with the first paint so it never appears late.
 - Typing `>` narrows to commands; `>` alone suggests some.

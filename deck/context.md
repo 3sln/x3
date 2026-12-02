@@ -1,21 +1,36 @@
 ---
 title: Context
-summary: "ui.context holds named flags about what the user is doing, which keys and commands test with when-clauses."
-tags: [core, context, keys]
+summary: "The context driver holds named flags about what the user is doing, which keys and commands test with when-clauses."
+tags: [context, keys, drivers]
 slug: context
 ---
 
 # Context
 
-`ui.context` holds named flags about what the user is doing, so one key can mean different things in different places. Flag names look like `table.focused` or `player.visible`. [Keys](./?c=%2Fkeys.md) and [commands](./?c=%2Fcommands.md) test them with a `when` clause, and when several bindings apply, the most specific one wins.
+The context driver holds named flags about what the user is doing, so one key can mean different things in different places. Flag names look like `table.focused` or `player.visible`. [Keys](./?c=%2Fkeys.md) and [commands](./?c=%2Fcommands.md) test them with a `when` clause, and when several bindings apply, the most specific one wins.
+
+It is opt-in: install it once per document and hand it to the drivers that read `when`.
+
+```js
+import {install} from '@3sln/ui';
+import * as context from '@3sln/ui/context';
+import * as keys from '@3sln/ui/keys';
+import * as commands from '@3sln/ui/commands';
+const ui = install(document);
+const ctx = context.install(ui);                  // takes no options
+const kb  = keys.install(ui, {context: ctx});
+const cmd = commands.install(ui, {keys: kb, context: ctx});
+```
+
+`context.install(ui)` returns the same driver every time for that `ui`. `ctx.dispose()` stops its focus listeners and visibility observers.
 
 <deck-demo id="x3ui-context" src="/demos/context.js"></deck-demo>
 
 ```js
-ui.context.define('table.editing', {label: 'Editing a cell', not: 'Not editing'}); // chip text
-const off = ui.context.track(tableEl, 'table', {labels: {focused: 'Table is focused'}}); // table.focused
-ui.context.track(playerEl, 'player', {focus: false, visible: true});                    // player.visible
-ui.context.set('table.editing', true);
+ctx.define('table.editing', {label: 'Editing a cell', not: 'Not editing'}); // chip text
+const off = ctx.track(tableEl, 'table', {labels: {focused: 'Table is focused'}}); // table.focused
+ctx.track(playerEl, 'player', {focus: false, visible: true});                    // player.visible
+ctx.set('table.editing', true);
 off(); // stop tracking
 ```
 
@@ -32,7 +47,7 @@ Several elements can share a name. The flag is on while any of them is focused o
 With dodo, track for the element's DOM lifetime:
 
 ```js
-$attach: el => (el._off = ui.context.track(el, 'table')),
+$attach: el => (el._off = ctx.track(el, 'table')),
 $detach: el => el._off(),
 ```
 
@@ -64,11 +79,11 @@ A `when` weighs the sum of its terms; no `when` weighs 0.
 | Answer hidden, player visible | `study.reveal` `!card.revealed` (2), `audio.toggle` (1) | Show answer |
 | Answer shown, player visible | `audio.toggle` (1) | Play pronunciation |
 
-Equal weights are broken by the consumer: `ui.keys` uses `priority`, then the newest binding.
+Equal weights are broken by the consumer: the keys driver uses `priority`, then the newest binding.
 
 ## Freezing focus for command surfaces
 
-A palette, search box or menu takes focus, which would change the context its command runs in. Call `ui.context.freeze()` when the surface opens and call the function it returns when it closes. While frozen, focus flags keep their values; on release they re-read the real focus. Freezes nest. Focus inside any element with `data-x3-surface` has the same effect. Manual and visibility flags keep updating while frozen, so a command that sets a flag takes effect at once.
+A palette, search box or menu takes focus, which would change the context its command runs in. Call `ctx.freeze()` when the surface opens and call the function it returns when it closes. While frozen, focus flags keep their values; on release they re-read the real focus. Freezes nest. Focus inside any element with `data-x3-surface` has the same effect. Manual and visibility flags keep updating while frozen, so a command that sets a flag takes effect at once. The palette, search and the nook menu freeze the context of the commands driver they were given.
 
 ## API
 
@@ -78,7 +93,7 @@ A palette, search box or menu takes focus, which would change the context its co
 | `track(el, name, {focus, visible, threshold, labels})` | starts tracking; returns a stop function. Defaults: `focus: true`, `visible: false`, `threshold: 0.25`. `labels: {focused, visible}` sets chip text |
 | `set(id, bool = true)` | sets a manual flag |
 | `has(id)` | whether one flag is on |
-| `matches(when, ctx?)` | whether a `when` holds now; a function receives `ctx` (default `ui.context`) |
+| `matches(when, ctx?)` | whether a `when` holds now; a function receives `ctx` (default: this driver) |
 | `specificity(when)` | the weight |
 | `compare(a, b)` | comparator for two `when`s, most specific first |
 | `terms(when)` | the parsed terms |
@@ -86,18 +101,19 @@ A palette, search box or menu takes focus, which would change the context its co
 | `label(term)` | chip text for `'x'` or `'!x'` (`not` if defined, else `Not: <label>`) |
 | `unknown(when)` | ids that nothing defines, sets or tracks, likely typos |
 | `active()` | `[{id, label}]` for every flag that is on |
-| `subscribe(fn)` | calls `fn(ui.context)` once per burst of changes; returns an unsubscribe. A `change` event also fires |
+| `subscribe(fn)` | calls `fn(ctx)` once per burst of changes; returns an unsubscribe. A `change` event also fires |
 | `version` | a counter that changes with every flag change |
 | `frozen`, `freeze()` | see above |
 | `target(name)` | the tracked element holding focus for `name`, or `null` |
+| `dispose()` | stops focus listeners and visibility observers |
 
-To rank your own bindings the way `ui.keys` does:
+To rank your own bindings the way the keys driver does:
 
 ```js
-const live = bindings.filter(b => ui.context.matches(b.when));
-live.sort((a, b) => ui.context.compare(a.when, b.when) || b.priority - a.priority || b.order - a.order);
+const live = bindings.filter(b => ctx.matches(b.when));
+live.sort((a, b) => ctx.compare(a.when, b.when) || b.priority - a.priority || b.order - a.order);
 ```
 
 Re-rank when `subscribe` fires.
 
-`ui.context` is one per window. `createContext({window})` makes an independent one, for tests or iframes.
+There is one context driver per `ui`, so an iframe's document has its own. `createContext({window})` makes an independent one, for tests.

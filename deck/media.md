@@ -9,14 +9,14 @@ slug: media
 
 `@3sln/ui/media` connects any player (an `<audio>` element, an audiobook player, a custom engine) to commands, the OS media controls and a scrubber.
 
-`install(ui)` defines the scrubber and returns the media driver: `commands(transport, options)` and `session(transport, options)` (the two functions below, bound to `ui`), `css.scrubber` (the scrubber's stylesheet, which it adopts itself) and `dispose()`.
+`install(ui, {commands})` takes the [commands](./?c=%2Fcommands.md) driver, defines the scrubber and returns the media driver: `commands(transport, options)` and `session(transport, options)` (the two functions below, bound to `ui` and that commands driver), `css.scrubber` (the scrubber's stylesheet, which it adopts itself) and `dispose()`.
 
 ```js
 import {install} from '@3sln/ui';
 import * as media from '@3sln/ui/media';
 
 const ui = install(document);
-const player = media.install(ui);
+const player = media.install(ui, {commands: cmd});
 const transport = media.fromMediaElement(audio);
 const offs = [player.commands(transport, {quick: {toggle: 99, seek: 85}}), player.session(transport)];
 ```
@@ -43,9 +43,9 @@ A transport is **loaded** once it has a `title` or a known `duration`. Until the
 
 For a media element, use `fromMediaElement(audioOrVideo, {title})` (the title defaults to the element's `title` attribute). Add anything the element can't know with `Object.assign(fromMediaElement(el), {next, prev})`. Call `transport.dispose()` to detach its listeners.
 
-## `mediaCommands(ui, transport, options) -> dispose`
+## `mediaCommands(ui, transport, {commands, ...options}) -> dispose`
 
-Registers the player verbs in `ui.commands`, so buttons (`bind()` or `data-command`), the palette, the [nook](./?c=%2Fnook.md) and the keyboard share one state and one set of keys. It doesn't touch the OS media session.
+Registers the player verbs with the commands driver passed as `commands`, so buttons (`bind()` or `data-command`), the palette, the [nook](./?c=%2Fnook.md) and the keyboard share one state and one set of keys. It doesn't touch the OS media session.
 
 | Command | Kind | Default keys |
 |---|---|---|
@@ -80,7 +80,7 @@ Connects the transport to the OS media controls (lock screen, headset buttons, n
 
 ## `<x3ui-media-scrubber>`
 
-A slider over any range command. `command` defaults to `player.seek`.
+A slider over any range command of the commands driver the media driver was installed with. `command` defaults to `player.seek`.
 
 ```html
 <x3ui-media-scrubber command="player.seek"></x3ui-media-scrubber>

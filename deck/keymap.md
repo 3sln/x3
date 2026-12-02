@@ -7,18 +7,21 @@ slug: keymap
 
 # Keymap
 
-`@3sln/ui/keymap` lets users see, change and keep the shortcuts registered with [`ui.keys`](./?c=%2Fkeys.md). Holding a modifier or starting a sequence shows what can follow; the editor lets users record new shortcuts; remaps are saved to `localStorage`.
+`@3sln/ui/keymap` lets users see, change and keep the shortcuts registered with the [keys driver](./?c=%2Fkeys.md). Holding a modifier or starting a sequence shows what can follow; the editor lets users record new shortcuts; remaps are saved to `localStorage`.
 
-`install(ui, options)` returns the keymap driver and defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document. Nothing listens to the page until a hints element is added (or `start()` is called).
+`install(ui, {keys})` takes the keys driver, returns the keymap driver and defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document. Nothing listens to the page until a hints element is added (or `start()` is called).
 
 <deck-demo id="x3ui-keymap" src="/demos/keymap.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/ui';
+import * as context from '@3sln/ui/context';
+import * as keys from '@3sln/ui/keys';
 import * as km from '@3sln/ui/keymap';
 
 const ui = install(document, {app: 'studio'});
-const keymap = km.install(ui);
+const kb = keys.install(ui, {context: context.install(ui)});
+const keymap = km.install(ui, {keys: kb});
 keymap.load();                  // apply this user's remaps for the app "studio"
 document.body.append(document.createElement('x3ui-key-hints'));   // hold Alt, press g...
 settings.append(document.createElement('x3ui-keymap-editor'));    // a list the user can change
@@ -26,7 +29,7 @@ settings.append(document.createElement('x3ui-keymap-editor'));    // a list the 
 
 ## The keymap driver
 
-`install(ui, {storage, tabDigits})`: `storage` replaces `localStorage` (`null` keeps remaps for this session only); `tabDigits` says whether the browser takes Alt+digit (default: Linux and ChromeOS).
+`install(ui, {keys, storage, tabDigits})`: `keys` is the keys driver it works on (required, and `keymap.keys`); `storage` replaces `localStorage` (`null` keeps remaps for this session only); `tabDigits` says whether the browser takes Alt+digit (default: Linux and ChromeOS).
 
 | Call | What it does |
 |---|---|
@@ -34,7 +37,7 @@ settings.append(document.createElement('x3ui-keymap-editor'));    // a list the 
 | `remap(id, keys)` | Sets a command's keys (string or array; `[]` unassigns) and saves. `null` restores the default |
 | `reset(id?)` | Restores defaults for one command, or all |
 | `overrides()` | A copy of the saved remaps, `{id: [combos]}` |
-| `validate(id, keys)` | `ui.keys.validate` plus the editor's refusals (below) |
+| `validate(id, keys)` | the keys driver's `validate` plus the editor's refusals (below) |
 | `reserve(chord, reason)` | Makes the editor refuse a chord, showing your reason. Returns an undo function |
 | `configure({holdHints, holdMod, holdDelay, seqDelay, holdUnderModal})` | Settings (below). Returns the current values |
 | `start()` | Starts hold and sequence hints without an element. Counted; returns a stop function |
@@ -78,7 +81,7 @@ Keydowns are never blocked. When a hint was shown, the keyup that ends it is blo
 
 ## Sequence hints
 
-After the first key of a sequence such as `g h`, the overlay lists what can follow after 300 ms (`seqDelay`), so typing `g h` quickly doesn't flash it. It hides when the sequence completes or is cancelled (Escape, a click, focus moving, window blur, `ui.keys.cancel()`). A dead end is shown briefly. To wait indefinitely for the next key, set `ui.keys.configure({sequenceTimeout: Infinity})`.
+After the first key of a sequence such as `g h`, the overlay lists what can follow after 300 ms (`seqDelay`), so typing `g h` quickly doesn't flash it. It hides when the sequence completes or is cancelled (Escape, a click, focus moving, window blur, `kb.cancel()`). A dead end is shown briefly. To wait indefinitely for the next key, set `kb.configure({sequenceTimeout: Infinity})`.
 
 ## `<x3ui-key-hints>`
 
@@ -88,7 +91,7 @@ It sits at the bottom inline-end corner of the visible viewport, so it stays in 
 
 ## `<x3ui-keymap-editor>`
 
-Lists every binding from `ui.keys.list()`, grouped, with its keys and **context chips**. Chips of a currently live binding are highlighted and update as context changes, without moving focus. A filter box matches label, group and chip text. Set `editor.filter = entry => boolean` to hide bindings (for example the nook's quick slots).
+Lists every binding from the keys driver's `list()`, grouped, with its keys and **context chips**. Chips of a currently live binding are highlighted and update as context changes, without moving focus. A filter box matches label, group and chip text. Set `editor.filter = entry => boolean` to hide bindings (for example the nook's quick slots).
 
 ### Recording
 
@@ -127,4 +130,4 @@ Focus returns to the row's Record button after every outcome.
 
 ## Text
 
-Text is in the `x3ui.keymap` [i18n](./?c=%2Fi18n.md) scope (English and Spanish ship), including key names (Ctrl, Alt, Shift, Space, "then"). `ui.keys.format` uses the document's language, so tooltips, menus and hints say "Mayús" in Spanish; the elements use their own locale.
+Text is in the `x3ui.keymap` [i18n](./?c=%2Fi18n.md) scope (English and Spanish ship), including key names (Ctrl, Alt, Shift, Space, "then"). Shortcut text uses the document's language, so tooltips, menus and hints say "Mayús" in Spanish; the elements use their own locale.

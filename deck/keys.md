@@ -1,20 +1,39 @@
 ---
 title: Keys
-summary: "ui.keys binds keyboard shortcuts and sequences, picks the right binding for the current context, and formats keys for display on every platform and layout."
-tags: [core, keys]
+summary: "The keys driver binds keyboard shortcuts and sequences, picks the right binding for the current context, and formats keys for display on every platform and layout."
+tags: [keys, drivers]
 slug: keys
 ---
 
 # Keys
 
-`ui.keys` is the keyboard shortcut registry. Bind an action to a chord like `Mod+K`, a key like `?`, or a sequence like `g h`. The registry decides which binding fires, and ignores keys that belong to a text field, an IME, a focused button or an open dialog. The same bindings feed tooltips (`aria-keyshortcuts`), help sheets and key-hint overlays.
+The keys driver is the keyboard shortcut registry. Bind an action to a chord like `Mod+K`, a key like `?`, or a sequence like `g h`. The registry decides which binding fires, and ignores keys that belong to a text field, an IME, a focused button or an open dialog. The same bindings feed tooltips (`aria-keyshortcuts`), help sheets and key-hint overlays.
 
 For actions that also appear in menus, toolbars or a palette, register a [command](./?c=%2Fcommands.md) with `keys` instead; it binds them here for you.
+
+It is opt-in: install it once per document.
+
+```js
+import * as context from '@3sln/ui/context';
+import * as keys from '@3sln/ui/keys';
+const ctx = context.install(ui);
+const kb = keys.install(ui, {context: ctx});
+```
+
+| Option | Gives |
+|---|---|
+| `context` | the [context](./?c=%2Fcontext.md) driver `when` reads. Without it `when` is ignored and every binding is live (a development build warns when a binding has a `when`) |
+| `platform` | a boolean (is Mac) or a platform string; default `navigator.platform` |
+| `layout` | any `{get(code)}`, standing in for `navigator.keyboard.getLayoutMap()` |
+
+`keys.install(ui)` returns the same driver for that `ui` on every call (a development build warns when the options differ). Open [layers](./?c=%2Fplace-layers.md) of that `ui` pause its bindings. `kb.context` is the context it reads, or `null`.
+
+Core needs no keys driver to show shortcuts: tooltips format `aria-keyshortcuts`, and [menu](./?c=%2Fmenu.md) items format their `keys`, for the platform and locale.
 
 <deck-demo id="x3ui-keys" src="/demos/keys.js"></deck-demo>
 
 ```js
-const off = ui.keys.bind({
+const off = kb.bind({
   id: 'player.toggle', label: 'Play / pause', group: 'Playback',
   keys: ['Space', 'k'],           // chords 'Mod+K', 'Alt+Shift+S'; sequences 'g h'
   target: playButton,             // sets aria-keyshortcuts on it
@@ -67,7 +86,7 @@ Pressing `g` in `g h` waits for the next key. While it waits, `pending` events c
 Word forms (Ctrl, Alt, Shift, Win, Space, Esc, Tab, then, …) are translated in the [i18n](./?c=%2Fi18n.md) scope `x3ui.keymap` in the document's language, everywhere keys are shown (`Mayús+Espacio` in Spanish). Mac glyphs are never translated. For an element in another locale, pass its translator:
 
 ```js
-ui.keys.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
+kb.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
 ```
 
 ## Validation and other calls
@@ -75,7 +94,7 @@ ui.keys.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
 | Call | What it does |
 |---|---|
 | `validate(id, keys, {when})` | `{ok, problems}`. Reasons: `invalid`; `reserved`, with a `note` on what the browser or OS does ("closes the tab"); `duplicate` and `context` (reported but allowed); `prefix`, such as `g` against `g h`, refused unless the two `when`s can never both be live. `bind()` warns on all but `duplicate` and `context` |
-| `loadReserved()` | resolves once the browser/OS reserved-key table is loaded. The development build includes it; the default build loads it on demand, so `await ui.keys.loadReserved()` before `validate()` or `reserved` problems are never reported |
+| `loadReserved()` | resolves once the browser/OS reserved-key table is loaded. The development build includes it; the default build loads it on demand, so `await kb.loadReserved()` before `validate()` or `reserved` problems are never reported |
 | `configure({sequenceTimeout, layers, reserved})` | settings; `reserved` adds `{combo: reason}` entries |
 | `candidates({mods, prefix, inField})` | the winning binding per key that could follow the held modifiers or sequence prefix, for hold-to-reveal and sequence hints |
 | `keysOf(id)` | the binding's effective keys (remaps applied), ignoring `when` |
@@ -84,6 +103,7 @@ ui.keys.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
 | `cancel()`, `pending` | end a waiting sequence; whether one is waiting |
 | `formatAria(value)` | an `aria-keyshortcuts` value as display text (`Control+K` is `⌃K` on Mac) |
 | `handle(event)` | the keydown handler, for another document or event source |
+| `context` | the context driver `when` reads, or `null` |
 | `dispose()` | remove all listeners and bindings |
 | events | `pending`, `run` (`{id}`), `change`, `live` |
 
@@ -98,13 +118,12 @@ A binding is skipped when:
 - an unmodified Space or Enter lands on a button, link, tab, menu item or similar, or an unmodified arrow lands on a slider, radio, tab, option, listbox or similar (unless `overrideControls`);
 - a blocking layer is open (unless `inLayer`). A modal dialog, a non-passive popover or a menu pauses app keys; a passive hint does not.
 
-`ui.keys` learns about layers from [`ui.layers`](./?c=%2Fplace-layers.md). For your own registry, pass a layers instance (its `blocking` is read) or a `() => boolean` as `createKeys({layers})` or `configure({layers})`.
+The driver reads `ui.layers` (see [layers](./?c=%2Fplace-layers.md)). For your own registry, pass a layers instance (its `blocking` is read) or a `() => boolean` as `createKeys({layers})` or `configure({layers})`.
 
 Bindings run in the bubble phase, so calling `preventDefault()` in an earlier handler stops them.
 
 ## Separate registries and testing
 
-`ui.keys` is one per window. `createKeys({window, platform, context, layers, layout})` makes an independent one, for tests or iframes.
+There is one keys driver per `ui`, so an iframe's document has its own. `createKeys({window, platform, context, layers, layout})` makes an independent registry, for tests.
 
-- `platform` is a boolean (is Mac) or a platform string. It defaults to `navigator.platform`, read when first needed. To test both platforms, pass `platform` or set `navigator.platform` before creating the registry, and assert `keys.isMac`.
-- `layout` is any `{get(code)}`, standing in for `navigator.keyboard.getLayoutMap()`.
+To test both platforms, pass `platform` or set `navigator.platform` before creating the registry, and assert `isMac`. The platform is read when first needed.

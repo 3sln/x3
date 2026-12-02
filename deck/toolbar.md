@@ -7,7 +7,7 @@ slug: toolbar
 
 # Toolbar
 
-A toolbar is a row of actions that never wraps or overflows. When space runs out, the lowest-priority buttons fold into a **More** menu. `install(ui)` from `@3sln/ui/toolbar` defines `<x3ui-toolbar>` and returns its driver (`css.toolbar`, the bar's stylesheet, which it adopts itself; `dispose()`).
+A toolbar is a row of actions that never wraps or overflows. When space runs out, the lowest-priority buttons fold into a **More** menu. `install(ui, {commands})` from `@3sln/ui/toolbar` defines `<x3ui-toolbar>` and returns its driver (`commands`, the [commands](./?c=%2Fcommands.md) driver its `data-command` buttons bind to; `css.toolbar`, the bar's stylesheet, which it adopts itself; `dispose()`).
 
 <deck-demo id="x3ui-toolbar" src="/demos/toolbar.js"></deck-demo>
 
@@ -26,8 +26,8 @@ import {install} from '@3sln/ui';
 import * as toolbar from '@3sln/ui/toolbar';
 
 const ui = install(document);
-toolbar.install(ui);
-ui.commands.register({name: 'doc.bold', label: 'Bold', kind: 'toggle', value: () => bold, run: v => { bold = v; }});
+toolbar.install(ui, {commands: cmd});   // cmd: the commands driver
+cmd.register({name: 'doc.bold', label: 'Bold', kind: 'toggle', value: () => bold, run: v => { bold = v; }});
 ```
 
 The toolbar has `role="toolbar"`; name it with `aria-label`. Its width must come from its container, not its content. It is a block-level flex box, so inside a flex parent give it `flex: 1; min-width: 0`.
@@ -55,9 +55,9 @@ Folded buttons appear as entries in an [`<x3ui-menu>`](./?c=%2Fmenu.md):
 
 With [commands](./?c=%2Fcommands.md), wire the command and nothing else:
 
-- The toolbar binds every button with `data-command="name"` (`ui.commands.bind`): its label (when the button has none), `aria-pressed`, and a disabled reason.
+- The toolbar binds every button with `data-command="name"` (`cmd.bind`, on the commands driver the toolbar was installed with): its label (when the button has none), `aria-pressed`, and a disabled reason.
 - The button and its menu entry update together when the command changes, from a key press, another surface or code. A disabled command shows disabled, with its reason, in both. Either one runs the command once.
-- Buttons you bind yourself (`ui.commands.bind(button, name)` or `bindAll`) work the same. Buttons without a command are mirrored too; their state is read when the menu opens.
+- Buttons you bind yourself (`cmd.bind(button, name)` or `bindAll`) work the same. Buttons without a command are mirrored too; their state is read when the menu opens.
 
 ## Keyboard and focus
 

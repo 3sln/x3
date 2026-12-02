@@ -105,15 +105,21 @@ Install the nook, wrap the app in `<x3ui-nook-frame>`, register [commands](./?c=
 
 ```js
 import {install} from '@3sln/ui';
+import * as context from '@3sln/ui/context';
+import * as keys from '@3sln/ui/keys';
+import * as commands from '@3sln/ui/commands';
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import * as km from '@3sln/ui/keymap';
 import * as appSearch from '@3sln/ui/search';
 
 const ui = install(document);
-const search = appSearch.install(ui);
-const n = nook.install(ui, {toast: toast.install(ui), keymap: km.install(ui), search});
-ui.commands.register([
+const ctx = context.install(ui);
+const kb = keys.install(ui, {context: ctx});
+const cmd = commands.install(ui, {keys: kb, context: ctx});
+const search = appSearch.install(ui, {commands: cmd});
+const n = nook.install(ui, {commands: cmd, toast: toast.install(ui), keymap: km.install(ui, {keys: kb}), search});
+cmd.register([
   {name: 'go.library', label: 'Library', icon: 'book', group: 'Go to', quick: 20, run: showLibrary},
   {name: 'player.toggle', label: () => (playing ? 'Pause' : 'Play'), icon: () => (playing ? 'pause' : 'play'), quick: 90, run: toggle},
 ]);
@@ -129,10 +135,11 @@ ui.commands.register([
 x3ui-nook-frame:state(floating) .tabbar { display: none }
 ```
 
-`nook.install(ui, options)` defines `<x3ui-nook-frame>` and `<x3ui-nook-dock>` and returns the nook driver. Each option is another composition's driver, and each is optional:
+`nook.install(ui, options)` defines `<x3ui-nook-frame>` and `<x3ui-nook-dock>` and returns the nook driver. Each option is another driver. `commands` is required: the nook shows and runs its commands, and uses its keys and context drivers (`cmd.keys`, `cmd.context`) for shortcuts and contexts. The rest are optional:
 
 | Option | What nook does with it | Without it |
 |---|---|---|
+| `commands` | Everything the nook shows and runs | Required |
 | `toast` | Messages beside the nook: why a slot is unavailable, Undo after a range committed from the strip | No message |
 | `keymap` | The hold strip, sequence hints beside the nook, the shortcuts editor, the user's saved remaps | Nook's keys still work; no hints or editor |
 | `search` | Find opens it | Find opens the palette, else the menu's field |
@@ -205,7 +212,7 @@ const off = n.scope('reader', [
 
 `n.scope(name, commands, {layer, takeover})` returns a disposer. Register when the view mounts and dispose when it goes. The frame's `scope(…)` is the same call.
 
-- **With `layer`**: while that modal is closed, the scope's items are left out of the strip and menu. While it is the top layer, the nook floats inside it with only the scope's items plus its own. Alt+digit, the focused-button strip and holding Alt all work there.
+- **With `layer`**: while that modal is closed, the scope's commands are unavailable everywhere (strip, menu, palette, keys). While it is the top layer, the nook floats inside it with only the scope's items plus its own. Alt+digit, the focused-button strip and holding Alt all work there.
 - **With `takeover: true`** (no layer): the scope's quick items become the whole strip while the scope exists. Use it for a mode such as recording or a study session, and dispose it when the mode ends, or its slots hold the strip indefinitely.
 
 ### Example: a media player
@@ -223,8 +230,8 @@ Before playback starts, the strip keeps its slots, dimmed with the reason "Nothi
 Register destinations as `go` commands with `g` sequences, contextual actions with `when`, and a search source for Find:
 
 ```js
-for (const [id, label, icon, key] of ROUTES) ui.commands.register({name: `go.${id}`, label, icon, group: 'Go to', keys: [`G ${key}`], href: `/${id}`, current: () => route === id});
-ui.commands.register({name: 'book.download', label: 'Download for offline', icon: 'download', when: 'book.selected', run: download});
+for (const [id, label, icon, key] of ROUTES) cmd.register({name: `go.${id}`, label, icon, group: 'Go to', keys: [`G ${key}`], href: `/${id}`, current: () => route === id});
+cmd.register({name: 'book.download', label: 'Download for offline', icon: 'download', when: 'book.selected', run: download});
 search.provide({id: 'books', label: 'Books', search: (q, o) => library.search(q, o)});
 ```
 

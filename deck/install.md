@@ -7,7 +7,7 @@ slug: install
 
 # Install and styling
 
-`@3sln/ui` ships no CSS files. Call `install(document)` once at startup. It styles the document, defines the custom elements, starts the shared services, and returns a **package** (`ui`) with the stylesheets and services your app uses.
+`@3sln/ui` ships no CSS files. Call `install(document)` once at startup. It styles the document, defines core's custom elements, starts core's services, and returns a **package** (`ui`) with the stylesheets and services your app uses.
 
 ```js
 import {install} from '@3sln/ui';
@@ -47,12 +47,11 @@ A record saved under a different version reads as nothing stored.
 | `` ui.sheet`...` `` | Tagged template that builds a stylesheet for this document |
 | `ui.app` | The app id |
 | `ui.motion` | Named keyframes, timing and playback ([Motion](./?c=%2Fmotion.md)) |
-| `ui.context`, `ui.gesture`, `ui.i18n` | Context flags and when-clauses ([Context](./?c=%2Fcontext.md)), pointer ownership ([Gesture](./?c=%2Fgesture.md)), translations ([i18n](./?c=%2Fi18n.md)) |
+| `ui.gesture`, `ui.i18n` | Pointer ownership ([Gesture](./?c=%2Fgesture.md)), translations ([i18n](./?c=%2Fi18n.md)) |
 | `ui.overlayInset(px)` | Reserve space under floating bottom chrome (`--x3-overlay-inset-bottom`) |
 | `ui.dispose()` | Stop this document's services and remove the adopted sheets (tests, teardown) |
 | `ui.icons` | Icon registry ([Icons](./?c=%2Ficons.md)) |
 | `ui.layers` | Open-overlay stack: `depth, top, all, modal, topModal, blocking, contains(node), isSurface(node), push(el, {modal, passive, container, surface}), remove(el), observe(shadowRoot)`, plus a `change` event ([Place and layers](./?c=%2Fplace-layers.md)) |
-| `ui.keys`, `ui.commands` | Key bindings ([Keys](./?c=%2Fkeys.md)); commands ([Commands](./?c=%2Fcommands.md)) |
 | `ui.place(el, anchorOrPoint, opts)` | Viewport-aware placement; returns `{side, x, y, maxInline, maxBlock, flipped}`, or `null` when the anchor is gone or hidden |
 | `ui.dialog(dialogEl, {presentation})` | Enhances a native `<dialog>`; `show()` resolves with its return value |
 | `ui.confirm(...)`, `ui.contextMenu(...)` | Helpers. `contextMenu` returns a disposer and supports delegation with `for: '.row'` |
@@ -73,20 +72,31 @@ The sheets:
 - Adopts `norm`, the default tokens, `base` and `anim` into the document.
 - Adds your fonts to `document.fonts`. Fonts work at document level only; browsers ignore `@font-face` inside shadow roots.
 - Writes `--x3-keyboard-inset` and `--x3-vv-height` as the viewport changes.
-- Starts icons, layers, context, motion, keys and (unless turned off) tooltips.
+- Starts icons, layers, motion and (unless turned off) tooltips. Tooltips show `aria-keyshortcuts` formatted for the platform without any keys driver.
 - Defines the custom elements from this window's `HTMLElement`, skipping names already defined.
 
 ### One instance per window
 
-`install(document)` is idempotent: calling it again for the same document returns the same package, and the first call's options apply. If an app and a library such as nook each load a copy of `@3sln/ui`, the second copy uses the first: one set of sheets, one key registry, one handler per keypress. Libraries should depend on `@3sln/ui` and call `install(document)`, not bundle their own copy.
+`install(document)` is idempotent: calling it again for the same document returns the same package, and the first call's options apply. If an app and a library each load a copy of `@3sln/ui`, the second copy uses the first: one set of sheets and one package per document. Libraries should depend on `@3sln/ui` and call `install(document)`, not bundle their own copy.
 
 ### Iframes
 
 A constructed sheet only works in the document that built it, and elements must extend that window's `HTMLElement`. Call `install(iframe.contentDocument)`; each document gets its own package.
 
-### Compositions
+### Drivers and compositions
 
-`install()` sets up core only. Each composition (`@3sln/ui/toast`, `@3sln/ui/nook`, …) has its own `install(ui, options)` that returns a driver with its API, its sheets in `css` and `dispose()`; nothing is added to `ui` ([Overview](./?c=%2Foverview.md)). A composition's install defines its own elements even with `elements: false`.
+`install()` sets up core only. Context, keys and commands are opt-in drivers; install them once, passing each the drivers it uses:
+
+```js
+import * as context from '@3sln/ui/context';
+import * as keys from '@3sln/ui/keys';
+import * as commands from '@3sln/ui/commands';
+const ctx = context.install(ui);
+const kb  = keys.install(ui, {context: ctx});
+const cmd = commands.install(ui, {keys: kb, context: ctx});
+```
+
+Each composition (`@3sln/ui/toast`, `@3sln/ui/nook`, …) has its own `install(ui, options)` the same way, and takes the drivers it builds on as options (`palette.install(ui, {commands: cmd})`). Every install returns a driver with its API, its sheets in `css` and `dispose()`; nothing is added to `ui` ([Overview](./?c=%2Foverview.md)). A driver's install defines its own elements even with `elements: false`.
 
 ## Cascade layers
 

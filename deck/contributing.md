@@ -98,4 +98,4 @@ Prefixes and naming are in [Conventions](./?c=%2Fconventions.md). Also:
 
 - Icon keys are semantic, never glyph names.
 - No product names in shared tokens (`--x3-overlay-inset-bottom`, not a nook token).
-- `ui.keys`, `ui.layers`, `ui.place`, `ui.motion`, `ui.icons` and the `--x3-*` tokens are stable API. Announce any rename or removal.
+- The context, keys and commands drivers, `ui.layers`, `ui.place`, `ui.motion`, `ui.icons` and the `--x3-*` tokens are stable API. Announce any rename or removal.
