@@ -308,12 +308,45 @@ concept-phase test repros over as real tests.
   named export; `claim` stays internal. **Why:** review C13. **Alternatives:**
   expose `claim` (leak-prone).
 
-- [ ] **P1.10 — Contexts.**
+- [x] **P1.10 — Contexts.**
   *Brief*: `ui.context.define/track/set`, focus (focusin + composedPath),
   visibility (one IntersectionObserver per element), manual; `when` tags with
   `!` and a function escape hatch; weights (D027); freeze for surfaces (D019).
   *Files*: `packages/ui/src/core/context*`, card, demo.
   *Done when*: shadow-safe focus tests; most-specific resolution table tests.
+  *Learnt* (commit: see branch): `core/context.js` exports `context`
+  (one per window), `createContext({window})`, `terms`, `WEIGHT`; also from
+  core `index.js`. Card `deck/context.md`, demo `deck/demos/context.js`;
+  9 Node/Bun tests and 8 DOM tests (Chromium + Firefox, open and closed
+  shadow roots).
+  - API for keys/commands (P1.11/P1.12): `matches(when, ctx?)`,
+    `specificity(when)`, `compare(a, b)` (most specific first; consumer adds
+    priority, then newest), `terms`, `chips(when)` (`{term,id,negated,label,
+    live}`), `label(term)`, `unknown(when)` (typo warnings), `active()`,
+    `subscribe(fn)` (one call per microtask burst; also a `change` event),
+    `version`, `target(name)`, `has`, `frozen`.
+  - Nothing touches the DOM until the first focus `track()` (document
+    listeners wire lazily), so the module imports and runs under Node for the
+    manual and evaluation paths.
+  - Fixed vs the concept: getters (`frozen`, `version`) are defined with
+    `defineProperties` (the `Object.assign` freeze bug, as in gesture);
+    disposing one tracked element no longer clears a shared name that another
+    element still holds; `target()` only reports elements that really hold focus.
+  - Freeze is not wired to layers yet (P1.7 not merged): `freeze()` returns a
+    release (counted), and focus inside `[data-x3-surface]` is ignored too.
+    P1.7/P1.12 should call `freeze()` from `layers.push(el, {surface:true})`
+    and release on `remove`, instead of context asking layers (keeps core
+    modules independent). Manual and visibility flags stay live while frozen.
+  - **Decision (D048):** surfaces freeze via `ui.context.freeze()` (counted
+    release function) plus a `data-x3-surface` attribute, not a layers lookup.
+    **Why:** context stays independent of layers and testable alone; counting
+    handles nested surfaces. **Alternatives:** context asks `layers.isSurface`
+    (circular dependency between core modules).
+  - **Decision (D049):** a flag's kind comes from `define(..., {kind})` or
+    the id suffix (`.focused` 4, `.visible` 1, else manual 2), even before
+    anything is tracked, so keys can rank bindings registered before the
+    element mounts. **Alternatives:** weigh only tracked ids (bindings would
+    re-rank when elements mount).
 
 - [ ] **P1.11 — Keys.**
   *Brief*: `ui.keys` with one identity rule (`identify`; AZERTY, QWERTZ,
@@ -678,6 +711,20 @@ One ground for both levels keeps `--x3-contrast` a colour interpolation.
 lowering the more floor. **Coordinator note**: cost is visible: light publisher
 grounds below ~L 0.92 (e.g. beige/sand) now snap. Worth revisiting (see Future
 work: shrink surface-3's offset under more contrast instead of moving grounds).
+- [ ] **Signed off** (@raystubbs)
+
+### D048 — Command surfaces freeze context via a counted `context.freeze()`
+**Decision**: surfaces call `ui.context.freeze()` (counted release) and carry
+`data-x3-surface`; focus inside a surface doesn't change context. (P1.10)
+**Why**: context stays independent of layers; counting handles nesting.
+**Alternatives**: context queries `layers.isSurface` (circular core dependency).
+- [ ] **Signed off** (@raystubbs)
+
+### D049 — A context flag's kind (weight) is known before it is tracked
+**Decision**: kind comes from `define(id, {kind})` or the id suffix
+(`.focused` 4, `.visible` 1, else manual 2). (P1.10)
+**Why**: bindings registered before their element mounts rank stably.
+**Alternatives**: weigh only tracked ids (rankings shift as elements mount).
 - [ ] **Signed off** (@raystubbs)
 
 ---
