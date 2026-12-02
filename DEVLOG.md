@@ -1367,6 +1367,8 @@ Not ours to fix here; file or note, never edit the sibling repo.
 
 ## Future work
 
+- Decided in the concept but not built (found by P1.15; listed in deck/open-decisions.md): `ui.color()` + `theme` change event for canvas code, `ui.prompt`/`ui.choose`, logical placement sides, `dir`/`lang` from a shadow host for context menu and `ui.confirm`. Build when a composition or app needs them.
+
 - D051: replace the `open` MutationObserver with capture-phase dialog `toggle` listeners where engines support them; keep the observer only as a fallback (check support in current Chromium, Firefox, Safari).
 
 - Revisit D047: keep more publisher grounds by shrinking surface-3's lightness offset (or capping surface depth) under `--x3-contrast: 1`, instead of snapping grounds below ~L 0.92.
