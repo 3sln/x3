@@ -2315,6 +2315,8 @@ Not ours to fix here; file or note, never edit the sibling repo.
 
 ## Future work
 
+- Final-review leftovers (B1): `mediaCommands` wraps `when` in a function so the dimmed reason is generic (split `loaded()` from the `when` terms); toolbar card lacks choice buttons / `menuitemradio`; toolbar demo's 34rem width slider on phones.
+
 - Nook (after P3.4): the single-key-shortcut switch (WCAG 2.1.4), quick-item pins and reordering, `--x3-overlay-inset-inline`, sideways option columns on landscape phones; verify the on-screen-keyboard hide and haptics on a real phone.
 
 - Toast a11y gaps (P2.1): restore focus after a toast action is clicked (it falls to body) and add a keyboard shortcut to reach the toast region (e.g. F6/landmark or a command).
