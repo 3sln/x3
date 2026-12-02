@@ -6,7 +6,7 @@
   "description": "Design system, styling runtime and custom elements for 3sln apps.",
   "license": "MIT",
   "author": "Ray Stubbs",
-  "sideEffects": ["./src/core/overlays.js", "./src/compositions/media/index.js", "./src/compositions/toast/index.js", "./src/compositions/pick/index.js", "./src/icons/material/index.js", "./src/icons/lucide/all.js"],
+  "sideEffects": ["./src/core/overlays.js", "./src/compositions/media/index.js", "./src/compositions/toast/index.js", "./src/compositions/pick/index.js", "./src/compositions/search/index.js", "./src/icons/material/index.js", "./src/icons/lucide/all.js"],
   "imports": {
     "#dev": {"development": "./src/internal/dev.js", "default": "./src/internal/dev-off.js"}
   },
@@ -41,6 +41,10 @@
     "./search": {
       "development": "./src/compositions/search/index.js",
       "default": "./src/compositions/search/index.js"
+    },
+    "./search/engines": {
+      "development": "./src/compositions/search/engines.js",
+      "default": "./src/compositions/search/engines.js"
     },
     "./keymap": {
       "development": "./src/compositions/keymap/index.js",

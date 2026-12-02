@@ -13,7 +13,11 @@ const coreExternal = {
   setup(build) {
     build.onResolve({filter: /^\.\.?\//}, args => {
       const file = resolve(args.resolveDir, args.path);
-      return /\/src\/core\//.test(file) && !/\/src\/core\//.test(args.resolveDir + '/') ? {path: file, external: true} : undefined;
+      const from = args.resolveDir + '/';
+      // The shell (pick) is a composition apps import beside search: counted in its own entry, not again here.
+      const shared = /\/src\/core\//.test(file) && !/\/src\/core\//.test(from);
+      const pick = /\/compositions\/pick\/index\.js$/.test(file) && !/\/compositions\/pick\//.test(from);
+      return shared || pick ? {path: file, external: true} : undefined;
     });
   },
 };
@@ -33,6 +37,7 @@ export default [
   entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.2), // 7.02 under D075 measurement
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
+  entry('@3sln/ui/search/engines', 'src/compositions/search/engines.js', 3),
   entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 6),
   entry('@3sln/ui/nook', 'src/compositions/nook/index.js', 10),
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)

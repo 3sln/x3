@@ -1006,9 +1006,57 @@ core patches.
 
 - [ ] **P2.3 — `@3sln/ui/palette`.** Commands view; unavailable hidden;
   context chips; `>` narrows. *Needs*: P2.2. Budget 2 KB.
-- [ ] **P2.4 — `@3sln/ui/search` + engines.** Lexical, semantic shell, hybrid
+- [x] **P2.4 — `@3sln/ui/search` + engines.** Lexical, semantic shell, hybrid
   RRF; one final per source (rows, error, timeout); no scope chips.
   *Needs*: P2.2. *Done when*: failure-mode tests (bugs 9–11); budget 6 KB.
+
+  *Learnt* (commit: see branch): `src/compositions/search/{index,lexical,engines}.js`, card `deck/search.md`,
+  demo `deck/demos/search.js` (also in the shadow-root/RTL harness), tests `test/dom/search.test.js` (25,
+  Chromium and Firefox) and `test/node/search-engines.test.mjs` (9, Node and Bun). API (importing
+  `@3sln/ui/search` registers `ui.search` and `<x3ui-search>`): `ui.search.provide(source) → disposer` (same id
+  stacks, newest live, popping restores the one beneath), `configure({engine})`, `refresh(id)`, `sources()`,
+  `pick({sources: ids, commands, onPick, ...pick options})`, `open(text, options)` (shared dialog, commands
+  on, recents). A source is a pick source plus either `search(text, {signal})` (retrieving, may stream) or
+  `documents()` (+ `toRow`, `suggest`, `engine`, `open(doc, row)`); sources are sections, never merged by
+  score. Engines: `{id, label, index(source, docs), query(text, {source, signal, limit})}` returning hits,
+  a promise or an async iterable of `hits | {hits, replace, failed}`; `lexical({fields, threshold})` (in the
+  main entry, also re-exported), `semantic({embed, threshold, text})` (docs may carry `vector`) and
+  `hybrid(engines, {k})` in `@3sln/ui/search/engines` (own entry). Element attributes: `commands`,
+  `sources`, `presentation` (inline default), `keys` (Mod+K), `placeholder`, `label`; picking fires `x3ui-pick`.
+  Review bugs ported as tests: 9 (failing source reads "unavailable", live region says so), 10 (hanging source:
+  "still searching…" then "timed out", others unaffected), 11 (hybrid with a failing `embed()`: rows plus a
+  "Semantic unavailable" note, section final, Enter works; every engine failing makes the source
+  "unavailable"), 4 (inline Tab: not prevented, real Tab and Shift+Tab leave), 1 and 20 (stacked ids and
+  commands; element removal unregisters its command and disposes its pick), IME (no query mid-composition).
+  Top hit: only available commands, computed synchronously so it is in the first paint; `>` narrows to commands.
+  Gates (local, all run): `bun run test` green (Node 190, Bun 190, DOM Chromium 460 and Firefox 454, 6 skipped),
+  `bun run lint` ok, `bun run build` ok, `bun run size`: search 3.45 KB of 6, engines 1.65 KB of 3, pick 7.06 of
+  7.2 and core 34.32 of 35 (both unchanged). WebKit unavailable locally.
+  - **Decision (D-pending):** the search size entry counts only its own bytes, `../pick/index.js` being
+    external like core (`.size-limit.mjs` `coreExternal` now also skips the pick entry). **Why:** pick is the
+    shell apps import beside search and has its own 7.2 KB entry; counting it would charge search 7 KB it
+    does not own. **Alternatives:** count pick in (search could not fit 6 KB); import pick lazily (an
+    async seam for no saving).
+  - **Decision (D-pending):** engines other than lexical are a separate subpath, `@3sln/ui/search/engines`
+    (own 3 KB entry), while the lexical engine stays in the main entry. **Why:** the top hit and the commands
+    section need a synchronous scorer at first paint, so lexical cannot be lazy; semantic and hybrid are only
+    used by apps with a model. **Alternatives:** one entry (4.7 KB, fits, but every search app pays for fusion
+    it may not use); lazy `import()` of the engines (a first-query delay and an async seam).
+  - **Decision (D-pending):** the commands source is internal to each service (never in the registry) and
+    uses its own lexical engine whatever the app configured. **Why:** it cannot orphan or be shadowed (review
+    bugs 1, 20) and a semantic engine would have to embed every command label. **Alternatives:** register it
+    like any source with the global engine.
+  - **Decision (D-pending):** rows are read through `live` for commands, hybrid names failed engines in
+    `failed` and search turns it into the note `"<engine> unavailable"` in pick's scope, so engines stay
+    DOM-free and untranslated. **Alternatives:** engines yield a preformatted note (English in a DOM-free module).
+  - For P2.3 (palette): search has its own small `commandRow` and `runCommand` (toggle stays, choice and
+    range ask through pick's steps, else run and close). Palette will want the same: extract one to a
+    shared internal module when P2.3 lands rather than keeping two copies.
+  - Not done: recents for command rows (they set `noRecent`, a palette concern); `row.href` navigates via
+    `location.assign` only; the lexical engine's `matches` are offsets into the folded title (identical for
+    precomposed accents, shifted for titles stored decomposed); the demo was not driven by hand in a browser
+    beyond the harness mounting it in four modes.
+
 - [ ] **P2.5 — `@3sln/ui/keymap`.** Hints, hold controller (Alt 450 ms, Mod
   off on Mac, D016, D030), editor (reserved keys, swap, prefix and dead-key
   refusal), persistence. *Needs*: P1.11. Budget 6 KB.
