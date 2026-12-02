@@ -30,7 +30,7 @@ const isNative = el => el.matches?.('button,a[href],input,select,summary,textare
  * (the context driver: surfaces freeze it, `<x3ui-command when>` reads it), `layers` (a ui.layers instance, or set it later
  * with `configure({layers})`), `i18n` (translates the registry's own reasons; its refresh repaints).
  */
-export function createCommands({context = null, keys = null, layers = null, i18n = defaultI18n, doc = null} = {}) {
+export function createCommands({context = null, keys = null, fields = null, layers = null, i18n = defaultI18n, doc = null} = {}) {
   const t = new EventTarget();
   const stacks = new Map(); // name -> rec[] (last = live)
   let order = 0, pendState = false, pendReg = false, ver = 0, docs = null, docsVer = -1, host = layers;
@@ -130,7 +130,7 @@ export function createCommands({context = null, keys = null, layers = null, i18n
       options: d.kind === 'choice' ? s.options ?? [] : undefined,
       min: s.min, max: s.max, step: d.step, bigStep: d.bigStep, format: d.format,
       href: s.href, current: !!s.current,
-      quick: d.quick ?? false, listed: d.listed !== false,
+      quick: d.quick ?? false, listed: d.listed !== false, params: d.params,
       keys: ks, display: displayOf(ks),
       when: d.when, whenLabel: s.whenLabel, whenLabels: labelsOf(d, s).map(c => c.label),
       aliases: list(d.aliases), element: rec.element ?? null, depth: stacks.get(name).length,
@@ -181,6 +181,8 @@ export function createCommands({context = null, keys = null, layers = null, i18n
     const d = {kind: 'do', ...def};
     if (d.kind === 'go') d.kind = 'do';
     if (DEV && !KINDS.has(d.kind)) throw new TypeError(`commands.register(${d.name}): kind must be one of ${[...KINDS]}`);
+    if (DEV && d.params && (d.kind !== 'do' || !Array.isArray(d.params))) throw new TypeError(`commands.register(${d.name}): \`params\` is a list of fields on a 'do' command`);
+    if (DEV && d.params) d.params.forEach(f => fields?.check(f));
     return d;
   };
 
@@ -258,6 +260,8 @@ export function createCommands({context = null, keys = null, layers = null, i18n
       const opt = (s.options || []).find(o => String(o.value) === String(value));
       if (opt) value = opt.value;
     }
+    // params: one value per field, a missing one from its default (a cell or a constant)
+    if (d.params) value = Object.fromEntries(d.params.map(f => [f.id, value?.[f.id] ?? (isCell(f.default) ? f.default.getValue() : f.default)]));
     const detail = {name, payload, value, previous: cur, source: meta.source ?? 'api', invoker: meta.invoker ?? null, context: context?.active().map(c => c.id) ?? []};
     let result;
     if (rec.element) {
@@ -352,6 +356,8 @@ export function createCommands({context = null, keys = null, layers = null, i18n
   return Object.defineProperties(t, {
     /** The keys driver shortcuts bind through, or null. */
     keys: {get: () => keys},
+    /** The fields driver that describes `params` (the nook's fast paths and the palette's steps use it), or null. */
+    fields: {get: () => fields},
     /** The context driver (surfaces freeze it; `<x3ui-command when>` reads its flags), or null. */
     context: {get: () => context},
     register: {value: register},
@@ -390,10 +396,10 @@ export function createCommands({context = null, keys = null, layers = null, i18n
 
 /**
  * The commands driver for `ui`: `createCommands`'s API, paused by `ui.layers`, and `<x3ui-command>` for
- * its window. Options: `keys` (shortcuts) and `context` (frozen by surfaces, read by `<x3ui-command when>`), both optional drivers.
+ * its window. Options: `keys` (shortcuts), `context` (frozen by surfaces, read by `<x3ui-command when>`) and `fields` (describes `params`), all optional drivers.
  */
 export function install(ui, options = {}) {
-  return single('commands', ui, options, () => createCommands({keys: options.keys ?? null, context: options.context ?? null, layers: ui.layers, doc: ui.doc}),
+  return single('commands', ui, options, () => createCommands({keys: options.keys ?? null, context: options.context ?? null, fields: options.fields ?? null, layers: ui.layers, doc: ui.doc}),
     win => { defineCommand({window: win}); defineKeybinding(win); });
 }
 

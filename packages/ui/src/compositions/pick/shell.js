@@ -336,7 +336,7 @@ export function createPick(ui, options, sheet, live) {
     const res = step ? await step.onPick(row, meta) : await o.onAccept?.(row, meta);
     if (res && typeof res === 'object' && res.ask) { origin ??= {row, meta}; return ask(res.ask); }
     if (res === 'stay') { paint(); return; } // switches stay open: repaint in place, nothing moves
-    record(...(step ? [origin.row, origin.meta] : [row, meta]));
+    record(...(step ? [origin?.row, origin?.meta] : [row, meta])); // no origin: a step asked from outside (pick.ask)
     if (inline) { step = origin = null; crumb.hidden = true; input.value = ''; query(); } else api.close();
   }
   function record(row, meta) {

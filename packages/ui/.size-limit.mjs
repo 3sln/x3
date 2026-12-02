@@ -23,7 +23,8 @@ const coreExternal = {
       const driver = /\/src\/internal\/driver\.js$/.test(file); // the drivers seam every composition shares: its own entry
       const spine = /\/src\/spine\/(context|keys|commands)\.js$/.test(file) && file !== args.importer; // opt-in drivers: entries of their own
       const cells = /\/src\/cell\/index\.js$/.test(file); // @3sln/ui/cell: its own entry
-      return shared || pick || commands || shell || driver || spine || cells ? {path: file, external: true} : undefined;
+      const fast = /\/fields\/fast\.js$/.test(file); // the fast-path controls nook's layers share: their own entry
+      return shared || pick || commands || shell || driver || spine || cells || fast ? {path: file, external: true} : undefined;
     });
   },
 };
@@ -49,6 +50,7 @@ export default [
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2.5), // 2.42: + the Add shortcut row action (P5.9; was 2)
   entry('@3sln/ui/fields', 'src/compositions/fields/index.js', 4), // P5.10: schema, built-in types and controls, resolver
+  entry('@3sln/ui/fields: fast-path controls (lazy, loaded by nook)', 'src/compositions/fields/fast.js', 3),
   entry('@3sln/ui/settings', 'src/compositions/settings/index.js', 5), // P5.10: prefs over stores, local store, search source, the element
   entry('@3sln/ui/settings: view (lazy)', 'src/compositions/settings/view.js', 3.1), // P5.10: the <x3ui-settings> screen, loaded on first connect
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
@@ -59,6 +61,7 @@ export default [
   entry('@3sln/ui/nook: options (lazy)', 'src/compositions/nook/options.js', 2),
   entry('@3sln/ui/nook: guide (lazy)', 'src/compositions/nook/guide.js', 3.2), // ~3.0: the guide, its practice scope and the first-run hint; mostly English text (D-pending in P3.4)
   entry('@3sln/ui/nook: touch (lazy)', 'src/compositions/nook/mobile.js', 6), // 5.4: the gesture engine + its own sheet; coarse-pointer devices only (D-pending in P3.2)
+  entry('@3sln/ui/nook: tap presentations (lazy)', 'src/compositions/nook/present.js', 2),
   entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 4.5), // own code ~2.8 + internal anchors ~1.2 counted again (D075); keymap loads on demand
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
   entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 3.2), // 3.16: roving, commands mirror, RTL, coarse targets; the element resolves its driver (P5.3a)

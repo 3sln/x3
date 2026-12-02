@@ -214,6 +214,33 @@ describe('palette: the commands view', () => {
     expect(seen[1]).to.equal(70);
   });
 
+  it('a command with params steps through them in the same field, then runs with them all; next time it starts from those', async () => {
+    const seen = [];
+    reg({name: 't.sleep', label: 'Sleep timer', run: v => seen.push(v), params: [
+      {id: 'then', label: 'Then', type: 'choice', options: [{value: 'stop', label: 'Stop'}, {value: 'pause', label: 'Pause'}], default: 'stop'},
+      {id: 'fade', label: 'Fade out', type: 'toggle', default: true},
+      {id: 'note', label: 'Note', type: 'text'},
+    ]});
+    await open('sleep');
+    await enter();
+    expect(await until(() => titles().includes('Pause'))).to.equal(true);
+    expect(p.pick.input.getRootNode().querySelector('.crumb').textContent).to.contain('Then');
+    row('Pause').click();
+    expect(await until(() => titles().includes('Off'))).to.equal(true, 'the toggle asks On or Off');
+    row('Off').click();
+    expect(await until(() => p.pick.input.getRootNode().querySelector('.crumb').textContent.includes('Note'))).to.equal(true);
+    type('night');
+    await until(() => /night/.test(titles()[0] ?? ''));
+    await enter();
+    expect(await until(() => seen.length === 1)).to.equal(true);
+    expect(seen[0]).to.deep.equal({then: 'pause', fade: false, note: 'night'});
+    expect(await until(() => !p.pick.isOpen)).to.equal(true);
+    await open('sleep');
+    await enter();
+    expect(await until(() => titles().includes('Pause'))).to.equal(true);
+    expect(row('Pause').textContent, 'last used marked current').to.contain('current');
+  });
+
   it('recents: a command that closed the palette is offered first next time', async () => {
     reg({name: 't.r1', label: 'Recent one', group: 'Zed', run() {}});
     reg({name: 't.r2', label: 'Other', group: 'Aaa', run() {}});

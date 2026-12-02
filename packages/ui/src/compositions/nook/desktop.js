@@ -16,7 +16,9 @@
 //   - the handle with keyboard focus: the same badged strip shows, digits 1..9 pick and ArrowUp opens
 //     the menu; `aria-keyshortcuts` names the menu's keys (the tooltip shows them).
 //
-// A 3+ option choice or a range picked by key opens the menu and asks there (a pick step).
+// A slot that asks (a 3+ option choice, a range, a command with params) gets the fields resolver's keyboard
+// presentation: `hint` (the row turns into its numbered options, or a readout the arrows step; releasing Alt sets
+// a range, Escape reverts), a panel at the nook, or the menu asking in its field.
 // The hold controller, hints, editor and the user's remaps (`keymap.load(app)` unless the app loaded its
 // own) come from the `keymap` driver nook was installed with; without one, only the keys above work.
 import {install} from '../../core/install.js';
@@ -24,6 +26,8 @@ import {sheet as built} from '../../internal/driver.js';
 import {aria} from '../../core/keys-identity.js';
 import {anchors} from '../../internal/anchors.js';
 import {derive} from '../../cell/index.js';
+import {paramsOf, read} from '../fields/schema.js';
+import {provideFast, FAST_CSS} from '../fields/fast.js';
 
 export const DESKTOP_CSS = `
 .qh{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg)}
@@ -42,6 +46,7 @@ export const DESKTOP_CSS = `
 .qh li{display:flex;align-items:center;gap:var(--x3-space-2);padding:.1rem 0}
 .qh li span{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qh li kbd{font-size:var(--x3-text-xs)}
+.sr{position:fixed;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .handle:focus-visible,.cell:focus-visible{opacity:1;outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
 @media (forced-colors:active){.qh .card{border:1px solid CanvasText;box-shadow:none}.qh .q[data-on]{outline:1px solid CanvasText}}
 `;
@@ -56,6 +61,7 @@ export default function attach(nook) {
   const el = (tag, cls, ...kids) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
   const sheet = built(ui, DESKTOP_CSS), km = nook.drivers.keymap, cmds = nook.commands, keys = cmds.keys;
   if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  const fast = [built(ui, FAST_CSS)];
 
   const offs = [], wired = new Set();
   let dead = false, ready = false, card = null, shown = null, ix = null, hints = null, seq = null;
@@ -98,24 +104,65 @@ export default function attach(nook) {
     return memo;
   }
 
-  /** Run slot i; a 3+ choice or a range opens the menu and asks there. */
+  /**
+   * Run slot i. One that asks gets the resolver's keyboard presentation: `hint` (the row becomes its options,
+   * numbered, or a readout the arrows step), else a panel at the nook or the menu asking in its field.
+   */
   async function quick(i, source) {
     const x = ix ?? nook.interaction();
     const r = await nook.runQuick(i, {source, signal: x.signal});
     if (x !== ix) x.end();
-    if (!r.expand) return r;
-    const m = await nook.open('menu');
-    if (!m?.pick) return r;
-    const {runCommand} = await import('../pick/commands.js');
-    const a = await runCommand(ui, cmds, r.expand.name, {source: 'nook'});
-    if (a?.ask) { m.pick.input.focus(); m.pick.ask(a.ask); }
+    const s = r.expand;
+    if (!s || !nook.handle) return r;
+    const fs = paramsOf(s), f = fs[0], fl = nook.settings.fields;
+    provideFast(fl, ui);
+    if (fs.length === 1 && fl.presentation(f, {surface: 'nook', input: 'keyboard'}) === 'hint') return hint(s, f, source === 'alt-digit'), r;
+    const {present} = await import('./present.js'), b = nook.handle.getBoundingClientRect();
+    await present(nook, s, {ui, input: 'keyboard', at: {x: b.left + b.width / 2, y: b.top - 10}});
     return r;
   }
 
+  /* ---- hint: a slot that asks, answered in the row beside the nook (Alt still held, or the handle focused) ---- */
+  let hinting = null;
+  function hint(s, f, alt) {
+    hinting?.(false);
+    const ac = new ui.win.AbortController(), sig = ac.signal, on = (t, type, fn) => t.addEventListener(type, fn, {capture: true, signal: sig});
+    const fl = nook.settings.fields, val = v => (s.params ? {[f.id]: v} : v);
+    const ctl = fl.control(f, {presentation: 'hint', surface: 'nook', input: 'keyboard', cell: s.params ? read(f.default) : s.value, signal: sig,
+      set: v => { cmds.invoke(s.name, val(v), {source: 'hint'}); speak(`${s.label}: ${fl.format(f, v)}`); }});
+    const list = f.type !== 'range';
+    const help = tr(list ? 'Press a number. Esc cancels' : alt ? 'Let go of Alt to set. Esc cancels' : 'Enter sets. Esc cancels');
+    if (!show('hint', [], ctl, help)) return;
+    speak(`${ctl.say}. ${help}`);
+    const x = nook.interaction();
+    const finish = hinting = commit => {
+      if (hinting !== finish) return;
+      hinting = null;
+      ac.abort(); x.end();
+      ctl.end(commit);
+      hide();
+    };
+    x.signal.addEventListener('abort', () => finish(false));
+    // this layer owns the keyboard until it finishes: nothing reaches the keys driver or the hold controller
+    on(ui.win, 'keydown', e => {
+      if (/^(Alt|Shift|Control|Meta)$/.test(e.key)) { if (e.key === 'Alt') e.stopImmediatePropagation(); return; }
+      const res = ctl.key(e);
+      if (res === false) return finish(false); // any other key: cancel and let it through
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (res === true) speak(ctl.say); else finish(false); // 'done' (it set) or 'cancel'
+    });
+    if (alt) on(ui.win, 'keyup', e => { if (e.key === 'Alt') { e.preventDefault(); e.stopImmediatePropagation(); finish(true); } });
+    on(ui.win, 'pointerdown', () => finish(false));
+    on(ui.win, 'blur', () => finish(false));
+  }
+  let sr = null;
+  const speak = text => { if (!sr) { sr = el('span', 'sr'); sr.setAttribute('role', 'status'); } if (sr.parentNode !== root) root.append(sr); sr.textContent = text; };
+
   /* ---- the badged strip: passive, beside the nook ---- */
-  function show(kind, rest = []) {
+  function show(kind, rest = [], ctl = null, help = '') {
     const q = nook.quick();
     if (!q.length || !nook.handle) return false;
+    if (!fast.includes(root.adoptedStyleSheets.at(-1))) root.adoptedStyleSheets = [...root.adoptedStyleSheets.filter(s => !fast.includes(s)), ...fast];
     if (!card) {
       card = el('div', 'qh');
       card.setAttribute('popover', 'manual');
@@ -138,9 +185,9 @@ export default function attach(nook) {
       row.append(b);
     });
     const mac = !!keys?.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
-    const hd = el('div', 'hd', ...(kind === 'hold' ? [el('kbd', '', alt)] : []), tr('Quick items'));
+    const hd = el('div', 'hd', ...(kind === 'hold' || ctl ? [el('kbd', '', alt)] : []), help || tr('Quick items'));
     const list = rest.length ? el('ul', '', ...rest.slice(0, MAX_REST).map(c => el('li', '', el('span', '', String(c.label ?? '')), el('kbd', '', c.keys)))) : '';
-    card.replaceChildren(el('div', 'card', hd, row, list));
+    card.replaceChildren(el('div', 'card', hd, ctl ?? row, ctl ? '' : list));
     card.dataset.kind = shown = kind;
     if (!card.matches(':popover-open')) card.showPopover();
     anchors(ui).place(card, 'hints', {shape: 'row'});
@@ -210,7 +257,8 @@ export default function attach(nook) {
       // the tooltip goes beside a floating handle, toward the page, so the strip above it stays clear
       const side = () => { if (h.classList.contains('handle')) h.dataset.tipPlacement = nook.prefs.hand === 'left' ? 'right' : 'left'; };
       h.addEventListener('pointerenter', side, o);
-      h.addEventListener('focus', () => { side(); if (h.matches(':focus-visible')) show('focus'); }, o);
+      // after this task: focus can come back while a popover is still closing, and none may open during that
+      h.addEventListener('focus', () => { side(); queueMicrotask(() => { if (h.matches(':focus-visible') && !hinting) show('focus'); }); }, o);
       h.addEventListener('blur', () => { if (shown === 'focus') hide(); }, o);
       h.addEventListener('keydown', e => {
         if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -223,6 +271,8 @@ export default function attach(nook) {
     },
     dispose() {
       dead = true;
+      hinting?.(false);
+      sr?.remove();
       hide();
       card?.remove();
       if (hints) { hints.remove(); hints = null; km.keys.configure({sequenceTimeout: seq}); }

@@ -140,21 +140,90 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(r.alt(e.code, e.pc, e.mac).defaultPrevented).to.equal(false);
     });
 
-    it('Alt+digit on a 3+ option choice opens the menu and asks there; on a range too', async () => {
-      const speed = cell(1), vol = cell(5);
+    it('Alt+digit on a 3+ option choice turns the row into its options, numbered; a digit picks, letting go of Alt picks nothing', async () => {
+      const speed = cell(1);
       const r = await rig({mac, cmds: [
         item('p.speed', 90, {kind: 'choice', label: 'Speed', options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), value: speed, run: v => speed.setValue(v)}),
-        item('p.vol', 80, {kind: 'range', label: 'Volume', min: 0, max: 10, step: 1, value: vol, run: v => vol.setValue(v)}),
       ]});
+      const one = digit(1), three_ = digit(3);
+      r.alt(one.code, one.pc, one.mac);
+      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
+      const opts = [...r.card().querySelectorAll('.x3f-hint span')];
+      expect(opts.map(o => o.textContent)).to.deep.equal(['11x', '21.5x', '32x'], 'numbered 1..n');
+      expect(opts[0].hasAttribute('data-cur')).to.equal(true, 'the current value is marked');
+      expect(r.f.root.querySelector('.sr').textContent).to.include('Speed: 1 1x, 2 1.5x, 3 2x');
+      expect(speed.getValue()).to.equal(1, 'nothing guessed');
+      expect(r.alt(three_.code, three_.pc, three_.mac).defaultPrevented).to.equal(true);
+      expect(await until(() => speed.getValue() === 2)).to.equal(true);
+      expect(r.shown()).to.equal(false);
+      expect(r.menu(), 'no menu: answered in the row').to.equal(null);
+      // again, and let go of Alt without a digit: nothing changes
+      r.alt(one.code, one.pc, one.mac);
+      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
+      expect(r.altUp().defaultPrevented).to.equal(true);
+      expect(r.shown()).to.equal(false);
+      await sleep(20);
+      expect(speed.getValue()).to.equal(2);
+    });
+
+    it('Alt+digit on a range: a readout the arrows step (Shift ×10, Home/End); letting go of Alt sets it, Escape reverts', async () => {
+      const vol = cell(50);
+      const r = await rig({mac, cmds: [item('p.vol', 90, {kind: 'range', label: 'Volume', min: 0, max: 100, step: 1, value: vol, run: v => vol.setValue(v)})]});
       const one = digit(1);
       r.alt(one.code, one.pc, one.mac);
-      expect(await until(() => r.menu()?.open && r.menu().querySelector('.pk').innerHTML.length && r.menu().querySelector('.pk > div')?.shadowRoot.textContent.includes('1.5x'))).to.equal(true);
-      expect(speed.getValue()).to.equal(1, 'nothing guessed');
-      r.f.close();
-      await until(() => !r.menu().open);
-      const two = digit(2);
-      r.alt(two.code, two.pc, two.mac, r.doc.body);
-      expect(await until(() => r.menu()?.open && r.menu().querySelector('.pk > div')?.shadowRoot.textContent.includes('Volume'))).to.equal(true);
+      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
+      const out = () => r.card().querySelector('.x3f-hint output').textContent;
+      expect(out()).to.equal('50');
+      const key = (k, more = {}) => r.down({key: k, code: k, altKey: true, ...more});
+      expect(key('ArrowRight').defaultPrevented).to.equal(true);
+      key('ArrowRight');
+      expect(out()).to.equal('52');
+      key('ArrowLeft', {shiftKey: true});
+      expect(out()).to.equal('42', 'Shift: ×10');
+      expect(r.f.root.querySelector('.sr').textContent).to.equal('Volume: 42');
+      key('End');
+      expect(out()).to.equal('100');
+      key('Home');
+      expect(out()).to.equal('0');
+      key('ArrowRight');
+      expect(vol.getValue()).to.equal(50, 'nothing set while Alt is held');
+      r.altUp();
+      expect(await until(() => vol.getValue() === 1)).to.equal(true);
+      expect(r.shown()).to.equal(false);
+      // Escape reverts
+      r.alt(one.code, one.pc, one.mac);
+      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
+      key('ArrowRight'); key('ArrowRight');
+      key('Escape');
+      expect(r.shown()).to.equal(false);
+      r.altUp();
+      await sleep(20);
+      expect(vol.getValue()).to.equal(1);
+    });
+
+    it('keyboard only: the focused nook button, a digit, then the arrows and Enter (no Alt held)', async () => {
+      const vol = cell(5);
+      const r = await rig({mac, cmds: [item('p.vol', 90, {kind: 'range', label: 'Volume', min: 0, max: 10, step: 1, value: vol, run: v => vol.setValue(v)})]});
+      const h = r.handle();
+      h.focus();
+      r.down({key: '1', code: 'Digit1'}, h);
+      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
+      expect(r.card().querySelector('.hd').textContent).to.include('Enter sets');
+      r.down({key: 'ArrowUp', code: 'ArrowUp'}, h);
+      expect(r.menu(), 'the arrow belongs to the readout, not the menu').to.equal(null);
+      r.down({key: 'Enter', code: 'Enter'}, h);
+      expect(await until(() => vol.getValue() === 6)).to.equal(true);
+      expect(r.shown()).to.equal(false);
+      expect(r.f.root.querySelector('.sr').textContent).to.equal('Volume: 6');
+    });
+
+    it('a choice with more options than fit (hintMax) asks in the menu instead', async () => {
+      const ch = cell(1);
+      const r = await rig({mac, cmds: [item('p.ch', 90, {kind: 'choice', label: 'Chapter', options: Array.from({length: 12}, (_, i) => ({value: i + 1, label: `Chapter ${i + 1}`})), value: ch, run: v => ch.setValue(v)})]});
+      const one = digit(1);
+      r.alt(one.code, one.pc, one.mac);
+      expect(await until(() => r.menu()?.open && r.menu().querySelector('.pk > div')?.shadowRoot.textContent.includes('Chapter 12'))).to.equal(true);
+      expect(ch.getValue()).to.equal(1);
     });
   });
 

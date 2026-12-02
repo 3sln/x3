@@ -8,7 +8,7 @@ import * as settingsDrv from '../../src/compositions/settings/index.js';
 export function spine(ui) {
   const ctx = context.install(ui);
   const kb = keys.install(ui);
-  const cmd = commands.install(ui, {keys: kb, context: ctx}), fields = fieldsDrv.install(ui);
+  const fields = fieldsDrv.install(ui), cmd = commands.install(ui, {keys: kb, context: ctx, fields});
   return {context: ctx, keys: kb, commands: cmd, fields, settings: settingsDrv.install(ui, {fields, commands: cmd})};
 }
 
