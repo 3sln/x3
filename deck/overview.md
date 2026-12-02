@@ -54,6 +54,7 @@ Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run de
 | [Quick pick](./?c=%2Fpick.md) | `@3sln/ui/pick`: the shell under palette and search: sources with one final each, rows that never move, steps, recents |
 | [Tooltips](./?c=%2Ftooltip.md) | Tooltips derived from `aria-label` and `aria-keyshortcuts` |
 | [Media](./?c=%2Fmedia.md) | `@3sln/ui/media`: Transport, `mediaCommands`, `mediaSession`, `<x3ui-media-scrubber>` |
+| [Toolbar](./?c=%2Ftoolbar.md) | `@3sln/ui/toolbar`: `<x3ui-toolbar>` folds low-priority buttons into a menu, one tab stop, entries share their command |
 | [Toasts](./?c=%2Ftoast.md) | `@3sln/ui/toast`: `ui.toast` with Undo, a polite live region that works inside modals, placed through anchors |
 | [Internationalisation](./?c=%2Fi18n.md) | `ui.i18n`: the translation chain, scopes, locale |
 | [Accessibility and contrast](./?c=%2Faccessibility.md) | Contrast floors, focus, keyboard |

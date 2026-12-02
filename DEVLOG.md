@@ -1012,8 +1012,47 @@ core patches.
 - [ ] **P2.5 — `@3sln/ui/keymap`.** Hints, hold controller (Alt 450 ms, Mod
   off on Mac, D016, D030), editor (reserved keys, swap, prefix and dead-key
   refusal), persistence. *Needs*: P1.11. Budget 6 KB.
-- [ ] **P2.6 — `@3sln/ui/toolbar`.** Priority overflow, roving tabindex
-  (D031). Budget 2 KB.
+- [x] **P2.6 — `@3sln/ui/toolbar`.** Priority overflow, roving tabindex
+  (D031). Budget 2 KB (raised to 3.1 KB, see the decision below).
+  Built: `src/compositions/toolbar/index.js` (`<x3ui-toolbar>`, sheet `ui.css.toolbar`), card
+  `deck/toolbar.md`, demo `deck/demos/toolbar.js` (formatting bar on commands with a width slider),
+  tests `test/dom/toolbar.test.js` (23, Chromium + Firefox) and a toolbar case in the shadow-root/RTL
+  harness (`test/dom/shadow-rtl.test.js`, four modes). i18n: "More actions" (en, es). commit: see branch.
+  - API: light-DOM children are the items; `data-priority` per button (default 0, higher stays longer);
+    `data-command="name"` buttons are bound by the toolbar; `hr`/`role=separator` collapse; pinned = any
+    non-button. `toolbar.refresh()`, `toolbar.folded`, event `x3ui-overflow {folded}`; parts `more`, `menu`.
+  - Rules carried from P1.15 all built: strict fill, DOM order preserved, ties fold last-in-DOM first,
+    `<hr>` collapses with a folding neighbour, folded buttons mirrored into `x3ui-menu` via `fillMenu`
+    (toggle becomes `menuitemcheckbox`, activation calls `.click()` on the original), `role=toolbar`,
+    arrows/Home/End RTL-aware across visible controls and the more button, single tab stop.
+  - Learnt: (1) a ResizeObserver on the host that folds inside its callback loops
+    ("ResizeObserver loop completed with undelivered notifications") because folding changes the bar's own
+    height, so the callback only schedules a `requestAnimationFrame` re-layout (one frame of lag at most;
+    `overflow:clip` hides the overshoot). (2) The page's own `hr` rules (norm: `margin:0; block-size:0`)
+    beat `::slotted(hr)` because the outer tree context wins for normal declarations, so the separator
+    look uses `!important` (inner context wins for important). (3) Item widths must include inline margins.
+    (4) Hiding uses the `hidden` attribute plus a module `WeakSet` of what the toolbar hid, so an author's
+    own `hidden` is never undone. (5) Menu entry state is re-read on commands `change` (in a microtask,
+    after the buttons' own repaint), on menu open, and after each layout; entries are rebuilt only when the
+    folded set changes, so an open menu is not disturbed by state changes. (6) `(pointer:coarse)` is not
+    emulable in the Playwright launcher, so the hit-target test asserts the media rule in the sheet, not a
+    measured size on a touch device.
+  - **Decision (D082):** raise the toolbar budget from 2 KB to 3.1 KB (measured 2.94 KB gzip).
+    **Why:** the 2 KB figure sized the concept's 40-line toolbar; roving tabindex, the command mirror
+    (state in both places), RTL, field handling, focus rescue and coarse targets are the P2.6 brief.
+    **Alternatives:** drop the command mirror (apps would sync entries by hand: the drift this system
+    exists to remove); push roving into core (core is full, D071).
+  - **Decision (D083):** fields (`select`, text and range inputs) are arrow-targets but not roving
+    stops: they stay in the normal tab order and keep their own arrows. **Why:** a roving stop on a field
+    that owns the arrow keys would trap the user (no key leaves it except Tab, which would skip the
+    buttons). **Alternatives:** exclude fields from arrow navigation (an arrow could not reach a field);
+    include them as stops (the trap).
+  - **Decision (D084):** the disclosure ladder (at most 3 visible on a phone, 7 on a desktop) is a
+    dev-only `console.warn`, once per bar, only when nothing is folding; never enforced. **Why:** the brief
+    says guidance, and width already decides what folds. **Alternatives:** a `max` attribute that forces
+    folding (rejected: a second way to decide the order of loss).
+  - Not built: the toolbar does not observe its children's size (fonts or a label arriving late need
+    `refresh()`), and `aria-orientation="vertical"` is not supported (horizontal only).
 - [x] **P2.7 — `@3sln/ui/media`.** `mediaCommands`, `mediaSession()` (single
   owner, skip policy default), `x3ui-media-scrubber` (D041). Budget 4 KB.
   Built: `src/compositions/media/` (transport.js, commands.js, session.js,
@@ -1534,6 +1573,21 @@ suite gets slow).
 ### D081 — P2.2: library chrome text lives in the `x3ui.pick` i18n scope (26 messages total in the …
 **Decision**: library chrome text lives in the `x3ui.pick` i18n scope (26 messages total in the template now); steps take `ui` (`choiceStep(ui, …)`) so they can translate "current" and "Set to {v}". **Alternatives:** row titles as `tr => string` functions (rejected: every consumer would need the scope walk; rule is callers translate their own).
 (Recorded in the P2.2 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D082 — P2.6: raise the toolbar budget from 2 KB to 3.1 KB (measured 2.94 KB …
+**Decision**: raise the toolbar budget from 2 KB to 3.1 KB (measured 2.94 KB gzip). **Why:** the 2 KB figure sized the concept's 40-line toolbar; roving tabindex, the command mirror (state in both places), RTL, field handling, focus rescue and coarse targets are the P2.6 brief. **Alternatives:** drop the command mirror (apps would sync entries by hand: the drift this system exists to remove); push roving into core (core is full, D071).
+(Recorded in the P2.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D083 — P2.6: fields (`select`, text and range inputs) are arrow-targets but not roving stops: they …
+**Decision**: fields (`select`, text and range inputs) are arrow-targets but not roving stops: they stay in the normal tab order and keep their own arrows. **Why:** a roving stop on a field that owns the arrow keys would trap the user (no key leaves it except Tab, which would skip the buttons). **Alternatives:** exclude fields from arrow navigation (an arrow could not reach a field); include them as stops (the trap).
+(Recorded in the P2.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D084 — P2.6: the disclosure ladder (at most 3 visible on a phone, 7 on a desktop) is a dev-only …
+**Decision**: the disclosure ladder (at most 3 visible on a phone, 7 on a desktop) is a dev-only `console.warn`, once per bar, only when nothing is folding; never enforced. **Why:** the brief says guidance, and width already decides what folds. **Alternatives:** a `max` attribute that forces folding (rejected: a second way to decide the order of loss).
+(Recorded in the P2.6 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
