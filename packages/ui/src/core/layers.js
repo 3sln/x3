@@ -1,0 +1,117 @@
+// ui.layers: the computed top-layer stack.
+//
+// The stack is derived from the document on every read, so it cannot go stale:
+// open modal dialogs (including a plain `dialog.showModal()` that x3 never saw),
+// open popovers, and anything pushed explicitly. Observers only exist to emit
+// `change`; the getters never depend on them. Order is open order, which is the
+// top layer's own order.
+//
+// Wiring in install(): `ui.layers = createLayers(document)`, one per window.
+
+const NOT_A_LAYER = 'x3ui-tooltip,x3ui-toasts,[data-x3-layer=none]';
+
+export function createLayers(doc) {
+  const win = doc.defaultView;
+  const target = new win.EventTarget();
+  const pushed = []; // {el, container, modal, passive, surface, seq}
+  const seqs = new WeakMap(); // native element -> open order
+  const roots = new Set([doc]);
+  let counter = 0, last = '', disposed = false;
+  const cleanups = [];
+
+  const isPopover = el => el.hasAttribute('popover');
+  const isOpen = el => isPopover(el) ? el.matches(':popover-open') : !!el.open;
+  const seqOf = el => { let s = seqs.get(el); if (s == null) seqs.set(el, s = ++counter); return s; };
+
+  /** Native overlays currently in the top layer, in every observed root. */
+  function natives() {
+    const out = [];
+    for (const root of roots) {
+      if (root !== doc && !root.isConnected) continue;
+      for (const el of root.querySelectorAll('dialog[open],:popover-open')) {
+        if (el.matches(NOT_A_LAYER)) continue;
+        const modal = el.localName === 'dialog' && el.matches(':modal');
+        // a non-modal dialog.show() is ordinary page content, not a top-layer overlay
+        if (el.localName === 'dialog' && !modal && !isPopover(el)) continue;
+        if (pushed.some(p => p.el === el || p.container === el)) continue;
+        out.push({
+          el, container: el, modal, native: true,
+          passive: el.matches('[popover=manual],[popover=hint]'), surface: false, seq: seqOf(el),
+        });
+      }
+    }
+    return out;
+  }
+  const live = p => p.container.isConnected && (!(isPopover(p.container) || p.container.localName === 'dialog') || isOpen(p.container));
+  const list = () => [...pushed.filter(live), ...natives()].sort((a, b) => a.seq - b.seq);
+  function compute() {
+    return list().map(e => Object.freeze({el: e.el, container: e.container, modal: e.modal, passive: e.passive, surface: e.surface, native: !!e.native}));
+  }
+  const signature = () => list().map(e => `${e.seq}${e.modal ? 'm' : ''}${e.passive ? 'p' : ''}${e.surface ? 's' : ''}`).join(',');
+  function refresh() {
+    if (disposed) return;
+    const s = signature();
+    if (s === last) return;
+    last = s;
+    target.dispatchEvent(new win.Event('change'));
+  }
+
+  const inside = (entry, node) => {
+    for (let n = node; n; n = n.parentNode || n.host) if (n === entry.container || n === entry.el) return true;
+    return false;
+  };
+
+  /** Watch a root for native overlays: the document is watched from the start; call this for shadow roots. */
+  function observe(root) {
+    if (roots.has(root) || disposed) return () => {};
+    roots.add(root);
+    const stop = watch(root);
+    refresh();
+    return () => { stop(); roots.delete(root); refresh(); };
+  }
+  function watch(root) {
+    // `open` is an attribute (dialog.showModal() sets it), so a plain showModal() is seen
+    // without relying on dialog `toggle` events; popovers have no attribute, so use `toggle`.
+    const mo = new win.MutationObserver(refresh);
+    mo.observe(root, {subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'popover']});
+    const ev = () => refresh();
+    root.addEventListener('toggle', ev, true);
+    root.addEventListener('close', ev, true);
+    const stop = () => { mo.disconnect(); root.removeEventListener('toggle', ev, true); root.removeEventListener('close', ev, true); };
+    cleanups.push(stop);
+    return stop;
+  }
+  watch(doc);
+  last = signature();
+
+  return Object.defineProperties(target, {
+    /** Entries `{el, container, modal, passive, surface, native}`, bottom to top. A fresh snapshot per read. */
+    all: {get: compute},
+    depth: {get: () => compute().length},
+    /** The topmost layer's element, or null. */
+    top: {get: () => compute().at(-1)?.el ?? null},
+    /** Any open modal (a `:modal` dialog or a pushed modal). */
+    modal: {get: () => compute().some(e => e.modal)},
+    topModal: {get: () => compute().findLast(e => e.modal) ?? null},
+    /** Any open layer that should pause app keys: every modal and every non-passive popover or menu. */
+    blocking: {get: () => compute().some(e => e.modal || !e.passive)},
+    contains: {value: node => compute().some(e => inside(e, node))},
+    /** A command surface (palette, search, nook menu): focus inside it does not count as app focus. */
+    isSurface: {value: node => pushed.some(p => p.surface && inside(p, node))},
+    /**
+     * Register a layer x3 itself opens. `container` is the element that is actually in the top layer when it
+     * differs from `el`. A pushed popover or dialog counts only while open.
+     */
+    push: {value(el, {modal = false, passive = false, container = el, surface = false} = {}) {
+      if (!pushed.some(p => p.el === el)) pushed.push({el, container, modal, passive, surface, seq: ++counter});
+      refresh();
+    }},
+    remove: {value(el) {
+      const i = pushed.findIndex(p => p.el === el);
+      if (i >= 0) pushed.splice(i, 1);
+      refresh();
+    }},
+    observe: {value: observe},
+    dispose: {value() { disposed = true; for (const c of cleanups) c(); cleanups.length = 0; roots.clear(); pushed.length = 0; }},
+  });
+}
