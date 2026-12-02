@@ -29,6 +29,12 @@ export default {
     current: 'actual',
     Recent: 'Recientes',
   },
+  'x3ui.palette': {
+    'Command palette': 'Paleta de comandos',
+    'Run a command…': 'Ejecuta un comando…',
+    'No commands': 'Sin comandos',
+    Commands: 'Comandos',
+  },
   'x3ui.nook': {
     Menu: 'Menú',
     Back: 'Atrás',

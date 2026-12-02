@@ -19,6 +19,7 @@ import media from '../../../../deck/demos/media.js';
 import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
 import placeBasic from '../../../../deck/demos/place-basic.js';
+import palette from '../../../../deck/demos/palette.js';
 import pick from '../../../../deck/demos/pick.js';
 import popover from '../../../../deck/demos/popover.js';
 import themePlayground from '../../../../deck/demos/theme-playground.js';
@@ -27,7 +28,7 @@ import toast from '../../../../deck/demos/toast.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
 const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, media, menu, motion, 'place-basic': placeBasic,
-  pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip};
+  palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -226,6 +227,24 @@ for (const mode of MODES) {
       expect(sheet.dataset.presentation).to.equal('sheet');
       expect(sheet.getBoundingClientRect().bottom).to.be.closeTo(innerHeight, 2);
       sheet.close();
+      await frames(2);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('palette: opens as a centred modal surface with the demo commands, a toggle stays open', async () => {
+      m = await mount(palette, mode);
+      m.$('#open').click();
+      const find = () => [...document.querySelectorAll('body > div[data-x3-surface]')].find(h => h.shadowRoot.querySelector('dialog[open]'));
+      expect(await until(find), 'opens').to.be.ok;
+      const dlg = find().shadowRoot.querySelector('dialog');
+      await settle(dlg);
+      expect(inViewport(dlg.getBoundingClientRect())).to.equal(true);
+      expect(await until(() => dlg.querySelectorAll('.row').length >= 4)).to.equal(true);
+      const dark = [...dlg.querySelectorAll('.row')].find(r => r.textContent.includes('Dark mode'));
+      dark.click();
+      expect(await until(() => dark.getAttribute('aria-checked') === 'true')).to.equal(true);
+      expect(dlg.open).to.equal(true);
+      dlg.close();
       await frames(2);
       expect(errors).to.deep.equal([]);
     });

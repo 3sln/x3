@@ -7,13 +7,15 @@ const lazy = {
   setup(build) { build.onResolve({filter: /.*/}, args => (args.kind === 'dynamic-import' ? {path: args.path, external: true} : undefined)); },
 };
 // A composition's budget excludes core (an app that imports a composition has core already): imports that
-// resolve into src/core are left external, so only the composition and the internal seams are counted.
+// resolve into src/core, or into another composition (palette builds on pick, which has its own entry), are left external, so only the composition and the internal seams are counted.
 const coreExternal = {
   name: 'core-external',
   setup(build) {
     build.onResolve({filter: /^\.\.?\//}, args => {
       const file = resolve(args.resolveDir, args.path);
-      return /\/src\/core\//.test(file) && !/\/src\/core\//.test(args.resolveDir + '/') ? {path: file, external: true} : undefined;
+      const pkg = p => p.match(/\/src\/(core|compositions\/[^/]+)\//)?.[1];
+      const shared = /\/pick\/commands\.js$/.test(args.importer) && /\/pick\/shell\.js$/.test(file); // commands.js is its own entry: pick's shell is not its bytes
+      return shared || (pkg(file) && pkg(file) !== pkg(args.resolveDir + '/')) ? {path: file, external: true} : undefined;
     });
   },
 };
@@ -31,6 +33,7 @@ export default [
   entry('icons: lucide pin index (all 2,490)', 'src/icons/lucide/catalogue-all.js', 30),
   entry('icons: material shard (media)', 'src/icons/material/media.js', 4),
   entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.2), // 7.02 under D075 measurement
+  entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
   entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 6),

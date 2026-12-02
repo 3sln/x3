@@ -8,6 +8,7 @@ const tr = createTranslator().scope('x3ui');
 const nook = tr.scope('nook');
 const media = tr.scope('media');
 const pick = tr.scope('pick');
+const palette = tr.scope('palette');
 
 export const source = {
   close: tr('Close'),
@@ -51,4 +52,8 @@ export const source = {
   pickSet: pick('Set to {v}', {v: ''}),
   pickCurrent: pick('current'),
   pickRecent: pick('Recent'),
+  paletteTitle: palette('Command palette'),
+  paletteRun: palette('Run a command…'),
+  paletteNone: palette('No commands'),
+  paletteCommands: palette('Commands'),
 };

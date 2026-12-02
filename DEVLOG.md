@@ -1004,8 +1004,44 @@ core patches.
     WebKit is unavailable locally; recents hold only plain fields (no functions), so a palette should
     rebuild state through `live`; no footer hints; `limit` is a display cap (sources are not told it).
 
-- [ ] **P2.3 — `@3sln/ui/palette`.** Commands view; unavailable hidden;
+- [x] **P2.3 — `@3sln/ui/palette`.** Commands view; unavailable hidden;
   context chips; `>` narrows. *Needs*: P2.2. Budget 2 KB.
+
+  *Learnt* (commit: see branch): `src/compositions/palette/index.js` (one file), card `deck/palette.md`, demo
+  `deck/demos/palette.js` (and a palette pass in the shadow-root/RTL harness), tests `test/dom/palette.test.js` (16, Chromium
+  and Firefox) and `test/node/palette.test.mjs` (4, Node and Bun: the source needs no DOM). API (importing registers
+  `ui.palette`, `<x3ui-command-palette>` and the `palette.open` command): `ui.palette.open(text)/close()/pick`;
+  `createPalette(ui, {keys = ['Mod+K', 'Mod+Shift+P'], showUnavailable, presentation, placeholder, recents})`;
+  `commandsSource(ui, {showUnavailable, label, order})` (the pick source, for P2.4's `>`); `commandRow(ui, state)`.
+  Element attributes: `keys`, `show-unavailable`, `presentation`, `placeholder`; `.open()/.close()/.palette`.
+  - Sections are command groups (one pick source whose rows name their own `section`); groups holding an enabled `when`
+    command sort first; rows carry positive context chips (`ui.context.chips`); a query collapses to one "Commands"
+    section ranked by label position then `priority`; every word must hit label, group, description or aliases; a leading
+    `>` is stripped (so search can pass its text through). Toggles `stay` (nothing recorded), choice/range return the pick's
+    `choiceStep`/`rangeStep`, a plain command runs from `onClose` via a `setTimeout 0` (the palette is closed, focus and the
+    frozen context released). Ticks go through `pick.track(ui.commands)`; a second `change` listener re-queries only when
+    the set of visible command names changes (a manual flag flipping while open).
+  - Review repros ported: components bug 1 (second palette element removed keeps `palette.open` and its keys; commands stack),
+    5 (ticks repaint in place, highlight and row elements kept, registration re-queries), 6 (toggle stays, same element, no
+    recents), 8 (live region is the shell's), plus the context freeze (table commands listed when opened from a focused table).
+  Gates (local): `bun run test` green (Node/Bun/DOM Chromium + Firefox), `bun run lint` ok, `bun run build` ok;
+  size: palette 1.63 KB of 2 plus the shared `pick/commands.js` 0.70 KB of 1 (its own entry; 2.33 KB together), pick 7.06 KB of 7.2, core unchanged.
+  - **Shared with search (coordinator request):** `commandRow(ui, state, extra)` and `runCommand(ui, name, {source, defer})` live in
+    `src/compositions/pick/commands.js`; palette imports them (and re-exports). P2.4 search was not on main yet, so it must switch
+    to these (`commandRow(ui, s, {noRecent: true})`, `runCommand(ui, row.id, {source: 'search'})`) when merged; `defer` is optional (omitted: runs immediately).
+  - **Decision (D-pending):** `.size-limit.mjs` leaves imports of *another composition* external as well as core, so palette's
+    2 KB budget excludes pick (which has its own entry). **Why:** same reasoning as D075, palette is only ever used with pick
+    imported. **Alternatives:** count pick's 7 KB in palette (no budget could hold).
+  - **Decision (D-pending):** default keys are both `Mod+K` and `Mod+Shift+P` (the concept's element example), registered as
+    the `palette.open` command (`listed: false`, `allowInEditable`) by the service at install, and again per element so that
+    stacking restores them. **Why:** Mod+K is the common habit, Mod+Shift+P the VS Code one; neither is on the reserved list.
+    **Alternatives:** only Mod+Shift+P (the prototype default).
+  - **Decision (D-pending):** the palette is one pick source whose rows carry a `section`; a query uses one flat "Commands"
+    section ranked by match position. **Why:** groups are meaningless once filtered, and the best hit should be first.
+    **Alternatives:** keep groups when filtering.
+  - Not done / for later: recents of a command that has since become unavailable show dimmed rather than disappearing (the
+    shell's recents do not take a visibility filter); a refused (unavailable) accept is silent (no toast: toast is a separate
+    composition); the demo was not driven by hand in a real browser (the harness mounts it in four modes); no WebKit.
 - [ ] **P2.4 — `@3sln/ui/search` + engines.** Lexical, semantic shell, hybrid
   RRF; one final per source (rows, error, timeout); no scope chips.
   *Needs*: P2.2. *Done when*: failure-mode tests (bugs 9–11); budget 6 KB.

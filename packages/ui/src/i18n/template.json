@@ -48,6 +48,12 @@
     "Back": null,
     "Menu": null
   },
+  "x3ui.palette": {
+    "Command palette": null,
+    "Commands": null,
+    "No commands": null,
+    "Run a command…": null
+  },
   "x3ui.pick": {
     "No results": null,
     "No results for “{q}”": null,
