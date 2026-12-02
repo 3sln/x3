@@ -15,11 +15,11 @@ const ACTIVATES = 'button,a[href],summary,select,[role=button],[role=link],[role
 const ARROWS = 'input[type=range],[role=slider],[role=radio],[role=tab],[role=option],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],select,[role=listbox],[role=grid],[role=tree]';
 const TEXTUAL = 'textarea,select,[role=textbox],[role=searchbox],[role=combobox]';
 
-const editable = el => !!el && (el.isContentEditable || /^(TEXTAREA|SELECT)$/.test(el.tagName) || !!el.matches?.(TEXTUAL)
+export const editable = el => !!el && (el.isContentEditable || /^(TEXTAREA|SELECT)$/.test(el.tagName) || !!el.matches?.(TEXTUAL)
   || (el.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/i.test(el.type)));
 
 /** The element that really took the key: composedPath()[0], then through open shadow roots' focus. */
-function originOf(e) {
+export function originOf(e) {
   let o = e.composedPath?.()[0] ?? e.target;
   while (o?.shadowRoot?.activeElement) o = o.shadowRoot.activeElement;
   return o;

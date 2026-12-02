@@ -899,9 +899,55 @@ core patches.
 - [ ] **P2.4 — `@3sln/ui/search` + engines.** Lexical, semantic shell, hybrid
   RRF; one final per source (rows, error, timeout); no scope chips.
   *Needs*: P2.2. *Done when*: failure-mode tests (bugs 9–11); budget 6 KB.
-- [ ] **P2.5 — `@3sln/ui/keymap`.** Hints, hold controller (Alt 450 ms, Mod
+- [x] **P2.5 — `@3sln/ui/keymap`.** Hints, hold controller (Alt 450 ms, Mod
   off on Mac, D016, D030), editor (reserved keys, swap, prefix and dead-key
-  refusal), persistence. *Needs*: P1.11. Budget 6 KB.
+  refusal), persistence. *Needs*: P1.11. Budget 6 KB (see D-pending: 8 KB).
+  - commit: see branch. Files: `packages/ui/src/compositions/keymap/{index,store,hold,hints,editor,dom}.js`,
+    card `deck/keymap.md`, demo `deck/demos/keymap.js` (in the shadow-root/RTL list),
+    tests `test/node/keymap.test.mjs` (13, Node and Bun) and `test/dom/keymap.test.js` (71, Chromium and Firefox).
+  - API: `ui.keymap` (service, registered on import: `load/remap/reset/overrides/validate/reserve/configure/start/pause`,
+    events `change|hold|sequence`), `<x3ui-key-hints>`, `<x3ui-keymap-editor>` (+ `.filter`). Exports `createKeymap`,
+    `createHold`, `parseOverrides`, `stringifyOverrides`, `storageKey`.
+  - Gates: node 166/166 (Node and Bun), DOM 411 Chromium / 405 Firefox (6 skipped, none mine), lint ok,
+    build ok, size keymap 7.82 KB min+gz (limit raised 6 -> 8, below), core 34.32 KB of 35. WebKit and real Mac
+    hardware not run; the Mac cases use a spoofed platform and synthetic events, the real-key tests use Playwright's keyboard.
+  - **Decision (D-pending):** the keymap budget is 8 KB, not 6. **Why:** persistence (0.4), hold controller (0.9),
+    hints overlay with CSS (1.6) and editor with CSS (3.4) measure 7.8 KB min+gz without core; the 6 KB estimate
+    predated the editor's keyboard-operable recorder, clash resolution and live regions. **Alternatives:** drop Swap
+    and the live-region messages, or load the editor lazily as its own entry (still 3.4 KB for anyone who uses it).
+  - **Decision (D-pending):** size-limit measures a composition WITHOUT core. `.size-limit.mjs` gets a `composition()`
+    helper whose esbuild plugin marks every import resolving into `src/core/` external (a composition imports core by
+    relative path, and core is a separate entry with its own budget). **Why:** otherwise every composition entry
+    contains all 34 KB of core. **Alternatives:** import `@3sln/ui` by name with `ignore`. The other composition
+    entries should switch to `composition()` as they land (only keymap is switched here).
+  - **Decision (D-pending):** `ui.keymap` is a service and the elements are defined through the seams on import;
+    nothing attaches a document listener until a `<x3ui-key-hints>` connects or `keymap.start()` is called (counted).
+    **Why:** an app that wants only persistence or the editor pays for no handlers, and a removed hints element leaves
+    no stale listeners (nook review bug 16). **Alternatives:** always-on controller.
+  - **Decision (D-pending):** the anchors seam is consumed as `ui.keymap.configure({anchors})` (default `ui.anchors`
+    when something provides it) with `resolve('hints', {shape}) -> {element | rect, placement}`; fallback is the visual
+    viewport's bottom inline-end corner. **Why:** P2.1 (internal anchors) is not merged, and importing an empty module
+    would break. Once it lands, wire `ui.anchors = anchors` in P2.1/P3.1 (nook provides `hints`); no change here.
+    **Alternatives:** import `internal/anchors` directly (blocked on P2.1).
+  - **Decision (D-pending):** the editor's extra refusals (Alt+digit off Mac, Mac accent dead keys, `reserve()`)
+    live in `ui.keymap.validate`, not in the registry's reserved table. **Why:** `keys.bind` would then warn in dev
+    for the nook's own default `Alt+digit` quick chords, which the concept keeps remappable but present. **Alternatives:**
+    `keys.configure({reserved})`.
+  - **Decision (D-pending):** recording **replaces** a command's keys (one combo); `Backspace` unassigns, per-row Reset
+    and Reset all restore. A plain first key waits 900 ms for a second key (two-key sequences only). **Why:** smallest
+    operable model; a command with two defaults (`Space`, `k`) loses the second until Reset. **Alternatives:** per-key
+    chips with add and remove.
+  - Learnt: `Object.assign(target, {get x() {}})` copies the getter's VALUE; the keymap's `app/hold/anchors` getters
+    went stale until moved to `defineProperties` (context.js has the same note). A failing chai assertion on the live
+    `ui` or keymap object hangs the test page (chai inspects it): assert on `typeof`. A recorder must swallow the keyup
+    of the key that ended recording, or Space on the focused Record button restarts it; stale swallowers from a removed
+    editor are cleared on disconnect. The Alt keyup of a hint that WAS shown is prevented; after a chord ran the hint is
+    already closed so that keyup is left to the browser (tested). The `hold` events carry `candidates` straight from
+    `keys.candidates({mods})`, so a nook can render the Alt strip from them without the overlay.
+  - Exports added to core: `editable` and `originOf` in `core/keys.js` are now `export`ed (zero bytes; the hold
+    controller reuses the registry's own editable and shadow-root-aware origin tests; not in `core/index.js`).
+  - Found upstream: none in sibling repos. For P3.1 (nook): provide `hints` through the anchors seam and set
+    `ui.anchors`; render the Alt strip by listening to `ui.keymap` `hold` events.
 - [ ] **P2.6 — `@3sln/ui/toolbar`.** Priority overflow, roving tabindex
   (D031). Budget 2 KB.
 - [ ] **P2.7 — `@3sln/ui/media`.** `mediaCommands`, `mediaSession()` (single

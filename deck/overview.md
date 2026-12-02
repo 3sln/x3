@@ -26,7 +26,7 @@ The boundary is decided: toasts and the toolbar are compositions, and core never
 
 ## Status
 
-The core runtime is built (`packages/ui`) and these cards describe it as shipped; the package is private and unpublished. Compositions (toast, toolbar, palette, search, keymap editor, nook, media and audiobook player) are still to come and will each arrive with their own card and demo (see [Contributing](./?c=%2Fcontributing.md)). Until they land, the rules decided for them are kept in the project log, not here. Anything still undecided or not yet built is listed in [Open decisions](./?c=%2Fopen-decisions.md).
+The core runtime is built (`packages/ui`) and these cards describe it as shipped; the package is private and unpublished. Compositions arrive one by one (so far the [keymap](./?c=%2Fkeymap.md); toast, toolbar, palette, search, nook, media and audiobook player are still to come) and will each arrive with their own card and demo (see [Contributing](./?c=%2Fcontributing.md)). Until they land, the rules decided for them are kept in the project log, not here. Anything still undecided or not yet built is listed in [Open decisions](./?c=%2Fopen-decisions.md).
 
 ## How to read these docs
 
@@ -47,6 +47,7 @@ Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run de
 | [Context](./?c=%2Fcontext.md) | `ui.context`: focus, visibility and manual flags for `when` clauses |
 | [Keys](./?c=%2Fkeys.md) | `ui.keys`: layout-proof key identity, `when`, sequences, validation, display |
 | [Commands](./?c=%2Fcommands.md) | `ui.commands`, `<x3ui-command>`, `bind()`: one registry for state, availability and shortcuts |
+| [Keymap](./?c=%2Fkeymap.md) | `@3sln/ui/keymap`: saved remaps, hold-a-modifier and sequence hints, the shortcut editor |
 | [Place and layers](./?c=%2Fplace-layers.md) | `ui.place`, the computed `ui.layers` stack, viewport insets |
 | [Popover](./?c=%2Fpopover.md) | `<x3ui-popover>`: anchored top-layer surface, bottom sheet, closes when its anchor leaves its clip |
 | [Menu and context menu](./?c=%2Fmenu.md) | `<x3ui-menu>`, submenus, `ui.contextMenu` (right-click, long-press, keyboard) |

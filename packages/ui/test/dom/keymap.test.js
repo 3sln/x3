@@ -1,0 +1,716 @@
+import {expect} from 'chai';
+import {sendKeys} from '@web/test-runner-commands';
+import {install} from '../../src/core/install.js';
+import {createKeys} from '../../src/core/keys.js';
+import {createContext} from '../../src/core/context.js';
+import {createKeymap} from '../../src/compositions/keymap/index.js';
+import {makeKeyHints} from '../../src/compositions/keymap/hints.js';
+import {makeEditor} from '../../src/compositions/keymap/editor.js';
+import {storageKey, parseOverrides} from '../../src/compositions/keymap/store.js';
+
+const base = install(document);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const frames = (n = 2) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+
+const memory = () => {
+  const data = {};
+  return {data, getItem: k => data[k] ?? null, setItem: (k, v) => { data[k] = String(v); }, removeItem: k => { delete data[k]; }};
+};
+// A clock the test advances by hand: the hold delays and the sequence delay never race a real timer.
+function clock() {
+  let now = 0, id = 0, q = [];
+  return {
+    setTimeout: (f, ms) => { q.push({id: ++id, at: now + ms, f}); return id; },
+    clearTimeout: i => { q = q.filter(x => x.id !== i); },
+    tick(ms) {
+      const end = now + ms;
+      for (;;) {
+        const next = q.filter(x => x.at <= end).sort((a, b) => a.at - b.at)[0];
+        if (!next) break;
+        q = q.filter(x => x !== next); now = next.at; next.f();
+      }
+      now = end;
+    },
+  };
+}
+
+let tags = 0, cleanups = [];
+afterEach(() => { while (cleanups.length) cleanups.pop()(); document.activeElement?.blur?.(); });
+const later = fn => cleanups.push(fn);
+
+/** A keymap over its own registry for `mac`, plus <x3ui-key-hints> and <x3ui-keymap-editor> defined under unique tags. */
+function rig({mac = false, storage = memory()} = {}) {
+  const context = createContext();
+  const keys = createKeys({platform: mac, context});
+  keys.configure({layers: base.layers});
+  const timers = clock();
+  const ui = Object.create(base, {keys: {value: keys}, context: {value: context}});
+  const km = createKeymap(ui, {storage, timers});
+  Object.defineProperty(ui, 'keymap', {value: km});
+  const n = ++tags, hintsTag = `x3ui-key-hints-t${n}`, editorTag = `x3ui-keymap-editor-t${n}`;
+  customElements.define(hintsTag, makeKeyHints(window, ui));
+  customElements.define(editorTag, makeEditor(window, ui));
+  later(() => { km.dispose(); keys.dispose(); });
+  const bind = (id, ks, extra = {}) => { const off = keys.bind({id, keys: ks, run: () => ran.push(id), label: `Label ${id}`, ...extra}); later(off); return off; };
+  const ran = [];
+  const mount = tag => { const el = document.createElement(tag); document.body.append(el); later(() => el.remove()); return el; };
+  return {ui, keys, km, timers, context, storage, bind, ran, hints: () => mount(hintsTag), editor: () => mount(editorTag)};
+}
+
+const fire = (type, init, target = document) => {
+  const e = new KeyboardEvent(type, {bubbles: true, cancelable: true, composed: true, ...init});
+  target.dispatchEvent(e);
+  return e;
+};
+const down = (key, init = {}, target) => fire('keydown', {key, code: key === 'Alt' ? 'AltLeft' : `Key${key.toUpperCase()}`, ...init}, target);
+const up = (key, init = {}, target) => fire('keyup', {key, ...init}, target);
+const ALT = {altKey: true};
+const pointer = (type, init = {}) => document.dispatchEvent(new PointerEvent(type, {bubbles: true, composed: true, ...init}));
+
+/** Record what the hold controller shows: 'Alt'/'Mod' per show, null per hide. */
+function watchHold(km) {
+  const seen = [];
+  km.addEventListener('hold', e => seen.push(e.detail ? e.detail.fam : null));
+  return seen;
+}
+
+for (const [name, mac] of [['PC', false], ['Mac', true]]) {
+  describe(`hold-modifier controller on ${name}`, () => {
+    const MOD = mac ? {key: 'Meta', code: 'MetaLeft', metaKey: true} : {key: 'Control', code: 'ControlLeft', ctrlKey: true};
+    let r, seen, stop;
+    beforeEach(() => {
+      r = rig({mac});
+      r.bind('quick.1', 'Alt+1'); r.bind('studio.rec', 'Alt+R'); r.bind('save', 'Mod+S');
+      r.km.configure({holdMod: true});
+      seen = watchHold(r.km);
+      stop = r.km.start();
+      later(stop);
+    });
+
+    it('is on the platform it says it is on (the spoof reached the module)', () => {
+      expect(r.keys.isMac).to.equal(mac);
+    });
+
+    it('HOLDING Alt shows its live chords after 450 ms and hides on release; the keyup is prevented only now', () => {
+      const d = down('Alt', ALT);
+      expect(d.defaultPrevented, 'never on keydown').to.equal(false);
+      r.timers.tick(449);
+      expect(seen).to.deep.equal([]);
+      r.timers.tick(1);
+      expect(seen).to.deep.equal(['Alt']);
+      expect(r.km.hold.state).to.equal('shown');
+      const u = up('Alt');
+      expect(u.defaultPrevented, 'keeps Windows/Firefox from opening the menu bar').to.equal(true);
+      expect(seen).to.deep.equal(['Alt', null]);
+    });
+
+    it('lists only that modifier, and only chords live now', () => {
+      let detail;
+      r.km.addEventListener('hold', e => { detail = e.detail ?? detail; });
+      r.bind('edit.only', 'Alt+E', {when: 'editing'});
+      down('Alt', ALT); r.timers.tick(450);
+      expect(detail.candidates.map(c => c.id).sort()).to.deep.equal(['quick.1', 'studio.rec']);
+      up('Alt');
+      r.context.set('editing', true);
+      down('Alt', ALT); r.timers.tick(450);
+      expect(detail.candidates.map(c => c.id).sort()).to.deep.equal(['edit.only', 'quick.1', 'studio.rec']);
+    });
+
+    it('a TAP keeps the browser default (nothing shown, keyup not prevented)', () => {
+      down('Alt', ALT); r.timers.tick(200);
+      const u = up('Alt');
+      expect(u.defaultPrevented).to.equal(false);
+      r.timers.tick(1000);
+      expect(seen).to.deep.equal([]);
+    });
+
+    it('Alt+Shift (Windows layout switch) never shows and never prevents', () => {
+      down('Alt', ALT);
+      const s = down('Shift', {...ALT, shiftKey: true});
+      r.timers.tick(2000);
+      expect(seen).to.deep.equal([]);
+      expect(s.defaultPrevented).to.equal(false);
+      expect(up('Alt').defaultPrevented).to.equal(false);
+    });
+
+    it('VoiceOver Ctrl+Option in either order never shows', () => {
+      down('Alt', ALT); down('Control', {...ALT, ctrlKey: true}); r.timers.tick(2000);
+      up('Control'); up('Alt');
+      down('Control', {ctrlKey: true}); down('Alt', {...ALT, ctrlKey: true}); r.timers.tick(2000);
+      expect(up('Alt').defaultPrevented).to.equal(false);
+      expect(seen).to.deep.equal([]);
+    });
+
+    it('Option-click / Alt-click cancels (pointerdown), and never arms with a button already down', () => {
+      down('Alt', ALT);
+      pointer('pointerdown', {buttons: 1});
+      r.timers.tick(2000);
+      expect(seen).to.deep.equal([]);
+      up('Alt'); pointer('pointerup');
+      pointer('pointerdown', {buttons: 1});
+      down('Alt', ALT); r.timers.tick(2000);
+      expect(seen, 'Alt pressed while dragging').to.deep.equal([]);
+      pointer('pointerup');
+    });
+
+    it('Option-drag preparation: more than 8 px of travel cancels, jitter does not', () => {
+      down('Alt', ALT);
+      pointer('pointermove', {clientX: 10, clientY: 10});
+      pointer('pointermove', {clientX: 13, clientY: 12});
+      r.timers.tick(450);
+      expect(seen, 'a few px of jitter still shows').to.deep.equal(['Alt']);
+      up('Alt');
+      down('Alt', ALT);
+      pointer('pointermove', {clientX: 20, clientY: 20});
+      pointer('pointermove', {clientX: 40, clientY: 40});
+      r.timers.tick(450);
+      expect(seen).to.deep.equal(['Alt', null]);
+      up('Alt');
+    });
+
+    it('Option-typing: never arms inside a text field (the Option key types characters)', () => {
+      const input = document.createElement('input');
+      document.body.append(input); later(() => input.remove());
+      input.focus();
+      down('Alt', ALT, input);
+      r.timers.tick(2000);
+      expect(seen).to.deep.equal([]);
+      expect(up('Alt', {}, input).defaultPrevented).to.equal(false);
+    });
+
+    it('Alt+Tab (window blur) cancels, a later keyup is not prevented', () => {
+      down('Alt', ALT);
+      window.dispatchEvent(new Event('blur'));
+      r.timers.tick(2000);
+      expect(seen).to.deep.equal([]);
+      expect(up('Alt').defaultPrevented).to.equal(false);
+    });
+
+    it('blur and a hidden page hide a shown hint', () => {
+      down('Alt', ALT); r.timers.tick(450);
+      window.dispatchEvent(new Event('blur'));
+      expect(seen).to.deep.equal(['Alt', null]);
+      up('Alt');
+    });
+
+    it('a wheel cancels, armed or shown', () => {
+      down('Alt', ALT);
+      document.dispatchEvent(new WheelEvent('wheel', {bubbles: true}));
+      r.timers.tick(2000);
+      expect(seen).to.deep.equal([]);
+      up('Alt');
+      down('Alt', ALT); r.timers.tick(450);
+      document.dispatchEvent(new WheelEvent('wheel', {bubbles: true}));
+      expect(seen).to.deep.equal(['Alt', null]);
+    });
+
+    it('AltGr (AltGraph key or modifier state) never arms', () => {
+      down('AltGraph', {key: 'AltGraph', altKey: true, ctrlKey: true, modifierAltGraph: true});
+      down('Alt', {...ALT, ctrlKey: true, modifierAltGraph: true});
+      r.timers.tick(2000);
+      expect(seen).to.deep.equal([]);
+    });
+
+    it('Cmd/Ctrl+C held a while: the key cancels before the Mod delay', () => {
+      down(MOD.key, MOD);
+      r.timers.tick(500);
+      down('c', {...MOD, key: 'c'});
+      r.timers.tick(2000);
+      expect(seen).to.deep.equal([]);
+      expect(up(MOD.key).defaultPrevented).to.equal(false);
+    });
+
+    it('holding Mod shows after 900 ms (when enabled), and lists the Mod chords', () => {
+      let detail;
+      r.km.addEventListener('hold', e => { detail = e.detail ?? detail; });
+      down(MOD.key, MOD);
+      r.timers.tick(899);
+      expect(seen).to.deep.equal([]);
+      r.timers.tick(1);
+      expect(seen).to.deep.equal(['Mod']);
+      expect(detail.candidates.map(c => c.id)).to.deep.equal(['save']);
+      expect(up(MOD.key).defaultPrevented).to.equal(true);
+    });
+
+    it('a chord pressed while shown runs, and the hint closes', () => {
+      down('Alt', ALT); r.timers.tick(450);
+      down('1', {...ALT, key: '1', code: 'Digit1'});
+      expect(r.ran).to.deep.equal(['quick.1']);
+      expect(seen).to.deep.equal(['Alt', null]);
+      expect(up('Alt').defaultPrevented, 'the keyup after a chord is the browser\'s').to.equal(false);
+    });
+
+    it('auto-repeat of the held modifier does not restart or cancel it', () => {
+      down('Alt', ALT);
+      r.timers.tick(300);
+      down('Alt', {...ALT, repeat: true});
+      r.timers.tick(150);
+      expect(seen).to.deep.equal(['Alt']);
+    });
+
+    it('shows nothing when no chord would run, and then leaves the keyup alone', () => {
+      const e = rig({mac});
+      e.km.start();
+      const s = watchHold(e.km);
+      down('Alt', ALT); e.timers.tick(2000);
+      expect(s).to.deep.equal([]);
+      expect(up('Alt').defaultPrevented).to.equal(false);
+    });
+
+    it('an open modal dialog never arms', () => {
+      const dlg = document.createElement('dialog');
+      document.body.append(dlg);
+      dlg.showModal();
+      later(() => { dlg.close(); dlg.remove(); });
+      down('Alt', ALT); r.timers.tick(2000);
+      expect(seen).to.deep.equal([]);
+    });
+
+    it('holdHints:false and stop() turn it off; pause() suspends it', () => {
+      r.km.configure({holdHints: false});
+      down('Alt', ALT); r.timers.tick(2000); up('Alt');
+      expect(seen).to.deep.equal([]);
+      r.km.configure({holdHints: true});
+      const release = r.km.pause();
+      down('Alt', ALT); r.timers.tick(2000); up('Alt');
+      expect(seen).to.deep.equal([]);
+      release();
+      down('Alt', ALT); r.timers.tick(450); up('Alt');
+      expect(seen).to.deep.equal(['Alt', null]);
+      stop();
+      down('Alt', ALT); r.timers.tick(450); up('Alt');
+      expect(seen).to.deep.equal(['Alt', null], 'no listeners once stopped');
+    });
+
+    it('delays are configurable', () => {
+      r.km.configure({holdDelay: {Alt: 100}});
+      down('Alt', ALT); r.timers.tick(100);
+      expect(seen).to.deep.equal(['Alt']);
+    });
+  });
+}
+
+describe('Mod-hold defaults', () => {
+  it('is off on Mac and on elsewhere, and a pref turns it on', () => {
+    for (const [mac, expected] of [[true, []], [false, ['Mod']]]) {
+      const r = rig({mac});
+      r.bind('save', 'Mod+S');
+      const seen = watchHold(r.km);
+      later(r.km.start());
+      const init = mac ? {key: 'Meta', metaKey: true} : {key: 'Control', ctrlKey: true};
+      down(init.key, init); r.timers.tick(2000); up(init.key);
+      expect(seen.filter(Boolean), `mac=${mac}`).to.deep.equal(expected);
+    }
+    const r = rig({mac: true});
+    r.bind('save', 'Mod+S');
+    r.km.configure({holdMod: true});
+    const seen = watchHold(r.km);
+    later(r.km.start());
+    down('Meta', {metaKey: true}); r.timers.tick(900);
+    expect(seen).to.deep.equal(['Mod']);
+  });
+});
+
+describe('<x3ui-key-hints>', () => {
+  it('is a passive overlay: aria-hidden, inert, no focus taken, never a layer', async () => {
+    const r = rig();
+    r.bind('quick.1', 'Alt+1'); r.bind('studio.rec', 'Alt+R', {when: 'recording'});
+    r.context.set('recording', true);
+    const input = document.createElement('input');
+    document.body.append(input); later(() => input.remove());
+    input.focus();
+    const el = r.hints();
+    expect(el.getAttribute('aria-hidden')).to.equal('true');
+    expect(el.hasAttribute('inert')).to.equal(true);
+    // Option in a field would never arm, so hold from the body
+    input.blur();
+    const before = document.activeElement;
+    down('Alt', ALT); r.timers.tick(450);
+    expect(el.matches(':popover-open')).to.equal(true);
+    expect(document.activeElement).to.equal(before);
+    expect(el.shadowRoot.activeElement).to.equal(null);
+    expect(r.ui.layers.blocking, 'a passive hint blocks nothing').to.equal(false);
+    const text = el.shadowRoot.textContent;
+    expect(text).to.include('Label quick.1').and.include('Label studio.rec');
+    expect(el.shadowRoot.querySelector('.ctx')?.textContent, 'the context that made it live').to.equal('recording');
+    up('Alt');
+    expect(el.matches(':popover-open')).to.equal(false);
+  });
+
+  it('only lists live chords, and re-reads them when the context changes while it is open', async () => {
+    const r = rig();
+    r.bind('a', 'Alt+A'); r.bind('b', 'Alt+B', {when: 'on'});
+    const el = r.hints();
+    down('Alt', ALT); r.timers.tick(450);
+    expect(el.shadowRoot.querySelectorAll('li')).to.have.length(1);
+    r.context.set('on', true);
+    await settle();
+    expect(el.shadowRoot.querySelectorAll('li')).to.have.length(2);
+    up('Alt');
+  });
+
+  it('shows pending-sequence candidates after ~300 ms and hides when the sequence ends', () => {
+    const r = rig();
+    r.bind('go.home', 'g h'); r.bind('go.docs', 'g d');
+    const el = r.hints();
+    down('g', {key: 'g', code: 'KeyG'});
+    r.timers.tick(299);
+    expect(el.matches(':popover-open')).to.equal(false);
+    r.timers.tick(1);
+    expect(el.matches(':popover-open')).to.equal(true);
+    expect(el.shadowRoot.textContent).to.include('Label go.home').and.include('Label go.docs');
+    expect(el.shadowRoot.querySelector('.hd kbd').textContent).to.equal('G');
+    down('h', {key: 'h', code: 'KeyH'});
+    expect(r.ran).to.deep.equal(['go.home']);
+    expect(el.matches(':popover-open')).to.equal(false);
+  });
+
+  it('a quick sequence never flashes the overlay', () => {
+    const r = rig();
+    r.bind('go.home', 'g h');
+    const el = r.hints();
+    down('g', {key: 'g', code: 'KeyG'}); r.timers.tick(100);
+    down('h', {key: 'h', code: 'KeyH'}); r.timers.tick(1000);
+    expect(el.matches(':popover-open')).to.equal(false);
+  });
+
+  it('cancel() hides it with no key event, and a dead end says so', () => {
+    const r = rig();
+    r.bind('go.home', 'g h');
+    const el = r.hints();
+    down('g', {key: 'g', code: 'KeyG'}); r.timers.tick(300);
+    r.keys.cancel();
+    expect(el.matches(':popover-open')).to.equal(false);
+    down('g', {key: 'g', code: 'KeyG'}); r.timers.tick(300);
+    down('x', {key: 'x', code: 'KeyX'});
+    expect(el.matches(':popover-open')).to.equal(true);
+    expect(el.shadowRoot.querySelector('.dead')).to.not.equal(null);
+    r.timers.tick(1400);
+    expect(el.matches(':popover-open')).to.equal(false);
+  });
+
+  it('default anchor: the viewport corner, inside the viewport', () => {
+    const r = rig();
+    r.bind('a', 'Alt+A');
+    const el = r.hints();
+    down('Alt', ALT); r.timers.tick(450);
+    const b = el.getBoundingClientRect();
+    expect(b.width).to.be.greaterThan(0);
+    expect(b.right).to.be.at.most(innerWidth + 0.5);
+    expect(b.bottom).to.be.at.most(innerHeight + 0.5);
+    expect(b.left).to.be.at.least(0);
+    expect(b.top).to.be.at.least(0);
+    expect(b.right, 'near the end edge').to.be.greaterThan(innerWidth - 40);
+    up('Alt');
+  });
+
+  it('asks the anchors seam for the purpose "hints" (and passes the shape)', () => {
+    const r = rig();
+    r.bind('a', 'Alt+A');
+    const asked = [];
+    r.km.configure({anchors: {resolve: (purpose, o) => { asked.push([purpose, o.shape]); return {rect: {x: 200, y: 150, width: 0, height: 0}, placement: 'bottom-start'}; }}});
+    const el = r.hints();
+    down('Alt', ALT); r.timers.tick(450);
+    expect(asked[0]).to.deep.equal(['hints', 'column']);
+    const b = el.getBoundingClientRect();
+    expect(Math.round(b.left)).to.be.within(190, 210);
+    expect(b.top).to.be.within(150, 180);
+    up('Alt');
+  });
+
+  it('connecting starts the controller and disconnecting stops it (no stale listeners)', () => {
+    const r = rig();
+    r.bind('a', 'Alt+A');
+    const seen = watchHold(r.km);
+    const el = r.hints();
+    down('Alt', ALT); r.timers.tick(450); up('Alt');
+    expect(seen).to.deep.equal(['Alt', null]);
+    el.remove();
+    down('Alt', ALT); r.timers.tick(450); up('Alt');
+    expect(seen).to.deep.equal(['Alt', null]);
+    expect(r.km.hold.state).to.equal('idle');
+  });
+});
+
+/* ---------------- editor ---------------- */
+const rows = el => [...el.shadowRoot.querySelectorAll('li[data-id]')];
+const row = (el, id) => el.shadowRoot.querySelector(`li[data-id="${id}"]`);
+const recBtn = (el, id) => el.shadowRoot.querySelector(`[data-f="rec:${id}"]`);
+const say = el => el.shadowRoot.querySelector('[role=status]').textContent;
+const rec = (el, id, ...presses) => {
+  recBtn(el, id).click();
+  for (const p of presses) fire('keydown', {key: p.key, code: p.code ?? '', ctrlKey: !!p.ctrl, altKey: !!p.alt, shiftKey: !!p.shift, metaKey: !!p.meta});
+};
+async function settle() {
+  await sleep(0); await frames(1);
+}
+
+describe('<x3ui-keymap-editor>', () => {
+  let r, ed;
+  beforeEach(async () => {
+    r = rig();
+    await r.keys.loadReserved();
+    r.km.load('studio');
+    r.bind('player.toggle', ['Space', 'k'], {group: 'Playback', label: 'Play / pause'});
+    r.bind('player.mute', 'm', {group: 'Playback', label: 'Mute'});
+    r.bind('go.home', 'g h', {group: 'Navigation', label: 'Go home'});
+    r.bind('edit.bold', 'Mod+B', {group: 'Editing', label: 'Bold', when: 'editing'});
+    ed = r.editor();
+    await settle();
+  });
+
+  it('lists every binding by group with its keys and context chips', () => {
+    expect(rows(ed).map(li => li.dataset.id)).to.deep.equal(['player.toggle', 'player.mute', 'go.home', 'edit.bold']);
+    expect([...ed.shadowRoot.querySelectorAll('h3')].map(h => h.textContent)).to.deep.equal(['Playback', 'Navigation', 'Editing']);
+    expect([...row(ed, 'edit.bold').querySelectorAll('.ctx')].map(c => c.textContent)).to.deep.equal(['editing']);
+    expect(row(ed, 'go.home').querySelectorAll('kbd')).to.have.length(2);
+    expect(row(ed, 'player.toggle').querySelector('.keys').textContent).to.include('Space').and.include('K');
+  });
+
+  it('the live chip is highlighted and follows context without a re-render (focus stays)', async () => {
+    const li = row(ed, 'edit.bold');
+    expect(li.querySelector('.ctx').hasAttribute('data-live')).to.equal(false);
+    recBtn(ed, 'edit.bold').focus();
+    r.context.set('editing', true);
+    await settle();
+    expect(row(ed, 'edit.bold'), 'the row node is reused').to.equal(li);
+    expect(li.querySelector('.ctx').hasAttribute('data-live')).to.equal(true);
+    expect(ed.shadowRoot.activeElement).to.equal(recBtn(ed, 'edit.bold'));
+  });
+
+  it('filters by label, group or context chip', () => {
+    const f = ed.shadowRoot.querySelector('input');
+    f.value = 'editing'; f.dispatchEvent(new Event('input'));
+    expect(rows(ed).map(li => li.dataset.id)).to.deep.equal(['edit.bold']);
+    f.value = 'MUTE'; f.dispatchEvent(new Event('input'));
+    expect(rows(ed).map(li => li.dataset.id)).to.deep.equal(['player.mute']);
+    f.value = 'zzz'; f.dispatchEvent(new Event('input'));
+    expect(rows(ed)).to.have.length(0);
+    expect(ed.shadowRoot.querySelector('.empty')).to.not.equal(null);
+  });
+
+  it('records a chord, applies and persists at once', async () => {
+    rec(ed, 'player.mute', {key: 'j', code: 'KeyJ', ctrl: true, shift: true});
+    await settle();
+    expect(r.keys.normalize(r.keys.keysOf('player.mute')[0])).to.equal(r.keys.normalize('Mod+Shift+J'));
+    expect(parseOverrides(r.storage.data[storageKey('studio')]).map['player.mute']).to.have.length(1);
+    expect(row(ed, 'player.mute').querySelector('.keys').textContent).to.include('Shift');
+    expect(row(ed, 'player.mute').querySelector('.mine')).to.not.equal(null);
+    expect(say(ed)).to.include('Mute');
+  });
+
+  it('records with the shared identity rule: AZERTY Ctrl + the key labelled A is Mod+A', async () => {
+    rec(ed, 'player.mute', {key: 'a', code: 'KeyQ', ctrl: true});
+    await settle();
+    expect(r.keys.normalize(r.keys.keysOf('player.mute')[0])).to.equal(r.keys.normalize('Mod+A'));
+  });
+
+  it('records a two-key sequence', async () => {
+    rec(ed, 'player.mute', {key: 'x', code: 'KeyX'}, {key: 'y', code: 'KeyY'});
+    await settle();
+    expect(r.keys.keysOf('player.mute').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('x y')]);
+    expect(row(ed, 'player.mute').querySelectorAll('kbd')).to.have.length(2);
+  });
+
+  it('a plain key waits for a second key, then becomes a single key', async () => {
+    rec(ed, 'player.mute', {key: 'q', code: 'KeyQ'});
+    await sleep(1000);
+    expect(r.keys.keysOf('player.mute').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('q')]);
+  });
+
+  it('refuses a reserved chord with the reason, and changes nothing', async () => {
+    rec(ed, 'player.mute', {key: 'w', code: 'KeyW', ctrl: true});
+    await settle();
+    expect(r.keys.keysOf('player.mute')).to.deep.equal(['m']);
+    const msg = row(ed, 'player.mute').querySelector('.msg').textContent;
+    expect(msg).to.include('closes the tab');
+    expect(say(ed)).to.include('closes the tab');
+    expect(r.storage.data[storageKey('studio')]).to.equal(undefined);
+  });
+
+  it('refuses Alt+digit (browser tab switching) and, on Mac, accent dead keys', async () => {
+    rec(ed, 'player.mute', {key: '3', code: 'Digit3', alt: true});
+    await settle();
+    expect(row(ed, 'player.mute').querySelector('.msg').textContent).to.include('tabs');
+    ed.remove();
+    const m = rig({mac: true});
+    await m.keys.loadReserved();
+    m.bind('x', 'm', {label: 'X', group: 'G'});
+    const ed2 = m.editor();
+    await settle();
+    rec(ed2, 'x', {key: 'Dead', code: 'KeyE', alt: true});
+    await settle();
+    expect(row(ed2, 'x').querySelector('.msg').textContent).to.include('accent');
+    expect(m.keys.keysOf('x')).to.deep.equal(['m']);
+  });
+
+  it('refuses a key that is the start of a sequence (prefix) and names the clash', async () => {
+    rec(ed, 'player.mute', {key: 'g', code: 'KeyG'});
+    await sleep(1000);
+    expect(r.keys.keysOf('player.mute')).to.deep.equal(['m']);
+    expect(row(ed, 'player.mute').querySelector('.msg').textContent).to.include('Go home');
+  });
+
+  it('a duplicate offers Use here (unassigns there) or Swap, and Cancel leaves everything', async () => {
+    // Mod+B is Bold's (in context "editing"); same context is required for a true duplicate, so use two unconditioned ones
+    r.bind('a.one', 'Alt+Q', {label: 'One', group: 'Dups'}); r.bind('a.two', 'Alt+W', {label: 'Two', group: 'Dups'});
+    await settle();
+    rec(ed, 'a.two', {key: 'q', code: 'KeyQ', alt: true});
+    await settle();
+    const msg = row(ed, 'a.two').querySelector('.msg');
+    expect(msg.textContent).to.include('One');
+    expect([...msg.querySelectorAll('button')].map(b => b.textContent)).to.deep.equal(['Use here', 'Swap', 'Cancel']);
+    expect(r.keys.keysOf('a.two')).to.deep.equal(['Alt+W'], 'nothing changes until chosen');
+    msg.querySelectorAll('button')[2].click();
+    await settle();
+    expect(row(ed, 'a.two').querySelector('.msg')).to.equal(null);
+    expect(ed.shadowRoot.activeElement, 'focus returns to the record button').to.equal(recBtn(ed, 'a.two'));
+
+    rec(ed, 'a.two', {key: 'q', code: 'KeyQ', alt: true});
+    await settle();
+    row(ed, 'a.two').querySelectorAll('.msg button')[0].click(); // Use here
+    await settle();
+    expect(r.keys.keysOf('a.two').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Alt+Q')]);
+    expect(r.keys.keysOf('a.one')).to.deep.equal([], 'unassigned there');
+
+    rec(ed, 'a.one', {key: 'w', code: 'KeyW', alt: true}); // now free: plain assign
+    await settle();
+    expect(r.keys.keysOf('a.one').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Alt+W')]);
+
+    rec(ed, 'a.two', {key: 'w', code: 'KeyW', alt: true}); // clash with One again: swap
+    await settle();
+    row(ed, 'a.two').querySelectorAll('.msg button')[1].click();
+    await settle();
+    expect(r.keys.keysOf('a.two').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Alt+W')]);
+    expect(r.keys.keysOf('a.one').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Alt+Q')]);
+    const saved = parseOverrides(r.storage.data[storageKey('studio')]).map;
+    expect(Object.keys(saved).sort()).to.deep.equal(['a.one', 'a.two']);
+  });
+
+  it('the same key in another context is info, not a conflict, and applies', async () => {
+    r.bind('ctx.a', 'Alt+Z', {label: 'Zed', group: 'Ctx', when: 'one'});
+    r.bind('ctx.b', 'Alt+X', {label: 'Ex', group: 'Ctx', when: 'two'});
+    await settle();
+    rec(ed, 'ctx.b', {key: 'z', code: 'KeyZ', alt: true});
+    await settle();
+    expect(r.keys.keysOf('ctx.b').map(r.keys.normalize)).to.deep.equal([r.keys.normalize('Alt+Z')]);
+    const info = row(ed, 'ctx.b').querySelector('.msg');
+    expect(info.hasAttribute('data-info')).to.equal(true);
+    expect(info.textContent).to.include('Zed').and.include('another context');
+  });
+
+  it('Escape cancels, Backspace unassigns, Reset and Reset all restore', async () => {
+    rec(ed, 'player.mute', {key: 'Escape', code: 'Escape'});
+    await settle();
+    expect(r.keys.keysOf('player.mute')).to.deep.equal(['m']);
+    expect(r.km.hold.state).to.equal('idle');
+    rec(ed, 'player.mute', {key: 'Backspace', code: 'Backspace'});
+    await settle();
+    expect(r.keys.keysOf('player.mute')).to.deep.equal([]);
+    expect(row(ed, 'player.mute').querySelector('.none')).to.not.equal(null);
+    row(ed, 'player.mute').querySelector('[data-f^="reset:"]').click();
+    await settle();
+    expect(r.keys.keysOf('player.mute')).to.deep.equal(['m']);
+    rec(ed, 'player.mute', {key: 'u', code: 'KeyU', ctrl: true});
+    rec(ed, 'go.home', {key: 'b', code: 'KeyB', ctrl: true, alt: true});
+    await settle();
+    expect(Object.keys(r.km.overrides())).to.have.length(2);
+    ed.shadowRoot.querySelector('[data-f="all"]').click();
+    await settle();
+    expect(r.keys.keysOf('player.mute')).to.deep.equal(['m']);
+    expect(r.keys.keysOf('go.home')).to.deep.equal(['g h']);
+    expect(r.storage.data[storageKey('studio')]).to.equal(undefined);
+    expect(ed.shadowRoot.querySelector('[data-f="all"]')).to.equal(null);
+  });
+
+  it('while recording, the pressed chord does not run its command or show a hint', async () => {
+    r.bind('save', 'Mod+S', {group: 'X', label: 'Save'});
+    later(r.km.start());
+    const seen = watchHold(r.km);
+    await settle();
+    rec(ed, 'player.mute', {key: 's', code: 'KeyS', ctrl: true});
+    await settle();
+    expect(r.ran).to.deep.equal([]);
+    expect(seen).to.deep.equal([]);
+  });
+
+  it('removing the editor mid-recording releases the keyboard', async () => {
+    r.bind('save', 'Mod+S', {group: 'X', label: 'Save'});
+    recBtn(ed, 'player.mute').click();
+    ed.remove();
+    fire('keydown', {key: 's', code: 'KeyS', ctrlKey: true});
+    expect(r.ran).to.deep.equal(['save']);
+  });
+
+  it('survives unknown ids in the store and reflects load() live', async () => {
+    r.storage.setItem(storageKey('studio'), JSON.stringify({v: 1, keys: {'removed.command': ['Alt+Y'], 'player.mute': ['Alt+M']}}));
+    r.km.load('studio');
+    await settle();
+    expect(rows(ed)).to.have.length(4);
+    expect(r.keys.keysOf('player.mute')).to.deep.equal(['Alt+M']);
+    expect(row(ed, 'player.mute').querySelector('.mine')).to.not.equal(null);
+  });
+
+  it('is fully keyboard operable (real keys): Tab to Record, Enter, press the shortcut', async () => {
+    ed.shadowRoot.querySelector('input').focus();
+    await sendKeys({press: 'Tab'});
+    expect(ed.shadowRoot.activeElement).to.equal(recBtn(ed, 'player.toggle'));
+    await sendKeys({press: 'Tab'}); // Mute's Record button (no Reset button on an untouched row)
+    expect(ed.shadowRoot.activeElement).to.equal(recBtn(ed, 'player.mute'));
+    await sendKeys({press: 'Enter'});
+    expect(recBtn(ed, 'player.mute').getAttribute('aria-pressed')).to.equal('true');
+    await sendKeys({press: 'Control+Shift+Y'});
+    await settle();
+    expect(r.keys.normalize(r.keys.keysOf('player.mute')[0])).to.equal(r.keys.normalize('Mod+Shift+Y'));
+    expect(ed.shadowRoot.activeElement, 'focus stays on the row').to.equal(recBtn(ed, 'player.mute'));
+    expect(recBtn(ed, 'player.mute').getAttribute('aria-pressed')).to.equal('false');
+    // the key that finished the recording must not re-trigger the button
+    await sendKeys({press: 'Space'});
+    await sleep(50);
+    expect(recBtn(ed, 'player.mute').getAttribute('aria-pressed')).to.equal('true');
+    await sendKeys({press: 'Escape'});
+    await settle();
+    expect(recBtn(ed, 'player.mute').getAttribute('aria-pressed')).to.equal('false');
+  });
+});
+
+describe('install() wiring and real keys', () => {
+  it('importing the module adds ui.keymap and defines both elements for the installed window', () => {
+    // plain typeof checks: a failing chai assertion would try to inspect the whole package object
+    expect(typeof base.keymap?.configure).to.equal('function');
+    expect(typeof customElements.get('x3ui-key-hints')).to.equal('function');
+    expect(typeof customElements.get('x3ui-keymap-editor')).to.equal('function');
+    expect(base.css.keyHints instanceof CSSStyleSheet).to.equal(true);
+  });
+
+  it('really holding Alt shows the shared <x3ui-key-hints>, and releasing hides it', async () => {
+    const off = base.keys.bind({id: 'wire.alt', keys: 'Alt+J', label: 'Wire test', run() {}});
+    later(off);
+    const prev = base.keymap.configure({holdDelay: {Alt: 40}}).holdDelay;
+    later(() => base.keymap.configure({holdDelay: prev}));
+    const el = document.createElement('x3ui-key-hints');
+    document.body.append(el);
+    later(() => el.remove());
+    document.body.focus();
+    await sendKeys({down: 'Alt'});
+    await sleep(120);
+    const shown = el.matches(':popover-open');
+    const text = el.shadowRoot.textContent;
+    await sendKeys({up: 'Alt'});
+    await sleep(30);
+    expect(shown).to.equal(true);
+    expect(text).to.include('Wire test');
+    expect(el.matches(':popover-open')).to.equal(false);
+  });
+
+  it('a real quick tap of Alt never shows anything', async () => {
+    const off = base.keys.bind({id: 'wire.tap', keys: 'Alt+J', label: 'Wire tap', run() {}});
+    later(off);
+    const el = document.createElement('x3ui-key-hints');
+    document.body.append(el);
+    later(() => el.remove());
+    await sendKeys({press: 'Alt'});
+    await sleep(600);
+    expect(el.matches(':popover-open')).to.equal(false);
+  });
+});
