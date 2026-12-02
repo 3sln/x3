@@ -1029,14 +1029,14 @@ core patches.
   - **Shared with search (coordinator request):** `commandRow(ui, state, extra)` and `runCommand(ui, name, {source, defer})` live in
     `src/compositions/pick/commands.js`; palette and search both import them (search's own copies are gone; its chips now come from
     the shared row: positive `when` terms of an available command, instead of search's `contextual` flag, which meant unavailable). `defer` is optional (omitted: runs immediately).
-  - **Decision (D-pending):** `.size-limit.mjs` leaves imports of *another composition* external as well as core, so palette's
+  - **Decision (D089):** `.size-limit.mjs` leaves imports of *another composition* external as well as core, so palette's
     2 KB budget excludes pick (which has its own entry). **Why:** same reasoning as D075, palette is only ever used with pick
     imported. **Alternatives:** count pick's 7 KB in palette (no budget could hold).
-  - **Decision (D-pending):** default keys are both `Mod+K` and `Mod+Shift+P` (the concept's element example), registered as
+  - **Decision (D090):** default keys are both `Mod+K` and `Mod+Shift+P` (the concept's element example), registered as
     the `palette.open` command (`listed: false`, `allowInEditable`) by the service at install, and again per element so that
     stacking restores them. **Why:** Mod+K is the common habit, Mod+Shift+P the VS Code one; neither is on the reserved list.
     **Alternatives:** only Mod+Shift+P (the prototype default).
-  - **Decision (D-pending):** the palette is one pick source whose rows carry a `section`; a query uses one flat "Commands"
+  - **Decision (D091):** the palette is one pick source whose rows carry a `section`; a query uses one flat "Commands"
     section ranked by match position. **Why:** groups are meaningless once filtered, and the best hit should be first.
     **Alternatives:** keep groups when filtering.
   - Not done / for later: recents of a command that has since become unavailable show dimmed rather than disappearing (the
@@ -1692,6 +1692,21 @@ suite gets slow).
 ### D088 — P2.4: rows are read through `live` for commands, hybrid names failed engines in `failed` and …
 **Decision**: rows are read through `live` for commands, hybrid names failed engines in `failed` and search turns it into the note `"<engine> unavailable"` in pick's scope, so engines stay DOM-free and untranslated. **Alternatives:** engines yield a preformatted note (English in a DOM-free module).
 (Recorded in the P2.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D089 — P2.3: `.size-limit.mjs` leaves imports of *another composition* external as well as core, so …
+**Decision**: `.size-limit.mjs` leaves imports of *another composition* external as well as core, so palette's 2 KB budget excludes pick (which has its own entry). **Why:** same reasoning as D075, palette is only ever used with pick imported. **Alternatives:** count pick's 7 KB in palette (no budget could hold).
+(Recorded in the P2.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D090 — P2.3: default keys are both `Mod+K` and `Mod+Shift+P` (the concept's element example) …
+**Decision**: default keys are both `Mod+K` and `Mod+Shift+P` (the concept's element example), registered as the `palette.open` command (`listed: false`, `allowInEditable`) by the service at install, and again per element so that stacking restores them. **Why:** Mod+K is the common habit, Mod+Shift+P the VS Code one; neither is on the reserved list. **Alternatives:** only Mod+Shift+P (the prototype default).
+(Recorded in the P2.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D091 — P2.3: the palette is one pick source whose rows carry a `section`; a query uses one flat …
+**Decision**: the palette is one pick source whose rows carry a `section`; a query uses one flat "Commands" section ranked by match position. **Why:** groups are meaningless once filtered, and the best hit should be first. **Alternatives:** keep groups when filtering.
+(Recorded in the P2.3 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
