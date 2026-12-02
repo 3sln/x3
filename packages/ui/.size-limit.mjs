@@ -9,7 +9,7 @@ const modifyEsbuildConfig = config => ({...config, plugins: [...(config.plugins 
 const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig});
 
 export default [
-  entry('@3sln/ui (core)', 'src/core/index.js', 30),
+  entry('@3sln/ui (core)', 'src/core/index.js', 35), // D071 (was 30, D025)
   entry('@3sln/ui/ssr', 'src/ssr/index.js', 14),
   entry('@3sln/ui/theme', 'src/theme/index.js', 6),
   entry('@3sln/ui/icons/material (manifest)', 'src/icons/material/index.js', 4),

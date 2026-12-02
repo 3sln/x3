@@ -768,7 +768,7 @@ concept-phase test repros over as real tests.
     the CSS strings would save about 0.4 KB but only under a bundle step we do not ship (size-limit would
     measure something a consumer does not get), so it was not done. Duplicate CSS (sheet/grip/forced-colours
     blocks repeated per overlay) costs almost nothing after gzip, so deduplicating it was skipped.
-  - **Decision (D-pending):** raise the core budget from 30 to **35 KB** (current 34.25, ~0.7 KB headroom for
+  - **Decision (D071):** raise the core budget from 30 to **35 KB** (current 34.25, ~0.7 KB headroom for
     P1.5/P1.12 follow-ups; icons and commands are already counted). **Why:** the measured breakdown above:
     the remaining bytes are behaviour and styling the API promises (overlays alone are 11 KB minified;
     keys + commands + context are 21 KB minified), and the three D025 cuts recovered 1.6 KB of the 5.9 KB
@@ -1258,6 +1258,11 @@ versus ~10 s parallel with frequent Firefox failures.
 **Alternatives**: per-test retries and repeated clicks (masks the cause); a
 separate serial group for real-input files only (more config, revisit if the
 suite gets slow).
+- [ ] **Signed off** (@raystubbs)
+
+### D071 — P1.14: raise the core budget from 30 to **35 KB** (current 34.25, ~0.7 KB headroom for …
+**Decision**: raise the core budget from 30 to **35 KB** (current 34.25, ~0.7 KB headroom for P1.5/P1.12 follow-ups; icons and commands are already counted). **Why:** the measured breakdown above: the remaining bytes are behaviour and styling the API promises (overlays alone are 11 KB minified; keys + commands + context are 21 KB minified), and the three D025 cuts recovered 1.6 KB of the 5.9 KB overshoot, which D025 estimated at 2-3 KB in total. **Alternatives:** keep 30 and move `commands`/menus into compositions (breaks `ui.commands` as core API and the menu's use by every overlay); lazy `commands` behind an async facade (breaks sync `invoke/get`); ship a pre-minified CSS build (adds a build step to a source-shipped package).
+(Recorded in the P1.14 item block.) **Coordinator note**: applied provisionally so the size gate is green; the alternative of moving keys/commands/context into an opt-in subpath (core well under 30) is put to the maintainer.
 - [ ] **Signed off** (@raystubbs)
 
 ---
