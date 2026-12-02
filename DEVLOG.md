@@ -2088,6 +2088,8 @@ suite gets slow).
 
 ## Findings
 
+- Test flakes seen during P3 (all pass on rerun): Chromium occasionally drops the click of the first tap after page load (nook-mobile does a warm-up tap); Firefox occasionally hits the 120 s browser timeout on a file. Watch; if they recur on main, investigate the wtr/playwright launch rather than adding waits.
+
 - `.claude/coord/` (requirements, research, reviews) is gitignored, so the
   concept-phase reviews cited above exist only locally. Commit them under
   `concepts/` if they should survive the checkout.
