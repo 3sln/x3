@@ -78,6 +78,31 @@ Each loads on first use, so the frame itself stays small.
 - **Nook options.** Nook's own menu, which the app cannot add to: Guide, Keyboard shortcuts (only when `@3sln/ui/keymap` is loaded, the app has bindings and there is a keyboard-class pointer), side, button mode, turn off, and reset for this app.
 - **Find and palette.** `ui.nook.open('find')` opens [search](./?c=%2Fsearch.md) when loaded, else the [palette](./?c=%2Fpalette.md), else the menu.
 
+## Touch
+
+On a device with a touch screen the frame loads its touch layer on first use. Every gesture starts on the handle (or the docked cell) and **belongs to it** until the finger lifts ([gesture ownership](./?c=%2Fgesture.md)): nothing under the finger reacts, not even a seek bar the swipe crosses, and the click that follows a swipe is swallowed.
+
+<deck-demo id="x3ui-nook-touch" src="/demos/nook-touch.js"></deck-demo>
+
+| Gesture | Does |
+|---|---|
+| Tap | The menu (screen readers: double-tap, the same menu; the strip is never required) |
+| Hold until the ring fills, then let go | Nook options. Only on release, and only if the finger did not move: moving after the hold is still a swipe |
+| Swipe sideways, toward the middle | The quick strip, **above the finger**: icon only, slot 1 nearest the thumb, the slot under the finger lit with its name above. Let go to run it |
+| Swipe up, or diagonally | The menu, once the finger has gone 80 px up or flicked |
+| Slide back to where you started | Cancels (the origin ring turns red: "Let go to cancel") |
+| Rest on a choice or range, then slide up | A choice shows its options above the strip, picked by height; a range shows a scrubber |
+
+- **Sideways or up** is decided once the finger has travelled the lock distance (16 px; the **Swipe sensitivity** item in the menu's Nook group makes it 26 px, gentle, or 10 px, quick), by angle: under 35° from horizontal is sideways.
+- **Selection is geometry.** The slot is worked out from how far the finger is from the handle's centre, so a quick blind flick picks the same slot as a slow drag, and slots never move (see Quick items).
+- **What release does** follows the item's kind: a `do` runs, a toggle flips, a two-option choice flips. A choice with more options leaves its options up as buttons to tap (nothing changes until you pick). A range does nothing on a plain release; it says how to adjust it.
+- **Rest, then slide up** is guarded against the accidental seek a rising thumb arc used to cause. "Up" is measured across the line of the swipe itself, so an arcing sideways swipe never counts as up. The finger must rest 150 ms on the slot first, so sweeping past it never arms it. A range commits only after a deliberate sideways scrub inside the scrubber (higher up is finer), and with [toasts](./?c=%2Ftoast.md) loaded the change comes with Undo. Slide back down to return to the strip.
+- **Out of the way of the system.** The strip runs inward from the handle, away from the screen edge where Android's back gesture and iOS's edge swipe live, and it sits 92 px above the touch point so neither the fingertip nor the thumb pad covers it.
+- **Haptics.** Where the browser can vibrate (Android), each slot change, a full hold ring and a slide up give a short tick; iOS has no API, so blind use there relies on the geometry.
+- **Nothing runs late.** If the nook turns off, re-docks or suspends under a dialog mid-swipe, the gesture is cancelled and its release runs nothing.
+
+With a mouse the same drags work (hold is a long press). Apps that want the gestures on a device without a touch screen (a demo, a kiosk) attach the layer themselves: `ui.nook.use((await import('@3sln/ui/nook/touch')).default)`.
+
 ## Under an app's modal
 
 While an app's modal dialog is open (a plain `dialog.showModal()` included) the nook **suspends**: the handle hides, its surfaces close, any gesture in flight is cancelled, its anchors step aside, and none of its keys or gestures act (Escape belongs to the dialog).
@@ -119,7 +144,7 @@ For the touch and keyboard layers: `interaction()` returns `{signal, end}`, whos
 
 ## Not yet
 
-The touch gestures (sideways for the strip above the finger, up for the menu, hold for options, rest then slide up on a choice or range) and the keyboard layer (hold Alt for numbered quick items, shortcuts for every nook surface, the sequences overlay, the hands-on guide) build on this frame next.
+Touch: a switch for the haptic ticks, the first-run hint, and hiding the handle while the on-screen keyboard is up. The keyboard layer (hold Alt for numbered quick items, shortcuts for every nook surface, the sequences overlay, the hands-on guide) builds on this frame next.
 
 ## Text and tokens
 

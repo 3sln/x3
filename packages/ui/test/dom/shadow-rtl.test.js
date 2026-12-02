@@ -3,7 +3,7 @@
 // (popover, menu with submenu, context menu, dialog and sheet, tooltip) and their placement is checked
 // against the direction. Demos import by package name, like the deck does.
 import {expect} from 'chai';
-import {sendKeys} from '@web/test-runner-commands';
+import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import '../../src/compositions/toast/index.js';
 import '../../src/compositions/toolbar/index.js';
@@ -21,6 +21,7 @@ import media from '../../../../deck/demos/media.js';
 import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
 import nook from '../../../../deck/demos/nook.js';
+import nookTouch from '../../../../deck/demos/nook-touch.js';
 import placeBasic from '../../../../deck/demos/place-basic.js';
 import palette from '../../../../deck/demos/palette.js';
 import pick from '../../../../deck/demos/pick.js';
@@ -32,7 +33,7 @@ import toast from '../../../../deck/demos/toast.js';
 import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
-const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, media, menu, motion, nook, 'place-basic': placeBasic,
+const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, media, menu, motion, nook, 'nook-touch': nookTouch, 'place-basic': placeBasic,
   palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -353,6 +354,35 @@ for (const mode of MODES) {
       expect(await until(() => f.matches(':state(floating)'))).to.equal(true);
       const r = f.handle.getBoundingClientRect();
       expect(r.left > innerWidth / 2, 'the right hand stays on the physical right, in rtl too').to.equal(true);
+      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('nook-touch: a sideways swipe from the docked cell crosses the seek bar without moving it, and runs the slot', async () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
+      m = await mount(nookTouch, mode);
+      const phone = m.$('iframe'), w = phone.contentWindow, d = phone.contentDocument;
+      const f = d.querySelector('x3ui-nook-frame');
+      expect(await until(() => f.matches(':state(docked)') && !!f.handle), 'docked in the phone tab bar').to.equal(true);
+      phone.scrollIntoView({block: 'center'});
+      await frames(2);
+      const off = phone.getBoundingClientRect(), b = phone.clientLeft, r = f.handle.getBoundingClientRect();
+      expect(off.bottom, 'the phone fits the test viewport').to.be.at.most(innerHeight);
+      const x0 = off.left + b + r.left + r.width / 2, y0 = off.top + b + r.top + r.height / 2;
+      const time = () => d.querySelector('#time').textContent, before = time();
+      const TOUCH = !navigator.userAgent.includes('Firefox');
+      const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };
+      // slot 2 (Back 15 s) is ~2.5 slots inward; the path rises over the seek bar
+      await go('down', x0, y0);
+      for (const dx of [12, 24, 40, 60, 90]) await go('move', x0 - dx, y0 - dx * 0.2);
+      expect(f.root.querySelectorAll('.ml .s > *').length, 'the strip').to.be.greaterThan(3);
+      const s1 = f.root.querySelectorAll('.ml .s > *')[1].getBoundingClientRect();
+      await go('move', off.left + b + s1.left + s1.width / 2, y0 - 30);
+      await go('up', off.left + b + s1.left + s1.width / 2, y0 - 30);
+      expect(await until(() => d.querySelector('#out').textContent === 'Back 15 s')).to.equal(true);
+      expect(d.querySelector('#hits').textContent, 'the seek bar never saw it').to.equal('Seek bar: no touches yet');
+      expect(time()).to.not.equal(before); // only the command moved the position (back 15 s)
+      expect(w.document.querySelector('x3ui-popover.menu')).to.equal(null);
       for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
       expect(errors).to.deep.equal([]);
     });

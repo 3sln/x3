@@ -1302,8 +1302,65 @@ core patches.
     while the popover is open. A popover's layer entry is pushed on its async `toggle` event, a frame after `:popover-open`
     in Firefox (tests wait for it). Not done: haptics, first-run hint, the hands-on guide, `--x3-overlay-inset-inline`, hiding
     the handle while the on-screen keyboard is up (P3.2/P3.4).
-- [ ] **P3.2 — Mobile gestures.** Strip above the finger, menu, slide-up-to-
+- [x] **P3.2 — Mobile gestures.** Strip above the finger, menu, slide-up-to-
   scrub with safeguards (D018), 48 px edge clearance; CDP-touch tests.
+
+  *Built* (commit: see branch): `src/compositions/nook/mobile.js` (the touch layer; frame/menu/options/model/prefs untouched),
+  export `@3sln/ui/nook/touch`, size entry "nook: touch (lazy)", card section "Touch" in `deck/nook.md`, demo
+  `deck/demos/nook-touch.js` (a tomo-like phone in an iframe: book list, mini player with a real `ui.gesture` seek bar right
+  under the strip's path, tab bar with the nook dock; in the shadow-root/RTL harness with a driven swipe), tests
+  `test/dom/nook-mobile.test.js` (26, Chromium real CDP touch, Firefox real mouse), i18n strings (en, es).
+  - Gestures, all through `ui.gesture.drag` on each handle element (threshold = 10 px slop, so the claim makes the handle
+    the only owner and core's guard swallows the click): tap -> the frame's own click (menu); hold 480 ms with a ring, opens
+    options **on release** only, moving after the hold is a swipe (M3); lock at 16 px (sensitivity gentle 26 / quick 10),
+    angle < 35° inward = strip, up/diagonal = menu (commit at 80 px or a 0.45 px/ms flick, back on the origin cancels), outward
+    or down = nothing; moved past the slop but released before the lock = a sloppy tap (menu). Strip: a manual popover in
+    `nook.root` (top layer, follows the nook into a scoped modal), 92 px above the handle centre, inward from the handle
+    (slot 1 nearest the thumb; side from the handle's position, so docks work too), slot width 56 px shrinking to 44 to fit
+    the room, slots = `nook.quick()` exactly (M5), selection by distance with 6 px hysteresis (blind flicks), origin ring =
+    cancel, 36 px past the end = cancel. Release: `runQuick` (2-option choices flip there); `{expand}` choice -> a
+    `popover=auto` group of tappable options (light dismiss, Escape); `{expand}` range -> a say() hint. Rest 150 ms on a
+    choice/range then slide up (perpendicular to the lock direction) > 60 px: option column (34 px per option) or scrubber
+    (240 px = full span, x0.2 above 150 px, rounds to `step`, grows with the reading direction); a range commits only after
+    > 8 px sideways inside the scrubber, with an Undo toast if `ui.toast` is loaded; sliding back below 30 px returns to the
+    strip (M2: the slot stays lit). Each gesture holds `nook.interaction()`; its abort cancels the drag and nothing runs.
+    Haptics: `navigator.vibrate` ticks after user activation (Android). Contextmenu from a touch long press is swallowed so
+    options open only on release. Screen readers: the layer is `aria-hidden`; tap = menu.
+  - Review regressions ported: M1 (20° arc over Seek never seeks; slot 3 runs), M2, M3, M5, M6 (the menu field opened by
+    a swipe is the same element through a composition sequence; synthetic composition events, the wtr plugin has no IME
+    command), M8 (no "lift" wording), M9 (no quick items: sideways opens the menu on release). M4 (menu quick row mirrored
+    to the strip) is menu.js's: **not fixed** (see below).
+  - Gates (local, all run): `bun run test`: Node 217, Bun 217, DOM Chromium 664/664; Firefox 631 + 6 skipped with 1
+    failure in `context.test.js` (IntersectionObserver visibility, a 120 s browser timeout under load: it and nook-mobile
+    pass on a rerun, 36/36). An earlier full run had one Chromium flake in the tap test (hardened with a 400 ms settle; 3
+    clean reruns since). `bun run lint` ok, `bun run build` ok, `bun run size`: nook: touch
+    (lazy) 5.41 KB of 6 (new), nook 6.13 of 10, menu 2.56 of 3, options 1.54 of 2, core 34.32 of 35, all unchanged. WebKit
+    unavailable; no real phone: thresholds are the concept's, untuned (D018).
+  - **Decision (D-pending):** swipe sensitivity is a `nook.sensitivity` choice command the touch layer registers (Nook group of
+    the menu), stored as `sensitivity` in `nook:v1:shared` by mobile.js itself (`writePrefs` keeps unknown fields). **Why:**
+    P3.2 was scoped to mobile.js; prefs.js/options.js are shared with P3.3. **Alternatives:** a `sensitivity` field in
+    `readPrefs/writePrefs` and a Sensitivity submenu in nook options (better home; fold in at P3.4).
+  - **Decision (D-pending):** the strip and options are popovers in `nook.root` (manual for the live strip, auto for
+    tap options), not fixed divs. **Why:** top layer above app popovers and modals' content without z-index fights, viewport
+    coordinates even inside a scoped dialog, light dismiss for free. **Alternatives:** fixed elements at `--x3-z-chrome`.
+  - **Decision (D-pending):** the inward direction comes from the handle's position (right half -> strip runs left), not
+    from the `hand` pref. **Why:** a dock cell is wherever the app put it; for the floating handle both agree.
+    **Alternatives:** `hand` only.
+  - **Decision (D-pending):** a 3+ option choice released on the strip opens tappable options; a range released without
+    slide-up does nothing and says "Rest on it, then slide up to adjust" via `say()`. **Why:** no hidden state change
+    (review D5e/Q-G); the range stays reachable in the menu. **Alternatives:** open the menu at that item.
+  - **Decision (D-pending):** `@3sln/ui/nook/touch` export, so an app (or the demo) can attach the gestures on a device
+    without a coarse pointer (`ui.nook.use(touch)`). Touch budget 6 KB (5.41: the engine plus its own sheet; loaded only on
+    coarse-pointer devices). **Alternatives:** a frame attribute (frame.js is shared).
+  - Found upstream / for later: core `gesture` arms its click guard on its own module window and kills the *next* click
+    anywhere within 350 ms of a claimed release, even when no click followed the swipe (touch swipes never click): a quick
+    tap on the tap-options or an Undo toast right after a swipe is eaten (tests wait 400 ms). It also listens on the
+    module's window only, so in an iframe the click after a mouse drag is not swallowed (mobile.js swallows it on the
+    handle itself). Suggest: drop the guard on the next pointerdown, and use `owner.ownerDocument.defaultView`. Removing an
+    iframe does not disconnect its elements, so a frame inside one keeps its i18n watcher and throws later (the demo
+    removes its app before the iframe). M4: menu.js's quick row reads 1..N left to right; on the right hand the strip
+    puts 1 nearest the thumb (rightmost), so the row should be `row-reverse` there (P3.4). Not done: a haptics switch,
+    the first-run hint, hiding the handle while the on-screen keyboard is up, sensitivity in nook options.
 - [ ] **P3.3 — Desktop.** Alt-hold quick options (D016), lazy palette/search/
   keymap, sequences overlay, guide.
 - [ ] **P3.4 — Nook card, demos (tomo mobile, donki desktop), i18n.** Budget

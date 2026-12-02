@@ -54,6 +54,10 @@
       "development": "./src/compositions/nook/index.js",
       "default": "./src/compositions/nook/index.js"
     },
+    "./nook/touch": {
+      "development": "./src/compositions/nook/mobile.js",
+      "default": "./src/compositions/nook/mobile.js"
+    },
     "./toast": {
       "development": "./src/compositions/toast/index.js",
       "default": "./src/compositions/toast/index.js"
