@@ -29,6 +29,10 @@ const off = ui.commands.register({
 off();                                   // or off.update({label: 'New'}) to patch in place
 ```
 
+`label`, `icon`, `group`, `description`, `disabled`, `unavailable`, `value`, `options`, `min` and `max` may be functions; each receives `{t, context}`: `t` translates in the `x3ui.commands` scope for the document's locale, and `context` is the live context. `register([def, def, …])` takes an array and returns one disposer for all of them (`update()` is per definition, so it is absent on the array form). A truthy `unavailable` is shown as the reason even when `disabled` carries its own text.
+
+Commands read your own state (`value: () => playing`, `disabled: () => !book`), and the registry cannot see it change. After you change such state, call **`ui.commands.changed()`**: it fires one coalesced `change`, and every bound button, toolbar entry, palette row and nook strip repaints. Without it they go stale. (`ui.context`, `ui.keys` and i18n changes already trigger it.)
+
 Other flags: `quick` (nook strip order), `priority` (order within its group in lists, and the key tie-break), `listed: false`, `allowInEditable`, `repeat`, `overrideControls`, `inLayer` (stays available under a modal), and `register(def, {layer})` to scope a command to a dialog. Choices take `options: [{value, label}]`; ranges take `min`, `max`, `step`. There is no separate navigation kind: a `do` with an `href` and no `run` goes there, and `current: ctx => boolean` says whether it is the place the user already is (read back through `get()`). A command without a `group` is in `General`.
 
 ## Availability
@@ -72,7 +76,7 @@ ui.commands.bind(button, 'fmt.bold');          // anywhere, shadow roots include
 ui.commands.bindAll(document);                 // one pass over [data-command]; call again for new markup
 ```
 
-A bound control runs the command on click (a `<button value>` passes its value; a range passes its number; a `role=switch` div also answers Enter and Space) and reflects state: `aria-disabled` plus the reason in `aria-description` (it stays focusable), the `.x3-unavailable` class, `aria-pressed` for toggles and choice buttons, `aria-keyshortcuts`, and an `aria-label` when the control has no text of its own. Binding a control again replaces the earlier binding.
+A bound control runs the command on click (a `<button value>` passes its value; a range passes its number; a `role=switch` div also answers Enter and Space) and reflects state: `aria-disabled` plus the reason in `aria-description` (it stays focusable), the `.x3-unavailable` class, `aria-pressed` for toggles and choice buttons, `aria-keyshortcuts`, an `aria-label` when the control has no text of its own, and the command's `<x3ui-icon>` when the control is empty (a control with any content of its own is never touched). Binding a control again replaces the earlier binding.
 
 ## Events
 

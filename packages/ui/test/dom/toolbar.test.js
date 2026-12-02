@@ -373,3 +373,29 @@ describe('@3sln/ui/toolbar: dev guidance', () => {
     } finally { console.warn = was; }
   });
 });
+
+describe('@3sln/ui/toolbar: CSS-hidden children, disabled entries, event', () => {
+  it('skips children hidden by CSS and bubbles x3ui-overflow composed', async () => {
+    const st = document.createElement('style');
+    st.textContent = '.gone{display:none!important}';
+    document.head.append(st);
+    try {
+      let ev; document.addEventListener('x3ui-overflow', e => { ev ??= e; }, {once: true});
+      const m = mount(BTN('A') + BTN('B', 'class="gone"') + BTN('C') + BTN('D') + BTN('E'), {width: 150});
+      await frames(4);
+      expect(m.bar.folded.some(b => b.classList.contains('gone'))).to.equal(false);
+      expect(ev?.composed).to.equal(true);
+      expect(ev?.bubbles).to.equal(true);
+    } finally { st.remove(); }
+  });
+
+  it('renders a disabled overflow entry dimmed with its reason', async () => {
+    const m = mount(BTN('A', 'data-priority="9"') + BTN('B', 'aria-disabled="true" aria-description="Nope"') + BTN('C'), {width: 60});
+    await frames(4);
+    const e = [...menuOf(m.bar).children].find(c => c.textContent.includes('B'));
+    expect(e, 'folded entry').to.be.ok;
+    expect(e.getAttribute('aria-description')).to.equal('Nope');
+    expect(e.title).to.equal('Nope');
+    expect(getComputedStyle(e).opacity).to.equal('0.5');
+  });
+});

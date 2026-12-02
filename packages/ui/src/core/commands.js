@@ -220,7 +220,12 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
     return {ok: true, value, result};
   }
 
-  function reflect(control, s, authoredLabel) {
+  function reflect(control, s, authoredLabel, own) {
+    if (own) { // an empty control shows its command's icon (never replaces author content)
+      let i = own.icon;
+      if (s.icon && !i) { i = own.icon = control.ownerDocument.createElement('x3ui-icon'); control.append(i); }
+      if (i) { if (s.icon) i.setAttribute('key', String(s.icon)); else { i.remove(); own.icon = null; } }
+    }
     if (s.enabled) control.removeAttribute('aria-disabled'); else control.setAttribute('aria-disabled', 'true');
     control.classList.toggle('x3-unavailable', !s.enabled);
     if (!s.enabled && s.unavailable) control.setAttribute('aria-description', s.unavailable); else control.removeAttribute('aria-description');
@@ -236,13 +241,14 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
 
   /**
    * bind(control, name) -> unbind. Any button, link, range or role=switch element, in any shadow root:
-   * reflects state (aria-disabled + reason, aria-pressed, aria-keyshortcuts, `.x3-unavailable`) and runs the
+   * reflects state (an empty control also gets the command's `<x3ui-icon>`; aria-disabled + reason, aria-pressed, aria-keyshortcuts, `.x3-unavailable`) and runs the
    * command on click. Binding a control again replaces the earlier binding (never a double invoke).
    */
   function bind(control, name) {
     bound.get(control)?.();
     const authored = control.hasAttribute('aria-label') || control.textContent.trim() !== '';
-    const paint = () => { const s = stateOf(name); if (s) reflect(control, s, authored); };
+    const own = control.children.length || control.textContent.trim() !== '' || !control.ownerDocument ? null : {icon: null};
+    const paint = () => { const s = stateOf(name); if (s) reflect(control, s, authored, own); };
     const act = ev => {
       const s = stateOf(name);
       if (!s) return;
@@ -272,6 +278,7 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
       t.removeEventListener('change', paint);
       t.removeEventListener('registry', paint);
       control.classList.remove('x3-unavailable');
+      own?.icon?.remove();
       bound.delete(control);
     };
     bound.set(control, off);

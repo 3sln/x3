@@ -16,7 +16,8 @@
 //
 // Roving tabindex: one tab stop; arrows (RTL-aware), Home and End move across visible controls and the
 // "more" button; ArrowDown on it opens the menu. Fields keep their own arrows and stay in the tab order.
-// `refresh()` re-measures (after fonts or labels change). Event `x3ui-overflow` {folded} when the set changes.
+// `refresh()` re-measures (after fonts or labels change). Children hidden by CSS (not just `hidden`) are skipped.
+// Event `x3ui-overflow` {folded} when the set changes (bubbles, composed). A disabled entry renders dimmed.
 // Importing this module registers the element and its sheet; install() never loads it.
 import {DEV} from '#dev';
 import {registerSheet, registerElements} from '../../core/registry.js';
@@ -31,6 +32,8 @@ slot{display:contents}
 /* important: the page's own hr rules (outer context) would otherwise win over ::slotted */
 ::slotted(hr){align-self:stretch!important;block-size:auto!important;inline-size:1px!important;margin:.375rem var(--x3-space-1)!important;border:0!important;border-inline-start:1px solid var(--x3-line)!important}
 .more{flex:none}
+/* menu entries live in this shadow tree, so these beat the menu's ::slotted base styles */
+x3ui-menu>:is(:disabled,[aria-disabled=true]){opacity:.5;cursor:default}
 @media (pointer:coarse){:host{min-block-size:var(--x3-hit)}::slotted(button),.more{min-block-size:var(--x3-hit);min-inline-size:var(--x3-hit)}}
 `;
 registerSheet('toolbar', TOOLBAR_CSS);
@@ -104,7 +107,7 @@ registerElements((ui, win) => {
       }
       const focus = this.getRootNode().activeElement;
       for (const k of kids) if (folded.delete(k)) k.hidden = false;
-      const items = kids.filter(k => !k.hidden);
+      const items = kids.filter(k => !k.hidden && k.checkVisibility()); // CSS-hidden children (e.g. a :state() recipe) neither fold nor mirror
       const gap = parseFloat(getComputedStyle(this).columnGap) || 0;
       const avail = this.#w = this.clientWidth;
       this.#more.hidden = false;
@@ -154,7 +157,7 @@ registerElements((ui, win) => {
         fillMenu(this.#menu, entries);
         const btns = [...this.#menu.children].filter(c => c.localName === 'button');
         this.#pairs = origs.map((k, i) => [btns[i], k]);
-        this.dispatchEvent(new win.CustomEvent('x3ui-overflow', {detail: {folded: this.folded}}));
+        this.dispatchEvent(new win.CustomEvent('x3ui-overflow', {bubbles: true, composed: true, detail: {folded: this.folded}}));
       }
       this.#sync();
       if (focus && folded.has(focus)) this.#more.focus({preventScroll: true});
@@ -176,7 +179,7 @@ registerElements((ui, win) => {
         e.disabled = o.disabled;
         if (o.getAttribute('aria-disabled') === 'true') e.setAttribute('aria-disabled', 'true'); else e.removeAttribute('aria-disabled');
         const why = o.getAttribute('aria-description');
-        if (why) e.setAttribute('aria-description', why); else e.removeAttribute('aria-description');
+        if (why) { e.setAttribute('aria-description', why); e.title = why; } else { e.removeAttribute('aria-description'); e.removeAttribute('title'); }
       }
     }
 
