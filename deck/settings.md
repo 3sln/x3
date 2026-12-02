@@ -117,7 +117,8 @@ The settings screen, built from the listed settings:
 - A filter field finds settings across groups by label, group, description and keywords.
 - Each row shows the label, description, the control and its save state: a spinner and "Saving…" while pending, the error icon and "Not saved: reason" on failure. A group's entry shows the worst state of its settings.
 - With a synced store, each row says "This device" or "All your devices".
-- A linked setting has an "Open in settings" button.
+- A click or tap anywhere on a row operates its setting: a toggle flips, and a choice, range or text control takes focus.
+- A linked setting has an "open in settings" icon button after its control (labelled "Open <label> in settings"). It is the only part of the row that navigates.
 - With `keymap`, the list ends with "Keyboard shortcuts".
 
 Attribute and property `group` opens a group by its label. `el.ready` resolves once the screen has rendered.
@@ -130,7 +131,7 @@ search.provide(prefs.source({label, order}));   // id 'settings'
 
 Search finds settings by label, group, description and keywords, and shows each with its value (a toggle with its switch). Picking a toggle flips it and leaves the search open; a choice, range, number, text or colour asks for the new value in the same field. A setting that is also a command shows only here, not again under Commands.
 
-A linked setting has a secondary action that opens it where your app keeps it: the ↗ button at the end of the row, Mod+Enter, or → at the end of the typed text; on touch, tapping the label opens it and the rest of the row changes the value.
+Clicking or tapping anywhere on a row operates the setting, on every device and width. A linked setting also gets an "open in settings" icon button after its value; it opens the setting where your app keeps it, and so do Mod+Enter and → at the end of the typed text. Nothing else on the row navigates.
 
 ## Commands
 

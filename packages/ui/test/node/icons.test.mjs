@@ -16,9 +16,9 @@ test('the generated icon files are up to date with the pinned vendor packages', 
   assert.deepEqual(check(), []);
 });
 
-test('the semantic vocabulary is 94 keys, every one mapped in both sets, in exactly one place', () => {
-  assert.equal(KEYS.length, 94);
-  assert.equal(new Set(KEYS).size, 94);
+test('the semantic vocabulary is 95 keys, every one mapped in both sets, in exactly one place', () => {
+  assert.equal(KEYS.length, 95);
+  assert.equal(new Set(KEYS).size, 95);
   assert.deepEqual(Object.keys(LUCIDE).sort(), [...KEYS].sort());
   assert.deepEqual(Object.keys(MATERIAL).sort(), [...KEYS].sort());
   assert.equal(CORE.length, 16);
@@ -47,7 +47,7 @@ test('parseSvg reads shapes and ignores the wrapper', () => {
 test('the core set ships only the core glyphs; everything else is a lazy shard with a static import', () => {
   assert.deepEqual(Object.keys(lucide.glyphs).sort(), [...CORE].sort());
   const shardKeys = Object.values(lucide.shards).flatMap(s => s.keys);
-  assert.equal(shardKeys.length, 78);
+  assert.equal(shardKeys.length, 79);
   assert.deepEqual(Object.keys(lucide.shards), Object.keys(GROUPS));
   const text = readFileSync(join(root, 'src/icons/lucide/core.js'), 'utf8');
   for (const id of Object.keys(GROUPS)) assert.ok(text.includes(`import('./${id}.js')`), id);
@@ -69,7 +69,7 @@ test('pin catalogues: the semantic glyphs by default, every Lucide icon behind a
   assert.ok(Object.keys(all).length > 2000);
   assert.equal(readdirSync(join(root, 'src/icons/lucide/cat')).length, Object.keys(all).length);
   for (const v of Object.values(LUCIDE)) assert.ok(v in idx && v in all, v);
-  assert.ok(Object.keys(idx).length <= 94);
+  assert.ok(Object.keys(idx).length <= 95);
   assert.ok(!('zap' in idx) && 'zap' in all);
   for (const v of Object.values(MATERIAL)) assert.ok(v in materialSet.catalogue, v);
   // core never references the full index, so a bundler adds no per-icon chunks unless asked

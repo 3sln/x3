@@ -6,7 +6,8 @@ import {cell} from '@3sln/ui/cell';
 
 // A reader app's settings, as its own page (an iframe) so its stores are its own. Text size follows the person to
 // every device (a synced store over a pretend server that answers later, or refuses while offline); theme and
-// tint stay on this device (localStorage). The header search finds settings, and each links to the app's page.
+// tint stay on this device (localStorage). The header search finds settings; a row operates its setting, and the
+// trailing arrow icon (the only part that navigates) opens the app's own settings page.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const page = container.ownerDocument.createElement('iframe');
@@ -16,7 +17,8 @@ export default driver => {
     container.append(steps(
       'Change <b>Text size</b>: the page follows at once and the row says “Saving…” until the (pretend) server answers.',
       'Tick <b>Work offline</b> and change it again: the server refuses, the size goes back and the row says why.',
-      'Type <code>font</code> in the search: Enter changes Text size in the field; the ↗ button or Ctrl+Enter opens it on the app’s own settings page.',
+      'Click or tap the words <b>Justify text</b>, here or in the search: anywhere on the row flips it.',
+      'Type <code>font</code> in the search: Enter changes Text size in the field; the arrow icon (or Ctrl+Enter) opens it on the app’s own settings page. Page tint has no link, so no icon.',
     ), page);
     const say = narrate(), doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
@@ -57,6 +59,7 @@ export default driver => {
     const scheme = () => { doc.documentElement.style.colorScheme = v('theme') === 'system' ? 'light dark' : v('theme'); };
     for (const id of ['size', 'justify', 'tint']) settings.cell(id).onDirty(paint);
     settings.cell('theme').onDirty(scheme);
+    settings.cell('justify').onDirty(() => say(`Justify text is ${v('justify') ? 'on' : 'off'}: the whole row operates the setting; only its arrow icon leaves for the settings page.`));
     paint(); scheme();
     settings.status('size').onDirty(() => {
       const s = settings.status('size').getValue();

@@ -4,7 +4,7 @@ export default {
   metrics: {viewBox:"0 -960 960 960",paint:"fill",scale:0.92,layers:["base"]},
   shards: {
   core: {keys: ["close","back","more","more-vertical","chevron-down","chevron-up","chevron-left","chevron-right","check","add","search","menu","help","error","warning","info"], file: 'material/core.js', load: () => import('./core.js')},
-  nav: {keys: ["forward","home","discover","library","inspector","expand","collapse","external","link","layers"], file: 'material/nav.js', load: () => import('./nav.js')},
+  nav: {keys: ["forward","home","discover","library","inspector","expand","collapse","external","go-to","link","layers"], file: 'material/nav.js', load: () => import('./nav.js')},
   actions: {keys: ["remove","edit","delete","copy","share","download","upload","settings","filter","sort","refresh","undo","redo","drag","flag","cloud","cloud-download"], file: 'material/actions.js', load: () => import('./actions.js')},
   media: {keys: ["play","pause","skip-back","skip-forward","replay","forward-skip","volume","mute","record","stop","headphones","mic","speed","timer","chapters","waveform","cast"], file: 'material/media.js', load: () => import('./media.js')},
   content: {keys: ["book","bookmark","list","file","folder","image","text","bold","italic","heading","quote","code","annotate","highlight"], file: 'material/content.js', load: () => import('./content.js')},
@@ -15,6 +15,7 @@ export default {
   account_circle: () => import('./cat/account_circle.js'),
   add: () => import('./cat/add.js'),
   arrow_back: () => import('./cat/arrow_back.js'),
+  arrow_circle_right: () => import('./cat/arrow_circle_right.js'),
   arrow_downward: () => import('./cat/arrow_downward.js'),
   arrow_forward: () => import('./cat/arrow_forward.js'),
   arrow_upward: () => import('./cat/arrow_upward.js'),

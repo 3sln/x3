@@ -44,7 +44,7 @@ search.provide({id: 'chapters', label: 'Chapters',
 ```
 
 - `provide()` returns a disposer. Providing the same `id` again **stacks**: the newest is used, and disposing it restores the one beneath.
-- [Settings](./?c=%2Fsettings.md) provide a source of their own: `search.provide(prefs.source())`. Its rows change a setting in place.
+- [Settings](./?c=%2Fsettings.md) provide a source of their own: `search.provide(prefs.source())`. Its rows change a setting in place; a linked setting has an icon button that opens it in your app's settings.
 - Pick source options also work: `minQuery` (default 1), `debounce`, `timeout`, `slowAfter`, `limit`.
 - A document source is indexed on its first query, and again after `search.refresh(id)`. If indexing fails, the next query retries it.
 

@@ -1,7 +1,8 @@
 // <x3ui-settings [group]> (lazy: loaded when the first one connects): the settings screen, built from the definitions. Narrow (phone): a grouped list, and a
 // group opens as a pushed view with Back. Wide (40rem of its own width): two panes, groups beside the open group.
 // A filter field finds settings across groups. Each row shows its control, its save state (pending, error) and,
-// when configured, a link to where the app keeps the setting.
+// when configured, a trailing icon button to where the app keeps the setting. A click anywhere else on the row
+// operates the control (a switch flips, other controls take focus).
 import {sheet} from '../../internal/driver.js';
 import {isCell, ready} from '../../cell/index.js';
 
@@ -28,7 +29,6 @@ h2:focus{outline:none}
 .spin{display:inline-block;inline-size:.8rem;block-size:.8rem;border-radius:50%;border:2px solid var(--x3-line-strong);border-block-start-color:var(--x3-fg-muted);animation:x3set-spin .8s linear infinite}
 @keyframes x3set-spin{to{rotate:1turn}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
-.go{display:inline-grid;place-items:center;min-inline-size:2.75rem;min-block-size:2.75rem;border:0;background:none;color:var(--x3-fg-muted)}
 .cols[data-view=list] .pane,.cols[data-view=group] nav{display:none}
 @container x3settings (min-width:40rem){
   .cols{grid-template-columns:minmax(11rem,15rem) 1fr}
@@ -41,6 +41,7 @@ const read = v => { try { return isCell(v) ? (ready(v) ? v.getValue() : undefine
 const text = v => String(read(v) ?? '');
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const WORST = {ready: 0, pending: 1, error: 2};
+const OPERABLE = 'button,input,select';
 
 /** Render the settings screen into `el` for prefs `p`: returns `{group, open(group), dispose()}`. */
 export function mount(el, ui, p) {
@@ -124,13 +125,18 @@ export function mount(el, ui, p) {
     const cell = p.cell(d.id), control = p.fields.control(d, {cell, set: v => p.set(d.id, v), surface: 'row', signal});
     const r = h('div', 'row', txt, control ?? h('span', 'desc', p.fields.format(d, cell.getValue())));
     r.dataset.id = d.id;
+    // the whole row operates the control: a switch flips, anything else takes focus
+    const target = control && (control.matches(OPERABLE) ? control : control.querySelector(OPERABLE));
+    if (target) r.addEventListener('click', e => {
+      if (control.contains(e.target) || e.target.closest('.go')) return;
+      target.getAttribute('role') === 'switch' ? target.click() : target.focus();
+    }, {signal});
     const l = p.link(d.id);
     if (l) {
-      const go = typeof l === 'string' ? Object.assign(h('a', 'go', h('x3ui-icon')), {href: l}) : Object.assign(h('button', 'go', h('x3ui-icon')), {type: 'button'});
-      go.firstChild.setAttribute('key', 'external');
-      go.title = T(t => t('Open in settings'));
-      go.setAttribute('aria-label', `${go.title}: ${text(d.label)}`);
-      if (typeof l !== 'string') go.addEventListener('click', () => p.open(d.id));
+      const href = typeof l === 'string', go = h(href ? 'a' : 'button', 'go x3-quiet', h('x3ui-icon'));
+      if (href) go.href = l; else Object.assign(go, {type: 'button', onclick: () => p.open(d.id)});
+      go.firstChild.setAttribute('key', 'go-to');
+      go.setAttribute('aria-label', T(t => t('Open {label} in settings', {label: text(d.label)}))); // also its tooltip
       r.append(go);
     }
     return r;

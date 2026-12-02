@@ -199,7 +199,7 @@ export default {
     'Saving…': 'Guardando…',
     'Not saved': 'No guardado',
     'Not saved: {reason}': 'No guardado: {reason}',
-    'Open in settings': 'Abrir en ajustes',
+    'Open {label} in settings': 'Abrir {label} en ajustes',
     'Keyboard shortcuts': 'Atajos de teclado',
     'This device': 'Este dispositivo',
     'All your devices': 'Todos tus dispositivos',

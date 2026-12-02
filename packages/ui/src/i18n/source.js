@@ -208,7 +208,7 @@ export const source = {
   settings3: settings('Saving…'),
   settings4: settings('Not saved'),
   settings5: settings('Not saved: {reason}', {reason: ''}),
-  settings6: settings('Open in settings'),
+  settings6: settings('Open {label} in settings', {label: ''}),
   settings7: settings('Keyboard shortcuts'),
   settings8: settings('This device'),
   settings9: settings('All your devices'),

@@ -2290,6 +2290,29 @@ core patches.
     4 traced baseline runs before the fix all clean (no repro unloaded), then 4 consecutive clean runs with the fix
     (Chromium 813/813, Firefox 807 + 6 skipped, 134-138 s); after merging main (P5.10), 2 more consecutive clean runs
     (30 files: Chromium 831/831, Firefox 825 + 6 skipped). `bun run lint` ok. Commit: see branch.
+- [x] **P5.10c — Settings link icon.** Maintainer decision (2026-12-02): a setting's link back to the app's settings
+  UI is an explicit icon button, never the row or label. Commit: see branch.
+  - Search source (`settings/source.js`): the touch label-area link is gone; a tap or click anywhere on a row runs
+    `accept` (toggle flips and stays, other types ask their step), and `accept` no longer falls back to the link when a
+    type has no step. Linked rows get a trailing `.x3-quiet` icon button (new semantic icon `go-to`: Lucide
+    `circle-arrow-right`, Material `arrow_circle_right`; `external` stays for leaving the app) after the value,
+    always visible, `aria-label` "Open {label} in settings" (i18n en/es; the core tooltip reads it), hit area from the
+    design system's quiet button (`--x3-hit`). Mod+Enter and → at the end of the text still open it.
+  - `<x3ui-settings>`: a click anywhere on a row outside its control and icon operates the control (a switch is
+    clicked, others take focus); the link is the same `go-to` quiet icon button after the control.
+  - Palette: lists settings only as commands (no link data), so its rows already never navigate; no icon added.
+  - Tests: DOM real input (Chromium touch via CDP, Firefox real mouse): label tap flips a linked toggle in search and
+    stays open, the icon navigates without flipping; in the view at 320 and 700 px a label tap flips the toggle and
+    focuses the choice's select, the icon runs the link command; no icon without a link. Icon vocabulary 94 → 95.
+  - Budgets: settings 4.55 → 4.42, settings view 3.02 → 3.09/3.1 (the quiet button class replaced bespoke CSS).
+  - **Decision (D-pending):** a setting's link is only a trailing "open in settings" icon button (semantic `go-to`),
+    present only when a link is configured; every other part of a row operates the setting at every width and input.
+    **Why:** maintainer decision; a label that navigates on touch but operates on desktop made toggles flip only from
+    one side. **Alternatives:** the label as the link on touch (previous behaviour); a row menu with "Open in
+    settings"; reusing the `external` icon (reads as leaving the app).
+  - Gates (all run locally): node 257/257, bun 257/257; DOM serial, 30 files: Chromium 833/833, Firefox 827 + 6
+    skipped (186 s). `bun run lint` ok; `bun run size` ok (settings 4.42/5, view 3.09/3.1, search 3.64/6); `bun run build`
+    ok (34 cards).
 
 ## Phase 6 — App migrations
 

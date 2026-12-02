@@ -19,6 +19,7 @@ export default {
   "chevron-up": () => import('./cat/chevron-up.js'),
   circle: () => import('./cat/circle.js'),
   "circle-alert": () => import('./cat/circle-alert.js'),
+  "circle-arrow-right": () => import('./cat/circle-arrow-right.js'),
   "circle-check": () => import('./cat/circle-check.js'),
   "circle-question-mark": () => import('./cat/circle-question-mark.js'),
   clock: () => import('./cat/clock.js'),

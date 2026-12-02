@@ -21,7 +21,7 @@ export default {
   info: {"nodes":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 16v-4"}],["path",{"d":"M12 8h.01"}]]},
 },
   shards: {
-  nav: {keys: ["forward","home","discover","library","inspector","expand","collapse","external","link","layers"], file: 'lucide/nav.js', load: () => import('./nav.js')},
+  nav: {keys: ["forward","home","discover","library","inspector","expand","collapse","external","go-to","link","layers"], file: 'lucide/nav.js', load: () => import('./nav.js')},
   actions: {keys: ["remove","edit","delete","copy","share","download","upload","settings","filter","sort","refresh","undo","redo","drag","flag","cloud","cloud-download"], file: 'lucide/actions.js', load: () => import('./actions.js')},
   media: {keys: ["play","pause","skip-back","skip-forward","replay","forward-skip","volume","mute","record","stop","headphones","mic","speed","timer","chapters","waveform","cast"], file: 'lucide/media.js', load: () => import('./media.js')},
   content: {keys: ["book","bookmark","list","file","folder","image","text","bold","italic","heading","quote","code","annotate","highlight"], file: 'lucide/content.js', load: () => import('./content.js')},

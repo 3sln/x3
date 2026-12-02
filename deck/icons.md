@@ -42,9 +42,9 @@ Fill is off until you turn it on. `aria-pressed="true"` on a button with a role 
 
 ## Semantic keys
 
-About 94 keys cover:
+About 95 keys cover:
 
-- navigation: close, back, chevrons, more, menu, search, home
+- navigation: close, back, chevrons, more, menu, search, home, external (leaves the app), go-to (opens a place inside the app)
 - actions: add, remove, check, edit, delete, copy, share, download, settings, filter, undo
 - media: play, pause, skip, volume, mic, speed
 - content: book, bookmark, file, image, bold, quote, code

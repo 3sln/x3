@@ -237,7 +237,7 @@
     "No settings match “{q}”": null,
     "Not saved": null,
     "Not saved: {reason}": null,
-    "Open in settings": null,
+    "Open {label} in settings": null,
     "Saving…": null,
     "Settings": null,
     "This device": null,

@@ -8,8 +8,16 @@ import * as settingsDrv from '../../src/compositions/settings/index.js';
 import {install as installSearch} from '../../src/compositions/search/index.js';
 import {spine} from './spine.js';
 import {cell} from '../../src/cell/index.js';
+import {executeServerCommand} from '@web/test-runner-commands';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// real input: a touch tap in Chromium (CDP), a real mouse click in Firefox (Playwright has no touch injection there)
+const TOUCH = !navigator.userAgent.includes('Firefox');
+const frame = () => new Promise(r => requestAnimationFrame(() => r()));
+const tap = async el => {
+  const b = el.getBoundingClientRect(), x = Math.round(b.left + Math.min(b.width / 2, 12)), y = Math.round(b.top + b.height / 2);
+  for (const type of ['down', 'up']) { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x, y}); await frame(); }
+};
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 const ui = install(document);
 const sp = spine(ui), fl = sp.fields, prefs = sp.settings;
@@ -163,15 +171,37 @@ describe('<x3ui-settings>', () => {
     reading();
     const ran = [];
     offs.push(sp.commands.register({name: 'app.settings', label: 'Settings', listed: false, run: a => ran.push(a)}));
-    const v = await view(900, 'group="Reading"');
+    const v = await view(700, 'group="Reading"'); // inside the 800px test viewport: real input
     expect(v.$('.row[data-id="reader.size"] .go')).to.equal(null, 'no link configured: no affordance');
     const go = v.$('.row[data-id="reader.justify"] .go');
-    expect(go.getAttribute('aria-label')).to.equal('Open in settings: Justify text');
-    go.click();
-    await sleep(0);
+    expect(go.getAttribute('aria-label')).to.equal('Open Justify text in settings');
+    expect(go.querySelector('x3ui-icon').getAttribute('key')).to.equal('go-to');
+    expect(go.previousElementSibling.matches('[role=switch]')).to.equal(true, 'the icon trails the control');
+    await tap(go);
+    await until(() => ran.length);
     expect(ran).to.deep.equal([{id: 'reader.justify'}]);
+    expect(prefs.cell('reader.justify').getValue()).to.equal(false, 'the icon did not change the value');
     v.el.group = 'Appearance';
     expect(v.$('.row[data-id="look.accent"] a.go').getAttribute('href')).to.equal('/settings#accent');
+  });
+
+  it('the whole row operates the setting (real input): a tap on the label flips a toggle, a choice takes focus; only the icon navigates', async () => {
+    reading();
+    const ran = [];
+    offs.push(sp.commands.register({name: 'app.settings', label: 'Settings', listed: false, run: a => ran.push(a)}));
+    for (const width of [320, 700]) {
+      const v = await view(width, 'group="Reading"');
+      const before = prefs.cell('reader.justify').getValue();
+      await tap(v.$('.row[data-id="reader.justify"] .lab'));
+      await until(() => prefs.cell('reader.justify').getValue() !== before);
+      expect(prefs.cell('reader.justify').getValue()).to.equal(!before, `${width}px: the label flips the toggle`);
+      await tap(v.$('.row[data-id="reader.size"] .lab'));
+      await until(() => v.el.shadowRoot.activeElement?.localName === 'select');
+      expect(v.el.shadowRoot.activeElement).to.equal(v.$('.row[data-id="reader.size"] select'), `${width}px: the label focuses the select`);
+      v.el.shadowRoot.activeElement.blur();
+      expect(ran, 'nothing on the row navigated').to.deep.equal([]);
+      v.el.parentNode.remove();
+    }
   });
 
   it('save states from an async store: pending and error on the row (icon and words) and the group\'s worst state', async () => {
@@ -267,7 +297,10 @@ describe('settings in search', () => {
     type(p, 'night');
     await until(() => rowsOf(p).length === 2);
     const [night, font] = rowsOf(p);
-    expect(night.querySelector('.x3set-go')).to.not.equal(null);
+    const go = night.querySelector('.x3set-go');
+    expect(go.getAttribute('aria-label')).to.equal('Open Night mode in settings');
+    expect(go.querySelector('x3ui-icon').getAttribute('key')).to.equal('go-to');
+    expect(go.previousElementSibling?.className).to.not.equal('sw', 'after the switch');
     expect(font.querySelector('.x3set-go')).to.equal(null, 'no link: no affordance');
     expect(p.input.getAttribute('aria-description')).to.contain('opens the highlighted setting');
     key(p, 'Enter', {ctrlKey: true});
@@ -285,5 +318,26 @@ describe('settings in search', () => {
     key(p, 'Enter');
     await until(() => prefs.cell('reader.font').getValue() === 'Sans');
     expect(prefs.cell('reader.font').getValue()).to.equal('Sans', 'a text setting is typed in the same field');
+  });
+
+  it('real input: a tap on a linked toggle\'s label flips it and stays; only the icon opens the app\'s settings', async () => {
+    const ran = [];
+    offs.push(sp.commands.register({name: 'app.settings', label: 'Open settings', listed: false, run: a => ran.push(a)}));
+    define([{id: 'reader.night', label: 'Night mode', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.settings', args: {id: 'reader.night'}}}]);
+    offs.push(search.provide(prefs.source()));
+    const p = mk();
+    type(p, 'night');
+    await until(() => rowsOf(p)[0]?.querySelector('.x3set-go'));
+    await tap(rowsOf(p)[0].querySelector('.t'));
+    await until(() => prefs.cell('reader.night').getValue() === true);
+    expect(prefs.cell('reader.night').getValue()).to.equal(true, 'the label flipped the toggle');
+    expect(ran).to.deep.equal([], 'the label did not navigate');
+    expect(p.isOpen).to.equal(true);
+    await until(() => rowsOf(p)[0]?.getAttribute('aria-checked') === 'true' && rowsOf(p)[0].querySelector('.x3set-go'));
+    await tap(rowsOf(p)[0].querySelector('.x3set-go'));
+    await until(() => ran.length);
+    expect(ran).to.deep.equal([{id: 'reader.night'}], 'the icon navigated');
+    expect(prefs.cell('reader.night').getValue()).to.equal(true, 'and did not flip the value');
+    expect(p.isOpen).to.equal(false);
   });
 });
