@@ -1,5 +1,5 @@
 import {adopt} from './adopt.js';
-import '@3sln/ui/toolbar';
+import * as toolbar from '@3sln/ui/toolbar';
 
 // A formatting toolbar bound to commands. Drag the width slider: the lowest priority actions fold into
 // the more menu, in a fixed order, and the entries share their command (state shows in both). The select
@@ -7,6 +7,7 @@ import '@3sln/ui/toolbar';
 export default driver => {
   driver.panel('Toolbar', (container, signal) => {
     const ui = adopt(container);
+    toolbar.install(ui);
     container.innerHTML = `
       <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;font-size:var(--x3-text-sm)">
         <label style="display:flex;gap:8px;align-items:center">Width <input type="range" id="w" min="6" max="34" value="22" step="0.5" style="inline-size:min(14rem,50%)"> <output id="wv">22rem</output></label>

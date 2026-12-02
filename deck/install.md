@@ -7,7 +7,7 @@ slug: install
 
 # Install and styling
 
-`@3sln/ui` ships no CSS files. Call `install(document)` once at startup. It styles the document, defines the custom elements, starts the shared services, and returns a **package** (`ui`) with the stylesheets and services your app uses.
+`@3sln/ui` ships no CSS files. Call `install(document)` once at startup. It styles the document, defines the custom elements, starts the shared services, and returns a **package** (`ui`) with the stylesheets and services your app uses. It sets up core only; compositions install separately.
 
 ```js
 import {install} from '@3sln/ui';
@@ -28,7 +28,7 @@ There are no theme options: a theme is your own stylesheet ([Theming](./?c=%2Fth
 
 ## App id and saved state
 
-`app` becomes `ui.app`. Everything @3sln/ui saves for your app is keyed by it: nook frame preferences (the frame's `app` attribute overrides it, for a page that hosts two apps), `ui.keymap.load()` (its argument overrides it) and quick pick recents. Give each app its own id. Apps on the same origin with the same id share saved state.
+`app` becomes `ui.app`. Everything @3sln/ui saves for your app is keyed by it: nook frame preferences (the frame's `app` attribute overrides it, for a page that hosts two apps), the keymap driver's `load()` (its argument overrides it) and quick pick recents. Give each app its own id. Apps on the same origin with the same id share saved state.
 
 Saved state lives in `localStorage` under these keys:
 
@@ -43,7 +43,7 @@ A record saved under a different version reads as nothing stored.
 
 | Member | What it is |
 |---|---|
-| `ui.css` | Constructed sheets: `norm`, `base`, `anim`, plus one per component (`icon`, `popover`, `menu`, `tooltip`; compositions add their own). Dialog styles are in `base`. Tokens are adopted for you and not exposed |
+| `ui.css` | Constructed sheets: `norm`, `base`, `anim`, plus one per core component (`icon`, `popover`, `menu`, `tooltip`). A composition's sheets are on its driver's `css`. Dialog styles are in `base`. Tokens are adopted for you and not exposed |
 | `` ui.sheet`...` `` | Tagged template that builds a stylesheet for this document |
 | `ui.app` | The app id |
 | `ui.motion` | Named keyframes, timing and playback ([Motion](./?c=%2Fmotion.md)) |
@@ -84,15 +84,9 @@ The sheets:
 
 A constructed sheet only works in the document that built it, and elements must extend that window's `HTMLElement`. Call `install(iframe.contentDocument)`; each document gets its own package.
 
-### Extending install
+### Compositions
 
-Add-on modules register with `install()` instead of being imported by it. Registrations made after a document is installed apply to it too.
-
-| Call | Effect |
-|---|---|
-| `registerSheet(name, css)` | Adds `ui.css[name]` (unlayered, starting with the layer order) |
-| `registerElements((ui, win) => ...)` | Runs on each install with that window; define elements from `win.HTMLElement`. Skipped with `elements: false` |
-| `registerService(name, (ui, options) => api)` | Sets `ui[name] = api`; `api.dispose()` runs on `ui.dispose()` |
+`install()` sets up core only. Each composition (`@3sln/ui/toast`, `@3sln/ui/nook`, …) has its own `install(ui, options)` that returns a driver with its API, its sheets in `css` and `dispose()`; nothing is added to `ui` ([Overview](./?c=%2Foverview.md)). A composition's install defines its own elements even with `elements: false`. `ui.dispose()` leaves drivers alone: dispose them yourself.
 
 ## Cascade layers
 

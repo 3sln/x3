@@ -34,15 +34,24 @@ Read [Principles](./?c=%2Fprinciples.md) for how a 3sln screen should feel, then
 - **Core** (`@3sln/ui`) is the baseline every app gets: install, tokens, icons, popover, menu, dialog, tooltips, motion, gestures and the registries. Core cards are tagged `core`.
 - **Compositions** are opt-in subpaths, `@3sln/ui/<name>`: `pick`, `palette`, `search`, `keymap`, `nook`, `toast`, `toolbar`, `media`. Cards are tagged `composition`. Core never imports a composition.
 
-`install(document)` sets up core only. A composition is opt-in: importing its subpath is what adds it. An app that never imports `@3sln/ui/nook` ships none of nook's code. Once imported, a composition is available on every package `install()` returns, whether you import it before or after calling `install()`:
+`install(document)` sets up core only. Each composition has its own `install(ui, options)`, which returns a **driver**: the composition's API, its stylesheets in `css`, and `dispose()`. Importing a composition does nothing on its own, and nothing is added to `ui`. An app that never imports `@3sln/ui/nook` ships none of nook's code.
 
 ```js
 import {install} from '@3sln/ui';
-import '@3sln/ui/toast';   // opt in: adds ui.toast
+import * as toast from '@3sln/ui/toast';
+import * as nook from '@3sln/ui/nook';
 
 const ui = install(document);
-ui.toast('Saved');
+const toaster = toast.install(ui);
+const n = nook.install(ui, {toast: toaster});   // compositions it builds on are options
+
+toaster.show('Saved');
+view.shadowRoot.adoptedStyleSheets = [ui.css.base, n.css.frame];   // sheets for your own shadow roots
 ```
+
+- There is one driver per composition per `ui`: calling `install(ui)` again returns the same driver (a development build warns if the options differ). Elements such as `<x3ui-nook-frame>` use the driver installed for their own document.
+- Pass a driver wherever your app needs it, for example through your dependency container.
+- `ui.dispose()` does not dispose drivers. Call each driver's `dispose()` when you tear the app down.
 
 Everything is one package, so core and compositions always share a version.
 

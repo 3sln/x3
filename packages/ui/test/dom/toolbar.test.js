@@ -1,12 +1,13 @@
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import '../../src/compositions/toolbar/index.js';
+import {install as installToolbar} from '../../src/compositions/toolbar/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const ui = install(document);
+const toolbar = installToolbar(ui);
 
 const made = [], offs = [];
 afterEach(() => {
@@ -40,17 +41,20 @@ const FIVE = BTN('A', 'data-priority="1"') + BTN('B', 'data-priority="5"') + BTN
 const active = root => (root.activeElement ?? document.activeElement);
 
 describe('@3sln/ui/toolbar: registration', () => {
-  it('registers the element and sheet on import and is a labelled toolbar', async () => {
+  it('install(ui) defines the element and returns its sheet; the bar adopts it and is a labelled toolbar', async () => {
     expect(customElements.get('x3ui-toolbar')).to.be.a('function');
-    expect(ui.css.toolbar).to.be.instanceOf(CSSStyleSheet);
+    expect(toolbar.css.toolbar).to.be.instanceOf(CSSStyleSheet);
+    expect(installToolbar(ui)).to.equal(toolbar);
+    expect('toolbar' in ui.css).to.equal(false);
     const {bar} = mount(FIVE);
     await frames(2);
+    expect(bar.shadowRoot.adoptedStyleSheets.includes(toolbar.css.toolbar)).to.equal(true);
     expect(bar.getAttribute('role')).to.equal('toolbar');
     expect(bar.getAttribute('aria-label')).to.equal('Test');
   });
 
   it('has a coarse-pointer rule giving controls the --x3-hit minimum', () => {
-    const rule = [...ui.css.toolbar.cssRules].find(r => r.conditionText?.includes('pointer: coarse') || r.conditionText?.includes('pointer:coarse'));
+    const rule = [...toolbar.css.toolbar.cssRules].find(r => r.conditionText?.includes('pointer: coarse') || r.conditionText?.includes('pointer:coarse'));
     expect(rule, 'a (pointer:coarse) media rule').to.be.ok;
     expect(rule.cssText).to.include('--x3-hit');
     expect(rule.cssText).to.include('min-inline-size').and.to.include('min-block-size');

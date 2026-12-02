@@ -9,16 +9,17 @@ slug: palette
 
 The command palette lists the app's [commands](./?c=%2Fcommands.md) in a [quick pick](./?c=%2Fpick.md): press Mod+K, type, press Enter. Commands appear grouped as the app grouped them, with their icons and shortcuts.
 
-Import `@3sln/ui/palette` to add `ui.palette`, the `<x3ui-command-palette>` element and the `palette.open` command.
+`install(ui, options)` returns the palette, registers the `palette.open` command and defines the `<x3ui-command-palette>` element.
 
 <deck-demo id="x3ui-palette" src="/demos/palette.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/ui';
-import '@3sln/ui/palette';
+import * as commandPalette from '@3sln/ui/palette';
 
 const ui = install(document, {app: 'docs'});
-ui.palette.open();           // or press Mod+K / Mod+Shift+P
+const palette = commandPalette.install(ui);
+palette.open();              // or press Mod+K / Mod+Shift+P
 ```
 
 ```html
@@ -30,7 +31,7 @@ ui.palette.open();           // or press Mod+K / Mod+Shift+P
 
 | | |
 |---|---|
-| `ui.palette.open(text?)`, `.close()`, `.pick` | The shared palette, created on first open |
+| `install(ui, {keys, showUnavailable, presentation, placeholder, recents})` | The palette for `ui`: `open(text?)`, `close()`, `pick` (created on first open), `css` (empty: the pick styles itself), `dispose()` |
 | `palette.open` | Command (`listed: false`, `allowInEditable`) bound to **Mod+K** and **Mod+Shift+P**. Remap with `ui.keys.remap('palette.open', [...])` (see [keys](./?c=%2Fkeys.md)) |
 | `<x3ui-command-palette>` | Hidden element. Attributes `keys`, `show-unavailable`, `presentation`, `placeholder`; methods `.open()`, `.close()`; property `.palette` |
 | `createPalette(ui, {keys, showUnavailable, presentation, placeholder, recents})` | Another palette. `keys: false` registers no command |

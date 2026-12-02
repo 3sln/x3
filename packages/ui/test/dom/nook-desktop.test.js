@@ -1,12 +1,12 @@
 // Nook's keyboard layer (P3.3, nook/desktop.js): default keys for every nook surface, quick.1..9 on
-// Alt+digit, the Alt-hold badged strip over ui.keymap's hold controller, the sequence overlay beside the
+// Alt+digit, the Alt-hold badged strip over the keymap driver's hold controller, the sequence overlay beside the
 // nook, the handle's keyboard affordances, and the nook review's desktop bugs D1-D10 as regressions.
 // Every test runs on a spoofed PC and a spoofed Mac: a fresh iframe whose navigator says the platform
 // (and a fixed keyboard layout map), so its own ui.keys detects it. Chromium and Firefox.
 import {expect} from 'chai';
 import {install} from '../../src/core/install.js';
-import '../../src/compositions/nook/index.js';
-import {scope} from '../../src/compositions/nook/index.js';
+import {install as installNook} from '../../src/compositions/nook/index.js';
+import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
@@ -15,14 +15,15 @@ const US = {KeyM: 'm', KeyG: 'g', KeyD: 'd', KeyJ: 'j', KeyK: 'k', Comma: ',', S
 const AZERTY = {...US, KeyM: ',', Semicolon: 'm'}; // the key labelled "," is KeyM; "m" is Semicolon
 
 const iframes = [];
+const drivers = new Map(); // iframe -> drivers to dispose (ui.dispose() leaves them to their owner)
 afterEach(async () => {
   for (const fr of iframes.splice(0)) {
     const doc = fr.contentDocument;
     for (const d of doc?.querySelectorAll('dialog[open]') ?? []) d.close();
     doc?.querySelector('x3ui-nook-frame')?.remove();
-    const ui = doc && install(doc);
-    ui?.toast?.clear?.(); // its timers are the top window's
-    ui?.dispose();
+    for (const d of drivers.get(fr) ?? []) d.dispose();
+    drivers.delete(fr);
+    doc && install(doc).dispose();
     await sleep(20);
     fr.remove();
   }
@@ -41,13 +42,14 @@ async function rig({mac = false, layout = US, cmds = [], hand, body = ''} = {}) 
   const win = fr.contentWindow, doc = fr.contentDocument;
   Object.defineProperty(win.navigator, 'platform', {get: () => (mac ? 'MacIntel' : 'Win32'), configurable: true});
   Object.defineProperty(win.navigator, 'keyboard', {value: {getLayoutMap: async () => new Map(Object.entries(layout))}, configurable: true});
-  const ui = install(doc);
+  const ui = install(doc), keymap = installKeymap(ui), nook = installNook(ui, {keymap});
+  drivers.set(fr, [nook, keymap]);
   ui.commands.register(cmds);
   doc.body.innerHTML = `<x3ui-nook-frame app="d" default="on"${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
     <input id="field"><div id="host"></div>${body}</main></x3ui-nook-frame>`;
   const f = doc.querySelector('x3ui-nook-frame');
-  expect(await until(() => ui.keymap && f.root.querySelector('x3ui-key-hints') && ui.commands.get('quick.1')), 'keyboard layer attached').to.equal(true);
-  ui.keymap.configure({holdDelay: {Alt: 40, Mod: 900}});
+  expect(await until(() => f.root.querySelector('x3ui-key-hints') && ui.commands.get('quick.1')), 'keyboard layer attached').to.equal(true);
+  keymap.configure({holdDelay: {Alt: 40, Mod: 900}});
   await sleep(20); // the layout map resolves
   const ev = (C, type) => (init, target = doc.activeElement ?? doc.body) => {
     const e = new C(type, {bubbles: true, cancelable: true, composed: true, ...init});
@@ -57,7 +59,7 @@ async function rig({mac = false, layout = US, cmds = [], hand, body = ''} = {}) 
   const down = ev(win.KeyboardEvent, 'keydown'), up = ev(win.KeyboardEvent, 'keyup');
   const ALT = {key: 'Alt', code: 'AltLeft', altKey: true};
   return {
-    win, doc, ui, f, mac, down, up,
+    win, doc, ui, keymap, nook, f, mac, down, up,
     pointer: type => doc.dispatchEvent(new win.PointerEvent(type, {bubbles: true, composed: true, clientX: 10, clientY: 10})),
     /** Alt + a key, the way the platform reports it (Option mangles e.key on Mac). */
     alt: (code, pc, macKey, target) => down({key: mac ? macKey : pc, code, altKey: true}, target),
@@ -93,7 +95,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(disp('nook.find')).to.equal(mac ? '⌘K' : 'Ctrl+K');
       expect(disp('quick.3')).to.equal(mac ? '⌥3' : 'Alt+3');
       expect(r.ui.commands.get('quick.1').listed).to.equal(false, 'quick.N stay out of the palette');
-      expect(r.ui.keymap.app).to.equal('d', 'the user\'s remaps for this app are loaded');
+      expect(r.keymap.app).to.equal('d', 'the user\'s remaps for this app are loaded');
     });
 
     it('Alt+M opens the menu, Alt+, the options, ? the shortcuts editor, Mod+K the menu\'s field (no search or palette)', async () => {
@@ -118,7 +120,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
     it('a remap applies at once, persists, and renames the handle\'s aria-keyshortcuts', async () => {
       const r = await rig({mac});
       expect(r.handle().getAttribute('aria-keyshortcuts')).to.equal('Alt+M');
-      r.ui.keymap.remap('nook.menu', 'Alt+J');
+      r.keymap.remap('nook.menu', 'Alt+J');
       expect(r.handle().getAttribute('aria-keyshortcuts')).to.equal('Alt+J');
       expect(r.alt('KeyM', 'm', 'µ').defaultPrevented).to.equal(false);
       r.alt('KeyJ', 'j', '∆');
@@ -266,7 +268,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
     it('in a modal with a nook scope, Alt+digit and the handle\'s strip work inside it', async () => {
       const r = await rig({mac, cmds: three(), body: '<dialog id="rd"><p>Reader</p></dialog>'});
       const dlg = r.doc.getElementById('rd');
-      scope(r.ui, 'reader', [item('r.close', 1, {label: 'Close reader', run: () => { runs.push(['r.close']); }})], {layer: dlg});
+      r.nook.scope('reader', [item('r.close', 1, {label: 'Close reader', run: () => { runs.push(['r.close']); }})], {layer: dlg});
       dlg.showModal();
       expect(await until(() => r.f.scoped)).to.equal(true);
       r.down({key: 'Tab', code: 'Tab'}, r.doc.body);
@@ -284,7 +286,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
     it('in a modal with a nook scope, holding Alt shows that scope\'s quick items (keymap holdUnderModal opt-in); a plain modal still shows nothing', async () => {
       const r = await rig({mac, cmds: three(), body: '<dialog id="rd"><p>Reader</p></dialog>'});
       const dlg = r.doc.getElementById('rd');
-      const off = scope(r.ui, 'reader', [item('r.size', 2), item('r.close', 1)], {layer: dlg});
+      const off = r.nook.scope('reader', [item('r.size', 2), item('r.close', 1)], {layer: dlg});
       dlg.showModal();
       expect(await until(() => r.f.scoped)).to.equal(true);
       r.altDown(dlg);
@@ -302,13 +304,13 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
     it('the person\'s hold-hints switch (nook options) turns the hold strip off and on', async () => {
       const r = await rig({mac, cmds: three()});
       r.f.setPref({holdHints: false});
-      expect(r.ui.keymap.configure().holdHints).to.equal(false);
+      expect(r.keymap.configure().holdHints).to.equal(false);
       r.altDown();
       await sleep(120);
       expect(r.shown()).to.equal(false);
       r.altUp();
       r.f.setPref({holdHints: true});
-      expect(r.ui.keymap.configure().holdHints).to.equal(true);
+      expect(r.keymap.configure().holdHints).to.equal(true);
       r.alt('Comma', ',', '≤', r.doc.body);
       expect(await until(() => r.options()?.open)).to.equal(true);
       const sw = [...r.options().querySelectorAll(':scope > button')].find(b => b.textContent.trim() === 'Hints while holding a key');

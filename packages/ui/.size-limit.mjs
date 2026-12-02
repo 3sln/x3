@@ -7,7 +7,8 @@ const lazy = {
   setup(build) { build.onResolve({filter: /.*/}, args => (args.kind === 'dynamic-import' ? {path: args.path, external: true} : undefined)); },
 };
 // A composition's budget excludes core (an app that imports a composition has core already): imports that
-// resolve into src/core, or into another composition (palette builds on pick, which has its own entry), are left external, so only the composition and the internal seams are counted.
+// resolve into src/core, into another composition (palette builds on pick, which has its own entry) or into the
+// shared drivers seam (internal/driver.js, its own entry) are left external, so only the composition and the anchors seam are counted.
 const coreExternal = {
   name: 'core-external',
   setup(build) {
@@ -19,13 +20,14 @@ const coreExternal = {
       const pick = /\/compositions\/pick\/index\.js$/.test(file) && !/\/compositions\/pick\//.test(from);
       const commands = /\/pick\/commands\.js$/.test(file) && !/\/compositions\/pick\//.test(from);
       const shell = /\/pick\/commands\.js$/.test(args.importer) && /\/pick\/index\.js$/.test(file); // commands.js is its own entry
-      return shared || pick || commands || shell ? {path: file, external: true} : undefined;
+      const driver = /\/src\/internal\/driver\.js$/.test(file); // the drivers seam every composition shares: its own entry
+      return shared || pick || commands || shell || driver ? {path: file, external: true} : undefined;
     });
   },
 };
 const modifyEsbuildConfig = config => ({...config, plugins: [...(config.plugins ?? []), lazy]});
 const composition = config => ({...config, plugins: [...(config.plugins ?? []), lazy, coreExternal]});
-const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\//.test(path) ? composition : modifyEsbuildConfig});
+const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\/|internal\/driver/.test(path) ? composition : modifyEsbuildConfig});
 
 export default [
   entry('@3sln/ui (core)', 'src/core/index.js', 35), // D071 (was 30, D025)
@@ -36,12 +38,13 @@ export default [
   entry('icons: lucide pin index (semantic glyphs)', 'src/icons/lucide/catalogue.js', 3),
   entry('icons: lucide pin index (all 2,490)', 'src/icons/lucide/catalogue-all.js', 30),
   entry('icons: material shard (media)', 'src/icons/material/media.js', 4),
-  entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.2), // 7.02 under D075 measurement
+  entry('internal: composition drivers (shared by every composition)', 'src/internal/driver.js', 0.7),
+  entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.25), // 7.21: the driver (create + live picks) replaces the service (P5.3a)
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
   entry('@3sln/ui/search/engines', 'src/compositions/search/engines.js', 3),
-  entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 8.5), // 8.24: own code ~7 + internal anchors ~1.2 (D-pending in P2.5)
+  entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 8.6), // 8.58: own code ~7.4 + internal anchors ~1.2; elements resolve their driver (P5.3a)
   entry('@3sln/ui/nook', 'src/compositions/nook/index.js', 10), // eager: frame, dock, prefs, model, anchors; the parts below load on demand
   entry('@3sln/ui/nook: menu (lazy)', 'src/compositions/nook/menu.js', 3),
   entry('@3sln/ui/nook: options (lazy)', 'src/compositions/nook/options.js', 2),
@@ -49,6 +52,6 @@ export default [
   entry('@3sln/ui/nook: touch (lazy)', 'src/compositions/nook/mobile.js', 6), // 5.4: the gesture engine + its own sheet; coarse-pointer devices only (D-pending in P3.2)
   entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 4.5), // own code ~2.8 + internal anchors ~1.2 counted again (D075); keymap loads on demand
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
-  entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 3.1), // 2.94: roving, commands mirror, RTL and coarse targets doubled the concept's 2 KB
+  entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 3.2), // 3.16: roving, commands mirror, RTL, coarse targets; the element resolves its driver (P5.3a)
   entry('@3sln/ui/media', 'src/compositions/media/index.js', 4.2), // 4.03 after the P2.1 measurement change
 ];

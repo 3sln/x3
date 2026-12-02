@@ -59,7 +59,7 @@ mark{text-decoration:underline}
 `;
 
 /**
- * createPick(ui, options) -> handle. Normally reached as `ui.pick(options)`.
+ * createPick(ui, options, sheet, live) -> handle, kept in the `live` set until disposed. Reached as `install(ui).create(options)`.
  *
  * options: {
  *   sources: source[] | (text) => source[]     see sources.js
@@ -73,7 +73,7 @@ mark{text-decoration:underline}
  * }
  * step: {title, sources: source[], onPick(row) -> result}    a nested question in the same field
  */
-export function createPick(ui, options) {
+export function createPick(ui, options, sheet, live) {
   const o = {limit: 50, settle: 250, announce: 350, presentation: 'auto', ...options};
   const doc = ui.doc;
   const inline = o.presentation === 'inline';
@@ -89,7 +89,7 @@ export function createPick(ui, options) {
 
   const host = h('div', {'data-x3-surface': '', style: 'display:contents'});
   const root = host.attachShadow({mode: 'open'});
-  root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.css.pick].filter(Boolean);
+  root.adoptedStyleSheets = [ui.css.norm, ui.css.base, sheet];
   const listId = `x3pick-${++uid}`;
   const input = h('input', {type: 'text', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': listId, 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false'});
   const crumb = h('span', {class: 'crumb', hidden: ''});
@@ -449,6 +449,7 @@ export function createPick(ui, options) {
       return off;
     },
     dispose() {
+      live.delete(api);
       ac?.abort(); token++;
       clearTimeout(settleT); clearTimeout(annT);
       for (const off of offs.splice(0)) off();
@@ -458,6 +459,7 @@ export function createPick(ui, options) {
     },
   };
   localize();
+  live.add(api);
   return api;
 }
 

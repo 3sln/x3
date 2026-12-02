@@ -13,15 +13,18 @@ slug: search
 
 ```js
 import {install} from '@3sln/ui';
-import '@3sln/ui/search';
+import * as appSearch from '@3sln/ui/search';
 
 const ui = install(document);
-ui.search.provide({id: 'catalogue', label: 'Books', search: (text, {signal}) => api.discover(text, {signal})});
+const search = appSearch.install(ui);   // also defines <x3ui-search>
+search.provide({id: 'catalogue', label: 'Books', search: (text, {signal}) => api.discover(text, {signal})});
 ```
 
 ```html
 <x3ui-search commands keys="Mod+K" placeholder="Search"></x3ui-search>
 ```
+
+`install(ui, {engine})` returns the search driver: `provide`, `configure`, `sources()`, `refresh`, `open`, `pick`, `engine`, `css` (empty) and `dispose()`. The examples below call it `search`.
 
 ## Sources
 
@@ -29,20 +32,20 @@ Each source gets its own section; scores are never compared across sources. `ord
 
 ```js
 // Retrieving: the source searches itself. May stream: yield rows or {rows, replace, note}.
-ui.search.provide({id: 'catalogue', label: 'Books', minQuery: 2, debounce: 60, order: 5,
+search.provide({id: 'catalogue', label: 'Books', minQuery: 2, debounce: 60, order: 5,
   search: (text, {signal}) => fetch(`/api?q=${text}`, {signal}).then(r => r.json()),
   open: (row) => go(row.id)});
 
 // Document-supplying: the source lists documents; the engine indexes and ranks them.
-ui.search.provide({id: 'chapters', label: 'Chapters',
+search.provide({id: 'chapters', label: 'Chapters',
   documents: () => book.chapters.map(c => ({id: c.id, title: c.title, keywords: c.tags})),
   toRow: (doc, hit) => ({id: doc.id, title: doc.title, subtitle: 'Chapter'}),
   open: (doc) => book.play(doc.id)});
 ```
 
 - `provide()` returns a disposer. Providing the same `id` again **stacks**: the newest is used, and disposing it restores the one beneath.
-- Source options from `ui.pick` also work: `minQuery` (default 1), `debounce`, `timeout`, `slowAfter`, `limit`.
-- A document source is indexed on its first query, and again after `ui.search.refresh(id)`. If indexing fails, the next query retries it.
+- Pick source options also work: `minQuery` (default 1), `debounce`, `timeout`, `slowAfter`, `limit`.
+- A document source is indexed on its first query, and again after `search.refresh(id)`. If indexing fails, the next query retries it.
 
 ## When a source fails
 
@@ -50,12 +53,12 @@ Each source ends in one result. A source that throws, rejects or breaks its stre
 
 ## Engines
 
-An engine ranks document sources. Set it for all sources with `ui.search.configure({engine})`, or per source with `engine`. An engine is `{id, label, index(sourceId, docs), query(text, {source, signal, limit})}`; `query` returns hits `{id, score, matches, why}`, or a promise or async iterable of them.
+An engine ranks document sources. Set it for all sources with `search.configure({engine})`, or per source with `engine`. An engine is `{id, label, index(sourceId, docs), query(text, {source, signal, limit})}`; `query` returns hits `{id, score, matches, why}`, or a promise or async iterable of them.
 
 ```js
 import {lexical, semantic, hybrid} from '@3sln/ui/search/engines';
 
-ui.search.configure({engine: hybrid([lexical(), semantic({embed})])});
+search.configure({engine: hybrid([lexical(), semantic({embed})])});
 ```
 
 | Engine | |
@@ -66,7 +69,7 @@ ui.search.configure({engine: hybrid([lexical(), semantic({embed})])});
 
 ## Commands and the top hit
 
-With `commands` (an attribute, or an option to `ui.search.pick`), the [commands](./?c=%2Fcommands.md) registry becomes a section, and:
+With `commands` (an attribute, or an option to `search.pick`), the [commands](./?c=%2Fcommands.md) registry becomes a section, and:
 
 - A **top hit** shows one available command, decided with the first paint so it never appears late.
 - Typing `>` narrows to commands; `>` alone suggests some. Sections act as scopes; there are no scope chips.
@@ -84,15 +87,15 @@ By default the element is **inline**: a visible field that shows nothing else un
 
 For a header with a search icon instead of a field, use `presentation="dialog"`.
 
-`ui.search.open(text, options)` opens a shared dialog that includes commands and remembers recents. `ui.search.pick(options)` returns the same thing as a handle, taking `sources`, `commands`, `onPick` and every `ui.pick` option.
+`search.open(text, options)` opens a shared dialog that includes commands and remembers recents. `search.pick(options)` returns the same thing as a handle, taking `sources`, `commands`, `onPick` and every [pick](./?c=%2Fpick.md) option.
 
 ## Mod+K
 
 One owner at a time, by priority:
 
 1. A mounted `<x3ui-search>` registers `search.open` (priority 0) and takes Mod+K: it focuses the inline field or opens the dialog. Set `keys` or remap `search.open` ([keys](./?c=%2Fkeys.md)) to change this.
-2. The [palette](./?c=%2Fpalette.md), if loaded, binds `palette.open` at priority -10. It gets Mod+K when no search is mounted, and when the inline search is hidden with CSS. It always keeps Mod+Shift+P.
-3. The [nook](./?c=%2Fnook.md)'s `nook.find` (priority -20) gets Mod+K only when neither is loaded.
+2. The [palette](./?c=%2Fpalette.md), if installed, binds `palette.open` at priority -10. It gets Mod+K when no search is mounted, and when the inline search is hidden with CSS. It always keeps Mod+Shift+P.
+3. The [nook](./?c=%2Fnook.md)'s `nook.find` (priority -20) gets Mod+K only when neither is installed.
 
 ## Text
 

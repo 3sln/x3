@@ -5,14 +5,17 @@ import {expect} from 'chai';
 import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {anchors} from '../../src/internal/anchors.js';
-import '../../src/compositions/nook/index.js';
-import {scope, SHARED, appKey} from '../../src/compositions/nook/index.js';
+import {install as installNook, SHARED, appKey} from '../../src/compositions/nook/index.js';
+import {install as installToast} from '../../src/compositions/toast/index.js';
+import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
+const toaster = installToast(ui);
+let nook = installNook(ui, {toast: toaster});
 const A = anchors(ui);
 const made = [], offs = [];
 const state = (el, s) => el.matches(`:state(${s})`);
@@ -55,7 +58,7 @@ afterEach(async () => {
   offs.splice(0).forEach(f => f());
   for (const el of made.splice(0)) el.remove();
   for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
-  ui.toast?.clear();
+  toaster.clear();
   await frames(2);
 });
 
@@ -66,7 +69,7 @@ describe('x3ui-nook-frame: opt-in and states', () => {
     expect(states(f)).to.deep.equal(['off']);
     expect(handleOf(f).hidden).to.equal(true);
     expect(f.handle).to.equal(null);
-    expect(ui.nook).to.equal(f);
+    expect(nook.frame).to.equal(f);
     const s = ui.commands.get('nook.enabled');
     expect(s.kind).to.equal('toggle');
     expect(s.checked).to.equal(false);
@@ -185,7 +188,7 @@ describe('x3ui-nook-frame: several frames, one app id, events', () => {
     document.body.append(fr);
     await loaded;
     try {
-      const u = install(fr.contentDocument, {app: 'notes'});
+      const u = install(fr.contentDocument, {app: 'notes'}), n = installNook(u);
       expect(u.app).to.equal('notes');
       expect(ui.app).to.equal('app', 'the default id');
       const f = fr.contentDocument.createElement('x3ui-nook-frame');
@@ -196,6 +199,7 @@ describe('x3ui-nook-frame: several frames, one app id, events', () => {
       f.setPref({enabled: true});
       expect(JSON.parse(fr.contentWindow.localStorage.getItem('x3ui:v1:app:other:nook')).enabled).to.equal(true);
       f.remove();
+      n.dispose();
       await frames(2); await sleep(30); // let the detached frame's queued work finish before its window goes
     } finally { fr.remove(); }
   });
@@ -308,7 +312,7 @@ describe('x3ui-nook-frame: menu and options', () => {
     expect(await until(() => optionsMenu(f)?.open)).to.equal(true);
     const items = () => [...optionsMenu(f).querySelectorAll('button')].map(b => b.textContent.trim());
     expect(items()).to.include.members(['Guide', 'Side', 'Button', 'Turn the nook off', 'Reset nook for this app']);
-    expect(items().includes('Keyboard shortcuts'), 'only with @3sln/ui/keymap (the keyboard layer loads it)').to.equal(!!ui.keymap);
+    expect(items().includes('Keyboard shortcuts'), 'only with a keymap driver').to.equal(false);
     [...optionsMenu(f).querySelectorAll('x3ui-menu button')].find(b => b.textContent.trim() === 'Left').click();
     expect(handleOf(f).dataset.hand).to.equal('left');
     handleOf(f).dispatchEvent(new KeyboardEvent('keydown', {key: 'F10', shiftKey: true, bubbles: true, composed: true, cancelable: true}));
@@ -535,7 +539,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     document.body.append(d);
     made.push(d);
     let size = 1;
-    offs.push(scope(ui, 'reader', [
+    offs.push(nook.scope('reader', [
       {name: 'reader.size', kind: 'choice', label: 'Text size', icon: 'search', quick: 2, options: [{value: 1, label: 'S'}, {value: 2, label: 'L'}], value: () => size, run: v => { size = v; }},
       {name: 'reader.close', label: 'Close reader', icon: 'close', quick: 1, run: () => d.close()},
     ], {layer: d}));
@@ -565,7 +569,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     sample();
     const f = mount({on: true});
     await frames(1);
-    const off = scope(ui, 'recording', [{name: 'rec.stop', label: 'Stop', icon: 'close', quick: 1, run() {}}], {takeover: true});
+    const off = nook.scope('recording', [{name: 'rec.stop', label: 'Stop', icon: 'close', quick: 1, run() {}}], {takeover: true});
     expect(f.quick().map(s => s.name)).to.deep.equal(['rec.stop']);
     off();
     expect(f.quick().map(s => s.name)).to.deep.equal(['go.search', 'fmt.bold', 'fmt.clear', 'go.home']);
@@ -583,7 +587,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     expect(r.expand?.name).to.equal('p.rate');
     expect(rate).to.equal(1);
     expect((await f.runQuick(1)).why).to.equal('not now');
-    expect(await until(() => ui.toast?.region?.shadowRoot.textContent.includes('Nope: not now'))).to.equal(true);
+    expect(await until(() => toaster.region?.shadowRoot.textContent.includes('Nope: not now'))).to.equal(true);
   });
 
   it('turning the nook off mid-interaction aborts it: the release runs nothing', async () => {
@@ -628,8 +632,9 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
 });
 
 describe('x3ui-nook-frame: keymap', () => {
-  it('offers keyboard shortcuts only once @3sln/ui/keymap is loaded and the app has bindings', async () => {
-    await import('../../src/compositions/keymap/index.js');
+  it('offers keyboard shortcuts once nook has a keymap driver and the app has bindings', async () => {
+    nook.dispose();
+    nook = installNook(ui, {toast: toaster, keymap: installKeymap(ui)});
     cmds([{name: 'k.save', label: 'Save', group: 'File', keys: ['Mod+Shift+S'], run() {}}]);
     const f = mount({on: true});
     await frames(1);
@@ -657,13 +662,14 @@ describe('x3ui-nook-frame: anchors and disconnect', () => {
     expect(A.resolve('hints').id).to.equal('viewport');
   });
 
-  it('disconnect leaves nothing behind: no ui.nook, no commands, no anchors, no inset, docks show their children', async () => {
+  it('disconnect leaves nothing behind: no frame, no commands, no anchors, no inset, docks show their children', async () => {
     const f = mount({on: true, dock: true});
     await until(() => state(f, 'docked'));
     f.setPref({handle: 'floating'});
     await f.open('menu');
     expect(inset()).to.equal('78px');
     f.remove();
+    expect(nook.frame).to.equal(null);
     expect('nook' in ui).to.equal(false);
     for (const n of ['nook.enabled', 'nook.menu', 'nook.options']) expect(ui.commands.has(n), n).to.equal(false);
     expect(A.ids('hints')).to.not.include('nook');
@@ -672,7 +678,7 @@ describe('x3ui-nook-frame: anchors and disconnect', () => {
     // reconnecting brings it all back
     document.body.append(f);
     await frames(1);
-    expect(ui.nook).to.equal(f);
+    expect(nook.frame).to.equal(f);
     expect(ui.commands.has('nook.enabled')).to.equal(true);
     expect(A.ids('hints')).to.include('nook');
   });

@@ -7,24 +7,33 @@ slug: pick
 
 # Quick pick
 
-`ui.pick()` opens a text field with grouped results underneath: the user types, sees matches and presses Enter. Use it for any "go to", "run" or "find" surface. The [command palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the nook's menu are built on it.
+A quick pick is a text field with grouped results underneath: the user types, sees matches and presses Enter. Use it for any "go to", "run" or "find" surface. The [command palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the nook's menu are built on it.
 
-Import `@3sln/ui/pick` to add `ui.pick(options)` to every [`install()`](./?c=%2Finstall.md).
+`install(ui)` returns the **picker**; `picker.create(options)` makes a pick.
 
 <deck-demo id="x3ui-pick" src="/demos/pick.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/ui';
-import '@3sln/ui/pick';
+import * as quickPick from '@3sln/ui/pick';
 
 const ui = install(document);
-const pick = ui.pick({
+const picker = quickPick.install(ui);
+const pick = picker.create({
   label: 'Go to…',
   sources: [{id: 'pages', label: 'Pages', run: text => pages.filter(p => p.title.includes(text))}],
   onAccept: (row, {source}) => { go(row.id); return 'close'; },
 });
 pick.open();            // modal dialog, or a bottom sheet on a narrow screen
 ```
+
+## The picker
+
+| Member | Meaning |
+|---|---|
+| `create(options)` | A new pick (a handle, below) |
+| `css.pick` | The pick's stylesheet (the pick adopts it itself) |
+| `dispose()` | Disposes every pick it made |
 
 ## Options
 

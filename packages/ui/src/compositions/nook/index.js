@@ -1,15 +1,30 @@
-// @3sln/ui/nook: <x3ui-nook-frame>, <x3ui-nook-dock> and `scope()`. Importing this module registers the
-// sheet and both elements through install()'s seams; install() never loads it. The menu, nook options,
-// and the touch and keyboard layers load on demand (see frame.js).
-import {registerSheet, registerElements} from '../../core/registry.js';
+// @3sln/ui/nook: `install(ui, {toast, keymap, palette, search})` returns the nook driver and defines
+// <x3ui-nook-frame> and <x3ui-nook-dock>. The menu, nook options, and the touch and keyboard layers load
+// on demand (see frame.js).
 import {define, getOverride} from '../../core/icons-registry.js';
-import {NOOK_CSS, defineNook} from './frame.js';
+import {single, sheet} from '../../internal/driver.js';
+import {NOOK_CSS, defineNook, scope} from './frame.js';
 
-export {scope, NOOK_CSS} from './frame.js';
 export {readPrefs, writePrefs, resetPrefs, SHARED, appKey} from './prefs.js';
 export {quickSlots, menuGroups, capFor, isQuick} from './model.js';
 
-// The nook mark (an app may define its own `nook` icon before importing this).
-if (!getOverride('nook')) define('nook', 'M5 19V11a6 6 0 0 1 6-6h8M9 19v-6a2 2 0 0 1 2-2h8');
-registerSheet('nook', NOOK_CSS);
-registerElements((ui, win) => defineNook(ui, win));
+/**
+ * The nook driver for `ui`: `{frame, scope(name, commands, options), css: {frame}, dispose()}`. Options are
+ * the drivers nook builds on, each optional: `toast` (messages beside the nook), `keymap` (hold strip, key
+ * hints, the shortcuts editor), `palette` and `search` (what "find" opens).
+ */
+export function install(ui, options = {}) {
+  return single('nook', ui, options, () => {
+    // the nook mark (an app may define its own `nook` icon first)
+    if (!getOverride('nook')) define('nook', 'M5 19V11a6 6 0 0 1 6-6h8M9 19v-6a2 2 0 0 1 2-2h8');
+    const {toast, keymap, palette, search} = options;
+    return {
+      /** The connected `<x3ui-nook-frame>` that owns the nook keys, or null. */
+      frame: null,
+      drivers: {toast, keymap, palette, search},
+      css: {frame: sheet(ui, NOOK_CSS)},
+      scope: (name, defs, o) => scope(ui, name, defs, o),
+      dispose() { defineNook(ui, null); },
+    };
+  }, (win, driver) => defineNook(ui, driver));
+}

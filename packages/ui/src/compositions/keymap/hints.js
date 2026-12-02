@@ -5,6 +5,10 @@
 // by purpose "hints" (the default is the visual viewport's bottom inline-end corner).
 import {h} from './dom.js';
 import {anchors} from '../../internal/anchors.js';
+import {uiOf, driverOf} from '../../internal/driver.js';
+
+/** How an element finds its package and keymap driver (tests pass their own). */
+export const own = el => ({ui: uiOf(el), km: driverOf('keymap', el)});
 
 export const HINTS_CSS = `
 :host{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg);
@@ -23,33 +27,36 @@ li{display:flex;align-items:center;gap:var(--x3-space-2);padding:.25rem var(--x3
 `;
 
 const MAX = 12;
-export function makeKeyHints(win, ui) {
+export function makeKeyHints(win, of = own) {
   return class X3KeyHints extends win.HTMLElement {
-    #stop = null; #kind = null;
+    #stop = null; #kind = null; #ui = null; #km = null;
     connectedCallback() {
+      ({ui: this.#ui, km: this.#km} = of(this));
+      if (!this.#km) return;
       this.setAttribute('popover', 'manual');
       this.setAttribute('aria-hidden', 'true');
       this.setAttribute('inert', '');
       this.dataset.x3Layer = 'none'; // never a layer: it blocks nothing and nothing suspends it
-      if (!this.shadowRoot) this.attachShadow({mode: 'open'}).adoptedStyleSheets = [ui.css.base, ui.css.keyHints].filter(Boolean);
-      const km = ui.keymap;
+      if (!this.shadowRoot) this.attachShadow({mode: 'open'}).adoptedStyleSheets = [this.#ui.css.base, this.#km.css?.hints].filter(Boolean);
+      const km = this.#km;
       km.addEventListener('hold', this.#onHold);
       km.addEventListener('sequence', this.#onSeq);
       this.#stop = km.start();
     }
     disconnectedCallback() {
-      const km = ui.keymap;
+      const km = this.#km;
+      if (!km) return;
       km.removeEventListener('hold', this.#onHold);
       km.removeEventListener('sequence', this.#onSeq);
       this.#stop?.(); this.#stop = null;
       this.hide();
     }
-    get #tr() { return ui.i18n.for(this, 'x3ui.keymap'); }
-    #fmt = combo => ui.keys.format(combo, {t: w => String(this.#tr(w))});
+    get #tr() { return this.#ui.i18n.for(this, 'x3ui.keymap'); }
+    #fmt = combo => this.#ui.keys.format(combo, {t: w => String(this.#tr(w))});
     #onHold = e => {
       const d = e.detail, tr = this.#tr;
       if (!d) return this.#kind === 'hold' ? this.hide() : undefined;
-      const mac = ui.keys.isMac, mod = d.fam === 'Alt' ? (mac ? '⌥' : String(tr('Alt'))) : (mac ? '⌘' : String(tr('Ctrl')));
+      const mac = this.#ui.keys.isMac, mod = d.fam === 'Alt' ? (mac ? '⌥' : String(tr('Alt'))) : (mac ? '⌘' : String(tr('Ctrl')));
       this.#paint('hold', h(this.ownerDocument, 'div', 'card',
         h(this.ownerDocument, 'div', 'hd', h(this.ownerDocument, 'kbd', '', mod), String(tr('held: shortcuts that work here'))),
         this.#list(d.candidates.map(c => ({label: c.label, ctx: c.whenLabels, keys: c.keys})))));
@@ -75,7 +82,7 @@ export function makeKeyHints(win, ui) {
       this.dispatchEvent(new win.CustomEvent('x3ui-hints', {bubbles: true, composed: true, detail: {kind}}));
     }
     #place(shape) {
-      anchors(ui).place(this, 'hints', {shape});
+      anchors(this.#ui).place(this, 'hints', {shape});
     }
     hide() {
       this.#kind = null;

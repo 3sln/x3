@@ -1,5 +1,5 @@
 import {adopt} from './adopt.js';
-import {fromMediaElement, mediaCommands, mediaSession} from '@3sln/ui/media';
+import {fromMediaElement, install} from '@3sln/ui/media';
 
 // A real <audio> element (a generated 90 s quiet tone, no files) adapted to a Transport, then given
 // player commands, the page's media session and a scrubber. Press k, j, l or the arrow keys, drag
@@ -15,7 +15,7 @@ const wav = seconds => {
 
 export default driver => {
   driver.panel('Player', (container, signal) => {
-    const ui = adopt(container);
+    const ui = adopt(container), media = install(ui);
     container.innerHTML = `
       <style>
         .md{font-size:var(--x3-text-sm);display:grid;gap:10px;max-width:30rem}
@@ -46,7 +46,7 @@ export default driver => {
       next() { const c = chapters.find(x => x.start > audio.currentTime); if (c) base.seek(c.start); },
       prev() { base.seek(chapters.findLast(x => x.start < audio.currentTime - 3)?.start ?? 0); },
     });
-    const offs = [() => base.dispose(), mediaCommands(ui, tr, {quick: {toggle: 99, seek: 85}}), mediaSession(ui, tr, {policy: 'chapter'})];
+    const offs = [() => base.dispose(), media.commands(tr, {quick: {toggle: 99, seek: 85}}), media.session(tr, {policy: 'chapter'})];
     q('#session').textContent = navigator.mediaSession ? 'owned by this demo' : 'not supported here';
     offs.push(ui.commands.bindAll(container));
     for (const o of ui.commands.get('player.rate').options) {

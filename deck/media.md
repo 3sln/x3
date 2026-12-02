@@ -7,9 +7,19 @@ slug: media
 
 # Media
 
-`@3sln/ui/media` connects any player (an `<audio>` element, an audiobook player, a custom engine) to commands, the OS media controls and a scrubber. Import it when your app plays media; `install()` doesn't load it.
+`@3sln/ui/media` connects any player (an `<audio>` element, an audiobook player, a custom engine) to commands, the OS media controls and a scrubber. It has four parts: the **Transport** contract your player implements, **`mediaCommands`**, **`mediaSession`** and **`<x3ui-media-scrubber>`**.
 
-It has four parts: the **Transport** contract your player implements, **`mediaCommands`**, **`mediaSession`** and **`<x3ui-media-scrubber>`**. The full audiobook player (`<x3ui-audiobook>`) is built on these and documented separately.
+`install(ui)` defines the scrubber and returns the media driver: `commands(transport, options)` and `session(transport, options)` (the two functions below, bound to `ui`), `css.scrubber` (the scrubber's stylesheet, which it adopts itself) and `dispose()`.
+
+```js
+import {install} from '@3sln/ui';
+import * as media from '@3sln/ui/media';
+
+const ui = install(document);
+const player = media.install(ui);
+const transport = media.fromMediaElement(audio);
+const offs = [player.commands(transport, {quick: {toggle: 99, seek: 85}}), player.session(transport)];
+``` The full audiobook player (`<x3ui-audiobook>`) is built on these and documented separately.
 
 <deck-demo id="x3ui-media" src="/demos/media.js"></deck-demo>
 

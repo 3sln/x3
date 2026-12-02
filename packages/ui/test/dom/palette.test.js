@@ -1,12 +1,13 @@
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import {createPalette} from '../../src/compositions/palette/index.js';
+import {createPalette, install as installPalette} from '../../src/compositions/palette/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 
 const ui = install(document);
+const palette = installPalette(ui);
 const cmds = ui.commands;
 const offs = [];
 const made = [];
@@ -14,14 +15,14 @@ let p = null; // the palette under test
 const reg = (def, opts) => { const off = cmds.register({group: 'Test', ...def}, opts); offs.push(off); return off; };
 /** Open a palette (the shared one, or a private one with options) and wait for rows. */
 const open = async (text = '', o) => {
-  p = o ? createPalette(ui, {keys: false, ...o}) : ui.palette;
+  p = o ? createPalette(ui, {keys: false, ...o}) : palette;
   if (o) made.push(p);
   p.open(text);
   await until(() => p.pick.isOpen);
   await until(() => rows().length);
 };
 afterEach(() => {
-  ui.palette.close();
+  palette.close();
   for (const q of made.splice(0)) q.dispose();
   while (offs.length) offs.pop()();
   localStorage.clear();
@@ -38,8 +39,10 @@ const selTitle = () => p.pick.list.querySelector('.row[aria-selected=true] .t')?
 const closed = async () => { p.close(); await until(() => !p.pick.isOpen); };
 
 describe('palette: the commands view', () => {
-  it('registers ui.palette, the element, and palette.open with remappable default keys', () => {
-    expect(ui.palette.open).to.be.a('function');
+  it('install(ui) returns the palette, defines the element and palette.open with remappable default keys', () => {
+    expect(palette.open).to.be.a('function');
+    expect(installPalette(ui)).to.equal(palette);
+    expect('palette' in ui).to.equal(false);
     expect(customElements.get('x3ui-command-palette')).to.be.a('function');
     expect(cmds.has('palette.open')).to.equal(true);
     expect(ui.keys.keysOf('palette.open')).to.deep.equal(['Mod+K', 'Mod+Shift+P']);
@@ -53,9 +56,9 @@ describe('palette: the commands view', () => {
     const field = document.body.appendChild(document.createElement('input'));
     field.focus();
     await sendKeys({press: ui.keys.isMac ? 'Meta+k' : 'Control+k'});
-    expect(await until(() => ui.palette.pick.isOpen), 'the shortcut opens it').to.equal(true);
+    expect(await until(() => palette.pick.isOpen), 'the shortcut opens it').to.equal(true);
     await sendKeys({press: 'Escape'});
-    expect(await until(() => !ui.palette.pick.isOpen)).to.equal(true);
+    expect(await until(() => !palette.pick.isOpen)).to.equal(true);
     field.remove();
   });
 
@@ -265,7 +268,7 @@ describe('palette: <x3ui-command-palette>', () => {
     a.remove();
     expect(ui.keys.keysOf('palette.open')).to.deep.equal(['Mod+K', 'Mod+Shift+P']);
     expect((await cmds.invoke('palette.open')).ok).to.equal(true);
-    p = ui.palette;
+    p = palette;
     expect(await until(() => p.pick.isOpen)).to.equal(true);
   });
 

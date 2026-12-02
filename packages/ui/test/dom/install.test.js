@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 import {install, KEY as REGISTRY_KEY} from '../../src/core/install.js';
-import {registerSheet, registerElements, registerService} from '../../src/core/index.js';
+import * as core from '../../src/core/index.js';
 import {registerSheet as rs, registerElements as re, registerService as rv} from '../../src/core/registry.js';
 import {ssr} from '../../src/ssr/index.js';
 import {LAYERS} from '../../src/core/tokens.js';
@@ -213,20 +213,17 @@ describe('install: wiring of the merged modules', () => {
   });
 });
 
-describe('install: registration seams', () => {
-  it('registered sheets become ui.css.<name>, for installs before and after', async () => {
-    const one = await frame();
-    const early = install(one.doc);
+describe('install: core registration seams (internal)', () => {
+  it('core exports no registration seams: compositions install themselves', () => {
+    for (const n of ['registerSheet', 'registerElements', 'registerService']) expect(core[n], n).to.equal(undefined);
+  });
+
+  it('registered sheets become ui.css.<name>, opening with the layer order', async () => {
     rs('p14-early', '.p14-a{color:red}');
-    const two = await frame();
-    const late = install(two.doc);
-    for (const ui of [early, late]) {
-      expect(ui.css['p14-early'], 'p14-early').to.exist;
-      expect([...ui.css['p14-early'].cssRules][0].cssText).to.match(/^@layer x3\.norm, x3\.tokens, x3\.base;/);
-    }
-    rs('p14-early', '.p14-a{color:blue}'); // replaced live
-    expect(text(early.css['p14-early'])).to.include('blue');
-    expect(registerSheet).to.equal(rs);
+    const {doc} = await frame();
+    const ui = install(doc);
+    expect(ui.css['p14-early'], 'p14-early').to.exist;
+    expect([...ui.css['p14-early'].cssRules][0].cssText).to.match(/^@layer x3\.norm, x3\.tokens, x3\.base;/);
   });
 
   it('element definers run per install with the window, and not when elements:false', async () => {
@@ -238,10 +235,6 @@ describe('install: registration seams', () => {
     install(b.doc, {elements: false});
     expect(seen).to.include(a.win);
     expect(seen).to.not.include(b.win);
-    const c = await frame();
-    install(c.doc);
-    expect(seen).to.include(c.win);
-    expect(registerElements).to.equal(re);
   });
 
   it('definers can define custom elements from the window HTMLElement', async () => {
@@ -261,7 +254,6 @@ describe('install: registration seams', () => {
     expect(ui.p14svc.hello()).to.equal('');
     ui.dispose();
     expect(disposed).to.equal(1);
-    expect(registerService).to.equal(rv);
   });
 });
 

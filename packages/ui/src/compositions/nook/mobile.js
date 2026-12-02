@@ -9,7 +9,7 @@
 //     (< 35° from horizontal)      under the finger lights up, release runs it; back to the origin cancels
 //   swipe up or diagonally      -> the full menu (on release past 80 px, or a flick)
 //   rest 150 ms on a choice or  -> its options (choice) or a scrubber (range) above the strip; a range
-//     range, then slide up         commits only after a deliberate sideways scrub, with Undo if toasts are loaded
+//     range, then slide up         commits only after a deliberate sideways scrub, with Undo when nook has a toast driver
 //
 // Selection is pure geometry from the handle centre, so a blind flick picks the same slot as a slow drag.
 // "Slide up" is measured perpendicular to the swipe's own line (fixed when it locks), so a thumb's rising
@@ -277,7 +277,7 @@ export default function attach(nook) {
           if (!g.scrubbed || g.v === g.v0) return; // rested and slid up, but never scrubbed: nothing changes
           const s0 = g.item, v0 = g.v0;
           const r = await invoke(s0, g.v, sig);
-          if (r?.ok && ui.toast) ui.toast(`${s0.label}: ${fmt(s0, g.v)}`, {undo: () => ui.commands.invoke(s0.name, v0, {source: 'strip'})});
+          if (r?.ok) nook.say(`${s0.label}: ${fmt(s0, g.v)}`, {undo: () => ui.commands.invoke(s0.name, v0, {source: 'strip'})});
         } else if (s) {
           const r = await nook.runQuick(g.slot, {source: 'strip', signal: sig});
           if (r?.expand?.kind === 'choice') openOpts(r.expand, center(g, g.slot), g.y0 - 60);

@@ -3,13 +3,14 @@ import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {createKeys} from '../../src/core/keys.js';
 import {createContext} from '../../src/core/context.js';
-import {createKeymap} from '../../src/compositions/keymap/index.js';
+import {createKeymap, install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {makeKeyHints} from '../../src/compositions/keymap/hints.js';
 import {makeEditor} from '../../src/compositions/keymap/editor.js';
 import {anchors} from '../../src/internal/anchors.js';
 import {storageKey, parseOverrides} from '../../src/compositions/keymap/store.js';
 
 const base = install(document);
+const keymap = installKeymap(base);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 2) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 
@@ -47,10 +48,9 @@ function rig({mac = false, storage = memory(), tabDigits = !mac} = {}) {
   const timers = clock();
   const ui = Object.create(base, {keys: {value: keys}, context: {value: context}});
   const km = createKeymap(ui, {storage, timers, tabDigits});
-  Object.defineProperty(ui, 'keymap', {value: km});
   const n = ++tags, hintsTag = `x3ui-key-hints-t${n}`, editorTag = `x3ui-keymap-editor-t${n}`;
-  customElements.define(hintsTag, makeKeyHints(window, ui));
-  customElements.define(editorTag, makeEditor(window, ui));
+  customElements.define(hintsTag, makeKeyHints(window, () => ({ui, km})));
+  customElements.define(editorTag, makeEditor(window, () => ({ui, km})));
   later(() => { km.dispose(); keys.dispose(); });
   const bind = (id, ks, extra = {}) => { const off = keys.bind({id, keys: ks, run: () => ran.push(id), label: `Label ${id}`, ...extra}); later(off); return off; };
   const ran = [];
@@ -695,19 +695,21 @@ describe('<x3ui-keymap-editor>', () => {
 });
 
 describe('install() wiring and real keys', () => {
-  it('importing the module adds ui.keymap and defines both elements for the installed window', () => {
+  it('install(ui) returns the keymap driver and defines both elements; ui gains nothing', () => {
     // plain typeof checks: a failing chai assertion would try to inspect the whole package object
-    expect(typeof base.keymap?.configure).to.equal('function');
+    expect(typeof keymap.configure).to.equal('function');
+    expect(installKeymap(base) === keymap).to.equal(true);
+    expect('keymap' in base).to.equal(false);
     expect(typeof customElements.get('x3ui-key-hints')).to.equal('function');
     expect(typeof customElements.get('x3ui-keymap-editor')).to.equal('function');
-    expect(base.css.keyHints instanceof CSSStyleSheet).to.equal(true);
+    expect(keymap.css.hints instanceof CSSStyleSheet && keymap.css.editor instanceof CSSStyleSheet).to.equal(true);
   });
 
   it('really holding Alt shows the shared <x3ui-key-hints>, and releasing hides it', async () => {
     const off = base.keys.bind({id: 'wire.alt', keys: 'Alt+J', label: 'Wire test', run() {}});
     later(off);
-    const prev = base.keymap.configure({holdDelay: {Alt: 40}}).holdDelay;
-    later(() => base.keymap.configure({holdDelay: prev}));
+    const prev = keymap.configure({holdDelay: {Alt: 40}}).holdDelay;
+    later(() => keymap.configure({holdDelay: prev}));
     const el = document.createElement('x3ui-key-hints');
     document.body.append(el);
     later(() => el.remove());

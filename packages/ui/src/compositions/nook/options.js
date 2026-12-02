@@ -1,5 +1,5 @@
 // Nook's own menu (lazy): what belongs to the nook, never to the app, and the app cannot add to it.
-// Guide, keyboard shortcuts (the keymap editor, only when @3sln/ui/keymap is loaded, the app has bindings
+// Guide, keyboard shortcuts (the keymap editor, only when nook has the keymap driver, the app has bindings
 // and there is a keyboard-class pointer), side, button mode, swipe sensitivity and vibration (touch),
 // hold-key hints (keyboard), off, and reset for this app. The guide itself is guide.js.
 import {fillMenu} from '../../core/menu.js';
@@ -7,7 +7,7 @@ import {fillMenu} from '../../core/menu.js';
 export function open(nook, view, {ui, at, from}) {
   const T = s => nook.t(s), mq = q => !!ui.win.matchMedia?.(q).matches;
   const touchOnly = mq('(any-pointer:coarse)') && !mq('(any-pointer:fine)');
-  const keys = ui.keymap && !touchOnly && ui.keys.list().length > 0;
+  const km = nook.drivers.keymap, keys = km && !touchOnly && ui.keys.list().length > 0;
   if (view === 'keys') return keys ? dialog(ui, T('Keyboard shortcuts'), p => {
     // quick.N rows only for the slots that hold an item now (an empty slot's Alt+N does nothing)
     const ed = ui.doc.createElement('x3ui-keymap-editor'), n = /^quick\.(\d)$/;
@@ -31,7 +31,7 @@ export function open(nook, view, {ui, at, from}) {
     {label: T('Button'), items: pick('handle', [['auto', T('Auto')], dock && ['docked', T('In the bar')], ['floating', T('Floating')]])},
     touch && {label: T('Swipe sensitivity'), items: pick('sensitivity', [['gentle', T('Gentle')], ['normal', T('Normal')], ['quick', T('Quick')]])},
     touch && 'vibrate' in ui.win.navigator && flip('haptics', 'Vibration', p.haptics),
-    ui.keymap && !touchOnly && flip('holdHints', 'Hints while holding a key', p.holdHints ?? ui.keymap.configure().holdHints),
+    km && !touchOnly && flip('holdHints', 'Hints while holding a key', p.holdHints ?? km.configure().holdHints),
     {label: T('Turn the nook off'), run: () => nook.setPref({enabled: false})},
     '-',
     {label: T('Reset nook for this app'), danger: true, async run() {

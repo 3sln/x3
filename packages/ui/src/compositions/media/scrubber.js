@@ -1,7 +1,7 @@
 // <x3ui-media-scrubber command="player.seek">: a slider over a range command.
 //
 // Gesture ownership: it reacts only to a pointer that went down on its own track (never hover, never
-// a drag that began elsewhere), through ui.gesture.drag. Horizontal travel of 4 px claims the pointer;
+// a drag that began elsewhere), through the package's gesture.drag. Horizontal travel of 4 px claims the pointer;
 // before that the page can still scroll vertically. While dragging it previews; on release it commits
 // ONCE (one command run, so one undo), like a native range's `change`. A tap commits where it landed.
 //
@@ -11,6 +11,7 @@
 // Custom states: :state(dragging), :state(disabled). Parts: track, rail, fill, knob, tip.
 import {setState} from '../../core/popover.js';
 import {mediaText} from './commands.js';
+import {uiOf, driverOf} from '../../internal/driver.js';
 
 export const SCRUBBER_CSS = `
 :host{display:block}
@@ -29,19 +30,21 @@ export const SCRUBBER_CSS = `
 @media (forced-colors:active){.rail{background:GrayText}.fill,.knob{background:Highlight}.tip{border:1px solid}}
 `;
 
-export function makeScrubber(ui, win) {
-  const T = mediaText(ui);
+export function makeScrubber(win) {
   return class X3MediaScrubber extends win.HTMLElement {
     #internals = this.attachInternals?.();
+    #ui = null;
     #track; #fill; #knob; #tip; #off = []; #preview = null; #drag = null;
     get command() { return this.getAttribute('command') || 'player.seek'; }
-    #state() { return ui.commands.get(this.command); }
+    #state() { return this.#ui?.commands.get(this.command); }
     /** The slider's current value (the command's, not a drag preview). */
     get value() { return this.#state()?.value; }
     connectedCallback() {
+      const ui = this.#ui = uiOf(this);
+      if (!ui) return;
       if (!this.#track) {
         const root = this.attachShadow({mode: 'open'});
-        root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.css.mediaScrubber].filter(Boolean);
+        root.adoptedStyleSheets = [ui.css.norm, ui.css.base, driverOf('media', this)?.css.scrubber].filter(Boolean);
         const mk = (cls, tag = 'span') => Object.assign(win.document.createElement(tag), {className: cls, part: cls});
         const rail = mk('rail'), fill = this.#fill = mk('fill'), knob = this.#knob = mk('knob'), tip = this.#tip = mk('tip');
         const track = this.#track = mk('track', 'div');
@@ -81,7 +84,7 @@ export function makeScrubber(ui, win) {
     #commit(v) {
       const s = this.#state();
       if (v == null || !s?.enabled) return;
-      ui.commands.invoke(s.name, v, {source: 'scrubber', invoker: this});
+      this.#ui.commands.invoke(s.name, v, {source: 'scrubber', invoker: this});
       this.dispatchEvent(new win.CustomEvent('x3ui-scrub', {bubbles: true, composed: true, detail: {value: v, previous: s.value}}));
     }
     #key(e) {
@@ -103,13 +106,13 @@ export function makeScrubber(ui, win) {
       this.#fill.style.inlineSize = `${pct}%`;
       this.#knob.style.insetInlineStart = `${pct}%`;
       this.#tip.style.insetInlineStart = `${pct}%`;
-      const fmt = x => (s.format ? s.format(x, this) : ui.i18n.number(this, Math.round(x)));
+      const fmt = x => (s.format ? s.format(x, this) : this.#ui.i18n.number(this, Math.round(x)));
       this.#tip.textContent = fmt(v);
       setState(this.#internals, 'disabled', !s.enabled);
       const set = (k, x) => track.setAttribute(k, x);
-      set('aria-label', this.getAttribute('label') || s.label || T(t => t('Seek')));
+      set('aria-label', this.getAttribute('label') || s.label || mediaText(this.#ui)(t => t('Seek')));
       set('aria-valuemin', lo); set('aria-valuemax', hi); set('aria-valuenow', Math.round(now));
-      set('aria-valuetext', T(t => t('{current} of {total}', {current: fmt(now), total: fmt(hi)})));
+      set('aria-valuetext', mediaText(this.#ui)(t => t('{current} of {total}', {current: fmt(now), total: fmt(hi)})));
       set('aria-disabled', !s.enabled);
     }
   };

@@ -23,7 +23,7 @@ The nook has three depths, the same in every app:
 |---|---|---|---|
 | Quick | swipe sideways from the nook | hold Alt (⌥), then a digit, or Alt+digit | the few things done most here, as icons in fixed places |
 | Everything | tap, or swipe up | click, or Alt+M | every command, grouped; unavailable ones dimmed with the reason |
-| Find | the field at the top of the menu | Mod+K | [search](./?c=%2Fsearch.md), or the [palette](./?c=%2Fpalette.md) when the app loads one |
+| Find | the field at the top of the menu | Mod+K | [search](./?c=%2Fsearch.md), or the [palette](./?c=%2Fpalette.md), when nook is given one |
 
 **Nook options** is the nook's own menu: the guide and the person's preferences. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it.
 
@@ -53,7 +53,7 @@ Details you can feel:
 - **Sideways or up** is decided after the finger moves 16 px, by angle: less than 35° from horizontal is sideways. The **Swipe sensitivity** option changes that distance to 26 px (gentle) or 10 px (quick).
 - **The slot depends only on distance** from the nook (56 px slots, shrinking to 44 px to fit), so a fast blind flick picks the same slot as a slow drag.
 - **The strip sits 92 px above your finger** and runs inward, away from the screen edge, so your thumb never covers it.
-- **Choices and ranges.** Rest 150 ms on the slot before sliding up; sweeping past doesn't arm it (a small caret lights when it's armed). Letting go on a choice with many options leaves them up as buttons to tap. A range does nothing on a plain release. In the scrubber, scrub sideways to change the value (higher up is finer); with [toasts](./?c=%2Ftoast.md) loaded the change comes with Undo. Slide back down to return to the strip.
+- **Choices and ranges.** Rest 150 ms on the slot before sliding up; sweeping past doesn't arm it (a small caret lights when it's armed). Letting go on a choice with many options leaves them up as buttons to tap. A range does nothing on a plain release. In the scrubber, scrub sideways to change the value (higher up is finer); when nook has the [toast](./?c=%2Ftoast.md) driver the change comes with Undo. Slide back down to return to the strip.
 - **No quick items?** A sideways swipe opens the menu on release instead.
 - **Vibration.** On Android, slot changes, a full hold ring and a slide up give a short tick, unless **Vibration** is off in nook options. iOS browsers can't vibrate.
 - **Interrupted gestures run nothing.** If the nook turns off, moves, or a dialog opens mid-swipe, letting go does nothing.
@@ -81,7 +81,7 @@ Every nook surface has a shortcut, and the person can remap any of them in the s
 | Keyboard shortcuts (the editor) | `nook.keys` | ? |
 | Guide | `nook.guide` | Alt+G (⌥G) |
 
-Mod+K goes to a mounted `<x3ui-search>` or a loaded palette first (the palette also keeps Mod+Shift+P); without either, it opens the menu's find field.
+Mod+K goes to a mounted `<x3ui-search>` or an installed palette first (the palette also keeps Mod+Shift+P); without either, it opens the menu's find field.
 
 These keys follow the [keys](./?c=%2Fkeys.md) rules: digits match by key position (so AZERTY and ⌥ work), letters match by what the key types, and none fire while typing in a field (Mod+K is the exception) or while the nook is off or a dialog is open. Key names are translated in tooltips, menus and hints.
 
@@ -99,17 +99,22 @@ The demo is a small flashcard app in its own iframe (click inside it first). Dec
 
 ### Nook options
 
-Guide; Keyboard shortcuts (when [`@3sln/ui/keymap`](./?c=%2Fkeymap.md) is loaded and there is a keyboard-class pointer); Side; Button (auto, docked, floating); Swipe sensitivity and Vibration (touch); Hints while holding a key (keyboard); Turn the nook off; Reset nook for this app.
+Guide; Keyboard shortcuts (when nook has the [keymap](./?c=%2Fkeymap.md) driver and there is a keyboard-class pointer); Side; Button (auto, docked, floating); Swipe sensitivity and Vibration (touch); Hints while holding a key (keyboard); Turn the nook off; Reset nook for this app.
 
 ## Adding the nook to an app
 
-Import `@3sln/ui/nook`, wrap the app in `<x3ui-nook-frame>`, register [commands](./?c=%2Fcommands.md), and hide the chrome the nook replaces with CSS.
+Install the nook, wrap the app in `<x3ui-nook-frame>`, register [commands](./?c=%2Fcommands.md), and hide the chrome the nook replaces with CSS.
 
 ```js
 import {install} from '@3sln/ui';
-import '@3sln/ui/nook';
+import * as nook from '@3sln/ui/nook';
+import * as toast from '@3sln/ui/toast';
+import * as km from '@3sln/ui/keymap';
+import * as appSearch from '@3sln/ui/search';
 
 const ui = install(document);
+const search = appSearch.install(ui);
+const n = nook.install(ui, {toast: toast.install(ui), keymap: km.install(ui), search});
 ui.commands.register([
   {name: 'go.library', label: 'Library', icon: 'book', group: 'Go to', quick: 20, run: showLibrary},
   {name: 'player.toggle', label: () => (playing ? 'Pause' : 'Play'), icon: () => (playing ? 'pause' : 'play'), quick: 90, run: toggle},
@@ -126,11 +131,20 @@ ui.commands.register([
 x3ui-nook-frame:state(floating) .tabbar { display: none }
 ```
 
+`nook.install(ui, options)` defines `<x3ui-nook-frame>` and `<x3ui-nook-dock>` and returns the nook driver. Each option is another composition's driver, and each is optional:
+
+| Option | What nook does with it | Without it |
+|---|---|---|
+| `toast` | Messages beside the nook: why a slot is unavailable, Undo after a range committed from the strip | No message |
+| `keymap` | The hold strip, sequence hints beside the nook, the shortcuts editor, the user's saved remaps | Nook's keys still work; no hints or editor |
+| `search` | Find opens it | Find opens the palette, else the menu's field |
+| `palette` | Find (without search) opens it | Find opens the menu's field |
+
 The nook's items are commands, so a toolbar button, a palette row, a shortcut and a nook slot are views of one registration and always agree on state and availability. Put the app's actions and destinations in the nook, not its settings pages or panels.
 
 ### `<x3ui-nook-frame>`
 
-Wraps the app (its content is slotted, so the app's elements stay where they are) and provides the nook. Use one per document; while connected it sets `ui.nook`.
+Wraps the app (its content is slotted, so the app's elements stay where they are) and provides the nook. Use one per document; while connected it is the driver's `frame`.
 
 | Attribute | Meaning |
 |---|---|
@@ -149,7 +163,7 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 
 **Commands it registers.** `nook.enabled` is a toggle that stays reachable under app dialogs, so a Settings switch is just `<button data-command="nook.enabled">`, and the palette lists it too. `nook.menu` and `nook.options` are unavailable, with a reason, while the nook is off or suspended.
 
-A frame only docks into `<x3ui-nook-dock>` elements inside its own subtree (shadow roots included). Frames in one document still share one command registry, and the most recently connected frame owns `ui.nook` and the nook keys. Put each frame in its own iframe if they must be fully separate.
+A frame only docks into `<x3ui-nook-dock>` elements inside its own subtree (shadow roots included). Frames in one document still share one command registry, and the most recently connected frame is the driver's `frame` and owns the nook keys. Put each frame in its own iframe if they must be fully separate.
 
 ### `<x3ui-nook-dock>`
 
@@ -185,24 +199,23 @@ A frame inside a shadow root watches that root for modals. A modal in some other
 To keep the nook available inside a modal, register a **scope** tied to it:
 
 ```js
-import {scope} from '@3sln/ui/nook';
-const off = scope(ui, 'reader', [
+const off = n.scope('reader', [
   {name: 'reader.size', kind: 'choice', label: 'Text size', icon: 'bold', quick: 2, options, value, run},
   {name: 'reader.close', label: 'Close', icon: 'close', quick: 1, run: () => reader.close()},
 ], {layer: readerDialog});
 ```
 
-`scope(ui, name, commands, {layer, takeover})` returns a disposer. Register when the view mounts and dispose when it goes. `ui.nook.scope(…)` is the same call.
+`n.scope(name, commands, {layer, takeover})` returns a disposer. Register when the view mounts and dispose when it goes. The frame's `scope(…)` is the same call.
 
 - **With `layer`**: while that modal is closed, the scope's items are left out of the strip and menu. While it is the top layer, the nook floats inside it with only the scope's items plus its own. Alt+digit, the focused-button strip and holding Alt all work there.
 - **With `takeover: true`** (no layer): the scope's quick items become the whole strip while the scope exists. Use it for a mode such as recording or a study session, and dispose it when the mode ends, or its slots hold the strip indefinitely.
 
 ### Example: a media player
 
-[`mediaCommands`](./?c=%2Fmedia.md) registers player verbs with quick priorities, so every player app gets the same strip:
+The [media](./?c=%2Fmedia.md) driver's `commands()` registers player verbs with quick priorities, so every player app gets the same strip:
 
 ```js
-mediaCommands(ui, transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: 'player.loaded'});
+player.commands(transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: 'player.loaded'});
 ```
 
 Before playback starts, the strip keeps its slots, dimmed with the reason "Nothing is loaded".
@@ -214,17 +227,17 @@ Register destinations as `go` commands with `g` sequences, contextual actions wi
 ```js
 for (const [id, label, icon, key] of ROUTES) ui.commands.register({name: `go.${id}`, label, icon, group: 'Go to', keys: [`G ${key}`], href: `/${id}`, current: () => route === id});
 ui.commands.register({name: 'book.download', label: 'Download for offline', icon: 'download', when: 'book.selected', run: download});
-ui.search.provide({id: 'books', label: 'Books', search: (q, o) => library.search(q, o)});
+search.provide({id: 'books', label: 'Books', search: (q, o) => library.search(q, o)});
 ```
 
 ### Keyboard layer and keymap
 
-With a mouse or trackpad the frame loads its keyboard layer and [`@3sln/ui/keymap`](./?c=%2Fkeymap.md). The nook mounts its own `<x3ui-key-hints>` while on, so don't add another. If the app hasn't called `ui.keymap.load()`, the nook loads the remaps saved for its `app` id. The shortcut editor lists `quick.N` only for slots that hold an item.
+With a mouse or trackpad the frame loads its keyboard layer. Given the [keymap](./?c=%2Fkeymap.md) driver, the nook mounts its own `<x3ui-key-hints>` while on, so don't add another. If the app hasn't called `keymap.load()`, the nook loads the remaps saved for its `app` id. The shortcut editor lists `quick.N` only for slots that hold an item.
 
 On a touch device the frame loads its touch layer. To get the touch gestures on a device without a touch screen (a demo, a kiosk), attach the layer yourself:
 
 ```js
-ui.nook.use((await import('@3sln/ui/nook/touch')).default);
+n.frame.use((await import('@3sln/ui/nook/touch')).default);
 ```
 
 ### Preferences and storage
@@ -236,7 +249,7 @@ Preferences live in `localStorage` under @3sln/ui's key scheme ([install](./?c=%
 | `x3ui:v1:shared:nook` | The person's settings for every 3sln app on this origin: `hand` (`left`/`right`), an "everywhere" `enabled`, `sensitivity` (`gentle`/`normal`/`quick`), `haptics` (default on) and `holdHints` (unset until chosen; the app's keymap setting applies until then) |
 | `x3ui:v1:app:<app>:nook` | This app's `enabled`, `handle` (`auto`/`docked`/`floating`) and `hinted` (the first-run hint was shown) |
 
-On or off resolves from the app record, then the everywhere setting, then the frame's `default`. `ui.nook.setPref(patch, {everywhere})` writes; `everywhere` sends `enabled` to the shared record. `ui.nook.reset()` forgets this app's record and keeps the shared one. Apps on different origins can't share preferences.
+On or off resolves from the app record, then the everywhere setting, then the frame's `default`. `n.frame.setPref(patch, {everywhere})` writes; `everywhere` sends `enabled` to the shared record. `n.frame.reset()` forgets this app's record and keeps the shared one. Apps on different origins can't share preferences.
 
 ## Accessibility
 
@@ -245,19 +258,29 @@ On or off resolves from the app record, then the everywhere setting, then the fr
 - **Keyboard.** Tab reaches the button, and the numbered strip shows on focus, so digits and arrows work without holding a modifier.
 - **Menu.** Arrow keys, Home and End move along the quick row as drawn. On touch slot 1 is nearest the thumb; with a keyboard slot 1 is leftmost.
 - **Motion and contrast.** Animations follow reduced-motion settings. Forced-colours mode draws borders on the button and floating cards. Text scales with the page.
-- **Undo** comes with every range committed from the strip (with toasts loaded).
+- **Undo** comes with every range committed from the strip (when nook has the toast driver).
 - The hint and guide are text with real buttons; the guide announces each step as it's done.
 
 ## Customising
 
 - **Theme** with the usual tokens (`--x3-surface-float`, `--x3-elevation-float`, `--x3-line`, accent, radius and motion tokens). There are no nook-specific tokens. Parts: `::part(handle)` for the button, `::part(cell)` for a dock cell.
-- **The mark.** Define a `nook` icon with `ui.icons.define('nook', …)` before importing `@3sln/ui/nook`.
+- **The mark.** Define a `nook` icon with `ui.icons.define('nook', …)` before installing the nook.
 - **Text.** Chrome text is in the `x3ui.nook` i18n scope (English and Spanish included). Add a catalogue for that scope to translate or reword it.
-- **Your own layer.** `ui.nook.use(factory)` attaches a layer: `factory(nook)` returns `{handle(el) -> cleanup, dispose()}`, and `handle` is called for the floating button and every dock cell. A layer that handles a click itself calls `preventDefault()` so the frame doesn't also open the menu. Gestures and held keys should use `ui.nook.interaction()`.
+- **Your own layer.** `frame.use(factory)` attaches a layer: `factory(nook)` returns `{handle(el) -> cleanup, dispose()}`, and `handle` is called for the floating button and every dock cell. A layer that handles a click itself calls `preventDefault()` so the frame doesn't also open the menu. Gestures and held keys should use `frame.interaction()`.
 
 ## Reference
 
-### `ui.nook`
+### The nook driver
+
+| Member | Description |
+|---|---|
+| `frame` | the connected `<x3ui-nook-frame>` that owns the nook keys, or null |
+| `scope(name, commands, {layer, takeover})` | a nook scope (see Dialogs and scopes); returns a disposer |
+| `drivers` | the drivers it was installed with: `{toast, keymap, palette, search}` |
+| `css.frame` | the frame's stylesheet (the frame adopts it itself) |
+| `dispose()` | stops every frame; frames connected later stay inert until the nook is installed again |
+
+### `<x3ui-nook-frame>` members
 
 | Member | Description |
 |---|---|
@@ -269,19 +292,20 @@ On or off resolves from the app record, then the everywhere setting, then the fr
 | `root` | the shadow root the nook's overlay lives in |
 | `quick()` | the current quick slots |
 | `runQuick(i, {source, signal})` | pick quick slot `i`; returns `{ok, why}` |
-| `open(view, {at})` | open `menu`, `options`, `find`, `palette`, `keys` or `guide`. `find` opens search when loaded, else the palette, else the menu's field |
+| `open(view, {at})` | open `menu`, `options`, `find`, `palette`, `keys` or `guide`. `find` opens the search driver, else the palette driver, else the menu's field |
 | `close()`, `toggle(view)` | close, or toggle a view |
 | `setPref(patch, {everywhere})` | change `{enabled, hand, handle, sensitivity, haptics, holdHints, hinted}` |
 | `reset()` | forget this app's preferences |
-| `scope(…)` | same as the `scope` export |
-| `say(message, options)` | show a toast, loading `@3sln/ui/toast` on first use |
+| `scope(…)` | same as the driver's `scope` |
+| `drivers` | the driver's `drivers` |
+| `say(message, options)` | show a toast through the toast driver (nothing without one) |
 | `t(text)` | translate nook chrome text |
 | `interaction()` | returns `{signal, end}`; the signal aborts when the nook changes mode, turns off, suspends or disconnects |
 | `use(factory)` | attach a layer (see Customising) |
 
 ### Module exports
 
-From `@3sln/ui/nook`: `scope`, `readPrefs`, `writePrefs`, `resetPrefs`, `SHARED`, `appKey`, and the DOM-free model `quickSlots`, `menuGroups`, `capFor`, `isQuick`. `@3sln/ui/nook/touch` exports the touch layer factory.
+From `@3sln/ui/nook`: `install`, `readPrefs`, `writePrefs`, `resetPrefs`, `SHARED`, `appKey`, and the DOM-free model `quickSlots`, `menuGroups`, `capFor`, `isQuick`. `@3sln/ui/nook/touch` exports the touch layer factory.
 
 ### Anchors
 
@@ -289,7 +313,7 @@ The nook answers the `hints` anchor (the [keymap](./?c=%2Fkeymap.md) hold overla
 
 ### Disconnecting
 
-Removing the frame removes its commands, anchors, inset, listeners and `ui.nook`, and docks show their children again.
+Removing the frame removes its commands, anchors, inset and listeners, the driver's `frame` becomes null, and docks show their children again.
 
 ### Limitations
 

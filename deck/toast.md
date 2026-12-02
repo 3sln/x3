@@ -1,28 +1,29 @@
 ---
 title: Toasts
-summary: "ui.toast() from @3sln/ui/toast shows a short status message, with an optional Undo or action."
+summary: "@3sln/ui/toast shows a short status message, with an optional Undo or action."
 tags: [composition, toast, overlay]
 slug: toast
 ---
 
 # Toasts
 
-A toast is a short message that confirms something happened and, when it can be reversed, offers **Undo**. Import `@3sln/ui/toast` to add `ui.toast` and the `<x3ui-toasts>` element to every `install()`, before or after the import.
+A toast is a short message that confirms something happened and, when it can be reversed, offers **Undo**. `install(ui)` returns the **toaster** and defines the `<x3ui-toasts>` element.
 
 <deck-demo id="x3ui-toast" src="/demos/toast.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/ui';
-import '@3sln/ui/toast';
+import * as toast from '@3sln/ui/toast';
 
 const ui = install(document);
-const dismiss = ui.toast('Deleted 3 items', {undo: () => restore()});
-ui.toast('Could not reach the server', {kind: 'error', timeout: 0});
+const toaster = toast.install(ui);
+const dismiss = toaster.show('Deleted 3 items', {undo: () => restore()});
+toaster.show('Could not reach the server', {kind: 'error', timeout: 0});
 ```
 
 ## API
 
-`ui.toast(message, options)` returns a function that dismisses that toast.
+`toaster.show(message, options)` returns a function that dismisses that toast.
 
 | Option | Meaning |
 |---|---|
@@ -32,7 +33,7 @@ ui.toast('Could not reach the server', {kind: 'error', timeout: 0});
 | `timeout` | Milliseconds. Default 5000, or 10000 with an action. `0` keeps it until dismissed and adds a dismiss button |
 | `kind` | `info` (default), `success`, `warning` or `error`. Adds a coloured leading edge; say the meaning in the words too |
 
-`ui.toast.clear()` dismisses all toasts. `ui.toast.region` is the `<x3ui-toasts>` element once a toast has been shown. At most four show at once; the oldest makes way.
+`toaster.clear()` dismisses all toasts. `toaster.region` is the `<x3ui-toasts>` element once a toast has been shown. At most four show at once; the oldest makes way. `toaster.css.toast` is the region's stylesheet (it adopts it itself), and `toaster.dispose()` removes the region.
 
 ## Behaviour
 

@@ -6,7 +6,8 @@
 import {expect} from 'chai';
 import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import '../../src/compositions/nook/index.js';
+import {install as installNook} from '../../src/compositions/nook/index.js';
+import {install as installToast} from '../../src/compositions/toast/index.js';
 import attach, {classify, perpLift, slotAt, TH, LOCK} from '../../src/compositions/nook/mobile.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
@@ -20,6 +21,8 @@ const input = async (type, x, y) => {
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
+const toaster = installToast(ui);
+installNook(ui, {toast: toaster});
 const made = [], offs = [];
 const ran = [];
 let seek = 600, speed = 1, sub = 'off', bold = false;
@@ -80,7 +83,7 @@ afterEach(async () => {
   offs.splice(0).forEach(f => f());
   for (const el of made.splice(0)) el.remove();
   for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
-  ui.toast?.clear();
+  toaster.clear();
   ran.length = 0; seek = 600; speed = 1; sub = 'off'; bold = false;
   await sleep(30);
   expect(ui.gesture.active, 'no claim left behind').to.have.length(0);
@@ -268,7 +271,6 @@ describe('nook mobile: the quick strip', () => {
     const f = mount();
     offs.push(ui.commands.register({name: 't.dl', label: 'Download', icon: 'download', quick: 100, disabled: () => 'offline', run: () => ran.push(['dl'])}));
     await ready(f);
-    await import('../../src/compositions/toast/index.js');
     const c = await swipe(f, left(3), {release: false});
     expect(slots(f)[0].hasAttribute('data-off')).to.equal(true);
     await input('move', slotX(f, 0), c.y);
@@ -323,8 +325,7 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
     await input('up', slotX(f, 0), c.y - 100);
   });
 
-  it('rest, slide up, scrub sideways: commits once, with Undo when toasts are loaded', async () => {
-    await import('../../src/compositions/toast/index.js');
+  it('rest, slide up, scrub sideways: commits once, with Undo when nook has a toast driver', async () => {
     const f = await ready(mount());
     const c = await swipe(f, left(3), {release: false});
     const x = slotX(f, 0);

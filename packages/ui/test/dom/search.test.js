@@ -1,28 +1,28 @@
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import '../../src/compositions/search/index.js';
-import {lexical} from '../../src/compositions/search/index.js';
+import {lexical, install as installSearch} from '../../src/compositions/search/index.js';
 import {semantic, hybrid} from '../../src/compositions/search/engines.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 
 const ui = install(document);
+const search = installSearch(ui);
 const cleanup = [];
 const made = [];
 afterEach(() => {
   for (const f of cleanup.splice(0)) f();
   for (const p of made.splice(0)) p.dispose();
-  ui.search.configure({engine: lexical()});
+  search.configure({engine: lexical()});
   localStorage.clear();
 });
 
-const provide = s => { cleanup.push(ui.search.provide(s)); return s; };
+const provide = s => { cleanup.push(search.provide(s)); return s; };
 const command = (name, def) => { cleanup.push(ui.commands.register({name, label: name, ...def})); };
 const mk = (o = {}) => {
   const accepted = [];
-  const p = ui.search.pick({announce: 20, onPick: (row, meta) => accepted.push({id: row.id, ...meta}), ...o});
+  const p = search.pick({announce: 20, onPick: (row, meta) => accepted.push({id: row.id, ...meta}), ...o});
   made.push(p);
   p.accepted = accepted;
   return p;
@@ -45,19 +45,21 @@ const books = [
 ];
 
 describe('search: the registry', () => {
-  it('registers ui.search and <x3ui-search> through the seams', () => {
-    expect(ui.search.provide).to.be.a('function');
+  it('install(ui) returns the search driver and defines <x3ui-search>; ui gains nothing', () => {
+    expect(search.provide).to.be.a('function');
+    expect(installSearch(ui)).to.equal(search);
+    expect('search' in ui).to.equal(false);
     expect(customElements.get('x3ui-search')).to.be.a('function');
   });
 
   it('the same id stacks: the newest is live, disposing pops back to the one beneath', () => {
-    const a = ui.search.provide({id: 'dup', label: 'A', search: () => []});
-    const b = ui.search.provide({id: 'dup', label: 'B', search: () => []});
-    expect(ui.search.sources().map(s => s.label)).to.deep.equal(['B']);
+    const a = search.provide({id: 'dup', label: 'A', search: () => []});
+    const b = search.provide({id: 'dup', label: 'B', search: () => []});
+    expect(search.sources().map(s => s.label)).to.deep.equal(['B']);
     b();
-    expect(ui.search.sources().map(s => s.label), 'popped back to A').to.deep.equal(['A']);
+    expect(search.sources().map(s => s.label), 'popped back to A').to.deep.equal(['A']);
     a();
-    expect(ui.search.sources()).to.deep.equal([]);
+    expect(search.sources()).to.deep.equal([]);
     b(); // disposing twice is harmless
   });
 
@@ -129,7 +131,7 @@ describe('search: the failure contract (components review bugs 9-11)', () => {
   });
 
   it('hybrid with a failing embed() finalises: lexical rows, a note, nothing pending, Enter works', async () => {
-    ui.search.configure({engine: hybrid([lexical(), semantic({embed: async () => { throw new Error('model not loaded'); }})])});
+    search.configure({engine: hybrid([lexical(), semantic({embed: async () => { throw new Error('model not loaded'); }})])});
     provide({id: 'books', label: 'Books', documents: () => books});
     const p = mk();
     p.open('cafe');
@@ -144,7 +146,7 @@ describe('search: the failure contract (components review bugs 9-11)', () => {
 
   it('hybrid with a working embed fuses the engines in one section', async () => {
     const embed = async t => [/coffee|cafe/i.test(t) ? 1 : 0, /fuzz/i.test(t) ? 1 : 0, 0.01];
-    ui.search.configure({engine: hybrid([lexical(), semantic({embed})])});
+    search.configure({engine: hybrid([lexical(), semantic({embed})])});
     provide({id: 'books', label: 'Books', documents: () => books});
     const p = mk();
     p.open('coffee');
@@ -184,10 +186,10 @@ describe('search: engines', () => {
     p.open('a');
     expect(await until(() => titles(p).length === 1)).to.equal(true);
     data = [{id: 1, title: 'alpha'}, {id: 2, title: 'able'}];
-    ui.search.refresh('d');
+    search.refresh('d');
     expect(await until(() => titles(p).length === 2)).to.equal(true);
     const calls = [];
-    ui.search.configure({engine: {id: 'x', index() {}, query: (t, o) => { calls.push(o.source); return [{id: 2, score: 1}]; }}});
+    search.configure({engine: {id: 'x', index() {}, query: (t, o) => { calls.push(o.source); return [{id: 2, score: 1}]; }}});
     expect(await until(() => titles(p).join() === 'able')).to.equal(true);
     expect(calls).to.include('d');
   });
@@ -284,7 +286,7 @@ describe('search: commands, top hit and ">"', () => {
   });
 });
 
-describe('search: <x3ui-search> and ui.search.open()', () => {
+describe('search: <x3ui-search> and search.open()', () => {
   const mount = (html = '<x3ui-search commands keys=""></x3ui-search>') => {
     const host = document.createElement('div');
     host.innerHTML = `<button id="before">before</button>${html}<button id="after">after</button>`;
@@ -390,16 +392,16 @@ describe('search: <x3ui-search> and ui.search.open()', () => {
     expect(await until(() => !el.pick.isOpen)).to.equal(true);
   });
 
-  it('ui.search.open() opens the shared dialog with commands, and again reuses it', async () => {
+  it('search.open() opens the shared dialog with commands, and again reuses it', async () => {
     command('t.open-me', {label: 'Open me', run() {}});
     await sleep(10);
-    const p = ui.search.open('open');
+    const p = search.open('open');
     made.push(p);
     expect(p.isOpen).to.equal(true);
     expect(await until(() => titles(p).includes('Open me'))).to.equal(true);
     p.close();
     await sleep(20);
-    expect(ui.search.open('x')).to.equal(p);
+    expect(search.open('x')).to.equal(p);
     p.close();
   });
 });

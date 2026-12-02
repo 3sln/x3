@@ -2,9 +2,10 @@ import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {gesture} from '../../src/core/index.js';
-import {fromMediaElement, mediaCommands, mediaSession} from '../../src/compositions/media/index.js';
+import {fromMediaElement, mediaCommands, mediaSession, install as installMedia} from '../../src/compositions/media/index.js';
 
 const ui = install(document);
+const media = installMedia(ui);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(20); return !!fn(); };
 const mouse = (type, x, y) => executeServerCommand('mouse', {type, x, y});
@@ -26,7 +27,7 @@ async function setup({title = 'Test tone', parent = document.body, opts} = {}) {
   audio.title = title;
   audio.src = wavUrl(20);
   tr = fromMediaElement(audio);
-  offs = [() => tr.dispose(), mediaCommands(ui, tr, opts)];
+  offs = [() => tr.dispose(), media.commands(tr, opts)];
   await until(() => tr.state().duration > 0);
 }
 // Chromium refuses play() until the page has had real input.
@@ -128,6 +129,13 @@ describe('<x3ui-media-scrubber>', () => {
     const s = host.querySelector('x3ui-media-scrubber'), track = s.shadowRoot.querySelector('.track');
     return {s, track, r: track.getBoundingClientRect()};
   };
+
+  it('install(ui) defines it and returns the media driver; the scrubber adopts the driver\'s sheet', async () => {
+    expect(installMedia(ui)).to.equal(media);
+    expect('media' in ui).to.equal(false);
+    const {s} = await mount();
+    expect(s.shadowRoot.adoptedStyleSheets.includes(media.css.scrubber)).to.equal(true);
+  });
 
   it('is a labelled slider with localised value text, and follows the command', async () => {
     const {s, track} = await mount();

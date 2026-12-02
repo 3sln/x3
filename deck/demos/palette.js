@@ -1,12 +1,12 @@
 import {adopt} from './adopt.js';
-import {createPalette} from '@3sln/ui/palette';
+import {createPalette, install} from '@3sln/ui/palette';
 
 // The command palette over a handful of commands: a plain one, a toggle that stays open, a choice and a range that
 // ask in the same field, one that only exists while a context flag is on (its chip says why), and a disabled one that
 // "Show unavailable" lists dimmed. Mod+K or Mod+Shift+P opens it, from anywhere on the page.
 export default driver => {
   driver.panel('Command palette', (container, signal) => {
-    const ui = adopt(container);
+    const ui = adopt(container), palette = install(ui);
     const {commands, context} = ui;
     container.innerHTML = `
       <div style="display:grid;gap:12px;font-size:var(--x3-text-sm);max-inline-size:36rem">
@@ -31,7 +31,7 @@ export default driver => {
       {name: 'demo.locked', label: 'Publish', group: 'Demo', disabled: 'Sign in first', run() {}},
     ]);
     let own = null;
-    q('#open').addEventListener('click', () => { (own ?? ui.palette).open(); }, {signal});
+    q('#open').addEventListener('click', () => { (own ?? palette).open(); }, {signal});
     q('#sel').addEventListener('change', e => context.set('demo.selected', e.target.checked), {signal});
     q('#all').addEventListener('change', e => {
       own?.dispose();

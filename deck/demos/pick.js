@@ -1,12 +1,12 @@
 import {adopt} from './adopt.js';
-import {choiceStep, rangeStep} from '@3sln/ui/pick';
+import {choiceStep, rangeStep, install} from '@3sln/ui/pick';
 
 // The quick-pick shell with five sources: a sync list, a slow one that appends below, a failing one, a hanging one
 // ("still searching…", then "timed out"), and 120 numbers (Show N more). Rows: a switch that stays open, a choice and a
 // range that ask in the same field, and picks that close and are remembered under "Recent".
 export default driver => {
   driver.panel('Quick pick', (container, signal) => {
-    const ui = adopt(container);
+    const ui = adopt(container), picker = install(ui);
     container.innerHTML = `
       <div style="display:grid;gap:12px;font-size:var(--x3-text-sm)">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -31,7 +31,7 @@ export default driver => {
       {id: 'numbers', label: 'Numbers', order: 1, run: t => Array.from({length: 120}, (_, i) => ({id: i, title: `Number ${i + 1}`})).filter(r => has(r, t))},
     ];
     const live = row => (row.id === 'dark' ? {state: dark ? 'on' : 'off'} : row.id === 'theme' ? {value: theme} : row.id === 'volume' ? {value: `${volume}%`} : null);
-    const make = presentation => ui.pick({
+    const make = presentation => picker.create({
       sources, live, presentation, label: 'Quick pick', placeholder: 'Pick something…', recents: {key: 'demo'},
       onAccept(row, meta) {
         if (row.id === 'dark' && meta.source === 'settings') { dark = !dark; out.textContent = `dark mode ${dark ? 'on' : 'off'}`; meta.pick.refresh(); return 'stay'; }

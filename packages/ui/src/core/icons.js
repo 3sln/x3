@@ -1,6 +1,5 @@
 // <x3ui-icon>, the per-document `ui.icons` service and the icon sheet (D014, D038). Plugs into
-// install() through the registry seams (registerSheet / registerService / registerElements), so a
-// late import still reaches live packages. Sets, resolution and loading are in icons-registry.js.
+// install() through core's registry seams (registerSheet / registerService / registerElements). Sets, resolution and loading are in icons-registry.js.
 import {DEV} from '#dev';
 import {registerSheet, registerElements, registerService} from './registry.js';
 import {

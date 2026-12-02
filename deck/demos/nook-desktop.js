@@ -1,5 +1,7 @@
 import {install} from '@3sln/ui';
-import {scope} from '@3sln/ui/nook';
+import * as nook from '@3sln/ui/nook';
+import * as km from '@3sln/ui/keymap';
+import * as toast from '@3sln/ui/toast';
 
 // A donki-like flashcard page with the nook on, driven from the keyboard. Decks are `go` items with
 // `g 1`..`g 3` sequences, deck verbs are quick items, and a study session is a takeover scope whose
@@ -16,7 +18,7 @@ export default driver => {
     container.append(page);
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
-    const ui = install(doc);
+    const ui = install(doc), keymap = km.install(ui), toaster = toast.install(ui), n = nook.install(ui, {keymap, toast: toaster});
     doc.body.innerHTML = `
       <style>
         body{margin:0;padding:16px;background:var(--x3-bg);color:var(--x3-fg)}
@@ -75,7 +77,7 @@ export default driver => {
       if (session) return;
       i = 0; revealed = false;
       const GRADES = [['again', 'Again', 'replay'], ['hard', 'Hard', 'flag'], ['good', 'Good', 'success'], ['easy', 'Easy', 'star']];
-      session = scope(ui, 'study', [
+      session = n.scope('study', [
         {name: 'study.reveal', label: 'Show answer', icon: 'show', group: 'Study', keys: ['Space'], disabled: () => (revealed ? 'already shown' : false),
           run: () => { revealed = true; paint(); }},
         ...GRADES.map(([id, label, icon], n) => ({name: `study.${id}`, label, icon, group: 'Study', quick: 104 - n, keys: [`${n + 1}`],
@@ -98,6 +100,6 @@ export default driver => {
     ])];
     paint();
     // removing an iframe unloads its document without disconnecting its elements: disconnect the app first
-    signal.addEventListener('abort', () => { session?.(); offs.forEach(f => f()); doc.body.replaceChildren(); ui.dispose(); page.remove(); });
+    signal.addEventListener('abort', () => { session?.(); offs.forEach(f => f()); doc.body.replaceChildren(); for (const d of [n, keymap, toaster]) d.dispose(); ui.dispose(); page.remove(); });
   });
 };

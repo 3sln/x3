@@ -1,13 +1,13 @@
 import {adopt} from './adopt.js';
-import '@3sln/ui/keymap';
+import * as km from '@3sln/ui/keymap';
 
 // A tiny "app" with chords in three contexts (always, recording, a sequence), the passive
 // hold-modifier hint, the sequence hint and the editor. Remaps persist in localStorage under
 // x3ui:v1:app:deck-keymap-demo:keys, so reload the page and they are still there.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container);
-    const {keys, context, keymap} = ui;
+    const ui = adopt(container), keymap = km.install(ui);
+    const {keys, context} = ui;
     container.innerHTML = `
       <style>
         .km{font-size:var(--x3-text-sm);display:grid;gap:12px;max-inline-size:44rem}

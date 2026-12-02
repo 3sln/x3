@@ -1,5 +1,5 @@
 import {adopt} from './adopt.js';
-import '@3sln/ui/toast';
+import * as toast from '@3sln/ui/toast';
 import {anchors} from '@3sln/ui/internal/anchors'; // internal seam: shown here only to make the placement visible
 
 // Toasts: plain, with Undo, persistent errors, and one raised from inside a modal (it mounts in the
@@ -7,7 +7,7 @@ import {anchors} from '@3sln/ui/internal/anchors'; // internal seam: shown here 
 // anchor, the way nook will: toasts then appear beside the box instead of at the bottom centre.
 export default driver => {
   driver.panel('Toasts', (container, signal) => {
-    const ui = adopt(container);
+    const ui = adopt(container), toaster = toast.install(ui);
     container.innerHTML = `
       <div style="display:grid;gap:12px;font-size:var(--x3-text-sm)">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -26,11 +26,11 @@ export default driver => {
     const out = $('#out'), d = $('#d');
     let n = 0;
     const on = (sel, fn) => $(sel).addEventListener('click', fn);
-    on('#plain', () => { ui.toast('Saved'); });
-    on('#undo', () => { const id = ++n; ui.toast(`Deleted item ${id}`, {undo: () => { out.textContent = `restored item ${id}`; }}); });
-    on('#error', () => { ui.toast('Could not reach the server', {kind: 'error', timeout: 0}); });
+    on('#plain', () => { toaster.show('Saved'); });
+    on('#undo', () => { const id = ++n; toaster.show(`Deleted item ${id}`, {undo: () => { out.textContent = `restored item ${id}`; }}); });
+    on('#error', () => { toaster.show('Could not reach the server', {kind: 'error', timeout: 0}); });
     on('#modal', () => d.showModal());
-    on('#inner', () => { ui.toast('Changed in the modal', {undo: () => { out.textContent = 'undone inside the modal'; }}); });
+    on('#inner', () => { toaster.show('Changed in the modal', {undo: () => { out.textContent = 'undone inside the modal'; }}); });
     let off = null;
     const spot = $('#spot');
     $('#provider').addEventListener('change', e => {
@@ -39,6 +39,6 @@ export default driver => {
         ? anchors(ui).provide('status', {id: 'demo', element: spot, placement: {column: 'top-start'}, offset: 8})
         : null;
     });
-    signal.addEventListener('abort', () => { off?.(); d.close(); ui.toast.clear(); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { off?.(); d.close(); toaster.clear(); container.replaceChildren(); });
   });
 };

@@ -1,10 +1,11 @@
 // <x3ui-keymap-editor>: every binding, grouped, with the contexts it applies in (chips; the
 // live ones highlighted). Record a chord or a two-key sequence with the SAME identity rule the
-// matcher uses (ui.keys.identify), see it refused with a reason (reserved, prefix, invalid) or
-// resolve a clash (use here, or swap). Every change is persisted at once through ui.keymap.
+// matcher uses (keys.identify), see it refused with a reason (reserved, prefix, invalid) or
+// resolve a clash (use here, or swap). Every change is persisted at once through the keymap driver.
 // Fully keyboard operable: Tab to a row's Record button, Enter or Space to start, press the
 // shortcut, Escape cancels, Backspace unassigns.
 import {h} from './dom.js';
+import {own} from './hints.js';
 
 export const EDITOR_CSS = `
 :host{display:block;color:var(--x3-fg)}
@@ -36,20 +37,21 @@ const HARD = ['invalid', 'reserved', 'prefix'];
 const SEQ_WAIT = 900;
 const fold = s => String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-export function makeEditor(win, ui) {
-  const keys = ui.keys;
+export function makeEditor(win, of = own) {
   return class X3KeymapEditor extends win.HTMLElement {
     /** Optional `(entry) => boolean` to hide bindings from the list (the nook's quick slots, say). */
     filter = null;
-    #msgs = new Map(); #rec = null; #ended = null; #queued = false; #unwatch = null; #input; #list; #foot; #status; #offs = [];
-    get #tr() { return ui.i18n.for(this, 'x3ui.keymap'); }
+    #msgs = new Map(); #rec = null; #ended = null; #queued = false; #unwatch = null; #input; #list; #foot; #status; #offs = []; #ui = null; #km = null;
+    get #tr() { return this.#ui.i18n.for(this, 'x3ui.keymap'); }
     #t = (id, params) => String(this.#tr(id, params));
-    #fmt = combo => keys.format(combo, {t: w => String(this.#tr(w))});
+    #fmt = combo => this.#ui.keys.format(combo, {t: w => String(this.#tr(w))});
 
     connectedCallback() {
-      const doc = this.ownerDocument, km = ui.keymap;
+      ({ui: this.#ui, km: this.#km} = of(this));
+      const doc = this.ownerDocument, km = this.#km;
+      if (!km) return;
       if (!this.shadowRoot) {
-        this.attachShadow({mode: 'open'}).adoptedStyleSheets = [ui.css.base, ui.css.keymapEditor].filter(Boolean);
+        this.attachShadow({mode: 'open'}).adoptedStyleSheets = [this.#ui.css.base, this.#km.css?.editor].filter(Boolean);
         this.#input = h(doc, 'input', {class: 'f', type: 'search', oninput: () => this.render()});
         this.#status = h(doc, 'p', {class: 'x3-sr-only', role: 'status'});
         this.#list = h(doc, 'div');
@@ -57,10 +59,10 @@ export function makeEditor(win, ui) {
         this.shadowRoot.append(this.#input, this.#status, this.#list, this.#foot);
       }
       const again = () => this.#schedule();
-      for (const [target, type] of [[keys, 'change'], [km, 'change']]) { target.addEventListener(type, again); this.#offs.push(() => target.removeEventListener(type, again)); }
-      keys.addEventListener('live', this.#live); this.#offs.push(() => keys.removeEventListener('live', this.#live));
-      this.#unwatch = ui.i18n.watch(this, () => this.render());
-      keys.loadReserved().then(() => { if (this.isConnected) this.render(); });
+      for (const [target, type] of [[this.#ui.keys, 'change'], [km, 'change']]) { target.addEventListener(type, again); this.#offs.push(() => target.removeEventListener(type, again)); }
+      this.#ui.keys.addEventListener('live', this.#live); this.#offs.push(() => this.#ui.keys.removeEventListener('live', this.#live));
+      this.#unwatch = this.#ui.i18n.watch(this, () => this.render());
+      this.#ui.keys.loadReserved().then(() => { if (this.isConnected) this.render(); });
       this.render();
     }
     disconnectedCallback() {
@@ -77,20 +79,20 @@ export function makeEditor(win, ui) {
     }
     /** Context changed: flip which chips are live in place (no re-render, so focus stays). */
     #live = () => {
-      const live = new Map(keys.list().map(e => [e.id, e.live]));
+      const live = new Map(this.#ui.keys.list().map(e => [e.id, e.live]));
       for (const li of this.#list?.querySelectorAll('li[data-id]') ?? []) for (const c of li.querySelectorAll('.ctx')) c.toggleAttribute('data-live', !!live.get(li.dataset.id));
     };
     #say(text) { this.#status.textContent = ''; this.#status.textContent = text; }
 
     render() {
       if (!this.shadowRoot) return;
-      const doc = this.ownerDocument, tr = this.#t, km = ui.keymap, mine = km.overrides();
+      const doc = this.ownerDocument, tr = this.#t, km = this.#km, mine = km.overrides();
       const focus = this.shadowRoot.activeElement?.dataset?.f;
       const q = fold(this.#input.value);
       this.#input.setAttribute('placeholder', tr('Filter shortcuts'));
       this.#input.setAttribute('aria-label', tr('Filter shortcuts'));
       const groups = new Map();
-      for (const e of keys.list()) {
+      for (const e of this.#ui.keys.list()) {
         if (this.filter && this.filter(e) === false) continue;
         if (q && !fold([e.label, e.group, ...e.whenLabels].join(' ')).includes(q)) continue;
         (groups.get(e.group) ?? groups.set(e.group, []).get(e.group)).push(e);
@@ -112,16 +114,16 @@ export function makeEditor(win, ui) {
         h(doc, 'span', 'keys', ...(e.keys.length ? e.keys.map(k => h(doc, 'span', 'chord', ...k.split(/\s+/).flatMap((c, i) => [i ? tr('then') : null, h(doc, 'kbd', '', this.#fmt(c))]))) : [h(doc, 'span', 'none', tr('none'))])),
         h(doc, 'span', 'acts',
           h(doc, 'button', {class: 'x3-quiet rec', type: 'button', 'data-f': `rec:${e.id}`, 'aria-pressed': String(rec), 'aria-label': tr('Record shortcut for {label}', {label: e.label}), onclick: ev => this.#record(e, ev.currentTarget)}, rec ? tr('Press keys…') : tr('Record')),
-          custom ? h(doc, 'button', {class: 'x3-quiet', type: 'button', 'data-f': `reset:${e.id}`, 'aria-label': tr('Reset {label}', {label: e.label}), onclick: () => { this.#msgs.delete(e.id); ui.keymap.reset(e.id); this.#say(tr('Reset {label}', {label: e.label})); }}, tr('Reset')) : null),
+          custom ? h(doc, 'button', {class: 'x3-quiet', type: 'button', 'data-f': `reset:${e.id}`, 'aria-label': tr('Reset {label}', {label: e.label}), onclick: () => { this.#msgs.delete(e.id); this.#km.reset(e.id); this.#say(tr('Reset {label}', {label: e.label})); }}, tr('Reset')) : null),
         msg ? this.#message(doc, e, msg) : null);
     }
 
     #message(doc, e, m) {
-      const tr = this.#t, km = ui.keymap, close = () => { this.#msgs.delete(e.id); this.render(); this.shadowRoot.querySelector(`[data-f="rec:${CSS.escape(e.id)}"]`)?.focus(); };
+      const tr = this.#t, km = this.#km, close = () => { this.#msgs.delete(e.id); this.render(); this.shadowRoot.querySelector(`[data-f="rec:${CSS.escape(e.id)}"]`)?.focus(); };
       if (m.type !== 'dup') return h(doc, 'div', {class: 'msg', 'data-info': m.type === 'info'}, m.text);
-      const other = id => keys.list().find(x => x.id === id);
+      const other = id => this.#ui.keys.list().find(x => x.id === id);
       const names = m.with.map(id => other(id)?.label ?? id).join(', ');
-      const strip = id => (other(id)?.keys ?? []).filter(k => !m.combos.some(c => keys.normalize(c) === keys.normalize(k)));
+      const strip = id => (other(id)?.keys ?? []).filter(k => !m.combos.some(c => this.#ui.keys.normalize(c) === this.#ui.keys.normalize(k)));
       const apply = swap => {
         for (const id of m.with) km.remap(id, swap ? e.keys : strip(id));
         km.remap(e.id, m.combos);
@@ -149,7 +151,7 @@ export function makeEditor(win, ui) {
     }
     #record(e, btn) {
       this.#endRec();
-      const doc = this.ownerDocument, tr = this.#t, release = ui.keymap.pause();
+      const doc = this.ownerDocument, tr = this.#t, release = this.#km.pause();
       const chords = [];
       const rec = this.#rec = {id: e.id, timer: 0, release, off: () => {}, offUp: () => {}};
       this.#msgs.delete(e.id);
@@ -158,10 +160,10 @@ export function makeEditor(win, ui) {
         if (MODS.has(ev.key)) return;
         ev.preventDefault(); ev.stopImmediatePropagation();
         if (ev.repeat) return;
-        const modified = /^(?:.*\+)?(?:Mod|Ctrl|Alt|Meta)\+/.test(keys.identify(ev));
+        const modified = /^(?:.*\+)?(?:Mod|Ctrl|Alt|Meta)\+/.test(this.#ui.keys.identify(ev));
         if (ev.key === 'Escape' && !modified) return finish(null);
         if (ev.key === 'Backspace' && !modified && !chords.length) return finish([]);
-        chords.push(keys.identify(ev));
+        chords.push(this.#ui.keys.identify(ev));
         clearTimeout(rec.timer);
         if ((modified && chords.length === 1) || chords.length >= 2) return finish([chords.join(' ')]);
         this.#say(this.#fmt(chords[0]));
@@ -181,14 +183,14 @@ export function makeEditor(win, ui) {
     }
 
     async #commit(e, combos) {
-      const tr = this.#t, km = ui.keymap, back = () => { this.render(); this.shadowRoot.querySelector(`[data-f="rec:${CSS.escape(e.id)}"]`)?.focus(); };
+      const tr = this.#t, km = this.#km, back = () => { this.render(); this.shadowRoot.querySelector(`[data-f="rec:${CSS.escape(e.id)}"]`)?.focus(); };
       if (!combos.length) { km.remap(e.id, []); this.#say(tr('Unassigned {label}', {label: e.label})); return back(); }
-      await keys.loadReserved();
+      await this.#ui.keys.loadReserved();
       const v = km.validate(e.id, combos), shown = combos.map(this.#fmt).join(', ');
       const hard = v.problems.find(p => HARD.includes(p.reason));
       if (hard) {
         const text = hard.reason === 'reserved' ? tr('{keys} cannot be used: {reason}', {keys: shown, reason: hard.note ?? tr('the browser or system uses it')})
-          : hard.reason === 'prefix' ? tr('{keys} clashes with {others}, which starts with it or is part of it', {keys: shown, others: hard.with.map(id => keys.list().find(x => x.id === id)?.label ?? id).join(', ')})
+          : hard.reason === 'prefix' ? tr('{keys} clashes with {others}, which starts with it or is part of it', {keys: shown, others: hard.with.map(id => this.#ui.keys.list().find(x => x.id === id)?.label ?? id).join(', ')})
           : tr('{keys} is not a valid shortcut', {keys: shown});
         this.#msgs.set(e.id, {type: 'error', text}); this.#say(text);
         return back();
@@ -197,7 +199,7 @@ export function makeEditor(win, ui) {
       if (dup) { this.#msgs.set(e.id, {type: 'dup', with: dup.with, combos, shown}); this.#say(tr('{keys} is already used by {other}', {keys: shown, other: dup.with.join(', ')})); return back(); }
       km.remap(e.id, combos);
       const ctx = v.problems.find(p => p.reason === 'context');
-      const text = ctx && tr('{keys} also runs {others} in another context; the most specific context wins.', {keys: shown, others: ctx.with.map(id => keys.list().find(x => x.id === id)?.label ?? id).join(', ')});
+      const text = ctx && tr('{keys} also runs {others} in another context; the most specific context wins.', {keys: shown, others: ctx.with.map(id => this.#ui.keys.list().find(x => x.id === id)?.label ?? id).join(', ')});
       if (ctx) this.#msgs.set(e.id, {type: 'info', text});
       this.#say(text || tr('{keys} is now {label}', {keys: shown, label: e.label}));
       back();

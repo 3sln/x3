@@ -9,7 +9,6 @@ export {tokensCss, densityCss, registerProperties, PROPERTIES} from './tokens.js
 export {keys, createKeys} from './keys.js';
 export {commands, createCommands, defineCommand} from './commands.js';
 export {install, KEY as REGISTRY_KEY, BREAKPOINTS} from './install.js';
-export {registerSheet, registerElements, registerService} from './registry.js';
 export {normCss, baseCss, styleText} from './sheets.js';
 export {registerSet as registerIconSet, define as defineIcon} from './icons-registry.js';
 export {fillMenu} from './menu.js';

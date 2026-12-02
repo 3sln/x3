@@ -9,21 +9,24 @@ slug: keymap
 
 `@3sln/ui/keymap` lets users see, change and keep the shortcuts registered with [`ui.keys`](./?c=%2Fkeys.md). Holding a modifier or starting a sequence shows what can follow; the editor lets users record new shortcuts; remaps are saved to `localStorage`.
 
-Import it to add `ui.keymap`, `<x3ui-key-hints>` and `<x3ui-keymap-editor>`. Nothing listens to the page until a hints element is added (or `start()` is called).
+`install(ui, options)` returns the keymap driver and defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document. Nothing listens to the page until a hints element is added (or `start()` is called).
 
 <deck-demo id="x3ui-keymap" src="/demos/keymap.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/ui';
-import '@3sln/ui/keymap';
+import * as km from '@3sln/ui/keymap';
 
 const ui = install(document, {app: 'studio'});
-ui.keymap.load();                  // apply this user's remaps for the app "studio"
+const keymap = km.install(ui);
+keymap.load();                  // apply this user's remaps for the app "studio"
 document.body.append(document.createElement('x3ui-key-hints'));   // hold Alt, press g...
 settings.append(document.createElement('x3ui-keymap-editor'));    // a list the user can change
 ```
 
-## `ui.keymap`
+## The keymap driver
+
+`install(ui, {storage, tabDigits})`: `storage` replaces `localStorage` (`null` keeps remaps for this session only); `tabDigits` says whether the browser takes Alt+digit (default: Linux and ChromeOS).
 
 | Call | What it does |
 |---|---|
@@ -36,10 +39,12 @@ settings.append(document.createElement('x3ui-keymap-editor'));    // a list the 
 | `configure({holdHints, holdMod, holdDelay, seqDelay, holdUnderModal})` | Settings (below). Returns the current values |
 | `start()` | Starts hold and sequence hints without an element. Counted; returns a stop function |
 | `pause()` | Suspends hints while something else owns the keyboard. Returns a release function |
+| `css.hints`, `css.editor` | The elements' stylesheets (they adopt them themselves) |
+| `dispose()` | Stops listening |
 
 `holdUnderModal(topModal) → boolean` lets hold hints show under a modal that has its own shortcuts (the nook uses this).
 
-Events on `ui.keymap`: `change` (remaps changed, in this tab or another), `hold` (`{fam, candidates}` or `null`) and `sequence` (`{prefix, candidates}`, `{deadEnd, prefix}` or `null`). Listen to these to build your own hint display.
+Events on the driver: `change` (remaps changed, in this tab or another), `hold` (`{fam, candidates}` or `null`) and `sequence` (`{prefix, candidates}`, `{deadEnd, prefix}` or `null`). Listen to these to build your own hint display.
 
 ### Saved remaps
 

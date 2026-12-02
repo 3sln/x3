@@ -1714,6 +1714,66 @@ core patches.
 - [!] **P5.2 — Deck demo review with the maintainer.** Needs maintainer.
 - [!] **P5.3 — Make 3sln/ui public; publish `@3sln/ui`, `@3sln/audiobook`.**
   Needs maintainer, after P5.2.
+- [x] **P5.3a — Explicit composition install.** Maintainer decision (2026-12-02): core's `ui` stays core-only.
+  Commit: see branch.
+  - **Built:** every composition subpath exports `install(ui, options?)` returning a driver `{...api, css, dispose()}`;
+    importing registers nothing and nothing is added to `ui` or `ui.css`. Drivers: pick `{create(options), css.pick}`;
+    palette `{open, close, pick, css: {}}` (+ `palette.open`, `<x3ui-command-palette>`; `createPalette` stays for extra
+    palettes); search `{provide, configure, sources, refresh, pick, open, engine, css: {}}` (option `engine`); keymap
+    (`createKeymap`'s API + `css.hints`, `css.editor`); toast `{show, clear, region, css.toast}`; toolbar `{css.toolbar}`;
+    media `{commands(tr, o), session(tr, o), css.scrubber}` (`mediaCommands`/`mediaSession` stay as functions); nook
+    `{frame, scope(), drivers, css.frame}` with options `{toast, keymap, palette, search}`. Shared seam:
+    `src/internal/driver.js` (`single()`: one driver per ui, DEV warning on different options, `dispose()` forgets it;
+    `driverOf(name, el)`/`uiOf(el)` for elements; `sheet(ui, css)`: layered, cached per ui).
+  - Core: `registerSheet/registerElements/registerService` are no longer exported; registry.js keeps them for core's own
+    wiring (overlays, icons, keys, commands) and lost late registration (`trackPackage`, live re-apply). Core 34.51 →
+    34.39 KB. `sideEffects` is now overlays + the two icon-set entries.
+  - Elements resolve their driver per document at connect (`driverOf`), so an iframe uses its own, and elements already
+    in the page upgrade with the driver (`single()` defines elements after the driver is findable). The nook frame binds
+    its window's classes to the current driver; `n.dispose()` stops every connected frame (commands, anchors, inset).
+  - Fixed on the way: search's `engine` getter was copied as a snapshot by `Object.assign` (now a real getter).
+  - Tests: new `test/dom/drivers.test.js` (import does nothing; one driver per ui; ui unchanged; DEV warning; iframe
+    elements use their own driver; pre-existing elements upgrade; dispose then reinstall; `ui.dispose()` leaves
+    drivers). Every composition test uses `install(ui)`; install.test covers the internal seams and their absence from
+    core's exports. Demos and the cards (overview, install, contributing, pick, palette, search, keymap, toast, toolbar,
+    media, nook) use the new API.
+  - **Decision (D-pending, big):** compositions install explicitly: `install(ui, options)` returns a driver (API, `css`,
+    `dispose()`); nothing registers on import and nothing is added to `ui`; one driver per composition per `ui`
+    (repeat installs return it, DEV warns on different options); dependencies between compositions are driver options
+    (nook `{toast, keymap, palette, search}`); elements find the driver of their own document. Core's registration seams
+    are internal. **Why:** maintainer decision: `ui` stays core-only, drivers go into the app's DI, rendering code reads
+    `driver.css` directly. **Alternatives:** keep the seams and `ui.<name>` (rejected by the maintainer); a factory per
+    composition with no per-ui identity (elements could not find "the" driver).
+  - [ ] **Signed off** (@raystubbs)
+  - **Decision (D-pending):** pick is an `install(ui)` driver like the rest (`picker.create(options)`), not
+    `pick.create(ui, options)`. Palette, search and nook's menu call `pick.install(ui)` themselves (a code-level
+    dependency; the same driver the app gets). **Why:** one shape for DI, and `picker.dispose()` can end every pick it
+    made. **Alternatives:** a bare factory (no shared sheet or disposal per ui).
+  - **Decision (D-pending):** no implicit loading inside nook: without `keymap` there is no hold strip, key hints,
+    shortcuts editor or remap loading (nook's own keys still work); without `toast`, `say()` shows nothing; Find uses
+    `search`, else `palette`, else the menu field. **Why:** dependencies are explicit options; each feature already
+    degraded when its module was missing. **Alternatives:** nook lazily calling `keymap.install`/`toast.install` itself
+    (hidden drivers the owner did not create).
+  - **Decision (D-pending):** `ui.dispose()` has no driver hook: disposing drivers is the owner's job (documented in
+    install and overview). **Why:** keeps core's API unchanged; the DI container that created a driver disposes it.
+    **Alternatives:** a `ui.onDispose(fn)` hook in core.
+  - **Decision (D-pending):** a composition's install defines its own elements even with `install(document, {elements:
+    false})`; that option governs core's elements. **Why:** installing a composition is the explicit request (toast
+    needs its region element). **Alternatives:** honour it and make such drivers inert.
+  - **Decision (D-pending):** `src/internal/driver.js` is a shared seam with its own size entry (0.7 KB, measured 630 B)
+    and is external to composition entries, like core. Budgets raised: pick 7.2 → 7.25 (7.21), keymap 8.5 → 8.6 (8.58:
+    hints and editor resolve their driver per element), toolbar 3.1 → 3.2 (3.16). **Why:** counting the seam in all eight
+    entries would charge it eight times; the raises are the per-element lookup. **Alternatives:** trim pick/keymap code to
+    fit (no safe 10-100 B cuts found).
+  - **Decision (D-pending):** keymap's element factories take a resolver (`makeEditor(win, of)`, default "the driver of
+    this document") so tests can mount editors over their own keymap. Removed exports: `createPick`, `createToasts`,
+    `createSearch`, nook's `scope` and `NOOK_CSS` (use the drivers).
+  - Found upstream (coord, not this repo): `.claude/coord/builder-brief.md` items 11–14 still describe the seams and
+    `ui.pick`; update them for later builders.
+  - Gates (all run locally): `bun run test`: Node 221/221, Bun 221/221, DOM Chromium 760/760, Firefox 754 + 6 skipped
+    (27 files, serial). `bun run lint` ok. `bun run size` ok: core 34.39/35 (was 34.51), drivers seam 630 B/0.7, pick
+    7.21/7.25, palette 1.68/2, search 3.5/6, keymap 8.58/8.6, nook 6.77/10, menu 2.99/3, guide 3.06/3.2, touch 5.4/6,
+    desktop 4.3/4.5, toast 3.1/3.2, toolbar 3.16/3.2, media 4.17/4.2. `bun run build` ok (30 cards).
 
 ## Phase 6 — App migrations
 

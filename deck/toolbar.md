@@ -7,7 +7,7 @@ slug: toolbar
 
 # Toolbar
 
-A toolbar is a row of actions that never wraps or overflows. When space runs out, the lowest-priority buttons fold into a **More** menu. Import `@3sln/ui/toolbar` to register `<x3ui-toolbar>` for every `install()`.
+A toolbar is a row of actions that never wraps or overflows. When space runs out, the lowest-priority buttons fold into a **More** menu. `install(ui)` from `@3sln/ui/toolbar` defines `<x3ui-toolbar>` and returns its driver (`css.toolbar`, the bar's stylesheet, which it adopts itself; `dispose()`).
 
 <deck-demo id="x3ui-toolbar" src="/demos/toolbar.js"></deck-demo>
 
@@ -23,9 +23,10 @@ A toolbar is a row of actions that never wraps or overflows. When space runs out
 
 ```js
 import {install} from '@3sln/ui';
-import '@3sln/ui/toolbar';
+import * as toolbar from '@3sln/ui/toolbar';
 
 const ui = install(document);
+toolbar.install(ui);
 ui.commands.register({name: 'doc.bold', label: 'Bold', kind: 'toggle', value: () => bold, run: v => { bold = v; }});
 ```
 

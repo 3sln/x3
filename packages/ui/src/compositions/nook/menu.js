@@ -1,10 +1,9 @@
 // Nook's full menu (lazy: loaded on first open). An <x3ui-popover surface> above the handle (a bottom
 // sheet on compact screens) holding a header, the quick row (the strip as buttons, same order and
-// count) and `ui.pick` inline over every listed command, grouped. Unavailable commands stay listed,
+// count) and a pick inline over every listed command, grouped. Unavailable commands stay listed,
 // dimmed, with their reason: the menu is the annotated "everything", unlike the palette.
-import {registerSheet} from '../../core/registry.js';
-import '../pick/index.js'; // registers ui.pick
-import {fold} from '../pick/index.js';
+import {sheet} from '../../internal/driver.js';
+import {fold, install as picker} from '../pick/index.js';
 import {commandRow, runCommand} from '../pick/commands.js';
 import {menuGroups} from './model.js';
 
@@ -27,9 +26,8 @@ export const MENU_CSS = `
 .qr[data-rev]{flex-direction:row-reverse}
 .pk{display:flex;flex-direction:column;min-block-size:0;flex:1;border-block-start:1px solid var(--x3-line)}
 `;
-registerSheet('nookMenu', MENU_CSS);
 // the embedded pick is part of this one surface, not a card inside it
-registerSheet('nookMenuPick', '.inline .shell{background:none;border-radius:0;box-shadow:none}');
+const FLAT = '.inline .shell{background:none;border-radius:0;box-shadow:none}';
 
 const menus = new WeakMap(); // frame -> controller
 
@@ -41,7 +39,8 @@ export function open(nook, view, {ui, from}) {
 
 function build(nook, ui) {
   const doc = ui.doc, root = nook.root, T = s => nook.t(s);
-  if (!root.adoptedStyleSheets.includes(ui.css.nookMenu)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, ui.css.nookMenu];
+  const css = sheet(ui, MENU_CSS);
+  if (!root.adoptedStyleSheets.includes(css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, css];
   const pop = doc.createElement('x3ui-popover');
   pop.className = 'menu';
   pop.setAttribute('surface', '');
@@ -64,7 +63,7 @@ function build(nook, ui) {
     },
   };
   const close = () => pop.hide();
-  const pick = ui.pick({
+  const pick = picker(ui).create({
     sources: [source], presentation: 'inline', container: $('.pk'),
     label: () => T('Nook'), placeholder: () => T('Find an action'),
     live: row => { const s = ui.commands.get(row.id); return s ? commandRow(ui, s) : {disabled: true, why: ''}; },
@@ -76,7 +75,7 @@ function build(nook, ui) {
     onEscape: close,
   });
   const pr = pick.host.shadowRoot;
-  pr.adoptedStyleSheets = [...pr.adoptedStyleSheets, ui.css.nookMenuPick].filter(Boolean);
+  pr.adoptedStyleSheets = [...pr.adoptedStyleSheets, sheet(ui, FLAT)];
 
   /* the quick row: diff-painted, so keyboard focus survives state ticks (review bug 7) */
   async function quick(i) {
@@ -125,7 +124,7 @@ function build(nook, ui) {
     bs[to].focus();
   });
   $('.opt').addEventListener('click', () => nook.open('options'));
-  find.addEventListener('click', () => { const text = pick.input.value; close(); ui.search?.open(text); });
+  find.addEventListener('click', () => { const text = pick.input.value; close(); nook.drivers.search?.open(text); });
 
   pop.addEventListener('x3ui-close', () => {
     offs.splice(0).forEach(f => f());
@@ -142,7 +141,7 @@ function build(nook, ui) {
       if (pop.open) return;
       anchor = from;
       label();
-      find.hidden = !ui.search;
+      find.hidden = !nook.drivers.search;
       const right = from.getBoundingClientRect().left > ui.win.innerWidth / 2; // the handle's physical side
       pop.setAttribute('placement', right !== from.matches(':dir(rtl)') ? 'top-end' : 'top-start');
       qr.toggleAttribute('data-rev', right && ui.env().touch); // mirrors the strip: slot 1 nearest the thumb

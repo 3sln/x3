@@ -1,21 +1,31 @@
-// @3sln/ui/search: a registry apps plug result sources into, and `<x3ui-search>` over `ui.pick`.
-// Importing it registers `ui.search` and the element through install()'s seams; core never loads it.
+// @3sln/ui/search: a registry apps plug result sources into, and `<x3ui-search>` over a pick.
+// `const search = install(ui, {engine})` returns the driver and defines the element:
 //
-//   ui.search.provide({id, label, search(text, {signal}) {...}})        a retrieving source (may stream)
-//   ui.search.provide({id, label, documents: () => docs, open(doc)})    a source of documents an engine indexes
-//   ui.search.configure({engine})                                       lexical() by default; the APP decides
-//   ui.search.open(text)  /  <x3ui-search commands>                      the dialog / the inline field
+//   search.provide({id, label, search(text, {signal}) {...}})        a retrieving source (may stream)
+//   search.provide({id, label, documents: () => docs, open(doc)})    a source of documents an engine indexes
+//   search.configure({engine})                                       lexical() by default; the APP decides
+//   search.open(text)  /  <x3ui-search commands>                      the dialog / the inline field
 //
 // Sources are sections: scores are never compared across them. Failure, timeout and "still searching"
-// are `ui.pick`'s contract (one final per source), so a failing source reads "unavailable", never "No results".
-import {registerElements, registerService} from '../../core/registry.js';
+// are the pick's contract (one final per source), so a failing source reads "unavailable", never "No results".
+import {single, driverOf, uiOf} from '../../internal/driver.js';
+import {install as picker} from '../pick/index.js';
 import {DEV} from '#dev';
 import {commandRow as cmdRow, runCommand} from '../pick/commands.js'; // shared with the palette
 import {lexical, prepare, score} from './lexical.js';
 
 export {lexical} from './lexical.js';
 
-export function createSearch(ui) {
+/** The search for `ui`: `{provide, configure, sources, refresh, pick, open, engine, css, dispose}`. Options: {engine}. */
+export function install(ui, options = {}) {
+  return single('search', ui, options, () => {
+    const s = createSearch(ui);
+    s.configure(options);
+    return s;
+  }, define);
+}
+
+function createSearch(ui) {
   const t = new EventTarget();
   const stacks = new Map(); // id -> [source]: the newest is live, disposing pops back
   const picks = new Set();
@@ -107,8 +117,9 @@ export function createSearch(ui) {
 
   const commandRow = s => cmdRow(ui, s, {cmd: true, noRecent: true});
 
+  Object.defineProperty(t, 'engine', {get: () => engine});
   return Object.assign(t, {
-    get engine() { return engine; },
+    css: {},
     /** The app decides the engine for every document source that does not name its own. */
     configure({engine: e} = {}) {
       if (!e) return;
@@ -117,7 +128,7 @@ export function createSearch(ui) {
     },
     /** Add a source. The same id stacks (the newest is live); the disposer pops back to the previous one. */
     provide(source) {
-      if (DEV && (!source?.id || !(source.search || source.documents))) throw new TypeError('ui.search.provide: {id, label} and search() or documents()');
+      if (DEV && (!source?.id || !(source.search || source.documents))) throw new TypeError('search.provide: {id, label} and search() or documents()');
       const s = {...source}, list = stacks.get(s.id) ?? stacks.set(s.id, []).get(s.id);
       list.push(s);
       changed();
@@ -136,11 +147,11 @@ export function createSearch(ui) {
       if (l) { for (const s of l) s.ix = null; changed(); }
     },
     /**
-     * A `ui.pick` over the registered sources: {sources?: ids, commands?: boolean, onPick(row, {source, doc}), ...pick options}.
+     * A pick over the registered sources: {sources?: ids, commands?: boolean, onPick(row, {source, doc}), ...pick options}.
      * `>` narrows to commands; the top hit is a command; each source is its own section.
      */
     pick({sources: ids, commands: withCommands, onPick, live, ...rest} = {}) {
-      const p = ui.pick({
+      const p = picker(ui).create({
         label: tr => tr('Search'), ...rest,
         sources: text => {
           if (withCommands && text.startsWith('>')) return [toPick(commands, true)];
@@ -178,20 +189,20 @@ export function createSearch(ui) {
   });
 }
 
-registerService('search', ui => createSearch(ui));
-
 // <x3ui-search [commands] [sources="a,b"] [presentation="inline|dialog|sheet"] [keys="Mod+K"] [placeholder] [label]>
 // Inline by default: a visible field with its results beneath, and Tab leaves it (no scope chips, so no trap).
-registerElements((ui, win) => {
+function define(win) {
   if (win.customElements.get('x3ui-search')) return;
   win.customElements.define('x3ui-search', class X3Search extends win.HTMLElement {
     connectedCallback() {
       const g = n => this.getAttribute(n) ?? undefined;
       const presentation = g('presentation') ?? 'inline', inline = presentation === 'inline';
-      const p = this.pick = ui.search.pick({
+      const ui = uiOf(this), search = driverOf('search', this);
+      if (!search) return;
+      const p = this.pick = search.pick({
         presentation, collapsible: inline, onEscape: () => this.pick.input.blur(), container: this, commands: this.hasAttribute('commands'), placeholder: g('placeholder'), label: g('label') ?? undefined,
         sources: g('sources')?.split(',').map(s => s.trim()),
-        recents: inline ? undefined : {key: `search:${this.id || 'element'}`}, // never 'search' (ui.search.open's list)
+        recents: inline ? undefined : {key: `search:${this.id || 'element'}`}, // never 'search' (search.open's list)
         onPick: (row, meta) => this.dispatchEvent(new CustomEvent('x3ui-pick', {bubbles: true, composed: true, detail: {...meta, row}})),
       });
       const keys = (g('keys') ?? 'Mod+K').split(',').map(k => k.trim()).filter(Boolean);
@@ -208,4 +219,4 @@ registerElements((ui, win) => {
     open(text) { this.pick?.open(text); }
     close() { this.pick?.close(); }
   });
-});
+}

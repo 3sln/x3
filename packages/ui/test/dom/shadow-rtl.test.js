@@ -5,8 +5,8 @@
 import {expect} from 'chai';
 import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import '../../src/compositions/toast/index.js';
-import '../../src/compositions/toolbar/index.js';
+import {install as installToast} from '../../src/compositions/toast/index.js';
+import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 
 import commands from '../../../../deck/demos/commands.js';
 import context from '../../../../deck/demos/context.js';
@@ -291,7 +291,7 @@ for (const mode of MODES) {
     it('toast: a toast appears bottom-centre inside the viewport and Undo runs; with a provider it sits beside it', async () => {
       m = await mount(toast, mode);
       m.$('#undo').click();
-      const region = () => ui.toast?.region;
+      const region = () => installToast(ui).region; // the demo's toaster: one per package
       expect(await until(() => region()?.shadowRoot.querySelector('.t')), 'the toast renders').to.be.ok;
       await frames(4);
       const t = region().shadowRoot.querySelector('.t');
@@ -309,7 +309,7 @@ for (const mode of MODES) {
       expect(rr.bottom <= spot.top + 1 || rr.top >= spot.bottom - 1, 'beside the anchor, flipped below when there is no room above').to.equal(true);
       if (mode.rtl) expect(rr.right, 'top-start is the right edge in rtl').to.be.closeTo(spot.right, 10); // 8px viewport margin
       else expect(rr.left).to.be.closeTo(spot.left, 10);
-      ui.toast.clear();
+      installToast(ui).clear();
       expect(errors).to.deep.equal([]);
     });
 
@@ -406,7 +406,7 @@ for (const mode of MODES) {
       expect(await until(() => ui.commands.get('study.good')?.enabled)).to.equal(true);
       await sendKeys({press: 'Alt+3'});
       expect(await until(() => m.$('#out').textContent === 'graded good')).to.equal(true);
-      ui.keymap.configure({holdDelay: {Alt: 60, Mod: 900}});
+      installKeymap(ui).configure({holdDelay: {Alt: 60, Mod: 900}});
       await sendKeys({down: 'Alt'});
       const card = () => f.root.querySelector('.qh:popover-open');
       expect(await until(card), 'held Alt shows the strip').to.be.ok;

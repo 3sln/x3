@@ -8,7 +8,7 @@
 // The hint shows once per app, the first time the nook appears: one line beside the handle, "Show me",
 // "Got it" and, on touch, a one-tap side switch. It is stored as shown (`hinted`) the moment it appears,
 // and goes away on its buttons, the first touch of the nook, or any nook surface opening.
-import {registerSheet} from '../../core/registry.js';
+import {sheet} from '../../internal/driver.js';
 
 export const GUIDE_CSS = `
 .x3g{display:grid;gap:var(--x3-space-3);max-inline-size:34rem}
@@ -30,9 +30,8 @@ export const GUIDE_CSS = `
 .hint button:last-child{margin-inline-start:auto;background:var(--x3-accent);color:var(--x3-accent-ink)}
 @media (forced-colors:active){.hint{border:1px solid CanvasText}}
 `;
-registerSheet('nookGuide', GUIDE_CSS);
 
-const adopt = (ui, root) => { if (ui.css.nookGuide && !root.adoptedStyleSheets.includes(ui.css.nookGuide)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, ui.css.nookGuide]; };
+const adopt = (ui, root) => { const s = sheet(ui, GUIDE_CSS); if (!root.adoptedStyleSheets.includes(s)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, s]; };
 const make = (doc, tag, text, cls) => { const e = doc.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 
 // The steps per input: [id, text, key] (key: a command whose first key is shown, or a function).

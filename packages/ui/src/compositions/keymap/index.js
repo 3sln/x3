@@ -1,12 +1,12 @@
-// @3sln/ui/keymap: the UI over ui.keys. Importing this module adds, to every install():
+// @3sln/ui/keymap: the UI over ui.keys. `install(ui, options)` returns the driver and defines the elements:
 //
-//   ui.keymap           persistence of user remaps, reserved-key policy, hold + sequence hints
+//   keymap               persistence of user remaps, reserved-key policy, hold + sequence hints
 //   <x3ui-key-hints>    one passive overlay for held modifiers and pending sequences
 //   <x3ui-keymap-editor> list, record, refuse, swap, reset
 //
 // Nothing listens to the document until a <x3ui-key-hints> is connected (or start() is called),
 // so an app that only wants persistence pays for no event handlers.
-import {registerSheet, registerElements, registerService} from '../../core/registry.js';
+import {single, sheet} from '../../internal/driver.js';
 import {editable} from '../../core/keys.js';
 import {storageKey, parseOverrides, stringifyOverrides, webStorage} from './store.js';
 import {createHold} from './hold.js';
@@ -199,11 +199,14 @@ export function createKeymap(ui, {storage, timers, tabDigits} = {}) {
   });
 }
 
-registerSheet('keyHints', HINTS_CSS);
-registerSheet('keymapEditor', EDITOR_CSS);
-registerService('keymap', ui => createKeymap(ui));
-registerElements((ui, win) => {
-  if (win.customElements.get('x3ui-key-hints')) return;
-  win.customElements.define('x3ui-key-hints', makeKeyHints(win, ui));
-  win.customElements.define('x3ui-keymap-editor', makeEditor(win, ui));
-});
+/**
+ * The keymap for `ui`: `createKeymap`'s API plus `css: {hints, editor}`; defines `<x3ui-key-hints>` and
+ * `<x3ui-keymap-editor>`, which use it. Options as `createKeymap`.
+ */
+export function install(ui, options = {}) {
+  return single('keymap', ui, options, () => Object.assign(createKeymap(ui, options), {css: {hints: sheet(ui, HINTS_CSS), editor: sheet(ui, EDITOR_CSS)}}), win => {
+    if (win.customElements.get('x3ui-key-hints')) return;
+    win.customElements.define('x3ui-key-hints', makeKeyHints(win));
+    win.customElements.define('x3ui-keymap-editor', makeEditor(win));
+  });
+}

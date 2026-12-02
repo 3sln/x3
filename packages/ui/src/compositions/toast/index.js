@@ -1,12 +1,10 @@
-// @3sln/ui/toast: `ui.toast(message, {action, undo, timeout, kind})` and the `<x3ui-toasts>` region.
-//
-// Importing this module registers the sheet, the element and the `toast` service through install()'s
-// seams (D036); install() itself never loads it. The region is one `popover=manual` element holding a
+// @3sln/ui/toast: `install(ui)` returns the toaster (`show(message, {action, undo, timeout, kind})`) and
+// defines the `<x3ui-toasts>` region. The region is one `popover=manual` element holding a
 // polite live region. It mounts inside the topmost modal while one is open (anything outside a modal is
 // inert, so an Undo there would not be clickable), moves back to <body> when the modal closes, and is
 // placed through the internal anchors seam by purpose `status`: bottom-centre of the visible viewport by
 // default, or wherever a provider such as nook answers.
-import {registerSheet, registerElements, registerService} from '../../core/registry.js';
+import {single, sheet, driverOf, uiOf} from '../../internal/driver.js';
 import {i18n} from '../../core/i18n.js';
 import {anchors} from '../../internal/anchors.js';
 
@@ -33,9 +31,7 @@ button:focus-visible{outline:2px solid var(--x3-fg-inverse);outline-offset:1px}
 @media (forced-colors:active){.t{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}button{color:CanvasText}}
 `;
 
-registerSheet('toast', TOAST_CSS);
-
-registerElements((ui, win) => {
+const define = win => {
   if (win.customElements.get('x3ui-toasts')) return;
   win.customElements.define('x3ui-toasts', class X3Toasts extends win.HTMLElement {
     constructor() {
@@ -44,7 +40,7 @@ registerElements((ui, win) => {
     }
     connectedCallback() {
       const root = this.shadowRoot;
-      root.adoptedStyleSheets = [ui.css.base, ui.css.toast].filter(Boolean);
+      root.adoptedStyleSheets = [uiOf(this)?.css.base, driverOf('toast', this)?.css.toast].filter(Boolean);
       this.setAttribute('popover', 'manual');
       this.dataset.x3Layer = 'none'; // never a layer: it must not block keys or count as a modal
       const label = () => root.querySelector('.list').setAttribute('aria-label', i18n.text(this, tr => tr('Notifications'), 'x3ui'));
@@ -53,18 +49,22 @@ registerElements((ui, win) => {
     }
     disconnectedCallback() { this.unwatch?.(); }
   });
-});
+};
 
 const MAX = 4; // toasts shown at once; the oldest makes way
 const EXIT_MS = 160;
 
 /**
- * The `toast` service for one package. `toast(message, options)` returns a dismiss function.
+ * The toaster for one package: `show(message, options)` returns a dismiss function.
  * `message` and `action.label` are strings or `tr => message` (translated in the `x3ui` scope).
  * Options: `action: {label, run}`, `undo: fn` (sugar for a translated Undo action), `timeout` in ms
  * (default 5000, 10000 with an action; 0 keeps it until dismissed), `kind: info|success|warning|error`.
  */
-export function createToasts(ui) {
+export function install(ui, options = {}) {
+  return single('toast', ui, options, () => createToasts(ui), define);
+}
+
+function createToasts(ui) {
   const {doc, win} = ui;
   const A = anchors(ui);
   let region = null, stopTracking = null;
@@ -170,20 +170,20 @@ export function createToasts(ui) {
     return dismiss;
   }
 
-  return Object.defineProperties(toast, {
+  return {
+    show: toast,
     /** Dismiss every toast. */
-    clear: {value() { for (const d of [...items]) d(); }},
+    clear() { for (const d of [...items]) d(); },
     /** The `<x3ui-toasts>` element, once the first toast has been shown. */
-    region: {get: () => region},
-    dispose: {value() {
+    get region() { return region; },
+    css: {toast: sheet(ui, TOAST_CSS)},
+    dispose() {
       ui.layers.removeEventListener('change', onLayers);
       items.clear();
       hide();
       region?.remove();
       region = null;
       A.dispose();
-    }},
-  });
+    },
+  };
 }
-
-registerService('toast', (ui, options) => (options.elements === false ? undefined : createToasts(ui)));

@@ -5,7 +5,7 @@
 //     frame's key-less `nook.menu` / `nook.options`), so the keymap editor lists and remaps them:
 //     Alt+M menu, Alt+, options, Mod+K find (below search and the palette, which own it when loaded),
 //     Alt+G guide, ? shortcuts, and `quick.1..9` on Alt+1..9 (slot N in strip order);
-//   - HOLD Alt: `ui.keymap`'s hold controller (it already refuses Alt+Shift, VoiceOver, Option-click
+//   - HOLD Alt: the keymap driver's hold controller (it already refuses Alt+Shift, VoiceOver, Option-click
 //     and drag, Option-typing, AltGr, Alt+Tab) emits `hold`; while the nook is on and has quick items
 //     the nook answers it with the quick items, badged 1..N left to right like the digit row, plus the
 //     app's other live Alt chords. Passive: aria-hidden, inert, never focused. Alt+digit runs the item
@@ -17,10 +17,10 @@
 //     the menu; `aria-keyshortcuts` names the menu's keys (the tooltip shows them).
 //
 // A 3+ option choice or a range picked by key opens the menu and asks there (a pick step).
-// `@3sln/ui/keymap` is loaded on demand: the hold controller, hints, editor and the user's remaps
-// (`ui.keymap.load(app)` unless the app loaded its own) come with the keyboard layer.
-import {registerSheet} from '../../core/registry.js';
+// The hold controller, hints, editor and the user's remaps (`keymap.load(app)` unless the app loaded its
+// own) come from the `keymap` driver nook was installed with; without one, only the keys above work.
 import {install} from '../../core/install.js';
+import {sheet as built} from '../../internal/driver.js';
 import {aria} from '../../core/keys-identity.js';
 import {anchors} from '../../internal/anchors.js';
 
@@ -44,7 +44,6 @@ export const DESKTOP_CSS = `
 .handle:focus-visible,.cell:focus-visible{opacity:1;outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
 @media (forced-colors:active){.qh .card{border:1px solid CanvasText;box-shadow:none}.qh .q[data-on]{outline:1px solid CanvasText}}
 `;
-registerSheet('nookDesktop', DESKTOP_CSS);
 
 const SLOTS = 9; // Alt+1..9
 const MAX_REST = 8; // other Alt chords listed under the strip
@@ -54,8 +53,8 @@ export default function attach(nook) {
   const doc = nook.ownerDocument, ui = install(doc), root = nook.root;
   const tr = (s, p) => String(ui.i18n.for(nook, 'x3ui.nook')(s, p));
   const el = (tag, cls, ...kids) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
-  const sheet = ui.css.nookDesktop;
-  if (sheet && !root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  const sheet = built(ui, DESKTOP_CSS), km = nook.drivers.keymap;
+  if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
 
   const offs = [], wired = new Set();
   let dead = false, ready = false, card = null, shown = null, ix = null, hints = null, seq = null;
@@ -150,7 +149,7 @@ export default function attach(nook) {
     if (!ix) nook.dispatchEvent(new ui.win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: 'quick'}}));
     if (!ix) {
       ix = nook.interaction();
-      ix.signal.addEventListener('abort', () => { ix = null; hide(); ui.keymap?.pause()(); }); // off or suspended mid-hold
+      ix.signal.addEventListener('abort', () => { ix = null; hide(); km?.pause()(); }); // off or suspended mid-hold
     }
   };
 
@@ -158,7 +157,7 @@ export default function attach(nook) {
   function sync() {
     if (dead) return;
     const want = ready && nook.isConnected && nook.mode !== 'off', hh = nook.prefs.holdHints;
-    if (ui.keymap && typeof hh === 'boolean' && hh !== ui.keymap.configure().holdHints) ui.keymap.configure({holdHints: hh}); // the person's switch
+    if (km && typeof hh === 'boolean' && hh !== km.configure().holdHints) km.configure({holdHints: hh}); // the person's switch
     if (want && !hints) {
       seq = ui.keys.configure().sequenceTimeout;
       ui.keys.configure({sequenceTimeout: Infinity});
@@ -171,18 +170,17 @@ export default function attach(nook) {
   }
   nook.addEventListener('x3ui-nook-change', sync);
   offs.push(() => nook.removeEventListener('x3ui-nook-change', sync));
-  import('../keymap/index.js').then(() => {
-    if (dead || !ui.keymap) return;
-    if (ui.keymap.app == null) ui.keymap.load(nook.app);
+  if (km) {
+    if (km.app == null) km.load(nook.app);
     // holding Alt inside a modal that has a nook scope shows that scope's quick items
-    ui.keymap.configure({holdUnderModal: () => !!nook.scoped});
-    offs.push(() => ui.keymap.configure({holdUnderModal: null}));
-    ui.keymap.addEventListener('hold', onHold);
+    km.configure({holdUnderModal: () => !!nook.scoped});
+    offs.push(() => km.configure({holdUnderModal: null}));
+    km.addEventListener('hold', onHold);
     ready = true; // <x3ui-key-hints> mounts after this listener, so nook answers an Alt hold first
-    offs.push(() => ui.keymap.removeEventListener('hold', onHold));
+    offs.push(() => km.removeEventListener('hold', onHold));
     ui.commands.changed();
     sync();
-  }).catch(() => {}); // offline mid-load: the keys above still work, without the hold strip and hints
+  }
 
   /* ---- each handle element: shortcuts named, focus shows the strip, digits pick ---- */
   const label = h => {

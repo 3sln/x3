@@ -80,11 +80,22 @@ const btn = (doc, cls, part) => {
   return b;
 };
 
-export function defineNook(ui, win) {
-  if (win.customElements.get('x3ui-nook-frame')) return;
-  const doc = ui.doc, S = shared(ui);
+/**
+ * Define the elements in `ui`'s window (once) and point them at `driver`, the window's nook driver now
+ * (`null` when it is disposed: frames connected after that stay inert).
+ */
+const binders = new WeakMap(); // win -> bind(ui, driver)
+export function defineNook(ui, driver) {
+  const win = ui.win;
+  const bind = binders.get(win);
+  if (bind) bind(ui, driver); else if (driver) binders.set(win, build(win, ui, driver));
+}
+
+function build(win, ui, D) {
+  let doc = ui.doc, S = shared(ui);
+  const frames = new Set();
   const store = () => { try { return win.localStorage; } catch { return null; } };
-  const adopt = root => { root.adoptedStyleSheets = [ui.css.base, ui.css.nook].filter(Boolean); };
+  const adopt = root => { root.adoptedStyleSheets = [ui.css.base, D.css.frame]; };
 
   win.customElements.define('x3ui-nook-dock', class X3NookDock extends win.HTMLElement {
     #int; #ro;
@@ -96,6 +107,7 @@ export function defineNook(ui, win) {
       this.cell.append(doc.createElement('span'));
     }
     connectedCallback() {
+      if (!D) return;
       adopt(this.shadowRoot);
       const s = new win.CSSStyleSheet();
       s.replaceSync(DOCK_CSS);
@@ -106,7 +118,7 @@ export function defineNook(ui, win) {
       this.#ro.observe(this);
       S.ping();
     }
-    disconnectedCallback() { S.docks.delete(this); this.#ro?.disconnect(); S.ping(); }
+    disconnectedCallback() { if (S?.docks.delete(this)) { this.#ro?.disconnect(); S.ping(); } }
     /** Is this spot on offer: not disabled and rendered (the app's CSS may hide it at some widths)? */
     get offered() { return this.isConnected && !this.hasAttribute('disabled') && (this.checkVisibility?.() ?? this.getClientRects().length > 0); }
     get docked() { return this.cell.isConnected; }
@@ -194,11 +206,10 @@ export function defineNook(ui, win) {
       return ui.commands.invoke(s.name, value, {source});
     }
 
-    /** A short message beside the nook (`@3sln/ui/toast`, loaded on first use). */
-    async say(message, options) {
-      if (!ui.toast) await import('../toast/index.js');
-      return ui.toast?.(message, options);
-    }
+    /** The drivers nook was installed with: `{toast, keymap, palette, search}` (each may be missing). */
+    get drivers() { return D?.drivers ?? {}; }
+    /** A short message beside the nook, through the `toast` driver (nothing without one). */
+    say(message, options) { return this.drivers.toast?.show(message, options); }
 
     /**
      * Start an interaction (a swipe, a held key): its `signal` aborts when the nook changes mode, is
@@ -237,7 +248,7 @@ export function defineNook(ui, win) {
       if (!this.handle) return null;
       const asked = view, opened = s => { if (s) this.dispatchEvent(new win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: asked}})); return s; };
       if (view === 'find' || view === 'palette') {
-        const other = (view === 'find' && ui.search) || ui.palette;
+        const {search, palette} = this.drivers, other = (view === 'find' && search) || palette;
         if (other) { this.#shut(); other.open(); return opened(other); }
         view = 'menu';
       }
@@ -268,9 +279,12 @@ export function defineNook(ui, win) {
 
     /* ---- lifecycle ---- */
     connectedCallback() {
-      if (DEV && ui.nook && ui.nook !== this && ui.nook.isConnected && ui.nook.getRootNode() === this.getRootNode())
-        console.warn('x3ui-nook-frame: a second frame in the same tree takes over ui.nook and the nook keys');
-      ui.nook = this;
+      if (!D) return;
+      const cur = D.frame;
+      if (DEV && cur && cur !== this && cur.isConnected && cur.getRootNode() === this.getRootNode())
+        console.warn('x3ui-nook-frame: a second frame in the same tree takes over the nook driver and the nook keys');
+      D.frame = this;
+      frames.add(this);
       adopt(this.#root);
       this.#prefs = null;
       const T = s => this.t(s), off = () => (!this.#prefs?.enabled ? T('Nook is off') : this.#susp ? T('Not while a dialog is open') : false);
@@ -296,6 +310,7 @@ export function defineNook(ui, win) {
     }
 
     disconnectedCallback() {
+      if (!frames.delete(this)) return;
       this.#gen++;
       this.#abort();
       for (const s of this.#surf.values()) s.dispose ? s.dispose() : s.close();
@@ -309,7 +324,7 @@ export function defineNook(ui, win) {
       this.#idleOff();
       this.#ov.remove();
       for (const d of this.docks) d._render(false, s => this.t(s));
-      if (ui.nook === this) delete ui.nook;
+      if (D?.frame === this) D.frame = null;
       ui.overlayInset(null);
       anchors(ui).changed();
       this.#key = '';
@@ -398,4 +413,9 @@ export function defineNook(ui, win) {
     }
     #idleOff() { this.#idle?.(); this.#idle = null; }
   });
+
+  return (u, d) => {
+    if (!d) { for (const f of [...frames]) f.disconnectedCallback(); D = null; return; }
+    ui = u; doc = u.doc; S = shared(u); D = d;
+  };
 }

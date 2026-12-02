@@ -1,5 +1,7 @@
 import {adopt} from './adopt.js';
-import {scope} from '@3sln/ui/nook';
+import * as nook from '@3sln/ui/nook';
+import * as toast from '@3sln/ui/toast';
+import * as km from '@3sln/ui/keymap';
 
 // A small tomo-like app inside <x3ui-nook-frame>: a tab bar whose last cell is a <x3ui-nook-dock>
 // ("More" is the fallback when the nook is off), commands for the tabs and a couple of verbs with
@@ -10,6 +12,7 @@ import {scope} from '@3sln/ui/nook';
 export default driver => {
   driver.panel('Nook frame', (container, signal) => {
     const ui = adopt(container);
+    const n = nook.install(ui, {toast: toast.install(ui), keymap: km.install(ui)});
     container.innerHTML = `
       <style>
         .app{display:grid;gap:12px;font-size:var(--x3-text-sm);max-inline-size:36rem}
@@ -66,7 +69,7 @@ export default driver => {
     $('#modal').addEventListener('click', () => $('#d').showModal(), {signal});
     const r = $('#r');
     let size = 'M';
-    offs.push(scope(ui, 'reader', [
+    offs.push(n.scope('reader', [
       {name: 'demo.reader.size', kind: 'choice', label: 'Text size', icon: 'bold', quick: 2,
         options: [{value: 'M', label: 'Medium'}, {value: 'L', label: 'Large'}], value: () => size,
         run: v => { size = v; $('#page').style.fontSize = v === 'L' ? '1.25rem' : ''; }},
@@ -74,8 +77,8 @@ export default driver => {
     ], {layer: r}));
     $('#reader').addEventListener('click', () => r.showModal(), {signal});
     // the guide is nook's own (also in nook options and on Alt+G); the hint shows once per app, so the demo can forget it
-    $('#guide').addEventListener('click', () => ui.nook?.open('guide'), {signal});
-    $('#hint').addEventListener('click', () => ui.nook?.setPref({hinted: false}), {signal});
+    $('#guide').addEventListener('click', () => n.frame?.open('guide'), {signal});
+    $('#hint').addEventListener('click', () => n.frame?.setPref({hinted: false}), {signal});
     signal.addEventListener('abort', () => { offs.forEach(f => f()); for (const d of container.querySelectorAll('dialog[open]')) d.close(); container.replaceChildren(); });
   });
 };

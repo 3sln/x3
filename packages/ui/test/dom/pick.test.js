@@ -3,13 +3,14 @@ import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {createContext} from '../../src/core/context.js';
 import {createCommands} from '../../src/core/commands.js';
-import {choiceStep, rangeStep} from '../../src/compositions/pick/index.js';
+import {choiceStep, rangeStep, install as installPick} from '../../src/compositions/pick/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 
 const ui = install(document);
+const picker = installPick(ui);
 const made = [];
 afterEach(() => {
   for (const p of made.splice(0)) p.dispose();
@@ -21,7 +22,7 @@ const src = (id, rows, extra = {}) => ({id, label: id.toUpperCase(), run: () => 
 /** A pick over fixed sources that records what it was asked to accept. */
 function mk(sources, o = {}) {
   const accepted = [];
-  const pick = ui.pick({
+  const pick = picker.create({
     sources, label: 'Test pick', announce: 20,
     onAccept: (row, meta) => { accepted.push({id: row.id, ...meta}); return o.result ?? 'close'; },
     ...o,
@@ -46,11 +47,25 @@ const enter = async p => { key(p, 'Enter'); await sleep(5); }; // accept() is as
 const selected = p => p.list.querySelector('.row[aria-selected=true]');
 
 describe('pick: wiring and presentation', () => {
-  it('registers ui.pick and its sheet through the seams; the host is a surface', () => {
-    expect(ui.pick).to.be.a('function');
-    expect(ui.css.pick).to.be.instanceOf(CSSStyleSheet);
+  it('install(ui) returns one picker with its sheet, adds nothing to ui; the host is a surface', () => {
+    expect(picker.create).to.be.a('function');
+    expect(installPick(ui)).to.equal(picker);
+    expect(picker.css.pick).to.be.instanceOf(CSSStyleSheet);
+    expect('pick' in ui || 'pick' in ui.css).to.equal(false);
     const p = mk([src('a', items(2))]);
     expect(p.host.hasAttribute('data-x3-surface')).to.equal(true);
+    expect(p.host.shadowRoot.adoptedStyleSheets.includes(picker.css.pick)).to.equal(true);
+  });
+
+  it('disposing the picker ends every pick it made; a later install makes a new one', () => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    const u = install(f.contentDocument), pk = installPick(u);
+    const p = pk.create({sources: [src('a', items(1))], onAccept: () => 'close'});
+    expect(p.host.isConnected).to.equal(true);
+    pk.dispose();
+    expect(p.host.isConnected).to.equal(false);
+    expect(installPick(u)).to.not.equal(pk);
+    f.remove();
   });
 
   it('opens as a modal dialog in the top layer, labelled, and Escape closes it and restores focus', async () => {

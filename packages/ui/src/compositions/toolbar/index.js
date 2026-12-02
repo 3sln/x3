@@ -18,9 +18,9 @@
 // "more" button; ArrowDown on it opens the menu. Fields keep their own arrows and stay in the tab order.
 // `refresh()` re-measures (after fonts or labels change). Children hidden by CSS (not just `hidden`) are skipped.
 // Event `x3ui-overflow` {folded} when the set changes (bubbles, composed). A disabled entry renders dimmed.
-// Importing this module registers the element and its sheet; install() never loads it.
+// `install(ui)` defines the element and returns the driver: {css: {toolbar}, dispose()}.
 import {DEV} from '#dev';
-import {registerSheet, registerElements} from '../../core/registry.js';
+import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
 import {i18n} from '../../core/i18n.js';
 import {fillMenu} from '../../core/menu.js';
 
@@ -36,7 +36,6 @@ slot{display:contents}
 x3ui-menu>:is(:disabled,[aria-disabled=true]){opacity:.5;cursor:default}
 @media (pointer:coarse){:host{min-block-size:var(--x3-hit)}::slotted(button),.more{min-block-size:var(--x3-hit);min-inline-size:var(--x3-hit)}}
 `;
-registerSheet('toolbar', TOOLBAR_CSS);
 
 const FIELD = 'select,textarea,input:not([type=button],[type=checkbox])';
 const STOP = 'button,a[href],[tabindex],[role=button],select,textarea,input';
@@ -44,10 +43,15 @@ const isSep = k => k.localName === 'hr' || k.getAttribute('role') === 'separator
 const labelOf = b => b.getAttribute('aria-label') || b.textContent.trim();
 const folded = new WeakSet(); // children a toolbar hid (an author's own `hidden` is left alone)
 
-registerElements((ui, win) => {
+/** The toolbar driver for `ui`: defines `<x3ui-toolbar>`; `{css: {toolbar}, dispose()}`. */
+export function install(ui, options = {}) {
+  return single('toolbar', ui, options, () => ({css: {toolbar: sheet(ui, TOOLBAR_CSS)}, dispose() {}}), define);
+}
+
+function define(win) {
   if (win.customElements.get('x3ui-toolbar')) return;
   win.customElements.define('x3ui-toolbar', class X3Toolbar extends win.HTMLElement {
-    #more; #menu; #ro; #pairs = []; #sig = null; #active = null; #w = -1; #binds = new Map(); #warned = false; #offCmd; #unwatch; #raf = 0;
+    #more; #menu; #ro; #pairs = []; #sig = null; #active = null; #w = -1; #binds = new Map(); #warned = false; #offCmd; #unwatch; #raf = 0; #ui = null;
     constructor() {
       super();
       const root = this.attachShadow({mode: 'open'});
@@ -69,7 +73,9 @@ registerElements((ui, win) => {
     /** The buttons currently folded into the menu. */
     get folded() { return this.#pairs.map(p => p[1]); }
     connectedCallback() {
-      this.shadowRoot.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.css.toolbar].filter(Boolean);
+      const ui = this.#ui = uiOf(this);
+      if (!ui) return;
+      this.shadowRoot.adoptedStyleSheets = [ui.css.norm, ui.css.base, driverOf('toolbar', this)?.css.toolbar].filter(Boolean);
       if (!this.hasAttribute('role')) this.setAttribute('role', 'toolbar');
       const label = () => {
         const text = i18n.text(this, tr => tr('More actions'), 'x3ui');
@@ -98,12 +104,12 @@ registerElements((ui, win) => {
 
     /** Re-measure and re-fold; call after labels, fonts or `data-priority` change. */
     refresh() {
-      if (!this.isConnected) return;
+      if (!this.isConnected || !this.#ui) return;
       const kids = [...this.children];
       for (const k of kids) { // bind data-command buttons once per name
         const name = k.getAttribute('data-command'), had = this.#binds.get(k);
         if (had && had.name !== name) { had.off(); this.#binds.delete(k); }
-        if (name && !this.#binds.has(k) && k.localName === 'button') this.#binds.set(k, {name, off: ui.commands.bind(k, name)});
+        if (name && !this.#binds.has(k) && k.localName === 'button') this.#binds.set(k, {name, off: this.#ui.commands.bind(k, name)});
       }
       const focus = this.getRootNode().activeElement;
       for (const k of kids) if (folded.delete(k)) k.hidden = false;
@@ -163,7 +169,7 @@ registerElements((ui, win) => {
       if (focus && folded.has(focus)) this.#more.focus({preventScroll: true});
       this.#rove();
       if (DEV && !this.#warned && !origs.length) {
-        const max = ui.env().compact ? 3 : 7;
+        const max = this.#ui.env().compact ? 3 : 7;
         if (items.filter(k => !isSep(k)).length > max) {
           this.#warned = true;
           console.warn(`x3ui-toolbar: more than ${max} actions are visible; the disclosure ladder suggests at most 3 on a phone and 7 on a desktop. Give some a lower data-priority so they fold.`, this);
@@ -207,4 +213,4 @@ registerElements((ui, win) => {
       list[to].focus();
     }
   });
-});
+}

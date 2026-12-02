@@ -1,5 +1,6 @@
 import {install} from '@3sln/ui';
-import '@3sln/ui/nook';
+import * as nook from '@3sln/ui/nook';
+import * as toast from '@3sln/ui/toast';
 import touch from '@3sln/ui/nook/touch';
 
 // A tomo-like phone (an iframe, so the nook's fixed overlay and the strip stay inside the phone): a book
@@ -60,7 +61,7 @@ export default driver => {
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = install(doc);
+    const ui = install(doc), toaster = toast.install(ui), n = nook.install(ui, {toast: toaster});
     const $ = s => doc.querySelector(s), say = t => { $('#out').textContent = t; };
 
     const LEN = 4 * 3600 + 12 * 60;
@@ -105,8 +106,8 @@ export default driver => {
     ]));
     paint();
     // The frame loads the touch layer itself on touch screens; attach it here too everywhere else.
-    if (!win.matchMedia('(any-pointer:coarse)').matches) offs.push((l => () => l.dispose())(ui.nook.use(touch)));
+    if (!win.matchMedia('(any-pointer:coarse)').matches) offs.push((l => () => l.dispose())(n.frame.use(touch)));
     // Removing an iframe unloads its document without disconnecting its elements: disconnect the app first.
-    signal.addEventListener('abort', () => { offs.forEach(f => f()); doc.body.replaceChildren(); ui.dispose(); phone.remove(); });
+    signal.addEventListener('abort', () => { offs.forEach(f => f()); doc.body.replaceChildren(); n.dispose(); toaster.dispose(); ui.dispose(); phone.remove(); });
   });
 };

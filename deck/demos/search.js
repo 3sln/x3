@@ -1,5 +1,5 @@
 import {adopt} from './adopt.js';
-import '@3sln/ui/search';
+import * as searchUi from '@3sln/ui/search';
 import {lexical, hybrid, semantic} from '@3sln/ui/search/engines';
 
 // Search over four sources, each its own section: a catalogue of books (documents the lexical engine
@@ -8,7 +8,7 @@ import {lexical, hybrid, semantic} from '@3sln/ui/search/engines';
 // finish. The inline field is <x3ui-search>; the button opens the dialog (also Mod+K); ">" lists commands.
 export default driver => {
   driver.panel('Search', (container, signal) => {
-    const ui = adopt(container);
+    const ui = adopt(container), search = searchUi.install(ui);
     container.innerHTML = `
       <div style="display:grid;gap:12px;font-size:var(--x3-text-sm)">
         <x3ui-search commands placeholder="Search books and commands" keys="Mod+Alt+K" style="max-inline-size:36rem"></x3ui-search>
@@ -28,17 +28,17 @@ export default driver => {
     ];
     const vec = t => [/coffee|café|brew|tea/i.test(t) ? 1 : 0, /fuzz|logic/i.test(t) ? 1 : 0, 0.05];
     const embed = async t => { await sleep(60); if (broken) throw new Error('model not loaded'); return vec(t); };
-    ui.search.configure({engine: hybrid([lexical(), semantic({embed})])});
+    search.configure({engine: hybrid([lexical(), semantic({embed})])});
 
     const off = [
-      ui.search.provide({id: 'books', label: 'Books', order: 9, documents: () => books, open: d => { out.textContent = `opened ${d.title}`; }}),
-      ui.search.provide({id: 'server', label: 'Server', order: 5, slowAfter: 400, minQuery: 2, async *search(q) { yield [{id: 's1', title: `Server hit for “${q}”`}]; await sleep(700); yield [{id: 's2', title: 'A late result, appended below'}]; }}),
-      ui.search.provide({id: 'down', label: 'Catalogue', order: 4, minQuery: 2, search: async () => { await sleep(150); throw new Error('503'); }}),
-      ui.search.provide({id: 'archive', label: 'Archive', order: 3, timeout: 2500, slowAfter: 700, search: q => (q === 'archive' ? new Promise(() => {}) : [])}),
+      search.provide({id: 'books', label: 'Books', order: 9, documents: () => books, open: d => { out.textContent = `opened ${d.title}`; }}),
+      search.provide({id: 'server', label: 'Server', order: 5, slowAfter: 400, minQuery: 2, async *search(q) { yield [{id: 's1', title: `Server hit for “${q}”`}]; await sleep(700); yield [{id: 's2', title: 'A late result, appended below'}]; }}),
+      search.provide({id: 'down', label: 'Catalogue', order: 4, minQuery: 2, search: async () => { await sleep(150); throw new Error('503'); }}),
+      search.provide({id: 'archive', label: 'Archive', order: 3, timeout: 2500, slowAfter: 700, search: q => (q === 'archive' ? new Promise(() => {}) : [])}),
       ui.commands.register({name: 'demo.search.hello', label: 'Say hello', group: 'Demo', run: () => { out.textContent = 'hello'; }}),
     ];
-    container.querySelector('#broken').addEventListener('change', e => { broken = e.target.checked; ui.search.refresh('books'); });
-    container.querySelector('#open').addEventListener('click', () => { ui.search.open(); });
+    container.querySelector('#broken').addEventListener('change', e => { broken = e.target.checked; search.refresh('books'); });
+    container.querySelector('#open').addEventListener('click', () => { search.open(); });
     container.addEventListener('x3ui-pick', e => { out.textContent = `picked ${e.detail.row.title}`; });
     signal.addEventListener('abort', () => { off.forEach(f => f()); container.replaceChildren(); });
   });

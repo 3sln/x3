@@ -22,8 +22,8 @@ Run the docs with `bun install` then `bun run dev` at the repo root. `bun run bu
 ## Adding a component
 
 1. **Check it belongs.** Prefer native HTML and a role class; see "Not included" in [Overview](./?c=%2Foverview.md). Decide whether it is a core primitive or a composition (`src/compositions/<name>/`, exported as `@3sln/ui/<name>`). Keep core light: core never imports a composition.
-2. **Write the element** following [Conventions](./?c=%2Fconventions.md): an `x3ui-` name, native light-DOM parts where possible, hosts position and inner parts paint, composed prefixed events, state as custom states, knobs as `--x3ui-<el>-*`. Extend plain `HTMLElement` and define it with `registerElements`, so it is defined in the installing window.
-3. **Add its sheet** with `registerSheet(name, css)`. Use only semantic tokens; `install()` adds the `@layer` statement and adopts the sheet.
+2. **Write the element** following [Conventions](./?c=%2Fconventions.md): an `x3ui-` name, native light-DOM parts where possible, hosts position and inner parts paint, composed prefixed events, state as custom states, knobs as `--x3ui-<el>-*`. Extend the window's own `HTMLElement` (`win.HTMLElement`) so it works in iframes. A composition exports `install(ui, options)` returning its driver (`{...api, css, dispose()}`); it defines its elements there, once per window, and its elements find the driver of their own document.
+3. **Add its sheet** to the driver's `css`, built in that `ui`'s document and starting with the layer order like core's sheets. Use only semantic tokens. Elements adopt their own sheets into their shadow roots.
 4. **Make it accessible**: name, keyboard, focus ring, forced colours, reduced motion, hit targets ([Accessibility and contrast](./?c=%2Faccessibility.md)). Test it inside a shadow root as well as the document.
 5. **Write a card and a demo.** Both are required (see below).
 6. **Run the checks** (below).

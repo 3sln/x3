@@ -1,11 +1,12 @@
 import {expect} from 'chai';
 import {install} from '../../src/core/install.js';
 import {createPalette} from '../../src/compositions/palette/index.js';
-import '../../src/compositions/search/index.js';
+import {install as installSearch} from '../../src/compositions/search/index.js';
 
 // Both compositions default to Mod+K. Binding priority, not import or registration order, decides:
 // with both loaded Mod+K opens search; the palette keeps Mod+Shift+P.
 const ui = install(document);
+installSearch(ui);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const press = init => document.body.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, composed: true, cancelable: true, ...init}));
 const MOD = () => (ui.keys.isMac ? {metaKey: true} : {ctrlKey: true});
@@ -24,7 +25,6 @@ for (const order of ['search registered after the palette', 'search registered b
   describe(`Mod+K with both loaded (${order})`, () => {
     let search, palette;
     beforeEach(() => {
-      ui.palette.dispose(); // the service's palette: rebuild so the order is ours
       if (order.includes('before')) { search = mountSearch(); palette = createPalette(ui); } else { palette = createPalette(ui); search = mountSearch(); }
       cleanup.push(() => { palette.close(); palette.dispose(); });
     });
@@ -47,7 +47,6 @@ for (const order of ['search registered after the palette', 'search registered b
 
 describe('Mod+K with only the palette', () => {
   it('the palette owns it when no search is present', async () => {
-    ui.palette.dispose();
     const palette = createPalette(ui);
     cleanup.push(() => { palette.close(); palette.dispose(); });
     press({key: 'k', code: 'KeyK', ...MOD()});

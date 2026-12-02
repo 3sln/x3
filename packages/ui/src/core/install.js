@@ -14,13 +14,13 @@ import {context, createContext} from './context.js';
 import {i18n} from './i18n.js';
 import {gesture} from './gesture.js';
 import './overlays.js'; // registers the baseline overlays through the seams below
-import {registered, applySheet, startService, trackPackage} from './registry.js';
+import {registered, applySheet, startService} from './registry.js';
 import {registerBuiltins} from './builtin.js';
 
 registerBuiltins();
 import {registerIcons} from './icons.js';
 
-registerIcons(); // sheet + ui.icons + <x3ui-icon>, through the same seams other modules use
+registerIcons(); // sheet + ui.icons + <x3ui-icon>, through the same seams as the overlays
 
 export const KEY = Symbol.for('@3sln/ui');
 export const VERSION = '0.0.0';
@@ -95,7 +95,6 @@ function build(doc, options) {
   }
 
   reg.packages.set(doc, ui);
-  trackPackage(ui);
   for (const [name, factory] of registered.services) startService(ui, name, factory);
   if (options.elements !== false) for (const define of registered.definers) define(ui, win);
   return ui;
