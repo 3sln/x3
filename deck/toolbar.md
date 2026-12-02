@@ -39,7 +39,7 @@ The toolbar is `role="toolbar"`; name it with `aria-label`. Give it a width from
 - **Separators.** An `<hr>` (or `role="separator"`) shows only between two visible items and collapses when a neighbour folds. In the menu it becomes a separator between the entries it used to divide.
 - **Your own `hidden`** on an item is left alone; the toolbar only unhides what it hid.
 
-Call `refresh()` after anything the toolbar cannot see: a label or font that changed widths, or a new `data-priority`. Adding or removing children lays out again by itself. The `x3ui-overflow` event (`detail.folded`) fires when the set of folded buttons changes, and `toolbar.folded` lists them.
+Call `refresh()` after anything the toolbar cannot see: a label or font that changed widths, or a new `data-priority`. Adding or removing children lays out again by itself. Children hidden by CSS (a `:state()` recipe, a media query), not only by the `hidden` attribute, neither fold nor appear in the menu. The `x3ui-overflow` event (`detail.folded`; it bubbles and is composed, like every composition event) fires when the set of folded buttons changes, and `toolbar.folded` lists them.
 
 ## The menu and commands
 

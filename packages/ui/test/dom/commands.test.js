@@ -400,3 +400,20 @@ describe('install(): ui.keys and ui.commands, and the element', () => {
     expect(ui.commands.has('i.a')).to.equal(false);
   });
 });
+
+describe('commands.bind: icon rendering', () => {
+  it('renders the command icon into an empty control, follows it, and never clobbers content', async () => {
+    let playing = false;
+    offs.push(reg.register({name: 'ic.toggle', label: 'Play', icon: () => (playing ? 'pause' : 'play'), run: () => {}}));
+    const h = mount('<button id="e"></button><button id="t">Text</button><button id="l" aria-label="Own"></button>');
+    for (const b of h.querySelectorAll('button')) offs.push(reg.bind(b, 'ic.toggle'));
+    const e = h.querySelector('#e');
+    expect(e.querySelector('x3ui-icon').getAttribute('key')).to.equal('play');
+    playing = true; reg.changed(); await tick();
+    expect(e.querySelector('x3ui-icon').getAttribute('key')).to.equal('pause');
+    expect(h.querySelector('#t').children.length).to.equal(0);
+    expect(h.querySelector('#l').querySelector('x3ui-icon')).to.be.ok; // an aria-label alone is not content
+    const off = reg.bind(e, 'ic.toggle'); off();
+    expect(e.querySelector('x3ui-icon')).to.equal(null);
+  });
+});
