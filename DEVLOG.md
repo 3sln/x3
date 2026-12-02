@@ -2305,7 +2305,7 @@ core patches.
     stays open, the icon navigates without flipping; in the view at 320 and 700 px a label tap flips the toggle and
     focuses the choice's select, the icon runs the link command; no icon without a link. Icon vocabulary 94 → 95.
   - Budgets: settings 4.55 → 4.42, settings view 3.02 → 3.09/3.1 (the quiet button class replaced bespoke CSS).
-  - **Decision (D-pending):** a setting's link is only a trailing "open in settings" icon button (semantic `go-to`),
+  - **Decision (D171):** a setting's link is only a trailing "open in settings" icon button (semantic `go-to`),
     present only when a link is configured; every other part of a row operates the setting at every width and input.
     **Why:** maintainer decision; a label that navigates on touch but operates on desktop made toggles flip only from
     one side. **Alternatives:** the label as the link on touch (previous behaviour); a row menu with "Open in
@@ -3227,6 +3227,11 @@ page flow; accent overuse broke "one accent per screen".
 
 ### D170 — P5.10: the DOM test page wraps `structuredClone` for web-test-runner's own calls only, so an …
 **Decision**: the DOM test page wraps `structuredClone` for web-test-runner's own calls only, so an uncloneable assertion value fails the test instead of hanging the file. **Why:** a hang costs 120 s and hides the failing test's name; asserting on booleans everywhere is a rule nobody can keep. **Alternatives:** convert every element/cell assertion to booleans (fragile, per file); a global `structuredClone` fallback (changes behaviour for code under test, e.g. keymap's `structuredClone(layer)`); patch wtr (upstream, below).
+(Recorded in the P5.10 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D171 — P5.10: a setting's link is only a trailing "open in settings" icon button (semantic `go-to`) …
+**Decision**: a setting's link is only a trailing "open in settings" icon button (semantic `go-to`), present only when a link is configured; every other part of a row operates the setting at every width and input. **Why:** maintainer decision; a label that navigates on touch but operates on desktop made toggles flip only from one side. **Alternatives:** the label as the link on touch (previous behaviour); a row menu with "Open in settings"; reusing the `external` icon (reads as leaving the app).
 (Recorded in the P5.10 item block.)
 - [ ] **Signed off** (@raystubbs)
 
