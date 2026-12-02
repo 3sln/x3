@@ -1,0 +1,74 @@
+import {install} from '@3sln/ui';
+import {explain} from './explain.js';
+import {spine} from './spine.js';
+import * as appSearch from '@3sln/ui/search';
+import {cell} from '@3sln/ui/cell';
+
+// A reader app's settings, as its own page (an iframe) so its stores are its own. Text size follows the person to
+// every device (a synced store over a pretend server that answers later, or refuses while offline); theme and
+// tint stay on this device (localStorage). The header search finds settings, and each links to the app's page.
+export default driver => {
+  driver.panel('Demo', (container, signal) => {
+    const page = container.ownerDocument.createElement('iframe');
+    page.title = 'A reader app’s settings';
+    page.style.cssText = 'display:block;inline-size:100%;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)';
+    const {steps, narrate} = explain(container);
+    container.append(steps(
+      'Change <b>Text size</b>: the page follows at once and the row says “Saving…” until the (pretend) server answers.',
+      'Tick <b>Work offline</b> and change it again: the server refuses, the size goes back and the row says why.',
+      'Type <code>font</code> in the search: Enter changes Text size in the field; the ↗ button or Ctrl+Enter opens it on the app’s own settings page.',
+    ), page);
+    const say = narrate(), doc = page.contentDocument;
+    doc.documentElement.style.colorScheme = 'light dark';
+
+    // The synced store: the Cell protocol over a pretend server (700 ms per write; refuses while offline).
+    const server = new Map(), cells = new Map(), offline = () => doc.querySelector('.off')?.checked;
+    const synced = {
+      cell: id => cells.get(id) ?? cells.set(id, cell(server.get(id))).get(id),
+      set: (id, v) => new Promise((ok, no) => setTimeout(() => {
+        if (offline()) return no(new Error('you are offline'));
+        server.set(id, v); synced.cell(id).setValue(v); ok();
+      }, 700)),
+    };
+    const ui = install(doc, {app: 'reader-demo'});
+    const {commands, settings} = spine(ui, {stores: {synced}, link: d => `#settings/${d.id}`});
+    const search = appSearch.install(ui, {commands});
+    doc.body.innerHTML = `<style>
+        body{margin:0;padding:16px;background:var(--x3-bg);color:var(--x3-fg)}
+        header{display:flex;gap:8px;flex-wrap:wrap;align-items:start;margin-block-end:12px}
+        x3ui-search{flex:1 1 14rem}
+        article{margin-block-start:12px;padding:12px;border-radius:var(--x3-radius-3);color:#222}
+      </style>
+      <header><x3ui-search placeholder="Search settings"></x3ui-search><label><input type="checkbox" class="off"> Work offline</label></header>
+      <x3ui-settings></x3ui-settings>
+      <article>It was the best of times, it was the worst of times…</article>`;
+    const SIZES = [['s', 'Small', '.9rem'], ['m', 'Medium', '1rem'], ['l', 'Large', '1.25rem']];
+    settings.define([
+      {id: 'size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', persist: 'synced', keywords: ['font'], options: SIZES.map(([value, label]) => ({value, label}))},
+      {id: 'justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false, persist: 'synced'},
+      {id: 'theme', label: 'Theme', group: 'Appearance', type: 'choice', default: 'system', options: [{value: 'system', label: 'Match the system'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]},
+      {id: 'tint', label: 'Page tint', group: 'Appearance', type: 'color', default: '#fffdf7', link: null},
+    ]);
+    search.provide(settings.source());
+
+    // The page follows the settings' cells: no repaint calls.
+    const article = doc.querySelector('article'), v = id => settings.cell(id).getValue();
+    const paint = () => Object.assign(article.style, {fontSize: SIZES.find(s => s[0] === v('size'))[2], textAlign: v('justify') ? 'justify' : 'start', background: v('tint')});
+    const scheme = () => { doc.documentElement.style.colorScheme = v('theme') === 'system' ? 'light dark' : v('theme'); };
+    for (const id of ['size', 'justify', 'tint']) settings.cell(id).onDirty(paint);
+    settings.cell('theme').onDirty(scheme);
+    paint(); scheme();
+    settings.status('size').onDirty(() => {
+      const s = settings.status('size').getValue();
+      say(s.state === 'pending' ? 'Shown at once; the synced store has not answered, so the row says “Saving…”.'
+        : s.state === 'error' ? `The write failed (${s.reason}): the size went back to what the server has, and the row says why.`
+          : 'Saved: every device that reads this store now gets the new size.');
+    });
+    page.contentWindow.addEventListener('hashchange', () => say(`The link went to ${page.contentWindow.location.hash}: the app’s own settings page would open there.`));
+    // as tall as its content
+    let raf = 0; // resize after the observer's turn, so the iframe's own size change never loops it
+    const fit = new ResizeObserver(() => { raf ||= requestAnimationFrame(() => { raf = 0; page.style.blockSize = `${doc.documentElement.scrollHeight}px`; }); });
+    fit.observe(doc.body);
+    signal.addEventListener('abort', () => { fit.disconnect(); cancelAnimationFrame(raf); ui.dispose(); container.replaceChildren(); });
+  });
+};

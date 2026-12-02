@@ -34,7 +34,7 @@ Read [Principles](./?c=%2Fprinciples.md) for how a 3sln screen should feel, then
 
 - **Core** (`@3sln/ui`) is the baseline every app gets: install, tokens, icons, popover, menu, dialog, tooltips, layers, placement, motion, gestures and i18n. Core cards are tagged `core`.
 - **Drivers** for the command spine are opt-in subpaths: `@3sln/ui/context`, `@3sln/ui/keys`, `@3sln/ui/commands`. Cards are tagged `drivers`.
-- **Compositions** are opt-in subpaths, `@3sln/ui/<name>`: `pick`, `palette`, `search`, `keymap`, `nook`, `toast`, `toolbar`, `media`. Cards are tagged `composition`.
+- **Compositions** are opt-in subpaths, `@3sln/ui/<name>`: `pick`, `palette`, `search`, `keymap`, `nook`, `toast`, `toolbar`, `media`, `fields`, `settings`. Cards are tagged `composition`.
 
 Core never imports a driver or a composition. `install(document)` sets up core only. Every driver and composition has its own `install(ui, options)`, which returns a **driver**: its API, its stylesheets in `css`, and `dispose()`. Importing one has no side effects and adds nothing to `ui`; an app that never imports `@3sln/ui/nook` ships none of its code. Whatever a driver builds on is an option: take the driver you need, never look it up on `ui`.
 
@@ -44,6 +44,8 @@ import * as context from '@3sln/ui/context';
 import * as keys from '@3sln/ui/keys';
 import * as commands from '@3sln/ui/commands';
 import * as toast from '@3sln/ui/toast';
+import * as fields from '@3sln/ui/fields';
+import * as settings from '@3sln/ui/settings';
 import * as nook from '@3sln/ui/nook';
 
 const ui = install(document);
@@ -51,7 +53,8 @@ const ctx = context.install(ui);
 const kb  = keys.install(ui);
 const cmd = commands.install(ui, {keys: kb, context: ctx});
 const toaster = toast.install(ui);
-const n = nook.install(ui, {commands: cmd, toast: toaster});
+const prefs = settings.install(ui, {fields: fields.install(ui), commands: cmd});
+const n = nook.install(ui, {commands: cmd, settings: prefs, toast: toaster});
 
 toaster.show('Saved');
 view.shadowRoot.adoptedStyleSheets = [ui.css.base, n.css.frame];   // sheets for your own shadow roots
@@ -65,7 +68,9 @@ view.shadowRoot.adoptedStyleSheets = [ui.css.base, n.css.frame];   // sheets for
   | `commands` | `{keys, context}` |
   | `palette`, `search`, `toolbar`, `media` | `{commands}` |
   | `keymap` | `{keys}` |
-  | `nook` | `{commands, toast, keymap, palette, search}` |
+  | `fields` | none |
+  | `settings` | `{fields, commands, stores, link, keymap}` |
+  | `nook` | `{commands, settings, toast, keymap, palette, search}` |
 
 - There is one driver per subpath per `ui`: calling `install(ui)` again returns the same driver (a development build warns if the options differ). Elements such as `<x3ui-command>` and `<x3ui-nook-frame>` use the driver installed for their own document.
 - `ui.dispose()` does not dispose drivers. Call each driver's `dispose()` when you tear the app down.

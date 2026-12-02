@@ -99,11 +99,13 @@ function createSearch(ui, cmds) {
 
   // The command registry as a document source of its own (never in the registry: nothing to orphan).
   const reindexCommands = () => { cmdSource.ix = null; };
+  // a source may own commands (settings that are commands too): they show in that source's section only
+  const owned = name => sources().some(s => s.owns?.(name));
   const cmdSource = {
     id: 'commands', label: tr => tr('Commands'), order: 1000, minQuery: 0, engine: lexical(),
     documents: () => cmds.asSource().documents(),
-    toRow: d => { const s = cmds.get(d.id); return s?.enabled ? commandRow(s) : null; },
-    suggest: () => cmds.list().filter(s => s.listed && s.label && s.enabled).sort((a, b) => b.priority - a.priority).slice(0, 6).map(commandRow),
+    toRow: d => { const s = cmds.get(d.id); return s?.enabled && !owned(s.name) ? commandRow(s) : null; },
+    suggest: () => cmds.list().filter(s => s.listed && s.label && s.enabled && !owned(s.name)).sort((a, b) => b.priority - a.priority).slice(0, 6).map(commandRow),
   };
   cmds?.addEventListener('registry', reindexCommands);
   // The top hit comes only from available commands, and is decided in the same turn as the first paint.
@@ -112,7 +114,7 @@ function createSearch(ui, cmds) {
     search(text) {
       let best;
       for (const d of cmds.asSource().documents()) {
-        const s = cmds.get(d.id), r = s?.enabled && score(text, prepare(d, {title: 1}), {title: 1});
+        const s = cmds.get(d.id), r = s?.enabled && !owned(s.name) && score(text, prepare(d, {title: 1}), {title: 1});
         if (r && r.score >= 1.1 && (!best || r.score > best.r.score)) best = {s, r};
       }
       return best ? [{...commandRow(best.s), matches: best.r.matches}] : [];
@@ -135,11 +137,14 @@ function createSearch(ui, cmds) {
     provide(source) {
       if (DEV && (!source?.id || !(source.search || source.documents))) throw new TypeError('search.provide: {id, label} and search() or documents()');
       const s = {...source}, list = stacks.get(s.id) ?? stacks.set(s.id, []).get(s.id);
+      const tick = () => t.dispatchEvent(new Event('state'));
+      s.events?.addEventListener('change', tick);
       list.push(s);
       changed();
       return () => {
         const i = list.indexOf(s);
         if (i < 0) return;
+        s.events?.removeEventListener('change', tick);
         list.splice(i, 1);
         if (!list.length) stacks.delete(s.id);
         changed();
@@ -156,7 +161,7 @@ function createSearch(ui, cmds) {
      * `>` narrows to commands; the top hit is a command; each source is its own section. `commands: true`
      * needs the search installed with the commands driver.
      */
-    pick({sources: ids, commands: want, onPick, live, ...rest} = {}) {
+    pick({sources: ids, commands: want, onPick, live, onPaint, ...rest} = {}) {
       const withCommands = !!want && !!cmds;
       const p = picker(ui).create({
         label: tr => tr('Search'), context: cmds?.context, ...rest,
@@ -165,17 +170,20 @@ function createSearch(ui, cmds) {
           const all = sources().filter(s => !ids || ids.includes(s.id)).map(s => (withCommands ? deduped(s) : toPick(s)));
           return withCommands ? [toPick(top), ...all, toPick(cmdSource)] : all;
         },
-        live: row => (row.cmd ? (cmds.get(row.id) && commandRow(cmds.get(row.id))) : live?.(row)),
+        live: row => (row.cmd ? (cmds.get(row.id) && commandRow(cmds.get(row.id))) : stacks.get(row.from)?.at(-1)?.live?.(row) ?? live?.(row)),
+        onPaint: p => { for (const s of sources()) s.paint?.(p); onPaint?.(p); },
         async onAccept(row, meta) {
           if (row.cmd) return runCommand(ui, cmds, row.id, {source: 'search'});
-          const s = stacks.get(meta.source)?.at(-1), doc = (await s?.ix?.p)?.get(String(row.id)) ?? row;
+          const s = stacks.get(meta.source)?.at(-1);
+          if (s?.accept) return s.accept(row, meta); // the source answers itself: 'close' | 'stay' | {ask}
+          const doc = (await s?.ix?.p)?.get(String(row.id)) ?? row;
           onPick?.(row, {source: meta.source, doc});
           await s?.open?.(doc, row);
           if (row.href) ui.win.location.assign(row.href);
           return 'close';
         },
       });
-      p.track(t, {state: 'none', registry: 'change'}); // a source added or removed re-runs the search; ticks never do
+      p.track(t, {state: 'state', registry: 'change'}); // a source added or removed re-runs the search; a source's `events` tick repaints
       if (withCommands) p.track(cmds);
       const {dispose} = p;
       picks.add(p);

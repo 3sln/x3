@@ -28,13 +28,13 @@ There are no theme options: a theme is your own stylesheet ([Theming](./?c=%2Fth
 
 ## App id and saved state
 
-`app` becomes `ui.app`. Everything @3sln/ui saves for your app is keyed by it: nook frame preferences (the frame's `app` attribute overrides it, for a page that hosts two apps), the keymap driver's `load()` (its argument overrides it) and quick pick recents. Give each app its own id. Apps on the same origin with the same id share saved state.
+`app` becomes `ui.app`. Everything @3sln/ui saves for your app is keyed by it: local [settings](./?c=%2Fsettings.md) (nook's preferences among them), the keymap driver's `load()` (its argument overrides it) and quick pick recents. Give each app its own id. Apps on the same origin with the same id share saved state.
 
 Saved state lives in `localStorage` under `x3ui:v1:app:<app>:<what>`. Every key belongs to one app:
 
 | `<what>` | Holds |
 |---|---|
-| `nook` | nook preferences: on or off, side, button, swipe sensitivity, vibration, hold hints, the first-run hint |
+| `settings:<id>` | one local setting, as JSON (nook's preferences are `settings:nook.*`) |
 | `keys` | shortcut remaps |
 | `pick:<key>` | quick pick recents |
 | `scheme` | `light` or `dark`, written by your app and read by `ssr.prepaint(app)` |

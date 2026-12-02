@@ -97,7 +97,9 @@ The demo below is a flashcard app with the nook docked in its status bar. Click 
 
 ### Nook options
 
-Guide; Keyboard shortcuts (when nook has the [keymap](./?c=%2Fkeymap.md) driver and there is a keyboard-class pointer); Side; Button (auto, docked, floating); Swipe sensitivity and Vibration (touch); Hints while holding a key (keyboard); Turn the nook off; Reset nook for this app.
+Guide; Keyboard shortcuts (when nook has the [keymap](./?c=%2Fkeymap.md) driver and there is a keyboard-class pointer); Quick items; Side; Button (auto, docked, floating); Swipe sensitivity and Vibration (touch); Hints while holding a key (keyboard); Turn the nook off; Reset nook for this app.
+
+**Quick items** lets the person choose which commands fill the quick slots and in what order: move up, move down, remove, add any listed command with an icon, or go back to **Automatic** (the app's `quick` order). The same editor appears in the app's settings screen.
 
 ## Adding the nook to an app
 
@@ -112,6 +114,8 @@ import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import * as km from '@3sln/ui/keymap';
 import * as appSearch from '@3sln/ui/search';
+import * as fields from '@3sln/ui/fields';
+import * as settings from '@3sln/ui/settings';
 import {cell, derive} from '@3sln/ui/cell';
 
 const ui = install(document);
@@ -120,7 +124,8 @@ const ctx = context.install(ui);
 const kb = keys.install(ui);
 const cmd = commands.install(ui, {keys: kb, context: ctx});
 const search = appSearch.install(ui, {commands: cmd});
-const n = nook.install(ui, {commands: cmd, toast: toast.install(ui), keymap: km.install(ui, {keys: kb}), search});
+const prefs = settings.install(ui, {fields: fields.install(ui), commands: cmd});
+const n = nook.install(ui, {commands: cmd, settings: prefs, toast: toast.install(ui), keymap: km.install(ui, {keys: kb}), search});
 cmd.register([
   {name: 'go.library', label: 'Library', icon: 'book', group: 'Go to', quick: 20, run: showLibrary},
   {name: 'player.toggle', label: derive([playing], p => (p ? 'Pause' : 'Play')), icon: derive([playing], p => (p ? 'pause' : 'play')), quick: 90, run: toggle},
@@ -137,11 +142,12 @@ cmd.register([
 x3ui-nook-frame:state(floating) .tabbar { display: none }
 ```
 
-`nook.install(ui, options)` defines `<x3ui-nook-frame>` and `<x3ui-nook-dock>` and returns the nook driver. Each option is another driver. `commands` is required: the nook shows and runs its commands, and uses its keys and context drivers (`cmd.keys`, `cmd.context`) for shortcuts and contexts. The rest are optional:
+`nook.install(ui, options)` defines `<x3ui-nook-frame>` and `<x3ui-nook-dock>` and returns the nook driver. Each option is another driver. `commands` and `settings` are required: the nook shows and runs the commands (using `cmd.keys` and `cmd.context` for shortcuts and contexts), and keeps its own options as settings. The rest are optional:
 
 | Option | What nook does with it | Without it |
 |---|---|---|
 | `commands` | Everything the nook shows and runs | Required |
+| `settings` | Nook's options, stored per app; install it with the same `commands` so `nook.enabled` and `nook.sensitivity` are commands | Required |
 | `toast` | Messages beside the nook: why a slot is unavailable, Undo after a range committed from the strip | No message |
 | `keymap` | The hold strip, sequence hints beside the nook, the shortcuts editor, the user's saved remaps | Nook's keys still work; no hints or editor |
 | `search` | Find opens it | Find opens the palette, else the menu's field |
@@ -155,9 +161,9 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 
 | Attribute | Meaning |
 |---|---|
-| `app` | The id preferences are stored under. Default: the id given to [`install(document, {app})`](./?c=%2Finstall.md), else `app` |
-| `default` | `on` turns the nook on for people who haven't chosen. Default off |
-| `hand` | The default side, `right` (default) or `left`, until the person picks one |
+| `app` | The id the nook loads saved shortcuts for. Default: the id given to [`install(document, {app})`](./?c=%2Finstall.md), else `app` |
+| `default` | `on` turns the nook on for people who haven't chosen (the default of `nook.enabled`). Default off |
+| `hand` | The default side, `right` (default) or `left`, until the person picks one (the default of `nook.hand`) |
 
 **States** for the app's CSS: `:state(on)` or `:state(off)`, and while on, `:state(docked)` or `:state(floating)`. Hide chrome with selectors, not by re-rendering: `x3ui-nook-frame:state(floating) .toolbar .extra { display: none }`.
 
@@ -168,7 +174,7 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | `x3ui-nook-change` | `{mode, suspended, prefs}` | the mode, suspension or any preference changes |
 | `x3ui-nook-open` | `{view}` | a surface opens: `menu`, `options`, `find`, `palette`, `keys`, `guide`, or `quick` when the hold row shows |
 
-**Commands it registers.** `nook.enabled` is a toggle that stays reachable under app dialogs, so a Settings switch is just `<button data-command="nook.enabled">`, and the palette lists it too. `nook.menu` and `nook.options` are unavailable, with a reason, while the nook is off or suspended.
+**Commands it registers.** `nook.enabled` is a toggle setting that stays reachable under app dialogs, so a Settings switch is just `<button data-command="nook.enabled">`, and the palette lists it too. `nook.menu` and `nook.options` are unavailable, with a reason, while the nook is off or suspended.
 
 A frame only docks into `<x3ui-nook-dock>` elements inside its own subtree (shadow roots included). Frames in one document still share one command registry, and the most recently connected frame is the driver's `frame` and owns the nook keys. Put each frame in its own iframe if they must be fully separate.
 
@@ -247,21 +253,22 @@ On a touch device the frame loads its touch layer. To get the touch gestures on 
 n.frame.use((await import('@3sln/ui/nook/touch')).default);
 ```
 
-### Preferences and storage
+### Preferences
 
-Preferences belong to one app. They live in `localStorage` under `x3ui:v1:app:<app>:nook` ([install](./?c=%2Finstall.md)), separate from the app's own storage, and sync across tabs:
+Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so they appear in the app's settings screen and search, follow other tabs, and are stored where the settings driver stores local settings (per app):
 
-| Field | Holds |
+| Setting | Holds |
 |---|---|
-| `enabled` | on or off; the frame's `default` until the person chooses |
-| `hand` | `left` or `right`; the frame's `hand` until the person chooses |
-| `handle` | `auto`, `docked` or `floating` |
-| `sensitivity` | swipe sensitivity: `gentle`, `normal` (default) or `quick` |
-| `haptics` | vibration on touch (default on) |
-| `holdHints` | hints while holding a key; the app's keymap setting until the person chooses |
-| `hinted` | the first-run hint was shown |
+| `nook.enabled` | on or off; the frame's `default` until the person chooses |
+| `nook.hand` | `left` or `right`; the frame's `hand` until the person chooses |
+| `nook.handle` | `auto`, `docked` or `floating` |
+| `nook.quick` | the person's quick items in order, or `null` for the app's order |
+| `nook.sensitivity` | swipe sensitivity: `gentle`, `normal` (default) or `quick`; touch only |
+| `nook.haptics` | vibration on touch (default on); touch only |
+| `nook.holdHints` | hints while holding a key; with the keymap driver and a keyboard |
+| `nook.hinted` | the first-run hint was shown (not listed) |
 
-`n.frame.setPref(patch)` writes; `n.frame.reset()` forgets every preference for this app.
+`n.frame.setPref(patch)` sets several (`{hand: 'left'}`); `n.frame.reset()` puts every nook setting back to its default. A touch layer attached on a device without a touch screen adds the two touch settings.
 
 ## Accessibility
 
@@ -285,7 +292,8 @@ Preferences belong to one app. They live in `localStorage` under `x3ui:v1:app:<a
 |---|---|
 | `frame` | the connected `<x3ui-nook-frame>` that owns the nook keys, or null |
 | `scope(name, commands, {layer, takeover})` | a nook scope (see Dialogs and scopes); returns a disposer |
-| `drivers` | the drivers it was installed with: `{toast, keymap, palette, search}` |
+| `drivers` | the drivers it was installed with: `{commands, settings, toast, keymap, palette, search}` |
+| `settingDefs` | nook's setting definitions by preference name |
 | `css.frame` | the frame's stylesheet (the frame adopts it itself) |
 | `dispose()` | stops every frame; frames connected later stay inert until the nook is installed again |
 
@@ -302,10 +310,11 @@ Preferences belong to one app. They live in `localStorage` under `x3ui:v1:app:<a
 | `root` | the shadow root the nook's overlay lives in |
 | `quick()` | the current quick slots |
 | `runQuick(i, {source, signal})` | pick quick slot `i`; returns `{ok, why}` |
-| `open(view, {at})` | open `menu`, `options`, `find`, `palette`, `keys` or `guide`. `find` opens the search driver, else the palette driver, else the menu's field |
+| `open(view, {at})` | open `menu`, `options`, `quick-items`, `find`, `palette`, `keys` or `guide`. `find` opens the search driver, else the palette driver, else the menu's field |
 | `close()`, `toggle(view)` | close, or toggle a view |
-| `setPref(patch)` | change this app's `{enabled, hand, handle, sensitivity, haptics, holdHints, hinted}` |
-| `reset()` | forget this app's preferences |
+| `setPref(patch)` | set nook settings by name: `{enabled, hand, handle, quick, sensitivity, haptics, holdHints, hinted}` |
+| `reset()` | every nook setting back to its default |
+| `settings` | the settings driver |
 | `scope(…)` | same as the driver's `scope` |
 | `drivers` | the driver's `drivers` |
 | `say(message, options)` | show a toast through the toast driver (nothing without one) |
@@ -315,7 +324,7 @@ Preferences belong to one app. They live in `localStorage` under `x3ui:v1:app:<a
 
 ### Module exports
 
-From `@3sln/ui/nook`: `install`, `readPrefs`, `writePrefs`, `resetPrefs`, `appKey`, and the DOM-free model `quickSlots`, `menuGroups`, `capFor`, `isQuick`. `@3sln/ui/nook/touch` exports the touch layer factory.
+From `@3sln/ui/nook`: `install`, `DEFAULTS` (each preference's default), and the DOM-free model `quickSlots`, `menuGroups`, `capFor`, `isQuick`. `@3sln/ui/nook/touch` exports the touch layer factory.
 
 ### Anchors
 

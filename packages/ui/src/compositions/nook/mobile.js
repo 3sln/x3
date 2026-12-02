@@ -15,7 +15,6 @@
 // "Slide up" is measured perpendicular to the swipe's own line (fixed when it locks), so a thumb's rising
 // arc never counts (review M1). Everything renders into `nook.root`, in a manual popover (top layer).
 
-import {derive} from '../../cell/index.js';
 
 /** Thresholds in CSS px / ms (concept §4.2). Exported for tests; tune on devices (D018). */
 export const TH = {slop: 10, angle: 35, originR: 26, slotW: 56, minSlotW: 44, above: 92, lift: 60, liftFine: 150,
@@ -87,6 +86,9 @@ export default function attach(nook) {
   const ui = uiOf(nook), win = ui.win, doc = ui.doc, T = s => nook.t(s);
   let layer = null, opts = null;
   const offs = [];
+  // swipe sensitivity and vibration are settings; a touch layer attached on a device without a touch screen adds them
+  const S = nook.settings, add = ['sensitivity', 'haptics'].filter(k => S && !S.field(`nook.${k}`)).map(k => nook.settingDefs[k]);
+  if (add.length) offs.push(S.define(add));
 
   const sheet = sheets.get(doc) ?? (() => { const s = new win.CSSStyleSheet(); s.replaceSync(CSS); sheets.set(doc, s); return s; })();
   const el = (tag, cls, parent) => { const e = doc.createElement(tag); if (cls) e.className = cls; parent?.append(e); return e; };
@@ -109,14 +111,6 @@ export default function attach(nook) {
   const invoke = (s, v, sig) => (live(sig) ? nook.commands.invoke(s.name, v, {source: 'strip'}) : null);
   const fmt = (s, v) => { try { return s.format ? String(s.format(v)) : String(v); } catch { return String(v); } };
 
-  // Nook's own swipe-sensitivity setting (listed in the menu's Nook group).
-  // Same shape as P3.3's nook.* surface commands: group Nook, inLayer, unavailable while the nook is off or suspended.
-  const C = s => ui.i18n.cell(nook, t => t(s), 'x3ui.nook');
-  const off = derive([nook.state, C('Nook is off'), C('Not while a dialog is open')], (s, no, modal) => (s.mode === 'off' ? no : !s.handle ? modal : false));
-  offs.push(nook.commands.register({name: 'nook.sensitivity', kind: 'choice', group: C('Nook'), label: C('Swipe sensitivity'), inLayer: true, disabled: off,
-    description: C('How far a swipe travels before it counts'),
-    options: derive([C('Gentle'), C('Normal'), C('Quick')], (gentle, normal, quick) => [{value: 'gentle', label: gentle}, {value: 'normal', label: normal}, {value: 'quick', label: quick}]),
-    value: derive([nook.state], s => s.prefs.sensitivity), run: v => nook.setPref({sensitivity: v})}));
 
   // The on-screen keyboard is up (the visual viewport lost more than a keyboard's worth at page scale 1):
   // the floating handle steps aside until it goes, so it never sits on the field being typed in.

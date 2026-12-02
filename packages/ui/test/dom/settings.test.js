@@ -1,0 +1,289 @@
+// Fields and settings in the browser: the built-in controls (accessible, cell-driven, released on abort), custom
+// types, overrides and the resolver; the <x3ui-settings> screen (narrow push, wide panes, filter, save states,
+// links, the shortcuts entry); settings as a search source (change in place, the link action). Chromium, Firefox.
+import {expect} from 'chai';
+import {install} from '../../src/core/install.js';
+import * as fieldsDrv from '../../src/compositions/fields/index.js';
+import * as settingsDrv from '../../src/compositions/settings/index.js';
+import {install as installSearch} from '../../src/compositions/search/index.js';
+import {spine} from './spine.js';
+import {cell} from '../../src/cell/index.js';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
+const ui = install(document);
+const sp = spine(ui), fl = sp.fields, prefs = sp.settings;
+const offs = [], els = [];
+afterEach(() => {
+  offs.splice(0).forEach(f => f());
+  els.splice(0).forEach(e => e.remove());
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
+});
+const SIZES = [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}];
+const counted = initial => { // a cell that counts its listeners
+  const c = cell(initial), n = {v: 0};
+  return Object.assign(Object.create(c), {n, onDirty(fn) { n.v++; const off = c.onDirty(fn); return () => { n.v--; off(); }; }, getValue: () => c.getValue(), setValue: v => c.setValue(v)});
+};
+const put = el => { document.body.append(el); els.push(el); return el; };
+const define = list => { offs.push(prefs.define(list)); };
+
+describe('fields: built-in controls', () => {
+  it('toggle: a labelled switch that follows its cell, writes through set, and lets go on abort', () => {
+    const v = counted(false), seen = [], ac = new AbortController();
+    const b = put(fl.control({id: 'a', type: 'toggle', label: 'Wi-Fi', description: 'Join networks'}, {cell: v, set: x => { seen.push(x); v.setValue(x); }, surface: 'row', signal: ac.signal}));
+    expect(b.getAttribute('role')).to.equal('switch');
+    expect(b.getAttribute('aria-label')).to.equal('Wi-Fi');
+    expect(b.getAttribute('aria-description')).to.equal('Join networks');
+    expect(b.getAttribute('aria-checked')).to.equal('false');
+    b.click();
+    expect(seen).to.deep.equal([true]);
+    expect(b.getAttribute('aria-checked')).to.equal('true');
+    expect(v.n.v).to.equal(1);
+    ac.abort();
+    expect(v.n.v).to.equal(0, 'released');
+  });
+
+  it('choice: a select over options (a cell); range: a slider whose readout uses the field\'s format; number marks a bad value', () => {
+    const opts = cell(SIZES), size = cell('m'), set = [];
+    const sel = put(fl.control({id: 's', type: 'choice', label: 'Size', options: opts}, {cell: size, set: x => set.push(x), surface: 'row'}));
+    expect([...sel.options].map(o => o.textContent)).to.deep.equal(['Small', 'Medium', 'Large']);
+    expect(sel.options[sel.selectedIndex].textContent).to.equal('Medium');
+    opts.setValue([...SIZES, {value: 'xl', label: 'Huge'}]);
+    expect(sel.options.length).to.equal(4, 'options follow their cell');
+    sel.selectedIndex = 3;
+    sel.dispatchEvent(new Event('change'));
+    expect(set).to.deep.equal(['xl'], 'the option\'s own value, not its text');
+    const speed = cell(1.5), out = [];
+    const r = put(fl.control({id: 'r', type: 'range', label: 'Speed', min: 0.5, max: 3, step: 0.25, format: v => `${v}×`}, {cell: speed, set: x => out.push(x), surface: 'row'}));
+    const input = r.querySelector('input');
+    expect(input.getAttribute('aria-valuetext')).to.equal('1.5×');
+    expect(r.querySelector('output').textContent).to.equal('1.5×');
+    input.value = '2';
+    input.dispatchEvent(new Event('change'));
+    expect(out).to.deep.equal([2]);
+    const n = put(fl.control({id: 'n', type: 'number', label: 'Port', min: 1, max: 9}, {cell: cell(3), set: x => out.push(x), surface: 'row'}));
+    n.value = '12';
+    n.dispatchEvent(new Event('change'));
+    expect(n.getAttribute('aria-invalid')).to.equal('true');
+    expect(out).to.deep.equal([2], 'an out-of-range number is not written');
+  });
+
+  it('custom types, overrides, a field\'s own control, tags and resolver rules', () => {
+    const made = [];
+    offs.push(fl.type('duration', {
+      validate: v => (Number.isInteger(v) && v >= 0 ? null : 'not whole seconds'),
+      format: v => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`,
+      parse: t => { const [m, s] = t.split(':').map(Number); return m * 60 + s; },
+      controls: {panel: f => { made.push(f.id); return document.createElement('div'); }},
+    }));
+    const d = {id: 'nap', type: 'duration', label: 'Nap'};
+    expect(fl.presentation(d, {surface: 'row'})).to.equal('panel', 'no inline control: falls back to panel');
+    expect(fl.presentation(d, {surface: 'search'})).to.equal(null, 'no step and none to fall back to');
+    fl.control(d, {cell: cell(90), set() {}, surface: 'row'});
+    expect(made).to.deep.equal(['nap']);
+    expect(fl.format(d, 90)).to.equal('1:30');
+    expect(fl.parse(d, '2:05')).to.equal(125);
+    expect(fl.validate(d, 1.5)).to.equal('not whole seconds');
+    expect(() => fl.check({id: 'x', type: 'duration', default: -1})).to.throw(/not whole seconds/);
+
+    offs.push(fl.override('toggle', 'inline', () => Object.assign(document.createElement('span'), {className: 'mine'})));
+    expect(fl.control({id: 't', type: 'toggle', label: 'T'}, {cell: cell(true), set() {}, surface: 'row'}).className).to.equal('mine');
+    const own = fl.control({id: 't', type: 'toggle', label: 'T', control: () => document.createElement('i')}, {cell: cell(true), set() {}, surface: 'row'});
+    expect(own.tagName).to.equal('I', 'a field\'s own control wins over the override');
+    const tagged = fl.control({id: 't', type: 'toggle', label: 'T', control: 'x-switch'}, {cell: cell(true), set() {}, surface: 'row'});
+    expect(tagged.localName).to.equal('x-switch');
+    expect(tagged.field.id).to.equal('t');
+    expect(tagged.presentation).to.equal('inline');
+
+    offs.push(fl.resolve(({type, surface}) => (type === 'choice' && surface === 'row' ? 'panel' : undefined)));
+    expect(fl.presentation({id: 'c', type: 'choice', options: SIZES}, {surface: 'row'})).to.equal('panel');
+    expect(fl.presentation({id: 't', type: 'toggle'}, {surface: 'row'})).to.equal('inline', 'other fields keep the default rule');
+    const step = fl.control({id: 'c', type: 'choice', label: 'Size', options: SIZES}, {cell: cell('m'), set() {}, presentation: 'step'});
+    expect(step.title).to.equal('Size');
+    expect(step.sources[0].run('').map(r => r.title)).to.deep.equal(['Small', 'Medium', 'Large']);
+  });
+});
+
+describe('<x3ui-settings>', () => {
+  const reading = () => define([
+    {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', keywords: ['font']},
+    {id: 'reader.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.settings', args: {id: 'reader.justify'}}},
+    {id: 'look.accent', label: 'Accent', group: 'Appearance', type: 'color', default: '#3366cc', link: '/settings#accent'},
+  ]);
+  const view = async (width, attrs = '') => {
+    const host = put(document.createElement('div'));
+    host.style.inlineSize = `${width}px`;
+    host.innerHTML = `<x3ui-settings ${attrs}></x3ui-settings>`;
+    const el = host.firstChild;
+    await el.ready;
+    return {el, $: s => el.shadowRoot.querySelector(s), $$: s => [...el.shadowRoot.querySelectorAll(s)]};
+  };
+  const shown = x => x.checkVisibility();
+
+  it('narrow: the grouped list, then a group pushed with Back; focus moves to its heading and back to the group', async () => {
+    reading();
+    const v = await view(320);
+    const groups = v.$$('.grp[data-g]').map(b => b.querySelector('.lab').textContent);
+    expect(groups.slice(-2)).to.deep.equal(['Reading', 'Appearance']);
+    expect(shown(v.$('.pane'))).to.equal(false);
+    v.$$('.grp').find(b => b.dataset.g === 'Reading').click();
+    expect(shown(v.$('.pane'))).to.equal(true);
+    expect(shown(v.$('nav'))).to.equal(false);
+    expect(v.el.shadowRoot.activeElement).to.equal(v.$('h2'));
+    expect(v.$('h2').textContent).to.equal('Reading');
+    expect(v.$$('.row .lab').map(l => l.textContent)).to.deep.equal(['Text size', 'Justify text']);
+    v.$('.back').click();
+    expect(shown(v.$('nav'))).to.equal(true);
+    expect(v.el.shadowRoot.activeElement?.dataset.g).to.equal('Reading');
+  });
+
+  it('wide: two panes, the open group beside the list; controls change the setting; the filter finds across groups', async () => {
+    reading();
+    const v = await view(900, 'group="Reading"');
+    expect(shown(v.$('nav')) && shown(v.$('.pane'))).to.equal(true);
+    expect(shown(v.$('.back'))).to.equal(false);
+    const sel = v.$('.row[data-id="reader.size"] select');
+    sel.selectedIndex = 2;
+    sel.dispatchEvent(new Event('change'));
+    expect(prefs.cell('reader.size').getValue()).to.equal('l');
+    expect(localStorage.getItem('x3ui:v1:app:app:settings:reader.size')).to.equal('"l"');
+    await prefs.set('reader.justify', true);
+    expect(v.$('.row[data-id="reader.justify"] [role=switch]').getAttribute('aria-checked')).to.equal('true', 'a control follows its cell');
+    const f = v.$('.filter');
+    f.value = 'font';
+    f.dispatchEvent(new Event('input'));
+    expect(v.$$('.row .lab').map(l => l.textContent)).to.deep.equal(['Text size'], 'keywords count');
+    f.value = 'zzz';
+    f.dispatchEvent(new Event('input'));
+    expect(v.$('.empty').textContent).to.contain('zzz');
+  });
+
+  it('links back to where the app keeps a setting: an href, or a command with args', async () => {
+    reading();
+    const ran = [];
+    offs.push(sp.commands.register({name: 'app.settings', label: 'Settings', listed: false, run: a => ran.push(a)}));
+    const v = await view(900, 'group="Reading"');
+    expect(v.$('.row[data-id="reader.size"] .go')).to.equal(null, 'no link configured: no affordance');
+    const go = v.$('.row[data-id="reader.justify"] .go');
+    expect(go.getAttribute('aria-label')).to.equal('Open in settings: Justify text');
+    go.click();
+    await sleep(0);
+    expect(ran).to.deep.equal([{id: 'reader.justify'}]);
+    v.el.group = 'Appearance';
+    expect(v.$('.row[data-id="look.accent"] a.go').getAttribute('href')).to.equal('/settings#accent');
+  });
+
+  it('save states from an async store: pending and error on the row (icon and words) and the group\'s worst state', async () => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    els.push(f);
+    await new Promise(r => { if (f.contentDocument.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
+    const u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    let fail = null, resolve = null;
+    const val = cell(undefined), synced = {cell: () => val, set: (id, v) => new Promise((ok, no) => { resolve = () => { val.setValue(v); ok(); }; fail = no; })};
+    const ed = {edited: 0, edit() { this.edited++; }};
+    const p = settingsDrv.install(u, {fields, stores: {synced}, keymap: ed});
+    p.define({id: 'sync.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', persist: 'synced'});
+    p.define({id: 'dev.dense', label: 'Compact', group: 'Reading', type: 'toggle', default: false});
+    f.contentDocument.body.innerHTML = '<x3ui-settings group="Reading" style="display:block;inline-size:900px"></x3ui-settings>';
+    const el = f.contentDocument.querySelector('x3ui-settings');
+    await el.ready;
+    const $ = s => el.shadowRoot.querySelector(s);
+    expect($('.row[data-id="sync.size"] .where').textContent).to.equal('All your devices');
+    expect($('.row[data-id="dev.dense"] .where').textContent).to.equal('This device');
+    const sel = $('.row[data-id="sync.size"] select');
+    sel.selectedIndex = 0;
+    sel.dispatchEvent(new Event('change'));
+    await sleep(0);
+    const hint = $('.row[data-id="sync.size"] .hint');
+    expect(hint.dataset.state).to.equal('pending');
+    expect(hint.textContent).to.equal('Saving…');
+    expect($('.grp[data-g="Reading"]').getAttribute('aria-description')).to.equal('Saving…');
+    fail(new Error('offline'));
+    await until(() => hint.dataset.state === 'error');
+    expect(hint.textContent).to.equal('Not saved: offline');
+    expect(hint.querySelector('x3ui-icon').getAttribute('key')).to.equal('error');
+    expect($('.grp[data-g="Reading"] .mark').dataset.state).to.equal('error', 'the group shows its worst state');
+    expect(p.cell('sync.size').getValue()).to.equal('m', 'reverted');
+    sel.selectedIndex = 2;
+    sel.dispatchEvent(new Event('change'));
+    resolve();
+    await until(() => hint.dataset.state === 'ready');
+    expect(p.cell('sync.size').getValue()).to.equal('l');
+    const keys = [...el.shadowRoot.querySelectorAll('.grp')].find(b => b.textContent.includes('Keyboard shortcuts'));
+    keys.click();
+    expect(ed.edited).to.equal(1, 'the shortcuts entry opens the keymap editor');
+    p.dispose();
+  });
+});
+
+describe('settings in search', () => {
+  const search = installSearch(ui, {commands: sp.commands});
+  const rowsOf = p => [...p.list.querySelectorAll('.row')];
+  const type = (p, text) => { p.input.value = text; p.input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true})); };
+  const key = (p, k, init = {}) => p.input.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true, ...init}));
+  const mk = () => { const p = search.pick({commands: true, presentation: 'dialog'}); offs.push(() => p.dispose()); p.open(); return p; };
+
+  it('finds a setting by keyword, changes it in the same field, and shows it once (not again as a command)', async () => {
+    define([
+      {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', keywords: ['font']},
+      {id: 'reader.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false},
+    ]);
+    offs.push(search.provide(prefs.source()));
+    expect(sp.commands.has('reader.size')).to.equal(true, 'a choice setting is a command too');
+    const p = mk();
+    type(p, 'font');
+    await until(() => rowsOf(p).length);
+    const rows = rowsOf(p);
+    expect(rows.map(r => r.querySelector('.t').textContent)).to.deep.equal(['Text size']);
+    expect(rows[0].querySelector('.end').textContent).to.contain('Medium');
+    key(p, 'Enter');
+    await until(() => !p.list.textContent.includes('Text size') || rowsOf(p).some(r => r.textContent.includes('Large')));
+    expect(rowsOf(p).map(r => r.querySelector('.t').textContent)).to.deep.equal(['Small', 'Medium', 'Large'], 'asked in the same field');
+    key(p, 'ArrowDown'); key(p, 'ArrowDown');
+    key(p, 'Enter');
+    await until(() => prefs.cell('reader.size').getValue() === 'l');
+    expect(prefs.cell('reader.size').getValue()).to.equal('l');
+    p.open();
+    type(p, 'justify');
+    await until(() => rowsOf(p).length);
+    expect(rowsOf(p).length).to.equal(1, 'the toggle shows once, in Settings');
+    key(p, 'Enter');
+    await until(() => prefs.cell('reader.justify').getValue() === true);
+    expect(p.isOpen).to.equal(true, 'a toggle stays open');
+    await until(() => rowsOf(p)[0]?.getAttribute('aria-checked') === 'true');
+    expect(rowsOf(p)[0].getAttribute('aria-checked')).to.equal('true', 'and repaints in place');
+  });
+
+  it('a linked setting has a secondary action: the trailing button and Mod+Enter open it where the app keeps it', async () => {
+    const ran = [];
+    offs.push(sp.commands.register({name: 'app.settings', label: 'Open settings', listed: false, run: a => ran.push(a)}));
+    define([
+      {id: 'reader.night', label: 'Night mode', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.settings', args: {id: 'reader.night'}}},
+      {id: 'reader.font', label: 'Night font', group: 'Reading', type: 'text', default: 'Serif', command: false},
+    ]);
+    offs.push(search.provide(prefs.source()));
+    const p = mk();
+    type(p, 'night');
+    await until(() => rowsOf(p).length === 2);
+    const [night, font] = rowsOf(p);
+    expect(night.querySelector('.x3set-go')).to.not.equal(null);
+    expect(font.querySelector('.x3set-go')).to.equal(null, 'no link: no affordance');
+    expect(p.input.getAttribute('aria-description')).to.contain('opens the highlighted setting');
+    key(p, 'Enter', {ctrlKey: true});
+    await sleep(0);
+    expect(ran).to.deep.equal([{id: 'reader.night'}]);
+    expect(prefs.cell('reader.night').getValue()).to.equal(false, 'the link did not change the value');
+    expect(p.isOpen).to.equal(false);
+    p.open();
+    type(p, 'night font');
+    await until(() => rowsOf(p).length === 1);
+    key(p, 'Enter');
+    await until(() => rowsOf(p).length === 0 || p.list.textContent.includes('Night font ·'));
+    type(p, 'Sans');
+    await until(() => rowsOf(p).some(r => r.textContent.includes('Sans')));
+    key(p, 'Enter');
+    await until(() => prefs.cell('reader.font').getValue() === 'Sans');
+    expect(prefs.cell('reader.font').getValue()).to.equal('Sans', 'a text setting is typed in the same field');
+  });
+});

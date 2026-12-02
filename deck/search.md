@@ -44,8 +44,21 @@ search.provide({id: 'chapters', label: 'Chapters',
 ```
 
 - `provide()` returns a disposer. Providing the same `id` again **stacks**: the newest is used, and disposing it restores the one beneath.
+- [Settings](./?c=%2Fsettings.md) provide a source of their own: `search.provide(prefs.source())`. Its rows change a setting in place.
 - Pick source options also work: `minQuery` (default 1), `debounce`, `timeout`, `slowAfter`, `limit`.
 - A document source is indexed on its first query, and again after `search.refresh(id)`. If indexing fails, the next query retries it.
+
+### Sources that answer in place
+
+A source can handle its rows itself instead of `open`:
+
+| Option | Meaning |
+|---|---|
+| `accept(row, meta)` | picking a row returns `'close'`, `'stay'` (repaint in place) or `{ask: step}` (ask in the same field, a [pick](./?c=%2Fpick.md) step) |
+| `live(row)` | fields to merge into a row (give rows `from: <source id>`) each time it repaints |
+| `events` | an EventTarget whose `change` repaints the open search |
+| `owns(name)` | true for a command this source shows: it is left out of the Commands section and the top hit |
+| `paint(pick)` | called after each paint, to add row decorations |
 
 ## When a source fails
 

@@ -56,6 +56,8 @@ off();                                   // or off.update({label: 'New'}) to cha
 
 `register([def, def, …])` registers several and returns one function that removes them all (it has no `update()`).
 
+[Settings](./?c=%2Fsettings.md) installed with the commands driver register their toggles, choices and ranges as commands named by the setting's id, so preferences get palette rows, shortcuts and quick slots without a registration of your own.
+
 ### Cells
 
 `label`, `description`, `icon`, `group`, `value`, `disabled`, `unavailable`, `current`, `options`, `min`, `max`, `href` and `whenLabel` each take a constant or a [cell](./?c=%2Fcell.md): any object with `onDirty`, `getValue` and optionally `hasValue` (`@3sln/ui/cell`, dodo's cells and ngin queries all fit). A function is refused. The registry listens to a command's cells while it is registered, repaints every bound button, toolbar entry, palette row and nook strip when one fires (once per microtask), and stops listening when the command is removed or updated.
