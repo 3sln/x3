@@ -32,6 +32,7 @@ export function claim(e, {owner = e.currentTarget || e.target, underlay = false,
   if (prior) return prior.owner === owner ? prior : null;
   try { owner.setPointerCapture?.(e.pointerId); } catch { return null; } // pointer already gone
   const c = {pointerId: e.pointerId, owner, release};
+  const win = owner.ownerDocument?.defaultView || window; // the owner may live in an iframe
   if (underlay) {
     const u = ensureUnderlay();
     if (!u.matches(':popover-open')) u.showPopover();
@@ -45,8 +46,8 @@ export function claim(e, {owner = e.currentTarget || e.target, underlay = false,
     arm(); // the click may follow this event immediately; release itself waits a task
     setTimeout(release);
   };
-  addEventListener('pointerup', end, true);
-  addEventListener('pointercancel', end, true);
+  win.addEventListener('pointerup', end, true);
+  win.addEventListener('pointercancel', end, true);
   // Capture lost mid-gesture: with the underlay on, the claim lives until the pointer lifts.
   owner.addEventListener('lostpointercapture', () => { if (!underlay) release(); }, {once: true});
 
@@ -54,15 +55,21 @@ export function claim(e, {owner = e.currentTarget || e.target, underlay = false,
   function arm() {
     if (armed || !suppressClick) return;
     armed = true;
-    const kill = ev => { ev.preventDefault(); ev.stopImmediatePropagation(); };
-    addEventListener('click', kill, {capture: true, once: true});
-    setTimeout(() => removeEventListener('click', kill, {capture: true}), 350);
+    // Only the click that trails this gesture: a new pointerdown means the click belongs to someone else.
+    const kill = ev => { ev.preventDefault(); ev.stopImmediatePropagation(); off(); };
+    const off = () => {
+      win.removeEventListener('click', kill, true);
+      win.removeEventListener('pointerdown', off, true);
+    };
+    win.addEventListener('click', kill, true);
+    win.addEventListener('pointerdown', off, true);
+    setTimeout(off, 350);
   }
   function release() {
     if (claims.get(c.pointerId) !== c) return;
     claims.delete(c.pointerId);
-    removeEventListener('pointerup', end, true);
-    removeEventListener('pointercancel', end, true);
+    win.removeEventListener('pointerup', end, true);
+    win.removeEventListener('pointercancel', end, true);
     if (!claims.size && underlayEl?.matches(':popover-open')) underlayEl.hidePopover();
     arm();
     events.dispatchEvent(new CustomEvent('release', {detail: c}));

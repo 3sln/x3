@@ -521,6 +521,13 @@ concept-phase test repros over as real tests.
   **Applies D017 (no new decision):** `gesture` is exported from the core index as a
   named export; `claim` stays internal. **Why:** review C13. **Alternatives:**
   expose `claim` (leak-prone).
+  - Follow-up: the trailing-click guard no longer eats any click within 350 ms
+    of release. It disarms on the next `pointerdown` (so a fast tap on an
+    options popover or a toast's Undo after a swipe is delivered) and on the
+    first click it kills. Pointerup/pointercancel and the guard now attach to
+    the owner's window (`owner.ownerDocument.defaultView`), so owners inside
+    iframes get released and suppressed correctly. Found by the nook mobile
+    builder. Regression tests added in `test/dom/gesture.test.js`.
 
 - [x] **P1.10 — Contexts.**
   *Brief*: `ui.context.define/track/set`, focus (focusin + composedPath),

@@ -42,7 +42,7 @@ off();       // stop listening (also aborts) and restore touch-action
 
 - **First claim wins.** A pointer has at most one owner; a later claim on it is refused and the loser's `onMove` never runs.
 - **Auto-release.** A claim always ends when its pointer goes up or is cancelled, wherever that happens. Components never release by hand, so a forgotten release cannot leak. Claiming itself is internal; `drag()` is the API.
-- **Click suppression.** The click that trails a claimed drag is swallowed (for 350 ms at most); a plain tap is not, and reports `onTap`.
+- **Click suppression.** The click that trails a claimed drag is swallowed (for 350 ms at most, and only until the next pointerdown, so a quick tap on something else is delivered); a plain tap is not, and reports `onTap`. The guard listens on the owner element's own window, so owners inside iframes work.
 - **`touch-action`.** `drag()` sets it for you: `axis: 'x'` gives `pan-y` (the page can still scroll vertically until you claim), `'y'` gives `pan-x`, `'both'` gives `none`. The previous value is restored by the disposer.
 - **Multi-touch.** Each finger is its own pointer; a second finger on a control that already owns the first is ignored, and a control never reacts to a finger that started elsewhere.
 - **Underlay (opt-in).** `underlay: true` shows a transparent top-layer element for the length of the claim that swallows other pointers, wheel and hover. Measurements showed pointer capture plus Rule A alone stop every leak in Chromium and Firefox, so it is off by default; use it for owners that re-parent or hide themselves mid-gesture. WebKit is not yet measured.

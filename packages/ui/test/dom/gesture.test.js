@@ -264,6 +264,44 @@ describe('click suppression', () => {
     expect(clicks, 'a later click is not eaten').to.equal(1);
   });
 
+  it('a tap on another element right after a swipe is delivered', async () => {
+    const a = box(root, 'a', 10, 10), b = box(root, 'b', 300, 10);
+    let aClicks = 0, bClicks = 0;
+    a.addEventListener('click', () => aClicks++);
+    b.addEventListener('click', () => bClicks++);
+    track(gesture.drag(a, {}));
+    await input('down', {x: 50, y: 50});
+    await input('move', {x: 90, y: 50});
+    await input('up', {x: 90, y: 50});
+    await sleep(60); // the swipe's own click (if any) has been and gone
+    await input('down', {x: 350, y: 50});
+    await input('up', {x: 350, y: 50});
+    await sleep(60);
+    expect(bClicks, 'the follow-up tap is not eaten').to.equal(1);
+    expect(aClicks).to.equal(0);
+  });
+
+  it('an owner inside an iframe has its trailing click suppressed', async () => {
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:absolute;left:0;top:0;width:300px;height:200px;border:0';
+    frame.srcdoc = '<body style="margin:0"></body>';
+    root.append(frame);
+    await new Promise(r => frame.addEventListener('load', r, {once: true}));
+    const fd = frame.contentDocument;
+    const a = fd.createElement('div');
+    a.style.cssText = 'position:absolute;left:10px;top:10px;width:100px;height:100px;background:#ccc';
+    fd.body.append(a);
+    let clicks = 0;
+    a.addEventListener('click', () => clicks++);
+    track(gesture.drag(a, {}));
+    await input('down', {x: 50, y: 50});
+    await input('move', {x: 90, y: 50});
+    await input('up', {x: 90, y: 50});
+    await sleep(100);
+    expect(clicks).to.equal(0);
+    expect(gesture.active, 'released although pointerup fired in the frame').to.have.length(0);
+  });
+
   it('a plain tap is not suppressed and reports onTap', async () => {
     const a = box(root, 'a', 10, 10);
     let clicks = 0, taps = 0;
