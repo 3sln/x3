@@ -7,6 +7,9 @@
   "license": "MIT",
   "author": "Ray Stubbs",
   "sideEffects": ["./src/core/overlays.js", "./src/icons/material/index.js", "./src/icons/lucide/all.js"],
+  "imports": {
+    "#dev": {"development": "./src/internal/dev.js", "default": "./src/internal/dev-off.js"}
+  },
   "exports": {
     ".": {
       "development": "./src/core/index.js",
@@ -68,8 +71,9 @@
   "files": ["src", "LICENSES"],
   "scripts": {
     "test": "bun run test:node && bun run test:bun && bun run test:dom",
-    "test:node": "node --test test/node/*.test.mjs",
-    "test:bun": "bun test test/node/",
+    "test:node": "node --conditions=development --test test/node/*.test.mjs",
+    "test:node:default": "node --test test/node/*.test.mjs",
+    "test:bun": "bun test --conditions=development test/node/",
     "test:dom": "web-test-runner",
     "size": "size-limit",
     "lint": "node scripts/lint-imports.mjs && node scripts/bake-tokens.mjs --check && node scripts/bake-icons.mjs --check",

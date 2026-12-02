@@ -182,6 +182,33 @@ describe('ui.place', () => {
       expect(p.matches(':popover-open')).to.equal(false);
     });
 
+    it('a position:fixed anchor is not clipped by an overflow:hidden ancestor it escapes', async () => {
+      const wrap = box('position:absolute;left:0;top:0;width:100px;height:40px;overflow:hidden');
+      const a = anchorAt(300, 200, 80, 30, wrap); // fixed: outside the wrapper's box, still visible
+      expect(place.anchorVisible(window, a), 'fixed escapes overflow').to.equal(true);
+      const p = pop({w: 100, h: 60});
+      cleanups.push(place.track(p, a));
+      await frames();
+      expect(p.matches(':popover-open'), 'stays open').to.equal(true);
+    });
+
+    it('a transformed ancestor is the fixed anchor\'s containing block, so it clips again', () => {
+      const wrap = box('position:absolute;left:0;top:0;width:100px;height:40px;overflow:hidden;transform:translateX(0)');
+      const a = anchorAt(300, 200, 80, 30, wrap);
+      expect(place.anchorVisible(window, a)).to.equal(false);
+    });
+
+    it('an absolute anchor escapes overflow below its positioned ancestor, not above it', () => {
+      const clip = box('position:absolute;left:0;top:0;width:100px;height:40px;overflow:hidden'); // not its containing block
+      const cb = box('position:fixed;left:200px;top:200px;width:200px;height:200px', document.body);
+      clip.append(cb); // clip > cb(fixed) > a(absolute inside cb)
+      const a = box('position:absolute;left:20px;top:20px;width:40px;height:20px', cb);
+      expect(place.anchorVisible(window, a)).to.equal(true);
+      const inner = box('position:relative;width:20px;height:20px;overflow:hidden', cb);
+      const a2 = box('position:absolute;left:50px;top:0;width:40px;height:20px', inner);
+      expect(place.anchorVisible(window, a2), 'its containing block clips it').to.equal(false);
+    });
+
     it('also tracks scrolling inside a shadow root', async () => {
       const host = box('position:fixed;left:50px;top:50px;width:300px;height:200px;');
       const root = host.attachShadow({mode: 'open'});

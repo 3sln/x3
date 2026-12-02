@@ -40,7 +40,9 @@ function inputPlugin() {
 // Real browsers for DOM modules (D043). WebKit is unavailable locally.
 export default {
   files: ['test/dom/**/*.test.js'],
-  nodeResolve: {exportConditions: ['development']},
+  rootDir: '../..', // the shadow-root/RTL pass imports the deck demos (deck/demos/)
+  // X3_BUILD=default runs the suite against the default (production) build: dev-only checks are folded away.
+  nodeResolve: {exportConditions: process.env.X3_BUILD === 'default' ? [] : ['development']},
   browsers: [playwrightLauncher({product: 'chromium'}), playwrightLauncher({product: 'firefox'})],
   plugins: [inputPlugin()],
   // Real mouse/keyboard input reaches only one page at a time in Firefox, so test

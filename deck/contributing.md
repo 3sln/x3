@@ -44,6 +44,12 @@ export default driver => {
 
 The `id` must be unique across the deck, and the tag must be closed (not self-closing). Expose the interesting knobs as `driver.property`: placement, presentation, density, seeds.
 
+## Development and default builds
+
+Core keeps programmer-error checks (argument validation, console warnings) behind `import {DEV} from '#dev'`, a package subpath import that resolves to `src/internal/dev.js` under the `development` condition and to `dev-off.js` (a constant `false`) otherwise, so a bundler folds the checks away. Tests run the `development` build (`web-test-runner` and `node`/`bun --conditions=development`). To run the suite against the default build: `X3_BUILD=default bun run test:dom` and `bun run test:node:default`; the tests that assert the dev-only checks fail there by design. Anything an app needs at run time (errors from a failed load, `keys.validate`) must not sit behind `DEV`.
+
+Every demo is also mounted inside an open shadow root and under `dir=rtl` by `test/dom/shadow-rtl.test.js`; a new demo goes into its list.
+
 ## Card style
 
 Front matter with `title`, `summary` and `tags` (use `core` for baseline cards, `composition` for composites). Concise, paraphrased, with rules first and a sentence of rationale; do and don't examples and snippets. No prototype internals or review history. Link other cards as `[text](./?c=%2Fname.md)`. Deck resolves that to its in-app card link. On GitHub it opens the `deck/` directory listing (the query is ignored), which is the best one form can do for both; plain `name.md` links would open the raw file inside deck.
