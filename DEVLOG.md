@@ -2288,7 +2288,8 @@ core patches.
   - Gates: probe files (7 uncloneable/plain cases) fail promptly in Chromium and Firefox with the net, hang without it;
     nook-mobile alone with 200 ms injected input delay passes in Firefox. Full DOM runs (`bun run test:dom`, serial):
     4 traced baseline runs before the fix all clean (no repro unloaded), then 4 consecutive clean runs with the fix
-    (Chromium 813/813, Firefox 807 + 6 skipped, 134-138 s). Commit: see branch.
+    (Chromium 813/813, Firefox 807 + 6 skipped, 134-138 s); after merging main (P5.10), 2 more consecutive clean runs
+    (30 files: Chromium 831/831, Firefox 825 + 6 skipped). `bun run lint` ok. Commit: see branch.
 
 ## Phase 6 — App migrations
 
