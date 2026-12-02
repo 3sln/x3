@@ -2021,6 +2021,8 @@ Not ours to fix here; file or note, never edit the sibling repo.
 
 ## Future work
 
+- Nook desktop gaps (P3.3): hold-Alt shows nothing inside a modal that has a nook scope (keymap's hold controller never arms under a modal; Alt+digit works) — needs a keymap change; menu quick row is Tab-only (add arrows); D8 (dedupe registered go items against search results) not implemented; no options switch for hold hints.
+
 - Toast a11y gaps (P2.1): restore focus after a toast action is clicked (it falls to body) and add a keyboard shortcut to reach the toast region (e.g. F6/landmark or a command).
 
 - Decided in the concept but not built (found by P1.15; listed in deck/open-decisions.md): `ui.color()` + `theme` change event for canvas code, `ui.prompt`/`ui.choose`, logical placement sides, `dir`/`lang` from a shadow host for context menu and `ui.confirm`. Build when a composition or app needs them.
