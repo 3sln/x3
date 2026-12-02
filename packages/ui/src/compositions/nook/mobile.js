@@ -326,9 +326,8 @@ export default function attach(nook) {
             at(g.pill, clamp(g.x, 80, win.innerWidth - 80), Math.max(48, g.y - 60));
           }
         },
-        // a claimed release is never a click (core's guard listens on its own window; this one works in frames too)
-        onEnd() { swallow = now(); end(false); },
-        onCancel() { swallow = now(); end(true); },
+        onEnd() { end(false); }, // core's claim swallows this release's click
+        onCancel() { end(true); },
         onTap() {
           const g = G;
           end(true); // not a swipe: the frame's click opens the menu, unless this was a hold

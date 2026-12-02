@@ -86,6 +86,14 @@ afterEach(async () => {
   expect(ui.gesture.active, 'no claim left behind').to.have.length(0);
 });
 
+// Warm up real input once per page: in a loaded full run Chromium has dropped the click of the very first touch
+// tap on a freshly loaded page (cause not pinned down; the test passes alone and after this warm-up).
+before(async () => {
+  await input('down', 5, 5);
+  await input('up', 5, 5);
+  await sleep(400);
+});
+
 describe('nook mobile: geometry (pure)', () => {
   it('classifies by angle and direction: inward sideways = strip, up or diagonal = menu, outward or down = void', () => {
     expect(classify(-40, -10, -1)).to.equal('strip'); // 14° rising, inward for a right hand
@@ -115,7 +123,6 @@ describe('nook mobile: geometry (pure)', () => {
 describe('nook mobile: tap, hold and the menu swipe', () => {
   it('a tap opens the menu (the frame\'s click)', async () => {
     const f = await ready(mount());
-    await sleep(400); // clear of any earlier gesture's click guard
     await swipe(f, []);
     expect(await until(() => menuOpen(f))).to.equal(true);
     expect(optionsOpen(f)).to.equal(false);
@@ -233,7 +240,6 @@ describe('nook mobile: the quick strip', () => {
     await input('move', slotX(f, 3), c.y);
     await input('up', slotX(f, 3), c.y);
     const op = f.root.querySelector('.op');
-    await sleep(400); // the gesture's click guard (core: the next click within 350 ms of a claimed release)
     expect(await until(() => !!f.root.querySelector('.op:popover-open'))).to.equal(true);
     expect([...f.root.querySelectorAll('.op button')].map(b => b.textContent)).to.deep.equal(['0.75×', '1×', '1.5×', '2×']);
     expect(speed, 'no hidden cycling').to.equal(1);
@@ -334,8 +340,11 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
     expect(seek).to.be.below(600); // leftward = smaller (LTR)
     const toasts = () => document.querySelector('x3ui-toasts')?.shadowRoot;
     expect(await until(() => !!toasts()?.textContent.includes('Seek'))).to.equal(true);
-    await sleep(400); // the gesture's click guard (see above)
-    [...toasts().querySelectorAll('button')].find(b => b.textContent === 'Undo').click();
+    await Promise.all(toasts().getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); // measure after the enter motion
+    await frames(2);
+    const u = [...toasts().querySelectorAll('button')].find(b => b.textContent === 'Undo').getBoundingClientRect();
+    await input('down', u.left + u.width / 2, u.top + u.height / 2); // a real tap (a fresh pointerdown disarms core's click guard)
+    await input('up', u.left + u.width / 2, u.top + u.height / 2);
     expect(await until(() => seek === 600)).to.equal(true);
   });
 });

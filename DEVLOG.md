@@ -1337,11 +1337,10 @@ core patches.
     a swipe is the same element through a composition sequence; synthetic composition events, the wtr plugin has no IME
     command), M8 (no "lift" wording), M9 (no quick items: sideways opens the menu on release). M4 (menu quick row mirrored
     to the strip) is menu.js's: **not fixed** (see below).
-  - Gates (local, all run): `bun run test`: Node 217, Bun 217, DOM Chromium 664/664; Firefox 631 + 6 skipped with 1
-    failure in `context.test.js` (IntersectionObserver visibility, a 120 s browser timeout under load: it and nook-mobile
-    pass on a rerun, 36/36). An earlier full run had one Chromium flake in the tap test (hardened with a 400 ms settle; 3
-    clean reruns since). `bun run lint` ok, `bun run build` ok, `bun run size`: nook: touch
-    (lazy) 5.41 KB of 6 (new), nook 6.13 of 10, menu 2.56 of 3, options 1.54 of 2, core 34.32 of 35, all unchanged. WebKit
+  - Gates (local, all run, after merging P3.3 and the core click-guard fix): `bun run test` green: Node 217, Bun 217, DOM
+    Chromium 724/724, Firefox 718 + 6 skipped (earlier runs under load showed one-off flakes in context/dialog and a Firefox
+    120 s timeout; the first touch tap on a fresh page once lost its click in Chromium, so the file warms up input once). `bun run lint` ok, `bun run build` ok, `bun run size`: nook: touch
+    (lazy) 5.47 KB of 6 (new), desktop 4.08 of 4.5, nook 6.13 of 10, menu 2.56 of 3, options 1.54 of 2, core 34.32 of 35, all unchanged. WebKit
     unavailable; no real phone: thresholds are the concept's, untuned (D018).
   - **Decision (D-pending):** swipe sensitivity is a `nook.sensitivity` choice command the touch layer registers (Nook group of
     the menu), stored as `sensitivity` in `nook:v1:shared` by mobile.js itself (`writePrefs` keeps unknown fields). **Why:**
@@ -1359,11 +1358,10 @@ core patches.
   - **Decision (D-pending):** `@3sln/ui/nook/touch` export, so an app (or the demo) can attach the gestures on a device
     without a coarse pointer (`ui.nook.use(touch)`). Touch budget 6 KB (5.41: the engine plus its own sheet; loaded only on
     coarse-pointer devices). **Alternatives:** a frame attribute (frame.js is shared).
-  - Found upstream / for later: core `gesture` arms its click guard on its own module window and kills the *next* click
-    anywhere within 350 ms of a claimed release, even when no click followed the swipe (touch swipes never click): a quick
-    tap on the tap-options or an Undo toast right after a swipe is eaten (tests wait 400 ms). It also listens on the
-    module's window only, so in an iframe the click after a mouse drag is not swallowed (mobile.js swallows it on the
-    handle itself). Suggest: drop the guard on the next pointerdown, and use `owner.ownerDocument.defaultView`. Removing an
+  - Found upstream / for later: core `gesture`'s click guard ate the next click anywhere within 350 ms of a claimed
+    release and listened on its own window only: reported, fixed on main (c3c0de3); after merging it the tests' 400 ms
+    settles and mobile.js's own post-swipe click swallowing are gone (a synthetic `.click()` right after a swipe is still
+    eaten until the next pointerdown, so the Undo test taps for real). Removing an
     iframe does not disconnect its elements, so a frame inside one keeps its i18n watcher and throws later (the demo
     removes its app before the iframe). M4: menu.js's quick row reads 1..N left to right; on the right hand the strip
     puts 1 nearest the thumb (rightmost), so the row should be `row-reverse` there (P3.4). Not done: a haptics switch,
