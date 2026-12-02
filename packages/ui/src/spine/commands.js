@@ -59,7 +59,7 @@ export function createCommands({context = null, keys = null, layers = null, i18n
   const env = () => ({context, t: i18n?.for?.((doc ?? globalThis.document)?.documentElement, 'x3ui.commands') ?? null});
   const live = name => stacks.get(name)?.at(-1);
 
-  /** Availability = layer rule + disabled + context `when`. `forKeys` skips `when` (ui.keys ranks it). */
+  /** Availability = layer rule + disabled + context `when`. `forKeys` skips `when` (the keys driver ranks it). */
   function availability(rec, {forKeys = false} = {}) {
     const d = rec.def, e = env();
     let top = host?.topModal ?? null;
@@ -107,7 +107,7 @@ export function createCommands({context = null, keys = null, layers = null, i18n
     };
   }
 
-  /** (Re)bind default keys for whichever registration is live; remaps in ui.keys survive because the id is the name. */
+  /** (Re)bind default keys for whichever registration is live; remaps in the keys driver survive because the id is the name. */
   function activate(name) {
     for (const r of stacks.get(name) ?? []) { r.keyOff?.(); r.keyOff = null; }
     const rec = live(name);
