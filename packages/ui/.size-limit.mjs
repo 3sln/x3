@@ -30,7 +30,7 @@ export default [
   entry('icons: lucide pin index (semantic glyphs)', 'src/icons/lucide/catalogue.js', 3),
   entry('icons: lucide pin index (all 2,490)', 'src/icons/lucide/catalogue-all.js', 30),
   entry('icons: material shard (media)', 'src/icons/material/media.js', 4),
-  entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7),
+  entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.2), // 7.02 under D075 measurement
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
   entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 6),
