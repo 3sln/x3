@@ -1183,6 +1183,17 @@ requirement).
 (Recorded in the P1.8 item block.)
 - [ ] **Signed off** (@raystubbs)
 
+### D070 — DOM test files run one at a time per browser
+**Decision**: web-test-runner `concurrency: 1`. (Coordinator)
+**Why**: Firefox delivers real mouse/keyboard input to only one page when files
+run in parallel pages, which caused the recurring keys/gesture/sheet-drag
+flakes. Serial: 3/3 clean full runs (Chromium 248, Firefox 243) at 34–44 s
+versus ~10 s parallel with frequent Firefox failures.
+**Alternatives**: per-test retries and repeated clicks (masks the cause); a
+separate serial group for real-input files only (more config, revisit if the
+suite gets slow).
+- [ ] **Signed off** (@raystubbs)
+
 ---
 
 ## Findings

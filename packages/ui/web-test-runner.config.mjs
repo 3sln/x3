@@ -43,5 +43,8 @@ export default {
   nodeResolve: {exportConditions: ['development']},
   browsers: [playwrightLauncher({product: 'chromium'}), playwrightLauncher({product: 'firefox'})],
   plugins: [inputPlugin()],
+  // Real mouse/keyboard input reaches only one page at a time in Firefox, so test
+  // files run one at a time per browser (D070).
+  concurrency: 1,
   testFramework: {config: {timeout: '5000'}},
 };
