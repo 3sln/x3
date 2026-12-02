@@ -1840,7 +1840,7 @@ core patches.
     outer → inner A → inner B; context: focus moving between two tracked elements of one root; keys: a focus move inside
     one root ends a pending sequence; shadow-rtl: commands demo, click the note then hover Bold → tooltip with the
     formatted shortcut (all four modes; it failed in both shadow modes before).
-  - **Decision (D-pending):** delegate into each shadow root an event has come through, learnt from `composedPath()`,
+  - **Decision (D142):** delegate into each shadow root an event has come through, learnt from `composedPath()`,
     instead of observing the DOM for shadow roots. **Why:** no document-wide MutationObserver (maintainer rule); a root
     the user is inside has already produced an event that reached the document or an outer root (entering pointerover,
     focusin, pointerdown, keydown), so learning is lazy and complete for user-driven moves; ~0.16 KB gz.
@@ -2626,6 +2626,11 @@ page flow; accent overuse broke "one accent per screen".
 ### D141 — P5.4: state hints use icon shape + tone + words in the accessible name, and containers show …
 **Decision**: state hints use icon shape + tone + words in the accessible name, and containers show their worst state so a collapsed header still hints. **Alternatives:** colour-only tints (fails grayscale check).
 (Recorded in the P5.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D142 — P5.5: delegate into each shadow root an event has come through, learnt from `composedPath()` …
+**Decision**: delegate into each shadow root an event has come through, learnt from `composedPath()`, instead of observing the DOM for shadow roots. **Why:** no document-wide MutationObserver (maintainer rule); a root the user is inside has already produced an event that reached the document or an outer root (entering pointerover, focusin, pointerdown, keydown), so learning is lazy and complete for user-driven moves; ~0.16 KB gz. **Alternatives:** a MutationObserver/attachShadow patch to find roots (rejected rule / global patch); listening on `pointermove` everywhere (works, costs a composedPath per move); asking apps to call a helper per root (the maintainer rejected `ui.adopt(root)`-style per-root calls).
+(Recorded in the P5.5 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
