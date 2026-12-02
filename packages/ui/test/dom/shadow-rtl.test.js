@@ -21,6 +21,7 @@ import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
 import placeBasic from '../../../../deck/demos/place-basic.js';
 import pick from '../../../../deck/demos/pick.js';
+import search from '../../../../deck/demos/search.js';
 import popover from '../../../../deck/demos/popover.js';
 import themePlayground from '../../../../deck/demos/theme-playground.js';
 import tokens from '../../../../deck/demos/tokens.js';
@@ -29,7 +30,7 @@ import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
 const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, media, menu, motion, 'place-basic': placeBasic,
-  pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar};
+  pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });

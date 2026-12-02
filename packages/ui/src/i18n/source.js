@@ -34,6 +34,8 @@ export const source = {
   mediaEndOfChapter: media('End of chapter'),
   mediaNext: media('Next chapter'),
   mediaPrev: media('Previous chapter'),
+  searchTop: tr('Top hit'),
+  searchCommands: tr('Commands'),
   mediaNow: media('Now playing'),
   mediaPosition: media('{current} of {total}'),
   mediaBack: media('Back {#} seconds', {count: 2}).singular('Back {#} second'),

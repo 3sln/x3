@@ -2,6 +2,7 @@
   "x3ui": {
     "Cancel": null,
     "Close": null,
+    "Commands": null,
     "Dismiss": null,
     "Menu": null,
     "More": null,
@@ -10,6 +11,7 @@
     "Notifications": null,
     "OK": null,
     "Search": null,
+    "Top hit": null,
     "Undo": null,
     "{#} items": {
       "one": null,

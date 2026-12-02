@@ -8,6 +8,8 @@ export default {
     Undo: 'Deshacer',
     Notifications: 'Notificaciones',
     Search: 'Buscar',
+    'Top hit': 'Mejor resultado',
+    Commands: 'Comandos',
     'No results': 'Sin resultados',
     More: 'Más',
     'More actions': 'Más acciones',
