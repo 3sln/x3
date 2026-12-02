@@ -1,10 +1,10 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 
 // A menu button with a submenu, and a context menu on a list (right-click, long-press on touch,
 // Shift+F10 or the context-menu key) built from an item list at open time.
 export default driver => {
   driver.panel('Menus', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     container.innerHTML = `
       <div style="display:grid;gap:12px;font:13px system-ui">
         <div><button class="x3-secondary" id="b" popovertarget="m">Actions</button>
@@ -19,7 +19,7 @@ export default driver => {
           <li data-id="2" style="padding:10px 12px;border-block-start:1px solid #8884">Reading list</li>
           <li data-id="3" style="padding:10px 12px;border-block-start:1px solid #8884">Trip plan</li></ul>
         <p>Right-click a row, long-press it on touch, or focus a row and press Shift+F10.</p>
-        <output id="out" style="font:12px ui-monospace,monospace">nothing picked</output></div>`;
+        <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output></div>`;
     const out = container.querySelector('#out');
     const menu = container.querySelector('#m');
     menu.addEventListener('x3ui-select', e => { out.textContent = `picked ${e.detail.value}`; });

@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 import '@3sln/ui/search';
 import {lexical, hybrid, semantic} from '@3sln/ui/search/engines';
 
@@ -8,7 +8,7 @@ import {lexical, hybrid, semantic} from '@3sln/ui/search/engines';
 // finish. The inline field is <x3ui-search>; the button opens the dialog (also Mod+K); ">" lists commands.
 export default driver => {
   driver.panel('Search', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     container.innerHTML = `
       <div style="display:grid;gap:12px;font:13px system-ui">
         <x3ui-search commands placeholder="Search books, servers and commands" keys="Mod+Alt+K" style="max-inline-size:36rem"></x3ui-search>
@@ -16,7 +16,7 @@ export default driver => {
           <button class="x3-secondary" id="open">Open the dialog</button>
           <label><input type="checkbox" id="broken"> The embedding model fails to load</label></div>
         <p style="margin:0;max-inline-size:36rem">Try <code>coffee</code> (found by meaning when the model loads), <code>fz</code> (fuzzy), <code>cafe</code> (accents), <code>archive</code> (hangs), <code>&gt;</code> (commands). Tab leaves the field.</p>
-        <output id="out" style="font:12px ui-monospace,monospace">nothing picked</output></div>`;
+        <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output></div>`;
     const out = container.querySelector('#out');
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     let broken = false;

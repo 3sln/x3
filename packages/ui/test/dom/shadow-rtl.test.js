@@ -284,7 +284,7 @@ for (const mode of MODES) {
       // flex-end: the confirm button sits at the end, i.e. the right in ltr and the left in rtl
       if (mode.rtl) expect(yr.left).to.be.below(nr.left); else expect(yr.left).to.be.above(nr.left);
       yes.click();
-      expect(await until(() => /confirm: true/.test(m.$('#out').textContent))).to.equal(true);
+      expect(await until(() => /Note deleted/.test(m.$('#out').textContent))).to.equal(true);
       expect(errors).to.deep.equal([]);
     });
 
@@ -381,7 +381,7 @@ for (const mode of MODES) {
       await go('move', off.left + b + s1.left + s1.width / 2, y0 - 30);
       await go('up', off.left + b + s1.left + s1.width / 2, y0 - 30);
       expect(await until(() => d.querySelector('#out').textContent === 'Back 15 s')).to.equal(true);
-      expect(d.querySelector('#hits').textContent, 'the seek bar never saw it').to.equal('Seek bar: no touches yet');
+      expect(d.querySelector('.seek').dataset.touches ?? '0', 'the seek bar never saw it').to.equal('0');
       expect(time()).to.not.equal(before); // only the command moved the position (back 15 s)
       expect(w.document.querySelector('x3ui-popover.menu')).to.equal(null);
       for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);

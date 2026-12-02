@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 import '@3sln/ui/keymap';
 
 // A tiny "app" with chords in three contexts (always, recording, a sequence), the passive
@@ -6,7 +6,7 @@ import '@3sln/ui/keymap';
 // x3ui:v1:app:deck-keymap-demo:keys, so reload the page and they are still there.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     const {keys, context, keymap} = ui;
     container.innerHTML = `
       <style>

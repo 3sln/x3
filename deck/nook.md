@@ -118,6 +118,8 @@ Shortcuts in the keyboard guide are read from the live keymap, so they follow th
 
 On a device with a touch screen the frame loads its touch layer. Every gesture starts on the handle (or the docked cell) and **belongs to it** until the finger lifts ([gesture ownership](./?c=%2Fgesture.md)): nothing under the finger reacts, not even a seek bar the swipe crosses, and the click that follows a swipe is swallowed.
 
+In the phone below, swipe sideways from More for the quick strip and up for everything; tap for the menu, or hold and let go for nook options. Rest on Seek or Speed, then slide up. A mouse drag works the same.
+
 <deck-demo id="x3ui-nook-touch" src="/demos/nook-touch.js"></deck-demo>
 
 | Gesture | Does |

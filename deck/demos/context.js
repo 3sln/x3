@@ -1,9 +1,11 @@
+import {adopt} from './adopt.js';
 import {createContext} from '../../packages/ui/src/core/context.js';
 
 // A table inside a shadow root (focus), a player you can scroll out of view (visibility) and a
 // manual flag, all competing for Space. The most specific live binding wins.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
+    adopt(container);
     const ctx = createContext();
     container.innerHTML = `
       <style>
@@ -21,10 +23,11 @@ export default driver => {
         <label><input type="checkbox" id="revealed"> Answer revealed (manual flag)</label>
         <label><input type="checkbox" id="surface"> Command surface open (freezes focus)</label>
         <div>Live: <span class="chips" id="live"></span></div>
-        <div>Press Space with focus in the table, or click out. Space runs: <output id="win">-</output></div>
+        <div>Press Space with focus in the table, or click out. Space runs: <output id="win">none</output></div>
       </div>`;
     const q = s => container.querySelector(s);
     const root = q('#table-host').attachShadow({mode: 'open'});
+    adopt(root);
     root.innerHTML = '<table style="border-collapse:collapse"><tr><td><input value="cell 1" style="width:90px"></td><td><input value="cell 2" style="width:90px"></td></tr></table>';
     const table = root.querySelector('table');
 
@@ -38,7 +41,7 @@ export default driver => {
       {name: 'Show answer', when: '!card.revealed'},
       {name: 'Play pronunciation', when: 'player.visible'},
     ];
-    const winner = () => bindings.filter(b => ctx.matches(b.when)).sort((a, b) => ctx.compare(a.when, b.when))[0]?.name ?? '-';
+    const winner = () => bindings.filter(b => ctx.matches(b.when)).sort((a, b) => ctx.compare(a.when, b.when))[0]?.name ?? 'none';
     const render = () => {
       q('#live').replaceChildren(...bindings.flatMap(b => ctx.chips(b.when)).map(c => {
         const s = document.createElement('span');

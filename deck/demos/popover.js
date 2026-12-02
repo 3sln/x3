@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 
 // An anchored popover: pick a placement and a presentation, scroll the box until the anchor
 // leaves it (the popover closes), or force the bottom sheet.
@@ -6,7 +6,7 @@ export default driver => {
   const placement$ = driver.property('Placement', {type: 'text', defaultValue: 'bottom-start'});
   const sheet$ = driver.property('Bottom sheet', {type: 'checkbox', defaultValue: false});
   driver.panel('Popover', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     container.innerHTML = `
       <div style="position:relative;height:260px;overflow:auto;border:1px solid #8886;border-radius:8px">
         <div style="height:520px;position:relative;padding:24px">
@@ -20,9 +20,9 @@ export default driver => {
           </x3ui-popover>
         </div>
       </div>
-      <p id="out" style="font:12px ui-monospace,monospace"></p>`;
+      <p id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></p>`;
     const p = container.querySelector('x3ui-popover'), out = container.querySelector('#out');
-    const report = () => { out.textContent = `open ${p.open}; presentation ${p.open ? p.presentation : '-'}; layers ${ui.layers.depth}`; };
+    const report = () => { out.textContent = p.open ? `Open as a ${p.presentation}` : ''; };
     p.addEventListener('x3ui-open', report);
     p.addEventListener('x3ui-close', report);
     p.querySelector('[data-done]').addEventListener('click', () => p.hide());

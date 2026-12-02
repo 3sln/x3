@@ -1,3 +1,4 @@
+import {adopt} from './adopt.js';
 // Theme generator demo: seeds in, live preview and contrast report out.
 // Imports the generator by relative path: the deck does not depend on @3sln/ui yet.
 import {deriveTheme, themeCss, schemesFor} from '../../packages/ui/src/theme/index.js';
@@ -8,11 +9,12 @@ export default driver => {
   const more$ = driver.property('More contrast', {type: 'boolean', defaultValue: false});
 
   driver.panel('Preview', (container, signal) => {
+    adopt(container);
     const style = document.createElement('style');
     const scope = document.createElement('div');
     scope.className = 'theme-demo';
     const report = document.createElement('pre');
-    report.style.cssText = 'font:12px/1.4 ui-monospace,monospace;white-space:pre-wrap;margin:0;';
+    report.style.cssText = 'font-size:13px;color:var(--x3-fg-muted);white-space:pre-wrap;margin:0;';
     container.append(style, scope, report);
 
     const state = {accent: '#c8581f', bg: '', more: false};

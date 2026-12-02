@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 import {choiceStep, rangeStep} from '@3sln/ui/pick';
 
 // The quick-pick shell with five sources: a sync list, a slow one that appends below, a failing one, a hanging one
@@ -6,14 +6,14 @@ import {choiceStep, rangeStep} from '@3sln/ui/pick';
 // range that ask in the same field, and picks that close and are remembered under "Recent".
 export default driver => {
   driver.panel('Quick pick', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     container.innerHTML = `
       <div style="display:grid;gap:12px;font:13px system-ui">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="x3-secondary" id="open">Open the pick</button>
           <button class="x3-secondary" id="sheet">As a bottom sheet</button></div>
         <p style="margin:0;max-inline-size:34rem">Type to filter. The slow source arrives after the rows settle and lands below them; nothing already painted moves. Arrow, then watch.</p>
-        <output id="out" style="font:12px ui-monospace,monospace">nothing picked</output></div>`;
+        <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output></div>`;
     const out = container.querySelector('#out');
     let dark = false, volume = 40, theme = 'auto';
     const sleep = ms => new Promise(r => setTimeout(r, ms));
