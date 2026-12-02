@@ -1890,7 +1890,7 @@ core patches.
   - Demos: `deck/demos/spine.js` (demo-local: the app's startup for the three drivers); every demo that used
     `ui.keys/commands/context` installs them and passes them to compositions. Cards: context/keys/commands are the
     driver docs; overview and install describe core as core-only.
-  - **Decision (D-pending, big):** context, keys and commands are opt-in drivers (`@3sln/ui/context|keys|commands`,
+  - **Decision (D147, big):** context, keys and commands are opt-in drivers (`@3sln/ui/context|keys|commands`,
     `install(ui, options)`), not core services: nothing is mounted on `ui`, every dependency is an explicit, optional
     option (keys `{context}`, commands `{keys, context}`), core keeps only pure key identity and display. **Why:**
     maintainer decision; core drops 34.52 → 25.64 KB and the spine is paid for only by apps that use it.
@@ -1898,18 +1898,18 @@ core patches.
     maintainer); one combined `@3sln/ui/commands` driver that creates keys and context itself (hidden drivers the owner
     did not create, and keys/context are useful alone).
   - [ ] **Signed off** (@raystubbs)
-  - **Decision (D-pending):** downstream compositions take the top-most spine driver they use and read the rest from
+  - **Decision (D143):** downstream compositions take the top-most spine driver they use and read the rest from
     it: palette/search/toolbar/media/nook take `{commands}` and use `commands.keys`/`commands.context` (display,
     `when` chips, freezing); keymap takes `{keys}` and uses `keys.context`. **Why:** a palette whose `keys` or `context`
     differed from its commands' would be a silent bug; one option cannot disagree with itself. **Alternatives:** pass
     `{commands, keys, context}` to each (three options that must match; DEV checks to catch mismatches).
-  - **Decision (D-pending):** palette's combos option is `shortcuts` (was `keys`), so `keys` never means two things
+  - **Decision (D144):** palette's combos option is `shortcuts` (was `keys`), so `keys` never means two things
     across driver options. Media's commands driver is `media.registry` (its `commands(tr)` method keeps its name).
-  - **Decision (D-pending):** core's built-in commands wiring (`builtin.js`: the keys and commands services and
+  - **Decision (D145):** core's built-in commands wiring (`builtin.js`: the keys and commands services and
     `<x3ui-command>`) moves into `commands.install` (the element) and the drivers' own installs; core registers no
     commands and has no keyboard dispatcher. `fillMenu` stays driver-free (an item's `keys` is display text plus
     `aria-keyshortcuts`). **Alternatives:** a `{commands}` option on `fillMenu` (nothing in core needs it).
-  - **Decision (D-pending):** budgets: core 35 → 26.6 KB (25.64, ~0.96 KB headroom); context 2.2 (2.0), keys 4.5
+  - **Decision (D146):** budgets: core 35 → 26.6 KB (25.64, ~0.96 KB headroom); context 2.2 (2.0), keys 4.5
     (4.26), commands 5 (4.74); raised by 0.1 for the explicit driver plumbing: keymap 8.7 (8.63), nook menu 3.1 (3.0),
     media 4.3 (4.25). **Why:** dev-only TypeErrors for a missing driver (~40 B each) are not folded out of composition
     entries; the messages are worth more than the bytes. **Alternatives:** drop the checks (the first call fails with
@@ -2698,6 +2698,31 @@ page flow; accent overuse broke "one accent per screen".
 ### D142 — P5.5: delegate into each shadow root an event has come through, learnt from `composedPath()` …
 **Decision**: delegate into each shadow root an event has come through, learnt from `composedPath()`, instead of observing the DOM for shadow roots. **Why:** no document-wide MutationObserver (maintainer rule); a root the user is inside has already produced an event that reached the document or an outer root (entering pointerover, focusin, pointerdown, keydown), so learning is lazy and complete for user-driven moves; ~0.16 KB gz. **Alternatives:** a MutationObserver/attachShadow patch to find roots (rejected rule / global patch); listening on `pointermove` everywhere (works, costs a composedPath per move); asking apps to call a helper per root (the maintainer rejected `ui.adopt(root)`-style per-root calls).
 (Recorded in the P5.5 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D143 — P5.6: downstream compositions take the top-most spine driver they use and read the rest from …
+**Decision**: downstream compositions take the top-most spine driver they use and read the rest from it: palette/search/toolbar/media/nook take `{commands}` and use `commands.keys`/`commands.context` (display, `when` chips, freezing); keymap takes `{keys}` and uses `keys.context`. **Why:** a palette whose `keys` or `context` differed from its commands' would be a silent bug; one option cannot disagree with itself. **Alternatives:** pass `{commands, keys, context}` to each (three options that must match; DEV checks to catch mismatches).
+(Recorded in the P5.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D144 — P5.6: palette's combos option is `shortcuts` (was `keys`), so `keys` never means two things …
+**Decision**: palette's combos option is `shortcuts` (was `keys`), so `keys` never means two things across driver options. Media's commands driver is `media.registry` (its `commands(tr)` method keeps its name).
+(Recorded in the P5.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D145 — P5.6: core's built-in commands wiring (`builtin.js`: the keys and commands services and …
+**Decision**: core's built-in commands wiring (`builtin.js`: the keys and commands services and `<x3ui-command>`) moves into `commands.install` (the element) and the drivers' own installs; core registers no commands and has no keyboard dispatcher. `fillMenu` stays driver-free (an item's `keys` is display text plus `aria-keyshortcuts`). **Alternatives:** a `{commands}` option on `fillMenu` (nothing in core needs it).
+(Recorded in the P5.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D146 — P5.6: budgets: core 35 → 26.6 KB (25.64, ~0.96 KB headroom); context 2.2 (2.0), keys 4.5 …
+**Decision**: budgets: core 35 → 26.6 KB (25.64, ~0.96 KB headroom); context 2.2 (2.0), keys 4.5 (4.26), commands 5 (4.74); raised by 0.1 for the explicit driver plumbing: keymap 8.7 (8.63), nook menu 3.1 (3.0), media 4.3 (4.25). **Why:** dev-only TypeErrors for a missing driver (~40 B each) are not folded out of composition entries; the messages are worth more than the bytes. **Alternatives:** drop the checks (the first call fails with an unhelpful "undefined is not a function").
+(Recorded in the P5.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D147 — P5.6: context, keys and commands are opt-in drivers
+**Decision**: `@3sln/ui/context`, `@3sln/ui/keys` and `@3sln/ui/commands` each export `install(ui, options)` → driver; nothing on `ui`; dependents take them explicitly as options. Core keeps pure key identity/display, `delegate` and i18n. Core 34.52 → 25.64 KB (budget 26.6). **Why:** maintainer decision (2026-12-02): core is the design system and first-paint primitives; the command spine is an app framework, wired through the app's DI like compositions (D138). **Alternatives:** keep them in core as `ui.keys/commands/context` (replaced).
+(Recorded in the P5.6 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
