@@ -1,0 +1,59 @@
+// @3sln/ui/settings: persistent, schema'd preferences for one app. `settings.install(ui, {fields, commands?,
+// stores?, link?, keymap?})` returns the prefs driver and defines <x3ui-settings>. Values live in stores (the
+// Cell protocol: `{cell(id), set(id, value)}`); the built-in local store keeps them in localStorage under
+// `x3ui:v1:app:<app>:settings:<id>`. With `commands`, toggles, choices and ranges are commands too.
+import {DEV} from '#dev';
+import {single, driverOf, uiOf} from '../../internal/driver.js';
+import {createPrefs} from './prefs.js';
+import {localStore} from './store.js';
+import {settingsSource} from './source.js';
+
+export {localStore} from './store.js';
+export {createPrefs} from './prefs.js';
+
+/** The localStorage key prefix of `app`'s settings. */
+export const prefix = app => `x3ui:v1:app:${app}:settings:`;
+
+/**
+ * The settings driver for `ui`. Options: `fields` (required: the fields driver), `commands` (settings become
+ * commands), `stores: {local?, synced?}` (local defaults to localStorage), `link(def)` (the default link back to
+ * the app's own settings UI), `keymap` (the view links to the shortcuts editor), `app` (default `ui.app`).
+ */
+export function install(ui, options = {}) {
+  return single('settings', ui, options, () => {
+    const {fields, commands = null, stores = {}, link = null, keymap = null, app = ui.app ?? 'app'} = options;
+    if (DEV && !fields?.control) throw new TypeError('@3sln/ui/settings: install(ui, {fields}) needs the fields driver');
+    let storage = null;
+    try { storage = ui.win.localStorage; } catch { /* blocked: values last for the page */ }
+    const local = stores.local ?? localStore({storage, events: ui.win, prefix: prefix(app)});
+    const go = l => (typeof l === 'string' ? ui.win.location.assign(l) : commands?.invoke(l.command, l.args, {source: 'settings'}));
+    const prefs = createPrefs({fields, commands, stores: {local, synced: stores.synced}, link, go});
+    return Object.assign(prefs, {
+      keymap,
+      /** A search source over the listed settings: `search.provide(prefs.source())`. */
+      source: o => settingsSource(ui, prefs, o),
+      css: {},
+    });
+  }, defineView);
+}
+
+// <x3ui-settings [group]>: the screen loads on demand (./view.js) when the first one connects.
+function defineView(win) {
+  if (win.customElements.get('x3ui-settings')) return;
+  win.customElements.define('x3ui-settings', class X3Settings extends win.HTMLElement {
+    static observedAttributes = ['group'];
+    #v = null; #gen = 0;
+    /** The open group's label. Setting it opens that group. */
+    get group() { return this.#v?.group ?? this.getAttribute('group'); }
+    set group(g) { this.#v ? this.#v.open(g) : this.setAttribute('group', g); }
+    /** Resolves once the screen has rendered (it loads on first connect). */
+    get ready() { return this.#ready; }
+    #ready = Promise.resolve();
+    connectedCallback() {
+      const ui = uiOf(this), p = driverOf('settings', this), g = ++this.#gen;
+      if (p) this.#ready = import('./view.js').then(m => { if (g === this.#gen && this.isConnected) this.#v = m.mount(this, ui, p); });
+    }
+    disconnectedCallback() { this.#gen++; this.#v?.dispose(); this.#v = null; }
+    attributeChangedCallback(_, __, v) { if (v != null) this.#v?.open(v); }
+  });
+}

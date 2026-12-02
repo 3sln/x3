@@ -9,7 +9,7 @@ slug: palette
 
 The command palette lists the app's [commands](./?c=%2Fcommands.md) in a [quick pick](./?c=%2Fpick.md): press Mod+K, type, press Enter. Commands appear grouped as the app grouped them, with their icons and shortcuts.
 
-`install(ui, {commands})` returns the palette over a [commands](./?c=%2Fcommands.md) driver, registers the `palette.open` command and defines the `<x3ui-command-palette>` element.
+`install(ui, {commands})` returns the palette over a [commands](./?c=%2Fcommands.md) driver, registers the `palette.open` command and defines the `<x3ui-command-palette>` element. [Settings](./?c=%2Fsettings.md) that are commands appear here too, and change in the same field.
 
 <deck-demo id="x3ui-palette" src="/demos/palette.js"></deck-demo>
 

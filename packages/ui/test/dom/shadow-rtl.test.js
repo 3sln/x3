@@ -31,6 +31,8 @@ import placeBasic from '../../../../deck/demos/place-basic.js';
 import palette from '../../../../deck/demos/palette.js';
 import pick from '../../../../deck/demos/pick.js';
 import search from '../../../../deck/demos/search.js';
+import fieldsDemo from '../../../../deck/demos/fields.js';
+import settingsDemo from '../../../../deck/demos/settings.js';
 import popover from '../../../../deck/demos/popover.js';
 import themePlayground from '../../../../deck/demos/theme-playground.js';
 import tokens from '../../../../deck/demos/tokens.js';
@@ -39,7 +41,7 @@ import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
 const DEMOS = {cell: cellDemo, commands, 'complex-views': complexViews, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, keybinding: keybindingDemo, media, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'place-basic': placeBasic,
-  palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search};
+  palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search, fields: fieldsDemo, settings: settingsDemo};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });

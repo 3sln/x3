@@ -46,6 +46,14 @@
       "development": "./src/spine/commands.js",
       "default": "./src/spine/commands.js"
     },
+    "./fields": {
+      "development": "./src/compositions/fields/index.js",
+      "default": "./src/compositions/fields/index.js"
+    },
+    "./settings": {
+      "development": "./src/compositions/settings/index.js",
+      "default": "./src/compositions/settings/index.js"
+    },
     "./pick": {
       "development": "./src/compositions/pick/index.js",
       "default": "./src/compositions/pick/index.js"

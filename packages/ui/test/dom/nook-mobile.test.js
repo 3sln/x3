@@ -25,7 +25,7 @@ const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn
 const ui = install(document);
 const sp = spine(ui);
 const toaster = installToast(ui);
-installNook(ui, {commands: sp.commands, toast: toaster});
+installNook(ui, {commands: sp.commands, settings: sp.settings, toast: toaster});
 const made = [], offs = [];
 const ran = [];
 let seek = 600, speed = 1, sub = 'off', bold = false;
@@ -394,7 +394,7 @@ describe('nook mobile: ownership and guards', () => {
     const f = await ready(mount());
     expect(sp.commands.get('nook.sensitivity').value).to.equal('normal');
     await sp.commands.invoke('nook.sensitivity', 'gentle');
-    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:m:nook')).sensitivity).to.equal('gentle');
+    expect(localStorage.getItem('x3ui:v1:app:app:settings:nook.sensitivity')).to.equal('"gentle"', 'a setting of this app');
     const c = await swipe(f, [[-10, 0], [-20, 0]], {release: false});
     expect(strip(f), '20 px: not yet').to.equal(null);
     await input('move', c.x - 30, c.y);

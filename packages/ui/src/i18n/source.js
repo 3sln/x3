@@ -11,6 +11,7 @@ const media = tr.scope('media');
 const pick = tr.scope('pick');
 const palette = tr.scope('palette');
 const commands = tr.scope('commands');
+const settings = tr.scope('settings');
 
 export const source = {
   close: tr('Close'),
@@ -201,4 +202,23 @@ export const source = {
   paletteAddHint: palette('{keys} adds a shortcut to the highlighted command'),
   commandsLoading: commands('Loading…'),
   commandsFailed: commands('Something went wrong'),
+  settings0: settings('Settings'),
+  settings1: settings('Filter settings'),
+  settings2: settings('Back'),
+  settings3: settings('Saving…'),
+  settings4: settings('Not saved'),
+  settings5: settings('Not saved: {reason}', {reason: ''}),
+  settings6: settings('Open in settings'),
+  settings7: settings('Keyboard shortcuts'),
+  settings8: settings('This device'),
+  settings9: settings('All your devices'),
+  settings10: settings('No settings match “{q}”', {q: ''}),
+  settings11: settings('{keys} opens the highlighted setting where the app keeps it', {keys: ''}),
+  nookSlots0: nook('Move {name} up', {name: ''}),
+  nookSlots1: nook('Move {name} down', {name: ''}),
+  nookSlots2: nook('Remove {name}', {name: ''}),
+  nookSlots3: nook('Add a quick item…'),
+  nookSlots4: nook('Your order'),
+  nookSlots5: nook('Automatic: the app’s choice'),
+  nookSlots6: nook('Automatic'),
 };

@@ -1,66 +1,8 @@
-// Nook's DOM-free rules: preferences (storage keys, resolution, re-baseline) and the model (quick slots,
-// menu groups). Runs under Node and Bun.
+// Nook's DOM-free model (quick slots, the person's quick order, menu groups); its preferences are settings
+// (test/node/settings.test.mjs, test/dom/nook.test.js). Runs under Node and Bun.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readPrefs, writePrefs, resetPrefs, appKey} from '../../src/compositions/nook/prefs.js';
-
-const D = {sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false}; // defaults that no frame attribute sets
 import {quickSlots, menuGroups, capFor, isQuick} from '../../src/compositions/nook/model.js';
-
-const memory = (init = {}) => {
-  const m = new Map(Object.entries(init));
-  return {getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), m};
-};
-
-test('prefs: storage keys follow the one scheme, x3ui:v1:app:<id>:nook', () => {
-  assert.equal(appKey('tomo'), 'x3ui:v1:app:tomo:nook');
-});
-
-test('prefs: off by default, right hand, auto handle; the app default and hand apply when nothing is stored', () => {
-  assert.deepEqual(readPrefs(memory(), 'a'), {...D, enabled: false, hand: 'right', handle: 'auto'});
-  assert.deepEqual(readPrefs(memory(), 'a', {enabled: true, hand: 'left'}), {...D, enabled: true, hand: 'left', handle: 'auto'});
-  assert.deepEqual(readPrefs(null, 'a'), {...D, enabled: false, hand: 'right', handle: 'auto'}, 'no storage at all');
-});
-
-test('prefs: every preference resolves app record -> frame default; nothing carries to another app', () => {
-  const s = memory();
-  writePrefs(s, 'a', {enabled: true, handle: 'floating', hand: 'left', sensitivity: 'gentle', haptics: false, holdHints: false, hinted: true});
-  assert.deepEqual(readPrefs(s, 'a'), {enabled: true, hand: 'left', handle: 'floating', sensitivity: 'gentle', haptics: false, holdHints: false, hinted: true});
-  assert.deepEqual([...s.m.keys()], [appKey('a')], 'one record, the app\'s own');
-  assert.deepEqual(readPrefs(s, 'b'), {...D, enabled: false, hand: 'right', handle: 'auto'}, 'another app sees only defaults');
-  assert.deepEqual(readPrefs(s, 'b', {enabled: true, hand: 'left'}), {...D, enabled: true, hand: 'left', handle: 'auto'}, 'and its frame defaults');
-  writePrefs(s, 'b', {enabled: false, hand: 'right'});
-  assert.deepEqual(readPrefs(s, 'b', {enabled: true, hand: 'left'}), {...D, enabled: false, hand: 'right', handle: 'auto'}, 'the app record wins over the frame default');
-  assert.equal(readPrefs(s, 'a').enabled, true, 'writing app b leaves app a alone');
-  assert.equal(JSON.parse(s.getItem(appKey('a'))).v, 1);
-});
-
-test('prefs: a wrong version, bad JSON or a wrong shape reads as nothing stored (re-baseline)', () => {
-  const s = memory({[appKey('a')]: 'not json', [appKey('b')]: '{"v":0,"hand":"left","enabled":true}'});
-  assert.deepEqual(readPrefs(s, 'a'), {...D, enabled: false, hand: 'right', handle: 'auto'});
-  assert.deepEqual(readPrefs(s, 'b'), {...D, enabled: false, hand: 'right', handle: 'auto'});
-  s.setItem(appKey('a'), '{"v":1,"enabled":"yes","handle":"sideways","hand":"up","haptics":"no"}');
-  assert.deepEqual(readPrefs(s, 'a'), {...D, enabled: false, hand: 'right', handle: 'auto'});
-});
-
-test('prefs: a legacy "hidden" handle resolves like auto; writes normalise unknown values', () => {
-  const s = memory({[appKey('a')]: '{"v":1,"handle":"hidden"}'});
-  assert.equal(readPrefs(s, 'a').handle, 'auto');
-  writePrefs(s, 'a', {handle: 'hidden', hand: 'up', sensitivity: 'wild'});
-  assert.deepEqual(readPrefs(s, 'a'), {...D, enabled: false, hand: 'right', handle: 'auto'});
-});
-
-test('prefs: reset forgets every preference of this app only; storage errors are swallowed', () => {
-  const s = memory();
-  writePrefs(s, 'a', {enabled: true, hand: 'left', sensitivity: 'quick', haptics: false, holdHints: true, hinted: true});
-  writePrefs(s, 'b', {hand: 'left'});
-  resetPrefs(s, 'a');
-  assert.deepEqual(readPrefs(s, 'a'), {...D, enabled: false, hand: 'right', handle: 'auto'}, 'side, sensitivity, vibration, hints and the first-run hint all reset');
-  assert.equal(readPrefs(s, 'b').hand, 'left', 'another app keeps its own');
-  const broken = {getItem() { throw new Error('blocked'); }, setItem() { throw new Error('quota'); }, removeItem() { throw new Error('x'); }};
-  assert.doesNotThrow(() => { writePrefs(broken, 'a', {enabled: true}); resetPrefs(broken, 'a'); });
-  assert.equal(readPrefs(broken, 'a').enabled, false);
-});
 
 const st = (name, o = {}) => ({name, label: name, icon: 'x', quick: false, order: 0, enabled: true, listed: true, group: 'G', priority: 0, when: undefined, ...o});
 
@@ -90,6 +32,14 @@ test('model: the cap is by room on touch (4 to 6) and 9 with a keyboard; a scope
   const list = Array.from({length: 12}, (_, i) => st(`c${i}`, {quick: 20 - i, order: i}));
   assert.equal(quickSlots(list, {cap: 5}).length, 5);
   assert.deepEqual(quickSlots(list, {only: new Set(['c7', 'c2'])}).map(s => s.name), ['c2', 'c7']);
+});
+
+test('model: the person\'s quick order replaces the app\'s ranking; unknown names and icon-less or own commands are skipped', () => {
+  const list = [st('a', {quick: 1}), st('b', {quick: 9}), st('c'), st('d', {icon: undefined}), st('nook.menu'), st('e', {quick: 5})];
+  assert.deepEqual(quickSlots(list, {order: ['c', 'gone', 'a', 'd', 'nook.menu']}).map(s => s.name), ['c', 'a']);
+  assert.deepEqual(quickSlots(list, {order: ['c', 'a', 'e'], cap: 2}).map(s => s.name), ['c', 'a'], 'capped');
+  assert.deepEqual(quickSlots(list, {order: ['c', 'a'], only: new Set(['a'])}).map(s => s.name), ['a'], 'a scope still narrows');
+  assert.deepEqual(quickSlots(list, {order: null}).map(s => s.name), ['b', 'e', 'a'], 'null: the app\'s quick ranking');
 });
 
 test('model: menu groups: live-here groups first, app groups in order, nook last; quick.* and unlisted left out', () => {

@@ -48,6 +48,9 @@ export default [
   entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.25), // 7.21: the driver (create + live picks) replaces the service (P5.3a)
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2.5), // 2.42: + the Add shortcut row action (P5.9; was 2)
+  entry('@3sln/ui/fields', 'src/compositions/fields/index.js', 4), // P5.10: schema, built-in types and controls, resolver
+  entry('@3sln/ui/settings', 'src/compositions/settings/index.js', 5), // P5.10: prefs over stores, local store, search source, the element
+  entry('@3sln/ui/settings: view (lazy)', 'src/compositions/settings/view.js', 3.1), // P5.10: the <x3ui-settings> screen, loaded on first connect
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
   entry('@3sln/ui/search/engines', 'src/compositions/search/engines.js', 3),
   entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 12.4), // 12.28: + the user layer (add/change/remove, conditions as data), editor rows per command, shortcut panel, values, Advanced conditions, edit() (P5.9; was 8.7)

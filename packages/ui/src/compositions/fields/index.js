@@ -1,0 +1,189 @@
+// @3sln/ui/fields: one field schema and one set of controls for settings, command params and the nook's
+// fast paths. `const fl = install(ui)` registers the built-in types; apps add types (`fl.type`), replace
+// controls (`fl.override`, a field's own `control`) and add presentation rules (`fl.resolve`).
+//
+// A control is `(field, {cell, set, surface, presentation, signal}) -> Element` (or a custom-element tag, whose
+// element gets those as properties): it reads the value from `cell`, writes with `set(value)` and lets go on
+// `signal`. A `step` control returns a quick-pick step ({title, sources, onPick}) instead of an element.
+import {DEV} from '#dev';
+import {single, sheet} from '../../internal/driver.js';
+import {isCell} from '../../cell/index.js';
+import {choiceStep, rangeStep} from '../pick/index.js';
+import {BUILTIN, FALLBACK, PRESENTATIONS, defaultRule, check, validate, format, parse, read} from './schema.js';
+
+export {BUILTIN, FALLBACK, PRESENTATIONS, defaultRule, argsField, read} from './schema.js';
+
+export const FIELDS_CSS = `
+.x3f-switch{position:relative;flex:none;inline-size:2.75rem;block-size:1.6rem;padding:0;border:1px solid var(--x3-line-strong);border-radius:999px;background:var(--x3-surface-3);cursor:pointer;
+  transition:background-color var(--x3-duration-2) var(--x3-ease-standard)}
+.x3f-switch::before{content:"";position:absolute;inset:-.6rem -.2rem}
+.x3f-switch::after{content:"";position:absolute;inset-block:.15rem;inset-inline-start:.15rem;aspect-ratio:1;border-radius:50%;background:var(--x3-fg-muted);
+  transition:inset-inline-start var(--x3-duration-2) var(--x3-ease-standard)}
+.x3f-switch[aria-checked=true]{background:var(--x3-accent);border-color:var(--x3-accent)}
+.x3f-switch[aria-checked=true]::after{inset-inline-start:calc(100% - 1.45rem);background:var(--x3-accent-ink)}
+.x3f-range{display:inline-flex;align-items:center;gap:var(--x3-space-2)}
+.x3f-range output{min-inline-size:3ch;font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
+.x3f-color{inline-size:3rem;block-size:2rem;padding:0;border:1px solid var(--x3-line-strong);border-radius:var(--x3-radius-2);background:none}
+[aria-invalid=true]{border-color:var(--x3-danger)}
+@media (forced-colors:active){.x3f-switch{border-color:ButtonText}.x3f-switch[aria-checked=true]{background:Highlight}.x3f-switch::after{background:ButtonText}}
+`;
+
+/** The fields driver for `ui` (one per `ui`): see deck/fields.md. */
+export const install = (ui, options = {}) => single('fields', ui, options, () => createFields(ui));
+
+function createFields(ui) {
+  const types = new Map(), overrides = new Map(), rules = [];
+  const doc = ui.doc;
+  const P = f => ui.i18n.text(doc.body, f, 'x3ui.pick');
+  const stack = (list, x) => { list.push(x); return () => { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); }; };
+
+  /** Paint now and whenever one of `cells` fires, until `signal` aborts. */
+  const follow = (signal, cells, paint) => {
+    paint();
+    const offs = cells.filter(isCell).map(c => c.onDirty(paint));
+    signal?.addEventListener('abort', () => offs.forEach(o => o()), {once: true});
+  };
+  const h = (tag, attrs = {}, ...kids) => {
+    const el = doc.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) if (v != null) (k in el && !k.startsWith('aria') ? (el[k] = v) : el.setAttribute(k, v));
+    el.append(...kids);
+    return el;
+  };
+  // every control names itself by the field's label (the visible label in a row has the same words) and its description
+  const named = (el, f, signal) => follow(signal, [f.label, f.description], () => {
+    el.setAttribute('aria-label', String(read(f.label) ?? f.id));
+    const d = read(f.description);
+    d ? el.setAttribute('aria-description', String(d)) : el.removeAttribute('aria-description');
+  });
+  const fmt = (f, v) => format(types.get(f.type), f, v);
+
+  // A text-ish input that commits on change, marking a value it cannot take.
+  const input = (type, extra = () => ({})) => (f, {cell, set, signal}) => {
+    const el = h('input', {type, ...extra(f)});
+    named(el, f, signal);
+    follow(signal, [cell], () => { if (doc.activeElement !== el || type === 'color') el.value = read(cell) ?? ''; });
+    el.addEventListener('change', () => {
+      const v = api.parse(f, el.value);
+      el.setAttribute('aria-invalid', String(v === undefined));
+      if (v !== undefined) set(v);
+    }, {signal});
+    return el;
+  };
+  const bounds = f => ({min: f.min, max: f.max, step: f.step ?? 'any', inputMode: 'decimal'});
+
+  const switchControl = (f, {cell, set, signal}) => {
+    const b = h('button', {type: 'button', role: 'switch', className: 'x3f-switch'});
+    named(b, f, signal);
+    follow(signal, [cell], () => b.setAttribute('aria-checked', String(!!read(cell))));
+    b.addEventListener('click', () => set(!read(cell)), {signal});
+    return b;
+  };
+  const selectControl = (f, {cell, set, signal}) => {
+    const sel = h('select');
+    named(sel, f, signal);
+    let opts = [];
+    follow(signal, [cell, f.options], () => {
+      opts = read(f.options) ?? [];
+      const v = String(read(cell));
+      sel.replaceChildren(...opts.map((o, i) => h('option', {value: String(i), selected: String(o.value) === v}, String(read(o.label) ?? o.value))));
+    });
+    sel.addEventListener('change', () => { const o = opts[+sel.value]; if (o) set(o.value); }, {signal});
+    return sel;
+  };
+  const rangeControl = (f, {cell, set, signal}) => {
+    const r = h('input', {type: 'range', min: f.min, max: f.max, step: f.step ?? 1}), out = h('output', {'aria-hidden': 'true'});
+    named(r, f, signal);
+    const show = v => { out.textContent = fmt(f, v); r.setAttribute('aria-valuetext', out.textContent); };
+    follow(signal, [cell], () => { const v = read(cell); r.value = String(v); show(v); });
+    r.addEventListener('input', () => show(Number(r.value)), {signal}); // live readout; the value commits on change
+    r.addEventListener('change', () => set(Number(r.value)), {signal});
+    return h('span', {className: 'x3f-range'}, r, out);
+  };
+
+  // Steps: the same field answered in a quick pick's field.
+  const choice = (f, {cell, set}) => choiceStep(ui, {title: read(f.label), options: (read(f.options) ?? []).map(o => ({...o, label: String(read(o.label))})), value: read(cell), onPick: v => { set(v); return 'close'; }});
+  const range = (f, {cell, set}) => rangeStep(ui, {title: read(f.label), value: read(cell), min: f.min, max: f.max, step: f.step ?? 1, bigStep: f.bigStep, format: v => fmt(f, v), onPick: v => { set(v); return 'close'; }});
+  const typed = (f, {cell, set}) => ({
+    title: read(f.label),
+    sources: [{id: 'value', label: `${read(f.label)} · ${fmt(f, read(cell))}`, run: text => {
+      const v = text.trim() ? api.parse(f, text.trim()) : undefined;
+      return v === undefined ? [] : [{id: 'set', title: P(tr => tr('Set to {v}', {v: fmt(f, v)})), icon: 'check', v}];
+    }}],
+    onPick: row => { set(row.v); return 'close'; },
+  });
+
+  const BUILT = {
+    toggle: {inline: switchControl, panel: switchControl},
+    choice: {inline: selectControl, panel: selectControl, step: choice},
+    range: {inline: rangeControl, panel: rangeControl, step: range},
+    number: {inline: input('number', bounds), step: typed},
+    text: {inline: input('text', f => ({maxLength: f.maxLength})), step: typed},
+    color: {inline: input('color', () => ({className: 'x3f-color'})), step: typed},
+  };
+  for (const [name, t] of Object.entries(BUILTIN)) types.set(name, {...t, controls: BUILT[name]});
+
+  /** The control for `field` in presentation `p` (no fallback): the field's own, an app override, the type's. */
+  const own = (f, p) => {
+    const c = f.control;
+    const mine = typeof c === 'function' || typeof c === 'string' ? (p === 'step' ? null : c) : c?.[p];
+    return mine ?? overrides.get(`${f.type}\0${p}`)?.at(-1) ?? types.get(f.type)?.controls?.[p] ?? null;
+  };
+
+  const api = {
+    /** Add a type: `{validate?, format?, parse?, controls: {[presentation]: control}}`. Returns a disposer (the previous definition comes back). */
+    type(name, def) {
+      if (DEV && (typeof name !== 'string' || !def || typeof def !== 'object')) throw new TypeError('fields.type(name, {validate, format, parse, controls})');
+      if (DEV) for (const p of Object.keys(def.controls ?? {})) if (!PRESENTATIONS.includes(p)) throw new TypeError(`fields.type(${name}): unknown presentation ${p} (${PRESENTATIONS.join(', ')})`);
+      const prev = types.get(name), t = {...def, controls: {...def.controls}};
+      types.set(name, t);
+      return () => { if (types.get(name) === t) prev ? types.set(name, prev) : types.delete(name); };
+    },
+    /** Replace a type's control for one presentation, app-wide. Returns a disposer. */
+    override(type, presentation, control) {
+      const k = `${type}\0${presentation}`;
+      return stack(overrides.get(k) ?? overrides.set(k, []).get(k), control);
+    },
+    /** Add a presentation rule `({field, type, surface, input, count}) -> presentation | undefined`; newest first, then the default. */
+    resolve: rule => stack(rules, rule),
+    /** Whether `name` is a registered type. */
+    has: name => types.has(name),
+    /** The registered type names. */
+    types: () => [...types.keys()],
+    /** Check a field definition (development builds throw a TypeError naming it). Returns the field. */
+    check: f => check(f, types),
+    /** `null` when `value` suits `field`, else a reason. */
+    validate: (f, v) => validate(types.get(f.type), f, v),
+    /** `value` as text for `field`. */
+    format: fmt,
+    /** Text to a valid value for `field`, or undefined. */
+    parse: (f, text) => parse(types.get(f.type), f, text),
+    /**
+     * The presentation for `field` on a surface: the rules' choice (newest rule first, then the default rule),
+     * then the first fallback the field has a control for. Null when none fits.
+     */
+    presentation(f, {surface, input, count} = {}) {
+      const type = types.get(f.type), at = {field: f, type: f.type, surface, input, count: count ?? (read(f.options) ?? []).length};
+      let p;
+      for (let i = rules.length - 1; i >= 0 && !p; i--) p = rules[i](at);
+      p ??= defaultRule(at);
+      return type ? [p, ...(FALLBACK[p] ?? [])].find(x => own(f, x)) ?? null : null;
+    },
+    /**
+     * Make `field`'s control: `{cell, set, surface?, input?, presentation?, signal}`. Resolves the presentation
+     * when not given. Returns an element (a step object for `step`), or null when the field has none.
+     */
+    control(f, ctx = {}) {
+      const presentation = ctx.presentation ? [ctx.presentation, ...FALLBACK[ctx.presentation] ?? []].find(x => own(f, x)) : api.presentation(f, ctx);
+      const c = presentation && own(f, presentation);
+      if (!c) return null;
+      const args = {...ctx, presentation};
+      if (typeof c !== 'string') return c(f, args);
+      const el = doc.createElement(c);
+      Object.assign(el, {field: f, ...args});
+      return el;
+    },
+    css: {fields: sheet(ui, FIELDS_CSS)},
+    dispose() { rules.length = 0; overrides.clear(); },
+  };
+  return api;
+}

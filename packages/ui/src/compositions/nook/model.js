@@ -12,9 +12,18 @@ const rank = q => (q === true ? 0 : Number(q) || 0);
 export const isOwn = s => OWN.test(s.name);
 export const isQuick = s => s.quick != null && s.quick !== false && !!s.icon && !isOwn(s);
 
-/** Ordered quick slots. `only` (a Set of names) narrows to a scope: a modal's or a takeover's. */
-export function quickSlots(list, {cap = 9, only = null} = {}) {
-  return list.filter(s => isQuick(s) && (!only || only.has(s.name)))
+/**
+ * Ordered quick slots. `only` (a Set of names) narrows to a scope: a modal's or a takeover's. `order` (the person's
+ * quick-items setting: command names) replaces the app's `quick` ranking with those commands, in that order
+ * (any listed command with an icon; names not registered are skipped).
+ */
+export function quickSlots(list, {cap = 9, only = null, order = null} = {}) {
+  const fits = s => s && (!only || only.has(s.name));
+  if (order) {
+    const by = new Map(list.map(s => [s.name, s]));
+    return order.map(n => by.get(n)).filter(s => fits(s) && s.icon && !isOwn(s)).slice(0, cap);
+  }
+  return list.filter(s => isQuick(s) && fits(s))
     .sort((a, b) => rank(b.quick) - rank(a.quick) || a.order - b.order)
     .slice(0, cap);
 }

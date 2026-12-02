@@ -1,13 +1,19 @@
 // Nook's own menu (lazy): what belongs to the nook, never to the app, and the app cannot add to it.
 // Guide, keyboard shortcuts (the keymap editor, only when nook has the keymap driver, the app has bindings
-// and there is a keyboard-class pointer), side, button mode, swipe sensitivity and vibration (touch),
-// hold-key hints (keyboard), off, and reset for this app. The guide itself is guide.js.
+// and there is a keyboard-class pointer), quick items, side, button mode, swipe sensitivity and vibration
+// (touch), hold-key hints (keyboard), off, and reset for this app. Each preference is a `nook.*` setting; the
+// guide itself is guide.js.
 import {fillMenu} from '../../core/menu.js';
 
 export function open(nook, view, {ui, at, from}) {
   const T = s => nook.t(s), mq = q => !!ui.win.matchMedia?.(q).matches;
   const touchOnly = mq('(any-pointer:coarse)') && !mq('(any-pointer:fine)');
   const km = nook.drivers.keymap, keys = km && !touchOnly && km.keys.list().length > 0;
+  if (view === 'quick-items') {
+    // the quick-items setting's own control: the same one the app's settings screen shows
+    const s = nook.settings, f = s.field('nook.quick');
+    return dialog(ui, T('Quick items'), (p, signal) => p.replaceWith(s.fields.control(f, {cell: s.cell(f.id), set: v => s.set(f.id, v), surface: 'panel', signal})));
+  }
   if (view === 'keys') return keys ? dialog(ui, T('Keyboard shortcuts'), p => {
     // quick.N rows only for the slots that hold an item now (an empty slot's Alt+N does nothing)
     const ed = ui.doc.createElement('x3ui-keymap-editor'), n = /^quick\.(\d)$/;
@@ -26,6 +32,7 @@ export function open(nook, view, {ui, at, from}) {
     {group: T('Nook · for this app')},
     {label: T('Guide'), icon: 'info', run: () => nook.open('guide')},
     keys && {label: T('Keyboard shortcuts'), icon: 'keyboard', run: () => nook.open('keys')},
+    {label: T('Quick items'), icon: 'star', run: () => nook.open('quick-items')},
     '-',
     {label: T('Side'), items: pick('hand', [['left', T('Left')], ['right', T('Right')]])},
     {label: T('Button'), items: pick('handle', [['auto', T('Auto')], dock && ['docked', T('In the bar')], ['floating', T('Floating')]])},
@@ -58,7 +65,8 @@ function dialog(ui, title, fill) {
   f.append(h, p, ok);
   d.append(f);
   (ui.layers.topModal?.container ?? doc.body).append(d);
-  fill(p);
-  ui.dialog(d).show({presentation: 'auto'}).then(() => d.remove());
+  const ac = new ui.win.AbortController();
+  fill(p, ac.signal);
+  ui.dialog(d).show({presentation: 'auto'}).then(() => { ac.abort(); d.remove(); });
   return {modal: true, get isOpen() { return d.open; }, close: () => d.open && d.close()};
 }

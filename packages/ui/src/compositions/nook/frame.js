@@ -8,7 +8,7 @@
 // a modal that registered a nook scope (D042 opt-in), so it is never inert where it is shown.
 import {DEV} from '#dev';
 import {anchors} from '../../internal/anchors.js';
-import {readPrefs, writePrefs, resetPrefs, appKey} from './prefs.js';
+import {DEFAULTS} from './settings.js';
 import {quickSlots, capFor} from './model.js';
 import {cell, derive} from '../../cell/index.js';
 
@@ -95,7 +95,6 @@ export function defineNook(ui, driver) {
 function build(win, ui, D) {
   let doc = ui.doc, S = shared(ui);
   const frames = new Set();
-  const store = () => { try { return win.localStorage; } catch { return null; } };
   const adopt = root => { root.adoptedStyleSheets = [ui.css.base, D.css.frame]; };
 
   win.customElements.define('x3ui-nook-dock', class X3NookDock extends win.HTMLElement {
@@ -134,7 +133,7 @@ function build(win, ui, D) {
 
   win.customElements.define('x3ui-nook-frame', class X3NookFrame extends win.HTMLElement {
     static observedAttributes = ['app', 'default', 'hand'];
-    #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = '';
+    #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #own = null;
     #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}});
     #susp = false; #scoped = null; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null;
 
@@ -150,7 +149,7 @@ function build(win, ui, D) {
     }
 
     /* ---- what the layers and surfaces read ---- */
-    /** The app id its preferences are stored under: the `app` attribute, else `install(document, {app})`'s. */
+    /** The app id: the `app` attribute, else `install(document, {app})`'s (the keymap's saved shortcuts are read for it). */
     get app() { return this.getAttribute('app') || ui.app || 'app'; }
     /** The `<x3ui-nook-dock>` spots inside this frame (several frames on one page never share one). */
     get docks() { return [...S.docks].filter(d => within(this, d)); }
@@ -182,6 +181,7 @@ function build(win, ui, D) {
       return quickSlots(this.commands.list(), {
         cap: capFor({touch: ui.env().touch, width: win.innerWidth}),
         only: this.#scoped?.names ?? take?.names ?? this.scopeNames(),
+        order: this.#scoped || take ? null : this.#prefs?.quick, // the person's quick items; a scope shows its own
       });
     }
     /**
@@ -274,10 +274,17 @@ function build(win, ui, D) {
     close() { for (const s of this.#surf.values()) s.close(); }
     #shut() { for (const s of this.#surf.values()) if (!s.modal) s.close(); }
 
-    /** Change this app's preferences: `{enabled, hand, handle, sensitivity, haptics, holdHints, hinted}`. */
-    setPref(patch) { writePrefs(store(), this.app, patch); this.#load(); }
-    /** Forget this app's nook preferences. */
-    reset() { resetPrefs(store(), this.app); this.#load(); }
+    /** Nook's setting definitions by preference name (the driver's `settingDefs`). */
+    get settingDefs() { return D?.settingDefs ?? null; }
+    /** The settings driver nook keeps its preferences in. */
+    get settings() { return D?.drivers.settings ?? null; }
+    /** Change preferences (the `nook.*` settings): `{enabled, hand, handle, sensitivity, haptics, holdHints, hinted, quick}`. */
+    setPref(patch) {
+      const s = this.settings;
+      return Promise.all(Object.entries(patch).filter(([k]) => s?.field(`nook.${k}`)).map(([k, v]) => s.set(`nook.${k}`, v)));
+    }
+    /** Every nook setting back to its default. */
+    reset() { return Promise.all(Object.keys(DEFAULTS).filter(k => this.settings?.field(`nook.${k}`)).map(k => this.settings.set(`nook.${k}`, undefined))); }
     /** See `scope()` in @3sln/ui/nook. */
     scope(name, defs, opts) { return scope(ui, this.commands, name, defs, opts); }
 
@@ -293,9 +300,11 @@ function build(win, ui, D) {
       this.#prefs = null;
       const T = s => ui.i18n.cell(this, t => t(s), 'x3ui.nook'), st = this.#state, group = T('Nook');
       const off = derive([st, T('Nook is off'), T('Not while a dialog is open')], (s, no, modal) => (!s.prefs.enabled ? no : s.suspended ? modal : false));
+      // the preferences are settings (nook.*): follow them, here and from other tabs or devices
+      this.#defaults();
+      this.#offs.push(() => { this.#own?.(); this.#own = null; });
+      for (const k of Object.keys(DEFAULTS)) this.#offs.push(this.settings.cell(`nook.${k}`).onDirty(() => this.#load()));
       this.#offs.push(this.commands.register([
-        {name: 'nook.enabled', kind: 'toggle', label: group, description: T('Show the nook instead of the full toolbar'),
-          icon: 'nook', group, inLayer: true, value: derive([st], s => !!s.prefs.enabled), run: v => this.setPref({enabled: v})},
         {name: 'nook.menu', label: T('Everything here'), icon: 'nook', group, listed: false, inLayer: true, disabled: off, run: () => this.open('menu')},
         {name: 'nook.options', label: T('Nook options'), icon: 'settings', group, inLayer: true, disabled: off, run: () => this.open('options')},
       ]));
@@ -306,7 +315,6 @@ function build(win, ui, D) {
       if (tree !== doc && tree.host) this.#offs.push(ui.layers.observe(tree));
       on(S, 'change', this.#sync);
       on(win, 'resize', this.#sync);
-      on(win, 'storage', e => { if (e.key == null || e.key === appKey(this.app)) this.#load(); });
       this.#offs.push(ui.i18n.watch(this.#ov, () => { this.#key = ''; this.#sync(); }));
       this.#load();
       const g = this.#gen, mq = q => !!win.matchMedia?.(q).matches;
@@ -335,10 +343,20 @@ function build(win, ui, D) {
       this.#key = '';
     }
 
-    attributeChangedCallback() { if (this.#prefs) this.#load(); }
+    attributeChangedCallback() { if (this.#prefs) { this.#defaults(); this.#load(); } }
+
+    // The frame's `default="on"` and `hand` are the defaults of nook.enabled and nook.hand while it is connected
+    // (a definition stacked on nook's own).
+    #defaults() {
+      this.#own?.(); this.#own = null;
+      const defs = D?.settingDefs, on = this.getAttribute('default') === 'on', left = this.getAttribute('hand') === 'left';
+      if (defs && (on || left)) this.#own = this.settings.define([on && {...defs.enabled, default: true}, left && {...defs.hand, default: 'left'}].filter(Boolean));
+    }
 
     #load() {
-      this.#prefs = readPrefs(store(), this.app, {enabled: this.getAttribute('default') === 'on', hand: this.getAttribute('hand') === 'left' ? 'left' : 'right'});
+      const s = this.settings, p = {};
+      for (const [k, d] of Object.entries(DEFAULTS)) p[k] = s?.field(`nook.${k}`) ? s.cell(`nook.${k}`).getValue() : d;
+      this.#prefs = p;
       const k = this.#key;
       this.#sync();
       if (k && k === this.#key) this.#emit(); // a preference that moves nothing (sensitivity, a switch) still tells the layers
