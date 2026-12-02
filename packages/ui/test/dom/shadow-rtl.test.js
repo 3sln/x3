@@ -6,6 +6,7 @@ import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import '../../src/compositions/toast/index.js';
+import '../../src/compositions/toolbar/index.js';
 
 import commands from '../../../../deck/demos/commands.js';
 import context from '../../../../deck/demos/context.js';
@@ -21,14 +22,16 @@ import motion from '../../../../deck/demos/motion.js';
 import placeBasic from '../../../../deck/demos/place-basic.js';
 import palette from '../../../../deck/demos/palette.js';
 import pick from '../../../../deck/demos/pick.js';
+import search from '../../../../deck/demos/search.js';
 import popover from '../../../../deck/demos/popover.js';
 import themePlayground from '../../../../deck/demos/theme-playground.js';
 import tokens from '../../../../deck/demos/tokens.js';
 import toast from '../../../../deck/demos/toast.js';
+import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
 const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, media, menu, motion, 'place-basic': placeBasic,
-  palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip};
+  palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -303,6 +306,29 @@ for (const mode of MODES) {
       if (mode.rtl) expect(rr.right, 'top-start is the right edge in rtl').to.be.closeTo(spot.right, 10); // 8px viewport margin
       else expect(rr.left).to.be.closeTo(spot.left, 10);
       ui.toast.clear();
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('toolbar: narrow folds the low priorities into the menu; the menu opens inside the viewport; arrows follow the direction', async () => {
+      m = await mount(toolbar, mode);
+      const bar = m.$('x3ui-toolbar'), w = m.$('#w');
+      w.value = '20'; w.dispatchEvent(new Event('input'));
+      expect(await until(() => bar.folded.length > 0), 'something folds').to.equal(true);
+      const more = bar.shadowRoot.querySelector('.more');
+      expect(more.hidden).to.equal(false);
+      more.click();
+      const menu = bar.shadowRoot.querySelector('x3ui-menu');
+      expect(await until(() => menu.open), 'the menu opens').to.equal(true);
+      await frames(3);
+      expect(inViewport(menu.getBoundingClientRect())).to.equal(true);
+      menu.hide();
+      await frames(2);
+      const first = bar.querySelector('button:not([hidden])');
+      first.focus();
+      await sendKeys({press: mode.rtl ? 'ArrowLeft' : 'ArrowRight'});
+      const order = [...bar.querySelectorAll('button:not([hidden])')];
+      expect(m.root.activeElement ?? document.activeElement, 'next control in reading direction').to.equal(order[1]);
+      if (order.length > 1) expect(order[1].getBoundingClientRect().left > first.getBoundingClientRect().left).to.equal(!mode.rtl);
       expect(errors).to.deep.equal([]);
     });
 

@@ -13,9 +13,13 @@ const coreExternal = {
   setup(build) {
     build.onResolve({filter: /^\.\.?\//}, args => {
       const file = resolve(args.resolveDir, args.path);
-      const pkg = p => p.match(/\/src\/(core|compositions\/[^/]+)\//)?.[1];
-      const shared = /\/pick\/commands\.js$/.test(args.importer) && /\/pick\/shell\.js$/.test(file); // commands.js is its own entry: pick's shell is not its bytes
-      return shared || (pkg(file) && pkg(file) !== pkg(args.resolveDir + '/')) ? {path: file, external: true} : undefined;
+      const from = args.resolveDir + '/';
+      // The shell (pick) is a composition apps import beside search: counted in its own entry, not again here.
+      const shared = /\/src\/core\//.test(file) && !/\/src\/core\//.test(from);
+      const pick = /\/compositions\/pick\/index\.js$/.test(file) && !/\/compositions\/pick\//.test(from);
+      const commands = /\/pick\/commands\.js$/.test(file) && !/\/compositions\/pick\//.test(from);
+      const shell = /\/pick\/commands\.js$/.test(args.importer) && /\/pick\/index\.js$/.test(file); // commands.js is its own entry
+      return shared || pick || commands || shell ? {path: file, external: true} : undefined;
     });
   },
 };
@@ -36,9 +40,10 @@ export default [
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
+  entry('@3sln/ui/search/engines', 'src/compositions/search/engines.js', 3),
   entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 6),
   entry('@3sln/ui/nook', 'src/compositions/nook/index.js', 10),
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
-  entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 2),
+  entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 3.1), // 2.94: roving, commands mirror, RTL and coarse targets doubled the concept's 2 KB
   entry('@3sln/ui/media', 'src/compositions/media/index.js', 4.2), // 4.03 after the P2.1 measurement change
 ];

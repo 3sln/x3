@@ -1,6 +1,6 @@
 // The commands view of ui.pick, shared by palette and search so the two cannot drift: how a command's
 // state becomes a row, and what accepting that row does per kind.
-import {choiceStep, rangeStep} from './shell.js';
+import {choiceStep, rangeStep} from './index.js'; // importing the commands view registers ui.pick too
 
 /** A command's state as a pick row (the same fields feed `live`, so ticks repaint in place). */
 export function commandRow(ui, s, extra) {

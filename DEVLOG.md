@@ -1027,8 +1027,8 @@ core patches.
   Gates (local): `bun run test` green (Node/Bun/DOM Chromium + Firefox), `bun run lint` ok, `bun run build` ok;
   size: palette 1.63 KB of 2 plus the shared `pick/commands.js` 0.70 KB of 1 (its own entry; 2.33 KB together), pick 7.06 KB of 7.2, core unchanged.
   - **Shared with search (coordinator request):** `commandRow(ui, state, extra)` and `runCommand(ui, name, {source, defer})` live in
-    `src/compositions/pick/commands.js`; palette imports them (and re-exports). P2.4 search was not on main yet, so it must switch
-    to these (`commandRow(ui, s, {noRecent: true})`, `runCommand(ui, row.id, {source: 'search'})`) when merged; `defer` is optional (omitted: runs immediately).
+    `src/compositions/pick/commands.js`; palette and search both import them (search's own copies are gone; its chips now come from
+    the shared row: positive `when` terms of an available command, instead of search's `contextual` flag, which meant unavailable). `defer` is optional (omitted: runs immediately).
   - **Decision (D-pending):** `.size-limit.mjs` leaves imports of *another composition* external as well as core, so palette's
     2 KB budget excludes pick (which has its own entry). **Why:** same reasoning as D075, palette is only ever used with pick
     imported. **Alternatives:** count pick's 7 KB in palette (no budget could hold).
@@ -1042,14 +1042,101 @@ core patches.
   - Not done / for later: recents of a command that has since become unavailable show dimmed rather than disappearing (the
     shell's recents do not take a visibility filter); a refused (unavailable) accept is silent (no toast: toast is a separate
     composition); the demo was not driven by hand in a real browser (the harness mounts it in four modes); no WebKit.
-- [ ] **P2.4 — `@3sln/ui/search` + engines.** Lexical, semantic shell, hybrid
+- [x] **P2.4 — `@3sln/ui/search` + engines.** Lexical, semantic shell, hybrid
   RRF; one final per source (rows, error, timeout); no scope chips.
   *Needs*: P2.2. *Done when*: failure-mode tests (bugs 9–11); budget 6 KB.
+
+  *Learnt* (commit: see branch): `src/compositions/search/{index,lexical,engines}.js`, card `deck/search.md`,
+  demo `deck/demos/search.js` (also in the shadow-root/RTL harness), tests `test/dom/search.test.js` (25,
+  Chromium and Firefox) and `test/node/search-engines.test.mjs` (9, Node and Bun). API (importing
+  `@3sln/ui/search` registers `ui.search` and `<x3ui-search>`): `ui.search.provide(source) → disposer` (same id
+  stacks, newest live, popping restores the one beneath), `configure({engine})`, `refresh(id)`, `sources()`,
+  `pick({sources: ids, commands, onPick, ...pick options})`, `open(text, options)` (shared dialog, commands
+  on, recents). A source is a pick source plus either `search(text, {signal})` (retrieving, may stream) or
+  `documents()` (+ `toRow`, `suggest`, `engine`, `open(doc, row)`); sources are sections, never merged by
+  score. Engines: `{id, label, index(source, docs), query(text, {source, signal, limit})}` returning hits,
+  a promise or an async iterable of `hits | {hits, replace, failed}`; `lexical({fields, threshold})` (in the
+  main entry, also re-exported), `semantic({embed, threshold, text})` (docs may carry `vector`) and
+  `hybrid(engines, {k})` in `@3sln/ui/search/engines` (own entry). Element attributes: `commands`,
+  `sources`, `presentation` (inline default), `keys` (Mod+K), `placeholder`, `label`; picking fires `x3ui-pick`.
+  Review bugs ported as tests: 9 (failing source reads "unavailable", live region says so), 10 (hanging source:
+  "still searching…" then "timed out", others unaffected), 11 (hybrid with a failing `embed()`: rows plus a
+  "Semantic unavailable" note, section final, Enter works; every engine failing makes the source
+  "unavailable"), 4 (inline Tab: not prevented, real Tab and Shift+Tab leave), 1 and 20 (stacked ids and
+  commands; element removal unregisters its command and disposes its pick), IME (no query mid-composition).
+  Top hit: only available commands, computed synchronously so it is in the first paint; `>` narrows to commands.
+  Gates (local, all run): `bun run test` green (Node 190, Bun 190, DOM Chromium 460 and Firefox 454, 6 skipped),
+  `bun run lint` ok, `bun run build` ok, `bun run size`: search 3.45 KB of 6, engines 1.65 KB of 3, pick 7.06 of
+  7.2 and core 34.32 of 35 (both unchanged). WebKit unavailable locally.
+  - **Decision (D085):** the search size entry counts only its own bytes, `../pick/index.js` being
+    external like core (`.size-limit.mjs` `coreExternal` now also skips the pick entry). **Why:** pick is the
+    shell apps import beside search and has its own 7.2 KB entry; counting it would charge search 7 KB it
+    does not own. **Alternatives:** count pick in (search could not fit 6 KB); import pick lazily (an
+    async seam for no saving).
+  - **Decision (D086):** engines other than lexical are a separate subpath, `@3sln/ui/search/engines`
+    (own 3 KB entry), while the lexical engine stays in the main entry. **Why:** the top hit and the commands
+    section need a synchronous scorer at first paint, so lexical cannot be lazy; semantic and hybrid are only
+    used by apps with a model. **Alternatives:** one entry (4.7 KB, fits, but every search app pays for fusion
+    it may not use); lazy `import()` of the engines (a first-query delay and an async seam).
+  - **Decision (D087):** the commands source is internal to each service (never in the registry) and
+    uses its own lexical engine whatever the app configured. **Why:** it cannot orphan or be shadowed (review
+    bugs 1, 20) and a semantic engine would have to embed every command label. **Alternatives:** register it
+    like any source with the global engine.
+  - **Decision (D088):** rows are read through `live` for commands, hybrid names failed engines in
+    `failed` and search turns it into the note `"<engine> unavailable"` in pick's scope, so engines stay
+    DOM-free and untranslated. **Alternatives:** engines yield a preformatted note (English in a DOM-free module).
+  - For P2.3 (palette): search has its own small `commandRow` and `runCommand` (toggle stays, choice and
+    range ask through pick's steps, else run and close). Palette will want the same: extract one to a
+    shared internal module when P2.3 lands rather than keeping two copies.
+  - Not done: recents for command rows (they set `noRecent`, a palette concern); `row.href` navigates via
+    `location.assign` only; the lexical engine's `matches` are offsets into the folded title (identical for
+    precomposed accents, shifted for titles stored decomposed); the demo was not driven by hand in a browser
+    beyond the harness mounting it in four modes.
+
 - [ ] **P2.5 — `@3sln/ui/keymap`.** Hints, hold controller (Alt 450 ms, Mod
   off on Mac, D016, D030), editor (reserved keys, swap, prefix and dead-key
   refusal), persistence. *Needs*: P1.11. Budget 6 KB.
-- [ ] **P2.6 — `@3sln/ui/toolbar`.** Priority overflow, roving tabindex
-  (D031). Budget 2 KB.
+- [x] **P2.6 — `@3sln/ui/toolbar`.** Priority overflow, roving tabindex
+  (D031). Budget 2 KB (raised to 3.1 KB, see the decision below).
+  Built: `src/compositions/toolbar/index.js` (`<x3ui-toolbar>`, sheet `ui.css.toolbar`), card
+  `deck/toolbar.md`, demo `deck/demos/toolbar.js` (formatting bar on commands with a width slider),
+  tests `test/dom/toolbar.test.js` (23, Chromium + Firefox) and a toolbar case in the shadow-root/RTL
+  harness (`test/dom/shadow-rtl.test.js`, four modes). i18n: "More actions" (en, es). commit: see branch.
+  - API: light-DOM children are the items; `data-priority` per button (default 0, higher stays longer);
+    `data-command="name"` buttons are bound by the toolbar; `hr`/`role=separator` collapse; pinned = any
+    non-button. `toolbar.refresh()`, `toolbar.folded`, event `x3ui-overflow {folded}`; parts `more`, `menu`.
+  - Rules carried from P1.15 all built: strict fill, DOM order preserved, ties fold last-in-DOM first,
+    `<hr>` collapses with a folding neighbour, folded buttons mirrored into `x3ui-menu` via `fillMenu`
+    (toggle becomes `menuitemcheckbox`, activation calls `.click()` on the original), `role=toolbar`,
+    arrows/Home/End RTL-aware across visible controls and the more button, single tab stop.
+  - Learnt: (1) a ResizeObserver on the host that folds inside its callback loops
+    ("ResizeObserver loop completed with undelivered notifications") because folding changes the bar's own
+    height, so the callback only schedules a `requestAnimationFrame` re-layout (one frame of lag at most;
+    `overflow:clip` hides the overshoot). (2) The page's own `hr` rules (norm: `margin:0; block-size:0`)
+    beat `::slotted(hr)` because the outer tree context wins for normal declarations, so the separator
+    look uses `!important` (inner context wins for important). (3) Item widths must include inline margins.
+    (4) Hiding uses the `hidden` attribute plus a module `WeakSet` of what the toolbar hid, so an author's
+    own `hidden` is never undone. (5) Menu entry state is re-read on commands `change` (in a microtask,
+    after the buttons' own repaint), on menu open, and after each layout; entries are rebuilt only when the
+    folded set changes, so an open menu is not disturbed by state changes. (6) `(pointer:coarse)` is not
+    emulable in the Playwright launcher, so the hit-target test asserts the media rule in the sheet, not a
+    measured size on a touch device.
+  - **Decision (D082):** raise the toolbar budget from 2 KB to 3.1 KB (measured 2.94 KB gzip).
+    **Why:** the 2 KB figure sized the concept's 40-line toolbar; roving tabindex, the command mirror
+    (state in both places), RTL, field handling, focus rescue and coarse targets are the P2.6 brief.
+    **Alternatives:** drop the command mirror (apps would sync entries by hand: the drift this system
+    exists to remove); push roving into core (core is full, D071).
+  - **Decision (D083):** fields (`select`, text and range inputs) are arrow-targets but not roving
+    stops: they stay in the normal tab order and keep their own arrows. **Why:** a roving stop on a field
+    that owns the arrow keys would trap the user (no key leaves it except Tab, which would skip the
+    buttons). **Alternatives:** exclude fields from arrow navigation (an arrow could not reach a field);
+    include them as stops (the trap).
+  - **Decision (D084):** the disclosure ladder (at most 3 visible on a phone, 7 on a desktop) is a
+    dev-only `console.warn`, once per bar, only when nothing is folding; never enforced. **Why:** the brief
+    says guidance, and width already decides what folds. **Alternatives:** a `max` attribute that forces
+    folding (rejected: a second way to decide the order of loss).
+  - Not built: the toolbar does not observe its children's size (fonts or a label arriving late need
+    `refresh()`), and `aria-orientation="vertical"` is not supported (horizontal only).
 - [x] **P2.7 — `@3sln/ui/media`.** `mediaCommands`, `mediaSession()` (single
   owner, skip policy default), `x3ui-media-scrubber` (D041). Budget 4 KB.
   Built: `src/compositions/media/` (transport.js, commands.js, session.js,
@@ -1570,6 +1657,41 @@ suite gets slow).
 ### D081 — P2.2: library chrome text lives in the `x3ui.pick` i18n scope (26 messages total in the …
 **Decision**: library chrome text lives in the `x3ui.pick` i18n scope (26 messages total in the template now); steps take `ui` (`choiceStep(ui, …)`) so they can translate "current" and "Set to {v}". **Alternatives:** row titles as `tr => string` functions (rejected: every consumer would need the scope walk; rule is callers translate their own).
 (Recorded in the P2.2 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D082 — P2.6: raise the toolbar budget from 2 KB to 3.1 KB (measured 2.94 KB …
+**Decision**: raise the toolbar budget from 2 KB to 3.1 KB (measured 2.94 KB gzip). **Why:** the 2 KB figure sized the concept's 40-line toolbar; roving tabindex, the command mirror (state in both places), RTL, field handling, focus rescue and coarse targets are the P2.6 brief. **Alternatives:** drop the command mirror (apps would sync entries by hand: the drift this system exists to remove); push roving into core (core is full, D071).
+(Recorded in the P2.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D083 — P2.6: fields (`select`, text and range inputs) are arrow-targets but not roving stops: they …
+**Decision**: fields (`select`, text and range inputs) are arrow-targets but not roving stops: they stay in the normal tab order and keep their own arrows. **Why:** a roving stop on a field that owns the arrow keys would trap the user (no key leaves it except Tab, which would skip the buttons). **Alternatives:** exclude fields from arrow navigation (an arrow could not reach a field); include them as stops (the trap).
+(Recorded in the P2.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D084 — P2.6: the disclosure ladder (at most 3 visible on a phone, 7 on a desktop) is a dev-only …
+**Decision**: the disclosure ladder (at most 3 visible on a phone, 7 on a desktop) is a dev-only `console.warn`, once per bar, only when nothing is folding; never enforced. **Why:** the brief says guidance, and width already decides what folds. **Alternatives:** a `max` attribute that forces folding (rejected: a second way to decide the order of loss).
+(Recorded in the P2.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D085 — P2.4: the search size entry counts only its own bytes, `../pick/index.js` being external like …
+**Decision**: the search size entry counts only its own bytes, `../pick/index.js` being external like core (`.size-limit.mjs` `coreExternal` now also skips the pick entry). **Why:** pick is the shell apps import beside search and has its own 7.2 KB entry; counting it would charge search 7 KB it does not own. **Alternatives:** count pick in (search could not fit 6 KB); import pick lazily (an async seam for no saving).
+(Recorded in the P2.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D086 — P2.4: engines other than lexical are a separate subpath, `@3sln/ui/search/engines` (own 3 KB …
+**Decision**: engines other than lexical are a separate subpath, `@3sln/ui/search/engines` (own 3 KB entry), while the lexical engine stays in the main entry. **Why:** the top hit and the commands section need a synchronous scorer at first paint, so lexical cannot be lazy; semantic and hybrid are only used by apps with a model. **Alternatives:** one entry (4.7 KB, fits, but every search app pays for fusion it may not use); lazy `import()` of the engines (a first-query delay and an async seam).
+(Recorded in the P2.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D087 — P2.4: the commands source is internal to each service (never in the registry) and uses its own …
+**Decision**: the commands source is internal to each service (never in the registry) and uses its own lexical engine whatever the app configured. **Why:** it cannot orphan or be shadowed (review bugs 1, 20) and a semantic engine would have to embed every command label. **Alternatives:** register it like any source with the global engine.
+(Recorded in the P2.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D088 — P2.4: rows are read through `live` for commands, hybrid names failed engines in `failed` and …
+**Decision**: rows are read through `live` for commands, hybrid names failed engines in `failed` and search turns it into the note `"<engine> unavailable"` in pick's scope, so engines stay DOM-free and untranslated. **Alternatives:** engines yield a preformatted note (English in a DOM-free module).
+(Recorded in the P2.4 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
