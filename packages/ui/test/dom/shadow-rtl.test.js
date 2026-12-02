@@ -324,6 +324,23 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
+    it('commands: after clicking into the note, hovering Bold shows its tooltip with the shortcut', async () => {
+      m = await mount(commands, mode);
+      const tip = () => document.querySelector('x3ui-tooltip');
+      const ta = m.$('textarea'), bold = m.$('[data-command="note.bold"]');
+      const mouse = (type, [x, y]) => executeServerCommand('mouse', {type, x, y});
+      const at = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+      for (const t of ['move', 'down', 'up']) await mouse(t, at(ta));
+      expect(await until(() => (m.root.activeElement ?? document.activeElement) === ta), 'the click focused the note').to.equal(true);
+      await mouse('move', at(bold));
+      expect(await until(() => tip()?.matches(':popover-open')), 'the tooltip opens').to.equal(true);
+      const text = tip().shadowRoot.textContent;
+      expect(text).to.contain('Bold');
+      expect(text).to.contain(ui.keys.formatAria(bold.getAttribute('aria-keyshortcuts')));
+      ui.tooltips.hide();
+      expect(errors).to.deep.equal([]);
+    });
+
     it('toast: Delete shows an Undo toast bottom-centre inside the viewport and Undo restores the note; with a status provider it sits beside it', async () => {
       m = await mount(toast, mode);
       const titles = () => [...m.container.querySelectorAll('#notes li span')].map(s => s.textContent);

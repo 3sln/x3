@@ -8,6 +8,7 @@
 import {place} from './place.js';
 import {keys} from './keys.js';
 import {gesture} from './gesture.js';
+import {delegate} from './delegate.js';
 
 export const TOOLTIP_CSS = `
 :host{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;max-inline-size:18rem;}
@@ -84,6 +85,11 @@ export function startTooltips(ui) {
 
   const on = {
     pointerdown: e => { lastPointer = e.pointerType; hide(); },
+    keydown: e => { if (e.key === 'Escape' && current) hide(); },
+    scroll: hide,
+  };
+  // over/focus events inside one shadow root never reach the document: delegated into roots too
+  const off = delegate(doc, {
     // per-event pointerType: an iPad with a trackpad gets tooltips, a finger never does
     pointerover: e => {
       if (e.pointerType === 'touch' || gesture.active.length) return;
@@ -98,11 +104,8 @@ export function startTooltips(ui) {
       if (t && lastPointer !== 'touch' && t.matches(':focus-visible')) show(t, 250, true); else hide();
     },
     focusout: hide,
-    keydown: e => { if (e.key === 'Escape' && current) hide(); },
-    scroll: hide,
-  };
-  const opts = {pointerdown: true, keydown: true, scroll: true};
-  for (const [t, f] of Object.entries(on)) doc.addEventListener(t, f, opts[t] ?? false);
+  });
+  for (const t in on) doc.addEventListener(t, on[t], true);
   let live = true;
   return {
     hide,
@@ -111,7 +114,8 @@ export function startTooltips(ui) {
       if (!live) return;
       live = false;
       clearTimeout(timer); clearTimeout(hideTimer);
-      for (const [t, f] of Object.entries(on)) doc.removeEventListener(t, f, opts[t] ?? false);
+      off();
+      for (const t in on) doc.removeEventListener(t, on[t], true);
       tip?.remove(); tip = null;
     },
   };

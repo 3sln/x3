@@ -177,6 +177,19 @@ describe('sequences: end on click, focus, blur; never complete in an editable', 
     expect(k.pending).to.equal(false);
   });
 
+  it('a focus move inside one shadow root ends it', async () => {
+    const {k, bind, ran} = make({});
+    const root = mount('<div></div>').firstElementChild.attachShadow({mode: 'open'});
+    root.innerHTML = '<button id="b">b</button><input id="f">';
+    bind('s', 'g d');
+    root.querySelector('#b').focus();
+    await sendKeys({press: 'g'});
+    await untilPending(k, true);
+    root.querySelector('#f').focus(); // focusin stays inside the root: it never reaches the document
+    expect(k.pending).to.equal(false);
+    expect(ran).to.deep.equal([]);
+  });
+
   it('window blur ends it, and no synthetic Escape reaches app listeners', async () => {
     const {k, bind, ran} = make({});
     mount('<button id="b">b</button>').querySelector('#b').focus();

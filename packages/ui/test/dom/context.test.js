@@ -58,6 +58,19 @@ describe('context: focus', () => {
     expect(ctx.has('inner.focused')).to.equal(true);
   });
 
+  it('follows focus moving between two elements of one shadow root', () => {
+    const h = m('<div id="host"></div>');
+    const root = h.querySelector('#host').attachShadow({mode: 'open'});
+    root.innerHTML = '<div id="a"><button>a</button></div><div id="b"><button>b</button></div>';
+    offs.push(ctx.track(root.getElementById('a'), 'left'), ctx.track(root.getElementById('b'), 'right'));
+    root.querySelector('#a button').focus();
+    expect(ctx.has('left.focused')).to.equal(true);
+    // focusin/focusout from here on stay inside the root: they never reach the document
+    root.querySelector('#b button').focus();
+    expect(ctx.has('right.focused')).to.equal(true);
+    expect(ctx.has('left.focused')).to.equal(false);
+  });
+
   it('a disposer clears the flag and stops tracking; double dispose is safe', () => {
     const h = m('<div id="t"><button id="in">a</button></div>');
     const off = ctx.track(h.querySelector('#t'), 'table');

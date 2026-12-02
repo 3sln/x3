@@ -1,8 +1,9 @@
 // ui.context: named, labelled UI flags that `when` clauses on keys and commands read.
 // Three sources and no global observers: focus (one capture focusin/focusout pair per
-// document, decided from composedPath so shadow roots work), visibility (one
+// document and per shadow root focus has entered, decided from composedPath), visibility (one
 // IntersectionObserver per tracked element) and manual flags. Nothing touches the
 // DOM until the first track().
+import {delegate} from './delegate.js';
 
 /** Weight of a term by what it tests (D027). A negation weighs like its term; a function weighs 1. */
 export const WEIGHT = Object.freeze({focus: 4, manual: 2, visible: 1, fn: 1});
@@ -62,10 +63,12 @@ export function createContext({window: win = globalThis} = {}) {
   function wire() {
     if (wired || !win.document) return;
     wired = true;
-    const doc = win.document;
-    doc.addEventListener('focusin', e => refocus(e.composedPath()), true);
-    // focus leaving the page, or its node being removed, reports no relatedTarget: re-read once it settles
-    doc.addEventListener('focusout', e => { if (!e.relatedTarget) win.setTimeout(() => refocus(deepPath())); }, true);
+    // delegated into shadow roots too: a focus move inside one root never reaches the document
+    delegate(win.document, {
+      focusin: e => refocus(e.composedPath()),
+      // focus leaving the page, or its node being removed, reports no relatedTarget: re-read once it settles
+      focusout: e => { if (!e.relatedTarget) win.setTimeout(() => refocus(deepPath())); },
+    }, true);
   }
 
   function has(id) {

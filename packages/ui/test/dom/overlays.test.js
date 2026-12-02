@@ -736,6 +736,56 @@ describe('tooltips', () => {
     expect(m.open, 'a hint popover leaves auto popovers open').to.equal(true);
   });
 
+  // A pointer or focus move between two elements of one shadow root never reaches the document
+  // (target and relatedTarget retarget to the same host), so tooltips listen in the roots too.
+  const label = () => tip()?.shadowRoot.querySelector('.l').textContent;
+  const shadowed = (parent, html) => {
+    const h = parent === host ? mk('<div style="position:absolute;left:100px;top:100px"></div>') : parent.appendChild(document.createElement('div'));
+    const root = h.attachShadow({mode: 'open'});
+    root.innerHTML = html;
+    return root;
+  };
+  const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+
+  it('inside a shadow root: hover a button after clicking a textarea beside it', async () => {
+    const root = shadowed(host, '<textarea style="display:block;width:200px;height:60px"></textarea><button aria-label="Bold" aria-keyshortcuts="Control+B" style="width:40px;height:40px"></button>');
+    const [ta, b] = root.querySelectorAll('textarea, button');
+    const [x, y] = center(ta);
+    await mouse('move', x, y);
+    await mouse('down', x, y);
+    await mouse('up', x, y);
+    expect(await until(() => root.activeElement === ta), 'the click focused the textarea').to.equal(true);
+    await mouse('move', ...center(b));
+    await until(visible);
+    expect(visible(), 'the hover inside the root shows the tooltip').to.equal(true);
+    expect(label()).to.equal('Bold');
+    expect(tip().shadowRoot.querySelector('.k').textContent).to.equal((await import('../../src/core/keys.js')).keys.formatAria('Control+B'));
+  });
+
+  it('inside a shadow root: Tab between two icon buttons moves the tooltip with focus', async () => {
+    document.activeElement?.blur?.();
+    const root = shadowed(host, '<button aria-label="One" style="width:40px;height:40px"></button><button aria-label="Two" style="width:40px;height:40px"></button>');
+    await sendKeys({press: 'Tab'});
+    expect(root.activeElement?.getAttribute('aria-label')).to.equal('One');
+    await until(() => visible() && label() === 'One');
+    expect(label()).to.equal('One');
+    await sendKeys({press: 'Tab'});
+    expect(root.activeElement?.getAttribute('aria-label')).to.equal('Two');
+    await until(() => visible() && label() === 'Two');
+    expect(label(), 'the tooltip follows focus inside the root').to.equal('Two');
+  });
+
+  it('inside a nested shadow root: hover moves from an outer button to inner ones', async () => {
+    const outer = shadowed(host, '<button aria-label="Outer" style="width:40px;height:40px"></button>');
+    const inner = shadowed(outer, '<button aria-label="A" style="width:40px;height:40px"></button><button aria-label="B" style="width:40px;height:40px"></button>');
+    const [a, b] = inner.querySelectorAll('button');
+    for (const [el, want] of [[outer.querySelector('button'), 'Outer'], [a, 'A'], [b, 'B']]) {
+      await mouse('move', ...center(el));
+      await until(() => visible() && label() === want);
+      expect(label(), want).to.equal(want);
+    }
+  });
+
   it('moves into an open modal (outside it, the tooltip would be inert)', async () => {
     const d = mk('<dialog><button aria-label="In dialog" style="width:40px;height:40px"></button></dialog>');
     ui.dialog(d).show();

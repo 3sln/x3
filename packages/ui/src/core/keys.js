@@ -5,6 +5,7 @@
 import {DEV} from '#dev';
 import {context as defaultContext} from './context.js';
 import {i18n} from './i18n.js';
+import {delegate} from './delegate.js';
 import {
   MODS, aria, canonOf, eventMods, format, formatAria, identify, keyOf, normalize, parseCombo, reserved as reservedFor, loadReserved,
 } from './keys-identity.js';
@@ -163,7 +164,7 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
     // a pending sequence ends on a click, a focus move or a blur, so it cannot complete later in a field
     on(doc, 'pointerdown', cancel, true);
     on(doc, 'click', cancel, true);
-    on(doc, 'focusin', cancel, true);
+    cleanups.push(delegate(doc, {focusin: cancel}, true)); // a move inside a shadow root never reaches doc
     on(win, 'blur', cancel);
     unsub = context.subscribe?.(() => fire('live'));
     if (!env.layout) win.navigator?.keyboard?.getLayoutMap?.().then(map => { env.layout = map; }).catch(() => {});

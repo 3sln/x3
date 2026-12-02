@@ -1820,6 +1820,42 @@ core patches.
     (27 files, serial). `bun run lint` ok. `bun run size` ok, unchanged (core 34.39/35). `bun run build` ok (31 cards).
     Demo screenshotted at 1280×800 and 390×844 (touch, Chromium) before and after scroll, popover and sheet.
 
+- [x] **P5.5 — Shadow-root event delegation.** Maintainer bug: in the commands demo (mounted in a shadow root by the
+  deck), clicking the note and then hovering a toolbar button showed no shortcut tooltip. Commit: see branch.
+  - **Cause:** events with a relatedTarget (pointerover/out, focusin/out, mouseover/out) never reach the document when
+    the pointer or focus moves between two elements of one shadow root: at the host, target and relatedTarget retarget
+    to the same node and the event path stops. Document-level delegation in tooltips (`pointerover`, `focusin`,
+    `focusout`), ui.context (`focusin`/`focusout` capture: focus flags went stale) and keys (`focusin` capture: a
+    pending sequence survived a focus move) missed every such move. Audit of `src/`: no other document/window
+    listener for these types (toolbar, toast, menu and nook listen on their own elements; window `blur` is unaffected).
+  - **Built:** `src/core/delegate.js`, internal (not exported): `delegate(doc, {type: fn}, capture?) → off`. Listens on
+    the document and on every ShadowRoot found in `composedPath()` of an event that reaches any of its listeners
+    (WeakSet, once per root), so an outer root's listener learns nested roots; capture `pointerdown`/`keydown` on the
+    document teach roots entered before it started. Each fn runs once per event (WeakSet of handled events). `off()`
+    removes document and root listeners; roots are held as WeakRefs. Used by tooltip.js, context.js, keys.js.
+  - Tests (failed before the fix in Chromium and Firefox, pass after): `delegate.test.js` (the platform behaviour;
+    learn, once-per-event, off; pointerdown and nested learning; `ui.dispose()` leaves no tooltip handling in a learnt
+    root, iframe); overlays: real click on a textarea then real move to `button[aria-label][aria-keyshortcuts]` in the
+    same root shows label + shortcut; Tab between two icon buttons in one root moves the tooltip; nested root hover
+    outer → inner A → inner B; context: focus moving between two tracked elements of one root; keys: a focus move inside
+    one root ends a pending sequence; shadow-rtl: commands demo, click the note then hover Bold → tooltip with the
+    formatted shortcut (all four modes; it failed in both shadow modes before).
+  - **Decision (D-pending):** delegate into each shadow root an event has come through, learnt from `composedPath()`,
+    instead of observing the DOM for shadow roots. **Why:** no document-wide MutationObserver (maintainer rule); a root
+    the user is inside has already produced an event that reached the document or an outer root (entering pointerover,
+    focusin, pointerdown, keydown), so learning is lazy and complete for user-driven moves; ~0.16 KB gz.
+    **Alternatives:** a MutationObserver/attachShadow patch to find roots (rejected rule / global patch); listening
+    on `pointermove` everywhere (works, costs a composedPath per move); asking apps to call a helper per root (the
+    maintainer rejected `ui.adopt(root)`-style per-root calls).
+  - Learnt: tooltip `scroll` is a capture listener on the document; scroll in a scroller inside a shadow root is not
+    composed and never reaches it, so a tooltip over such a scroller stays until the pointer moves. Not fixed here
+    (would cost bytes in core); candidate for the same helper if it shows up.
+  - Gates (all run locally): `bun run test`: Node 221/221, Bun 221/221, DOM Chromium 782/782, Firefox 775 + 6 skipped
+    (28 files, serial; two full runs each had one known Firefox flake, pick sheet geometry once and the nook-mobile
+    120 s browser timeout once, both passing on rerun of the file). `bun run lint` ok. `bun run size` ok (core
+    34.55/35, was 34.39). `bun run build` ok (31 cards). Cards unchanged: tooltip and context already document shadow
+    roots as supported.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
@@ -2594,6 +2630,8 @@ page flow; accent overuse broke "one accent per screen".
 ---
 
 ## Findings
+
+- Events with a relatedTarget (pointerover/out, mouseover/out, focusin/out) are not dispatched to the document when the pointer or focus moves between two elements of the same shadow root (DOM dispatch: the path stops where the retargeted target equals the retargeted relatedTarget; verified in Chromium and Firefox). Document-level delegation of these events must also listen in the shadow roots (core `delegate`, P5.5).
 
 - Test flakes seen during P3 (all pass on rerun): Chromium occasionally drops the click of the first tap after page load (nook-mobile does a warm-up tap); Firefox occasionally hits the 120 s browser timeout on a file. Watch; if they recur on main, investigate the wtr/playwright launch rather than adding waits.
 
