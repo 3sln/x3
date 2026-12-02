@@ -37,12 +37,10 @@ toaster.show('Could not reach the server', {kind: 'error', timeout: 0});
 
 ## Behaviour
 
-- **Announced politely.** Toasts live in a `role="status"`, `aria-live="polite"` region labelled "Notifications".
-- **Time to act.** The timer pauses while a toast is hovered or focused, and resumes with two seconds' grace. Escape inside a toast dismisses it. The region sits at the end of the page, so Tab reaches its actions after the page's own controls.
-- **Inside modals.** While a modal is open, toasts appear inside the topmost one so they stay clickable, and follow as modals open and close. A toast is not a layer: `ui.layers` ignores it and it blocks no keys.
-- **Motion.** Toasts fade and rise in and out; with reduced motion they appear and disappear at once.
-- **Forced colours.** A `Canvas` surface with a `CanvasText` border.
-- **Text.** "Undo", "Dismiss" and "Notifications" are translated from the shipped catalogue. Translate your own messages.
+- Toasts live in a `role="status"`, `aria-live="polite"` region labelled "Notifications".
+- The timer pauses while a toast is hovered or focused, and resumes with two seconds' grace. Escape inside a toast dismisses it. The region sits at the end of the page, so Tab reaches its actions after the page's own controls.
+- While a modal is open, toasts appear inside the topmost one so they stay clickable, and follow as modals open and close. A toast is not a layer: `ui.layers` ignores it and it blocks no keys.
+- "Undo", "Dismiss" and "Notifications" come from the shipped catalogue. Translate your own messages.
 
 ## Where it appears
 

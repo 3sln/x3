@@ -9,9 +9,7 @@ slug: nook
 
 The nook is a navigation and actions surface that people learn once and use in every 3sln app. It is one button, either the last cell of the app's bottom bar or floating in the bottom corner on the person's side. Everything the app can **do** or **go to** is behind it.
 
-> Every 3sln app has a nook: a button at the end of the bottom bar, or floating in a bottom corner on your side. Everything the app can do is behind it. Tap or swipe it; on a keyboard, hold Alt.
-
-The nook is **opt-in**. It is off unless the app turns it on by default, and each person can turn it on or off for one app or for every app. When it is on, the app hides its own chrome with CSS. When it is off, the app's usual UI shows.
+The nook is **opt-in**. It is off unless the app turns it on by default, and each person can turn it on or off for one app or for every app. When it is on, the app hides its own chrome with CSS.
 
 <deck-demo id="x3ui-nook" src="/demos/nook.js"></deck-demo>
 
@@ -27,7 +25,7 @@ The nook has three depths, the same in every app:
 
 **Nook options** is the nook's own menu: the guide and the person's preferences. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it.
 
-**Quick items keep their places.** Slot 3 is always the same item, even when that item can't run right now. It stays in place, dimmed, and says why when picked. That makes blind flicks and Alt+3 reliable. Phones show 4 to 6 slots depending on width (4 at 320 px, 5 at 390 px, 6 at 430 px); with a keyboard there are up to 9.
+**Quick items keep their places.** Slot 3 is always the same item, even when that item can't run right now. It stays in place, dimmed, and says why when picked. Phones show 4 to 6 slots depending on width (4 at 320 px, 5 at 390 px, 6 at 430 px); with a keyboard there are up to 9.
 
 **What picking a quick item does:** a plain action runs, a toggle flips, and a two-option choice flips. A choice with three or more options, or a range (like a seek position), asks instead of guessing. Actions close the nook; switches keep it open.
 
@@ -83,7 +81,7 @@ Every nook surface has a shortcut, and the person can remap any of them in the s
 
 Mod+K goes to a mounted `<x3ui-search>` or an installed palette first (the palette also keeps Mod+Shift+P); without either, it opens the menu's find field.
 
-These keys follow the [keys](./?c=%2Fkeys.md) rules: digits match by key position (so AZERTY and ⌥ work), letters match by what the key types, and none fire while typing in a field (Mod+K is the exception) or while the nook is off or a dialog is open. Key names are translated in tooltips, menus and hints.
+These keys follow the [keys](./?c=%2Fkeys.md) rules: digits match by key position (so AZERTY and ⌥ work), letters match by what the key types, and none fire while typing in a field (Mod+K is the exception) or while the nook is off or a dialog is open.
 
 On Linux and ChromeOS the browser may take Alt+1 … 9 to switch tabs. The shortcut editor there won't assign Alt+digit to app commands, but always lets the person record Alt+N back onto `quick.1` … `quick.9`.
 
@@ -140,7 +138,7 @@ x3ui-nook-frame:state(floating) .tabbar { display: none }
 | `search` | Find opens it | Find opens the palette, else the menu's field |
 | `palette` | Find (without search) opens it | Find opens the menu's field |
 
-The nook's items are commands, so a toolbar button, a palette row, a shortcut and a nook slot are views of one registration and always agree on state and availability. Put the app's actions and destinations in the nook, not its settings pages or panels.
+Nook items are commands, so they share state and availability with toolbar buttons, palette rows and shortcuts. Put the app's actions and destinations in the nook, not its settings pages or panels.
 
 ### `<x3ui-nook-frame>`
 
@@ -169,18 +167,18 @@ A frame only docks into `<x3ui-nook-dock>` elements inside its own subtree (shad
 
 Marks a spot in the app's chrome where the nook can dock, such as the last cell of a tab bar or a status bar.
 
-- Its **children are the fallback**: they show whenever the nook isn't docked there, and stay connected the whole time.
+- Its children are the fallback: they show whenever the nook isn't docked there, and stay connected the whole time.
 - While docked, it shows the nook cell: the nook mark and its `label` (default "More"). The cell is named by that label and described as "Nook".
 - A dock that is `disabled`, or hidden by the app's CSS (say at desktop widths), isn't used.
 - Styling hook: `:state(docked)`.
 
 ### Placement
 
-- **Button mode** is the person's choice: `auto` (docked when the app shows a visible dock, else floating), `docked` or `floating`.
-- **Side.** The floating button sits in the bottom corner of the person's hand. It's a physical side: right stays right on a right-to-left page.
-- **Edges.** Its centre is at least 48 px from the side edge and 56 px from the bottom, above the safe area and the app's own bottom chrome. Its hit area grows inward and upward only, away from the system back and home gestures. Don't put a floating action button on the nook's side.
-- **Insets.** Set `--x3-app-inset-bottom` to the height of the app's own bottom chrome. While floating, the nook reserves `--x3-overlay-inset-bottom`, so toasts and mini players sit above it. Docked or off, it reserves nothing.
-- **Idle.** With a mouse, the floating button fades to 45% while the pointer is more than 160 px away, and returns on approach, hover or focus.
+- Button mode is the person's choice: `auto` (docked when the app shows a visible dock, else floating), `docked` or `floating`.
+- The floating button sits in the bottom corner of the person's hand. It's a physical side: right stays right on a right-to-left page.
+- Its centre is at least 48 px from the side edge and 56 px from the bottom, above the safe area and the app's own bottom chrome. Its hit area grows inward and upward only, away from the system back and home gestures. Don't put a floating action button on the nook's side.
+- Set `--x3-app-inset-bottom` to the height of the app's own bottom chrome. While floating, the nook reserves `--x3-overlay-inset-bottom`, so toasts and mini players sit above it. Docked or off, it reserves nothing.
+- With a mouse, the floating button fades to 45% while the pointer is more than 160 px away, and returns on approach, hover or focus.
 
 ### Quick items
 
@@ -242,31 +240,28 @@ n.frame.use((await import('@3sln/ui/nook/touch')).default);
 
 ### Preferences and storage
 
-Preferences live in `localStorage` under @3sln/ui's key scheme ([install](./?c=%2Finstall.md)), separate from the app's own storage, and sync across tabs. A stored value of the wrong shape is ignored.
+Preferences live in `localStorage` under @3sln/ui's key scheme ([install](./?c=%2Finstall.md)), separate from the app's own storage, and sync across tabs.
 
 | Key | Holds |
 |---|---|
 | `x3ui:v1:shared:nook` | The person's settings for every 3sln app on this origin: `hand` (`left`/`right`), an "everywhere" `enabled`, `sensitivity` (`gentle`/`normal`/`quick`), `haptics` (default on) and `holdHints` (unset until chosen; the app's keymap setting applies until then) |
 | `x3ui:v1:app:<app>:nook` | This app's `enabled`, `handle` (`auto`/`docked`/`floating`) and `hinted` (the first-run hint was shown) |
 
-On or off resolves from the app record, then the everywhere setting, then the frame's `default`. `n.frame.setPref(patch, {everywhere})` writes; `everywhere` sends `enabled` to the shared record. `n.frame.reset()` forgets this app's record and keeps the shared one. Apps on different origins can't share preferences.
+On or off resolves from the app record, then the everywhere setting, then the frame's `default`. `n.frame.setPref(patch, {everywhere})` writes; `everywhere` sends `enabled` to the shared record. `n.frame.reset()` forgets this app's record and keeps the shared one.
 
 ## Accessibility
 
-- **Nothing needs a gesture or a held key.** Tap or Enter opens the menu, which lists every command with its state and reason. The strips and gestures are shortcuts to the same commands. The touch layer and hold row are `aria-hidden` and never take focus.
-- **Names.** The button is named "Nook", with `aria-haspopup` and `aria-expanded`. A docked cell is named by its label and described as "Nook". The quick row is a labelled toolbar of buttons, with `aria-pressed` on toggles. Menu groups are labelled groups. Shortcuts go in `aria-keyshortcuts`.
-- **Keyboard.** Tab reaches the button, and the numbered strip shows on focus, so digits and arrows work without holding a modifier.
-- **Menu.** Arrow keys, Home and End move along the quick row as drawn. On touch slot 1 is nearest the thumb; with a keyboard slot 1 is leftmost.
-- **Motion and contrast.** Animations follow reduced-motion settings. Forced-colours mode draws borders on the button and floating cards. Text scales with the page.
-- **Undo** comes with every range committed from the strip (when nook has the toast driver).
-- The hint and guide are text with real buttons; the guide announces each step as it's done.
+- Nothing needs a gesture or a held key. Tap or Enter opens the menu, which lists every command with its state and reason. The strips and gestures are shortcuts to the same commands. The touch layer and hold row are `aria-hidden` and never take focus.
+- The button is named "Nook", with `aria-haspopup` and `aria-expanded`. A docked cell is named by its label and described as "Nook". The quick row is a labelled toolbar of buttons, with `aria-pressed` on toggles. Menu groups are labelled groups. Shortcuts go in `aria-keyshortcuts`.
+- Arrow keys, Home and End move along the quick row as drawn. On touch slot 1 is nearest the thumb; with a keyboard slot 1 is leftmost.
+- The guide announces each step as it's done.
 
 ## Customising
 
-- **Theme** with the usual tokens (`--x3-surface-float`, `--x3-elevation-float`, `--x3-line`, accent, radius and motion tokens). There are no nook-specific tokens. Parts: `::part(handle)` for the button, `::part(cell)` for a dock cell.
-- **The mark.** Define a `nook` icon with `ui.icons.define('nook', …)` before installing the nook.
-- **Text.** Chrome text is in the `x3ui.nook` i18n scope (English and Spanish included). Add a catalogue for that scope to translate or reword it.
-- **Your own layer.** `frame.use(factory)` attaches a layer: `factory(nook)` returns `{handle(el) -> cleanup, dispose()}`, and `handle` is called for the floating button and every dock cell. A layer that handles a click itself calls `preventDefault()` so the frame doesn't also open the menu. Gestures and held keys should use `frame.interaction()`.
+- Theme with the shared tokens (`--x3-surface-float`, `--x3-elevation-float`, `--x3-line`, accent, radius and motion tokens). Parts: `::part(handle)` for the button, `::part(cell)` for a dock cell.
+- For your own mark, define a `nook` icon with `ui.icons.define('nook', …)` before installing the nook.
+- Chrome text is in the `x3ui.nook` i18n scope (English and Spanish included). Add a catalogue for that scope to translate or reword it.
+- `frame.use(factory)` attaches a layer: `factory(nook)` returns `{handle(el) -> cleanup, dispose()}`, and `handle` is called for the floating button and every dock cell. A layer that handles a click itself calls `preventDefault()` so the frame doesn't also open the menu. Gestures and held keys should use `frame.interaction()`.
 
 ## Reference
 

@@ -39,12 +39,12 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 
 ## What it shows
 
-- **Sections are command groups.** Within a group: higher `priority` first, then registration order. Groups with a command made available by the current context come first.
-- **Each row** shows the command's label, `description`, `icon`, and its first shortcut formatted for the platform (`⇧⌘P` on a Mac). The shortcut shown always reflects remaps.
-- **Context chips.** A command with a `when` shows the contexts that make it available ("Select next row · Table is focused"). Negated terms are not shown.
-- **Unavailable commands are hidden**: disabled ones, ones whose `when` is false, and ones belonging outside the open dialog. Set `show-unavailable` (or `showUnavailable: true`) to list them dimmed with the reason, for a help view. `listed: false` commands never appear.
-- **State.** A toggle shows its switch, a choice its current option, a range its formatted value. When state changes (a player's position, say) those cells update in place; rows and the highlight do not move.
-- **Filtering** matches label, group, description and aliases, ignoring case and accents. Every word must match somewhere; label matches rank first and are highlighted. A leading `>` is ignored, so the same text works in a [search](./?c=%2Fsearch.md) that includes commands.
+- Sections are command groups. Within a group: higher `priority` first, then registration order. Groups with a command made available by the current context come first.
+- Each row shows the command's label, `description`, `icon`, and its first shortcut formatted for the platform (`⇧⌘P` on a Mac). The shortcut shown always reflects remaps.
+- A command with a `when` shows the contexts that make it available ("Select next row · Table is focused"). Negated terms are not shown.
+- Unavailable commands are hidden: disabled ones, ones whose `when` is false, and ones belonging outside the open dialog. Set `show-unavailable` (or `showUnavailable: true`) to list them dimmed with the reason, for a help view. `listed: false` commands never appear.
+- A toggle shows its switch, a choice its current option, a range its formatted value. When state changes (a player's position, say) those cells update in place; rows and the highlight do not move.
+- Filtering matches label, group, description and aliases, ignoring case and accents. Every word must match somewhere; label matches rank first and are highlighted. A leading `>` is ignored, so the same text works in a [search](./?c=%2Fsearch.md) that includes commands.
 
 ## What Enter does
 
@@ -62,9 +62,9 @@ The palette keeps the [context](./?c=%2Fcontext.md) it was opened from: a comman
 
 ## Shortcuts
 
-- **Mod+K and other owners.** `palette.open` binds Mod+K at priority -10. A mounted [`<x3ui-search>`](./?c=%2Fsearch.md) (priority 0) takes Mod+K while it is on the page, and the palette keeps Mod+Shift+P. If the search is hidden with CSS, Mod+K opens the palette. The nook's `nook.find` (priority -20) yields to both. The keymap editor shows Mod+K as shared; that is expected, priority decides.
-- **Both defaults work inside text fields** (`allowInEditable`). If your app uses Mod+K for something else, such as a rich-text link command, pass `keys` or remap. Mod+Shift+P opens a private window in Firefox; remap it if that matters to your users.
-- **Registrations stack.** When a second palette or element is removed, the earlier `palette.open` and its keys come back.
+- `palette.open` binds Mod+K at priority -10. A mounted [`<x3ui-search>`](./?c=%2Fsearch.md) (priority 0) takes Mod+K while it is on the page, and the palette keeps Mod+Shift+P. If the search is hidden with CSS, Mod+K opens the palette. The nook's `nook.find` (priority -20) yields to both. The keymap editor shows Mod+K as shared; priority decides which runs.
+- Both defaults work inside text fields (`allowInEditable`). If your app uses Mod+K for something else, such as a rich-text link command, pass `keys` or remap. Mod+Shift+P opens a private window in Firefox; remap it if that matters to your users.
+- Registrations stack: when a second palette or element is removed, the earlier `palette.open` and its keys come back.
 
 ## Text
 

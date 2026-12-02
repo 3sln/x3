@@ -7,7 +7,7 @@ slug: media
 
 # Media
 
-`@3sln/ui/media` connects any player (an `<audio>` element, an audiobook player, a custom engine) to commands, the OS media controls and a scrubber. It has four parts: the **Transport** contract your player implements, **`mediaCommands`**, **`mediaSession`** and **`<x3ui-media-scrubber>`**.
+`@3sln/ui/media` connects any player (an `<audio>` element, an audiobook player, a custom engine) to commands, the OS media controls and a scrubber.
 
 `install(ui)` defines the scrubber and returns the media driver: `commands(transport, options)` and `session(transport, options)` (the two functions below, bound to `ui`), `css.scrubber` (the scrubber's stylesheet, which it adopts itself) and `dispose()`.
 
@@ -19,7 +19,9 @@ const ui = install(document);
 const player = media.install(ui);
 const transport = media.fromMediaElement(audio);
 const offs = [player.commands(transport, {quick: {toggle: 99, seek: 85}}), player.session(transport)];
-``` The full audiobook player (`<x3ui-audiobook>`) is built on these and documented separately.
+```
+
+The full audiobook player, `<x3ui-audiobook>`, is built on these.
 
 <deck-demo id="x3ui-media" src="/demos/media.js"></deck-demo>
 
@@ -70,11 +72,11 @@ Labels are translated under the `x3ui.media` i18n scope, and durations are forma
 
 Connects the transport to the OS media controls (lock screen, headset buttons, notification shade). A page has only one media session, so starting a new one disposes the previous one. Disposing an old session that has already been replaced leaves the new one alone.
 
-- **Play and pause are explicit.** A Bluetooth "pause" while already paused never starts playback. `stop` pauses.
-- **Seeking.** `seekto`, `seekbackward` and `seekforward` go straight to the transport.
-- **Previous and next.** `policy: 'skip'` (default) makes the previous and next track buttons skip back and forward by `skip` (default `[10, 30]` seconds). This suits audiobooks, where a book is one track and Android shows only four buttons. `policy: 'chapter'` moves between chapters, and leaves those buttons out if the transport has no `next` or `prev`.
-- **Metadata.** `metadata: state => ({title, artist, album, artwork})` (default: the title) is sent with playback state on every change. Position is sent when it jumps or when the rate, duration or play state changes, and never while the duration is unknown.
-- **Dispose** clears every handler, the metadata, the position and the playback state.
+- A Bluetooth "pause" while already paused never starts playback. `stop` pauses.
+- `seekto`, `seekbackward` and `seekforward` go straight to the transport.
+- `policy: 'skip'` (default) makes the previous and next track buttons skip back and forward by `skip` (default `[10, 30]` seconds). This suits audiobooks, where a book is one track and Android shows only four buttons. `policy: 'chapter'` moves between chapters, and leaves those buttons out if the transport has no `next` or `prev`.
+- `metadata: state => ({title, artist, album, artwork})` (default: the title) is sent with playback state on every change. Position is sent when it jumps or when the rate, duration or play state changes, and never while the duration is unknown.
+- Disposing clears every handler, the metadata, the position and the playback state.
 
 ## `<x3ui-media-scrubber>`
 
@@ -84,8 +86,8 @@ A slider over any range command. `command` defaults to `player.seek`.
 <x3ui-media-scrubber command="player.seek"></x3ui-media-scrubber>
 ```
 
-- **Only its own drags.** It reacts only to a pointer that went down on its track ([gesture ownership](./?c=%2Fgesture.md)); a drag that starts elsewhere and crosses it does nothing. After 4 px of sideways movement it takes the pointer; before that the page can still scroll vertically.
-- **One commit per drag.** While dragging it previews the value (a tooltip shows the time) and runs the command once on release, so one Undo undoes it. A tap commits where it landed. The `x3ui-scrub` event (bubbles, composed) reports `{value, previous}` on each commit.
-- **Keyboard.** Arrow keys move by the command's `step` (5 s for `player.seek`), `PageUp` and `PageDown` by its big step (30 s), and `Home` and `End` jump to the ends. Arrow keys are mirrored in right-to-left layouts.
-- **Accessibility.** `role="slider"`, named by the command's label, with `aria-valuenow` in seconds and an `aria-valuetext` such as "1:05 of 1:00:00" in the page's locale. When the command is unavailable it is `aria-disabled` and not interactive.
-- **Styling.** States `:state(dragging)` and `:state(disabled)`; parts `track`, `rail`, `fill`, `knob` and `tip`; hit area size `--x3-hit`.
+- It reacts only to a pointer that went down on its track ([gesture ownership](./?c=%2Fgesture.md)); a drag that starts elsewhere and crosses it does nothing. After 4 px of sideways movement it takes the pointer; before that the page can still scroll vertically.
+- While dragging it previews the value (a tooltip shows the time) and runs the command once on release, so one Undo undoes it. A tap commits where it landed. The `x3ui-scrub` event (bubbles, composed) reports `{value, previous}` on each commit.
+- Arrow keys move by the command's `step` (5 s for `player.seek`), `PageUp` and `PageDown` by its big step (30 s), and `Home` and `End` jump to the ends. Arrow keys are mirrored in right-to-left layouts.
+- `role="slider"`, named by the command's label, with `aria-valuenow` in seconds and an `aria-valuetext` such as "1:05 of 1:00:00" in the page's locale. When the command is unavailable it is `aria-disabled` and not interactive.
+- States `:state(dragging)` and `:state(disabled)`; parts `track`, `rail`, `fill`, `knob` and `tip`; hit area size `--x3-hit`.

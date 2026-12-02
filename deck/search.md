@@ -7,7 +7,7 @@ slug: search
 
 # Search
 
-`@3sln/ui/search` is an app-wide search. Parts of your app register result sources, and `<x3ui-search>` (or a dialog) shows what they find, one section per source. It is built on the [quick pick](./?c=%2Fpick.md), so rows don't move once painted, state changes repaint in place, and each source shows its own failure.
+`@3sln/ui/search` is an app-wide search. Parts of your app register result sources, and `<x3ui-search>` (or a dialog) shows what they find, one section per source. It is built on the [quick pick](./?c=%2Fpick.md) and follows its rules.
 
 <deck-demo id="x3ui-search" src="/demos/search.js"></deck-demo>
 
@@ -49,7 +49,7 @@ search.provide({id: 'chapters', label: 'Chapters',
 
 ## When a source fails
 
-Each source ends in one result. A source that throws, rejects or breaks its stream shows "Books: unavailable (503)", never "No results", and the live region announces it. A slow source shows "still searching…" after `slowAfter` (1.5 s) and "Books: timed out" after `timeout` (8 s); a late answer is ignored and its signal aborted. Other sources are never held back.
+Sources fail independently, as in [pick](./?c=%2Fpick.md): "Books: unavailable (503)" rather than "No results", "still searching…" after `slowAfter` (1.5 s) and "Books: timed out" after `timeout` (8 s).
 
 ## Engines
 
@@ -71,15 +71,15 @@ search.configure({engine: hybrid([lexical(), semantic({embed})])});
 
 With `commands` (an attribute, or an option to `search.pick`), the [commands](./?c=%2Fcommands.md) registry becomes a section, and:
 
-- A **top hit** shows one available command, decided with the first paint so it never appears late.
-- Typing `>` narrows to commands; `>` alone suggests some. Sections act as scopes; there are no scope chips.
+- A top hit shows one available command, decided with the first paint so it never appears late.
+- Typing `>` narrows to commands; `>` alone suggests some.
 - A toggle stays open and updates in place, a choice or range asks in the same field, and any other command runs and closes.
 
 ## `<x3ui-search>`
 
 By default the element is **inline**: a visible field that shows nothing else until it has focus or text, then shows results beneath it.
 
-- Blur collapses it. Escape clears the text; Escape on an empty field moves focus off it. Tab leaves it normally.
+- Blur collapses it. Escape clears the text; Escape on an empty field moves focus off it.
 - Attributes: `commands`, `sources="a,b"` (limit to these ids), `presentation` (`inline`, `dialog` or `sheet`), `keys` (default `Mod+K`: focuses the inline field or opens the dialog), `placeholder`, `label`.
 - Picking a source row fires a bubbling `x3ui-pick` event with `{source, doc, row}`, then calls the source's `open(doc, row)` and follows `row.href` if set. A command row runs its command and fires no event.
 - With `dialog` or `sheet`, picks are remembered under "Recent" as `search:<id>` (`search:element` without an id).

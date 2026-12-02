@@ -7,7 +7,7 @@ slug: place-layers
 
 # Place and layers
 
-Two services that overlays build on. `ui.place` decides where a floating element goes. `ui.layers` tells you what is open on top of the page right now, including dialogs the app opened itself.
+Two services that overlays build on. `ui.place` decides where a floating element goes. `ui.layers` tells you what is open on top of the page right now.
 
 <deck-demo id="x3ui-place-basic" src="/demos/place-basic.js"></deck-demo>
 
@@ -22,21 +22,21 @@ const stop = ui.place.track(el, anchor, {placement, onPlace, onClose});
 - `place` positions once and returns `{side, x, y, maxInline, maxBlock, flipped}`, or `null` when there is nothing to place against (no anchor, a detached one, or a non-finite point).
 - `track` keeps the element placed and returns a stop function.
 
-**Placement** is `side[-align]`. Sides are `top`, `bottom`, `left`, `right`, and the logical `start` and `end`, which follow the anchor's text direction. On `top` and `bottom`, alignment (`start`, `center`, `end`) is logical too: `bottom-start` lines up with the anchor's leading edge and mirrors in right-to-left text. On `left` and `right`, alignment runs along the block axis and does not mirror.
+Placement is `side[-align]`. Sides are `top`, `bottom`, `left`, `right`, and the logical `start` and `end`, which follow the anchor's text direction. On `top` and `bottom`, alignment (`start`, `center`, `end`) is logical too: `bottom-start` lines up with the anchor's leading edge and mirrors in right-to-left text. On `left` and `right`, alignment runs along the block axis and does not mirror.
 
-**Rules**
+Placement rules:
 
-- The element stays inside the **visible** viewport, so pinch zoom and the on-screen keyboard are respected. A menu that no longer fits above an open keyboard flips.
-- It **flips** to the opposite side only when the preferred side is too small and the other side has more room. It **shifts** to keep `margin` from every edge.
+- The element stays inside the visible viewport, so pinch zoom and the on-screen keyboard are respected. A menu that no longer fits above an open keyboard flips.
+- It flips to the opposite side only when the preferred side is too small and the other side has more room. It shifts to keep `margin` from every edge.
 - Available space is published as `--x3-place-max-inline` and `--x3-place-max-block`, not as inline `max-*` styles. Use them in your CSS so your own maximum still applies: `max-inline-size: min(22rem, var(--x3-place-max-inline, 100vw))`.
 - The caps never go below 96px block and 120px inline; on very small viewports the element is clamped instead.
 - The element gets `position: fixed; inset: auto; margin: 0`, overriding the browser's default popover centring.
 
-**Tracking** repositions on scroll in any ancestor (inside shadow roots too), on window and visual-viewport resize and scroll, and when the element or anchor changes size. It **closes the element when the anchor is no longer visible**: scrolled out of a clipping ancestor or the viewport, removed, or collapsed to nothing. By default closing hides the popover; pass `onClose` to do something else. Calling the stop function is always safe, whatever happened to the anchor.
+`track` repositions on scroll in any ancestor (inside shadow roots too), on window and visual-viewport resize and scroll, and when the element or anchor changes size. It closes the element when the anchor is no longer visible: scrolled out of a clipping ancestor or the viewport, removed, or collapsed to nothing. By default closing hides the popover; pass `onClose` to do something else. Calling the stop function is always safe, whatever happened to the anchor.
 
 ## ui.layers
 
-`ui.layers` lists open modal dialogs, open popovers and layers pushed by x3 components. It is read from the document every time, so it is never out of date, and a dialog opened with a plain `dialog.showModal()` counts like any other.
+`ui.layers` lists open modal dialogs, open popovers and layers pushed by x3 components. It reads the document on every access, so a dialog opened with a plain `dialog.showModal()` counts too.
 
 | Member | Meaning |
 |---|---|
@@ -50,7 +50,7 @@ const stop = ui.place.track(el, anchor, {placement, onPlace, onClose});
 | `observe(shadowRoot)` | Also watch dialogs and popovers inside a shadow root; returns a stop function |
 | `change` event | Fires whenever a layer opens, closes or changes, including native dialogs and popovers |
 
-**What counts as a layer**
+What counts as a layer:
 
 - A modal `<dialog>`.
 - An open `[popover]`. `auto` popovers are blocking; `manual` and `hint` are passive.
@@ -58,9 +58,9 @@ const stop = ui.place.track(el, anchor, {placement, onPlace, onClose});
 
 A non-modal `dialog.show()` is page content, not a layer. Tooltips, toasts and anything with `data-x3-layer="none"` are left out.
 
-**Order** is the order things opened, matching the browser's top layer rather than DOM order. Two overlays opened in the same synchronous run are listed in DOM order until the next microtask.
+Layers are ordered by when they opened, matching the browser's top layer rather than DOM order. Two overlays opened in the same synchronous run are listed in DOM order until the next microtask.
 
-**Shadow roots.** Dialogs and popovers in a shadow root are invisible to the document. A component that renders one there calls `ui.layers.observe(root)`.
+Dialogs and popovers in a shadow root are invisible to the document; a component that renders one there calls `ui.layers.observe(root)`.
 
 ## Insets
 

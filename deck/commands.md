@@ -35,7 +35,7 @@ off();                                   // or off.update({label: 'New'}) to cha
 
 ### Tell the registry when your state changes
 
-Commands read your own state (`value: () => playing`, `disabled: () => !book`), which the registry cannot see change. After changing it, call **`ui.commands.changed()`**. Every bound button, toolbar entry, palette row and nook strip then repaints; without the call they show stale state. Changes to `ui.context`, `ui.keys` and i18n trigger this for you.
+Commands read your own state (`value: () => playing`, `disabled: () => !book`), which the registry cannot see change. After changing it, call **`ui.commands.changed()`**. Every bound button, toolbar entry, palette row and nook strip then repaints. Changes to `ui.context`, `ui.keys` and i18n trigger this for you.
 
 ### Other options
 
@@ -56,7 +56,7 @@ A command is available when all of these hold:
 
 Otherwise it reports the first failed reason: "not while a dialog is open", the `disabled` text, or `unavailable` (default: "needs: " and the missing context labels). A truthy `unavailable` wins over `disabled` text.
 
-**Command surfaces.** A palette, search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a surface does not block commands: they stay available to pick from it. Only their keys pause, except `allowInEditable` ones such as `palette.open`.
+A palette, search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a surface does not block commands: they stay available to pick from it. Only their keys pause, except `allowInEditable` ones such as `palette.open`.
 
 ## Invoke and read
 
@@ -105,7 +105,7 @@ document.addEventListener('x3ui-invoke', e => {
 });
 ```
 
-Elements report through `x3ui-invoke`; JS registrations use `run`. Native `commandfor` invokers are not supported.
+Native `commandfor` invokers are not supported.
 
 ## Buttons: `bind` and `bindAll`
 

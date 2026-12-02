@@ -110,7 +110,6 @@ The reason is shown in the row and announced:
 | `Alt+E U I N` and `` Alt+` `` on Mac | They start an accent |
 | Anything added with `reserve()` | Your reason |
 | A key that starts a sequence, or a sequence it would hide (`g` against `g h`) | One would hide the other; the other command is named |
-| Not a valid shortcut | It can't be parsed |
 
 ### Clashes
 
@@ -124,8 +123,8 @@ The same key in a different context is not a clash. It applies, and a note names
 
 ### Keyboard
 
-Tab reaches everything: the filter, each row's Record and Reset, and the clash buttons. Focus returns to the row's Record button after every outcome.
+Focus returns to the row's Record button after every outcome.
 
-## Text and styling
+## Text
 
-Text is in the `x3ui.keymap` [i18n](./?c=%2Fi18n.md) scope (English and Spanish ship), including key names (Ctrl, Alt, Shift, Space, "then"). `ui.keys.format` uses the document's language, so tooltips, menus and hints say "Mayús" in Spanish; the elements use their own locale. Both elements use semantic tokens; in forced colours they use borders instead of fills.
+Text is in the `x3ui.keymap` [i18n](./?c=%2Fi18n.md) scope (English and Spanish ship), including key names (Ctrl, Alt, Shift, Space, "then"). `ui.keys.format` uses the document's language, so tooltips, menus and hints say "Mayús" in Spanish; the elements use their own locale.

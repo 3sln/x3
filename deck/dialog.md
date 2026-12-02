@@ -40,11 +40,10 @@ ui.dialog(dialogEl).close('saved');
 
 ## Behaviour
 
-- **Presentation.** `dialog`, `sheet` or `auto` (default): a bottom sheet below 40rem, a centred dialog above, decided when it opens. The result is set as `data-presentation` on the `<dialog>` for your CSS.
-- **Sheet.** Full width at the bottom, above the on-screen keyboard, with a grip. Drag it down to dismiss (a flick or past 30%); otherwise it springs back. With reduced motion it fades (see [Motion](./?c=%2Fmotion.md)); the drag never fights a scroller (see [Gesture](./?c=%2Fgesture.md)).
-- **Light dismiss.** Clicking the scrim closes it, but only when the press also started on the scrim, so a text selection that ends outside does not close it.
-- **Layers.** While open it is a modal layer in `ui.layers`.
-- **Forced colours.** The dialog and the grip keep a `CanvasText` border.
+- Presentation is `dialog`, `sheet` or `auto` (default: a bottom sheet below 40rem, a centred dialog above, decided when it opens). The result is set as `data-presentation` on the `<dialog>` for your CSS.
+- A sheet is full width at the bottom, above the on-screen keyboard, with a grip. Drag it down to dismiss (a flick or past 30%); otherwise it springs back. With reduced motion it fades (see [Motion](./?c=%2Fmotion.md)); the drag never fights a scroller (see [Gesture](./?c=%2Fgesture.md)).
+- Clicking the scrim closes it, but only when the press also started on the scrim, so a text selection that ends outside does not close it.
+- While open it is a modal layer in `ui.layers`.
 
 ## ui.confirm
 
@@ -60,4 +59,4 @@ Resolves `true` on confirm and `false` on cancel, Escape or a scrim click.
 | `confirm`, `cancel` | Button labels; strings or `tr => message`. Default the translated "OK" and "Cancel" |
 | `danger` | Styles the confirm button as destructive and puts initial focus on **Cancel** |
 
-The dialog is labelled and described for assistive technology, opens inside the topmost open modal so it works from within a dialog, and is removed afterwards.
+It works when called from inside another open dialog.

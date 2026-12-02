@@ -20,7 +20,7 @@ The demo sets density, contrast and scheme on one element; the change reaches tw
 - Numbered scales: `space-1..10`, `radius-1..5`, `duration-1..5`, `shadow-1..4`.
 - Size scales: t-shirt names, `text-xs..5xl`.
 - Aliases name a use: `radius-control`, `elevation-float`.
-- A few elements have their own knobs, named `--x3ui-<element>-*` (for example `--x3ui-popover-max-inline-size`). Prefer `::part()` and the shared tokens.
+- A few elements have their own knobs, named `--x3ui-<element>-*` (for example `--x3ui-popover-max-inline-size`).
 
 Colour ramps (11 steps per hue) are not emitted as CSS by default. Get them from the theme module, or emit them with `themeCss(..., {ramps: true})` ([Theming](./?c=%2Ftheming.md)).
 
@@ -39,16 +39,14 @@ Colour ramps (11 steps per hue) are not emitted as CSS by default. Get them from
 **Text tiers.**
 
 - `fg`: body text.
-- `fg-muted`: secondary text such as meta, times and captions. Real text is at least 4.5:1.
-- `fg-subtle`: tertiary text that repeats or orders information: counts, durations next to titles, chapter numbers, breadcrumb dividers, placeholders. Use it only at 12px or larger. Never use it for instructions, errors, links, input values or anything a person must read to act.
+- `fg-muted`: secondary text such as meta, times and captions.
+- `fg-subtle`: tertiary text that repeats or orders information, such as counts and chapter numbers. Its limits are in [Accessibility and contrast](./?c=%2Faccessibility.md).
 
 ```css
 .row-title { color: var(--x3-fg); }
 .row-meta  { color: var(--x3-fg-muted); }   /* "Chapter 3, Alice" */
 .row-count { color: var(--x3-fg-subtle); }  /* "14" */
 ```
-
-Contrast floors are in [Accessibility and contrast](./?c=%2Faccessibility.md). The default theme is a terracotta accent on warm neutrals, in light and dark.
 
 ## Type
 
@@ -77,15 +75,11 @@ Font stacks: `--x3-font-sans`, `--x3-font-serif`, `--x3-font-mono` (Tailwind's s
 | Tracking | `--x3-tracking-tight` -.02em (xl and up, strong weight), `--x3-tracking-caps` .06em (uppercase eyebrows only) |
 | Measure | `--x3-measure` 34em |
 
-- There are only two weights. To de-emphasise, use colour, not a lighter weight.
-- Sizes are in rem. Never set a font size in `em`.
-- Titles step down on compact widths; body text does not ([Visual design](./?c=%2Fvisual-design.md)).
+How to use the scale is in [Visual design](./?c=%2Fvisual-design.md).
 
 ## Spacing
 
 `--x3-space-1..10` = 4, 8, 12, 16, 24, 32, 48, 64, 96, 128px (in rem).
-
-Use less space inside a group than between groups (label to field 8, field to field 24, section to section 48). Put more space above a heading than below it.
 
 ## Radius
 
@@ -108,7 +102,7 @@ Aliases: `--x3-radius-control` (2), `-card` (3), `-float` (3), `-dialog` (4), `-
 | `--x3-elevation-sheet` | sheets, toasts |
 | `--x3-elevation-modal` | dialogs |
 
-In dark mode, raised surfaces also get lighter and gain a 1px `--x3-edge-light` top edge. To separate things, try spacing first, then a background step, then a line, then a shadow.
+In dark mode, raised surfaces also get lighter and gain a 1px `--x3-edge-light` top edge.
 
 Borders: `--x3-border` 1px, `--x3-border-thick` 2px. Focus ring: `--x3-focus-width` and `--x3-focus-offset`, both 2px.
 
@@ -142,7 +136,7 @@ Borders: `--x3-border` 1px, `--x3-border-thick` 2px. Focus ring: `--x3-focus-wid
 | `--x3-icon-control` | 1rem | 1.25rem | 1.5rem |
 | `--x3-pad-panel` | space-4 | space-5 | space-4 |
 
-Density changes sizes, padding, gaps and text size; it does not hide labels. `--x3-hit` (the minimum hit target) does not follow density: it is 24px with a mouse and 44px on touch.
+`--x3-hit` (the minimum hit target) ignores density: it is 24px with a mouse and 44px on touch.
 
 ## Contrast level
 
@@ -176,4 +170,4 @@ Overlays use the browser's top layer. For stacking within the page use `--x3-z-r
 
 These are registered with `@property`, so they hold a typed value and can be animated: `--x3-density`, `--x3-contrast`, `--x3-motion-scale`, `--x3-roundness` (numbers), `--x3-icon-stroke`, `--x3-hit`, `--x3-keyboard-inset` (lengths) and `--x3-progress` (percentage, for progress rings). An invalid value falls back to the initial value. Colour tokens are not registered.
 
-See also: [Theming](./?c=%2Ftheming.md), [Install and styling](./?c=%2Finstall.md), [Accessibility and contrast](./?c=%2Faccessibility.md).
+See also: [Install and styling](./?c=%2Finstall.md).

@@ -7,7 +7,7 @@ slug: motion
 
 # Motion
 
-`ui.motion` is a set of named animations. Play one from JavaScript with the Web Animations API (WAAPI), hand it to a dodo presence transition, or use the same keyframes from CSS through `ui.css.anim`. Durations and easings come from the [motion tokens](./?c=%2Ftokens.md).
+`ui.motion` is a set of named animations. Play one with the Web Animations API (WAAPI), hand it to a dodo presence transition, or use the same keyframes in CSS through `ui.css.anim`. Durations and easings come from the [motion tokens](./?c=%2Ftokens.md).
 
 Built-in names: `fade`, `fade-out`, `rise`, `enter`, `exit`, `pop`, `sheet-up`, `sheet-down`.
 
@@ -40,10 +40,10 @@ withPresence(open$, view, {spawn: ui.motion.spec('enter'), despawn: ui.motion.sp
 | `define(name, keyframes, timing?, {reduced?})` | adds a motion to both JS and CSS |
 | `names` | every registered name |
 
-Pass an element as `el` to read tokens and reduced-motion state from its subtree; `play` does this for you.
+Pass an element as `el` to read tokens and reduced-motion state from its subtree; `play` always does.
 
 - `spec()` is read when each transition starts, so the tokens and reduced-motion state of that moment apply.
-- Exit motions use `fill: forwards` and enter motions `backwards`, which is what `withPresence` needs: the exit holds until the node is hidden.
+- Exit motions use `fill: forwards` and enter motions `backwards`, so with `withPresence` the exit holds until the node is hidden.
 
 ## CSS
 
@@ -73,9 +73,3 @@ Motion is reduced when the user sets `prefers-reduced-motion`, or when `--x3-mot
 
 - In JS, `ui.motion.<name>` drops movement (translate, scale, rotate) and keeps opacity. A motion that is only movement becomes a fade.
 - In CSS, `ui.css.anim` redefines each `x3-<name>` with the same reduced frames inside `@media (prefers-reduced-motion: reduce)`. CSS media queries cannot read `--x3-motion-scale`, so in CSS that token only affects overlay distances; keyframes follow the media query.
-
-## Guidelines
-
-- Use motion to explain a change: where something came from or went. Don't use it as decoration.
-- Make exits shorter than enters.
-- Never make motion the only signal that state changed.

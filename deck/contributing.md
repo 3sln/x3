@@ -21,14 +21,14 @@ Run the docs with `bun install` then `bun run dev` at the repo root. `bun run bu
 
 ## Adding a component
 
-1. **Check it belongs.** Prefer native HTML and a role class; see "Not included" in [Overview](./?c=%2Foverview.md). Decide whether it is a core primitive or a composition (`src/compositions/<name>/`, exported as `@3sln/ui/<name>`). Keep core light: core never imports a composition.
+1. **Choose core or composition.** Prefer native HTML and a role class where they suffice. Decide whether it is a core primitive or a composition (`src/compositions/<name>/`, exported as `@3sln/ui/<name>`). Keep core light: core never imports a composition.
 2. **Write the element** following [Conventions](./?c=%2Fconventions.md): an `x3ui-` name, native light-DOM parts where possible, hosts position and inner parts paint, composed prefixed events, state as custom states, knobs as `--x3ui-<el>-*`. Extend the window's own `HTMLElement` (`win.HTMLElement`) so it works in iframes. A composition exports `install(ui, options)` returning its driver (`{...api, css, dispose()}`); it defines its elements there, once per window, and its elements find the driver of their own document.
 3. **Add its sheet** to the driver's `css`, built in that `ui`'s document and starting with the layer order like core's sheets. Use only semantic tokens. Elements adopt their own sheets into their shadow roots.
 4. **Make it accessible**: name, keyboard, focus ring, forced colours, reduced motion, hit targets ([Accessibility and contrast](./?c=%2Faccessibility.md)). Test it inside a shadow root as well as the document.
 5. **Write a card and a demo.** Both are required (see below).
 6. **Run the checks** (below).
 
-dodo is not a dependency. Apps built on dodo use these elements and sheets unchanged.
+Don't depend on dodo. Apps built on dodo use these elements and sheets unchanged.
 
 ## Card and demo
 
@@ -71,6 +71,7 @@ Cards document what a thing is and how to use it.
 - Design guidance cards use "do this / avoid this" with small examples.
 - Keep every fact a user needs. Leave out history, decisions, rationale essays, status, budgets, test details, internal implementation and marketing words. That belongs in `DEVLOG.md`.
 - State a current limitation once, plainly, as current behaviour.
+- Anything undocumented doesn't exist, so cut what helps nobody: no "not included" or "non-goals" lists, no restating the summary or the card's own rules, no generic accessibility or i18n boilerplate (those rules live once in their own cards), no hedges ("note that", "simply", "out of the box").
 - No indexes: no card lists, tables of contents or "in this card" lists. Deck has its own listing and search. Link to another card inline where the reader needs it.
 - Front matter: `title`, a one-sentence `summary`, `tags` (`core` or `composition`, plus topics) and `slug`.
 - Link cards as `[text](./?c=%2Fname.md)`. Cards must read well as plain Markdown on GitHub.
@@ -91,11 +92,10 @@ Core keeps programmer-error checks (argument validation, console warnings) behin
 
 Format with prettier using the repo's `.prettierrc`.
 
-## Naming checklist
+## Naming and stable API
 
-- Elements and events: `x3ui-<name>`; events are composed.
-- Tokens: `--x3-<category>-<role>[-<variant>]`; element knobs `--x3ui-<el>-<knob>`.
-- Role classes: `.x3-<role>`. Don't style with `data-*`.
+Prefixes and naming are in [Conventions](./?c=%2Fconventions.md). Also:
+
 - Icon keys are semantic, never glyph names.
 - No product names in shared tokens (`--x3-overlay-inset-bottom`, not a nook token).
 - `ui.keys`, `ui.layers`, `ui.place`, `ui.motion`, `ui.icons` and the `--x3-*` tokens are stable API. Announce any rename or removal.

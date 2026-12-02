@@ -7,7 +7,7 @@ slug: icons
 
 # Icons
 
-`<x3ui-icon>` draws an icon by its meaning (`delete`, `play`), not by a vendor's glyph name. Which drawing you get depends on the icon sets chosen with the `--x3-icons` property, so you can restyle every icon without touching your markup. Lucide is the built-in default.
+`<x3ui-icon>` draws an icon by its meaning (`delete`, `play`), not by a vendor's glyph name. The icon sets chosen with the `--x3-icons` property decide which drawing you get. Lucide is the default.
 
 <deck-demo id="x3ui-icons" src="/demos/icons.js"></deck-demo>
 
@@ -26,7 +26,6 @@ slug: icons
 - Strokes keep one weight at every size (`--x3-icon-stroke`, 1.5px).
 - For a big feature icon, put a normal-size icon in a tinted circle instead of scaling it up.
 - Icon-only buttons need an `aria-label` on the button ([Conventions](./?c=%2Fconventions.md)).
-- Icons work at any shadow depth.
 
 ## Colour and layers
 
@@ -93,14 +92,14 @@ The chain is read when an icon connects. Browsers fire no event when a custom pr
 
 A pin names one exact vendor glyph: `<x3ui-icon key="material:notifications">`, `<x3ui-icon key="lucide:audio-lines">`.
 
-- A pin ignores `--x3-icons`, `define` overrides and themes. Use pins sparingly.
+- A pin ignores `--x3-icons`, `define` overrides and themes.
 - By default you can pin the glyphs behind the semantic keys, by vendor name (`lucide:audio-lines` for `waveform`, `lucide:trash-2` for `delete`), plus a short list of Material extras.
-- `import '@3sln/ui/icons/lucide/all'` makes every Lucide icon pinnable (about 2,490; each is its own small chunk in your bundle). The full Material catalogue is not included.
+- `import '@3sln/ui/icons/lucide/all'` makes every Lucide icon pinnable (about 2,490, each its own chunk).
 - An unknown vendor name or set shows the error state with `reason: 'unknown'` or `'unknown-set'`.
 
 ## Loading
 
-The 16 most common icons load with the library: close, back, more, more-vertical, the four chevrons, check, add, search, menu, help, error, warning, info. The other keys load on demand in small groups (nav, actions, media, content, status, system), one fetch per group. Bundlers split these automatically.
+The 16 most common icons load with the library: close, back, more, more-vertical, the four chevrons, check, add, search, menu, help, error, warning, info. The other keys load on demand in small groups (nav, actions, media, content, status, system), one fetch per group.
 
 - While loading, the icon keeps its size and stays empty. After 100ms it gets `:state(pending)`, so fast loads never flicker.
 - On failure it gets `:state(error)`, fires `x3ui-icon-error` (composed) with `{key, reason}` (`unknown` or `load`), and tries again on the next connect or preload.
@@ -122,6 +121,6 @@ The 16 most common icons load with the library: close, back, more, more-vertical
 
 ## Licences
 
-Lucide (ISC) is the default set; Material Symbols Rounded (Apache-2.0) is optional. The package includes their licence texts and a notice of changes in `LICENSES/` (`lucide-ISC.txt`, `material-symbols-Apache-2.0.txt`, `NOTICE.txt`). Changes: glyphs renamed to semantic keys, an optical scale adjustment and layer markings; path data is unmodified.
+Lucide is ISC; Material Symbols Rounded is Apache-2.0. Licence texts and the notice of changes are in `LICENSES/` (`lucide-ISC.txt`, `material-symbols-Apache-2.0.txt`, `NOTICE.txt`).
 
-See also: [Conventions](./?c=%2Fconventions.md), [Theming](./?c=%2Ftheming.md), [Install and styling](./?c=%2Finstall.md).
+See also: [Theming](./?c=%2Ftheming.md), [Install and styling](./?c=%2Finstall.md).

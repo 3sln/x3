@@ -11,7 +11,7 @@ Three separate signals decide behaviour. Never use the user agent.
 
 | Signal | Decides | How |
 |---|---|---|
-| **Width** | Layout: rail or tab bar, side panel or sheet, popover or sheet | Tiers: compact below 40rem, medium below 64rem, expanded from 64rem. Prefer container queries inside components. Media queries can't read custom properties, so the tiers are JS constants (`ui.breakpoints`) plus these literals |
+| **Width** | Layout: rail or tab bar, side panel or sheet, popover or sheet | Tiers: compact below 40rem, medium below 64rem, expanded from 64rem. Prefer container queries inside components. In JS the tiers are `ui.breakpoints`; in media queries, use these literals |
 | **Input** | Hit size, default density, key hints, tooltips, long-press | `pointer: coarse` sets hit size and default density. `any-pointer: fine` keeps key hints (an iPad with a keyboard). Each event's `pointerType` decides tooltips and long-press |
 | **Visual viewport** | Insets | `install()` keeps `--x3-keyboard-inset` and `--x3-vv-height` up to date. Safe areas are `--x3-inset-top/right/bottom/left` (wrapping `env()`); pages need `viewport-fit=cover` |
 

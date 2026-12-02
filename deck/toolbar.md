@@ -34,11 +34,11 @@ The toolbar has `role="toolbar"`; name it with `aria-label`. Its width must come
 
 ## What folds
 
-- **Only buttons fold.** A `<select>`, range or other control always stays visible. Keep these few and narrow: if they fill the bar, every button folds.
-- **`data-priority`** is a number, default 0; higher stays visible longer. Buttons are kept from the highest priority down, and the first one that does not fit stops the fill, so a small low-priority button never appears while a higher one is folded. Among equal priorities the later button folds first.
-- **Order is kept.** Visible items stay in DOM order, and the menu lists folded items in DOM order.
-- **Separators.** An `<hr>` (or `role="separator"`) shows only between two visible items. In the menu it becomes a separator between the entries it divided.
-- **`hidden`.** The toolbar never unhides an item you hid. Items hidden by CSS (a media query, a `:state()` rule) neither show nor appear in the menu.
+- Only buttons fold. A `<select>`, range or other control always stays visible. Keep these few and narrow: if they fill the bar, every button folds.
+- `data-priority` is a number, default 0; higher stays visible longer. Buttons are kept from the highest priority down, and the first one that does not fit stops the fill, so a small low-priority button never appears while a higher one is folded. Among equal priorities the later button folds first.
+- Visible items stay in DOM order, and the menu lists folded items in DOM order.
+- An `<hr>` (or `role="separator"`) shows only between two visible items. In the menu it becomes a separator between the entries it divided.
+- The toolbar never unhides an item you hid. Items hidden by CSS (a media query, a `:state()` rule) neither show nor appear in the menu.
 
 Adding or removing children lays the bar out again. Call `refresh()` after changes it cannot see, such as a label or font that changes widths, or a new `data-priority`.
 
@@ -79,7 +79,7 @@ Fields (a `select`, a text or range input) keep their own arrow keys, so they st
 
 ## How many to show
 
-Aim for at most 3 visible actions on a phone and 7 on a desktop (the [disclosure ladder](./?c=%2Fprinciples.md)). The toolbar does not enforce this, but in development it warns once when a bar that folds nothing shows more. Give some actions a lower `data-priority`, or make the bar narrower. See also [Mobile and desktop](./?c=%2Fmobile-desktop.md).
+Aim for at most 3 visible actions on a phone and 7 on a desktop (the [disclosure ladder](./?c=%2Fprinciples.md)). In development the toolbar warns once when a bar that folds nothing shows more. Give some actions a lower `data-priority`, or make the bar narrower.
 
 ## Parts, text and tokens
 

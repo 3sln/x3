@@ -7,7 +7,7 @@ slug: popover
 
 # Popover
 
-`<x3ui-popover>` shows content next to an element or a point, such as a filter panel or a picker; on small screens it becomes a bottom sheet. It uses the native Popover API, so it closes on an outside click or Escape, and it works inside shadow roots. The [menu](./?c=%2Fmenu.md) is built on it.
+`<x3ui-popover>` shows content next to an element or a point, such as a filter panel or a picker; on small screens it becomes a bottom sheet. It uses the native Popover API, so it closes on an outside click or Escape. The [menu](./?c=%2Fmenu.md) is built on it.
 
 <deck-demo id="x3ui-popover" src="/demos/popover.js"></deck-demo>
 
@@ -41,11 +41,11 @@ popover.toggle(anchor);
 
 ## Behaviour
 
-- **Anchor.** The anchor passed to `show()` wins, then the `popovertarget` invoker that opened it (this works across shadow roots), then the `anchor` attribute. Pass a point `{x, y}` to anchor a context menu.
-- **Placement** follows the anchor while open: it flips and shifts to stay on screen and follows scroll (in any ancestor or shadow root), resize and the on-screen keyboard. Maximum sizes come from `--x3-place-max-*`. If the anchor scrolls out of view inside its container, or is removed, the popover closes.
-- **Focus** returns to the element that had it before opening, unless you moved focus somewhere else.
-- **Sheet.** Docked to the bottom above the keyboard, with a scrim and a grip. Drag the grip down to dismiss (a fast flick or past 30%); otherwise it springs back. With reduced motion it fades instead of sliding (see [Motion](./?c=%2Fmotion.md)). The drag never fights a scroller underneath (see [Gesture](./?c=%2Fgesture.md)).
-- **Layers.** While open it is a layer in `ui.layers` and blocks app keys, unless `popover="manual"`.
-- **Forced colours.** The surface gets a `CanvasText` border on `Canvas`.
+- The anchor passed to `show()` wins, then the `popovertarget` invoker that opened it (this works across shadow roots), then the `anchor` attribute. Pass a point `{x, y}` to anchor a context menu.
+- While open it follows the anchor: it flips and shifts to stay on screen and follows scroll (in any ancestor or shadow root), resize and the on-screen keyboard. Maximum sizes come from `--x3-place-max-*`. If the anchor scrolls out of view inside its container, or is removed, the popover closes.
+- Focus returns to the element that had it before opening, unless you moved focus somewhere else.
+- The sheet docks to the bottom above the keyboard, with a scrim and a grip. Drag the grip down to dismiss (a fast flick or past 30%); otherwise it springs back. With reduced motion it fades instead of sliding (see [Motion](./?c=%2Fmotion.md)). The drag never fights a scroller underneath (see [Gesture](./?c=%2Fgesture.md)).
+- While open it is a layer in `ui.layers` and blocks app keys, unless `popover="manual"`.
+- In forced colours the surface gets a `CanvasText` border on `Canvas`.
 
 Plain `[popover]` elements are anchored by the base stylesheet with CSS anchor positioning (class `x3-anchored`) where the browser supports it. They do not close when the anchor leaves view; use `<x3ui-popover>` when you need that.

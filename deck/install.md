@@ -7,7 +7,7 @@ slug: install
 
 # Install and styling
 
-`@3sln/ui` ships no CSS files. Call `install(document)` once at startup. It styles the document, defines the custom elements, starts the shared services, and returns a **package** (`ui`) with the stylesheets and services your app uses. It sets up core only; compositions install separately.
+`@3sln/ui` ships no CSS files. Call `install(document)` once at startup. It styles the document, defines the custom elements, starts the shared services, and returns a **package** (`ui`) with the stylesheets and services your app uses.
 
 ```js
 import {install} from '@3sln/ui';
@@ -73,7 +73,7 @@ The sheets:
 - Adopts `norm`, the default tokens, `base` and `anim` into the document.
 - Adds your fonts to `document.fonts`. Fonts work at document level only; browsers ignore `@font-face` inside shadow roots.
 - Writes `--x3-keyboard-inset` and `--x3-vv-height` as the viewport changes.
-- Starts icons, layers, context, motion, keys and (unless turned off) tooltips. Keys add no listener until the first `bind()`.
+- Starts icons, layers, context, motion, keys and (unless turned off) tooltips.
 - Defines the custom elements from this window's `HTMLElement`, skipping names already defined.
 
 ### One instance per window
@@ -86,11 +86,11 @@ A constructed sheet only works in the document that built it, and elements must 
 
 ### Compositions
 
-`install()` sets up core only. Each composition (`@3sln/ui/toast`, `@3sln/ui/nook`, …) has its own `install(ui, options)` that returns a driver with its API, its sheets in `css` and `dispose()`; nothing is added to `ui` ([Overview](./?c=%2Foverview.md)). A composition's install defines its own elements even with `elements: false`. `ui.dispose()` leaves drivers alone: dispose them yourself.
+`install()` sets up core only. Each composition (`@3sln/ui/toast`, `@3sln/ui/nook`, …) has its own `install(ui, options)` that returns a driver with its API, its sheets in `css` and `dispose()`; nothing is added to `ui` ([Overview](./?c=%2Foverview.md)). A composition's install defines its own elements even with `elements: false`.
 
 ## Cascade layers
 
-All x3 sheets are in the layers `x3.norm, x3.tokens, x3.base`. Your CSS always wins, layered or not: unlayered CSS beats any layer, and your layers come after x3's. You never need `!important` to override x3.
+All x3 sheets are in the layers `x3.norm, x3.tokens, x3.base`. Your CSS always wins, layered or not: unlayered CSS beats any layer, and your layers come after x3's.
 
 ## Shadow roots
 

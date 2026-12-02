@@ -7,7 +7,7 @@ slug: context
 
 # Context
 
-`ui.context` answers "what is the user doing right now?", so one key can mean different things in different places. It holds named flags, such as `table.focused` or `player.visible`. [Keys](./?c=%2Fkeys.md) and [commands](./?c=%2Fcommands.md) test them with a `when` clause, and when several bindings apply, the most specific one wins.
+`ui.context` holds named flags about what the user is doing, so one key can mean different things in different places. Flag names look like `table.focused` or `player.visible`. [Keys](./?c=%2Fkeys.md) and [commands](./?c=%2Fcommands.md) test them with a `when` clause, and when several bindings apply, the most specific one wins.
 
 <deck-demo id="x3ui-context" src="/demos/context.js"></deck-demo>
 
@@ -56,7 +56,7 @@ Two bindings may share a key. Among the live ones, the `when` with the highest w
 | Visibility (`x.visible`) | 1 |
 | A function | 1 |
 
-A `when` weighs the sum of its terms; no `when` weighs 0. Focus counts most because the user put the caret there.
+A `when` weighs the sum of its terms; no `when` weighs 0.
 
 | Situation | Live bindings (weight) | Winner |
 |---|---|---|
@@ -98,8 +98,6 @@ const live = bindings.filter(b => ui.context.matches(b.when));
 live.sort((a, b) => ui.context.compare(a.when, b.when) || b.priority - a.priority || b.order - a.order);
 ```
 
-Re-rank when `subscribe` fires rather than polling.
+Re-rank when `subscribe` fires.
 
 `ui.context` is one per window. `createContext({window})` makes an independent one, for tests or iframes.
-
-See also [Conventions](./?c=%2Fconventions.md), [Accessibility and contrast](./?c=%2Faccessibility.md).

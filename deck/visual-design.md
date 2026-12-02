@@ -7,7 +7,7 @@ slug: visual-design
 
 # Visual design
 
-How to lay out a screen with the [tokens](./?c=%2Ftokens.md). [Principles](./?c=%2Fprinciples.md) says what goes on the screen; this card says how it looks. Pick every value from a token scale. If a design needs a value no token gives, change the design.
+How to lay out a screen with the [tokens](./?c=%2Ftokens.md). Pick every value from a token scale. If a design needs a value no token gives, change the design.
 
 ## How to work
 
@@ -16,7 +16,7 @@ How to lay out a screen with the [tokens](./?c=%2Ftokens.md). [Principles](./?c=
 3. **Ship the smallest real version.** Don't draw UI for things that don't exist yet.
 4. **Pick, don't tweak.** Guess a middle step, compare it with its neighbours, and move only if a neighbour is clearly better. Never use an in-between value.
 
-**Personality** comes from four knobs only: the accent seed, `--x3-roundness`, `--x3-font-display` / `--x3-font-reading`, and the copy (plain, short, verbs on buttons: "Add card", not "Card creation"). Don't mix square and pill shapes for the same role on one screen.
+**Personality** comes from four knobs only: the accent seed, `--x3-roundness`, `--x3-font-display` / `--x3-font-reading`, and the copy (plain, short, verbs on buttons: "Add card", not "Card creation"). Don't mix square and pill shapes for the same role on one screen. Skip decoration (overlapping layers, pattern or gradient backgrounds, accent bars, custom bullets): let the content carry the screen.
 
 ## Hierarchy
 
@@ -25,7 +25,7 @@ How to lay out a screen with the [tokens](./?c=%2Ftokens.md). [Principles](./?c=
 - **De-emphasise with colour tokens, never opacity or thin weights.** `opacity: .6` on text bypasses the contrast floors. Use `fg-muted` or `fg-subtle`.
 - **Balance icons and labels.** An icon next to its label is `fg-muted`, the label `fg`. Toolbar icons are `fg-muted` and turn `fg` on hover.
 - **Tag by structure, size by hierarchy.** A settings view's `<h1>` is `text-lg` or `text-xl`, not 32px. Section titles are `text-md` strong, or a `text-xs` uppercase eyebrow in `fg-muted` with `tracking-caps`. Save big type for content: the flashcard prompt, the book title on the player stage.
-- **Actions by hierarchy.** One `.x3-primary` per view, then `.x3-secondary`, then `.x3-quiet`. Red only inside its own confirmation.
+- **Actions by hierarchy.** One `.x3-primary` per view, then `.x3-secondary`, then `.x3-quiet`.
 
 ### Label only when context can't
 
@@ -69,7 +69,7 @@ Where labels must stay (stats panel, inspector), make labels quiet (`text-xs`, `
 - **Never pick shades.** The generator derives every ramp; use the semantic token for the role. No hand-tuned colours, no `color-mix` lightening or darkening in app CSS.
 - **Text on colour uses that colour's ink.** On `accent`: `--x3-accent-ink`. On `accent-soft`: `accent-soft-ink`. On a status tint: `{status}-text`. Never `fg-muted` or translucent white on a coloured surface. Status badges are a soft tint with dark text, not a saturated fill with white.
 - **One accent per screen**, shared by selection, progress and the primary action. Any second highlight is a status colour with a meaning.
-- **Colour is never the only signal** ([Accessibility](./?c=%2Faccessibility.md)). Errors have an icon and words; overdue counts say "overdue"; a selected row is also `aria-selected` with a check or weight change; chart series differ in lightness, not only hue.
+- **Colour is never the only signal** ([Accessibility](./?c=%2Faccessibility.md)).
 
 ## Depth
 
@@ -89,22 +89,5 @@ Where labels must stay (stats panel, inspector), make labels quiet (`text-xs`, `
 - One icon in a tinted circle, one sentence, one `.x3-primary` action: an empty deck says "No cards yet" with **Add card**.
 - Hide controls with nothing to act on (filters, sort, tabs, bulk actions, search). Show them with the first item.
 - "No results" is different from "empty": repeat the query and offer to clear filters, not to create.
-
-## Do and avoid
-
-| Avoid | Do |
-|---|---|
-| A 30px regular title to make it stand out | `text-xl` strong, neighbours in `fg-muted` |
-| `opacity: .6` on secondary text | `--x3-fg-muted` |
-| `fg-muted` text on the accent fill | `--x3-accent-ink` |
-| A full-width settings form on a 1600px screen | A capped column, or two columns from the expanded tier |
-| A 25% sidebar | A fixed 14rem rail and a fluid main pane |
-| Font sizes in `em` | `--x3-text-*` (rem) |
-| Equal space above and below a heading | `space-7` above, `space-3` below |
-| Title and "See all" centred on one row | `align-items: baseline` |
-| A border on every row, the section and the card | Spacing between groups, one surface step |
-| Text straight over cover art | Text beside or below it, or on a scrim with `color-scheme: dark` |
-| "No items" with the whole toolbar showing | Icon, sentence, one primary action, idle controls hidden |
-| Decoration: overlapping layers, pattern or gradient backgrounds, accent bars, custom bullets | Let the content carry the screen |
 
 Further reading: Adam Wathan and Steve Schoger, *Refactoring UI*.

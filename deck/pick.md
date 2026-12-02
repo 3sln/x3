@@ -79,9 +79,9 @@ A row is `{id, title, subtitle, icon, chips, kbd, value, state: 'on' | 'off', di
 
 Every source ends in exactly one result:
 
-- **rows** (possibly none);
-- **unavailable**, when `run` throws, rejects or the stream breaks. It shows as "Catalogue: unavailable (503)", never as "No results";
-- **timed out**, after `timeout` ms. It shows as "Catalogue: timed out".
+- rows (possibly none);
+- unavailable, when `run` throws, rejects or the stream breaks. It shows as "Catalogue: unavailable (503)", never as "No results";
+- timed out, after `timeout` ms. It shows as "Catalogue: timed out".
 
 After `slowAfter` ms without a result, the header says "still searching…". After a timeout the source's `signal` is aborted and late results are ignored. Other sources are unaffected. A final `note` (such as "Semantic search unavailable") shows under the rows.
 
@@ -91,13 +91,13 @@ After `slowAfter` ms without a result, the header says "still searching…". Aft
 
 ## Behaviour
 
-- **Rows don't move once painted.** Sections may reorder as they arrive until the user interacts (arrows, hover, click) or `settle` ms pass. After that, late sections append below, late rows of an earlier section go in a continuation group at the end, and a repeated `id` updates in place.
-- **Enter runs the highlighted row.** The highlight follows the first row until the user moves it, then stays on that row. Enter pressed before any row exists runs the first row to arrive, or does nothing if every source finishes empty.
-- **State changes repaint in place.** `refresh()` re-reads `live(row)` and patches only changed rows: same elements, highlight kept, nothing re-announced. Only `requery()` runs the sources again. `track(ui.commands)` wires both to the [commands](./?c=%2Fcommands.md) registry.
-- **Show N more.** A section shows its first `limit` rows and then a "Show N more" row; Enter on it expands the section in place.
-- **Toggles stay open.** `'stay'` from `onAccept` keeps the surface open, repaints in place and records nothing in recents.
-- **Typing with an IME is safe.** The field is never replaced, queries run on committed text, and Enter or arrows during composition go to the IME.
-- **A polite live region** announces "3 results", "No results", "Catalogue unavailable", "Catalogue: still searching…" and "Catalogue timed out", only when the text changes.
+- Rows don't move once painted. Sections may reorder as they arrive until the user interacts (arrows, hover, click) or `settle` ms pass. After that, late sections append below, late rows of an earlier section go in a continuation group at the end, and a repeated `id` updates in place.
+- The highlight follows the first row until the user moves it, then stays on that row. Enter pressed before any row exists runs the first row to arrive, or does nothing if every source finishes empty.
+- `refresh()` re-reads `live(row)` and patches only changed rows: same elements, highlight kept, nothing re-announced. Only `requery()` runs the sources again. `track(ui.commands)` wires both to the [commands](./?c=%2Fcommands.md) registry.
+- A section shows its first `limit` rows and then a "Show N more" row; Enter on it expands the section in place.
+- `'stay'` from `onAccept` keeps the surface open, repaints in place and records nothing in recents.
+- With an IME, the field is never replaced, queries run on committed text, and Enter or arrows during composition go to the IME.
+- A polite live region announces "3 results", "No results", "Catalogue unavailable", "Catalogue: still searching…" and "Catalogue timed out", only when the text changes.
 
 ## Steps
 
@@ -123,9 +123,9 @@ With `recents: {key: 'palette'}`, picks that close the surface are remembered an
 
 ## Presentation
 
-- **Dialog and sheet.** A native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (after stepping back), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip. Field text is at least 16 px so iOS does not zoom.
-- **Context is kept.** While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and holds [`ui.context.freeze()`](./?c=%2Fcontext.md), so focusing the field does not turn off contexts such as `table.focused`. Commands stay listed; only their shortcuts pause.
-- **Inline.** `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3ui-popover>`). Escape clears the field, then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
+- Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (after stepping back), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip.
+- While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and holds [`ui.context.freeze()`](./?c=%2Fcontext.md), so focusing the field does not turn off contexts such as `table.focused`. Commands stay listed; only their shortcuts pause.
+- `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3ui-popover>`). Escape clears the field, then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
 
 ## Keyboard
 
@@ -140,8 +140,6 @@ With `recents: {key: 'palette'}`, picks that close the surface are remembered an
 
 Keys typed in the field do not trigger app shortcuts. Hovering a row highlights it and stops rows moving; a tap or click runs it.
 
-## Styling and text
-
-The pick renders in a shadow root with semantic tokens. The highlighted row has a neutral `surface-3` fill, matched text is bolder, toggles show a switch, and a failing source is a muted note with a thin danger edge. In forced colours the selected row uses `Highlight`, matches are underlined, and switches use system colours with a border; row text also says "On" or "Off" for screen readers. The spinner stops under reduced motion.
+## Text
 
 Library text is in the `x3ui.pick` [i18n](./?c=%2Fi18n.md) scope (English and Spanish ship). Labels and row text come from you.

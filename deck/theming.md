@@ -7,7 +7,7 @@ slug: theming
 
 # Theming
 
-A theme is a stylesheet that sets `--x3-*` tokens, on `:root` or on any element. The built-in default theme (terracotta accent, warm neutrals, light and dark) sits in the `x3.tokens` cascade layer, so any sheet you add wins over it. `install()` takes no theme options. Colour scheme, density and contrast are CSS properties: see [Tokens](./?c=%2Ftokens.md).
+A theme is a stylesheet that sets `--x3-*` tokens, on `:root` or on any element. The built-in default theme (terracotta accent, warm neutrals, light and dark) sits in the `x3.tokens` cascade layer, so any sheet you add wins over it. Colour scheme, density and contrast are CSS properties: see [Tokens](./?c=%2Ftokens.md).
 
 To make a theme, use the generator in `@3sln/ui/theme`. Give it a background and an accent; it returns tokens that meet the contrast floors and a report of anything it had to adjust.
 
@@ -40,8 +40,6 @@ To switch themes, replace that one sheet. Static CSS files work too (see Build-t
 .workbench, .inspector { --x3-density: -1; }
 ```
 
-Common adjustments: a different accent, `--x3-roundness`, display or reading fonts, and compact `--x3-density` on dense regions.
-
 ### Bundled app sheets
 
 `@3sln/ui/theme/apps/` has four ready-made adjustment sheets. Each module's default export is the CSS text.
@@ -62,7 +60,7 @@ document.adoptedStyleSheets.push(ui.sheet`${donki}`);   // client
 
 ## The generator: `@3sln/ui/theme`
 
-The generator has no DOM dependency. It runs in a page, a Worker, Node or Bun. The runtime does not import it, so it costs nothing unless you use it.
+The generator has no DOM dependency: it runs in a page, a Worker, Node or Bun.
 
 ```js
 import {deriveTheme, themeCss, ramp, schemesFor, contrast, parseColor, toHex, fmt} from '@3sln/ui/theme';
@@ -187,7 +185,7 @@ Seeds: light background `oklch(98.6% .004 75)` with accent `oklch(57% .15 42)`; 
 
 ## After switching themes
 
-- If the new theme changes `--x3-icons`, call `ui.icons.refresh(root?)`. Browsers fire no event when a custom property changes.
+- If the new theme changes `--x3-icons`, call `ui.icons.refresh(root?)`.
 - Canvas code that reads resolved colours must read them again ([Tokens](./?c=%2Ftokens.md)).
 
-See also: [Tokens](./?c=%2Ftokens.md), [Install and styling](./?c=%2Finstall.md), [Accessibility and contrast](./?c=%2Faccessibility.md).
+See also: [Install and styling](./?c=%2Finstall.md).

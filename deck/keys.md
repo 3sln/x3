@@ -30,10 +30,10 @@ const off = ui.keys.bind({
 
 Matching, recording (`identify`) and display (`format`) share one rule, so a recorded shortcut fires on the same press and displays the same way. The first that applies:
 
-1. **Digits by position.** The unshifted `& é "` row on AZERTY is 1, 2, 3, so `Alt+1` works there.
-2. **Printable ASCII by the character the key types**, with or without Alt. Ctrl+A on AZERTY is `A`, and the Z key on QWERTZ is `Z`, wherever the physical key is.
-3. **Named keys by name** (`Space`, `Enter`, `F5`, `MediaPlayPause`).
-4. **Otherwise the layout's base character for that key position**, else the US character. This covers Mac Option characters (`≤`, `µ`, `ß`, dead keys) and Cyrillic: Option+M is `Alt+M`, and Cyrillic `л` on the K key is `K`.
+1. Digits by position: the unshifted `& é "` row on AZERTY is 1, 2, 3, so `Alt+1` works there.
+2. Printable ASCII by the character the key types, with or without Alt. Ctrl+A on AZERTY is `A`, and the Z key on QWERTZ is `Z`, wherever the physical key is.
+3. Named keys by name (`Space`, `Enter`, `F5`, `MediaPlayPause`).
+4. Otherwise the layout's base character for that key position, else the US character. This covers Mac Option characters (`≤`, `µ`, `ß`, dead keys) and Cyrillic: Option+M is `Alt+M`, and Cyrillic `л` on the K key is `K`.
 
 Symbols ignore Shift: `?` is `?` on every layout. Letters, digits and named keys keep it, so `Shift+Space` does not fire a `Space` binding. AltGr never counts as Ctrl or Alt.
 
@@ -46,7 +46,7 @@ Symbols ignore Shift: `?` is `?` on every layout. Letters, digits and named keys
 
 ## Which binding wins
 
-Bindings whose `when` is false are skipped. Among the live bindings on a key, the most specific `when` wins (focus 4, manual flag 2, visibility 1; see [Context](./?c=%2Fcontext.md)), then the higher `priority`, then the newest binding. So `Space` can mean one thing in a table and another over a player. The registry fires a `live` event when context changes, so hint UIs can re-read `candidates()`.
+Bindings whose `when` is false are skipped. Among the live bindings on a key, the most specific `when` wins (focus 4, manual flag 2, visibility 1; see [Context](./?c=%2Fcontext.md)), then the higher `priority`, then the newest binding. The registry fires a `live` event when context changes, so hint UIs can re-read `candidates()`.
 
 ## Sequences
 
@@ -108,5 +108,3 @@ Bindings run in the bubble phase, so calling `preventDefault()` in an earlier ha
 
 - `platform` is a boolean (is Mac) or a platform string. It defaults to `navigator.platform`, read when first needed. To test both platforms, pass `platform` or set `navigator.platform` before creating the registry, and assert `keys.isMac`.
 - `layout` is any `{get(code)}`, standing in for `navigator.keyboard.getLayoutMap()`.
-
-See also [Accessibility and contrast](./?c=%2Faccessibility.md).

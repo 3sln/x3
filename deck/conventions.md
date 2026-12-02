@@ -20,7 +20,7 @@ The rules every @3sln/ui element follows, and that your app code should follow t
 
 ## Use native HTML
 
-- Use `<button>`, `<a>`, `<input>`, `<dialog>` and `[popover]` directly and add a role class. There is no `x3ui-button` or `x3ui-input`.
+- Use `<button>`, `<a>`, `<input>`, `<dialog>` and `[popover]` directly and add a role class.
 - Custom elements add behaviour around native ones through slots. A dialog element wraps a real `<dialog>` in the light DOM, so `<form method="dialog">`, `autofocus` and `returnValue` work as usual.
 - Overlays open in the browser's top layer.
 - Every element is driven by attributes, properties and events, so any framework (dodo, another, or none) can use it.
@@ -77,11 +77,5 @@ Elements fire `CustomEvent`s with the `x3ui-` prefix. They are composed, so they
 - A scrim closes a dialog only if the pointer also went down on the scrim, so a text selection that ends outside does not close it.
 - After a long-press opens a context menu, the following click is ignored.
 - System gestures (edge-back) and native long-press text selection are left alone.
-
-## When you write components
-
-- Hosts position, inner parts paint: no background or padding on a component host ([Install and styling](./?c=%2Finstall.md)).
-- Put every hover style inside `@media (hover: hover)`. Nothing should need hover to work.
-- Support forced colours: `ButtonText` borders on role buttons, `Highlight` / `HighlightText` for pressed, current, checked and selected, `CanvasText` borders on floating surfaces. `base` and every built-in component already do this.
 
 See also: [Install and styling](./?c=%2Finstall.md), [Tokens](./?c=%2Ftokens.md).

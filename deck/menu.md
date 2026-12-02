@@ -35,7 +35,7 @@ Buttons become `role="menuitem"`, `<hr>` is a separator and a `role="presentatio
 | Escape | Close the top menu and return focus |
 | Tab | Close the menu |
 
-Hovering a submenu trigger with a mouse or pen opens it after a short delay. All of this works inside shadow roots.
+Hovering a submenu trigger with a mouse or pen opens it after a short delay.
 
 ## Building items from data
 
@@ -60,7 +60,7 @@ const off = ui.contextMenu(target, menu, {for: 'li', onOpen, placement});
 off();   // remove the listeners
 ```
 
-`menu` is an `<x3ui-menu>`, an item list, or a function `({item, x, y, source}) => items | element | null` called at open time. It opens on right-click, on **long-press** (touch and pen, 480 ms, cancelled by moving 8 px) and on **Shift+F10** or the context-menu key, anchored to the pointer or the focused element.
+`menu` is an `<x3ui-menu>`, an item list, or a function `({item, x, y, source}) => items | element | null` called at open time. It opens on right-click, on long-press (touch and pen, 480 ms, cancelled by moving 8 px) and on Shift+F10 or the context-menu key, anchored to the pointer or the focused element.
 
 - `{for: selector}` opens for matching descendants of `target`, so a long list needs one set of listeners.
 - A generated menu is removed when it closes. It opens inside the topmost open modal, so it works from within dialogs.

@@ -21,13 +21,13 @@ You do not write tooltips: they come from the accessible labels you already writ
 - An icon-only `button`, `a` or `role="button"` with an `aria-label`.
 - Any element with `data-tip` (set the side with `data-tip-placement`).
 
-The tooltip shows the label plus the shortcut from `aria-keyshortcuts`, written for the platform (`⌘K` on a Mac, `Ctrl+K` elsewhere). Controls with visible text get none, because the text already names them. Put the label on the control itself, not on a wrapper. Translating the label translates the tooltip.
+The tooltip shows the label plus the shortcut from `aria-keyshortcuts`, written for the platform (`⌘K` on a Mac, `Ctrl+K` elsewhere). Controls with visible text get none, because the text already names them. Put the label on the control itself, not on a wrapper.
 
 ## When it shows
 
-- **Mouse and pen:** after 550 ms of hover, or at once within 400 ms of the last tooltip closing.
-- **Keyboard:** on `:focus-visible`, after 250 ms.
-- **Touch:** never. This is checked per event, so an iPad with a trackpad shows tooltips and a finger does not.
+- Mouse and pen: after 550 ms of hover, or at once within 400 ms of the last tooltip closing.
+- Keyboard: on `:focus-visible`, after 250 ms.
+- Touch: never. This is checked per event, so an iPad with a trackpad shows tooltips and a finger does not.
 
 It closes on Escape, scroll, a press, or leaving the target. You can move the pointer onto the tooltip without it closing (WCAG 1.4.13).
 
@@ -36,7 +36,6 @@ It closes on Escape, scroll, a press, or leaving the target. You can move the po
 - It never closes an open menu or popover, and it is not a layer: `ui.layers` ignores it and it blocks no keys.
 - While a modal dialog is open the tooltip appears inside it.
 - It works for targets inside shadow roots.
-- Forced colours: a `CanvasText` border on `Canvas`.
 
 ## API
 
