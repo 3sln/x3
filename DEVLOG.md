@@ -2104,7 +2104,7 @@ core patches.
     cell), commands 5.3 → 6.1 (6.02: default records, source, `{by}`, the element ~0.5), palette 2 → 2.5 (2.42: row
     action), keymap 8.7 → 12.4 (12.28: user layer + editor panel/values/conditions/Add + `edit()`; the editor is
     ~2× its old size). Core untouched (25.71).
-  - **Decision (D-pending, big): binding records.** A key binding is a record `{id?, keys, run | command, args?,
+  - **Decision (D162, big): binding records.** A key binding is a record `{id?, keys, run | command, args?,
     when?}` owned by the keys driver, many per command; a command's `keys` are its default records (plain keys: one
     record whose id is the command name; `{keys, args, when}` entries: one each); a record without `when` follows its
     command's; the user's layer (keymap) is `{change: {recordId: {keys?, when?}}, add: [records]}` saved per app, with
@@ -2116,24 +2116,24 @@ core patches.
     a default key); user records copying the command's `when` at creation (goes stale when the command's changes,
     and an app cell cannot be copied into storage).
     - [ ] **Signed off** (@raystubbs)
-  - **Decision (D-pending):** a record's own `when` replaces its command's for that shortcut (the key runs where the
+  - **Decision (D157):** a record's own `when` replaces its command's for that shortcut (the key runs where the
     record says, and `invoke` from a key skips the command's `when`). **Why:** "Space only while the player is focused,
     `k` anywhere" needs records to be wider or narrower than the command; availability (disabled, loading, layers)
     still applies. **Alternatives:** AND the record's condition with the command's (a record could only narrow).
-  - **Decision (D-pending):** the editor lists listed commands plus any other command that has a shortcut or a user
+  - **Decision (D158):** the editor lists listed commands plus any other command that has a shortcut or a user
     change (so `palette.open`, `listed: false`, stays remappable); unlisted commands without shortcuts get no Add slot.
     **Alternatives:** strictly `listed !== false` (Mod+K would vanish from the editor).
-  - **Decision (D-pending):** a new shortcut for a `do`/`toggle` command saves at once (the condition is edited later
+  - **Decision (D159):** a new shortcut for a `do`/`toggle` command saves at once (the condition is edited later
     from its panel); a choice/range opens a draft that asks the value first. **Why:** the common case stays one
     recording; a value is required to make sense of a choice/range shortcut. **Alternatives:** always a draft (one
     more step for every add).
-  - **Decision (D-pending):** `args` shapes for the coming shared field schema: a choice's option value, a range's
+  - **Decision (D160):** `args` shapes for the coming shared field schema: a choice's option value, a range's
     value or `{by: n}` (relative); any JSON value for a future `params` command. The editor derives its control from
     the command (`choice` → `{type: 'choice', options}`, `range` → `{type: 'number', step}` for `by`), the same
     `{type, options, min, max, step}` a fields driver will describe, so swapping the editor's two inline controls for
     `fields` controls needs no stored-data change. **Alternatives:** `{value}` / `{step}` objects (two shapes to
     validate, no gain).
-  - **Decision (D-pending):** palette's "Add shortcut" is an aria-hidden pointer button plus Alt+Enter announced through
+  - **Decision (D161):** palette's "Add shortcut" is an aria-hidden pointer button plus Alt+Enter announced through
     the field's `aria-description`, added by the palette through pick's `onPaint`, not a pick row-action API. **Why:**
     pick is at its budget and an interactive control inside `role=option` is an ARIA anti-pattern; the combobox keeps
     one focus. **Alternatives:** a generic `actions` field on pick rows (grows pick; a later settings/fields item may
@@ -2992,6 +2992,36 @@ page flow; accent overuse broke "one accent per screen".
 ### D156 — P5.8: commands and context depend only on Cells; when-clauses are data
 **Decision**: every command state field is a Cell or a constant (no functions, no `changed()`); every context flag is a Cell (`ctx.cell(id)`); `when` is a Cell<boolean>, built with `all`/`any`/`not` that keep their structure for weights, conflicts and chips; the `<x3ui-command when="a !b">` attribute is the only text form. `@3sln/ui/cell` ships protocol-compatible `cell`/`derive`/`constant`. **Why:** maintainer decisions (2026-12-02): reactive state through the dodo/ngin Cell protocol, no manual change calls; text when-clauses are flaky and pointless for non-developer apps. **Alternatives:** function state + `changed()`; string when-expressions (replaced).
 (Recorded in the P5.8 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D157 — P5.9: a record's own `when` replaces its command's for that shortcut (the key runs where the …
+**Decision**: a record's own `when` replaces its command's for that shortcut (the key runs where the record says, and `invoke` from a key skips the command's `when`). **Why:** "Space only while the player is focused, `k` anywhere" needs records to be wider or narrower than the command; availability (disabled, loading, layers) still applies. **Alternatives:** AND the record's condition with the command's (a record could only narrow).
+(Recorded in the P5.9 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D158 — P5.9: the editor lists listed commands plus any other command that has a shortcut or a user …
+**Decision**: the editor lists listed commands plus any other command that has a shortcut or a user change (so `palette.open`, `listed: false`, stays remappable); unlisted commands without shortcuts get no Add slot. **Alternatives:** strictly `listed !== false` (Mod+K would vanish from the editor).
+(Recorded in the P5.9 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D159 — P5.9: a new shortcut for a `do`/`toggle` command saves at once (the condition is edited later …
+**Decision**: a new shortcut for a `do`/`toggle` command saves at once (the condition is edited later from its panel); a choice/range opens a draft that asks the value first. **Why:** the common case stays one recording; a value is required to make sense of a choice/range shortcut. **Alternatives:** always a draft (one more step for every add).
+(Recorded in the P5.9 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D160 — P5.9: `args` shapes for the coming shared field schema: a choice's option value, a range's …
+**Decision**: `args` shapes for the coming shared field schema: a choice's option value, a range's value or `{by: n}` (relative); any JSON value for a future `params` command. The editor derives its control from the command (`choice` → `{type: 'choice', options}`, `range` → `{type: 'number', step}` for `by`), the same `{type, options, min, max, step}` a fields driver will describe, so swapping the editor's two inline controls for `fields` controls needs no stored-data change. **Alternatives:** `{value}` / `{step}` objects (two shapes to validate, no gain).
+(Recorded in the P5.9 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D161 — P5.9: palette's "Add shortcut" is an aria-hidden pointer button plus Alt+Enter announced …
+**Decision**: palette's "Add shortcut" is an aria-hidden pointer button plus Alt+Enter announced through the field's `aria-description`, added by the palette through pick's `onPaint`, not a pick row-action API. **Why:** pick is at its budget and an interactive control inside `role=option` is an ARIA anti-pattern; the combobox keeps one focus. **Alternatives:** a generic `actions` field on pick rows (grows pick; a later settings/fields item may want it); Mod+Enter (kept free for "run with last-used args" in the desktop heuristics).
+(Recorded in the P5.9 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D162 — P5.9: key bindings are records; users add, change and remove them
+**Decision**: a binding is a record `{id?, keys, run | command, args?, when?, whenLabel?}`, many per command; a command's `keys` are its default record. The keymap user layer (per app, `x3ui:v1:app:<id>:keys`) adds, changes (keys, when, args) and removes records, including defaults; users can bind any listed command; conditions are editable behind Advanced when they are data. `<x3ui-command-keybinding>` renders a command's current bindings. **Why:** maintainer decisions (2026-12-02), VS Code-style records without exposing a condition language to most users. **Alternatives:** one binding per id with a remap of its key list (replaced).
+(Recorded in the P5.9 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
