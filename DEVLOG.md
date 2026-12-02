@@ -2289,6 +2289,17 @@ it to core would cost budget (core is at 98% of 35 KB) for no current user.
 in every composition that uses pick).
 - [ ] **Signed off** (@raystubbs)
 
+### D125 — Inline search collapses via an opt-in pick `collapsible` option
+**Decision**: `<x3ui-search>` shows only its field until focused (CSS
+`:focus-within`), collapses on blur; Escape clears, Escape on empty blurs. Pick's
+`collapsible` option is opt-in so nook's inline menu keeps its always-open list.
+A hidden inline search's key falls back to `palette.open`. Accent restricted:
+selection uses surface-3, focus lines neutral. (Final review, batch B2)
+**Why**: the always-expanded inline search pushed ~390 px of suggestions into
+page flow; accent overuse broke "one accent per screen".
+**Alternatives**: JS-driven expand state (more code; pick is at its budget).
+- [ ] **Signed off** (@raystubbs)
+
 ---
 
 ## Findings
