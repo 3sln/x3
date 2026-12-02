@@ -731,7 +731,7 @@ concept-phase test repros over as real tests.
   *Brief*: measure core with `size-limit`; apply the named cuts in order
   (D025); run every core demo mounted inside a shadow root; RTL pass.
   *Done when*: core ≤ 30 KB min+gz green; shadow-root and RTL suites green.
-  - **Result: core is 34.25 KB min+gz (was 35.89), not 30.** Budget not met; see the D-pending below.
+  - **Result: core is 34.25 KB min+gz (was 35.89), not 30.** Budget not met; see D071.
     Everything cheap that does not remove behaviour is in; the rest is real code. Shadow-root and RTL
     suites are green on Chromium and Firefox; both known bugs are fixed and tested.
   - **Breakdown** (esbuild metafile, minified bytes in the core bundle after the cuts; gz in
@@ -1047,7 +1047,7 @@ core patches.
   *Needs*: P2.2. *Done when*: failure-mode tests (bugs 9–11); budget 6 KB.
 - [x] **P2.5 — `@3sln/ui/keymap`.** Hints, hold controller (Alt 450 ms, Mod
   off on Mac, D016, D030), editor (reserved keys, swap, prefix and dead-key
-  refusal), persistence. *Needs*: P1.11. Budget 6 KB (see D-pending: 8 KB).
+  refusal), persistence. *Needs*: P1.11. Budget 6 KB (raised to 8.5 KB, D092).
   - commit: see branch. Files: `packages/ui/src/compositions/keymap/{index,store,hold,hints,editor,dom}.js`,
     card `deck/keymap.md`, demo `deck/demos/keymap.js` (in the shadow-root/RTL list),
     tests `test/node/keymap.test.mjs` (13, Node and Bun) and `test/dom/keymap.test.js` (71, Chromium and Firefox).
