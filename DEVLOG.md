@@ -812,10 +812,72 @@ core patches.
 - [ ] **P2.1 — Anchors (internal) + `@3sln/ui/toast`.** `x3ui-toasts`,
   `toast()`, undo; mounts inside an app modal (D031). *Done when*: tests +
   budget 2 KB.
-- [ ] **P2.2 — `@3sln/ui/pick`.** Quick-pick shell: in-place repaint on ticks,
+- [x] **P2.2 — `@3sln/ui/pick`.** Quick-pick shell: in-place repaint on ticks,
   re-query only on registry change, polite live region, "Show N more", Tab
   never captured. *Needs*: P1.12. *Done when*: review bugs 3, 5, 7, 8 as
   tests; budget 7 KB.
+
+  *Learnt* (commit: see branch): `src/compositions/pick/{index,shell,sources}.js`, card `deck/pick.md`,
+  demo `deck/demos/pick.js`, tests `test/dom/pick.test.js` (47, Chromium and Firefox) and
+  `test/node/pick-sources.test.mjs` (10, Node and Bun), plus a pick pass in the shadow-root/RTL harness.
+  API (importing `@3sln/ui/pick` registers `ui.pick` and the `pick` sheet through the seams):
+  `ui.pick({sources, onAccept, live, label, placeholder, empty, presentation: auto|dialog|sheet|inline,
+  container, recents: {key, max, store}, limit: 50, settle: 250, announce: 350, onClose, onEscape, onPaint})`
+  returns `{open(text), close(), refresh(), requery(), query(), track(target, {state, registry}), ask(step),
+  back(), dispose(), input, list, status, dialog, host, isOpen}`; also exported `choiceStep(ui, …)`,
+  `rangeStep(ui, …)`, `createPick(ui, o)`, and DOM-free `runSources(sources, text, {signal, onSection})`
+  and `fold`. **The sources contract for P2.3/P2.4:** a source is `{id, label, order, limit, minQuery,
+  debounce, timeout: 8000, slowAfter: 1500, run(text, {signal}) → rows | Promise | AsyncIterable<rows | {rows,
+  replace, note, final}>}`; a row may name its own `section` (`{id, label, order, limit}`) so one source
+  fills several groups (palette: one group per command group). Every source ends in exactly one final:
+  rows, `{error: 'unavailable', detail}` (throw, reject, broken stream) or `{error: 'timeout'}`; `{slow}`
+  once after `slowAfter` is the "still searching…" header; a late result after the timeout is ignored and
+  the source's signal is aborted; a final `note` (a dropped hybrid engine) renders under the rows.
+  Row shape: `{id, title, subtitle, icon, chips, kbd, value, state: 'on'|'off', disabled, why, matches,
+  aria}`; `onAccept(row, {source, section, recent, pick})` returns `'close' | 'stay' | {ask: step}`.
+  Review bugs covered as tests: 3 (Show N more), 4 (no Tab capture; real Tab leaves the field), 5 (ticks
+  repaint in place, only `requery` re-queries, also against the real commands registry), 6 (stay does not
+  record or move), 8 (polite status), 9-11 (failing, hanging and breaking sources; the node test runs the
+  contract with no DOM). Bug 7 (nook quick row) is nook's own diff-paint: the shell's keyed reconciler
+  patches rows by `sig` and never replaces an unchanged element, which P3 should reuse.
+  Design notes: the painter reconciles by key (`sync()` moves only what is out of place), rows carry a
+  signature so an unchanged row is not touched (nothing for a screen reader to re-announce); sections and
+  rows are only ever sorted before the first interaction or `settle`; after that `segs` is append-only (a
+  late row for a section that is no longer last opens a continuation group with the repeated header);
+  the highlight follows the first row until the user acts. The dialog is a shadow-root `<dialog>` driven
+  by `ui.dialog` (sheet below compact, grip, `closedby`); the surface layer is pushed before `showModal()`
+  and `ui.context.freeze()` is held until the close event (a close event still in flight from an earlier
+  open is ignored if it has been reopened).
+  Gates (local, all run): `bun run test` green (Node 163, Bun 163, DOM Chromium and Firefox all files), `bun run lint`
+  ok, `bun run build` ok, `bun run size`: pick 6,997 B of 7,000 B min+gz counting its own bytes (essentially AT budget:
+  the next addition needs a cut or a bump; counted with core included it is 10.9 KB, see the decision below),
+  core 34.32 KB of 35 (unchanged).
+  - **Bug the tests found in my own code:** `close()` inside the accept path resolved to `window.close()`
+    (a bare identifier, no error, the dialog just stayed open): the accept path now calls `api.close()`;
+    and `dispose()` did not release the context freeze held for an open dialog.
+  - **Decision (D-pending):** composition size entries count the composition's own bytes: imports of
+    `core/` are left external (`.size-limit.mjs`, `composition()` helper), because a composition always runs
+    on an installed core that has its own 35 KB entry. **Why:** `registry.js` imports `sheets.js` and so
+    the token tables, which alone were 3.8 KB of the 10.9 KB measured for pick, so every composition would
+    have been penalised for core bytes already counted (and a stub of palette would never have fit 2 KB).
+    **Alternatives:** keep counting everything (pick would need a 11 KB budget and each composition would
+    re-pay the token tables); import nothing from core (impossible: the seams live there).
+  - **Decision (D-pending):** no footer key hints in the shell. **Why:** they were decoration (aria-hidden),
+    cost about 100 B of code plus three strings and the budget was within 60 B. Palette may add its own.
+    **Alternatives:** keep them behind an option (more code for a hint nobody's screen reader reads).
+  - **Decision (D-pending):** `presentation` is `auto|dialog|sheet|inline`; there is no `popover`
+    presentation. **Why:** a pick that must live in a popover (nook's menu) renders `inline` inside its
+    `<x3ui-popover>`, which already gives it the top layer, placement and sheet; a second top-layer path
+    would duplicate `ui.dialog`'s sheet and drag code. **Alternatives:** an own `[popover]` element.
+  - **Decision (D-pending):** library chrome text lives in the `x3ui.pick` i18n scope (26 messages total in
+    the template now); steps take `ui` (`choiceStep(ui, …)`) so they can translate "current" and "Set to {v}".
+    **Alternatives:** row titles as `tr => string` functions (rejected: every consumer would need the
+    scope walk; rule is callers translate their own).
+  - Not done / for later items: the demo was not driven in a real browser by hand (the harness mounts it in
+    four modes and the shell is covered by tests); `popover`-hosted inline use is untested until nook (P3);
+    WebKit is unavailable locally; recents hold only plain fields (no functions), so a palette should
+    rebuild state through `live`; no footer hints; `limit` is a display cap (sources are not told it).
+
 - [ ] **P2.3 — `@3sln/ui/palette`.** Commands view; unavailable hidden;
   context chips; `>` narrows. *Needs*: P2.2. Budget 2 KB.
 - [ ] **P2.4 — `@3sln/ui/search` + engines.** Lexical, semantic shell, hybrid

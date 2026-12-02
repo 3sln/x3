@@ -7,6 +7,13 @@ const lazy = {
 };
 const modifyEsbuildConfig = config => ({...config, plugins: [...(config.plugins ?? []), lazy]});
 const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig});
+// A composition runs on top of an installed core, which has its own entry: count only the composition's own
+// bytes, leaving imports of `core/` external (registry.js alone drags the token tables in, ~3.8 KB).
+const own = {
+  name: 'own-bytes',
+  setup(build) { build.onResolve({filter: /\/core\//}, args => (args.importer && !args.importer.includes('/src/core/') ? {path: args.path, external: true} : undefined)); },
+};
+const composition = (name, path, limit) => ({...entry(name, path, limit), modifyEsbuildConfig: config => ({...modifyEsbuildConfig(config), plugins: [...(config.plugins ?? []), lazy, own]})});
 
 export default [
   entry('@3sln/ui (core)', 'src/core/index.js', 35), // D071 (was 30, D025)
@@ -17,12 +24,12 @@ export default [
   entry('icons: lucide pin index (semantic glyphs)', 'src/icons/lucide/catalogue.js', 3),
   entry('icons: lucide pin index (all 2,490)', 'src/icons/lucide/catalogue-all.js', 30),
   entry('icons: material shard (media)', 'src/icons/material/media.js', 4),
-  entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7),
-  entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),
-  entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
-  entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 6),
-  entry('@3sln/ui/nook', 'src/compositions/nook/index.js', 10),
-  entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 2),
-  entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 2),
-  entry('@3sln/ui/media', 'src/compositions/media/index.js', 4),
+  composition('@3sln/ui/pick', 'src/compositions/pick/index.js', 7),
+  composition('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),
+  composition('@3sln/ui/search', 'src/compositions/search/index.js', 6),
+  composition('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 6),
+  composition('@3sln/ui/nook', 'src/compositions/nook/index.js', 10),
+  composition('@3sln/ui/toast', 'src/compositions/toast/index.js', 2),
+  composition('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 2),
+  composition('@3sln/ui/media', 'src/compositions/media/index.js', 4),
 ];

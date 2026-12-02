@@ -6,6 +6,7 @@ import {createTranslator} from '@3sln/bab';
 
 const tr = createTranslator().scope('x3ui');
 const nook = tr.scope('nook');
+const pick = tr.scope('pick');
 
 export const source = {
   close: tr('Close'),
@@ -21,4 +22,17 @@ export const source = {
   items: tr('{#} items', {count: 2}).singular('{#} item'),
   nookMenu: nook('Menu'),
   nookBack: nook('Back'),
+  pickMore: pick('Show {#} more', {count: 2}),
+  pickSlow: pick('still searching…'),
+  pickDown: pick('unavailable'),
+  pickTimeout: pick('timed out'),
+  pickResults: pick('{#} results', {count: 2}).singular('{#} result'),
+  pickNone: pick('No results'),
+  pickSearching: pick('Searching…'),
+  pickNoneFor: pick('No results for “{q}”', {q: ''}),
+  pickType: pick('Type to search'),
+  pickResultsLabel: pick('Results'),
+  pickSet: pick('Set to {v}', {v: ''}),
+  pickCurrent: pick('current'),
+  pickRecent: pick('Recent'),
 };

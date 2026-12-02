@@ -17,13 +17,14 @@ import keys from '../../../../deck/demos/keys.js';
 import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
 import placeBasic from '../../../../deck/demos/place-basic.js';
+import pick from '../../../../deck/demos/pick.js';
 import popover from '../../../../deck/demos/popover.js';
 import themePlayground from '../../../../deck/demos/theme-playground.js';
 import tokens from '../../../../deck/demos/tokens.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
 const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, menu, motion, 'place-basic': placeBasic,
-  popover, 'theme-playground': themePlayground, tokens, tooltip};
+  pick, popover, 'theme-playground': themePlayground, tokens, tooltip};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -196,6 +197,33 @@ for (const mode of MODES) {
       first.click();
       await frames(2);
       expect(m.$('#out').textContent).to.match(/^open /);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('pick: opens as a centred modal surface, rows lay out in the writing direction, the sheet docks bottom', async () => {
+      m = await mount(pick, mode);
+      m.$('#open').click();
+      const find = () => [...document.querySelectorAll('body > div[data-x3-surface]')].find(h => h.shadowRoot.querySelector('dialog[open]'));
+      expect(await until(find), 'opens').to.be.ok;
+      const dlg = find().shadowRoot.querySelector('dialog');
+      await settle(dlg);
+      const r = dlg.getBoundingClientRect();
+      if (innerWidth >= 640) expect(r.left + r.width / 2, 'centred').to.be.closeTo(innerWidth / 2, 3);
+      expect(inViewport(r)).to.equal(true);
+      expect(dlg.matches(':modal')).to.equal(true);
+      const row = dlg.querySelector('.row'), icon = row.querySelector('x3ui-icon'), end = row.querySelector('.end').getBoundingClientRect();
+      if (mode.rtl) expect(icon.getBoundingClientRect().left, 'icon at the start (right)').to.be.above(end.left);
+      else expect(icon.getBoundingClientRect().left).to.be.below(end.left);
+      dlg.close();
+      await frames(2);
+      m.$('#sheet').click();
+      expect(await until(() => find())).to.be.ok;
+      const sheet = find().shadowRoot.querySelector('dialog');
+      await settle(sheet);
+      expect(sheet.dataset.presentation).to.equal('sheet');
+      expect(sheet.getBoundingClientRect().bottom).to.be.closeTo(innerHeight, 2);
+      sheet.close();
+      await frames(2);
       expect(errors).to.deep.equal([]);
     });
 
