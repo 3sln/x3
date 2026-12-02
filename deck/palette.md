@@ -57,9 +57,11 @@ Opening the palette moves focus into it, but the surface freezes the [context](.
 | `createPalette(ui, {keys, showUnavailable, presentation, placeholder, recents})` | another palette (`keys: false` registers no command) |
 | `commandsSource(ui, {showUnavailable, label, order})` | the pick source, for a search that includes commands |
 
+**Mod+K ownership.** `palette.open` binds Mod+K at priority -10. A mounted [`<x3ui-search>`](./?c=%2Fsearch.md) (priority 0) wins Mod+K while it is on the page, and the palette keeps Mod+Shift+P; with no search mounted the palette gets Mod+K. When the inline search is hidden by CSS, its key falls back to opening the palette. The nook's `nook.find` (priority -20) yields to both. A key two commands share is shown as a duplicate in the keymap editor: that is expected here, the priority decides.
+
 Registrations stack, so a second element or palette that goes away restores the earlier `palette.open` (and its keys) rather than deleting it.
 
-Both defaults are bound with `allowInEditable`, so they work inside a text field, and neither is on the reserved list. An app that uses `Mod+K` for something else (a rich-text editor's link command, say) should pass `keys` or remap.
+Both defaults are bound with `allowInEditable`, so they work inside a text field, and neither is on the reserved list (but Mod+Shift+P is the private-window key in Firefox, so remap it if your users live there). An app that uses `Mod+K` for something else (a rich-text editor's link command, say) should pass `keys` or remap.
 
 ## Text
 

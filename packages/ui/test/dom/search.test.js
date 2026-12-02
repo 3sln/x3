@@ -314,6 +314,35 @@ describe('search: <x3ui-search> and ui.search.open()', () => {
     expect(document.activeElement.id).to.equal('before');
   });
 
+  it('inline is collapsed until focus or typing; Escape and blur collapse; Tab is still free', async () => {
+    provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0});
+    const host = mount();
+    const p = host.querySelector('x3ui-search').pick, shown = () => p.list.getBoundingClientRect().height > 0;
+    expect(shown(), 'nothing in page flow on connect').to.equal(false);
+    p.input.focus();
+    await sleep(30);
+    expect(shown(), 'focus expands').to.equal(true);
+    key(p, 'Escape');
+    expect(shown(), 'Escape collapses').to.equal(false);
+    p.input.focus();
+    type(p, 'o');
+    await sleep(30);
+    expect(shown(), 'typing expands').to.equal(true);
+    await sendKeys({press: 'Tab'});
+    await sleep(20);
+    expect(document.activeElement.id, 'Tab leaves').to.equal('after');
+    expect(shown(), 'blur collapses').to.equal(false);
+  });
+
+  it('a hidden inline field hands its key to the palette command when one is loaded', async () => {
+    const host = mount('<x3ui-search style="display:none" keys="Mod+Alt+F7"></x3ui-search>');
+    let opened = 0;
+    command('palette.open', {label: 'Palette', run() { opened++; }});
+    await ui.commands.invoke('search.open');
+    expect(opened).to.equal(1);
+    host.remove();
+  });
+
   it('picking a row fires x3ui-pick from the element and clears the inline field', async () => {
     provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}]});
     const host = mount('<x3ui-search keys=""></x3ui-search>');

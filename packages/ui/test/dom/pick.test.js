@@ -703,3 +703,32 @@ describe('pick: lifecycle', () => {
     expect(signal.aborted).to.equal(true);
   });
 });
+
+describe('pick: calm visuals', () => {
+  it('match highlights are token-styled (no UA yellow); the selected row is neutral', async () => {
+    const p = mk([src('a', [{id: 'x', title: 'Hello', matches: [[1, 3]]}])], {});
+    p.open();
+    await sleep(10);
+    const mark = p.list.querySelector('mark');
+    expect(mark.textContent).to.equal('el');
+    const cs = getComputedStyle(mark);
+    expect(cs.backgroundColor, 'no highlighter fill').to.equal('rgba(0, 0, 0, 0)');
+    expect(Number(cs.fontWeight)).to.be.greaterThan(400);
+    expect(getComputedStyle(rowsOf(p)[0]).backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
+  });
+
+  it('a switch row says On or Off in its text, not only in a drawn switch', async () => {
+    const p = mk([src('a', [{id: 'sw', title: 'Dark mode', state: 'on'}, {id: 'sw2', title: 'Sound', state: 'off'}])], {});
+    p.open();
+    await sleep(10);
+    expect(rowsOf(p).map(r => r.querySelector('.x3-sr-only').textContent)).to.deep.equal(['On', 'Off']);
+    expect(rowsOf(p)[0].querySelector('.sw').getAttribute('aria-hidden')).to.equal('true');
+  });
+
+  it('a failed source reads as a quiet note with no fill', async () => {
+    const p = mk([{id: 'bad', label: 'Bad', run: () => ({error: 'unavailable'})}], {});
+    p.open();
+    expect(await until(() => p.list.querySelector('.err'))).to.equal(true);
+    expect(getComputedStyle(p.list.querySelector('.err')).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+  });
+});

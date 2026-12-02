@@ -72,9 +72,19 @@ With `commands` (an attribute, or an option to `ui.search.pick`) the [commands](
 
 ## The element and the dialog
 
-`<x3ui-search>` is **inline** by default: a visible field with its results beneath, and Tab leaves it (there are no scope chips and no key handling on Tab, so there is no trap). Attributes: `commands`, `sources="a,b"` (limit to ids), `presentation` (`inline`, `dialog` or `sheet`), `keys` (default `Mod+K`: focuses the inline field, opens a dialog), `placeholder`, `label`. Picking a row fires a bubbling `x3ui-pick` event with `{source, doc, row}` and calls the source's `open(doc, row)`. Methods: `open(text)`, `close()`, `pick`.
+`<x3ui-search>` is **inline** by default: a visible field that stays **collapsed** (just the field, nothing in page flow) until it has focus or text is typed into it, then shows its results beneath. Blur collapses it again; Escape clears the text, and Escape on an empty field leaves the field (focus moves off it), which collapses it. Tab leaves it (there are no scope chips and no key handling on Tab, so there is no trap). Attributes: `commands`, `sources="a,b"` (limit to ids), `presentation` (`inline`, `dialog` or `sheet`), `keys` (default `Mod+K`: focuses the inline field, opens a dialog), `placeholder`, `label`. Picking a row fires a bubbling `x3ui-pick` event with `{source, doc, row}` and calls the source's `open(doc, row)`. Methods: `open(text)`, `close()`, `pick`.
 
 `ui.search.open(text, options)` opens a shared dialog (with commands, remembering picks as "Recent"); `ui.search.pick(options)` is the same thing as a handle (`sources`, `commands`, `onPick`, plus every `ui.pick` option) for anything else.
+
+## Mod+K: who owns it
+
+One key, one owner, decided by priority, not by load order:
+
+1. A mounted `<x3ui-search>` (or any element with the default `keys`) registers `search.open` (priority 0). It **wins** Mod+K whenever one is on the page: it focuses the inline field, or opens the dialog for `presentation="dialog"`. Give it another `keys` or remap `search.open` ([keys](./?c=%2Fkeys.md)) to change that.
+2. The [palette](./?c=%2Fpalette.md), when loaded, binds `palette.open` at priority -10: it answers Mod+K when no search is mounted, and it keeps Mod+Shift+P. It is also the fallback when the inline search is **hidden** (a phone layout that drops it with CSS): the key opens the palette rather than doing nothing.
+3. The [nook](./?c=%2Fnook.md)'s `nook.find` yields to both (priority -20). It only takes Mod+K when neither is loaded, and then opens the menu's own field.
+
+A header that wants a search icon rather than a field should use `presentation="dialog"`.
 
 ## Text
 

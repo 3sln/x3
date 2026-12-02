@@ -33,6 +33,7 @@ pick.open();            // modal dialog, or a bottom sheet on a narrow screen
 | `live(row)` | Fields to merge into a painted row. Read on every paint, so state ticks never re-query |
 | `label`, `placeholder`, `empty` | String or `tr => string` (callers translate their own text) |
 | `presentation` | `auto` (default: a sheet below the compact breakpoint), `dialog`, `sheet` or `inline` |
+| `collapsible` | With `inline`: show the results only while the field has focus (what `<x3ui-search>` uses) |
 | `container` | Where the host mounts (default `document.body`). Use it with `inline` |
 | `recents` | `{key, max = 8, store?}`: remembered picks, see below |
 | `limit` (50), `settle` (250), `announce` (350) | Rows per section before "Show N more", the settle window in ms, the live-region delay in ms |
@@ -118,4 +119,4 @@ Hovering a row highlights it (and freezes the layout); a tap or click runs it.
 
 ## Styling and text
 
-The shell paints with semantic tokens only and adopts `norm` and `base` plus its own sheet into a shadow root, so it looks the same in any host. Forced colours use `Highlight` for the selected row. The spinner stops under reduced motion. All library text is in the `x3ui.pick` [i18n](./?c=%2Fi18n.md) scope (Spanish ships); labels and row text come from the caller.
+The shell paints with semantic tokens only and adopts `norm` and `base` plus its own sheet into a shadow root, so it looks the same in any host. The look is deliberately calm: the highlighted row is a neutral `surface-3` fill, matched text is heavier weight (never the browser's yellow `mark`), a switch is a filled track in the foreground colour, the field's focus line is a neutral strong line, and a failing source is a muted note with a thin danger-coloured edge, never a filled row. Accent is left to the page's one call to action. Forced colours use `Highlight` for the selected row, underline the matches, and draw the switch with system colours and a border; the state is also in the row's text ("On" or "Off", read by screen readers). The spinner stops under reduced motion. An inline pick can be `collapsible` (option; `<x3ui-search>` sets it): the results show only while the field has focus. All library text is in the `x3ui.pick` [i18n](./?c=%2Fi18n.md) scope (Spanish ships); labels and row text come from the caller.

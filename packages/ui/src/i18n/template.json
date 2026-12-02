@@ -175,6 +175,8 @@
   "x3ui.pick": {
     "No results": null,
     "No results for “{q}”": null,
+    "Off": null,
+    "On": null,
     "Recent": null,
     "Results": null,
     "Searching…": null,
