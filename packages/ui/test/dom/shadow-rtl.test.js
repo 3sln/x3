@@ -20,6 +20,7 @@ import keymapDemo from '../../../../deck/demos/keymap.js';
 import media from '../../../../deck/demos/media.js';
 import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
+import nook from '../../../../deck/demos/nook.js';
 import placeBasic from '../../../../deck/demos/place-basic.js';
 import palette from '../../../../deck/demos/palette.js';
 import pick from '../../../../deck/demos/pick.js';
@@ -31,7 +32,7 @@ import toast from '../../../../deck/demos/toast.js';
 import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
-const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, media, menu, motion, 'place-basic': placeBasic,
+const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, media, menu, motion, nook, 'place-basic': placeBasic,
   palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -330,6 +331,29 @@ for (const mode of MODES) {
       const order = [...bar.querySelectorAll('button:not([hidden])')];
       expect(m.root.activeElement ?? document.activeElement, 'next control in reading direction').to.equal(order[1]);
       if (order.length > 1) expect(order[1].getBoundingClientRect().left > first.getBoundingClientRect().left).to.equal(!mode.rtl);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('nook: the switch turns it on without remounting; the dock cell opens the menu inside the viewport; floating keeps the physical side', async () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
+      m = await mount(nook, mode);
+      const f = m.$('x3ui-nook-frame'), field = m.$('input:not([type])');
+      field.value = 'kept';
+      m.$('[data-command="nook.enabled"]').click();
+      expect(await until(() => f.matches(':state(docked)')), 'docked in the tab bar').to.equal(true);
+      expect(m.$('input:not([type])')).to.equal(field);
+      expect(field.value).to.equal('kept');
+      f.handle.click();
+      const menu = () => f.root.querySelector('x3ui-popover.menu');
+      expect(await until(() => menu()?.open)).to.equal(true);
+      await settle(menu());
+      expect(inViewport(menu().getBoundingClientRect())).to.equal(true);
+      menu().hide();
+      m.$('#dock').click();
+      expect(await until(() => f.matches(':state(floating)'))).to.equal(true);
+      const r = f.handle.getBoundingClientRect();
+      expect(r.left > innerWidth / 2, 'the right hand stays on the physical right, in rtl too').to.equal(true);
+      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
       expect(errors).to.deep.equal([]);
     });
 

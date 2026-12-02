@@ -1225,9 +1225,83 @@ core patches.
 
 ## Phase 3 — Nook
 
-- [ ] **P3.1 — `x3ui-nook-frame` + dock.** Opt-in per user and app,
+- [x] **P3.1 — `x3ui-nook-frame` + dock.** Opt-in per user and app,
   `:state(on|off|docked|floating)`, clean disconnect, suspends under a modal
   (D042), storage `nook:v1:*`. *Needs*: P2.1–P2.5.
+
+  *Built* (commit: see branch): `src/compositions/nook/{index,frame,prefs,model,menu,options,mobile,desktop}.js`, card
+  `deck/nook.md` (first version; P3.4 completes it), demo `deck/demos/nook.js` (tomo-like: tab bar dock, switch bound to
+  `nook.enabled`, plain dialog, scoped reader dialog; in the shadow-root/RTL harness with a nook drive test), tests
+  `test/dom/nook.test.js` (27, Chromium and Firefox) and `test/node/nook.test.mjs` (10, Node and Bun), overview row.
+  - API: importing `@3sln/ui/nook` registers sheet `ui.css.nook`, `<x3ui-nook-frame app default=on hand=left>` and
+    `<x3ui-nook-dock label disabled>`, and defines the `nook` icon unless the app already did. Exports `scope(ui, name, defs,
+    {layer, takeover})`, `readPrefs/writePrefs/resetPrefs/SHARED/appKey` (DOM-free), `quickSlots/menuGroups/capFor/isQuick`
+    (DOM-free). `ui.nook` = the connected frame: `mode` (off|docked|floating), `suspended`, `scoped`, `prefs`, `handle`,
+    `root`, `quick()`, `runQuick(i, {source, signal})`, `open(view, {at})` (menu|options|find|palette|keys|guide),
+    `close()`, `toggle()`, `setPref(patch, {everywhere})`, `reset()`, `scope()`, `say()`, `interaction()`, `use(factory)`, `t()`.
+    Commands: `nook.enabled` (toggle, `inLayer`), `nook.menu` (unlisted), `nook.options`; no default keys (see seam). Event
+    `x3ui-nook-change {mode, suspended, prefs}`. States: frame `:state(on|off|docked|floating)`, dock `:state(docked)`.
+  - **Seam for P3.2 / P3.3 (parallel, no shared files):** P3.2 owns `nook/mobile.js`, P3.3 owns `nook/desktop.js`; both are
+    stubs now with the contract in their header. The frame `import()`s mobile.js when `(any-pointer:coarse)` and desktop.js
+    when `(any-pointer:fine)` or no coarse pointer, and attaches each with `nook.use(attach)`: `attach(nook) -> {handle(el) ->
+    cleanup, dispose()}`; `handle(el)` is called for the floating handle and every dock cell, now and later. A layer that
+    consumes a click calls `preventDefault()` on it (the frame's own click toggles the menu unless `defaultPrevented`). For
+    gestures and held keys: `const ix = nook.interaction()` gives `{signal, end}`; the signal aborts on any mode change, off,
+    suspension or disconnect, and `runQuick(i, {signal})` refuses an aborted one (review bug 17). Render the strip/expand into
+    `nook.root` (it follows the nook into a scoped modal). `runQuick` returns `{expand: state}` for a 3+ choice or range: the
+    caller's surface asks (strip expand on touch; the menu asks through pick). Keys: P3.3 adds default keys for `nook.menu`
+    / `nook.options` and registers `quick.1..9` (Alt+digit) in desktop.js (`ui.commands` registrations of its own or
+    `register(...).update`); `model.js` already excludes `quick.*` and `nook.*` from slots. Shared files P3.2/P3.3 should not
+    need: frame.js, menu.js, options.js, model.js, prefs.js (if one must change, keep it to a small additive hunk).
+  - Behaviour: off by default (`default="on"` flips it); preference resolves app -> shared "everywhere" -> default; the
+    switch writes per app. No remount: the frame is a `<slot>`; test asserts the same `<main>`, the field value and its focus
+    survive on/off. Mode: `handle` pref auto|docked|floating (legacy `hidden` reads as auto), auto = docked if a dock is
+    offered (not `disabled`, `checkVisibility()`, re-checked by a per-dock ResizeObserver and on resize; no document
+    observer). Handle: physical side from `hand`, centre >= 48 px from the edge and >= 56 px from the bottom, `::before`
+    hit area grows inward and up only (tested with `elementFromPoint`), `--x3-overlay-inset-bottom: 78px` only while floating,
+    idle fade to 45% beyond 160 px for hover pointers. Right-click / Shift+F10 / ContextMenu open nook options. Menu: lazy,
+    an `<x3ui-popover surface>` (sheet when compact) with header, diff-painted quick row (focus survives ticks; review bug
+    7) and `ui.pick` inline over `menuGroups` (live-here groups first, nook's last, unavailable rows listed dimmed); a `do`
+    runs after close; context frozen while open; touch lists without focusing the field. Options: lazy `x3ui-menu` (Guide
+    placeholder per touch/keyboard, Keyboard shortcuts only with keymap loaded + bindings + a fine pointer, Side, Button,
+    Turn off, Reset with confirm). Suspension (D042): under any top modal without a nook scope (plain `showModal()` included)
+    the handle hides, surfaces close, interactions abort, anchors and inset step aside, `nook.menu/options` refuse;
+    `nook.enabled` stays reachable. A scope with `{layer}` moves the overlay host (handle + surfaces) into that modal and
+    narrows quick slots and menu to the scope (storia reader case); `{takeover}` without a layer replaces the slots.
+    Anchors: `hints` and (compact only) `status`, element-named (inert check applies), re-provided when hand/mode change.
+    Disconnect: commands, anchors, inset, window listeners, layers and surfaces go, docks render their children, `ui.nook`
+    is deleted (review bug 16); reconnect restores all (tested).
+  - Gates (local, all run): `bun run test` green (Node 217, Bun 217, DOM Chromium 630 and Firefox 624 + 6 skipped), `bun run lint` ok, `bun run build` ok, `bun run size`:
+    nook 6.13 KB of 10 (eager: frame, dock, prefs, model, anchors), menu (lazy) 2.56 of 3, options (lazy) 1.54 of 2 (new
+    entries); core 34.32 of 35 unchanged. WebKit unavailable; the demo was driven by the harness (four modes), not by hand.
+  - **Decision (D-pending):** `ui.nook` is the connected frame element, deleted on disconnect; `scope()` is a module export
+    that works with no frame (scopes live in a per-package registry the frame reads). **Why:** bug 16 (no stale `ui.nook`)
+    while a reader can register its scope before or after the frame. **Alternatives:** a permanent `ui.nook` service with
+    a `.frame` (every consumer must check it).
+  - **Decision (D-pending):** the preference is a physical **hand** (`left|right`, shared), not a logical side. **Why:** a
+    thumb is physical; `start/end` would move a right-hander's handle to the left in an RTL app. **Alternatives:** logical
+    `side: start|end` (the prototype).
+  - **Decision (D-pending):** `enabled` resolves app -> shared -> the frame's `default`; the toggle writes the app record,
+    `setPref({enabled}, {everywhere: true})` the shared one. `hand` shared, `handle` per app. **Why:** "opt-in per user and
+    per app" with one switch per app and an optional global opt-in. **Alternatives:** shared-only enabled (one app's choice
+    leaks into all); app-only (no global opt-in).
+  - **Decision (D-pending):** `quick`: higher number = earlier slot, `true` = 0, ties by registration order, an icon is
+    required. **Why:** matches `mediaCommands({quick: {toggle: 99, seek: 85}})`; `true` sorting first (the prototype's 1e6)
+    would let an unnumbered item jump numbered ones. **Alternatives:** `true` first; lower number first.
+  - **Decision (D-pending):** the frame's commands have no default keys; the keyboard layer (P3.3) owns them. **Why:** P3.3
+    can choose and test keys (bug 15, Alt+digit reservations) without touching frame.js. **Alternatives:** Alt+M / Alt+,
+    in the frame now.
+  - **Decision (D-pending):** the full menu lists unavailable commands dimmed with their reason (the palette hides them).
+    **Why:** the menu is the annotated "everything"; it explains why a slot is dim. **Alternatives:** hide like the palette.
+  - **Decision (D-pending):** nook's own dialogs (guide, keymap) suspend the handle like any modal but are not closed by
+    that suspension (surfaces carry `modal: true`). **Why:** one suspension rule; closing them would close themselves.
+  - **Decision (D-pending):** the menu and options load lazily and get size entries of their own (3 and 2 KB) beside the
+    10 KB eager entry. **Why:** the brief's lazy parts would otherwise be unmeasured (dynamic imports are external).
+  - Found upstream / for later: `anchors.provide()` spreads the provider, so a `placement` getter is read once: nook
+    re-provides on change. Pick's inline `isOpen` is always true, so `track()` would repaint a closed menu: nook tracks only
+    while the popover is open. A popover's layer entry is pushed on its async `toggle` event, a frame after `:popover-open`
+    in Firefox (tests wait for it). Not done: haptics, first-run hint, the hands-on guide, `--x3-overlay-inset-inline`, hiding
+    the handle while the on-screen keyboard is up (P3.2/P3.4).
 - [ ] **P3.2 — Mobile gestures.** Strip above the finger, menu, slide-up-to-
   scrub with safeguards (D018), 48 px edge clearance; CDP-touch tests.
 - [ ] **P3.3 — Desktop.** Alt-hold quick options (D016), lazy palette/search/

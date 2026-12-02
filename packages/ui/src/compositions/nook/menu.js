@@ -1,0 +1,144 @@
+// Nook's full menu (lazy: loaded on first open). An <x3ui-popover surface> above the handle (a bottom
+// sheet on compact screens) holding a header, the quick row (the strip as buttons, same order and
+// count) and `ui.pick` inline over every listed command, grouped. Unavailable commands stay listed,
+// dimmed, with their reason: the menu is the annotated "everything", unlike the palette.
+import {registerSheet} from '../../core/registry.js';
+import '../pick/index.js'; // registers ui.pick
+import {fold} from '../pick/index.js';
+import {commandRow, runCommand} from '../pick/commands.js';
+import {menuGroups} from './model.js';
+
+export const MENU_CSS = `
+.menu{inline-size:min(26rem,calc(100vw - 16px));padding:0}
+.menu::part(surface){padding:0;display:flex;flex-direction:column;max-block-size:min(34rem,80dvh);overflow:hidden}
+.mhd{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-2) var(--x3-space-3);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+.mhd span{flex:1}
+.mhd button,.qr button{display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg);cursor:pointer}
+.mhd button:hover,.qr button:hover{background:var(--x3-state-hover)}
+.qr{display:flex;gap:var(--x3-space-1);padding:0 var(--x3-space-3) var(--x3-space-2);border-block-end:1px solid var(--x3-line)}
+.qr button{background:var(--x3-surface-2)}
+.qr button[aria-disabled=true]{opacity:.4}
+.qr button[aria-pressed=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+.qr[hidden]{display:none}
+.pk{display:flex;flex-direction:column;min-block-size:0;flex:1}
+`;
+registerSheet('nookMenu', MENU_CSS);
+
+const menus = new WeakMap(); // frame -> controller
+
+export function open(nook, view, {ui, from}) {
+  const m = menus.get(nook) ?? menus.set(nook, build(nook, ui)).get(nook);
+  m.show(from);
+  return m;
+}
+
+function build(nook, ui) {
+  const doc = ui.doc, root = nook.root, T = s => nook.t(s);
+  if (!root.adoptedStyleSheets.includes(ui.css.nookMenu)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, ui.css.nookMenu];
+  const pop = doc.createElement('x3ui-popover');
+  pop.className = 'menu';
+  pop.setAttribute('surface', '');
+  pop.innerHTML = '<div class="mhd"><x3ui-icon key="nook"></x3ui-icon><span></span><button type="button" class="find" hidden><x3ui-icon key="search"></x3ui-icon></button><button type="button" class="opt"><x3ui-icon key="settings"></x3ui-icon></button></div><div class="qr" role="toolbar"></div><div class="pk"></div>';
+  root.append(pop);
+  const $ = s => pop.querySelector(s), qr = $('.qr'), find = $('.find');
+  let after = null, offs = [], anchor = null;
+
+  const source = {
+    id: 'nook',
+    run(text) {
+      const words = fold(text).split(/\s+/).filter(Boolean), rows = [];
+      menuGroups(ui.commands.list(), {only: nook.scopeNames()}).forEach((g, i) => {
+        for (const s of g.items) {
+          if (words.every(w => fold([s.label, s.group, s.description, ...s.aliases].join(' ')).includes(w)))
+            rows.push({...commandRow(ui, s), section: {id: `g:${g.label}`, label: g.label, order: -i}});
+        }
+      });
+      return rows;
+    },
+  };
+  const close = () => pop.hide();
+  const pick = ui.pick({
+    sources: [source], presentation: 'inline', container: $('.pk'),
+    label: () => T('Nook'), placeholder: () => T('Find an action'),
+    live: row => { const s = ui.commands.get(row.id); return s ? commandRow(ui, s) : {disabled: true, why: ''}; },
+    onAccept: async row => {
+      const r = await runCommand(ui, row.id, {source: 'nook', defer: n => { after = n; }});
+      if (r === 'close') close();
+      return r === 'close' ? 'stay' : r;
+    },
+    onEscape: close,
+  });
+
+  /* the quick row: diff-painted, so keyboard focus survives state ticks (review bug 7) */
+  async function quick(i) {
+    const s = nook.quick()[i], r = await nook.runQuick(i, {source: 'menu'});
+    if (r.expand) {
+      const a = await runCommand(ui, s.name, {source: 'nook'});
+      if (a?.ask) { pick.input.focus(); pick.ask(a.ask); }
+    } else if (r.ok && s.kind === 'do') close();
+  }
+  function paint() {
+    const q = nook.quick(), bs = [...qr.children];
+    if (bs.length !== q.length || bs.some((b, i) => b.dataset.name !== q[i].name)) {
+      qr.replaceChildren(...q.map((s, i) => {
+        const b = doc.createElement('button');
+        b.type = 'button';
+        b.dataset.name = s.name;
+        b.append(doc.createElement('x3ui-icon'));
+        b.addEventListener('click', () => quick(i));
+        return b;
+      }));
+    }
+    q.forEach((s, i) => {
+      const b = qr.children[i];
+      b.setAttribute('aria-label', s.label);
+      b.title = s.enabled ? s.label : `${s.label}: ${s.unavailable}`;
+      b.toggleAttribute('aria-disabled', !s.enabled);
+      if (s.kind === 'toggle') b.setAttribute('aria-pressed', String(!!s.checked)); else b.removeAttribute('aria-pressed');
+      if (b.firstChild.getAttribute('key') !== s.icon) b.firstChild.setAttribute('key', s.icon);
+    });
+    qr.hidden = !q.length;
+  }
+  const label = () => {
+    $('.mhd span').textContent = T('Everything here');
+    $('.opt').setAttribute('aria-label', T('Nook options'));
+    find.setAttribute('aria-label', T('Search'));
+    qr.setAttribute('aria-label', T('Quick items'));
+    pop.setAttribute('label', T('Nook'));
+  };
+  $('.opt').addEventListener('click', () => nook.open('options'));
+  find.addEventListener('click', () => { const text = pick.input.value; close(); ui.search?.open(text); });
+
+  pop.addEventListener('x3ui-close', () => {
+    offs.splice(0).forEach(f => f());
+    anchor?.setAttribute('aria-expanded', 'false');
+    const name = after;
+    after = null;
+    if (name) setTimeout(() => ui.commands.invoke(name, undefined, {source: 'nook'}), 0); // once focus is back
+  });
+
+  return {
+    get isOpen() { return pop.open; },
+    el: pop, pick,
+    show(from) {
+      if (pop.open) return;
+      anchor = from;
+      label();
+      find.hidden = !ui.search;
+      const right = from.getBoundingClientRect().left > ui.win.innerWidth / 2; // the handle's physical side
+      pop.setAttribute('placement', right !== from.matches(':dir(rtl)') ? 'top-end' : 'top-start');
+      paint();
+      const on = (type, fn) => { ui.commands.addEventListener(type, fn); offs.push(() => ui.commands.removeEventListener(type, fn)); };
+      on('change', paint);
+      on('registry', paint);
+      offs.push(pick.track(ui.commands), ui.context.freeze());
+      pop.show(from);
+      from.setAttribute('aria-expanded', 'true');
+      pick.input.value = '';
+      // touch: list first, no keyboard popping up; with a keyboard, focus the field
+      if (ui.env().touch) pick.query(); else pick.open('');
+    },
+    close,
+    dispose() { close(); pick.dispose(); pop.remove(); menus.delete(nook); },
+  };
+}
