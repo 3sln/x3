@@ -2278,7 +2278,7 @@ core patches.
     `TH.dwell` to 60 s for its duration (it is about order, not the clock), the hold test waits for the full ring with
     `until` instead of a fixed sleep, and the 3+ option test waits for the options popover to go (it is removed from a
     `toggle` task).
-  - **Decision (D-pending):** the DOM test page wraps `structuredClone` for web-test-runner's own calls only, so an
+  - **Decision (D170):** the DOM test page wraps `structuredClone` for web-test-runner's own calls only, so an
     uncloneable assertion value fails the test instead of hanging the file. **Why:** a hang costs 120 s and hides the
     failing test's name; asserting on booleans everywhere is a rule nobody can keep. **Alternatives:** convert every
     element/cell assertion to booleans (fragile, per file); a global `structuredClone` fallback (changes behaviour for
@@ -3199,6 +3199,11 @@ page flow; accent overuse broke "one accent per screen".
 
 ### D169 — P5.10: settings and fields drivers
 **Decision**: `@3sln/ui/fields` (one field schema, built-in types and controls per presentation, overrides, custom types, the presentation resolver) and `@3sln/ui/settings` (per-app settings as Cells with status, a Cell-based store contract `{cell(id), set(id, v)}`, local by default or synced per setting, link back to the app's settings UI, settings as commands, an omni-search source, `<x3ui-settings>`). Nook's options and quick slots are settings. **Why:** maintainer decisions (2026-12-02): settings and command parameters share types and controls; apps choose persistence; no cross-app state built in. **Alternatives:** nook's ad-hoc prefs (replaced).
+(Recorded in the P5.10 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D170 — P5.10: the DOM test page wraps `structuredClone` for web-test-runner's own calls only, so an …
+**Decision**: the DOM test page wraps `structuredClone` for web-test-runner's own calls only, so an uncloneable assertion value fails the test instead of hanging the file. **Why:** a hang costs 120 s and hides the failing test's name; asserting on booleans everywhere is a rule nobody can keep. **Alternatives:** convert every element/cell assertion to booleans (fragile, per file); a global `structuredClone` fallback (changes behaviour for code under test, e.g. keymap's `structuredClone(layer)`); patch wtr (upstream, below).
 (Recorded in the P5.10 item block.)
 - [ ] **Signed off** (@raystubbs)
 
