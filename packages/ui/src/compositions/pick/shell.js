@@ -1,0 +1,487 @@
+// The quick-pick shell: one field and a grouped listbox that palette, search and nook's menu share.
+//
+// Invariants (each is a test in test/dom/pick.test.js):
+//  - the <input> is created once and never replaced, and queries run on committed text only (IME);
+//  - a row, once painted, never moves after the user interacts or `settle` ms have passed: late rows
+//    append below, late sections append after the last one (a repeated header if the section is not last);
+//  - the highlight follows the first row until the user acts, then sticks to its row key;
+//  - Enter runs exactly the highlighted row, or is queued and runs the first row that arrives;
+//  - state ticks (`refresh()`) repaint rows in place; only `requery({keep: true})` runs the sources again;
+//  - Tab is never captured; a polite live region says the counts, failures and "still searching…".
+import {DEV} from '#dev';
+import {runSources, fold} from './sources.js';
+
+const SCOPE = 'x3ui.pick';
+let uid = 0;
+
+export const PICK_CSS = `
+:host{display:contents}
+dialog:not([data-presentation=sheet]){position:fixed;inset:max(8vh,1rem) 0 auto;margin:0 auto;padding:0;inline-size:min(40rem,calc(100vw - 2rem));max-block-size:min(34rem,calc(100dvh - 2rem))}
+dialog[data-presentation=sheet]{padding:0;block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - 3rem))}
+dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+.shell{display:flex;flex-direction:column;min-block-size:0;flex:1}
+.inline .shell{background:var(--x3-surface-float);border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);overflow:hidden}
+.bar{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3);min-block-size:3.25rem;border-block-end:1px solid var(--x3-line)}
+.bar:focus-within{box-shadow:inset 0 -2px 0 var(--x3-focus)}
+.bar x3ui-icon{color:var(--x3-fg-muted)}
+.crumb{font-size:var(--x3-text-sm);padding:.15rem .5rem;border-radius:var(--x3-radius-2);background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);white-space:nowrap}
+input{flex:1;min-inline-size:0;min-block-size:0;padding:.6rem 0;border:0;background:none;outline:none;box-shadow:none;font-size:max(var(--x3-text-lg),var(--x3-field-min-text,0px))}
+.list{flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-1) 0 var(--x3-space-2)}
+.hd{display:flex;align-items:center;gap:.5rem;padding:var(--x3-space-3) var(--x3-space-4) var(--x3-space-1);font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);text-transform:uppercase;letter-spacing:.04em}
+.slow{font-weight:var(--x3-weight-regular);text-transform:none;letter-spacing:0}
+.spin{inline-size:.7rem;block-size:.7rem;border-radius:50%;border:2px solid var(--x3-line-strong);border-block-start-color:var(--x3-accent);animation:x3pick-spin .8s linear infinite}
+@keyframes x3pick-spin{to{rotate:1turn}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.row{display:flex;align-items:center;gap:var(--x3-space-3);margin:0 var(--x3-space-2);padding:.45rem var(--x3-space-4);min-block-size:max(2.75rem,var(--x3-hit,0px));border-radius:var(--x3-radius-2);cursor:pointer}
+.row[aria-selected=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+.row[aria-disabled=true]{opacity:.55}
+.txt{flex:1;min-inline-size:0;display:grid}
+.t,.s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+.row[aria-selected=true] .s{color:inherit;opacity:.8}
+.end{display:flex;gap:.25rem;align-items:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+.chip{padding:.1rem .45rem;border-radius:999px;background:var(--x3-surface-2);font-size:var(--x3-text-xs);white-space:nowrap}
+.sw{inline-size:1.6rem;block-size:.9rem;border-radius:999px;background:var(--x3-line-strong);position:relative}
+.sw::after{content:"";position:absolute;inset:.1rem auto .1rem .1rem;aspect-ratio:1;border-radius:50%;background:var(--x3-surface-float)}
+.sw.on{background:var(--x3-accent)}
+.sw.on::after{inset-inline:auto .1rem}
+.empty,.err{margin:0 var(--x3-space-2);padding:.45rem var(--x3-space-4);font-size:var(--x3-text-sm);border-radius:var(--x3-radius-2)}
+.empty{padding:var(--x3-space-5) var(--x3-space-4);color:var(--x3-fg-muted);text-align:center}
+.err{color:var(--x3-danger-text);background:var(--x3-danger-soft)}
+.err.note{color:var(--x3-fg-muted);background:var(--x3-surface-2)}
+@media (forced-colors:active){.row[aria-selected=true]{background:Highlight;color:HighlightText}}
+`;
+
+/**
+ * createPick(ui, options) -> handle. Normally reached as `ui.pick(options)`.
+ *
+ * options: {
+ *   sources: source[] | (text) => source[]     see sources.js
+ *   onAccept(row, {source, section, recent, pick}) -> 'close' | 'stay' | {ask: step} | undefined (= close)
+ *   live?(row) -> fields to merge | null       state ticks: read on every paint, so refresh() never re-queries
+ *   label, placeholder, empty                  string | (tr) => string
+ *   presentation: 'auto' | 'dialog' | 'sheet' | 'inline'   (auto: sheet below the compact breakpoint)
+ *   container?                                 where the host mounts (default: document.body)
+ *   recents?: {key, max?: 8, store?: {get(), set(list)}}   recorded when a pick closes the surface
+ *   limit: 50, settle: 250, announce: 350, onClose?, onEscape?
+ * }
+ * step: {title, sources: source[], onPick(row) -> result}    a nested question in the same field
+ */
+export function createPick(ui, options) {
+  const o = {limit: 50, settle: 250, announce: 350, presentation: 'auto', ...options};
+  const doc = ui.doc;
+  const inline = o.presentation === 'inline';
+  const T = (f, scope = 'x3ui') => ui.i18n.text(host, f, scope);
+  const C = f => T(f, SCOPE); // library chrome
+  const h = (tag, props, ...kids) => {
+    const el = doc.createElement(tag);
+    for (const k in props) if (props[k] != null) el.setAttribute(k, props[k]);
+    el.append(...kids.filter(Boolean));
+    return el;
+  };
+  const icon = key => h('x3ui-icon', {key});
+
+  const host = h('div', {'data-x3-surface': '', style: 'display:contents'});
+  const root = host.attachShadow({mode: 'open'});
+  root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.css.pick].filter(Boolean);
+  const listId = `x3pick-${++uid}`;
+  const input = h('input', {type: 'text', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': listId, 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false'});
+  const crumb = h('span', {class: 'crumb', hidden: ''});
+  const list = h('div', {class: 'list', id: listId, role: 'listbox'});
+  const status = h('div', {class: 'x3-sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true'});
+  const shell = h('div', {class: 'shell'}, h('div', {class: 'bar'}, icon('search'), crumb, input), list, status);
+  const dlg = inline ? null : h('dialog', {}, shell);
+  root.append(dlg ?? h('div', {class: 'inline'}, shell));
+  (o.container ?? doc.body).append(host);
+
+  // ---- state of the current query ----
+  let ac = null, token = 0, done = false, qtext = '', step = null, origin = null, release = null;
+  let srcs, secs, segs, els = new Map(), secEls = new Map(), want = new Map(), order = [];
+  let frozen = false, follow = true, settling = false, queued = false, active = null, selEl = null, growing = new Set();
+  let settleT, annT, composing = false;
+  const expanded = new Set();
+  const offs = [];
+  const recents = o.recents && {
+    key: `x3ui:v1:app:${ui.options.app ?? 'x3'}:pick:${o.recents.key}`,
+    get() { try { return o.recents.store ? o.recents.store.get() : JSON.parse(ui.win.localStorage.getItem(this.key)) ?? []; } catch { return []; } },
+    set(l) { try { o.recents.store ? o.recents.store.set(l) : ui.win.localStorage.setItem(this.key, JSON.stringify(l)); } catch { /* storage unavailable */ } },
+  };
+
+  // ---- rows ----
+  const sigOf = r => JSON.stringify([r.title, r.subtitle, r.icon, r.state, r.value, r.chips, r.kbd, r.disabled, r.why, r.matches, r.aria]);
+  function fill(el, r) {
+    const sig = sigOf(r);
+    if (el.sig === sig) return; // untouched rows are not mutated: nothing to re-announce, no flicker
+    el.sig = sig;
+    const set = (n, v) => (v == null ? el.removeAttribute(n) : el.setAttribute(n, v));
+    set('aria-disabled', r.disabled ? 'true' : null);
+    set('aria-checked', r.state ? String(r.state === 'on') : null);
+    set('aria-keyshortcuts', r.aria);
+    const title = h('span', {class: 't'});
+    let i = 0;
+    if (r.matches?.length && typeof r.title === 'string') {
+      for (const [a, b] of [...r.matches].sort((x, y) => x[0] - y[0])) if (a >= i) { title.append(r.title.slice(i, a), h('mark', {}, r.title.slice(a, b))); i = b; }
+    }
+    title.append(String(r.title ?? '').slice(i));
+    const end = h('span', {class: 'end'}, ...(r.chips ?? []).map(c => h('span', {class: 'chip'}, c)),
+      r.state && h('span', {class: `sw${r.state === 'on' ? ' on' : ''}`, 'aria-hidden': 'true'}),
+      r.value != null && h('span', {}, r.value), ...(r.kbd ?? []).map(k => h('kbd', {'aria-hidden': 'true'}, k)));
+    const sub = r.disabled && r.why ? r.why : r.subtitle;
+    el.replaceChildren(icon(r.icon), h('span', {class: 'txt'}, title, sub && h('span', {class: 's'}, sub)), end);
+  }
+  const rowEl = key => {
+    const el = h('div', {class: 'row', role: 'option', id: `${listId}-${++uid}`, 'aria-selected': 'false'});
+    el.k = key;
+    return el;
+  };
+
+  // ---- sections ----
+  const defSec = st => {
+    const id = st.s.id;
+    if (!secs.has(id)) secs.set(id, {id, label: st.s.label, order: st.s.order ?? 0, limit: st.s.limit ?? o.limit, st, rows: new Map()});
+    return secs.get(id);
+  };
+  function onSection(s, part) {
+    const st = srcs.get(s.id) ?? srcs.set(s.id, {s}).get(s.id);
+    if (part.slow) st.slow = true;
+    if (part.final) { st.final = true; st.slow = false; }
+    if (part.error) { st.error = part.error; st.detail = part.detail; }
+    if (part.note) st.note = part.note;
+    if (part.error || part.note || part.slow) defSec(st);
+    if (part.replace && !frozen) for (const sec of secs.values()) if (sec.st === st) sec.rows = new Map();
+    for (const r of part.rows ?? []) {
+      const m = r.section;
+      const sec = m ? secs.get(m.id) ?? secs.set(m.id, {id: m.id, label: m.label, order: m.order ?? s.order ?? 0, limit: m.limit ?? s.limit ?? o.limit, st, rows: new Map()}).get(m.id) : defSec(st);
+      sec.rows.set(String(r.id), r); // a repeated id updates in place
+    }
+    paint();
+  }
+
+  /** The one painter. Reconciles by key, so unchanged rows are never touched. */
+  function paint() {
+    // 1. what should be visible
+    want = new Map();
+    for (const sec of secs.values()) {
+      const lim = expanded.has(sec.id) ? Infinity : sec.limit;
+      let n = 0;
+      for (const [id, row] of sec.rows) {
+        if (n++ >= lim) break;
+        want.set(`${sec.id}\0${id}`, {sec, row: {...row, ...o.live?.(row.recent ? {...row, id: row.recent.id} : row)}});
+      }
+      if (sec.rows.size > lim) want.set(`${sec.id}\0more`, {sec, row: {more: sec.id, title: C(tr => tr('Show {#} more', {count: sec.rows.size - lim})), icon: 'more'}});
+    }
+    // 2. where: before the first interaction or settle everything may sort; after, nothing moves
+    if (!frozen) segs = [...secs.values()].sort((a, b) => b.order - a.order).map(sec => ({sec}));
+    for (const g of segs) g.keys = frozen ? g.keys.filter(k => want.has(k)) : [];
+    const have = new Set(segs.flatMap(g => g.keys));
+    for (const [k, {sec}] of want) {
+      if (have.has(k)) continue;
+      let g = !frozen || growing.has(sec.id) ? segs.findLast(x => x.sec === sec) : segs.at(-1);
+      if (g?.sec !== sec) segs.push(g = {sec, keys: []});
+      g.keys.push(k);
+    }
+    growing.clear();
+    const showsState = sec => sec.st.error || sec.st.note || !sec.st.final;
+    segs = segs.filter(g => g.keys.length || (g.sec.id === g.sec.st.s.id && showsState(g.sec)));
+    order = segs.flatMap(g => g.keys);
+
+    // 3. the DOM
+    const used = new Set();
+    const nodes = segs.map(g => {
+      let el = g.el;
+      if (!el) {
+        const u = secEls.get(g.sec.id);
+        el = u && !used.has(u) ? u : null;
+        if (!el) {
+          const hid = `${listId}-${++uid}`;
+          el = h('div', {class: 'sec', role: 'group', 'aria-labelledby': hid}, h('div', {class: 'hd', id: hid, role: 'presentation'}, h('span'), h('i', {class: 'spin', 'aria-hidden': 'true'}), h('span', {class: 'slow'})));
+          if (!secEls.has(g.sec.id)) secEls.set(g.sec.id, el);
+        }
+        g.el = el;
+      }
+      used.add(el);
+      const st = g.sec.st, [lab, spin, slow] = el.firstChild.children;
+      const label = T(g.sec.label) || '';
+      if (lab.textContent !== label) lab.textContent = label;
+      spin.hidden = !!st.final;
+      const slowText = st.slow ? C(tr => tr('still searching…')) : '';
+      if (slow.textContent !== slowText) slow.textContent = slowText;
+      const kids = [el.firstChild];
+      for (const k of g.keys) {
+        let r = els.get(k);
+        if (!r) els.set(k, r = rowEl(k));
+        fill(r, want.get(k).row);
+        kids.push(r);
+      }
+      const last = g.sec.id === st.s.id && segs.findLast(x => x.sec === g.sec) === g;
+      const msg = st.final && last && (st.error || st.note) && errText(st, g.sec);
+      if (msg) {
+        const tail = el.tail ??= h('div', {role: 'presentation'});
+        tail.className = `err${g.sec.rows.size ? ' note' : ''}`;
+        if (tail.textContent !== msg) tail.textContent = msg;
+        kids.push(tail);
+      }
+      sync(el, kids);
+      return el;
+    });
+    const allFinal = done;
+    const failed = [...srcs.values()].some(s => s.error);
+    if (!order.length && allFinal && !failed) {
+      empty ??= h('div', {class: 'empty', role: 'presentation'});
+      const text = qtext ? C(tr => tr('No results for “{q}”', {q: qtext})) : o.empty != null ? T(o.empty) : C(tr => tr('Type to search'));
+      if (empty.textContent !== text) empty.textContent = text;
+      nodes.push(empty);
+    }
+    sync(list, nodes);
+    for (const k of els.keys()) if (!want.has(k)) els.delete(k);
+    for (const [id, el] of secEls) if (!el.isConnected) secEls.delete(id);
+
+    // 4. highlight, settle, queued Enter, announcement
+    const first = order.find(k => !want.get(k).row.disabled) ?? order[0] ?? null;
+    if (follow || !want.has(active)) active = first;
+    select(active);
+    if (order.length && !settling) { settling = true; settleT = setTimeout(freeze, o.settle); }
+    if (queued && active) { queued = false; accept(); }
+    else if (queued && allFinal && !order.length) queued = false; // nothing will ever arrive: drop it
+    announce();
+    o.onPaint?.(api);
+  }
+  let empty = null;
+  /** Make `parent`'s children exactly `kids`, moving only what is out of place. */
+  function sync(parent, kids) {
+    const keep = new Set(kids);
+    for (const c of [...parent.children]) if (!keep.has(c)) c.remove();
+    kids.forEach((k, i) => { if (parent.children[i] !== k) parent.insertBefore(k, parent.children[i] ?? null); });
+  }
+  const errText = (st, sec) => {
+    const label = T(st.s.label);
+    if (!st.error) return st.note;
+    if (sec.rows.size && st.note) return st.note;
+    return st.error === 'timeout' ? `${label}: ${C(tr => tr('timed out'))}` : `${label}: ${C(tr => tr('unavailable'))}${st.detail ? ` (${st.detail})` : ''}`;
+  };
+
+  function announce() {
+    clearTimeout(annT);
+    annT = setTimeout(() => {
+      const n = order.filter(k => !want.get(k)?.row.more).length;
+      const bad = [...srcs.values()].filter(s => s.final && s.error).map(s => `${T(s.s.label)} ${C(tr => tr(s.error === 'timeout' ? 'timed out' : 'unavailable'))}`);
+      const slow = [...srcs.values()].filter(s => s.slow).map(s => `${T(s.s.label)}: ${C(tr => tr('still searching…'))}`);
+      const head = n ? C(tr => tr('{#} results', {count: n}).singular('{#} result')) : done ? C(tr => tr('No results')) : C(tr => tr('Searching…'));
+      const msg = [head, ...bad, ...slow].join('. ');
+      if (status.textContent !== msg) status.textContent = msg;
+    }, o.announce);
+  }
+
+  function select(key) {
+    active = key;
+    const el = key && els.get(key);
+    if (el !== selEl) {
+      selEl?.setAttribute('aria-selected', 'false');
+      el?.setAttribute('aria-selected', 'true');
+      selEl = el || null;
+    }
+    if (el) input.setAttribute('aria-activedescendant', el.id); else input.removeAttribute('aria-activedescendant');
+    return el;
+  }
+  function freeze() { frozen = true; follow = false; clearTimeout(settleT); }
+  const move = d => {
+    if (!order.length) return;
+    freeze();
+    select(order[(Math.max(0, order.indexOf(active)) + d + order.length) % order.length])?.scrollIntoView({block: 'nearest'});
+  };
+
+  // ---- queries ----
+  /** Run the sources for the current text. `keep` re-queries after a registry change, keeping the highlight. */
+  function query({keep = false} = {}) {
+    ac?.abort();
+    ac = new AbortController();
+    const mine = ++token;
+    qtext = input.value;
+    const sticky = keep && want.has(active) ? active : null;
+    clearTimeout(settleT);
+    frozen = settling = queued = done = false;
+    follow = !sticky;
+    srcs = new Map(); secs = new Map(); segs = []; growing.clear();
+    if (!keep) { list.replaceChildren(); els.clear(); secEls.clear(); selEl = null; want = new Map(); }
+    active = sticky;
+    const all = [...(step ? step.sources : typeof o.sources === 'function' ? o.sources(qtext) : o.sources)];
+    if (recents && !step && !qtext) all.unshift(recentSource());
+    if (DEV) {
+      const ids = all.map(s => s.id);
+      if (all.some(s => !s.id || typeof s.run !== 'function')) console.warn('@3sln/ui/pick: every source needs an id and a run()');
+      if (new Set(ids).size !== ids.length) console.warn('@3sln/ui/pick: duplicate source ids', ids);
+    }
+    runSources(all, qtext, {signal: ac.signal, onSection}).then(() => { if (mine === token) { done = true; paint(); } });
+    paint();
+  }
+
+  // ---- accepting ----
+  const everySettled = () => done;
+  async function accept() {
+    const x = want.get(active);
+    if (!x) { if (!everySettled()) queued = true; return; }
+    if (x.row.more) { expanded.add(x.row.more); growing.add(x.row.more); paint(); return; }
+    freeze();
+    let row = x.row, meta = {source: x.sec.st.s.id, section: x.sec.id, pick: api};
+    if (row.recent) { meta = {...meta, source: row.recent.source, section: row.recent.source, recent: true}; row = {...row, id: row.recent.id}; }
+    const res = step ? await step.onPick(row, meta) : await o.onAccept?.(row, meta);
+    if (res && typeof res === 'object' && res.ask) { origin ??= {row, meta}; return ask(res.ask); }
+    if (res === 'stay') { paint(); return; } // switches stay open: repaint in place, nothing moves
+    record(...(step ? [origin.row, origin.meta] : [row, meta]));
+    if (inline) { step = origin = null; crumb.hidden = true; input.value = ''; query(); } else api.close();
+  }
+  function record(row, meta) {
+    if (!recents || !row || row.more || row.noRecent) return;
+    const keepOnly = ({id, title, subtitle, icon}) => ({id, title, subtitle, icon});
+    const entry = {source: meta.source, ...keepOnly(row)};
+    recents.set([entry, ...recents.get().filter(r => !(r.source === entry.source && r.id === entry.id))].slice(0, o.recents.max ?? 8));
+  }
+  const recentSource = () => ({
+    id: 'recent', label: C(tr => tr('Recent')), order: 1e9, limit: o.recents.max ?? 8,
+    run: () => recents.get().map(r => ({...r, id: `${r.source}\0${r.id}`, recent: {source: r.source, id: r.id}})),
+  });
+  function ask(next) {
+    step = next;
+    crumb.hidden = false;
+    crumb.textContent = T(next.title);
+    input.value = '';
+    expanded.clear();
+    query();
+    input.focus();
+  }
+  function back() {
+    if (!step) return false;
+    step = origin = null;
+    crumb.hidden = true;
+    input.value = '';
+    expanded.clear();
+    query();
+    return true;
+  }
+
+  // ---- events ----
+  input.addEventListener('compositionstart', () => { composing = true; });
+  input.addEventListener('compositionend', () => { composing = false; if (input.value !== qtext) query(); });
+  input.addEventListener('input', e => { if (!e.isComposing && !composing && input.value !== qtext) query(); });
+  input.addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229 || e.key === 'Tab') return; // IME owns its keys; Tab is never captured (WCAG 2.1.2)
+    const k = e.key;
+    if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); follow = false; move(k === 'ArrowDown' ? 1 : -1); }
+    else if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); follow = false; move(k === 'PageDown' ? 8 : -8); }
+    else if (k === 'Enter') { e.preventDefault(); accept(); }
+    else if (k === 'Backspace' && !input.value && back()) e.preventDefault();
+    else if (k === 'Escape') {
+      if (back()) e.preventDefault();
+      else if (inline) { e.preventDefault(); if (input.value) { input.value = ''; query(); } else o.onEscape?.(); }
+    }
+    e.stopPropagation(); // keys typed in the field never reach app shortcuts
+  });
+  list.addEventListener('pointermove', e => {
+    const r = e.target.closest?.('.row');
+    if (r && r.k !== active) { follow = false; freeze(); select(r.k); }
+  });
+  list.addEventListener('mousedown', e => { if (e.target.closest?.('.row')) e.preventDefault(); }); // keep focus in the field
+  list.addEventListener('click', e => {
+    const r = e.target.closest?.('.row');
+    if (r) { follow = false; select(r.k); accept(); }
+  });
+
+  function localize() {
+    input.placeholder = T(o.placeholder ?? (tr => tr('Search')));
+    input.setAttribute('aria-label', T(o.label ?? o.placeholder ?? (tr => tr('Search'))));
+    list.setAttribute('aria-label', T(o.label ?? (tr => tr('Results'))));
+    dlg?.setAttribute('aria-label', T(o.label ?? (tr => tr('Search'))));
+    if (srcs && (inline || dlg.open)) paint();
+  }
+  offs.push(ui.i18n.watch(host, localize));
+  if (dlg) {
+    dlg.addEventListener('close', () => {
+      if (dlg.open) return; // closed and reopened in the same turn: this event belongs to the earlier open
+      release?.(); release = null;
+      ac?.abort(); token++;
+      clearTimeout(settleT); clearTimeout(annT);
+      step = origin = null; crumb.hidden = true;
+      o.onClose?.(api);
+    });
+  }
+
+  const api = {
+    host, input, list, status, dialog: dlg,
+    get isOpen() { return inline || !!dlg.open; },
+    get active() { return active && want.get(active)?.row; },
+    /** Open (dialog or sheet) or focus (inline) with `text` in the field; runs the sources. */
+    open(text = '') {
+      step = origin = null; crumb.hidden = true; expanded.clear();
+      input.value = text;
+      if (dlg && !dlg.open) {
+        // The surface is registered and the app's context frozen BEFORE focus moves into it, or the
+        // context the palette was opened for would vanish with the focus.
+        ui.layers.push(dlg, {modal: true, surface: true});
+        release?.(); // a close event still in flight must not leak its hold
+        release = ui.context.freeze();
+        ui.dialog(dlg).show({presentation: o.presentation === 'auto' ? 'auto' : o.presentation});
+      }
+      input.focus();
+      query();
+    },
+    close() { dlg?.close(''); },
+    /** State changed (a tick): repaint rows in place; no query, nothing moves, the highlight stays. */
+    refresh() { if (srcs && api.isOpen) paint(); },
+    /** The set of things changed (a registry): run the sources again, keeping the highlighted row if it survives. */
+    requery() { if (api.isOpen) query({keep: true}); },
+    query,
+    ask, back,
+    /** Wire a registry: `state` events repaint in place, `registry` events re-query. Only while open. */
+    track(target, {state = 'change', registry = 'registry'} = {}) {
+      const a = () => api.refresh(), b = () => api.requery();
+      target.addEventListener(state, a);
+      target.addEventListener(registry, b);
+      const off = () => { target.removeEventListener(state, a); target.removeEventListener(registry, b); };
+      offs.push(off);
+      return off;
+    },
+    dispose() {
+      ac?.abort(); token++;
+      clearTimeout(settleT); clearTimeout(annT);
+      for (const off of offs.splice(0)) off();
+      release?.(); release = null;
+      if (dlg) { if (dlg.open) dlg.close(''); ui.dialog(dlg).dispose(); }
+      host.remove();
+    },
+  };
+  localize();
+  return api;
+}
+
+/** A choice as a step: type to filter the options; picking one runs `onPick(value, option)`. */
+export function choiceStep(ui, {title, options, value, onPick}) {
+  const cur = ui.i18n.text(ui.doc.body, tr => tr('current'), SCOPE);
+  return {
+    title,
+    sources: [{id: 'options', label: title, run: text => {
+      const q = fold(text);
+      return options.filter(o => !q || fold(o.label).includes(q)).map(o => {
+        const on = String(o.value) === String(value);
+        return {id: String(o.value), title: o.label, icon: o.icon ?? (on ? 'check' : undefined), value: on ? cur : null, opt: o};
+      });
+    }}],
+    onPick: row => onPick(row.opt.value, row.opt),
+  };
+}
+
+/** A range as a step: type a number, or step it by `step` and `bigStep`. `onPick(value)`. */
+export function rangeStep(ui, {title, value = 0, min = -Infinity, max = Infinity, step = 1, bigStep = step * 10, format = String, onPick}) {
+  const clamp = v => Math.min(max, Math.max(min, v));
+  const t = f => ui.i18n.text(ui.doc.body, f, SCOPE);
+  return {
+    title,
+    sources: [{id: 'range', label: tr => `${typeof title === 'function' ? title(tr) : title} · ${format(value)}`, run: text => {
+      const rows = [];
+      const typed = clamp(Number(text));
+      if (text.trim() && Number.isFinite(typed)) rows.push({id: 'set', title: t(tr => tr('Set to {v}', {v: format(typed)})), v: typed, icon: 'check'});
+      for (const d of [-bigStep, -step, step, bigStep]) rows.push({id: `d${d}`, title: `${d > 0 ? '+' : '−'}${format(Math.abs(d))}`, subtitle: `→ ${format(clamp(value + d))}`, v: clamp(value + d), icon: d > 0 ? 'add' : 'back'});
+      return rows;
+    }}],
+    onPick: row => onPick(row.v),
+  };
+}

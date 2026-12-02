@@ -47,5 +47,26 @@
   "x3ui.nook": {
     "Back": null,
     "Menu": null
+  },
+  "x3ui.pick": {
+    "No results": null,
+    "No results for “{q}”": null,
+    "Recent": null,
+    "Results": null,
+    "Searching…": null,
+    "Set to {v}": null,
+    "Show {#} more": {
+      "one": null,
+      "other": null
+    },
+    "Type to search": null,
+    "current": null,
+    "still searching…": null,
+    "timed out": null,
+    "unavailable": null,
+    "{#} results": {
+      "one": null,
+      "other": null
+    }
   }
 }

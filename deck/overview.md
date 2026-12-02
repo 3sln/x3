@@ -51,6 +51,7 @@ Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run de
 | [Popover](./?c=%2Fpopover.md) | `<x3ui-popover>`: anchored top-layer surface, bottom sheet, closes when its anchor leaves its clip |
 | [Menu and context menu](./?c=%2Fmenu.md) | `<x3ui-menu>`, submenus, `ui.contextMenu` (right-click, long-press, keyboard) |
 | [Dialog and confirm](./?c=%2Fdialog.md) | `ui.dialog`, `<x3ui-dialog>`, sheet presentation, `ui.confirm` |
+| [Quick pick](./?c=%2Fpick.md) | `@3sln/ui/pick`: the shell under palette and search: sources with one final each, rows that never move, steps, recents |
 | [Tooltips](./?c=%2Ftooltip.md) | Tooltips derived from `aria-label` and `aria-keyshortcuts` |
 | [Media](./?c=%2Fmedia.md) | `@3sln/ui/media`: Transport, `mediaCommands`, `mediaSession`, `<x3ui-media-scrubber>` |
 | [Toasts](./?c=%2Ftoast.md) | `@3sln/ui/toast`: `ui.toast` with Undo, a polite live region that works inside modals, placed through anchors |
