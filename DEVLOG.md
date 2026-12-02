@@ -129,7 +129,7 @@ Port the prototypes (`concepts/design-system/x3ui.proto.js`,
 real ESM modules with tests. Port behaviour, not structure; carry the
 concept-phase test repros over as real tests.
 
-- [ ] **P1.1 — Package scaffold, exports map, gates.**
+- [x] **P1.1 — Package scaffold, exports map, gates.**
   *Brief*: `packages/ui` (`@3sln/ui`, `private: true`), `src/{core,compositions,theme,internal}`;
   exports map with every subpath stubbed (D028) and a `development` condition
   (D025 cut 1); web-test-runner + Playwright (Chromium, Firefox) and `node:test`
@@ -141,6 +141,24 @@ concept-phase test repros over as real tests.
   *Done when*: `bun run test` runs a trivial test in Chromium, Firefox, Node
   and Bun; `bun run size` prints every entry; the lint fails on a planted
   core→composition import and passes without it.
+
+  *Learnt* (commit: see `git log` for "P1.1 scaffold"): layout is
+  `packages/ui/src/{core,theme,internal,compositions/<x>}` with `export {};`
+  stubs; every subpath in the exports map has `development` + `default`
+  conditions (both point at the same file until a dev-only variant exists, D045).
+  Tests: DOM in `test/dom/**/*.test.js` (wtr, Chromium + Firefox), DOM-free in
+  `test/node/*.test.mjs` (`node --test`, then `bun test`); `bun run test` runs
+  all. Local Playwright browsers match 1.64.1 only, so the root `package.json`
+  `overrides` pins `playwright`/`playwright-core` to it (otherwise
+  `@web/test-runner-playwright` pulls a newer build whose Firefox is not
+  installed); bump with the browsers. `size-limit` (preset-small-lib, gzip)
+  covers core and the seven budgeted compositions (audiobook, theme and
+  internal have no budget yet); stubs measure 0 B. `lint` is
+  `packages/ui/scripts/lint-imports.mjs` (relative and `@3sln/ui/<comp>`
+  imports from `core/`), unit-tested; verified failing on a planted import.
+  `packages/audiobook` is not scaffolded (P4). `deck/demos/smoke.js` is a
+  placeholder demo module (default export returns an element); the deck does
+  not load it yet.
 
 - [ ] **P1.2 — Theme generator `@3sln/ui/theme`.**
   *Brief*: `deriveTheme`, `themeCss` (incl. `{diff}`, `{icons}`), `ramp`,
@@ -564,6 +582,16 @@ happy-dom (misses top layer, `:state()`, adoptedStyleSheets fidelity).
 ### D044 — Lightness is enforced: `size-limit` per entry + an import lint
 **Decision**: per-entry budgets from components CONCEPT §2.3; a lint refusing
 `core` → `compositions` imports. Both run from P1.1.
+- [ ] **Signed off** (@raystubbs)
+
+### D045 — Dev condition and test layout in the scaffold
+**Decision**: exports carry `development` and `default` conditions pointing at
+the same file until D025 cut 1 produces a dev-only variant; wtr resolves with
+`development`. DOM tests live in `test/dom`, DOM-free in `test/node`;
+Playwright pinned to 1.64.1 by root `overrides`.
+**Why**: local browser builds only match that version; separate directories
+let `node --test` and `bun test` skip browser tests.
+**Alternatives**: co-located tests (bun would pick up DOM tests).
 - [ ] **Signed off** (@raystubbs)
 
 ---

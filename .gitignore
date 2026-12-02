@@ -3,6 +3,7 @@ node_modules/
 !.claude/coord/requirements.md
 !.claude/coord/review/
 .claude/coord/review/refactoring-ui-coverage.md
+.scratch/
 dist/
 .DS_Store
 out/

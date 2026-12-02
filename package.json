@@ -14,8 +14,15 @@
     "packages/*",
     "deck"
   ],
+  "overrides": {
+    "playwright": "1.64.1",
+    "playwright-core": "1.64.1"
+  },
   "scripts": {
     "dev": "bun run --cwd deck dev",
-    "build": "bun run --cwd deck build"
+    "build": "bun run --cwd deck build",
+    "test": "bun run --cwd packages/ui test",
+    "size": "bun run --cwd packages/ui size",
+    "lint": "bun run --cwd packages/ui lint"
   }
 }
