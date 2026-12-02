@@ -17,6 +17,9 @@ import {registered, applySheet, startService, trackPackage} from './registry.js'
 import {registerBuiltins} from './builtin.js';
 
 registerBuiltins();
+import {registerIcons} from './icons.js';
+
+registerIcons(); // sheet + ui.icons + <x3ui-icon>, through the same seams other modules use
 
 export const KEY = Symbol.for('@3sln/ui');
 export const VERSION = '0.0.0';

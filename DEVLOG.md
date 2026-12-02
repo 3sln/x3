@@ -271,7 +271,7 @@ concept-phase test repros over as real tests.
     exports map `./theme/apps/*` -> `.js`, `.css` files deleted, `--check` and a test guard (no
     `.css` under `src`), theming card updated.
 
-- [ ] **P1.5 — Icons.**
+- [x] **P1.5 — Icons.**
   *Brief*: build pipeline from the pinned Lucide npm package → semantic key
   map (94 keys), 16 core glyphs, manifest, group shards (D038); `x3ui-icon`
   (`:state(pending)` after 100 ms, `:state(error)`, `x3ui-icon-error`, retry);
@@ -283,6 +283,58 @@ concept-phase test repros over as real tests.
   *Done when*: generated files drift-checked; chain/fallback/pin/shard tests
   in Chromium and Firefox; 500 icons resolve in one frame batch (concept:
   ≈ 6 ms Chromium, 11 ms Firefox — record ours).
+
+  *Built* (commit: see branch). Pipeline: `scripts/icons-data.mjs` (94 semantic keys, Lucide and Material
+  maps, groups, layer annotations) + `scripts/bake-icons.mjs` (`--check`, also a node test and part of
+  `bun run lint`; `bun run bake` runs it after the tokens) read the pinned `lucide-static` 1.85.0 and
+  `@material-symbols/svg-400` 0.49.0 (exact devDependencies) and write the committed `src/icons/lucide/**`
+  and `src/icons/material/**` (set definition, one module per group, pin index, one module per pin glyph) and
+  `LICENSES/` (ISC, Apache-2.0, NOTICE with the list of changes; `package.json` `files` now `src`, `LICENSES`).
+  Runtime: DOM-free `core/icons-registry.js` (sets, define, chain parsing, `resolve`, shard and pin loading with
+  dedupe and retry, `status`, `preload`; registers Lucide), `core/icons.js` (`<x3ui-icon>`, `ui.icons`, the
+  `icon` sheet; wired from `install.js` through `registerSheet/registerService/registerElements`), `src/ssr/icons.js`
+  (`ssr.iconSvg`, `ssr.iconPreloads`, `ssr.loadIcons`), and the optional `@3sln/ui/icons/material` and
+  `@3sln/ui/icons/lucide/all` entries. API: `ui.icons.{registerSet, registerShard, define, preload, status,
+  refresh, names, has, sets, stats}`, element `retry()`, module-level `registerIconSet`/`defineIcon` on core.
+  Behaviour as the card: chain read once per connect, batched per frame (reads then writes), `--x3-icons` chain
+  with per-key fallback to Lucide, a set that has the key but is not loaded stays pending, pins `set:name` (bypass
+  chain and overrides, lazy-load, `unknown` / `unknown-set`), `:state(pending)` after 100 ms, `:state(error)`
+  with one warning and composed `x3ui-icon-error {key, reason}` (`unknown`, `unknown-set`, `load`), retry on the
+  next connect, `retry()` or refresh. Registering a set or shard or calling `define` re-resolves live icons by
+  itself (a per-frame refresh over the connected icons: a Set of live elements, no DOM walk, no observer).
+  Tests: `test/node/icons.test.mjs` (20: drift check, 94 keys mapped in both sets, groups 10-25, layer indexes,
+  static import specifiers, licences in `files`, catalogues, registry chain/fallback/define/pins/failure+retry,
+  Material, ssr) under Node and Bun; `test/dom/icons.test.js` (25, Chromium and Firefox: wiring, rendering,
+  a11y, cap-height box and sm/md/lg, constant stroke, colour layers and aria-pressed solid, shadow depth,
+  pending-after-100ms with a fast load never flickering, unknown/failed/retry, chain scoping and refresh,
+  Material fill metrics, define wins, pins, 500-icon batch). **500 icons resolve in one flush: 3.7-5.6 ms
+  Chromium, 16-21 ms Firefox** (68 ms once while other builders loaded the machine).
+  **Sizes (gzip)**: icons add about 4.8 kB to core (core 25.6 kB of 30; the 16 core glyphs, manifest, registry,
+  element, sheet), ssr 11.2 kB (limit raised 9 to 14: it carries the Lucide core glyphs and registry), Lucide
+  shards 0.6-0.9 kB each, Lucide pin index (semantic glyphs) 1.2 kB, all-icons index 18.6 kB, Material
+  entry 3.05 kB (manifest + 115-glyph pin index), Material shards 2.0-3.5 kB. `size-limit` moved from
+  `package.json` to `packages/ui/.size-limit.mjs` so dynamic imports count as separate chunks (without it
+  every entry swallowed the 2,490-icon catalogue: 176 kB); shard and index entries are budgeted too.
+  With esbuild splitting both sets bundle to 225 chunks (shards plus 209 pin modules).
+  **Decision (D060):** the default pin catalogues hold only the glyphs behind the semantic keys (94 Lucide,
+  115 Material incl. 21 extras); every Lucide icon is opt-in via `@3sln/ui/icons/lucide/all`; the full Material
+  catalogue (about 3,900 glyphs) is not committed. **Why:** one module per icon means one bundler chunk per icon,
+  so a default catalogue of 2,490 would put 2,490 tiny chunks in every app's output (and the wtr dev server took
+  about 7 s to resolve its index); the committed per-icon Lucide modules are still all generated, so the opt-in is
+  free. **Alternatives:** full Lucide catalogue by default (rejected: chunk explosion); one catalogue module per
+  group (rejected by the card: a pin would download about 50 unused glyphs).
+  **Decision (D061):** no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph
+  cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves
+  size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted).
+  **Decision (D062):** `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call
+  `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it
+  emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates).
+  - Notes for later items: core `index.js` exports `registerIconSet` and `defineIcon`; icon layer classes are
+    `accent` and `solid` (base unclassed); `ui.css.icon` is the shadow sheet; `--x3-icon-stroke-scale` (set per set)
+    now also applies to `svg.x3-icon` in base. WTR dev server: do not DOM-test the full Lucide catalogue index
+    (slow to resolve); Firefox DOM tests flaked under parallel builder load before the pin test stopped using it.
+  - Unrelated: `test/node/theme.test.mjs` "0 contrast failures over 400 random seeds" exceeds Bun's 5 s default
+    timeout under load (passes under Node); not touched.
 
 - [x] **P1.6 — Motion.**
   *Brief*: `ui.motion` (keyframes, `timing()`, `spec()` for dodo
@@ -1007,6 +1059,21 @@ requirement).
 ### D059 — P1.12: the `scope()`/`takeover` API from the concept is not built here (nook-only need) …
 **Decision**: the `scope()`/`takeover` API from the concept is not built here (nook-only need); `register(def, {layer})` covers the modal-layer rule. **Alternatives:** port scope now.
 (Recorded in the P1.12 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D060 — P1.5: the default pin catalogues hold only the glyphs behind the semantic keys (94 Lucide, 115 …
+**Decision**: the default pin catalogues hold only the glyphs behind the semantic keys (94 Lucide, 115 Material incl. 21 extras); every Lucide icon is opt-in via `@3sln/ui/icons/lucide/all`; the full Material catalogue (about 3,900 glyphs) is not committed. **Why:** one module per icon means one bundler chunk per icon, so a default catalogue of 2,490 would put 2,490 tiny chunks in every app's output (and the wtr dev server took about 7 s to resolve its index); the committed per-icon Lucide modules are still all generated, so the opt-in is free. **Alternatives:** full Lucide catalogue by default (rejected: chunk explosion); one catalogue module per group (rejected by the card: a pin would download about 50 unused glyphs). **Decision (D-pending):** no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted). **Decision (D-pending):** `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates).
+(Recorded in the P1.5 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D061 — P1.5: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph …
+**Decision**: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted). **Decision (D-pending):** `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates).
+(Recorded in the P1.5 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D062 — P1.5: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await …
+**Decision**: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates).
+(Recorded in the P1.5 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---

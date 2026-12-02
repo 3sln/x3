@@ -3,6 +3,7 @@
 // cannot flip the cascade: install() leaves `<style data-x3ui>` in place and adopts only `anim`.
 import {LAYERS} from '../core/tokens.js';
 import {styleText} from '../core/sheets.js';
+import {iconSvg, iconPreloads, loadIcons} from './icons.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const nonceAttr = nonce => (nonce ? ` nonce="${esc(nonce)}"` : '');
@@ -12,6 +13,12 @@ export const ssr = {
   orderStyle: ({nonce} = {}) => `<style data-x3ui-order${nonceAttr(nonce)}>${LAYERS}</style>`,
   /** norm + default tokens + base + anim: exactly what install() would adopt. */
   styleText,
+  /** Inline `<svg class="x3-icon">` for a key; the chain is explicit (`sets`). `await loadIcons` first for non-core keys. */
+  iconSvg,
+  /** `<link rel="modulepreload">` for the shards a page will hydrate. */
+  iconPreloads,
+  /** Load the shards (and pin modules) the keys need, so `iconSvg` renders them synchronously. */
+  loadIcons,
   /** Applies a stored `color-scheme` to <html> before first paint. */
   prepaint: (key = 'x3:scheme') =>
     `try{var s=localStorage.getItem(${JSON.stringify(key)});if(s==='light'||s==='dark')document.documentElement.style.colorScheme=s}catch(e){}`,
