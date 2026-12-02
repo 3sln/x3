@@ -468,6 +468,10 @@ describe('<x3ui-keymap-editor>', () => {
     expect(row(ed, 'player.toggle').querySelector('.keys').textContent).to.include('Space').and.include('K');
   });
 
+  it('shows no stray text below the list when nothing is remapped', () => {
+    expect(ed.shadowRoot.textContent).to.not.include('null');
+  });
+
   it('the live chip is highlighted and follows context without a re-render (focus stays)', async () => {
     const li = row(ed, 'edit.bold');
     expect(li.querySelector('.ctx').hasAttribute('data-live')).to.equal(false);

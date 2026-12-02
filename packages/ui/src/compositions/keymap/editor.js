@@ -102,7 +102,7 @@ export function makeEditor(win, of = own) {
       if (!out.length) out.push(h(doc, 'p', 'empty', tr('No shortcuts found')));
       out.push(h(doc, 'p', 'note', tr('Changes save at once. A plain key waits a moment for a second key (a sequence). Escape cancels recording and Backspace unassigns.')));
       this.#list.replaceChildren(...out);
-      this.#foot.replaceChildren(Object.keys(mine).length ? h(doc, 'button', {class: 'x3-quiet', type: 'button', 'data-f': 'all', onclick: () => { this.#msgs.clear(); km.reset(); this.#say(tr('All shortcuts reset')); }}, tr('Reset all')) : null);
+      this.#foot.replaceChildren(Object.keys(mine).length ? h(doc, 'button', {class: 'x3-quiet', type: 'button', 'data-f': 'all', onclick: () => { this.#msgs.clear(); km.reset(); this.#say(tr('All shortcuts reset')); }}, tr('Reset all')) : '');
       if (focus) this.shadowRoot.querySelector(`[data-f="${CSS.escape(focus)}"]`)?.focus();
     }
 
