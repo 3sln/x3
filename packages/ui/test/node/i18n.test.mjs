@@ -141,3 +141,46 @@ test('shipped es keys are all in the extracted template', () => {
   for (const [scope, msgs] of Object.entries(template))
     for (const id of Object.keys(msgs)) assert.ok(id in (es[scope] ?? {}), `es is missing ${scope}: ${id}`);
 });
+
+test('add: newest wins, priority overrides, ties go to the newest', () => {
+  const i = createI18n();
+  const node = withDoc('es', el(null));
+  const hi = () => String(i.for(node)('Hi'));
+  i.add('es', {'': {Hi: 'base'}});
+  i.add('es', {'': {Hi: 'override'}});
+  assert.equal(hi(), 'override');
+  i.add('es', {'': {Hi: 'library'}}, {priority: -1});
+  assert.equal(hi(), 'override'); // library sits below apps
+  i.add('es', {'': {Hi: 'pinned'}}, {priority: 5});
+  i.add('es', {'': {Hi: 'later'}});
+  assert.equal(hi(), 'pinned');
+  i.add('es', {'': {Hi: 'pinned2'}}, {priority: 5});
+  assert.equal(hi(), 'pinned2');
+});
+
+test('add: falls through to older catalogues, region stays more specific', () => {
+  const i = createI18n();
+  i.add('es', {'': {A: 'a1', B: 'b1'}});
+  i.add('es', {'': {A: 'a2'}});
+  i.add('es-MX', {'': {A: 'mx'}}, {priority: -9});
+  const node = withDoc('es-MX', el(null));
+  assert.equal(String(i.for(node)('A')), 'mx');
+  assert.equal(String(i.for(node)('B')), 'b1');
+  assert.equal(String(i.for(withDoc('es', el(null)))('A')), 'a2');
+});
+
+test('add returns a disposer and refreshes watchers on add and remove', () => {
+  const i = createI18n();
+  const node = withDoc('es', el(null));
+  let text = '';
+  const render = () => (text = String(i.for(node)('Hi')));
+  i.watch(node, render);
+  i.add('es', {'': {Hi: 'base'}});
+  assert.equal(text, 'base');
+  const off = i.add('es', {'': {Hi: 'over'}});
+  assert.equal(text, 'over');
+  off();
+  assert.equal(text, 'base');
+  off(); // idempotent
+  assert.equal(text, 'base');
+});

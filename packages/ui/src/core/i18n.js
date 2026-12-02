@@ -63,7 +63,8 @@ export const localeOf = (el, fallback = 'en') => {
  * @param {string} [o.sourceLocale='en']  language whose source text is already right; never reported missing
  */
 export function createI18n({shipped = {}, onMissing, sourceLocale = 'en'} = {}) {
-  const apps = new Map(); // locale tag -> catalogue[]
+  const apps = new Map(); // locale tag -> {c, priority, seq}[], kept in winning order
+  let seq = 0;
   const loaded = new Map(); // language -> catalogue | 'pending' | 'failed'
   const translators = new Map();
   const watchers = new Map(); // el -> fn
@@ -87,7 +88,7 @@ export function createI18n({shipped = {}, onMissing, sourceLocale = 'en'} = {}) 
       const scopes = scopeWalk(scope);
       const tags = localeWalk(locale);
       const sources = [];
-      for (const t of tags) for (const c of apps.get(t) ?? []) sources.push(c);
+      for (const t of tags) for (const e of apps.get(t) ?? []) sources.push(e.c);
       const lang = tags[tags.length - 1];
       load(lang);
       const s = loaded.get(lang);
@@ -124,12 +125,25 @@ export function createI18n({shipped = {}, onMissing, sourceLocale = 'en'} = {}) 
       const tr = translator(localeOf(el));
       return scope ? tr.scope(scope) : tr;
     },
-    /** Add an app catalogue for a locale tag or language: messages object, catalogue or function. Earlier adds win. */
-    add(locale, catalogue) {
+    /**
+     * Add an app catalogue for a locale tag or language: messages object, catalogue or function.
+     * The most recently added wins; a higher `priority` (default 0) beats a lower one, ties go to
+     * the newest, so a library can add at `{priority: -1}` and sit below every app. Tags stay
+     * most-specific first (`es-MX` before `es`). Watchers refresh. Returns a disposer.
+     */
+    add(locale, catalogue, {priority = 0} = {}) {
+      const entry = {c: asCatalogue(catalogue), priority, seq: seq++};
       const list = apps.get(locale) ?? [];
-      list.push(asCatalogue(catalogue));
+      list.push(entry);
+      list.sort((a, b) => b.priority - a.priority || b.seq - a.seq);
       apps.set(locale, list);
-      return api;
+      api.refresh();
+      return () => {
+        const at = list.indexOf(entry);
+        if (at < 0) return;
+        list.splice(at, 1);
+        api.refresh();
+      };
     },
     /** Replace the dev coverage hook `(scope, id, locale)`. */
     onMissing(fn) {

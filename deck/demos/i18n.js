@@ -21,7 +21,7 @@ export default driver => {
       $('loc').textContent = i18n.locale(host);
     };
     let override = '';
-    for (const l of ['en', 'es']) i18n.add(l, (scope, id) => (scope === 'x3ui' && id === 'Close' && override) || undefined);
+    const offs = ['en', 'es'].map(l => i18n.add(l, (scope, id) => (scope === 'x3ui' && id === 'Close' && override) || undefined));
     const stops = [i18n.watch(host, fill)];
     const subs = [
       lang$.subscribe(v => { host.lang = v || 'en'; fill(); i18n.refresh(root); }),
@@ -29,6 +29,7 @@ export default driver => {
     ];
     signal.addEventListener('abort', () => {
       stops.forEach(s => s());
+      offs.forEach(o => o());
       subs.forEach(s => s.unsubscribe());
       container.replaceChildren();
     });

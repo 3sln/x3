@@ -425,7 +425,7 @@ concept-phase test repros over as real tests.
     rebuild. Lookup order: app catalogues (`es-MX` then `es`), then shipped;
     inside each catalogue the scope walk `x3ui.nook -> x3ui -> ''`. Our own
     exact-scope buckets are used (not `ObjectCatalogue`, whose built-in `''`
-    fallback would pre-empt the walk). Earlier `add()`s win.
+    fallback would pre-empt the walk). (Superseded by the Follow-up below: newest wins.)
   - Refresh is explicit: components `watch(el, fn)` on connect and call the
     returned unwatch on disconnect; `refresh(root?)` runs watchers under `root`
     (shadow hosts count as parents). The lazy load calls `refresh()` itself.
@@ -445,6 +445,18 @@ concept-phase test repros over as real tests.
     `ObjectCatalogue`'s `scope ?? ''` fallback is entry-level, which is
     compatible. Also useful upstream: a first-class "pending" signal so
     `onMissing` can stay quiet while a lazy catalogue loads.
+  - **Follow-up:** `add()` ordering was backwards for overrides (earlier adds
+    won). Now stack semantics: the most recently added catalogue wins;
+    optional `add(locale, catalogue, {priority})` (default 0, higher wins, ties
+    to the newest) lets a library sit below apps. `add()` returns a disposer
+    and refreshes watchers on add and on dispose. Tag specificity (`es-MX`
+    before `es`) still outranks priority. Tests (Node/Bun + DOM) and
+    `deck/i18n.md` updated; demo disposes its override on teardown.
+    **Decision (D-pending):** newest-wins plus `{priority}`, replacing
+    first-wins. **Why:** apps add corrections after a base or library
+    catalogue; first-wins made overriding impossible without ordering imports.
+    **Alternatives:** keep first-wins and add `prepend`; priority only (no
+    recency default).
 
 - [ ] **P1.14 — Core budget and shadow-root pass.**
   *Brief*: measure core with `size-limit`; apply the named cuts in order

@@ -39,4 +39,22 @@ describe('i18n: locale from the DOM', () => {
     expect(btn.textContent).to.equal('Cerrar');
     expect(i.refresh(document.body)).to.equal(1);
   });
+
+  it('adding or disposing an override re-renders watchers', () => {
+    const i = createI18n();
+    host = document.createElement('div');
+    host.lang = 'es';
+    document.body.append(host);
+    const root = host.attachShadow({mode: 'open'});
+    const btn = document.createElement('button');
+    root.append(btn);
+    const stop = i.watch(btn, () => (btn.textContent = i.text(btn, tr => tr('Close'), 'x3ui')));
+    i.add('es', {x3ui: {Close: 'Base'}});
+    expect(btn.textContent).to.equal('Base');
+    const off = i.add('es', {x3ui: {Close: 'Override'}});
+    expect(btn.textContent).to.equal('Override');
+    off();
+    expect(btn.textContent).to.equal('Base');
+    stop();
+  });
 });
