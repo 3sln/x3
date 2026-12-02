@@ -31,6 +31,8 @@ export default {
     'Set to {v}': 'Fijar en {v}',
     current: 'actual',
     Recent: 'Recientes',
+    On: 'Activado',
+    Off: 'Desactivado',
   },
   'x3ui.palette': {
     'Command palette': 'Paleta de comandos',

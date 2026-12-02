@@ -169,6 +169,8 @@ export const source = {
   pickSet: pick('Set to {v}', {v: ''}),
   pickCurrent: pick('current'),
   pickRecent: pick('Recent'),
+  pickOn: pick('On'),
+  pickOff: pick('Off'),
   paletteTitle: palette('Command palette'),
   paletteRun: palette('Run a command…'),
   paletteNone: palette('No commands'),

@@ -189,16 +189,19 @@ registerElements((ui, win) => {
       const g = n => this.getAttribute(n) ?? undefined;
       const presentation = g('presentation') ?? 'inline', inline = presentation === 'inline';
       const p = this.pick = ui.search.pick({
-        presentation, container: this, commands: this.hasAttribute('commands'), placeholder: g('placeholder'), label: g('label') ?? undefined,
+        presentation, collapsible: inline, onEscape: () => this.pick.input.blur(), container: this, commands: this.hasAttribute('commands'), placeholder: g('placeholder'), label: g('label') ?? undefined,
         sources: g('sources')?.split(',').map(s => s.trim()),
         recents: inline ? undefined : {key: this.id || 'search'},
         onPick: (row, meta) => this.dispatchEvent(new CustomEvent('x3ui-pick', {bubbles: true, composed: true, detail: {...meta, row}})),
       });
-      if (inline) p.query();
       const keys = (g('keys') ?? 'Mod+K').split(',').map(k => k.trim()).filter(Boolean);
       this.off = keys.length ? ui.commands.register({
         name: `search.open${this.id ? `.${this.id}` : ''}`, label: () => ui.i18n.text(this, tr => tr('Search'), 'x3ui'), icon: 'search', group: 'App',
-        keys, allowInEditable: true, listed: false, run: () => (inline ? p.input.focus() : p.open()),
+        keys, allowInEditable: true, listed: false, run: () => {
+          if (!inline) return p.open();
+          // An inline field the page hides (a phone layout) cannot take focus: the palette, if loaded, answers.
+          if (this.checkVisibility()) p.input.focus(); else if (ui.commands.has('palette.open')) ui.commands.invoke('palette.open');
+        },
       }) : null;
     }
     disconnectedCallback() { this.off?.(); this.pick?.dispose(); this.pick = null; }
