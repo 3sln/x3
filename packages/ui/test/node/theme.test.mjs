@@ -1,0 +1,174 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {
+  deriveTheme, themeCss, ramp, schemesFor, contrast, parseColor, fmt, toHex,
+  DEFAULT_SEEDS, FLOORS, CHECKS,
+} from '../../src/theme/index.js';
+
+// Deterministic PRNG so a failure names a reproducible seed.
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const randomSeeds = r => ({
+  bg: `oklch(${(r() * 100).toFixed(1)}% ${(r() * 0.08).toFixed(3)} ${(r() * 360).toFixed(0)})`,
+  accent: `oklch(${(20 + r() * 70).toFixed(1)}% ${(r() * 0.3).toFixed(3)} ${(r() * 360).toFixed(0)})`,
+});
+
+test('contrast is a WCAG 2 ratio', () => {
+  assert.equal(+contrast('#000', '#fff').toFixed(2), 21);
+  assert.equal(+contrast('#fff', '#fff').toFixed(2), 1);
+  assert.ok(Math.abs(contrast('#777', '#fff') - 4.48) < 0.05);
+});
+
+test('parseColor / fmt / toHex round-trip', () => {
+  assert.equal(toHex('#c8581f'), '#c8581f');
+  assert.equal(toHex('#abc'), '#aabbcc');
+  assert.match(fmt(parseColor('#c8581f')), /^oklch\(\d+\.\d% 0\.\d{3} \d+\.\d\)$/);
+  assert.equal(fmt({l: 0.5, c: 0.1, h: 40}, 0.5), 'oklch(50.0% 0.100 40.0 / 0.5)');
+  assert.throws(() => parseColor('rebeccapurple'), /unsupported colour/);
+});
+
+test('0 contrast failures over 400 random seeds, every surface, both levels', () => {
+  const r = rng(0x3512);
+  for (let i = 0; i < 400; i++) {
+    const seeds = randomSeeds(r);
+    for (const level of ['normal', 'more']) {
+      const t = deriveTheme({seeds, contrast: level});
+      const bad = t.report.pairs.filter(p => !p.pass);
+      assert.deepEqual(bad.map(p => `${p.name} ${p.min}<${p.floor} on ${p.on}`), [],
+        `seeds #${i} ${JSON.stringify(seeds)} (${level})`);
+    }
+  }
+});
+
+test('floors hold on the default theme, light and dark, normal and more', () => {
+  for (const level of ['normal', 'more']) {
+    const t = deriveTheme({seeds: DEFAULT_SEEDS, contrast: level});
+    for (const scheme of [t.light, t.dark]) {
+      assert.equal(scheme.report.pairs.length, CHECKS.length);
+      for (const p of scheme.report.pairs) assert.ok(p.pass && p.min >= p.floor, `${level} ${scheme.scheme} ${p.name}`);
+      assert.ok(scheme.report.fg >= FLOORS[level].fg);
+    }
+  }
+  assert.ok(FLOORS.more.fg > FLOORS.normal.fg);
+});
+
+test('mid-grey grounds snap, and the report offers both directions', () => {
+  const t = deriveTheme({seeds: {bg: '#808080', accent: '#c8581f'}});
+  assert.equal(t.report.groundAdjusted, true);
+  assert.ok(['light', 'dark'].includes(t.report.groundAlternatives.chosen));
+  assert.ok(t.report.groundAlternatives.light && t.report.groundAlternatives.dark);
+  assert.match(t.report.warnings[0], /can't carry readable text; snapped to/);
+  assert.equal(t.report.pairs.filter(p => !p.pass).length, 0);
+  const clean = deriveTheme({seeds: DEFAULT_SEEDS.light});
+  assert.equal(clean.report.groundAdjusted, false);
+});
+
+test('overrides are re-validated; failures carry the nearest pass', () => {
+  const seeds = {bg: '#fbf7ee', accent: '#2a6f97'};
+  const t = deriveTheme({seeds, overrides: {'--x3-accent-text': '#e9b949'}});
+  const p = t.report.pairs.find(x => x.name === 'accent-text');
+  assert.equal(p.pass, false);
+  assert.equal(p.overridden, true);
+  assert.ok(p.suggestion);
+  assert.match(t.report.warnings.join('\n'), /Override fails: accent-text/);
+  assert.equal(t.tokens['--x3-accent-text'], fmt(parseColor('#e9b949')), 'kept as given');
+  // the suggestion actually passes
+  const fixed = deriveTheme({seeds, overrides: {'--x3-accent-text': p.suggestion}});
+  assert.equal(fixed.report.pairs.find(x => x.name === 'accent-text').pass, true);
+  // fixOverrides applies it
+  const auto = deriveTheme({seeds, overrides: {'--x3-accent-text': '#e9b949'}, fixOverrides: true});
+  assert.equal(auto.tokens['--x3-accent-text'], p.suggestion);
+  assert.equal(auto.report.pairs.find(x => x.name === 'accent-text').fixed, true);
+  // an override of a ground is re-checked against the text on it
+  const ground = deriveTheme({seeds, overrides: {'--x3-surface-2': '#777777'}});
+  assert.ok(ground.report.pairs.some(x => !x.pass && x.on === 'surface-2'));
+  // bad overrides are ignored with a warning
+  const junk = deriveTheme({seeds, overrides: {'--other': '#fff', '--x3-fg': 'blue'}});
+  assert.equal(junk.report.warnings.filter(w => /Override/.test(w)).length, 2);
+});
+
+test('paired seeds, alpha overrides, per-scheme overrides', () => {
+  const t = deriveTheme({seeds: schemesFor('#c8581f'), overrides: {dark: {'--x3-line': '#444 / 0.5'}}});
+  assert.equal(t.scheme, 'light-dark');
+  assert.equal(t.light.scheme, 'light');
+  assert.equal(t.dark.scheme, 'dark');
+  assert.match(t.dark.tokens['--x3-line'], / \/ 0\.5\)$/);
+  assert.doesNotMatch(t.light.tokens['--x3-line'], /\//);
+});
+
+test('ramps: 11 stops, overridable', () => {
+  assert.equal(ramp('#c8581f').length, 11);
+  const t = deriveTheme({seeds: DEFAULT_SEEDS.light, overrides: {ramps: {accent: ['#000', '#fff']}}});
+  assert.equal(t.ramps.accent.length, 2);
+  assert.equal(t.ramps.neutral.length, 11);
+});
+
+test('themeCss: scope, contrast is one number, light-dark, ramps, icons', () => {
+  const css = themeCss({seeds: schemesFor('#c8581f')}, '.card', {ramps: true, icons: ['brand', 'material']});
+  assert.ok(css.startsWith('.card{color-scheme:light dark;'));
+  assert.match(css, /--x3-fg:color-mix\(in oklch,light-dark\(/);
+  assert.match(css, /calc\(var\(--x3-contrast,0\) \* 100%\)/);
+  assert.match(css, /--x3-icons:brand, material;/);
+  assert.match(css, /--x3-ramp-accent-11:/);
+  assert.doesNotMatch(themeCss({seeds: DEFAULT_SEEDS}), /--x3-ramp-/);
+  const fixed = themeCss({seeds: DEFAULT_SEEDS.dark});
+  assert.ok(fixed.startsWith(':root{color-scheme:dark;'));
+});
+
+test('themeCss diff: default is empty of tokens, an accent change is small', () => {
+  const same = themeCss({seeds: DEFAULT_SEEDS}, ':root', {diff: true});
+  assert.equal(same, ':root{}');
+  const full = themeCss({seeds: schemesFor('#2a6f97')});
+  const diff = themeCss({seeds: schemesFor('#2a6f97')}, ':root', {diff: true});
+  const n = s => s.split(';').filter(Boolean).length;
+  assert.ok(n(diff) < n(full) / 2, `${n(diff)} of ${n(full)}`);
+  assert.match(diff, /--x3-accent:/);
+  assert.doesNotMatch(diff, /--x3-surface-1:/);
+});
+
+test('static generation: write theme CSS to disk, failing the build on contrast', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'x3ui-theme-'));
+  try {
+    const themes = {
+      'tomo.css': {seeds: schemesFor('#c8581f')},
+      'plume.css': {seeds: {light: {bg: '#fffdf9', accent: '#a34a37'}, dark: {bg: '#1d1a17', accent: '#e08a6f'}}},
+      'midnight.css': {seeds: {bg: '#101820', accent: '#e9b949'}},
+    };
+    for (const [file, input] of Object.entries(themes)) {
+      const t = deriveTheme(input);
+      const reports = t.scheme === 'light-dark' ? [t.light.report, t.dark.report] : [t.report];
+      assert.deepEqual(reports.flatMap(r => r.pairs.filter(p => !p.pass)), [], file);
+      writeFileSync(join(dir, file), themeCss(input, '[data-theme="x"]'));
+    }
+    assert.deepEqual(readdirSync(dir).sort(), Object.keys(themes).sort());
+    for (const file of Object.keys(themes)) {
+      const text = readFileSync(join(dir, file), 'utf8');
+      assert.ok(text.startsWith('[data-theme="x"]{color-scheme:'), file);
+      assert.ok(text.endsWith('}'));
+      assert.match(text, /--x3-accent-text:/);
+      assert.equal(text, themeCss(themes[file], '[data-theme="x"]'), 'deterministic');
+    }
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+test('DOM-free: sources touch no browser or runtime globals', () => {
+  const dir = new URL('../../src/theme/', import.meta.url);
+  for (const f of readdirSync(dir)) {
+    const src = readFileSync(new URL(f, dir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    assert.doesNotMatch(src, /\b(document|window|navigator|CSSStyleSheet|process|Bun|require)\b/, f);
+    assert.doesNotMatch(src, /^\s*import .* from ['"](?!\.\/)/m, `${f} imports only siblings`);
+  }
+});

@@ -160,7 +160,7 @@ concept-phase test repros over as real tests.
   placeholder demo module (default export returns an element); the deck does
   not load it yet.
 
-- [ ] **P1.2 — Theme generator `@3sln/ui/theme`.**
+- [x] **P1.2 — Theme generator `@3sln/ui/theme`.**
   *Brief*: `deriveTheme`, `themeCss` (incl. `{diff}`, `{icons}`), `ramp`,
   `contrast`, `parseColor`, `fmt`, `toHex`, `schemesFor`, `DEFAULT_SEEDS`,
   `FLOORS`, the report (snapped grounds, failing overrides with nearest pass).
@@ -169,6 +169,32 @@ concept-phase test repros over as real tests.
   *Done when*: `node:test` under Node and Bun: 0 contrast failures over 400
   random seeds against every surface; floors hold; mid-grey snap reported;
   overrides re-validated. Demo: seeds → live preview.
+
+  *Learnt* (commit: see branch): ported from `x3ui-theme.proto.mjs` into
+  `src/theme/{color,derive,css,index}.js` (colour math; derivation, CHECKS and
+  floors; CSS output). Exports: `deriveTheme`, `themeCss` (`ramps`, `icons`,
+  `diff`), `ramp`, `contrast`, `parseColor`, `fmt`, `toHex`, `schemesFor`,
+  `DEFAULT_SEEDS`, `FLOORS`, `CHECKS`, `defaultDecls` (for P1.3's bake). Tests:
+  `test/node/theme.test.mjs` (12, Node and Bun): 400 random seeds x both levels with
+  0 failing pairs, floors on the default theme, mid-grey snap and alternatives,
+  overrides re-validated (+ `fixOverrides`), paired seeds, `diff`, a static-generation
+  test that writes theme CSS files to a temp dir and reads them back, and a source scan
+  for DOM globals. Budget: theme is 4.3 KB min+gz, entry limit set to 6 KB. Demo:
+  `deck/demos/theme-playground.js` (accent/ground/more-contrast knobs, live preview and
+  report), embedded in the theming card; it imports the generator by relative path
+  because the deck has no `@3sln/ui` dependency yet (the deck was not driven in a
+  browser here; `bun run build` only builds the cards).
+  **Bug found by the random-seed test (the prototype failed it):** the ground guard
+  (best black/white contrast < 9, snap to L 0.9 / 0.25) let through grounds where the
+  more-contrast fg floor (12:1) is unreachable on surface-3 (1330 of 2000 seed pairs
+  failed at `more`; 122 even at `normal`).
+  **Decision (D-pending):** guard at best-contrast < 17 and snap to L 0.94 (light) or
+  0.20 (dark), one guard for both levels. **Why:** surface-3 sits 0.095 L toward the
+  text, so a ground needs headroom for the 12:1 floor; one ground for both levels
+  keeps `--x3-contrast` interpolating colours, never grounds. **Alternatives:** a
+  per-level guard (rejected: normal and more would mix different grounds); lowering the
+  more floor (rejected: D011/accessibility card). Cost: light grounds below about L 0.92
+  and dark grounds above about L 0.22 now snap (the default theme is unaffected).
 
 - [ ] **P1.3 — Tokens and default theme bake.**
   *Brief*: build script using P1.2 to precompute the terracotta light/dark and

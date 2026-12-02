@@ -44,7 +44,7 @@ Static CSS files work equally well (see below). A server-rendered page puts `<st
 A subpath of the same package, so the generator and the runtime's baked defaults can never disagree about token names. The runtime never imports it, so apps that do not use it pay nothing. It is pure: no DOM, no browser globals, no state. It runs in a page, a Worker, Node or Bun, and in tests.
 
 ```js
-import {deriveTheme, themeCss, ramp, schemesFor} from '@3sln/ui/theme';
+import {deriveTheme, themeCss, ramp, schemesFor, contrast, parseColor, toHex, fmt} from '@3sln/ui/theme';
 
 deriveTheme({
   seeds: {bg, accent},          // one fixed scheme, or {light: {bg, accent}, dark: {bg, accent}}
@@ -59,12 +59,17 @@ deriveTheme({
 themeCss(input, selector = ':root', {ramps: false, diff: false, icons: []})  // string, includes the more-contrast variant
 schemesFor('#c8581f')   // {light, dark} seeds from one accent
 ramp(seed)              // 11 oklch() strings
+contrast(a, b)          // WCAG 2 ratio of two #hex or oklch() colours
 ```
+
+Try it: seeds in, a live preview and the contrast report out.
+
+<deck-demo id="x3ui-theme-playground" src="/demos/theme-playground.js"></deck-demo>
 
 - **Seeds** are a background and an accent. An app normally supplies one accent and gets both schemes from `schemesFor`. A publisher supplies both seeds and gets one fixed scheme.
 - **Overrides** replace any `--x3-*` colour token. They are validated by the same checks as derived values, against every surface. A failing override is kept (the author's call) but flagged in the report with the nearest passing value.
 - **The report**: `{pairs, warnings, overridden, groundAdjusted, groundAlternatives, fillVsGround}`. Each pair is `{name, token, min, floor, on, pass, use, overridden, suggestion?}`. Warnings say in words what the seeds made impossible: a snapped ground, an accent fill hard to tell from the ground, a floor that could not be met.
-- **Mid-tone grounds** that cannot carry readable text are *snapped* to the nearer clean tone (keeping hue), and both alternatives are reported so a UI can offer the other direction.
+- **Mid-tone grounds** that cannot leave room for text at the more-contrast floors are *snapped* to the nearer clean tone (keeping hue; about 94% lightness for light, 20% for dark), and both alternatives are reported so a UI can offer the other direction. The same ground is used at both contrast levels, so `--x3-contrast` only ever interpolates colours.
 - **Contrast** is solved against every surface a token sits on, on the colour as re-parsed from its emitted string, so rounding cannot break a floor. Floors are listed in [Accessibility and contrast](./?c=%2Faccessibility.md).
 - **Presets** (reader sepia and night, a warm paper theme) are just seed pairs and get the same guarantees.
 
