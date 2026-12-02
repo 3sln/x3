@@ -1,9 +1,10 @@
 import {adopt} from './adopt.js';
+import {explain} from './explain.js';
 import {fromMediaElement, install} from '@3sln/ui/media';
 
-// A real <audio> element (a generated 90 s quiet tone, no files) adapted to a Transport, then given
-// player commands, the page's media session and a scrubber. Press k, j, l or the arrow keys, drag
-// the scrubber, or use the hardware media keys: all of them run the same commands.
+// A small audiobook player: one <audio> element (a generated 90 s tone in three 30 s chapters, no files)
+// wrapped in a transport. The buttons, keys, scrubber, speed control and the OS media controls are all
+// driven by that one transport, through the player commands.
 const wav = seconds => {
   const rate = 8000, n = seconds * rate, b = new DataView(new ArrayBuffer(44 + n));
   const put = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
@@ -12,57 +13,71 @@ const wav = seconds => {
   for (let i = 0; i < n; i++) b.setUint8(44 + i, 128 + Math.round(6 * Math.sin((2 * Math.PI * (220 + 110 * Math.floor(i / rate / 30)) * i) / rate)));
   return URL.createObjectURL(new Blob([b], {type: 'audio/wav'}));
 };
+const SAY = {toggle: 'Play/pause', back: 'Back 10 seconds', forward: 'Forward 30 seconds', next: 'Next chapter', prev: 'Previous chapter', seek: 'A seek', rate: 'The speed change'};
+const FROM = {key: 'from the keyboard', control: 'from a button', scrubber: 'from the scrubber'};
 
 export default driver => {
   driver.panel('Player', (container, signal) => {
     const ui = adopt(container), media = install(ui);
-    container.innerHTML = `
+    const {steps, narrate} = explain(container);
+    container.append(steps(
+      'Press <b>Play</b>. The time, the scrubber and your system\'s media controls (lock screen, headset, media keys) all follow.',
+      'Press <kbd>K</kbd> to pause, <kbd>J</kbd> and <kbd>L</kbd> to skip back and forward: the same commands as the buttons.',
+      'Drag the scrubber: the tip previews the time, and it seeks once, when you let go.',
+      'Pause from your system\'s media controls: the page follows them too.'));
+    const app = document.createElement('div');
+    app.innerHTML = `
       <style>
-        .md{font-size:var(--x3-text-sm);display:grid;gap:10px;max-width:30rem}
-        .md .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-        .md button{font:inherit;padding:4px 10px;min-height:2rem}
-        .md button.x3-unavailable{opacity:.5}
-        .md output{font-variant-numeric:tabular-nums}
+        .pl{display:grid;gap:var(--x3-space-2);max-inline-size:30rem;padding:var(--x3-space-3);border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);font-size:var(--x3-text-sm)}
+        .pl .row{display:flex;gap:var(--x3-space-1);align-items:center;flex-wrap:wrap}
+        .pl .now{display:flex;justify-content:space-between;gap:var(--x3-space-2);font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)} .pl .now b{color:var(--x3-fg)}
       </style>
-      <div class="md">
-        <div class="row">
-          <button class="x3-quiet" data-command="player.back"></button>
-          <button class="x3-quiet" data-command="player.toggle"></button>
-          <button class="x3-quiet" data-command="player.forward"></button>
-          <button class="x3-quiet" data-command="player.prev"></button>
-          <button class="x3-quiet" data-command="player.next"></button>
-          <output id="time"></output>
-        </div>
+      <div class="pl">
+        <div class="now"><span><b>Three Tones</b> · <span id="chapter"></span></span><span id="time"></span></div>
         <x3ui-media-scrubber></x3ui-media-scrubber>
-        <div class="row" id="rates"></div>
-        <div>Keys: <output id="hints"></output>. Page media session: <output id="session">off</output></div>
+        <div class="row"><button class="x3-quiet" data-command="player.prev"></button><button class="x3-quiet" data-command="player.back"></button>
+          <button class="x3-primary" data-command="player.toggle"></button>
+          <button class="x3-quiet" data-command="player.forward"></button><button class="x3-quiet" data-command="player.next"></button></div>
+        <div class="row" id="rates" role="group" aria-label="Speed"></div>
       </div>`;
-    const q = s => container.querySelector(s);
-    const audio = Object.assign(new Audio(), {src: wav(90), title: 'Demo tone', preload: 'auto'});
-    const chapters = [0, 30, 60].map((start, i) => ({start, title: `Chapter ${i + 1}`}));
+    container.append(app);
+    const say = narrate(), q = s => app.querySelector(s);
+    const audio = Object.assign(new Audio(), {src: wav(90), title: 'Three Tones', preload: 'auto'});
+    const chapters = [0, 30, 60], chapterAt = t => chapters.findLastIndex(c => c <= t + 0.5);
     const base = fromMediaElement(audio);
-    // A transport may add what the element cannot know: chapters here.
+    // a transport may add what the element cannot know: chapters here
     const tr = Object.assign(base, {
-      next() { const c = chapters.find(x => x.start > audio.currentTime); if (c) base.seek(c.start); },
-      prev() { base.seek(chapters.findLast(x => x.start < audio.currentTime - 3)?.start ?? 0); },
+      next() { const c = chapters.find(x => x > audio.currentTime + 0.5); if (c != null) base.seek(c); },
+      prev() { base.seek(chapters.findLast(x => x < audio.currentTime - 3) ?? 0); },
     });
-    const offs = [() => base.dispose(), media.commands(tr, {quick: {toggle: 99, seek: 85}}), media.session(tr, {policy: 'chapter'})];
-    q('#session').textContent = navigator.mediaSession ? 'owned by this demo' : 'not supported here';
-    offs.push(ui.commands.bindAll(container));
+    const offs = [() => base.dispose(), media.commands(tr, {quick: {toggle: 99, seek: 85}}), media.session(tr, {policy: 'chapter'}), ui.commands.bindAll(app)];
     for (const o of ui.commands.get('player.rate').options) {
-      const b = Object.assign(document.createElement('button'), {className: 'x3-quiet', value: o.value, textContent: o.label});
-      q('#rates').append(b);
+      const b = q('#rates').appendChild(Object.assign(document.createElement('button'), {className: 'x3-quiet', value: o.value, textContent: o.label}));
       offs.push(ui.commands.bind(b, 'player.rate'));
     }
+    let lastRun = 0, wasPlaying = false;
+    const onInvoke = ({detail: d}) => {
+      const verb = d.name.replace(/^player\./, '');
+      if (!SAY[verb]) return;
+      lastRun = performance.now();
+      say(`${SAY[verb]} ran ${FROM[d.source] ?? 'from the nook or palette'}. Every surface changed with it, because they all read one transport.`);
+    };
+    ui.commands.addEventListener('invoke', onInvoke);
     const paint = () => {
       const s = tr.state(), f = x => ui.i18n.duration(container, x);
       q('#time').textContent = `${f(s.position)} / ${f(s.duration)}`;
-      q('#hints').textContent = ['toggle', 'back', 'forward'].map(v => ui.commands.get(`player.${v}`).display.join(' / ')).join('  ·  ');
+      q('#chapter').textContent = `Chapter ${chapterAt(s.position) + 1} of 3`;
+      // a play state change no command asked for came from outside the page (or the end of the book)
+      if (s.playing !== wasPlaying) {
+        const at = performance.now(), {playing} = s;
+        setTimeout(() => { if (lastRun < at - 50 && !signal.aborted) say(audio.ended ? 'The end of the book.' : `${playing ? 'Playing' : 'Paused'} from your system's media controls: the page follows the same transport.`); }, 300);
+      }
+      wasPlaying = s.playing;
     };
     tr.addEventListener('change', paint); paint();
     signal.addEventListener('abort', () => {
-      audio.pause(); audio.removeAttribute('src');
-      tr.removeEventListener('change', paint);
+      audio.pause(); URL.revokeObjectURL(audio.src); audio.removeAttribute('src');
+      tr.removeEventListener('change', paint); ui.commands.removeEventListener('invoke', onInvoke);
       offs.forEach(f => f());
       container.replaceChildren();
     });

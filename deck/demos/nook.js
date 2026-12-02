@@ -1,84 +1,86 @@
 import {adopt} from './adopt.js';
+import {explain} from './explain.js';
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import * as km from '@3sln/ui/keymap';
 
-// A small tomo-like app inside <x3ui-nook-frame>: a tab bar whose last cell is a <x3ui-nook-dock>
-// ("More" is the fallback when the nook is off), commands for the tabs and a couple of verbs with
-// `quick` slots, and the app's own CSS hiding the tab bar while the nook floats. The switch is bound to
-// the `nook.enabled` command, the same one the palette and nook's own menu use. "Open a dialog"
-// suspends the nook; "Open the reader" registers a nook scope for its dialog, so the nook moves in.
-// "The guide" opens nook's hands-on guide; "First-run hint again" forgets that the hint was shown.
+// A small reading app installed the way an app installs the nook: the frame wraps the app, the tab bar's
+// last cell is a dock (More is the fallback), the app's commands carry `quick` slots, and the app's own
+// CSS hides the tab bar while the nook floats. The reader is a modal with a nook scope.
 export default driver => {
-  driver.panel('Nook frame', (container, signal) => {
+  driver.panel('Reading app', (container, signal) => {
     const ui = adopt(container);
     const n = nook.install(ui, {toast: toast.install(ui), keymap: km.install(ui)});
-    container.innerHTML = `
+    const {steps, narrate} = explain(container);
+    container.append(steps(
+      'Type in the search field, then press <b>Use the nook</b>: it takes the place of More in the tab bar, and the field keeps its text.',
+      'Click the nook for everything the app can do. Right-click it for the nook\'s own options: set <b>Button</b> to Floating and the tab bar hides.',
+      'Press <b>Read</b> on a book: the nook moves into the reader and holds only the reader\'s items.'));
+    const app = document.createElement('div');
+    app.innerHTML = `
       <style>
-        .app{display:grid;gap:12px;font-size:var(--x3-text-sm);max-inline-size:36rem}
+        .rd{display:grid;gap:var(--x3-space-3);max-inline-size:34rem;font-size:var(--x3-text-sm)}
+        .rd ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--x3-space-1)}
+        .rd li{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-2);border-radius:var(--x3-radius-2);background:var(--x3-surface-2)}
+        .rd li span{flex:1}
+        .rd.dark li{background:var(--x3-surface-inverse);color:var(--x3-fg-inverse)}
         .tabbar{display:flex;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);overflow:hidden}
         .tabbar > *{flex:1;display:grid;place-items:center;min-block-size:3rem;text-decoration:none;color:inherit}
         .tabbar [aria-current]{color:var(--x3-accent-text);font-weight:600}
         x3ui-nook-frame:state(floating) .tabbar{display:none}
-        .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
       </style>
       <x3ui-nook-frame app="nook-demo">
-        <div class="app">
-          <div class="bar">
-            <button class="x3-secondary" data-command="nook.enabled">Nook</button>
-            <label><input type="checkbox" id="dock" checked> The app offers a dock</label>
-            <button class="x3-secondary" id="modal">Open a dialog</button>
-            <button class="x3-secondary" id="reader">Open the reader</button>
-            <button class="x3-secondary" id="guide">The guide</button>
-            <button class="x3-secondary" id="hint">First-run hint again</button>
-          </div>
-          <p style="margin:0">Turn the nook on. With the dock it is the tab bar's last cell; without it the handle floats in the
-            page corner and the tab bar hides (app CSS on <code>:state(floating)</code>). Click it for everything, right-click for
-            nook options. The field keeps its text: nothing remounts.</p>
-          <input placeholder="Type here, then toggle the nook" style="inline-size:100%">
-          <nav class="tabbar" aria-label="Sections">
-            <a href="#home" data-tab="home" aria-current="page">Home</a><a href="#library" data-tab="library">Library</a>
-            <x3ui-nook-dock label="More"><a href="#more">More</a></x3ui-nook-dock>
-          </nav>
-          <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output>
+        <div class="rd">
+          <div style="display:flex;gap:var(--x3-space-2);flex-wrap:wrap">
+            <input type="search" placeholder="Search your books" aria-label="Search your books" style="flex:1 1 12rem">
+            <button class="x3-secondary" data-command="nook.enabled">Use the nook</button></div>
+          <ul aria-label="Books"></ul>
+          <nav class="tabbar" aria-label="Sections"><a href="#library" aria-current="page">Library</a><a href="#search">Search</a>
+            <x3ui-nook-dock label="More"><a href="#more">More</a></x3ui-nook-dock></nav>
         </div>
-        <dialog id="d" aria-label="A dialog"><form method="dialog" style="display:grid;gap:12px">
-          <p>The nook is suspended while this dialog is open.</p><button class="x3-primary">Close</button></form></dialog>
-        <dialog id="r" aria-label="Reader"><div style="display:grid;gap:12px;min-inline-size:16rem;max-inline-size:24rem;padding-block-end:4rem">
-          <p id="page">Chapter one. The nook moved into this dialog and shows only the reader's items.</p></div></dialog>
+        <dialog aria-label="Reader"><div style="display:grid;gap:var(--x3-space-3);max-inline-size:24rem;padding-block-end:4rem">
+          <h2 style="margin:0;font-size:var(--x3-text-lg)"></h2>
+          <p style="margin:0">It was late when the last train left. The nook moved into this dialog: open it to change the text size or close the reader.</p></div></dialog>
       </x3ui-nook-frame>`;
-    const $ = s => container.querySelector(s);
-    const say = t => { $('#out').textContent = t; };
-    let tab = 'home', playing = false, dark = false;
-    const go = name => () => {
-      tab = name;
-      for (const a of container.querySelectorAll('[data-tab]')) a.toggleAttribute('aria-current', a.dataset.tab === name);
-      say(`went to ${name}`);
-    };
+    container.append(app);
+    const say = narrate();
+    const $ = s => app.querySelector(s), frame = $('x3ui-nook-frame'), reader = $('dialog');
+    const books = ['The Long Road', 'Quiet Rivers', 'Paper Moons'];
+    let last = books[0], dark = false, size = 'M';
+    const read = title => { last = title; $('h2').textContent = title; reader.showModal(); };
+    $('ul').append(...books.map(title => {
+      const li = document.createElement('li');
+      li.innerHTML = '<span></span><button class="x3-quiet">Read</button>';
+      li.firstChild.textContent = title;
+      li.lastChild.addEventListener('click', () => read(title), {signal});
+      return li;
+    }));
     const offs = [ui.commands.register([
-      {name: 'demo.go.home', label: 'Home', icon: 'home', group: 'Go to', quick: 30, current: () => tab === 'home', run: go('home')},
-      {name: 'demo.go.library', label: 'Library', icon: 'book', group: 'Go to', quick: 20, run: go('library')},
-      {name: 'demo.search', label: 'Search', icon: 'search', group: 'Go to', quick: 10, run: () => say('search')},
-      {name: 'demo.play', label: () => (playing ? 'Pause' : 'Play'), icon: () => (playing ? 'pause' : 'play'), group: 'Now playing', quick: 90,
-        run: () => { playing = !playing; say(playing ? 'playing' : 'paused'); }},
-      {name: 'demo.dark', kind: 'toggle', label: 'Dark reading', icon: 'dark', group: 'View', quick: 5, value: () => dark, run: v => { dark = v; say(`dark ${v}`); }},
-      {name: 'demo.sync', label: 'Sync now', icon: 'download', group: 'App', disabled: () => 'offline', run() {}},
-    ])];
-    offs.push(ui.commands.bindAll(container));
-    $('#dock').addEventListener('change', e => $('x3ui-nook-dock').toggleAttribute('disabled', !e.target.checked), {signal});
-    $('#modal').addEventListener('click', () => $('#d').showModal(), {signal});
-    const r = $('#r');
-    let size = 'M';
+      {name: 'shelf.continue', label: () => `Continue “${last}”`, icon: 'book', group: 'Reading', quick: 90, run: () => read(last)},
+      {name: 'shelf.dark', kind: 'toggle', label: 'Dark shelf', icon: 'dark', group: 'Reading', quick: 50, value: () => dark,
+        run: v => { dark = v; $('.rd').classList.toggle('dark', v); }},
+      {name: 'shelf.sync', label: 'Sync library', icon: 'refresh', group: 'Reading', quick: 40, disabled: () => 'You are offline', run() {}},
+      {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', quick: 20, current: () => true, run() {}},
+      {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', quick: 10, run: () => $('input').focus()},
+    ]), ui.commands.bindAll(app)];
     offs.push(n.scope('reader', [
-      {name: 'demo.reader.size', kind: 'choice', label: 'Text size', icon: 'bold', quick: 2,
+      {name: 'reader.size', kind: 'choice', label: 'Text size', icon: 'heading', quick: 2,
         options: [{value: 'M', label: 'Medium'}, {value: 'L', label: 'Large'}], value: () => size,
-        run: v => { size = v; $('#page').style.fontSize = v === 'L' ? '1.25rem' : ''; }},
-      {name: 'demo.reader.close', label: 'Close the reader', icon: 'close', quick: 1, run: () => r.close()},
-    ], {layer: r}));
-    $('#reader').addEventListener('click', () => r.showModal(), {signal});
-    // the guide is nook's own (also in nook options and on Alt+G); the hint shows once per app, so the demo can forget it
-    $('#guide').addEventListener('click', () => n.frame?.open('guide'), {signal});
-    $('#hint').addEventListener('click', () => n.frame?.setPref({hinted: false}), {signal});
-    signal.addEventListener('abort', () => { offs.forEach(f => f()); for (const d of container.querySelectorAll('dialog[open]')) d.close(); container.replaceChildren(); });
+        run: v => { size = v; reader.style.fontSize = v === 'L' ? '1.25rem' : ''; }},
+      {name: 'reader.close', label: 'Close the reader', icon: 'close', quick: 1, run: () => reader.close()},
+    ], {layer: reader}));
+    const state = () => (frame.mode !== 'off' && frame.scoped ? 'scoped' : frame.mode);
+    let was = state();
+    frame.addEventListener('x3ui-nook-change', () => {
+      const now = state(), back = was === 'scoped';
+      if (now === was) return;
+      was = now;
+      if (back) return say('The reader closed and took its scope with it: the nook is back with the app\'s items.');
+      say({docked: 'The nook is docked in the tab bar, where More was. Nothing remounted: the search field kept its text.',
+        floating: 'Floating: the nook sits in the bottom corner on your side, and the app\'s CSS (:state(floating)) hides its tab bar.',
+        off: 'The nook is off: More is back in the tab bar.',
+        scoped: 'The reader registered a nook scope for its dialog, so the nook moved inside with only Text size and Close.'}[now]);
+    }, {signal});
+    signal.addEventListener('abort', () => { offs.forEach(f => f()); reader.close(); container.replaceChildren(); });
   });
 };

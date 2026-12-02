@@ -1,43 +1,69 @@
 import {adopt} from './adopt.js';
+import {explain} from './explain.js';
 import * as toolbar from '@3sln/ui/toolbar';
 
-// A formatting toolbar bound to commands. Drag the width slider: the lowest priority actions fold into
-// the more menu, in a fixed order, and the entries share their command (state shows in both). The select
-// is pinned and never folds. Arrow keys, Home and End move across the controls; Tab leaves the bar.
+// A note editor with a format toolbar. Every button is a command, so the keyboard, the button and its
+// entry in More share one state. The pane width stands in for a window being resized.
 export default driver => {
-  driver.panel('Toolbar', (container, signal) => {
+  driver.panel('Editor', (container, signal) => {
     const ui = adopt(container);
     toolbar.install(ui);
-    container.innerHTML = `
-      <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;font-size:var(--x3-text-sm)">
-        <label style="display:flex;gap:8px;align-items:center">Width <input type="range" id="w" min="6" max="34" value="22" step="0.5" style="inline-size:min(14rem,50%)"> <output id="wv">22rem</output></label>
-        <div id="frame" style="inline-size:22rem;max-inline-size:100%;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);padding:4px">
-          <x3ui-toolbar aria-label="Format" id="bar">
-            <button class="x3-quiet" data-command="tbdemo.undo" data-priority="6"><x3ui-icon key="undo"></x3ui-icon></button>
-            <button class="x3-quiet" data-command="tbdemo.redo" data-priority="5"><x3ui-icon key="redo"></x3ui-icon></button>
+    const {steps, narrate} = explain(container);
+    const mod = ui.keys.format('Mod+B');
+    container.append(steps(
+      'Drag <b>Pane width</b> down: the least important buttons fold into <b>More</b> (⋯), always in the same order. The text size menu never folds.',
+      `Click in the note and press <kbd>${mod}</kbd>: Bold turns on, and the B button (or its entry in More) shows it.`,
+      'Tab into the toolbar and use the arrow keys to move along it; Tab again leaves it.'));
+    const app = document.createElement('div');
+    app.innerHTML = `
+      <style>
+        .ed{display:grid;gap:var(--x3-space-2);font-size:var(--x3-text-sm)}
+        .ed .pane{inline-size:100%;max-inline-size:100%;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);padding:var(--x3-space-1)}
+        .ed textarea{display:block;inline-size:100%;box-sizing:border-box;border:0;border-block-start:1px solid var(--x3-line);border-radius:0;resize:none;background:none}
+      </style>
+      <div class="ed">
+        <label>Pane width <input type="range" id="w" min="35" max="100" value="100"></label>
+        <div class="pane">
+          <x3ui-toolbar aria-label="Format">
+            <button class="x3-quiet" data-command="note.undo" data-priority="6"><x3ui-icon key="undo"></x3ui-icon></button>
+            <button class="x3-quiet" data-command="note.redo" data-priority="5"><x3ui-icon key="redo"></x3ui-icon></button>
             <hr>
-            <button class="x3-quiet" data-command="tbdemo.bold" data-priority="4"><x3ui-icon key="bold"></x3ui-icon></button>
-            <button class="x3-quiet" data-command="tbdemo.italic" data-priority="3"><x3ui-icon key="italic"></x3ui-icon></button>
-            <button class="x3-quiet" data-command="tbdemo.code" data-priority="2"><x3ui-icon key="code"></x3ui-icon></button>
+            <button class="x3-quiet" data-command="note.bold" data-priority="4"><x3ui-icon key="bold"></x3ui-icon></button>
+            <button class="x3-quiet" data-command="note.italic" data-priority="3"><x3ui-icon key="italic"></x3ui-icon></button>
+            <button class="x3-quiet" data-command="note.code" data-priority="2"><x3ui-icon key="code"></x3ui-icon></button>
             <hr>
-            <button class="x3-quiet" data-command="tbdemo.quote" data-priority="1"><x3ui-icon key="quote"></x3ui-icon></button>
-            <button class="x3-quiet" data-command="tbdemo.heading"><x3ui-icon key="heading"></x3ui-icon></button>
-            <select aria-label="Size"><option>Body</option><option>Large</option></select>
+            <button class="x3-quiet" data-command="note.quote" data-priority="1"><x3ui-icon key="quote"></x3ui-icon></button>
+            <select aria-label="Text size"><option>Body</option><option>Large</option></select>
           </x3ui-toolbar>
+          <textarea rows="3" aria-label="Note">Meeting notes: ship the beta on Friday, then plan the docs sprint.</textarea>
         </div>
-        <label><input type="checkbox" id="lock"> Lock the document (disables every command)</label>
-        <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output>
       </div>`;
-    const q = s => container.querySelector(s);
-    const on = {bold: false, italic: false, code: false};
-    let locked = false;
-    const offs = [];
-    const mk = (name, label, extra = {}) => offs.push(ui.commands.register({name: `tbdemo.${name}`, label, disabled: () => locked && 'The document is locked',
-      run: () => { q('#out').textContent = `ran ${name}`; }, ...extra}));
-    mk('undo', 'Undo'); mk('redo', 'Redo'); mk('quote', 'Quote'); mk('heading', 'Heading');
-    for (const k of Object.keys(on)) mk(k, k[0].toUpperCase() + k.slice(1), {kind: 'toggle', value: () => on[k], run: v => { on[k] = v; q('#out').textContent = `${k} is ${v ? 'on' : 'off'}`; }});
-    q('#w').addEventListener('input', e => { q('#frame').style.inlineSize = `${e.target.value}rem`; q('#wv').textContent = `${e.target.value}rem`; }, {signal});
-    q('#lock').addEventListener('change', e => { locked = e.target.checked; ui.commands.changed(); }, {signal});
+    container.append(app);
+    const say = narrate();
+    const $ = s => app.querySelector(s), note = $('textarea');
+    let fmt = {bold: false, italic: false, code: false, quote: false}, past = [], future = [];
+    const apply = () => {
+      Object.assign(note.style, {fontWeight: fmt.bold ? '700' : '', fontStyle: fmt.italic || fmt.quote ? 'italic' : '',
+        fontFamily: fmt.code ? 'var(--x3-font-mono, monospace)' : '', paddingInlineStart: fmt.quote ? '1em' : ''});
+      ui.commands.changed();
+    };
+    const set = (k, v) => { past.push(fmt); future = []; fmt = {...fmt, [k]: v}; apply(); };
+    const toggle = (k, label, keys) => ({name: `note.${k}`, label, kind: 'toggle', keys, allowInEditable: true, value: () => fmt[k], run: (v, m) => {
+      set(k, v);
+      say(`${label} turned ${v ? 'on' : 'off'} ${m.source === 'key' ? 'from the keyboard' : 'from the toolbar'}. The button and its menu entry follow, because all of them are the same command.`);
+    }});
+    const offs = [ui.commands.register([
+      {name: 'note.undo', label: 'Undo', keys: ['Mod+Z'], disabled: () => !past.length && 'Nothing to undo', run: () => { future.push(fmt); fmt = past.pop(); apply(); }},
+      {name: 'note.redo', label: 'Redo', keys: ['Mod+Shift+Z'], disabled: () => !future.length && 'Nothing to redo', run: () => { past.push(fmt); fmt = future.pop(); apply(); }},
+      toggle('bold', 'Bold', ['Mod+B']), toggle('italic', 'Italic', ['Mod+I']), toggle('code', 'Code'), toggle('quote', 'Quote'),
+    ])];
+    const bar = $('x3ui-toolbar');
+    $('#w').addEventListener('input', e => { $('.pane').style.inlineSize = `${e.target.value}%`; }, {signal});
+    bar.addEventListener('x3ui-overflow', e => {
+      const n = e.detail.folded.length;
+      say(n ? `${n} button${n > 1 ? 's' : ''} folded into More: the lowest data-priority goes first. A fold never leaves a gap, and More lists them in toolbar order.`
+        : 'Everything fits again, so More is gone.');
+    }, {signal});
     signal.addEventListener('abort', () => { offs.forEach(o => o()); container.replaceChildren(); });
   });
 };
