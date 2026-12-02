@@ -1133,12 +1133,12 @@ requirement).
 - [ ] **Signed off** (@raystubbs)
 
 ### D060 — P1.5: the default pin catalogues hold only the glyphs behind the semantic keys (94 Lucide, 115 …
-**Decision**: the default pin catalogues hold only the glyphs behind the semantic keys (94 Lucide, 115 Material incl. 21 extras); every Lucide icon is opt-in via `@3sln/ui/icons/lucide/all`; the full Material catalogue (about 3,900 glyphs) is not committed. **Why:** one module per icon means one bundler chunk per icon, so a default catalogue of 2,490 would put 2,490 tiny chunks in every app's output (and the wtr dev server took about 7 s to resolve its index); the committed per-icon Lucide modules are still all generated, so the opt-in is free. **Alternatives:** full Lucide catalogue by default (rejected: chunk explosion); one catalogue module per group (rejected by the card: a pin would download about 50 unused glyphs). **Decision (D067):** no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted). **Decision (D068):** `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates).
+**Decision**: the default pin catalogues hold only the glyphs behind the semantic keys (94 Lucide, 115 Material incl. 21 extras); every Lucide icon is opt-in via `@3sln/ui/icons/lucide/all`; the full Material catalogue (about 3,900 glyphs) is not committed. **Why:** one module per icon means one bundler chunk per icon, so a default catalogue of 2,490 would put 2,490 tiny chunks in every app's output (and the wtr dev server took about 7 s to resolve its index); the committed per-icon Lucide modules are still all generated, so the opt-in is free. **Alternatives:** full Lucide catalogue by default (rejected: chunk explosion); one catalogue module per group (rejected by the card: a pin would download about 50 unused glyphs).
 (Recorded in the P1.5 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ### D061 — P1.5: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph …
-**Decision**: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted). **Decision (D069):** `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates).
+**Decision**: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted).
 (Recorded in the P1.5 item block.)
 - [ ] **Signed off** (@raystubbs)
 
@@ -1165,21 +1165,6 @@ requirement).
 ### D066 — P1.8: `ui.layers` entries for x3 overlays are pushed explicitly as well as seen natively …
 **Decision**: `ui.layers` entries for x3 overlays are pushed explicitly as well as seen natively (popover: `passive` for `popover=manual`, `surface` attribute; dialog: `modal`). **Why:** the flags are what keys/nook read; native detection alone cannot know them.
 (Recorded in the P1.8 item block.)
-- [ ] **Signed off** (@raystubbs)
-
-### D067 — P6.4: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph …
-**Decision**: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted). **Decision (D-pending):** `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates). (Recorded in the P1.5 item block.)
-(Recorded in the P6.4 item block.)
-- [ ] **Signed off** (@raystubbs)
-
-### D068 — P6.4: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await …
-**Decision**: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates). (Recorded in the P1.5 item block.)
-(Recorded in the P6.4 item block.)
-- [ ] **Signed off** (@raystubbs)
-
-### D069 — P6.4: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await …
-**Decision**: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates). (Recorded in the P1.5 item block.)
-(Recorded in the P6.4 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
