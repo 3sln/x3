@@ -1737,7 +1737,7 @@ core patches.
     drivers). Every composition test uses `install(ui)`; install.test covers the internal seams and their absence from
     core's exports. Demos and the cards (overview, install, contributing, pick, palette, search, keymap, toast, toolbar,
     media, nook) use the new API.
-  - **Decision (D-pending, big):** compositions install explicitly: `install(ui, options)` returns a driver (API, `css`,
+  - **Decision (D138, big):** compositions install explicitly: `install(ui, options)` returns a driver (API, `css`,
     `dispose()`); nothing registers on import and nothing is added to `ui`; one driver per composition per `ui`
     (repeat installs return it, DEV warns on different options); dependencies between compositions are driver options
     (nook `{toast, keymap, palette, search}`); elements find the driver of their own document. Core's registration seams
@@ -1745,27 +1745,27 @@ core patches.
     `driver.css` directly. **Alternatives:** keep the seams and `ui.<name>` (rejected by the maintainer); a factory per
     composition with no per-ui identity (elements could not find "the" driver).
   - [ ] **Signed off** (@raystubbs)
-  - **Decision (D-pending):** pick is an `install(ui)` driver like the rest (`picker.create(options)`), not
+  - **Decision (D132):** pick is an `install(ui)` driver like the rest (`picker.create(options)`), not
     `pick.create(ui, options)`. Palette, search and nook's menu call `pick.install(ui)` themselves (a code-level
     dependency; the same driver the app gets). **Why:** one shape for DI, and `picker.dispose()` can end every pick it
     made. **Alternatives:** a bare factory (no shared sheet or disposal per ui).
-  - **Decision (D-pending):** no implicit loading inside nook: without `keymap` there is no hold strip, key hints,
+  - **Decision (D133):** no implicit loading inside nook: without `keymap` there is no hold strip, key hints,
     shortcuts editor or remap loading (nook's own keys still work); without `toast`, `say()` shows nothing; Find uses
     `search`, else `palette`, else the menu field. **Why:** dependencies are explicit options; each feature already
     degraded when its module was missing. **Alternatives:** nook lazily calling `keymap.install`/`toast.install` itself
     (hidden drivers the owner did not create).
-  - **Decision (D-pending):** `ui.dispose()` has no driver hook: disposing drivers is the owner's job (documented in
+  - **Decision (D134):** `ui.dispose()` has no driver hook: disposing drivers is the owner's job (documented in
     install and overview). **Why:** keeps core's API unchanged; the DI container that created a driver disposes it.
     **Alternatives:** a `ui.onDispose(fn)` hook in core.
-  - **Decision (D-pending):** a composition's install defines its own elements even with `install(document, {elements:
+  - **Decision (D135):** a composition's install defines its own elements even with `install(document, {elements:
     false})`; that option governs core's elements. **Why:** installing a composition is the explicit request (toast
     needs its region element). **Alternatives:** honour it and make such drivers inert.
-  - **Decision (D-pending):** `src/internal/driver.js` is a shared seam with its own size entry (0.7 KB, measured 630 B)
+  - **Decision (D136):** `src/internal/driver.js` is a shared seam with its own size entry (0.7 KB, measured 630 B)
     and is external to composition entries, like core. Budgets raised: pick 7.2 → 7.25 (7.21), keymap 8.5 → 8.6 (8.58:
     hints and editor resolve their driver per element), toolbar 3.1 → 3.2 (3.16). **Why:** counting the seam in all eight
     entries would charge it eight times; the raises are the per-element lookup. **Alternatives:** trim pick/keymap code to
     fit (no safe 10-100 B cuts found).
-  - **Decision (D-pending):** keymap's element factories take a resolver (`makeEditor(win, of)`, default "the driver of
+  - **Decision (D137):** keymap's element factories take a resolver (`makeEditor(win, of)`, default "the driver of
     this document") so tests can mount editors over their own keymap. Removed exports: `createPick`, `createToasts`,
     `createSearch`, nook's `scope` and `NOOK_CSS` (use the drivers).
   - Found upstream (coord, not this repo): `.claude/coord/builder-brief.md` items 11–14 still describe the seams and
@@ -2494,6 +2494,41 @@ page flow; accent overuse broke "one accent per screen".
 ### D131 — P5.1: `<x3ui-nook-frame>` observes its own shadow root for …
 **Decision**: `<x3ui-nook-frame>` observes its own shadow root for layers. **Why:** apps such as donki render inside shadow roots; without it their modals neither suspend nor scope the nook. Observes one root (its own), not the document tree, so no document-wide observer. **Alternatives:** require apps to call `ui.layers.observe` (the deck's own demo got it wrong).
 (Recorded in the P5.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D132 — P5.3: pick is an `install(ui)` driver like the rest (`picker.create(options)`), not …
+**Decision**: pick is an `install(ui)` driver like the rest (`picker.create(options)`), not `pick.create(ui, options)`. Palette, search and nook's menu call `pick.install(ui)` themselves (a code-level dependency; the same driver the app gets). **Why:** one shape for DI, and `picker.dispose()` can end every pick it made. **Alternatives:** a bare factory (no shared sheet or disposal per ui).
+(Recorded in the P5.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D133 — P5.3: no implicit loading inside nook: without `keymap` there is no hold strip, key hints …
+**Decision**: no implicit loading inside nook: without `keymap` there is no hold strip, key hints, shortcuts editor or remap loading (nook's own keys still work); without `toast`, `say()` shows nothing; Find uses `search`, else `palette`, else the menu field. **Why:** dependencies are explicit options; each feature already degraded when its module was missing. **Alternatives:** nook lazily calling `keymap.install`/`toast.install` itself (hidden drivers the owner did not create).
+(Recorded in the P5.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D134 — P5.3: `ui.dispose()` has no driver hook: disposing drivers is the owner's job (documented in …
+**Decision**: `ui.dispose()` has no driver hook: disposing drivers is the owner's job (documented in install and overview). **Why:** keeps core's API unchanged; the DI container that created a driver disposes it. **Alternatives:** a `ui.onDispose(fn)` hook in core.
+(Recorded in the P5.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D135 — P5.3: a composition's install defines its own elements even with `install(document, {elements: …
+**Decision**: a composition's install defines its own elements even with `install(document, {elements: false})`; that option governs core's elements. **Why:** installing a composition is the explicit request (toast needs its region element). **Alternatives:** honour it and make such drivers inert.
+(Recorded in the P5.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D136 — P5.3: `src/internal/driver.js` is a shared seam with its own size entry (0.7 KB, measured 630 …
+**Decision**: `src/internal/driver.js` is a shared seam with its own size entry (0.7 KB, measured 630 B) and is external to composition entries, like core. Budgets raised: pick 7.2 → 7.25 (7.21), keymap 8.5 → 8.6 (8.58: hints and editor resolve their driver per element), toolbar 3.1 → 3.2 (3.16). **Why:** counting the seam in all eight entries would charge it eight times; the raises are the per-element lookup. **Alternatives:** trim pick/keymap code to fit (no safe 10-100 B cuts found).
+(Recorded in the P5.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D137 — P5.3: keymap's element factories take a resolver (`makeEditor(win, of)`, default "the driver of …
+**Decision**: keymap's element factories take a resolver (`makeEditor(win, of)`, default "the driver of this document") so tests can mount editors over their own keymap. Removed exports: `createPick`, `createToasts`, `createSearch`, nook's `scope` and `NOOK_CSS` (use the drivers).
+(Recorded in the P5.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D138 — P5.3: compositions install explicitly and return their own driver
+**Decision**: each composition subpath exports `install(ui, options)` returning a driver (API, `css`, `dispose()`); nothing registers on import and nothing is added to `ui`; one driver per composition per `ui`; dependencies between compositions are driver options (nook `{toast, keymap, palette, search}`); elements find the driver of their own document. Core's registration seams are internal. **Why:** maintainer decision (2026-12-02): `ui` stays core-only, drivers go into the app's DI (ngin), rendering code reads `driver.css`. **Alternatives:** side-effect import registering `ui.<name>` (replaced).
+(Recorded in the P5.3 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
