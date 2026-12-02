@@ -188,7 +188,7 @@ concept-phase test repros over as real tests.
   (best black/white contrast < 9, snap to L 0.9 / 0.25) let through grounds where the
   more-contrast fg floor (12:1) is unreachable on surface-3 (1330 of 2000 seed pairs
   failed at `more`; 122 even at `normal`).
-  **Decision (D-pending):** guard at best-contrast < 17 and snap to L 0.94 (light) or
+  **Decision (D047):** guard at best-contrast < 17 and snap to L 0.94 (light) or
   0.20 (dark), one guard for both levels. **Why:** surface-3 sits 0.095 L toward the
   text, so a ground needs headroom for the 12:1 floor; one ground for both levels
   keeps `--x3-contrast` interpolating colours, never grounds. **Alternatives:** a
@@ -648,6 +648,18 @@ can't reach CSS `@keyframes` without install-time state. (P1.6)
 **Alternatives**: a `.x3-reduced` class toggled by install (stateful).
 - [ ] **Signed off** (@raystubbs)
 
+### D047 — Theme ground guard widened to keep the more-contrast floor reachable
+**Decision**: snap a seed ground when its best text contrast is < 17, to L 0.94
+(light) or 0.20 (dark); one guard for both contrast levels. (P1.2)
+**Why**: with the prototype guard (< 9 → L 0.90/0.25), the 12:1 more-contrast
+text floor was unreachable on surface-3 for 1330 of 2000 random seed pairs.
+One ground for both levels keeps `--x3-contrast` a colour interpolation.
+**Alternatives**: per-level guard (normal and more would use different grounds);
+lowering the more floor. **Coordinator note**: cost is visible: light publisher
+grounds below ~L 0.92 (e.g. beige/sand) now snap. Worth revisiting (see Future
+work: shrink surface-3's offset under more contrast instead of moving grounds).
+- [ ] **Signed off** (@raystubbs)
+
 ---
 
 ## Findings
@@ -669,6 +681,8 @@ Not ours to fix here; file or note, never edit the sibling repo.
   so scope parents are walked in bab itself. Not yet filed.
 
 ## Future work
+
+- Revisit D047: keep more publisher grounds by shrinking surface-3's lightness offset (or capping surface depth) under `--x3-contrast: 1`, instead of snapping grounds below ~L 0.92.
 
 - Safari/WebKit verification on a real device (`cap` units, popover
   `::backdrop`, `vector-effect`, `light-dark()`, `position-area`, `:state()`,
