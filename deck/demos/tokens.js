@@ -1,46 +1,58 @@
-import {tokensCss, densityCss, registerProperties} from '@3sln/ui';
+import {adopt} from './adopt.js';
+import {explain} from './explain.js';
 
-// Density, contrast and scheme are plain CSS properties: set them on any element and they
-// reach every shadow root below it. The demo nests two shadow roots and flips each knob.
+// One settings card, written once with tokens, shown in three scopes: an inspector at density -1,
+// the default 0 and a touch screen's 1. Each card renders inside its own shadow root. Scheme and
+// contrast are set once on the outer element and reach all three.
+const CARD = `<div class="card">
+  <div class="head"><strong>Playback</strong><span class="count">3</span></div>
+  <p class="meta">Applies to every episode in this library.</p>
+  <label>Speed <select><option>1×</option><option selected>1.25×</option><option>1.5×</option></select></label>
+  <div class="acts"><button class="x3-quiet">Reset</button><button class="x3-primary">Save</button></div></div>`;
+const CSS = `.card{display:grid;gap:var(--x3-control-gap);padding:var(--x3-pad-panel);border-radius:var(--x3-radius-card);
+    background:var(--x3-surface-1);color:var(--x3-fg);border:1px solid var(--x3-line)}
+  .head{display:flex;justify-content:space-between}.meta{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+  .count{color:var(--x3-fg-subtle);font-size:var(--x3-text-sm)}
+  label{display:flex;align-items:center;justify-content:space-between;gap:var(--x3-control-gap)}
+  .acts{display:flex;gap:var(--x3-control-gap);justify-content:flex-end}`;
+const SCOPES = [['-1', 'Inspector · density -1'], ['0', 'Default · density 0'], ['1', 'Touch · density 1']];
+
 export default driver => {
-  driver.panel('Demo', (container, signal) => {
-    registerProperties();
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(`${tokensCss()}${densityCss()}`);
-
-    container.innerHTML = `
-      <style>
-        .tk{font-size:var(--x3-text-sm);display:grid;gap:10px}
-        .tk .knobs{display:flex;gap:14px;flex-wrap:wrap}
+  const scheme$ = driver.property('Scheme (light, dark or blank for system)', {type: 'text', defaultValue: ''});
+  const contrast$ = driver.property('More contrast', {type: 'checkbox', defaultValue: false});
+  driver.panel('Density and contrast', (container, signal) => {
+    const ui = adopt(container);
+    container.innerHTML = `<style>
+        .scopes{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:var(--x3-space-4);align-items:start;
+          padding:var(--x3-space-3);border-radius:var(--x3-radius-2);background:var(--x3-bg);color:var(--x3-fg)}
+        .scopes figure{margin:0;display:grid;gap:var(--x3-space-2)}.scopes figcaption{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
       </style>
-      <div class="tk">
-        <div class="knobs">
-          <label>density <select id="d"><option value="-1">-1 compact</option><option value="0" selected>0 comfortable</option><option value="1">1 touch</option></select></label>
-          <label>contrast <select id="c"><option value="0" selected>0 normal</option><option value="1">1 more</option></select></label>
-          <label>scheme <select id="s"><option value="light dark" selected>system</option><option>light</option><option>dark</option></select></label>
-        </div>
-        <div id="outer"></div>
-      </div>`;
-    const q = s => container.querySelector(s);
-    const outer = q('#outer');
-    const body = `<div style="padding:12px;background:var(--x3-bg);color:var(--x3-fg);border-radius:8px;display:grid;gap:8px">`;
-    const r1 = outer.attachShadow({mode: 'open'});
-    r1.adoptedStyleSheets = [sheet];
-    r1.innerHTML = `${body}<span>Shadow root 1</span><div id="inner"></div></div>`;
-    const r2 = r1.querySelector('#inner').attachShadow({mode: 'open'});
-    r2.adoptedStyleSheets = [sheet];
-    r2.innerHTML = `${body}<span>Shadow root 2</span>
-      <div style="block-size:var(--x3-control-h);padding-inline:var(--x3-control-px);display:flex;align-items:center;
-        background:var(--x3-accent);color:var(--x3-accent-ink);border-radius:var(--x3-radius-control)">control</div>
-      <div style="color:var(--x3-fg-subtle)">subtle text (raised by contrast)</div></div>`;
-
-    const set = (p, v) => outer.style.setProperty(p, v);
-    q('#d').addEventListener('change', e => set('--x3-density', e.target.value), {signal});
-    q('#c').addEventListener('change', e => set('--x3-contrast', e.target.value), {signal});
-    q('#s').addEventListener('change', e => { outer.style.colorScheme = e.target.value; }, {signal});
-    // The document-level sheet supplies the tokens; adopt it for the demo's lifetime only.
-    const doc = container.ownerDocument;
-    doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
-    signal.addEventListener('abort', () => { doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter(s => s !== sheet); });
+      <div class="scopes">${SCOPES.map(([d, label]) => `<figure style="--x3-density:${d}"><figcaption>${label}</figcaption><div class="host"></div></figure>`).join('')}</div>`;
+    const sheet = ui.sheet`${CSS}`;
+    for (const host of container.querySelectorAll('.host')) {
+      const root = host.attachShadow({mode: 'open'});
+      root.adoptedStyleSheets = [ui.css.norm, ui.css.base, sheet]; // no token sheet: tokens inherit
+      root.innerHTML = CARD;
+    }
+    const {steps, narrate} = explain(container);
+    container.prepend(steps(
+      'Compare the cards: one markup, one stylesheet. Only <code>--x3-density</code> on each wrapper differs, so control height, padding and gaps change.',
+      'Set Scheme to <b>dark</b> in Properties: <code>color-scheme</code> on the outer element switches all three, inside their shadow roots.',
+      'Tick <b>More contrast</b>: <code>--x3-contrast: 1</code> darkens the muted text, the subtle count “3” and the lines.',
+    ));
+    const say = narrate();
+    const scopes = container.querySelector('.scopes');
+    const subs = [
+      scheme$.subscribe(v => {
+        const s = (v || '').trim();
+        scopes.style.colorScheme = s === 'light' || s === 'dark' ? s : '';
+        if (s) say(`color-scheme: ${s} on one element. Every colour token is a light-dark() value, so everything inside follows, shadow roots included.`);
+      }),
+      contrast$.subscribe(v => {
+        scopes.style.setProperty('--x3-contrast', v ? '1' : '');
+        if (v) say('--x3-contrast: 1 on one element. It inherits into every card, which picks its stronger colours.');
+      }),
+    ];
+    signal.addEventListener('abort', () => { subs.forEach(s => s.unsubscribe()); container.replaceChildren(); });
   });
 };

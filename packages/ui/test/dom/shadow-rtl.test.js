@@ -129,7 +129,7 @@ for (const mode of MODES) {
 
     it('popover: opens anchored, direction-aware, inside the viewport; the sheet docks at the bottom', async () => {
       m = await mount(popover, mode);
-      const btn = m.$('#a'), p = m.$('x3ui-popover');
+      const btn = m.$('#filter'), p = m.$('x3ui-popover');
       btn.click();
       expect(await until(() => p.open), 'opens from popovertarget').to.equal(true);
       await frames(3);
@@ -165,7 +165,7 @@ for (const mode of MODES) {
 
     it('menu: keys open and navigate, the submenu opens toward the end side', async () => {
       m = await mount(menu, mode);
-      const btn = m.$('#b'), mn = m.$('#m');
+      const btn = m.$('#list button'), mn = m.$('#m'); // a row's ⋯ button
       btn.click();
       expect(await until(() => mn.open), 'menu opens').to.equal(true);
       await frames(2);
@@ -207,7 +207,7 @@ for (const mode of MODES) {
       const first = open.items[0];
       first.click();
       await frames(2);
-      expect(m.$('#out').textContent).to.match(/^open /);
+      expect(m.$('.demo-say').textContent).to.match(/^Opened /);
       expect(errors).to.deep.equal([]);
     });
 
@@ -259,15 +259,16 @@ for (const mode of MODES) {
     it('dialog: opens centred, the sheet docks bottom, confirm resolves', async () => {
       m = await mount(dialog, mode);
       const d = m.$('#d');
-      m.$('#open').click();
+      m.$('#edit').click(); // presentation auto: a centred dialog from 40rem up
       expect(await until(() => d.open)).to.equal(true);
-      await frames(4);
+      await settle(d);
       const r = d.getBoundingClientRect();
-      expect(r.left + r.width / 2, 'centred').to.be.closeTo(innerWidth / 2, 3);
+      expect(d.dataset.presentation).to.equal(innerWidth >= 640 ? 'dialog' : 'sheet');
+      if (innerWidth >= 640) expect(r.left + r.width / 2, 'centred').to.be.closeTo(innerWidth / 2, 3);
       expect(inViewport(r)).to.equal(true);
       d.close('cancel');
-      await frames(2);
-      m.$('#sheet').click();
+      expect(await until(() => /"cancel"/.test(m.$('.demo-say').textContent)), 'the demo reads the result').to.equal(true);
+      ui.dialog(d).show({presentation: 'sheet'}); // what the demo's Presentation property does
       expect(await until(() => d.open)).to.equal(true);
       await settle(d);
       expect(d.dataset.presentation).to.equal('sheet');
@@ -275,7 +276,7 @@ for (const mode of MODES) {
       expect(d.querySelector('.x3-grip'), 'grip is inserted').to.be.ok;
       d.close('cancel');
       await frames(2);
-      m.$('#confirm').click();
+      m.$('#delete').click();
       expect(await until(() => document.querySelector('dialog[open]:not(#d)') || m.root.querySelector?.('dialog[open]:not(#d)'))).to.be.ok;
       const c = document.querySelector('dialog[open]:not(#d)') ?? m.root.querySelector('dialog[open]:not(#d)');
       expect(inViewport(c.getBoundingClientRect())).to.equal(true);
@@ -284,7 +285,7 @@ for (const mode of MODES) {
       // flex-end: the confirm button sits at the end, i.e. the right in ltr and the left in rtl
       if (mode.rtl) expect(yr.left).to.be.below(nr.left); else expect(yr.left).to.be.above(nr.left);
       yes.click();
-      expect(await until(() => /Note deleted/.test(m.$('#out').textContent))).to.equal(true);
+      expect(await until(() => /Note deleted/.test(m.$('.demo-say').textContent))).to.equal(true);
       expect(errors).to.deep.equal([]);
     });
 
@@ -423,7 +424,7 @@ for (const mode of MODES) {
 
     it('tooltip: focus shows the tip next to the control, inside the viewport', async () => {
       m = await mount(tooltip, mode);
-      const b = m.$('button[aria-label="Save"]');
+      const b = m.$('button[aria-label="Bold"]');
       b.focus();
       await sendKeys({press: 'Shift'}); // a keyboard modality, so focus-visible tooltips show
       await sendKeys({press: 'Tab'});

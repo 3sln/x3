@@ -1,31 +1,63 @@
 import {adopt} from './adopt.js';
+import {explain} from './explain.js';
 
-// The same native <dialog> as a centred dialog and as a bottom sheet (drag the grip down),
-// a form method=dialog, and ui.confirm() as a promise.
+// A note card with Edit and Delete. Edit opens a native <dialog> form through ui.dialog(): a
+// centred dialog on a wide screen, a bottom sheet on a phone. Delete asks with ui.confirm().
 export default driver => {
-  driver.panel('Dialogs', (container, signal) => {
+  const presentation$ = driver.property('Presentation (auto, dialog, sheet)', {type: 'text', defaultValue: 'auto'});
+  driver.panel('Note', (container, signal) => {
     const ui = adopt(container);
-    container.innerHTML = `
-      <div style="display:grid;gap:12px;font-size:var(--x3-text-sm)">
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="x3-secondary" id="open">Open dialog</button>
-          <button class="x3-secondary" id="sheet">Open as sheet</button>
-          <button class="x3-danger" id="confirm">Delete…</button></div>
-        <dialog id="d" aria-labelledby="t"><form method="dialog" style="display:grid;gap:12px">
-          <h2 id="t" style="font-size:var(--x3-text-lg)">Rename</h2>
-          <input name="n" value="Quarterly notes" autofocus>
-          <div style="display:flex;gap:8px;justify-content:flex-end">
-            <button class="x3-secondary" value="cancel" formnovalidate>Cancel</button>
-            <button class="x3-primary" value="save">Save</button></div></form></dialog>
-        <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output></div>`;
-    const d = container.querySelector('#d'), out = container.querySelector('#out');
-    const open = async presentation => { const r = await ui.dialog(d).show({presentation}); out.textContent = r === 'save' ? 'Saved' : 'Cancelled'; };
-    container.querySelector('#open').addEventListener('click', () => open('dialog'));
-    container.querySelector('#sheet').addEventListener('click', () => open('sheet'));
-    container.querySelector('#confirm').addEventListener('click', async () => {
-      const ok = await ui.confirm({title: 'Delete this note?', body: 'It cannot be recovered.', confirm: 'Delete', danger: true});
-      out.textContent = ok ? 'Note deleted' : 'Kept the note';
-    });
-    signal.addEventListener('abort', () => { ui.dialog(d).dispose(); container.replaceChildren(); });
+    container.innerHTML = `<style>
+        .note{display:grid;gap:var(--x3-space-2);max-inline-size:28rem;padding:var(--x3-space-4);border-radius:var(--x3-radius-card);background:var(--x3-surface-1);border:1px solid var(--x3-line)}
+        .note h3{font-size:var(--x3-text-lg);font-weight:var(--x3-weight-strong)}.note p{color:var(--x3-fg-muted)}
+        .note .acts,#d .acts{display:flex;gap:var(--x3-space-2);justify-content:flex-end;flex-wrap:wrap}
+        #d form{display:grid;gap:var(--x3-space-3)}#d label{display:grid;gap:var(--x3-space-1);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+        #d input,#d textarea{inline-size:100%}
+      </style>
+      <article class="note"><h3 id="title">Quarterly notes</h3><p id="body">Revenue up 4%. Follow up with the design team about the launch date.</p>
+        <div class="acts"><button class="x3-secondary" id="edit">Edit</button><button class="x3-quiet x3-tone-danger" id="delete">Delete</button></div></article>
+      <dialog id="d" aria-labelledby="dt"><form method="dialog">
+        <h2 id="dt" style="font-size:var(--x3-text-lg)">Edit note</h2>
+        <label>Title <input name="t" autofocus required></label>
+        <label>Note <textarea name="b" rows="3"></textarea></label>
+        <div class="acts"><button class="x3-secondary" value="cancel" formnovalidate>Cancel</button><button class="x3-primary" value="save">Save</button></div>
+      </form></dialog>
+      <p id="gone" hidden>Note deleted. <button class="x3-link" id="restore">Restore</button></p>`;
+    const {steps, narrate} = explain(container);
+    container.prepend(steps(
+      'Press <b>Edit</b>. On a wide screen it is a centred dialog; below 40rem (a phone, or the device toolbar) the same &lt;dialog&gt; opens as a bottom sheet.',
+      'On the sheet, drag the grip down to dismiss it. Escape or a click on the scrim also cancel.',
+      'Press <b>Delete</b>: ui.confirm() asks first, with focus on Cancel because the action cannot be undone.',
+    ));
+    const say = narrate();
+    const $ = s => container.querySelector(s);
+    const d = $('#d'), form = d.querySelector('form'), dialog = ui.dialog(d);
+    let presentation = 'auto';
+    const sub = presentation$.subscribe(v => { presentation = v || 'auto'; });
+
+    $('#edit').addEventListener('click', async () => {
+      form.elements.t.value = $('#title').textContent;
+      form.elements.b.value = $('#body').textContent;
+      const result = await dialog.show({presentation});
+      const as = d.dataset.presentation === 'sheet' ? 'sheet' : 'dialog';
+      if (result === 'save') {
+        $('#title').textContent = form.elements.t.value;
+        $('#body').textContent = form.elements.b.value;
+        say(`Saved. show() resolved with "save", the value of the button that submitted the form (opened as a ${as}).`);
+      } else say(result === 'cancel' ? 'Cancelled with the Cancel button: show() resolved with "cancel".'
+        : `Dismissed without a button (Escape, the scrim or a drag): show() resolved with "". It opened as a ${as}.`);
+    }, {signal});
+
+    $('#delete').addEventListener('click', async () => {
+      const note = $('.note');
+      const ok = await ui.confirm({title: `Delete "${$('#title').textContent}"?`, body: 'It cannot be recovered.', confirm: 'Delete', danger: true});
+      if (!ok) return say('Kept the note: ui.confirm() resolved false.');
+      note.hidden = true; $('#gone').hidden = false;
+      say('Note deleted: ui.confirm() resolved true.');
+    }, {signal});
+
+    $('#restore').addEventListener('click', () => { $('.note').hidden = false; $('#gone').hidden = true; say(''); }, {signal});
+
+    signal.addEventListener('abort', () => { sub.unsubscribe(); dialog.dispose(); container.replaceChildren(); });
   });
 };

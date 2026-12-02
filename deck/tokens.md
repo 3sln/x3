@@ -11,7 +11,7 @@ Tokens are plain CSS custom properties named `--x3-*`. Use them in your app CSS 
 
 <deck-demo id="x3ui-tokens" src="/demos/tokens.js"></deck-demo>
 
-The demo sets density, contrast and scheme on one element; the change reaches two nested shadow roots.
+The demo shows one card at three densities. Scheme and contrast are set once on the outer element and reach all three cards, each inside its own shadow root.
 
 ## Naming
 
