@@ -1332,29 +1332,29 @@ core patches.
     on two Firefox reruns of those files (known multi-browser flake). `bun run lint` ok, `bun run build` ok, `bun run size`:
     nook desktop (lazy) 4.08 of 4.5 KB (new entry), nook 6.13 of 10, menu 2.56 of 3, options 1.54 of 2, core 34.32 of 35
     unchanged. WebKit unavailable; Mac is spoofed (platform + layout map), not real hardware.
-  - **Decision (D-pending):** the keyboard layer loads `@3sln/ui/keymap` itself (dynamic import) and calls
+  - **Decision (D106):** the keyboard layer loads `@3sln/ui/keymap` itself (dynamic import) and calls
     `ui.keymap.load(nook.app)` unless the app already loaded one. **Why:** the maintainer's hold-Alt strip must reuse the
     keymap's hold controller, and "every nook surface has a remappable shortcut" needs the editor and persisted remaps; making
     apps import keymap for nook's core desktop behaviour would be a silent footgun. Lazy, so touch-only devices never load
     it. P3.1's options test now expects "Keyboard shortcuts" exactly when `ui.keymap` exists. **Alternatives:** keymap stays
     app-opt-in and nook desktop has no hold strip without it; a second hold controller in nook (rejected by the maintainer).
-  - **Decision (D-pending):** nook answers Alt holds by listening to `ui.keymap` `hold` before the `<x3ui-key-hints>` it
+  - **Decision (D107):** nook answers Alt holds by listening to `ui.keymap` `hold` before the `<x3ui-key-hints>` it
     mounts and calling `stopImmediatePropagation()` when it renders the strip (Mod holds, and Alt with no quick items, fall
     through to the generic list). **Why:** no keymap change (P2.5 is merged and not mine) and one overlay, not two stacked at
     the same anchor. **Alternatives:** a `renderHoldHints` hook in key-hints (the prototype's; needs a keymap change); let
     both render. Caveat: an app that mounts its own key-hints before the nook attaches gets both; the card says not to.
-  - **Decision (D-pending):** while the nook is on (hints mounted) `ui.keys` `sequenceTimeout` is `Infinity`, restored when
+  - **Decision (D108):** while the nook is on (hints mounted) `ui.keys` `sequenceTimeout` is `Infinity`, restored when
     it goes off or disconnects. **Why:** review D9 (a slow typist loses `g ... d`) and the concept's "overlay waits for the
     next key, Escape, a click or blur". **Alternatives:** leave 1.5 s and let apps opt in (the D9 bug stays by default).
-  - **Decision (D-pending):** default keys: Alt+M menu, Alt+, options, Alt+G guide, ? shortcuts editor, Mod+K find at
+  - **Decision (D109):** default keys: Alt+M menu, Alt+, options, Alt+G guide, ? shortcuts editor, Mod+K find at
     priority -20 (search 0 and the palette -10 win when loaded, D095), Alt+1..9 quick. Tap-Alt does nothing (hold only,
     D016). **Why:** concept §5.4 minus tap-Alt; Alt+P (actions only) is left to the palette's Mod+Shift+P. **Alternatives:**
     Ctrl/Cmd+Q (quits browsers), `nook.find` only when neither search nor palette exist (a key that appears and vanishes).
-  - **Decision (D-pending):** keyboard focus on the handle shows the badged strip and lets plain digits pick and ArrowUp open
+  - **Decision (D110):** keyboard focus on the handle shows the badged strip and lets plain digits pick and ArrowUp open
     the menu; the tooltip moves beside the floating handle. **Why:** the brief's "keyboard focus affordance for the handle":
     Tab reaches the nook and every quick item without a held modifier (motor-impaired users, Sticky Keys aside).
     **Alternatives:** a focus ring and tooltip only.
-  - **Decision (D-pending):** the desktop layer has its own lazy size entry, 4.5 KB (measured 4.08: ~2.9 own code + ~1.2
+  - **Decision (D111):** the desktop layer has its own lazy size entry, 4.5 KB (measured 4.08: ~2.9 own code + ~1.2
     internal anchors, counted again per D075; keymap and pick/commands load on demand and are excluded). **Why:** D105's
     pattern for lazy nook parts. **Alternatives:** place the strip with `ui.place` against the handle to drop anchors from
     the measurement (a second placement rule beside the `hints` anchor).
@@ -1965,6 +1965,36 @@ suite gets slow).
 ### D105 — P3.1: the menu and options load lazily and get size entries of their own (3 and 2 KB) beside …
 **Decision**: the menu and options load lazily and get size entries of their own (3 and 2 KB) beside the 10 KB eager entry. **Why:** the brief's lazy parts would otherwise be unmeasured (dynamic imports are external).
 (Recorded in the P3.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D106 — P3.3: the keyboard layer loads `@3sln/ui/keymap` itself (dynamic import) and calls …
+**Decision**: the keyboard layer loads `@3sln/ui/keymap` itself (dynamic import) and calls `ui.keymap.load(nook.app)` unless the app already loaded one. **Why:** the maintainer's hold-Alt strip must reuse the keymap's hold controller, and "every nook surface has a remappable shortcut" needs the editor and persisted remaps; making apps import keymap for nook's core desktop behaviour would be a silent footgun. Lazy, so touch-only devices never load it. P3.1's options test now expects "Keyboard shortcuts" exactly when `ui.keymap` exists. **Alternatives:** keymap stays app-opt-in and nook desktop has no hold strip without it; a second hold controller in nook (rejected by the maintainer).
+(Recorded in the P3.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D107 — P3.3: nook answers Alt holds by listening to `ui.keymap` `hold` before the `<x3ui-key-hints>` …
+**Decision**: nook answers Alt holds by listening to `ui.keymap` `hold` before the `<x3ui-key-hints>` it mounts and calling `stopImmediatePropagation()` when it renders the strip (Mod holds, and Alt with no quick items, fall through to the generic list). **Why:** no keymap change (P2.5 is merged and not mine) and one overlay, not two stacked at the same anchor. **Alternatives:** a `renderHoldHints` hook in key-hints (the prototype's; needs a keymap change); let both render. Caveat: an app that mounts its own key-hints before the nook attaches gets both; the card says not to.
+(Recorded in the P3.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D108 — P3.3: while the nook is on (hints mounted) `ui.keys` `sequenceTimeout` is `Infinity`, restored …
+**Decision**: while the nook is on (hints mounted) `ui.keys` `sequenceTimeout` is `Infinity`, restored when it goes off or disconnects. **Why:** review D9 (a slow typist loses `g ... d`) and the concept's "overlay waits for the next key, Escape, a click or blur". **Alternatives:** leave 1.5 s and let apps opt in (the D9 bug stays by default).
+(Recorded in the P3.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D109 — P3.3: default keys: Alt+M menu, Alt+, options, Alt+G guide, ? shortcuts editor, Mod+K find at …
+**Decision**: default keys: Alt+M menu, Alt+, options, Alt+G guide, ? shortcuts editor, Mod+K find at priority -20 (search 0 and the palette -10 win when loaded, D095), Alt+1..9 quick. Tap-Alt does nothing (hold only, D016). **Why:** concept §5.4 minus tap-Alt; Alt+P (actions only) is left to the palette's Mod+Shift+P. **Alternatives:** Ctrl/Cmd+Q (quits browsers), `nook.find` only when neither search nor palette exist (a key that appears and vanishes).
+(Recorded in the P3.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D110 — P3.3: keyboard focus on the handle shows the badged strip and lets plain digits pick and …
+**Decision**: keyboard focus on the handle shows the badged strip and lets plain digits pick and ArrowUp open the menu; the tooltip moves beside the floating handle. **Why:** the brief's "keyboard focus affordance for the handle": Tab reaches the nook and every quick item without a held modifier (motor-impaired users, Sticky Keys aside). **Alternatives:** a focus ring and tooltip only.
+(Recorded in the P3.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D111 — P3.3: the desktop layer has its own lazy size entry, 4.5 KB (measured 4.08: ~2.9 own code + …
+**Decision**: the desktop layer has its own lazy size entry, 4.5 KB (measured 4.08: ~2.9 own code + ~1.2 internal anchors, counted again per D075; keymap and pick/commands load on demand and are excluded). **Why:** D105's pattern for lazy nook parts. **Alternatives:** place the strip with `ui.place` against the handle to drop anchors from the measurement (a second placement rule beside the `hints` anchor).
+(Recorded in the P3.3 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
