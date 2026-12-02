@@ -5,7 +5,12 @@ const lazy = {
   name: 'lazy-imports',
   setup(build) { build.onResolve({filter: /.*/}, args => (args.kind === 'dynamic-import' ? {path: args.path, external: true} : undefined)); },
 };
-const modifyEsbuildConfig = config => ({...config, plugins: [...(config.plugins ?? []), lazy]});
+// Compositions import core pieces the app already loads: those count against the core entry, not theirs.
+const outsideCore = {
+  name: 'core-external',
+  setup(build) { build.onResolve({filter: /^\.\.?\/.*core\//}, args => (args.importer.includes('/compositions/') ? {path: args.path, external: true} : undefined)); },
+};
+const modifyEsbuildConfig = config => ({...config, plugins: [...(config.plugins ?? []), lazy, outsideCore]});
 const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig});
 
 export default [

@@ -826,8 +826,41 @@ core patches.
   refusal), persistence. *Needs*: P1.11. Budget 6 KB.
 - [ ] **P2.6 — `@3sln/ui/toolbar`.** Priority overflow, roving tabindex
   (D031). Budget 2 KB.
-- [ ] **P2.7 — `@3sln/ui/media`.** `mediaCommands`, `mediaSession()` (single
+- [x] **P2.7 — `@3sln/ui/media`.** `mediaCommands`, `mediaSession()` (single
   owner, skip policy default), `x3ui-media-scrubber` (D041). Budget 4 KB.
+  Built: `src/compositions/media/` (transport.js, commands.js, session.js,
+  scrubber.js), card `deck/media.md`, demo `deck/demos/media.js` (a generated
+  WAV in a real `<audio>`), tests `test/node/media.test.mjs` (fake Transport)
+  and `test/dom/media.test.js` (real `<audio>`, real mouse/keys, shadow root,
+  RTL; Chromium + Firefox). Size 4 kB of 4 (tight: do not add without trimming).
+  commit: see branch.
+  - API: `mediaCommands(ui, transport, {prefix, when, skip, rates, quick,
+    keys})`, `mediaSession(ui, transport, {policy, skip, metadata})`,
+    `fromMediaElement(el)`, `<x3ui-media-scrubber command>`; Transport is
+    `state()` plus explicit `play/pause/seek/setRate` and a `change` event
+    (optional `skipBy/next/prev/setSleep`). Strings live under `x3ui.media`.
+  - Learnt: compositions import core by relative path; `.size-limit.mjs` now
+    marks `core/` imports from compositions as external, so each composition
+    entry measures only its own code (core is already counted). The package
+    `sideEffects` list gained `compositions/media/index.js` (it registers the
+    element and sheet). Chromium refuses `play()` without prior real input, so
+    DOM tests click first. Dropped from the prototype: `fakeTransport` (tests
+    and demo build their own), adapter chapters, `stop` as its own handler
+    (it shares pause).
+  - **Decision (D-pending):** the scrubber binds to a range *command*
+    (`command` attribute, default `player.seek`), not to a transport. **Why:**
+    one path for state, availability and undo, works for any range command.
+    **Alternatives:** a `.transport` property (duplicates availability).
+  - **Decision (D-pending):** commands are unavailable until the transport has
+    a title or a duration (`loaded`). **Why:** nothing to control, and the
+    palette hides them. **Alternatives:** always available (a lock screen with
+    no media would start nothing).
+  - **Decision (D-pending):** no `toggle` in the Transport contract; the
+    `player.toggle` command reads `state().playing` and calls explicit
+    play/pause. **Why:** review C14 bug (pause toggling).
+  - Found in the review's list, not done here: speed up/down keys and a
+    sleep-timer implementation (the verb exists only when the transport has
+    `setSleep`); the audiobook (P4.3) supplies both.
 
 ## Phase 3 — Nook
 

@@ -14,6 +14,7 @@ import i18nDemo from '../../../../deck/demos/i18n.js';
 import icons from '../../../../deck/demos/icons.js';
 import installDemo from '../../../../deck/demos/install.js';
 import keys from '../../../../deck/demos/keys.js';
+import media from '../../../../deck/demos/media.js';
 import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
 import placeBasic from '../../../../deck/demos/place-basic.js';
@@ -22,7 +23,7 @@ import themePlayground from '../../../../deck/demos/theme-playground.js';
 import tokens from '../../../../deck/demos/tokens.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
-const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, menu, motion, 'place-basic': placeBasic,
+const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, media, menu, motion, 'place-basic': placeBasic,
   popover, 'theme-playground': themePlayground, tokens, tooltip};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

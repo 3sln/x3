@@ -6,6 +6,7 @@ import {createTranslator} from '@3sln/bab';
 
 const tr = createTranslator().scope('x3ui');
 const nook = tr.scope('nook');
+const media = tr.scope('media');
 
 export const source = {
   close: tr('Close'),
@@ -21,4 +22,18 @@ export const source = {
   items: tr('{#} items', {count: 2}).singular('{#} item'),
   nookMenu: nook('Menu'),
   nookBack: nook('Back'),
+  mediaPlay: media('Play'),
+  mediaPause: media('Pause'),
+  mediaSeek: media('Seek'),
+  mediaSpeed: media('Speed'),
+  mediaSleep: media('Sleep timer'),
+  mediaOff: media('Off'),
+  mediaEndOfChapter: media('End of chapter'),
+  mediaNext: media('Next chapter'),
+  mediaPrev: media('Previous chapter'),
+  mediaNow: media('Now playing'),
+  mediaPosition: media('{current} of {total}'),
+  mediaBack: media('Back {#} seconds', {count: 2}).singular('Back {#} second'),
+  mediaForward: media('Forward {#} seconds', {count: 2}).singular('Forward {#} second'),
+  mediaMinutes: media('{#} minutes', {count: 2}).singular('{#} minute'),
 };
