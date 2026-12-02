@@ -19,8 +19,8 @@ Rules for every contributor, human or agent:
   read as plain Markdown on GitHub as well as in the deck server. `README.md`
   is a short pointer: no D-numbers, phase IDs or process. Never duplicate a
   card's content elsewhere. Every component ships with a card and a live
-  demo (`deck/contributing.md`). `concepts/` is concept-phase history; retire
-  a concept's content once a card covers it.
+  demo (`deck/contributing.md`). The concept phase is retired: its
+  prototypes live only in version control; the cards hold every rule.
 * **Keep core light.** Core (`@3sln/ui`) never imports a composition
   (`@3sln/ui/<name>`). Every entry has a size budget; a change that breaks one
   is not done.
@@ -50,7 +50,6 @@ packages/ui/src/icons/**            → generated icon sets (lucide: lazy shards
 packages/ui/src/internal/**         → not public
 packages/audiobook/**               → "@3sln/audiobook" (DOM-free)
 deck/                               → cards (*.md) and demos (deck/demos/)
-concepts/                           → concept-phase prototypes (history)
 ```
 
 `.claude/coord/` (requirements, research, reviews, prototype scratch) is

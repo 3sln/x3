@@ -271,18 +271,23 @@ describe('x3ui-nook-frame: menu and options', () => {
     expect(state(f, 'off')).to.equal(true);
   });
 
-  it('the guide is a labelled dialog that survives the suspension it causes', async () => {
+  it('the guide is a labelled dialog the nook mounts in; an app modal over it suspends the nook but not the guide', async () => {
     const f = mount({on: true});
     await frames(2);
     await f.open('guide');
     const d = document.querySelector('dialog[open]');
     expect(d).to.not.equal(null);
-    expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent).to.equal('Guide');
-    await frames(2);
-    expect(f.suspended).to.equal(true);
-    expect(d.open).to.equal(true);
+    expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent).to.equal('The nook');
+    expect(await until(() => f.scoped)).to.equal(true);
+    const app = document.createElement('dialog');
+    document.body.append(app);
+    made.push(app);
+    app.showModal();
+    expect(await until(() => f.suspended)).to.equal(true);
+    expect(d.open).to.equal(true, 'nook\'s own dialog is not closed by the suspension');
+    app.close();
     d.close();
-    await until(() => !f.suspended);
+    await until(() => !f.suspended && !f.scoped);
     expect(handleOf(f).hidden).to.equal(false);
   });
 
@@ -300,6 +305,133 @@ describe('x3ui-nook-frame: menu and options', () => {
     await frames(1);
     await f.open('find');
     expect(menuOf(f)?.open).to.equal(true);
+  });
+});
+
+const hintOf = f => f.root.querySelector('.hint');
+const withTouch = async fn => { // ui.env().touch as on a phone (the media queries stay the browser's)
+  const env = ui.env;
+  ui.env = () => ({...env(), touch: true});
+  try { return await fn(); } finally { ui.env = env; }
+};
+
+describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
+  it('the first time the nook appears in an app: one calm hint beside it, stored as shown, gone on Got it, never again', async () => {
+    const f = mount({on: true});
+    expect(await until(() => hintOf(f)?.matches(':popover-open'))).to.equal(true);
+    expect(f.prefs.hinted).to.equal(true, 'stored the moment it shows');
+    expect(JSON.parse(localStorage.getItem(appKey('t'))).hinted).to.equal(true);
+    expect(hintOf(f).getAttribute('role')).to.equal('note');
+    const labels = [...hintOf(f).querySelectorAll('button')].map(b => b.textContent);
+    expect(labels).to.deep.equal(['Show me', 'Got it'], 'no side switch without touch');
+    const h = handleOf(f).getBoundingClientRect(), r = hintOf(f).getBoundingClientRect();
+    expect(r.bottom).to.be.at.most(h.top + 1, 'above the handle');
+    hintOf(f).querySelector('button:last-child').click();
+    expect(hintOf(f)).to.equal(null);
+    f.remove();
+    const g = mount({on: true});
+    await frames(3);
+    await sleep(50);
+    expect(hintOf(g)).to.equal(null, 'never intrudes again');
+  });
+
+  it('the hint waits for the nook to appear, goes when a nook surface opens, and on touch switches the side in one tap', async () => {
+    await withTouch(async () => {
+      const f = mount();
+      await frames(2);
+      await sleep(30);
+      expect(hintOf(f)).to.equal(null, 'off: no hint');
+      await ui.commands.invoke('nook.enabled', true);
+      expect(await until(() => hintOf(f))).to.equal(true);
+      const side = [...hintOf(f).querySelectorAll('button')].find(b => b.textContent === 'Left-handed?');
+      expect(side, 'a one-tap side switch on touch').to.not.equal(undefined);
+      side.click();
+      expect(handleOf(f).dataset.hand).to.equal('left');
+      expect(await until(() => side.textContent === 'Right-handed?')).to.equal(true);
+      await f.open('menu');
+      expect(hintOf(f)).to.equal(null, 'any surface opening dismisses it');
+    });
+  });
+
+  it('the guide teaches with the real nook: it mounts inside with three practice items, and steps tick as they are done', async () => {
+    sample();
+    localStorage.setItem(appKey('t'), JSON.stringify({v: 1, hinted: true}));
+    const f = mount({on: true});
+    await frames(2);
+    const g = await f.open('guide');
+    const d = g.el;
+    expect(d.open).to.equal(true);
+    expect(await until(() => f.scoped?.name === 'guide')).to.equal(true);
+    expect(f.suspended).to.equal(false);
+    expect(d.contains(f.root.host)).to.equal(true);
+    expect(f.quick().map(s => s.name)).to.deep.equal(['guide.star', 'guide.bell', 'guide.speed'], 'only the practice items');
+    const done = () => d.querySelectorAll('li[data-done]').length;
+    const steps = [...d.querySelectorAll('li')].map(li => li.textContent);
+    expect(steps.some(t => t.includes('Hold Alt'))).to.equal(true, 'the keyboard guide on a fine pointer');
+    expect(await f.open('guide')).to.equal(g, 'one guide');
+    await f.open('menu');
+    expect(menuOf(f).open).to.equal(true);
+    expect(d.open).to.equal(true, 'the menu opens inside the guide, which stays');
+    expect(done()).to.equal(1);
+    expect(d.querySelector('[role=status]').textContent).to.contain('Done');
+    f.close();
+    await until(() => !menuOf(f).open && !d.open);
+    expect(await until(() => !f.scoped && !ui.commands.get('guide.star'))).to.equal(true, 'closing the guide drops the practice scope');
+  });
+
+  it('the touch guide: a strip pick and a speed picked on the strip tick their steps', async () => {
+    await withTouch(async () => {
+      localStorage.setItem(appKey('t'), JSON.stringify({v: 1, hinted: true}));
+      const f = mount({on: true});
+      await frames(2);
+      const {el: d} = await f.open('guide');
+      await until(() => f.scoped);
+      expect([...d.querySelectorAll('li')][1].textContent).to.contain('Swipe sideways');
+      expect(d.querySelector('form').classList.contains('touch')).to.equal(true, 'room at the bottom for the handle');
+      await f.runQuick(1, {source: 'strip'}); // Bell, released on the strip
+      await ui.commands.invoke('guide.speed', 2, {source: 'strip'}); // rest, slide up, pick
+      expect([...d.querySelectorAll('li')].map(li => li.hasAttribute('data-done'))).to.deep.equal([false, true, true, false]);
+      d.close();
+    });
+  });
+
+  it('preferences flow through setPref: sensitivity, vibration and hold hints are shared; every write tells the layers', async () => {
+    localStorage.setItem(appKey('t'), JSON.stringify({v: 1, hinted: true}));
+    const f = mount({on: true});
+    await frames(2);
+    const seen = [];
+    f.addEventListener('x3ui-nook-change', e => seen.push(e.detail.prefs));
+    f.setPref({sensitivity: 'quick', haptics: false, holdHints: false});
+    expect(seen.at(-1)).to.deep.include({sensitivity: 'quick', haptics: false, holdHints: false});
+    expect(JSON.parse(localStorage.getItem(SHARED))).to.deep.include({sensitivity: 'quick', haptics: false, holdHints: false});
+    f.reset();
+    expect(f.prefs).to.deep.include({sensitivity: 'quick', hinted: false});
+  });
+
+  it('the menu quick row mirrors the strip on touch (1 nearest the thumb) and arrows move along it as drawn', async () => {
+    sample();
+    localStorage.setItem(appKey('t'), JSON.stringify({v: 1, hinted: true}));
+    const f = mount({on: true});
+    await frames(2);
+    await withTouch(() => f.open('menu'));
+    await until(() => quickRow(f).length === 4);
+    const x = b => b.getBoundingClientRect().left;
+    const [one, two] = quickRow(f);
+    expect(x(one)).to.be.greaterThan(x(two), 'right hand: slot 1 is rightmost, like the strip');
+    f.close();
+    await until(() => !menuOf(f).open);
+    await f.open('menu');
+    await until(() => menuOf(f).open);
+    const bs = quickRow(f);
+    expect(x(bs[0])).to.be.lessThan(x(bs[1]), 'keyboard: 1 is leftmost, like the hold strip');
+    bs[0].focus();
+    const key = k => f.root.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true}));
+    key('ArrowRight');
+    expect(f.root.activeElement).to.equal(bs[1]);
+    key('End');
+    expect(f.root.activeElement).to.equal(bs[3]);
+    key('ArrowLeft');
+    expect(f.root.activeElement).to.equal(bs[2]);
   });
 });
 

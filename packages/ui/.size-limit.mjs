@@ -45,6 +45,7 @@ export default [
   entry('@3sln/ui/nook', 'src/compositions/nook/index.js', 10), // eager: frame, dock, prefs, model, anchors; the parts below load on demand
   entry('@3sln/ui/nook: menu (lazy)', 'src/compositions/nook/menu.js', 3),
   entry('@3sln/ui/nook: options (lazy)', 'src/compositions/nook/options.js', 2),
+  entry('@3sln/ui/nook: guide (lazy)', 'src/compositions/nook/guide.js', 3.2), // ~3.0: the guide, its practice scope and the first-run hint; mostly English text (D-pending in P3.4)
   entry('@3sln/ui/nook: touch (lazy)', 'src/compositions/nook/mobile.js', 6), // 5.4: the gesture engine + its own sheet; coarse-pointer devices only (D-pending in P3.2)
   entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 4.5), // own code ~2.8 + internal anchors ~1.2 counted again (D075); keymap loads on demand
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)

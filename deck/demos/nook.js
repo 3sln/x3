@@ -6,6 +6,7 @@ import {scope} from '@3sln/ui/nook';
 // `quick` slots, and the app's own CSS hiding the tab bar while the nook floats. The switch is bound to
 // the `nook.enabled` command, the same one the palette and nook's own menu use. "Open a dialog"
 // suspends the nook; "Open the reader" registers a nook scope for its dialog, so the nook moves in.
+// "The guide" opens nook's hands-on guide; "First-run hint again" forgets that the hint was shown.
 export default driver => {
   driver.panel('Nook frame', (container, signal) => {
     const ui = install(document);
@@ -25,6 +26,8 @@ export default driver => {
             <label><input type="checkbox" id="dock" checked> The app offers a dock</label>
             <button class="x3-secondary" id="modal">Open a dialog</button>
             <button class="x3-secondary" id="reader">Open the reader</button>
+            <button class="x3-secondary" id="guide">The guide</button>
+            <button class="x3-secondary" id="hint">First-run hint again</button>
           </div>
           <p style="margin:0">Turn the nook on. With the dock it is the tab bar's last cell; without it the handle floats in the
             page corner and the tab bar hides (app CSS on <code>:state(floating)</code>). Click it for everything, right-click for
@@ -70,6 +73,9 @@ export default driver => {
       {name: 'demo.reader.close', label: 'Close the reader', icon: 'close', quick: 1, run: () => r.close()},
     ], {layer: r}));
     $('#reader').addEventListener('click', () => r.showModal(), {signal});
+    // the guide is nook's own (also in nook options and on Alt+G); the hint shows once per app, so the demo can forget it
+    $('#guide').addEventListener('click', () => ui.nook?.open('guide'), {signal});
+    $('#hint').addEventListener('click', () => ui.nook?.setPref({hinted: false}), {signal});
     signal.addEventListener('abort', () => { offs.forEach(f => f()); for (const d of container.querySelectorAll('dialog[open]')) d.close(); container.replaceChildren(); });
   });
 };

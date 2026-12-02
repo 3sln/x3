@@ -3,6 +3,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readPrefs, writePrefs, resetPrefs, SHARED, appKey} from '../../src/compositions/nook/prefs.js';
+
+const D = {sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false}; // the defaults of the person's settings
 import {quickSlots, menuGroups, capFor, isQuick} from '../../src/compositions/nook/model.js';
 
 const memory = (init = {}) => {
@@ -16,16 +18,16 @@ test('prefs: storage keys are nook:v1:shared and nook:v1:app:<id>', () => {
 });
 
 test('prefs: off by default, right hand, auto handle; the app default and hand apply when nothing is stored', () => {
-  assert.deepEqual(readPrefs(memory(), 'a'), {enabled: false, hand: 'right', handle: 'auto'});
-  assert.deepEqual(readPrefs(memory(), 'a', {enabled: true, hand: 'left'}), {enabled: true, hand: 'left', handle: 'auto'});
-  assert.deepEqual(readPrefs(null, 'a'), {enabled: false, hand: 'right', handle: 'auto'}, 'no storage at all');
+  assert.deepEqual(readPrefs(memory(), 'a'), {...D, enabled: false, hand: 'right', handle: 'auto'});
+  assert.deepEqual(readPrefs(memory(), 'a', {enabled: true, hand: 'left'}), {...D, enabled: true, hand: 'left', handle: 'auto'});
+  assert.deepEqual(readPrefs(null, 'a'), {...D, enabled: false, hand: 'right', handle: 'auto'}, 'no storage at all');
 });
 
 test('prefs: enabled resolves app -> shared -> default; hand is shared; handle is per app', () => {
   const s = memory();
   writePrefs(s, 'a', {enabled: true, handle: 'floating', hand: 'left'});
-  assert.deepEqual(readPrefs(s, 'a'), {enabled: true, hand: 'left', handle: 'floating'});
-  assert.deepEqual(readPrefs(s, 'b'), {enabled: false, hand: 'left', handle: 'auto'}, 'another app: only the hand carries over');
+  assert.deepEqual(readPrefs(s, 'a'), {...D, enabled: true, hand: 'left', handle: 'floating'});
+  assert.deepEqual(readPrefs(s, 'b'), {...D, enabled: false, hand: 'left', handle: 'auto'}, 'another app: only the hand carries over');
   writePrefs(s, 'b', {enabled: true}, {everywhere: true});
   assert.equal(readPrefs(s, 'c').enabled, true, 'everywhere: every app without its own choice');
   writePrefs(s, 'c', {enabled: false});
@@ -35,26 +37,40 @@ test('prefs: enabled resolves app -> shared -> default; hand is shared; handle i
 
 test('prefs: a wrong version, bad JSON or a wrong shape reads as nothing stored (re-baseline)', () => {
   const s = memory({[SHARED]: '{"v":0,"hand":"left","enabled":true}', [appKey('a')]: 'not json'});
-  assert.deepEqual(readPrefs(s, 'a'), {enabled: false, hand: 'right', handle: 'auto'});
+  assert.deepEqual(readPrefs(s, 'a'), {...D, enabled: false, hand: 'right', handle: 'auto'});
   s.setItem(appKey('a'), '{"v":1,"enabled":"yes","handle":"sideways"}');
-  assert.deepEqual(readPrefs(s, 'a'), {enabled: false, hand: 'right', handle: 'auto'});
+  assert.deepEqual(readPrefs(s, 'a'), {...D, enabled: false, hand: 'right', handle: 'auto'});
 });
 
 test('prefs: a legacy "hidden" handle resolves like auto; writes normalise unknown values', () => {
   const s = memory({[appKey('a')]: '{"v":1,"handle":"hidden"}'});
   assert.equal(readPrefs(s, 'a').handle, 'auto');
   writePrefs(s, 'a', {handle: 'hidden', hand: 'up'});
-  assert.deepEqual(readPrefs(s, 'a'), {enabled: false, hand: 'right', handle: 'auto'});
+  assert.deepEqual(readPrefs(s, 'a'), {...D, enabled: false, hand: 'right', handle: 'auto'});
 });
 
 test('prefs: reset forgets the app record but keeps the shared hand; storage errors are swallowed', () => {
   const s = memory();
   writePrefs(s, 'a', {enabled: true, hand: 'left'});
   resetPrefs(s, 'a');
-  assert.deepEqual(readPrefs(s, 'a'), {enabled: false, hand: 'left', handle: 'auto'});
+  assert.deepEqual(readPrefs(s, 'a'), {...D, enabled: false, hand: 'left', handle: 'auto'});
   const broken = {getItem() { throw new Error('blocked'); }, setItem() { throw new Error('quota'); }, removeItem() { throw new Error('x'); }};
   assert.doesNotThrow(() => { writePrefs(broken, 'a', {enabled: true}); resetPrefs(broken, 'a'); });
   assert.equal(readPrefs(broken, 'a').enabled, false);
+});
+
+test('prefs: sensitivity, haptics and hold hints belong to the person (shared); hinted to the app; bad values read as defaults', () => {
+  const s = memory();
+  writePrefs(s, 'a', {sensitivity: 'gentle', haptics: false, holdHints: false, hinted: true});
+  assert.deepEqual(readPrefs(s, 'b'), {...D, enabled: false, hand: 'right', handle: 'auto', sensitivity: 'gentle', haptics: false, holdHints: false}, 'another app: the shared settings carry, hinted does not');
+  assert.equal(readPrefs(s, 'a').hinted, true);
+  writePrefs(s, 'a', {sensitivity: 'wild'});
+  assert.equal(readPrefs(s, 'a').sensitivity, 'normal');
+  resetPrefs(s, 'a');
+  assert.equal(readPrefs(s, 'a').hinted, false, 'reset shows the first-run hint again');
+  assert.equal(readPrefs(s, 'a').haptics, false, 'shared settings survive an app reset');
+  s.setItem(SHARED, JSON.stringify({v: 1, sensitivity: 'quick'})); // P3.2 stored it here already
+  assert.equal(readPrefs(s, 'a').sensitivity, 'quick');
 });
 
 const st = (name, o = {}) => ({name, label: name, icon: 'x', quick: false, order: 0, enabled: true, listed: true, group: 'G', priority: 0, when: undefined, ...o});

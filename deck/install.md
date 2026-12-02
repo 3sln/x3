@@ -18,6 +18,7 @@ const ui = install(document, {
   tooltips: true,   // the derived tooltip controller
   norm: true,       // false: do not adopt the normalise sheet (script-tag embeds)
   nonce: undefined, // CSP nonce for the <style data-x3ui-order> it inserts
+  app: undefined,   // app id that namespaces saved state, e.g. quick pick recents under x3ui:v1:app:<app>:…
 });
 ```
 

@@ -14,7 +14,6 @@
 // Selection is pure geometry from the handle centre, so a blind flick picks the same slot as a slow drag.
 // "Slide up" is measured perpendicular to the swipe's own line (fixed when it locks), so a thumb's rising
 // arc never counts (review M1). Everything renders into `nook.root`, in a manual popover (top layer).
-import {SHARED, VERSION} from './prefs.js';
 
 /** Thresholds in CSS px / ms (concept §4.2). Exported for tests; tune on devices (D018). */
 export const TH = {slop: 10, angle: 35, originR: 26, slotW: 56, minSlotW: 44, above: 92, lift: 60, liftFine: 150,
@@ -44,6 +43,7 @@ export function slotAt(d, n, prev = -1, w = TH.slotW) {
 }
 
 const CSS = `
+.handle[data-kb]{display:none}
 .ml{position:fixed;inset:0;inline-size:auto;block-size:auto;max-inline-size:none;max-block-size:none;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg);font:var(--x3-text-sm)/1.3 var(--x3-font-ui)}
 .ml>*,.op{position:fixed;box-sizing:border-box}
 .ml .o,.ml .rg{inline-size:52px;block-size:52px;margin:-26px 0 0 -26px;border-radius:50%;display:grid;place-items:center}
@@ -81,31 +81,20 @@ const sheets = new WeakMap();
 const uiOf = el => el.ownerDocument?.defaultView?.[Symbol.for('@3sln/ui')]?.packages.get(el.ownerDocument) ?? null;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-/* the swipe-sensitivity pref, in nook's shared record (D-pending: frame prefs own it later) */
-function readSens(store) {
-  try { const d = JSON.parse(store?.getItem(SHARED) ?? 'null'); return d?.v === VERSION && LOCK[d.sensitivity] ? d.sensitivity : 'normal'; } catch { return 'normal'; }
-}
-function writeSens(store, v) {
-  try {
-    let d = JSON.parse(store?.getItem(SHARED) ?? 'null');
-    if (d?.v !== VERSION || typeof d !== 'object') d = {v: VERSION};
-    store?.setItem(SHARED, JSON.stringify({...d, sensitivity: v}));
-  } catch { /* blocked */ }
-}
-
 export default function attach(nook) {
   const ui = uiOf(nook), win = ui.win, doc = ui.doc, T = s => nook.t(s);
-  const store = (() => { try { return win.localStorage; } catch { return null; } })();
-  let sens = readSens(store), layer = null, opts = null;
+  let layer = null, opts = null;
   const offs = [];
 
   const sheet = sheets.get(doc) ?? (() => { const s = new win.CSSStyleSheet(); s.replaceSync(CSS); sheets.set(doc, s); return s; })();
   const el = (tag, cls, parent) => { const e = doc.createElement(tag); if (cls) e.className = cls; parent?.append(e); return e; };
   const icon = (key, parent) => { const i = el('x3ui-icon', '', parent); i.setAttribute('key', key); return i; };
   const at = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; return e; };
+  const adopt = (root = nook.root) => { if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]; };
+  adopt();
   function show() {
     const root = nook.root;
-    if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    adopt(root);
     if (!layer) { layer = el('div', 'ml'); layer.setAttribute('popover', 'manual'); layer.setAttribute('aria-hidden', 'true'); }
     if (layer.parentNode !== root) root.append(layer);
     layer.replaceChildren();
@@ -113,7 +102,7 @@ export default function attach(nook) {
     return layer;
   }
   const hide = () => { if (layer?.matches(':popover-open')) layer.hidePopover(); layer?.replaceChildren(); };
-  const tick = (G, ms) => { if (G.ptype === 'touch' && win.navigator.userActivation?.hasBeenActive) try { win.navigator.vibrate?.(ms); } catch { /* no haptics */ } };
+  const tick = (G, ms) => { if (G.ptype === 'touch' && nook.prefs.haptics && win.navigator.userActivation?.hasBeenActive) try { win.navigator.vibrate?.(ms); } catch { /* no haptics */ } };
   const live = sig => !sig.aborted && !!nook.handle;
   const invoke = (s, v, sig) => (live(sig) ? ui.commands.invoke(s.name, v, {source: 'strip'}) : null);
   const fmt = (s, v) => { try { return s.format ? String(s.format(v)) : String(v); } catch { return String(v); } };
@@ -124,10 +113,17 @@ export default function attach(nook) {
   offs.push(ui.commands.register({name: 'nook.sensitivity', kind: 'choice', group: () => T('Nook'), label: () => T('Swipe sensitivity'), inLayer: true, disabled: off,
     description: () => T('How far a swipe travels before it counts'),
     options: () => [{value: 'gentle', label: T('Gentle')}, {value: 'normal', label: T('Normal')}, {value: 'quick', label: T('Quick')}],
-    value: () => sens, run: v => { sens = LOCK[v] ? v : 'normal'; writeSens(store, sens); }}));
-  const onStorage = e => { if (e.key == null || e.key === SHARED) sens = readSens(store); };
-  win.addEventListener('storage', onStorage);
-  offs.push(() => win.removeEventListener('storage', onStorage));
+    value: () => nook.prefs.sensitivity, run: v => nook.setPref({sensitivity: v})}));
+
+  // The on-screen keyboard is up (the visual viewport lost more than a keyboard's worth at page scale 1):
+  // the floating handle steps aside until it goes, so it never sits on the field being typed in.
+  const vv = win.visualViewport, kb = () => {
+    const up = !!vv && Math.abs(vv.scale - 1) < 0.01 && win.innerHeight - vv.height - vv.offsetTop > 150;
+    nook.root.querySelector('.handle')?.toggleAttribute('data-kb', up);
+  };
+  vv?.addEventListener('resize', kb);
+  kb();
+  offs.push(() => { vv?.removeEventListener('resize', kb); nook.root.querySelector('.handle')?.removeAttribute('data-kb'); });
 
   /* ---- 3+ option choice released on the strip: tappable options above the handle ---- */
   function closeOpts() { if (opts?.matches(':popover-open')) opts.hidePopover(); }
@@ -311,7 +307,7 @@ export default function attach(nook) {
           g.x = e.clientX - g.ox; g.y = e.clientY - g.oy;
           g.samples.push({y: g.y, t: now()}); if (g.samples.length > 6) g.samples.shift();
           const dx = g.x - g.x0, dy = g.y - g.y0, d = Math.hypot(dx, dy);
-          if (g.phase === 'pressed' && d >= LOCK[sens]) {
+          if (g.phase === 'pressed' && d >= (LOCK[nook.prefs.sensitivity] ?? LOCK.normal)) {
             g.u = {x: dx / d, y: dy / d};
             g.phase = classify(dx, dy, g.inward);
             if (g.phase === 'strip') startStrip(g);

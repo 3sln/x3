@@ -61,7 +61,7 @@ async function rig({mac = false, layout = US, cmds = [], hand, body = ''} = {}) 
     pointer: type => doc.dispatchEvent(new win.PointerEvent(type, {bubbles: true, composed: true, clientX: 10, clientY: 10})),
     /** Alt + a key, the way the platform reports it (Option mangles e.key on Mac). */
     alt: (code, pc, macKey, target) => down({key: mac ? macKey : pc, code, altKey: true}, target),
-    altDown: () => down(ALT), altUp: () => up({...ALT, altKey: false}),
+    altDown: target => down(ALT, target), altUp: () => up({...ALT, altKey: false}),
     card: () => f.root.querySelector('.qh'),
     shown: () => !!f.root.querySelector('.qh:popover-open'),
     hints: () => f.root.querySelector('x3ui-key-hints'),
@@ -279,6 +279,42 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       r.alt(d.code, d.pc, d.mac, r.doc.body);
       expect(await until(() => runs.length)).to.equal(true);
       expect(runs[0][0]).to.equal('r.close');
+    });
+
+    it('in a modal with a nook scope, holding Alt shows that scope\'s quick items (keymap holdUnderModal opt-in); a plain modal still shows nothing', async () => {
+      const r = await rig({mac, cmds: three(), body: '<dialog id="rd"><p>Reader</p></dialog>'});
+      const dlg = r.doc.getElementById('rd');
+      const off = scope(r.ui, 'reader', [item('r.size', 2), item('r.close', 1)], {layer: dlg});
+      dlg.showModal();
+      expect(await until(() => r.f.scoped)).to.equal(true);
+      r.altDown(dlg);
+      expect(await until(r.shown)).to.equal(true);
+      expect([...r.card().querySelectorAll('.q')].map(q => q.dataset.name)).to.deep.equal(['r.size', 'r.close']);
+      r.altUp();
+      off();
+      expect(await until(() => r.f.suspended)).to.equal(true, 'no scope: an ordinary modal');
+      r.altDown(dlg);
+      await sleep(120);
+      expect(r.shown()).to.equal(false);
+      r.altUp();
+    });
+
+    it('the person\'s hold-hints switch (nook options) turns the hold strip off and on', async () => {
+      const r = await rig({mac, cmds: three()});
+      r.f.setPref({holdHints: false});
+      expect(r.ui.keymap.configure().holdHints).to.equal(false);
+      r.altDown();
+      await sleep(120);
+      expect(r.shown()).to.equal(false);
+      r.altUp();
+      r.f.setPref({holdHints: true});
+      expect(r.ui.keymap.configure().holdHints).to.equal(true);
+      r.alt('Comma', ',', '≤', r.doc.body);
+      expect(await until(() => r.options()?.open)).to.equal(true);
+      const sw = [...r.options().querySelectorAll(':scope > button')].find(b => b.textContent.trim() === 'Hints while holding a key');
+      expect(sw.getAttribute('aria-checked')).to.equal('true');
+      sw.click();
+      expect(r.f.prefs.holdHints).to.equal(false);
     });
 
     it('off: no keys, no hints; disconnect removes every command it added and restores the sequence timeout', async () => {

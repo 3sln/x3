@@ -1,25 +1,20 @@
 // Nook's own menu (lazy): what belongs to the nook, never to the app, and the app cannot add to it.
-// Guide (a placeholder per input: touch or keyboard; the hands-on guide comes with P3.4), keyboard
-// shortcuts (the keymap editor, only when @3sln/ui/keymap is loaded, the app has bindings and there is
-// a keyboard-class pointer), side, button mode, off, and reset for this app.
+// Guide, keyboard shortcuts (the keymap editor, only when @3sln/ui/keymap is loaded, the app has bindings
+// and there is a keyboard-class pointer), side, button mode, swipe sensitivity and vibration (touch),
+// hold-key hints (keyboard), off, and reset for this app. The guide itself is guide.js.
 import {fillMenu} from '../../core/menu.js';
 import {shared} from './frame.js';
 
 export function open(nook, view, {ui, at, from}) {
   const T = s => nook.t(s), mq = q => !!ui.win.matchMedia?.(q).matches;
   const touchOnly = mq('(any-pointer:coarse)') && !mq('(any-pointer:fine)');
-  if (view === 'guide') {
-    return dialog(ui, T('Guide'), p => {
-      p.textContent = T(touchOnly
-        ? 'Tap the nook for everything this app can do, grouped, with a field to find an action. Your quick items are the row at the top.'
-        : 'Click the nook for everything this app can do, or type to find an action. Right-click it for these options.');
-    });
-  }
   const keys = ui.keymap && !touchOnly && ui.keys.list().length > 0;
   if (view === 'keys') return keys ? dialog(ui, T('Keyboard shortcuts'), p => p.replaceWith(ui.doc.createElement('x3ui-keymap-editor'))) : null;
 
   const p = nook.prefs, dock = [...shared(ui).docks].some(d => d.offered);
   const pick = (key, list) => list.filter(Boolean).map(([v, label]) => ({label, checked: p[key] === v, run: () => nook.setPref({[key]: v})}));
+  const flip = (key, label, on) => ({label: T(label), checked: on, run: () => nook.setPref({[key]: !on})});
+  const touch = mq('(any-pointer:coarse)');
   const menu = ui.doc.createElement('x3ui-menu');
   menu.setAttribute('aria-label', T('Nook options'));
   nook.root.append(menu);
@@ -30,10 +25,13 @@ export function open(nook, view, {ui, at, from}) {
     '-',
     {label: T('Side'), items: pick('hand', [['left', T('Left')], ['right', T('Right')]])},
     {label: T('Button'), items: pick('handle', [['auto', T('Auto')], dock && ['docked', T('In the bar')], ['floating', T('Floating')]])},
+    touch && {label: T('Swipe sensitivity'), items: pick('sensitivity', [['gentle', T('Gentle')], ['normal', T('Normal')], ['quick', T('Quick')]])},
+    touch && 'vibrate' in ui.win.navigator && flip('haptics', 'Vibration', p.haptics),
+    ui.keymap && !touchOnly && flip('holdHints', 'Hints while holding a key', p.holdHints ?? ui.keymap.configure().holdHints),
     {label: T('Turn the nook off'), run: () => nook.setPref({enabled: false})},
     '-',
     {label: T('Reset nook for this app'), danger: true, async run() {
-      if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Its button and on or off go back to the defaults.'), confirm: T('Reset'), danger: true})) nook.reset();
+      if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Its on or off, its button and the first-run hint go back to the defaults. Settings shared by every 3sln app stay.'), confirm: T('Reset'), danger: true})) nook.reset();
     }},
   ].filter(Boolean));
   menu.addEventListener('x3ui-close', () => menu.remove());

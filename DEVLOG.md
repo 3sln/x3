@@ -1432,8 +1432,163 @@ core patches.
     `dedupe`/`href`) is not implemented in search. (3) The menu's quick row (menu.js, P3.1) is Tab-only: no arrow roving.
     (4) The guide is still options.js's placeholder; `Alt+G` opens it (hands-on guide: P3.4). (5) No nook option for
     `holdHints` yet (options.js).
-- [ ] **P3.4 — Nook card, demos (tomo mobile, donki desktop), i18n.** Budget
-  10 KB.
+- [x] **P3.4 — Nook card, demos (tomo mobile, donki desktop), i18n.** Budget
+  10 KB. Finish nook: the guide, the first-run hint, preferences, the P3.1-P3.3 follow-ups, the canonical card, and
+  retiring `concepts/nook/` and `concepts/components/`.
+
+  *Built* (commit: see branch): `nook/guide.js` (new, lazy: the guide and the first-run hint), changes to `frame.js`,
+  `prefs.js`, `options.js`, `menu.js`, `mobile.js`, `desktop.js`, `keymap/index.js` (`holdUnderModal`), `search/index.js`
+  (D8), i18n (31 strings, en + es; the two guide placeholders removed), size entry `nook: guide (lazy)`, demo buttons in
+  `deck/demos/nook.js` (The guide, First-run hint again), card `deck/nook.md` rewritten as the complete nook documentation,
+  `concepts/` deleted (both folders; history stays in version control). Tests: `nook.test.js` +6 (the guide test
+  rewritten), `nook-desktop.test.js` +2 per platform, `search.test.js` +1, `nook.test.mjs` +1 and the new prefs shape.
+  - **Guide.** `ui.nook.open('guide')` (options, Alt+G, the hint's "Show me"): a modal dialog, different for touch
+    (`ui.env().touch`) and keyboard. It says what the nook is and where it lives, then lists the moves (touch: tap/swipe up,
+    sideways strip, rest and slide up on Speed, hold for options; keyboard: click/Alt+M, hold Alt, a digit while held,
+    `g s`, Mod+K, ?, right-click), with live keys from `ui.commands.get(name).display` (platform and remaps). While open it
+    registers a nook scope on itself with three practice items (Star `do` on `G S`, Bell toggle, Speed 4-option choice), so
+    the real nook mounts inside it; steps tick from `invoke` sources (`strip`, `alt-digit`/`handle`, `key`) and the new
+    `x3ui-nook-open` event (menu, options, find, keys, quick); a polite status line announces "Done: …". One guide at a time
+    (`open('guide')` returns the open one).
+  - **First-run hint.** The frame lazy-loads guide.js when the handle first exists and `hinted` is false: an inverse
+    popover (`role=note`, never a layer) above the handle with Show me / Got it and, on touch, Left-handed? / Right-handed?
+    which flips `hand` in place. `hinted` is written when it shows; it goes on its buttons, a pointerdown on the handle, any
+    nook surface opening, or the nook leaving (off, suspended, scoped). `reset()` (or `setPref({hinted: false})`) shows it
+    again.
+  - **Preferences.** `readPrefs` now returns `sensitivity` (gentle|normal|quick, shared; P3.2's stored value reads
+    unchanged), `haptics` (shared, default true), `holdHints` (shared, undefined until chosen), `hinted` (per app). mobile.js
+    lost its own storage (D112's interim): `nook.sensitivity` and the lock distance read `nook.prefs`, ticks check `haptics`.
+    Options gained Swipe sensitivity and Vibration (any coarse pointer; Vibration only where `navigator.vibrate` exists) and
+    "Hints while holding a key" (keymap loaded, not touch-only), applied by desktop.js through `ui.keymap.configure`. Reset
+    keeps the shared record (its confirm says so). The frame now emits `x3ui-nook-change` on every preference write, not
+    only on a mode change, and `x3ui-nook-open {view}` when a surface opens.
+  - **Follow-ups done.** (1) M4: the menu's quick row is `dir=ltr`, `row-reverse` on touch with the handle on the right
+    (slot 1 nearest the thumb, as the strip); with a keyboard 1 stays leftmost (as the hold strip). Arrow keys, Home and End
+    move by drawn position. (2) The floating handle hides (`data-kb`, the touch layer's sheet) while `visualViewport` is more
+    than 150 px short of the window at scale 1. (3) Hold Alt inside a scoped modal: keymap
+    `configure({holdUnderModal: topModal => boolean})`; desktop.js passes `() => !!nook.scoped` and clears it on dispose.
+    (4) D8 in search (below). Future work's "nook desktop gaps" line is replaced by what is left.
+  - Learnt: the desktop layer must mount `<x3ui-key-hints>` only after its own `hold` listener is attached (the hint's
+    `setPref` made the frame emit early, the hints mounted first and answered Alt holds before nook); a `ready` flag gates
+    it. `open()` must not close nook's own dialogs (`modal: true` surfaces): a menu opened inside the guide closed the
+    guide; `#shut()` now closes only the menu and options. Importing `scope` from frame.js into guide.js cost ~270 B (the
+    frame's module graph); `nook.scope()` avoids it.
+  - Not verified: the on-screen-keyboard hide (headless Chromium/Firefox cannot shrink `visualViewport`; needs a phone),
+    real haptics, WebKit.
+  - Gates (local, all run): `bun run test` green: Node 218/218, Bun 218/218, DOM Chromium 735/735, Firefox 729 + 6
+    skipped. `bun run lint` ok. `bun run build` ok (31 cards). `bun run size`: nook 6.4 of 10, menu 2.72 of 3, options 1.6
+    of 2, guide (new) 3.03 of 3.2, touch 5.41 of 6, desktop 4.18 of 4.5, keymap 8.28 of 8.5, search 3.34 of 6; core
+    unchanged.
+  - **Decision (D-pending):** the guide is hands-on through a nook scope on its own dialog: the real nook moves into the
+    guide with three practice items and steps tick when done. **Why:** "live practice where cheap": the scope mechanism
+    (D042 opt-in) already mounts the nook in a modal, so practice costs three registrations, and nothing the app owns can be
+    run by accident while learning. **Alternatives:** a text-only dialog (the P3.1 placeholder); a coach-mark tour over the
+    app's own quick items (runs real app verbs; differs per app).
+  - **Decision (D-pending):** the first-run hint is stored as shown the moment it appears (not on dismissal), per app.
+    **Why:** "never intrudes again": a reload, a crash or a closed tab must not bring it back; the guide stays one tap away
+    in options. **Alternatives:** store on dismissal (it reappears on every load until dismissed); shared across apps (one
+    hint per origin, though each app's dock differs).
+  - **Decision (D-pending):** the guide and hint are one lazy module with their own size entry, 3.2 KB (measured 3.03,
+    mostly English text). **Why:** D105's pattern: loaded only when the guide opens or the hint is due, so the eager frame
+    and options keep their budgets. **Alternatives:** inside options.js (its 2 KB budget breaks).
+  - **Decision (D-pending):** keymap gets an explicit opt-in, `configure({holdUnderModal: (topModal) => boolean})`; nook
+    passes "the nook is scoped". **Why:** the hold controller's `blocked` rule protects every app modal; only a modal that
+    opted into the nook should arm it, and `candidates()` already filters by `inLayer`. **Alternatives:** drop `blocked` and
+    rely on `inLayer` filtering everywhere (holding Alt in a confirm would arm too).
+  - **Decision (D-pending):** D8 dedupe lives in search and applies only when the search shows commands: a source row is
+    dropped when its `dedupe` equals an available, listed command's name, or its `href` equals that command's `href`, and
+    that command matches the text (lexical >= 0.2 over title, keywords, subtitle). **Why:** a duplicate is only redundant
+    while the command row is on screen; no core change (command state already carries `href`; core is at budget).
+    **Alternatives:** a `dedupe` field on commands (core state change); drop duplicates whether or not the command matched
+    (loses the row).
+  - **Decision (D-pending):** the handle hides for the on-screen keyboard by viewport geometry (visual viewport > 150 px
+    shorter than the window at page scale 1), in the touch layer, floating handle only. **Why:** a focused field is not a
+    keyboard (hardware keyboards, touchscreen laptops); pinch zoom is excluded by the scale check, as in core's
+    `--x3-keyboard-inset`; 150 px clears browser toolbar changes. **Alternatives:** hide while an editable has focus on a
+    coarse pointer (the concept's rule); read `--x3-keyboard-inset` (same geometry, a style read per resize).
+  - **Decision (D-pending):** the menu's quick row mirrors the strip only on touch; with a keyboard it reads 1..N left to
+    right. **Why:** each input's row matches the strip that input shows (touch: 1 nearest the thumb; hold Alt: the digit
+    row). **Alternatives:** always mirror by hand (the concept's M4 fix; on desktop it would contradict Alt+1).
+  - **Audit: `concepts/nook/`** (section -> where it lives now):
+
+    | Concept section | Where it lives now |
+    |---|---|
+    | Header, status, verification | dropped: prototype history; tests are in `packages/ui/test` |
+    | 0 Decisions D1-D11 | nook card: model (D1, D3), quick items (D2, D7), touch (D5), keyboard (D6; hold Alt replaced tap Alt, D016), preferences (D9), modals (D10), dock (D11); D4 search card; D8 keys card |
+    | 1 Mental model | nook "The model" (the sentence and the depths table) |
+    | 2.1 Taxonomy | nook quick items (acts close, switches stay open; no icon, no strip); `go` is a `do` with `href` (commands card) |
+    | 2.2 Priority and stable slots | nook quick items (explicit `quick`, stable placeholders); priority bands >= 100 dropped (D101 `quick` numbers, takeover scopes) |
+    | 2.3 Groups | nook surfaces (live groups first, nook's last); per-app group names dropped (app content) |
+    | 2.4 Context and scopes | context card; nook "Under an app's modal" |
+    | 3 Surfaces table | nook surfaces; "no handle when the registry is empty" dropped (the handle always has the menu and options) |
+    | 3.1 Handle | nook handle (48/56 px, inward hit area, insets, keyboard hide); the caption -> "The guide and the first-run hint" |
+    | 3.2 Quick strip | nook quick items, touch, keyboard, the menu's quick row |
+    | 3.3 Menu | nook surfaces; the IME-safe shell is pick's (pick card) |
+    | 3.4 Find | search card (top hit, sections, `>`), D8 dedupe (this item); scope chips dropped (search has none) |
+    | 3.5 Sequence overlay | nook keyboard (no timeout), keymap card |
+    | 3.6 Nook's own menu | nook options; pins/order and the single-key switch not built (below) |
+    | 3.7 Guide | nook guide (built here, hold-Alt steps) |
+    | 3.8 Modal layers | nook "Under an app's modal" |
+    | 4.1-4.4 Gesture machine, thresholds, strip, menu | nook touch (thresholds in `mobile.js` `TH`); the finger-tracking sheet dropped (the menu opens on commit) |
+    | 4.5 Haptics | nook touch (Vibration switch) |
+    | 4.6 OS conflicts | nook handle and touch (edges, home swipe, touch-action, callout, keyboard); landscape gap -> nook "Not yet" |
+    | 4.7 Accessibility | nook "Accessibility" |
+    | 4.8 Alternatives | dropped: rationale only |
+    | 5.1-5.2 Registry, matching | keys card (identity rule, AZERTY, AltGr, Mac dead keys) |
+    | 5.3 Tap Alt | superseded by hold Alt (D016, keymap hold controller): nook keyboard |
+    | 5.4 Default keys | nook keyboard table (Alt+P dropped: the palette's Mod+Shift+P) |
+    | 5.5-5.6 Sequences, precedence | keys and keymap cards; nook keyboard |
+    | 5.7 Keymap editor | keymap card (Alt+1..9 reserved) |
+    | 6 Registration API (`installNook`) | superseded by commands, `<x3ui-nook-frame>` and `scope()` (nook card); `nook.adopt`, `nook.ask` not built |
+    | 7.1-7.5 App recipes | nook "Plugging nook into the apps" (the player preset is `mediaCommands`) |
+    | 8 Persistence | nook "Preferences" (remaps: keymap's storage; recents: pick's) |
+    | 9 Dependencies on @3sln/ui | landed and on their cards; `--x3-overlay-inset-inline` -> nook "Not yet"; contextMenu open-on-release not needed (the touch layer owns the hold) |
+    | 10 Removed, Studio migration | dropped: history; Studio -> nook recipe; migrations are P6 |
+    | 11 Open questions | decided: Q-A kept gated, Q-B hold Alt (maintainer), Q-C deferred, Q-D both orders, Q-E auto/docked/floating, Q-F, Q-G, Q-H, Q-I `x3ui-nook-frame` (D015), Q-J dock "More", Q-K keys card, Q-L suspend plus scopes, Q-M 35°; Q-N single-key switch not built |
+    | 12 Falsifiable claims | nook touch (claims to test on phones); the review regressions in `nook-mobile.test.js` and `nook-desktop.test.js` |
+    | 13-15 Prototypes, verification, review response | dropped: history; the repros are tests (P3.2 M1-M9, P3.3 D1-D10, D8 here) |
+    | SUMMARY.md, mobile.html, desktop.html | dropped: superseded by the card and the three deck demos |
+
+  - **Audit: `concepts/components/`** (with a helper agent; cards edited: commands (priority, href/current, the General
+    group, an Availability section), install (the `app` option), i18n (what the library translates), overview (status,
+    packaging), open-decisions (the nook-under-modal row removed: decided)):
+
+    | Concept section | Where it lives now |
+    |---|---|
+    | Header | dropped: prototype history |
+    | 1 Decisions C1-C15 | overview (C1, C3), commands (C2, C4), pick (C5, C7), search (C6), context (C8), keymap (C9), toast (C11), gesture (C13), media (C14), i18n (C15); C10, C12 nook |
+    | 2.1-2.4 Core vs compositions, import graph, budgets, one package | overview (packaging, budgets), contributing, AGENTS.md |
+    | 3.1 Commands | commands (scope/takeover: nook, D059) |
+    | 3.2 Contexts | context |
+    | 3.3 Keys and keymap UI | keys, keymap |
+    | 3.4 Search | search, pick |
+    | 3.5 Quick pick and palette | pick, palette |
+    | 3.6 Nook | nook |
+    | 3.7 Anchors and toasts | toast |
+    | 3.8 Media | media |
+    | 4 Names | each card; storage keys on keymap, pick, nook |
+    | 5 Nook on/off | nook (frame, states, `nook.enabled`); the tomo table dropped (P6) |
+    | 6.1-6.2 Anchoring | toast, keymap, nook "Anchors" |
+    | 7.1-7.5 Hold a modifier, key identity | keymap ("Holding a modifier"), keys (one identity rule); tap Alt dropped |
+    | 8 Handle preference | nook handle |
+    | 9.1 Nook vs standalone | each part has its card |
+    | 9.2 Storia player | unbuilt: P4 |
+    | 10.1-10.5 Gesture ownership, underlay, slide-up | gesture card; slide-up: nook touch |
+    | 11.1-11.5 Contexts API, weights, freeze, chips | context, pick, place-layers, palette, keymap |
+    | 12.1-12.3 i18n | i18n ("What the library translates") |
+    | 13.1 Composition examples | each card's snippet |
+    | 13.2 Per-app sketches | nook recipes; the rest dropped (P6) |
+    | 14-15 What moved, DS changes | dropped: history; the destinations are cards |
+    | 16 Open questions | decided (D071, D026, D027, the palette hides unavailable, underlay opt-in); Q1 nook; Q8 audiobook (P4) |
+    | 17-21 Claims, verification, prior art, review response, defaults | tests and card invariants; history dropped |
+    | SUMMARY.md, html and proto prototypes | dropped: superseded by `packages/ui` and the deck demos |
+
+  - Decided in the concepts but not built (left out of the cards): the nook single-key-shortcut switch (WCAG 2.1.4; the
+    keymap editor can unbind single keys meanwhile), quick-item pins and reordering, `nook.adopt` (`[data-nook]` markup),
+    `--x3-overlay-inset-inline`, sideways option columns on landscape phones, preference export/import (deferred by the
+    concept), `x3ui-media-rate/-time/-transport`, `ui.i18n.dirOf`, localised command refusal reasons, `install({app})` as
+    the one persistence namespace.
+  - Found upstream: none.
 - [!] **P3.5 — Deprecate the standalone `../nook` repo.** Needs maintainer.
 
 ## Phase 4 — Audiobook
@@ -2110,7 +2265,7 @@ Not ours to fix here; file or note, never edit the sibling repo.
 
 ## Future work
 
-- Nook desktop gaps (P3.3): hold-Alt shows nothing inside a modal that has a nook scope (keymap's hold controller never arms under a modal; Alt+digit works) — needs a keymap change; menu quick row is Tab-only (add arrows); D8 (dedupe registered go items against search results) not implemented; no options switch for hold hints.
+- Nook (after P3.4): the single-key-shortcut switch (WCAG 2.1.4), quick-item pins and reordering, `--x3-overlay-inset-inline`, sideways option columns on landscape phones; verify the on-screen-keyboard hide and haptics on a real phone.
 
 - Toast a11y gaps (P2.1): restore focus after a toast action is clicked (it falls to body) and add a keyboard shortcut to reach the toast region (e.g. F6/landmark or a command).
 

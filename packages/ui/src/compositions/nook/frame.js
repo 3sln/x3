@@ -120,7 +120,7 @@ export function defineNook(ui, win) {
   win.customElements.define('x3ui-nook-frame', class X3NookFrame extends win.HTMLElement {
     static observedAttributes = ['app', 'default', 'hand'];
     #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = '';
-    #susp = false; #scoped = null; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null;
+    #susp = false; #scoped = null; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null;
 
     constructor() {
       super();
@@ -223,25 +223,31 @@ export function defineNook(ui, win) {
     async open(view, {at} = {}) {
       if (!view) return this.close();
       if (!this.handle) return null;
+      const asked = view, opened = s => { if (s) this.dispatchEvent(new win.CustomEvent('x3ui-nook-open', {detail: {view: asked}})); return s; };
       if (view === 'find' || view === 'palette') {
         const other = (view === 'find' && ui.search) || ui.palette;
-        if (other) { this.close(); other.open(); return other; }
+        if (other) { this.#shut(); other.open(); return opened(other); }
         view = 'menu';
       }
-      const g = this.#gen, from = this.handle;
-      const mod = await (view === 'menu' ? import('./menu.js') : import('./options.js'));
+      const g = this.#gen, from = this.handle, was = this.#surf.get(view);
+      if (was?.modal && was.isOpen) return was; // the guide stays one dialog
+      const mod = await (view === 'menu' ? import('./menu.js') : view === 'guide' ? import('./guide.js') : import('./options.js'));
       if (g !== this.#gen || !this.handle) return null;
-      this.close();
+      this.#shut(); // the menu or options; nook's own dialogs stay (a menu opens inside the guide)
       const s = mod.open(this, view, {ui, at, from});
       if (s) this.#surf.set(view, s);
-      return s;
+      return opened(s);
     }
     /** Open the menu, or close it if it is open. */
     toggle(view = 'menu') { return this.#surf.get(view)?.isOpen ? this.close() : this.open(view); }
     /** Close every nook surface. */
     close() { for (const s of this.#surf.values()) s.close(); }
+    #shut() { for (const s of this.#surf.values()) if (!s.modal) s.close(); }
 
-    /** Change preferences: `{enabled, hand, handle}`; `{everywhere: true}` sets `enabled` for every app. */
+    /**
+     * Change preferences: `{enabled, hand, handle, sensitivity, haptics, holdHints, hinted}`;
+     * `{everywhere: true}` sets `enabled` for every app.
+     */
     setPref(patch, opts) { writePrefs(store(), this.app, patch, opts); this.#load(); }
     /** Forget this app's nook preferences. */
     reset() { resetPrefs(store(), this.app); this.#load(); }
@@ -283,6 +289,7 @@ export function defineNook(ui, win) {
       this.#wired.clear();
       this.#offs.splice(0).forEach(f => f());
       this.#provide?.(); this.#provide = null;
+      this.#hint = null;
       this.#idleOff();
       this.#ov.remove();
       for (const d of S.docks) d._render(false, s => this.t(s));
@@ -296,7 +303,9 @@ export function defineNook(ui, win) {
 
     #load() {
       this.#prefs = readPrefs(store(), this.app, {enabled: this.getAttribute('default') === 'on', hand: this.getAttribute('hand') === 'left' ? 'left' : 'right'});
+      const k = this.#key;
       this.#sync();
+      if (k && k === this.#key) this.#emit(); // a preference that moves nothing (sensitivity, a switch) still tells the layers
       ui.commands.changed();
     }
 
@@ -336,6 +345,9 @@ export function defineNook(ui, win) {
       h.setAttribute('aria-label', T('Nook'));
       floating && win.matchMedia?.('(hover:hover)').matches ? this.#idleOn() : this.#idleOff();
       ui.overlayInset(floating && !this.#scoped ? FLOAT_INSET : null);
+      // first run in this app: one calm hint beside the nook (lazy, never again once shown)
+      if (p.hinted) this.#hint = null; // shown (or reset since: then it may show again)
+      else if (this.handle && !this.#scoped && !this.#hint) this.#hint = import('./guide.js').then(m => this.isConnected && m.hint(this, ui));
       if (key === this.#key) return;
       // off, re-docked or suspended mid-interaction: nothing runs, and surfaces close (nook's own dialogs stay)
       if (this.#key) { this.#abort(); for (const s of this.#surf.values()) if (!s.modal) s.close(); }
@@ -351,8 +363,9 @@ export function defineNook(ui, win) {
       ];
       this.#provide = () => offs.forEach(f => f());
       ui.commands.changed();
-      this.dispatchEvent(new win.CustomEvent('x3ui-nook-change', {bubbles: true, composed: true, detail: {mode, suspended: this.#susp, prefs: {...p}}}));
+      this.#emit();
     };
+    #emit() { this.dispatchEvent(new win.CustomEvent('x3ui-nook-change', {bubbles: true, composed: true, detail: {mode: this.mode, suspended: this.#susp, prefs: this.prefs}})); }
 
     /* idle fade of the floating handle: 45% while a mouse is more than 160 px away */
     #idleOn() {

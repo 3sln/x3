@@ -11,9 +11,9 @@ slug: overview
 
 1. **Design-system docs** (these cards, the only home of the design rules): principles, mobile and desktop guidance, tokens, conventions. They are the source of truth for every decided rule.
 2. **An install factory**: `install(document)` registers properties, layers, fonts, the icon service and the custom elements, and returns a *package* of constructed stylesheets to adopt anywhere, shadow roots included. No CSS files are shipped. See [Install and styling](./?c=%2Finstall.md).
-3. **Custom elements and utilities**: every component is a custom element, built on native HTML first. The core baseline is deliberately light: icon, tooltip and popover (with placement), menu and context menu, dialog and confirm, toolbar, keys and layers, motion.
+3. **Custom elements and utilities**: every component is a custom element, built on native HTML first. The core baseline is deliberately light: icon, tooltip and popover (with placement), menu and context menu, dialog and confirm, layers, motion and gesture ownership, plus the registries everything plugs into (keys, commands, context, i18n).
 4. **A theme generator**, `@3sln/ui/theme`: pure and DOM-free, it derives a contrast-checked token set from two seed colours. See [Theming](./?c=%2Ftheming.md).
-5. **Compositions** (later): larger components built on core, such as the command registry, palette and search, keymap editor, nook navigation frame, toasts and the media and audiobook player.
+5. **Compositions**: larger components built on core, such as the quick pick, palette and search, keymap editor, nook navigation frame, toolbar, toasts and the media and audiobook player.
 
 ## Core and compositions
 
@@ -22,11 +22,13 @@ The docs are organised around one split.
 - **Core** is the design system and its baseline primitives: principles, tokens, theming, install, conventions, icons, motion, accessibility, and the small set of primitives everything else needs (tooltip and popover, menu, dialog). It is kept light and changes rarely. Core cards are tagged `core`.
 - **Compositions** are big components that build on core without being part of it: nook, command palette, search, keymap editor, toasts, the media and audiobook player. They arrive as their own cards, tagged `composition`, and depend on core, never the reverse. Toasts are treated as a composition, not a core primitive.
 
-The boundary is decided: toasts and the toolbar are compositions, and core never imports a composition. Only core is documented so far.
+The boundary is decided: toasts and the toolbar are compositions, and core never imports a composition.
+
+It is one package with subpaths, not a package per composition: `@3sln/ui` is core, and each composition is `@3sln/ui/<name>` (`pick`, `palette`, `search`, `keymap`, `nook`, `toast`, `toolbar`, `media`, `audiobook`). Lightness comes from the import graph rather than the package count, and one version means core and a composition can never skew. Two gates keep it that way: `bun run lint` fails if anything under `src/core` imports a composition, and `bun run size` holds every entry to its own gzipped budget (core 35 KB; each composition counted without core). Only DOM-free domain code that a server also imports gets a package of its own (`@3sln/audiobook`, still to come).
 
 ## Status
 
-The core runtime is built (`packages/ui`) and these cards describe it as shipped; the package is private and unpublished. Compositions arrive one by one (so far the [keymap](./?c=%2Fkeymap.md); toast, toolbar, palette, search, nook, media and audiobook player are still to come) and will each arrive with their own card and demo (see [Contributing](./?c=%2Fcontributing.md)). Until they land, the rules decided for them are kept in the project log, not here. Anything still undecided or not yet built is listed in [Open decisions](./?c=%2Fopen-decisions.md).
+The core runtime is built (`packages/ui`) and these cards describe it as shipped; the package is private and unpublished. The compositions are built too, each with its own card and demo (see [Contributing](./?c=%2Fcontributing.md)), except the audiobook player, which is still to come. Anything still undecided or not yet built is listed in [Open decisions](./?c=%2Fopen-decisions.md).
 
 ## How to read these docs
 
@@ -59,7 +61,7 @@ Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run de
 | [Media](./?c=%2Fmedia.md) | `@3sln/ui/media`: Transport, `mediaCommands`, `mediaSession`, `<x3ui-media-scrubber>` |
 | [Toolbar](./?c=%2Ftoolbar.md) | `@3sln/ui/toolbar`: `<x3ui-toolbar>` folds low-priority buttons into a menu, one tab stop, entries share their command |
 | [Toasts](./?c=%2Ftoast.md) | `@3sln/ui/toast`: `ui.toast` with Undo, a polite live region that works inside modals, placed through anchors |
-| [Nook](./?c=%2Fnook.md) | `@3sln/ui/nook`: `<x3ui-nook-frame>` and `<x3ui-nook-dock>`, opt-in per person and app, stable quick slots, suspends under modals, hold Alt for numbered quick items |
+| [Nook](./?c=%2Fnook.md) | `@3sln/ui/nook`: `<x3ui-nook-frame>` and `<x3ui-nook-dock>`, opt-in per person and app, stable quick slots, touch gestures and hold-Alt quick items, a hands-on guide, suspends under modals |
 | [Internationalisation](./?c=%2Fi18n.md) | `ui.i18n`: the translation chain, scopes, locale |
 | [Accessibility and contrast](./?c=%2Faccessibility.md) | Contrast floors, focus, keyboard |
 | [Contributing](./?c=%2Fcontributing.md) | Adding a component |

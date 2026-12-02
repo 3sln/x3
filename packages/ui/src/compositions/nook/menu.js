@@ -20,6 +20,7 @@ export const MENU_CSS = `
 .qr button[aria-disabled=true]{opacity:.4}
 .qr button[aria-pressed=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
 .qr[hidden]{display:none}
+.qr[data-rev]{flex-direction:row-reverse}
 .pk{display:flex;flex-direction:column;min-block-size:0;flex:1}
 `;
 registerSheet('nookMenu', MENU_CSS);
@@ -106,6 +107,15 @@ function build(nook, ui) {
     qr.setAttribute('aria-label', T('Quick items'));
     pop.setAttribute('label', T('Nook'));
   };
+  // arrows move along the row as it is drawn (1 nearest the thumb on touch, 1 leftmost with a keyboard)
+  qr.dir = 'ltr';
+  qr.addEventListener('keydown', e => {
+    const bs = [...qr.children].sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left), i = bs.indexOf(e.target);
+    const to = {ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: bs.length - 1}[e.key];
+    if (i < 0 || to == null || !bs[to]) return;
+    e.preventDefault();
+    bs[to].focus();
+  });
   $('.opt').addEventListener('click', () => nook.open('options'));
   find.addEventListener('click', () => { const text = pick.input.value; close(); ui.search?.open(text); });
 
@@ -127,6 +137,7 @@ function build(nook, ui) {
       find.hidden = !ui.search;
       const right = from.getBoundingClientRect().left > ui.win.innerWidth / 2; // the handle's physical side
       pop.setAttribute('placement', right !== from.matches(':dir(rtl)') ? 'top-end' : 'top-start');
+      qr.toggleAttribute('data-rev', right && ui.env().touch); // mirrors the strip: slot 1 nearest the thumb
       paint();
       const on = (type, fn) => { ui.commands.addEventListener(type, fn); offs.push(() => ui.commands.removeEventListener(type, fn)); };
       on('change', paint);

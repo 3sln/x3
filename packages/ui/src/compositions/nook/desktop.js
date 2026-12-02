@@ -55,7 +55,7 @@ export default function attach(nook) {
   if (sheet && !root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
 
   const offs = [], wired = new Set();
-  let dead = false, card = null, shown = null, ix = null, hints = null, seq = null;
+  let dead = false, ready = false, card = null, shown = null, ix = null, hints = null, seq = null;
 
   /* ---- the nook's own keys: one registration per surface, remappable by id ---- */
   const off = () => (nook.mode === 'off' ? tr('Nook is off') : !nook.handle ? tr('Not while a dialog is open') : false);
@@ -142,6 +142,7 @@ export default function attach(nook) {
     if (!d) { if (shown === 'hold') hide(); return; }
     if (d.fam !== 'Alt' || !show('hold', d.candidates.filter(c => !/^quick\./.test(c.id)))) return;
     e.stopImmediatePropagation();
+    if (!ix) nook.dispatchEvent(new ui.win.CustomEvent('x3ui-nook-open', {detail: {view: 'quick'}}));
     if (!ix) {
       ix = nook.interaction();
       ix.signal.addEventListener('abort', () => { ix = null; hide(); ui.keymap?.pause()(); }); // off or suspended mid-hold
@@ -151,7 +152,8 @@ export default function attach(nook) {
   /* ---- the sequence overlay and the hold controller come with <x3ui-key-hints> in the nook's root ---- */
   function sync() {
     if (dead) return;
-    const want = !!ui.keymap && nook.isConnected && nook.mode !== 'off';
+    const want = ready && nook.isConnected && nook.mode !== 'off', hh = nook.prefs.holdHints;
+    if (ui.keymap && typeof hh === 'boolean' && hh !== ui.keymap.configure().holdHints) ui.keymap.configure({holdHints: hh}); // the person's switch
     if (want && !hints) {
       seq = ui.keys.configure().sequenceTimeout;
       ui.keys.configure({sequenceTimeout: Infinity});
@@ -167,7 +169,11 @@ export default function attach(nook) {
   import('../keymap/index.js').then(() => {
     if (dead || !ui.keymap) return;
     if (ui.keymap.app == null) ui.keymap.load(nook.app);
+    // holding Alt inside a modal that has a nook scope shows that scope's quick items
+    ui.keymap.configure({holdUnderModal: () => !!nook.scoped});
+    offs.push(() => ui.keymap.configure({holdUnderModal: null}));
     ui.keymap.addEventListener('hold', onHold);
+    ready = true; // <x3ui-key-hints> mounts after this listener, so nook answers an Alt hold first
     offs.push(() => ui.keymap.removeEventListener('hold', onHold));
     ui.commands.changed();
     sync();

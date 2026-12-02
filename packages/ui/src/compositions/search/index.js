@@ -63,6 +63,26 @@ export function createSearch(ui) {
   }
   const toPick = (s, strip) => ({minQuery: 1, ...s, run: runner(s, strip)});
 
+  // Dedupe: a source row that is the same thing as a command this search shows (an available, listed
+  // command matching the text) is dropped, so "Spanish verbs" is not both a Go-to command and a result.
+  // Same thing = the row's `dedupe` is the command's name, or both have the same `href`.
+  const FIELDS = {title: 1, keywords: 0.8, subtitle: 0.5};
+  function deduped(s) {
+    const run = runner(s);
+    return {...toPick(s), run(text, o) {
+      const dup = new Set();
+      for (const d of ui.commands.asSource().documents()) {
+        const c = d.command;
+        if (c.enabled && score(text, prepare(d, FIELDS), FIELDS)?.score >= 0.2) { dup.add(c.name); if (c.href) dup.add(`href:${c.href}`); }
+      }
+      const keep = r => !(dup.has(r?.dedupe) || (r?.href && dup.has(`href:${r.href}`)));
+      const f = p => (Array.isArray(p) ? p.filter(keep) : p?.rows ? {...p, rows: p.rows.filter(keep)} : p);
+      const out = run(text, o);
+      if (out?.[Symbol.asyncIterator]) return (async function* () { for await (const p of out) yield f(p); })();
+      return out?.then ? out.then(f) : f(out);
+    }};
+  }
+
   // The command registry as a document source of its own (never in the registry: nothing to orphan).
   const reindexCommands = () => { commands.ix = null; };
   const commands = {
@@ -124,7 +144,7 @@ export function createSearch(ui) {
         label: tr => tr('Search'), ...rest,
         sources: text => {
           if (withCommands && text.startsWith('>')) return [toPick(commands, true)];
-          const all = sources().filter(s => !ids || ids.includes(s.id)).map(s => toPick(s));
+          const all = sources().filter(s => !ids || ids.includes(s.id)).map(s => (withCommands ? deduped(s) : toPick(s)));
           return withCommands ? [toPick(top), ...all, toPick(commands)] : all;
         },
         live: row => (row.cmd ? (ui.commands.get(row.id) && commandRow(ui.commands.get(row.id))) : live?.(row)),

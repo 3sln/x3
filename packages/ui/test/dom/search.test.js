@@ -224,6 +224,26 @@ describe('search: commands, top hit and ">"', () => {
     expect(heads(p)).to.not.include('Top hit');
   });
 
+  it('a source row that duplicates a shown command (same href, or dedupe = its name) is dropped (review D8)', async () => {
+    command('go.deck.es', {label: 'Spanish verbs', href: '#/deck/es', run() {}});
+    command('go.deck.jp', {label: 'Japanese kana', run() {}});
+    provide({id: 'decks', label: 'Decks', documents: () => [
+      {id: 'es', title: 'Spanish verbs', href: '#/deck/es'}, {id: 'jp', title: 'Japanese kana', dedupe: 'go.deck.jp'}, {id: 'sp', title: 'Spanish nouns'}]});
+    provide({id: 'remote', label: 'Remote', search: async () => [{id: 'r1', title: 'Spanish verbs', href: '#/deck/es'}, {id: 'r2', title: 'Spanish idioms'}]});
+    const p = mk({commands: true});
+    p.open('spanish');
+    expect(await until(() => heads(p).includes('Decks') && heads(p).includes('Remote'))).to.equal(true);
+    expect(titles(p).filter(t => t === 'Spanish verbs')).to.have.length(2, 'the top hit and its Commands row; neither source repeats it');
+    expect(titles(p)).to.include.members(['Spanish nouns', 'Spanish idioms']);
+    type(p, 'kana');
+    expect(await until(() => titles(p).includes('Japanese kana'))).to.equal(true);
+    await sleep(30);
+    expect(titles(p).filter(t => t === 'Japanese kana')).to.have.length(1, 'the Commands row only (no top hit for a mid-title word)');
+    const q = mk({sources: ['decks']}); // without commands nothing is dropped
+    q.open('spanish');
+    expect(await until(() => titles(q).includes('Spanish verbs'))).to.equal(true);
+  });
+
   it('">" narrows to commands, and an empty ">" suggests some', async () => {
     command('t.alpha', {label: 'Alpha run', run() {}});
     provide({id: 'books', label: 'Books', documents: () => [{id: 1, title: 'Alpha book'}]});

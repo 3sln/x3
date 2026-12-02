@@ -29,7 +29,11 @@ const off = ui.commands.register({
 off();                                   // or off.update({label: 'New'}) to patch in place
 ```
 
-Other flags: `quick` (nook strip order), `listed: false`, `allowInEditable`, `repeat`, `overrideControls`, `inLayer` (stays available under a modal), and `register(def, {layer})` to scope a command to a dialog. Choices take `options: [{value, label}]`; ranges take `min`, `max`, `step`.
+Other flags: `quick` (nook strip order), `priority` (order within its group in lists, and the key tie-break), `listed: false`, `allowInEditable`, `repeat`, `overrideControls`, `inLayer` (stays available under a modal), and `register(def, {layer})` to scope a command to a dialog. Choices take `options: [{value, label}]`; ranges take `min`, `max`, `step`. There is no separate navigation kind: a `do` with an `href` and no `run` goes there, and `current: ctx => boolean` says whether it is the place the user already is (read back through `get()`). A command without a `group` is in `General`.
+
+## Availability
+
+A command is available when three things hold: no modal layer it does not belong to is on top (unless `inLayer`, or its `layer` is that modal), it is not `disabled`, and its `when` matches. A refused command carries the first reason that failed: "not while a dialog is open", the `disabled` text, or `unavailable` (by default "needs: " and the missing context labels). A **command surface** (a palette, search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a surface) is the exception to the layer rule: under it commands stay available to pick, and only their keys pause, except `allowInEditable` ones such as `palette.open`.
 
 `ui.commands.invoke(name, payload, {source})` is the one entry point and resolves `{ok, value, result}` or `{ok: false, why}`. A toggle given no payload flips; a range is clamped; a choice matches its option by string. An unavailable command is refused (a `refused` event with the reason) instead of run. `get(name)` returns the resolved, localised state (`label`, `enabled`, `unavailable`, `checked`, `value`, `keys`, `display`, `whenLabels`, …); `list()`, `has(name)` and `depth(name)` complete the read side.
 
