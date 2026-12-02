@@ -28,7 +28,7 @@ describe('<x3ui-command>: lifecycle', () => {
     const s = reg.get('t.a');
     expect(s).to.include({label: 'Alpha', group: 'Test', icon: 'star', description: 'd', kind: 'do', listed: true});
     expect(s.aliases).to.deep.equal(['first', 'one']);
-    expect(s.element).to.equal(h.firstElementChild);
+    expect(s.element === h.firstElementChild).to.equal(true);
     h.remove();
     expect(reg.has('t.a')).to.equal(false);
     document.body.append(h); // reconnect registers again
@@ -85,7 +85,7 @@ describe('<x3ui-command>: lifecycle', () => {
     expect(registry.n).to.equal(0);
     expect(change.n).to.be.greaterThan(0);
     expect(reg.depth('t.tog')).to.equal(2);
-    expect(reg.get('t.tog').element).to.equal(rec.element); // still the same live registration, same order
+    expect(reg.get('t.tog').element === rec.element).to.equal(true); // still the same live registration, same order
     expect(reg.get('t.tog').order).to.equal(rec.order);
     expect(reg.get('t.tog').checked).to.equal(true);
     h.firstElementChild.toggleAttribute('checked', false);
@@ -145,14 +145,15 @@ describe('<x3ui-command>: x3ui-invoke', () => {
     const root = host.attachShadow({mode: 'open'});
     root.innerHTML = '<x3ui-command name="t.sh" label="In shadow"></x3ui-command>';
     const seen = [];
-    document.addEventListener('x3ui-invoke', e => seen.push(e), {once: true});
+    let first = null;
+    document.addEventListener('x3ui-invoke', e => { seen.push(e); first = e.composedPath()[0]; }, {once: true});
     const r = await reg.invoke('t.sh', 'hello', {source: 'test'});
     expect(r.ok).to.equal(true);
     const e = seen[0];
     expect(e.composed && e.bubbles && e.cancelable).to.equal(true);
     expect(e.detail).to.include({name: 't.sh', payload: 'hello', source: 'test'});
-    expect(e.target).to.equal(host); // retargeted at the document, the element itself inside
-    expect(e.composedPath()[0]).to.equal(root.firstElementChild);
+    expect(e.target === host).to.equal(true); // retargeted at the document
+    expect(first === root.firstElementChild).to.equal(true); // the element itself inside
   });
 
   it('manual trigger with a payload goes through the same path', async () => {
@@ -260,11 +261,11 @@ describe('bind and bindAll', () => {
   it('reflects state onto a button and runs the command on click', async () => {
     let on = false;
     offs.push(reg.register({name: 't.b1', kind: 'toggle', label: 'Bold', keys: ['Alt+Shift+B'], value: () => on, run: v => { on = v; }}));
-    const h = mount('<button data-command="t.b1"><span>B</span></button>');
+    const h = mount('<button data-command="t.b1"><i></i></button>');
     const btn = h.firstElementChild;
     offs.push(reg.bind(btn, 't.b1'));
     expect(btn.getAttribute('aria-pressed')).to.equal('false');
-    expect(btn.getAttribute('aria-label')).to.equal('Bold'.length ? btn.getAttribute('aria-label') : '');
+    expect(btn.getAttribute('aria-label')).to.equal('Bold');
     expect(btn.getAttribute('aria-keyshortcuts')).to.equal('Alt+Shift+B');
     btn.click();
     await tick();
@@ -320,7 +321,7 @@ describe('bind and bindAll', () => {
   it('a bound control follows the stack: the survivor repaints it after the duplicate leaves', async () => {
     offs.push(reg.register({name: 't.b4', label: 'Under'}));
     const top = reg.register({name: 't.b4', label: 'Over'});
-    const btn = mount('<button>X</button>').firstElementChild;
+    const btn = mount("<button><i></i></button>").firstElementChild;
     offs.push(reg.bind(btn, 't.b4'));
     expect(btn.getAttribute('aria-label')).to.equal('Over');
     top();
@@ -365,5 +366,37 @@ describe('background churn (review bug 5, registry level)', () => {
     expect(registry.n).to.equal(0);
     expect(change.n).to.equal(1);
     expect(reg.get('t.churn').label).to.equal('time 5');
+  });
+});
+
+describe('install(): ui.keys and ui.commands, and the element', () => {
+  it('yields working registries and defines <x3ui-command> in that window', async () => {
+    const {install} = await import('../../src/core/install.js');
+    const f = document.createElement('iframe');
+    const loaded = new Promise(r => f.addEventListener('load', r, {once: true}));
+    f.srcdoc = '<!doctype html><html><body></body></html>';
+    document.body.append(f);
+    hosts.push(f);
+    await loaded;
+    const doc = f.contentDocument, win = f.contentWindow;
+    const ui = install(doc);
+    expect(typeof ui.keys.bind).to.equal('function');
+    expect(typeof ui.commands.register).to.equal('function');
+    expect(ui.keys === keys).to.equal(false); // one registry per window
+    expect(win.customElements.get('x3ui-command')).to.be.a('function');
+    doc.body.innerHTML = '<x3ui-command name="i.a" label="Installed" keys="Alt+Shift+Q"></x3ui-command><button data-command="i.a">x</button>';
+    expect(ui.commands.get('i.a').label).to.equal('Installed');
+    expect(ui.commands.get('i.a').element.ownerDocument === doc).to.equal(true);
+    let fired = 0;
+    doc.addEventListener('x3ui-invoke', () => fired++);
+    doc.dispatchEvent(new win.KeyboardEvent('keydown', {key: 'Q', code: 'KeyQ', altKey: true, shiftKey: true, bubbles: true, cancelable: true}));
+    await tick();
+    expect(fired).to.equal(1);
+    ui.commands.bindAll(doc);
+    doc.querySelector('button').click();
+    await tick();
+    expect(fired).to.equal(2);
+    ui.dispose();
+    expect(ui.commands.has('i.a')).to.equal(false);
   });
 });

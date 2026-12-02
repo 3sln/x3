@@ -1,0 +1,112 @@
+// install(document, options) -> the styling package (D004, D005, D036).
+//
+// Idempotent per Document, one instance per window: the registry lives at
+// window[Symbol.for('@3sln/ui')], so a second copy of this module (an app plus a library that
+// bundled its own) delegates to the first. Each document, an iframe included, gets its own
+// sheets because a constructed sheet can only be adopted by the realm that built it.
+import {LAYERS, tokensCss, registerProperties} from './tokens.js';
+import {normCss, baseCss} from './sheets.js';
+import {motion as sharedMotion, createMotion, animSheet, defineMotion} from './motion.js';
+import {createLayers} from './layers.js';
+import {trackViewport, setOverlayInset} from './viewport.js';
+import {place} from './place.js';
+import {context, createContext} from './context.js';
+import {i18n} from './i18n.js';
+import {gesture} from './gesture.js';
+import {registered, applySheet, startService, trackPackage} from './registry.js';
+import {registerBuiltins} from './builtin.js';
+
+registerBuiltins();
+
+export const KEY = Symbol.for('@3sln/ui');
+export const VERSION = '0.0.0';
+export const BREAKPOINTS = Object.freeze({compact: 640, expanded: 1024});
+
+/** Pin the layer order first in <head>, so layered app CSS declared later always ranks above x3. */
+function ensureOrder(doc, nonce) {
+  if (doc.querySelector('style[data-x3ui-order]')) return;
+  const style = doc.createElement('style');
+  style.setAttribute('data-x3ui-order', '');
+  if (nonce) style.nonce = nonce;
+  style.textContent = LAYERS;
+  (doc.head || doc.documentElement).prepend(style);
+}
+
+function build(doc, options) {
+  const win = doc.defaultView;
+  const reg = win[KEY];
+  const existing = reg.packages.get(doc);
+  if (existing) return existing; // the first call's options win
+
+  const make = text => { const s = new win.CSSStyleSheet(); s.replaceSync(text); return s; };
+  const disposers = [];
+  registerProperties(win);
+  ensureOrder(doc, options.nonce);
+
+  // Sheets. Tokens are adopted internally and never exposed (they inherit through shadow roots).
+  const tokens = make(tokensCss());
+  const css = {norm: make(normCss()), base: make(baseCss()), anim: animSheet(doc, {prelude: LAYERS})};
+  // If the server sent <style data-x3ui>, it stays (no swap, no flash): adopt only anim, so
+  // runtime defineMotion() still reaches the document.
+  const served = !!doc.querySelector('style[data-x3ui]');
+  const adopted = served ? [css.anim] : [css.norm, tokens, css.base, css.anim].filter(s => options.norm !== false || s !== css.norm);
+
+  const ui = {
+    version: VERSION, doc, win, options, css, disposed: false,
+    /** Tagged template (or plain string): a sheet built in THIS document's realm. Raw text, so CSS escapes survive. */
+    sheet: (strings, ...values) => make(typeof strings === 'string' ? strings
+      : strings.raw.reduce((text, part, i) => text + part + (i < values.length ? values[i] : ''), '')),
+    breakpoints: BREAKPOINTS,
+    env: () => {
+      const mq = q => !!win.matchMedia?.(q).matches;
+      return {touch: mq('(pointer:coarse)'), hover: mq('(hover:hover)'), compact: win.innerWidth < BREAKPOINTS.compact,
+        expanded: win.innerWidth >= BREAKPOINTS.expanded, reducedMotion: mq('(prefers-reduced-motion:reduce)')};
+    },
+    motion: win === globalThis ? sharedMotion : createMotion({window: win}),
+    layers: createLayers(doc),
+    place,
+    overlayInset: px => setOverlayInset(doc, px),
+    context: win === globalThis ? context : createContext({window: win}),
+    i18n,
+    gesture,
+    dispose() {
+      if (ui.disposed) return;
+      ui.disposed = true;
+      for (const name of registered.services.keys()) ui[name]?.dispose?.();
+      for (const d of disposers.splice(0)) d();
+      doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter(s => !adopted.includes(s));
+      reg.packages.delete(doc);
+    },
+  };
+  disposers.push(trackViewport(doc), () => ui.layers.dispose());
+  for (const [name, text] of registered.sheets) applySheet(ui, name, text);
+
+  // x3 sheets first: layered app CSS then ranks above them, and unlayered app CSS always wins.
+  doc.adoptedStyleSheets = [...adopted, ...doc.adoptedStyleSheets.filter(s => !adopted.includes(s))];
+
+  for (const f of options.fonts ?? []) {
+    try { const face = new win.FontFace(f.family, f.src, f.descriptors); doc.fonts.add(face); face.load().catch(() => {}); } catch { /* bad font: skip */ }
+  }
+
+  reg.packages.set(doc, ui);
+  trackPackage(ui);
+  for (const [name, factory] of registered.services) startService(ui, name, factory);
+  if (options.elements !== false) for (const define of registered.definers) define(ui, win);
+  return ui;
+}
+
+/**
+ * @param {Document} doc
+ * @param {{fonts?: {family: string, src: string, descriptors?: object}[], elements?: boolean,
+ *   tooltips?: boolean, norm?: boolean, nonce?: string}} [options]
+ */
+export function install(doc = globalThis.document, options = {}) {
+  const win = doc?.defaultView;
+  if (!win) throw new Error('@3sln/ui install: the document has no window (use @3sln/ui/ssr for inert documents)');
+  let reg = win[KEY];
+  if (!reg) {
+    reg = {version: VERSION, install: build, defineMotion, packages: new WeakMap()};
+    Object.defineProperty(win, KEY, {value: reg, configurable: true});
+  }
+  return reg.install === build ? build(doc, options) : reg.install(doc, options);
+}

@@ -24,7 +24,7 @@ const isNative = el => el.matches?.('button,a[href],input,select,summary,textare
  * ui.layers instance (or set it later with `configure({layers})`), `i18n` supplies the
  * translator handed to label functions and the refresh that repaints them.
  */
-export function createCommands({context = defaultContext, keys = defaultKeys, layers = null, i18n = defaultI18n} = {}) {
+export function createCommands({context = defaultContext, keys = defaultKeys, layers = null, i18n = defaultI18n, doc = null} = {}) {
   const t = new EventTarget();
   const stacks = new Map(); // name -> rec[] (last = live)
   let order = 0, pendState = false, pendReg = false, ver = 0, docs = null, docsVer = -1, host = layers;
@@ -53,7 +53,7 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
   let unlayers = hookLayers(layers);
 
   /** What label/icon/... functions receive: the context, plus `t`, a translator for the document. */
-  const env = () => ({context, t: i18n?.for?.(globalThis.document?.documentElement, 'x3ui.commands') ?? null});
+  const env = () => ({context, t: i18n?.for?.((doc ?? globalThis.document)?.documentElement, 'x3ui.commands') ?? null});
   const live = name => stacks.get(name)?.at(-1);
 
   /** Availability = layer rule + disabled + context `when`. `forKeys` skips `when` (ui.keys ranks it). */

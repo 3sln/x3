@@ -50,11 +50,23 @@ test('registered properties: typed numbers and lengths only, never colours', () 
 });
 
 test('per-app sheets: small diffs over the default', () => {
-  assert.deepEqual(Object.keys(APPS).sort(), ['donki.css', 'plume.css', 'storia.css', 'tomo.css']);
+  assert.deepEqual(Object.keys(APPS).sort(), ['donki.js', 'plume.js', 'storia.js', 'tomo.js']);
   for (const [name, css] of Object.entries(APPS)) {
     assert.ok(css.length < 2048, `${name} is a small adjustment sheet`);
     assert.ok(!css.includes('--x3-bg:'), `${name} does not restate the ground`);
   }
-  assert.match(APPS['plume.css'], /--x3-roundness:\.75/);
-  assert.match(APPS['plume.css'], /\.st-workbench,\.st-inspector\{\n {2}--x3-density:-1;/);
+  assert.match(APPS['plume.js'], /--x3-roundness:\.75/);
+  assert.match(APPS['plume.js'], /\.st-workbench,\.st-inspector\{\n {2}--x3-density:-1;/);
+});
+
+test('per-app sheets ship as JS modules exporting the CSS text, never .css files (D053)', async () => {
+  for (const [name, css] of Object.entries(APPS)) {
+    const mod = await import(`../../src/theme/apps/${name}`);
+    assert.equal(mod.default, css + '\n', name);
+  }
+  const walk = d => readdirSync(d, {withFileTypes: true}).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
+  const src = fileURLToPath(new URL('../../src', import.meta.url));
+  assert.deepEqual(walk(src).filter(f => f.endsWith('.css')), []);
+  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.exports['./theme/apps/*'], './src/theme/apps/*.js');
 });

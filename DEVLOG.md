@@ -226,7 +226,7 @@ concept-phase test repros over as real tests.
   JS strings. **Why:** keeps the 6 KB theme entry JS free of them and lets apps `<link>` them.
   **Alternatives:** JS exports (rejected: bundle weight); deck-only examples (rejected: drift).
 
-- [ ] **P1.4 — `install(document)`, sheets, layer order, SSR.**
+- [x] **P1.4 — `install(document)`, sheets, layer order, SSR.**
   *Brief*: idempotent per Document, one instance per window
   (`Symbol.for('@3sln/ui')`), registers properties/keyframes/elements (D036);
   `ui.css.{norm,base,anim,…}` (D005), `ui.sheet`, every sheet opens with the
@@ -238,6 +238,38 @@ concept-phase test repros over as real tests.
   *Done when*: the 26 concept install checks pass as tests in Chromium and
   Firefox, plus layered app CSS beating x3 and SSR hydration without a
   cascade flip (DS review).
+
+  *Built* (commit: see branch): `core/install.js` (`install`, idempotent per Document; the
+  window registry at `window[Symbol.for('@3sln/ui')]` holds the first copy's `install`, so a
+  second copy delegates), `core/sheets.js` (DOM-free `normCss/baseCss/styleText`, ported from the
+  proto with `densityCss()` in base), `core/registry.js` (seams), `src/ssr/index.js`
+  (`@3sln/ui/ssr`: `head`, `orderStyle`, `styleText`, `prepaint`), D053 (below). The package has
+  `css.{norm,base,anim}` + registered sheets, `sheet`, `motion`, `layers`, `place`,
+  `overlayInset`, `context`, `i18n`, `gesture`, `env()`, `breakpoints`, `dispose()`. Tests:
+  `test/dom/install.test.js` (33, Chromium and Firefox, every test in a fresh iframe: one
+  instance and a second module copy, order pin, sheet shape, norm:false, typed properties,
+  layered app CSS beating x3, ui.sheet realm, motion/layers/viewport wiring, seams, base hooks,
+  SSR hydration with identical computed styles before and after, prepaint) and
+  `test/node/ssr.test.mjs` (DOM-free). Core 16.0 KB of 30; ssr entry 7.7 KB (limit 9; it carries
+  the motion registry and tokens). Card `deck/install.md` + demo `deck/demos/install.js` (an
+  iframe; built, not driven in a browser). The concept's 26 checks were ported by theme, not
+  one for one. WebKit not run.
+  - **Seams for later items**: `registerSheet(name, css)` -> `ui.css[name]` (unlayered, opens with
+    the layer order); `registerElements((ui, win) => ...)` runs per install with that window
+    (P1.8 etc. define from `win.HTMLElement`, skipped by `elements:false`);
+    `registerService(name, (ui, options) => api)` -> `ui[name]` (icons sprite, keys, tooltips,
+    dialog; `api.dispose()` is called by `ui.dispose()`). Registrations made after install reach
+    live packages (detached iframes are skipped). Exported from core index. `ssr.iconSvg` and
+    `ssr.iconPreloads` are for P1.5 to add to `src/ssr`.
+  - **Bug found by the SSR parity test**: registered `@property` initial values do not exist
+    until JS registers them, so a server-rendered page had `--x3-roundness` invalid (every radius
+    0px) and density unset. `tokensCss()` now also declares the registered properties' initial
+    values on `:root` (inherited ones, derived from `PROPERTIES`).
+  - x3 sheets are adopted first in `document.adoptedStyleSheets` (before any existing app sheet).
+  - Role buttons transition `background-color`, so a test must not read it right after a change.
+  - **D053 done**: `bun run bake` writes `src/theme/apps/<app>.js` (default export = CSS text),
+    exports map `./theme/apps/*` -> `.js`, `.css` files deleted, `--check` and a test guard (no
+    `.css` under `src`), theming card updated.
 
 - [ ] **P1.5 — Icons.**
   *Brief*: build pipeline from the pinned Lucide npm package → semantic key
@@ -460,13 +492,45 @@ concept-phase test repros over as real tests.
     `configure`). Not tested: WebKit, real Mac hardware, getLayoutMap on non-US
     layouts (covered by an injected `layout`).
 
-- [ ] **P1.12 — Commands.**
+- [x] **P1.12 — Commands.**
   *Brief*: `ui.commands` registry (stacked per name), `<x3ui-command>` (12
   attributes), `bind`/`bindAll` over `[data-command]`, `x3ui-invoke` and `run`;
   no native invokers, no observers (D020); prefixed composed events (D037).
   *Files*: `packages/ui/src/core/commands*`, card, demo.
   *Done when*: duplicate-name lifecycle tests (review bug 1), state events
   without re-registration (bug 6).
+  *Learnt* (commit: see branch): `core/commands.js` exports `commands` (shared),
+  `createCommands({context, keys, layers, i18n, doc})`, `defineCommand({commands, window, tag})`;
+  `core/builtin.js` registers the `keys` and `commands` services and the element definer through
+  the install seams (called from install.js, so `ui.keys`, `ui.commands` and `<x3ui-command>` exist
+  after `install()`; iframes get their own registries, the main window the shared ones). Card
+  `deck/commands.md`, demo `deck/demos/commands.js`. Tests: 14 Node/Bun
+  (`test/node/commands.test.mjs`) and 28 DOM in Chromium and Firefox (`test/dom/commands.test.js`,
+  including `install(doc)` yielding working ui.keys/ui.commands in an iframe). Core size 24.74 kB of 30.
+  - API: `register(def|def[], {layer})` returns a disposer with `.update(patch)`; `invoke`
+    (one entry point, resolves `{ok, value, result}`), `get/list/has/depth`, `bind/bindAll`,
+    `changed()`, `configure({layers})`, `asSource()`, `dispose()`; events `change`, `registry`,
+    `invoke`, `refused`, `error`. Label/icon/etc. functions receive `{context, t}`.
+  - Review repros ported: components bug 1 (duplicates stack, removing newest or older keeps the
+    survivor, with its own default keys), 2 (`hidden` keeps its meaning; `unlisted` hides from
+    lists), 5 at registry level (churn: `change` coalesced, never `registry`), 6 (checked/value,
+    label and keys edits do not re-register or reorder), 20 (`role=switch` div bound via Enter/Space).
+    Bugs 3/4/7-11 belong to palette/search/nook.
+  - Beyond the concept: binding a control twice replaces (no double invoke); registering the same
+    def object twice is a refcount; element options are read lazily (no observer, `refresh()`);
+    keys are always bound (so a remap works on a command with no default keys); `disabled` can be
+    a function and a string reason.
+  - **Decision (D-pending):** `<x3ui-command>` gets a 13th attribute `disabled` (text is the reason),
+    counting `checked|value` as one. **Why:** the brief asks for disabled with a reason on the element too.
+    **Alternatives:** JS-only disabled.
+  - **Decision (D-pending):** the element has no MutationObserver, not even on its own children;
+    `<option>` children are read lazily and `refresh()` re-reads. **Why:** D020; the proto's scoped
+    observer is what made attributes re-register. **Alternatives:** observe own children.
+  - **Decision (D-pending):** the `scope()`/`takeover` API from the concept is not built here
+    (nook-only need); `register(def, {layer})` covers the modal-layer rule. **Alternatives:** port scope now.
+  - Not done: reason strings ("needs: ...", "unavailable") are English, not yet in the i18n catalogue;
+    function labels given to `ui.keys.bind` are evaluated at bind time (the keymap editor should read
+    `commands.get(name).label`). Not tested: WebKit.
 
 - [x] **P1.13 — i18n chain.**
   *Brief*: `ui.i18n` on `@3sln/bab` (`ChainCatalogue`, `createTranslator`):
