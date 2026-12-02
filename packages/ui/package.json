@@ -30,6 +30,18 @@
     },
     "./icons/material": {"development": "./src/icons/material/index.js", "default": "./src/icons/material/index.js"},
     "./icons/lucide/all": {"development": "./src/icons/lucide/all.js", "default": "./src/icons/lucide/all.js"},
+    "./context": {
+      "development": "./src/spine/context.js",
+      "default": "./src/spine/context.js"
+    },
+    "./keys": {
+      "development": "./src/spine/keys.js",
+      "default": "./src/spine/keys.js"
+    },
+    "./commands": {
+      "development": "./src/spine/commands.js",
+      "default": "./src/spine/commands.js"
+    },
     "./pick": {
       "development": "./src/compositions/pick/index.js",
       "default": "./src/compositions/pick/index.js"

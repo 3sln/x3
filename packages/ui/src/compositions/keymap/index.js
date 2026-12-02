@@ -1,4 +1,4 @@
-// @3sln/ui/keymap: the UI over ui.keys. `install(ui, options)` returns the driver and defines the elements:
+// @3sln/ui/keymap: the UI over the keys driver. `install(ui, {keys})` returns the driver and defines the elements:
 //
 //   keymap               persistence of user remaps, reserved-key policy, hold + sequence hints
 //   <x3ui-key-hints>    one passive overlay for held modifiers and pending sequences
@@ -7,7 +7,8 @@
 // Nothing listens to the document until a <x3ui-key-hints> is connected (or start() is called),
 // so an app that only wants persistence pays for no event handlers.
 import {single, sheet} from '../../internal/driver.js';
-import {editable} from '../../core/keys.js';
+import {DEV} from '#dev';
+import {editable} from '../../spine/keys.js';
 import {storageKey, parseOverrides, stringifyOverrides, webStorage} from './store.js';
 import {createHold} from './hold.js';
 import {HINTS_CSS, makeKeyHints} from './hints.js';
@@ -22,12 +23,14 @@ const QUICK = /^quick\./;               // the nook's quick slots: Alt+digit is 
 const num = (v, d) => (typeof v === 'number' && v >= 0 && !Number.isNaN(v) ? v : d);
 
 /**
- * @param {object} ui  the install() package (needs ui.keys, ui.layers, ui.win)
- * @param {{storage?: {getItem, setItem, removeItem}|null, timers?: object, tabDigits?: boolean}} [options]
+ * @param {object} ui  the install() package (ui.layers, ui.win)
+ * @param {{keys: object, storage?: {getItem, setItem, removeItem}|null, timers?: object, tabDigits?: boolean}} options
+ *   `keys`: the keys driver this keymap persists, edits and hints for (required).
  *   `tabDigits`: does the browser take Alt+digit here (default: Linux and ChromeOS, never Mac)?
  */
-export function createKeymap(ui, {storage, timers, tabDigits} = {}) {
-  const win = ui.win, doc = ui.doc, keys = ui.keys;
+export function createKeymap(ui, {keys, storage, timers, tabDigits} = {}) {
+  if (DEV && !keys?.bind) throw new TypeError('@3sln/ui/keymap: install(ui, {keys}) needs the keys driver');
+  const win = ui.win, doc = ui.doc;
   const t = new win.EventTarget();
   const emit = (type, detail) => t.dispatchEvent(new win.CustomEvent(type, {detail}));
   const tm = timers ?? {setTimeout: (f, ms) => win.setTimeout(f, ms), clearTimeout: id => win.clearTimeout(id)};
@@ -166,6 +169,8 @@ export function createKeymap(ui, {storage, timers, tabDigits} = {}) {
     hold: {get: () => (hold ? {state: hold.state, fam: hold.fam} : {state: 'idle', fam: null})},
   });
   return Object.assign(t, {
+    /** The keys driver this keymap works on. */
+    keys,
     load, remap, reset, validate, candidates, start,
     /** The user's remaps as stored: {id: [combos]}. */
     overrides: () => structuredClone(overrides),
@@ -201,7 +206,7 @@ export function createKeymap(ui, {storage, timers, tabDigits} = {}) {
 
 /**
  * The keymap for `ui`: `createKeymap`'s API plus `css: {hints, editor}`; defines `<x3ui-key-hints>` and
- * `<x3ui-keymap-editor>`, which use it. Options as `createKeymap`.
+ * `<x3ui-keymap-editor>`, which use it. Options as `createKeymap` (`keys`, the keys driver, is required).
  */
 export function install(ui, options = {}) {
   return single('keymap', ui, options, () => Object.assign(createKeymap(ui, options), {css: {hints: sheet(ui, HINTS_CSS), editor: sheet(ui, EDITOR_CSS)}}), win => {

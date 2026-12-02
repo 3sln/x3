@@ -38,7 +38,7 @@ export function open(nook, view, {ui, from}) {
 }
 
 function build(nook, ui) {
-  const doc = ui.doc, root = nook.root, T = s => nook.t(s);
+  const doc = ui.doc, root = nook.root, T = s => nook.t(s), cmds = nook.commands;
   const css = sheet(ui, MENU_CSS);
   if (!root.adoptedStyleSheets.includes(css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, css];
   const pop = doc.createElement('x3ui-popover');
@@ -53,10 +53,10 @@ function build(nook, ui) {
     id: 'nook',
     run(text) {
       const words = fold(text).split(/\s+/).filter(Boolean), rows = [];
-      menuGroups(ui.commands.list(), {only: nook.scopeNames()}).forEach((g, i) => {
+      menuGroups(cmds.list(), {only: nook.scopeNames()}).forEach((g, i) => {
         for (const s of g.items) {
           if (words.every(w => fold([s.label, s.group, s.description, ...s.aliases].join(' ')).includes(w)))
-            rows.push({...commandRow(ui, s), section: {id: `g:${g.label}`, label: g.label, order: -i}});
+            rows.push({...commandRow(cmds, s), section: {id: `g:${g.label}`, label: g.label, order: -i}});
         }
       });
       return rows;
@@ -66,9 +66,9 @@ function build(nook, ui) {
   const pick = picker(ui).create({
     sources: [source], presentation: 'inline', container: $('.pk'),
     label: () => T('Nook'), placeholder: () => T('Find an action'),
-    live: row => { const s = ui.commands.get(row.id); return s ? commandRow(ui, s) : {disabled: true, why: ''}; },
+    live: row => { const s = cmds.get(row.id); return s ? commandRow(cmds, s) : {disabled: true, why: ''}; },
     onAccept: async row => {
-      const r = await runCommand(ui, row.id, {source: 'nook', defer: n => { after = n; }});
+      const r = await runCommand(ui, cmds, row.id, {source: 'nook', defer: n => { after = n; }});
       if (r === 'close') close();
       return r === 'close' ? 'stay' : r;
     },
@@ -131,7 +131,7 @@ function build(nook, ui) {
     anchor?.setAttribute('aria-expanded', 'false');
     const name = after;
     after = null;
-    if (name) setTimeout(() => ui.commands.invoke(name, undefined, {source: 'nook'}), 0); // once focus is back
+    if (name) setTimeout(() => cmds.invoke(name, undefined, {source: 'nook'}), 0); // once focus is back
   });
 
   return {
@@ -146,10 +146,12 @@ function build(nook, ui) {
       pop.setAttribute('placement', right !== from.matches(':dir(rtl)') ? 'top-end' : 'top-start');
       qr.toggleAttribute('data-rev', right && ui.env().touch); // mirrors the strip: slot 1 nearest the thumb
       paint();
-      const on = (type, fn) => { ui.commands.addEventListener(type, fn); offs.push(() => ui.commands.removeEventListener(type, fn)); };
+      const on = (type, fn) => { cmds.addEventListener(type, fn); offs.push(() => cmds.removeEventListener(type, fn)); };
       on('change', paint);
       on('registry', paint);
-      offs.push(pick.track(ui.commands), ui.context.freeze());
+      offs.push(pick.track(cmds));
+      const thaw = cmds.context?.freeze();
+      if (thaw) offs.push(thaw);
       pop.show(from);
       from.setAttribute('aria-expanded', 'true');
       pick.input.value = '';

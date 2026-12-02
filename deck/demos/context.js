@@ -1,4 +1,5 @@
 import {adopt} from './adopt.js';
+import {spine} from './spine.js';
 import {explain} from './explain.js';
 
 // A vocabulary study screen where Space means three things: show the answer (while it is hidden),
@@ -8,7 +9,7 @@ const WORDS = [['la manzana', 'the apple'], ['el pan', 'the bread'], ['la leche'
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
-    const {keys, context} = ui;
+    const {keys, context} = spine(ui);
     const {steps, narrate} = explain(container);
     const space = `<kbd>${keys.format('Space')}</kbd>`;
     container.append(steps(

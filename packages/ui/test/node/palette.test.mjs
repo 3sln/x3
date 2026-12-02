@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createCommands} from '../../src/core/commands.js';
-import {createContext} from '../../src/core/context.js';
+import {createCommands} from '../../src/spine/commands.js';
+import {createContext} from '../../src/spine/context.js';
 import {commandsSource} from '../../src/compositions/palette/index.js';
 
 // The commands source needs no DOM: a registry, a context and a stand-in translator.
@@ -21,8 +21,8 @@ test('unavailable and unlisted commands are hidden by default, shown dimmed with
     {name: 'b', label: 'Off', disabled: 'no way', run() {}},
     {name: 'c', label: 'Hidden', listed: false, run() {}},
   ]);
-  assert.deepEqual(titles(commandsSource(ui).run('')), ['Alpha']);
-  const shown = commandsSource(ui, {showUnavailable: true}).run('');
+  assert.deepEqual(titles(commandsSource(ui, ui.commands).run('')), ['Alpha']);
+  const shown = commandsSource(ui, ui.commands, {showUnavailable: true}).run('');
   assert.deepEqual(titles(shown), ['Alpha', 'Off']);
   assert.equal(shown[1].disabled, true);
   assert.equal(shown[1].why, 'no way');
@@ -35,7 +35,7 @@ test('groups become sections and groups live because of the context come first, 
     {name: 'a', label: 'Plain', group: 'Aaa', run() {}},
     {name: 'b', label: 'Special', group: 'Zzz', when: 'mode', run() {}},
   ]);
-  const src = commandsSource(ui);
+  const src = commandsSource(ui, ui.commands);
   assert.deepEqual(titles(src.run('')), ['Plain']); // not live yet
   context.set('mode', true);
   const rows = src.run('');
@@ -53,7 +53,7 @@ test('filtering matches label, group, description and aliases, accent-blind; lab
     {name: 'b', label: 'Reveal', group: 'Misc', aliases: ['open folder'], run() {}},
     {name: 'c', label: 'Café', group: 'Misc', run() {}},
   ]);
-  const src = commandsSource(ui);
+  const src = commandsSource(ui, ui.commands);
   assert.deepEqual(titles(src.run('open')), ['Open file', 'Reveal']);
   assert.deepEqual(titles(src.run('> open')), ['Open file', 'Reveal']);
   assert.deepEqual(titles(src.run('cafe')), ['Café']);
@@ -70,10 +70,10 @@ test('row state: toggles carry on/off, choices their current label, ranges their
     {name: 'c', label: 'Pick', kind: 'choice', options: [{value: 1, label: 'One'}, {value: 2, label: 'Two'}], value: () => 2, run() {}},
     {name: 'r', label: 'Vol', kind: 'range', value: () => 40, format: v => `${v}%`, run() {}},
   ]);
-  const by = Object.fromEntries(commandsSource(ui).run('').map(r => [r.title, r]));
+  const by = Object.fromEntries(commandsSource(ui, ui.commands).run('').map(r => [r.title, r]));
   assert.equal(by.Tog.state, 'on');
   assert.equal(by.Pick.value, 'Two');
   assert.equal(by.Vol.value, '40%');
   on = false;
-  assert.equal(commandsSource(ui).run('').find(r => r.title === 'Tog').state, 'off');
+  assert.equal(commandsSource(ui, ui.commands).run('').find(r => r.title === 'Tog').state, 'off');
 });

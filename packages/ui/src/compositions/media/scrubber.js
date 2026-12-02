@@ -34,17 +34,20 @@ export function makeScrubber(win) {
   return class X3MediaScrubber extends win.HTMLElement {
     #internals = this.attachInternals?.();
     #ui = null;
+    #cmds = null;
     #track; #fill; #knob; #tip; #off = []; #preview = null; #drag = null;
     get command() { return this.getAttribute('command') || 'player.seek'; }
-    #state() { return this.#ui?.commands.get(this.command); }
+    #state() { return this.#cmds?.get(this.command); }
     /** The slider's current value (the command's, not a drag preview). */
     get value() { return this.#state()?.value; }
     connectedCallback() {
       const ui = this.#ui = uiOf(this);
+      const driver = driverOf('media', this);
+      this.#cmds = driver?.registry ?? null;
       if (!ui) return;
       if (!this.#track) {
         const root = this.attachShadow({mode: 'open'});
-        root.adoptedStyleSheets = [ui.css.norm, ui.css.base, driverOf('media', this)?.css.scrubber].filter(Boolean);
+        root.adoptedStyleSheets = [ui.css.norm, ui.css.base, driver?.css.scrubber].filter(Boolean);
         const mk = (cls, tag = 'span') => Object.assign(win.document.createElement(tag), {className: cls, part: cls});
         const rail = mk('rail'), fill = this.#fill = mk('fill'), knob = this.#knob = mk('knob'), tip = this.#tip = mk('tip');
         const track = this.#track = mk('track', 'div');
@@ -63,9 +66,10 @@ export function makeScrubber(win) {
         onCancel: () => { this.#clear(); this.#paint(); },
       });
       const paint = () => this.#paint();
-      ui.commands.addEventListener('change', paint);
+      const cmds = this.#cmds;
+      cmds?.addEventListener('change', paint);
       const unwatch = ui.i18n.watch(this, paint);
-      this.#off = [() => ui.commands.removeEventListener('change', paint), unwatch];
+      this.#off = [() => cmds?.removeEventListener('change', paint), unwatch];
       this.#paint();
     }
     disconnectedCallback() {
@@ -84,7 +88,7 @@ export function makeScrubber(win) {
     #commit(v) {
       const s = this.#state();
       if (v == null || !s?.enabled) return;
-      this.#ui.commands.invoke(s.name, v, {source: 'scrubber', invoker: this});
+      this.#cmds.invoke(s.name, v, {source: 'scrubber', invoker: this});
       this.dispatchEvent(new win.CustomEvent('x3ui-scrub', {bubbles: true, composed: true, detail: {value: v, previous: s.value}}));
     }
     #key(e) {

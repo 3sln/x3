@@ -1,5 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
+import {spine} from './spine.js';
 import * as appSearch from '@3sln/ui/search';
 
 // An audiobook app's header search. Two parts of the app provide results: the library (documents the
@@ -14,7 +15,7 @@ const STORE = ['Coffee and Cardamom', 'The Tide Clock', 'Garden of Small Things'
 
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), search = appSearch.install(ui);
+    const ui = adopt(container), {commands} = spine(ui), search = appSearch.install(ui, {commands});
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Type <code>cafe</code>. Your library answers at once (accents don’t matter); the store’s results arrive a moment later in their own section, and nothing already shown moves.',
@@ -51,10 +52,10 @@ export default driver => {
           return STORE.filter(t => has(t, text)).map(t => ({id: t, title: t, subtitle: 'In the store'}));
         },
         open: doc => say(`“${doc.title}” is in the store: the app would open its store page.`)}),
-      ui.commands.register({name: 'books.offline', label: 'Work offline', kind: 'toggle', group: 'Library', icon: 'offline', value: () => offline,
+      commands.register({name: 'books.offline', label: 'Work offline', kind: 'toggle', group: 'Library', icon: 'offline', value: () => offline,
         run: on => { offline = on; say(on ? 'Offline: the store can’t answer now, and the search shows that instead of “No results”.' : 'Back online: the store answers again.'); }}),
     ];
-    const unbind = ui.commands.bindAll(app);
+    const unbind = commands.bindAll(app);
 
     signal.addEventListener('abort', () => { offs.forEach(f => f()); unbind(); container.replaceChildren(); });
   });

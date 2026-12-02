@@ -1,4 +1,4 @@
-// mediaCommands(ui, transport, options) -> dispose
+// mediaCommands(ui, transport, {commands, ...options}) -> dispose
 //
 // Registers the player verbs as commands so every surface (buttons through bind(), the palette,
 // the nook strip, the keyboard) shares one state, one availability rule and one set of keys.
@@ -6,12 +6,14 @@
 //
 // Verbs: toggle, back, forward, seek (range), rate (choice), plus sleep, next and prev when the
 // transport supports them. Options:
+//   commands                    the commands driver to register with (required)
 //   prefix  'player'            command names are `${prefix}.toggle`, ...
 //   when    context tags / fn   e.g. 'player.visible': every verb needs it (a verb is also disabled until loaded)
 //   skip    [10, 30]            seconds for back and forward
 //   rates   [0.8, 1, 1.25, 1.5, 2]
 //   quick   {toggle: 99, seek: 85}   nook-strip priorities by verb (the rest stay out of the strip)
 //   keys    false | {toggle: [...]}  disable default keys, or override per verb
+import {DEV} from '#dev';
 import {loaded} from './transport.js';
 
 export const KEYS = {
@@ -23,7 +25,7 @@ export const SLEEP = ['off', '15', '30', 'chapter'];
 /** `text(tr => tr('Play'))` in the media scope, re-read on every paint so locale changes show. */
 export const mediaText = ui => f => ui.i18n.text(ui.doc.documentElement, f, 'x3ui.media');
 
-export function mediaCommands(ui, tr, {prefix = 'player', when, skip = [10, 30], rates = [0.8, 1, 1.25, 1.5, 2], quick, keys = {}} = {}) {
+export function mediaCommands(ui, tr, {commands, prefix = 'player', when, skip = [10, 30], rates = [0.8, 1, 1.25, 1.5, 2], quick, keys = {}} = {}) {
   const T = mediaText(ui), st = () => tr.state(), root = ui.doc.documentElement;
   const back = n => T(t => t('Back {#} seconds', {count: n}).singular('Back {#} second'));
   const fwd = n => T(t => t('Forward {#} seconds', {count: n}).singular('Forward {#} second'));
@@ -53,12 +55,13 @@ export function mediaCommands(ui, tr, {prefix = 'player', when, skip = [10, 30],
   if (tr.next) defs.push({verb: 'next', priority: 40, label: () => T(t => t('Next chapter')), icon: 'skip-forward', run: () => tr.next()});
   if (tr.prev) defs.push({verb: 'prev', priority: 39, label: () => T(t => t('Previous chapter')), icon: 'skip-back', run: () => tr.prev()});
 
-  const offs = ui.commands.register(defs.map(({verb, ...d}) => ({
+  if (DEV && !commands?.register) throw new TypeError('mediaCommands: pass {commands}, the commands driver');
+  const offs = commands.register(defs.map(({verb, ...d}) => ({
     ...common, ...d, name: `${prefix}.${verb}`,
     keys: keys === false ? [] : keys[verb] ?? KEYS[verb] ?? [],
     quick: quick?.[verb] ?? false,
   })));
-  const onChange = () => ui.commands.changed();
+  const onChange = () => commands.changed();
   tr.addEventListener('change', onChange);
   return () => { offs(); tr.removeEventListener('change', onChange); };
 }

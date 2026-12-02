@@ -26,3 +26,11 @@ test('dynamic and bare-specifier imports fail', () => {
   assert.equal(lintImports(tree("await import('@3sln/ui/pick');")).length, 1);
   assert.equal(lintImports(tree("export * from '@3sln/ui/nook';")).length, 1);
 });
+
+test('core -> spine fails, spine -> composition fails', () => {
+  const root = tree("import '../spine/keys.js';");
+  mkdirSync(join(root, 'spine'));
+  writeFileSync(join(root, 'spine/keys.js'), "import '../compositions/pick/index.js';");
+  assert.equal(lintImports(root).length, 2);
+  assert.equal(lintImports(tree("import {install} from '@3sln/ui/commands';")).length, 1);
+});

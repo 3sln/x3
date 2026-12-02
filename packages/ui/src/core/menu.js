@@ -6,7 +6,7 @@
 // `activeElement`, so it works inside shadow roots. `fillMenu` builds the children from a
 // plain item list; contextMenu() wires right-click, long-press and the context-menu key.
 import {i18n} from './i18n.js';
-import {keys} from './keys.js';
+import {showKeys} from './keys-display.js';
 import {claim} from './gesture.js';
 import {uiOf} from './popover.js';
 
@@ -61,7 +61,7 @@ export function fillMenu(menu, items) {
     b.append(label);
     if (it.keys) {
       const k = doc.createElement('kbd');
-      k.textContent = keys.format(it.keys);
+      k.textContent = showKeys(it.keys, menu);
       b.append(k);
       b.setAttribute('aria-keyshortcuts', it.keys);
     }

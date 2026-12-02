@@ -1,5 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
+import {spine} from './spine.js';
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import * as km from '@3sln/ui/keymap';
@@ -9,8 +10,8 @@ import * as km from '@3sln/ui/keymap';
 // CSS hides the tab bar while the nook floats. The reader is a modal with a nook scope.
 export default driver => {
   driver.panel('Reading app', (container, signal) => {
-    const ui = adopt(container);
-    const n = nook.install(ui, {toast: toast.install(ui), keymap: km.install(ui)});
+    const ui = adopt(container), {commands, keys} = spine(ui);
+    const n = nook.install(ui, {commands, toast: toast.install(ui), keymap: km.install(ui, {keys})});
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Type in the search field, then press <b>Use the nook</b>: it takes the place of More in the tab bar, and the field keeps its text.',
@@ -55,14 +56,14 @@ export default driver => {
       li.lastChild.addEventListener('click', () => read(title), {signal});
       return li;
     }));
-    const offs = [ui.commands.register([
+    const offs = [commands.register([
       {name: 'shelf.continue', label: () => `Continue “${last}”`, icon: 'book', group: 'Reading', quick: 90, run: () => read(last)},
       {name: 'shelf.dark', kind: 'toggle', label: 'Dark shelf', icon: 'dark', group: 'Reading', quick: 50, value: () => dark,
         run: v => { dark = v; $('.rd').classList.toggle('dark', v); }},
       {name: 'shelf.sync', label: 'Sync library', icon: 'refresh', group: 'Reading', quick: 40, disabled: () => 'You are offline', run() {}},
       {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', quick: 20, current: () => true, run() {}},
       {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', quick: 10, run: () => $('input').focus()},
-    ]), ui.commands.bindAll(app)];
+    ]), commands.bindAll(app)];
     offs.push(n.scope('reader', [
       {name: 'reader.size', kind: 'choice', label: 'Text size', icon: 'heading', quick: 2,
         options: [{value: 'M', label: 'Medium'}, {value: 'L', label: 'Large'}], value: () => size,

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createCommands} from '../../src/core/commands.js';
-import {createContext} from '../../src/core/context.js';
+import {createCommands} from '../../src/spine/commands.js';
+import {createContext} from '../../src/spine/context.js';
 import {createI18n} from '../../src/core/i18n.js';
 import {mediaCommands} from '../../src/compositions/media/commands.js';
 import {mediaSession} from '../../src/compositions/media/session.js';
@@ -52,7 +52,7 @@ function fakeSession() {
 
 test('mediaCommands: verbs, default keys, labels and state follow the transport', async () => {
   const {ui, bound} = makeUi(), tr = fakeTransport();
-  const off = mediaCommands(ui, tr);
+  const off = mediaCommands(ui, tr, {commands: ui.commands});
   assert.deepEqual(bound.get('player.toggle').keys, ['Space', 'K', 'MediaPlayPause']);
   assert.deepEqual(bound.get('player.back').keys, ['J', 'ArrowLeft']);
   assert.deepEqual(bound.get('player.forward').keys, ['L', 'ArrowRight']);
@@ -85,7 +85,7 @@ test('mediaCommands: verbs, default keys, labels and state follow the transport'
 
 test('mediaCommands: unavailable until loaded, optional verbs only when supported, keys can be off, quick order', async () => {
   const {ui, bound} = makeUi(), tr = fakeTransport({title: null, duration: 0, sleep: false});
-  mediaCommands(ui, tr, {keys: false, quick: {toggle: 99, seek: 85}});
+  mediaCommands(ui, tr, {commands: ui.commands, keys: false, quick: {toggle: 99, seek: 85}});
   assert.equal(ui.commands.get('player.toggle').enabled, false);
   assert.equal(ui.commands.has('player.sleep'), false, 'no setSleep: no sleep verb');
   assert.equal(ui.commands.has('player.next'), true);
@@ -103,7 +103,7 @@ test('mediaCommands: unavailable until loaded, optional verbs only when supporte
 test('mediaCommands: a context tag gates every verb (player.visible)', async () => {
   const {ui} = makeUi(), tr = fakeTransport();
   ui.context.define('player.visible', {label: 'The player is on screen'});
-  mediaCommands(ui, tr, {when: 'player.visible'});
+  mediaCommands(ui, tr, {commands: ui.commands, when: 'player.visible'});
   assert.equal(ui.commands.get('player.toggle').enabled, false);
   ui.context.set('player.visible', true);
   assert.equal(ui.commands.get('player.toggle').enabled, true);

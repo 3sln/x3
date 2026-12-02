@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {parseOverrides, stringifyOverrides, storageKey} from '../../src/compositions/keymap/store.js';
 import {createKeymap} from '../../src/compositions/keymap/index.js';
-import {createKeys} from '../../src/core/keys.js';
+import {createKeys} from '../../src/spine/keys.js';
 
 const memory = (init = {}) => {
   const data = {...init};
@@ -12,7 +12,7 @@ const memory = (init = {}) => {
 const make = (storage, {mac = false, tabDigits = !mac, app} = {}) => {
   const keys = createKeys({platform: mac, window: {}});
   const ui = {win: globalThis, doc: {}, keys, layers: {blocking: false}, app};
-  return {ui, keys, km: createKeymap(ui, {storage, tabDigits})};
+  return {ui, keys, km: createKeymap(ui, {keys, storage, tabDigits})};
 };
 const bind = (keys, id, ks, extra = {}) => keys.bind({id, keys: ks, run() {}, label: id, ...extra});
 

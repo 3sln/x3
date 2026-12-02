@@ -51,9 +51,9 @@ export function shared(ui) {
  * modal (they run under it, and while it is the top modal the nook mounts inside it showing only this
  * scope); `{takeover: true}` makes the scope's quick items the whole strip while it lives.
  */
-export function scope(ui, name, defs, {layer = null, takeover = false} = {}) {
+export function scope(ui, commands, name, defs, {layer = null, takeover = false} = {}) {
   const S = shared(ui), list = [].concat(defs);
-  const off = ui.commands.register(list, layer ? {layer} : {});
+  const off = commands.register(list, layer ? {layer} : {});
   const rec = {name, names: new Set(list.map(d => d.name)), layer, takeover};
   S.scopes.push(rec);
   S.ping();
@@ -174,7 +174,7 @@ function build(win, ui, D) {
     /** The quick slots, in strip order: stable, unavailable ones dimmed in place (see model.js). */
     quick() {
       const take = S.scopes.findLast(s => s.takeover && !s.layer);
-      return quickSlots(ui.commands.list(), {
+      return quickSlots(this.commands.list(), {
         cap: capFor({touch: ui.env().touch, width: win.innerWidth}),
         only: this.#scoped?.names ?? take?.names ?? this.scopeNames(),
       });
@@ -186,7 +186,7 @@ function build(win, ui, D) {
     scopeNames() {
       if (this.#scoped) return this.#scoped.names;
       const away = new Set(S.scopes.flatMap(s => (s.layer ? [...s.names] : [])));
-      return away.size ? new Set(ui.commands.list().map(s => s.name).filter(n => !away.has(n))) : null;
+      return away.size ? new Set(this.commands.list().map(s => s.name).filter(n => !away.has(n))) : null;
     }
 
     /**
@@ -203,11 +203,13 @@ function build(win, ui, D) {
       let value;
       if (s.kind === 'choice' && s.options.length === 2) value = s.options.find(o => String(o.value) !== String(s.value))?.value;
       else if (s.kind === 'choice' || s.kind === 'range') return {ok: false, expand: s};
-      return ui.commands.invoke(s.name, value, {source});
+      return this.commands.invoke(s.name, value, {source});
     }
 
-    /** The drivers nook was installed with: `{toast, keymap, palette, search}` (each may be missing). */
+    /** The drivers nook was installed with: `{commands, toast, keymap, palette, search}` (all but commands may be missing). */
     get drivers() { return D?.drivers ?? {}; }
+    /** The commands driver nook shows and runs. */
+    get commands() { return D?.drivers.commands ?? null; }
     /** A short message beside the nook, through the `toast` driver (nothing without one). */
     say(message, options) { return this.drivers.toast?.show(message, options); }
 
@@ -275,7 +277,7 @@ function build(win, ui, D) {
     /** Forget this app's nook preferences. */
     reset() { resetPrefs(store(), this.app); this.#load(); }
     /** See `scope()` in @3sln/ui/nook. */
-    scope(name, defs, opts) { return scope(ui, name, defs, opts); }
+    scope(name, defs, opts) { return scope(ui, this.commands, name, defs, opts); }
 
     /* ---- lifecycle ---- */
     connectedCallback() {
@@ -288,7 +290,7 @@ function build(win, ui, D) {
       adopt(this.#root);
       this.#prefs = null;
       const T = s => this.t(s), off = () => (!this.#prefs?.enabled ? T('Nook is off') : this.#susp ? T('Not while a dialog is open') : false);
-      this.#offs.push(ui.commands.register([
+      this.#offs.push(this.commands.register([
         {name: 'nook.enabled', kind: 'toggle', label: () => T('Nook'), description: () => T('Show the nook instead of the full toolbar'),
           icon: 'nook', group: () => T('Nook'), inLayer: true, value: () => !!this.#prefs?.enabled, run: v => this.setPref({enabled: v})},
         {name: 'nook.menu', label: () => T('Everything here'), icon: 'nook', group: () => T('Nook'), listed: false, inLayer: true, disabled: off, run: () => this.open('menu')},
@@ -337,7 +339,7 @@ function build(win, ui, D) {
       const k = this.#key;
       this.#sync();
       if (k && k === this.#key) this.#emit(); // a preference that moves nothing (sensitivity, a switch) still tells the layers
-      ui.commands.changed();
+      this.commands.changed();
     }
 
     #dock() { return this.docks.findLast(d => d.offered); }
@@ -393,7 +395,7 @@ function build(win, ui, D) {
         A.provide('status', {id: 'nook', priority: 10, element: el, when: () => live() && ui.env().compact, placement: pl, offset: 12}),
       ];
       this.#provide = () => offs.forEach(f => f());
-      ui.commands.changed();
+      this.commands.changed();
       this.#emit();
     };
     #emit() { this.dispatchEvent(new win.CustomEvent('x3ui-nook-change', {bubbles: true, composed: true, detail: {mode: this.mode, suspended: this.#susp, prefs: this.prefs}})); }

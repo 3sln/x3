@@ -3,6 +3,7 @@ import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import touch from '@3sln/ui/nook/touch';
 import {explain} from './explain.js';
+import {spine} from './spine.js';
 
 // An audiobook app on a phone (an iframe, so the nook's overlay and strip stay inside the phone): a book
 // list, a mini player with a real seek bar, and a tab bar whose last cell is the nook dock. The seek bar
@@ -69,7 +70,7 @@ export default driver => {
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = install(doc), toaster = toast.install(ui), n = nook.install(ui, {toast: toaster});
+    const ui = install(doc), {commands} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, toast: toaster});
     const $ = s => doc.querySelector(s);
     let pos = 1520, playing = false, speed = 1, dark = false, hits = 0;
     const clock = v => `${Math.floor(v / 3600)}:${String(Math.floor(v / 60) % 60).padStart(2, '0')}:${String(Math.floor(v % 60)).padStart(2, '0')}`;
@@ -81,7 +82,7 @@ export default driver => {
       seekBar.setAttribute('aria-valuenow', String(Math.round(pos)));
       seekBar.setAttribute('aria-valuetext', clock(pos));
       $('#time').textContent = `${clock(pos)} / ${clock(LEN)}`;
-      ui.commands.changed();
+      commands.changed();
     };
     const setPos = v => { pos = Math.max(0, Math.min(LEN, v)); paint(); };
 
@@ -90,7 +91,7 @@ export default driver => {
     const offs = [ui.gesture.drag(seekBar, {axis: 'x', threshold: 4,
       onMove: e => at(e), onTap: e => at(e), onEnd: () => { seekBar.dataset.touches = String(++hits); }})];
     seekBar.addEventListener('keydown', e => { const d = {ArrowRight: 15, ArrowLeft: -15}[e.key]; if (d) { e.preventDefault(); setPos(pos + d); } }, {signal});
-    offs.push(ui.commands.register([
+    offs.push(commands.register([
       {name: 'player.toggle', label: () => (playing ? 'Pause' : 'Play'), icon: () => (playing ? 'pause' : 'play'), group: 'Now playing', quick: 99,
         run: () => { playing = !playing; }},
       {name: 'player.back', label: 'Back 15 seconds', icon: 'replay', group: 'Now playing', quick: 90, run: () => setPos(pos - 15)},
@@ -104,7 +105,7 @@ export default driver => {
     ]));
     // what just happened, in words (the commands themselves just change the app)
     const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
-    on(ui.commands, 'invoke', ({detail: d}) => d.source === 'strip' && say(`${ui.commands.get(d.name).label} ran from the quick strip. ${d.name === 'player.back'
+    on(commands, 'invoke', ({detail: d}) => d.source === 'strip' && say(`${commands.get(d.name).label} ran from the quick strip. ${d.name === 'player.back'
       ? 'The seek bar never moved: a swipe that starts on the nook belongs to the nook until you lift your finger.' : 'Actions close the strip; switches keep it open.'}`));
     on(n.frame, 'x3ui-nook-open', ({detail: {view}}) => view === 'menu' ? say('The menu: everything the app can do, grouped. A tap and a swipe up both open it.')
       : view === 'options' && say('Nook options: your own settings for the nook (side, sensitivity, vibration). Apps can\'t add to it.'));

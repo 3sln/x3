@@ -1,9 +1,11 @@
-// ui.context: named, labelled UI flags that `when` clauses on keys and commands read.
+// @3sln/ui/context: named, labelled UI flags that `when` clauses on keys and commands read.
+// `install(ui)` returns the context driver for that document (one per ui).
 // Three sources and no global observers: focus (one capture focusin/focusout pair per
 // document and per shadow root focus has entered, decided from composedPath), visibility (one
 // IntersectionObserver per tracked element) and manual flags. Nothing touches the
 // DOM until the first track().
-import {delegate} from './delegate.js';
+import {delegate} from '../core/delegate.js';
+import {single} from '../internal/driver.js';
 
 /** Weight of a term by what it tests (D027). A negation weighs like its term; a function weighs 1. */
 export const WEIGHT = Object.freeze({focus: 4, manual: 2, visible: 1, fn: 1});
@@ -23,7 +25,7 @@ export function createContext({window: win = globalThis} = {}) {
   const manual = new Map();   // id -> boolean
   const tracked = new Map();  // name -> Set<record>
   const subs = new Set();
-  let focused = new Set(), freezes = 0, pending = false, version = 0, seq = 0, wired = false;
+  let focused = new Set(), freezes = 0, pending = false, version = 0, seq = 0, wired = false, unwire = null;
 
   const changed = () => {
     version++;
@@ -64,7 +66,7 @@ export function createContext({window: win = globalThis} = {}) {
     if (wired || !win.document) return;
     wired = true;
     // delegated into shadow roots too: a focus move inside one root never reaches the document
-    delegate(win.document, {
+    unwire = delegate(win.document, {
       focusin: e => refocus(e.composedPath()),
       // focus leaving the page, or its node being removed, reports no relatedTarget: re-read once it settles
       focusout: e => { if (!e.relatedTarget) win.setTimeout(() => refocus(deepPath())); },
@@ -106,7 +108,7 @@ export function createContext({window: win = globalThis} = {}) {
       return terms(when).reduce((s, x) => s + WEIGHT[kindOf(parse(x).id)], 0);
     },
 
-    /** Comparator, most specific first: `bindings.sort((a, b) => ui.context.compare(a.when, b.when))`. */
+    /** Comparator, most specific first: `bindings.sort((a, b) => ctx.compare(a.when, b.when))`. */
     compare(a, b) { return t.specificity(b) - t.specificity(a); },
 
     terms,
@@ -132,7 +134,7 @@ export function createContext({window: win = globalThis} = {}) {
     /**
      * Track an element under a name: defines `<name>.focused` and/or `<name>.visible`.
      * Several elements may share a name (focused if any holds focus, visible if any is).
-     * Returns a disposer. dodo: `$attach: el => (el._off = ui.context.track(el, 'table'))`.
+     * Returns a disposer. dodo: `$attach: el => (el._off = ctx.track(el, 'table'))`.
      */
     track(el, name, {focus = true, visible = false, threshold = 0.25, labels = {}} = {}) {
       const r = {el, focus, on: false, visibleNow: false, at: 0, io: null};
@@ -195,6 +197,13 @@ export function createContext({window: win = globalThis} = {}) {
     /** Called once per microtask burst after any flag changes; returns an unsubscribe. */
     subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
 
+    /** Stop listening: focus delegation, visibility observers, subscribers. */
+    dispose() {
+      unwire?.(); unwire = null; wired = false;
+      for (const set of tracked.values()) for (const r of set) r.io?.disconnect();
+      tracked.clear(); subs.clear(); focused = new Set();
+    },
+
   });
   // getters must be defined, not assigned (Object.assign would freeze their values)
   Object.defineProperties(t, {
@@ -205,5 +214,5 @@ export function createContext({window: win = globalThis} = {}) {
   return t;
 }
 
-/** The one context per window. */
-export const context = createContext();
+/** The context driver for `ui`: `createContext`'s API for its window. Takes no options. */
+export const install = (ui, options = {}) => single('context', ui, options, () => createContext({window: ui.win}));

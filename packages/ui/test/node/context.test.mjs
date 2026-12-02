@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createContext, terms, WEIGHT} from '../../src/core/context.js';
+import {createContext, terms, WEIGHT} from '../../src/spine/context.js';
 
 // No DOM: manual flags, evaluation, weights and labels are pure.
 const fresh = () => createContext({window: {}});

@@ -7,7 +7,7 @@ import {fillMenu} from '../../core/menu.js';
 export function open(nook, view, {ui, at, from}) {
   const T = s => nook.t(s), mq = q => !!ui.win.matchMedia?.(q).matches;
   const touchOnly = mq('(any-pointer:coarse)') && !mq('(any-pointer:fine)');
-  const km = nook.drivers.keymap, keys = km && !touchOnly && ui.keys.list().length > 0;
+  const km = nook.drivers.keymap, keys = km && !touchOnly && km.keys.list().length > 0;
   if (view === 'keys') return keys ? dialog(ui, T('Keyboard shortcuts'), p => {
     // quick.N rows only for the slots that hold an item now (an empty slot's Alt+N does nothing)
     const ed = ui.doc.createElement('x3ui-keymap-editor'), n = /^quick\.(\d)$/;

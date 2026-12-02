@@ -70,6 +70,7 @@ mark{text-decoration:underline}
  *   container?                                 where the host mounts (default: document.body)
  *   recents?: {key, max?: 8, store?: {get(), set(list)}}   recorded when a pick closes the surface
  *   limit: 50, settle: 250, announce: 350, onClose?, onEscape?
+ *   context?                                   a context driver to freeze while the dialog is open
  * }
  * step: {title, sources: source[], onPick(row) -> result}    a nested question in the same field
  */
@@ -426,7 +427,7 @@ export function createPick(ui, options, sheet, live) {
         // context the palette was opened for would vanish with the focus.
         ui.layers.push(dlg, {modal: true, surface: true});
         release?.(); // a close event still in flight must not leak its hold
-        release = ui.context.freeze();
+        release = o.context?.freeze() ?? null;
         ui.dialog(dlg).show({presentation: o.presentation === 'auto' ? 'auto' : o.presentation});
       }
       input.focus();

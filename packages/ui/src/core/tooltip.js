@@ -2,11 +2,11 @@
 //
 // A target is an element with `data-tip`, or an icon-only button/link/role=button that has an
 // `aria-label`. The tooltip shows that label plus `aria-keyshortcuts` rendered for the platform
-// (`keys.formatAria`). It opens on mouse or pen hover (after 550 ms; at once while "warm") and on
+// (`showAria`). It opens on mouse or pen hover (after 550 ms; at once while "warm") and on
 // keyboard focus (`:focus-visible`, 250 ms), never on touch. It is hoverable (WCAG 1.4.13),
 // dismissed by Escape, scroll and press, and is a `popover=hint` so it never closes an open menu.
 import {place} from './place.js';
-import {keys} from './keys.js';
+import {showAria} from './keys-display.js';
 import {gesture} from './gesture.js';
 import {delegate} from './delegate.js';
 
@@ -73,7 +73,7 @@ export function startTooltips(ui) {
       if (!el.isConnected || !labelOf(el)) return;
       current = el;
       const ks = el.getAttribute('aria-keyshortcuts');
-      get().showFor(el, labelOf(el), ks ? keys.formatAria(ks) : '');
+      get().showFor(el, labelOf(el), ks ? showAria(ks, el) : '');
     }, performance.now() < warmUntil ? 0 : delay);
   };
   const hide = () => {

@@ -1,4 +1,5 @@
 import {adopt} from './adopt.js';
+import {spine} from './spine.js';
 import {explain} from './explain.js';
 
 // A note editor. Bold, Italic and Undo are registered once as commands; the toolbar buttons and the
@@ -7,7 +8,7 @@ import {explain} from './explain.js';
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
-    const {commands, context, keys} = ui;
+    const {commands, context, keys} = spine(ui);
     const {steps, narrate} = explain(container);
     const k = combo => `<kbd>${keys.format(combo)}</kbd>`;
     container.append(steps(

@@ -1,7 +1,7 @@
 // Nook's keyboard layer. Loaded lazily by the frame when there is a fine pointer (or no coarse one),
 // and attached with `nook.use(attach)`. It adds no second key dispatcher and no second hold controller:
 //
-//   - default keys for every nook surface, as `ui.commands` registrations of its own (stacked over the
+//   - default keys for every nook surface, as commands registrations of its own (stacked over the
 //     frame's key-less `nook.menu` / `nook.options`), so the keymap editor lists and remaps them:
 //     Alt+M menu, Alt+, options, Mod+K find (below search and the palette, which own it when loaded),
 //     Alt+G guide, ? shortcuts, and `quick.1..9` on Alt+1..9 (slot N in strip order);
@@ -53,7 +53,7 @@ export default function attach(nook) {
   const doc = nook.ownerDocument, ui = install(doc), root = nook.root;
   const tr = (s, p) => String(ui.i18n.for(nook, 'x3ui.nook')(s, p));
   const el = (tag, cls, ...kids) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
-  const sheet = built(ui, DESKTOP_CSS), km = nook.drivers.keymap;
+  const sheet = built(ui, DESKTOP_CSS), km = nook.drivers.keymap, cmds = nook.commands, keys = cmds.keys;
   if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
 
   const offs = [], wired = new Set();
@@ -63,7 +63,7 @@ export default function attach(nook) {
   const off = () => (nook.mode === 'off' ? tr('Nook is off') : !nook.handle ? tr('Not while a dialog is open') : false);
   const group = () => tr('Nook');
   const surface = (name, view, keys, more) => ({name, keys, group, inLayer: true, disabled: off, run: () => nook.open(view), ...more});
-  offs.push(ui.commands.register([
+  offs.push(cmds.register([
     surface('nook.menu', 'menu', ['Alt+M'], {label: () => tr('Everything here'), icon: 'nook', listed: false}),
     surface('nook.options', 'options', ['Alt+,'], {label: () => tr('Nook options'), icon: 'settings'}),
     // below <x3ui-search> (0) and the palette (-10): with either loaded, Mod+K opens it; without, the menu's field
@@ -125,7 +125,7 @@ export default function attach(nook) {
       b.toggleAttribute('data-on', !!s.checked);
       row.append(b);
     });
-    const mac = ui.keys.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
+    const mac = !!keys?.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
     const hd = el('div', 'hd', ...(kind === 'hold' ? [el('kbd', '', alt)] : []), tr('Quick items'));
     const list = rest.length ? el('ul', '', ...rest.slice(0, MAX_REST).map(c => el('li', '', el('span', '', String(c.label ?? '')), el('kbd', '', c.keys)))) : '';
     card.replaceChildren(el('div', 'card', hd, row, list));
@@ -159,12 +159,12 @@ export default function attach(nook) {
     const want = ready && nook.isConnected && nook.mode !== 'off', hh = nook.prefs.holdHints;
     if (km && typeof hh === 'boolean' && hh !== km.configure().holdHints) km.configure({holdHints: hh}); // the person's switch
     if (want && !hints) {
-      seq = ui.keys.configure().sequenceTimeout;
-      ui.keys.configure({sequenceTimeout: Infinity});
+      seq = km.keys.configure().sequenceTimeout;
+      km.keys.configure({sequenceTimeout: Infinity});
       root.append(hints = doc.createElement('x3ui-key-hints'));
     } else if (!want && hints) {
       hints.remove(); hints = null;
-      ui.keys.configure({sequenceTimeout: seq});
+      km.keys.configure({sequenceTimeout: seq});
     }
     if (!nook.handle) hide();
   }
@@ -178,18 +178,18 @@ export default function attach(nook) {
     km.addEventListener('hold', onHold);
     ready = true; // <x3ui-key-hints> mounts after this listener, so nook answers an Alt hold first
     offs.push(() => km.removeEventListener('hold', onHold));
-    ui.commands.changed();
+    cmds.changed();
     sync();
   }
 
   /* ---- each handle element: shortcuts named, focus shows the strip, digits pick ---- */
   const label = h => {
-    const v = ui.keys.keysOf('nook.menu').filter(k => !/\s/.test(k.trim())).map(k => { try { return aria(k, {mac: ui.keys.isMac}); } catch { return ''; } }).filter(Boolean);
+    const v = (keys?.keysOf('nook.menu') ?? []).filter(k => !/\s/.test(k.trim())).map(k => { try { return aria(k, {mac: keys.isMac}); } catch { return ''; } }).filter(Boolean);
     v.length ? h.setAttribute('aria-keyshortcuts', v.join(' ')) : h.removeAttribute('aria-keyshortcuts');
   };
   const relabel = () => wired.forEach(label);
-  ui.keys.addEventListener('change', relabel);
-  offs.push(() => ui.keys.removeEventListener('change', relabel));
+  keys?.addEventListener('change', relabel);
+  offs.push(() => keys?.removeEventListener('change', relabel));
 
   return {
     handle(h) {
@@ -214,7 +214,7 @@ export default function attach(nook) {
       dead = true;
       hide();
       card?.remove();
-      if (hints) { hints.remove(); hints = null; ui.keys.configure({sequenceTimeout: seq}); }
+      if (hints) { hints.remove(); hints = null; km.keys.configure({sequenceTimeout: seq}); }
       offs.splice(0).forEach(f => f());
     },
   };

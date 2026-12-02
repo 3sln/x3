@@ -1,4 +1,5 @@
-// Import lint (D044): core must never import a composition.
+// Import lint (D044): core must never import a composition or the spine (context, keys, commands: opt-in
+// drivers); the spine must never import a composition.
 // Usage: node scripts/lint-imports.mjs [srcDir]
 import {readdirSync, readFileSync, statSync} from 'node:fs';
 import {dirname, join, relative, resolve, sep} from 'node:path';
@@ -6,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"]+)\1/g;
 const COMPOSITION = /^@3sln\/ui\/(pick|palette|search|keymap|nook|toast|toolbar|media|audiobook)(\/|$)/;
+const SPINE = /^@3sln\/ui\/(context|keys|commands)(\/|$)/;
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
@@ -16,18 +18,24 @@ function* walk(dir) {
 }
 
 export function lintImports(src) {
-  const compositions = resolve(src, 'compositions');
+  const compositions = resolve(src, 'compositions'), spine = resolve(src, 'spine');
   const errors = [];
-  for (const file of walk(resolve(src, 'core'))) {
-    const text = readFileSync(file, 'utf8');
-    for (const m of text.matchAll(SPEC)) {
-      const spec = m[2];
-      const bad = spec.startsWith('.')
-        ? (resolve(dirname(file), spec) + sep).startsWith(compositions + sep)
-        : COMPOSITION.test(spec);
-      if (bad) errors.push(`${relative(src, file)}: core imports composition '${spec}'`);
+  const check = (dir, label, banned) => {
+    let files;
+    try { files = [...walk(resolve(src, dir))]; } catch { return; } // no such directory
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(SPEC)) {
+        const spec = m[2];
+        for (const [what, root, bare] of banned) {
+          const bad = spec.startsWith('.') ? (resolve(dirname(file), spec) + sep).startsWith(root + sep) : bare.test(spec);
+          if (bad) errors.push(`${relative(src, file)}: ${label} imports ${what} '${spec}'`);
+        }
+      }
     }
-  }
+  };
+  check('core', 'core', [['composition', compositions, COMPOSITION], ['spine', spine, SPINE]]);
+  check('spine', 'spine', [['composition', compositions, COMPOSITION]]);
   return errors;
 }
 

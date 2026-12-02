@@ -52,11 +52,11 @@ export function makeKeyHints(win, of = own) {
       this.hide();
     }
     get #tr() { return this.#ui.i18n.for(this, 'x3ui.keymap'); }
-    #fmt = combo => this.#ui.keys.format(combo, {t: w => String(this.#tr(w))});
+    #fmt = combo => this.#km.keys.format(combo, {t: w => String(this.#tr(w))});
     #onHold = e => {
       const d = e.detail, tr = this.#tr;
       if (!d) return this.#kind === 'hold' ? this.hide() : undefined;
-      const mac = this.#ui.keys.isMac, mod = d.fam === 'Alt' ? (mac ? '⌥' : String(tr('Alt'))) : (mac ? '⌘' : String(tr('Ctrl')));
+      const mac = this.#km.keys.isMac, mod = d.fam === 'Alt' ? (mac ? '⌥' : String(tr('Alt'))) : (mac ? '⌘' : String(tr('Ctrl')));
       this.#paint('hold', h(this.ownerDocument, 'div', 'card',
         h(this.ownerDocument, 'div', 'hd', h(this.ownerDocument, 'kbd', '', mod), String(tr('held: shortcuts that work here'))),
         this.#list(d.candidates.map(c => ({label: c.label, ctx: c.whenLabels, keys: c.keys})))));

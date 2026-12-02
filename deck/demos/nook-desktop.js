@@ -1,5 +1,6 @@
 import {install} from '@3sln/ui';
 import {explain} from './explain.js';
+import {spine} from './spine.js';
 import * as nook from '@3sln/ui/nook';
 import * as km from '@3sln/ui/keymap';
 import * as toast from '@3sln/ui/toast';
@@ -17,8 +18,8 @@ export default driver => {
     container.append(page);
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
-    const ui = install(doc), keymap = km.install(ui), toaster = toast.install(ui), n = nook.install(ui, {keymap, toast: toaster});
-    const k = c => `<kbd>${ui.keys.format(c)}</kbd>`, alt = `<kbd>${ui.keys.isMac ? '⌥' : 'Alt'}</kbd>`;
+    const ui = install(doc), {commands, keys} = spine(ui), keymap = km.install(ui, {keys}), toaster = toast.install(ui), n = nook.install(ui, {commands, keymap, toast: toaster});
+    const k = c => `<kbd>${keys.format(c)}</kbd>`, alt = `<kbd>${keys.isMac ? '⌥' : 'Alt'}</kbd>`;
     container.insertBefore(steps(
       `Click inside the app, then hold ${alt} for half a second: the quick items appear by the nook, numbered. Press <kbd>1</kbd> while holding to study.`,
       `In the session, ${k('Space')} shows the answer and ${k('Alt+1')} … ${k('Alt+4')} grade it.`,
@@ -56,7 +57,7 @@ export default driver => {
       $('.card span').textContent = session ? front : deck.name;
       $('.card small').textContent = !session ? `${deck.cards.length} cards` : revealed ? back : `Card ${i + 1} of ${deck.cards.length}`;
       $('#status').textContent = session ? `Studying ${deck.name}` : 'Ready';
-      ui.commands.changed();
+      commands.changed();
     };
     const goTo = d => { deck = d; i = 0; paint(); };
     $('#decks').append(...decks.map(d => {
@@ -77,7 +78,7 @@ export default driver => {
       paint();
       say('A study session took over the quick strip: Alt+1 … Alt+4 now grade the card, dimmed until the answer shows. E ends it.');
     }
-    const offs = [ui.commands.register([
+    const offs = [commands.register([
       {name: 'deck.study', label: 'Study now', icon: 'study', group: 'Deck', quick: 90, keys: ['S'], disabled: () => session && 'Already studying', run: study},
       {name: 'deck.add', label: 'Add card', icon: 'add', group: 'Deck', quick: 85, keys: ['C C'], run: () => say('Add card ran from c c: by convention c starts something new, g goes somewhere.')},
       {name: 'deck.shuffle', label: 'Shuffle', icon: 'refresh', group: 'Deck', quick: 50, run: () => { deck.cards.reverse(); paint(); }},

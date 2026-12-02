@@ -1,4 +1,5 @@
 import {adopt} from './adopt.js';
+import {spine} from './spine.js';
 import {explain} from './explain.js';
 
 // A mailbox you drive from the keyboard: J/K move, the sequences G I and G S switch folders, ? shows
@@ -11,7 +12,7 @@ const MAIL = {
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
-    const {keys, context} = ui;
+    const {keys, context} = spine(ui);
     const {steps, narrate} = explain(container);
     const k = c => `<kbd>${keys.format(c)}</kbd>`;
     container.append(steps(

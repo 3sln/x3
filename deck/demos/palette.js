@@ -1,5 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
+import {spine} from './spine.js';
 import {install} from '@3sln/ui/palette';
 
 // A notes app whose commands you find in the palette. The app only registers commands; the palette
@@ -7,8 +8,7 @@ import {install} from '@3sln/ui/palette';
 // a toggle stays open, a choice or a range asks for the value in the same field.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), palette = install(ui);
-    const {commands, context, keys} = ui;
+    const ui = adopt(container), {commands, context, keys} = spine(ui), palette = install(ui, {commands});
     const {steps, narrate} = explain(container);
     container.append(steps(
       `Press <kbd>${keys.format('Mod+K')}</kbd> (or click <b>Commands</b>) and type <code>prev</code>. Turn <b>Show previews</b> on: the palette stays open for the next toggle.`,

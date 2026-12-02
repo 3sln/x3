@@ -1,5 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
+import {spine} from './spine.js';
 import {fromMediaElement, install} from '@3sln/ui/media';
 
 // A small audiobook player: one <audio> element (a generated 90 s tone in three 30 s chapters, no files)
@@ -18,7 +19,7 @@ const FROM = {key: 'from the keyboard', control: 'from a button', scrubber: 'fro
 
 export default driver => {
   driver.panel('Player', (container, signal) => {
-    const ui = adopt(container), media = install(ui);
+    const ui = adopt(container), {commands} = spine(ui), media = install(ui, {commands});
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Press <b>Play</b>. The time, the scrubber and your system\'s media controls (lock screen, headset, media keys) all follow.',
@@ -50,10 +51,10 @@ export default driver => {
       next() { const c = chapters.find(x => x > audio.currentTime + 0.5); if (c != null) base.seek(c); },
       prev() { base.seek(chapters.findLast(x => x < audio.currentTime - 3) ?? 0); },
     });
-    const offs = [() => base.dispose(), media.commands(tr, {quick: {toggle: 99, seek: 85}}), media.session(tr, {policy: 'chapter'}), ui.commands.bindAll(app)];
-    for (const o of ui.commands.get('player.rate').options) {
+    const offs = [() => base.dispose(), media.commands(tr, {quick: {toggle: 99, seek: 85}}), media.session(tr, {policy: 'chapter'}), commands.bindAll(app)];
+    for (const o of commands.get('player.rate').options) {
       const b = q('#rates').appendChild(Object.assign(document.createElement('button'), {className: 'x3-quiet', value: o.value, textContent: o.label}));
-      offs.push(ui.commands.bind(b, 'player.rate'));
+      offs.push(commands.bind(b, 'player.rate'));
     }
     let lastRun = 0, wasPlaying = false;
     const onInvoke = ({detail: d}) => {
@@ -62,7 +63,7 @@ export default driver => {
       lastRun = performance.now();
       say(`${SAY[verb]} ran ${FROM[d.source] ?? 'from the nook or palette'}. Every surface changed with it, because they all read one transport.`);
     };
-    ui.commands.addEventListener('invoke', onInvoke);
+    commands.addEventListener('invoke', onInvoke);
     const paint = () => {
       const s = tr.state(), f = x => ui.i18n.duration(container, x);
       q('#time').textContent = `${f(s.position)} / ${f(s.duration)}`;
@@ -77,7 +78,7 @@ export default driver => {
     tr.addEventListener('change', paint); paint();
     signal.addEventListener('abort', () => {
       audio.pause(); URL.revokeObjectURL(audio.src); audio.removeAttribute('src');
-      tr.removeEventListener('change', paint); ui.commands.removeEventListener('invoke', onInvoke);
+      tr.removeEventListener('change', paint); commands.removeEventListener('invoke', onInvoke);
       offs.forEach(f => f());
       container.replaceChildren();
     });

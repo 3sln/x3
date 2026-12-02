@@ -1,14 +1,17 @@
-// ui.keys: the keyboard registry. Identity (keys-identity.js) is pure; this is the
-// dispatcher on top of it: bindings with `when` (read through ui.context), sequences,
-// guards (editable, IME, repeat, activatable controls, blocking layers) and the events
+// @3sln/ui/keys: the keyboard registry. Identity (core/keys-identity.js) is pure; this is the
+// dispatcher on top of it: bindings with `when` (read through the context driver, when there is one),
+// sequences, guards (editable, IME, repeat, activatable controls, blocking layers) and the events
 // that nook-style hint UIs listen to. Nothing touches the DOM until the first bind().
+// `install(ui, {context})` returns the keys driver for that document (one per ui).
 import {DEV} from '#dev';
-import {context as defaultContext} from './context.js';
-import {i18n} from './i18n.js';
-import {delegate} from './delegate.js';
+import {i18n} from '../core/i18n.js';
+import {delegate} from '../core/delegate.js';
+import {single} from '../internal/driver.js';
+import {terms} from './context.js';
+import {reserved as reservedFor, loadReserved} from './reserved.js';
 import {
-  MODS, aria, canonOf, eventMods, format, formatAria, identify, keyOf, normalize, parseCombo, reserved as reservedFor, loadReserved,
-} from './keys-identity.js';
+  MODS, aria, canonOf, eventMods, format, formatAria, identify, isMac, keyOf, normalize, parseCombo,
+} from '../core/keys-identity.js';
 
 const MAX_TIMER = 2 ** 31 - 1; // setTimeout wraps larger delays to 0, so Infinity (and these) mean "no timer"
 const NAV = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
@@ -27,17 +30,15 @@ export function originOf(e) {
   return o;
 }
 
-const detect = nav => /Mac|iPhone|iPad/.test(nav?.platform || nav?.userAgent || '');
-
 /**
- * One registry per window. Options:
+ * A keyboard registry. Options:
  *  - `platform`: boolean (is Mac) or a platform string; default `window.navigator.platform`, read on first use;
- *  - `context`: the ui.context instance `when` reads (default: the shared one);
+ *  - `context`: the context driver `when` reads; without one, `when` is ignored (every binding is live);
  *  - `layers`: a ui.layers instance (its `blocking`) or a `() => boolean`; while it says blocking, only
  *    `inLayer` bindings run. Can be set later with `configure({layers})`;
  *  - `layout`: anything with `get(code)` (default `navigator.keyboard.getLayoutMap()`, when it exists).
  */
-export function createKeys({window: win = globalThis, context = defaultContext, layers = null, platform, layout = null, timers = null} = {}) {
+export function createKeys({window: win = globalThis, context = null, layers = null, platform, layout = null, timers = null} = {}) {
   const setT = (fn, ms) => (timers?.setTimeout ?? win.setTimeout.bind(win))(fn, ms), clearT = id => (timers?.clearTimeout ?? win.clearTimeout?.bind(win))?.(id);
   const t = new EventTarget();
   const binds = new Map(), overrides = new Map();
@@ -45,7 +46,7 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
   let order = 0, pending = null, depth = 0, timer = 0, wired = false, unsub = null, mac = null, blocker = layers;
   const cleanups = [];
   const env = {
-    get mac() { return mac ??= typeof platform === 'boolean' ? platform : detect(typeof platform === 'string' ? {platform} : win.navigator); },
+    get mac() { return mac ??= typeof platform === 'boolean' ? platform : isMac(typeof platform === 'string' ? {platform} : win.navigator); },
     layout,
   };
   // key names (Shift, Space, then…) in the document's language unless the caller passes its own `t`
@@ -62,20 +63,20 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
     const list = [];
     for (const combo of src) {
       try { list.push({combo, chords: parseCombo(combo, env)}); }
-      catch (err) { if (DEV) console.warn(`ui.keys: "${b.id}" ignores "${combo}": ${err.message}`); }
+      catch (err) { if (DEV) console.warn(`keys: "${b.id}" ignores "${combo}": ${err.message}`); }
     }
     b.cache = {key, mac: env.mac, list};
     return list;
   }
-  const live = b => context.matches(b.when) && !(b.enabled && !b.enabled());
-  const rank = (a, b) => context.compare(a.when, b.when) || b.priority - a.priority || b.order - a.order;
+  const live = b => (!context || context.matches(b.when)) && !(b.enabled && !b.enabled());
+  const rank = (a, b) => (context?.compare(a.when, b.when) ?? 0) || b.priority - a.priority || b.order - a.order;
   const best = list => list.reduce((x, y) => (rank(x.b, y.b) <= 0 ? x : y));
 
   /** problems for `keys` as bound to `id`: invalid | reserved | duplicate | context | prefix. */
   function validate(id, keys, {when} = {}) {
     const problems = [], res = reservedFor(env, cfg.reserved), self = binds.get(id), w = when ?? self?.when;
-    const sig = x => (typeof x === 'function' ? null : JSON.stringify(context.terms(x).sort()));
-    const disjoint = (a, b) => { const A = context.terms(a), B = context.terms(b); return A.some(x => B.includes(x[0] === '!' ? x.slice(1) : `!${x}`)); };
+    const sig = x => (typeof x === 'function' ? null : JSON.stringify(terms(x).sort()));
+    const disjoint = (a, b) => { const A = terms(a), B = terms(b); return A.some(x => B.includes(x[0] === '!' ? x.slice(1) : `!${x}`)); };
     for (const combo of [].concat(keys)) {
       let n, chords;
       try { chords = parseCombo(combo, env); n = chords.map(c => c.canon).join(' '); } catch { problems.push({combo, reason: 'invalid', with: []}); continue; }
@@ -166,7 +167,7 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
     on(doc, 'click', cancel, true);
     cleanups.push(delegate(doc, {focusin: cancel}, true)); // a move inside a shadow root never reaches doc
     on(win, 'blur', cancel);
-    unsub = context.subscribe?.(() => fire('live'));
+    unsub = context?.subscribe?.(() => fire('live'));
     if (!env.layout) win.navigator?.keyboard?.getLayoutMap?.().then(map => { env.layout = map; }).catch(() => {});
   }
 
@@ -178,21 +179,24 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
   const entry = b => ({
     id: b.id, label: b.label, group: b.group, priority: b.priority, keys: [...combosOf(b)],
     display: combosOf(b).map(c => { try { return fmt(c); } catch { return c; } }),
-    when: b.when, whenLabels: typeof b.when === 'function' ? ['(custom condition)'] : context.terms(b.when).map(context.label), live: live(b),
+    when: b.when, whenLabels: typeof b.when === 'function' ? ['(custom condition)'] : terms(b.when).map(x => context?.label(x) ?? x), live: live(b),
   });
 
   return Object.defineProperties(t, {
     isMac: {get: () => env.mac},
+    /** The context driver `when` reads, or null. */
+    context: {get: () => context},
     /**
      * bind({id, keys, run, label?, group?, when?, enabled?, priority?, target?, allowInEditable?, inLayer?,
      * repeat?, overrideControls?}) -> unbind. Rebinding an id replaces it.
      */
     bind: {value(def) {
-      if (DEV && (!def?.id || typeof def.run !== 'function')) throw new TypeError('ui.keys.bind needs {id, run}');
+      if (DEV && (!def?.id || typeof def.run !== 'function')) throw new TypeError('keys.bind needs {id, run}');
+      if (DEV && def.when && !context) console.warn(`keys.bind("${def.id}"): \`when\` is ignored: the keys driver has no context (install it with {context})`);
       const b = {repeat: false, group: 'General', priority: 0, ...def, keys: [].concat(def.keys ?? []), order: ++order};
       if (DEV) {
         const bad = validate(b.id, b.keys, {when: b.when}).problems.filter(p => !['duplicate', 'context'].includes(p.reason));
-        if (bad.length) console.warn(`ui.keys.bind("${b.id}"):`, bad.map(p => `${p.combo} ${p.reason}${p.note ? ` (${p.note})` : ''}${p.with.length ? ` with ${p.with.join(',')}` : ''}`).join('; '));
+        if (bad.length) console.warn(`keys.bind("${b.id}"):`, bad.map(p => `${p.combo} ${p.reason}${p.note ? ` (${p.note})` : ''}${p.with.length ? ` with ${p.with.join(',')}` : ''}`).join('; '));
       }
       binds.set(b.id, b); syncAria(b); wire();
       fire('change');
@@ -264,5 +268,8 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
   });
 }
 
-/** The one registry per window. */
-export const keys = createKeys();
+/**
+ * The keys driver for `ui`: `createKeys`'s API for its window, paused by `ui.layers`. Options:
+ * `context` (the context driver `when` reads; optional), `platform`, `layout`.
+ */
+export const install = (ui, options = {}) => single('keys', ui, options, () => createKeys({...options, window: ui.win, layers: ui.layers}));

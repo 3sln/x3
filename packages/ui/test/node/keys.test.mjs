@@ -1,10 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createKeys} from '../../src/core/keys.js';
-import {createContext} from '../../src/core/context.js';
+import {createKeys} from '../../src/spine/keys.js';
+import {DEV} from '#dev';
+import {createContext} from '../../src/spine/context.js';
 import {
-  canonOf, identify, keyOf, matches, normalize, format, aria, formatAria, parseCombo, reserved,
+  canonOf, identify, keyOf, matches, normalize, format, aria, formatAria, parseCombo,
 } from '../../src/core/keys-identity.js';
+import {reserved} from '../../src/spine/reserved.js';
 
 const PC = {mac: false}, MAC = {mac: true};
 const ev = (init = {}) => ({
@@ -416,4 +418,22 @@ test('format translates key names in the document language by default; a given t
     k.bind({id: 'x', keys: ['Shift+Space'], run() {}});
     assert.deepEqual(k.list()[0].display, ['Mayús+Espacio']);
   } finally { off(); }
+});
+
+test('keys without a context: `when` is ignored (every binding live); development warns', () => {
+  const warn = console.warn, said = [];
+  console.warn = m => said.push(String(m));
+  try {
+    const doc = {addEventListener() {}, removeEventListener() {}};
+    const k = createKeys({platform: false, window: {document: doc, addEventListener() {}, removeEventListener() {}, navigator: {}}});
+    let ran = 0;
+    k.bind({id: 'a', keys: ['Mod+B'], when: 'editor.focused', run: () => ran++});
+    assert.equal(k.context, null);
+    assert.equal(k.list()[0].live, true);
+    assert.deepEqual(k.list()[0].whenLabels, ['editor.focused']);
+    k.handle(ev({key: 'b', code: 'KeyB', ctrlKey: true}));
+    assert.equal(ran, 1);
+    if (DEV) assert.ok(said.some(m => /`when` is ignored/.test(m)));
+    k.dispose();
+  } finally { console.warn = warn; }
 });

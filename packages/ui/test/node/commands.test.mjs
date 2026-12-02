@@ -1,8 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createCommands} from '../../src/core/commands.js';
-import {createContext} from '../../src/core/context.js';
-import {createKeys} from '../../src/core/keys.js';
+import {createCommands} from '../../src/spine/commands.js';
+import {createContext} from '../../src/spine/context.js';
+import {createKeys} from '../../src/spine/keys.js';
+import {DEV} from '#dev';
 
 // No DOM: the registry runs against a fresh context and a recording stand-in for ui.keys
 // (plus one test against the real createKeys, which touches the document only on first dispatch).
@@ -217,4 +218,42 @@ test('a layer rule: under a modal, only commands of that layer (or inLayer) are 
   assert.deepEqual(['app', 'mine', 'elsewhere', 'always'].map(n => c.get(n).enabled), [false, true, false, true]);
   assert.equal(c.get('app').suspended, true);
   assert.deepEqual(c.list().map(s => s.name), ['mine', 'always']);
+});
+
+test('a command registered for a layer is unavailable (with a reason) while that layer is closed', () => {
+  const dialog = {contains: () => false};
+  let open = false;
+  const layers = Object.defineProperties(new EventTarget(), {
+    topModal: {get: () => (open ? {el: dialog, container: dialog, modal: true} : null)},
+    all: {get: () => (open ? [{el: dialog, container: dialog, modal: true}] : [])},
+    isSurface: {value: () => false},
+  });
+  const {c, bound} = make({layers});
+  c.register({name: 'app'});
+  c.register({name: 'mine', keys: ['Mod+S']}, {layer: dialog});
+  assert.equal(c.get('mine').enabled, false);
+  assert.equal(c.get('mine').unavailable, 'its dialog is closed');
+  assert.equal(c.get('mine').suspended, true);
+  assert.deepEqual(c.list().map(s => s.name), ['app'], 'the palette and search do not list it');
+  assert.equal(bound.get('mine').enabled(), false, 'its keys do not run');
+  open = true;
+  assert.equal(c.get('mine').enabled, true);
+  assert.equal(bound.get('mine').enabled(), true);
+  assert.deepEqual(c.list().map(s => s.name), ['mine']);
+});
+
+test('without keys: no shortcuts; without context: `when` is ignored (development warns)', async () => {
+  const warn = console.warn, said = [];
+  console.warn = m => said.push(String(m));
+  try {
+    const c = createCommands({i18n: null});
+    c.register({name: 'a', keys: ['Mod+B'], when: 'editor.focused'});
+    const s = c.get('a');
+    assert.equal(s.enabled, true, '`when` has no context to read');
+    assert.deepEqual([s.keys, s.display, s.whenLabels], [[], [], ['editor.focused']]);
+    assert.equal(c.keys, null);
+    assert.equal(c.context, null);
+    assert.equal((await c.invoke('a')).ok, true);
+    if (DEV) assert.ok(said.some(m => /`when` is ignored/.test(m)), 'development warns');
+  } finally { console.warn = warn; }
 });

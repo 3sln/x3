@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DEV} from '#dev';
-import {reserved, loadReserved} from '../../src/core/keys-identity.js';
+import {reserved, loadReserved} from '../../src/spine/reserved.js';
 
 const PC = {mac: false};
 

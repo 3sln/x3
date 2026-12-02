@@ -1,6 +1,7 @@
-// ui.commands: the one registry of what an app can do. A command is WHAT (name, label, kind,
-// state, run); keys are HOW (ui.keys bindings, remappable); `when` is WHEN (ui.context tags);
+// @3sln/ui/commands: the one registry of what an app can do. A command is WHAT (name, label, kind,
+// state, run); keys are HOW (keys driver bindings, remappable); `when` is WHEN (context driver tags);
 // surfaces (buttons, palette, strip) are WHERE. Every surface calls `invoke`.
+// `install(ui, {keys, context})` returns the commands driver for that document and defines <x3ui-command>.
 //
 // Registrations STACK per name: the newest is live, and disposing it (or any other) leaves
 // the rest intact, so a route mount, a lazy panel or an HMR reload cannot orphan a survivor.
@@ -10,10 +11,10 @@
 // DOM-free apart from `bind()` (duck-typed elements) and `defineCommand()` (the element), so
 // the registry runs under Node with a stub `keys`.
 import {DEV} from '#dev';
-import {context as defaultContext} from './context.js';
-import {keys as defaultKeys} from './keys.js';
-import {i18n as defaultI18n} from './i18n.js';
-import {aria} from './keys-identity.js';
+import {i18n as defaultI18n} from '../core/i18n.js';
+import {aria} from '../core/keys-identity.js';
+import {single, driverOf} from '../internal/driver.js';
+import {terms} from './context.js';
 
 const KINDS = DEV ? new Set(['do', 'toggle', 'choice', 'range']) : null;
 const val = (v, env) => (typeof v === 'function' ? v(env) : v);
@@ -21,11 +22,12 @@ const list = v => (v == null || v === false ? [] : [].concat(v));
 const isNative = el => el.matches?.('button,a[href],input,select,summary,textarea');
 
 /**
- * Options (all optional): `context` and `keys` default to the shared instances, `layers` is a
- * ui.layers instance (or set it later with `configure({layers})`), `i18n` supplies the
- * translator handed to label functions and the refresh that repaints them.
+ * Options (all optional): `keys` (the keys driver: without it commands have no shortcuts), `context`
+ * (the context driver: without it `when` is ignored), `layers` (a ui.layers instance, or set it later
+ * with `configure({layers})`), `i18n` (the translator handed to label functions and the refresh that
+ * repaints them).
  */
-export function createCommands({context = defaultContext, keys = defaultKeys, layers = null, i18n = defaultI18n, doc = null} = {}) {
+export function createCommands({context = null, keys = null, layers = null, i18n = defaultI18n, doc = null} = {}) {
   const t = new EventTarget();
   const stacks = new Map(); // name -> rec[] (last = live)
   let order = 0, pendState = false, pendReg = false, ver = 0, docs = null, docsVer = -1, host = layers;
@@ -44,10 +46,10 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
     }
     changed();
   };
-  cleanups.push(context.subscribe?.(changed));
+  cleanups.push(context?.subscribe?.(changed));
   const onKeys = () => changed();
-  keys.addEventListener?.('change', onKeys);
-  cleanups.push(() => keys.removeEventListener?.('change', onKeys));
+  keys?.addEventListener?.('change', onKeys);
+  cleanups.push(() => keys?.removeEventListener?.('change', onKeys));
   const i18nRoot = {}; // a watch key with no parent: `refresh()` without a root reaches it
   cleanups.push(i18n?.watch?.(i18nRoot, changed));
   const hookLayers = l => { if (l?.addEventListener) { l.addEventListener('change', changed); return () => l.removeEventListener('change', changed); } };
@@ -67,15 +69,15 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
       if (forKeys && !d.allowInEditable) return {ok: false, why: 'a command surface is open'};
       top = [...host.all].reverse().find(l => l.modal && !host.isSurface(l.el)) ?? null;
     }
-    if (top && !d.inLayer) {
-      const L = rec.layer;
-      const mine = L && (L === top.el || L === top.container || top.el.contains?.(L) || L.contains?.(top.el));
-      if (!mine) return {ok: false, why: 'not while a dialog is open', suspended: true};
-    }
+    const L = rec.layer;
+    const mine = l => L && (L === l.el || L === l.container || l.el.contains?.(L) || L.contains?.(l.el));
+    if (top && !d.inLayer && !mine(top)) return {ok: false, why: 'not while a dialog is open', suspended: true};
+    // a command registered for a layer exists only while that layer is open
+    if (L && host?.all && !host.all.some(mine)) return {ok: false, why: 'its dialog is closed', suspended: true};
     const off = val(d.disabled, e);
     if (off) return {ok: false, why: val(d.unavailable, e) || (typeof off === 'string' ? off : 'unavailable'), disabled: true};
-    if (!forKeys && d.when && !context.matches(d.when, context)) {
-      const missing = typeof d.when === 'function' ? [] : context.terms(d.when).filter(x => !context.matches([x]));
+    if (!forKeys && d.when && context && !context.matches(d.when, context)) {
+      const missing = typeof d.when === 'function' ? [] : terms(d.when).filter(x => !context.matches([x]));
       return {ok: false, why: val(d.unavailable, e) || (missing.length ? `needs: ${missing.map(context.label).join(', ')}` : 'not available here'), context: true};
     }
     return {ok: true};
@@ -89,7 +91,7 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
     if (!rec) return null;
     const d = rec.def, a = availability(rec), e = env();
     const value = d.value !== undefined ? val(d.value, e) : undefined;
-    const ks = keys.keysOf?.(name) ?? [];
+    const ks = keys?.keysOf?.(name) ?? [];
     return {
       name, kind: d.kind, group: val(d.group, e) ?? 'General', priority: d.priority ?? 0, order: rec.order,
       label: val(d.label, e), description: val(d.description, e), icon: val(d.icon, e),
@@ -97,10 +99,10 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
       value, checked: d.kind === 'toggle' ? !!value : undefined,
       options: d.kind === 'choice' ? val(d.options, e) ?? [] : undefined,
       min: val(d.min, e), max: val(d.max, e), step: d.step, bigStep: d.bigStep, format: d.format,
-      href: val(d.href, e), current: d.current ? !!d.current(context) : false,
+      href: val(d.href, e), current: d.current && context ? !!d.current(context) : false,
       quick: d.quick ?? false, listed: d.listed !== false,
       keys: ks, display: displayOf(ks),
-      when: d.when, whenLabels: typeof d.when === 'function' ? ['(custom condition)'] : context.terms(d.when).map(context.label),
+      when: d.when, whenLabels: typeof d.when === 'function' ? ['(custom condition)'] : terms(d.when).map(x => context?.label(x) ?? x),
       aliases: list(d.aliases), element: rec.element ?? null, depth: stacks.get(name).length,
     };
   }
@@ -109,7 +111,7 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
   function activate(name) {
     for (const r of stacks.get(name) ?? []) { r.keyOff?.(); r.keyOff = null; }
     const rec = live(name);
-    if (!rec) return;
+    if (!rec || !keys) return;
     const d = rec.def;
     rec.keyOff = keys.bind({
       id: name, keys: list(d.keys), when: d.when, priority: d.priority ?? 0, repeat: !!d.repeat,
@@ -122,6 +124,7 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
 
   const normalize = def => {
     if (DEV && !def?.name) throw new TypeError('commands.register: name required');
+    if (DEV && def.when && !context) console.warn(`commands.register(${def.name}): \`when\` is ignored: the commands driver has no context (install it with {context})`);
     const d = {kind: 'do', ...def};
     if (d.kind === 'go') d.kind = 'do';
     if (DEV && !KINDS.has(d.kind)) throw new TypeError(`commands.register(${d.name}): kind must be one of ${[...KINDS]}`);
@@ -198,7 +201,7 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
       const opt = (val(d.options, e) || []).find(o => String(o.value) === String(value));
       if (opt) value = opt.value;
     }
-    const detail = {name, payload, value, previous: cur, source: meta.source ?? 'api', invoker: meta.invoker ?? null, context: context.active().map(c => c.id)};
+    const detail = {name, payload, value, previous: cur, source: meta.source ?? 'api', invoker: meta.invoker ?? null, context: context?.active().map(c => c.id) ?? []};
     let result;
     if (rec.element) {
       // Element style: the event IS the handler; the default action updates the element's state.
@@ -235,7 +238,7 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
     if (control.type === 'range' && s.value !== undefined && control.getRootNode?.().activeElement !== control) control.value = s.value;
     if (!authoredLabel && s.label && control.tagName !== 'INPUT') control.setAttribute('aria-label', String(s.label));
     const sc = [];
-    for (const k of s.keys) { try { if (!/\s/.test(k.trim())) sc.push(aria(k, {mac: keys.isMac})); } catch { /* unparseable: no hint */ } }
+    for (const k of s.keys) { try { if (!/\s/.test(k.trim())) sc.push(aria(k, {mac: keys?.isMac})); } catch { /* unparseable: no hint */ } }
     if (sc.length) control.setAttribute('aria-keyshortcuts', sc.join(' ')); else control.removeAttribute('aria-keyshortcuts');
   }
 
@@ -290,6 +293,10 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
     ((offs) => () => offs.forEach(f => f()))([...root.querySelectorAll(`[${attr}]`)].map(el => bind(el, el.getAttribute(attr))));
 
   return Object.defineProperties(t, {
+    /** The keys driver shortcuts bind through, or null. */
+    keys: {get: () => keys},
+    /** The context driver `when` reads, or null. */
+    context: {get: () => context},
     register: {value: register},
     invoke: {value: invoke},
     bind: {value: bind},
@@ -326,15 +333,21 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
   });
 }
 
-/** The one registry per window. */
-export const commands = createCommands();
+/**
+ * The commands driver for `ui`: `createCommands`'s API, paused by `ui.layers`, and `<x3ui-command>` for
+ * its window. Options: `keys` (shortcuts) and `context` (`when`), both optional drivers.
+ */
+export function install(ui, options = {}) {
+  return single('commands', ui, options, () => createCommands({keys: options.keys ?? null, context: options.context ?? null, layers: ui.layers, doc: ui.doc}),
+    win => defineCommand({window: win}));
+}
 
 const SHEET = ':host{display:none !important}';
 const attrList = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
 
 /**
- * Define `<x3ui-command>` on a window against a registry. install() calls it once:
- *   defineCommand({commands: ui.commands, window})
+ * Define `<x3ui-command>` on a window. `install()` calls it; each element registers with the commands
+ * driver of its own document (or with `commands`, a fixed registry, when given).
  * Returns the element class (the existing one when the tag is already defined).
  *
  * The element registers by being in the DOM (its own connected/disconnected callbacks, no observers)
@@ -344,15 +357,17 @@ const attrList = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
  * checked|value, unlisted, aliases, and `disabled` (its text is the reason). `<option>` children are a
  * choice's options, read when needed (call `refresh()` after changing them).
  */
-export function defineCommand({commands: registry = commands, window: win = globalThis, tag = 'x3ui-command'} = {}) {
+export function defineCommand({commands: fixed = null, window: win = globalThis, tag = 'x3ui-command'} = {}) {
   const existing = win.customElements.get(tag);
   if (existing) return existing;
   class X3UICommand extends win.HTMLElement {
     static observedAttributes = ['name', 'label', 'description', 'icon', 'group', 'kind', 'keys', 'when', 'quick', 'checked', 'value', 'unlisted', 'aliases', 'disabled'];
     #off = null;
+    #r = null;
+    get #registry() { return this.#r ??= fixed ?? driverOf('commands', this); }
     get name() { return this.getAttribute('name') || this.id; }
     /** Manual trigger with a payload: the same path as every other surface. */
-    invoke(payload, meta = {}) { return registry.invoke(this.name, payload, {source: 'api', ...meta}); }
+    invoke(payload, meta = {}) { return this.#registry?.invoke(this.name, payload, {source: 'api', ...meta}); }
     /** Re-read attributes and options (state attributes never need this). */
     refresh() { this.#sync(); }
     connectedCallback() {
@@ -363,12 +378,12 @@ export function defineCommand({commands: registry = commands, window: win = glob
       }
       this.#register();
     }
-    disconnectedCallback() { this.#off?.(); this.#off = null; }
+    disconnectedCallback() { this.#off?.(); this.#off = null; this.#r = null; }
     attributeChangedCallback(attr, was, now) {
       if (was === now || !this.isConnected) return;
       if (!this.#off && attr !== 'name') return;
       if (attr === 'name') this.#register();
-      else if (attr === 'checked' || attr === 'value') registry.changed(); // state, not registration
+      else if (attr === 'checked' || attr === 'value') this.#registry?.changed(); // state, not registration
       else this.#sync();
     }
     #def() {
@@ -388,7 +403,8 @@ export function defineCommand({commands: registry = commands, window: win = glob
     #register() {
       this.#off?.();
       const name = this.name;
-      if (!name) { this.#off = null; return; }
+      const registry = this.#registry;
+      if (!name || !registry) { this.#off = null; return; }
       this.#off = registry.register({...this.#def(), name}, {
         element: this,
         defaultAction: ({value}) => {

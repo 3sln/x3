@@ -104,13 +104,13 @@ export default function attach(nook) {
   const hide = () => { if (layer?.matches(':popover-open')) layer.hidePopover(); layer?.replaceChildren(); };
   const tick = (G, ms) => { if (G.ptype === 'touch' && nook.prefs.haptics && win.navigator.userActivation?.hasBeenActive) try { win.navigator.vibrate?.(ms); } catch { /* no haptics */ } };
   const live = sig => !sig.aborted && !!nook.handle;
-  const invoke = (s, v, sig) => (live(sig) ? ui.commands.invoke(s.name, v, {source: 'strip'}) : null);
+  const invoke = (s, v, sig) => (live(sig) ? nook.commands.invoke(s.name, v, {source: 'strip'}) : null);
   const fmt = (s, v) => { try { return s.format ? String(s.format(v)) : String(v); } catch { return String(v); } };
 
   // Nook's own swipe-sensitivity setting (listed in the menu's Nook group).
   // Same shape as P3.3's nook.* surface commands: group Nook, inLayer, unavailable while the nook is off or suspended.
   const off = () => (nook.mode === 'off' ? T('Nook is off') : !nook.handle ? T('Not while a dialog is open') : false);
-  offs.push(ui.commands.register({name: 'nook.sensitivity', kind: 'choice', group: () => T('Nook'), label: () => T('Swipe sensitivity'), inLayer: true, disabled: off,
+  offs.push(nook.commands.register({name: 'nook.sensitivity', kind: 'choice', group: () => T('Nook'), label: () => T('Swipe sensitivity'), inLayer: true, disabled: off,
     description: () => T('How far a swipe travels before it counts'),
     options: () => [{value: 'gentle', label: T('Gentle')}, {value: 'normal', label: T('Normal')}, {value: 'quick', label: T('Quick')}],
     value: () => nook.prefs.sensitivity, run: v => nook.setPref({sensitivity: v})}));
@@ -277,7 +277,7 @@ export default function attach(nook) {
           if (!g.scrubbed || g.v === g.v0) return; // rested and slid up, but never scrubbed: nothing changes
           const s0 = g.item, v0 = g.v0;
           const r = await invoke(s0, g.v, sig);
-          if (r?.ok) nook.say(`${s0.label}: ${fmt(s0, g.v)}`, {undo: () => ui.commands.invoke(s0.name, v0, {source: 'strip'})});
+          if (r?.ok) nook.say(`${s0.label}: ${fmt(s0, g.v)}`, {undo: () => nook.commands.invoke(s0.name, v0, {source: 'strip'})});
         } else if (s) {
           const r = await nook.runQuick(g.slot, {source: 'strip', signal: sig});
           if (r?.expand?.kind === 'choice') openOpts(r.expand, center(g, g.slot), g.y0 - 60);

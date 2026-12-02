@@ -1,5 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
+import {spine} from './spine.js';
 import * as km from '@3sln/ui/keymap';
 
 // A voice recorder with its "Keyboard shortcuts" settings. The app registers commands with default
@@ -7,8 +8,7 @@ import * as km from '@3sln/ui/keymap';
 // change them. Changes are saved for this app ("deck-keymap-demo"), so they survive a reload.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), keymap = km.install(ui);
-    const {keys, commands, context} = ui;
+    const ui = adopt(container), {keys, commands, context} = spine(ui), keymap = km.install(ui, {keys});
     const {steps, narrate} = explain(container);
     const k = c => `<kbd>${keys.format(c)}</kbd>`;
     const held = fam => (fam === 'Alt' ? (keys.isMac ? '⌥' : 'Alt') : keys.isMac ? '⌘' : 'Ctrl');

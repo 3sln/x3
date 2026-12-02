@@ -43,9 +43,9 @@ const TOUCH = [
 ];
 const KEYS = [
   ['menu', 'Click the nook: everything here, with a field to find an action.', 'nook.menu'],
-  ['quick', 'Hold Alt: the quick items appear beside the nook, numbered.', ui => (ui.keys.isMac ? '⌥' : ui.i18n.text(ui.doc.body, tr => tr('Alt'), 'x3ui.keymap'))],
+  ['quick', 'Hold Alt: the quick items appear beside the nook, numbered.', (ui, keys) => (keys?.isMac ? '⌥' : ui.i18n.text(ui.doc.body, tr => tr('Alt'), 'x3ui.keymap'))],
   ['digit', 'Press a number while you hold it to run that item.', 'quick.1'],
-  ['seq', 'Type g, pause, then s: the keys that can follow appear by the nook.', ui => ui.keys.format('G S')],
+  ['seq', 'Type g, pause, then s: the keys that can follow appear by the nook.', (ui, keys) => keys?.format('G S')],
   ['find', 'Find any action by name.', 'nook.find'],
   ['keys', 'See every shortcut, and change any of them.', 'nook.keys'],
   ['options', 'Right-click the nook for its own options.', 'nook.options'],
@@ -63,7 +63,7 @@ export function open(nook, view, {ui}) {
   const items = new Map(steps.map(([id, text, key]) => {
     const li = make(doc, 'li');
     li.append(make(doc, 'span', T(text)));
-    const k = typeof key === 'function' ? key(ui) : key && ui.commands.get(key)?.display[0];
+    const k = typeof key === 'function' ? key(ui, nook.commands.keys) : key && nook.commands.get(key)?.display[0];
     if (k) li.append(make(doc, 'kbd', k));
     list.append(li);
     return [id, li];

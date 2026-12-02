@@ -1,15 +1,16 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
+import {spine} from './spine.js';
 import * as toolbar from '@3sln/ui/toolbar';
 
 // A note editor with a format toolbar. Every button is a command, so the keyboard, the button and its
 // entry in More share one state. The pane width stands in for a window being resized.
 export default driver => {
   driver.panel('Editor', (container, signal) => {
-    const ui = adopt(container);
-    toolbar.install(ui);
+    const ui = adopt(container), {commands, keys} = spine(ui);
+    toolbar.install(ui, {commands});
     const {steps, narrate} = explain(container);
-    const mod = ui.keys.format('Mod+B');
+    const mod = keys.format('Mod+B');
     container.append(steps(
       'Drag <b>Pane width</b> down: the least important buttons fold into <b>More</b> (⋯), always in the same order. The text size menu never folds.',
       `Click in the note and press <kbd>${mod}</kbd>: Bold turns on, and the B button (or its entry in More) shows it.`,
@@ -45,14 +46,14 @@ export default driver => {
     const apply = () => {
       Object.assign(note.style, {fontWeight: fmt.bold ? '700' : '', fontStyle: fmt.italic || fmt.quote ? 'italic' : '',
         fontFamily: fmt.code ? 'var(--x3-font-mono, monospace)' : '', paddingInlineStart: fmt.quote ? '1em' : ''});
-      ui.commands.changed();
+      commands.changed();
     };
     const set = (k, v) => { past.push(fmt); future = []; fmt = {...fmt, [k]: v}; apply(); };
     const toggle = (k, label, keys) => ({name: `note.${k}`, label, kind: 'toggle', keys, allowInEditable: true, value: () => fmt[k], run: (v, m) => {
       set(k, v);
       say(`${label} turned ${v ? 'on' : 'off'} ${m.source === 'key' ? 'from the keyboard' : 'from the toolbar'}. The button and its menu entry follow, because all of them are the same command.`);
     }});
-    const offs = [ui.commands.register([
+    const offs = [commands.register([
       {name: 'note.undo', label: 'Undo', keys: ['Mod+Z'], disabled: () => !past.length && 'Nothing to undo', run: () => { future.push(fmt); fmt = past.pop(); apply(); }},
       {name: 'note.redo', label: 'Redo', keys: ['Mod+Shift+Z'], disabled: () => !future.length && 'Nothing to redo', run: () => { past.push(fmt); fmt = future.pop(); apply(); }},
       toggle('bold', 'Bold', ['Mod+B']), toggle('italic', 'Italic', ['Mod+I']), toggle('code', 'Code'), toggle('quote', 'Quote'),

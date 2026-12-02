@@ -10,14 +10,10 @@ import {motion as sharedMotion, createMotion, animSheet, defineMotion} from './m
 import {createLayers} from './layers.js';
 import {trackViewport, setOverlayInset} from './viewport.js';
 import {place} from './place.js';
-import {context, createContext} from './context.js';
 import {i18n} from './i18n.js';
 import {gesture} from './gesture.js';
 import './overlays.js'; // registers the baseline overlays through the seams below
 import {registered, applySheet, startService} from './registry.js';
-import {registerBuiltins} from './builtin.js';
-
-registerBuiltins();
 import {registerIcons} from './icons.js';
 
 registerIcons(); // sheet + ui.icons + <x3ui-icon>, through the same seams as the overlays
@@ -72,7 +68,6 @@ function build(doc, options) {
     layers: createLayers(doc),
     place,
     overlayInset: px => setOverlayInset(doc, px),
-    context: win === globalThis ? context : createContext({window: win}),
     i18n,
     gesture,
     dispose() {

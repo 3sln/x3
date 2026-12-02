@@ -21,13 +21,14 @@ const coreExternal = {
       const commands = /\/pick\/commands\.js$/.test(file) && !/\/compositions\/pick\//.test(from);
       const shell = /\/pick\/commands\.js$/.test(args.importer) && /\/pick\/index\.js$/.test(file); // commands.js is its own entry
       const driver = /\/src\/internal\/driver\.js$/.test(file); // the drivers seam every composition shares: its own entry
-      return shared || pick || commands || shell || driver ? {path: file, external: true} : undefined;
+      const spine = /\/src\/spine\/(context|keys|commands)\.js$/.test(file) && file !== args.importer; // opt-in drivers: entries of their own
+      return shared || pick || commands || shell || driver || spine ? {path: file, external: true} : undefined;
     });
   },
 };
 const modifyEsbuildConfig = config => ({...config, plugins: [...(config.plugins ?? []), lazy]});
 const composition = config => ({...config, plugins: [...(config.plugins ?? []), lazy, coreExternal]});
-const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\/|internal\/driver/.test(path) ? composition : modifyEsbuildConfig});
+const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\/|spine\/|internal\/driver/.test(path) ? composition : modifyEsbuildConfig});
 
 export default [
   entry('@3sln/ui (core)', 'src/core/index.js', 35), // D071 (was 30, D025)
@@ -39,6 +40,9 @@ export default [
   entry('icons: lucide pin index (all 2,490)', 'src/icons/lucide/catalogue-all.js', 30),
   entry('icons: material shard (media)', 'src/icons/material/media.js', 4),
   entry('internal: composition drivers (shared by every composition)', 'src/internal/driver.js', 0.7),
+  entry('@3sln/ui/context', 'src/spine/context.js', 3),
+  entry('@3sln/ui/keys', 'src/spine/keys.js', 5),
+  entry('@3sln/ui/commands', 'src/spine/commands.js', 5),
   entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.25), // 7.21: the driver (create + live picks) replaces the service (P5.3a)
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),

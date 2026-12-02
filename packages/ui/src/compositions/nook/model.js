@@ -1,5 +1,5 @@
 // Nook's model: which commands become quick slots and how the full menu groups them. DOM-free: it
-// works on `ui.commands.list()` states, so the rules run under Node.
+// works on `commands.list()` states, so the rules run under Node.
 //
 // Items ARE commands. The quick strip is explicit: a command with `quick: number | true` and an icon
 // is a candidate; a higher number comes first, `true` counts as 0, ties keep registration order.
