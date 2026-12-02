@@ -67,6 +67,8 @@ export const source = {
   nookTouch11: nook("Fine"),
   nookTouch12: nook("Higher is finer"),
   nookTouch13: nook("Rest on it, then slide up to adjust"),
+  nookDesk0: nook("Quick item {n}"),
+  nookDesk1: nook("No quick item in this slot"),
   keymap0: keymap('Ctrl'),
   keymap1: keymap('Alt'),
   keymap2: keymap('Shift'),

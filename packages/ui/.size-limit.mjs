@@ -46,6 +46,7 @@ export default [
   entry('@3sln/ui/nook: menu (lazy)', 'src/compositions/nook/menu.js', 3),
   entry('@3sln/ui/nook: options (lazy)', 'src/compositions/nook/options.js', 2),
   entry('@3sln/ui/nook: touch (lazy)', 'src/compositions/nook/mobile.js', 6), // 5.4: the gesture engine + its own sheet; coarse-pointer devices only (D-pending in P3.2)
+  entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 4.5), // own code ~2.8 + internal anchors ~1.2 counted again (D075); keymap loads on demand
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
   entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 3.1), // 2.94: roving, commands mirror, RTL and coarse targets doubled the concept's 2 KB
   entry('@3sln/ui/media', 'src/compositions/media/index.js', 4.2), // 4.03 after the P2.1 measurement change

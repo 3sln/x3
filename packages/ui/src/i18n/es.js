@@ -81,6 +81,8 @@ export default {
     "Fine": "Fino",
     "Higher is finer": "Más arriba, más fino",
     "Rest on it, then slide up to adjust": "Detente encima y desliza hacia arriba para ajustar",
+    "Quick item {n}": "Acceso rápido {n}",
+    "No quick item in this slot": "No hay ningún acceso rápido en esta posición",
   },
   'x3ui.keymap': {
     'Ctrl': 'Ctrl',

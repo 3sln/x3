@@ -46,7 +46,7 @@ x3ui-nook-frame:state(floating) .tabbar { display: none }
 
 **States** for the app's CSS: `:state(on)` or `:state(off)`, and while on, `:state(docked)` or `:state(floating)`. Hide chrome with a selector (any depth, any media query), never by re-rendering: `x3ui-nook-frame:state(floating) .toolbar .extra { display: none }`. **Event** `x3ui-nook-change` (bubbles, composed) with `{mode, suspended, prefs}` for apps that must re-render instead.
 
-**On and off is a command.** The frame registers `nook.enabled` (a toggle that stays reachable under app dialogs), so an app's Settings switch is just `<button data-command="nook.enabled">` and the palette lists it too. It also registers `nook.menu` and `nook.options` (unavailable, with a reason, while the nook is off or suspended).
+**On and off is a command.** The frame registers `nook.enabled` (a toggle that stays reachable under app dialogs), so an app's Settings switch is just `<button data-command="nook.enabled">` and the palette lists it too. It also registers `nook.menu` and `nook.options` (unavailable, with a reason, while the nook is off or suspended); their keys come with the keyboard layer (below).
 
 ## The dock
 
@@ -103,6 +103,32 @@ On a device with a touch screen the frame loads its touch layer on first use. Ev
 
 With a mouse the same drags work (hold is a long press). Apps that want the gestures on a device without a touch screen (a demo, a kiosk) attach the layer themselves: `ui.nook.use((await import('@3sln/ui/nook/touch')).default)`.
 
+## On desktop: the keyboard
+
+With a mouse or trackpad the frame loads its keyboard layer, and with it [`@3sln/ui/keymap`](./?c=%2Fkeymap.md) (the hold controller, the hints overlay, the shortcut editor and this app's saved remaps). Every nook surface has a default key, registered as a command, so the shortcut editor lists it and the person can remap it:
+
+| Surface | Command | Default |
+|---|---|---|
+| Quick item N | `quick.1` … `quick.9` | Alt+1 … Alt+9 (⌥1 … ⌥9) |
+| Everything (the menu) | `nook.menu` | Alt+M (⌥M) |
+| Nook options | `nook.options` | Alt+, (⌥,) |
+| Find | `nook.find` | Mod+K: [search](./?c=%2Fsearch.md) or the [palette](./?c=%2Fpalette.md) own it when loaded (the palette keeps Mod+Shift+P); without them it opens the menu's field |
+| Keyboard shortcuts (the editor) | `nook.keys` | ? |
+| Guide | `nook.guide` | Alt+G (⌥G) |
+
+They follow the [keys](./?c=%2Fkeys.md) rules: digits by position (AZERTY and ⌥ work), letters by what the key types, never while typing in a field (shadow-DOM fields included), Space and Enter left to a focused control, and none of them act while the nook is off or suspended under a dialog.
+
+- **Hold Alt (⌥)** for about half a second and the quick items appear beside the nook, **numbered 1 to N from left to right** like the digit row (in a right-to-left page too), unavailable ones dimmed in place, with the app's other Alt shortcuts listed below. Press a digit while holding to run that item; let go and they disappear. A quick tap does nothing (Windows keeps its menu-bar Alt). It is the keymap's hold controller, so Alt+Shift (switching keyboard layouts), Option-click and Alt-drag, VoiceOver's Control+Option, AltGr, Option-typing in a field and Alt+Tab never show it. **Alt+digit** works without the hold.
+- **Sequences** (`g d`, `c c`): the keys that can follow appear beside the nook after a short pause, and the sequence then waits for the next key, Escape, a click or a blur, with no timeout, so a slow typist still gets there.
+- **The handle with keyboard focus** shows the same numbered strip: a digit picks, ↑ opens the menu, Enter opens it too. Its tooltip names the menu's shortcut and sits beside the handle, clear of the strip.
+- **A choice with three or more options, or a range,** picked by key opens the menu and asks there (the options, or the value), instead of guessing.
+
+The nook mounts its own `<x3ui-key-hints>` while it is on, so an app with the nook should not add another. If the app has not called `ui.keymap.load(app)`, the nook loads the remaps saved for its own `app` id.
+
+<deck-demo id="x3ui-nook-desktop" src="/demos/nook-desktop.js"></deck-demo>
+
+The demo is a small flashcard app: decks reached by `g 1` … `g 3`, deck verbs as quick items, and a study session that takes the strip over, so Alt+1 … Alt+4 grade (Again, Hard, Good, Easy) once the answer shows.
+
 ## Under an app's modal
 
 While an app's modal dialog is open (a plain `dialog.showModal()` included) the nook **suspends**: the handle hides, its surfaces close, any gesture in flight is cancelled, its anchors step aside, and none of its keys or gestures act (Escape belongs to the dialog).
@@ -144,7 +170,7 @@ For the touch and keyboard layers: `interaction()` returns `{signal, end}`, whos
 
 ## Not yet
 
-Touch: a switch for the haptic ticks, the first-run hint, and hiding the handle while the on-screen keyboard is up. The keyboard layer (hold Alt for numbered quick items, shortcuts for every nook surface, the sequences overlay, the hands-on guide) builds on this frame next.
+Touch: a switch for the haptic ticks, the first-run hint, and hiding the handle while the on-screen keyboard is up. The hands-on guide builds on this frame next. Inside a modal with a nook scope, Alt+digit and the handle's strip work but holding Alt shows nothing yet (the hold controller never arms under a modal).
 
 ## Text and tokens
 

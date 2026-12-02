@@ -119,7 +119,9 @@ export default function attach(nook) {
   const fmt = (s, v) => { try { return s.format ? String(s.format(v)) : String(v); } catch { return String(v); } };
 
   // Nook's own swipe-sensitivity setting (listed in the menu's Nook group).
-  offs.push(ui.commands.register({name: 'nook.sensitivity', kind: 'choice', group: () => T('Nook'), label: () => T('Swipe sensitivity'),
+  // Same shape as P3.3's nook.* surface commands: group Nook, inLayer, unavailable while the nook is off or suspended.
+  const off = () => (nook.mode === 'off' ? T('Nook is off') : !nook.handle ? T('Not while a dialog is open') : false);
+  offs.push(ui.commands.register({name: 'nook.sensitivity', kind: 'choice', group: () => T('Nook'), label: () => T('Swipe sensitivity'), inLayer: true, disabled: off,
     description: () => T('How far a swipe travels before it counts'),
     options: () => [{value: 'gentle', label: T('Gentle')}, {value: 'normal', label: T('Normal')}, {value: 'quick', label: T('Quick')}],
     value: () => sens, run: v => { sens = LOCK[v] ? v : 'normal'; writeSens(store, sens); }}));

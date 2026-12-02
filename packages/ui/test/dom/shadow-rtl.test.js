@@ -22,6 +22,7 @@ import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
 import nook from '../../../../deck/demos/nook.js';
 import nookTouch from '../../../../deck/demos/nook-touch.js';
+import nookDesktop from '../../../../deck/demos/nook-desktop.js';
 import placeBasic from '../../../../deck/demos/place-basic.js';
 import palette from '../../../../deck/demos/palette.js';
 import pick from '../../../../deck/demos/pick.js';
@@ -33,7 +34,7 @@ import toast from '../../../../deck/demos/toast.js';
 import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
-const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, media, menu, motion, nook, 'nook-touch': nookTouch, 'place-basic': placeBasic,
+const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, media, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'place-basic': placeBasic,
   palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -384,6 +385,34 @@ for (const mode of MODES) {
       expect(time()).to.not.equal(before); // only the command moved the position (back 15 s)
       expect(w.document.querySelector('x3ui-popover.menu')).to.equal(null);
       for (const k of Object.keys(localStorage)) if (k.startsWith('nook:')) localStorage.removeItem(k);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('nook-desktop: real keys: Alt+1 starts a session, Space reveals, Alt+3 grades from the takeover strip; held Alt shows the badges by the nook', async () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:') || k.startsWith('x3ui:')) localStorage.removeItem(k);
+      m = await mount(nookDesktop, mode);
+      const f = m.$('x3ui-nook-frame');
+      expect(await until(() => ui.commands.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000), 'keyboard layer attached').to.equal(true);
+      document.activeElement?.blur?.();
+      await sendKeys({press: 'Alt+1'});
+      expect(await until(() => m.$('#out').textContent.startsWith('studying'))).to.equal(true);
+      expect(f.quick().map(s => s.name)).to.deep.equal(['study.again', 'study.hard', 'study.good', 'study.easy'], 'the session took the strip over');
+      await sendKeys({press: 'Space'});
+      expect(await until(() => ui.commands.get('study.good')?.enabled)).to.equal(true);
+      await sendKeys({press: 'Alt+3'});
+      expect(await until(() => m.$('#out').textContent === 'graded good')).to.equal(true);
+      ui.keymap.configure({holdDelay: {Alt: 60, Mod: 900}});
+      await sendKeys({down: 'Alt'});
+      const card = () => f.root.querySelector('.qh:popover-open');
+      expect(await until(card), 'held Alt shows the strip').to.be.ok;
+      await settle(card());
+      const xs = [...card().querySelectorAll('.q')].map(q => q.getBoundingClientRect().left);
+      expect(xs[0]).to.be.below(xs[3], '1 is leftmost in rtl too');
+      expect(inViewport(card().getBoundingClientRect())).to.equal(true);
+      await sendKeys({up: 'Alt'});
+      expect(await until(() => !card())).to.equal(true);
+      ui.keymap.configure({holdDelay: {Alt: 450, Mod: 900}});
+      for (const k of Object.keys(localStorage)) if (k.startsWith('nook:') || k.startsWith('x3ui:')) localStorage.removeItem(k);
       expect(errors).to.deep.equal([]);
     });
 
