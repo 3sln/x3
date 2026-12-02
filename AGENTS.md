@@ -46,6 +46,7 @@ Rules for every contributor, human or agent:
 packages/ui/src/core/**             → "@3sln/ui"
 packages/ui/src/compositions/<x>/** → "@3sln/ui/<x>"
 packages/ui/src/theme/**            → "@3sln/ui/theme" (DOM-free)
+packages/ui/src/icons/**            → generated icon sets (lucide: lazy shards; "@3sln/ui/icons/material")
 packages/ui/src/internal/**         → not public
 packages/audiobook/**               → "@3sln/audiobook" (DOM-free)
 deck/                               → cards (*.md) and demos (deck/demos/)

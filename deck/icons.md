@@ -20,7 +20,9 @@ slug: icons
 
 The host is an inline box aligned to the **cap height** (`vertical-align: calc((1cap - var(--x3-icon-size)) / 2)`), so it sits correctly in text of any size. The stroke is non-scaling (`--x3-icon-stroke`, 1.5px): one optical weight at every size. Big feature icons go in a tinted circle, not at 3x size. Icon-only buttons need an `aria-label` (see [Conventions](./?c=%2Fconventions.md)).
 
-The icon owns a shadow root and clones its glyph nodes from the per-document sprite, so it works at any shadow depth with no fetch and no cross-root `<use>`.
+The icon owns a shadow root and clones its glyph nodes from a per-document cache (each glyph is parsed once), so it works at any shadow depth with no fetch and no cross-root `<use>`.
+
+<deck-demo id="x3ui-icons" src="/demos/icons.js"></deck-demo>
 
 ## Colour and layers
 
@@ -51,7 +53,7 @@ ui.icons.registerSet('brand', {
   shards: {all: {keys: ['play', 'bookmark'], load: () => import('./brand-icons.js')}},
   catalogue: {'brand-mark': () => import('./brand/mark.js')},   // vendor names, for pins
 });
-import '@3sln/ui/icons/material';   // optional set: Material Symbols Rounded
+import '@3sln/ui/icons/material';   // optional set: Material Symbols Rounded, registers as 'material'
 ```
 
 Selection is CSS and inherits, so it is scopeable like any token:
@@ -63,24 +65,37 @@ Selection is CSS and inherits, so it is scopeable like any token:
 
 Resolution, per key: `ui.icons.define` override, then each set in the chain in order, then **Lucide** (the built-in default, always last), then the error glyph. A set that has the key but has not loaded wins over a later ready one, so the icon stays pending rather than flashing a fallback. An unregistered set name in the chain is skipped with one warning.
 
-Browsers fire no event when a custom property changes, so after a change to `--x3-icons` call `ui.icons.refresh(root?)` (shadow roots included). Resolution is batched per frame: icons resolve on the next frame, not synchronously.
+Browsers fire no event when a custom property changes, so after a change to `--x3-icons` call `ui.icons.refresh(root?)` (shadow roots included). Registering a set or shard, or calling `define`, refreshes every live icon for you. The chain is read when an icon connects, and resolution is batched per frame: all queued icons have their `--x3-icons` read first and are then drawn, so 500 icons resolve in one flush (about 4 ms in Chromium and 16 to 21 ms in Firefox on a laptop) and never on the connecting call itself.
 
 Set metrics are `viewBox`, `paint` (`stroke` or `fill`), `strokeScale`, `scale` and `shift` (optical adjustments), and `layers`.
 
 ## Pins
 
-`<x3ui-icon key="material:notifications">` selects one exact vendor glyph from a set's catalogue. A pin **bypasses the chain, overrides and theming** but still lazy-loads. An unknown vendor name or unregistered set shows the error state with `reason: 'unknown'` or `'unknown-set'`. Use pins sparingly, because they ignore themes.
+`<x3ui-icon key="material:notifications">` and `<x3ui-icon key="lucide:audio-lines">` select one exact vendor glyph from a set's catalogue (one module per icon behind a lazy index; the default catalogues hold the glyphs behind the semantic keys, by vendor name: `lucide:audio-lines` for the `waveform` key, `lucide:trash-2` for `delete`; Material adds a short list of extras). Import `@3sln/ui/icons/lucide/all` to open pins to every Lucide icon, at the cost of one tiny chunk per icon in your bundler output (2,490); the full Material catalogue (about 3,900 glyphs) is not shipped. A pin **bypasses the chain, overrides and theming** but still lazy-loads. An unknown vendor name or unregistered set shows the error state with `reason: 'unknown'` or `'unknown-set'`. Use pins sparingly, because they ignore themes.
 
 ## Loading: core plus shards
 
-The runtime ships a small core (close, back, more, chevrons, check, add, search, menu, help, error, warning, info, and the missing glyph) and a manifest mapping names to group shards (nav, actions, media, content, status, system, misc; 10 to 17 icons each). Shards load through static `import()` specifiers, so bundlers split them, with one fetch per window.
+The runtime ships a small core (16 glyphs: close, back, more, more-vertical, the four chevrons, check, add, search, menu, help, error, warning, info; plus the missing glyph) and a manifest mapping the other 78 keys to group shards (nav, actions, media, content, status, system; 10 to 17 icons each, 0.6 to 0.9 kB gzipped). Shards load through static `import()` specifiers, so bundlers split them, with one fetch per shard.
 
 - `ui.icons.status(name)` is synchronous: `ready`, `pending`, `error` or `unknown`.
 - `ui.icons.preload(['play', 'pause'] | 'media')` resolves `{loaded, failed}` and never rejects.
 - While loading, the icon keeps its box (no layout shift) and stays empty. It gets `:state(pending)` only after 100ms, so fast loads never flicker.
 - Failure sets `:state(error)`, fires composed `x3ui-icon-error` with `{key, reason}` (`unknown` or `load`) and retries on the next connect or preload.
-- `ui.icons.registerShard(id, {names, load}, set)` extends a set. For SSR, `ssr.iconSvg(key, {sets})` takes the chain explicitly (servers cannot read computed styles).
+- `ui.icons.registerShard(id, {keys, load}, set)` extends a set.
+- `el.retry()` forces another attempt.
+
+### On the server
+
+`ssr.iconSvg(key, {label, size, sets})` returns an inline `<svg class="x3-icon">` and takes the chain explicitly (servers cannot read computed styles). Core glyphs render at once; for others `await ssr.loadIcons(keys, {sets})` first (a server imports shards freely). `ssr.iconPreloads(keys, {sets, base})` returns `<link rel="modulepreload">` tags for the shards (and pin modules) a page will hydrate; `base` is where the package's `src/icons/` is served.
+
+## Build pipeline
+
+The glyph data is generated from the pinned vendor packages (`lucide-static`, `@material-symbols/svg-400`, both exact devDependencies) by `bun run bake`, which also bakes the tokens: `packages/ui/scripts/icons-data.mjs` holds the semantic map for each set, the groups and the layer annotations, and `scripts/bake-icons.mjs` writes `src/icons/<set>/` (the set definition, one module per group, the catalogue) and `LICENSES/`. Everything generated is committed, and `bun run lint` runs `bake-icons.mjs --check` (also a test), which fails when a file differs from a fresh run or is no longer generated. To add a semantic key, add its mapping in both sets and a group entry, then bake.
+
+## Sizes
+
+Core adds about 4.8 kB gzipped for icons (registry, element, sheet, the 16 core glyphs and the manifest). Everything else is a separate chunk: a Lucide shard is 0.6 to 0.9 kB gzipped, the Lucide pin index 0.9 kB (loaded on the first `lucide:` pin only; the opt-in all-icons index is 18.6 kB), the Material entry 3 kB (manifest and pin index) and a Material shard 2 to 3.5 kB.
 
 ## Licences
 
-Lucide (ISC) is the default; Material Symbols Rounded (Apache-2.0) is an optional set. Every bundled set ships its licence text and a notice of changes in `LICENSES/` (renamed to semantic keys, optical scale transform, layer annotations; path data unmodified).
+Lucide (ISC) is the default; Material Symbols Rounded (Apache-2.0) is an optional set. Every bundled set ships its licence text and a notice of changes in `LICENSES/` (`lucide-ISC.txt`, `material-symbols-Apache-2.0.txt`, `NOTICE.txt`; included in the package `files`). The notice lists the changes: renamed to semantic keys, the optical scale transform, layer annotations; path data unmodified.

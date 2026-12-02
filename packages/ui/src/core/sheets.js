@@ -125,7 +125,7 @@ const BASE = `@layer x3.base{
   /* SSR icons: same look as <x3ui-icon> without JS. */
   :where(svg.x3-icon){display:inline-block;inline-size:var(--x3-icon-size,1.25em);block-size:var(--x3-icon-size,1.25em);
     vertical-align:-.25em;vertical-align:calc((1cap - var(--x3-icon-size,1.25em)) / 2);flex:none;fill:none;stroke:currentColor;
-    stroke-width:var(--x3-icon-stroke,1.5px);stroke-linecap:round;stroke-linejoin:round;}
+    stroke-width:calc(var(--x3-icon-stroke,1.5px) * var(--x3-icon-stroke-scale,1));stroke-linecap:round;stroke-linejoin:round;transform-origin:50% 50%;}
   :where(svg.x3-icon *){vector-effect:non-scaling-stroke;}
   :where(svg.x3-icon[data-paint=fill]){fill:currentColor;stroke:none;}
   :where(svg.x3-icon .solid){fill:var(--x3-icon-fill,none);}
