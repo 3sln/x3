@@ -53,6 +53,8 @@ export const source = {
   nook23: nook("Reset nook for this app?"),
   nook24: nook("Its button and on or off go back to the defaults."),
   nook25: nook("Reset"),
+  nookDesk0: nook("Quick item {n}"),
+  nookDesk1: nook("No quick item in this slot"),
   keymap0: keymap('Ctrl'),
   keymap1: keymap('Alt'),
   keymap2: keymap('Shift'),

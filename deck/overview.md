@@ -59,7 +59,7 @@ Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run de
 | [Media](./?c=%2Fmedia.md) | `@3sln/ui/media`: Transport, `mediaCommands`, `mediaSession`, `<x3ui-media-scrubber>` |
 | [Toolbar](./?c=%2Ftoolbar.md) | `@3sln/ui/toolbar`: `<x3ui-toolbar>` folds low-priority buttons into a menu, one tab stop, entries share their command |
 | [Toasts](./?c=%2Ftoast.md) | `@3sln/ui/toast`: `ui.toast` with Undo, a polite live region that works inside modals, placed through anchors |
-| [Nook](./?c=%2Fnook.md) | `@3sln/ui/nook`: `<x3ui-nook-frame>` and `<x3ui-nook-dock>`, opt-in per person and app, stable quick slots, suspends under modals |
+| [Nook](./?c=%2Fnook.md) | `@3sln/ui/nook`: `<x3ui-nook-frame>` and `<x3ui-nook-dock>`, opt-in per person and app, stable quick slots, suspends under modals, hold Alt for numbered quick items |
 | [Internationalisation](./?c=%2Fi18n.md) | `ui.i18n`: the translation chain, scopes, locale |
 | [Accessibility and contrast](./?c=%2Faccessibility.md) | Contrast floors, focus, keyboard |
 | [Contributing](./?c=%2Fcontributing.md) | Adding a component |

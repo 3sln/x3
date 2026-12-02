@@ -262,7 +262,7 @@ describe('x3ui-nook-frame: menu and options', () => {
     expect(await until(() => optionsMenu(f)?.open)).to.equal(true);
     const items = () => [...optionsMenu(f).querySelectorAll('button')].map(b => b.textContent.trim());
     expect(items()).to.include.members(['Guide', 'Side', 'Button', 'Turn the nook off', 'Reset nook for this app']);
-    expect(items()).to.not.include('Keyboard shortcuts', 'no keymap composition loaded');
+    expect(items().includes('Keyboard shortcuts'), 'only with @3sln/ui/keymap (the keyboard layer loads it)').to.equal(!!ui.keymap);
     [...optionsMenu(f).querySelectorAll('x3ui-menu button')].find(b => b.textContent.trim() === 'Left').click();
     expect(handleOf(f).dataset.hand).to.equal('left');
     handleOf(f).dispatchEvent(new KeyboardEvent('keydown', {key: 'F10', shiftKey: true, bubbles: true, composed: true, cancelable: true}));

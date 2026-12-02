@@ -1,16 +1,212 @@
-// Nook's keyboard layer (P3.3 builds it; this is the seam). Loaded lazily by the frame when there is a
-// fine pointer (or no coarse one), and attached with `nook.use(attach)`.
+// Nook's keyboard layer. Loaded lazily by the frame when there is a fine pointer (or no coarse one),
+// and attached with `nook.use(attach)`. It adds no second key dispatcher and no second hold controller:
 //
-// What it gets (see frame.js): `nook.quick()` and `nook.runQuick(i, {source: 'alt-digit', signal})`,
-// `nook.open('menu' | 'options' | 'find' | 'palette' | 'keys' | 'guide')`, `nook.interaction()`,
-// `nook.root`, `nook.handle` (the anchor for overlays; it is also the `hints` anchor provider), and the
-// frame's commands `nook.menu` and `nook.options`, registered without keys: this layer owns the
-// default shortcuts (its own `ui.commands` registrations, e.g. `quick.1..9` on Alt+digit), so the
-// keymap editor lists and remaps them. Planned: the Alt-hold strip from `ui.keymap` `hold` events
-// (D016), shortcuts for every nook surface, the sequences overlay.
+//   - default keys for every nook surface, as `ui.commands` registrations of its own (stacked over the
+//     frame's key-less `nook.menu` / `nook.options`), so the keymap editor lists and remaps them:
+//     Alt+M menu, Alt+, options, Mod+K find (below search and the palette, which own it when loaded),
+//     Alt+G guide, ? shortcuts, and `quick.1..9` on Alt+1..9 (slot N in strip order);
+//   - HOLD Alt: `ui.keymap`'s hold controller (it already refuses Alt+Shift, VoiceOver, Option-click
+//     and drag, Option-typing, AltGr, Alt+Tab) emits `hold`; while the nook is on and has quick items
+//     the nook answers it with the quick items, badged 1..N left to right like the digit row, plus the
+//     app's other live Alt chords. Passive: aria-hidden, inert, never focused. Alt+digit runs the item
+//     (the controller hides on the chord); release hides;
+//   - a pending sequence: the keymap's `<x3ui-key-hints>`, mounted in the nook's root and placed by the
+//     `hints` anchor the frame provides, so candidates surface beside the nook; while it is mounted the
+//     sequence waits for the next key, Escape, a click or blur (no timeout: review D9);
+//   - the handle with keyboard focus: the same badged strip shows, digits 1..9 pick and ArrowUp opens
+//     the menu; `aria-keyshortcuts` names the menu's keys (the tooltip shows them).
+//
+// A 3+ option choice or a range picked by key opens the menu and asks there (a pick step).
+// `@3sln/ui/keymap` is loaded on demand: the hold controller, hints, editor and the user's remaps
+// (`ui.keymap.load(app)` unless the app loaded its own) come with the keyboard layer.
+import {registerSheet} from '../../core/registry.js';
+import {install} from '../../core/install.js';
+import {aria} from '../../core/keys-identity.js';
+import {anchors} from '../../internal/anchors.js';
+
+export const DESKTOP_CSS = `
+.qh{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg)}
+.qh:not(:popover-open){display:none}
+.qh .card{padding:var(--x3-space-2) 0;border-radius:var(--x3-radius-float);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);
+  font:var(--x3-weight-regular) var(--x3-text-sm)/1.4 var(--x3-font-ui);max-inline-size:min(40rem,calc(100vw - 16px))}
+.qh .hd{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3) var(--x3-space-2);color:var(--x3-fg-muted)}
+.qh .row{display:flex;flex-wrap:wrap;gap:var(--x3-space-1);padding:0 var(--x3-space-2)}
+.qh .q{position:relative;display:grid;justify-items:center;gap:2px;inline-size:4.25rem;padding:var(--x3-space-2) 2px var(--x3-space-1);border-radius:var(--x3-radius-3);--x3-icon-size:1.35rem}
+.qh .q span{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
+.qh .q[data-off]{opacity:.4}
+.qh .q[data-on]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+.qh .q b{position:absolute;inset-block-start:2px;right:.55rem;min-inline-size:1.15rem;block-size:1.15rem;border-radius:999px;background:var(--x3-accent);color:var(--x3-accent-ink);font:700 11px/1.15rem var(--x3-font-mono);text-align:center}
+.qh ul{list-style:none;margin:var(--x3-space-2) 0 0;padding:var(--x3-space-2) 0 0;border-block-start:1px solid var(--x3-line)}
+.qh li{display:flex;align-items:center;gap:var(--x3-space-2);padding:.2rem var(--x3-space-3)}
+.qh li span{flex:1;min-inline-size:0}
+.handle:focus-visible,.cell:focus-visible{opacity:1;outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
+@media (forced-colors:active){.qh .card{border:1px solid CanvasText;box-shadow:none}.qh .q b{border:1px solid CanvasText}}
+`;
+registerSheet('nookDesktop', DESKTOP_CSS);
+
+const SLOTS = 9; // Alt+1..9
+const MAX_REST = 8; // other Alt chords listed under the strip
+
 export default function attach(nook) {
+  const doc = nook.ownerDocument, ui = install(doc), root = nook.root;
+  const tr = (s, p) => String(ui.i18n.for(nook, 'x3ui.nook')(s, p));
+  const el = (tag, cls, ...kids) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
+  const sheet = ui.css.nookDesktop;
+  if (sheet && !root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+
+  const offs = [], wired = new Set();
+  let dead = false, card = null, shown = null, ix = null, hints = null, seq = null;
+
+  /* ---- the nook's own keys: one registration per surface, remappable by id ---- */
+  const off = () => (nook.mode === 'off' ? tr('Nook is off') : !nook.handle ? tr('Not while a dialog is open') : false);
+  const group = () => tr('Nook');
+  const surface = (name, view, keys, more) => ({name, keys, group, inLayer: true, disabled: off, run: () => nook.open(view), ...more});
+  offs.push(ui.commands.register([
+    surface('nook.menu', 'menu', ['Alt+M'], {label: () => tr('Everything here'), icon: 'nook', listed: false}),
+    surface('nook.options', 'options', ['Alt+,'], {label: () => tr('Nook options'), icon: 'settings'}),
+    // below <x3ui-search> (0) and the palette (-10): with either loaded, Mod+K opens it; without, the menu's field
+    surface('nook.find', 'find', ['Mod+K'], {label: () => tr('Find an action'), icon: 'search', listed: false, allowInEditable: true, priority: -20}),
+    surface('nook.guide', 'guide', ['Alt+G'], {label: () => tr('Guide'), icon: 'info'}),
+    surface('nook.keys', 'keys', ['?'], {label: () => tr('Keyboard shortcuts'), icon: 'keyboard'}),
+    ...Array.from({length: SLOTS}, (_, i) => ({
+      name: `quick.${i + 1}`, keys: [`Alt+${i + 1}`], group, inLayer: true, listed: false,
+      label: () => tr('Quick item {n}', {n: i + 1}),
+      disabled: () => off() || (!slots()[i] && tr('No quick item in this slot')),
+      run: () => quick(i, 'alt-digit'),
+    })),
+  ]));
+
+  // The slots, read once per task: `nook.quick()` lists every command, these nine included, so a fresh read
+  // per `quick.N` state would recurse (the placeholder answers the nested reads; quick.* are never slots).
+  let memo = null;
+  function slots() {
+    if (!memo) { memo = []; memo = nook.quick(); queueMicrotask(() => { memo = null; }); }
+    return memo;
+  }
+
+  /** Run slot i; a 3+ choice or a range opens the menu and asks there. */
+  async function quick(i, source) {
+    const x = ix ?? nook.interaction();
+    const r = await nook.runQuick(i, {source, signal: x.signal});
+    if (x !== ix) x.end();
+    if (!r.expand) return r;
+    const m = await nook.open('menu');
+    if (!m?.pick) return r;
+    const {runCommand} = await import('../pick/commands.js');
+    const a = await runCommand(ui, r.expand.name, {source: 'nook'});
+    if (a?.ask) { m.pick.input.focus(); m.pick.ask(a.ask); }
+    return r;
+  }
+
+  /* ---- the badged strip: passive, beside the nook ---- */
+  function show(kind, rest = []) {
+    const q = nook.quick();
+    if (!q.length || !nook.handle) return false;
+    if (!card) {
+      card = el('div', 'qh');
+      card.setAttribute('popover', 'manual');
+      card.setAttribute('aria-hidden', 'true');
+      card.setAttribute('inert', '');
+      card.dataset.x3Layer = 'none'; // never a layer: it blocks nothing and nothing suspends it
+    }
+    if (card.parentNode !== root) root.append(card);
+    const row = el('div', 'row');
+    row.dir = 'ltr'; // 1 is leftmost, like the digit row, in every direction
+    q.forEach((s, i) => {
+      const icon = el('x3ui-icon');
+      icon.setAttribute('key', s.icon);
+      const b = el('div', 'q', icon, el('b', '', String(i + 1)), el('span', '', String(s.label ?? '')));
+      b.dataset.name = s.name;
+      b.toggleAttribute('data-off', !s.enabled);
+      b.toggleAttribute('data-on', !!s.checked);
+      row.append(b);
+    });
+    const mac = ui.keys.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
+    const hd = el('div', 'hd', ...(kind === 'hold' ? [el('kbd', '', alt)] : []), tr('Quick items'));
+    const list = rest.length ? el('ul', '', ...rest.slice(0, MAX_REST).map(c => el('li', '', el('span', '', String(c.label ?? '')), el('kbd', '', c.keys)))) : '';
+    card.replaceChildren(el('div', 'card', hd, row, list));
+    card.dataset.kind = shown = kind;
+    if (!card.matches(':popover-open')) card.showPopover();
+    anchors(ui).place(card, 'hints', {shape: 'row'});
+    return true;
+  }
+  function hide() {
+    shown = null;
+    if (card?.matches(':popover-open')) card.hidePopover();
+    ix?.end(); ix = null;
+  }
+
+  // Alt held: answer the keymap's `hold` before the generic hints list does (it listens later)
+  const onHold = e => {
+    const d = e.detail;
+    if (!d) { if (shown === 'hold') hide(); return; }
+    if (d.fam !== 'Alt' || !show('hold', d.candidates.filter(c => !/^quick\./.test(c.id)))) return;
+    e.stopImmediatePropagation();
+    if (!ix) {
+      ix = nook.interaction();
+      ix.signal.addEventListener('abort', () => { ix = null; hide(); ui.keymap?.pause()(); }); // off or suspended mid-hold
+    }
+  };
+
+  /* ---- the sequence overlay and the hold controller come with <x3ui-key-hints> in the nook's root ---- */
+  function sync() {
+    if (dead) return;
+    const want = !!ui.keymap && nook.isConnected && nook.mode !== 'off';
+    if (want && !hints) {
+      seq = ui.keys.configure().sequenceTimeout;
+      ui.keys.configure({sequenceTimeout: Infinity});
+      root.append(hints = doc.createElement('x3ui-key-hints'));
+    } else if (!want && hints) {
+      hints.remove(); hints = null;
+      ui.keys.configure({sequenceTimeout: seq});
+    }
+    if (!nook.handle) hide();
+  }
+  nook.addEventListener('x3ui-nook-change', sync);
+  offs.push(() => nook.removeEventListener('x3ui-nook-change', sync));
+  import('../keymap/index.js').then(() => {
+    if (dead || !ui.keymap) return;
+    if (ui.keymap.app == null) ui.keymap.load(nook.app);
+    ui.keymap.addEventListener('hold', onHold);
+    offs.push(() => ui.keymap.removeEventListener('hold', onHold));
+    ui.commands.changed();
+    sync();
+  }).catch(() => {}); // offline mid-load: the keys above still work, without the hold strip and hints
+
+  /* ---- each handle element: shortcuts named, focus shows the strip, digits pick ---- */
+  const label = h => {
+    const v = ui.keys.keysOf('nook.menu').filter(k => !/\s/.test(k.trim())).map(k => { try { return aria(k, {mac: ui.keys.isMac}); } catch { return ''; } }).filter(Boolean);
+    v.length ? h.setAttribute('aria-keyshortcuts', v.join(' ')) : h.removeAttribute('aria-keyshortcuts');
+  };
+  const relabel = () => wired.forEach(label);
+  ui.keys.addEventListener('change', relabel);
+  offs.push(() => ui.keys.removeEventListener('change', relabel));
+
   return {
-    handle(el) { return () => {}; },
-    dispose() {},
+    handle(h) {
+      const ac = new ui.win.AbortController(), o = {signal: ac.signal};
+      wired.add(h);
+      label(h);
+      // the tooltip goes beside a floating handle, toward the page, so the strip above it stays clear
+      const side = () => { if (h.classList.contains('handle')) h.dataset.tipPlacement = nook.prefs.hand === 'left' ? 'right' : 'left'; };
+      h.addEventListener('pointerenter', side, o);
+      h.addEventListener('focus', () => { side(); if (h.matches(':focus-visible')) show('focus'); }, o);
+      h.addEventListener('blur', () => { if (shown === 'focus') hide(); }, o);
+      h.addEventListener('keydown', e => {
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        const n = /^Digit([1-9])$/.exec(e.code)?.[1];
+        if (n && nook.quick()[n - 1]) { e.preventDefault(); quick(n - 1, 'handle'); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); nook.open('menu'); }
+        else if (e.key === 'Escape' && shown === 'focus') hide();
+      }, o);
+      return () => { ac.abort(); wired.delete(h); h.removeAttribute('aria-keyshortcuts'); delete h.dataset.tipPlacement; if (shown === 'focus') hide(); };
+    },
+    dispose() {
+      dead = true;
+      hide();
+      card?.remove();
+      if (hints) { hints.remove(); hints = null; ui.keys.configure({sequenceTimeout: seq}); }
+      offs.splice(0).forEach(f => f());
+    },
   };
 }

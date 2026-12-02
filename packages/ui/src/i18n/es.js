@@ -67,6 +67,8 @@ export default {
     "Reset nook for this app?": "¿Restablecer el nook en esta app?",
     "Its button and on or off go back to the defaults.": "Su botón y si está activado vuelven a los valores predeterminados.",
     "Reset": "Restablecer",
+    "Quick item {n}": "Acceso rápido {n}",
+    "No quick item in this slot": "No hay ningún acceso rápido en esta posición",
   },
   'x3ui.keymap': {
     'Ctrl': 'Ctrl',
