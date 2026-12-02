@@ -1,52 +1,62 @@
 import {adopt} from './adopt.js';
-import {choiceStep, rangeStep, install} from '@3sln/ui/pick';
+import {explain} from './explain.js';
+import {install} from '@3sln/ui/pick';
 
-// The quick-pick shell with five sources: a sync list, a slow one that appends below, a failing one, a hanging one
-// ("still searching…", then "timed out"), and 120 numbers (Show N more). Rows: a switch that stays open, a choice and a
-// range that ask in the same field, and picks that close and are remembered under "Recent".
+// A file browser's "Move to…" picker. Two sources fill it: your folders (a local list, instant) and
+// shared drives (a server call that answers later). The folder a file is already in is listed but
+// disabled, with the reason. Folders you move to are remembered under "Recent".
+const FOLDERS = ['Documents', 'Photos', 'Projects', 'Projects/Website', 'Receipts'];
+const SHARED = ['Family photos', 'Team projects', 'Tax papers'];
+
 export default driver => {
-  driver.panel('Quick pick', (container, signal) => {
+  const sheet$ = driver.property('Bottom sheet', {type: 'checkbox', defaultValue: false});
+  driver.panel('Demo', (container, signal) => {
     const ui = adopt(container), picker = install(ui);
-    container.innerHTML = `
-      <div style="display:grid;gap:12px;font-size:var(--x3-text-sm)">
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="x3-secondary" id="open">Open the pick</button>
-          <button class="x3-secondary" id="sheet">As a bottom sheet</button></div>
-        <p style="margin:0;max-inline-size:34rem">Type to filter. The slow source arrives after the rows settle and lands below them; nothing already painted moves. Arrow, then watch.</p>
-        <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output></div>`;
-    const out = container.querySelector('#out');
-    let dark = false, volume = 40, theme = 'auto';
+    const {steps, narrate} = explain(container);
+    container.append(steps(
+      'Click <b>Move to…</b> and type <code>pro</code>. Your folders filter as you type; shared drives answer a moment later and land below, so the row you are aiming at never jumps.',
+      '<b>Documents</b> is greyed out: the file is already there, and the row says so.',
+      'Pick a folder, then open <b>Move to…</b> again: that folder comes first, under Recent.',
+      'On a phone it opens as a bottom sheet you can drag down. On desktop, narrow the window or tick the <b>Bottom sheet</b> property.',
+    ));
+    const app = document.createElement('div');
+    app.innerHTML = `<style>
+        .file{display:flex;gap:var(--x3-space-3);align-items:center;flex-wrap:wrap;max-inline-size:30rem;
+          padding:var(--x3-space-2) var(--x3-space-3);border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)}
+        .file .name{flex:1 1 10rem} .file small{display:block;color:var(--x3-fg-muted)}
+      </style>
+      <div class="file"><x3ui-icon key="file"></x3ui-icon><span class="name">Budget 2027.xlsx<small></small></span>
+        <button class="x3-secondary" id="open">Move to…</button></div>`;
+    container.append(app);
+    const say = narrate();
+    const file = {name: 'Budget 2027.xlsx', folder: 'Documents'};
+    const paint = () => { app.querySelector('small').textContent = `In ${file.folder}`; };
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    const has = (r, t) => !t || r.title.toLowerCase().includes(t.toLowerCase());
+    const match = (list, text) => list.filter(f => f.toLowerCase().includes(text.toLowerCase()));
+
     const sources = [
-      {id: 'settings', label: 'Settings', order: 5, run: t => [
-        {id: 'dark', title: 'Dark mode', icon: 'dark', state: 'off'},
-        {id: 'theme', title: 'Theme', value: theme},
-        {id: 'volume', title: 'Volume', value: `${volume}%`},
-      ].filter(r => has(r, t))},
-      {id: 'fruit', label: 'Fruit', order: 3, run: t => ['Apple', 'Banana', 'Cherry', 'Damson', 'Elderberry'].map(f => ({id: f, title: f, subtitle: 'A fruit'})).filter(r => has(r, t))},
-      {id: 'server', label: 'Server', order: 9, slowAfter: 600, run: async t => { await sleep(900); return [{id: 'srv', title: `Server result for “${t}”`, subtitle: 'arrived late: appended below'}].filter(() => t); }},
-      {id: 'flaky', label: 'Catalogue', run: async t => { if (!t) return []; await sleep(150); throw new Error('503'); }},
-      {id: 'hang', label: 'Archive', timeout: 2500, slowAfter: 700, run: t => (t === 'hang' ? new Promise(() => {}) : [])},
-      {id: 'numbers', label: 'Numbers', order: 1, run: t => Array.from({length: 120}, (_, i) => ({id: i, title: `Number ${i + 1}`})).filter(r => has(r, t))},
+      {id: 'folders', label: 'Your folders', order: 5, run: text => match(FOLDERS, text).map(f => ({
+        id: f, title: f, icon: 'folder', disabled: f === file.folder, why: f === file.folder ? 'Already here' : undefined}))},
+      {id: 'shared', label: 'Shared drives', order: 3, run: async (text, {signal: stop}) => {
+        await sleep(800);
+        return stop.aborted ? [] : match(SHARED, text).map(f => ({id: f, title: f, icon: 'cloud', subtitle: 'Shared drive'}));
+      }},
     ];
-    const live = row => (row.id === 'dark' ? {state: dark ? 'on' : 'off'} : row.id === 'theme' ? {value: theme} : row.id === 'volume' ? {value: `${volume}%`} : null);
-    const make = presentation => picker.create({
-      sources, live, presentation, label: 'Quick pick', placeholder: 'Pick something…', recents: {key: 'demo'},
-      onAccept(row, meta) {
-        if (row.id === 'dark' && meta.source === 'settings') { dark = !dark; out.textContent = `dark mode ${dark ? 'on' : 'off'}`; meta.pick.refresh(); return 'stay'; }
-        if (row.id === 'theme') return {ask: choiceStep(ui, {title: 'Theme', value: theme, options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}, {value: 'auto', label: 'Match system'}],
-          onPick: v => { theme = v; out.textContent = `theme ${v}`; return 'close'; }})};
-        if (row.id === 'volume') return {ask: rangeStep(ui, {title: 'Volume', value: volume, min: 0, max: 100, step: 5, bigStep: 20, format: v => `${v}%`,
-          onPick: v => { volume = v; out.textContent = `volume ${v}%`; return 'close'; }})};
-        out.textContent = `picked ${row.title}`;
+    let pick = null, presentation = 'auto';
+    const make = () => picker.create({
+      label: `Move “${file.name}” to…`, placeholder: 'Folder name', sources, presentation,
+      recents: {key: 'deck-move-to'},
+      onAccept: row => {
+        file.folder = row.title;
+        paint();
+        say(`Moved to ${row.title}. Picks that close the picker are remembered, so it is listed first next time.`);
         return 'close';
       },
     });
-    const pick = make('auto');
-    const sheet = make('sheet');
-    container.querySelector('#open').addEventListener('click', () => { pick.open(); });
-    container.querySelector('#sheet').addEventListener('click', () => { sheet.open(); });
-    signal.addEventListener('abort', () => { pick.dispose(); sheet.dispose(); container.replaceChildren(); });
+    const sub = sheet$.subscribe(v => { presentation = v ? 'sheet' : 'auto'; pick?.dispose(); pick = null; });
+    app.querySelector('#open').addEventListener('click', () => { (pick ??= make()).open(); }, {signal});
+    paint();
+
+    signal.addEventListener('abort', () => { sub.unsubscribe(); pick?.dispose(); container.replaceChildren(); });
   });
 };
