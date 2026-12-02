@@ -23,7 +23,8 @@
     "build": "bun run --cwd deck build",
     "test": "bun run --cwd packages/ui test",
     "size": "bun run --cwd packages/ui size",
-    "i18n": "bun run --cwd packages/ui i18n",
-    "lint":"bun run --cwd packages/ui lint"
+    "lint": "bun run --cwd packages/ui lint",
+    "bake": "bun run --cwd packages/ui bake",
+    "i18n": "bun run --cwd packages/ui i18n"
   }
 }

@@ -132,3 +132,11 @@ Safe areas `--x3-inset-top/right/bottom/left`; `--x3-keyboard-inset`, `--x3-vv-h
 ## Registered properties
 
 `CSS.registerProperty` is used only for typed math, animation or invalid-value safety: `--x3-density`, `--x3-contrast`, `--x3-motion-scale`, `--x3-roundness` (numbers), `--x3-icon-stroke`, `--x3-hit`, `--x3-keyboard-inset` (lengths), `--x3-progress` (percentage, animatable rings). Colours are never registered: a registered initial value cannot use `light-dark()`, and registering would freeze the scheme at the root.
+
+## How the defaults are built
+
+The default theme is **baked**: `bun run bake` runs the `@3sln/ui/theme` generator and writes the terracotta light and dark tokens (with `light-dark()` and the `--x3-contrast` mix) into `src/core/tokens.generated.js`, so the runtime never imports the solver. Static scales, the registered property list and the density-derived sizes are hand-written in `src/core/tokens.js`. `bun run lint` and a unit test fail if the baked output drifts from the generator.
+
+Try it: density, contrast and scheme set on one element reach two nested shadow roots.
+
+<deck-demo id="x3ui-tokens" src="/demos/tokens.js"></deck-demo>

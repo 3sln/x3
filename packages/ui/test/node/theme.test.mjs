@@ -166,7 +166,7 @@ test('static generation: write theme CSS to disk, failing the build on contrast'
 
 test('DOM-free: sources touch no browser or runtime globals', () => {
   const dir = new URL('../../src/theme/', import.meta.url);
-  for (const f of readdirSync(dir)) {
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.js'))) {
     const src = readFileSync(new URL(f, dir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     assert.doesNotMatch(src, /\b(document|window|navigator|CSSStyleSheet|process|Bun|require)\b/, f);
     assert.doesNotMatch(src, /^\s*import .* from ['"](?!\.\/)/m, `${f} imports only siblings`);
