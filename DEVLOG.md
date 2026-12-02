@@ -229,7 +229,7 @@ concept-phase test repros over as real tests.
     it per transition, so reduced motion and tokens are current. Verified against
     dodo's `runAnimation`/`readSpec` by reading, not by importing (sibling repo).
   - Token reads fall back to the baked defaults, so motion works before install.
-  - **Decision (D-pending):** the CSS side honours the `prefers-reduced-motion`
+  - **Decision (D046):** the CSS side honours the `prefers-reduced-motion`
     media query only; `--x3-motion-scale: 0` reduces the JS side (and overlay
     transitions). **Why:** media queries cannot read custom properties.
     **Alternatives:** a `.x3-reduced` class toggle (needs install-time state).
@@ -612,6 +612,14 @@ Playwright pinned to 1.64.1 by root `overrides`.
 **Why**: local browser builds only match that version; separate directories
 let `node --test` and `bun test` skip browser tests.
 **Alternatives**: co-located tests (bun would pick up DOM tests).
+- [ ] **Signed off** (@raystubbs)
+
+### D046 — Reduced motion: media query for CSS, motion scale for JS
+**Decision**: `ui.css.anim` honours only `prefers-reduced-motion`;
+`--x3-motion-scale: 0` reduces the JS side (WAAPI and overlay transitions).
+**Why**: a media query can't read a custom property, so an app-level override
+can't reach CSS `@keyframes` without install-time state. (P1.6)
+**Alternatives**: a `.x3-reduced` class toggled by install (stateful).
 - [ ] **Signed off** (@raystubbs)
 
 ---
