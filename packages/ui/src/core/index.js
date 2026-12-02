@@ -10,3 +10,4 @@ export {keys, createKeys} from './keys.js';
 export {install, KEY as REGISTRY_KEY, BREAKPOINTS} from './install.js';
 export {registerSheet, registerElements, registerService} from './registry.js';
 export {normCss, baseCss, styleText} from './sheets.js';
+export {fillMenu} from './menu.js';

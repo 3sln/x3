@@ -47,6 +47,10 @@ Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run de
 | [Context](./?c=%2Fcontext.md) | `ui.context`: focus, visibility and manual flags for `when` clauses |
 | [Keys](./?c=%2Fkeys.md) | `ui.keys`: layout-proof key identity, `when`, sequences, validation, display |
 | [Place and layers](./?c=%2Fplace-layers.md) | `ui.place`, the computed `ui.layers` stack, viewport insets |
+| [Popover](./?c=%2Fpopover.md) | `<x3ui-popover>`: anchored top-layer surface, bottom sheet, closes when its anchor leaves its clip |
+| [Menu and context menu](./?c=%2Fmenu.md) | `<x3ui-menu>`, submenus, `ui.contextMenu` (right-click, long-press, keyboard) |
+| [Dialog and confirm](./?c=%2Fdialog.md) | `ui.dialog`, `<x3ui-dialog>`, sheet presentation, `ui.confirm` |
+| [Tooltips](./?c=%2Ftooltip.md) | Tooltips derived from `aria-label` and `aria-keyshortcuts` |
 | [Internationalisation](./?c=%2Fi18n.md) | `ui.i18n`: the translation chain, scopes, locale |
 | [Accessibility and contrast](./?c=%2Faccessibility.md) | Contrast floors, focus, keyboard |
 | [Contributing](./?c=%2Fcontributing.md) | Adding a component |

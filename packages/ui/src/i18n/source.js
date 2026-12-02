@@ -16,6 +16,7 @@ export const source = {
   search: tr('Search'),
   noResults: tr('No results'),
   more: tr('More'),
+  menu: tr('Menu'),
   selected: tr('{#} selected', {count: 2}).singular('{#} selected'),
   items: tr('{#} items', {count: 2}).singular('{#} item'),
   nookMenu: nook('Menu'),
