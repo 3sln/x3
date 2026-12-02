@@ -8,7 +8,8 @@
     "build": "deck-build"
   },
   "dependencies": {
-    "@3sln/deck": "0.0.20"
+    "@3sln/deck": "0.0.20",
+    "@3sln/ui": "workspace:*"
   },
   "devDependencies": {
     "vite": "^5.4.20"
@@ -17,6 +18,8 @@
     "title": "3sln UI",
     "url": "https://ui.3sln.com",
     "description": "The 3sln design system: principles, tokens, theming and custom elements.",
-    "pinned": ["/overview.md"]
+    "pinned": [
+      "/overview.md"
+    ]
   }
 }
