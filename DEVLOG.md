@@ -384,7 +384,7 @@ concept-phase test repros over as real tests.
     element mounts. **Alternatives:** weigh only tracked ids (bindings would
     re-rank when elements mount).
 
-- [ ] **P1.11 — Keys.**
+- [x] **P1.11 — Keys.**
   *Brief*: `ui.keys` with one identity rule (`identify`; AZERTY, QWERTZ,
   Cyrillic, Mac ⌥ round-trip), `when`, sequences (end on click/focus/blur,
   never in an editable), `validate`, `configure`, `priority`, `candidates`,
@@ -393,6 +393,53 @@ concept-phase test repros over as real tests.
   *Files*: `packages/ui/src/core/keys*`, card, demo.
   *Done when*: the 16 identity fixtures round-trip; spoofed Mac + PC suites
   in Chromium and Firefox.
+  *Learnt* (commit: see branch): `core/keys-identity.js` (pure: `keyOf`, `identify`,
+  `canonOf`, `normalize`, `parseCombo`, `format`, `aria`, `formatAria`, `reserved`;
+  everything takes `env = {mac, layout?}`) and `core/keys.js` (`createKeys({window,
+  platform, context, layers, layout})`, the shared `keys`); `keys`/`createKeys` are
+  exported from core. Card `deck/keys.md`, demo `deck/demos/keys.js`. Tests: 39
+  Node/Bun (`test/node/keys.test.mjs`: the 8 identity fixtures x 2 platforms with
+  recorder round trip, parse/format/aria/reserved tables, dispatch with fake events and
+  fake timers) and 25 DOM in Chromium and Firefox (`test/dom/keys.test.js`).
+  - Platform spoofing that really reaches the module: the concept harness' `?mac=`
+    never reached `ui.keys`. Here `platform` is an option read lazily, or
+    `navigator.platform` is redefined before `createKeys()`; every spoofed test asserts
+    `keys.isMac` and the display text, so a spoof that does not arrive fails. Real
+    keyboard input (`sendKeys`, `sendMouse`) is used for sequences, fields, shadow roots
+    and clicks; synthetic KeyboardEvents only where a real key cannot carry the
+    layout or platform (AZERTY, Cyrillic, Mac Option, AltGr).
+  - Review repros ported: components bugs 12 (pending + click into a field + `d`),
+    13 (blur never delivers a fake Escape; `cancel()`), 14 (AZERTY/QWERTZ/Dvorak/
+    Cyrillic record and fire), 15 (Mac Option `,` `m` `s` and AZERTY `Alt+&`), 19
+    (platform spoof reaches the module); DS review B12 (glyph order, `formatAria`,
+    Shift+Space, Option and Cyrillic chords, `g` vs `g h`, dead end `g e` runs nothing).
+    Bug 16 (stale `ui.nook`) belongs to the nook composition.
+  - Fixed beyond the concept: `Infinity` and any timeout above 2^31-1 arm no timer
+    (`setTimeout` runs them at once); `configure` rejects NaN, negatives and
+    non-numbers and re-arms a pending sequence; `Numpad4` with NumLock off is
+    `ArrowLeft`, not the digit; dead-end and modified-chord logic use AltGr-aware
+    modifiers; an unbind (or `remap`) ends a pending sequence; `validate` checks every
+    chord of a sequence against the reserved list and returns a `note` (platform tables,
+    Mac-only `Cmd+H/M/Space`, PC-only `Alt+Tab/F4`); `candidates` ranks with the real
+    comparator; a click also ends a pending sequence; `role=textbox|searchbox|combobox`
+    count as editable; Space/Enter and arrows only defer to controls when unmodified.
+  - **Decision (D-pending):** layers arrive as a `layers` option (instance with
+    `blocking`, or `() => boolean`), settable later with `configure({layers})`; there
+    is no global import. **Why:** keeps keys independent of layers and testable without
+    DOM; install() wires `ui.layers` in. **Alternatives:** import the layers singleton
+    (circular, untestable).
+  - **Decision (D-pending):** `handle(event)` is public and `createKeys` accepts
+    `layout`, so tests and other documents can feed events and a layout map.
+    **Why:** dispatch is testable in Node with fake events. **Alternatives:** DOM-only.
+  - **Decision (D-pending):** `Digit` position wins over `e.key`, so Shift+AZERTY-`&`
+    records as `Shift+1` (concept rule kept). **Why:** `Alt+1` must work on every
+    layout. **Alternatives:** by character (breaks AZERTY digit chords).
+  - Wiring notes for P1.12/P2.5: commands pass `when` straight through; `live` event
+    (context changed) vs `change` (bindings changed); `pending` detail is `{depth,
+    prefix, candidates}`, `{deadEnd, prefix}` or `null`. The keymap editor owns the
+    Alt+digit reservation and Mac dead-key refusal (it can add to `reserved` via
+    `configure`). Not tested: WebKit, real Mac hardware, getLayoutMap on non-US
+    layouts (covered by an injected `layout`).
 
 - [ ] **P1.12 — Commands.**
   *Brief*: `ui.commands` registry (stacked per name), `<x3ui-command>` (12

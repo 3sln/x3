@@ -45,6 +45,7 @@ Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run de
 | [Motion](./?c=%2Fmotion.md) | `ui.motion` and `@keyframes x3-*` |
 | [Gesture ownership](./?c=%2Fgesture.md) | `ui.gesture.drag`, claims, click suppression, the opt-in underlay |
 | [Context](./?c=%2Fcontext.md) | `ui.context`: focus, visibility and manual flags for `when` clauses |
+| [Keys](./?c=%2Fkeys.md) | `ui.keys`: layout-proof key identity, `when`, sequences, validation, display |
 | [Place and layers](./?c=%2Fplace-layers.md) | `ui.place`, the computed `ui.layers` stack, viewport insets |
 | [Accessibility and contrast](./?c=%2Faccessibility.md) | Contrast floors, focus, keyboard |
 | [Contributing](./?c=%2Fcontributing.md) | Adding a component |
