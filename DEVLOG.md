@@ -280,13 +280,33 @@ concept-phase test repros over as real tests.
   *Done when*: keyboard, focus-return, top-layer, shadow-root and
   forced-colours tests in Chromium and Firefox.
 
-- [ ] **P1.9 — Gesture ownership.**
+- [x] **P1.9 — Gesture ownership.**
   *Brief*: `ui.gesture.drag`, internal `claim` with auto-release, the
   ownership rule (D017); underlay opt-in (D029).
   *Files*: `packages/ui/src/core/gesture*`, card, demo.
   *Done when*: CDP-touch tests (Chromium) and pointer tests (Firefox): a
   gesture starting on a control is never seen by another; claims exclusive;
   `ui.gesture.active` is live (concept bug: frozen by `Object.assign`).
+
+  *Learnt* (commit: see branch): `core/gesture.js` exports `gesture`
+  (`drag`, live `active` getter, `claim`/`release` events); `claim()` is
+  exported from the module for tests only and not from the core index. `gesture`
+  is a plain object with a getter, never `Object.assign`ed. Claims end on that
+  pointer's up/cancel via a window capture listener (click suppression is armed
+  synchronously there, the release itself a task later so `onEnd` still sees
+  the claim). `drag()` restores the previous `touch-action` on dispose. Tests
+  (`test/dom/gesture.test.js`) drive real input through a small wtr plugin in
+  `web-test-runner.config.mjs`: Chromium uses CDP `Input.dispatchTouchEvent`
+  (real touch pointers, two fingers, cancel); Firefox has no touch injection in
+  Playwright so the same scenarios run with a real mouse and the touch-only
+  ones (two fingers, pointercancel, vertical pan-y takeover) are skipped there.
+  Every test asserts `gesture.active` is empty afterwards, and the active test
+  checks the accessor descriptor and a non-empty list mid-drag. Added
+  `@web/test-runner-commands` as an explicit devDependency. Not tested: WebKit
+  and real devices; the underlay beyond show/hide (no leak comparisons).
+  **Applies D017 (no new decision):** `gesture` is exported from the core index as a
+  named export; `claim` stays internal. **Why:** review C13. **Alternatives:**
+  expose `claim` (leak-prone).
 
 - [ ] **P1.10 — Contexts.**
   *Brief*: `ui.context.define/track/set`, focus (focusin + composedPath),
