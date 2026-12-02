@@ -1940,12 +1940,12 @@ core patches.
   - Cards: install.md storage table is per-app only (adds `scheme`), SSR section uses `ssr.head({nonce, app})`;
     nook.md storage section is one record with a field table, `setPref(patch)`, exports without `SHARED`. No demo used
     the shared scope.
-  - **Decision (D-pending):** `ssr.prepaint` and `ssr.head` take the app id (`prepaint(app)`, `head({nonce, app})`),
+  - **Decision (D148):** `ssr.prepaint` and `ssr.head` take the app id (`prepaint(app)`, `head({nonce, app})`),
     not a storage key; `schemeKey(app)` names the key for the app's own writes; `app` defaults to `'app'` like
     `install()`. **Why:** the key is fixed by the per-app scheme, so the only input is the id, the same one passed to
     `install()`; a free-form key invited a cross-app key again. **Alternatives:** keep `head({schemeKey})` taking a
     key string (callers must build the key themselves); `head({app, prepaint: true})` (two options for one switch).
-  - **Decision (D-pending):** nook keeps every preference, including `hand`, `sensitivity`, `haptics` and `holdHints`,
+  - **Decision (D149):** nook keeps every preference, including `hand`, `sensitivity`, `haptics` and `holdHints`,
     in the one app record, and `reset()` clears all of it. **Why:** maintainer rule: no state across apps; one record
     per app is the simplest shape and a reset that leaves some settings behind would surprise. **Alternatives:** two
     per-app records (person-ish vs app-ish settings) with reset keeping the first (no reader needs the split).
@@ -2749,6 +2749,16 @@ page flow; accent overuse broke "one accent per screen".
 ### D147 — P5.6: context, keys and commands are opt-in drivers
 **Decision**: `@3sln/ui/context`, `@3sln/ui/keys` and `@3sln/ui/commands` each export `install(ui, options)` → driver; nothing on `ui`; dependents take them explicitly as options. Core keeps pure key identity/display, `delegate` and i18n. Core 34.52 → 25.64 KB (budget 26.6). **Why:** maintainer decision (2026-12-02): core is the design system and first-paint primitives; the command spine is an app framework, wired through the app's DI like compositions (D138). **Alternatives:** keep them in core as `ui.keys/commands/context` (replaced).
 (Recorded in the P5.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D148 — P5.7: `ssr.prepaint` and `ssr.head` take the app id (`prepaint(app)`, `head({nonce, app})`) …
+**Decision**: `ssr.prepaint` and `ssr.head` take the app id (`prepaint(app)`, `head({nonce, app})`), not a storage key; `schemeKey(app)` names the key for the app's own writes; `app` defaults to `'app'` like `install()`. **Why:** the key is fixed by the per-app scheme, so the only input is the id, the same one passed to `install()`; a free-form key invited a cross-app key again. **Alternatives:** keep `head({schemeKey})` taking a key string (callers must build the key themselves); `head({app, prepaint: true})` (two options for one switch).
+(Recorded in the P5.7 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D149 — P5.7: nook keeps every preference, including `hand`, `sensitivity`, `haptics` and `holdHints` …
+**Decision**: nook keeps every preference, including `hand`, `sensitivity`, `haptics` and `holdHints`, in the one app record, and `reset()` clears all of it. **Why:** maintainer rule: no state across apps; one record per app is the simplest shape and a reset that leaves some settings behind would surprise. **Alternatives:** two per-app records (person-ish vs app-ish settings) with reset keeping the first (no reader needs the split).
+(Recorded in the P5.7 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
