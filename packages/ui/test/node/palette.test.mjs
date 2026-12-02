@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createCommands} from '../../src/spine/commands.js';
 import {createContext} from '../../src/spine/context.js';
 import {commandsSource} from '../../src/compositions/palette/index.js';
+import {cell} from '../../src/cell/index.js';
 
 // The commands source needs no DOM: a registry, a context and a stand-in translator.
 function make() {
@@ -33,7 +34,7 @@ test('groups become sections and groups live because of the context come first, 
   context.define('mode', {label: 'In mode'});
   commands.register([
     {name: 'a', label: 'Plain', group: 'Aaa', run() {}},
-    {name: 'b', label: 'Special', group: 'Zzz', when: 'mode', run() {}},
+    {name: 'b', label: 'Special', group: 'Zzz', when: context.cell('mode'), run() {}},
   ]);
   const src = commandsSource(ui, ui.commands);
   assert.deepEqual(titles(src.run('')), ['Plain']); // not live yet
@@ -64,16 +65,16 @@ test('filtering matches label, group, description and aliases, accent-blind; lab
 
 test('row state: toggles carry on/off, choices their current label, ranges their formatted value', () => {
   const {ui, commands} = make();
-  let on = true;
+  const on = cell(true);
   commands.register([
-    {name: 't', label: 'Tog', kind: 'toggle', value: () => on, run() {}},
-    {name: 'c', label: 'Pick', kind: 'choice', options: [{value: 1, label: 'One'}, {value: 2, label: 'Two'}], value: () => 2, run() {}},
-    {name: 'r', label: 'Vol', kind: 'range', value: () => 40, format: v => `${v}%`, run() {}},
+    {name: 't', label: 'Tog', kind: 'toggle', value: on, run() {}},
+    {name: 'c', label: 'Pick', kind: 'choice', options: [{value: 1, label: 'One'}, {value: 2, label: 'Two'}], value: cell(2), run() {}},
+    {name: 'r', label: 'Vol', kind: 'range', value: 40, format: v => `${v}%`, run() {}},
   ]);
   const by = Object.fromEntries(commandsSource(ui, ui.commands).run('').map(r => [r.title, r]));
   assert.equal(by.Tog.state, 'on');
   assert.equal(by.Pick.value, 'Two');
   assert.equal(by.Vol.value, '40%');
-  on = false;
+  on.setValue(false);
   assert.equal(commandsSource(ui, ui.commands).run('').find(r => r.title === 'Tog').state, 'off');
 });

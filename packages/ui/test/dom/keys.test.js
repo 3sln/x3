@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {sendKeys, sendMouse} from '@web/test-runner-commands';
 import {createKeys} from '../../src/spine/keys.js';
-import {createContext} from '../../src/spine/context.js';
+import {createContext, fromAttribute} from '../../src/spine/context.js';
 import {createLayers} from '../../src/core/layers.js';
 
 // Platform spoofing that really reaches the module: navigator.platform is redefined
@@ -45,11 +45,13 @@ async function clickUntil(position, seen) {
   }
   expect(seen(), 'the click reached the page').to.equal(true);
 }
-function make(opts) {
+function make({context, ...opts} = {}) {
   const k = createKeys(opts);
   later(() => k.dispose());
   const ran = [];
-  const bind = (id, keysDef, extra = {}) => k.bind({id, keys: keysDef, run: () => ran.push(id), ...extra});
+  // 'a !b' here is shorthand for the context's flag cells (all/not), the `<x3ui-command when>` grammar
+  const when = w => (typeof w === 'string' ? fromAttribute(context, w) : w);
+  const bind = (id, keysDef, extra = {}) => k.bind({id, keys: keysDef, run: () => ran.push(id), ...extra, when: when(extra.when)});
   return {k, ran, bind};
 }
 
@@ -266,7 +268,7 @@ describe('sequenceTimeout', () => {
   });
 });
 
-describe('when: ranking through the context driver', () => {
+describe('when: ranking context flag cells', () => {
   it('focus (4) beats a visible flag (1) beats nothing; focus inside a shadow root counts', async () => {
     const context = createContext();
     const {bind, ran} = make({context});

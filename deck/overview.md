@@ -48,7 +48,7 @@ import * as nook from '@3sln/ui/nook';
 
 const ui = install(document);
 const ctx = context.install(ui);
-const kb  = keys.install(ui, {context: ctx});
+const kb  = keys.install(ui);
 const cmd = commands.install(ui, {keys: kb, context: ctx});
 const toaster = toast.install(ui);
 const n = nook.install(ui, {commands: cmd, toast: toaster});

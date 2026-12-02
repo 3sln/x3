@@ -94,7 +94,7 @@ import * as context from '@3sln/ui/context';
 import * as keys from '@3sln/ui/keys';
 import * as commands from '@3sln/ui/commands';
 const ctx = context.install(ui);
-const kb  = keys.install(ui, {context: ctx});
+const kb  = keys.install(ui);
 const cmd = commands.install(ui, {keys: kb, context: ctx});
 ```
 

@@ -14,19 +14,16 @@ For actions that also appear in menus, toolbars or a palette, register a [comman
 It is opt-in: install it once per document.
 
 ```js
-import * as context from '@3sln/ui/context';
 import * as keys from '@3sln/ui/keys';
-const ctx = context.install(ui);
-const kb = keys.install(ui, {context: ctx});
+const kb = keys.install(ui);
 ```
 
 | Option | Gives |
 |---|---|
-| `context` | the [context](./?c=%2Fcontext.md) driver `when` reads. Without it `when` is ignored and every binding is live (a development build warns when a binding has a `when`) |
 | `platform` | a boolean (is Mac) or a platform string; default `navigator.platform` |
 | `layout` | any `{get(code)}`, standing in for `navigator.keyboard.getLayoutMap()` |
 
-`keys.install(ui)` returns the same driver for that `ui` on every call (a development build warns when the options differ). Open [layers](./?c=%2Fplace-layers.md) of that `ui` pause its bindings. `kb.context` is the context it reads, or `null`.
+`keys.install(ui)` returns the same driver for that `ui` on every call (a development build warns when the options differ). Open [layers](./?c=%2Fplace-layers.md) of that `ui` pause its bindings.
 
 Core needs no keys driver to show shortcuts: tooltips format `aria-keyshortcuts`, and [menu](./?c=%2Fmenu.md) items format their `keys`, for the platform and locale.
 
@@ -37,7 +34,7 @@ const off = kb.bind({
   id: 'player.toggle', label: 'Play / pause', group: 'Playback',
   keys: ['Space', 'k'],           // chords 'Mod+K', 'Alt+Shift+S'; sequences 'g h'
   target: playButton,             // sets aria-keyshortcuts on it
-  when: 'player.visible',         // context terms (see Context), or a function
+  when: ctx.cell('player.visible'), // a Cell<boolean>, usually from the context driver
   priority: 0,                    // tie-break after specificity, then the newest binding
   run: e => toggle(),
 });
@@ -65,7 +62,7 @@ Symbols ignore Shift: `?` is `?` on every layout. Letters, digits and named keys
 
 ## Which binding wins
 
-Bindings whose `when` is false are skipped. Among the live bindings on a key, the most specific `when` wins (focus 4, manual flag 2, visibility 1; see [Context](./?c=%2Fcontext.md)), then the higher `priority`, then the newest binding. The registry fires a `live` event when context changes, so hint UIs can re-read `candidates()`.
+`when` is a `Cell<boolean>`: a [context](./?c=%2Fcontext.md) flag cell, `all`/`any`/`not` of them, or any app cell (give it a `whenLabel` for help sheets). Bindings whose `when` does not hold (false, no value yet, or an error) are skipped. Among the live bindings on a key, the most specific `when` wins (focus 4, manual flag 2, visibility 1, app cell 1; see [Context](./?c=%2Fcontext.md)), then the higher `priority`, then the newest binding. The registry fires a `live` event when a binding's `when` cell changes, so hint UIs can re-read `candidates()`.
 
 ## Sequences
 
@@ -93,7 +90,7 @@ kb.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
 
 | Call | What it does |
 |---|---|
-| `validate(id, keys, {when})` | `{ok, problems}`. Reasons: `invalid`; `reserved`, with a `note` on what the browser or OS does ("closes the tab"); `duplicate` and `context` (reported but allowed); `prefix`, such as `g` against `g h`, refused unless the two `when`s can never both be live. `bind()` warns on all but `duplicate` and `context` |
+| `validate(id, keys, {when})` | `{ok, problems}`. Reasons: `invalid`; `reserved`, with a `note` on what the browser or OS does ("closes the tab"); `duplicate` (the same flags, or the same cell, as `when`) and `context` (reported but allowed); `prefix`, such as `g` against `g h`, refused unless the two `when`s can never both be live. `bind()` warns on all but `duplicate` and `context` |
 | `loadReserved()` | resolves once the browser/OS reserved-key table is loaded. The development build includes it; the default build loads it on demand, so `await kb.loadReserved()` before `validate()` or `reserved` problems are never reported |
 | `configure({sequenceTimeout, layers, reserved})` | settings; `reserved` adds `{combo: reason}` entries |
 | `candidates({mods, prefix, inField})` | the winning binding per key that could follow the held modifiers or sequence prefix, for hold-to-reveal and sequence hints |
@@ -103,7 +100,6 @@ kb.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
 | `cancel()`, `pending` | end a waiting sequence; whether one is waiting |
 | `formatAria(value)` | an `aria-keyshortcuts` value as display text (`Control+K` is `⌃K` on Mac) |
 | `handle(event)` | the keydown handler, for another document or event source |
-| `context` | the context driver `when` reads, or `null` |
 | `dispose()` | remove all listeners and bindings |
 | events | `pending`, `run` (`{id}`), `change`, `live` |
 
@@ -124,6 +120,6 @@ Bindings run in the bubble phase, so calling `preventDefault()` in an earlier ha
 
 ## Separate registries and testing
 
-There is one keys driver per `ui`, so an iframe's document has its own. `createKeys({window, platform, context, layers, layout})` makes an independent registry, for tests.
+There is one keys driver per `ui`, so an iframe's document has its own. `createKeys({window, platform, layers, layout})` makes an independent registry, for tests.
 
 To test both platforms, pass `platform` or set `navigator.platform` before creating the registry, and assert `isMac`. The platform is read when first needed.

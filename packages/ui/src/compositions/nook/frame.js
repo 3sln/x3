@@ -10,6 +10,7 @@ import {DEV} from '#dev';
 import {anchors} from '../../internal/anchors.js';
 import {readPrefs, writePrefs, resetPrefs, appKey} from './prefs.js';
 import {quickSlots, capFor} from './model.js';
+import {cell, derive} from '../../cell/index.js';
 
 export const NOOK_CSS = `
 :host{display:contents}
@@ -134,6 +135,7 @@ function build(win, ui, D) {
   win.customElements.define('x3ui-nook-frame', class X3NookFrame extends win.HTMLElement {
     static observedAttributes = ['app', 'default', 'hand'];
     #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = '';
+    #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}});
     #susp = false; #scoped = null; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null;
 
     constructor() {
@@ -159,6 +161,8 @@ function build(win, ui, D) {
       return !p?.enabled ? 'off' : p.handle !== 'floating' && this.#dock() ? 'docked' : 'floating';
     }
     get suspended() { return this.#susp; }
+    /** A cell of {mode, suspended, handle (whether there is one), prefs}: commands that depend on the nook follow it. */
+    get state() { return this.#state; }
     /** The scope whose modal the nook is mounted in, or null. */
     get scoped() { return this.#scoped; }
     /** The element the user reaches the nook by now: the docked cell or the floating handle (null if none). */
@@ -287,12 +291,13 @@ function build(win, ui, D) {
       frames.add(this);
       adopt(this.#root);
       this.#prefs = null;
-      const T = s => this.t(s), off = () => (!this.#prefs?.enabled ? T('Nook is off') : this.#susp ? T('Not while a dialog is open') : false);
+      const T = s => ui.i18n.cell(this, t => t(s), 'x3ui.nook'), st = this.#state, group = T('Nook');
+      const off = derive([st, T('Nook is off'), T('Not while a dialog is open')], (s, no, modal) => (!s.prefs.enabled ? no : s.suspended ? modal : false));
       this.#offs.push(this.commands.register([
-        {name: 'nook.enabled', kind: 'toggle', label: () => T('Nook'), description: () => T('Show the nook instead of the full toolbar'),
-          icon: 'nook', group: () => T('Nook'), inLayer: true, value: () => !!this.#prefs?.enabled, run: v => this.setPref({enabled: v})},
-        {name: 'nook.menu', label: () => T('Everything here'), icon: 'nook', group: () => T('Nook'), listed: false, inLayer: true, disabled: off, run: () => this.open('menu')},
-        {name: 'nook.options', label: () => T('Nook options'), icon: 'settings', group: () => T('Nook'), inLayer: true, disabled: off, run: () => this.open('options')},
+        {name: 'nook.enabled', kind: 'toggle', label: group, description: T('Show the nook instead of the full toolbar'),
+          icon: 'nook', group, inLayer: true, value: derive([st], s => !!s.prefs.enabled), run: v => this.setPref({enabled: v})},
+        {name: 'nook.menu', label: T('Everything here'), icon: 'nook', group, listed: false, inLayer: true, disabled: off, run: () => this.open('menu')},
+        {name: 'nook.options', label: T('Nook options'), icon: 'settings', group, inLayer: true, disabled: off, run: () => this.open('options')},
       ]));
       const on = (target, type, fn) => { target.addEventListener(type, fn); this.#offs.push(() => target.removeEventListener(type, fn)); };
       on(ui.layers, 'change', this.#sync);
@@ -337,7 +342,7 @@ function build(win, ui, D) {
       const k = this.#key;
       this.#sync();
       if (k && k === this.#key) this.#emit(); // a preference that moves nothing (sensitivity, a switch) still tells the layers
-      this.commands?.changed();
+      this.#publish();
     }
 
     #dock() { return this.docks.findLast(d => d.offered); }
@@ -393,10 +398,14 @@ function build(win, ui, D) {
         A.provide('status', {id: 'nook', priority: 10, element: el, when: () => live() && ui.env().compact, placement: pl, offset: 12}),
       ];
       this.#provide = () => offs.forEach(f => f());
-      this.commands?.changed();
       this.#emit();
     };
-    #emit() { this.dispatchEvent(new win.CustomEvent('x3ui-nook-change', {bubbles: true, composed: true, detail: {mode: this.mode, suspended: this.#susp, prefs: this.prefs}})); }
+    #publish() {
+      const s = {mode: this.mode, suspended: this.#susp, handle: !!this.handle, prefs: this.prefs};
+      if (JSON.stringify(s) !== JSON.stringify(this.#state.getValue())) this.#state.setValue(s);
+    }
+    #emit() {
+      this.#publish(); this.dispatchEvent(new win.CustomEvent('x3ui-nook-change', {bubbles: true, composed: true, detail: {mode: this.mode, suspended: this.#susp, prefs: this.prefs}})); }
 
     /* idle fade of the floating handle: 45% while a mouse is more than 160 px away */
     #idleOn() {

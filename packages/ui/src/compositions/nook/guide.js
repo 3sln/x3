@@ -9,6 +9,7 @@
 // "Got it" and, on touch, a one-tap side switch. It is stored as shown (`hinted`) the moment it appears,
 // and goes away on its buttons, the first touch of the nook, or any nook surface opening.
 import {sheet} from '../../internal/driver.js';
+import {cell} from '../../cell/index.js';
 
 export const GUIDE_CSS = `
 .x3g{display:grid;gap:var(--x3-space-3);max-inline-size:34rem}
@@ -91,7 +92,7 @@ export function open(nook, view, {ui}) {
     say.textContent = `${T('Done')}: ${li.firstChild.nextSibling.textContent}`;
   };
   // practice items: the real nook mounts in this dialog with only these (a modal scope)
-  let bell = false, speed = 1;
+  const bell = cell(false), speed = cell(1), C = s => ui.i18n.cell(nook, t => t(s), 'x3ui.nook');
   const ran = (step, m) => {
     const s = m?.source;
     if (s === 'strip') done(step === 'speed' ? 'speed' : 'strip');
@@ -99,10 +100,10 @@ export function open(nook, view, {ui}) {
     if (s === 'key' && step === 'star') done('seq');
   };
   const off = nook.scope('guide', [
-    {name: 'guide.speed', kind: 'choice', label: () => T('Speed'), icon: 'speed', quick: 1, value: () => speed,
-      options: () => [0.75, 1, 1.5, 2].map(v => ({value: v, label: `${v}×`})), run: (v, m) => { speed = v; ran('speed', m); }},
-    {name: 'guide.bell', kind: 'toggle', label: () => T('Bell'), icon: 'bell', quick: 2, value: () => bell, run: (v, m) => { bell = v; ran('bell', m); }},
-    {name: 'guide.star', label: () => T('Star'), icon: 'star', quick: 3, keys: ['G S'], run: (v, m) => ran('star', m)},
+    {name: 'guide.speed', kind: 'choice', label: C('Speed'), icon: 'speed', quick: 1, value: speed,
+      options: [0.75, 1, 1.5, 2].map(v => ({value: v, label: `${v}×`})), run: (v, m) => { speed.setValue(v); ran('speed', m); }},
+    {name: 'guide.bell', kind: 'toggle', label: C('Bell'), icon: 'bell', quick: 2, value: bell, run: (v, m) => { bell.setValue(v); ran('bell', m); }},
+    {name: 'guide.star', label: C('Star'), icon: 'star', quick: 3, keys: ['G S'], run: (v, m) => ran('star', m)},
   ], {layer: d});
   const seen = e => done(e.detail.view);
   nook.addEventListener('x3ui-nook-open', seen);

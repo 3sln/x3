@@ -1,7 +1,8 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
-import {fromMediaElement, install} from '@3sln/ui/media';
+import {fromMediaElement, snapshot, install} from '@3sln/ui/media';
+import {derive} from '@3sln/ui/cell';
 
 // A small audiobook player: one <audio> element (a generated 90 s tone in three 30 s chapters, no files)
 // wrapped in a transport. The buttons, keys, scrubber, speed control and the OS media controls are all
@@ -64,8 +65,10 @@ export default driver => {
       say(`${SAY[verb]} ran ${FROM[d.source] ?? 'from the nook or palette'}. Every surface changed with it, because they all read one transport.`);
     };
     commands.addEventListener('invoke', onInvoke);
+    // the transport is cells: the time line follows them like every command does
+    const now = derive([tr.playing, tr.position, tr.duration], () => snapshot(tr));
     const paint = () => {
-      const s = tr.state(), f = x => ui.i18n.duration(container, x);
+      const s = now.getValue(), f = x => ui.i18n.duration(container, x);
       q('#time').textContent = `${f(s.position)} / ${f(s.duration)}`;
       q('#chapter').textContent = `Chapter ${chapterAt(s.position) + 1} of 3`;
       // a play state change no command asked for came from outside the page (or the end of the book)
@@ -75,10 +78,10 @@ export default driver => {
       }
       wasPlaying = s.playing;
     };
-    tr.addEventListener('change', paint); paint();
+    offs.push(now.onDirty(paint)); paint();
     signal.addEventListener('abort', () => {
       audio.pause(); URL.revokeObjectURL(audio.src); audio.removeAttribute('src');
-      tr.removeEventListener('change', paint); commands.removeEventListener('invoke', onInvoke);
+      commands.removeEventListener('invoke', onInvoke);
       offs.forEach(f => f());
       container.replaceChildren();
     });

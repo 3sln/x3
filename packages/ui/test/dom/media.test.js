@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {gesture} from '../../src/core/index.js';
-import {fromMediaElement, mediaCommands, mediaSession, install as installMedia} from '../../src/compositions/media/index.js';
+import {fromMediaElement, mediaCommands, mediaSession, snapshot, install as installMedia} from '../../src/compositions/media/index.js';
 import {spine} from './spine.js';
 
 const ui = install(document);
@@ -30,7 +30,7 @@ async function setup({title = 'Test tone', parent = document.body, opts} = {}) {
   audio.src = wavUrl(20);
   tr = fromMediaElement(audio);
   offs = [() => tr.dispose(), media.commands(tr, opts)];
-  await until(() => tr.state().duration > 0);
+  await until(() => snapshot(tr).duration > 0);
 }
 // Chromium refuses play() until the page has had real input.
 before(async () => { await mouse('down', 5, 5); await mouse('up', 5, 5); });
@@ -47,16 +47,16 @@ afterEach(async () => {
 describe('media: a real <audio> element as the Transport', () => {
   it('reports state, and the commands drive it', async () => {
     await setup();
-    expect(tr.state()).to.include({playing: false, position: 0, rate: 1, title: 'Test tone'});
-    expect(tr.state().duration).to.be.closeTo(20, 0.1);
+    expect(snapshot(tr)).to.include({playing: false, position: 0, rate: 1, title: 'Test tone'});
+    expect(snapshot(tr).duration).to.be.closeTo(20, 0.1);
     expect(sp.commands.get('player.toggle').enabled).to.equal(true);
     await sp.commands.invoke('player.toggle');
-    expect(await until(() => tr.state().playing)).to.equal(true);
+    expect(await until(() => snapshot(tr).playing)).to.equal(true);
     expect(sp.commands.get('player.toggle').label).to.equal('Pause');
     await sp.commands.invoke('player.forward');
-    expect(tr.state().position).to.be.at.least(19.9, 'forward clamps to the end');
+    expect(snapshot(tr).position).to.be.at.least(19.9, 'forward clamps to the end');
     await sp.commands.invoke('player.toggle');
-    await until(() => !tr.state().playing || tr.state().position >= 19.9);
+    await until(() => !snapshot(tr).playing || snapshot(tr).position >= 19.9);
     audio.pause();
     await sp.commands.invoke('player.seek', 5);
     expect(audio.currentTime).to.be.closeTo(5, 0.2);
@@ -74,13 +74,14 @@ describe('media: a real <audio> element as the Transport', () => {
     off(); t.dispose();
   });
 
-  it('a string `when` stays a when-clause (its labels and specificity), not a wrapped function', async () => {
+  it('a context flag `when` keeps its label and specificity on every verb', async () => {
     const bare = document.createElement('audio');
-    const t = fromMediaElement(bare, {title: () => 'Book'});
-    const off = mediaCommands(ui, t, {commands: sp.commands, when: 'player.visible'});
+    const t = fromMediaElement(bare, {title: 'Book'});
+    sp.context.define('player.visible', {label: 'Player on screen'});
+    const off = mediaCommands(ui, t, {commands: sp.commands, when: sp.context.cell('player.visible')});
     const s = sp.commands.get('player.toggle');
     expect(s.enabled).to.equal(false);
-    expect(s.whenLabels).to.have.length(1).and.not.include('(custom condition)');
+    expect(s.whenLabels).to.deep.equal(['Player on screen']);
     off(); t.dispose();
   });
 
@@ -88,19 +89,19 @@ describe('media: a real <audio> element as the Transport', () => {
     await setup({opts: {skip: [2, 3]}});
     document.body.focus();
     await sendKeys({press: 'k'});
-    expect(await until(() => tr.state().playing), 'k plays').to.equal(true);
+    expect(await until(() => snapshot(tr).playing), 'k plays').to.equal(true);
     await sendKeys({press: 'k'});
-    expect(await until(() => !tr.state().playing), 'k pauses').to.equal(true);
+    expect(await until(() => !snapshot(tr).playing), 'k pauses').to.equal(true);
     await sendKeys({press: 'l'});
-    expect(await until(() => tr.state().position >= 2.9)).to.equal(true);
+    expect(await until(() => snapshot(tr).position >= 2.9)).to.equal(true);
     await sendKeys({press: 'j'});
-    expect(await until(() => tr.state().position < 1.5)).to.equal(true);
+    expect(await until(() => snapshot(tr).position < 1.5)).to.equal(true);
     const input = Object.assign(document.createElement('input'), {type: 'text'});
     document.body.append(input);
     input.focus();
     await sendKeys({press: 'k'});
     await sleep(60);
-    expect(tr.state().playing, 'typing k in a field is not a command').to.equal(false);
+    expect(snapshot(tr).playing, 'typing k in a field is not a command').to.equal(false);
     input.remove();
   });
 
@@ -112,7 +113,7 @@ describe('media: a real <audio> element as the Transport', () => {
     expect(ms.playbackState).to.equal('paused');
     if (window.MediaMetadata) expect(ms.metadata.title).to.equal('Test tone');
     await sp.commands.invoke('player.toggle');
-    await until(() => tr.state().playing);
+    await until(() => snapshot(tr).playing);
     expect(ms.playbackState).to.equal('playing');
     off();
     expect(ms.playbackState).to.equal('none');

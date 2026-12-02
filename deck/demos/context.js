@@ -1,10 +1,11 @@
 import {adopt} from './adopt.js';
 import {spine} from './spine.js';
 import {explain} from './explain.js';
+import {not, holds, compare, chips} from '@3sln/ui/context';
 
 // A vocabulary study screen where Space means three things: show the answer (while it is hidden),
 // play the pronunciation (while the player is on screen) and move down the word list (while it has
-// focus). Each binding has a `when`; the most specific live one wins. A Space badge marks the winner.
+// focus). Each binding's `when` is a context flag cell; the most specific live one wins. A Space badge marks the winner.
 const WORDS = [['la manzana', 'the apple'], ['el pan', 'the bread'], ['la leche', 'the milk']];
 export default driver => {
   driver.panel('Demo', (container, signal) => {
@@ -56,15 +57,15 @@ export default driver => {
     const reveal = () => { context.set('card.revealed', true); paint(); };
     const play = () => { $('#play span').textContent = 'Playing…'; setTimeout(() => { $('#play span').textContent = 'Play'; }, 900); };
     const bindings = [
-      {id: 'study.reveal', label: 'Show answer', when: '!card.revealed', run: reveal, el: '#reveal'},
-      {id: 'study.play', label: 'Play pronunciation', when: 'player.visible', run: play, el: '#play'},
-      {id: 'study.row', label: 'Next row', when: 'words.focused', run: () => { row = (row + 1) % WORDS.length; paint(); }, el: 'caption'},
+      {id: 'study.reveal', label: 'Show answer', when: not(context.cell('card.revealed')), run: reveal, el: '#reveal'},
+      {id: 'study.play', label: 'Play pronunciation', when: context.cell('player.visible'), run: play, el: '#play'},
+      {id: 'study.row', label: 'Next row', when: context.cell('words.focused'), run: () => { row = (row + 1) % WORDS.length; paint(); }, el: 'caption'},
     ];
-    const winner = () => bindings.filter(b => context.matches(b.when)).sort((a, b) => context.compare(a.when, b.when))[0];
+    const winner = () => bindings.filter(b => holds(b.when)).sort((a, b) => compare(a.when, b.when))[0];
     for (const b of bindings) {
       offs.push(keys.bind({id: b.id, label: b.label, keys: ['Space'], when: b.when, run: () => {
-        const rivals = bindings.filter(o => o !== b && context.matches(o.when)).map(o => context.chips(o.when)[0].label);
-        say(`Space: ${b.label}, because “${context.chips(b.when)[0].label}”${rivals.length ? ` is more specific than “${rivals.join('”, “')}”` : ' is the only condition that holds'}.`);
+        const rivals = bindings.filter(o => o !== b && holds(o.when)).map(o => chips(o.when)[0].label);
+        say(`Space: ${b.label}, because “${chips(b.when)[0].label}”${rivals.length ? ` is more specific than “${rivals.join('”, “')}”` : ' is the only condition that holds'}.`);
         b.run();
       }}));
     }
@@ -74,7 +75,7 @@ export default driver => {
     $('#reveal').addEventListener('click', reveal, {signal});
     $('#play').addEventListener('click', play, {signal});
     $('#next').addEventListener('click', () => { card = (card + 1) % WORDS.length; context.set('card.revealed', false); paint(); }, {signal});
-    offs.push(context.subscribe(mark));
+    for (const b of bindings) offs.push(b.when.onDirty(mark)); // re-mark when any condition moves
     paint();
     mark();
 

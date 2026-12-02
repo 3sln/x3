@@ -24,6 +24,10 @@ Rules for every contributor, human or agent:
   Cards just document the thing: what it is, how to use it, what users see.
   No history, decisions, rationale essays, status or budgets (those go in
   DEVLOG.md). See "Writing cards" in `deck/contributing.md`.
+* **State is cells.** Command state, context flags and `when` clauses are Cells
+  (`{onDirty, getValue, hasValue?}`, the dodo/ngin protocol); never add a
+  function-valued state field or a manual "changed" nudge. @3sln/ui depends on
+  the protocol only (`@3sln/ui/cell` has tiny helpers), never on dodo or ngin.
 * **Keep core light.** Core (`@3sln/ui`) never imports a composition
   (`@3sln/ui/<name>`) or the spine (`@3sln/ui/context`, `/keys`, `/commands`),
   and nothing is mounted on `ui` beyond core: context, keys, commands and every
@@ -51,6 +55,7 @@ Rules for every contributor, human or agent:
 ```
 packages/ui/src/core/**             → "@3sln/ui"
 packages/ui/src/spine/<x>.js        → "@3sln/ui/context" | "/keys" | "/commands" (opt-in drivers)
+packages/ui/src/cell/**             → "@3sln/ui/cell" (Cell protocol helpers; DOM-free, imports nothing)
 packages/ui/src/compositions/<x>/** → "@3sln/ui/<x>"
 packages/ui/src/theme/**            → "@3sln/ui/theme" (DOM-free)
 packages/ui/src/icons/**            → generated icon sets (lucide: lazy shards; "@3sln/ui/icons/material")

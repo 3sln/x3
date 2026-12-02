@@ -1,6 +1,7 @@
 import {install} from '@3sln/ui';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
+import {cell, derive} from '@3sln/ui/cell';
 import * as nook from '@3sln/ui/nook';
 import * as km from '@3sln/ui/keymap';
 import * as toast from '@3sln/ui/toast';
@@ -51,13 +52,15 @@ export default driver => {
       {id: 'anatomy', name: 'Anatomy', cards: [['femur', 'thigh bone'], ['ulna', 'forearm bone']]},
     ];
     let deck = decks[0], i = 0, revealed = false, session = null;
+    // what the commands read: a cell the study screen updates whenever it repaints
+    const st = cell({deck, revealed, studying: false}), when = fn => derive([st], fn);
     const paint = () => {
       for (const b of $('#decks').children) b.setAttribute('aria-pressed', String(b.dataset.id === deck.id));
       const [front, back] = deck.cards[i % deck.cards.length];
       $('.card span').textContent = session ? front : deck.name;
       $('.card small').textContent = !session ? `${deck.cards.length} cards` : revealed ? back : `Card ${i + 1} of ${deck.cards.length}`;
       $('#status').textContent = session ? `Studying ${deck.name}` : 'Ready';
-      commands.changed();
+      st.setValue({deck, revealed, studying: !!session});
     };
     const goTo = d => { deck = d; i = 0; paint(); };
     $('#decks').append(...decks.map(d => {
@@ -70,19 +73,19 @@ export default driver => {
       i = 0; revealed = false;
       const grade = g => () => { revealed = false; if (++i >= deck.cards.length) end(); else paint(); };
       session = n.scope('study', [
-        {name: 'study.reveal', label: 'Show answer', icon: 'show', group: 'Study', keys: ['Space'], disabled: () => revealed && 'Already shown', run: () => { revealed = true; paint(); }},
+        {name: 'study.reveal', label: 'Show answer', icon: 'show', group: 'Study', keys: ['Space'], disabled: when(s => s.revealed && 'Already shown'), run: () => { revealed = true; paint(); }},
         ...['Again', 'Hard', 'Good', 'Easy'].map((label, j) => ({name: `study.${label.toLowerCase()}`, label, icon: ['replay', 'flag', 'success', 'star'][j], group: 'Study',
-          quick: 104 - j, keys: [`${j + 1}`], disabled: () => !revealed && 'Show the answer first', run: grade(label)})),
+          quick: 104 - j, keys: [`${j + 1}`], disabled: when(s => !s.revealed && 'Show the answer first'), run: grade(label)})),
         {name: 'study.end', label: 'End session', icon: 'stop', group: 'Study', keys: ['E'], run: end},
       ], {takeover: true});
       paint();
       say('A study session took over the quick strip: Alt+1 … Alt+4 now grade the card, dimmed until the answer shows. E ends it.');
     }
     const offs = [commands.register([
-      {name: 'deck.study', label: 'Study now', icon: 'study', group: 'Deck', quick: 90, keys: ['S'], disabled: () => session && 'Already studying', run: study},
+      {name: 'deck.study', label: 'Study now', icon: 'study', group: 'Deck', quick: 90, keys: ['S'], disabled: when(s => s.studying && 'Already studying'), run: study},
       {name: 'deck.add', label: 'Add card', icon: 'add', group: 'Deck', quick: 85, keys: ['C C'], run: () => say('Add card ran from c c: by convention c starts something new, g goes somewhere.')},
       {name: 'deck.shuffle', label: 'Shuffle', icon: 'refresh', group: 'Deck', quick: 50, run: () => { deck.cards.reverse(); paint(); }},
-      ...decks.map((d, j) => ({name: `go.deck.${d.id}`, label: d.name, icon: 'book', group: 'Go to', keys: [`G ${j + 1}`], current: () => deck === d, run: () => goTo(d)})),
+      ...decks.map((d, j) => ({name: `go.deck.${d.id}`, label: d.name, icon: 'book', group: 'Go to', keys: [`G ${j + 1}`], current: when(s => s.deck === d), run: () => goTo(d)})),
     ])];
     const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
     on(f, 'x3ui-nook-open', e => e.detail.view === 'quick' && say('Holding Alt shows the quick items, numbered from the left like your digit row. Press a digit while holding, or Alt+digit any time.'));

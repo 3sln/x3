@@ -3,6 +3,7 @@ import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installToolbar} from '../../src/compositions/toolbar/index.js';
 import {spine} from './spine.js';
+import {cell, derive} from '../../src/cell/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -223,9 +224,9 @@ describe('@3sln/ui/toolbar: shared commands', () => {
   const HTML = `<button type="button" data-command="${N('bold')}" data-priority="1" style="inline-size:60px;padding:0"><x3ui-icon key="bold"></x3ui-icon></button>`
     + `<button type="button" data-command="${N('save')}" data-priority="9" style="inline-size:40px;padding:0"><x3ui-icon key="download"></x3ui-icon></button>`;
   function setup() {
-    const state = {bold: false, runs: 0, locked: false};
+    const state = {bold: cell(false), runs: 0, locked: cell(false)};
     offs.push(sp.commands.register([
-      {name: N('bold'), label: 'Bold', kind: 'toggle', value: () => state.bold, disabled: () => state.locked && 'Locked', run: v => { state.runs++; state.bold = v; }},
+      {name: N('bold'), label: 'Bold', kind: 'toggle', value: state.bold, disabled: derive([state.locked], l => l && 'Locked'), run: v => { state.runs++; state.bold.setValue(v); }},
       {name: N('save'), label: 'Save', run: () => {}},
     ]));
     return state;
@@ -247,14 +248,13 @@ describe('@3sln/ui/toolbar: shared commands', () => {
     expect(await until(() => menuOf(m.bar).open)).to.equal(true);
     entry.click(); // runs the original, which invokes the command once
     expect(await until(() => state.runs === 1)).to.equal(true);
-    expect(state.bold).to.equal(true);
+    expect(state.bold.getValue()).to.equal(true);
     expect(await until(() => orig.getAttribute('aria-pressed') === 'true' && entry.getAttribute('aria-checked') === 'true'), 'state shows in both').to.equal(true);
     // an invocation from elsewhere (an API call or a key) repaints both too
     await sp.commands.invoke(N('bold'));
     expect(await until(() => orig.getAttribute('aria-pressed') === 'false' && entry.getAttribute('aria-checked') === 'false')).to.equal(true);
     expect(state.runs).to.equal(2);
-    state.locked = true;
-    sp.commands.changed();
+    state.locked.setValue(true);
     expect(await until(() => orig.getAttribute('aria-disabled') === 'true' && entry.getAttribute('aria-disabled') === 'true')).to.equal(true);
     expect(entry.getAttribute('aria-description')).to.equal('Locked');
   });

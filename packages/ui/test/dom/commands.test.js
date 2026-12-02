@@ -2,11 +2,12 @@ import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {createCommands, defineCommand} from '../../src/spine/commands.js';
 import {createContext} from '../../src/spine/context.js';
+import {cell} from '../../src/cell/index.js';
 import {createKeys} from '../../src/spine/keys.js';
 
 const tick = () => new Promise(r => setTimeout(r, 30));
 const context = createContext();
-const keys = createKeys({context, platform: false});
+const keys = createKeys({platform: false});
 const reg = createCommands({context, keys, i18n: null});
 defineCommand({commands: reg});
 
@@ -247,20 +248,38 @@ describe('keys: default bindings, remappable', () => {
     expect(reg.get('t.remap').display).to.deep.equal(['Alt+Shift+H']);
   });
 
-  it('a JS command with keys, labels as functions', async () => {
+  it('a JS command with keys, its label a cell', async () => {
     let n = 0;
-    offs.push(reg.register({name: 't.js.key', label: () => 'Lbl', keys: ['Alt+Shift+L'], run: () => n++}));
+    const label = cell('Lbl');
+    offs.push(reg.register({name: 't.js.key', label, keys: ['Alt+Shift+L'], run: () => n++}));
     document.body.focus();
     await sendKeys({press: 'Alt+Shift+L'});
     expect(n).to.equal(1);
     expect(reg.get('t.js.key').label).to.equal('Lbl');
+    label.setValue('Other');
+    expect(reg.get('t.js.key').label).to.equal('Other');
+  });
+
+  it('<x3ui-command>: el.when takes a cell from JS; checked and value attributes repaint without re-registering', async () => {
+    const el = mount('<x3ui-command name="t.cw" kind="toggle" label="Wrap"></x3ui-command>').firstElementChild;
+    const ok = cell(false);
+    el.when = ok;
+    expect(reg.get('t.cw').enabled).to.equal(false);
+    ok.setValue(true);
+    expect(reg.get('t.cw').enabled).to.equal(true);
+    await tick();
+    const registry = count('registry'), change = count('change');
+    el.setAttribute('checked', '');
+    await tick();
+    expect(reg.get('t.cw').checked).to.equal(true);
+    expect([registry.n, change.n]).to.deep.equal([0, 1]);
   });
 });
 
 describe('bind and bindAll', () => {
   it('reflects state onto a button and runs the command on click', async () => {
-    let on = false;
-    offs.push(reg.register({name: 't.b1', kind: 'toggle', label: 'Bold', keys: ['Alt+Shift+B'], value: () => on, run: v => { on = v; }}));
+    const on = cell(false);
+    offs.push(reg.register({name: 't.b1', kind: 'toggle', label: 'Bold', keys: ['Alt+Shift+B'], value: on, run: v => on.setValue(v)}));
     const h = mount('<button data-command="t.b1"><i></i></button>');
     const btn = h.firstElementChild;
     offs.push(reg.bind(btn, 't.b1'));
@@ -269,7 +288,7 @@ describe('bind and bindAll', () => {
     expect(btn.getAttribute('aria-keyshortcuts')).to.equal('Alt+Shift+B');
     btn.click();
     await tick();
-    expect(on).to.equal(true);
+    expect(on.getValue()).to.equal(true);
     expect(btn.getAttribute('aria-pressed')).to.equal('true');
   });
 
@@ -330,21 +349,21 @@ describe('bind and bindAll', () => {
   });
 
   it('review bug 20: a role=switch div is activated with Space and Enter', async () => {
-    let on = false;
-    offs.push(reg.register({name: 't.sw', kind: 'toggle', value: () => on, run: v => { on = v; }}));
+    const on = cell(false);
+    offs.push(reg.register({name: 't.sw', kind: 'toggle', value: on, run: v => on.setValue(v)}));
     const sw = mount('<div role="switch" tabindex="0">S</div>').firstElementChild;
     offs.push(reg.bind(sw, 't.sw'));
     sw.focus();
     await sendKeys({press: 'Space'});
-    expect(on).to.equal(true);
+    expect(on.getValue()).to.equal(true);
     await sendKeys({press: 'Enter'});
-    expect(on).to.equal(false);
+    expect(on.getValue()).to.equal(false);
   });
 
   it('a range control invokes with its number and takes the state value', async () => {
     const got = [];
-    let v = 3;
-    offs.push(reg.register({name: 't.r', kind: 'range', min: 0, max: 10, value: () => v, run: x => { got.push(x); v = x; }}));
+    const v = cell(3);
+    offs.push(reg.register({name: 't.r', kind: 'range', min: 0, max: 10, value: v, run: x => { got.push(x); v.setValue(x); }}));
     const r = mount('<input type="range" min="0" max="10">').firstElementChild;
     offs.push(reg.bind(r, 't.r'));
     expect(r.value).to.equal('3');
@@ -357,11 +376,11 @@ describe('bind and bindAll', () => {
 
 describe('background churn (review bug 5, registry level)', () => {
   it('a state change does not fire registry; change events coalesce', async () => {
-    let t = 0;
-    offs.push(reg.register({name: 't.churn', label: () => `time ${t}`}));
+    const t = cell(0), label = {...t, getValue: () => `time ${t.getValue()}`};
+    offs.push(reg.register({name: 't.churn', label}));
     await tick();
     const registry = count('registry'), change = count('change');
-    for (let i = 0; i < 5; i++) { t++; reg.changed(); }
+    for (let i = 0; i < 5; i++) t.update(n => n + 1);
     await tick();
     expect(registry.n).to.equal(0);
     expect(change.n).to.equal(1);
@@ -390,7 +409,7 @@ describe('install(): the context, keys and commands drivers, and the element', (
     expect(typeof d.keys.bind).to.equal('function');
     expect(typeof d.commands.register).to.equal('function');
     expect(d.keys === keys).to.equal(false);
-    expect(d.commands.keys === d.keys && d.commands.context === d.context && d.keys.context === d.context).to.equal(true);
+    expect(d.commands.keys === d.keys && d.commands.context === d.context && !('context' in d.keys)).to.equal(true);
     expect(win.customElements.get('x3ui-command')).to.be.a('function');
     // a second document gets its own drivers; its element registers there, not here
     const other = await iframe(), ui2 = install(other.doc), d2 = spine(ui2);
@@ -421,14 +440,14 @@ describe('install(): the context, keys and commands drivers, and the element', (
     const cmdMod = await import('../../src/spine/commands.js');
     const {doc} = await iframe();
     const ui = install(doc);
-    const c = ctxMod.install(ui), k = keysMod.install(ui, {context: c}), m = cmdMod.install(ui, {keys: k, context: c});
+    const c = ctxMod.install(ui), k = keysMod.install(ui), m = cmdMod.install(ui, {keys: k, context: c});
     expect(ctxMod.install(ui)).to.equal(c);
-    expect(keysMod.install(ui, {context: c})).to.equal(k);
+    expect(keysMod.install(ui)).to.equal(k);
     expect(cmdMod.install(ui, {keys: k, context: c})).to.equal(m);
     const warn = console.warn, said = [];
     console.warn = x => said.push(String(x));
     try {
-      expect(keysMod.install(ui)).to.equal(k);
+      expect(keysMod.install(ui, {platform: 'MacIntel'})).to.equal(k);
       expect(cmdMod.install(ui, {keys: k})).to.equal(m);
     } finally { console.warn = warn; }
     expect(said.filter(x => /installed again with different options/.test(x)).length).to.equal(2);
@@ -438,19 +457,16 @@ describe('install(): the context, keys and commands drivers, and the element', (
     k2.dispose();
   });
 
-  it('keys without a context ignore `when`; commands without keys have no shortcuts', async () => {
+  it('keys and commands take a when cell without any context; commands without keys have no shortcuts', async () => {
     const {install} = await import('../../src/core/install.js');
     const keysMod = await import('../../src/spine/keys.js');
     const cmdMod = await import('../../src/spine/commands.js');
     const {doc, win} = await iframe();
     const ui = install(doc), k = keysMod.install(ui), m = cmdMod.install(ui);
-    const warn = console.warn;
-    console.warn = () => {};
     let ran = 0;
-    try {
-      k.bind({id: 'w', keys: 'Alt+Shift+W', when: 'nowhere.focused', run: () => ran++});
-      m.register({name: 'n.a', label: 'A', keys: ['Alt+Shift+A'], when: 'nowhere.focused'});
-    } finally { console.warn = warn; }
+    const yes = cell(true);
+    k.bind({id: 'w', keys: 'Alt+Shift+W', when: yes, run: () => ran++});
+    m.register({name: 'n.a', label: 'A', keys: ['Alt+Shift+A'], when: yes});
     doc.dispatchEvent(new win.KeyboardEvent('keydown', {key: 'W', code: 'KeyW', altKey: true, shiftKey: true, bubbles: true, cancelable: true}));
     expect(ran).to.equal(1);
     expect(m.get('n.a').enabled).to.equal(true);
@@ -494,13 +510,13 @@ describe('install(): the context, keys and commands drivers, and the element', (
 
 describe('commands.bind: icon rendering', () => {
   it('renders the command icon into an empty control, follows it, and never clobbers content', async () => {
-    let playing = false;
-    offs.push(reg.register({name: 'ic.toggle', label: 'Play', icon: () => (playing ? 'pause' : 'play'), run: () => {}}));
+    const playing = cell(false), icon = {...playing, getValue: () => (playing.getValue() ? 'pause' : 'play')};
+    offs.push(reg.register({name: 'ic.toggle', label: 'Play', icon, run: () => {}}));
     const h = mount('<button id="e"></button><button id="t">Text</button><button id="l" aria-label="Own"></button>');
     for (const b of h.querySelectorAll('button')) offs.push(reg.bind(b, 'ic.toggle'));
     const e = h.querySelector('#e');
     expect(e.querySelector('x3ui-icon').getAttribute('key')).to.equal('play');
-    playing = true; reg.changed(); await tick();
+    playing.setValue(true); await tick();
     expect(e.querySelector('x3ui-icon').getAttribute('key')).to.equal('pause');
     expect(h.querySelector('#t').children.length).to.equal(0);
     expect(h.querySelector('#l').querySelector('x3ui-icon')).to.be.ok; // an aria-label alone is not content

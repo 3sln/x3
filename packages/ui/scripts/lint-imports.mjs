@@ -1,5 +1,5 @@
 // Import lint (D044): core must never import a composition or the spine (context, keys, commands: opt-in
-// drivers); the spine must never import a composition.
+// drivers); the spine must never import a composition; the cell helpers import none of them.
 // Usage: node scripts/lint-imports.mjs [srcDir]
 import {readdirSync, readFileSync, statSync} from 'node:fs';
 import {dirname, join, relative, resolve, sep} from 'node:path';
@@ -36,6 +36,8 @@ export function lintImports(src) {
   };
   check('core', 'core', [['composition', compositions, COMPOSITION], ['spine', spine, SPINE]]);
   check('spine', 'spine', [['composition', compositions, COMPOSITION]]);
+  // @3sln/ui/cell is the protocol helpers alone: DOM-free and dependent on nothing
+  check('cell', 'cell', [['composition', compositions, COMPOSITION], ['spine', spine, SPINE], ['core', resolve(src, 'core'), /^@3sln\/ui$/]]);
   return errors;
 }
 

@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createCommands} from '../../src/spine/commands.js';
-import {createContext} from '../../src/spine/context.js';
+import {createContext, all, not} from '../../src/spine/context.js';
+import {cell, derive} from '../../src/cell/index.js';
 import {createKeys} from '../../src/spine/keys.js';
 import {DEV} from '#dev';
 
@@ -25,7 +26,7 @@ const count = (c, type) => { const n = {n: 0}; c.addEventListener(type, () => n.
 test('the real ui.keys accepts the bindings (default keys, remappable)', () => {
   const context = createContext({window: {}});
   const doc = {addEventListener() {}, removeEventListener() {}};
-  const keys = createKeys({context, platform: false, window: {document: doc, addEventListener() {}, removeEventListener() {}, navigator: {}}});
+  const keys = createKeys({platform: false, window: {document: doc, addEventListener() {}, removeEventListener() {}, navigator: {}}});
   const c = createCommands({context, keys, i18n: null});
   c.register({name: 'a', keys: ['Mod+B']});
   assert.deepEqual(keys.keysOf('a'), ['Mod+B']);
@@ -98,49 +99,155 @@ test('review bug 6: update() patches in place: a change, never a registry event,
   assert.equal(chg.n, 1);
 });
 
-test('state: labels are functions (re-read), toggle value, choice options, disabled with reason', () => {
+// A foreign cell (any library's) that counts its listeners, to prove the registry lets go.
+function counted(initial) {
+  const c = cell(initial);
+  let n = 0;
+  const on = c.onDirty;
+  c.onDirty = fn => { n++; const off = on(fn); let live = true; return () => { if (live) { live = false; n--; off(); } }; };
+  return Object.defineProperty(c, 'listeners', {get: () => n});
+}
+
+test('state: fields are cells or constants; toggle value, choice options, disabled with reason', () => {
   const {c} = make();
-  let n = 0, on = false;
-  c.register({name: 't', kind: 'toggle', label: () => `L${++n}`, value: () => on});
+  const on = cell(false), label = cell('Bold');
+  c.register({name: 't', kind: 'toggle', label, value: on});
   c.register({name: 'c', kind: 'choice', value: 'b', options: [{value: 'a', label: 'A'}, {value: 'b', label: 'B'}]});
   c.register({name: 'd', disabled: true, unavailable: 'Start a book first'});
-  c.register({name: 'e', disabled: () => 'off for now'});
-  const first = Number(c.get('t').label.slice(1));
-  assert.equal(c.get('t').label, `L${first + 1}`);
+  c.register({name: 'e', disabled: cell('off for now')});
+  c.register({name: 'n', current: cell(true), icon: derive([on], v => (v ? 'bold' : 'text'))});
+  assert.equal(c.get('t').label, 'Bold');
+  label.setValue('Strong');
+  assert.equal(c.get('t').label, 'Strong');
   assert.equal(c.get('t').checked, false);
-  on = true;
+  on.setValue(true);
   assert.equal(c.get('t').checked, true);
+  assert.equal(c.get('n').icon, 'bold');
+  assert.equal(c.get('n').current, true);
   assert.equal(c.get('c').options.length, 2);
   assert.deepEqual([c.get('d').enabled, c.get('d').unavailable], [false, 'Start a book first']);
   assert.equal(c.get('e').unavailable, 'off for now');
 });
 
-test('when comes from context, with the missing labels as the reason', async () => {
+test('a function where a cell belongs is refused in development', { skip: !DEV }, () => {
+  const {c} = make();
+  assert.throws(() => c.register({name: 'f', label: () => 'x'}), /`label` takes a cell or a constant/);
+  assert.throws(() => c.register({name: 'g', value: () => true}), /`value` takes a cell/);
+  assert.throws(() => c.register({name: 'w', when: 'a.focused'}), /`when` takes a Cell<boolean>/);
+});
+
+test('a cell firing repaints: one change per burst, however many cells fire', async () => {
+  const {c} = make();
+  const a = cell(1), b = cell(2);
+  c.register({name: 'x', label: a, value: b});
+  c.register({name: 'y', label: a});
+  await tick();
+  const chg = count(c, 'change'), reg = count(c, 'registry');
+  a.setValue(5); b.setValue(6); a.setValue(7);
+  await tick();
+  assert.deepEqual([chg.n, reg.n], [1, 0], 'state, not names');
+  assert.equal(c.get('x').label, 7);
+});
+
+test('the registry subscribes while registered and lets go on dispose, update and registry dispose', async () => {
+  const {c} = make();
+  const a = counted('A'), b = counted(true), d = counted(false);
+  const offA = c.register({name: 'x', label: a, value: b});
+  c.register({name: 'x', label: a}); // stacked: subscribed too, so popping back needs no resubscribe
+  assert.equal(a.listeners, 2);
+  assert.equal(b.listeners, 1);
+  offA.update({value: d});
+  assert.equal(b.listeners, 0, 'update drops the replaced cell');
+  assert.equal(d.listeners, 1);
+  offA();
+  assert.equal(a.listeners, 1);
+  assert.equal(d.listeners, 0);
+  const e = counted(1);
+  c.register({name: 'y', disabled: e, when: e});
+  assert.equal(e.listeners, 2);
+  c.dispose();
+  assert.deepEqual([a.listeners, e.listeners], [0, 0], 'dispose releases every cell');
+  await tick(); // the repaint register('y') queued
+  const chg = count(c, 'change');
+  a.setValue('B');
+  await tick();
+  assert.equal(chg.n, 0);
+});
+
+test('a cell with no value yet: unavailable, "Loading…", and it does not run', async () => {
+  const {c} = make();
+  let has = false, ran = 0;
+  const src = cell(0);
+  const lazy = {onDirty: src.onDirty, getValue: () => src.getValue(), hasValue: () => has};
+  c.register({name: 'l', kind: 'toggle', label: 'Sync', value: lazy, run: () => ran++});
+  const s = c.get('l');
+  assert.deepEqual([s.enabled, s.loading, s.unavailable], [false, true, 'Loading…']);
+  assert.equal((await c.invoke('l')).ok, false);
+  assert.equal(ran, 0);
+  const chg = count(c, 'change');
+  has = true; src.setValue(1);
+  await tick();
+  assert.equal(chg.n, 1, 'the cell becoming ready repaints');
+  assert.deepEqual([c.get('l').enabled, c.get('l').loading, c.get('l').checked], [true, false, true]);
+});
+
+test('a throwing cell: unavailable with an error reason, reported once through `error`', async () => {
+  const {c} = make();
+  const src = cell(0);
+  let boom = new Error('store down');
+  const bad = {onDirty: src.onDirty, getValue: () => { if (boom) throw boom; return 'ok'; }, hasValue: () => true};
+  const errs = [];
+  c.addEventListener('error', e => errs.push([e.detail.name, e.detail.error.message]));
+  c.register({name: 'b', label: bad, run() {}});
+  c.get('b'); c.get('b');
+  const s = c.get('b');
+  assert.deepEqual([s.enabled, s.unavailable], [false, 'Something went wrong']);
+  assert.equal((await c.invoke('b')).ok, false);
+  await tick();
+  assert.deepEqual(errs, [['b', 'store down']], 'once per failure, not per read');
+  boom = null; src.setValue(1);
+  assert.equal(c.get('b').enabled, true);
+  boom = new Error('again');
+  c.get('b');
+  await tick();
+  assert.deepEqual(errs.map(e => e[1]), ['store down', 'again']);
+});
+
+test('when is a Cell<boolean>: context flags with their labels as the reason, or an app cell', async () => {
   const {c, context} = make();
   context.define('player.visible', {label: 'Player is showing'});
-  c.register({name: 'p', when: 'player.visible'});
-  c.register({name: 'q', when: 'player.visible', unavailable: 'Start a book first'});
+  context.define('book.open', {label: 'A book is open'});
+  c.register({name: 'p', when: context.cell('player.visible')});
+  c.register({name: 'q', when: context.cell('player.visible'), unavailable: 'Start a book first'});
+  c.register({name: 'r', when: all(context.cell('book.open'), not(context.cell('player.visible')))});
+  const online = cell(false);
+  c.register({name: 's', when: online, whenLabel: 'Online'});
   assert.equal(c.get('p').enabled, false);
   assert.equal(c.get('p').unavailable, 'needs: Player is showing');
   assert.equal(c.get('q').unavailable, 'Start a book first');
+  assert.equal(c.get('r').unavailable, 'needs: A book is open');
+  assert.deepEqual(c.get('r').whenLabels, ['A book is open', 'Not: player is showing']);
+  assert.deepEqual([c.get('s').unavailable, c.get('s').whenLabels], ['needs: Online', ['Online']]);
   const refused = [];
   c.addEventListener('refused', e => refused.push(e.detail.name));
   assert.equal((await c.invoke('p')).ok, false);
   assert.deepEqual(refused, ['p']);
   const chg = count(c, 'change');
   context.set('player.visible');
+  online.setValue(true);
   await tick();
   assert.equal(chg.n, 1); // context changes repaint
   assert.equal(c.get('p').enabled, true);
+  assert.equal(c.get('s').enabled, true);
   assert.equal((await c.invoke('p')).ok, true);
 });
 
 test('invoke: toggle flips, string payloads coerce, range clamps, choice matches by string', async () => {
   const {c} = make();
   const got = [];
-  let on = false;
-  c.register({name: 't', kind: 'toggle', value: () => on, run: (v, m) => { on = v; got.push([v, m.previous]); }});
-  c.register({name: 'r', kind: 'range', min: 0, max: 10, run: v => { got.push(v); }});
+  const on = cell(false);
+  c.register({name: 't', kind: 'toggle', value: on, run: (v, m) => { on.setValue(v); got.push([v, m.previous]); }});
+  c.register({name: 'r', kind: 'range', min: 0, max: cell(10), run: v => { got.push(v); }});
   c.register({name: 'c', kind: 'choice', options: [{value: 1}, {value: 2}], run: v => { got.push(v); }});
   await c.invoke('t');
   await c.invoke('t');
@@ -168,15 +275,17 @@ test('invoke reports errors without throwing', async () => {
 test('change events coalesce per microtask burst; registry fires only for names', async () => {
   const {c} = make();
   const reg = count(c, 'registry'), chg = count(c, 'change');
-  const a = c.register({name: 'a'});
+  const label = cell('A');
+  const a = c.register({name: 'a', label});
   c.register({name: 'b'});
-  c.changed();
-  c.changed();
+  label.setValue('B');
+  label.setValue('C');
   await tick();
   assert.deepEqual([reg.n, chg.n], [1, 1]);
   a();
   await tick();
   assert.deepEqual([reg.n, chg.n], [2, 2]);
+  assert.equal('changed' in c, false, 'no manual repaint: cells say when');
 });
 
 test('invalid definitions throw; kind go folds into do', () => {
@@ -242,18 +351,17 @@ test('a command registered for a layer is unavailable (with a reason) while that
   assert.deepEqual(c.list().map(s => s.name), ['mine']);
 });
 
-test('without keys: no shortcuts; without context: `when` is ignored (development warns)', async () => {
-  const warn = console.warn, said = [];
-  console.warn = m => said.push(String(m));
-  try {
-    const c = createCommands({i18n: null});
-    c.register({name: 'a', keys: ['Mod+B'], when: 'editor.focused'});
-    const s = c.get('a');
-    assert.equal(s.enabled, true, '`when` has no context to read');
-    assert.deepEqual([s.keys, s.display, s.whenLabels], [[], [], ['editor.focused']]);
-    assert.equal(c.keys, null);
-    assert.equal(c.context, null);
-    assert.equal((await c.invoke('a')).ok, true);
-    if (DEV) assert.ok(said.some(m => /`when` is ignored/.test(m)), 'development warns');
-  } finally { console.warn = warn; }
+test('without keys: no shortcuts; without context: `when` still works (it is a cell)', async () => {
+  const c = createCommands({i18n: null});
+  const ok = cell(false);
+  c.register({name: 'a', keys: ['Mod+B'], when: ok, whenLabel: 'Editor ready'});
+  let s = c.get('a');
+  assert.equal(s.enabled, false);
+  assert.deepEqual([s.keys, s.display, s.whenLabels], [[], [], ['Editor ready']]);
+  assert.equal(c.keys, null);
+  assert.equal(c.context, null);
+  ok.setValue(true);
+  s = c.get('a');
+  assert.equal(s.enabled, true);
+  assert.equal((await c.invoke('a')).ok, true);
 });

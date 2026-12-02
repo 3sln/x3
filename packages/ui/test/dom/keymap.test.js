@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {createKeys} from '../../src/spine/keys.js';
-import {createContext} from '../../src/spine/context.js';
+import {createContext, fromAttribute} from '../../src/spine/context.js';
 import {createKeymap, install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {makeKeyHints} from '../../src/compositions/keymap/hints.js';
 import {makeEditor} from '../../src/compositions/keymap/editor.js';
@@ -45,7 +45,7 @@ const later = fn => cleanups.push(fn);
 /** A keymap over its own registry for `mac`, plus <x3ui-key-hints> and <x3ui-keymap-editor> defined under unique tags. */
 function rig({mac = false, storage = memory(), tabDigits = !mac} = {}) {
   const context = createContext();
-  const keys = createKeys({platform: mac, context});
+  const keys = createKeys({platform: mac});
   keys.configure({layers: base.layers});
   const timers = clock();
   const ui = base;
@@ -54,7 +54,9 @@ function rig({mac = false, storage = memory(), tabDigits = !mac} = {}) {
   customElements.define(hintsTag, makeKeyHints(window, () => ({ui, km})));
   customElements.define(editorTag, makeEditor(window, () => ({ui, km})));
   later(() => { km.dispose(); keys.dispose(); });
-  const bind = (id, ks, extra = {}) => { const off = keys.bind({id, keys: ks, run: () => ran.push(id), label: `Label ${id}`, ...extra}); later(off); return off; };
+  // when: 'a' is shorthand for the context's flag cell
+  const when = w => (typeof w === 'string' ? fromAttribute(context, w) : w);
+  const bind = (id, ks, extra = {}) => { const off = keys.bind({id, keys: ks, run: () => ran.push(id), label: `Label ${id}`, ...extra, when: when(extra.when)}); later(off); return off; };
   const ran = [];
   const mount = tag => { const el = document.createElement(tag); document.body.append(el); later(() => el.remove()); return el; };
   return {ui, keys, km, timers, context, storage, bind, ran, hints: () => mount(hintsTag), editor: () => mount(editorTag)};

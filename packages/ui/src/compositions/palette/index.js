@@ -83,7 +83,7 @@ export function createPalette(ui, {commands, shortcuts = KEYS, showUnavailable =
     dispose() { offs.splice(0).forEach(f => f()); off(); pick?.dispose(); },
   };
   const off = shortcuts === false ? () => {} : commands.register({
-    name: 'palette.open', label: () => P(t => t('Command palette')), icon: 'command', group: 'App', keys: shortcuts,
+    name: 'palette.open', label: ui.i18n.cell(ui.doc.body, t => t('Command palette'), 'x3ui.palette'), icon: 'command', group: 'App', keys: shortcuts,
     allowInEditable: true, listed: false, run: () => api.open(),
     priority: -10, // below <x3ui-search>'s Mod+K (priority 0): with both loaded Mod+K opens search; palette keeps Mod+Shift+P
   });

@@ -23,6 +23,7 @@ import {install} from '../../core/install.js';
 import {sheet as built} from '../../internal/driver.js';
 import {aria} from '../../core/keys-identity.js';
 import {anchors} from '../../internal/anchors.js';
+import {derive} from '../../cell/index.js';
 
 export const DESKTOP_CSS = `
 .qh{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg)}
@@ -60,20 +61,31 @@ export default function attach(nook) {
   let dead = false, ready = false, card = null, shown = null, ix = null, hints = null, seq = null;
 
   /* ---- the nook's own keys: one registration per surface, remappable by id ---- */
-  const off = () => (nook.mode === 'off' ? tr('Nook is off') : !nook.handle ? tr('Not while a dialog is open') : false);
-  const group = () => tr('Nook');
+  const C = (s, p) => ui.i18n.cell(nook, t => t(s, p), 'x3ui.nook');
+  const off = derive([nook.state, C('Nook is off'), C('Not while a dialog is open')], (s, no, modal) => (s.mode === 'off' ? no : !s.handle ? modal : false));
+  const group = C('Nook');
+  // a slot's occupant follows the nook and the registry's names (never command state: that would loop through `change`)
+  const slot = i => ({
+    onDirty(fn) {
+      const a = off.onDirty(fn);
+      cmds.addEventListener('registry', fn);
+      return () => { a(); cmds.removeEventListener('registry', fn); };
+    },
+    getValue: () => off.getValue() || (!slots()[i] && tr('No quick item in this slot')),
+    hasValue: () => true,
+  });
   const surface = (name, view, keys, more) => ({name, keys, group, inLayer: true, disabled: off, run: () => nook.open(view), ...more});
   offs.push(cmds.register([
-    surface('nook.menu', 'menu', ['Alt+M'], {label: () => tr('Everything here'), icon: 'nook', listed: false}),
-    surface('nook.options', 'options', ['Alt+,'], {label: () => tr('Nook options'), icon: 'settings'}),
+    surface('nook.menu', 'menu', ['Alt+M'], {label: C('Everything here'), icon: 'nook', listed: false}),
+    surface('nook.options', 'options', ['Alt+,'], {label: C('Nook options'), icon: 'settings'}),
     // below <x3ui-search> (0) and the palette (-10): with either loaded, Mod+K opens it; without, the menu's field
-    surface('nook.find', 'find', ['Mod+K'], {label: () => tr('Find an action'), icon: 'search', listed: false, allowInEditable: true, priority: -20}),
-    surface('nook.guide', 'guide', ['Alt+G'], {label: () => tr('Guide'), icon: 'info'}),
-    surface('nook.keys', 'keys', ['?'], {label: () => tr('Keyboard shortcuts'), icon: 'keyboard'}),
+    surface('nook.find', 'find', ['Mod+K'], {label: C('Find an action'), icon: 'search', listed: false, allowInEditable: true, priority: -20}),
+    surface('nook.guide', 'guide', ['Alt+G'], {label: C('Guide'), icon: 'info'}),
+    surface('nook.keys', 'keys', ['?'], {label: C('Keyboard shortcuts'), icon: 'keyboard'}),
     ...Array.from({length: SLOTS}, (_, i) => ({
       name: `quick.${i + 1}`, keys: [`Alt+${i + 1}`], group, inLayer: true, listed: false,
-      label: () => tr('Quick item {n}', {n: i + 1}),
-      disabled: () => off() || (!slots()[i] && tr('No quick item in this slot')),
+      label: C('Quick item {n}', {n: i + 1}),
+      disabled: slot(i),
       run: () => quick(i, 'alt-digit'),
     })),
   ]));
@@ -178,7 +190,6 @@ export default function attach(nook) {
     km.addEventListener('hold', onHold);
     ready = true; // <x3ui-key-hints> mounts after this listener, so nook answers an Alt hold first
     offs.push(() => km.removeEventListener('hold', onHold));
-    cmds.changed();
     sync();
   }
 

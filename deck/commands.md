@@ -7,7 +7,7 @@ slug: commands
 
 # Commands
 
-A command is something your app can do: a name, a label, a kind, optional state and a handler. Register it once and every way of triggering it (a button, a menu, the palette, a [keyboard shortcut](./?c=%2Fkeys.md)) shows the same label, state and availability. A [context](./?c=%2Fcontext.md) `when` says where it applies. Every surface runs it through `cmd.invoke`.
+A command is something your app can do: a name, a label, a kind, optional state and a handler. Register it once and every way of triggering it (a button, a menu, the palette, a [keyboard shortcut](./?c=%2Fkeys.md)) shows the same label, state and availability. Its state (label, value, availability, …) comes from [cells](./?c=%2Fcell.md), so every surface repaints when the state changes. A `when` cell, usually built from [context](./?c=%2Fcontext.md) flags, says where it applies. Every surface runs it through `cmd.invoke`.
 
 ## Install
 
@@ -20,14 +20,14 @@ import * as keys from '@3sln/ui/keys';
 import * as commands from '@3sln/ui/commands';
 const ui = install(document);
 const ctx = context.install(ui);
-const kb  = keys.install(ui, {context: ctx});
+const kb  = keys.install(ui);
 const cmd = commands.install(ui, {keys: kb, context: ctx});
 ```
 
 | Option | Gives | Without it |
 |---|---|---|
 | `keys` | default keys, remappable shortcuts, `aria-keyshortcuts` on bound controls | commands have no shortcuts |
-| `context` | `when`, context chips, `current` | `when` is ignored (a development build warns) |
+| `context` | surfaces freeze it while open; `<x3ui-command when>` reads its flags | the `when` attribute is ignored |
 
 `commands.install(ui)` returns the same driver for that `ui` on every call and defines `<x3ui-command>`. `cmd.keys` and `cmd.context` are the drivers it was given (or `null`); the [palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the [nook](./?c=%2Fnook.md) take `cmd` and reach keys and context through it. `cmd.dispose()` removes every registration and its key bindings.
 
@@ -36,33 +36,45 @@ const cmd = commands.install(ui, {keys: kb, context: ctx});
 ## Register
 
 ```js
+import {cell, derive} from '@3sln/ui/cell';
+import {all, not} from '@3sln/ui/context';
+const playing = cell(false), book = cell(null);
 const off = cmd.register({
   name: 'player.toggle',                 // identity, and the keys driver binding id
   kind: 'toggle',                        // 'do' (default) | 'toggle' | 'choice' | 'range'
-  label: ({t}) => t('Play'),             // a value, or a function re-read on every paint
-  icon: () => (playing ? 'pause' : 'play'), description, group, aliases: ['resume'],
+  label: ui.i18n.cell(document.documentElement, t => t('Play'), 'app'), // a cell or a constant
+  icon: derive([playing], p => (p ? 'pause' : 'play')), description, group, aliases: ['resume'],
   keys: ['Space', 'k'],                  // default keys; users can remap them in the keys driver
-  when: 'player.visible',                // context terms, or (ctx) => boolean
-  disabled: () => !book,                 // boolean or function; truthy text is the reason
+  when: all(ctx.cell('player.visible'), not(ctx.cell('player.seeking'))), // a Cell<boolean>
+  disabled: derive([book], b => !b),     // truthy text is the reason
   unavailable: 'Start a book first',     // reason shown while unavailable
-  value: () => playing,                  // toggle, choice, range: current state
-  run: (value, meta) => player.toggle(), // value = the new state; meta.source = who asked
+  value: playing,                        // toggle, choice, range: current state
+  run: (value, meta) => playing.setValue(value), // value = the new state; meta.source = who asked
 });
 off();                                   // or off.update({label: 'New'}) to change it in place
 ```
 
-`label`, `icon`, `group`, `description`, `disabled`, `unavailable`, `value`, `options`, `min` and `max` may be functions. Each receives `{t, context}`: `t` translates in the `x3ui.commands` scope for the document's locale, and `context` is the [context](./?c=%2Fcontext.md) driver (or `null`).
-
 `register([def, def, …])` registers several and returns one function that removes them all (it has no `update()`).
 
-### Tell the registry when your state changes
+### Cells
 
-Commands read your own state (`value: () => playing`, `disabled: () => !book`), which the registry cannot see change. After changing it, call **`cmd.changed()`**. Every bound button, toolbar entry, palette row and nook strip then repaints. Changes to the context, the keys and i18n trigger this for you.
+`label`, `description`, `icon`, `group`, `value`, `disabled`, `unavailable`, `current`, `options`, `min`, `max`, `href` and `whenLabel` each take a constant or a [cell](./?c=%2Fcell.md): any object with `onDirty`, `getValue` and optionally `hasValue` (`@3sln/ui/cell`, dodo's cells and ngin queries all fit). A function is refused. The registry listens to a command's cells while it is registered, repaints every bound button, toolbar entry, palette row and nook strip when one fires (once per microtask), and stops listening when the command is removed or updated.
+
+Running a toggle, choice or range calls `run(value)` with the new value; update your own cell there, and every surface follows.
+
+- **No value yet.** While a cell's `hasValue()` is false, the command is unavailable with the reason "Loading…" (`get(name).loading` is true) and does not run.
+- **Errors.** A cell that throws makes the command unavailable with the reason "Something went wrong", and the error is reported once through the `error` event (`detail: {name, error}`).
+
+For a label in the user's language, use `ui.i18n.cell(el, t => t('Bold'), scope)`: a cell that is read again after every i18n refresh.
+
+### When
+
+`when` is a `Cell<boolean>`. Build it from context flags with `all`, `any` and `not` from `@3sln/ui/context`, so the palette and keymap editor can show its chips and the keys driver can rank it; or pass any app cell, and name it with `whenLabel` (shown as its chip and in the reason).
 
 ### Other options
 
 - Choices take `options: [{value, label}]`; ranges take `min`, `max`, `step`.
-- A `do` with an `href` and no `run` navigates there; `current: ctx => boolean` says whether it is the page the user is on (read via `get()`).
+- A `do` with an `href` and no `run` navigates there; `current` (a boolean cell) says whether it is the page the user is on (read via `get()`).
 - `group` defaults to `General`. `quick` orders the nook strip; `priority` orders within the group and breaks key ties; `listed: false` keeps it out of lists.
 - `allowInEditable`, `repeat` and `overrideControls` pass to the [key binding](./?c=%2Fkeys.md); `inLayer` keeps it available under a modal.
 
@@ -74,10 +86,11 @@ A command is available when all of these hold:
 
 1. No modal it does not belong to is on top (unless it has `inLayer`, or its `layer` is that modal).
 2. If it has a `layer`, that layer is open.
-3. It is not `disabled`.
-4. Its `when` matches (always, without a context driver).
+3. Every cell has a value and none throws.
+4. It is not `disabled`.
+5. Its `when` holds.
 
-Otherwise it reports the first failed reason: "not while a dialog is open", "its dialog is closed", the `disabled` text, or `unavailable` (default: "needs: " and the missing context labels). A truthy `unavailable` wins over `disabled` text.
+Otherwise it reports the first failed reason: "not while a dialog is open", "its dialog is closed", "Loading…", "Something went wrong", the `disabled` text, or `unavailable` (default: "needs: " and the missing `when` labels). A truthy `unavailable` wins over `disabled` text.
 
 A palette, search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a surface does not block commands: they stay available to pick from it. Only their keys pause, except `allowInEditable` ones such as `palette.open`.
 
@@ -92,7 +105,7 @@ A palette, search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a sur
 
 | Call | Returns |
 |---|---|
-| `get(name)` | resolved, translated state: `label`, `enabled`, `unavailable`, `checked`, `value`, `keys`, `display`, `whenLabels`, … |
+| `get(name)` | the state read now: `label`, `enabled`, `unavailable`, `loading`, `checked`, `value`, `keys`, `display`, `whenLabels`, … |
 | `list()` | every registered command, except suspended ones (`list({all: true})` includes them) |
 | `has(name)` | whether it is registered |
 | `depth(name)` | how many registrations are stacked |
@@ -108,7 +121,7 @@ Declare a command in HTML:
 
 ```html
 <x3ui-command name="fmt.bold" label="Bold" icon="bold" kind="toggle" keys="Mod+B" group="Format"></x3ui-command>
-<x3ui-command name="edit.undo" label="Undo" keys="Mod+Z" when="history.undo" disabled="Nothing to undo"></x3ui-command>
+<x3ui-command name="edit.undo" label="Undo" keys="Mod+Z" when="editor.focused history.undo"></x3ui-command>
 <x3ui-command name="view.theme" label="Theme" kind="choice" value="light">
   <option value="light">Light</option><option value="dark">Dark</option>
 </x3ui-command>
@@ -117,6 +130,8 @@ Declare a command in HTML:
 The command is registered with the commands driver of the element's document while the element is in the DOM; without one installed it registers nothing. The element renders nothing, so `hidden` on it means what your app wants.
 
 Attributes: `name` (or `id`), `label`, `description`, `icon`, `group`, `aliases`, `when`, `quick`, `kind` (`do`, `toggle`, `choice`), `checked` or `value` for state, `unlisted` (registered, not listed), `disabled` (its text is the reason), and `keys`, comma separated (`Comma` is the comma key).
+
+`when` is the one text form: context flag ids separated by spaces, all of which must hold, with `!` to negate (`when="editor.focused !editor.readonly"`). It reads the commands driver's `context`. For anything richer, set a cell from JS: `el.when = any(ctx.cell('a'), ctx.cell('b'))`.
 
 Use a JS registration for ranges and dynamic labels. A choice reads its `<option>` children when needed; call `el.refresh()` after changing them. Changing `checked`, `value`, `label` or `keys` updates the command in place without moving it in the stack.
 
@@ -151,11 +166,12 @@ Binding a control again replaces its earlier binding.
 
 | Event | Meaning |
 |---|---|
-| `change` | state changed (labels, checked, availability, keys): repaint in place and keep the highlight |
+| `change` | state changed (a cell fired, or keys, layers or i18n changed): repaint in place and keep the highlight |
 | `registry` | commands were added, removed or replaced: re-query lists |
-| `invoke`, `refused`, `error` | what happened when a command was triggered |
+| `invoke`, `refused` | what happened when a command was triggered |
+| `error` | `run` threw, or one of the command's cells did |
 
-`change` and `registry` are batched per microtask. Calling `changed()` alone never fires `registry`.
+`change` and `registry` are batched per microtask.
 
 ## Separate registries
 

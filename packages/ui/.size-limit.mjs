@@ -22,13 +22,14 @@ const coreExternal = {
       const shell = /\/pick\/commands\.js$/.test(args.importer) && /\/pick\/index\.js$/.test(file); // commands.js is its own entry
       const driver = /\/src\/internal\/driver\.js$/.test(file); // the drivers seam every composition shares: its own entry
       const spine = /\/src\/spine\/(context|keys|commands)\.js$/.test(file) && file !== args.importer; // opt-in drivers: entries of their own
-      return shared || pick || commands || shell || driver || spine ? {path: file, external: true} : undefined;
+      const cells = /\/src\/cell\/index\.js$/.test(file); // @3sln/ui/cell: its own entry
+      return shared || pick || commands || shell || driver || spine || cells ? {path: file, external: true} : undefined;
     });
   },
 };
 const modifyEsbuildConfig = config => ({...config, plugins: [...(config.plugins ?? []), lazy]});
 const composition = config => ({...config, plugins: [...(config.plugins ?? []), lazy, coreExternal]});
-const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\/|spine\/|internal\/driver/.test(path) ? composition : modifyEsbuildConfig});
+const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\/|spine\/|internal\/driver|cell\//.test(path) ? composition : modifyEsbuildConfig});
 
 export default [
   entry('@3sln/ui (core)', 'src/core/index.js', 26.6), // 25.64 after context, keys and commands became opt-in drivers (P5.6; was 35, D071)
@@ -40,9 +41,10 @@ export default [
   entry('icons: lucide pin index (all 2,490)', 'src/icons/lucide/catalogue-all.js', 30),
   entry('icons: material shard (media)', 'src/icons/material/media.js', 4),
   entry('internal: composition drivers (shared by every composition)', 'src/internal/driver.js', 0.7),
-  entry('@3sln/ui/context', 'src/spine/context.js', 2.2), // 2.0 (P5.6)
+  entry('@3sln/ui/cell', 'src/cell/index.js', 0.6), // 0.48: cell, derive, constant, isCell, ready (P5.8)
+  entry('@3sln/ui/context', 'src/spine/context.js', 2.7), // 2.66: flag cells, followed cells, all/any/not with their structure, chips and weights over it (P5.8; was 2.2)
   entry('@3sln/ui/keys', 'src/spine/keys.js', 4.5), // 4.26: dispatcher + reserved-table loader; key identity is core's (P5.6)
-  entry('@3sln/ui/commands', 'src/spine/commands.js', 5), // 4.74: registry, bind, <x3ui-command> (P5.6)
+  entry('@3sln/ui/commands', 'src/spine/commands.js', 5.3), // 5.26: + cell subscriptions, loading/error states, the element's cells (P5.8; was 5)
   entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.25), // 7.21: the driver (create + live picks) replaces the service (P5.3a)
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),
@@ -57,5 +59,5 @@ export default [
   entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 4.5), // own code ~2.8 + internal anchors ~1.2 counted again (D075); keymap loads on demand
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
   entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 3.2), // 3.16: roving, commands mirror, RTL, coarse targets; the element resolves its driver (P5.3a)
-  entry('@3sln/ui/media', 'src/compositions/media/index.js', 4.3), // 4.25: takes the commands driver (P5.6)
+  entry('@3sln/ui/media', 'src/compositions/media/index.js', 4.5), // 4.46: the transport is cells; verbs derive from them (P5.8; was 4.3)
 ];

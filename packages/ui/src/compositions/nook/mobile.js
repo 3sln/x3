@@ -15,6 +15,8 @@
 // "Slide up" is measured perpendicular to the swipe's own line (fixed when it locks), so a thumb's rising
 // arc never counts (review M1). Everything renders into `nook.root`, in a manual popover (top layer).
 
+import {derive} from '../../cell/index.js';
+
 /** Thresholds in CSS px / ms (concept §4.2). Exported for tests; tune on devices (D018). */
 export const TH = {slop: 10, angle: 35, originR: 26, slotW: 56, minSlotW: 44, above: 92, lift: 60, liftFine: 150,
   dwell: 150, scrubMove: 8, hold: 480, menuCommit: 80, flick: 0.45, pitch: 34, past: 36, hyst: 6, span: 240};
@@ -109,11 +111,12 @@ export default function attach(nook) {
 
   // Nook's own swipe-sensitivity setting (listed in the menu's Nook group).
   // Same shape as P3.3's nook.* surface commands: group Nook, inLayer, unavailable while the nook is off or suspended.
-  const off = () => (nook.mode === 'off' ? T('Nook is off') : !nook.handle ? T('Not while a dialog is open') : false);
-  offs.push(nook.commands.register({name: 'nook.sensitivity', kind: 'choice', group: () => T('Nook'), label: () => T('Swipe sensitivity'), inLayer: true, disabled: off,
-    description: () => T('How far a swipe travels before it counts'),
-    options: () => [{value: 'gentle', label: T('Gentle')}, {value: 'normal', label: T('Normal')}, {value: 'quick', label: T('Quick')}],
-    value: () => nook.prefs.sensitivity, run: v => nook.setPref({sensitivity: v})}));
+  const C = s => ui.i18n.cell(nook, t => t(s), 'x3ui.nook');
+  const off = derive([nook.state, C('Nook is off'), C('Not while a dialog is open')], (s, no, modal) => (s.mode === 'off' ? no : !s.handle ? modal : false));
+  offs.push(nook.commands.register({name: 'nook.sensitivity', kind: 'choice', group: C('Nook'), label: C('Swipe sensitivity'), inLayer: true, disabled: off,
+    description: C('How far a swipe travels before it counts'),
+    options: derive([C('Gentle'), C('Normal'), C('Quick')], (gentle, normal, quick) => [{value: 'gentle', label: gentle}, {value: 'normal', label: normal}, {value: 'quick', label: quick}]),
+    value: derive([nook.state], s => s.prefs.sensitivity), run: v => nook.setPref({sensitivity: v})}));
 
   // The on-screen keyboard is up (the visual viewport lost more than a keyboard's worth at page scale 1):
   // the floating handle steps aside until it goes, so it never sits on the field being typed in.

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {parseOverrides, stringifyOverrides, storageKey} from '../../src/compositions/keymap/store.js';
 import {createKeymap} from '../../src/compositions/keymap/index.js';
 import {createKeys} from '../../src/spine/keys.js';
+import {createContext} from '../../src/spine/context.js';
 
 const memory = (init = {}) => {
   const data = {...init};
@@ -165,7 +166,7 @@ test('validate: duplicate is a problem to resolve, a different context is only i
   bind(keys, 'a', ['Mod+K']);
   bind(keys, 'b', ['Mod+J']);
   bind(keys, 'c', ['g h']);
-  bind(keys, 'd', ['Mod+K'], {when: 'edit'});
+  bind(keys, 'd', ['Mod+K'], {when: createContext({window: {}}).cell('edit')});
   const dup = km.validate('b', 'Mod+K').problems.map(p => p.reason);
   assert.ok(dup.includes('context') || dup.includes('duplicate'));
   assert.equal(km.validate('b', 'g').problems.some(p => p.reason === 'prefix'), true);

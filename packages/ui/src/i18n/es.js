@@ -159,6 +159,10 @@ export default {
     'No shortcuts found': 'No se encontraron atajos',
     'Changes save at once. A plain key waits a moment for a second key (a sequence). Escape cancels recording and Backspace unassigns.': 'Los cambios se guardan al instante. Una tecla sola espera un momento una segunda tecla (una secuencia). Escape cancela la grabación y Retroceso quita el atajo.',
   },
+  'x3ui.commands': {
+    'Loading…': 'Cargando…',
+    'Something went wrong': 'Algo salió mal',
+  },
   'x3ui.media': {
     Play: 'Reproducir',
     Pause: 'Pausar',

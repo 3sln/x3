@@ -1,12 +1,14 @@
 // @3sln/ui/commands: the one registry of what an app can do. A command is WHAT (name, label, kind,
-// state, run); keys are HOW (keys driver bindings, remappable); `when` is WHEN (context driver tags);
+// state, run); keys are HOW (keys driver bindings, remappable); `when` is WHEN (a Cell<boolean>, usually context flags);
 // surfaces (buttons, palette, strip) are WHERE. Every surface calls `invoke`.
 // `install(ui, {keys, context})` returns the commands driver for that document and defines <x3ui-command>.
 //
 // Registrations STACK per name: the newest is live, and disposing it (or any other) leaves
 // the rest intact, so a route mount, a lazy panel or an HMR reload cannot orphan a survivor.
-// Two events: `change` (state may have changed: repaint in place) and `registry` (names were
-// added, removed or replaced: lists re-query). Nothing observes the DOM.
+// State fields (label, value, disabled, …) are cells or constants: the registry subscribes to a
+// registration's cells while it is registered and repaints when one fires. Two events: `change`
+// (state may have changed: repaint in place) and `registry` (names were added, removed or
+// replaced: lists re-query). Nothing observes the DOM.
 //
 // DOM-free apart from `bind()` (duck-typed elements) and `defineCommand()` (the element), so
 // the registry runs under Node with a stub `keys`.
@@ -14,18 +16,19 @@ import {DEV} from '#dev';
 import {i18n as defaultI18n} from '../core/i18n.js';
 import {aria} from '../core/keys-identity.js';
 import {single, driverOf} from '../internal/driver.js';
-import {terms} from './context.js';
+import {isCell, ready, cell} from '../cell/index.js';
+import {holds, chips, fromAttribute} from './context.js';
 
 const KINDS = DEV ? new Set(['do', 'toggle', 'choice', 'range']) : null;
-const val = (v, env) => (typeof v === 'function' ? v(env) : v);
+/** The fields that may be cells (`when` is one too, read on its own). */
+const STATE = ['label', 'description', 'icon', 'group', 'value', 'disabled', 'unavailable', 'current', 'options', 'min', 'max', 'href', 'whenLabel'];
 const list = v => (v == null || v === false ? [] : [].concat(v));
 const isNative = el => el.matches?.('button,a[href],input,select,summary,textarea');
 
 /**
  * Options (all optional): `keys` (the keys driver: without it commands have no shortcuts), `context`
- * (the context driver: without it `when` is ignored), `layers` (a ui.layers instance, or set it later
- * with `configure({layers})`), `i18n` (the translator handed to label functions and the refresh that
- * repaints them).
+ * (the context driver: surfaces freeze it, `<x3ui-command when>` reads it), `layers` (a ui.layers instance, or set it later
+ * with `configure({layers})`), `i18n` (translates the registry's own reasons; its refresh repaints).
  */
 export function createCommands({context = null, keys = null, layers = null, i18n = defaultI18n, doc = null} = {}) {
   const t = new EventTarget();
@@ -46,7 +49,6 @@ export function createCommands({context = null, keys = null, layers = null, i18n
     }
     changed();
   };
-  cleanups.push(context?.subscribe?.(changed));
   const onKeys = () => changed();
   keys?.addEventListener?.('change', onKeys);
   cleanups.push(() => keys?.removeEventListener?.('change', onKeys));
@@ -55,13 +57,38 @@ export function createCommands({context = null, keys = null, layers = null, i18n
   const hookLayers = l => { if (l?.addEventListener) { l.addEventListener('change', changed); return () => l.removeEventListener('change', changed); } };
   let unlayers = hookLayers(layers);
 
-  /** What label/icon/... functions receive: the context, plus `t`, a translator for the document. */
-  const env = () => ({context, t: i18n?.for?.((doc ?? globalThis.document)?.documentElement, 'x3ui.commands') ?? null});
+  const tx = w => String(i18n?.for?.((doc ?? globalThis.document)?.documentElement, 'x3ui.commands')?.(w) ?? w);
   const live = name => stacks.get(name)?.at(-1);
 
-  /** Availability = layer rule + disabled + context `when`. `forKeys` skips `when` (the keys driver ranks it). */
-  function availability(rec, {forKeys = false} = {}) {
-    const d = rec.def, e = env();
+  /** Subscribe to a registration's cells (and its when-clause) until it leaves the registry. */
+  const watch = rec => {
+    unwatch(rec);
+    const d = rec.def;
+    rec.offs = [...STATE.map(k => d[k]), d.when].filter(isCell).map(c => c.onDirty(changed));
+  };
+  const unwatch = rec => { rec.offs?.forEach(f => f()); rec.offs = null; };
+
+  /** Read every state field once: constants as they are, cells when ready. Notes loading and the first error. */
+  function snap(rec) {
+    const d = rec.def, s = {wait: false, err: null};
+    for (const k of STATE) {
+      const v = d[k];
+      if (!isCell(v)) s[k] = v;
+      else try { if (ready(v)) s[k] = v.getValue(); else s.wait = true; } catch (e) { s.err ??= {e}; }
+    }
+    // report a failing cell through `error` once per distinct failure, not on every repaint
+    const key = s.err && (s.err.e?.message ?? String(s.err.e));
+    if (key && rec.failed !== key) {
+      const error = s.err.e;
+      queueMicrotask(() => t.dispatchEvent(new CustomEvent('error', {detail: {name: d.name, error}})));
+    }
+    rec.failed = key;
+    return s;
+  }
+
+  /** Availability = layer rule + cells ready + disabled + context `when`. `forKeys` skips `when` (the keys driver ranks it). */
+  function availability(rec, {forKeys = false} = {}, s = snap(rec)) {
+    const d = rec.def;
     let top = host?.topModal ?? null;
     // A command surface (palette, search, menu) exists to run commands: under it they stay available
     // to pick, and only their keys pause (except allowInEditable ones, e.g. palette.open).
@@ -74,35 +101,38 @@ export function createCommands({context = null, keys = null, layers = null, i18n
     if (top && !d.inLayer && !mine(top)) return {ok: false, why: 'not while a dialog is open', suspended: true};
     // a command registered for a layer exists only while that layer is open
     if (L && host?.all && !host.all.some(mine)) return {ok: false, why: 'its dialog is closed', suspended: true};
-    const off = val(d.disabled, e);
-    if (off) return {ok: false, why: val(d.unavailable, e) || (typeof off === 'string' ? off : 'unavailable'), disabled: true};
-    if (!forKeys && d.when && context && !context.matches(d.when, context)) {
-      const missing = typeof d.when === 'function' ? [] : terms(d.when).filter(x => !context.matches([x]));
-      return {ok: false, why: val(d.unavailable, e) || (missing.length ? `needs: ${missing.map(context.label).join(', ')}` : 'not available here'), context: true};
+    if (s.err) return {ok: false, why: tx('Something went wrong'), error: true};
+    if (s.wait) return {ok: false, why: tx('Loading…'), loading: true};
+    const off = s.disabled;
+    if (off) return {ok: false, why: s.unavailable || (typeof off === 'string' ? off : 'unavailable'), disabled: true};
+    if (!forKeys && !holds(d.when)) {
+      const missing = labelsOf(d, s).filter(c => !c.live).map(c => c.label);
+      return {ok: false, why: s.unavailable || (missing.length ? `needs: ${missing.join(', ')}` : 'not available here'), context: true};
     }
     return {ok: true};
   }
 
+  // the when-chips: the clause's own, plus `whenLabel` for an app cell (live when the clause holds)
+  const labelsOf = (d, s) => [...chips(d.when), ...(s.whenLabel ? [{label: s.whenLabel, live: holds(d.when)}] : [])];
   const displayOf = ks => ks.map(k => { try { return keys.format(k, {t: w => String(i18n?.for?.(null, 'x3ui.keymap')?.(w) ?? w)}); } catch { return k; } });
 
   /** The resolved, localised state of the live registration, or null. */
   function stateOf(name) {
     const rec = live(name);
     if (!rec) return null;
-    const d = rec.def, a = availability(rec), e = env();
-    const value = d.value !== undefined ? val(d.value, e) : undefined;
+    const d = rec.def, s = snap(rec), a = availability(rec, {}, s), value = s.value;
     const ks = keys?.keysOf?.(name) ?? [];
     return {
-      name, kind: d.kind, group: val(d.group, e) ?? 'General', priority: d.priority ?? 0, order: rec.order,
-      label: val(d.label, e), description: val(d.description, e), icon: val(d.icon, e),
-      enabled: a.ok, unavailable: a.ok ? null : a.why, suspended: !!a.suspended, contextual: !!a.context,
+      name, kind: d.kind, group: s.group ?? 'General', priority: d.priority ?? 0, order: rec.order,
+      label: s.label, description: s.description, icon: s.icon,
+      enabled: a.ok, unavailable: a.ok ? null : a.why, suspended: !!a.suspended, contextual: !!a.context, loading: !!a.loading,
       value, checked: d.kind === 'toggle' ? !!value : undefined,
-      options: d.kind === 'choice' ? val(d.options, e) ?? [] : undefined,
-      min: val(d.min, e), max: val(d.max, e), step: d.step, bigStep: d.bigStep, format: d.format,
-      href: val(d.href, e), current: d.current && context ? !!d.current(context) : false,
+      options: d.kind === 'choice' ? s.options ?? [] : undefined,
+      min: s.min, max: s.max, step: d.step, bigStep: d.bigStep, format: d.format,
+      href: s.href, current: !!s.current,
       quick: d.quick ?? false, listed: d.listed !== false,
       keys: ks, display: displayOf(ks),
-      when: d.when, whenLabels: typeof d.when === 'function' ? ['(custom condition)'] : terms(d.when).map(x => context?.label(x) ?? x),
+      when: d.when, whenLabel: s.whenLabel, whenLabels: labelsOf(d, s).map(c => c.label),
       aliases: list(d.aliases), element: rec.element ?? null, depth: stacks.get(name).length,
     };
   }
@@ -112,11 +142,11 @@ export function createCommands({context = null, keys = null, layers = null, i18n
     for (const r of stacks.get(name) ?? []) { r.keyOff?.(); r.keyOff = null; }
     const rec = live(name);
     if (!rec || !keys) return;
-    const d = rec.def;
+    const d = rec.def, s = snap(rec);
     rec.keyOff = keys.bind({
-      id: name, keys: list(d.keys), when: d.when, priority: d.priority ?? 0, repeat: !!d.repeat,
+      id: name, keys: list(d.keys), when: d.when, whenLabel: s.whenLabel, priority: d.priority ?? 0, repeat: !!d.repeat,
       allowInEditable: !!d.allowInEditable, overrideControls: !!d.overrideControls, inLayer: true,
-      label: String(val(d.label, env()) ?? name), group: String(val(d.group, env()) ?? 'General'),
+      label: String(s.label ?? name), group: String(s.group ?? 'General'),
       enabled: () => availability(rec, {forKeys: true}).ok,
       run: event => { invoke(name, undefined, {source: 'key', event}); },
     });
@@ -124,7 +154,8 @@ export function createCommands({context = null, keys = null, layers = null, i18n
 
   const normalize = def => {
     if (DEV && !def?.name) throw new TypeError('commands.register: name required');
-    if (DEV && def.when && !context) console.warn(`commands.register(${def.name}): \`when\` is ignored: the commands driver has no context (install it with {context})`);
+    if (DEV) for (const k of STATE) if (typeof def[k] === 'function') throw new TypeError(`commands.register(${def.name}): \`${k}\` takes a cell or a constant, not a function`);
+    if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`commands.register(${def.name}): \`when\` takes a Cell<boolean> (ctx.cell('x'), all/any/not from @3sln/ui/context)`);
     const d = {kind: 'do', ...def};
     if (d.kind === 'go') d.kind = 'do';
     if (DEV && !KINDS.has(d.kind)) throw new TypeError(`commands.register(${d.name}): kind must be one of ${[...KINDS]}`);
@@ -149,6 +180,7 @@ export function createCommands({context = null, keys = null, layers = null, i18n
     else {
       rec = {src: def, def: d, layer: opts.layer ?? null, element: opts.element ?? null, defaultAction: opts.defaultAction, refs: 1, order: ++order};
       stack.push(rec);
+      watch(rec);
       activate(d.name);
       regChanged();
     }
@@ -160,6 +192,7 @@ export function createCommands({context = null, keys = null, layers = null, i18n
       const s = stacks.get(d.name), i = s?.indexOf(rec) ?? -1;
       if (i < 0) return;
       rec.keyOff?.(); rec.keyOff = null;
+      unwatch(rec);
       s.splice(i, 1);
       if (!s.length) stacks.delete(d.name);
       else if (i === s.length) activate(d.name);
@@ -168,7 +201,8 @@ export function createCommands({context = null, keys = null, layers = null, i18n
     dispose.update = patch => {
       if (done) return;
       const {name, ...rest} = patch;
-      Object.assign(rec.def, rest);
+      Object.assign(rec.def, normalize({...rec.def, ...rest}));
+      watch(rec);
       if (live(d.name) === rec) activate(d.name);
       changed();
     };
@@ -179,26 +213,26 @@ export function createCommands({context = null, keys = null, layers = null, i18n
   async function invoke(name, payload, meta = {}) {
     const rec = live(name);
     if (!rec) return {ok: false, why: 'unknown command'};
-    const a = availability(rec);
+    const s = snap(rec), a = availability(rec, {}, s);
     if (!a.ok) {
       t.dispatchEvent(new CustomEvent('refused', {detail: {name, why: a.why, ...meta}}));
       return {ok: false, why: a.why};
     }
-    const d = rec.def, e = env();
+    const d = rec.def;
     let value = payload;
-    const cur = d.value !== undefined ? val(d.value, e) : undefined;
+    const cur = s.value;
     if (d.kind === 'toggle') {
       if (value === undefined || value === '') value = !cur;
       else if (typeof value === 'string') value = value === 'true' || value === 'on';
     }
     if (d.kind === 'range' && value !== undefined) {
       value = Number(value);
-      const lo = val(d.min, e), hi = val(d.max, e);
+      const lo = s.min, hi = s.max;
       if (Number.isFinite(lo)) value = Math.max(lo, value);
       if (Number.isFinite(hi)) value = Math.min(hi, value);
     }
     if (d.kind === 'choice' && value !== undefined) {
-      const opt = (val(d.options, e) || []).find(o => String(o.value) === String(value));
+      const opt = (s.options || []).find(o => String(o.value) === String(value));
       if (opt) value = opt.value;
     }
     const detail = {name, payload, value, previous: cur, source: meta.source ?? 'api', invoker: meta.invoker ?? null, context: context?.active().map(c => c.id) ?? []};
@@ -216,7 +250,7 @@ export function createCommands({context = null, keys = null, layers = null, i18n
         changed();
         return {ok: false, why: String(error)};
       }
-      if (!d.run && d.href) globalThis.location?.assign(val(d.href, e));
+      if (!d.run && s.href) globalThis.location?.assign(s.href);
     }
     t.dispatchEvent(new CustomEvent('invoke', {detail: {...detail, result}}));
     changed();
@@ -295,14 +329,12 @@ export function createCommands({context = null, keys = null, layers = null, i18n
   return Object.defineProperties(t, {
     /** The keys driver shortcuts bind through, or null. */
     keys: {get: () => keys},
-    /** The context driver `when` reads, or null. */
+    /** The context driver (surfaces freeze it; `<x3ui-command when>` reads its flags), or null. */
     context: {get: () => context},
     register: {value: register},
     invoke: {value: invoke},
     bind: {value: bind},
     bindAll: {value: bindAll},
-    /** State changed somewhere you know about (a flag in your own store): repaint every surface. */
-    changed: {value: changed},
     get: {value: stateOf},
     has: {value: name => stacks.has(name)},
     /** How many registrations are stacked under a name. */
@@ -327,7 +359,7 @@ export function createCommands({context = null, keys = null, layers = null, i18n
       };
     }},
     dispose: {value() {
-      for (const rec of [...stacks.values()].flat()) rec.keyOff?.();
+      for (const rec of [...stacks.values()].flat()) { rec.keyOff?.(); unwatch(rec); }
       stacks.clear(); unlayers?.(); cleanups.splice(0).forEach(f => f?.());
     }, writable: true}, // writable: the driver seam wraps it
   });
@@ -335,7 +367,7 @@ export function createCommands({context = null, keys = null, layers = null, i18n
 
 /**
  * The commands driver for `ui`: `createCommands`'s API, paused by `ui.layers`, and `<x3ui-command>` for
- * its window. Options: `keys` (shortcuts) and `context` (`when`), both optional drivers.
+ * its window. Options: `keys` (shortcuts) and `context` (frozen by surfaces, read by `<x3ui-command when>`), both optional drivers.
  */
 export function install(ui, options = {}) {
   return single('commands', ui, options, () => createCommands({keys: options.keys ?? null, context: options.context ?? null, layers: ui.layers, doc: ui.doc}),
@@ -355,7 +387,8 @@ const attrList = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
  * sets `value` after the event unless a listener calls preventDefault() (controlled mode).
  * Attributes: name|id, label, description, icon, kind (do|toggle|choice), keys, when, group, quick,
  * checked|value, unlisted, aliases, and `disabled` (its text is the reason). `<option>` children are a
- * choice's options, read when needed (call `refresh()` after changing them).
+ * choice's options (call `refresh()` after changing them). `when="a !b"` is space-separated context
+ * flag ids that must all hold (`!` negates), nothing more; set `el.when = cell` from JS for anything richer.
  */
 export function defineCommand({commands: fixed = null, window: win = globalThis, tag = 'x3ui-command'} = {}) {
   const existing = win.customElements.get(tag);
@@ -364,12 +397,22 @@ export function defineCommand({commands: fixed = null, window: win = globalThis,
     static observedAttributes = ['name', 'label', 'description', 'icon', 'group', 'kind', 'keys', 'when', 'quick', 'checked', 'value', 'unlisted', 'aliases', 'disabled'];
     #off = null;
     #r = null;
+    // state attributes feed cells: changing them repaints without re-registering
+    #value = cell();
+    #tick = cell(0);
+    // `<option>` children, read when needed (the parser may add them after connection); refresh() dirties it
+    #options = {onDirty: fn => this.#tick.onDirty(fn), hasValue: () => true,
+      getValue: () => [...this.querySelectorAll(':scope > option')].map(o => ({value: o.value, label: o.label || o.textContent.trim(), icon: o.dataset.icon}))};
     get #registry() { return this.#r ??= fixed ?? driverOf('commands', this); }
+    #when;
     get name() { return this.getAttribute('name') || this.id; }
+    /** A Cell<boolean> that replaces the `when` attribute (undefined: use the attribute). */
+    get when() { return this.#when; }
+    set when(v) { this.#when = v; this.#sync(); }
     /** Manual trigger with a payload: the same path as every other surface. */
     invoke(payload, meta = {}) { return this.#registry?.invoke(this.name, payload, {source: 'api', ...meta}); }
     /** Re-read attributes and options (state attributes never need this). */
-    refresh() { this.#sync(); }
+    refresh() { this.#tick.update(n => n + 1); this.#sync(); }
     connectedCallback() {
       if (!this.shadowRoot) {
         const root = this.attachShadow({mode: 'open'}); // renders nothing; the app's `hidden` keeps its own meaning
@@ -383,20 +426,26 @@ export function defineCommand({commands: fixed = null, window: win = globalThis,
       if (was === now || !this.isConnected) return;
       if (!this.#off && attr !== 'name') return;
       if (attr === 'name') this.#register();
-      else if (attr === 'checked' || attr === 'value') this.#registry?.changed(); // state, not registration
+      else if (attr === 'checked' || attr === 'value') this.#read(); // state, not registration
       else this.#sync();
     }
+    #read() {
+      const kind = this.getAttribute('kind');
+      this.#value.setValue(kind === 'toggle' ? this.hasAttribute('checked') : kind === 'choice' ? this.getAttribute('value') : undefined);
+    }
     #def() {
+      this.#read();
       const g = a => this.getAttribute(a) || undefined;
+      if (DEV && g('when') && this.#when === undefined && !this.#registry?.context) console.warn(`<x3ui-command name="${this.name}">: \`when\` is ignored: the commands driver has no context (install it with {context})`);
       const kind = g('kind') || 'do', quick = this.getAttribute('quick');
       return {
         kind, label: g('label') ?? this.name, description: g('description'), icon: g('icon'), group: g('group'),
         keys: attrList(this.getAttribute('keys')).map(k => k.replace(/\bComma\b/g, ',')),
-        when: g('when'), quick: quick == null ? false : quick === '' ? true : Number(quick),
+        when: this.#when ?? (g('when') && this.#registry?.context ? fromAttribute(this.#registry.context, g('when')) : undefined), quick: quick == null ? false : quick === '' ? true : Number(quick),
         listed: !this.hasAttribute('unlisted'), aliases: attrList(this.getAttribute('aliases')),
         disabled: this.hasAttribute('disabled') ? (this.getAttribute('disabled') || true) : false,
-        options: kind === 'choice' ? () => [...this.querySelectorAll(':scope > option')].map(o => ({value: o.value, label: o.label || o.textContent.trim(), icon: o.dataset.icon})) : undefined,
-        value: kind === 'toggle' ? () => this.hasAttribute('checked') : kind === 'choice' ? () => this.getAttribute('value') : undefined,
+        options: kind === 'choice' ? this.#options : undefined,
+        value: kind === 'toggle' || kind === 'choice' ? this.#value : undefined,
       };
     }
     #sync() { this.#off?.update(this.#def()); }

@@ -10,6 +10,7 @@ const keymap = tr.scope('keymap');
 const media = tr.scope('media');
 const pick = tr.scope('pick');
 const palette = tr.scope('palette');
+const commands = tr.scope('commands');
 
 export const source = {
   close: tr('Close'),
@@ -176,4 +177,6 @@ export const source = {
   paletteRun: palette('Run a command…'),
   paletteNone: palette('No commands'),
   paletteCommands: palette('Commands'),
+  commandsLoading: commands('Loading…'),
+  commandsFailed: commands('Something went wrong'),
 };

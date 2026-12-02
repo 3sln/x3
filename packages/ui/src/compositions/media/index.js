@@ -1,6 +1,6 @@
 // @3sln/ui/media: the generic player pieces any audio or video source can share.
 //
-//   Transport              the contract (see transport.js); fromMediaElement(el) adapts <audio>/<video>
+//   Transport              the contract (cells + verbs, see transport.js); fromMediaElement(el) adapts <audio>/<video>
 //   mediaCommands(ui, tr, {commands})  player verbs as commands, with default keys and contexts
 //   mediaSession(ui, tr)   the page's single OS media session owner
 //   install(ui, {commands})  the driver: {commands(tr, o), session(tr, o), registry, css: {scrubber}, dispose()};
@@ -10,7 +10,7 @@ import {makeScrubber, SCRUBBER_CSS} from './scrubber.js';
 import {mediaCommands} from './commands.js';
 import {mediaSession} from './session.js';
 
-export {fromMediaElement, loaded} from './transport.js';
+export {fromMediaElement, loaded, snapshot} from './transport.js';
 export {mediaCommands, KEYS as MEDIA_KEYS} from './commands.js';
 export {mediaSession} from './session.js';
 

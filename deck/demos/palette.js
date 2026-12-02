@@ -2,6 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import {install} from '@3sln/ui/palette';
+import {cell, derive} from '@3sln/ui/cell';
 
 // A notes app whose commands you find in the palette. The app only registers commands; the palette
 // lists them grouped, with their shortcuts, and knows how to run each kind: a plain command closes it,
@@ -32,39 +33,42 @@ export default driver => {
     const say = narrate();
     const list = app.querySelector('ul');
     let notes = [{title: 'Groceries', body: 'Eggs, milk, coffee', at: 3}, {title: 'Book club', body: 'Chapter 4 by Thursday', at: 2}, {title: 'Trip ideas', body: 'Lisbon in spring?', at: 1}];
-    let selected = null, previews = false, sort = 'newest', size = 14;
+    // the app's view state is cells: the commands read them, and the list repaints when one changes
+    const selected = cell(null), previews = cell(false), sort = cell('newest'), size = cell(14);
     const paint = () => {
-      const shown = [...notes].sort((a, b) => (sort === 'title' ? a.title.localeCompare(b.title) : b.at - a.at));
-      list.style.fontSize = `${size}px`;
+      const shown = [...notes].sort((a, b) => (sort.getValue() === 'title' ? a.title.localeCompare(b.title) : b.at - a.at));
+      list.style.fontSize = `${size.getValue()}px`;
       list.replaceChildren(...shown.map(n => {
         const li = document.createElement('li');
         li.textContent = n.title;
-        if (previews) li.append(Object.assign(document.createElement('small'), {textContent: n.body}));
-        li.setAttribute('aria-current', String(n === selected));
-        li.onclick = () => { selected = n; context.set('notes.selected', true); paint(); };
+        if (previews.getValue()) li.append(Object.assign(document.createElement('small'), {textContent: n.body}));
+        li.setAttribute('aria-current', String(n === selected.getValue()));
+        li.onclick = () => selected.setValue(n);
         return li;
       }));
     };
 
     context.define('notes.selected', {label: 'A note is selected'});
+    context.set('notes.selected', derive([selected], n => !!n)); // the flag follows the selection
+    const offPaint = [selected, previews, sort, size].map(c => c.onDirty(paint));
     const off = commands.register([
       {name: 'notes.new', label: 'New note', icon: 'add', group: 'Notes', keys: ['Alt+N'],
-        run: () => { notes.push(selected = {title: 'Untitled note', body: '', at: notes.length + 1}); context.set('notes.selected', true); say('Added a note. A plain command closes the palette first, then runs.'); }},
-      {name: 'notes.delete', label: 'Delete note', icon: 'delete', group: 'Notes', when: 'notes.selected',
-        run: () => { notes = notes.filter(n => n !== selected); say(`Deleted “${selected.title}”. With nothing selected, Delete note leaves the palette again.`); selected = null; context.set('notes.selected', false); }},
-      {name: 'notes.previews', label: 'Show previews', kind: 'toggle', group: 'View', value: () => previews,
-        run: on => { previews = on; say(`Previews ${on ? 'on' : 'off'}. A toggle flips in place and the palette stays open.`); }},
-      {name: 'notes.sort', label: 'Sort notes', kind: 'choice', group: 'View', value: () => sort,
+        run: () => { const n = {title: 'Untitled note', body: '', at: notes.length + 1}; notes.push(n); selected.setValue(n); say('Added a note. A plain command closes the palette first, then runs.'); }},
+      {name: 'notes.delete', label: 'Delete note', icon: 'delete', group: 'Notes', when: context.cell('notes.selected'),
+        run: () => { const n = selected.getValue(); notes = notes.filter(x => x !== n); say(`Deleted “${n.title}”. With nothing selected, Delete note leaves the palette again.`); selected.setValue(null); }},
+      {name: 'notes.previews', label: 'Show previews', kind: 'toggle', group: 'View', value: previews,
+        run: on => { previews.setValue(on); say(`Previews ${on ? 'on' : 'off'}. A toggle flips in place and the palette stays open.`); }},
+      {name: 'notes.sort', label: 'Sort notes', kind: 'choice', group: 'View', value: sort,
         options: [{value: 'newest', label: 'Newest first'}, {value: 'title', label: 'By title'}],
-        run: v => { sort = v; say('Sorted. A choice asks for its value in the palette’s own field.'); }},
-      {name: 'notes.size', label: 'Text size', kind: 'range', group: 'View', min: 12, max: 20, step: 1, bigStep: 4, format: v => `${v}px`, value: () => size,
-        run: v => { size = v; say(`Text size ${v}px. A range offers steps up and down, or type a number.`); }},
+        run: v => { sort.setValue(v); say('Sorted. A choice asks for its value in the palette’s own field.'); }},
+      {name: 'notes.size', label: 'Text size', kind: 'range', group: 'View', min: 12, max: 20, step: 1, bigStep: 4, format: v => `${v}px`, value: size,
+        run: v => { size.setValue(v); say(`Text size ${v}px. A range offers steps up and down, or type a number.`); }},
     ]);
     // Repaint the list after any notes command; the registry repaints the palette rows itself.
     commands.addEventListener('invoke', ({detail}) => { if (detail.name.startsWith('notes.')) paint(); }, {signal});
     app.querySelector('#open').addEventListener('click', () => palette.open(), {signal});
     paint();
 
-    signal.addEventListener('abort', () => { off(); context.set('notes.selected', false); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { off(); offPaint.forEach(f => f()); context.set('notes.selected', false); container.replaceChildren(); });
   });
 };

@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createCommands} from '../../src/spine/commands.js';
 import {createContext} from '../../src/spine/context.js';
+import {cell} from '../../src/cell/index.js';
 import {createI18n} from '../../src/core/i18n.js';
 import {mediaCommands} from '../../src/compositions/media/commands.js';
 import {mediaSession} from '../../src/compositions/media/session.js';
@@ -9,22 +10,21 @@ import {mediaSession} from '../../src/compositions/media/session.js';
 const tick = () => new Promise(r => setTimeout(r, 0));
 const html = {getAttribute: n => (n === 'lang' ? 'en' : null), parentNode: null};
 
-/** A scripted Transport: records calls, plays nothing. */
-function fakeTransport({duration = 600, chapters = [], title = 'Book', sleep = true} = {}) {
-  const t = new EventTarget(), st = {playing: false, position: 0, duration, rate: 1, title, sleep: 'off'};
+/** A scripted Transport: cells plus verbs that record calls and play nothing. `st` is its cells. */
+function fakeTransport({duration = 600, title = 'Book', sleep = true} = {}) {
+  const st = {playing: cell(false), position: cell(0), duration: cell(duration), rate: cell(1), title: cell(title), sleep: cell('off')};
   const calls = [];
-  const emit = () => t.dispatchEvent(new Event('change'));
-  Object.assign(t, {
-    calls, st,
-    state: () => ({...st}),
-    play() { calls.push('play'); st.playing = true; emit(); },
-    pause() { calls.push('pause'); st.playing = false; emit(); },
-    seek(s) { calls.push(['seek', s]); st.position = Math.max(0, Math.min(st.duration, s)); emit(); },
-    setRate(r) { calls.push(['rate', r]); st.rate = r; emit(); },
+  const t = {
+    ...st, calls, st,
+    play() { calls.push('play'); st.playing.setValue(true); },
+    pause() { calls.push('pause'); st.playing.setValue(false); },
+    seek(s) { calls.push(['seek', s]); st.position.setValue(Math.max(0, Math.min(st.duration.getValue(), s))); },
+    setRate(r) { calls.push(['rate', r]); st.rate.setValue(r); },
     next() { calls.push('next'); },
     prev() { calls.push('prev'); },
-  });
-  if (sleep) t.setSleep = v => { calls.push(['sleep', v]); st.sleep = v; emit(); };
+  };
+  if (sleep) t.setSleep = v => { calls.push(['sleep', v]); st.sleep.setValue(v); };
+  else delete t.sleep;
   return t;
 }
 
@@ -71,7 +71,7 @@ test('mediaCommands: verbs, default keys, labels and state follow the transport'
   assert.deepEqual(tr.calls, [['seek', 30], ['seek', 20]]);
   assert.equal((await ui.commands.invoke('player.seek', 9999)).value, 600, 'range is clamped to the duration');
   await ui.commands.invoke('player.rate', '1.5');
-  assert.equal(tr.st.rate, 1.5);
+  assert.equal(tr.st.rate.getValue(), 1.5);
   assert.equal(ui.commands.get('player.rate').value, 1.5);
   assert.deepEqual(ui.commands.get('player.rate').options.map(o => o.label), ['0.8×', '1×', '1.25×', '1.5×', '2×']);
   assert.equal(ui.commands.get('player.seek').format(3725), '1:02:05', 'durations come from i18n');
@@ -94,16 +94,18 @@ test('mediaCommands: unavailable until loaded, optional verbs only when supporte
   assert.equal(ui.commands.get('player.back').quick, false);
   const refused = await ui.commands.invoke('player.toggle');
   assert.equal(refused.ok, false);
-  tr.st.title = 'Now';
-  tr.dispatchEvent(new Event('change'));
+  const chg = {n: 0};
+  ui.commands.addEventListener('change', () => chg.n++);
+  tr.st.title.setValue('Now');
   await tick();
+  assert.equal(chg.n, 1, 'a transport cell firing repaints');
   assert.equal(ui.commands.get('player.toggle').enabled, true, 'transport changes repaint availability');
 });
 
 test('mediaCommands: a context tag gates every verb (player.visible)', async () => {
   const {ui} = makeUi(), tr = fakeTransport();
   ui.context.define('player.visible', {label: 'The player is on screen'});
-  mediaCommands(ui, tr, {commands: ui.commands, when: 'player.visible'});
+  mediaCommands(ui, tr, {commands: ui.commands, when: ui.context.cell('player.visible')});
   assert.equal(ui.commands.get('player.toggle').enabled, false);
   ui.context.set('player.visible', true);
   assert.equal(ui.commands.get('player.toggle').enabled, true);
@@ -125,8 +127,8 @@ test('mediaSession: pause never toggles, play never pauses', () => {
 });
 
 test('mediaSession: seekto, seek offsets, skip policy (default) and chapter policy', () => {
-  const {ui} = makeUi(), tr = fakeTransport({chapters: [1]}), ms = fakeSession();
-  tr.st.position = 100;
+  const {ui} = makeUi(), tr = fakeTransport(), ms = fakeSession();
+  tr.st.position.setValue(100);
   const off = mediaSession(ui, tr, {mediaSession: ms});
   ms.handlers.seekto({seekTime: 42});
   assert.deepEqual(tr.calls.at(-1), ['seek', 42]);
@@ -158,15 +160,15 @@ test('mediaSession: playback state and position state follow the transport, not 
   tr.play();
   assert.equal(ms.playbackState, 'playing');
   const n = ms.calls.length;
-  tr.st.position = 0.1; tr.dispatchEvent(new Event('change')); // an ordinary tick
+  tr.st.position.setValue(0.1); // an ordinary tick
   assert.equal(ms.calls.length, n, 'small drift is not re-sent');
   tr.seek(300);
   assert.equal(ms.calls.length, n + 1, 'a jump is');
   assert.equal(ms.position.position, 300);
   tr.setRate(2);
   assert.equal(ms.position.playbackRate, 2);
-  tr.st.duration = 0; tr.dispatchEvent(new Event('change')); // unknown duration: never an invalid state
-  tr.st.duration = Infinity; tr.dispatchEvent(new Event('change'));
+  tr.st.duration.setValue(0); // unknown duration: never an invalid state
+  tr.st.duration.setValue(Infinity);
 });
 
 test('mediaSession: single owner, and dispose clears handlers and state', () => {
@@ -175,7 +177,7 @@ test('mediaSession: single owner, and dispose clears handlers and state', () => 
   const offB = mediaSession(ui, b, {mediaSession: ms});
   ms.handlers.play();
   assert.deepEqual([a.calls, b.calls], [[], ['play']], 'the newest owner wins');
-  a.pause(); a.st.position = 500; a.play(); // the old transport changing must not touch the session any more
+  a.pause(); a.st.position.setValue(500); a.play(); // the old transport changing must not touch the session any more
   assert.equal(ms.playbackState, 'playing', "b's state (a play handler ran on b), not a's");
   assert.notEqual(ms.position.position, 500);
   offA(); // disposing a replaced owner is a no-op: it must not clear the new owner's handlers

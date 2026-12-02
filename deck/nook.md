@@ -112,16 +112,18 @@ import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import * as km from '@3sln/ui/keymap';
 import * as appSearch from '@3sln/ui/search';
+import {cell, derive} from '@3sln/ui/cell';
 
 const ui = install(document);
+const playing = cell(false); // the app's own state
 const ctx = context.install(ui);
-const kb = keys.install(ui, {context: ctx});
+const kb = keys.install(ui);
 const cmd = commands.install(ui, {keys: kb, context: ctx});
 const search = appSearch.install(ui, {commands: cmd});
 const n = nook.install(ui, {commands: cmd, toast: toast.install(ui), keymap: km.install(ui, {keys: kb}), search});
 cmd.register([
   {name: 'go.library', label: 'Library', icon: 'book', group: 'Go to', quick: 20, run: showLibrary},
-  {name: 'player.toggle', label: () => (playing ? 'Pause' : 'Play'), icon: () => (playing ? 'pause' : 'play'), quick: 90, run: toggle},
+  {name: 'player.toggle', label: derive([playing], p => (p ? 'Pause' : 'Play')), icon: derive([playing], p => (p ? 'pause' : 'play')), quick: 90, run: toggle},
 ]);
 ```
 ```html
@@ -191,7 +193,7 @@ Marks a spot in the app's chrome where the nook can dock, such as the last cell 
 
 A command is a quick item when it has an `icon` and sets `quick`: a number (higher comes first) or `true` (counts as 0). Ties keep registration order. A command without an icon is never a quick item.
 
-Slots are worked out from what is registered, not from what is currently available. Use `when` for context: an item whose `when` is false keeps its slot, dimmed, with its reason.
+Slots are worked out from what is registered, not from what is currently available. Use `when` for context: an item whose `when` does not hold keeps its slot, dimmed, with its reason.
 
 For an action whose label follows state, like Play/Pause, use a plain action (`do`) with a function label. Toggles keep a fixed label.
 
@@ -220,7 +222,7 @@ const off = n.scope('reader', [
 The [media](./?c=%2Fmedia.md) driver's `commands()` registers player verbs with quick priorities, so every player app gets the same strip:
 
 ```js
-player.commands(transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: 'player.loaded'});
+player.commands(transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: ctx.cell('player.visible')});
 ```
 
 Before playback starts, the strip keeps its slots, dimmed with the reason "Nothing is loaded".
@@ -230,8 +232,8 @@ Before playback starts, the strip keeps its slots, dimmed with the reason "Nothi
 Register destinations as `go` commands with `g` sequences, contextual actions with `when`, and a search source for Find:
 
 ```js
-for (const [id, label, icon, key] of ROUTES) cmd.register({name: `go.${id}`, label, icon, group: 'Go to', keys: [`G ${key}`], href: `/${id}`, current: () => route === id});
-cmd.register({name: 'book.download', label: 'Download for offline', icon: 'download', when: 'book.selected', run: download});
+for (const [id, label, icon, key] of ROUTES) cmd.register({name: `go.${id}`, label, icon, group: 'Go to', keys: [`G ${key}`], href: `/${id}`, current: derive([route], r => r === id)});
+cmd.register({name: 'book.download', label: 'Download for offline', icon: 'download', when: ctx.cell('book.selected'), run: download});
 search.provide({id: 'books', label: 'Books', search: (q, o) => library.search(q, o)});
 ```
 
@@ -293,6 +295,7 @@ Preferences belong to one app. They live in `localStorage` under `x3ui:v1:app:<a
 |---|---|
 | `mode` | `off`, `docked` or `floating` |
 | `suspended` | true under an app modal |
+| `state` | a [cell](./?c=%2Fcell.md) of `{mode, suspended, handle, prefs}` (`handle`: whether there is one); commands that depend on the nook follow it |
 | `scoped` | the scope whose modal is on top, or null |
 | `prefs` | the resolved preferences |
 | `handle` | the element the person reaches the nook by, or null |

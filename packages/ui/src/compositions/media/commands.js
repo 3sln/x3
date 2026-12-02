@@ -2,18 +2,21 @@
 //
 // Registers the player verbs as commands so every surface (buttons through bind(), the palette,
 // the nook strip, the keyboard) shares one state, one availability rule and one set of keys.
+// The verbs' state is the transport's cells (playing, position, duration, rate, sleep), so every
+// surface repaints when the transport moves.
 // It does NOT touch the OS media session: that is mediaSession(), one owner per page.
 //
 // Verbs: toggle, back, forward, seek (range), rate (choice), plus sleep, next and prev when the
 // transport supports them. Options:
 //   commands                    the commands driver to register with (required)
 //   prefix  'player'            command names are `${prefix}.toggle`, ...
-//   when    context tags / fn   e.g. 'player.visible': every verb needs it (a verb is also disabled until loaded)
+//   when    context terms       e.g. 'player.visible': every verb needs it (a verb is also disabled until loaded)
 //   skip    [10, 30]            seconds for back and forward
 //   rates   [0.8, 1, 1.25, 1.5, 2]
 //   quick   {toggle: 99, seek: 85}   nook-strip priorities by verb (the rest stay out of the strip)
 //   keys    false | {toggle: [...]}  disable default keys, or override per verb
 import {DEV} from '#dev';
+import {derive} from '../../cell/index.js';
 import {loaded} from './transport.js';
 
 export const KEYS = {
@@ -22,46 +25,46 @@ export const KEYS = {
 };
 export const SLEEP = ['off', '15', '30', 'chapter'];
 
-/** `text(tr => tr('Play'))` in the media scope, re-read on every paint so locale changes show. */
-export const mediaText = ui => f => ui.i18n.text(ui.doc.documentElement, f, 'x3ui.media');
+/** `text(tr => tr('Play'))` in the media scope as a cell: re-read after every i18n refresh. */
+export const mediaText = ui => f => ui.i18n.cell(ui.doc.documentElement, f, 'x3ui.media');
 
 export function mediaCommands(ui, tr, {commands, prefix = 'player', when, skip = [10, 30], rates = [0.8, 1, 1.25, 1.5, 2], quick, keys = {}} = {}) {
-  const T = mediaText(ui), st = () => tr.state(), root = ui.doc.documentElement;
+  const T = mediaText(ui), root = ui.doc.documentElement;
+  // a value that follows the locale (number formats): a text cell's notifications with our own read
+  const local = read => ({...T(''), getValue: read});
   const back = n => T(t => t('Back {#} seconds', {count: n}).singular('Back {#} second'));
   const fwd = n => T(t => t('Forward {#} seconds', {count: n}).singular('Forward {#} second'));
+  const isLoaded = derive([tr.title, tr.duration], (title, duration) => loaded({title, duration}));
   // `loaded` is a disabled reason, not part of `when`: the app's when-terms keep their specificity and labels,
   // and a dimmed verb says why ("Nothing is loaded") instead of the generic refusal.
   const common = {
-    group: () => T(t => t('Now playing')),
-    disabled: () => !loaded(st()) && T(t => t('Nothing is loaded')),
+    group: T(t => t('Now playing')),
+    disabled: derive([isLoaded, T(t => t('Nothing is loaded'))], (on, why) => !on && why),
     ...(when != null && {when}),
   };
-  const skipBy = d => (tr.skipBy ? tr.skipBy(d) : tr.seek(Math.max(0, st().position + d)));
+  const skipBy = d => (tr.skipBy ? tr.skipBy(d) : tr.seek(Math.max(0, tr.position.getValue() + d)));
   const defs = [
-    {verb: 'toggle', priority: 99, label: () => T(t => (st().playing ? t('Pause') : t('Play'))), icon: () => (st().playing ? 'pause' : 'play'),
-      run: () => (st().playing ? tr.pause() : tr.play())},
-    {verb: 'back', priority: 95, label: () => back(skip[0]), icon: 'replay', repeat: true, run: () => skipBy(-skip[0])},
-    {verb: 'forward', priority: 90, label: () => fwd(skip[1]), icon: 'forward-skip', repeat: true, run: () => skipBy(skip[1])},
-    {verb: 'seek', priority: 85, kind: 'range', label: () => T(t => t('Seek')), icon: 'waveform', min: 0, max: () => st().duration, step: 5, bigStep: 30,
-      format: (s, el) => ui.i18n.duration(el ?? root, s), value: () => st().position, run: v => tr.seek(v)},
-    {verb: 'rate', priority: 80, kind: 'choice', label: () => T(t => t('Speed')), icon: 'speed',
-      options: () => rates.map(r => ({value: r, label: `${ui.i18n.number(root, r)}×`})), value: () => st().rate, run: v => tr.setRate(Number(v))},
+    {verb: 'toggle', priority: 99, label: derive([tr.playing, T(t => t('Pause')), T(t => t('Play'))], (p, pause, play) => (p ? pause : play)),
+      icon: derive([tr.playing], p => (p ? 'pause' : 'play')), run: () => (tr.playing.getValue() ? tr.pause() : tr.play())},
+    {verb: 'back', priority: 95, label: back(skip[0]), icon: 'replay', repeat: true, run: () => skipBy(-skip[0])},
+    {verb: 'forward', priority: 90, label: fwd(skip[1]), icon: 'forward-skip', repeat: true, run: () => skipBy(skip[1])},
+    {verb: 'seek', priority: 85, kind: 'range', label: T(t => t('Seek')), icon: 'waveform', min: 0, max: tr.duration, step: 5, bigStep: 30,
+      format: (s, el) => ui.i18n.duration(el ?? root, s), value: tr.position, run: v => tr.seek(v)},
+    {verb: 'rate', priority: 80, kind: 'choice', label: T(t => t('Speed')), icon: 'speed',
+      options: local(() => rates.map(r => ({value: r, label: `${ui.i18n.number(root, r)}×`}))), value: tr.rate, run: v => tr.setRate(Number(v))},
   ];
   if (tr.setSleep) {
-    const label = v => T(t => (v === 'off' ? t('Off') : v === 'chapter' ? t('End of chapter') : t('{#} minutes', {count: +v}).singular('{#} minute')));
-    defs.push({verb: 'sleep', priority: 61, kind: 'choice', label: () => T(t => t('Sleep timer')), icon: 'timer',
-      options: () => SLEEP.map(value => ({value, label: label(value)})), value: () => st().sleep ?? 'off', run: v => tr.setSleep(v)});
+    const label = v => ui.i18n.text(root, t => (v === 'off' ? t('Off') : v === 'chapter' ? t('End of chapter') : t('{#} minutes', {count: +v}).singular('{#} minute')), 'x3ui.media');
+    defs.push({verb: 'sleep', priority: 61, kind: 'choice', label: T(t => t('Sleep timer')), icon: 'timer',
+      options: local(() => SLEEP.map(value => ({value, label: label(value)}))), value: derive([tr.sleep], s => s ?? 'off'), run: v => tr.setSleep(v)});
   }
-  if (tr.next) defs.push({verb: 'next', priority: 40, label: () => T(t => t('Next chapter')), icon: 'skip-forward', run: () => tr.next()});
-  if (tr.prev) defs.push({verb: 'prev', priority: 39, label: () => T(t => t('Previous chapter')), icon: 'skip-back', run: () => tr.prev()});
+  if (tr.next) defs.push({verb: 'next', priority: 40, label: T(t => t('Next chapter')), icon: 'skip-forward', run: () => tr.next()});
+  if (tr.prev) defs.push({verb: 'prev', priority: 39, label: T(t => t('Previous chapter')), icon: 'skip-back', run: () => tr.prev()});
 
   if (DEV && !commands?.register) throw new TypeError('mediaCommands: pass {commands}, the commands driver');
-  const offs = commands.register(defs.map(({verb, ...d}) => ({
+  return commands.register(defs.map(({verb, ...d}) => ({
     ...common, ...d, name: `${prefix}.${verb}`,
     keys: keys === false ? [] : keys[verb] ?? KEYS[verb] ?? [],
     quick: quick?.[verb] ?? false,
   })));
-  const onChange = () => commands.changed();
-  tr.addEventListener('change', onChange);
-  return () => { offs(); tr.removeEventListener('change', onChange); };
 }

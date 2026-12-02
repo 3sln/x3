@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {createContext} from '../../src/spine/context.js';
+import {createContext, all, not, holds, compare} from '../../src/spine/context.js';
 
 const tick = () => new Promise(r => setTimeout(r, 40));
 const mount = html => {
@@ -21,7 +21,7 @@ describe('context: focus', () => {
     expect(ctx.has('table.focused')).to.equal(false);
     h.querySelector('#in').focus();
     expect(ctx.has('table.focused')).to.equal(true);
-    expect(ctx.matches('table.focused')).to.equal(true);
+    expect(holds(ctx.cell('table.focused'))).to.equal(true);
     expect(ctx.target('table')).to.equal(h.querySelector('#t'));
     h.querySelector('#out').focus();
     expect(ctx.has('table.focused')).to.equal(false);
@@ -109,15 +109,20 @@ describe('context: focus', () => {
     expect(ctx.has('table.focused')).to.equal(true);
   });
 
-  it('notifies subscribers once per change burst', async () => {
-    const h = m('<div id="t"><button id="in">a</button></div>');
+  it('a focus flag cell notifies when focus enters and leaves, once each', async () => {
+    const h = m('<div id="t"><button id="in">a</button><button id="in2">b</button></div><button id="out">c</button>');
     let n = 0;
     offs.push(ctx.track(h.querySelector('#t'), 'table'));
     await tick();
-    ctx.subscribe(() => n++);
+    offs.push(ctx.cell('table.focused').onDirty(() => n++));
     h.querySelector('#in').focus();
+    h.querySelector('#in2').focus(); // still inside: no change
     await tick();
     expect(n).to.equal(1);
+    expect(ctx.cell('table.focused').getValue()).to.equal(true);
+    h.querySelector('#out').focus();
+    await tick();
+    expect(n).to.equal(2);
   });
 });
 
@@ -152,11 +157,11 @@ describe('context: resolution with live sources', () => {
     await tick();
     ctx.set('card.revealed', false);
     const bindings = [
-      {id: 'audio.toggle', when: 'player.visible'},
-      {id: 'study.reveal', when: '!card.revealed'},
-      {id: 'table.next', when: 'table.focused'},
+      {id: 'audio.toggle', when: ctx.cell('player.visible')},
+      {id: 'study.reveal', when: all(not(ctx.cell('card.revealed')))},
+      {id: 'table.next', when: ctx.cell('table.focused')},
     ];
-    const win = () => bindings.filter(b => ctx.matches(b.when)).sort((a, b) => ctx.compare(a.when, b.when))[0].id;
+    const win = () => bindings.filter(b => holds(b.when)).sort((a, b) => compare(a.when, b.when))[0].id;
     expect(ctx.has('player.visible')).to.equal(true);
     expect(win()).to.equal('study.reveal');
     host.querySelector('#in').focus();

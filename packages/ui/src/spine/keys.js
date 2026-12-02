@@ -1,13 +1,14 @@
 // @3sln/ui/keys: the keyboard registry. Identity (core/keys-identity.js) is pure; this is the
-// dispatcher on top of it: bindings with `when` (read through the context driver, when there is one),
+// dispatcher on top of it: bindings with `when` (a Cell<boolean>, usually built from context flags),
 // sequences, guards (editable, IME, repeat, activatable controls, blocking layers) and the events
 // that nook-style hint UIs listen to. Nothing touches the DOM until the first bind().
-// `install(ui, {context})` returns the keys driver for that document (one per ui).
+// `install(ui)` returns the keys driver for that document (one per ui).
 import {DEV} from '#dev';
 import {i18n} from '../core/i18n.js';
 import {delegate} from '../core/delegate.js';
 import {single} from '../internal/driver.js';
-import {terms} from './context.js';
+import {isCell} from '../cell/index.js';
+import {holds, compare, terms, chips} from './context.js';
 import {reserved as reservedFor, loadReserved} from './reserved.js';
 import {
   MODS, aria, canonOf, eventMods, format, formatAria, identify, isMac, keyOf, normalize, parseCombo,
@@ -33,17 +34,16 @@ export function originOf(e) {
 /**
  * A keyboard registry. Options:
  *  - `platform`: boolean (is Mac) or a platform string; default `window.navigator.platform`, read on first use;
- *  - `context`: the context driver `when` reads; without one, `when` is ignored (every binding is live);
  *  - `layers`: a ui.layers instance (its `blocking`) or a `() => boolean`; while it says blocking, only
  *    `inLayer` bindings run. Can be set later with `configure({layers})`;
  *  - `layout`: anything with `get(code)` (default `navigator.keyboard.getLayoutMap()`, when it exists).
  */
-export function createKeys({window: win = globalThis, context = null, layers = null, platform, layout = null, timers = null} = {}) {
+export function createKeys({window: win = globalThis, layers = null, platform, layout = null, timers = null} = {}) {
   const setT = (fn, ms) => (timers?.setTimeout ?? win.setTimeout.bind(win))(fn, ms), clearT = id => (timers?.clearTimeout ?? win.clearTimeout?.bind(win))?.(id);
   const t = new EventTarget();
   const binds = new Map(), overrides = new Map();
   const cfg = {sequenceTimeout: 1500, reserved: {}};
-  let order = 0, pending = null, depth = 0, timer = 0, wired = false, unsub = null, mac = null, blocker = layers;
+  let order = 0, pending = null, depth = 0, timer = 0, wired = false, liveSoon = false, mac = null, blocker = layers;
   const cleanups = [];
   const env = {
     get mac() { return mac ??= typeof platform === 'boolean' ? platform : isMac(typeof platform === 'string' ? {platform} : win.navigator); },
@@ -53,6 +53,10 @@ export function createKeys({window: win = globalThis, context = null, layers = n
   const tw = {t: w => i18n.for(win.document?.documentElement, 'x3ui.keymap')(w)};
   const fmt = (combo, o) => format(combo, env, {...tw, ...o});
   const fire = (type, detail) => t.dispatchEvent(new CustomEvent(type, {detail}));
+  // a binding's when-clause cell moved: one `live` per microtask burst
+  const onLive = () => { if (!liveSoon) { liveSoon = true; queueMicrotask(() => { liveSoon = false; fire('live'); }); } };
+  const drop = b => { b.off?.(); b.off = null; };
+  const whenLabels = b => [...chips(b.when).map(c => c.label), ...(b.whenLabel ? [b.whenLabel] : [])];
   const blocking = () => !!(typeof blocker === 'function' ? blocker() : blocker?.blocking);
 
   /* ---- bindings ---- */
@@ -68,15 +72,16 @@ export function createKeys({window: win = globalThis, context = null, layers = n
     b.cache = {key, mac: env.mac, list};
     return list;
   }
-  const live = b => (!context || context.matches(b.when)) && !(b.enabled && !b.enabled());
-  const rank = (a, b) => (context?.compare(a.when, b.when) ?? 0) || b.priority - a.priority || b.order - a.order;
+  const live = b => holds(b.when) && !(b.enabled && !b.enabled());
+  const rank = (a, b) => compare(a.when, b.when) || b.priority - a.priority || b.order - a.order;
   const best = list => list.reduce((x, y) => (rank(x.b, y.b) <= 0 ? x : y));
 
   /** problems for `keys` as bound to `id`: invalid | reserved | duplicate | context | prefix. */
   function validate(id, keys, {when} = {}) {
     const problems = [], res = reservedFor(env, cfg.reserved), self = binds.get(id), w = when ?? self?.when;
-    const sig = x => (typeof x === 'function' ? null : JSON.stringify(terms(x).sort()));
-    const disjoint = (a, b) => { const A = terms(a), B = terms(b); return A.some(x => B.includes(x[0] === '!' ? x.slice(1) : `!${x}`)); };
+    // same `when` = the same flag terms (or the very same cell); disjoint = one negates a term of the other
+    const sig = x => { const ts = terms(x); return ts ? JSON.stringify(ts.sort()) : x; };
+    const disjoint = (a, b) => { const A = terms(a), B = terms(b); return !!A && !!B && A.some(x => B.includes(x[0] === '!' ? x.slice(1) : `!${x}`)); };
     for (const combo of [].concat(keys)) {
       let n, chords;
       try { chords = parseCombo(combo, env); n = chords.map(c => c.canon).join(' '); } catch { problems.push({combo, reason: 'invalid', with: []}); continue; }
@@ -86,7 +91,7 @@ export function createKeys({window: win = globalThis, context = null, layers = n
         if (b.id === id) continue;
         for (const {chords: oc} of parsed(b)) {
           const o = oc.map(c => c.canon).join(' ');
-          if (o === n) (sig(b.when) !== null && sig(b.when) === sig(w) ? dup : shadow).push(b.id);
+          if (o === n) (sig(b.when) === sig(w) ? dup : shadow).push(b.id);
           else if ((o.startsWith(`${n} `) || n.startsWith(`${o} `)) && !disjoint(b.when, w)) pre.push(b.id);
         }
       }
@@ -167,7 +172,6 @@ export function createKeys({window: win = globalThis, context = null, layers = n
     on(doc, 'click', cancel, true);
     cleanups.push(delegate(doc, {focusin: cancel}, true)); // a move inside a shadow root never reaches doc
     on(win, 'blur', cancel);
-    unsub = context?.subscribe?.(() => fire('live'));
     if (!env.layout) win.navigator?.keyboard?.getLayoutMap?.().then(map => { env.layout = map; }).catch(() => {});
   }
 
@@ -179,28 +183,30 @@ export function createKeys({window: win = globalThis, context = null, layers = n
   const entry = b => ({
     id: b.id, label: b.label, group: b.group, priority: b.priority, keys: [...combosOf(b)],
     display: combosOf(b).map(c => { try { return fmt(c); } catch { return c; } }),
-    when: b.when, whenLabels: typeof b.when === 'function' ? ['(custom condition)'] : terms(b.when).map(x => context?.label(x) ?? x), live: live(b),
+    when: b.when, whenLabels: whenLabels(b), live: live(b),
   });
 
   return Object.defineProperties(t, {
     isMac: {get: () => env.mac},
-    /** The context driver `when` reads, or null. */
-    context: {get: () => context},
     /**
-     * bind({id, keys, run, label?, group?, when?, enabled?, priority?, target?, allowInEditable?, inLayer?,
-     * repeat?, overrideControls?}) -> unbind. Rebinding an id replaces it.
+     * bind({id, keys, run, label?, group?, when?, whenLabel?, enabled?, priority?, target?, allowInEditable?, inLayer?,
+     * repeat?, overrideControls?}) -> unbind. Rebinding an id replaces it. `when` is a Cell<boolean>
+     * (context flags and `all`/`any`/`not` from @3sln/ui/context, or any app cell; `whenLabel` names an app cell's chip).
      */
     bind: {value(def) {
       if (DEV && (!def?.id || typeof def.run !== 'function')) throw new TypeError('keys.bind needs {id, run}');
-      if (DEV && def.when && !context) console.warn(`keys.bind("${def.id}"): \`when\` is ignored: the keys driver has no context (install it with {context})`);
+      if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`keys.bind("${def.id}"): \`when\` takes a Cell<boolean> (ctx.cell('x'), all/any/not from @3sln/ui/context)`);
       const b = {repeat: false, group: 'General', priority: 0, ...def, keys: [].concat(def.keys ?? []), order: ++order};
       if (DEV) {
         const bad = validate(b.id, b.keys, {when: b.when}).problems.filter(p => !['duplicate', 'context'].includes(p.reason));
         if (bad.length) console.warn(`keys.bind("${b.id}"):`, bad.map(p => `${p.combo} ${p.reason}${p.note ? ` (${p.note})` : ''}${p.with.length ? ` with ${p.with.join(',')}` : ''}`).join('; '));
       }
+      const was = binds.get(b.id);
+      if (was) drop(was);
+      if (isCell(b.when)) b.off = b.when.onDirty(onLive);
       binds.set(b.id, b); syncAria(b); wire();
       fire('change');
-      return () => { if (binds.get(b.id) === b) { binds.delete(b.id); b.target?.removeAttribute('aria-keyshortcuts'); reset(); fire('change'); } };
+      return () => { if (binds.get(b.id) === b) { drop(b); binds.delete(b.id); b.target?.removeAttribute('aria-keyshortcuts'); reset(); fire('change'); } };
     }},
     /** User overrides, in memory (persist them yourself). `null` clears. */
     remap: {value(id, keys) {
@@ -264,12 +270,12 @@ export function createKeys({window: win = globalThis, context = null, layers = n
     reserved: {get: () => reservedFor(env, cfg.reserved)},
     mods: {value: MODS},
     /** Remove every listener and binding. */
-    dispose: {value() { reset(); cleanups.splice(0).forEach(f => f()); unsub?.(); binds.clear(); overrides.clear(); wired = false; }, writable: true}, // writable: the driver seam wraps it
+    dispose: {value() { reset(); cleanups.splice(0).forEach(f => f()); binds.forEach(drop); binds.clear(); overrides.clear(); wired = false; }, writable: true}, // writable: the driver seam wraps it
   });
 }
 
 /**
  * The keys driver for `ui`: `createKeys`'s API for its window, paused by `ui.layers`. Options:
- * `context` (the context driver `when` reads; optional), `platform`, `layout`.
+ * `platform`, `layout`.
  */
 export const install = (ui, options = {}) => single('keys', ui, options, () => createKeys({...options, window: ui.win, layers: ui.layers}));

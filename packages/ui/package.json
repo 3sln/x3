@@ -30,6 +30,10 @@
     },
     "./icons/material": {"development": "./src/icons/material/index.js", "default": "./src/icons/material/index.js"},
     "./icons/lucide/all": {"development": "./src/icons/lucide/all.js", "default": "./src/icons/lucide/all.js"},
+    "./cell": {
+      "development": "./src/cell/index.js",
+      "default": "./src/cell/index.js"
+    },
     "./context": {
       "development": "./src/spine/context.js",
       "default": "./src/spine/context.js"

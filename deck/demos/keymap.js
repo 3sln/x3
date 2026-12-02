@@ -2,6 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import * as km from '@3sln/ui/keymap';
+import {cell} from '@3sln/ui/cell';
 
 // A voice recorder with its "Keyboard shortcuts" settings. The app registers commands with default
 // keys; the keymap shows them while Alt is held or a sequence is waiting, and the editor lets the user
@@ -35,17 +36,19 @@ export default driver => {
     container.append(app);
     const say = narrate();
     const status = app.querySelector('#status');
-    let recording = false, markers = 0, page = 'Library';
-    const paint = () => { status.textContent = `${page}${recording ? ` · recording · ${markers} marker${markers === 1 ? '' : 's'}` : ''}`; };
+    const recording = cell(false);
+    let markers = 0, page = 'Library';
+    const paint = () => { status.textContent = `${page}${recording.getValue() ? ` · recording · ${markers} marker${markers === 1 ? '' : 's'}` : ''}`; };
 
     keymap.load('deck-keymap-demo'); // apply this user's saved remaps
     context.define('rec.recording', {label: 'Recording'});
+    context.set('rec.recording', recording); // the flag follows the recorder's own cell
     const go = name => ({name: `rec.go.${name.toLowerCase()}`, label: `Go to ${name}`, group: 'Navigate', keys: [`g ${name[0].toLowerCase()}`],
       run: () => { page = name; paint(); }});
     const off = commands.register([
-      {name: 'rec.toggle', label: 'Record', kind: 'toggle', group: 'Recorder', keys: ['Alt+R'], value: () => recording,
-        run: on => { recording = on; markers = 0; context.set('rec.recording', on); paint(); }},
-      {name: 'rec.marker', label: 'Add marker', group: 'Recorder', keys: ['Alt+M'], when: 'rec.recording', unavailable: 'Start recording first',
+      {name: 'rec.toggle', label: 'Record', kind: 'toggle', group: 'Recorder', keys: ['Alt+R'], value: recording,
+        run: on => { markers = 0; recording.setValue(on); paint(); }},
+      {name: 'rec.marker', label: 'Add marker', group: 'Recorder', keys: ['Alt+M'], when: context.cell('rec.recording'), unavailable: 'Start recording first',
         run: () => { markers++; paint(); }},
       go('Library'), go('Settings'),
     ]);

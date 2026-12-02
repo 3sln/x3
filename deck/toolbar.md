@@ -27,7 +27,8 @@ import * as toolbar from '@3sln/ui/toolbar';
 
 const ui = install(document);
 toolbar.install(ui, {commands: cmd});   // cmd: the commands driver
-cmd.register({name: 'doc.bold', label: 'Bold', kind: 'toggle', value: () => bold, run: v => { bold = v; }});
+const bold = cell(false); // import {cell} from '@3sln/ui/cell'
+cmd.register({name: 'doc.bold', label: 'Bold', kind: 'toggle', value: bold, run: v => bold.setValue(v)});
 ```
 
 The toolbar has `role="toolbar"`; name it with `aria-label`. Its width must come from its container, not its content. It is a block-level flex box, so inside a flex parent give it `flex: 1; min-width: 0`.

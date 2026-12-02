@@ -105,8 +105,8 @@ describe('composition drivers', () => {
 
   it('context, keys and commands are drivers too: one per ui, dispose forgets them; no css when they have no sheets', () => {
     const ui = install(frame().contentDocument);
-    const c = contextMod.install(ui), k = keysMod.install(ui, {context: c}), m = commandsMod.install(ui, {keys: k, context: c});
-    for (const [mod, d, o] of [[contextMod, c, {}], [keysMod, k, {context: c}], [commandsMod, m, {keys: k, context: c}]]) {
+    const c = contextMod.install(ui), k = keysMod.install(ui), m = commandsMod.install(ui, {keys: k, context: c});
+    for (const [mod, d, o] of [[contextMod, c, {}], [keysMod, k, {}], [commandsMod, m, {keys: k, context: c}]]) {
       expect(mod.install(ui, o)).to.equal(d);
       expect(typeof d.dispose).to.equal('function');
     }

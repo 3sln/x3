@@ -2,6 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import * as toolbar from '@3sln/ui/toolbar';
+import {cell, derive} from '@3sln/ui/cell';
 
 // A note editor with a format toolbar. Every button is a command, so the keyboard, the button and its
 // entry in More share one state. The pane width stands in for a window being resized.
@@ -42,20 +43,24 @@ export default driver => {
     container.append(app);
     const say = narrate();
     const $ = s => app.querySelector(s), note = $('textarea');
-    let fmt = {bold: false, italic: false, code: false, quote: false}, past = [], future = [];
+    // the editor's state is one cell: the format plus its undo and redo stacks; commands derive from it
+    const doc = cell({fmt: {bold: false, italic: false, code: false, quote: false}, past: [], future: []});
     const apply = () => {
+      const {fmt} = doc.getValue();
       Object.assign(note.style, {fontWeight: fmt.bold ? '700' : '', fontStyle: fmt.italic || fmt.quote ? 'italic' : '',
         fontFamily: fmt.code ? 'var(--x3-font-mono, monospace)' : '', paddingInlineStart: fmt.quote ? '1em' : ''});
-      commands.changed();
     };
-    const set = (k, v) => { past.push(fmt); future = []; fmt = {...fmt, [k]: v}; apply(); };
-    const toggle = (k, label, keys) => ({name: `note.${k}`, label, kind: 'toggle', keys, allowInEditable: true, value: () => fmt[k], run: (v, m) => {
+    const offApply = doc.onDirty(apply);
+    const set = (k, v) => doc.update(d => ({fmt: {...d.fmt, [k]: v}, past: [...d.past, d.fmt], future: []}));
+    const toggle = (k, label, keys) => ({name: `note.${k}`, label, kind: 'toggle', keys, allowInEditable: true, value: derive([doc], d => d.fmt[k]), run: (v, m) => {
       set(k, v);
       say(`${label} turned ${v ? 'on' : 'off'} ${m.source === 'key' ? 'from the keyboard' : 'from the toolbar'}. The button and its menu entry follow, because all of them are the same command.`);
     }});
     const offs = [commands.register([
-      {name: 'note.undo', label: 'Undo', keys: ['Mod+Z'], disabled: () => !past.length && 'Nothing to undo', run: () => { future.push(fmt); fmt = past.pop(); apply(); }},
-      {name: 'note.redo', label: 'Redo', keys: ['Mod+Shift+Z'], disabled: () => !future.length && 'Nothing to redo', run: () => { past.push(fmt); fmt = future.pop(); apply(); }},
+      {name: 'note.undo', label: 'Undo', keys: ['Mod+Z'], disabled: derive([doc], d => !d.past.length && 'Nothing to undo'),
+        run: () => doc.update(d => ({fmt: d.past.at(-1), past: d.past.slice(0, -1), future: [...d.future, d.fmt]}))},
+      {name: 'note.redo', label: 'Redo', keys: ['Mod+Shift+Z'], disabled: derive([doc], d => !d.future.length && 'Nothing to redo'),
+        run: () => doc.update(d => ({fmt: d.future.at(-1), future: d.future.slice(0, -1), past: [...d.past, d.fmt]}))},
       toggle('bold', 'Bold', ['Mod+B']), toggle('italic', 'Italic', ['Mod+I']), toggle('code', 'Code'), toggle('quote', 'Quote'),
     ])];
     const bar = $('x3ui-toolbar');
@@ -65,6 +70,6 @@ export default driver => {
       say(n ? `${n} button${n > 1 ? 's' : ''} folded into More: the lowest data-priority goes first. A fold never leaves a gap, and More lists them in toolbar order.`
         : 'Everything fits again, so More is gone.');
     }, {signal});
-    signal.addEventListener('abort', () => { offs.forEach(o => o()); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { offs.forEach(o => o()); offApply(); container.replaceChildren(); });
   });
 };

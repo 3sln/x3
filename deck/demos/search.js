@@ -2,6 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import * as appSearch from '@3sln/ui/search';
+import {cell} from '@3sln/ui/cell';
 
 // An audiobook app's header search. Two parts of the app provide results: the library (documents the
 // search engine ranks locally) and the store (a server call that answers later, or fails while the
@@ -36,7 +37,7 @@ export default driver => {
       </div>`;
     container.append(app);
     const say = narrate();
-    let offline = false;
+    const offline = cell(false);
     const play = title => { app.querySelector('#now').textContent = `Playing: ${title}`; };
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const has = (title, q) => title.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(q.toLowerCase());
@@ -48,12 +49,12 @@ export default driver => {
         search: async (text, {signal: stop}) => {
           await sleep(700);
           if (stop.aborted) return [];
-          if (offline) throw new Error('offline');
+          if (offline.getValue()) throw new Error('offline');
           return STORE.filter(t => has(t, text)).map(t => ({id: t, title: t, subtitle: 'In the store'}));
         },
         open: doc => say(`“${doc.title}” is in the store: the app would open its store page.`)}),
-      commands.register({name: 'books.offline', label: 'Work offline', kind: 'toggle', group: 'Library', icon: 'offline', value: () => offline,
-        run: on => { offline = on; say(on ? 'Offline: the store can’t answer now, and the search shows that instead of “No results”.' : 'Back online: the store answers again.'); }}),
+      commands.register({name: 'books.offline', label: 'Work offline', kind: 'toggle', group: 'Library', icon: 'offline', value: offline,
+        run: on => { offline.setValue(on); say(on ? 'Offline: the store can’t answer now, and the search shows that instead of “No results”.' : 'Back online: the store answers again.'); }}),
     ];
     const unbind = commands.bindAll(app);
 

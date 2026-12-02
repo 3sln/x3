@@ -20,7 +20,7 @@ import * as keys from '@3sln/ui/keys';
 import * as km from '@3sln/ui/keymap';
 
 const ui = install(document, {app: 'studio'});
-const kb = keys.install(ui, {context: context.install(ui)});
+const kb = keys.install(ui);
 const keymap = km.install(ui, {keys: kb});
 keymap.load();                  // apply this user's remaps for the app "studio"
 document.body.append(document.createElement('x3ui-key-hints'));   // hold Alt, press g...

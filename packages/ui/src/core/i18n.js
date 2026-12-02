@@ -68,6 +68,7 @@ export function createI18n({shipped = {}, onMissing, sourceLocale = 'en'} = {}) 
   const loaded = new Map(); // language -> catalogue | 'pending' | 'failed'
   const translators = new Map();
   const watchers = new Map(); // el -> fn
+  const dirty = new Set(); // listeners of text cells: every refresh
   const reported = new Set();
   let missingHook = onMissing;
 
@@ -154,8 +155,18 @@ export function createI18n({shipped = {}, onMissing, sourceLocale = 'en'} = {}) 
     text(el, label, scope = '') {
       return String(typeof label === 'function' ? label(api.for(el, scope)) : label ?? '');
     },
-    /** Re-run every watcher under `root` (default: all). Returns how many ran. */
+    /**
+     * `text(el, label, scope)` as a cell ({onDirty, getValue, hasValue}): read in `el`'s locale,
+     * dirtied by every refresh. Use it for a command's localised label.
+     */
+    cell: (el, label, scope) => ({
+      onDirty(fn) { const f = () => fn(); dirty.add(f); return () => dirty.delete(f); },
+      getValue: () => api.text(el, label, scope),
+      hasValue: () => true,
+    }),
+    /** Re-run every watcher under `root` (default: all) and dirty every text cell. Returns how many watchers ran. */
     refresh(root) {
+      for (const f of [...dirty]) f();
       let n = 0;
       for (const [el, fn] of [...watchers])
         if (!root || within(root, el)) {

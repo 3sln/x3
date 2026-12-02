@@ -7,6 +7,6 @@ import * as commands from '@3sln/ui/commands';
 // page gets the same three for its document (a second install returns the first driver).
 export function spine(ui) {
   const ctx = context.install(ui);
-  const kb = keys.install(ui, {context: ctx});
+  const kb = keys.install(ui);
   return {context: ctx, keys: kb, commands: commands.install(ui, {keys: kb, context: ctx})};
 }

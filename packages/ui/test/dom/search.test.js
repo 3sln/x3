@@ -4,6 +4,7 @@ import {install} from '../../src/core/install.js';
 import {lexical, install as installSearch} from '../../src/compositions/search/index.js';
 import {semantic, hybrid} from '../../src/compositions/search/engines.js';
 import {spine} from './spine.js';
+import {cell} from '../../src/cell/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
@@ -207,7 +208,7 @@ describe('search: engines', () => {
 describe('search: commands, top hit and ">"', () => {
   it('the top hit comes only from available commands, and is there at the first paint', async () => {
     command('t.zoom', {label: 'Zoom to fit', run() {}});
-    command('t.zoomed', {label: 'Zoom everything', when: 'never.true', run() {}});
+    command('t.zoomed', {label: 'Zoom everything', when: sp.context.cell('never.true'), run() {}});
     await sleep(10);
     const p = mk({commands: true});
     p.open();
@@ -220,7 +221,7 @@ describe('search: commands, top hit and ">"', () => {
   });
 
   it('a command that is not available never becomes the top hit even with an exact title', async () => {
-    command('t.exact', {label: 'Exact', when: 'never.true', run() {}});
+    command('t.exact', {label: 'Exact', when: sp.context.cell('never.true'), run() {}});
     await sleep(10);
     const p = mk({commands: true});
     p.open('Exact');
@@ -264,9 +265,9 @@ describe('search: commands, top hit and ">"', () => {
 
   it('accepting a command runs it with source "search"; a toggle stays open and repaints in place', async () => {
     const ran = [];
-    let on = false;
+    const on = cell(false);
     cleanup.push(sp.commands.register({name: 't.go', label: 'Go there', run: () => { ran.push('go'); }}));
-    cleanup.push(sp.commands.register({name: 't.flag', label: 'Flag it', kind: 'toggle', value: () => on, run: () => { on = !on; ran.push('flag'); }}));
+    cleanup.push(sp.commands.register({name: 't.flag', label: 'Flag it', kind: 'toggle', value: on, run: () => { on.update(v => !v); ran.push('flag'); }}));
     sp.commands.addEventListener('invoke', e => ran.push(e.detail.source), {once: true});
     const p = mk({commands: true, presentation: 'dialog'});
     p.open('>flag');
@@ -274,7 +275,7 @@ describe('search: commands, top hit and ">"', () => {
     const row = rowsOf(p).find(r => r.textContent.includes('Flag it'));
     key(p, 'Enter');
     await sleep(30);
-    expect(on).to.equal(true);
+    expect(on.getValue()).to.equal(true);
     expect(p.isOpen, 'a toggle stays open').to.equal(true);
     expect(rowsOf(p).find(r => r.textContent.includes('Flag it')) === row, 'same element').to.equal(true);
     expect(row.querySelector('.sw').classList.contains('on')).to.equal(true);

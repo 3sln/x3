@@ -1950,6 +1950,103 @@ core patches.
     per app is the simplest shape and a reset that leaves some settings behind would surprise. **Alternatives:** two
     per-app records (person-ish vs app-ish settings) with reset keeping the first (no reader needs the split).
 
+- [x] **P5.8 — Commands and context on Cells.** Maintainer (2026-12-02): "Swapping commands from depending on
+  static/non-reactive state to only depending on cells makes more sense"; "each context key/field should be presented
+  as a cell"; when-clauses stop being text ("text is flakey"). Commit: see branch. **Settings (next item) is built on
+  the same protocol:** its store contract (`cell(id)`, `set`) and `prefs.cell(id)` plug straight into command state
+  and context flags (`ctx.set('x', prefs.cell('x'))`).
+  - Cell protocol (dodo's, ngin's): `{onDirty(fn) -> unsubscribe, getValue(), hasValue?()}`; push to invalidate, pull
+    to read; `hasValue() === false` = no value yet; errors thrown from getValue/hasValue. @3sln/ui depends on the
+    protocol only.
+  - `@3sln/ui/cell` (new subpath, DOM-free, imports nothing; own size entry 0.6 KB, 0.48 measured): `cell(initial)`
+    (getValue/setValue/update/onDirty/hasValue; equal values by Object.is do not notify), `derive(deps, fn)`
+    (memoised while subscribed, recomputed per read otherwise, no value while a dependency has none, `hasValue()`
+    never computes, errors thrown and never cached), `constant(v)`, plus `isCell`, `ready`. node+bun tests include
+    interop with a hand-written foreign cell and listener release. Lint: cell imports nothing from core, spine or
+    compositions.
+  - Commands: `label, description, icon, group, value, disabled, unavailable, current, options, min, max, href,
+    whenLabel` take a Cell or a constant; a function is a dev TypeError; `when` is a Cell<boolean>. `cmd.changed()` is
+    gone (no call site left in src, tests or demos). The registry subscribes to every registration's cells (and its
+    `when`) from register to dispose (and re-subscribes on `update`), repaints through the batched `change` event,
+    and releases on dispose / `update` / registry `dispose` (node test counts listeners back to 0). A cell without a
+    value: unavailable with `Loading…` (`state.loading`), and it does not run; a throwing cell: unavailable with
+    `Something went wrong`, and the error goes to the `error` event once per distinct failure (not per repaint). Both
+    strings are i18n (`x3ui.commands`, es added, template regenerated). Toggle/choice/range still call `run(value)`; the
+    app updates its own cell. `<x3ui-command>` keeps state attributes in its own cells (checked/value repaint without
+    re-registering; options are a lazy cell dirtied by `refresh()`), and `el.when = cell` overrides the attribute.
+  - Core i18n: `i18n.cell(el, label, scope)`, `text()` as a cell dirtied by every refresh (localised command labels
+    without a function form). Core 25.71 KB (+0.07).
+  - Context: every flag is a Cell<boolean> (`ctx.cell(id)`, stable per id) for manual, focus- and visibility-tracked
+    flags alike; `ctx.set(id, boolean | cell)` (a followed cell's readiness and errors show through the flag cell; for
+    evaluation a flag without a value or failing is off). Flag cells notify synchronously and only when the value
+    moved (a memoised combinator must never read stale: the first cut batched per microtask and a test caught a stale
+    `not(flag)` read). Gone: `subscribe`, the `change` event, `matches`, `ctx.when(string)`, string/array/function
+    when-clauses, `WEIGHT.fn`. New module exports: `all`, `any`, `not` (Cells that carry `expr`, their structure),
+    `holds`, `specificity`, `compare`, `chips`, `terms` (flat conjunction or null), `fromAttribute`; `ctx.kind(id)`.
+    Dev warns once, a turn after `ctx.cell(id)`, for an id nothing defines, sets or tracks (typo).
+  - Keys: `bind({when: Cell<boolean>, whenLabel?})`; the keys driver no longer takes `context` (ranking, conflicts and
+    chips read the cell's structure); `live` fires once per burst when a binding's when-cell moves; rebind, unbind and
+    dispose release the subscription. Validate: the same flag terms (or the very same app cell) = duplicate; disjoint
+    = one negates a term of the other.
+  - Downstream: palette/search/pick rows take chips from the `when` structure (no `commands.context` needed); nook
+    frame exposes `nook.state` (a Cell of {mode, suspended, handle, prefs}) and its, desktop's, touch's and the
+    guide's commands derive from it and from `i18n.cell` labels (desktop quick slots: a cell dirtied by the nook state
+    and the registry's `registry` event, never by `change`, which would loop). Media: the Transport is cells
+    (`playing, position, duration, rate, title`, `sleep` with setSleep) plus verbs; `state()` and the change event are
+    gone; `snapshot(tr)` reads them; `fromMediaElement(el, {title})` takes a cell or string; mediaCommands derives
+    labels/icons/disabled from the transport cells; mediaSession subscribes to them.
+  - Budgets: context 2.2 → 2.7 (2.66), commands 5 → 5.3 (5.26), media 4.3 → 4.5 (4.46), cell 0.6 new (0.48). Core
+    within 26.6.
+  - Cards/demos: new `cell` card and demo (a note whose save store is a hand-written cell: Loading… and a failing
+    save); commands, context, keys, media, nook, toolbar, keymap, palette, install, overview, i18n cards and every
+    demo that registers commands or binds keys moved to cells. Palette/search rows show a command's `whenLabel` as a
+    chip too; `<x3ui-command when>` with no context driver warns in development.
+  - Learnt: a failing chai assertion whose actual value is a cell object (`expect(sizeCell).to.equal(2)`) never
+    reports: web-test-runner sits until its 120 s file timeout (seen as the nook.test.js timeout). Assert on
+    `cell.getValue()`. Gates: DOM Chromium 792 passed / Firefox 786 passed + 6 skipped (142.6 s); node and bun 239/239.
+  - Open: the typo warning runs one macrotask after `ctx.cell(id)`, so a focus flag whose `track()` comes later (a
+    lazily mounted region) warns falsely in development; a binding whose `when` does not hold leaves the key to the
+    browser (as before), so an app that wants `Mod+S` swallowed while unavailable should use `disabled`, not `when`.
+  - **Decision (D-pending, big):** commands and context depend only on Cells: every command state field is a Cell or
+    a constant (no function form, no `changed()`); every context flag is a Cell; a `when` is a Cell<boolean> built
+    from flag cells with `all`/`any`/`not` (or any app cell), never text; the only text form left is
+    `<x3ui-command when="a !b">` (space-separated flag ids, all must hold, `!` negates; nothing else).
+    **Why:** maintainer rulings 2026-12-02; push-to-invalidate makes repainting exact with no manual nudges; data
+    when-clauses need no runtime parser, typos are caught (dev warning on unknown flag ids), and they work for apps
+    that never write a string; one protocol shared with dodo, ngin and the coming settings driver.
+    **Alternatives:** keep function state plus `changed()` (the maintainer rejected it); keep string clauses with a
+    parser beside cells (two languages; typos found only at runtime); depend on dodo's reactive module (see next).
+    - [ ] **Signed off** (@raystubbs)
+  - **Decision (D-pending):** @3sln/ui ships its own ~0.5 KB `@3sln/ui/cell` instead of depending on dodo.
+    **Why:** D124 keeps @3sln/ui free of a framework dependency, and the protocol is the contract, not an
+    implementation: any cell-shaped object (dodo `cell`, ngin queries, hand-written) works; apps and demos without dodo
+    still need a way to make one. **Alternatives:** peer-depend on `@3sln/dodo/reactive` (forces dodo on non-dodo
+    apps); no helpers (every app hand-writes cells).
+  - **Decision (D-pending):** the registry subscribes eagerly, per registration (stacked ones included), from
+    register to dispose, not lazily while a surface shows the command. **Why:** keyboard availability, `asSource`
+    memoisation and `change` consumers need fresh state with no surface open; one subscription per cell per
+    registration is cheap, and stacked registrations then pop back with no re-subscribe; release is structural
+    (dispose/update/registry dispose). **Alternatives:** lazy while any surface or key binding reads the command
+    (needs reference counting across palette, toolbar, nook and keys; saves nothing measurable).
+  - **Decision (D-pending):** `ctx.subscribe` and the context `change` event are removed; cells (`ctx.cell(id)`,
+    combinators) are the only public observation API. **Why:** maintainer: each flag is a cell; keys and commands now
+    observe exactly the cells their `when` uses, so no consumer needs "something changed somewhere".
+    **Alternatives:** keep `subscribe` as an internal seam (no remaining user).
+  - **Decision (D-pending):** weights over the structure: a flag weighs by kind (focus 4, manual 2, visible 1), a
+    negation like its term, `all` the sum, `any` its lightest branch, an opaque app cell 1 (as the old function form);
+    chips: one per conjunction term, an `any` is one chip ("a or b"), an app cell has none unless the binding gives
+    `whenLabel`. **Why:** keeps D027's ranking for the common forms and never over-ranks an `any`.
+    **Alternatives:** `any` weighs its heaviest branch (it could outrank a binding that is more specific in the
+    branch that actually holds); app cells weigh 0 (ties them with "no when").
+  - **Decision (D-pending):** flag cells notify synchronously (only on a value change), keys' `live` and the commands'
+    `change` stay batched per microtask. **Why:** a memoised derived cell must be dirtied before anyone can read the
+    new flag value; batching belongs to the consumers that repaint. **Alternatives:** batch flag cells (stale reads
+    through memoised combinators, seen in tests).
+  - **Decision (D-pending):** the media Transport contract is cells (`playing, position, duration, rate, title`,
+    optional `sleep`) plus verbs; no `state()`/change event. **Why:** maintainer: commands depend only on cells, and
+    the verbs' state is the transport's; ngin/dodo players plug in directly. **Alternatives:** keep `state()` and wrap
+    it in one cell (coarse, every tick repaints every verb).
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's

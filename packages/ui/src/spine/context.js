@@ -1,44 +1,100 @@
 // @3sln/ui/context: named, labelled UI flags that `when` clauses on keys and commands read.
-// `install(ui)` returns the context driver for that document (one per ui).
+// `install(ui)` returns the context driver for that document (one per ui). Every flag is a cell
+// (`ctx.cell(id)`, one per id); a manual flag may follow an app cell (`ctx.set(id, cell)`). Flag
+// cells notify at once (so memoised combinators never read stale), and only when their value moved.
+// A `when` is data, not text: a Cell<boolean>, usually built with `all`, `any` and `not` over flag
+// cells. Those cells carry their structure (`expr`), so weights, conflicts and chips still work.
 // Three sources and no global observers: focus (one capture focusin/focusout pair per
 // document and per shadow root focus has entered, decided from composedPath), visibility (one
 // IntersectionObserver per tracked element) and manual flags. Nothing touches the
 // DOM until the first track().
 import {delegate} from '../core/delegate.js';
 import {single} from '../internal/driver.js';
+import {DEV} from '#dev';
+import {isCell, ready, derive} from '../cell/index.js';
 
-/** Weight of a term by what it tests (D027). A negation weighs like its term; a function weighs 1. */
-export const WEIGHT = Object.freeze({focus: 4, manual: 2, visible: 1, fn: 1});
+/** Weight of a flag by what it tests (D027). A negation weighs like its term; an app cell weighs 1. */
+export const WEIGHT = Object.freeze({focus: 4, manual: 2, visible: 1, cell: 1});
 
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const SUFFIX = /\.(focused|visible)$/;
 
-/** 'a !b' | ['a', '!b'] | undefined -> ['a', '!b']. Functions have no terms. */
-export const terms = when =>
-  (typeof when === 'string' ? when.trim().split(/\s+/) : Array.isArray(when) ? when : []).filter(Boolean);
+// expr: {op: 'flag', id, ctx} | {op: 'not', of} | {op: 'all' | 'any', of: [...]} | {op: 'cell'} (opaque)
+const exprOf = c => c?.expr ?? {op: 'cell'};
+const combine = (op, cells, fn) => Object.assign(derive(cells, fn), {expr: {op, of: op === 'not' ? exprOf(cells[0]) : cells.map(exprOf)}});
+
+/** Every cell holds (true when given none). */
+export const all = (...cs) => combine('all', cs, (...v) => v.every(Boolean));
+/** Any cell holds. */
+export const any = (...cs) => combine('any', cs, (...v) => v.some(Boolean));
+/** The cell does not hold. */
+export const not = c => combine('not', [c], v => !v);
+
+/** Whether a `when` holds now: nothing holds; a cell without a value, or failing, does not. */
+export const holds = w => { if (!isCell(w)) return w == null || !!w; try { return ready(w) && !!w.getValue(); } catch { return false; } };
+
+const weigh = e => e.op === 'flag' ? WEIGHT[e.ctx.kind(e.id)] : e.op === 'not' ? weigh(e.of)
+  : e.op === 'all' ? e.of.reduce((s, x) => s + weigh(x), 0) : e.op === 'any' ? Math.min(...e.of.map(weigh)) : WEIGHT.cell;
+/** Sum of term weights, so the most specific live binding wins (D027); an `any` weighs its lightest branch. Nothing is 0. */
+export const specificity = w => (w == null ? 0 : weigh(exprOf(w)));
+/** Comparator, most specific first: `bindings.sort((a, b) => compare(a.when, b.when))`. */
+export const compare = (a, b) => specificity(b) - specificity(a);
+
+/** A `when` as flat terms ['a', '!b'] when it is a conjunction of flags (and negated flags), else null. */
+export function terms(w) {
+  if (w == null) return [];
+  const out = [], walk = e => e.op === 'all' ? e.of.every(walk)
+    : e.op === 'flag' ? out.push(e.id) : e.op === 'not' && e.of.op === 'flag' ? out.push(`!${e.of.id}`) : false;
+  return walk(exprOf(w)) ? out : null;
+}
+
+const text = e => e.op === 'flag' ? e.ctx.label(e.id) : e.op === 'not' && e.of.op === 'flag' ? e.of.ctx.label(`!${e.of.id}`)
+  : e.op === 'not' ? `Not: ${text(e.of)}` : e.op === 'cell' ? '' : e.of.map(text).filter(Boolean).join(e.op === 'any' ? ' or ' : ', ');
+/**
+ * Chips for a `when`: [{id, negated, label, live}], one per term of a conjunction (an `any` or
+ * another nested term is one chip). An app cell has no chip: give the binding a `whenLabel`.
+ */
+export function chips(w) {
+  if (w == null) return [];
+  const e = exprOf(w), parts = e.op === 'all' ? e.of : [e];
+  return parts.filter(x => x.op !== 'cell').map(x => {
+    const flag = x.op === 'flag' ? x : x.op === 'not' && x.of.op === 'flag' ? x.of : null;
+    return {id: flag?.id ?? null, negated: !!flag && x !== flag, label: text(x), live: flag ? flag.ctx.has(flag.id) !== (x !== flag) : holds(w)};
+  });
+}
 
 const parse = term => (term[0] === '!' ? {id: term.slice(1), negated: true} : {id: term, negated: false});
 
-export function createContext({window: win = globalThis} = {}) {
-  const t = new EventTarget();
-  const defs = new Map();     // id -> {label, not, kind}
-  const manual = new Map();   // id -> boolean
-  const tracked = new Map();  // name -> Set<record>
-  const subs = new Set();
-  let focused = new Set(), freezes = 0, pending = false, version = 0, seq = 0, wired = false, unwire = null;
+/** `<x3ui-command when="a !b">`: space-separated flag ids that must all hold, `!` negates. Nothing else. */
+export const fromAttribute = (ctx, src) => {
+  const cs = (src || '').trim().split(/\s+/).filter(Boolean).map(parse).map(p => (p.negated ? not(ctx.cell(p.id)) : ctx.cell(p.id)));
+  return cs.length > 1 ? all(...cs) : cs[0] ?? null;
+};
 
-  const changed = () => {
+export function createContext({window: win = globalThis} = {}) {
+  const t = {};
+  const defs = new Map();     // id -> {label, not, kind}
+  const manual = new Map();   // id -> boolean | Cell
+  const follows = new Map();  // id -> unsubscribe from the cell a manual flag follows
+  const tracked = new Map();  // name -> Set<record>
+  const cells = new Map();    // id -> {c: Cell, fns: Set, last} (flag cells, stable per id)
+  let focused = new Set(), freezes = 0, version = 0, seq = 0, wired = false, unwire = null;
+
+  // a flag cell's state: '1' | '0' | 'w' (no value yet) | 'e' (throws)
+  const state = id => { try { return !ready(manual.get(id)) ? 'w' : has(id, true) ? '1' : '0'; } catch { return 'e'; } };
+  // `forced`: the id whose followed cell fired (notify even if the value looks the same)
+  const changed = forced => {
     version++;
-    if (pending) return;
-    pending = true;
-    queueMicrotask(() => {
-      pending = false;
-      for (const fn of [...subs]) fn(t);
-      t.dispatchEvent(new Event('change'));
-    });
+    for (const [id, r] of cells) {
+      if (!r.fns.size) continue;
+      const now = state(id);
+      if (now === r.last && id !== forced) continue;
+      r.last = now;
+      for (const fn of [...r.fns]) { try { fn(); } catch (e) { console.error(e); } }
+    }
   };
 
-  const kindOf = id => defs.get(id)?.kind ?? (id.endsWith('.focused') ? 'focus' : id.endsWith('.visible') ? 'visible' : 'manual');
+  const kind = id => defs.get(id)?.kind ?? (id.endsWith('.focused') ? 'focus' : id.endsWith('.visible') ? 'visible' : 'manual');
   const baseOf = id => id.replace(SUFFIX, '');
 
   const deepPath = () => {
@@ -73,11 +129,34 @@ export function createContext({window: win = globalThis} = {}) {
     }, true);
   }
 
-  function has(id) {
-    const k = kindOf(id), n = baseOf(id);
+  // `strict` throws what a followed cell throws; otherwise a flag without a value, or failing, is off
+  function has(id, strict) {
+    const k = kind(id), n = baseOf(id);
     if (k === 'focus' && tracked.has(n)) return focused.has(n);
     if (k === 'visible' && tracked.has(n)) return [...tracked.get(n)].some(r => r.visibleNow);
-    return !!manual.get(id);
+    const v = manual.get(id);
+    if (!isCell(v)) return !!v;
+    try { return ready(v) && !!v.getValue(); } catch (e) { if (strict) throw e; return false; }
+  }
+
+  const known = id => defs.has(id) || manual.has(id) || (SUFFIX.test(id) && tracked.has(baseOf(id)));
+
+  /** The flag `id` as a Cell<boolean> (the same cell for the same id). It follows a followed cell's readiness and errors. */
+  function cell(id) {
+    let r = cells.get(id);
+    if (!r) {
+      const fns = new Set();
+      r = {fns, last: null, c: {
+        onDirty(fn) { if (!fns.size) r.last = state(id); fns.add(fn); return () => fns.delete(fn); },
+        getValue: () => { const v = manual.get(id); return isCell(v) && !ready(v) ? undefined : has(id, true); },
+        hasValue: () => ready(manual.get(id)),
+        expr: {op: 'flag', id, ctx: t},
+      }};
+      cells.set(id, r);
+      // a typo: nothing defines, sets or tracks the flag once the page has had a turn
+      if (DEV) win.setTimeout?.(() => { if (!known(id)) console.warn(`@3sln/ui/context: flag "${id}" is not defined, set or tracked (a typo?)`); }, 0);
+    }
+    return r.c;
   }
 
   function label(term) {
@@ -89,46 +168,29 @@ export function createContext({window: win = globalThis} = {}) {
     /** Declare a flag's chip label: define('table.editing', {label, not, kind?}). Returns the context. */
     define(id, {label: l, not, kind} = {}) { defs.set(id, {label: l, not, kind}); changed(); return t; },
 
-    /** Set or clear a manual flag. */
-    set(id, v = true) { if (!!manual.get(id) === !!v) return; manual.set(id, !!v); changed(); },
-
-    has,
-
-    /** All-of evaluation. `when`: nothing | 'a !b' | ['a', '!b'] | (ctx) => boolean. */
-    matches(when, ctx = t) {
-      if (!when) return true;
-      if (typeof when === 'function') return !!when(ctx);
-      return terms(when).every(x => { const {id, negated} = parse(x); return has(id) !== negated; });
+    /** Set a manual flag to a boolean, or make it follow a cell (truthy = on). */
+    set(id, v = true) {
+      const was = manual.get(id);
+      if (manual.has(id) && (isCell(v) ? v === was : !isCell(was) && !!was === !!v)) return;
+      follows.get(id)?.(); follows.delete(id);
+      manual.set(id, isCell(v) ? v : !!v);
+      if (isCell(v)) follows.set(id, v.onDirty(() => changed(id)));
+      changed();
     },
 
-    /** Sum of term weights, so the most specific live binding wins (D027). Nothing is 0. */
-    specificity(when) {
-      if (!when) return 0;
-      if (typeof when === 'function') return WEIGHT.fn;
-      return terms(when).reduce((s, x) => s + WEIGHT[kindOf(parse(x).id)], 0);
-    },
-
-    /** Comparator, most specific first: `bindings.sort((a, b) => ctx.compare(a.when, b.when))`. */
-    compare(a, b) { return t.specificity(b) - t.specificity(a); },
-
-    terms,
-
-    /** Chips for a `when`: [{term, id, negated, label, live}]. A function yields one generic chip. */
-    chips(when) {
-      if (typeof when === 'function') return [{term: '(fn)', id: null, negated: false, label: '(custom condition)', live: !!t.matches(when)}];
-      return terms(when).map(term => {
-        const {id, negated} = parse(term);
-        return {term, id, negated, label: label(term), live: has(id) !== negated};
-      });
-    },
+    has: id => has(id),
+    cell,
+    /** What a flag tests: 'focus' | 'visible' | 'manual' (its weight). */
+    kind,
 
     /** Chip text for one term ('x' or '!x'). */
     label,
 
-    /** Ids a `when` names that nothing defines, tracks or sets: usually a typo. */
-    unknown(when) {
-      return terms(when).map(x => parse(x).id)
-        .filter(id => !defs.has(id) && !manual.has(id) && !(SUFFIX.test(id) && tracked.has(baseOf(id))));
+    /** Flag ids a `when` names that nothing defines, tracks or sets: usually a typo. */
+    unknown(w) {
+      const ids = [], walk = e => (e.op === 'flag' ? e.ctx === t && ids.push(e.id) : e.of && [].concat(e.of).forEach(walk));
+      if (w != null) walk(exprOf(w));
+      return ids.filter(id => !known(id));
     },
 
     /**
@@ -190,18 +252,16 @@ export function createContext({window: win = globalThis} = {}) {
         if (focused.has(n)) out.push(`${n}.focused`);
         if ([...s].some(r => r.visibleNow)) out.push(`${n}.visible`);
       }
-      for (const [id, v] of manual) if (v) out.push(id);
+      for (const id of manual.keys()) if (has(id)) out.push(id);
       return out.map(id => ({id, label: label(id)}));
     },
 
-    /** Called once per microtask burst after any flag changes; returns an unsubscribe. */
-    subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
-
-    /** Stop listening: focus delegation, visibility observers, subscribers. */
+    /** Stop listening: focus delegation, visibility observers, followed cells. */
     dispose() {
       unwire?.(); unwire = null; wired = false;
       for (const set of tracked.values()) for (const r of set) r.io?.disconnect();
-      tracked.clear(); subs.clear(); focused = new Set();
+      for (const off of follows.values()) off();
+      tracked.clear(); follows.clear(); focused = new Set();
     },
 
   });

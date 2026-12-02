@@ -1,10 +1,12 @@
 import {adopt} from './adopt.js';
 import {spine} from './spine.js';
 import {explain} from './explain.js';
+import {cell, derive} from '@3sln/ui/cell';
 
-// A note editor. Bold, Italic and Undo are registered once as commands; the toolbar buttons and the
-// keyboard shortcuts are two ways of running the same command, so they always agree. Undo is
-// available only while the note has an edit to undo (a context flag the editor sets from its history).
+// A note editor. Its state is cells: the format and the undo history. Bold, Italic and Undo are
+// registered once as commands that read those cells; the toolbar buttons and the keyboard shortcuts are
+// two ways of running the same command, so they always agree. Undo's `when` is a context flag that
+// follows the history cell, so it is available only while there is an edit to undo.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
@@ -34,13 +36,14 @@ export default driver => {
     container.append(app);
     const say = narrate();
     const note = app.querySelector('textarea');
-    let fmt = {b: false, i: false}, history = [], last = 0;
-
-    // The editor's own state. After changing it, tell the registry so every bound control repaints.
-    const paint = () => { note.classList.toggle('b', fmt.b); note.classList.toggle('i', fmt.i); };
-    const remember = () => { history.push({text: note.value, ...fmt}); context.set('note.canUndo', true); };
+    // The editor's own state, as cells: change a cell and every bound control repaints.
+    const fmt = cell({b: false, i: false}), history = cell([]);
+    let last = 0;
+    const paint = () => { note.classList.toggle('b', fmt.getValue().b); note.classList.toggle('i', fmt.getValue().i); };
+    const offPaint = fmt.onDirty(paint);
+    const remember = () => history.update(h => [...h, {text: note.value, ...fmt.getValue()}]);
     note.addEventListener('beforeinput', () => {
-      if (!history.length) say('The note has an edit now, so the editor sets its “can undo” flag and Undo becomes available.');
+      if (!history.getValue().length) say('The note has an edit now, so the editor sets its “can undo” flag and Undo becomes available.');
       if (Date.now() - last > 1000) remember(); // one undo step per burst of typing
       last = Date.now();
     }, {signal});
@@ -48,22 +51,22 @@ export default driver => {
     app.querySelector('.bar').addEventListener('mousedown', e => e.preventDefault(), {signal});
 
     context.define('note.canUndo', {label: 'There is an edit to undo'});
+    context.set('note.canUndo', derive([history], h => h.length > 0)); // the flag follows the history
     const toggle = (name, label, icon, key, prop) => ({
       name, label, icon, kind: 'toggle', group: 'Format', keys: [key], allowInEditable: true,
-      value: () => fmt[prop],
-      run: on => { remember(); fmt = {...fmt, [prop]: on}; paint(); },
+      value: derive([fmt], f => f[prop]),
+      run: on => { remember(); fmt.update(f => ({...f, [prop]: on})); },
     });
     const off = commands.register([
       toggle('note.bold', 'Bold', 'bold', 'Mod+B', 'b'),
       toggle('note.italic', 'Italic', 'italic', 'Mod+I', 'i'),
       {name: 'note.undo', label: 'Undo', icon: 'undo', group: 'Edit', keys: ['Mod+Z'], allowInEditable: true,
-        when: 'note.canUndo', unavailable: 'Nothing to undo',
+        when: context.cell('note.canUndo'), unavailable: 'Nothing to undo',
         run: () => {
-          const {text, b, i} = history.pop();
+          const h = history.getValue(), {text, b, i} = h.at(-1);
           note.value = text;
-          fmt = {b, i};
-          paint();
-          context.set('note.canUndo', history.length > 0);
+          fmt.setValue({b, i});
+          history.setValue(h.slice(0, -1));
         }},
     ]);
     const unbind = commands.bindAll(app);
@@ -71,13 +74,13 @@ export default driver => {
     const from = s => (s === 'key' ? 'from the keyboard' : 'from the toolbar');
     commands.addEventListener('invoke', ({detail: d}) => {
       if (!d.name.startsWith('note.')) return;
-      if (d.name === 'note.undo') say(history.length ? `Undone ${from(d.source)}. More edits are left to undo.` : 'Nothing left to undo, so the editor clears its flag: the button dims and the shortcut stops.');
+      if (d.name === 'note.undo') say(history.getValue().length ? `Undone ${from(d.source)}. More edits are left to undo.` : 'Nothing left to undo: the history cell is empty, so the flag that follows it turns off, the button dims and the shortcut stops.');
       else say(`${d.name === 'note.bold' ? 'Bold' : 'Italic'} turned ${d.value ? 'on' : 'off'} ${from(d.source)}. The button follows because button and key run the same command.`);
     }, {signal});
     commands.addEventListener('refused', ({detail: d}) => {
       if (d.name === 'note.undo') say(`Undo is unavailable (“${d.why}”). Edit the note first.`);
     }, {signal});
 
-    signal.addEventListener('abort', () => { unbind(); off(); context.set('note.canUndo', false); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { unbind(); off(); offPaint(); context.set('note.canUndo', false); container.replaceChildren(); });
   });
 };

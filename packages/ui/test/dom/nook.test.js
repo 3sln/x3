@@ -9,6 +9,7 @@ import {install as installNook, appKey} from '../../src/compositions/nook/index.
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {spine} from './spine.js';
+import {cell} from '../../src/cell/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -42,13 +43,14 @@ function mount({app = 't', on = false, dock = false, hand} = {}) {
   return f;
 }
 function cmds(list) { offs.push(sp.commands.register(list)); }
+const clearWhy = cell('nothing selected'); // a state cell the tests tick
 const sample = () => {
-  let bold = false;
+  const bold = cell(false);
   cmds([
     {name: 'go.home', label: 'Home', icon: 'home', group: 'Go to', quick: 50, run() {}},
     {name: 'go.search', label: 'Search books', icon: 'search', group: 'Go to', quick: 90, run() {}},
-    {name: 'fmt.bold', kind: 'toggle', label: 'Bold', icon: 'bold', group: 'Format', quick: 70, value: () => bold, run: v => { bold = v; }},
-    {name: 'fmt.clear', label: 'Clear formatting', icon: 'close', group: 'Format', quick: 60, disabled: () => 'nothing selected', run() {}},
+    {name: 'fmt.bold', kind: 'toggle', label: 'Bold', icon: 'bold', group: 'Format', quick: 70, value: bold, run: v => bold.setValue(v)},
+    {name: 'fmt.clear', label: 'Clear formatting', icon: 'close', group: 'Format', quick: 60, disabled: clearWhy, run() {}},
     {name: 'app.about', label: 'About', group: 'App', run() {}},
   ]);
 };
@@ -283,7 +285,7 @@ describe('x3ui-nook-frame: menu and options', () => {
     bold.focus();
     bold.click();
     await until(() => bold.getAttribute('aria-pressed') === 'true');
-    sp.commands.changed();
+    clearWhy.update(w => (w === 'nothing selected' ? 'select some text first' : 'nothing selected')); // a state tick
     await frames(2);
     expect(quickRow(f)[1]).to.equal(bold);
     expect(f.root.activeElement).to.equal(bold);
@@ -547,9 +549,9 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     d.innerHTML = '<p>Reader</p>';
     document.body.append(d);
     made.push(d);
-    let size = 1;
+    const size = cell(1);
     offs.push(nook.scope('reader', [
-      {name: 'reader.size', kind: 'choice', label: 'Text size', icon: 'search', quick: 2, options: [{value: 1, label: 'S'}, {value: 2, label: 'L'}], value: () => size, run: v => { size = v; }},
+      {name: 'reader.size', kind: 'choice', label: 'Text size', icon: 'search', quick: 2, options: [{value: 1, label: 'S'}, {value: 2, label: 'L'}], value: size, run: v => size.setValue(v)},
       {name: 'reader.close', label: 'Close reader', icon: 'close', quick: 1, run: () => d.close()},
     ], {layer: d}));
     // closed: the scope's items belong to the dialog, so neither the strip nor the menu shows them
@@ -566,7 +568,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     expect(handleOf(f).hidden).to.equal(false);
     expect(f.quick().map(s => s.name)).to.deep.equal(['reader.size', 'reader.close']);
     expect((await f.runQuick(0, {source: 'test'})).ok).to.equal(true, 'a two-option choice flips');
-    expect(size).to.equal(2);
+    expect(size.getValue()).to.equal(2);
     await f.open('menu');
     await until(() => rows(f).length);
     expect(heads(f)).to.not.include('Go to');
@@ -585,16 +587,16 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
   });
 
   it('runQuick: unavailable says why and runs nothing; 3+ choices and ranges ask instead of running', async () => {
-    let rate = 1;
+    const rate = cell(1);
     cmds([
-      {name: 'p.rate', kind: 'choice', label: 'Speed', icon: 'speed', quick: 9, options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), value: () => rate, run: v => { rate = v; }},
-      {name: 'p.off', label: 'Nope', icon: 'close', quick: 8, disabled: () => 'not now', run() { throw new Error('ran'); }},
+      {name: 'p.rate', kind: 'choice', label: 'Speed', icon: 'speed', quick: 9, options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), value: rate, run: v => rate.setValue(v)},
+      {name: 'p.off', label: 'Nope', icon: 'close', quick: 8, disabled: 'not now', run() { throw new Error('ran'); }},
     ]);
     const f = mount({on: true});
     await frames(1);
     const r = await f.runQuick(0);
     expect(r.expand?.name).to.equal('p.rate');
-    expect(rate).to.equal(1);
+    expect(rate.getValue()).to.equal(1);
     expect((await f.runQuick(1)).why).to.equal('not now');
     expect(await until(() => toaster.region?.shadowRoot.textContent.includes('Nope: not now'))).to.equal(true);
   });

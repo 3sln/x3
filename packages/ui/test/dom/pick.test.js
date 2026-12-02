@@ -5,6 +5,7 @@ import {createContext} from '../../src/spine/context.js';
 import {createCommands} from '../../src/spine/commands.js';
 import {choiceStep, rangeStep, install as installPick} from '../../src/compositions/pick/index.js';
 import {spine} from './spine.js';
+import {cell, derive} from '../../src/cell/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -395,8 +396,9 @@ describe('pick: state ticks vs registry changes (components review bug 5)', () =
   it('works against the real commands registry: a command tick repaints, a registration re-queries', async () => {
     const context = createContext();
     const reg = createCommands({context, keys: {bind: () => () => {}, keysOf: () => [], format: k => k}, i18n: null});
-    let playing = false, runs = 0;
-    const offA = reg.register({name: 't.play', label: () => (playing ? 'Pause' : 'Play'), run: () => {}});
+    const playing = cell(false);
+    let runs = 0;
+    const offA = reg.register({name: 't.play', label: derive([playing], p => (p ? 'Pause' : 'Play')), run: () => {}});
     await sleep(10); // let the registration's own event settle before the pick listens
     const p = mk([{id: 'c', label: 'Commands', run: () => { runs++; return reg.list().map(s => ({id: s.name, title: s.label})); }}], {
       live: row => ({title: reg.get(row.id)?.label ?? row.title}),
@@ -405,8 +407,7 @@ describe('pick: state ticks vs registry changes (components review bug 5)', () =
     p.track(reg);
     await sleep(10);
     expect(titles(p)).to.deep.equal(['Play']);
-    playing = true;
-    reg.changed();
+    playing.setValue(true);
     await sleep(10);
     expect(titles(p)).to.deep.equal(['Pause']);
     expect(runs).to.equal(1);

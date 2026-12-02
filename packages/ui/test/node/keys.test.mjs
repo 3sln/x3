@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createKeys} from '../../src/spine/keys.js';
 import {DEV} from '#dev';
-import {createContext} from '../../src/spine/context.js';
+import {createContext, fromAttribute} from '../../src/spine/context.js';
+import {cell} from '../../src/cell/index.js';
 import {
   canonOf, identify, keyOf, matches, normalize, format, aria, formatAria, parseCombo,
 } from '../../src/core/keys-identity.js';
@@ -121,13 +122,15 @@ function rig(opts = {}) {
   const timers = [];
   const win = {setTimeout: (fn, ms) => { timers.push({fn, ms}); return timers.length; }, clearTimeout: id => { if (timers[id - 1]) timers[id - 1].dead = true; }};
   const context = createContext({window: {}});
-  const k = createKeys({window: win, context, platform: false, ...opts});
+  const k = createKeys({window: win, platform: false, ...opts});
   const ran = [];
-  const bind = (id, keys, extra = {}) => k.bind({id, keys, run: () => ran.push(id), ...extra});
+  // 'a !b' in these tests is shorthand for the flag cells all(ctx.cell('a'), not(ctx.cell('b')))
+  const W = w => (typeof w === 'string' ? fromAttribute(context, w) : w);
+  const bind = (id, keys, extra = {}) => k.bind({id, keys, run: () => ran.push(id), ...extra, when: W(extra.when)});
   const pend = [];
   k.addEventListener('pending', e => pend.push(e.detail));
   const fire = (key, init = {}) => { const e = ev({key, code: init.code ?? (key.length === 1 ? `Key${key.toUpperCase()}` : key), ...init}); k.handle(e); return e; };
-  return {k, ran, bind, pend, fire, context, timers, win};
+  return {k, ran, bind, pend, fire, context, timers, win, W};
 }
 
 test('dispatch: most specific live binding wins, then priority, then newest', () => {
@@ -151,15 +154,17 @@ test('dispatch: most specific live binding wins, then priority, then newest', ()
   assert.equal(r.ran.at(-1), 'mode', 'a manual flag (2) beats visibility and priority');
 });
 
-test('dispatch: when as function, enabled(), negation', () => {
+test('dispatch: when as an app cell, enabled(), negation', () => {
   const r = rig();
   let on = false;
-  r.bind('a', 'a', {when: () => on});
+  const app = cell(false);
+  r.bind('a', 'a', {when: app});
   r.bind('b', 'b', {enabled: () => on});
   r.bind('c', 'c', {when: '!shown'});
   r.fire('a'); r.fire('b');
   assert.deepEqual(r.ran, []);
   on = true;
+  app.setValue(true);
   r.fire('a'); r.fire('b'); r.fire('c');
   assert.deepEqual(r.ran, ['a', 'b', 'c']);
   r.context.set('shown');
@@ -339,7 +344,7 @@ test('validate: invalid, reserved with reasons, duplicate, context, prefix', () 
   const r = rig();
   r.bind('open', 'Mod+o', {when: 'a'});
   r.bind('go', 'g h');
-  const v = (keys, o) => r.k.validate('new', keys, o);
+  const v = (keys, o) => r.k.validate('new', keys, o && {when: r.W(o.when)});
   assert.deepEqual(v('Mod+W').problems, [{combo: 'Mod+W', reason: 'reserved', note: 'closes the tab', with: []}]);
   assert.equal(v('Mod+W').ok, false);
   assert.equal(v('Hyper+W').problems[0].reason, 'invalid');
@@ -353,6 +358,10 @@ test('validate: invalid, reserved with reasons, duplicate, context, prefix', () 
   assert.equal(v('g', {when: 'x'}).problems[0].reason, 'prefix');
   r.bind('go2', 'z q', {when: 'mode'});
   assert.equal(v('z', {when: '!mode'}).problems.length, 0, 'disjoint contexts cannot clash');
+  const app = cell(true);
+  r.bind('cellular', 'Mod+u', {when: app});
+  assert.equal(r.k.validate('other', 'Mod+u', {when: app}).problems[0].reason, 'duplicate', 'the very same app cell is the same context');
+  assert.equal(r.k.validate('other', 'Mod+u', {when: cell(true)}).problems[0].reason, 'context', 'another app cell is another context');
   r.k.configure({reserved: {'Mod+J': 'opens downloads'}});
   assert.equal(v('Mod+J').problems[0].note, 'opens downloads');
 });
@@ -420,20 +429,32 @@ test('format translates key names in the document language by default; a given t
   } finally { off(); }
 });
 
-test('keys without a context: `when` is ignored (every binding live); development warns', () => {
-  const warn = console.warn, said = [];
-  console.warn = m => said.push(String(m));
-  try {
-    const doc = {addEventListener() {}, removeEventListener() {}};
-    const k = createKeys({platform: false, window: {document: doc, addEventListener() {}, removeEventListener() {}, navigator: {}}});
-    let ran = 0;
-    k.bind({id: 'a', keys: ['Mod+B'], when: 'editor.focused', run: () => ran++});
-    assert.equal(k.context, null);
-    assert.equal(k.list()[0].live, true);
-    assert.deepEqual(k.list()[0].whenLabels, ['editor.focused']);
-    k.handle(ev({key: 'b', code: 'KeyB', ctrlKey: true}));
-    assert.equal(ran, 1);
-    if (DEV) assert.ok(said.some(m => /`when` is ignored/.test(m)));
-    k.dispose();
-  } finally { console.warn = warn; }
+test('when is a cell: the keys driver needs no context; `live` fires when one moves; anything else is refused', async () => {
+  const doc = {addEventListener() {}, removeEventListener() {}};
+  const k = createKeys({platform: false, window: {document: doc, addEventListener() {}, removeEventListener() {}, navigator: {}}});
+  const ready = cell(false);
+  let ran = 0, live = 0;
+  k.addEventListener('live', () => live++);
+  const off = k.bind({id: 'a', keys: ['Mod+B'], when: ready, whenLabel: 'Editor ready', run: () => ran++});
+  assert.equal('context' in k, false);
+  assert.deepEqual([k.list()[0].live, k.list()[0].whenLabels], [false, ['Editor ready']]);
+  k.handle(ev({key: 'b', code: 'KeyB', ctrlKey: true}));
+  assert.equal(ran, 0);
+  ready.setValue(true); ready.setValue(false); ready.setValue(true);
+  await Promise.resolve();
+  assert.equal(live, 1, 'one live per burst');
+  k.handle(ev({key: 'b', code: 'KeyB', ctrlKey: true}));
+  assert.equal(ran, 1);
+  // rebinding the id, unbinding and disposing let go of the cell
+  let subs = 0;
+  const counted = {onDirty: fn => { subs++; const o = ready.onDirty(fn); return () => { subs--; o(); }; }, getValue: ready.getValue, hasValue: ready.hasValue};
+  k.bind({id: 'a', keys: ['Mod+B'], when: counted, run() {}});
+  k.bind({id: 'a', keys: ['Mod+B'], when: counted, run() {}});
+  assert.equal(subs, 1, 'a rebind drops the old binding\'s subscription');
+  off(); // the first binding's unbind: already replaced, harmless
+  k.bind({id: 'z', keys: ['Mod+Z'], when: counted, run() {}})();
+  assert.equal(subs, 1);
+  k.dispose();
+  assert.equal(subs, 0);
+  if (DEV) assert.throws(() => k.bind({id: 'x', keys: ['X'], when: 'editor.focused', run() {}}), /`when` takes a Cell<boolean>/);
 });

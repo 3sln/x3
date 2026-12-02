@@ -22,6 +22,10 @@
       "other": null
     }
   },
+  "x3ui.commands": {
+    "Loading…": null,
+    "Something went wrong": null
+  },
   "x3ui.keymap": {
     "All shortcuts reset": null,
     "Alt": null,

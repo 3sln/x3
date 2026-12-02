@@ -4,6 +4,7 @@ import * as toast from '@3sln/ui/toast';
 import touch from '@3sln/ui/nook/touch';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
+import {cell, derive} from '@3sln/ui/cell';
 
 // An audiobook app on a phone (an iframe, so the nook's overlay and strip stay inside the phone): a book
 // list, a mini player with a real seek bar, and a tab bar whose last cell is the nook dock. The seek bar
@@ -72,34 +73,35 @@ export default driver => {
     doc.body.innerHTML = PAGE;
     const ui = install(doc), {commands} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, toast: toaster});
     const $ = s => doc.querySelector(s);
-    let pos = 1520, playing = false, speed = 1, dark = false, hits = 0;
+    // the player's state is cells: the commands read them, so the strip and the seek bar always agree
+    const pos = cell(1520), playing = cell(false), speed = cell(1), dark = cell(false);
+    let hits = 0;
     const clock = v => `${Math.floor(v / 3600)}:${String(Math.floor(v / 60) % 60).padStart(2, '0')}:${String(Math.floor(v % 60)).padStart(2, '0')}`;
     const seekBar = $('.seek');
     const paint = () => {
-      const p = `${(pos / LEN) * 100}%`;
+      const v = pos.getValue(), p = `${(v / LEN) * 100}%`;
       seekBar.querySelector('i').style.inlineSize = p;
       seekBar.querySelector('b').style.insetInlineStart = p;
-      seekBar.setAttribute('aria-valuenow', String(Math.round(pos)));
-      seekBar.setAttribute('aria-valuetext', clock(pos));
-      $('#time').textContent = `${clock(pos)} / ${clock(LEN)}`;
-      commands.changed();
+      seekBar.setAttribute('aria-valuenow', String(Math.round(v)));
+      seekBar.setAttribute('aria-valuetext', clock(v));
+      $('#time').textContent = `${clock(v)} / ${clock(LEN)}`;
     };
-    const setPos = v => { pos = Math.max(0, Math.min(LEN, v)); paint(); };
+    const setPos = v => pos.setValue(Math.max(0, Math.min(LEN, v)));
 
     // The app's own seek bar: reacts only to gestures that begin on it (ui.gesture).
     const at = e => { const r = seekBar.getBoundingClientRect(); setPos(((e.clientX - r.left) / r.width) * LEN); };
-    const offs = [ui.gesture.drag(seekBar, {axis: 'x', threshold: 4,
+    const offs = [pos.onDirty(paint), ui.gesture.drag(seekBar, {axis: 'x', threshold: 4,
       onMove: e => at(e), onTap: e => at(e), onEnd: () => { seekBar.dataset.touches = String(++hits); }})];
-    seekBar.addEventListener('keydown', e => { const d = {ArrowRight: 15, ArrowLeft: -15}[e.key]; if (d) { e.preventDefault(); setPos(pos + d); } }, {signal});
+    seekBar.addEventListener('keydown', e => { const d = {ArrowRight: 15, ArrowLeft: -15}[e.key]; if (d) { e.preventDefault(); setPos(pos.getValue() + d); } }, {signal});
     offs.push(commands.register([
-      {name: 'player.toggle', label: () => (playing ? 'Pause' : 'Play'), icon: () => (playing ? 'pause' : 'play'), group: 'Now playing', quick: 99,
-        run: () => { playing = !playing; }},
-      {name: 'player.back', label: 'Back 15 seconds', icon: 'replay', group: 'Now playing', quick: 90, run: () => setPos(pos - 15)},
+      {name: 'player.toggle', label: derive([playing], p => (p ? 'Pause' : 'Play')), icon: derive([playing], p => (p ? 'pause' : 'play')), group: 'Now playing', quick: 99,
+        run: () => playing.update(p => !p)},
+      {name: 'player.back', label: 'Back 15 seconds', icon: 'replay', group: 'Now playing', quick: 90, run: () => setPos(pos.getValue() - 15)},
       {name: 'player.seek', kind: 'range', label: 'Seek', icon: 'waveform', group: 'Now playing', quick: 85, min: 0, max: LEN, step: 5,
-        value: () => pos, format: clock, run: v => setPos(v)},
-      {name: 'player.speed', kind: 'choice', label: 'Speed', icon: 'speed', group: 'Now playing', quick: 70, value: () => speed,
-        options: [0.8, 1, 1.25, 1.5, 2].map(v => ({value: v, label: `${v}×`})), run: v => { speed = v; }},
-      {name: 'view.dark', kind: 'toggle', label: 'Dark reading', icon: 'dark', group: 'View', quick: 40, value: () => dark, run: v => { dark = v; }},
+        value: pos, format: clock, run: v => setPos(v)},
+      {name: 'player.speed', kind: 'choice', label: 'Speed', icon: 'speed', group: 'Now playing', quick: 70, value: speed,
+        options: [0.8, 1, 1.25, 1.5, 2].map(v => ({value: v, label: `${v}×`})), run: v => speed.setValue(v)},
+      {name: 'view.dark', kind: 'toggle', label: 'Dark reading', icon: 'dark', group: 'View', quick: 40, value: dark, run: v => dark.setValue(v)},
       {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', run() {}},
       {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', run() {}},
     ]));

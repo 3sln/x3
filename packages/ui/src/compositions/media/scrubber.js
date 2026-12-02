@@ -10,8 +10,10 @@
 // with {value, previous} on each commit. Attributes: command (default player.seek), label.
 // Custom states: :state(dragging), :state(disabled). Parts: track, rail, fill, knob, tip.
 import {setState} from '../../core/popover.js';
-import {mediaText} from './commands.js';
 import {uiOf, driverOf} from '../../internal/driver.js';
+
+/** Media-scope chrome text for the scrubber's own labels. */
+const text = (ui, f) => ui.i18n.text(ui.doc.documentElement, f, 'x3ui.media');
 
 export const SCRUBBER_CSS = `
 :host{display:block}
@@ -114,9 +116,9 @@ export function makeScrubber(win) {
       this.#tip.textContent = fmt(v);
       setState(this.#internals, 'disabled', !s.enabled);
       const set = (k, x) => track.setAttribute(k, x);
-      set('aria-label', this.getAttribute('label') || s.label || mediaText(this.#ui)(t => t('Seek')));
+      set('aria-label', this.getAttribute('label') || s.label || text(this.#ui, t => t('Seek')));
       set('aria-valuemin', lo); set('aria-valuemax', hi); set('aria-valuenow', Math.round(now));
-      set('aria-valuetext', mediaText(this.#ui)(t => t('{current} of {total}', {current: fmt(now), total: fmt(hi)})));
+      set('aria-valuetext', text(this.#ui, t => t('{current} of {total}', {current: fmt(now), total: fmt(hi)})));
       set('aria-disabled', !s.enabled);
     }
   };

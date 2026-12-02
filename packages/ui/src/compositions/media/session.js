@@ -12,16 +12,16 @@
 //             in-app amounts (Android shows only four actions, and a book is one "track"), or
 //             move between chapters (needs transport.next/prev).
 //   skip      [10, 30]
-//   metadata  state => MediaMetadataInit  (default: {title})
+//   metadata  snapshot => MediaMetadataInit  (default: {title}); the snapshot is the transport's cells read now
 //   mediaSession  override navigator.mediaSession (tests, other windows)
-import {loaded} from './transport.js';
+import {loaded, snapshot, FIELDS} from './transport.js';
 
 const owners = new Map(); // MediaSession -> dispose of its current owner
 
 export function mediaSession(ui, tr, {policy = 'skip', skip = [10, 30], metadata = s => ({title: s.title ?? ''}), mediaSession: ms = ui.win.navigator?.mediaSession} = {}) {
   if (!ms) return () => {};
   owners.get(ms)?.();
-  const st = () => tr.state();
+  const st = () => snapshot(tr);
   const by = d => (tr.skipBy ? tr.skipBy(d) : tr.seek(Math.max(0, st().position + d)));
   const pause = () => { if (st().playing) tr.pause(); };
   const chapters = policy === 'chapter';
@@ -50,12 +50,13 @@ export function mediaSession(ui, tr, {policy = 'skip', skip = [10, 30], metadata
     pos = {position: s.position, playing: s.playing, rate, duration: s.duration, at: now};
     try { ms.setPositionState({duration: s.duration, position: Math.min(s.position, s.duration), playbackRate: rate}); } catch { /* out of range */ }
   };
-  tr.addEventListener('change', sync);
+  // the transport's cells; sync is cheap and only re-sends what moved
+  const offs = FIELDS.map(k => tr[k]?.onDirty(sync));
   sync();
   const dispose = () => {
     if (owners.get(ms) !== dispose) return;
     owners.delete(ms);
-    tr.removeEventListener('change', sync);
+    offs.forEach(o => o?.());
     for (const a of Object.keys(handlers)) set(a, null);
     try { ms.metadata = null; ms.playbackState = 'none'; ms.setPositionState?.(); } catch { /* ignore */ }
   };

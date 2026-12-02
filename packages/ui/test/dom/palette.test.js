@@ -3,6 +3,7 @@ import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {createPalette, install as installPalette} from '../../src/compositions/palette/index.js';
 import {spine} from './spine.js';
+import {cell} from '../../src/cell/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
@@ -94,7 +95,7 @@ describe('palette: the commands view', () => {
   it('context chips: a contextual command shows its context as a chip and its group first; it goes away with the context', async () => {
     sp.context.define('t.mode', {label: 'Test mode'});
     reg({name: 't.plain', label: 'Plain', group: 'Aaa', priority: 5, run() {}});
-    reg({name: 't.ctx', label: 'Needs mode', group: 'Zzz', when: 't.mode', run() {}});
+    reg({name: 't.ctx', label: 'Needs mode', group: 'Zzz', when: sp.context.cell('t.mode'), run() {}});
     await open();
     expect(titles()).to.not.include('Needs mode');
     await closed();
@@ -111,7 +112,7 @@ describe('palette: the commands view', () => {
     const table = document.body.appendChild(document.createElement('div'));
     table.tabIndex = 0;
     const un = sp.context.track(table, 'ptable');
-    reg({name: 't.next', label: 'Next row', when: 'ptable.focused', run() {}});
+    reg({name: 't.next', label: 'Next row', when: sp.context.cell('ptable.focused'), run() {}});
     table.focus();
     await sleep(30);
     await open();
@@ -152,8 +153,8 @@ describe('palette: the commands view', () => {
   });
 
   it('review bug 6: a toggle stays open, shows its state, moves nothing and is not recorded', async () => {
-    let on = false;
-    reg({name: 't.sw', label: 'Switch', kind: 'toggle', value: () => on, run: v => { on = v; }});
+    const on = cell(false);
+    reg({name: 't.sw', label: 'Switch', kind: 'toggle', value: on, run: v => on.setValue(v)});
     reg({name: 't.other', label: 'Other', run() {}});
     await open();
     const before = titles();
@@ -172,13 +173,13 @@ describe('palette: the commands view', () => {
   });
 
   it('review bug 5: a ticking command repaints in place, the highlight and rows are kept; a registration re-queries', async () => {
-    let n = 0;
-    reg({name: 't.tick', label: 'Counter', kind: 'range', min: 0, max: 100, value: () => n, run() {}});
+    const n = cell(0);
+    reg({name: 't.tick', label: 'Counter', kind: 'range', min: 0, max: 100, value: n, run() {}});
     reg({name: 't.k', label: 'Keep', run() {}});
     await open();
     key('ArrowDown'); key('ArrowDown');
     const was = selTitle(), els = rows();
-    for (let i = 1; i <= 5; i++) { n = i; cmds.changed(); await sleep(15); }
+    for (let i = 1; i <= 5; i++) { n.setValue(i); await sleep(15); }
     expect(row('Counter').querySelector('.end').textContent).to.contain('5');
     expect(selTitle()).to.equal(was);
     expect(rows().every((r, i) => r === els[i])).to.equal(true);
@@ -188,10 +189,10 @@ describe('palette: the commands view', () => {
   });
 
   it('a choice asks in the same field and runs with the picked value; a range takes a typed number', async () => {
-    let theme = 'dark', vol = 40;
+    const theme = cell('dark'), vol = cell(40);
     const seen = [];
-    reg({name: 't.theme', label: 'Theme', kind: 'choice', options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], value: () => theme, run: v => { theme = v; seen.push(v); }});
-    reg({name: 't.vol', label: 'Volume', kind: 'range', min: 0, max: 100, step: 5, value: () => vol, run: v => { vol = v; seen.push(v); }});
+    reg({name: 't.theme', label: 'Theme', kind: 'choice', options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], value: theme, run: v => { theme.setValue(v); seen.push(v); }});
+    reg({name: 't.vol', label: 'Volume', kind: 'range', min: 0, max: 100, step: 5, value: vol, run: v => { vol.setValue(v); seen.push(v); }});
     await open();
     expect(row('Theme').querySelector('.end').textContent).to.contain('Dark');
     type('theme');

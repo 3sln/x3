@@ -27,21 +27,23 @@ The full audiobook player, `<x3ui-audiobook>`, is built on these.
 
 ## Transport
 
-Anything that can play implements this:
+Anything that can play implements this. Its state is [cells](./?c=%2Fcell.md), so the player commands, the scrubber and the OS media session follow it without being told:
 
 ```js
-transport.state()      // {playing, position, duration, rate, title?, chapters?, chapter?, buffering?, sleep?}
+transport.playing, transport.position, transport.duration, transport.rate, transport.title  // cells
+transport.sleep        // a cell, with setSleep: 'off' | '15' | '30' | 'chapter'
 transport.play()       // idempotent
 transport.pause()      // idempotent; there is no toggle
 transport.seek(seconds)
 transport.setRate(rate)
-transport.addEventListener('change', fn)   // an EventTarget; fire 'change' whenever state() would differ
-// optional: skipBy(delta), next(), prev(), setSleep('off' | '15' | '30' | 'chapter')
+// optional: skipBy(delta), next(), prev(), setSleep(value)
 ```
 
-A transport is **loaded** once it has a `title` or a known `duration`. Until then every verb is disabled with the reason "Nothing is loaded". Your own `when` clause is checked separately, so its reasons show too.
+`snapshot(transport)` reads them all into a plain object, `{playing, position, …}`.
 
-For a media element, use `fromMediaElement(audioOrVideo, {title})` (the title defaults to the element's `title` attribute). Add anything the element can't know with `Object.assign(fromMediaElement(el), {next, prev})`. Call `transport.dispose()` to detach its listeners.
+A transport is **loaded** once it has a `title` or a known `duration`. Until then every verb is disabled with the reason "Nothing is loaded". Your own `when` cell is checked separately, so its reasons show too.
+
+For a media element, use `fromMediaElement(audioOrVideo, {title})`: its cells follow the element's media events. `title` is a cell or a string (default: the element's `title` attribute). Add anything the element can't know with `Object.assign(fromMediaElement(el), {next, prev})`. Call `transport.dispose()` to detach its listeners.
 
 ## `mediaCommands(ui, transport, {commands, ...options}) -> dispose`
 
@@ -60,7 +62,7 @@ Registers the player verbs with the commands driver passed as `commands`, so but
 | Option | Default | Meaning |
 |---|---|---|
 | `prefix` | `player` | Command name prefix |
-| `when` | none | Context tags or a function (e.g. `'player.visible'`) every verb needs, in addition to a loaded transport |
+| `when` | none | A `Cell<boolean>` every verb needs, in addition to a loaded transport (e.g. `ctx.cell('player.visible')`) |
 | `skip` | `[10, 30]` | Back and forward amounts, in seconds |
 | `rates` | `[0.8, 1, 1.25, 1.5, 2]` | Options for `player.rate` |
 | `quick` | none | Nook quick priorities by verb, e.g. `{toggle: 99, seek: 85}` |
@@ -75,7 +77,7 @@ Connects the transport to the OS media controls (lock screen, headset buttons, n
 - A Bluetooth "pause" while already paused never starts playback. `stop` pauses.
 - `seekto`, `seekbackward` and `seekforward` go straight to the transport.
 - `policy: 'skip'` (default) makes the previous and next track buttons skip back and forward by `skip` (default `[10, 30]` seconds). This suits audiobooks, where a book is one track and Android shows only four buttons. `policy: 'chapter'` moves between chapters, and leaves those buttons out if the transport has no `next` or `prev`.
-- `metadata: state => ({title, artist, album, artwork})` (default: the title) is sent with playback state on every change. Position is sent when it jumps or when the rate, duration or play state changes, and never while the duration is unknown.
+- `metadata: snapshot => ({title, artist, album, artwork})` (default: the title) is sent with playback state on every change. Position is sent when it jumps or when the rate, duration or play state changes, and never while the duration is unknown.
 - Disposing clears every handler, the metadata, the position and the playback state.
 
 ## `<x3ui-media-scrubber>`

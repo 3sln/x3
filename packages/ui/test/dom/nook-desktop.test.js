@@ -8,6 +8,7 @@ import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {spine} from './spine.js';
+import {cell} from '../../src/cell/index.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
@@ -140,15 +141,15 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
     });
 
     it('Alt+digit on a 3+ option choice opens the menu and asks there; on a range too', async () => {
-      let speed = 1, vol = 5;
+      const speed = cell(1), vol = cell(5);
       const r = await rig({mac, cmds: [
-        item('p.speed', 90, {kind: 'choice', label: 'Speed', options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), value: () => speed, run: v => { speed = v; }}),
-        item('p.vol', 80, {kind: 'range', label: 'Volume', min: 0, max: 10, step: 1, value: () => vol, run: v => { vol = v; }}),
+        item('p.speed', 90, {kind: 'choice', label: 'Speed', options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), value: speed, run: v => speed.setValue(v)}),
+        item('p.vol', 80, {kind: 'range', label: 'Volume', min: 0, max: 10, step: 1, value: vol, run: v => vol.setValue(v)}),
       ]});
       const one = digit(1);
       r.alt(one.code, one.pc, one.mac);
       expect(await until(() => r.menu()?.open && r.menu().querySelector('.pk').innerHTML.length && r.menu().querySelector('.pk > div')?.shadowRoot.textContent.includes('1.5x'))).to.equal(true);
-      expect(speed).to.equal(1, 'nothing guessed');
+      expect(speed.getValue()).to.equal(1, 'nothing guessed');
       r.f.close();
       await until(() => !r.menu().open);
       const two = digit(2);
@@ -159,7 +160,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
 
   describe(`nook desktop on ${name}: holding Alt`, () => {
     it('shows the quick items badged 1..N left to right, dimmed in place, plus the other Alt chords; release hides and prevents that keyup', async () => {
-      const r = await rig({mac, cmds: [...three(), item('a.dim', 60, {disabled: () => 'not now'}), {name: 'app.rec', label: 'Record', keys: ['Alt+R'], run() {}}]});
+      const r = await rig({mac, cmds: [...three(), item('a.dim', 60, {disabled: 'not now'}), {name: 'app.rec', label: 'Record', keys: ['Alt+R'], run() {}}]});
       r.altDown();
       expect(await until(r.shown)).to.equal(true);
       const qs = [...r.card().querySelectorAll('.q')];
@@ -414,19 +415,17 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
     });
 
     it('D10: slot N keeps its meaning while an item\'s `when` flips (dimmed in place, says why)', async () => {
-      let selected = false;
-      const r = await rig({mac, cmds: [item('app.new', 90), item('card.edit', 80, {when: () => selected, unavailable: 'select a card'}), item('app.study', 70)]});
+      const selected = cell(false);
+      const r = await rig({mac, cmds: [item('app.new', 90), item('card.edit', 80, {when: selected, whenLabel: 'A card is selected', unavailable: 'select a card'}), item('app.study', 70)]});
       const three_ = digit(3), two = digit(2);
       r.alt(three_.code, three_.pc, three_.mac);
       expect(await until(() => runs.length === 1)).to.equal(true);
-      selected = true;
-      r.sp.commands.changed();
+      selected.setValue(true);
       await sleep(10);
       r.alt(three_.code, three_.pc, three_.mac);
       expect(await until(() => runs.length === 2)).to.equal(true);
       expect(runs.map(x => x[0])).to.deep.equal(['app.study', 'app.study']);
-      selected = false;
-      r.sp.commands.changed();
+      selected.setValue(false);
       await sleep(10);
       r.alt(two.code, two.pc, two.mac);
       await sleep(60);

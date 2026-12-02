@@ -1,5 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
+import {cell, derive} from '@3sln/ui/cell';
 import {spine} from './spine.js';
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
@@ -47,8 +48,8 @@ export default driver => {
     const say = narrate();
     const $ = s => app.querySelector(s), frame = $('x3ui-nook-frame'), reader = $('dialog');
     const books = ['The Long Road', 'Quiet Rivers', 'Paper Moons'];
-    let last = books[0], dark = false, size = 'M';
-    const read = title => { last = title; $('h2').textContent = title; reader.showModal(); };
+    const last = cell(books[0]), dark = cell(false), size = cell('M');
+    const read = title => { last.setValue(title); $('h2').textContent = title; reader.showModal(); };
     $('ul').append(...books.map(title => {
       const li = document.createElement('li');
       li.innerHTML = '<span></span><button class="x3-quiet">Read</button>';
@@ -57,17 +58,17 @@ export default driver => {
       return li;
     }));
     const offs = [commands.register([
-      {name: 'shelf.continue', label: () => `Continue “${last}”`, icon: 'book', group: 'Reading', quick: 90, run: () => read(last)},
-      {name: 'shelf.dark', kind: 'toggle', label: 'Dark shelf', icon: 'dark', group: 'Reading', quick: 50, value: () => dark,
-        run: v => { dark = v; $('.rd').classList.toggle('dark', v); }},
-      {name: 'shelf.sync', label: 'Sync library', icon: 'refresh', group: 'Reading', quick: 40, disabled: () => 'You are offline', run() {}},
-      {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', quick: 20, current: () => true, run() {}},
+      {name: 'shelf.continue', label: derive([last], t => `Continue “${t}”`), icon: 'book', group: 'Reading', quick: 90, run: () => read(last.getValue())},
+      {name: 'shelf.dark', kind: 'toggle', label: 'Dark shelf', icon: 'dark', group: 'Reading', quick: 50, value: dark,
+        run: v => { dark.setValue(v); $('.rd').classList.toggle('dark', v); }},
+      {name: 'shelf.sync', label: 'Sync library', icon: 'refresh', group: 'Reading', quick: 40, disabled: 'You are offline', run() {}},
+      {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', quick: 20, current: true, run() {}},
       {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', quick: 10, run: () => $('input').focus()},
     ]), commands.bindAll(app)];
     offs.push(n.scope('reader', [
       {name: 'reader.size', kind: 'choice', label: 'Text size', icon: 'heading', quick: 2,
-        options: [{value: 'M', label: 'Medium'}, {value: 'L', label: 'Large'}], value: () => size,
-        run: v => { size = v; reader.style.fontSize = v === 'L' ? '1.25rem' : ''; }},
+        options: [{value: 'M', label: 'Medium'}, {value: 'L', label: 'Large'}], value: size,
+        run: v => { size.setValue(v); reader.style.fontSize = v === 'L' ? '1.25rem' : ''; }},
       {name: 'reader.close', label: 'Close the reader', icon: 'close', quick: 1, run: () => reader.close()},
     ], {layer: reader}));
     const state = () => (frame.mode !== 'off' && frame.scoped ? 'scoped' : frame.mode);

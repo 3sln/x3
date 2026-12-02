@@ -10,6 +10,7 @@ import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import attach, {classify, perpLift, slotAt, TH, LOCK} from '../../src/compositions/nook/mobile.js';
 import {spine} from './spine.js';
+import {cell} from '../../src/cell/index.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -28,6 +29,9 @@ installNook(ui, {commands: sp.commands, toast: toaster});
 const made = [], offs = [];
 const ran = [];
 let seek = 600, speed = 1, sub = 'off', bold = false;
+// the commands read cells; the plain variables above are what the assertions read
+const cells = {seek: cell(600), speed: cell(1), sub: cell('off')};
+const put = (k, v) => { ({seek: () => { seek = v; }, speed: () => { speed = v; }, sub: () => { sub = v; }})[k](); cells[k].setValue(v); };
 
 function mount({hand = 'right', quick = true} = {}) {
   const f = document.createElement('x3ui-nook-frame');
@@ -39,13 +43,13 @@ function mount({hand = 'right', quick = true} = {}) {
   made.push(f);
   if (quick) {
     offs.push(sp.commands.register([
-      {name: 't.seek', kind: 'range', label: 'Seek', icon: 'forward', quick: 99, min: 0, max: 3600, step: 1, value: () => seek, format: v => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`, run: v => { seek = v; ran.push(['seek', v]); }},
+      {name: 't.seek', kind: 'range', label: 'Seek', icon: 'forward', quick: 99, min: 0, max: 3600, step: 1, value: cells.seek, format: v => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`, run: v => { put('seek', v); ran.push(['seek', v]); }},
       {name: 't.back', label: 'Back 10 s', icon: 'back', quick: 90, run: () => ran.push(['back'])},
       {name: 't.play', label: 'Play', icon: 'play', quick: 80, run: () => ran.push(['play'])},
-      {name: 't.speed', kind: 'choice', label: 'Speed', icon: 'speed', quick: 70, value: () => speed,
-        options: [{value: 0.75, label: '0.75×'}, {value: 1, label: '1×'}, {value: 1.5, label: '1.5×'}, {value: 2, label: '2×'}], run: v => { speed = v; ran.push(['speed', v]); }},
-      {name: 't.sub', kind: 'choice', label: 'Subtitles', icon: 'text', quick: 60, value: () => sub,
-        options: [{value: 'off', label: 'Off'}, {value: 'on', label: 'On'}], run: v => { sub = v; ran.push(['sub', v]); }},
+      {name: 't.speed', kind: 'choice', label: 'Speed', icon: 'speed', quick: 70, value: cells.speed,
+        options: [{value: 0.75, label: '0.75×'}, {value: 1, label: '1×'}, {value: 1.5, label: '1.5×'}, {value: 2, label: '2×'}], run: v => { put('speed', v); ran.push(['speed', v]); }},
+      {name: 't.sub', kind: 'choice', label: 'Subtitles', icon: 'text', quick: 60, value: cells.sub,
+        options: [{value: 'off', label: 'Off'}, {value: 'on', label: 'On'}], run: v => { put('sub', v); ran.push(['sub', v]); }},
     ]));
   }
   return f;
@@ -86,7 +90,7 @@ afterEach(async () => {
   for (const el of made.splice(0)) el.remove();
   for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
   toaster.clear();
-  ran.length = 0; seek = 600; speed = 1; sub = 'off'; bold = false;
+  ran.length = 0; put('seek', 600); put('speed', 1); put('sub', 'off'); bold = false;
   await sleep(30);
   expect(ui.gesture.active, 'no claim left behind').to.have.length(0);
 });
@@ -271,7 +275,7 @@ describe('nook mobile: the quick strip', () => {
 
   it('a disabled slot stays in place, dimmed, and says why when picked', async () => {
     const f = mount();
-    offs.push(sp.commands.register({name: 't.dl', label: 'Download', icon: 'download', quick: 100, disabled: () => 'offline', run: () => ran.push(['dl'])}));
+    offs.push(sp.commands.register({name: 't.dl', label: 'Download', icon: 'download', quick: 100, disabled: 'offline', run: () => ran.push(['dl'])}));
     await ready(f);
     const c = await swipe(f, left(3), {release: false});
     expect(slots(f)[0].hasAttribute('data-off')).to.equal(true);

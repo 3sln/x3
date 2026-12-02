@@ -41,8 +41,8 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 
 - Sections are command groups. Within a group: higher `priority` first, then registration order. Groups with a command made available by the current context come first.
 - Each row shows the command's label, `description`, `icon`, and its first shortcut formatted for the platform (`⇧⌘P` on a Mac). The shortcut shown always reflects remaps.
-- A command with a `when` shows the contexts that make it available ("Select next row · Table is focused"). Negated terms are not shown.
-- Unavailable commands are hidden: disabled ones, ones whose `when` is false, and ones belonging outside the open dialog. Set `show-unavailable` (or `showUnavailable: true`) to list them dimmed with the reason, for a help view. `listed: false` commands never appear.
+- A command with a `when` shows the contexts that make it available ("Select next row · Table is focused"). Negated flags are not shown.
+- Unavailable commands are hidden: disabled ones, ones whose `when` does not hold, ones whose cells are still loading or failing, and ones belonging outside the open dialog. Set `show-unavailable` (or `showUnavailable: true`) to list them dimmed with the reason, for a help view. `listed: false` commands never appear.
 - A toggle shows its switch, a choice its current option, a range its formatted value. When state changes (a player's position, say) those cells update in place; rows and the highlight do not move.
 - Filtering matches label, group, description and aliases, ignoring case and accents. Every word must match somewhere; label matches rank first and are highlighted. A leading `>` is ignored, so the same text works in a [search](./?c=%2Fsearch.md) that includes commands.
 
