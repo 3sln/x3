@@ -5,6 +5,8 @@
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
+import '../../src/compositions/toast/index.js';
+import '../../src/compositions/toolbar/index.js';
 
 import commands from '../../../../deck/demos/commands.js';
 import context from '../../../../deck/demos/context.js';
@@ -15,16 +17,22 @@ import icons from '../../../../deck/demos/icons.js';
 import installDemo from '../../../../deck/demos/install.js';
 import keys from '../../../../deck/demos/keys.js';
 import keymapDemo from '../../../../deck/demos/keymap.js';
+import media from '../../../../deck/demos/media.js';
 import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
 import placeBasic from '../../../../deck/demos/place-basic.js';
+import palette from '../../../../deck/demos/palette.js';
+import pick from '../../../../deck/demos/pick.js';
+import search from '../../../../deck/demos/search.js';
 import popover from '../../../../deck/demos/popover.js';
 import themePlayground from '../../../../deck/demos/theme-playground.js';
 import tokens from '../../../../deck/demos/tokens.js';
+import toast from '../../../../deck/demos/toast.js';
+import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
-const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, menu, motion, 'place-basic': placeBasic,
-  popover, 'theme-playground': themePlayground, tokens, tooltip};
+const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, media, menu, motion, 'place-basic': placeBasic,
+  palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -200,6 +208,51 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
+    it('pick: opens as a centred modal surface, rows lay out in the writing direction, the sheet docks bottom', async () => {
+      m = await mount(pick, mode);
+      m.$('#open').click();
+      const find = () => [...document.querySelectorAll('body > div[data-x3-surface]')].find(h => h.shadowRoot.querySelector('dialog[open]'));
+      expect(await until(find), 'opens').to.be.ok;
+      const dlg = find().shadowRoot.querySelector('dialog');
+      await settle(dlg);
+      const r = dlg.getBoundingClientRect();
+      if (innerWidth >= 640) expect(r.left + r.width / 2, 'centred').to.be.closeTo(innerWidth / 2, 3);
+      expect(inViewport(r)).to.equal(true);
+      expect(dlg.matches(':modal')).to.equal(true);
+      const row = dlg.querySelector('.row'), icon = row.querySelector('x3ui-icon'), end = row.querySelector('.end').getBoundingClientRect();
+      if (mode.rtl) expect(icon.getBoundingClientRect().left, 'icon at the start (right)').to.be.above(end.left);
+      else expect(icon.getBoundingClientRect().left).to.be.below(end.left);
+      dlg.close();
+      await frames(2);
+      m.$('#sheet').click();
+      expect(await until(() => find())).to.be.ok;
+      const sheet = find().shadowRoot.querySelector('dialog');
+      await settle(sheet);
+      expect(sheet.dataset.presentation).to.equal('sheet');
+      expect(sheet.getBoundingClientRect().bottom).to.be.closeTo(innerHeight, 2);
+      sheet.close();
+      await frames(2);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('palette: opens as a centred modal surface with the demo commands, a toggle stays open', async () => {
+      m = await mount(palette, mode);
+      m.$('#open').click();
+      const find = () => [...document.querySelectorAll('body > div[data-x3-surface]')].find(h => h.shadowRoot.querySelector('dialog[open]'));
+      expect(await until(find), 'opens').to.be.ok;
+      const dlg = find().shadowRoot.querySelector('dialog');
+      await settle(dlg);
+      expect(inViewport(dlg.getBoundingClientRect())).to.equal(true);
+      expect(await until(() => dlg.querySelectorAll('.row').length >= 4)).to.equal(true);
+      const dark = [...dlg.querySelectorAll('.row')].find(r => r.textContent.includes('Dark mode'));
+      dark.click();
+      expect(await until(() => dark.getAttribute('aria-checked') === 'true')).to.equal(true);
+      expect(dlg.open).to.equal(true);
+      dlg.close();
+      await frames(2);
+      expect(errors).to.deep.equal([]);
+    });
+
     it('dialog: opens centred, the sheet docks bottom, confirm resolves', async () => {
       m = await mount(dialog, mode);
       const d = m.$('#d');
@@ -229,6 +282,54 @@ for (const mode of MODES) {
       if (mode.rtl) expect(yr.left).to.be.below(nr.left); else expect(yr.left).to.be.above(nr.left);
       yes.click();
       expect(await until(() => /confirm: true/.test(m.$('#out').textContent))).to.equal(true);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('toast: a toast appears bottom-centre inside the viewport and Undo runs; with a provider it sits beside it', async () => {
+      m = await mount(toast, mode);
+      m.$('#undo').click();
+      const region = () => ui.toast?.region;
+      expect(await until(() => region()?.shadowRoot.querySelector('.t')), 'the toast renders').to.be.ok;
+      await frames(4);
+      const t = region().shadowRoot.querySelector('.t');
+      expect(inViewport(t.getBoundingClientRect())).to.equal(true);
+      expect(region().dataset.anchoredBy).to.equal('viewport');
+      const cx = region().getBoundingClientRect();
+      expect(Math.abs(cx.left + cx.width / 2 - innerWidth / 2)).to.be.below(2);
+      t.querySelector('button').click();
+      expect(m.$('#out').textContent).to.match(/^restored item/);
+      m.$('#provider').click();
+      m.$('#undo').click();
+      expect(await until(() => region().dataset.anchoredBy === 'demo' && region().shadowRoot.querySelector('.t:not(.out)'))).to.be.ok;
+      await frames(4);
+      const spot = m.$('#spot').getBoundingClientRect(), rr = region().getBoundingClientRect();
+      expect(rr.bottom <= spot.top + 1 || rr.top >= spot.bottom - 1, 'beside the anchor, flipped below when there is no room above').to.equal(true);
+      if (mode.rtl) expect(rr.right, 'top-start is the right edge in rtl').to.be.closeTo(spot.right, 10); // 8px viewport margin
+      else expect(rr.left).to.be.closeTo(spot.left, 10);
+      ui.toast.clear();
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('toolbar: narrow folds the low priorities into the menu; the menu opens inside the viewport; arrows follow the direction', async () => {
+      m = await mount(toolbar, mode);
+      const bar = m.$('x3ui-toolbar'), w = m.$('#w');
+      w.value = '20'; w.dispatchEvent(new Event('input'));
+      expect(await until(() => bar.folded.length > 0), 'something folds').to.equal(true);
+      const more = bar.shadowRoot.querySelector('.more');
+      expect(more.hidden).to.equal(false);
+      more.click();
+      const menu = bar.shadowRoot.querySelector('x3ui-menu');
+      expect(await until(() => menu.open), 'the menu opens').to.equal(true);
+      await frames(3);
+      expect(inViewport(menu.getBoundingClientRect())).to.equal(true);
+      menu.hide();
+      await frames(2);
+      const first = bar.querySelector('button:not([hidden])');
+      first.focus();
+      await sendKeys({press: mode.rtl ? 'ArrowLeft' : 'ArrowRight'});
+      const order = [...bar.querySelectorAll('button:not([hidden])')];
+      expect(m.root.activeElement ?? document.activeElement, 'next control in reading direction').to.equal(order[1]);
+      if (order.length > 1) expect(order[1].getBoundingClientRect().left > first.getBoundingClientRect().left).to.equal(!mode.rtl);
       expect(errors).to.deep.equal([]);
     });
 

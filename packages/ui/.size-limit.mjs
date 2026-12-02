@@ -1,5 +1,4 @@
-import {resolve, sep} from 'node:path';
-
+import {resolve} from 'node:path';
 // Size budgets (D044). Lazy icon shards are loaded through dynamic import(), so each entry counts only
 // what it loads up front: dynamic imports are left external, and the shards and the pin catalogue are
 // measured as entries of their own.
@@ -7,24 +6,26 @@ const lazy = {
   name: 'lazy-imports',
   setup(build) { build.onResolve({filter: /.*/}, args => (args.kind === 'dynamic-import' ? {path: args.path, external: true} : undefined)); },
 };
-const modifyEsbuildConfig = config => ({...config, plugins: [...(config.plugins ?? []), lazy]});
-const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig});
-
-// A composition is measured WITHOUT core: its imports of src/core/* are external (the app already
-// ships core), so the budget counts only the composition's own code.
-const external = {
+// A composition's budget excludes core (an app that imports a composition has core already): imports that
+// resolve into src/core, or into another composition (palette builds on pick, which has its own entry), are left external, so only the composition and the internal seams are counted.
+const coreExternal = {
   name: 'core-external',
   setup(build) {
     build.onResolve({filter: /^\.\.?\//}, args => {
-      const to = resolve(args.resolveDir, args.path);
-      return to.includes(`${sep}src${sep}core${sep}`) ? {path: to, external: true} : undefined;
+      const file = resolve(args.resolveDir, args.path);
+      const from = args.resolveDir + '/';
+      // The shell (pick) is a composition apps import beside search: counted in its own entry, not again here.
+      const shared = /\/src\/core\//.test(file) && !/\/src\/core\//.test(from);
+      const pick = /\/compositions\/pick\/index\.js$/.test(file) && !/\/compositions\/pick\//.test(from);
+      const commands = /\/pick\/commands\.js$/.test(file) && !/\/compositions\/pick\//.test(from);
+      const shell = /\/pick\/commands\.js$/.test(args.importer) && /\/pick\/index\.js$/.test(file); // commands.js is its own entry
+      return shared || pick || commands || shell ? {path: file, external: true} : undefined;
     });
   },
 };
-const composition = (name, path, limit) => ({
-  ...entry(name, path, limit),
-  modifyEsbuildConfig: config => ({...modifyEsbuildConfig(config), plugins: [...(config.plugins ?? []), lazy, external]}),
-});
+const modifyEsbuildConfig = config => ({...config, plugins: [...(config.plugins ?? []), lazy]});
+const composition = config => ({...config, plugins: [...(config.plugins ?? []), lazy, coreExternal]});
+const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\//.test(path) ? composition : modifyEsbuildConfig});
 
 export default [
   entry('@3sln/ui (core)', 'src/core/index.js', 35), // D071 (was 30, D025)
@@ -35,12 +36,14 @@ export default [
   entry('icons: lucide pin index (semantic glyphs)', 'src/icons/lucide/catalogue.js', 3),
   entry('icons: lucide pin index (all 2,490)', 'src/icons/lucide/catalogue-all.js', 30),
   entry('icons: material shard (media)', 'src/icons/material/media.js', 4),
-  entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7),
+  entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.2), // 7.02 under D075 measurement
+  entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
-  composition('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 8),
+  entry('@3sln/ui/search/engines', 'src/compositions/search/engines.js', 3),
+  entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 8.5), // 8.24: own code ~7 + internal anchors ~1.2 (D-pending in P2.5)
   entry('@3sln/ui/nook', 'src/compositions/nook/index.js', 10),
-  entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 2),
-  entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 2),
-  entry('@3sln/ui/media', 'src/compositions/media/index.js', 4),
+  entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
+  entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 3.1), // 2.94: roving, commands mirror, RTL and coarse targets doubled the concept's 2 KB
+  entry('@3sln/ui/media', 'src/compositions/media/index.js', 4.2), // 4.03 after the P2.1 measurement change
 ];

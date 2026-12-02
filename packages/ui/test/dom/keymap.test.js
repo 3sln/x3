@@ -6,6 +6,7 @@ import {createContext} from '../../src/core/context.js';
 import {createKeymap} from '../../src/compositions/keymap/index.js';
 import {makeKeyHints} from '../../src/compositions/keymap/hints.js';
 import {makeEditor} from '../../src/compositions/keymap/editor.js';
+import {anchors} from '../../src/internal/anchors.js';
 import {storageKey, parseOverrides} from '../../src/compositions/keymap/store.js';
 
 const base = install(document);
@@ -407,11 +408,11 @@ describe('<x3ui-key-hints>', () => {
   it('asks the anchors seam for the purpose "hints" (and passes the shape)', () => {
     const r = rig();
     r.bind('a', 'Alt+A');
-    const asked = [];
-    r.km.configure({anchors: {resolve: (purpose, o) => { asked.push([purpose, o.shape]); return {rect: {x: 200, y: 150, width: 0, height: 0}, placement: 'bottom-start'}; }}});
+    const off = anchors(r.ui).provide('hints', {id: 'test', rect: () => ({x: 200, y: 150, width: 0, height: 0}), placement: 'bottom-start', priority: 5});
+    later(off);
     const el = r.hints();
     down('Alt', ALT); r.timers.tick(450);
-    expect(asked[0]).to.deep.equal(['hints', 'column']);
+    expect(el.dataset.anchoredBy).to.equal('test');
     const b = el.getBoundingClientRect();
     expect(Math.round(b.left)).to.be.within(190, 210);
     expect(b.top).to.be.within(150, 180);

@@ -2,12 +2,16 @@
   "x3ui": {
     "Cancel": null,
     "Close": null,
+    "Commands": null,
     "Dismiss": null,
     "Menu": null,
     "More": null,
+    "More actions": null,
     "No results": null,
+    "Notifications": null,
     "OK": null,
     "Search": null,
+    "Top hit": null,
     "Undo": null,
     "{#} items": {
       "one": null,
@@ -63,8 +67,60 @@
     "{keys} is now {label}": null,
     "{n} more": null
   },
+  "x3ui.media": {
+    "Back {#} seconds": {
+      "one": null,
+      "other": null
+    },
+    "End of chapter": null,
+    "Forward {#} seconds": {
+      "one": null,
+      "other": null
+    },
+    "Next chapter": null,
+    "Now playing": null,
+    "Off": null,
+    "Pause": null,
+    "Play": null,
+    "Previous chapter": null,
+    "Seek": null,
+    "Sleep timer": null,
+    "Speed": null,
+    "{#} minutes": {
+      "one": null,
+      "other": null
+    },
+    "{current} of {total}": null
+  },
   "x3ui.nook": {
     "Back": null,
     "Menu": null
+  },
+  "x3ui.palette": {
+    "Command palette": null,
+    "Commands": null,
+    "No commands": null,
+    "Run a command…": null
+  },
+  "x3ui.pick": {
+    "No results": null,
+    "No results for “{q}”": null,
+    "Recent": null,
+    "Results": null,
+    "Searching…": null,
+    "Set to {v}": null,
+    "Show {#} more": {
+      "one": null,
+      "other": null
+    },
+    "Type to search": null,
+    "current": null,
+    "still searching…": null,
+    "timed out": null,
+    "unavailable": null,
+    "{#} results": {
+      "one": null,
+      "other": null
+    }
   }
 }

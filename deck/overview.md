@@ -52,7 +52,13 @@ Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run de
 | [Popover](./?c=%2Fpopover.md) | `<x3ui-popover>`: anchored top-layer surface, bottom sheet, closes when its anchor leaves its clip |
 | [Menu and context menu](./?c=%2Fmenu.md) | `<x3ui-menu>`, submenus, `ui.contextMenu` (right-click, long-press, keyboard) |
 | [Dialog and confirm](./?c=%2Fdialog.md) | `ui.dialog`, `<x3ui-dialog>`, sheet presentation, `ui.confirm` |
+| [Quick pick](./?c=%2Fpick.md) | `@3sln/ui/pick`: the shell under palette and search: sources with one final each, rows that never move, steps, recents |
+| [Command palette](./?c=%2Fpalette.md) | `@3sln/ui/palette`: commands grouped by section on the quick pick, context chips, unavailable hidden, toggles stay open, Mod+K |
+| [Search](./?c=%2Fsearch.md) | `@3sln/ui/search`: a registry of result sources, pluggable engines (lexical, semantic, hybrid), `<x3ui-search>` |
 | [Tooltips](./?c=%2Ftooltip.md) | Tooltips derived from `aria-label` and `aria-keyshortcuts` |
+| [Media](./?c=%2Fmedia.md) | `@3sln/ui/media`: Transport, `mediaCommands`, `mediaSession`, `<x3ui-media-scrubber>` |
+| [Toolbar](./?c=%2Ftoolbar.md) | `@3sln/ui/toolbar`: `<x3ui-toolbar>` folds low-priority buttons into a menu, one tab stop, entries share their command |
+| [Toasts](./?c=%2Ftoast.md) | `@3sln/ui/toast`: `ui.toast` with Undo, a polite live region that works inside modals, placed through anchors |
 | [Internationalisation](./?c=%2Fi18n.md) | `ui.i18n`: the translation chain, scopes, locale |
 | [Accessibility and contrast](./?c=%2Faccessibility.md) | Contrast floors, focus, keyboard |
 | [Contributing](./?c=%2Fcontributing.md) | Adding a component |

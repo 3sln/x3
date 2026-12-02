@@ -1,0 +1,195 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createCommands} from '../../src/core/commands.js';
+import {createContext} from '../../src/core/context.js';
+import {createI18n} from '../../src/core/i18n.js';
+import {mediaCommands} from '../../src/compositions/media/commands.js';
+import {mediaSession} from '../../src/compositions/media/session.js';
+
+const tick = () => new Promise(r => setTimeout(r, 0));
+const html = {getAttribute: n => (n === 'lang' ? 'en' : null), parentNode: null};
+
+/** A scripted Transport: records calls, plays nothing. */
+function fakeTransport({duration = 600, chapters = [], title = 'Book', sleep = true} = {}) {
+  const t = new EventTarget(), st = {playing: false, position: 0, duration, rate: 1, title, sleep: 'off'};
+  const calls = [];
+  const emit = () => t.dispatchEvent(new Event('change'));
+  Object.assign(t, {
+    calls, st,
+    state: () => ({...st}),
+    play() { calls.push('play'); st.playing = true; emit(); },
+    pause() { calls.push('pause'); st.playing = false; emit(); },
+    seek(s) { calls.push(['seek', s]); st.position = Math.max(0, Math.min(st.duration, s)); emit(); },
+    setRate(r) { calls.push(['rate', r]); st.rate = r; emit(); },
+    next() { calls.push('next'); },
+    prev() { calls.push('prev'); },
+  });
+  if (sleep) t.setSleep = v => { calls.push(['sleep', v]); st.sleep = v; emit(); };
+  return t;
+}
+
+function makeUi() {
+  const context = createContext({window: {}});
+  const bound = new Map();
+  const keys = Object.assign(new EventTarget(), {
+    isMac: false, bind(def) { bound.set(def.id, def); return () => bound.delete(def.id); }, keysOf: id => bound.get(id)?.keys ?? [], format: k => k,
+  });
+  const i18n = createI18n({});
+  const doc = {documentElement: html};
+  html.ownerDocument = doc;
+  const commands = createCommands({context, keys, i18n, doc});
+  return {ui: {context, i18n, commands, doc, win: {}}, bound, keys};
+}
+
+function fakeSession() {
+  const handlers = {}, calls = [];
+  return {
+    handlers, calls, metadata: null, playbackState: 'none',
+    setActionHandler(a, f) { handlers[a] = f; },
+    setPositionState(s) { calls.push(s); this.position = s; },
+  };
+}
+
+test('mediaCommands: verbs, default keys, labels and state follow the transport', async () => {
+  const {ui, bound} = makeUi(), tr = fakeTransport();
+  const off = mediaCommands(ui, tr);
+  assert.deepEqual(bound.get('player.toggle').keys, ['Space', 'K', 'MediaPlayPause']);
+  assert.deepEqual(bound.get('player.back').keys, ['J', 'ArrowLeft']);
+  assert.deepEqual(bound.get('player.forward').keys, ['L', 'ArrowRight']);
+  assert.equal(ui.commands.get('player.toggle').label, 'Play');
+  assert.equal(ui.commands.get('player.back').label, 'Back 10 seconds');
+  assert.equal(ui.commands.get('player.forward').label, 'Forward 30 seconds');
+  assert.equal(ui.commands.get('player.seek').group, 'Now playing');
+  await ui.commands.invoke('player.toggle');
+  assert.deepEqual(tr.calls, ['play']);
+  assert.equal(ui.commands.get('player.toggle').label, 'Pause');
+  await ui.commands.invoke('player.toggle');
+  assert.deepEqual(tr.calls, ['play', 'pause']);
+  tr.calls.length = 0;
+  await ui.commands.invoke('player.forward');
+  await ui.commands.invoke('player.back');
+  assert.deepEqual(tr.calls, [['seek', 30], ['seek', 20]]);
+  assert.equal((await ui.commands.invoke('player.seek', 9999)).value, 600, 'range is clamped to the duration');
+  await ui.commands.invoke('player.rate', '1.5');
+  assert.equal(tr.st.rate, 1.5);
+  assert.equal(ui.commands.get('player.rate').value, 1.5);
+  assert.deepEqual(ui.commands.get('player.rate').options.map(o => o.label), ['0.8×', '1×', '1.25×', '1.5×', '2×']);
+  assert.equal(ui.commands.get('player.seek').format(3725), '1:02:05', 'durations come from i18n');
+  await ui.commands.invoke('player.sleep', '15');
+  assert.deepEqual(tr.calls.at(-1), ['sleep', '15']);
+  assert.equal(ui.commands.get('player.sleep').options.find(o => o.value === '15').label, '15 minutes');
+  off();
+  assert.equal(ui.commands.has('player.toggle'), false, 'dispose unregisters everything');
+  assert.equal(bound.size, 0);
+});
+
+test('mediaCommands: unavailable until loaded, optional verbs only when supported, keys can be off, quick order', async () => {
+  const {ui, bound} = makeUi(), tr = fakeTransport({title: null, duration: 0, sleep: false});
+  mediaCommands(ui, tr, {keys: false, quick: {toggle: 99, seek: 85}});
+  assert.equal(ui.commands.get('player.toggle').enabled, false);
+  assert.equal(ui.commands.has('player.sleep'), false, 'no setSleep: no sleep verb');
+  assert.equal(ui.commands.has('player.next'), true);
+  assert.deepEqual([...bound.values()].flatMap(b => b.keys), []);
+  assert.equal(ui.commands.get('player.toggle').quick, 99);
+  assert.equal(ui.commands.get('player.back').quick, false);
+  const refused = await ui.commands.invoke('player.toggle');
+  assert.equal(refused.ok, false);
+  tr.st.title = 'Now';
+  tr.dispatchEvent(new Event('change'));
+  await tick();
+  assert.equal(ui.commands.get('player.toggle').enabled, true, 'transport changes repaint availability');
+});
+
+test('mediaCommands: a context tag gates every verb (player.visible)', async () => {
+  const {ui} = makeUi(), tr = fakeTransport();
+  ui.context.define('player.visible', {label: 'The player is on screen'});
+  mediaCommands(ui, tr, {when: 'player.visible'});
+  assert.equal(ui.commands.get('player.toggle').enabled, false);
+  ui.context.set('player.visible', true);
+  assert.equal(ui.commands.get('player.toggle').enabled, true);
+  ui.context.set('player.visible', false);
+  assert.equal(ui.commands.get('player.seek').enabled, false);
+});
+
+test('mediaSession: pause never toggles, play never pauses', () => {
+  const {ui} = makeUi(), tr = fakeTransport(), ms = fakeSession();
+  mediaSession(ui, tr, {mediaSession: ms});
+  ms.handlers.pause(); // already paused: a Bluetooth "pause" must not start playback
+  assert.deepEqual(tr.calls, []);
+  ms.handlers.play();
+  ms.handlers.play();
+  assert.deepEqual(tr.calls, ['play']);
+  ms.handlers.pause();
+  ms.handlers.pause();
+  assert.deepEqual(tr.calls, ['play', 'pause']);
+});
+
+test('mediaSession: seekto, seek offsets, skip policy (default) and chapter policy', () => {
+  const {ui} = makeUi(), tr = fakeTransport({chapters: [1]}), ms = fakeSession();
+  tr.st.position = 100;
+  const off = mediaSession(ui, tr, {mediaSession: ms});
+  ms.handlers.seekto({seekTime: 42});
+  assert.deepEqual(tr.calls.at(-1), ['seek', 42]);
+  ms.handlers.seekbackward({seekOffset: 5});
+  assert.deepEqual(tr.calls.at(-1), ['seek', 37]);
+  ms.handlers.seekforward({});
+  assert.deepEqual(tr.calls.at(-1), ['seek', 67], 'default forward is 30');
+  ms.handlers.nexttrack();
+  assert.deepEqual(tr.calls.at(-1), ['seek', 97], 'skip policy: next track skips forward');
+  ms.handlers.previoustrack();
+  assert.deepEqual(tr.calls.at(-1), ['seek', 87]);
+  off();
+  const ms2 = fakeSession();
+  mediaSession(ui, tr, {mediaSession: ms2, policy: 'chapter'});
+  ms2.handlers.nexttrack();
+  ms2.handlers.previoustrack();
+  assert.deepEqual(tr.calls.slice(-2), ['next', 'prev']);
+  const bare = fakeTransport(), noCh = fakeSession();
+  delete bare.next; delete bare.prev;
+  mediaSession(ui, bare, {mediaSession: noCh, policy: 'chapter'});
+  assert.equal(noCh.handlers.nexttrack, undefined, 'no chapters: the action is not claimed');
+});
+
+test('mediaSession: playback state and position state follow the transport, not every tick', () => {
+  const {ui} = makeUi(), tr = fakeTransport(), ms = fakeSession();
+  mediaSession(ui, tr, {mediaSession: ms});
+  assert.equal(ms.playbackState, 'paused');
+  assert.deepEqual(ms.calls.at(-1), {duration: 600, position: 0, playbackRate: 1});
+  tr.play();
+  assert.equal(ms.playbackState, 'playing');
+  const n = ms.calls.length;
+  tr.st.position = 0.1; tr.dispatchEvent(new Event('change')); // an ordinary tick
+  assert.equal(ms.calls.length, n, 'small drift is not re-sent');
+  tr.seek(300);
+  assert.equal(ms.calls.length, n + 1, 'a jump is');
+  assert.equal(ms.position.position, 300);
+  tr.setRate(2);
+  assert.equal(ms.position.playbackRate, 2);
+  tr.st.duration = 0; tr.dispatchEvent(new Event('change')); // unknown duration: never an invalid state
+  tr.st.duration = Infinity; tr.dispatchEvent(new Event('change'));
+});
+
+test('mediaSession: single owner, and dispose clears handlers and state', () => {
+  const {ui} = makeUi(), a = fakeTransport(), b = fakeTransport(), ms = fakeSession();
+  const offA = mediaSession(ui, a, {mediaSession: ms});
+  const offB = mediaSession(ui, b, {mediaSession: ms});
+  ms.handlers.play();
+  assert.deepEqual([a.calls, b.calls], [[], ['play']], 'the newest owner wins');
+  a.pause(); a.st.position = 500; a.play(); // the old transport changing must not touch the session any more
+  assert.equal(ms.playbackState, 'playing', "b's state (a play handler ran on b), not a's");
+  assert.notEqual(ms.position.position, 500);
+  offA(); // disposing a replaced owner is a no-op: it must not clear the new owner's handlers
+  assert.equal(typeof ms.handlers.play, 'function');
+  offB();
+  assert.equal(ms.handlers.play, null);
+  assert.equal(ms.handlers.seekto, null);
+  assert.equal(ms.playbackState, 'none');
+  assert.equal(ms.metadata, null);
+  b.play();
+  assert.equal(ms.playbackState, 'none', 'no listener left behind');
+});
+
+test('mediaSession: no MediaSession in this environment is a harmless no-op', () => {
+  const {ui} = makeUi();
+  assert.equal(typeof mediaSession(ui, fakeTransport(), {mediaSession: null}), 'function');
+});

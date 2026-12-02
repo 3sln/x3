@@ -1,9 +1,10 @@
 // <x3ui-key-hints>: one passive overlay for held-modifier chords and pending sequences.
 // aria-hidden, inert, pointer-events none and never focused: it is a visual aid (screen
 // readers get aria-keyshortcuts and the shortcut editor). It lists only chords that would
-// run now, each with the context that made it live. Placement asks the anchors seam for the
-// purpose "hints" and falls back to the visual viewport's bottom inline-end corner.
+// run now, each with the context that made it live. Placement goes through the internal anchors seam
+// by purpose "hints" (the default is the visual viewport's bottom inline-end corner).
 import {h} from './dom.js';
+import {anchors} from '../../internal/anchors.js';
 
 export const HINTS_CSS = `
 :host{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg);
@@ -74,13 +75,7 @@ export function makeKeyHints(win, ui) {
       this.dispatchEvent(new win.CustomEvent('x3ui-hints', {bubbles: true, composed: true, detail: {kind}}));
     }
     #place(shape) {
-      const a = ui.keymap.anchors?.resolve?.('hints', {shape}) ?? this.#corner();
-      ui.place(this, a.element ?? a.rect, {placement: a.placement ?? 'top-end', offset: a.offset ?? 10});
-    }
-    #corner() {
-      const vv = win.visualViewport, w = vv?.width ?? win.innerWidth, hgt = vv?.height ?? win.innerHeight;
-      const rtl = win.getComputedStyle(this).direction === 'rtl', ox = vv?.offsetLeft ?? 0, oy = vv?.offsetTop ?? 0;
-      return {rect: {x: ox + (rtl ? 16 : w - 16), y: oy + hgt - 16, width: 0, height: 0}, placement: 'top-end'};
+      anchors(ui).place(this, 'hints', {shape});
     }
     hide() {
       this.#kind = null;

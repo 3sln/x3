@@ -887,16 +887,162 @@ concept-phase test repros over as real tests.
 Each: subpath entry, card (`tags: [composition]`), demo, own size budget, no
 core patches.
 
-- [ ] **P2.1 — Anchors (internal) + `@3sln/ui/toast`.** `x3ui-toasts`,
+- [x] **P2.1 — Anchors (internal) + `@3sln/ui/toast`.** `x3ui-toasts`,
   `toast()`, undo; mounts inside an app modal (D031). *Done when*: tests +
   budget 2 KB.
+
+  *Built* (commit: see branch): `src/internal/anchors.js` (`anchors(ui)` per package:
+  `provide(purpose, {id, element, rect, placement, when, priority, offset})` -> disposer,
+  `resolve(purpose, {shape})`, `place(el, purpose)`, `changed()`, `ids`, `change` event;
+  `inertUnderModal`; defaults `status` bottom-centre and `hints` bottom-end of the visual viewport) and
+  `src/compositions/toast/index.js` (importing registers sheet `ui.css.toast`, element
+  `x3ui-toasts` and service `ui.toast(message, {action, undo, timeout, kind})` -> dismiss; plus
+  `ui.toast.clear()` / `.region`; `createToasts(ui)` and `TOAST_CSS` exported). Core untouched
+  (package.json `sideEffects` lists the toast entry, since importing it registers). Polite labelled
+  live region; actions 10 s by default and timers pause on hover and focus; Escape dismisses;
+  `timeout: 0` adds a labelled dismiss button; max 4 shown; mounts in the topmost modal and follows
+  the layer stack; not a layer. Chrome text through i18n (new `Notifications` in source.js, es.js,
+  template.json; Undo and Dismiss existed) and re-rendered when a shipped catalogue arrives late.
+  Reduced motion: `--x3-motion-scale` plus zero exit delay. Tests: `test/node/anchors.test.mjs`
+  (10, DOM-free, incl. the rect()-provider-inert regression), `test/dom/toast.test.js` (16, Chromium
+  and Firefox: live region, default placement above the app inset, narrow wrap, undo once, i18n late
+  load, timeouts, pause, Escape, cap, modal mount and return, modal opening while shown, provider
+  placement and off-fallback, rect() provider skipped under a plain modal, reduced motion), plus a
+  toast drive test in all four shadow-root/RTL modes. Card `deck/toast.md`, demo
+  `deck/demos/toast.js`, overview row. Size: `@3sln/ui/toast` 3.1 KB (anchors included); core 34.32 of 35, limit
+  raised to 3.2. Not verified in WebKit.
+  - **Decision (D075):** the size entries of compositions now exclude core. `.size-limit.mjs`
+    leaves imports that resolve into `src/core/` external for entries under `compositions/`.
+    **Why:** a composition's budget is what it adds on top of core; without this every composition
+    would be measured at 35 KB. **Alternatives:** composition imports `@3sln/ui` by package name
+    with `ignore: ['@3sln/ui']` (rejected: self-reference does not resolve in web-test-runner and a
+    second module copy would split the registry).
+  - **Decision (D076):** toast budget 3.2 KB, not 2. **Why:** the concept's 2 KB did not count
+    anchors (1.2 KB, shared with nook and hints later); measured toast about 2 KB + anchors about
+    1 KB. **Alternatives:** trim kinds, dismiss button or the i18n re-render (about 0.3 KB).
+  - **Decision (D077):** default `status` position is computed from the visual viewport, with
+    the bottom reserve (`--x3-reserve-bottom`) and safe area applied as padding on the region's
+    inner list (CSS, not measured: a custom property holding `env()` is unresolved text in
+    `getComputedStyle`, and the prototype's `parseFloat` silently read 0). Padding on the host does
+    not work: the norm sheet's `*{padding:0}` outranks a `:host` rule. **Alternatives:** read the
+    reserve in JS (needs a probe element).
+  - **Decision (D078):** toasts use `popover=manual` plus the `data-x3-layer=none` exclusion
+    (already in layers.js and X3_HOSTS), and `ui.toast` exists only after importing the composition
+    (no `toast()` module export taking a document). **Alternatives:** a module-level
+    `toast(msg, opts)` that calls `install(document)`: hides which document it targets.
+  - Later items: nook calls `anchors(ui).provide('status' | 'hints', {id: 'nook', element, rect,
+    when, placement: {row, column}})` and `anchors(ui).changed()` whenever it moves; the element
+    must be its own (inert check). Compositions import core by relative path
+    (`../../core/registry.js`), never by package name: a second module copy would not see the
+    package's registry. Gotcha: `Object.assign(fn, {get x() {}})` copies the getter's value once;
+    use `defineProperties`. Not done: restoring focus after an action button is activated (focus
+    falls to the body), and a keyboard shortcut to reach a toast.
 - [ ] **P2.2 — `@3sln/ui/pick`.** Quick-pick shell: in-place repaint on ticks,
+- [x] **P2.2 — `@3sln/ui/pick`.** Quick-pick shell: in-place repaint on ticks,
   re-query only on registry change, polite live region, "Show N more", Tab
   never captured. *Needs*: P1.12. *Done when*: review bugs 3, 5, 7, 8 as
   tests; budget 7 KB.
-- [ ] **P2.3 — `@3sln/ui/palette`.** Commands view; unavailable hidden;
+
+  *Learnt* (commit: see branch): `src/compositions/pick/{index,shell,sources}.js`, card `deck/pick.md`,
+  demo `deck/demos/pick.js`, tests `test/dom/pick.test.js` (47, Chromium and Firefox) and
+  `test/node/pick-sources.test.mjs` (10, Node and Bun), plus a pick pass in the shadow-root/RTL harness.
+  API (importing `@3sln/ui/pick` registers `ui.pick` and the `pick` sheet through the seams):
+  `ui.pick({sources, onAccept, live, label, placeholder, empty, presentation: auto|dialog|sheet|inline,
+  container, recents: {key, max, store}, limit: 50, settle: 250, announce: 350, onClose, onEscape, onPaint})`
+  returns `{open(text), close(), refresh(), requery(), query(), track(target, {state, registry}), ask(step),
+  back(), dispose(), input, list, status, dialog, host, isOpen}`; also exported `choiceStep(ui, …)`,
+  `rangeStep(ui, …)`, `createPick(ui, o)`, and DOM-free `runSources(sources, text, {signal, onSection})`
+  and `fold`. **The sources contract for P2.3/P2.4:** a source is `{id, label, order, limit, minQuery,
+  debounce, timeout: 8000, slowAfter: 1500, run(text, {signal}) → rows | Promise | AsyncIterable<rows | {rows,
+  replace, note, final}>}`; a row may name its own `section` (`{id, label, order, limit}`) so one source
+  fills several groups (palette: one group per command group). Every source ends in exactly one final:
+  rows, `{error: 'unavailable', detail}` (throw, reject, broken stream) or `{error: 'timeout'}`; `{slow}`
+  once after `slowAfter` is the "still searching…" header; a late result after the timeout is ignored and
+  the source's signal is aborted; a final `note` (a dropped hybrid engine) renders under the rows.
+  Row shape: `{id, title, subtitle, icon, chips, kbd, value, state: 'on'|'off', disabled, why, matches,
+  aria}`; `onAccept(row, {source, section, recent, pick})` returns `'close' | 'stay' | {ask: step}`.
+  Review bugs covered as tests: 3 (Show N more), 4 (no Tab capture; real Tab leaves the field), 5 (ticks
+  repaint in place, only `requery` re-queries, also against the real commands registry), 6 (stay does not
+  record or move), 8 (polite status), 9-11 (failing, hanging and breaking sources; the node test runs the
+  contract with no DOM). Bug 7 (nook quick row) is nook's own diff-paint: the shell's keyed reconciler
+  patches rows by `sig` and never replaces an unchanged element, which P3 should reuse.
+  Design notes: the painter reconciles by key (`sync()` moves only what is out of place), rows carry a
+  signature so an unchanged row is not touched (nothing for a screen reader to re-announce); sections and
+  rows are only ever sorted before the first interaction or `settle`; after that `segs` is append-only (a
+  late row for a section that is no longer last opens a continuation group with the repeated header);
+  the highlight follows the first row until the user acts. The dialog is a shadow-root `<dialog>` driven
+  by `ui.dialog` (sheet below compact, grip, `closedby`); the surface layer is pushed before `showModal()`
+  and `ui.context.freeze()` is held until the close event (a close event still in flight from an earlier
+  open is ignored if it has been reopened).
+  Gates (local, all run): `bun run test` green (Node 163, Bun 163, DOM Chromium and Firefox all files), `bun run lint`
+  ok, `bun run build` ok, `bun run size`: pick 6,997 B of 7,000 B min+gz counting its own bytes (essentially AT budget:
+  the next addition needs a cut or a bump; counted with core included it is 10.9 KB, see the decision below),
+  core 34.32 KB of 35 (unchanged).
+  - **Bug the tests found in my own code:** `close()` inside the accept path resolved to `window.close()`
+    (a bare identifier, no error, the dialog just stayed open): the accept path now calls `api.close()`;
+    and `dispose()` did not release the context freeze held for an open dialog.
+  - **Applies D075 (no new decision):** composition size entries count the composition's own bytes: imports of
+    `core/` are left external (`.size-limit.mjs`, `composition()` helper), because a composition always runs
+    on an installed core that has its own 35 KB entry. **Why:** `registry.js` imports `sheets.js` and so
+    the token tables, which alone were 3.8 KB of the 10.9 KB measured for pick, so every composition would
+    have been penalised for core bytes already counted (and a stub of palette would never have fit 2 KB).
+    **Alternatives:** keep counting everything (pick would need a 11 KB budget and each composition would
+    re-pay the token tables); import nothing from core (impossible: the seams live there).
+  - **Decision (D079):** no footer key hints in the shell. **Why:** they were decoration (aria-hidden),
+    cost about 100 B of code plus three strings and the budget was within 60 B. Palette may add its own.
+    **Alternatives:** keep them behind an option (more code for a hint nobody's screen reader reads).
+  - **Decision (D080):** `presentation` is `auto|dialog|sheet|inline`; there is no `popover`
+    presentation. **Why:** a pick that must live in a popover (nook's menu) renders `inline` inside its
+    `<x3ui-popover>`, which already gives it the top layer, placement and sheet; a second top-layer path
+    would duplicate `ui.dialog`'s sheet and drag code. **Alternatives:** an own `[popover]` element.
+  - **Decision (D081):** library chrome text lives in the `x3ui.pick` i18n scope (26 messages total in
+    the template now); steps take `ui` (`choiceStep(ui, …)`) so they can translate "current" and "Set to {v}".
+    **Alternatives:** row titles as `tr => string` functions (rejected: every consumer would need the
+    scope walk; rule is callers translate their own).
+  - Not done / for later items: the demo was not driven in a real browser by hand (the harness mounts it in
+    four modes and the shell is covered by tests); `popover`-hosted inline use is untested until nook (P3);
+    WebKit is unavailable locally; recents hold only plain fields (no functions), so a palette should
+    rebuild state through `live`; no footer hints; `limit` is a display cap (sources are not told it).
+
+- [x] **P2.3 — `@3sln/ui/palette`.** Commands view; unavailable hidden;
   context chips; `>` narrows. *Needs*: P2.2. Budget 2 KB.
-- [ ] **P2.4 — `@3sln/ui/search` + engines.** Lexical, semantic shell, hybrid
+
+  *Learnt* (commit: see branch): `src/compositions/palette/index.js` (one file), card `deck/palette.md`, demo
+  `deck/demos/palette.js` (and a palette pass in the shadow-root/RTL harness), tests `test/dom/palette.test.js` (16, Chromium
+  and Firefox) and `test/node/palette.test.mjs` (4, Node and Bun: the source needs no DOM). API (importing registers
+  `ui.palette`, `<x3ui-command-palette>` and the `palette.open` command): `ui.palette.open(text)/close()/pick`;
+  `createPalette(ui, {keys = ['Mod+K', 'Mod+Shift+P'], showUnavailable, presentation, placeholder, recents})`;
+  `commandsSource(ui, {showUnavailable, label, order})` (the pick source, for P2.4's `>`); `commandRow(ui, state)`.
+  Element attributes: `keys`, `show-unavailable`, `presentation`, `placeholder`; `.open()/.close()/.palette`.
+  - Sections are command groups (one pick source whose rows name their own `section`); groups holding an enabled `when`
+    command sort first; rows carry positive context chips (`ui.context.chips`); a query collapses to one "Commands"
+    section ranked by label position then `priority`; every word must hit label, group, description or aliases; a leading
+    `>` is stripped (so search can pass its text through). Toggles `stay` (nothing recorded), choice/range return the pick's
+    `choiceStep`/`rangeStep`, a plain command runs from `onClose` via a `setTimeout 0` (the palette is closed, focus and the
+    frozen context released). Ticks go through `pick.track(ui.commands)`; a second `change` listener re-queries only when
+    the set of visible command names changes (a manual flag flipping while open).
+  - Review repros ported: components bug 1 (second palette element removed keeps `palette.open` and its keys; commands stack),
+    5 (ticks repaint in place, highlight and row elements kept, registration re-queries), 6 (toggle stays, same element, no
+    recents), 8 (live region is the shell's), plus the context freeze (table commands listed when opened from a focused table).
+  Gates (local): `bun run test` green (Node/Bun/DOM Chromium + Firefox), `bun run lint` ok, `bun run build` ok;
+  size: palette 1.63 KB of 2 plus the shared `pick/commands.js` 0.70 KB of 1 (its own entry; 2.33 KB together), pick 7.06 KB of 7.2, core unchanged.
+  - **Shared with search (coordinator request):** `commandRow(ui, state, extra)` and `runCommand(ui, name, {source, defer})` live in
+    `src/compositions/pick/commands.js`; palette and search both import them (search's own copies are gone; its chips now come from
+    the shared row: positive `when` terms of an available command, instead of search's `contextual` flag, which meant unavailable). `defer` is optional (omitted: runs immediately).
+  - **Decision (D089):** `.size-limit.mjs` leaves imports of *another composition* external as well as core, so palette's
+    2 KB budget excludes pick (which has its own entry). **Why:** same reasoning as D075, palette is only ever used with pick
+    imported. **Alternatives:** count pick's 7 KB in palette (no budget could hold).
+  - **Decision (D090):** default keys are both `Mod+K` and `Mod+Shift+P` (the concept's element example), registered as
+    the `palette.open` command (`listed: false`, `allowInEditable`) by the service at install, and again per element so that
+    stacking restores them. **Why:** Mod+K is the common habit, Mod+Shift+P the VS Code one; neither is on the reserved list.
+    **Alternatives:** only Mod+Shift+P (the prototype default).
+  - **Decision (D091):** the palette is one pick source whose rows carry a `section`; a query uses one flat "Commands"
+    section ranked by match position. **Why:** groups are meaningless once filtered, and the best hit should be first.
+    **Alternatives:** keep groups when filtering.
+  - Not done / for later: recents of a command that has since become unavailable show dimmed rather than disappearing (the
+    shell's recents do not take a visibility filter); a refused (unavailable) accept is silent (no toast: toast is a separate
+    composition); the demo was not driven by hand in a real browser (the harness mounts it in four modes); no WebKit.
+- [x] **P2.4 — `@3sln/ui/search` + engines.** Lexical, semantic shell, hybrid
   RRF; one final per source (rows, error, timeout); no scope chips.
   *Needs*: P2.2. *Done when*: failure-mode tests (bugs 9–11); budget 6 KB.
 - [x] **P2.5 — `@3sln/ui/keymap`.** Hints, hold controller (Alt 450 ms, Mod
@@ -909,26 +1055,24 @@ core patches.
     events `change|hold|sequence`), `<x3ui-key-hints>`, `<x3ui-keymap-editor>` (+ `.filter`). Exports `createKeymap`,
     `createHold`, `parseOverrides`, `stringifyOverrides`, `storageKey`.
   - Gates: node 166/166 (Node and Bun), DOM 411 Chromium / 405 Firefox (6 skipped, none mine), lint ok,
-    build ok, size keymap 7.82 KB min+gz (limit raised 6 -> 8, below), core 34.32 KB of 35. WebKit and real Mac
+    build ok, size keymap ~7.8 KB min+gz (limit raised 6 -> 8, below), core 34.32 KB of 35. WebKit and real Mac
     hardware not run; the Mac cases use a spoofed platform and synthetic events, the real-key tests use Playwright's keyboard.
-  - **Decision (D-pending):** the keymap budget is 8 KB, not 6. **Why:** persistence (0.4), hold controller (0.9),
+  - **Decision (D-pending):** the keymap budget is 8.5 KB, not 6. **Why:** persistence (0.4), hold controller (0.9),
     hints overlay with CSS (1.6) and editor with CSS (3.4) measure 7.8 KB min+gz without core; the 6 KB estimate
     predated the editor's keyboard-operable recorder, clash resolution and live regions. **Alternatives:** drop Swap
     and the live-region messages, or load the editor lazily as its own entry (still 3.4 KB for anyone who uses it).
-  - **Decision (D-pending):** size-limit measures a composition WITHOUT core. `.size-limit.mjs` gets a `composition()`
-    helper whose esbuild plugin marks every import resolving into `src/core/` external (a composition imports core by
-    relative path, and core is a separate entry with its own budget). **Why:** otherwise every composition entry
-    contains all 34 KB of core. **Alternatives:** import `@3sln/ui` by name with `ignore`. The other composition
-    entries should switch to `composition()` as they land (only keymap is switched here).
+  - Size accounting applies D075 (main's core-external plugin); only the keymap entry (8.5 KB: ~7 own code + ~1.2 internal anchors counted per D075; was 6) is added.
   - **Decision (D-pending):** `ui.keymap` is a service and the elements are defined through the seams on import;
     nothing attaches a document listener until a `<x3ui-key-hints>` connects or `keymap.start()` is called (counted).
     **Why:** an app that wants only persistence or the editor pays for no handlers, and a removed hints element leaves
     no stale listeners (nook review bug 16). **Alternatives:** always-on controller.
-  - **Decision (D-pending):** the anchors seam is consumed as `ui.keymap.configure({anchors})` (default `ui.anchors`
-    when something provides it) with `resolve('hints', {shape}) -> {element | rect, placement}`; fallback is the visual
-    viewport's bottom inline-end corner. **Why:** P2.1 (internal anchors) is not merged, and importing an empty module
-    would break. Once it lands, wire `ui.anchors = anchors` in P2.1/P3.1 (nook provides `hints`); no change here.
-    **Alternatives:** import `internal/anchors` directly (blocked on P2.1).
+  - **Decision (D-pending):** the hint overlay is placed with the merged internal anchors seam
+    (`anchors(ui).place(el, 'hints', {shape})`); no `anchors` option on `ui.keymap`. The nook provides `hints`.
+    **Why:** one seam, no second resolver. **Alternatives:** a keymap-level provider option (removed).
+  - **Decision (D-pending):** palette's `palette.open` now has `priority: -10`, so when `<x3ui-search>` (Mod+K, priority 0)
+    is also loaded, Mod+K opens search and the palette keeps Mod+Shift+P; with no search the palette owns Mod+K.
+    **Why:** ranking is by binding priority, not import or registration order (`test/dom/palette-search.test.js`, both
+    orders; it fails with equal priorities). **Alternatives:** palette drops Mod+K by default; a per-key priority.
   - **Decision (D-pending):** the editor's extra refusals (Alt+digit off Mac, Mac accent dead keys, `reserve()`)
     live in `ui.keymap.validate`, not in the registry's reserved table. **Why:** `keys.bind` would then warn in dev
     for the nook's own default `Alt+digit` quick chords, which the concept keeps remappable but present. **Alternatives:**
@@ -951,7 +1095,133 @@ core patches.
 - [ ] **P2.6 — `@3sln/ui/toolbar`.** Priority overflow, roving tabindex
   (D031). Budget 2 KB.
 - [ ] **P2.7 — `@3sln/ui/media`.** `mediaCommands`, `mediaSession()` (single
+
+  *Learnt* (commit: see branch): `src/compositions/search/{index,lexical,engines}.js`, card `deck/search.md`,
+  demo `deck/demos/search.js` (also in the shadow-root/RTL harness), tests `test/dom/search.test.js` (25,
+  Chromium and Firefox) and `test/node/search-engines.test.mjs` (9, Node and Bun). API (importing
+  `@3sln/ui/search` registers `ui.search` and `<x3ui-search>`): `ui.search.provide(source) → disposer` (same id
+  stacks, newest live, popping restores the one beneath), `configure({engine})`, `refresh(id)`, `sources()`,
+  `pick({sources: ids, commands, onPick, ...pick options})`, `open(text, options)` (shared dialog, commands
+  on, recents). A source is a pick source plus either `search(text, {signal})` (retrieving, may stream) or
+  `documents()` (+ `toRow`, `suggest`, `engine`, `open(doc, row)`); sources are sections, never merged by
+  score. Engines: `{id, label, index(source, docs), query(text, {source, signal, limit})}` returning hits,
+  a promise or an async iterable of `hits | {hits, replace, failed}`; `lexical({fields, threshold})` (in the
+  main entry, also re-exported), `semantic({embed, threshold, text})` (docs may carry `vector`) and
+  `hybrid(engines, {k})` in `@3sln/ui/search/engines` (own entry). Element attributes: `commands`,
+  `sources`, `presentation` (inline default), `keys` (Mod+K), `placeholder`, `label`; picking fires `x3ui-pick`.
+  Review bugs ported as tests: 9 (failing source reads "unavailable", live region says so), 10 (hanging source:
+  "still searching…" then "timed out", others unaffected), 11 (hybrid with a failing `embed()`: rows plus a
+  "Semantic unavailable" note, section final, Enter works; every engine failing makes the source
+  "unavailable"), 4 (inline Tab: not prevented, real Tab and Shift+Tab leave), 1 and 20 (stacked ids and
+  commands; element removal unregisters its command and disposes its pick), IME (no query mid-composition).
+  Top hit: only available commands, computed synchronously so it is in the first paint; `>` narrows to commands.
+  Gates (local, all run): `bun run test` green (Node 190, Bun 190, DOM Chromium 460 and Firefox 454, 6 skipped),
+  `bun run lint` ok, `bun run build` ok, `bun run size`: search 3.45 KB of 6, engines 1.65 KB of 3, pick 7.06 of
+  7.2 and core 34.32 of 35 (both unchanged). WebKit unavailable locally.
+  - **Decision (D085):** the search size entry counts only its own bytes, `../pick/index.js` being
+    external like core (`.size-limit.mjs` `coreExternal` now also skips the pick entry). **Why:** pick is the
+    shell apps import beside search and has its own 7.2 KB entry; counting it would charge search 7 KB it
+    does not own. **Alternatives:** count pick in (search could not fit 6 KB); import pick lazily (an
+    async seam for no saving).
+  - **Decision (D086):** engines other than lexical are a separate subpath, `@3sln/ui/search/engines`
+    (own 3 KB entry), while the lexical engine stays in the main entry. **Why:** the top hit and the commands
+    section need a synchronous scorer at first paint, so lexical cannot be lazy; semantic and hybrid are only
+    used by apps with a model. **Alternatives:** one entry (4.7 KB, fits, but every search app pays for fusion
+    it may not use); lazy `import()` of the engines (a first-query delay and an async seam).
+  - **Decision (D087):** the commands source is internal to each service (never in the registry) and
+    uses its own lexical engine whatever the app configured. **Why:** it cannot orphan or be shadowed (review
+    bugs 1, 20) and a semantic engine would have to embed every command label. **Alternatives:** register it
+    like any source with the global engine.
+  - **Decision (D088):** rows are read through `live` for commands, hybrid names failed engines in
+    `failed` and search turns it into the note `"<engine> unavailable"` in pick's scope, so engines stay
+    DOM-free and untranslated. **Alternatives:** engines yield a preformatted note (English in a DOM-free module).
+  - For P2.3 (palette): search has its own small `commandRow` and `runCommand` (toggle stays, choice and
+    range ask through pick's steps, else run and close). Palette will want the same: extract one to a
+    shared internal module when P2.3 lands rather than keeping two copies.
+  - Not done: recents for command rows (they set `noRecent`, a palette concern); `row.href` navigates via
+    `location.assign` only; the lexical engine's `matches` are offsets into the folded title (identical for
+    precomposed accents, shifted for titles stored decomposed); the demo was not driven by hand in a browser
+    beyond the harness mounting it in four modes.
+
+- [ ] **P2.5 — `@3sln/ui/keymap`.** Hints, hold controller (Alt 450 ms, Mod
+  off on Mac, D016, D030), editor (reserved keys, swap, prefix and dead-key
+  refusal), persistence. *Needs*: P1.11. Budget 6 KB.
+- [x] **P2.6 — `@3sln/ui/toolbar`.** Priority overflow, roving tabindex
+  (D031). Budget 2 KB (raised to 3.1 KB, see the decision below).
+  Built: `src/compositions/toolbar/index.js` (`<x3ui-toolbar>`, sheet `ui.css.toolbar`), card
+  `deck/toolbar.md`, demo `deck/demos/toolbar.js` (formatting bar on commands with a width slider),
+  tests `test/dom/toolbar.test.js` (23, Chromium + Firefox) and a toolbar case in the shadow-root/RTL
+  harness (`test/dom/shadow-rtl.test.js`, four modes). i18n: "More actions" (en, es). commit: see branch.
+  - API: light-DOM children are the items; `data-priority` per button (default 0, higher stays longer);
+    `data-command="name"` buttons are bound by the toolbar; `hr`/`role=separator` collapse; pinned = any
+    non-button. `toolbar.refresh()`, `toolbar.folded`, event `x3ui-overflow {folded}`; parts `more`, `menu`.
+  - Rules carried from P1.15 all built: strict fill, DOM order preserved, ties fold last-in-DOM first,
+    `<hr>` collapses with a folding neighbour, folded buttons mirrored into `x3ui-menu` via `fillMenu`
+    (toggle becomes `menuitemcheckbox`, activation calls `.click()` on the original), `role=toolbar`,
+    arrows/Home/End RTL-aware across visible controls and the more button, single tab stop.
+  - Learnt: (1) a ResizeObserver on the host that folds inside its callback loops
+    ("ResizeObserver loop completed with undelivered notifications") because folding changes the bar's own
+    height, so the callback only schedules a `requestAnimationFrame` re-layout (one frame of lag at most;
+    `overflow:clip` hides the overshoot). (2) The page's own `hr` rules (norm: `margin:0; block-size:0`)
+    beat `::slotted(hr)` because the outer tree context wins for normal declarations, so the separator
+    look uses `!important` (inner context wins for important). (3) Item widths must include inline margins.
+    (4) Hiding uses the `hidden` attribute plus a module `WeakSet` of what the toolbar hid, so an author's
+    own `hidden` is never undone. (5) Menu entry state is re-read on commands `change` (in a microtask,
+    after the buttons' own repaint), on menu open, and after each layout; entries are rebuilt only when the
+    folded set changes, so an open menu is not disturbed by state changes. (6) `(pointer:coarse)` is not
+    emulable in the Playwright launcher, so the hit-target test asserts the media rule in the sheet, not a
+    measured size on a touch device.
+  - **Decision (D082):** raise the toolbar budget from 2 KB to 3.1 KB (measured 2.94 KB gzip).
+    **Why:** the 2 KB figure sized the concept's 40-line toolbar; roving tabindex, the command mirror
+    (state in both places), RTL, field handling, focus rescue and coarse targets are the P2.6 brief.
+    **Alternatives:** drop the command mirror (apps would sync entries by hand: the drift this system
+    exists to remove); push roving into core (core is full, D071).
+  - **Decision (D083):** fields (`select`, text and range inputs) are arrow-targets but not roving
+    stops: they stay in the normal tab order and keep their own arrows. **Why:** a roving stop on a field
+    that owns the arrow keys would trap the user (no key leaves it except Tab, which would skip the
+    buttons). **Alternatives:** exclude fields from arrow navigation (an arrow could not reach a field);
+    include them as stops (the trap).
+  - **Decision (D084):** the disclosure ladder (at most 3 visible on a phone, 7 on a desktop) is a
+    dev-only `console.warn`, once per bar, only when nothing is folding; never enforced. **Why:** the brief
+    says guidance, and width already decides what folds. **Alternatives:** a `max` attribute that forces
+    folding (rejected: a second way to decide the order of loss).
+  - Not built: the toolbar does not observe its children's size (fonts or a label arriving late need
+    `refresh()`), and `aria-orientation="vertical"` is not supported (horizontal only).
+- [x] **P2.7 — `@3sln/ui/media`.** `mediaCommands`, `mediaSession()` (single
   owner, skip policy default), `x3ui-media-scrubber` (D041). Budget 4 KB.
+  Built: `src/compositions/media/` (transport.js, commands.js, session.js,
+  scrubber.js), card `deck/media.md`, demo `deck/demos/media.js` (a generated
+  WAV in a real `<audio>`), tests `test/node/media.test.mjs` (fake Transport)
+  and `test/dom/media.test.js` (real `<audio>`, real mouse/keys, shadow root,
+  RTL; Chromium + Firefox). Size 4 kB of 4 (tight: do not add without trimming).
+  commit: see branch.
+  - API: `mediaCommands(ui, transport, {prefix, when, skip, rates, quick,
+    keys})`, `mediaSession(ui, transport, {policy, skip, metadata})`,
+    `fromMediaElement(el)`, `<x3ui-media-scrubber command>`; Transport is
+    `state()` plus explicit `play/pause/seek/setRate` and a `change` event
+    (optional `skipBy/next/prev/setSleep`). Strings live under `x3ui.media`.
+  - Learnt: compositions import core by relative path; `.size-limit.mjs` now
+    marks `core/` imports from compositions as external, so each composition
+    entry measures only its own code (core is already counted). The package
+    `sideEffects` list gained `compositions/media/index.js` (it registers the
+    element and sheet). Chromium refuses `play()` without prior real input, so
+    DOM tests click first. Dropped from the prototype: `fakeTransport` (tests
+    and demo build their own), adapter chapters, `stop` as its own handler
+    (it shares pause).
+  - **Decision (D072):** the scrubber binds to a range *command*
+    (`command` attribute, default `player.seek`), not to a transport. **Why:**
+    one path for state, availability and undo, works for any range command.
+    **Alternatives:** a `.transport` property (duplicates availability).
+  - **Decision (D073):** commands are unavailable until the transport has
+    a title or a duration (`loaded`). **Why:** nothing to control, and the
+    palette hides them. **Alternatives:** always available (a lock screen with
+    no media would start nothing).
+  - **Decision (D074):** no `toggle` in the Transport contract; the
+    `player.toggle` command reads `state().playing` and calls explicit
+    play/pause. **Why:** review C14 bug (pause toggling).
+  - Found in the review's list, not done here: speed up/down keys and a
+    sleep-timer implementation (the verb exists only when the transport has
+    `setSleep`); the audiobook (P4.3) supplies both.
 
 ## Phase 3 — Nook
 
@@ -1389,6 +1659,106 @@ suite gets slow).
 (Recorded in the P1.14 item block.) **Coordinator note**: applied provisionally so the size gate is green; the alternative of moving keys/commands/context into an opt-in subpath (core well under 30) is put to the maintainer.
 - [ ] **Signed off** (@raystubbs)
 
+### D072 — P2.7: the scrubber binds to a range *command* (`command` attribute, default `player.seek`), not …
+**Decision**: the scrubber binds to a range *command* (`command` attribute, default `player.seek`), not to a transport. **Why:** one path for state, availability and undo, works for any range command. **Alternatives:** a `.transport` property (duplicates availability).
+(Recorded in the P2.7 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D073 — P2.7: commands are unavailable until the transport has a title or a duration …
+**Decision**: commands are unavailable until the transport has a title or a duration (`loaded`). **Why:** nothing to control, and the palette hides them. **Alternatives:** always available (a lock screen with no media would start nothing).
+(Recorded in the P2.7 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D074 — P2.7: no `toggle` in the Transport contract; the `player.toggle` command reads …
+**Decision**: no `toggle` in the Transport contract; the `player.toggle` command reads `state().playing` and calls explicit play/pause. **Why:** review C14 bug (pause toggling).
+(Recorded in the P2.7 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D075 — P2.1: the size entries of compositions now exclude core. `.size-limit.mjs` leaves imports that …
+**Decision**: the size entries of compositions now exclude core. `.size-limit.mjs` leaves imports that resolve into `src/core/` external for entries under `compositions/`. **Why:** a composition's budget is what it adds on top of core; without this every composition would be measured at 35 KB. **Alternatives:** composition imports `@3sln/ui` by package name with `ignore: ['@3sln/ui']` (rejected: self-reference does not resolve in web-test-runner and a second module copy would split the registry).
+(Recorded in the P2.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D076 — P2.1: toast budget 3.2 KB, not …
+**Decision**: toast budget 3.2 KB, not 2. **Why:** the concept's 2 KB did not count anchors (1.2 KB, shared with nook and hints later); measured toast about 2 KB + anchors about 1 KB. **Alternatives:** trim kinds, dismiss button or the i18n re-render (about 0.3 KB).
+(Recorded in the P2.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D077 — P2.1: default `status` position is computed from the visual viewport, with the bottom reserve …
+**Decision**: default `status` position is computed from the visual viewport, with the bottom reserve (`--x3-reserve-bottom`) and safe area applied as padding on the region's inner list (CSS, not measured: a custom property holding `env()` is unresolved text in `getComputedStyle`, and the prototype's `parseFloat` silently read 0). Padding on the host does not work: the norm sheet's `*{padding:0}` outranks a `:host` rule. **Alternatives:** read the reserve in JS (needs a probe element).
+(Recorded in the P2.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D078 — P2.1: toasts use `popover=manual` plus the `data-x3-layer=none` exclusion (already in layers.js …
+**Decision**: toasts use `popover=manual` plus the `data-x3-layer=none` exclusion (already in layers.js and X3_HOSTS), and `ui.toast` exists only after importing the composition (no `toast()` module export taking a document). **Alternatives:** a module-level `toast(msg, opts)` that calls `install(document)`: hides which document it targets.
+(Recorded in the P2.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D079 — P2.2: no footer key hints in the …
+**Decision**: no footer key hints in the shell. **Why:** they were decoration (aria-hidden), cost about 100 B of code plus three strings and the budget was within 60 B. Palette may add its own. **Alternatives:** keep them behind an option (more code for a hint nobody's screen reader reads).
+(Recorded in the P2.2 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D080 — P2.2: `presentation` is `auto|dialog|sheet|inline`; there is no `popover` …
+**Decision**: `presentation` is `auto|dialog|sheet|inline`; there is no `popover` presentation. **Why:** a pick that must live in a popover (nook's menu) renders `inline` inside its `<x3ui-popover>`, which already gives it the top layer, placement and sheet; a second top-layer path would duplicate `ui.dialog`'s sheet and drag code. **Alternatives:** an own `[popover]` element.
+(Recorded in the P2.2 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D081 — P2.2: library chrome text lives in the `x3ui.pick` i18n scope (26 messages total in the …
+**Decision**: library chrome text lives in the `x3ui.pick` i18n scope (26 messages total in the template now); steps take `ui` (`choiceStep(ui, …)`) so they can translate "current" and "Set to {v}". **Alternatives:** row titles as `tr => string` functions (rejected: every consumer would need the scope walk; rule is callers translate their own).
+(Recorded in the P2.2 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D082 — P2.6: raise the toolbar budget from 2 KB to 3.1 KB (measured 2.94 KB …
+**Decision**: raise the toolbar budget from 2 KB to 3.1 KB (measured 2.94 KB gzip). **Why:** the 2 KB figure sized the concept's 40-line toolbar; roving tabindex, the command mirror (state in both places), RTL, field handling, focus rescue and coarse targets are the P2.6 brief. **Alternatives:** drop the command mirror (apps would sync entries by hand: the drift this system exists to remove); push roving into core (core is full, D071).
+(Recorded in the P2.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D083 — P2.6: fields (`select`, text and range inputs) are arrow-targets but not roving stops: they …
+**Decision**: fields (`select`, text and range inputs) are arrow-targets but not roving stops: they stay in the normal tab order and keep their own arrows. **Why:** a roving stop on a field that owns the arrow keys would trap the user (no key leaves it except Tab, which would skip the buttons). **Alternatives:** exclude fields from arrow navigation (an arrow could not reach a field); include them as stops (the trap).
+(Recorded in the P2.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D084 — P2.6: the disclosure ladder (at most 3 visible on a phone, 7 on a desktop) is a dev-only …
+**Decision**: the disclosure ladder (at most 3 visible on a phone, 7 on a desktop) is a dev-only `console.warn`, once per bar, only when nothing is folding; never enforced. **Why:** the brief says guidance, and width already decides what folds. **Alternatives:** a `max` attribute that forces folding (rejected: a second way to decide the order of loss).
+(Recorded in the P2.6 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D085 — P2.4: the search size entry counts only its own bytes, `../pick/index.js` being external like …
+**Decision**: the search size entry counts only its own bytes, `../pick/index.js` being external like core (`.size-limit.mjs` `coreExternal` now also skips the pick entry). **Why:** pick is the shell apps import beside search and has its own 7.2 KB entry; counting it would charge search 7 KB it does not own. **Alternatives:** count pick in (search could not fit 6 KB); import pick lazily (an async seam for no saving).
+(Recorded in the P2.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D086 — P2.4: engines other than lexical are a separate subpath, `@3sln/ui/search/engines` (own 3 KB …
+**Decision**: engines other than lexical are a separate subpath, `@3sln/ui/search/engines` (own 3 KB entry), while the lexical engine stays in the main entry. **Why:** the top hit and the commands section need a synchronous scorer at first paint, so lexical cannot be lazy; semantic and hybrid are only used by apps with a model. **Alternatives:** one entry (4.7 KB, fits, but every search app pays for fusion it may not use); lazy `import()` of the engines (a first-query delay and an async seam).
+(Recorded in the P2.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D087 — P2.4: the commands source is internal to each service (never in the registry) and uses its own …
+**Decision**: the commands source is internal to each service (never in the registry) and uses its own lexical engine whatever the app configured. **Why:** it cannot orphan or be shadowed (review bugs 1, 20) and a semantic engine would have to embed every command label. **Alternatives:** register it like any source with the global engine.
+(Recorded in the P2.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D088 — P2.4: rows are read through `live` for commands, hybrid names failed engines in `failed` and …
+**Decision**: rows are read through `live` for commands, hybrid names failed engines in `failed` and search turns it into the note `"<engine> unavailable"` in pick's scope, so engines stay DOM-free and untranslated. **Alternatives:** engines yield a preformatted note (English in a DOM-free module).
+(Recorded in the P2.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D089 — P2.3: `.size-limit.mjs` leaves imports of *another composition* external as well as core, so …
+**Decision**: `.size-limit.mjs` leaves imports of *another composition* external as well as core, so palette's 2 KB budget excludes pick (which has its own entry). **Why:** same reasoning as D075, palette is only ever used with pick imported. **Alternatives:** count pick's 7 KB in palette (no budget could hold).
+(Recorded in the P2.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D090 — P2.3: default keys are both `Mod+K` and `Mod+Shift+P` (the concept's element example) …
+**Decision**: default keys are both `Mod+K` and `Mod+Shift+P` (the concept's element example), registered as the `palette.open` command (`listed: false`, `allowInEditable`) by the service at install, and again per element so that stacking restores them. **Why:** Mod+K is the common habit, Mod+Shift+P the VS Code one; neither is on the reserved list. **Alternatives:** only Mod+Shift+P (the prototype default).
+(Recorded in the P2.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D091 — P2.3: the palette is one pick source whose rows carry a `section`; a query uses one flat …
+**Decision**: the palette is one pick source whose rows carry a `section`; a query uses one flat "Commands" section ranked by match position. **Why:** groups are meaningless once filtered, and the best hit should be first. **Alternatives:** keep groups when filtering.
+(Recorded in the P2.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
 ---
 
 ## Findings
@@ -1412,6 +1782,8 @@ Not ours to fix here; file or note, never edit the sibling repo.
   so scope parents are walked in bab itself. Not yet filed.
 
 ## Future work
+
+- Toast a11y gaps (P2.1): restore focus after a toast action is clicked (it falls to body) and add a keyboard shortcut to reach the toast region (e.g. F6/landmark or a command).
 
 - Decided in the concept but not built (found by P1.15; listed in deck/open-decisions.md): `ui.color()` + `theme` change event for canvas code, `ui.prompt`/`ui.choose`, logical placement sides, `dir`/`lang` from a shadow host for context menu and `ui.confirm`. Build when a composition or app needs them.
 

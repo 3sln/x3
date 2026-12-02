@@ -31,7 +31,7 @@ settings.append(document.createElement('x3ui-keymap-editor'));    // a list the 
 | `overrides()` | A copy of the saved remaps, `{id: [combos]}`. |
 | `validate(id, keys)` | `ui.keys.validate` plus the editor's own refusals (below). |
 | `reserve(chord, reason)` | Refuse a chord in the editor, with the reason shown. Returns an undo function. |
-| `configure({holdHints, holdMod, holdDelay, seqDelay, anchors})` | Settings, below. Returns the current values. |
+| `configure({holdHints, holdMod, holdDelay, seqDelay})` | Settings, below. Returns the current values. |
 | `start()` | Start the hold controller and the sequence hints without an element (counted; returns a stop function). `<x3ui-key-hints>` calls it when it connects. |
 | `pause()` | Suspend hints while something else owns the keyboard (the editor does this while recording). Returns a release function. |
 
@@ -77,7 +77,7 @@ After the first key of a sequence such as `g h`, the overlay lists what can foll
 
 One element per page. It is `aria-hidden`, `inert`, `pointer-events: none` and never in the layer stack: a visual aid. Screen-reader users get `aria-keyshortcuts` on the controls, tooltips and the editor. Max 12 rows, then "N more".
 
-**Placement.** It asks for the anchor purpose `hints`: `configure({anchors})` takes an object with `resolve('hints', {shape}) → {element | rect, placement}`, which is how the nook places it beside its own handle. With no provider it sits at the bottom inline-end corner of the visual viewport (so it stays put when an on-screen keyboard opens, and follows `dir=rtl`). It emits `x3ui-hints` (composed) each time it paints.
+**Placement.** It is placed through the internal anchors seam with the purpose `hints`: a provider (the nook, beside its own handle) wins, otherwise it sits at the bottom inline-end corner of the visible viewport (so it stays put when an on-screen keyboard opens). It emits `x3ui-hints` (composed) each time it paints.
 
 ## `<x3ui-keymap-editor>`
 

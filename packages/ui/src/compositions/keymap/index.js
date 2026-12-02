@@ -30,7 +30,7 @@ export function createKeymap(ui, {storage, timers} = {}) {
   const emit = (type, detail) => t.dispatchEvent(new win.CustomEvent(type, {detail}));
   const tm = timers ?? {setTimeout: (f, ms) => win.setTimeout(f, ms), clearTimeout: id => win.clearTimeout(id)};
   const store = () => (storage === undefined ? webStorage(win) : storage);
-  const cfg = {holdHints: true, holdMod: undefined, holdDelay: {Alt: 450, Mod: 900}, seqDelay: 300, anchors: null};
+  const cfg = {holdHints: true, holdMod: undefined, holdDelay: {Alt: 450, Mod: 900}, seqDelay: 300};
   const extra = new Map(); // normalized chord -> reason
   let app = null, overrides = {}, users = 0, hold = null, view = null, seqTimer = 0, deadTimer = 0, paused = 0;
   const cleanups = [];
@@ -158,7 +158,6 @@ export function createKeymap(ui, {storage, timers} = {}) {
   Object.defineProperties(t, {
     app: {get: () => app},
     hold: {get: () => (hold ? {state: hold.state, fam: hold.fam} : {state: 'idle', fam: null})},
-    anchors: {get: () => cfg.anchors ?? ui.anchors ?? null},
   });
   return Object.assign(t, {
     load, remap, reset, validate, candidates, start,
@@ -172,16 +171,13 @@ export function createKeymap(ui, {storage, timers} = {}) {
       return () => extra.delete(chords[0]);
     },
     /**
-     * configure({holdHints, holdMod, holdDelay: {Alt, Mod}, seqDelay, anchors}) -> the settings.
-     * `anchors` answers `resolve('hints', {shape}) -> {element | rect, placement}`; the default
-     * is `ui.anchors` when something provides it, else the viewport's bottom corner.
+     * configure({holdHints, holdMod, holdDelay: {Alt, Mod}, seqDelay}) -> the settings.
      */
     configure(o = {}) {
       if ('holdHints' in o) cfg.holdHints = !!o.holdHints;
       if ('holdMod' in o) cfg.holdMod = o.holdMod == null ? undefined : !!o.holdMod;
       if (o.holdDelay) cfg.holdDelay = {Alt: num(o.holdDelay.Alt, cfg.holdDelay.Alt), Mod: num(o.holdDelay.Mod, cfg.holdDelay.Mod)};
       if ('seqDelay' in o) cfg.seqDelay = num(o.seqDelay, cfg.seqDelay);
-      if ('anchors' in o) cfg.anchors = o.anchors;
       return {...cfg, holdMod: cfg.holdMod ?? !keys.isMac, holdDelay: {...cfg.holdDelay}};
     },
     /** Suspend hints while something (the editor's recorder) owns the keyboard. Returns the release. */
