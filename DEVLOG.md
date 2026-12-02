@@ -2007,7 +2007,7 @@ core patches.
   - Open: the typo warning runs one macrotask after `ctx.cell(id)`, so a focus flag whose `track()` comes later (a
     lazily mounted region) warns falsely in development; a binding whose `when` does not hold leaves the key to the
     browser (as before), so an app that wants `Mod+S` swallowed while unavailable should use `disabled`, not `when`.
-  - **Decision (D-pending, big):** commands and context depend only on Cells: every command state field is a Cell or
+  - **Decision (D156, big):** commands and context depend only on Cells: every command state field is a Cell or
     a constant (no function form, no `changed()`); every context flag is a Cell; a `when` is a Cell<boolean> built
     from flag cells with `all`/`any`/`not` (or any app cell), never text; the only text form left is
     `<x3ui-command when="a !b">` (space-separated flag ids, all must hold, `!` negates; nothing else).
@@ -2017,32 +2017,32 @@ core patches.
     **Alternatives:** keep function state plus `changed()` (the maintainer rejected it); keep string clauses with a
     parser beside cells (two languages; typos found only at runtime); depend on dodo's reactive module (see next).
     - [ ] **Signed off** (@raystubbs)
-  - **Decision (D-pending):** @3sln/ui ships its own ~0.5 KB `@3sln/ui/cell` instead of depending on dodo.
+  - **Decision (D150):** @3sln/ui ships its own ~0.5 KB `@3sln/ui/cell` instead of depending on dodo.
     **Why:** D124 keeps @3sln/ui free of a framework dependency, and the protocol is the contract, not an
     implementation: any cell-shaped object (dodo `cell`, ngin queries, hand-written) works; apps and demos without dodo
     still need a way to make one. **Alternatives:** peer-depend on `@3sln/dodo/reactive` (forces dodo on non-dodo
     apps); no helpers (every app hand-writes cells).
-  - **Decision (D-pending):** the registry subscribes eagerly, per registration (stacked ones included), from
+  - **Decision (D151):** the registry subscribes eagerly, per registration (stacked ones included), from
     register to dispose, not lazily while a surface shows the command. **Why:** keyboard availability, `asSource`
     memoisation and `change` consumers need fresh state with no surface open; one subscription per cell per
     registration is cheap, and stacked registrations then pop back with no re-subscribe; release is structural
     (dispose/update/registry dispose). **Alternatives:** lazy while any surface or key binding reads the command
     (needs reference counting across palette, toolbar, nook and keys; saves nothing measurable).
-  - **Decision (D-pending):** `ctx.subscribe` and the context `change` event are removed; cells (`ctx.cell(id)`,
+  - **Decision (D152):** `ctx.subscribe` and the context `change` event are removed; cells (`ctx.cell(id)`,
     combinators) are the only public observation API. **Why:** maintainer: each flag is a cell; keys and commands now
     observe exactly the cells their `when` uses, so no consumer needs "something changed somewhere".
     **Alternatives:** keep `subscribe` as an internal seam (no remaining user).
-  - **Decision (D-pending):** weights over the structure: a flag weighs by kind (focus 4, manual 2, visible 1), a
+  - **Decision (D153):** weights over the structure: a flag weighs by kind (focus 4, manual 2, visible 1), a
     negation like its term, `all` the sum, `any` its lightest branch, an opaque app cell 1 (as the old function form);
     chips: one per conjunction term, an `any` is one chip ("a or b"), an app cell has none unless the binding gives
     `whenLabel`. **Why:** keeps D027's ranking for the common forms and never over-ranks an `any`.
     **Alternatives:** `any` weighs its heaviest branch (it could outrank a binding that is more specific in the
     branch that actually holds); app cells weigh 0 (ties them with "no when").
-  - **Decision (D-pending):** flag cells notify synchronously (only on a value change), keys' `live` and the commands'
+  - **Decision (D154):** flag cells notify synchronously (only on a value change), keys' `live` and the commands'
     `change` stay batched per microtask. **Why:** a memoised derived cell must be dirtied before anyone can read the
     new flag value; batching belongs to the consumers that repaint. **Alternatives:** batch flag cells (stale reads
     through memoised combinators, seen in tests).
-  - **Decision (D-pending):** the media Transport contract is cells (`playing, position, duration, rate, title`,
+  - **Decision (D155):** the media Transport contract is cells (`playing, position, duration, rate, title`,
     optional `sleep`) plus verbs; no `state()`/change event. **Why:** maintainer: commands depend only on cells, and
     the verbs' state is the transport's; ngin/dodo players plug in directly. **Alternatives:** keep `state()` and wrap
     it in one cell (coarse, every tick repaints every verb).
@@ -2856,6 +2856,41 @@ page flow; accent overuse broke "one accent per screen".
 ### D149 — P5.7: nook keeps every preference, including `hand`, `sensitivity`, `haptics` and `holdHints` …
 **Decision**: nook keeps every preference, including `hand`, `sensitivity`, `haptics` and `holdHints`, in the one app record, and `reset()` clears all of it. **Why:** maintainer rule: no state across apps; one record per app is the simplest shape and a reset that leaves some settings behind would surprise. **Alternatives:** two per-app records (person-ish vs app-ish settings) with reset keeping the first (no reader needs the split).
 (Recorded in the P5.7 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D150 — P5.8: @3sln/ui ships its own ~0.5 KB `@3sln/ui/cell` instead of depending on …
+**Decision**: @3sln/ui ships its own ~0.5 KB `@3sln/ui/cell` instead of depending on dodo. **Why:** D124 keeps @3sln/ui free of a framework dependency, and the protocol is the contract, not an implementation: any cell-shaped object (dodo `cell`, ngin queries, hand-written) works; apps and demos without dodo still need a way to make one. **Alternatives:** peer-depend on `@3sln/dodo/reactive` (forces dodo on non-dodo apps); no helpers (every app hand-writes cells).
+(Recorded in the P5.8 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D151 — P5.8: the registry subscribes eagerly, per registration (stacked ones included), from register …
+**Decision**: the registry subscribes eagerly, per registration (stacked ones included), from register to dispose, not lazily while a surface shows the command. **Why:** keyboard availability, `asSource` memoisation and `change` consumers need fresh state with no surface open; one subscription per cell per registration is cheap, and stacked registrations then pop back with no re-subscribe; release is structural (dispose/update/registry dispose). **Alternatives:** lazy while any surface or key binding reads the command (needs reference counting across palette, toolbar, nook and keys; saves nothing measurable).
+(Recorded in the P5.8 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D152 — P5.8: `ctx.subscribe` and the context `change` event are removed; cells (`ctx.cell(id)` …
+**Decision**: `ctx.subscribe` and the context `change` event are removed; cells (`ctx.cell(id)`, combinators) are the only public observation API. **Why:** maintainer: each flag is a cell; keys and commands now observe exactly the cells their `when` uses, so no consumer needs "something changed somewhere". **Alternatives:** keep `subscribe` as an internal seam (no remaining user).
+(Recorded in the P5.8 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D153 — P5.8: weights over the structure: a flag weighs by kind (focus 4, manual 2, visible 1), a …
+**Decision**: weights over the structure: a flag weighs by kind (focus 4, manual 2, visible 1), a negation like its term, `all` the sum, `any` its lightest branch, an opaque app cell 1 (as the old function form); chips: one per conjunction term, an `any` is one chip ("a or b"), an app cell has none unless the binding gives `whenLabel`. **Why:** keeps D027's ranking for the common forms and never over-ranks an `any`. **Alternatives:** `any` weighs its heaviest branch (it could outrank a binding that is more specific in the branch that actually holds); app cells weigh 0 (ties them with "no when").
+(Recorded in the P5.8 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D154 — P5.8: flag cells notify synchronously (only on a value change), keys' `live` and the commands' …
+**Decision**: flag cells notify synchronously (only on a value change), keys' `live` and the commands' `change` stay batched per microtask. **Why:** a memoised derived cell must be dirtied before anyone can read the new flag value; batching belongs to the consumers that repaint. **Alternatives:** batch flag cells (stale reads through memoised combinators, seen in tests).
+(Recorded in the P5.8 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D155 — P5.8: the media Transport contract is cells (`playing, position, duration, rate, title` …
+**Decision**: the media Transport contract is cells (`playing, position, duration, rate, title`, optional `sleep`) plus verbs; no `state()`/change event. **Why:** maintainer: commands depend only on cells, and the verbs' state is the transport's; ngin/dodo players plug in directly. **Alternatives:** keep `state()` and wrap it in one cell (coarse, every tick repaints every verb).
+(Recorded in the P5.8 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D156 — P5.8: commands and context depend only on Cells; when-clauses are data
+**Decision**: every command state field is a Cell or a constant (no functions, no `changed()`); every context flag is a Cell (`ctx.cell(id)`); `when` is a Cell<boolean>, built with `all`/`any`/`not` that keep their structure for weights, conflicts and chips; the `<x3ui-command when="a !b">` attribute is the only text form. `@3sln/ui/cell` ships protocol-compatible `cell`/`derive`/`constant`. **Why:** maintainer decisions (2026-12-02): reactive state through the dodo/ngin Cell protocol, no manual change calls; text when-clauses are flaky and pointless for non-developer apps. **Alternatives:** function state + `changed()`; string when-expressions (replaced).
+(Recorded in the P5.8 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
