@@ -36,3 +36,10 @@
 23. **Decided** (§11.1): Lucide default + Material optional, classes, the tertiary tier, mid-grey snap, density/shape/roundness, `@3sln/ui/theme`, the shared terracotta default theme with small per-app sheets (`themes/`), and the agreed defaults list. **Still open**: nook under a modal, APCA, the light-dark fallback, app icon-pack granularity. Earlier list for reference: taste calls side by side (Lucide, prose-only links, the 3:1 tier, mid-grey snap, density/shape, nook under a modal), plus a `util` sheet (rec. no) and a theme CLI (rec. not yet; a 15-line build script covers it).
 24. **Verification**: 26/26 install checks in Chromium and Firefox (now including properties two shadow roots deep and lazy icon shards), the screens interaction test, and the theme module run under Bun and Node. WebKit is unverified.
 25. CONCEPT.md §4.6 covers the theme module; §13 is the review response, including the maintainer's changes.
+26. **Components round** (§7.8a; components CONCEPT §2, §11, §15):
+    - **Toast and toolbar are compositions** (`@3sln/ui/toast`, `/toolbar`), not core.
+    - Core adds `ui.context` (focus, visibility and manual tags; most specific wins) and the registries `ui.commands`, `ui.i18n` and `ui.gesture`.
+    - `ui.keys` gains `when`, one key-identity rule (`identify`), `candidates()`, `cancel()`, `keysOf()` and `format({t})`. `Infinity` sequence timeout is fixed. Sequences end on click, focus and blur.
+    - `ui.layers` gains `{surface}` and notices plain `showModal()`.
+    - Core budget ≤ 30 KB min+gz; the prototype measures 32.2 KB. DS install checks still pass 26/26 in Chromium and Firefox.
+

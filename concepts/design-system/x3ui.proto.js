@@ -448,6 +448,73 @@
   }
 
   /* ===================================================================== *
+   * 6a. Context: named, labelled UI flags for when-clauses                  *
+   * ===================================================================== */
+  // Three sources, no global observers: focus (one capture focusin/focusout pair,
+  // composedPath, so shadow roots work), visibility (one IntersectionObserver per
+  // tracked element) and manual set(). Command surfaces (palette, search, nook menu:
+  // layers pushed with {surface:true}) never count as a focus change, so a command
+  // picked from the palette sees the context the app had when the palette opened.
+  function createContext(win, pkg) {
+    const doc = win.document;
+    const t = new win.EventTarget();
+    const defs = new Map(), manual = new Map(), tracked = new Map();
+    let focused = new Set(), pend = false;
+    const changed = () => { if (pend) return; pend = true; win.queueMicrotask(() => { pend = false; t.dispatchEvent(new win.Event('change')); }); };
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const deepPath = () => { let a = doc.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; const p = []; for (let n = a; n; n = n.parentNode || n.host) p.push(n); return p; };
+    function refocus(path) {
+      if (path.some(n => pkg.layers.isSurface(n))) return;
+      const next = new Set();
+      for (const [name, set] of tracked) for (const r of set) if (r.focus && path.includes(r.el)) { next.add(name); r.at = ++seq; }
+      if (next.size !== focused.size || [...next].some(n => !focused.has(n))) { focused = next; changed(); }
+    }
+    let seq = 0;
+    doc.addEventListener('focusin', e => refocus(e.composedPath()), true);
+    doc.addEventListener('focusout', e => { if (!e.relatedTarget) win.setTimeout(() => refocus(deepPath())); }, true);
+    const kindOf = id => defs.get(id)?.kind ?? (id.endsWith('.focused') ? 'focus' : id.endsWith('.visible') ? 'visible' : 'manual');
+    const base = id => id.replace(/\.(focused|visible)$/, '');
+    function has(id) {
+      const k = kindOf(id), n = base(id);
+      if (k === 'focus' && tracked.has(n)) return focused.has(n);
+      if (k === 'visible' && tracked.has(n)) return [...tracked.get(n)].some(r => r.visibleNow);
+      return !!manual.get(id);
+    }
+    const terms = when => (typeof when === 'string' ? when.trim().split(/\s+/) : Array.isArray(when) ? when : []).filter(Boolean);
+    const WEIGHT = {focus: 4, manual: 2, visible: 1};
+    return Object.assign(t, {
+      define(id, {label, not, kind} = {}) { defs.set(id, {label, not, kind}); changed(); return t; },
+      set(id, v = true) { if (!!manual.get(id) === !!v) return; manual.set(id, !!v); changed(); },
+      has,
+      /** when: undefined | 'a !b' | ['a', '!b'] (all-of, ! negates) | (ctx) => bool (escape hatch) */
+      matches(when, ctx) { if (!when) return true; if (typeof when === 'function') return !!when(ctx); return terms(when).every(x => (x[0] === '!' ? !has(x.slice(1)) : has(x))); },
+      /** Most-specific wins: each term weighs by what it tests: focus 4 > manual 2 > visible 1 (a negation
+       *  weighs like its term: `!card.revealed` is as specific as `card.revealed`); a function counts 1. */
+      specificity(when) { if (!when) return 0; if (typeof when === 'function') return 1; return terms(when).reduce((s, x) => s + WEIGHT[kindOf(x[0] === '!' ? x.slice(1) : x)], 0); },
+      terms,
+      label(term) { const neg = term[0] === '!'; const id = neg ? term.slice(1) : term; const d = defs.get(id); const l = d?.label ?? id; return neg ? (d?.not ?? `Not: ${l.charAt(0).toLowerCase() + l.slice(1)}`) : l; },
+      /** track(el, 'table', {focus, visible}) → disposer. Defines '<name>.focused' / '<name>.visible'. */
+      track(el, name, {focus = true, visible = false, threshold = 0.25, labels = {}} = {}) {
+        const r = {el, focus, visible, visibleNow: false, at: 0};
+        (tracked.get(name) ?? tracked.set(name, new Set()).get(name)).add(r);
+        if (focus && !defs.has(`${name}.focused`)) defs.set(`${name}.focused`, {label: labels.focused ?? `${cap(name)} is focused`, kind: 'focus'});
+        if (visible && !defs.has(`${name}.visible`)) defs.set(`${name}.visible`, {label: labels.visible ?? `${cap(name)} visible`, kind: 'visible'});
+        let io = null;
+        if (visible) {
+          io = new win.IntersectionObserver(es => { const e = es.at(-1); const v = e.isIntersecting && e.intersectionRatio >= Math.min(threshold, 0.999); if (v !== r.visibleNow) { r.visibleNow = v; changed(); } }, {threshold: [0, threshold]});
+          io.observe(el);
+        }
+        if (focus) refocus(deepPath());
+        changed();
+        return () => { tracked.get(name)?.delete(r); if (!tracked.get(name)?.size) tracked.delete(name); io?.disconnect(); focused.delete(name); changed(); };
+      },
+      /** The tracked element that holds focus for a name (for payloads), else null. */
+      target(name) { const s = [...(tracked.get(name) ?? [])].filter(r => r.focus && focused.has(name)).sort((a, b) => b.at - a.at); return s[0]?.el ?? null; },
+      active() { const out = []; for (const [n, s] of tracked) { if (focused.has(n)) out.push(`${n}.focused`); if ([...s].some(r => r.visibleNow)) out.push(`${n}.visible`); } for (const [id, v] of manual) if (v) out.push(id); return out.map(id => ({id, label: t.label(id)})); },
+    });
+  }
+
+  /* ===================================================================== *
    * 6. Keyboard registry (the nook seam)                                    *
    * ===================================================================== */
   function createKeys(win, pkg) {
@@ -459,14 +526,43 @@
     const cfg = {sequenceTimeout: 1500};
     nav.keyboard?.getLayoutMap?.().then(m => { layoutMap = m; }).catch(() => {});
     const GLYPH = isMac ? {Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘'} : {Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Meta: 'Win'};
-    const ORDER = isMac ? ['Ctrl', 'Alt', 'Shift', 'Meta'] : ['Ctrl', 'Alt', 'Shift', 'Meta']; // Apple: ⌃⌥⇧⌘
+    const ORDER = ['Ctrl', 'Alt', 'Shift', 'Meta']; // Apple: ⌃⌥⇧⌘
     const KEYNAME = {ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ' ': 'Space', Escape: 'Esc', Enter: '↵'};
-    const ALIAS = {Control: 'Ctrl', Option: 'Alt', Cmd: 'Meta', Command: 'Meta', Space: ' ', Esc: 'Escape', Spacebar: ' '};
+    const ALIAS = {Control: 'Ctrl', Option: 'Alt', Cmd: 'Meta', Command: 'Meta', Space: ' ', Esc: 'Escape', Spacebar: ' ', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Minus: '-', Equal: '='};
+    const US = {Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`', IntlBackslash: '<'};
     const RESERVED = ['Mod+W', 'Mod+T', 'Mod+N', 'Mod+Q', 'Mod+L', 'Mod+R', 'Mod+Shift+T', 'Mod+Shift+N', 'Mod+Tab', 'Alt+F4', 'F5', 'Tab', 'Shift+Tab', 'Escape'];
     const NAVKEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
     const ACTIVATES = 'button,a[href],summary,select,[role=button],[role=link],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=tab],[role=checkbox],[role=switch],[role=option]';
     const ARROWS = 'input[type=range],[role=slider],[role=radio],[role=tab],[role=option],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],select,[role=listbox],[role=grid],[role=tree]';
+    const editable = el => el && (el.isContentEditable || /^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/i.test(el.type)));
+    const isSym = k => k.length === 1 && !/[a-z0-9 ]/i.test(k);
 
+    /**
+     * THE key-identity rule. Matcher, recorder (identify) and display (format) all use it,
+     * so what you record is what fires, on every layout:
+     *  1. digits by position (code): AZERTY's unshifted &é" row and ⌥1 are 1, 2, 3;
+     *  2. printable ASCII e.key = what the key types (AZERTY Ctrl+A is A, QWERTZ Z is Z),
+     *     with or without Alt (Windows/Linux Alt never mangles e.key);
+     *  3. named keys by name (Space, Enter, F5, MediaPlayPause…);
+     *  4. non-ASCII or dead e.key (Mac ⌥ chars like ≤ å, Cyrillic): the layout's base
+     *     character for that position (getLayoutMap), else the US character for the code.
+     * Symbols ignore Shift (? on every layout); letters, digits and named keys keep it.
+     */
+    function keyOf(e) {
+      const k = e.key ?? '', c = e.code ?? '';
+      if (/^(Digit|Numpad)\d$/.test(c)) return c.slice(-1);
+      if (k.length === 1 && /^[\x21-\x7e]$/.test(k)) return k.toLowerCase();
+      if (k === ' ' || c === 'Space') return ' ';
+      if (k.length > 1 && !/^(Dead|Unidentified|Process)$/.test(k)) return k;
+      const b = layoutMap?.get?.(c);
+      if (b && /^[\x21-\x7e]$/.test(b)) return b.toLowerCase();
+      if (c.startsWith('Key')) return c.slice(3).toLowerCase();
+      return US[c] ?? k;
+    }
+    function eventMods(e) {
+      const altGr = e.getModifierState?.('AltGraph');
+      return {Ctrl: e.ctrlKey && !altGr, Alt: e.altKey && !altGr, Shift: e.shiftKey, Meta: e.metaKey};
+    }
     /** "Mod+Shift+K" -> {mods:Set<Ctrl|Alt|Shift|Meta>, key}. Mod resolves per platform. */
     function chord(str) {
       const parts = str.split('+').filter((p, i, a) => p !== '' || i === a.length - 1);
@@ -477,43 +573,33 @@
       return {mods, key};
     }
     const parse = combo => combo.trim().split(/\s+/).map(chord);
-    const norm = ch => [...ORDER.filter(m => ch.mods.has(m)), ch.key.length === 1 ? ch.key.toLowerCase() : ch.key].join('+');
+    const canon = (mods, key) => { const k = key.length === 1 ? key.toLowerCase() : key; return [...ORDER.filter(m => mods.has(m) && !(m === 'Shift' && isSym(k))), k].join('+'); };
+    const norm = ch => canon(ch.mods, ch.key);
     const normCombo = combo => parse(combo).map(norm).join(' ');
-    const editable = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-    function eventMods(e) {
-      const altGr = e.getModifierState?.('AltGraph');
-      return {Ctrl: e.ctrlKey && !altGr, Alt: e.altKey && !altGr, Shift: e.shiftKey, Meta: e.metaKey};
-    }
-    /** Layout-robust matching (ruling §3): letters by e.key unless Alt/non-ASCII -> e.code; digits by e.code; symbols by e.key (Shift ignored); named keys exact. */
-    function matches(ch, e) {
-      const m = eventMods(e), k = ch.key;
-      let keyOk, shiftMatters = true;
-      if (/^[a-z]$/i.test(k)) {
-        const ascii = /^[\x21-\x7e]$/.test(e.key);
-        const typed = !m.Alt && ascii ? e.key.toLowerCase() : e.code?.startsWith('Key') ? e.code.slice(3).toLowerCase() : String(e.key).toLowerCase();
-        keyOk = typed === k.toLowerCase();
-      } else if (/^[0-9]$/.test(k)) {
-        keyOk = e.code ? e.code === `Digit${k}` || e.code === `Numpad${k}` : e.key === k;
-      } else if (k.length === 1 && k !== ' ') {
-        keyOk = e.key === k; shiftMatters = false;
-      } else {
-        keyOk = e.key === k || (k === ' ' && e.code === 'Space');
-      }
-      if (!keyOk) return false;
-      for (const mod of ['Ctrl', 'Alt', 'Meta']) if (m[mod] !== ch.mods.has(mod)) return false;
-      return !shiftMatters || m.Shift === ch.mods.has('Shift');
+    const eventCanon = e => { const m = eventMods(e); return canon(new Set(ORDER.filter(x => m[x])), keyOf(e)); };
+    const matches = (ch, e) => norm(ch) === eventCanon(e);
+    /** identify(keydownEvent) → 'Mod+Shift+K' (the recorder's output; same rule as matching). */
+    function identify(e) {
+      const m = eventMods(e), key = keyOf(e), mods = [];
+      if (isMac ? m.Meta : m.Ctrl) mods.push('Mod');
+      if (isMac && m.Ctrl) mods.push('Ctrl');
+      if (!isMac && m.Meta) mods.push('Meta');
+      if (m.Alt) mods.push('Alt');
+      if (m.Shift && !isSym(key)) mods.push('Shift');
+      return [...mods, key === ' ' ? 'Space' : key.length === 1 ? key.toUpperCase() : key].join('+');
     }
     const combosOf = b => overrides.get(b.id) ?? [].concat(b.keys);
-    function format(combo) {
+    /** format(combo, {t}) — t translates WORD forms only (Ctrl, Shift, Win, Space, Esc, then): Apple glyphs never change.
+     *  The i18n chain lives in core, so composites pass t = w => ui.i18n.t(w, 'x3ui.keymap'). */
+    function format(combo, {t: tw = w => w} = {}) {
       return parse(combo).map(ch => {
-        const mods = ORDER.filter(x => ch.mods.has(x)).map(x => GLYPH[x]);
+        const mods = ORDER.filter(x => ch.mods.has(x)).map(x => (isMac ? GLYPH[x] : tw(GLYPH[x])));
         let k = KEYNAME[ch.key] ?? ch.key;
-        if (/^[a-z]$/i.test(ch.key) && layoutMap?.get(`Key${ch.key.toUpperCase()}`)) k = layoutMap.get(`Key${ch.key.toUpperCase()}`);
+        if (k === 'Space' || k === 'Esc') k = tw(k);
         if (k.length === 1) k = k.toUpperCase();
         return isMac ? mods.join('') + k : [...mods, k].join('+');
-      }).join(' then ');
+      }).join(` ${tw('then')} `);
     }
-    /** aria-keyshortcuts uses Control/Meta names; render them, never re-map Control to ⌘. */
     const formatAria = aria => aria.split(' ').map(c => format(c.replace(/\bControl\b/g, 'Ctrl'))).join(' / ');
     function syncAria(b) {
       if (!b.target) return;
@@ -521,36 +607,43 @@
         .map(c => [...chord(c).mods].sort((a, z) => ORDER.indexOf(a) - ORDER.indexOf(z)).map(m => (m === 'Ctrl' ? 'Control' : m)).concat(chord(c).key === ' ' ? 'Space' : chord(c).key).join('+'));
       b.target.setAttribute('aria-keyshortcuts', v.join(' '));
     }
-    /** validate(id, keys) -> {ok, problems:[{combo, reason:'invalid'|'reserved'|'duplicate'|'prefix', with:[ids]}]} */
-    function validate(id, keys) {
+    /** validate(id, keys, {when}) -> problems; duplicates/prefixes only count when the two whens can be live together. */
+    function validate(id, keys, {when} = {}) {
       const problems = [];
       const reserved = new Set(RESERVED.map(normCombo));
+      const self = binds.get(id);
+      const w = when ?? self?.when;
+      const disjoint = (a, b) => { const A = pkg.context.terms(a), B = pkg.context.terms(b); return A.some(x => B.includes(x[0] === '!' ? x.slice(1) : '!' + x)); };
       for (const combo of [].concat(keys)) {
         let n;
         try { n = normCombo(combo); } catch { problems.push({combo, reason: 'invalid', with: []}); continue; }
         if (!n) { problems.push({combo, reason: 'invalid', with: []}); continue; }
         if (reserved.has(n)) problems.push({combo, reason: 'reserved', with: []});
-        const dup = [], pre = [];
+        const dup = [], pre = [], shadow = [];
         for (const b of binds.values()) {
           if (b.id === id) continue;
           for (const other of combosOf(b)) {
             const o = normCombo(other);
-            if (o === n) dup.push(b.id);
-            else if (o.startsWith(n + ' ') || n.startsWith(o + ' ')) pre.push(b.id);
+            const sameWhen = JSON.stringify(pkg.context.terms(b.when).sort()) === JSON.stringify(pkg.context.terms(w).sort()) && typeof b.when !== 'function' && typeof w !== 'function';
+            if (o === n) (sameWhen ? dup : shadow).push(b.id);
+            else if ((o.startsWith(n + ' ') || n.startsWith(o + ' ')) && !disjoint(b.when, w)) pre.push(b.id);
           }
         }
         if (dup.length) problems.push({combo, reason: 'duplicate', with: dup});
+        if (shadow.length) problems.push({combo, reason: 'context', with: shadow}); // same key, different context: allowed (most specific wins)
         if (pre.length) problems.push({combo, reason: 'prefix', with: pre});
       }
-      return {ok: !problems.some(p => p.reason !== 'duplicate'), problems};
+      return {ok: !problems.some(p => p.reason !== 'duplicate' && p.reason !== 'context'), problems};
     }
-    const best = list => list.sort((a, b) => (b.b.priority - a.b.priority) || (b.b.order - a.b.order))[0];
+    const live = b => pkg.context.matches(b.when) && !(b.enabled && !b.enabled());
+    const rank = (a, b) => (pkg.context.specificity(b.b.when) - pkg.context.specificity(a.b.when)) || (b.b.priority - a.b.priority) || (b.b.order - a.b.order);
+    const best = list => list.sort(rank)[0];
     function eligible(e, origin) {
       const inField = editable(origin);
       const blocking = pkg.layers.blocking;
       const activates = origin?.closest?.(ACTIVATES) && (e.key === ' ' || e.key === 'Enter');
       const arrows = origin?.closest?.(ARROWS) && /^Arrow|^Home$|^End$/.test(e.key);
-      return [...binds.values()].filter(b => !(b.when && !b.when()) && !(inField && !b.allowInEditable) && !(blocking && !b.inLayer)
+      return [...binds.values()].filter(b => live(b) && !(inField && !b.allowInEditable) && !(blocking && !b.inLayer)
         && !(e.repeat && !b.repeat) && !((activates || arrows) && !b.overrideControls));
     }
     function run(c, e) {
@@ -559,10 +652,13 @@
       t.dispatchEvent(new win.CustomEvent('run', {detail: {id: c.b.id}}));
     }
     function onKey(e) {
-      if (e.defaultPrevented || e.isComposing || e.key === 'Process' || e.key === 'Dead') return;
+      const modified = e.ctrlKey || e.metaKey || e.altKey;
+      if (e.defaultPrevented || e.isComposing || e.key === 'Process' || (e.key === 'Dead' && !modified)) return;
       if (['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'].includes(e.key)) return;
       const origin = e.composedPath()[0];
       if (pending) {
+        // A sequence never continues inside a field: the key types, the sequence ends.
+        if (editable(origin)) { reset({cancelled: true}); return; }
         const next = pending.filter(c => matches(c.chords[depth], e));
         if (next.length) {
           const done = next.filter(c => c.chords.length === depth + 1);
@@ -574,7 +670,6 @@
         // navigation -> cancelled, native action kept; Escape -> cancelled, swallowed.
         const prefix = pending[0].chords.slice(0, depth).map(norm).join(' ');
         reset({deadEnd: true, prefix});
-        const modified = e.ctrlKey || e.metaKey || e.altKey;
         if (e.key === 'Escape') { e.preventDefault(); return; }
         if (NAVKEYS.has(e.key)) return;
         if (!modified) { e.preventDefault(); return; }
@@ -583,14 +678,14 @@
       const first = pool.filter(c => matches(c.chords[0], e));
       if (!first.length) return;
       const singles = first.filter(c => c.chords.length === 1);
-      if (singles.length) return run(best(singles), e); // prefix clashes are refused by validate()/warned by bind()
+      if (singles.length) return run(best(singles), e);
       e.preventDefault(); pending = first; depth = 1; arm(first);
     }
     function arm(list) {
       win.clearTimeout(seqTimer);
-      seqTimer = win.setTimeout(() => reset({timeout: true}), cfg.sequenceTimeout);
+      if (Number.isFinite(cfg.sequenceTimeout)) seqTimer = win.setTimeout(() => reset({timeout: true}), cfg.sequenceTimeout);
       t.dispatchEvent(new win.CustomEvent('pending', {detail: {depth, prefix: list[0].chords.slice(0, depth).map(norm).join(' '),
-        candidates: list.map(c => ({id: c.b.id, label: c.b.label, keys: format(c.combo)}))}}));
+        candidates: list.map(c => ({id: c.b.id, label: c.b.label, keys: format(c.combo), next: c.combo.trim().split(/\s+/).slice(depth).join(' ')}))}}));
     }
     function reset(info) {
       if (!pending) return;
@@ -598,12 +693,18 @@
       t.dispatchEvent(new win.CustomEvent('pending', {detail: info?.deadEnd ? {deadEnd: true, prefix: info.prefix} : null}));
     }
     win.document.addEventListener('keydown', onKey);
+    // A pending sequence ends on any pointer press or focus move (so it can't complete in a field later).
+    win.document.addEventListener('pointerdown', () => reset({cancelled: true}), true);
+    win.document.addEventListener('focusin', () => reset({cancelled: true}), true);
+    win.addEventListener('blur', () => reset({cancelled: true}));
+    const entry = b => ({id: b.id, label: b.label, group: b.group, priority: b.priority, keys: combosOf(b), display: combosOf(b).map(format),
+      when: b.when, whenLabels: typeof b.when === 'function' ? ['(custom condition)'] : pkg.context.terms(b.when).map(pkg.context.label), live: live(b)});
     return Object.defineProperties(t, {
       isMac: {value: isMac},
       bind: {value(def) {
         const b = {repeat: false, group: 'General', priority: 0, ...def, order: ++order};
-        const v = validate(b.id, combosOf(b));
-        if (v.problems.some(p => p.reason !== 'duplicate')) console.warn(`ui.keys.bind("${b.id}"):`, v.problems.map(p => `${p.combo} ${p.reason}${p.with.length ? ' with ' + p.with.join(',') : ''}`).join('; '));
+        const v = validate(b.id, combosOf(b), {when: b.when});
+        if (v.problems.some(p => !['duplicate', 'context'].includes(p.reason))) console.warn(`ui.keys.bind("${b.id}"):`, v.problems.map(p => `${p.combo} ${p.reason}${p.with.length ? ' with ' + p.with.join(',') : ''}`).join('; '));
         binds.set(b.id, b); syncAria(b);
         t.dispatchEvent(new win.Event('change'));
         return () => { if (binds.get(b.id) === b) { binds.delete(b.id); b.target?.removeAttribute('aria-keyshortcuts'); t.dispatchEvent(new win.Event('change')); } };
@@ -611,7 +712,31 @@
       remap: {value(id, keys) { keys ? overrides.set(id, [].concat(keys)) : overrides.delete(id); const b = binds.get(id); if (b) syncAria(b); t.dispatchEvent(new win.Event('change')); }},
       validate: {value: validate},
       configure: {value(o = {}) { Object.assign(cfg, o); return {...cfg}; }},
-      list: {value: () => [...binds.values()].map(b => ({id: b.id, label: b.label, group: b.group, priority: b.priority, keys: combosOf(b), display: combosOf(b).map(format)}))},
+      /** cancel() ends a pending sequence without synthesising any key event. */
+      cancel: {value: () => reset({cancelled: true})},
+      pending: {get: () => !!pending},
+      list: {value: () => [...binds.values()].map(entry)},
+      /** keysOf(id) → effective combos (remaps applied), without evaluating any `when`. */
+      keysOf: {value: id => { const b = binds.get(id); return b ? combosOf(b) : []; }},
+      /** candidates({mods:['Alt'] | prefix:'g', inField}) → live bindings that could follow the partial input. */
+      candidates: {value({mods, prefix, inField = false} = {}) {
+        const want = mods ? new Set([...mods].map(m => (m === 'Mod' ? (isMac ? 'Meta' : 'Ctrl') : ALIAS[m] ?? m))) : null;
+        const out = [];
+        for (const b of binds.values()) {
+          if (!live(b) || (inField && !b.allowInEditable) || (pkg.layers.blocking && !b.inLayer)) continue;
+          combosOf(b).forEach(combo => {
+            const ch = parse(combo);
+            if (prefix != null) { if (ch.length > 1 && norm(ch[0]) === normCombo(prefix)) out.push({id: b.id, label: b.label, keys: format(combo), next: combo.trim().split(/\s+/).slice(1).join(' ')}); }
+            else if (want && ch.length === 1 && ch[0].mods.size === want.size && [...want].every(m => ch[0].mods.has(m))) out.push({id: b.id, label: b.label, keys: format(combo), key: ch[0].key});
+          });
+        }
+        // one entry per key: the binding that would win now
+        const byKey = new Map();
+        for (const c of out) { const k = c.key ?? c.next; const prev = byKey.get(k); if (!prev || rank({b: binds.get(c.id)}, {b: binds.get(prev.id)}) < 0) byKey.set(k, c); }
+        return [...byKey.values()];
+      }},
+      identify: {value: identify},
+      keyOf: {value: keyOf},
       format: {value: format},
       formatAria: {value: formatAria},
       reserved: {get: () => [...RESERVED]},
@@ -628,8 +753,13 @@
     const stack = [];
     const t = new win.EventTarget();
     const emit = () => t.dispatchEvent(new win.Event('change'));
-    doc.addEventListener('toggle', e => { if (e.target?.matches?.('[popover]:not(x3ui-tooltip,x3ui-toasts)')) emit(); }, true);
+    doc.addEventListener('toggle', e => { if (e.target?.matches?.('[popover]:not(x3ui-tooltip,x3ui-toasts), dialog')) emit(); }, true);
     doc.addEventListener('close', emit, true);
+    // A plain dialog.showModal() (not via ui.dialog) fires no toggle in older engines, but it always moves
+    // focus into the dialog: re-check the set of open modals on focusin and emit only if it changed.
+    let modalSig = '';
+    const sig = () => [...doc.querySelectorAll('dialog[open]')].map(d => (d.matches(':modal') ? 'm' : 'd')).join('');
+    doc.addEventListener('focusin', () => { const s = sig(); if (s !== modalSig) { modalSig = s; emit(); } }, true);
     const nonLayer = 'x3ui-tooltip,x3ui-toasts,[data-x3-layer=none]';
     const native = () => [...doc.querySelectorAll('dialog[open],:popover-open')]
       .filter(el => !el.matches(nonLayer) && !stack.some(s => s.el === el || s.container === el))
@@ -637,8 +767,10 @@
     const all = () => [...stack.filter(s => s.container.isConnected && (s.container.matches(':popover-open') || s.container.open)), ...native()];
     const inside = (entry, node) => { for (let n = node; n; n = n.parentNode || n.host) if (n === entry.container || n === entry.el) return true; return false; };
     return Object.defineProperties(t, {
-      push: {value(el, {modal = false, passive = false, container = el} = {}) {
-        if (!stack.some(s => s.el === el)) stack.push({el, container, modal, passive});
+      /** surface:true = a command surface (palette, search, nook menu): ui.context ignores focus inside it,
+       *  and ui.commands keeps commands available under it (only their keys pause). */
+      push: {value(el, {modal = false, passive = false, container = el, surface = false} = {}) {
+        if (!stack.some(s => s.el === el)) stack.push({el, container, modal, passive, surface});
         emit();
       }},
       remove: {value(el) { const i = stack.findIndex(s => s.el === el); if (i >= 0) stack.splice(i, 1); emit(); }},
@@ -650,6 +782,7 @@
       /** Any open, non-passive layer (menus, popovers, dialogs): app keys pause. */
       blocking: {get: () => all().some(s => s.modal || !s.passive)},
       contains: {value: node => all().some(s => inside(s, node))},
+      isSurface: {value: node => stack.some(s => s.surface && (s.el === node || s.container === node))},
     });
   }
   function visibleRect(win) {
@@ -1476,7 +1609,10 @@
       },
     };
     for (const [k, v] of Object.entries(Object.getOwnPropertyDescriptors(api))) Object.defineProperty(pkg, k, {...v, enumerable: true});
+    pkg.context = createContext(win, pkg);
     pkg.keys = createKeys(win, pkg);
+    // Context changes alter which bindings are LIVE, not the registry: a separate 'live' event (no list rebuilds).
+    pkg.context.addEventListener('change', () => pkg.keys.dispatchEvent(new win.Event('live')));
     pkg.motion = createMotion(win, doc);
     wreg.packages.set(doc, pkg);
     livePackages.add(pkg);

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-x3-app="tomo">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -29,16 +29,16 @@
   .mini .ti{flex:1;min-inline-size:0;font-size:var(--x3-text-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mini .time{font:var(--x3-text-xs)/1 var(--x3-font-mono);color:var(--x3-fg-muted);display:flex;justify-content:space-between}
   .mini button{inline-size:2.75rem;block-size:2.75rem;display:grid;place-items:center;border-radius:50%}
-  .mini button[aria-disabled=true]{opacity:.4}
+  .mini button.x3-unavailable{opacity:.4}
   /* Conventional chrome: the tab bar. */
   .tabbar{position:fixed;inset-inline:0;inset-block-end:0;z-index:4;margin:0 auto;max-inline-size:480px;display:grid;grid-template-columns:repeat(5,1fr);block-size:calc(var(--tab-h) + var(--x3-inset-bottom));padding:0 14px var(--x3-inset-bottom);background:var(--x3-surface-1);box-shadow:0 -1px 0 var(--x3-line)}
   .tabbar a,.tabbar x3ui-nook-dock > a{display:grid;place-items:center;gap:2px;font-size:var(--x3-text-xs);color:var(--x3-fg-muted);padding-block:var(--x3-space-2)}
   .tabbar a[aria-current=page]{color:var(--x3-accent-text)}
   .tabbar x3ui-icon{--x3-icon-size:1.35rem}
   /* D: the app maps nook states to ITS chrome. Floating nook = minimal: no tab bar. */
-  x3ui-nook-frame:state(floating) .tabbar, x3ui-nook-frame[data-mode=floating] .tabbar{display:none}
-  x3ui-nook-frame:state(floating) .mini, x3ui-nook-frame[data-mode=floating] .mini{inset-block-end:var(--x3-inset-bottom);padding-inline-end:84px;padding-block-end:calc(var(--x3-space-2) + var(--x3-inset-bottom))}
-  x3ui-nook-frame:state(floating) .app, x3ui-nook-frame[data-mode=floating] .app{padding-block-end:170px}
+  x3ui-nook-frame:state(floating) .tabbar{display:none}
+  x3ui-nook-frame:state(floating) .mini{inset-block-end:var(--x3-inset-bottom);padding-inline-end:84px;padding-block-end:calc(var(--x3-space-2) + var(--x3-inset-bottom))}
+  x3ui-nook-frame:state(floating) .app{padding-block-end:170px}
   .demo{position:fixed;inset-block-start:calc(8px + var(--x3-inset-top));inset-inline-end:8px;z-index:5}
   .demo summary{list-style:none;cursor:pointer;font-size:var(--x3-text-xs);padding:.3rem .6rem;border-radius:999px;background:var(--x3-surface-inverse);color:var(--x3-fg-inverse)}
   .demo .panel{margin-block-start:6px;inline-size:min(20rem, calc(100vw - 16px));padding:var(--x3-space-3);border-radius:var(--x3-radius-card);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float);font-size:var(--x3-text-sm);display:grid;gap:var(--x3-space-2)}
@@ -117,16 +117,17 @@
   const tr = fakeTransport({duration: 5400, chapters: [{start: 0, title: 'One'}, {start: 1300, title: 'Two'}, {start: 2900, title: 'Three'}]});
   window.__tr = tr;
   mediaCommands(ui, tr, {quick: {toggle: 99, seek: 85, rate: 80}});
+  X3C.mediaSession(ui, tr, {metadata: (st) => ({title: st.title ?? '', artist: 'Tomo'})}); // the page's one session owner
   function play(b) { tr.load(b.title); tr.play(); }
   tr.addEventListener('change', () => { const s = tr.state(); document.getElementById('np').textContent = s.title ? `${s.title} · ${s.chapter?.title ?? ''}` : 'Nothing playing'; document.getElementById('pos').textContent = fmtTime(s.position); document.getElementById('dur').textContent = s.title ? `-${fmtTime(s.duration - s.position)}` : '–'; });
-  for (const b of document.querySelectorAll('[data-command]')) ui.commands.bind(b, b.dataset.command);
+  ui.commands.bindAll(document);
   document.getElementById('seek').addEventListener('x3ui-scrub', (e) => { const prev = e.detail.previous; ui.toastAt(`Moved to ${fmtTime(e.detail.value)}`, {undo: () => ui.commands.invoke('player.seek', prev, {source: 'undo'})}); });
 
   /* ---- navigation: go commands are the shared logic for tabs AND nook ---- */
   const ROUTES = [['home', 'Home', 'home', 'H', 40], ['library', 'Library', 'library', 'L', 97], ['search', 'Search', 'search', 'S', 96], ['downloads', 'Downloads', 'cloud-download', 'D', 41], ['settings', 'Settings', 'settings', ',', 20]];
   let route = 'library';
-  const go = (r) => { route = r; for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === `v-${r}`); document.getElementById('title').textContent = ROUTES.find((x) => x[0] === r)[1]; for (const a of document.querySelectorAll('[data-go]')) a.setAttribute('aria-current', a.dataset.go === r ? 'page' : 'false'); ui.commands.context.set({route}); log(`go ${r}`); };
-  ui.commands.register(ROUTES.map(([id, label, icon, key, prio]) => ({name: `go.${id}`, kind: 'go', label, icon, group: 'Go to', priority: prio, quick: prio >= 90 ? prio : false, keys: [`G ${key}`], current: (c) => c.route === id, run: () => { location.hash = id; } })));
+  const go = (r) => { route = r; for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === `v-${r}`); document.getElementById('title').textContent = ROUTES.find((x) => x[0] === r)[1]; for (const a of document.querySelectorAll('[data-go]')) a.setAttribute('aria-current', a.dataset.go === r ? 'page' : 'false'); ui.commands.changed(); log(`go ${r}`); };
+  ui.commands.register(ROUTES.map(([id, label, icon, key, prio]) => ({name: `go.${id}`, kind: 'go', label, icon, group: 'Go to', priority: prio, quick: prio >= 90 ? prio - 1 : false, keys: [`G ${key}`], current: () => route === id, run: () => { location.hash = id; } })));
   addEventListener('hashchange', () => go(location.hash.slice(1) || 'library'));
   ui.commands.register({name: 'app.sync', label: 'Sync now', icon: 'refresh', group: 'App', run: () => ui.toastAt('Synced')});
   ui.commands.register({name: 'view.theme', kind: 'choice', label: 'Theme', icon: 'system', group: 'View', options: [{value: 'light dark', label: 'System'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], value: () => document.documentElement.style.colorScheme || 'light dark', run: (v) => { document.documentElement.style.colorScheme = v; }});

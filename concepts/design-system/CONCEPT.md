@@ -725,6 +725,32 @@ The first wave is plain custom elements. They are slot-based wrappers around nat
 
 ---
 
+### 7.8a Components round (2026-12-01): changes to `ui.keys`, a new `ui.context`, layer flags
+
+Made by the components architect (`concepts/components/CONCEPT.md` §11, §15). Prototype source: `scratch/ds/x3ui.proto.src.js`.
+
+- **`ui.context` (new, core):**
+  - `define(id, {label, not})`, `track(el, name, {focus, visible})` → disposer, `set(id, bool)`, `has`, `matches(when)`, `specificity(when)`, `label(term)`, `active()`, `target(name)`.
+  - Focus comes from one capture `focusin`/`focusout` pair plus `composedPath()`, so it works in shadow roots. Visibility uses one `IntersectionObserver` per tracked element. There are no global observers.
+  - Focus inside a layer pushed with `{surface: true}` doesn't count, so a palette sees the app's context.
+- **`ui.keys`:**
+  - `bind({when, enabled})`: `when` = context tags (`'a !b'`, an array, or a function). The **most specific live binding wins**: each term weighs focus 4, manual 2, visible 1 (a negation weighs like its term), then `priority`, then recency.
+  - **One key-identity rule** shared by matcher, recorder and display: digits by code; printable ASCII `e.key`, even with Alt; named keys; otherwise the layout map, else the US character for the code. Exposed as `identify(e)` and `keyOf(e)`.
+  - `format(combo, {t})` translates word forms only (Ctrl, Shift, Space, Esc, then; never Apple glyphs), and no longer re-maps letters.
+  - `candidates({mods | prefix, inField})` returns live winners only. `cancel()` and `pending`. `keysOf(id)`.
+  - `validate()` adds reason `'context'`: the same key in another context is allowed.
+  - **Fixed:** `sequenceTimeout: Infinity` fired immediately.
+  - A pending sequence ends on pointerdown, focusin and blur, and never continues inside an editable.
+  - ⌥/dead-key chords match on Mac.
+  - Context changes fire a `live` event (not `change`).
+- **`ui.layers`:**
+  - `push(el, {surface})` and `isSurface(node)`.
+  - `change` now also fires for a plain `dialog.showModal()` (dialog `toggle` plus a focusin signature check).
+- **Boundary (maintainer):**
+  - **Toast and toolbar become compositions** (`@3sln/ui/toast`, `@3sln/ui/toolbar`); `install()` no longer registers them. The prototype still does, pending a physical move.
+  - Core also gains `ui.commands`, `ui.i18n` and `ui.gesture` (prototyped in the components proto).
+  - Core budget: ≤ 30 KB min+gz, measured at 32.2 KB in proto form (components CONCEPT §2.3).
+
 ## 8. Seams left for the nook redesign
 
 | Nook needs | @3sln/ui provides |

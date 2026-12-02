@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-x3-app="donki">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -27,14 +27,22 @@
   label.num input{inline-size:5rem}
   .tests{font-size:var(--x3-text-sm);color:var(--x3-fg-muted);display:grid;gap:.25rem}
   .tests b{color:var(--x3-fg)}
+  .grades button.x3-unavailable{opacity:.35}
+  .ctxbar{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;font-size:var(--x3-text-sm);justify-content:center}
+  #ctx span{padding:.1rem .5rem;border-radius:999px;background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);margin-inline:.15rem}
+  .audio{padding:var(--x3-space-3);border-radius:var(--x3-radius-card);background:var(--x3-surface-1);font-size:var(--x3-text-sm);display:flex;gap:.5rem;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
 <!-- Study (donki): numbers grade, Space reveals. Alt/Mod chords and g/c sequences elsewhere. -->
-<x3ui-command id="study.reveal" label="Show answer" icon="show" keys="Space, Enter" group="Study"></x3ui-command>
-<x3ui-command id="study.again" label="Again" icon="undo" keys="1" group="Study" disabled unavailable="after Show answer"></x3ui-command>
-<x3ui-command id="study.good" label="Good" icon="check" keys="3" group="Study" disabled unavailable="after Show answer"></x3ui-command>
-<x3ui-command id="study.easy" label="Easy" icon="star" keys="4" group="Study" disabled unavailable="after Show answer"></x3ui-command>
+<!-- Contexts: card.revealed (manual), table.focused (focus, inside a shadow root), player.visible (visibility). -->
+<x3ui-command id="study.reveal" label="Show answer" icon="show" keys="Space, Enter" group="Study" when="!card.revealed"></x3ui-command>
+<x3ui-command id="study.again" label="Again" icon="undo" keys="1" group="Study" when="card.revealed"></x3ui-command>
+<x3ui-command id="study.good" label="Good" icon="check" keys="3" group="Study" when="card.revealed"></x3ui-command>
+<x3ui-command id="study.easy" label="Easy" icon="star" keys="4" group="Study" when="card.revealed"></x3ui-command>
+<x3ui-command id="table.next" label="Next row" icon="chevron-down" keys="Space, J" group="Deck table" when="table.focused"></x3ui-command>
+<x3ui-command id="table.open" label="Open card" icon="edit" keys="Enter" group="Deck table" when="table.focused"></x3ui-command>
+<x3ui-command id="audio.toggle" label="Play / pause pronunciation" icon="play" keys="Space" group="Audio" when="player.visible"></x3ui-command>
 <x3ui-command id="deck.shuffle" label="Shuffle deck" icon="refresh" keys="Alt+S" group="Deck"></x3ui-command>
 <x3ui-command id="deck.stats" label="Deck statistics" icon="info" keys="Alt+I" group="Deck"></x3ui-command>
 <x3ui-command id="card.flag" label="Flag card" icon="flag" keys="Alt+F" group="Card"></x3ui-command>
@@ -59,11 +67,14 @@
         <div class="q">食べる</div>
         <div class="muted" id="ans" hidden>to eat (taberu)</div>
         <div class="grades">
-          <button commandfor="study.again" command="--invoke">Again <kbd>1</kbd></button>
-          <button commandfor="study.good" command="--invoke">Good <kbd>3</kbd></button>
-          <button commandfor="study.easy" command="--invoke">Easy <kbd>4</kbd></button>
+          <button data-command="study.again">Again <kbd>1</kbd></button>
+          <button data-command="study.good">Good <kbd>3</kbd></button>
+          <button data-command="study.easy">Easy <kbd>4</kbd></button>
         </div>
         <div class="row" style="justify-content:center"><label class="num">Typing field <input id="field" style="inline-size:12rem" placeholder="Option+e here types é"></label></div>
+        <div class="ctxbar"><span class="caps" style="margin:0">Context</span> <span id="ctx"></span></div>
+        <deck-table></deck-table>
+        <div class="audio" id="audio"><x3ui-icon key="volume"></x3ui-icon> Pronunciation player (Space plays it while visible, unless the table has focus: focus beats visibility)</div>
         <div class="timeline" id="timeline">Timeline: Option/Alt-click or Alt-drag here (a pointer modifier, never a hint)</div>
       </section>
       <section class="card">
@@ -92,15 +103,34 @@
   </div>
 </div>
 <script>
+// Donki renders everything in shadow roots: the table lives in one. ui.context.track sees through (composedPath).
+customElements.define('deck-table', class extends HTMLElement {
+  connectedCallback() {
+    const ui = X3C.extend(X3UI.install(document));
+    const r = this.attachShadow({mode: 'open'});
+    r.adoptedStyleSheets = [ui.css.norm, ui.css.base];
+    r.innerHTML = `<style>.t{display:grid;gap:2px;font-size:var(--x3-text-sm);text-align:start} .t:focus-visible{outline:2px solid var(--x3-focus);outline-offset:3px} .r{padding:.3rem .6rem;border-radius:6px} .r[aria-selected=true]{background:var(--x3-accent-soft)}</style>
+      <div class="t" tabindex="0" role="listbox" aria-label="Cards in deck">${['食べる to eat', '飲む to drink', '見る to see'].map((x, i) => `<div class="r" role="option" aria-selected="${i === 0}">${x}</div>`).join('')}</div>`;
+    this.list = r.querySelector('.t'); this.sel = 0;
+    ui.context.track(this.list, 'table', {focus: true, labels: {focused: 'Deck table is focused'}});
+  }
+  next() { this.sel = (this.sel + 1) % 3; [...this.list.children].forEach((c, i) => c.setAttribute('aria-selected', String(i === this.sel))); }
+});
 (() => {
   const ui = X3C.extend(X3UI.install(document), {app: 'donki'});
+  ui.context.define('card.revealed', {label: 'Answer shown', not: 'Answer hidden'});
+  ui.context.track(document.getElementById('audio'), 'player', {focus: false, visible: true, labels: {visible: 'Pronunciation player visible'}});
+  ui.commands.bindAll(document);
+  const ctx = document.getElementById('ctx');
+  ui.context.addEventListener('change', () => { ctx.replaceChildren(...ui.context.active().map((c) => X3C.h('span', {}, c.label))); });
   const logEl = document.getElementById('log');
   const log = (m) => { logEl.textContent = `${m}\n${logEl.textContent}`.slice(0, 4000); (window.__log ||= []).push(m); };
   ui.keymap.addEventListener('hold-log', (e) => log(`hold: ${e.detail}`));
   ui.keymap.addEventListener('sequence', (e) => log(`sequence: ${e.detail ? (e.detail.deadEnd ? `dead end after ${e.detail.prefix}` : `${e.detail.prefix} → ${e.detail.candidates.length} candidates`) : 'cleared'}`));
   document.addEventListener('x3ui-invoke', (e) => {
     log(`run ${e.detail.name} ← ${e.detail.source}`);
-    if (e.detail.name === 'study.reveal') { document.getElementById('ans').hidden = false; for (const id of ['study.again', 'study.good', 'study.easy']) document.getElementById(id).removeAttribute('disabled'); }
+    if (e.detail.name === 'study.reveal') { document.getElementById('ans').hidden = false; ui.context.set('card.revealed', true); }
+    if (e.detail.name === 'table.next') document.querySelector('deck-table').next();
     if (e.detail.name.startsWith('study.') && e.detail.name !== 'study.reveal') ui.toastAt(`Graded: ${ui.commands.get(e.detail.name).label}`);
   });
   document.getElementById('timeline').addEventListener('pointerdown', (e) => log(`timeline pointerdown altKey=${e.altKey}`));

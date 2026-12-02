@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-x3-app="studio">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,11 +16,11 @@
   .top h1{font-weight:var(--x3-weight-strong);margin-inline-end:var(--x3-space-3)}
   .top button{inline-size:2.25rem;block-size:2.25rem;display:grid;place-items:center;border-radius:var(--x3-radius-2)}
   .top button[aria-pressed=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
-  .top button[aria-disabled=true]{opacity:.4}
+  .top button.x3-unavailable{opacity:.4}
   .top .sep{inline-size:1px;block-size:1.5rem;background:var(--x3-line)}
   .top .spacer{flex:1}
   /* D: clutter reduction is the APP's call, keyed on frame state. Nook on → only essentials stay. */
-  x3ui-nook-frame:state(on) .extra, x3ui-nook-frame[data-mode=docked] .extra, x3ui-nook-frame[data-mode=floating] .extra, x3ui-nook-frame[data-mode=hidden] .extra{display:none}
+  x3ui-nook-frame:state(on) .extra{display:none}
   main{display:grid;grid-template-columns:1fr 18rem;min-block-size:0}
   .doc{padding:var(--x3-space-6) var(--x3-space-7);overflow:auto;font:1.1rem/1.7 var(--x3-font-reading, var(--x3-font-serif));max-inline-size:44rem}
   .doc p{margin-block-end:1em}
@@ -41,19 +41,19 @@
 </head>
 <body>
 <!-- Commands: the shared logic. Toolbar buttons (invokers) and nook items read the same records. -->
-<x3ui-command id="edit.undo" label="Undo" icon="undo" keys="Mod+Z" group="Edit" priority="62"></x3ui-command>
-<x3ui-command id="edit.redo" label="Redo" icon="redo" keys="Mod+Shift+Z" group="Edit" priority="61"></x3ui-command>
-<x3ui-command id="fmt.bold" label="Bold" icon="bold" kind="toggle" keys="Mod+B" group="Format" priority="40"></x3ui-command>
-<x3ui-command id="fmt.italic" label="Italic" icon="italic" kind="toggle" keys="Mod+I" group="Format" priority="39"></x3ui-command>
-<x3ui-command id="fmt.quote" label="Quote" icon="quote" group="Format" priority="38"></x3ui-command>
-<x3ui-command id="note.annotate" label="Annotate" icon="annotate" keys="Alt+A" group="Manuscript" priority="80"></x3ui-command>
-<x3ui-command id="take.record" label="Record a take" icon="record" keys="Alt+R" group="Produce" priority="90"></x3ui-command>
-<x3ui-command id="play.loop" label="Loop playback" icon="refresh" kind="toggle" keys="Alt+L" group="Produce" priority="70"></x3ui-command>
-<x3ui-command id="view.inspector" label="Inspector" icon="inspector" kind="toggle" checked keys="Mod+Alt+I" group="View" priority="65"></x3ui-command>
+<x3ui-command id="edit.undo" label="Undo" icon="undo" keys="Mod+Z" group="Edit" quick="62"></x3ui-command>
+<x3ui-command id="edit.redo" label="Redo" icon="redo" keys="Mod+Shift+Z" group="Edit" quick="61"></x3ui-command>
+<x3ui-command id="fmt.bold" label="Bold" icon="bold" kind="toggle" keys="Mod+B" group="Format"></x3ui-command>
+<x3ui-command id="fmt.italic" label="Italic" icon="italic" kind="toggle" keys="Mod+I" group="Format"></x3ui-command>
+<x3ui-command id="fmt.quote" label="Quote" icon="quote" group="Format"></x3ui-command>
+<x3ui-command id="note.annotate" label="Annotate" icon="annotate" keys="Alt+A" group="Manuscript" quick="80"></x3ui-command>
+<x3ui-command id="take.record" label="Record a take" icon="record" keys="Alt+R" group="Produce" quick="90"></x3ui-command>
+<x3ui-command id="play.loop" label="Loop playback" icon="refresh" kind="toggle" keys="Alt+L" group="Produce" quick="70"></x3ui-command>
+<x3ui-command id="view.inspector" label="Inspector" icon="inspector" kind="toggle" checked keys="Mod+Alt+I" group="View" quick="65"></x3ui-command>
 <x3ui-command id="go.lore" label="Lore" icon="book" kind="go" keys="G L" group="Go to"></x3ui-command>
 <x3ui-command id="go.write" label="Write" icon="edit" kind="go" keys="G W" group="Go to"></x3ui-command>
 <x3ui-command id="go.produce" label="Produce" icon="waveform" kind="go" keys="G P" group="Go to"></x3ui-command>
-<x3ui-command id="project.delete" label="Delete scene…" icon="delete" group="Manuscript" priority="-1"></x3ui-command>
+<x3ui-command id="project.delete" label="Delete scene…" icon="delete" group="Manuscript"></x3ui-command>
 
 <x3ui-search commands keys="Mod+K" placeholder="Find an action, scene or lore card"></x3ui-search>
 
@@ -61,19 +61,19 @@
   <div class="shell">
     <header class="top">
       <h1>The Lighthouse</h1>
-      <button commandfor="edit.undo" command="--invoke"><x3ui-icon key="undo"></x3ui-icon></button>
-      <button commandfor="edit.redo" command="--invoke"><x3ui-icon key="redo"></x3ui-icon></button>
+      <button data-command="edit.undo"><x3ui-icon key="undo"></x3ui-icon></button>
+      <button data-command="edit.redo"><x3ui-icon key="redo"></x3ui-icon></button>
       <span class="sep"></span>
-      <button commandfor="fmt.bold" command="--invoke" class="extra"><x3ui-icon key="bold"></x3ui-icon></button>
-      <button commandfor="fmt.italic" command="--invoke" class="extra"><x3ui-icon key="italic"></x3ui-icon></button>
-      <button commandfor="fmt.quote" command="--invoke" class="extra"><x3ui-icon key="quote"></x3ui-icon></button>
-      <button commandfor="note.annotate" command="--invoke" class="extra"><x3ui-icon key="annotate"></x3ui-icon></button>
+      <button data-command="fmt.bold" class="extra"><x3ui-icon key="bold"></x3ui-icon></button>
+      <button data-command="fmt.italic" class="extra"><x3ui-icon key="italic"></x3ui-icon></button>
+      <button data-command="fmt.quote" class="extra"><x3ui-icon key="quote"></x3ui-icon></button>
+      <button data-command="note.annotate" class="extra"><x3ui-icon key="annotate"></x3ui-icon></button>
       <span class="sep extra"></span>
-      <button commandfor="take.record" command="--invoke" class="extra"><x3ui-icon key="record"></x3ui-icon></button>
-      <button commandfor="play.loop" command="--invoke" class="extra"><x3ui-icon key="refresh"></x3ui-icon></button>
+      <button data-command="take.record" class="extra"><x3ui-icon key="record"></x3ui-icon></button>
+      <button data-command="play.loop" class="extra"><x3ui-icon key="refresh"></x3ui-icon></button>
       <span class="spacer"></span>
-      <button commandfor="view.inspector" command="--invoke"><x3ui-icon key="inspector"></x3ui-icon></button>
-      <button commandfor="project.delete" command="--invoke" class="extra"><x3ui-icon key="delete"></x3ui-icon></button>
+      <button data-command="view.inspector"><x3ui-icon key="inspector"></x3ui-icon></button>
+      <button data-command="project.delete" class="extra"><x3ui-icon key="delete"></x3ui-icon></button>
     </header>
     <main>
       <article class="doc" tabindex="0">
@@ -84,7 +84,7 @@
       </article>
       <aside class="side">
         <div><div class="caps">Nook (user pref)</div><div class="seg" id="en"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-        <div><div class="caps">Nook button (G)</div><div class="seg" id="hd"><button data-v="auto">Auto</button><button data-v="docked">In status bar</button><button data-v="floating">Floating</button><button data-v="hidden">Hidden (keys only)</button></div></div>
+        <div><div class="caps">Nook button (G)</div><div class="seg" id="hd"><button data-v="auto">Auto</button><button data-v="docked">In status bar</button><button data-v="floating">Floating</button></div></div>
         <div><div class="caps">Modes</div><div class="seg"><button id="recBtn">Start recording (scope takeover)</button><button id="confirmBtn">Open a confirm (nook suspends)</button><button id="toastBtn">Toast</button></div></div>
         <div><div class="caps">Log</div><div id="log"></div></div>
       </aside>
@@ -103,6 +103,7 @@
   const logEl = document.getElementById('log');
   const log = (m) => { logEl.textContent = `${m}\n${logEl.textContent}`.slice(0, 3000); (window.__log ||= []).push(m); };
   const frame = document.querySelector('x3ui-nook-frame');
+  ui.commands.bindAll(document);
   document.addEventListener('x3ui-invoke', (e) => { log(`${e.detail.name} ← ${e.detail.source}`); if (e.detail.name === 'take.record') startRecording(); if (e.detail.name === 'project.delete') confirmDelete(); if (e.detail.name.startsWith('go.')) ui.toastAt(`Workspace: ${ui.commands.get(e.detail.name).label}`); });
   document.getElementById('cmdFallback').onclick = () => document.querySelector('x3ui-search').open('>');
   ui.search.provide({id: 'scenes', label: 'Scenes', icon: 'file', priority: 10, documents: () => ['Chapter one', 'The storm', 'Lights over the shoals', 'The keeper’s log'].map((t, i) => ({id: `s${i}`, title: t, icon: 'file'})), open: (d) => ui.toastAt(`Open scene “${d.title}”`)});
@@ -113,10 +114,10 @@
     if (stopRec) return;
     document.getElementById('recState').innerHTML = '<span class="rec">● Recording</span>';
     stopRec = ui.commands.scope('recording', [
-      {name: 'take.stop', label: 'Stop take', icon: 'stop', priority: 104, keys: ['Alt+Period'.replace('Period', '.')], run: () => { stopRec(); stopRec = null; document.getElementById('recState').textContent = ''; ui.toastAt('Take saved', {undo: () => ui.toastAt('Take discarded')}); }},
-      {name: 'take.mark', label: 'Mark', icon: 'flag', priority: 103, run: () => ui.toastAt('Marked')},
-      {name: 'take.retake', label: 'Retake', icon: 'replay', priority: 102, run: () => ui.toastAt('Retake')},
-    ], {priority: 5});
+      {name: 'take.stop', label: 'Stop take', icon: 'stop', quick: 3, keys: ['Alt+Period'], run: () => { stopRec(); stopRec = null; document.getElementById('recState').textContent = ''; ui.toastAt('Take saved', {undo: () => ui.toastAt('Take discarded')}); }},
+      {name: 'take.mark', label: 'Mark', icon: 'flag', quick: 2, run: () => ui.toastAt('Marked')},
+      {name: 'take.retake', label: 'Retake', icon: 'replay', quick: 1, run: () => ui.toastAt('Retake')},
+    ], {takeover: true});
   }
   document.getElementById('recBtn').onclick = startRecording;
   async function confirmDelete() { const ok = await ui.confirm({title: 'Delete “The storm”?', body: 'The nook suspends while this dialog is open.', confirm: 'Delete', danger: true}); log(`confirm → ${ok}`); }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-x3-app="search-demo">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,6 +49,8 @@
       <div class="seg" id="engine"><button data-e="lexical">Lexical</button><button data-e="semantic">Semantic (toy)</button><button data-e="hybrid">Hybrid (RRF)</button></div>
       <div class="caps">Catalogue server latency</div>
       <div class="seg" id="lat"><button data-l="120">120 ms</button><button data-l="900">900 ms</button></div>
+      <div class="caps">Failure modes (contract: every source finalises)</div>
+      <div class="seg" id="fail"><button data-f="ok" aria-pressed="true">All healthy</button><button data-f="down">Catalogue down</button><button data-f="hang">Catalogue hangs</button><button data-f="model">Model fails to load</button></div>
       <div class="caps">Stream log</div>
       <div id="log"></div>
     </aside>
@@ -101,21 +103,25 @@
     for (const tk of toks) DIMS.forEach((d, i) => { if (CONCEPTS[d].some((w) => w === tk || (tk.length > 3 && w.startsWith(tk.slice(0, -1))) || tk.includes(w) && /[぀-鿿]/.test(w))) v[i] += 1; });
     return v;
   };
+  const failable = async (t) => { if (FAIL === 'model') throw new Error('model not loaded'); return embed(t); };
   window.demo = {embed, createSemanticEngine};
   const ENGINES = {
     lexical: () => createLexicalEngine(),
-    semantic: () => createSemanticEngine({embed, latency: 180, threshold: 0.45}),
-    hybrid: () => hybrid([createLexicalEngine(), createSemanticEngine({embed, latency: 180, threshold: 0.45})]),
+    semantic: () => createSemanticEngine({embed: failable, latency: 180, threshold: 0.45}),
+    hybrid: () => hybrid([createLexicalEngine(), createSemanticEngine({embed: failable, latency: 180, threshold: 0.45, label: 'Semantic'})]),
   };
 
   /* ---- sources ---- */
   ui.search.provide({id: 'books', label: 'Your library', icon: 'library', priority: 20,
     documents: () => BOOKS, open: (d) => ui.toastAt(`Open “${d.title}”`)});
   // A retrieving source: its own matching on "the server", with latency, streaming two pages.
-  let LAT = 120;
+  let LAT = 120, FAIL = 'ok';
   const CATALOGUE = ['Earthsea Revisited (essays)', 'The Sea, the Sea', 'Sleep Stories for Grown-ups', 'Space Opera', 'War and Peace', 'A Wizard’s Guide to Defensive Baking', 'Seafaring for Beginners', 'The Quiet Night Sky'];
   ui.search.provide({id: 'catalogue', label: 'Catalogue', icon: 'discover', priority: 10, minQuery: 2, debounce: 60,
+    timeout: 4000, slowAfter: 1200,
     async *search(q, {signal}) {
+      if (FAIL === 'down') { await new Promise((r) => setTimeout(r, 150)); throw new Error('503 Service Unavailable'); }
+      if (FAIL === 'hang') await new Promise(() => {});
       const hits = CATALOGUE.filter((t) => q.tokens.every((tk) => fold(t).includes(tk.slice(0, 4))));
       await new Promise((r, j) => { const tm = setTimeout(r, LAT); signal.addEventListener('abort', () => { clearTimeout(tm); j(new DOMException('', 'AbortError')); }); });
       yield hits.slice(0, 2).map((t) => ({id: t, title: t, subtitle: 'from the catalogue', icon: 'discover'}));
@@ -129,6 +135,7 @@
   document.getElementById('engine').onclick = (e) => e.target.dataset.e && setEngine(e.target.dataset.e);
   document.getElementById('lat').onclick = (e) => { if (!e.target.dataset.l) return; LAT = Number(e.target.dataset.l); for (const b of document.querySelectorAll('#lat button')) b.setAttribute('aria-pressed', String(b === e.target)); };
   document.querySelector('#lat button').setAttribute('aria-pressed', 'true');
+  document.getElementById('fail').onclick = (e) => { if (!e.target.dataset.f) return; FAIL = e.target.dataset.f; for (const b of document.querySelectorAll('#fail button')) b.setAttribute('aria-pressed', String(b === e.target)); const p = document.getElementById('inline').pick; if (p.input.value) p.query(); };
   setEngine('lexical');
   for (const b of document.querySelectorAll('[data-q]')) b.onclick = () => { const p = document.getElementById('inline').pick; p.input.value = b.dataset.q; window.__qt = performance.now(); p.query(); p.input.focus(); };
   // Observe the stream (for the log and tests)
