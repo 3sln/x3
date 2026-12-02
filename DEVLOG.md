@@ -1274,28 +1274,28 @@ core patches.
   - Gates (local, all run): `bun run test` green (Node 217, Bun 217, DOM Chromium 630 and Firefox 624 + 6 skipped), `bun run lint` ok, `bun run build` ok, `bun run size`:
     nook 6.13 KB of 10 (eager: frame, dock, prefs, model, anchors), menu (lazy) 2.56 of 3, options (lazy) 1.54 of 2 (new
     entries); core 34.32 of 35 unchanged. WebKit unavailable; the demo was driven by the harness (four modes), not by hand.
-  - **Decision (D-pending):** `ui.nook` is the connected frame element, deleted on disconnect; `scope()` is a module export
+  - **Decision (D098):** `ui.nook` is the connected frame element, deleted on disconnect; `scope()` is a module export
     that works with no frame (scopes live in a per-package registry the frame reads). **Why:** bug 16 (no stale `ui.nook`)
     while a reader can register its scope before or after the frame. **Alternatives:** a permanent `ui.nook` service with
     a `.frame` (every consumer must check it).
-  - **Decision (D-pending):** the preference is a physical **hand** (`left|right`, shared), not a logical side. **Why:** a
+  - **Decision (D099):** the preference is a physical **hand** (`left|right`, shared), not a logical side. **Why:** a
     thumb is physical; `start/end` would move a right-hander's handle to the left in an RTL app. **Alternatives:** logical
     `side: start|end` (the prototype).
-  - **Decision (D-pending):** `enabled` resolves app -> shared -> the frame's `default`; the toggle writes the app record,
+  - **Decision (D100):** `enabled` resolves app -> shared -> the frame's `default`; the toggle writes the app record,
     `setPref({enabled}, {everywhere: true})` the shared one. `hand` shared, `handle` per app. **Why:** "opt-in per user and
     per app" with one switch per app and an optional global opt-in. **Alternatives:** shared-only enabled (one app's choice
     leaks into all); app-only (no global opt-in).
-  - **Decision (D-pending):** `quick`: higher number = earlier slot, `true` = 0, ties by registration order, an icon is
+  - **Decision (D101):** `quick`: higher number = earlier slot, `true` = 0, ties by registration order, an icon is
     required. **Why:** matches `mediaCommands({quick: {toggle: 99, seek: 85}})`; `true` sorting first (the prototype's 1e6)
     would let an unnumbered item jump numbered ones. **Alternatives:** `true` first; lower number first.
-  - **Decision (D-pending):** the frame's commands have no default keys; the keyboard layer (P3.3) owns them. **Why:** P3.3
+  - **Decision (D102):** the frame's commands have no default keys; the keyboard layer (P3.3) owns them. **Why:** P3.3
     can choose and test keys (bug 15, Alt+digit reservations) without touching frame.js. **Alternatives:** Alt+M / Alt+,
     in the frame now.
-  - **Decision (D-pending):** the full menu lists unavailable commands dimmed with their reason (the palette hides them).
+  - **Decision (D103):** the full menu lists unavailable commands dimmed with their reason (the palette hides them).
     **Why:** the menu is the annotated "everything"; it explains why a slot is dim. **Alternatives:** hide like the palette.
-  - **Decision (D-pending):** nook's own dialogs (guide, keymap) suspend the handle like any modal but are not closed by
+  - **Decision (D104):** nook's own dialogs (guide, keymap) suspend the handle like any modal but are not closed by
     that suspension (surfaces carry `modal: true`). **Why:** one suspension rule; closing them would close themselves.
-  - **Decision (D-pending):** the menu and options load lazily and get size entries of their own (3 and 2 KB) beside the
+  - **Decision (D105):** the menu and options load lazily and get size entries of their own (3 and 2 KB) beside the
     10 KB eager entry. **Why:** the brief's lazy parts would otherwise be unmeasured (dynamic imports are external).
   - Found upstream / for later: `anchors.provide()` spreads the provider, so a `placement` getter is read once: nook
     re-provides on change. Pick's inline `isOpen` is always true, so `track()` would repaint a closed menu: nook tracks only
@@ -1861,6 +1861,46 @@ suite gets slow).
 ### D097 — P2.5: recording **replaces** a command's keys (one combo); `Backspace` unassigns, per-row Reset …
 **Decision**: recording **replaces** a command's keys (one combo); `Backspace` unassigns, per-row Reset and Reset all restore. A plain first key waits 900 ms for a second key (two-key sequences only). **Why:** smallest operable model; a command with two defaults (`Space`, `k`) loses the second until Reset. **Alternatives:** per-key chips with add and remove.
 (Recorded in the P2.5 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D098 — P3.1: `ui.nook` is the connected frame element, deleted on disconnect; `scope()` is a module …
+**Decision**: `ui.nook` is the connected frame element, deleted on disconnect; `scope()` is a module export that works with no frame (scopes live in a per-package registry the frame reads). **Why:** bug 16 (no stale `ui.nook`) while a reader can register its scope before or after the frame. **Alternatives:** a permanent `ui.nook` service with a `.frame` (every consumer must check it).
+(Recorded in the P3.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D099 — P3.1: the preference is a physical **hand** (`left|right`, shared), not a logical …
+**Decision**: the preference is a physical **hand** (`left|right`, shared), not a logical side. **Why:** a thumb is physical; `start/end` would move a right-hander's handle to the left in an RTL app. **Alternatives:** logical `side: start|end` (the prototype).
+(Recorded in the P3.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D100 — P3.1: `enabled` resolves app -> shared -> the frame's `default`; the toggle writes the app …
+**Decision**: `enabled` resolves app -> shared -> the frame's `default`; the toggle writes the app record, `setPref({enabled}, {everywhere: true})` the shared one. `hand` shared, `handle` per app. **Why:** "opt-in per user and per app" with one switch per app and an optional global opt-in. **Alternatives:** shared-only enabled (one app's choice leaks into all); app-only (no global opt-in).
+(Recorded in the P3.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D101 — P3.1: `quick`: higher number = earlier slot, `true` = 0, ties by registration order, an icon is …
+**Decision**: `quick`: higher number = earlier slot, `true` = 0, ties by registration order, an icon is required. **Why:** matches `mediaCommands({quick: {toggle: 99, seek: 85}})`; `true` sorting first (the prototype's 1e6) would let an unnumbered item jump numbered ones. **Alternatives:** `true` first; lower number first.
+(Recorded in the P3.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D102 — P3.1: the frame's commands have no default keys; the keyboard layer (P3.3) owns …
+**Decision**: the frame's commands have no default keys; the keyboard layer (P3.3) owns them. **Why:** P3.3 can choose and test keys (bug 15, Alt+digit reservations) without touching frame.js. **Alternatives:** Alt+M / Alt+, in the frame now.
+(Recorded in the P3.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D103 — P3.1: the full menu lists unavailable commands dimmed with their reason (the palette hides …
+**Decision**: the full menu lists unavailable commands dimmed with their reason (the palette hides them). **Why:** the menu is the annotated "everything"; it explains why a slot is dim. **Alternatives:** hide like the palette.
+(Recorded in the P3.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D104 — P3.1: nook's own dialogs (guide, keymap) suspend the handle like any modal but are not closed …
+**Decision**: nook's own dialogs (guide, keymap) suspend the handle like any modal but are not closed by that suspension (surfaces carry `modal: true`). **Why:** one suspension rule; closing them would close themselves.
+(Recorded in the P3.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D105 — P3.1: the menu and options load lazily and get size entries of their own (3 and 2 KB) beside …
+**Decision**: the menu and options load lazily and get size entries of their own (3 and 2 KB) beside the 10 KB eager entry. **Why:** the brief's lazy parts would otherwise be unmeasured (dynamic imports are external).
+(Recorded in the P3.1 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
