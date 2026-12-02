@@ -1688,16 +1688,16 @@ core patches.
     not-built; not verified), README status. Already fixed by batches A-B3 (checked): commands `changed()`/arrays/
     `bigStep`/`unavailable`, palette and search Mod+K, keymap `holdUnderModal`, events bubbling.
   - Future work: dropped the B1 leftovers line (all done here) and "submenus, checkbox menu items" (built).
-  - **Decision (D-pending):** the default stored scheme key is shared by the person across 3sln apps on the origin
+  - **Decision (D129):** the default stored scheme key is shared by the person across 3sln apps on the origin
     (`x3ui:v1:shared:scheme`). **Why:** light/dark is a personal preference like hand and sensitivity, which are shared
     (D126); apps on one origin should not flash differently. **Alternatives:** per app (`x3ui:v1:app:<app>:scheme`,
     still available by passing the key); keep `x3:scheme` (outside the scheme D126 set).
-  - **Decision (D-pending):** a nook scope tied to a modal is invisible to the nook while that modal is closed, decided
+  - **Decision (D130):** a nook scope tied to a modal is invisible to the nook while that modal is closed, decided
     in the nook (`scopeNames()`), not in core availability. **Why:** core is at 34.5/35 KB and changing what `layer`
     means for availability touches every surface; the nook was the one showing the wrong items. **Alternatives:** core
     rule "a command with a layer is unavailable while that layer is closed" (open-decisions recommends it later); the
     demo registering the scope only while open (hides the bug instead of fixing it).
-  - **Decision (D-pending):** `<x3ui-nook-frame>` observes its own shadow root for layers. **Why:** apps such as donki
+  - **Decision (D131):** `<x3ui-nook-frame>` observes its own shadow root for layers. **Why:** apps such as donki
     render inside shadow roots; without it their modals neither suspend nor scope the nook. Observes one root (its own),
     not the document tree, so no document-wide observer. **Alternatives:** require apps to call `ui.layers.observe`
     (the deck's own demo got it wrong).
@@ -2419,6 +2419,21 @@ page flow; accent overuse broke "one accent per screen".
 ### D128 — P3.4: the first-run hint follows its handle with `ui.place.track` and hides while the handle is …
 **Decision**: the first-run hint follows its handle with `ui.place.track` and hides while the handle is out of view (it used to stay where it was placed when the page scrolled). **Why:** seen in the review screenshots and in this round's. **Alternatives:** close it on scroll (it would never be seen again: it is stored as shown).
 (Recorded in the P3.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D129 — P5.1: the default stored scheme key is shared by the person across 3sln apps on the origin …
+**Decision**: the default stored scheme key is shared by the person across 3sln apps on the origin (`x3ui:v1:shared:scheme`). **Why:** light/dark is a personal preference like hand and sensitivity, which are shared (D126); apps on one origin should not flash differently. **Alternatives:** per app (`x3ui:v1:app:<app>:scheme`, still available by passing the key); keep `x3:scheme` (outside the scheme D126 set).
+(Recorded in the P5.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D130 — P5.1: a nook scope tied to a modal is invisible to the nook while that modal is closed, decided …
+**Decision**: a nook scope tied to a modal is invisible to the nook while that modal is closed, decided in the nook (`scopeNames()`), not in core availability. **Why:** core is at 34.5/35 KB and changing what `layer` means for availability touches every surface; the nook was the one showing the wrong items. **Alternatives:** core rule "a command with a layer is unavailable while that layer is closed" (open-decisions recommends it later); the demo registering the scope only while open (hides the bug instead of fixing it).
+(Recorded in the P5.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D131 — P5.1: `<x3ui-nook-frame>` observes its own shadow root for …
+**Decision**: `<x3ui-nook-frame>` observes its own shadow root for layers. **Why:** apps such as donki render inside shadow roots; without it their modals neither suspend nor scope the nook. Observes one root (its own), not the document tree, so no document-wide observer. **Alternatives:** require apps to call `ui.layers.observe` (the deck's own demo got it wrong).
+(Recorded in the P5.1 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
