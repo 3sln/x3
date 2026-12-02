@@ -196,7 +196,7 @@ concept-phase test repros over as real tests.
   more floor (rejected: D011/accessibility card). Cost: light grounds below about L 0.92
   and dark grounds above about L 0.22 now snap (the default theme is unaffected).
 
-- [ ] **P1.3 — Tokens and default theme bake.**
+- [x] **P1.3 — Tokens and default theme bake.**
   *Brief*: build script using P1.2 to precompute the terracotta light/dark and
   contrast-more token strings (shared between blocks, D025 cut 2), static
   tokens, the `@property` list (typed lengths/numbers only), `--x3-density`
@@ -206,6 +206,25 @@ concept-phase test repros over as real tests.
   `deck/tokens.md`.
   *Done when*: a drift test regenerates and diffs the baked tokens; density
   and contrast flip two shadow roots deep (Chromium, Firefox).
+
+  *Learnt* (commit: see branch): `scripts/bake-tokens.mjs` (`bun run bake`; `--check`
+  is wired into `bun run lint`) writes `src/core/tokens.generated.js` (only
+  `DEFAULT_DECLS` from `defaultDecls()`) and `src/theme/apps/{storia,tomo,donki,plume}.css`
+  (diff sheets, 0.2 to 1.6 KB each, exported as `@3sln/ui/theme/apps/*.css`).
+  `src/core/tokens.js` is hand-written: static scales, `PROPERTIES` (typed numbers
+  and lengths), `DENSITY_DERIVED`/`densityCss()`, `tokensCss()` (layer order first, static,
+  baked default, pointer/motion/contrast media), `registerProperties(win)`; core index exports
+  `tokensCss, densityCss, registerProperties, PROPERTIES` for P1.4 to wire. Core imports no
+  solver (tested). Tests: `test/node/tokens.test.mjs` (drift, no-solver, properties, app
+  sheets; Node and Bun) and `test/dom/tokens.test.js` (density and contrast and `color-scheme`
+  flip two shadow roots deep; Chromium and Firefox). Core is 9.46 KB min+gz of 30; theme 4.8 of 6.
+  Demo `deck/demos/tokens.js` in the tokens card; theming card lists the app sheets.
+  Notes for P1.4: derived density sizes are unregistered, so `getComputedStyle` returns
+  calc text (measure through a length); `densityCss()` must be in `base` and in every shadow
+  root's adopted sheets. Contrast is read per theme scope (declared on `:root`).
+  **Decision (D-pending):** app sheets are generated static CSS under the theme subpath, not
+  JS strings. **Why:** keeps the 6 KB theme entry JS free of them and lets apps `<link>` them.
+  **Alternatives:** JS exports (rejected: bundle weight); deck-only examples (rejected: drift).
 
 - [ ] **P1.4 — `install(document)`, sheets, layer order, SSR.**
   *Brief*: idempotent per Document, one instance per window
