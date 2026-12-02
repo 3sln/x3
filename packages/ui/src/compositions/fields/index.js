@@ -11,7 +11,7 @@ import {isCell} from '../../cell/index.js';
 import {choiceStep, rangeStep} from '../pick/index.js';
 import {BUILTIN, FALLBACK, PRESENTATIONS, defaultRule, check, validate, format, parse, read} from './schema.js';
 
-export {BUILTIN, FALLBACK, PRESENTATIONS, defaultRule, argsField, read} from './schema.js';
+export {BUILTIN, FALLBACK, PRESENTATIONS, FAST, defaultRule, argsField, paramsOf, read} from './schema.js';
 
 export const FIELDS_CSS = `
 .x3f-switch{position:relative;flex:none;inline-size:2.75rem;block-size:1.6rem;padding:0;border:1px solid var(--x3-line-strong);border-radius:999px;background:var(--x3-surface-3);cursor:pointer;
@@ -112,8 +112,9 @@ function createFields(ui) {
     onPick: row => { set(row.v); return 'close'; },
   });
 
+  const onOff = f => ({...f, options: [true, false].map(value => ({value, label: P(tr => tr(value ? 'On' : 'Off'))}))});
   const BUILT = {
-    toggle: {inline: switchControl, panel: switchControl},
+    toggle: {inline: switchControl, panel: switchControl, step: (f, c) => choice(onOff(f), c)},
     choice: {inline: selectControl, panel: selectControl, step: choice},
     range: {inline: rangeControl, panel: rangeControl, step: range},
     number: {inline: input('number', bounds), step: typed},
@@ -145,6 +146,13 @@ function createFields(ui) {
     },
     /** Add a presentation rule `({field, type, surface, input, count}) -> presentation | undefined`; newest first, then the default. */
     resolve: rule => stack(rules, rule),
+    /**
+     * Give types that have no control for `presentation` one: `{[type]: control}`. A layer that brings its own
+     * presentation (the nook's strip, drag and hint) adds its built-in controls this way; app overrides still win.
+     */
+    provide(presentation, controls) {
+      for (const [name, c] of Object.entries(controls)) { const t = types.get(name); if (t) t.controls[presentation] ??= c; }
+    },
     /** Whether `name` is a registered type. */
     has: name => types.has(name),
     /** The registered type names. */
@@ -161,8 +169,8 @@ function createFields(ui) {
      * The presentation for `field` on a surface: the rules' choice (newest rule first, then the default rule),
      * then the first fallback the field has a control for. Null when none fits.
      */
-    presentation(f, {surface, input, count} = {}) {
-      const type = types.get(f.type), at = {field: f, type: f.type, surface, input, count: count ?? (read(f.options) ?? []).length};
+    presentation(f, {surface, input, count, fields = 1} = {}) {
+      const type = types.get(f.type), at = {field: f, type: f.type, surface, input, fields, count: count ?? (read(f.options) ?? []).length};
       let p;
       for (let i = rules.length - 1; i >= 0 && !p; i--) p = rules[i](at);
       p ??= defaultRule(at);

@@ -197,8 +197,8 @@ function build(win, ui, D) {
     /**
      * Run quick slot `i`. Re-checks at the moment of running that the nook is on, connected and not
      * suspended, and that the caller's interaction was not aborted (nook turned off mid-swipe runs
-     * nothing). An unavailable slot says why. A 2-option choice flips; a 3+ option choice or a range
-     * is not run: the result carries `expand` (the state) for the caller's surface to ask.
+     * nothing). An unavailable slot says why. A 2-option choice flips; a 3+ option choice, a range or a
+     * command with `params` is not run: the result carries `expand` (the state) for the caller's surface to ask.
      */
     async runQuick(i, {source = 'strip', signal} = {}) {
       if (signal?.aborted || !this.handle) return {ok: false, why: 'inactive'};
@@ -207,7 +207,7 @@ function build(win, ui, D) {
       if (!s.enabled) { this.say(`${s.label}: ${s.unavailable}`); return {ok: false, why: s.unavailable}; }
       let value;
       if (s.kind === 'choice' && s.options.length === 2) value = s.options.find(o => String(o.value) !== String(s.value))?.value;
-      else if (s.kind === 'choice' || s.kind === 'range') return {ok: false, expand: s};
+      else if (s.kind === 'choice' || s.kind === 'range' || s.params?.length) return {ok: false, expand: s};
       return this.commands.invoke(s.name, value, {source});
     }
 

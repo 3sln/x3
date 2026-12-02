@@ -11,6 +11,6 @@ import * as settingsDrv from '@3sln/ui/settings';
 export function spine(ui, settings = {}) {
   const ctx = context.install(ui);
   const kb = keys.install(ui);
-  const cmd = commands.install(ui, {keys: kb, context: ctx}), fields = fieldsDrv.install(ui);
+  const fields = fieldsDrv.install(ui), cmd = commands.install(ui, {keys: kb, context: ctx, fields});
   return {context: ctx, keys: kb, commands: cmd, fields, settings: settingsDrv.install(ui, {fields, commands: cmd, ...settings})};
 }

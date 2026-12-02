@@ -2314,6 +2314,126 @@ core patches.
     skipped (186 s). `bun run lint` ok; `bun run size` ok (settings 4.42/5, view 3.09/3.1, search 3.64/6); `bun run build`
     ok (34 cards).
 
+- [x] **P5.11 — Nook argument fast paths, first iteration + lab.** Maintainer seed (2026-12-02,
+  `.claude/coord/fastpaths-seed.md`, incl. SHARED FIELD TYPES, FIELDS IS A DRIVER, DRAG vs TAP, DESKTOP HEURISTICS):
+  "extremely polished and optimized UI, transferable between apps, is a big part of what will make nook worth it…
+  it takes a lot of iteration and in-browser trial". This iteration makes every case work, reasonably and tunably,
+  so the maintainer can judge the feel on a real phone; the phone is the gate, not the tests. Commit: see branch.
+  - **Params.** Commands take `params: [field…]` (fields schema) on a `do` command; `run(values)` gets one value per
+    id, a missing one from the field's `default` (cell or constant); binding-record `args` are the same object
+    (partial args fill from defaults); `get(name).params`; `commands.install(ui, {fields})` → `cmd.fields` (dev
+    `check` of each param; palette/search/nook ask through it). Toggle/choice/range stay the one-param shorthand:
+    `paramsOf(state)` (fields, DOM-free) turns any command into its field list. Palette and search (`runCommand`)
+    ask each param as a `step` in turn (the fields driver's step control, title "Command · Field"), then run; the
+    next time they start from the last-used values (page lifetime). Fields gained a toggle `step` (On/Off).
+  - **Resolver.** `defaultRule({surface, input, type, count, fields})` is now the table: nook + list/range → the
+    input's fast path (`drag` touch-drag, `hint` keyboard, `strip` touch-tap/pointer) while the options fit
+    (`FAST.dragMax` 6 / `hintMax` 9 / `stripMax` 5; a toggle counts 2), else `step`; number/text/color/custom → `step`;
+    several fields → `panel` in the nook, `step` per field in palette/search; row → `inline`; else `panel` (touch-drag
+    elsewhere `drag`). Rules receive `fields` too. Node test is a 28-row table plus live-FAST and fallback checks.
+  - **Controls.** `@3sln/ui/fields/fast` (new subpath, lazy, loaded by nook's layers): `provideFast(fl, ui)` adds
+    `strip`, `drag`, `hint` controls for toggle/choice/range through the new `fl.provide(presentation, {type:
+    control})` (only where a type has none; `fl.override` and per-field controls still win; number/text/color have
+    none and fall back). Drag contract: ctx `{origin, side, tick}`, element answers `move(x, y)` and `end(commit)`.
+    Hint contract: `key(e)` → 'done' | 'cancel' | true | false, `end(commit)`, `say`. Geometry (pure, in schema.js,
+    re-exported from fields/fast): `dragSpots` (column above and beside the finger, away from the thumb, flips side
+    when cramped, rows shrink to fit; or an arc), `dragPick` (relative upward travel, dead zone, off-sideways
+    cancel), `rangeAt` (travel → steps, span/stepPx/accel, snapped, clamped; null = cancel).
+  - **Touch.** Release on an item that asks (3+ choice, range, params) → `nook/present.js` (lazy): `strip` (the
+    options as buttons replacing the strip, current pressed, ← → roving, Back; a range gets −/slider/+ and the wheel,
+    each change runs, and closing says "Volume: 50" with Undo), `panel` (form popover above the nook, a control per
+    field, Run on the thumb's side per `hand`, Enter runs from any field, Escape closes, starts from last-used
+    values), or `step` (the menu opens and asks in its field). Rest (`FAST.dwell`) + slide up (`FAST.lift`) on such
+    an item → its `drag` control appended to the strip layer at the finger (strip dims); release commits (range:
+    Undo toast), back inside the dead zone or `off` sideways cancels ("Let go to cancel" in the callout), slide back
+    below lift/2 returns to the strip. No drag control (multi-param, text, too many options): "Let go to choose",
+    release opens the tap presentation. The old in-strip options column, sideways scrubber, 3+ options popover and
+    TH.lift/liftFine/pitch/scrubMove/span/dwell are gone (dwell/lift moved to FAST). `nook.trace = true` fires
+    `x3ui-nook-trace` per step (position, phase, mode, slot, lift, armed, expand, target, value, end).
+  - **Desktop.** Alt+digit (or a digit on the focused handle) on an item that asks: `hint` → the hold row becomes
+    the control (choice: options numbered 1..n, current marked; range: readout + bar), the layer owns the keyboard
+    (window capture, stops the keys driver and hold controller) until done: digit picks; ←/→/↑/↓ step, Shift ×10
+    (`FAST.big`), Home/End; releasing Alt commits a range / picks nothing for a choice (and its keyup is prevented);
+    Enter sets, Escape reverts; any other key cancels and passes through; pointerdown/blur cancel. A `role=status`
+    region speaks the options/value. Otherwise `present` with input `keyboard` (panel anchored above the handle,
+    or the menu step). The hold row shows the help text ("Press a number. Esc cancels", "Let go of Alt to set…").
+  - **Lab.** `deck/nook-lab.md` + `deck/demos/nook-lab.js`: podcast phone iframe with Speed (5), Volume (range),
+    Sleep timer (3 params), Chapter (12), Repeat (toggle), Bookmark (text); 15 Properties edit FAST live (+ Arc
+    layout, Gesture trace); trace canvas (finger path, drag origin + dead zone, one band per option of travel) and
+    a readout. Card says how to open it on a phone (`bun run dev -- --host`). Cards updated: fields (resolver table,
+    fast-path controls and contracts, `provide`, `paramsOf`), commands (Parameters, `fields` option), nook (touch
+    table, sliding up, keyboard hint, accessibility, `runQuick` expand, `trace`).
+  - Screenshots (Playwright, CDP touch, deck dev server on a worktree port): drag at 390 px (choice and range),
+    hint at 1280 px (choice and range), under the worktree's `.scratch/`.
+  - Tests: node+bun `fastpaths.test.mjs` (13: resolver table, live FAST, fallbacks, paramsOf, params run/defaults/
+    record args/dev check, dragSpots occlusion both layouts + flip + shrink, dragPick, rangeAt incl. accel). DOM
+    `fastpaths.test.js` (11, real input: relative travel = same pick from two starts, cancel at origin and off,
+    multi-param drag → panel, app drag override gets origin/side/moves, trace events, range strip −/+/wheel/Back +
+    Undo toast, panel above the nook with Run at the thumb + last values, text → menu step, keyboard panel (Tab,
+    Space, Enter, Escape), keyboard strip (arrows, Enter), FAST.stripMax live); nook-mobile choice/range tests moved
+    to the strip and drag presentations; nook-desktop: Alt choice digits + release-cancels, Alt range arrows/Shift/
+    Home/End/release-commits/Escape, keyboard-only handle path, >hintMax → menu; palette params steps; nook-lab in
+    the shadow/RTL harness.
+  - Budgets (justify): commands 6.1 → 6.3 (6.2: params), fields 4 → 4.3 (4.22: FAST, resolver table, paramsOf,
+    provide, toggle step), new fields/fast 4 (3.88: 3 presentations × list/range + sheet + geometry), new nook
+    present 2.6 (2.48), nook desktop 4.5 → 5.4 (5.27: hint mode + status region + paramsOf); touch 5.41/6
+    (unchanged budget: old expand code removed), pick/commands 0.96/1 (param steps).
+  - Learnt: core's gesture claim swallows the click that trails a touch for a fixed 350 ms; CDP touch that ends
+    away from where it began produces no click, so the guard stays armed and a keyboard Enter/Space right after a
+    touch is eaten (tests wait it out; real users take longer). Pick's `accept` read `origin.row` for a step asked
+    from outside (`pick.ask`, as the nook menu does) and threw once the step closed: fixed (`origin?.`). Focus
+    returning to the nook handle while a nook popover is closing made Firefox refuse `showPopover` for the focus
+    strip: the handle's focus strip now opens a microtask later. The settings element mounted its lazy view into a
+    removed iframe's dead window (a shadow/RTL flake): it now checks `defaultView`.
+  - **Decision (D-pending, big): params and presentations model.** A command's arguments are fields (`params`,
+    the settings schema); toggle/choice/range are the one-field shorthand (`paramsOf`); `run(values)` by id, defaults
+    fill gaps, binding-record args are partial values. Every surface asks through the fields driver's resolver keyed
+    by (surface, input: touch-drag | touch-tap | keyboard | pointer, type, option count, field count), with app rules
+    first and a fixed fallback chain; the nook's `strip`/`drag`/`hint` controls are ordinary fields controls provided
+    lazily by nook (`fl.provide`), so apps override any of them per type or field and custom types get fast paths by
+    adding controls. Drag controls are a separate contract from tap controls (finger down: origin, side, move/end;
+    selection by relative travel; nothing under the fingertip). **Why:** maintainer seed (shared field types, fields
+    is a driver, DRAG vs TAP are different controls); one schema for settings, params, args and every surface;
+    keeping the nook's controls out of eager fields keeps settings-only apps light. **Alternatives:** nook-private
+    controls (not overridable, not reusable by other surfaces); params as positional arrays (args and settings are
+    keyed by id); the drag control reusing the tap control under the finger (occluded, absolute hit-testing).
+    - [ ] **Signed off** (@raystubbs)
+  - **Decision (D-pending):** first thresholds (all in `FAST`, tuned by data): `stripMax` 5 (a strip of 5 short
+    labels fits a 320 px phone with Back), `dragMax` 6 (6 × 44 px rows + 72 px gap stay on screen above a thumb
+    ~60% down a phone), `hintMax` 9 (digits 1–9), `dwell` 150 ms and `lift` 60 px (kept from the old expand: tested
+    safeguards against sweeping past, review M1), `dead` 14 px (bigger than touch jitter and the 10 px slop, smaller
+    than one option), `travel` 36 px per option (≈ a fingertip's width; 6 options in ~230 px of thumb reach),
+    `off` 140 px sideways, `gap` 72 px and `offset` 56 px (the options clear a ~45 px fingertip plus the pad below
+    it, and sit beside the finger on the side away from the thumb), `callout` 76 px, column layout (arc available),
+    range `span` 240 px / `stepPx` 5 / `accel` 1.15 (mild: at 1.35 the 71 px past the dead zone in the screenshot
+    run took a 20-step volume 11 steps instead of 6; a full span still covers the range), `big` 10. **Why:** reasoning above; each is a lab knob so the maintainer's phone trial replaces
+    them. **Alternatives:** absolute hit-testing (the finger hides its target); per-type thresholds (premature).
+  - **Decision (D-pending):** touch heuristics: release on an item that asks opens its tap presentation (strip,
+    panel, or the menu's step); rest + slide up opens its drag presentation; a 2-option choice still flips on release
+    and a toggle never expands (one gesture, no reading); items without a drag control say "Let go to choose" and open
+    the tap presentation on release. A range committed by drag or changed in the strip says so with Undo.
+    **Alternatives:** release on a choice cycles (hidden state, rejected before); every item expandable (toggle drag
+    adds nothing).
+  - **Decision (D-pending):** desktop heuristics: Alt+digit or a focused-handle digit answers in the hold row
+    (`hint`) for lists ≤ 9 and ranges; the layer owns the keyboard until done (window capture; any unrelated key
+    cancels and passes through); releasing Alt sets a range and picks nothing for a choice; Enter sets, Escape
+    reverts; the current choice is marked, not moved first (the numbers must not shift between uses). Bigger lists,
+    typed values and several params open a step in the menu or a panel above the nook (Tab, Enter runs from any
+    field, Escape closes). **Alternatives:** last-used first (renumbers options between uses); open the menu for
+    every asking item (the old behaviour: two steps more).
+  - **Decision (D-pending):** palette/search ask params as one step each (titles "Command · Field"), starting from
+    the last-used values kept for the page; Mod+Enter "run with last-used args" is not built yet. **Alternatives:** a
+    form in the palette (no pick API for it; steps keep one field and one focus).
+  - **Decision (D-pending):** the nook gets the fields driver from `settings.fields` (settings is required, D163)
+    rather than a new nook option. **Alternatives:** `nook.install(ui, {fields})` (a second way to say the same).
+  - Open: on desktop, a mouse click on a quick item in the menu's quick row still asks in the menu (not yet a
+    popover anchored to the item); the wheel works in the strip range only. Last-used args are per page (not
+    persisted, not offered by Mod+Enter). The keymap editor has no value control for a params command's `args`
+    (records with args work from code; the editor still edits choice/range values only). On phones narrower than ~420 px the lab shows 4-5 slots,
+    so Repeat and Bookmark move to the menu. The trace covers touch only (the hint flow is visible on screen). No
+    WebKit run (unavailable locally): iOS Safari feel is untested.
+  - Gates (all run locally): `bun run test`: node 270/270, bun 270/270, DOM serial 31 files Chromium 854/854, Firefox 848 + 6 skipped (195 s); fastpaths.test.js 2 clean runs alone; shadow-rtl once flaked on the settings lazy-view race (fixed above), then clean. `bun run lint` ok; `bun run size` ok (commands 6.2/6.3, fields 4.22/4.3, fields/fast 3.88/4, present 2.48/2.6, desktop 5.27/5.4, touch 5.41/6, pick/commands 0.96/1); `bun run build` ok (35 cards).
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's

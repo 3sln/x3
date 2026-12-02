@@ -80,9 +80,9 @@ test('fields: the development check names the field and the problem', () => {
 test('fields: the default rule, the fallbacks and binding-record args as fields', () => {
   assert.equal(defaultRule({surface: 'row'}), 'inline');
   assert.equal(defaultRule({surface: 'search'}), 'step');
-  assert.equal(defaultRule({surface: 'nook', input: 'touch-drag'}), 'drag');
-  assert.equal(defaultRule({surface: 'nook', input: 'touch-tap'}), 'strip');
-  assert.equal(defaultRule({surface: 'nook', input: 'keyboard'}), 'hint');
+  assert.equal(defaultRule({surface: 'nook', input: 'touch-drag', type: 'range'}), 'drag');
+  assert.equal(defaultRule({surface: 'nook', input: 'touch-tap', type: 'choice', count: 3}), 'strip');
+  assert.equal(defaultRule({surface: 'nook', input: 'keyboard', type: 'toggle'}), 'hint');
   assert.equal(defaultRule({surface: 'form'}), 'panel');
   assert.deepEqual(FALLBACK.drag, ['strip', 'panel', 'step']);
   assert.deepEqual(argsField({kind: 'choice', name: 'v.size', label: 'Size', options: SIZES}), {id: 'v.size', label: 'Size', type: 'choice', options: SIZES});

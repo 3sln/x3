@@ -1,0 +1,295 @@
+// Nook argument fast paths (P5.11) with real input: the drag presentation (relative travel, commit, cancel by
+// returning to where it began or dragging off), the tap presentations (strip with a range, a panel for several
+// params with Run on the thumb's side, a step in the menu for text), the keyboard panel, app-overridden drag
+// controls, and the lab's trace events. Chromium: real touch (CDP); Firefox: a real mouse. The hold-Alt hint
+// flows are in nook-desktop.test.js; the palette's param steps in palette.test.js.
+import {expect} from 'chai';
+import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
+import {install} from '../../src/core/install.js';
+import {install as installNook} from '../../src/compositions/nook/index.js';
+import {install as installToast} from '../../src/compositions/toast/index.js';
+import attach, {TH} from '../../src/compositions/nook/mobile.js';
+import {FAST} from '../../src/compositions/fields/schema.js';
+import {spine} from './spine.js';
+import {cell} from '../../src/cell/index.js';
+
+const TOUCH = !navigator.userAgent.includes('Firefox');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+const input = async (type, x, y) => {
+  await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)});
+  await frames(type === 'move' ? 2 : 1);
+};
+const tap = async el => { const r = el.getBoundingClientRect(); await input('down', r.left + r.width / 2, r.top + r.height / 2); await input('up', r.left + r.width / 2, r.top + r.height / 2); };
+const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
+
+const ui = install(document);
+const sp = spine(ui);
+const toaster = installToast(ui);
+installNook(ui, {commands: sp.commands, settings: sp.settings, toast: toaster});
+const made = [], offs = [], ran = [];
+const speed = cell(1), vol = cell(50);
+
+function mount() {
+  const f = document.createElement('x3ui-nook-frame');
+  f.setAttribute('app', 'fp');
+  f.setAttribute('default', 'on');
+  f.innerHTML = '<main style="block-size:100vh"></main>';
+  document.body.append(f);
+  made.push(f);
+  offs.push(sp.commands.register([
+    {name: 'f.speed', kind: 'choice', label: 'Speed', icon: 'speed', quick: 99, value: speed,
+      options: [0.75, 1, 1.5, 2].map(v => ({value: v, label: `${v}×`})), run: v => { speed.setValue(v); ran.push(['speed', v]); }},
+    {name: 'f.vol', kind: 'range', label: 'Volume', icon: 'volume', quick: 90, min: 0, max: 100, step: 5, value: vol, run: v => { vol.setValue(v); ran.push(['vol', v]); }},
+    {name: 'f.sleep', label: 'Sleep timer', icon: 'timer', quick: 80, run: v => ran.push(['sleep', v]), params: [
+      {id: 'minutes', label: 'Minutes', type: 'range', min: 5, max: 90, step: 5, default: 30},
+      {id: 'fade', label: 'Fade out', type: 'toggle', default: true},
+      {id: 'then', label: 'Then', type: 'choice', options: [{value: 'stop', label: 'Stop'}, {value: 'pause', label: 'Pause'}], default: 'stop'},
+    ]},
+    {name: 'f.note', label: 'Bookmark note', icon: 'edit', quick: 70, run: v => ran.push(['note', v]), params: [{id: 'text', label: 'Note', type: 'text'}]},
+  ]));
+  return f;
+}
+async function ready(f) {
+  await frames(2);
+  const l = f.use(attach);
+  offs.push(() => l.dispose());
+  await frames(1);
+  return f;
+}
+const centre = f => { const r = f.handle.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; };
+const slotX = (f, i) => { const s = f.root.querySelector('.ml .s')?.children[i]?.getBoundingClientRect(); return s.left + s.width / 2; };
+/** Swipe onto slot i and let go there. */
+async function release(f, i) {
+  const c = centre(f);
+  await input('down', c.x, c.y);
+  for (const d of [12, 24, 36]) await input('move', c.x - d, c.y);
+  await input('move', slotX(f, i), c.y);
+  await input('up', slotX(f, i), c.y);
+}
+/** Swipe onto slot i, rest, slide up to `lift`: the drag presentation starts there. Resolves {x, y0}. */
+async function arm(f, i, lift = FAST.lift + 10) {
+  const c = centre(f);
+  await input('down', c.x, c.y);
+  for (const d of [12, 24, 36]) await input('move', c.x - d, c.y);
+  const x = slotX(f, i);
+  await input('move', x, c.y);
+  await sleep(FAST.dwell + 80);
+  await input('move', x, c.y - lift);
+  return {x, y0: c.y - lift};
+}
+const pop = f => f.root.querySelector('.nf:popover-open');
+
+afterEach(async () => {
+  if (TOUCH) await executeServerCommand('touch', {type: 'cancel', id: 1, x: 0, y: 0});
+  else await executeServerCommand('mouse', {type: 'up', x: 1, y: 1}).catch(() => {});
+  for (const f of made) f.root?.querySelectorAll(':popover-open').forEach(p => p.hidePopover());
+  for (const p of document.querySelectorAll(':popover-open')) { try { p.hidePopover(); } catch { /* gone */ } }
+  offs.splice(0).forEach(f => f());
+  for (const el of made.splice(0)) el.remove();
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
+  toaster.clear();
+  ran.length = 0; speed.setValue(1); vol.setValue(50);
+  await sleep(30);
+});
+before(async () => { await input('down', 5, 5); await input('up', 5, 5); await sleep(300); });
+
+describe('fast paths: the drag presentation (touch)', () => {
+  it('picks by travel from where the drag began, not by what is under the finger: two different starts, the same pick', async () => {
+    const f = await ready(mount());
+    for (const lift of [FAST.lift + 10, FAST.lift + 60]) {
+      speed.setValue(1);
+      ran.length = 0;
+      const {x, y0} = await arm(f, 0, lift);
+      const y = y0 - (FAST.dead + FAST.travel * 2 + 6);
+      await input('move', x, y);
+      await input('up', x, y);
+      expect(await until(() => ran.length), `start ${lift} px up`).to.equal(true);
+      expect(ran).to.deep.equal([['speed', 1.5]]);
+    }
+  });
+
+  it('back to where it began cancels (the callout says so); so does dragging off sideways', async () => {
+    const f = await ready(mount());
+    let {x, y0} = await arm(f, 0);
+    await input('move', x, y0 - (FAST.dead + FAST.travel * 2 + 6));
+    await input('move', x, y0 + 2);
+    const call = f.root.querySelector('.ml .x3f-call');
+    expect(call.textContent).to.contain('Let go to cancel');
+    await input('up', x, y0 + 2);
+    await sleep(80);
+    ({x, y0} = await arm(f, 0));
+    await input('move', x, y0 - (FAST.dead + FAST.travel * 2 + 6));
+    await input('move', x - FAST.off - 20, y0 - (FAST.dead + FAST.travel * 2 + 6));
+    expect(f.root.querySelector('.ml .x3f-call').textContent).to.contain('Let go to cancel');
+    await input('up', x - FAST.off - 20, y0 - (FAST.dead + FAST.travel * 2 + 6));
+    await sleep(80);
+    expect(ran).to.deep.equal([]);
+    expect(speed.getValue()).to.equal(1);
+  });
+
+  it('several params have no drag control: letting go opens their panel', async () => {
+    const f = await ready(mount());
+    const {x, y0} = await arm(f, 2);
+    expect(f.root.querySelector('.ml .c').textContent).to.contain('Let go to choose');
+    await input('up', x, y0);
+    expect(await until(() => !!pop(f)?.matches('form'))).to.equal(true);
+  });
+
+  it('an app override of a type\'s drag control is used, with the finger\'s origin, side and moves', async () => {
+    const f = await ready(mount());
+    const seen = [];
+    offs.push(sp.fields.override('choice', 'drag', (field, {origin, side, set}) => {
+      const el = document.createElement('div');
+      el.className = 'my-drag';
+      seen.push(['make', field.id, side, typeof origin.x]);
+      el.move = (mx, my) => seen.push(['move', Math.round(my - origin.y)]);
+      el.end = commit => { seen.push(['end', commit]); if (commit) set(2); };
+      return el;
+    }));
+    const {x, y0} = await arm(f, 0);
+    expect(f.root.querySelector('.ml .my-drag')).to.not.equal(null);
+    await input('move', x, y0 - 40);
+    await input('up', x, y0 - 40);
+    expect(await until(() => speed.getValue() === 2)).to.equal(true);
+    expect(seen[0]).to.deep.equal(['make', 'f.speed', -1, 'number']);
+    expect(seen.some(s => s[0] === 'move' && s[1] <= -38)).to.equal(true);
+    expect(seen.at(-1)).to.deep.equal(['end', true]);
+  });
+
+  it('with `trace` set, each step fires x3ui-nook-trace: the phase, the slot, and how it ended', async () => {
+    const f = await ready(mount());
+    const log = [];
+    f.trace = true;
+    const on = e => log.push(e.detail);
+    f.addEventListener('x3ui-nook-trace', on);
+    offs.push(() => { f.removeEventListener('x3ui-nook-trace', on); f.trace = false; });
+    const {x, y0} = await arm(f, 0);
+    await input('move', x, y0 - (FAST.dead + 4));
+    await input('up', x, y0 - (FAST.dead + 4));
+    expect(await until(() => log.some(d => d.end))).to.equal(true);
+    expect(log.some(d => d.phase === 'strip' && d.slot === 0)).to.equal(true);
+    expect(log.find(d => d.expand)?.expand).to.equal('drag');
+    expect(log.some(d => d.target === 0)).to.equal(true);
+    expect(log.at(-1)).to.include({end: 'commit', value: 0.75});
+  });
+});
+
+describe('fast paths: tap presentations', () => {
+  it('a range released on: − and + step it (each a change), the wheel too; Back closes and says so with Undo', async () => {
+    const f = await ready(mount());
+    await release(f, 1);
+    expect(await until(() => !!pop(f))).to.equal(true);
+    const strip = pop(f).querySelector('.x3f-strip');
+    const [back, less, slider, , more] = strip.children;
+    expect(back.getAttribute('aria-label')).to.equal('Back');
+    expect(slider.getAttribute('aria-label')).to.equal('Volume');
+    expect(f.root.activeElement, 'focus goes to the slider').to.equal(slider);
+    await tap(more);
+    expect(await until(() => vol.getValue() === 55)).to.equal(true);
+    await tap(less); await tap(less);
+    expect(await until(() => vol.getValue() === 45)).to.equal(true);
+    strip.dispatchEvent(new WheelEvent('wheel', {deltaY: -100, bubbles: true, cancelable: true}));
+    expect(await until(() => vol.getValue() === 50)).to.equal(true);
+    await tap(back);
+    expect(await until(() => !pop(f))).to.equal(true);
+    const toasts = () => document.querySelector('x3ui-toasts')?.shadowRoot;
+    expect(await until(() => !!toasts()?.textContent.includes('Volume: 50'))).to.equal(true);
+  });
+
+  it('several params released on: a panel above the nook (one control per field, last values or defaults), Run at the thumb', async () => {
+    const f = await ready(mount());
+    await release(f, 2);
+    expect(await until(() => !!pop(f))).to.equal(true);
+    const p = pop(f), r = p.getBoundingClientRect(), h = centre(f);
+    expect(p.getAttribute('role')).to.equal('dialog');
+    expect(p.getAttribute('aria-label')).to.equal('Sleep timer');
+    expect(r.bottom, 'above the nook').to.be.below(h.y);
+    expect([...p.querySelectorAll('div > span:first-child')].map(s => s.textContent)).to.deep.equal(['Minutes', 'Fade out', 'Then']);
+    const [cancel, run] = p.querySelectorAll('footer button');
+    expect(run.getBoundingClientRect().left, 'right hand: Run on the right').to.be.above(cancel.getBoundingClientRect().left);
+    const sel = p.querySelector('select');
+    sel.value = '1';
+    sel.dispatchEvent(new Event('change', {bubbles: true}));
+    await tap(p.querySelector('[role=switch]'));
+    await tap(run);
+    expect(await until(() => ran.length)).to.equal(true);
+    expect(ran).to.deep.equal([['sleep', {minutes: 30, fade: false, then: 'pause'}]]);
+    expect(await until(() => !pop(f))).to.equal(true);
+    // again: it starts from what it last ran with
+    await release(f, 2);
+    expect(await until(() => !!pop(f))).to.equal(true);
+    expect(pop(f).querySelector('[role=switch]').getAttribute('aria-checked')).to.equal('false');
+    expect(pop(f).querySelector('select').value).to.equal('1');
+  });
+
+  it('a text param released on: the menu asks in its field; typing and Enter runs it', async () => {
+    const f = await ready(mount());
+    await release(f, 3);
+    const host = () => f.root.querySelector('x3ui-popover.menu .pk > div')?.shadowRoot;
+    expect(await until(() => host()?.textContent.includes('Note'))).to.equal(true);
+    const field = host().querySelector('input');
+    field.value = 'Chapter 4 twist';
+    field.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true}));
+    expect(await until(() => host().textContent.includes('Set to Chapter 4 twist'))).to.equal(true);
+    field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, composed: true, cancelable: true}));
+    expect(await until(() => ran.length)).to.equal(true);
+    expect(ran).to.deep.equal([['note', {text: 'Chapter 4 twist'}]]);
+  });
+});
+
+describe('fast paths: keyboard (accessibility)', () => {
+  // core's gesture claim swallows the click that trails a touch for a fixed 350 ms (a timer, not an input round trip):
+  // a keyboard Enter or Space right after a touch test would be eaten, so these wait it out first
+  const clickGuard = () => sleep(400);
+  beforeEach(clickGuard);
+  it('several params from the keyboard: the panel takes focus, Tab moves between fields, Enter runs, Escape backs out', async () => {
+    const f = await ready(mount());
+    expect(await until(() => sp.commands.has('quick.3')), 'the keyboard layer (the frame loads it with a fine pointer)').to.equal(true);
+    sp.commands.invoke('quick.3');
+    expect(await until(() => !!pop(f))).to.equal(true);
+    const p = pop(f);
+    expect(f.root.activeElement, 'the first field has focus').to.equal(p.querySelector('input[type=range]'));
+    await sendKeys({press: 'ArrowRight'});
+    await sendKeys({press: 'Tab'});
+    expect(f.root.activeElement).to.equal(p.querySelector('[role=switch]'));
+    await sendKeys({press: 'Space'});
+    await sendKeys({press: 'Enter'});
+    expect(await until(() => ran.length)).to.equal(true);
+    expect(ran).to.deep.equal([['sleep', {minutes: 35, fade: false, then: 'stop'}]]);
+    expect(await until(() => !pop(f))).to.equal(true);
+    sp.commands.invoke('quick.3');
+    expect(await until(() => !!pop(f))).to.equal(true);
+    await sendKeys({press: 'Escape'});
+    expect(await until(() => !pop(f))).to.equal(true);
+    expect(ran.length).to.equal(1);
+  });
+
+  it('a strip from the keyboard: arrows move between the options, Enter picks', async () => {
+    const f = await ready(mount());
+    await release(f, 0);
+    await clickGuard();
+    expect(await until(() => !!pop(f))).to.equal(true);
+    expect(f.root.activeElement.textContent, 'the current value has focus').to.equal('1×');
+    await sendKeys({press: 'ArrowRight'});
+    expect(f.root.activeElement.textContent).to.equal('1.5×');
+    await sendKeys({press: 'Enter'});
+    expect(await until(() => speed.getValue() === 1.5)).to.equal(true);
+  });
+});
+
+describe('fast paths: tuning is data', () => {
+  it('FAST changes the next gesture: a smaller stripMax sends a 4-option choice to the menu', async () => {
+    const f = await ready(mount());
+    const was = FAST.stripMax;
+    FAST.stripMax = 3;
+    try {
+      await release(f, 0);
+      expect(await until(() => !!f.root.querySelector('x3ui-popover.menu')?.open)).to.equal(true);
+      expect(pop(f)).to.equal(null);
+    } finally { FAST.stripMax = was; }
+  });
+  it('TH stays the recogniser\'s own (the strip still locks sideways)', () => {
+    expect(TH.angle).to.equal(35);
+  });
+});

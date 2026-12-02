@@ -8,17 +8,22 @@
 //   swipe sideways, inward      -> the quick strip above the finger: slot 1 nearest the thumb, the slot
 //     (< 35° from horizontal)      under the finger lights up, release runs it; back to the origin cancels
 //   swipe up or diagonally      -> the full menu (on release past 80 px, or a flick)
-//   rest 150 ms on a choice or  -> its options (choice) or a scrubber (range) above the strip; a range
-//     range, then slide up         commits only after a deliberate sideways scrub, with Undo when nook has a toast driver
+//   release on an item that     -> its tap presentation (present.js): options replacing the strip, a panel
+//     asks (choice, range, params)  above the nook, or the menu asking in its field
+//   rest on it (FAST.dwell),    -> its drag presentation (fields `drag`): options above the finger and away from
+//     then slide up (FAST.lift)    the thumb, picked by travel from there; release commits, back down cancels.
+//                                  Without a drag control, release opens the tap presentation
 //
-// Selection is pure geometry from the handle centre, so a blind flick picks the same slot as a slow drag.
+// Strip selection is pure geometry from the handle centre, so a blind flick picks the same slot as a slow drag.
 // "Slide up" is measured perpendicular to the swipe's own line (fixed when it locks), so a thumb's rising
 // arc never counts (review M1). Everything renders into `nook.root`, in a manual popover (top layer).
+// With `nook.trace = true`, each step fires `x3ui-nook-trace` on the frame (what the recogniser decided).
+import {sheet} from '../../internal/driver.js';
+import {FAST, paramsOf, read} from '../fields/schema.js';
+import {provideFast} from '../fields/fast.js';
 
-
-/** Thresholds in CSS px / ms (concept §4.2). Exported for tests; tune on devices (D018). */
-export const TH = {slop: 10, angle: 35, originR: 26, slotW: 56, minSlotW: 44, above: 92, lift: 60, liftFine: 150,
-  dwell: 150, scrubMove: 8, hold: 480, menuCommit: 80, flick: 0.45, pitch: 34, past: 36, hyst: 6, span: 240};
+/** Recogniser thresholds in CSS px / ms (concept §4.2). The fast paths' own are `FAST` in @3sln/ui/fields. */
+export const TH = {slop: 10, angle: 35, originR: 26, slotW: 56, minSlotW: 44, above: 92, hold: 480, menuCommit: 80, flick: 0.45, past: 36, hyst: 6};
 /** Direction-lock distance per swipe sensitivity (the user's pref). */
 export const LOCK = {gentle: 26, normal: 16, quick: 10};
 
@@ -46,7 +51,7 @@ export function slotAt(d, n, prev = -1, w = TH.slotW) {
 const CSS = `
 .handle[data-kb]{display:none}
 .ml{position:fixed;inset:0;inline-size:auto;block-size:auto;max-inline-size:none;max-block-size:none;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg);font:var(--x3-text-sm)/1.3 var(--x3-font-ui)}
-.ml>*,.op{position:fixed;box-sizing:border-box}
+.ml>*{position:fixed;box-sizing:border-box}
 .ml .o,.ml .rg{inline-size:52px;block-size:52px;margin:-26px 0 0 -26px;border-radius:50%;display:grid;place-items:center}
 .ml .o{border:2px dashed var(--x3-line-strong);color:var(--x3-fg-muted);background:var(--x3-surface-float);--x3-icon-size:1rem}
 .ml .o[data-hot]{border-style:solid;border-color:var(--x3-danger);color:var(--x3-danger-text)}
@@ -54,6 +59,7 @@ const CSS = `
 .ml .rg[data-on]{opacity:.5;transform:none}.ml .rg[data-held]{opacity:1}
 .ml .s{direction:ltr;display:flex;block-size:56px;margin-block-start:-28px;padding:0 4px;border-radius:var(--x3-radius-full);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line)}
 .ml .s[data-rev]{flex-direction:row-reverse}
+.ml .s[data-dim]{opacity:.35}
 .ml .i{position:relative;flex:none;display:grid;place-items:center;border-radius:var(--x3-radius-full);--x3-icon-size:1.5rem;transition:transform var(--x3-duration-1) var(--x3-ease-standard)}
 .ml .i[data-off]{opacity:.4}
 .ml .i[data-hot]{background:var(--x3-accent);color:var(--x3-accent-ink);transform:translateY(-8px) scale(1.12)}
@@ -63,19 +69,6 @@ const CSS = `
 .ml .c,.ml .p{transform:translate(-50%,-100%);padding:var(--x3-space-1) var(--x3-space-3);border-radius:var(--x3-radius-3);background:var(--x3-surface-inverse);color:var(--x3-fg-inverse);text-align:center;white-space:nowrap}
 .ml .c small{display:block;color:var(--x3-fg-inverse-muted)}
 .ml .p[data-go]{background:var(--x3-accent);color:var(--x3-accent-ink)}
-.ml .col,.op{display:flex;flex-direction:column-reverse;gap:2px;padding:var(--x3-space-1);border-radius:var(--x3-radius-float);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line)}
-.ml .col,.ml .sc{transform:translate(-50%,-100%)}
-.ml .col>*,.op button{padding:var(--x3-space-2) var(--x3-space-4);border-radius:var(--x3-radius-2);text-align:center;font:inherit;color:inherit}
-.ml .col>[data-cur],.op [aria-pressed=true]{font-weight:600}
-.ml .col>[data-hot]{background:var(--x3-accent);color:var(--x3-accent-ink)}
-.ml .sc{inline-size:min(20rem,calc(100vw - 32px));padding:var(--x3-space-3);border-radius:var(--x3-radius-float);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);display:grid;gap:var(--x3-space-1)}
-.ml .sc div{display:flex;justify-content:space-between;gap:var(--x3-space-2)}
-.ml .sc i{display:block;block-size:4px;border-radius:2px;background:linear-gradient(to right,var(--x3-accent) var(--v),var(--x3-line) 0)}
-.ml .sc small{color:var(--x3-fg-muted)}
-.op{inset:auto;margin:0;border:0;color:var(--x3-fg);font:var(--x3-text-md)/1.3 var(--x3-font-ui);min-inline-size:9rem}
-.op button{border:0;background:var(--x3-surface-2);min-block-size:2.75rem;cursor:pointer}
-.op button[aria-pressed=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
-.op>span{padding:var(--x3-space-1) var(--x3-space-2);color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 `;
 const sheets = new WeakMap();
 // The package that owns this document (core/popover.js `uiOf`, inlined so this module stays DOM-free to import).
@@ -83,18 +76,19 @@ const uiOf = el => el.ownerDocument?.defaultView?.[Symbol.for('@3sln/ui')]?.pack
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export default function attach(nook) {
-  const ui = uiOf(nook), win = ui.win, doc = ui.doc, T = s => nook.t(s);
-  let layer = null, opts = null;
+  const ui = uiOf(nook), win = ui.win, doc = ui.doc, T = s => nook.t(s), fl = nook.settings.fields;
+  let layer = null;
   const offs = [];
   // swipe sensitivity and vibration are settings; a touch layer attached on a device without a touch screen adds them
   const S = nook.settings, add = ['sensitivity', 'haptics'].filter(k => S && !S.field(`nook.${k}`)).map(k => nook.settingDefs[k]);
   if (add.length) offs.push(S.define(add));
 
-  const sheet = sheets.get(doc) ?? (() => { const s = new win.CSSStyleSheet(); s.replaceSync(CSS); sheets.set(doc, s); return s; })();
+  const own = sheets.get(doc) ?? (() => { const s = new win.CSSStyleSheet(); s.replaceSync(CSS); sheets.set(doc, s); return s; })();
+  const css = [own, sheet(ui, provideFast(fl, ui))]; // the drag controls draw into the same layer
   const el = (tag, cls, parent) => { const e = doc.createElement(tag); if (cls) e.className = cls; parent?.append(e); return e; };
   const icon = (key, parent) => { const i = el('x3ui-icon', '', parent); i.setAttribute('key', key); return i; };
   const at = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; return e; };
-  const adopt = (root = nook.root) => { if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]; };
+  const adopt = (root = nook.root) => { const a = root.adoptedStyleSheets; if (!css.every(s => a.includes(s))) root.adoptedStyleSheets = [...a.filter(s => !css.includes(s)), ...css]; };
   adopt();
   function show() {
     const root = nook.root;
@@ -110,7 +104,9 @@ export default function attach(nook) {
   const live = sig => !sig.aborted && !!nook.handle;
   const invoke = (s, v, sig) => (live(sig) ? nook.commands.invoke(s.name, v, {source: 'strip'}) : null);
   const fmt = (s, v) => { try { return s.format ? String(s.format(v)) : String(v); } catch { return String(v); } };
-
+  // the lab's gesture trace: what the recogniser decided, as events on the frame (only while `nook.trace` is set)
+  const trace = (g, d) => { if (nook.trace) nook.dispatchEvent(new win.CustomEvent('x3ui-nook-trace', {detail: {x: g.x, y: g.y, x0: g.x0, y0: g.y0, phase: g.phase, mode: g.mode, slot: g.slot, ...d}})); };
+  const present = (s, x, y) => import('./present.js').then(m => m.present(nook, s, {ui, input: 'touch-tap', at: {x, y}}));
 
   // The on-screen keyboard is up (the visual viewport lost more than a keyboard's worth at page scale 1):
   // the floating handle steps aside until it goes, so it never sits on the field being typed in.
@@ -121,32 +117,6 @@ export default function attach(nook) {
   vv?.addEventListener('resize', kb);
   kb();
   offs.push(() => { vv?.removeEventListener('resize', kb); nook.root.querySelector('.handle')?.removeAttribute('data-kb'); });
-
-  /* ---- 3+ option choice released on the strip: tappable options above the handle ---- */
-  function closeOpts() { if (opts?.matches(':popover-open')) opts.hidePopover(); }
-  function openOpts(s, x, y) {
-    closeOpts();
-    const ix = nook.interaction(), p = el('div', 'op');
-    p.setAttribute('popover', 'auto');
-    p.setAttribute('role', 'group');
-    p.setAttribute('aria-label', s.label);
-    for (const o of s.options) {
-      const b = el('button', '', p);
-      b.type = 'button';
-      b.textContent = o.label ?? String(o.value);
-      b.setAttribute('aria-pressed', String(String(o.value) === String(s.value)));
-      b.addEventListener('click', () => { closeOpts(); invoke(s, o.value, ix.signal); });
-    }
-    el('span', '', p).textContent = s.label;
-    p.addEventListener('toggle', e => { if (e.newState === 'closed') { p.remove(); ix.end(); if (opts === p) opts = null; } });
-    ix.signal.addEventListener('abort', () => p.isConnected && p.hidePopover());
-    nook.root.append(p);
-    opts = p;
-    p.showPopover();
-    const r = p.getBoundingClientRect();
-    p.style.left = `${clamp(x - r.width / 2, 16, win.innerWidth - r.width - 16)}px`;
-    p.style.top = `${Math.max(8, y - r.height)}px`;
-  }
 
   return {
     handle(h) {
@@ -159,8 +129,11 @@ export default function attach(nook) {
         G = null;
         win.clearTimeout(g.holdT); win.clearTimeout(g.armT);
         if (g.phase === 'strip') endStrip(g, cancelled);
-        else if (g.phase === 'menu') { if (!cancelled && !g.back && (g.y0 - g.y >= TH.menuCommit || velocity(g) < -TH.flick) && live(g.ix.signal)) nook.open('menu'); }
-        else if ((g.phase === 'pressed' || g.empty) && !cancelled && live(g.ix.signal)) nook.toggle('menu'); // a sloppy tap (moved under the lock)
+        else if (g.phase === 'menu') {
+          const go = !cancelled && !g.back && (g.y0 - g.y >= TH.menuCommit || velocity(g) < -TH.flick) && live(g.ix.signal);
+          trace(g, {end: go ? 'menu' : 'cancel'});
+          if (go) nook.open('menu');
+        } else if ((g.phase === 'pressed' || g.empty) && !cancelled && live(g.ix.signal)) nook.toggle('menu'); // a sloppy tap (moved under the lock)
         hide();
         g.ix.end();
       }
@@ -168,6 +141,8 @@ export default function attach(nook) {
 
       /* ---- strip ---- */
       const center = (g, i) => g.x0 + g.inward * (TH.originR + g.w * (i + 0.5));
+      // an item that asks: a choice, a range, or a command with params (a toggle flips, a 2-option choice too)
+      const asks = s => !!s?.enabled && s.kind !== 'toggle' && (s.kind !== 'choice' || s.options.length > 2) && paramsOf(s).length > 0;
       function startStrip(g) {
         g.slots = nook.quick();
         if (!g.slots.length) { g.phase = 'void'; g.empty = true; return; } // no quick items: the menu on release (no dead gesture)
@@ -178,108 +153,86 @@ export default function attach(nook) {
         const L = show();
         at(el('div', 'o', L), g.x0, g.y0);
         icon('close', L.lastChild);
-        const strip = at(el('div', 's', L), Math.min(center(g, 0), center(g, n - 1)) - g.w / 2 - 4, g.sy);
-        strip.toggleAttribute('data-rev', g.inward < 0);
+        g.strip = at(el('div', 's', L), Math.min(center(g, 0), center(g, n - 1)) - g.w / 2 - 4, g.sy);
+        g.strip.toggleAttribute('data-rev', g.inward < 0);
         g.els = g.slots.map(s => {
-          const i = el('span', 'i', strip);
+          const i = el('span', 'i', g.strip);
           i.style.inlineSize = i.style.blockSize = `${g.w}px`;
           icon(s.icon, i);
           i.toggleAttribute('data-off', !s.enabled);
           i.toggleAttribute('data-dot', s.kind === 'toggle' && !!s.checked);
-          i.toggleAttribute('data-more', s.kind === 'range' || s.kind === 'choice');
+          i.toggleAttribute('data-more', asks(s));
           return i;
         });
         g.cap = el('div', 'c', L);
         tick(g, 6);
         updateStrip(g);
       }
-      function caption(g) {
-        const s = g.slots[g.slot], c = g.cap;
-        c.hidden = g.mode !== 'strip';
-        c.replaceChildren(s ? s.label : T('Let go to cancel'));
+      function caption(g, text, sub, x, y) {
+        const c = g.cap;
+        c.hidden = !text;
+        c.replaceChildren(text ?? '');
+        if (sub) el('small', '', c).textContent = sub;
+        at(c, clamp(x, 80, win.innerWidth - 80), y);
+      }
+      function stripCaption(g) {
+        const s = g.slots[g.slot];
         let sub = '';
         if (!s) { /* cancel */ } else if (!s.enabled) sub = s.unavailable;
         else if (s.kind === 'toggle') sub = T(s.checked ? 'On' : 'Off');
-        else if (s.kind === 'choice' || s.kind === 'range') {
-          const cur = s.kind === 'choice' ? s.options.find(o => String(o.value) === String(s.value))?.label : fmt(s, s.value);
-          sub = `${cur ?? ''} · ${T(g.armed ? 'Slide up' : 'Rest, then slide up')}`;
+        else if (asks(s)) {
+          const cur = s.params ? '' : s.kind === 'choice' ? s.options.find(o => String(o.value) === String(s.value))?.label : fmt(s, s.value);
+          sub = `${cur ? `${cur} · ` : ''}${T(g.armed ? 'Slide up' : 'Rest, then slide up')}`;
         }
-        if (sub) el('small', '', c).textContent = sub;
-        at(c, clamp(s ? center(g, g.slot) : g.x0, 80, win.innerWidth - 80), g.sy - 34);
+        caption(g, s ? s.label : T('Let go to cancel'), sub, s ? center(g, g.slot) : g.x0, g.sy - 34);
       }
       function updateStrip(g) {
         const dx = g.x - g.x0, dy = g.y - g.y0, lift = perpLift(dx, dy, g.u), t = now();
         if (g.mode === 'strip') {
           const i = slotAt(dx * g.inward, g.slots.length, g.slot, g.w);
           if (i !== g.slot) { g.slot = i; g.since = t; if (i >= 0) tick(g, 5); }
-          const s = g.slots[g.slot], dwell = t - g.since;
-          const expandable = !!s?.enabled && (s.kind === 'choice' || s.kind === 'range');
-          g.armed = expandable && dwell >= TH.dwell;
+          const s = g.slots[g.slot], dwell = t - g.since, expandable = asks(s);
+          g.armed = expandable && dwell >= FAST.dwell;
           g.els.forEach((e, k) => { e.toggleAttribute('data-hot', k === g.slot); e.toggleAttribute('data-armed', k === g.slot && g.armed); });
           layer.querySelector('.o').toggleAttribute('data-hot', g.slot < 0);
-          caption(g);
+          stripCaption(g);
           win.clearTimeout(g.armT);
-          if (g.armed && lift > TH.lift) return expand(g, s);
-          if (expandable && !g.armed) g.armT = win.setTimeout(() => { if (G === g && g.mode === 'strip') updateStrip(g); }, TH.dwell - dwell + 5);
-        } else if (lift < TH.lift / 2) { // slid back down: the strip again
-          g.mode = 'strip'; g.since = t; g.armed = false; g.panel.remove(); tick(g, 6); updateStrip(g);
-        } else if (g.mode === 'choice') {
-          const k = clamp(Math.floor((lift - TH.lift) / TH.pitch), 0, g.item.options.length - 1);
-          if (k !== g.opt) { g.opt = k; tick(g, 5); }
-          [...g.panel.children].forEach((e, j) => e.toggleAttribute('data-hot', j === k));
-        } else {
-          const s = g.item, fine = lift > TH.liftFine;
-          if (fine !== g.fine) { g.fine = fine; g.ax = g.x; g.av = g.v; tick(g, 10); }
-          if (Math.abs(g.x - g.sx) > TH.scrubMove) g.scrubbed = true; // a range commits only after a sideways scrub
-          const lo = Number(s.min) || 0, hi = Number.isFinite(Number(s.max)) ? Number(s.max) : lo + 100;
-          g.v = clamp(g.av + (g.x - g.ax) * g.dir * ((hi - lo) / TH.span) * (fine ? 0.2 : 1), lo, hi);
-          if (s.step) g.v = clamp(lo + Math.round((g.v - lo) / s.step) * s.step, lo, hi);
-          const [a, b, c] = g.panel.children;
-          a.lastChild.textContent = g.scrubbed ? fmt(s, g.v) : T('Slide sideways to adjust');
-          b.style.setProperty('--v', `${((g.v - lo) / (hi - lo || 1)) * 100}%`);
-          c.textContent = T(fine ? 'Fine' : 'Higher is finer');
-        }
+          if (g.armed && lift > FAST.lift) return expand(g, s);
+          if (expandable && !g.armed) g.armT = win.setTimeout(() => { if (G === g && g.mode === 'strip') updateStrip(g); }, FAST.dwell - dwell + 5);
+        } else if (lift < FAST.lift / 2) { // slid back down: the strip again
+          g.mode = 'strip'; g.since = t; g.armed = false; g.ctl?.remove(); g.ctl = null; g.strip.removeAttribute('data-dim'); tick(g, 6); updateStrip(g);
+        } else if (g.ctl) {
+          g.ctl.move(g.x, g.y);
+        } else caption(g, g.item.label, T('Let go to choose'), g.x, g.y - FAST.callout);
       }
+      // Rest, then slide up: the item's drag presentation starts here, where the finger is now.
       function expand(g, s) {
-        g.mode = s.kind; g.item = s; tick(g, 12);
-        g.cap.hidden = true;
-        const x = clamp(center(g, g.slot), 90, win.innerWidth - 90), y = g.sy - 40;
-        if (s.kind === 'choice') {
-          g.panel = at(el('div', 'col', layer), x, y);
-          g.opt = -1;
-          for (const o of s.options) {
-            const d = el('div', '', g.panel);
-            d.textContent = o.label ?? String(o.value);
-            d.toggleAttribute('data-cur', String(o.value) === String(s.value));
-          }
-        } else {
-          g.panel = at(el('div', 'sc', layer), clamp(x, 170, win.innerWidth - 170), y);
-          const top = el('div', '', g.panel);
-          el('b', '', top).textContent = s.label;
-          el('span', '', top);
-          el('i', '', g.panel);
-          el('small', '', g.panel);
-          g.v = g.av = g.v0 = Number(s.value) || 0; g.ax = g.sx = g.x; g.fine = false; g.scrubbed = false;
-          g.dir = nook.matches(':dir(rtl)') ? -1 : 1; // the scrubber grows the way the page reads
-        }
+        const fs = paramsOf(s), f = fs[0], cur = s.params ? read(f.default) : s.value;
+        const p = fs.length === 1 ? fl.presentation(f, {surface: 'nook', input: 'touch-drag'}) : 'panel';
+        g.mode = 'drag'; g.item = s; g.commit = undefined; tick(g, 12);
+        g.strip.toggleAttribute('data-dim', true);
+        g.ctl = p === 'drag' && fl.control(f, {presentation: 'drag', surface: 'nook', input: 'touch-drag', cell: cur, signal: g.ix.signal,
+          origin: {x: g.x, y: g.y}, side: nook.prefs.hand === 'left' ? 1 : -1, tick: () => tick(g, 5), set: v => { g.commit = s.params ? {[f.id]: v} : v; }});
+        if (g.ctl) { layer.append(g.ctl); g.cap.hidden = true; }
+        trace(g, {expand: p});
         updateStrip(g);
       }
       async function endStrip(g, cancelled) {
         const sig = g.ix.signal, s = g.slots[g.slot];
-        if (cancelled || !live(sig)) return;
-        if (g.mode === 'choice') {
-          const o = g.item.options[g.opt];
-          if (o && String(o.value) !== String(g.item.value)) invoke(g.item, o.value, sig);
-        } else if (g.mode === 'range') {
-          if (!g.scrubbed || g.v === g.v0) return; // rested and slid up, but never scrubbed: nothing changes
-          const s0 = g.item, v0 = g.v0;
-          const r = await invoke(s0, g.v, sig);
-          if (r?.ok) nook.say(`${s0.label}: ${fmt(s0, g.v)}`, {undo: () => nook.commands.invoke(s0.name, v0, {source: 'strip'})});
+        if (cancelled || !live(sig)) return trace(g, {end: 'cancel'});
+        if (g.mode === 'drag') {
+          if (!g.ctl) { trace(g, {end: 'open'}); return present(g.item, g.x, g.sy + 28); } // no drag control: its tap presentation
+          g.ctl.end(true);
+          const s0 = g.item, v = g.commit, v0 = s0.value;
+          trace(g, {end: v === undefined ? 'cancel' : 'commit', value: v});
+          if (v === undefined) return;
+          const r = await invoke(s0, v, sig);
+          if (r?.ok && s0.kind === 'range') nook.say(`${s0.label}: ${fmt(s0, v)}`, {undo: () => nook.commands.invoke(s0.name, v0, {source: 'strip'})});
         } else if (s) {
+          trace(g, {end: asks(s) ? 'open' : 'run'});
           const r = await nook.runQuick(g.slot, {source: 'strip', signal: sig});
-          if (r?.expand?.kind === 'choice') openOpts(r.expand, center(g, g.slot), g.y0 - 60);
-          else if (r?.expand) nook.say(`${s.label}: ${T('Rest on it, then slide up to adjust')}`);
-        }
+          if (r?.expand) present(r.expand, center(g, g.slot), g.sy + 28);
+        } else trace(g, {end: 'cancel'});
       }
 
       /* ---- the gesture ---- */
@@ -287,7 +240,6 @@ export default function attach(nook) {
         threshold: TH.slop,
         onDown(e) {
           if (nook.handle !== h) return;
-          closeOpts();
           const r = h.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2, ix = nook.interaction();
           G = {ix, ptype: e.pointerType, x0, y0, x: x0, y: y0, ox: e.clientX - x0, oy: e.clientY - y0, phase: 'pressed',
             inward: x0 > win.innerWidth / 2 ? -1 : 1, samples: [{y: y0, t: now()}]};
@@ -296,6 +248,7 @@ export default function attach(nook) {
           const ring = at(el('div', 'rg', show()), x0, y0);
           win.requestAnimationFrame(() => ring.toggleAttribute('data-on', G === g && g.phase === 'pressed'));
           g.holdT = win.setTimeout(() => { if (G === g && g.phase === 'pressed') { g.held = true; ring.toggleAttribute('data-held', true); tick(g, 12); } }, TH.hold);
+          trace(g, {});
         },
         onMove(e) {
           const g = G;
@@ -318,6 +271,7 @@ export default function attach(nook) {
             g.pill.toggleAttribute('data-go', go);
             at(g.pill, clamp(g.x, 80, win.innerWidth - 80), Math.max(48, g.y - 60));
           }
+          trace(g, {lift: g.u ? perpLift(dx, dy, g.u) : 0, armed: !!g.armed, target: g.ctl?.target, value: g.ctl?.value});
         },
         onEnd() { end(false); }, // core's claim swallows this release's click
         onCancel() { end(true); },
@@ -341,10 +295,9 @@ export default function attach(nook) {
     },
     dispose() {
       offs.splice(0).forEach(f => f());
-      closeOpts();
       hide();
       layer?.remove();
-      try { nook.root.adoptedStyleSheets = nook.root.adoptedStyleSheets.filter(s => s !== sheet); } catch { /* gone */ }
+      try { nook.root.adoptedStyleSheets = nook.root.adoptedStyleSheets.filter(s => !css.includes(s)); } catch { /* gone */ }
     },
   };
 }

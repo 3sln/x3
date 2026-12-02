@@ -9,6 +9,7 @@ import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import attach, {classify, perpLift, slotAt, TH, LOCK} from '../../src/compositions/nook/mobile.js';
+import {FAST} from '../../src/compositions/fields/schema.js';
 import {spine} from './spine.js';
 import {cell} from '../../src/cell/index.js';
 
@@ -238,7 +239,7 @@ describe('nook mobile: the quick strip', () => {
     await input('up', c.x + 36, c.y);
   });
 
-  it('a 2-option choice flips on release; a 3+ option choice shows tappable options', async () => {
+  it('a 2-option choice flips on release; a 3+ option choice replaces the strip with its options (tap one)', async () => {
     const f = await ready(mount());
     let c = await swipe(f, left(3), {release: false});
     await input('move', slotX(f, 4), c.y);
@@ -248,29 +249,42 @@ describe('nook mobile: the quick strip', () => {
     c = await swipe(f, left(3), {release: false});
     await input('move', slotX(f, 3), c.y);
     await input('up', slotX(f, 3), c.y);
-    const op = f.root.querySelector('.op');
-    expect(await until(() => !!f.root.querySelector('.op:popover-open'))).to.equal(true);
-    expect([...f.root.querySelectorAll('.op button')].map(b => b.textContent)).to.deep.equal(['0.75×', '1×', '1.5×', '2×']);
+    expect(await until(() => !!f.root.querySelector('.nf:popover-open'))).to.equal(true);
+    const opts = () => [...f.root.querySelectorAll('.nf .x3f-strip button:not([aria-label])')];
+    expect(opts().map(b => b.textContent)).to.deep.equal(['0.75×', '1×', '1.5×', '2×']);
+    expect(f.root.querySelector('.nf .x3f-strip').getAttribute('aria-label')).to.equal('Speed');
+    expect(opts()[1].getAttribute('aria-pressed')).to.equal('true', 'the current value is marked');
     expect(speed, 'no hidden cycling').to.equal(1);
-    const b = [...op.querySelectorAll('button')][2].getBoundingClientRect();
+    const b = opts()[2].getBoundingClientRect();
     await input('down', b.left + b.width / 2, b.top + b.height / 2);
     await input('up', b.left + b.width / 2, b.top + b.height / 2);
     expect(await until(() => speed === 1.5)).to.equal(true);
-    expect(await until(() => !f.root.querySelector('.op')), 'the options are gone').to.equal(true);
+    expect(await until(() => !f.root.querySelector('.nf')), 'the options are gone').to.equal(true);
   });
 
-  it('rest on a choice, then slide up: options above the strip, picked by height (M2: the strip keeps that slot lit)', async () => {
+  it('rest on a choice, then slide up: options above the finger and away from the thumb, picked by travel (M2: that slot stays lit)', async () => {
     const f = await ready(mount());
     const c = await swipe(f, left(3), {release: false});
     const x = slotX(f, 3);
     await input('move', x, c.y);
-    await sleep(TH.dwell + 80);
-    await input('move', x, c.y - (TH.lift + 10));
-    expect(f.root.querySelector('.ml .col'), 'options column').to.not.equal(null);
+    await sleep(FAST.dwell + 80);
+    const y0 = c.y - (FAST.lift + 10);
+    await input('move', x, y0);
+    const drag = f.root.querySelector('.ml .x3f-drag');
+    expect(drag, 'the drag presentation').to.not.equal(null);
     expect(hot(f), 'M2').to.equal(3);
-    await input('move', x, c.y - (TH.lift + TH.pitch * 3 + 10));
-    await input('up', x, c.y - (TH.lift + TH.pitch * 3 + 10));
-    expect(await until(() => speed === 2)).to.equal(true);
+    const os = [...drag.querySelectorAll('.x3f-o')];
+    expect(os.map(o => o.textContent)).to.deep.equal(['0.75×', '1×', '1.5×', '2×']);
+    for (const o of os) {
+      const r = o.getBoundingClientRect();
+      expect(r.bottom, 'above the fingertip').to.be.below(y0 - 20);
+      expect(r.right, 'beside it, away from a right thumb').to.be.below(x + 4);
+    }
+    await input('move', x, y0 - (FAST.dead + FAST.travel * 2 + 6));
+    expect(os[2].hasAttribute('data-hot')).to.equal(true);
+    expect(drag.querySelector('.x3f-call').textContent, 'the magnified callout names it').to.equal('1.5×');
+    await input('up', x, y0 - (FAST.dead + FAST.travel * 2 + 6));
+    expect(await until(() => speed === 1.5)).to.equal(true);
   });
 
   it('a disabled slot stays in place, dimmed, and says why when picked', async () => {
@@ -306,14 +320,14 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
     expect(ran).to.deep.equal([['play']]);
   });
 
-  it('rest, slide up, release without a sideways scrub: nothing changes', async () => {
+  it('rest, slide up, release where the drag began: nothing changes', async () => {
     const f = await ready(mount());
     const c = await swipe(f, left(3), {release: false});
     const x = slotX(f, 0);
     await input('move', x, c.y);
-    await sleep(TH.dwell + 80);
+    await sleep(FAST.dwell + 80);
     await input('move', x, c.y - 90);
-    expect(f.root.querySelector('.ml .sc'), 'the scrubber').to.not.equal(null);
+    expect(!!f.root.querySelector('.ml .x3f-drag .x3f-g'), 'the range gauge').to.equal(true);
     await input('up', x, c.y - 90);
     await sleep(80);
     expect(seek).to.equal(600);
@@ -323,8 +337,8 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
   it('a slide up before the dwell does not expand', async () => {
     // Each real input is a server round trip; on a loaded machine two of them outlast the 150 ms dwell, so the
     // dwell is made long here: the test is about the order (slide up before resting), not the clock.
-    const dwell = TH.dwell;
-    TH.dwell = 60_000;
+    const dwell = FAST.dwell;
+    FAST.dwell = 60_000;
     try {
       const f = await ready(mount());
       const c = centre(f);
@@ -332,25 +346,28 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
       await input('move', c.x - 30, c.y);
       await input('move', slotX(f, 0), c.y);
       await input('move', slotX(f, 0), c.y - 100);
-      expect(!!f.root.querySelector('.ml .sc'), 'no scrubber').to.equal(false);
+      expect(!!f.root.querySelector('.ml .x3f-drag'), 'no drag presentation').to.equal(false);
       await input('up', slotX(f, 0), c.y - 100);
-    } finally { TH.dwell = dwell; }
+    } finally { FAST.dwell = dwell; }
   });
 
-  it('rest, slide up, scrub sideways: commits once, with Undo when nook has a toast driver', async () => {
+  it('rest, slide up, travel up: the value bubble follows, release commits once, with Undo when nook has a toast driver', async () => {
     const f = await ready(mount());
     const c = await swipe(f, left(3), {release: false});
-    const x = slotX(f, 0);
+    const x = slotX(f, 0), y0 = c.y - 80;
     await input('move', x, c.y);
-    await sleep(TH.dwell + 80);
-    await input('move', x, c.y - 80);
-    await input('move', x - 20, c.y - 80);
-    await input('move', x - 40, c.y - 80);
+    await sleep(FAST.dwell + 80);
+    await input('move', x, y0);
+    await input('move', x, y0 - 30);
+    await input('move', x, y0 - 60);
     expect(ran, 'nothing until release').to.deep.equal([]);
-    expect(f.root.querySelector('.ml .sc').textContent, 'scrubbed').to.contain('0:00');
-    await input('up', x - 40, c.y - 80);
+    const bubble = f.root.querySelector('.ml .x3f-call');
+    expect(bubble.getBoundingClientRect().bottom, 'the bubble sits above the finger').to.be.below(y0 - 60);
+    expect(bubble.textContent).to.not.contain('10:00');
+    await input('up', x, y0 - 60);
     expect(await until(() => ran.length > 0)).to.equal(true);
-    expect(seek).to.be.below(600); // leftward = smaller (LTR)
+    expect(ran.length).to.equal(1);
+    expect(seek).to.be.above(600); // up = more
     const toasts = () => document.querySelector('x3ui-toasts')?.shadowRoot;
     expect(await until(() => !!toasts()?.textContent.includes('Seek'))).to.equal(true);
     await Promise.all(toasts().getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); // measure after the enter motion

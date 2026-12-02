@@ -67,7 +67,19 @@ The same field shows differently depending on where it is:
 | `drag` | the nook's drag-up fast path, laid out away from the finger |
 | `hint` | the row shown while Alt is held |
 
-`fl.presentation(field, {surface, input})` picks one: `surface` is `row`, `panel`, `palette`, `search` or `nook`, and `input` is `touch-drag`, `touch-tap`, `keyboard` or `pointer`. A row gets `inline`, a form `panel`, the palette and search `step`; in the nook a touch drag gets `drag`, a tap `strip` and the keyboard `hint`.
+`fl.presentation(field, {surface, input, count, fields})` picks one: `surface` is `row`, `panel`, `palette`, `search` or `nook`; `input` is `touch-drag`, `touch-tap`, `keyboard` or `pointer`; `count` is the number of options (read from the field when left out) and `fields` how many fields are asked together (default 1).
+
+| Surface | Field | `touch-drag` | `touch-tap`, `pointer` | `keyboard` |
+|---|---|---|---|---|
+| `nook` | toggle, choice with few options, range | `drag` | `strip` | `hint` |
+| `nook` | choice with more options than fit | `step` | `step` | `step` |
+| `nook` | number, text, colour, your own types | `step` | `step` | `step` |
+| `nook` | several fields | `panel` | `panel` | `panel` |
+| `palette`, `search` | any (several: one step each) | `step` | `step` | `step` |
+| `row` | any | `inline` | `inline` | `inline` |
+| anything else | any | `drag` | `panel` | `panel` |
+
+"Fit" is `FAST.dragMax` (6) for a drag, `FAST.stripMax` (5) for a tap or click, and `FAST.hintMax` (9) for the keyboard; a toggle counts as two options.
 
 When a type has no control for the chosen presentation, the next one it has is used:
 
@@ -80,11 +92,34 @@ When a type has no control for the chosen presentation, the next one it has is u
 | `inline` | `panel` |
 | `step` | nothing: the surface offers another way (a toggle flips, a link opens) |
 
-Add a rule for your own heuristics. Rules run newest first; returning `undefined` passes to the next:
+Add a rule for your own heuristics. A rule gets `{field, type, surface, input, count, fields}`; rules run newest first, and returning `undefined` passes to the next:
 
 ```js
 fl.resolve(({type, surface, count}) => (type === 'choice' && surface === 'row' && count <= 3 ? 'panel' : undefined));
+fl.resolve(({field, surface}) => (surface === 'nook' && field.id === 'player.seek' ? 'step' : undefined)); // always ask Seek in a list
 ```
+
+### Fast-path controls
+
+The nook's touch and keyboard layers give toggle, choice and range their `strip`, `drag` and `hint` controls when they load (`provide`, below); number, text and colour have none and use a step. They read like this:
+
+| Presentation | Toggle and choice | Range |
+|---|---|---|
+| `strip` | the options as buttons, the current one pressed; ← → move between them | − and + buttons around a slider; the mouse wheel steps it |
+| `drag` | the options stacked above the finger and toward the side away from the thumb, with a magnified callout of the targeted one | a gauge beside the finger and the value in a bubble above it |
+| `hint` | the options numbered 1 to n | the value, a bar, and ← → |
+
+A `drag` control works while the finger is still down, so it gets more context and answers the nook's moves:
+
+```js
+(field, {cell, set, signal, origin: {x, y}, side, tick}) -> Element  // side: +1 right, -1 left (away from the thumb)
+el.move(x, y)       // the finger moved
+el.end(commit)      // the finger lifted (commit: true) or the gesture was cancelled; call set(value) to commit
+```
+
+Select by how far the finger has travelled from `origin`, not by what is under it (the finger hides it). `dragSpots(n, {x, y, side, w})`, `dragPick(dx, dy, n)` and `rangeAt(dx, dy, {v0, min, max, step})` are the built-in geometry, exported from `@3sln/ui/fields/fast` (with `provideFast(fl, ui)`, which the nook calls). A `hint` control answers `el.key(event)` with `'done'`, `'cancel'`, `true` (handled) or `false` (not its key), `el.end(commit)`, and `el.say`, the text a screen reader hears.
+
+`FAST` (exported) holds the numbers: the option limits above, and the drag and range distances described on the [nook lab](./?c=%2Fnook-lab.md) card. It is read on every gesture, so changing it applies at once.
 
 ## Controls
 
@@ -122,14 +157,15 @@ const off = fl.type('duration', {
 | `type(name, def)` | add a type; returns a disposer |
 | `override(type, presentation, control)` | replace a control app-wide; returns a disposer |
 | `resolve(rule)` | add a presentation rule; returns a disposer |
-| `presentation(field, {surface, input, count})` | the presentation to use, or null |
+| `presentation(field, {surface, input, count, fields})` | the presentation to use, or null |
+| `provide(presentation, {[type]: control})` | give types that have no control for a presentation one (app overrides still win) |
 | `control(field, context)` | the control (or step), or null |
 | `check(field)` | the development check; returns the field |
 | `validate(field, value)`, `format(field, value)`, `parse(field, text)` | the type's rules |
 | `has(name)`, `types()` | registered types |
 | `css.fields` | the controls' sheet |
 
-The module also exports `argsField(commandState)`: a command's shortcut `args` as a field (a choice's options; a range's relative step as a number), the same shape the [keymap](./?c=%2Fkeymap.md) editor edits.
+The module also exports `paramsOf(commandState)`: a command's [parameters](./?c=%2Fcommands.md) as fields (its `params`, or the one field a toggle, choice or range command is), and `argsField(commandState)`: a command's shortcut `args` as a field (a choice's options; a range's relative step as a number), the same shape the [keymap](./?c=%2Fkeymap.md) editor edits.
 
 ## See also
 
