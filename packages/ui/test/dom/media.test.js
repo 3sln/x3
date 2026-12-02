@@ -3,9 +3,11 @@ import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {gesture} from '../../src/core/index.js';
 import {fromMediaElement, mediaCommands, mediaSession, install as installMedia} from '../../src/compositions/media/index.js';
+import {spine} from './spine.js';
 
 const ui = install(document);
-const media = installMedia(ui);
+const sp = spine(ui);
+const media = installMedia(ui, {commands: sp.commands});
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(20); return !!fn(); };
 const mouse = (type, x, y) => executeServerCommand('mouse', {type, x, y});
@@ -47,36 +49,36 @@ describe('media: a real <audio> element as the Transport', () => {
     await setup();
     expect(tr.state()).to.include({playing: false, position: 0, rate: 1, title: 'Test tone'});
     expect(tr.state().duration).to.be.closeTo(20, 0.1);
-    expect(ui.commands.get('player.toggle').enabled).to.equal(true);
-    await ui.commands.invoke('player.toggle');
+    expect(sp.commands.get('player.toggle').enabled).to.equal(true);
+    await sp.commands.invoke('player.toggle');
     expect(await until(() => tr.state().playing)).to.equal(true);
-    expect(ui.commands.get('player.toggle').label).to.equal('Pause');
-    await ui.commands.invoke('player.forward');
+    expect(sp.commands.get('player.toggle').label).to.equal('Pause');
+    await sp.commands.invoke('player.forward');
     expect(tr.state().position).to.be.at.least(19.9, 'forward clamps to the end');
-    await ui.commands.invoke('player.toggle');
+    await sp.commands.invoke('player.toggle');
     await until(() => !tr.state().playing || tr.state().position >= 19.9);
     audio.pause();
-    await ui.commands.invoke('player.seek', 5);
+    await sp.commands.invoke('player.seek', 5);
     expect(audio.currentTime).to.be.closeTo(5, 0.2);
-    await ui.commands.invoke('player.rate', 1.5);
+    await sp.commands.invoke('player.rate', 1.5);
     expect(audio.playbackRate).to.equal(1.5);
   });
 
   it('an untitled element with no media is "nothing playing": commands are unavailable', async () => {
     const bare = document.createElement('audio');
     const t = fromMediaElement(bare);
-    const off = mediaCommands(ui, t);
-    expect(ui.commands.get('player.toggle').enabled).to.equal(false);
-    expect(ui.commands.get('player.seek').enabled).to.equal(false);
-    expect(ui.commands.get('player.toggle').unavailable, 'the reason names what is missing').to.equal('Nothing is loaded');
+    const off = mediaCommands(ui, t, {commands: sp.commands});
+    expect(sp.commands.get('player.toggle').enabled).to.equal(false);
+    expect(sp.commands.get('player.seek').enabled).to.equal(false);
+    expect(sp.commands.get('player.toggle').unavailable, 'the reason names what is missing').to.equal('Nothing is loaded');
     off(); t.dispose();
   });
 
   it('a string `when` stays a when-clause (its labels and specificity), not a wrapped function', async () => {
     const bare = document.createElement('audio');
     const t = fromMediaElement(bare, {title: () => 'Book'});
-    const off = mediaCommands(ui, t, {when: 'player.visible'});
-    const s = ui.commands.get('player.toggle');
+    const off = mediaCommands(ui, t, {commands: sp.commands, when: 'player.visible'});
+    const s = sp.commands.get('player.toggle');
     expect(s.enabled).to.equal(false);
     expect(s.whenLabels).to.have.length(1).and.not.include('(custom condition)');
     off(); t.dispose();
@@ -109,7 +111,7 @@ describe('media: a real <audio> element as the Transport', () => {
     offs.push(off);
     expect(ms.playbackState).to.equal('paused');
     if (window.MediaMetadata) expect(ms.metadata.title).to.equal('Test tone');
-    await ui.commands.invoke('player.toggle');
+    await sp.commands.invoke('player.toggle');
     await until(() => tr.state().playing);
     expect(ms.playbackState).to.equal('playing');
     off();
@@ -131,7 +133,7 @@ describe('<x3ui-media-scrubber>', () => {
   };
 
   it('install(ui) defines it and returns the media driver; the scrubber adopts the driver\'s sheet', async () => {
-    expect(installMedia(ui)).to.equal(media);
+    expect(installMedia(ui, {commands: sp.commands})).to.equal(media);
     expect('media' in ui).to.equal(false);
     const {s} = await mount();
     expect(s.shadowRoot.adoptedStyleSheets.includes(media.css.scrubber)).to.equal(true);

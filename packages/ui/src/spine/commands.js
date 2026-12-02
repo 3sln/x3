@@ -329,7 +329,7 @@ export function createCommands({context = null, keys = null, layers = null, i18n
     dispose: {value() {
       for (const rec of [...stacks.values()].flat()) rec.keyOff?.();
       stacks.clear(); unlayers?.(); cleanups.splice(0).forEach(f => f?.());
-    }},
+    }, writable: true}, // writable: the driver seam wraps it
   });
 }
 

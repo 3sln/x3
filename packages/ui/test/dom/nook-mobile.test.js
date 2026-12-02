@@ -9,6 +9,7 @@ import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import attach, {classify, perpLift, slotAt, TH, LOCK} from '../../src/compositions/nook/mobile.js';
+import {spine} from './spine.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -21,8 +22,9 @@ const input = async (type, x, y) => {
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
+const sp = spine(ui);
 const toaster = installToast(ui);
-installNook(ui, {toast: toaster});
+installNook(ui, {commands: sp.commands, toast: toaster});
 const made = [], offs = [];
 const ran = [];
 let seek = 600, speed = 1, sub = 'off', bold = false;
@@ -36,7 +38,7 @@ function mount({hand = 'right', quick = true} = {}) {
   document.body.append(f);
   made.push(f);
   if (quick) {
-    offs.push(ui.commands.register([
+    offs.push(sp.commands.register([
       {name: 't.seek', kind: 'range', label: 'Seek', icon: 'forward', quick: 99, min: 0, max: 3600, step: 1, value: () => seek, format: v => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`, run: v => { seek = v; ran.push(['seek', v]); }},
       {name: 't.back', label: 'Back 10 s', icon: 'back', quick: 90, run: () => ran.push(['back'])},
       {name: 't.play', label: 'Play', icon: 'play', quick: 80, run: () => ran.push(['play'])},
@@ -269,7 +271,7 @@ describe('nook mobile: the quick strip', () => {
 
   it('a disabled slot stays in place, dimmed, and says why when picked', async () => {
     const f = mount();
-    offs.push(ui.commands.register({name: 't.dl', label: 'Download', icon: 'download', quick: 100, disabled: () => 'offline', run: () => ran.push(['dl'])}));
+    offs.push(sp.commands.register({name: 't.dl', label: 'Download', icon: 'download', quick: 100, disabled: () => 'offline', run: () => ran.push(['dl'])}));
     await ready(f);
     const c = await swipe(f, left(3), {release: false});
     expect(slots(f)[0].hasAttribute('data-off')).to.equal(true);
@@ -282,7 +284,7 @@ describe('nook mobile: the quick strip', () => {
 
   it('M9: with no quick items a sideways swipe opens the menu (no dead gesture)', async () => {
     const f = mount({quick: false});
-    offs.push(ui.commands.register({name: 't.about', label: 'About', run() {}}));
+    offs.push(sp.commands.register({name: 't.about', label: 'About', run() {}}));
     await ready(f);
     await swipe(f, left(4));
     expect(await until(() => menuOpen(f))).to.equal(true);
@@ -386,8 +388,8 @@ describe('nook mobile: ownership and guards', () => {
 
   it('swipe sensitivity: gentle needs 26 px before a swipe counts; it is nook\'s own choice command, stored shared', async () => {
     const f = await ready(mount());
-    expect(ui.commands.get('nook.sensitivity').value).to.equal('normal');
-    await ui.commands.invoke('nook.sensitivity', 'gentle');
+    expect(sp.commands.get('nook.sensitivity').value).to.equal('normal');
+    await sp.commands.invoke('nook.sensitivity', 'gentle');
     expect(JSON.parse(localStorage.getItem('x3ui:v1:shared:nook')).sensitivity).to.equal('gentle');
     const c = await swipe(f, [[-10, 0], [-20, 0]], {release: false});
     expect(strip(f), '20 px: not yet').to.equal(null);
@@ -425,7 +427,7 @@ describe('nook mobile: ownership and guards', () => {
     const layer = f.use(attach);
     await swipe(f, left(3));
     layer.dispose();
-    expect(ui.commands.get('nook.sensitivity')).to.equal(null);
+    expect(sp.commands.get('nook.sensitivity')).to.equal(null);
     expect(f.root.querySelector('.ml')).to.equal(null);
   });
 });

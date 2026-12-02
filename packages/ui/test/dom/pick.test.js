@@ -1,15 +1,17 @@
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import {createContext} from '../../src/core/context.js';
-import {createCommands} from '../../src/core/commands.js';
+import {createContext} from '../../src/spine/context.js';
+import {createCommands} from '../../src/spine/commands.js';
 import {choiceStep, rangeStep, install as installPick} from '../../src/compositions/pick/index.js';
+import {spine} from './spine.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 
 const ui = install(document);
+const sp = spine(ui);
 const picker = installPick(ui);
 const made = [];
 afterEach(() => {
@@ -119,22 +121,22 @@ describe('pick: wiring and presentation', () => {
 });
 
 describe('pick: surface layer and context', () => {
-  it('pushes a surface layer before showModal and freezes the app context while open', async () => {
+  it('pushes a surface layer before showModal and freezes the context driver it is given while open', async () => {
     const t = ui.doc.body.appendChild(document.createElement('input'));
-    const off = ui.context.track(t, 'pickt', {focus: true});
+    const off = sp.context.track(t, 'pickt', {focus: true});
     t.focus();
     await sleep(20);
-    expect(ui.context.has('pickt.focused')).to.equal(true);
-    const p = mk([src('a', items(3))]);
+    expect(sp.context.has('pickt.focused')).to.equal(true);
+    const p = mk([src('a', items(3))], {context: sp.context});
     p.open();
     const top = ui.layers.all.at(-1);
     expect(top).to.include({modal: true, surface: true});
-    expect(ui.context.frozen).to.equal(true);
+    expect(sp.context.frozen).to.equal(true);
     await sleep(30);
-    expect(ui.context.has('pickt.focused'), 'focus moved into the surface, the app context did not drop').to.equal(true);
+    expect(sp.context.has('pickt.focused'), 'focus moved into the surface, the app context did not drop').to.equal(true);
     p.close();
-    await until(() => !ui.context.frozen);
-    expect(ui.context.frozen, 'released on close').to.equal(false);
+    await until(() => !sp.context.frozen);
+    expect(sp.context.frozen, 'released on close').to.equal(false);
     off();
     t.remove();
   });
@@ -700,12 +702,13 @@ describe('pick: localisation', () => {
 
 describe('pick: lifecycle', () => {
   it('dispose removes the host, listeners and the layer; reopening a closed pick runs afresh', async () => {
-    const p = mk([src('a', items(2))]);
+    const p = mk([src('a', items(2))], {context: sp.context});
     p.open();
+    expect(sp.context.frozen, 'frozen while open').to.equal(true);
     p.dispose();
     expect(document.body.contains(p.host), 'host').to.equal(false);
     expect(ui.layers.all.some(l => l.surface), 'layer').to.equal(false);
-    expect(ui.context.frozen, 'frozen').to.equal(false);
+    expect(sp.context.frozen, 'frozen').to.equal(false);
   });
 
   it('onClose fires, results are aborted, and a source signal is aborted when the pick closes', async () => {

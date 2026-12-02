@@ -1,8 +1,8 @@
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
-import {createCommands, defineCommand} from '../../src/core/commands.js';
-import {createContext} from '../../src/core/context.js';
-import {createKeys} from '../../src/core/keys.js';
+import {createCommands, defineCommand} from '../../src/spine/commands.js';
+import {createContext} from '../../src/spine/context.js';
+import {createKeys} from '../../src/spine/keys.js';
 
 const tick = () => new Promise(r => setTimeout(r, 30));
 const context = createContext();
@@ -230,7 +230,7 @@ describe('keys: default bindings, remappable', () => {
     expect(seen).to.deep.equal(['B', 'A']);
   });
 
-  it('remapping through ui.keys moves the binding; a disabled command ignores its key', async () => {
+  it('remapping through the keys driver moves the binding; a disabled command ignores its key', async () => {
     const seen = [];
     const l = e => seen.push(e.detail.source);
     document.addEventListener('x3ui-invoke', l);
@@ -369,35 +369,126 @@ describe('background churn (review bug 5, registry level)', () => {
   });
 });
 
-describe('install(): ui.keys and ui.commands, and the element', () => {
-  it('yields working registries and defines <x3ui-command> in that window', async () => {
-    const {install} = await import('../../src/core/install.js');
+describe('install(): the context, keys and commands drivers, and the element', () => {
+  const iframe = async () => {
     const f = document.createElement('iframe');
     const loaded = new Promise(r => f.addEventListener('load', r, {once: true}));
     f.srcdoc = '<!doctype html><html><body></body></html>';
     document.body.append(f);
     hosts.push(f);
     await loaded;
-    const doc = f.contentDocument, win = f.contentWindow;
+    return {doc: f.contentDocument, win: f.contentWindow};
+  };
+
+  it('yields working drivers per document and defines <x3ui-command>, which uses its own document\'s driver', async () => {
+    const {install} = await import('../../src/core/install.js');
+    const {spine} = await import('./spine.js');
+    const {doc, win} = await iframe();
     const ui = install(doc);
-    expect(typeof ui.keys.bind).to.equal('function');
-    expect(typeof ui.commands.register).to.equal('function');
-    expect(ui.keys === keys).to.equal(false); // one registry per window
+    expect(win.customElements.get('x3ui-command'), 'not before the commands driver').to.equal(undefined);
+    const d = spine(ui);
+    expect(typeof d.keys.bind).to.equal('function');
+    expect(typeof d.commands.register).to.equal('function');
+    expect(d.keys === keys).to.equal(false);
+    expect(d.commands.keys === d.keys && d.commands.context === d.context && d.keys.context === d.context).to.equal(true);
     expect(win.customElements.get('x3ui-command')).to.be.a('function');
+    // a second document gets its own drivers; its element registers there, not here
+    const other = await iframe(), ui2 = install(other.doc), d2 = spine(ui2);
+    other.doc.body.innerHTML = '<x3ui-command name="i.other" label="Other"></x3ui-command>';
     doc.body.innerHTML = '<x3ui-command name="i.a" label="Installed" keys="Alt+Shift+Q"></x3ui-command><button data-command="i.a">x</button>';
-    expect(ui.commands.get('i.a').label).to.equal('Installed');
-    expect(ui.commands.get('i.a').element.ownerDocument === doc).to.equal(true);
+    expect(d.commands.get('i.a').label).to.equal('Installed');
+    expect(d.commands.get('i.a').element.ownerDocument === doc).to.equal(true);
+    expect(d.commands.has('i.other')).to.equal(false);
+    expect(d2.commands.has('i.other')).to.equal(true);
     let fired = 0;
     doc.addEventListener('x3ui-invoke', () => fired++);
     doc.dispatchEvent(new win.KeyboardEvent('keydown', {key: 'Q', code: 'KeyQ', altKey: true, shiftKey: true, bubbles: true, cancelable: true}));
     await tick();
     expect(fired).to.equal(1);
-    ui.commands.bindAll(doc);
+    offs.push(d.commands.bindAll(doc));
     doc.querySelector('button').click();
     await tick();
     expect(fired).to.equal(2);
-    ui.dispose();
-    expect(ui.commands.has('i.a')).to.equal(false);
+    d.commands.dispose(); d.keys.dispose(); d.context.dispose();
+    expect(d.commands.has('i.a')).to.equal(false);
+    for (const x of [d2.commands, d2.keys, d2.context]) x.dispose();
+  });
+
+  it('one driver per ui: a repeat install returns it, a development build warns on different options; dispose forgets it', async () => {
+    const {install} = await import('../../src/core/install.js');
+    const ctxMod = await import('../../src/spine/context.js');
+    const keysMod = await import('../../src/spine/keys.js');
+    const cmdMod = await import('../../src/spine/commands.js');
+    const {doc} = await iframe();
+    const ui = install(doc);
+    const c = ctxMod.install(ui), k = keysMod.install(ui, {context: c}), m = cmdMod.install(ui, {keys: k, context: c});
+    expect(ctxMod.install(ui)).to.equal(c);
+    expect(keysMod.install(ui, {context: c})).to.equal(k);
+    expect(cmdMod.install(ui, {keys: k, context: c})).to.equal(m);
+    const warn = console.warn, said = [];
+    console.warn = x => said.push(String(x));
+    try {
+      expect(keysMod.install(ui)).to.equal(k);
+      expect(cmdMod.install(ui, {keys: k})).to.equal(m);
+    } finally { console.warn = warn; }
+    expect(said.filter(x => /installed again with different options/.test(x)).length).to.equal(2);
+    m.dispose(); k.dispose(); c.dispose();
+    const k2 = keysMod.install(ui);
+    expect(k2).to.not.equal(k);
+    k2.dispose();
+  });
+
+  it('keys without a context ignore `when`; commands without keys have no shortcuts', async () => {
+    const {install} = await import('../../src/core/install.js');
+    const keysMod = await import('../../src/spine/keys.js');
+    const cmdMod = await import('../../src/spine/commands.js');
+    const {doc, win} = await iframe();
+    const ui = install(doc), k = keysMod.install(ui), m = cmdMod.install(ui);
+    const warn = console.warn;
+    console.warn = () => {};
+    let ran = 0;
+    try {
+      k.bind({id: 'w', keys: 'Alt+Shift+W', when: 'nowhere.focused', run: () => ran++});
+      m.register({name: 'n.a', label: 'A', keys: ['Alt+Shift+A'], when: 'nowhere.focused'});
+    } finally { console.warn = warn; }
+    doc.dispatchEvent(new win.KeyboardEvent('keydown', {key: 'W', code: 'KeyW', altKey: true, shiftKey: true, bubbles: true, cancelable: true}));
+    expect(ran).to.equal(1);
+    expect(m.get('n.a').enabled).to.equal(true);
+    expect(m.get('n.a').keys).to.deep.equal([]);
+    expect(k.keysOf('n.a')).to.deep.equal([]);
+    m.dispose(); k.dispose();
+  });
+
+  it('a command registered for a modal layer is unlisted and its key does nothing while the modal is closed', async () => {
+    const {install} = await import('../../src/core/install.js');
+    const {spine} = await import('./spine.js');
+    const palette = await import('../../src/compositions/palette/index.js');
+    const {doc, win} = await iframe();
+    const ui = install(doc), d = spine(ui);
+    const src = palette.commandsSource(ui, d.commands);
+    const dlg = doc.createElement('dialog');
+    dlg.innerHTML = '<button>in</button>';
+    doc.body.append(dlg);
+    let ran = 0;
+    d.commands.register({name: 'reader.next', label: 'Next page', keys: ['Alt+Shift+N'], run: () => ran++}, {layer: dlg});
+    d.commands.register({name: 'app.home', label: 'Home', run() {}});
+    const titles = () => src.run('').map(r => r.title);
+    const press = () => doc.dispatchEvent(new win.KeyboardEvent('keydown', {key: 'N', code: 'KeyN', altKey: true, shiftKey: true, bubbles: true, cancelable: true}));
+    expect(titles()).to.deep.equal(['Home']);
+    expect(d.commands.get('reader.next')).to.include({enabled: false, suspended: true, unavailable: 'its dialog is closed'});
+    press();
+    expect(ran).to.equal(0);
+    dlg.showModal();
+    await tick();
+    expect(titles()).to.deep.equal(['Next page']);
+    press();
+    expect(ran).to.equal(1);
+    dlg.close();
+    await tick();
+    press();
+    expect(ran).to.equal(1);
+    expect(titles()).to.deep.equal(['Home']);
+    for (const x of [d.commands, d.keys, d.context]) x.dispose();
   });
 });
 

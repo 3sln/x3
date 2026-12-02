@@ -95,7 +95,7 @@ export default function attach(nook) {
     const m = await nook.open('menu');
     if (!m?.pick) return r;
     const {runCommand} = await import('../pick/commands.js');
-    const a = await runCommand(ui, r.expand.name, {source: 'nook'});
+    const a = await runCommand(ui, cmds, r.expand.name, {source: 'nook'});
     if (a?.ask) { m.pick.input.focus(); m.pick.ask(a.ask); }
     return r;
   }

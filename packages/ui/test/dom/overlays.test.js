@@ -681,7 +681,7 @@ describe('tooltips', () => {
     const root = tip().shadowRoot;
     expect(root.querySelector('.l').textContent).to.equal('Save');
     expect(root.querySelector('.k').textContent).to.not.equal('');
-    expect(root.querySelector('.k').textContent).to.equal(ui.tooltips && (await import('../../src/core/keys.js')).keys.formatAria('Control+S'));
+    expect(root.querySelector('.k').textContent).to.equal(ui.tooltips && (await import('../../src/core/keys-display.js')).showAria('Control+S', document.body));
     expect(tip().getAttribute('popover')).to.be.oneOf(['hint', 'manual']);
     expect(tip().getBoundingClientRect().bottom).to.be.at.most(r.top + 1);
     expect(ui.layers.all.some(e => e.el === tip()), 'a tooltip is never a layer').to.equal(false);
@@ -759,7 +759,7 @@ describe('tooltips', () => {
     await until(visible);
     expect(visible(), 'the hover inside the root shows the tooltip').to.equal(true);
     expect(label()).to.equal('Bold');
-    expect(tip().shadowRoot.querySelector('.k').textContent).to.equal((await import('../../src/core/keys.js')).keys.formatAria('Control+B'));
+    expect(tip().shadowRoot.querySelector('.k').textContent).to.equal((await import('../../src/core/keys-display.js')).showAria('Control+B', document.body));
   });
 
   it('inside a shadow root: Tab between two icon buttons moves the tooltip with focus', async () => {

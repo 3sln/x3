@@ -264,7 +264,7 @@ export function createKeys({window: win = globalThis, context = null, layers = n
     reserved: {get: () => reservedFor(env, cfg.reserved)},
     mods: {value: MODS},
     /** Remove every listener and binding. */
-    dispose: {value() { reset(); cleanups.splice(0).forEach(f => f()); unsub?.(); binds.clear(); overrides.clear(); wired = false; }},
+    dispose: {value() { reset(); cleanups.splice(0).forEach(f => f()); unsub?.(); binds.clear(); overrides.clear(); wired = false; }, writable: true}, // writable: the driver seam wraps it
   });
 }
 

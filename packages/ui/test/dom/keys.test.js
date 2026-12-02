@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {sendKeys, sendMouse} from '@web/test-runner-commands';
-import {createKeys, keys as shared} from '../../src/core/keys.js';
-import {createContext} from '../../src/core/context.js';
+import {createKeys} from '../../src/spine/keys.js';
+import {createContext} from '../../src/spine/context.js';
 import {createLayers} from '../../src/core/layers.js';
 
 // Platform spoofing that really reaches the module: navigator.platform is redefined
@@ -266,7 +266,7 @@ describe('sequenceTimeout', () => {
   });
 });
 
-describe('when: ranking through ui.context', () => {
+describe('when: ranking through the context driver', () => {
   it('focus (4) beats a visible flag (1) beats nothing; focus inside a shadow root counts', async () => {
     const context = createContext();
     const {bind, ran} = make({context});
@@ -359,14 +359,3 @@ describe('controls and aria', () => {
   });
 });
 
-describe('the shared registry', () => {
-  it('wires lazily on the first bind and unbinds cleanly', () => {
-    const ran = [];
-    const off = shared.bind({id: 'shared.test', keys: 'Alt+q', run: () => ran.push(1)});
-    press({key: 'q', code: 'KeyQ', altKey: true}, document.body);
-    off();
-    press({key: 'q', code: 'KeyQ', altKey: true}, document.body);
-    expect(ran).to.deep.equal([1]);
-    expect(shared.keysOf('shared.test')).to.deep.equal([]);
-  });
-});

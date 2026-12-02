@@ -174,6 +174,7 @@ function build(win, ui, D) {
     /** The quick slots, in strip order: stable, unavailable ones dimmed in place (see model.js). */
     quick() {
       const take = S.scopes.findLast(s => s.takeover && !s.layer);
+      if (!this.commands) return []; // the driver was disposed
       return quickSlots(this.commands.list(), {
         cap: capFor({touch: ui.env().touch, width: win.innerWidth}),
         only: this.#scoped?.names ?? take?.names ?? this.scopeNames(),
@@ -186,7 +187,7 @@ function build(win, ui, D) {
     scopeNames() {
       if (this.#scoped) return this.#scoped.names;
       const away = new Set(S.scopes.flatMap(s => (s.layer ? [...s.names] : [])));
-      return away.size ? new Set(this.commands.list().map(s => s.name).filter(n => !away.has(n))) : null;
+      return away.size && this.commands ? new Set(this.commands.list().map(s => s.name).filter(n => !away.has(n))) : null;
     }
 
     /**
@@ -339,7 +340,7 @@ function build(win, ui, D) {
       const k = this.#key;
       this.#sync();
       if (k && k === this.#key) this.#emit(); // a preference that moves nothing (sensitivity, a switch) still tells the layers
-      this.commands.changed();
+      this.commands?.changed();
     }
 
     #dock() { return this.docks.findLast(d => d.offered); }
@@ -395,7 +396,7 @@ function build(win, ui, D) {
         A.provide('status', {id: 'nook', priority: 10, element: el, when: () => live() && ui.env().compact, placement: pl, offset: 12}),
       ];
       this.#provide = () => offs.forEach(f => f());
-      this.commands.changed();
+      this.commands?.changed();
       this.#emit();
     };
     #emit() { this.dispatchEvent(new win.CustomEvent('x3ui-nook-change', {bubbles: true, composed: true, detail: {mode: this.mode, suspended: this.#susp, prefs: this.prefs}})); }

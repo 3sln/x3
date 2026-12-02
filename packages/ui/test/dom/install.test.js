@@ -194,11 +194,12 @@ describe('install: wiring of the merged modules', () => {
     expect(doc.documentElement.style.getPropertyValue('--x3-overlay-inset-bottom')).to.equal('');
   });
 
-  it('place, context, i18n, gesture, env and breakpoints are on the package', async () => {
+  it('place, i18n, gesture, env and breakpoints are on the package; context, keys and commands are not', async () => {
     const {doc} = await frame();
     const ui = install(doc);
     expect(ui.place).to.be.a('function');
-    expect(ui.context.define).to.be.a('function');
+    for (const n of ['context', 'keys', 'commands']) expect(ui[n], n).to.equal(undefined);
+    expect(doc.defaultView.customElements.get('x3ui-command'), 'x3ui-command comes with the commands driver').to.equal(undefined);
     expect(ui.i18n.t || ui.i18n.translator || ui.i18n).to.exist;
     expect(ui.gesture.drag).to.be.a('function');
     expect(ui.breakpoints).to.deep.equal({compact: 640, expanded: 1024});
@@ -216,6 +217,10 @@ describe('install: wiring of the merged modules', () => {
 describe('install: core registration seams (internal)', () => {
   it('core exports no registration seams: compositions install themselves', () => {
     for (const n of ['registerSheet', 'registerElements', 'registerService']) expect(core[n], n).to.equal(undefined);
+  });
+
+  it('core exports no context, keys or commands (opt-in drivers)', () => {
+    for (const n of ['context', 'createContext', 'keys', 'createKeys', 'commands', 'createCommands', 'defineCommand']) expect(core[n], n).to.equal(undefined);
   });
 
   it('registered sheets become ui.css.<name>, opening with the layer order', async () => {

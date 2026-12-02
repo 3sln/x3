@@ -81,7 +81,7 @@ function build(nook, ui) {
   async function quick(i) {
     const s = nook.quick()[i], r = await nook.runQuick(i, {source: 'menu'});
     if (r.expand) {
-      const a = await runCommand(ui, s.name, {source: 'nook'});
+      const a = await runCommand(ui, cmds, s.name, {source: 'nook'});
       if (a?.ask) { pick.input.focus(); pick.ask(a.ask); }
     } else if (r.ok && s.kind === 'do') close();
   }

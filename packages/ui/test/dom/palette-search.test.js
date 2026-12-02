@@ -2,14 +2,16 @@ import {expect} from 'chai';
 import {install} from '../../src/core/install.js';
 import {createPalette} from '../../src/compositions/palette/index.js';
 import {install as installSearch} from '../../src/compositions/search/index.js';
+import {spine} from './spine.js';
 
 // Both compositions default to Mod+K. Binding priority, not import or registration order, decides:
 // with both loaded Mod+K opens search; the palette keeps Mod+Shift+P.
 const ui = install(document);
-installSearch(ui);
+const sp = spine(ui);
+installSearch(ui, {commands: sp.commands});
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const press = init => document.body.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, composed: true, cancelable: true, ...init}));
-const MOD = () => (ui.keys.isMac ? {metaKey: true} : {ctrlKey: true});
+const MOD = () => (sp.keys.isMac ? {metaKey: true} : {ctrlKey: true});
 const cleanup = [];
 afterEach(() => { cleanup.splice(0).forEach(f => f()); localStorage.clear(); });
 
@@ -25,7 +27,7 @@ for (const order of ['search registered after the palette', 'search registered b
   describe(`Mod+K with both loaded (${order})`, () => {
     let search, palette;
     beforeEach(() => {
-      if (order.includes('before')) { search = mountSearch(); palette = createPalette(ui); } else { palette = createPalette(ui); search = mountSearch(); }
+      if (order.includes('before')) { search = mountSearch(); palette = createPalette(ui, {commands: sp.commands}); } else { palette = createPalette(ui, {commands: sp.commands}); search = mountSearch(); }
       cleanup.push(() => { palette.close(); palette.dispose(); });
     });
 
@@ -47,7 +49,7 @@ for (const order of ['search registered after the palette', 'search registered b
 
 describe('Mod+K with only the palette', () => {
   it('the palette owns it when no search is present', async () => {
-    const palette = createPalette(ui);
+    const palette = createPalette(ui, {commands: sp.commands});
     cleanup.push(() => { palette.close(); palette.dispose(); });
     press({key: 'k', code: 'KeyK', ...MOD()});
     await sleep(60);

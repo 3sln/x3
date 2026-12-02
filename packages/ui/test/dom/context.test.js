@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {createContext} from '../../src/core/context.js';
+import {createContext} from '../../src/spine/context.js';
 
 const tick = () => new Promise(r => setTimeout(r, 40));
 const mount = html => {

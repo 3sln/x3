@@ -6,7 +6,7 @@ import {expect} from 'chai';
 import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
-import {install as installKeymap} from '../../src/compositions/keymap/index.js';
+import {showAria} from '../../src/core/keys-display.js';
 import {anchors} from '../../src/internal/anchors.js';
 
 import commands from '../../../../deck/demos/commands.js';
@@ -336,7 +336,7 @@ for (const mode of MODES) {
       expect(await until(() => tip()?.matches(':popover-open')), 'the tooltip opens').to.equal(true);
       const text = tip().shadowRoot.textContent;
       expect(text).to.contain('Bold');
-      expect(text).to.contain(ui.keys.formatAria(bold.getAttribute('aria-keyshortcuts')));
+      expect(text).to.contain(showAria(bold.getAttribute('aria-keyshortcuts'), bold));
       ui.tooltips.hide();
       expect(errors).to.deep.equal([]);
     });
@@ -455,7 +455,7 @@ for (const mode of MODES) {
       const page = m.$('iframe'), w = page.contentWindow, doc = page.contentDocument, ui = install(doc);
       m.$ = sel => doc.querySelector(sel);
       const f = m.$('x3ui-nook-frame');
-      expect(await until(() => ui.commands.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000), 'keyboard layer attached').to.equal(true);
+      expect(await until(() => f.commands?.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000), 'keyboard layer attached').to.equal(true);
       page.scrollIntoView({block: 'center'});
       w.focus();
       doc.activeElement?.blur?.();
@@ -463,10 +463,10 @@ for (const mode of MODES) {
       expect(await until(() => m.$('#status').textContent.startsWith('Studying'))).to.equal(true);
       expect(f.quick().map(s => s.name)).to.deep.equal(['study.again', 'study.hard', 'study.good', 'study.easy'], 'the session took the strip over');
       await sendKeys({press: 'Space'});
-      expect(await until(() => ui.commands.get('study.good')?.enabled)).to.equal(true);
+      expect(await until(() => f.commands.get('study.good')?.enabled)).to.equal(true);
       await sendKeys({press: 'Alt+3'});
       expect(await until(() => m.$('.card small').textContent === 'Card 2 of 3'), 'graded: on to the next card').to.equal(true);
-      installKeymap(ui).configure({holdDelay: {Alt: 60, Mod: 900}});
+      f.drivers.keymap.configure({holdDelay: {Alt: 60, Mod: 900}});
       await sendKeys({down: 'Alt'});
       const card = () => f.root.querySelector('.qh:popover-open');
       expect(await until(card), 'held Alt shows the strip').to.be.ok;

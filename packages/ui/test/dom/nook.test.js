@@ -8,14 +8,16 @@ import {anchors} from '../../src/internal/anchors.js';
 import {install as installNook, SHARED, appKey} from '../../src/compositions/nook/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
+import {spine} from './spine.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
+const sp = spine(ui);
 const toaster = installToast(ui);
-let nook = installNook(ui, {toast: toaster});
+let nook = installNook(ui, {commands: sp.commands, toast: toaster});
 const A = anchors(ui);
 const made = [], offs = [];
 const state = (el, s) => el.matches(`:state(${s})`);
@@ -39,7 +41,7 @@ function mount({app = 't', on = false, dock = false, hand} = {}) {
   made.push(f);
   return f;
 }
-function cmds(list) { offs.push(ui.commands.register(list)); }
+function cmds(list) { offs.push(sp.commands.register(list)); }
 const sample = () => {
   let bold = false;
   cmds([
@@ -70,7 +72,7 @@ describe('x3ui-nook-frame: opt-in and states', () => {
     expect(handleOf(f).hidden).to.equal(true);
     expect(f.handle).to.equal(null);
     expect(nook.frame).to.equal(f);
-    const s = ui.commands.get('nook.enabled');
+    const s = sp.commands.get('nook.enabled');
     expect(s.kind).to.equal('toggle');
     expect(s.checked).to.equal(false);
     expect(inset()).to.equal('');
@@ -83,7 +85,7 @@ describe('x3ui-nook-frame: opt-in and states', () => {
     field.focus();
     const seen = [];
     f.addEventListener('x3ui-nook-change', e => seen.push(e.detail.mode));
-    await ui.commands.invoke('nook.enabled');
+    await sp.commands.invoke('nook.enabled');
     await frames(2);
     expect(states(f)).to.deep.equal(['on', 'floating']);
     expect(f.querySelector('main')).to.equal(main);
@@ -91,10 +93,10 @@ describe('x3ui-nook-frame: opt-in and states', () => {
     expect(document.activeElement).to.equal(field, 'focus kept: nothing remounted');
     expect(handleOf(f).hidden).to.equal(false);
     expect(JSON.parse(localStorage.getItem(appKey('t')))).to.deep.include({v: 1, enabled: true});
-    expect(ui.commands.get('nook.enabled').checked).to.equal(true);
+    expect(sp.commands.get('nook.enabled').checked).to.equal(true);
     expect(seen).to.include('floating');
     expect(inset()).to.equal('78px');
-    await ui.commands.invoke('nook.enabled', false);
+    await sp.commands.invoke('nook.enabled', false);
     await frames(1);
     expect(states(f)).to.deep.equal(['off']);
     expect(inset()).to.equal('');
@@ -188,7 +190,7 @@ describe('x3ui-nook-frame: several frames, one app id, events', () => {
     document.body.append(fr);
     await loaded;
     try {
-      const u = install(fr.contentDocument, {app: 'notes'}), n = installNook(u);
+      const u = install(fr.contentDocument, {app: 'notes'}), n = installNook(u, {commands: spine(u).commands});
       expect(u.app).to.equal('notes');
       expect(ui.app).to.equal('app', 'the default id');
       const f = fr.contentDocument.createElement('x3ui-nook-frame');
@@ -275,7 +277,7 @@ describe('x3ui-nook-frame: menu and options', () => {
     bold.focus();
     bold.click();
     await until(() => bold.getAttribute('aria-pressed') === 'true');
-    ui.commands.changed();
+    sp.commands.changed();
     await frames(2);
     expect(quickRow(f)[1]).to.equal(bold);
     expect(f.root.activeElement).to.equal(bold);
@@ -391,7 +393,7 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
       await frames(2);
       await sleep(30);
       expect(hintOf(f)).to.equal(null, 'off: no hint');
-      await ui.commands.invoke('nook.enabled', true);
+      await sp.commands.invoke('nook.enabled', true);
       expect(await until(() => hintOf(f))).to.equal(true);
       const side = [...hintOf(f).querySelectorAll('button')].find(b => b.textContent === 'Left-handed?');
       expect(side, 'a one-tap side switch on touch').to.not.equal(undefined);
@@ -426,7 +428,7 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
     expect(d.querySelector('[role=status]').textContent).to.contain('Done');
     f.close();
     await until(() => !menuOf(f).open && !d.open);
-    expect(await until(() => !f.scoped && !ui.commands.get('guide.star'))).to.equal(true, 'closing the guide drops the practice scope');
+    expect(await until(() => !f.scoped && !sp.commands.get('guide.star'))).to.equal(true, 'closing the guide drops the practice scope');
   });
 
   it('the touch guide: a strip pick and a speed picked on the strip tick their steps', async () => {
@@ -439,7 +441,7 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
       expect([...d.querySelectorAll('li')][1].textContent).to.contain('Swipe sideways');
       expect(d.querySelector('form').classList.contains('touch')).to.equal(true, 'room at the bottom for the handle');
       await f.runQuick(1, {source: 'strip'}); // Bell, released on the strip
-      await ui.commands.invoke('guide.speed', 2, {source: 'strip'}); // rest, slide up, pick
+      await sp.commands.invoke('guide.speed', 2, {source: 'strip'}); // rest, slide up, pick
       expect([...d.querySelectorAll('li')].map(li => li.hasAttribute('data-done'))).to.deep.equal([false, true, true, false]);
       d.close();
     });
@@ -503,9 +505,9 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     expect(A.resolve('hints').id).to.equal('viewport');
     expect(A.resolve('status').id).to.equal('viewport');
     expect(inset()).to.equal('');
-    expect((await ui.commands.invoke('nook.menu')).ok).to.equal(false);
+    expect((await sp.commands.invoke('nook.menu')).ok).to.equal(false);
     expect((await f.runQuick(0)).ok).to.equal(false);
-    expect(ui.commands.get('nook.enabled').enabled).to.equal(true, 'nook.enabled stays reachable (app settings dialog)');
+    expect(sp.commands.get('nook.enabled').enabled).to.equal(true, 'nook.enabled stays reachable (app settings dialog)');
     d.close();
     expect(await until(() => !f.suspended)).to.equal(true);
     expect(handleOf(f).hidden).to.equal(false);
@@ -598,7 +600,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     const ix = f.interaction();
     let aborted = false;
     ix.signal.addEventListener('abort', () => { aborted = true; });
-    await ui.commands.invoke('nook.enabled', false); // e.g. a Settings switch under a second finger
+    await sp.commands.invoke('nook.enabled', false); // e.g. a Settings switch under a second finger
     expect(aborted).to.equal(true);
     f.setPref({enabled: true});
     expect((await f.runQuick(0, {signal: ix.signal})).ok).to.equal(false);
@@ -634,7 +636,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
 describe('x3ui-nook-frame: keymap', () => {
   it('offers keyboard shortcuts once nook has a keymap driver and the app has bindings', async () => {
     nook.dispose();
-    nook = installNook(ui, {toast: toaster, keymap: installKeymap(ui)});
+    nook = installNook(ui, {commands: sp.commands, toast: toaster, keymap: installKeymap(ui, {keys: sp.keys})});
     cmds([{name: 'k.save', label: 'Save', group: 'File', keys: ['Mod+Shift+S'], run() {}}]);
     const f = mount({on: true});
     await frames(1);
@@ -671,7 +673,7 @@ describe('x3ui-nook-frame: anchors and disconnect', () => {
     f.remove();
     expect(nook.frame).to.equal(null);
     expect('nook' in ui).to.equal(false);
-    for (const n of ['nook.enabled', 'nook.menu', 'nook.options']) expect(ui.commands.has(n), n).to.equal(false);
+    for (const n of ['nook.enabled', 'nook.menu', 'nook.options']) expect(sp.commands.has(n), n).to.equal(false);
     expect(A.ids('hints')).to.not.include('nook');
     expect(inset()).to.equal('');
     expect(f.root.host.isConnected).to.equal(false);
@@ -679,7 +681,7 @@ describe('x3ui-nook-frame: anchors and disconnect', () => {
     document.body.append(f);
     await frames(1);
     expect(nook.frame).to.equal(f);
-    expect(ui.commands.has('nook.enabled')).to.equal(true);
+    expect(sp.commands.has('nook.enabled')).to.equal(true);
     expect(A.ids('hints')).to.include('nook');
   });
 });

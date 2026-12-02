@@ -3,12 +3,14 @@ import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {lexical, install as installSearch} from '../../src/compositions/search/index.js';
 import {semantic, hybrid} from '../../src/compositions/search/engines.js';
+import {spine} from './spine.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 
 const ui = install(document);
-const search = installSearch(ui);
+const sp = spine(ui);
+const search = installSearch(ui, {commands: sp.commands});
 const cleanup = [];
 const made = [];
 afterEach(() => {
@@ -19,7 +21,7 @@ afterEach(() => {
 });
 
 const provide = s => { cleanup.push(search.provide(s)); return s; };
-const command = (name, def) => { cleanup.push(ui.commands.register({name, label: name, ...def})); };
+const command = (name, def) => { cleanup.push(sp.commands.register({name, label: name, ...def})); };
 const mk = (o = {}) => {
   const accepted = [];
   const p = search.pick({announce: 20, onPick: (row, meta) => accepted.push({id: row.id, ...meta}), ...o});
@@ -47,7 +49,7 @@ const books = [
 describe('search: the registry', () => {
   it('install(ui) returns the search driver and defines <x3ui-search>; ui gains nothing', () => {
     expect(search.provide).to.be.a('function');
-    expect(installSearch(ui)).to.equal(search);
+    expect(installSearch(ui, {commands: sp.commands})).to.equal(search);
     expect('search' in ui).to.equal(false);
     expect(customElements.get('x3ui-search')).to.be.a('function');
   });
@@ -263,9 +265,9 @@ describe('search: commands, top hit and ">"', () => {
   it('accepting a command runs it with source "search"; a toggle stays open and repaints in place', async () => {
     const ran = [];
     let on = false;
-    cleanup.push(ui.commands.register({name: 't.go', label: 'Go there', run: () => { ran.push('go'); }}));
-    cleanup.push(ui.commands.register({name: 't.flag', label: 'Flag it', kind: 'toggle', value: () => on, run: () => { on = !on; ran.push('flag'); }}));
-    ui.commands.addEventListener('invoke', e => ran.push(e.detail.source), {once: true});
+    cleanup.push(sp.commands.register({name: 't.go', label: 'Go there', run: () => { ran.push('go'); }}));
+    cleanup.push(sp.commands.register({name: 't.flag', label: 'Flag it', kind: 'toggle', value: () => on, run: () => { on = !on; ran.push('flag'); }}));
+    sp.commands.addEventListener('invoke', e => ran.push(e.detail.source), {once: true});
     const p = mk({commands: true, presentation: 'dialog'});
     p.open('>flag');
     expect(await until(() => titles(p).includes('Flag it'))).to.equal(true);
@@ -340,7 +342,7 @@ describe('search: <x3ui-search> and search.open()', () => {
     const host = mount('<x3ui-search style="display:none" keys="Mod+Alt+F7"></x3ui-search>');
     let opened = 0;
     command('palette.open', {label: 'Palette', run() { opened++; }});
-    await ui.commands.invoke('search.open');
+    await sp.commands.invoke('search.open');
     expect(opened).to.equal(1);
     host.remove();
   });
@@ -362,22 +364,22 @@ describe('search: <x3ui-search> and search.open()', () => {
   it('`keys` registers a command that focuses the field; removing the element unregisters it', async () => {
     const host = mount('<x3ui-search keys="Mod+Alt+F9" id="finder"></x3ui-search>');
     const el = host.querySelector('x3ui-search');
-    expect(ui.commands.has('search.open.finder')).to.equal(true);
-    await ui.commands.invoke('search.open.finder');
+    expect(sp.commands.has('search.open.finder')).to.equal(true);
+    await sp.commands.invoke('search.open.finder');
     expect(el.pick.input.getRootNode().activeElement).to.equal(el.pick.input);
     host.remove();
-    expect(ui.commands.has('search.open.finder')).to.equal(false);
+    expect(sp.commands.has('search.open.finder')).to.equal(false);
     expect(document.querySelectorAll('div[data-x3-surface]').length, 'the pick is disposed with the element').to.equal(0);
   });
 
   it('two elements with the same name stack: removing the second does not orphan the first', async () => {
     const a = mount('<x3ui-search keys="Mod+Alt+F8"></x3ui-search>');
     const b = mount('<x3ui-search keys="Mod+Alt+F8"></x3ui-search>');
-    expect(ui.commands.depth('search.open')).to.equal(2);
+    expect(sp.commands.depth('search.open')).to.equal(2);
     b.remove();
-    expect(ui.commands.has('search.open'), 'the first is still live').to.equal(true);
+    expect(sp.commands.has('search.open'), 'the first is still live').to.equal(true);
     a.remove();
-    expect(ui.commands.has('search.open')).to.equal(false);
+    expect(sp.commands.has('search.open')).to.equal(false);
   });
 
   it('presentation="dialog" opens a modal from open(); Escape closes', async () => {
