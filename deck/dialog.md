@@ -1,18 +1,18 @@
 ---
 title: Dialog and confirm
-summary: "Native light-DOM <dialog> enhanced by ui.dialog() or <x3ui-dialog>: bottom sheet on small screens, drag to dismiss, promise result; plus ui.confirm()."
+summary: "ui.dialog() and <x3ui-dialog> enhance a native <dialog> with a mobile bottom sheet and a promise result; ui.confirm() asks a yes/no question."
 tags: [core, dialog, overlay]
 slug: dialog
 ---
 
 # Dialog and confirm
 
-Dialogs are the native `<dialog>`, styled by the base sheet. Because it stays in the light DOM, `<form method="dialog">`, `autofocus`, `returnValue` and Escape are the platform's own. x3 only enhances it.
+Write a native `<dialog>` and enhance it with `ui.dialog()` or `<x3ui-dialog>`, which add a bottom sheet on small screens, drag to dismiss and a promise for the result. `<form method="dialog">`, `autofocus`, `returnValue` and Escape keep their native behaviour. For a yes/no question use `ui.confirm()`.
 
 <deck-demo id="x3ui-dialog" src="/demos/dialog.js"></deck-demo>
 
 ```js
-const result = await ui.dialog(dialogEl).show({presentation: 'auto'});   // returnValue
+const result = await ui.dialog(dialogEl).show({presentation: 'auto'});   // the returnValue
 ui.dialog(dialogEl).close('saved');
 ```
 
@@ -25,16 +25,26 @@ ui.dialog(dialogEl).close('saved');
 </x3ui-dialog>
 ```
 
-`<x3ui-dialog>` wraps a `<dialog>` (it creates one around its children if you wrote none): `.dialog` is the native element, `show()` returns the promise, `close(value)`, `open`. `ui.dialog(el)` returns the same handle every time.
+## API
 
-## What the enhancement does
+`ui.dialog(el)` returns the same handle every time. `<x3ui-dialog>` wraps a `<dialog>` (creating one around its children if needed) and has the same members:
 
-- **Presentation** (`data-presentation` on the dialog, because a native element cannot carry custom states): `dialog`, `sheet`, or `auto`, which is a bottom sheet below 40rem and a centred dialog above, decided when it opens.
-- **Sheet.** Full width at the bottom, above the keyboard, with a grip that drags it down to dismiss (a flick or past 30%; otherwise it springs back). Motion goes through [`ui.motion`](./?c=%2Fmotion.md) so reduced motion fades; the drag goes through [`ui.gesture`](./?c=%2Fgesture.md).
-- **Light dismiss** is native `closedby="any"` where the engine has it. Elsewhere a small fallback closes on a click on the scrim only when the press started there too, so a text-selection drag that ends outside does not close it.
-- **`data-close`** on a button closes the dialog with that value, outside a form.
-- **Layers.** It is a modal entry in `ui.layers` while open. `returnValue` is reset on each open and is the promise's value, so a form's submitter value, Escape (`''`) and a scrim click are all distinguishable.
-- **Forced colours.** The dialog and the grip keep a `CanvasText` boundary.
+| Member | Meaning |
+|---|---|
+| `show({presentation})` | Opens it as a modal; returns a promise of the `returnValue` |
+| `close(value)` | Closes it with that value |
+| `open` | Whether it is open |
+| `.dialog` | The native `<dialog>` (on `<x3ui-dialog>`) |
+
+`returnValue` is reset on each open, so the result tells a submit button's value, Escape (`''`) and a scrim click apart. A button with `data-close="value"` closes the dialog with that value outside a form.
+
+## Behaviour
+
+- **Presentation.** `dialog`, `sheet` or `auto` (default): a bottom sheet below 40rem, a centred dialog above, decided when it opens. The result is set as `data-presentation` on the `<dialog>` for your CSS.
+- **Sheet.** Full width at the bottom, above the on-screen keyboard, with a grip. Drag it down to dismiss (a flick or past 30%); otherwise it springs back. With reduced motion it fades (see [Motion](./?c=%2Fmotion.md)); the drag never fights a scroller (see [Gesture](./?c=%2Fgesture.md)).
+- **Light dismiss.** Clicking the scrim closes it, but only when the press also started on the scrim, so a text selection that ends outside does not close it.
+- **Layers.** While open it is a modal layer in `ui.layers`.
+- **Forced colours.** The dialog and the grip keep a `CanvasText` border.
 
 ## ui.confirm
 
@@ -42,4 +52,12 @@ ui.dialog(dialogEl).close('saved');
 if (await ui.confirm({title: 'Delete this note?', body: 'It cannot be undone.', confirm: 'Delete', danger: true})) …
 ```
 
-Resolves `true` on confirm, `false` on cancel, Escape or scrim. `title`, `body`, `confirm` and `cancel` are strings or `tr => message`; the button defaults are the translated "OK" and "Cancel". With `danger`, the confirm button is destructive and **Cancel** takes the initial focus. The dialog is labelled and described for assistive tech and is mounted inside the topmost open modal, so confirming from within a dialog works (anything outside a modal is inert). The element is removed afterwards.
+Resolves `true` on confirm and `false` on cancel, Escape or a scrim click.
+
+| Option | Meaning |
+|---|---|
+| `title`, `body` | Strings or `tr => message` |
+| `confirm`, `cancel` | Button labels; strings or `tr => message`. Default the translated "OK" and "Cancel" |
+| `danger` | Styles the confirm button as destructive and puts initial focus on **Cancel** |
+
+The dialog is labelled and described for assistive technology, opens inside the topmost open modal so it works from within a dialog, and is removed afterwards.

@@ -1,34 +1,34 @@
 ---
 title: Conventions
-summary: "Prefixes, classes vs attributes, custom properties and states, events, native HTML first, and the gesture ownership rule."
+summary: "Naming prefixes, role classes, native HTML first, custom properties and states, events, and gesture rules."
 tags: [core, conventions]
 slug: conventions
 ---
 
 # Conventions
 
+The rules every @3sln/ui element follows, and that your app code should follow too.
+
 ## Prefixes
 
 | Thing | Prefix | Example |
 |---|---|---|
 | Custom elements and their events | `x3ui-` | `<x3ui-icon>`, `x3ui-select` |
-| Design tokens (owned by the whole family, including nook and apps) | `--x3-` | `--x3-accent` |
+| Design tokens (shared by the library, nook and apps) | `--x3-` | `--x3-accent` |
 | Element-specific knobs | `--x3ui-<element>-` | `--x3ui-popover-max-inline-size` |
 | Role and hook classes | `x3-` | `.x3-primary` |
 
-Tokens use a different prefix from elements because tokens are the family's language (used by plain CSS in apps that never import an element), while elements belong to the package.
+## Use native HTML
 
-## Native HTML first
-
-- No wrappers around native elements. There is no `x3ui-button` or `x3ui-input`: wrappers break forms, labels and focus. Use `<button>`, `<a>`, `<input>`, `<dialog>`, `[popover]` and add a role class.
-- Elements are slot-based enhancements of native behaviour (a popover element uses the popover API, a dialog element wraps a real `<dialog>` in the **light DOM**, so `<form method="dialog">`, `autofocus` and `returnValue` just work).
-- Overlays live in the top layer.
-- Elements are plain custom elements with almost no internal rendering: they are slot-based wrappers around native behaviour, where a rendering library gains little. A library such as dodo fits the data-driven lists built on top (listboxes, command lists, palettes). Every element's contract is attributes, properties and events, so any dodo version, or none, can drive it.
-- Base styles cover native fields at their intrinsic width (capped at `max-inline-size: 100%`, never stretched), `kbd`, and the focus ring. `accent-color: var(--x3-accent-graphic)` drives native checkboxes, radios and ranges.
+- Use `<button>`, `<a>`, `<input>`, `<dialog>` and `[popover]` directly and add a role class. There is no `x3ui-button` or `x3ui-input`.
+- Custom elements add behaviour around native ones through slots. A dialog element wraps a real `<dialog>` in the light DOM, so `<form method="dialog">`, `autofocus` and `returnValue` work as usual.
+- Overlays open in the browser's top layer.
+- Every element is driven by attributes, properties and events, so any framework (dodo, another, or none) can use it.
+- `base` styles native fields at their natural width (never wider than their container), `kbd` and the focus ring. Native checkboxes, radios and ranges use `accent-color: var(--x3-accent-graphic)`.
 
 ## Classes for styling, attributes for behaviour
 
-**Styling hooks are classes. Attributes carry behaviour, data or state.** One role class per role, applied to the native element:
+Style with one role class on the native element:
 
 ```html
 <button class="x3-primary">Save</button>
@@ -40,37 +40,48 @@ Tokens use a different prefix from elements because tokens are the family's lang
 |---|---|
 | `.x3-primary`, `.x3-secondary`, `.x3-quiet`, `.x3-danger` | Button roles on `<button>` or `<a>` |
 | `.x3-round` | Round shape (transport buttons) |
-| `.x3-link` | A standalone text link (links are styled only inside `.x3-prose` or with this class) |
+| `.x3-link` | A standalone text link. Links are styled only with this class or inside `.x3-prose` |
 | `.x3-tone-danger` | Danger text in menus and rows |
-| `.x3-prose` | The prose recipe |
-| `.x3-anchored` | A native popover anchored to its invoker with CSS |
-| `.x3-sr-only` | Visually hidden, still announced |
+| `.x3-prose` | Styled long-form text |
+| `.x3-anchored` | A native popover anchored to its invoker |
+| `.x3-sr-only` | Visually hidden, still read by screen readers |
 
-An icon-only button is a role class plus `aria-label` plus a lone icon; without the label it looks wrong, so accessibility is by construction. State stays on ARIA (`aria-pressed`, `aria-current`, `aria-disabled`, `disabled`). Attributes that remain are behaviour or data read by JS: `data-close` (close value), `data-tip` and `data-tip-placement` (tooltip text), `data-priority` (toolbar priority), `data-x3-layer="none"` (exclude an overlay from `ui.layers`), and `data-presentation` on a native `<dialog>` (a native element cannot carry custom states). Internal bookkeeping uses WeakSets, not DOM flags.
+- An icon-only button is a role class, an `aria-label` and one icon.
+- Show state with ARIA and native attributes: `aria-pressed`, `aria-current`, `aria-disabled`, `disabled`.
+- Data attributes carry behaviour or data:
 
-Do not write `data-variant`, `data-shape`, `data-tone`, `data-x3-scheme`, `data-x3-density` or `data-x3-contrast`: styling is classes, and scheme, density and contrast are the CSS properties `color-scheme`, `--x3-density` and `--x3-contrast`.
+| Attribute | Meaning |
+|---|---|
+| `data-close` | the value a dialog closes with |
+| `data-tip`, `data-tip-placement` | tooltip text and placement |
+| `data-priority` | toolbar overflow priority |
+| `data-x3-layer="none"` | leave an overlay out of `ui.layers` |
+| `data-presentation` | presentation of a native `<dialog>` |
+
+Avoid `data-variant`, `data-shape`, `data-tone`, `data-x3-scheme`, `data-x3-density` and `data-x3-contrast`. Use a class for styling, and the CSS properties `color-scheme`, `--x3-density` and `--x3-contrast` for scheme, density and contrast.
 
 ## Custom properties and states
 
-- **Scoped settings are custom properties** that inherit, so they cross shadow roots: `--x3-density`, `--x3-contrast`, `--x3-icons`, and any element knob `--x3ui-<el>-*`.
-- **Resolved state of a custom element is a custom state** (`ElementInternals`), not an attribute: `x3ui-popover` exposes `:state(sheet)` and `:state(top)` plus a `presentation` getter; `x3ui-icon` exposes `:state(pending)` and `:state(error)`.
-- Prefer `::part()` and semantic tokens over new knobs.
+- **Settings for a region are custom properties.** They inherit into shadow roots: `--x3-density`, `--x3-contrast`, `--x3-icons`, and element knobs `--x3ui-<el>-*`.
+- **An element's current state is a custom state**, not an attribute. Style it with `:state()`: `x3ui-popover` has `:state(sheet)` and `:state(top)` (plus a `presentation` getter); `x3ui-icon` has `:state(pending)` and `:state(error)`.
+- Prefer `::part()` and the shared tokens over adding new knobs.
 
 ## Events
 
-Events are DOM `CustomEvent`s, **prefixed and composed** so they cross shadow roots: `x3ui-open`, `x3ui-close`, `x3ui-select` (`{value, item}`), `x3ui-icon-error`. Components emit events rather than take callback props, which keeps them version-neutral: any framework, dodo included, drives an element through attributes, properties and events.
+Elements fire `CustomEvent`s with the `x3ui-` prefix. They are composed, so they cross shadow roots: `x3ui-open`, `x3ui-close`, `x3ui-select` (`{value, item}`), `x3ui-icon-error`. Elements fire events; they do not take callback properties.
 
 ## Gesture ownership
 
-**A control reacts only to gestures that start on it.** A pointer that goes down elsewhere and is released over a control does not activate it. A **claimed gesture is exclusive**: once a component takes a gesture (a sheet drag, a long-press, a swipe), nothing else reacts to it, and the follow-up `click` is suppressed. Concretely:
+**A control reacts only to gestures that start on it.** A pointer pressed elsewhere and released over a control does not activate it. **A claimed gesture is exclusive:** once a component takes a gesture (a sheet drag, a long-press, a swipe), nothing else reacts to it, and the click that follows is suppressed.
 
-- A scrim closes a dialog only if the pointer went *down* on the scrim too, so a text-selection drag that ends outside does not dismiss it.
-- After a long-press opens a context menu, the click that follows is swallowed.
-- System gestures (edge-back) are never overridden, and native long-press text selection is never hijacked.
+- A scrim closes a dialog only if the pointer also went down on the scrim, so a text selection that ends outside does not close it.
+- After a long-press opens a context menu, the following click is ignored.
+- System gestures (edge-back) and native long-press text selection are left alone.
 
-## Authoring rules
+## When you write components
 
-- Hosts position, inner parts paint ([Install and styling](./?c=%2Finstall.md)).
-- Component hosts do not set their own background or padding.
-- Every hover style is gated by `@media (hover: hover)`; nothing requires hover.
-- Forced colours are handled in base and in every component (`ButtonText` borders on role buttons, `Highlight`/`HighlightText` for pressed, current, checked and selected, `CanvasText` borders on float surfaces).
+- Hosts position, inner parts paint: no background or padding on a component host ([Install and styling](./?c=%2Finstall.md)).
+- Put every hover style inside `@media (hover: hover)`. Nothing should need hover to work.
+- Support forced colours: `ButtonText` borders on role buttons, `Highlight` / `HighlightText` for pressed, current, checked and selected, `CanvasText` borders on floating surfaces. `base` and every built-in component already do this.
+
+See also: [Install and styling](./?c=%2Finstall.md), [Tokens](./?c=%2Ftokens.md).

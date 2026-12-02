@@ -1,13 +1,13 @@
 ---
 title: Menu and context menu
-summary: "<x3ui-menu> and ui.contextMenu(): roving focus that works in shadow roots, submenus, typeahead, right-click, long-press and the context-menu key."
+summary: "<x3ui-menu> and ui.contextMenu() give you menus with submenus, typeahead, right-click, long-press and keyboard support."
 tags: [core, menu, overlay]
 slug: menu
 ---
 
 # Menu and context menu
 
-A menu is a [popover](./?c=%2Fpopover.md) whose children are buttons. Plain buttons get `role="menuitem"`; `hr` separates; a `role="presentation"` element is a group label.
+`<x3ui-menu>` is a list of actions in a [popover](./?c=%2Fpopover.md). Pair it with `ui.contextMenu()` for right-click and long-press menus.
 
 <deck-demo id="x3ui-menu" src="/demos/menu.js"></deck-demo>
 
@@ -22,11 +22,20 @@ A menu is a [popover](./?c=%2Fpopover.md) whose children are buttons. Plain butt
 </x3ui-menu>
 ```
 
-Selecting fires `x3ui-select` (bubbling, composed) with `detail: {value, item}` and closes the whole chain; `role="menuitemcheckbox"` items toggle `aria-checked` first. The menu is named by `aria-label` (default: the translated "Menu").
+Buttons become `role="menuitem"`, `<hr>` is a separator and a `role="presentation"` element is a group label. Choosing an item fires `x3ui-select` (bubbling, composed) with `detail: {value, item}` and closes the menu and its parents; a `role="menuitemcheckbox"` item toggles `aria-checked` first. Name the menu with `aria-label` (default: the translated "Menu").
 
-## Keyboard
+## Keyboard and pointer
 
-Arrow keys, Home and End move through the enabled items and wrap; typing a letter jumps to the item that starts with it; Tab closes; Escape closes the top menu and returns focus. In a submenu, the forward arrow (right in LTR, left in RTL) opens it and focuses its first item, the back arrow closes it and returns to the trigger; Enter and Space open it too. Roving uses the menu's own root's `activeElement`, so it works in any shadow root, including a menu inside another component's shadow tree. Hovering a submenu trigger opens it after a short delay (mouse and pen).
+| Key | Action |
+|---|---|
+| Arrow keys, Home, End | Move through enabled items, wrapping at the ends |
+| A letter | Jump to the next item starting with it |
+| Forward arrow (Right in LTR, Left in RTL), Enter, Space | On a submenu trigger: open it and focus its first item |
+| Back arrow | Close the submenu and return to its trigger |
+| Escape | Close the top menu and return focus |
+| Tab | Close the menu |
+
+Hovering a submenu trigger with a mouse or pen opens it after a short delay. All of this works inside shadow roots.
 
 ## Building items from data
 
@@ -37,26 +46,26 @@ fillMenu(menuEl, [
   {label: 'Open', value: 'open', icon: 'open', run: e => open()},
   {label: 'Pin', checked: false},
   {label: 'Share', items: [{label: 'Copy link'}]},   // submenu
-  '-',
+  '-',                                               // separator
   {label: 'Delete', danger: true, keys: 'Mod+Backspace'},
 ]);
 ```
 
-`label` is a string or `tr => tr('Open')` (translated for the menu's locale). `keys` is shown as a `<kbd>` formatted for the platform (hidden unless an `any-pointer: fine` device exists, so touch sheets stay clean) and set as `aria-keyshortcuts`.
+Items take `label, value, icon, keys, checked, disabled, danger, run, items`. `label` is a string or `tr => tr('Open')`. `checked` makes a checkbox item and `items` a submenu. `keys` sets `aria-keyshortcuts` and shows a platform-formatted `<kbd>`, hidden unless a mouse or trackpad is present.
 
 ## ui.contextMenu
 
 ```js
 const off = ui.contextMenu(target, menu, {for: 'li', onOpen, placement});
+off();   // remove the listeners
 ```
 
-`menu` is an `<x3ui-menu>`, an item list, or a function `({item, x, y, source}) => items | element | null` evaluated at open time. It opens on right-click, on **long-press** (touch and pen, 480 ms, cancelled by moving 8 px; a mouse never long-presses) and on **Shift+F10 or the context-menu key**, anchored to the pointer or to the focused element.
+`menu` is an `<x3ui-menu>`, an item list, or a function `({item, x, y, source}) => items | element | null` called at open time. It opens on right-click, on **long-press** (touch and pen, 480 ms, cancelled by moving 8 px) and on **Shift+F10** or the context-menu key, anchored to the pointer or the focused element.
 
-- `{for: selector}` delegates to matching descendants, so a list of 500 rows needs one set of listeners.
-- A generated menu is removed when it closes. It mounts inside the topmost open modal, because anything outside a modal `<dialog>` is inert.
-- The long-press claims the pointer through [`ui.gesture`](./?c=%2Fgesture.md): the click that follows the lift is swallowed and the lift does not dismiss the menu. The target gets `-webkit-touch-callout: none` (the `x3-context` class) so iOS's own callout does not race it.
-- The disposer removes the listeners; afterwards the browser's own menu is untouched.
+- `{for: selector}` opens for matching descendants of `target`, so a long list needs one set of listeners.
+- A generated menu is removed when it closes. It opens inside the topmost open modal, so it works from within dialogs.
+- The click from lifting a long-press is ignored. The target gets the `x3-context` class so iOS does not show its own callout.
 
 ## Layers and forced colours
 
-An open menu is a blocking layer (`ui.layers`). In forced colours the focused item gets a `Highlight` outline and disabled items use `GrayText`, since background tints disappear.
+An open menu is a blocking layer in `ui.layers`. In forced colours the focused item gets a `Highlight` outline and disabled items use `GrayText`.

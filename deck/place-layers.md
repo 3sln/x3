@@ -1,13 +1,15 @@
 ---
 title: Place and layers
-summary: "ui.place positions overlays inside the visible viewport; ui.layers is the computed top-layer stack, including plain dialog.showModal()."
+summary: "ui.place positions a floating element next to an anchor inside the visible viewport; ui.layers tells you what is open on top of the page."
 tags: [core, place, layers]
 slug: place-layers
 ---
 
 # Place and layers
 
-Two small services every overlay builds on: `ui.place` decides where a floating element goes, and `ui.layers` answers "what is open on top of the page right now?".
+Two services that overlays build on. `ui.place` decides where a floating element goes. `ui.layers` tells you what is open on top of the page right now, including dialogs the app opened itself.
+
+<deck-demo id="x3ui-place-basic" src="/demos/place-basic.js"></deck-demo>
 
 ## ui.place
 
@@ -16,57 +18,72 @@ ui.place(el, anchor, {placement: 'bottom-start', offset: 6, margin: 8, flip: tru
 const stop = ui.place.track(el, anchor, {placement, onPlace, onClose});
 ```
 
-`anchor` is an element, a getter returning one, or a point `{x, y, width?, height?}` (a context-menu click). `place` positions once and returns `{side, x, y, maxInline, maxBlock, flipped}`, or `null` when there is nothing to place against (no anchor, detached, non-finite point). `track` keeps it placed and returns a disposer.
+- `anchor` is an element, a function returning one, or a point `{x, y, width?, height?}` (for a context-menu click).
+- `place` positions once and returns `{side, x, y, maxInline, maxBlock, flipped}`, or `null` when there is nothing to place against (no anchor, a detached one, or a non-finite point).
+- `track` keeps the element placed and returns a stop function.
 
-**Placement** is `side[-align]`: `top | bottom | left | right`, plus the logical `start | end` (the anchor's inline direction decides which physical side). Alignment `start | center | end` along the inline axis is logical too: `bottom-start` hugs the anchor's leading edge, so it mirrors in RTL. Alignment on `left`/`right` sides follows the block axis and is not mirrored.
+**Placement** is `side[-align]`. Sides are `top`, `bottom`, `left`, `right`, and the logical `start` and `end`, which follow the anchor's text direction. On `top` and `bottom`, alignment (`start`, `center`, `end`) is logical too: `bottom-start` lines up with the anchor's leading edge and mirrors in right-to-left text. On `left` and `right`, alignment runs along the block axis and does not mirror.
 
 **Rules**
 
-- It places inside the **visible** viewport (`visualViewport`), so pinch zoom and the on-screen keyboard are respected. An open keyboard flips a menu that no longer fits.
-- **Flip** to the opposite side only when the preferred side is too small and the other has more room. **Shift** to keep a margin from every edge.
-- **Caps** are published as `--x3-place-max-inline` and `--x3-place-max-block`, never as inline `max-*`. Component CSS consumes them, so its own maximum still applies: `max-inline-size: min(22rem, var(--x3-place-max-inline, 100vw))`. The element is measured again after capping, because wrapped text changes its height.
-- A minimum cap (96px block, 120px inline) prevents a sliver; very small viewports clamp instead.
-- The element is made `position: fixed` with `inset: auto; margin: 0` so the user-agent popover centring never wins.
+- The element stays inside the **visible** viewport, so pinch zoom and the on-screen keyboard are respected. A menu that no longer fits above an open keyboard flips.
+- It **flips** to the opposite side only when the preferred side is too small and the other side has more room. It **shifts** to keep `margin` from every edge.
+- Available space is published as `--x3-place-max-inline` and `--x3-place-max-block`, not as inline `max-*` styles. Use them in your CSS so your own maximum still applies: `max-inline-size: min(22rem, var(--x3-place-max-inline, 100vw))`.
+- The caps never go below 96px block and 120px inline; on very small viewports the element is clamped instead.
+- The element gets `position: fixed; inset: auto; margin: 0`, overriding the browser's default popover centring.
 
-**Tracking** repositions (one animation frame per burst) on scroll in any ancestor, including inside shadow roots, window resize, visual-viewport resize and scroll, and size changes of the element or the anchor. It **closes the element when the anchor leaves its clip**: scrolled out of a clipping ancestor or the viewport, removed, or collapsed to nothing. The default close hides the popover; pass `onClose` to do something else. After the disposer runs no frame is pending and nothing throws, whatever happened to the anchor.
+**Tracking** repositions on scroll in any ancestor (inside shadow roots too), on window and visual-viewport resize and scroll, and when the element or anchor changes size. It **closes the element when the anchor is no longer visible**: scrolled out of a clipping ancestor or the viewport, removed, or collapsed to nothing. By default closing hides the popover; pass `onClose` to do something else. Calling the stop function is always safe, whatever happened to the anchor.
 
 ## ui.layers
 
-The stack is computed from the document on every read: open modal dialogs, open popovers, and anything an x3 element pushed. Nothing can go stale, and a dialog an app opened with a plain `dialog.showModal()` is a layer like any other.
+`ui.layers` lists open modal dialogs, open popovers and layers pushed by x3 components. It is read from the document every time, so it is never out of date, and a dialog opened with a plain `dialog.showModal()` counts like any other.
 
 | Member | Meaning |
 |---|---|
 | `all` | Entries `{el, container, modal, passive, surface, native}`, bottom to top (a fresh snapshot per read) |
-| `depth`, `top` | Count, and the topmost element or `null` |
-| `modal`, `topModal` | Any open modal; the topmost modal entry |
-| `blocking` | Any modal or non-passive layer: app keys should pause |
-| `contains(node)` | Is the node inside a layer (crosses shadow roots)? |
-| `isSurface(node)` | Is it inside a pushed command surface (palette, search)? |
-| `push(el, {modal, passive, surface, container})`, `remove(el)` | Register a layer x3 opens itself |
-| `observe(shadowRoot)` | Also watch native dialogs and popovers inside a shadow root; returns a disposer |
-| `change` event | Fires whenever the set or a flag changes, including native open and close |
+| `depth`, `top` | The number of layers; the topmost element or `null` |
+| `modal`, `topModal` | Whether any modal is open; the topmost modal entry |
+| `blocking` | Whether any modal or non-passive layer is open: app keys should pause |
+| `contains(node)` | Whether the node is inside a layer (crosses shadow roots) |
+| `isSurface(node)` | Whether it is inside a pushed command surface (palette, search) |
+| `push(el, {modal, passive, surface, container})`, `remove(el)` | Register a layer you open yourself |
+| `observe(shadowRoot)` | Also watch dialogs and popovers inside a shadow root; returns a stop function |
+| `change` event | Fires whenever a layer opens, closes or changes, including native dialogs and popovers |
 
-**What counts.** A modal `<dialog>`, an open `[popover]` (auto is blocking; `manual` and `hint` are passive), and pushed layers while connected (and open, if they are popovers or dialogs). A non-modal `dialog.show()` is ordinary page content and not a layer. Tooltips, toasts and anything marked `data-x3-layer="none"` are excluded.
+**What counts as a layer**
 
-**Order** is open order, which is the top layer's own order, not DOM order. Entries are stamped by observers the moment they open (a microtask for dialogs, the `toggle` event for popovers), so two overlays opened in the same synchronous run read in DOM order until the next microtask.
+- A modal `<dialog>`.
+- An open `[popover]`. `auto` popovers are blocking; `manual` and `hint` are passive.
+- A pushed element while it is connected (and open, if it is a popover or dialog).
 
-**Native detection** watches the `open` attribute (set by `showModal()`) with a MutationObserver and `toggle` events for popovers, rather than depending on focus movement. A dialog with nothing focusable still emits `change`. Shadow roots are not reachable from the document, so a component that renders a dialog in its shadow root calls `observe(root)`.
+A non-modal `dialog.show()` is page content, not a layer. Tooltips, toasts and anything with `data-x3-layer="none"` are left out.
+
+**Order** is the order things opened, matching the browser's top layer rather than DOM order. Two overlays opened in the same synchronous run are listed in DOM order until the next microtask.
+
+**Shadow roots.** Dialogs and popovers in a shadow root are invisible to the document. A component that renders one there calls `ui.layers.observe(root)`.
 
 ## Insets
 
-`--x3-keyboard-inset` and `--x3-vv-height` are kept on the root element from `visualViewport`. Pinch zoom shrinks the visual viewport just like a keyboard, so the keyboard inset only updates while the page scale is 1 and keeps its last value while zoomed, so sheets and toasts do not jump. `--x3-overlay-inset-bottom` is written by floating bottom chrome (nook's strip) through `ui.overlayInset(px)`; the app's own dock uses `--x3-app-inset-bottom`, so the two never clobber each other.
+These custom properties are kept on the root element:
 
-## Using them from install
+| Property | Value |
+|---|---|
+| `--x3-keyboard-inset` | Height of the on-screen keyboard. Held at its last value while the page is pinch-zoomed, so sheets and toasts do not jump. |
+| `--x3-vv-height` | Height of the visible viewport. |
+| `--x3-overlay-inset-bottom` | Space taken by floating bottom chrome such as nook's strip. Set it with `ui.overlayInset(px)`. |
+| `--x3-app-inset-bottom` | Space taken by the app's own dock. Set by the app. |
+
+## Without install
+
+`install()` sets these up for you. To wire them yourself:
 
 ```js
-const layers = createLayers(document);          // ui.layers
-const stopViewport = trackViewport(document);   // keyboard inset
-ui.place = place;                               // already document-agnostic: it reads el.ownerDocument.defaultView
-ui.overlayInset = px => setOverlayInset(document, px);
+import {place, createLayers, trackViewport, setOverlayInset} from '@3sln/ui';
+
+const layers = createLayers(document);          // what ui.layers is
+const stopViewport = trackViewport(document);   // keyboard inset and viewport height
+const overlayInset = px => setOverlayInset(document, px);
+// place works with any document as is
 ```
 
-## Live demo
-
-<deck-demo id="x3ui-place-basic" src="/demos/place-basic.js"></deck-demo>
-
-See also [Mobile vs desktop](./?c=%2Fmobile-desktop.md) for when an overlay becomes a sheet instead of being placed, and [Install and styling](./?c=%2Finstall.md) for the package.
+See also [Mobile vs desktop](./?c=%2Fmobile-desktop.md) for when an overlay becomes a sheet instead of being placed, and [Install and styling](./?c=%2Finstall.md).

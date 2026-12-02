@@ -1,13 +1,13 @@
 ---
 title: Popover
-summary: "<x3ui-popover>: a top-layer surface anchored to an element or a point, flipping, shifting, closing when its anchor leaves its clip, and a bottom sheet on small screens."
+summary: "<x3ui-popover> is a surface anchored to an element or a point that becomes a bottom sheet on small screens."
 tags: [core, popover, overlay]
 slug: popover
 ---
 
 # Popover
 
-`<x3ui-popover>` is the base of every anchored surface (the [menu](./?c=%2Fmenu.md) extends it). It uses the native Popover API for the top layer, light dismiss and Escape, and [`ui.place`](./?c=%2Fplace-layers.md) for position. It works inside shadow roots.
+`<x3ui-popover>` shows content next to an element or a point, such as a filter panel or a picker; on small screens it becomes a bottom sheet. It uses the native Popover API, so it closes on an outside click or Escape, and it works inside shadow roots. The [menu](./?c=%2Fmenu.md) is built on it.
 
 <deck-demo id="x3ui-popover" src="/demos/popover.js"></deck-demo>
 
@@ -17,29 +17,35 @@ slug: popover
 ```
 
 ```js
-popover.show(anchorElementOrPoint); popover.hide(); popover.toggle(anchor);
+popover.show(anchorElementOrPoint);
+popover.hide();
+popover.toggle(anchor);
 ```
 
-## Attributes and state
+## Attributes
 
 | Attribute | Meaning |
 |---|---|
-| `placement` | `side[-align]`, default `bottom-start` (see Place and layers; `end-start` opens beside the anchor) |
-| `presentation` | `auto` (a bottom sheet below 40rem, else a popover), `popover` or `sheet` |
-| `anchor` | id of the anchor in the same tree, when there is no `popovertarget` |
-| `label` | the title shown at the top of the sheet |
-| `popover` | `auto` (default: light dismiss) or `manual` (passive, a toast-like surface) |
-| `surface` | registers the layer as a command surface (`ui.layers.isSurface`) |
+| `placement` | `side[-align]`, default `bottom-start`. `end-start` opens beside the anchor. See [Place and layers](./?c=%2Fplace-layers.md) |
+| `presentation` | `auto` (default: a bottom sheet below 40rem, a popover above), `popover` or `sheet` |
+| `anchor` | id of the anchor element in the same tree, used when there is no `popovertarget` |
+| `label` | title shown at the top of the sheet |
+| `popover` | `auto` (default, light dismiss) or `manual` (stays open until you hide it; does not block keys) |
+| `surface` | marks the popover as a command surface (`ui.layers.isSurface`) |
 
-Custom states for your own CSS: `:state(sheet)`, `:state(top)` (flipped above its anchor) and `:state(free)` (no anchor: centred). Parts: `surface`, `grip`, `head`. Events: `x3ui-open` and `x3ui-close`, both bubbling and composed. `popover.presentation` reports what it resolved to while open.
+`popover.presentation` reports `popover` or `sheet` while open.
+
+**Events:** `x3ui-open` and `x3ui-close`, both bubbling and composed.
+
+**Styling:** parts `surface`, `grip` and `head`; custom states `:state(sheet)`, `:state(top)` (flipped above its anchor) and `:state(free)` (no anchor, centred).
 
 ## Behaviour
 
-- **Anchor.** `show(anchor)` wins; otherwise the invoker that opened it (`popovertarget`, tree-scoped, so shadow roots work), otherwise the `anchor` attribute. A point `{x, y}` anchors a context menu.
-- **Placement** is tracked while open: flip, shift, caps through `--x3-place-max-*` (never inline max sizes), scroll in any ancestor or shadow root, resize, the keyboard. When the anchor scrolls out of its clip, or is removed, the popover **closes** rather than hanging at the edge of the screen.
-- **Focus** returns to what had it before opening, unless you moved it somewhere real; this works for triggers inside shadow roots.
-- **Sheet.** Docked to the bottom above the keyboard, with a scrim and a grip. Dragging the grip down dismisses it (a fast flick or past 30%), springs back otherwise; both go through [`ui.motion`](./?c=%2Fmotion.md), so reduced motion fades instead of sliding. The drag uses [`ui.gesture`](./?c=%2Fgesture.md), so it never fights a scroller underneath.
-- **Layers.** While open it is an entry in `ui.layers` (blocking unless `popover=manual`), so app keys pause.
-- **Forced colours.** The surface gets a `CanvasText` border and `Canvas` background; shadows and tints are not relied on.
+- **Anchor.** The anchor passed to `show()` wins, then the `popovertarget` invoker that opened it (this works across shadow roots), then the `anchor` attribute. Pass a point `{x, y}` to anchor a context menu.
+- **Placement** follows the anchor while open: it flips and shifts to stay on screen and follows scroll (in any ancestor or shadow root), resize and the on-screen keyboard. Maximum sizes come from `--x3-place-max-*`. If the anchor scrolls out of view inside its container, or is removed, the popover closes.
+- **Focus** returns to the element that had it before opening, unless you moved focus somewhere else.
+- **Sheet.** Docked to the bottom above the keyboard, with a scrim and a grip. Drag the grip down to dismiss (a fast flick or past 30%); otherwise it springs back. With reduced motion it fades instead of sliding (see [Motion](./?c=%2Fmotion.md)). The drag never fights a scroller underneath (see [Gesture](./?c=%2Fgesture.md)).
+- **Layers.** While open it is a layer in `ui.layers` and blocks app keys, unless `popover="manual"`.
+- **Forced colours.** The surface gets a `CanvasText` border on `Canvas`.
 
-**Anchoring in CSS.** Native `[popover]` elements without JS are anchored by the base sheet through CSS anchor positioning where the engine has it (class `x3-anchored`). `<x3ui-popover>` keeps the JS path: it needs the same flip and caps for points, and it must close when the anchor leaves its clip, which CSS cannot report.
+Plain `[popover]` elements are anchored by the base stylesheet with CSS anchor positioning (class `x3-anchored`) where the browser supports it. They do not close when the anchor leaves view; use `<x3ui-popover>` when you need that.

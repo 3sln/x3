@@ -1,13 +1,15 @@
 ---
 title: Keymap
-summary: "@3sln/ui/keymap: persistent shortcut remaps, a passive hint overlay for held modifiers and pending sequences, and an editor that records, refuses and swaps."
+summary: "Let users see, change and keep keyboard shortcuts: hold-a-modifier hints, sequence hints, and a shortcut editor that saves remaps."
 tags: [composition, keys]
 slug: keymap
 ---
 
 # Keymap
 
-`@3sln/ui/keymap` is the interface over [`ui.keys`](./?c=%2Fkeys.md). The registry decides what fires; this module lets users **see** shortcuts (hold a modifier, or press the start of a sequence), **change** them (the editor) and **keep** the changes (localStorage). It is opt-in: importing it adds `ui.keymap` and two elements to every `install()`, and nothing listens to the page until a hint element is on it.
+`@3sln/ui/keymap` lets users see, change and keep the shortcuts registered with [`ui.keys`](./?c=%2Fkeys.md). Holding a modifier or starting a sequence shows what can follow; the editor lets users record new shortcuts; remaps are saved to `localStorage`.
+
+Import it to add `ui.keymap`, `<x3ui-key-hints>` and `<x3ui-keymap-editor>`. Nothing listens to the page until a hints element is added (or `start()` is called).
 
 <deck-demo id="x3ui-keymap" src="/demos/keymap.js"></deck-demo>
 
@@ -25,86 +27,100 @@ settings.append(document.createElement('x3ui-keymap-editor'));    // a list the 
 
 | Call | What it does |
 |---|---|
-| `load(app?)` | Reads `x3ui:v1:app:<app>:keys`, applies the remaps and returns `{applied, dropped}`. `app` defaults to the id given to `install(document, {app})` (see [install](./?c=%2Finstall.md)). Call it once at start-up, before or after the commands exist. |
-| `remap(id, keys)` | Sets a command's keys (a string or array; `[]` unassigns) and saves at once. `null` goes back to the default. |
-| `reset(id?)` | Back to defaults for one command, or for all. |
-| `overrides()` | A copy of the saved remaps, `{id: [combos]}`. |
-| `validate(id, keys)` | `ui.keys.validate` plus the editor's own refusals (below). |
-| `reserve(chord, reason)` | Refuse a chord in the editor, with the reason shown. Returns an undo function. |
-| `configure({holdHints, holdMod, holdDelay, seqDelay, holdUnderModal})` | Settings, below; `holdUnderModal(topModal) → boolean` lets the hold arm under a modal that has its own shortcuts (the nook passes "the top modal has a nook scope"). Returns the current values. |
-| `start()` | Start the hold controller and the sequence hints without an element (counted; returns a stop function). `<x3ui-key-hints>` calls it when it connects. |
-| `pause()` | Suspend hints while something else owns the keyboard (the editor does this while recording). Returns a release function. |
+| `load(app?)` | Reads saved remaps, applies them and returns `{applied, dropped}`. `app` defaults to the id given to `install(document, {app})` (see [install](./?c=%2Finstall.md)). Call once at start-up, before or after commands are registered |
+| `remap(id, keys)` | Sets a command's keys (string or array; `[]` unassigns) and saves. `null` restores the default |
+| `reset(id?)` | Restores defaults for one command, or all |
+| `overrides()` | A copy of the saved remaps, `{id: [combos]}` |
+| `validate(id, keys)` | `ui.keys.validate` plus the editor's refusals (below) |
+| `reserve(chord, reason)` | Makes the editor refuse a chord, showing your reason. Returns an undo function |
+| `configure({holdHints, holdMod, holdDelay, seqDelay, holdUnderModal})` | Settings (below). Returns the current values |
+| `start()` | Starts hold and sequence hints without an element. Counted; returns a stop function |
+| `pause()` | Suspends hints while something else owns the keyboard. Returns a release function |
 
-Events (on `ui.keymap`): `change` (remaps changed, from this tab or another), `hold` (`{fam, candidates}` or `null`) and `sequence` (`{prefix, candidates}`, `{deadEnd, prefix}` or `null`). Apps with their own hint surface can listen instead of using `<x3ui-key-hints>`.
+`holdUnderModal(topModal) → boolean` lets hold hints show under a modal that has its own shortcuts (the nook uses this).
 
-### Persistence
+Events on `ui.keymap`: `change` (remaps changed, in this tab or another), `hold` (`{fam, candidates}` or `null`) and `sequence` (`{prefix, candidates}`, `{deadEnd, prefix}` or `null`). Listen to these to build your own hint display.
 
-Remaps live under `x3ui:v1:app:<app>:keys` as `{"v":1,"keys":{"<command id>":["Mod+K"]}}`.
+### Saved remaps
 
-- **Reading never throws.** Blocked storage, unreadable JSON, another version or a wrong shape all mean "no remaps". Writing failures (quota, private mode) are swallowed; the remap still holds for the session.
-- **Unknown commands are kept.** A remap for an id nothing has bound yet (a lazy panel, a route, a command removed in this release) stays stored and applies when the command appears.
-- **Bad combos are dropped, and reported.** A stored combo that no longer parses or is now reserved is not applied; `load()` lists it in `dropped`.
-- Another tab's change arrives through the `storage` event and applies live.
-- Without `load()` nothing is written: remaps are in-memory only.
+Remaps are stored under `x3ui:v1:app:<app>:keys` as `{"v":1,"keys":{"<command id>":["Mod+K"]}}`.
 
-## Holding a modifier
+- Until you call `load()`, remaps are kept in memory only.
+- Reading never throws: blocked storage or bad data means "no remaps". If saving fails (quota, private mode), the remap still holds for the session.
+- A remap for a command that isn't registered yet is kept and applies when the command appears.
+- A saved combo that no longer parses, or is now reserved, is skipped and listed in `load()`'s `dropped`.
+- Changes from another tab apply live.
 
-Hold **Alt** (Option) and the chords for that modifier show until you let go. Hold **Mod** (Ctrl; Cmd on Mac) and the Mod chords show. The overlay is **passive**: it takes no focus, changes no state, and lists only chords that would run right now, each with the context chips that made it live. Pressing the rest of a chord runs it as normal and closes the overlay.
+## Hold-a-modifier hints
+
+Hold **Alt** (Option) to see the Alt shortcuts that would run right now, each with the contexts that make it live. Hold **Mod** (Ctrl; Cmd on Mac) for Mod shortcuts. The overlay takes no focus and changes nothing: finish a chord and it runs as usual and the overlay closes.
 
 | Setting | Default |
 |---|---|
 | `holdHints` | `true` |
 | `holdDelay.Alt` | 450 ms |
-| `holdDelay.Mod` | 900 ms (Mod is pressed constantly while editing, so it waits twice as long) |
-| `holdMod` | `true`; **`false` on Mac**, where ⌘ is often rested on |
+| `holdDelay.Mod` | 900 ms |
+| `holdMod` | `true`, but `false` on Mac |
 
-It arms only on a **lone** modifier keydown that is not an auto-repeat, with no pointer button down, no open modal, not composing, not AltGr and, for Alt, not inside a text field (Option types characters there). Then:
+The overlay only appears when the modifier is pressed alone and held: no pointer button down, no open modal, not mid-IME composition, not AltGr, and for Alt not inside a text field (where Option types characters). It does not appear when:
 
-| While waiting | What happens |
-|---|---|
-| Any other key (Shift, Ctrl, Tab, a letter, `Cmd+C`) | Cancelled. Nothing was ever shown. |
-| A pointer press (Option-click), more than 8 px of pointer travel (Option-drag), a wheel, window blur (`Alt+Tab`), a hidden page | Cancelled. |
-| The modifier is released before the delay (a **tap**) | Nothing of ours: the browser's own Alt behaviour (the Windows menu bar) is untouched. |
-| Nothing would run | Never shown, so the release is left alone too. |
+- any other key is pressed during the delay;
+- the pointer is pressed, moves more than 8 px, or the wheel turns; the window loses focus; the page is hidden;
+- the modifier is released before the delay (a tap keeps the browser's own Alt behaviour, such as the Windows menu bar);
+- no shortcut would run.
 
-`preventDefault` is **never** called on a keydown. It is called only on the keyup that ends a hint that was actually shown, so a user who held Alt to look does not also open the Windows menu bar.
+Keydowns are never blocked. When a hint was shown, the keyup that ends it is blocked, so holding Alt to look does not also open the Windows menu bar.
 
 ## Sequence hints
 
-After the first key of a sequence such as `g h`, the overlay lists what can follow, 300 ms later (`seqDelay`), so a fluent `g h` never flashes it. It hides when the sequence ends (completes, `Escape`, a click, focus moving, blur, `ui.keys.cancel()`); a dead end says so for a moment. Set `ui.keys.configure({sequenceTimeout: Infinity})` to wait for the user, with the overlay making the pending state visible.
+After the first key of a sequence such as `g h`, the overlay lists what can follow after 300 ms (`seqDelay`), so typing `g h` quickly doesn't flash it. It hides when the sequence completes or is cancelled (Escape, a click, focus moving, window blur, `ui.keys.cancel()`). A dead end is shown briefly. To wait indefinitely for the next key, set `ui.keys.configure({sequenceTimeout: Infinity})`.
 
 ## `<x3ui-key-hints>`
 
-One element per page. It is `aria-hidden`, `inert`, `pointer-events: none` and never in the layer stack: a visual aid. Screen-reader users get `aria-keyshortcuts` on the controls, tooltips and the editor. Max 12 rows, then "N more".
+Add one per page. It is visual only: `aria-hidden`, `inert` and `pointer-events: none`. Screen-reader users get shortcuts through `aria-keyshortcuts` on controls, tooltips and the editor. It shows up to 12 rows, then "N more".
 
-**Placement.** It is placed through the internal anchors seam with the purpose `hints`: a provider (the nook, beside its own handle) wins, otherwise it sits at the bottom inline-end corner of the visible viewport (so it stays put when an on-screen keyboard opens). It emits `x3ui-hints` (composed) each time it paints.
+It sits at the bottom inline-end corner of the visible viewport, so it stays in view when an on-screen keyboard opens, unless a provider such as the nook places it. It fires a composed `x3ui-hints` event each time it paints.
 
 ## `<x3ui-keymap-editor>`
 
-Lists every binding from `ui.keys.list()`, grouped, with its keys and **context chips** (the contexts it applies in; chips of a live binding are highlighted and follow `ui.context` without re-rendering, so focus stays). A filter box matches label, group and chip text. Set `editor.filter = entry => boolean` to hide bindings (a nook's quick slots, say).
+Lists every binding from `ui.keys.list()`, grouped, with its keys and **context chips**. Chips of a currently live binding are highlighted and update as context changes, without moving focus. A filter box matches label, group and chip text. Set `editor.filter = entry => boolean` to hide bindings (for example the nook's quick slots).
 
-**Recording.** The keys are the row's prominent part (clear keycaps); each row has a quiet **Record** button, shown on hover or focus where there is a mouse and always on touch. Press it, then the shortcut:
+### Recording
+
+Each row has a **Record** button, shown on hover or focus with a mouse and always on touch. Press it, then the new shortcut:
 
 - A chord with Ctrl, Alt or Cmd is taken at once. A plain key waits about a second for a second key, so `g h` is two presses and `?` is one.
-- Recording uses `ui.keys.identify`, the same rule the matcher uses, so what is recorded fires on the same press (AZERTY, QWERTZ, Dvorak, Mac Option).
-- `Escape` cancels; `Backspace` unassigns. Clicking away, blurring the window or removing the editor cancels too. While recording, no command runs and no hint shows, and the key-up that ended it is swallowed so it cannot click anything.
-- A new shortcut **replaces** the command's keys and is saved immediately. **Reset** (per row) and **Reset all** go back to the defaults.
+- What you record fires on the same keypress on any layout (AZERTY, QWERTZ, Dvorak, Mac Option).
+- Escape cancels; Backspace unassigns. Clicking away, leaving the window or removing the editor also cancels. While recording, no command runs, no hint shows, and the final key-up is swallowed so it can't activate anything.
+- A new shortcut **replaces** the command's keys and saves immediately. **Reset** (per row) and **Reset all** restore defaults.
 
-**Refusals**, each with the reason in the row and in a polite live region:
+### Refused shortcuts
 
-| Case | Why |
+The reason is shown in the row and announced:
+
+| Shortcut | Reason |
 |---|---|
-| Reserved by the browser or OS (`Mod+W`, `Mod+Tab`, `F5`, `Tab`, Escape…) | the page never sees it; the table's own reason is shown |
-| `Alt+1`…`Alt+9` on Linux and ChromeOS, except for the nook's `quick.1`…`quick.9` | the browser switches tabs (ChromeOS: shelf apps) with them. The quick slots are Alt+digit by design, so the person can always record Alt+N back for them; Windows and Mac leave Alt+digit free. `createKeymap(ui, {tabDigits})` overrides the detection |
-| `Alt+E U I N` and `` Alt+` `` on Mac | the start of an accent |
-| Anything added with `reserve()` | your own reason |
-| A key that starts a sequence, or a sequence it would shadow (`g` against `g h`) | one would hide the other; the clashing command is named |
-| Not a valid shortcut | cannot be parsed |
+| Reserved by the browser or OS (`Mod+W`, `Mod+Tab`, `F5`, `Tab`, Escape…) | The page never receives it |
+| `Alt+1`…`Alt+9` on Linux and ChromeOS | The browser (or ChromeOS shelf) uses them to switch tabs. Allowed for the nook's `quick.1`…`quick.9`. Override detection with `createKeymap(ui, {tabDigits})` |
+| `Alt+E U I N` and `` Alt+` `` on Mac | They start an accent |
+| Anything added with `reserve()` | Your reason |
+| A key that starts a sequence, or a sequence it would hide (`g` against `g h`) | One would hide the other; the other command is named |
+| Not a valid shortcut | It can't be parsed |
 
-**Clashes.** If another command already uses the key in the same context, the row offers **Use here** (the other command loses it), **Swap** (the other gets this command's keys; only when one command clashes and the other may take those keys, so a swap never saves what the next `load()` would drop) or **Cancel**. The same key in a *different* context is not a clash: it applies, and a note says which commands also use it and that the most specific context wins.
+### Clashes
 
-**Keyboard.** Everything is reachable with Tab: filter, each row's Record and Reset, the clash buttons. Focus returns to the row's Record button after every outcome.
+If another command already uses the key in the same context, the row offers:
 
-## i18n and look
+- **Use here**: the other command loses the key;
+- **Swap**: the other command takes this command's keys (offered only when exactly one command clashes and it can take those keys);
+- **Cancel**.
 
-Text lives in the `x3ui.keymap` scope (shipped English source and Spanish); key names (Ctrl, Alt, Shift, Space, then…) use the same scope: `ui.keys.format` translates them in the document's language by default, so tooltips, menus, the hints and the nook's strip all say Mayús in Spanish; the elements pass their own locale. Both elements adopt the base sheet and use semantic tokens; forced colours get borders instead of fills.
+The same key in a different context is not a clash. It applies, and a note names the other commands using it; the most specific context wins.
+
+### Keyboard
+
+Tab reaches everything: the filter, each row's Record and Reset, and the clash buttons. Focus returns to the row's Record button after every outcome.
+
+## Text and styling
+
+Text is in the `x3ui.keymap` [i18n](./?c=%2Fi18n.md) scope (English and Spanish ship), including key names (Ctrl, Alt, Shift, Space, "then"). `ui.keys.format` uses the document's language, so tooltips, menus and hints say "Mayús" in Spanish; the elements use their own locale. Both elements use semantic tokens; in forced colours they use borders instead of fills.

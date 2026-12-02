@@ -1,31 +1,38 @@
 ---
 title: Contributing
-summary: "How to add a component: where code lives, the required card and demo, and a naming checklist."
+summary: "How to add a component: where code goes, the card and demo it needs, the checks to run, and how to write cards."
 tags: [core, contributing]
 slug: contributing
 ---
 
 # Contributing
 
-## Layout
+This is a bun workspace.
 
 ```
-packages/        runtime workspaces (packages/ui is @3sln/ui)
-deck/            these docs: one Markdown card per topic, demos in deck/demos/
+packages/ui/src/core/**             @3sln/ui
+packages/ui/src/compositions/<x>/** @3sln/ui/<x>
+packages/ui/src/theme/**            @3sln/ui/theme (no DOM)
+packages/ui/src/internal/**         not public
+deck/                               these cards; demos in deck/demos/
 ```
 
-The concept-phase prototypes are retired: every rule they held that is still true is in these cards, and the prototypes stay in version control.
-
-This is a bun workspace. Run the docs with `bun install` then `bun run dev` at the repo root; `bun run build` writes the static site to `deck/out`.
+Run the docs with `bun install` then `bun run dev` at the repo root. `bun run build` writes the static site to `deck/out`.
 
 ## Adding a component
 
-1. **Check it belongs.** Prefer native HTML and a role class. Wrappers, layout systems and the other items in [Overview](./?c=%2Foverview.md) are out of scope. Decide whether it is a **core** primitive or a composition built on core (see the split in Overview); keep core light.
-2. **Code** goes in the runtime package under `packages/`, as a custom element that follows [Conventions](./?c=%2Fconventions.md): `x3ui-` name, light-DOM native parts where possible, hosts position and inner parts paint, composed prefixed events, state as custom states, knobs as `--x3ui-<el>-*`. Use a plain `HTMLElement` (defined through `registerElements`, from the installing window).
-   **dodo is not a dependency today.** No shipped element uses it: core elements are small leaves, form-adjacent controls or hand-tuned imperative code (pick's keyed rows, toolbar folding), where dodo's reconciliation buys nothing and would add size and a second shared copy to every entry. Apps built on dodo use these elements and sheets unchanged. Reach for dodo when a component renders a large, data-driven tree that changes as a whole (the coming audiobook player is the first candidate); record that as a decision, since it adds a dependency.
-3. **Sheets**: add a component sheet to `ui.css` that starts with the full `@layer x3.norm, x3.tokens, x3.base;` statement, and uses only semantic tokens.
-4. **Accessibility**: label, keyboard, forced colours, reduced motion, hit targets ([Accessibility and contrast](./?c=%2Faccessibility.md)). Test it inside a shadow root as well as the document.
-5. **A card and a demo are required for every component.** The card is `deck/<name>.md` with front matter and the essential content (attributes, properties, events, states, tokens, mobile and desktop behaviour) written in prose, tables and code so it reads on GitHub. The demo is supplementary:
+1. **Check it belongs.** Prefer native HTML and a role class; see "Not included" in [Overview](./?c=%2Foverview.md). Decide whether it is a core primitive or a composition (`src/compositions/<name>/`, exported as `@3sln/ui/<name>`). Keep core light: core never imports a composition.
+2. **Write the element** following [Conventions](./?c=%2Fconventions.md): an `x3ui-` name, native light-DOM parts where possible, hosts position and inner parts paint, composed prefixed events, state as custom states, knobs as `--x3ui-<el>-*`. Extend plain `HTMLElement` and define it with `registerElements`, so it is defined in the installing window.
+3. **Add its sheet** with `registerSheet(name, css)`. Use only semantic tokens; `install()` adds the `@layer` statement and adopts the sheet.
+4. **Make it accessible**: name, keyboard, focus ring, forced colours, reduced motion, hit targets ([Accessibility and contrast](./?c=%2Faccessibility.md)). Test it inside a shadow root as well as the document.
+5. **Write a card and a demo.** Both are required (see below).
+6. **Run the checks** (below).
+
+dodo is not a dependency. Apps built on dodo use these elements and sheets unchanged.
+
+## Card and demo
+
+The card is `deck/<name>.md`. The demo is a module in `deck/demos/`, embedded in the card:
 
 ```markdown
 <deck-demo id="x3ui-popover-basic" src="/demos/popover-basic.js"></deck-demo>
@@ -47,25 +54,48 @@ export default driver => {
 };
 ```
 
-The `id` must be unique across the deck, and the tag must be closed (not self-closing). Expose the interesting knobs as `driver.property`: placement, presentation, density, seeds. Deck mounts each panel in a shadow root, so a demo adopts the x3 sheets it uses (`deck/demos/adopt.js`, a demo helper, not library API) and paints with tokens only, never literal colours. Keep the first view calm: the component, one line of instructions, no debug borders or log lines. A demo whose component owns the window (the nook) runs in an iframe so it does not share keys and corners with the card's other demos.
+- The `id` is unique across the deck. Close the tag; don't self-close it.
+- Expose useful knobs with `driver.property`: placement, presentation, density, seeds.
+- Each panel is a shadow root, so adopt the x3 sheets the demo uses with `deck/demos/adopt.js` (a demo helper, not library API). Paint with tokens only, never literal colours.
+- Keep the first view calm: the component and one line of instructions. No debug borders or logs.
+- A component that owns the window (like the nook) runs its demo in an iframe, so it doesn't share keys and corners with other demos.
+- Add every new demo to the list in `test/dom/shadow-rtl.test.js`, which mounts each demo in an open shadow root and under `dir=rtl`.
 
-## Development and default builds
+## Writing cards
 
-Core keeps programmer-error checks (argument validation, console warnings) behind `import {DEV} from '#dev'`, a package subpath import that resolves to `src/internal/dev.js` under the `development` condition and to `dev-off.js` (a constant `false`) otherwise, so a bundler folds the checks away. Tests run the `development` build (`web-test-runner` and `node`/`bun --conditions=development`). To run the suite against the default build: `X3_BUILD=default bun run test:dom` and `bun run test:node:default`; the tests that assert the dev-only checks fail there by design. Anything an app needs at run time (errors from a failed load, `keys.validate`) must not sit behind `DEV`.
+Cards document what a thing is and how to use it.
 
-Every demo is also mounted inside an open shadow root and under `dir=rtl` by `test/dom/shadow-rtl.test.js`; a new demo goes into its list.
+- Open with one or two plain sentences: what it is and when to use it. Then the demo, then the smallest working example.
+- Then the API (options, methods, events, CSS hooks, tokens, keys), what users see, keyboard, touch and accessibility notes, phone vs desktop, and a short "See also".
+- Present tense, short sentences, everyday words. Define a term the first time you use it. Prefer a table or example to a paragraph.
+- Design guidance cards use "do this / avoid this" with small examples.
+- Keep every fact a user needs. Leave out history, decisions, rationale essays, status, budgets, test details, internal implementation and marketing words. That belongs in `DEVLOG.md`.
+- State a current limitation once, plainly, as current behaviour.
+- No indexes: no card lists, tables of contents or "in this card" lists. Deck has its own listing and search. Link to another card inline where the reader needs it.
+- Front matter: `title`, a one-sentence `summary`, `tags` (`core` or `composition`, plus topics) and `slug`.
+- Link cards as `[text](./?c=%2Fname.md)`. Cards must read well as plain Markdown on GitHub.
 
-## Card style
+## Dev-only checks
 
-Front matter with `title`, `summary` and `tags` (use `core` for baseline cards, `composition` for composites). Concise, paraphrased, with rules first and a sentence of rationale; do and don't examples and snippets. No prototype internals or review history. Link other cards as `[text](./?c=%2Fname.md)`. Deck resolves that to its in-app card link. On GitHub it opens the `deck/` directory listing (the query is ignored), which is the best one form can do for both; plain `name.md` links would open the raw file inside deck.
+Core keeps programmer-error checks (argument validation, console warnings) behind `import {DEV} from '#dev'`. It resolves to `src/internal/dev.js` under the `development` condition and to a constant `false` otherwise, so bundlers remove the checks. Anything an app needs at run time (errors from a failed load, `keys.validate`) must not sit behind `DEV`.
+
+## Checks
+
+| Command | What it does |
+|---|---|
+| `bun run test` | Node, Bun and DOM tests (web-test-runner, Chromium and Firefox), using the `development` build |
+| `X3_BUILD=default bun run test:dom` and `bun run test:node:default` (in `packages/ui`) | The suite against the default build; tests of dev-only checks fail there by design |
+| `bun run lint` | Core does not import a composition; baked tokens and icons are up to date |
+| `bun run size` | Every entry stays within its gzipped size budget |
+| `bun run bake` | Regenerates baked tokens and icons |
+
+Format with prettier using the repo's `.prettierrc`.
 
 ## Naming checklist
 
-- Element and event: `x3ui-<name>`; events composed.
+- Elements and events: `x3ui-<name>`; events are composed.
 - Tokens: `--x3-<category>-<role>[-<variant>]`; element knobs `--x3ui-<el>-<knob>`.
-- Role classes `.x3-<role>`; no `data-*` for styling.
-- Semantic icon keys, never glyph names.
-- No product names in family-level tokens (`--x3-overlay-inset-bottom`, not a nook token).
-- Keep `ui.keys`, `ui.layers`, `ui.place`, `ui.motion`, `ui.icons` and the `--x3-*` tokens stable; changes to them are announced as renamed or removed.
-
-Formatting: prettier with the repo's `.prettierrc`.
+- Role classes: `.x3-<role>`. Don't style with `data-*`.
+- Icon keys are semantic, never glyph names.
+- No product names in shared tokens (`--x3-overlay-inset-bottom`, not a nook token).
+- `ui.keys`, `ui.layers`, `ui.place`, `ui.motion`, `ui.icons` and the `--x3-*` tokens are stable API. Announce any rename or removal.

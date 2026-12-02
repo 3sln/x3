@@ -2485,3 +2485,7 @@ Not ours to fix here; file or note, never edit the sibling repo.
 - Commands registered for a modal (`register(defs, {layer})`, nook scopes) stay available to the palette and keys while
   that modal is closed (the nook hides them since P5.1). Make "my layer is open" part of core availability when core has
   room (deck/open-decisions.md).
+- Core budget (~98% of 35 KB): ship `ui.color`, `ui.prompt`, `ui.choose` as small opt-in entries (`@3sln/ui/color`, `@3sln/ui/prompt`) through the composition seams; raise core's budget only for first-paint needs (from deck/open-decisions.md).
+- `light-dark()` fallback for public pages on old Safari: optional `@supports not (color: light-dark(red, red))` light block in the SSR sheet (~1 KB).
+- Icon shard granularity for app packs: groups of 10-25 icons; nook's icons as one shard, preloaded when its handle first renders.
+- Audiobook player (`@3sln/audiobook`, `<x3ui-audiobook>` on the media parts) gets its own deck card when it lands.

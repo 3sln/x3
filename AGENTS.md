@@ -21,6 +21,9 @@ Rules for every contributor, human or agent:
   card's content elsewhere. Every component ships with a card and a live
   demo (`deck/contributing.md`). The concept phase is retired: its
   prototypes live only in version control; the cards hold every rule.
+  Cards just document the thing: what it is, how to use it, what users see.
+  No history, decisions, rationale essays, status or budgets (those go in
+  DEVLOG.md). See "Writing cards" in `deck/contributing.md`.
 * **Keep core light.** Core (`@3sln/ui`) never imports a composition
   (`@3sln/ui/<name>`). Every entry has a size budget; a change that breaks one
   is not done.
