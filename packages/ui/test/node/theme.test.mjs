@@ -38,7 +38,7 @@ test('parseColor / fmt / toHex round-trip', () => {
   assert.throws(() => parseColor('rebeccapurple'), /unsupported colour/);
 });
 
-test('0 contrast failures over 400 random seeds, every surface, both levels', () => {
+test('0 contrast failures over 400 random seeds, every surface, both levels', {timeout: 60_000}, () => {
   const r = rng(0x3512);
   for (let i = 0; i < 400; i++) {
     const seeds = randomSeeds(r);
@@ -49,8 +49,7 @@ test('0 contrast failures over 400 random seeds, every surface, both levels', ()
         `seeds #${i} ${JSON.stringify(seeds)} (${level})`);
     }
   }
-});
-
+}); // explicit timeout: bun's default is 5 s and this takes ~4.6 s unloaded
 test('floors hold on the default theme, light and dark, normal and more', () => {
   for (const level of ['normal', 'more']) {
     const t = deriveTheme({seeds: DEFAULT_SEEDS, contrast: level});
