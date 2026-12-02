@@ -207,12 +207,32 @@ concept-phase test repros over as real tests.
   in Chromium and Firefox; 500 icons resolve in one frame batch (concept:
   ≈ 6 ms Chromium, 11 ms Firefox — record ours).
 
-- [ ] **P1.6 — Motion.**
+- [x] **P1.6 — Motion.**
   *Brief*: `ui.motion` (keyframes, `timing()`, `spec()` for dodo
   `withPresence`), `defineMotion` updating WAAPI and `ui.css.anim` live,
   reduced-motion variants both sides (D006).
   *Files*: `packages/ui/src/core/motion*`, `deck/motion.md`, demo.
   *Done when*: tests show both outputs agree and reduced motion swaps both.
+  *Done* (commit: see branch). Built `core/motion.js` (registry, `createMotion`,
+  `animSheet(doc)`, `animCss()`) and DOM-free `core/motion-css.js` (reduce +
+  @keyframes compiler). 10 Node/Bun tests; 10 DOM tests in Chromium and Firefox
+  (CSS animation and `el.animate` resolve to identical mid-flight values; the
+  reduced block matches the reduced WAAPI frames; `define()` live-updates an
+  adopted sheet inside a shadow root). Core size 1.79 kB gz.
+  - **install() seam**: adopt `animSheet(document, {prelude: LAYER_STATEMENT})`
+    (also expose it as `ui.css.anim`); if SSR sent `<style data-x3ui>`, adopt only
+    this sheet. SSR text: `animCss({prelude})`. Expose `motion` as `ui.motion` and
+    `defineMotion` as `X3UI.defineMotion`; they are exported from core now.
+  - Registry is module-level (one per realm), sheets are per document (created
+    in the document's own realm, so iframes work); `define()` refreshes all.
+  - `spec()` returns an object with an `animation` getter: dodo's `readSpec` reads
+    it per transition, so reduced motion and tokens are current. Verified against
+    dodo's `runAnimation`/`readSpec` by reading, not by importing (sibling repo).
+  - Token reads fall back to the baked defaults, so motion works before install.
+  - **Decision (D-pending):** the CSS side honours the `prefers-reduced-motion`
+    media query only; `--x3-motion-scale: 0` reduces the JS side (and overlay
+    transitions). **Why:** media queries cannot read custom properties.
+    **Alternatives:** a `.x3-reduced` class toggle (needs install-time state).
 
 - [ ] **P1.7 — Place and layers.**
   *Brief*: `ui.place` (flip, shift, close when the anchor leaves its clip,
