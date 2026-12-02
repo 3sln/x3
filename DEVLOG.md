@@ -2274,6 +2274,21 @@ suite gets slow).
 (Recorded in the P3.4 item block.)
 - [ ] **Signed off** (@raystubbs)
 
+### D124 — dodo is not a dependency of @3sln/ui (yet)
+**Decision**: no shipped element uses dodo. Core elements are small leaf
+elements, form-adjacent or performance-tuned imperative code (pick's keyed
+reconciler, toolbar folding), where dodo is a poor fit (research/deck-dodo.md:
+poor fit for trivial leaf elements and form-associated elements; requires a
+single shared copy). Apps built on dodo use @3sln/ui elements and sheets
+unchanged. Revisit for the audiobook player (P4.3) and data-driven lists, where
+dodo's reconciliation earns its weight. deck/contributing.md must say this,
+not "build list components on dodo". (Coordinator, from the final review.)
+**Why**: maintainer: "build on dodo where appropriate, don't force it"; adding
+it to core would cost budget (core is at 98% of 35 KB) for no current user.
+**Alternatives**: port pick's list rendering to dodo (extra dependency and size
+in every composition that uses pick).
+- [ ] **Signed off** (@raystubbs)
+
 ---
 
 ## Findings
