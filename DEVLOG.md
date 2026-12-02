@@ -1847,13 +1847,14 @@ core patches.
     **Alternatives:** a MutationObserver/attachShadow patch to find roots (rejected rule / global patch); listening
     on `pointermove` everywhere (works, costs a composedPath per move); asking apps to call a helper per root (the
     maintainer rejected `ui.adopt(root)`-style per-root calls).
-  - Learnt: tooltip `scroll` is a capture listener on the document; scroll in a scroller inside a shadow root is not
-    composed and never reaches it, so a tooltip over such a scroller stays until the pointer moves. Not fixed here
-    (would cost bytes in core); candidate for the same helper if it shows up.
-  - Gates (all run locally): `bun run test`: Node 221/221, Bun 221/221, DOM Chromium 782/782, Firefox 775 + 6 skipped
-    (28 files, serial; two full runs each had one known Firefox flake, pick sheet geometry once and the nook-mobile
-    120 s browser timeout once, both passing on rerun of the file). `bun run lint` ok. `bun run size` ok (core
-    34.55/35, was 34.39). `bun run build` ok (31 cards). Cards unchanged: tooltip and context already document shadow
+  - Tooltips use one capture delegation for all their events, so `scroll` (not composed: a scroll inside a shadow
+    root never reaches the document) is caught in learnt roots too; one delegation also means one set of learnt roots.
+    Test: keyboard focus on a button inside a scroller in a shadow root, scroll the scroller → the tooltip hides
+    (failed before in both engines).
+  - Gates (all run locally): `bun run test`: Node 221/221, Bun 221/221, DOM Chromium 783/783, Firefox 776 + 6 skipped
+    (28 files, serial; each full run had known Firefox flakes (pick sheet geometry, dialog grip drag, the nook-mobile
+    120 s browser timeout), all passing on rerun of the file). `bun run lint` ok. `bun run size` ok (core
+    34.52/35, was 34.39). `bun run build` ok (31 cards). Cards unchanged: tooltip and context already document shadow
     roots as supported.
 
 ## Phase 6 — App migrations

@@ -83,13 +83,11 @@ export function startTooltips(ui) {
     tip?.hide();
   };
 
-  const on = {
+  // one capture delegation, into shadow roots too: an over/focus move or a scroll inside a root never reaches the document
+  const off = delegate(doc, {
     pointerdown: e => { lastPointer = e.pointerType; hide(); },
     keydown: e => { if (e.key === 'Escape' && current) hide(); },
     scroll: hide,
-  };
-  // over/focus events inside one shadow root never reach the document: delegated into roots too
-  const off = delegate(doc, {
     // per-event pointerType: an iPad with a trackpad gets tooltips, a finger never does
     pointerover: e => {
       if (e.pointerType === 'touch' || gesture.active.length) return;
@@ -104,8 +102,7 @@ export function startTooltips(ui) {
       if (t && lastPointer !== 'touch' && t.matches(':focus-visible')) show(t, 250, true); else hide();
     },
     focusout: hide,
-  });
-  for (const t in on) doc.addEventListener(t, on[t], true);
+  }, true);
   let live = true;
   return {
     hide,
@@ -115,7 +112,6 @@ export function startTooltips(ui) {
       live = false;
       clearTimeout(timer); clearTimeout(hideTimer);
       off();
-      for (const t in on) doc.removeEventListener(t, on[t], true);
       tip?.remove(); tip = null;
     },
   };

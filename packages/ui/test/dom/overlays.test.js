@@ -786,6 +786,19 @@ describe('tooltips', () => {
     }
   });
 
+  it('inside a shadow root: scrolling a scroller in the root hides the tooltip', async () => {
+    const root = shadowed(host, '<div style="width:120px;height:80px;overflow:auto"><div style="height:400px"><button aria-label="Deep" style="width:40px;height:40px"></button></div></div>');
+    const b = root.querySelector('button');
+    document.activeElement?.blur?.();
+    // keyboard focus keeps it open whatever the pointer does, so only the scroll can hide it
+    for (let i = 0; i < 3 && root.activeElement !== b; i++) await sendKeys({press: 'Tab'}); // Firefox focuses the scroller first
+    expect(root.activeElement).to.equal(b);
+    await until(() => visible() && label() === 'Deep');
+    expect(label()).to.equal('Deep');
+    root.firstElementChild.scrollTop = 100;
+    expect(await until(() => !visible()), 'the scroll hides it').to.equal(true);
+  });
+
   it('moves into an open modal (outside it, the tooltip would be inert)', async () => {
     const d = mk('<dialog><button aria-label="In dialog" style="width:40px;height:40px"></button></dialog>');
     ui.dialog(d).show();
