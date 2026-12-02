@@ -9,6 +9,7 @@ import {install as installToast} from '../../src/compositions/toast/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 
 import commands from '../../../../deck/demos/commands.js';
+import complexViews from '../../../../deck/demos/complex-views.js';
 import context from '../../../../deck/demos/context.js';
 import dialog from '../../../../deck/demos/dialog.js';
 import gesture from '../../../../deck/demos/gesture.js';
@@ -34,7 +35,7 @@ import toast from '../../../../deck/demos/toast.js';
 import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
-const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, media, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'place-basic': placeBasic,
+const DEMOS = {commands, 'complex-views': complexViews, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, media, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'place-basic': placeBasic,
   palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -149,6 +150,37 @@ for (const mode of MODES) {
       expect(sr.width).to.be.closeTo(innerWidth, 2);
       const grip = p.shadowRoot.querySelector('.grip');
       expect(getComputedStyle(grip).display).to.equal('block');
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('complex-views: the header column shrinks over the first part of the scroll; a clip opens its detail', async () => {
+      m = await mount(complexViews, mode);
+      const scroll = m.$('#scroll'), head = m.$('.cv-row:not(.cv-ruler) .cv-head');
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      expect(head.getBoundingClientRect().width).to.be.closeTo(10 * rem, 1);
+      const side = mode.rtl ? -1 : 1;
+      scroll.scrollLeft = side * 2 * rem;
+      await until(() => Math.abs(head.getBoundingClientRect().width - 8 * rem) < 1);
+      expect(head.getBoundingClientRect().width, 'shrinks as far as it scrolled').to.be.closeTo(8 * rem, 1);
+      const hr = head.getBoundingClientRect(), lr = m.$('.cv-row:not(.cv-ruler) .cv-lane').getBoundingClientRect();
+      if (mode.rtl) expect(lr.right, 'lanes stay glued to the header').to.be.closeTo(hr.left, 1);
+      else expect(lr.left, 'lanes stay glued to the header').to.be.closeTo(hr.right, 1);
+      scroll.scrollLeft = side * 20 * rem;
+      await until(() => Math.abs(head.getBoundingClientRect().width - 6 * rem) < 1);
+      expect(head.getBoundingClientRect().width, 'stops at --head-min').to.be.closeTo(6 * rem, 1);
+      scroll.scrollLeft = 0;
+      await until(() => Math.abs(head.getBoundingClientRect().width - 10 * rem) < 1);
+      expect(head.getBoundingClientRect().width, 'restores at the start').to.be.closeTo(10 * rem, 1);
+      const clip = m.$('.cv-clip[data-state=error]'), p = m.$('#detail');
+      expect(clip.getAttribute('aria-label')).to.match(/error/);
+      clip.scrollIntoView({block: 'nearest', inline: 'nearest'});
+      await frames(2);
+      clip.click();
+      expect(await until(() => p.open), 'opens the detail').to.equal(true);
+      expect(clip.getAttribute('aria-expanded')).to.equal('true');
+      expect(m.$('#body').textContent).to.match(/provider timed out/);
+      p.hide();
+      expect(await until(() => clip.getAttribute('aria-expanded') === 'false')).to.equal(true);
       expect(errors).to.deep.equal([]);
     });
 

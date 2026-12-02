@@ -1775,6 +1775,51 @@ core patches.
     7.21/7.25, palette 1.68/2, search 3.5/6, keymap 8.58/8.6, nook 6.77/10, menu 2.99/3, guide 3.06/3.2, touch 5.4/6,
     desktop 4.3/4.5, toast 3.1/3.2, toolbar 3.16/3.2, media 4.17/4.2. `bun run build` ok (30 cards).
 
+- [x] **P5.4 — Complex-views guidance.** Design guidance for editors, tables, timelines and workbenches, grounded in a
+  read-only study of plume studio (UX-AUDIT, UX-REVIEW, UI-DESIGN, `src/ui/produce*.js`, `src/ui/app.js`) ahead of its
+  UI rebuild. Commit: see branch.
+  - **Built:** card `deck/complex-views.md` (tags core, guidance): space budget per form factor and density; chrome that
+    yields to content (scroll-driven collapse of header columns, gutters and toolbars, with the CSS and its fallback);
+    hint in place, detail on demand (state vocabulary: icon key + tone + accessible name, worst-state aggregation on
+    containers, one-tap popover/sheet); semantic zoom by container query; selection-driven actions mapped to the
+    disclosure ladder (phone selection bar vs desktop toolbar/context menu); pane collapse; direct manipulation on
+    touch; keyboard-first editing; long content. Each pattern gives the manuscript and timeline at phone and desktop.
+  - Demo `deck/demos/complex-views.js`: an audiobook timeline. Track headers shrink over the first part of the
+    horizontal scroll (`animation-timeline: scroll(nearest inline)`; a passive listener feeds `--cv-x` where
+    unsupported), to a truncated name on desktop and initials + worst-state mark on phone; Mute/Solo drop out below
+    8.5rem; hover/focus peeks the full header. Clips hint with icon + tint + count and open an `<x3ui-popover>`
+    (sheet on phones). Zoom and density need no script: each clip picks label/icon/bar from its own width. Uses
+    `explain()` steps + narration (maintainer demo rules); Properties: phone width, density.
+  - Tests: added to the shadow-root/RTL harness, plus a driven test in all four modes: header width follows the scroll
+    exactly (lanes stay glued to its edge, LTR and RTL), stops at `--head-min`, restores at 0; an error clip's accessible
+    name says so, it opens the detail with `aria-expanded`.
+  - Plume findings the card answers: (1) the timeline's header shrink is JS (`--ap-track-shift` from `scrollLeft`, with
+    scroll-offset compensation in `revealTimeline`/`scheduleTimelineViewport`) and its compact layout is ~20 ad-hoc
+    px breakpoints (365-1000px) that shrink track toggles to 1.25rem, below the touch hit size; (2) the selected
+    clip's inspector and the Write inspector start below the fold on phones (y≈821 and y≈912 at 390px), and diagnostics
+    live in separate Review/Produce panels instead of on the text and clips; (3) the manuscript gives every paragraph
+    a permanent ¶ grip and a 13-item options menu column, and has no selection-driven actions on text.
+  - Learnt: a container query cannot style its own container (`.clip{padding:0}` inside `@container` on the clip
+    queries the next container up); put an inner wrapper in the container. A sticky cell in a grid row needs the row
+    `inline-size: max-content`, or it unsticks once the row's own width scrolls past. Deck dev server again served stale
+    demo code after edits in the worktree until restarted with a cleared `node_modules/.vite`.
+  - **Decision (D-pending):** no library addition for scroll-collapse or state hints; the card documents the CSS
+    pattern (sticky cell + `animation-timeline: scroll()` + container queries) and the state vocabulary (existing icon
+    keys `error`/`warning`/`edit`, status `-soft`/`-text` tokens). **Why:** core has ~0.6 KB left and the pattern is a
+    dozen lines of app CSS whose widths and travel are app-specific; a generic `.x3-*` class would need the same custom
+    properties anyway. **Alternatives:** an `.x3-collapse-head` class plus `@keyframes x3-collapse` in base (~250 B);
+    a `scroll-collapse` motion name (motions are time-based, not scroll-based).
+  - **Decision (D-pending):** on touch, actions on prose come from a selection bar shown once a native selection
+    exists, never from taking over long-press on text (mobile-desktop rule kept). **Why:** the maintainer wants
+    long-press selection options in the manuscript; this gives them without breaking system selection handles.
+    **Alternatives:** a context menu on long-press over selected text (fights iOS/Android selection callouts).
+  - **Decision (D-pending):** state hints use icon shape + tone + words in the accessible name, and containers show
+    their worst state so a collapsed header still hints. **Alternatives:** colour-only tints (fails grayscale check).
+  - Found upstream: none (plume was read-only; findings above are for its rebuild).
+  - Gates (all run locally): `bun run test`: Node 221/221, Bun 221/221, DOM Chromium 768/768, Firefox 762 + 6 skipped
+    (27 files, serial). `bun run lint` ok. `bun run size` ok, unchanged (core 34.39/35). `bun run build` ok (31 cards).
+    Demo screenshotted at 1280×800 and 390×844 (touch, Chromium) before and after scroll, popover and sheet.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
@@ -2583,4 +2628,8 @@ Not ours to fix here; file or note, never edit the sibling repo.
 - Core budget (~98% of 35 KB): ship `ui.color`, `ui.prompt`, `ui.choose` as small opt-in entries (`@3sln/ui/color`, `@3sln/ui/prompt`) through the composition seams; raise core's budget only for first-paint needs (from deck/open-decisions.md).
 - `light-dark()` fallback for public pages on old Safari: optional `@supports not (color: light-dark(red, red))` light block in the SSR sheet (~1 KB).
 - Icon shard granularity for app packs: groups of 10-25 icons; nook's icons as one shard, preloaded when its handle first renders.
+- Complex views (P5.4) for plume's rebuild, not built: a virtualised list/window primitive (render near the viewport,
+  pin focused/selected/dragged items), a timeline primitive (ruler, time-to-px mapping, zoom around an anchor, roving
+  focus over clips), a selection bar element docked above `--x3-keyboard-inset`, a margin-mark layer for text editors
+  (anchors that follow paragraph geometry), and a `ui.color()` resolver for canvas waveforms (already listed above).
 - Audiobook player (`@3sln/audiobook`, `<x3ui-audiobook>` on the media parts) gets its own deck card when it lands.
