@@ -520,13 +520,13 @@ concept-phase test repros over as real tests.
     def object twice is a refcount; element options are read lazily (no observer, `refresh()`);
     keys are always bound (so a remap works on a command with no default keys); `disabled` can be
     a function and a string reason.
-  - **Decision (D-pending):** `<x3ui-command>` gets a 13th attribute `disabled` (text is the reason),
+  - **Decision (D057):** `<x3ui-command>` gets a 13th attribute `disabled` (text is the reason),
     counting `checked|value` as one. **Why:** the brief asks for disabled with a reason on the element too.
     **Alternatives:** JS-only disabled.
-  - **Decision (D-pending):** the element has no MutationObserver, not even on its own children;
+  - **Decision (D058):** the element has no MutationObserver, not even on its own children;
     `<option>` children are read lazily and `refresh()` re-reads. **Why:** D020; the proto's scoped
     observer is what made attributes re-register. **Alternatives:** observe own children.
-  - **Decision (D-pending):** the `scope()`/`takeover` API from the concept is not built here
+  - **Decision (D059):** the `scope()`/`takeover` API from the concept is not built here
     (nook-only need); `register(def, {layer})` covers the modal-layer rule. **Alternatives:** port scope now.
   - Not done: reason strings ("needs: ...", "unavailable") are English, not yet in the i18n catalogue;
     function labels given to `ui.keys.bind` are evaluated at bind time (the keymap editor should read
@@ -992,6 +992,21 @@ requirement).
 ### D056 — P1.11: `Digit` position wins over `e.key`, so Shift+AZERTY-`&` records as `Shift+1` (concept …
 **Decision**: `Digit` position wins over `e.key`, so Shift+AZERTY-`&` records as `Shift+1` (concept rule kept). **Why:** `Alt+1` must work on every layout. **Alternatives:** by character (breaks AZERTY digit chords).
 (Recorded in the P1.11 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D057 — P1.12: `<x3ui-command>` gets a 13th attribute `disabled` (text is the reason), counting …
+**Decision**: `<x3ui-command>` gets a 13th attribute `disabled` (text is the reason), counting `checked|value` as one. **Why:** the brief asks for disabled with a reason on the element too. **Alternatives:** JS-only disabled.
+(Recorded in the P1.12 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D058 — P1.12: the element has no MutationObserver, not even on its own children; `<option>` children …
+**Decision**: the element has no MutationObserver, not even on its own children; `<option>` children are read lazily and `refresh()` re-reads. **Why:** D020; the proto's scoped observer is what made attributes re-register. **Alternatives:** observe own children.
+(Recorded in the P1.12 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D059 — P1.12: the `scope()`/`takeover` API from the concept is not built here (nook-only need) …
+**Decision**: the `scope()`/`takeover` API from the concept is not built here (nook-only need); `register(def, {layer})` covers the modal-layer rule. **Alternatives:** port scope now.
+(Recorded in the P1.12 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
