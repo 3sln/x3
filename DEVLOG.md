@@ -1057,27 +1057,27 @@ core patches.
   - Gates: node 166/166 (Node and Bun), DOM 411 Chromium / 405 Firefox (6 skipped, none mine), lint ok,
     build ok, size keymap ~7.8 KB min+gz (limit raised 6 -> 8, below), core 34.32 KB of 35. WebKit and real Mac
     hardware not run; the Mac cases use a spoofed platform and synthetic events, the real-key tests use Playwright's keyboard.
-  - **Decision (D-pending):** the keymap budget is 8.5 KB, not 6. **Why:** persistence (0.4), hold controller (0.9),
+  - **Decision (D092):** the keymap budget is 8.5 KB, not 6. **Why:** persistence (0.4), hold controller (0.9),
     hints overlay with CSS (1.6) and editor with CSS (3.4) measure 7.8 KB min+gz without core; the 6 KB estimate
     predated the editor's keyboard-operable recorder, clash resolution and live regions. **Alternatives:** drop Swap
     and the live-region messages, or load the editor lazily as its own entry (still 3.4 KB for anyone who uses it).
   - Size accounting applies D075 (main's core-external plugin); only the keymap entry (8.5 KB: ~7 own code + ~1.2 internal anchors counted per D075; was 6) is added.
-  - **Decision (D-pending):** `ui.keymap` is a service and the elements are defined through the seams on import;
+  - **Decision (D093):** `ui.keymap` is a service and the elements are defined through the seams on import;
     nothing attaches a document listener until a `<x3ui-key-hints>` connects or `keymap.start()` is called (counted).
     **Why:** an app that wants only persistence or the editor pays for no handlers, and a removed hints element leaves
     no stale listeners (nook review bug 16). **Alternatives:** always-on controller.
-  - **Decision (D-pending):** the hint overlay is placed with the merged internal anchors seam
+  - **Decision (D094):** the hint overlay is placed with the merged internal anchors seam
     (`anchors(ui).place(el, 'hints', {shape})`); no `anchors` option on `ui.keymap`. The nook provides `hints`.
     **Why:** one seam, no second resolver. **Alternatives:** a keymap-level provider option (removed).
-  - **Decision (D-pending):** palette's `palette.open` now has `priority: -10`, so when `<x3ui-search>` (Mod+K, priority 0)
+  - **Decision (D095):** palette's `palette.open` now has `priority: -10`, so when `<x3ui-search>` (Mod+K, priority 0)
     is also loaded, Mod+K opens search and the palette keeps Mod+Shift+P; with no search the palette owns Mod+K.
     **Why:** ranking is by binding priority, not import or registration order (`test/dom/palette-search.test.js`, both
     orders; it fails with equal priorities). **Alternatives:** palette drops Mod+K by default; a per-key priority.
-  - **Decision (D-pending):** the editor's extra refusals (Alt+digit off Mac, Mac accent dead keys, `reserve()`)
+  - **Decision (D096):** the editor's extra refusals (Alt+digit off Mac, Mac accent dead keys, `reserve()`)
     live in `ui.keymap.validate`, not in the registry's reserved table. **Why:** `keys.bind` would then warn in dev
     for the nook's own default `Alt+digit` quick chords, which the concept keeps remappable but present. **Alternatives:**
     `keys.configure({reserved})`.
-  - **Decision (D-pending):** recording **replaces** a command's keys (one combo); `Backspace` unassigns, per-row Reset
+  - **Decision (D097):** recording **replaces** a command's keys (one combo); `Backspace` unassigns, per-row Reset
     and Reset all restore. A plain first key waits 900 ms for a second key (two-key sequences only). **Why:** smallest
     operable model; a command with two defaults (`Space`, `k`) loses the second until Reset. **Alternatives:** per-key
     chips with add and remove.
@@ -1757,6 +1757,36 @@ suite gets slow).
 ### D091 — P2.3: the palette is one pick source whose rows carry a `section`; a query uses one flat …
 **Decision**: the palette is one pick source whose rows carry a `section`; a query uses one flat "Commands" section ranked by match position. **Why:** groups are meaningless once filtered, and the best hit should be first. **Alternatives:** keep groups when filtering.
 (Recorded in the P2.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D092 — P2.5: the keymap budget is 8.5 KB, not …
+**Decision**: the keymap budget is 8.5 KB, not 6. **Why:** persistence (0.4), hold controller (0.9), hints overlay with CSS (1.6) and editor with CSS (3.4) measure 7.8 KB min+gz without core; the 6 KB estimate predated the editor's keyboard-operable recorder, clash resolution and live regions. **Alternatives:** drop Swap and the live-region messages, or load the editor lazily as its own entry (still 3.4 KB for anyone who uses it).
+(Recorded in the P2.5 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D093 — P2.5: `ui.keymap` is a service and the elements are defined through the seams on import …
+**Decision**: `ui.keymap` is a service and the elements are defined through the seams on import; nothing attaches a document listener until a `<x3ui-key-hints>` connects or `keymap.start()` is called (counted). **Why:** an app that wants only persistence or the editor pays for no handlers, and a removed hints element leaves no stale listeners (nook review bug 16). **Alternatives:** always-on controller.
+(Recorded in the P2.5 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D094 — P2.5: the hint overlay is placed with the merged internal anchors seam (`anchors(ui).place(el …
+**Decision**: the hint overlay is placed with the merged internal anchors seam (`anchors(ui).place(el, 'hints', {shape})`); no `anchors` option on `ui.keymap`. The nook provides `hints`. **Why:** one seam, no second resolver. **Alternatives:** a keymap-level provider option (removed).
+(Recorded in the P2.5 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D095 — P2.5: palette's `palette.open` now has `priority: -10`, so when `<x3ui-search>` (Mod+K …
+**Decision**: palette's `palette.open` now has `priority: -10`, so when `<x3ui-search>` (Mod+K, priority 0) is also loaded, Mod+K opens search and the palette keeps Mod+Shift+P; with no search the palette owns Mod+K. **Why:** ranking is by binding priority, not import or registration order (`test/dom/palette-search.test.js`, both orders; it fails with equal priorities). **Alternatives:** palette drops Mod+K by default; a per-key priority.
+(Recorded in the P2.5 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D096 — P2.5: the editor's extra refusals (Alt+digit off Mac, Mac accent dead keys, `reserve()`) live …
+**Decision**: the editor's extra refusals (Alt+digit off Mac, Mac accent dead keys, `reserve()`) live in `ui.keymap.validate`, not in the registry's reserved table. **Why:** `keys.bind` would then warn in dev for the nook's own default `Alt+digit` quick chords, which the concept keeps remappable but present. **Alternatives:** `keys.configure({reserved})`.
+(Recorded in the P2.5 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D097 — P2.5: recording **replaces** a command's keys (one combo); `Backspace` unassigns, per-row Reset …
+**Decision**: recording **replaces** a command's keys (one combo); `Backspace` unassigns, per-row Reset and Reset all restore. A plain first key waits 900 ms for a second key (two-key sequences only). **Why:** smallest operable model; a command with two defaults (`Space`, `k`) loses the second until Reset. **Alternatives:** per-key chips with add and remove.
+(Recorded in the P2.5 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
