@@ -9,8 +9,9 @@ function inputPlugin() {
   return {
     name: 'gesture-input',
     async executeCommand({command, payload, session}) {
-      if (command !== 'touch' && command !== 'mouse') return undefined;
+      if (command !== 'touch' && command !== 'mouse' && command !== 'media') return undefined;
       const page = session.browser.getPage(session.id);
+      if (command === 'media') { await page.emulateMedia(payload); return true; } // e.g. {forcedColors: 'active'}
       if (command === 'mouse') {
         const {type, x, y} = payload;
         await page.mouse.move(x, y);

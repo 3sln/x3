@@ -9,6 +9,7 @@ export default {
     Search: 'Buscar',
     'No results': 'Sin resultados',
     More: 'Más',
+    Menu: 'Menú',
     '{#} selected': {one: '{#} seleccionado', other: '{#} seleccionados'},
     '{#} items': {one: '{#} elemento', other: '{#} elementos'},
   },

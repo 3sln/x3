@@ -408,7 +408,7 @@ concept-phase test repros over as real tests.
   run; CSS anchor positioning progressive enhancement (DS review 8) is left to
   P1.8.
 
-- [ ] **P1.8 — Popover, menu, dialog, tooltip, `ui.confirm`.**
+- [x] **P1.8 — Popover, menu, dialog, tooltip, `ui.confirm`.**
   *Brief*: `x3ui-popover` (`:state(sheet|top)`, `presentation`), `x3ui-menu`
   + `contextMenu()` (disposer), `x3ui-dialog` over a light-DOM `<dialog>`,
   `ui.dialog`, `ui.confirm` in core (D026), tooltips from `aria-label` +
@@ -418,6 +418,77 @@ concept-phase test repros over as real tests.
   each, demos.
   *Done when*: keyboard, focus-return, top-layer, shadow-root and
   forced-colours tests in Chromium and Firefox.
+
+  *Built* (commit: see branch): `core/{popover,menu,dialog,tooltip,overlays}.js`; cards
+  `deck/{popover,menu,dialog,tooltip}.md`, demos `deck/demos/{popover,menu,dialog,tooltip}.js`.
+  `overlays.js` plugs in through the seams: `registerSheet` (`popover`, `menu`, `tooltip`),
+  `registerElements` (`x3ui-popover`, `x3ui-menu`, `x3ui-dialog`, `x3ui-tooltip`, defined once per
+  window), `registerService` (`ui.dialog`, `ui.confirm`, `ui.contextMenu`, `ui.tooltips`; the last is
+  skipped by `tooltips:false` or `elements:false`). `install.js` imports it for its side effect and
+  `package.json` `sideEffects` lists only that file. `fillMenu` is exported from the core index.
+  - **API.** `<x3ui-popover>` (`show/hide/toggle(anchor|point)`, `placement`, `presentation`
+    auto|popover|sheet, `anchor`, `label`, `surface`, `:state(sheet|top|free)`, `x3ui-open/close`);
+    `<x3ui-menu>` (roving focus on the menu's own root, typeahead, `x3ui-select`, checkbox items,
+    submenus: a nested `x3ui-menu` right after an `aria-haspopup=menu` button; Right/Left per
+    direction, Enter, hover after 200 ms); `ui.contextMenu(target, items|fn|menu, {for, onOpen,
+    placement}) -> disposer` (contextmenu, 480 ms long-press for touch/pen cancelled by 8 px,
+    Shift+F10/ContextMenu key); `ui.dialog(el, {presentation}) -> {show({presentation}) ->
+    Promise<returnValue>, close, dispose}`, `<x3ui-dialog>` (`.dialog`, `show`, `close`, `open`),
+    `ui.confirm({title, body, confirm, cancel, danger}) -> Promise<boolean>`; tooltips from `data-tip`
+    or icon-only labelled controls (label + `keys.formatAria(aria-keyshortcuts)`).
+  - **Tests.** `test/dom/overlays.test.js` (41, Chromium and Firefox; the two touch long-press
+    tests are Chromium-only, CDP touch). Ported review bugs: B3 (`form method=dialog` closes a
+    light-DOM dialog), B4 (context menu, confirm and tooltip mount inside the topmost modal and are
+    hit-testable/clickable), B5 (roving focus in a shadow root), B6 (no inline max-size), B7 (anchor
+    scrolls out of its clip closes, also in a shadow root), B8 (hide with a frame pending, anchor
+    removed), B11 (a second module copy does not redefine elements or throw), B21 (a press that
+    starts inside a dialog and ends on the scrim does not close; a plain scrim click does; real mouse,
+    both engines; context menus no longer attach per-item listeners, `{for}` delegates), forced
+    colours (computed border asserted under real `forcedColors: 'active'` emulation in Chromium; in
+    Firefox the sheet rule is asserted and the computed check runs only if emulation takes). B10 (anchor
+    role classes) was already covered by P1.4's install tests. New wtr plugin command `media`
+    (`page.emulateMedia`) in `web-test-runner.config.mjs`.
+  - **Learnt.** (1) A touch long-press that opens a popover is dismissed by that same press's
+    `pointerup`: the HTML light-dismiss runs when the pointerdown and pointerup popover ancestors are
+    equal (both none). Fix: after opening, `claim(e, {owner: menu})`, which captures the pointer on the
+    menu, so the lift lands inside the popover; gesture's click suppression then swallows the trailing
+    click (arming at `pointerup`, not at the capture change). Test-driven, CDP touch. (2) Native
+    `hidePopover()` already restores focus for invoker-opened popovers, so a focus-return test must
+    wait for `x3ui-close`, not for `activeElement`. (3) Sub-menu focus restore must check
+    `checkVisibility()`, else a submenu closing with its parent focuses an item inside a hidden popover
+    and loses focus. (4) Firefox drops a real mouse that leaves the viewport mid-drag (no `pointerup`):
+    keep test drags inside it. (5) A `close()` and `showModal()` in one turn must settle the earlier
+    promise (`dialog` listens to `close` per open, not `once`).
+  - **Decision (D063):** overlays register themselves by a side-effect import in `install.js`
+    (`sideEffects: ["./src/core/overlays.js"]`), not by being re-exported from the index. **Why:** an
+    app that only calls `install()` must get the elements, and a bundler honouring
+    `sideEffects:false` would drop registrations hanging off an index re-export. **Alternatives:**
+    `install()` calling a `setup(ui)` explicitly (works, but bypasses the seams Late registration
+    relies on); a separate `@3sln/ui/overlays` entry (rejected: every app wants them).
+  - **Decision (D064):** `x3ui-popover` keeps JS placement (`place.track`); CSS anchor
+    positioning stays only on native `[popover]` in the base sheet (already there, `x3-anchored`).
+    **Why:** points (context menus), the same flip/caps, and `onClose` when the anchor leaves its clip
+    have no CSS equivalent; the progressive enhancement would add a second code path to test for no
+    visible gain. **Alternatives:** `anchor-name`/`position-area` on `x3ui-popover` when supported.
+  - **Decision (D065):** the dialog sheet grip is a decorative `div.x3-grip` (`aria-hidden`, not
+    focusable) inserted into the light-DOM dialog when presented as a sheet; keyboard users have
+    Escape and the buttons. **Why:** a focusable "Close" would take the initial focus from the real
+    first control. **Alternatives:** a labelled, tabbable grip button.
+  - **Decision (D066):** `ui.layers` entries for x3 overlays are pushed explicitly as well as
+    seen natively (popover: `passive` for `popover=manual`, `surface` attribute; dialog: `modal`).
+    **Why:** the flags are what keys/nook read; native detection alone cannot know them.
+  - **Size.** Core is **27.43 KB** min+gz of 30 (the overlays add about 11 KB; the size-limit run
+    before this item was 16.0 KB). That leaves about 2.6 KB for icons (P1.5) and commands (P1.12):
+    P1.14 must trim (candidates: menu item builder `fillMenu`, the sheet grip CSS, per-sheet duplicated
+    forced-colours blocks, a shared "sheet" mixin between popover and dialog).
+  - **Found upstream (in this repo).** `place.anchorVisible` clips an anchor by every ancestor with
+    `overflow` set, including ones a `position:fixed` anchor escapes, so a fixed anchor inside a
+    `overflow:hidden` wrapper closes its popover at once. Not fixed here (P1.7's module); tests use a
+    non-fixed anchor.
+  - Bun runs of `test/node/theme.test.mjs` time out at bun's 5 s default on this machine (11/12 pass;
+    Node passes): untouched by this item, pre-existing slow test, not a regression.
+  - Not tested: WebKit; real iOS callout and selection race; real pinch-zoom. Long-press (CDP touch)
+    is Chromium only; Firefox has the mouse paths.
 
 - [x] **P1.9 — Gesture ownership.**
   *Brief*: `ui.gesture.drag`, internal `claim` with auto-release, the
@@ -1062,18 +1133,53 @@ requirement).
 - [ ] **Signed off** (@raystubbs)
 
 ### D060 — P1.5: the default pin catalogues hold only the glyphs behind the semantic keys (94 Lucide, 115 …
-**Decision**: the default pin catalogues hold only the glyphs behind the semantic keys (94 Lucide, 115 Material incl. 21 extras); every Lucide icon is opt-in via `@3sln/ui/icons/lucide/all`; the full Material catalogue (about 3,900 glyphs) is not committed. **Why:** one module per icon means one bundler chunk per icon, so a default catalogue of 2,490 would put 2,490 tiny chunks in every app's output (and the wtr dev server took about 7 s to resolve its index); the committed per-icon Lucide modules are still all generated, so the opt-in is free. **Alternatives:** full Lucide catalogue by default (rejected: chunk explosion); one catalogue module per group (rejected by the card: a pin would download about 50 unused glyphs). **Decision (D-pending):** no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted). **Decision (D-pending):** `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates).
+**Decision**: the default pin catalogues hold only the glyphs behind the semantic keys (94 Lucide, 115 Material incl. 21 extras); every Lucide icon is opt-in via `@3sln/ui/icons/lucide/all`; the full Material catalogue (about 3,900 glyphs) is not committed. **Why:** one module per icon means one bundler chunk per icon, so a default catalogue of 2,490 would put 2,490 tiny chunks in every app's output (and the wtr dev server took about 7 s to resolve its index); the committed per-icon Lucide modules are still all generated, so the opt-in is free. **Alternatives:** full Lucide catalogue by default (rejected: chunk explosion); one catalogue module per group (rejected by the card: a pin would download about 50 unused glyphs). **Decision (D067):** no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted). **Decision (D068):** `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates).
 (Recorded in the P1.5 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ### D061 — P1.5: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph …
-**Decision**: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted). **Decision (D-pending):** `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates).
+**Decision**: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted). **Decision (D069):** `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates).
 (Recorded in the P1.5 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ### D062 — P1.5: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await …
 **Decision**: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates).
 (Recorded in the P1.5 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D063 — P1.8: overlays register themselves by a side-effect import in `install.js` (`sideEffects: …
+**Decision**: overlays register themselves by a side-effect import in `install.js` (`sideEffects: ["./src/core/overlays.js"]`), not by being re-exported from the index. **Why:** an app that only calls `install()` must get the elements, and a bundler honouring `sideEffects:false` would drop registrations hanging off an index re-export. **Alternatives:** `install()` calling a `setup(ui)` explicitly (works, but bypasses the seams Late registration relies on); a separate `@3sln/ui/overlays` entry (rejected: every app wants them).
+(Recorded in the P1.8 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D064 — P1.8: `x3ui-popover` keeps JS placement (`place.track`); CSS anchor positioning stays only on …
+**Decision**: `x3ui-popover` keeps JS placement (`place.track`); CSS anchor positioning stays only on native `[popover]` in the base sheet (already there, `x3-anchored`). **Why:** points (context menus), the same flip/caps, and `onClose` when the anchor leaves its clip have no CSS equivalent; the progressive enhancement would add a second code path to test for no visible gain. **Alternatives:** `anchor-name`/`position-area` on `x3ui-popover` when supported.
+(Recorded in the P1.8 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D065 — P1.8: the dialog sheet grip is a decorative `div.x3-grip` (`aria-hidden`, not focusable) …
+**Decision**: the dialog sheet grip is a decorative `div.x3-grip` (`aria-hidden`, not focusable) inserted into the light-DOM dialog when presented as a sheet; keyboard users have Escape and the buttons. **Why:** a focusable "Close" would take the initial focus from the real first control. **Alternatives:** a labelled, tabbable grip button.
+(Recorded in the P1.8 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D066 — P1.8: `ui.layers` entries for x3 overlays are pushed explicitly as well as seen natively …
+**Decision**: `ui.layers` entries for x3 overlays are pushed explicitly as well as seen natively (popover: `passive` for `popover=manual`, `surface` attribute; dialog: `modal`). **Why:** the flags are what keys/nook read; native detection alone cannot know them.
+(Recorded in the P1.8 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D067 — P6.4: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph …
+**Decision**: no per-document `<symbol>` sprite; the element clones from a per-document parsed-glyph cache (WeakMap by glyph). **Why:** nothing in the repo needs light-DOM `<use>` (SSR uses inline svg); it saves size and a MutationObserver-free sync problem. **Alternatives:** the concept's sprite (add later if `<use>` is wanted). **Decision (D-pending):** `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates). (Recorded in the P1.5 item block.)
+(Recorded in the P6.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D068 — P6.4: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await …
+**Decision**: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates). (Recorded in the P1.5 item block.)
+(Recorded in the P6.4 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D069 — P6.4: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await …
+**Decision**: `ssr.iconSvg` is synchronous and needs loaded glyphs; servers call `await ssr.loadIcons(keys, {sets})` first (core glyphs render without). `iconPreloads` reads the manifest, so it emits links for shards the server already loaded. **Alternatives:** an async `iconSvg` (rejected: awkward in templates). (Recorded in the P1.5 item block.)
+(Recorded in the P6.4 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---

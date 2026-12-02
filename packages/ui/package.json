@@ -6,7 +6,7 @@
   "description": "Design system, styling runtime and custom elements for 3sln apps.",
   "license": "MIT",
   "author": "Ray Stubbs",
-  "sideEffects": ["./src/icons/material/index.js", "./src/icons/lucide/all.js"],
+  "sideEffects": ["./src/core/overlays.js", "./src/icons/material/index.js", "./src/icons/lucide/all.js"],
   "exports": {
     ".": {
       "development": "./src/core/index.js",

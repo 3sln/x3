@@ -12,3 +12,4 @@ export {install, KEY as REGISTRY_KEY, BREAKPOINTS} from './install.js';
 export {registerSheet, registerElements, registerService} from './registry.js';
 export {normCss, baseCss, styleText} from './sheets.js';
 export {registerSet as registerIconSet, define as defineIcon} from './icons-registry.js';
+export {fillMenu} from './menu.js';

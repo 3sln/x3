@@ -44,6 +44,7 @@ const BASE = `@layer x3.base{
     border-radius:var(--x3-radius-1);box-shadow:inset 0 -1px 0 var(--x3-line);}
   :where(hr){border-color:var(--x3-line);}
   /* Shortcut hints only where a keyboard-ish pointer exists (iPad + trackpad keeps them). */
+  :where([role^=menuitem]) kbd{margin-inline-start:auto;}
   @media not (any-pointer:fine){:where(button,[role=menuitem]) kbd{display:none}}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:color-mix(in oklch,currentColor 10%,transparent);color:inherit;box-shadow:none;opacity:.8}
 
@@ -104,6 +105,11 @@ const BASE = `@layer x3.base{
   :where(dialog[data-presentation=sheet][open]){translate:0 0}
   @starting-style{:where(dialog[data-presentation=sheet][open]){translate:0 calc(var(--x3-motion-scale) * 100%)}}
 
+  /* Sheet grip (ui.dialog adds it); a plain div, decorative. */
+  :where(dialog>.x3-grip){display:none;block-size:1.25rem;margin:-.5rem 0 .25rem;touch-action:none;cursor:grab;}
+  :where(dialog[data-presentation=sheet]>.x3-grip){display:block;}
+  :where(dialog>.x3-grip)::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:.5rem auto 0;}
+
   /* Native popovers (SSR / no-JS menus): a float surface; anchored with CSS where supported. */
   :where([popover]:not(${X3_HOSTS})){padding:var(--x3-space-1);color:var(--x3-fg);background:var(--x3-surface-float);
     border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);}
@@ -139,6 +145,7 @@ const BASE = `@layer x3.base{
     :where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true],[aria-selected=true]){
       forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}
     :where(dialog,[popover]:not(${X3_HOSTS})){border:1px solid CanvasText;}
+    :where(dialog>.x3-grip)::before{background:CanvasText;}
   }
   }`;
 

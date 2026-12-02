@@ -13,6 +13,7 @@ import {place} from './place.js';
 import {context, createContext} from './context.js';
 import {i18n} from './i18n.js';
 import {gesture} from './gesture.js';
+import './overlays.js'; // registers the baseline overlays through the seams below
 import {registered, applySheet, startService, trackPackage} from './registry.js';
 import {registerBuiltins} from './builtin.js';
 
