@@ -1,36 +1,57 @@
 import {adopt} from './adopt.js';
+import {explain} from './explain.js';
 
-// An anchored popover: pick a placement and a presentation, scroll the box until the anchor
-// leaves it (the popover closes), or force the bottom sheet.
+// An inbox with a Filters popover. Ticking a box filters the list behind it at once; the
+// popover is anchored to its button on a wide screen and a bottom sheet on a phone.
+const MAIL = [['Ana', 'Launch date moved to Friday', 'unread starred'], ['Ben', 'Lunch?', ''],
+  ['Design team', 'New icons for the player', 'unread'], ['Chris', 'Invoice #2041', 'starred']];
+
 export default driver => {
   const placement$ = driver.property('Placement', {type: 'text', defaultValue: 'bottom-start'});
-  const sheet$ = driver.property('Bottom sheet', {type: 'checkbox', defaultValue: false});
-  driver.panel('Popover', (container, signal) => {
-    const ui = adopt(container);
-    container.innerHTML = `
-      <div style="position:relative;height:260px;overflow:auto;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)">
-        <div style="height:520px;position:relative;padding:24px">
-          <button class="x3-secondary" id="a" popovertarget="p">Filters</button>
-          <x3ui-popover id="p" label="Filters" placement="bottom-start">
-            <div style="display:grid;gap:8px;padding:8px;min-inline-size:12rem">
-              <label><input type="checkbox" checked> Unread</label>
-              <label><input type="checkbox"> Starred</label>
-              <button class="x3-primary" data-done>Done</button>
-            </div>
-          </x3ui-popover>
-        </div>
-      </div>
-      <p id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></p>`;
-    const p = container.querySelector('x3ui-popover'), out = container.querySelector('#out');
-    const report = () => { out.textContent = p.open ? `Open as a ${p.presentation}` : ''; };
-    p.addEventListener('x3ui-open', report);
-    p.addEventListener('x3ui-close', report);
-    p.querySelector('[data-done]').addEventListener('click', () => p.hide());
+  const presentation$ = driver.property('Presentation (auto, popover, sheet)', {type: 'text', defaultValue: 'auto'});
+  driver.panel('Inbox', (container, signal) => {
+    adopt(container);
+    container.innerHTML = `<style>
+        .inbox{max-inline-size:30rem;padding:var(--x3-space-3)}.inbox ul{margin:var(--x3-space-2) 0 0;padding:0;list-style:none}
+        .inbox li{display:flex;gap:var(--x3-space-3);padding:var(--x3-space-2) 0;border-block-start:1px solid var(--x3-line)}
+        .inbox li b{min-inline-size:7rem;font-weight:var(--x3-weight-strong)}.inbox li:not(.unread) b{font-weight:var(--x3-weight-regular);color:var(--x3-fg-muted)}
+        .inbox .empty{color:var(--x3-fg-muted);padding:var(--x3-space-2) 0}
+        #filters form{display:grid;gap:var(--x3-space-2);padding:var(--x3-space-2);min-inline-size:13rem}
+      </style>
+      <div class="inbox"><button class="x3-secondary" id="filter" popovertarget="filters"><x3ui-icon key="filter"></x3ui-icon><span>Filters</span></button>
+        <x3ui-popover id="filters" label="Filters"><form>
+          <label><input type="checkbox" name="unread"> Unread</label><label><input type="checkbox" name="starred"> Starred</label>
+          <button type="button" class="x3-primary" data-done>Done</button></form></x3ui-popover>
+        <ul>${MAIL.map(([from, subject, tags]) => `<li class="${tags}"><b>${from}</b><span>${subject}</span></li>`).join('')}</ul>
+        <p class="empty" hidden>No messages match.</p></div>`;
+    const {steps, narrate} = explain(container);
+    container.prepend(steps(
+      'Press <b>Filters</b> and tick a box: the list filters while the popover stays open. Click outside or press <kbd>Esc</kbd> to close it.',
+      'Make the window narrower than 40rem (or use the device toolbar): it opens as a bottom sheet titled “Filters”. Drag the grip down to dismiss.',
+      'Scroll so the button sits near the bottom of the window, then open it: it flips above the button to fit.',
+    ));
+    const say = narrate();
+    const $ = s => container.querySelector(s);
+    const p = $('#filters'), form = p.querySelector('form'), btn = $('#filter');
+    const apply = () => {
+      const want = ['unread', 'starred'].filter(n => form.elements[n].checked);
+      const rows = [...container.querySelectorAll('.inbox li')];
+      for (const li of rows) li.hidden = !want.every(t => li.classList.contains(t));
+      const shown = rows.filter(li => !li.hidden).length;
+      $('.empty').hidden = shown > 0;
+      btn.querySelector('span').textContent = want.length ? `Filters · ${want.length}` : 'Filters';
+      return `Showing ${shown} of ${rows.length}.`;
+    };
+    form.addEventListener('change', () => say(apply()), {signal});
+    p.querySelector('[data-done]').addEventListener('click', () => p.hide(), {signal});
+    p.addEventListener('x3ui-open', () => say(p.presentation === 'sheet'
+      ? 'Opened as a bottom sheet: the screen is narrower than 40rem (or Presentation is "sheet").'
+      : `Opened next to the button${p.matches(':state(top)') && !p.getAttribute('placement').startsWith('top') ? ', flipped above it because there was no room below' : ''}.`), {signal});
+    p.addEventListener('x3ui-close', () => say(`Closed. ${apply()} Focus went back to the Filters button.`), {signal});
     const subs = [
       placement$.subscribe(v => p.setAttribute('placement', v || 'bottom-start')),
-      sheet$.subscribe(v => p.setAttribute('presentation', v ? 'sheet' : 'auto')),
+      presentation$.subscribe(v => p.setAttribute('presentation', v || 'auto')),
     ];
-    report();
     signal.addEventListener('abort', () => { subs.forEach(s => s.unsubscribe()); p.hide(); container.replaceChildren(); });
   });
 };

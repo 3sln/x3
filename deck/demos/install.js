@@ -1,36 +1,52 @@
 import {install} from '@3sln/ui';
 import {ssr} from '@3sln/ui/ssr';
+import {adopt} from './adopt.js';
+import {explain} from './explain.js';
 
-// install() into an iframe's own document (the deck page keeps its styles): the same markup
-// once with only server-sent styles (ssr.head(), no JS) and once after install(), plus a
-// shadow root that picks sheets explicitly.
-const page = `<div style="display:grid;gap:12px;padding:12px">
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-    <button class="x3-primary">Primary</button><button class="x3-secondary">Secondary</button>
-    <button class="x3-quiet">Quiet</button><button class="x3-danger">Danger</button>
-    <a class="x3-secondary x3-round" href="#">Link as button</a><input placeholder="A field" value="">
-  </div>
-  <div class="x3-prose"><p>Prose styles its own <a href="#">links</a>; a plain <a href="#" style="outline:1px dashed">anchor</a> stays reset.</p></div>
-  <div id="host"></div>
-</div>`;
+// A server-rendered page in an iframe (its own document, so the deck page is untouched). Its
+// <head> holds ssr.head(), so it is styled before any script runs; "Run install()" then does what
+// the app's startup code does: install(document) and build a component with its own shadow root.
+const page = () => `<!doctype html><html><head>${ssr.head()}<style>
+  body{margin:0;padding:12px;display:grid;gap:12px;background:var(--x3-bg);color:var(--x3-fg)}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.bar input{flex:1;min-inline-size:8rem}
+  #card{padding:12px;border:1px dashed var(--x3-line-strong);border-radius:var(--x3-radius-2);color:var(--x3-fg-muted)}</style></head>
+  <body><div class="bar"><button class="x3-primary">${ssr.iconSvg('play')} Listen</button><input placeholder="Search episodes">
+    <button class="x3-quiet" aria-label="Share"><x3ui-icon key="share"></x3ui-icon></button><button class="x3-quiet" aria-label="More"><x3ui-icon key="more"></x3ui-icon></button></div>
+  <div class="x3-prose"><p>Episode 12 is about designing for thumbs. <a href="#">Show notes</a></p></div>
+  <div id="card">Up next (rendered by the app once its script runs)</div></body></html>`;
 
 export default driver => {
-  driver.panel('Demo', (container, signal) => {
-    container.innerHTML = `
-      <style>.in{display:grid;gap:8px;font-size:var(--x3-text-sm)}.in iframe{inline-size:100%;block-size:230px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)}
-        .in .bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}</style>
-      <div class="in"><div class="bar"><button id="go">install(document)</button><span id="state">server styles only (no JS yet)</span></div>
-      <iframe id="f"></iframe></div>`;
-    const frame = container.querySelector('#f');
-    frame.srcdoc = `<!doctype html><html><head>${ssr.head()}</head><body>${page}</body></html>`;
-    const state = container.querySelector('#state');
-    container.querySelector('#go').addEventListener('click', () => {
+  driver.panel('Page', (container, signal) => {
+    adopt(container);
+    container.innerHTML = `<style>.in iframe{display:block;inline-size:100%;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)}
+      .in .bar{display:flex;gap:12px;align-items:center;margin-block-end:8px}</style>
+      <div class="in"><div class="bar"><button class="x3-primary" id="go">Run install()</button></div><iframe title="A server-rendered page"></iframe></div>`;
+    const {steps, narrate} = explain(container);
+    container.prepend(steps(
+      'Look at the page below before running anything: buttons, the field, the play icon and the link are styled by ssr.head() alone, with no JavaScript.',
+      'Hover the two icon buttons on the right: nothing yet. Their &lt;x3ui-icon&gt;s are empty and there are no tooltips.',
+      'Press <b>Run install()</b>: the server styles stay (no flash), the icons draw, tooltips start, and the app\'s card renders in a shadow root that lists its own sheets.',
+    ));
+    const say = narrate();
+    const frame = container.querySelector('iframe'), go = container.querySelector('#go');
+    let ui = null, ro = null;
+    const fit = () => { const d = frame.contentDocument; if (d?.body) frame.style.blockSize = `${d.documentElement.scrollHeight}px`; };
+    frame.addEventListener('load', () => {
+      ro = new frame.contentWindow.ResizeObserver(fit);
+      ro.observe(frame.contentDocument.body);
+    }, {signal, once: true});
+    // A server awaits the non-core glyphs it inlines, then renders the page.
+    ssr.loadIcons(['play']).then(() => { if (!signal.aborted) frame.srcdoc = page(); });
+    go.addEventListener('click', () => {
       const doc = frame.contentDocument;
-      const ui = install(doc);
-      const root = doc.getElementById('host').shadowRoot ?? doc.getElementById('host').attachShadow({mode: 'open'});
-      root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.sheet`.card{padding:var(--x3-space-3);border-radius:var(--x3-radius-card);background:var(--x3-surface-2)}`];
-      root.innerHTML = '<div class="card">A shadow root: <button class="x3-primary">norm + base + app sheet</button></div>';
-      state.textContent = `installed: ${doc.adoptedStyleSheets.length} adopted sheet (anim only; the server styles stayed)`;
+      if (!doc?.body || ui) return;
+      ui = install(doc);
+      const root = doc.getElementById('card').attachShadow({mode: 'open'});
+      root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.sheet`.up{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--x3-fg)}`];
+      root.innerHTML = '<div class="up"><span>Up next: Episode 13, Colour that works in the dark</span><button class="x3-secondary">Queue</button></div>';
+      go.disabled = true;
+      say(`install() kept the server's styles and adopted only the anim sheet (${doc.adoptedStyleSheets.length} adopted). It defined <x3ui-icon>, so the icons drew, and started tooltips. The card's shadow root adopted ui.css.norm and ui.css.base itself, because shadow roots do not inherit document styles.`);
     }, {signal});
+    signal.addEventListener('abort', () => { ro?.disconnect(); ui?.dispose(); container.replaceChildren(); });
   });
 };
