@@ -1857,6 +1857,73 @@ core patches.
     34.52/35, was 34.39). `bun run build` ok (31 cards). Cards unchanged: tooltip and context already document shadow
     roots as supported.
 
+- [x] **P5.6 — Command spine as opt-in drivers.** Maintainer decision (2026-12-02): commands, key bindings and context
+  leave core and become opt-in drivers, like compositions; `ui` stays core-only; whatever needs the command registry,
+  the keymap and so on takes it explicitly. Commit: see branch.
+  - **Built:** `src/spine/` → `@3sln/ui/context`, `@3sln/ui/keys`, `@3sln/ui/commands`, each `install(ui, options)` →
+    driver through `internal/driver.js` (one per ui, repeat install returns it, DEV warns on different options,
+    `dispose()`; none has sheets, so no `css`). `context.install(ui)` (createContext's API + `dispose()`);
+    `keys.install(ui, {context?, platform?, layout?})` (createKeys's API, paused by `ui.layers`, + `keys.context`);
+    `commands.install(ui, {keys?, context?})` (createCommands's API, paused by `ui.layers`, + `commands.keys`,
+    `commands.context`; defines `<x3ui-command>`, which registers with the commands driver of its own document).
+    Without context, `when` is ignored by keys and commands (DEV warns per binding/registration); without keys, commands
+    have no shortcuts (`keys`/`display` empty, no `aria-keyshortcuts`). The window-wide singletons (`keys`, `commands`,
+    `context`) and core's built-in services (`builtin.js`) are gone.
+  - Core keeps: key identity (`core/keys-identity.js`, pure: parse/normalise/format/aria/formatAria/identify, plus
+    `isMac(navigator)`), a display helper (`core/keys-display.js`: `showKeys(combo, el)`, `showAria(value, el)`, platform
+    from the element's window, words from its locale), `delegate`, and i18n (menus, tooltips, dialogs, pick chrome use
+    it: it stays). Tooltips format `aria-keyshortcuts` and `fillMenu` formats an item's `keys` with no driver. The
+    reserved-chord tables and their loader moved to `spine/reserved.js` (keys and the keymap editor are their only users).
+    Core no longer exports `keys/createKeys/commands/createCommands/defineCommand/context/createContext`.
+  - Downstream takes drivers as options: palette `{commands, shortcuts}` (the combos option is renamed from `keys`, the
+    element attribute stays `keys`); search `{commands, engine}` (`>`, the top hit and `<x3ui-search keys>` need it);
+    toolbar `{commands}` (`data-command` children); media `{commands}` and `mediaCommands(ui, tr, {commands})`, the
+    scrubber uses the media driver's; keymap `{keys}` (driver exposes `.keys`; editor and hints use it); nook
+    `{commands, toast, keymap, palette, search}` (commands required; `nook.commands`, scopes register there). Pick takes
+    `create({context})` and freezes it while a dialog is open; palette, search and nook's menu pass `commands.context`.
+    `commandRow(commands, s)` and `runCommand(ui, commands, name)` take the driver.
+  - **Closed-modal fix:** a registration with `{layer}` is available only while some open layer is (or contains, or is
+    inside) that element: otherwise `{enabled: false, unavailable: 'its dialog is closed', suspended: true}`, so
+    `list()` (palette, search) skips it and its keys do not run. Nook scopes (D130) get it from the registry too.
+  - Lint: `scripts/lint-imports.mjs` fails core → spine (relative or `@3sln/ui/{context,keys,commands}`) and spine →
+    composition. Size: spine files are external to composition entries and to each other (own entries).
+  - Demos: `deck/demos/spine.js` (demo-local: the app's startup for the three drivers); every demo that used
+    `ui.keys/commands/context` installs them and passes them to compositions. Cards: context/keys/commands are the
+    driver docs; overview and install describe core as core-only.
+  - **Decision (D-pending, big):** context, keys and commands are opt-in drivers (`@3sln/ui/context|keys|commands`,
+    `install(ui, options)`), not core services: nothing is mounted on `ui`, every dependency is an explicit, optional
+    option (keys `{context}`, commands `{keys, context}`), core keeps only pure key identity and display. **Why:**
+    maintainer decision; core drops 34.52 → 25.64 KB and the spine is paid for only by apps that use it.
+    **Alternatives:** keep them as core services (`ui.keys` etc.) and only make compositions explicit (rejected by the
+    maintainer); one combined `@3sln/ui/commands` driver that creates keys and context itself (hidden drivers the owner
+    did not create, and keys/context are useful alone).
+  - [ ] **Signed off** (@raystubbs)
+  - **Decision (D-pending):** downstream compositions take the top-most spine driver they use and read the rest from
+    it: palette/search/toolbar/media/nook take `{commands}` and use `commands.keys`/`commands.context` (display,
+    `when` chips, freezing); keymap takes `{keys}` and uses `keys.context`. **Why:** a palette whose `keys` or `context`
+    differed from its commands' would be a silent bug; one option cannot disagree with itself. **Alternatives:** pass
+    `{commands, keys, context}` to each (three options that must match; DEV checks to catch mismatches).
+  - **Decision (D-pending):** palette's combos option is `shortcuts` (was `keys`), so `keys` never means two things
+    across driver options. Media's commands driver is `media.registry` (its `commands(tr)` method keeps its name).
+  - **Decision (D-pending):** core's built-in commands wiring (`builtin.js`: the keys and commands services and
+    `<x3ui-command>`) moves into `commands.install` (the element) and the drivers' own installs; core registers no
+    commands and has no keyboard dispatcher. `fillMenu` stays driver-free (an item's `keys` is display text plus
+    `aria-keyshortcuts`). **Alternatives:** a `{commands}` option on `fillMenu` (nothing in core needs it).
+  - **Decision (D-pending):** budgets: core 35 → 26.6 KB (25.64, ~0.96 KB headroom); context 2.2 (2.0), keys 4.5
+    (4.26), commands 5 (4.74); raised by 0.1 for the explicit driver plumbing: keymap 8.7 (8.63), nook menu 3.1 (3.0),
+    media 4.3 (4.25). **Why:** dev-only TypeErrors for a missing driver (~40 B each) are not folded out of composition
+    entries; the messages are worth more than the bytes. **Alternatives:** drop the checks (the first call fails with
+    an unhelpful "undefined is not a function").
+  - Found upstream (coord, not this repo): `.claude/coord/builder-brief.md` item 16 needs the sentence "Context, keys and
+    commands are opt-in drivers too (D-next): take them as options; never `ui.keys/commands/context`." (the worktree
+    builder cannot edit the main checkout's coord notes).
+  - Gates (all run locally): `bun run test`: Node 225/225, Bun 225/225, DOM Chromium 787/787, Firefox 781 + 6
+    skipped (28 files, serial; the nook-mobile Firefox 120 s browser timeout once in a batch, passing alone and in the full
+    run). `bun run lint` ok. `bun run size` ok: core 25.64/26.6 (was 34.52/35), context 2.0/2.2, keys 4.27/4.5, commands
+    4.75/5, keymap 8.63/8.7, nook menu 3.0/3.1, media 4.25/4.3, the rest unchanged. `bun run build` ok (31 cards).
+  - Learnt: the driver seam wraps `driver.dispose`, so a driver built with `Object.defineProperties` needs a writable
+    `dispose` (keys and commands threw on install until fixed); node tests did not catch it (they call createX).
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
@@ -2681,10 +2748,7 @@ Not ours to fix here; file or note, never edit the sibling repo.
 - Deck link fix (#7); drop the `./?c=` workaround when it lands.
 - Not yet built (concept gaps; deck/open-decisions.md): drag-to-dismiss beyond the grip, top-layer exit animation,
   `navigator.virtualKeyboard` inset (`ui.prompt`/`ui.choose` and logical sides are in the line above).
-- Commands registered for a modal (`register(defs, {layer})`, nook scopes) stay available to the palette and keys while
-  that modal is closed (the nook hides them since P5.1). Make "my layer is open" part of core availability when core has
-  room (deck/open-decisions.md).
-- Core budget (~98% of 35 KB): ship `ui.color`, `ui.prompt`, `ui.choose` as small opt-in entries (`@3sln/ui/color`, `@3sln/ui/prompt`) through the composition seams; raise core's budget only for first-paint needs (from deck/open-decisions.md).
+- Core budget (26.6 KB after P5.6): ship `ui.color`, `ui.prompt`, `ui.choose` as small opt-in drivers (`@3sln/ui/color`, `@3sln/ui/prompt`); raise core's budget only for first-paint needs (from deck/open-decisions.md).
 - `light-dark()` fallback for public pages on old Safari: optional `@supports not (color: light-dark(red, red))` light block in the SSR sheet (~1 KB).
 - Icon shard granularity for app packs: groups of 10-25 icons; nook's icons as one shard, preloaded when its handle first renders.
 - Complex views (P5.4) for plume's rebuild, not built: a virtualised list/window primitive (render near the viewport,
