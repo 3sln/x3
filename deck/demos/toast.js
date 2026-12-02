@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 import '@3sln/ui/toast';
 import {anchors} from '@3sln/ui/internal/anchors'; // internal seam: shown here only to make the placement visible
 
@@ -7,7 +7,7 @@ import {anchors} from '@3sln/ui/internal/anchors'; // internal seam: shown here 
 // anchor, the way nook will: toasts then appear beside the box instead of at the bottom centre.
 export default driver => {
   driver.panel('Toasts', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     container.innerHTML = `
       <div style="display:grid;gap:12px;font:13px system-ui">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -21,7 +21,7 @@ export default driver => {
           <h2 id="t" style="font-size:var(--x3-text-lg)">A modal</h2>
           <button class="x3-secondary" type="button" id="inner">Toast from here</button>
           <button class="x3-primary" value="close">Close</button></form></dialog>
-        <output id="out" style="font:12px ui-monospace,monospace">-</output></div>`;
+        <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output></div>`;
     const $ = s => container.querySelector(s);
     const out = $('#out'), d = $('#d');
     let n = 0;

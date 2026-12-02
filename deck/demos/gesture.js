@@ -1,3 +1,4 @@
+import {adopt} from './adopt.js';
 import {gesture} from '../../packages/ui/src/core/gesture.js';
 
 // Two sliders and a live readout of gesture.active. Drag the first thumb across the
@@ -5,11 +6,12 @@ import {gesture} from '../../packages/ui/src/core/gesture.js';
 export default driver => {
   const underlay$ = driver.property('Underlay', {type: 'boolean', defaultValue: false});
   driver.panel('Gesture ownership', (container, signal) => {
+    adopt(container);
     let underlay = false;
     let offs = [];
-    const readout = document.createElement('pre');
-    readout.style.cssText = 'margin:12px 0 0;font:12px/1.4 monospace';
-    const show = () => { readout.textContent = `gesture.active: ${gesture.active.length} claim(s)`; };
+    const readout = document.createElement('p');
+    readout.style.cssText = 'margin:12px 0 0;font-size:13px;color:var(--x3-fg-muted)';
+    const show = () => { readout.textContent = `${gesture.active.length ? 'Held by one slider' : 'Nobody is dragging'}`; };
     gesture.addEventListener('claim', show);
     gesture.addEventListener('release', show);
 

@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 import '@3sln/ui/toolbar';
 
 // A formatting toolbar bound to commands. Drag the width slider: the lowest priority actions fold into
@@ -6,9 +6,9 @@ import '@3sln/ui/toolbar';
 // is pinned and never folds. Arrow keys, Home and End move across the controls; Tab leaves the bar.
 export default driver => {
   driver.panel('Toolbar', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     container.innerHTML = `
-      <div style="display:grid;gap:10px;font:13px system-ui">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;font:13px system-ui">
         <label style="display:flex;gap:8px;align-items:center">Width <input type="range" id="w" min="6" max="34" value="34" step="0.5" style="inline-size:14rem"> <output id="wv">34rem</output></label>
         <div id="frame" style="inline-size:34rem;max-inline-size:100%;border:1px dashed currentColor;border-radius:8px;padding:4px">
           <x3ui-toolbar aria-label="Format" id="bar">
@@ -25,7 +25,7 @@ export default driver => {
           </x3ui-toolbar>
         </div>
         <label><input type="checkbox" id="lock"> Lock the document (disables every command)</label>
-        <output id="out" style="font:12px ui-monospace,monospace">-</output>
+        <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output>
       </div>`;
     const q = s => container.querySelector(s);
     const on = {bold: false, italic: false, code: false};

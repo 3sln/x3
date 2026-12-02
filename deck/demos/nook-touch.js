@@ -12,11 +12,12 @@ const PAGE = `
   body{font:14px/1.4 system-ui,sans-serif;background:var(--x3-bg);color:var(--x3-fg);overflow:hidden}
   x3ui-nook-frame{display:block;block-size:100%}
   .app{display:grid;grid-template-rows:auto 1fr auto auto;block-size:100dvh}
-  header{padding:14px 16px 6px;font-weight:600;font-size:18px}
+  header{padding:12px 16px 6px;font-weight:600;font-size:18px;display:flex;gap:10px;align-items:baseline}
+  header small{font-weight:400;font-size:12px;color:var(--x3-fg-muted)}
   .list{overflow:auto;padding:0 16px;display:grid;gap:10px;align-content:start}
-  .book{display:flex;gap:12px;align-items:center;padding:10px;border-radius:12px;background:var(--x3-surface-2)}
+  .book{display:flex;gap:12px;align-items:center;padding:8px;border-radius:12px;background:var(--x3-surface-2)}
   .book i{inline-size:40px;block-size:56px;border-radius:6px;background:var(--x3-accent-soft)}
-  .player{padding:8px 16px 10px;border-block-start:1px solid var(--x3-line);display:grid;gap:6px;background:var(--x3-surface-1)}
+  .player{padding:6px 16px 4px;border-block-start:1px solid var(--x3-line);display:grid;gap:6px;background:var(--x3-surface-1)}
   .row{display:flex;align-items:center;gap:10px}
   .row b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .row small{color:var(--x3-fg-muted);font-variant-numeric:tabular-nums}
@@ -29,23 +30,18 @@ const PAGE = `
   .tabs>*{flex:1;display:grid;place-items:center;min-block-size:3.25rem;color:inherit;text-decoration:none;font-size:12px}
   .tabs [aria-current]{color:var(--x3-accent-text)}
   x3ui-nook-frame:state(floating) .tabs{display:none}
-  .log{font:11px ui-monospace,monospace;color:var(--x3-fg-muted)}
 </style>
 <x3ui-nook-frame app="nook-touch-demo" default="on">
   <div class="app">
-    <header>Library</header>
+    <header>Library <small id="out" role="status"></small></header>
     <div class="list">
       <div class="book"><i></i><div><b>The Long Road</b><br><small>12 h 10 min</small></div></div>
       <div class="book"><i></i><div><b>Quiet Rivers</b><br><small>8 h 2 min</small></div></div>
       <div class="book"><i></i><div><b>Paper Moons</b><br><small>6 h 45 min</small></div></div>
-      <p class="log">Swipe sideways from More for the quick strip, up for everything; tap for the menu; hold, then
-        let go, for nook options. Rest on Seek or Speed, then slide up. A mouse drag works the same.</p>
-      <p class="log" id="out">-</p>
     </div>
     <div class="player">
       <div class="row"><b>The Long Road, chapter 4</b><small id="time"></small></div>
       <div class="seek" role="slider" tabindex="0" aria-label="Position"><i></i><b></b></div>
-      <div class="log" id="hits">Seek bar: no touches yet</div>
     </div>
     <nav class="tabs" aria-label="Sections">
       <a href="#home">Home</a><a href="#library" aria-current="page">Library</a><a href="#search">Search</a>
@@ -59,7 +55,7 @@ export default driver => {
     const outer = container.ownerDocument ?? document;
     const phone = outer.createElement('iframe');
     phone.title = 'A tomo-like app on a phone';
-    phone.style.cssText = 'display:block;inline-size:390px;max-inline-size:100%;block-size:min(700px,calc(100vh - 40px));margin:8px auto;border:10px solid #1c1c1e;border-radius:36px;background:#fff';
+    phone.style.cssText = 'display:block;box-sizing:border-box;inline-size:min(360px,100%);block-size:424px;margin:0 auto;border:8px solid #1c1c1e;border-radius:28px;background:#fff';
     container.append(phone);
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
@@ -85,7 +81,7 @@ export default driver => {
     // The app's own seek bar: reacts only to gestures that begin on it (ui.gesture).
     const at = e => { const r = seekBar.getBoundingClientRect(); setPos(((e.clientX - r.left) / r.width) * LEN); };
     const offs = [ui.gesture.drag(seekBar, {axis: 'x', threshold: 4,
-      onMove: e => at(e), onTap: e => at(e), onEnd: () => { hits++; $('#hits').textContent = `Seek bar: ${hits} drag(s) or tap(s), all started on it`; }})];
+      onMove: e => at(e), onTap: e => at(e), onEnd: () => { seekBar.dataset.touches = String(++hits); say(`Seek bar: ${clock(pos)}`); }})];
     seekBar.setAttribute('aria-valuemin', '0');
     seekBar.setAttribute('aria-valuemax', String(LEN));
     seekBar.addEventListener('keydown', e => {

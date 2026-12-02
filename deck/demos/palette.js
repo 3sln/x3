@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 import {createPalette} from '@3sln/ui/palette';
 
 // The command palette over a handful of commands: a plain one, a toggle that stays open, a choice and a range that
@@ -6,7 +6,7 @@ import {createPalette} from '@3sln/ui/palette';
 // "Show unavailable" lists dimmed. Mod+K or Mod+Shift+P opens it, from anywhere on the page.
 export default driver => {
   driver.panel('Command palette', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     const {commands, context} = ui;
     container.innerHTML = `
       <div style="display:grid;gap:12px;font:13px system-ui;max-inline-size:36rem">
@@ -15,7 +15,7 @@ export default driver => {
           <label><input type="checkbox" id="sel"> A row is selected (a context flag)</label>
           <label><input type="checkbox" id="all"> Show unavailable</label></div>
         <p style="margin:0">Press <kbd id="hint"></kbd> anywhere. Type to filter, <b>&gt;</b> is optional. Toggle “Dark mode” and watch it stay open; pick “Theme” or “Volume” to choose in the same field; tick the box to make “Delete row” appear with its context chip.</p>
-        <output id="out" style="font:12px ui-monospace,monospace">nothing run</output>
+        <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output>
       </div>`;
     const q = s => container.querySelector(s);
     const say = t => { q('#out').textContent = t; };

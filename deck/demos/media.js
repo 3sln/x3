@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 import {fromMediaElement, mediaCommands, mediaSession} from '@3sln/ui/media';
 
 // A real <audio> element (a generated 90 s quiet tone, no files) adapted to a Transport, then given
@@ -15,7 +15,7 @@ const wav = seconds => {
 
 export default driver => {
   driver.panel('Player', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     container.innerHTML = `
       <style>
         .md{font:13px system-ui;display:grid;gap:10px;max-width:30rem}
@@ -27,11 +27,11 @@ export default driver => {
       </style>
       <div class="md">
         <div class="row">
-          <button data-command="player.back"></button>
-          <button data-command="player.toggle"></button>
-          <button data-command="player.forward"></button>
-          <button data-command="player.prev"></button>
-          <button data-command="player.next"></button>
+          <button class="x3-quiet" data-command="player.back"></button>
+          <button class="x3-quiet" data-command="player.toggle"></button>
+          <button class="x3-quiet" data-command="player.forward"></button>
+          <button class="x3-quiet" data-command="player.prev"></button>
+          <button class="x3-quiet" data-command="player.next"></button>
           <output id="time"></output>
         </div>
         <x3ui-media-scrubber></x3ui-media-scrubber>
@@ -51,7 +51,7 @@ export default driver => {
     q('#session').textContent = navigator.mediaSession ? 'owned by this demo' : 'not supported here';
     offs.push(ui.commands.bindAll(container));
     for (const o of ui.commands.get('player.rate').options) {
-      const b = Object.assign(document.createElement('button'), {value: o.value, textContent: o.label});
+      const b = Object.assign(document.createElement('button'), {className: 'x3-quiet', value: o.value, textContent: o.label});
       q('#rates').append(b);
       offs.push(ui.commands.bind(b, 'player.rate'));
     }

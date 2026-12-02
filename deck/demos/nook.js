@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 import {scope} from '@3sln/ui/nook';
 
 // A small tomo-like app inside <x3ui-nook-frame>: a tab bar whose last cell is a <x3ui-nook-dock>
@@ -9,7 +9,7 @@ import {scope} from '@3sln/ui/nook';
 // "The guide" opens nook's hands-on guide; "First-run hint again" forgets that the hint was shown.
 export default driver => {
   driver.panel('Nook frame', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     container.innerHTML = `
       <style>
         .app{display:grid;gap:12px;font:13px system-ui;max-inline-size:36rem}
@@ -37,7 +37,7 @@ export default driver => {
             <a href="#home" data-tab="home" aria-current="page">Home</a><a href="#library" data-tab="library">Library</a>
             <x3ui-nook-dock label="More"><a href="#more">More</a></x3ui-nook-dock>
           </nav>
-          <output id="out" style="font:12px ui-monospace,monospace">-</output>
+          <output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output>
         </div>
         <dialog id="d" aria-label="A dialog"><form method="dialog" style="display:grid;gap:12px">
           <p>The nook is suspended while this dialog is open.</p><button class="x3-primary">Close</button></form></dialog>

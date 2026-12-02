@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 import {scope} from '@3sln/ui/nook';
 
 // A donki-like flashcard page with the nook on, driven from the keyboard. Decks are `go` items with
@@ -7,7 +7,7 @@ import {scope} from '@3sln/ui/nook';
 // The note field lives in a shadow root: typing "s" or "?" there types, it never starts a session.
 export default driver => {
   driver.panel('Nook on desktop', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     container.innerHTML = `
       <style>
         .dk{display:grid;gap:12px;font:13px system-ui;max-inline-size:40rem;min-block-size:18rem}
@@ -24,7 +24,7 @@ export default driver => {
             Tab to the nook button: digits pick, <kbd>↑</kbd> opens the menu.</p>
           <div class="row" id="decks" role="group" aria-label="Decks"></div>
           <div class="card" id="card" aria-live="polite"></div>
-          <div class="row"><span id="note-host"></span><output id="out" style="font:12px ui-monospace,monospace">-</output></div>
+          <div class="row"><span id="note-host"></span><output id="out" style="font-size:13px;color:var(--x3-fg-muted);min-block-size:1.4em" role="status"></output></div>
         </div>
       </x3ui-nook-frame>`;
     const $ = s => container.querySelector(s);
@@ -57,6 +57,7 @@ export default driver => {
 
     // the note field: a shadow-DOM textarea (donki renders everything in shadow roots)
     const note = $('#note-host').attachShadow({mode: 'open'});
+    adopt(note);
     note.innerHTML = '<textarea rows="1" placeholder="A note: typing here never fires single-key shortcuts" style="inline-size:22rem;font:inherit"></textarea>';
 
     const grade = g => () => { done.push([deck.id, i, g]); say(`graded ${g}`); revealed = false; i++; paint(); };

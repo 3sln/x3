@@ -1,11 +1,11 @@
-import {install} from '@3sln/ui';
+import {adopt} from './adopt.js';
 
 // One registry, several views: a toolbar bound with bindAll(), a <x3ui-command> element
 // (x3ui-invoke), a JS command with keys, and a stack of duplicate registrations you can
 // push and pop. Keys come from the registry, so remapping one moves it everywhere.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = install(document);
+    const ui = adopt(container);
     const {commands, context, keys} = ui;
     container.innerHTML = `
       <style>
@@ -21,17 +21,17 @@ export default driver => {
         <x3ui-command name="demo.bold" kind="toggle" label="Bold" keys="Alt+Shift+B" group="Format"></x3ui-command>
         <x3ui-command name="demo.undo" label="Undo" keys="Alt+Shift+Z" when="demo.history" group="Edit"></x3ui-command>
         <div class="row" id="bar">
-          <button data-command="demo.bold"><b>B</b></button>
-          <button data-command="demo.undo">Undo</button>
-          <button data-command="demo.hello">Hello</button>
+          <button class="x3-secondary" data-command="demo.bold"><b>B</b></button>
+          <button class="x3-secondary" data-command="demo.undo">Undo</button>
+          <button class="x3-secondary" data-command="demo.hello">Hello</button>
           <label><input type="checkbox" id="hist"> There is history (a context flag)</label>
         </div>
         <div class="row">
-          <button id="push">Push a duplicate of "Hello"</button>
-          <button id="pop">Pop it</button>
-          <span>Stack depth: <output id="depth">1</output>; live label: <output id="live">-</output></span>
+          <button class="x3-secondary" id="push">Push a duplicate of "Hello"</button>
+          <button class="x3-secondary" id="pop">Pop it</button>
+          <span>Stack depth: <output id="depth">1</output>; live label: <output id="live">none</output></span>
         </div>
-        <div>Shortcuts: <output id="hints"></output>. Remap Bold: <button id="remap">Alt+Shift+M</button></div>
+        <div>Shortcuts: <output id="hints"></output>. Remap Bold: <button class="x3-secondary" id="remap">Alt+Shift+M</button></div>
         <ol id="log"></ol>
       </div>`;
     const q = s => container.querySelector(s);
@@ -50,7 +50,7 @@ export default driver => {
     q('#remap').addEventListener('click', () => { keys.remap('demo.bold', ['Alt+Shift+M']); paint(); }, {signal});
     const paint = () => {
       q('#depth').textContent = commands.depth('demo.hello');
-      q('#live').textContent = commands.get('demo.hello')?.label ?? '-';
+      q('#live').textContent = commands.get('demo.hello')?.label ?? 'none';
       q('#hints').textContent = ['demo.bold', 'demo.undo', 'demo.hello'].map(n => `${commands.get(n)?.label} ${commands.get(n)?.display.join('/')}`).join(', ');
     };
     commands.addEventListener('change', paint, {signal});

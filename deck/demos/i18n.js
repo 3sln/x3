@@ -1,3 +1,4 @@
+import {adopt} from './adopt.js';
 import {i18n} from '@3sln/ui';
 
 // One label, resolved per element through the chain. Change the lang to see the
@@ -7,11 +8,13 @@ export default driver => {
   const override$ = driver.property('App override for Close', {type: 'text', defaultValue: ''});
 
   driver.panel('Demo', (container, signal) => {
+    adopt(container);
     const host = document.createElement('div');
     container.append(host);
     const root = host.attachShadow({mode: 'open'});
+    adopt(root);
     root.innerHTML = `<style>.row{display:flex;gap:8px;padding:12px;font:14px system-ui;align-items:center}</style>
-      <div class="row"><button id="close"></button><button id="cancel"></button><span id="count"></span><span id="time"></span><code id="loc"></code></div>`;
+      <div class="row"><button class="x3-secondary" id="close"></button><button class="x3-secondary" id="cancel"></button><span id="count"></span><span id="time"></span><code id="loc"></code></div>`;
     const $ = id => root.getElementById(id);
     const fill = () => {
       $('close').textContent = i18n.text($('close'), tr => tr('Close'), 'x3ui');

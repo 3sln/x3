@@ -1,3 +1,4 @@
+import {adopt} from './adopt.js';
 import {createKeys, createContext} from '@3sln/ui';
 
 // A recorder (press any chord: see what it identifies as and how it displays), a few bindings
@@ -5,6 +6,7 @@ import {createKeys, createContext} from '@3sln/ui';
 // registry so you can see Mac glyphs against PC words.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
+    adopt(container);
     container.innerHTML = `
       <style>
         .k{font:13px system-ui;display:grid;gap:10px}
@@ -22,11 +24,11 @@ export default driver => {
           <label>Sequence timeout <select id="to"><option value="1500">1.5 s</option><option value="Infinity">wait (Esc, click or blur ends it)</option></select></label>
         </div>
         <input id="rec" placeholder="Click here, press any chord" readonly>
-        <div>Identified as <output id="ident">-</output> shown as <output id="shown">-</output></div>
+        <div>Identified as <output id="ident">nothing yet</output> shown as <output id="shown">nothing yet</output></div>
         <div class="row"><label><input type="checkbox" id="edit"> Edit mode (a manual flag)</label></div>
         <div>Try <kbd id="k-help"></kbd> <kbd id="k-h"></kbd> <kbd id="k-d"></kbd> (a sequence) and <kbd id="k-e"></kbd> (only in edit mode).
           Focus the box above and the sequences never complete there.</div>
-        <div>Pending: <output id="pend">-</output></div>
+        <div>Pending: <output id="pend">none</output></div>
         <ol id="log"></ol>
       </div>`;
     const q = s => container.querySelector(s);
@@ -47,7 +49,7 @@ export default driver => {
       for (const [id, k] of [['k-help', '?'], ['k-h', 'g h'], ['k-d', 'g d'], ['k-e', 'e']]) q(`#${id}`).textContent = keys.format(k);
       keys.addEventListener('pending', e => {
         const d = e.detail;
-        q('#pend').textContent = !d ? '-' : d.deadEnd ? `dead end after ${d.prefix}` : `${d.prefix}: ${d.candidates.map(c => `${c.next} ${c.label}`).join(', ')}`;
+        q('#pend').textContent = !d ? 'none' : d.deadEnd ? `dead end after ${d.prefix}` : `${d.prefix}: ${d.candidates.map(c => `${c.next} ${c.label}`).join(', ')}`;
       });
       cleanups.push(() => keys.dispose());
     }
