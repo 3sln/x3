@@ -1,0 +1,396 @@
+// ui.commands: the one registry of what an app can do. A command is WHAT (name, label, kind,
+// state, run); keys are HOW (ui.keys bindings, remappable); `when` is WHEN (ui.context tags);
+// surfaces (buttons, palette, strip) are WHERE. Every surface calls `invoke`.
+//
+// Registrations STACK per name: the newest is live, and disposing it (or any other) leaves
+// the rest intact, so a route mount, a lazy panel or an HMR reload cannot orphan a survivor.
+// Two events: `change` (state may have changed: repaint in place) and `registry` (names were
+// added, removed or replaced: lists re-query). Nothing observes the DOM.
+//
+// DOM-free apart from `bind()` (duck-typed elements) and `defineCommand()` (the element), so
+// the registry runs under Node with a stub `keys`.
+import {context as defaultContext} from './context.js';
+import {keys as defaultKeys} from './keys.js';
+import {i18n as defaultI18n} from './i18n.js';
+import {aria} from './keys-identity.js';
+
+const KINDS = new Set(['do', 'toggle', 'choice', 'range']);
+const val = (v, env) => (typeof v === 'function' ? v(env) : v);
+const list = v => (v == null || v === false ? [] : [].concat(v));
+const isNative = el => el.matches?.('button,a[href],input,select,summary,textarea');
+
+/**
+ * Options (all optional): `context` and `keys` default to the shared instances, `layers` is a
+ * ui.layers instance (or set it later with `configure({layers})`), `i18n` supplies the
+ * translator handed to label functions and the refresh that repaints them.
+ */
+export function createCommands({context = defaultContext, keys = defaultKeys, layers = null, i18n = defaultI18n} = {}) {
+  const t = new EventTarget();
+  const stacks = new Map(); // name -> rec[] (last = live)
+  let order = 0, pendState = false, pendReg = false, ver = 0, docs = null, docsVer = -1, host = layers;
+  const cleanups = [];
+  const bound = new WeakMap(); // control -> unbind
+
+  const changed = () => {
+    if (pendState) return;
+    pendState = true;
+    queueMicrotask(() => { pendState = false; ver++; t.dispatchEvent(new CustomEvent('change')); });
+  };
+  const regChanged = () => {
+    if (!pendReg) {
+      pendReg = true;
+      queueMicrotask(() => { pendReg = false; t.dispatchEvent(new CustomEvent('registry')); });
+    }
+    changed();
+  };
+  cleanups.push(context.subscribe?.(changed));
+  const onKeys = () => changed();
+  keys.addEventListener?.('change', onKeys);
+  cleanups.push(() => keys.removeEventListener?.('change', onKeys));
+  const i18nRoot = {}; // a watch key with no parent: `refresh()` without a root reaches it
+  cleanups.push(i18n?.watch?.(i18nRoot, changed));
+  const hookLayers = l => { if (l?.addEventListener) { l.addEventListener('change', changed); return () => l.removeEventListener('change', changed); } };
+  let unlayers = hookLayers(layers);
+
+  /** What label/icon/... functions receive: the context, plus `t`, a translator for the document. */
+  const env = () => ({context, t: i18n?.for?.(globalThis.document?.documentElement, 'x3ui.commands') ?? null});
+  const live = name => stacks.get(name)?.at(-1);
+
+  /** Availability = layer rule + disabled + context `when`. `forKeys` skips `when` (ui.keys ranks it). */
+  function availability(rec, {forKeys = false} = {}) {
+    const d = rec.def, e = env();
+    let top = host?.topModal ?? null;
+    // A command surface (palette, search, menu) exists to run commands: under it they stay available
+    // to pick, and only their keys pause (except allowInEditable ones, e.g. palette.open).
+    if (top && host.isSurface?.(top.el)) {
+      if (forKeys && !d.allowInEditable) return {ok: false, why: 'a command surface is open'};
+      top = [...host.all].reverse().find(l => l.modal && !host.isSurface(l.el)) ?? null;
+    }
+    if (top && !d.inLayer) {
+      const L = rec.layer;
+      const mine = L && (L === top.el || L === top.container || top.el.contains?.(L) || L.contains?.(top.el));
+      if (!mine) return {ok: false, why: 'not while a dialog is open', suspended: true};
+    }
+    const off = val(d.disabled, e);
+    if (off) return {ok: false, why: val(d.unavailable, e) || (typeof off === 'string' ? off : 'unavailable'), disabled: true};
+    if (!forKeys && d.when && !context.matches(d.when, context)) {
+      const missing = typeof d.when === 'function' ? [] : context.terms(d.when).filter(x => !context.matches([x]));
+      return {ok: false, why: val(d.unavailable, e) || (missing.length ? `needs: ${missing.map(context.label).join(', ')}` : 'not available here'), context: true};
+    }
+    return {ok: true};
+  }
+
+  const displayOf = ks => ks.map(k => { try { return keys.format(k, {t: w => String(i18n?.for?.(null, 'x3ui.keymap')?.(w) ?? w)}); } catch { return k; } });
+
+  /** The resolved, localised state of the live registration, or null. */
+  function stateOf(name) {
+    const rec = live(name);
+    if (!rec) return null;
+    const d = rec.def, a = availability(rec), e = env();
+    const value = d.value !== undefined ? val(d.value, e) : undefined;
+    const ks = keys.keysOf?.(name) ?? [];
+    return {
+      name, kind: d.kind, group: val(d.group, e) ?? 'General', priority: d.priority ?? 0, order: rec.order,
+      label: val(d.label, e), description: val(d.description, e), icon: val(d.icon, e),
+      enabled: a.ok, unavailable: a.ok ? null : a.why, suspended: !!a.suspended, contextual: !!a.context,
+      value, checked: d.kind === 'toggle' ? !!value : undefined,
+      options: d.kind === 'choice' ? val(d.options, e) ?? [] : undefined,
+      min: val(d.min, e), max: val(d.max, e), step: d.step, bigStep: d.bigStep, format: d.format,
+      href: val(d.href, e), current: d.current ? !!d.current(context) : false,
+      quick: d.quick ?? false, listed: d.listed !== false,
+      keys: ks, display: displayOf(ks),
+      when: d.when, whenLabels: typeof d.when === 'function' ? ['(custom condition)'] : context.terms(d.when).map(context.label),
+      aliases: list(d.aliases), element: rec.element ?? null, depth: stacks.get(name).length,
+    };
+  }
+
+  /** (Re)bind default keys for whichever registration is live; remaps in ui.keys survive because the id is the name. */
+  function activate(name) {
+    for (const r of stacks.get(name) ?? []) { r.keyOff?.(); r.keyOff = null; }
+    const rec = live(name);
+    if (!rec) return;
+    const d = rec.def;
+    rec.keyOff = keys.bind({
+      id: name, keys: list(d.keys), when: d.when, priority: d.priority ?? 0, repeat: !!d.repeat,
+      allowInEditable: !!d.allowInEditable, overrideControls: !!d.overrideControls, inLayer: true,
+      label: String(val(d.label, env()) ?? name), group: String(val(d.group, env()) ?? 'General'),
+      enabled: () => availability(rec, {forKeys: true}).ok,
+      run: event => { invoke(name, undefined, {source: 'key', event}); },
+    });
+  }
+
+  const normalize = def => {
+    if (!def?.name) throw new TypeError('commands.register: name required');
+    const d = {kind: 'do', ...def};
+    if (d.kind === 'go') d.kind = 'do';
+    if (!KINDS.has(d.kind)) throw new TypeError(`commands.register(${d.name}): kind must be one of ${[...KINDS]}`);
+    return d;
+  };
+
+  /**
+   * register(def | def[], {layer?, element?, defaultAction?}) -> dispose. `dispose.update(patch)` patches
+   * this registration in place (a `change`, not a re-registration; the name cannot change).
+   * Registering the very same `def` object again adds a reference instead of a second entry:
+   * the entry leaves the stack when its last reference is disposed.
+   */
+  function register(def, opts = {}) {
+    if (Array.isArray(def)) {
+      const offs = def.map(d => register(d, opts));
+      return Object.assign(() => offs.forEach(f => f()), {update: undefined});
+    }
+    const d = normalize(def);
+    const stack = stacks.get(d.name) ?? stacks.set(d.name, []).get(d.name);
+    let rec = stack.find(r => r.src === def);
+    if (rec) rec.refs++;
+    else {
+      rec = {src: def, def: d, layer: opts.layer ?? null, element: opts.element ?? null, defaultAction: opts.defaultAction, refs: 1, order: ++order};
+      stack.push(rec);
+      activate(d.name);
+      regChanged();
+    }
+    let done = false;
+    const dispose = () => {
+      if (done) return;
+      done = true;
+      if (--rec.refs > 0) return;
+      const s = stacks.get(d.name), i = s?.indexOf(rec) ?? -1;
+      if (i < 0) return;
+      rec.keyOff?.(); rec.keyOff = null;
+      s.splice(i, 1);
+      if (!s.length) stacks.delete(d.name);
+      else if (i === s.length) activate(d.name);
+      regChanged();
+    };
+    dispose.update = patch => {
+      if (done) return;
+      const {name, ...rest} = patch;
+      Object.assign(rec.def, rest);
+      if (live(d.name) === rec) activate(d.name);
+      changed();
+    };
+    return dispose;
+  }
+
+  /** The one entry point every surface calls. Resolves `{ok, value, result}` or `{ok: false, why}`. */
+  async function invoke(name, payload, meta = {}) {
+    const rec = live(name);
+    if (!rec) return {ok: false, why: 'unknown command'};
+    const a = availability(rec);
+    if (!a.ok) {
+      t.dispatchEvent(new CustomEvent('refused', {detail: {name, why: a.why, ...meta}}));
+      return {ok: false, why: a.why};
+    }
+    const d = rec.def, e = env();
+    let value = payload;
+    const cur = d.value !== undefined ? val(d.value, e) : undefined;
+    if (d.kind === 'toggle') {
+      if (value === undefined || value === '') value = !cur;
+      else if (typeof value === 'string') value = value === 'true' || value === 'on';
+    }
+    if (d.kind === 'range' && value !== undefined) {
+      value = Number(value);
+      const lo = val(d.min, e), hi = val(d.max, e);
+      if (Number.isFinite(lo)) value = Math.max(lo, value);
+      if (Number.isFinite(hi)) value = Math.min(hi, value);
+    }
+    if (d.kind === 'choice' && value !== undefined) {
+      const opt = (val(d.options, e) || []).find(o => String(o.value) === String(value));
+      if (opt) value = opt.value;
+    }
+    const detail = {name, payload, value, previous: cur, source: meta.source ?? 'api', invoker: meta.invoker ?? null, context: context.active().map(c => c.id)};
+    let result;
+    if (rec.element) {
+      // Element style: the event IS the handler; the default action updates the element's state.
+      const ev = new CustomEvent('x3ui-invoke', {bubbles: true, composed: true, cancelable: true, detail});
+      rec.element.dispatchEvent(ev);
+      if (!ev.defaultPrevented) rec.defaultAction?.(detail);
+    } else {
+      try { result = await d.run?.(value, {...meta, previous: cur, context}); }
+      catch (error) {
+        console.error(error);
+        t.dispatchEvent(new CustomEvent('error', {detail: {name, error}}));
+        changed();
+        return {ok: false, why: String(error)};
+      }
+      if (!d.run && d.href) globalThis.location?.assign(val(d.href, e));
+    }
+    t.dispatchEvent(new CustomEvent('invoke', {detail: {...detail, result}}));
+    changed();
+    return {ok: true, value, result};
+  }
+
+  function reflect(control, s, authoredLabel) {
+    if (s.enabled) control.removeAttribute('aria-disabled'); else control.setAttribute('aria-disabled', 'true');
+    control.classList.toggle('x3-unavailable', !s.enabled);
+    if (!s.enabled && s.unavailable) control.setAttribute('aria-description', s.unavailable); else control.removeAttribute('aria-description');
+    const choiceBtn = s.kind === 'choice' && control.tagName === 'BUTTON' && control.value !== '';
+    if (s.kind === 'toggle') control.setAttribute('aria-pressed', String(!!s.checked));
+    else if (choiceBtn) control.setAttribute('aria-pressed', String(String(s.value) === String(control.value)));
+    if (control.type === 'range' && s.value !== undefined && control.getRootNode?.().activeElement !== control) control.value = s.value;
+    if (!authoredLabel && s.label && control.tagName !== 'INPUT') control.setAttribute('aria-label', String(s.label));
+    const sc = [];
+    for (const k of s.keys) { try { if (!/\s/.test(k.trim())) sc.push(aria(k, {mac: keys.isMac})); } catch { /* unparseable: no hint */ } }
+    if (sc.length) control.setAttribute('aria-keyshortcuts', sc.join(' ')); else control.removeAttribute('aria-keyshortcuts');
+  }
+
+  /**
+   * bind(control, name) -> unbind. Any button, link, range or role=switch element, in any shadow root:
+   * reflects state (aria-disabled + reason, aria-pressed, aria-keyshortcuts, `.x3-unavailable`) and runs the
+   * command on click. Binding a control again replaces the earlier binding (never a double invoke).
+   */
+  function bind(control, name) {
+    bound.get(control)?.();
+    const authored = control.hasAttribute('aria-label') || control.textContent.trim() !== '';
+    const paint = () => { const s = stateOf(name); if (s) reflect(control, s, authored); };
+    const act = ev => {
+      const s = stateOf(name);
+      if (!s) return;
+      if (!s.enabled) {
+        ev.preventDefault();
+        t.dispatchEvent(new CustomEvent('refused', {detail: {name, why: s.unavailable, source: 'control', invoker: control}}));
+        return;
+      }
+      const range = control.type === 'range';
+      const v = range ? Number(control.value) : control.tagName === 'BUTTON' && control.value !== '' ? control.value : undefined;
+      invoke(name, v, {source: 'control', invoker: control, event: ev});
+    };
+    const type = control.type === 'range' ? 'change' : 'click';
+    // A div with role=switch/button gets no native activation: add Enter and Space.
+    const press = ev => {
+      if (type !== 'click' || isNative(control) || ev.target !== control || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); act(ev); }
+    };
+    control.addEventListener(type, act);
+    control.addEventListener('keydown', press);
+    t.addEventListener('change', paint);
+    t.addEventListener('registry', paint);
+    paint();
+    const off = () => {
+      control.removeEventListener(type, act);
+      control.removeEventListener('keydown', press);
+      t.removeEventListener('change', paint);
+      t.removeEventListener('registry', paint);
+      control.classList.remove('x3-unavailable');
+      bound.delete(control);
+    };
+    bound.set(control, off);
+    return off;
+  }
+
+  /** bindAll(root = document, attr = 'data-command') -> unbind all. A one-shot pass (call it again for new markup). */
+  const bindAll = (root = globalThis.document, attr = 'data-command') =>
+    ((offs) => () => offs.forEach(f => f()))([...root.querySelectorAll(`[${attr}]`)].map(el => bind(el, el.getAttribute(attr))));
+
+  return Object.defineProperties(t, {
+    register: {value: register},
+    invoke: {value: invoke},
+    bind: {value: bind},
+    bindAll: {value: bindAll},
+    /** State changed somewhere you know about (a flag in your own store): repaint every surface. */
+    changed: {value: changed},
+    get: {value: stateOf},
+    has: {value: name => stacks.has(name)},
+    /** How many registrations are stacked under a name. */
+    depth: {value: name => stacks.get(name)?.length ?? 0},
+    list: {value: ({all = false, names = null} = {}) => [...stacks.keys()].filter(n => !names || names(n)).map(stateOf).sort((a, b) => a.order - b.order).filter(s => all || !s.suspended)},
+    configure: {value({layers: l} = {}) {
+      if (l !== undefined) { unlayers?.(); host = l; unlayers = hookLayers(l); changed(); }
+    }},
+    /** The registry as a search source (documents memoised per change). */
+    asSource: {value(opts = {}) {
+      return {
+        id: 'commands', label: 'Commands', icon: 'command', priority: 1000, minQuery: 0, ...opts,
+        documents() {
+          if (docsVer !== ver || !docs) {
+            docsVer = ver;
+            docs = t.list().filter(s => s.listed && s.label).map(s => ({id: s.name, title: s.label, subtitle: s.description, keywords: [s.group, ...s.aliases].join(' '), icon: s.icon, command: s}));
+          }
+          return docs;
+        },
+        suggest: () => t.list().filter(s => s.listed && s.label && s.enabled).sort((a, b) => b.priority - a.priority).slice(0, 6)
+          .map(s => ({id: s.name, title: s.label, subtitle: s.description, icon: s.icon, command: s})),
+      };
+    }},
+    dispose: {value() {
+      for (const rec of [...stacks.values()].flat()) rec.keyOff?.();
+      stacks.clear(); unlayers?.(); cleanups.splice(0).forEach(f => f?.());
+    }},
+  });
+}
+
+/** The one registry per window. */
+export const commands = createCommands();
+
+const SHEET = ':host{display:none !important}';
+const attrList = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
+
+/**
+ * Define `<x3ui-command>` on a window against a registry. install() calls it once:
+ *   defineCommand({commands: ui.commands, window})
+ * Returns the element class (the existing one when the tag is already defined).
+ *
+ * The element registers by being in the DOM (its own connected/disconnected callbacks, no observers)
+ * and fires a composed, cancelable `x3ui-invoke` when triggered. A toggle flips `checked` and a choice
+ * sets `value` after the event unless a listener calls preventDefault() (controlled mode).
+ * Attributes: name|id, label, description, icon, kind (do|toggle|choice), keys, when, group, quick,
+ * checked|value, unlisted, aliases, and `disabled` (its text is the reason). `<option>` children are a
+ * choice's options, read when needed (call `refresh()` after changing them).
+ */
+export function defineCommand({commands: registry = commands, window: win = globalThis, tag = 'x3ui-command'} = {}) {
+  const existing = win.customElements.get(tag);
+  if (existing) return existing;
+  class X3UICommand extends win.HTMLElement {
+    static observedAttributes = ['name', 'label', 'description', 'icon', 'group', 'kind', 'keys', 'when', 'quick', 'checked', 'value', 'unlisted', 'aliases', 'disabled'];
+    #off = null;
+    get name() { return this.getAttribute('name') || this.id; }
+    /** Manual trigger with a payload: the same path as every other surface. */
+    invoke(payload, meta = {}) { return registry.invoke(this.name, payload, {source: 'api', ...meta}); }
+    /** Re-read attributes and options (state attributes never need this). */
+    refresh() { this.#sync(); }
+    connectedCallback() {
+      if (!this.shadowRoot) {
+        const root = this.attachShadow({mode: 'open'}); // renders nothing; the app's `hidden` keeps its own meaning
+        try { const s = new win.CSSStyleSheet(); s.replaceSync(SHEET); root.adoptedStyleSheets = [s]; }
+        catch { root.innerHTML = `<style>${SHEET}</style>`; }
+      }
+      this.#register();
+    }
+    disconnectedCallback() { this.#off?.(); this.#off = null; }
+    attributeChangedCallback(attr, was, now) {
+      if (was === now || !this.isConnected) return;
+      if (!this.#off && attr !== 'name') return;
+      if (attr === 'name') this.#register();
+      else if (attr === 'checked' || attr === 'value') registry.changed(); // state, not registration
+      else this.#sync();
+    }
+    #def() {
+      const g = a => this.getAttribute(a) || undefined;
+      const kind = g('kind') || 'do', quick = this.getAttribute('quick');
+      return {
+        kind, label: g('label') ?? this.name, description: g('description'), icon: g('icon'), group: g('group'),
+        keys: attrList(this.getAttribute('keys')).map(k => k.replace(/\bComma\b/g, ',')),
+        when: g('when'), quick: quick == null ? false : quick === '' ? true : Number(quick),
+        listed: !this.hasAttribute('unlisted'), aliases: attrList(this.getAttribute('aliases')),
+        disabled: this.hasAttribute('disabled') ? (this.getAttribute('disabled') || true) : false,
+        options: kind === 'choice' ? () => [...this.querySelectorAll(':scope > option')].map(o => ({value: o.value, label: o.label || o.textContent.trim(), icon: o.dataset.icon})) : undefined,
+        value: kind === 'toggle' ? () => this.hasAttribute('checked') : kind === 'choice' ? () => this.getAttribute('value') : undefined,
+      };
+    }
+    #sync() { this.#off?.update(this.#def()); }
+    #register() {
+      this.#off?.();
+      const name = this.name;
+      if (!name) { this.#off = null; return; }
+      this.#off = registry.register({...this.#def(), name}, {
+        element: this,
+        defaultAction: ({value}) => {
+          const kind = this.getAttribute('kind') || 'do';
+          if (kind === 'toggle') this.toggleAttribute('checked', !!value);
+          else if (kind === 'choice' && value !== undefined) this.setAttribute('value', String(value));
+        },
+      });
+    }
+  }
+  win.customElements.define(tag, X3UICommand);
+  return X3UICommand;
+}
