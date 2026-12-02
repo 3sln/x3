@@ -214,7 +214,7 @@ concept-phase test repros over as real tests.
   *Files*: `packages/ui/src/core/motion*`, `deck/motion.md`, demo.
   *Done when*: tests show both outputs agree and reduced motion swaps both.
 
-- [ ] **P1.7 — Place and layers.**
+- [x] **P1.7 — Place and layers.**
   *Brief*: `ui.place` (flip, shift, close when the anchor leaves its clip,
   resize tracking, RTL, pinch-zoom and keyboard aware); `ui.layers` computed
   (`modal`, `passive`, `blocking`, `{surface}`, notices plain `showModal()`);
@@ -222,6 +222,42 @@ concept-phase test repros over as real tests.
   *Files*: `packages/ui/src/core/{place,layers}*`, new card, demo.
   *Done when*: tests for flip/shift/clip/RTL and layer depth > 0 with nested
   modals (DS review bug) in Chromium and Firefox.
+  *Built* (branch `worktree-agent-a871dcaf3115bde7b`, commit: see branch):
+  `core/place.js` (`place(el, anchor, opts)`, `place.track`, pure `solve`,
+  `parsePlacement`, `visibleRect`, `anchorVisible`), `core/layers.js`
+  (`createLayers(document)`), `core/viewport.js` (`trackViewport(document)`,
+  `setOverlayInset(document, px)`), exported from `core/index.js`; card
+  `deck/place-layers.md`, demo `deck/demos/place-basic.js`. Tests: node
+  `place-solve` (14, incl. a 2000-case in-viewport property), DOM `place` (22),
+  `layers` (20), `viewport` (7), green in Chromium and Firefox. Core is 3.0 KB
+  of 30 KB. Review bugs now regression tests: B1 (live depth/top/all, plain
+  `showModal()` emits `change`, nested modals), B6 (no inline max-size; caps via
+  `--x3-place-max-*`), B7 (anchor scrolled out closes, incl. inside a shadow
+  root), B8 (pending frame after dispose, null/detached anchor), B9 (zoom does not
+  move `--x3-keyboard-inset`), RTL, visual-viewport offset, keyboard flip,
+  resize tracking (anchor and content), components bug 18 (plain dialog).
+  **Install wiring** (P1.4): per document `ui.layers = createLayers(document)`;
+  `trackViewport(document)` once (keep the disposer); `ui.place = place`
+  (document-agnostic, reads `el.ownerDocument`); `ui.overlayInset = px =>
+  setOverlayInset(document, px)`. The `@property` registration of
+  `--x3-keyboard-inset`/`--x3-overlay-inset-bottom` and `--x3-reserve-bottom`
+  belong to P1.3/P1.4. Components that render in a shadow root call
+  `layers.observe(root)`; P1.8 popover should use `place.track` (its
+  `onClose` replaces the proto's inline anchor-visible check).
+  **Decision (D-pending):** non-modal `dialog.show()` is not a layer; only
+  `:modal` dialogs and open popovers are. **Why:** it is not in the top layer, so
+  it blocks nothing and cannot cover nook. **Alternatives:** count it as blocking
+  (proto), which paused app keys for inline dialogs.
+  **Decision (D-pending):** `ui.layers` detects native dialogs with a
+  MutationObserver on `open` (plus `toggle`/`close`), dropping the proto's
+  focusin signature hack. **Why:** `showModal()` sets the attribute
+  synchronously, so it works with no focusable content and in both engines.
+  **Alternatives:** dialog `toggle` only (not in older engines).
+  **Known limits:** open order of overlays opened in the same synchronous run
+  reads as DOM order until the next microtask (dialogs) or `toggle` (popovers);
+  real pinch-zoom (CDP) is not tested, only a faked `visualViewport`; WebKit not
+  run; CSS anchor positioning progressive enhancement (DS review 8) is left to
+  P1.8.
 
 - [ ] **P1.8 — Popover, menu, dialog, tooltip, `ui.confirm`.**
   *Brief*: `x3ui-popover` (`:state(sheet|top)`, `presentation`), `x3ui-menu`

@@ -43,6 +43,7 @@ Every card is plain Markdown and reads fine on GitHub; run the deck (`bun run de
 | [Conventions](./?c=%2Fconventions.md) | Prefixes, classes vs attributes, events, gestures |
 | [Icons](./?c=%2Ficons.md) | `<x3ui-icon>`, sets, shards, pins |
 | [Motion](./?c=%2Fmotion.md) | `ui.motion` and `@keyframes x3-*` |
+| [Place and layers](./?c=%2Fplace-layers.md) | `ui.place`, the computed `ui.layers` stack, viewport insets |
 | [Accessibility and contrast](./?c=%2Faccessibility.md) | Contrast floors, focus, keyboard |
 | [Contributing](./?c=%2Fcontributing.md) | Adding a component |
 | [Open decisions](./?c=%2Fopen-decisions.md) | What is still undecided |
