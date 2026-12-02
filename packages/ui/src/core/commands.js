@@ -9,12 +9,13 @@
 //
 // DOM-free apart from `bind()` (duck-typed elements) and `defineCommand()` (the element), so
 // the registry runs under Node with a stub `keys`.
+import {DEV} from '#dev';
 import {context as defaultContext} from './context.js';
 import {keys as defaultKeys} from './keys.js';
 import {i18n as defaultI18n} from './i18n.js';
 import {aria} from './keys-identity.js';
 
-const KINDS = new Set(['do', 'toggle', 'choice', 'range']);
+const KINDS = DEV ? new Set(['do', 'toggle', 'choice', 'range']) : null;
 const val = (v, env) => (typeof v === 'function' ? v(env) : v);
 const list = v => (v == null || v === false ? [] : [].concat(v));
 const isNative = el => el.matches?.('button,a[href],input,select,summary,textarea');
@@ -120,10 +121,10 @@ export function createCommands({context = defaultContext, keys = defaultKeys, la
   }
 
   const normalize = def => {
-    if (!def?.name) throw new TypeError('commands.register: name required');
+    if (DEV && !def?.name) throw new TypeError('commands.register: name required');
     const d = {kind: 'do', ...def};
     if (d.kind === 'go') d.kind = 'do';
-    if (!KINDS.has(d.kind)) throw new TypeError(`commands.register(${d.name}): kind must be one of ${[...KINDS]}`);
+    if (DEV && !KINDS.has(d.kind)) throw new TypeError(`commands.register(${d.name}): kind must be one of ${[...KINDS]}`);
     return d;
   };
 

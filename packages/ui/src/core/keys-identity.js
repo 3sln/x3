@@ -11,6 +11,7 @@
 //  4. a non-ASCII or dead `e.key` (Mac ⌥ characters like ≤ and å, Cyrillic): the layout's
 //     base character for that position, else the US character for the code.
 // Symbols ignore Shift (`?` is `?` on every layout); letters, digits and named keys keep it.
+import {RESERVED} from '#dev';
 
 export const MODS = ['Ctrl', 'Alt', 'Shift', 'Meta']; // canonical order; Apple's display order is ⌃⌥⇧⌘
 const ALIAS = {Control: 'Ctrl', Option: 'Alt', Opt: 'Alt', Cmd: 'Meta', Command: 'Meta', Win: 'Meta', Super: 'Meta',
@@ -128,17 +129,10 @@ export function aria(combo, env = {}) {
 export const formatAria = (value, env = {}, opts) =>
   String(value).trim().split(/\s+/).map(c => format(c.replace(/\bControl\b/g, 'Ctrl'), env, opts)).join(' / ');
 
-const SHARED = {
-  'Mod+W': 'closes the tab', 'Mod+T': 'opens a new tab', 'Mod+N': 'opens a new window',
-  'Mod+Q': 'quits the browser (Mac, Linux)', 'Mod+L': 'focuses the address bar', 'Mod+R': 'reloads the page',
-  'Mod+Shift+T': 'reopens the closed tab', 'Mod+Shift+N': 'opens a private window',
-  'Mod+Shift+W': 'closes the window', 'Mod+Shift+Q': 'quits the browser',
-  'Ctrl+Tab': 'switches tabs', 'Ctrl+Shift+Tab': 'switches tabs', F5: 'reloads the page', F11: 'toggles full screen',
-  F12: 'opens developer tools', Tab: 'moves keyboard focus', 'Shift+Tab': 'moves keyboard focus',
-  Escape: 'closes what is open and stops loading',
-};
-const MAC = {'Mod+Tab': 'switches applications', 'Mod+H': 'hides the application', 'Mod+M': 'minimises the window', 'Mod+Space': 'opens system search'};
-const PC = {'Alt+Tab': 'switches applications', 'Alt+F4': 'closes the window'};
+let TABLES = RESERVED; // null in the default build until loadReserved() resolves
+
+/** Load the reserved-chord tables. The default build ships them lazily; the development build has them already. */
+export const loadReserved = () => (TABLES ? Promise.resolve() : import('./keys-reserved.js').then(m => { TABLES = m.RESERVED; }));
 
 /**
  * Chords the browser or OS takes before the page sees them: `{normalizedCombo: reason}` for
@@ -146,6 +140,6 @@ const PC = {'Alt+Tab': 'switches applications', 'Alt+F4': 'closes the window'};
  */
 export function reserved(env = {}, extra = {}) {
   const out = {};
-  for (const [c, why] of Object.entries({...SHARED, ...(env.mac ? MAC : PC), ...extra})) out[normalize(c, env)] = why;
+  for (const [c, why] of Object.entries({...TABLES?.shared, ...TABLES?.[env.mac ? 'mac' : 'pc'], ...extra})) out[normalize(c, env)] = why;
   return out;
 }

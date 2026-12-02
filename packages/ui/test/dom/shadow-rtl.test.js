@@ -1,0 +1,253 @@
+// Every deck demo mounted four ways: light DOM, inside an open shadow root, and both with dir=rtl.
+// A generic pass (mount, no errors, teardown) over all demos, then the overlay demos are driven
+// (popover, menu with submenu, context menu, dialog and sheet, tooltip) and their placement is checked
+// against the direction. Demos import by package name, like the deck does.
+import {expect} from 'chai';
+import {sendKeys} from '@web/test-runner-commands';
+import {install} from '../../src/core/install.js';
+
+import commands from '../../../../deck/demos/commands.js';
+import context from '../../../../deck/demos/context.js';
+import dialog from '../../../../deck/demos/dialog.js';
+import gesture from '../../../../deck/demos/gesture.js';
+import i18nDemo from '../../../../deck/demos/i18n.js';
+import icons from '../../../../deck/demos/icons.js';
+import installDemo from '../../../../deck/demos/install.js';
+import keys from '../../../../deck/demos/keys.js';
+import menu from '../../../../deck/demos/menu.js';
+import motion from '../../../../deck/demos/motion.js';
+import placeBasic from '../../../../deck/demos/place-basic.js';
+import popover from '../../../../deck/demos/popover.js';
+import themePlayground from '../../../../deck/demos/theme-playground.js';
+import tokens from '../../../../deck/demos/tokens.js';
+import tooltip from '../../../../deck/demos/tooltip.js';
+
+const DEMOS = {commands, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, menu, motion, 'place-basic': placeBasic,
+  popover, 'theme-playground': themePlayground, tokens, tooltip};
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
+const ui = install(document);
+// Let enter transitions finish before measuring (getBoundingClientRect includes `translate`).
+const settle = async (...els) => {
+  await frames(2);
+  await Promise.all(els.flatMap(e => e.getAnimations?.({subtree: true}) ?? []).map(a => a.finished.catch(() => {})));
+  await frames(1);
+};
+
+// A driver double: properties are subscribable constants, panels are collected.
+function driverFor() {
+  const panels = [];
+  return {
+    panels,
+    property: (name, o = {}) => ({subscribe: fn => { fn(o.defaultValue); return {unsubscribe() {}}; }}),
+    panel: (name, fn) => panels.push({name, fn}),
+  };
+}
+
+const errors = [];
+const onError = e => errors.push(e.error?.message ?? e.message ?? String(e));
+const onRejection = e => errors.push(`unhandled rejection: ${e.reason?.message ?? e.reason}`);
+const realConsoleError = console.error;
+before(() => { addEventListener('error', onError); addEventListener('unhandledrejection', onRejection); });
+after(() => { removeEventListener('error', onError); removeEventListener('unhandledrejection', onRejection); console.error = realConsoleError; });
+
+const MODES = [
+  {name: 'light dom', shadow: false, rtl: false},
+  {name: 'shadow root', shadow: true, rtl: false},
+  {name: 'light dom, rtl', shadow: false, rtl: true},
+  {name: 'shadow root, rtl', shadow: true, rtl: true},
+];
+
+/** Mount a demo's panels; returns {container, root, host, stop}. */
+async function mount(demo, mode) {
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;inset:0;overflow:auto;background:Canvas;color:CanvasText';
+  if (mode.rtl) { host.dir = 'rtl'; document.documentElement.dir = 'rtl'; }
+  document.body.append(host);
+  let root = host;
+  if (mode.shadow) {
+    root = host.attachShadow({mode: 'open'});
+    root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.css.anim];
+  }
+  const d = driverFor();
+  demo(d);
+  const ac = new AbortController();
+  const containers = d.panels.map(p => {
+    const c = document.createElement('div');
+    root.append(c);
+    p.fn(c, ac.signal);
+    return c;
+  });
+  await frames(4);
+  return {
+    host, root, container: containers[0], containers,
+    $: sel => containers[0].querySelector(sel),
+    stop() { ac.abort(); host.remove(); },
+  };
+}
+
+const inViewport = (r, slack = 1) => r.left >= -slack && r.top >= -slack && r.right <= innerWidth + slack && r.bottom <= innerHeight + slack;
+
+for (const mode of MODES) {
+  describe(`deck demos: ${mode.name}`, () => {
+    let m;
+    beforeEach(() => { errors.length = 0; });
+    afterEach(async () => {
+      for (const d of document.querySelectorAll('dialog[open]')) d.close();
+      for (const p of document.querySelectorAll(':popover-open')) { try { p.hidePopover(); } catch { /* gone */ } }
+      m?.stop(); m = null;
+      document.documentElement.removeAttribute('dir');
+      await frames(2);
+    });
+
+    for (const [name, demo] of Object.entries(DEMOS)) {
+      it(`${name}: mounts, renders and tears down without errors`, async () => {
+        m = await mount(demo, mode);
+        expect(m.containers.length, 'registers a panel').to.be.greaterThan(0);
+        expect(m.container.children.length, 'renders something').to.be.greaterThan(0);
+        expect(getComputedStyle(m.host).direction).to.equal(mode.rtl ? 'rtl' : 'ltr');
+        m.stop();
+        m = null;
+        await frames(2);
+        expect(errors, 'no uncaught errors').to.deep.equal([]);
+      });
+    }
+
+    it('popover: opens anchored, direction-aware, inside the viewport; the sheet docks at the bottom', async () => {
+      m = await mount(popover, mode);
+      const btn = m.$('#a'), p = m.$('x3ui-popover');
+      btn.click();
+      expect(await until(() => p.open), 'opens from popovertarget').to.equal(true);
+      await frames(3);
+      const pr = p.getBoundingClientRect(), ar = btn.getBoundingClientRect();
+      expect(inViewport(pr), 'inside the viewport').to.equal(true);
+      expect(pr.top).to.be.at.least(ar.bottom - 1); // bottom-start: below the anchor
+      if (mode.rtl) expect(pr.right, 'start edge is the right edge in rtl').to.be.closeTo(ar.right, 2);
+      else expect(pr.left, 'start edge is the left edge').to.be.closeTo(ar.left, 2);
+      p.hide();
+      await frames(2);
+      p.setAttribute('presentation', 'sheet');
+      p.show(btn);
+      await settle(p);
+      expect(p.presentation).to.equal('sheet');
+      const sr = p.getBoundingClientRect();
+      expect(sr.bottom, 'docked to the bottom').to.be.closeTo(innerHeight, 2);
+      expect(sr.width).to.be.closeTo(innerWidth, 2);
+      const grip = p.shadowRoot.querySelector('.grip');
+      expect(getComputedStyle(grip).display).to.equal('block');
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('place-basic: the tracked popover opens beside its anchor', async () => {
+      m = await mount(placeBasic, mode);
+      m.$('#a').click();
+      const p = m.$('#p');
+      expect(await until(() => p.matches(':popover-open'))).to.equal(true);
+      await frames(3);
+      expect(inViewport(p.getBoundingClientRect())).to.equal(true);
+      const ar = m.$('#a').getBoundingClientRect(), pr = p.getBoundingClientRect();
+      if (mode.rtl) expect(pr.right).to.be.closeTo(ar.right, 2); else expect(pr.left).to.be.closeTo(ar.left, 2);
+    });
+
+    it('menu: keys open and navigate, the submenu opens toward the end side', async () => {
+      m = await mount(menu, mode);
+      const btn = m.$('#b'), mn = m.$('#m');
+      btn.click();
+      expect(await until(() => mn.open), 'menu opens').to.equal(true);
+      await frames(2);
+      const items = mn.items;
+      expect(items.length).to.be.greaterThan(2);
+      expect(m.root.activeElement ?? document.activeElement, 'first item has focus').to.equal(items[0]);
+      await sendKeys({press: 'ArrowDown'});
+      await sendKeys({press: 'ArrowDown'});
+      const parent = items[2];
+      expect(parent.getAttribute('aria-haspopup')).to.equal('menu');
+      expect(m.root.activeElement ?? document.activeElement).to.equal(parent);
+      const mr = mn.getBoundingClientRect();
+      expect(inViewport(mr)).to.equal(true);
+      await sendKeys({press: mode.rtl ? 'ArrowLeft' : 'ArrowRight'});
+      const sub = parent.nextElementSibling;
+      expect(await until(() => sub.open), 'the forward arrow opens the submenu').to.equal(true);
+      await frames(3);
+      const sr = sub.getBoundingClientRect();
+      expect(inViewport(sr)).to.equal(true);
+      if (mode.rtl) expect(sr.right, 'to the left of its parent').to.be.at.most(mr.left + 4);
+      else expect(sr.left, 'to the right of its parent').to.be.at.least(mr.right - 4);
+      await sendKeys({press: mode.rtl ? 'ArrowRight' : 'ArrowLeft'}); // back closes only the submenu
+      expect(await until(() => !sub.open)).to.equal(true);
+      expect(mn.open).to.equal(true);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('context menu: right-click opens at the pointer, inside the viewport, and picks run', async () => {
+      m = await mount(menu, mode);
+      const li = m.$('#list li');
+      const r = li.getBoundingClientRect();
+      li.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, composed: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10}));
+      const find = () => [...document.querySelectorAll('x3ui-menu'), ...(m.root.querySelectorAll?.('x3ui-menu') ?? [])].find(x => x.open && x.id !== 'm');
+      expect(await until(find), 'the context menu mounts in the document body (inert-safe), whatever the demo root').to.be.ok;
+      const open = find();
+      expect(open, 'the context menu is open').to.be.ok;
+      await frames(3);
+      expect(inViewport(open.getBoundingClientRect())).to.equal(true);
+      const first = open.items[0];
+      first.click();
+      await frames(2);
+      expect(m.$('#out').textContent).to.match(/^open /);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('dialog: opens centred, the sheet docks bottom, confirm resolves', async () => {
+      m = await mount(dialog, mode);
+      const d = m.$('#d');
+      m.$('#open').click();
+      expect(await until(() => d.open)).to.equal(true);
+      await frames(4);
+      const r = d.getBoundingClientRect();
+      expect(r.left + r.width / 2, 'centred').to.be.closeTo(innerWidth / 2, 3);
+      expect(inViewport(r)).to.equal(true);
+      d.close('cancel');
+      await frames(2);
+      m.$('#sheet').click();
+      expect(await until(() => d.open)).to.equal(true);
+      await settle(d);
+      expect(d.dataset.presentation).to.equal('sheet');
+      expect(d.getBoundingClientRect().bottom).to.be.closeTo(innerHeight, 2);
+      expect(d.querySelector('.x3-grip'), 'grip is inserted').to.be.ok;
+      d.close('cancel');
+      await frames(2);
+      m.$('#confirm').click();
+      expect(await until(() => document.querySelector('dialog[open]:not(#d)') || m.root.querySelector?.('dialog[open]:not(#d)'))).to.be.ok;
+      const c = document.querySelector('dialog[open]:not(#d)') ?? m.root.querySelector('dialog[open]:not(#d)');
+      expect(inViewport(c.getBoundingClientRect())).to.equal(true);
+      const [no, yes] = c.querySelectorAll('button');
+      const nr = no.getBoundingClientRect(), yr = yes.getBoundingClientRect();
+      // flex-end: the confirm button sits at the end, i.e. the right in ltr and the left in rtl
+      if (mode.rtl) expect(yr.left).to.be.below(nr.left); else expect(yr.left).to.be.above(nr.left);
+      yes.click();
+      expect(await until(() => /confirm: true/.test(m.$('#out').textContent))).to.equal(true);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('tooltip: focus shows the tip next to the control, inside the viewport', async () => {
+      m = await mount(tooltip, mode);
+      const b = m.$('button[aria-label="Save"]');
+      b.focus();
+      await sendKeys({press: 'Shift'}); // a keyboard modality, so focus-visible tooltips show
+      await sendKeys({press: 'Tab'});
+      await sendKeys({press: 'Shift+Tab'});
+      const tip = await (async () => {
+        await until(() => [document, m.root].some(r => r.querySelector?.('x3ui-tooltip:popover-open')), 3000);
+        return [document, m.root].map(r => r.querySelector?.('x3ui-tooltip:popover-open')).find(Boolean);
+      })();
+      expect(tip, 'the tooltip is shown').to.be.ok;
+      await frames(3);
+      const tr = tip.getBoundingClientRect(), br = b.getBoundingClientRect();
+      expect(inViewport(tr)).to.equal(true);
+      expect(Math.abs((tr.left + tr.right) / 2 - (br.left + br.right) / 2), 'centred on the control').to.be.below(br.width);
+      expect(errors).to.deep.equal([]);
+    });
+  });
+}

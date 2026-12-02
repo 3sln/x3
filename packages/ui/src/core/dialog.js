@@ -5,12 +5,9 @@
 // open, a grip that drags a bottom sheet down to dismiss, light dismiss where the engine has
 // `closedby` (a small fallback where it does not), a layers entry, and a promise that settles
 // with `returnValue`. `<form method="dialog">`, `autofocus` and `returnValue` stay native.
-import {i18n} from './i18n.js';
 import {uiOf, sheetDrag} from './popover.js';
 
-let ids = 0;
-
-/** The dialog API for one package: `dialog(el, opts)` and `confirm(opts)`. */
+/** The dialog API for one package: `dialog(el, opts)` and `confirm(opts)` (loaded on first use). */
 export function createDialogs(ui) {
   const win = ui.win, doc = ui.doc;
   const handles = new WeakMap();
@@ -84,51 +81,8 @@ export function createDialogs(ui) {
     return h;
   }
 
-  /**
-   * Resolves true on confirm, false on cancel, Escape or scrim. `title`, `body`, `confirm` and
-   * `cancel` are strings or `tr => message`; the button defaults are the translated OK and Cancel.
-   * `danger` styles the confirm button as destructive and focuses Cancel.
-   */
-  async function confirm({title, body, confirm: ok, cancel, danger = false} = {}) {
-    const host = ui.layers.topModal?.container ?? doc.body; // inside an open modal, or it would be inert
-    const t = l => i18n.text(host, l, 'x3ui');
-    const el = doc.createElement('dialog');
-    const id = `x3ui-confirm-${++ids}`;
-    el.setAttribute('aria-labelledby', `${id}-t`);
-    const form = doc.createElement('form');
-    form.method = 'dialog';
-    form.style.cssText = 'display:grid;gap:var(--x3-space-4)';
-    const h = doc.createElement('h2');
-    h.id = `${id}-t`;
-    h.style.cssText = 'font-size:var(--x3-text-lg);font-weight:var(--x3-weight-strong)';
-    h.textContent = t(title);
-    form.append(h);
-    if (body != null) {
-      const p = doc.createElement('p');
-      p.id = `${id}-d`;
-      p.style.color = 'var(--x3-fg-muted)';
-      p.textContent = t(body);
-      el.setAttribute('aria-describedby', p.id);
-      form.append(p);
-    }
-    const row = doc.createElement('div');
-    row.style.cssText = 'display:flex;gap:var(--x3-space-2);justify-content:flex-end;flex-wrap:wrap-reverse';
-    const no = doc.createElement('button'), yes = doc.createElement('button');
-    no.className = 'x3-secondary'; no.value = 'cancel';
-    yes.className = danger ? 'x3-danger' : 'x3-primary'; yes.value = 'ok';
-    no.textContent = cancel != null ? t(cancel) : t(tr => tr('Cancel'));
-    yes.textContent = ok != null ? t(ok) : t(tr => tr('OK'));
-    (danger ? no : yes).setAttribute('autofocus', '');
-    row.append(no, yes);
-    form.append(row);
-    el.append(form);
-    host.append(el);
-    const h2 = dialog(el);
-    try { return (await h2.show()) === 'ok'; } finally { h2.dispose(); el.remove(); }
-  }
-
   const dispose = () => { for (const d of [...disposers]) d(); };
-  return {dialog: Object.assign(dialog, {dispose}), confirm};
+  return {dialog: Object.assign(dialog, {dispose}), confirm: opts => import('./confirm.js').then(m => m.confirm(ui, dialog, opts))};
 }
 
 export function makeDialog(win) {

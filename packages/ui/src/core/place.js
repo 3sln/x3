@@ -91,10 +91,17 @@ export function anchorVisible(win, anchor, vp = visibleRect(win)) {
   if (!r.width && !r.height) return false;
   const boxes = [{left: vp.x, top: vp.y, right: vp.x + vp.w, bottom: vp.y + vp.h}];
   const doc = win.document;
+  // A fixed element escapes every ancestor's overflow until its containing block (a transformed or filtered
+  // ancestor, else the viewport); an absolute one escapes those below its nearest positioned ancestor.
+  const moved = s => (s.position === 'fixed' ? 'f' : s.position === 'absolute' ? 'a' : '');
+  const block = s => s.transform !== 'none' || s.filter !== 'none' || s.perspective !== 'none' || /paint|layout|strict|content/.test(s.contain);
+  let skip = moved(win.getComputedStyle(anchor));
   for (let n = parentOf(anchor); n && n !== doc.documentElement; n = parentOf(n)) {
     if (n === doc.body) continue; // body/html overflow propagates to the viewport, already in boxes
     const s = win.getComputedStyle(n);
+    if (skip && !(block(s) || (skip === 'a' && s.position !== 'static'))) continue;
     if (/(auto|scroll|hidden|clip)/.test(s.overflowX + s.overflowY)) boxes.push(n.getBoundingClientRect());
+    skip = moved(s);
   }
   return boxes.every(b => r.bottom > b.top && r.top < b.bottom && r.right > b.left && r.left < b.right);
 }

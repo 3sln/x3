@@ -1,6 +1,7 @@
 // <x3ui-icon>, the per-document `ui.icons` service and the icon sheet (D014, D038). Plugs into
 // install() through the registry seams (registerSheet / registerService / registerElements), so a
 // late import still reaches live packages. Sets, resolution and loading are in icons-registry.js.
+import {DEV} from '#dev';
 import {registerSheet, registerElements, registerService} from './registry.js';
 import {
   DEFAULT_METRICS, MISSING, chainOf, resolve, status, names, preload, registerSet, registerShard, define,
@@ -155,7 +156,7 @@ function defineElement(ui, win) {
       this.#state('pending', false);
       this.#state('error', true);
       this.#failed = reason === 'load';
-      warnOnce(reason + ':' + key, reason === 'load' ? `x3ui-icon: the icon shard for "${key}" failed to load; it is retried on the next connect, refresh or preload.`
+      if (DEV) warnOnce(reason + ':' + key, reason === 'load' ? `x3ui-icon: the icon shard for "${key}" failed to load; it is retried on the next connect, refresh or preload.`
         : reason === 'unknown-set' ? `x3ui-icon: "${key}" pins an unregistered icon set.`
           : `x3ui-icon: unknown key "${key}". Propose a semantic key, or add it with ui.icons.define() or a set.`);
       this.dispatchEvent(new win.CustomEvent('x3ui-icon-error', {bubbles: true, composed: true, detail: {key, reason}}));

@@ -65,6 +65,7 @@ Symbols ignore Shift (`?` is `?` on every layout); letters, digits and named key
 |---|---|
 | `validate(id, keys, {when})` | `{ok, problems}`; reasons `invalid`, `reserved` (with a `note` saying what the browser or OS does: "closes the tab"), `duplicate` and `context` (reported, still allowed), and `prefix` (`g` against `g h`, refused unless the two `when`s can never both be live). `bind()` warns on everything but duplicates and context |
 | `configure({sequenceTimeout, layers, reserved})` | settings; `reserved` adds `{combo: reason}` to the platform table |
+| `loadReserved()` | resolves once the browser/OS reserved-chord table is loaded. The development build has it already; the default build loads it on demand, so `await keys.loadReserved()` before `validate()` (a key-mapping UI does) or `reserved` stays empty |
 | `candidates({mods, prefix, inField})` | the live winner per key that could follow held modifiers or a sequence prefix, for hold-to-reveal and sequence hints |
 | `keysOf(id)` | effective combos (remaps applied), without evaluating `when` |
 | `list()` | `[{id, label, group, priority, keys, display, when, whenLabels, live}]` for help sheets |

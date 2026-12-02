@@ -8,6 +8,9 @@ import {animCss} from './motion.js';
 // rules below must not reach them (components style themselves).
 const X3_HOSTS = 'x3ui-popover,x3ui-menu,x3ui-tooltip,x3ui-toasts';
 
+// CSS comments, kept out of the shipped string:
+//  Safari drops list semantics: add role=list where it matters (or use .x3-prose)
+//  Keep the UA centring of native overlays (no-JS pages): "*{margin:0}" would pin them to (0,0).
 const NORM = `@layer x3.norm{
   *,::before,::after,::backdrop{box-sizing:border-box;margin:0;padding:0;border:0 solid;}
   html,:host{line-height:var(--x3-leading-normal,1.5);-webkit-text-size-adjust:100%;tab-size:4;
@@ -20,8 +23,7 @@ const NORM = `@layer x3.norm{
   a{color:inherit;text-decoration:inherit;}
   b,strong{font-weight:var(--x3-weight-strong);}
   code,kbd,samp,pre{font-family:var(--x3-font-mono);font-size:1em;}
-  ol,ul,menu{list-style:none;} /* Safari drops list semantics: add role=list where it matters (or use .x3-prose) */
-  img,svg,video,canvas,audio,iframe,embed,object{display:block;vertical-align:middle;}
+  ol,ul,menu{list-style:none;}  img,svg,video,canvas,audio,iframe,embed,object{display:block;vertical-align:middle;}
   img,video{max-inline-size:100%;block-size:auto;}
   button,input,select,optgroup,textarea,::file-selector-button{font:inherit;letter-spacing:inherit;color:inherit;background:transparent;border-radius:0;}
   button,[role=button]{cursor:pointer;}
@@ -30,10 +32,23 @@ const NORM = `@layer x3.norm{
   ::placeholder{opacity:1;color:var(--x3-fg-subtle);}
   table{border-collapse:collapse;text-indent:0;}
   [hidden]:where(:not([hidden=until-found])){display:none!important;}
-  /* Keep the UA centring of native overlays (no-JS pages): "*{margin:0}" would pin them to (0,0). */
   :where(dialog,[popover]):not(${X3_HOSTS}){margin:auto;}
   }`;
 
+// CSS comments, kept out of the shipped string:
+//  Shortcut hints only where a keyboard-ish pointer exists (iPad + trackpad keeps them).
+//  Links: styled in prose and when asked (Q2 default: prose only), not on every <a>.
+//  Styling hooks are CLASSES (x3- prefix, one class per role); attributes only carry behaviour or state.
+//  Buttons: native <button> or <a>, opt in with ONE role class: .x3-primary | .x3-secondary | .x3-quiet | .x3-danger (+ .x3-round). No wrapper element, no base class to forget.
+//  Icon-only = labelled + a lone icon. Unlabelled icon buttons stay text-shaped (and fail review).
+//  Fields: styled by default; intrinsic width (forms set their own).
+//  Native dialog, styled directly (x3ui-dialog / ui.dialog only enhance it).
+//  Open/close are CSS transitions (+ @starting-style), not keyframes: no keyframes sheet to share.
+//  Sheet grip (ui.dialog adds it); a plain div, decorative.
+//  Native popovers (SSR / no-JS menus): a float surface; anchored with CSS where supported.
+//  Prose recipe: descriptions, markdown cards, manuscript. Not a utility class.
+//  SSR icons: same look as <x3ui-icon> without JS.
+//  Forced colors: boundaries and states that were drawn with shadow or tint.
 const BASE = `@layer x3.base{
   ${densityCss()}
   :where(:root,:host){accent-color:var(--x3-accent-graphic);scrollbar-color:var(--x3-line-strong) transparent;}
@@ -43,19 +58,14 @@ const BASE = `@layer x3.base{
     font:var(--x3-weight-regular) .8em/1.6 var(--x3-font-sans);color:var(--x3-fg-muted);background:var(--x3-surface-2);
     border-radius:var(--x3-radius-1);box-shadow:inset 0 -1px 0 var(--x3-line);}
   :where(hr){border-color:var(--x3-line);}
-  /* Shortcut hints only where a keyboard-ish pointer exists (iPad + trackpad keeps them). */
   :where([role^=menuitem]) kbd{margin-inline-start:auto;}
   @media not (any-pointer:fine){:where(button,[role=menuitem]) kbd{display:none}}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:color-mix(in oklch,currentColor 10%,transparent);color:inherit;box-shadow:none;opacity:.8}
 
-  /* Links: styled in prose and when asked (Q2 default: prose only), not on every <a>. */
-  /* Styling hooks are CLASSES (x3- prefix, one class per role); attributes only carry behaviour or state. */
   :where(.x3-prose a:not([class]),.x3-link){color:var(--x3-accent-text);text-decoration:underline;
     text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:color-mix(in oklch,currentColor 45%,transparent);}
   :where(.x3-link):hover{text-decoration-color:currentColor;}
 
-  /* Buttons: native <button> or <a>, opt in with ONE role class: .x3-primary | .x3-secondary | .x3-quiet | .x3-danger
-     (+ .x3-round). No wrapper element, no base class to forget. */
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)){position:relative;display:inline-flex;align-items:center;justify-content:center;
     gap:var(--x3-control-gap);min-block-size:var(--x3-control-h);padding-inline:var(--x3-control-px);
     font-size:var(--x3-control-text);font-weight:var(--x3-weight-strong);line-height:1;white-space:nowrap;
@@ -71,14 +81,12 @@ const BASE = `@layer x3.base{
   :where(.x3-quiet){background-color:transparent;color:var(--x3-fg-muted);}
   :where(.x3-quiet:hover){color:var(--x3-fg);}
   :where(.x3-danger){background-color:var(--x3-danger);color:var(--x3-danger-ink);}
-  /* Icon-only = labelled + a lone icon. Unlabelled icon buttons stay text-shaped (and fail review). */
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-label]:has(> x3ui-icon:only-child,> svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
   :where(.x3-round){border-radius:var(--x3-radius-full);}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-pressed=true]){background-color:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):disabled,:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-disabled=true]){opacity:.45;cursor:not-allowed;}
   :where(.x3-tone-danger){color:var(--x3-danger-text);}
 
-  /* Fields: styled by default; intrinsic width (forms set their own). */
   :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],[type=submit]),select,textarea){
     min-block-size:var(--x3-control-h);padding:0 calc(var(--x3-control-px) * .75);max-inline-size:100%;
     font-size:max(var(--x3-control-text),var(--x3-field-min-text,0px));color:var(--x3-fg);background:var(--x3-surface-1);
@@ -87,11 +95,9 @@ const BASE = `@layer x3.base{
   :where(input,select,textarea):focus-visible{outline-offset:0;border-color:var(--x3-focus);}
   @media (pointer:coarse){:where(:root){--x3-field-min-text:16px;}}
 
-  /* Native dialog, styled directly (x3ui-dialog / ui.dialog only enhance it). */
   :where(dialog){inline-size:min(32rem,calc(100vw - 2rem));max-block-size:calc(100dvh - 2rem);padding:var(--x3-space-5);
     color:var(--x3-fg);background:var(--x3-surface-float);border-radius:var(--x3-radius-dialog);
     box-shadow:var(--x3-elevation-modal),inset 0 1px 0 var(--x3-edge-light);overflow:auto;overscroll-behavior:contain;}
-  /* Open/close are CSS transitions (+ @starting-style), not keyframes: no keyframes sheet to share. */
   :where(dialog){opacity:0;translate:0 calc(var(--x3-motion-scale) * 8px);
     transition:opacity var(--x3-duration-2) var(--x3-ease-exit),translate var(--x3-duration-2) var(--x3-ease-exit),overlay var(--x3-duration-2) allow-discrete,display var(--x3-duration-2) allow-discrete;}
   :where(dialog[open]){opacity:1;translate:0 0;transition-duration:var(--x3-duration-4);transition-timing-function:var(--x3-ease-enter);}
@@ -105,12 +111,10 @@ const BASE = `@layer x3.base{
   :where(dialog[data-presentation=sheet][open]){translate:0 0}
   @starting-style{:where(dialog[data-presentation=sheet][open]){translate:0 calc(var(--x3-motion-scale) * 100%)}}
 
-  /* Sheet grip (ui.dialog adds it); a plain div, decorative. */
   :where(dialog>.x3-grip){display:none;block-size:1.25rem;margin:-.5rem 0 .25rem;touch-action:none;cursor:grab;}
   :where(dialog[data-presentation=sheet]>.x3-grip){display:block;}
   :where(dialog>.x3-grip)::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:.5rem auto 0;}
 
-  /* Native popovers (SSR / no-JS menus): a float surface; anchored with CSS where supported. */
   :where([popover]:not(${X3_HOSTS})){padding:var(--x3-space-1);color:var(--x3-fg);background:var(--x3-surface-float);
     border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);}
   @supports (position-area:block-end){
@@ -118,7 +122,6 @@ const BASE = `@layer x3.base{
       position-try-fallbacks:flip-block,flip-inline;}
   }
 
-  /* Prose recipe: descriptions, markdown cards, manuscript. Not a utility class. */
   :where(.x3-prose){line-height:var(--x3-leading-relaxed);max-inline-size:var(--x3-measure);}
   :where(.x3-prose) :where(p,ul,ol,blockquote,pre,figure,table){margin-block:0 1em;}
   :where(.x3-prose) :where(h1,h2,h3,h4){font-weight:var(--x3-weight-strong);line-height:var(--x3-leading-tight);letter-spacing:var(--x3-tracking-tight);margin-block:1.5em .5em;}
@@ -128,7 +131,6 @@ const BASE = `@layer x3.base{
   :where(.x3-prose) :where(blockquote){padding-inline-start:1em;border-inline-start:3px solid var(--x3-line);color:var(--x3-fg-muted)}
   :where(.x3-prose) :where(code){padding:.1em .3em;border-radius:var(--x3-radius-1);background:var(--x3-surface-2);font-size:.9em}
 
-  /* SSR icons: same look as <x3ui-icon> without JS. */
   :where(svg.x3-icon){display:inline-block;inline-size:var(--x3-icon-size,1.25em);block-size:var(--x3-icon-size,1.25em);
     vertical-align:-.25em;vertical-align:calc((1cap - var(--x3-icon-size,1.25em)) / 2);flex:none;fill:none;stroke:currentColor;
     stroke-width:calc(var(--x3-icon-stroke,1.5px) * var(--x3-icon-stroke-scale,1));stroke-linecap:round;stroke-linejoin:round;transform-origin:50% 50%;}
@@ -139,7 +141,6 @@ const BASE = `@layer x3.base{
   :where(.x3-sr-only){position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
   .x3-context{-webkit-touch-callout:none;}
 
-  /* Forced colors: boundaries and states that were drawn with shadow or tint. */
   @media (forced-colors:active){
     :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)){border:1px solid ButtonText;}
     :where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true],[aria-selected=true]){

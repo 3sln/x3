@@ -2,9 +2,10 @@
 // dispatcher on top of it: bindings with `when` (read through ui.context), sequences,
 // guards (editable, IME, repeat, activatable controls, blocking layers) and the events
 // that nook-style hint UIs listen to. Nothing touches the DOM until the first bind().
+import {DEV} from '#dev';
 import {context as defaultContext} from './context.js';
 import {
-  MODS, aria, canonOf, eventMods, format, formatAria, identify, keyOf, normalize, parseCombo, reserved as reservedFor,
+  MODS, aria, canonOf, eventMods, format, formatAria, identify, keyOf, normalize, parseCombo, reserved as reservedFor, loadReserved,
 } from './keys-identity.js';
 
 const MAX_TIMER = 2 ** 31 - 1; // setTimeout wraps larger delays to 0, so Infinity (and these) mean "no timer"
@@ -55,7 +56,7 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
     const list = [];
     for (const combo of src) {
       try { list.push({combo, chords: parseCombo(combo, env)}); }
-      catch (err) { console.warn(`ui.keys: "${b.id}" ignores "${combo}": ${err.message}`); }
+      catch (err) { if (DEV) console.warn(`ui.keys: "${b.id}" ignores "${combo}": ${err.message}`); }
     }
     b.cache = {key, mac: env.mac, list};
     return list;
@@ -181,11 +182,12 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
      * repeat?, overrideControls?}) -> unbind. Rebinding an id replaces it.
      */
     bind: {value(def) {
-      if (!def?.id || typeof def.run !== 'function') throw new TypeError('ui.keys.bind needs {id, run}');
+      if (DEV && (!def?.id || typeof def.run !== 'function')) throw new TypeError('ui.keys.bind needs {id, run}');
       const b = {repeat: false, group: 'General', priority: 0, ...def, keys: [].concat(def.keys ?? []), order: ++order};
-      const v = validate(b.id, b.keys, {when: b.when});
-      const bad = v.problems.filter(p => !['duplicate', 'context'].includes(p.reason));
-      if (bad.length) console.warn(`ui.keys.bind("${b.id}"):`, bad.map(p => `${p.combo} ${p.reason}${p.note ? ` (${p.note})` : ''}${p.with.length ? ` with ${p.with.join(',')}` : ''}`).join('; '));
+      if (DEV) {
+        const bad = validate(b.id, b.keys, {when: b.when}).problems.filter(p => !['duplicate', 'context'].includes(p.reason));
+        if (bad.length) console.warn(`ui.keys.bind("${b.id}"):`, bad.map(p => `${p.combo} ${p.reason}${p.note ? ` (${p.note})` : ''}${p.with.length ? ` with ${p.with.join(',')}` : ''}`).join('; '));
+      }
       binds.set(b.id, b); syncAria(b); wire();
       fire('change');
       return () => { if (binds.get(b.id) === b) { binds.delete(b.id); b.target?.removeAttribute('aria-keyshortcuts'); reset(); fire('change'); } };
@@ -197,11 +199,13 @@ export function createKeys({window: win = globalThis, context = defaultContext, 
       reset(); fire('change');
     }},
     validate: {value: validate},
+    /** Resolves once the reserved-chord tables `validate` checks against are loaded (the default build loads them on demand). */
+    loadReserved: {value: loadReserved},
     /** configure({sequenceTimeout, layers, reserved}) -> the current settings. sequenceTimeout may be Infinity. */
     configure: {value(o = {}) {
       if ('sequenceTimeout' in o) {
         const v = o.sequenceTimeout;
-        if (typeof v !== 'number' || Number.isNaN(v) || v < 0) throw new RangeError('sequenceTimeout must be a number >= 0 (Infinity waits for ever)');
+        if (DEV && (typeof v !== 'number' || Number.isNaN(v) || v < 0)) throw new RangeError('sequenceTimeout must be a number >= 0 (Infinity waits for ever)');
         cfg.sequenceTimeout = v;
         if (pending) arm(pending);
       }

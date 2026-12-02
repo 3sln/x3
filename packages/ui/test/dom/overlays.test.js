@@ -473,6 +473,22 @@ describe('ui.contextMenu', () => {
     expect(m.open, 'lifting does not light-dismiss it').to.equal(true);
   });
 
+  (FIREFOX ? it.skip : it)('the long-press pointer is claimed by the menu: its lift does not dismiss it, a later tap outside does', async () => {
+    const t = mk('<div style="position:absolute;left:50px;top:50px;width:300px;height:200px">target</div>');
+    ui.contextMenu(t, [{label: 'Copy'}]);
+    await touch('down', 100, 100);
+    await sleep(650);
+    const m = document.querySelector('x3ui-menu');
+    expect(m?.open).to.equal(true);
+    await touch('up', 100, 100);
+    await sleep(150);
+    expect(m.open, 'own pointerup is not a light dismiss').to.equal(true);
+    await touch('down', 650, 400); // a fresh press far from the menu
+    await touch('up', 650, 400);
+    await sleep(200);
+    expect(m.open, 'a new tap outside dismisses').to.equal(false);
+  });
+
   (FIREFOX ? it.skip : it)('moving more than 8 px cancels the long press; a mouse never long-presses', async () => {
     const t = mk('<div style="position:absolute;left:50px;top:50px;width:300px;height:200px">target</div>');
     ui.contextMenu(t, [{label: 'Copy'}]);
@@ -597,6 +613,7 @@ describe('ui.confirm', () => {
     document.documentElement.lang = 'es';
     await i18n.ready();
     let p = ui.confirm({title: 'Delete it?', body: 'This cannot be undone.', danger: true});
+    await until(() => document.querySelector('dialog[open]')); // confirm loads on first use
     await frames();
     const d = document.querySelector('dialog[open]');
     expect(d.querySelector('h2').textContent).to.equal('Delete it?');
@@ -611,6 +628,7 @@ describe('ui.confirm', () => {
     expect(document.querySelector('dialog')).to.equal(null);
     document.documentElement.removeAttribute('lang');
     p = ui.confirm({title: 'Sure?', confirm: 'Go', cancel: tr => tr('Cancel')});
+    await until(() => document.querySelector('dialog[open]')); // confirm loads on first use
     await frames();
     const d2 = document.querySelector('dialog[open]');
     expect(d2.querySelectorAll('button')[1].textContent).to.equal('Go');
@@ -621,6 +639,7 @@ describe('ui.confirm', () => {
 
   it('Escape cancels', async () => {
     const p = ui.confirm({title: 'Sure?'});
+    await until(() => document.querySelector('dialog[open]')); // confirm loads on first use
     await frames();
     await sendKeys({press: 'Escape'});
     expect(await p).to.equal(false);
@@ -631,6 +650,7 @@ describe('ui.confirm', () => {
     ui.dialog(d).show();
     await frames();
     const p = ui.confirm({title: 'Inner?'});
+    await until(() => d.querySelector('dialog[open]')); // confirm loads on first use
     await frames();
     const inner = d.querySelector('dialog');
     expect(inner, 'mounted inside the topmost modal').to.be.ok;
