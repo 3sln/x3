@@ -23,6 +23,8 @@ Tokens use a different prefix from elements because tokens are the family's lang
 - No wrappers around native elements. There is no `x3ui-button` or `x3ui-input`: wrappers break forms, labels and focus. Use `<button>`, `<a>`, `<input>`, `<dialog>`, `[popover]` and add a role class.
 - Elements are slot-based enhancements of native behaviour (a popover element uses the popover API, a dialog element wraps a real `<dialog>` in the **light DOM**, so `<form method="dialog">`, `autofocus` and `returnValue` just work).
 - Overlays live in the top layer.
+- Elements are plain custom elements with almost no internal rendering: they are slot-based wrappers around native behaviour, where a rendering library gains little. A library such as dodo fits the data-driven lists built on top (listboxes, command lists, palettes). Every element's contract is attributes, properties and events, so any dodo version, or none, can drive it.
+- Base styles cover native fields at their intrinsic width (capped at `max-inline-size: 100%`, never stretched), `kbd`, and the focus ring. `accent-color: var(--x3-accent-graphic)` drives native checkboxes, radios and ranges.
 
 ## Classes for styling, attributes for behaviour
 

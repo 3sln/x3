@@ -798,11 +798,89 @@ concept-phase test repros over as real tests.
     theme tests were not touched. `bun run test:bun` still times out on the pre-existing theme contrast test.
   - commit: see branch.
 
-- [ ] **P1.15 — Retire the design-system concept.**
+- [x] **P1.15 — Retire the design-system concept.**
   *Brief*: confirm every rule in `concepts/design-system/` lives in a card;
   update `deck/open-decisions.md` and `deck/overview.md` status; delete or
   mark the concept as history.
   *Done when*: no concept-only rule remains (listed in this entry).
+  - **Done.** `concepts/design-system/` deleted (history stays in version control; the last commit that
+    has it is the one before this item's). Its `LICENSES/` is an older copy of `packages/ui/LICENSES`,
+    which is the real one, so nothing was kept. Gates: build, lint, test (results in the report).
+  - **Cards fixed to match the code** (checked against `packages/ui/src`):
+    - install: the icon "sprite" step is gone (D061: no per-document `<symbol>` sprite); `ui.css`
+      lists `norm, base, anim, icon, popover, menu, tooltip` (toast and toolbar are compositions,
+      D031; dialog styles are in `base`); `ui.commands` and `ui.tooltips` added; `ui.color` removed.
+    - tokens, theming: `ui.color()` and the `theme` event were decided in the concept but **never
+      built**. The cards now give the probe-element recipe and open-decisions lists `ui.color` under
+      "not yet built". Not built here (no code changes in this item).
+    - motion: `X3UI.defineMotion` (the prototype global) became the `defineMotion` export.
+    - overview, README, contributing: "concept phase, runtime not built" was stale.
+    - open-decisions: the core/composition boundary is decided (D031), so it is no longer open;
+      "not yet built" split into core and compositions; the shadow-host `dir`/`lang` finding
+      from P1.14 added.
+  - **Added to cards** (were concept-only): theming gained "How colour is derived" (the nine solver
+    steps and surface/chroma constants) and "Default theme values" (seeds and the generated hex table,
+    checked against `deriveTheme`); conventions gained the dodo stance, intrinsic-width fields and
+    `accent-color`; menu notes that `<kbd>` hints show only with a fine pointer.
+  - **Audit** (concept section -> card, or why dropped):
+
+    | Concept section | Where it lives now |
+    |---|---|
+    | Header, file table, revision notes | dropped: prototype inventory and review process |
+    | 1 Decisions D1-D23 | D1 conventions; D2, D18, D19 theming and accessibility; D3, D4, D21 tokens; D5, D16 install; D6, D7 conventions; D8 conventions, accessibility, place-layers; D9 popover and place-layers; D10, D14 mobile-desktop; D11, D22, D23 icons; D12 principles; D13 tooltip; D15 tokens; D17 place-layers; D20 motion. The numbered `D###` decisions are in this log |
+    | 2.1-2.2 Principles, ladder | principles |
+    | 2.3 Do and don't | principles. Dropped: tomo's `.col-extra` / nth-child column hiding and shelf arrows (an app recipe, not in the code) and the per-app audit numbers |
+    | 3 Mobile vs desktop | mobile-desktop (signals, table), tokens and place-layers (insets) |
+    | 4.1-4.2 Architecture, naming | tokens |
+    | 4.3 Colour derivation | theming (new section), accessibility (floors, honest report), tokens (light/dark, contrast level) |
+    | 4.3.1 Tertiary tier | accessibility and tokens. Dropped: the A/B screenshots (`eval/`) and per-app measurements |
+    | 4.4 Default values | theming "Default theme values" (new) |
+    | 4.5 Static tokens, motion tokens, density, registered properties | tokens, motion |
+    | 4.6 Theme generator | theming (API, report, examples, static generation) |
+    | 4.7 Default theme and app sheets | theming (per-app sheets, shipped as JS modules, D053) |
+    | 5.1-5.3 install API, steps, rules | install (sprite step corrected, D061; first-call-wins, iframes, shadow-root rules, hosts-position rule) |
+    | 5.4 SSR and no-JS | install, popover (CSS anchoring) |
+    | 6, 6.1, 6.2 Icons | icons. Dropped: Lucide v0.547 and 14 KB figures (superseded by D060 and the Sizes section) and the Material-vs-Lucide argument (decided: both) |
+    | 7 Component ranking table | dropped: a priority list, replaced by the overview |
+    | 7.1 popover, 7.2 menu, 7.3 dialog, 7.4 tooltip | popover, menu (submenus now built), dialog, tooltip |
+    | 7.5 toast | carried below to P2.1 (no card until it is built) |
+    | 7.6 toolbar | carried below to P2.6 |
+    | 7.7 Base CSS and hook audit | conventions (classes, attributes kept and why, forced colours) |
+    | 7.8 keys, 7.8a context and layers | keys, context, place-layers |
+    | 7.9 Won't build | overview "Not in scope" |
+    | 7.10 Docs and tests | contributing, AGENTS.md test section (D043, D044) |
+    | 7.11 dodo | conventions (new bullet) |
+    | 8 Nook seams | shared instance, passive layers, insets, motion, keys: install, place-layers, keys, motion. Nook-specific rows (suspend under a modal, D042; own glyphs; reading tokens) stay with `concepts/nook/` until P3.4 |
+    | 9 Migration sketch | dropped: per-app plans, owned by P6.x (version control keeps the text) |
+    | 10 Docs as deck cards | dropped: superseded by the deck |
+    | 11 Decisions and open questions | the D-entries here; the open rows are in open-decisions |
+    | 12 Known gaps | open-decisions (not built, WebKit); theming (ramps not contrast-checked) |
+    | 13 Review response | dropped: history. The repros live on as tests (see the P1.x learnings) |
+
+  - **Carried forward: rules for P2.1 (toast)**, from concept 7.5 and the review. No card exists
+    until it is built, so they live here. `toast(message, {action: {label, run}, timeout})` returns
+    `dismiss()`. Under a modal the region mounts inside the topmost modal dialog (a modal makes the
+    rest of the top layer inert, so an Undo is otherwise unclickable) and moves back to `<body>` when
+    the modal closes. The region (`x3ui-toasts`, `role=status`, `aria-live=polite`) is a manual popover
+    re-shown on each push so it sits above anything opened since; it closes when empty, and messages
+    are inserted a frame after it is shown so the first is announced. Timing: 4 s plain, 10 s with an
+    action, paused on hover and focus (WCAG 2.2.1). Position: lifted by `--x3-reserve-bottom` plus
+    `--x3-keyboard-inset`. Planned: a `kind` (error toasts `role=alert`, no auto-dismiss) and coalescing.
+  - **Carried forward: rules for P2.6 (toolbar)**, from concept 7.6. Light-DOM children carry
+    `data-priority` (higher is kept longer, default 0); items keep DOM order; `<hr>` collapses when a
+    neighbour folds. Only `<button>` children fold: they are mirrored into the built-in overflow menu,
+    labelled from `aria-label` with their icon, a toggle (`aria-pressed`) becoming a `menuitemcheckbox`
+    with `aria-checked`, and activation calls `.click()` on the original. Other controls (`select`,
+    range, fields) are pinned and never fold. Priority is strict: the first item that does not fit stops
+    the fill, so the order of loss is predictable. `role=toolbar`; arrows, Home and End move focus across
+    visible controls and the overflow button (RTL-aware; fields keep their own arrows). The single tab
+    stop (roving tabindex) is the P2.6 addition.
+  - **Left as decided but unbuilt** (now in open-decisions): `ui.color()` plus the `theme` event,
+    `ui.prompt`, `ui.choose`, logical placement sides.
+  - **Side effect**: `concepts/components/*.html` and `x3ui-components.proto.js` load
+    `../design-system/x3ui.proto.js`, which no longer exists in the checkout; those prototypes only run
+    from a checkout of the earlier commit. They are history, so left alone.
+  - commit: see branch.
 
 ## Phase 2 — Compositions
 
@@ -862,7 +940,7 @@ core patches.
 
 ## Phase 6 — App migrations
 
-No back-compat: re-baseline (DS CONCEPT §9). Each needs the maintainer's
+No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
 go-ahead.
 
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.

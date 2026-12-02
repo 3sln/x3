@@ -9,8 +9,8 @@ slug: overview
 
 `@3sln/ui` is the shared design system for 3sln apps. It has five parts:
 
-1. **Design-system docs** (these cards): principles, mobile and desktop guidance, tokens, conventions. They are the source of truth for every decided rule.
-2. **An install factory**: `install(document)` registers properties, layers, fonts, the icon sprite and the custom elements, and returns a *package* of constructed stylesheets to adopt anywhere, shadow roots included. No CSS files are shipped. See [Install and styling](./?c=%2Finstall.md).
+1. **Design-system docs** (these cards, the only home of the design rules): principles, mobile and desktop guidance, tokens, conventions. They are the source of truth for every decided rule.
+2. **An install factory**: `install(document)` registers properties, layers, fonts, the icon service and the custom elements, and returns a *package* of constructed stylesheets to adopt anywhere, shadow roots included. No CSS files are shipped. See [Install and styling](./?c=%2Finstall.md).
 3. **Custom elements and utilities**: every component is a custom element, built on native HTML first. The core baseline is deliberately light: icon, tooltip and popover (with placement), menu and context menu, dialog and confirm, toolbar, keys and layers, motion.
 4. **A theme generator**, `@3sln/ui/theme`: pure and DOM-free, it derives a contrast-checked token set from two seed colours. See [Theming](./?c=%2Ftheming.md).
 5. **Compositions** (later): larger components built on core, such as the command registry, palette and search, keymap editor, nook navigation frame, toasts and the media and audiobook player.
@@ -22,11 +22,11 @@ The docs are organised around one split.
 - **Core** is the design system and its baseline primitives: principles, tokens, theming, install, conventions, icons, motion, accessibility, and the small set of primitives everything else needs (tooltip and popover, menu, dialog). It is kept light and changes rarely. Core cards are tagged `core`.
 - **Compositions** are big components that build on core without being part of it: nook, command palette, search, keymap editor, toasts, the media and audiobook player. They arrive as their own cards, tagged `composition`, and depend on core, never the reverse. Toasts are treated as a composition, not a core primitive.
 
-The exact boundary is still being finalised (see [Open decisions](./?c=%2Fopen-decisions.md)). Only core is documented so far.
+The boundary is decided: toasts and the toolbar are compositions, and core never imports a composition. Only core is documented so far.
 
 ## Status
 
-Concept phase. The rules in these cards are decided, but the runtime is not built yet: there is no published package and no component demos. Components arrive with their own card and demo each (see [Contributing](./?c=%2Fcontributing.md)). Anything still undecided is listed in [Open decisions](./?c=%2Fopen-decisions.md).
+The core runtime is built (`packages/ui`) and these cards describe it as shipped; the package is private and unpublished. Compositions (toast, toolbar, palette, search, keymap editor, nook, media and audiobook player) are still to come and will each arrive with their own card and demo (see [Contributing](./?c=%2Fcontributing.md)). Until they land, the rules decided for them are kept in the project log, not here. Anything still undecided or not yet built is listed in [Open decisions](./?c=%2Fopen-decisions.md).
 
 ## How to read these docs
 

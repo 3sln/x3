@@ -42,7 +42,7 @@ fillMenu(menuEl, [
 ]);
 ```
 
-`label` is a string or `tr => tr('Open')` (translated for the menu's locale). `keys` is shown as a `<kbd>` formatted for the platform and set as `aria-keyshortcuts`.
+`label` is a string or `tr => tr('Open')` (translated for the menu's locale). `keys` is shown as a `<kbd>` formatted for the platform (hidden unless an `any-pointer: fine` device exists, so touch sheets stay clean) and set as `aria-keyshortcuts`.
 
 ## ui.contextMenu
 

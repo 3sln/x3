@@ -10,9 +10,9 @@ slug: contributing
 ## Layout
 
 ```
-packages/        runtime workspaces (coming; empty for now)
+packages/        runtime workspaces (packages/ui is @3sln/ui)
 deck/            these docs: one Markdown card per topic, demos in deck/demos/
-concepts/        concept-phase prototypes, kept for history until retired
+concepts/        concept-phase prototypes of the compositions, kept for history until retired
 ```
 
 This is a bun workspace. Run the docs with `bun install` then `bun run dev` at the repo root; `bun run build` writes the static site to `deck/out`.

@@ -46,7 +46,7 @@ withPresence(open$, view, {spawn: ui.motion.spec('enter'), despawn: ui.motion.sp
 
 ## Custom motions
 
-`ui.motion.define(name, keyframes, timing)` (also `X3UI.defineMotion`) adds to the registry and rewrites every document's `anim` sheet, so roots that adopted it update live. Keyframes are an array of WAAPI frames (`offset`, `easing` and camelCase properties are compiled; `composite` is dropped). `timing` values are token names (`'--x3-duration-3'`) or plain values. A name that matches `down|out|exit|leave|close|hide` degrades to a fade-out when reduced, any other to a fade-in; pass `{reduced: frames}` to say exactly what the reduced version is.
+`ui.motion.define(name, keyframes, timing)` (also the `defineMotion` export of `@3sln/ui`) adds to the registry and rewrites every document's `anim` sheet, so roots that adopted it update live. Keyframes are an array of WAAPI frames (`offset`, `easing` and camelCase properties are compiled; `composite` is dropped). `timing` values are token names (`'--x3-duration-3'`) or plain values. A name that matches `down|out|exit|leave|close|hide` degrades to a fade-out when reduced, any other to a fade-in; pass `{reduced: frames}` to say exactly what the reduced version is.
 
 Server rendering: `animCss()` returns the sheet text for a `<style>` element, and the document's sheet is `animSheet(document)`. Both are DOM-free to import.
 

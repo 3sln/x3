@@ -117,9 +117,52 @@ for (const [file, input] of Object.entries(themes)) {
 
 There is no theme CLI; a script like this is enough.
 
+## How colour is derived
+
+For one scheme, `deriveTheme` works in OKLCH in this order. You never do this by hand; it explains what the report talks about.
+
+1. **Ground guard.** If neither black nor white reaches 17:1 on the ground (a mid-tone, which would leave no room for the more-contrast text floor), snap it to the nearer clean tone, keep its hue and report both directions (see above).
+2. **Direction.** The scheme is dark if white text beats black text on the ground; surfaces and text step toward the foreground.
+3. **Neutral hue.** Greys lean to the ground's hue, or to the accent's if the ground is achromatic, at chroma 0.006 to 0.022.
+4. **Surfaces.** `surface-1..3` are tonal steps toward the foreground (lightness 0.028, 0.058, 0.095). Floating surfaces are lighter than the ground in both schemes (closer to the light).
+5. **Text, lines, graphics and focus** are solved against every surface they sit on: the lightness closest to the ground that meets the floor on all of bg, surface-1 to 3 and float, with a 0.03 margin. In practice surface-3 (selected rows) binds.
+6. **Accent** has four tokens for four jobs. `accent` is the fill: the seed is kept if its ink (near-white or near-black, whichever is higher) reaches 4.5:1, otherwise nudged the minimum distance. `accent-text` (links and accent text, 4.5), `accent-graphic` (scrubbers, progress, rings, toggles and `accent-color`, 3:1) and `focus` (the ring, 3:1) are solved on every surface. The graphic token exists because a yellow accent on white otherwise made a scrubber vanish while text checks passed.
+7. **Status** colours use fixed hues (danger 27, warning 70, success 152, info 245), solved against every surface and their own soft tint.
+8. **Shadows and scrims** carry the neutral hue. Shadow strength is the alpha (stronger on dark grounds); dark mode also gets lightness and a 1px `--x3-edge-light` top edge.
+9. **More contrast** is a second derivation with higher floors, interpolated through `--x3-contrast` (see [Tokens](./?c=%2Ftokens.md)).
+
+Both schemes from one accent (`schemesFor`) use the default grounds, with the dark accent lifted to lightness 0.72 or more and chroma capped at 0.14. A publisher gives both seeds and gets a single fixed scheme; repainting a cover's backdrop white because the reader's laptop is in light mode would override the design.
+
+### Default theme values
+
+Seeds: light ground `oklch(98.6% .004 75)` and accent `oklch(57% .15 42)` (terracotta); dark ground `oklch(18.5% .006 75)` and accent `oklch(72% .13 48)`. Resulting tokens, light then dark:
+
+| Token | Light | Dark |
+|---|---|---|
+| `--x3-bg` | `#fcfaf7` | `#141210` |
+| `--x3-surface-1` / `-2` / `-3` | `#f3f1ee` / `#e9e7e4` / `#dddbd8` | `#1b1916` / `#22201d` / `#2b2826` |
+| `--x3-surface-float` | `#ffffff` | `#23211e` |
+| `--x3-surface-inverse` | `#23211e` | `#eae7e3` |
+| `--x3-fg` | `#191613` | `#f5f1ec` |
+| `--x3-fg-muted` | `#62605c` | `#928f8c` |
+| `--x3-fg-subtle` | `#7e7b78` | `#74726e` |
+| `--x3-line` / `--x3-line-strong` | `#e0ddd9` / `#7e7b78` | `#2c2a27` / `#74726e` |
+| `--x3-accent` | `#bd5223` | `#e68a58` |
+| `--x3-accent-hover` | `#ae4410` | `#f59866` |
+| `--x3-accent-ink` | `#fffdfc` | `#1e130e` |
+| `--x3-accent-text` | `#a73e04` | `#e68a58` |
+| `--x3-accent-soft` | `#ffdfd2` | `#3e1d0b` |
+| `--x3-danger-text` | `#b72725` | `#f06056` |
+| `--x3-warning-text` | `#875500` | `#c88000` |
+| `--x3-success-text` | `#006f36` | `#38a25f` |
+| `--x3-info-text` | `#0064a0` | `#3e96d8` |
+| `--x3-danger` | `#cc3430` | `#cc3430` |
+
+The light `accent-text` is darker than the seed because the seed reaches only 4.0:1 on surface-3. The values are generated, not authored: the baked output in `src/core/tokens.generated.js` is the source of truth ([Tokens](./?c=%2Ftokens.md)).
+
 ## After switching themes
 
-Icon sets are chosen by a custom property, and browsers fire no event when a custom property changes. After a theme switch that changes `--x3-icons`, call `ui.icons.refresh(root?)`. Canvas code that reads colours re-reads on the `theme` event (`ui.color`).
+Icon sets are chosen by a custom property, and browsers fire no event when a custom property changes. After a theme switch that changes `--x3-icons`, call `ui.icons.refresh(root?)`. Canvas code that reads resolved colours must re-read them after a theme or scheme change (see [Tokens](./?c=%2Ftokens.md)).
 
 Related: [Tokens](./?c=%2Ftokens.md), [Install and styling](./?c=%2Finstall.md), [Accessibility and contrast](./?c=%2Faccessibility.md).
 

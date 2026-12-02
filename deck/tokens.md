@@ -123,7 +123,7 @@ The default theme sets `color-scheme: light dark` and uses `light-dark()` for ev
 .player { color-scheme: dark; }
 ```
 
-Consequence: do not read colour tokens with `getComputedStyle(...).getPropertyValue` (you get the raw `light-dark()` text). For canvas or WebGL use `ui.color('--x3-fg', el)` and re-read on the `theme` event.
+Consequence: do not read colour tokens with `getComputedStyle(...).getPropertyValue` (you get the raw `light-dark()` text). For canvas or WebGL, resolve a colour through a probe: set `color: var(--x3-fg)` on an element in the same scope and read its computed `color`, and re-read when the scheme or contrast preference changes. A `ui.color()` helper with a `theme` event is decided but not built yet ([Open decisions](./?c=%2Fopen-decisions.md)).
 
 ## Layout, insets and layers
 

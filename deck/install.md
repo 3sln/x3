@@ -29,7 +29,7 @@ There are no theme options: a theme is the app's own sheet ([Theming](./?c=%2Fth
 
 | Member | What it is |
 |---|---|
-| `ui.css` | Constructed sheets: `{norm, base, anim}` plus one per registered component (`icon`, `popover`, `menu`, `tooltip`, `toast`, `toolbar` as those land). The token sheet is adopted internally and not exposed |
+| `ui.css` | Constructed sheets: `{norm, base, anim}` plus one per registered component (`icon`, `popover`, `menu`, `tooltip`; compositions add their own). The token sheet is adopted internally and not exposed. Dialog styles live in `base` |
 | `` ui.sheet`...` `` | Tagged template building an app sheet in **this document's realm** |
 | `ui.motion` | Named keyframes, timing and playback ([Motion](./?c=%2Fmotion.md)) |
 | `ui.context`, `ui.gesture`, `ui.i18n` | Context flags and when-clauses ([Context](./?c=%2Fcontext.md)), pointer ownership ([Gesture](./?c=%2Fgesture.md)), the translation chain ([i18n](./?c=%2Fi18n.md)) |
@@ -37,11 +37,11 @@ There are no theme options: a theme is the app's own sheet ([Theming](./?c=%2Fth
 | `ui.dispose()` | Stops this document's trackers and removes the adopted sheets (tests, teardown) |
 | `ui.icons` | Icon registry ([Icons](./?c=%2Ficons.md)) |
 | `ui.layers` | Open-overlay stack: `depth, top, all, modal, topModal, blocking, contains(node), push(el, {modal, passive, container}), remove`, plus a `change` event |
-| `ui.keys` | Key binding registry |
+| `ui.keys`, `ui.commands` | Key binding registry ([Keys](./?c=%2Fkeys.md)); command registry ([Commands](./?c=%2Fcommands.md)) |
 | `ui.place(el, anchorOrPoint, opts)` | Viewport-aware placement, returns the side used |
 | `ui.dialog(dialogEl, {presentation})` | Enhances a native `<dialog>`; `show()` resolves with its return value |
 | `ui.confirm(...)`, `ui.contextMenu(...)` | Helpers (`contextMenu` returns a disposer and supports delegation with `for: '.row'`) |
-| `ui.color(token, el?)` | A token resolved to a concrete colour for canvas or WebGL |
+| `ui.tooltips` | The tooltip controller (`hide()`); absent with `tooltips: false` ([Tooltips](./?c=%2Ftooltip.md)) |
 | `ui.env()`, `ui.breakpoints` | `{touch, hover, compact, expanded, reducedMotion}`; `{compact: 640, expanded: 1024}` |
 
 `norm` is the Tailwind-preflight-like reset (with Tailwind's default font stacks). `base` styles native elements and the `.x3-*` role classes (`.x3-primary`, `.x3-secondary`, `.x3-quiet`, `.x3-danger`, `.x3-round`, `.x3-link`, `.x3-prose`, `.x3-anchored`, `.x3-tone-danger`, `.x3-sr-only`) and declares the density-derived sizes on every element and shadow host. `anim` holds the compiled motion keyframes.
@@ -65,17 +65,17 @@ Modules that ship later plug into `install()` instead of being imported by it, s
 3. Pins the layer order: prepends `<style data-x3ui-order>@layer x3.norm, x3.tokens, x3.base;</style>` to `<head>` unless present.
 4. Builds and adopts `norm`, the token sheet, `base` and `anim` into the document; exposes the rest as `ui.css`.
 5. Adds fonts (document level only: `@font-face` inside shadow roots is ignored by browsers).
-6. Installs the icon sprite once per document, as real `<symbol>`s (a registered service, [Icons](./?c=%2Ficons.md)).
+6. Starts the icon service (`ui.icons`, a registered service, [Icons](./?c=%2Ficons.md)). There is no sprite: each `<x3ui-icon>` clones its glyph from a per-document parsed cache, so nothing is added to the page.
 7. Starts the viewport provider: `--x3-keyboard-inset`, `--x3-vv-height`.
 8. Starts layers, context, motion and (as registered services) keys and invoker tracking (through `composedPath()`, so invokers inside shadow roots anchor correctly).
 9. Defines the custom elements from **this window's** `HTMLElement`, skipping names already defined.
 10. Starts the tooltip controller, a registered service (delegated listeners that pierce shadow roots).
 
-Services such as keys, tooltips and the viewport writer are side effects of `install()`.
+Services such as keys, tooltips and the viewport writer are side effects of `install()`: that is what makes one shared instance useful. Each attaches lazily where it can (keys touch no listener until the first `bind()`).
 
 ## One instance per window
 
-`install(doc)` is idempotent per `Document` and keeps **one instance per window**. If an app and a library such as nook each load a copy of `@3sln/ui`, the second delegates to the first: same API, same package, one sprite, one sheet set, one key handler run per keypress. Libraries must still not bundle their own copy; depend on `@3sln/ui` and call `install(document)`.
+`install(doc)` is idempotent per `Document` and keeps **one instance per window**. If an app and a library such as nook each load a copy of `@3sln/ui`, the second delegates to the first: same API, same package, one sheet set, one key registry, one key handler run per keypress. Libraries must still not bundle their own copy; depend on `@3sln/ui` and call `install(document)`.
 
 **Multiple documents (iframes).** A constructed sheet can only be adopted by the document that built it, and element classes must extend the target realm's `HTMLElement`. So call `install(iframe.contentDocument)`; each document gets its own package.
 
