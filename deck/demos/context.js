@@ -1,67 +1,82 @@
 import {adopt} from './adopt.js';
-import {createContext} from '../../packages/ui/src/core/context.js';
+import {explain} from './explain.js';
 
-// A table inside a shadow root (focus), a player you can scroll out of view (visibility) and a
-// manual flag, all competing for Space. The most specific live binding wins.
+// A vocabulary study screen where Space means three things: show the answer (while it is hidden),
+// play the pronunciation (while the player is on screen) and move down the word list (while it has
+// focus). Each binding has a `when`; the most specific live one wins. A Space badge marks the winner.
+const WORDS = [['la manzana', 'the apple'], ['el pan', 'the bread'], ['la leche', 'the milk']];
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    adopt(container);
-    const ctx = createContext();
-    container.innerHTML = `
-      <style>
-        .ctx{font-size:var(--x3-text-sm);display:grid;gap:10px}
-        .ctx .scroller{height:110px;overflow:auto;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);padding:6px}
-        .ctx .spacer{height:140px}
-        .ctx .chips span{display:inline-block;margin:2px 4px 2px 0;padding:1px 8px;border-radius:99px;background:var(--x3-surface-3)}
-        .ctx .chips .off{background:transparent;color:var(--x3-fg-subtle);text-decoration:line-through}
-        .ctx output{font-weight:600}
+    const ui = adopt(container);
+    const {keys, context} = ui;
+    const {steps, narrate} = explain(container);
+    const space = `<kbd>${keys.format('Space')}</kbd>`;
+    container.append(steps(
+      `The ${space} badge marks what Space does right now. Press it: the answer shows. Press it again: now it plays the pronunciation.`,
+      `Close <b>Pronunciation</b> and press ${space}: with the player off screen, nothing else wants it.`,
+      `Click the word list, then press ${space}: it moves down the rows, because focus beats everything else.`,
+    ));
+    const app = document.createElement('div');
+    app.innerHTML = `<style>
+        .study{display:grid;gap:var(--x3-space-3);max-inline-size:30rem}
+        .study .card{padding:var(--x3-space-3);border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);display:grid;gap:var(--x3-space-2)}
+        .study .word{font-size:var(--x3-text-lg);font-weight:600}
+        .study [hidden]{display:none}
+        .study table{border-collapse:collapse;inline-size:100%;font-size:var(--x3-text-sm)}
+        .study table:focus-visible{outline:2px solid var(--x3-focus)}
+        .study td{padding:var(--x3-space-1) var(--x3-space-2)}
+        .study tr[aria-current=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+        .study caption kbd{margin-inline-start:var(--x3-space-2)}
       </style>
-      <div class="ctx">
-        <div id="table-host"></div>
-        <div class="scroller"><div class="spacer">Scroll down to bring the player into view.</div>
-          <div id="player" tabindex="-1">Player (visibility context)</div><div class="spacer"></div></div>
-        <label><input type="checkbox" id="revealed"> Answer revealed (manual flag)</label>
-        <label><input type="checkbox" id="surface"> Command surface open (freezes focus)</label>
-        <div>Live: <span class="chips" id="live"></span></div>
-        <div>Press Space with focus in the table, or click out. Space runs: <output id="win">none</output></div>
+      <div class="study">
+        <div class="card"><div class="word"></div><div class="answer" hidden></div>
+          <div><button class="x3-primary" id="reveal">Show answer</button> <button class="x3-secondary" id="next">Next card</button></div></div>
+        <details open><summary>Pronunciation</summary><p id="player"><button class="x3-secondary" id="play"><span>Play</span></button></p></details>
+        <table tabindex="0" aria-label="Word list"><caption style="text-align:start">Word list</caption><tbody></tbody></table>
       </div>`;
-    const q = s => container.querySelector(s);
-    const root = q('#table-host').attachShadow({mode: 'open'});
-    adopt(root);
-    root.innerHTML = '<table style="border-collapse:collapse"><tr><td><input value="cell 1" style="width:90px"></td><td><input value="cell 2" style="width:90px"></td></tr></table>';
-    const table = root.querySelector('table');
-
-    ctx.define('card.revealed', {label: 'Answer is shown', not: 'Answer hidden'});
-    const offs = [
-      ctx.track(table, 'table', {labels: {focused: 'Table is focused'}}),
-      ctx.track(q('#player'), 'player', {focus: false, visible: true, labels: {visible: 'Player on screen'}}),
-    ];
-    const bindings = [
-      {name: 'Next row', when: 'table.focused'},
-      {name: 'Show answer', when: '!card.revealed'},
-      {name: 'Play pronunciation', when: 'player.visible'},
-    ];
-    const winner = () => bindings.filter(b => ctx.matches(b.when)).sort((a, b) => ctx.compare(a.when, b.when))[0]?.name ?? 'none';
-    const render = () => {
-      q('#live').replaceChildren(...bindings.flatMap(b => ctx.chips(b.when)).map(c => {
-        const s = document.createElement('span');
-        s.textContent = c.label;
-        if (!c.live) s.className = 'off';
-        return s;
-      }));
-      q('#win').textContent = winner();
+    container.append(app);
+    const say = narrate();
+    const $ = s => app.querySelector(s);
+    let card = 0, row = 0;
+    const paint = () => {
+      $('.word').textContent = WORDS[card][0];
+      $('.answer').textContent = WORDS[card][1];
+      $('.answer').hidden = !context.has('card.revealed');
+      $('tbody').innerHTML = WORDS.map(([w, a], i) => `<tr aria-current="${i === row}"><td>${w}</td><td>${a}</td></tr>`).join('');
     };
-    let release = null;
-    q('#revealed').addEventListener('change', e => ctx.set('card.revealed', e.target.checked), {signal});
-    q('#surface').addEventListener('change', e => {
-      release?.();
-      release = e.target.checked ? ctx.freeze() : null;
-    }, {signal});
-    const unsub = ctx.subscribe(render);
-    render();
-    signal.addEventListener('abort', () => {
-      unsub(); release?.(); offs.forEach(o => o());
-      container.replaceChildren();
-    });
+    // Study buttons don't take focus, so Space keeps going to the shortcuts, as in a study app.
+    for (const b of app.querySelectorAll('button')) b.addEventListener('mousedown', e => e.preventDefault(), {signal});
+
+    context.define('card.revealed', {label: 'Answer is shown', not: 'Answer is hidden'});
+    const offs = [
+      context.track($('table'), 'words', {labels: {focused: 'Word list has focus'}}),
+      context.track($('#player'), 'player', {focus: false, visible: true, labels: {visible: 'Player is on screen'}}),
+    ];
+    const reveal = () => { context.set('card.revealed', true); paint(); };
+    const play = () => { $('#play span').textContent = 'Playing…'; setTimeout(() => { $('#play span').textContent = 'Play'; }, 900); };
+    const bindings = [
+      {id: 'study.reveal', label: 'Show answer', when: '!card.revealed', run: reveal, el: '#reveal'},
+      {id: 'study.play', label: 'Play pronunciation', when: 'player.visible', run: play, el: '#play'},
+      {id: 'study.row', label: 'Next row', when: 'words.focused', run: () => { row = (row + 1) % WORDS.length; paint(); }, el: 'caption'},
+    ];
+    const winner = () => bindings.filter(b => context.matches(b.when)).sort((a, b) => context.compare(a.when, b.when))[0];
+    for (const b of bindings) {
+      offs.push(keys.bind({id: b.id, label: b.label, keys: ['Space'], when: b.when, run: () => {
+        const rivals = bindings.filter(o => o !== b && context.matches(o.when)).map(o => context.chips(o.when)[0].label);
+        say(`Space: ${b.label}, because “${context.chips(b.when)[0].label}”${rivals.length ? ` is more specific than “${rivals.join('”, “')}”` : ' is the only condition that holds'}.`);
+        b.run();
+      }}));
+    }
+    const badge = document.createElement('kbd');
+    badge.textContent = keys.format('Space');
+    const mark = () => { const w = winner(); if (w) $(w.el).append(badge); else badge.remove(); };
+    $('#reveal').addEventListener('click', reveal, {signal});
+    $('#play').addEventListener('click', play, {signal});
+    $('#next').addEventListener('click', () => { card = (card + 1) % WORDS.length; context.set('card.revealed', false); paint(); }, {signal});
+    offs.push(context.subscribe(mark));
+    paint();
+    mark();
+
+    signal.addEventListener('abort', () => { offs.forEach(o => o()); context.set('card.revealed', false); container.replaceChildren(); });
   });
 };

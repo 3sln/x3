@@ -48,12 +48,12 @@ const settle = async (...els) => {
   await frames(1);
 };
 
-// A driver double: properties are subscribable constants, panels are collected.
-function driverFor() {
+// A driver double: properties are subscribable constants (`props` overrides a default), panels are collected.
+function driverFor(props = {}) {
   const panels = [];
   return {
     panels,
-    property: (name, o = {}) => ({subscribe: fn => { fn(o.defaultValue); return {unsubscribe() {}}; }}),
+    property: (name, o = {}) => ({subscribe: fn => { fn(name in props ? props[name] : o.defaultValue); return {unsubscribe() {}}; }}),
     panel: (name, fn) => panels.push({name, fn}),
   };
 }
@@ -73,7 +73,7 @@ const MODES = [
 ];
 
 /** Mount a demo's panels; returns {container, root, host, stop}. */
-async function mount(demo, mode) {
+async function mount(demo, mode, props) {
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;inset:0;overflow:auto;background:Canvas;color:CanvasText';
   if (mode.rtl) { host.dir = 'rtl'; document.documentElement.dir = 'rtl'; }
@@ -83,7 +83,7 @@ async function mount(demo, mode) {
     root = host.attachShadow({mode: 'open'});
     root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.css.anim];
   }
-  const d = driverFor();
+  const d = driverFor(props);
   demo(d);
   const ac = new AbortController();
   const containers = d.panels.map(p => {
@@ -227,7 +227,9 @@ for (const mode of MODES) {
       else expect(icon.getBoundingClientRect().left).to.be.below(end.left);
       dlg.close();
       await frames(2);
-      m.$('#sheet').click();
+      m.stop();
+      m = await mount(pick, mode, {'Bottom sheet': true});
+      m.$('#open').click();
       expect(await until(() => find())).to.be.ok;
       const sheet = find().shadowRoot.querySelector('dialog');
       await settle(sheet);
@@ -247,9 +249,9 @@ for (const mode of MODES) {
       await settle(dlg);
       expect(inViewport(dlg.getBoundingClientRect())).to.equal(true);
       expect(await until(() => dlg.querySelectorAll('.row').length >= 4)).to.equal(true);
-      const dark = [...dlg.querySelectorAll('.row')].find(r => r.textContent.includes('Dark mode'));
-      dark.click();
-      expect(await until(() => dark.getAttribute('aria-checked') === 'true')).to.equal(true);
+      const previews = [...dlg.querySelectorAll('.row')].find(r => r.textContent.includes('Show previews'));
+      previews.click();
+      expect(await until(() => previews.getAttribute('aria-checked') === 'true')).to.equal(true);
       expect(dlg.open).to.equal(true);
       dlg.close();
       await frames(2);

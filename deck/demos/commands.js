@@ -1,65 +1,82 @@
 import {adopt} from './adopt.js';
+import {explain} from './explain.js';
 
-// One registry, several views: a toolbar bound with bindAll(), a <x3ui-command> element
-// (x3ui-invoke), a JS command with keys, and a stack of duplicate registrations you can
-// push and pop. Keys come from the registry, so remapping one moves it everywhere.
+// A note editor. Bold, Italic and Undo are registered once as commands; the toolbar buttons and the
+// keyboard shortcuts are two ways of running the same command, so they always agree. Undo is
+// available only while the note has an edit to undo (a context flag the editor sets from its history).
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
     const {commands, context, keys} = ui;
-    container.innerHTML = `
-      <style>
-        .cm{font-size:var(--x3-text-sm);display:grid;gap:10px}
-        .cm .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-        .cm button{font:inherit;padding:3px 10px}
-        .cm button.x3-unavailable{opacity:.5}
-        .cm output{font-weight:600}
-        .cm #log{margin:0;padding-left:1.1rem;max-height:7rem;overflow:auto}
+    const {steps, narrate} = explain(container);
+    const k = combo => `<kbd>${keys.format(combo)}</kbd>`;
+    container.append(steps(
+      `Type in the note. <b>Undo</b> lights up: there is now something to undo.`,
+      `Press ${k('Mod+B')} while typing. The note turns bold and the <b>B</b> button turns on with it.`,
+      `Hover a button to see its shortcut, then click <b>Undo</b> or press ${k('Mod+Z')} until it dims again.`,
+    ));
+    const app = document.createElement('div');
+    app.innerHTML = `<style>
+        .note{display:grid;gap:var(--x3-space-2);max-inline-size:36rem}
+        .note .bar{display:flex;gap:var(--x3-space-1)}
+        .note textarea{inline-size:100%;min-block-size:5.5rem}
+        .note .b{font-weight:700} .note .i{font-style:italic}
       </style>
-      <div class="cm">
-        <x3ui-command name="demo.bold" kind="toggle" label="Bold" keys="Alt+Shift+B" group="Format"></x3ui-command>
-        <x3ui-command name="demo.undo" label="Undo" keys="Alt+Shift+Z" when="demo.history" group="Edit"></x3ui-command>
-        <div class="row" id="bar">
-          <button class="x3-secondary" data-command="demo.bold"><b>B</b></button>
-          <button class="x3-secondary" data-command="demo.undo">Undo</button>
-          <button class="x3-secondary" data-command="demo.hello">Hello</button>
-          <label><input type="checkbox" id="hist"> There is history (a context flag)</label>
+      <div class="note">
+        <div class="bar">
+          <button class="x3-quiet" data-command="note.bold"></button>
+          <button class="x3-quiet" data-command="note.italic"></button>
+          <button class="x3-quiet" data-command="note.undo"></button>
         </div>
-        <div class="row">
-          <button class="x3-secondary" id="push">Push a duplicate of "Hello"</button>
-          <button class="x3-secondary" id="pop">Pop it</button>
-          <span>Stack depth: <output id="depth">1</output>; live label: <output id="live">none</output></span>
-        </div>
-        <div>Shortcuts: <output id="hints"></output>. Remap Bold: <button class="x3-secondary" id="remap">Alt+Shift+M</button></div>
-        <ol id="log"></ol>
+        <textarea aria-label="Note">Pick up eggs, milk and coffee on the way home.</textarea>
       </div>`;
-    const q = s => container.querySelector(s);
-    const log = text => { const li = document.createElement('li'); li.textContent = text; q('#log').prepend(li); };
-    context.define('demo.history', {label: 'There is history'});
-    const offs = [];
-    const hello = n => ({name: 'demo.hello', label: n === 1 ? 'Hello' : `Hello (copy ${n})`, keys: ['Alt+Shift+H'], run: () => log(`run: hello #${n}`)});
-    const stack = [commands.register(hello(1))];
-    offs.push(() => stack.splice(0).forEach(f => f()));
-    offs.push(commands.bindAll(container));
-    const on = e => log(`x3ui-invoke ${e.detail.name} value=${e.detail.value} (${e.detail.source})`);
-    container.addEventListener('x3ui-invoke', on, {signal});
-    q('#hist').addEventListener('change', e => context.set('demo.history', e.target.checked), {signal});
-    q('#push').addEventListener('click', () => stack.push(commands.register(hello(stack.length + 1))), {signal});
-    q('#pop').addEventListener('click', () => { if (stack.length > 1) stack.pop()(); }, {signal});
-    q('#remap').addEventListener('click', () => { keys.remap('demo.bold', ['Alt+Shift+M']); paint(); }, {signal});
-    const paint = () => {
-      q('#depth').textContent = commands.depth('demo.hello');
-      q('#live').textContent = commands.get('demo.hello')?.label ?? 'none';
-      q('#hints').textContent = ['demo.bold', 'demo.undo', 'demo.hello'].map(n => `${commands.get(n)?.label} ${commands.get(n)?.display.join('/')}`).join(', ');
-    };
-    commands.addEventListener('change', paint, {signal});
-    commands.addEventListener('registry', paint, {signal});
-    paint();
-    signal.addEventListener('abort', () => {
-      offs.forEach(o => o());
-      keys.remap('demo.bold', null);
-      context.set('demo.history', false);
-      container.replaceChildren();
+    container.append(app);
+    const say = narrate();
+    const note = app.querySelector('textarea');
+    let fmt = {b: false, i: false}, history = [], last = 0;
+
+    // The editor's own state. After changing it, tell the registry so every bound control repaints.
+    const paint = () => { note.classList.toggle('b', fmt.b); note.classList.toggle('i', fmt.i); };
+    const remember = () => { history.push({text: note.value, ...fmt}); context.set('note.canUndo', true); };
+    note.addEventListener('beforeinput', () => {
+      if (!history.length) say('The note has an edit now, so the editor sets its “can undo” flag and Undo becomes available.');
+      if (Date.now() - last > 1000) remember(); // one undo step per burst of typing
+      last = Date.now();
+    }, {signal});
+    // Keep focus in the note when a toolbar button is pressed.
+    app.querySelector('.bar').addEventListener('mousedown', e => e.preventDefault(), {signal});
+
+    context.define('note.canUndo', {label: 'There is an edit to undo'});
+    const toggle = (name, label, icon, key, prop) => ({
+      name, label, icon, kind: 'toggle', group: 'Format', keys: [key], allowInEditable: true,
+      value: () => fmt[prop],
+      run: on => { remember(); fmt = {...fmt, [prop]: on}; paint(); },
     });
+    const off = commands.register([
+      toggle('note.bold', 'Bold', 'bold', 'Mod+B', 'b'),
+      toggle('note.italic', 'Italic', 'italic', 'Mod+I', 'i'),
+      {name: 'note.undo', label: 'Undo', icon: 'undo', group: 'Edit', keys: ['Mod+Z'], allowInEditable: true,
+        when: 'note.canUndo', unavailable: 'Nothing to undo',
+        run: () => {
+          const {text, b, i} = history.pop();
+          note.value = text;
+          fmt = {b, i};
+          paint();
+          context.set('note.canUndo', history.length > 0);
+        }},
+    ]);
+    const unbind = commands.bindAll(app);
+
+    const from = s => (s === 'key' ? 'from the keyboard' : 'from the toolbar');
+    commands.addEventListener('invoke', ({detail: d}) => {
+      if (!d.name.startsWith('note.')) return;
+      if (d.name === 'note.undo') say(history.length ? `Undone ${from(d.source)}. More edits are left to undo.` : 'Nothing left to undo, so the editor clears its flag: the button dims and the shortcut stops.');
+      else say(`${d.name === 'note.bold' ? 'Bold' : 'Italic'} turned ${d.value ? 'on' : 'off'} ${from(d.source)}. The button follows because button and key run the same command.`);
+    }, {signal});
+    commands.addEventListener('refused', ({detail: d}) => {
+      if (d.name === 'note.undo') say(`Undo is unavailable (“${d.why}”). Edit the note first.`);
+    }, {signal});
+
+    signal.addEventListener('abort', () => { unbind(); off(); context.set('note.canUndo', false); container.replaceChildren(); });
   });
 };
