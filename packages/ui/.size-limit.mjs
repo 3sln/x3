@@ -31,7 +31,7 @@ const composition = config => ({...config, plugins: [...(config.plugins ?? []), 
 const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\/|spine\/|internal\/driver/.test(path) ? composition : modifyEsbuildConfig});
 
 export default [
-  entry('@3sln/ui (core)', 'src/core/index.js', 35), // D071 (was 30, D025)
+  entry('@3sln/ui (core)', 'src/core/index.js', 26.6), // 25.64 after context, keys and commands became opt-in drivers (P5.6; was 35, D071)
   entry('@3sln/ui/ssr', 'src/ssr/index.js', 14),
   entry('@3sln/ui/theme', 'src/theme/index.js', 6),
   entry('@3sln/ui/icons/material (manifest)', 'src/icons/material/index.js', 4),
@@ -40,22 +40,22 @@ export default [
   entry('icons: lucide pin index (all 2,490)', 'src/icons/lucide/catalogue-all.js', 30),
   entry('icons: material shard (media)', 'src/icons/material/media.js', 4),
   entry('internal: composition drivers (shared by every composition)', 'src/internal/driver.js', 0.7),
-  entry('@3sln/ui/context', 'src/spine/context.js', 3),
-  entry('@3sln/ui/keys', 'src/spine/keys.js', 5),
-  entry('@3sln/ui/commands', 'src/spine/commands.js', 5),
+  entry('@3sln/ui/context', 'src/spine/context.js', 2.2), // 2.0 (P5.6)
+  entry('@3sln/ui/keys', 'src/spine/keys.js', 4.5), // 4.26: dispatcher + reserved-table loader; key identity is core's (P5.6)
+  entry('@3sln/ui/commands', 'src/spine/commands.js', 5), // 4.74: registry, bind, <x3ui-command> (P5.6)
   entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.25), // 7.21: the driver (create + live picks) replaces the service (P5.3a)
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
   entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2),
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
   entry('@3sln/ui/search/engines', 'src/compositions/search/engines.js', 3),
-  entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 8.6), // 8.58: own code ~7.4 + internal anchors ~1.2; elements resolve their driver (P5.3a)
+  entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 8.7), // 8.63: own code ~7.4 + internal anchors ~1.2; takes the keys driver (P5.6)
   entry('@3sln/ui/nook', 'src/compositions/nook/index.js', 10), // eager: frame, dock, prefs, model, anchors; the parts below load on demand
-  entry('@3sln/ui/nook: menu (lazy)', 'src/compositions/nook/menu.js', 3),
+  entry('@3sln/ui/nook: menu (lazy)', 'src/compositions/nook/menu.js', 3.1), // 3.0: freezes the commands driver's context (P5.6)
   entry('@3sln/ui/nook: options (lazy)', 'src/compositions/nook/options.js', 2),
   entry('@3sln/ui/nook: guide (lazy)', 'src/compositions/nook/guide.js', 3.2), // ~3.0: the guide, its practice scope and the first-run hint; mostly English text (D-pending in P3.4)
   entry('@3sln/ui/nook: touch (lazy)', 'src/compositions/nook/mobile.js', 6), // 5.4: the gesture engine + its own sheet; coarse-pointer devices only (D-pending in P3.2)
   entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 4.5), // own code ~2.8 + internal anchors ~1.2 counted again (D075); keymap loads on demand
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
   entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 3.2), // 3.16: roving, commands mirror, RTL, coarse targets; the element resolves its driver (P5.3a)
-  entry('@3sln/ui/media', 'src/compositions/media/index.js', 4.2), // 4.03 after the P2.1 measurement change
+  entry('@3sln/ui/media', 'src/compositions/media/index.js', 4.3), // 4.25: takes the commands driver (P5.6)
 ];

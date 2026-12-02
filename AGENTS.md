@@ -25,8 +25,11 @@ Rules for every contributor, human or agent:
   No history, decisions, rationale essays, status or budgets (those go in
   DEVLOG.md). See "Writing cards" in `deck/contributing.md`.
 * **Keep core light.** Core (`@3sln/ui`) never imports a composition
-  (`@3sln/ui/<name>`). Every entry has a size budget; a change that breaks one
-  is not done.
+  (`@3sln/ui/<name>`) or the spine (`@3sln/ui/context`, `/keys`, `/commands`),
+  and nothing is mounted on `ui` beyond core: context, keys, commands and every
+  composition are opt-in drivers (`install(ui, options)`) that take the drivers
+  they depend on as options. Every entry has a size budget; a change that
+  breaks one is not done.
 * **Worktrees for parallel work.** Each agent building an item works in its
   own git worktree on its own branch. Never kill processes you did not start.
 * **Scratch** goes in the session scratchpad you were given or in a
@@ -47,6 +50,7 @@ Rules for every contributor, human or agent:
 
 ```
 packages/ui/src/core/**             → "@3sln/ui"
+packages/ui/src/spine/<x>.js        → "@3sln/ui/context" | "/keys" | "/commands" (opt-in drivers)
 packages/ui/src/compositions/<x>/** → "@3sln/ui/<x>"
 packages/ui/src/theme/**            → "@3sln/ui/theme" (DOM-free)
 packages/ui/src/icons/**            → generated icon sets (lucide: lazy shards; "@3sln/ui/icons/material")
