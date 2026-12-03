@@ -15,7 +15,7 @@ export default driver => {
         .files{margin:0;padding:0;list-style:none;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);max-inline-size:28rem}
         .files li{display:flex;align-items:center;gap:var(--x3-space-3);padding-inline:var(--x3-space-3) var(--x3-space-1);min-block-size:var(--x3-row-h)}
         .files li+li{border-block-start:1px solid var(--x3-line)}
-        .files .name{flex:1;min-inline-size:0}.files .meta{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+        .files .name{flex:1;min-inline-size:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.files .meta{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
         .files [data-starred=true] .name::after{content:' ★';color:var(--x3-accent-text)}
       </style>
       <ul class="files" id="list">${FILES.map(([name, folder]) => `<li tabindex="0" data-folder="${folder}">
@@ -24,9 +24,9 @@ export default driver => {
       <x3ui-menu id="m" placement="bottom-end"></x3ui-menu>`;
     const {steps, narrate} = explain(container);
     container.prepend(steps(
-      'Right-click a file, or press and hold it on touch.',
-      'Or press a row\'s <b>⋯</b>: the same menu. Press another row\'s <b>⋯</b> to switch.',
-      'Focus a row: <kbd>Shift+F10</kbd> opens the menu, <kbd>Mod+Backspace</kbd> deletes.',
+      'Right-click or hold a file.',
+      'Or press its <b>⋯</b>.',
+      'On a focused row: <kbd>Shift+F10</kbd> menu, <kbd>Mod+Backspace</kbd> delete.',
     ));
     const say = narrate();
     const list = container.querySelector('#list'), menu = container.querySelector('#m');

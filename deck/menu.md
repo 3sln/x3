@@ -24,7 +24,7 @@ slug: menu
 
 Buttons become `role="menuitem"`, `<hr>` is a separator and a `role="presentation"` element is a group label. Choosing an item fires `x3ui-select` (bubbling, composed) with `detail: {value, item}` and closes the menu and its parents; a `role="menuitemcheckbox"` item toggles `aria-checked` first. Name the menu with `label` (also the title of its phone sheet) or `aria-label` (default: the translated "Menu").
 
-Item styles come from the base sheet, so a menu inside a shadow root needs `ui.css.base` adopted there. Items line up in one text column: when any item has an icon, items without one keep the icon space, and a checkbox item shows its check there. A submenu trigger ends in a chevron that points the way the submenu opens (mirrored in RTL). Delete and other destructive items look like any other item; save red for the confirmation step (see [Dialog](./?c=%2Fdialog.md)).
+Item styles come from the base sheet, so a menu inside a shadow root needs `ui.css.base` adopted there. Items line up in one text column: when any item has an icon, items without one keep the icon space, and a checkbox item shows its check there. A submenu trigger ends in a chevron that points the way the submenu opens (mirrored in RTL, and reversed when the submenu flips to the other side near a screen edge). The keyboard-focused item has a 2px focus ring inside its box; hover and the open submenu's trigger show a fill only. Shortcut hints keep their chord order in RTL, and sit at the end of the row. Delete and other destructive items look like any other item; save red for the confirmation step (see [Dialog](./?c=%2Fdialog.md)).
 
 ## Keyboard and pointer
 
@@ -35,7 +35,7 @@ Item styles come from the base sheet, so a menu inside a shadow root needs `ui.c
 | Forward arrow (Right in LTR, Left in RTL), Enter, Space | On a submenu trigger: open it and focus its first item |
 | Back arrow | Close the submenu and return to its trigger |
 | Escape | Close the top menu only (a submenu before its parent) and return focus. The key stops there: app shortcuts under the menu never see it |
-| Tab | Close the menu |
+| Tab, Shift+Tab | Close the whole menu stack and move focus on from the control that opened it: to the next (or previous) focusable element |
 
 With a mouse or pen, the hovered item is the active item, so arrow keys and Enter continue from it. Hovering a submenu trigger opens it after a short delay. Moving towards an open submenu, even across other items, keeps it open; it switches once the pointer rests on another item.
 
