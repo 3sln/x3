@@ -2485,7 +2485,7 @@ core patches.
     cells work with both (dodo ignores `hasValue`, ours treat a missing one as ready), but a dodo-0.1 `derive` over a
     waiting `@3sln/ui` flag would compute with `undefined`. Scroll anchoring moves `scrollTop` when a row above the
     focused one moves away; the element itself stays put (the test checks the element's position, not scrollTop).
-  - **Decision (D-pending, big): `@3sln/dodo` is a dependency of the data-driven compositions.** Revises D124 and
+  - **Decision (D178, big): `@3sln/dodo` is a dependency of the data-driven compositions.** Revises D124 and
     D150. `@3sln/dodo` is a regular dependency of `@3sln/ui`; compositions that render data-driven lists (settings
     now, keymap next) render with it through one internal seam: the app's own instance (`install(ui, {dodo})`), else
     one shared default per realm, imported on first render (bundlers split it out; an app that never shows such a
@@ -2498,11 +2498,11 @@ core patches.
     by `data-f` as the keymap editor does: more code per screen, scroll and selection still lost); a peer dependency
     (the default would not work out of the box); a static import (every settings-only app pays dodo up front).
     - [ ] **Signed off** (@raystubbs)
-  - **Decision (D-pending): name the driver UI flags** (`@3sln/ui/ui-flags`, option `{flags}`, `flags.labelled()`).
+  - **Decision (D179): name the driver UI flags** (`@3sln/ui/ui-flags`, option `{flags}`, `flags.labelled()`).
     **Why:** maintainer asked for a name implying app/UI-global state; "UIState" overclaims (settings and cells are
     UI state too) and "UIContext" keeps the vague word and reads like dodo's context (seed). `labelled()` because
     `flags.flags()` repeats itself. **Alternatives:** `@3sln/ui/flags` (too vague, maintainer); keeping `flags()`.
-  - **Decision (D-pending): the settings screen re-renders (reconciles) on every batched `change`, hints inline.**
+  - **Decision (D180): the settings screen re-renders (reconciles) on every batched `change`, hints inline.**
     **Why:** one pass keeps group marks, row hints and `when` visibility consistent and synchronous with the change
     event (a per-row `watch` defers to the next frame); keyed reconcile makes the pass cheap and focus-safe.
     **Alternatives:** `watch(prefs.status(id))` per row and a derived group-mark cell (deferred a frame, more nodes).
@@ -3462,6 +3462,18 @@ page flow; accent overuse broke "one accent per screen".
 **Decision**: a command's arguments are fields (`params`), shared with settings and binding-record `args`; the fields driver resolves a presentation per (surface, input, type, option count) from a pure table (`defaultRule`, overridable); nook gets `strip`, `drag` (occlusion-aware, relative travel) and `hint` (hold-Alt) controls from the lazy `@3sln/ui/fields/fast`; all thresholds live in one tunable `FAST` object; the Nook lab card tunes them live. **Why:** maintainer vision (2026-12-02): polished, transferable fast paths are what make nook worth it; feel is judged on a real phone. **Alternatives:** per-command bespoke UI.
 (Recorded in the P5.11 item block.)
 - [ ] **Signed off** (@raystubbs)
+
+### D178 — P5.12: @3sln/dodo is a dependency of the data-driven compositions
+**Decision**: compositions that render data (the settings screen now, the keymap editor next) render with dodo through `src/internal/dodo.js`: an installer's `dodo` option, else one shared default instance per realm, imported lazily on first render. Core, the drivers and leaf controls stay dodo-free; `@3sln/ui/cell` is dropped in favour of `@3sln/dodo/reactive`. Revises D124 and D150. **Why:** maintainer (2026-12-02): reconcile instead of rebuilding (focus loss), user-supplied or shared lazy instance. **Alternatives:** hand-written keyed rendering per composition.
+(Recorded in the P5.12 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D179 — P5.12: the context driver is UI flags
+**Decision**: `@3sln/ui/context` → `@3sln/ui/ui-flags`, option `{flags}`, `flags.labelled()`. **Why:** maintainer: "context" is vague and clashes with dodo's context; UIFlags names app-wide boolean UI facts.
+(Recorded in the P5.12 item block.)
+
+### D180 — P5.12: the settings screen reconciles on every batched change
+**Decision**: one dodo render per batched `change`, save-state hints in the same pass. (Recorded in the P5.12 item block.)
 
 ---
 
