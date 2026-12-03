@@ -125,7 +125,7 @@ describe('nook mobile: geometry (pure)', () => {
     expect(slotAt(TH.originR + TH.slotW * 2.5, 5)).to.equal(2);
     expect(slotAt(TH.originR + TH.slotW * 2 + 3, 5, 1)).to.equal(1); // within 6 px of the border: stay
     expect(slotAt(TH.originR + TH.slotW * 5 + 10, 5)).to.equal(4);
-    expect(slotAt(TH.originR + TH.slotW * 5 + TH.past + 1, 5)).to.equal(-1);
+    expect(slotAt(TH.originR + TH.slotW * 5 + TH.slotW / 2 + 1, 5)).to.equal(-1);
     expect(LOCK.normal).to.equal(16);
   });
 });
@@ -699,5 +699,136 @@ describe('nook mobile: touch trial round 1', () => {
     expect(rows.length).to.equal(2);
     for (const r of rows) expect(r.getBoundingClientRect().height).to.be.at.least(44);
     f.root.querySelector('.nf').hidePopover();
+  });
+});
+
+/* ---- touch trial round 2 (P5.35): a phone-sized page of its own (an iframe: its own width, height and package) ---- */
+const rigs = [];
+async function phoneRig({width = 390, height = 700, hand = 'right', touch = true, six = false} = {}) {
+  const fr = document.createElement('iframe');
+  fr.style.cssText = `position:fixed;left:0;top:0;width:${Math.min(width, innerWidth)}px;height:${Math.min(height, innerHeight)}px;border:0;background:white`; // inside the test page: real input reaches only what is on screen
+  fr.srcdoc = '<!doctype html><html><head></head><body style="margin:0"></body></html>';
+  const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
+  document.body.append(fr);
+  await loaded;
+  const doc = fr.contentDocument, u = install(doc), s = spine(u), t = installToast(u), n = installNook(u, {commands: s.commands, settings: s.settings, toast: t});
+  if (touch) { const env = u.env; u.env = () => ({...env(), touch: true}); } // the quick slots by room, as on a phone
+  const log = [], seekV = cell(600), speedV = cell(1), darkV = cell(false);
+  s.commands.register([
+    {name: 'r.play', label: 'Play', icon: 'play', quick: 99, run: () => log.push(['play'])},
+    {name: 'r.back', label: 'Back 15 seconds', icon: 'back', quick: 90, run: () => log.push(['back'])},
+    {name: 'r.seek', kind: 'range', label: 'Seek', icon: 'forward', quick: 85, min: 0, max: 3600, step: 5, value: seekV, run: v => { seekV.setValue(v); log.push(['seek', v]); }},
+    {name: 'r.speed', kind: 'choice', label: 'Speed', icon: 'speed', quick: 70, value: speedV, options: [0.8, 1, 1.25, 1.5, 2].map(v => ({value: v, label: `${v}×`})), run: v => { speedV.setValue(v); log.push(['speed', v]); }},
+    {name: 'r.dark', kind: 'toggle', label: 'Dark reading', icon: 'dark', quick: 40, value: darkV, run: v => { darkV.setValue(v); log.push(['dark', v]); }},
+    ...(six ? [{name: 'r.mark', label: 'Bookmark', icon: 'bookmark', quick: 30, run: () => log.push(['mark'])}] : []),
+  ]);
+  localStorage.setItem('x3ui:v1:app:app:settings:nook.hinted', 'true');
+  doc.body.innerHTML = `<x3ui-nook-frame app="p" default="on" hand="${hand}"><main style="block-size:100vh"></main></x3ui-nook-frame>`;
+  const f = doc.querySelector('x3ui-nook-frame');
+  expect(await until(() => !!f.handle), 'the nook is up').to.equal(true);
+  const layer = f.use(attach);
+  await frames(2);
+  const rig = {fr, win: fr.contentWindow, doc, f, ui: u, log, sp: s, tidy() {
+    layer.dispose(); f.remove();
+    for (const d of [n, t, s.commands, s.keys, s.flags]) d.dispose();
+    install(doc).dispose();
+    fr.remove();
+  }};
+  rigs.push(rig);
+  return rig;
+}
+afterEach(() => { for (const r of rigs.splice(0)) r.tidy(); });
+
+describe('nook mobile: touch trial round 2 (P5.35)', () => {
+  it('slotAt: past the strip by more than half a slot cancels, and a strip that ends near the screen edge cancels from halfway to the edge', () => {
+    const w = 56, end = TH.originR + 5 * w;
+    expect(slotAt(end + 10, 5, -1, w), 'over the last slot').to.equal(4);
+    expect(slotAt(end + w / 2 - 1, 5, -1, w), 'not yet half a slot past').to.equal(4);
+    expect(slotAt(end + w / 2 + 1, 5, -1, w), 'past half a slot').to.equal(-1);
+    expect(slotAt(end + 10, 5, -1, w, end + 20), 'the edge is 20 px beyond the strip: 10 px past is halfway').to.equal(4);
+    expect(slotAt(end + 11, 5, -1, w, end + 20), 'past halfway to the edge').to.equal(-1);
+    expect(slotAt(end + 8, 5, -1, w, end + 100), 'far from the edge: still half a slot').to.equal(4);
+  });
+
+  it('phone-r2-1: dragging on to the far screen edge, past a strip clamped against it, cancels and runs nothing', async () => {
+    for (const [width, hand] of [[390, 'right'], [390, 'left'], [320, 'right']]) {
+      const r = await phoneRig({width, hand}), f = r.f, c = centre(f), dir = hand === 'right' ? -1 : 1;
+      await input('down', c.x, c.y);
+      for (const dx of [12, 24, 40, 70, 110]) await input('move', c.x + dir * dx, c.y - 6);
+      const last = slots(f).length - 1;
+      await input('move', slotX(f, last), c.y - 6);
+      expect(hot(f), `${width} ${hand}: over the last slot it is lit`).to.equal(last);
+      const edge = hand === 'right' ? 4 : width - 4;
+      await input('move', edge, c.y - 6);
+      expect(hot(f), `${width} ${hand}: at the screen edge nothing is lit`).to.equal(-1);
+      expect(f.root.querySelector('.ml .c')?.textContent, `${width} ${hand}`).to.equal('Let go to cancel');
+      await input('up', edge, c.y - 6);
+      await sleep(80);
+      expect(r.log, `${width} ${hand}: nothing ran`).to.deep.equal([]);
+      r.tidy(); rigs.length = 0;
+    }
+  });
+
+  it('phone-r2-2: slide-up options near the top of a short screen keep 36 px apart, and the raised slot stays on screen', async () => {
+    const r = await phoneRig({height: 408}), f = r.f, c = centre(f);
+    await input('down', c.x, c.y);
+    for (const dx of [12, 24, 40, 70]) await input('move', c.x - dx, c.y - 6);
+    const x = slotX(f, 3); // Speed
+    await input('move', x, c.y - 6);
+    expect(f.root.querySelector('.ml .c').textContent).to.contain('Speed');
+    await sleep(FAST.dwell + 80);
+    for (const dy of [50, 90, 130, 143]) await input('move', x, c.y - 6 - dy);
+    const os = [...f.root.querySelectorAll('.ml .x3f-o')];
+    expect(os, 'the five speeds').to.have.length(5);
+    const ys = os.map(e => parseFloat(e.style.top)).sort((a, b) => a - b);
+    for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1], `gap ${i}`).to.be.at.least(35.9);
+    expect(ys[0], 'the top one on screen').to.be.at.least(8 + 16);
+    const tops = os.map(e => e.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+    for (let i = 1; i < tops.length; i++) expect(tops[i].top, `option ${i} starts below option ${i - 1}`).to.be.at.least(tops[i - 1].bottom - 1);
+    const hotSlot = slots(f).find(e => e.hasAttribute('data-hot'));
+    expect(hotSlot.getBoundingClientRect().top, 'the raised slot is not cut off').to.be.at.least(8);
+    await input('up', x, c.y - 6 - 143);
+  });
+
+  it('nt2-tab-1: the menu\'s quick row shows every quick item, none cut off or hidden behind a scroll, slot 1 on the thumb\'s side (popover and sheet)', async () => {
+    for (const [width, hand] of [[820, 'right'], [820, 'left'], [430, 'right']]) {
+      const r = await phoneRig({width, hand, height: width > 600 ? 900 : 800, six: true}), f = r.f;
+      await f.open('menu');
+      const q = f.root.querySelector('x3ui-popover.menu .qr');
+      expect(await until(() => q.getBoundingClientRect().width > 0 && f.root.querySelector('x3ui-popover.menu').open)).to.equal(true);
+      await sleep(250);
+      const box = q.getBoundingClientRect(), bs = [...q.children], rects = bs.map(b => b.getBoundingClientRect());
+      expect(bs.length, `${width}: six items`).to.equal(6);
+      expect(q.scrollWidth, `${width}: nothing to scroll`).to.be.at.most(q.clientWidth);
+      for (const [i, b] of rects.entries()) {
+        expect(b.left, `${width} ${hand}: item ${i} inside the row (left)`).to.be.at.least(box.left - 0.5);
+        expect(b.right, `${width} ${hand}: item ${i} inside the row (right)`).to.be.at.most(box.right + 0.5);
+        expect(b.width, `${width}: item ${i} at least 44 px`).to.be.at.least(44);
+      }
+      const first = rects[0], second = rects[1];
+      expect(hand === 'right' ? first.left > second.left : first.left < second.left, `${width} ${hand}: slot 1 is on the handle's side`).to.equal(true);
+      r.tidy(); rigs.length = 0;
+    }
+  });
+
+  it('nt2-a11y-2: on a wide screen tapping the nook opens the popover with focus in it (the sheet already took it)', async () => {
+    const r = await phoneRig({width: 820, height: 900}), f = r.f;
+    await f.open('menu');
+    const pop = f.root.querySelector('x3ui-popover.menu');
+    expect(await until(() => pop.open)).to.equal(true);
+    expect(pop.presentation).to.equal('popover');
+    expect(await until(() => f.root.activeElement === pop), 'focus is in the menu, not left on the nook').to.equal(true);
+  });
+
+  it('the parameter panel and the option strip use the system\'s buttons and one outline (the nook root adopts the reset)', async () => {
+    const r = await phoneRig(), f = r.f;
+    const {present} = await import('../../src/compositions/nook/present.js');
+    await present(f, {name: 't.panel', label: 'Panel', enabled: true, kind: 'do', params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui: r.ui, input: 'touch-tap', at: {x: 300, y: 400}});
+    for (const b of f.root.querySelectorAll('.nfp footer button')) expect(getComputedStyle(b).borderTopWidth, b.textContent).to.equal('0px');
+    f.root.querySelector('.nfp').hidePopover();
+    await present(f, r.sp.commands.get('r.speed'), {ui: r.ui, input: 'touch-tap', at: {x: 300, y: 400}});
+    const nf = [...f.root.querySelectorAll('.nf')].find(x => !x.classList.contains('nfp'));
+    expect(getComputedStyle(nf).boxShadow).to.equal('none');
+    expect(getComputedStyle(nf).borderRadius).to.equal('0px');
   });
 });

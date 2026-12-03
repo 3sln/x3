@@ -148,6 +148,7 @@
     "Bell": null,
     "Button": null,
     "Cancel": null,
+    "Click an item in the menu's top row to run it.": null,
     "Click the nook: everything here, with a field to find an action.": null,
     "Done": null,
     "Enter sets. Esc cancels": null,
@@ -225,7 +226,9 @@
     "Type g, pause, then s: the keys that can follow appear by the nook.": null,
     "Unavailable": null,
     "Vibration": null,
-    "Your order": null
+    "With a mouse, clicking is enough: the steps with a key are optional.": null,
+    "Your order": null,
+    "current": null
   },
   "x3ui.palette": {
     "Add shortcut": null,

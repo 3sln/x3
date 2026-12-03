@@ -40,7 +40,7 @@ export const FAST_CSS = `
 .x3f-hint b{font-weight:600;margin-inline-end:var(--x3-space-2)}
 .x3f-hint span{display:grid;justify-items:center;gap:.15rem;min-inline-size:3rem;padding:var(--x3-space-1) var(--x3-space-2);border-radius:var(--x3-radius-3)}
 .x3f-hint span[data-cur]{background:var(--x3-surface-3)}
-.x3f-hint i{font:10px/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-subtle)}
+.x3f-hint i{font:12px/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-muted)}
 .x3f-hint output{font-size:var(--x3-text-lg);font-variant-numeric:tabular-nums;min-inline-size:5ch;text-align:center}
 .x3f-hint u{flex:1;min-inline-size:6rem;block-size:4px;border-radius:2px;text-decoration:none;background:linear-gradient(to right,var(--x3-accent) var(--v),var(--x3-line) 0)}
 .x3f-hint small{color:var(--x3-fg-muted)}
@@ -124,6 +124,7 @@ export function provideFast(fl, ui) {
       return e;
     });
     box.append(...els);
+    box.shifted = spots.shifted;
     let k = -2;
     box.move = (x, y) => {
       const n = dragPick(x - origin.x, y - origin.y, os.length);
@@ -165,7 +166,7 @@ export function provideFast(fl, ui) {
       s.toggleAttribute('data-cur', same(o.value, cur));
       box.append(s);
     });
-    box.say = `${read(f.label)}: ${os.map((o, i) => `${i + 1} ${label(o)}`).join(', ')}`;
+    box.say = `${read(f.label)}: ${os.map((o, i) => `${i + 1} ${label(o)}${same(o.value, cur) ? ` (${T('current')})` : ''}`).join(', ')}`;
     box.key = e => {
       const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
       if (n && os[n - 1]) { set(os[n - 1].value); return 'done'; }

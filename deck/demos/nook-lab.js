@@ -21,14 +21,14 @@ const KNOBS = [ // [label, FAST key, min, max, unit, scale]
 const DEFAULTS = {...FAST};
 const LAB_CSS = `
 .lab{display:flex;flex-wrap:wrap;gap:var(--x3-space-4);align-items:flex-start}
-.lab>.phone{flex:1 1 300px;min-inline-size:0}
-.lab>.knobs{flex:1 1 280px;min-inline-size:0;display:grid;gap:2px;font-size:var(--x3-text-sm)}
+.lab>.phone{flex:3 1 12rem;min-inline-size:0;position:sticky;inset-block-start:0}
+.lab>.knobs{flex:2 1 10rem;min-inline-size:0;display:grid;gap:2px;font-size:var(--x3-text-sm)}
 .knobs label{display:grid;grid-template-columns:1fr auto;gap:0 var(--x3-space-3);align-items:center;min-block-size:2.75rem}
 .knobs label span{grid-column:1}.knobs label output{grid-column:2;font-variant-numeric:tabular-nums;min-inline-size:6ch;text-align:end;color:var(--x3-fg-muted)}
 .knobs label input[type=range]{grid-column:1/-1;inline-size:100%;min-block-size:1.75rem;margin:0}
 .knobs .row{display:flex;gap:var(--x3-space-3);flex-wrap:wrap;align-items:center;min-block-size:2.75rem}
 .knobs .row label{display:flex;grid-template-columns:none;gap:var(--x3-space-2);min-block-size:2.75rem}
-.readout{margin:var(--x3-space-3) 0 0;padding:var(--x3-space-2) var(--x3-space-3);border-radius:var(--x3-radius-2);background:var(--x3-surface-2);font:var(--x3-text-xs)/1.5 var(--x3-font-mono);white-space:pre-wrap;min-block-size:4.5em}
+.readout{margin:var(--x3-space-2) 0 0;padding:var(--x3-space-2) var(--x3-space-3);border-radius:var(--x3-radius-2);background:var(--x3-surface-2);font:var(--x3-text-xs)/1.4 var(--x3-font-mono);white-space:pre-wrap;overflow-wrap:anywhere;min-block-size:5.6em}
 `;
 const PAGE = `<style>
   html,body{margin:0;block-size:100%}body{font:15px/1.4 system-ui,sans-serif;background:var(--x3-bg);color:var(--x3-fg);overflow:hidden}
@@ -44,8 +44,8 @@ export default driver => {
     style.textContent = LAB_CSS;
     const lab = outer.createElement('div'), left = outer.createElement('div'), knobs = outer.createElement('div');
     lab.className = 'lab'; left.className = 'phone'; knobs.className = 'knobs';
-    const {phone, stage, pick} = phoneStage(container, signal, {title: 'A podcast player with one quick item of each shape', natural: 480});
     const readout = outer.createElement('pre');
+    const {phone, stage, pick} = phoneStage(container, signal, {title: 'A podcast player with one quick item of each shape', natural: 480, reserve: () => readout.offsetHeight + 8});
     readout.className = 'readout';
     readout.setAttribute('aria-hidden', 'true');
     left.append(pick, stage, readout);
@@ -86,7 +86,7 @@ export default driver => {
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = install(doc), {commands, settings} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster});
+    const ui = install(doc, {app: 'nook-lab'}), {commands, settings} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster});
     const v = {shuffle: cell(false), speed: cell(1), chapter: cell(3), volume: cell(60)};
     const pct = x => `${x}%`, paint = () => { doc.getElementById('state').textContent = `Speed ${v.speed.getValue()}× · Volume ${v.volume.getValue()}% · Chapter ${v.chapter.getValue()} · Repeat ${v.shuffle.getValue() ? 'on' : 'off'}`; };
     const offs = Object.values(v).map(c => c.onDirty(paint));
@@ -119,7 +119,7 @@ export default driver => {
       }
       const lock = LOCK[n.frame.prefs.sensitivity] ?? LOCK.normal, num = (v, of, unit) => `${v ?? '–'}${unit} of ${of}${unit}`;
       readout.textContent = [
-        `phase ${d.phase}${d.mode ? ` · ${d.mode}` : ''} · slot ${d.slot ?? '–'}${d.expand ? ` · expand → ${d.expand}` : ''}${d.end ? ` · END ${d.end}` : ''}`,
+        `phase ${d.phase}${d.mode ? ` · ${d.mode}` : ''} · slot ${d.slot >= 0 ? d.slot + 1 : '–'}${d.expand ? ` · expand → ${d.expand}` : ''}${d.end ? ` · END ${d.end}` : ''}`,
         `moved ${num(d.dist, lock, ' px')} to lock · angle ${d.angle ?? '–'}° (strip under ${TH.angle}°) · ${d.ms ?? '–'} ms (hold ${TH.hold} ms)`,
         `lift ${Math.round(d.lift ?? 0)} px (slide up starts at ${FAST.lift} px)${d.armed ? ' · rested: armed' : ` · rest needs ${FAST.dwell} ms`}`,
         `${d.target != null ? `target ${d.target} ` : ''}${d.value != null ? `value ${d.value}` : ''}`,

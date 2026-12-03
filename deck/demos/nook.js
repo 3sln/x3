@@ -1,4 +1,4 @@
-import {adopt} from './adopt.js';
+import {install} from '@3sln/ui';
 import {explain} from './explain.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 import {spine} from './spine.js';
@@ -8,19 +8,28 @@ import * as km from '@3sln/ui/keymap';
 
 // A small reading app installed the way an app installs the nook: the frame wraps the app, the tab bar's
 // last cell is a dock (More is the fallback), the app's commands carry `quick` slots, and the app's own
-// CSS hides the tab bar while the nook floats. The reader is a modal with a nook scope.
+// CSS hides the tab bar while the nook floats. The reader is a modal with a nook scope. The app is its own page
+// (an iframe) with its own app id, so its nook preferences are its own and the card's other nook demos keep theirs.
 export default driver => {
   driver.panel('Reading app', (container, signal) => {
-    const ui = adopt(container), {commands, keys, settings} = spine(ui);
-    const n = nook.install(ui, {commands, settings, toast: toast.install(ui), keymap: km.install(ui, {commands})});
+    const outer = container.ownerDocument ?? document;
+    const page = outer.createElement('iframe');
+    page.title = 'A small reading app with the nook';
+    page.style.cssText = 'display:block;inline-size:100%;block-size:27rem;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)';
     const {steps, narrate} = explain(container);
-    container.append(steps(
+    container.append(page);
+    const doc = page.contentDocument;
+    doc.documentElement.style.colorScheme = 'light dark';
+    const ui = install(doc, {app: 'nook-reading-demo'}), {commands, settings} = spine(ui), toaster = toast.install(ui), keymap = km.install(ui, {commands});
+    const n = nook.install(ui, {commands, settings, toast: toaster, keymap});
+    container.insertBefore(steps(
       'Type in the search field, then press <b>Use the nook</b>: it takes the place of More in the tab bar, and the field keeps its text.',
       'Click the nook for everything the app can do. Right-click it for the nook\'s own options: set <b>Button</b> to Floating and the tab bar hides.',
-      'Press <b>Read</b> on a book: the nook moves into the reader and holds only the reader\'s items.'));
-    const app = document.createElement('div');
+      'Press <b>Read</b> on a book: the nook moves into the reader and holds only the reader\'s items.'), page);
+    const app = doc.body;
     app.innerHTML = `
       <style>
+        html,body{margin:0}body{padding:var(--x3-space-3);background:var(--x3-bg);color:var(--x3-fg);font-size:var(--x3-text-sm)}
         .rd{display:grid;gap:var(--x3-space-3);max-inline-size:34rem;font-size:var(--x3-text-sm)}
         .rd ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--x3-space-1)}
         .rd li{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-2);border-radius:var(--x3-radius-2);background:var(--x3-surface-2)}
@@ -31,7 +40,7 @@ export default driver => {
         .tabbar [aria-current]{color:var(--x3-accent-text);font-weight:600}
         x3ui-nook-frame:state(floating) .tabbar{display:none}
       </style>
-      <x3ui-nook-frame app="nook-demo">
+      <x3ui-nook-frame app="nook-reading-demo">
         <div class="rd">
           <div style="display:flex;gap:var(--x3-space-2);flex-wrap:wrap">
             <input type="search" placeholder="Search your books" aria-label="Search your books" style="flex:1 1 12rem">
@@ -44,22 +53,21 @@ export default driver => {
           <h2 style="margin:0;font-size:var(--x3-text-lg)"></h2>
           <p style="margin:0">It was late when the last train left. The nook moved into this dialog: open it to change the text size or close the reader.</p></div></dialog>
       </x3ui-nook-frame>`;
-    container.append(app);
     // the tabs are this page's own: they mark the current section and never navigate the deck
     app.addEventListener('click', e => {
       const a = e.target.closest?.('.tabbar a');
       if (!a) return;
-      e.preventDefault();
+      e.preventDefault(); // the page is an about:blank frame: a link would navigate it
       for (const t of app.querySelectorAll('.tabbar a')) t === a ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current');
       if (a.hash === '#search') app.querySelector('input').focus();
     }, {signal});
     const say = narrate();
-    const $ = s => app.querySelector(s), frame = $('x3ui-nook-frame'), reader = $('dialog');
+    const $ = s => doc.querySelector(s), frame = $('x3ui-nook-frame'), reader = $('dialog');
     const books = ['The Long Road', 'Quiet Rivers', 'Paper Moons'];
     const last = cell(books[0]), dark = cell(false), size = cell('M');
     const read = title => { last.setValue(title); $('h2').textContent = title; reader.showModal(); };
     $('ul').append(...books.map(title => {
-      const li = document.createElement('li');
+      const li = doc.createElement('li');
       li.innerHTML = '<span></span><button class="x3-quiet">Read</button>';
       li.firstChild.textContent = title;
       li.lastChild.addEventListener('click', () => read(title), {signal});
@@ -91,6 +99,7 @@ export default driver => {
         off: 'The nook is off: More is back in the tab bar.',
         scoped: 'The reader registered a nook scope for its dialog, so the nook moved inside with only Text size and Close.'}[now]);
     }, {signal});
-    signal.addEventListener('abort', () => { offs.forEach(f => f()); reader.close(); container.replaceChildren(); });
+    // removing an iframe unloads its document without disconnecting its elements: disconnect the app first
+    signal.addEventListener('abort', () => { offs.forEach(f => f()); reader.close(); doc.body.replaceChildren(); for (const d of [n, keymap, toaster]) d.dispose(); ui.dispose(); container.replaceChildren(); });
   });
 };

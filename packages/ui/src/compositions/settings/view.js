@@ -118,7 +118,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   });
   offs.push(ui.i18n.watch(el, () => { gen++; render(); }));
   // narrow = the container query's own width (40rem): in the list view nothing is current until a group opens
-  const isNarrow = () => el.getBoundingClientRect().width < 40 * (parseFloat(win.getComputedStyle(el.ownerDocument.documentElement).fontSize) || 16);
+  const isNarrow = () => el.getBoundingClientRect().width < 40 * (parseFloat(win.getComputedStyle(el.ownerDocument.documentElement)?.fontSize) || 16);
   if (win.ResizeObserver) {
     let raf = 0; // render after the observer's turn: its own layout change must not loop it
     const ro = new win.ResizeObserver(() => { raf ||= win.requestAnimationFrame(() => { raf = 0; const n = isNarrow(); if (n !== narrow) { narrow = n; render(); } }); });

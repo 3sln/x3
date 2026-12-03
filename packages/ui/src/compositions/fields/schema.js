@@ -158,7 +158,8 @@ export function paramsOf(s) {
 /**
  * Where a drag presentation's `n` options go, nearest first: above the finger at `{x, y}` and toward `side` (+1
  * right, -1 left: away from the thumb), never under or just below the fingertip. Kept inside `{w, h}` with an
- * 8 px margin; the column moves to the other side when it does not fit.
+ * 8 px margin; the column moves to the other side when it does not fit, and stays on screen (`shifted`: beside the
+ * finger, not above it) when there is no room above.
  */
 export function dragSpots(n, {x, y, side = -1, w = 1e4}, c = FAST) {
   const m = 8, half = 56, fit = s => (s > 0 ? x + c.offset + 2 * half < w - m : x - c.offset - 2 * half > m);
@@ -171,8 +172,10 @@ export function dragSpots(n, {x, y, side = -1, w = 1e4}, c = FAST) {
       return {x: cx(x + side * (c.offset / 2 + c.radius * Math.sin(a))), y: Math.max(m + c.row / 2, y - c.gap - c.radius * (1 - Math.cos(a)) - k * c.row * 0.35)};
     });
   }
-  const row = Math.max(28, Math.min(c.row, (y - c.gap - m) / Math.max(1, n - 0.5)));
-  return Array.from({length: n}, (_, k) => ({x: cx(x + side * (c.offset + half)), y: y - c.gap - row * k}));
+  // rows never closer than 36 px (a pill is ~33 px tall); too little room above: the column is kept on screen, level with
+  // the finger and beside it (`shifted`), never overlapped
+  const row = Math.max(36, Math.min(c.row, (y - c.gap - m - 18) / Math.max(1, n - 1))), base = Math.max(y - c.gap, m + 18 + row * (n - 1));
+  return Object.assign(Array.from({length: n}, (_, k) => ({x: cx(x + side * (c.offset + half)), y: base - row * k})), {shifted: base > y - c.gap});
 }
 
 /**

@@ -75,7 +75,7 @@ export default driver => {
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = install(doc), {commands, settings} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster});
+    const ui = install(doc, {app: 'nook-touch-demo'}), {commands, settings} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster});
     const $ = s => doc.querySelector(s);
     // the player's state is cells: the commands read them, so the strip and the seek bar always agree
     const pos = cell(1520), playing = cell(false), speed = cell(1), dark = cell(false);

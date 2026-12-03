@@ -76,6 +76,7 @@ const btn = (doc, cls, part) => {
   b.className = cls;
   b.setAttribute('part', part);
   b.setAttribute('aria-haspopup', 'dialog');
+  b.setAttribute('aria-expanded', 'false');
   b.append(doc.createElement('x3ui-icon'));
   b.firstChild.setAttribute('key', 'nook');
   return b;
@@ -95,7 +96,7 @@ export function defineNook(ui, driver) {
 function build(win, ui, D) {
   let doc = ui.doc, S = shared(ui);
   const frames = new Set();
-  const adopt = root => { root.adoptedStyleSheets = [ui.css.base, D.css.frame]; };
+  const adopt = (root, norm) => { root.adoptedStyleSheets = [...(norm ? [ui.css.norm] : []), ui.css.base, D.css.frame]; }; // the overlay's buttons and fields need the reset
 
   win.customElements.define('x3ui-nook-dock', class X3NookDock extends win.HTMLElement {
     #int; #ro;
@@ -126,6 +127,7 @@ function build(win, ui, D) {
       // label-in-name: the cell is named by its visible text; "Nook" is its description
       this.cell.lastChild.textContent = this.getAttribute('label') || T('More');
       this.cell.setAttribute('aria-description', T('Nook'));
+      this.cell.dataset.tip = T('Nook'); // the tooltip the floating button has (its name and the shortcut)
       if (docked !== this.docked) this.shadowRoot.replaceChildren(docked ? this.cell : doc.createElement('slot'));
       setStates(this.#int, {docked});
     }
@@ -135,7 +137,7 @@ function build(win, ui, D) {
     static observedAttributes = ['app', 'default', 'hand'];
     #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #own = null;
     #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}});
-    #susp = false; #scoped = null; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null;
+    #susp = false; #scoped = null; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null; #says = 0;
 
     constructor() {
       super();
@@ -216,7 +218,12 @@ function build(win, ui, D) {
     /** The commands driver nook shows and runs. */
     get commands() { return D?.drivers.commands ?? null; }
     /** A short message beside the nook, through the `toast` driver (nothing without one). */
-    say(message, options) { return this.drivers.toast?.show(message, options); }
+    say(message, options) {
+      const toast = this.drivers.toast;
+      if (!toast) return;
+      this.#says++; anchors(ui).changed(); // while it shows, the message sits beside the nook (the `status` anchor below)
+      return toast.show(message, {...options, onClose: () => { this.#says--; anchors(ui).changed(); options?.onClose?.(); }});
+    }
 
     /**
      * Start an interaction (a swipe, a held key): its `signal` aborts when the nook changes mode, is
@@ -296,7 +303,7 @@ function build(win, ui, D) {
         console.warn('x3ui-nook-frame: a second frame in the same tree takes over the nook driver and the nook keys');
       D.frame = this;
       frames.add(this);
-      adopt(this.#root);
+      adopt(this.#root, true);
       this.#prefs = null;
       const T = s => ui.i18n.cell(this, t => t(s), 'x3ui.nook'), st = this.#state, group = T('Nook');
       const off = derive([st, T('Nook is off'), T('Not while a dialog is open')], (s, no, modal) => (!s.prefs.enabled ? no : s.suspended ? modal : false));
@@ -413,7 +420,7 @@ function build(win, ui, D) {
       const A = anchors(ui), el = () => this.handle, live = () => !!this.handle;
       const offs = [
         A.provide('hints', {id: 'nook', priority: 10, element: el, when: live, placement: {row: pl, column: pl}, offset: 10}),
-        A.provide('status', {id: 'nook', priority: 10, element: el, when: () => live() && ui.env().compact, placement: pl, offset: 12}),
+        A.provide('status', {id: 'nook', priority: 10, element: el, when: () => live() && (ui.env().compact || this.#says > 0), placement: pl, offset: 12}),
       ];
       this.#provide = () => offs.forEach(f => f());
       this.#emit();

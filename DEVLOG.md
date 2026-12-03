@@ -3405,6 +3405,90 @@ core patches.
   - Harness (Chromium): 820x1180 touch with a key seen: recorder shows `<kbd>Q</kbd> …` (38 px wide, display flex); 320x640 sheet
     scrolled to half: Close visible at the top of the dialog.
 
+- [x] **P5.35 Nook trials — touch round 2 + desktop round 1 fixes.** Two work lists: `.claude/coord/trials/nook-touch/round-2/synthesis.md`
+  (build f0d8595) and `.claude/coord/trials/nook-desktop/round-1/synthesis.md` (same build): every Fix, Direction and single-vote item
+  plus the core menu check-mark bug from P5.32. Not in either synthesis, so not done: nd-d10 (the menu over the reader text), nd-a8
+  (practice nook over the guide's Close, plain h2), nd-a9 (dock focus ring clipped, doubled sequence-hint border). Commit: see branch.
+  Each finding was reproduced first with the harness (real CDP touch at 390x844, 430x932, 320x640, 820x1180 and the 408 px phone; real
+  mouse and keys on the flashcard demo and the card at 1280x800 and 1024x768) and checked again after the fix. Every new test fails with
+  the sources (or, for the demo tests, the demos) reverted to f0d8595 and passes now, in Chromium and Firefox. Not reproduced: the
+  right-click sub-sheet of nd-d1 (it is the same path as ND-04, which did reproduce and is fixed).
+  - **Touch, strip (phone-r2-1):** `slotAt(d, n, prev, w, edge)` cancels past the strip's end by more than half a slot (`TH.past`, 36 px,
+    is gone), and a strip that ends near the screen edge cancels from halfway between its end and the edge (the finger cannot go half a
+    slot beyond it). Reproduced: at 390 (docked and floating), 430 and 320 a drag to x=4 ran the last slot (or opened it). The strip's
+    icon row also keeps 40 px below the room's top, so the raised slot is never partly above the screen.
+  - **Touch, slide-up options (phone-r2-2):** `dragSpots` keeps rows at least 36 px apart (a pill is ~33 px; the old 28 px floor made the
+    2x and 1.5x pills overlap by 8 px in the 408 px phone) and, with no room above the finger, slides the whole column down beside it
+    (`spots.shifted`); the magnified value then goes to the other side. `fields/fast.js` 3.88 -> 3.94 KB.
+  - **Menu quick row (nt2-tab-1):** `.qr` wraps and its buttons flex between 44 px and 72 px, so six slots at 416 px (the popover) share the
+    row at 63 px and nine fit in two rows: no scroll, nothing cut, slot 1 on the handle's side (checked: popover left and right, docked
+    left, the 430 sheet, 390, 320). Arrow keys sort by row, then x.
+  - **Unstyled buttons (nt2-tab-2, nt2-a11y-1, nt2-tab-4):** the nook's overlay root adopts `norm` (the panel's Cancel and Run were 2 px
+    outset UA buttons). The deck's `phoneStage` calls `adopt(container)` too, so the width toggle (320/390/430) has system styles, 44 x 44
+    targets and a pressed state that looks selected. `.nf` (the option strip's popover) draws no shadow or radius of its own, so the strip
+    shows one outline.
+  - **Tablet focus (nt2-a11y-2):** on a touch screen the menu popover (not the sheet) takes focus itself (`tabindex=-1`), as the sheet does.
+  - **Demos (touch):** the phone stage forwards an outer `resize` to the page inside, so a gesture in the phone cancels as it would on a
+    phone (phone-r2-3: lifting after an outer resize no longer plays Back 15 s); the lab's knobs sit beside the phone from a ~370 px pane up
+    (flex 3:2), the phone column is sticky and the phone's height leaves room for the readout, so the readout is visible while gesturing
+    (1180x820: readout at y 490-557); the readout numbers slots from 1 (the trace detail's `slot` stays 0-based; the card says so).
+  - **Core menu (both syntheses):** (1) `[aria-checked=true]::before` was outranked by the icon-gutter rule (0,1,2 against 0,1,1). The gutter
+    rule is now `:where(menu:has(icon)>item:not(:has(icon)))::before` (specificity 0,0,1, same bytes) and applies to any item with
+    `aria-checked` (so radios keep their gutter); the nook-options workaround sheet is deleted. (2) Hover counts only after the first real
+    pointer move inside the menu: `opened()` clears `#live`, `pointerover` is ignored until a `pointermove` with movement arrives (that move
+    then runs the hover), so a menu or sheet that opens under a resting pointer opens no submenu and End and the arrows work. Measured:
+    Chromium sends a fake `pointerover` with `movementX/Y` 0 and no `pointermove`; Firefox sends nothing until a real move. ND-04 (End
+    ended on the Button submenu) reproduced in the card at 1024x768. **Core bytes:** 26 596 -> 26 600 of 26.6 KB (budget unchanged).
+    The hover code costs about 40 B; it was paid for in the same files: tidier button selectors in sheets.js (-25 B), the submenu
+    `placement="end-start"` attribute nothing read (the menu's own `placement` getter answers it) and the undocumented `{separator: true}`
+    item form of `fillMenu` (-12 B). Core is now at its budget to the byte.
+  - **Radios (nd-a5):** Side, Button and Swipe sensitivity items are `menuitemradio` (set after `fillMenu`; nothing in core).
+  - **Nook, desktop:** `aria-expanded="false"` on the handle and the cell from the start (nd-a3); the docked cell has `data-tip` "Nook", so it
+    shows the floating button's tooltip with the shortcut (nd-d3); closing the menu restores focus to the nook or to what had it, also
+    through the pick's own shadow tree, which the popover's restore cannot see (nd-a1); a message the nook says (why a slot is unavailable,
+    Undo) sits beside it through the `status` anchor while it shows, not bottom-centre (nd-d9); the guide opens at its heading (an
+    `autofocus` h2 with `tabindex=-1` and no ring) and not on Close, and the keyboard guide has a pointer step ("Click an item in the menu's
+    top row to run it", ticked by a run from the menu's row or its list) and a note that the key steps are optional with a mouse (nd-d2,
+    ND-05); the hold-row and option-row digits are 12 px in the label colour (nd-a2); the spoken option row marks the current option
+    (nd-a6); the shortcut editor lists `quick.N` for every slot that holds an item, counted when the editor opens (ND-01: while its dialog
+    is up the nook is suspended and `quick()` is empty, so the old live filter hid all nine); turning off "Hints while holding a key"
+    unmounts `<x3ui-key-hints>` and restores the sequence timeout, so sequence hints go too (ND-03); leaving a range readout (Enter or
+    Escape) re-shows the focused nook's strip (ND-06); in forced colours the chip in the selected row is CanvasText on Canvas (nd-a4); the
+    dock cell's focus ring is inset, so it is not clipped at the window's bottom edge.
+  - **First-run hint (nd-d4):** it was stored the moment the module loaded; a page that reloaded at once (the deck's cold start) lost it. It
+    is now stored once it has been seen: dismissed (a button, touching the nook, any surface opening) or after 2 s on screen. Closing it
+    because the nook went away does not count.
+  - **Demos share nothing (ND-02, nd-d6):** the settings driver keys by the install app id, not the frame's `app` attribute, so every demo in
+    the page stored under `app`. The flashcard, touch and lab pages use `install(doc, {app})` with their own ids, and the reading demo is
+    now an iframe page too (`nook-reading-demo`; its dialog, dock and tab bar work the same). The flashcard demo is a 704 px window
+    scaled to the pane (it was 22rem x the pane's width, so a 1024 window got phone sheets: nd-d8), has a Show answer button in a session
+    (nd-d5), says "Your new shortcut works now" only while the editor is open (nd-d7), and its steps start with the mouse.
+  - **Cards:** nook.md (a Mouse column in the depth table, the menu's top row, focus return, radio items, half-slot and screen-edge cancel,
+    36 px option spacing, tooltip, the message beside the nook, hint wording for both inputs and when it is stored, the guide, "Button
+    (Auto, In the bar, Floating)", the app id that scopes preferences, aria-expanded, the status anchor, limitations); nook-lab.md
+    (layout, readout slots from 1).
+  - **Flake fixed on the way:** the settings view's `isNarrow` read `getComputedStyle(...).fontSize` from a rAF that can run after its iframe
+    is gone; Firefox then answers null (the "settings: mounts, renders and tears down" demo test failed on it in two full runs). Guarded with `?.`.
+  - **Decisions (D-pending):** (a) raise `nook: menu` 3.1 -> 3.3 KB (3.27 measured) and `nook: guide` 3.2 -> 3.3 KB (3.29). **Why:** focus
+    return, the wrapping row, touch popover focus and the forced-colours chip; the pointer step, the mouse note and the hint's
+    seen-marking. **Alternatives:** drop the guide's pointer step (rejected: a major finding). `fields/fast` stays at 4 KB (3.94), `nook:
+    touch` at 6.8 (6.68), core at 26.6. (b) ND-05 reads "focus on the first actionable step" as the heading: the guide's steps are text,
+    not controls, and the only control was Close. **Alternatives:** focus the practice nook (it would show its focus strip, noisy).
+    (c) The hint is stored on sight for 2 s, or on dismissal, not at once. **Alternatives:** store on dismissal only (a hint nobody
+    dismisses would repeat forever).
+  - Tests (Chromium + Firefox): nook-mobile.test.js "touch trial round 2" (slotAt, the edge cancel at 390 right and left and 320, option
+    spacing and the raised slot in a 408 px page, the quick row at 800 and 430 in both hands, popover focus, panel buttons and the strip's
+    outline; a phone is an iframe in the test page), nook.test.js "desktop trial round 1" and "guide and menu details for a mouse"
+    (aria-expanded, tooltip, focus return by Escape and by a picked row, the message beside the nook, hint stored once seen, radios,
+    system buttons, guide heading focus and the pointer step, forced-colours chip), nook-desktop.test.js (sequence hints off with the
+    switch, editor rows, the strip after Escape, digit size and colour, the current option; two older tests updated), overlays-trial.test.js
+    (a menu under a resting pointer, the check in a menu of icons, radios), shadow-rtl.test.js (the reading demo as an iframe, outer
+    resize cancels, the toggle's states and sizes, lab layout and slot numbers, the flashcard app id, Show answer and caption), node
+    fastpaths (no overlap, shifted). The hover test's synthetic `pointerover` makes it fail without the fix in Firefox too.
+  - Harness (Chromium): the card at 390x844, 430x932 and 820x1180 (phone demo: strip mid-gesture, a drag to the edge cancels with "Let go
+    to cancel", the menu's quick row inside its sheet, slide-up options 36 px apart, an outer resize mid-gesture leaves the time alone),
+    the lab at the same sizes, the card at 1280x800 and 1024x768 (hint on a cold context, dock tooltip "Nook ⌥M", popover menus in the
+    scaled 704 px window, focus back on the cell after Escape, guide at its heading, the reading demo with its own app id).
 
 ## Phase 6 — App migrations
 

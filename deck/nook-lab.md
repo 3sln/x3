@@ -7,7 +7,7 @@ slug: nook-lab
 
 # Nook lab
 
-Use the lab to try and tune how the [nook](./?c=%2Fnook.md) asks for a value: options in place of the strip, options that follow your finger, the hold-Alt row, a panel, or the menu's field. The phone below has one quick item of each shape, the knobs beside it (below it on a narrow screen) change the thresholds while you try them, each showing its value, and the trace draws what the recogniser measured and decided. A width toggle (320, 390, 430) changes the phone's width; the phone scales down to fit its pane.
+Use the lab to try and tune how the [nook](./?c=%2Fnook.md) asks for a value: options in place of the strip, options that follow your finger, the hold-Alt row, a panel, or the menu's field. The phone below has one quick item of each shape, the knobs beside it (below it only when the pane is very narrow) change the thresholds while you try them, each showing its value, and the trace draws what the recogniser measured and decided. The phone and its readout stay in view while the knobs scroll. A width toggle (320, 390, 430) changes the phone's width; the phone scales down to fit its pane.
 
 <deck-demo id="x3ui-nook-lab" src="/demos/nook-lab.js"></deck-demo>
 
@@ -61,7 +61,7 @@ Each knob is a key of `FAST` from `@3sln/ui/fields`. The values are read on ever
 
 ## Reading the trace
 
-With **Gesture trace** on, the lab draws the finger's path in pink and, once options appear, where they appeared (a blue circle the size of the dead zone) and one blue line per option of travel. The readout under the phone prints each step: the phase (`pressed`, `strip`, `menu`), the mode (`drag` once options appear), the slot under the finger, which presentation it expanded to and how the gesture ended (`run`, `open`, `commit`, `cancel`, `menu`); then the measured values against the threshold that decides them: distance moved against the direction-lock distance, the angle against the 35° split, elapsed time against the hold time, the lift above the strip's line against the slide-up distance, and whether the slot has rested long enough to be armed; then the option or value targeted. The trace detail carries the same numbers (`dist`, `angle`, `ms`, `lift`).
+With **Gesture trace** on, the lab draws the finger's path in pink and, once options appear, where they appeared (a blue circle the size of the dead zone) and one blue line per option of travel. The readout under the phone prints each step: the phase (`pressed`, `strip`, `menu`), the mode (`drag` once options appear), the slot under the finger (1 is nearest your thumb, as in the nook's own strip), which presentation it expanded to and how the gesture ended (`run`, `open`, `commit`, `cancel`, `menu`); then the measured values against the threshold that decides them: distance moved against the direction-lock distance, the angle against the 35° split, elapsed time against the hold time, the lift above the strip's line against the slide-up distance, and whether the slot has rested long enough to be armed; then the option or value targeted. The trace detail carries the same numbers (`dist`, `angle`, `ms`, `lift`); its `slot` counts from 0.
 
 Any app can watch the same steps: set `frame.trace = true` and listen for `x3ui-nook-trace` on the frame.
 

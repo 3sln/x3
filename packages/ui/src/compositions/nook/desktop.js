@@ -37,7 +37,7 @@ export const DESKTOP_CSS = `
 .qh .hd{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3) var(--x3-space-1);color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
 .qh .row{display:flex;flex-wrap:nowrap;overflow:hidden;padding:0 var(--x3-space-2)}
 .qh .q{flex:0 0 4.5rem;display:grid;justify-items:center;align-content:start;gap:.2rem;padding:var(--x3-space-2) 2px var(--x3-space-1);border-radius:var(--x3-radius-3);--x3-icon-size:1.35rem}
-.qh .q i{font:var(--x3-weight-regular) 10px/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-subtle)}
+.qh .q i{font:var(--x3-weight-regular) 12px/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-muted)}
 .qh .q span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.25;text-align:center;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .qh .q[data-off]{opacity:.4}
 .qh .q[data-on]{background:var(--x3-surface-3)}
@@ -48,6 +48,7 @@ export const DESKTOP_CSS = `
 .qh li kbd{font-size:var(--x3-text-xs)}
 .sr{position:fixed;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .handle:focus-visible,.cell:focus-visible{opacity:1;outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
+.cell:focus-visible{outline-offset:calc(var(--x3-focus-width) * -1)}
 @media (forced-colors:active){.qh .card{border:1px solid CanvasText;box-shadow:none}.qh .q[data-on]{outline:1px solid CanvasText}}
 `;
 
@@ -141,6 +142,8 @@ export default function attach(nook) {
       ac.abort(); x.end();
       ctl.end(commit);
       hide();
+      const h = nook.handle;
+      if (h && h.getRootNode().activeElement === h) show('focus'); // the nook still has focus: its numbered strip stays
     };
     x.signal.addEventListener('abort', () => finish(false));
     // this layer owns the keyboard until it finishes: nothing reaches the keys driver or the hold controller
@@ -215,8 +218,9 @@ export default function attach(nook) {
   /* ---- the sequence overlay and the hold controller come with <x3ui-key-hints> in the nook's root ---- */
   function sync() {
     if (dead) return;
-    const want = ready && nook.isConnected && nook.mode !== 'off', hh = nook.prefs.holdHints;
+    const hh = nook.prefs.holdHints;
     if (km && typeof hh === 'boolean' && hh !== km.configure().holdHints) km.configure({holdHints: hh}); // the person's switch
+    const want = ready && nook.isConnected && nook.mode !== 'off' && km.configure().holdHints; // it turns the sequence hints off too
     if (want && !hints) {
       seq = km.keys.configure().sequenceTimeout;
       km.keys.configure({sequenceTimeout: Infinity});

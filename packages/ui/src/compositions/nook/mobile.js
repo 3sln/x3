@@ -24,7 +24,7 @@ import {FAST, paramsOf, read} from '../fields/schema.js';
 import {provideFast} from '../fields/fast.js';
 
 /** Recogniser thresholds in CSS px / ms (concept §4.2). The fast paths' own are `FAST` in @3sln/ui/fields. */
-export const TH = {slop: 10, angle: 35, originR: 26, slotW: 56, minSlotW: 44, above: 92, hold: 480, menuCommit: 80, flick: 0.45, past: 36, hyst: 6};
+export const TH = {slop: 10, angle: 35, originR: 26, slotW: 56, minSlotW: 44, above: 92, hold: 480, menuCommit: 80, flick: 0.45, hyst: 6};
 /** Direction-lock distance per swipe sensitivity (the user's pref). */
 export const LOCK = {gentle: 26, normal: 16, quick: 10};
 
@@ -40,11 +40,15 @@ export function perpLift(dx, dy, u) {
   if (ny > 0) { nx = -nx; ny = -ny; }
   return dx * nx + dy * ny;
 }
-/** The slot under an inward distance `d`: -1 at the origin or well past the end; `prev` adds hysteresis. */
-export function slotAt(d, n, prev = -1, w = TH.slotW) {
+/**
+ * The slot under an inward distance `d`: -1 at the origin or past the strip's end by more than half a slot; `prev` adds
+ * hysteresis. `edge` is the distance from the nook to the screen edge it slides towards: a strip that ends near the edge
+ * cancels from halfway between its end and the edge, since the finger cannot go half a slot beyond it.
+ */
+export function slotAt(d, n, prev = -1, w = TH.slotW, edge = 1e4) {
   if (d < TH.originR) return -1;
-  const i = Math.floor((d - TH.originR) / w);
-  if (i >= n) return d > TH.originR + n * w + TH.past ? -1 : n - 1;
+  const i = Math.floor((d - TH.originR) / w), end = TH.originR + n * w;
+  if (i >= n) return d > end + Math.min(w / 2, (edge - end) / 2) ? -1 : n - 1;
   if (prev >= 0 && i !== prev && Math.abs(d - TH.originR - w * Math.max(i, prev)) < TH.hyst) return prev;
   return i;
 }
@@ -196,7 +200,8 @@ export default function attach(nook) {
         const n = g.slots.length;
         g.phase = 'strip'; g.mode = 'strip'; g.slot = -1; g.since = now();
         g.w = clamp(room / n, TH.minSlotW, TH.slotW);
-        g.sy = Math.max(bx.t + 28, g.y0 - TH.above); // the icon row's centre: above the fingertip and the thumb pad
+        g.edge = g.inward > 0 ? (win.visualViewport?.width ?? win.innerWidth) - g.x0 : g.x0; // to the screen edge the strip runs towards
+        g.sy = Math.max(bx.t + 40, g.y0 - TH.above); // the icon row's centre: above the fingertip and the thumb pad
         at(el('div', 'o', L), g.x0, g.y0);
         icon('close', L.lastChild);
         g.strip = at(el('div', 's', L), Math.min(center(g, 0), center(g, n - 1)) - g.w / 2 - 4, g.sy);
@@ -245,10 +250,10 @@ export default function attach(nook) {
       function updateStrip(g) {
         const dx = g.x - g.x0, dy = g.y - g.y0, lift = perpLift(dx, dy, g.u), t = now();
         // the strip rides above the live finger as it rises (the slots are still picked from the nook's centre)
-        g.sy = Math.max(box(layer).t + 28, Math.min(g.y0, g.y) - TH.above);
+        g.sy = Math.max(box(layer).t + 40, Math.min(g.y0, g.y) - TH.above);
         if (g.strip) g.strip.style.top = `${g.sy}px`;
         if (g.mode === 'strip') {
-          const i = slotAt(dx * g.inward, g.slots.length, g.slot, g.w);
+          const i = slotAt(dx * g.inward, g.slots.length, g.slot, g.w, g.edge);
           if (i !== g.slot) { g.slot = i; g.since = t; if (i >= 0) tick(g, 5); }
           g.far = i < 0 && dx * g.inward > TH.originR; // slid on past the last slot
           g.strip.toggleAttribute('data-dim', g.far);
@@ -279,7 +284,7 @@ export default function attach(nook) {
           if (!e.classList.contains('x3f-call')) continue;
           const r = e.getBoundingClientRect();
           if (r.bottom > f.y - 12 && r.top < f.y + 12 && r.left < f.x + 12 && r.right > f.x - 12) {
-            at(e, f.x + g.side * (r.width / 2 + 40), f.y + r.height / 2);
+            at(e, f.x + (g.ctl.shifted ? -g.side : g.side) * (r.width / 2 + 40), f.y + r.height / 2); // the options hold that side when they were moved down level with the finger
             keep(e, bx);
           }
         }

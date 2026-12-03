@@ -14,18 +14,31 @@ export default driver => {
     const outer = container.ownerDocument ?? document;
     const page = outer.createElement('iframe');
     page.title = 'A flashcard app with the nook';
-    page.style.cssText = 'display:block;inline-size:100%;block-size:22rem;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)';
+    // The app is a desktop window: 704 px wide (the nook's desktop presentations need 40rem), scaled down to a narrower pane
+    const W = 704, H = 416, wrap = outer.createElement('div');
+    wrap.style.cssText = 'position:relative';
+    page.style.cssText = `display:block;position:absolute;inset:0 auto auto 0;box-sizing:border-box;inline-size:${W}px;block-size:${H}px;transform-origin:0 0;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)`;
+    wrap.append(page);
     const {steps, narrate} = explain(container);
-    container.append(page);
+    container.append(wrap);
+    const host = container.host ?? container, fit = () => {
+      const k = Math.min(1, ((host.clientWidth || W) - 2) / W);
+      page.style.transform = k < 1 ? `scale(${k})` : '';
+      wrap.style.inlineSize = `${W * k}px`;
+      wrap.style.blockSize = `${H * k}px`;
+    };
+    const ro = new outer.defaultView.ResizeObserver(fit);
+    ro.observe(host);
+    fit();
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
-    const ui = install(doc), {commands, keys, settings} = spine(ui), keymap = km.install(ui, {commands}), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, keymap, toast: toaster});
+    const ui = install(doc, {app: 'nook-desktop-demo'}), {commands, keys, settings} = spine(ui), keymap = km.install(ui, {commands}), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, keymap, toast: toaster});
     const k = c => `<kbd>${keys.format(c)}</kbd>`, alt = `<kbd>${keys.isMac ? '⌥' : 'Alt'}</kbd>`;
     container.insertBefore(steps(
-      `Click inside the app, then hold ${alt} for half a second: the quick items appear by the nook, numbered. Press <kbd>1</kbd> while holding to study.`,
-      `In the session, ${k('Space')} shows the answer and ${k('Alt+1')} … ${k('Alt+4')} grade it.`,
+      `Click the nook in the status bar: everything the app can do, with the quick items in the top row. Or click inside the app, then hold ${alt} for half a second: the quick items appear by the nook, numbered. Press <kbd>1</kbd> while holding to study.`,
+      `In the session, <b>Show answer</b> (or ${k('Space')}) shows the answer and the quick items (or ${k('Alt+1')} … ${k('Alt+4')}) grade it.`,
       `Press <kbd>g</kbd> and wait: the keys that can follow appear by the nook. Press <kbd>2</kbd> to go to Kanji.`,
-      'Press <kbd>?</kbd> for the shortcuts, pick <b>Study now</b> and record a new key. It works at once, and the app remembers it.'), page);
+      'Press <kbd>?</kbd> for the shortcuts, pick <b>Study now</b> and record a new key. It works at once, and the app remembers it.'), wrap);
     const say = narrate();
     doc.body.innerHTML = `
       <style>
@@ -36,12 +49,13 @@ export default driver => {
         .dk .row{display:flex;gap:8px;flex-wrap:wrap}
         .dk .card{display:grid;place-content:center;text-align:center;gap:6px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);font-size:1.4rem}
         .dk .card small{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+        .dk .card button{justify-self:center}
         .dk footer{display:flex;align-items:center;justify-content:space-between;border-block-start:1px solid var(--x3-line);min-block-size:3rem;color:var(--x3-fg-muted)}
       </style>
       <x3ui-nook-frame app="nook-desktop-demo" default="on">
         <div class="dk">
           <div class="row" id="decks" role="group" aria-label="Decks"></div>
-          <div class="card" aria-live="polite"><span></span><small></small></div>
+          <div class="card" aria-live="polite"><span></span><small></small><button type="button" class="x3-primary" id="reveal" hidden>Show answer</button></div>
           <footer><span id="status"></span><x3ui-nook-dock label="Menu"></x3ui-nook-dock></footer>
         </div>
       </x3ui-nook-frame>`;
@@ -60,8 +74,11 @@ export default driver => {
       $('.card span').textContent = session ? front : deck.name;
       $('.card small').textContent = !session ? `${deck.cards.length} cards` : revealed ? back : `Card ${i + 1} of ${deck.cards.length}`;
       $('#status').textContent = session ? `Studying ${deck.name}` : 'Ready';
+      $('#reveal').hidden = !session || revealed;
       st.setValue({deck, revealed, studying: !!session});
     };
+    const reveal = () => { revealed = true; paint(); };
+    $('#reveal').addEventListener('click', reveal);
     const goTo = d => { deck = d; i = 0; paint(); };
     $('#decks').append(...decks.map(d => {
       const b = Object.assign(doc.createElement('button'), {className: 'x3-secondary', textContent: d.name, onclick: () => goTo(d)});
@@ -73,7 +90,7 @@ export default driver => {
       i = 0; revealed = false;
       const grade = g => () => { revealed = false; if (++i >= deck.cards.length) end(); else paint(); };
       session = n.scope('study', [
-        {name: 'study.reveal', label: 'Show answer', icon: 'show', group: 'Study', keys: ['Space'], disabled: when(s => s.revealed && 'Already shown'), run: () => { revealed = true; paint(); }},
+        {name: 'study.reveal', label: 'Show answer', icon: 'show', group: 'Study', keys: ['Space'], disabled: when(s => s.revealed && 'Already shown'), run: reveal},
         ...['Again', 'Hard', 'Good', 'Easy'].map((label, j) => ({name: `study.${label.toLowerCase()}`, label, icon: ['replay', 'flag', 'success', 'star'][j], group: 'Study',
           quick: 104 - j, keys: [`${j + 1}`], disabled: when(s => !s.revealed && 'Show the answer first'), run: grade(label)})),
         {name: 'study.end', label: 'End session', icon: 'stop', group: 'Study', keys: ['E'], run: end},
@@ -90,9 +107,9 @@ export default driver => {
     const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
     on(f, 'x3ui-nook-open', e => e.detail.view === 'quick' && say('Holding Alt shows the quick items, numbered from the left like your digit row. Press a digit while holding, or Alt+digit any time.'));
     on(keymap, 'sequence', e => e.detail?.candidates && say(`${e.detail.prefix} is waiting for the next key, with no time limit; Escape cancels. The hints beside the nook list what can follow.`));
-    on(keymap, 'change', () => say('Your new shortcut works now, shows in every hint, and is saved for this app.'));
+    on(keymap, 'change', () => doc.querySelector('x3ui-keymap-editor') && say('Your new shortcut works now, shows in every hint, and is saved for this app.')); // only while the editor is open: loading saved keys says nothing
     paint();
     // removing an iframe unloads its document without disconnecting its elements: disconnect the app first
-    signal.addEventListener('abort', () => { session?.(); offs.forEach(o => o()); doc.body.replaceChildren(); for (const d of [n, keymap, toaster]) d.dispose(); ui.dispose(); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { ro.disconnect(); session?.(); offs.forEach(o => o()); doc.body.replaceChildren(); for (const d of [n, keymap, toaster]) d.dispose(); ui.dispose(); container.replaceChildren(); });
   });
 };

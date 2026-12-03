@@ -151,7 +151,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       const opts = [...r.card().querySelectorAll('.x3f-hint span')];
       expect(opts.map(o => o.textContent)).to.deep.equal(['11x', '21.5x', '32x'], 'numbered 1..n');
       expect(opts[0].hasAttribute('data-cur')).to.equal(true, 'the current value is marked');
-      expect(r.f.root.querySelector('.sr').textContent).to.include('Speed: 1 1x, 2 1.5x, 3 2x');
+      expect(r.f.root.querySelector('.sr').textContent).to.include('Speed: 1 1x (current), 2 1.5x, 3 2x');
       expect(speed.getValue()).to.equal(1, 'nothing guessed');
       expect(r.alt(three_.code, three_.pc, three_.mac).defaultPrevented).to.equal(true);
       expect(await until(() => speed.getValue() === 2)).to.equal(true);
@@ -213,8 +213,8 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(r.menu(), 'the arrow belongs to the readout, not the menu').to.equal(null);
       r.down({key: 'Enter', code: 'Enter'}, h);
       expect(await until(() => vol.getValue() === 6)).to.equal(true);
-      expect(r.shown()).to.equal(false);
       expect(r.f.root.querySelector('.sr').textContent).to.equal('Volume: 6');
+      expect(await until(() => r.card()?.dataset.kind === 'focus' && r.shown()), 'the nook still has focus: its numbered strip stays').to.equal(true);
     });
 
     it('a choice with more options than fit (hintMax) asks in the menu instead', async () => {
@@ -499,6 +499,77 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       r.alt(two.code, two.pc, two.mac);
       await sleep(60);
       expect(runs.length).to.equal(2, 'the unavailable slot runs nothing');
+    });
+  });
+}
+
+for (const [name, mac] of [['PC', false], ['Mac', true]]) {
+  describe(`nook desktop trial round 1 (P5.35) on ${name}`, () => {
+    it('ND-03: turning off "Hints while holding a key" turns off the sequence hints too (and on brings them back)', async () => {
+      const r = await rig({mac, cmds: [{name: 'go.deck', label: 'Go to deck', keys: ['G D'], run: () => runs.push(['go.deck'])}]});
+      expect(r.hints(), 'on: mounted').to.not.equal(null);
+      r.f.setPref({holdHints: false});
+      expect(await until(() => r.hints() === null)).to.equal(true);
+      r.down({key: 'g', code: 'KeyG'}, r.doc.body);
+      await sleep(700);
+      expect(r.f.root.querySelector('x3ui-key-hints'), 'no sequence hints').to.equal(null);
+      expect(r.sp.keys.configure().sequenceTimeout, 'the sequence is back on the ordinary timeout: nothing waits for a hint').to.equal(1500);
+      r.down({key: 'Escape', code: 'Escape'}, r.doc.body);
+      r.f.setPref({holdHints: true});
+      expect(await until(() => r.hints() !== null)).to.equal(true);
+      r.down({key: 'g', code: 'KeyG'}, r.doc.body);
+      expect(await until(() => r.hints().matches(':popover-open'))).to.equal(true);
+    }).timeout(6000);
+
+    it('ND-01: the shortcut editor lists quick.1..N (the occupied slots) and finds them by "quick"', async () => {
+      const r = await rig({mac, cmds: three()});
+      r.down({key: '?', code: 'Slash', shiftKey: true}, r.doc.body);
+      const ed = await (async () => { await until(() => r.doc.querySelector('dialog[open] x3ui-keymap-editor')); return r.doc.querySelector('dialog[open] x3ui-keymap-editor'); })();
+      expect(ed).to.not.equal(null);
+      const text = () => (ed.shadowRoot ?? ed).textContent;
+      expect(await until(() => text().includes('Quick item 1'))).to.equal(true);
+      for (const n of [1, 2, 3]) expect(text(), `Quick item ${n}`).to.include(`Quick item ${n}`);
+      expect(text(), 'an empty slot has nothing to remap').to.not.include('Quick item 4');
+      const find = (ed.shadowRoot ?? ed).querySelector('input[type=search]');
+      find.value = 'quick';
+      find.dispatchEvent(new r.win.Event('input', {bubbles: true}));
+      await sleep(50);
+      expect(text()).to.include('Quick item 2');
+      r.doc.querySelector('dialog[open]').close();
+    });
+
+    it('ND-06: leaving a range readout (Enter or Escape) keeps the focused nook\'s numbered strip', async () => {
+      const vol = cell(5);
+      const r = await rig({mac, cmds: [item('p.vol', 90, {kind: 'range', label: 'Volume', min: 0, max: 10, step: 1, value: vol, run: v => vol.setValue(v)})]});
+      const h = r.handle();
+      h.focus();
+      r.down({key: '1', code: 'Digit1'}, h);
+      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
+      r.down({key: 'Escape', code: 'Escape'}, h);
+      expect(await until(() => r.card()?.dataset.kind === 'focus' && r.shown()), 'the strip is back after Escape').to.equal(true);
+      expect(vol.getValue()).to.equal(5);
+      h.blur();
+      expect(await until(() => !r.shown()), 'and goes when focus leaves').to.equal(true);
+    });
+
+    it('the hold row\'s digits are 12 px in the label colour (not the faintest text)', async () => {
+      const r = await rig({mac, cmds: three()});
+      r.altDown();
+      expect(await until(r.shown)).to.equal(true);
+      const i = r.card().querySelector('.q i'), span = r.card().querySelector('.q span');
+      expect(getComputedStyle(i).fontSize).to.equal('12px');
+      expect(getComputedStyle(i).color).to.equal(getComputedStyle(span).color);
+      r.altUp();
+    });
+
+    it('a hold-Alt choice row says which option is current', async () => {
+      const speed = cell(1);
+      const r = await rig({mac, cmds: [item('p.speed', 90, {kind: 'choice', label: 'Speed', options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), value: speed, run: v => speed.setValue(v)})]});
+      const one = digit(1);
+      r.alt(one.code, one.pc, one.mac);
+      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
+      expect(r.f.root.querySelector('.sr').textContent).to.include('1 1x (current), 2 1.5x, 3 2x');
+      r.down({key: 'Escape', code: 'Escape'});
     });
   });
 }

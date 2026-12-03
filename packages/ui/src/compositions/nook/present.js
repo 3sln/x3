@@ -13,7 +13,7 @@ import {paramsOf, read} from '../fields/schema.js';
 import {provideFast} from '../fields/fast.js';
 
 export const PRESENT_CSS = `
-.nf{scroll-padding:var(--x3-inset-top) var(--x3-inset-right) var(--x3-inset-bottom) var(--x3-inset-left);position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--x3-fg);max-inline-size:calc(100vw - 16px - var(--x3-inset-left) - var(--x3-inset-right))}
+.nf{scroll-padding:var(--x3-inset-top) var(--x3-inset-right) var(--x3-inset-bottom) var(--x3-inset-left);position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;box-shadow:none;border-radius:0;overflow:visible;color:var(--x3-fg);max-inline-size:calc(100vw - 16px - var(--x3-inset-left) - var(--x3-inset-right))}
 .nf>.x3f-strip{max-inline-size:100%;flex-wrap:wrap;justify-content:flex-end;direction:ltr;border-radius:1.5rem}
 .nf>.x3f-strip[data-left]{justify-content:flex-start}
 .nf>.x3f-strip>input{flex:1 1 6rem;min-inline-size:6rem;min-block-size:2.75rem}

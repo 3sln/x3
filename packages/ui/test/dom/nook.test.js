@@ -384,8 +384,7 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
   it('the first time the nook appears in an app: one calm hint beside it, stored as shown, gone on Got it, never again', async () => {
     const f = mount({on: true});
     expect(await until(() => hintOf(f)?.matches(':popover-open'))).to.equal(true);
-    expect(f.prefs.hinted).to.equal(true, 'stored the moment it shows');
-    expect(stored('hinted')).to.equal(true);
+    expect(f.prefs.hinted).to.equal(false, 'not stored yet: a page that goes away at once shows it again');
     expect(hintOf(f).getAttribute('role')).to.equal('note');
     const labels = [...hintOf(f).querySelectorAll('button')].map(b => b.textContent);
     expect(labels).to.deep.equal(['Show me', 'Got it'], 'no side switch without touch');
@@ -393,6 +392,8 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
     expect(r.bottom).to.be.at.most(h.top + 1, 'above the handle');
     hintOf(f).querySelector('button:last-child').click();
     expect(hintOf(f)).to.equal(null);
+    expect(await until(() => f.prefs.hinted), 'stored once it has been seen and dismissed').to.equal(true);
+    expect(stored('hinted')).to.equal(true);
     f.remove();
     const g = mount({on: true});
     await frames(3);
@@ -726,5 +727,149 @@ describe('x3ui-nook-frame: anchors and disconnect', () => {
     expect(nook.frame).to.equal(f);
     expect(sp.commands.has('nook.enabled')).to.equal(true);
     expect(A.ids('hints')).to.include('nook');
+  });
+});
+
+describe('x3ui-nook-frame: desktop trial round 1 (P5.35)', () => {
+  const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+  const press = key => (deep() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {key, code: key, bubbles: true, cancelable: true, composed: true}));
+
+  it('the handle and the dock cell have aria-expanded="false" from the start, true while the menu is open, and the cell has the floating button\'s tooltip', async () => {
+    hinted();
+    const f = mount({on: true, dock: true});
+    await until(() => state(f, 'docked'));
+    const cell = f.handle;
+    expect(cell.getAttribute('aria-expanded'), 'the cell, before any open').to.equal('false');
+    expect(handleOf(f).getAttribute('aria-expanded'), 'the floating handle, before any open').to.equal('false');
+    expect(cell.dataset.tip, 'its name, as the floating button\'s aria-label').to.equal('Nook');
+    await f.open('menu');
+    expect(cell.getAttribute('aria-expanded')).to.equal('true');
+    f.close();
+    await until(() => cell.getAttribute('aria-expanded') === 'false');
+  });
+
+  it('closing the menu by Escape or by picking a row returns focus to where it was: the nook if it had it, else the element Alt+M left', async () => {
+    sample(); hinted();
+    const f = mount({on: true});
+    await frames(2);
+    const field = f.querySelector('#field'), h = handleOf(f);
+    h.focus();
+    await f.open('menu');
+    expect(await until(() => menuOf(f).open && deep() !== h), 'focus moved into the menu').to.equal(true);
+    press('Escape');
+    expect(await until(() => !menuOf(f).open)).to.equal(true);
+    expect(await until(() => f.root.activeElement === h), 'the nook button again').to.equal(true);
+    // opened from elsewhere (Alt+M): focus goes back to that element
+    field.focus();
+    await f.open('menu');
+    await until(() => menuOf(f).open);
+    press('Escape');
+    expect(await until(() => document.activeElement === field && !menuOf(f).open), 'the field it was in').to.equal(true);
+    // a row picked: the same
+    await f.open('menu');
+    await until(() => menuOf(f).open && rows(f).length);
+    rows(f).find(r => r.textContent.includes('About')).click();
+    expect(await until(() => !menuOf(f).open)).to.equal(true);
+    expect(await until(() => document.activeElement === field), 'after picking a row').to.equal(true);
+  });
+
+  it('a message about a quick item that is unavailable sits beside the nook on a wide screen too, and the anchor goes with it', async () => {
+    sample(); hinted();
+    const f = mount({on: true});
+    await frames(2);
+    const plain = ui.env().compact ? 'nook' : 'viewport';
+    expect(A.resolve('status').id, 'a plain toast: the default place').to.equal(plain);
+    const i = f.quick().findIndex(s => s.name === 'fmt.clear');
+    await f.runQuick(i, {source: 'menu'});
+    expect(A.resolve('status').id, 'while the reason shows').to.equal('nook');
+    expect(await until(() => [...document.querySelectorAll('x3ui-toasts')].some(t => t.matches(':popover-open')))).to.equal(true);
+    const t = [...document.querySelectorAll('x3ui-toasts')].find(x => x.matches(':popover-open')), h = handleOf(f).getBoundingClientRect();
+    await frames(3);
+    const r = t.getBoundingClientRect();
+    expect(r.bottom <= h.top + 4 && Math.abs(r.right - h.right) < 40, `above the nook: toast ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}, nook ${Math.round(h.left)},${Math.round(h.top)}`).to.equal(true);
+    toaster.clear();
+    expect(await until(() => A.resolve('status').id === plain)).to.equal(true);
+  });
+
+  it('the first-run hint is stored as shown only once it was seen: dismissed, or on screen for 2 s (a page that goes away at once shows it again)', async () => {
+    const f = mount({on: true});
+    expect(await until(() => hintOf(f)?.matches(':popover-open'))).to.equal(true);
+    expect(stored('hinted')).to.not.equal(true);
+    f.remove(); // the page goes away before it was seen
+    const g = mount({on: true});
+    expect(await until(() => hintOf(g)?.matches(':popover-open')), 'shown again').to.equal(true);
+    await sleep(2100);
+    expect(stored('hinted'), 'on screen for 2 s: seen').to.equal(true);
+  }).timeout(6000);
+
+  it('the options menu: Side and Button are radio items with exactly one checked', async () => {
+    hinted();
+    const f = mount({on: true});
+    await frames(2);
+    await f.open('options');
+    const m = optionsMenu(f);
+    await until(() => m.open);
+    const groups = [...m.querySelectorAll(':scope > x3ui-menu')].map(sub => [...sub.querySelectorAll(':scope > button')]).filter(items => items.some(b => b.hasAttribute('aria-checked')));
+    expect(groups.length, 'Side and Button').to.be.at.least(2);
+    for (const items of groups) {
+      expect(items.every(b => b.getAttribute('role') === 'menuitemradio')).to.equal(true);
+      expect(items.filter(b => b.getAttribute('aria-checked') === 'true')).to.have.length(1);
+    }
+  });
+
+  it('the panel and every nook surface use the system\'s button styles (the nook\'s root adopts the reset)', async () => {
+    sample(); hinted();
+    const f = mount({on: true});
+    await frames(2);
+    const {present} = await import('../../src/compositions/nook/present.js');
+    await present(f, {name: 't.panel', label: 'Panel', enabled: true, kind: 'do', params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui, input: 'touch-tap', at: {x: 300, y: 400}});
+    const b = [...f.root.querySelectorAll('.nfp footer button')];
+    expect(b.map(x => x.textContent)).to.deep.equal(['Cancel', 'Run']);
+    for (const x of b) expect(getComputedStyle(x).borderTopStyle === 'outset' || getComputedStyle(x).borderTopWidth === '2px', 'no UA outset border').to.equal(false);
+    f.root.querySelector('.nf').hidePopover();
+    await present(f, {name: 't.pick', label: 'Pick', enabled: true, kind: 'choice', value: 1, options: [1, 2, 3].map(v => ({value: v, label: `N${v}`})), run() {}}, {ui, input: 'touch-tap', at: {x: 300, y: 400}});
+    const nf = [...f.root.querySelectorAll('.nf')].find(x => !x.classList.contains('nfp')), cs = getComputedStyle(nf);
+    expect(cs.boxShadow, 'one outline: the strip draws it, not the popover around it').to.equal('none');
+    expect(cs.borderRadius).to.equal('0px');
+    nf.hidePopover();
+  });
+});
+
+describe('x3ui-nook-frame: guide and menu details for a mouse (P5.35)', () => {
+  const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+  const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const rgb = s => s.match(/[\d.]+/g).slice(0, 3).map(Number);
+  const ratio = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+  it('the keyboard guide opens at its heading (not on Close) and says clicking is enough; running a practice item from the menu\'s quick row ticks its own step', async () => {
+    sample(); hinted();
+    const f = mount({on: true});
+    await frames(2);
+    const g = await f.open('guide'), d = g.el;
+    expect(await until(() => f.scoped?.name === 'guide')).to.equal(true);
+    expect(d.scrollTop, 'at the top').to.equal(0);
+    expect(deep(), 'focus on the heading, with the first step in view').to.equal(d.querySelector('h2'));
+    expect(d.textContent).to.contain('With a mouse, clicking is enough');
+    const step = [...d.querySelectorAll('li')].find(li => li.textContent.includes('menu\'s top row'));
+    expect(step, 'a step with a pointer path').to.not.equal(undefined);
+    expect(step.hasAttribute('data-done')).to.equal(false);
+    await f.open('menu');
+    expect(await until(() => quickRow(f).length === 3)).to.equal(true);
+    quickRow(f)[0].click(); // Star, from the quick row
+    expect(await until(() => step.hasAttribute('data-done')), 'ticked by a click').to.equal(true);
+    d.close();
+  });
+
+  it('forced colours: the shortcut chip in the highlighted row stays readable', async function () {
+    cmds([{name: 'k.one', label: 'Alpha', icon: 'home', group: 'K', quick: 1, keys: ['S'], run() {}}]); hinted();
+    const f = mount({on: true});
+    await frames(2);
+    try {
+      await executeServerCommand('media', {forcedColors: 'active'});
+      await f.open('menu');
+      expect(await until(() => rows(f).some(r => r.getAttribute('aria-selected') === 'true' && r.querySelector('kbd')))).to.equal(true);
+      const kbd = rows(f).find(r => r.getAttribute('aria-selected') === 'true').querySelector('kbd'), cs = getComputedStyle(kbd);
+      expect(ratio(cs.color, cs.backgroundColor), `${cs.color} on ${cs.backgroundColor}`).to.be.at.least(4.5);
+    } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
   });
 });

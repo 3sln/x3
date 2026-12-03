@@ -14,6 +14,7 @@ import {cell} from '../../internal/cells.js';
 export const GUIDE_CSS = `
 .x3g{display:grid;gap:var(--x3-space-3);max-inline-size:34rem}
 .x3g h2,.x3g p,.x3g ol{margin:0}
+.x3g h2:focus-visible{outline:none}
 .x3g p{color:var(--x3-fg-muted)}
 .x3g ol{padding:0;list-style:none;display:grid;gap:var(--x3-space-2)}
 .x3g li{display:flex;gap:var(--x3-space-2);align-items:center}
@@ -44,6 +45,7 @@ const TOUCH = [
 ];
 const KEYS = [
   ['menu', 'Click the nook: everything here, with a field to find an action.', 'nook.menu'],
+  ['click', 'Click an item in the menu\'s top row to run it.'],
   ['quick', 'Hold Alt: the quick items appear beside the nook, numbered.', (ui, keys) => (keys?.isMac ? '⌥' : ui.i18n.text(ui.doc.body, tr => tr('Alt'), 'x3ui.keymap'))],
   ['digit', 'Press a number while you hold it to run that item.', 'quick.1'],
   ['seq', 'Type g, pause, then s: the keys that can follow appear by the nook.', (ui, keys) => keys?.format('G S')],
@@ -74,10 +76,13 @@ export function open(nook, view, {ui}) {
     make(doc, 'p', T('One button for everything this app can do. It works the same in every 3sln app, so you learn it once.')),
     make(doc, 'p', T(touch ? 'It sits in a bottom corner on your side, or at the end of the bottom bar.' : 'It sits in a bottom corner or in the app\'s bar, and the keyboard reaches everything without it.')),
     make(doc, 'p', T('Try it now: while this guide is open, the nook holds three practice items.')),
+    ...(touch ? [] : [make(doc, 'p', T('With a mouse, clicking is enough: the steps with a key are optional.'))]),
     list, say,
     make(doc, 'p', T(touch ? 'Slide back to where you started to cancel. Your side, swipe sensitivity and vibration are in the nook\'s options.' : 'Hints while holding a key, your side and the button are in the nook\'s options.')),
     ok);
   d.append(f);
+  h.tabIndex = -1;
+  h.setAttribute('autofocus', ''); // the dialog opens at its heading, not on Close
   (ui.layers.topModal?.container ?? doc.body).append(d);
   adopt(ui, d.getRootNode());
 
@@ -96,6 +101,7 @@ export function open(nook, view, {ui}) {
   const ran = (step, m) => {
     const s = m?.source;
     if (s === 'strip') done(step === 'speed' ? 'speed' : 'strip');
+    if (s === 'menu' || s === 'nook') done('click'); // from the menu's quick row or its list: the pointer's way
     if (s === 'alt-digit' || s === 'handle') done('digit');
     if (s === 'key' && step === 'star') done('seq');
   };
@@ -115,8 +121,7 @@ export function open(nook, view, {ui}) {
 export function hint(nook, ui) {
   const h = nook.handle;
   if (!h || nook.prefs.hinted) return;
-  nook.setPref({hinted: true});
-  const doc = ui.doc, T = s => nook.t(s), touch = ui.env().touch, root = nook.root;
+  const doc = ui.doc, win = ui.win, T = s => nook.t(s), touch = ui.env().touch, root = nook.root;
   adopt(ui, root);
   const pop = make(doc, 'div', '', 'hint'), row = make(doc, 'div'), offs = [];
   pop.setAttribute('popover', 'manual');
@@ -124,7 +129,9 @@ export function hint(nook, ui) {
   pop.dataset.x3Layer = 'none';
   const btn = (text, run) => { const b = make(doc, 'button', T(text)); b.type = 'button'; b.addEventListener('click', run); row.append(b); return b; };
   pop.append(make(doc, 'p', T(touch ? 'This is the nook: tap it for everything here, or swipe it sideways for your quick items.' : 'This is the nook: click it for everything here, or hold Alt for your quick items.')), row);
-  const close = () => { offs.splice(0).forEach(f => f()); if (pop.matches(':popover-open')) pop.hidePopover(); pop.remove(); };
+  // marked as shown once it has been seen: dismissed, or on screen for 2 s (a page that reloads at once shows it again)
+  const mark = () => { if (!nook.prefs.hinted) nook.setPref({hinted: true}); };
+  const close = seen => { if (seen !== false) mark(); offs.splice(0).forEach(f => f()); if (pop.matches(':popover-open')) pop.hidePopover(); pop.remove(); };
   const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
   btn('Show me', () => { close(); nook.open('guide'); });
   // touch: the side in one tap (it is the one preference that matters before anything else)
@@ -136,7 +143,7 @@ export function hint(nook, ui) {
   const end = () => {
     stop?.();
     const a = nook.handle;
-    if (!a || nook.scoped) return close();
+    if (!a || nook.scoped) return close(false); // the nook went away: not seen, so not marked
     if (side) side.textContent = T(nook.prefs.hand === 'left' ? 'Right-handed?' : 'Left-handed?');
     stop = ui.place.track(pop, a, {placement: (nook.prefs.hand === 'right') !== nook.matches(':dir(rtl)') ? 'top-end' : 'top-start', offset: 12,
       onClose: vis('hidden'), onPlace: vis('')});
@@ -147,5 +154,7 @@ export function hint(nook, ui) {
   on(h, 'pointerdown', close);
   root.append(pop);
   pop.showPopover();
+  const seen = win.setTimeout(() => nook.handle && mark(), 2000);
+  offs.push(() => win.clearTimeout(seen));
   end();
 }

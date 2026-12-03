@@ -3,6 +3,7 @@
 // count) and a pick inline over every listed command, grouped. Unavailable commands stay listed,
 // dimmed, with their reason: the menu is the annotated "everything", unlike the palette.
 import {sheet} from '../../internal/driver.js';
+import {restoreFocus} from '../../core/popover.js';
 import {fold, install as picker} from '../pick/index.js';
 import {commandRow, runCommand} from '../pick/commands.js';
 import {menuGroups} from './model.js';
@@ -16,8 +17,8 @@ export const MENU_CSS = `
 .mhd{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-1) var(--x3-space-1) var(--x3-space-1) var(--x3-space-4);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
 .mhd span{flex:1}
 .mhd button{display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg-muted);cursor:pointer}
-.qr{display:flex;justify-content:safe center;gap:var(--x3-space-1);padding:0 var(--x3-space-2) var(--x3-space-2);overflow-x:auto;scrollbar-width:none}
-.qr button{flex:0 0 4.5rem;display:grid;justify-items:center;align-content:start;gap:.2rem;padding:var(--x3-space-2) 2px;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg);font-size:var(--x3-text-xs);cursor:pointer;--x3-icon-size:1.35rem}
+.qr{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--x3-space-1);padding:0 var(--x3-space-2) var(--x3-space-2)}
+.qr button{flex:1 1 2.75rem;min-inline-size:2.75rem;max-inline-size:4.5rem;display:grid;justify-items:center;align-content:start;gap:.2rem;padding:var(--x3-space-2) 2px;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg);font-size:var(--x3-text-xs);cursor:pointer;--x3-icon-size:1.35rem}
 .qr span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;text-align:center;color:var(--x3-fg-muted)}
 .menu:not(:state(sheet)) .cl{display:none}
 .mhd button:hover,.qr button:hover{background:var(--x3-state-hover)}
@@ -28,7 +29,8 @@ export const MENU_CSS = `
 .pk{display:flex;flex-direction:column;min-block-size:0;flex:1;border-block-start:1px solid var(--x3-line)}
 `;
 // the embedded pick is part of this one surface, not a card inside it
-const FLAT = '.inline .shell{background:none;border-radius:0;box-shadow:none}';
+// (forced colours: a shortcut chip keeps a light ground in the highlighted row, so it gets its own text colour)
+const FLAT = '.inline .shell{background:none;border-radius:0;box-shadow:none}@media (forced-colors:active){.row[aria-selected=true] kbd{color:CanvasText;background:Canvas}}';
 
 const menus = new WeakMap(); // frame -> controller
 
@@ -48,7 +50,7 @@ function build(nook, ui) {
   pop.innerHTML = '<div class="mhd"><x3ui-icon key="nook"></x3ui-icon><span></span><button type="button" class="find" hidden><x3ui-icon key="search"></x3ui-icon></button><button type="button" class="opt"><x3ui-icon key="settings"></x3ui-icon></button><button type="button" class="cl"><x3ui-icon key="close"></x3ui-icon></button></div><div class="qr" role="toolbar"></div><div class="pk"></div>';
   root.append(pop);
   const $ = s => pop.querySelector(s), qr = $('.qr'), find = $('.find');
-  let after = null, offs = [], anchor = null;
+  let after = null, offs = [], anchor = null, back = null;
 
   const source = {
     id: 'nook',
@@ -120,7 +122,7 @@ function build(nook, ui) {
   // arrows move along the row as it is drawn (1 nearest the thumb on touch, 1 leftmost with a keyboard)
   qr.dir = 'ltr';
   qr.addEventListener('keydown', e => {
-    const bs = [...qr.children].sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left), i = bs.indexOf(e.target);
+    const at = b => b.getBoundingClientRect(), bs = [...qr.children].sort((a, b) => at(a).top - at(b).top || at(a).left - at(b).left), i = bs.indexOf(e.target);
     const to = {ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: bs.length - 1}[e.key];
     if (i < 0 || to == null || !bs[to]) return;
     e.preventDefault();
@@ -130,9 +132,12 @@ function build(nook, ui) {
   $('.cl').addEventListener('click', close);
   find.addEventListener('click', () => { const text = pick.input.value; close(); nook.drivers.search?.open(text); });
 
+  // closing returns focus to where it was (the field inside is in another shadow tree, which the popover's own restore does not see through)
+  const within = n => { for (; n; n = n.parentNode ?? n.host) if (n === pop) return true; return false; };
   pop.addEventListener('x3ui-close', () => {
     offs.splice(0).forEach(f => f());
     anchor?.setAttribute('aria-expanded', 'false');
+    restoreFocus(doc, back ?? anchor, within);
     const name = after;
     after = null;
     if (name) setTimeout(() => cmds.invoke(name, undefined, {source: 'nook'}), 0); // once focus is back
@@ -157,10 +162,11 @@ function build(nook, ui) {
       const thaw = cmds.flags?.freeze();
       if (thaw) offs.push(thaw);
       pop.show(from);
+      back = pop.invoker; // the focus to come back to: the nook itself when it was clicked, else whatever had it
       from.setAttribute('aria-expanded', 'true');
       pick.input.value = '';
       // touch: list first, no keyboard popping up; with a keyboard, focus the field
-      if (ui.env().touch) pick.query(); else pick.open('');
+      if (ui.env().touch) { pick.query(); if (pop.presentation !== 'sheet') { pop.tabIndex = -1; pop.focus({preventScroll: true}); } } else pick.open('');
     },
     close,
     dispose() { close(); pick.dispose(); pop.remove(); menus.delete(nook); },
