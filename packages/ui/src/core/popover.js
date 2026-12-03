@@ -11,7 +11,6 @@
 // anchor (id of the anchor, same tree), label (sheet title), popover (auto|manual), surface.
 // Custom states: :state(sheet), :state(top), :state(flip) (placed on the far side), :state(free) (no anchor: centred).
 import {place} from './place.js';
-import {gesture} from './gesture.js';
 
 export const KEY = Symbol.for('@3sln/ui');
 /** The package installed for the element's document, or null. */
@@ -28,34 +27,6 @@ export const setState = (internals, name, on) => {
 export function restoreFocus(doc, el, within) {
   const ae = deepActive(doc);
   if (el?.isConnected && el.checkVisibility?.() !== false && (!ae || ae === doc.body || within(ae))) el.focus({preventScroll: true});
-}
-
-/**
- * Drag a sheet down by its grip to dismiss it. `target` is what moves, `dismiss()` closes it.
- * Motion goes through ui.motion, so reduced motion fades instead of sliding.
- */
-export function sheetDrag(ui, grip, target, dismiss) {
-  let t0 = 0, dy = 0;
-  const move = el => { el.style.translate = `0 ${dy}px`; };
-  return gesture.drag(grip, {
-    axis: 'y', threshold: 4,
-    onDown: () => { t0 = performance.now(); dy = 0; },
-    onStart: () => { target.style.transition = 'none'; },
-    onMove: (e, g) => { dy = Math.max(0, e.clientY - g.y); move(target); },
-    onEnd: () => {
-      const v = dy / Math.max(1, performance.now() - t0);
-      const from = `0 ${dy}px`;
-      target.style.removeProperty('transition');
-      if (dy > target.offsetHeight * 0.3 || v > 0.6) {
-        const a = target.animate([{translate: from}, {translate: '0 100%'}], ui.motion.timing('sheet-down'));
-        a.finished.then(() => { dismiss(); target.style.removeProperty('translate'); a.cancel(); }, () => {});
-      } else {
-        target.style.removeProperty('translate');
-        target.animate([{translate: from}, {translate: '0 0'}], ui.motion.timing('sheet-up', {fill: 'none'}));
-      }
-    },
-    onCancel: () => { target.style.removeProperty('transition'); target.style.removeProperty('translate'); },
-  });
 }
 
 export const POPOVER_CSS = `
@@ -94,7 +65,7 @@ export function makePopover(win) {
     static get observedAttributes() { return ['label']; }
     /** Element or `{x, y}` point the popover is placed against. Set by show(anchor) or resolved on open. */
     anchor = null;
-    #int = null; #stop = null; #restore = null; #pres = 'popover'; #unwatch = null; #drag = null; #ready = false; #swap = null;
+    #int = null; #stop = null; #restore = null; #pres = 'popover'; #unwatch = null; #drag = null; #ready = false; #swap = null; #gen = 0;
 
     constructor() {
       super();
@@ -123,14 +94,13 @@ export function makePopover(win) {
       if (ui && !this.#ready) {
         this.#ready = true;
         this.shadowRoot.adoptedStyleSheets = [ui.css.base, ...this.sheetNames.map(n => ui.css[n])].filter(Boolean);
-        this.#drag = sheetDrag(ui, this.shadowRoot.querySelector('.grip'), this, () => this.hidePopover());
         this.#unwatch = ui.i18n.watch(this, () => this.refreshText());
       }
       this.refreshText();
     }
     disconnectedCallback() {
       this.#close();
-      if (this.#ready) { this.#drag?.(); this.#unwatch?.(); this.#ready = false; this.#drag = this.#unwatch = null; }
+      if (this.#ready) { this.#unwatch?.(); this.#ready = false; this.#unwatch = null; }
     }
     attributeChangedCallback() { if (this.isConnected) this.refreshText(); }
 
@@ -147,6 +117,9 @@ export function makePopover(win) {
     toggle(anchor) { this.open ? this.hide() : this.show(anchor); }
     /** The element that had focus when it opened (what focus returns to). */
     get invoker() { return this.#restore; }
+    /** What a finger drags to dismiss the sheet (its grip; a menu's whole sheet), and the slop in px. */
+    get dragArea() { return this.shadowRoot.querySelector('.grip'); }
+    dragSlop = 4;
     /** Called once the popover is open and placed (menus focus here). A sheet takes focus. */
     opened() { if (this.#pres === 'sheet') { this.tabIndex = -1; this.focus({preventScroll: true}); } }
 
@@ -187,6 +160,10 @@ export function makePopover(win) {
             onClose: () => this.hide(), // the anchor left its clip or went away
           });
         }
+        if (this.#pres === 'sheet') { // the drag code loads on the first sheet (outside core)
+          const g = ++this.#gen;
+          import('./sheet-drag.js').then(m => { if (g === this.#gen && this.open) this.#drag = m.sheetDrag(ui, this.dragArea, this, () => this.hidePopover(), this.dragSlop); });
+        }
         this.dispatchEvent(new win.CustomEvent('x3ui-open', {bubbles: true, composed: true}));
         this.opened();
       } else {
@@ -200,6 +177,7 @@ export function makePopover(win) {
 
     #close() {
       this.#stop?.(); this.#stop = null;
+      this.#gen++; this.#drag?.(); this.#drag = null;
       uiOf(this)?.layers.remove(this);
       this.ownerDocument.removeEventListener('keydown', this.#esc, true);
       for (const p of ['left', 'top', 'inset', 'position', 'margin', '--x3-place-max-inline', '--x3-place-max-block']) this.style.removeProperty(p);

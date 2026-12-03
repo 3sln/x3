@@ -15,7 +15,7 @@ const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn
 const mid = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 // real input: a press-and-release (touch in Chromium, the mouse in Firefox)
 const press = async (x, y) => {
-  if (FIREFOX) { await mouse('move', x, y); await mouse('down', x, y); await mouse('up', x, y); } else { await touch('down', x, y); await touch('up', x, y); }
+  if (FIREFOX) await mouse('click', x, y); else { await touch('down', x, y); await touch('up', x, y); }
 };
 
 const ui = install(document);
@@ -177,7 +177,11 @@ describe('trial: hover is the active item (D3) and aims at a submenu (D5)', () =
   });
 
   it('a slow diagonal towards the open submenu across a sibling keeps it open', async function () {
-    this.retries(2);
+    // The menu judges "heading for the submenu" against a 250 ms window of performance.now(). The test
+    // owns that clock: it advances 45 ms per step whatever the runner's round trips take, so a stalled
+    // browser or a loaded machine cannot change the verdict. Each step is confirmed delivered, and the
+    // pointer rests on the sibling for over its 200 ms hover delay (real time), so its timer does fire.
+    this.timeout(15000);
     const m = mk('<x3ui-menu></x3ui-menu>');
     fillMenu(m, [{label: 'Move to', items: [{label: 'A'}, {label: 'B'}, {label: 'C'}, {label: 'D'}, {label: 'E'}]}, {label: 'Star'}, {label: 'Open'}]);
     m.show({x: 60, y: 60});
@@ -186,13 +190,33 @@ describe('trial: hover is the active item (D3) and aims at a submenu (D5)', () =
     const sub = m.querySelector('x3ui-menu');
     const [x0, y0] = mid(moveTo);
     await mouse('move', x0, y0);
-    await until(() => sub.open, 1000);
-    expect(sub.open).to.equal(true);
-    const s = sub.getBoundingClientRect(), e = sub.querySelectorAll('button')[4];
-    const [x1, y1] = [s.left + 2, mid(e)[1]];
-    for (let i = 1; i <= 12; i++) { await mouse('move', x0 + (x1 - x0) * i / 12, y0 + (y1 - y0) * i / 12); await sleep(45); }
-    expect(sub.open, 'still open after crossing the sibling').to.equal(true);
-    expect(star).to.be.ok;
+    expect(await until(() => sub.open, 1500), 'hover opens the submenu').to.equal(true);
+    await frames(2);
+    const s = sub.getBoundingClientRect(), r = star.getBoundingClientRect();
+    const [x1, y1] = [s.left + 2, mid(sub.querySelectorAll('button')[2])[1]];
+    const real = performance.now.bind(performance);
+    let clock = real(), moves = 0, first = 0, lastIn = 0;
+    const seen = e => {
+      moves++;
+      if (e.clientY >= r.top && e.clientY < r.bottom) { first ||= Date.now(); lastIn = Date.now(); }
+    };
+    document.addEventListener('pointermove', seen, true);
+    performance.now = () => clock;
+    try {
+      const N = 24;
+      for (let i = 1; i <= N; i++) {
+        const before = moves;
+        clock += 45;
+        await mouse('move', Math.round(x0 + (x1 - x0) * i / N), Math.round(y0 + (y1 - y0) * i / N));
+        for (const t = Date.now(); moves === before && Date.now() - t < 1500;) await sleep(10); // the move arrived
+        await sleep(30);
+      }
+      expect(lastIn - first, 'the pointer rested on the sibling past its hover delay').to.be.above(200);
+      expect(sub.open, 'still open after crossing the sibling').to.equal(true);
+    } finally {
+      performance.now = real;
+      document.removeEventListener('pointermove', seen, true);
+    }
   });
 });
 

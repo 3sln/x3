@@ -171,7 +171,7 @@ const BASE = `@layer x3.base{
       forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}
     :where(dialog,[popover]:not(${X3_HOSTS})){border:1px solid CanvasText;}
     :where(.x3-grip)::before{background:CanvasText;}
-    ${M}>${I}[aria-expanded=true]{outline:2px solid Highlight;outline-offset:-2px;}
+    ${M}>${I}[aria-expanded=true]:not(:focus-visible){outline:1px dashed CanvasText;outline-offset:-2px;}
     ${M}>:is(:disabled,[aria-disabled=true]){color:GrayText;}
   }
   }`;

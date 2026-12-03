@@ -2665,6 +2665,47 @@ core patches.
     rerun green with the other overlay files (overlays-trial, -2, overlays, shadow-rtl: Chromium all pass, Firefox all pass
     except the D5 flake above). `bun run lint` ok, `bun run size` ok, `bun run build` ok (34 cards; run before the final CSS tweaks).
 
+- [x] **P5.16 Overlays trial — round 3 fixes.** Quorum round 3 (`.claude/coord/trials/overlays/round-3/synthesis.md`,
+  build 08a543d; no blocker or major from any lens, trial closed after these): the one Direction item, four single-vote
+  items and the Firefox flake. Tests: `test/dom/overlays-trial-3.test.js` (15; Chromium 15, Firefox 13 + 2 Chromium-only
+  skipped; the aria test in `overlays.test.js` updated to the new value) and a rewritten D5 test in `overlays-trial.test.js`. Commit: see branch.
+  - **Menu sheet drag** (phone-menu-header-bottom-band-dead): the whole `x3ui-menu` host is the drag source in a sheet
+    (`dragArea`), not only the grip, so a press the browser's touch adjustment retargets from the header's bottom strip to the
+    first item still drags the sheet; a downward drag that starts on any item hands over to the sheet before a selection
+    (slop 10px; a tap still selects, no pointer capture until the drag starts). In a sheet whose content fits, items get
+    `touch-action:none` (otherwise the browser cancels the pointer at its pan slop); a menu taller than the sheet keeps
+    scrolling from its items. Popover-presented menus have no drag. Reproduced with the harness touch helpers (4px radius,
+    +48px): the sheet now dismisses from +10..+100px at 390x844 and 320x640 (it did not at +48 before).
+  - `gesture.drag` gained `capture` (default true): false defers pointer capture to the claim, so taps on inner controls stay taps.
+  - **`aria-keyshortcuts`** (design-r3-aria-keyshortcuts-mod): `fillMenu` writes real key names for both platforms
+    (`Mod+Backspace` -> `Control+Backspace Meta+Backspace`) via `ariaKeys` in `keys-display.js`; explicit chords stay as written.
+  - **Forced colours**: the expanded submenu parent is a dashed 1px `CanvasText` outline, the focused item keeps the solid `Highlight` ring.
+  - **Dialog demo**: Restore moves focus to the restored note's Delete before hiding itself; the result line sits above the
+    note, under the steps, so Save's result shows without scrolling in the demo panel at 390 and 320 (was at +815px of a
+    827px panel at 390).
+  - **Firefox flakes** ("a slow diagonal towards the open submenu", and "a press on the parent sheet under a submenu sheet"):
+    both were wall-clock races in the tests, not menu bugs. The diagonal test slept 45 ms per step against the menu's 250 ms
+    aim window, never checked that the pointer rested on the sibling past its 200 ms hover delay, and leaned on `retries(2)`.
+    It now owns `performance.now` (advanced 45 ms per step), confirms each move arrived, and asserts the dwell in real time;
+    with the aim logic disabled it fails in Firefox. The press test's `move` then `down` round trips could exceed the 200 ms
+    hover delay, which closed the submenu before the press (log: `toggle closed` before `pointerdown`): the runner's `mouse`
+    command gained `click` (move, press, release in one go) and the Firefox `press` helper uses it. New tests park the
+    pointer at (5,5) between tests so it cannot hover an item of the next sheet and open its submenu.
+    Firefox runs: overlays-trial.test.js 6 of 6 and overlays-trial-3.test.js 8 of 8 green (earlier, before these fixes:
+    about 1 failure in 4 runs of the former across both tests).
+  - **Core budget**: moved `sheetDrag` out of core into `core/sheet-drag.js`, loaded on the first sheet open (the same
+    mechanism as `dialog-sheet.js`, which now imports it); that bought the bytes for the menu changes. Core 26.58/26.6 KB (was
+    26.6, zero headroom); the lazy chunk is about 0.4 KB gzip, not separately budgeted. A sheet is draggable once that chunk loads (a few ms).
+  - A press inside an open submenu's sheet never starts the parent's drag (the parent's `onStart` declines when the nearest menu on the event path is not itself).
+  - Gates: `bun run test` node/bun 271 pass; DOM Chromium 919 pass, Firefox 906 pass + 12 skipped, 1 failed in the full run
+    (`pick.test.js` "a hanging source", a timing test outside this change; the file passes 51/51 in both browsers on rerun).
+    `bun run lint`, `bun run size` (core 26.58/26.6 KB, ssr 11.11/14) and `bun run build` (34 cards) ok.
+  - Cards: menu (real key names in `aria-keyshortcuts`, items drag the sheet, forced-colours marker), gesture (`capture`).
+  - **Decision (D192):**  a menu sheet drags from its host (head, grip and items), not just the grip.
+    **Why:** touch adjustment retargets presses near an item to it, so no padding scheme makes the header edge reliably
+    grabbable; this matches the round-1 rule that controls in a sheet's content do not drag only for dialogs (menu items are a list, not form controls).
+    **Alternatives:** more grip padding below the head (pushes the first item down, still retargets within ~10px).
+  - **Decision (D193):**  `sheetDrag` loads lazily from popover (outside core). **Why:** zero core headroom. **Alternatives:** raise the budget (not allowed).
 - [x] **P5.17 Toolbar trial — round 1 fixes.** Quorum round 1 (`.claude/coord/trials/toolbar/round-1/synthesis.md`,
   build 08a543d): every Direction and single-vote item. Tests: 25 new in `test/dom/toolbar.test.js` (51 in all, Chromium
   + Firefox). Commit: see branch.
@@ -3722,6 +3763,16 @@ page flow; accent overuse broke "one accent per screen".
 ### D191 — P5.17: a disabled reason in the tooltip is `data-tip` set by the toolbar, not a tooltip …
 **Decision**: a disabled reason in the tooltip is `data-tip` set by the toolbar, not a tooltip feature. **Why:** overlays are being fixed in parallel and core has zero headroom. **Alternatives:** tooltip appends `aria-description` for `aria-disabled` controls (benefits every command button; one line in core).
 (Recorded in the P5.17 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D192 — P5.16: a menu sheet drags from its host (head, grip and items), not just the …
+**Decision**: a menu sheet drags from its host (head, grip and items), not just the grip. **Why:** touch adjustment retargets presses near an item to it, so no padding scheme makes the header edge reliably grabbable; this matches the round-1 rule that controls in a sheet's content do not drag only for dialogs (menu items are a list, not form controls). **Alternatives:** more grip padding below the head (pushes the first item down, still retargets within ~10px).
+(Recorded in the P5.16 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D193 — P5.16: `sheetDrag` loads lazily from popover (outside …
+**Decision**: `sheetDrag` loads lazily from popover (outside core). **Why:** zero core headroom. **Alternatives:** raise the budget (not allowed).
+(Recorded in the P5.16 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---

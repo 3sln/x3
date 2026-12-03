@@ -32,6 +32,7 @@ export default driver => {
     ));
     const say = narrate();
     const $ = s => container.querySelector(s);
+    $('.note').before($('.demo-say')); // the result sits under the steps, inside the demo panel's first screen
     const d = $('#d'), form = d.querySelector('form'), dialog = ui.dialog(d);
     let presentation = 'auto';
     const sub = presentation$.subscribe(v => { presentation = v || 'auto'; });
@@ -58,7 +59,11 @@ export default driver => {
       say('Note deleted: ui.confirm() resolved true. Its Delete button went with it, so focus moved to Restore.');
     }, {signal});
 
-    $('#restore').addEventListener('click', () => { $('.note').hidden = false; $('#gone').hidden = true; say(''); }, {signal});
+    $('#restore').addEventListener('click', () => {
+      $('.note').hidden = false;
+      $('#delete').focus(); // Restore hides itself: focus goes to the control that came back
+      $('#gone').hidden = true; say('');
+    }, {signal});
 
     signal.addEventListener('abort', () => { sub.unsubscribe(); dialog.dispose(); container.replaceChildren(); });
   });

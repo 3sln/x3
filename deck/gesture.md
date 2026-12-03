@@ -22,6 +22,7 @@ Use `ui.gesture.drag` for every custom drag: sheets, scrubbers, handles. It appl
 const off = ui.gesture.drag(el, {
   threshold: 8,        // px of travel before the claim (default 8)
   axis: 'x',           // 'x' | 'y' | 'both' (default 'both')
+  capture: true,       // capture the pointer on press; false captures it when the drag starts, so taps on controls inside el stay taps
   underlay: false,     // show a layer that swallows other input during the claim
   below: () => [menu], // popovers to keep above the underlay
   onDown(e, g) {},     // pointerdown on el

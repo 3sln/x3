@@ -401,7 +401,7 @@ describe('ui.contextMenu', () => {
     expect(r.top).to.be.closeTo(96, 8);
     expect(m.querySelector('hr')).to.be.ok;
     expect(m.querySelector('kbd').textContent).to.not.equal('');
-    expect(m.querySelectorAll('button')[1].getAttribute('aria-keyshortcuts')).to.equal('Mod+Backspace');
+    expect(m.querySelectorAll('button')[1].getAttribute('aria-keyshortcuts')).to.equal('Control+Backspace Meta+Backspace');
     document.activeElement.click();
     expect(picks).to.deep.equal(['copy']);
     await until(() => !document.querySelector('x3ui-menu'));

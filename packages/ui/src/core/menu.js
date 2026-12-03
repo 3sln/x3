@@ -7,7 +7,7 @@
 // plain item list; contextMenu() wires right-click, long-press and the context-menu key.
 // Item styles live in the base sheet (sheets.js), which styles light-DOM children directly.
 import {i18n} from './i18n.js';
-import {showKeys} from './keys-display.js';
+import {ariaKeys, showKeys} from './keys-display.js';
 import {claim} from './gesture.js';
 import {uiOf} from './popover.js';
 
@@ -46,7 +46,7 @@ export function fillMenu(menu, items) {
       k.textContent = showKeys(it.keys, menu);
       k.ariaHidden = 'true'; // the name is the label; the shortcut is aria-keyshortcuts
       b.append(k);
-      b.setAttribute('aria-keyshortcuts', it.keys);
+      b.setAttribute('aria-keyshortcuts', ariaKeys(it.keys));
     }
     if (it.checked != null) { b.setAttribute('role', 'menuitemcheckbox'); b.setAttribute('aria-checked', String(!!it.checked)); }
     if (it.disabled) b.disabled = true;
@@ -70,6 +70,8 @@ export function makeMenu(win, Popover) {
   return class X3Menu extends Popover {
     #typed = ''; #typedAt = 0; #hover = 0; #autoLabel = false; #pt = null; #aim = 0; #back = false;
     noFocus = false;
+    get dragArea() { return this; } // a sheet drags from its head, grip or any item (a tap still selects)
+    dragSlop = 10;
 
     constructor() {
       super();
@@ -101,6 +103,10 @@ export function makeMenu(win, Popover) {
         b.tabIndex = -1;
       }
       for (const b of this.querySelectorAll(':scope > [role^=menuitem]')) b.tabIndex = -1;
+      if (this.presentation === 'sheet') { // items hand a vertical drag to the sheet unless they have to scroll
+        const s = this.shadowRoot.querySelector('.surface'), fit = s.scrollHeight <= s.clientHeight;
+        for (const b of this.querySelectorAll(':scope > button')) b.style.touchAction = fit ? 'none' : '';
+      }
       if (quiet) return;
       if (this.presentation === 'sheet') super.opened();
       else this.items[0]?.focus({preventScroll: true});
