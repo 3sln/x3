@@ -2545,17 +2545,17 @@ core patches.
     declarations avoid it. Props are written only when they differ from the previous vnode's, so a number field the
     user is typing in, a `<details>` the user opened and a select the user changed are left alone by unrelated
     re-renders.
-  - **Decision (D-pending): the keymap editor's screen is lazy, like the settings view.** The element stays in
+  - **Decision (D181):** the keymap editor's screen is lazy, like the settings view. The element stays in
     `@3sln/ui/keymap`; its screen loads with dodo on first connect (`editor.ready`). **Why:** dodo is async anyway
     (the shared default loads on first render), so the first render is already a promise; loading the screen in the
     same tick costs nothing and takes ~5 KB off every app that installs keymap for persistence and hints but never
     shows the editor. **Alternatives:** keep the editor in the keymap entry (only the dom.js helper would go; keymap
     stays ~12 KB).
-  - **Decision (D-pending): `keymap.css.editor` is removed.** The view adopts `sheet(ui, EDITOR_CSS)` itself (as the
+  - **Decision (D182):** `keymap.css.editor` is removed. The view adopts `sheet(ui, EDITOR_CSS)` itself (as the
     settings view does), so the CSS string loads with the screen. **Why:** exposing it would pull the CSS back into
     the eager entry; nothing outside the editor used it (no back-compat needed). **Alternatives:** a lazy getter
     (cannot be synchronous without the string).
-  - **Decision (D-pending): the editor re-renders on flags `live` instead of patching chips in place.** **Why:** keyed
+  - **Decision (D183):** the editor re-renders on flags `live` instead of patching chips in place. **Why:** keyed
     reconciliation makes the pass focus-safe and cheap; one render path keeps chips, panel and recording state
     consistent. **Alternatives:** keep the `#live` in-place toggle (a second update path to keep correct).
   - Gates (all run locally): `bun run test`: node 271/271, bun 271/271, DOM serial 31 files Chromium 859/859, Firefox
@@ -3524,6 +3524,21 @@ page flow; accent overuse broke "one accent per screen".
 
 ### D180 — P5.12: the settings screen reconciles on every batched change
 **Decision**: one dodo render per batched `change`, save-state hints in the same pass. (Recorded in the P5.12 item block.)
+
+### D181 — P5.13: the keymap editor's screen is lazy, like the settings view. The element stays in …
+**Decision**: the keymap editor's screen is lazy, like the settings view. The element stays in `@3sln/ui/keymap`; its screen loads with dodo on first connect (`editor.ready`). **Why:** dodo is async anyway (the shared default loads on first render), so the first render is already a promise; loading the screen in the same tick costs nothing and takes ~5 KB off every app that installs keymap for persistence and hints but never shows the editor. **Alternatives:** keep the editor in the keymap entry (only the dom.js helper would go; keymap stays ~12 KB).
+(Recorded in the P5.13 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D182 — P5.13: `keymap.css.editor` is removed. The view adopts `sheet(ui, EDITOR_CSS)` itself (as the …
+**Decision**: `keymap.css.editor` is removed. The view adopts `sheet(ui, EDITOR_CSS)` itself (as the settings view does), so the CSS string loads with the screen. **Why:** exposing it would pull the CSS back into the eager entry; nothing outside the editor used it (no back-compat needed). **Alternatives:** a lazy getter (cannot be synchronous without the string).
+(Recorded in the P5.13 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D183 — P5.13: the editor re-renders on flags `live` instead of patching chips in …
+**Decision**: the editor re-renders on flags `live` instead of patching chips in place. **Why:** keyed reconciliation makes the pass focus-safe and cheap; one render path keeps chips, panel and recording state consistent. **Alternatives:** keep the `#live` in-place toggle (a second update path to keep correct).
+(Recorded in the P5.13 item block.)
+- [ ] **Signed off** (@raystubbs)
 
 ---
 
