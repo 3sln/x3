@@ -103,6 +103,7 @@ describe('palette: Add shortcut', () => {
     await until(() => !palette.pick.isOpen && document.querySelector('dialog[open] x3ui-keymap-editor'));
     const ed = document.querySelector('dialog[open] x3ui-keymap-editor');
     expect(ed, 'the editor opens in a dialog').to.not.equal(null);
+    await ed.ready;
     expect(ed.shadowRoot.activeElement?.dataset.f).to.equal('add:kb.target');
   });
 
@@ -115,6 +116,7 @@ describe('palette: Add shortcut', () => {
     await settle();
     expect(ran).to.equal(0);
     const ed = document.querySelector('dialog[open] x3ui-keymap-editor');
+    await ed.ready;
     expect(ed.shadowRoot.activeElement?.dataset.f).to.equal('add:kb.target');
     // the user can record straight away
     await sendKeys({press: 'Enter'});

@@ -11,11 +11,14 @@ import {storageKey, parseLayer} from '../../src/compositions/keymap/store.js';
 import {createCommands} from '../../src/spine/commands.js';
 import {cell, derive} from '../../src/internal/cells.js';
 import {spine} from './spine.js';
+import {dodoFor, defaultLoads} from '../../src/internal/dodo.js';
+import {dodo as makeDodo} from '@3sln/dodo';
 
 const base = install(document);
 const sp = spine(base);
 const keymap = installKeymap(base, {keys: sp.keys});
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 const frames = (n = 2) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 
 const memory = () => {
@@ -61,7 +64,8 @@ function rig({mac = false, storage = memory(), tabDigits = !mac} = {}) {
   const bind = (id, ks, extra = {}) => { const off = keys.bind({id, keys: ks, run: () => ran.push(id), label: `Label ${id}`, ...extra, when: when(extra.when)}); later(off); return off; };
   const ran = [];
   const mount = tag => { const el = document.createElement(tag); document.body.append(el); later(() => el.remove()); return el; };
-  return {ui, keys, km, timers, flags, storage, bind, ran, hints: () => mount(hintsTag), editor: () => mount(editorTag)};
+  // the editor renders once its screen and dodo have loaded
+  return {ui, keys, km, timers, flags, storage, bind, ran, hints: () => mount(hintsTag), editor: async () => { const el = mount(editorTag); await el.ready; return el; }};
 }
 
 const fire = (type, init, target = document) => {
@@ -471,7 +475,7 @@ describe('<x3ui-keymap-editor> over binding records', () => {
     r.bind('player.mute', 'm', {group: 'Playback', label: 'Mute'});
     r.bind('go.home', 'g h', {group: 'Navigation', label: 'Go home'});
     r.bind('edit.bold', 'Mod+B', {group: 'Editing', label: 'Bold', when: 'editing'});
-    ed = r.editor();
+    ed = await r.editor();
     await settle();
   });
 
@@ -574,7 +578,7 @@ describe('<x3ui-keymap-editor> over binding records', () => {
     const m = rig({mac: true});
     await m.keys.loadReserved();
     m.bind('x', 'm', {label: 'X', group: 'G'});
-    const ed2 = m.editor();
+    const ed2 = await m.editor();
     await settle();
     rec(ed2, 'x', {key: 'Dead', code: 'KeyE', alt: true});
     await settle();
@@ -712,6 +716,42 @@ describe('<x3ui-keymap-editor> over binding records', () => {
     expect(row(ed, 'player.mute').querySelector('.mine')).to.not.equal(null);
   });
 
+  it('real input: focus, an open panel and scroll survive bindings added, remapped and removed elsewhere', async () => {
+    const box = document.createElement('div');
+    box.style.cssText = 'block-size:160px;overflow:auto';
+    document.body.append(box);
+    later(() => box.remove());
+    box.append(ed);
+    await settle();
+    ed.shadowRoot.querySelector('input').focus();
+    await sendKeys({press: 'Tab'}); await sendKeys({press: 'Tab'}); await sendKeys({press: 'Tab'}); await sendKeys({press: 'Tab'}); // Space, K, +, Mute's m
+    const mute = scBtn(ed, 'player.mute');
+    expect(ed.shadowRoot.activeElement).to.equal(mute);
+    await sendKeys({press: 'Enter'}); // its panel, Change keys focused
+    await sendKeys({press: 'Tab'}); await sendKeys({press: 'Tab'}); // Remove, Done (a control with no focus hook)
+    const done = [...row(ed, 'player.mute').querySelectorAll('.pan button')].find(b => b.textContent === 'Done');
+    expect(ed.shadowRoot.activeElement).to.equal(done);
+    mute.scrollIntoView({block: 'start'});
+    const at = () => done.getBoundingClientRect().top - box.getBoundingClientRect().top, top = at();
+    const li = row(ed, 'player.mute');
+    const offA = r.bind('a.first', 'Alt+1', {group: 'Playback', label: 'Above'}); // a row added above, in the same group
+    r.keys.remap('player.toggle', 'Alt+P'); // a remap on the row above
+    r.bind('z.late', 'Alt+L', {group: 'Late', label: 'Late'}); // a new group
+    await settle();
+    expect(rows(ed).map(x => x.dataset.id).slice(0, 3)).to.deep.equal(['player.toggle', 'player.mute', 'a.first']);
+    offA(); // and one goes again
+    r.keys.remap('player.mute', ['m', 'Alt+M']); // the row's own record grows a shortcut
+    await settle();
+    expect(row(ed, 'player.mute'), 'the same row').to.equal(li);
+    expect(scBtn(ed, 'player.mute'), 'the same shortcut button').to.equal(mute);
+    expect(row(ed, 'player.mute').querySelector('.pan button:last-child'), 'the panel stayed open').to.equal(done);
+    expect(ed.shadowRoot.activeElement, 'focus stayed on Done').to.equal(done);
+    expect(Math.abs(at() - top)).to.be.below(2, 'it stayed where it was in the scrolled view');
+    await sendKeys({press: 'Enter'}); // Done still works from the keyboard
+    expect(row(ed, 'player.mute').querySelector('.pan')).to.equal(null);
+    expect(ed.shadowRoot.activeElement).to.equal(mute);
+  });
+
   it('is fully keyboard operable (real keys): Tab to a shortcut, Enter, Enter, press the new one', async () => {
     ed.shadowRoot.querySelector('input').focus();
     await sendKeys({press: 'Tab'});
@@ -761,6 +801,7 @@ describe('<x3ui-keymap-editor> with commands: user-created bindings, values and 
     ed = document.createElement(`x3ui-keymap-editor-c${n}`);
     document.body.append(ed);
     later(() => ed.remove());
+    await ed.ready;
     await settle();
   });
 
@@ -869,9 +910,62 @@ describe('<x3ui-keymap-editor> with commands: user-created bindings, values and 
     expect(pan.querySelector('input[type=radio]')).to.equal(null);
   });
 
+  it('real input: a recording in progress survives a command registering late and flags changing', async () => {
+    scBtn(ed, 'app.mystery').focus();
+    await sendKeys({press: 'Enter'}); // the panel
+    const change = $(ed, 'rec:app.mystery:0');
+    expect(ed.shadowRoot.activeElement).to.equal(change);
+    await sendKeys({press: 'Enter'}); // recording
+    expect(change.getAttribute('aria-pressed')).to.equal('true');
+    later(commands.register({name: 'note.late', label: 'Late', group: 'Notes', keys: ['Alt+K'], run() {}}));
+    flags.set('reading', true);
+    later(() => flags.set('reading', false));
+    await settle();
+    expect(rows(ed).map(li => li.dataset.id)).to.include('note.late');
+    expect($(ed, 'rec:app.mystery:0'), 'the same button').to.equal(change);
+    expect(change.getAttribute('aria-pressed'), 'still recording').to.equal('true');
+    expect(change.textContent).to.equal('Press keys…');
+    expect(ed.shadowRoot.activeElement).to.equal(change);
+    await sendKeys({press: 'Alt+Shift+U'});
+    await settle();
+    expect(keys.keysOf('app.mystery').map(keys.normalize)).to.deep.equal([keys.normalize('Alt+Shift+U')]);
+    expect(change.getAttribute('aria-pressed')).to.equal('false');
+    expect(ed.shadowRoot.activeElement, 'focus stays on Change keys').to.equal(change);
+  });
+
   it('reveal(command) scrolls to the row and focuses its Add button', async () => {
     ed.reveal('player.seek');
     expect(ed.shadowRoot.activeElement).to.equal($(ed, 'add:player.seek'));
+  });
+});
+
+describe('<x3ui-keymap-editor> on dodo', () => {
+  it('shares the default dodo with <x3ui-settings>: it is loaded once for both', async () => {
+    const ed = document.createElement('x3ui-keymap-editor'), set = document.createElement('x3ui-settings');
+    document.body.append(ed, set);
+    later(() => { ed.remove(); set.remove(); });
+    await Promise.all([ed.ready, set.ready]);
+    expect(!!ed.shadowRoot.querySelector('input.f') && !!set.shadowRoot.querySelector('input.filter')).to.equal(true, 'both rendered');
+    expect(defaultLoads()).to.equal(1);
+  });
+
+  it('renders with the dodo instance the app passes', async () => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    later(() => f.remove());
+    await new Promise(res => { if (f.contentDocument.readyState === 'complete') res(); else f.addEventListener('load', res, {once: true}); });
+    const mine = makeDodo(), seen = {n: 0};
+    const passed = {...mine, reconcile: (...a) => (seen.n++, mine.reconcile(...a))};
+    const u = install(f.contentDocument), s = spine(u), loads = defaultLoads();
+    const k = installKeymap(u, {commands: s.commands, dodo: passed});
+    later(() => k.dispose());
+    later(s.commands.register({name: 'x.one', label: 'One', group: 'X', keys: ['Alt+O'], run() {}}));
+    f.contentDocument.body.innerHTML = '<x3ui-keymap-editor></x3ui-keymap-editor>';
+    const el = f.contentDocument.querySelector('x3ui-keymap-editor');
+    await el.ready;
+    expect(seen.n).to.be.above(0, 'the passed instance rendered the editor');
+    expect(!!el.shadowRoot.querySelector('li[data-id="x.one"] kbd')).to.equal(true);
+    expect(defaultLoads()).to.equal(loads, 'the default is not loaded for it');
+    expect((await dodoFor(passed)).dodo === passed).to.equal(true);
   });
 });
 
@@ -883,7 +977,7 @@ describe('install() wiring and real keys', () => {
     expect('keymap' in base).to.equal(false);
     expect(typeof customElements.get('x3ui-key-hints')).to.equal('function');
     expect(typeof customElements.get('x3ui-keymap-editor')).to.equal('function');
-    expect(keymap.css.hints instanceof CSSStyleSheet && keymap.css.editor instanceof CSSStyleSheet).to.equal(true);
+    expect(keymap.css.hints instanceof CSSStyleSheet).to.equal(true);
   });
 
   it('really holding Alt shows the shared <x3ui-key-hints>, and releasing hides it', async () => {

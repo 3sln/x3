@@ -26,7 +26,7 @@ const coreExternal = {
       const spine = /\/src\/spine\/(ui-flags|keys|commands)\.js$/.test(file) && file !== args.importer; // opt-in drivers: entries of their own
       const cells = /\/src\/internal\/cells\.js$/.test(file); // the internal cell helpers the drivers share: their own entry
       const fast = /\/fields\/fast\.js$/.test(file); // the fast-path controls nook's layers share: their own entry
-      const dodo = /\/src\/internal\/dodo\.js$/.test(file); // the dodo seam (settings, later keymap): its own entry
+      const dodo = /\/src\/internal\/dodo\.js$/.test(file); // the dodo seam (settings, keymap): its own entry
       return shared || pick || commands || shell || driver || spine || cells || fast || dodo ? {path: file, external: true} : undefined;
     });
   },
@@ -59,7 +59,8 @@ export default [
   entry('@3sln/ui/settings: view (lazy)', 'src/compositions/settings/view.js', 3.1), //  3.0: the <x3ui-settings> screen, loaded on first connect, rendered with dodo (P5.12; dodo not counted)
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
   entry('@3sln/ui/search/engines', 'src/compositions/search/engines.js', 3),
-  entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 12.4), // 12.28: + the user layer (add/change/remove, conditions as data), editor rows per command, shortcut panel, values, Advanced conditions, edit() (P5.9; was 8.7)
+  entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 7.3), // 7.16: the driver, hints and the editor's element; its screen is the lazy entry below (P5.13; was 12.4 with it, 12.29)
+  entry('@3sln/ui/keymap: editor view (lazy)', 'src/compositions/keymap/view.js', 6.3), // 6.17: the <x3ui-keymap-editor> screen, loaded on first connect, rendered with dodo (P5.13; dodo not counted)
   entry('@3sln/ui/nook', 'src/compositions/nook/index.js', 10), // eager: frame, dock, prefs, model, anchors; the parts below load on demand
   entry('@3sln/ui/nook: menu (lazy)', 'src/compositions/nook/menu.js', 3.1), // 3.0: freezes the commands driver's context (P5.6)
   entry('@3sln/ui/nook: options (lazy)', 'src/compositions/nook/options.js', 2),

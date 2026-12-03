@@ -2511,6 +2511,56 @@ core patches.
     honours `hasValue()` from our cells. `@3sln/deck` 0.0.20 pins dodo 0.0.10, so the deck chrome carries a second,
     older copy (demos and @3sln/ui share the 0.1.0 copy).
   - Gates (all run locally): `bun run test`: node 271/271, bun 271/271, DOM serial 31 files Chromium 855/855, Firefox 849 + 6 skipped (258 s); commands+palette DOM rerun after a late rename, clean. `bun run lint` ok; `bun run size` ok (core 25.71/26.6, settings 4.48/5, settings view 3.0/3.1, dodo seam 0.54/0.6, cells 0.48/0.6, ui-flags 2.92/3, keymap 12.29/12.4, nook 8.46/10); `bun run build` ok (34 cards: cell removed).
+- [x] **P5.13 Keymap editor on dodo.** Follows P5.12's "Keymap editor: not ported (next)". Commit: see branch.
+  - **Shape.** `<x3ui-keymap-editor>` is a small element (`keymap/editor.js`: `filter`, `reveal(name)`, `command`
+    attribute, new `ready` promise) that loads its screen (`keymap/view.js`, `mount(el, ui, km, kit)`) and dodo
+    through `dodoFor(km.dodo)` in parallel on first connect, like `<x3ui-settings>`. `keymap.install(ui, {…, dodo?})`
+    (and `createKeymap`) takes the app's dodo instance; `keymap.dodo` exposes it. The view reconciles the whole
+    editor (filter, groups keyed by name, rows keyed by row id, shortcut buttons keyed `recordId:index`, the panel,
+    message and their buttons keyed) on keys `change`/`live`, keymap `change`, commands `registry` (batched per
+    microtask) and i18n. Recording state (which button is recording, "Press keys…", `aria-pressed`) is rendered from
+    the view's state instead of written onto the button, so a re-render mid-recording keeps it. The live-chip
+    in-place patch (`#live`) is gone: a flags change re-renders and the chips' `data-live` follow. The `data-f`
+    focus-restore after every render is gone; `data-f` stays as the hook for deliberate focus moves (open panel →
+    Change keys, close → the shortcut, outcome → the button that recorded) and for tests. The status region is a
+    plain element outside dodo's tree (it is cleared and re-set to re-announce). `dom.js` stays for the hints.
+  - **Behaviour kept:** every P5.9 editor behaviour and test (records, panel, Add slot, quiet +, choice/range drafts,
+    Advanced conditions, "Set by the app", dup Use here/Swap/Cancel, refusals, reveal, real-key flow, keyup swallow,
+    release on removal). Tests now `await el.ready` (rig `editor()` is async; the palette Add-shortcut tests await
+    it too). `keymap.css.editor` is gone (`css: {hints}`): the view adopts its own sheet, like settings.
+  - Tests (DOM, Chromium + Firefox): real input: Tab to a shortcut, Enter (panel), Tab to Done (a control with no
+    focus hook), scroll the row to the top of a 160 px scroller, then add a row above it, remap the row above, add a
+    group, remove the added row, grow the row's own record: same row, same shortcut button, panel still open, Done
+    still focused at the same scrolled position, Enter still closes it. Real input: Enter on a shortcut's Change
+    keys starts recording, then a command registers late and a flag flips: same button, still `aria-pressed=true`
+    and "Press keys…", focus kept, and the next real chord is recorded. Both fail on the old editor (node replaced,
+    checked by swapping the old editor.js back in). The default dodo loads once for a keymap editor and a settings
+    screen on one page (`defaultLoads() === 1`); a passed instance renders the editor (spy on its `reconcile`) and
+    does not load the default.
+  - Size: keymap 12.29 → 7.16 KB (budget 12.4 → 7.3); the screen is a new lazy entry, 6.17/6.3 (dodo not counted).
+    The screen alone is ~1 KB more than the old editor's share of the keymap entry (separate gzip context for its
+    CSS and strings, and dodo's chained setters are wordier than the old `h(doc, tag, props)`).
+  - Learnt: dodo's `.classes()` takes one token per argument (`'x3-quiet k'` throws in `classList.add`). A `const`
+    arrow helper used by `render()` must be declared before the first `render()` call inside `mount` (TDZ); function
+    declarations avoid it. Props are written only when they differ from the previous vnode's, so a number field the
+    user is typing in, a `<details>` the user opened and a select the user changed are left alone by unrelated
+    re-renders.
+  - **Decision (D-pending): the keymap editor's screen is lazy, like the settings view.** The element stays in
+    `@3sln/ui/keymap`; its screen loads with dodo on first connect (`editor.ready`). **Why:** dodo is async anyway
+    (the shared default loads on first render), so the first render is already a promise; loading the screen in the
+    same tick costs nothing and takes ~5 KB off every app that installs keymap for persistence and hints but never
+    shows the editor. **Alternatives:** keep the editor in the keymap entry (only the dom.js helper would go; keymap
+    stays ~12 KB).
+  - **Decision (D-pending): `keymap.css.editor` is removed.** The view adopts `sheet(ui, EDITOR_CSS)` itself (as the
+    settings view does), so the CSS string loads with the screen. **Why:** exposing it would pull the CSS back into
+    the eager entry; nothing outside the editor used it (no back-compat needed). **Alternatives:** a lazy getter
+    (cannot be synchronous without the string).
+  - **Decision (D-pending): the editor re-renders on flags `live` instead of patching chips in place.** **Why:** keyed
+    reconciliation makes the pass focus-safe and cheap; one render path keeps chips, panel and recording state
+    consistent. **Alternatives:** keep the `#live` in-place toggle (a second update path to keep correct).
+  - Gates (all run locally): `bun run test`: node 271/271, bun 271/271, DOM serial 31 files Chromium 859/859, Firefox
+    853 + 6 skipped (241 s). `bun run lint` ok; `bun run size` ok (keymap 7.16/7.3, keymap editor view 6.17/6.3, core
+    25.71/26.6, settings view 2.99/3.1, dodo seam 0.54/0.6); `bun run build` ok (34 cards).
 
 ## Phase 6 — App migrations
 

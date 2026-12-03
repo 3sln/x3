@@ -30,7 +30,7 @@ settings.append(document.createElement('x3ui-keymap-editor'));    // a list the 
 
 ## The keymap driver
 
-`install(ui, {commands, storage, tabDigits})`: `commands` is the commands driver (`keymap.commands`; its `keys` and `flags` are `keymap.keys` and `keymap.flags`). Without commands, pass `{keys, flags?}`: the editor then lists the keys driver's records only. `storage` replaces `localStorage` (`null` keeps changes for this session only); `tabDigits` says whether the browser takes Alt+digit (default: Linux and ChromeOS).
+`install(ui, {commands, storage, tabDigits, dodo})`: `commands` is the commands driver (`keymap.commands`; its `keys` and `flags` are `keymap.keys` and `keymap.flags`). Without commands, pass `{keys, flags?}`: the editor then lists the keys driver's records only. `storage` replaces `localStorage` (`null` keeps changes for this session only); `tabDigits` says whether the browser takes Alt+digit (default: Linux and ChromeOS); `dodo` is the [dodo](https://github.com/3sln/dodo) instance the editor renders with (default: one instance shared by every @3sln/ui screen, loaded when the first editor or settings screen renders).
 
 The user's changes are a **layer** over the app's [binding records](./?c=%2Fkeys.md): new keys or a new condition for an app record (removing one is new keys `[]`), and records the user created.
 
@@ -49,7 +49,7 @@ The user's changes are a **layer** over the app's [binding records](./?c=%2Fkeys
 | `configure({holdHints, holdMod, holdDelay, seqDelay, holdUnderModal})` | Settings (below). Returns the current values |
 | `start()` | Starts hold and sequence hints without an element. Counted; returns a stop function |
 | `pause()` | Suspends hints while something else owns the keyboard. Returns a release function |
-| `css.hints`, `css.editor` | The elements' stylesheets (they adopt them themselves) |
+| `css.hints` | The hints element's stylesheet (it adopts it itself) |
 | `dispose()` | Stops listening and removes the user's records from the keys driver |
 
 A condition (`when`) the user picks is data: a flag id, `{not}`, `{all: […]}` or `{any: […]}` over the flags driver's flags (`toData()` in [UI flags](./?c=%2Fui-flags.md)). `change` and `add` take that data or a cell built from flags with `all`/`any`/`not`; an app cell cannot be saved.
@@ -106,7 +106,9 @@ It sits at the bottom inline-end corner of the visible viewport, so it stays in 
 
 ## `<x3ui-keymap-editor>`
 
-Lists every listed command (`listed !== false`), and any other command or binding record that has a shortcut, grouped, with its shortcuts and **condition chips**. Chips of a live binding are highlighted and update as flags change, without moving focus. A filter box matches label, group and chip text. Set `editor.filter = row => boolean` to hide rows (`row` is `{id, command, label, group, keys}`; the nook hides its empty quick slots). `editor.reveal(command)` scrolls to a command and focuses its Add button; a `command` attribute does that on connect.
+Lists every listed command (`listed !== false`), and any other command or binding record that has a shortcut, grouped, with its shortcuts and **condition chips**. Chips of a live binding are highlighted and update as flags change, without moving focus. A filter box matches label, group and chip text. Set `editor.filter = row => boolean` to hide rows (`row` is `{id, command, label, group, keys}`; the nook hides its empty quick slots). `editor.reveal(command)` scrolls to a command and focuses its Add button; a `command` attribute does that on connect. The editor renders when it is first connected; `editor.ready` resolves once it has.
+
+Rows update in place as shortcuts change anywhere (another tab, a remap, a command registered later, flags turning chips live): focus, scroll position, an open shortcut panel and a recording in progress stay as they are.
 
 Each row shows its shortcuts as buttons, and a quiet **Add shortcut** slot when it has none (a quiet **+** otherwise, shown on hover or focus with a mouse). A row can hold several shortcuts. A shortcut that runs the command with a value shows it ("L **+10**"); one with its own condition shows that condition's chips.
 

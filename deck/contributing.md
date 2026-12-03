@@ -28,7 +28,7 @@ Run the docs with `bun install` then `bun run dev` at the repo root. `bun run bu
 5. **Write a card and a demo.** Both are required (see below).
 6. **Run the checks** (below).
 
-Core, the drivers and leaf controls don't use dodo. A composition that renders a list which changes while someone works in it (the settings screen) renders with dodo through `src/internal/dodo.js`: `dodoFor(options.dodo)` gives the app's instance, else one shared instance loaded on first render. Take `dodo` as an install option. Apps built on dodo use these elements and sheets unchanged.
+Core, the drivers and leaf controls don't use dodo. A composition that renders a list which changes while someone works in it (the settings screen, the keymap editor) renders with dodo through `src/internal/dodo.js`: `dodoFor(options.dodo)` gives the app's instance, else one shared instance loaded on first render. Take `dodo` as an install option. Apps built on dodo use these elements and sheets unchanged.
 
 ## Card and demo
 

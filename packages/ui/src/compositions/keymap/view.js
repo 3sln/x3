@@ -1,0 +1,372 @@
+// The keymap editor's screen (lazy: loaded when the first <x3ui-keymap-editor> connects), rendered with dodo.
+// Every listed command (and every other binding record), grouped, with its shortcuts and the contexts they apply in
+// (chips; the live ones highlighted). A row holds several shortcuts; an unbound command shows an "Add shortcut"
+// slot. Record a chord or a two-key sequence with the SAME identity rule the matcher uses (keys.identify), see it
+// refused with a reason (reserved, prefix, invalid) or resolve a clash (use here, swap). A shortcut opens a small
+// panel: change its keys, remove it, its value for a choice or a range, and (Advanced) the condition it works under.
+// Every change is saved at once through the keymap driver. Rows are keyed by command and shortcuts by record and
+// index, so focus, scroll, an open panel and a recording in progress survive binding changes from elsewhere.
+// Fully keyboard operable: Tab to a row's buttons, Enter or Space to start, press the shortcut, Escape cancels.
+import {sheet} from '../../internal/driver.js';
+import {chips, toData} from '../../spine/ui-flags.js';
+
+export const EDITOR_CSS = `
+:host{display:block;color:var(--x3-fg);container-type:inline-size}
+.f{inline-size:100%;margin-block-end:var(--x3-space-3)}
+h3{margin:var(--x3-space-4) 0 var(--x3-space-1);font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong)}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--x3-space-1) var(--x3-space-2);align-items:center;min-block-size:2.75rem;padding:.25rem 0;border-block-end:1px solid var(--x3-line)}
+@container (max-width:30rem){li{grid-template-columns:minmax(0,1fr) auto}.keys{grid-column:1;justify-content:flex-start}}
+.keys{display:flex;flex-wrap:wrap;gap:.25rem;justify-content:flex-end;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+button{border:0}
+.k kbd{display:inline-flex}
+.k{display:inline-flex;gap:.3rem;align-items:center;min-block-size:2rem;padding:0 .35rem;font-size:var(--x3-text-sm)}
+.k[aria-expanded=true]{background:var(--x3-surface-2)}
+kbd{padding:0 .5em;border:1px solid var(--x3-line-strong);border-block-end-width:2px;background:var(--x3-surface-1);color:var(--x3-fg);font-size:1em;font-weight:var(--x3-weight-strong)}
+.arg{color:var(--x3-fg)}
+.none{color:var(--x3-fg-subtle)}
+.acts{display:flex;gap:.25rem}
+.acts button{min-block-size:2rem;padding:0 .5rem;font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+.add[data-slot]{color:var(--x3-accent-text)}
+@media (hover:hover){li:not(:hover,:focus-within) .add:not([data-slot]){opacity:0}}
+.ctx{display:inline-block;margin-inline-start:.4rem;padding:.05rem .45rem;border-radius:999px;background:var(--x3-surface-2);color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
+.ctx[data-live]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+.mine{margin-inline-start:.4rem;color:var(--x3-accent-text);font-size:var(--x3-text-xs)}
+.msg,.pan{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--x3-space-2);align-items:center;padding:.4rem .6rem;border-radius:var(--x3-radius-2);font-size:var(--x3-text-sm)}
+.msg{background:var(--x3-warning-soft);color:var(--x3-warning-text)}
+.msg[data-info]{background:var(--x3-surface-2);color:var(--x3-fg-muted)}
+.pan{background:var(--x3-surface-2)}
+.pan label{display:inline-flex;gap:.4rem;align-items:center}
+.pan input[type=number]{inline-size:6rem}
+details{flex-basis:100%}
+details>div{display:grid;gap:var(--x3-space-2);padding-block:var(--x3-space-2)}
+fieldset{display:grid;gap:.35rem;margin:0;padding:0;border:0}
+.note,.empty{margin-block:var(--x3-space-3);color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+.foot{display:flex;justify-content:flex-end}
+@media (forced-colors:active){button{border:1px solid ButtonText}.ctx[data-live]{border:1px solid Highlight}.msg,.pan{border:1px solid CanvasText}kbd{border-color:CanvasText}}
+`;
+
+const MODS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'OS', 'Fn', 'FnLock']);
+const HARD = ['invalid', 'reserved', 'prefix'];
+const SEQ_WAIT = 900;
+const fold = s => String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const flat = d => (typeof d === 'string' ? d : d?.not && typeof d.not === 'string' ? `!${d.not}` : null); // a term: 'x' | '!x'
+const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== false)); // dodo writes every attr it is given
+/** A condition as {mode: 'all'|'any', terms: {id: 'on'|'off'}}, or null when it is not one flat list of flags. */
+function picked(d) {
+  if (d == null) return null;
+  const [mode, xs] = typeof d === 'string' || d.not ? ['all', [d]] : d.all ? ['all', d.all] : ['any', d.any];
+  const terms = {};
+  for (const x of xs) { const t = flat(x); if (!t) return null; terms[t.replace('!', '')] = t[0] === '!' ? 'off' : 'on'; }
+  return {mode, terms};
+}
+const unpick = ({mode, terms}) => ({[mode]: Object.entries(terms).filter(([, v]) => v).map(([id, v]) => (v === 'off' ? {not: id} : id))});
+
+/**
+ * Render the editor into `el` for keymap `km` with dodo (`{dodo}` from internal/dodo.js):
+ * returns `{render(), reveal(name), dispose()}`. `el.filter` (a `(row) => boolean`) hides rows.
+ */
+export function mount(el, ui, km, {dodo: {h, reconcile}}) {
+  const doc = el.ownerDocument, win = doc.defaultView, keys = km.keys;
+  const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
+  root.adoptedStyleSheets = [ui.css.base, sheet(ui, EDITOR_CSS)];
+  const main = doc.createElement('div'), status = doc.createElement('p');
+  status.className = 'x3-sr-only';
+  status.setAttribute('role', 'status');
+  root.replaceChildren(main, status);
+  const msgs = new Map(), offs = [];
+  let rec = null, ended = null, queued = false, q = '';
+  let open = null; // the panel: {row, rec?, i?, combos?, args?, when?} (no rec: a draft for a new record)
+  const tr = (id, params) => String(ui.i18n.for(el, 'x3ui.keymap')(id, params));
+  const fmt = combo => keys.format(combo, {t: w => tr(w)});
+  const shown = combos => [].concat(combos).map(fmt).join(', ');
+  const btn = (cls, f, kids, click, attrs) => h('button', kids).classes(cls.split(' ')).attrs(defined({type: 'button', 'data-f': f, ...attrs})).on({click});
+  const say = text => { status.textContent = ''; status.textContent = text; };
+  const focus = f => root.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus();
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => { queued = false; if (el.isConnected) render(); });
+  };
+  const on = (target, type, fn) => { if (target) { target.addEventListener(type, fn); offs.push(() => target.removeEventListener(type, fn)); } };
+  // bindings, the layer, registrations and flags (live chips) all re-render: rows are keyed, so nothing is lost
+  on(keys, 'change', schedule); on(km, 'change', schedule); on(km.commands, 'registry', schedule); on(keys, 'live', schedule);
+  offs.push(ui.i18n.watch(el, () => render()));
+  keys.loadReserved().then(() => { if (el.isConnected) render(); });
+  render();
+
+  return {
+    render,
+    /** Scroll command `name`'s row into view and focus its Add button. */
+    reveal(name) {
+      if (q) { q = ''; render(); }
+      const b = root.querySelector(`[data-f="add:${CSS.escape(name)}"]`);
+      b?.scrollIntoView?.({block: 'nearest'});
+      b?.focus();
+    },
+    dispose() {
+      endRec();
+      ended?.offUp(); ended = null;
+      offs.splice(0).forEach(f => f());
+      reconcile(main, null);
+    },
+  };
+
+  /** The rows: one per command the user may bind (listed, or with keys), then one per record of no command. */
+  function rowsOf() {
+    const cmds = km.commands, all = keys.list(), rows = [];
+    for (const s of cmds?.list({all: true}) ?? []) {
+      const recs = all.filter(e => e.command === s.name);
+      if (s.label && (s.listed || recs.some(e => e.keys.length || e.custom))) rows.push({id: s.name, command: s.name, label: String(s.label), group: s.group, s, recs});
+    }
+    for (const e of all) if (!e.command || !cmds?.has(e.command)) rows.push({id: e.id, command: null, label: String(e.label ?? e.id), group: e.group, recs: [e]});
+    return rows;
+  }
+
+  function render() {
+    const fq = fold(q), groups = new Map(), list = keys.list();
+    let custom = false;
+    const live = id => list.find(x => x.id === id)?.live;
+    for (const r of rowsOf()) {
+      r.keys = r.recs.flatMap(e => e.keys);
+      custom ||= r.recs.some(e => e.custom);
+      if (el.filter && el.filter(r) === false) continue;
+      if (fq && !fold([r.label, r.group, ...r.recs.flatMap(e => e.whenLabels), ...(r.s?.whenLabels ?? [])].join(' ')).includes(fq)) continue;
+      (groups.get(r.group) ?? groups.set(r.group, []).get(r.group)).push(r);
+    }
+    const find = tr('Filter shortcuts');
+    reconcile(main, [
+      h('input').classes('f').attrs({type: 'search', placeholder: find, 'aria-label': find}).props({value: q}).on({input: e => { q = e.target.value; render(); }}),
+      [...groups].map(([group, rows]) => h('section', h('h3', group), h('ul', rows.map(r => row(r, live)))).attrs(defined({'aria-label': group})).key(`g:${group}`)),
+      groups.size ? null : h('p', tr('No shortcuts found')).classes('empty'),
+      h('p', tr('Changes save at once. A plain key waits a moment for a second key (a sequence). Escape cancels recording and Backspace unassigns.')).classes('note'),
+      h('div', custom ? btn('x3-quiet', 'all', tr('Reset all'), () => { msgs.clear(); open = null; km.reset(); say(tr('All shortcuts reset')); }) : null).classes('foot'),
+    ]);
+  }
+
+  function chip(label, on) { return h('span', label).classes('ctx').attrs(defined({'data-live': on ? '' : null, title: tr('Only works when')})); }
+  function keysOf(combo) { return combo.trim().split(/\s+/).flatMap((c, i) => [i ? ` ${tr('then')} ` : null, h('kbd', fmt(c))]); }
+
+  function row(r, live) {
+    const msg = msgs.get(r.id);
+    let p = open?.row === r.id ? open : null;
+    if (p?.rec) { // follow the record's current state; it may be gone
+      p.rec = r.recs.find(x => x.id === p.rec.id);
+      if (!p.rec || p.i >= p.rec.keys.length) p = open = null;
+    }
+    const custom = r.recs.some(e => e.custom), w = r.s?.when;
+    const chipsOf = r.s ? [...chips(w).map(c => chip(c.label, c.live)), r.s.whenLabel ? chip(r.s.whenLabel, keys.list({command: r.command})[0]?.live) : null]
+      : r.recs[0].whenLabels.map(l => chip(l, live(r.id)));
+    const scs = r.recs.flatMap(e => e.keys.map((combo, i) => {
+      const here = p?.rec?.id === e.id && p.i === i;
+      const label = tr('{keys} for {label}', {keys: shown(combo), label: e.arg != null ? `${r.label}: ${e.arg}` : r.label});
+      return btn('x3-quiet k', `k:${e.id}:${i}`, [keysOf(combo), e.arg != null ? h('span', e.arg).classes('arg') : null,
+        r.command && e.own ? e.whenLabels.map(l => chip(l, live(e.id))) : null],
+      () => { msgs.delete(r.id); open = here ? null : {row: r.id, rec: e, i}; render(); if (!here) focus(`rec:${e.id}:${i}`); },
+      {'aria-expanded': String(here), 'aria-label': label}).key(`${e.id}:${i}`);
+    }));
+    const adding = rec?.row === r.id && rec.add;
+    return h('li',
+      h('span', r.label, chipsOf, custom ? h('span', tr('Customised')).classes('mine') : null),
+      h('span', scs.length || adding ? scs : h('span', tr('none')).classes('none')).classes('keys'),
+      h('span',
+        btn('x3-quiet add', `add:${r.id}`, adding ? tr('Press keys…') : scs.length ? '+' : tr('Add shortcut'), ev => record({row: r}, ev.currentTarget),
+          {'data-slot': !scs.length && '', 'aria-pressed': String(!!adding), 'aria-label': adding ? null : scs.length ? tr('Add a shortcut for {label}', {label: r.label}) : tr('Add shortcut')}),
+        custom ? btn('x3-quiet', `reset:${r.id}`, tr('Reset'), () => { msgs.delete(r.id); open = null; r.recs.filter(e => e.custom).forEach(e => km.reset(e.id)); say(tr('Reset {label}', {label: r.label})); },
+          {'aria-label': tr('Reset {label}', {label: r.label})}) : null,
+      ).classes('acts'),
+      msg ? message(r, msg) : p ? panel(r, p) : null,
+    ).data({id: r.id}).key(r.id);
+  }
+
+  /* ---- the panel: one shortcut (change, remove, value, condition) or a draft for a new one ---- */
+  function panel(r, p) {
+    const e = p.rec, kind = r.s?.kind, draft = !e;
+    const close = f => { open = null; render(); focus(f); };
+    const title = tr('{keys} for {label}', {keys: shown(draft ? p.combos : e.keys[p.i]), label: r.label});
+    const recording = !draft && rec?.rec === e.id && rec.i === p.i;
+    return h('div',
+      h('span', title),
+      // the value a choice or a range runs with (only records that carry one, or a draft for such a command)
+      (draft || e.args !== undefined) && (kind === 'choice' || kind === 'range') ? argField(r, p) : null,
+      condition(r, p),
+      draft ? [
+        btn('x3-secondary', `save:${r.id}`, tr('Save'), () => {
+          km.add({command: r.command, keys: p.combos, args: p.args, when: p.when});
+          say(tr('{keys} is now {label}', {keys: shown(p.combos), label: r.label}));
+          close(`add:${r.id}`);
+        }).key('save'),
+        btn('x3-quiet', null, tr('Cancel'), () => close(`add:${r.id}`)).key('cancel'),
+      ] : [
+        btn('x3-secondary', `rec:${e.id}:${p.i}`, recording ? tr('Press keys…') : tr('Change keys'), ev => record({row: r, rec: e, i: p.i}, ev.currentTarget),
+          {'aria-pressed': String(recording)}).key('rec'),
+        btn('x3-quiet', `rm:${e.id}:${p.i}`, tr('Remove'), () => {
+          const rest = e.keys.filter((_, j) => j !== p.i);
+          rest.length ? km.change(e.id, {keys: rest}) : km.remove(e.id);
+          say(tr('Removed {keys} from {label}', {keys: shown(e.keys[p.i]), label: r.label}));
+          close(`add:${r.id}`);
+        }).key('rm'),
+        btn('x3-quiet', null, tr('Done'), () => close(`k:${e.id}:${p.i}`)).key('done'),
+      ],
+    ).classes('pan').attrs({role: 'group', 'aria-label': title}).key('pan')
+      .on({keydown: ev => { if (ev.key === 'Escape' && !rec) { ev.preventDefault(); close(draft ? `add:${r.id}` : `k:${e.id}:${p.i}`); } }});
+  }
+
+  function argField(r, p) {
+    const s = r.s, e = p.rec;
+    const set = v => { if (e) km.change(e.id, {args: v}); else p.args = v; };
+    if (s.kind === 'choice') {
+      const cur = e ? e.args : p.args ??= s.options[0]?.value;
+      return h('label', tr('Value'), h('select', s.options.map(o => h('option', String(o.label)).props({value: String(o.value), selected: String(o.value) === String(cur)})))
+        .on({change: ev => set(s.options.find(o => String(o.value) === ev.target.value)?.value)}));
+    }
+    const cur = e ? e.args?.by : (p.args ??= {by: s.step ?? 1}).by;
+    return h('label', tr('Change by'), h('input').attrs({type: 'number', step: 'any'}).props({value: String(cur ?? '')})
+      .on({change: ev => { const n = Number(ev.target.value); if (Number.isFinite(n) && n) set({by: n}); }}));
+  }
+
+  /** Advanced: the condition, as data over the app's labelled flags. An app cell (no data) is shown, not edited. */
+  function condition(r, p) {
+    const ctx = km.flags, e = p.rec, base = e ? e.base : r.s?.when;
+    const stored = e ? (e.user ? km.user().add.find(x => x.id === e.id)?.when : km.user().change[e.id]?.when) : p.when;
+    const mine = stored !== undefined;
+    // the app's own condition must be data to start from; an app cell is shown, not edited
+    const state = mine ? picked(stored) : base == null ? {mode: 'all', terms: {}} : picked(toData(base, ctx));
+    let body;
+    if (!ctx || !state) body = h('span', tr('Set by the app'));
+    else {
+      const mode = !mine ? 'same' : p.only || Object.values(state.terms).some(Boolean) ? 'only' : 'always';
+      const save = v => { if (e) km.change(e.id, {when: v}); else { p.when = v; render(); } };
+      const radio = (v, label) => h('label', h('input').attrs({type: 'radio', name: 'w', value: v, 'data-f': `w:${v}`}).props({checked: mode === v})
+        .on({change: () => { p.only = v === 'only'; save(v === 'same' ? undefined : v === 'always' ? {all: []} : unpick(state)); }}), label);
+      const opt = (v, l, cur) => h('option', l).props({value: v, selected: cur === v});
+      body = [
+        h('fieldset', radio('same', tr('Default')), radio('always', tr('Everywhere')), radio('only', tr('Only when…'))),
+        h('fieldset',
+          h('select', opt('all', tr('All of these'), state.mode), opt('any', tr('Any of these'), state.mode))
+            .attrs({'data-f': 'wm', 'aria-label': tr('Only when…')}).on({change: ev => { state.mode = ev.target.value; save(unpick(state)); }}),
+          ctx.labelled().map(f => h('label', f.label, h('select', [['', '—'], ['on', tr('yes')], ['off', tr('no')]].map(([v, l]) => opt(v, l, state.terms[f.id] ?? '')))
+            .attrs({'data-f': `wf:${f.id}`}).on({change: ev => { state.terms[f.id] = ev.target.value; save(unpick(state)); }})).key(f.id)),
+        ).props({disabled: mode !== 'only'}),
+      ];
+    }
+    return h('details', h('summary', tr('Advanced: when it works')).attrs({'data-f': 'adv'}), h('div', body))
+      .props({open: !!(p.adv || mine)}).on({toggle: ev => { p.adv = ev.target.open; }});
+  }
+
+  function message(r, m) {
+    const close = () => { msgs.delete(r.id); render(); focus(m.back); };
+    if (m.type !== 'dup') return h('div', m.text).classes('msg').attrs(defined({'data-info': m.type === 'info' && ''})).key('msg');
+    const all = keys.list(), other = id => all.find(x => x.id === id);
+    const names = m.with.map(id => other(id)?.label ?? id).join(', ');
+    const same = k => m.combos.some(c => keys.normalize(c) === keys.normalize(k));
+    const was = m.target.rec?.keys[m.target.i];
+    const apply = swap => {
+      for (const id of m.with) {
+        const ks = other(id)?.keys ?? [];
+        km.change(id, {keys: swap ? ks.map(k => (same(k) ? was : k)) : ks.filter(k => !same(k))});
+      }
+      msgs.delete(r.id);
+      applyKeys(m.target, m.combos);
+    };
+    return h('div', tr('{keys} is already used by {other}', {keys: m.shown, other: names}),
+      btn('x3-secondary', `use:${r.id}`, tr('Use here'), () => apply(false)),
+      was && m.with.length === 1 && km.validate(m.with[0], [was]).ok ? btn('x3-secondary', null, tr('Swap'), () => apply(true)).key('swap') : null,
+      btn('x3-quiet', null, tr('Cancel'), close).key('cancel'),
+    ).classes('msg').key('dup');
+  }
+
+  /* ---- recording ---- */
+  function endRec() {
+    const r = rec;
+    if (!r) return;
+    rec = null;
+    clearTimeout(r.timer);
+    r.release(); r.off();
+    // the key that finished the recording is still down: swallow its keyup so it cannot click anything
+    r.ended = true;
+    ended?.offUp();
+    ended = r;
+    setTimeout(r.offUp, 400);
+  }
+  /** Record keys for `target`: {row, rec, i} changes that shortcut; {row} adds one. */
+  function record(target, b) {
+    endRec();
+    const chords = [];
+    const r = rec = {row: target.row.id, add: !target.rec, rec: target.rec?.id, i: target.i, timer: 0, release: km.pause(), off: () => {}, offUp: () => {}};
+    msgs.delete(target.row.id);
+    const finish = combos => { endRec(); combos === null ? back(target) : commit(target, combos); };
+    const onKey = ev => {
+      if (MODS.has(ev.key)) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      if (ev.repeat) return;
+      const modified = /^(?:.*\+)?(?:Mod|Ctrl|Alt|Meta)\+/.test(keys.identify(ev));
+      if (ev.key === 'Escape' && !modified) return finish(null);
+      if (ev.key === 'Backspace' && !modified && !chords.length) return finish([]);
+      chords.push(keys.identify(ev));
+      clearTimeout(r.timer);
+      if ((modified && chords.length === 1) || chords.length >= 2) return finish([chords.join(' ')]);
+      say(fmt(chords[0]));
+      r.timer = setTimeout(() => finish([chords.join(' ')]), SEQ_WAIT);
+    };
+    const onUp = ev => { if (!MODS.has(ev.key)) { ev.preventDefault(); ev.stopImmediatePropagation(); if (r.ended) r.offUp(); } };
+    const cancel = () => finish(null);
+    doc.addEventListener('keydown', onKey, true);
+    doc.addEventListener('keyup', onUp, true);
+    doc.addEventListener('pointerdown', cancel, true);
+    win.addEventListener('blur', cancel);
+    r.off = () => { doc.removeEventListener('keydown', onKey, true); doc.removeEventListener('pointerdown', cancel, true); win.removeEventListener('blur', cancel); };
+    r.offUp = () => doc.removeEventListener('keyup', onUp, true);
+    render();
+    b.focus();
+    say(tr('Recording. Press the shortcut. Escape cancels and Backspace unassigns.'));
+  }
+  // where focus goes after an outcome: the button that started it
+  function back(target) {
+    render();
+    focus(target.rec ? `rec:${target.rec.id}:${target.i}` : `add:${target.row.id}`);
+  }
+
+  async function commit(target, combos) {
+    const r = target.row, e = target.rec;
+    if (!combos.length) { // Backspace: remove the shortcut being changed
+      if (e) { const rest = e.keys.filter((_, j) => j !== target.i); rest.length ? km.change(e.id, {keys: rest}) : km.remove(e.id); open = null; say(tr('Unassigned {label}', {label: r.label})); }
+      return back({row: r});
+    }
+    await keys.loadReserved();
+    const v = km.validate(e?.id ?? '\0new', combos, e ? {} : {when: r.s?.when}), text = shown(combos);
+    const label = id => keys.list().find(x => x.id === id)?.label ?? id;
+    const hard = v.problems.find(x => HARD.includes(x.reason));
+    if (hard) {
+      const t = hard.reason === 'reserved' ? tr('{keys} cannot be used: {reason}', {keys: text, reason: hard.note ?? tr('the browser or system uses it')})
+        : hard.reason === 'prefix' ? tr('{keys} clashes with {others}, which starts with it or is part of it', {keys: text, others: hard.with.map(label).join(', ')})
+        : tr('{keys} is not a valid shortcut', {keys: text});
+      msgs.set(r.id, {type: 'error', text: t}); say(t);
+      return back(target);
+    }
+    const dup = v.problems.find(x => x.reason === 'duplicate');
+    if (dup) {
+      msgs.set(r.id, {type: 'dup', with: dup.with, combos, shown: text, target, back: e ? `rec:${e.id}:${target.i}` : `add:${r.id}`});
+      say(tr('{keys} is already used by {other}', {keys: text, other: dup.with.map(label).join(', ')}));
+      return back(target);
+    }
+    const ctx = v.problems.find(x => x.reason === 'context');
+    const note = ctx && tr('{keys} also runs {others} in another context; the most specific context wins.', {keys: text, others: ctx.with.map(label).join(', ')});
+    if (ctx) msgs.set(r.id, {type: 'info', text: note});
+    applyKeys(target, combos, note);
+  }
+
+  function applyKeys(target, combos, note) {
+    const r = target.row, e = target.rec, kind = r.s?.kind;
+    if (!e && r.command && (kind === 'choice' || kind === 'range')) { // ask for the value first
+      open = {row: r.id, combos};
+      render();
+      return focus(`save:${r.id}`);
+    }
+    if (e) { km.change(e.id, {keys: e.keys.map((k, j) => (j === target.i ? combos[0] : k))}); open = {row: r.id, rec: {...e}, i: target.i}; }
+    else if (r.command) km.add({command: r.command, keys: combos});
+    else km.change(r.recs[0].id, {keys: [...r.recs[0].keys, ...combos]});
+    say(note || tr('{keys} is now {label}', {keys: shown(combos), label: r.label}));
+    back(target);
+  }
+}

@@ -32,7 +32,7 @@ Rules for every contributor, human or agent:
   own cells come from `src/internal/cells.js` (not public).
 * **dodo only where it earns it.** Core, the spine and leaf controls never
   import dodo. A composition that renders data-driven lists (the settings
-  screen) renders with dodo through `src/internal/dodo.js` (`dodoFor(options.dodo)`:
+  screen, the keymap editor) renders with dodo through `src/internal/dodo.js` (`dodoFor(options.dodo)`:
   the app's instance, else one shared instance imported lazily on first
   render), and takes `dodo` as an install option. Never import `@3sln/dodo`
   anywhere else (the import lint enforces it).

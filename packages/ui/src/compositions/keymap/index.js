@@ -1,10 +1,10 @@
-// @3sln/ui/keymap: the UI over the keys driver. `install(ui, {commands} | {keys, flags?})` returns the driver
+// @3sln/ui/keymap: the UI over the keys driver. `install(ui, {commands, dodo?} | {keys, flags?, dodo?})` returns the driver
 // and defines the elements:
 //
 //   keymap               the user's layer over the binding records (add, change, remove, reset; saved per app),
 //                        reserved-key policy, hold + sequence hints
 //   <x3ui-key-hints>    one passive overlay for held modifiers and pending sequences
-//   <x3ui-keymap-editor> list, record, add, refuse, swap, conditions, reset
+//   <x3ui-keymap-editor> list, record, add, refuse, swap, conditions, reset (its screen and dodo load on first connect)
 //
 // Nothing listens to the document until a <x3ui-key-hints> is connected (or start() is called),
 // so an app that only wants persistence pays for no event handlers.
@@ -16,7 +16,7 @@ import {toData} from '../../spine/ui-flags.js';
 import {storageKey, parseLayer, stringifyLayer, webStorage, empty} from './store.js';
 import {createHold} from './hold.js';
 import {HINTS_CSS, makeKeyHints} from './hints.js';
-import {EDITOR_CSS, makeEditor} from './editor.js';
+import {makeEditor} from './editor.js';
 
 export {storageKey, parseLayer, stringifyLayer} from './store.js';
 export {createHold} from './hold.js';
@@ -28,13 +28,14 @@ const num = (v, d) => (typeof v === 'number' && v >= 0 && !Number.isNaN(v) ? v :
 
 /**
  * @param {object} ui  the install() package (ui.layers, ui.win)
- * @param {{commands?: object, keys?: object, flags?: object, storage?: {getItem, setItem, removeItem}|null, timers?: object, tabDigits?: boolean}} options
+ * @param {{commands?: object, keys?: object, flags?: object, storage?: {getItem, setItem, removeItem}|null, timers?: object, tabDigits?: boolean, dodo?: object}} options
  *   `commands`: the commands driver (the editor lists every listed command; its `keys` and `flags` are used).
  *   `keys`: the keys driver, when there is no commands driver. `flags`: the flags driver user conditions are
  *   built from (default `commands.flags`); without one, saved conditions are dropped.
  *   `tabDigits`: does the browser take Alt+digit here (default: Linux and ChromeOS, never Mac)?
+ *   `dodo`: the dodo instance the editor renders with (default: one shared instance, loaded when the first editor renders).
  */
-export function createKeymap(ui, {commands = null, keys = commands?.keys, flags = commands?.flags ?? null, storage, timers, tabDigits} = {}) {
+export function createKeymap(ui, {commands = null, keys = commands?.keys, flags = commands?.flags ?? null, storage, timers, tabDigits, dodo = null} = {}) {
   if (DEV && !keys?.bind) throw new TypeError('@3sln/ui/keymap: install(ui, {commands} or {keys}) needs the keys driver');
   const win = ui.win, doc = ui.doc;
   const t = new win.EventTarget();
@@ -222,8 +223,8 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
     hold: {get: () => (hold ? {state: hold.state, fam: hold.fam} : {state: 'idle', fam: null})},
   });
   return Object.assign(t, {
-    /** The drivers this keymap works on (commands and flags may be null). */
-    keys, commands, flags,
+    /** The drivers this keymap works on (commands and flags may be null), and the dodo the editor renders with. */
+    keys, commands, flags, dodo,
     load, change, add, remove, reset, validate, candidates, start,
     /** Sets record `id`'s keys (`null` resets it): `change(id, {keys})`. */
     remap: (id, combos) => (combos == null ? reset(id) : change(id, {keys: combos})),
@@ -282,11 +283,11 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
 }
 
 /**
- * The keymap for `ui`: `createKeymap`'s API plus `css: {hints, editor}`; defines `<x3ui-key-hints>` and
+ * The keymap for `ui`: `createKeymap`'s API plus `css: {hints}`; defines `<x3ui-key-hints>` and
  * `<x3ui-keymap-editor>`, which use it. Options as `createKeymap` (`keys`, the keys driver, is required).
  */
 export function install(ui, options = {}) {
-  return single('keymap', ui, options, () => Object.assign(createKeymap(ui, options), {css: {hints: sheet(ui, HINTS_CSS), editor: sheet(ui, EDITOR_CSS)}}), win => {
+  return single('keymap', ui, options, () => Object.assign(createKeymap(ui, options), {css: {hints: sheet(ui, HINTS_CSS)}}), win => {
     if (win.customElements.get('x3ui-key-hints')) return;
     win.customElements.define('x3ui-key-hints', makeKeyHints(win));
     win.customElements.define('x3ui-keymap-editor', makeEditor(win));
