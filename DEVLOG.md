@@ -3500,7 +3500,7 @@ core patches.
     (layout, readout slots from 1).
   - **Flake fixed on the way:** the settings view's `isNarrow` read `getComputedStyle(...).fontSize` from a rAF that can run after its iframe
     is gone; Firefox then answers null (the "settings: mounts, renders and tears down" demo test failed on it in two full runs). Guarded with `?.`.
-  - **Decisions (D-pending):** (a) raise `nook: menu` 3.1 -> 3.3 KB (3.27 measured) and `nook: guide` 3.2 -> 3.3 KB (3.29). **Why:** focus
+  - **Decisions (D229, D230, D231):** (a) raise `nook: menu` 3.1 -> 3.3 KB (3.27 measured) and `nook: guide` 3.2 -> 3.3 KB (3.29). **Why:** focus
     return, the wrapping row, touch popover focus and the forced-colours chip; the pointer step, the mouse note and the hint's
     seen-marking. **Alternatives:** drop the guide's pointer step (rejected: a major finding). `fields/fast` stays at 4 KB (3.94), `nook:
     touch` at 6.8 (6.68), core at 26.6. (b) ND-05 reads "focus on the first actionable step" as the heading: the guide's steps are text,
@@ -4723,6 +4723,27 @@ page flow; accent overuse broke "one accent per screen".
 ### D228 — P5.36: raise settings view 5.15 -> 5.25 KB (5.20 measured; fields stays 4.97 of …
 **Decision**: raise settings view 5.15 -> 5.25 KB (5.20 measured; fields stays 4.97 of 5). **Why:** the filter label, the always-laid-out meta and the edit flag; trimmed two redundant CSS rules first (-15 B, still 52 B over). **Alternatives:** keep the conditional meta and reserve a fixed two-line height (same bytes, taller rows everywhere); drop the failure report.
 (Recorded in the P5.36 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+---
+
+### D229 — P5.35: raise `nook: menu` 3.1 -> 3.3 KB and `nook: guide` 3.2 -> 3.3 KB
+**Decision**: raise `nook: menu` 3.1 -> 3.3 KB and `nook: guide` 3.2 -> 3.3 KB.
+(Recorded in the P5.35 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+---
+
+### D230 — P5.35: the keyboard guide opens focused on its heading (its steps are text, not controls)
+**Decision**: the keyboard guide opens focused on its heading (its steps are text, not controls).
+(Recorded in the P5.35 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+---
+
+### D231 — P5.35: the first-run hint is stored once dismissed or after 2 s on screen, not at once
+**Decision**: the first-run hint is stored once dismissed or after 2 s on screen, not at once.
+(Recorded in the P5.35 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
