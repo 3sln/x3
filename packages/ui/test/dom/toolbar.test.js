@@ -169,7 +169,7 @@ describe('@3sln/ui/toolbar: the overflow menu', () => {
     const first = menuOf(m.bar).querySelector('button');
     expect(first.querySelector('x3ui-icon').getAttribute('key')).to.equal('bold');
     expect(moreOf(m.bar).getAttribute('aria-label')).to.equal('More actions');
-    expect(menuOf(m.bar).getAttribute('aria-label')).to.equal('More actions');
+    expect(menuOf(m.bar).getAttribute('aria-label'), 'the menu (and its sheet) carries the toolbar name').to.equal('Test');
     moreOf(m.bar).click();
     expect(await until(() => menuOf(m.bar).open)).to.equal(true);
     expect(await until(() => moreOf(m.bar).getAttribute('aria-expanded') === 'true')).to.equal(true);
@@ -368,7 +368,7 @@ describe('@3sln/ui/toolbar: roving tabindex and arrow keys', () => {
     await sendKeys({press: 'ArrowRight'});
     expect(active(document), 'arrows reach the select').to.equal(sel);
     await sendKeys({press: 'ArrowRight'});
-    expect(active(document), 'native select behaviour, not the bar').to.equal(sel);
+    expect(active(document), 'arrows move on from the select').to.equal(m.bar.children[2]);
   });
 });
 
@@ -409,7 +409,224 @@ describe('@3sln/ui/toolbar: CSS-hidden children, disabled entries, event', () =>
     const e = [...menuOf(m.bar).children].find(c => c.textContent.includes('B'));
     expect(e, 'folded entry').to.be.ok;
     expect(e.getAttribute('aria-description')).to.equal('Nope');
-    expect(e.title).to.equal('Nope');
+    expect(e.querySelector('.why').textContent, 'the reason is visible as secondary text').to.equal('Nope');
     expect(getComputedStyle(e).opacity).to.equal('0.5');
+  });
+});
+
+
+// --- trial round 1 ---------------------------------------------------------------------------------------------
+const SIX = ['U', 'R', 'B', 'I', 'C', 'Q', 'L', 'M'].map((l, i) => BTN(l, `data-priority="${6 - i}"`)).join('') + '<select aria-label="Size" style="inline-size:96px"><option>Body</option></select>';
+const foldedOf = bar => bar.folded.map(b => b.getAttribute('aria-label'));
+const overflows = bar => { const log = []; bar.addEventListener('x3ui-overflow', () => log.push(performance.now())); return log; };
+const rectIn = (inner, outer) => { const a = inner.getBoundingClientRect(), b = outer.getBoundingClientRect(); return a.left >= b.left - 0.5 && a.right <= b.right + 0.5; };
+
+describe('@3sln/ui/toolbar: folds in real layouts', () => {
+  for (const [name, outerCss, paneCss] of [
+    ['a grid auto track', 'display:grid;grid-template-columns:auto', ''],
+    ['a grid item with min-width:auto', 'display:grid', 'min-inline-size:auto'],
+    ['a percentage-width parent', '', 'inline-size:90%'],
+    ['an auto-width block in a flex column', 'display:flex;flex-direction:column', ''],
+  ]) {
+    for (const w of [390, 320, 280]) {
+      it(`${name} at ${w}px: the bar stays inside its container, folds, and More is inside the bar`, async () => {
+        const host = document.createElement('div');
+        host.style.cssText = `inline-size:${w}px;${outerCss}`;
+        host.innerHTML = `<div class="pane" style="${paneCss}"><x3ui-toolbar aria-label="T">${SIX}</x3ui-toolbar></div>`;
+        document.body.append(host);
+        made.push(host);
+        const bar = host.querySelector('x3ui-toolbar');
+        await frames(4);
+        expect(bar.getBoundingClientRect().width, 'bar no wider than the container').to.be.at.most(w + 0.5);
+        expect(host.scrollWidth, 'the page does not scroll sideways').to.be.at.most(w);
+        expect(bar.folded.length, 'something folded').to.be.greaterThan(0);
+        expect(moreOf(bar).hidden).to.equal(false);
+        expect(rectIn(moreOf(bar), bar), 'More inside the bar').to.equal(true);
+        for (const k of bar.children) if (!k.hidden) expect(rectIn(k, bar), `${k.getAttribute('aria-label')} inside the bar`).to.equal(true);
+        moreOf(bar).click();
+        expect(await until(() => menuOf(bar).open)).to.equal(true);
+      });
+    }
+  }
+
+  it('does not oscillate at a fixed width near the boundary', async () => {
+    // all items need 8*40 + 96 + 8 gaps = 448; sweep widths around that, with an auto-width grid parent
+    for (const w of [430, 440, 446, 448, 450, 456]) {
+      const host = document.createElement('div');
+      host.style.cssText = `inline-size:${w}px;display:grid`;
+      host.innerHTML = `<div><x3ui-toolbar aria-label="T">${SIX}</x3ui-toolbar></div>`;
+      document.body.append(host);
+      made.push(host);
+      const bar = host.querySelector('x3ui-toolbar'), log = overflows(bar);
+      await frames(6);
+      const settled = log.length, n = foldedOf(bar).join();
+      await sleep(500);
+      expect(log.length, `no x3ui-overflow while at rest at ${w}px`).to.equal(settled);
+      expect(foldedOf(bar).join()).to.equal(n);
+    }
+  });
+
+  it('a stepped shrink folds exactly as a fresh bar at that width does, and refolds on a widen', async () => {
+    const m = mount(SIX, {width: 560});
+    await frames(3);
+    const fresh = async w => { const f = mount(SIX, {width: w}); await frames(4); const r = foldedOf(f.bar); f.wrap.remove(); return r; };
+    for (const w of [520, 460, 440, 400, 340, 300, 250, 200, 160, 120, 90]) {
+      await m.resize(w);
+      expect(foldedOf(m.bar), `${w}px`).to.deep.equal(await fresh(w));
+      if (m.bar.folded.length) expect(rectIn(moreOf(m.bar), m.bar), `More inside the bar at ${w}px`).to.equal(true);
+    }
+    for (const w of [160, 250, 340, 420, 520]) {
+      await m.resize(w);
+      expect(foldedOf(m.bar), `back up at ${w}px`).to.deep.equal(await fresh(w));
+    }
+  });
+
+  it('the pinned select shrinks before More leaves the bar', async () => {
+    const m = mount(SIX, {width: 560});
+    await m.resize(100); // every button folded; the 96px select plus More do not fit in 100px
+    expect(m.bar.folded).to.have.length(8);
+    expect(rectIn(moreOf(m.bar), m.bar)).to.equal(true);
+    expect(m.bar.querySelector('select').getBoundingClientRect().width).to.be.below(96);
+  });
+});
+
+describe('@3sln/ui/toolbar: focus when More goes away', () => {
+  it('focus on More moves to the last control, never the page', async () => {
+    const m = mount(SIX, {width: 200});
+    await frames(4);
+    moreOf(m.bar).focus();
+    await m.resize(600);
+    expect(moreOf(m.bar).hidden).to.equal(true);
+    const at = active(document);
+    expect(at, 'not the body').to.not.equal(document.body);
+    expect(at, 'the last button').to.equal(m.bar.children[7]);
+    await sendKeys({press: 'ArrowLeft'});
+    expect(active(document), 'arrows keep working').to.not.equal(document.body);
+  });
+
+  it('with the menu open, focus goes to the button that was focused in the menu, and the menu closes', async () => {
+    const m = mount(SIX, {width: 200});
+    await frames(4);
+    moreOf(m.bar).focus();
+    await sendKeys({press: 'ArrowDown'});
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    await sendKeys({press: 'ArrowDown'});
+    const entry = m.bar.shadowRoot.activeElement, idx = [...menuOf(m.bar).querySelectorAll(':scope>button')].indexOf(entry);
+    expect(idx).to.be.greaterThan(-1);
+    const target = m.bar.folded[idx];
+    await m.resize(600);
+    expect(active(document)).to.equal(target);
+    expect(await until(() => !menuOf(m.bar).open)).to.equal(true);
+    await frames(3);
+    expect(active(document), 'focus stays on the button after the menu closed').to.equal(target);
+  });
+});
+
+describe('@3sln/ui/toolbar: folded shortcuts', () => {
+  it('a menu row shows the shortcut hint and aria-keyshortcuts (platform names, not Mod)', async () => {
+    const html = BTN('Bold', 'aria-keyshortcuts="Control+B Meta+B" data-priority="1"') + BTN('Keep', 'data-priority="9"');
+    const m = mount(html, {width: 70});
+    await frames(4);
+    const row = menuOf(m.bar).querySelector('button');
+    expect(row.getAttribute('aria-keyshortcuts')).to.equal('Control+B Meta+B');
+    const kbd = row.querySelector('kbd');
+    expect(kbd, 'a hint').to.be.ok;
+    expect(kbd.textContent).to.match(/B/);
+    expect(kbd.textContent).to.not.match(/Mod|Control|Meta/);
+    expect(kbd.getAttribute('aria-hidden')).to.equal('true');
+  });
+
+  it('works with the commands driver: folded commands show their bound keys', async () => {
+    offs.push(sp.commands.register([{name: 'tb.key', label: 'Keyed', keys: ['Mod+Shift+Y'], run() {}}]));
+    const m = mount(BTN('Z', 'data-command="tb.key" data-priority="1"') + BTN('Keep', 'data-priority="9"'), {width: 70});
+    await frames(4);
+    const row = menuOf(m.bar).querySelector('button');
+    expect(row.getAttribute('aria-keyshortcuts')).to.match(/Shift\+(Meta|Control)\+Y|(Meta|Control)\+Shift\+Y/);
+    expect(row.querySelector('kbd').textContent).to.match(/Y/);
+  });
+});
+
+describe('@3sln/ui/toolbar: the disabled reason is visible', () => {
+  const DIS = BTN('Undo', 'aria-disabled="true" aria-description="Nothing to undo" data-priority="1"') + BTN('Redo', 'data-priority="2"') + BTN('Keep', 'data-priority="9"');
+
+  it('the tooltip text carries the reason while unavailable and drops it when available', async () => {
+    const m = mount(DIS, {width: 600});
+    await frames(3);
+    const undo = m.bar.querySelector('[aria-label=Undo]');
+    expect(undo.getAttribute('data-tip')).to.equal('Undo — Nothing to undo');
+    undo.removeAttribute('aria-disabled'); undo.removeAttribute('aria-description');
+    m.bar.refresh();
+    expect(undo.hasAttribute('data-tip')).to.equal(false);
+  });
+
+  it('in More the disabled row shows the reason, is reachable by arrows, and cannot be activated', async () => {
+    let ran = 0;
+    offs.push(sp.commands.register([{name: 'tb.dis', label: 'Undo', disabled: 'Nothing to undo', run: () => ran++}]));
+    const m = mount(BTN('Undo', 'data-command="tb.dis" data-priority="1"') + BTN('Redo', 'data-priority="2"') + BTN('Keep', 'data-priority="9"'), {width: 100});
+    await frames(4);
+    const rows = () => [...menuOf(m.bar).querySelectorAll(':scope>button')];
+    const undoRow = rows().find(r => r.textContent.includes('Undo'));
+    expect(undoRow.querySelector('.why').textContent).to.equal('Nothing to undo');
+    expect(getComputedStyle(undoRow.querySelector('.why')).display).to.not.equal('none');
+    moreOf(m.bar).focus();
+    await sendKeys({press: 'ArrowDown'});
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    const seen = [];
+    for (let i = 0; i < rows().length; i++) { seen.push(m.bar.shadowRoot.activeElement); await sendKeys({press: 'ArrowDown'}); }
+    expect(seen, 'arrows visit the unavailable row').to.include(undoRow);
+    undoRow.focus();
+    await sendKeys({press: 'Enter'});
+    await frames(3);
+    expect(ran, 'never runs').to.equal(0);
+    expect(menuOf(m.bar).open, 'stays open').to.equal(true);
+    await sendKeys({press: 'End'});
+    expect(m.bar.shadowRoot.activeElement).to.equal(rows().at(-1));
+    await sendKeys({press: 'Home'});
+    expect(m.bar.shadowRoot.activeElement).to.equal(rows()[0]);
+  });
+});
+
+describe('@3sln/ui/toolbar: arrows past the select, menu layout', () => {
+  it('ArrowRight, ArrowLeft, Home and End leave a select; Up and Down stay with it', async () => {
+    const m = mount(BTN('A') + BTN('B', 'data-priority="9"') + BTN('C', 'data-priority="5"') + '<select aria-label="S" style="inline-size:50px"><option>1</option><option>2</option></select>', {width: 150});
+    await frames(4);
+    const sel = m.bar.querySelector('select');
+    sel.focus();
+    await sendKeys({press: 'ArrowDown'});
+    expect(active(document)).to.equal(sel);
+    await sendKeys({press: 'ArrowRight'});
+    expect(m.bar.shadowRoot.activeElement, 'forward from the select reaches More').to.equal(moreOf(m.bar));
+    sel.focus();
+    await sendKeys({press: 'Home'});
+    expect(active(document)).to.equal(m.bar.children[1]);
+    sel.focus();
+    await sendKeys({press: 'End'});
+    expect(m.bar.shadowRoot.activeElement).to.equal(moreOf(m.bar));
+    sel.focus();
+    await sendKeys({press: 'ArrowLeft'});
+    expect(active(document)).to.equal(m.bar.children[1]);
+  });
+
+  it('plain and checkable rows share one text column, and the sheet has a header label', async () => {
+    const html = BTN('Plain', 'data-priority="1"') + BTN('Toggle', 'aria-pressed="true" data-priority="2"') + BTN('Keep', 'data-priority="9"');
+    const m = mount(html, {width: 100});
+    await frames(4);
+    moreOf(m.bar).click();
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    const lefts = [...menuOf(m.bar).querySelectorAll('.t')].map(t => Math.round(t.getBoundingClientRect().left));
+    expect(lefts).to.have.length(2);
+    expect(lefts[0], 'labels start on one edge').to.equal(lefts[1]);
+    expect(menuOf(m.bar).getAttribute('label')).to.equal('Test');
+  });
+
+  it('has a forced-colours rule so icons follow the pressed text colour', () => {
+    const text = [...toolbar.css.toolbar.cssRules].map(r => r.cssText).join('\n');
+    expect(text).to.match(/forced-colors/);
+    expect(text.toLowerCase()).to.include('--x3-icon-color: currentcolor');
+  });
+
+  it('has contain: inline-size on the host', () => {
+    const bar = mount(BTN('A')).bar;
+    expect(getComputedStyle(bar).contain).to.include('inline-size');
   });
 });

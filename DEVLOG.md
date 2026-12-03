@@ -2665,6 +2665,47 @@ core patches.
     rerun green with the other overlay files (overlays-trial, -2, overlays, shadow-rtl: Chromium all pass, Firefox all pass
     except the D5 flake above). `bun run lint` ok, `bun run size` ok, `bun run build` ok (34 cards; run before the final CSS tweaks).
 
+- [x] **P5.17 Toolbar trial — round 1 fixes.** Quorum round 1 (`.claude/coord/trials/toolbar/round-1/synthesis.md`,
+  build 08a543d): every Direction and single-vote item. Tests: 25 new in `test/dom/toolbar.test.js` (51 in all, Chromium
+  + Firefox). Commit: see branch.
+  - **Folding in real layouts** (phone-1/2/3, desktop D2, design more-clipped, default-overflow): the host is
+    `contain: inline-size`, so its width comes from its container (grid auto track, `min-width:auto` grid item,
+    % width, flex column) and never from its items. Item widths are measured once (`refresh()`, slotchange, fonts, a
+    CSS-hidden item turning visible, child count) with the pinned fields at their natural width (a `:state(measuring)`
+    on the host, set only inside that synchronous pass); a resize only folds arithmetically against the cache
+    (`#fold`), and `#w` is the width the fold was computed for. The old loop unhid everything on every resize, so the host's
+    own width depended on the fold; that was the oscillation (~60 `x3ui-overflow`/s) and the stale fold. Verified with the trial
+    script against the demo at 390, 320 and 844x390: More always inside the bar and opens, 0 overflow events at rest.
+    Pinned fields (`select`, `textarea`, `input`) may shrink (`flex: 0 1 auto; min-inline-size: 0`) so More stays inside
+    the bar when they alone fill it (slider minimum). A flex item with no width now measures zero: documented
+    (`flex: 1; min-width: 0`).
+  - **Focus when More goes** (D1): `#focus()` snapshots focus before the pass (a slotted control, More, or the index of
+    the focused menu entry). When More hides, focus goes to the button that entry mirrored, else the last button, then the
+    menu closes. A button that folds still hands focus to More.
+  - **Shortcuts in More** (D3): each row gets a `kbd` hint (`showAria`, so platform names, `Control+B Meta+B` shows one
+    chord) and `aria-keyshortcuts` from the original button, which `commands.bind` keeps in step.
+  - **Disabled reason** (phone-4, D5, design): a button with `aria-disabled` and `aria-description` gets `data-tip`
+    "Undo — Nothing to undo" (so the existing hover, focus and touch long-press tooltip shows it; removed when the command
+    is available again; set on the commands `change`, `refresh()`). In More the row shows the reason in a secondary line
+    (`.why`) and stays reachable: the toolbar handles Up/Down/Home/End on its menu in capture and visits aria-disabled rows
+    too (the menu's own item query skips them); Enter or a click does nothing in the menu, and the command refuses itself.
+  - **Single votes**: forced colours (`--x3-icon-color: currentColor` on slotted buttons and menu rows, so pressed icons use
+    HighlightText); a closed `select` hands Left/Right/Home/End to the bar (it keeps Up/Down); one text column (plain rows
+    get the check gutter when any row is checkable); the menu's `label` is the toolbar's `aria-label` (the sheet header, and
+    the menu's accessible name); demo: Code `Mod+E`, Quote `Mod+Shift+.`, Undo/Redo `allowInEditable` so Mod+Z in the note
+    undoes formatting, grid track `minmax(0,1fr)`, a step naming Mod+Z and the disabled reasons.
+  - **No core change.** The tooltip reason rides on `data-tip`; the reachable disabled row is a toolbar capture handler.
+    Upstream wish (not needed now): `fillMenu` items with secondary text and `disabled` rows that stay focusable
+    (`aria-disabled`), which would replace the handler and the `.t`/`.why` wrapping.
+  - **Decision (D-pending):** the toolbar's size budget goes 3.2 -> 4.3 KB (4.25 measured). **Why:** measure-once folding
+    with focus handoff, hints, reasons and the menu key handler are ~1 KB of real behaviour the trial asked for; core is
+    untouched (26.6/26.6 KB). **Alternatives:** drop the reachable disabled row (reason stays visible but unreachable), or
+    move it into core's menu (no headroom).
+  - **Decision (D-pending):** a disabled reason in the tooltip is `data-tip` set by the toolbar, not a tooltip feature.
+    **Why:** overlays are being fixed in parallel and core has zero headroom. **Alternatives:** tooltip appends
+    `aria-description` for `aria-disabled` controls (benefits every command button; one line in core).
+  - Gates: see the reply.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's

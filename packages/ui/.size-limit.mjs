@@ -69,6 +69,6 @@ export default [
   entry('@3sln/ui/nook: tap presentations (lazy)', 'src/compositions/nook/present.js', 2.6), // 2.48: strip, panel and step for an item that asks (P5.11)
   entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 5.4), // 5.27: + the hint mode (keys owned until Alt lifts), the status region, paramsOf (P5.11; was 4.5; own code + internal anchors ~1.2 counted again, D075)
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
-  entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 3.2), // 3.16: roving, commands mirror, RTL, coarse targets; the element resolves its driver (P5.3a)
+  entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 4.3), // 4.25: roving, commands mirror, RTL, coarse targets; the element resolves its driver (P5.3a); measure-once folding, focus handoff, menu hints and reasons (P5.17)
   entry('@3sln/ui/media', 'src/compositions/media/index.js', 4.5), // 4.46: the transport is cells; verbs derive from them (P5.8; was 4.3)
 ];

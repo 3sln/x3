@@ -31,11 +31,13 @@ const bold = cell(false); // import {cell} from '@3sln/dodo/reactive'
 cmd.register({name: 'doc.bold', label: 'Bold', kind: 'toggle', value: bold, run: v => bold.setValue(v)});
 ```
 
-The toolbar has `role="toolbar"`; name it with `aria-label`. Its width must come from its container, not its content. It is a block-level flex box, so inside a flex parent give it `flex: 1; min-width: 0`.
+The toolbar has `role="toolbar"`; name it with `aria-label`. Its width comes from its container, never from its items: the bar is size-contained on the inline axis (`contain: inline-size`), so a grid track, an auto or percentage width, or a window resize all give it the width it folds against. It is a block-level flex box that fills its container; inside a flex row give it `flex: 1; min-width: 0`, since a flex item with no width would measure zero.
+
+Item widths are measured once and again on `refresh()`, on child changes and when a CSS-hidden item becomes visible. A resize only folds again against those widths, so the fold depends on the width alone: it does not flicker at a boundary and `x3ui-overflow` stays quiet at rest.
 
 ## What folds
 
-- Only buttons fold. A `<select>`, range or other control always stays visible. Keep these few and narrow: if they fill the bar, every button folds.
+- Only buttons fold. A `<select>`, range or other control always stays visible. Keep these few and narrow: if they fill the bar, every button folds, and the fields then shrink so More stays inside the bar.
 - `data-priority` is a number, default 0; higher stays visible longer. Buttons are kept from the highest priority down, and the first one that does not fit stops the fill, so a small low-priority button never appears while a higher one is folded. Among equal priorities the later button folds first.
 - Visible items stay in DOM order, and the menu lists folded items in DOM order.
 - An `<hr>` (or `role="separator"`) shows only between two visible items. In the menu it becomes a separator between the entries it divided.
@@ -49,7 +51,9 @@ Adding or removing children lays the bar out again. Call `refresh()` after chang
 
 Folded buttons appear as entries in an [`<x3ui-menu>`](./?c=%2Fmenu.md):
 
-- The label comes from the button's `aria-label` or text, and the icon is kept.
+- The label comes from the button's `aria-label` or text, and the icon is kept. Plain and checkable entries share one text column.
+- A button's shortcut (its `aria-keyshortcuts`, which the commands driver sets from the command's keys) shows as the entry's platform-formatted hint and `aria-keyshortcuts`, as in any [menu](./?c=%2Fmenu.md).
+- On a phone the menu is a bottom sheet titled with the toolbar's `aria-label`.
 - A toggle button (`aria-pressed`) becomes a `menuitemcheckbox`.
 - A **choice button** (`<button value="left" data-command="doc.align">`, one per option of a `choice` command, pressed while the command's value equals its `value`) becomes a `menuitemradio`, checked on the current option.
 - Choosing an entry calls `.click()` on the original button.
@@ -57,7 +61,8 @@ Folded buttons appear as entries in an [`<x3ui-menu>`](./?c=%2Fmenu.md):
 With [commands](./?c=%2Fcommands.md), wire the command and nothing else:
 
 - The toolbar binds every button with `data-command="name"` (`cmd.bind`, on the commands driver the toolbar was installed with): its label (when the button has none), `aria-pressed`, and a disabled reason.
-- The button and its menu entry update together when the command changes, from a key press, another surface or code. A disabled command shows disabled, with its reason, in both. Either one runs the command once.
+- The button and its menu entry update together when the command changes, from a key press, another surface or code. Either one runs the command once.
+- A command that is unavailable shows its reason (`aria-description`) wherever the control is: the tooltip reads "Undo — Nothing to undo" (hover, keyboard focus and touch long-press), and the entry in More shows the reason under its label. The entry stays reachable with the arrow keys and cannot be activated.
 - Buttons you bind yourself (`cmd.bind(button, name)` or `bindAll`) work the same. Buttons without a command are mirrored too; their state is read when the menu opens.
 
 ## Keyboard and focus
@@ -70,12 +75,15 @@ The toolbar is **one tab stop**. Tab enters on the control that last had focus (
 | Home / End | First / last control |
 | ArrowDown on More | Open the menu |
 
-Fields (a `select`, a text or range input) keep their own arrow keys, so they stay in the normal tab order; the arrow keys still reach them from a neighbouring button. If the focused button folds away, focus moves to the More button.
+In the menu, Up, Down, Home and End also reach unavailable entries.
+
+Fields (a `select`, a text or range input) keep their own arrow keys, so they stay in the normal tab order; the arrow keys still reach them from a neighbouring button. A closed `select` keeps only Up and Down: Left, Right, Home and End move on from it. If the focused button folds away, focus moves to the More button. If More goes away while it, or its menu, has focus (the bar widened), focus moves to the button that was focused in the menu, else the last button, and the menu closes. Focus never falls to the page.
 
 ## Touch, direction and shadow roots
 
 - With a coarse pointer every control, including More, is at least `--x3-hit` in size, and the bar is that tall.
 - The bar follows `dir`: in RTL, More stays at the inline end (the left), the arrow keys mirror, and the menu opens from the end edge.
+- In forced colours, icons take the text colour of the control, so a pressed button and a checked entry keep their contrast.
 - It works inside shadow roots.
 
 ## How many to show

@@ -15,8 +15,16 @@
 // menu entry share one command and one state. A child with `data-command="name"` is bound by the toolbar
 // (to the commands driver the toolbar was installed with).
 //
+// Width: the bar is `contain: inline-size`, so its width comes from its container (a grid track, a % or
+// auto-width parent, a flex item with `flex:1`), never from its items. Item widths are measured once (and on
+// `refresh()`, slotchange, or an item turning visible by CSS); a resize folds arithmetically against the
+// available width, so the fold is stable and never oscillates. A folded button's disabled reason shows in the
+// tooltip and under its row in the menu; its shortcut shows as the row's hint.
+//
 // Roving tabindex: one tab stop; arrows (RTL-aware), Home and End move across visible controls and the
-// "more" button; ArrowDown on it opens the menu. Fields keep their own arrows and stay in the tab order.
+// "more" button; ArrowDown on it opens the menu. Fields keep their own arrows (a `select` keeps only Up and
+// Down) and stay in the tab order. If More goes away while it (or its menu) has focus, focus moves on to the
+// button that was focused in the menu, else the last control.
 // `refresh()` re-measures (after fonts or labels change). Children hidden by CSS (not just `hidden`) are skipped.
 // Event `x3ui-overflow` {folded} when the set changes (bubbles, composed). A disabled entry renders dimmed.
 // `install(ui, {commands})` defines the element and returns the driver: {commands, css: {toolbar}, dispose()}.
@@ -24,17 +32,26 @@ import {DEV} from '#dev';
 import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
 import {i18n} from '../../core/i18n.js';
 import {fillMenu} from '../../core/menu.js';
+import {showAria} from '../../core/keys-display.js';
 
 export const TOOLBAR_CSS = `
-:host{display:flex;align-items:center;gap:var(--x3-space-1);min-inline-size:0;max-inline-size:100%;overflow:clip;overflow-clip-margin:4px}
+:host{display:flex;align-items:center;gap:var(--x3-space-1);min-inline-size:0;max-inline-size:100%;overflow:clip;overflow-clip-margin:4px;contain:inline-size}
 slot{display:contents}
 ::slotted(*){flex:none}
+/* pinned fields may shrink so More always stays inside the bar (measured at their natural width) */
+::slotted(:is(select,textarea,input)){flex:0 1 auto;min-inline-size:0}
+:host(:state(measuring)) ::slotted(:is(select,textarea,input)){flex:none}
 ::slotted([hidden]),.more[hidden]{display:none!important}
 /* important: the page's own hr rules (outer context) would otherwise win over ::slotted */
 ::slotted(hr){align-self:stretch!important;block-size:auto!important;inline-size:1px!important;margin:.375rem var(--x3-space-1)!important;border:0!important;border-inline-start:1px solid var(--x3-line)!important}
 .more{flex:none}
 /* menu entries live in this shadow tree, so these beat the menu's ::slotted base styles */
 x3ui-menu>:is(:disabled,[aria-disabled=true]){opacity:.5;cursor:default}
+/* one text column: plain rows keep the check gutter when a row is checkable */
+x3ui-menu:has(>[aria-checked])>button:not([aria-checked])::before{content:"";inline-size:var(--x3-icon-size);flex:none}
+.t{display:flex;flex-direction:column;min-inline-size:0;text-align:start}
+.why{font-size:var(--x3-text-xs);color:var(--x3-fg-muted);white-space:normal}
+@media (forced-colors:active){::slotted(button),x3ui-menu>button{--x3-icon-color:currentColor}}
 @media (pointer:coarse){:host{min-block-size:var(--x3-hit)}::slotted(button),.more{min-block-size:var(--x3-hit);min-inline-size:var(--x3-hit)}}
 `;
 
@@ -55,9 +72,10 @@ export function install(ui, options = {}) {
 function define(win) {
   if (win.customElements.get('x3ui-toolbar')) return;
   win.customElements.define('x3ui-toolbar', class X3Toolbar extends win.HTMLElement {
-    #more; #menu; #ro; #pairs = []; #sig = null; #active = null; #w = -1; #binds = new Map(); #warned = false; #offCmd; #unwatch; #raf = 0; #ui = null; #cmds = null;
+    #more; #menu; #ro; #int = null; #pairs = []; #sig = null; #active = null; #w = -1; #items = []; #skipped = []; #wd = new Map(); #moreW = 0; #gap = 0; #kids = 0; #tipped = new WeakSet(); #binds = new Map(); #warned = false; #offCmd; #unwatch; #raf = 0; #ui = null; #cmds = null;
     constructor() {
       super();
+      try { this.#int = this.attachInternals(); } catch { /* old engine */ }
       const root = this.attachShadow({mode: 'open'});
       root.innerHTML = '<slot></slot><button class="x3-quiet more" part="more" aria-haspopup="menu" aria-expanded="false" hidden><x3ui-icon key="more"></x3ui-icon></button><x3ui-menu part="menu" placement="bottom-end"></x3ui-menu>';
       this.#more = root.querySelector('.more');
@@ -69,6 +87,7 @@ function define(win) {
         if (e.newState === 'open') this.#sync();
       });
       this.addEventListener('keydown', e => this.#key(e));
+      this.#menu.addEventListener('keydown', e => this.#menuKey(e), true);
       this.addEventListener('focusin', e => {
         const t = e.composedPath()[0];
         if (this.#stops().includes(t)) { this.#active = t; this.#rove(); }
@@ -84,7 +103,7 @@ function define(win) {
       if (!this.hasAttribute('role')) this.setAttribute('role', 'toolbar');
       const label = () => {
         const text = i18n.text(this, tr => tr('More actions'), 'x3ui');
-        this.#menu.setAttribute('aria-label', text);
+        this.#menu.setAttribute('label', this.getAttribute('aria-label') || text); // the sheet's header
         this.#more.setAttribute('aria-label', text);
       };
       label();
@@ -92,12 +111,14 @@ function define(win) {
       const onCmd = () => queueMicrotask(() => this.#sync()); // after the commands' own repaint of the buttons
       cmds?.addEventListener('change', onCmd);
       this.#offCmd = () => cmds?.removeEventListener('change', onCmd);
-      // Folding can change the bar's own height, so measuring inside the callback would loop: do it next frame.
+      // The bar's width comes from its container (contain: inline-size), so folding never changes it: a resize
+      // only folds again against the cached item widths. Folding can change the bar's height, hence next frame.
       this.#ro = new win.ResizeObserver(() => {
         if (this.clientWidth === this.#w || this.#raf) return;
-        this.#raf = win.requestAnimationFrame(() => { this.#raf = 0; this.refresh(); });
+        this.#raf = win.requestAnimationFrame(() => { this.#raf = 0; this.#stale() ? this.refresh() : this.#fold(this.#focus()); });
       });
       this.#ro.observe(this);
+      win.document.fonts?.ready.then(() => this.refresh());
       this.refresh();
     }
     disconnectedCallback() {
@@ -116,18 +137,41 @@ function define(win) {
         if (had && had.name !== name) { had.off(); this.#binds.delete(k); }
         if (name && this.#cmds && !this.#binds.has(k) && k.localName === 'button') this.#binds.set(k, {name, off: this.#cmds.bind(k, name)});
       }
-      const focus = this.getRootNode().activeElement;
+      const focus = this.#focus();
+      // Measure at natural widths, once: containment keeps the bar's own width independent of its items.
       for (const k of kids) if (folded.delete(k)) k.hidden = false;
-      const items = kids.filter(k => !k.hidden && k.checkVisibility()); // CSS-hidden children (e.g. a :state() recipe) neither fold nor mirror
-      const gap = parseFloat(getComputedStyle(this).columnGap) || 0;
-      const avail = this.#w = this.clientWidth;
+      this.#items = kids.filter(k => !k.hidden && k.checkVisibility()); // CSS-hidden children (e.g. a :state() recipe) neither fold nor mirror
+      this.#skipped = kids.filter(k => !k.hidden && !this.#items.includes(k));
+      this.#kids = kids.length;
+      this.#gap = parseFloat(getComputedStyle(this).columnGap) || 0;
       this.#more.hidden = false;
+      this.#int?.states.add('measuring');
       const outer = k => { // border box plus inline margins
         const c = getComputedStyle(k);
         return k.getBoundingClientRect().width + (parseFloat(c.marginInlineStart) || 0) + (parseFloat(c.marginInlineEnd) || 0);
       };
-      const moreW = outer(this.#more);
-      const wd = new Map(items.map(k => [k, outer(k)]));
+      this.#moreW = outer(this.#more);
+      this.#wd = new Map(this.#items.map(k => [k, outer(k)]));
+      this.#int?.states.delete('measuring');
+      this.#fold(focus);
+    }
+
+    /** Has anything changed that the cached widths cannot know (children, a CSS-hidden item turning visible)? */
+    #stale() {
+      return this.children.length !== this.#kids || this.#items.some(k => k.parentNode !== this || (!folded.has(k) && !k.checkVisibility())) || this.#skipped.some(k => k.parentNode !== this || k.checkVisibility());
+    }
+
+    /** What holds focus now: a slotted control, More, or an entry of the open menu (its index). */
+    #focus() {
+      const at = this.shadowRoot.activeElement, el = this.getRootNode().activeElement;
+      if (at && (at === this.#more || this.#menu.contains(at))) return {more: true, entry: this.#pairs.findIndex(p => p[0] === at)};
+      return {el: el && el.parentNode === this ? el : null};
+    }
+
+    /** Fold the cached items against the available width: a pure function of the width, so it is stable. */
+    #fold(focus) {
+      const items = this.#items.filter(k => k.parentNode === this), wd = this.#wd, gap = this.#gap, moreW = this.#moreW;
+      const avail = this.#w = this.clientWidth;
       // The visible list for a keep set: a separator survives only between two kept neighbours.
       const shown = keep => {
         const out = [];
@@ -153,26 +197,40 @@ function define(win) {
       const entries = []; // menu content in DOM order, '-' where a separator folded between entries
       const origs = [];
       for (const k of items) {
-        if (vis.has(k)) continue;
+        if (vis.has(k)) { if (folded.delete(k)) k.hidden = false; continue; }
         folded.add(k);
         k.hidden = true;
         if (isSep(k)) { if (entries.length && entries.at(-1) !== '-') entries.push('-'); continue; }
         origs.push(k);
-        entries.push({label: labelOf(k), icon: k.querySelector('x3ui-icon')?.getAttribute('key'), run: () => k.click()});
+        entries.push({label: labelOf(k), icon: k.querySelector('x3ui-icon')?.getAttribute('key'), run: () => k.click()}); // an unavailable command refuses itself (the commands driver's `refused`)
       }
       while (entries.at(-1) === '-') entries.pop();
-      this.#more.hidden = !origs.length;
-      const sig = origs.map(k => kids.indexOf(k)).join();
+      const moreGone = !origs.length;
+      const sig = origs.map(k => items.indexOf(k)).join();
+      const old = this.#pairs;
+      this.#more.hidden = moreGone;
       if (sig !== this.#sig) {
         this.#sig = sig;
         fillMenu(this.#menu, entries);
+        for (const b of this.#menu.querySelectorAll(':scope > button')) { // label and reason share one text column
+          const t = b.ownerDocument.createElement('span'), l = b.querySelector('span');
+          t.className = 't';
+          l.replaceWith(t);
+          t.append(l, Object.assign(b.ownerDocument.createElement('span'), {className: 'why'}));
+        }
         const btns = [...this.#menu.children].filter(c => c.localName === 'button');
         this.#pairs = origs.map((k, i) => [btns[i], k]);
         this.dispatchEvent(new win.CustomEvent('x3ui-overflow', {bubbles: true, composed: true, detail: {folded: this.folded}}));
       }
       this.#sync();
-      if (focus && folded.has(focus)) this.#more.focus({preventScroll: true});
       this.#rove();
+      // Focus never falls to the page: a folded button hands it to More; when More goes, it goes on to the
+      // button that was focused in the menu, else the last control, and the menu closes after.
+      const was = old[focus.entry]?.[1];
+      const to = focus.el && folded.has(focus.el) ? this.#more
+        : focus.more && moreGone ? (was && !folded.has(was) ? was : this.#stops().at(-1)) : null;
+      if (to) to.focus({preventScroll: true});
+      if (moreGone) this.#menu.hide();
       if (DEV && !this.#warned && !origs.length) {
         const max = this.#ui.env().compact ? 3 : 7;
         if (items.filter(k => !isSep(k)).length > max) {
@@ -182,17 +240,41 @@ function define(win) {
       }
     }
 
-    /** Repaint the menu entries from their originals (label, pressed, disabled). */
+    /** Repaint the menu entries from their originals (label, pressed, disabled, reason, shortcut) and the tooltips. */
     #sync() {
       for (const [e, o] of this.#pairs) {
-        e.querySelector('span').textContent = labelOf(o);
+        e.querySelector('span span').textContent = labelOf(o);
         // a choice button (`<button value>`) is one of a set: menuitemradio; a plain toggle is a checkbox
         if (o.hasAttribute('aria-pressed')) { e.setAttribute('role', o.hasAttribute('value') ? 'menuitemradio' : 'menuitemcheckbox'); e.setAttribute('aria-checked', o.getAttribute('aria-pressed')); }
         e.disabled = o.disabled;
-        if (o.getAttribute('aria-disabled') === 'true') e.setAttribute('aria-disabled', 'true'); else e.removeAttribute('aria-disabled');
-        const why = o.getAttribute('aria-description');
-        if (why) { e.setAttribute('aria-description', why); e.title = why; } else { e.removeAttribute('aria-description'); e.removeAttribute('title'); }
+        const off = o.getAttribute('aria-disabled') === 'true', why = o.getAttribute('aria-description');
+        if (off) e.setAttribute('aria-disabled', 'true'); else e.removeAttribute('aria-disabled');
+        if (why) e.setAttribute('aria-description', why); else e.removeAttribute('aria-description');
+        e.querySelector('.why').textContent = off && why ? why : '';
+        const keys = o.getAttribute('aria-keyshortcuts');
+        let kbd = e.querySelector('kbd');
+        if (!keys) { kbd?.remove(); e.removeAttribute('aria-keyshortcuts'); } else {
+          if (!kbd) { kbd = e.appendChild(e.ownerDocument.createElement('kbd')); kbd.ariaHidden = 'true'; }
+          kbd.textContent = showAria(keys, this);
+          e.setAttribute('aria-keyshortcuts', keys);
+        }
       }
+      for (const k of this.children) { // the tooltip names the reason too: "Undo — Nothing to undo"
+        const why = k.localName === 'button' && k.getAttribute('aria-disabled') === 'true' && k.getAttribute('aria-description');
+        if (why) { k.setAttribute('data-tip', `${labelOf(k)} — ${why}`); this.#tipped.add(k); }
+        else if (this.#tipped.delete(k)) k.removeAttribute('data-tip');
+      }
+    }
+
+    /** Arrows in the menu also reach rows that are unavailable (aria-disabled): the reason can be found; they never run. */
+    #menuKey(e) {
+      if (!/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key) || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      const rows = [...this.#menu.children].filter(c => c.localName === 'button' && !c.disabled);
+      if (!rows.some(r => r.getAttribute('aria-disabled') === 'true')) return;
+      const at = rows.indexOf(this.shadowRoot.activeElement);
+      const n = e.key === 'ArrowDown' ? at + 1 : e.key === 'ArrowUp' ? (at < 0 ? -1 : at - 1) : e.key === 'Home' ? 0 : -1;
+      e.preventDefault(); e.stopPropagation();
+      rows[((n % rows.length) + rows.length) % rows.length].focus({preventScroll: true});
     }
 
     #members() { return [...this.children].filter(c => !c.hidden && c.matches(STOP) && !c.disabled).concat(this.#more.hidden ? [] : [this.#more]); }
@@ -208,7 +290,7 @@ function define(win) {
       const path = e.composedPath(), t = path[0];
       if (path.includes(this.#menu)) return;
       if (t === this.#more && e.key === 'ArrowDown') { e.preventDefault(); this.#menu.show(this.#more); return; }
-      if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key) || t.matches?.(FIELD)) return; // fields keep their own arrows
+      if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key) || (t.matches?.(FIELD) && !t.matches('select:not([multiple])'))) return; // fields keep their own arrows; a select only Up/Down
       const list = this.#members(), at = list.indexOf(t);
       if (at < 0) return;
       const rtl = getComputedStyle(this).direction === 'rtl';
