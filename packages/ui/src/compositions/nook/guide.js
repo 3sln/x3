@@ -14,6 +14,7 @@ import {cell} from '../../internal/cells.js';
 export const GUIDE_CSS = `
 .x3g{display:grid;gap:var(--x3-space-3);max-inline-size:34rem}
 .x3g h2,.x3g p,.x3g ol{margin:0}
+.x3g h2{font-size:var(--x3-text-lg);font-weight:600;line-height:1.3}
 .x3g h2:focus-visible{outline:none}
 .x3g p{color:var(--x3-fg-muted)}
 .x3g ol{padding:0;list-style:none;display:grid;gap:var(--x3-space-2)}
@@ -24,6 +25,7 @@ export const GUIDE_CSS = `
 .x3g li x3ui-icon{flex:none;color:var(--x3-success-text)}
 .x3g [role=status]:empty{display:none}
 .x3g.touch{padding-block-end:5.5rem}
+.x3g[data-hand=right]{padding-right:3.5rem}.x3g[data-hand=left]{padding-left:3.5rem}
 .hint{inset:auto;margin:0;max-inline-size:min(19rem,calc(100vw - 32px));padding:var(--x3-space-3);border:0;border-radius:var(--x3-radius-float);
   background:var(--x3-surface-inverse);color:var(--x3-fg-inverse);box-shadow:var(--x3-elevation-float);font:var(--x3-text-sm)/1.4 var(--x3-font-ui)}
 .hint p{margin:0 0 var(--x3-space-2)}
@@ -112,8 +114,12 @@ export function open(nook, view, {ui}) {
     {name: 'guide.star', label: C('Star'), icon: 'star', quick: 3, keys: ['G S'], run: (v, m) => ran('star', m)},
   ], {layer: d});
   const seen = e => done(e.detail.view);
+  // the practice nook sits in its corner of the dialog: nothing of the guide goes under it
+  const side = () => { f.dataset.hand = nook.prefs.hand; };
+  side();
   nook.addEventListener('x3ui-nook-open', seen);
-  ui.dialog(d).show({presentation: 'auto'}).then(() => { off(); nook.removeEventListener('x3ui-nook-open', seen); d.remove(); });
+  nook.addEventListener('x3ui-nook-change', side);
+  ui.dialog(d).show({presentation: 'auto'}).then(() => { off(); nook.removeEventListener('x3ui-nook-open', seen); nook.removeEventListener('x3ui-nook-change', side); d.remove(); });
   return {modal: true, el: d, get isOpen() { return d.open; }, close: () => d.open && d.close()};
 }
 
@@ -144,7 +150,11 @@ export function hint(nook, ui) {
     stop?.();
     const a = nook.handle;
     if (!a || nook.scoped) return close(false); // the nook went away: not seen, so not marked
-    if (side) side.textContent = T(nook.prefs.hand === 'left' ? 'Right-handed?' : 'Left-handed?');
+    if (side) {
+      side.textContent = T(nook.prefs.hand === 'left' ? 'Right-handed?' : 'Left-handed?');
+      side.hidden = nook.mode !== 'floating'; // the side only moves a floating button: in the bar there is nothing to switch
+    }
+    watch?.(a);
     stop = ui.place.track(pop, a, {placement: (nook.prefs.hand === 'right') !== nook.matches(':dir(rtl)') ? 'top-end' : 'top-start', offset: 12,
       onClose: vis('hidden'), onPlace: vis('')});
   };
@@ -154,7 +164,16 @@ export function hint(nook, ui) {
   on(h, 'pointerdown', close);
   root.append(pop);
   pop.showPopover();
-  const seen = win.setTimeout(() => nook.handle && mark(), 2000);
-  offs.push(() => win.clearTimeout(seen));
+  // seen = the nook is on screen for 2 s (a page far below the fold, or a hidden tab, has not shown it to anyone)
+  let seen = 0;
+  const onScreen = () => win.clearTimeout(seen);
+  const io = win.IntersectionObserver && new win.IntersectionObserver(([e]) => {
+    onScreen();
+    if (e.isIntersecting) seen = win.setTimeout(() => nook.handle && !doc.hidden && mark(), 2000);
+  }, {threshold: 0.5});
+  let watched = null;
+  const watch = io && (a => { if (a !== watched) { io.disconnect(); io.observe(watched = a); } });
+  if (!io) seen = win.setTimeout(() => nook.handle && mark(), 2000);
+  offs.push(() => { onScreen(); io?.disconnect(); });
   end();
 }

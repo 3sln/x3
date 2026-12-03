@@ -47,8 +47,8 @@ export const DESKTOP_CSS = `
 .qh li span{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qh li kbd{font-size:var(--x3-text-xs)}
 .sr{position:fixed;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.handle:focus-visible,.cell:focus-visible{opacity:1;outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
-.cell:focus-visible{outline-offset:calc(var(--x3-focus-width) * -1)}
+x3ui-key-hints{padding:0;background:none;border-radius:0;box-shadow:none}
+.handle:focus-visible{opacity:1;outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
 @media (forced-colors:active){.qh .card{border:1px solid CanvasText;box-shadow:none}.qh .q[data-on]{outline:1px solid CanvasText}}
 `;
 
@@ -133,7 +133,7 @@ export default function attach(nook) {
       set: v => { cmds.invoke(s.name, val(v), {source: 'hint'}); speak(`${s.label}: ${fl.format(f, v)}`); }});
     const list = f.type !== 'range';
     const help = tr(list ? 'Press a number. Esc cancels' : alt ? 'Let go of Alt to set. Esc cancels' : 'Enter sets. Esc cancels');
-    if (!show('hint', [], ctl, help)) return;
+    if (!show('hint', [], ctl, help, alt)) return;
     speak(`${ctl.say}. ${help}`);
     const x = nook.interaction();
     const finish = hinting = commit => {
@@ -162,9 +162,18 @@ export default function attach(nook) {
   const speak = text => { if (!sr) { sr = el('span', 'sr'); sr.setAttribute('role', 'status'); } if (sr.parentNode !== root) root.append(sr); sr.textContent = text; };
 
   /* ---- the badged strip: passive, beside the nook ---- */
-  function show(kind, rest = [], ctl = null, help = '') {
+  // what runs slot i while Alt is held: its digit, or (once remapped) the key it now has, so the label never promises a dead digit
+  const held = i => {
+    const name = `quick.${i + 1}`, ks = keys?.keysOf(name);
+    return !ks || ks.includes(`Alt+${i + 1}`) ? String(i + 1) : String(cmds.get(name)?.display[0] ?? '');
+  };
+  function show(kind, rest = [], ctl = null, help = '', badge = kind === 'hold') {
     const q = nook.quick();
     if (!q.length || !nook.handle) return false;
+    // the cell's tooltip would sit on the strip or the row (it stays for a mouse hover); the focus that opened this
+    // starts it in the same task, after this runs, so it is put away again once that task is over
+    ui.tooltips?.hide();
+    ui.win.setTimeout(() => { if (shown) ui.tooltips?.hide(); }, 0);
     if (!fast.includes(root.adoptedStyleSheets.at(-1))) root.adoptedStyleSheets = [...root.adoptedStyleSheets.filter(s => !fast.includes(s)), ...fast];
     if (!card) {
       card = el('div', 'qh');
@@ -181,14 +190,14 @@ export default function attach(nook) {
     q.slice(0, fit).forEach((s, i) => {
       const icon = el('x3ui-icon');
       icon.setAttribute('key', s.icon);
-      const b = el('div', 'q', icon, el('i', '', String(i + 1)), el('span', '', String(s.label ?? '')));
+      const b = el('div', 'q', icon, el('i', '', kind === 'hold' ? held(i) : String(i + 1)), el('span', '', String(s.label ?? '')));
       b.dataset.name = s.name;
       b.toggleAttribute('data-off', !s.enabled);
       b.toggleAttribute('data-on', !!s.checked);
       row.append(b);
     });
     const mac = !!keys?.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
-    const hd = el('div', 'hd', ...(kind === 'hold' || ctl ? [el('kbd', '', alt)] : []), help || tr('Quick items'));
+    const hd = el('div', 'hd', ...(badge ? [el('kbd', '', alt)] : []), help || tr('Quick items'));
     const list = rest.length ? el('ul', '', ...rest.slice(0, MAX_REST).map(c => el('li', '', el('span', '', String(c.label ?? '')), el('kbd', '', c.keys)))) : '';
     card.replaceChildren(el('div', 'card', hd, ctl ?? row, ctl ? '' : list));
     card.dataset.kind = shown = kind;

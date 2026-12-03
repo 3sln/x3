@@ -82,9 +82,9 @@ export default driver => {
       {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', quick: 10, run: () => $('input').focus()},
     ]), commands.bindAll(app)];
     offs.push(n.scope('reader', [
-      {name: 'reader.size', kind: 'choice', label: 'Text size', icon: 'heading', quick: 2,
-        options: [{value: 'M', label: 'Medium'}, {value: 'L', label: 'Large'}], value: size,
-        run: v => { size.setValue(v); reader.style.fontSize = v === 'L' ? '1.25rem' : ''; }},
+      // a command that runs and closes the menu, so the text it resizes is in view (a switch would keep the menu over it)
+      {name: 'reader.size', label: derive([size], v => (v === 'L' ? 'Smaller text' : 'Larger text')), icon: 'heading', quick: 2,
+        run: () => { const v = size.getValue() === 'L' ? 'M' : 'L'; size.setValue(v); reader.style.fontSize = v === 'L' ? '1.25rem' : ''; }},
       {name: 'reader.close', label: 'Close the reader', icon: 'close', quick: 1, run: () => reader.close()},
     ], {layer: reader}));
     const state = () => (frame.mode !== 'off' && frame.scoped ? 'scoped' : frame.mode);
@@ -97,7 +97,7 @@ export default driver => {
       say({docked: 'The nook is docked in the tab bar, where More was. Nothing remounted: the search field kept its text.',
         floating: 'Floating: the nook sits in the bottom corner on your side, and the app\'s CSS (:state(floating)) hides its tab bar.',
         off: 'The nook is off: More is back in the tab bar.',
-        scoped: 'The reader registered a nook scope for its dialog, so the nook moved inside with only Text size and Close.'}[now]);
+        scoped: 'The reader registered a nook scope for its dialog, so the nook moved inside with only the text size and Close.'}[now]);
     }, {signal});
     // removing an iframe unloads its document without disconnecting its elements: disconnect the app first
     signal.addEventListener('abort', () => { offs.forEach(f => f()); reader.close(); doc.body.replaceChildren(); for (const d of [n, keymap, toaster]) d.dispose(); ui.dispose(); container.replaceChildren(); });

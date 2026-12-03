@@ -538,11 +538,11 @@ for (const mode of MODES) {
       const {FAST} = await import('../../src/compositions/fields/schema.js');
       const was = {...FAST};
       try {
-        const outs = [...m.container.querySelectorAll('.knobs label output')];
+        const outs = [...m.container.querySelectorAll('.knobs .knob output')];
         expect(outs.length).to.equal(15);
         expect(outs[0].textContent).to.equal('150 ms');
         expect(outs[1].textContent).to.equal('60 px');
-        const slider = m.container.querySelector('.knobs label input');
+        const slider = m.container.querySelector('.knobs .knob input');
         slider.value = '300';
         slider.dispatchEvent(new Event('input', {bubbles: true}));
         expect(FAST.dwell).to.equal(300);
@@ -674,6 +674,70 @@ for (const mode of MODES) {
       const tr = tip.getBoundingClientRect(), br = b.getBoundingClientRect();
       expect(inViewport(tr)).to.equal(true);
       expect(Math.abs((tr.left + tr.right) / 2 - (br.left + br.right) / 2), 'centred on the control').to.be.below(br.width);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('nook-lab: every slider is named by its visible label, reads its unit, is 44 px high; the readout never changes height; a scaled phone offers Actual size', async () => {
+      m = await mount(nookLab, mode);
+      m.host.style.cssText += ';right:auto;width:300px'; // a pane too small for the phone at full size
+      await frames(4);
+      const sliders = [...m.container.querySelectorAll('.knobs input[type=range]')];
+      expect(sliders).to.have.length(15);
+      for (const s of sliders) {
+        const name = s.labels?.[0]?.textContent;
+        expect(name, 'a label that names the slider').to.not.equal(undefined);
+        expect(name.length).to.be.greaterThan(2);
+        expect(s.labels[0].tagName).to.equal('LABEL');
+        expect(s.getAttribute('aria-valuetext'), name).to.match(/\d/);
+        expect(s.getBoundingClientRect().height, `${name}: touch height`).to.be.at.least(43.5);
+      }
+      expect(sliders[0].labels[0].textContent).to.equal('Rest before slide up');
+      expect(sliders[0].getAttribute('aria-valuetext')).to.equal('150 ms');
+      // the readout keeps one height from the first touch (the phone must not resize under a finger)
+      const readout = m.$('.readout'), phone = m.$('iframe'), f = phone.contentDocument.querySelector('x3ui-nook-frame');
+      const h0 = readout.getBoundingClientRect().height, p0 = phone.getBoundingClientRect().height;
+      f.dispatchEvent(new CustomEvent('x3ui-nook-trace', {detail: {x: 10, y: 10, x0: 100, y0: 100, phase: 'strip', mode: 'strip', slot: 0, dist: 80, angle: 3, ms: 120, lift: 4, expand: 'drag', end: 'commit'}}));
+      await frames(3);
+      expect(readout.getBoundingClientRect().height, 'the readout').to.equal(h0);
+      expect(phone.getBoundingClientRect().height, 'the phone').to.equal(p0);
+      // scaled: it says so and offers 1:1
+      const actual = [...m.container.querySelectorAll('button')].find(b => /^Actual size/.test(b.textContent));
+      expect(actual, 'an Actual size button').to.not.equal(undefined);
+      expect(actual.hidden).to.equal(false);
+      expect(phone.style.transform).to.contain('scale');
+      actual.click();
+      await frames(3);
+      expect(phone.style.transform, 'shown at 1:1').to.equal('');
+      expect(actual.getAttribute('aria-pressed')).to.equal('true');
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('nook: the reader\'s text-size item runs and closes the menu, so the resized text is in view; and the nook docks again after a reload', async () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
+      m = await mount(nook, mode);
+      let page = m.$('iframe'), d = page.contentDocument, f = d.querySelector('x3ui-nook-frame');
+      page.scrollIntoView({block: 'center'});
+      d.querySelector('[data-command="nook.enabled"]').click();
+      expect(await until(() => f.matches(':state(docked)')), 'docked').to.equal(true);
+      f.setPref({hinted: true});
+      d.querySelector('li button').click(); // Read
+      expect(await until(() => f.scoped?.name === 'reader')).to.equal(true);
+      await f.open('menu');
+      const menu = () => f.root.querySelector('x3ui-popover.menu');
+      expect(await until(() => menu()?.open)).to.equal(true);
+      const size = [...menu().querySelectorAll('.qr button')].find(b => /text$/.test(b.textContent.trim()));
+      expect(size.textContent, 'Larger text').to.contain('Larger text');
+      size.click();
+      expect(await until(() => d.querySelector('dialog').style.fontSize === '1.25rem'), 'the text got larger').to.equal(true);
+      expect(await until(() => !menu().open), 'the menu got out of the way').to.equal(true);
+      d.querySelector('dialog').close();
+      // a reload: a fresh page, the same stored preferences; the demo hides its tab bar while the nook floats
+      m.stop();
+      m = await mount(nook, mode);
+      page = m.$('iframe'); d = page.contentDocument; f = d.querySelector('x3ui-nook-frame');
+      expect(await until(() => f.matches(':state(docked)'), 3000), 'docked after the reload').to.equal(true);
+      expect(d.querySelector('.tabbar').checkVisibility(), 'the tab bar is shown').to.equal(true);
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       expect(errors).to.deep.equal([]);
     });
   });

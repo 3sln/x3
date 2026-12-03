@@ -3520,6 +3520,105 @@ core patches.
     to cancel", the menu's quick row inside its sheet, slide-up options 36 px apart, an outer resize mid-gesture leaves the time alone),
     the lab at the same sizes, the card at 1280x800 and 1024x768 (hint on a cold context, dock tooltip "Nook ⌥M", popover menus in the
     scaled 704 px window, focus back on the cell after Escape, guide at its heading, the reading demo with its own app id).
+- [x] **P5.37 Nook trials — touch round 3 + desktop round 2 fixes.** Work list `.claude/coord/trials/nook-desktop/round-2/synthesis.md`
+  (build d09a367; touch round 3 findings in `nook-touch/round-3/`): every Direction item and every single vote. Commit: see branch.
+  Each finding was reproduced first with the harness against an untouched copy of d09a367 (real CDP touch at 390x844 and 820x1180 for the
+  touch items; real mouse and keys at 1280x800, 1024x768 and a 560 px window for the desktop items; the platform override patched into the
+  demo iframe's own realm, as the desktop trial noted) and checked again on the fix. Reproduced: the dock lost after Floating (touch) and
+  after a reload (desktop: reading demo floating on Auto, tab bar hidden, "In the bar" gone), the radio roles (Vibration, Hints), the stale
+  range panel under the next swipe, the lab phone resizing under the first touch (269x318 -> 241x285 at 1180x820), the tooltip over the
+  strip, the Alt badge without Alt, the dead digit after a remap (the row said 1), the reason toast over the open menu, sub-sheets opened by
+  hover in a 560 px window, the guide's step labels under the practice nook (2 of 7), a 14 px/400 guide title, the dock cell's ring
+  clipped at the window edge (offset +2 px, bottom = the page bottom), the doubled border on the sequence card (the host drew the app's
+  popover look: padding, white ground and a second shadow), the reader menu over the paragraph (menu 161-577 x 8-229, paragraph
+  115-499 x 159-249). Not reproduced: nt3-tab-3's ring (after a harness touch tap, neither the tablet popover nor the first options row
+  matched `:focus-visible`; the finding saw it on a device-like run), so that fix is the rule below, pinned by a test on the attribute it
+  keys on. Every new test fails with the sources (or demos) reverted to d09a367, in Chromium and Firefox, except the one that pins the
+  unchanged negative case (a dock hidden by a media query is still not offered).
+  - **Dock (nt3-phone-1, ND2-P1, one fix):** `<x3ui-nook-dock>.offered` was "connected, not disabled, rendered". The card tells apps to hide the
+    bar with `x3ui-nook-frame:state(floating) .tabbar{display:none}`, so a frame that floated first (docks not yet connected on load, or the
+    person chose Floating) hid the dock it needed to see, and "rendered" could never become true again: Auto never docked, "In the bar" left the
+    Button group. `offered` now also counts a dock that is rendered with the frame's floating state cleared: the frame's `_unfloated(fn)` deletes
+    the custom state, runs the check (a style recalculation, no paint in between) and puts it back. Only when the dock is not already rendered,
+    so the common path costs nothing. A dock hidden by anything else (media query, `disabled`) is still not offered. The settings screen's
+    Button choice and nook options read the same getter.
+  - **Roles (nt3-a11y-1, nt3-tab-2, ND2-K4, nd-a10):** the radio override was `x3ui-menu>[aria-checked]`, which also matched the root menu's
+    own Vibration and Hints rows. It is now `:scope x3ui-menu>[aria-checked]`: radios only inside Side, Button and Swipe sensitivity.
+  - **Desktop:** the hold row labels a slot with its live key (`keysOf('quick.N')`): the digit while it is Alt+N, the key's display
+    (⌃9, Ctrl+9) after a remap, nothing when unbound (ND2-K1); the focused-nook strip is unchanged (digits run there). The cell's tooltip is
+    put away when the strip, the hold row or a value row shows (the focus that opens them starts the tooltip's 250 ms timer in the same
+    task, after the layer runs, so it is hidden again at the end of that task; a mouse hover still shows it) (ND2-K2). The Alt chip is
+    shown only for a row opened with Alt held (ND2-K3). The dock cell's focus rule (an inset ring) moved from the keyboard layer's sheet into
+    the frame's, which the dock's own root adopts, so it applies in the status bar (nd-a9). `<x3ui-key-hints>` in the nook's root no longer
+    inherits the app's popover look (`x3ui-key-hints{padding:0;background:none;box-shadow:none}` in the keyboard layer's sheet; the
+    keymap element's own `:host` rule loses to the root's base sheet): one border (nd-a9). In a sheet, hover opens no sub-sheet on the
+    nook options menu (a capture listener on the menu stops `pointerover`/`pointermove` with no button and no touch; presses and keys are
+    untouched), so a pointer travelling down the list opens nothing (ND2-P2): core's menu is untouched. The unavailable reason of a dimmed
+    item picked in the open menu shows in a line under the quick row (`runQuick(i, {say: false})` makes the frame stay quiet); the beside-the-nook
+    message remains for the hold-Alt, Alt+digit and strip paths (ND2-P3).
+  - **Guide and hint:** the title is a heading style (18 px, 600); the guide's form reserves 3.5rem on the practice nook's side (`data-hand`,
+    kept current on a side change) so no step or key label sits under it (nd-a8). The first-run hint counts a second of screen time only
+    while the nook is at least half in view (an `IntersectionObserver` on the handle or dock cell, re-pointed when it changes; the 2 s
+    timer restarts on each entry and checks `document.hidden`; without the API it falls back to 2 s) (nd-d4). The hint's side switch is
+    hidden unless the nook floats (nt3-phone-3).
+  - **Touch:** a new gesture on the nook closes the option strip, range strip or panel the last one left (`hidePopover` on each open `.nf`
+    at `onDown`; their `toggle` handler still announces a changed range) (nt3-phone-2). The touch popover keeps the menu's Close (the sheet's
+    header button was hidden on a popover; `data-touch` shows it) (nt3-a11y-4). A menu a finger or mouse opened shows no focus ring on the
+    popover or its rows until a key is pressed: the frame sets `data-kb` on its overlay host from a capture `keydown`/`pointerdown` on the
+    window, and the frame's sheet turns the outline off for `x3ui-menu` and `.menu` without it (nt3-tab-3).
+  - **Demos:** the lab's sliders are named: the old `<label>` wrapped the `<output>` too, which is the label's first labelable descendant, so
+    it named the output; the label is now `for` the slider, with `aria-valuetext` carrying the unit, and the slider is 44 px (nt3-a11y-2,
+    nt3-a11y-3). The readout has one height (8em, scrolls) from the start, so the phone and its scale never change on the first touch
+    (nt3-tab-1; the phone is smaller than it was before the first touch: 0.50 at 1180x820, against 0.66 before and 0.59 once the old readout had grown). The shared phone stage says
+    nothing but offers an `Actual size (now 50%)` toggle (the phone at 1:1, the pane scrolls) whenever it had to scale (nt3-a11y-3; the
+    width toggle stays its own group). The reading demo's reader item is "Larger text / Smaller text", a command that closes the menu, so
+    the resized paragraph is in view (nd-d10).
+  - **Cards:** nook.md (radio and checkbox items, the touch popover's Close, no ring for a finger-opened menu, the label of a remapped slot,
+    the tooltip, the Alt badge, the reason under the quick row, the hint's side switch and what counts as seen, Button mode with a dock the
+    app hides while floating, Side in the bar, the guide's title and gutter), nook-lab.md (sliders, readout height, Actual size).
+  - **Decision (D-pending):** a registered dock counts as on offer when it is rendered with the frame's `:state(floating)` cleared. **Why:**
+    the card's own CSS advice hides the bar while floating, so "visible" alone traps the person in Floating and fails on every reload.
+    **Alternatives:** wait a frame for the docks to lay out before the first mode is chosen (does not fix choosing Floating); count any
+    connected dock (apps that hide the dock for a media query would get a nook with nowhere to go).
+  - **Decision (D-pending):** after a remap the hold row labels the slot with its new key instead of making its digit run while Alt is held.
+    **Why:** the row and the keymap cannot disagree, and the digit stays Alt+N for everyone who did not remap; running a digit that the keymap
+    no longer binds would double-run when it still is. **Alternatives:** the digit always runs in the hold row (a second dispatch path in
+    the nook, and a clash with another binding of Alt+N).
+  - **Decision (D-pending):** the hint offers "Left-handed?" only while the nook floats, rather than making it float the nook. **Why:** in the
+    bar the handle sits where the app's dock is, so Side moves nothing; a switch that changes the person's Button mode as a side effect is
+    surprising. **Alternatives:** set Floating plus the side (a hint button that rearranges the app).
+  - **Decision (D-pending):** hover-open is turned off in the nook options menu while it is a sheet, with a capture listener in nook (options.js),
+    not in core. **Why:** core is at its budget to the byte; the finding is about this menu. **Alternatives:** a presentation check in core
+    menu.js `#over` (about 30 B, other sheet menus gain the fix too), when core has room.
+  - **Decision (D-pending):** the reader demo's size item is a command that closes the menu, not a choice that keeps it open. **Why:** a switch
+    keeps the menu open by design, and the nook's popover always sits over the dialog's lower right, wherever the text is; closing shows the
+    result. **Alternatives:** move the reader text away (the menu is 26rem wide and 270-345 px tall in a 27rem window: no place is clear).
+  - **Decision (D-pending):** the shared phone stage offers Actual size (1:1) when it scales, and the lab's readout is a fixed 8em, rather than
+    a minimum scale that keeps 44 px targets. **Why:** 44 px at the device scale needs scale 1, which the pane cannot hold; the toggle is the
+    honest way to feel a touch target, and the fixed readout costs the phone some scale (0.50 against 0.59 at 1180x820). **Alternatives:** a minimum scale of 0.9 (still
+    under 44 px and it clips the phone).
+  - **Decision (D-pending):** a keyboard-modality rule for nook menus: `data-kb` on the overlay host, set by a capture `keydown` or
+    `pointerdown` on the window, switches the focus ring on `x3ui-menu` and `.menu` (frame.js, eager, about 150 B). **Why:** a ring on a
+    popover or the first row after a finger tap reads as an error frame; the popover keeps its programmatic focus for screen readers.
+    **Alternatives:** `focus({focusVisible: false})` at each open (the core menu focuses its first row itself).
+  - **Decision (D-pending):** raise `nook: menu` 3.3 -> 3.4 KB (3354 B) and `nook: guide` 3.3 -> 3.5 KB (3496 B). **Why:** the reason line, the
+    touch Close and the ring rule; the visibility-aware hint, the side-only-floating switch, the heading and the gutter. **Alternatives:**
+    drop the reason line (the toast covered the menu rows). `nook` eager 8.77 of 10 KB, desktop at 5.4 (5397 B),
+    touch 6.7 of 6.8, options 1.76 of 2, tap presentations 2.89 of 3, fields/fast 3.94 of 4; **core unchanged: 26 600 B of 26.6 KB**.
+  - Tests (Chromium + Firefox): nook.test.js "touch round 3 + desktop round 2" (dock on load, after a reload, after Floating and back to
+    Auto with all three Button options; a dock hidden by a media query stays unavailable; the hint seen only on screen; the side switch
+    only while floating; the reason inside the menu with no toast; no ring until a key; the dock cell's inset ring rule; the guide's heading
+    and gutter on both hands; the hints card's one border), nook-desktop.test.js "desktop trial round 2" (on PC and Mac: roles, the Alt
+    badge, the tooltip, the remapped label and its return, no hover sub-sheets in a 400 px window and a press opens one),
+    nook-mobile.test.js "touch trial round 3" (Vibration a checkbox that flips and the radio groups, the range strip closed by the next
+    gesture with real touch, the Close on a wide popover and none for a mouse), shadow-rtl.test.js (the lab's slider names, units and
+    heights, the readout and phone never changing height, Actual size; the reader item closing the menu; the reading demo docked after a
+    reload; the lab knob test's selectors).
+  - Harness (Chromium, final pass): touch at 390x844 and 820x1180 (the touch demo and the lab), desktop at 1280x800 (flashcard and reading
+    demos; a 560 px window for the sub-sheet hover).
+  - **Found upstream (not ours to fix here):** the keymap element `<x3ui-key-hints>` is drawn with the app's popover look wherever the app's
+    base sheet is adopted in its root (its `:host` rule loses to an outer-context rule); core's `X3_HOSTS` list lacks it. Core's menu hover has
+    no "sheet" check (see the decision above).
 
 ## Phase 6 — App migrations
 

@@ -572,4 +572,92 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       r.down({key: 'Escape', code: 'Escape'});
     });
   });
+
+  describe(`nook desktop trial round 2 (P5.37) on ${name}`, () => {
+    it('ND2-K4: "Hints while holding a key" is a checkbox item; only Side and Button hold radio items', async () => {
+      const r = await rig({mac, cmds: three()});
+      await r.f.open('options');
+      const m = r.options();
+      expect(await until(() => m.open)).to.equal(true);
+      const hints = [...m.querySelectorAll(':scope > button')].find(b => b.textContent.includes('Hints while holding a key'));
+      expect(hints.getAttribute('role')).to.equal('menuitemcheckbox');
+      expect(hints.getAttribute('aria-checked')).to.equal('true');
+      for (const sub of m.querySelectorAll(':scope > x3ui-menu')) {
+        for (const b of sub.querySelectorAll(':scope > [aria-checked]')) expect(b.getAttribute('role'), b.textContent).to.equal('menuitemradio');
+      }
+    });
+
+    it('ND2-K3: a range opened from the focused nook (no Alt) has no Alt badge; opened with Alt held it has one', async () => {
+      const vol = cell(5);
+      const r = await rig({mac, cmds: [item('p.vol', 90, {kind: 'range', label: 'Volume', min: 0, max: 10, step: 1, value: vol, run: v => vol.setValue(v)})]});
+      const h = r.handle();
+      h.focus();
+      r.down({key: '1', code: 'Digit1'}, h);
+      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
+      expect(r.card().querySelector('.hd kbd'), 'no modifier chip').to.equal(null);
+      r.down({key: 'Escape', code: 'Escape'}, h);
+      await until(() => r.card()?.dataset.kind === 'focus');
+      h.blur();
+      await until(() => !r.shown());
+      const one = digit(1);
+      r.alt(one.code, one.pc, one.mac);
+      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
+      expect(r.card().querySelector('.hd kbd'), 'the chip is there when Alt is held').to.not.equal(null);
+      r.down({key: 'Escape', code: 'Escape'});
+    });
+
+    it('ND2-K2: the nook\'s tooltip does not show over the focused nook\'s strip', async () => {
+      const r = await rig({mac, cmds: three()});
+      const h = r.handle();
+      h.focus();
+      expect(await until(() => r.card()?.dataset.kind === 'focus' && r.shown())).to.equal(true);
+      await sleep(600); // the tooltip's keyboard-focus delay is 250 ms
+      expect([...r.doc.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open')), 'no tooltip on the strip').to.equal(false);
+      h.blur();
+    });
+
+    it('ND2-K1: after quick.1 is remapped the hold row labels slot 1 with its new key, and its digit label returns with the default', async () => {
+      const r = await rig({mac, cmds: three()});
+      const labels = () => [...r.card().querySelectorAll('.q i')].map(i => i.textContent);
+      r.altDown();
+      expect(await until(r.shown)).to.equal(true);
+      expect(labels()).to.deep.equal(['1', '2', '3']);
+      r.altUp();
+      await until(() => !r.shown());
+      r.sp.keys.remap('quick.1', 'Ctrl+9');
+      r.altDown();
+      expect(await until(r.shown)).to.equal(true);
+      const [one, two] = labels();
+      expect(one, 'the key it has now').to.equal(mac ? '⌃9' : 'Ctrl+9');
+      expect(two).to.equal('2');
+      r.altUp();
+      await until(() => !r.shown());
+      r.sp.keys.remap('quick.1', null);
+      r.altDown();
+      expect(await until(r.shown)).to.equal(true);
+      expect(labels()[0]).to.equal('1');
+      r.altUp();
+    });
+
+    it('ND2-P2: in a narrow window (a sheet) hovering Side and Button opens no sub-sheet; a press does', async () => {
+      const r = await rig({mac, cmds: three()});
+      r.win.frameElement.style.width = '400px';
+      await sleep(80);
+      await r.f.open('options');
+      const m = r.options();
+      expect(await until(() => m.open)).to.equal(true);
+      expect(m.presentation).to.equal('sheet');
+      const row = label => [...m.querySelectorAll(':scope > button')].find(b => b.textContent.trim() === label);
+      for (const label of ['Side', 'Button']) {
+        const b = row(label);
+        b.dispatchEvent(new r.win.PointerEvent('pointermove', {bubbles: true, composed: true, pointerType: 'mouse', movementX: 3, movementY: 3}));
+        b.dispatchEvent(new r.win.PointerEvent('pointerover', {bubbles: true, composed: true, pointerType: 'mouse', movementX: 3, movementY: 3}));
+      }
+      await sleep(500);
+      expect(m.querySelectorAll(':scope > x3ui-menu:popover-open').length, 'nothing opened by the pointer travelling past').to.equal(0);
+      row('Button').click();
+      expect(await until(() => m.querySelectorAll(':scope > x3ui-menu:popover-open').length === 1), 'a press opens it').to.equal(true);
+      m.hide();
+    });
+  });
 }

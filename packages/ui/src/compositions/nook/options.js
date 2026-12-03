@@ -45,7 +45,9 @@ export function open(nook, view, {ui, at, from}) {
       if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Every nook setting for this app goes back to its default.'), confirm: T('Reset'), danger: true})) nook.reset();
     }},
   ].filter(Boolean));
-  for (const b of menu.querySelectorAll('x3ui-menu>[aria-checked]')) b.setAttribute('role', 'menuitemradio'); // Side, Button and Swipe sensitivity: one of several
+  for (const b of menu.querySelectorAll(':scope x3ui-menu>[aria-checked]')) b.setAttribute('role', 'menuitemradio'); // Side, Button and Swipe sensitivity: one of several (Vibration and Hints stay checkboxes)
+  // a sheet covers the rows under it: its sub-sheets open on a press only, never as the pointer travels down the list
+  for (const type of ['pointerover', 'pointermove']) menu.addEventListener(type, e => { if (menu.presentation === 'sheet' && e.pointerType !== 'touch' && !e.buttons) e.stopImmediatePropagation(); }, true);
   menu.addEventListener('x3ui-close', () => menu.remove());
   menu.setAttribute('placement', at ? 'bottom-start' : 'top-start');
   menu.show(at ?? from);

@@ -23,7 +23,7 @@ The nook has three depths, the same in every app:
 | Everything | tap, or swipe up | click the nook | Alt+M | every command, grouped; unavailable ones dimmed with the reason |
 | Find | the field at the top of the menu | the field at the top of the menu | Mod+K | [search](./?c=%2Fsearch.md), or the [palette](./?c=%2Fpalette.md), when nook is given one |
 
-**Nook options** is the nook's own menu: the guide and the nook's preferences for this app. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it. Side and Button are radio items: one of them is checked.
+**Nook options** is the nook's own menu: the guide and the nook's preferences for this app. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it. Side, Button and Swipe sensitivity are groups of radio items, one checked in each; Vibration and Hints while holding a key are checkbox items. On a tablet the touch popover has a Close button, as the phone sheet does; a menu opened with a finger or the mouse shows no focus ring until a key is pressed.
 
 **The menu's top row** repeats the quick items as buttons, slot 1 nearest the thumb on touch and leftmost with a pointer. The buttons shrink to fit (down to 44 px) and wrap to a second row if they must, so every quick item is there and none is cut off. Closing the menu, by Escape or by picking a row, puts focus back where it was: on the nook if that had it, otherwise on the element it left.
 
@@ -66,13 +66,13 @@ Details you can feel:
 
 ### On desktop
 
-- **Hold Alt (⌥)** for about half a second. The quick items appear beside the nook in one row, numbered **1 to N from left to right** like the digit row, each with its label. Press a digit while holding to run that item. Let go and the row disappears. The app's other Alt shortcuts are listed quietly below.
+- **Hold Alt (⌥)** for about half a second. The quick items appear beside the nook in one row, numbered **1 to N from left to right** like the digit row, each with its label. Press a digit while holding to run that item (a quick item you gave another key shows that key in place of its digit). Let go and the row disappears. The app's other Alt shortcuts are listed quietly below.
 - **Alt+digit** runs a quick item without waiting for the hold.
 - A quick tap of Alt does nothing, and Alt doesn't show the row when used for something else: Alt+Shift (switching keyboard layout), Option-click, Alt-drag, VoiceOver's Control+Option, AltGr, typing with Option in a field, or Alt+Tab.
 - On a narrow window the row shows the slots that fit; Alt+digit still runs the rest.
 - **Sequences** such as `g d`: after a short pause, the keys that can follow appear beside the nook. The sequence waits for the next key, Escape, a click or a blur, with no timeout. By convention `g x` goes somewhere and `c x` creates something.
-- **When the nook button has keyboard focus**, the numbered strip shows: a digit picks, ↑ or Enter opens the menu.
-- **A quick item that asks, picked by key** (Alt+digit, or a digit on the focused nook button), answers in the same row. A choice turns the row into its options, numbered 1 to n, the current one marked: press a digit to pick; let go of Alt or press Escape to pick nothing. A range turns it into its value: ← → step it (Shift for ×10, Home and End for the ends); let go of Alt (or press Enter) to set it, Escape to leave it as it was. Screen readers hear the options or value. A choice with more than nine options, a typed value or several parameters opens a panel at the nook (Tab between fields, Enter runs, Escape closes) or the menu's field.
+- **When the nook button has keyboard focus**, the numbered strip shows: a digit picks, ↑ or Enter opens the menu. The button's tooltip stays away while the strip or a value row shows.
+- **A quick item that asks, picked by key** (Alt+digit, or a digit on the focused nook button), answers in the same row. A choice turns the row into its options, numbered 1 to n, the current one marked: press a digit to pick; let go of Alt or press Escape to pick nothing. A range turns it into its value (with an Alt badge in the header only when the row was opened with Alt held): ← → step it (Shift for ×10, Home and End for the ends); let go of Alt (or press Enter) to set it, Escape to leave it as it was. Screen readers hear the options or value. A choice with more than nine options, a typed value or several parameters opens a panel at the nook (Tab between fields, Enter runs, Escape closes) or the menu's field.
 - **Hints while holding a key** (in nook options) turns the hold row and sequence hints off. Alt+digit keeps working.
 
 Every nook surface has a shortcut, and the person can remap any of them in the shortcut editor (`?`):
@@ -92,7 +92,7 @@ These keys follow the [keys](./?c=%2Fkeys.md) rules: digits match by key positio
 
 On Linux and ChromeOS the browser may take Alt+1 … 9 to switch tabs. The shortcut editor there won't assign Alt+digit to app commands, but always lets the person record Alt+N back onto `quick.1` … `quick.9`.
 
-The docked nook has the same hover tooltip as the floating button (its name and the shortcut). A message about why a quick item is unavailable appears beside the nook.
+The docked nook has the same hover tooltip as the floating button (its name and the shortcut). A message about why a quick item is unavailable appears beside the nook; picking a dimmed item in the open menu shows the reason under the quick row instead.
 
 The demo below is a flashcard app with the nook docked in its status bar, in a 704 px wide window (scaled down in a narrower pane, so the desktop menus show). Click inside it first: it is its own page. Mouse users can do everything with clicks: the nook's menu has the quick items in its top row, and a study session has a **Show answer** button.
 
@@ -100,9 +100,9 @@ The demo below is a flashcard app with the nook docked in its status bar, in a 7
 
 ### Guide and first-run hint
 
-**The first time the nook appears in an app**, a one-line hint shows beside it with **Show me** and **Got it**. On touch it reads "This is the nook: tap it for everything here, or swipe it sideways for your quick items" and also offers a one-tap **Left-handed?** (or **Right-handed?**) switch; with a mouse and keyboard it reads "This is the nook: click it for everything here, or hold Alt for your quick items." The hint goes away when a button is pressed, the nook is touched, or any nook surface opens. It is remembered as shown once it has been seen (dismissed, or on screen for two seconds), so a page that goes away at once shows it again, and it does not come back unless the person resets the nook for that app.
+**The first time the nook appears in an app**, a one-line hint shows beside it with **Show me** and **Got it**. On touch it reads "This is the nook: tap it for everything here, or swipe it sideways for your quick items" and, while the nook floats, a one-tap **Left-handed?** (or **Right-handed?**) switch (the side only moves a floating button, so the hint does not offer it when the nook is in the bar); with a mouse and keyboard it reads "This is the nook: click it for everything here, or hold Alt for your quick items." The hint goes away when a button is pressed, the nook is touched, or any nook surface opens. It is remembered as shown once it has been seen (dismissed, or on screen for two seconds: a page scrolled out of view or a hidden tab has not shown it), so a page that goes away at once shows it again, and it does not come back unless the person resets the nook for that app.
 
-**The guide** (nook options, Alt+G, or **Show me**) is short and hands-on, with separate versions for touch and keyboard. It opens at its heading. The keyboard version says that with a mouse clicking is enough: the steps that need a key are optional, and clicking an item in the menu's top row ticks a step of its own. A practice nook with three items (Star, Bell, Speed) runs inside it, and each step ticks off as the person does it. Shortcuts shown in the keyboard guide come from the live keymap, so they match the platform and any remaps.
+**The guide** (nook options, Alt+G, or **Show me**) is short and hands-on, with separate versions for touch and keyboard. It opens at its heading. The keyboard version says that with a mouse clicking is enough: the steps that need a key are optional, and clicking an item in the menu's top row ticks a step of its own. The guide's title is a heading, and its text keeps clear of the practice nook's corner. A practice nook with three items (Star, Bell, Speed) runs inside it, and each step ticks off as the person does it. Shortcuts shown in the keyboard guide come from the live keymap, so they match the platform and any remaps.
 
 ### Nook options
 
@@ -198,7 +198,8 @@ Marks a spot in the app's chrome where the nook can dock, such as the last cell 
 
 ### Placement
 
-- Button mode is the person's choice: `auto` (docked when the app shows a visible dock, else floating), `docked` or `floating`.
+- Button mode is the person's choice: `auto` (docked when the app shows a visible dock, else floating), `docked` or `floating`. A dock the app hides while the nook floats (the `:state(floating)` rule below) still counts as a dock: Auto returns to the bar and **In the bar** stays on offer, also after a reload. Only a dock hidden for another reason (a media query, `disabled`) is unavailable.
+- Side (left or right) places the floating button. In the bar the button sits where the dock is, so Side changes nothing there.
 - The floating button sits in the bottom corner of the person's hand. It's a physical side: right stays right on a right-to-left page.
 - Its centre is at least 48 px from the side edge and 56 px from the bottom, above the safe area and the app's own bottom chrome. Its hit area grows inward and upward only, away from the system back and home gestures. Don't put a floating action button on the nook's side.
 - Set `--x3-app-inset-bottom` to the height of the app's own bottom chrome (a mini player, a transport bar) while the nook floats, so the nook sits above it and never covers its readouts or seek bar: `x3ui-nook-frame:state(floating) { --x3-app-inset-bottom: 68px; }`. While floating, the nook reserves `--x3-overlay-inset-bottom`, so toasts and mini players sit above it. Docked or off, it reserves nothing.
