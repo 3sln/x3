@@ -2653,10 +2653,10 @@ core patches.
   - Demos: the menu demo's steps are shorter and file names truncate, so it fits 320x640 with every row reachable; the
     tooltip demo's Add link (button and Mod+K) wraps the selection in a Markdown link, Undo/Redo work.
   - Cards (plain style): tooltip (Escape, touch label only, LTR chords), menu (ring, flipped chevron, Tab, RTL hints), dialog (heading drag, confirm focus).
-  - **Decision (D-pending):** the dialog sheet's drag area is the grip plus the dialog's heading (amends D186).
+  - **Decision (D188):**  the dialog sheet's drag area is the grip plus the dialog's heading (amends D186).
     **Why:** round 2 phone/design votes; the heading is not a control, so the round-1 rule (content controls never drag) holds.
     **Alternatives:** a `data-grip` opt-in.
-  - **Decision (D-pending):** drag handlers for dialog sheets load lazily (`dialog-sheet.js`). **Why:** core was at
+  - **Decision (D189):**  drag handlers for dialog sheets load lazily (`dialog-sheet.js`). **Why:** core was at
     26.54/26.6 KB and the fixes needed ~250 B. **Alternatives:** raise the budget (not allowed), drop the heading drag.
   - Core size 26.6/26.6 KB (zero headroom; ssr 11.11/14). Flaky (also on the pre-fix tree, Firefox ~1 in 3): trial
     "a slow diagonal towards the open submenu" (D5).
@@ -3661,6 +3661,16 @@ page flow; accent overuse broke "one accent per screen".
 ### D187 — P5.14: scroll lock is a class on `<html>` driven by `ui.layers`, not inline style or a …
 **Decision**: scroll lock is a class on `<html>` driven by `ui.layers`, not inline style or a `:root:has()` rule (`:has` cannot see overlays in shadow roots). Layered, so an app's unlayered `html{overflow}` wins.
 (Recorded in the P5.14 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D188 — P5.15: the dialog sheet's drag area is the grip plus the dialog's heading (amends …
+**Decision**: the dialog sheet's drag area is the grip plus the dialog's heading (amends D186). **Why:** round 2 phone/design votes; the heading is not a control, so the round-1 rule (content controls never drag) holds. **Alternatives:** a `data-grip` opt-in.
+(Recorded in the P5.15 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D189 — P5.15: drag handlers for dialog sheets load lazily …
+**Decision**: drag handlers for dialog sheets load lazily (`dialog-sheet.js`). **Why:** core was at 26.54/26.6 KB and the fixes needed ~250 B. **Alternatives:** raise the budget (not allowed), drop the heading drag.
+(Recorded in the P5.15 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
