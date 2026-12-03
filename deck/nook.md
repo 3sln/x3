@@ -17,13 +17,15 @@ The nook is **opt-in**. It is off unless the app turns it on by default, and eac
 
 The nook has three depths, the same in every app:
 
-| Depth | Touch | Keyboard | Holds |
-|---|---|---|---|
-| Quick | swipe sideways from the nook | hold Alt (⌥), then a digit, or Alt+digit | the few things done most here, as icons in fixed places |
-| Everything | tap, or swipe up | click, or Alt+M | every command, grouped; unavailable ones dimmed with the reason |
-| Find | the field at the top of the menu | Mod+K | [search](./?c=%2Fsearch.md), or the [palette](./?c=%2Fpalette.md), when nook is given one |
+| Depth | Touch | Mouse | Keyboard | Holds |
+|---|---|---|---|---|
+| Quick | swipe sideways from the nook | click the nook, then the menu's top row | hold Alt (⌥), then a digit, or Alt+digit | the few things done most here, as icons in fixed places |
+| Everything | tap, or swipe up | click the nook | Alt+M | every command, grouped; unavailable ones dimmed with the reason |
+| Find | the field at the top of the menu | the field at the top of the menu | Mod+K | [search](./?c=%2Fsearch.md), or the [palette](./?c=%2Fpalette.md), when nook is given one |
 
-**Nook options** is the nook's own menu: the guide and the nook's preferences for this app. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it.
+**Nook options** is the nook's own menu: the guide and the nook's preferences for this app. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it. Side and Button are radio items: one of them is checked.
+
+**The menu's top row** repeats the quick items as buttons, slot 1 nearest the thumb on touch and leftmost with a pointer. The buttons shrink to fit (down to 44 px) and wrap to a second row if they must, so every quick item is there and none is cut off. Closing the menu, by Escape or by picking a row, puts focus back where it was: on the nook if that had it, otherwise on the element it left.
 
 **Quick items keep their places.** Slot 3 is always the same item, even when that item can't run right now. It stays in place, dimmed, and says why when picked. Touch screens show 4 to 6 slots depending on width (4 at 320 px, 5 at 390 px, 6 at 430 px and on tablets, which never show more than 6); with a keyboard there are up to 9. A strip only shows the slots that fit between the nook and the far edge of the screen at 44 px each; the rest are in the menu.
 
@@ -43,7 +45,7 @@ Try it in the phone below, an audiobook app with the nook docked in its tab bar.
 | Swipe sideways, toward the middle of the screen | Shows the quick strip **above your finger**: icons only, slot 1 nearest your thumb. The slot under your finger lights up with its name. Let go to run it |
 | Swipe up, or diagonally | Ready once your finger has gone 80 px up (the pill reads "Let go to open the menu"); the menu opens when you let go. A quick flick up opens it too |
 | Hold until the ring fills, then let go without moving | Opens nook options. Moving after the hold is still a swipe |
-| Slide back to where you started | Cancels (the ring turns red: "Let go to cancel"). Sliding well past the last slot also cancels |
+| Slide back to where you started | Cancels (the ring turns red: "Let go to cancel"). Sliding past the end of the strip by more than half a slot also cancels, and so does going on to the screen edge when the strip ends close to it |
 | Let go on a choice, range or command with parameters | A few options replace the strip, as buttons to tap, with Back on your thumb's side (they wrap to a second row when the screen is narrow; more than two rows open the menu instead); a range gets − and + around a slider. Several parameters open a small panel above the nook with Run on your thumb's side. Many options or typed values open the menu, asking in its field |
 | Rest on a choice or range, then slide up | Its options appear above your finger and away from your thumb. Keep sliding up to move through them and let go to pick. A range shows its value above your finger: up is more, down is less |
 
@@ -54,8 +56,8 @@ Details you can feel:
 - **The strip sits 92 px above your finger** and runs inward, away from the screen edge, so your thumb never covers it. It rises with your finger, so the gap stays; the strip, its captions, the magnified option or value and the cancel cue always stay inside the screen and its safe areas, and a value that can't fit above your finger moves beside it.
 - **A short drag is not a tap.** A drag that moves past 10 px but never becomes a swipe (down, outward, or back to where you started) does nothing; only a tap opens the menu.
 - **A swipe that starts with a small upward drift** and then clearly goes sideways (under 35° from horizontal) before it is 80 px up becomes the strip.
-- **Past the end of the strip** the "Let go to cancel" cue follows your finger and the strip dims.
-- **Sliding up from a slot.** Rest 150 ms on the slot first; sweeping past doesn't arm it (a small caret lights when it's armed), and slide up 60 px. Nothing is ever under your fingertip: the options sit above it and to the side, and the one you are on shows magnified above your finger. What you pick depends only on how far you have slid since they appeared (36 px per option), so a short or long first slide picks the same way. Back to where they appeared, or far off to the side, says "Let go to cancel". Slide back down to return to the strip. A changed range comes with Undo when nook has the [toast](./?c=%2Ftoast.md) driver. Items without a drag form (several parameters, typed values) say "Let go to choose" and open their tap form.
+- **Past the end of the strip** the "Let go to cancel" cue follows your finger and the strip dims. The strip's own end is what counts: more than half a slot beyond it cancels, however close the strip ends to the screen edge.
+- **Sliding up from a slot.** Rest 150 ms on the slot first; sweeping past doesn't arm it (a small caret lights when it's armed), and slide up 60 px. Nothing is ever under your fingertip: the options sit above it and to the side, 36 px apart at the least (near the top of the screen they slide down beside your finger rather than overlap), and the one you are on shows magnified above your finger. What you pick depends only on how far you have slid since they appeared (36 px per option), so a short or long first slide picks the same way. Back to where they appeared, or far off to the side, says "Let go to cancel". Slide back down to return to the strip. A changed range comes with Undo when nook has the [toast](./?c=%2Ftoast.md) driver. Items without a drag form (several parameters, typed values) say "Let go to choose" and open their tap form.
 - **No quick items?** A sideways swipe opens the menu on release instead.
 - **Vibration.** On Android, slot and option changes, a full hold ring and a slide up give a short tick, unless **Vibration** is off in nook options. iOS browsers can't vibrate.
 - **Interrupted gestures run nothing.** If the nook turns off, moves, the screen rotates or resizes, or a dialog opens mid-swipe, letting go does nothing.
@@ -77,7 +79,7 @@ Every nook surface has a shortcut, and the person can remap any of them in the s
 
 | Surface | Command | Default |
 |---|---|---|
-| Quick item N | `quick.1` … `quick.9` | Alt+1 … Alt+9 (⌥1 … ⌥9) |
+| Quick item N | `quick.1` … `quick.9` | Alt+1 … Alt+9 (⌥1 … ⌥9). The editor lists the slots that hold an item |
 | Everything (the menu) | `nook.menu` | Alt+M (⌥M) |
 | Nook options | `nook.options` | Alt+, (⌥,) |
 | Find | `nook.find` | Mod+K. Works inside a text field |
@@ -90,19 +92,21 @@ These keys follow the [keys](./?c=%2Fkeys.md) rules: digits match by key positio
 
 On Linux and ChromeOS the browser may take Alt+1 … 9 to switch tabs. The shortcut editor there won't assign Alt+digit to app commands, but always lets the person record Alt+N back onto `quick.1` … `quick.9`.
 
-The demo below is a flashcard app with the nook docked in its status bar. Click inside it first: it is its own page.
+The docked nook has the same hover tooltip as the floating button (its name and the shortcut). A message about why a quick item is unavailable appears beside the nook.
+
+The demo below is a flashcard app with the nook docked in its status bar, in a 704 px wide window (scaled down in a narrower pane, so the desktop menus show). Click inside it first: it is its own page. Mouse users can do everything with clicks: the nook's menu has the quick items in its top row, and a study session has a **Show answer** button.
 
 <deck-demo id="x3ui-nook-desktop" src="/demos/nook-desktop.js"></deck-demo>
 
 ### Guide and first-run hint
 
-**The first time the nook appears in an app**, a one-line hint shows beside it ("This is the nook: tap it for everything here, or swipe it sideways for your quick items") with **Show me** and **Got it**. On touch it also offers a one-tap **Left-handed?** (or **Right-handed?**) switch. The hint goes away when a button is pressed, the nook is touched, or any nook surface opens, and it does not come back unless the person resets the nook for that app.
+**The first time the nook appears in an app**, a one-line hint shows beside it with **Show me** and **Got it**. On touch it reads "This is the nook: tap it for everything here, or swipe it sideways for your quick items" and also offers a one-tap **Left-handed?** (or **Right-handed?**) switch; with a mouse and keyboard it reads "This is the nook: click it for everything here, or hold Alt for your quick items." The hint goes away when a button is pressed, the nook is touched, or any nook surface opens. It is remembered as shown once it has been seen (dismissed, or on screen for two seconds), so a page that goes away at once shows it again, and it does not come back unless the person resets the nook for that app.
 
-**The guide** (nook options, Alt+G, or **Show me**) is short and hands-on, with separate versions for touch and keyboard. A practice nook with three items (Star, Bell, Speed) runs inside it, and each step ticks off as the person does it. Shortcuts shown in the keyboard guide come from the live keymap, so they match the platform and any remaps.
+**The guide** (nook options, Alt+G, or **Show me**) is short and hands-on, with separate versions for touch and keyboard. It opens at its heading. The keyboard version says that with a mouse clicking is enough: the steps that need a key are optional, and clicking an item in the menu's top row ticks a step of its own. A practice nook with three items (Star, Bell, Speed) runs inside it, and each step ticks off as the person does it. Shortcuts shown in the keyboard guide come from the live keymap, so they match the platform and any remaps.
 
 ### Nook options
 
-Guide; Keyboard shortcuts (when nook has the [keymap](./?c=%2Fkeymap.md) driver and there is a keyboard-class pointer); Quick items; Side; Button (auto, docked, floating); Swipe sensitivity and Vibration (touch); Hints while holding a key (keyboard); Turn the nook off; Reset nook for this app.
+Guide; Keyboard shortcuts (when nook has the [keymap](./?c=%2Fkeymap.md) driver and there is a keyboard-class pointer); Quick items; Side; Button (Auto, In the bar, Floating); Swipe sensitivity and Vibration (touch); Hints while holding a key (keyboard); Turn the nook off; Reset nook for this app.
 
 **Quick items** lets the person choose which commands fill the quick slots and in what order: move up, move down, remove, add any listed command with an icon, or go back to **Automatic** (the app's `quick` order). The same editor appears in the app's settings screen.
 
@@ -179,7 +183,7 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | `x3ui-nook-change` | `{mode, suspended, prefs}` | the mode, suspension or any preference changes |
 | `x3ui-nook-open` | `{view}` | a surface opens: `menu`, `options`, `find`, `palette`, `keys`, `guide`, or `quick` when the hold row shows |
 
-**Commands it registers.** `nook.enabled` is a toggle setting that stays reachable under app dialogs, so a Settings switch is just `<button data-command="nook.enabled">`, and the palette lists it too. `nook.menu` and `nook.options` are unavailable, with a reason, while the nook is off or suspended.
+**Commands it registers.** `nook.enabled` is a toggle setting that stays reachable under app dialogs, so a Settings switch is a `<button data-command="nook.enabled">`, and the palette lists it too. `nook.menu` and `nook.options` are unavailable, with a reason, while the nook is off or suspended.
 
 A frame only docks into `<x3ui-nook-dock>` elements inside its own subtree (shadow roots included). Frames in one document still share one command registry, and the most recently connected frame is the driver's `frame` and owns the nook keys. Put each frame in its own iframe if they must be fully separate.
 
@@ -260,7 +264,7 @@ n.frame.use((await import('@3sln/ui/nook/touch')).default);
 
 ### Preferences
 
-Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so they appear in the app's settings screen and search, follow other tabs, and are stored where the settings driver stores local settings (per app):
+Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so they appear in the app's settings screen and search, follow other tabs, and are stored where the settings driver stores local settings, under the app id the settings driver was given (`install(document, {app})`, or its own `app` option); two apps on one origin need different ids, and the frame's `app` attribute only names its saved shortcuts:
 
 | Setting | Holds |
 |---|---|
@@ -278,7 +282,7 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 ## Accessibility
 
 - Nothing needs a gesture or a held key. Tap or Enter opens the menu, which lists every command with its state and reason. The strips and gestures are shortcuts to the same commands. The touch layer and hold row are `aria-hidden` and never take focus.
-- The button is named "Nook", with `aria-haspopup` and `aria-expanded`. A docked cell is named by its label and described as "Nook". The quick row is a labelled toolbar of buttons, with `aria-pressed` on toggles. Menu groups are labelled groups. Shortcuts go in `aria-keyshortcuts`.
+- The button is named "Nook", with `aria-haspopup` and `aria-expanded` (`false` from the start, `true` while the menu is open). A docked cell is named by its label and described as "Nook". The quick row is a labelled toolbar of buttons, with `aria-pressed` on toggles. Menu groups are labelled groups. Shortcuts go in `aria-keyshortcuts`.
 - Arrow keys, Home and End move along the quick row as drawn. On touch slot 1 is nearest the thumb; with a keyboard slot 1 is leftmost.
 - The guide announces each step as it's done.
 - **During a touch gesture** a polite status message says what letting go would do: the slot under the finger (and "Unavailable: reason"), the option or value while sliding up (settled for a moment first, so sweeping is not a stream), "Let go to cancel", "Let go to open the menu", and "Let go for nook options" when the hold ring is full. Everything a gesture can do is also in the menu, whose quick row marks an unavailable command `aria-disabled` with its reason as the description, and the menu sheet has a Close button. Quick items and Nook options (both in the menu) reach the same commands and settings without a gesture.
@@ -337,7 +341,7 @@ From `@3sln/ui/nook`: `install`, `DEFAULTS` (each preference's default), and the
 
 ### Anchors
 
-The nook answers the `hints` anchor (the [keymap](./?c=%2Fkeymap.md) hold overlay sits beside it) and, on narrow screens, `status` ([toasts](./?c=%2Ftoast.md) appear beside the thumb that just acted). It provides nothing while off or suspended.
+The nook answers the `hints` anchor (the [keymap](./?c=%2Fkeymap.md) hold overlay sits beside it) and `status` ([toasts](./?c=%2Ftoast.md) appear beside the thumb that just acted) on narrow screens, and on any screen while the nook's own message (why a quick item is unavailable, Undo after a range) shows. It provides nothing while off or suspended.
 
 ### Disconnecting
 
@@ -345,5 +349,5 @@ Removing the frame removes its commands, anchors, inset and listeners, the drive
 
 ### Limitations
 
-- On a landscape phone about 390 px tall, a five-option choice column can reach the top edge.
+- On a very short screen a drag's options slide down beside the finger when there is no room above it.
 - The floating button doesn't publish a side inset, so a mini player beside it must leave room itself.

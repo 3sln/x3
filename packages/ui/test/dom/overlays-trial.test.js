@@ -461,3 +461,54 @@ describe('trial: tooltips (D6, D7, D10, phone-icon-longpress-activates)', () => 
     expect(visible()).to.equal(false);
   });
 });
+
+describe('P5.35: a menu under a resting pointer, and a check in a menu of icons', () => {
+  const MENU = () => [{label: 'Open', icon: 'external'}, {label: 'Move to', items: [{label: 'Inbox'}, {label: 'Archive'}]}, {label: 'Star', checked: true}, {label: 'Mute', checked: false}];
+
+  it('a menu that opens under a stationary pointer does not hover: no submenu opens by itself, the keys work; the first real move starts hover', async () => {
+    const m = mk('<x3ui-menu></x3ui-menu>');
+    fillMenu(m, MENU());
+    m.show({x: 60, y: 60});
+    await frames();
+    const [x, y] = mid(m.querySelectorAll(':scope > button')[1]);
+    m.hide();
+    await until(() => !m.open);
+    await mouse('move', x - 40, y); // the pointer rests here, then the menu opens under it
+    await mouse('move', x, y);
+    m.show({x: 60, y: 60});
+    await frames();
+    const items = [...m.querySelectorAll(':scope > button')], sub = m.querySelector('x3ui-menu');
+    // what a browser sends when content appears under a still pointer: a pointerover with no motion (Chromium sends one itself)
+    items[1].dispatchEvent(new PointerEvent('pointerover', {bubbles: true, composed: true, pointerType: 'mouse'}));
+    await sleep(500);
+    expect(sub.open, 'no submenu opened by itself').to.equal(false);
+    expect(document.activeElement, 'the first item keeps focus').to.equal(items[0]);
+    await sendKeys({press: 'End'});
+    expect(document.activeElement, 'End goes to the last item').to.equal(items[3]);
+    expect(sub.open).to.equal(false);
+    await mouse('move', x + 4, y + 2); // a real move inside the menu: hover counts now
+    expect(await until(() => sub.open, 1500), 'a real move starts hover').to.equal(true);
+  });
+
+  it('a checked row shows its check in a menu whose rows have icons (the gutter rule no longer outranks it)', async () => {
+    const m = mk('<x3ui-menu></x3ui-menu>');
+    fillMenu(m, MENU());
+    m.show({x: 60, y: 60});
+    await frames();
+    const [star, mute] = [...m.querySelectorAll(':scope > button')].slice(2);
+    expect(getComputedStyle(star, '::before').content, 'checked').to.contain('✓');
+    expect(getComputedStyle(mute, '::before').content, 'unchecked keeps its gutter, empty').to.not.contain('✓');
+    expect(getComputedStyle(mute, '::before').width, 'and the same width, so rows do not shift').to.equal(getComputedStyle(star, '::before').width);
+    m.hide();
+  });
+
+  it('a menu item with aria-checked and role menuitemradio gets the same gutter and check', async () => {
+    const m = mk('<x3ui-menu><button role="menuitemradio" aria-checked="true">Left</button><button role="menuitemradio" aria-checked="false">Right</button></x3ui-menu>');
+    m.show({x: 60, y: 60});
+    await frames();
+    const [a, b] = m.querySelectorAll(':scope > button');
+    expect(getComputedStyle(a, '::before').content).to.contain('✓');
+    expect(getComputedStyle(b, '::before').width, 'the unchecked radio keeps the check\'s room').to.equal(getComputedStyle(a, '::before').width);
+    m.hide();
+  });
+});

@@ -5,9 +5,14 @@
 //   const {phone, stage, pick} = phoneStage(container, signal, {title, natural: 424, widths: [320, 390, 430], width: 390});
 //   container.append(pick, stage);   // `pick` is the width toggle (omitted when there is one width)
 //   stage.layout();                  // after the elements are in the page
+// `reserve()` (optional) is the height the page keeps for things under the phone (the lab's readout). An outer window
+// resize is forwarded to the page inside as a `resize`, so a gesture the phone is tracking cancels as it would on a phone.
+import {adopt} from './adopt.js';
+
 const BORDER = 16;
 
-export function phoneStage(container, signal, {title, natural = 424, widths = [320, 390, 430], width = 390} = {}) {
+export function phoneStage(container, signal, {title, natural = 424, widths = [320, 390, 430], width = 390, reserve = () => 0} = {}) {
+  adopt(container); // the width buttons use the system's button styles
   const outer = container.ownerDocument ?? document, win = outer.defaultView;
   const phone = outer.createElement('iframe'), stage = outer.createElement('div'), pick = outer.createElement('div');
   phone.title = title;
@@ -23,7 +28,7 @@ export function phoneStage(container, signal, {title, natural = 424, widths = [3
     b.type = 'button';
     b.className = 'x3-secondary';
     b.textContent = String(w);
-    b.style.minBlockSize = '2.75rem';
+    b.style.minBlockSize = b.style.minInlineSize = '2.75rem';
     b.addEventListener('click', () => { width = w; layout(); }, {signal});
     pick.append(b);
     return [w, b];
@@ -32,8 +37,8 @@ export function phoneStage(container, signal, {title, natural = 424, widths = [3
   const scroller = () => { for (let n = stage; n; n = n.parentNode ?? n.host) if (n.nodeType === 1 && /auto|scroll/.test(win.getComputedStyle(n).overflowY)) return n; return null; };
   const layout = () => {
     const host = container.host ?? container, pane = scroller();
-    const availW = Math.max(200, Math.min(host.clientWidth || 1e4, pane?.clientWidth || 1e4) - 8);
-    const availH = pane ? Math.max(200, pane.clientHeight - pick.offsetHeight - 16) : Infinity;
+    const availW = Math.max(120, Math.min(stage.parentElement?.clientWidth || 1e4, host.clientWidth || 1e4, pane?.clientWidth || 1e4) - 8);
+    const availH = pane ? Math.max(200, pane.clientHeight - pick.offsetHeight - reserve() - 16) : Infinity;
     const k = Math.min(1, availW / (width + BORDER), availH / natural);
     phone.style.inlineSize = `${width + BORDER}px`;
     phone.style.transform = k < 1 ? `scale(${k})` : '';
@@ -45,10 +50,13 @@ export function phoneStage(container, signal, {title, natural = 424, widths = [3
   stage.layout = () => {
     layout();
     ro.observe(container.host ?? container);
+    if (stage.parentElement) ro.observe(stage.parentElement);
     const pane = scroller();
     if (pane) ro.observe(pane);
   };
-  signal.addEventListener('abort', () => ro.disconnect());
+  const resized = () => phone.contentWindow?.dispatchEvent(new win.Event('resize'));
+  win.addEventListener('resize', resized);
+  signal.addEventListener('abort', () => { ro.disconnect(); win.removeEventListener('resize', resized); });
   if (widths.length < 2) pick.hidden = true;
   return {phone, stage, pick};
 }

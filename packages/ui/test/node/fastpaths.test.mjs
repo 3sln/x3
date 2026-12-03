@@ -152,6 +152,21 @@ test('dragSpots: a tall list shrinks its rows to stay on screen', () => {
   assert.ok(spots.at(-1).y >= 8, `top option on screen (${spots.at(-1).y})`);
 });
 
+test('dragSpots: rows never closer than 36 px, even squeezed against the top of the screen: the column slides down beside the finger instead', () => {
+  for (const y of [600, 300, 209, 150, 60]) {
+    for (const n of [2, 5, 6]) {
+      const spots = dragSpots(n, {x: 300, y, side: -1, w: 390});
+      for (let k = 1; k < n; k++) assert.ok(spots[k - 1].y - spots[k].y >= 36 - 0.01, `y ${y} ×${n}: gap ${k} is ${spots[k - 1].y - spots[k].y}`);
+      assert.ok(spots.at(-1).y >= 8 + 18 - 0.01, `y ${y} ×${n}: the top option is on screen (${spots.at(-1).y})`);
+      assert.equal(spots.shifted, spots[0].y > y - FAST.gap + 0.01, `y ${y} ×${n}: shifted says whether the column left its place above the finger`);
+    }
+  }
+  assert.equal(dragSpots(5, {x: 300, y: 600, side: -1, w: 390}).shifted, false, 'room above: not shifted');
+  assert.equal(dragSpots(5, {x: 300, y: 150, side: -1, w: 390}).shifted, true, 'no room above: shifted');
+  const side = dragSpots(5, {x: 300, y: 150, side: -1, w: 390});
+  assert.ok(side.every(s => s.x < 300), 'still on the side away from the thumb, never over the fingertip');
+});
+
 test('dragPick: relative travel up, one option per `travel` past the dead zone; the dead zone, below or off = cancel', () => {
   const {dead, travel, off} = FAST;
   assert.equal(dragPick(0, 0, 4), -1, 'where it started');

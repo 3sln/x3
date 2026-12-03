@@ -64,31 +64,31 @@ const BASE = `@layer x3.base{
   :where([role^=menuitem]) kbd{margin-inline-start:auto;}
   @media not (any-pointer:fine){:where(button,[role=menuitem]) kbd{display:none}}
   :is([role^=menuitem],.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):dir(rtl)>kbd{margin-inline:0 auto;}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:color-mix(in oklch,currentColor 10%,transparent);color:inherit;box-shadow:none;opacity:.8}
+  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:color-mix(in oklch,currentColor 10%,transparent);color:inherit;box-shadow:none;opacity:.8}
 
   :where(.x3-prose a:not([class]),.x3-link){color:var(--x3-accent-text);text-decoration:underline;
     text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:color-mix(in oklch,currentColor 45%,transparent);}
   :where(.x3-link):hover{text-decoration-color:currentColor;}
 
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)){position:relative;display:inline-flex;align-items:center;justify-content:center;
+  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger){position:relative;display:inline-flex;align-items:center;justify-content:center;
     gap:var(--x3-control-gap);min-block-size:var(--x3-control-h);padding-inline:var(--x3-control-px);
     font-size:var(--x3-control-text);font-weight:var(--x3-weight-strong);line-height:1;white-space:nowrap;
     border-radius:var(--x3-radius-control);color:var(--x3-fg);background-color:var(--x3-surface-2);text-decoration:none;
     --x3-icon-size:var(--x3-icon-control);user-select:none;
     transition:background-color var(--x3-duration-2) var(--x3-ease-standard),scale var(--x3-duration-1) var(--x3-ease-standard),color var(--x3-duration-2);}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger))::after{content:"";position:absolute;
+  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)::after{content:"";position:absolute;
     inset:min(0px,calc((var(--x3-control-h) - var(--x3-hit)) / 2));}
-  @media (hover:hover){:where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)):where(:hover:not(:disabled)){background-image:linear-gradient(var(--x3-state-hover),var(--x3-state-hover));}}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)):where(:active:not(:disabled)){background-image:linear-gradient(var(--x3-state-press),var(--x3-state-press));scale:calc(1 - .03 * var(--x3-motion-scale));}
+  @media (hover:hover){:where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):where(:hover:not(:disabled)){background-image:linear-gradient(var(--x3-state-hover),var(--x3-state-hover));}}
+  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):where(:active:not(:disabled)){background-image:linear-gradient(var(--x3-state-press),var(--x3-state-press));scale:calc(1 - .03 * var(--x3-motion-scale));}
   :where(.x3-primary){background-color:var(--x3-accent);color:var(--x3-accent-ink);}
   @media (hover:hover){:where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}}
   :where(.x3-quiet){background-color:transparent;color:var(--x3-fg-muted);}
   :where(.x3-quiet:hover){color:var(--x3-fg);}
   :where(.x3-danger){background-color:var(--x3-danger);color:var(--x3-danger-ink);}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-label]:has(> x3ui-icon:only-child,> svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-label]:has(>x3ui-icon:only-child,>svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
   :where(.x3-round){border-radius:var(--x3-radius-full);}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-pressed=true]){background-color:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):disabled,:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-disabled=true]){opacity:.45;cursor:not-allowed;}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):is(:disabled,[aria-disabled=true])){opacity:.45;cursor:not-allowed;}
   :where(.x3-tone-danger){color:var(--x3-danger-text);}
 
   :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],[type=submit]),select,textarea){
@@ -156,7 +156,7 @@ const BASE = `@layer x3.base{
   ${M}>${I}:is(:focus-visible,[aria-expanded=true]){background:var(--x3-state-hover);outline-offset:-2px;}
   @media (hover:hover){${M}>${I}:hover{background:var(--x3-state-hover);outline-style:none;}}
   ${M}>:is(:disabled,[aria-disabled=true]){color:var(--x3-fg-subtle);--x3-icon-color:currentColor;cursor:default;}
-  ${M}>[role=menuitemcheckbox]::before,:where(x3ui-menu:has(x3ui-icon))>${I}:not(:has(x3ui-icon))::before{content:"";inline-size:var(--x3-icon-size);flex:none;text-align:center;}
+  ${M}>[aria-checked]::before,:where(x3ui-menu:has(x3ui-icon)>${I}:not(:has(x3ui-icon)))::before{content:"";inline-size:var(--x3-icon-size);flex:none;text-align:center;}
   ${M}>[aria-checked=true]::before{content:"\\2713";content:"\\2713"/"";}
   ${M}>[aria-haspopup=menu]::after{content:"\\203A";content:"\\203A"/"";margin-inline-start:auto;}
   ${M}>[aria-haspopup=menu]:has(+x3ui-menu:state(flip))::after{content:"\\2039"/"";}
@@ -166,7 +166,7 @@ const BASE = `@layer x3.base{
   :where(x3ui-menu:state(sheet))>${I}{min-block-size:3rem;padding-inline:var(--x3-space-4);font-size:var(--x3-text-md);}
 
   @media (forced-colors:active){
-    :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)){border:1px solid ButtonText;}
+    :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger){border:1px solid ButtonText;}
     :where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true],[aria-selected=true]){
       forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}
     :where(dialog,[popover]:not(${X3_HOSTS})){border:1px solid CanvasText;}

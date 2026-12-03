@@ -4,10 +4,6 @@
 // (touch), hold-key hints (keyboard), off, and reset for this app. Each preference is a `nook.*` setting; the
 // guide itself is guide.js.
 import {fillMenu} from '../../core/menu.js';
-import {sheet} from '../../internal/driver.js';
-
-// The check of an "on" row: the base sheet's icon-gutter rule has the higher specificity in a menu whose rows have icons
-const OPTIONS_CSS = 'x3ui-menu>[role=menuitemcheckbox][aria-checked=true]::before,x3ui-menu>[role=menuitemradio][aria-checked=true]::before,x3ui-menu>[aria-checked=true]::before{content:"\\2713"/""}';
 
 export function open(nook, view, {ui, at, from}) {
   const T = s => nook.t(s), mq = q => !!ui.win.matchMedia?.(q).matches;
@@ -19,9 +15,9 @@ export function open(nook, view, {ui, at, from}) {
     return dialog(ui, T('Quick items'), (p, signal) => p.replaceWith(s.fields.control(f, {cell: s.cell(f.id), set: v => s.set(f.id, v), surface: 'panel', signal})));
   }
   if (view === 'keys') return keys ? dialog(ui, T('Keyboard shortcuts'), p => {
-    // quick.N rows only for the slots that hold an item now (an empty slot's Alt+N does nothing)
-    const ed = ui.doc.createElement('x3ui-keymap-editor'), n = /^quick\.(\d)$/;
-    ed.filter = e => !n.test(e.id) || +n.exec(e.id)[1] <= nook.quick().length;
+    // quick.N rows only for the slots that hold an item (an empty slot's Alt+N does nothing); counted now: the editor's own dialog suspends the nook
+    const ed = ui.doc.createElement('x3ui-keymap-editor'), n = /^quick\.(\d)$/, held = nook.quick().length;
+    ed.filter = e => !n.test(e.id) || +n.exec(e.id)[1] <= held;
     p.replaceWith(ed);
   }) : null;
 
@@ -31,9 +27,6 @@ export function open(nook, view, {ui, at, from}) {
   const touch = mq('(any-pointer:coarse)');
   const menu = ui.doc.createElement('x3ui-menu');
   menu.setAttribute('aria-label', T('Nook options'));
-  // the rows are light-DOM children in the nook's own shadow root: they need the reset and base sheets there
-  const sheets = nook.root.adoptedStyleSheets, need = [ui.css.norm, ui.css.base, sheet(ui, OPTIONS_CSS)].filter(s => s && !sheets.includes(s));
-  if (need.length) nook.root.adoptedStyleSheets = [...need, ...sheets];
   nook.root.append(menu);
   fillMenu(menu, [
     {group: T('Nook · for this app')},
@@ -52,6 +45,7 @@ export function open(nook, view, {ui, at, from}) {
       if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Every nook setting for this app goes back to its default.'), confirm: T('Reset'), danger: true})) nook.reset();
     }},
   ].filter(Boolean));
+  for (const b of menu.querySelectorAll('x3ui-menu>[aria-checked]')) b.setAttribute('role', 'menuitemradio'); // Side, Button and Swipe sensitivity: one of several
   menu.addEventListener('x3ui-close', () => menu.remove());
   menu.setAttribute('placement', at ? 'bottom-start' : 'top-start');
   menu.show(at ?? from);

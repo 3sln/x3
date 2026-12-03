@@ -136,6 +136,9 @@ export default {
     "Got it": "Entendido",
     "Vibration": "Vibración",
     "Hints while holding a key": "Pistas al mantener una tecla",
+    "current": "actual",
+    "Click an item in the menu's top row to run it.": "Haz clic en un elemento de la fila superior del menú para ejecutarlo.",
+    "With a mouse, clicking is enough: the steps with a key are optional.": "Con un ratón basta con hacer clic: los pasos con una tecla son opcionales.",
     "Every nook setting for this app goes back to its default.": "Todos los ajustes del nook para esta app vuelven a sus valores predeterminados.",
   },
   'x3ui.keymap': {

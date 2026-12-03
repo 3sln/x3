@@ -424,23 +424,29 @@ for (const mode of MODES) {
     it('nook: the switch turns it on without remounting; the dock cell opens the menu inside the viewport; floating keeps the physical side', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nook, mode);
-      const f = m.$('x3ui-nook-frame'), field = m.$('input[type=search]');
+      // the demo is its own page (an iframe): its own window, package, app id and nook
+      const page = m.$('iframe'), w = page.contentWindow, d = page.contentDocument, $ = s => d.querySelector(s);
+      const f = $('x3ui-nook-frame'), field = $('input[type=search]');
+      page.scrollIntoView({block: 'center'});
       field.value = 'kept';
-      m.$('[data-command="nook.enabled"]').click();
+      $('[data-command="nook.enabled"]').click();
       expect(await until(() => f.matches(':state(docked)')), 'docked in the tab bar').to.equal(true);
-      expect(m.$('input[type=search]')).to.equal(field);
+      expect($('input[type=search]')).to.equal(field);
       expect(field.value).to.equal('kept');
+      expect(localStorage.getItem('x3ui:v1:app:nook-reading-demo:settings:nook.enabled'), 'its own app id').to.equal('true');
       f.handle.click();
       const menu = () => f.root.querySelector('x3ui-popover.menu');
       expect(await until(() => menu()?.open)).to.equal(true);
       await settle(menu());
-      expect(inViewport(menu().getBoundingClientRect())).to.equal(true);
+      const off = page.getBoundingClientRect(), r = menu().getBoundingClientRect();
+      expect(inViewport({left: off.left + r.left, top: off.top + r.top, right: off.left + r.right, bottom: off.top + r.bottom}), 'inside the viewport').to.equal(true);
+      expect(r.left >= -1 && r.right <= w.innerWidth + 1 && r.top >= -1 && r.bottom <= w.innerHeight + 1, 'and inside its own page').to.equal(true);
       menu().hide();
       f.setPref({handle: 'floating'}); // the person's Button option in nook options
       expect(await until(() => f.matches(':state(floating)'))).to.equal(true);
-      expect(getComputedStyle(m.$('.tabbar')).display, 'the app CSS hides its tab bar').to.equal('none');
-      const r = f.handle.getBoundingClientRect();
-      expect(r.left > innerWidth / 2, 'the right hand stays on the physical right, in rtl too').to.equal(true);
+      expect(w.getComputedStyle($('.tabbar')).display, 'the app CSS hides its tab bar').to.equal('none');
+      const hr = f.handle.getBoundingClientRect();
+      expect(hr.left > w.innerWidth / 2, 'the right hand stays on the physical right, in rtl too').to.equal(true);
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       expect(errors).to.deep.equal([]);
     });
@@ -575,6 +581,79 @@ for (const mode of MODES) {
       expect(r.left >= -1 && r.top >= -1 && r.right <= box.width + 1 && r.bottom <= box.height + 1, 'inside the page').to.equal(true);
       await sendKeys({up: 'Alt'});
       expect(await until(() => !card())).to.equal(true);
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('nook-touch: resizing the outer page mid-gesture cancels the phone\'s gesture; the width toggle is a set of pressed-state buttons, 44 px each', async () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
+      m = await mount(nookTouch, mode);
+      const phone = m.$('iframe'), d = phone.contentDocument, f = d.querySelector('x3ui-nook-frame');
+      expect(await until(() => f.matches(':state(docked)') && !!f.handle)).to.equal(true);
+      // the width toggle: system buttons, the current width pressed, every target 44 px
+      const bs = [...m.container.querySelectorAll('[aria-label="Phone width"] button')];
+      expect(bs.map(b => b.textContent)).to.deep.equal(['320', '390', '430']);
+      expect(bs.map(b => b.getAttribute('aria-pressed'))).to.deep.equal(['false', 'true', 'false']);
+      for (const b of bs) {
+        const r = b.getBoundingClientRect();
+        expect(r.width >= 43.5 && r.height >= 43.5, `${b.textContent}: ${r.width}x${r.height}`).to.equal(true);
+        expect(getComputedStyle(b).borderTopStyle, 'not the UA button').to.not.equal('outset');
+      }
+      bs[0].click();
+      await frames(3);
+      expect(bs.map(b => b.getAttribute('aria-pressed'))).to.deep.equal(['true', 'false', 'false']);
+      bs[1].click();
+      await frames(3);
+      // a strip is up under a finger; the outer window resizes; letting go runs nothing
+      phone.scrollIntoView({block: 'center'});
+      await frames(2);
+      const off = phone.getBoundingClientRect(), b = phone.clientLeft, r = f.handle.getBoundingClientRect(), k = off.width / phone.offsetWidth || 1;
+      const x0 = off.left + (b + r.left + r.width / 2) * k, y0 = off.top + (b + r.top + r.height / 2) * k;
+      const time = () => d.querySelector('#time').textContent, before = time();
+      const TOUCH = !navigator.userAgent.includes('Firefox');
+      const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };
+      await go('down', x0, y0);
+      for (const dx of [12, 24, 40, 60, 90]) await go('move', x0 - dx * k, y0 - dx * 0.2 * k);
+      expect(f.root.querySelectorAll('.ml .s > *').length, 'the strip is up').to.be.greaterThan(3);
+      window.dispatchEvent(new Event('resize')); // the outer page changed size
+      expect(await until(() => f.root.querySelectorAll('.ml .s > *').length === 0), 'the gesture was cancelled').to.equal(true);
+      await go('up', x0 - 90 * k, y0 - 18 * k);
+      await sleep(100);
+      expect(time(), 'letting go ran nothing').to.equal(before);
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('nook-lab: the readout numbers slots from 1; the knobs sit beside the phone in a narrow pane and its column stays in view', async () => {
+      m = await mount(nookLab, mode);
+      m.host.style.cssText += ';right:auto;width:414px'; // the deck's pane at an 820 px window
+      await frames(4);
+      const phone = m.$('iframe'), f = phone.contentDocument.querySelector('x3ui-nook-frame');
+      const col = m.$('.lab > .phone'), knobs = m.$('.knobs'), readout = m.$('.readout');
+      const kr = knobs.getBoundingClientRect(), pr = col.getBoundingClientRect();
+      expect(mode.rtl ? kr.right <= pr.left + 1 : kr.left >= pr.right - 1, 'beside the phone, not wrapped below').to.equal(true);
+      expect(getComputedStyle(col).position, 'the phone and readout stay in view while the knobs scroll').to.equal('sticky');
+      f.dispatchEvent(new CustomEvent('x3ui-nook-trace', {detail: {x: 10, y: 10, x0: 100, y0: 100, phase: 'strip', mode: 'strip', slot: 0}}));
+      expect(readout.textContent, 'slot 1 is the one nearest the thumb').to.contain('slot 1');
+      f.dispatchEvent(new CustomEvent('x3ui-nook-trace', {detail: {x: 10, y: 10, x0: 100, y0: 100, phase: 'strip', mode: 'strip', slot: -1}}));
+      expect(readout.textContent).to.contain('slot –');
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('nook-desktop: an app id of its own, a Show answer button in a session, and no "your new shortcut" caption before anything is remapped', async () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
+      m = await mount(nookDesktop, mode);
+      const page = m.$('iframe'), doc = page.contentDocument, w = page.contentWindow, f = doc.querySelector('x3ui-nook-frame');
+      expect(await until(() => f.commands?.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000)).to.equal(true);
+      expect(w[Symbol.for('@3sln/ui')].packages.get(doc).app, 'its own app id').to.equal('nook-desktop-demo');
+      await sleep(200);
+      expect(m.container.querySelector('.demo-say').textContent, 'the caption tells the truth on load').to.not.match(/new shortcut/);
+      const reveal = doc.querySelector('#reveal');
+      expect(reveal.hidden, 'nothing to reveal outside a session').to.equal(true);
+      await f.commands.invoke('deck.study');
+      expect(await until(() => !reveal.hidden)).to.equal(true);
+      reveal.click();
+      expect(await until(() => reveal.hidden && /^to |^taberu|thigh|forearm/.test(doc.querySelector('.card small').textContent)), 'the answer shows').to.equal(true);
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       expect(errors).to.deep.equal([]);
     });

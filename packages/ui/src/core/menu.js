@@ -26,7 +26,7 @@ export function fillMenu(menu, items) {
   const text = l => i18n.text(menu, l, 'x3ui');
   const out = [];
   for (const it of items) {
-    if (it === '-' || it?.separator) { out.push(doc.createElement('hr')); continue; }
+    if (it === '-') { out.push(doc.createElement('hr')); continue; }
     if (it.group != null) {
       const g = doc.createElement('div');
       g.setAttribute('role', 'presentation');
@@ -57,7 +57,6 @@ export function fillMenu(menu, items) {
       b.setAttribute('aria-haspopup', 'menu');
       b.setAttribute('aria-expanded', 'false');
       const sub = doc.createElement('x3ui-menu');
-      sub.setAttribute('placement', 'end-start');
       sub.setAttribute('label', label.textContent); // its name, and its sheet's title
       fillMenu(sub, it.items);
       out.push(sub);
@@ -69,7 +68,7 @@ export function fillMenu(menu, items) {
 
 export function makeMenu(win, Popover) {
   return class X3Menu extends Popover {
-    #typed = ''; #typedAt = 0; #hover = 0; #autoLabel = false; #pt = null; #aim = 0; #back = false; #hit = null;
+    #typed = ''; #typedAt = 0; #hover = 0; #autoLabel = false; #pt = null; #aim = 0; #back = false; #hit = null; #live = false;
     noFocus = false;
     get dragArea() { return this; } // a sheet drags from its head, grip or any item (a tap still selects)
     dragSlop = 10;
@@ -100,6 +99,7 @@ export function makeMenu(win, Popover) {
     get items() { return [...this.querySelectorAll(ITEM)]; }
 
     opened() {
+      this.#live = false; // hover counts after the pointer moves: a menu opened under a resting pointer is not hovered
       const quiet = this.noFocus;
       this.noFocus = false;
       for (const b of this.querySelectorAll(':scope > button')) {
@@ -146,7 +146,7 @@ export function makeMenu(win, Popover) {
       clearTimeout(this.#hover); // entering a submenu cancels a pending switch too
       if (e.pointerType === 'touch' || !this.#owns(e)) return;
       const item = e.composedPath().find(n => n.parentNode === this && n.matches?.('button,[role^=menuitem]'));
-      if (!item) return;
+      if (!item || !this.#live) return;
       if (item.matches(ENABLED)) item.focus({preventScroll: true});
       const run = () => {
         if (performance.now() - this.#aim < 250) return void (this.#hover = setTimeout(run, 100));
@@ -159,6 +159,7 @@ export function makeMenu(win, Popover) {
     #move(e) {
       const p = this.#pt, s = this.querySelector(':scope > x3ui-menu:popover-open');
       this.#pt = e;
+      if (!this.#live && (this.#live = e.movementX !== 0 || e.movementY !== 0)) this.#over(e); // the first real move: a fake one after layout has none
       if (!s || !p || e.pointerType === 'touch') return;
       const r = s.getBoundingClientRect(), dx = e.clientX - p.clientX;
       const t = ((e.clientX < r.left ? r.left : r.right) - e.clientX) / dx, y = e.clientY + t * (e.clientY - p.clientY);
