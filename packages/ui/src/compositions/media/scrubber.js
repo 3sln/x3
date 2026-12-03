@@ -25,12 +25,15 @@ export const SCRUBBER_CSS = `
 :host{display:block;padding-inline:.5rem}
 .track{position:relative;display:flex;align-items:center;block-size:var(--x3-hit,2.75rem);cursor:pointer;touch-action:pan-y;outline:none;user-select:none;direction:ltr}
 .rail,.fill{position:absolute;border-radius:999px}
-.rail{inset-inline:0;block-size:.2rem;background:var(--x3-line)}
-.fill{inset-inline-start:0;block-size:.4rem;background:var(--x3-accent-graphic)}
-.knob{position:absolute;inline-size:1rem;block-size:1rem;margin-inline-start:-.5rem;border-radius:50%;background:var(--x3-accent-graphic);
-  box-shadow:0 0 0 3px var(--x3-scrubber-halo,var(--x3-surface,var(--x3-bg)));transition:scale calc(.12s * var(--x3-motion-scale,1))}
+.track{--k:.5rem}
+.rail,.fill{mask:radial-gradient(circle at var(--c,100%) 50%,#0000 calc(var(--k) + 3px),#000 calc(var(--k) + 3.5px))}
+.rail{inset-inline:0;block-size:.2rem;background:var(--x3-line-strong);--c:var(--p)}
+.fill{inset-inline-start:0;inline-size:var(--p);block-size:.4rem;background:var(--x3-accent-graphic)}
+.knob{position:absolute;inset-inline-start:var(--p);inline-size:1rem;block-size:1rem;margin-inline-start:-.5rem;border-radius:50%;background:var(--x3-accent-graphic);
+  box-shadow:0 0 0 3px var(--x3-scrubber-halo,#0000);transition:scale calc(.12s * var(--x3-motion-scale,1))}
 .track:focus-visible .knob{outline:var(--x3-focus-width,2px) solid var(--x3-focus);outline-offset:2px}
 :host(:state(dragging)) .knob{scale:1.3}
+:host(:state(dragging)) .track{--k:.65rem}
 .tip{margin:0;border:0;inset:auto;overflow:visible;pointer-events:none;padding:.25rem .4rem;border-radius:var(--x3-radius-2,4px);direction:ltr;
   font:600 var(--x3-text-xs,.75rem)/1 var(--x3-font-mono,monospace);font-variant-numeric:tabular-nums;background:var(--x3-surface-inverse);color:var(--x3-fg-inverse)}
 .tip[data-hover]{font-weight:500;opacity:.85}
@@ -43,7 +46,7 @@ export function makeScrubber(win) {
     #internals = this.attachInternals?.();
     #ui = null;
     #cmds = null;
-    #track; #fill; #knob; #tip; #off = []; #preview = null; #drag = null; #dragging = false;
+    #track; #tip; #off = []; #preview = null; #drag = null; #dragging = false;
     #aria = new Map(); #ariaAt = 0; #seen = null; #max = null; #force = true; #settle = 0; #fine = true; #pct = '';
     /** Milliseconds between ARIA value updates while the position only ticks (input, jumps, focus and pauses update at once). */
     ariaInterval = 15000;
@@ -60,8 +63,9 @@ export function makeScrubber(win) {
         const root = this.attachShadow({mode: 'open'});
         root.adoptedStyleSheets = [ui.css.norm, ui.css.base, driver?.css.scrubber].filter(Boolean);
         const mk = (cls, tag = 'span') => Object.assign(win.document.createElement(tag), {className: cls, part: cls});
-        const rail = mk('rail'), fill = this.#fill = mk('fill'), knob = this.#knob = mk('knob'), tip = this.#tip = mk('tip');
+        const rail = mk('rail'), fill = mk('fill'), knob = mk('knob'), tip = this.#tip = mk('tip');
         tip.setAttribute('popover', 'manual');
+        tip.setAttribute('aria-hidden', 'true'); // the slider's value is the one announcement
         const track = this.#track = mk('track', 'div');
         track.setAttribute('role', 'slider');
         track.tabIndex = 0;
@@ -112,7 +116,7 @@ export function makeScrubber(win) {
       this.#drag?.abort();
     };
     #clear() {
-      this.#preview = null; this.#dragging = false;
+      this.#preview = null; this.#dragging = false; this.#force = true; // the value goes back to the position's
       win.removeEventListener('keydown', this.#esc, true);
       setState(this.#internals, 'dragging', false);
       this.#tipOff();
@@ -132,7 +136,7 @@ export function makeScrubber(win) {
       tip.textContent = this.#fmt(v);
       tip.toggleAttribute('data-hover', hover);
       if (!tip.matches(':popover-open')) tip.showPopover();
-      place(tip, {x, y: cy - 8, width: 0, height: 16}, {placement: 'top-center', offset: hover ? 12 : this.#fine ? 16 : 40});
+      place(tip, {x, y: cy - 8, width: 0, height: 16}, {placement: 'top-center', flip: false, offset: hover ? 12 : this.#fine ? 16 : 40}); // never below the finger: pinned to the top edge when there is no room
     }
     #tipOff() { if (this.#tip?.matches(':popover-open')) this.#tip.hidePopover(); }
     #hover(e) {
@@ -166,7 +170,7 @@ export function makeScrubber(win) {
       if (!s || !track) return;
       const lo = s.min ?? 0, hi = s.max ?? 100, now = Number(s.value) || 0, v = this.#preview ?? now;
       const pct = `${this.#frac(v) * 100}%`;
-      if (this.#pct !== pct) { this.#pct = pct; this.#fill.style.inlineSize = pct; this.#knob.style.insetInlineStart = pct; }
+      if (this.#pct !== pct) { this.#pct = pct; track.style.setProperty('--p', pct); }
       if (this.#dragging && this.#preview != null) {
         const r = track.getBoundingClientRect();
         this.#tipAt(v, r.left + r.width * this.#frac(v), false);
@@ -177,13 +181,14 @@ export function makeScrubber(win) {
       const jump = this.#seen == null || Math.abs(now - this.#seen) > 3;
       this.#seen = now;
       win.clearTimeout(this.#settle);
-      if (this.#force || jump || hi !== this.#max || win.performance.now() - this.#ariaAt >= this.ariaInterval) this.#write();
+      if (this.#dragging && this.#preview != null) this.#write(v); // while dragging the slider's value follows the preview
+      else if (this.#force || jump || hi !== this.#max || win.performance.now() - this.#ariaAt >= this.ariaInterval) this.#write();
       else this.#settle = win.setTimeout(() => this.#write(), 700); // the position stopped (a pause): say where
     }
-    #write() {
+    #write(at) {
       const s = this.#state();
       if (!s || !this.#track) return;
-      const now = Number(s.value) || 0, hi = s.max ?? 100;
+      const now = at ?? (Number(s.value) || 0), hi = s.max ?? 100;
       this.#force = false; this.#max = hi; this.#ariaAt = win.performance.now(); this.#seen = now;
       win.clearTimeout(this.#settle);
       this.#attr('aria-valuenow', Math.round(now));

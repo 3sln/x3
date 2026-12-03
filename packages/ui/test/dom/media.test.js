@@ -331,6 +331,40 @@ describe('<x3ui-media-scrubber>: the time bubble, drift, Escape', () => {
     expect(s.matches(':state(dragging)')).to.equal(false);
   });
 
+  it('the bubble is hidden from assistive technology; the slider\'s own value follows the preview during a drag, and Escape restores it', async () => {
+    const {track, tip, r} = await mount();
+    const y = r.top + r.height / 2;
+    expect(tip.getAttribute('aria-hidden')).to.equal('true');
+    await mouse('down', r.left + 10, y);
+    await mouse('move', r.left + 100, y);
+    await mouse('move', r.left + 300, y);
+    expect(track.getAttribute('aria-valuenow'), 'the value follows the preview').to.equal('15');
+    expect(track.getAttribute('aria-valuetext')).to.include('0:15');
+    await sendKeys({press: 'Escape'});
+    expect(await until(() => track.getAttribute('aria-valuenow') === '0'), 'Escape puts the position back').to.equal(true);
+    expect(track.getAttribute('aria-valuetext')).to.include('0:00');
+    await mouse('up', r.left + 300, y);
+  });
+
+  it('the bubble is never below the finger: with no room above it is pinned to the top edge of the visible area', async () => {
+    await setup();
+    host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:50px;top:0;width:400px';
+    host.innerHTML = '<x3ui-media-scrubber style="width:400px"></x3ui-media-scrubber>';
+    document.body.append(host);
+    await sleep(40);
+    const track = host.querySelector('x3ui-media-scrubber').shadowRoot.querySelector('.track'), tip = host.querySelector('x3ui-media-scrubber').shadowRoot.querySelector('.tip');
+    const r = track.getBoundingClientRect(), y = r.top + r.height / 2;
+    await mouse('down', r.left + 10, y);
+    await mouse('move', r.left + 100, y);
+    await mouse('move', r.left + 300, y);
+    const t = tip.getBoundingClientRect();
+    expect(open(tip)).to.equal(true);
+    expect(t.top, 'not below the pointer').to.be.below(y);
+    expect(t.top, 'inside the visible area').to.be.at.least(0);
+    await mouse('up', r.left + 300, y);
+  });
+
   it('the bubble is a top-layer popover: a scrolling pane that clips the scrubber cannot clip it', async () => {
     await setup();
     host = document.createElement('div');
@@ -471,9 +505,9 @@ describe('<x3ui-media-scrubber>: ARIA value updates', () => {
     await mk();
     expect(track.getAttribute('aria-valuenow')).to.equal('30');
     expect(track.getAttribute('aria-valuetext')).to.equal('0:30 of 10:00');
-    const fill0 = scrubber.shadowRoot.querySelector('.fill').style.inlineSize;
+    const fill0 = track.style.getPropertyValue('--p');
     for (const v of [31, 32, 33, 34]) { pos.setValue(v); await sleep(25); }
-    expect(scrubber.shadowRoot.querySelector('.fill').style.inlineSize, 'the visual position follows every tick').to.not.equal(fill0);
+    expect(track.style.getPropertyValue('--p'), 'the visual position follows every tick').to.not.equal(fill0);
     expect(muts, 'no aria-* attribute written, not even unchanged ones').to.deep.equal([]);
     expect(track.getAttribute('aria-valuenow')).to.equal('30');
   });
@@ -713,13 +747,32 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
       expect(getComputedStyle(rail).backgroundColor).to.not.equal(getComputedStyle(fill).backgroundColor);
     });
 
-    it('the knob\'s halo takes the surface it sits on (or --x3-scrubber-halo), not the page background', async () => {
-      const {s, knob} = await mountScrubber();
-      host.style.setProperty('--x3-surface', 'rgb(10, 20, 30)');
-      expect(getComputedStyle(knob).boxShadow).to.include('rgb(10, 20, 30)');
+    it('the knob\'s halo is a gap in the rails, so it follows whatever surface is behind it (--x3-scrubber-halo paints it instead)', async () => {
+      const {s, knob, rail, fill} = await mountScrubber();
+      host.style.background = 'rgb(10, 20, 30)';
+      for (const part of [rail, fill]) expect(getComputedStyle(part).maskImage, 'the rails are cut out around the knob').to.include('radial-gradient');
+      const cut = getComputedStyle(rail).maskImage;
+      expect(getComputedStyle(knob).boxShadow, 'no painted ring by default').to.match(/rgba\(0, 0, 0, 0\)|transparent/);
       s.style.setProperty('--x3-scrubber-halo', 'rgb(1, 2, 3)');
       expect(getComputedStyle(knob).boxShadow).to.include('rgb(1, 2, 3)');
     });
+
+    const rgb = c => { const x = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    const lum = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const contrast = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    for (const scheme of ['light', 'dark']) {
+      it(`the unplayed rail has 3:1 against the page in ${scheme}, and the fill is still a different, thicker line`, async () => {
+        const {rail, fill} = await mountScrubber();
+        document.documentElement.style.colorScheme = scheme;
+        try {
+          await sleep(30);
+          const bg = getComputedStyle(document.documentElement).backgroundColor;
+          expect(contrast(getComputedStyle(rail).backgroundColor, bg), `${scheme} rail vs ${bg}`).to.be.at.least(3);
+          expect(getComputedStyle(fill).backgroundColor).to.not.equal(getComputedStyle(rail).backgroundColor);
+          expect(fill.getBoundingClientRect().height).to.be.above(rail.getBoundingClientRect().height);
+        } finally { document.documentElement.style.colorScheme = ''; }
+      });
+    }
   });
 
   it('RTL: the demo\'s transport keeps left-to-right order and its icons are not mirrored; the layout around it mirrors', async () => {
@@ -746,5 +799,54 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
       const speed = container.querySelector('#rates');
       expect(speed.getBoundingClientRect().right - speed.firstElementChild.getBoundingClientRect().right, 'the speed row beside it does mirror (starts at the right)').to.be.below(4);
     } finally { ac.abort(); wrap.remove(); }
+  });
+});
+
+describe('the media demo: focus, RTL readout, checked speed', () => {
+  let wrap, ac;
+  const mountDemo = async dir => {
+    const panels = [];
+    mediaDemo({property: () => ({subscribe: fn => { fn(false); return {unsubscribe() {}}; }}), panel: (n, f) => panels.push(f)});
+    ac = new AbortController();
+    wrap = document.createElement('div');
+    wrap.dir = dir;
+    wrap.style.cssText = 'position:absolute;top:0;left:0;width:420px;background:Canvas;color:CanvasText';
+    document.body.append(wrap);
+    const container = document.createElement('div');
+    wrap.append(container);
+    panels[0](container, ac.signal);
+    await sleep(250);
+    return container;
+  };
+  afterEach(() => { ac?.abort(); wrap?.remove(); });
+
+  it('clicking the player\'s own text puts focus in it, so Space and the arrows act on the player', async () => {
+    const c = await mountDemo('ltr');
+    const title = c.querySelector('.now b'), toggle = c.querySelector('[data-command="player.toggle"]');
+    const r = title.getBoundingClientRect();
+    await mouse('click', r.left + r.width / 2, r.top + r.height / 2);
+    expect(c.querySelector('.pl').contains(document.activeElement), 'focus is inside the player').to.equal(true);
+    expect(document.activeElement.matches('body'), 'not dropped on the body').to.equal(false);
+    const before = toggle.getAttribute('aria-label') ?? toggle.textContent;
+    await sendKeys({press: 'Space'});
+    expect(await until(() => (toggle.getAttribute('aria-label') ?? toggle.textContent) !== before), 'Space toggled playback').to.equal(true);
+    await sendKeys({press: 'Space'});
+  });
+
+  it('in RTL the readout still reads elapsed / total from left to right', async () => {
+    const c = await mountDemo('rtl');
+    const time = c.querySelector('#time'), node = time.firstChild;
+    expect(node.textContent).to.match(/^0:00 \/ 1:30$/);
+    expect(getComputedStyle(time).direction).to.equal('ltr');
+    const at = i => { const g = document.createRange(); g.setStart(node, i); g.setEnd(node, i + 1); return g.getBoundingClientRect().left; };
+    expect(at(0), 'elapsed is on the left').to.be.below(at(node.textContent.length - 1));
+  });
+
+  it('the checked speed has a cue besides text colour: a fill and an underline bar', async () => {
+    const c = await mountDemo('ltr');
+    const on = c.querySelector('#rates [aria-checked=true]'), off = c.querySelector('#rates [aria-checked=false]');
+    expect(getComputedStyle(on).backgroundColor).to.not.equal(getComputedStyle(off).backgroundColor);
+    expect(getComputedStyle(on).boxShadow).to.not.equal('none');
+    expect(getComputedStyle(off).boxShadow).to.equal('none');
   });
 });

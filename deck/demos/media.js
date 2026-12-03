@@ -24,26 +24,29 @@ export default driver => {
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Press <b>Play</b>. The time, the scrubber and your system\'s media controls (lock screen, headset, media keys) all follow.',
-      'Press <kbd>K</kbd> to pause, <kbd>J</kbd> and <kbd>L</kbd> to skip 10 seconds (<kbd>Shift</kbd> for 30): the same commands as the buttons. <kbd>Space</kbd> and the arrow keys work while focus is in the player.',
-      'Hover the scrubber to see the time under the pointer. Drag it: the time follows your thumb, <kbd>Esc</kbd> cancels, and it seeks once, when you let go.',
+      'With a keyboard, press <kbd>K</kbd> to pause, <kbd>J</kbd> and <kbd>L</kbd> to skip 10 seconds (<kbd>Shift</kbd> for 30): the same commands as the buttons. <kbd>Space</kbd> and the arrow keys work while focus is in the player: click anywhere on it, even the title.',
+      'Drag the scrubber with a finger or the mouse: the time bubble follows (above your finger), <kbd>Esc</kbd> cancels, and it seeks once, when you let go. With a mouse, hover the scrubber to see the time under the pointer.',
+      'Long-press a button with a finger, or hover it with a mouse, to see its name; on a phone the name stays for a moment after you lift.',
       'Pause from your system\'s media controls: the page follows them too.'));
     const app = document.createElement('div');
     app.innerHTML = `
       <style>
+        .pl:focus{outline:none}
         .pl{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);max-inline-size:30rem;padding:var(--x3-space-3);border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);font-size:var(--x3-text-sm)}
         .pl .row{display:flex;gap:var(--x3-space-1);align-items:center;flex-wrap:wrap}
         .pl .transport{flex-wrap:nowrap;gap:0;justify-content:center;direction:ltr}
         .pl .transport button{flex:0 1 auto;min-inline-size:2.75rem;padding-inline:0}
         .pl #rates{flex-wrap:nowrap;gap:0}
         .pl #rates button{flex:1 1 0;min-inline-size:0;padding-inline:.25rem}
+        .pl #rates [aria-checked=true]{background-color:var(--x3-surface-2);box-shadow:inset 0 -.15rem 0 currentColor}
         .pl .now{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--x3-space-2);font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)} .pl .now b{color:var(--x3-fg)}
       </style>
-      <div class="pl">
-        <div class="now"><span><b>Three Tones</b> · <span id="chapter"></span></span><span id="time" style="white-space:nowrap"></span></div>
+      <div class="pl" tabindex="-1">
+        <div class="now"><span><b>Three Tones</b> · <span id="chapter"></span></span><span id="time" style="white-space:nowrap;direction:ltr;unicode-bidi:isolate"></span></div>
         <x3ui-media-scrubber></x3ui-media-scrubber>
-        <div class="row transport"><button class="x3-quiet" data-tip-placement="bottom" data-command="player.prev"></button><button class="x3-quiet" data-tip-placement="bottom" data-command="player.back"></button>
-          <button class="x3-primary" data-tip-placement="bottom" data-command="player.toggle"></button>
-          <button class="x3-quiet" data-tip-placement="bottom" data-command="player.forward"></button><button class="x3-quiet" data-tip-placement="bottom" data-command="player.next"></button></div>
+        <div class="row transport"><button class="x3-quiet" data-command="player.prev"></button><button class="x3-quiet" data-command="player.back"></button>
+          <button class="x3-primary" data-command="player.toggle"></button>
+          <button class="x3-quiet" data-command="player.forward"></button><button class="x3-quiet" data-command="player.next"></button></div>
         <div class="row" id="rates"></div>
       </div>`;
     container.append(app);

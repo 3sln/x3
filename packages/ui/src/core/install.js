@@ -56,8 +56,7 @@ function build(doc, options) {
     /** The app id saved state is keyed by (`x3ui:v1:app:<app>:…`): nook preferences, keymap remaps, pick recents. */
     app: String(options.app ?? 'app'),
     /** Tagged template (or plain string): a sheet built in THIS document's realm. Raw text, so CSS escapes survive. */
-    sheet: (strings, ...values) => make(typeof strings === 'string' ? strings
-      : strings.raw.reduce((text, part, i) => text + part + (i < values.length ? values[i] : ''), '')),
+    sheet: (strings, ...values) => make(typeof strings === 'string' ? strings : String.raw(strings, ...values)),
     breakpoints: BREAKPOINTS,
     env: () => {
       const mq = q => !!win.matchMedia?.(q).matches;

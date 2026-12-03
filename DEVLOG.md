@@ -2930,6 +2930,42 @@ core patches.
     pre-fix build: tooltip placement (existing `data-tip-placement`) and the radio group (new).
   - Gates: see the reply.
 
+- [x] **P5.24 Media trial — round 2 fixes.** Quorum round 2 (`.claude/coord/trials/media/round-2/synthesis.md`, build
+  51eaf1a): the tooltip direction item and every single vote. Commit: see branch.
+  - **Decision (D-pending):** a tooltip never takes a press: `pointer-events:none`, and hoverability (WCAG 1.4.13) is a
+    pointer-in-box test in the `pointerover` handler (the box includes an 8 px margin on the bubble that bridges the gap to
+    the target); a press dismisses it and reaches the control underneath. **Why:** the hoverable overlay swallowed the first
+    click on whatever it covered (speed radios, 4/4). **Alternatives:** flip to the side with least overlap; a pass-through
+    re-dispatch; a demo-only gap.
+  - **Decision (D-pending):** the tooltip is `popover=manual` (was `hint`). **Why:** hint popovers light-dismiss on the
+    touch's pointerup, so a touch tooltip could not outlive the lift; the tooltip already owns its lifetime, and manual also
+    never closes an open menu. Also drops the engine probe (an unknown popover value reads as manual).
+  - **Decision (D-pending):** touch tooltips ignore `data-tip-placement` (above the target, flipping only without room), stay
+    1.5 s after the lift, and focusin no longer dismisses a touch tooltip (the lift focuses the button). The demo drops
+    `data-tip-placement` (default top): with click-through, covering the rail briefly costs less than covering the speed row's
+    labels, and the card no longer needs the advice.
+  - **Decision (D-pending):** the knob's halo is a gap cut out of the rail and fill (radial mask around `--p`) instead of a
+    painted ring, so it follows any surface with no token; `--x3-scrubber-halo` still paints the gap. Unplayed rail is
+    `--x3-line-strong` (3:1). Bubble `aria-hidden`; the slider's value follows the preview during a drag, Escape restores it;
+    bubble placed with `flip:false` (above, or pinned to the top edge, never below).
+  - **Core bytes:** core 26.59 -> 26.58 KB (26,580 B of 26,600; budget unchanged). The tooltip change cost ~+30 B; found in
+    core: `ui.sheet` tag uses `String.raw` instead of a hand-rolled reduce, the popover-hint probe is gone, `showAria` reads the
+    env once, the `:host::before` bridge and `path.includes(tip)` branch are gone. Media budget 5.9 -> 6.0 KB (5.90).
+  - **Demo/card:** player root `tabindex="-1"` (a click on its text focuses it, so the scoped keys work), readout isolated
+    LTR, checked speed gets a fill and underline bar, Try-this steps cover touch, the first example sets up flags, keys,
+    commands; tooltip.md describes click-through and touch behaviour.
+  - Tests (Chromium + Firefox unless noted): overlays.test.js: press on an open tooltip reaches the control, moving onto it
+    keeps it open, touch tooltip above the finger and ~1.5 s after the lift (Chromium), touch flip below with no room
+    (Chromium); media.test.js: aria-hidden bubble and value-follows-preview, never below the pointer, rail 3:1 light and dark,
+    halo gap, demo focus-into-player, RTL readout order, checked-speed cue. Checked to fail without the fixes (all three source
+    files reverted): every new test fails except "moving onto the tooltip keeps it open" and "touch flip below" (regression
+    guards that held before too). Per-fix isolation was not run.
+  - Harness (Chromium, 390x844 touch and 1280x800): speed click lands after hovering Play; long-press tooltip above the
+    thumb, open at 800 ms after the lift, closed by 2.3 s; scrubber drag with the row scrolled to the top: bubble pinned at
+    y 8-28 over a finger at y 32; screenshots checked for the knob gap and checked-speed bar.
+  - Learnt: outer `*{margin:0;padding:0}` beats `:host{padding}`, so an inner element's margin is the way to grow a host's
+    box; a press-hold pointerup light-dismisses hint popovers.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
