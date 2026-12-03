@@ -2,7 +2,8 @@
 // selection mode, actions that change state, focus into the detail and back, anchored zoom,
 // aggregation at low zoom and touch target sizes.
 import {expect} from 'chai';
-import {sendKeys} from '@web/test-runner-commands';
+import {sendKeys, setViewport} from '@web/test-runner-commands';
+import * as toastDrv from '../../src/compositions/toast/index.js';
 import {install} from '../../src/core/install.js';
 import complexViews from '../../../../deck/demos/complex-views.js';
 
@@ -51,13 +52,16 @@ describe('complex-views demo', () => {
     m = await mount();
     expect(m.grid.getAttribute('role')).to.equal('grid');
     expect(m.grid.getAttribute('aria-rowcount')).to.equal('4');
-    expect(+m.grid.getAttribute('aria-colcount')).to.be.greaterThan(5);
+    expect(m.grid.hasAttribute('aria-colcount'), 'tracks have different lengths: no shared columns').to.equal(false);
+    expect(m.grid.querySelector('[aria-colindex]')).to.equal(null);
+    expect(m.grid.hasAttribute('aria-multiselectable')).to.equal(true);
+    expect(m.grid.querySelector('[role=rowheader] button'), 'no controls inside a header cell').to.equal(null);
+    expect(m.grid.querySelector('.cv-tools').getAttribute('aria-hidden')).to.equal('true');
     expect(m.grid.querySelectorAll('[role=row]').length).to.equal(4);
     expect(m.grid.querySelectorAll('[role=rowheader]').length).to.equal(4);
     expect(m.grid.querySelectorAll('[tabindex="0"]').length, 'one tab stop').to.equal(1);
     expect(m.cell('c5').getAttribute('aria-label')).to.equal('Smoke, 0:50 to 0:59, error');
     expect(m.cell('h:t1').getAttribute('aria-label')).to.equal('Narration, error');
-    expect(m.cell('c2').getAttribute('aria-colindex')).to.equal('3');
     expect(errors).to.deep.equal([]);
   });
 
@@ -156,7 +160,8 @@ describe('complex-views demo', () => {
     expect(m.detail.open, 'the lift after a long-press does not open the detail').to.equal(false);
     const bar = m.$('#actions');
     expect(getComputedStyle(bar).display).to.not.equal('none');
-    expect(getComputedStyle(bar).position).to.equal('sticky');
+    expect(getComputedStyle(bar).position, 'docked below the timeline, not floating over it').to.equal('static');
+    expect(bar.getBoundingClientRect().top, 'below the lanes').to.be.at.least(m.scroll.getBoundingClientRect().bottom - 1);
     const tap = el => { ptr(el, 'pointerdown', 'touch'); ptr(el, 'pointerup', 'touch'); click(el); };
     tap(m.cell('c4'));
     expect(m.$('#sel').textContent).to.equal('2 selected');
@@ -260,9 +265,9 @@ describe('complex-views demo', () => {
     expect(px(m)).to.be.closeTo(p0, 0.01);
     const r = m.cell('c3').getBoundingClientRect(), x = r.left + r.width * 0.3;
     const t0 = timeAt(m, x);
-    m.scroll.dispatchEvent(new WheelEvent('wheel', {ctrlKey: true, deltaY: -240, clientX: x, clientY: r.top + 5, bubbles: true, cancelable: true}));
+    m.scroll.dispatchEvent(new WheelEvent('wheel', {ctrlKey: true, deltaY: -150, clientX: x, clientY: r.top + 5, bubbles: true, cancelable: true}));
     await frames(2);
-    expect(px(m), 'zoomed in').to.be.greaterThan(p0 * 1.5);
+    expect(px(m), 'zoomed in').to.be.greaterThan(p0 * 1.4);
     expect(Math.abs(timeAt(m, x) - t0), 'the moment under the pointer did not move').to.be.lessThan(0.3);
     await sendKeys({press: `${MOD}+-`});
     await frames(2);
@@ -273,17 +278,16 @@ describe('complex-views demo', () => {
     m = await mount();
     const agg = m.$('.cv-agg');
     expect(agg, 'at fit the Effects steps merge').to.be.ok;
-    expect(agg.dataset.ids.split(' ').length).to.equal(4);
-    expect(agg.getAttribute('aria-label')).to.contain('4 clips');
-    expect(agg.querySelector('.cv-n').textContent).to.equal('4');
+    const n = agg.dataset.ids.split(' ').length;
+    expect(n).to.be.greaterThan(1);
+    expect(agg.querySelector('.cv-n').textContent).to.equal(String(n));
     expect(agg.querySelector('x3ui-icon').getAttribute('key'), 'a warning icon, not only a tint').to.equal('warning');
     expect(agg.dataset.state).to.equal('warning');
-    expect(agg.getAttribute('data-tip'), 'it has a name on hover').to.contain('4 clips');
+    expect(agg.getAttribute('data-tip'), 'it has a name on hover').to.equal(agg.getAttribute('aria-label'));
     agg.focus();
     await sendKeys({press: 'Enter'});
     await frames(2);
-    expect(m.$('.cv-agg'), 'zoomed in: the group split apart').to.equal(null);
-    expect(m.cell('c11')).to.be.ok;
+    expect(m.cell('c10'), 'zoomed in: the group split apart').to.be.ok;
     expect(m.cell('c10').querySelector('x3ui-icon').getAttribute('key')).to.equal('warning');
     await zoomTo(m, 0);
     expect(m.$('.cv-agg')).to.be.ok;
@@ -327,5 +331,324 @@ describe('complex-views demo', () => {
     mute.click();
     expect(await until(() => m.cell('h:t1').getAttribute('aria-label').includes('muted'))).to.equal(true);
     expect(m.$('#body [data-act=mute]').getAttribute('aria-pressed'), 'the sheet shows the same state').to.equal('true');
+  });
+});
+
+// ---- round 2: hit geometry, the sheet, Delete and its Undo, Escape, drag, the bar, command keys, names ----
+const toaster = toastDrv.install(install(document));
+const tapOn = el => { ptr(el, 'pointerdown', 'touch'); ptr(el, 'pointerup', 'touch'); click(el); };
+const hold = async el => { ptr(el, 'pointerdown', 'touch', {clientX: 300, clientY: 300}); await sleep(560); ptr(el, 'pointerup', 'touch', {clientX: 300, clientY: 300}); click(el); };
+afterEach(async () => { toaster.clear(); await until(() => !toaster.region?.matches(':popover-open'), 1000); });
+const undoButton = () => toaster.region?.shadowRoot.querySelector('.t button');
+async function touchify(m, width) { // a coarse pointer: 44px hit areas; the layout reads the token on resize
+  m.cv.style.setProperty('--x3-hit', '44px');
+  m.host.style.inlineSize = `${width + 1}px`;
+  await frames(3);
+  m.host.style.inlineSize = `${width}px`;
+  await frames(4);
+}
+/** Every clip and mark is at least `hit` wide, hit areas of a track never overlap, and the topmost element at each pixel of a cell is that cell. */
+function hitProblems(m, hit = 44) {
+  const bad = [];
+  m.cv.scrollIntoView({block: 'start'}); // elementFromPoint only sees what is on screen
+  for (const row of m.grid.querySelectorAll('.cv-row')) {
+    const cells = [...row.querySelectorAll('[role=gridcell]')].map(c => [c, c.getBoundingClientRect()]).sort((a, b) => a[1].left - b[1].left);
+    cells.forEach(([c, r], i) => {
+      if (r.width < hit - 0.5 || r.height < hit - 0.5) bad.push(`${c.dataset.key} is ${Math.round(r.width)}x${Math.round(r.height)}`);
+      if (i && r.left < cells[i - 1][1].right - 0.5) bad.push(`${c.dataset.key} overlaps ${cells[i - 1][0].dataset.key}`);
+      const view = m.scroll.getBoundingClientRect(), head = m.$('.cv-row:not(.cv-ruler) .cv-head').getBoundingClientRect();
+      if (r.left < head.right || r.right > view.right) return; // scrolled out of sight: only the geometry above applies
+      let n = 0;
+      for (let x = Math.ceil(r.left) + 1; x < r.right - 1; x++) if (document.elementFromPoint(x, r.top + r.height / 2)?.closest('[role=gridcell]') === c) n++;
+      if (n < Math.min(hit, r.width) - 3) bad.push(`${c.dataset.key} has ${n}px of its own`);
+    });
+  }
+  return bad;
+}
+
+describe('complex-views demo, round 2', () => {
+  for (const width of [390, 320]) {
+    it(`never overlaps hit areas at ${width}px with 44px targets, and not after Split either`, async () => {
+      m = await mount({phone: true, width});
+      await touchify(m, width);
+      expect(hitProblems(m), 'at fit').to.deep.equal([]);
+      const head = m.$('.cv-row[data-track=t1] .cv-head').getBoundingClientRect();
+      expect(head.width, 'the collapsed header is a target too').to.be.at.least(43.5);
+      click(m.cell('c6'));
+      m.cell('c6').focus();
+      await sendKeys({press: 's'}); // the playhead (0:14) is inside Market crowd
+      await frames(3);
+      expect(m.$('.cv-clip[data-ids~="c6s14"]'), 'the pieces exist').to.be.ok;
+      expect(hitProblems(m), 'after Split').to.deep.equal([]);
+      await zoomTo(m, 1);
+      expect(hitProblems(m), 'zoomed in').to.deep.equal([]);
+      expect(m.cell('c6s14'), 'zoomed in the pieces stand apart').to.be.ok;
+    });
+  }
+
+  it('merges what cannot both get a target, with the worst state and its count in the name', async () => {
+    m = await mount({phone: true, width: 320});
+    await touchify(m, 320);
+    const agg = [...m.grid.querySelectorAll('.cv-agg')].find(a => a.dataset.ids.includes('c10'));
+    expect(agg, 'Effects merge at 320').to.be.ok;
+    expect(agg.getAttribute('aria-label')).to.match(/^\d clips, 0:\d\d to 0:\d\d, \d warnings?$/);
+    expect(agg.getAttribute('aria-label'), 'no instruction in the name').to.not.contain('Activate');
+    expect(agg.getAttribute('aria-description'), 'the hint is the description').to.equal('Activate to zoom in');
+    expect([...m.grid.querySelectorAll('.cv-agg')].every(a => !/other states/.test(a.getAttribute('aria-label')))).to.equal(true);
+  });
+
+  it('keeps the clip clear of the detail sheet, also when the timeline sits low in the page', async () => {
+    m = await mount({phone: true, width: 360});
+    m.host.style.top = `${innerHeight - 260}px`; // the timeline starts near the bottom of the viewport
+    await frames(3);
+    tapOn(m.cell('c5'));
+    expect(await until(() => m.detail.open)).to.equal(true);
+    const surface = () => m.detail.shadowRoot.querySelector('.surface');
+    expect(await until(() => { const r = m.cell('c5').getBoundingClientRect(); return r.bottom <= surface().getBoundingClientRect().top && r.top >= 0; }, 3000), 'the clip is visible above the sheet').to.equal(true);
+    expect(await until(() => m.detail.contains(m.active())), 'focus is on the first control, not the sheet').to.equal(true);
+    expect(m.active().textContent).to.equal('Retry');
+    expect(m.detail.getAttribute('aria-modal'), 'the sheet is modal to assistive tech').to.equal('true');
+    expect(m.scroll.hasAttribute('inert'), 'and the timeline behind it is inert').to.equal(true);
+    m.detail.hide();
+    expect(await until(() => !m.detail.open)).to.equal(true);
+    expect(m.scroll.hasAttribute('inert')).to.equal(false);
+    expect(m.detail.hasAttribute('aria-modal')).to.equal(false);
+  });
+
+  it('opens the anchored popover at 1024 wide with a fine pointer, and focuses its first control every time', async () => {
+    await setViewport({width: 1100, height: 800});
+    try {
+      m = await mount({width: 500});
+      expect(m.cv.hasAttribute('data-compact'), 'the timeline itself is compact').to.equal(true);
+      for (const key of ['c3', 'c5', 'c3', 'c5', 'c2']) {
+        m.cell(key).focus();
+        await sendKeys({press: 'Enter'});
+        expect(await until(() => m.detail.open)).to.equal(true);
+        expect(m.detail.presentation, 'a popover, not a sheet').to.equal('popover');
+        expect(await until(() => m.detail.contains(m.active()) && m.active().localName === 'button'), `focus on a control (${key})`).to.equal(true);
+        await sendKeys({press: 'Escape'});
+        expect(await until(() => !m.detail.open)).to.equal(true);
+        expect(await until(() => m.active() === m.cell(key))).to.equal(true);
+      }
+    } finally { await setViewport({width: 800, height: 600}); }
+  });
+
+  describe('after Delete, focus stays near and Undo is offered', () => {
+    const settled = async (m, key) => {
+      expect(await until(() => m.grid.contains(m.active()) && m.active().dataset.key === key), `focus on ${key}, was ${m.active()?.dataset?.key ?? m.active()?.localName}`).to.equal(true);
+      expect(await until(() => undoButton()?.textContent === 'Undo'), 'an Undo toast').to.equal(true);
+    };
+    afterEach(() => toaster.clear());
+
+    it('from the key: the next clip of the same track, the view does not jump, Mod+Z works', async () => {
+      m = await mount({width: 760});
+      await zoomTo(m, 0.3);
+      const r4 = m.cell('c4').getBoundingClientRect(), sr = m.scroll.getBoundingClientRect();
+      m.scroll.scrollLeft += r4.left - (sr.left + sr.width * 0.4); // The road east's neighbour well inside the view
+      click(m.cell('c3'));
+      m.cell('c3').focus();
+      await frames(3);
+      const x0 = m.scroll.scrollLeft;
+      expect(x0).to.be.greaterThan(50);
+      await sendKeys({press: 'Delete'});
+      await settled(m, 'c4');
+      expect(toaster.region.shadowRoot.querySelector('.t .msg').textContent, 'the toast names what went').to.equal('Deleted "The road east".');
+      expect(m.scroll.scrollLeft, 'the view stayed').to.be.closeTo(x0, 2);
+      await sendKeys({press: `${MOD}+z`});
+      expect(await until(() => m.cell('c3'))).to.be.ok;
+    });
+
+    it('the last clip of a track hands focus to the previous one, and an emptied track to its header', async () => {
+      m = await mount({width: 760});
+      click(m.cell('c5'));
+      m.cell('c5').focus();
+      await sendKeys({press: 'Delete'});
+      await settled(m, 'c4');
+      toaster.clear();
+      click(m.cell('c8'));
+      click(m.cell('c9'), {ctrlKey: true});
+      m.cell('c9').focus();
+      await sendKeys({press: 'Delete'});
+      await settled(m, 'h:t3');
+    });
+
+    it('from the toolbar button, then Mod+Z undoes', async () => {
+      m = await mount({width: 760});
+      click(m.cell('c2'));
+      await frames(2);
+      const del = m.$('.cv-actions [data-command="timeline.delete"]');
+      del.focus();
+      del.click();
+      await settled(m, 'c3');
+      await sendKeys({press: `${MOD}+z`});
+      expect(await until(() => m.cell('c2'))).to.be.ok;
+    });
+
+    it('from the context menu, then Mod+Z undoes', async () => {
+      m = await mount({width: 760});
+      m.cell('c3').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, composed: true, cancelable: true, clientX: 300, clientY: 200}));
+      expect(await until(() => document.querySelector('x3ui-menu:popover-open'))).to.be.ok;
+      await frames(3);
+      const del = [...document.querySelector('x3ui-menu:popover-open').querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Delete'));
+      del.click();
+      await settled(m, 'c4');
+      await sendKeys({press: `${MOD}+z`});
+      expect(await until(() => m.cell('c3'))).to.be.ok;
+    });
+
+    it('from the selection bar on a phone, and the Undo toast button restores it and refocuses the grid', async () => {
+      m = await mount({phone: true, width: 360});
+      await hold(m.cell('c2'));
+      await frames(4);
+      const tb = m.$('.cv-actions x3ui-toolbar'), del = m.$('.cv-actions [data-command="timeline.delete"]');
+      if (!del.hidden) del.click();
+      else {
+        tb.shadowRoot.querySelector('.more').click();
+        await frames(4);
+        [...tb.shadowRoot.querySelectorAll('x3ui-menu button')].find(b => b.textContent.includes('Delete')).click();
+      }
+      await settled(m, 'c3');
+      undoButton().click();
+      expect(await until(() => m.cell('c2'))).to.be.ok;
+      expect(await until(() => m.grid.contains(m.active()))).to.equal(true);
+    });
+  });
+
+  it('Escape clears the selection and is consumed; with nothing selected it is left to the page', async () => {
+    m = await mount();
+    let seen = 0;
+    const onKey = e => { if (e.key === 'Escape') seen++; };
+    addEventListener('keydown', onKey);
+    try {
+      click(m.cell('c2'));
+      m.cell('c2').focus();
+      await sendKeys({press: 'Escape'});
+      expect(m.grid.querySelectorAll('[aria-selected=true]').length).to.equal(0);
+      expect(seen, 'consumed: the page did not see it').to.equal(0);
+      await sendKeys({press: 'Escape'});
+      expect(seen, 'nothing to clear: the page sees it').to.equal(1);
+      click(m.cell('c2'));
+      await frames(2);
+      m.$('.cv-actions [data-command="timeline.mute"]').focus();
+      await sendKeys({press: 'Escape'});
+      expect(m.grid.querySelectorAll('[aria-selected=true]').length, 'also from the toolbar').to.equal(0);
+      expect(seen).to.equal(1);
+    } finally { removeEventListener('keydown', onKey); }
+  });
+
+  it('in selection mode a drag on a selected clip moves it (snapped, one undo step); elsewhere it does not', async () => {
+    m = await mount({phone: true, width: 360});
+    await hold(m.cell('c7'));
+    expect(m.cv.hasAttribute('data-mode')).to.equal(true);
+    expect(getComputedStyle(m.cell('c7')).touchAction, 'the selected clip does not pan').to.equal('none');
+    const c = m.cell('c7'), r = c.getBoundingClientRect(), y = r.top + 10, x0 = r.left + 10, p = px(m);
+    ptr(c, 'pointerdown', 'touch', {clientX: x0, clientY: y});
+    for (let i = 1; i <= 4; i++) ptr(c, 'pointermove', 'touch', {clientX: x0 + (p * 3 * i) / 4 + 0.4, clientY: y});
+    expect(c.style.translate, 'it follows the finger').to.not.equal('');
+    ptr(c, 'pointerup', 'touch', {clientX: x0 + p * 3 + 0.4, clientY: y});
+    click(c); // the click that follows a drag is ignored
+    await frames(3);
+    expect(+m.cell('c7').dataset.t, 'moved 3.4 s, snapped so its end meets the end of Theme reprise').to.equal(28);
+    expect(m.detail.open).to.equal(false);
+    expect(m.$('#sel').textContent, 'still selected, not toggled').to.equal('1 selected');
+    m.$('.cv-actions [data-command="timeline.undo"]').click();
+    await frames(2);
+    expect(+m.cell('c7').dataset.t, 'one undo puts it back').to.equal(24);
+    // a drag that starts elsewhere is the scroller's: no clip moves
+    const other = m.cell('c6'), ox = other.getBoundingClientRect().left + 10;
+    ptr(other, 'pointerdown', 'touch', {clientX: ox, clientY: y});
+    ptr(other, 'pointermove', 'touch', {clientX: ox + p * 4, clientY: y});
+    ptr(other, 'pointerup', 'touch');
+    expect(+m.cell('c6').dataset.t).to.equal(0);
+  });
+
+  it('the selection bar never covers a lane: it sits below the timeline at 390 and 320', async () => {
+    for (const width of [390, 320]) {
+      m = await mount({phone: true, width});
+      await touchify(m, width);
+      await hold(m.cell('c6'));
+      await frames(2);
+      const bar = m.$('#actions').getBoundingClientRect(), lanes = m.$('.cv-row[data-track=t4]').getBoundingClientRect();
+      expect(bar.top, `bar below Effects at ${width}`).to.be.at.least(lanes.bottom - 0.5);
+      expect(getComputedStyle(m.$('#actions')).position).to.not.equal('sticky');
+      const agg = m.$('.cv-agg'), ar = agg.getBoundingClientRect();
+      expect(document.elementFromPoint(ar.left + ar.width / 2, ar.top + ar.height / 2).closest('[role=gridcell]'), 'the Effects mark is tappable').to.equal(agg);
+      m.stop(); m = null;
+      await frames(2);
+    }
+  });
+
+  it('command keys work while focus is in the clip actions toolbar, not only in the grid', async () => {
+    m = await mount();
+    click(m.cell('c7'));
+    await frames(2);
+    const solo = m.$('.cv-actions [data-command="timeline.solo"]');
+    solo.click();
+    solo.focus();
+    await frames(2);
+    expect(m.cell('h:t2').getAttribute('aria-label')).to.contain('solo');
+    await sendKeys({press: `${MOD}+z`});
+    expect(await until(() => !m.cell('h:t2').getAttribute('aria-label').includes('solo')), 'Mod+Z from the toolbar').to.equal(true);
+    m.$('.cv-actions [data-command="timeline.solo"]').focus();
+    await sendKeys({press: 'm'});
+    expect(await until(() => m.cell('h:t2').getAttribute('aria-label').includes('muted')), 'M from the toolbar').to.equal(true);
+    m.$('.cv-actions [data-command="timeline.solo"]').focus();
+    await sendKeys({press: 'Delete'});
+    expect(await until(() => m.cell('c7') === null), 'Delete from the toolbar').to.equal(true);
+    toaster.clear();
+  });
+
+  it('the clip actions toolbar has a rendered tab stop although its Play item is hidden on wide layouts', async () => {
+    m = await mount({width: 900});
+    click(m.cell('c2'));
+    await frames(3);
+    const tb = m.$('.cv-actions x3ui-toolbar');
+    expect([...tb.children].filter(c => c.getAttribute('tabindex') === '0' && c.checkVisibility()).length, 'one rendered tab stop').to.equal(1);
+  });
+
+  it('Mod+wheel steps the zoom by the same amount on Ctrl and Meta', async () => {
+    m = await mount();
+    const at = init => { m.scroll.dispatchEvent(new WheelEvent('wheel', {deltaY: -100, clientX: 300, clientY: 200, bubbles: true, cancelable: true, ...init})); };
+    const p0 = px(m);
+    at({metaKey: true});
+    await frames(2);
+    const meta = px(m);
+    await zoomTo(m, 0);
+    at({ctrlKey: true});
+    await frames(2);
+    expect(px(m), 'one notch is one step either way').to.be.closeTo(meta, 0.01);
+    expect(meta / p0, 'about one zoom step, not half the range').to.be.within(1.3, 1.5);
+  });
+
+  it('the slider zooms around the middle of the view with nothing selected', async () => {
+    m = await mount();
+    await zoomTo(m, 0.3);
+    const mid = () => { const r = m.scroll.getBoundingClientRect(), head = m.$('.cv-row:not(.cv-ruler) .cv-head').getBoundingClientRect(); return timeAt(m, (head.right + r.right) / 2); };
+    const t0 = mid();
+    await zoomTo(m, 0.6);
+    expect(Math.abs(mid() - t0), 'the middle moment stayed').to.be.lessThan(1.5);
+  });
+
+  it('gives Mute and Solo in the header and truncated clips a name on hover; the Solo button is an icon, not an S', async () => {
+    m = await mount();
+    const tools = [...m.grid.querySelectorAll('.cv-tools button')];
+    expect(tools.map(b => b.textContent.trim()), 'icons, not letters that read like keys').to.deep.equal(tools.map(() => ''));
+    expect(tools[0].getAttribute('data-tip')).to.match(/^Mute Narration/);
+    expect(tools[1].getAttribute('data-tip')).to.match(/^Solo Narration/);
+    expect(m.cell('c2').getAttribute('data-tip')).to.equal('The ledger, 0:12 to 0:21, warning');
+  });
+
+  it('wraps the long issue rows of the track sheet inside it', async () => {
+    m = await mount({phone: true, width: 320});
+    m.cell('h:t1').focus();
+    await sendKeys({press: 'Enter'});
+    expect(await until(() => m.detail.open)).to.equal(true);
+    await frames(6);
+    const sheet = m.detail.shadowRoot.querySelector('.surface').getBoundingClientRect();
+    for (const b of m.$('#body').querySelectorAll('.cv-issue')) {
+      const r = b.getBoundingClientRect();
+      expect(r.right, b.textContent).to.be.at.most(sheet.right + 0.5);
+      expect(b.scrollWidth, 'no overflow inside the row').to.be.at.most(b.clientWidth + 1);
+    }
   });
 });

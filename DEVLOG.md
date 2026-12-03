@@ -2844,6 +2844,49 @@ core patches.
     now zooms in first and opens the detail with Enter.
   - Gates: see the reply.
 
+- [x] **P5.21 Complex views trial — round 2 fixes.** Quorum round 2 (`.claude/coord/trials/complex-views/round-2/synthesis.md`,
+  build 0157ec0): every Direction item and single vote. Commit: see branch.
+  - **Toolbar** (`@3sln/ui/toolbar`): the roving tab stop only ever sits on a rendered control (`#members()` skips children
+    hidden by CSS as well as `hidden`), so a hidden first item no longer makes the bar unreachable by Tab. Test: first item
+    `display:none`, Tab lands in the bar; moving which item is hidden and `refresh()` hands the stop on. 4.93 / 5 KB; core untouched.
+  - **Hit geometry** (`data.js` `itemsOf`, `view.js`): cells are laid out in px (`inset-inline-start`, `inline-size`, the bar
+    at `--vm`/`--vw`). Each cell is at least `--x3-hit`, grows only into free space and never overlaps a neighbour; clips
+    (not only tiny ones) that cannot both get a target, or whose bars would touch, merge into one counted mark, split pieces
+    included. The lane has a `--tail` of half a hit so the last cell fits, and fit zoom accounts for it. Names:
+    "3 clips, 0:09 to 0:18, 1 warning" (worst state and its count), "Activate to zoom in" is `aria-description`. Every clip
+    has a `data-tip` (its full name); Mute/Solo are icons (a letter S read like the Split key) with tooltips naming track and key.
+  - **Detail:** `presentation` is `sheet` for phone, touch or a narrow window, and `popover` with a fine pointer at 1024+
+    even when the timeline itself is compact. Focus moves on `x3ui-open` (a microtask, after the popover's own `opened()`),
+    so it lands on the first control every time. A sheet is `aria-modal` with the rest of the view `inert`; the clip is
+    scrolled above the sheet's final top (measured from the surface height, not the mid-transition rect), adding a spacer
+    below the view when the page cannot scroll that far, and restored on close.
+  - **Delete / Undo:** focus goes to the next clip of the same track (else the previous, else the header), the scroll offset is
+    kept, and an Undo toast (`@3sln/ui/toast`, installed on the demo's `ui`) is shown after Delete and Split; its button refocuses the
+    grid. Works from the key, toolbar, context menu and the phone bar.
+  - **Keys:** `timeline.focused` now tracks the whole view (grid and toolbars), `timeline-grid.focused` the grid for Space only (on
+    a toolbar button Space presses it). Escape clears the selection from anywhere in the view and stops propagation; with
+    nothing selected or open it is not consumed. Mod+wheel: one notch (100 px, 3 lines) is one 1.4x step on Ctrl and Meta,
+    small pinch deltas scale down. The slider zooms about the selection, else the middle of the view.
+  - **Selection mode:** the bar is in flow below the lanes (no sticky overlay) and is scrolled into view when it appears; a
+    drag on a selected clip moves the selection (`touch-action:none` on selected clips, snap to seconds, playhead and
+    neighbouring edges within 6 px, translate preview, one `nudge` = one undo step, the following click ignored).
+  - **Semantics:** no `aria-colcount`/`aria-colindex`; `aria-multiselectable`; Mute/Solo moved out of the focusable rowheader
+    into an `aria-hidden` sibling; track-sheet issue rows wrap; muted clips keep a dashed border and hatch in forced colours.
+  - **Card** (`deck/complex-views.md`): tiny-clip CSS keeps the state icon, Semantics is its own section (multiselectable, no
+    column attributes, selection announcement, merged-mark names), Up/Down row, Long content wording, hit-area rule, bar
+    placement, sheet modality, Undo toast and focus after Delete, wheel and slider anchors.
+  - **Decision (D196):**  merge on "cannot both get a target" instead of "tiny". **Why:** it is the only rule under which
+    hit areas cannot overlap at any zoom or width (the round-2 finding); at 320 px Narration shows two merged marks. **Alternatives:**
+    clamp zoom-out on touch; shrink targets.
+  - **Found upstream:** the deck goes Back on an Escape that nothing consumed (a window keydown listener), also from inside a
+    `<deck-demo>`; it should ignore an Escape whose path passes through a demo or that is `defaultPrevented`. The demo now consumes
+    Escape only when it clears a selection or closes its detail.
+  - Tests: `test/dom/complex-views.test.js` (32 tests, Chromium + Firefox): no overlapping hit areas at 390 and 320 incl. after
+    Split, merged names, sheet clear of its clip (timeline low in the page) and modal, popover at 1100 wide, focus and Undo after
+    Delete from key/toolbar/menu/bar, Escape, selection-mode drag, bar below lanes, command keys from the toolbar, wheel, slider,
+    tooltips, wrapped issue rows; `test/dom/toolbar.test.js` gains the hidden-first-item test.
+  - Gates: see the reply.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
@@ -3880,6 +3923,11 @@ page flow; accent overuse broke "one accent per screen".
 ### D195 — P5.20: the demo becomes a working slice of an audio timeline built from existing pieces, not a …
 **Decision**: the demo becomes a working slice of an audio timeline built from existing pieces, not a `@3sln/ui/timeline` composition. **Why:** the card guides app editors (plume's manuscript and audio timeline) whose data models differ; a library timeline is premature, and the slice proves the patterns are buildable from popover/sheet, menu, commands, keys, tooltip and toolbar. **Alternatives:** a timeline composition; revisit after the plume rebuild shows what is shared.
 (Recorded in the P5.20 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D196 — P5.21: merge on "cannot both get a target" instead of …
+**Decision**: merge on "cannot both get a target" instead of "tiny". **Why:** it is the only rule under which hit areas cannot overlap at any zoom or width (the round-2 finding); at 320 px Narration shows two merged marks. **Alternatives:** clamp zoom-out on touch; shrink targets.
+(Recorded in the P5.21 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---

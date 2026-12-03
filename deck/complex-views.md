@@ -90,8 +90,8 @@ The main view hints at state; the detail lives one tap or click away. Show what 
 - Every hinted state has an icon shape as well as a tint, and its words in the element's accessible name ("Smoke, 0:50 to 0:59, error"). Never colour alone ([Accessibility](./?c=%2Faccessibility.md)).
 - A container shows the worst state of what it holds: a track header, a collapsed paragraph group, a scene in the outline. The mark survives collapse (it moves to a corner of the initials).
 - More than one issue: a small count, hidden when the item is too narrow.
-- The hinted thing is a button. Activating it opens an [`<x3ui-popover>`](./?c=%2Fpopover.md) anchored to it: a popover on desktop, a sheet on phone. The detail says what is wrong in words and offers the fix as its primary action ("Retry", "Relink"), with "Show in timeline" or "Show in manuscript" as secondary.
-- Set `aria-expanded` on the opener while its detail is open, and mark the opener (accent outline) so the person can see which item the sheet is about. On a phone, scroll the opener above the sheet and add "Show in timeline" as a secondary action.
+- The hinted thing is a button. Activating it opens an [`<x3ui-popover>`](./?c=%2Fpopover.md) anchored to it: a popover with a fine pointer on a wide window (1024px and up, even when the view itself is laid out compactly), a sheet on phone. The detail says what is wrong in words and offers the fix as its primary action ("Retry", "Relink"), with "Show in timeline" or "Show in manuscript" as secondary.
+- Set `aria-expanded` on the opener while its detail is open, and mark the opener (accent outline) so the person can see which item the sheet is about. On a phone, scroll the opener above the sheet before it covers the screen (add room below the view when the page cannot scroll that far), make the sheet modal to assistive technology (`aria-modal`, the view behind it inert) and add "Show in timeline" as a secondary action.
 - Opening the detail moves focus into it (its primary action); Tab stays inside and Escape returns to the opener.
 - A container's detail lists what is wrong inside it, worst first; each row opens that item.
 - Controls hidden by collapse stay reachable in the header's detail and by key, and their state (muted, solo, the worst issue) stays visible as a mark next to the initials and in the header's accessible name.
@@ -106,20 +106,20 @@ When a timeline or canvas zooms, change what each item shows, not only its size.
 | Wide (7rem and up) | State icon, name, issue count | Clip name and track |
 | Medium (4 to 7rem) | State icon, truncated name | Bar with state icon |
 | Narrow (1.5 to 4rem) | State icon only, centred | Bar, tinted by state |
-| Tiny (under 1.5rem) | Small state icon on a bar; nearby tiny clips merge into one mark with a count and the worst state's icon | Dot with the state icon; nearby marks merge into a count |
+| Tiny (under 1.5rem) | Small state icon on a bar; neighbours with no room for a hit area each merge into one mark with a count and the worst state's icon | Dot with the state icon; nearby marks merge into a count |
 
 ```css
 .clip { container-type: inline-size; }
 @container (width < 7rem) { .clip-count { display: none; } }
 @container (width < 4rem) { .clip-name { display: none; } }
-@container (width < 1.5rem) { .clip-icon { display: none; } }
+@container (width < 1.5rem) { .clip-name { display: none; } .clip-icon { inline-size: 0.75rem; } }
 ```
 
 - At the farthest zoom out, show the whole piece in the viewport with only regions and state; at the closest, show waveforms, fade handles and exact times.
 - Where items crowd together, merge them into one mark with a count, the worst state's icon and a name ("4 clips, 0:09 to 0:18, warning"). Activating it zooms to the group (or lists it). The mark is a cell of the grid like any clip.
-- An item below `--x3-hit` keeps a hit area of at least `--x3-hit`: draw the clip small and make its cell wider, never leave a sub-44px target on touch. Tiny neighbours merge so hit areas do not overlap.
+- An item below `--x3-hit` keeps a hit area of at least `--x3-hit`: draw the clip small and make its cell wider, never leave a sub-44px target on touch. A cell grows only into free space and cells never overlap: where two neighbours cannot both get `--x3-hit` (or their bars would touch), merge them into one counted mark. The same rule applies to the pieces of a split. The collapsed header is a target of `--x3-hit` too.
 - Draw clip boundaries (a 1px `--x3-line-strong` border; `ButtonText` in forced colours) so every extent reaches 3:1 against the lane. Show an issue count as `-text` on the clip's own tint with a 1px `currentColor` ring.
-- Keep the zoom anchored: zoom around the pointer (Mod+wheel), the pinch centre, or the focused clip, else the playhead (keys and slider), never around the start. Keep the time under the anchor fixed by adjusting the scroll offset after the size changes.
+- Keep the zoom anchored: zoom around the pointer (Mod+wheel, one notch is one step), the pinch centre, or the focused clip, else the playhead (keys); the slider zooms around the selection, else the middle of the view, never around the start. Keep the time under the anchor fixed by adjusting the scroll offset after the size changes.
 - Offer a "fit" zoom that shows the whole piece, and Mod+= / Mod+- / Mod+0. Give the zoom control a `--x3-hit` target.
 
 ## Selection-driven actions
@@ -128,13 +128,13 @@ Selecting something reveals what can be done to it. Map each action to the [disc
 
 | Level | Phone | Desktop |
 |---|---|---|
-| L1, for the current selection | A selection bar of at most 3 actions plus More, docked at the bottom above `--x3-keyboard-inset`, shown while something is selected | Toolbar buttons that enable with the selection, with key hints |
+| L1, for the current selection | A selection bar of at most 3 actions plus More, docked below the lanes (never over them) and brought into view when it appears, shown while something is selected | Toolbar buttons that enable with the selection, with key hints |
 | L3, everything for that object | More in the selection bar; long-press on objects that are not text | Right-click, Shift+F10, and the hover button |
 | L4, properties | A sheet from the selection bar's Inspect | Docked inspector |
 
 - **Manuscript, phone:** long-press selects text with the system's handles; never take that gesture over. When a selection exists, show the selection bar: *Link to beat*, *Dialogue*, *Comment*, More. More lists the rest (draft a fact, change layer, add a cue).
 - **Manuscript, desktop:** the same actions in a [context menu](./?c=%2Fmenu.md) on right-click over the selection, in a small toolbar above the selection, and as commands with keys.
-- **Timeline, phone:** tap a clip to open its detail sheet. Long-press a clip to start selection mode: taps then add or remove clips, and the bar shows the count, *Play*, *Split at playhead*, *Inspect*, More and Done. Tapping empty lane or Done leaves the mode.
+- **Timeline, phone:** tap a clip to open its detail sheet. Long-press a clip to start selection mode: taps then add or remove clips, and the bar shows the count, *Play*, *Split at playhead*, *Inspect*, More and Done. Tapping empty lane or Done leaves the mode. A drag that starts on a selected clip moves the selection along time (snapping to seconds, the playhead and neighbouring edges, one undo step); a drag anywhere else pans.
 - **Timeline, desktop:** click selects (it does not open the detail), Shift extends a range, Mod toggles; Enter or double-click opens the detail; right-click or Shift+F10 opens the clip menu; the toolbar's clip actions enable with the selection.
 - Register each action once as a [command](./?c=%2Fcommands.md) with a `when` on the selection; the selection bar, context menu, toolbar and palette all read it.
 
@@ -156,7 +156,7 @@ A workbench has a list, a canvas and an inspector. Collapse it in that order of 
 
 - **Handles:** draw trim and fade handles small (4px bar), but give each a hit area of at least `--x3-hit`. Show handles only on the selected item, so they never overlap their neighbours' targets.
 - **Who owns the gesture:** a one-finger drag on empty canvas scrolls; on a selected item it moves it; on a handle it trims; two fingers pinch-zoom. Start item drags only after a selection or a long-press, and claim them with [`ui.gesture.drag`](./?c=%2Fgesture.md) so the page does not scroll mid-drag.
-- **Undo, not confirm:** apply edits at once and offer Undo in a [toast](./?c=%2Ftoast.md). One finished gesture is one undo step. Confirm only what Undo cannot bring back.
+- **Undo, not confirm:** apply edits at once and offer Undo in a [toast](./?c=%2Ftoast.md) (it stays at least 10 seconds, whatever is selected). After Delete, focus goes to the nearest remaining item of the same track (else its header) and the view does not move. One finished gesture is one undo step. Confirm only what Undo cannot bring back.
 - **Every drag has another way:** *Set start at playhead*, a nudge by keys or stepper buttons, and an exact value in the detail sheet.
 - **Snap visibly:** show the edge or marker it snapped to, and let the person turn snapping off for the next drag.
 
@@ -175,16 +175,20 @@ Make every frequent edit reachable without the pointer, through [commands](./?c=
 | S | Types "s" | Split at the playhead |
 
 - A timeline or table is one tab stop; arrows move within it (roving focus), Tab leaves it.
-- Home and End go to the first and last cell of a row, Mod+Home and Mod+End to the first and last cell; Page keys jump about a screen. The focused item scrolls clear of the sticky header. Shift+arrows extend the selection; X toggles the focused item; Escape clears the selection.
-
-### Semantics
-
-Use `role="grid"` for a table or timeline (`treegrid` for nested outlines): a `row` per track or table row, the header as `rowheader` and clips or cells as `gridcell`, with `aria-rowcount`, `aria-colcount`, `aria-colindex` and `aria-selected`. The accessible name of an item holds its position and state ("Smoke, 0:50 to 0:59, error, muted"), and header names stay in the tree when they collapse visually. Only the active cell has `tabindex="0"`; the rest are `-1`. A virtualised grid sets `aria-rowcount` on the grid and `aria-rowindex` on each rendered row, and Home, End and the Page keys render the target before focusing it.
+- Up and Down go to the clip on the next or previous track nearest in time.
+- Home and End go to the first and last cell of a row, Mod+Home and Mod+End to the first and last cell; Page keys jump about a screen. The focused item scrolls clear of the sticky header. Shift+arrows extend the selection; X toggles the focused item. Escape clears the selection and is consumed only then: with nothing selected or open it is left to the page.
 - Scope keys to the view that has focus, so Space and arrows act on the text inside the editor and on the clips inside the timeline.
 - Returning from a detail puts focus back on the item that opened it.
+- Command keys work wherever focus is in the view, its toolbars included, except Space, which on a toolbar button presses the button.
+
+## Semantics
+
+Use `role="grid"` for a table or timeline (`treegrid` for nested outlines): a `row` per track or table row, the header as `rowheader` and clips or cells as `gridcell`, with `aria-rowcount`, `aria-multiselectable` on the grid and `aria-selected` on the cells. The cells of a timeline track are its clips in time order, so they share no columns: leave out `aria-colcount` and `aria-colindex` (they belong to tables whose columns line up, with column headers). Put no buttons inside a header cell. Announce the selection count in a polite live region ("4 selected"). The accessible name of an item holds its position and state ("Smoke, 0:50 to 0:59, error, muted"), and header names stay in the tree when they collapse visually. Only the active cell has `tabindex="0"`; the rest are `-1`. A virtualised grid sets `aria-rowcount` on the grid and `aria-rowindex` on each rendered row, and Home, End and the Page keys render the target before focusing it.
+
+A merged mark's name gives its count, range and the worst state with its count ("3 clips, 0:09 to 0:18, 1 warning"); the hint to activate it is its description. The name of a truncated clip shows as a tooltip.
 
 ## Long content
 
-Render only what is near the viewport for long tables, chapters and timelines, with a margin above and below. Never remove the focused, selected or dragged item while it is off screen, and keep each item's accessible name so a screen reader can still reach it.
+Render only what is near the viewport for long tables, chapters and timelines, with a margin above and below. Never remove the focused, selected or dragged item while it is off screen, and keep the total and each rendered item's position (see Semantics) so a screen reader knows what is off screen; an item that is not rendered has no name to reach it by.
 
 See also: [Mobile vs desktop](./?c=%2Fmobile-desktop.md), [Visual design](./?c=%2Fvisual-design.md).

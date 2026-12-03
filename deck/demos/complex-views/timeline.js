@@ -1,23 +1,24 @@
 import {cell} from '@3sln/dodo/reactive';
 import {TOTAL, makeTracks, stateOf} from './data.js';
-import {laneHtml, headHtml, headLabel, rulerHtml, morph} from './view.js';
+import {laneHtml, headHtml, toolsHtml, headLabel, rulerHtml, morph} from './view.js';
 
 // The timeline's state and geometry: the model (tracks and clips, with undo), the selection, the
 // playhead, and zoom that stays anchored on a point. Other modules add the grid, detail and commands.
-export function createApp({ui, cmd, flags, say, cv, signal}) {
+export function createApp({ui, cmd, flags, say, cv, signal, toast, keyHints = {}}) {
   const $ = s => cv.querySelector(s);
   const scroll = $('#scroll'), grid = $('#grid'), ruler = $('#ruler'), clock = $('#clock');
   const probe = n => $(`#probe-${n}`);
   const app = {
-    ui, cmd, flags, say, cv, scroll, grid, signal,
+    ui, cmd, flags, say, cv, scroll, grid, signal, toast, keyHints,
     doc: cell(makeTracks()), sel: cell([]), history: cell([]), playing: cell(false), sec: cell(14), cursorTrack: cell('t1'), zoomRatio: cell(1),
     px: 8, fit: 8, max: 48, fitMode: true, active: null, anchor: null, ph: 14, mode: false, timers: new Set(), target: null,
   };
   const isRtl = () => getComputedStyle(scroll).direction === 'rtl';
   const dir = () => (isRtl() ? -1 : 1);
   const sl = () => Math.abs(scroll.scrollLeft);
+  const hitOf = () => parseFloat(getComputedStyle(cv).getPropertyValue('--x3-hit')) || 24;
   const metrics = () => ({full: probe('head').getBoundingClientRect().width, min: probe('min').getBoundingClientRect().width, cw: scroll.clientWidth});
-  Object.assign(app, {isRtl, dir, sl, metrics});
+  Object.assign(app, {isRtl, dir, sl, metrics, hitOf});
 
   app.tracks = () => app.doc.getValue();
   app.trackOf = id => app.tracks().find(t => t.clips.some(c => c.id === id));
@@ -33,26 +34,25 @@ export function createApp({ui, cmd, flags, say, cv, signal}) {
 
   // ---- rows (once) and layout (morphs the cells for the current zoom) ----
   grid.innerHTML = app.tracks().map((t, i) => `<div class="cv-row" role="row" aria-rowindex="${i + 1}" data-track="${t.id}"><div class="cv-head" role="presentation">
-    <div class="cv-rowhead" role="rowheader" tabindex="-1" data-key="h:${t.id}" aria-colindex="1" aria-haspopup="dialog" aria-expanded="false"></div></div><div class="cv-lane" role="presentation"></div></div>`).join('');
+    <div class="cv-rowhead" role="rowheader" tabindex="-1" data-key="h:${t.id}" aria-haspopup="dialog" aria-expanded="false"></div><span class="cv-tools" aria-hidden="true"></span></div><div class="cv-lane" role="presentation"></div></div>`).join('');
   grid.setAttribute('aria-rowcount', app.tracks().length);
 
   const deep = () => { let a = cv.getRootNode().activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
   app.layout = () => {
     const had = grid.contains(deep());
-    const tracks = app.tracks(), rem = parseFloat(getComputedStyle(cv).fontSize) || 16;
-    const hit = parseFloat(getComputedStyle(cv).getPropertyValue('--x3-hit')) || 24, tiny = 1.5 * rem;
+    const tracks = app.tracks();
+    const hit = hitOf(), tail = hit / 2;
     scroll.style.setProperty('--px', `${app.px}px`);
-    let cols = 1;
+    scroll.style.setProperty('--tail', `${tail}px`);
     for (const t of tracks) {
       const row = grid.querySelector(`.cv-row[data-track="${t.id}"]`), rh = row.querySelector('.cv-rowhead'), html = headHtml(t);
       row.toggleAttribute('data-muted', t.muted);
       rh.setAttribute('aria-label', headLabel(t));
       if (rh.dataset.sig !== html) { rh.dataset.sig = html; rh.innerHTML = html; }
-      const lane = row.querySelector('.cv-lane');
-      morph(lane, laneHtml(t, app.px, tiny, hit));
-      cols = Math.max(cols, lane.children.length + 1);
+      const tools = row.querySelector('.cv-tools'), th = toolsHtml(t, app.keyHints);
+      if (tools.dataset.sig !== th) { tools.dataset.sig = th; tools.innerHTML = th; }
+      morph(row.querySelector('.cv-lane'), laneHtml(t, app.px, hit, TOTAL * app.px + tail));
     }
-    grid.setAttribute('aria-colcount', cols);
     ruler.querySelector('.cv-lane').innerHTML = rulerHtml(app.px);
     app.paint();
     // the focused clip may have been deleted or merged away: keep focus in the grid, on its neighbour
@@ -74,7 +74,10 @@ export function createApp({ui, cmd, flags, say, cv, signal}) {
     }
     const n = sel.size;
     $('#sel').textContent = n ? `${n} selected` : 'Nothing selected';
+    const was = $('#actions').hasAttribute('data-on');
     $('#actions').toggleAttribute('data-on', n > 0);
+    // the bar docks below the lanes: when it first appears, bring it into view without moving the timeline more than needed
+    if (n > 0 && !was && cv.hasAttribute('data-compact')) requestAnimationFrame(() => $('#actions').scrollIntoView?.({block: 'nearest'}));
     cv.toggleAttribute('data-mode', app.mode);
   };
 
@@ -125,7 +128,30 @@ export function createApp({ui, cmd, flags, say, cv, signal}) {
     }, 1400);
     app.timers.add(t);
   };
-  app.remove = ids => app.commit(d => d.forEach(t => { t.clips = t.clips.filter(c => !ids.includes(c.id)); }), `Deleted ${names(ids)}. Undo brings ${ids.length > 1 ? 'them' : 'it'} back.`);
+  /** The cell focus goes to when `ids` leave: the next clip in the same track, else the previous one, else its header. */
+  const successor = ids => {
+    const t = app.trackOf(ids[0]), keep = t.clips.filter(c => !ids.includes(c.id)), at = t.clips.findIndex(c => ids.includes(c.id));
+    const next = t.clips.slice(at).find(c => !ids.includes(c.id)) ?? keep.at(-1);
+    return next ? next.id : `h:${t.id}`;
+  };
+  const toastUndo = message => toast?.show(message, {undo: () => { app.undo(); app.refocus(); }});
+  /** Put focus back on the active cell of the grid (after a command run from a menu, the toolbar or a button). */
+  app.refocus = () => {
+    const to = app.cellFor(app.active);
+    if (!to) return;
+    to.focus({preventScroll: true});
+    requestAnimationFrame(() => { if (!grid.contains(deep()) && to.isConnected && !document.querySelector(':popover-open')) to.focus({preventScroll: true}); });
+  };
+  app.remove = ids => {
+    const keepAt = scroll.scrollLeft, to = successor(ids), what = names(ids), was = app.cellFor(app.active)?.dataset.key;
+    app.active = to;
+    app.commit(d => d.forEach(t => { t.clips = t.clips.filter(c => !ids.includes(c.id)); }), `Deleted ${what}. Undo brings ${ids.length > 1 ? 'them' : 'it'} back.`);
+    app.active = app.cellFor(to) ? to : was;
+    app.paint();
+    scroll.scrollLeft = keepAt;
+    app.refocus();
+    toastUndo(`Deleted ${what}.`);
+  };
   app.splitTargets = (s = app.sel.getValue(), ph = app.ph, d = app.tracks()) => s.filter(i => { const c = d.flatMap(t => t.clips).find(x => x.id === i); return c && c.t < ph && ph < c.t + c.d; });
   app.split = () => {
     const ids = app.splitTargets(), at = Math.floor(app.ph);
@@ -134,11 +160,15 @@ export function createApp({ui, cmd, flags, say, cv, signal}) {
       t.clips = t.clips.flatMap(c => (ids.includes(c.id) && c.t < at && at < c.t + c.d
         ? [{...c, d: at - c.t}, {...c, id: `${c.id}s${at}`, t: at, d: c.t + c.d - at, label: `${c.label} (2)`, state: '', issues: []}] : [c]));
     }), `Split ${names(ids)} at ${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}.`);
+    toastUndo(`Split ${names(ids)}.`);
   };
+  /** Move the selected clips along time by `by` seconds (together, kept inside the piece); one undo step. */
   app.nudge = by => {
-    const ids = app.sel.getValue();
-    if (!ids.length) return;
-    app.commit(d => d.forEach(t => t.clips.forEach(c => { if (ids.includes(c.id)) c.t = Math.max(0, Math.min(TOTAL - c.d, c.t + by)); })), `Moved ${names(ids)} by ${by} s.`);
+    const ids = app.sel.getValue(), cs = ids.map(i => app.clip(i)).filter(Boolean);
+    if (!cs.length) return;
+    by = Math.max(-Math.min(...cs.map(c => c.t)), Math.min(TOTAL - Math.max(...cs.map(c => c.t + c.d)), by));
+    if (!by) return;
+    app.commit(d => d.forEach(t => t.clips.forEach(c => { if (ids.includes(c.id)) c.t += by; })), `Moved ${names(ids)} by ${by} s.`);
   };
 
   // ---- playhead and transport ----
@@ -177,8 +207,12 @@ export function createApp({ui, cmd, flags, say, cv, signal}) {
   app.xsOf = xsOf;
   app.timeAt = xs => (xs + sl() - metrics().full) / app.px;
   /** Where the zoom pivots by default: the focused clip, else the playhead, else the middle of what is visible. */
-  app.anchorXs = () => {
-    const {full, min, cw} = metrics(), c = app.cellFor(app.active);
+  app.anchorXs = (centre = false) => {
+    const {full, min, cw} = metrics(), c = centre ? null : app.cellFor(app.active);
+    if (centre) { // the slider: the selection if it is in view, else the middle of what is visible
+      const r = app.cellFor(app.sel.getValue()[0])?.getBoundingClientRect(), xs = r && xsOf(r.left + r.width / 2);
+      return xs > min && xs < cw ? xs : (cw + min) / 2;
+    }
     if (c?.dataset.t) {
       const r = c.getBoundingClientRect(), xs = xsOf(r.left + r.width / 2), from = xsOf(isRtl() ? r.right : r.left), to = xsOf(isRtl() ? r.left : r.right);
       if (to > min && from < cw) return Math.min(cw - 8, Math.max(min + 8, xs)); // a clip wider than the view pivots on its visible part
@@ -220,7 +254,7 @@ export function createApp({ui, cmd, flags, say, cv, signal}) {
     const rem = parseFloat(getComputedStyle(cv).fontSize) || 16;
     cv.toggleAttribute('data-compact', cv.hasAttribute('data-phone') || cv.getBoundingClientRect().width < 40 * rem);
     const {full, cw} = metrics();
-    app.fit = Math.max(1, (cw - full) / TOTAL);
+    app.fit = Math.max(1, (cw - full - hitOf() / 2) / TOTAL);
     app.max = Math.max(app.fit * 8, 48);
     app.px = app.fitMode ? app.fit : Math.min(app.max, Math.max(app.fit, app.px));
     app.layout();

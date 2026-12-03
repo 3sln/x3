@@ -1,10 +1,11 @@
+import {TOTAL} from './data.js';
 const CELL = '[role=gridcell],[role=rowheader]';
 
 // The timeline as one keyboard grid (one tab stop, roving focus), selection with Shift and Mod,
 // long-press selection mode on touch, the clip menu, and pinch / Mod+wheel zoom.
 export function installGrid(app) {
   const {grid, scroll, cv, say, signal, ui} = app, root = cv.getRootNode(), o = {signal};
-  let last = 'mouse', suppress = false, press = null, pinch = null;
+  let last = 'mouse', suppress = false, press = null, pinch = null, drag = null;
   const rowCells = el => [...el.closest('.cv-row').querySelectorAll(CELL)];
   const center = c => +c.dataset.t + +c.dataset.d / 2;
 
@@ -61,13 +62,19 @@ export function installGrid(app) {
       if (c.classList.contains('cv-agg')) return zoomGroup(c);
       if (c.matches('[role=gridcell]')) app.setSel(app.ids(c));
       return app.openDetail(c.matches('[role=gridcell]') ? {track: app.cellTrack(c), clip: c.dataset.key} : {track: app.cellTrack(c)});
-    } else if (e.key === 'Escape' && app.sel.getValue().length) {
-      e.preventDefault();
-      app.setSel([]);
-      return say('Selection cleared.');
     } else return;
     e.preventDefault();
     if (to) app.setActive(to, {extend: e.shiftKey});
+  }, o);
+
+  // Escape clears the selection, wherever focus is in the view (grid or toolbar). It is consumed only then:
+  // with nothing selected (and nothing open: an open detail takes its own Escape first) it is the page's.
+  cv.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !app.sel.getValue().length || e.target.closest?.('x3ui-popover,x3ui-menu')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    app.setSel([]);
+    say('Selection cleared.');
   }, o);
 
   grid.addEventListener('focusin', e => {
@@ -102,14 +109,51 @@ export function installGrid(app) {
       say('Selection mode: tap more clips to add or remove them. The bar below acts on all of them; Done leaves the mode.');
     }, 480)};
   };
+  // Selection mode: a drag that starts on a selected clip moves the selection along time (snapping to whole
+  // seconds, the playhead and neighbouring edges; one undo step). Anywhere else a drag pans.
+  const SNAP = 6;
+  const startDrag = e => {
+    const c = e.target.closest?.('[role=gridcell]');
+    if (!app.mode || e.pointerType === 'mouse' || !e.isPrimary || !c || c.getAttribute('aria-selected') !== 'true') return;
+    const cells = [...grid.querySelectorAll('[role=gridcell][aria-selected=true]')];
+    const own = new Set(cells.flatMap(app.ids));
+    const edges = [app.ph, ...app.flat().filter(i => !own.has(i)).flatMap(i => [app.clip(i).t, app.clip(i).t + app.clip(i).d])];
+    drag = {x: e.clientX, c, cells, edges, dt: 0, on: false};
+  };
+  const dragTo = e => {
+    const dx = (e.clientX - drag.x) * app.dir();
+    if (!drag.on && Math.abs(dx) < 8) return;
+    if (!drag.on) { drag.on = true; navigator.vibrate?.(4); }
+    const raw = dx / app.px, t0 = +drag.c.dataset.t, d0 = +drag.c.dataset.d;
+    let best = null;
+    for (const v of [t0, t0 + d0]) for (const g of drag.edges) { const off = g - (v + raw); if (Math.abs(off) * app.px <= SNAP && (best === null || Math.abs(off) < Math.abs(best))) best = off; }
+    const own = drag.cells.map(c => [+c.dataset.t, +c.dataset.d]);
+    drag.dt = Math.round(Math.max(-Math.min(...own.map(a => a[0])), Math.min(TOTAL - Math.max(...own.map(a => a[0] + a[1])), best === null ? Math.round(raw) : raw + best)));
+    drag.snapped = best !== null;
+    for (const c of drag.cells) c.style.translate = `${drag.dt * app.px * app.dir()}px 0`;
+  };
+  const endDrag = commit => {
+    if (!drag) return;
+    const {dt, on, cells, snapped} = drag;
+    drag = null;
+    for (const c of cells) c.style.translate = '';
+    if (!on) return;
+    suppress = true;
+    setTimeout(() => { suppress = false; }, 400);
+    if (commit && dt) { app.nudge(dt); say(`Moved by ${dt} s${snapped ? ', snapped to the playhead or a neighbouring edge' : ''}. Undo puts it back.`); }
+  };
   const endLong = () => { if (press) { clearTimeout(press.timer); press.c.classList.remove('x3-pressing'); press = null; } };
   grid.addEventListener('pointerdown', e => {
     last = e.pointerType;
     startLong(e);
+    startDrag(e);
   }, {...o, capture: true});
-  grid.addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) endLong(); }, o);
-  grid.addEventListener('pointerup', () => { if (press?.fired) setTimeout(() => { suppress = false; }, 400); endLong(); }, o);
-  grid.addEventListener('pointercancel', () => { endLong(); suppress = false; }, o);
+  grid.addEventListener('pointermove', e => {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) endLong();
+    if (drag) dragTo(e);
+  }, o);
+  grid.addEventListener('pointerup', () => { if (press?.fired) setTimeout(() => { suppress = false; }, 400); endLong(); endDrag(true); }, o);
+  grid.addEventListener('pointercancel', () => { endLong(); endDrag(false); suppress = false; }, o);
 
   grid.addEventListener('click', e => {
     const tool = e.target.closest('[data-tool]'), c = e.target.closest(CELL);
@@ -160,14 +204,16 @@ export function installGrid(app) {
   scroll.addEventListener('wheel', e => {
     if (!(e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
-    const k = e.ctrlKey ? 0.01 : 0.0025;
-    app.zoomBy(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 20 : 1) * k), app.xsOf(e.clientX));
+    // one wheel notch (100 px, or 3 lines) is one zoom step, on Ctrl and Meta alike; a pinch's small deltas scale down from it
+    const notch = Math.max(-1.5, Math.min(1.5, (e.deltaY * (e.deltaMode === 0 ? 1 : 33)) / 100));
+    app.zoomBy(1.4 ** -notch, app.xsOf(e.clientX));
     say('Zoomed around the pointer: the moment under it stays put, so you do not lose your place.');
   }, {...o, passive: false});
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
   scroll.addEventListener('touchstart', e => {
     if (e.touches.length !== 2) return;
     endLong();
+    endDrag(false);
     pinch = {d: dist(e.touches), px: app.px};
   }, {...o, passive: true});
   scroll.addEventListener('touchmove', e => {
