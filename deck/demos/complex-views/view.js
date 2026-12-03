@@ -1,0 +1,81 @@
+import {TOTAL, glyph, stateOf, worst, time, clipName, trackName, itemsOf, WORDS} from './data.js';
+
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[ch]);
+
+/** The cells of a track's lane at the current zoom: one gridcell per clip or merged group. */
+export function laneHtml(track, px, tiny, hit) {
+  return itemsOf(track, px, tiny, hit).map((it, i) => {
+    if (it.agg) {
+      const g = it.agg, st = worst(g.map(stateOf)), t = g[0].t, d = g.at(-1).t + g.at(-1).d - t;
+      const issues = g.filter(c => stateOf(c)).length;
+      const name = `${g.length} clips, ${time(t)} to ${time(t + d)}${issues ? `, ${issues} with ${WORDS[st]} or other states` : ''}. Activate to zoom in`;
+      return `<div class="cv-clip cv-agg" role="gridcell" tabindex="-1" data-key="a:${g[0].id}" data-ids="${g.map(c => c.id).join(' ')}" data-t="${t}" data-d="${d}" data-state="${st}"
+        aria-colindex="${i + 2}" aria-selected="false" aria-label="${esc(name)}" data-tip="${esc(name)}" style="--t:${t};--d:${d}">
+        <span class="cv-vis"><span class="cv-in">${glyph(st) || '<x3ui-icon class="cv-glyph" key="layers"></x3ui-icon>'}<span class="cv-n">${g.length}</span></span></span></div>`;
+    }
+    const c = it.clip, st = stateOf(c);
+    return `<div class="cv-clip" role="gridcell" tabindex="-1" data-key="${c.id}" data-ids="${c.id}" data-t="${c.t}" data-d="${c.d}" data-state="${st}"
+      aria-colindex="${i + 2}" aria-selected="false" aria-haspopup="dialog" aria-expanded="false"${c.working ? ' aria-busy="true"' : ''}
+      aria-label="${esc(clipName(c, track))}" style="--t:${c.t};--d:${c.d}"><span class="cv-vis"><span class="cv-in">${glyph(st)}<span class="cv-label">${esc(c.label)}</span>${
+      c.issues.length > 1 && !c.working ? `<span class="cv-count" aria-hidden="true">${c.issues.length}</span>` : ''}</span></span></div>`;
+  }).join('');
+}
+
+/** The header cell: name, initials, state marks that survive collapse, and the two toggles. */
+export function headHtml(track) {
+  const st = worst(track.clips.map(stateOf));
+  return `<span class="cv-name">${esc(track.name)}</span><span class="cv-ini" aria-hidden="true">${esc(track.name.slice(0, 2))}</span>
+    <span class="cv-marks" aria-hidden="true">${glyph(st, '')}${track.muted ? '<x3ui-icon key="mute"></x3ui-icon>' : ''}${track.solo ? '<x3ui-icon key="headphones"></x3ui-icon>' : ''}</span>
+    <span class="cv-tools"><button class="x3-quiet" tabindex="-1" data-tool="mute" aria-pressed="${track.muted}" aria-label="Mute ${esc(track.name)}">M</button><button class="x3-quiet" tabindex="-1" data-tool="solo" aria-pressed="${track.solo}" aria-label="Solo ${esc(track.name)}">S</button></span>`;
+}
+export const headLabel = trackName;
+
+export function rulerHtml(px) {
+  const step = [1, 2, 5, 10, 15, 30, 60].find(s => s * px >= 64) ?? 60;
+  let out = '';
+  for (let t = 0; t < TOTAL; t += step) out += `<span class="cv-tick" style="--t:${t}">${time(t)}</span>`;
+  return out;
+}
+
+/** The detail of a clip or track: what is wrong, in words, and the fix as the primary action. */
+export function detailHtml(model, target) {
+  const track = model.find(t => t.id === target.track), clip = target.clip && track?.clips.find(c => c.id === target.clip);
+  if (!track || (target.clip && !clip)) return '';
+  if (clip) {
+    const st = stateOf(clip);
+    return `<h4 tabindex="-1">${esc(clip.label)}</h4><span class="cv-meta">${esc(track.name)} · ${time(clip.t)} to ${time(clip.t + clip.d)}${st ? ` · ${WORDS[st]}` : ''}</span>${
+      clip.working ? '<span role="status">Narrating again…</span>' : clip.issues.length ? `<ul>${clip.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '<span>Ready</span>'}
+      <div class="cv-acts">${st === 'error' ? '<button class="x3-primary" data-act="retry" data-primary>Retry</button>' : ''}<button class="${st === 'error' ? 'x3-secondary' : 'x3-primary'}" data-act="play"${st === 'error' ? '' : ' data-primary'}>Play</button>
+      <button class="x3-secondary" data-act="show">Show in timeline</button></div>`;
+  }
+  const bad = track.clips.filter(c => stateOf(c) === 'error' || stateOf(c) === 'warning' || stateOf(c) === 'working')
+    .sort((a, b) => ['warning', 'working', 'error'].indexOf(stateOf(b)) - ['warning', 'working', 'error'].indexOf(stateOf(a)));
+  return `<h4 tabindex="-1">${esc(track.name)}</h4><span class="cv-meta">${track.clips.length} clips${track.muted ? ' · muted' : ''}${track.solo ? ' · solo' : ''}</span>${
+    bad.length ? `<div>${bad.map(c => `<button class="x3-quiet cv-issue" data-act="open" data-clip="${c.id}">${glyph(stateOf(c), '')}<span>${esc(c.label)} · ${time(c.t)} · ${esc(c.issues[0] ?? WORDS[stateOf(c)])}</span></button>`).join('')}</div>` : '<span>No problems</span>'}
+    <div class="cv-acts cv-sheet-tools"><button class="x3-secondary" data-act="mute" aria-pressed="${track.muted}">Mute</button><button class="x3-secondary" data-act="solo" aria-pressed="${track.solo}">Solo</button></div>`;
+}
+
+/** Update `el` to look like `next` while keeping the element (so focus and anchors survive). */
+export function syncEl(el, next) {
+  for (const a of [...el.attributes]) if (!next.hasAttribute(a.name) && a.name !== 'tabindex') el.removeAttribute(a.name);
+  for (const a of next.attributes) if (a.name !== 'tabindex' && el.getAttribute(a.name) !== a.value) el.setAttribute(a.name, a.value);
+  if (el.innerHTML !== next.innerHTML) el.innerHTML = next.innerHTML;
+}
+/** Make `parent`'s children match `html`, matching by data-key. */
+export function morph(parent, html) {
+  const tpl = parent.ownerDocument.createElement('template');
+  tpl.innerHTML = html;
+  const old = new Map([...parent.children].map(c => [c.dataset.key, c]));
+  const want = [...tpl.content.children].map(n => {
+    const o = old.get(n.dataset.key);
+    if (!o) return n;
+    old.delete(n.dataset.key);
+    // keep the roving state and the open mark, which the controller owns
+    const keep = ['aria-selected', 'aria-expanded'].map(a => [a, o.getAttribute(a)]);
+    syncEl(o, n);
+    for (const [a, v] of keep) if (v != null) o.setAttribute(a, v);
+    return o;
+  });
+  for (const o of old.values()) o.remove();
+  want.forEach((n, i) => { if (parent.children[i] !== n) parent.insertBefore(n, parent.children[i] ?? null); });
+}

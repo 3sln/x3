@@ -33,11 +33,11 @@ Never put a permanent "more" column on every row or paragraph. On desktop, revea
 
 ## Chrome that yields to content
 
-Headers, gutters and toolbars earn their space while the person is orienting. Once they start scrolling, the first part of the scroll shrinks that chrome; scrolling back to the start restores it, and hover or focus shows it in full for a moment.
+Headers, gutters and toolbars earn their space while the person is orienting. Once they start scrolling, the first part of the scroll shrinks that chrome; scrolling back to the start restores it, and hovering it (fine pointers) or moving keyboard focus into it shows it in full for a moment. Touch never expands it, so a closed sheet leaves the header narrow.
 
 | Chrome | Collapsed to | Brought back by |
 |---|---|---|
-| Track or row header column | Truncated name, then initials or an icon; the worst state mark stays | Scroll to the start; hover or focus the header |
+| Track or row header column | Truncated name, then initials or an icon; the worst state mark stays | Scroll to the start; hover, or focus by keyboard |
 | Column headers of a table | One line, smaller type, no sort or filter buttons | Scroll to the top; focus a header |
 | Editor toolbar | Hidden on phone; on desktop the lowest priorities fold first | Scroll to the top; selecting text shows the selection bar |
 | Line numbers, ruler labels | Every fifth label, or none | Scroll back |
@@ -62,7 +62,8 @@ Drive the collapse from the scroll position in CSS with a scroll-driven animatio
   }
 }
 @keyframes head-collapse { to { inline-size: var(--head-min); } }
-.row-head:is(:hover, :focus-within) { animation: none; box-shadow: var(--x3-elevation-float); }
+@media (hover: hover) { .row-head:hover { animation: none; box-shadow: var(--x3-elevation-float); } }
+.row-head:has(:focus-visible) { animation: none; box-shadow: var(--x3-elevation-float); }
 
 @container head (width < 8.5rem) { .row-tools { display: none; } }
 @container head (width < 4.5rem) { .row-name { display: none; } .row-initials { display: block; } }
@@ -90,7 +91,10 @@ The main view hints at state; the detail lives one tap or click away. Show what 
 - A container shows the worst state of what it holds: a track header, a collapsed paragraph group, a scene in the outline. The mark survives collapse (it moves to a corner of the initials).
 - More than one issue: a small count, hidden when the item is too narrow.
 - The hinted thing is a button. Activating it opens an [`<x3ui-popover>`](./?c=%2Fpopover.md) anchored to it: a popover on desktop, a sheet on phone. The detail says what is wrong in words and offers the fix as its primary action ("Retry", "Relink"), with "Show in timeline" or "Show in manuscript" as secondary.
-- Set `aria-expanded` on the opener while its detail is open, and mark the opener (accent outline) so the person can see which item the sheet is about.
+- Set `aria-expanded` on the opener while its detail is open, and mark the opener (accent outline) so the person can see which item the sheet is about. On a phone, scroll the opener above the sheet and add "Show in timeline" as a secondary action.
+- Opening the detail moves focus into it (its primary action); Tab stays inside and Escape returns to the opener.
+- A container's detail lists what is wrong inside it, worst first; each row opens that item.
+- Controls hidden by collapse stay reachable in the header's detail and by key, and their state (muted, solo, the worst issue) stays visible as a mark next to the initials and in the header's accessible name.
 - Offer one place that lists every open issue too (a nook item or a review view). It complements in-place hints; it does not replace them.
 
 ## Semantic zoom
@@ -102,7 +106,7 @@ When a timeline or canvas zooms, change what each item shows, not only its size.
 | Wide (7rem and up) | State icon, name, issue count | Clip name and track |
 | Medium (4 to 7rem) | State icon, truncated name | Bar with state icon |
 | Narrow (1.5 to 4rem) | State icon only, centred | Bar, tinted by state |
-| Tiny (under 1.5rem) | Tinted bar | Dot; nearby marks merge into a count |
+| Tiny (under 1.5rem) | Small state icon on a bar; nearby tiny clips merge into one mark with a count and the worst state's icon | Dot with the state icon; nearby marks merge into a count |
 
 ```css
 .clip { container-type: inline-size; }
@@ -112,8 +116,11 @@ When a timeline or canvas zooms, change what each item shows, not only its size.
 ```
 
 - At the farthest zoom out, show the whole piece in the viewport with only regions and state; at the closest, show waveforms, fade handles and exact times.
-- Where items crowd together, merge them into one mark with a count; activating it lists them.
-- Keep the zoom anchored: zoom around the pointer, the playhead or the selection, never around the start.
+- Where items crowd together, merge them into one mark with a count, the worst state's icon and a name ("4 clips, 0:09 to 0:18, warning"). Activating it zooms to the group (or lists it). The mark is a cell of the grid like any clip.
+- An item below `--x3-hit` keeps a hit area of at least `--x3-hit`: draw the clip small and make its cell wider, never leave a sub-44px target on touch. Tiny neighbours merge so hit areas do not overlap.
+- Draw clip boundaries (a 1px `--x3-line-strong` border; `ButtonText` in forced colours) so every extent reaches 3:1 against the lane. Show an issue count as `-text` on the clip's own tint with a 1px `currentColor` ring.
+- Keep the zoom anchored: zoom around the pointer (Mod+wheel), the pinch centre, or the focused clip, else the playhead (keys and slider), never around the start. Keep the time under the anchor fixed by adjusting the scroll offset after the size changes.
+- Offer a "fit" zoom that shows the whole piece, and Mod+= / Mod+- / Mod+0. Give the zoom control a `--x3-hit` target.
 
 ## Selection-driven actions
 
@@ -121,14 +128,14 @@ Selecting something reveals what can be done to it. Map each action to the [disc
 
 | Level | Phone | Desktop |
 |---|---|---|
-| L1, for the current selection | A selection bar of at most 3 actions plus More, docked at the bottom above `--x3-keyboard-inset` | Toolbar buttons that appear with the selection, with key hints |
+| L1, for the current selection | A selection bar of at most 3 actions plus More, docked at the bottom above `--x3-keyboard-inset`, shown while something is selected | Toolbar buttons that enable with the selection, with key hints |
 | L3, everything for that object | More in the selection bar; long-press on objects that are not text | Right-click, Shift+F10, and the hover button |
 | L4, properties | A sheet from the selection bar's Inspect | Docked inspector |
 
 - **Manuscript, phone:** long-press selects text with the system's handles; never take that gesture over. When a selection exists, show the selection bar: *Link to beat*, *Dialogue*, *Comment*, More. More lists the rest (draft a fact, change layer, add a cue).
 - **Manuscript, desktop:** the same actions in a [context menu](./?c=%2Fmenu.md) on right-click over the selection, in a small toolbar above the selection, and as commands with keys.
-- **Timeline, phone:** tap selects a clip and shows *Play*, *Split at playhead*, *Inspect*, More. Long-press a clip to add it to a multi-selection; the bar then shows the count and Done.
-- **Timeline, desktop:** click selects, Shift or Mod extends; right-click opens the clip menu; the toolbar's clip actions enable with the selection.
+- **Timeline, phone:** tap a clip to open its detail sheet. Long-press a clip to start selection mode: taps then add or remove clips, and the bar shows the count, *Play*, *Split at playhead*, *Inspect*, More and Done. Tapping empty lane or Done leaves the mode.
+- **Timeline, desktop:** click selects (it does not open the detail), Shift extends a range, Mod toggles; Enter or double-click opens the detail; right-click or Shift+F10 opens the clip menu; the toolbar's clip actions enable with the selection.
 - Register each action once as a [command](./?c=%2Fcommands.md) with a `when` on the selection; the selection bar, context menu, toolbar and palette all read it.
 
 ## Panes
@@ -168,6 +175,11 @@ Make every frequent edit reachable without the pointer, through [commands](./?c=
 | S | Types "s" | Split at the playhead |
 
 - A timeline or table is one tab stop; arrows move within it (roving focus), Tab leaves it.
+- Home and End go to the first and last cell of a row, Mod+Home and Mod+End to the first and last cell; Page keys jump about a screen. The focused item scrolls clear of the sticky header. Shift+arrows extend the selection; X toggles the focused item; Escape clears the selection.
+
+### Semantics
+
+Use `role="grid"` for a table or timeline (`treegrid` for nested outlines): a `row` per track or table row, the header as `rowheader` and clips or cells as `gridcell`, with `aria-rowcount`, `aria-colcount`, `aria-colindex` and `aria-selected`. The accessible name of an item holds its position and state ("Smoke, 0:50 to 0:59, error, muted"), and header names stay in the tree when they collapse visually. Only the active cell has `tabindex="0"`; the rest are `-1`. A virtualised grid sets `aria-rowcount` on the grid and `aria-rowindex` on each rendered row, and Home, End and the Page keys render the target before focusing it.
 - Scope keys to the view that has focus, so Space and arrows act on the text inside the editor and on the clips inside the timeline.
 - Returning from a detail puts focus back on the item that opened it.
 
