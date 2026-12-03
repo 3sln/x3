@@ -875,8 +875,10 @@ describe('the media demo: focus, RTL readout, checked speed', () => {
 
   it('in RTL the readout still reads elapsed / total from left to right', async () => {
     const c = await mountDemo('rtl');
-    const time = c.querySelector('#time'), node = time.firstChild;
-    expect(node.textContent).to.match(/^0:00 \/ 1:30$/);
+    const time = c.querySelector('#time');
+    // the duration arrives with the audio's metadata: wait for it rather than racing it under load
+    expect(await until(() => /^0:00 \/ 1:30$/.test(time.firstChild?.textContent ?? '')), 'the duration loaded').to.equal(true);
+    const node = time.firstChild;
     expect(getComputedStyle(time).direction).to.equal('ltr');
     const at = i => { const g = document.createRange(); g.setStart(node, i); g.setEnd(node, i + 1); return g.getBoundingClientRect().left; };
     expect(at(0), 'elapsed is on the left').to.be.below(at(node.textContent.length - 1));
