@@ -17,19 +17,24 @@ export default driver => {
     container.append(steps(
       'Change <b>Text size</b>: the page follows at once and the row says “Saving…” until the (pretend) server answers.',
       'Tick <b>Work offline</b> and change it again: the server refuses, the size goes back and the row says why.',
+      'Change any setting: its row gets a <b>Changed</b> mark and <b>Reset</b>. <b>Reset all</b> at the foot asks first, then offers <b>Undo</b>. Reload the page: <b>Text size</b> and <b>Justify text</b> (all your devices) keep their values.',
       'Click or tap the words <b>Justify text</b>, here or in the search: anywhere on the row flips it.',
       `Type <code>font</code> in the search: Enter changes Text size in the field; the arrow icon (or ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}+Enter, or → at the end of the text) opens it on the app’s own settings page. Page tint has no link, so no icon.`,
     ), page);
     const say = narrate(), doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
 
-    // The synced store: the Cell protocol over a pretend server (700 ms per write; refuses while offline).
-    const server = new Map(), cells = new Map(), offline = () => doc.querySelector('.off')?.checked;
+    // The synced store: the Cell protocol over a pretend server (700 ms per write; refuses while offline). The
+    // server's memory is localStorage under its own key, so a synced value survives a reload like a real one would.
+    const cells = new Map(), offline = () => doc.querySelector('.off')?.checked, KEY = 'x3ui-demo:pretend-server:';
+    const store = page.contentWindow.localStorage;
+    const kept = id => { try { const raw = store.getItem(KEY + id); return raw == null ? undefined : JSON.parse(raw); } catch { return undefined; } };
     const synced = {
-      cell: id => cells.get(id) ?? cells.set(id, cell(server.get(id))).get(id),
+      cell: id => cells.get(id) ?? cells.set(id, cell(kept(id))).get(id),
       set: (id, v) => new Promise((ok, no) => setTimeout(() => {
         if (offline()) return no(new Error('you are offline'));
-        server.set(id, v); synced.cell(id).setValue(v); ok();
+        try { v === undefined ? store.removeItem(KEY + id) : store.setItem(KEY + id, JSON.stringify(v)); } catch { /* blocked: this page only */ }
+        synced.cell(id).setValue(v); ok();
       }, 700)),
     };
     const ui = install(doc, {app: 'reader-demo'});
@@ -43,21 +48,25 @@ export default driver => {
       </style>
       <header><x3ui-search placeholder="Search settings"></x3ui-search><label><input type="checkbox" class="off"> Work offline</label></header>
       <x3ui-settings></x3ui-settings>
-      <article>It was the best of times, it was the worst of times…</article>`;
+      <article>It was the best of times, it was the worst of times… <small class="by"></small></article>`;
     const SIZES = [['s', 'Small', '.9rem'], ['m', 'Medium', '1rem'], ['l', 'Large', '1.25rem']];
     settings.define([
-      {id: 'size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', persist: 'synced', keywords: ['font'], options: SIZES.map(([value, label]) => ({value, label}))},
-      {id: 'justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false, persist: 'synced'},
-      {id: 'theme', label: 'Theme', group: 'Appearance', type: 'choice', default: 'system', options: [{value: 'system', label: 'Match the system'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]},
-      {id: 'tint', label: 'Page tint', group: 'Appearance', type: 'color', default: '#fffdf7', link: null},
+      {id: 'size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', persist: 'synced', keywords: ['font'], description: 'How large the text reads.', options: SIZES.map(([value, label]) => ({value, label}))},
+      {id: 'justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false, persist: 'synced', description: 'Align both edges of every paragraph.'},
+      {id: 'zoom', label: 'Line spacing', group: 'Reading', type: 'range', min: 1, max: 2, step: 0.1, default: 1.5, format: v => `${v}×`, description: 'Space between lines.'},
+      {id: 'name', label: 'Reader name', group: 'Appearance', type: 'text', default: 'Reader', maxLength: 20, description: 'Signs the sample page.'},
+      {id: 'margin', label: 'Page margin', group: 'Appearance', type: 'number', min: 0, max: 8, step: 1, default: 1, description: 'In rem.'},
+      {id: 'theme', label: 'Theme', group: 'Appearance', type: 'choice', default: 'system', description: 'Light, dark, or whatever the device uses.', options: [{value: 'system', label: 'Match the system'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]},
+      {id: 'tint', label: 'Page tint', group: 'Appearance', type: 'color', default: '#fffdf7', link: null, description: 'The page behind the text.'},
     ]);
     search.provide(settings.source());
 
     // The page follows the settings' cells: no repaint calls.
-    const article = doc.querySelector('article'), v = id => settings.cell(id).getValue();
-    const paint = () => Object.assign(article.style, {fontSize: SIZES.find(s => s[0] === v('size'))[2], textAlign: v('justify') ? 'justify' : 'start', background: v('tint')});
+    const article = doc.querySelector('article'), by = doc.querySelector('.by'), v = id => settings.cell(id).getValue();
+    const paint = () => by.textContent = `— ${v('name')}`;
+    Object.assign(article.style, {lineHeight: v('zoom'), padding: `${v('margin')}rem`, fontSize: SIZES.find(s => s[0] === v('size'))[2], textAlign: v('justify') ? 'justify' : 'start', background: v('tint')});
     const scheme = () => { doc.documentElement.style.colorScheme = v('theme') === 'system' ? 'light dark' : v('theme'); };
-    for (const id of ['size', 'justify', 'tint']) settings.cell(id).onDirty(paint);
+    for (const id of ['size', 'justify', 'tint', 'zoom', 'margin', 'name']) settings.cell(id).onDirty(paint);
     settings.cell('theme').onDirty(scheme);
     settings.cell('justify').onDirty(() => say(`Justify text is ${v('justify') ? 'on' : 'off'}: the whole row operates the setting; only its arrow icon leaves for the settings page.`));
     paint(); scheme();
@@ -84,7 +93,7 @@ export default driver => {
       page.style.cssText += ';position:fixed;inset:0 auto auto 0;inline-size:100vw;border-radius:0;z-index:10';
       fill();
       win.visualViewport.addEventListener('resize', fill);
-      escaped = () => { win.visualViewport.removeEventListener('resize', fill); spacer.remove(); page.style.cssText = saved; escaped = null; fit.takeRecords(); page.style.blockSize = `${doc.documentElement.scrollHeight}px`; };
+      escaped = () => { win.visualViewport.removeEventListener('resize', fill); spacer.remove(); page.style.cssText = saved; escaped = null; page.style.blockSize = `${doc.documentElement.scrollHeight}px`; };
       dlg.addEventListener('close', () => escaped?.(), {once: true});
     }, 0);
     // as tall as its content

@@ -23,8 +23,9 @@ export const FIELDS_CSS = `
 .x3f-switch[aria-checked=true]::after{inset-inline-start:calc(100% - 1.45rem);background:var(--x3-accent-ink)}
 .x3f-range{display:inline-flex;align-items:center;gap:var(--x3-space-2)}
 .x3f-range output{min-inline-size:3ch;font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
-.x3f-color{inline-size:3rem;block-size:2rem;padding:0;border:1px solid var(--x3-line-strong);border-radius:var(--x3-radius-2);background:none}
+.x3f-color{inline-size:3rem;block-size:2rem;padding:0;border:1px solid var(--x3-fg-muted);border-radius:var(--x3-radius-2);background:none}
 [aria-invalid=true]{border-color:var(--x3-danger)}
+.x3f-reason{display:block;color:var(--x3-danger-text);font-size:var(--x3-text-sm)}
 @media (forced-colors:active){.x3f-switch{border-color:ButtonText}.x3f-switch[aria-checked=true]{background:Highlight}.x3f-switch::after{background:ButtonText}}
 `;
 
@@ -57,15 +58,31 @@ function createFields(ui) {
   });
   const fmt = (f, v) => format(types.get(f.type), f, v);
 
-  // A text-ish input that commits on change, marking a value it cannot take.
+  // A text-ish input that commits on change. A value it cannot take is marked invalid and says why (a polite alert
+  // beside it, named by aria-errormessage). Escape drops a draft: back to the stored value, and consumed; with no
+  // draft it passes on.
+  let uid = 0;
   const input = (type, extra = () => ({})) => (f, {cell, set, signal}) => {
-    const el = h('input', {type, ...extra(f)});
+    const el = h('input', {type, ...extra(f)}), why = h('span', {className: 'x3f-reason', role: 'alert', id: `x3f-why-${++uid}`});
     named(el, f, signal);
+    const stored = () => String(read(cell) ?? '');
+    const mark = reason => {
+      el.setAttribute('aria-invalid', String(!!reason));
+      why.textContent = reason || '';
+      if (reason) { el.setAttribute('aria-errormessage', why.id); if (!why.isConnected) el.after(why); } else { el.removeAttribute('aria-errormessage'); why.remove(); }
+    };
     follow(signal, [cell], () => { if (doc.activeElement !== el || type === 'color') el.value = read(cell) ?? ''; });
     el.addEventListener('change', () => {
-      const v = api.parse(f, el.value);
-      el.setAttribute('aria-invalid', String(v === undefined));
-      if (v !== undefined) set(v);
+      const why = api.reason(f, el.value);
+      mark(why);
+      if (!why) set(api.parse(f, el.value));
+    }, {signal});
+    el.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || type === 'color' || (el.value === stored() && el.getAttribute('aria-invalid') !== 'true')) return;
+      e.preventDefault(); e.stopPropagation();
+      el.value = stored();
+      mark(null);
+      el.removeAttribute('aria-invalid');
     }, {signal});
     return el;
   };
@@ -167,6 +184,14 @@ function createFields(ui) {
     validate: (f, v) => validate(types.get(f.type), f, v),
     /** `value` as text for `field`. */
     format: fmt,
+    /** Why `text` is not a value for `field` (the type's `validate` reason, or "Not a valid value"), else null. */
+    reason(f, text) {
+      if (api.parse(f, text) !== undefined) return null;
+      let v;
+      try { const t = types.get(f.type); v = t?.parse ? t.parse(String(text), f) : text; } catch { v = undefined; }
+      const why = v === undefined ? null : validate(types.get(f.type), f, v);
+      return why ? why[0].toUpperCase() + why.slice(1) : String(P(tr => tr('Not a valid value')));
+    },
     /** Text to a valid value for `field`, or undefined. */
     parse: (f, text) => parse(types.get(f.type), f, text),
     /**

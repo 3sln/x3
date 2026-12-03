@@ -6,6 +6,7 @@
 //   prefs.status(id)  a Cell of {state: 'ready' | 'pending' | 'error', reason?}
 //   prefs.set(id, v)  -> Promise<{ok, error?}>   (never rejects; a failed write shows in status and fires `error`)
 //   prefs.reset(id?)  back to the default (every defined setting without an id)
+//   prefs.changed(id) whether the value differs from the default
 //
 // Defining an id again stacks: the newest definition is live, disposing it brings the previous one back.
 import {DEV} from '#dev';
@@ -85,6 +86,7 @@ export function createPrefs({fields, commands = null, stores, link = null, go = 
   function norm(def) {
     const d = {...def, group: def.group ?? 'General', persist: def.persist ?? 'local', listed: def.listed !== false, keywords: [].concat(def.keywords ?? [])};
     if (DEV && d.persist !== 'local' && d.persist !== 'synced') throw new TypeError(`settings.define(${d.id}): persist is 'local' or 'synced'`);
+    if (DEV && d.persist === 'synced' && !synced) console.warn(`@3sln/ui/settings: ${d.id} is persist: 'synced' but install() has no stores.synced: it is kept on this device only`);
     return fields.check(d);
   }
 
@@ -145,6 +147,11 @@ export function createPrefs({fields, commands = null, stores, link = null, go = 
     },
     /** Back to the default: one setting, or every defined one. */
     reset: id => Promise.all((id ? [id] : [...defs.keys()]).map(i => api.set(i, undefined))),
+    /** Whether the value of `id` differs from its default. */
+    changed(id) {
+      const d = top(id);
+      return !!d && JSON.stringify(valueOf(ent(id))) !== JSON.stringify(dflt(d));
+    },
     /** Where `id` lives in the app's own settings UI: an href or `{command, args}`, or null. */
     link(id) {
       const d = top(id);

@@ -13,7 +13,7 @@ udom-special{display:contents}
 .filter{inline-size:100%;margin-block-end:var(--x3-space-3)}
 .cols{display:grid;gap:var(--x3-space-4);align-items:start}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
-.grp{display:flex;align-items:center;gap:var(--x3-space-2);inline-size:100%;min-block-size:max(2.75rem,var(--x3-hit,0px));padding:.5rem var(--x3-space-3);border:0;border-radius:var(--x3-radius-2);background:none;text-align:start}
+.grp{font:inherit;color:inherit;display:flex;align-items:center;gap:var(--x3-space-2);inline-size:100%;min-block-size:max(2.75rem,var(--x3-hit,0px));padding:.5rem var(--x3-space-3);border:0;border-radius:var(--x3-radius-2);background:none;text-align:start}
 .grp:hover{background:var(--x3-state-hover)}
 .grp[aria-current=true]{background:var(--x3-surface-3);font-weight:var(--x3-weight-strong)}
 .grp .lab{flex:1}
@@ -21,18 +21,44 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .grp>x3ui-icon:last-child,.desc,.where,.empty{color:var(--x3-fg-muted)}
 h2{font-size:var(--x3-text-lg);margin:0 0 var(--x3-space-2)}
 h2:focus{outline:none}
-.back{display:inline-flex;align-items:center;gap:.25rem;border:0;background:none;padding:.5rem 0;color:var(--x3-accent-text)}
-.row{display:flex;align-items:center;flex-wrap:wrap;gap:var(--x3-space-2) var(--x3-space-3);padding:var(--x3-space-3) 0;border-block-end:1px solid var(--x3-line)}
-.txt{flex:1 1 12rem;min-inline-size:0;display:grid;gap:2px}
-.desc,.where,.hint{font-size:var(--x3-text-sm)}
-.hint{display:flex;align-items:center;gap:.3rem;color:var(--x3-fg-muted)}
-.hint:empty{display:none}
+.back{align-self:start;min-block-size:max(var(--x3-control-h),var(--x3-hit,0px));margin-block-end:var(--x3-space-2)}
+.rows{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:var(--x3-space-3)}
+.row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:var(--x3-space-3) var(--x3-space-2);border-block-end:1px solid var(--x3-line);border-radius:var(--x3-radius-2);cursor:pointer}
+@media (hover:hover){.row:hover{background:var(--x3-state-hover)}}
+.row select,.row .go,.row .reset{cursor:pointer}
+.row input:not([type=range],[type=color]){cursor:text}
+.row udom-special{display:grid!important;justify-items:end;grid-column:2} /* dodo writes an inline display:contents */
+.row :is(input,select,[role=switch]){scroll-margin-block-end:calc(var(--x3-keyboard-inset,0px) + 4rem)}
+.go{grid-column:3}
+.empty{grid-column:1/-1}
+.txt{min-inline-size:0;display:grid;gap:2px;justify-items:start;overflow-wrap:break-word}
+.desc,.where,.hint,.err,.crumb,.meta,.val{font-size:var(--x3-text-sm)}
+.hint,.err,.meta{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem}
+.hint,.crumb,.meta .chg{color:var(--x3-fg-muted)}
+.hint:empty,.err:empty{margin:0}
+.val{font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
+.meta .chg::before{content:"";display:inline-block;inline-size:.45rem;block-size:.45rem;margin-inline-end:.35rem;border-radius:50%;background:currentColor}
+.reset{min-block-size:max(1.75rem,var(--x3-hit,0px));padding-inline:var(--x3-space-2)}
+.foot{display:flex;flex-wrap:wrap;gap:var(--x3-space-2);align-items:center;justify-content:flex-end;margin-block-start:var(--x3-space-3)}
+.foot:empty{display:none}
+.undo{margin:0;display:flex;gap:var(--x3-space-2);align-items:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 [data-state=error]{color:var(--x3-danger-text)}
 .mark{--x3-icon-size:1rem}
 .spin{display:inline-block;inline-size:.8rem;block-size:.8rem;border-radius:50%;border:2px solid var(--x3-line-strong);border-block-start-color:var(--x3-fg-muted);animation:x3set-spin .8s linear infinite}
+@media (forced-colors:active){
+  .grp>x3ui-icon:last-child{color:CanvasText}
+  .grp[aria-current=true]{background:Highlight;color:HighlightText}
+  .grp[aria-current=true]>x3ui-icon:last-child{color:HighlightText}
+}
 @keyframes x3set-spin{to{rotate:1turn}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 .cols[data-view=list] .pane,.cols[data-view=group] nav{display:none}
+@container x3settings (max-width:30rem){
+  .rows{grid-template-columns:minmax(0,1fr) auto}
+  .txt{grid-column:1/-1}
+  .row udom-special{grid-column:1;grid-row:2;justify-items:start}
+  .go{grid-column:2;grid-row:2}
+}
 @container x3settings (min-width:40rem){
   .cols{grid-template-columns:minmax(11rem,15rem) 1fr}
   .cols[data-view] nav,.cols[data-view] .pane{display:block}
@@ -53,13 +79,18 @@ const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !=
  * returns `{group, open(group), dispose()}`.
  */
 export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
-  const offs = [];
-  let group = null, view = 'list', q = '', gen = 0;
+  const offs = [], win = ui.win;
+  let group = null, view = 'list', q = '', gen = 0, narrow = false, undo = null, countT = 0;
+  const last = new Map(), saved = new Set(), savedIds = new Set(), nums = new Map();
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
-  root.adoptedStyleSheets = [ui.css.base, p.fields.css.fields, sheet(ui, VIEW_CSS)];
-  const T = f => ui.i18n.text(el, f, 'x3ui.settings');
+  root.adoptedStyleSheets = [ui.css.norm, ui.css.base, p.fields.css.fields, sheet(ui, VIEW_CSS)];
+  const T = f => String(ui.i18n.text(el, f, 'x3ui.settings'));
   const $ = s => root.querySelector(s);
   const icon = key => h('x3ui-icon').attrs({key});
+  const num = id => nums.get(id) ?? nums.set(id, nums.size).get(id);
+  const say = text => { const s = $('.live'); if (s) { s.textContent = ''; s.textContent = text; } };
+  const targetOf = id => [...root.querySelectorAll('.row')].find(r => r.dataset.id === id)?.querySelector('udom-special')?.target;
+  const firstTarget = () => root.querySelector('.row udom-special')?.target;
   // A setting's control: made once per definition (and language), then it follows its cell; aborted on removal.
   const control = special({
     update(host, [d]) {
@@ -67,6 +98,8 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
       const ac = host.ac = new ui.win.AbortController(), cell = p.cell(d.id);
       const c = p.fields.control(d, {cell, set: v => p.set(d.id, v), surface: 'row', signal: ac.signal});
       host.target = c && (c.matches(OPERABLE) ? c : c.querySelector(OPERABLE));
+      // its description, where it is kept, the save state and the error
+      host.target?.setAttribute('aria-describedby', ['d', 'w', 's', 'e'].map(k => `x3set-${k}${num(d.id)}`).join(' '));
       if (c) host.replaceChildren(c); else reconcile(host, [watch(cell, v => h('span', p.fields.format(d, v)).classes('desc'))]);
     },
     detach(host) { host.ac?.abort(); reconcile(host, []); },
@@ -74,8 +107,27 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   const open = g => { group = g; view = 'group'; render(); };
   const on = (type, fn) => { p.addEventListener(type, fn); offs.push(() => p.removeEventListener(type, fn)); };
   on('registry', () => render());
-  on('change', () => render()); // values, save states and `when` (batched per microtask)
+  on('change', () => { // values, save states and `when` (batched per microtask); the next edit ends an inline Undo
+    if (undo && JSON.stringify(undo.ids.map(id => p.cell(id).getValue())) !== undo.snap) undo = null;
+    render();
+  });
   offs.push(ui.i18n.watch(el, () => { gen++; render(); }));
+  // narrow = the container query's own width (40rem): in the list view nothing is current until a group opens
+  const isNarrow = () => el.getBoundingClientRect().width < 40 * (parseFloat(win.getComputedStyle(el.ownerDocument.documentElement).fontSize) || 16);
+  if (win.ResizeObserver) {
+    let raf = 0; // render after the observer's turn: its own layout change must not loop it
+    const ro = new win.ResizeObserver(() => { raf ||= win.requestAnimationFrame(() => { raf = 0; const n = isNarrow(); if (n !== narrow) { narrow = n; render(); } }); });
+    ro.observe(el);
+    offs.push(() => { ro.disconnect(); win.cancelAnimationFrame(raf); });
+  }
+  // an edited field stays above the on-screen keyboard (--x3-keyboard-inset is the control's scroll margin)
+  const reveal = () => { const a = root.activeElement; if (a?.matches?.('input,select,[role=switch]')) a.scrollIntoView({block: 'nearest', inline: 'nearest'}); };
+  root.addEventListener('focusin', reveal);
+  const vvs = [win.visualViewport];
+  try { if (win.top !== win) vvs.push(win.top.visualViewport); } catch { /* cross-origin parent */ }
+  for (const v of vvs) if (v) { v.addEventListener('resize', reveal); offs.push(() => v.removeEventListener('resize', reveal)); }
+  offs.push(() => { clearTimeout(countT); saved.forEach(clearTimeout); });
+  narrow = isNarrow();
   if (el.hasAttribute('group')) open(el.getAttribute('group')); else render();
   return {
     get group() { return group; },
@@ -88,6 +140,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     const sign = s === 'error' ? icon('error') : s === 'pending' ? h('span').classes('spin').attrs({'aria-hidden': 'true'}) : null;
     return h('span', sign, words ? h('span', words) : null).classes(cls).data({state: s});
   }
+  function btn(cls, f, kids, click, attrs) { return h('button', kids).classes(...cls.split(' ')).attrs(defined({type: 'button', 'data-f': f, ...attrs})).on({click}); }
 
   function render() {
     const all = p.list(), groups = [...new Set(all.map(d => text(d.group)))], worst = new Map();
@@ -95,17 +148,25 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     for (const d of all) {
       const g = text(d.group), s = p.status(d.id).getValue().state;
       if (WORST[s] > WORST[worst.get(g) ?? 'ready']) worst.set(g, s);
+      if (last.get(d.id) === 'pending' && s === 'ready') { // "Saved": shown for a moment, announced once
+        savedIds.add(d.id);
+        const t = setTimeout(() => { savedIds.delete(d.id); saved.delete(t); if (el.isConnected) render(); }, 2500);
+        saved.add(t);
+      }
+      last.set(d.id, s);
     }
     const words = fold(q).split(/\s+/).filter(Boolean);
     const shown = words.length
       ? all.filter(d => { const s = fold([d.label, d.group, d.description, ...d.keywords].map(text).join(' ')); return words.every(w => s.includes(w)); })
       : all.filter(d => text(d.group) === group);
     const title = T(t => t('Settings')), find = T(t => t('Filter settings'));
+    const changed = all.filter(d => p.changed(d.id));
 
     const item = (label, run, g) => {
       const s = worst.get(g) ?? 'ready', say = s === 'error' ? T(t => t('Not saved')) : s === 'pending' ? T(t => t('Saving…')) : null;
+      const current = g != null && g === group && !q && !(narrow && view === 'list');
       return h('li', h('button', h('span', label).classes('lab'), mark('mark', s, ''), icon('chevron-right')).classes('grp').on({click: run})
-        .attrs(defined({type: 'button', 'data-g': g, 'aria-current': g == null ? null : String(g === group && !q), 'aria-description': say}))).key(g ?? '');
+        .attrs(defined({type: 'button', 'data-g': g, 'aria-current': current ? 'true' : null, 'aria-description': say}))).key(g ?? '');
     };
     const list = groups.map(g => item(g, () => {
       q = ''; $('.filter').value = ''; open(g);
@@ -114,16 +175,35 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     if (p.keymap) list.push(item(T(t => t('Keyboard shortcuts')), () => p.keymap.edit()));
 
     reconcile(root, [
-      h('input').classes('filter').attrs({type: 'search', placeholder: find, 'aria-label': find}).on({input: e => { q = e.target.value.trim(); render(); }}),
+      h('input').classes('filter').attrs({type: 'search', placeholder: find, 'aria-label': find}).on({input: e => { q = e.target.value.trim(); render(); announce(); }}),
       h('div',
         h('nav', h('ul', list)).attrs({'aria-label': title}),
         h('section',
-          h('button', icon('chevron-left'), h('span', title)).classes('back').attrs({type: 'button', 'aria-label': T(t => t('Back'))}).on({click: back}),
+          h('button', icon('chevron-left'), h('span', T(t => t('Back to Settings')))).classes('back', 'x3-quiet').attrs({type: 'button'}).on({click: back}),
           h('h2', words.length ? title : group ?? '').attrs({id: 'x3set-h', tabindex: '-1'}),
-          h('div', shown.map(row), words.length && !shown.length ? h('p', T(t => t('No settings match “{q}”', {q}))).classes('empty') : null).classes('rows'),
+          h('div', shown.map(d => row(d, words.length > 0)), words.length && !shown.length ? h('p', T(t => t('No settings match “{q}”', {q}))).classes('empty') : null).classes('rows'),
         ).classes('pane').attrs({'aria-labelledby': 'x3set-h'}),
       ).classes('cols').data({view: q ? 'group' : view}),
+      h('div',
+        undo ? h('p', T(t => t('All settings reset')), btn('x3-quiet', 'undo', T(t => t('Undo reset')), restore)).classes('undo').key('undo') : null,
+        changed.length ? btn('x3-quiet', 'all', T(t => t('Reset all')), resetAll).key('all') : null).classes('foot'),
+      h('p').classes('x3-sr-only', 'live').attrs({role: 'status'}),
     ]);
+    // a failed save marks the control invalid (once per failure: a control's own invalid mark is left alone)
+    for (const r of root.querySelectorAll('.row')) {
+      const c = r.querySelector('udom-special'), bad = p.status(r.dataset.id).getValue().state === 'error';
+      if (c && bad !== !!c.bad) { c.bad = bad; if (bad) c.target?.setAttribute('aria-invalid', 'true'); else c.target?.removeAttribute('aria-invalid'); }
+    }
+  }
+
+  // the filter's result count, said once typing pauses
+  function announce() {
+    clearTimeout(countT);
+    countT = setTimeout(() => {
+      if (!q) return say('');
+      const n = root.querySelectorAll('.rows .row').length;
+      say(n ? T(t => t('Settings found: {n}', {n})) : T(t => t('No settings match “{q}”', {q})));
+    }, 400);
   }
 
   function back() {
@@ -132,24 +212,57 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     [...root.querySelectorAll('.grp')].find(b => b.dataset.g === was)?.focus();
   }
 
-  function row(d) {
-    const st = p.status(d.id).getValue(), l = p.link(d.id), href = typeof l === 'string', name = text(d.label);
-    const say = st.state === 'pending' ? T(t => t('Saving…')) : st.state === 'error' ? T(t => t('Not saved: {reason}', {reason: st.reason})) : '';
+  /** Reset all: ask first (naming how many), then offer Undo (a toast when the app has one, else inline until the next edit). */
+  async function resetAll() {
+    const ids = p.list().filter(d => p.changed(d.id)).map(d => d.id), n = ids.length;
+    const old = ids.map(id => [id, p.cell(id).getValue()]);
+    const ok = await ui.confirm({title: T(t => t('Reset all settings?')), body: T(t => t('Settings you changed: {n}. Every one goes back to its default.', {n})), confirm: T(t => t('Reset all')), danger: true});
+    if (!ok || !el.isConnected) return $('[data-f=all]')?.focus();
+    await Promise.all(ids.map(id => p.set(id, undefined)));
+    say(T(t => t('All settings reset')));
+    const undoIt = () => Promise.all(old.map(([id, v]) => p.set(id, v))).then(() => say(T(t => t('Settings restored'))));
+    if (p.toast) {
+      p.toast.show(T(t => t('All settings reset')), {undo: undoIt});
+      render();
+      return (firstTarget() ?? $('.grp'))?.focus();
+    }
+    undo = {ids, undo: undoIt, snap: JSON.stringify(ids.map(id => p.cell(id).getValue()))};
+    render();
+    $('[data-f=undo]')?.focus();
+  }
+  function restore() {
+    const u = undo;
+    undo = null;
+    u.undo();
+    render();
+    (firstTarget() ?? $('.grp'))?.focus();
+  }
+
+  function row(d, filtering) {
+    const st = p.status(d.id).getValue(), l = p.link(d.id), name = text(d.label), n = num(d.id), id = k => `x3set-${k}${n}`;
+    const err = st.state === 'error' ? T(t => t('Not saved: {reason}', {reason: st.reason})) : '';
+    const hint = st.state === 'pending' ? T(t => t('Saving…')) : savedIds.has(d.id) && st.state === 'ready' ? T(t => t('Saved')) : '';
     // the whole row operates the control: a switch flips, anything else takes focus
     const click = e => {
       const c = e.currentTarget.querySelector('udom-special'), target = c?.target;
-      if (!target || c.contains(e.target) || e.target.closest('.go')) return;
-      target.getAttribute('role') === 'switch' ? target.click() : target.focus();
+      if (!target || c.contains(e.target) || e.target.closest('.go,.reset')) return;
+      if (target.getAttribute('role') === 'switch') target.click();
+      target.focus();
     };
-    const go = l && h(href ? 'a' : 'button', icon('go-to')).classes('go', 'x3-quiet') // its label is also its tooltip
-      .attrs(href ? {href: l, 'aria-label': T(t => t('Open {label} in Settings', {label: name}))} : {type: 'button', 'aria-label': T(t => t('Open {label} in Settings', {label: name}))})
-      .on(href ? {} : {click: () => p.open(d.id)});
+    const reset = e => { e.stopPropagation(); targetOf(d.id)?.focus(); p.set(d.id, undefined); };
+    // one way out, for the screen, search and palette alike: prefs.open follows the link (never a plain anchor)
+    const go = l && btn('go x3-quiet', null, icon('go-to'), e => { e.stopPropagation(); p.open(d.id); }, {'aria-label': T(t => t('Open {label} in Settings', {label: name}))}); // its label is also its tooltip
     return h('div',
       h('div',
         h('span', name).classes('lab'),
-        d.description ? h('span', text(d.description)).classes('desc') : null,
-        mark('hint', st.state, say).attrs({'aria-live': 'polite'}),
-        p.stores.synced ? h('span', T(t => t(d.persist === 'synced' ? 'All your devices' : 'This device'))).classes('where') : null,
+        d.type === 'color' ? h('span', p.fields.format(d, p.cell(d.id).getValue())).classes('val') : null,
+        d.description ? h('span', text(d.description)).classes('desc').attrs({id: id('d')}) : null,
+        filtering ? h('span', text(d.group)).classes('crumb') : null,
+        p.stores.synced ? h('span', T(t => t(d.persist === 'synced' ? 'All your devices' : 'This device'))).classes('where').attrs({id: id('w')}) : null,
+        mark('hint', st.state === 'pending' ? 'pending' : 'ready', hint).attrs({id: id('s'), role: 'status'}),
+        h('span', st.state === 'error' ? icon('error') : null, err ? h('span', err) : null).classes('err').data({state: err ? 'error' : 'ready'}).attrs({id: id('e'), role: 'alert'}),
+        p.changed(d.id) ? h('span', h('span', T(t => t('Changed'))).classes('chg'),
+          btn('reset x3-quiet', null, T(t => t('Reset')), reset, {'aria-label': T(t => t('Reset {label}', {label: name}))})).classes('meta') : null,
       ).classes('txt'),
       control(d, gen),
       go,
