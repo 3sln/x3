@@ -28,8 +28,8 @@ export const SCRUBBER_CSS = `
 .track{--k:.5rem}
 .rail,.fill{mask:radial-gradient(circle at var(--c,100%) 50%,#0000 calc(var(--k) + 3px),#000 calc(var(--k) + 3.5px))}
 .rail{inset-inline:0;block-size:.2rem;background:var(--x3-line-strong);--c:var(--p)}
-.fill{inset-inline-start:0;inline-size:var(--p);block-size:.4rem;background:var(--x3-accent-graphic)}
-.knob{position:absolute;inset-inline-start:var(--p);inline-size:1rem;block-size:1rem;margin-inline-start:-.5rem;border-radius:50%;background:var(--x3-accent-graphic);
+.fill{inset-inline-start:0;inline-size:var(--p);block-size:.4rem;background:var(--x3-accent-progress)}
+.knob{position:absolute;inset-inline-start:var(--p);inline-size:1rem;block-size:1rem;margin-inline-start:-.5rem;border-radius:50%;background:var(--x3-accent-progress);
   box-shadow:0 0 0 3px var(--x3-scrubber-halo,#0000);transition:scale calc(.12s * var(--x3-motion-scale,1))}
 .track:focus-visible .knob{outline:var(--x3-focus-width,2px) solid var(--x3-focus);outline-offset:2px}
 :host(:state(dragging)) .knob{scale:1.3}
@@ -136,7 +136,8 @@ export function makeScrubber(win) {
       tip.textContent = this.#fmt(v);
       tip.toggleAttribute('data-hover', hover);
       if (!tip.matches(':popover-open')) tip.showPopover();
-      place(tip, {x, y: cy - 8, width: 0, height: 16}, {placement: 'top-center', flip: false, offset: hover ? 12 : this.#fine ? 16 : 40}); // never below the finger: pinned to the top edge when there is no room
+      const off = hover ? 12 : this.#fine ? 16 : 40, aside = !hover && cy - 8 - off < tip.offsetHeight; // no room above the contact point: beside it, never over it
+      place(tip, {x, y: cy - 8, width: 0, height: 16}, {placement: aside ? 'right-center' : 'top-center', flip: aside, offset: aside ? 28 : off}); // never below the finger: pinned to the top edge when there is no room
     }
     #tipOff() { if (this.#tip?.matches(':popover-open')) this.#tip.hidePopover(); }
     #hover(e) {

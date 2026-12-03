@@ -3007,6 +3007,40 @@ core patches.
   - Learnt: outer `*{margin:0;padding:0}` beats `:host{padding}`, so an inner element's margin is the way to grow a host's
     box; a press-hold pointerup light-dismisses hint popovers.
 
+- [x] **P5.25 Media trial — round 3 fixes.** Quorum round 3 (`.claude/coord/trials/media/round-3/synthesis.md`, build
+  fd131b5): every item. Commit: see branch.
+  - **Decision (D208):**  a touch tooltip ignores `focusout` as it already ignored `focusin` (the release focuses the
+    pressed button, which blurred the old one and closed the name at 0-15 ms; the 1.5 s hold now applies). **Why:** the
+    phone trial's major finding, reproduced on the media, tooltip and toolbar cards. **Alternatives:** hide only when focus
+    leaves to a non-pressed target (more code, no benefit: a touch tooltip's lifetime is the hold, a press and scroll).
+  - **Decision (D209):**  a pointer-opened tooltip also tracks `pointermove`: outside its box (plus the 8 px bridge)
+    and off its trigger it closes 150 ms later (one timer: it is not reset by further movement). **Why:** sliding along the
+    rail beneath a tooltip crosses no element boundary, so `pointerover` never fired. **Alternatives:** a document
+    `pointermove` listener always on (cost on every move; the handler now runs only while a tooltip is current).
+  - **Decision (D210):**  the flags' focus tracking re-reads focus synchronously on a `focusout` without
+    `relatedTarget` as well as after the timer. **Why:** a click outside the player then Space in the next input event ran
+    before the deferred re-read, so Space still acted on the player. In Chromium and Firefox `activeElement` is already the
+    body inside that focusout.
+  - **Decision (D211):**  speed radio buttons get `dir="auto"` (each label is isolated: "1.25×" reads in order in RTL
+    and an Arabic label such as a sleep time still follows its own direction). Scrubber: the played fill and knob use
+    the new derived token `--x3-accent-progress` (solved against `--x3-line-strong`: 2:1, 2.5:1 under more contrast; in
+    CHECKS and the accessibility table; no `color-mix` in component CSS), so the fill separates from the 3:1 rail
+    by lightness as well as thickness (light fill vs rail 1.1:1 -> 2.04:1; dark 2.03:1). With no room above the contact point the
+    bubble sits beside it (`right-center`, flips at the edge) instead of over it.
+  - **Core bytes:** core 26,580 -> 26,596 B of 26,600 (with the new token in the baked defaults) (budget unchanged). The fix cost ~+40 B; found by merging the two
+    "keep it open" cases in the pointer handler, one `keep()`/`stop()` pair for the timers, and registering `pointermove`
+    through `current && over(e)` rather than an event-type test. Media 5.97 KB of 6.0; ui-flags 2.92 of 3.0.
+  - **Cards:** media.md ends with a link to tooltip.md and states the label order and the fill/rail contrast; tooltip.md
+    splits the Touch bullet and merges the hover and click-through sentences.
+  - Tests (Chromium + Firefox unless noted): overlays.test.js: touch tooltip survives the focus move on release and stays
+    ~1.5 s (Chromium), a tooltip closes once the pointer leaves its box along an element spanning both; media.test.js:
+    `focused` is already false inside the focusout that leaves the player, RTL speed label order, fill vs rail lightness
+    (light 2:1, dark 1.5:1) with rail and fill vs page 3:1, bubble beside the contact point at the top edge. Each checked to
+    fail with its source reverted (the dark fill test passed before: a guard). Harness (Chromium touch 390x844 and desktop
+    1280x800): long-press on the media, tooltip and toolbar cards' buttons leaves the name open at 900 ms and gone by
+    ~1.5 s; on the menu card the long-press opens the menu rather than a name (unchanged); desktop hover opens and leaving
+    closes on all four cards.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
@@ -4103,6 +4137,26 @@ page flow; accent overuse broke "one accent per screen".
 ### D207 — P5.24: the knob's halo is a gap cut out of the rail and fill (radial mask around `--p`) instead …
 **Decision**: the knob's halo is a gap cut out of the rail and fill (radial mask around `--p`) instead of a painted ring, so it follows any surface with no token; `--x3-scrubber-halo` still paints the gap. Unplayed rail is `--x3-line-strong` (3:1). Bubble `aria-hidden`; the slider's value follows the preview during a drag, Escape restores it; bubble placed with `flip:false` (above, or pinned to the top edge, never below).
 (Recorded in the P5.24 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D208 — P5.25: a touch tooltip ignores `focusout` as it already ignored `focusin` (the release focuses …
+**Decision**: a touch tooltip ignores `focusout` as it already ignored `focusin` (the release focuses the pressed button, which blurred the old one and closed the name at 0-15 ms; the 1.5 s hold now applies). **Why:** the phone trial's major finding, reproduced on the media, tooltip and toolbar cards. **Alternatives:** hide only when focus leaves to a non-pressed target (more code, no benefit: a touch tooltip's lifetime is the hold, a press and scroll).
+(Recorded in the P5.25 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D209 — P5.25: a pointer-opened tooltip also tracks `pointermove`: outside its box (plus the 8 px …
+**Decision**: a pointer-opened tooltip also tracks `pointermove`: outside its box (plus the 8 px bridge) and off its trigger it closes 150 ms later (one timer: it is not reset by further movement). **Why:** sliding along the rail beneath a tooltip crosses no element boundary, so `pointerover` never fired. **Alternatives:** a document `pointermove` listener always on (cost on every move; the handler now runs only while a tooltip is current).
+(Recorded in the P5.25 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D210 — P5.25: the flags' focus tracking re-reads focus synchronously on a `focusout` without …
+**Decision**: the flags' focus tracking re-reads focus synchronously on a `focusout` without `relatedTarget` as well as after the timer. **Why:** a click outside the player then Space in the next input event ran before the deferred re-read, so Space still acted on the player. In Chromium and Firefox `activeElement` is already the body inside that focusout.
+(Recorded in the P5.25 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D211 — P5.25: speed radio buttons get `dir="auto"` (each label is isolated: "1.25×" reads in order in …
+**Decision**: speed radio buttons get `dir="auto"` (each label is isolated: "1.25×" reads in order in RTL and an Arabic label such as a sleep time still follows its own direction). Scrubber: the played fill and knob use the new derived token `--x3-accent-progress` (solved against `--x3-line-strong`: 2:1, 2.5:1 under more contrast; in CHECKS and the accessibility table; no `color-mix` in component CSS), so the fill separates from the 3:1 rail by lightness as well as thickness (light fill vs rail 1.1:1 -> 2.04:1; dark 2.03:1). With no room above the contact point the bubble sits beside it (`right-center`, flips at the edge) instead of over it.
+(Recorded in the P5.25 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---

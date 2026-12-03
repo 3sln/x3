@@ -30,7 +30,7 @@ function radios(ui, cmds, group, {command = 'player.rate', className = 'x3-quiet
     const opts = s.options ?? [], k = JSON.stringify(opts);
     if (k !== key) {
       key = k;
-      items = opts.map(o => Object.assign(group.ownerDocument.createElement('button'), {type: 'button', className, value: o.value, textContent: o.label}));
+      items = opts.map(o => Object.assign(group.ownerDocument.createElement('button'), {type: 'button', className, value: o.value, textContent: o.label, dir: 'auto'})); // dir=auto isolates each label: "1.25×" stays in order in RTL
       items.forEach(b => b.setAttribute('role', 'radio'));
       group.replaceChildren(...items);
     }

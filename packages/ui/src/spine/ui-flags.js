@@ -135,8 +135,8 @@ export function createFlags({window: win = globalThis} = {}) {
     // delegated into shadow roots too: a focus move inside one root never reaches the document
     unwire = delegate(win.document, {
       focusin: e => refocus(e.composedPath()),
-      // focus leaving the page, or its node being removed, reports no relatedTarget: re-read once it settles
-      focusout: e => { if (!e.relatedTarget) win.setTimeout(() => refocus(deepPath())); },
+      // focus leaving the page, or its node being removed, reports no relatedTarget: re-read at once and again once it settles
+      focusout: e => { if (!e.relatedTarget) { refocus(deepPath()); win.setTimeout(() => refocus(deepPath())); } },
     }, true);
   }
 

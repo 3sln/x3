@@ -5,7 +5,7 @@
 // (`showAria`). It opens on mouse or pen hover (after 550 ms; at once while "warm" or while another
 // is showing), on keyboard focus (`:focus-visible`, 250 ms) and on a touch long-press (480 ms, until
 // the finger lifts, then stays 1.5 s; the press then does not activate), never on a tap; a touch tooltip
-// is always above the finger. It is hoverable (WCAG 1.4.13: the pointer may rest over it) but never takes a
+// is always above the finger. It is hoverable (WCAG 1.4.13: the pointer may rest over it; leaving its box closes it) but never takes a
 // press (pointer-events:none: the control underneath gets it, and the press dismisses the tooltip), dismissed by
 // Escape (consumed), scroll and press, and is a `popover=manual` so it never closes an open menu and nothing light-dismisses it.
 import {place} from './place.js';
@@ -40,7 +40,7 @@ export function makeTooltip(win) {
       this.shadowRoot.querySelector('.l').textContent = label;
       this.shadowRoot.querySelector('.k').textContent = shortcut || '';
       if (!this.matches(':popover-open')) this.showPopover();
-      place(this, target, {placement: touch ? 'top-center' : target.dataset.tipPlacement || 'top-center', offset: 0});
+      place(this, target, {placement: !touch && target.dataset.tipPlacement || 'top-center', offset: 0});
     }
     hide() { if (this.matches(':popover-open')) this.hidePopover(); }
   };
@@ -48,7 +48,7 @@ export function makeTooltip(win) {
 
 /** Start tooltips for a package. Returns `{dispose, hide, enabled}`. */
 export function startTooltips(ui) {
-  const doc = ui.doc, win = ui.win;
+  const doc = ui.doc;
   let tip = null, timer = 0, hideTimer = 0, warmUntil = 0, current = null, lastPointer = 'mouse', viaFocus = false, hold = 0;
   const get = () => {
     if (!tip) { tip = doc.createElement('x3ui-tooltip'); tip.adopt([ui.css.base, ui.css.tooltip].filter(Boolean)); }
@@ -58,15 +58,11 @@ export function startTooltips(ui) {
   };
   const labelOf = n => n.getAttribute('data-tip') || n.getAttribute('aria-label');
   const findTarget = path => {
-    for (const n of path) {
-      if (!(n instanceof win.Element)) continue;
-      if (n.hasAttribute('data-tip')) return n;
-      if (n.matches('button[aria-label],a[aria-label],[role=button][aria-label]') && !n.textContent.trim()) return n;
-    }
-    return null;
+    for (const n of path) if (n.nodeType === 1 && (n.hasAttribute('data-tip') || n.matches('button[aria-label],a[aria-label],[role=button][aria-label]') && !n.textContent.trim())) return n;
   };
-  const show = (el, delay, focus = false) => {
-    clearTimeout(timer); clearTimeout(hideTimer);
+  const keep = () => hideTimer = clearTimeout(hideTimer), stop = () => { clearTimeout(timer); clearTimeout(hold); keep(); };
+  const show = (el, delay, focus) => {
+    stop();
     viaFocus = focus;
     timer = setTimeout(() => {
       if (!el.isConnected || !labelOf(el)) return;
@@ -76,40 +72,39 @@ export function startTooltips(ui) {
     }, current || performance.now() < warmUntil ? 0 : delay);
   };
   const hide = () => {
-    clearTimeout(timer); clearTimeout(hideTimer);
-    if (current) warmUntil = performance.now() + 400;
-    current = null;
+    stop();
+    if (current) warmUntil = performance.now() + 400, current = null;
     tip?.hide();
   };
 
+  const over = e => {
+    if (e.pointerType === 'touch' || gesture.active.length) return;
+    const b = current && tip.getBoundingClientRect(), t = findTarget(e.composedPath());
+    // hoverable: a pointer over the tooltip's box (its margin bridges the gap to the target), or back on the target, keeps it
+    if (b && e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom || t && t === current) keep();
+    else if (t) show(t, 550);
+    else if (!viaFocus) { clearTimeout(timer); if (current) hideTimer ||= setTimeout(hide, 150); } // left the trigger and the tooltip: the pointer must not keep it open
+  };
   // one capture delegation, into shadow roots too: an over/focus move or a scroll inside a root never reaches the document
   const off = delegate(doc, {
     pointerdown: e => {
-      lastPointer = e.pointerType; hide(); clearTimeout(hold);
+      lastPointer = e.pointerType; hide();
       // long-press names an icon button on touch; inside a context-menu target the long-press is the menu's
       const t = e.pointerType === 'touch' && findTarget(e.composedPath());
       if (t && !t.closest('.x3-context')) hold = setTimeout(() => { if (claim(e, {owner: t})) show(t, 0); }, 480);
     },
     pointerup: e => { clearTimeout(hold); if (e.pointerType === 'touch' && current) hideTimer = setTimeout(hide, 1500); },
-    pointercancel: () => { clearTimeout(hold); hide(); },
+    pointercancel: hide,
     keydown: e => { if (e.key === 'Escape' && current) { e.stopPropagation(); hide(); } }, // closes only the tooltip: focus stays, the app never sees it
     scroll: hide,
-    // per-event pointerType: an iPad with a trackpad gets tooltips, a finger never does
-    pointerover: e => {
-      if (e.pointerType === 'touch' || gesture.active.length) return;
-      const path = e.composedPath();
-      const b = current && tip.getBoundingClientRect(); // hoverable: a pointer over the tooltip's box (its margin bridges the gap to the target) keeps it
-      if (b && e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom) { clearTimeout(hideTimer); return; }
-      const t = findTarget(path);
-      if (t && t !== current) show(t, 550);
-      else if (!t && !viaFocus) { clearTimeout(timer); if (current) { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 150); } }
-    },
+    // per-event pointerType: an iPad with a trackpad gets tooltips, a finger never does. Move too: sliding along a rail away from the tooltip crosses no element
+    pointerover: over, pointermove: e => current && over(e),
     focusin: e => {
-      if (lastPointer === 'touch') return; // a finger's tooltip belongs to the press, not to the focus it causes
+      if (lastPointer === 'touch') return; // a finger's tooltip belongs to the press, not to the focus it causes (nor to focus leaving)
       const t = findTarget(e.composedPath());
       if (t && t.matches(':focus-visible')) show(t, 250, true); else hide();
     },
-    focusout: hide,
+    focusout: () => lastPointer === 'touch' || hide(),
   }, true);
   let live = true;
   return {
@@ -118,7 +113,7 @@ export function startTooltips(ui) {
     dispose() {
       if (!live) return;
       live = false;
-      clearTimeout(timer); clearTimeout(hideTimer); clearTimeout(hold);
+      stop();
       off();
       tip?.remove(); tip = null;
     },
