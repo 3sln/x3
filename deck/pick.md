@@ -84,7 +84,7 @@ Every source ends in exactly one result:
 - unavailable, when `run` throws, rejects or the stream breaks. It shows as "Catalogue: unavailable (503)", never as "No results";
 - timed out, after `timeout` ms. It shows as "Catalogue: timed out".
 
-After `slowAfter` ms without a result, the header says "still searching…". After a timeout the source's `signal` is aborted and late results are ignored. Other sources are unaffected. A final `note` (such as "Semantic search unavailable") shows under the rows.
+After `slowAfter` ms without a result, the header says "still searching…". After a timeout the source's `signal` is aborted and late results are ignored. Other sources are unaffected: a source that fails, is slow or times out after other sources have painted rows still shows its header and its "unavailable" or "timed out" line, appended below the rows already there. A final `note` (such as "Semantic search unavailable") shows under the rows.
 
 ### Without the DOM
 
@@ -97,12 +97,14 @@ After `slowAfter` ms without a result, the header says "still searching…". Aft
 - `refresh()` re-reads `live(row)` and patches only changed rows: same elements, highlight kept, nothing re-announced. Only `requery()` runs the sources again. `track(cmd)` wires both to a [commands](./?c=%2Fcommands.md) driver.
 - A section shows its first `limit` rows and then a "Show N more" row; Enter on it expands the section in place.
 - `'stay'` from `onAccept` keeps the surface open, repaints in place and records nothing in recents.
+- A `disabled` row does nothing on Enter, click or tap, and the surface stays open. It is never the default highlight. A Recent row copies `disabled` and `why` from its source row, so a destination that is unavailable now is unavailable in Recent too.
+- The active row has a bar at its start as well as a tint, so it shows in light and dark themes. Key hints (`kbd`) are hidden when no fine pointer exists.
 - With an IME, the field is never replaced, queries run on committed text, and Enter or arrows during composition go to the IME.
 - A polite live region announces "3 results", "No results", "Catalogue unavailable", "Catalogue: still searching…" and "Catalogue timed out", only when the text changes.
 
 ## Steps
 
-A step asks a follow-up in the same field. Return `{ask: step}` from `onAccept`: the field clears, a crumb shows the step's title, and typing queries the step's sources. Backspace on an empty field or Escape goes back. Picking runs the step's `onPick`, whose return works like `onAccept`'s.
+A step asks a follow-up in the same field. Return `{ask: step}` from `onAccept`: the field clears, a Back button shows the step's title (it never takes focus from the field, so the on-screen keyboard stays up), the field's placeholder and label become the step's title, and typing queries the step's sources. A step that asks another step stacks: Back, Escape, and Backspace on an empty field each go back exactly one step, restoring the text typed there, and from the first step return to the original query. Picking runs the step's `onPick`, whose return works like `onAccept`'s.
 
 ```js
 import {choiceStep, rangeStep} from '@3sln/ui/pick';
@@ -112,7 +114,7 @@ onAccept: row => row.id === 'theme' && {ask: choiceStep(ui, {title: 'Theme', val
 ```
 
 - `choiceStep(ui, {title, options, value, onPick})` filters options as you type and marks the current value.
-- `rangeStep(ui, {title, value, min, max, step, bigStep, format, onPick})` offers `±step` and `±bigStep` rows, each showing where it lands. Typing a number adds a "Set to N" row, clamped to `min` and `max`. `format` formats the value.
+- `rangeStep(ui, {title, value, min, max, step, bigStep, format, onPick})` offers `±step` and `±bigStep` rows, each showing where it lands. A nudge runs `onPick` and stays open, with the new value in the section header and the rows, so a value can be adjusted repeatedly. Typing a number adds a "Set to N" row, clamped to `min` and `max`, which runs `onPick` and returns its result. `format` formats the value.
 
 ## Recents
 
@@ -124,7 +126,7 @@ With `recents: {key: 'palette'}`, picks that close the surface are remembered an
 
 ## Presentation
 
-- Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (after stepping back), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip.
+- Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (after stepping back), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip and a title (the `label`). The dialog presentation fits the visual viewport too: with the on-screen keyboard up (a phone in landscape), it anchors to the top, is capped to the space above the keyboard, and its list scrolls.
 - While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and freezes its `flags` option, so focusing the field does not turn off flags such as `table.focused`. Commands stay listed; only their shortcuts pause.
 - `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3ui-popover>`). Escape clears the field, then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
 
@@ -133,7 +135,7 @@ With `recents: {key: 'palette'}`, picks that close the surface are remembered an
 | Key | |
 |---|---|
 | Up, Down | Move the highlight (wraps) |
-| Page Up, Page Down | Move by 8 |
+| Page Up, Page Down | Move by 8, stopping at the first or last row (no wrap) |
 | Enter | Run the highlighted row (or expand "Show N more") |
 | Escape | Back one step, else close (inline: clear, then `onEscape`) |
 | Backspace on an empty field | Back one step |

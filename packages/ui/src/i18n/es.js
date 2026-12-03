@@ -33,6 +33,7 @@ export default {
     Recent: 'Recientes',
     On: 'Activado',
     Off: 'Desactivado',
+    'Back from {title}': 'Volver de {title}',
   },
   'x3ui.palette': {
     'Command palette': 'Paleta de comandos',

@@ -71,7 +71,8 @@ export function settingsSource(ui, prefs, {id = 'settings', label, order = 50} =
         const btn = ui.doc.createElement('button'), i = ui.doc.createElement('x3ui-icon');
         i.setAttribute('key', 'go-to');
         Object.assign(btn, {type: 'button', className: 'x3set-go x3-quiet', tabIndex: -1});
-        btn.setAttribute('aria-label', go); // also its tooltip; keyboard users have Mod+Enter (the field's description)
+        btn.setAttribute('aria-label', go); // its tooltip; the option is the setting, so assistive tech skips the button: Mod+Enter and → (the field's description) open the link
+        btn.setAttribute('aria-hidden', 'true');
         btn.append(i);
         btn.addEventListener('click', e => { e.stopPropagation(); openLink(p, n); });
         el.querySelector('.end')?.append(btn);

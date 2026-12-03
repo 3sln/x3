@@ -3007,6 +3007,47 @@ core patches.
   - Learnt: outer `*{margin:0;padding:0}` beats `:host{padding}`, so an inner element's margin is the way to grow a host's
     box; a press-hold pointerup light-dismisses hint popovers.
 
+- [x] **P5.26 Pick / palette / search trial — round 1 fixes.** Quorum round 1 (`.claude/coord/trials/pick/round-1/synthesis.md`,
+  build fd131b5): every Direction item and every single vote. Commit: see branch.
+  - **Fixes (pick shell):** a source that failed, ran slow or timed out after the layout settled gets a status-only section
+    appended at the end (rows never move; the announcement leads with the failure when there are no rows); `accept()` refuses
+    disabled rows and a Recent row copies `disabled`/`why` from its source row; steps stack (`trail`): the crumb is a Back button
+    (never takes focus), Escape and Backspace-on-empty go back exactly one step restoring the typed text, the field's
+    placeholder and label are the step's title; Page keys clamp; `rangeStep` nudges stay open (`'stay'` from a step re-queries
+    in place) and decrements use `remove`; `aria-expanded`/`aria-activedescendant` follow an inline field's visibility;
+    the dialog's max height subtracts `--x3-keyboard-inset` (anchored top, list scrolls); the sheet's grip margin is reset and it
+    has a visible title (`h2.ttl`, also the drag handle); `kbd` hints hide without a fine pointer; the active row has an inset bar.
+  - **Palette:** `live()` touches command rows only (`cmd` rows, never while a step is open); filtering uses search's lexical
+    matcher; groups stay sections while typing (ordered by best hit); the opening chord closes the open palette; Add shortcut
+    button 24 px minimum. **Search/settings:** Escape out of the inline field restores the Mod+K origin; on compact touch a tap
+    (click, not press: a sheet opened on press eats the following click) opens the same search as a sheet; the lexical engine
+    tolerates one transposition; a `#…` settings link sets `location.hash` of the surface's own window (an about:blank iframe
+    resolved it against the embedding page); the row's link button is `aria-hidden` (the option is the setting; Mod+Enter and →
+    are the keyboard route, already in the field's description). The settings demo narrates the platform's modifier.
+  - **Also:** nook/menu.js had the palette's old `live()` (every non-command row disabled), which the disabled refusal turned
+    into a failure (a text parameter's "Set to …" row would not run): it now returns null while a step is open. The pick
+    sheet test waits for the open transition (`until`) instead of a fixed sleep.
+  - **Not done:** Retry on a failed source (no source has a retry contract; adding one is an API decision). The sheet's
+    forced Back arrow is not mirrored beyond `:dir(rtl)`.
+  - **Decision (D-pending):** raise pick 7.25 -> 7.85 KB (7.80) and palette 2.5 -> 3.35 KB (3.29). **Why:** the fixes are
+    ~0.6 KB of behaviour in the shell; the palette now imports search's lexical matcher (~0.9 KB), counted in both entries when an
+    app loads both. **Alternatives:** a smaller matcher inside pick (grows pick for every user); keep the palette's substring
+    match (rejected by the trial).
+  - **Decision (D-pending):** the palette's opening chord closes the open palette (not "back one step first"). **Why:** the key
+    is swallowed by the field today; closing is what users expect. **Alternatives:** step back first.
+  - **Demo/cards:** palette demo gets **Export notes** (two parameters) and steps on Back; settings demo text names Mod+Enter
+    and →; pick, palette, search and settings cards updated.
+  - Tests (Chromium + Firefox): pick.test.js, palette.test.js, search.test.js, settings.test.js "round-1 trial fixes" blocks
+    (late status rows, disabled refusal and Recent mirror, Back/Escape/Backspace stepping, Page keys, aria-expanded, landscape
+    keyboard fit via `--x3-keyboard-inset`, active bar 3:1 light/dark, sheet grip/title, range stays open, enabled step rows,
+    groups while typing, abbreviations and transposition, Mod+K toggle, Add shortcut size, iframe link-out, compact-touch sheet,
+    focus restore). With the source reverted, all new tests failed (the iframe link test reloads the page) in both engines.
+  - Harness (Chromium; 390x844 and 844x390 touch, 1280x800): step rows enabled, Back 44 px tall on touch, `+1px` stays open,
+    Back keeps the field focused, two-parameter Escape steps one at a time, landscape dialog 31-184 px with a 190 px keyboard,
+    offline search shows "Store: unavailable (offline)" beside the library rows (phone opens a sheet), settings Mod+Enter leaves
+    the demo iframe at `about:blank#settings/size`.
+  - Learnt: a modal opened on a touch's mousedown receives the click that follows (light dismiss): open on click.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's

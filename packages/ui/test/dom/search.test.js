@@ -432,3 +432,92 @@ describe('search: IME', () => {
     expect(p.input === input, 'the input was never replaced').to.equal(true);
   });
 });
+
+describe('search: round-1 trial fixes', () => {
+  const mount = html => {
+    const host = document.createElement('div');
+    host.innerHTML = `<button id="before">before</button>${html}<button id="after">after</button>`;
+    document.body.append(host);
+    cleanup.push(() => host.remove());
+    return host;
+  };
+
+  it('a source that fails after the first rows settled still reads "unavailable" beside them', async () => {
+    provide({id: 'lib', label: 'Library', documents: () => books});
+    provide({id: 'store', label: 'Store', slowAfter: 40, search: async () => { await sleep(150); throw new Error('offline'); }});
+    const p = mk({settle: 30, recents: undefined});
+    type(p, 'cafe');
+    expect(await until(() => titles(p).includes('Café Society'))).to.equal(true);
+    expect(await until(() => p.list.textContent.includes('Store: unavailable (offline)'), 2500)).to.equal(true);
+    expect(titles(p), 'the library row did not move').to.deep.equal(['Café Society']);
+    expect(heads(p)).to.deep.equal(['Library', 'Store']);
+  });
+
+  it('matches one transposition ("tieds" for "tides") and keeps abbreviations ("cfe")', async () => {
+    provide({id: 'lib', label: 'Library', documents: () => [{id: 'tides', title: 'The Long Tides'}, {id: 'cafe', title: 'Café Society'}]});
+    const p = mk();
+    type(p, 'tieds');
+    expect(await until(() => titles(p).includes('The Long Tides'))).to.equal(true);
+    type(p, 'cfe');
+    expect(await until(() => titles(p).includes('Café Society'))).to.equal(true);
+  });
+
+  it('the inline field reports aria-expanded and its active option only while it is open', async () => {
+    provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0});
+    const host = mount('<x3ui-search keys=""></x3ui-search>');
+    const p = host.querySelector('x3ui-search').pick;
+    expect(p.input.getAttribute('aria-expanded')).to.equal('false');
+    p.input.focus();
+    type(p, 'o');
+    await sleep(30);
+    expect(p.input.getAttribute('aria-expanded')).to.equal('true');
+    expect(p.input.hasAttribute('aria-activedescendant')).to.equal(true);
+    document.getElementById('after').focus();
+    expect(p.input.getAttribute('aria-expanded')).to.equal('false');
+    expect(p.input.hasAttribute('aria-activedescendant')).to.equal(false);
+  });
+
+  it('Mod+K from a control, then Escape out of the field, returns focus to that control', async () => {
+    provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0});
+    const host = mount('<x3ui-search keys="Mod+Alt+F8"></x3ui-search><button id="from">from</button>');
+    const el = host.querySelector('x3ui-search');
+    host.querySelector('#from').focus();
+    await sp.commands.invoke('search.open');
+    expect(el.pick.input.getRootNode().activeElement).to.equal(el.pick.input);
+    type(el.pick, 'o');
+    await sleep(20);
+    key(el.pick, 'Escape'); // clears
+    expect(el.pick.input.value).to.equal('');
+    key(el.pick, 'Escape'); // leaves
+    expect(document.activeElement, 'back where it was').to.equal(host.querySelector('#from'));
+  });
+
+  it('on a compact touch screen a touch on the inline field opens the results as a sheet above the keyboard', async () => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    f.style.cssText = 'width:390px;height:600px;border:0';
+    cleanup.push(() => f.remove());
+    const u = install(f.contentDocument), s = spine(u), srch = installSearch(u, {commands: s.commands});
+    f.contentWindow.matchMedia = q => ({matches: /coarse/.test(q), addEventListener() {}, removeEventListener() {}});
+    cleanup.push(srch.provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0}));
+    f.contentDocument.body.innerHTML = '<x3ui-search keys=""></x3ui-search>';
+    const el = f.contentDocument.querySelector('x3ui-search');
+    expect(el.pick.dialog, 'inline by default').to.equal(null);
+    const down = new f.contentWindow.MouseEvent('mousedown', {bubbles: true, cancelable: true});
+    el.pick.input.dispatchEvent(down);
+    expect(down.defaultPrevented, 'the inline field does not take the touch').to.equal(true);
+    el.pick.input.dispatchEvent(new f.contentWindow.MouseEvent('click', {bubbles: true}));
+    const sheet = el.sheet();
+    expect(sheet?.dialog?.open, 'a sheet opened').to.equal(true);
+    expect(sheet.dialog.dataset.presentation).to.equal('sheet');
+    sheet.close();
+    // a fine pointer keeps the inline field
+    f.contentWindow.matchMedia = () => ({matches: false});
+    const again = new f.contentWindow.MouseEvent('mousedown', {bubbles: true, cancelable: true});
+    el.pick.input.dispatchEvent(again);
+    expect(again.defaultPrevented).to.equal(false);
+    sheet.close();
+    el.pick.input.dispatchEvent(new f.contentWindow.MouseEvent('click', {bubbles: true}));
+    expect(sheet.dialog.open, 'a fine pointer does not open the sheet').to.equal(false);
+    el.remove();
+  });
+});

@@ -14,7 +14,8 @@ export default driver => {
     const {steps, narrate} = explain(container);
     container.append(steps(
       `Press <kbd>${keys.format('Mod+K')}</kbd> (or click <b>Commands</b>) and type <code>prev</code>. Turn <b>Show previews</b> on: the palette stays open for the next toggle.`,
-      `Pick <b>Sort notes</b> or <b>Text size</b>: the palette asks for the value in the same field.`,
+      `Pick <b>Sort notes</b> or <b>Text size</b>: the palette asks for the value in the same field. <b>Text size</b> stays open, so you can nudge it again; <b>Back</b> (or <kbd>Esc</kbd>) steps back.`,
+      `Pick <b>Export notes</b>: it asks for two values in turn, and <b>Back</b> or <kbd>Esc</kbd> returns to the first one.`,
       `Click a note, then open the palette: <b>Delete note</b> is listed now, with the reason it applies.`,
       `With the mouse on a row, press its keyboard button (or <kbd>${keys.format('Alt+Enter')}</kbd>): the shortcut editor opens at that command.`,
     ));
@@ -63,6 +64,10 @@ export default driver => {
       {name: 'notes.sort', label: 'Sort notes', kind: 'choice', group: 'View', value: sort,
         options: [{value: 'newest', label: 'Newest first'}, {value: 'title', label: 'By title'}],
         run: v => { sort.setValue(v); say('Sorted. A choice asks for its value in the palette’s own field.'); }},
+      {name: 'notes.export', label: 'Export notes', icon: 'download', group: 'Notes', params: [
+        {id: 'format', label: 'File format', type: 'choice', options: [{value: 'md', label: 'Markdown'}, {value: 'html', label: 'HTML'}], default: 'md'},
+        {id: 'scope', label: 'Which notes', type: 'choice', options: [{value: 'all', label: 'All notes'}, {value: 'sel', label: 'Selected note'}], default: 'all'},
+      ], run: v => say(`Exporting ${v.scope === 'all' ? 'all notes' : 'the selected note'} as ${v.format === 'md' ? 'Markdown' : 'HTML'}. Each parameter is its own step in the same field.`)},
       {name: 'notes.size', label: 'Text size', kind: 'range', group: 'View', min: 12, max: 20, step: 1, bigStep: 4, format: v => `${v}px`, value: size,
         run: v => { size.setValue(v); say(`Text size ${v}px. A range offers steps up and down, or type a number.`); }},
     ]);

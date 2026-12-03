@@ -92,9 +92,9 @@ describe('pick: wiring and presentation', () => {
   it('presentation sheet: a bottom sheet with a grip, full width, docked at the bottom', async () => {
     const p = mk([src('a', items(3))], {presentation: 'sheet'});
     p.open();
-    await sleep(400);
     expect(p.dialog.dataset.presentation).to.equal('sheet');
     expect(p.dialog.querySelector('.x3-grip'), 'grip').to.be.ok;
+    expect(await until(() => Math.abs(p.dialog.getBoundingClientRect().bottom - innerHeight) <= 2, 3000), 'the open transition settles').to.equal(true);
     const r = p.dialog.getBoundingClientRect();
     expect(r.bottom).to.be.closeTo(innerHeight, 2);
     expect(r.width).to.be.closeTo(innerWidth, 2);
@@ -749,5 +749,235 @@ describe('pick: calm visuals', () => {
     p.open();
     expect(await until(() => p.list.querySelector('.err'))).to.equal(true);
     expect(getComputedStyle(p.list.querySelector('.err')).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+  });
+});
+
+describe('pick: round-1 trial fixes', () => {
+  const crumbOf = p => p.host.shadowRoot.querySelector('.crumb');
+  const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+  const rgb = c => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = '#000'; ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)]; };
+  const lum = c => { const [r, g, b] = rgb(c).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+  it('a source that fails, is slow or times out after the layout settled still shows its state beside other sources\' rows', async () => {
+    const p = mk([
+      src('a', items(2)),
+      {id: 'bad', label: 'Bad', run: () => new Promise((_, no) => setTimeout(() => no(new Error('503')), 120))},
+      {id: 'slow', label: 'Slow', slowAfter: 80, run: () => new Promise(() => {})},
+      {id: 'late', label: 'Late', timeout: 150, run: () => new Promise(() => {})},
+    ], {settle: 20});
+    p.open();
+    expect(await until(() => p.list.textContent.includes('Bad: unavailable (503)'), 2000), 'unavailable row').to.equal(true);
+    expect(await until(() => p.list.textContent.includes('Late: timed out'), 2000), 'timeout row').to.equal(true);
+    expect(p.list.textContent).to.contain('still searching…');
+    expect(heads(p).slice().sort()).to.deep.equal(['A', 'Bad', 'Late', 'Slow']);
+    expect(titles(p), 'rows did not move').to.deep.equal(['Item 0', 'Item 1']);
+    await sleep(60);
+    expect(p.status.textContent.split('. ').filter(s => s.includes('unavailable')).length, 'one announcement per state').to.equal(1);
+  });
+
+  it('a disabled row refuses Enter and click, and the pick stays open', async () => {
+    const p = mk([src('a', [{id: 'no', title: 'Nope', disabled: true, why: 'Already here'}, {id: 'ok', title: 'Fine'}])]);
+    p.open();
+    await until(() => rowsOf(p).length === 2);
+    expect(selected(p).textContent, 'the highlight skips the disabled row').to.contain('Fine');
+    rowsOf(p)[0].click();
+    await sleep(10);
+    key(p, 'Enter'); // the click moved the highlight onto the disabled row
+    await sleep(10);
+    expect(p.accepted).to.deep.equal([]);
+    expect(p.dialog.open).to.equal(true);
+  });
+
+  it('a Recent row mirrors its source row: disabled with the reason, and not the default highlight', async () => {
+    let here = false;
+    const rows = () => [{id: 'proj', title: 'Projects', disabled: here, why: here ? 'Already here' : undefined}, {id: 'docs', title: 'Documents'}];
+    const p = mk([{id: 'f', label: 'F', run: rows}], {recents: {key: 'mirror'}});
+    p.open();
+    await until(() => rowsOf(p).length === 2);
+    rowsOf(p)[0].click();
+    await sleep(20);
+    expect(p.accepted.map(a => a.id)).to.deep.equal(['proj']);
+    here = true;
+    p.open();
+    await until(() => rowsOf(p).length === 3);
+    const recent = rowsOf(p)[0];
+    expect(recent.querySelector('.t').textContent).to.equal('Projects');
+    expect(recent.getAttribute('aria-disabled')).to.equal('true');
+    expect(recent.textContent).to.contain('Already here');
+    expect(selected(p).querySelector('.t').textContent, 'highlight skips it').to.equal('Documents');
+    recent.click();
+    await sleep(10);
+    key(p, 'Enter');
+    await sleep(10);
+    expect(p.accepted.map(a => a.id), 'the disabled recent did not run').to.deep.equal(['proj']);
+  });
+
+  const twoSteps = (chosen = []) => {
+    const two = {title: 'Step two', sources: [src('s2', [{id: 'z', title: 'Zed'}])], onPick: () => { chosen.push('z'); return 'close'; }};
+    const one = {title: 'Step one', sources: [src('s1', [{id: 'o', title: 'One'}])], onPick: () => ({ask: two})};
+    return mk([src('a', [{id: 'cmd', title: 'Command'}])], {onAccept: () => ({ask: one})});
+  };
+
+  it('a step shows a Back button that keeps focus in the field, and the field names the step', async () => {
+    const p = twoSteps();
+    p.open('com');
+    await until(() => rowsOf(p).length);
+    await enter(p);
+    const crumb = crumbOf(p);
+    expect(crumb.localName).to.equal('button');
+    expect(crumb.hidden).to.equal(false);
+    expect(crumb.textContent).to.equal('Step one');
+    expect(crumb.getAttribute('aria-label')).to.equal('Back from Step one');
+    expect(crumb.querySelector('x3ui-icon').getAttribute('key')).to.equal('back');
+    expect(p.input.placeholder, 'the field names the prompt').to.equal('Step one');
+    expect(p.input.getAttribute('aria-label')).to.equal('Step one');
+    const down = new MouseEvent('mousedown', {bubbles: true, cancelable: true});
+    crumb.dispatchEvent(down);
+    expect(down.defaultPrevented, 'pressing it does not steal focus').to.equal(true);
+    crumb.click();
+    expect(crumb.hidden).to.equal(true);
+    same(p.host.shadowRoot.activeElement, p.input, 'focus stays in the field');
+    expect(p.input.value, 'the first query is back').to.equal('com');
+    expect(p.input.placeholder).to.not.equal('Step one');
+    expect(titles(p)).to.deep.equal(['Command']);
+  });
+
+  it('Escape and Backspace-on-empty step back exactly one step each, then Escape closes', async () => {
+    for (const k of ['Escape', 'Backspace']) {
+      const p = twoSteps();
+      p.open('com');
+      await until(() => rowsOf(p).length);
+      await enter(p);
+      expect(crumbOf(p).textContent).to.equal('Step one');
+      await enter(p); // One -> step two
+      expect(crumbOf(p).textContent, k).to.equal('Step two');
+      key(p, k);
+      expect(crumbOf(p).hidden, `${k}: still in a step`).to.equal(false);
+      expect(crumbOf(p).textContent, `${k}: back to step one, not the root`).to.equal('Step one');
+      expect(titles(p)).to.deep.equal(['One']);
+      key(p, k);
+      expect(crumbOf(p).hidden, `${k}: root`).to.equal(true);
+      expect(p.input.value).to.equal('com');
+      expect(p.dialog.open).to.equal(true);
+      if (k === 'Escape') {
+        await sleep(30);
+        await sendKeys({press: 'Escape'});
+        expect(await until(() => !p.dialog.open), 'Escape at the root closes').to.equal(true);
+      }
+    }
+  });
+
+  it('Page Down and Page Up clamp at the ends and never lose the highlight, even on a short list', async () => {
+    const p = mk([src('a', items(5))]);
+    p.open();
+    await until(() => rowsOf(p).length === 5);
+    const at = () => rowsOf(p).indexOf(selected(p));
+    key(p, 'PageDown');
+    expect(at(), 'short list: to the last row').to.equal(4);
+    key(p, 'PageDown');
+    expect(at(), 'no wrap').to.equal(4);
+    key(p, 'PageUp');
+    expect(at()).to.equal(0);
+    key(p, 'PageUp');
+    expect(at(), 'never cleared').to.equal(0);
+    expect(p.input.getAttribute('aria-activedescendant')).to.equal(selected(p).id);
+    const q = mk([src('b', items(20))]);
+    q.open();
+    await until(() => rowsOf(q).length === 20);
+    const idx = () => rowsOf(q).indexOf(selected(q));
+    key(q, 'PageDown'); expect(idx()).to.equal(8);
+    key(q, 'PageDown'); expect(idx()).to.equal(16);
+    key(q, 'PageDown'); expect(idx()).to.equal(19);
+    key(q, 'PageUp'); expect(idx()).to.equal(11);
+  });
+
+  it('a range step stays open after a nudge and shows the new value; a typed number leaves', async () => {
+    const seen = [];
+    const p = mk([src('a', [{id: 'size', title: 'Size'}])], {
+      onAccept: () => ({ask: rangeStep(ui, {title: 'Size', value: 10, min: 0, max: 20, step: 1, bigStep: 4, format: v => `${v}px`, onPick: v => { seen.push(v); }})}),
+    });
+    p.open();
+    await until(() => rowsOf(p).length);
+    await enter(p);
+    const rowFor = t => rowsOf(p).find(r => r.querySelector('.t').textContent === t);
+    expect(rowFor('−1px').querySelector('x3ui-icon').getAttribute('key'), 'a minus, not the Back arrow').to.equal('remove');
+    expect(rowFor('+1px').querySelector('x3ui-icon').getAttribute('key')).to.equal('add');
+    rowFor('+1px').click();
+    expect(await until(() => seen.length === 1)).to.equal(true);
+    expect(await until(() => rowFor('+1px')?.textContent.includes('→ 12px'))).to.equal(true);
+    expect(p.dialog.open, 'still open').to.equal(true);
+    expect(crumbOf(p).hidden).to.equal(false);
+    expect(heads(p)[0]).to.contain('11px');
+    rowFor('+4px').click();
+    expect(await until(() => seen.length === 2)).to.equal(true);
+    expect(seen).to.deep.equal([11, 15]);
+    type(p, '18');
+    await until(() => titles(p)[0]?.includes('18px'));
+    await enter(p);
+    expect(await until(() => !p.dialog.open)).to.equal(true);
+    expect(seen).to.deep.equal([11, 15, 18]);
+  });
+
+  it('an inline field is collapsed (aria-expanded false, no active option) until focused', async () => {
+    const box = document.body.appendChild(document.createElement('div'));
+    const p = mk([src('a', items(3), {minQuery: 0})], {presentation: 'inline', collapsible: true, container: box});
+    expect(p.input.getAttribute('aria-expanded')).to.equal('false');
+    p.input.focus();
+    await until(() => rowsOf(p).length === 3);
+    expect(p.input.getAttribute('aria-expanded')).to.equal('true');
+    expect(p.input.getAttribute('aria-activedescendant')).to.equal(selected(p).id);
+    p.input.blur();
+    expect(p.input.getAttribute('aria-expanded')).to.equal('false');
+    expect(p.input.hasAttribute('aria-activedescendant'), 'no reference into the hidden list').to.equal(false);
+    p.input.focus();
+    expect(p.input.getAttribute('aria-expanded')).to.equal('true');
+    expect(p.input.getAttribute('aria-activedescendant'), 'restored').to.equal(selected(p).id);
+    box.remove();
+  });
+
+  it('with the keyboard up in landscape the dialog fits the visual viewport and its list scrolls', async () => {
+    const root = document.documentElement, was = root.style.getPropertyValue('--x3-keyboard-inset');
+    const visible = 200, inset = innerHeight - visible;
+    root.style.setProperty('--x3-keyboard-inset', `${inset}px`);
+    try {
+      const p = mk([src('a', items(30))]);
+      p.open();
+      await until(() => rowsOf(p).length === 30);
+      expect(await until(() => p.dialog.getBoundingClientRect().bottom <= visible + 1, 3000), 'above the keyboard').to.equal(true);
+      const r = p.dialog.getBoundingClientRect();
+      expect(r.top).to.be.at.least(0);
+      expect(p.list.scrollHeight, 'the list scrolls').to.be.greaterThan(p.list.clientHeight);
+      expect(p.list.clientHeight).to.be.greaterThan(40);
+    } finally { if (was) root.style.setProperty('--x3-keyboard-inset', was); else root.style.removeProperty('--x3-keyboard-inset'); }
+  });
+
+  it('the active row has a bar beside the tint that clears 3:1, in light and dark', async () => {
+    const p = mk([src('a', items(3))]);
+    p.open();
+    await until(() => rowsOf(p).length === 3);
+    try {
+      for (const scheme of ['light', 'dark']) {
+        document.documentElement.style.colorScheme = scheme;
+        await sleep(80);
+        const bar = getComputedStyle(selected(p), '::before'), other = getComputedStyle(rowsOf(p)[1], '::before');
+        expect(bar.content, scheme).to.not.equal('none');
+        expect(other.content, 'only the active row').to.equal('none');
+        expect(contrast(bar.backgroundColor, getComputedStyle(selected(p)).backgroundColor), `${scheme} bar on the tint`).to.be.at.least(3);
+      }
+    } finally { document.documentElement.style.colorScheme = ''; }
+  });
+
+  it('a sheet has its grip inside it and a visible title; key hints hide without a fine pointer', async () => {
+    const p = mk([src('a', items(2, 'Item', {kbd: ['⌘K']}))], {presentation: 'sheet', label: 'Move to…'});
+    p.open();
+    await until(() => rowsOf(p).length === 2);
+    await sleep(400);
+    const grip = p.dialog.querySelector('.x3-grip'), title = p.host.shadowRoot.querySelector('.ttl');
+    expect(getComputedStyle(grip).marginTop, 'grip is inside the sheet').to.equal('0px');
+    expect(getComputedStyle(title).display).to.equal('block');
+    expect(title.textContent).to.equal('Move to…');
+    const css = [...p.host.shadowRoot.adoptedStyleSheets].flatMap(s => [...s.cssRules]).map(r => r.cssText).join('\n');
+    expect(css).to.match(/not \(any-pointer: ?fine\)[\s\S]*kbd/);
   });
 });

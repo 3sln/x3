@@ -50,9 +50,9 @@ export default [
   entry('@3sln/ui/ui-flags', 'src/spine/ui-flags.js', 3), // 2.92: + toData/fromData/flags() for user conditions (P5.9; was 2.7)
   entry('@3sln/ui/keys', 'src/spine/keys.js', 5.2), // 5.14: + a focused scroll container keeps its scrolling keys (P5.22; was 5); 4.96: + binding records (command source, own/inherited when, args), the bindings cell (P5.9; was 4.5)
   entry('@3sln/ui/commands', 'src/spine/commands.js', 6.3), // 6.2: + params (state, run(values) with defaults, the fields option) (P5.11; was 6.1)
-  entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.25), // 7.21: the driver (create + live picks) replaces the service (P5.3a)
+  entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.85), // 7.80: + status rows, disabled refusal, step stack and Back, Page clamp, aria-expanded, keyboard fit, active bar (P5.26, D-pending; was 7.25); 7.21: the driver (create + live picks) replaces the service (P5.3a)
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
-  entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 2.5), // 2.42: + the Add shortcut row action (P5.9; was 2)
+  entry('@3sln/ui/palette', 'src/compositions/palette/index.js', 3.35), // 3.29: + the lexical matcher (shared with search, counted in both), groups while typing, the opening chord closes (P5.26, D-pending; was 2.5); 2.42: + the Add shortcut row action (P5.9; was 2)
   entry('@3sln/ui/fields', 'src/compositions/fields/index.js', 4.3), // 4.22: + FAST, the resolver table, paramsOf, provide(), the toggle step (P5.11; was 4)
   entry('@3sln/ui/fields/fast: strip, drag and hint controls (lazy, loaded by nook)', 'src/compositions/fields/fast.js', 4), // 3.88: three presentations for list and range types, their sheet and the drag geometry (P5.11)
   entry('@3sln/ui/settings', 'src/compositions/settings/index.js', 5), // P5.10: prefs over stores, local store, search source, the element

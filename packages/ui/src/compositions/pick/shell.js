@@ -16,16 +16,21 @@ let uid = 0;
 
 export const PICK_CSS = `
 :host{display:contents}
-dialog:not([data-presentation=sheet]){position:fixed;inset:max(8vh,1rem) 0 auto;margin:0 auto;padding:0;inline-size:min(40rem,calc(100vw - 2rem));max-block-size:min(34rem,calc(100dvh - 2rem))}
+dialog:not([data-presentation=sheet]){position:fixed;inset:max(8vh,1rem) 0 auto;margin:0 auto;padding:0;inline-size:min(40rem,calc(100vw - 2rem));max-block-size:min(34rem,calc(100dvh - var(--x3-keyboard-inset) - max(8vh,1rem) - 1rem))}
 dialog[data-presentation=sheet]{padding:0;block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - 3rem))}
 dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+dialog>.x3-grip{margin:0}
+.ttl{display:none;margin:0;padding:0 var(--x3-space-4) var(--x3-space-1);font-size:var(--x3-text-sm);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted)}
+dialog[data-presentation=sheet] .ttl{display:block}
 .shell{display:flex;flex-direction:column;min-block-size:0;flex:1}
 .inline .shell{background:var(--x3-surface-float);border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);overflow:hidden}
 .bar{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3);min-block-size:3.25rem}
 .bar:focus-within{box-shadow:inset 0 -2px 0 var(--x3-line-strong)}
 .inline[data-c]:not(:focus-within) .list{display:none}
 .bar x3ui-icon{color:var(--x3-fg-muted)}
-.crumb{font-size:var(--x3-text-sm);padding:.15rem .5rem;border-radius:var(--x3-radius-2);background:var(--x3-surface-3);white-space:nowrap}
+.crumb{display:inline-flex;align-items:center;gap:.25rem;margin:0;border:0;color:inherit;font:inherit;font-size:var(--x3-text-sm);min-block-size:max(1.75rem,var(--x3-hit,0px));padding:.15rem .6rem .15rem .35rem;border-radius:var(--x3-radius-2);background:var(--x3-surface-3);white-space:nowrap;cursor:pointer}
+.crumb[hidden]{display:none}
+:dir(rtl) .crumb x3ui-icon{scale:-1 1}
 input{flex:1;min-inline-size:0;padding:.6rem 0;border:0;background:none;outline:none;box-shadow:none;font-size:max(var(--x3-text-lg),var(--x3-field-min-text,0px))}
 .list{border-block-start:1px solid var(--x3-line);flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-1) 0 var(--x3-space-2)}
 .hd{display:flex;align-items:center;gap:.5rem;padding:var(--x3-space-3) var(--x3-space-4) var(--x3-space-1);font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);text-transform:uppercase;letter-spacing:.04em}
@@ -33,8 +38,9 @@ input{flex:1;min-inline-size:0;padding:.6rem 0;border:0;background:none;outline:
 .spin{inline-size:.7rem;block-size:.7rem;border-radius:50%;border:2px solid var(--x3-line-strong);border-block-start-color:var(--x3-fg-muted);animation:x3pick-spin .8s linear infinite}
 @keyframes x3pick-spin{to{rotate:1turn}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
-.row{display:flex;align-items:center;gap:var(--x3-space-3);margin:0 var(--x3-space-2);padding:.45rem var(--x3-space-4);min-block-size:max(2.75rem,var(--x3-hit,0px));border-radius:var(--x3-radius-2);cursor:pointer}
+.row{position:relative;display:flex;align-items:center;gap:var(--x3-space-3);margin:0 var(--x3-space-2);padding:.45rem var(--x3-space-4);min-block-size:max(2.75rem,var(--x3-hit,0px));border-radius:var(--x3-radius-2);cursor:pointer}
 .row[aria-selected=true]{background:var(--x3-surface-3)}
+.row[aria-selected=true]::before{content:"";position:absolute;inset-block:.4rem;inset-inline-start:.15rem;inline-size:3px;border-radius:2px;background:var(--x3-fg)}
 mark{background:none;color:inherit;font-weight:var(--x3-weight-strong)}
 .row[aria-disabled=true]{opacity:.55}
 .txt{flex:1;min-inline-size:0;display:grid}
@@ -42,6 +48,7 @@ mark{background:none;color:inherit;font-weight:var(--x3-weight-strong)}
 .s{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
 .end{display:flex;gap:.25rem;align-items:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .chip{padding:.1rem .45rem;border-radius:999px;background:var(--x3-surface-2);font-size:var(--x3-text-xs);white-space:nowrap}
+@media not (any-pointer:fine){.end kbd{display:none}}
 .sw{inline-size:1.6rem;block-size:.9rem;border:1px solid;color:var(--x3-line-strong);border-radius:999px;background:currentcolor;position:relative}
 .sw::after{content:"";position:absolute;inset:.05rem auto .05rem .05rem;aspect-ratio:1;border-radius:50%;background:var(--x3-surface-float)}
 .sw.on{color:var(--x3-fg)}
@@ -52,6 +59,7 @@ mark{background:none;color:inherit;font-weight:var(--x3-weight-strong)}
 @media (forced-colors:active){
 .row[aria-selected=true]{background:Highlight;color:HighlightText}
 .row[aria-selected=true] *{color:inherit}
+.row[aria-selected=true]::before{background:HighlightText}
 mark{text-decoration:underline}
 .bar:focus-within{outline:2px solid Highlight;outline-offset:-2px}
 .sw{background:Canvas;border-color:CanvasText}.sw::after,.sw.on{background:CanvasText}.sw.on::after{background:Canvas}
@@ -93,10 +101,11 @@ export function createPick(ui, options, sheet, live) {
   root.adoptedStyleSheets = [ui.css.norm, ui.css.base, sheet];
   const listId = `x3pick-${++uid}`;
   const input = h('input', {type: 'text', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': listId, 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false'});
-  const crumb = h('span', {class: 'crumb', hidden: ''});
+  const crumb = h('button', {class: 'crumb', type: 'button', hidden: ''});
+  const ttl = h('h2', {class: 'ttl'});
   const list = h('div', {class: 'list', id: listId, role: 'listbox'});
   const status = h('div', {class: 'x3-sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true'});
-  const shell = h('div', {class: 'shell'}, h('div', {class: 'bar'}, icon('search'), crumb, input), list, status);
+  const shell = h('div', {class: 'shell'}, ttl, h('div', {class: 'bar'}, icon('search'), crumb, input), list, status);
   const dlg = inline ? null : h('dialog', {}, shell);
   const box = dlg ? null : h('div', {class: 'inline'}, shell);
   if (box && o.collapsible) { box.setAttribute('data-c', ''); input.addEventListener('focus', () => srcs || query()); }
@@ -104,7 +113,7 @@ export function createPick(ui, options, sheet, live) {
   (o.container ?? doc.body).append(host);
 
   // ---- state of the current query ----
-  let ac = null, token = 0, done = false, qtext = '', step = null, origin = null, release = null;
+  let ac = null, token = 0, done = false, qtext = '', step = null, origin = null, release = null, trail = [], shown = true;
   let srcs, secs, segs, els = new Map(), secEls = new Map(), want = new Map(), order = [];
   let frozen = false, follow = true, settling = false, queued = false, active = null, selEl = null, growing = new Set();
   let settleT, annT, composing = false;
@@ -175,7 +184,9 @@ export function createPick(ui, options, sheet, live) {
       let n = 0;
       for (const [id, row] of sec.rows) {
         if (n++ >= lim) break;
-        want.set(`${sec.id}\0${id}`, {sec, row: {...row, ...o.live?.(row.recent ? {...row, id: row.recent.id} : row)}});
+        // a Recent row is its source row: it is disabled when that one is, and says why
+        const from = row.recent && [...secs.values()].find(x => x.st.s.id === row.recent.source && x.rows.has(String(row.recent.id)))?.rows.get(String(row.recent.id));
+        want.set(`${sec.id}\0${id}`, {sec, row: {...row, ...(from && {disabled: from.disabled, why: from.why}), ...o.live?.(row.recent ? {...row, id: row.recent.id} : row)}});
       }
       if (sec.rows.size > lim) want.set(`${sec.id}\0more`, {sec, row: {more: sec.id, title: C(tr => tr('Show {#} more', {count: sec.rows.size - lim})), icon: 'more'}});
     }
@@ -191,6 +202,8 @@ export function createPick(ui, options, sheet, live) {
     }
     growing.clear();
     const showsState = sec => sec.st.error || sec.st.note || !sec.st.final;
+    // a source that failed, ran slow or timed out after the layout settled still shows it: a status-only section, at the end
+    if (frozen) for (const sec of secs.values()) if (sec.id === sec.st.s.id && !segs.some(g => g.sec === sec)) segs.push({sec, keys: []});
     segs = segs.filter(g => g.keys.length || (g.sec.id === g.sec.st.s.id && showsState(g.sec)));
     order = segs.flatMap(g => g.keys);
 
@@ -275,8 +288,8 @@ export function createPick(ui, options, sheet, live) {
       const n = order.filter(k => !want.get(k)?.row.more).length;
       const bad = [...srcs.values()].filter(s => s.final && s.error).map(s => `${T(s.s.label)} ${C(tr => tr(s.error === 'timeout' ? 'timed out' : 'unavailable'))}`);
       const slow = [...srcs.values()].filter(s => s.slow).map(s => `${T(s.s.label)}: ${C(tr => tr('still searching…'))}`);
-      const head = n ? C(tr => tr('{#} results', {count: n}).singular('{#} result')) : done ? C(tr => tr('No results')) : C(tr => tr('Searching…'));
-      const msg = [head, ...bad, ...slow].join('. ');
+      const head = n ? C(tr => tr('{#} results', {count: n}).singular('{#} result')) : bad.length ? '' : done ? C(tr => tr('No results')) : C(tr => tr('Searching…'));
+      const msg = [head, ...bad, ...slow].filter(Boolean).join('. ');
       if (status.textContent !== msg) status.textContent = msg;
     }, o.announce);
   }
@@ -289,14 +302,17 @@ export function createPick(ui, options, sheet, live) {
       el?.setAttribute('aria-selected', 'true');
       selEl = el || null;
     }
-    if (el) input.setAttribute('aria-activedescendant', el.id); else input.removeAttribute('aria-activedescendant');
+    if (el && shown) input.setAttribute('aria-activedescendant', el.id); else input.removeAttribute('aria-activedescendant');
     return el;
   }
   function freeze() { frozen = true; follow = false; clearTimeout(settleT); }
-  const move = d => {
-    if (!order.length) return;
+  /** Arrows wrap; the Page keys clamp at the ends (and never lose the highlight). */
+  const move = (d, page) => {
+    const n = order.length;
+    if (!n) return;
     freeze();
-    select(order[(Math.max(0, order.indexOf(active)) + d + order.length) % order.length])?.scrollIntoView({block: 'nearest'});
+    const i = Math.max(0, order.indexOf(active)) + d;
+    select(order[page ? Math.min(n - 1, Math.max(0, i)) : (i + n) % n])?.scrollIntoView({block: 'nearest'});
   };
 
   // ---- queries ----
@@ -330,14 +346,15 @@ export function createPick(ui, options, sheet, live) {
     const x = want.get(active);
     if (!x) { if (!everySettled()) queued = true; return; }
     if (x.row.more) { expanded.add(x.row.more); growing.add(x.row.more); paint(); return; }
+    if (x.row.disabled) return; // an unavailable row does nothing (Enter, click and tap alike); the pick stays open
     freeze();
     let row = x.row, meta = {source: x.sec.st.s.id, section: x.sec.id, pick: api};
     if (row.recent) { meta = {...meta, source: row.recent.source, section: row.recent.source, recent: true}; row = {...row, id: row.recent.id}; }
     const res = step ? await step.onPick(row, meta) : await o.onAccept?.(row, meta);
-    if (res && typeof res === 'object' && res.ask) { origin ??= {row, meta}; return ask(res.ask); }
-    if (res === 'stay') { paint(); return; } // switches stay open: repaint in place, nothing moves
+    if (res && typeof res === 'object' && res.ask) { origin ??= {row, meta, text: qtext}; return ask(res.ask); }
+    if (res === 'stay') { step ? query({keep: true}) : paint(); return; } // switches stay open: repaint in place, nothing moves (a step asks its sources again)
     record(...(step ? [origin?.row, origin?.meta] : [row, meta])); // no origin: a step asked from outside (pick.ask)
-    if (inline) { step = origin = null; crumb.hidden = true; input.value = ''; query(); } else api.close();
+    if (inline) { reset(); input.value = ''; query(); } else api.close();
   }
   function record(row, meta) {
     if (!recents || !row || row.more || row.noRecent) return;
@@ -350,23 +367,36 @@ export function createPick(ui, options, sheet, live) {
     run: () => recents.get().map(r => ({...r, id: `${r.source}\0${r.id}`, recent: {source: r.source, id: r.id}})),
   });
   function ask(next) {
+    if (step) trail.push({step, text: qtext});
+    show(next, '');
+  }
+  function show(next, text) {
     step = next;
+    const title = T(next.title);
     crumb.hidden = false;
-    crumb.textContent = T(next.title);
-    input.value = '';
+    crumb.replaceChildren(icon('back'), title);
+    crumb.setAttribute('aria-label', C(tr => tr('Back from {title}', {title})));
+    input.value = text;
+    labels();
     expanded.clear();
     query();
     input.focus();
   }
+  /** Back out of the current step: to the step before it (and what was typed there), else to the first query. */
   function back() {
     if (!step) return false;
-    step = origin = null;
-    crumb.hidden = true;
-    input.value = '';
-    expanded.clear();
-    query();
+    const t = trail.pop();
+    if (t) show(t.step, t.text);
+    else {
+      const text = origin?.text ?? '';
+      reset();
+      input.value = text;
+      expanded.clear();
+      query();
+    }
     return true;
   }
+  function reset() { step = origin = null; trail = []; crumb.hidden = true; labels(); }
 
   // ---- events ----
   input.addEventListener('compositionstart', () => { composing = true; });
@@ -376,7 +406,7 @@ export function createPick(ui, options, sheet, live) {
     if (e.isComposing || e.keyCode === 229 || e.key === 'Tab') return; // IME owns its keys; Tab is never captured (WCAG 2.1.2)
     const k = e.key;
     if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); follow = false; move(k === 'ArrowDown' ? 1 : -1); }
-    else if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); follow = false; move(k === 'PageDown' ? 8 : -8); }
+    else if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); follow = false; move(k === 'PageDown' ? 8 : -8, true); }
     else if (k === 'Enter') { e.preventDefault(); accept(); }
     else if (k === 'Backspace' && !input.value && back()) e.preventDefault();
     else if (k === 'Escape') {
@@ -385,6 +415,15 @@ export function createPick(ui, options, sheet, live) {
     }
     e.stopPropagation(); // keys typed in the field never reach app shortcuts
   });
+  crumb.addEventListener('mousedown', e => e.preventDefault()); // keep focus (and the on-screen keyboard) in the field
+  crumb.addEventListener('click', () => { back(); input.focus(); });
+  // the popup is collapsed (and has no active option) while an inline field is not focused
+  if (box && o.collapsible) {
+    const sync = on => { shown = on; input.setAttribute('aria-expanded', String(on)); select(active); };
+    input.addEventListener('focus', () => sync(true));
+    input.addEventListener('blur', () => sync(false));
+    shown = false; input.setAttribute('aria-expanded', 'false');
+  }
   list.addEventListener('pointermove', e => {
     const r = e.target.closest?.('.row');
     if (r && r.k !== active) { follow = false; freeze(); select(r.k); }
@@ -395,9 +434,15 @@ export function createPick(ui, options, sheet, live) {
     if (r) { follow = false; select(r.k); accept(); }
   });
 
+  /** The field names what it is asking: the step's prompt while a step is open. */
+  function labels() {
+    const t = step && T(step.placeholder ?? step.title);
+    input.placeholder = t ?? T(o.placeholder ?? (tr => tr('Search')));
+    input.setAttribute('aria-label', t ?? T(o.label ?? o.placeholder ?? (tr => tr('Search'))));
+  }
   function localize() {
-    input.placeholder = T(o.placeholder ?? (tr => tr('Search')));
-    input.setAttribute('aria-label', T(o.label ?? o.placeholder ?? (tr => tr('Search'))));
+    labels();
+    ttl.textContent = T(o.label ?? (tr => tr('Search')));
     list.setAttribute('aria-label', T(o.label ?? (tr => tr('Results'))));
     dlg?.setAttribute('aria-label', T(o.label ?? (tr => tr('Search'))));
     if (srcs && (inline || dlg.open)) paint();
@@ -409,7 +454,7 @@ export function createPick(ui, options, sheet, live) {
       release?.(); release = null;
       ac?.abort(); token++;
       clearTimeout(settleT); clearTimeout(annT);
-      step = origin = null; crumb.hidden = true;
+      reset();
       o.onClose?.(api);
     });
   }
@@ -420,7 +465,7 @@ export function createPick(ui, options, sheet, live) {
     get active() { return active && want.get(active)?.row; },
     /** Open (dialog or sheet) or focus (inline) with `text` in the field; runs the sources. */
     open(text = '') {
-      step = origin = null; crumb.hidden = true; expanded.clear();
+      reset(); expanded.clear();
       input.value = text;
       if (dlg && !dlg.open) {
         // The surface is registered and the app's flags frozen BEFORE focus moves into it, or the
@@ -440,6 +485,7 @@ export function createPick(ui, options, sheet, live) {
     requery() { if (api.isOpen) query({keep: true}); },
     query,
     ask, back,
+    get step() { return step; },
     /** Wire a registry: `state` events repaint in place, `registry` events re-query. Only while open. */
     track(target, {state = 'change', registry = 'registry'} = {}) {
       const a = () => api.refresh(), b = () => api.requery();
@@ -490,9 +536,10 @@ export function rangeStep(ui, {title, value = 0, min = -Infinity, max = Infinity
       const rows = [];
       const typed = clamp(Number(text));
       if (text.trim() && Number.isFinite(typed)) rows.push({id: 'set', title: t(tr => tr('Set to {v}', {v: format(typed)})), v: typed, icon: 'check'});
-      for (const d of [-bigStep, -step, step, bigStep]) rows.push({id: `d${d}`, title: `${d > 0 ? '+' : '−'}${format(Math.abs(d))}`, subtitle: `→ ${format(clamp(value + d))}`, v: clamp(value + d), icon: d > 0 ? 'add' : 'back'});
+      for (const d of [-bigStep, -step, step, bigStep]) rows.push({id: `d${d}`, title: `${d > 0 ? '+' : '−'}${format(Math.abs(d))}`, subtitle: `→ ${format(clamp(value + d))}`, v: clamp(value + d), icon: d > 0 ? 'add' : 'remove'});
       return rows;
     }}],
-    onPick: row => onPick(row.v),
+    // a nudge stays open (the rows and the title show the new value); a typed number runs and leaves
+    onPick: row => { const r = onPick(row.v); value = row.v; return row.id === 'set' ? r : 'stay'; },
   };
 }

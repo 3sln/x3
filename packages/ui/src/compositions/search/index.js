@@ -214,12 +214,27 @@ function define(win) {
       const presentation = g('presentation') ?? 'inline', inline = presentation === 'inline';
       const ui = uiOf(this), search = driverOf('search', this);
       if (!search) return;
-      const p = this.pick = search.pick({
-        presentation, collapsible: inline, onEscape: () => this.pick.input.blur(), container: this, commands: this.hasAttribute('commands'), placeholder: g('placeholder'), label: g('label') ?? undefined,
+      let from = null; // where Mod+K came from: Escape out of the field goes back there
+      const opts = {
+        container: this, commands: this.hasAttribute('commands'), placeholder: g('placeholder'), label: g('label') ?? undefined,
         sources: g('sources')?.split(',').map(s => s.trim()),
-        recents: inline ? undefined : {key: `search:${this.id || 'element'}`}, // never 'search' (search.open's list)
         onPick: (row, meta) => this.dispatchEvent(new CustomEvent('x3ui-pick', {bubbles: true, composed: true, detail: {...meta, row}})),
+      };
+      const p = this.pick = search.pick({
+        ...opts, presentation, collapsible: inline,
+        onEscape: () => { const f = from; from = null; if (f?.isConnected) f.focus(); else this.pick.input.blur(); },
+        recents: inline ? undefined : {key: `search:${this.id || 'element'}`}, // never 'search' (search.open's list)
       });
+      p.input.addEventListener('blur', () => { from = null; });
+      // A phone's keyboard would cover an inline list: touching the field there opens the results as a sheet instead.
+      let sheet = null;
+      const compact = () => inline && ui.win.matchMedia?.('(pointer:coarse)').matches && ui.env().compact;
+      p.input.addEventListener('mousedown', e => { if (compact()) e.preventDefault(); }); // no focus (no keyboard) on the inline field
+      p.input.addEventListener('click', () => { // opened on click: a sheet opened on the press would take the click that follows it
+        if (!compact()) return;
+        (sheet ??= search.pick({...opts, presentation: 'sheet', recents: {key: `search:${this.id || 'element'}:sheet`}})).open(p.input.value);
+      });
+      this.sheet = () => sheet;
       const keys = (g('keys') ?? 'Mod+K').split(',').map(k => k.trim()).filter(Boolean);
       const cmds = search.commands;
       this.off = keys.length && cmds ? cmds.register({
@@ -227,11 +242,11 @@ function define(win) {
         keys, allowInEditable: true, listed: false, run: () => {
           if (!inline) return p.open();
           // An inline field the page hides (a phone layout) cannot take focus: the palette, if loaded, answers.
-          if (this.checkVisibility()) p.input.focus(); else if (cmds.has('palette.open')) cmds.invoke('palette.open');
+          if (this.checkVisibility()) { if (!this.contains(ui.doc.activeElement) && ui.doc.activeElement !== ui.doc.body) from = ui.doc.activeElement; p.input.focus(); } else if (cmds.has('palette.open')) cmds.invoke('palette.open');
         },
       }) : null;
     }
-    disconnectedCallback() { this.off?.(); this.pick?.dispose(); this.pick = null; }
+    disconnectedCallback() { this.off?.(); this.pick?.dispose(); this.sheet?.()?.dispose(); this.pick = null; }
     open(text) { this.pick?.open(text); }
     close() { this.pick?.close(); }
   });
