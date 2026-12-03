@@ -84,15 +84,16 @@ const resolve = v => (typeof v === 'function' ? v() : v);
  * from outside (onCancel runs, onEnd does not).
  * Options: threshold (px, default 8), axis ('x'|'y'|'both'), underlay (default false),
  * below (elements or a function returning them, kept above the underlay),
+ * capture (default true: capture the pointer on press; false leaves taps on inner controls alone, the pointer is captured when the drag starts),
  * onDown, onStart (return false to decline), onMove, onEnd, onTap, onCancel.
  */
-function drag(el, {threshold = 8, axis = 'both', onDown, onStart, onMove, onEnd, onTap, onCancel, underlay = false, below} = {}) {
+function drag(el, {threshold = 8, axis = 'both', onDown, onStart, onMove, onEnd, onTap, onCancel, underlay = false, below, capture = true} = {}) {
   const prevTouchAction = el.style.touchAction;
   el.style.touchAction = axis === 'x' ? 'pan-y' : axis === 'y' ? 'pan-x' : 'none';
   let g = null;
   const down = e => {
     if (e.button !== 0 || claims.has(e.pointerId) || g) return;
-    try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    if (capture) try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     g = {id: e.pointerId, x: e.clientX, y: e.clientY, claim: null};
     onDown?.(e, g);
   };

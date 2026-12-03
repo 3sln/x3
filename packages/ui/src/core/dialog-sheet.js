@@ -1,6 +1,6 @@
 // The parts of a dialog that need no first paint, loaded by dialog.js on first use (outside core):
 // the sheet's drag areas, and the scrim light dismiss for engines without `closedby`.
-import {sheetDrag} from './popover.js';
+import {sheetDrag} from './sheet-drag.js';
 
 /**
  * A sheet drags down to dismiss from its grip and its heading (the `aria-labelledby` element, else the

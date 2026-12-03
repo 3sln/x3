@@ -55,7 +55,7 @@ fillMenu(menuEl, [
 ]);
 ```
 
-Items take `label, value, icon, keys, checked, disabled, run, items`. `label` is a string or `tr => tr('Open')`. `checked` makes a checkbox item and `items` a submenu. `keys` sets `aria-keyshortcuts` and shows a platform-formatted `<kbd>`, hidden unless a mouse or trackpad is present. Screen readers hear the label only; the shortcut is announced from `aria-keyshortcuts`. Make the shortcut work where the item is offered (for example on the focused row).
+Items take `label, value, icon, keys, checked, disabled, run, items`. `label` is a string or `tr => tr('Open')`. `checked` makes a checkbox item and `items` a submenu. `keys` sets `aria-keyshortcuts` and shows a platform-formatted `<kbd>`, hidden unless a mouse or trackpad is present. Screen readers hear the label only; the shortcut is announced from `aria-keyshortcuts`, written with real key names for both platforms (`Mod+Backspace` gives `Control+Backspace Meta+Backspace`). Make the shortcut work where the item is offered (for example on the focused row).
 
 ## ui.contextMenu
 
@@ -74,8 +74,8 @@ off();   // remove the listeners
 
 ## On phones
 
-Below 40rem a menu is a bottom sheet with 48px rows, titled by its `label`. A submenu opens as a second sheet titled with its trigger's label. A tap on the dimmed parent sheet, or dragging the submenu sheet down, goes back to the parent without choosing anything.
+Below 40rem a menu is a bottom sheet with 48px rows, titled by its `label`. A submenu opens as a second sheet titled with its trigger's label. A tap on the dimmed parent sheet, or dragging the submenu sheet down, goes back to the parent without choosing anything. A menu sheet drags down from its head, its grip or any of its items (a tap on an item still chooses it); a menu too long to fit scrolls instead when dragged from an item.
 
 ## Layers and forced colours
 
-An open menu is a blocking layer in `ui.layers`. In forced colours the focused item gets a `Highlight` outline and disabled items use `GrayText`.
+An open menu is a blocking layer in `ui.layers`. In forced colours the focused item gets a `Highlight` outline, the item whose submenu is open a dashed `CanvasText` outline, and disabled items use `GrayText`.
