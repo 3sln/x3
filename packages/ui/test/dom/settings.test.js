@@ -11,6 +11,8 @@ import {cell} from '../../src/internal/cells.js';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {dodoFor, defaultLoads} from '../../src/internal/dodo.js';
 import {dodo as makeDodo} from '@3sln/dodo';
+import settingsDemo from '../../../../deck/demos/settings.js';
+import fieldsDemo from '../../../../deck/demos/fields.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // real input: a touch tap in Chromium (CDP), a real mouse click in Firefox (Playwright has no touch injection there)
@@ -252,7 +254,8 @@ describe('<x3ui-settings>', () => {
     expect(ran).to.deep.equal([{id: 'reader.justify'}]);
     expect(prefs.cell('reader.justify').getValue()).to.equal(false, 'the icon did not change the value');
     v.el.group = 'Appearance';
-    expect(v.$('.row[data-id="look.accent"] a.go').getAttribute('href')).to.equal('/settings#accent');
+    const link = v.$('.row[data-id="look.accent"] .go');
+    expect(link.localName, 'every link-out is a button (one path: prefs.open), never an anchor').to.equal('button');
   });
 
   it('the whole row operates the setting (real input): a tap on the label flips a toggle, a choice takes focus; only the icon navigates', async () => {
@@ -300,9 +303,11 @@ describe('<x3ui-settings>', () => {
     expect(hint.textContent).to.equal('Saving…');
     expect($('.grp[data-g="Reading"]').getAttribute('aria-description')).to.equal('Saving…');
     fail(new Error('offline'));
-    await until(() => hint.dataset.state === 'error');
-    expect(hint.textContent).to.equal('Not saved: offline');
-    expect(hint.querySelector('x3ui-icon').getAttribute('key')).to.equal('error');
+    await until(() => !!$('.row[data-id="sync.size"] .err')?.textContent);
+    const err = $('.row[data-id="sync.size"] .err');
+    expect(err.textContent).to.equal('Not saved: offline');
+    expect(err.getAttribute('role')).to.equal('alert');
+    expect(err.querySelector('x3ui-icon').getAttribute('key')).to.equal('error');
     expect($('.grp[data-g="Reading"] .mark').dataset.state).to.equal('error', 'the group shows its worst state');
     expect(p.cell('sync.size').getValue()).to.equal('m', 'reverted');
     sel.selectedIndex = 2;
@@ -341,7 +346,8 @@ describe('settings in search', () => {
     key(p, 'Enter');
     await until(() => !p.list.textContent.includes('Text size') || rowsOf(p).some(r => r.textContent.includes('Large')));
     expect(rowsOf(p).map(r => r.querySelector('.t').textContent)).to.deep.equal(['Small', 'Medium', 'Large'], 'asked in the same field');
-    key(p, 'ArrowDown'); key(p, 'ArrowDown');
+    expect(rowsOf(p).find(r => r.getAttribute('aria-selected') === 'true').querySelector('.t').textContent).to.equal('Medium', 'the step starts on the current value');
+    key(p, 'ArrowDown');
     key(p, 'Enter');
     await until(() => prefs.cell('reader.size').getValue() === 'l');
     expect(prefs.cell('reader.size').getValue()).to.equal('l');
@@ -479,5 +485,423 @@ describe('settings: round-1 trial fixes', () => {
     expect(scale('.go>x3ui-icon'), 'link-out').to.equal('-1 1');
     host.dir = 'ltr';
     expect(scale('.go>x3ui-icon'), 'LTR untouched').to.equal('none');
+  });
+});
+
+describe('settings: round-1 trial fixes (P5.30)', () => {
+  const pageOf = async () => { // a document of its own (an iframe), the way a demo embeds an app
+    const f = document.body.appendChild(document.createElement('iframe'));
+    els.push(f);
+    f.style.cssText = 'inline-size:900px;block-size:600px';
+    await new Promise(r => { if (f.contentDocument.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
+    return f;
+  };
+  const mount = async (width, attrs = '', host = document.body) => {
+    const box = host.appendChild(document.createElement('div'));
+    if (host === document.body) els.push(box);
+    box.style.inlineSize = `${width}px`;
+    box.innerHTML = `<x3ui-settings ${attrs}></x3ui-settings>`;
+    const el = box.firstChild;
+    await el.ready;
+    return {el, box, $: s => el.shadowRoot.querySelector(s), $$: s => [...el.shadowRoot.querySelectorAll(s)], row: id => el.shadowRoot.querySelector(`.row[data-id="${id}"]`)};
+  };
+  const confirmDialog = async ok => {
+    expect(await until(() => document.querySelector('dialog[open] button[value=ok]'), 3000), 'a confirmation opens').to.equal(true);
+    const body = document.querySelector('dialog[open]').textContent;
+    document.querySelector(ok ? 'dialog[open] button[value=ok]' : 'dialog[open] button[value=cancel]').click();
+    await until(() => !document.querySelector('dialog[open]'), 3000);
+    await sleep(40);
+    return body;
+  };
+  const active = v => v.el.shadowRoot.activeElement;
+  const two = () => define([
+    {id: 'p.dense', label: 'Compact', group: 'Look', type: 'toggle', default: false, description: 'Tighter rows.'},
+    {id: 'p.size', label: 'Text size', group: 'Look', type: 'choice', options: SIZES, default: 'm'},
+    {id: 'p.name', label: 'Name', group: 'Look', type: 'text', default: 'Reader'},
+  ]);
+
+  it('the link-out never navigates the frame: it follows prefs.open, in a document with a <base>', async () => {
+    const f = await pageOf();
+    f.contentDocument.head.innerHTML = '<base href="http://localhost:9/elsewhere/">';
+    const u = install(f.contentDocument), s = spine(u);
+    s.settings.define([{id: 'l.size', label: 'Size', group: 'G', type: 'toggle', default: false, link: '#settings/size'}]);
+    f.contentDocument.body.innerHTML = '<x3ui-settings group="G"></x3ui-settings>';
+    const el = f.contentDocument.querySelector('x3ui-settings');
+    await el.ready;
+    const go = el.shadowRoot.querySelector('.go');
+    expect(go.localName).to.equal('button');
+    go.click();
+    await sleep(80);
+    expect(f.contentWindow.location.href, 'the frame stays on its own document').to.match(/^about:blank#settings\/size$/);
+    expect(f.contentWindow.location.hash).to.equal('#settings/size');
+  });
+
+  it('per-row reset: a "Changed" mark (text, not colour) and Reset, 44px on touch; focus lands on the control', async () => {
+    two();
+    const v = await mount(700, 'group="Look"');
+    v.box.style.setProperty('--x3-hit', '44px');
+    expect(v.$$('.row .chg').length, 'nothing changed: no mark, no Reset').to.equal(0);
+    expect(v.$$('.reset').length).to.equal(0);
+    await prefs.set('p.dense', true);
+    await until(() => v.row('p.dense').querySelector('.chg'));
+    expect(v.row('p.dense').querySelector('.chg').textContent).to.equal('Changed');
+    expect(v.row('p.size').querySelector('.chg'), 'only the changed row').to.equal(null);
+    const reset = v.row('p.dense').querySelector('.reset');
+    expect(reset.getAttribute('aria-label')).to.equal('Reset Compact');
+    expect(reset.getBoundingClientRect().height).to.be.at.least(43.9);
+    reset.focus();
+    reset.click();
+    await until(() => prefs.cell('p.dense').getValue() === false);
+    await until(() => !v.row('p.dense').querySelector('.reset'));
+    expect(active(v), 'focus on the row\'s control, not body').to.equal(v.row('p.dense').querySelector('[role=switch]'));
+    await sleep(60);
+    expect(prefs.cell('p.dense').getValue(), 'the click did not also reach the row (which would flip the switch back)').to.equal(false);
+    expect(prefs.changed('p.dense')).to.equal(false);
+  });
+
+  it('Reset all: confirm names the count, resets, Undo inline restores, focus is never lost; Cancel changes nothing', async () => {
+    two();
+    await prefs.set('p.dense', true); await prefs.set('p.size', 'l');
+    const v = await mount(700, 'group="Look"');
+    const all = () => v.$('[data-f=all]');
+    await until(all);
+    all().click();
+    const text = await confirmDialog(false);
+    expect(text).to.contain('Settings you changed: 2');
+    expect(prefs.cell('p.size').getValue(), 'Cancel changed nothing').to.equal('l');
+    expect(v.el.shadowRoot.activeElement, 'focus back on Reset all').to.equal(all());
+    all().click();
+    await confirmDialog(true);
+    await until(() => prefs.cell('p.size').getValue() === 'm');
+    expect(prefs.cell('p.dense').getValue()).to.equal(false);
+    expect(all(), 'nothing left to reset').to.equal(null);
+    const undo = v.$('[data-f=undo]');
+    expect(undo.textContent).to.equal('Undo reset');
+    expect(v.el.shadowRoot.activeElement, 'focus on Undo').to.equal(undo);
+    expect(v.$('.live').textContent).to.equal('All settings reset');
+    undo.click();
+    await until(() => prefs.cell('p.size').getValue() === 'l');
+    expect(prefs.cell('p.dense').getValue()).to.equal(true);
+    expect(v.$('[data-f=undo]')).to.equal(null);
+    expect(v.el.shadowRoot.activeElement, 'focus on a control after Undo').to.not.equal(null);
+    // the next edit ends an inline Undo
+    all().click(); await confirmDialog(true);
+    await until(() => v.$('[data-f=undo]'));
+    await prefs.set('p.name', 'Zed');
+    await until(() => !v.$('[data-f=undo]'));
+  });
+
+  it('Reset all with a toast driver offers Undo there, not inline', async () => {
+    two();
+    await prefs.set('p.dense', true);
+    const shown = [], toasting = prefs; // the driver reads its toast live
+    toasting.toast = {show: (m, o) => shown.push([m, o])};
+    try {
+      const v = await mount(700, 'group="Look"');
+      await until(() => v.$('[data-f=all]'));
+      v.$('[data-f=all]').click();
+      await confirmDialog(true);
+      await until(() => shown.length);
+      expect(v.$('[data-f=undo]'), 'no inline Undo').to.equal(null);
+      expect(shown[0][0]).to.equal('All settings reset');
+      expect(prefs.cell('p.dense').getValue()).to.equal(false);
+      await shown[0][1].undo();
+      expect(prefs.cell('p.dense').getValue()).to.equal(true);
+    } finally { toasting.toast = null; }
+  });
+
+  it('rows share one grid: controls line up across rows at every width, the link icon never wraps under the label', async () => {
+    define([
+      {id: 'g.a', label: 'Theme with a rather long name to wrap', group: 'Look', type: 'choice', options: SIZES, default: 'm', link: '#a', description: 'A description that is also fairly long so the text column wraps at narrow widths.'},
+      {id: 'g.b', label: 'Compact', group: 'Look', type: 'toggle', default: false, link: '#b'},
+      {id: 'g.c', label: 'Name', group: 'Look', type: 'text', default: 'x'},
+    ]);
+    for (const width of [900, 700]) {
+      const v = await mount(width, 'group="Look"');
+      const r = id => v.row(id).querySelector('udom-special').getBoundingClientRect();
+      const a = r('g.a'), b = r('g.b'), c = r('g.c');
+      expect(a.width && b.width && c.width, `${width}: the control hosts are boxes`).to.be.above(0);
+      expect(Math.round(a.right), `${width}: right edges line up`).to.equal(Math.round(b.right));
+      expect(Math.round(c.right), `${width}: even without a link`).to.equal(Math.round(b.right));
+      const go = v.row('g.a').querySelector('.go').getBoundingClientRect(), ctl = v.row('g.a').querySelector('select').getBoundingClientRect();
+      expect(Math.abs((go.top + go.height / 2) - (ctl.top + ctl.height / 2)), `${width}: the icon is level with its control`).to.be.below(8);
+      expect(go.left).to.be.at.least(ctl.right - 1, `${width}: after the control`);
+      v.box.remove();
+    }
+    const n = await mount(320, 'group="Look"');
+    const lab = n.row('g.a').querySelector('.lab').getBoundingClientRect(), sel = n.row('g.a').querySelector('select').getBoundingClientRect();
+    expect(sel.top, 'narrow: the control moves below the label').to.be.at.least(lab.bottom - 1);
+    const go = n.row('g.a').querySelector('.go').getBoundingClientRect();
+    expect(Math.abs(go.top - sel.top), 'narrow: the icon sits beside the control, not alone on a line').to.be.below(12);
+  });
+
+  it('save state is the control\'s description: describedby, aria-invalid + alert on failure, "Saved" announced politely once', async () => {
+    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    let fail = null, ok = null;
+    const val = cell(undefined), synced = {cell: () => val, set: (id, v) => new Promise((res, no) => { ok = () => { val.setValue(v); res(); }; fail = no; })};
+    const p = settingsDrv.install(u, {fields, stores: {synced}});
+    p.define({id: 'a.size', label: 'Text size', group: 'R', type: 'choice', options: SIZES, default: 'm', persist: 'synced', description: 'How large'});
+    f.contentDocument.body.innerHTML = '<x3ui-settings group="R"></x3ui-settings>';
+    const el = f.contentDocument.querySelector('x3ui-settings');
+    await el.ready;
+    const root = el.shadowRoot, $ = s => root.querySelector(s), sel = $('select');
+    const named = () => sel.getAttribute('aria-describedby').split(' ').map(i => root.getElementById(i)).filter(Boolean);
+    expect(named().map(n => n.className), 'description, where it is kept, status, error: all present, even empty').to.deep.equal(['desc', 'where', 'hint', 'err']);
+    expect(named()[1].textContent).to.equal('All your devices');
+    expect($('.hint').getAttribute('role')).to.equal('status');
+    expect($('.err').getAttribute('role')).to.equal('alert');
+    expect(f.contentWindow.getComputedStyle($('.hint')).display, 'the live region is not display:none while empty').to.not.equal('none');
+    sel.selectedIndex = 0; sel.dispatchEvent(new Event('change'));
+    await until(() => $('.hint').textContent === 'Saving…');
+    fail(new Error('offline'));
+    await until(() => $('.err').textContent.includes('offline'));
+    expect(sel.getAttribute('aria-invalid')).to.equal('true');
+    sel.selectedIndex = 2; sel.dispatchEvent(new Event('change'));
+    ok();
+    await until(() => $('.hint').textContent === 'Saved');
+    expect(sel.getAttribute('aria-invalid'), 'cleared with the failure').to.equal(null);
+    expect($('.err').textContent).to.equal('');
+    await until(() => $('.hint').textContent === '', 4000);
+    p.dispose();
+  });
+
+  it('validate() reasons: shown beside the field and announced, linked by aria-errormessage; a good value clears them', async () => {
+    const out = [];
+    const n = put(document.createElement('div'));
+    const c = fl.control({id: 'n', type: 'number', label: 'Port', min: 1, max: 9}, {cell: cell(3), set: x => out.push(x), surface: 'row'});
+    n.append(c);
+    c.value = '12';
+    c.dispatchEvent(new Event('change'));
+    const why = n.querySelector('.x3f-reason');
+    expect(why.textContent).to.equal('Not a number in range');
+    expect(why.getAttribute('role')).to.equal('alert');
+    expect(c.getAttribute('aria-invalid')).to.equal('true');
+    expect(c.getAttribute('aria-errormessage')).to.equal(why.id);
+    c.value = 'abc';
+    c.dispatchEvent(new Event('change'));
+    expect(n.querySelector('.x3f-reason').textContent, 'unparseable text still says something').to.equal('Not a valid value');
+    c.value = '5';
+    c.dispatchEvent(new Event('change'));
+    expect(n.querySelector('.x3f-reason'), 'a good value clears it').to.equal(null);
+    expect(c.getAttribute('aria-invalid')).to.equal('false');
+    expect(out).to.deep.equal([5]);
+    offs.push(fl.type('even', {validate: v => (v % 2 ? 'must be even' : null), parse: t => Number(t), controls: {}}));
+    expect(fl.reason({id: 'e', type: 'even', label: 'E'}, '3')).to.equal('Must be even');
+    expect(fl.reason({id: 'e', type: 'even', label: 'E'}, '4')).to.equal(null);
+  });
+
+  it('Escape in a built-in text control reverts a draft and is consumed; with no draft it passes on', async () => {
+    const t = put(fl.control({id: 't', type: 'text', label: 'Name'}, {cell: cell('Reader'), set() {}, surface: 'row'}));
+    let reached = 0;
+    const seen = () => { reached++; };
+    document.addEventListener('keydown', seen);
+    try {
+      const press = () => { const e = new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}); t.dispatchEvent(e); return e; };
+      t.focus();
+      t.value = 'zzzz';
+      const e1 = press();
+      expect(t.value, 'back to the stored value').to.equal('Reader');
+      expect(e1.defaultPrevented && reached === 0, 'consumed: it never reached the page').to.equal(true);
+      const e2 = press();
+      expect(e2.defaultPrevented, 'no draft: passes on').to.equal(false);
+      expect(reached).to.equal(1);
+    } finally { document.removeEventListener('keydown', seen); }
+  });
+
+  it('Back and the group buttons use the theme\'s button styles; Back is 44px on touch with its whole box hit-testable, and named by what it shows', async () => {
+    two();
+    const v = await mount(320);
+    v.box.style.setProperty('--x3-hit', '44px');
+    v.$('.grp[data-g="Look"]').click();
+    const back = v.$('.back'), cs = getComputedStyle(back), page = getComputedStyle(v.el);
+    expect(cs.fontFamily).to.equal(page.fontFamily);
+    expect(cs.fontSize, 'the system\'s control text, not the UA 13.33px').to.not.equal('13.3333px');
+    expect(cs.color, 'the theme\'s colour, not the UA button colour').to.not.equal('rgb(0, 0, 0)').and.not.equal('rgb(255, 255, 255)');
+    expect(back.getAttribute('aria-label'), 'named by its visible text').to.equal(null);
+    expect(back.textContent.trim()).to.equal('Back to Settings');
+    const b = back.getBoundingClientRect();
+    expect(b.height).to.be.at.least(43.9);
+    for (const y of [b.top + 2, b.bottom - 2]) expect(v.el.shadowRoot.elementFromPoint(b.left + 20, y)?.closest('.back'), `hit-testable at y=${Math.round(y)}`).to.equal(back);
+    v.$('.back').click();
+    const grp = getComputedStyle(v.$('.grp'));
+    expect(grp.fontFamily).to.equal(page.fontFamily);
+    expect(grp.color).to.not.equal('rgb(0, 0, 0)');
+    document.documentElement.style.fontSize = '32px';
+    try { expect(parseFloat(getComputedStyle(v.$('.grp')).minBlockSize), 'rem-based: scales with the root').to.be.at.least(88); } finally { document.documentElement.style.fontSize = ''; }
+  });
+
+  it('no group is current in the narrow list view; one is once opened; the wide layout marks the open group', async () => {
+    two();
+    define([{id: 'q.x', label: 'X', group: 'Other', type: 'toggle', default: false}]);
+    const n = await mount(320);
+    expect(n.$$('.grp').map(b => b.getAttribute('aria-current')), 'list view').to.deep.equal(n.$$('.grp').map(() => null));
+    n.$('.grp[data-g="Look"]').click();
+    expect(n.$('.grp[data-g="Look"]').getAttribute('aria-current')).to.equal('true');
+    n.$('.back').click();
+    expect(n.$$('.grp').every(b => b.getAttribute('aria-current') == null), 'back to the list').to.equal(true);
+    const w = await mount(900);
+    expect(w.$$('.grp').filter(b => b.getAttribute('aria-current') === 'true').length, 'wide: a group is always open').to.equal(1);
+    w.box.style.inlineSize = '320px';
+    await until(() => w.$$('.grp').every(b => b.getAttribute('aria-current') == null));
+    expect(w.$$('.grp').every(b => b.getAttribute('aria-current') == null), 'narrowing re-evaluates').to.equal(true);
+  });
+
+  it('forced colours: the group chevrons are drawn in their row\'s text colour (the current one on Highlight)', async () => {
+    two();
+    await executeServerCommand('media', {forcedColors: 'active'});
+    try {
+      const v = await mount(900, 'group="Look"');
+      const cur = v.$('.grp[aria-current=true]'), icon = cur.querySelector('x3ui-icon:last-child');
+      expect(getComputedStyle(icon).color, 'chevron matches the row text').to.equal(getComputedStyle(cur).color);
+      expect(getComputedStyle(icon).color).to.not.equal(getComputedStyle(cur).backgroundColor);
+    } finally { await executeServerCommand('media', {forcedColors: 'none'}); }
+  });
+
+  it('filtering announces the count (one polite status, debounced) and shows each result\'s group', async () => {
+    two();
+    define([{id: 'q.size', label: 'Size of margin', group: 'Other', type: 'number', default: 1}]);
+    const v = await mount(900, 'group="Look"');
+    const live = v.$('.live');
+    expect(live.getAttribute('role')).to.equal('status');
+    const f = v.$('.filter');
+    for (const t of ['s', 'si', 'siz']) { f.value = t; f.dispatchEvent(new Event('input')); }
+    expect(live.textContent, 'debounced: nothing yet').to.equal('');
+    await until(() => live.textContent, 1500);
+    expect(live.textContent).to.equal('Settings found: 2');
+    expect(v.$$('.crumb').map(c => c.textContent).sort(), 'each result shows its group').to.deep.equal(['Look', 'Other']);
+    f.value = 'zzz'; f.dispatchEvent(new Event('input'));
+    await until(() => live.textContent.includes('zzz'), 1500);
+    expect(live.textContent).to.equal('No settings match “zzz”');
+  });
+
+  it('a slider\'s aria-valuetext uses format() while arrowing; a colour row shows its hex and a visible well border', async () => {
+    define([
+      {id: 'z.sp', label: 'Speed', group: 'Look', type: 'range', min: 0.5, max: 3, step: 0.25, default: 1, format: v => `${v}×`},
+      {id: 'z.tint', label: 'Tint', group: 'Look', type: 'color', default: '#fffdf7'},
+    ]);
+    const v = await mount(900, 'group="Look"');
+    const r = v.row('z.sp').querySelector('input[type=range]');
+    r.focus();
+    await sendKeys({press: 'ArrowRight'});
+    await until(() => r.getAttribute('aria-valuetext') === '1.25×');
+    expect(r.getAttribute('aria-valuetext')).to.equal('1.25×');
+    expect(v.row('z.tint').querySelector('.val').textContent).to.equal('#fffdf7');
+    expect(getComputedStyle(v.row('z.tint').querySelector('input[type=color]')).borderTopColor).to.not.equal(getComputedStyle(v.$('.row')).borderBottomColor);
+  });
+
+  it('a click on a row focuses its control (a switch also flips); rows have a pointer cursor', async () => {
+    two();
+    const v = await mount(700, 'group="Look"');
+    v.row('p.dense').querySelector('.lab').click();
+    expect(prefs.cell('p.dense').getValue()).to.equal(true);
+    expect(active(v), 'the switch has focus after the click').to.equal(v.row('p.dense').querySelector('[role=switch]'));
+    v.row('p.name').querySelector('.lab').click();
+    expect(active(v)).to.equal(v.row('p.name').querySelector('input'));
+    expect(getComputedStyle(v.row('p.size')).cursor).to.equal('pointer');
+  });
+
+  it('a field being edited is scrolled above the keyboard (--x3-keyboard-inset)', async () => {
+    two();
+    document.documentElement.style.setProperty('--x3-keyboard-inset', '300px');
+    const pad = put(document.createElement('div'));
+    pad.style.cssText = `block-size:3000px;padding-block-start:${innerHeight - 90}px`;
+    const v = await mount(500, 'group="Look"', pad);
+    try {
+      const input = v.row('p.name').querySelector('input');
+      scrollTo(0, 0);
+      await frame();
+      expect(input.getBoundingClientRect().bottom, 'starts under the keyboard').to.be.above(innerHeight - 300);
+      input.focus();
+      await until(() => input.getBoundingClientRect().bottom <= innerHeight - 300 + 1);
+      expect(input.getBoundingClientRect().bottom).to.be.at.most(innerHeight - 300 + 1);
+    } finally { document.documentElement.style.removeProperty('--x3-keyboard-inset'); scrollTo(0, 0); }
+  });
+
+  it('a synced setting without a synced store warns the app (development)', async () => {
+    const warned = [], real = console.warn;
+    console.warn = (...a) => warned.push(a.join(' '));
+    try { define([{id: 'w.syn', label: 'S', group: 'W', type: 'toggle', default: false, persist: 'synced'}]); } finally { console.warn = real; }
+    expect(warned.some(w => w.includes('w.syn') && w.includes('stores.synced'))).to.equal(true);
+  });
+});
+
+describe('settings and fields demos', () => {
+  const run = async demo => {
+    const ps = [], host = document.body.appendChild(document.createElement('div')), ac = new AbortController();
+    els.push(host);
+    demo({property: () => ({subscribe: fn => { fn(undefined); return {unsubscribe() {}}; }}), panel: (n, fn) => ps.push(fn)});
+    const c = host.appendChild(document.createElement('div'));
+    ps[0](c, ac.signal);
+    return {c, host, stop: () => ac.abort()};
+  };
+  afterEach(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui-demo:')) localStorage.removeItem(k); });
+
+  it('the settings demo covers every type with descriptions, and its synced store survives a reload', async () => {
+    const mountOnce = async () => {
+      const m = await run(settingsDemo), f = m.c.querySelector('iframe');
+      await until(() => f.contentDocument.querySelector('x3ui-settings')?.shadowRoot?.querySelector('.grp'), 4000);
+      return {...m, f, el: f.contentDocument.querySelector('x3ui-settings')};
+    };
+    const a = await mountOnce();
+    const types = new Set();
+    for (const g of ['Reading', 'Appearance']) {
+      a.el.group = g;
+      await until(() => a.el.shadowRoot.querySelector('h2')?.textContent === g);
+      for (const r of a.el.shadowRoot.querySelectorAll('.row')) {
+        types.add(r.querySelector('input[type=range]') ? 'range' : r.querySelector('input[type=number]') ? 'number' : r.querySelector('input[type=text]') ? 'text' : r.querySelector('input[type=color]') ? 'color' : r.querySelector('[role=switch]') ? 'toggle' : r.querySelector('select') ? 'choice' : '?');
+        expect(r.querySelector('.desc'), `${r.dataset.id} has a description`).to.not.equal(null);
+      }
+    }
+    expect([...types].sort()).to.deep.equal(['choice', 'color', 'number', 'range', 'text', 'toggle']);
+    a.el.group = 'Reading';
+    await until(() => a.el.shadowRoot.querySelector('.row[data-id=justify] [role=switch]'));
+    a.el.shadowRoot.querySelector('.row[data-id=justify] [role=switch]').click();
+    await until(() => localStorage.getItem('x3ui-demo:pretend-server:justify') === 'true', 3000);
+    a.stop();
+    a.host.remove();
+    const b = await mountOnce();
+    b.el.group = 'Reading';
+    await until(() => b.el.shadowRoot.querySelector('.row[data-id=justify] [role=switch]'));
+    expect(b.el.shadowRoot.querySelector('.row[data-id=justify] [role=switch]').getAttribute('aria-checked'), 'All your devices: still on after a reload').to.equal('true');
+    b.stop();
+  });
+
+  it('the fields demo shows all types and the live presentation table; a resolver rule and an override change it', async () => {
+    const m = await run(fieldsDemo);
+    const root = m.c, labels = [...root.querySelectorAll('span')].map(s => s.textContent);
+    for (const l of ['Stop after', 'Speed', 'Fade out', 'When it stops', 'Title', 'Retries', 'Tint']) expect(labels, l).to.include(l);
+    const cellOf = (type, col) => [...root.querySelectorAll('table tr')].find(r => r.cells[0].textContent === type).cells[col].textContent;
+    expect(cellOf('toggle', 1)).to.equal('inline');
+    expect(cellOf('text', 2)).to.equal('step');
+    expect(cellOf('choice', 1)).to.equal('inline');
+    const [resolve, override] = root.querySelectorAll('label input[type=checkbox]');
+    resolve.click();
+    expect(cellOf('choice', 1), 'the rule changed the table').to.equal('panel');
+    resolve.click();
+    expect(cellOf('choice', 1)).to.equal('inline');
+    override.click();
+    expect(root.querySelector('input[type=checkbox][aria-label="Fade out"]'), 'the override replaced the toggle control').to.not.equal(null);
+    const retries = root.querySelector('input[type=number]');
+    retries.value = '12'; retries.dispatchEvent(new Event('change'));
+    expect(root.querySelector('.x3f-reason')?.textContent).to.equal('Not a number in range');
+    m.stop();
+  });
+
+  it('the fields demo wraps labels at word boundaries at 320 (a label never breaks mid-word)', async () => {
+    const m = await run(fieldsDemo);
+    m.host.style.inlineSize = '320px';
+    await sleep(50);
+    for (const t of ['Stop after', 'Speed', 'Fade out', 'When it stops']) {
+      const l = [...m.c.querySelectorAll('span')].find(s => s.textContent === t), one = document.createElement('span');
+      const longest = t.split(' ').sort((x, y) => y.length - x.length)[0];
+      one.textContent = longest;
+      one.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:inherit';
+      l.append(one);
+      const w = one.getBoundingClientRect().width;
+      one.remove();
+      expect(l.getBoundingClientRect().width, `${t}: wide enough for its longest word`).to.be.at.least(w - 1);
+      expect(l.getBoundingClientRect().height, `${t}: at most two lines`).to.be.below(2.6 * parseFloat(getComputedStyle(l).fontSize) * 1.5);
+    }
+    m.stop();
   });
 });

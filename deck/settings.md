@@ -43,6 +43,7 @@ prefs.cell('reader.size').onDirty(applySize);   // or hand the cell to dodo, ngi
 | `link(def)` | where a setting lives in your app's own settings UI | no links |
 | `keymap` | the screen lists "Keyboard shortcuts", opening the [keymap](./?c=%2Fkeymap.md) editor | no entry |
 | `app` | the id the local store keys by | `ui.app` |
+| `toast` | the [toast](./?c=%2Ftoast.md) driver: "Reset all" offers Undo there | an inline Undo until the next edit |
 | `dodo` | the [dodo](https://github.com/3sln/dodo) instance `<x3ui-settings>` renders with | one instance shared by every @3sln/ui screen, loaded when the first screen renders |
 
 ## Define
@@ -58,7 +59,7 @@ Every [field](./?c=%2Ffields.md) key applies. Besides those:
 |---|---|---|
 | `group` | the section in the screen and search | `General` |
 | `keywords` | extra words search matches | none |
-| `persist` | `'local'` (this device) or `'synced'` (the `synced` store; this device when there is none) | `'local'` |
+| `persist` | `'local'` (this device) or `'synced'` (the `synced` store; this device when there is none, and development builds warn) | `'local'` |
 | `link` | an href, `{command, args}`, or `null` for none; overrides the driver's `link` | the driver's `link(def)` |
 | `when` | a `Cell<boolean>`: while false the setting is hidden from the screen and search, and its command is unavailable | always |
 | `listed` | `false` keeps it out of the screen, search and commands (internal state) | `true` |
@@ -74,6 +75,7 @@ Keep device-specific settings (density, swipe sensitivity, a button's position) 
 | `status(id)` | a cell of `{state: 'ready' \| 'pending' \| 'error', reason?}` |
 | `set(id, value)` | a promise of `{ok, error?}`; it never rejects. `undefined` goes back to the default |
 | `reset(id?)` | back to the default: one setting, or all |
+| `changed(id)` | whether the value differs from the default |
 | `field(id)` | the live definition |
 | `list({all})` | listed settings whose `when` holds, in definition order (`all`: every one) |
 | `link(id)`, `open(id)` | the setting's link, and following it |
@@ -116,10 +118,13 @@ The settings screen, built from the listed settings:
 - **Narrow** (under 40rem of its own width): the groups as a list; a group opens as its own view with a Back button, and focus moves to its heading.
 - **Wide:** the groups beside the open group.
 - A filter field finds settings across groups by label, group, description and keywords.
-- Each row shows the label, description, the control and its save state: a spinner and "Saving…" while pending, the error icon and "Not saved: reason" on failure. A group's entry shows the worst state of its settings.
+- Each row shows the label, description, the control and its save state: a spinner and "Saving…" while pending, "Saved" once an async write settles, the error icon and "Not saved: reason" on failure (announced as an alert; the control is marked invalid). The description, "This device" / "All your devices" and the state are the control's accessible description. A group's entry shows the worst state of its settings.
+- A setting whose value differs from its default shows "Changed" and a Reset button (labelled "Reset <label>"); focus moves to its control. "Reset all" at the foot asks first, naming how many settings changed, then offers Undo (a toast when the app passes one, else inline until the next edit).
+- Filtering says how many settings were found (or that none match), and each result shows its group. A colour setting shows its hex value.
 - With a synced store, each row says "This device" or "All your devices".
-- A click or tap anywhere on a row operates its setting: a toggle flips, and a choice, range or text control takes focus.
-- A linked setting has an "open in settings" icon button after its control (labelled "Open <label> in Settings"). It is the only part of the row that navigates.
+- A click or tap anywhere on a row operates its setting: a toggle flips and takes focus, and a choice, range or text control takes focus. Rows highlight on hover. A focused field scrolls above the on-screen keyboard.
+- A linked setting has an "open in settings" icon button in its own column after the control (labelled "Open <label> in Settings"). It calls `prefs.open(id)`, the same path search and the palette use, and is the only part of the row that navigates. A `#…` link changes the hash of the document the screen lives in.
+- On a narrow row the control sits under the label; on wide ones controls line up in one column across rows.
 - With `keymap`, the list ends with "Keyboard shortcuts".
 - Settings added, removed or reordered while the screen is open, and changed values, update the rows in place: the control in use keeps focus and the list keeps its scroll position.
 
@@ -133,7 +138,7 @@ search.provide(prefs.source({label, order}));   // id 'settings'
 
 Search finds settings by label, group, description and keywords, and shows each with its value (a toggle with its switch). Picking a toggle flips it and leaves the search open; a choice, range, number, text or colour asks for the new value in the same field. A setting that is also a command shows only here, not again under Commands.
 
-Clicking or tapping anywhere on a row operates the setting, on every device and width. A linked setting also gets an "Open <label> in Settings" button beside its row (a sibling of the option, not inside it, and visible to assistive technology; the option's description says "Has a settings page"). It opens the setting where your app keeps it, and so do Mod+Enter and → at the end of the typed text (the field's description names Mod+Enter on devices with a keyboard and drops it inside a step). The button is not in the Tab order. Nothing else on the row navigates. A text, number or colour setting asks in the same field: the field names the current value and the empty list says the format. A `#…` link changes the hash of the document the settings live in, so an embedded page stays itself.
+A linked setting also gets an "Open <label> in Settings" button beside its row, visible to assistive technology (the option's description says "Has a settings page"). It opens the setting where your app keeps it, and so do Mod+Enter and → at the end of the typed text; the button is not in the Tab order. Nothing else on the row navigates. A text, number or colour setting asks in the same field: the field names the current value and the empty list says the format.
 
 ## Commands
 

@@ -18,12 +18,12 @@ export const prefix = app => `x3ui:v1:app:${app}:settings:`;
 /**
  * The settings driver for `ui`. Options: `fields` (required: the fields driver), `commands` (settings become
  * commands), `stores: {local?, synced?}` (local defaults to localStorage), `link(def)` (the default link back to
- * the app's own settings UI), `keymap` (the view links to the shortcuts editor), `app` (default `ui.app`), `dodo` (the
+ * the app's own settings UI), `keymap` (the view links to the shortcuts editor), `app` (default `ui.app`), `toast` (the toast driver: "Reset all" offers Undo there, else inline), `dodo` (the
  * dodo instance <x3ui-settings> renders with; default: one shared instance, loaded when the first screen renders).
  */
 export function install(ui, options = {}) {
   return single('settings', ui, options, () => {
-    const {fields, commands = null, stores = {}, link = null, keymap = null, app = ui.app ?? 'app', dodo = null} = options;
+    const {fields, commands = null, stores = {}, link = null, keymap = null, app = ui.app ?? 'app', dodo = null, toast = null} = options;
     if (DEV && !fields?.control) throw new TypeError('@3sln/ui/settings: install(ui, {fields}) needs the fields driver');
     let storage = null;
     try { storage = ui.win.localStorage; } catch { /* blocked: values last for the page */ }
@@ -32,7 +32,7 @@ export function install(ui, options = {}) {
     const go = l => (typeof l === 'string' ? (l.startsWith('#') ? ui.win.location.hash = l : ui.win.location.assign(l)) : commands?.invoke(l.command, l.args, {source: 'settings'}));
     const prefs = createPrefs({fields, commands, stores: {local, synced: stores.synced}, link, go});
     return Object.assign(prefs, {
-      keymap, dodo,
+      keymap, dodo, toast,
       /** A search source over the listed settings: `search.provide(prefs.source())`. */
       source: o => settingsSource(ui, prefs, o),
       css: {},

@@ -133,6 +133,7 @@ A control is a function:
 - Let go of everything when `signal` aborts.
 - Name the control by the field's label, keep it keyboard reachable, and show focus ([Accessibility](./?c=%2Faccessibility.md)).
 - A `step` control returns a quick-pick step `{title, sources, onPick}` instead of an element ([Quick pick](./?c=%2Fpick.md)).
+- Typed controls (number, text) mark a value they cannot take with `aria-invalid` and say why beside the field (the type's `validate` reason, announced as an alert). Escape drops a draft back to the stored value and is consumed; with no draft it passes on. A custom text control should do the same.
 - Instead of a function, give a custom element's tag name: the element is created and gets `field`, `cell`, `set`, `surface`, `presentation` and `signal` as properties.
 
 `fl.control(field, context)` makes the control: the field's own `control` first (a function or tag for every presentation but `step`, or `{[presentation]: control}`), then an app-wide override, then the type's.
@@ -158,6 +159,7 @@ const off = fl.type('duration', {
 | `override(type, presentation, control)` | replace a control app-wide; returns a disposer |
 | `resolve(rule)` | add a presentation rule; returns a disposer |
 | `presentation(field, {surface, input, count, fields})` | the presentation to use, or null |
+| `reason(field, text)` | why `text` is not a value for the field (the type's `validate` reason), else null |
 | `provide(presentation, {[type]: control})` | give types that have no control for a presentation one (app overrides still win) |
 | `control(field, context)` | the control (or step), or null |
 | `check(field)` | the development check; returns the field |

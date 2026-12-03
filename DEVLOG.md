@@ -3186,6 +3186,45 @@ core patches.
   - Harness (Chromium): 844x390 touch with a 190 px keyboard: Search list 140 px, tap plays a result; settings demo sheet shows and
     a tap toggles Justify; 1280x800 RTL: sibling Add shortcut buttons, range arrows flip ← / → on live dir changes, settings arrows -1 1.
 
+- [x] **P5.30 Settings + fields trial — round 1 fixes.** Quorum round 1 (`.claude/coord/trials/settings/round-1/synthesis.md`, build
+  eb4e861): every Direction and single-vote item, plus the coordinator's `takeRecords` regression. Commit: see branch.
+  - **Link-out:** every "Open <label> in Settings" icon is a button calling `prefs.open(id)` (no `<a href>`); a `#…` link changes the
+    hash of the screen's own document. Root cause: an anchor resolves against the embedding page's `<base>`.
+  - **Reset:** `prefs.changed(id)`; a changed row shows "Changed" (dot + text) and "Reset <label>" (`--x3-hit` high on touch); focus goes
+    to the row's control. "Reset all" at the foot: `ui.confirm` naming the count, then Undo: a toast when the app passes `toast` to
+    `settings.install` (as the keymap does), else inline until the next edit. Focus: Undo, or the first control with a toast.
+    The row's `reset` and `go` buttons stop propagation: dodo reuses the removed Reset node in the microtask re-render, so the row's
+    own click handler no longer recognised it (found by driving the demo; it flipped the switch back).
+  - **Grid:** `.rows` is a grid (text | control | link) and each row a subgrid, so controls and icons line up at every width; under
+    30rem of the screen's width the control moves under the label with the icon beside it. dodo writes an inline `display:contents`
+    on `udom-special`, so the grid override is `!important`. The view now adopts `ui.css.norm` (buttons inherit the theme font).
+  - **AT:** each control's `aria-describedby` = description, "This device/All your devices", status, error (ids always present); status
+    is a `role=status` region that is never display:none, errors a `role=alert` region, a failed save sets `aria-invalid`; "Saved"
+    shows and is announced for 2.5 s after an async write settles. Filtering sets one polite status (debounced 400 ms): "Settings
+    found: n" / "No settings match". Typed controls (number, text) show `validate()`'s reason beside the field (`role=alert`,
+    `aria-errormessage`), via new `fl.reason(field, text)`; Escape drops a draft and is consumed only when there is one.
+  - **Back/groups:** Back is an `x3-quiet` button, text "Back to Settings" (no aria-label), 44 px on touch; group buttons inherit font
+    and colour. No group is current in the narrow list view (a ResizeObserver tracks the 40rem threshold, render deferred a frame to
+    avoid the loop error). Forced colours: chevrons use CanvasText, HighlightText on the current row.
+  - **Others:** row click focuses the control (a switch also flips), hover and pointer cursor; focused fields scroll above the keyboard
+    (`scroll-margin` from `--x3-keyboard-inset`, `scrollIntoView` on focusin and visual-viewport resize, own and top window); colour rows
+    show their hex and a `--x3-fg-muted` well border; filtered rows show their group; a choice step starts on the current value (pick:
+    rows may carry `start`); DEV warns for `persist: 'synced'` with no synced store.
+  - **Demos/cards:** the settings demo's pretend server keeps its values in localStorage (a synced value survives a reload) and covers
+    range, text, number, colour, choice and toggle, each with a description; the fields demo adds text, number and colour fields,
+    wraps labels at word boundaries, and shows a live surface x type presentation table with `fl.resolve` and `fl.override` toggles.
+    settings.md's Search section no longer repeats itself. **Not reproduced:** D4 (slider `aria-valuetext` already uses `format()`,
+    arrowing gives "1.25×"; a test now pins it). Item 7 (RTL arrows) was already done by P5.29: verified, kept.
+  - **Regression (P5.29):** the settings demo called `fit.takeRecords()` on a ResizeObserver (no such method); removed. At 844x390
+    closing the sheet logs no error and the frame returns to its 334 px height (harness).
+  - **Decision (D-pending):** raise fields 4.4 -> 4.7 KB (4.65 measured) and settings view 3.1 -> 4.95 KB (4.91 measured; CSS is about
+    half). **Why:** reasons/Escape/aria-errormessage in the typed controls; the view gained reset, announcements, the grid and the
+    keyboard reveal. **Alternatives:** drop Saved/filter announcements (rejected: both are Direction items). Pick stays within 8.5 (8.49).
+  - Tests (Chromium + Firefox): settings.test.js "P5.30" and "demos" blocks; node: `changed`, synced warning. With the sources reverted
+    every new test failed except the `aria-valuetext` assertion (it already held; the same test's colour assertions failed).
+  - Harness (Chromium): 390x844 and 320x640 touch, 1280x800: link stays `about:blank#settings/size` and the demo survives; rows align;
+    Reset restores and focuses the switch; Back 48 px in the theme font; Fields labels one line at 320; 844x390 sheet close clean.
+
 
 ## Phase 6 — App migrations
 

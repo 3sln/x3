@@ -294,3 +294,33 @@ test('prefs: list() keeps definition order, hides unlisted settings and those wh
   assert.deepEqual(prefs.list().map(d => d.id), ['a', 'b']);
   assert.deepEqual(prefs.list({all: true}).map(d => d.id), ['a', 'b', 'c']);
 });
+
+test('changed(id): true only while the value differs from the default (a default cell too); reset brings it back', async () => {
+  const prefs = createPrefs({fields, stores: {local: localStore({storage: memory(), prefix: 'c:'})}});
+  const dflt = cell('m');
+  prefs.define([{id: 'a', label: 'A', type: 'choice', options: SIZES, default: dflt}, {id: 'b', label: 'B', type: 'toggle', default: false}, {id: 'n', label: 'N', type: 'number', default: 1}]);
+  assert.equal(prefs.changed('a') || prefs.changed('b') || prefs.changed('n'), false, 'nothing stored: nothing changed');
+  await prefs.set('a', 'l'); await prefs.set('b', true);
+  assert.equal(prefs.changed('a'), true);
+  assert.equal(prefs.changed('b'), true);
+  await prefs.set('a', 'm');
+  assert.equal(prefs.changed('a'), false, 'set back to the default by hand');
+  dflt.setValue('s');
+  assert.equal(prefs.changed('a'), true, 'a moved default makes a stored value differ');
+  await prefs.reset();
+  assert.equal(prefs.changed('a') || prefs.changed('b'), false);
+  assert.equal(prefs.changed('missing'), false);
+});
+
+test('a synced setting without a synced store warns (development) and is kept locally', async () => {
+  const warned = [], real = console.warn;
+  console.warn = (...a) => warned.push(a.join(' '));
+  try {
+    const prefs = createPrefs({fields, stores: {local: localStore({storage: memory(), prefix: 'w:'})}});
+    prefs.define({id: 's', label: 'S', type: 'toggle', default: false, persist: 'synced'});
+    await prefs.set('s', true);
+    assert.equal(prefs.cell('s').getValue(), true);
+  } finally { console.warn = real; }
+  assert.equal(warned.length, 1);
+  assert.match(warned[0], /stores\.synced/);
+});

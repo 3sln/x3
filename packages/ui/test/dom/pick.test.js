@@ -522,7 +522,9 @@ describe('pick: choice and range steps in the same field', () => {
     expect(key(p, 'Escape').defaultPrevented, 'Escape goes back one step first').to.equal(true);
     expect(p.dialog.open).to.equal(true);
     await enter(p);
+    expect(rowsOf(p).find(r => r.getAttribute('aria-selected') === 'true').querySelector('.t').textContent, 'a step starts on the current value').to.equal('Dark');
     key(p, 'ArrowDown');
+    key(p, 'ArrowUp');
     await enter(p);
     expect(chosen).to.deep.equal(['dark']);
     expect(await until(() => !p.dialog.open)).to.equal(true);

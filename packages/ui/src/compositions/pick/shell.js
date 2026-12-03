@@ -277,7 +277,7 @@ export function createPick(ui, options, sheet, live) {
     for (const [id, el] of secEls) if (!el.isConnected) secEls.delete(id);
 
     // 4. highlight, settle, queued Enter, announcement
-    const first = order.find(k => !want.get(k).row.disabled) ?? order[0] ?? null;
+    const first = (!qtext && order.find(k => want.get(k).row.start)) || order.find(k => !want.get(k).row.disabled) || order[0] || null; // an empty field starts on the row marked `start`
     if (restore && want.has(restore)) { active = restore; follow = false; restore = null; } else if (follow || !want.has(active)) active = first;
     if (done) restore = null;
     select(active);
@@ -554,7 +554,7 @@ export function choiceStep(ui, {title, options, value, onPick}) {
       const q = fold(text);
       return options.filter(o => !q || fold(o.label).includes(q)).map(o => {
         const on = String(o.value) === String(value);
-        return {id: String(o.value), title: o.label, icon: o.icon ?? (on ? 'check' : undefined), value: on ? cur : null, opt: o};
+        return {id: String(o.value), title: o.label, icon: o.icon ?? (on ? 'check' : undefined), value: on ? cur : null, start: on, opt: o};
       });
     }}],
     onPick: row => onPick(row.opt.value, row.opt),

@@ -229,6 +229,7 @@
     "Currently {v}": null,
     "No results": null,
     "No results for “{q}”": null,
+    "Not a valid value": null,
     "Off": null,
     "On": null,
     "Recent": null,
@@ -253,8 +254,10 @@
     }
   },
   "x3ui.settings": {
+    "All settings reset": null,
     "All your devices": null,
-    "Back": null,
+    "Back to Settings": null,
+    "Changed": null,
     "Filter settings": null,
     "Has a settings page": null,
     "Keyboard shortcuts": null,
@@ -262,9 +265,18 @@
     "Not saved": null,
     "Not saved: {reason}": null,
     "Open {label} in Settings": null,
+    "Reset": null,
+    "Reset all": null,
+    "Reset all settings?": null,
+    "Reset {label}": null,
+    "Saved": null,
     "Saving…": null,
     "Settings": null,
+    "Settings found: {n}": null,
+    "Settings restored": null,
+    "Settings you changed: {n}. Every one goes back to its default.": null,
     "This device": null,
+    "Undo reset": null,
     "{keys} opens the highlighted setting where the app keeps it": null
   }
 }
