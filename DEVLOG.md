@@ -2781,6 +2781,38 @@ core patches.
   - Toolbar budget stays 4.3 KB: 4.22 measured (the CSS comments moved out of the template string, ~0.3 KB).
   - Gates: see the reply.
 
+- [x] **P5.20 Complex views trial — round 1.** Quorum round 1 (`.claude/coord/trials/complex-views/round-1/synthesis.md`,
+  build 7026f62): every Direction item and single vote. Commit: see branch.
+  - **Decision (D-pending):** the demo becomes a working slice of an audio timeline built from existing pieces, not a
+    `@3sln/ui/timeline` composition. **Why:** the card guides app editors (plume's manuscript and audio timeline) whose data
+    models differ; a library timeline is premature, and the slice proves the patterns are buildable from popover/sheet, menu,
+    commands, keys, tooltip and toolbar. **Alternatives:** a timeline composition; revisit after the plume rebuild shows what
+    is shared.
+  - **Demo** `deck/demos/complex-views.js` + `deck/demos/complex-views/{data,style,view,timeline,grid,detail,commands}.js`:
+    one `role=grid` (rows = tracks, rowheader + clips as gridcells, counts, positions, one tab stop; arrows, Home/End,
+    Mod+Home/End, Page keys, Shift+arrows, X, Escape; focus scrolls clear of the sticky header); click selects, Shift range,
+    Mod toggle; Enter/double-click/glyph opens the detail; touch: tap opens the sheet, long-press (480 ms) starts selection
+    mode (taps toggle, bar docked at the bottom with count, Play/Split/Inspect + More, Done). Actions are commands (play,
+    split, mute, solo, retry, delete, inspect, undo, zoom in/out/fit) read by two `<x3ui-toolbar>`s, the clip menu
+    (`ui.contextMenu`, right-click and Shift+F10; its long-press is left to selection mode) and keys scoped by a
+    `timeline.focused` flag. Mute/Solo show on the track (pressed tool, mark that survives collapse, in the header name);
+    Retry shows a progress glyph then clears; Delete/Split/Nudge (Alt+arrows) with Undo. Detail: focus moves in, Tab cycles,
+    Escape returns; sheet scrolls the clip above itself and restores; "Show in timeline"; track detail lists problems worst
+    first. Zoom anchors on the pointer (Mod+wheel), pinch centre, focused clip, else playhead; fit; tiny clips within a hit
+    width merge into a counted mark (worst-state icon, name, Enter zooms to it). Clip boundaries, badge on state tokens
+    without `color-mix`, 44px hit cells via `--x3-hit`, header peek on `:focus-visible`/fine-pointer hover only, narrower
+    phone header (`min(7rem, 30cqi)`).
+  - **Card:** semantics block (grid/rowheader/gridcell, virtualised grids), keyboard rows, tiny-row colour contradiction
+    fixed, hit-size and boundary rules, anchored zoom keys, phone tap vs long-press, toolbar "enables", detail focus, hidden
+    controls reachable, `:focus-visible` CSS.
+  - **Learnt:** the keys driver skips Space/Enter on buttons, so clips are `div role=gridcell`; a popover's `opened()` focuses
+    a sheet after `x3ui-open`, so the demo focuses on the next frames; the popover does not re-track a changed anchor, so cells
+    are morphed (kept by `data-key`) instead of rebuilt, which keeps the anchor and focus alive. No library change.
+  - Tests: `test/dom/complex-views.test.js` (13 tests, Chromium + Firefox: grid model, selection, menu, long-press, actions,
+    detail focus, shadow root, anchored zoom, aggregation, hit sizes, phone header, track sheet); the shadow/RTL driven test
+    now zooms in first and opens the detail with Enter.
+  - Gates: see the reply.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's

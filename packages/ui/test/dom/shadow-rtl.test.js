@@ -158,12 +158,17 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('complex-views: the header column shrinks over the first part of the scroll; a clip opens its detail', async () => {
+    it('complex-views: the header column shrinks over the first part of the scroll; a clip opens its detail on Enter', async () => {
       m = await mount(complexViews, mode);
       const scroll = m.$('#scroll'), head = m.$('.cv-row:not(.cv-ruler) .cv-head');
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
       expect(head.getBoundingClientRect().width).to.be.closeTo(10 * rem, 1);
       const side = mode.rtl ? -1 : 1;
+      m.$('#zoom').value = '1'; // zoomed in, the timeline is wider than the view and scrolls
+      m.$('#zoom').dispatchEvent(new Event('input', {bubbles: true}));
+      await frames(2);
+      scroll.scrollLeft = 0;
+      await frames(2);
       scroll.scrollLeft = side * 2 * rem;
       await until(() => Math.abs(head.getBoundingClientRect().width - 8 * rem) < 1);
       expect(head.getBoundingClientRect().width, 'shrinks as far as it scrolled').to.be.closeTo(8 * rem, 1);
@@ -178,9 +183,8 @@ for (const mode of MODES) {
       expect(head.getBoundingClientRect().width, 'restores at the start').to.be.closeTo(10 * rem, 1);
       const clip = m.$('.cv-clip[data-state=error]'), p = m.$('#detail');
       expect(clip.getAttribute('aria-label')).to.match(/error/);
-      clip.scrollIntoView({block: 'nearest', inline: 'nearest'});
-      await frames(2);
-      clip.click();
+      clip.focus();
+      await sendKeys({press: 'Enter'});
       expect(await until(() => p.open), 'opens the detail').to.equal(true);
       expect(clip.getAttribute('aria-expanded')).to.equal('true');
       expect(m.$('#body').textContent).to.match(/provider timed out/);
