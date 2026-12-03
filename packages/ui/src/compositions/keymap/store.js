@@ -2,7 +2,7 @@
 //
 // Stored under `x3ui:v1:app:<app>:keys` as
 //   {"v":1,
-//    "change": {"<record id>": {"keys"?: ["Mod+K"], "when"?: <when data>}},          app records: new keys ([] = removed), condition
+//    "change": {"<record id>": {"keys"?: ["Mod+K"], "when"?: <when data>, "args"?: …}},  app records: new keys ([] = removed), condition, value
 //    "add": [{"id": "user:…", "command": "<name>", "keys": ["L"], "args"?: …, "when"?: <when data>}]}   records the user created
 // `<when data>` is a flag id, {not: d}, {all: [d…]} or {any: [d…]} (context's `toData`).
 // Reading never throws and never trusts the text: unreadable JSON, another version or a wrong shape is
@@ -30,6 +30,7 @@ export function parseLayer(text, check = () => null) {
     const kept = p.keys && keep(id, p.keys);
     if (kept && (kept.length || !p.keys.length)) out.keys = kept; // [] is a real choice: "removed"; all dropped is "unchanged"
     if (p.when !== undefined) out.when = p.when;
+    if (p.args !== undefined) out.args = p.args;
     if (Object.keys(out).length) layer.change[id] = out;
   }
   for (const r of Array.isArray(data.add) ? data.add : []) {

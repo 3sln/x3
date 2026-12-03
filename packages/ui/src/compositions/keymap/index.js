@@ -6,8 +6,8 @@
 //   <x3ui-key-hints>    one passive overlay for held modifiers and pending sequences
 //   <x3ui-keymap-editor> list, record, add, refuse, swap, conditions, reset (its screen and dodo load on first connect)
 //
-// Nothing listens to the document until a <x3ui-key-hints> is connected (or start() is called),
-// so an app that only wants persistence pays for no event handlers.
+// The hint handlers do not listen until a <x3ui-key-hints> is connected (or start() is called); the driver itself
+// only watches for a first hardware key (`keyboard`).
 import {single, sheet} from '../../internal/driver.js';
 import {DEV} from '#dev';
 import {editable} from '../../spine/keys.js';
@@ -84,7 +84,7 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
     for (const [id, p] of Object.entries(next.change)) {
       const when = cond(p.when);
       if (when === null) { dropped.push({id, reason: 'condition'}); delete next.change[id]; keys.remap(id, null); continue; }
-      keys.remap(id, {keys: p.keys, when});
+      keys.remap(id, {keys: p.keys, when, args: p.args});
     }
     added.forEach(off => off()); added.clear();
     next.add = next.add.filter(r => {
@@ -120,16 +120,24 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
   }
   const onStorage = e => { if (app != null && e.key === storageKey(app)) apply(e.newValue); }; // another tab changed them
   win.addEventListener?.('storage', onStorage);
-  cleanups.push(() => win.removeEventListener?.('storage', onStorage));
+  // a hardware keyboard is "seen" for the whole session once a chord, Tab, Escape, an arrow or any key outside a field is pressed
+  // (a soft keyboard types into fields and says nothing); recording is offered without a fine pointer only after that
+  let keyboard = false;
+  const onKey = ev => {
+    if (keyboard || !(ev.ctrlKey || ev.altKey || ev.metaKey || /^(Tab|Escape|Arrow)/.test(ev.key) || !editable(ev.composedPath?.()[0]))) return;
+    keyboard = true; emit('keyboard');
+  };
+  win.addEventListener?.('keydown', onKey, true);
+  cleanups.push(() => { win.removeEventListener?.('storage', onStorage); win.removeEventListener?.('keydown', onKey, true); });
 
   /**
-   * change(id, {keys?, when?, args?}): new keys (string or array) and/or a condition (data or a flag cell; `undefined`
-   * returns to the record's own) for record `id`, app or user; `args` only for a record the user created. Saved at once.
+   * change(id, {keys?, when?, args?}): new keys (string or array), a condition (data or a flag cell; `undefined`
+   * returns to the record's own) and/or a command value `args` for record `id`, app or user. Saved at once.
    */
   function change(id, patch) {
     const next = copy(), u = next.add.find(r => r.id === id), p = u ?? (next.change[id] ??= {});
     if (patch.keys !== undefined) p.keys = [].concat(patch.keys);
-    if (u && 'args' in patch) u.args = patch.args;
+    if ('args' in patch) patch.args === undefined ? delete p.args : (p.args = patch.args);
     if ('when' in patch) { const d = data(patch.when); if (d === undefined) delete p.when; else p.when = d; }
     if (u && !u.keys.length) next.add = next.add.filter(r => r !== u); // a user record with no keys is gone
     if (!u && !Object.keys(p).length) delete next.change[id];
@@ -224,6 +232,8 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
 
   Object.defineProperties(t, {
     app: {get: () => app},
+    /** Has a hardware keyboard been used this session (see `edit`'s recorder gate)? Emits `keyboard` once. */
+    keyboard: {get: () => keyboard},
     hold: {get: () => (hold ? {state: hold.state, fam: hold.fam} : {state: 'idle', fam: null})},
   });
   return Object.assign(t, {

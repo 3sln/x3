@@ -64,7 +64,8 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
 
   /* ---- records ---- */
   // a command record reads label, group, availability and (unless it has its own) `when` from the command source
-  const info = b => (b.command ? src?.info(b.command, b.args) ?? null : null);
+  const argsOf = b => overrides.get(b.id)?.args ?? b.args; // a user's value for an app record, else the record's own
+  const info = b => (b.command ? src?.info(b.command, argsOf(b)) ?? null : null);
   const own = b => (overrides.get(b.id)?.when !== undefined ? 'user' : b.when !== undefined ? 'record' : null);
   const whenOf = b => { const o = overrides.get(b.id)?.when; return o !== undefined ? o : b.when !== undefined ? b.when : info(b)?.when; };
   const opt = (b, k) => b[k] ?? info(b)?.[k];
@@ -146,7 +147,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
   }
   function run(c, e) {
     e.preventDefault(); reset();
-    try { c.b.command ? src?.run(c.b.command, c.b.args, e) : c.b.run(e); } finally { fire('run', {id: c.b.id}); }
+    try { c.b.command ? src?.run(c.b.command, argsOf(c.b), e) : c.b.run(e); } finally { fire('run', {id: c.b.id}); }
   }
 
   /** The keydown handler. Attached to the document on the first bind(); call it yourself to feed other event sources. */
@@ -203,13 +204,13 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
   const entry = b => {
     const i = info(b);
     return {
-      id: b.id, command: b.command ?? null, args: b.args, arg: i?.arg ?? null, label: labelOf(b, i), group: b.group ?? i?.group ?? 'General',
+      id: b.id, command: b.command ?? null, args: argsOf(b), arg: i?.arg ?? null, label: labelOf(b, i), group: b.group ?? i?.group ?? 'General',
       priority: pri(b), keys: [...combosOf(b)], display: combosOf(b).map(c => { try { return fmt(c); } catch { return c; } }),
       when: whenOf(b), base: b.when !== undefined ? b.when : i?.when, own: own(b), whenLabels: whenLabels(b), live: live(b),
       user: !!b.user, custom: !!b.user || overrides.has(b.id),
     };
   };
-  const plain = (b, name) => (b.command ?? b.id) === name && b.args === undefined;
+  const plain = (b, name) => (b.command ?? b.id) === name && argsOf(b) === undefined;
 
   return Object.defineProperties(t, {
     isMac: {get: () => env.mac},
@@ -237,7 +238,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     }},
     /**
      * A user override of record `id`, in memory (the keymap persists them): keys (string or array), or
-     * `{keys?, when?}` (`when` a Cell<boolean>; leave a field out to keep the record's own). `null` clears.
+     * `{keys?, when?, args?}` (`when` a Cell<boolean>; leave a field out to keep the record's own). `null` clears.
      */
     remap: {value(id, v) {
       ovOffs.get(id)?.(); ovOffs.delete(id);

@@ -86,9 +86,7 @@ Pressing `g` in `g h` waits for the next key. While it waits, `pending` events c
 
 - A sequence ends on a click, a focus move or a window blur. It never completes inside a text field: the key types normally and the sequence ends.
 - A plain key that does not continue the sequence is swallowed and runs nothing; a `{deadEnd: true, prefix}` event lets a hint say so.
-- A modified chord such as `Mod+S` cancels the sequence and is handled normally.
-- Tab, arrows, Home, End, PageUp and PageDown cancel the sequence and keep their usual action.
-- Escape cancels the sequence quietly and is swallowed before any other handler on the page sees it. Arrow, Page, Home, End and Tab keys, and modified chords, also end it quietly (a modified chord then runs as usual); only a plain key that follows nothing reports a dead end.
+- Escape ends the sequence and is consumed before any other handler on the page sees it. Tab, arrows, Home, End, PageUp, PageDown and modified chords (which then run as usual) end it quietly and keep their usual action. Only a plain key that follows nothing is swallowed and reported as a dead end.
 - `cancel()` ends a sequence without sending any key event.
 - `configure({sequenceTimeout})` sets the wait in milliseconds (default 1500). `Infinity`, or a value too large for `setTimeout`, waits until Escape, a click, a focus move or a blur.
 
@@ -113,7 +111,7 @@ kb.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
 | `keysOf(name)` | the effective keys (remaps applied) of the records that run command or record `name` as it is (records with `args` left out), ignoring `when` |
 | `list({command}?)` | every record, or one command's: `[{id, command, args, arg, label, group, priority, keys, display, when, own, whenLabels, live, user, custom}]`. `own` is `'record'` or `'user'` when the record has its own condition |
 | `bindings` | `list()` as a Cell: dirty when a record, a remap, a `when` or a command's state changes |
-| `remap(id, keys \| {keys?, when?})` | a user override of a record, in memory only (`null` clears); the keymap saves them |
+| `remap(id, keys \| {keys?, when?, args?})` | a user override of a record (keys, condition, value), in memory only (`null` clears); the keymap saves them |
 | `provide(source)` | the command source `command` records use; the commands driver provides itself |
 | `cancel()`, `pending` | end a waiting sequence; whether one is waiting |
 | `formatAria(value)` | an `aria-keyshortcuts` value as display text (`Control+K` is `⌃K` on Mac) |
