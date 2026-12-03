@@ -16,8 +16,7 @@ export const MODS = ['Ctrl', 'Alt', 'Shift', 'Meta']; // canonical order; Apple'
 const ALIAS = {Control: 'Ctrl', Option: 'Alt', Opt: 'Alt', Cmd: 'Meta', Command: 'Meta', Win: 'Meta', Super: 'Meta',
   Space: ' ', Spacebar: ' ', Esc: 'Escape', Del: 'Delete', Return: 'Enter',
   Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Minus: '-', Equal: '=', Plus: '+'};
-const US = {Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']',
-  Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`', IntlBackslash: '<'};
+const US = {Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Backquote: '`', IntlBackslash: '<'}; // the rest are ALIAS's names
 const SKIP = /^(Dead|Unidentified|Process)$/;
 const printable = s => /^[\x21-\x7e]$/.test(s);
 /** A single character that is neither letter, digit nor space: Shift is already part of it. */
@@ -36,7 +35,7 @@ export function keyOf(e, env = {}) {
   const b = env.layout?.get?.(c);
   if (b && printable(b)) return b.toLowerCase();
   if (/^Key[A-Z]$/.test(c)) return c[3].toLowerCase();
-  return US[c] ?? k;
+  return US[c] ?? ALIAS[c] ?? k;
 }
 
 /** AltGr (Ctrl+Alt on Windows, AltGraph on Linux) types a character: it is never Ctrl or Alt. */
@@ -97,10 +96,10 @@ export function identify(e, env = {}) {
 export const matches = (combo, e, env = {}) => parseCombo(combo, env)[0].canon === canonOf(e, env);
 
 const GLYPH_MAC = {Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘'};
-const WORD = {Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Meta: 'Win'};
+const WORD = {Meta: 'Win'};
 const ARROW = {ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓'};
 const MAC_KEY = {Enter: '↵', Tab: '⇥', Backspace: '⌫', Delete: '⌦'};
-const NAME = {' ': 'Space', Escape: 'Esc', PageUp: 'Page Up', PageDown: 'Page Down'};
+const NAME = {' ': 'Space', Escape: 'Esc'};
 
 /**
  * Display text for a combo. Apple glyphs (⌃⌥⇧⌘, in that order) on Mac and never translated;
@@ -110,9 +109,9 @@ const NAME = {' ': 'Space', Escape: 'Esc', PageUp: 'Page Up', PageDown: 'Page Do
 export function format(combo, env = {}, {t = w => w} = {}) {
   const tw = w => String(t(w));
   return parseCombo(combo, env).map(ch => {
-    const mods = MODS.filter(x => ch.mods.has(x)).map(x => (env.mac ? GLYPH_MAC[x] : tw(WORD[x])));
+    const mods = MODS.filter(x => ch.mods.has(x)).map(x => (env.mac ? GLYPH_MAC[x] : tw(WORD[x] ?? x)));
     const k = ch.key;
-    const key = ARROW[k] ?? (env.mac ? MAC_KEY[k] : undefined) ?? (k.length === 1 && k !== ' ' ? k.toUpperCase() : tw(NAME[k] ?? k));
+    const key = ARROW[k] || (env.mac && MAC_KEY[k]) || (k.length === 1 && k !== ' ' ? k.toUpperCase() : tw(NAME[k] ?? k.replace(/([a-z])(?=[A-Z])/g, '$1 ')));
     return env.mac ? mods.join('') + key : [...mods, key].join('+');
   }).join(` ${tw('then')} `);
 }

@@ -2844,6 +2844,51 @@ core patches.
     now zooms in first and opens the detail with Enter.
   - Gates: see the reply.
 
+- [x] **P5.22 Media trial — round 1 fixes.** Quorum round 1 (`.claude/coord/trials/media/round-1/synthesis.md`, build
+  0157ec0): the direction item, every single vote and the coordinator's RTL decision. Commit: see branch.
+  - **Decision (D-pending):** media time runs left to right, also in RTL. The scrubber (rail, knob, tap position, arrow keys)
+    and the demo's transport row (play, skip, chapter icons and their order) are not mirrored; text and the layout around them
+    still mirror. **Why:** playback direction is a tape/timeline convention, not reading direction; mirroring only the scrubber
+    left icons pointing the wrong way. **Alternatives:** mirror everything including the icons. (Coordinator decision; maintainer
+    may override.)
+  - **Decision (D-pending):** one seek step set: step 10 s, big step 30 s (Shift, Page keys); `skip` is `[step, big]`;
+    `player.back/forward` are +-step, new `player.backBig/forwardBig` carry Shift; the scrubber's arrows use the seek
+    command's step; `mediaSession` default `skip` is `[10, 10]`. **Why:** the arrows were 10/30 on the page and 5 on the
+    slider. **Alternatives:** YouTube's 5 s arrows with J/L 10 s.
+  - **Decision (D-pending):** page-scrolling keys are scoped: `mediaCommands({focused})` binds Space, the arrows and their Shift
+    forms as records whose `when` is that cell (`flags.track(el, 'player')` -> `player.focused`); without `focused` they stay
+    unbound. K, J, L, Shift+N/P and the media keys stay global (active player). **Why:** Space/arrows stole page scroll.
+    **Alternatives:** a `scope` element option the composition tracks itself (needs flags in the composition).
+  - **Decision (D-pending):** media keys display as words, via a generic camel-case split (`MediaPlayPause` -> "Media Play
+    Pause", through the `x3ui.keymap` catalogue), replacing the `PageUp`/`PageDown` entries. **Why:** core is at 26.59/26.6 KB;
+    three nicer strings did not fit, the split is smaller than the table it replaces. **Alternatives:** "Play/Pause key" strings
+    (+~40 B over core).
+  - **Decision (D-pending):** budgets: media 4.5 -> 5.9 KB (5.81: top-layer tip with hover, drift/cancel commit, Escape,
+    throttled ARIA, big-step verbs, `radios`); keys 5.0 -> 5.2 KB (5.14: focused scroll containers keep their keys). Core
+    unchanged: 26.59 KB (freed ~50 B in keys-identity: US key map reuses ALIAS, WORD map only for Win, Page names from the split).
+  - **Scrubber:** the tip is a `popover=manual` placed with `place()` (never clipped by a pane; 40 px above a finger, 16 above a
+    mouse); mouse hover shows the time (quieter, no seek); a pointercancel mid-drag commits the shown preview, `touchmove` is
+    cancelled once dragging, Escape (window capture, stopImmediatePropagation) aborts via `drag.abort()`; ARIA value written
+    on input/jump (>3 s)/focus/duration change/700 ms after the position stops/every `ariaInterval` (15 s), attributes only when
+    changed; rail `--x3-line` and thinner than the fill; halo `--x3-scrubber-halo` -> `--x3-surface` -> `--x3-bg`; knob transition
+    scaled by `--x3-motion-scale`; host padding .5rem so the knob is not clipped at the ends.
+  - **Keys driver:** a focused element that scrolls on the key's axis (computed overflow auto/scroll, body/html excluded) keeps
+    arrows, Page, Home, End and Space.
+  - **Speed:** `media.radios(group, {command, className})`: radiogroup/radio, aria-checked, roving tab stop, arrows (visual
+    in RTL), Home/End, wrap, select on move. **Demo/card:** demo above the example, `player.commands/session` names with the
+    unbound exports named once, transport/speed rows single-line down to 320 (gap 0, 46 px), tooltips `bottom`, `focused`
+    wiring, narration for the new keys; accessibility.md notes the media exception.
+  - **Learnt:** a synthetic pointercancel must use the real pointerId (Firefox's mouse is 0, Chromium's 1); `cat >` with no
+    input hangs a tool call. Harness at 390x844, 320x640, 844x390 (touch) and 1280x800: drift after a horizontal drag, a 12 px
+    drag then 54 px up, a vertical swipe from the track (no seek), hover tip, Escape (card stays open), tooltip below the play
+    button then a click on the scrubber (seeks).
+  - Tests: `test/dom/media.test.js` (37, Chromium + Firefox), `test/dom/keys.test.js` (scroll containers), `test/node/media.test.mjs`,
+    `test/node/keys.test.mjs` (media key names). Checked to fail without the fix: with the old scrubber/commands 20 media tests fail
+    (bubble, hover, cancel commit, Escape, ARIA x5, scoped keys x3, steps, RTL, motion, rail, halo, demo RTL); the keys test fails
+    without the guard (Chromium and Firefox); the key-name test fails without the display change. Not checked against a
+    pre-fix build: tooltip placement (existing `data-tip-placement`) and the radio group (new).
+  - Gates: see the reply.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's

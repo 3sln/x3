@@ -48,7 +48,7 @@ export default [
   entry('internal: cells (shared by the drivers)', 'src/internal/cells.js', 0.6), // 0.48: cell, derive, constant, isCell, ready (P5.8; was the public @3sln/ui/cell)
   entry('internal: dodo seam (an app-passed instance or one shared default, loaded on demand)', 'src/internal/dodo.js', 0.6), // 0.54: dodoFor (P5.12)
   entry('@3sln/ui/ui-flags', 'src/spine/ui-flags.js', 3), // 2.92: + toData/fromData/flags() for user conditions (P5.9; was 2.7)
-  entry('@3sln/ui/keys', 'src/spine/keys.js', 5), // 4.96: + binding records (command source, own/inherited when, args), the bindings cell (P5.9; was 4.5)
+  entry('@3sln/ui/keys', 'src/spine/keys.js', 5.2), // 5.14: + a focused scroll container keeps its scrolling keys (P5.22; was 5); 4.96: + binding records (command source, own/inherited when, args), the bindings cell (P5.9; was 4.5)
   entry('@3sln/ui/commands', 'src/spine/commands.js', 6.3), // 6.2: + params (state, run(values) with defaults, the fields option) (P5.11; was 6.1)
   entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 7.25), // 7.21: the driver (create + live picks) replaces the service (P5.3a)
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),
@@ -70,5 +70,5 @@ export default [
   entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 5.4), // 5.27: + the hint mode (keys owned until Alt lifts), the status region, paramsOf (P5.11; was 4.5; own code + internal anchors ~1.2 counted again, D075)
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
   entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 5), // 4.92: a select folds into More as a submenu, value-fit floors, parked fields, menu typeahead (P5.19); 4.25: roving, commands mirror, RTL, coarse targets; the element resolves its driver (P5.3a); measure-once folding, focus handoff, menu hints and reasons (P5.17)
-  entry('@3sln/ui/media', 'src/compositions/media/index.js', 4.5), // 4.46: the transport is cells; verbs derive from them (P5.8; was 4.3)
+  entry('@3sln/ui/media', 'src/compositions/media/index.js', 5.9), // 5.81: time tip popover + hover, commit on cancel, Escape, throttled ARIA, scoped keys, big-step verbs, radios (P5.22; was 4.5); 4.46: the transport is cells; verbs derive from them (P5.8; was 4.3)
 ];
