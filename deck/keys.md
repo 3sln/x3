@@ -86,7 +86,7 @@ Pressing `g` in `g h` waits for the next key. While it waits, `pending` events c
 
 - A sequence ends on a click, a focus move or a window blur. It never completes inside a text field: the key types normally and the sequence ends.
 - A plain key that does not continue the sequence is swallowed and runs nothing; a `{deadEnd: true, prefix}` event lets a hint say so.
-- Escape ends the sequence and is consumed before any other handler on the page sees it. Tab, arrows, Home, End, PageUp, PageDown and modified chords (which then run as usual) end it quietly and keep their usual action. Only a plain key that follows nothing is swallowed and reported as a dead end.
+- Escape ends the sequence and is consumed before any other handler on the page sees it. Tab, arrows, Home, End, PageUp, PageDown and modified chords (which then run as usual) end it quietly and keep their usual action.
 - `cancel()` ends a sequence without sending any key event.
 - `configure({sequenceTimeout})` sets the wait in milliseconds (default 1500). `Infinity`, or a value too large for `setTimeout`, waits until Escape, a click, a focus move or a blur.
 

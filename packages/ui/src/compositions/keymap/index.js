@@ -249,21 +249,23 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
      * focus). Resolves when the dialog closes.
      */
     edit(command) {
-      const d = doc.createElement('dialog'), ed = doc.createElement('x3ui-keymap-editor'), f = doc.createElement('form'), h = doc.createElement('h2'), ok = doc.createElement('button');
+      const d = doc.createElement('dialog'), ed = doc.createElement('x3ui-keymap-editor'), f = doc.createElement('form'), hd = doc.createElement('div'), h = doc.createElement('h2'), ok = doc.createElement('button');
       const tr = w => String(ui.i18n.for(d, 'x3ui.keymap')(w));
       h.id = `x3km-${++n}`;
       d.setAttribute('aria-labelledby', h.id);
       f.method = 'dialog';
-      f.style.cssText = 'display:grid;gap:var(--x3-space-3);inline-size:min(40rem,100%);--x3km-sticky:sticky;--x3km-bg:var(--x3-surface-float);--x3km-pin:calc(var(--x3km-title,2.75rem) + var(--x3-space-5))';
+      f.style.cssText = 'display:grid;gap:var(--x3-space-3);inline-size:min(40rem,100%);--x3km-title:3rem;--x3km-sticky:sticky;--x3km-bg:var(--x3-surface-float);--x3km-pin:calc(var(--x3km-title,2.75rem) + var(--x3-space-5))';
       d.style.paddingBlockStart = '0'; // the pinned title brings its own, so nothing scrolls past above it
-      // the title and the editor's filter stay put while the list scrolls (a sheet scrolls as one)
-      h.style.cssText = 'position:sticky;inset-block-start:0;z-index:2;margin:0;padding-block-start:var(--x3-space-5);display:flex;align-items:center;box-sizing:content-box;block-size:var(--x3km-title,2.75rem);background:var(--x3-surface-float)';
+      // the title, Close and the editor's filter stay put while the list scrolls (a sheet scrolls as one)
+      hd.style.cssText = 'position:sticky;inset-block-start:0;z-index:2;padding-block-start:var(--x3-space-5);display:flex;gap:var(--x3-space-2);align-items:center;box-sizing:content-box;block-size:var(--x3km-title,2.75rem);background:var(--x3-surface-float)';
+      h.style.cssText = 'margin:0;flex:1';
       ok.className = 'x3-primary';
       (ui.layers.topModal?.container ?? doc.body).append(d);
       h.textContent = tr('Keyboard shortcuts');
       ok.textContent = String(ui.i18n.for(d, 'x3ui')('Close'));
       if (command) ed.setAttribute('command', command);
-      f.append(h, ed, ok);
+      hd.append(h, ok);
+      f.append(hd, ed);
       d.append(f);
       const shown = ui.dialog(d).show({presentation: 'auto'});
       if (command) ed.reveal?.(command); // after showModal, which moves focus into the dialog

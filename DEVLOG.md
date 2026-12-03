@@ -3276,6 +3276,35 @@ core patches.
   - Harness (Chromium): 390x844 and 320x640 touch, 1280x800: link stays `about:blank#settings/size` and the demo survives; rows align;
     Reset restores and focuses the switch; Back 48 px in the theme font; Fields labels one line at 320; 844x390 sheet close clean.
 
+- [x] **P5.33 Keymap trial — round 3 fixes.** Quorum round 3 (`.claude/coord/trials/keymap/round-3/synthesis.md`, build
+  213ca68): every Fix item. Commit: see branch.
+  - **Pending recorder:** core hides `kbd` inside buttons without a fine pointer; the editor's `button kbd` rule now shows the
+    keycap in every editor button, so on a tablet the recorder reads "Q …" (was only "…").
+  - **Stale reason:** the "Connect a keyboard to record" row message is flagged and dropped when the session sees a key (the
+    recorder's `aria-describedby` goes with it); a refusal is not cleared by it.
+  - **Sheet Close:** `keymap.edit()` puts Close in the pinned header beside the title (a header div holds the `h2` and Close;
+    `--x3km-title` is 3rem so the 44 px button fits above the filter). At 320x640 scrolled halfway, Close stays at y 54-104.
+  - **Hints status:** `hide()` empties the live region; a hold or sequence that ended no longer leaves "held: shortcuts that work
+    here" in the accessibility tree (the announcement was already made).
+  - **Keys demo:** the mailbox is a `role=listbox` named "Mailbox" with `role=option`/`aria-selected` items and
+    `aria-activedescendant`; J/K move it, a click on an option focuses the list.
+  - **Condition builder:** the flags fieldset has a (screen-reader) legend "Only when these are set"; Match is a visibly labelled
+    select after the flags; a command with no condition of its own shows "Works everywhere the command does" and no separate
+    "Everywhere" (a stored empty `all` reads as the first).
+  - **Cards:** keymap.md's clash list now precedes the sentence about the prompt, the sequence-hint paragraph links keys.md instead
+    of restating the cancel keys, the value example is "+10 s", and the new behaviours are stated; keys.md drops the repeated
+    dead-end sentence.
+  - **Decision (D-pending):** raise keymap editor view 7.75 -> 7.85 KB (7.79 measured); keymap stays 7.94 of 7.95, keys 5.19 of 5.2.
+    **Why:** the visible Match label, the group legend, the keycap rule and the reason-clearing flag are ~0.05 KB in the view; two
+    local helpers that shared code measured larger. **Alternatives:** drop the "Everywhere" radio entirely for all commands (changes
+    meaning for commands with a condition); a pinned footer for Close (larger and covers the list).
+  - Tests (Chromium + Firefox): keymap.test.js "trial round 2" block (pending keycap under core's hide rule, group legend/Match order,
+    one "everywhere", reason cleared by a key, a refusal kept), the pinned-header test now checks Close, "the hints status ends" block;
+    shadow-rtl.test.js keys demo listbox (four modes). With the sources reverted the new tests failed (sticky header, keycap width,
+    Match label, radio count, reason, hold status); the listbox test fails on the old demo.
+  - Harness (Chromium): 820x1180 touch with a key seen: recorder shows `<kbd>Q</kbd> …` (38 px wide, display flex); 320x640 sheet
+    scrolled to half: Close visible at the top of the dialog.
+
 
 ## Phase 6 — App migrations
 

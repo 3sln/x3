@@ -28,12 +28,12 @@ export default driver => {
         .mail h4{margin:0;font-size:var(--x3-text-sm)}
         .mail ul{list-style:none;margin:0;padding:0}
         .mail li{padding:var(--x3-space-1) var(--x3-space-2);border-radius:var(--x3-radius-1);cursor:default}
-        .mail li[aria-current=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+        .mail li[aria-selected=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
         .mail .hint{margin:0;font-size:var(--x3-text-sm);color:var(--x3-fg-muted);min-block-size:1.5em}
         .mail dl{display:grid;grid-template-columns:auto 1fr;gap:var(--x3-space-1) var(--x3-space-3);margin:0;font-size:var(--x3-text-sm)}
         .mail dd{margin:0}
       </style>
-      <div class="mail" tabindex="0" aria-label="Mailbox"><h4></h4><ul></ul><p class="hint"></p><dl hidden></dl></div>`;
+      <div class="mail"><h4></h4><ul role="listbox" tabindex="0" aria-label="Mailbox"></ul><p class="hint"></p><dl hidden></dl></div>`;
     container.append(app);
     const say = narrate();
     const box = app.querySelector('.mail'), list = box.querySelector('ul'), hint = box.querySelector('.hint'), help = box.querySelector('dl');
@@ -44,10 +44,13 @@ export default driver => {
       list.replaceChildren(...MAIL[folder].map((subject, i) => {
         const li = document.createElement('li');
         li.textContent = subject;
-        li.setAttribute('aria-current', String(i === at));
-        li.addEventListener('click', () => { at = i; paint(); box.focus(); });
+        li.id = `mail-${i}`;
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', String(i === at));
+        li.addEventListener('click', () => { at = i; paint(); list.focus(); });
         return li;
       }));
+      list.setAttribute('aria-activedescendant', `mail-${at}`); // J and K move the current option: assistive tech follows it
     };
     const move = d => { at = Math.max(0, Math.min(MAIL[folder].length - 1, at + d)); paint(); };
     const go = f => { folder = f; at = 0; paint(); say(`A sequence: ${keys.format(f === 'Inbox' ? 'g i' : 'g s')} opened ${f}.`); };

@@ -21,7 +21,7 @@ li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--x3-space
 @container (max-width:30rem){li{grid-template-columns:minmax(0,1fr) auto}.keys{grid-column:1;justify-content:flex-start}}
 .keys{display:flex;flex-wrap:wrap;gap:.25rem;justify-content:flex-end;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 button{border:0}
-.k kbd{display:inline-flex}
+button kbd{display:inline-flex}
 .seq{display:inline-flex;gap:.3rem;align-items:center;direction:ltr;unicode-bidi:isolate}
 .k{display:inline-flex;gap:.3rem;align-items:center;min-block-size:max(2rem,var(--x3-hit));padding:0 .35rem;font-size:var(--x3-text-sm)}
 .k[aria-expanded=true]{background:var(--x3-surface-2)}
@@ -104,7 +104,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   // bindings, the layer, registrations and flags (live chips) all re-render: rows are keyed, so nothing is lost
   on(keys, 'change', schedule); on(km.commands, 'registry', schedule); on(keys, 'live', schedule);
   on(km, 'change', () => { const u = km.user(); if (undo && (Object.keys(u.change).length || u.add.length)) undo = null; schedule(); }); // the next edit ends Undo
-  on(km, 'keyboard', schedule);
+  on(km, 'keyboard', () => { for (const [id, m] of msgs) if (m.kb) msgs.delete(id); schedule(); }); // the reason to connect one is over
   offs.push(ui.i18n.watch(el, () => render()));
   offs.push(km.avoid(prefix => [...root.querySelectorAll(`.k[data-first="${CSS.escape(prefix)}"]`)].map(b => b.getBoundingClientRect())));
   keys.loadReserved().then(() => { if (el.isConnected) render(); });
@@ -304,7 +304,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
     else {
       if (!mine && p.mode) state.mode = p.mode;
       const chosen = () => Object.values(state.terms).some(Boolean);
-      const mode = p.only || (mine && chosen()) ? 'only' : !mine ? 'same' : 'always';
+      const mode = p.only || (mine && chosen()) ? 'only' : !mine || base == null ? 'same' : 'always'; // with no condition of its own, "same" already says everywhere
       const save = v => { if (e) km.change(e.id, {when: v}); else { p.when = v; render(); } };
       // "Only when…" with no flag chosen yet stores nothing: an empty condition would silently mean "everywhere"
       const saveOnly = () => save(chosen() ? unpick(state) : undefined);
@@ -316,12 +316,12 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       body = [
         h('fieldset', h('legend', tr('When this shortcut works')).classes('x3-sr-only'),
           radio('same', base == null ? tr('Works everywhere the command does') : names ? tr('Same as the app: {when}', {when: names}) : tr('Same as the app')),
-          radio('always', tr('Everywhere')), radio('only', tr('Only when…'))).key('r'),
-        mode === 'only' ? h('fieldset',
-          Object.values(state.terms).filter(Boolean).length > 1 ? h('select', opt('all', tr('All of these'), state.mode), opt('any', tr('Any of these'), state.mode))
-            .attrs({'data-f': 'wm', 'aria-label': tr('Match')}).on({change: ev => { state.mode = p.mode = ev.target.value; saveOnly(); }}) : null,
+          base == null ? null : radio('always', tr('Everywhere')), radio('only', tr('Only when…'))).key('r'),
+        mode === 'only' ? h('fieldset', h('legend', tr('Only when these are set')).classes('x3-sr-only'),
           ctx.labelled().map(f => h('label', f.label, h('select', [['', tr('Either')], ['on', tr('yes')], ['off', tr('no')]].map(([v, l]) => opt(v, l, state.terms[f.id] ?? '')))
             .attrs({'data-f': `wf:${f.id}`}).on({change: ev => { state.terms[f.id] = ev.target.value; saveOnly(); }})).key(f.id)),
+          Object.values(state.terms).filter(Boolean).length > 1 ? h('label', tr('Match'), h('select', opt('all', tr('All of these'), state.mode), opt('any', tr('Any of these'), state.mode))
+            .attrs({'data-f': 'wm'}).on({change: ev => { state.mode = p.mode = ev.target.value; saveOnly(); }})) : null,
         ).key('f') : null,
       ];
     }
@@ -371,7 +371,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
     endRec();
     if (!canRecord()) { // aria-disabled: say why here, once, not only in the footer
       const text = tr('Connect a keyboard to record');
-      msgs.set(target.row.id, {type: 'info', text}); say(text);
+      msgs.set(target.row.id, {type: 'info', text, kb: 1}); say(text);
       return back(target);
     }
     const chords = [];

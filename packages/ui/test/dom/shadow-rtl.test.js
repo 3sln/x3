@@ -193,6 +193,24 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
+    it('keys: the mailbox is a named listbox and J/K move aria-activedescendant to the current option', async () => {
+      m = await mount(keys, mode);
+      const box = m.$('[role=listbox]');
+      expect(box.getAttribute('aria-label'), 'keeps its name').to.equal('Mailbox');
+      const options = () => [...box.querySelectorAll('[role=option]')];
+      options()[0].click();
+      await frames(2);
+      expect(box.matches(':focus'), 'clicking an option focuses the list').to.equal(true);
+      expect(box.getAttribute('aria-activedescendant')).to.equal(options()[0].id);
+      await sendKeys({press: 'j'});
+      await until(() => options()[1].getAttribute('aria-selected') === 'true');
+      expect(box.getAttribute('aria-activedescendant'), 'follows J').to.equal(options()[1].id);
+      expect(options().filter(o => o.getAttribute('aria-selected') === 'true')).to.have.length(1);
+      await sendKeys({press: 'k'});
+      await until(() => options()[0].getAttribute('aria-selected') === 'true');
+      expect(box.getAttribute('aria-activedescendant'), 'follows K').to.equal(options()[0].id);
+    });
+
     it('place-basic: the tracked popover opens beside its anchor', async () => {
       m = await mount(placeBasic, mode);
       m.$('#a').click();

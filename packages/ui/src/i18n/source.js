@@ -187,6 +187,7 @@ export const source = {
   keymap83: keymap('Same as the app'),
   keymap84: keymap('Match'),
   keymap85: keymap('Either'),
+  keymap86: keymap('Only when these are set'),
   mediaPlay: media('Play'),
   mediaPause: media('Pause'),
   mediaSeek: media('Seek'),
