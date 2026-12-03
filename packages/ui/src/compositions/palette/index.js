@@ -1,10 +1,10 @@
 // @3sln/ui/palette: the commands view over a pick. `install(ui, {commands}).open()`, `<x3ui-command-palette>`
 // and the `palette.open` command (Mod+K, Mod+Shift+P, remappable) all open the same surface.
 //
-// Sections are command groups (groups that hold something live because of the current context come first,
-// and such rows carry their context as chips). Unavailable commands are hidden unless `showUnavailable`.
+// Sections are command groups (groups that hold something live because of the current flags come first,
+// and such rows carry their flags as chips). Unavailable commands are hidden unless `showUnavailable`.
 // Toggles stay open and show their state; choice and range commands ask in the same field; a plain command
-// runs after the palette has closed (focus and context are back where the user was). A leading `>` is
+// runs after the palette has closed (focus and flags are back where the user was). A leading `>` is
 // ignored, so the same text works in a search that offers commands too.
 import {DEV} from '#dev';
 import {single, uiOf, driverOf, sheet} from '../../internal/driver.js';
@@ -80,7 +80,7 @@ export function createPalette(ui, {commands, keymap = null, shortcuts = KEYS, sh
   };
   const build = () => {
     pick = picker(ui).create({
-      sources: [src], presentation, recents: recents && {key: recents}, context: commands.context,
+      sources: [src], presentation, recents: recents && {key: recents}, flags: commands.flags,
       label: () => P(t => t('Command palette')), placeholder: placeholder ?? (() => P(t => t('Run a command…'))), empty: () => P(t => t('No commands')),
       live: row => { const s = commands.get(row.id); return s ? commandRow(commands, s) : {disabled: true, why: ''}; },
       onClose: () => { const name = after; after = null; if (name) setTimeout(() => commands.invoke(name, undefined, {source: 'palette'}), 0); },

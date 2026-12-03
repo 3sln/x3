@@ -1,5 +1,6 @@
-// Import lint (D044): core must never import a composition or the spine (context, keys, commands: opt-in
-// drivers); the spine must never import a composition; the cell helpers import none of them.
+// Import lint (D044): core must never import a composition or the spine (ui-flags, keys, commands: opt-in
+// drivers); the spine must never import a composition; the internal cells import nothing of ours; core and the
+// spine never import dodo, and only the internal dodo seam (src/internal/dodo.js) loads it.
 // Usage: node scripts/lint-imports.mjs [srcDir]
 import {readdirSync, readFileSync, statSync} from 'node:fs';
 import {dirname, join, relative, resolve, sep} from 'node:path';
@@ -7,7 +8,9 @@ import {fileURLToPath} from 'node:url';
 
 const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"]+)\1/g;
 const COMPOSITION = /^@3sln\/ui\/(pick|palette|search|keymap|nook|toast|toolbar|media|audiobook|fields|settings)(\/|$)/;
-const SPINE = /^@3sln\/ui\/(context|keys|commands)(\/|$)/;
+const SPINE = /^@3sln\/ui\/(ui-flags|keys|commands)(\/|$)/;
+const DODO = /^@3sln\/dodo(\/|$)/;
+const NOWHERE = '\0'; // a bare-specifier-only rule: no relative path matches it
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
@@ -22,7 +25,7 @@ export function lintImports(src) {
   const errors = [];
   const check = (dir, label, banned) => {
     let files;
-    try { files = [...walk(resolve(src, dir))]; } catch { return; } // no such directory
+    try { const p = resolve(src, dir); files = statSync(p).isDirectory() ? [...walk(p)] : [p]; } catch { return; } // no such path
     for (const file of files) {
       const text = readFileSync(file, 'utf8');
       for (const m of text.matchAll(SPEC)) {
@@ -34,10 +37,12 @@ export function lintImports(src) {
       }
     }
   };
-  check('core', 'core', [['composition', compositions, COMPOSITION], ['spine', spine, SPINE]]);
-  check('spine', 'spine', [['composition', compositions, COMPOSITION]]);
-  // @3sln/ui/cell is the protocol helpers alone: DOM-free and dependent on nothing
-  check('cell', 'cell', [['composition', compositions, COMPOSITION], ['spine', spine, SPINE], ['core', resolve(src, 'core'), /^@3sln\/ui$/]]);
+  const dodo = ['dodo', NOWHERE, DODO];
+  check('core', 'core', [['composition', compositions, COMPOSITION], ['spine', spine, SPINE], dodo]);
+  check('spine', 'spine', [['composition', compositions, COMPOSITION], dodo]);
+  check('compositions', 'a composition', [dodo]); // through internal/dodo.js (the shared, lazy instance or the app's)
+  // the internal cells are the protocol helpers alone: DOM-free and dependent on nothing
+  check('internal/cells.js', 'internal/cells.js', [['composition', compositions, COMPOSITION], ['spine', spine, SPINE], ['core', resolve(src, 'core'), /^@3sln\/ui$/], dodo]);
   return errors;
 }
 

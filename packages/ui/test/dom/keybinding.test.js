@@ -63,12 +63,12 @@ describe('<x3ui-command-keybinding>', () => {
   });
 
   it('show="live" lists only the shortcuts whose condition holds now', async () => {
-    sp.context.define('kb.reading', {label: 'Reading'});
-    later(() => sp.context.set('kb.reading', false));
-    later(sp.commands.register({name: 'kb.next', label: 'Next', keys: ['n', {keys: 'Space', when: sp.context.cell('kb.reading')}], run() {}}));
+    sp.flags.define('kb.reading', {label: 'Reading'});
+    later(() => sp.flags.set('kb.reading', false));
+    later(sp.commands.register({name: 'kb.next', label: 'Next', keys: ['n', {keys: 'Space', when: sp.flags.cell('kb.reading')}], run() {}}));
     const el = mount('<x3ui-command-keybinding command="kb.next" show="live"></x3ui-command-keybinding>');
     expect(keysOf(el)).to.deep.equal(['N'], 'records with args or a condition elsewhere are not the command as it is… N only');
-    sp.context.set('kb.reading', true);
+    sp.flags.set('kb.reading', true);
     await settle();
     expect(keysOf(el)).to.deep.equal(['N', 'Space']);
   });

@@ -1,16 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createCommands} from '../../src/spine/commands.js';
-import {createContext, all, not} from '../../src/spine/context.js';
-import {cell, derive} from '../../src/cell/index.js';
+import {createFlags, all, not} from '../../src/spine/ui-flags.js';
+import {cell, derive} from '../../src/internal/cells.js';
 import {createKeys} from '../../src/spine/keys.js';
 import {DEV} from '#dev';
 
-// No DOM: the registry runs against a fresh context and a recording stand-in for ui.keys
+// No DOM: the registry runs against a fresh flags and a recording stand-in for ui.keys
 // (plus one test against the real createKeys, which touches the document only on first dispatch).
 const tick = () => new Promise(r => setTimeout(r, 0));
 function make(extra = {}) {
-  const context = createContext({window: {}});
+  const flags = createFlags({window: {}});
   const bound = new Map(); // what ui.keys would hold
   const keys = Object.assign(new EventTarget(), {
     isMac: false,
@@ -19,16 +19,16 @@ function make(extra = {}) {
     format: k => k,
     provide(p) { this.src = p; return () => {}; }, // the command source records read labels and availability from
   });
-  const c = createCommands({context, keys, i18n: null, ...extra});
-  return {c, context, keys, bound};
+  const c = createCommands({flags, keys, i18n: null, ...extra});
+  return {c, flags, keys, bound};
 }
 const count = (c, type) => { const n = {n: 0}; c.addEventListener(type, () => n.n++); return n; };
 
 test('the real ui.keys accepts the bindings (default keys, remappable)', () => {
-  const context = createContext({window: {}});
+  const flags = createFlags({window: {}});
   const doc = {addEventListener() {}, removeEventListener() {}};
   const keys = createKeys({platform: false, window: {document: doc, addEventListener() {}, removeEventListener() {}, navigator: {}}});
-  const c = createCommands({context, keys, i18n: null});
+  const c = createCommands({flags, keys, i18n: null});
   c.register({name: 'a', keys: ['Mod+B']});
   assert.deepEqual(keys.keysOf('a'), ['Mod+B']);
   keys.remap('a', ['Mod+J']);
@@ -214,13 +214,13 @@ test('a throwing cell: unavailable with an error reason, reported once through `
   assert.deepEqual(errs.map(e => e[1]), ['store down', 'again']);
 });
 
-test('when is a Cell<boolean>: context flags with their labels as the reason, or an app cell', async () => {
-  const {c, context} = make();
-  context.define('player.visible', {label: 'Player is showing'});
-  context.define('book.open', {label: 'A book is open'});
-  c.register({name: 'p', when: context.cell('player.visible')});
-  c.register({name: 'q', when: context.cell('player.visible'), unavailable: 'Start a book first'});
-  c.register({name: 'r', when: all(context.cell('book.open'), not(context.cell('player.visible')))});
+test('when is a Cell<boolean>: UI flags with their labels as the reason, or an app cell', async () => {
+  const {c, flags} = make();
+  flags.define('player.visible', {label: 'Player is showing'});
+  flags.define('book.open', {label: 'A book is open'});
+  c.register({name: 'p', when: flags.cell('player.visible')});
+  c.register({name: 'q', when: flags.cell('player.visible'), unavailable: 'Start a book first'});
+  c.register({name: 'r', when: all(flags.cell('book.open'), not(flags.cell('player.visible')))});
   const online = cell(false);
   c.register({name: 's', when: online, whenLabel: 'Online'});
   assert.equal(c.get('p').enabled, false);
@@ -234,10 +234,10 @@ test('when is a Cell<boolean>: context flags with their labels as the reason, or
   assert.equal((await c.invoke('p')).ok, false);
   assert.deepEqual(refused, ['p']);
   const chg = count(c, 'change');
-  context.set('player.visible');
+  flags.set('player.visible');
   online.setValue(true);
   await tick();
-  assert.equal(chg.n, 1); // context changes repaint
+  assert.equal(chg.n, 1); // flag changes repaint
   assert.equal(c.get('p').enabled, true);
   assert.equal(c.get('s').enabled, true);
   assert.equal((await c.invoke('p')).ok, true);
@@ -352,7 +352,7 @@ test('a command registered for a layer is unavailable (with a reason) while that
   assert.deepEqual(c.list().map(s => s.name), ['mine']);
 });
 
-test('without keys: no shortcuts; without context: `when` still works (it is a cell)', async () => {
+test('without keys: no shortcuts; without flags: `when` still works (it is a cell)', async () => {
   const c = createCommands({i18n: null});
   const ok = cell(false);
   c.register({name: 'a', keys: ['Mod+B'], when: ok, whenLabel: 'Editor ready'});
@@ -360,7 +360,7 @@ test('without keys: no shortcuts; without context: `when` still works (it is a c
   assert.equal(s.enabled, false);
   assert.deepEqual([s.keys, s.display, s.whenLabels], [[], [], ['Editor ready']]);
   assert.equal(c.keys, null);
-  assert.equal(c.context, null);
+  assert.equal(c.flags, null);
   ok.setValue(true);
   s = c.get('a');
   assert.equal(s.enabled, true);

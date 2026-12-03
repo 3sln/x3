@@ -25,7 +25,7 @@ import {install} from '../../core/install.js';
 import {sheet as built} from '../../internal/driver.js';
 import {aria} from '../../core/keys-identity.js';
 import {anchors} from '../../internal/anchors.js';
-import {derive} from '../../cell/index.js';
+import {derive} from '../../internal/cells.js';
 import {paramsOf, read} from '../fields/schema.js';
 import {provideFast, FAST_CSS} from '../fields/fast.js';
 

@@ -3,7 +3,7 @@ import {spine} from './spine.js';
 import {explain} from './explain.js';
 
 // A mailbox you drive from the keyboard: J/K move, the sequences G I and G S switch folders, ? shows
-// the shortcuts. Every binding has `when: context.cell('mail.focused')`, so the keys only work while the mailbox
+// the shortcuts. Every binding has `when: flags.cell('mail.focused')`, so the keys only work while the mailbox
 // has focus and never steal letters from the rest of the page.
 const MAIL = {
   Inbox: ['Lunch on Friday?', 'Your invoice for November', 'Re: deck review notes', 'Build passed on main'],
@@ -12,7 +12,7 @@ const MAIL = {
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
-    const {keys, context} = spine(ui);
+    const {keys, flags} = spine(ui);
     const {steps, narrate} = explain(container);
     const k = c => `<kbd>${keys.format(c)}</kbd>`;
     container.append(steps(
@@ -51,8 +51,8 @@ export default driver => {
     const move = d => { at = Math.max(0, Math.min(MAIL[folder].length - 1, at + d)); paint(); };
     const go = f => { folder = f; at = 0; paint(); say(`A sequence: ${keys.format(f === 'Inbox' ? 'g i' : 'g s')} opened ${f}.`); };
 
-    const stop = context.track(box, 'mail', {labels: {focused: 'Mailbox is focused'}});
-    const bind = (id, label, combo, run) => keys.bind({id, label, group: 'Mail', keys: [combo], when: context.cell('mail.focused'), run});
+    const stop = flags.track(box, 'mail', {labels: {focused: 'Mailbox is focused'}});
+    const bind = (id, label, combo, run) => keys.bind({id, label, group: 'Mail', keys: [combo], when: flags.cell('mail.focused'), run});
     const offs = [
       bind('mail.next', 'Next message', 'j', () => move(1)),
       bind('mail.prev', 'Previous message', 'k', () => move(-1)),

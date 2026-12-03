@@ -9,7 +9,7 @@
 //
 // Defining an id again stacks: the newest definition is live, disposing it brings the previous one back.
 import {DEV} from '#dev';
-import {isCell, ready} from '../../cell/index.js';
+import {isCell, ready} from '../../internal/cells.js';
 
 const NONE = Symbol('none');
 const READY = Object.freeze({state: 'ready'}), PENDING = Object.freeze({state: 'pending'});

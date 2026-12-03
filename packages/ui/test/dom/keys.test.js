@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {sendKeys, sendMouse} from '@web/test-runner-commands';
 import {createKeys} from '../../src/spine/keys.js';
-import {createContext, fromAttribute} from '../../src/spine/context.js';
+import {createFlags, fromAttribute} from '../../src/spine/ui-flags.js';
 import {createLayers} from '../../src/core/layers.js';
 
 // Platform spoofing that really reaches the module: navigator.platform is redefined
@@ -45,12 +45,12 @@ async function clickUntil(position, seen) {
   }
   expect(seen(), 'the click reached the page').to.equal(true);
 }
-function make({context, ...opts} = {}) {
+function make({flags, ...opts} = {}) {
   const k = createKeys(opts);
   later(() => k.dispose());
   const ran = [];
   // 'a !b' here is shorthand for the context's flag cells (all/not), the `<x3ui-command when>` grammar
-  const when = w => (typeof w === 'string' ? fromAttribute(context, w) : w);
+  const when = w => (typeof w === 'string' ? fromAttribute(flags, w) : w);
   const bind = (id, keysDef, extra = {}) => k.bind({id, keys: keysDef, run: () => ran.push(id), ...extra, when: when(extra.when)});
   return {k, ran, bind};
 }
@@ -268,21 +268,21 @@ describe('sequenceTimeout', () => {
   });
 });
 
-describe('when: ranking context flag cells', () => {
+describe('when: ranking UI flag cells', () => {
   it('focus (4) beats a visible flag (1) beats nothing; focus inside a shadow root counts', async () => {
-    const context = createContext();
-    const {bind, ran} = make({context});
+    const flags = createFlags();
+    const {bind, ran} = make({flags});
     const h = mount('<div id="t"></div><div id="p" style="height:20px;background:#ccc">player</div><button id="o">o</button>');
     const t = h.querySelector('#t');
     const root = t.attachShadow({mode: 'open'});
     root.innerHTML = '<button id="in">in</button>';
-    const offs = [context.track(t, 'table'), context.track(h.querySelector('#p'), 'player', {focus: false, visible: true})];
+    const offs = [flags.track(t, 'table'), flags.track(h.querySelector('#p'), 'player', {focus: false, visible: true})];
     later(() => offs.forEach(o => o()));
     bind('base', 'x');
     bind('player', 'x', {when: 'player.visible'});
     bind('table', 'x', {when: 'table.focused', priority: -5});
     await sleep(150); // IntersectionObserver reports the player on screen
-    expect(context.has('player.visible')).to.equal(true);
+    expect(flags.has('player.visible')).to.equal(true);
     h.querySelector('#o').focus();
     press({key: 'x', code: 'KeyX'});
     expect(ran.at(-1)).to.equal('player');
@@ -291,14 +291,14 @@ describe('when: ranking context flag cells', () => {
     expect(ran.at(-1)).to.equal('table');
   });
 
-  it('a live event fires when context changes, and candidates() follows it', async () => {
-    const context = createContext();
-    const {k, bind} = make({context});
+  it('a live event fires when a flag changes, and candidates() follows it', async () => {
+    const flags = createFlags();
+    const {k, bind} = make({flags});
     bind('a', 'Alt+x', {when: 'mode'});
     const seen = [];
     k.addEventListener('live', () => seen.push(1));
     expect(k.candidates({mods: ['Alt']})).to.deep.equal([]);
-    context.set('mode');
+    flags.set('mode');
     await sleep(20);
     expect(seen.length).to.equal(1);
     expect(k.candidates({mods: ['Alt']}).map(c => c.id)).to.deep.equal(['a']);

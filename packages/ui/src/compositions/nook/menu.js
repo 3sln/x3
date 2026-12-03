@@ -150,7 +150,7 @@ function build(nook, ui) {
       on('change', paint);
       on('registry', paint);
       offs.push(pick.track(cmds));
-      const thaw = cmds.context?.freeze();
+      const thaw = cmds.flags?.freeze();
       if (thaw) offs.push(thaw);
       pop.show(from);
       from.setAttribute('aria-expanded', 'true');

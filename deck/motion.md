@@ -17,9 +17,6 @@ Built-in names: `fade`, `fade-out`, `rise`, `enter`, `exit`, `pop`, `sheet-up`, 
 // Web Animations API
 el.animate(ui.motion.enter, ui.motion.timing('enter'));
 ui.motion.play(el, 'enter');
-
-// dodo presence animation
-withPresence(open$, view, {spawn: ui.motion.spec('enter'), despawn: ui.motion.spec('exit')});
 ```
 
 ```css
@@ -44,6 +41,23 @@ Pass an element as `el` to read tokens and reduced-motion state from its subtree
 
 - `spec()` is read when each transition starts, so the tokens and reduced-motion state of that moment apply.
 - Exit motions use `fill: forwards` and enter motions `backwards`, so with `withPresence` the exit holds until the node is hidden.
+
+## With dodo
+
+`spec(name)` returns a spec for [dodo's `withPresence`](https://github.com/3sln/dodo/blob/main/deck/animate.md): the element plays `enter` as it appears and `exit` before it is removed.
+
+```js
+import {div} from '@3sln/dodo';
+import {cell} from '@3sln/dodo/reactive';
+import {withPresence} from '@3sln/dodo/animate';
+
+const open = cell(false);
+const panel = withPresence(open, () => div('Filters…').classes('panel'), {
+  spawn: ui.motion.spec('enter'),
+  despawn: ui.motion.spec('exit'),
+  mode: 'remove',
+});
+```
 
 ## CSS
 

@@ -13,7 +13,7 @@ import * as media from '../../src/compositions/media/index.js';
 import * as nook from '../../src/compositions/nook/index.js';
 import * as fields from '../../src/compositions/fields/index.js';
 import * as settings from '../../src/compositions/settings/index.js';
-import * as contextMod from '../../src/spine/context.js';
+import * as flagsMod from '../../src/spine/ui-flags.js';
 import * as keysMod from '../../src/spine/keys.js';
 import * as commandsMod from '../../src/spine/commands.js';
 import {spine} from './spine.js';
@@ -107,14 +107,14 @@ describe('composition drivers', () => {
 
   it('context, keys and commands are drivers too: one per ui, dispose forgets them; no css when they have no sheets', () => {
     const ui = install(frame().contentDocument);
-    const c = contextMod.install(ui), k = keysMod.install(ui), m = commandsMod.install(ui, {keys: k, context: c});
-    for (const [mod, d, o] of [[contextMod, c, {}], [keysMod, k, {}], [commandsMod, m, {keys: k, context: c}]]) {
+    const c = flagsMod.install(ui), k = keysMod.install(ui), m = commandsMod.install(ui, {keys: k, flags: c});
+    for (const [mod, d, o] of [[flagsMod, c, {}], [keysMod, k, {}], [commandsMod, m, {keys: k, flags: c}]]) {
       expect(mod.install(ui, o)).to.equal(d);
       expect(typeof d.dispose).to.equal('function');
     }
     for (const n of ['context', 'keys', 'commands']) expect(ui[n], n).to.equal(undefined);
     m.dispose();
-    expect(commandsMod.install(ui, {keys: k, context: c})).to.not.equal(m);
+    expect(commandsMod.install(ui, {keys: k, flags: c})).to.not.equal(m);
   });
 
   it('ui.dispose() leaves drivers to their owner', () => {

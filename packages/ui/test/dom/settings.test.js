@@ -7,8 +7,10 @@ import * as fieldsDrv from '../../src/compositions/fields/index.js';
 import * as settingsDrv from '../../src/compositions/settings/index.js';
 import {install as installSearch} from '../../src/compositions/search/index.js';
 import {spine} from './spine.js';
-import {cell} from '../../src/cell/index.js';
-import {executeServerCommand} from '@web/test-runner-commands';
+import {cell} from '../../src/internal/cells.js';
+import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
+import {dodoFor, defaultLoads} from '../../src/internal/dodo.js';
+import {dodo as makeDodo} from '@3sln/dodo';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // real input: a touch tap in Chromium (CDP), a real mouse click in Firefox (Playwright has no touch injection there)
@@ -129,6 +131,74 @@ describe('<x3ui-settings>', () => {
   };
   const shown = x => x.checkVisibility();
 
+  it('installing settings loads no dodo: it loads when the first screen renders', async () => {
+    expect(defaultLoads()).to.equal(0);
+    reading();
+    await view(320);
+    expect(defaultLoads()).to.equal(1);
+  });
+
+  it('real input: focus and scroll stay on a control while settings are added, removed and reordered, and values change', async () => {
+    const offSkip = prefs.define({id: 'play.skip', label: 'Skip silence', group: 'Playback', type: 'toggle', default: false});
+    define([
+      {id: 'play.speed', label: 'Speed', group: 'Playback', type: 'range', min: 0.5, max: 3, step: 0.25, default: 1},
+      {id: 'play.gap', label: 'Gap', group: 'Playback', type: 'choice', options: SIZES, default: 'm'},
+    ]);
+    const v = await view(700, 'group="Playback"');
+    const scroller = v.el.parentNode;
+    scroller.style.blockSize = '120px';
+    scroller.style.overflow = 'auto';
+    v.$('.row[data-id="play.speed"]').scrollIntoView({block: 'start'});
+    await tap(v.$('.row[data-id="play.speed"] .lab'));
+    const slider = v.$('.row[data-id="play.speed"] input[type=range]');
+    await until(() => v.el.shadowRoot.activeElement === slider);
+    expect(v.el.shadowRoot.activeElement).to.equal(slider, 'the label focused the slider');
+    const at = () => slider.getBoundingClientRect().top - scroller.getBoundingClientRect().top, top = at();
+    const ids = () => v.$$('.row').map(r => r.dataset.id);
+    const boost = prefs.define({id: 'play.boost', label: 'Boost', group: 'Playback', type: 'toggle', default: false}); // add
+    await sleep(0);
+    expect(ids()).to.deep.equal(['play.skip', 'play.speed', 'play.gap', 'play.boost']);
+    offSkip(); // reorder: the setting above the slider moves below it
+    offs.push(prefs.define({id: 'play.skip', label: 'Skip silence', group: 'Playback', type: 'toggle', default: true}));
+    await sleep(0);
+    expect(ids()).to.deep.equal(['play.speed', 'play.gap', 'play.boost', 'play.skip']);
+    boost(); // and one goes
+    await prefs.set('play.gap', 'l'); // a value elsewhere changes
+    await sleep(0);
+    expect(ids()).to.deep.equal(['play.speed', 'play.gap', 'play.skip']);
+    expect(v.$('.row[data-id="play.speed"] input[type=range]')).to.equal(slider, 'the same control element');
+    expect(v.el.shadowRoot.activeElement).to.equal(slider, 'focus stayed on the slider');
+    expect(Math.abs(at() - top)).to.be.below(2, 'the slider stayed where it was in the scrolled view');
+    await sendKeys({press: 'ArrowRight'}); // the keyboard still drives the slider
+    await until(() => prefs.cell('play.speed').getValue() !== 1);
+    expect(prefs.cell('play.speed').getValue()).to.equal(1.25);
+  });
+
+  it('renders with the dodo instance the app passes; the default instance is loaded once and shared', async () => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    els.push(f);
+    await new Promise(r => { if (f.contentDocument.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
+    const mine = makeDodo(), seen = {n: 0};
+    const passed = {...mine, reconcile: (...a) => (seen.n++, mine.reconcile(...a))};
+    const u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    const p = settingsDrv.install(u, {fields, dodo: passed});
+    offs.push(() => p.dispose());
+    p.define({id: 'x.one', label: 'One', group: 'X', type: 'toggle', default: false});
+    f.contentDocument.body.innerHTML = '<x3ui-settings></x3ui-settings>';
+    const el = f.contentDocument.querySelector('x3ui-settings');
+    await el.ready;
+    expect(seen.n).to.be.above(0, 'the passed instance rendered the screen');
+    expect(!!el.shadowRoot.querySelector('.row[data-id="x.one"] [role=switch]')).to.equal(true);
+    const loads = defaultLoads();
+    expect((await dodoFor(passed)).watch === (await dodoFor(passed)).watch).to.equal(true, 'one watch per instance');
+    expect((await dodoFor()).watch === (await dodoFor(passed)).watch).to.equal(false);
+    reading();
+    await view(320);
+    await view(700); // two more screens on the default instance
+    expect(defaultLoads()).to.equal(loads, 'the default instance is not loaded again');
+    expect(await dodoFor() === await dodoFor(null)).to.equal(true, 'one shared default kit');
+  });
+
   it('narrow: the grouped list, then a group pushed with Back; focus moves to its heading and back to the group', async () => {
     reading();
     const v = await view(320);
@@ -176,7 +246,7 @@ describe('<x3ui-settings>', () => {
     const go = v.$('.row[data-id="reader.justify"] .go');
     expect(go.getAttribute('aria-label')).to.equal('Open Justify text in settings');
     expect(go.querySelector('x3ui-icon').getAttribute('key')).to.equal('go-to');
-    expect(go.previousElementSibling.matches('[role=switch]')).to.equal(true, 'the icon trails the control');
+    expect(!!go.previousElementSibling.querySelector('[role=switch]')).to.equal(true, 'the icon trails the control');
     await tap(go);
     await until(() => ran.length);
     expect(ran).to.deep.equal([{id: 'reader.justify'}]);

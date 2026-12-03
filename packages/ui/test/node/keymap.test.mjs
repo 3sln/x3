@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {parseLayer, stringifyLayer, storageKey} from '../../src/compositions/keymap/store.js';
 import {createKeymap} from '../../src/compositions/keymap/index.js';
 import {createKeys} from '../../src/spine/keys.js';
-import {createContext, all, not} from '../../src/spine/context.js';
+import {createFlags, all, not} from '../../src/spine/ui-flags.js';
 import {createCommands} from '../../src/spine/commands.js';
-import {cell} from '../../src/cell/index.js';
+import {cell} from '../../src/internal/cells.js';
 import {DEV} from '#dev';
 
 const memory = (init = {}) => {
@@ -13,11 +13,11 @@ const memory = (init = {}) => {
   return {data, getItem: k => data[k] ?? null, setItem: (k, v) => { data[k] = String(v); }, removeItem: k => { delete data[k]; }};
 };
 // a DOM-free "ui": the registry (it never touches the DOM until it must) and the globals Node has
-const make = (storage, {mac = false, tabDigits = !mac, app, context = null, commands = false} = {}) => {
+const make = (storage, {mac = false, tabDigits = !mac, app, flags = null, commands = false} = {}) => {
   const keys = createKeys({platform: mac, window: {}});
   const ui = {win: globalThis, doc: {}, keys, layers: {blocking: false}, app};
-  const cmds = commands ? createCommands({keys, context, i18n: null}) : null;
-  return {ui, keys, cmds, km: createKeymap(ui, cmds ? {commands: cmds, storage, tabDigits} : {keys, context, storage, tabDigits})};
+  const cmds = commands ? createCommands({keys, flags, i18n: null}) : null;
+  return {ui, keys, cmds, km: createKeymap(ui, cmds ? {commands: cmds, storage, tabDigits} : {keys, flags, storage, tabDigits})};
 };
 const bind = (keys, id, ks, extra = {}) => keys.bind({id, keys: ks, run() {}, label: id, ...extra});
 // stored text for plain key changes, and the plain key changes of stored text
@@ -178,7 +178,7 @@ test('validate: duplicate is a problem to resolve, a different context is only i
   bind(keys, 'a', ['Mod+K']);
   bind(keys, 'b', ['Mod+J']);
   bind(keys, 'c', ['g h']);
-  bind(keys, 'd', ['Mod+K'], {when: createContext({window: {}}).cell('edit')});
+  bind(keys, 'd', ['Mod+K'], {when: createFlags({window: {}}).cell('edit')});
   const dup = km.validate('b', 'Mod+K').problems.map(p => p.reason);
   assert.ok(dup.includes('context') || dup.includes('duplicate'));
   assert.equal(km.validate('b', 'g').problems.some(p => p.reason === 'prefix'), true);

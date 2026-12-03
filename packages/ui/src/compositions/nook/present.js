@@ -8,7 +8,7 @@
 // Each is a plain popover (Escape and a tap outside close it), focus goes into it, and a changed range says so
 // with Undo when nook has a toast driver.
 import {sheet} from '../../internal/driver.js';
-import {cell} from '../../cell/index.js';
+import {cell} from '../../internal/cells.js';
 import {paramsOf, read} from '../fields/schema.js';
 import {provideFast} from '../fields/fast.js';
 

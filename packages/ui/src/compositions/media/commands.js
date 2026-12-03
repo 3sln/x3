@@ -10,13 +10,13 @@
 // transport supports them. Options:
 //   commands                    the commands driver to register with (required)
 //   prefix  'player'            command names are `${prefix}.toggle`, ...
-//   when    context terms       e.g. 'player.visible': every verb needs it (a verb is also disabled until loaded)
+//   when    flags terms       e.g. 'player.visible': every verb needs it (a verb is also disabled until loaded)
 //   skip    [10, 30]            seconds for back and forward
 //   rates   [0.8, 1, 1.25, 1.5, 2]
 //   quick   {toggle: 99, seek: 85}   nook-strip priorities by verb (the rest stay out of the strip)
 //   keys    false | {toggle: [...]}  disable default keys, or override per verb
 import {DEV} from '#dev';
-import {derive} from '../../cell/index.js';
+import {derive} from '../../internal/cells.js';
 import {loaded} from './transport.js';
 
 export const KEYS = {

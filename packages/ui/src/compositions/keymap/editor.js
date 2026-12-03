@@ -7,7 +7,7 @@
 // Fully keyboard operable: Tab to a row's buttons, Enter or Space to start, press the shortcut, Escape cancels.
 import {h} from './dom.js';
 import {own} from './hints.js';
-import {chips, toData} from '../../spine/context.js';
+import {chips, toData} from '../../spine/ui-flags.js';
 
 export const EDITOR_CSS = `
 :host{display:block;color:var(--x3-fg);container-type:inline-size}
@@ -238,7 +238,7 @@ export function makeEditor(win, of = own) {
 
     /** Advanced: the condition, as data over the app's labelled flags. An app cell (no data) is shown, not edited. */
     #condition(doc, r, p) {
-      const tr = this.#t, km = this.#km, ctx = km.context, e = p.rec, base = e ? e.base : r.s?.when;
+      const tr = this.#t, km = this.#km, ctx = km.flags, e = p.rec, base = e ? e.base : r.s?.when;
       const stored = e ? (e.user ? km.user().add.find(x => x.id === e.id)?.when : km.user().change[e.id]?.when) : p.when;
       const mine = stored !== undefined;
       // the app's own condition must be data to start from; an app cell is shown, not edited
@@ -255,7 +255,7 @@ export function makeEditor(win, of = own) {
           h(doc, 'select', {'data-f': 'wm', 'aria-label': tr('Only when…'), onchange: ev => { state.mode = ev.target.value; save(unpick(state)); }},
             h(doc, 'option', {value: 'all', selected: state.mode === 'all'}, tr('All of these')),
             h(doc, 'option', {value: 'any', selected: state.mode === 'any'}, tr('Any of these'))),
-          ...ctx.flags().map(f => h(doc, 'label', '', f.label, h(doc, 'select', {'data-f': `wf:${f.id}`, onchange: ev => { state.terms[f.id] = ev.target.value; save(unpick(state)); }},
+          ...ctx.labelled().map(f => h(doc, 'label', '', f.label, h(doc, 'select', {'data-f': `wf:${f.id}`, onchange: ev => { state.terms[f.id] = ev.target.value; save(unpick(state)); }},
             ...[['', '—'], ['on', tr('yes')], ['off', tr('no')]].map(([v, l]) => h(doc, 'option', {value: v, selected: (state.terms[f.id] ?? '') === v}, l))))));
         body.append(h(doc, 'fieldset', '', radio('same', tr('Default')), radio('always', tr('Everywhere')), radio('only', tr('Only when…'))), terms);
       }

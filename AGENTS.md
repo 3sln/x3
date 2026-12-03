@@ -24,13 +24,21 @@ Rules for every contributor, human or agent:
   Cards just document the thing: what it is, how to use it, what users see.
   No history, decisions, rationale essays, status or budgets (those go in
   DEVLOG.md). See "Writing cards" in `deck/contributing.md`.
-* **State is cells.** Command state, context flags and `when` clauses are Cells
+* **State is cells.** Command state, UI flags and `when` clauses are Cells
   (`{onDirty, getValue, hasValue?}`, the dodo/ngin protocol); never add a
-  function-valued state field or a manual "changed" nudge. @3sln/ui depends on
-  the protocol only (`@3sln/ui/cell` has tiny helpers), never on dodo or ngin.
+  function-valued state field or a manual "changed" nudge. Drivers depend on
+  the protocol only, never on a cell library: apps, demos and cards make cells
+  with dodo's `cell`/`derive`/`constant` (`@3sln/dodo/reactive`); the drivers'
+  own cells come from `src/internal/cells.js` (not public).
+* **dodo only where it earns it.** Core, the spine and leaf controls never
+  import dodo. A composition that renders data-driven lists (the settings
+  screen) renders with dodo through `src/internal/dodo.js` (`dodoFor(options.dodo)`:
+  the app's instance, else one shared instance imported lazily on first
+  render), and takes `dodo` as an install option. Never import `@3sln/dodo`
+  anywhere else (the import lint enforces it).
 * **Keep core light.** Core (`@3sln/ui`) never imports a composition
-  (`@3sln/ui/<name>`) or the spine (`@3sln/ui/context`, `/keys`, `/commands`),
-  and nothing is mounted on `ui` beyond core: context, keys, commands and every
+  (`@3sln/ui/<name>`) or the spine (`@3sln/ui/ui-flags`, `/keys`, `/commands`),
+  and nothing is mounted on `ui` beyond core: UI flags, keys, commands and every
   composition are opt-in drivers (`install(ui, options)`) that take the drivers
   they depend on as options. Every entry has a size budget; a change that
   breaks one is not done.
@@ -54,12 +62,11 @@ Rules for every contributor, human or agent:
 
 ```
 packages/ui/src/core/**             → "@3sln/ui"
-packages/ui/src/spine/<x>.js        → "@3sln/ui/context" | "/keys" | "/commands" (opt-in drivers)
-packages/ui/src/cell/**             → "@3sln/ui/cell" (Cell protocol helpers; DOM-free, imports nothing)
+packages/ui/src/spine/<x>.js        → "@3sln/ui/ui-flags" | "/keys" | "/commands" (opt-in drivers)
 packages/ui/src/compositions/<x>/** → "@3sln/ui/<x>"
 packages/ui/src/theme/**            → "@3sln/ui/theme" (DOM-free)
 packages/ui/src/icons/**            → generated icon sets (lucide: lazy shards; "@3sln/ui/icons/material")
-packages/ui/src/internal/**         → not public
+packages/ui/src/internal/**         → not public (cells.js: the drivers' cells; dodo.js: the dodo seam)
 packages/audiobook/**               → "@3sln/audiobook" (DOM-free)
 deck/                               → cards (*.md) and demos (deck/demos/)
 ```

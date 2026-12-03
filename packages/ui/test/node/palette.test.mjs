@@ -1,17 +1,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createCommands} from '../../src/spine/commands.js';
-import {createContext} from '../../src/spine/context.js';
+import {createFlags} from '../../src/spine/ui-flags.js';
 import {commandsSource} from '../../src/compositions/palette/index.js';
-import {cell} from '../../src/cell/index.js';
+import {cell} from '../../src/internal/cells.js';
 
-// The commands source needs no DOM: a registry, a context and a stand-in translator.
+// The commands source needs no DOM: a registry, a flags driver and a stand-in translator.
 function make() {
-  const context = createContext({window: {}});
+  const flags = createFlags({window: {}});
   const keys = Object.assign(new EventTarget(), {isMac: false, bind: () => () => {}, keysOf: () => [], format: k => k});
-  const commands = createCommands({context, keys, i18n: null});
-  const ui = {commands, context, doc: {body: {}}, i18n: {text: (el, f) => (typeof f === 'function' ? f(s => s) : f)}};
-  return {ui, commands, context};
+  const commands = createCommands({flags, keys, i18n: null});
+  const ui = {commands, flags, doc: {body: {}}, i18n: {text: (el, f) => (typeof f === 'function' ? f(s => s) : f)}};
+  return {ui, commands, flags};
 }
 const titles = rows => rows.map(r => r.title);
 
@@ -29,16 +29,16 @@ test('unavailable and unlisted commands are hidden by default, shown dimmed with
   assert.equal(shown[1].why, 'no way');
 });
 
-test('groups become sections and groups live because of the context come first, with the context as chips', () => {
-  const {ui, commands, context} = make();
-  context.define('mode', {label: 'In mode'});
+test('groups become sections and groups live because of the flags come first, with the flags as chips', () => {
+  const {ui, commands, flags} = make();
+  flags.define('mode', {label: 'In mode'});
   commands.register([
     {name: 'a', label: 'Plain', group: 'Aaa', run() {}},
-    {name: 'b', label: 'Special', group: 'Zzz', when: context.cell('mode'), run() {}},
+    {name: 'b', label: 'Special', group: 'Zzz', when: flags.cell('mode'), run() {}},
   ]);
   const src = commandsSource(ui, ui.commands);
   assert.deepEqual(titles(src.run('')), ['Plain']); // not live yet
-  context.set('mode', true);
+  flags.set('mode', true);
   const rows = src.run('');
   const sec = Object.fromEntries(rows.map(r => [r.title, r.section]));
   assert.ok(sec.Special.order > sec.Plain.order);

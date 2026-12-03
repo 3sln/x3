@@ -3,14 +3,14 @@ import {explain} from './explain.js';
 import {spine} from './spine.js';
 import {install} from '@3sln/ui/palette';
 import * as km from '@3sln/ui/keymap';
-import {cell, derive} from '@3sln/ui/cell';
+import {cell, derive} from '@3sln/dodo/reactive';
 
 // A notes app whose commands you find in the palette. The app only registers commands; the palette
 // lists them grouped, with their shortcuts, and knows how to run each kind: a plain command closes it,
 // a toggle stays open, a choice or a range asks for the value in the same field.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), {commands, context, keys} = spine(ui), palette = install(ui, {commands, keymap: km.install(ui, {commands})});
+    const ui = adopt(container), {commands, flags, keys} = spine(ui), palette = install(ui, {commands, keymap: km.install(ui, {commands})});
     const {steps, narrate} = explain(container);
     container.append(steps(
       `Press <kbd>${keys.format('Mod+K')}</kbd> (or click <b>Commands</b>) and type <code>prev</code>. Turn <b>Show previews</b> on: the palette stays open for the next toggle.`,
@@ -50,13 +50,13 @@ export default driver => {
       }));
     };
 
-    context.define('notes.selected', {label: 'A note is selected'});
-    context.set('notes.selected', derive([selected], n => !!n)); // the flag follows the selection
+    flags.define('notes.selected', {label: 'A note is selected'});
+    flags.set('notes.selected', derive([selected], n => !!n)); // the flag follows the selection
     const offPaint = [selected, previews, sort, size].map(c => c.onDirty(paint));
     const off = commands.register([
       {name: 'notes.new', label: 'New note', icon: 'add', group: 'Notes', keys: ['Alt+N'],
         run: () => { const n = {title: 'Untitled note', body: '', at: notes.length + 1}; notes.push(n); selected.setValue(n); say('Added a note. A plain command closes the palette first, then runs.'); }},
-      {name: 'notes.delete', label: 'Delete note', icon: 'delete', group: 'Notes', when: context.cell('notes.selected'),
+      {name: 'notes.delete', label: 'Delete note', icon: 'delete', group: 'Notes', when: flags.cell('notes.selected'),
         run: () => { const n = selected.getValue(); notes = notes.filter(x => x !== n); say(`Deleted “${n.title}”. With nothing selected, Delete note leaves the palette again.`); selected.setValue(null); }},
       {name: 'notes.previews', label: 'Show previews', kind: 'toggle', group: 'View', value: previews,
         run: on => { previews.setValue(on); say(`Previews ${on ? 'on' : 'off'}. A toggle flips in place and the palette stays open.`); }},
@@ -71,6 +71,6 @@ export default driver => {
     app.querySelector('#open').addEventListener('click', () => palette.open(), {signal});
     paint();
 
-    signal.addEventListener('abort', () => { off(); offPaint.forEach(f => f()); context.set('notes.selected', false); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { off(); offPaint.forEach(f => f()); flags.set('notes.selected', false); container.replaceChildren(); });
   });
 };

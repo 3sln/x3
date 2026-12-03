@@ -2433,6 +2433,84 @@ core patches.
     so Repeat and Bookmark move to the menu. The trace covers touch only (the hint flow is visible on screen). No
     WebKit run (unavailable locally): iOS Safari feel is untested.
   - Gates (all run locally): `bun run test`: node 270/270, bun 270/270, DOM serial 31 files Chromium 854/854, Firefox 848 + 6 skipped (195 s); fastpaths.test.js 2 clean runs alone; shadow-rtl once flaked on the settings lazy-view race (fixed above), then clean. `bun run lint` ok; `bun run size` ok (commands 6.2/6.3, fields 4.22/4.3, fields/fast 3.88/4, present 2.48/2.6, desktop 5.27/5.4, touch 5.41/6, pick/commands 0.96/1); `bun run build` ok (35 cards).
+- [x] **P5.12 dodo, UIFlags.** Maintainer seed (2026-12-02, `.claude/coord/dodo-seed.md`): revisit D124 (dodo where
+  data-driven rendering earns it), rename the context driver, drop `@3sln/ui/cell`. Commit: see branch.
+  - **UI flags.** `@3sln/ui/context` → `@3sln/ui/ui-flags` (`src/spine/ui-flags.js`): `uiFlags.install(ui)` → the
+    flags driver (driver name `flags`), `createFlags({window})`; `all/any/not/holds/specificity/compare/chips/terms/
+    toData/fromAttribute` exported from it. Option `{flags}` everywhere (commands, keymap, pick, palette/search via
+    `cmd.flags`, nook via `cmd.flags`); `cmd.flags`, `keymap.flags`; `x3ui-invoke` detail and `run` meta carry
+    `flags` (detail: ids that are on). The driver's `flags()` became `labelled()` (`flags.flags()` read badly). Kept:
+    the keys driver's `validate` reason `'context'` and the user-facing "another context" text (they describe where a
+    key applies, not the driver). Card `context.md` → `ui-flags.md` (+ a short "Cells" section pointing at dodo's
+    reactive docs), demo `context.js` → `ui-flags.js`, tests renamed, size entry, lint SPINE rule, AGENTS.md layout.
+    No compat aliases.
+  - **Cells.** `@3sln/ui/cell`, its card and demo are gone; `src/cell/index.js` → `src/internal/cells.js` (not
+    public, same code; the drivers' own cells). Demos and cards use `@3sln/dodo/reactive` (`cell`, `derive`,
+    `constant`); card links to `cell.md` point at dodo's reactive card. AGENTS.md "State is cells" rewritten
+    (protocol only; helpers from dodo) and a "dodo only where it earns it" rule added.
+  - **dodo seam.** `@3sln/dodo` ^0.1.0 is a dependency of `@3sln/ui` (and of the deck, for demos). `src/internal/
+    dodo.js`: `dodoFor(option)` → Promise of `{dodo, watch}`: the passed instance with `watch` built once per
+    instance (WeakMap; `@3sln/dodo/src/reactive.js` factory, so the default instance is not created for it), else
+    one shared default per realm from `import('@3sln/dodo')` + `import('@3sln/dodo/reactive')` (its exported `watch`,
+    so apps on default dodo share the same `watch` identity), loaded on first use; a failed import retries next
+    time. Import lint: core, spine, compositions and internal/cells.js may not import `@3sln/dodo` (only the seam).
+    Size: `@3sln/dodo` external for every entry; the seam is external for compositions and its own entry (0.54/0.6).
+  - **`<x3ui-settings>` on dodo.** `settings.install(ui, {…, dodo?})`; the element loads `view.js` and the kit in
+    parallel on first connect. The view reconciles the whole screen (keyed rows, keyed group entries) on `registry`,
+    `change` (values, save states, `when`; batched per microtask), i18n and navigation; each control is a dodo
+    `special` made once per definition (and language) and left to follow its cell (aborted on removal); a setting
+    without a control shows `watch(prefs.cell(id), format)`. Hints and group marks are rendered in the same pass (a
+    `watch` would defer them a frame; tests and screen readers expect them on the change). A visible change: a
+    setting whose `when` flips now appears/disappears while the screen is open (before, only on `registry`).
+    `udom-special{display:contents}` keeps the row's flex layout. view.js 3.0/3.1 KB (dodo not counted).
+  - **Keymap editor: not ported (next).** The editor's rows carry recording state, an open panel per shortcut, a
+    focus-restore scheme (`data-f`) and live chips patched in place; keymap is at 12.29/12.4 KB. Porting it means
+    rewriting ~380 lines and its 60+ DOM tests' assumptions, not a clean fit inside this item. Next item:
+    `keymap.install(ui, {…, dodo?})` with the rows on dodo (then drop `data-f` focus restore); the seam is ready.
+  - **Nook "In the bar".** The `nook.handle` setting's options are a cell that offers `docked` only while a frame
+    of that ui has a dock on offer (nook's shared dock state's `change`), so the settings screen, search and
+    commands match the nook options menu (which already checked). A stored `docked` reads as the default while no
+    dock exists and comes back with the dock.
+  - **Cards.** motion: "With dodo" (`withPresence` with `ui.motion.spec`); install: dodo `scoped`/`reconcileShadow`
+    with `ui.css.*`; settings: `dodo` option, rows update in place keeping focus and scroll; contributing: when a
+    composition may use dodo; commands/keys/keymap/pick/palette/nook/overview/fields/i18n/media/toolbar: renames.
+  - Tests: settings DOM: no dodo loads at install, it loads when the first screen renders (once); real input (tap
+    focuses a slider, then add / reorder the setting above it / remove / change another value: same control element,
+    focus kept, its position in a scrolled container kept, ArrowRight still drives it); this test fails on the old
+    view (control replaced); a passed instance renders the screen (spy on its `reconcile`), `watch` built once per
+    instance and distinct from the default's, the default kit loaded once and shared across screens and two uis.
+    Lint test: dodo only through the seam. Existing tests follow the renames.
+  - Learnt: dodo `.attrs()` writes every key it is given (`null` becomes `"null"`): filter nullish attrs. dodo
+    0.1.0 (npm latest) predates the `hasValue` protocol of the local 0.2.0 docs (it uses its `PENDING` sentinel); our
+    cells work with both (dodo ignores `hasValue`, ours treat a missing one as ready), but a dodo-0.1 `derive` over a
+    waiting `@3sln/ui` flag would compute with `undefined`. Scroll anchoring moves `scrollTop` when a row above the
+    focused one moves away; the element itself stays put (the test checks the element's position, not scrollTop).
+  - **Decision (D-pending, big): `@3sln/dodo` is a dependency of the data-driven compositions.** Revises D124 and
+    D150. `@3sln/dodo` is a regular dependency of `@3sln/ui`; compositions that render data-driven lists (settings
+    now, keymap next) render with it through one internal seam: the app's own instance (`install(ui, {dodo})`), else
+    one shared default per realm, imported on first render (bundlers split it out; an app that never shows such a
+    screen never loads it). Core, the spine, leaf controls and pick's tuned list stay dodo-free (lint-enforced).
+    `@3sln/ui/cell` is removed: apps and demos make cells with `@3sln/dodo/reactive`; drivers keep depending on the
+    Cell protocol only, with their own internal cells. **Why:** maintainer seed (2026-12-02): keyed reconciliation
+    keeps focus and scroll when definitions change (the settings screen lost focus on every registry change); one
+    shared instance keeps `special` identity (node reuse) across dependents; a passed instance serves apps with a
+    configured dodo. **Alternatives:** keep D124 and hand-write keyed reconciliation per composition (focus restore
+    by `data-f` as the keymap editor does: more code per screen, scroll and selection still lost); a peer dependency
+    (the default would not work out of the box); a static import (every settings-only app pays dodo up front).
+    - [ ] **Signed off** (@raystubbs)
+  - **Decision (D-pending): name the driver UI flags** (`@3sln/ui/ui-flags`, option `{flags}`, `flags.labelled()`).
+    **Why:** maintainer asked for a name implying app/UI-global state; "UIState" overclaims (settings and cells are
+    UI state too) and "UIContext" keeps the vague word and reads like dodo's context (seed). `labelled()` because
+    `flags.flags()` repeats itself. **Alternatives:** `@3sln/ui/flags` (too vague, maintainer); keeping `flags()`.
+  - **Decision (D-pending): the settings screen re-renders (reconciles) on every batched `change`, hints inline.**
+    **Why:** one pass keeps group marks, row hints and `when` visibility consistent and synchronous with the change
+    event (a per-row `watch` defers to the next frame); keyed reconcile makes the pass cheap and focus-safe.
+    **Alternatives:** `watch(prefs.status(id))` per row and a derived group-mark cell (deferred a frame, more nodes).
+  - Found upstream (dodo, read-only): npm's latest `@3sln/dodo` is 0.1.0; the `hasValue` readiness protocol and the
+    docs read for this item are 0.2.0 (unpublished). Once 0.2.0 is published, bump `^0.1.0` → `^0.2.0` so `watch`
+    honours `hasValue()` from our cells. `@3sln/deck` 0.0.20 pins dodo 0.0.10, so the deck chrome carries a second,
+    older copy (demos and @3sln/ui share the 0.1.0 copy).
+  - Gates (all run locally): `bun run test`: node 271/271, bun 271/271, DOM serial 31 files Chromium 855/855, Firefox 849 + 6 skipped (258 s); commands+palette DOM rerun after a late rename, clean. `bun run lint` ok; `bun run size` ok (core 25.71/26.6, settings 4.48/5, settings view 3.0/3.1, dodo seam 0.54/0.6, cells 0.48/0.6, ui-flags 2.92/3, keymap 12.29/12.4, nook 8.46/10); `bun run build` ok (34 cards: cell removed).
 
 ## Phase 6 — App migrations
 

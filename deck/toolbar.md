@@ -27,7 +27,7 @@ import * as toolbar from '@3sln/ui/toolbar';
 
 const ui = install(document);
 toolbar.install(ui, {commands: cmd});   // cmd: the commands driver
-const bold = cell(false); // import {cell} from '@3sln/ui/cell'
+const bold = cell(false); // import {cell} from '@3sln/dodo/reactive'
 cmd.register({name: 'doc.bold', label: 'Bold', kind: 'toggle', value: bold, run: v => bold.setValue(v)});
 ```
 

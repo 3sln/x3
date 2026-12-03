@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {cell, derive} from '@3sln/ui/cell';
+import {cell, derive} from '@3sln/dodo/reactive';
 import {spine} from './spine.js';
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';

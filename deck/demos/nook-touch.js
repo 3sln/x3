@@ -4,7 +4,7 @@ import * as toast from '@3sln/ui/toast';
 import touch from '@3sln/ui/nook/touch';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
-import {cell, derive} from '@3sln/ui/cell';
+import {cell, derive} from '@3sln/dodo/reactive';
 
 // An audiobook app on a phone (an iframe, so the nook's overlay and strip stay inside the phone): a book
 // list, a mini player with a real seek bar, and a tab bar whose last cell is the nook dock. The seek bar

@@ -8,7 +8,7 @@ import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {spine} from './spine.js';
-import {cell} from '../../src/cell/index.js';
+import {cell} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
@@ -45,7 +45,7 @@ async function rig({mac = false, layout = US, cmds = [], hand, body = ''} = {}) 
   Object.defineProperty(win.navigator, 'platform', {get: () => (mac ? 'MacIntel' : 'Win32'), configurable: true});
   Object.defineProperty(win.navigator, 'keyboard', {value: {getLayoutMap: async () => new Map(Object.entries(layout))}, configurable: true});
   const ui = install(doc), sp = spine(ui), keymap = installKeymap(ui, {keys: sp.keys}), nook = installNook(ui, {commands: sp.commands, settings: sp.settings, keymap});
-  drivers.set(fr, [nook, keymap, sp.commands, sp.keys, sp.context]);
+  drivers.set(fr, [nook, keymap, sp.commands, sp.keys, sp.flags]);
   sp.commands.register(cmds);
   doc.body.innerHTML = `<x3ui-nook-frame app="d" default="on"${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
     <input id="field"><div id="host"></div>${body}</main></x3ui-nook-frame>`;

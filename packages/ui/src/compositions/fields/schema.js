@@ -7,7 +7,7 @@
 //
 // `label`, `description` and `options` may be cells (the Cell protocol); `format` and `control` are functions.
 import {DEV} from '#dev';
-import {isCell, ready} from '../../cell/index.js';
+import {isCell, ready} from '../../internal/cells.js';
 
 export const PRESENTATIONS = ['inline', 'panel', 'step', 'strip', 'drag', 'hint'];
 

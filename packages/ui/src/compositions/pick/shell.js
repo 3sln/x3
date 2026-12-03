@@ -70,7 +70,7 @@ mark{text-decoration:underline}
  *   container?                                 where the host mounts (default: document.body)
  *   recents?: {key, max?: 8, store?: {get(), set(list)}}   recorded when a pick closes the surface
  *   limit: 50, settle: 250, announce: 350, onClose?, onEscape?
- *   context?                                   a context driver to freeze while the dialog is open
+ *   flags?                                     a flags driver to freeze while the dialog is open
  * }
  * step: {title, sources: source[], onPick(row) -> result}    a nested question in the same field
  */
@@ -423,11 +423,11 @@ export function createPick(ui, options, sheet, live) {
       step = origin = null; crumb.hidden = true; expanded.clear();
       input.value = text;
       if (dlg && !dlg.open) {
-        // The surface is registered and the app's context frozen BEFORE focus moves into it, or the
-        // context the palette was opened for would vanish with the focus.
+        // The surface is registered and the app's flags frozen BEFORE focus moves into it, or the
+        // flags the palette was opened for would vanish with the focus.
         ui.layers.push(dlg, {modal: true, surface: true});
         release?.(); // a close event still in flight must not leak its hold
-        release = o.context?.freeze() ?? null;
+        release = o.flags?.freeze() ?? null;
         ui.dialog(dlg).show({presentation: o.presentation === 'auto' ? 'auto' : o.presentation});
       }
       input.focus();

@@ -5,11 +5,11 @@
 //   transport.play() / pause() / seek(seconds) / setRate(rate)        required
 //   transport.skipBy(delta), next(), prev(), setSleep(value)          optional
 //
-// A cell is {onDirty(fn) -> unsubscribe, getValue(), hasValue?()} (@3sln/ui/cell, dodo, ngin…).
+// A cell is {onDirty(fn) -> unsubscribe, getValue(), hasValue?()} (dodo's cell/derive, ngin…).
 // `play` and `pause` are explicit and idempotent: nothing in this package ever calls a toggle,
 // so a lock-screen "pause" can never start playback. A transport is "loaded" while it has a
 // title or a known duration; commands are unavailable until then.
-import {cell, constant, isCell, ready} from '../../cell/index.js';
+import {cell, constant, isCell, ready} from '../../internal/cells.js';
 
 export const FIELDS = ['playing', 'position', 'duration', 'rate', 'title', 'sleep'];
 

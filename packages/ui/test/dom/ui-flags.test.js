@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {createContext, all, not, holds, compare} from '../../src/spine/context.js';
+import {createFlags, all, not, holds, compare} from '../../src/spine/ui-flags.js';
 
 const tick = () => new Promise(r => setTimeout(r, 40));
 const mount = html => {
@@ -11,7 +11,7 @@ const mount = html => {
 
 describe('context: focus', () => {
   let ctx, offs, hosts;
-  beforeEach(() => { ctx = createContext(); offs = []; hosts = []; });
+  beforeEach(() => { ctx = createFlags(); offs = []; hosts = []; });
   afterEach(() => { offs.forEach(o => o()); hosts.forEach(h => h.remove()); document.activeElement?.blur?.(); });
   const m = html => { const h = mount(html); hosts.push(h); return h; };
 
@@ -35,7 +35,7 @@ describe('context: focus', () => {
       const root = t.attachShadow({mode});
       root.innerHTML = '<input id="i">';
       const input = root.getElementById('i');
-      const c = createContext();
+      const c = createFlags();
       const off = c.track(t, 'table');
       input.focus();
       expect(c.has('table.focused'), mode).to.equal(true);
@@ -128,7 +128,7 @@ describe('context: focus', () => {
 
 describe('context: visibility', () => {
   it('follows an IntersectionObserver per element and disconnects on dispose', async () => {
-    const ctx = createContext();
+    const ctx = createFlags();
     const host = mount('<div style="height:3000px"></div><div id="p" style="height:100px">player</div><div style="height:3000px"></div>');
     const p = host.querySelector('#p');
     const off = ctx.track(p, 'player', {focus: false, visible: true});
@@ -147,7 +147,7 @@ describe('context: visibility', () => {
 
 describe('context: resolution with live sources', () => {
   it('focus (4) beats manual (2) beats visible (1) on one key', async () => {
-    const ctx = createContext();
+    const ctx = createFlags();
     const host = mount('<div id="t"><button id="in">a</button></div><div id="p">player</div>');
     const offs = [
       ctx.track(host.querySelector('#t'), 'table'),

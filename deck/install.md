@@ -87,15 +87,15 @@ A constructed sheet only works in the document that built it, and elements must 
 
 ### Drivers and compositions
 
-`install()` sets up core only. Context, keys and commands are opt-in drivers; install them once, passing each the drivers it uses:
+`install()` sets up core only. UI flags, keys and commands are opt-in drivers; install them once, passing each the drivers it uses:
 
 ```js
-import * as context from '@3sln/ui/context';
+import * as uiFlags from '@3sln/ui/ui-flags';
 import * as keys from '@3sln/ui/keys';
 import * as commands from '@3sln/ui/commands';
-const ctx = context.install(ui);
+const flags = uiFlags.install(ui);
 const kb  = keys.install(ui);
-const cmd = commands.install(ui, {keys: kb, context: ctx});
+const cmd = commands.install(ui, {keys: kb, flags});
 ```
 
 Each composition (`@3sln/ui/toast`, `@3sln/ui/nook`, …) has its own `install(ui, options)` the same way, and takes the drivers it builds on as options (`palette.install(ui, {commands: cmd})`). Every install returns a driver with its API, its sheets in `css` and `dispose()`; nothing is added to `ui` ([Overview](./?c=%2Foverview.md)). A driver's install defines its own elements even with `elements: false`.
@@ -116,7 +116,16 @@ root.adoptedStyleSheets = [ui.css.norm, ui.css.base, viewSheet];
 - Do not adopt tokens. Custom properties inherit into shadow roots, and so do `color-scheme`, `--x3-density` and `--x3-contrast`.
 - Add `ui.css.anim` only if the root's CSS names an x3 animation (`animation: x3-enter ...`). `el.animate(ui.motion.enter, ...)` needs no sheet.
 
-With dodo, use `ui.sheet` the way you use dodo's `css`: `reconcileShadow(this, view, [ui.css.base, ui.css.menu, styles])`.
+With [dodo's scoped styling](https://github.com/3sln/dodo/blob/main/deck/style.md), pass `ui.css.*` sheets beside your own:
+
+```js
+import {p} from '@3sln/dodo';
+import {css, scoped, reconcileShadow} from '@3sln/dodo/style';
+
+const styles = css`p { margin: 0; }`;
+scoped({styleSheets: [ui.css.norm, ui.css.base, styles]}, p('Inside a shadow root'));  // in a dodo tree
+reconcileShadow(hostEl, [p('Hello')], [ui.css.base, styles]);                          // into an element you own
+```
 
 ### Hosts position, inner parts paint
 

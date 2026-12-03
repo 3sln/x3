@@ -1,7 +1,7 @@
 // @3sln/ui/commands: the one registry of what an app can do. A command is WHAT (name, label, kind,
-// state, run); keys are HOW (keys driver bindings, remappable); `when` is WHEN (a Cell<boolean>, usually context flags);
+// state, run); keys are HOW (keys driver bindings, remappable); `when` is WHEN (a Cell<boolean>, usually UI flags);
 // surfaces (buttons, palette, strip) are WHERE. Every surface calls `invoke`.
-// `install(ui, {keys, context})` returns the commands driver for that document and defines <x3ui-command>.
+// `install(ui, {keys, flags})` returns the commands driver for that document and defines <x3ui-command>.
 //
 // Registrations STACK per name: the newest is live, and disposing it (or any other) leaves
 // the rest intact, so a route mount, a lazy panel or an HMR reload cannot orphan a survivor.
@@ -16,8 +16,8 @@ import {DEV} from '#dev';
 import {i18n as defaultI18n} from '../core/i18n.js';
 import {aria} from '../core/keys-identity.js';
 import {single, driverOf, uiOf} from '../internal/driver.js';
-import {isCell, ready, cell} from '../cell/index.js';
-import {holds, chips, fromAttribute} from './context.js';
+import {isCell, ready, cell} from '../internal/cells.js';
+import {holds, chips, fromAttribute} from './ui-flags.js';
 
 const KINDS = DEV ? new Set(['do', 'toggle', 'choice', 'range']) : null;
 /** The fields that may be cells (`when` is one too, read on its own). */
@@ -26,11 +26,11 @@ const list = v => (v == null || v === false ? [] : [].concat(v));
 const isNative = el => el.matches?.('button,a[href],input,select,summary,textarea');
 
 /**
- * Options (all optional): `keys` (the keys driver: without it commands have no shortcuts), `context`
- * (the context driver: surfaces freeze it, `<x3ui-command when>` reads it), `layers` (a ui.layers instance, or set it later
+ * Options (all optional): `keys` (the keys driver: without it commands have no shortcuts), `flags`
+ * (the flags driver: surfaces freeze it, `<x3ui-command when>` reads it), `layers` (a ui.layers instance, or set it later
  * with `configure({layers})`), `i18n` (translates the registry's own reasons; its refresh repaints).
  */
-export function createCommands({context = null, keys = null, fields = null, layers = null, i18n = defaultI18n, doc = null} = {}) {
+export function createCommands({flags = null, keys = null, fields = null, layers = null, i18n = defaultI18n, doc = null} = {}) {
   const t = new EventTarget();
   const stacks = new Map(); // name -> rec[] (last = live)
   let order = 0, pendState = false, pendReg = false, ver = 0, docs = null, docsVer = -1, host = layers;
@@ -86,7 +86,7 @@ export function createCommands({context = null, keys = null, fields = null, laye
     return s;
   }
 
-  /** Availability = layer rule + cells ready + disabled + context `when`. `forKeys` skips `when` (the keys driver ranks it). */
+  /** Availability = layer rule + cells ready + disabled + flags `when`. `forKeys` skips `when` (the keys driver ranks it). */
   function availability(rec, {forKeys = false} = {}, s = snap(rec)) {
     const d = rec.def;
     let top = host?.topModal ?? null;
@@ -107,7 +107,7 @@ export function createCommands({context = null, keys = null, fields = null, laye
     if (off) return {ok: false, why: s.unavailable || (typeof off === 'string' ? off : 'unavailable'), disabled: true};
     if (!forKeys && !holds(d.when)) {
       const missing = labelsOf(d, s).filter(c => !c.live).map(c => c.label);
-      return {ok: false, why: s.unavailable || (missing.length ? `needs: ${missing.join(', ')}` : 'not available here'), context: true};
+      return {ok: false, why: s.unavailable || (missing.length ? `needs: ${missing.join(', ')}` : 'not available here'), gated: true};
     }
     return {ok: true};
   }
@@ -125,7 +125,7 @@ export function createCommands({context = null, keys = null, fields = null, laye
     return {
       name, kind: d.kind, group: s.group ?? 'General', priority: d.priority ?? 0, order: rec.order,
       label: s.label, description: s.description, icon: s.icon,
-      enabled: a.ok, unavailable: a.ok ? null : a.why, suspended: !!a.suspended, contextual: !!a.context, loading: !!a.loading,
+      enabled: a.ok, unavailable: a.ok ? null : a.why, suspended: !!a.suspended, contextual: !!a.gated, loading: !!a.loading,
       value, checked: d.kind === 'toggle' ? !!value : undefined,
       options: d.kind === 'choice' ? s.options ?? [] : undefined,
       min: s.min, max: s.max, step: d.step, bigStep: d.bigStep, format: d.format,
@@ -177,7 +177,7 @@ export function createCommands({context = null, keys = null, fields = null, laye
   const normalize = def => {
     if (DEV && !def?.name) throw new TypeError('commands.register: name required');
     if (DEV) for (const k of STATE) if (typeof def[k] === 'function') throw new TypeError(`commands.register(${def.name}): \`${k}\` takes a cell or a constant, not a function`);
-    if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`commands.register(${def.name}): \`when\` takes a Cell<boolean> (ctx.cell('x'), all/any/not from @3sln/ui/context)`);
+    if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`commands.register(${def.name}): \`when\` takes a Cell<boolean> (flags.cell('x'), all/any/not from @3sln/ui/ui-flags)`);
     const d = {kind: 'do', ...def};
     if (d.kind === 'go') d.kind = 'do';
     if (DEV && !KINDS.has(d.kind)) throw new TypeError(`commands.register(${d.name}): kind must be one of ${[...KINDS]}`);
@@ -262,7 +262,7 @@ export function createCommands({context = null, keys = null, fields = null, laye
     }
     // params: one value per field, a missing one from its default (a cell or a constant)
     if (d.params) value = Object.fromEntries(d.params.map(f => [f.id, value?.[f.id] ?? (isCell(f.default) ? f.default.getValue() : f.default)]));
-    const detail = {name, payload, value, previous: cur, source: meta.source ?? 'api', invoker: meta.invoker ?? null, context: context?.active().map(c => c.id) ?? []};
+    const detail = {name, payload, value, previous: cur, source: meta.source ?? 'api', invoker: meta.invoker ?? null, flags: flags?.active().map(c => c.id) ?? []};
     let result;
     if (rec.element) {
       // Element style: the event IS the handler; the default action updates the element's state.
@@ -270,7 +270,7 @@ export function createCommands({context = null, keys = null, fields = null, laye
       rec.element.dispatchEvent(ev);
       if (!ev.defaultPrevented) rec.defaultAction?.(detail);
     } else {
-      try { result = await d.run?.(value, {...meta, previous: cur, context}); }
+      try { result = await d.run?.(value, {...meta, previous: cur, flags}); }
       catch (error) {
         console.error(error);
         t.dispatchEvent(new CustomEvent('error', {detail: {name, error}}));
@@ -358,8 +358,8 @@ export function createCommands({context = null, keys = null, fields = null, laye
     keys: {get: () => keys},
     /** The fields driver that describes `params` (the nook's fast paths and the palette's steps use it), or null. */
     fields: {get: () => fields},
-    /** The context driver (surfaces freeze it; `<x3ui-command when>` reads its flags), or null. */
-    context: {get: () => context},
+    /** The flags driver (surfaces freeze it; `<x3ui-command when>` reads its flags), or null. */
+    flags: {get: () => flags},
     register: {value: register},
     invoke: {value: invoke},
     bind: {value: bind},
@@ -396,10 +396,10 @@ export function createCommands({context = null, keys = null, fields = null, laye
 
 /**
  * The commands driver for `ui`: `createCommands`'s API, paused by `ui.layers`, and `<x3ui-command>` for
- * its window. Options: `keys` (shortcuts), `context` (frozen by surfaces, read by `<x3ui-command when>`) and `fields` (describes `params`), all optional drivers.
+ * its window. Options: `keys` (shortcuts), `flags` (frozen by surfaces, read by `<x3ui-command when>`) and `fields` (describes `params`), all optional drivers.
  */
 export function install(ui, options = {}) {
-  return single('commands', ui, options, () => createCommands({keys: options.keys ?? null, context: options.context ?? null, fields: options.fields ?? null, layers: ui.layers, doc: ui.doc}),
+  return single('commands', ui, options, () => createCommands({keys: options.keys ?? null, flags: options.flags ?? null, fields: options.fields ?? null, layers: ui.layers, doc: ui.doc}),
     win => { defineCommand({window: win}); defineKeybinding(win); });
 }
 
@@ -465,7 +465,7 @@ const attrList = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
  * sets `value` after the event unless a listener calls preventDefault() (controlled mode).
  * Attributes: name|id, label, description, icon, kind (do|toggle|choice), keys, when, group, quick,
  * checked|value, unlisted, aliases, and `disabled` (its text is the reason). `<option>` children are a
- * choice's options (call `refresh()` after changing them). `when="a !b"` is space-separated context
+ * choice's options (call `refresh()` after changing them). `when="a !b"` is space-separated flags
  * flag ids that must all hold (`!` negates), nothing more; set `el.when = cell` from JS for anything richer.
  */
 export function defineCommand({commands: fixed = null, window: win = globalThis, tag = 'x3ui-command'} = {}) {
@@ -514,12 +514,12 @@ export function defineCommand({commands: fixed = null, window: win = globalThis,
     #def() {
       this.#read();
       const g = a => this.getAttribute(a) || undefined;
-      if (DEV && g('when') && this.#when === undefined && !this.#registry?.context) console.warn(`<x3ui-command name="${this.name}">: \`when\` is ignored: the commands driver has no context (install it with {context})`);
+      if (DEV && g('when') && this.#when === undefined && !this.#registry?.flags) console.warn(`<x3ui-command name="${this.name}">: \`when\` is ignored: the commands driver has no flags (install it with {flags})`);
       const kind = g('kind') || 'do', quick = this.getAttribute('quick');
       return {
         kind, label: g('label') ?? this.name, description: g('description'), icon: g('icon'), group: g('group'),
         keys: attrList(this.getAttribute('keys')).map(k => k.replace(/\bComma\b/g, ',')),
-        when: this.#when ?? (g('when') && this.#registry?.context ? fromAttribute(this.#registry.context, g('when')) : undefined), quick: quick == null ? false : quick === '' ? true : Number(quick),
+        when: this.#when ?? (g('when') && this.#registry?.flags ? fromAttribute(this.#registry.flags, g('when')) : undefined), quick: quick == null ? false : quick === '' ? true : Number(quick),
         listed: !this.hasAttribute('unlisted'), aliases: attrList(this.getAttribute('aliases')),
         disabled: this.hasAttribute('disabled') ? (this.getAttribute('disabled') || true) : false,
         options: kind === 'choice' ? this.#options : undefined,

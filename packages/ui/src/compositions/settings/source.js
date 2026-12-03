@@ -3,7 +3,7 @@
 // step. A setting with a link back to the app's settings UI gets a trailing icon button after the value, and
 // Mod+Enter or ArrowRight at the end of the text; nothing else on the row navigates.
 import {sheet} from '../../internal/driver.js';
-import {isCell, ready} from '../../cell/index.js';
+import {isCell, ready} from '../../internal/cells.js';
 
 // a quiet icon button (the design system's: hit area per --x3-hit), pulled into the row's end padding
 const CSS = '.x3set-go{margin-inline-end:calc(var(--x3-space-2)*-1)}';

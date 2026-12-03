@@ -3,7 +3,7 @@ import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installToolbar} from '../../src/compositions/toolbar/index.js';
 import {spine} from './spine.js';
-import {cell, derive} from '../../src/cell/index.js';
+import {cell, derive} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });

@@ -34,3 +34,12 @@ test('core -> spine fails, spine -> composition fails', () => {
   assert.equal(lintImports(root).length, 2);
   assert.equal(lintImports(tree("import {install} from '@3sln/ui/commands';")).length, 1);
 });
+
+test('dodo only through the internal seam: core, spine and compositions may not import it', () => {
+  assert.equal(lintImports(tree("await import('@3sln/dodo');")).length, 1);
+  const root = tree('export {};');
+  mkdirSync(join(root, 'internal'));
+  writeFileSync(join(root, 'internal/dodo.js'), "export const load = () => import('@3sln/dodo/reactive');");
+  writeFileSync(join(root, 'compositions/pick/view.js'), "import {h} from '@3sln/dodo';");
+  assert.deepEqual(lintImports(root), ["compositions/pick/view.js: a composition imports dodo '@3sln/dodo'"]);
+});

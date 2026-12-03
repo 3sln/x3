@@ -108,7 +108,7 @@ Install the nook, wrap the app in `<x3ui-nook-frame>`, register [commands](./?c=
 
 ```js
 import {install} from '@3sln/ui';
-import * as context from '@3sln/ui/context';
+import * as uiFlags from '@3sln/ui/ui-flags';
 import * as keys from '@3sln/ui/keys';
 import * as commands from '@3sln/ui/commands';
 import * as nook from '@3sln/ui/nook';
@@ -117,13 +117,13 @@ import * as km from '@3sln/ui/keymap';
 import * as appSearch from '@3sln/ui/search';
 import * as fields from '@3sln/ui/fields';
 import * as settings from '@3sln/ui/settings';
-import {cell, derive} from '@3sln/ui/cell';
+import {cell, derive} from '@3sln/dodo/reactive';
 
 const ui = install(document);
 const playing = cell(false); // the app's own state
-const ctx = context.install(ui);
+const flags = uiFlags.install(ui);
 const kb = keys.install(ui);
-const cmd = commands.install(ui, {keys: kb, context: ctx});
+const cmd = commands.install(ui, {keys: kb, flags});
 const search = appSearch.install(ui, {commands: cmd});
 const prefs = settings.install(ui, {fields: fields.install(ui), commands: cmd});
 const n = nook.install(ui, {commands: cmd, settings: prefs, toast: toast.install(ui), keymap: km.install(ui, {keys: kb}), search});
@@ -143,7 +143,7 @@ cmd.register([
 x3ui-nook-frame:state(floating) .tabbar { display: none }
 ```
 
-`nook.install(ui, options)` defines `<x3ui-nook-frame>` and `<x3ui-nook-dock>` and returns the nook driver. Each option is another driver. `commands` and `settings` are required: the nook shows and runs the commands (using `cmd.keys` and `cmd.context` for shortcuts and contexts), and keeps its own options as settings. The rest are optional:
+`nook.install(ui, options)` defines `<x3ui-nook-frame>` and `<x3ui-nook-dock>` and returns the nook driver. Each option is another driver. `commands` and `settings` are required: the nook shows and runs the commands (using `cmd.keys` and `cmd.flags` for shortcuts and conditions), and keeps its own options as settings. The rest are optional:
 
 | Option | What nook does with it | Without it |
 |---|---|---|
@@ -229,7 +229,7 @@ const off = n.scope('reader', [
 The [media](./?c=%2Fmedia.md) driver's `commands()` registers player verbs with quick priorities, so every player app gets the same strip:
 
 ```js
-player.commands(transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: ctx.cell('player.visible')});
+player.commands(transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: flags.cell('player.visible')});
 ```
 
 Before playback starts, the strip keeps its slots, dimmed with the reason "Nothing is loaded".
@@ -240,7 +240,7 @@ Register destinations as `go` commands with `g` sequences, contextual actions wi
 
 ```js
 for (const [id, label, icon, key] of ROUTES) cmd.register({name: `go.${id}`, label, icon, group: 'Go to', keys: [`G ${key}`], href: `/${id}`, current: derive([route], r => r === id)});
-cmd.register({name: 'book.download', label: 'Download for offline', icon: 'download', when: ctx.cell('book.selected'), run: download});
+cmd.register({name: 'book.download', label: 'Download for offline', icon: 'download', when: flags.cell('book.selected'), run: download});
 search.provide({id: 'books', label: 'Books', search: (q, o) => library.search(q, o)});
 ```
 
@@ -305,7 +305,7 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 |---|---|
 | `mode` | `off`, `docked` or `floating` |
 | `suspended` | true under an app modal |
-| `state` | a [cell](./?c=%2Fcell.md) of `{mode, suspended, handle, prefs}` (`handle`: whether there is one); commands that depend on the nook follow it |
+| `state` | a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md) of `{mode, suspended, handle, prefs}` (`handle`: whether there is one); commands that depend on the nook follow it |
 | `scoped` | the scope whose modal is on top, or null |
 | `prefs` | the resolved preferences |
 | `handle` | the element the person reaches the nook by, or null |

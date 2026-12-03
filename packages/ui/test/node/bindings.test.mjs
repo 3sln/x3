@@ -1,13 +1,13 @@
 // Binding records: many per command, each with its own keys, `when` and `args`; the user's layer over them
-// (add, change, remove, reset), saved per app as data. DOM-free: keys, commands, context and keymap under Node.
+// (add, change, remove, reset), saved per app as data. DOM-free: keys, commands, flags and keymap under Node.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createKeys} from '../../src/spine/keys.js';
 import {createCommands} from '../../src/spine/commands.js';
-import {createContext, all, any, not, toData} from '../../src/spine/context.js';
+import {createFlags, all, any, not, toData} from '../../src/spine/ui-flags.js';
 import {createKeymap} from '../../src/compositions/keymap/index.js';
 import {storageKey, parseLayer} from '../../src/compositions/keymap/store.js';
-import {cell, derive} from '../../src/cell/index.js';
+import {cell, derive} from '../../src/internal/cells.js';
 import {DEV} from '#dev';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -19,9 +19,9 @@ const memory = () => {
 const key = (k, init = {}) => ({key: k, code: init.code ?? (k.length === 1 ? `Key${k.toUpperCase()}` : k), ctrlKey: false, metaKey: false, altKey: false, shiftKey: false,
   repeat: false, isComposing: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, composedPath: () => [], target: null, ...init});
 function rig({app = 'app'} = {}) {
-  const ctx = createContext({window: {}});
+  const ctx = createFlags({window: {}});
   const keys = createKeys({platform: false, window: {}});
-  const commands = createCommands({keys, context: ctx, i18n: null});
+  const commands = createCommands({keys, flags: ctx, i18n: null});
   const storage = memory();
   const ui = {win: globalThis, doc: {}, layers: {blocking: false}, app};
   const km = createKeymap(ui, {commands, storage});
@@ -149,7 +149,7 @@ test('user conditions are data over the app\'s flags, saved and rebuilt on load'
   assert.equal(n, 1, 'still conditioned after reload');
   again.change('bold', {when: undefined});
   assert.deepEqual(again.user().change, {}, 'back to the app\'s: nothing stored');
-  if (DEV) assert.throws(() => again.change('bold', {when: cell(true)}), /context flags/, 'an app cell cannot be saved');
+  if (DEV) assert.throws(() => again.change('bold', {when: cell(true)}), /UI flags/, 'an app cell cannot be saved');
 });
 
 test('user records with args: a choice value and a range step', async () => {
@@ -169,7 +169,7 @@ test('user records with args: a choice value and a range step', async () => {
   assert.deepEqual(keys.keysOf('sort'), [], 'records with args do not count as the command\'s own shortcut');
 });
 
-test('a saved condition is dropped without a context driver', () => {
+test('a saved condition is dropped without a flags driver', () => {
   const keys = createKeys({platform: false, window: {}});
   const storage = memory();
   storage.setItem(storageKey('app'), JSON.stringify({v: 1, change: {a: {when: 'x'}}, add: [{id: 'user:1', command: 'c', keys: ['L'], when: 'x'}]}));
@@ -179,7 +179,7 @@ test('a saved condition is dropped without a context driver', () => {
 });
 
 test('context: toData / fromData round-trip flag structures; an app cell has no data', () => {
-  const ctx = createContext({window: {}});
+  const ctx = createFlags({window: {}});
   ctx.define('a', {label: 'A'}).define('b', {label: 'B'});
   ctx.set('c', true);
   const w = any(all(ctx.cell('a'), not(ctx.cell('b'))), ctx.cell('c'));
@@ -189,9 +189,9 @@ test('context: toData / fromData round-trip flag structures; an app cell has no 
   assert.deepEqual(toData(back, ctx), d);
   assert.equal(back.getValue(), true);
   assert.equal(toData(all(ctx.cell('a'), derive([], () => true)), ctx), null);
-  assert.equal(toData(createContext({window: {}}).cell('a'), ctx), null, 'another context\'s flag');
+  assert.equal(toData(createFlags({window: {}}).cell('a'), ctx), null, 'another driver\'s flag');
   for (const bad of [null, 3, '', {x: 1}, {all: 'a'}, {not: 7}, {all: ['a'], any: []}]) assert.equal(ctx.fromData(bad), null, JSON.stringify(bad));
-  assert.deepEqual(ctx.flags(), [{id: 'a', label: 'A', kind: 'manual'}, {id: 'b', label: 'B', kind: 'manual'}], 'only labelled, defined flags');
+  assert.deepEqual(ctx.labelled(), [{id: 'a', label: 'A', kind: 'manual'}, {id: 'b', label: 'B', kind: 'manual'}], 'only labelled, defined flags');
 });
 
 test('validate and conflicts work per record', () => {

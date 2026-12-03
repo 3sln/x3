@@ -30,13 +30,9 @@
     },
     "./icons/material": {"development": "./src/icons/material/index.js", "default": "./src/icons/material/index.js"},
     "./icons/lucide/all": {"development": "./src/icons/lucide/all.js", "default": "./src/icons/lucide/all.js"},
-    "./cell": {
-      "development": "./src/cell/index.js",
-      "default": "./src/cell/index.js"
-    },
-    "./context": {
-      "development": "./src/spine/context.js",
-      "default": "./src/spine/context.js"
+    "./ui-flags": {
+      "development": "./src/spine/ui-flags.js",
+      "default": "./src/spine/ui-flags.js"
     },
     "./keys": {
       "development": "./src/spine/keys.js",
@@ -129,6 +125,7 @@
     "size-limit": "^11.2.0"
   },
   "dependencies": {
-    "@3sln/bab": "0.2.0"
+    "@3sln/bab": "0.2.0",
+    "@3sln/dodo": "^0.1.0"
   }
 }

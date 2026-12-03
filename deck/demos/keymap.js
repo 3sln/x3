@@ -2,7 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import * as km from '@3sln/ui/keymap';
-import {cell} from '@3sln/ui/cell';
+import {cell} from '@3sln/dodo/reactive';
 
 // A voice recorder with its "Keyboard shortcuts" settings. The app registers commands with default
 // shortcuts (Seek has two: L forward, J back, the same command with different values); Export has none.
@@ -10,7 +10,7 @@ import {cell} from '@3sln/ui/cell';
 // remove and add them. Changes are saved for this app ("deck-keymap-demo"), so they survive a reload.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), {keys, commands, context} = spine(ui), keymap = km.install(ui, {commands});
+    const ui = adopt(container), {keys, commands, flags} = spine(ui), keymap = km.install(ui, {commands});
     const {steps, narrate} = explain(container);
     const k = c => `<kbd>${keys.format(c)}</kbd>`;
     const held = fam => (fam === 'Alt' ? (keys.isMac ? '⌥' : 'Alt') : keys.isMac ? '⌘' : 'Ctrl');
@@ -42,8 +42,8 @@ export default driver => {
     const paint = () => { status.textContent = `${recording.getValue() ? 'Recording · ' : ''}at ${at.getValue()} s of 300`; };
 
     keymap.load('deck-keymap-demo'); // apply this user's saved changes
-    context.define('rec.recording', {label: 'Recording'});
-    context.set('rec.recording', recording); // the flag follows the recorder's own cell
+    flags.define('rec.recording', {label: 'Recording'});
+    flags.set('rec.recording', recording); // the flag follows the recorder's own cell
     const off = commands.register([
       {name: 'rec.toggle', label: 'Record', kind: 'toggle', group: 'Recorder', keys: ['Alt+R'], value: recording,
         run: on => { recording.setValue(on); paint(); }},
@@ -67,7 +67,7 @@ export default driver => {
     signal.addEventListener('abort', () => {
       unbind();
       off();
-      context.set('rec.recording', false);
+      flags.set('rec.recording', false);
       container.replaceChildren();
     });
   });

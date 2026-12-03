@@ -2,7 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import {fromMediaElement, snapshot, install} from '@3sln/ui/media';
-import {derive} from '@3sln/ui/cell';
+import {derive} from '@3sln/dodo/reactive';
 
 // A small audiobook player: one <audio> element (a generated 90 s tone in three 30 s chapters, no files)
 // wrapped in a transport. The buttons, keys, scrubber, speed control and the OS media controls are all

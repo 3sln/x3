@@ -60,7 +60,7 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 
 Every run goes through the commands driver's `invoke(name, value, {source: 'palette'})`, like a button or a key. Commands that closed the palette appear first next time, under "Recent" ([pick recents](./?c=%2Fpick.md) stored as `palette`).
 
-The palette freezes the [context](./?c=%2Fcontext.md) of its commands driver while open, so it keeps the context it was opened from: a command that needs `table.focused` is still listed when the palette was opened from a table. The list updates when commands are added or removed or when their availability changes.
+The palette freezes the [UI flags](./?c=%2Fui-flags.md) driver of its commands driver while open, so it keeps the context it was opened from: a command that needs `table.focused` is still listed when the palette was opened from a table. The list updates when commands are added or removed or when their availability changes.
 
 ## Shortcuts
 

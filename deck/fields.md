@@ -7,13 +7,13 @@ slug: fields
 
 # Fields
 
-A field describes one value someone can change: its type, label, limits and options. `@3sln/ui/fields` turns a field into a control that reads a [cell](./?c=%2Fcell.md) and writes through a function you give it. [Settings](./?c=%2Fsettings.md) use it for their screen and search rows; command parameters and the nook's quick adjustments use the same schema and controls.
+A field describes one value someone can change: its type, label, limits and options. `@3sln/ui/fields` turns a field into a control that reads a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md) and writes through a function you give it. [Settings](./?c=%2Fsettings.md) use it for their screen and search rows; command parameters and the nook's quick adjustments use the same schema and controls.
 
 <deck-demo id="x3ui-fields" src="/demos/fields.js"></deck-demo>
 
 ```js
 import * as fields from '@3sln/ui/fields';
-import {cell} from '@3sln/ui/cell';
+import {cell} from '@3sln/dodo/reactive';
 
 const fl = fields.install(ui);
 const speed = cell(1);
@@ -169,4 +169,4 @@ The module also exports `paramsOf(commandState)`: a command's [parameters](./?c=
 
 ## See also
 
-[Settings](./?c=%2Fsettings.md), [Commands](./?c=%2Fcommands.md), [Cells](./?c=%2Fcell.md).
+[Settings](./?c=%2Fsettings.md), [Commands](./?c=%2Fcommands.md), [Cells](https://github.com/3sln/dodo/blob/main/deck/reactive.md).

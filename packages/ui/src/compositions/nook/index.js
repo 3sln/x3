@@ -12,7 +12,7 @@ export {quickSlots, menuGroups, capFor, isQuick} from './model.js';
 
 /**
  * The nook driver for `ui`: `{frame, scope(name, defs, options), css: {frame}, dispose()}`. Options are
- * the drivers nook builds on: `commands` (required: what the nook shows and runs; its keys and context
+ * the drivers nook builds on: `commands` (required: what the nook shows and runs; its keys and flags
  * drivers give nook its shortcuts and contexts), `settings` (required: nook's own options are `nook.*` settings
  * there), and optionally `toast` (messages beside the nook),
  * `keymap` (hold strip, key hints, the shortcuts editor), `palette` and `search` (what "find" opens).

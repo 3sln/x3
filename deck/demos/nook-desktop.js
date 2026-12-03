@@ -1,7 +1,7 @@
 import {install} from '@3sln/ui';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
-import {cell, derive} from '@3sln/ui/cell';
+import {cell, derive} from '@3sln/dodo/reactive';
 import * as nook from '@3sln/ui/nook';
 import * as km from '@3sln/ui/keymap';
 import * as toast from '@3sln/ui/toast';

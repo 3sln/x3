@@ -2,8 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createKeys} from '../../src/spine/keys.js';
 import {DEV} from '#dev';
-import {createContext, fromAttribute} from '../../src/spine/context.js';
-import {cell} from '../../src/cell/index.js';
+import {createFlags, fromAttribute} from '../../src/spine/ui-flags.js';
+import {cell} from '../../src/internal/cells.js';
 import {
   canonOf, identify, keyOf, matches, normalize, format, aria, formatAria, parseCombo,
 } from '../../src/core/keys-identity.js';
@@ -121,16 +121,16 @@ test('reserved: platform tables with reasons', () => {
 function rig(opts = {}) {
   const timers = [];
   const win = {setTimeout: (fn, ms) => { timers.push({fn, ms}); return timers.length; }, clearTimeout: id => { if (timers[id - 1]) timers[id - 1].dead = true; }};
-  const context = createContext({window: {}});
+  const flags = createFlags({window: {}});
   const k = createKeys({window: win, platform: false, ...opts});
   const ran = [];
   // 'a !b' in these tests is shorthand for the flag cells all(ctx.cell('a'), not(ctx.cell('b')))
-  const W = w => (typeof w === 'string' ? fromAttribute(context, w) : w);
+  const W = w => (typeof w === 'string' ? fromAttribute(flags, w) : w);
   const bind = (id, keys, extra = {}) => k.bind({id, keys, run: () => ran.push(id), ...extra, when: W(extra.when)});
   const pend = [];
   k.addEventListener('pending', e => pend.push(e.detail));
   const fire = (key, init = {}) => { const e = ev({key, code: init.code ?? (key.length === 1 ? `Key${key.toUpperCase()}` : key), ...init}); k.handle(e); return e; };
-  return {k, ran, bind, pend, fire, context, timers, win, W};
+  return {k, ran, bind, pend, fire, flags, timers, win, W};
 }
 
 test('dispatch: most specific live binding wins, then priority, then newest', () => {
@@ -139,16 +139,16 @@ test('dispatch: most specific live binding wins, then priority, then newest', ()
   r.bind('plain2', 'x'); // newest of the same rank
   r.bind('p', 'x', {priority: 5});
   r.bind('vis', 'x', {when: 'player.visible', priority: 99});
-  r.context.set('player.visible');
+  r.flags.set('player.visible');
   r.fire('x');
   assert.deepEqual(r.ran, ['vis'], 'visible (1) beats an unconditional binding whatever its priority');
-  r.context.set('player.visible', false);
+  r.flags.set('player.visible', false);
   r.fire('x');
   assert.equal(r.ran.at(-1), 'p', 'priority beats recency');
   r.bind('p0', 'x', {priority: 5});
   r.fire('x');
   assert.equal(r.ran.at(-1), 'p0', 'newest breaks the last tie');
-  r.context.set('mode.edit');
+  r.flags.set('mode.edit');
   r.bind('mode', 'x', {when: 'mode.edit'});
   r.fire('x');
   assert.equal(r.ran.at(-1), 'mode', 'a manual flag (2) beats visibility and priority');
@@ -167,7 +167,7 @@ test('dispatch: when as an app cell, enabled(), negation', () => {
   app.setValue(true);
   r.fire('a'); r.fire('b'); r.fire('c');
   assert.deepEqual(r.ran, ['a', 'b', 'c']);
-  r.context.set('shown');
+  r.flags.set('shown');
   r.fire('c');
   assert.deepEqual(r.ran, ['a', 'b', 'c']);
 });
@@ -331,10 +331,10 @@ test('candidates: held modifiers and sequence prefix, live winners only', () => 
   r.bind('go.docs', 'g d', {when: 'docs'});
   const alt = ids => r.k.candidates({mods: ['Alt']}).map(c => c.id).sort();
   assert.deepEqual(alt(), ['a.first', 'a.s']);
-  r.context.set('mode');
+  r.flags.set('mode');
   assert.deepEqual(alt(), ['a.s', 'a.second'], 'one entry per key: the winner now');
   assert.deepEqual(r.k.candidates({prefix: 'g'}).map(c => c.id), ['go.home']);
-  r.context.set('docs');
+  r.flags.set('docs');
   assert.deepEqual(r.k.candidates({prefix: 'g'}).map(c => c.id).sort(), ['go.docs', 'go.home']);
   assert.deepEqual(r.k.candidates({mods: ['Alt'], inField: true}), [], 'nothing fires in a field unless allowed');
   assert.equal(r.k.candidates({mods: ['Alt']}).find(c => c.id === 'a.s').keys, 'Alt+S');
@@ -429,7 +429,7 @@ test('format translates key names in the document language by default; a given t
   } finally { off(); }
 });
 
-test('when is a cell: the keys driver needs no context; `live` fires when one moves; anything else is refused', async () => {
+test('when is a cell: the keys driver needs no flags; `live` fires when one moves; anything else is refused', async () => {
   const doc = {addEventListener() {}, removeEventListener() {}};
   const k = createKeys({platform: false, window: {document: doc, addEventListener() {}, removeEventListener() {}, navigator: {}}});
   const ready = cell(false);

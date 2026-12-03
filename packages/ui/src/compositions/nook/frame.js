@@ -10,7 +10,7 @@ import {DEV} from '#dev';
 import {anchors} from '../../internal/anchors.js';
 import {DEFAULTS} from './settings.js';
 import {quickSlots, capFor} from './model.js';
-import {cell, derive} from '../../cell/index.js';
+import {cell, derive} from '../../internal/cells.js';
 
 export const NOOK_CSS = `
 :host{display:contents}

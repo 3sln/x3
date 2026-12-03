@@ -1,7 +1,7 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
-import {cell} from '@3sln/ui/cell';
+import {cell} from '@3sln/dodo/reactive';
 
 // A podcast app's sleep-timer panel, built from field schemas. Three fields use built-in types; "Stop after" is
 // a `duration` type the app adds once (format, parse, validate and its own control), and from then on every

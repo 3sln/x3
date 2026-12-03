@@ -14,7 +14,7 @@ const hinted = () => localStorage.setItem(K('hinted'), 'true');
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {spine} from './spine.js';
-import {cell} from '../../src/cell/index.js';
+import {cell} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });

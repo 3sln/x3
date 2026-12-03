@@ -1,5 +1,5 @@
 // @3sln/ui/settings: persistent, schema'd preferences for one app. `settings.install(ui, {fields, commands?,
-// stores?, link?, keymap?})` returns the prefs driver and defines <x3ui-settings>. Values live in stores (the
+// stores?, link?, keymap?, dodo?})` returns the prefs driver and defines <x3ui-settings>. Values live in stores (the
 // Cell protocol: `{cell(id), set(id, value)}`); the built-in local store keeps them in localStorage under
 // `x3ui:v1:app:<app>:settings:<id>`. With `commands`, toggles, choices and ranges are commands too.
 import {DEV} from '#dev';
@@ -7,6 +7,7 @@ import {single, driverOf, uiOf} from '../../internal/driver.js';
 import {createPrefs} from './prefs.js';
 import {localStore} from './store.js';
 import {settingsSource} from './source.js';
+import {dodoFor} from '../../internal/dodo.js';
 
 export {localStore} from './store.js';
 export {createPrefs} from './prefs.js';
@@ -17,11 +18,12 @@ export const prefix = app => `x3ui:v1:app:${app}:settings:`;
 /**
  * The settings driver for `ui`. Options: `fields` (required: the fields driver), `commands` (settings become
  * commands), `stores: {local?, synced?}` (local defaults to localStorage), `link(def)` (the default link back to
- * the app's own settings UI), `keymap` (the view links to the shortcuts editor), `app` (default `ui.app`).
+ * the app's own settings UI), `keymap` (the view links to the shortcuts editor), `app` (default `ui.app`), `dodo` (the
+ * dodo instance <x3ui-settings> renders with; default: one shared instance, loaded when the first screen renders).
  */
 export function install(ui, options = {}) {
   return single('settings', ui, options, () => {
-    const {fields, commands = null, stores = {}, link = null, keymap = null, app = ui.app ?? 'app'} = options;
+    const {fields, commands = null, stores = {}, link = null, keymap = null, app = ui.app ?? 'app', dodo = null} = options;
     if (DEV && !fields?.control) throw new TypeError('@3sln/ui/settings: install(ui, {fields}) needs the fields driver');
     let storage = null;
     try { storage = ui.win.localStorage; } catch { /* blocked: values last for the page */ }
@@ -29,7 +31,7 @@ export function install(ui, options = {}) {
     const go = l => (typeof l === 'string' ? ui.win.location.assign(l) : commands?.invoke(l.command, l.args, {source: 'settings'}));
     const prefs = createPrefs({fields, commands, stores: {local, synced: stores.synced}, link, go});
     return Object.assign(prefs, {
-      keymap,
+      keymap, dodo,
       /** A search source over the listed settings: `search.provide(prefs.source())`. */
       source: o => settingsSource(ui, prefs, o),
       css: {},
@@ -37,7 +39,7 @@ export function install(ui, options = {}) {
   }, defineView);
 }
 
-// <x3ui-settings [group]>: the screen loads on demand (./view.js) when the first one connects.
+// <x3ui-settings [group]>: the screen (./view.js) and dodo load on demand when the first one connects.
 function defineView(win) {
   if (win.customElements.get('x3ui-settings')) return;
   win.customElements.define('x3ui-settings', class X3Settings extends win.HTMLElement {
@@ -52,7 +54,7 @@ function defineView(win) {
     connectedCallback() {
       const ui = uiOf(this), p = driverOf('settings', this), g = ++this.#gen;
       // a removed iframe unloads its document but keeps its elements connected: never mount into it
-      if (p) this.#ready = import('./view.js').then(m => { if (g === this.#gen && this.isConnected && this.ownerDocument.defaultView) this.#v = m.mount(this, ui, p); });
+      if (p) this.#ready = Promise.all([import('./view.js'), dodoFor(p.dodo)]).then(([m, kit]) => { if (g === this.#gen && this.isConnected && this.ownerDocument.defaultView) this.#v = m.mount(this, ui, p, kit); });
     }
     disconnectedCallback() { this.#gen++; this.#v?.dispose(); this.#v = null; }
     attributeChangedCallback(_, __, v) { if (v != null) this.#v?.open(v); }

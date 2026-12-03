@@ -3,7 +3,7 @@ import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import touch from '@3sln/ui/nook/touch';
 import {FAST} from '@3sln/ui/fields';
-import {cell} from '@3sln/ui/cell';
+import {cell} from '@3sln/dodo/reactive';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 

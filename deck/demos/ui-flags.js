@@ -1,16 +1,16 @@
 import {adopt} from './adopt.js';
 import {spine} from './spine.js';
 import {explain} from './explain.js';
-import {not, holds, compare, chips} from '@3sln/ui/context';
+import {not, holds, compare, chips} from '@3sln/ui/ui-flags';
 
 // A vocabulary study screen where Space means three things: show the answer (while it is hidden),
 // play the pronunciation (while the player is on screen) and move down the word list (while it has
-// focus). Each binding's `when` is a context flag cell; the most specific live one wins. A Space badge marks the winner.
+// focus). Each binding's `when` is a UI flag cell; the most specific live one wins. A Space badge marks the winner.
 const WORDS = [['la manzana', 'the apple'], ['el pan', 'the bread'], ['la leche', 'the milk']];
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
-    const {keys, context} = spine(ui);
+    const {keys, flags} = spine(ui);
     const {steps, narrate} = explain(container);
     const space = `<kbd>${keys.format('Space')}</kbd>`;
     container.append(steps(
@@ -43,23 +43,23 @@ export default driver => {
     const paint = () => {
       $('.word').textContent = WORDS[card][0];
       $('.answer').textContent = WORDS[card][1];
-      $('.answer').hidden = !context.has('card.revealed');
+      $('.answer').hidden = !flags.has('card.revealed');
       $('tbody').innerHTML = WORDS.map(([w, a], i) => `<tr aria-current="${i === row}"><td>${w}</td><td>${a}</td></tr>`).join('');
     };
     // Study buttons don't take focus, so Space keeps going to the shortcuts, as in a study app.
     for (const b of app.querySelectorAll('button')) b.addEventListener('mousedown', e => e.preventDefault(), {signal});
 
-    context.define('card.revealed', {label: 'Answer is shown', not: 'Answer is hidden'});
+    flags.define('card.revealed', {label: 'Answer is shown', not: 'Answer is hidden'});
     const offs = [
-      context.track($('table'), 'words', {labels: {focused: 'Word list has focus'}}),
-      context.track($('#player'), 'player', {focus: false, visible: true, labels: {visible: 'Player is on screen'}}),
+      flags.track($('table'), 'words', {labels: {focused: 'Word list has focus'}}),
+      flags.track($('#player'), 'player', {focus: false, visible: true, labels: {visible: 'Player is on screen'}}),
     ];
-    const reveal = () => { context.set('card.revealed', true); paint(); };
+    const reveal = () => { flags.set('card.revealed', true); paint(); };
     const play = () => { $('#play span').textContent = 'Playing…'; setTimeout(() => { $('#play span').textContent = 'Play'; }, 900); };
     const bindings = [
-      {id: 'study.reveal', label: 'Show answer', when: not(context.cell('card.revealed')), run: reveal, el: '#reveal'},
-      {id: 'study.play', label: 'Play pronunciation', when: context.cell('player.visible'), run: play, el: '#play'},
-      {id: 'study.row', label: 'Next row', when: context.cell('words.focused'), run: () => { row = (row + 1) % WORDS.length; paint(); }, el: 'caption'},
+      {id: 'study.reveal', label: 'Show answer', when: not(flags.cell('card.revealed')), run: reveal, el: '#reveal'},
+      {id: 'study.play', label: 'Play pronunciation', when: flags.cell('player.visible'), run: play, el: '#play'},
+      {id: 'study.row', label: 'Next row', when: flags.cell('words.focused'), run: () => { row = (row + 1) % WORDS.length; paint(); }, el: 'caption'},
     ];
     const winner = () => bindings.filter(b => holds(b.when)).sort((a, b) => compare(a.when, b.when))[0];
     for (const b of bindings) {
@@ -74,11 +74,11 @@ export default driver => {
     const mark = () => { const w = winner(); if (w) $(w.el).append(badge); else badge.remove(); };
     $('#reveal').addEventListener('click', reveal, {signal});
     $('#play').addEventListener('click', play, {signal});
-    $('#next').addEventListener('click', () => { card = (card + 1) % WORDS.length; context.set('card.revealed', false); paint(); }, {signal});
+    $('#next').addEventListener('click', () => { card = (card + 1) % WORDS.length; flags.set('card.revealed', false); paint(); }, {signal});
     for (const b of bindings) offs.push(b.when.onDirty(mark)); // re-mark when any condition moves
     paint();
     mark();
 
-    signal.addEventListener('abort', () => { offs.forEach(o => o()); context.set('card.revealed', false); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { offs.forEach(o => o()); flags.set('card.revealed', false); container.replaceChildren(); });
   });
 };

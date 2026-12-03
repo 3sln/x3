@@ -2,14 +2,14 @@ import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {createKeys} from '../../src/spine/keys.js';
-import {createContext, fromAttribute} from '../../src/spine/context.js';
+import {createFlags, fromAttribute} from '../../src/spine/ui-flags.js';
 import {createKeymap, install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {makeKeyHints} from '../../src/compositions/keymap/hints.js';
 import {makeEditor} from '../../src/compositions/keymap/editor.js';
 import {anchors} from '../../src/internal/anchors.js';
 import {storageKey, parseLayer} from '../../src/compositions/keymap/store.js';
 import {createCommands} from '../../src/spine/commands.js';
-import {cell, derive} from '../../src/cell/index.js';
+import {cell, derive} from '../../src/internal/cells.js';
 import {spine} from './spine.js';
 
 const base = install(document);
@@ -46,7 +46,7 @@ const later = fn => cleanups.push(fn);
 
 /** A keymap over its own registry for `mac`, plus <x3ui-key-hints> and <x3ui-keymap-editor> defined under unique tags. */
 function rig({mac = false, storage = memory(), tabDigits = !mac} = {}) {
-  const context = createContext();
+  const flags = createFlags();
   const keys = createKeys({platform: mac});
   keys.configure({layers: base.layers});
   const timers = clock();
@@ -57,11 +57,11 @@ function rig({mac = false, storage = memory(), tabDigits = !mac} = {}) {
   customElements.define(editorTag, makeEditor(window, () => ({ui, km})));
   later(() => { km.dispose(); keys.dispose(); });
   // when: 'a' is shorthand for the context's flag cell
-  const when = w => (typeof w === 'string' ? fromAttribute(context, w) : w);
+  const when = w => (typeof w === 'string' ? fromAttribute(flags, w) : w);
   const bind = (id, ks, extra = {}) => { const off = keys.bind({id, keys: ks, run: () => ran.push(id), label: `Label ${id}`, ...extra, when: when(extra.when)}); later(off); return off; };
   const ran = [];
   const mount = tag => { const el = document.createElement(tag); document.body.append(el); later(() => el.remove()); return el; };
-  return {ui, keys, km, timers, context, storage, bind, ran, hints: () => mount(hintsTag), editor: () => mount(editorTag)};
+  return {ui, keys, km, timers, flags, storage, bind, ran, hints: () => mount(hintsTag), editor: () => mount(editorTag)};
 }
 
 const fire = (type, init, target = document) => {
@@ -118,7 +118,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       down('Alt', ALT); r.timers.tick(450);
       expect(detail.candidates.map(c => c.id).sort()).to.deep.equal(['quick.1', 'studio.rec']);
       up('Alt');
-      r.context.set('editing', true);
+      r.flags.set('editing', true);
       down('Alt', ALT); r.timers.tick(450);
       expect(detail.candidates.map(c => c.id).sort()).to.deep.equal(['edit.only', 'quick.1', 'studio.rec']);
     });
@@ -322,7 +322,7 @@ describe('<x3ui-key-hints>', () => {
   it('is a passive overlay: aria-hidden, inert, no focus taken, never a layer', async () => {
     const r = rig();
     r.bind('quick.1', 'Alt+1'); r.bind('studio.rec', 'Alt+R', {when: 'recording'});
-    r.context.set('recording', true);
+    r.flags.set('recording', true);
     const input = document.createElement('input');
     document.body.append(input); later(() => input.remove());
     input.focus();
@@ -339,18 +339,18 @@ describe('<x3ui-key-hints>', () => {
     expect(r.ui.layers.blocking, 'a passive hint blocks nothing').to.equal(false);
     const text = el.shadowRoot.textContent;
     expect(text).to.include('Label quick.1').and.include('Label studio.rec');
-    expect(el.shadowRoot.querySelector('.ctx')?.textContent, 'the context that made it live').to.equal('recording');
+    expect(el.shadowRoot.querySelector('.ctx')?.textContent, 'the condition that made it live').to.equal('recording');
     up('Alt');
     expect(el.matches(':popover-open')).to.equal(false);
   });
 
-  it('only lists live chords, and re-reads them when the context changes while it is open', async () => {
+  it('only lists live chords, and re-reads them when the flags change while it is open', async () => {
     const r = rig();
     r.bind('a', 'Alt+A'); r.bind('b', 'Alt+B', {when: 'on'});
     const el = r.hints();
     down('Alt', ALT); r.timers.tick(450);
     expect(el.shadowRoot.querySelectorAll('li')).to.have.length(1);
-    r.context.set('on', true);
+    r.flags.set('on', true);
     await settle();
     expect(el.shadowRoot.querySelectorAll('li')).to.have.length(2);
     up('Alt');
@@ -475,7 +475,7 @@ describe('<x3ui-keymap-editor> over binding records', () => {
     await settle();
   });
 
-  it('lists every record by group, one button per shortcut, with context chips', () => {
+  it('lists every record by group, one button per shortcut, with condition chips', () => {
     expect(rows(ed).map(li => li.dataset.id)).to.deep.equal(['player.toggle', 'player.mute', 'go.home', 'edit.bold']);
     expect([...ed.shadowRoot.querySelectorAll('h3')].map(h => h.textContent)).to.deep.equal(['Playback', 'Navigation', 'Editing']);
     expect([...row(ed, 'edit.bold').querySelectorAll('.ctx')].map(c => c.textContent)).to.deep.equal(['editing']);
@@ -489,18 +489,18 @@ describe('<x3ui-keymap-editor> over binding records', () => {
     expect($(ed, 'all')).to.equal(null);
   });
 
-  it('the live chip is highlighted and follows context without a re-render (focus stays)', async () => {
+  it('the live chip is highlighted and follows flags without a re-render (focus stays)', async () => {
     const li = row(ed, 'edit.bold');
     expect(li.querySelector('.ctx').hasAttribute('data-live')).to.equal(false);
     scBtn(ed, 'edit.bold').focus();
-    r.context.set('editing', true);
+    r.flags.set('editing', true);
     await settle();
     expect(row(ed, 'edit.bold'), 'the row node is reused').to.equal(li);
     expect(li.querySelector('.ctx').hasAttribute('data-live')).to.equal(true);
     expect(ed.shadowRoot.activeElement).to.equal(scBtn(ed, 'edit.bold'));
   });
 
-  it('filters by label, group or context chip', () => {
+  it('filters by label, group or condition chips', () => {
     const f = ed.shadowRoot.querySelector('input');
     f.value = 'editing'; f.dispatchEvent(new Event('input'));
     expect(rows(ed).map(li => li.dataset.id)).to.deep.equal(['edit.bold']);
@@ -738,22 +738,22 @@ describe('<x3ui-keymap-editor> over binding records', () => {
 });
 
 describe('<x3ui-keymap-editor> with commands: user-created bindings, values and conditions', () => {
-  let r, ed, km, commands, context, keys, sort, pos;
+  let r, ed, km, commands, flags, keys, sort, pos;
   beforeEach(async () => {
     r = rig();
-    context = r.context; keys = r.keys;
-    commands = createCommands({keys, context, i18n: null, layers: base.layers});
+    flags = r.flags; keys = r.keys;
+    commands = createCommands({keys, flags, i18n: null, layers: base.layers});
     km = Object.assign(createKeymap(base, {commands, storage: r.storage, timers: r.timers}), {css: keymap.css});
     later(() => { km.dispose(); commands.dispose(); });
     await keys.loadReserved();
     km.load('cmds');
-    context.define('player.focused', {label: 'Player is focused'}).define('reading', {label: 'Reading'});
+    flags.define('player.focused', {label: 'Player is focused'}).define('reading', {label: 'Reading'});
     sort = cell('name'); pos = cell(30);
     later(commands.register([
       {name: 'note.archive', label: 'Archive', group: 'Notes', run() {}},
       {name: 'note.secret', label: 'Secret', group: 'Notes', listed: false, run() {}},
       {name: 'note.sort', label: 'Sort by', group: 'Notes', kind: 'choice', value: sort, options: [{value: 'name', label: 'Name'}, {value: 'date', label: 'Date'}], run: v => sort.setValue(v)},
-      {name: 'player.seek', label: 'Seek', group: 'Player', kind: 'range', min: 0, max: 100, step: 5, value: pos, when: context.cell('player.focused'), run: v => pos.setValue(v)},
+      {name: 'player.seek', label: 'Seek', group: 'Player', kind: 'range', min: 0, max: 100, step: 5, value: pos, when: flags.cell('player.focused'), run: v => pos.setValue(v)},
       {name: 'app.mystery', label: 'Mystery', group: 'App', keys: ['Alt+Y'], when: derive([], () => true), whenLabel: 'App decides', run() {}},
     ]));
     const n = ++tags;
@@ -809,8 +809,8 @@ describe('<x3ui-keymap-editor> with commands: user-created bindings, values and 
   });
 
   it('a range asks for a step: a +/- seek pair, each following the command\'s when', async () => {
-    context.set('player.focused', true);
-    later(() => context.set('player.focused', false));
+    flags.set('player.focused', true);
+    later(() => flags.set('player.focused', false));
     for (const [k, by] of [['l', 10], ['j', -10]]) {
       add(ed, 'player.seek', {key: k, code: `Key${k.toUpperCase()}`});
       await sleep(1000);
@@ -826,7 +826,7 @@ describe('<x3ui-keymap-editor> with commands: user-created bindings, values and 
     fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
     fire('keydown', {key: 'j', code: 'KeyJ'}); await settle();
     expect(pos.getValue()).to.equal(40);
-    context.set('player.focused', false);
+    flags.set('player.focused', false);
     fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
     expect(pos.getValue(), 'not while the player is unfocused').to.equal(40);
   });
@@ -850,11 +850,11 @@ describe('<x3ui-keymap-editor> with commands: user-created bindings, values and 
     await settle();
     expect(km.user().add[0].when).to.deep.equal({all: [{not: 'reading'}]});
     expect([...scBtn(ed, id).querySelectorAll('.ctx')].map(c => c.textContent)).to.deep.equal(['Not: reading']);
-    context.set('reading', true);
-    later(() => context.set('reading', false));
+    flags.set('reading', true);
+    later(() => flags.set('reading', false));
     fire('keydown', {key: 'a', code: 'KeyA', altKey: true}); await settle();
     expect(ran).to.equal(0);
-    context.set('reading', false);
+    flags.set('reading', false);
     fire('keydown', {key: 'a', code: 'KeyA', altKey: true}); await settle();
     expect(ran).to.equal(1);
     $(ed, 'w:same').click();

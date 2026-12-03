@@ -1,14 +1,14 @@
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {createCommands, defineCommand} from '../../src/spine/commands.js';
-import {createContext} from '../../src/spine/context.js';
-import {cell} from '../../src/cell/index.js';
+import {createFlags} from '../../src/spine/ui-flags.js';
+import {cell} from '../../src/internal/cells.js';
 import {createKeys} from '../../src/spine/keys.js';
 
 const tick = () => new Promise(r => setTimeout(r, 30));
-const context = createContext();
+const flags = createFlags();
 const keys = createKeys({platform: false});
-const reg = createCommands({context, keys, i18n: null});
+const reg = createCommands({flags, keys, i18n: null});
 defineCommand({commands: reg});
 
 let hosts, offs;
@@ -185,7 +185,7 @@ describe('<x3ui-command>: x3ui-invoke', () => {
     expect(tog.hasAttribute('checked')).to.equal(false);
   });
 
-  it('a disabled or context-gated element is refused and never fires', async () => {
+  it('a disabled or flag-gated element is refused and never fires', async () => {
     const el = mount('<x3ui-command name="t.off" disabled="Not yet"></x3ui-command>').firstElementChild;
     let fired = 0;
     el.addEventListener('x3ui-invoke', () => fired++);
@@ -199,12 +199,12 @@ describe('<x3ui-command>: x3ui-invoke', () => {
     expect(fired).to.equal(1);
   });
 
-  it('when reads context; JS registrations use run, not the event', async () => {
-    context.define('t.flag', {label: 'Flag is up'});
+  it('when reads flags; JS registrations use run, not the event', async () => {
+    flags.define('t.flag', {label: 'Flag is up'});
     mount('<x3ui-command name="t.when" when="t.flag" label="Gated"></x3ui-command>');
     expect(reg.get('t.when')).to.include({enabled: false, unavailable: 'needs: Flag is up'});
-    context.set('t.flag');
-    offs.push(() => context.set('t.flag', false));
+    flags.set('t.flag');
+    offs.push(() => flags.set('t.flag', false));
     expect(reg.get('t.when').enabled).to.equal(true);
     let ran = 0, evs = 0;
     offs.push(reg.register({name: 't.js', run: () => ran++}));
@@ -388,7 +388,7 @@ describe('background churn (review bug 5, registry level)', () => {
   });
 });
 
-describe('install(): the context, keys and commands drivers, and the element', () => {
+describe('install(): the flags, keys and commands drivers, and the element', () => {
   const iframe = async () => {
     const f = document.createElement('iframe');
     const loaded = new Promise(r => f.addEventListener('load', r, {once: true}));
@@ -409,7 +409,7 @@ describe('install(): the context, keys and commands drivers, and the element', (
     expect(typeof d.keys.bind).to.equal('function');
     expect(typeof d.commands.register).to.equal('function');
     expect(d.keys === keys).to.equal(false);
-    expect(d.commands.keys === d.keys && d.commands.context === d.context && !('context' in d.keys)).to.equal(true);
+    expect(d.commands.keys === d.keys && d.commands.flags === d.flags && !('context' in d.keys)).to.equal(true);
     expect(win.customElements.get('x3ui-command')).to.be.a('function');
     // a second document gets its own drivers; its element registers there, not here
     const other = await iframe(), ui2 = install(other.doc), d2 = spine(ui2);
@@ -428,22 +428,22 @@ describe('install(): the context, keys and commands drivers, and the element', (
     doc.querySelector('button').click();
     await tick();
     expect(fired).to.equal(2);
-    d.commands.dispose(); d.keys.dispose(); d.context.dispose();
+    d.commands.dispose(); d.keys.dispose(); d.flags.dispose();
     expect(d.commands.has('i.a')).to.equal(false);
-    for (const x of [d2.commands, d2.keys, d2.context]) x.dispose();
+    for (const x of [d2.commands, d2.keys, d2.flags]) x.dispose();
   });
 
   it('one driver per ui: a repeat install returns it, a development build warns on different options; dispose forgets it', async () => {
     const {install} = await import('../../src/core/install.js');
-    const ctxMod = await import('../../src/spine/context.js');
+    const ctxMod = await import('../../src/spine/ui-flags.js');
     const keysMod = await import('../../src/spine/keys.js');
     const cmdMod = await import('../../src/spine/commands.js');
     const {doc} = await iframe();
     const ui = install(doc);
-    const c = ctxMod.install(ui), k = keysMod.install(ui), m = cmdMod.install(ui, {keys: k, context: c});
+    const c = ctxMod.install(ui), k = keysMod.install(ui), m = cmdMod.install(ui, {keys: k, flags: c});
     expect(ctxMod.install(ui)).to.equal(c);
     expect(keysMod.install(ui)).to.equal(k);
-    expect(cmdMod.install(ui, {keys: k, context: c})).to.equal(m);
+    expect(cmdMod.install(ui, {keys: k, flags: c})).to.equal(m);
     const warn = console.warn, said = [];
     console.warn = x => said.push(String(x));
     try {
@@ -457,7 +457,7 @@ describe('install(): the context, keys and commands drivers, and the element', (
     k2.dispose();
   });
 
-  it('keys and commands take a when cell without any context; commands without keys have no shortcuts', async () => {
+  it('keys and commands take a when cell without any flags; commands without keys have no shortcuts', async () => {
     const {install} = await import('../../src/core/install.js');
     const keysMod = await import('../../src/spine/keys.js');
     const cmdMod = await import('../../src/spine/commands.js');
@@ -504,7 +504,7 @@ describe('install(): the context, keys and commands drivers, and the element', (
     press();
     expect(ran).to.equal(1);
     expect(titles()).to.deep.equal(['Home']);
-    for (const x of [d.commands, d.keys, d.context]) x.dispose();
+    for (const x of [d.commands, d.keys, d.flags]) x.dispose();
   });
 });
 

@@ -9,7 +9,7 @@
 // "Got it" and, on touch, a one-tap side switch. It is stored as shown (`hinted`) the moment it appears,
 // and goes away on its buttons, the first touch of the nook, or any nook surface opening.
 import {sheet} from '../../internal/driver.js';
-import {cell} from '../../cell/index.js';
+import {cell} from '../../internal/cells.js';
 
 export const GUIDE_CSS = `
 .x3g{display:grid;gap:var(--x3-space-3);max-inline-size:34rem}

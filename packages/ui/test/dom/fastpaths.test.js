@@ -11,7 +11,7 @@ import {install as installToast} from '../../src/compositions/toast/index.js';
 import attach, {TH} from '../../src/compositions/nook/mobile.js';
 import {FAST} from '../../src/compositions/fields/schema.js';
 import {spine} from './spine.js';
-import {cell} from '../../src/cell/index.js';
+import {cell} from '../../src/internal/cells.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));

@@ -7,7 +7,7 @@ slug: commands
 
 # Commands
 
-A command is something your app can do: a name, a label, a kind, optional state and a handler. Register it once and every way of triggering it (a button, a menu, the palette, a [keyboard shortcut](./?c=%2Fkeys.md)) shows the same label, state and availability. Its state (label, value, availability, …) comes from [cells](./?c=%2Fcell.md), so every surface repaints when the state changes. A `when` cell, usually built from [context](./?c=%2Fcontext.md) flags, says where it applies. Every surface runs it through `cmd.invoke`.
+A command is something your app can do: a name, a label, a kind, optional state and a handler. Register it once and every way of triggering it (a button, a menu, the palette, a [keyboard shortcut](./?c=%2Fkeys.md)) shows the same label, state and availability. Its state (label, value, availability, …) comes from [cells](https://github.com/3sln/dodo/blob/main/deck/reactive.md), so every surface repaints when the state changes. A `when` cell, usually built from [UI flags](./?c=%2Fui-flags.md), says where it applies. Every surface runs it through `cmd.invoke`.
 
 ## Install
 
@@ -15,31 +15,31 @@ The commands driver is opt-in. Install it once per document, after the drivers i
 
 ```js
 import {install} from '@3sln/ui';
-import * as context from '@3sln/ui/context';
+import * as uiFlags from '@3sln/ui/ui-flags';
 import * as keys from '@3sln/ui/keys';
 import * as commands from '@3sln/ui/commands';
 const ui = install(document);
-const ctx = context.install(ui);
+const flags = uiFlags.install(ui);
 const kb  = keys.install(ui);
 const fl  = fields.install(ui);          // import * as fields from '@3sln/ui/fields'
-const cmd = commands.install(ui, {keys: kb, context: ctx, fields: fl});
+const cmd = commands.install(ui, {keys: kb, flags, fields: fl});
 ```
 
 | Option | Gives | Without it |
 |---|---|---|
 | `keys` | default keys, remappable shortcuts, `aria-keyshortcuts` on bound controls | commands have no shortcuts |
-| `context` | surfaces freeze it while open; `<x3ui-command when>` reads its flags | the `when` attribute is ignored |
+| `flags` | surfaces freeze it while open; `<x3ui-command when>` reads its flags | the `when` attribute is ignored |
 | `fields` | `params` are checked in development, and the palette, search and nook ask for them | a command with `params` runs with their defaults |
 
-`commands.install(ui)` returns the same driver for that `ui` on every call and defines `<x3ui-command>` and `<x3ui-command-keybinding>`. `cmd.keys`, `cmd.context` and `cmd.fields` are the drivers it was given (or `null`); the [palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the [nook](./?c=%2Fnook.md) take `cmd` and reach keys and context through it. `cmd.dispose()` removes every registration and its key bindings.
+`commands.install(ui)` returns the same driver for that `ui` on every call and defines `<x3ui-command>` and `<x3ui-command-keybinding>`. `cmd.keys`, `cmd.flags` and `cmd.fields` are the drivers it was given (or `null`); the [palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the [nook](./?c=%2Fnook.md) take `cmd` and reach keys and flags through it. `cmd.dispose()` removes every registration and its key bindings.
 
 <deck-demo id="x3ui-commands" src="/demos/commands.js"></deck-demo>
 
 ## Register
 
 ```js
-import {cell, derive} from '@3sln/ui/cell';
-import {all, not} from '@3sln/ui/context';
+import {cell, derive} from '@3sln/dodo/reactive';
+import {all, not} from '@3sln/ui/ui-flags';
 const playing = cell(false), book = cell(null);
 const off = cmd.register({
   name: 'player.toggle',                 // identity, and the keys driver binding id
@@ -47,7 +47,7 @@ const off = cmd.register({
   label: ui.i18n.cell(document.documentElement, t => t('Play'), 'app'), // a cell or a constant
   icon: derive([playing], p => (p ? 'pause' : 'play')), description, group, aliases: ['resume'],
   keys: ['Space', 'k'],                  // default shortcuts; users can change, remove and add to them
-  when: all(ctx.cell('player.visible'), not(ctx.cell('player.seeking'))), // a Cell<boolean>
+  when: all(flags.cell('player.visible'), not(flags.cell('player.seeking'))), // a Cell<boolean>
   disabled: derive([book], b => !b),     // truthy text is the reason
   unavailable: 'Start a book first',     // reason shown while unavailable
   value: playing,                        // toggle, choice, range: current state
@@ -62,7 +62,7 @@ off();                                   // or off.update({label: 'New'}) to cha
 
 ### Cells
 
-`label`, `description`, `icon`, `group`, `value`, `disabled`, `unavailable`, `current`, `options`, `min`, `max`, `href` and `whenLabel` each take a constant or a [cell](./?c=%2Fcell.md): any object with `onDirty`, `getValue` and optionally `hasValue` (`@3sln/ui/cell`, dodo's cells and ngin queries all fit). A function is refused. The registry listens to a command's cells while it is registered, repaints every bound button, toolbar entry, palette row and nook strip when one fires (once per microtask), and stops listening when the command is removed or updated.
+`label`, `description`, `icon`, `group`, `value`, `disabled`, `unavailable`, `current`, `options`, `min`, `max`, `href` and `whenLabel` each take a constant or a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md): any object with `onDirty`, `getValue` and optionally `hasValue` (make one with `cell`, `derive` or `constant` from `@3sln/dodo/reactive`; ngin queries fit too). A function is refused. The registry listens to a command's cells while it is registered, repaints every bound button, toolbar entry, palette row and nook strip when one fires (once per microtask), and stops listening when the command is removed or updated.
 
 Running a toggle, choice or range calls `run(value)` with the new value; update your own cell there, and every surface follows.
 
@@ -73,7 +73,7 @@ For a label in the user's language, use `ui.i18n.cell(el, t => t('Bold'), scope)
 
 ### When
 
-`when` is a `Cell<boolean>`. Build it from context flags with `all`, `any` and `not` from `@3sln/ui/context`, so the palette and keymap editor can show its chips and the keys driver can rank it; or pass any app cell, and name it with `whenLabel` (shown as its chip and in the reason).
+`when` is a `Cell<boolean>`. Build it from UI flags with `all`, `any` and `not` from `@3sln/ui/ui-flags`, so the palette and keymap editor can show its chips and the keys driver can rank it; or pass any app cell, and name it with `whenLabel` (shown as its chip and in the reason).
 
 ### Shortcuts
 
@@ -168,11 +168,11 @@ The command is registered with the commands driver of the element's document whi
 
 Attributes: `name` (or `id`), `label`, `description`, `icon`, `group`, `aliases`, `when`, `quick`, `kind` (`do`, `toggle`, `choice`), `checked` or `value` for state, `unlisted` (registered, not listed), `disabled` (its text is the reason), and `keys`, comma separated (`Comma` is the comma key).
 
-`when` is the one text form: context flag ids separated by spaces, all of which must hold, with `!` to negate (`when="editor.focused !editor.readonly"`). It reads the commands driver's `context`. For anything richer, set a cell from JS: `el.when = any(ctx.cell('a'), ctx.cell('b'))`.
+`when` is the one text form: flag ids separated by spaces, all of which must hold, with `!` to negate (`when="editor.focused !editor.readonly"`). It reads the commands driver's `flags`. For anything richer, set a cell from JS: `el.when = any(flags.cell('a'), flags.cell('b'))`.
 
 Use a JS registration for ranges and dynamic labels. A choice reads its `<option>` children when needed; call `el.refresh()` after changing them. Changing `checked`, `value`, `label` or `keys` updates the command in place without moving it in the stack.
 
-Triggering the command fires `x3ui-invoke` on the element (bubbling, composed, cancelable) with `detail: {name, payload, value, previous, source, invoker, context}`. Afterwards a toggle flips `checked` and a choice sets `value`, unless a listener calls `preventDefault()`; then your app sets the state itself. `el.invoke(payload)` triggers it from code.
+Triggering the command fires `x3ui-invoke` on the element (bubbling, composed, cancelable) with `detail: {name, payload, value, previous, source, invoker, flags}` (`flags`: the ids of the flags that are on). Afterwards a toggle flips `checked` and a choice sets `value`, unless a listener calls `preventDefault()`; then your app sets the state itself. `el.invoke(payload)` triggers it from code.
 
 ```js
 document.addEventListener('x3ui-invoke', e => {
@@ -236,4 +236,4 @@ Binding a control again replaces its earlier binding.
 
 ## Separate registries
 
-There is one commands driver per `ui`, so an iframe's document has its own. For tests, `createCommands({keys, context, layers, i18n})` builds an independent registry and `defineCommand({commands, window})` defines the element against it.
+There is one commands driver per `ui`, so an iframe's document has its own. For tests, `createCommands({keys, flags, layers, i18n})` builds an independent registry and `defineCommand({commands, window})` defines the element against it.

@@ -1,6 +1,6 @@
-// @3sln/ui/context: named, labelled UI flags that `when` clauses on keys and commands read.
-// `install(ui)` returns the context driver for that document (one per ui). Every flag is a cell
-// (`ctx.cell(id)`, one per id); a manual flag may follow an app cell (`ctx.set(id, cell)`). Flag
+// @3sln/ui/ui-flags: named, labelled UI flags that `when` clauses on keys and commands read.
+// `install(ui)` returns the flags driver for that document (one per ui). Every flag is a cell
+// (`flags.cell(id)`, one per id); a manual flag may follow an app cell (`flags.set(id, cell)`). Flag
 // cells notify at once (so memoised combinators never read stale), and only when their value moved.
 // A `when` is data, not text: a Cell<boolean>, usually built with `all`, `any` and `not` over flag
 // cells. Those cells carry their structure (`expr`), so weights, conflicts and chips still work.
@@ -11,7 +11,7 @@
 import {delegate} from '../core/delegate.js';
 import {single} from '../internal/driver.js';
 import {DEV} from '#dev';
-import {isCell, ready, derive} from '../cell/index.js';
+import {isCell, ready, derive} from '../internal/cells.js';
 
 /** Weight of a flag by what it tests (D027). A negation weighs like its term; an app cell weighs 1. */
 export const WEIGHT = Object.freeze({focus: 4, manual: 2, visible: 1, cell: 1});
@@ -19,7 +19,7 @@ export const WEIGHT = Object.freeze({focus: 4, manual: 2, visible: 1, cell: 1});
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const SUFFIX = /\.(focused|visible)$/;
 
-// expr: {op: 'flag', id, ctx} | {op: 'not', of} | {op: 'all' | 'any', of: [...]} | {op: 'cell'} (opaque)
+// expr: {op: 'flag', id, flags} | {op: 'not', of} | {op: 'all' | 'any', of: [...]} | {op: 'cell'} (opaque)
 const exprOf = c => c?.expr ?? {op: 'cell'};
 const combine = (op, cells, fn) => Object.assign(derive(cells, fn), {expr: {op, of: op === 'not' ? exprOf(cells[0]) : cells.map(exprOf)}});
 
@@ -33,7 +33,7 @@ export const not = c => combine('not', [c], v => !v);
 /** Whether a `when` holds now: nothing holds; a cell without a value, or failing, does not. */
 export const holds = w => { if (!isCell(w)) return w == null || !!w; try { return ready(w) && !!w.getValue(); } catch { return false; } };
 
-const weigh = e => e.op === 'flag' ? WEIGHT[e.ctx.kind(e.id)] : e.op === 'not' ? weigh(e.of)
+const weigh = e => e.op === 'flag' ? WEIGHT[e.flags.kind(e.id)] : e.op === 'not' ? weigh(e.of)
   : e.op === 'all' ? e.of.reduce((s, x) => s + weigh(x), 0) : e.op === 'any' ? Math.min(...e.of.map(weigh)) : WEIGHT.cell;
 /** Sum of term weights, so the most specific live binding wins (D027); an `any` weighs its lightest branch. Nothing is 0. */
 export const specificity = w => (w == null ? 0 : weigh(exprOf(w)));
@@ -48,7 +48,7 @@ export function terms(w) {
   return walk(exprOf(w)) ? out : null;
 }
 
-const text = e => e.op === 'flag' ? e.ctx.label(e.id) : e.op === 'not' && e.of.op === 'flag' ? e.of.ctx.label(`!${e.of.id}`)
+const text = e => e.op === 'flag' ? e.flags.label(e.id) : e.op === 'not' && e.of.op === 'flag' ? e.of.flags.label(`!${e.of.id}`)
   : e.op === 'not' ? `Not: ${text(e.of)}` : e.op === 'cell' ? '' : e.of.map(text).filter(Boolean).join(e.op === 'any' ? ' or ' : ', ');
 /**
  * Chips for a `when`: [{id, negated, label, live}], one per term of a conjunction (an `any` or
@@ -59,30 +59,30 @@ export function chips(w) {
   const e = exprOf(w), parts = e.op === 'all' ? e.of : [e];
   return parts.filter(x => x.op !== 'cell').map(x => {
     const flag = x.op === 'flag' ? x : x.op === 'not' && x.of.op === 'flag' ? x.of : null;
-    return {id: flag?.id ?? null, negated: !!flag && x !== flag, label: text(x), live: flag ? flag.ctx.has(flag.id) !== (x !== flag) : holds(w)};
+    return {id: flag?.id ?? null, negated: !!flag && x !== flag, label: text(x), live: flag ? flag.flags.has(flag.id) !== (x !== flag) : holds(w)};
   });
 }
 
 const parse = term => (term[0] === '!' ? {id: term.slice(1), negated: true} : {id: term, negated: false});
 
 /**
- * A `when` as plain data, or null when it holds an app cell (or another context's flag): a flag id,
- * `{not: d}`, `{all: [d…]}` or `{any: [d…]}`. Store it as JSON; `ctx.fromData(d)` makes the cell again.
+ * A `when` as plain data, or null when it holds an app cell (or another driver's flag): a flag id,
+ * `{not: d}`, `{all: [d…]}` or `{any: [d…]}`. Store it as JSON; `flags.fromData(d)` makes the cell again.
  */
-export function toData(w, ctx) {
-  const walk = e => (e.op === 'flag' ? (!ctx || e.ctx === ctx ? e.id : null) : e.op === 'not' ? wrap('not', walk(e.of))
+export function toData(w, flags) {
+  const walk = e => (e.op === 'flag' ? (!flags || e.flags === flags ? e.id : null) : e.op === 'not' ? wrap('not', walk(e.of))
     : e.op === 'all' || e.op === 'any' ? ((xs) => (xs.includes(null) ? null : {[e.op]: xs}))(e.of.map(walk)) : null);
   const wrap = (k, x) => (x == null ? null : {[k]: x});
   return w == null ? null : walk(exprOf(w));
 }
 
 /** `<x3ui-command when="a !b">`: space-separated flag ids that must all hold, `!` negates. Nothing else. */
-export const fromAttribute = (ctx, src) => {
-  const cs = (src || '').trim().split(/\s+/).filter(Boolean).map(parse).map(p => (p.negated ? not(ctx.cell(p.id)) : ctx.cell(p.id)));
+export const fromAttribute = (flags, src) => {
+  const cs = (src || '').trim().split(/\s+/).filter(Boolean).map(parse).map(p => (p.negated ? not(flags.cell(p.id)) : flags.cell(p.id)));
   return cs.length > 1 ? all(...cs) : cs[0] ?? null;
 };
 
-export function createContext({window: win = globalThis} = {}) {
+export function createFlags({window: win = globalThis} = {}) {
   const t = {};
   const defs = new Map();     // id -> {label, not, kind}
   const manual = new Map();   // id -> boolean | Cell
@@ -161,11 +161,11 @@ export function createContext({window: win = globalThis} = {}) {
         onDirty(fn) { if (!fns.size) r.last = state(id); fns.add(fn); return () => fns.delete(fn); },
         getValue: () => { const v = manual.get(id); return isCell(v) && !ready(v) ? undefined : has(id, true); },
         hasValue: () => ready(manual.get(id)),
-        expr: {op: 'flag', id, ctx: t},
+        expr: {op: 'flag', id, flags: t},
       }};
       cells.set(id, r);
       // a typo: nothing defines, sets or tracks the flag once the page has had a turn
-      if (DEV) win.setTimeout?.(() => { if (!known(id)) console.warn(`@3sln/ui/context: flag "${id}" is not defined, set or tracked (a typo?)`); }, 0);
+      if (DEV) win.setTimeout?.(() => { if (!known(id)) console.warn(`@3sln/ui/ui-flags: flag "${id}" is not defined, set or tracked (a typo?)`); }, 0);
     }
     return r.c;
   }
@@ -176,7 +176,7 @@ export function createContext({window: win = globalThis} = {}) {
   }
 
   Object.assign(t, {
-    /** Declare a flag's chip label: define('table.editing', {label, not, kind?}). Returns the context. */
+    /** Declare a flag's chip label: define('table.editing', {label, not, kind?}). Returns the flags. */
     define(id, {label: l, not, kind} = {}) { defs.set(id, {label: l, not, kind}); changed(); return t; },
 
     /** Set a manual flag to a boolean, or make it follow a cell (truthy = on). */
@@ -195,7 +195,7 @@ export function createContext({window: win = globalThis} = {}) {
     kind,
 
     /** The defined flags with a label, `[{id, label, kind}]`: what a user may pick a condition from. */
-    flags: () => [...defs].filter(([, d]) => d.label).map(([id, d]) => ({id, label: d.label, kind: kind(id)})),
+    labelled: () => [...defs].filter(([, d]) => d.label).map(([id, d]) => ({id, label: d.label, kind: kind(id)})),
 
     /** A `when` from `toData()`'s data, or null when the data is not a when-clause. */
     fromData(d) {
@@ -213,7 +213,7 @@ export function createContext({window: win = globalThis} = {}) {
 
     /** Flag ids a `when` names that nothing defines, tracks or sets: usually a typo. */
     unknown(w) {
-      const ids = [], walk = e => (e.op === 'flag' ? e.ctx === t && ids.push(e.id) : e.of && [].concat(e.of).forEach(walk));
+      const ids = [], walk = e => (e.op === 'flag' ? e.flags === t && ids.push(e.id) : e.of && [].concat(e.of).forEach(walk));
       if (w != null) walk(exprOf(w));
       return ids.filter(id => !known(id));
     },
@@ -221,7 +221,7 @@ export function createContext({window: win = globalThis} = {}) {
     /**
      * Track an element under a name: defines `<name>.focused` and/or `<name>.visible`.
      * Several elements may share a name (focused if any holds focus, visible if any is).
-     * Returns a disposer. dodo: `$attach: el => (el._off = ctx.track(el, 'table'))`.
+     * Returns a disposer. dodo: `$attach: el => (el._off = flags.track(el, 'table'))`.
      */
     track(el, name, {focus = true, visible = false, threshold = 0.25, labels = {}} = {}) {
       const r = {el, focus, on: false, visibleNow: false, at: 0, io: null};
@@ -260,7 +260,7 @@ export function createContext({window: win = globalThis} = {}) {
 
     /**
      * Hold the focus-derived flags while a command surface (palette, search, menu) is
-     * open, so a command picked there sees the context the app had when it opened.
+     * open, so a command picked there sees the flags the app had when it opened.
      * Counted; returns a release. Focus inside an element carrying `data-x3-surface`
      * is ignored the same way, frozen or not. Manual and visibility flags stay live.
      */
@@ -299,5 +299,5 @@ export function createContext({window: win = globalThis} = {}) {
   return t;
 }
 
-/** The context driver for `ui`: `createContext`'s API for its window. Takes no options. */
-export const install = (ui, options = {}) => single('context', ui, options, () => createContext({window: ui.win}));
+/** The flags driver for `ui`: `createFlags`'s API for its window. Takes no options. */
+export const install = (ui, options = {}) => single('flags', ui, options, () => createFlags({window: ui.win}));

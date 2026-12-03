@@ -74,11 +74,11 @@ describe('media: a real <audio> element as the Transport', () => {
     off(); t.dispose();
   });
 
-  it('a context flag `when` keeps its label and specificity on every verb', async () => {
+  it('a UI flag `when` keeps its label and specificity on every verb', async () => {
     const bare = document.createElement('audio');
     const t = fromMediaElement(bare, {title: 'Book'});
-    sp.context.define('player.visible', {label: 'Player on screen'});
-    const off = mediaCommands(ui, t, {commands: sp.commands, when: sp.context.cell('player.visible')});
+    sp.flags.define('player.visible', {label: 'Player on screen'});
+    const off = mediaCommands(ui, t, {commands: sp.commands, when: sp.flags.cell('player.visible')});
     const s = sp.commands.get('player.toggle');
     expect(s.enabled).to.equal(false);
     expect(s.whenLabels).to.deep.equal(['Player on screen']);

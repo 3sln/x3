@@ -9,10 +9,9 @@ import {install as installToast} from '../../src/compositions/toast/index.js';
 import {showAria} from '../../src/core/keys-display.js';
 import {anchors} from '../../src/internal/anchors.js';
 
-import cellDemo from '../../../../deck/demos/cell.js';
 import commands from '../../../../deck/demos/commands.js';
 import complexViews from '../../../../deck/demos/complex-views.js';
-import context from '../../../../deck/demos/context.js';
+import uiFlags from '../../../../deck/demos/ui-flags.js';
 import dialog from '../../../../deck/demos/dialog.js';
 import gesture from '../../../../deck/demos/gesture.js';
 import i18nDemo from '../../../../deck/demos/i18n.js';
@@ -41,7 +40,7 @@ import toast from '../../../../deck/demos/toast.js';
 import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
-const DEMOS = {cell: cellDemo, commands, 'complex-views': complexViews, context, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, keybinding: keybindingDemo, media, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
+const DEMOS = {commands, 'ui-flags': uiFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, keybinding: keybindingDemo, media, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
   palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search, fields: fieldsDemo, settings: settingsDemo};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

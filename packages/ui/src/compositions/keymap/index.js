@@ -1,4 +1,4 @@
-// @3sln/ui/keymap: the UI over the keys driver. `install(ui, {commands} | {keys, context?})` returns the driver
+// @3sln/ui/keymap: the UI over the keys driver. `install(ui, {commands} | {keys, flags?})` returns the driver
 // and defines the elements:
 //
 //   keymap               the user's layer over the binding records (add, change, remove, reset; saved per app),
@@ -11,8 +11,8 @@
 import {single, sheet} from '../../internal/driver.js';
 import {DEV} from '#dev';
 import {editable} from '../../spine/keys.js';
-import {isCell} from '../../cell/index.js';
-import {toData} from '../../spine/context.js';
+import {isCell} from '../../internal/cells.js';
+import {toData} from '../../spine/ui-flags.js';
 import {storageKey, parseLayer, stringifyLayer, webStorage, empty} from './store.js';
 import {createHold} from './hold.js';
 import {HINTS_CSS, makeKeyHints} from './hints.js';
@@ -28,13 +28,13 @@ const num = (v, d) => (typeof v === 'number' && v >= 0 && !Number.isNaN(v) ? v :
 
 /**
  * @param {object} ui  the install() package (ui.layers, ui.win)
- * @param {{commands?: object, keys?: object, context?: object, storage?: {getItem, setItem, removeItem}|null, timers?: object, tabDigits?: boolean}} options
- *   `commands`: the commands driver (the editor lists every listed command; its `keys` and `context` are used).
- *   `keys`: the keys driver, when there is no commands driver. `context`: the context driver user conditions are
- *   built from (default `commands.context`); without one, saved conditions are dropped.
+ * @param {{commands?: object, keys?: object, flags?: object, storage?: {getItem, setItem, removeItem}|null, timers?: object, tabDigits?: boolean}} options
+ *   `commands`: the commands driver (the editor lists every listed command; its `keys` and `flags` are used).
+ *   `keys`: the keys driver, when there is no commands driver. `flags`: the flags driver user conditions are
+ *   built from (default `commands.flags`); without one, saved conditions are dropped.
  *   `tabDigits`: does the browser take Alt+digit here (default: Linux and ChromeOS, never Mac)?
  */
-export function createKeymap(ui, {commands = null, keys = commands?.keys, context = commands?.context ?? null, storage, timers, tabDigits} = {}) {
+export function createKeymap(ui, {commands = null, keys = commands?.keys, flags = commands?.flags ?? null, storage, timers, tabDigits} = {}) {
   if (DEV && !keys?.bind) throw new TypeError('@3sln/ui/keymap: install(ui, {commands} or {keys}) needs the keys driver');
   const win = ui.win, doc = ui.doc;
   const t = new win.EventTarget();
@@ -66,12 +66,12 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, contex
   const refusal = (id, combo) => validate(id, combo).problems.find(p => p.reason === 'invalid' || p.reason === 'reserved')?.reason ?? null;
 
   /* ---- the user's layer ---- */
-  // a stored condition as a cell: undefined keeps the record's own; data the context cannot build is refused (null)
-  const cond = d => (d === undefined ? undefined : context?.fromData(d) ?? null);
+  // a stored condition as a cell: undefined keeps the record's own; data the flags driver cannot build is refused (null)
+  const cond = d => (d === undefined ? undefined : flags?.fromData(d) ?? null);
   // a condition the caller passes: data, or a cell built from this context's flags
   const data = w => {
-    const d = isCell(w) ? toData(w, context) : w;
-    if (DEV && w != null && d == null) throw new TypeError('@3sln/ui/keymap: a user condition must be built from context flags (all/any/not over ctx.cell(id))');
+    const d = isCell(w) ? toData(w, flags) : w;
+    if (DEV && w != null && d == null) throw new TypeError('@3sln/ui/keymap: a user condition must be built from UI flags (all/any/not over flags.cell(id))');
     return d;
   };
   const user = id => layer.add.find(r => r.id === id);
@@ -187,7 +187,7 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, contex
       emit('sequence', sequenceDetail(d.prefix));
     }, cfg.seqDelay);
   }
-  // context changed: the same overlay, re-read (a chord may have gone live or dead)
+  // flags changed: the same overlay, re-read (a chord may have gone live or dead)
   function onLive() {
     if (view?.kind === 'hold') {
       const list = candidates({mods: [view.fam], inField: editable(active())});
@@ -222,8 +222,8 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, contex
     hold: {get: () => (hold ? {state: hold.state, fam: hold.fam} : {state: 'idle', fam: null})},
   });
   return Object.assign(t, {
-    /** The drivers this keymap works on (commands and context may be null). */
-    keys, commands, context,
+    /** The drivers this keymap works on (commands and flags may be null). */
+    keys, commands, flags,
     load, change, add, remove, reset, validate, candidates, start,
     /** Sets record `id`'s keys (`null` resets it): `change(id, {keys})`. */
     remap: (id, combos) => (combos == null ? reset(id) : change(id, {keys: combos})),

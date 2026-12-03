@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {BUILTIN, validate, format, parse, check, defaultRule, argsField, FALLBACK} from '../../src/compositions/fields/schema.js';
 import {localStore} from '../../src/compositions/settings/store.js';
 import {createPrefs} from '../../src/compositions/settings/prefs.js';
-import {cell} from '../../src/cell/index.js';
+import {cell} from '../../src/internal/cells.js';
 
 const types = new Map(Object.entries(BUILTIN));
 const fields = {

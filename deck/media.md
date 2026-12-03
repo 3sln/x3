@@ -27,7 +27,7 @@ The full audiobook player, `<x3ui-audiobook>`, is built on these.
 
 ## Transport
 
-Anything that can play implements this. Its state is [cells](./?c=%2Fcell.md), so the player commands, the scrubber and the OS media session follow it without being told:
+Anything that can play implements this. Its state is [cells](https://github.com/3sln/dodo/blob/main/deck/reactive.md), so the player commands, the scrubber and the OS media session follow it without being told:
 
 ```js
 transport.playing, transport.position, transport.duration, transport.rate, transport.title  // cells
@@ -62,7 +62,7 @@ Registers the player verbs with the commands driver passed as `commands`, so but
 | Option | Default | Meaning |
 |---|---|---|
 | `prefix` | `player` | Command name prefix |
-| `when` | none | A `Cell<boolean>` every verb needs, in addition to a loaded transport (e.g. `ctx.cell('player.visible')`) |
+| `when` | none | A `Cell<boolean>` every verb needs, in addition to a loaded transport (e.g. `flags.cell('player.visible')`) |
 | `skip` | `[10, 30]` | Back and forward amounts, in seconds |
 | `rates` | `[0.8, 1, 1.25, 1.5, 2]` | Options for `player.rate` |
 | `quick` | none | Nook quick priorities by verb, e.g. `{toggle: 99, seek: 85}` |

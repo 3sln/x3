@@ -2,7 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import * as toolbar from '@3sln/ui/toolbar';
-import {cell, derive} from '@3sln/ui/cell';
+import {cell, derive} from '@3sln/dodo/reactive';
 
 // A note editor with a format toolbar. Every button is a command, so the keyboard, the button and its
 // entry in More share one state. The pane width stands in for a window being resized.

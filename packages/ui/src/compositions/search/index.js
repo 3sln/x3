@@ -164,7 +164,7 @@ function createSearch(ui, cmds) {
     pick({sources: ids, commands: want, onPick, live, onPaint, ...rest} = {}) {
       const withCommands = !!want && !!cmds;
       const p = picker(ui).create({
-        label: tr => tr('Search'), context: cmds?.context, ...rest,
+        label: tr => tr('Search'), flags: cmds?.flags, ...rest,
         sources: text => {
           if (withCommands && text.startsWith('>')) return [toPick(cmdSource, true)];
           const all = sources().filter(s => !ids || ids.includes(s.id)).map(s => (withCommands ? deduped(s) : toPick(s)));

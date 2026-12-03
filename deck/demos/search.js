@@ -2,7 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import * as appSearch from '@3sln/ui/search';
-import {cell} from '@3sln/ui/cell';
+import {cell} from '@3sln/dodo/reactive';
 
 // An audiobook app's header search. Two parts of the app provide results: the library (documents the
 // search engine ranks locally) and the store (a server call that answers later, or fails while the

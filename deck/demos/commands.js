@@ -1,16 +1,16 @@
 import {adopt} from './adopt.js';
 import {spine} from './spine.js';
 import {explain} from './explain.js';
-import {cell, derive} from '@3sln/ui/cell';
+import {cell, derive} from '@3sln/dodo/reactive';
 
 // A note editor. Its state is cells: the format and the undo history. Bold, Italic and Undo are
 // registered once as commands that read those cells; the toolbar buttons and the keyboard shortcuts are
-// two ways of running the same command, so they always agree. Undo's `when` is a context flag that
+// two ways of running the same command, so they always agree. Undo's `when` is a UI flag that
 // follows the history cell, so it is available only while there is an edit to undo.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
-    const {commands, context, keys} = spine(ui);
+    const {commands, flags, keys} = spine(ui);
     const {steps, narrate} = explain(container);
     const k = combo => `<kbd>${keys.format(combo)}</kbd>`;
     container.append(steps(
@@ -50,8 +50,8 @@ export default driver => {
     // Keep focus in the note when a toolbar button is pressed.
     app.querySelector('.bar').addEventListener('mousedown', e => e.preventDefault(), {signal});
 
-    context.define('note.canUndo', {label: 'There is an edit to undo'});
-    context.set('note.canUndo', derive([history], h => h.length > 0)); // the flag follows the history
+    flags.define('note.canUndo', {label: 'There is an edit to undo'});
+    flags.set('note.canUndo', derive([history], h => h.length > 0)); // the flag follows the history
     const toggle = (name, label, icon, key, prop) => ({
       name, label, icon, kind: 'toggle', group: 'Format', keys: [key], allowInEditable: true,
       value: derive([fmt], f => f[prop]),
@@ -61,7 +61,7 @@ export default driver => {
       toggle('note.bold', 'Bold', 'bold', 'Mod+B', 'b'),
       toggle('note.italic', 'Italic', 'italic', 'Mod+I', 'i'),
       {name: 'note.undo', label: 'Undo', icon: 'undo', group: 'Edit', keys: ['Mod+Z'], allowInEditable: true,
-        when: context.cell('note.canUndo'), unavailable: 'Nothing to undo',
+        when: flags.cell('note.canUndo'), unavailable: 'Nothing to undo',
         run: () => {
           const h = history.getValue(), {text, b, i} = h.at(-1);
           note.value = text;
@@ -81,6 +81,6 @@ export default driver => {
       if (d.name === 'note.undo') say(`Undo is unavailable (“${d.why}”). Edit the note first.`);
     }, {signal});
 
-    signal.addEventListener('abort', () => { unbind(); off(); offPaint(); context.set('note.canUndo', false); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { unbind(); off(); offPaint(); flags.set('note.canUndo', false); container.replaceChildren(); });
   });
 };

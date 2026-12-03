@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createContext, all, any, not, holds, specificity, compare, terms, chips, fromAttribute, WEIGHT} from '../../src/spine/context.js';
-import {cell} from '../../src/cell/index.js';
+import {createFlags, all, any, not, holds, specificity, compare, terms, chips, fromAttribute, WEIGHT} from '../../src/spine/ui-flags.js';
+import {cell} from '../../src/internal/cells.js';
 
 // No DOM: manual flags, flag cells, combinators, weights and labels are pure.
-const fresh = () => createContext({window: {}});
+const fresh = () => createFlags({window: {}});
 const tick = () => new Promise(r => setTimeout(r, 0));
 
 test('flag cells: one per id, read the flag now, hold booleans', () => {
@@ -169,7 +169,7 @@ test('development warns about a flag id nothing defines, sets or tracks (a typo)
   const warn = console.warn, seen = [];
   console.warn = m => seen.push(String(m));
   try {
-    const c = createContext({window: {setTimeout}});
+    const c = createFlags({window: {setTimeout}});
     c.define('card.revealed');
     c.cell('card.revealed');
     c.cell('card.reveald');

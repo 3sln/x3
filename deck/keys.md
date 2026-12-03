@@ -34,7 +34,7 @@ const off = kb.bind({
   id: 'player.toggle', label: 'Play / pause', group: 'Playback',
   keys: ['Space', 'k'],           // chords 'Mod+K', 'Alt+Shift+S'; sequences 'g h'
   target: playButton,             // sets aria-keyshortcuts on it
-  when: ctx.cell('player.visible'), // a Cell<boolean>, usually from the context driver
+  when: flags.cell('player.visible'), // a Cell<boolean>, usually from the UI flags driver
   priority: 0,                    // tie-break after specificity, then the newest binding
   run: e => toggle(),
 });
@@ -76,7 +76,7 @@ Symbols ignore Shift: `?` is `?` on every layout. Letters, digits and named keys
 
 ## Which binding wins
 
-`when` is a `Cell<boolean>`: a [context](./?c=%2Fcontext.md) flag cell, `all`/`any`/`not` of them, or any app cell (give it a `whenLabel` for help sheets). Bindings whose `when` does not hold (false, no value yet, or an error) are skipped. Among the live bindings on a key, the most specific `when` wins (focus 4, manual flag 2, visibility 1, app cell 1; see [Context](./?c=%2Fcontext.md)), then the higher `priority`, then the newest binding. The registry fires a `live` event when a binding's `when` cell changes, so hint UIs can re-read `candidates()`.
+`when` is a `Cell<boolean>`: a [UI flags](./?c=%2Fui-flags.md) flag cell, `all`/`any`/`not` of them, or any app cell (give it a `whenLabel` for help sheets). Bindings whose `when` does not hold (false, no value yet, or an error) are skipped. Among the live bindings on a key, the most specific `when` wins (focus 4, manual flag 2, visibility 1, app cell 1; see [UI flags](./?c=%2Fui-flags.md)), then the higher `priority`, then the newest binding. The registry fires a `live` event when a binding's `when` cell changes, so hint UIs can re-read `candidates()`.
 
 ## Sequences
 

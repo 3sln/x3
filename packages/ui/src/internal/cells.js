@@ -1,8 +1,9 @@
-// @3sln/ui/cell: tiny cells for apps and demos that have no reactive library of their own.
+// Internal cells: what the drivers build their own state from (flag cells, nook's derived state).
+// Not public: apps and demos use dodo's `cell`/`derive`/`constant` (@3sln/dodo/reactive).
 // The Cell protocol is {onDirty(fn) -> unsubscribe, getValue(), hasValue?()}: push to invalidate,
 // pull to read. hasValue() === false means no value yet; errors are thrown from getValue/hasValue.
 // Any object of that shape works wherever @3sln/ui takes a cell (dodo's `cell`, ngin queries);
-// these helpers follow the same semantics. DOM-free.
+// these helpers follow the same semantics. DOM-free; imports nothing.
 
 const NONE = Symbol('none');
 

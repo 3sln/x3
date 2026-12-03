@@ -7,7 +7,7 @@
 // `signal`. A `step` control returns a quick-pick step ({title, sources, onPick}) instead of an element.
 import {DEV} from '#dev';
 import {single, sheet} from '../../internal/driver.js';
-import {isCell} from '../../cell/index.js';
+import {isCell} from '../../internal/cells.js';
 import {choiceStep, rangeStep} from '../pick/index.js';
 import {BUILTIN, FALLBACK, PRESENTATIONS, defaultRule, check, validate, format, parse, read} from './schema.js';
 

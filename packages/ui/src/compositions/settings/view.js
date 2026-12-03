@@ -2,12 +2,14 @@
 // group opens as a pushed view with Back. Wide (40rem of its own width): two panes, groups beside the open group.
 // A filter field finds settings across groups. Each row shows its control, its save state (pending, error) and,
 // when configured, a trailing icon button to where the app keeps the setting. A click anywhere else on the row
-// operates the control (a switch flips, other controls take focus).
+// operates the control (a switch flips, other controls take focus). Rendered with dodo, keyed by setting id: adding,
+// removing or reordering settings, and value changes, keep the rows, their controls, focus and scroll.
 import {sheet} from '../../internal/driver.js';
-import {isCell, ready} from '../../cell/index.js';
+import {isCell, ready} from '../../internal/cells.js';
 
 export const VIEW_CSS = `
 :host{display:block;container:x3settings/inline-size}
+udom-special{display:contents}
 .filter{inline-size:100%;margin-block-end:var(--x3-space-3)}
 .cols{display:grid;gap:var(--x3-space-4);align-items:start}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
@@ -37,134 +39,119 @@ h2:focus{outline:none}
 }
 `;
 
+
 const read = v => { try { return isCell(v) ? (ready(v) ? v.getValue() : undefined) : v; } catch { return undefined; } };
 const text = v => String(read(v) ?? '');
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const WORST = {ready: 0, pending: 1, error: 2};
 const OPERABLE = 'button,input,select';
+const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null)); // dodo writes every attr it is given
 
-/** Render the settings screen into `el` for prefs `p`: returns `{group, open(group), dispose()}`. */
-export function mount(el, ui, p) {
+/**
+ * Render the settings screen into `el` for prefs `p` with dodo (`{dodo, watch}` from internal/dodo.js):
+ * returns `{group, open(group), dispose()}`.
+ */
+export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   const offs = [];
-  let ac = null, group = null, view = 'list', q = '';
+  let group = null, view = 'list', q = '', gen = 0;
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
   root.adoptedStyleSheets = [ui.css.base, p.fields.css.fields, sheet(ui, VIEW_CSS)];
-  const doc = ui.doc, h = (tag, cls, ...kids) => { const x = doc.createElement(tag); if (cls) x.className = cls; x.append(...kids); return x; };
   const T = f => ui.i18n.text(el, f, 'x3ui.settings');
-  const els = {
-    filter: Object.assign(h('input', 'filter'), {type: 'search'}),
-    list: h('ul'), nav: h('nav'), back: Object.assign(h('button', 'back', h('x3ui-icon'), h('span')), {type: 'button'}),
-    head: Object.assign(h('h2'), {tabIndex: -1, id: 'x3set-h'}), rows: h('div', 'rows'), cols: h('div', 'cols'),
-  };
-  els.back.firstChild.setAttribute('key', 'chevron-left');
-  els.nav.append(els.list);
-  const pane = h('section', 'pane', els.back, els.head, els.rows);
-  pane.setAttribute('aria-labelledby', 'x3set-h');
-  els.cols.append(els.nav, pane);
-  root.replaceChildren(els.filter, els.cols);
-  const open = g => { group = g; view = 'group'; render(); };
-  els.filter.addEventListener('input', () => { q = els.filter.value.trim(); render(); });
-  els.back.addEventListener('click', () => {
-    const was = group;
-    q = ''; els.filter.value = ''; view = 'list'; render();
-    [...els.list.querySelectorAll('.grp')].find(b => b.dataset.g === was)?.focus();
+  const $ = s => root.querySelector(s);
+  const icon = key => h('x3ui-icon').attrs({key});
+  // A setting's control: made once per definition (and language), then it follows its cell; aborted on removal.
+  const control = special({
+    update(host, [d]) {
+      host.ac?.abort();
+      const ac = host.ac = new ui.win.AbortController(), cell = p.cell(d.id);
+      const c = p.fields.control(d, {cell, set: v => p.set(d.id, v), surface: 'row', signal: ac.signal});
+      host.target = c && (c.matches(OPERABLE) ? c : c.querySelector(OPERABLE));
+      if (c) host.replaceChildren(c); else reconcile(host, [watch(cell, v => h('span', p.fields.format(d, v)).classes('desc'))]);
+    },
+    detach(host) { host.ac?.abort(); reconcile(host, []); },
   });
+  const open = g => { group = g; view = 'group'; render(); };
   const on = (type, fn) => { p.addEventListener(type, fn); offs.push(() => p.removeEventListener(type, fn)); };
   on('registry', () => render());
-  on('change', () => marks());
-  offs.push(ui.i18n.watch(el, () => render()));
+  on('change', () => render()); // values, save states and `when` (batched per microtask)
+  offs.push(ui.i18n.watch(el, () => { gen++; render(); }));
   if (el.hasAttribute('group')) open(el.getAttribute('group')); else render();
   return {
     get group() { return group; },
     open,
-    dispose() { offs.splice(0).forEach(f => f()); ac?.abort(); ac = null; },
+    dispose() { offs.splice(0).forEach(f => f()); reconcile(root, null); },
   };
 
+  // a save state: an icon (error) or a spinner (pending), and words
+  function mark(cls, s, words) {
+    const sign = s === 'error' ? icon('error') : s === 'pending' ? h('span').classes('spin').attrs({'aria-hidden': 'true'}) : null;
+    return h('span', sign, words ? h('span', words) : null).classes(cls).data({state: s});
+  }
+
   function render() {
-    ac?.abort();
-    ac = new ui.win.AbortController();
-    const signal = ac.signal;
-    const all = p.list(), groups = [...new Set(all.map(d => text(d.group)))];
+    const all = p.list(), groups = [...new Set(all.map(d => text(d.group)))], worst = new Map();
     if (!groups.includes(group)) group = groups[0] ?? null;
-    els.filter.placeholder = T(t => t('Filter settings'));
-    els.filter.setAttribute('aria-label', els.filter.placeholder);
-    els.nav.setAttribute('aria-label', T(t => t('Settings')));
-    els.back.lastChild.textContent = T(t => t('Settings'));
-    els.back.setAttribute('aria-label', T(t => t('Back')));
-    els.cols.dataset.view = q ? 'group' : view;
-
-    const item = (label, run, g) => {
-      const b = Object.assign(h('button', 'grp', h('span', 'lab', label), h('span', 'mark'), h('x3ui-icon')), {type: 'button'});
-      b.lastChild.setAttribute('key', 'chevron-right');
-      if (g != null) { b.dataset.g = g; b.setAttribute('aria-current', String(g === group && !q)); }
-      b.addEventListener('click', run);
-      return h('li', '', b);
-    };
-    els.list.replaceChildren(...groups.map(g => item(g, () => {
-      q = ''; els.filter.value = ''; open(g);
-      if (els.back.checkVisibility?.()) els.head.focus(); // pushed: focus moves to the group's heading
-    }, g)));
-    if (p.keymap) els.list.append(item(T(t => t('Keyboard shortcuts')), () => p.keymap.edit()));
-
+    for (const d of all) {
+      const g = text(d.group), s = p.status(d.id).getValue().state;
+      if (WORST[s] > WORST[worst.get(g) ?? 'ready']) worst.set(g, s);
+    }
     const words = fold(q).split(/\s+/).filter(Boolean);
     const shown = words.length
       ? all.filter(d => { const s = fold([d.label, d.group, d.description, ...d.keywords].map(text).join(' ')); return words.every(w => s.includes(w)); })
       : all.filter(d => text(d.group) === group);
-    els.head.textContent = words.length ? T(t => t('Settings')) : group ?? '';
-    els.rows.replaceChildren(...shown.map(d => row(d, signal)));
-    if (words.length && !shown.length) els.rows.append(h('p', 'empty', T(t => t('No settings match “{q}”', {q}))));
-    marks();
-  }
+    const title = T(t => t('Settings')), find = T(t => t('Filter settings'));
 
-  function row(d, signal) {
-    const txt = h('div', 'txt', h('span', 'lab', text(d.label)));
-    if (d.description) txt.append(h('span', 'desc', text(d.description)));
-    txt.append(h('span', 'hint'));
-    txt.lastChild.setAttribute('aria-live', 'polite');
-    if (p.stores.synced) txt.append(h('span', 'where', T(t => t(d.persist === 'synced' ? 'All your devices' : 'This device'))));
-    const cell = p.cell(d.id), control = p.fields.control(d, {cell, set: v => p.set(d.id, v), surface: 'row', signal});
-    const r = h('div', 'row', txt, control ?? h('span', 'desc', p.fields.format(d, cell.getValue())));
-    r.dataset.id = d.id;
-    // the whole row operates the control: a switch flips, anything else takes focus
-    const target = control && (control.matches(OPERABLE) ? control : control.querySelector(OPERABLE));
-    if (target) r.addEventListener('click', e => {
-      if (control.contains(e.target) || e.target.closest('.go')) return;
-      target.getAttribute('role') === 'switch' ? target.click() : target.focus();
-    }, {signal});
-    const l = p.link(d.id);
-    if (l) {
-      const href = typeof l === 'string', go = h(href ? 'a' : 'button', 'go x3-quiet', h('x3ui-icon'));
-      if (href) go.href = l; else Object.assign(go, {type: 'button', onclick: () => p.open(d.id)});
-      go.firstChild.setAttribute('key', 'go-to');
-      go.setAttribute('aria-label', T(t => t('Open {label} in settings', {label: text(d.label)}))); // also its tooltip
-      r.append(go);
-    }
-    return r;
-  }
-
-  // save states: each row's hint, and the worst state of each group on its list entry
-  function marks() {
-    const worst = new Map();
-    for (const d of p.list()) {
-      const g = text(d.group), s = p.status(d.id).getValue().state;
-      if (WORST[s] > WORST[worst.get(g) ?? 'ready']) worst.set(g, s);
-    }
-    const mark = (x, s, words) => {
-      if (x.dataset.state === s && x.dataset.words === words) return;
-      x.dataset.state = s; x.dataset.words = words;
-      const icon = s === 'error' ? h('x3ui-icon') : s === 'pending' ? h('span', 'spin') : null;
-      icon?.setAttribute(s === 'error' ? 'key' : 'aria-hidden', s === 'error' ? 'error' : 'true');
-      x.replaceChildren(...(icon ? [icon] : []), ...(words ? [h('span', '', words)] : []));
+    const item = (label, run, g) => {
+      const s = worst.get(g) ?? 'ready', say = s === 'error' ? T(t => t('Not saved')) : s === 'pending' ? T(t => t('Saving…')) : null;
+      return h('li', h('button', h('span', label).classes('lab'), mark('mark', s, ''), icon('chevron-right')).classes('grp').on({click: run})
+        .attrs(defined({type: 'button', 'data-g': g, 'aria-current': g == null ? null : String(g === group && !q), 'aria-description': say}))).key(g ?? '');
     };
-    for (const b of els.list.querySelectorAll('.grp[data-g]')) {
-      const s = worst.get(b.dataset.g) ?? 'ready';
-      mark(b.querySelector('.mark'), s, '');
-      const say = s === 'error' ? T(t => t('Not saved')) : s === 'pending' ? T(t => t('Saving…')) : '';
-      say ? b.setAttribute('aria-description', say) : b.removeAttribute('aria-description');
-    }
-    for (const r of els.rows.querySelectorAll('.row')) {
-      const st = p.status(r.dataset.id).getValue();
-      mark(r.querySelector('.hint'), st.state, st.state === 'pending' ? T(t => t('Saving…')) : st.state === 'error' ? T(t => t('Not saved: {reason}', {reason: st.reason})) : '');
-    }
+    const list = groups.map(g => item(g, () => {
+      q = ''; $('.filter').value = ''; open(g);
+      if ($('.back').checkVisibility?.()) $('h2').focus(); // pushed: focus moves to the group's heading
+    }, g));
+    if (p.keymap) list.push(item(T(t => t('Keyboard shortcuts')), () => p.keymap.edit()));
+
+    reconcile(root, [
+      h('input').classes('filter').attrs({type: 'search', placeholder: find, 'aria-label': find}).on({input: e => { q = e.target.value.trim(); render(); }}),
+      h('div',
+        h('nav', h('ul', list)).attrs({'aria-label': title}),
+        h('section',
+          h('button', icon('chevron-left'), h('span', title)).classes('back').attrs({type: 'button', 'aria-label': T(t => t('Back'))}).on({click: back}),
+          h('h2', words.length ? title : group ?? '').attrs({id: 'x3set-h', tabindex: '-1'}),
+          h('div', shown.map(row), words.length && !shown.length ? h('p', T(t => t('No settings match “{q}”', {q}))).classes('empty') : null).classes('rows'),
+        ).classes('pane').attrs({'aria-labelledby': 'x3set-h'}),
+      ).classes('cols').data({view: q ? 'group' : view}),
+    ]);
+  }
+
+  function back() {
+    const was = group;
+    q = ''; $('.filter').value = ''; view = 'list'; render();
+    [...root.querySelectorAll('.grp')].find(b => b.dataset.g === was)?.focus();
+  }
+
+  function row(d) {
+    const st = p.status(d.id).getValue(), l = p.link(d.id), href = typeof l === 'string', name = text(d.label);
+    const say = st.state === 'pending' ? T(t => t('Saving…')) : st.state === 'error' ? T(t => t('Not saved: {reason}', {reason: st.reason})) : '';
+    // the whole row operates the control: a switch flips, anything else takes focus
+    const click = e => {
+      const c = e.currentTarget.querySelector('udom-special'), target = c?.target;
+      if (!target || c.contains(e.target) || e.target.closest('.go')) return;
+      target.getAttribute('role') === 'switch' ? target.click() : target.focus();
+    };
+    const go = l && h(href ? 'a' : 'button', icon('go-to')).classes('go', 'x3-quiet') // its label is also its tooltip
+      .attrs(href ? {href: l, 'aria-label': T(t => t('Open {label} in settings', {label: name}))} : {type: 'button', 'aria-label': T(t => t('Open {label} in settings', {label: name}))})
+      .on(href ? {} : {click: () => p.open(d.id)});
+    return h('div',
+      h('div',
+        h('span', name).classes('lab'),
+        d.description ? h('span', text(d.description)).classes('desc') : null,
+        mark('hint', st.state, say).attrs({'aria-live': 'polite'}),
+        p.stores.synced ? h('span', T(t => t(d.persist === 'synced' ? 'All your devices' : 'This device'))).classes('where') : null,
+      ).classes('txt'),
+      control(d, gen),
+      go,
+    ).classes('row').data({id: d.id}).key(d.id).on({click});
   }
 }

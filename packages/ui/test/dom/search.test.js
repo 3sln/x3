@@ -4,7 +4,7 @@ import {install} from '../../src/core/install.js';
 import {lexical, install as installSearch} from '../../src/compositions/search/index.js';
 import {semantic, hybrid} from '../../src/compositions/search/engines.js';
 import {spine} from './spine.js';
-import {cell} from '../../src/cell/index.js';
+import {cell} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
@@ -208,7 +208,7 @@ describe('search: engines', () => {
 describe('search: commands, top hit and ">"', () => {
   it('the top hit comes only from available commands, and is there at the first paint', async () => {
     command('t.zoom', {label: 'Zoom to fit', run() {}});
-    command('t.zoomed', {label: 'Zoom everything', when: sp.context.cell('never.true'), run() {}});
+    command('t.zoomed', {label: 'Zoom everything', when: sp.flags.cell('never.true'), run() {}});
     await sleep(10);
     const p = mk({commands: true});
     p.open();
@@ -221,7 +221,7 @@ describe('search: commands, top hit and ">"', () => {
   });
 
   it('a command that is not available never becomes the top hit even with an exact title', async () => {
-    command('t.exact', {label: 'Exact', when: sp.context.cell('never.true'), run() {}});
+    command('t.exact', {label: 'Exact', when: sp.flags.cell('never.true'), run() {}});
     await sleep(10);
     const p = mk({commands: true});
     p.open('Exact');

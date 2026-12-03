@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createCommands} from '../../src/spine/commands.js';
-import {createContext} from '../../src/spine/context.js';
-import {cell} from '../../src/cell/index.js';
+import {createFlags} from '../../src/spine/ui-flags.js';
+import {cell} from '../../src/internal/cells.js';
 import {createI18n} from '../../src/core/i18n.js';
 import {mediaCommands} from '../../src/compositions/media/commands.js';
 import {mediaSession} from '../../src/compositions/media/session.js';
@@ -29,7 +29,7 @@ function fakeTransport({duration = 600, title = 'Book', sleep = true} = {}) {
 }
 
 function makeUi() {
-  const context = createContext({window: {}});
+  const flags = createFlags({window: {}});
   const bound = new Map();
   const keys = Object.assign(new EventTarget(), {
     isMac: false, bind(def) { bound.set(def.id, def); return () => bound.delete(def.id); }, keysOf: id => bound.get(id)?.keys ?? [], format: k => k,
@@ -37,8 +37,8 @@ function makeUi() {
   const i18n = createI18n({});
   const doc = {documentElement: html};
   html.ownerDocument = doc;
-  const commands = createCommands({context, keys, i18n, doc});
-  return {ui: {context, i18n, commands, doc, win: {}}, bound, keys};
+  const commands = createCommands({flags, keys, i18n, doc});
+  return {ui: {flags, i18n, commands, doc, win: {}}, bound, keys};
 }
 
 function fakeSession() {
@@ -102,14 +102,14 @@ test('mediaCommands: unavailable until loaded, optional verbs only when supporte
   assert.equal(ui.commands.get('player.toggle').enabled, true, 'transport changes repaint availability');
 });
 
-test('mediaCommands: a context tag gates every verb (player.visible)', async () => {
+test('mediaCommands: a flag gates every verb (player.visible)', async () => {
   const {ui} = makeUi(), tr = fakeTransport();
-  ui.context.define('player.visible', {label: 'The player is on screen'});
-  mediaCommands(ui, tr, {commands: ui.commands, when: ui.context.cell('player.visible')});
+  ui.flags.define('player.visible', {label: 'The player is on screen'});
+  mediaCommands(ui, tr, {commands: ui.commands, when: ui.flags.cell('player.visible')});
   assert.equal(ui.commands.get('player.toggle').enabled, false);
-  ui.context.set('player.visible', true);
+  ui.flags.set('player.visible', true);
   assert.equal(ui.commands.get('player.toggle').enabled, true);
-  ui.context.set('player.visible', false);
+  ui.flags.set('player.visible', false);
   assert.equal(ui.commands.get('player.seek').enabled, false);
 });
 

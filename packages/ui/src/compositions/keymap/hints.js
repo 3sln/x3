@@ -1,7 +1,7 @@
 // <x3ui-key-hints>: one passive overlay for held-modifier chords and pending sequences.
 // aria-hidden, inert, pointer-events none and never focused: it is a visual aid (screen
 // readers get aria-keyshortcuts and the shortcut editor). It lists only chords that would
-// run now, each with the context that made it live. Placement goes through the internal anchors seam
+// run now, each with the condition that made it live. Placement goes through the internal anchors seam
 // by purpose "hints" (the default is the visual viewport's bottom inline-end corner).
 import {h} from './dom.js';
 import {anchors} from '../../internal/anchors.js';

@@ -2,7 +2,7 @@ import {install} from '@3sln/ui';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import * as appSearch from '@3sln/ui/search';
-import {cell} from '@3sln/ui/cell';
+import {cell} from '@3sln/dodo/reactive';
 
 // A reader app's settings, as its own page (an iframe) so its stores are its own. Text size follows the person to
 // every device (a synced store over a pretend server that answers later, or refuses while offline); theme and

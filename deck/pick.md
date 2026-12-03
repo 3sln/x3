@@ -49,7 +49,7 @@ pick.open();            // modal dialog, or a bottom sheet on a narrow screen
 | `recents` | `{key, max = 8, store?}`: remembered picks, see below |
 | `limit` (50), `settle` (250), `announce` (350) | Rows per section before "Show N more"; ms before painted rows stop moving; ms before the live region speaks |
 | `onClose`, `onEscape`, `onPaint` | Hooks. `onEscape` is for `inline` |
-| `context` | A [context](./?c=%2Fcontext.md) driver to freeze while the dialog or sheet is open (the palette, search and nook menu pass their commands driver's context) |
+| `flags` | A [UI flags](./?c=%2Fui-flags.md) driver to freeze while the dialog or sheet is open (the palette, search and nook menu pass their commands driver's flags) |
 
 The handle has `open(text)`, `close()`, `refresh()`, `requery()`, `track(target, {state = 'change', registry = 'registry'})` (calls `refresh()` and `requery()` on those events; returns an off function), `ask(step)`, `back()`, `dispose()`, and `input`, `list`, `status`, `dialog`, `host`, `isOpen`.
 
@@ -125,7 +125,7 @@ With `recents: {key: 'palette'}`, picks that close the surface are remembered an
 ## Presentation
 
 - Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (after stepping back), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip.
-- While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and freezes its `context` option, so focusing the field does not turn off contexts such as `table.focused`. Commands stay listed; only their shortcuts pause.
+- While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and freezes its `flags` option, so focusing the field does not turn off flags such as `table.focused`. Commands stay listed; only their shortcuts pause.
 - `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3ui-popover>`). Escape clears the field, then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
 
 ## Keyboard

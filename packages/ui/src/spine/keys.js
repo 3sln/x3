@@ -1,6 +1,6 @@
 // @3sln/ui/keys: the keyboard registry. Identity (core/keys-identity.js) is pure; this is the
 // dispatcher on top of it: binding records `{id?, keys, run | command, args?, when?}` (many per command;
-// `when` is a Cell<boolean>, usually from context flags; a command record without one uses its command's),
+// `when` is a Cell<boolean>, usually from UI flags; a command record without one uses its command's),
 // sequences, guards (editable, IME, repeat, activatable controls, blocking layers) and the events
 // that nook-style hint UIs listen to. Nothing touches the DOM until the first bind().
 // `install(ui)` returns the keys driver for that document (one per ui).
@@ -8,8 +8,8 @@ import {DEV} from '#dev';
 import {i18n} from '../core/i18n.js';
 import {delegate} from '../core/delegate.js';
 import {single} from '../internal/driver.js';
-import {isCell} from '../cell/index.js';
-import {holds, compare, terms, chips} from './context.js';
+import {isCell} from '../internal/cells.js';
+import {holds, compare, terms, chips} from './ui-flags.js';
 import {reserved as reservedFor, loadReserved} from './reserved.js';
 import {
   MODS, aria, canonOf, eventMods, format, formatAria, identify, isMac, keyOf, normalize, parseCombo,
@@ -208,13 +208,13 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     /**
      * bind(record) -> unbind. A record is {id?, keys, run | command, args?, when?, whenLabel?, label?, group?, enabled?,
      * priority?, target?, allowInEditable?, inLayer?, repeat?, overrideControls?, user?}. Rebinding an id replaces it.
-     * `when` is a Cell<boolean> (context flags and `all`/`any`/`not` from @3sln/ui/context, or any app cell;
+     * `when` is a Cell<boolean> (UI flags and `all`/`any`/`not` from @3sln/ui/ui-flags, or any app cell;
      * `whenLabel` names an app cell's chip). A `command` record runs that command with `args` through the command
      * source (the commands driver) and reads its label, group, availability and, without its own, its `when`.
      */
     bind: {value(def) {
       if (DEV && typeof def?.run !== 'function' && !def?.command) throw new TypeError('keys.bind needs {run} or {command}');
-      if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`keys.bind("${def.id}"): \`when\` takes a Cell<boolean> (ctx.cell('x'), all/any/not from @3sln/ui/context)`);
+      if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`keys.bind("${def.id}"): \`when\` takes a Cell<boolean> (flags.cell('x'), all/any/not from @3sln/ui/ui-flags)`);
       const b = {...def, id: def.id ?? `${def.command ?? ''}#${order + 1}`, keys: [].concat(def.keys ?? []), order: ++order};
       if (DEV) {
         const bad = validate(b.id, b.keys, {when: whenOf(b)}).problems.filter(p => !['duplicate', 'context'].includes(p.reason));

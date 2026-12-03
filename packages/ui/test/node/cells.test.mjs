@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cell, derive, constant, isCell, ready} from '../../src/cell/index.js';
+import {cell, derive, constant, isCell, ready} from '../../src/internal/cells.js';
 
 // A hand-written foreign cell, the way another library (dodo, ngin, an app store) would write one.
 function foreign(initial, {loaded = true} = {}) {

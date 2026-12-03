@@ -3,7 +3,7 @@ import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {createPalette, install as installPalette} from '../../src/compositions/palette/index.js';
 import {spine} from './spine.js';
-import {cell} from '../../src/cell/index.js';
+import {cell} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
@@ -92,27 +92,27 @@ describe('palette: the commands view', () => {
     expect(p.pick.isOpen).to.equal(true);
   });
 
-  it('context chips: a contextual command shows its context as a chip and its group first; it goes away with the context', async () => {
-    sp.context.define('t.mode', {label: 'Test mode'});
+  it('context chips: a contextual command shows its flags as a chip and its group first; it goes away with the context', async () => {
+    sp.flags.define('t.mode', {label: 'Test mode'});
     reg({name: 't.plain', label: 'Plain', group: 'Aaa', priority: 5, run() {}});
-    reg({name: 't.ctx', label: 'Needs mode', group: 'Zzz', when: sp.context.cell('t.mode'), run() {}});
+    reg({name: 't.ctx', label: 'Needs mode', group: 'Zzz', when: sp.flags.cell('t.mode'), run() {}});
     await open();
     expect(titles()).to.not.include('Needs mode');
     await closed();
-    sp.context.set('t.mode', true);
+    sp.flags.set('t.mode', true);
     await open();
     expect(heads()[0], 'contextual group first').to.equal('Zzz');
     expect([...row('Needs mode').querySelectorAll('.chip')].map(c => c.textContent)).to.deep.equal(['Test mode']);
-    sp.context.set('t.mode', false); // a manual flag flips while open: the row goes, the rest stays
+    sp.flags.set('t.mode', false); // a manual flag flips while open: the row goes, the rest stays
     expect(await until(() => !row('Needs mode'))).to.equal(true);
     expect(row('Plain')).to.not.equal(undefined);
   });
 
-  it('opened from a focused table, the table commands are still there (the surface froze the context)', async () => {
+  it('opened from a focused table, the table commands are still there (the surface froze the flags)', async () => {
     const table = document.body.appendChild(document.createElement('div'));
     table.tabIndex = 0;
-    const un = sp.context.track(table, 'ptable');
-    reg({name: 't.next', label: 'Next row', when: sp.context.cell('ptable.focused'), run() {}});
+    const un = sp.flags.track(table, 'ptable');
+    reg({name: 't.next', label: 'Next row', when: sp.flags.cell('ptable.focused'), run() {}});
     table.focus();
     await sleep(30);
     await open();

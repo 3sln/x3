@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@3sln/deck": "0.0.20",
+    "@3sln/dodo": "^0.1.0",
     "@3sln/ui": "workspace:*"
   },
   "devDependencies": {

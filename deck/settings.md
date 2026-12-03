@@ -7,7 +7,7 @@ slug: settings
 
 # Settings
 
-A setting is a preference the person keeps: text size, theme, whether the nook is on. Define it once with a [field](./?c=%2Ffields.md) schema and a default. Read it anywhere as a [cell](./?c=%2Fcell.md); the value is stored on this device or synced to the person's other devices, as you choose per setting. The same definitions give you a settings screen (`<x3ui-settings>`), [search](./?c=%2Fsearch.md) results that change values in place, and, with the commands driver, [commands](./?c=%2Fcommands.md) for the palette, shortcuts and the nook.
+A setting is a preference the person keeps: text size, theme, whether the nook is on. Define it once with a [field](./?c=%2Ffields.md) schema and a default. Read it anywhere as a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md); the value is stored on this device or synced to the person's other devices, as you choose per setting. The same definitions give you a settings screen (`<x3ui-settings>`), [search](./?c=%2Fsearch.md) results that change values in place, and, with the commands driver, [commands](./?c=%2Fcommands.md) for the palette, shortcuts and the nook.
 
 Settings belong to one app. Another app on the same origin never sees them.
 
@@ -24,7 +24,7 @@ prefs.define([
     options: [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}]},
   {id: 'look.theme', label: 'Theme', group: 'Appearance', type: 'choice', default: 'system', options: THEMES},
 ]);
-prefs.cell('reader.size').onDirty(applySize);   // or hand the cell to dodo, ngin, a command, a context flag
+prefs.cell('reader.size').onDirty(applySize);   // or hand the cell to dodo, ngin, a command, a UI flag
 ```
 
 ```html
@@ -43,6 +43,7 @@ prefs.cell('reader.size').onDirty(applySize);   // or hand the cell to dodo, ngi
 | `link(def)` | where a setting lives in your app's own settings UI | no links |
 | `keymap` | the screen lists "Keyboard shortcuts", opening the [keymap](./?c=%2Fkeymap.md) editor | no entry |
 | `app` | the id the local store keys by | `ui.app` |
+| `dodo` | the [dodo](https://github.com/3sln/dodo) instance `<x3ui-settings>` renders with | one instance shared by every @3sln/ui screen, loaded when the first screen renders |
 
 ## Define
 
@@ -120,6 +121,7 @@ The settings screen, built from the listed settings:
 - A click or tap anywhere on a row operates its setting: a toggle flips, and a choice, range or text control takes focus.
 - A linked setting has an "open in settings" icon button after its control (labelled "Open <label> in settings"). It is the only part of the row that navigates.
 - With `keymap`, the list ends with "Keyboard shortcuts".
+- Settings added, removed or reordered while the screen is open, and changed values, update the rows in place: the control in use keeps focus and the list keeps its scroll position.
 
 Attribute and property `group` opens a group by its label. `el.ready` resolves once the screen has rendered.
 
@@ -139,4 +141,4 @@ With `commands`, each listed toggle, choice and range setting is also a command 
 
 ## See also
 
-[Fields](./?c=%2Ffields.md), [Cells](./?c=%2Fcell.md), [Nook](./?c=%2Fnook.md) (its options are settings).
+[Fields](./?c=%2Ffields.md), [Cells](https://github.com/3sln/dodo/blob/main/deck/reactive.md), [Nook](./?c=%2Fnook.md) (its options are settings).

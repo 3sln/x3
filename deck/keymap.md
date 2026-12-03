@@ -9,19 +9,19 @@ slug: keymap
 
 `@3sln/ui/keymap` lets users see, change and keep their keyboard shortcuts. Holding a modifier or starting a sequence shows what can follow; the editor lists every command, lets users change, remove and add shortcuts (with a value for a choice or a range, and a condition for when it works); changes are saved to `localStorage` for the app.
 
-`install(ui, {commands})` takes the [commands](./?c=%2Fcommands.md) driver (and uses its keys and context drivers), returns the keymap driver and defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document. Nothing listens to the page until a hints element is added (or `start()` is called).
+`install(ui, {commands})` takes the [commands](./?c=%2Fcommands.md) driver (and uses its keys and flags drivers), returns the keymap driver and defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document. Nothing listens to the page until a hints element is added (or `start()` is called).
 
 <deck-demo id="x3ui-keymap" src="/demos/keymap.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/ui';
-import * as context from '@3sln/ui/context';
+import * as uiFlags from '@3sln/ui/ui-flags';
 import * as keys from '@3sln/ui/keys';
 import * as commands from '@3sln/ui/commands';
 import * as km from '@3sln/ui/keymap';
 
 const ui = install(document, {app: 'studio'});
-const cmd = commands.install(ui, {keys: keys.install(ui), context: context.install(ui)});
+const cmd = commands.install(ui, {keys: keys.install(ui), flags: uiFlags.install(ui)});
 const keymap = km.install(ui, {commands: cmd});
 keymap.load();                  // apply this user's changes for the app "studio"
 document.body.append(document.createElement('x3ui-key-hints'));   // hold Alt, press g...
@@ -30,7 +30,7 @@ settings.append(document.createElement('x3ui-keymap-editor'));    // a list the 
 
 ## The keymap driver
 
-`install(ui, {commands, storage, tabDigits})`: `commands` is the commands driver (`keymap.commands`; its `keys` and `context` are `keymap.keys` and `keymap.context`). Without commands, pass `{keys, context?}`: the editor then lists the keys driver's records only. `storage` replaces `localStorage` (`null` keeps changes for this session only); `tabDigits` says whether the browser takes Alt+digit (default: Linux and ChromeOS).
+`install(ui, {commands, storage, tabDigits})`: `commands` is the commands driver (`keymap.commands`; its `keys` and `flags` are `keymap.keys` and `keymap.flags`). Without commands, pass `{keys, flags?}`: the editor then lists the keys driver's records only. `storage` replaces `localStorage` (`null` keeps changes for this session only); `tabDigits` says whether the browser takes Alt+digit (default: Linux and ChromeOS).
 
 The user's changes are a **layer** over the app's [binding records](./?c=%2Fkeys.md): new keys or a new condition for an app record (removing one is new keys `[]`), and records the user created.
 
@@ -52,7 +52,7 @@ The user's changes are a **layer** over the app's [binding records](./?c=%2Fkeys
 | `css.hints`, `css.editor` | The elements' stylesheets (they adopt them themselves) |
 | `dispose()` | Stops listening and removes the user's records from the keys driver |
 
-A condition (`when`) the user picks is data: a flag id, `{not}`, `{all: […]}` or `{any: […]}` over the context's flags (`toData()` in [context](./?c=%2Fcontext.md)). `change` and `add` take that data or a cell built from flags with `all`/`any`/`not`; an app cell cannot be saved.
+A condition (`when`) the user picks is data: a flag id, `{not}`, `{all: […]}` or `{any: […]}` over the flags driver's flags (`toData()` in [UI flags](./?c=%2Fui-flags.md)). `change` and `add` take that data or a cell built from flags with `all`/`any`/`not`; an app cell cannot be saved.
 
 `holdUnderModal(topModal) → boolean` lets hold hints show under a modal that has its own shortcuts (the nook uses this).
 
@@ -71,7 +71,7 @@ The layer is stored under `x3ui:v1:app:<app>:keys`:
 - Until you call `load()`, changes are kept in memory only.
 - Reading never throws: blocked storage or bad data means "no changes". If saving fails (quota, private mode), the change still holds for the session.
 - A change for a record that isn't registered yet is kept and applies when it appears.
-- A saved combo that no longer parses, or is now reserved, is skipped and listed in `load()`'s `dropped`; so is a saved condition when the keymap has no context driver.
+- A saved combo that no longer parses, or is now reserved, is skipped and listed in `load()`'s `dropped`; so is a saved condition when the keymap has no flags driver.
 - Changes from another tab apply live.
 
 ## Hold-a-modifier hints
@@ -106,7 +106,7 @@ It sits at the bottom inline-end corner of the visible viewport, so it stays in 
 
 ## `<x3ui-keymap-editor>`
 
-Lists every listed command (`listed !== false`), and any other command or binding record that has a shortcut, grouped, with its shortcuts and **context chips**. Chips of a live binding are highlighted and update as context changes, without moving focus. A filter box matches label, group and chip text. Set `editor.filter = row => boolean` to hide rows (`row` is `{id, command, label, group, keys}`; the nook hides its empty quick slots). `editor.reveal(command)` scrolls to a command and focuses its Add button; a `command` attribute does that on connect.
+Lists every listed command (`listed !== false`), and any other command or binding record that has a shortcut, grouped, with its shortcuts and **condition chips**. Chips of a live binding are highlighted and update as flags change, without moving focus. A filter box matches label, group and chip text. Set `editor.filter = row => boolean` to hide rows (`row` is `{id, command, label, group, keys}`; the nook hides its empty quick slots). `editor.reveal(command)` scrolls to a command and focuses its Add button; a `command` attribute does that on connect.
 
 Each row shows its shortcuts as buttons, and a quiet **Add shortcut** slot when it has none (a quiet **+** otherwise, shown on hover or focus with a mouse). A row can hold several shortcuts. A shortcut that runs the command with a value shows it ("L **+10**"); one with its own condition shows that condition's chips.
 
@@ -119,7 +119,7 @@ Press **Add shortcut** (or **+**) and then the new keys to add one. Press a shor
 - Escape cancels; Backspace removes the shortcut being changed. Clicking away, leaving the window or removing the editor also cancels. While recording, no command runs, no hint shows, and the final key-up is swallowed so it can't activate anything.
 - Changes save immediately. **Reset** (per row) and **Reset all** restore the app's shortcuts and remove the user's own.
 - A new shortcut for a **choice** asks which option it picks ("Sort by: Date"); for a **range**, how much it changes the value by ("Text size: +1", default the command's `step`). Then **Save**.
-- **Advanced: when it works**, behind a disclosure: **Default** (the command's own condition), **Everywhere**, or **Only when…** all (or any) of the app's labelled context flags you pick are on or off. The flags are the context's `flags()`: those defined with a label. When the app's own condition is an app cell rather than flags, the panel says "Set by the app" and offers no choice.
+- **Advanced: when it works**, behind a disclosure: **Default** (the command's own condition), **Everywhere**, or **Only when…** all (or any) of the app's labelled UI flags you pick are on or off. The flags are the driver's `labelled()`: those defined with a label. When the app's own condition is an app cell rather than flags, the panel says "Set by the app" and offers no choice.
 
 ### Refused shortcuts
 
