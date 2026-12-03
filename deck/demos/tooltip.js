@@ -26,7 +26,7 @@ export default driver => {
       'Hover a toolbar button with a mouse: the tooltip is its aria-label plus the shortcut, written for your platform (⌘B on a Mac).',
       'Slide along to the next button: once one tooltip has shown, the next appears at once.',
       'Press <kbd>Tab</kbd> into the toolbar: keyboard focus shows tooltips too. Hover the word count: any element with data-tip gets one.',
-      'On touch (device toolbar with touch) tap a button: no tooltip, by design.',
+      'On touch (device toolbar with touch), a tap just presses. Press and hold a button to see its name; lifting does not press it.',
     ));
     const say = narrate();
     const area = container.querySelector('textarea');

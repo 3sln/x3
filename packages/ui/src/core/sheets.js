@@ -7,6 +7,9 @@ import {animCss} from './motion.js';
 // Custom-element hosts position only; their surfaces live on an inner part. The native-overlay
 // rules below must not reach them (components style themselves).
 const X3_HOSTS = 'x3ui-popover,x3ui-menu,x3ui-tooltip,x3ui-toasts';
+// Menu items are light-DOM children: their rules live here, not in a ::slotted() rule that any outer
+// author rule (the norm button reset included) would beat across the shadow boundary.
+const M = ':where(x3ui-menu)', I = ':is(button,[role^=menuitem])';
 
 // CSS comments, kept out of the shipped string:
 //  Safari drops list semantics: add role=list where it matters (or use .x3-prose)
@@ -111,8 +114,8 @@ const BASE = `@layer x3.base{
   :where(dialog[data-presentation=sheet][open]){translate:0 0}
   @starting-style{:where(dialog[data-presentation=sheet][open]){translate:0 calc(var(--x3-motion-scale) * 100%)}}
 
-  :where(dialog>.x3-grip){display:none;block-size:1.25rem;margin:-.5rem 0 .25rem;touch-action:none;cursor:grab;}
-  :where(dialog[data-presentation=sheet]>.x3-grip){display:block;}
+  :where(dialog>.x3-grip){display:none;block-size:2.75rem;margin:-1rem -1rem 0;touch-action:none;cursor:grab;}
+  :where(dialog[data-presentation=sheet]>.x3-grip){display:flow-root;}
   :where(dialog>.x3-grip)::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:.5rem auto 0;}
 
   :where([popover]:not(${X3_HOSTS})){padding:var(--x3-space-1);color:var(--x3-fg);background:var(--x3-surface-float);
@@ -140,6 +143,25 @@ const BASE = `@layer x3.base{
   :where(svg.x3-icon .accent){stroke:var(--x3-icon-color-2,currentColor);}
   :where(.x3-sr-only){position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
   .x3-context{-webkit-touch-callout:none;}
+  :where(.x3-pressing){background-color:var(--x3-state-press);}
+  :where(.x3-lock){overflow:hidden;scrollbar-gutter:stable;}
+  :where(dialog,[popover]) :where(.x3-secondary){background-color:var(--x3-state-press);}
+  @media (pointer:coarse){:where(dialog,[popover]) :where(label:has(>[type=checkbox],>[type=radio])){display:flex;align-items:center;gap:var(--x3-space-3);min-block-size:var(--x3-hit);}
+    :where(dialog,[popover]) :where([type=checkbox],[type=radio]){inline-size:1.25rem;block-size:1.25rem;}}
+
+  ${M}>${I}{display:flex;align-items:center;gap:var(--x3-space-3);inline-size:100%;min-block-size:var(--x3-row-h);padding:0 var(--x3-space-3);
+    border-radius:calc(var(--x3-radius-float) - var(--x3-space-1));text-align:start;font-size:var(--x3-control-text);color:var(--x3-fg);outline:0;
+    --x3-icon-size:var(--x3-icon-control);--x3-icon-color:var(--x3-fg-muted);}
+  ${M}>${I}:is(:focus-visible,[aria-expanded=true]){background:var(--x3-state-hover);}
+  @media (hover:hover){${M}>${I}:hover{background:var(--x3-state-hover);}}
+  ${M}>:is(:disabled,[aria-disabled=true]){color:var(--x3-fg-subtle);--x3-icon-color:currentColor;cursor:default;}
+  ${M}>[role=menuitemcheckbox]::before,:where(x3ui-menu:has(x3ui-icon))>${I}:not(:has(x3ui-icon))::before{content:"";inline-size:var(--x3-icon-size);flex:none;text-align:center;}
+  ${M}>[aria-checked=true]::before{content:"\\2713";content:"\\2713"/"";}
+  ${M}>[aria-haspopup=menu]::after{content:"\\203A";content:"\\203A"/"";margin-inline-start:auto;}
+  ${M}>hr{margin:var(--x3-space-1) var(--x3-space-3);}
+  ${M}>[role=presentation]{padding:var(--x3-space-2) var(--x3-space-3) var(--x3-space-1);font-size:var(--x3-text-xs);
+    color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);letter-spacing:var(--x3-tracking-caps);text-transform:uppercase;}
+  :where(x3ui-menu:state(sheet))>${I}{min-block-size:3rem;padding-inline:var(--x3-space-4);font-size:var(--x3-text-md);}
 
   @media (forced-colors:active){
     :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)){border:1px solid ButtonText;}
@@ -147,6 +169,8 @@ const BASE = `@layer x3.base{
       forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}
     :where(dialog,[popover]:not(${X3_HOSTS})){border:1px solid CanvasText;}
     :where(dialog>.x3-grip)::before{background:CanvasText;}
+    ${M}>${I}:is(:focus-visible,[aria-expanded=true]){outline:2px solid Highlight;outline-offset:-2px;}
+    ${M}>:is(:disabled,[aria-disabled=true]){color:GrayText;}
   }
   }`;
 

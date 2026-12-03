@@ -41,7 +41,7 @@ export function open(nook, view, {ui, at, from}) {
     km && !touchOnly && flip('holdHints', 'Hints while holding a key', p.holdHints ?? km.configure().holdHints),
     {label: T('Turn the nook off'), run: () => nook.setPref({enabled: false})},
     '-',
-    {label: T('Reset nook for this app'), danger: true, async run() {
+    {label: T('Reset nook for this app'), async run() {
       if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Every nook setting for this app goes back to its default.'), confirm: T('Reset'), danger: true})) nook.reset();
     }},
   ].filter(Boolean));

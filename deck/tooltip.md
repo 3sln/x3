@@ -1,6 +1,6 @@
 ---
 title: Tooltips
-summary: "Tooltips appear automatically from aria-label and aria-keyshortcuts on hover or keyboard focus, never on touch."
+summary: "Tooltips appear automatically from aria-label and aria-keyshortcuts on hover, keyboard focus or a touch long-press."
 tags: [core, tooltip, overlay]
 slug: tooltip
 ---
@@ -21,15 +21,15 @@ You do not write tooltips: they come from the accessible labels you already writ
 - An icon-only `button`, `a` or `role="button"` with an `aria-label`.
 - Any element with `data-tip` (set the side with `data-tip-placement`).
 
-The tooltip shows the label plus the shortcut from `aria-keyshortcuts`, written for the platform (`⌘K` on a Mac, `Ctrl+K` elsewhere). Controls with visible text get none, because the text already names them. Put the label on the control itself, not on a wrapper.
+The tooltip shows the label plus the shortcut from `aria-keyshortcuts`, written for the platform. Declare both chords (`Control+K Meta+K`) and it shows only this platform's: `⌘K` on a Mac, `Ctrl+K` elsewhere. Controls with visible text get none, because the text already names them. Put the label on the control itself, not on a wrapper.
 
 ## When it shows
 
-- Mouse and pen: after 550 ms of hover, or at once within 400 ms of the last tooltip closing.
+- Mouse and pen: after 550 ms of hover; at once while another tooltip is showing or within 400 ms of one closing, so sliding along a toolbar shows each label straight away.
 - Keyboard: on `:focus-visible`, after 250 ms.
-- Touch: never. This is checked per event, so an iPad with a trackpad shows tooltips and a finger does not.
+- Touch: a tap shows nothing. Press and hold (480 ms) to see the name until you lift your finger; that press does not activate the control. Inside a `ui.contextMenu` target the long-press opens the context menu instead. This is checked per event, so an iPad with a trackpad gets hover tooltips.
 
-It closes on Escape, scroll, a press, or leaving the target. You can move the pointer onto the tooltip without it closing (WCAG 1.4.13).
+It closes on Escape, scroll, a press, or leaving the target. You can move the pointer onto the tooltip, however slowly, without it closing (WCAG 1.4.13).
 
 ## Behaviour
 

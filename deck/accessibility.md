@@ -56,12 +56,12 @@ Check a screen with `filter: grayscale(1)`.
 
 - Every interactive element shows a focus ring: `--x3-focus`, at least 3:1 on every surface, 2px wide with a 2px offset.
 - Never remove an outline without replacing it.
-- Modals use native `<dialog>.showModal()`: inert background, Escape closes, focus returns to the opener. Danger confirmations focus Cancel.
+- Modals use native `<dialog>.showModal()`: inert background that does not scroll, Escape closes, focus returns to the opener (or, if the answer removed it, the nearest visible control). Danger confirmations focus Cancel.
 - Popovers and menus restore focus only if focus was lost. Touch sheets focus the sheet, not the first item.
 
 ## Keyboard
 
-- On desktop every action has a default shortcut. Esc closes the top layer. Tab leaves menus.
+- On desktop every action has a default shortcut. Esc closes the top layer only, and the overlay consumes it: app shortcuts never see an Escape that closed something. Tab leaves menus.
 - Menus follow the WAI-ARIA menu pattern: arrows, Home, End, typeahead; Enter and Space activate.
 - Toolbars are `role="toolbar"` with arrow, Home and End navigation, mirrored in RTL.
 - Shortcuts work across keyboard layouts: letters fall back to the physical key under Option or non-Latin layouts. Reserved browser shortcuts (Cmd+W, Cmd+T and similar) are refused when binding.

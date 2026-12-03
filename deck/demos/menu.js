@@ -24,13 +24,14 @@ export default driver => {
       <x3ui-menu id="m" placement="bottom-end"></x3ui-menu>`;
     const {steps, narrate} = explain(container);
     container.prepend(steps(
-      'Right-click a file. On touch, press and hold it (on desktop: the device toolbar with touch on).',
-      'Or press a row\'s <b>⋯</b> button: the same menu, anchored to the button.',
-      'Focus a row and press <kbd>Shift+F10</kbd>. In the menu, arrows move, a letter jumps, the forward arrow opens <b>Move to</b>.',
+      'Right-click a file, or press and hold it on touch.',
+      'Or press a row\'s <b>⋯</b>: the same menu. Press another row\'s <b>⋯</b> to switch.',
+      'Focus a row: <kbd>Shift+F10</kbd> opens the menu, <kbd>Mod+Backspace</kbd> deletes.',
     ));
     const say = narrate();
     const list = container.querySelector('#list'), menu = container.querySelector('#m');
     const name = row => row.querySelector('.name').textContent;
+    const del = row => { say(`Deleted "${name(row)}".`); (row.nextElementSibling ?? row.previousElementSibling)?.focus(); row.remove(); };
 
     // One item list per row, built when the menu opens.
     const itemsFor = row => [
@@ -45,20 +46,25 @@ export default driver => {
         say(`A checkbox item: "${name(row)}" is ${row.dataset.starred === 'true' ? 'starred' : 'no longer starred'}, and the item shows it next time.`);
       }},
       '-',
-      {label: 'Delete', icon: 'delete', danger: true, keys: 'Mod+Backspace', run: () => { say(`Deleted "${name(row)}".`); row.remove(); }},
+      {label: 'Delete', icon: 'delete', keys: 'Mod+Backspace', run: () => del(row)},
     ];
 
-    // ⋯ button: fill the shared menu for its row just before popovertarget opens it.
+    // ⋯ button: fill the shared menu for its row just before popovertarget opens it (or moves it there).
     list.addEventListener('click', e => {
-      const btn = e.target.closest?.('button[popovertarget]');
-      if (!btn || menu.open) return;
-      fillMenu(menu, itemsFor(btn.closest('li')));
+      const row = e.target.closest?.('button[popovertarget]')?.closest('li');
+      if (!row) return;
+      fillMenu(menu, itemsFor(row));
+      menu.setAttribute('label', name(row)); // names the menu, and titles it as a phone sheet
+    }, {signal});
+    // The shortcut the Delete item shows works on a focused row.
+    list.addEventListener('keydown', e => {
+      if (e.key === 'Backspace' && (e.metaKey || e.ctrlKey) && e.target.matches('li')) { e.preventDefault(); del(e.target); }
     }, {signal});
 
     // Right-click, long-press, Shift+F10: the same items, at the pointer or under the focused row.
     const HOW = {pointer: 'Right-click opened it at the pointer.', keyboard: 'Shift+F10 opened it under the focused row.',
       'long-press': 'A long-press opened it. Lifting your finger does not pick an item: the menu owns that touch.'};
-    const off = ui.contextMenu(list, ({item, source}) => { say(HOW[source] ?? ''); return itemsFor(item); }, {for: 'li'});
+    const off = ui.contextMenu(list, ({item, source}) => { say(HOW[source] ?? ''); return itemsFor(item); }, {for: 'li', label: ({item}) => name(item)});
 
     signal.addEventListener('abort', () => { off(); menu.hide(); container.replaceChildren(); });
   });

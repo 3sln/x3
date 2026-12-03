@@ -10,4 +10,8 @@ const tr = el => ({t: w => i18n.for(el, 'x3ui.keymap')(w)});
 export const showKeys = (combo, el) => format(combo, env(el), tr(el));
 
 /** An `aria-keyshortcuts` value ('Control+K') as display text inside `el`. */
-export const showAria = (value, el) => formatAria(value, env(el), tr(el));
+export const showAria = (value, el) => {
+  // 'Control+B Meta+B' is one action for both platforms: show only this platform's chord
+  const mac = env(el).mac, [a, b] = mac ? ['Control', 'Meta'] : ['Meta', 'Control'], all = String(value).trim().split(/\s+/);
+  return formatAria(all.filter(c => !(c.includes(a) && all.includes(c.replace(a, b)))).join(' '), env(el), tr(el));
+};

@@ -2,18 +2,20 @@
 //
 // A target is an element with `data-tip`, or an icon-only button/link/role=button that has an
 // `aria-label`. The tooltip shows that label plus `aria-keyshortcuts` rendered for the platform
-// (`showAria`). It opens on mouse or pen hover (after 550 ms; at once while "warm") and on
-// keyboard focus (`:focus-visible`, 250 ms), never on touch. It is hoverable (WCAG 1.4.13),
+// (`showAria`). It opens on mouse or pen hover (after 550 ms; at once while "warm" or while another
+// is showing), on keyboard focus (`:focus-visible`, 250 ms) and on a touch long-press (480 ms, until
+// the finger lifts; the press then does not activate), never on a tap. It is hoverable (WCAG 1.4.13),
 // dismissed by Escape, scroll and press, and is a `popover=hint` so it never closes an open menu.
 import {place} from './place.js';
 import {showAria} from './keys-display.js';
-import {gesture} from './gesture.js';
+import {gesture, claim} from './gesture.js';
 import {delegate} from './delegate.js';
 
 export const TOOLTIP_CSS = `
 :host{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;max-inline-size:18rem;}
 :host{opacity:0;transition:opacity var(--x3-duration-2) var(--x3-ease-standard),overlay var(--x3-duration-2) allow-discrete,display var(--x3-duration-2) allow-discrete;}
 :host(:popover-open){display:block;opacity:1}
+:host::before{content:"";position:absolute;inset:-8px}
 @starting-style{:host(:popover-open){opacity:0}}
 .b{display:flex;align-items:center;gap:.5rem;padding:.3rem .55rem;font:var(--x3-weight-regular) var(--x3-text-xs)/1.4 var(--x3-font-ui);
   color:var(--x3-fg-inverse);background:var(--x3-surface-inverse);border-radius:var(--x3-radius-2);box-shadow:var(--x3-elevation-float);}
@@ -50,7 +52,7 @@ export function makeTooltip(win) {
 /** Start tooltips for a package. Returns `{dispose, hide, enabled}`. */
 export function startTooltips(ui) {
   const doc = ui.doc, win = ui.win;
-  let tip = null, timer = 0, hideTimer = 0, warmUntil = 0, current = null, lastPointer = 'mouse', viaFocus = false;
+  let tip = null, timer = 0, hideTimer = 0, warmUntil = 0, current = null, lastPointer = 'mouse', viaFocus = false, hold = 0;
   const get = () => {
     if (!tip) { tip = doc.createElement('x3ui-tooltip'); tip.adopt?.([ui.css.base, ui.css.tooltip].filter(Boolean)); }
     const host = ui.layers.topModal?.container ?? doc.body; // a modal makes everything outside it inert
@@ -74,7 +76,7 @@ export function startTooltips(ui) {
       current = el;
       const ks = el.getAttribute('aria-keyshortcuts');
       get().showFor(el, labelOf(el), ks ? showAria(ks, el) : '');
-    }, performance.now() < warmUntil ? 0 : delay);
+    }, current || performance.now() < warmUntil ? 0 : delay);
   };
   const hide = () => {
     clearTimeout(timer); clearTimeout(hideTimer);
@@ -85,7 +87,14 @@ export function startTooltips(ui) {
 
   // one capture delegation, into shadow roots too: an over/focus move or a scroll inside a root never reaches the document
   const off = delegate(doc, {
-    pointerdown: e => { lastPointer = e.pointerType; hide(); },
+    pointerdown: e => {
+      lastPointer = e.pointerType; hide(); clearTimeout(hold);
+      // long-press names an icon button on touch; inside a context-menu target the long-press is the menu's
+      const t = e.pointerType === 'touch' && findTarget(e.composedPath());
+      if (t && !t.closest('.x3-context')) hold = setTimeout(() => { if (claim(e, {owner: t})) show(t, 0); }, 480);
+    },
+    pointerup: e => { clearTimeout(hold); if (e.pointerType === 'touch') hide(); },
+    pointercancel: () => { clearTimeout(hold); hide(); },
     keydown: e => { if (e.key === 'Escape' && current) hide(); },
     scroll: hide,
     // per-event pointerType: an iPad with a trackpad gets tooltips, a finger never does
@@ -110,7 +119,7 @@ export function startTooltips(ui) {
     dispose() {
       if (!live) return;
       live = false;
-      clearTimeout(timer); clearTimeout(hideTimer);
+      clearTimeout(timer); clearTimeout(hideTimer); clearTimeout(hold);
       off();
       tip?.remove(); tip = null;
     },

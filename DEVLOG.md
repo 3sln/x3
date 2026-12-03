@@ -2562,6 +2562,67 @@ core patches.
     853 + 6 skipped (241 s). `bun run lint` ok; `bun run size` ok (keymap 7.16/7.3, keymap editor view 6.17/6.3, core
     25.71/26.6, settings view 2.99/3.1, dodo seam 0.54/0.6); `bun run build` ok (34 cards).
 
+- [x] **P5.14 Overlays trial — round 1 fixes.** Quorum round 1 (`.claude/coord/trials/overlays/round-1/synthesis.md`,
+  build 8dfa92b): every Direction and single-vote item. Tests: `test/dom/overlays-trial.test.js` (25, real keys /
+  mouse / CDP touch, Chromium + Firefox); each failed on the pre-fix tree (checked by running the file against
+  `git archive HEAD`). Commit: see branch.
+  - **Escape** (D1, design-escape-leaks-to-app): `<x3ui-popover>`/`<x3ui-menu>` listen on themselves (bubble, so
+    content keeps first say) and, while open, on the document in capture (focus left on the trigger); when it is the
+    top layer and `popover=auto`, `preventDefault` + `stopPropagation` + hide. `ui.dialog` does the same on the
+    `<dialog>` and closes with `''`. One Escape closes one level (submenu first).
+  - **Menu item styles** (phone-disabled-item-invisible, D2, design-menu-slotted-styles-lost, phone-menu-sheet-row-layout,
+    D11): item rules moved from `::slotted()` (beaten by any outer normal rule across the shadow boundary) to the base
+    sheet as `:where(x3ui-menu) > :is(button,[role^=menuitem])` in `x3.base`; `ui.css.menu` is gone. Disabled uses
+    `fg-subtle`/GrayText, hover and focus a state fill, sheet rows 16px inline padding; checkbox items and icon-less
+    items keep the icon column (the ✓ draws there, empty when unchecked).
+  - **Sheets** (phone-filters-sheet-small-rows, design-touch-target-popover-controls, phone-sheet-grip-hit-area): the popover
+    grip wraps the head (edge + handle + title drag, ≥ 2.75rem, flow-root so the bar's margin does not collapse
+    through); the dialog grip is 2.75rem from the edge, full width; in overlays on coarse pointers label-wrapped
+    checkboxes/radios get `--x3-hit` rows and a 1.25rem box. Demo: Done reads "Show N".
+  - **Sheet headers** (phone-context-sheet-no-context, design-phone-sheet-headers): `label` on a popover is its
+    `aria-label` and sheet title; popovers get `role=dialog` by default; fillMenu labels submenus with `label`;
+    `contextMenu({label})` (default: item aria-label, else first line of `innerText`); `x3-pressing` on the item
+    during the hold and while its menu is open.
+  - **Tooltip shortcuts** (D10, design-tooltip-both-platform-keys): `showAria` drops a chord whose Control/Meta twin is
+    also listed (keeps the platform's). Demo binds Mod+Backspace on a focused row.
+  - phone-scroll-behind-scrim: install toggles `x3-lock` (`overflow:hidden; scrollbar-gutter:stable`) on `<html>` from
+    `ui.layers` `change` while any modal or sheet is open (works for overlays inside shadow roots, unlike `:root:has()`).
+  - phone-parent-menu-tappable-under-submenu: a press owned by a sheet menu while its submenu is open only goes back
+    (the native light dismiss closes the submenu; a capture click listener swallows the click before item `run`s).
+  - D4: `data-close` now also works on a `type=button` inside a `method=dialog` form; demo + dialog card make Cancel
+    `type=button data-close=cancel` so Enter submits Save.
+  - design-popover-sheet-a11y: role/name above; a sheet focuses its surface on open (menus share it via `super.opened()`).
+  - design-menu-names-include-glyphs / design-rtl-submenu-chevron: `<kbd>` aria-hidden; chevron/check as
+    `content: "…" / ""` (plain fallback first for engines without alt text); the RTL ‹ override is gone (bidi mirrors ›).
+  - D3: hover focuses the enabled item. D5: a ray test on `pointermove` (last two points → the open submenu's near
+    edge) defers the sibling switch while aiming, re-checking every 100 ms (250 ms window); entering the submenu
+    cancels the parent's pending switch. D6: a tooltip opens at once while another is showing. D7: an 8px
+    transparent `::before` halo bridges the gap. D8: `beforetoggle` closing with `source` = another invoker reopens
+    at it (demo no longer skips refilling while open). D9: `ui.confirm` (lazy, outside core) refocuses the first
+    visible control of the opener's nearest visible container when the caller's answer hid the opener.
+  - phone-icon-longpress-activates: touch long-press (480 ms) on a tooltip target claims the pointer (click
+    suppressed) and shows the tooltip until lift; skipped inside `.x3-context` targets (the context menu owns it).
+  - design-dark-secondary-on-modal: `.x3-secondary` inside `dialog`/`[popover]` uses `--x3-state-press` (fg tint).
+  - phone-dialog-actions-not-thumb: confirm's buttons `flex:1` on a sheet; the dialog demo/card use
+    `dialog[data-presentation=sheet] .actions > * {flex:1}` (no new class in core).
+  - phone-demo-panel-clips: demo steps shortened; the cap itself is deck's (`deck-demo` max-height 65dvh) → Found upstream.
+  - **Decision (D-pending):** menu items have no danger tone; `fillMenu`'s `danger` option is removed (nook's reset
+    item updated) and the dialog demo's Delete is a plain quiet button. **Why:** principles 2 ("Delete is red only
+    inside its own confirmation") over menu.md/conventions.md, which offered a danger tone; conventions now scopes
+    `.x3-tone-danger` to confirmation steps. **Alternatives:** amend principles to allow a red destructive item
+    (iOS does this), keep `danger`.
+  - **Decision (D-pending):** tooltips show on a touch long-press of an icon-only target (amends tooltip.md "Touch:
+    never"; single phone vote, synthesis said implement). **Why:** touch users otherwise cannot learn an icon's name.
+    **Alternatives:** keep touch tooltips off and require visible labels.
+  - **Decision (D-pending):** the dialog sheet's drag area is the top 2.75rem (edge + grip), not the author's title:
+    dialog content is app markup that may hold controls; the popover's head is our chrome, so it drags. **Alternatives:**
+    a `data-grip` opt-in on the author's header.
+  - **Decision (D-pending):** scroll lock is a class on `<html>` driven by `ui.layers`, not inline style or a
+    `:root:has()` rule (`:has` cannot see overlays in shadow roots). Layered, so an app's unlayered `html{overflow}` wins.
+  - Not done: a Back row in submenu sheets (title + scrim tap + drag cover going back); touch tooltip and `x3-pressing`
+    tests are Chromium-only (no touch injection in Firefox); scroll lock untested on real iOS. Core size 26.54/26.6 KB.
+  - Gates (run locally): `bun run test`: node 270/270, bun 270/270, DOM serial 32 files Chromium 881/881, Firefox 873 + 8 skipped (250 s). `bun run lint` ok. `bun run size` ok (core 26.54/26.6 KB, ssr 11.06/14). `bun run build` ok (35 cards). Deck spot check (Playwright phone, Chromium): menu sheets titled, padded, disabled dimmed, scrim swipe does not scroll, parent tap goes back.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
@@ -3563,6 +3624,9 @@ Not ours to fix here; file or note, never edit the sibling repo.
 - **deck #7** (links) — filed at 3sln/deck. Our cards use `./?c=%2Fname.md`
   as the workaround (`deck/contributing.md`).
 - **deck #8** (bun / highlight.js) — filed at 3sln/deck.
+- **deck `<deck-demo>` height cap** (P6.1 overlays trial): `max-height: min(50rem, 65dvh)` with an inner scroll
+  makes phone-width demos clip (menu rows sit under the Source pane at 320 wide). Ask for a content-height mode
+  on compact widths. Not yet filed.
 - **deck `deck-demo.md`** shows stale `$styling` props in its full example;
   dodo now uses chained `.style()`. Not yet filed.
 - **bab: hierarchical scopes** (D032) — propose a `ChainCatalogue` option

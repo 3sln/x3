@@ -11,22 +11,23 @@ export default driver => {
         .note{display:grid;gap:var(--x3-space-2);max-inline-size:28rem;padding:var(--x3-space-4);border-radius:var(--x3-radius-card);background:var(--x3-surface-1);border:1px solid var(--x3-line)}
         .note h3{font-size:var(--x3-text-lg);font-weight:var(--x3-weight-strong)}.note p{color:var(--x3-fg-muted)}
         .note .acts,#d .acts{display:flex;gap:var(--x3-space-2);justify-content:flex-end;flex-wrap:wrap}
+        #d[data-presentation=sheet] .acts>*{flex:1}
         #d form{display:grid;gap:var(--x3-space-3)}#d label{display:grid;gap:var(--x3-space-1);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
         #d input,#d textarea{inline-size:100%}
       </style>
       <article class="note"><h3 id="title">Quarterly notes</h3><p id="body">Revenue up 4%. Follow up with the design team about the launch date.</p>
-        <div class="acts"><button class="x3-secondary" id="edit">Edit</button><button class="x3-quiet x3-tone-danger" id="delete">Delete</button></div></article>
+        <div class="acts"><button class="x3-secondary" id="edit">Edit</button><button class="x3-quiet" id="delete">Delete</button></div></article>
       <dialog id="d" aria-labelledby="dt"><form method="dialog">
         <h2 id="dt" style="font-size:var(--x3-text-lg)">Edit note</h2>
         <label>Title <input name="t" autofocus required></label>
         <label>Note <textarea name="b" rows="3"></textarea></label>
-        <div class="acts"><button class="x3-secondary" value="cancel" formnovalidate>Cancel</button><button class="x3-primary" value="save">Save</button></div>
+        <div class="acts"><button type="button" class="x3-secondary" data-close="cancel">Cancel</button><button class="x3-primary" value="save">Save</button></div>
       </form></dialog>
       <p id="gone" hidden>Note deleted. <button class="x3-link" id="restore">Restore</button></p>`;
     const {steps, narrate} = explain(container);
     container.prepend(steps(
       'Press <b>Edit</b>. On a wide screen it is a centred dialog; below 40rem (a phone, or the device toolbar) the same &lt;dialog&gt; opens as a bottom sheet.',
-      'On the sheet, drag the grip down to dismiss it. Escape or a click on the scrim also cancel.',
+      'Type in Title and press <kbd>Enter</kbd>: Save is the form\'s first submit button. On a sheet, drag its top down to dismiss.',
       'Press <b>Delete</b>: ui.confirm() asks first, with focus on Cancel because the action cannot be undone.',
     ));
     const say = narrate();
@@ -53,7 +54,7 @@ export default driver => {
       const ok = await ui.confirm({title: `Delete "${$('#title').textContent}"?`, body: 'It cannot be recovered.', confirm: 'Delete', danger: true});
       if (!ok) return say('Kept the note: ui.confirm() resolved false.');
       note.hidden = true; $('#gone').hidden = false;
-      say('Note deleted: ui.confirm() resolved true.');
+      say('Note deleted: ui.confirm() resolved true. Its Delete button went with it, so focus moved to Restore.');
     }, {signal});
 
     $('#restore').addEventListener('click', () => { $('.note').hidden = false; $('#gone').hidden = true; say(''); }, {signal});

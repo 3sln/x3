@@ -45,7 +45,7 @@ A record saved under a different version reads as nothing stored.
 
 | Member | What it is |
 |---|---|
-| `ui.css` | Constructed sheets: `norm`, `base`, `anim`, plus one per core component (`icon`, `popover`, `menu`, `tooltip`). A composition's sheets are on its driver's `css`. Dialog styles are in `base`. Tokens are adopted for you and not exposed |
+| `ui.css` | Constructed sheets: `norm`, `base`, `anim`, plus one per core component (`icon`, `popover`, `tooltip`). A composition's sheets are on its driver's `css`. Dialog and menu item styles are in `base`. Tokens are adopted for you and not exposed |
 | `` ui.sheet`...` `` | Tagged template that builds a stylesheet for this document |
 | `ui.app` | The app id |
 | `ui.motion` | Named keyframes, timing and playback ([Motion](./?c=%2Fmotion.md)) |
@@ -63,7 +63,7 @@ A record saved under a different version reads as nothing stored.
 The sheets:
 
 - `norm`: a reset similar to Tailwind's preflight, with Tailwind's font stacks.
-- `base`: styles native elements and the `.x3-*` classes (`.x3-primary`, `.x3-secondary`, `.x3-quiet`, `.x3-danger`, `.x3-round`, `.x3-link`, `.x3-prose`, `.x3-anchored`, `.x3-tone-danger`, `.x3-sr-only`), and the density sizes on every element and shadow host.
+- `base`: styles native elements and the `.x3-*` classes (`.x3-primary`, `.x3-secondary`, `.x3-quiet`, `.x3-danger`, `.x3-round`, `.x3-link`, `.x3-prose`, `.x3-anchored`, `.x3-tone-danger`, `.x3-sr-only`, `.x3-pressing`, `.x3-lock`), and the density sizes on every element and shadow host.
 - `anim`: the motion keyframes.
 
 `` ui.sheet`...` `` keeps the raw template text, so CSS escapes such as `content: "\201C"` survive. Interpolated values are inserted as plain strings.
@@ -72,6 +72,7 @@ The sheets:
 
 - Inserts `<style data-x3ui-order>@layer x3.norm, x3.tokens, x3.base;</style>` at the start of `<head>` (unless present).
 - Adopts `norm`, the default tokens, `base` and `anim` into the document.
+- Adds the `x3-lock` class to `<html>` while a modal dialog or a bottom sheet is open, so the page behind it does not scroll.
 - Adds your fonts to `document.fonts`. Fonts work at document level only; browsers ignore `@font-face` inside shadow roots.
 - Writes `--x3-keyboard-inset` and `--x3-vv-height` as the viewport changes.
 - Starts icons, layers, motion and (unless turned off) tooltips. Tooltips show `aria-keyshortcuts` formatted for the platform without any keys driver.
