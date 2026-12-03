@@ -10,7 +10,8 @@ import {isCell, ready} from '../../internal/cells.js';
 export const VIEW_CSS = `
 :host{display:block;container:x3settings/inline-size}
 udom-special{display:contents}
-.filter{inline-size:100%;margin-block-end:var(--x3-space-3)}
+.flab{display:grid;gap:var(--x3-space-1);margin-block-end:var(--x3-space-3);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+.filter{inline-size:100%}
 .cols{display:grid;gap:var(--x3-space-4);align-items:start}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .grp{font:inherit;color:inherit;display:flex;align-items:center;gap:var(--x3-space-2);inline-size:100%;min-block-size:max(2.75rem,var(--x3-hit,0px));padding:.5rem var(--x3-space-3);border:0;border-radius:var(--x3-radius-2);background:none;text-align:start}
@@ -25,7 +26,7 @@ h2:focus{outline:none}
 .rows{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:var(--x3-space-3)}
 .row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:var(--x3-space-3) var(--x3-space-2);border-block-end:1px solid var(--x3-line);border-radius:var(--x3-radius-2);cursor:pointer}
 @media (hover:hover){.row:hover{background:var(--x3-state-hover)}}
-.row select,.row .go,.row .reset{cursor:pointer}
+.row select,.row button{cursor:pointer}
 .row input:not([type=range],[type=color]){cursor:text}
 .row udom-special{display:grid!important;justify-items:end;grid-column:2} /* dodo writes an inline display:contents */
 .go{grid-column:3}
@@ -34,10 +35,10 @@ h2:focus{outline:none}
 .desc,.where,.hint,.err,.crumb,.meta,.val{font-size:var(--x3-text-sm)}
 .hint,.err,.meta{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem}
 .hint,.crumb,.meta .chg{color:var(--x3-fg-muted)}
-.hint:empty,.err:empty{margin:0}
 .val{font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
 .meta .chg::before{content:"";display:inline-block;inline-size:.45rem;block-size:.45rem;margin-inline-end:.35rem;border-radius:50%;background:currentColor}
-.meta{min-block-size:1.75rem} /* held for Changed and Reset, so saving never moves the rows below */
+.meta{min-block-size:1.75rem} /* Changed and Reset are always laid out (hidden until the setting changes), so a commit never moves the rows below, wrapped or not */
+.meta:not(.on){visibility:hidden}
 .reset{position:relative;block-size:1.75rem;min-block-size:0;padding-inline:var(--x3-space-2)}
 .reset::after{content:"";position:absolute;inset:min(0px,calc((1.75rem - var(--x3-hit,0px))/2)) 0}
 .foot{display:flex;flex-wrap:wrap;gap:var(--x3-space-2);align-items:center;justify-content:flex-end;margin-block-start:var(--x3-space-3)}
@@ -83,7 +84,7 @@ const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !=
  */
 export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   const offs = [], win = ui.win;
-  let group = null, view = 'list', q = '', gen = 0, narrow = false, undo = null, countT = 0;
+  let group = null, view = 'list', q = '', gen = 0, narrow = false, undo = null, countT = 0, resetting = null;
   const ac = new win.AbortController();
   const last = new Map(), saved = new Set(), savedIds = new Set(), nums = new Map();
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
@@ -100,7 +101,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     update(host, [d]) {
       host.ac?.abort();
       const ac = host.ac = new ui.win.AbortController(), cell = p.cell(d.id);
-      const c = p.fields.control(d, {cell, set: v => p.set(d.id, v), surface: 'row', signal: ac.signal});
+      const c = p.fields.control(d, {cell, set: v => { edit(); return p.set(d.id, v); }, surface: 'row', signal: ac.signal});
       host.target = c && (c.matches(OPERABLE) ? c : c.querySelector(OPERABLE));
       // its description, where it is kept, the save state and the error
       host.target?.setAttribute('aria-describedby', ['d', 'w', 's', 'e'].map(k => `x3set-${k}${num(d.id)}`).join(' '));
@@ -108,6 +109,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     },
     detach(host) { host.ac?.abort(); reconcile(host, []); },
   });
+  const edit = () => { if (resetting) resetting.edited = true; }; // an edit while Reset all is still saving: no Undo once it settles
   const open = g => { group = g; view = 'group'; render(); };
   const on = (type, fn) => { p.addEventListener(type, fn); offs.push(() => p.removeEventListener(type, fn)); };
   on('registry', () => render());
@@ -118,7 +120,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   });
   offs.push(ui.i18n.watch(el, () => { gen++; render(); }));
   // narrow = the container query's own width (40rem): in the list view nothing is current until a group opens
-  const isNarrow = () => el.getBoundingClientRect().width < 40 * (parseFloat(win.getComputedStyle(el.ownerDocument.documentElement).fontSize) || 16);
+  const isNarrow = () => el.getBoundingClientRect().width < 40 * (parseFloat(win.getComputedStyle(el.ownerDocument.documentElement)?.fontSize) || 16);
   if (win.ResizeObserver) {
     let raf = 0; // render after the observer's turn: its own layout change must not loop it
     const ro = new win.ResizeObserver(() => { raf ||= win.requestAnimationFrame(() => { raf = 0; const n = isNarrow(); if (n !== narrow) { narrow = n; render(); } }); });
@@ -175,7 +177,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     if (p.keymap) list.push(item(T(t => t('Keyboard shortcuts')), () => p.keymap.edit()));
 
     reconcile(root, [
-      h('input').classes('filter').attrs({type: 'search', placeholder: find, 'aria-label': find}).on({input: e => { q = e.target.value.trim(); render(); announce(); }}),
+      h('label', h('span', find), h('input').classes('filter').attrs({type: 'search'}).on({input: e => { q = e.target.value.trim(); render(); announce(); }})).classes('flab'),
       h('div',
         h('nav', h('ul', list)).attrs({'aria-label': title}),
         h('section',
@@ -224,17 +226,18 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     if (!ok || !el.isConnected) return $('[data-f=all]')?.focus();
     const writes = Promise.all(ids.map(id => p.set(id, undefined)));
     const back = list => Promise.all(old.filter(([id]) => list.includes(id)).map(([id, v]) => p.set(id, v))).then(() => say(T(t => t('Settings restored'))));
-    const u = undo = p.toast ? null : {msg: T(t => t('Saving…')), run: () => back(ids)};
+    const u = undo = p.toast ? null : {msg: T(t => t('Saving…')), run: () => back(ids)}, r = resetting = {edited: false};
     render();
     (p.toast ? firstTarget() ?? $('.grp') : $('[data-f=undo]'))?.focus();
     const res = await writes, bad = ids.filter((_, i) => !res[i].ok);
+    resetting = null;
     if (!el.isConnected) return;
     const msg = bad.length ? T(t => t('Settings not reset: {n} ({reason})', {n: bad.length, reason: p.status(bad[0]).getValue().reason})) : T(t => t('All settings reset'));
     say(msg);
-    if (p.toast && !bad.length) return p.toast.show(msg, {undo: () => back(ids)});
+    if (p.toast && !bad.length) return p.toast.show(msg, r.edited ? {} : {undo: () => back(ids)});
     if (!p.toast && undo !== u) return;
     const good = ids.filter(id => !bad.includes(id)), lost = root.activeElement?.dataset.f === 'undo';
-    undo = {msg, run: good.length ? () => back(good) : null, snap: snap()};
+    undo = {msg, run: good.length && !r.edited ? () => back(good) : null, snap: snap()};
     render();
     if (lost && !good.length) (targetOf(bad[0]) ?? $('.grp'))?.focus();
   }
@@ -257,7 +260,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
       if (target.getAttribute('role') === 'switch') target.click();
       target.focus();
     };
-    const reset = e => { e.stopPropagation(); targetOf(d.id)?.focus(); p.set(d.id, undefined); };
+    const reset = e => { e.stopPropagation(); edit(); targetOf(d.id)?.focus(); p.set(d.id, undefined); };
     // one way out, for the screen, search and palette alike: prefs.open follows the link (never a plain anchor)
     const go = l && btn('go x3-quiet', null, icon('go-to'), e => { e.stopPropagation(); p.open(d.id); }, {'aria-label': T(t => t('Open {label} in Settings', {label: name}))}); // its label is also its tooltip
     return h('div',
@@ -269,8 +272,8 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
         p.stores.synced ? h('span', T(t => t(d.persist === 'synced' ? 'All your devices' : 'This device'))).classes('where').attrs({id: id('w')}) : null,
         mark('hint', st.state === 'pending' ? 'pending' : 'ready', hint).attrs({id: id('s'), role: 'status'}),
         h('span', st.state === 'error' ? icon('error') : null, err ? h('span', err) : null).classes('err').data({state: err ? 'error' : 'ready'}).attrs({id: id('e'), role: 'alert'}),
-        h('span', p.changed(d.id) ? [h('span', T(t => t('Changed'))).classes('chg'),
-          btn('reset x3-quiet', null, T(t => t('Reset')), reset, {'aria-label': T(t => t('Reset {label}', {label: name}))})] : null).classes('meta'),
+        h('span', h('span', T(t => t('Changed'))).classes('chg'),
+          btn('reset x3-quiet', null, T(t => t('Reset')), reset, {'aria-label': T(t => t('Reset {label}', {label: name}))})).classes(...(p.changed(d.id) ? ['meta', 'on'] : ['meta'])),
       ).classes('txt'),
       control(d, gen),
       go,

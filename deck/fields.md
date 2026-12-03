@@ -83,6 +83,8 @@ The same field shows differently depending on where it is:
 
 When a type has no control for the chosen presentation, the next one it has is used. `fl.presentation` returns the presentation that won, not the one asked for. The `strip`, `drag` and `hint` controls exist only once the nook has loaded them, so on a page without a nook a range, toggle or choice asked for `strip` or `drag` gets `panel`, and one asked for `hint` gets `step`. The live table in the demo writes such a cell as `panel ← strip`: the surface asked for `strip`, the type has no control for it, so `panel` is used.
 
+A type with no control for the chosen presentation or for anything it falls back to (a type of your own that draws only `inline` and `panel` has no `step`) gets `null` from `fl.presentation` there: the palette and search then skip the field, and the demo's table writes `—`.
+
 | Asked for | Then tries |
 |---|---|
 | `drag` | `strip`, `panel`, `step` |

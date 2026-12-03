@@ -540,12 +540,12 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     two();
     const v = await mount(700, 'group="Look"');
     v.box.style.setProperty('--x3-hit', '44px');
-    expect(v.$$('.row .chg').length, 'nothing changed: no mark, no Reset').to.equal(0);
-    expect(v.$$('.reset').length).to.equal(0);
+    expect(v.$$('.row .meta.on .chg').length, 'nothing changed: no mark, no Reset').to.equal(0);
+    expect(v.$$('.meta.on .reset').length).to.equal(0);
     await prefs.set('p.dense', true);
-    await until(() => v.row('p.dense').querySelector('.chg'));
+    await until(() => v.row('p.dense').querySelector('.meta.on .chg'));
     expect(v.row('p.dense').querySelector('.chg').textContent).to.equal('Changed');
-    expect(v.row('p.size').querySelector('.chg'), 'only the changed row').to.equal(null);
+    expect(v.row('p.size').querySelector('.meta.on .chg'), 'only the changed row').to.equal(null);
     const reset = v.row('p.dense').querySelector('.reset');
     expect(reset.getAttribute('aria-label')).to.equal('Reset Compact');
     const rb = reset.getBoundingClientRect(), cx = rb.left + rb.width / 2; // 28px to see, 44px to hit
@@ -554,7 +554,7 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     reset.focus();
     reset.click();
     await until(() => prefs.cell('p.dense').getValue() === false);
-    await until(() => !v.row('p.dense').querySelector('.reset'));
+    await until(() => !v.row('p.dense').querySelector('.meta.on .reset'));
     expect(active(v), 'focus on the row\'s control, not body').to.equal(v.row('p.dense').querySelector('[role=switch]'));
     await sleep(60);
     expect(prefs.cell('p.dense').getValue(), 'the click did not also reach the row (which would flip the switch back)').to.equal(false);
@@ -959,7 +959,7 @@ describe('settings: trial round 2 (P5.34)', () => {
     const v = await mount(272, 'group="Look"'), name = v.row('r.name'), below = v.row('r.theme');
     const y0 = below.getBoundingClientRect().top, h0 = name.getBoundingClientRect().height;
     await prefs.set('r.name', 'Zed');
-    await until(() => name.querySelector('.reset'));
+    await until(() => name.querySelector('.meta.on .reset'));
     expect(name.getBoundingClientRect().height, 'the row keeps its height').to.equal(h0);
     expect(below.getBoundingClientRect().top, 'the row below stays put').to.equal(y0);
   });
@@ -1009,8 +1009,8 @@ describe('settings: trial round 2 (P5.34)', () => {
     expect($('.foot').textContent).to.contain('Settings not reset: 1 (you are offline)');
     expect(p.cell('s.on').getValue(), 'the refused one still holds its value').to.equal(true);
     expect(p.cell('l.on').getValue(), 'the local one reset').to.equal(false);
-    expect($('.row[data-id="s.on"] .meta .chg'), 'Changed stays on the refused row').to.not.equal(null);
-    expect($('.row[data-id="l.on"] .meta .chg')).to.equal(null);
+    expect($('.row[data-id="s.on"] .meta.on .chg'), 'Changed stays on the refused row').to.not.equal(null);
+    expect($('.row[data-id="l.on"] .meta.on .chg')).to.equal(null);
     $('[data-f=undo]').click(); // restores only what did reset
     await until(() => p.cell('l.on').getValue() === true);
     p.dispose();
@@ -1178,6 +1178,153 @@ describe('settings and fields demos: trial round 2 (P5.34)', () => {
       r.selectNodeContents(c);
       expect(r.getClientRects().length, `${c.textContent} on one line`).to.be.at.most(1);
     }
+    m.stop();
+  });
+});
+
+describe('settings: trial round 3 (P5.36)', () => {
+  const pageOf = async () => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    els.push(f);
+    f.style.cssText = 'inline-size:900px;block-size:600px';
+    await new Promise(r => { if (f.contentDocument.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
+    return f;
+  };
+  const confirmIn = async doc => {
+    expect(await until(() => doc.querySelector('dialog[open] button[value=ok]'), 3000), 'a confirmation opens').to.equal(true);
+    doc.querySelector('dialog[open] button[value=ok]').click();
+    await until(() => !doc.querySelector('dialog[open]'), 3000);
+    await sleep(40);
+  };
+  const mountIn = async (width, attrs = '') => {
+    const box = document.body.appendChild(document.createElement('div'));
+    els.push(box);
+    box.style.inlineSize = `${width}px`;
+    box.innerHTML = `<x3ui-settings ${attrs}></x3ui-settings>`;
+    const el = box.firstChild;
+    await el.ready;
+    return {el, box, $: s => el.shadowRoot.querySelector(s), row: id => el.shadowRoot.querySelector(`.row[data-id="${id}"]`)};
+  };
+
+  it('committing a draft never moves the rows below, even when the Changed and Reset line wraps in a narrow text column', async () => {
+    define([
+      {id: 'w.name', label: 'Reader name', group: 'Look', type: 'text', default: 'Reader', link: '#name'},
+      {id: 'w.theme', label: 'Theme', group: 'Look', type: 'choice', options: [{value: 's', label: 'Match the system'}, {value: 'l', label: 'Light'}], default: 's'},
+    ]);
+    const v = await mountIn(700, 'group="Look"');
+    v.$('.rows').style.gridTemplateColumns = '5rem auto auto'; // a text column too narrow for "Changed" and "Reset" on one line
+    const name = v.row('w.name'), below = v.row('w.theme'), h0 = name.getBoundingClientRect().height, y0 = below.getBoundingClientRect().top;
+    const input = name.querySelector('input');
+    expect(name.querySelector('.meta').getBoundingClientRect().height, 'the line wraps here').to.be.above(40);
+    input.value = 'Zed';
+    input.dispatchEvent(new Event('change', {bubbles: true})); // the commit
+    await until(() => prefs.cell('w.name').getValue() === 'Zed');
+    await sleep(60);
+    expect(name.getBoundingClientRect().height, 'the row keeps its height').to.equal(h0);
+    expect(below.getBoundingClientRect().top, 'the row below stays put').to.equal(y0);
+  });
+
+  it('the filter has a visible, persistent label that names the field', async () => {
+    define({id: 'f.on', label: 'Night', group: 'Look', type: 'toggle', default: false});
+    const v = await mountIn(700, 'group="Look"'), input = v.$('.filter'), label = input.labels[0];
+    expect(label?.textContent.trim(), 'a label element names it').to.equal('Filter settings');
+    expect(label.getBoundingClientRect().height, 'and it is on screen').to.be.above(8);
+    input.value = 'night';
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+    expect(label.getBoundingClientRect().height, 'while typing too').to.be.above(8);
+    expect(input.placeholder, 'the placeholder is not the name').to.equal('');
+  });
+
+  it('an edit made while Reset all is still saving ends the inline Undo once the reset settles', async () => {
+    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    const val = cell(undefined), synced = {cell: () => val, set: (id, x) => new Promise(r => setTimeout(() => { val.setValue(x); r(); }, 300))};
+    const p = settingsDrv.install(u, {fields, stores: {synced}});
+    p.define([
+      {id: 'a.on', label: 'Justify', group: 'R', type: 'toggle', default: false, persist: 'synced'},
+      {id: 'l.on', label: 'Local', group: 'R', type: 'toggle', default: false},
+    ]);
+    f.contentDocument.body.innerHTML = '<x3ui-settings group="R"></x3ui-settings>';
+    const el = f.contentDocument.querySelector('x3ui-settings');
+    await el.ready;
+    const root = el.shadowRoot, $ = s => root.querySelector(s);
+    await p.set('a.on', true);
+    await until(() => $('[data-f=all]'));
+    $('[data-f=all]').click();
+    await confirmIn(f.contentDocument);
+    expect($('[data-f=undo]'), 'Undo while it is saving').to.not.equal(null);
+    $('.row[data-id="l.on"] [role=switch]').click(); // an edit while the reset is still saving
+    await until(() => $('.live').textContent === 'All settings reset');
+    await sleep(60);
+    expect($('[data-f=undo]'), 'the edit ended Undo once the reset settled').to.equal(null);
+    expect(p.cell('l.on').getValue(), 'and the edit stands').to.equal(true);
+    p.dispose();
+  });
+});
+
+describe('settings and fields demos: trial round 3 (P5.36)', () => {
+  const run = async demo => {
+    const ps = [], host = document.body.appendChild(document.createElement('div')), ac = new AbortController();
+    els.push(host);
+    demo({property: () => ({subscribe: fn => { fn(undefined); return {unsubscribe() {}}; }}), panel: (n, fn) => ps.push(fn)});
+    const c = host.appendChild(document.createElement('div'));
+    ps[0](c, ac.signal);
+    return {c, host, stop: () => ac.abort()};
+  };
+  afterEach(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui-demo:')) localStorage.removeItem(k); });
+  const mountSettings = async () => {
+    const m = await run(settingsDemo), f = m.c.querySelector('iframe');
+    await until(() => f.contentDocument.querySelector('x3ui-settings')?.shadowRoot?.querySelector('.grp'), 4000);
+    return {...m, f, doc: f.contentDocument, el: f.contentDocument.querySelector('x3ui-settings')};
+  };
+  // another tab's write: its storage event reaches this page's window (the same key the demo's pretend server uses)
+  const elsewhere = (a, id, value) => {
+    const w = a.f.contentWindow, key = `x3ui-demo:pretend-server:${id}`, old = w.localStorage.getItem(key);
+    if (value === undefined) w.localStorage.removeItem(key); else w.localStorage.setItem(key, JSON.stringify(value));
+    w.dispatchEvent(new w.StorageEvent('storage', {key, oldValue: old, newValue: value === undefined ? null : JSON.stringify(value), storageArea: w.localStorage}));
+  };
+
+  it('a synced setting changed in another tab shows at once in this one (the row, the cell and the sample), and a reset there does too', async () => {
+    const a = await mountSettings(), art = a.doc.querySelector('article'), row = id => a.el.shadowRoot.querySelector(`.row[data-id=${id}]`);
+    a.el.group = 'Reading';
+    await until(() => row('size'));
+    elsewhere(a, 'size', 'l');
+    elsewhere(a, 'justify', true);
+    await until(() => art.style.fontSize === '1.25rem');
+    expect(art.style.textAlign).to.equal('justify');
+    expect(row('size').querySelector('select').selectedOptions[0].textContent, 'the row follows').to.equal('Large');
+    expect(row('justify').querySelector('[role=switch]').getAttribute('aria-checked')).to.equal('true');
+    elsewhere(a, 'size', undefined);
+    elsewhere(a, 'justify', undefined);
+    await until(() => art.style.fontSize === '1rem');
+    expect(art.style.textAlign, 'a removal arrives too').to.equal('start');
+    a.stop();
+  });
+
+  it('the settings demo\'s sample page follows Theme: dark darkens the page and lightens its text, light restores them', async () => {
+    const a = await mountSettings(), art = a.doc.querySelector('article'), w = a.f.contentWindow;
+    a.el.group = 'Appearance';
+    await until(() => a.el.shadowRoot.querySelector('.row[data-id=theme] select'));
+    const theme = a.el.shadowRoot.querySelector('.row[data-id=theme] select'), pick = label => { theme.selectedIndex = [...theme.options].findIndex(o => o.textContent === label); theme.dispatchEvent(new Event('change', {bubbles: true})); };
+    pick('Dark');
+    await until(() => w.getComputedStyle(art).color === 'rgb(238, 238, 238)');
+    const cx = Object.assign(document.createElement('canvas'), {width: 1, height: 1}).getContext('2d', {willReadFrequently: true});
+    cx.fillStyle = w.getComputedStyle(art).backgroundColor; // any colour syntax, to sRGB
+    cx.fillRect(0, 0, 1, 1);
+    expect(cx.getImageData(0, 0, 1, 1).data.slice(0, 3).reduce((x, n) => x + n, 0), 'a dark page').to.be.below(150);
+    pick('Light');
+    await until(() => w.getComputedStyle(art).color === 'rgb(34, 34, 34)');
+    expect(w.getComputedStyle(art).backgroundColor).to.equal('rgb(255, 253, 247)');
+    a.stop();
+  });
+
+  it('the fields demo\'s table says it scrolls (edge cue, a named focusable region) and explains its dash', async () => {
+    const m = await run(fieldsDemo), scroller = m.c.querySelector('table').parentElement, legend = scroller.nextElementSibling;
+    expect(scroller.tabIndex, 'keyboard users can scroll it').to.equal(0);
+    expect(scroller.getAttribute('aria-label')).to.equal('Presentations by surface');
+    expect(scroller.getAttribute('role')).to.equal('region');
+    expect(getComputedStyle(scroller).backgroundImage, 'edge shadows while it can scroll').to.contain('gradient');
+    expect(legend.textContent, 'the legend explains the dash').to.contain('“—”');
+    expect([...m.c.querySelectorAll('td')].some(td => td.textContent === '—'), 'a dash cell exists to explain').to.equal(true);
     m.stop();
   });
 });
