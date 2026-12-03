@@ -15,11 +15,12 @@ export default driver => {
     container.append(steps(
       'Drag <b>Pane width</b> down: the least important buttons fold into <b>More</b> (⋯), always in the same order. The text size menu never folds.',
       `Click in the note and press <kbd>${mod}</kbd>: Bold turns on, and the B button (or its entry in More) shows it.`,
+      'Press <kbd>' + keys.format('Mod+Z') + '</kbd> in the note to undo the formatting, and hover a dimmed button to read why it is unavailable.',
       'Tab into the toolbar and use the arrow keys to move along it; Tab again leaves it.'));
     const app = document.createElement('div');
     app.innerHTML = `
       <style>
-        .ed{display:grid;gap:var(--x3-space-2);font-size:var(--x3-text-sm)}
+        .ed{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);font-size:var(--x3-text-sm)}
         .ed .pane{inline-size:100%;max-inline-size:100%;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);padding:var(--x3-space-1)}
         .ed textarea{display:block;inline-size:100%;box-sizing:border-box;border:0;border-block-start:1px solid var(--x3-line);border-radius:0;resize:none;background:none}
       </style>
@@ -57,11 +58,11 @@ export default driver => {
       say(`${label} turned ${v ? 'on' : 'off'} ${m.source === 'key' ? 'from the keyboard' : 'from the toolbar'}. The button and its menu entry follow, because all of them are the same command.`);
     }});
     const offs = [commands.register([
-      {name: 'note.undo', label: 'Undo', keys: ['Mod+Z'], disabled: derive([doc], d => !d.past.length && 'Nothing to undo'),
+      {name: 'note.undo', label: 'Undo', keys: ['Mod+Z'], allowInEditable: true, disabled: derive([doc], d => !d.past.length && 'Nothing to undo'),
         run: () => doc.update(d => ({fmt: d.past.at(-1), past: d.past.slice(0, -1), future: [...d.future, d.fmt]}))},
-      {name: 'note.redo', label: 'Redo', keys: ['Mod+Shift+Z'], disabled: derive([doc], d => !d.future.length && 'Nothing to redo'),
+      {name: 'note.redo', label: 'Redo', keys: ['Mod+Shift+Z'], allowInEditable: true, disabled: derive([doc], d => !d.future.length && 'Nothing to redo'),
         run: () => doc.update(d => ({fmt: d.future.at(-1), future: d.future.slice(0, -1), past: [...d.past, d.fmt]}))},
-      toggle('bold', 'Bold', ['Mod+B']), toggle('italic', 'Italic', ['Mod+I']), toggle('code', 'Code'), toggle('quote', 'Quote'),
+      toggle('bold', 'Bold', ['Mod+B']), toggle('italic', 'Italic', ['Mod+I']), toggle('code', 'Code', ['Mod+E']), toggle('quote', 'Quote', ['Mod+Shift+.']),
     ])];
     const bar = $('x3ui-toolbar');
     $('#w').addEventListener('input', e => { $('.pane').style.inlineSize = `${e.target.value}%`; }, {signal});
