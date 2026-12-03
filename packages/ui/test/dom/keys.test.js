@@ -192,6 +192,26 @@ describe('sequences: end on click, focus, blur; never complete in an editable', 
     expect(ran).to.deep.equal([]);
   });
 
+  it('Escape ends a pending sequence quietly and is consumed: the page\'s own handlers never see it', async () => {
+    const {k, bind, ran} = make({});
+    const h = mount('<div id="host"><button id="b">b</button></div>');
+    h.querySelector('#b').focus();
+    bind('s', 'g d');
+    const seen = [], pend = [];
+    const onKey = e => { if (e.key === 'Escape') seen.push(e.defaultPrevented); };
+    h.querySelector('#host').addEventListener('keydown', onKey); // lower than the document: runs before a bubble handler there
+    k.addEventListener('pending', e => pend.push(e.detail));
+    await sendKeys({press: 'g'});
+    await untilPending(k, true);
+    await sendKeys({press: 'Escape'});
+    expect(k.pending).to.equal(false);
+    expect(seen, 'the host handler did not get the Escape').to.deep.equal([]);
+    expect(pend.at(-1), 'quiet: no dead-end message').to.equal(null);
+    await sendKeys({press: 'Escape'}); // nothing pending: it is the page's again
+    expect(seen).to.deep.equal([false]);
+    expect(ran).to.deep.equal([]);
+  });
+
   it('window blur ends it, and no synthetic Escape reaches app listeners', async () => {
     const {k, bind, ran} = make({});
     mount('<button id="b">b</button>').querySelector('#b').focus();

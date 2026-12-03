@@ -250,14 +250,17 @@ test('sequences: dead end swallows a plain key, passes a modified chord, keeps n
   r.fire('g');
   e = r.fire('s', {ctrlKey: true});
   assert.deepEqual(r.ran, ['save'], 'a modified chord is processed fresh');
+  assert.equal(r.pend.at(-1), null, 'and ends the sequence quietly: no dead-end message');
   r.fire('g');
   e = r.fire('ArrowDown', {code: 'ArrowDown'});
   assert.equal(e.defaultPrevented, false, 'navigation keeps its native action');
   assert.equal(r.k.pending, false);
+  assert.equal(r.pend.at(-1), null, 'and ends the sequence quietly');
   r.fire('g');
   e = r.fire('Escape', {code: 'Escape'});
   assert.equal(e.defaultPrevented, true, 'Escape cancels and is swallowed');
-  assert.deepEqual(r.pend.at(-1), {deadEnd: true, prefix: 'g'});
+  assert.equal(r.k.pending, false);
+  assert.equal(r.pend.at(-1), null, 'quietly: only a plain unbound key shows the dead end');
 });
 
 test('sequences: never complete in an editable (composedPath)', () => {
@@ -338,6 +341,16 @@ test('candidates: held modifiers and sequence prefix, live winners only', () => 
   assert.deepEqual(r.k.candidates({prefix: 'g'}).map(c => c.id).sort(), ['go.docs', 'go.home']);
   assert.deepEqual(r.k.candidates({mods: ['Alt'], inField: true}), [], 'nothing fires in a field unless allowed');
   assert.equal(r.k.candidates({mods: ['Alt']}).find(c => c.id === 'a.s').keys, 'Alt+S');
+});
+
+test('reserved: tab switching, developer tools and window cycling are refused', () => {
+  const r = rig();
+  const bad = (k, why) => assert.equal(r.k.validate('new', k).problems[0]?.reason, 'reserved', `${k}: ${why}`);
+  bad('Ctrl+PageDown', 'next tab'); bad('Ctrl+PageUp', 'previous tab');
+  bad('Ctrl+Shift+I', 'developer tools (PC)'); bad('Ctrl+Shift+PageDown', 'moves the tab');
+  assert.equal(r.k.validate('new', 'Alt+x').problems.length, 0, 'an ordinary chord is fine');
+  const mac = rig({platform: true});
+  for (const k of ['Meta+}', 'Meta+{', 'Meta+Alt+i', 'Meta+`']) assert.equal(mac.k.validate('new', k).problems[0]?.reason, 'reserved', `${k} on Mac`);
 });
 
 test('validate: invalid, reserved with reasons, duplicate, context, prefix', () => {

@@ -16,7 +16,7 @@ export default driver => {
     const held = fam => (fam === 'Alt' ? (keys.isMac ? '⌥' : 'Alt') : keys.isMac ? '⌘' : 'Ctrl');
     container.append(steps(
       `Press ${k('l')} and ${k('j')}: the playhead jumps 10 s either way. Both are shortcuts of one command, <b>Seek</b>, with a different value.`,
-      `Under <b>Keyboard shortcuts</b>, <b>Export</b> has none: press <b>Add shortcut</b>, then a chord. It works at once and survives a reload.`,
+      `Under <b>Keyboard shortcuts</b>, <b>Export</b> has none: press <b>Add shortcut</b>, then a chord. It works at once and survives a reload. (Recording needs a keyboard.)`,
       `Press a shortcut in the list to change or remove it. Under <b>Advanced</b>, choose when it works (for example only while recording).`,
       `Hold <kbd>${held('Alt')}</kbd> for half a second: the shortcuts that work right now appear.`,
     ));

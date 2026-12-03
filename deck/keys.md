@@ -11,6 +11,10 @@ The keys driver is the keyboard shortcut registry. Bind an action to a chord lik
 
 For actions that also appear in menus, toolbars or a palette, register a [command](./?c=%2Fcommands.md) with `keys` instead; it binds them here for you.
 
+<deck-demo id="x3ui-keys" src="/demos/keys.js"></deck-demo>
+
+## Setup
+
 It is opt-in: install it once per document.
 
 ```js
@@ -26,8 +30,6 @@ const kb = keys.install(ui);
 `keys.install(ui)` returns the same driver for that `ui` on every call (a development build warns when the options differ). Open [layers](./?c=%2Fplace-layers.md) of that `ui` pause its bindings.
 
 Core needs no keys driver to show shortcuts: tooltips format `aria-keyshortcuts`, and [menu](./?c=%2Fmenu.md) items format their `keys`, for the platform and locale.
-
-<deck-demo id="x3ui-keys" src="/demos/keys.js"></deck-demo>
 
 ```js
 const off = kb.bind({
@@ -86,7 +88,7 @@ Pressing `g` in `g h` waits for the next key. While it waits, `pending` events c
 - A plain key that does not continue the sequence is swallowed and runs nothing; a `{deadEnd: true, prefix}` event lets a hint say so.
 - A modified chord such as `Mod+S` cancels the sequence and is handled normally.
 - Tab, arrows, Home, End, PageUp and PageDown cancel the sequence and keep their usual action.
-- Escape cancels the sequence and is swallowed.
+- Escape cancels the sequence quietly and is swallowed before any other handler on the page sees it. Arrow, Page, Home, End and Tab keys, and modified chords, also end it quietly (a modified chord then runs as usual); only a plain key that follows nothing reports a dead end.
 - `cancel()` ends a sequence without sending any key event.
 - `configure({sequenceTimeout})` sets the wait in milliseconds (default 1500). `Infinity`, or a value too large for `setTimeout`, waits until Escape, a click, a focus move or a blur.
 
@@ -105,7 +107,7 @@ kb.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
 | Call | What it does |
 |---|---|
 | `validate(id, keys, {when})` | `{ok, problems}`. Reasons: `invalid`; `reserved`, with a `note` on what the browser or OS does ("closes the tab"); `duplicate` (the same flags, or the same cell, as `when`) and `context` (reported but allowed); `prefix`, such as `g` against `g h`, refused unless the two `when`s can never both be live. `bind()` warns on all but `duplicate` and `context` |
-| `loadReserved()` | resolves once the browser/OS reserved-key table is loaded. The development build includes it; the default build loads it on demand, so `await kb.loadReserved()` before `validate()` or `reserved` problems are never reported |
+| `loadReserved()` | resolves once the browser/OS reserved-key table (the common tab, window, developer-tools and system chords; not every one) is loaded. The development build includes it; the default build loads it on demand, so `await kb.loadReserved()` before `validate()` or `reserved` problems are never reported |
 | `configure({sequenceTimeout, layers, reserved})` | settings; `reserved` adds `{combo: reason}` entries |
 | `candidates({mods, prefix, inField})` | the winning binding per key that could follow the held modifiers or sequence prefix, for hold-to-reveal and sequence hints |
 | `keysOf(name)` | the effective keys (remaps applied) of the records that run command or record `name` as it is (records with `args` left out), ignoring `when` |

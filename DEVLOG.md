@@ -3081,6 +3081,56 @@ core patches.
     the demo iframe at `about:blank#settings/size`.
   - Learnt: a modal opened on a touch's mousedown receives the click that follows (light dismiss): open on click.
 
+- [x] **P5.28 Keymap trial — round 1 fixes.** Quorum round 1 (`.claude/coord/trials/keymap/round-1/synthesis.md`, build
+  773088f): every Direction item and every single vote. Commit: see branch.
+  - **Editor:** Reset all asks (`ui.confirm`, naming the count of saved changes) and offers **Undo reset** (the keymap's new
+    `toast` option shows it there, else inline until the next edit; `restore(layer)` is the driver call behind it). Focus
+    never falls to `<body>`: after a row Reset, Remove, Reset all (Undo), and a clash (the prompt replaces the panel; its first
+    action takes focus, Cancel returns to the recorder); `focus()` falls back to the filter. Escape in the clash prompt cancels
+    it and Escape in a filled filter clears it (both consumed; an empty filter lets Escape through). Recording: a second tap
+    on the recorder cancels (its `pointerdown` no longer ends it before the click re-starts it); without a fine pointer
+    (`any-pointer: fine`) and until a key outside a field was pressed, the Add/Change keys buttons are `disabled` with a
+    title and the footer says a keyboard is needed; the first chord of a possible sequence shows as "Q …" (live region says
+    it waits); a refused chord (reserved/prefix/invalid) shows its reason and keeps recording; Enter in "Change by" saves.
+    "Only when…" stores no condition until a flag is chosen and clearing the last flag removes it (an empty condition is
+    never stored; the radio and "Any of these" choice stay shown). Shortcut buttons are named "Alt+R for Record, only when
+    editing, inactive here". Sequences are an LTR isolate in RTL pages. Targets use `max(2rem, var(--x3-hit))` (no media
+    query: the token already flips on coarse pointers) for keycaps, +, Reset, Add shortcut, the Advanced summary, radio
+    rows and panel controls. `keymap.edit()`'s title and the filter are sticky (the form removes the dialog's top padding;
+    the filter pins only when the form sets `--x3km-sticky`).
+  - **Hints:** `<x3ui-key-hints>` is no longer `aria-hidden`/`inert`: its list is readable and a persistent polite
+    `role=status` region (it outlives the overlay; the host stays a 1 px clipped box while closed) announces "G: then H Home,
+    D Docs" once per prefix (hold hints too). The sequence overlay moves to the top corner when it would cover the focused
+    element or an editor shortcut for the pending prefix (editors register `km.avoid(fn)`; `km.avoided(prefix)`).
+  - **Keys driver:** Escape on a pending sequence is consumed in a capture-phase listener that runs `handle` first (the deck's
+    handler on a lower element ran before the bubble handler); Escape, navigation keys and modified chords end a sequence
+    quietly, only a plain unbound key reports `deadEnd` (node + DOM tests updated). Reserved table (small, common chords, not
+    exhaustive): Ctrl+PageUp/PageDown (and +Shift), Mac `Mod+{ } [ ]` (the keys events report for shifted brackets), `Mod+Alt+I`,
+    `` Mod+` ``, `Mod+Alt+Escape`, PC `Ctrl+Shift+I`. Apps add more with `reserve()` / `configure({reserved})`.
+  - **Decision (D-pending):** raise keymap 7.3 -> 7.85 KB (7.79) and keymap editor view 6.3 -> 7.35 KB (7.30). Keys stays 5.18 of
+    5.2 KB; core unchanged (26.6). **Why:** ~0.5 KB of hint accessibility/placement in the driver entry and ~1 KB of editor
+    behaviour (confirm/undo, focus, touch-only, refusals, names). **Alternatives:** drop the inline Undo (toast only: rejected,
+    not every app has a toast); announce without the avoid registry (the overlay would keep covering its own row).
+  - **Decision (D-pending):** the keymap driver gains `toast`, `restore(layer)`, `avoid(fn)` and `avoided(prefix)`. **Why:**
+    Undo and overlay placement need them; `avoid` is the editor's channel to the hints (no DOM search). **Alternatives:** a
+    document-wide search for editor shadow roots (cost, and shadow roots are closed to a plain query).
+  - **Decision (D-pending):** "keyboard seen" on a device without a fine pointer = a keydown with Ctrl/Alt/Meta, Tab, Escape or an
+    arrow, or any key outside an editable target (a soft keyboard types into fields and says nothing about a keyboard).
+  - **Demo/cards:** keymap and keys cards open with what it is and the demo, then Setup; keymap documents Undo, `restore`,
+    `toast`, the pinned sheet header, refusals and the reserved list; keys documents quiet cancel. The keys demo's hint line is a
+    status region and the steps mention Esc / that recording needs a keyboard.
+  - Tests (Chromium + Firefox): keymap.test.js "trial round 1" blocks (hint live region once per prefix, hold announcement, quiet
+    cancels, overlay placement by avoid and by focus, Reset all confirm/cancel/undo/toast, focus after Reset/Remove/clash,
+    Escape in prompt and filter, refusals keep recording, reserved chords on Mac, pending display, names, RTL, target sizes with
+    `--x3-hit`, touch-only disabled/enabled, second tap, empty condition, Enter saves, sticky header), keys.test.js (Escape
+    consumed before a lower handler), node keys.test.mjs (quiet cancel, reserved). With the source reverted, every new test
+    failed in both engines. The P5.26-era flaky "real input: focus, an open panel and scroll survive…" measured the scrolled
+    position straight after `scrollIntoView` (still animating under load): it now waits for the position to stop first.
+  - Harness (Chromium; 1280x800 mouse, 390x844 touch): all 26 desktop checks pass (reset confirm/undo/focus, clash and filter
+    Escape, four reserved chords, pending "Q …", Enter saves 30, no empty condition, names, RTL order, overlay clear of the Go to
+    Library row, Escape on the keys card's sequence, quiet ArrowDown) and the phone editor measures 44 px targets with Add
+    disabled; before the fixes only 2 of 27 checks passed.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
