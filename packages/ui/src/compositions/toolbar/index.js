@@ -35,9 +35,9 @@ import {fillMenu} from '../../core/menu.js';
 import {showAria} from '../../core/keys-display.js';
 
 // CSS notes: pinned fields may shrink so More stays inside the bar (they measure at natural width; the fold keeps them above a
-// readable floor or hides them); `!important` on the hr because the page's own hr rules (outer context) would beat ::slotted;
-// menu entries live in this shadow tree, so these beat the menu's ::slotted base styles; an unavailable row dims its label and
-// icon only, so the reason and the focus ring keep full contrast; plain rows keep the check gutter when any row is checkable.
+// readable floor or hides them); `!important` on the hr and the disabled button because the page's own rules (outer context) would beat ::slotted;
+// menu entries live in this shadow tree, so these beat the menu's ::slotted base styles; an unavailable row or button dims its label and
+// icon only (never its focus ring or reason: a quiet button dims by colour, not opacity); plain rows keep the check gutter when any row is checkable.
 export const TOOLBAR_CSS = `
 :host{display:flex;align-items:center;gap:var(--x3-space-1);min-inline-size:max(var(--x3-control-h),var(--x3-hit));max-inline-size:100%;overflow:clip;overflow-clip-margin:4px;contain:inline-size}
 slot{display:contents}
@@ -47,6 +47,7 @@ slot{display:contents}
 ::slotted([hidden]),.more[hidden]{display:none!important}
 ::slotted(hr){align-self:stretch!important;block-size:auto!important;inline-size:1px!important;margin:.375rem var(--x3-space-1)!important;border:0!important;border-inline-start:1px solid var(--x3-line)!important}
 .more{flex:none}
+::slotted(.x3-quiet[aria-disabled=true]){opacity:1!important;color:color-mix(in oklab,var(--x3-fg-muted) 45%,transparent)!important}
 x3ui-menu>:is(:disabled,[aria-disabled=true]){cursor:default}
 x3ui-menu>:is(:disabled,[aria-disabled=true]) :is(.t>:first-child,x3ui-icon){opacity:.5}
 x3ui-menu:has(>[aria-checked])>button:not([aria-checked])::before{content:"";inline-size:var(--x3-icon-size);flex:none}
@@ -58,7 +59,7 @@ x3ui-menu:has(>[aria-checked])>button:not([aria-checked])::before{content:"";inl
 const FIELD = 'select,textarea,input:not([type=button],[type=checkbox])';
 const STOP = 'button,a[href],[tabindex],[role=button],select,textarea,input';
 const isSep = k => k.localName === 'hr' || k.getAttribute('role') === 'separator';
-const labelOf = b => b.getAttribute('aria-label') || b.textContent.trim();
+const labelOf = b => b.getAttribute('aria-label') || (b.localName === 'select' ? b.labels?.[0]?.textContent ?? '' : b.textContent).trim();
 const folded = new WeakSet(); // children a toolbar hid (an author's own `hidden` is left alone)
 
 /**
@@ -72,7 +73,7 @@ export function install(ui, options = {}) {
 function define(win) {
   if (win.customElements.get('x3ui-toolbar')) return;
   win.customElements.define('x3ui-toolbar', class X3Toolbar extends win.HTMLElement {
-    #more; #menu; #ro; #int = null; #pairs = []; #sig = null; #active = null; #w = -1; #items = []; #skipped = []; #wd = new Map(); #moreW = 0; #gap = 0; #kids = 0; #tipped = new WeakSet(); #binds = new Map(); #warned = false; #warnedW = false; #offCmd; #unwatch; #raf = 0; #ui = null; #cmds = null;
+    #more; #menu; #ro; #int = null; #pairs = []; #sig = null; #active = null; #w = -1; #items = []; #skipped = []; #wd = new Map(); #moreW = 0; #gap = 0; #kids = 0; #tipped = new WeakSet(); #binds = new Map(); #warned = false; #warnedW = false; #offCmd; #unwatch; #raf = 0; #ui = null; #cmds = null; #fl = new Map(); #h = 0; #mem = false; #typed = ''; #typedAt = 0; #warnedF = false;
     constructor() {
       super();
       try { this.#int = this.attachInternals(); } catch { /* old engine */ }
@@ -90,8 +91,11 @@ function define(win) {
       this.#menu.addEventListener('keydown', e => this.#menuKey(e), true);
       this.addEventListener('focusin', e => {
         const t = e.composedPath()[0];
-        if (this.#stops().includes(t)) { this.#active = t; this.#rove(); }
+        if (this.#stops().includes(t)) { this.#active = t; this.#mem = true; }
+        this.#rove();
       });
+      this.addEventListener('focusout', e => this.#rove(!this.contains(e.relatedTarget)));
+      this.addEventListener('change', e => { if (e.target.localName === 'select') this.refresh(); }); // the value (and so the floor) changed
     }
     /** The buttons currently folded into the menu. */
     get folded() { return this.#pairs.map(p => p[1]); }
@@ -153,7 +157,16 @@ function define(win) {
       };
       this.#moreW = outer(this.#more);
       this.#wd = new Map(this.#items.map(k => [k, outer(k)]));
+      this.#h = Math.max(0, ...this.#items.map(k => k.getBoundingClientRect().height));
       this.#int?.states.delete('measuring');
+      // A field's floor: about four characters; a select's is what its selected text, padding and chevron need.
+      const em = 4 * parseFloat(getComputedStyle(this).fontSize), cx = this.ownerDocument.createElement('canvas').getContext('2d');
+      this.#fl = new Map(this.#items.filter(k => k.matches(FIELD)).map(k => {
+        if (k.localName !== 'select' || !cx || !k.options.length) return [k, em];
+        const c = getComputedStyle(k), w = o => cx.measureText(o.text).width;
+        cx.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+        return [k, Math.ceil(this.#wd.get(k) - Math.max(...[...k.options].map(w)) + w(k.selectedOptions[0] ?? k.options[0]))];
+      }));
       this.#fold(focus);
     }
 
@@ -182,8 +195,7 @@ function define(win) {
         while (out.length && isSep(out.at(-1))) out.pop();
         return out;
       };
-      const em = 4 * parseFloat(getComputedStyle(this).fontSize); // a field's floor: about four characters
-      const width = (list, extra, floor) => list.reduce((s, k) => s + (floor && k.matches(FIELD) ? Math.min(wd.get(k), em) : wd.get(k)), extra) + gap * (list.length - 1 + (extra ? 1 : 0));
+      const width = (list, extra, floor) => list.reduce((s, k) => s + (floor && k.matches(FIELD) ? Math.min(wd.get(k), this.#fl.get(k)) : wd.get(k)), extra) + gap * (list.length - 1 + (extra ? 1 : 0));
       let keep = new Set(items);
       if (width(shown(keep), 0) > avail + 0.5) {
         const canFold = k => k.localName === 'button';
@@ -195,8 +207,9 @@ function define(win) {
           keep = trial;
         }
       }
-      // Fields shrink to their floor to keep More inside the bar; when even that does not fit, the last ones hide.
-      if (items.some(k => k.localName === 'button' && !isSep(k) && !keep.has(k))) {
+      // Fields shrink to their floor to keep More inside the bar; when even that does not fit, the last ones leave
+      // (a select becomes a submenu of More, any other field just hides).
+      if (items.some(k => k.localName === 'button' && !isSep(k) && !keep.has(k)) || width(shown(keep), 0, true) > avail + 0.5) {
         const fields = items.filter(k => k.matches(FIELD) && keep.has(k));
         while (fields.length && width(shown(keep), moreW, true) > avail + 0.5) keep.delete(fields.pop());
       }
@@ -208,7 +221,16 @@ function define(win) {
         folded.add(k);
         k.hidden = true;
         if (isSep(k)) { if (entries.length && entries.at(-1) !== '-') entries.push('-'); continue; }
-        if (k.localName !== 'button') continue; // a field that cannot keep its floor just hides
+        if (k.localName === 'select' && !k.multiple) { // a choice in a submenu: radio items, the current one checked
+          origs.push(k);
+          const pick = o => { o.selected = true; for (const t of ['input', 'change']) k.dispatchEvent(new win.Event(t, {bubbles: true})); };
+          entries.push({label: labelOf(k), items: [...k.options].map(o => ({label: o.text, checked: o.selected, disabled: o.disabled, run: () => pick(o)}))});
+          continue;
+        }
+        if (k.localName !== 'button') { // any other field that cannot keep its floor just hides
+          if (DEV && !this.#warnedF) { this.#warnedF = true; console.warn('x3ui-toolbar: a field is hidden because the bar is too narrow, and only a select can move into More. Give the user another way to reach it.', k); }
+          continue;
+        }
         origs.push(k);
         entries.push({label: labelOf(k), icon: k.querySelector('x3ui-icon')?.getAttribute('key'), run: () => k.click()}); // an unavailable command refuses itself (the commands driver's `refused`)
       }
@@ -217,6 +239,7 @@ function define(win) {
       const sig = origs.map(k => items.indexOf(k)).join();
       const old = this.#pairs;
       this.#more.hidden = moreGone;
+      this.#more.style.minBlockSize = vis.size ? '' : `${this.#h}px`; // the bar keeps its height when only More is left
       if (sig !== this.#sig) {
         this.#sig = sig;
         fillMenu(this.#menu, entries);
@@ -261,10 +284,11 @@ function define(win) {
         // a choice button (`<button value>`) is one of a set: menuitemradio; a plain toggle is a checkbox
         if (o.hasAttribute('aria-pressed')) { e.setAttribute('role', o.hasAttribute('value') ? 'menuitemradio' : 'menuitemcheckbox'); e.setAttribute('aria-checked', o.getAttribute('aria-pressed')); }
         e.disabled = o.disabled;
+        if (o.localName === 'select') [...e.nextElementSibling.children].forEach((r, i) => { r.setAttribute('role', 'menuitemradio'); r.setAttribute('aria-checked', String(!!o.options[i]?.selected)); });
         const off = o.getAttribute('aria-disabled') === 'true', why = o.getAttribute('aria-description');
         if (off) e.setAttribute('aria-disabled', 'true'); else e.removeAttribute('aria-disabled');
         if (why) e.setAttribute('aria-description', why); else e.removeAttribute('aria-description');
-        e.querySelector('.why').textContent = off && why ? why : '';
+        e.querySelector('.why').textContent = o.localName === 'select' ? o.selectedOptions[0]?.text ?? '' : off && why ? why : ''; // a select shows its current value
         const keys = o.getAttribute('aria-keyshortcuts');
         let kbd = e.querySelector('kbd');
         if (!keys) { kbd?.remove(); e.removeAttribute('aria-keyshortcuts'); } else {
@@ -280,24 +304,36 @@ function define(win) {
       }
     }
 
-    /** Arrows in the menu also reach rows that are unavailable (aria-disabled): the reason can be found; they never run. */
+    /** Arrows and typeahead in the menu also reach rows that are unavailable (aria-disabled): the reason can be found; they never run. */
     #menuKey(e) {
-      if (!/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key) || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      const t = e.composedPath()[0];
+      if (e.ctrlKey || e.altKey || e.metaKey || (t !== this.#menu && t.parentNode !== this.#menu)) return; // a submenu keeps its own keys
       const rows = [...this.#menu.children].filter(c => c.localName === 'button' && !c.disabled);
       if (!rows.some(r => r.getAttribute('aria-disabled') === 'true')) return;
-      const at = rows.indexOf(this.shadowRoot.activeElement);
-      const n = e.key === 'ArrowDown' ? at + 1 : e.key === 'ArrowUp' ? (at < 0 ? -1 : at - 1) : e.key === 'Home' ? 0 : -1;
+      const at = rows.indexOf(this.shadowRoot.activeElement), arrow = /^(ArrowDown|ArrowUp|Home|End)$/.test(e.key);
+      let n;
+      if (arrow && !e.shiftKey) n = e.key === 'ArrowDown' ? at + 1 : e.key === 'ArrowUp' ? (at < 0 ? -1 : at - 1) : e.key === 'Home' ? 0 : -1;
+      else if (e.key.length === 1 && /\S/.test(e.key)) {
+        const now = performance.now();
+        this.#typed = (now - this.#typedAt < 600 ? this.#typed : '') + e.key.toLowerCase();
+        this.#typedAt = now;
+        n = rows.findIndex(r => r.textContent.trim().toLowerCase().startsWith(this.#typed));
+        if (n < 0) return;
+      } else return;
       e.preventDefault(); e.stopPropagation();
       rows[((n % rows.length) + rows.length) % rows.length].focus({preventScroll: true});
     }
 
     #members() { return [...this.children].filter(c => !c.hidden && c.matches(STOP) && !c.disabled).concat(this.#more.hidden ? [] : [this.#more]); }
     #stops() { return this.#members().filter(c => !c.matches(FIELD)); }
-    /** One tab stop: the active control is tabbable, every other button is not. Fields stay as they are. */
-    #rove() {
+    /** One tab stop: the active control is tabbable, every other button is not. Fields stay tabbable, except that
+     *  while focus is outside and the remembered control comes after them, they are parked so Tab lands on it. */
+    #rove(out = !this.matches(':focus-within')) {
       const stops = this.#stops();
       if (!stops.includes(this.#active)) this.#active = stops[0] ?? null;
       for (const s of stops) s.tabIndex = s === this.#active ? 0 : -1;
+      const all = this.#members(), at = all.indexOf(this.#active);
+      for (const f of all) if (f.matches(FIELD)) f.tabIndex = out && this.#mem && all.indexOf(f) < at ? -1 : 0;
     }
     #key(e) {
       if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;

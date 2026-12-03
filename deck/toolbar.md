@@ -39,7 +39,9 @@ Item widths are measured once and again on `refresh()`, on child changes and whe
 
 ## What folds
 
-- Only buttons fold. A `<select>`, range or other control always stays visible. Keep these few and narrow: if they fill the bar, every button folds, and the fields then shrink (down to about 4em) so More stays inside the bar; a field that cannot keep that minimum hides.
+- Buttons fold by priority. A `<select>`, range or other field stays visible while it fits. Keep fields few and narrow: if they fill the bar, every button folds, and the fields then shrink so More stays inside the bar. A field never shrinks below its floor: a `<select>`'s floor is its selected text plus padding and chevron (the value stays readable), any other field's is about 4em.
+- A `<select>` that cannot keep its floor moves into More as a submenu named by its `aria-label`: radio rows, the current option checked, and choosing one changes the real select (`input` then `change` fire). The entry shows the current value. Any other field that cannot keep its floor hides (a development build warns once), so give its action another route.
+- The bar keeps its height when only More is left.
 - `data-priority` is a number, default 0; higher stays visible longer. Buttons are kept from the highest priority down, and the first one that does not fit stops the fill, so a small low-priority button never appears while a higher one is folded. Among equal priorities the later button folds first.
 - Visible items stay in DOM order, and the menu lists folded items in DOM order.
 - An `<hr>` (or `role="separator"`) shows only between two visible items; the toolbar marks it `aria-orientation="vertical"`. In the menu it becomes a separator between the entries it divided.
@@ -47,7 +49,7 @@ Item widths are measured once and again on `refresh()`, on child changes and whe
 
 Adding or removing children lays the bar out again. Call `refresh()` after changes it cannot see, such as a label or font that changes widths, or a new `data-priority`.
 
-`toolbar.folded` lists the folded buttons. The `x3ui-overflow` event (bubbling, composed, `detail.folded`) fires when that set changes.
+`toolbar.folded` lists the folded buttons and selects. The `x3ui-overflow` event (bubbling, composed, `detail.folded`) fires when that set changes.
 
 ## The More menu
 
@@ -58,18 +60,18 @@ Folded buttons appear as entries in an [`<x3ui-menu>`](./?c=%2Fmenu.md):
 - On a phone the menu is a bottom sheet titled with the toolbar's `aria-label`.
 - A toggle button (`aria-pressed`) becomes a `menuitemcheckbox`.
 - A **choice button** (`<button value="left" data-command="doc.align">`, one per option of a `choice` command, pressed while the command's value equals its `value`) becomes a `menuitemradio`, checked on the current option.
-- Choosing an entry calls `.click()` on the original button.
+- Choosing an entry calls `.click()` on the original button and closes the menu, even when that makes the command unavailable (Undo with nothing left to undo).
 
 With [commands](./?c=%2Fcommands.md), wire the command and nothing else:
 
 - The toolbar binds every button with `data-command="name"` (`cmd.bind`, on the commands driver the toolbar was installed with): its label (when the button has none), `aria-pressed`, and a disabled reason.
 - The button and its menu entry update together when the command changes, from a key press, another surface or code. Either one runs the command once.
-- A command that is unavailable shows its reason (`aria-description`) wherever the control is: the tooltip reads "Undo — Nothing to undo" (hover, keyboard focus and touch long-press), and the entry in More shows the reason under its label. The entry stays reachable with the arrow keys and cannot be activated.
+- A quiet button that is unavailable dims its icon and label, never its focus ring. A command that is unavailable shows its reason (`aria-description`) wherever the control is: the tooltip reads "Undo — Nothing to undo" (hover, keyboard focus and touch long-press), and the entry in More shows the reason under its label. The entry stays reachable with the arrow keys and cannot be activated.
 - Buttons you bind yourself (`cmd.bind(button, name)` or `bindAll`) work the same. Buttons without a command are mirrored too; their state is read when the menu opens.
 
 ## Keyboard and focus
 
-The toolbar is **one tab stop**. Tab enters on the control that last had focus (the first, initially); the next Tab leaves.
+The toolbar is **one tab stop**. Tab enters on the control that last had focus (the first, initially), More included: fields before it are skipped on the way in and stay in the tab order once focus is inside; the next Tab leaves.
 
 | Key | Action |
 |---|---|
@@ -77,7 +79,7 @@ The toolbar is **one tab stop**. Tab enters on the control that last had focus (
 | Home / End | First / last control |
 | ArrowDown on More | Open the menu |
 
-In the menu, Up, Down, Home and End also reach unavailable entries.
+In the menu, Up, Down, Home, End and typing a name also reach unavailable entries.
 
 Fields (a `select`, a text or range input) keep their own arrow keys, so they stay in the normal tab order; the arrow keys still reach them from a neighbouring button. A closed `select` keeps only Up and Down: Left, Right, Home and End move on from it. If the focused button folds away, focus moves to the More button. If More goes away while it, or its menu, has focus (the bar widened), focus moves to the button that was focused in the menu, else the last button, and the menu closes. Focus never falls to the page.
 

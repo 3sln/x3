@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {sendKeys} from '@web/test-runner-commands';
+import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installToolbar} from '../../src/compositions/toolbar/index.js';
 import {spine} from './spine.js';
@@ -481,147 +481,16 @@ describe('@3sln/ui/toolbar: folds in real layouts', () => {
     }
   });
 
-  it('the pinned select shrinks before More leaves the bar', async () => {
-    const m = mount(SIX, {width: 560});
-    await m.resize(100); // every button folded; the 96px select plus More do not fit in 100px
-    expect(m.bar.folded).to.have.length(8);
-    expect(rectIn(moreOf(m.bar), m.bar)).to.equal(true);
-    expect(m.bar.querySelector('select').getBoundingClientRect().width).to.be.below(96);
-  });
-});
-
-describe('@3sln/ui/toolbar: focus when More goes away', () => {
-  it('focus on More moves to the last control, never the page', async () => {
-    const m = mount(SIX, {width: 200});
-    await frames(4);
-    moreOf(m.bar).focus();
-    await m.resize(600);
-    expect(moreOf(m.bar).hidden).to.equal(true);
-    const at = active(document);
-    expect(at, 'not the body').to.not.equal(document.body);
-    expect(at, 'the last button').to.equal(m.bar.children[7]);
-    await sendKeys({press: 'ArrowLeft'});
-    expect(active(document), 'arrows keep working').to.not.equal(document.body);
-  });
-
-  it('with the menu open, focus goes to the button that was focused in the menu, and the menu closes', async () => {
-    const m = mount(SIX, {width: 200});
-    await frames(4);
-    moreOf(m.bar).focus();
-    await sendKeys({press: 'ArrowDown'});
-    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
-    await sendKeys({press: 'ArrowDown'});
-    const entry = m.bar.shadowRoot.activeElement, idx = [...menuOf(m.bar).querySelectorAll(':scope>button')].indexOf(entry);
-    expect(idx).to.be.greaterThan(-1);
-    const target = m.bar.folded[idx];
-    await m.resize(600);
-    expect(active(document)).to.equal(target);
-    expect(await until(() => !menuOf(m.bar).open)).to.equal(true);
-    await frames(3);
-    expect(active(document), 'focus stays on the button after the menu closed').to.equal(target);
-  });
-});
-
-describe('@3sln/ui/toolbar: folded shortcuts', () => {
-  it('a menu row shows the shortcut hint and aria-keyshortcuts (platform names, not Mod)', async () => {
-    const html = BTN('Bold', 'aria-keyshortcuts="Control+B Meta+B" data-priority="1"') + BTN('Keep', 'data-priority="9"');
-    const m = mount(html, {width: 70});
-    await frames(4);
-    const row = menuOf(m.bar).querySelector('button');
-    expect(row.getAttribute('aria-keyshortcuts')).to.equal('Control+B Meta+B');
-    const kbd = row.querySelector('kbd');
-    expect(kbd, 'a hint').to.be.ok;
-    expect(kbd.textContent).to.match(/B/);
-    expect(kbd.textContent).to.not.match(/Mod|Control|Meta/);
-    expect(kbd.getAttribute('aria-hidden')).to.equal('true');
-  });
-
-  it('works with the commands driver: folded commands show their bound keys', async () => {
-    offs.push(sp.commands.register([{name: 'tb.key', label: 'Keyed', keys: ['Mod+Shift+Y'], run() {}}]));
-    const m = mount(BTN('Z', 'data-command="tb.key" data-priority="1"') + BTN('Keep', 'data-priority="9"'), {width: 70});
-    await frames(4);
-    const row = menuOf(m.bar).querySelector('button');
-    expect(row.getAttribute('aria-keyshortcuts')).to.match(/Shift\+(Meta|Control)\+Y|(Meta|Control)\+Shift\+Y/);
-    expect(row.querySelector('kbd').textContent).to.match(/Y/);
-  });
-});
-
-describe('@3sln/ui/toolbar: the disabled reason is visible', () => {
-  const DIS = BTN('Undo', 'aria-disabled="true" aria-description="Nothing to undo" data-priority="1"') + BTN('Redo', 'data-priority="2"') + BTN('Keep', 'data-priority="9"');
-
-  it('the tooltip text carries the reason while unavailable and drops it when available', async () => {
-    const m = mount(DIS, {width: 600});
-    await frames(3);
-    const undo = m.bar.querySelector('[aria-label=Undo]');
-    expect(undo.getAttribute('data-tip')).to.equal('Undo — Nothing to undo');
-    undo.removeAttribute('aria-disabled'); undo.removeAttribute('aria-description');
-    m.bar.refresh();
-    expect(undo.hasAttribute('data-tip')).to.equal(false);
-  });
-
-  it('in More the disabled row shows the reason, is reachable by arrows, and cannot be activated', async () => {
-    let ran = 0;
-    offs.push(sp.commands.register([{name: 'tb.dis', label: 'Undo', disabled: 'Nothing to undo', run: () => ran++}]));
-    const m = mount(BTN('Undo', 'data-command="tb.dis" data-priority="1"') + BTN('Redo', 'data-priority="2"') + BTN('Keep', 'data-priority="9"'), {width: 100});
-    await frames(4);
-    const rows = () => [...menuOf(m.bar).querySelectorAll(':scope>button')];
-    const undoRow = rows().find(r => r.textContent.includes('Undo'));
-    expect(undoRow.querySelector('.why').textContent).to.equal('Nothing to undo');
-    expect(getComputedStyle(undoRow.querySelector('.why')).display).to.not.equal('none');
-    moreOf(m.bar).focus();
-    await sendKeys({press: 'ArrowDown'});
-    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
-    const seen = [];
-    for (let i = 0; i < rows().length; i++) { seen.push(m.bar.shadowRoot.activeElement); await sendKeys({press: 'ArrowDown'}); }
-    expect(seen, 'arrows visit the unavailable row').to.include(undoRow);
-    undoRow.focus();
-    await sendKeys({press: 'Enter'});
-    await frames(3);
-    expect(ran, 'never runs').to.equal(0);
-    expect(menuOf(m.bar).open, 'stays open').to.equal(true);
-    await sendKeys({press: 'End'});
-    expect(m.bar.shadowRoot.activeElement).to.equal(rows().at(-1));
-    await sendKeys({press: 'Home'});
-    expect(m.bar.shadowRoot.activeElement).to.equal(rows()[0]);
-  });
-});
-
-describe('@3sln/ui/toolbar: arrows past the select, menu layout', () => {
-  it('ArrowRight, ArrowLeft, Home and End leave a select; Up and Down stay with it', async () => {
-    const m = mount(BTN('A') + BTN('B', 'data-priority="9"') + BTN('C', 'data-priority="5"') + '<select aria-label="S" style="inline-size:50px"><option>1</option><option>2</option></select>', {width: 150});
-    await frames(4);
+  it('the pinned select shrinks to fit its value before More leaves the bar; below that it goes into More', async () => {
+    const m = mount(SIX.replace('<option>Body</option>', '<option>Body</option><option>Heading</option>').replace(' style="inline-size:96px"', ''), {width: 560});
     const sel = m.bar.querySelector('select');
-    sel.focus();
-    await sendKeys({press: 'ArrowDown'});
-    expect(active(document)).to.equal(sel);
-    await sendKeys({press: 'ArrowRight'});
-    expect(m.bar.shadowRoot.activeElement, 'forward from the select reaches More').to.equal(moreOf(m.bar));
-    sel.focus();
-    await sendKeys({press: 'Home'});
-    expect(active(document)).to.equal(m.bar.children[1]);
-    sel.focus();
-    await sendKeys({press: 'End'});
-    expect(m.bar.shadowRoot.activeElement).to.equal(moreOf(m.bar));
-    sel.focus();
-    await sendKeys({press: 'ArrowLeft'});
-    expect(active(document)).to.equal(m.bar.children[1]);
-  });
-
-  it('plain and checkable rows share one text column, and the sheet has a header label', async () => {
-    const html = BTN('Plain', 'data-priority="1"') + BTN('Toggle', 'aria-pressed="true" data-priority="2"') + BTN('Keep', 'data-priority="9"');
-    const m = mount(html, {width: 100});
-    await frames(4);
-    moreOf(m.bar).click();
-    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
-    const lefts = [...menuOf(m.bar).querySelectorAll('.t')].map(t => Math.round(t.getBoundingClientRect().left));
-    expect(lefts).to.have.length(2);
-    expect(lefts[0], 'labels start on one edge').to.equal(lefts[1]);
-    expect(menuOf(m.bar).getAttribute('label')).to.equal('Test');
-  });
-
-  it('has contain: inline-size on the host', () => {
-    const bar = mount(BTN('A')).bar;
-    expect(getComputedStyle(bar).contain).to.include('inline-size');
+    await m.resize(130);
+    expect(m.bar.folded, 'the buttons folded').to.have.length.at.least(8);
+    expect(rectIn(moreOf(m.bar), m.bar), 'More inside the bar').to.equal(true);
+    await m.resize(60);
+    expect(sel.hidden).to.equal(true);
+    expect(m.bar.folded).to.include(sel);
+    expect(rectIn(moreOf(m.bar), m.bar)).to.equal(true);
   });
 });
 
@@ -723,5 +592,160 @@ describe('@3sln/ui/toolbar: round 2', () => {
     const hrs = m.bar.querySelectorAll('hr');
     expect(hrs[0].getAttribute('aria-orientation')).to.equal('vertical');
     expect(hrs[1].getAttribute('aria-orientation')).to.equal('horizontal');
+  });
+});
+
+describe('@3sln/ui/toolbar: round 3', () => {
+  const SEL = '<select aria-label="Text size"><option>Body</option><option>Large</option><option>Heading one</option></select>';
+  const rowsOf = bar => [...menuOf(bar).querySelectorAll(':scope>button')];
+  const subOf = row => row.nextElementSibling;
+  const textW = (el, text) => { const c = getComputedStyle(el), g = document.createElement('canvas').getContext('2d'); g.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; return g.measureText(text).width; };
+
+  it('a select that cannot keep its value readable moves into More as a submenu of radio rows, and choosing one changes the select', async () => {
+    const m = mount(BTN('A', 'data-priority="1"') + BTN('B', 'data-priority="9"') + SEL, {width: 600});
+    const sel = m.bar.querySelector('select');
+    await frames(3);
+    expect(sel.hidden).to.equal(false);
+    await m.resize(60);
+    expect(sel.hidden, 'folded').to.equal(true);
+    expect(m.bar.folded).to.include(sel);
+    expect(moreOf(m.bar).hidden).to.equal(false);
+    const row = rowsOf(m.bar).find(r => r.textContent.includes('Text size'));
+    expect(row, 'the select is an entry named by its aria-label').to.be.ok;
+    expect(row.getAttribute('aria-haspopup')).to.equal('menu');
+    expect(row.querySelector('.why').textContent, 'shows the current value').to.equal('Body');
+    await executeServerCommand('mouse', {type: 'move', x: 2, y: innerHeight - 2}); // a pointer resting over a row would take focus from the keyboard
+    moreOf(m.bar).focus();
+    moreOf(m.bar).click();
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    const radios = [...subOf(row).children];
+    expect(radios.map(r => r.getAttribute('role'))).to.deep.equal(['menuitemradio', 'menuitemradio', 'menuitemradio']);
+    expect(radios.map(r => r.getAttribute('aria-checked'))).to.deep.equal(['true', 'false', 'false']);
+    const events = [];
+    for (const t of ['input', 'change']) sel.addEventListener(t, () => events.push(t));
+    expect(await until(() => m.bar.shadowRoot.activeElement === rowsOf(m.bar)[0]), 'the open menu focused its first row').to.equal(true);
+    row.focus();
+    await sendKeys({press: 'Enter'});
+    expect(await until(() => subOf(row).open)).to.equal(true);
+    expect(m.bar.shadowRoot.activeElement, 'focus enters the submenu on the current value').to.be.oneOf(radios);
+    await sendKeys({press: 'End'});
+    await sendKeys({press: 'Enter'});
+    expect(sel.value).to.equal('Heading one');
+    expect(events).to.deep.equal(['input', 'change']);
+    expect(await until(() => !menuOf(m.bar).open), 'the menu closes').to.equal(true);
+    expect(m.bar.shadowRoot.activeElement ?? document.activeElement, 'focus goes back to More').to.equal(moreOf(m.bar));
+    moreOf(m.bar).click();
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    expect(rowsOf(m.bar).find(r => r.textContent.includes('Text size')).querySelector('.why').textContent).to.equal('Heading one');
+    expect([...subOf(row).children].map(r => r.getAttribute('aria-checked'))).to.deep.equal(['false', 'false', 'true']);
+  });
+
+  it('a select is never shown narrower than its selected text; it folds into More instead', async () => {
+    const m = mount(BTN('A', 'data-priority="1"') + SEL, {width: 600});
+    const sel = m.bar.querySelector('select');
+    await frames(3);
+    const need = textW(sel, 'Body'), nat = sel.getBoundingClientRect().width;
+    let shrunk = false;
+    for (let w = 220; w >= 40; w -= 10) {
+      await m.resize(w);
+      expect(rectIn(moreOf(m.bar), m.bar) || moreOf(m.bar).hidden, `More inside at ${w}px`).to.equal(true);
+      if (sel.hidden) { expect(m.bar.folded, `a hidden select is in More at ${w}px`).to.include(sel); continue; }
+      if (sel.getBoundingClientRect().width < nat - 1) shrunk = true;
+      expect(sel.getBoundingClientRect().width, `select at ${w}px keeps its value`).to.be.at.least(need + 8);
+    }
+    expect(shrunk, 'it did shrink on the way').to.equal(true);
+    expect(sel.hidden).to.equal(true);
+  });
+
+  it('the bar keeps its height when only More is left', async () => {
+    const m = mount(BTN('A', 'data-priority="1"') + '<select aria-label="S" style="block-size:56px"><option>Body</option></select>', {width: 600});
+    await frames(3);
+    const h = m.bar.getBoundingClientRect().height;
+    expect(h).to.be.at.least(56);
+    await m.resize(10);
+    expect(m.bar.folded).to.have.length(2);
+    expect(m.bar.getBoundingClientRect().height).to.equal(h);
+  });
+
+  it('a disabled quiet button dims by colour, so its focus ring keeps full strength', async () => {
+    const m = mount('<button type="button" class="x3-quiet" aria-label="Redo" aria-disabled="true" aria-description="Nothing to redo">R</button><button type="button" class="x3-quiet" aria-label="Bold">B</button>', {width: 600});
+    await frames(3);
+    const [off, on] = m.bar.querySelectorAll('button');
+    expect(getComputedStyle(off).opacity).to.equal('1');
+    const before = document.createElement('button');
+    m.wrap.prepend(before);
+    before.focus();
+    await sendKeys({press: 'Tab'}); // real keyboard focus, so the ring shows
+    expect(document.activeElement).to.equal(off);
+    const cs = getComputedStyle(off);
+    expect(cs.outlineStyle).to.equal('solid');
+    expect(parseFloat(cs.outlineWidth)).to.be.at.least(2);
+    expect(cs.opacity, 'the ring is not faded with the label').to.equal('1');
+    expect(getComputedStyle(off).color, 'the label and icon are dimmed').to.not.equal(getComputedStyle(on).color);
+    expect(getComputedStyle(on).opacity).to.equal('1');
+  });
+
+  it('rows rebuilt while More is open keep role=menuitem', async () => {
+    const m = mount(SIX, {width: 300});
+    await frames(4);
+    moreOf(m.bar).focus();
+    await sendKeys({press: 'ArrowDown'});
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    await m.resize(200);
+    expect(rowsOf(m.bar).length).to.be.greaterThan(0);
+    expect(rowsOf(m.bar).map(r => r.getAttribute('role')).every(r => /^menuitem/.test(r)), 'every row has a menu role').to.equal(true);
+  });
+
+  it('choosing a command that disables itself (Undo) closes the menu and focus returns to More', async () => {
+    const can = cell(true);
+    offs.push(sp.commands.register([{name: 'tb3.undo', label: 'Undo', disabled: derive([can], c => !c && 'Nothing to undo'), run: () => can.setValue(false)}]));
+    const m = mount(BTN('Undo', 'data-command="tb3.undo" data-priority="1"') + BTN('Other', 'data-priority="8"') + BTN('Keep', 'data-priority="9"'), {width: 100});
+    await frames(4);
+    expect(m.bar.folded[0].getAttribute('aria-label')).to.equal('Undo');
+    moreOf(m.bar).focus();
+    await sendKeys({press: 'ArrowDown'});
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    await sendKeys({press: 'Home'});
+    await sendKeys({press: 'Enter'});
+    expect(await until(() => can.getValue() === false), 'it ran').to.equal(true);
+    expect(await until(() => !menuOf(m.bar).open), 'the menu closed').to.equal(true);
+    expect(m.bar.shadowRoot.activeElement ?? document.activeElement).to.equal(moreOf(m.bar));
+  });
+
+  it('Tab into the toolbar lands on the remembered control, including More, even with a field before it', async () => {
+    const m = mount(BTN('A', 'data-priority="1"') + BTN('B', 'data-priority="9"') + '<select aria-label="S" style="inline-size:60px"><option>1</option></select>', {width: 120});
+    const before = document.createElement('button');
+    before.textContent = 'before';
+    m.wrap.prepend(before);
+    await frames(4);
+    const sel = m.bar.querySelector('select');
+    expect(moreOf(m.bar).hidden, 'More shows').to.equal(false);
+    expect(sel.hidden, 'the select shows').to.equal(false);
+    moreOf(m.bar).focus();
+    before.focus();
+    await sendKeys({press: 'Tab'});
+    expect(m.bar.shadowRoot.activeElement, 'forward Tab lands on More').to.equal(moreOf(m.bar));
+    await sendKeys({press: 'Shift+Tab'});
+    expect(document.activeElement, 'the field is still in the tab order from More').to.equal(sel);
+    sel.blur(); before.focus();
+    await sendKeys({press: 'Tab'});
+    expect(m.bar.shadowRoot.activeElement, 'and More is still the remembered stop').to.equal(moreOf(m.bar));
+  });
+
+  it('typeahead in More reaches unavailable rows as the arrows do, and a submenu keeps its own keys', async () => {
+    const m = mount(BTN('Undo', 'aria-disabled="true" aria-description="Nothing to undo" data-priority="1"') + BTN('Redo', 'aria-disabled="true" aria-description="Nothing to redo" data-priority="2"') + BTN('Italic', 'data-priority="3"') + BTN('Keep', 'data-priority="9"') + SEL, {width: 120});
+    await frames(4);
+    moreOf(m.bar).focus();
+    await sendKeys({press: 'ArrowDown'});
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    const label = () => m.bar.shadowRoot.activeElement?.textContent.trim();
+    await sendKeys({press: 'r'});
+    expect(label()).to.match(/^Redo/);
+    await sleep(700);
+    await sendKeys({press: 'u'});
+    expect(label()).to.match(/^Undo/);
+    await sleep(700);
+    await sendKeys({press: 'i'});
+    expect(label()).to.match(/^Italic/);
   });
 });

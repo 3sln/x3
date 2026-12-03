@@ -2,6 +2,7 @@ import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {i18n} from '../../src/core/i18n.js';
+import {fillMenu} from '../../src/core/menu.js';
 
 // Real input: Chromium gets CDP touch, Firefox a real mouse (see web-test-runner.config.mjs).
 const FIREFOX = navigator.userAgent.includes('Firefox');
@@ -807,5 +808,38 @@ describe('tooltips', () => {
     await mouse('move', r.left + 10, r.top + 10);
     await until(visible);
     expect(tip().parentNode).to.equal(d);
+  });
+});
+
+describe('x3ui-menu: toolbar trial round 3', () => {
+  it('rows built by fillMenu while the menu is open have a role (not only rows present at open)', async () => {
+    const a = mk('<button style="position:absolute;left:100px;top:100px">m</button>');
+    const m = mk('<x3ui-menu label="M"></x3ui-menu>');
+    fillMenu(m, [{label: 'One'}, {label: 'Two', checked: false}]);
+    m.show(a);
+    await frames();
+    fillMenu(m, [{label: 'Three'}, {label: 'Four', checked: true}, {label: 'Five', items: [{label: 'Six'}]}]);
+    expect([...m.querySelectorAll(':scope > button')].map(b => b.getAttribute('role'))).to.deep.equal(['menuitem', 'menuitemcheckbox', 'menuitem']);
+  });
+
+  it('an item that disables itself when it runs still selects and closes the menu', async () => {
+    const a = mk('<button style="position:absolute;left:100px;top:100px">m</button>');
+    const m = mk('<x3ui-menu label="M"></x3ui-menu>');
+    let selected = 0;
+    m.addEventListener('x3ui-select', () => selected++);
+    fillMenu(m, [{label: 'Undo', run: (e) => { e.currentTarget.setAttribute('aria-disabled', 'true'); }}, {label: 'Other'}]);
+    m.show(a);
+    await frames();
+    m.querySelector('button').click();
+    await frames(2);
+    expect(selected).to.equal(1);
+    expect(m.open, 'closed').to.equal(false);
+    // a click on an item that was already unavailable still does nothing
+    m.show(a);
+    await frames();
+    m.querySelector('button').click();
+    await frames(2);
+    expect(selected, 'an unavailable item never selects').to.equal(1);
+    expect(m.open).to.equal(true);
   });
 });

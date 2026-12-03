@@ -50,6 +50,22 @@ test('0 contrast failures over 400 random seeds, every surface, both levels', {t
     }
   }
 }); // explicit timeout: bun's default is 5 s and this takes ~4.6 s unloaded
+test('fg-muted holds its floor on every surface under the hover tint (a hovered or focused menu row)', () => {
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const lum = c => { const l = c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  for (const level of ['normal', 'more']) {
+    const t = deriveTheme({seeds: DEFAULT_SEEDS, contrast: level});
+    for (const scheme of [t.light, t.dark]) {
+      const T = scheme.tokens, fg = rgb(toHex(T['--x3-fg'])), alpha = parseFloat(T['--x3-state-hover'].split('/')[1]);
+      for (const surf of ['bg', 'surface-1', 'surface-2', 'surface-3', 'surface-float']) {
+        const base = rgb(toHex(T[`--x3-${surf}`])), tint = base.map((v, i) => fg[i] * alpha + v * (1 - alpha));
+        // 0.05 slack: the tint is rounded to 8-bit sRGB by the browser, the generator measures it unrounded
+        assert.ok(ratio(rgb(toHex(T['--x3-fg-muted'])), tint) >= FLOORS[level].muted - 0.05, `${level} ${scheme.scheme} on ${surf}+hover`);
+      }
+    }
+  }
+});
 test('floors hold on the default theme, light and dark, normal and more', () => {
   for (const level of ['normal', 'more']) {
     const t = deriveTheme({seeds: DEFAULT_SEEDS, contrast: level});

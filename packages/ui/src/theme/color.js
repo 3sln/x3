@@ -26,6 +26,12 @@ function oklchToLin({l, c, h}) {
     -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
   ];
 }
+/** `top` at `alpha` composited over `base`, in gamma sRGB as a browser does (the colour of a hover tint on a surface). */
+export function over(top, alpha, base) {
+  const rgb = c => oklchToLin(gamut(parseColor(c))).map(v => clamp(toGam(clamp(v, 0, 1)), 0, 1));
+  const t = rgb(top), b = rgb(base);
+  return rgbToOklch(t.map((v, i) => v * alpha + b[i] * (1 - alpha)));
+}
 const inGamut = lin => lin.every(v => v >= -1e-4 && v <= 1 + 1e-4);
 /** Map into sRGB by reducing chroma only (hue and lightness are the design intent). */
 export function gamut(col) {

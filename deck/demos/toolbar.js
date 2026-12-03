@@ -13,15 +13,16 @@ export default driver => {
     const {steps, narrate} = explain(container);
     const mod = keys.format('Mod+B');
     container.append(steps(
-      'Drag <b>Pane width</b> down: the least important buttons fold into <b>More</b> (⋯), always in the same order. The text size menu never folds.',
+      'Drag <b>Pane width</b> down: the least important buttons fold into <b>More</b> (⋯), always in the same order. The text size select goes last, into a Text size submenu of <b>More</b>.',
       `<span class="fine">Click in the note and press <kbd>${mod}</kbd>: Bold turns on, and the B button (or its entry in More) shows it. Then press <kbd>${keys.format('Mod+Z')}</kbd> to undo it.</span><span class="touch">Tap <b>Bold</b>: the note turns bold and the button shows it. Tap <b>⋯</b> for the folded buttons: tapping one runs it.</span>`,
-      '<span class="fine">Hover a dimmed button to read why it is unavailable, and press <kbd>Tab</kbd> into the toolbar to move along it with the arrow keys.</span><span class="touch">Press and hold a dimmed button to read why it is unavailable, and hold any button to read its name.</span>'));
+      '<span class="fine">Hover a dimmed button to read why it is unavailable, and press <kbd>Tab</kbd> into the toolbar to move along it with the arrow keys.</span><span class="touch">Undo and Redo are dimmed until there is something to undo or redo. Open <b>⋯</b> to read the reason under each one, or press and hold a dimmed button on the bar; hold any button to read its name.</span>'));
     const app = document.createElement('div');
     app.innerHTML = `
       <style>
         .demo-try .touch{display:none}
         @media (pointer:coarse){.demo-try .touch{display:inline}.demo-try .fine{display:none}}
         .ed{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);font-size:var(--x3-text-sm)}
+        @media (pointer:coarse){.ed input[type=range]{min-block-size:var(--x3-hit)}}
         .ed .pane{inline-size:100%;max-inline-size:100%;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);padding:var(--x3-space-1)}
         .ed textarea{display:block;inline-size:100%;box-sizing:border-box;border:0;border-block-start:1px solid var(--x3-line);border-radius:0;resize:none;background:none}
       </style>
