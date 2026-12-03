@@ -63,7 +63,7 @@ Check a screen with `filter: grayscale(1)`.
 
 - On desktop every action has a default shortcut. Esc closes the top layer only, and the overlay consumes it: app shortcuts never see an Escape that closed something. Tab leaves menus.
 - Menus follow the WAI-ARIA menu pattern: arrows, Home, End, typeahead; Enter and Space activate.
-- Toolbars are `role="toolbar"` with arrow, Home and End navigation, mirrored in RTL.
+- Toolbars are `role="toolbar"` with arrow, Home and End navigation, mirrored in RTL. Media time is the exception: the scrubber, its arrow keys and the transport icons keep left-to-right order in RTL ([Media](./?c=%2Fmedia.md)).
 - Shortcuts work across keyboard layouts: letters fall back to the physical key under Option or non-Latin layouts. Reserved browser shortcuts (Cmd+W, Cmd+T and similar) are refused when binding.
 - Controls keep Space and Enter, and widgets that use arrows keep their arrows, unless a binding explicitly opts in.
 - While a modal or non-passive popover is open, only bindings marked `inLayer` run.

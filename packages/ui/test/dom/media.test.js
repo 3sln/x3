@@ -4,6 +4,8 @@ import {install} from '../../src/core/install.js';
 import {gesture} from '../../src/core/index.js';
 import {fromMediaElement, mediaCommands, mediaSession, snapshot, install as installMedia} from '../../src/compositions/media/index.js';
 import {spine} from './spine.js';
+import {cell} from '../../src/internal/cells.js';
+import mediaDemo from '../../../../deck/demos/media.js';
 
 const ui = install(document);
 const sp = spine(ui);
@@ -54,7 +56,9 @@ describe('media: a real <audio> element as the Transport', () => {
     expect(await until(() => snapshot(tr).playing)).to.equal(true);
     expect(sp.commands.get('player.toggle').label).to.equal('Pause');
     await sp.commands.invoke('player.forward');
-    expect(snapshot(tr).position).to.be.at.least(19.9, 'forward clamps to the end');
+    expect(snapshot(tr).position).to.be.at.least(9.9, 'forward is one 10 s step');
+    await sp.commands.invoke('player.forwardBig');
+    expect(snapshot(tr).position).to.be.at.least(19.9, 'the big step clamps to the end');
     await sp.commands.invoke('player.toggle');
     await until(() => !snapshot(tr).playing || snapshot(tr).position >= 19.9);
     audio.pause();
@@ -93,9 +97,9 @@ describe('media: a real <audio> element as the Transport', () => {
     await sendKeys({press: 'k'});
     expect(await until(() => !snapshot(tr).playing), 'k pauses').to.equal(true);
     await sendKeys({press: 'l'});
-    expect(await until(() => snapshot(tr).position >= 2.9)).to.equal(true);
+    expect(await until(() => snapshot(tr).position >= 1.9), 'l skips one step (2 s here)').to.equal(true);
     await sendKeys({press: 'j'});
-    expect(await until(() => snapshot(tr).position < 1.5)).to.equal(true);
+    expect(await until(() => snapshot(tr).position < 0.5), 'j skips back the same step').to.equal(true);
     const input = Object.assign(document.createElement('input'), {type: 'text'});
     document.body.append(input);
     input.focus();
@@ -205,11 +209,16 @@ describe('<x3ui-media-scrubber>', () => {
     const {track} = await mount();
     track.focus();
     await sendKeys({press: 'ArrowRight'});
-    expect(await until(() => Math.abs(audio.currentTime - 5) < 0.3), 'one step is 5 s, not the 30 s skip').to.equal(true);
+    expect(await until(() => Math.abs(audio.currentTime - 10) < 0.3), 'one step is 10 s, the same as J and L').to.equal(true);
+    await sendKeys({press: 'ArrowLeft'});
+    expect(await until(() => audio.currentTime < 0.3), 'left then right returns to the same point').to.equal(true);
     await sendKeys({press: 'PageUp'});
     expect(await until(() => Math.abs(audio.currentTime - 20) < 0.3), 'big step 30 s, clamped to the end').to.equal(true);
     await sendKeys({press: 'ArrowLeft'});
-    expect(await until(() => Math.abs(audio.currentTime - 15) < 0.3)).to.equal(true);
+    expect(await until(() => Math.abs(audio.currentTime - 10) < 0.3)).to.equal(true);
+    await sendKeys({press: 'End'});
+    await sendKeys({press: 'Shift+ArrowLeft'});
+    expect(await until(() => audio.currentTime < 0.3), 'Shift takes the big step (30 s, clamped to the start)').to.equal(true);
     await sendKeys({press: 'Home'});
     expect(await until(() => audio.currentTime < 0.3)).to.equal(true);
     await sendKeys({press: 'End'});
@@ -230,15 +239,22 @@ describe('<x3ui-media-scrubber>', () => {
     expect(seen).to.have.length(0);
   });
 
-  it('rtl: the rail runs from the right, taps and the knob follow', async () => {
+  it('rtl: time still runs left to right (rail, taps, knob and keys are not mirrored)', async () => {
     const {s} = await mount('<div dir="rtl"><x3ui-media-scrubber style="width:400px"></x3ui-media-scrubber></div>');
-    const rr = s.shadowRoot.querySelector('.track').getBoundingClientRect();
-    await mouse('down', rr.right - rr.width * 0.25, rr.top + rr.height / 2);
-    await mouse('up', rr.right - rr.width * 0.25, rr.top + rr.height / 2);
+    const track = s.shadowRoot.querySelector('.track'), rr = track.getBoundingClientRect();
+    await mouse('down', rr.left + rr.width * 0.25, rr.top + rr.height / 2);
+    await mouse('up', rr.left + rr.width * 0.25, rr.top + rr.height / 2);
     await sleep(60);
-    expect(audio.currentTime, 'a quarter from the right edge is 25%').to.be.closeTo(5, 0.5);
+    expect(audio.currentTime, 'a quarter from the left edge is 25%, in a right-to-left page too').to.be.closeTo(5, 0.5);
     const knob = s.shadowRoot.querySelector('.knob').getBoundingClientRect();
-    expect(knob.left + knob.width / 2).to.be.closeTo(rr.right - rr.width * 0.25, 3);
+    expect(knob.left + knob.width / 2).to.be.closeTo(rr.left + rr.width * 0.25, 3);
+    const fill = s.shadowRoot.querySelector('.fill').getBoundingClientRect();
+    expect(fill.left, 'the fill grows from the left').to.be.closeTo(rr.left, 1);
+    track.focus();
+    await sendKeys({press: 'ArrowRight'});
+    expect(await until(() => Math.abs(audio.currentTime - 15) < 0.4), 'ArrowRight is later in every direction').to.equal(true);
+    await sendKeys({press: 'ArrowLeft'});
+    expect(await until(() => Math.abs(audio.currentTime - 5) < 0.4)).to.equal(true);
   });
 
   it('works inside a shadow root and cleans up on disconnect', async () => {
@@ -260,5 +276,475 @@ describe('<x3ui-media-scrubber>', () => {
     await sleep(60);
     expect(track.getAttribute('aria-valuenow'), 'no longer repainting once disconnected').to.equal('10');
     expect(track.style.touchAction).to.not.equal('none');
+  });
+});
+
+describe('<x3ui-media-scrubber>: the time bubble, drift, Escape', () => {
+  const mount = async () => {
+    await setup();
+    host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
+    host.innerHTML = '<x3ui-media-scrubber style="width:400px"></x3ui-media-scrubber>';
+    document.body.append(host);
+    await sleep(40);
+    const s = host.querySelector('x3ui-media-scrubber'), track = s.shadowRoot.querySelector('.track');
+    return {s, track, tip: s.shadowRoot.querySelector('.tip'), knob: s.shadowRoot.querySelector('.knob'), r: track.getBoundingClientRect()};
+  };
+  const open = tip => tip.matches(':popover-open');
+
+  it('hovering with a mouse shows the time under the pointer, without moving the knob or seeking; leaving hides it', async () => {
+    const {track, tip, r} = await mount();
+    const y = r.top + r.height / 2;
+    expect(open(tip)).to.equal(false);
+    await mouse('move', r.left + r.width / 2, y);
+    expect(await until(() => open(tip))).to.equal(true);
+    expect(tip.textContent).to.equal('0:10');
+    expect(tip.hasAttribute('data-hover'), 'a quieter style than the drag tip').to.equal(true);
+    expect(audio.currentTime, 'a hover never seeks').to.be.below(0.3);
+    expect(track.getAttribute('aria-valuenow')).to.equal('0');
+    const t = tip.getBoundingClientRect();
+    expect(t.bottom, 'above the rail').to.be.at.most(r.top + 1);
+    expect(t.left + t.width / 2).to.be.closeTo(r.left + r.width / 2, 4);
+    await mouse('move', r.left + r.width * 0.75, y);
+    await until(() => tip.textContent === '0:15');
+    expect(tip.textContent).to.equal('0:15');
+    await mouse('move', 5, 5);
+    expect(await until(() => !open(tip))).to.equal(true);
+  });
+
+  it('while dragging the time bubble follows the thumb, above it, and goes away on release', async () => {
+    const {s, tip, knob, r} = await mount();
+    const y = r.top + r.height / 2;
+    await mouse('down', r.left + 10, y);
+    await mouse('move', r.left + 100, y);
+    await mouse('move', r.left + 300, y);
+    expect(open(tip)).to.equal(true);
+    expect(tip.textContent).to.equal('0:15');
+    expect(tip.hasAttribute('data-hover')).to.equal(false);
+    const t = tip.getBoundingClientRect(), k = knob.getBoundingClientRect();
+    expect(t.bottom, 'above the thumb, never under it').to.be.at.most(k.top);
+    expect(t.left + t.width / 2, 'centred on the thumb').to.be.closeTo(k.left + k.width / 2, 4);
+    expect(t.top).to.be.at.least(0);
+    await mouse('up', r.left + 300, y);
+    await sleep(60);
+    expect(open(tip)).to.equal(false);
+    expect(s.matches(':state(dragging)')).to.equal(false);
+  });
+
+  it('the bubble is a top-layer popover: a scrolling pane that clips the scrubber cannot clip it', async () => {
+    await setup();
+    host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px;height:60px;overflow:hidden';
+    host.innerHTML = '<x3ui-media-scrubber style="width:400px"></x3ui-media-scrubber>';
+    document.body.append(host);
+    await sleep(40);
+    const s = host.querySelector('x3ui-media-scrubber'), r = s.shadowRoot.querySelector('.track').getBoundingClientRect();
+    await mouse('down', r.left + 10, r.top + 20);
+    await mouse('move', r.left + 200, r.top + 20);
+    const tip = s.shadowRoot.querySelector('.tip');
+    expect(open(tip)).to.equal(true);
+    expect(tip.getBoundingClientRect().top, 'drawn above the pane\'s top edge').to.be.below(200);
+    expect(tip.getBoundingClientRect().height, 'visible, not clipped to nothing').to.be.above(10);
+    await mouse('up', r.left + 200, r.top + 20);
+  });
+
+  it('a drag released far above or below the rail still commits what it previewed', async () => {
+    const {s, r} = await mount();
+    const seen = [];
+    s.addEventListener('x3ui-scrub', e => seen.push(e.detail.value));
+    const y = r.top + r.height / 2;
+    await mouse('down', r.left + 10, y);
+    await mouse('move', r.left + 150, y);
+    await mouse('move', r.left + 300, y - 160);
+    await mouse('up', r.left + 300, y - 160);
+    await sleep(60);
+    expect(seen).to.have.length(1);
+    expect(audio.currentTime).to.be.closeTo(15, 0.6);
+  });
+
+  it('the browser taking the touch for scrolling (pointercancel) mid-drag commits the shown preview', async () => {
+    const {s, track, tip, r} = await mount();
+    const seen = [];
+    s.addEventListener('x3ui-scrub', e => seen.push(e.detail.value));
+    const y = r.top + r.height / 2;
+    await mouse('down', r.left + 10, y);
+    await mouse('move', r.left + 120, y);
+    await mouse('move', r.left + 200, y);
+    expect(tip.textContent).to.equal('0:10');
+    const [c] = gesture.active;
+    track.dispatchEvent(new PointerEvent('pointercancel', {pointerId: c.pointerId, bubbles: true, pointerType: 'touch'}));
+    await sleep(60);
+    expect(seen, 'one commit, not a lost preview').to.have.length(1);
+    expect(audio.currentTime).to.be.closeTo(10, 0.6);
+    expect(s.matches(':state(dragging)')).to.equal(false);
+    expect(open(tip)).to.equal(false);
+    expect(gesture.active, 'the claim is released').to.have.length(0);
+    await mouse('up', r.left + 200, y);
+    await sleep(40);
+    expect(seen, 'the later release adds nothing').to.have.length(1);
+  });
+
+  it('a cancel with no preview (the browser took a vertical swipe before any horizontal travel) commits nothing', async () => {
+    const {s, track, r} = await mount();
+    const seen = [];
+    s.addEventListener('x3ui-scrub', e => seen.push(e.detail.value));
+    const y = r.top + r.height / 2;
+    let id = 1;
+    track.addEventListener('pointerdown', e => { id = e.pointerId; }, {once: true});
+    await mouse('down', r.left + 100, y);
+    await mouse('move', r.left + 101, y + 2);
+    track.dispatchEvent(new PointerEvent('pointercancel', {pointerId: id, bubbles: true, pointerType: 'touch'}));
+    await mouse('up', r.left + 101, y + 2);
+    await sleep(40);
+    expect(seen).to.have.length(0);
+    expect(audio.currentTime).to.be.below(0.3);
+  });
+
+  it('Escape during a drag cancels it: nothing commits, nothing else sees the key, and no listener is left behind', async () => {
+    const adds = [], removes = [], {addEventListener: add, removeEventListener: remove} = window;
+    window.addEventListener = function (t, f, o) { if (t === 'keydown' && f.name === '#esc') adds.push(f); return add.call(this, t, f, o); };
+    window.removeEventListener = function (t, f, o) { if (t === 'keydown' && f.name === '#esc') removes.push(f); return remove.call(this, t, f, o); };
+    const page = [];
+    const onKey = e => page.push(e.key);
+    document.addEventListener('keydown', onKey);
+    try {
+      const {s, tip, r} = await mount();
+      const seen = [];
+      s.addEventListener('x3ui-scrub', e => seen.push(e.detail.value));
+      const y = r.top + r.height / 2;
+      for (let i = 0; i < 2; i++) { // twice: a second drag still works, and still leaves nothing
+        await mouse('down', r.left + 10, y);
+        await mouse('move', r.left + 100, y);
+        await mouse('move', r.left + 300, y);
+        expect(open(tip)).to.equal(true);
+        await sendKeys({press: 'Escape'});
+        await sleep(40);
+        expect(s.matches(':state(dragging)'), 'cancelled').to.equal(false);
+        expect(open(tip)).to.equal(false);
+        expect(page, 'the page never saw Escape').to.deep.equal([]);
+        expect(gesture.active, 'the claim is released while the button is still down').to.have.length(0);
+        await mouse('move', r.left + 350, y);
+        await mouse('up', r.left + 350, y);
+        await sleep(40);
+        expect(seen, 'releasing after the cancel commits nothing').to.have.length(0);
+        expect(audio.currentTime).to.be.below(0.3);
+      }
+      // a completed drag releases its listener too
+      await mouse('down', r.left + 10, y);
+      await mouse('move', r.left + 150, y);
+      await mouse('up', r.left + 150, y);
+      await sleep(40);
+      expect(seen).to.have.length(1);
+      expect(adds.length, 'a keydown listener per drag').to.equal(3);
+      expect(removes.filter(f => adds.includes(f)).length, 'every one removed').to.equal(3);
+      // not dragging: Escape is nobody's business here
+      await sendKeys({press: 'Escape'});
+      expect(page).to.deep.equal(['Escape']);
+    } finally {
+      document.removeEventListener('keydown', onKey);
+      window.addEventListener = add; window.removeEventListener = remove;
+    }
+  });
+});
+
+describe('<x3ui-media-scrubber>: ARIA value updates', () => {
+  let tr2, pos, scrubber, track, muts;
+  const mk = async () => {
+    const st = {playing: cell(false), position: cell(30), duration: cell(600), rate: cell(1), title: cell('Book')};
+    tr2 = {...st, play() {}, pause() {}, seek(v) { st.position.setValue(v); }, setRate() {}};
+    pos = st.position;
+    offs = [media.commands(tr2)];
+    host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
+    host.innerHTML = '<x3ui-media-scrubber style="width:400px"></x3ui-media-scrubber>';
+    document.body.append(host);
+    await sleep(40);
+    scrubber = host.querySelector('x3ui-media-scrubber'); track = scrubber.shadowRoot.querySelector('.track');
+    muts = [];
+    const mo = new MutationObserver(list => list.forEach(m => muts.push(m.attributeName)));
+    mo.observe(track, {attributes: true, attributeFilter: ['aria-valuenow', 'aria-valuetext', 'aria-label', 'aria-valuemin', 'aria-valuemax', 'aria-disabled']});
+    offs.push(() => mo.disconnect());
+  };
+  const flush = () => sleep(30);
+
+  it('starts accurate, then ticks move the visuals but write no ARIA at all', async () => {
+    await mk();
+    expect(track.getAttribute('aria-valuenow')).to.equal('30');
+    expect(track.getAttribute('aria-valuetext')).to.equal('0:30 of 10:00');
+    const fill0 = scrubber.shadowRoot.querySelector('.fill').style.inlineSize;
+    for (const v of [31, 32, 33, 34]) { pos.setValue(v); await sleep(25); }
+    expect(scrubber.shadowRoot.querySelector('.fill').style.inlineSize, 'the visual position follows every tick').to.not.equal(fill0);
+    expect(muts, 'no aria-* attribute written, not even unchanged ones').to.deep.equal([]);
+    expect(track.getAttribute('aria-valuenow')).to.equal('30');
+  });
+
+  it('a pause (the position stops) says where it stopped', async () => {
+    await mk();
+    for (const v of [31, 32, 33]) { pos.setValue(v); await sleep(25); }
+    expect(await until(() => track.getAttribute('aria-valuenow') === '33', 2000)).to.equal(true);
+    expect(track.getAttribute('aria-valuetext')).to.equal('0:33 of 10:00');
+    expect(muts.sort()).to.deep.equal(['aria-valuenow', 'aria-valuetext'], 'only the two values that changed, once');
+  });
+
+  it('while playing the value moves at most once per interval', async () => {
+    await mk();
+    scrubber.ariaInterval = 250;
+    let n = 30;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 1000) { pos.setValue(++n); await sleep(40); }
+    const writes = muts.filter(m => m === 'aria-valuenow').length;
+    expect(writes, 'not every tick').to.be.below(n - 30);
+    expect(writes, 'but not never').to.be.at.least(2);
+    expect(writes).to.be.at.most(5);
+  });
+
+  it('a jump, focus and the user\'s own keys update at once', async () => {
+    await mk();
+    pos.setValue(400); await flush();
+    expect(track.getAttribute('aria-valuenow'), 'a jump (a seek, a chapter)').to.equal('400');
+    pos.setValue(401); await flush();
+    expect(track.getAttribute('aria-valuenow')).to.equal('400');
+    track.focus();
+    expect(track.getAttribute('aria-valuenow'), 'on focus').to.equal('401');
+    await sendKeys({press: 'ArrowRight'});
+    expect(await until(() => track.getAttribute('aria-valuenow') === '411', 1000), 'on the user\'s input').to.equal(true);
+    expect(track.getAttribute('aria-valuetext')).to.equal('6:51 of 10:00');
+  });
+
+  it('a new duration rewrites the value text; the label and range are written once', async () => {
+    await mk();
+    tr2.duration.setValue(700); await flush();
+    expect(track.getAttribute('aria-valuemax')).to.equal('700');
+    expect(track.getAttribute('aria-valuetext')).to.equal('0:30 of 11:40');
+    expect(muts.filter(m => m === 'aria-label' || m === 'aria-valuemin' || m === 'aria-disabled'), 'unchanged values are not rewritten').to.deep.equal([]);
+  });
+});
+
+describe('player keys are scoped to the player', () => {
+  let player, focused, off;
+  const mkPlayer = async ({scoped = true} = {}) => {
+    const st = {playing: cell(false), position: cell(100), duration: cell(600), rate: cell(1), title: cell('Book')};
+    tr = {...st, play() { st.playing.setValue(true); }, pause() { st.playing.setValue(false); }, seek(v) { st.position.setValue(v); }, setRate(r) { st.rate.setValue(r); }};
+    host = document.createElement('div');
+    host.innerHTML = '<div id="page" style="height:3000px"></div><div id="player"><div id="title" tabindex="0">Title</div><button id="b">b</button></div>';
+    document.body.append(host);
+    player = host.querySelector('#player');
+    off = sp.flags.track(player, 'player');
+    focused = scoped ? sp.flags.cell('player.focused') : undefined;
+    offs = [media.commands(tr, {focused}), off];
+    document.activeElement?.blur();
+    scrollTo(0, 0);
+  };
+  afterEach(() => scrollTo(0, 0));
+  const keydowns = [];
+  const watch = e => keydowns.push({key: e.key, prevented: e.defaultPrevented});
+
+  it('Space scrolls the page when focus is outside the player, and toggles when it is inside', async () => {
+    await mkPlayer();
+    window.addEventListener('keydown', watch);
+    keydowns.length = 0;
+    try {
+      document.body.focus();
+      await sendKeys({press: 'Space'});
+      await sleep(60);
+      expect(tr.playing.getValue(), 'Space outside the player does not start it').to.equal(false);
+      expect(keydowns.at(-1).prevented, 'and the page\'s own scrolling is left alone').to.equal(false);
+      expect(window.scrollY, 'the page scrolled').to.be.above(0);
+      scrollTo(0, 0);
+      host.querySelector('#title').focus();
+      await sendKeys({press: 'Space'});
+      expect(await until(() => tr.playing.getValue())).to.equal(true);
+      expect(keydowns.at(-1).prevented).to.equal(true);
+    } finally { window.removeEventListener('keydown', watch); }
+  });
+
+  it('the arrows seek only from inside the player; Shift takes the big step; K and J and L work from anywhere', async () => {
+    await mkPlayer();
+    const pos = () => tr.position.getValue();
+    document.body.focus();
+    await sendKeys({press: 'ArrowRight'});
+    await sleep(50);
+    expect(pos(), 'an arrow outside leaves the position alone').to.equal(100);
+    host.querySelector('#title').focus();
+    await sendKeys({press: 'ArrowRight'});
+    expect(await until(() => pos() === 110)).to.equal(true);
+    await sendKeys({press: 'ArrowLeft'});
+    expect(await until(() => pos() === 100), 'symmetric: back is the same ten').to.equal(true);
+    await sendKeys({press: 'Shift+ArrowRight'});
+    expect(await until(() => pos() === 130)).to.equal(true);
+    document.activeElement.blur();
+    await sendKeys({press: 'l'});
+    expect(await until(() => pos() === 140), 'L skips from anywhere').to.equal(true);
+    await sendKeys({press: 'j'});
+    expect(await until(() => pos() === 130)).to.equal(true);
+    await sendKeys({press: 'k'});
+    expect(await until(() => tr.playing.getValue()), 'K toggles from anywhere').to.equal(true);
+  });
+
+  it('without a `focused` cell the page keeps Space and the arrows altogether', async () => {
+    await mkPlayer({scoped: false});
+    host.querySelector('#title').focus();
+    await sendKeys({press: 'ArrowRight'});
+    await sendKeys({press: 'Space'});
+    await sleep(60);
+    expect(tr.position.getValue()).to.equal(100);
+    expect(tr.playing.getValue()).to.equal(false);
+  });
+});
+
+describe('media chrome: tooltips, key names, the speed radio group, motion, RTL', () => {
+  it('transport tooltips placed below never cover the scrubber, and media keys read as words', async () => {
+    await setup();
+    host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
+    host.innerHTML = '<x3ui-media-scrubber style="width:400px"></x3ui-media-scrubber><button class="x3-quiet" id="b" data-tip-placement="bottom" data-command="player.toggle"></button><button class="x3-quiet" id="c" data-command="player.forward"></button>';
+    document.body.append(host);
+    sp.commands.bindAll(host);
+    await sleep(60);
+    const scrub = host.querySelector('x3ui-media-scrubber').getBoundingClientRect();
+    const tipEl = () => document.querySelector('x3ui-tooltip');
+    const b = host.querySelector('#b').getBoundingClientRect();
+    await mouse('move', b.left + b.width / 2, b.top + b.height / 2);
+    expect(await until(() => tipEl()?.matches(':popover-open'), 4000)).to.equal(true);
+    const t = tipEl().getBoundingClientRect();
+    expect(t.top, 'below the button').to.be.at.least(b.bottom);
+    expect(t.top >= scrub.bottom || t.bottom <= scrub.top, 'clear of the scrubber').to.equal(true);
+    const label = tipEl().shadowRoot.textContent;
+    expect(label).to.include('Media Play Pause');
+    expect(label).to.not.include('MediaPlayPause');
+    await mouse('move', 5, 5);
+    await until(() => !tipEl().matches(':popover-open'), 2000);
+    // control: with no preference the tooltip opens above, which is where the scrubber is
+    const c = host.querySelector('#c').getBoundingClientRect();
+    await mouse('move', c.left + c.width / 2, c.top + c.height / 2);
+    expect(await until(() => tipEl()?.matches(':popover-open'), 4000)).to.equal(true);
+    expect(tipEl().getBoundingClientRect().bottom, 'the default placement is above the button').to.be.at.most(c.top + 1);
+    await mouse('move', 5, 5);
+  });
+
+  describe('the speed radio group', () => {
+    let group;
+    const radios = () => [...group.querySelectorAll('[role=radio]')];
+    const mountGroup = async (dir = 'ltr') => {
+      await setup();
+      // arrows would seek if the radios did not keep them: bind the arrow keys everywhere, as an app owning the page would
+      offs.push(media.commands(tr, {focused: {onDirty: () => () => {}, getValue: () => true}}));
+      host = document.createElement('div');
+      host.dir = dir;
+      host.innerHTML = '<div id="g"></div>';
+      document.body.append(host);
+      group = host.querySelector('#g');
+      offs.push(media.radios(group));
+      await sleep(40);
+    };
+
+    it('is a radiogroup of radios: named, one checked, roving tab stop', async () => {
+      await mountGroup();
+      expect(group.getAttribute('role')).to.equal('radiogroup');
+      expect(group.getAttribute('aria-label')).to.equal('Speed');
+      expect(radios().map(r => r.textContent)).to.deep.equal(['0.8×', '1×', '1.25×', '1.5×', '2×']);
+      expect(radios().map(r => r.getAttribute('aria-checked'))).to.deep.equal(['false', 'true', 'false', 'false', 'false']);
+      expect(radios().map(r => r.tabIndex)).to.deep.equal([-1, 0, -1, -1, -1]);
+      expect(radios().some(r => r.hasAttribute('aria-pressed'))).to.equal(false);
+    });
+
+    it('arrows move and select, Home and End jump, they wrap, and the player does not seek', async () => {
+      await mountGroup();
+      await mouse('down', 5, 5); await mouse('up', 5, 5);
+      radios()[1].focus();
+      await sendKeys({press: 'ArrowRight'});
+      expect(await until(() => audio.playbackRate === 1.25)).to.equal(true);
+      expect(document.activeElement).to.equal(radios()[2]);
+      expect(radios()[2].getAttribute('aria-checked')).to.equal('true');
+      expect(radios()[2].tabIndex).to.equal(0);
+      await sendKeys({press: 'ArrowDown'});
+      expect(await until(() => audio.playbackRate === 1.5)).to.equal(true);
+      await sendKeys({press: 'End'});
+      expect(await until(() => audio.playbackRate === 2)).to.equal(true);
+      await sendKeys({press: 'ArrowRight'});
+      expect(await until(() => audio.playbackRate === 0.8), 'wraps').to.equal(true);
+      await sendKeys({press: 'ArrowLeft'});
+      expect(await until(() => audio.playbackRate === 2)).to.equal(true);
+      await sendKeys({press: 'Home'});
+      expect(await until(() => audio.playbackRate === 0.8)).to.equal(true);
+      expect(audio.currentTime, 'the arrows never reached the seek keys').to.be.below(0.3);
+    });
+
+    it('a click selects; in a right-to-left row the arrows follow what you see', async () => {
+      await mountGroup('rtl');
+      radios()[3].click();
+      expect(await until(() => audio.playbackRate === 1.5)).to.equal(true);
+      expect(await until(() => radios()[3].getAttribute('aria-checked') === 'true')).to.equal(true);
+      radios()[3].focus();
+      await sendKeys({press: 'ArrowLeft'});
+      expect(await until(() => audio.playbackRate === 2), 'left is visually onward in a right-to-left row').to.equal(true);
+    });
+  });
+
+  describe('motion, colour and halo', () => {
+    const mountScrubber = async () => {
+      await setup();
+      host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
+      host.innerHTML = '<x3ui-media-scrubber style="width:400px"></x3ui-media-scrubber>';
+      document.body.append(host);
+      await sleep(40);
+      const s = host.querySelector('x3ui-media-scrubber');
+      return {s, knob: s.shadowRoot.querySelector('.knob'), rail: s.shadowRoot.querySelector('.rail'), fill: s.shadowRoot.querySelector('.fill')};
+    };
+    afterEach(() => executeServerCommand('media', {reducedMotion: 'no-preference'}));
+
+    it('the knob\'s grow-on-drag animates normally, and not at all under reduced motion', async () => {
+      const {knob, s} = await mountScrubber();
+      const dur = () => getComputedStyle(knob).transitionDuration;
+      expect(dur()).to.equal('0.12s');
+      await executeServerCommand('media', {reducedMotion: 'reduce'});
+      expect(await until(() => dur() === '0s'), 'duration multiplied by --x3-motion-scale').to.equal(true);
+      const r = s.shadowRoot.querySelector('.track').getBoundingClientRect();
+      await mouse('down', r.left + 10, r.top + 20);
+      await mouse('move', r.left + 100, r.top + 20);
+      expect(getComputedStyle(knob).scale, 'grown at once, no in-between frames').to.equal('1.3');
+      await mouse('up', r.left + 100, r.top + 20);
+    });
+
+    it('played and unplayed differ by more than hue: the rail is lighter and thinner than the fill', async () => {
+      const {rail, fill} = await mountScrubber();
+      expect(rail.getBoundingClientRect().height).to.be.below(fill.getBoundingClientRect().height);
+      expect(getComputedStyle(rail).backgroundColor).to.not.equal(getComputedStyle(fill).backgroundColor);
+    });
+
+    it('the knob\'s halo takes the surface it sits on (or --x3-scrubber-halo), not the page background', async () => {
+      const {s, knob} = await mountScrubber();
+      host.style.setProperty('--x3-surface', 'rgb(10, 20, 30)');
+      expect(getComputedStyle(knob).boxShadow).to.include('rgb(10, 20, 30)');
+      s.style.setProperty('--x3-scrubber-halo', 'rgb(1, 2, 3)');
+      expect(getComputedStyle(knob).boxShadow).to.include('rgb(1, 2, 3)');
+    });
+  });
+
+  it('RTL: the demo\'s transport keeps left-to-right order and its icons are not mirrored; the layout around it mirrors', async () => {
+    const panels = [];
+    mediaDemo({property: () => ({subscribe: fn => { fn(false); return {unsubscribe() {}}; }}), panel: (n, f) => panels.push(f)});
+    const ac = new AbortController(), wrap = document.createElement('div');
+    wrap.dir = 'rtl';
+    wrap.style.cssText = 'position:absolute;top:0;left:0;width:420px;background:Canvas;color:CanvasText';
+    document.body.append(wrap);
+    const container = document.createElement('div');
+    wrap.append(container);
+    try {
+      panels[0](container, ac.signal);
+      await sleep(250);
+      const x = n => container.querySelector(`[data-command="player.${n}"]`).getBoundingClientRect().left;
+      expect(x('prev') < x('back') && x('back') < x('toggle') && x('toggle') < x('forward') && x('forward') < x('next'), 'previous ... next, left to right').to.equal(true);
+      for (const n of ['prev', 'back', 'forward', 'next']) {
+        const icon = container.querySelector(`[data-command="player.${n}"] x3ui-icon`);
+        expect(icon, `${n} has an icon`).to.not.equal(null);
+        expect(getComputedStyle(icon).transform, `${n} is not flipped`).to.be.oneOf(['none', 'matrix(1, 0, 0, 1, 0, 0)']);
+      }
+      const scrub = container.querySelector('x3ui-media-scrubber').shadowRoot.querySelector('.track');
+      expect(getComputedStyle(scrub).direction, 'time runs left to right').to.equal('ltr');
+      const speed = container.querySelector('#rates');
+      expect(speed.getBoundingClientRect().right - speed.firstElementChild.getBoundingClientRect().right, 'the speed row beside it does mirror (starts at the right)').to.be.below(4);
+    } finally { ac.abort(); wrap.remove(); }
   });
 });

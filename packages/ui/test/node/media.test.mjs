@@ -53,12 +53,13 @@ function fakeSession() {
 test('mediaCommands: verbs, default keys, labels and state follow the transport', async () => {
   const {ui, bound} = makeUi(), tr = fakeTransport();
   const off = mediaCommands(ui, tr, {commands: ui.commands});
-  assert.deepEqual(bound.get('player.toggle').keys, ['Space', 'K', 'MediaPlayPause']);
-  assert.deepEqual(bound.get('player.back').keys, ['J', 'ArrowLeft']);
-  assert.deepEqual(bound.get('player.forward').keys, ['L', 'ArrowRight']);
+  assert.deepEqual(bound.get('player.toggle').keys, ['K', 'MediaPlayPause'], 'Space is the page\'s scroll key: not bound without `focused`');
+  assert.deepEqual(bound.get('player.back').keys, ['J']);
+  assert.deepEqual(bound.get('player.forward').keys, ['L']);
   assert.equal(ui.commands.get('player.toggle').label, 'Play');
   assert.equal(ui.commands.get('player.back').label, 'Back 10 seconds');
-  assert.equal(ui.commands.get('player.forward').label, 'Forward 30 seconds');
+  assert.equal(ui.commands.get('player.forward').label, 'Forward 10 seconds', 'one step each way');
+  assert.equal(ui.commands.get('player.forwardBig').label, 'Forward 30 seconds');
   assert.equal(ui.commands.get('player.seek').group, 'Now playing');
   await ui.commands.invoke('player.toggle');
   assert.deepEqual(tr.calls, ['play']);
@@ -68,7 +69,14 @@ test('mediaCommands: verbs, default keys, labels and state follow the transport'
   tr.calls.length = 0;
   await ui.commands.invoke('player.forward');
   await ui.commands.invoke('player.back');
-  assert.deepEqual(tr.calls, [['seek', 30], ['seek', 20]]);
+  assert.deepEqual(tr.calls, [['seek', 10], ['seek', 0]], 'forward then back returns to the same point');
+  tr.calls.length = 0;
+  await ui.commands.invoke('player.forwardBig');
+  await ui.commands.invoke('player.backBig');
+  assert.deepEqual(tr.calls, [['seek', 30], ['seek', 0]]);
+  const seek = ui.commands.get('player.seek');
+  assert.deepEqual([seek.step, seek.bigStep], [10, 30], 'the scrubber\'s arrows use the same steps');
+  tr.calls.length = 0;
   assert.equal((await ui.commands.invoke('player.seek', 9999)).value, 600, 'range is clamped to the duration');
   await ui.commands.invoke('player.rate', '1.5');
   assert.equal(tr.st.rate.getValue(), 1.5);
@@ -81,6 +89,19 @@ test('mediaCommands: verbs, default keys, labels and state follow the transport'
   off();
   assert.equal(ui.commands.has('player.toggle'), false, 'dispose unregisters everything');
   assert.equal(bound.size, 0);
+});
+
+test('mediaCommands: Space and the arrows are bound only with a `focused` cell, symmetric, with Shift for the big step', async () => {
+  const {ui, bound} = makeUi(), tr = fakeTransport(), focused = cell(false);
+  mediaCommands(ui, tr, {commands: ui.commands, focused});
+  const rec = name => [...bound.values()].find(b => b.command === name && b.when);
+  assert.deepEqual(bound.get('player.toggle').keys, ['K', 'MediaPlayPause']);
+  assert.deepEqual(rec('player.toggle').keys, ['Space']);
+  assert.equal(rec('player.toggle').when, focused, 'the page-scrolling keys carry the focus cell as their `when`');
+  assert.deepEqual([rec('player.back').keys, rec('player.forward').keys], [['ArrowLeft'], ['ArrowRight']]);
+  assert.deepEqual([rec('player.backBig').keys, rec('player.forwardBig').keys], [['Shift+ArrowLeft'], ['Shift+ArrowRight']]);
+  assert.deepEqual([bound.get('player.back').keys, bound.get('player.forward').keys], [['J'], ['L']], 'J and L work wherever the player is active');
+  assert.deepEqual([bound.get('player.backBig').keys, bound.get('player.forwardBig').keys], [['Shift+J'], ['Shift+L']]);
 });
 
 test('mediaCommands: unavailable until loaded, optional verbs only when supported, keys can be off, quick order', async () => {
@@ -135,11 +156,11 @@ test('mediaSession: seekto, seek offsets, skip policy (default) and chapter poli
   ms.handlers.seekbackward({seekOffset: 5});
   assert.deepEqual(tr.calls.at(-1), ['seek', 37]);
   ms.handlers.seekforward({});
-  assert.deepEqual(tr.calls.at(-1), ['seek', 67], 'default forward is 30');
+  assert.deepEqual(tr.calls.at(-1), ['seek', 47], 'default forward is the same 10 s step');
   ms.handlers.nexttrack();
-  assert.deepEqual(tr.calls.at(-1), ['seek', 97], 'skip policy: next track skips forward');
+  assert.deepEqual(tr.calls.at(-1), ['seek', 57], 'skip policy: next track skips forward');
   ms.handlers.previoustrack();
-  assert.deepEqual(tr.calls.at(-1), ['seek', 87]);
+  assert.deepEqual(tr.calls.at(-1), ['seek', 47]);
   off();
   const ms2 = fakeSession();
   mediaSession(ui, tr, {mediaSession: ms2, policy: 'chapter'});

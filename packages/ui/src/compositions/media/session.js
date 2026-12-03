@@ -11,14 +11,14 @@
 //   policy    'skip' (default) | 'chapter'. What previous/next track do: skip back/forward by the
 //             in-app amounts (Android shows only four actions, and a book is one "track"), or
 //             move between chapters (needs transport.next/prev).
-//   skip      [10, 30]
+//   skip      [10, 10]
 //   metadata  snapshot => MediaMetadataInit  (default: {title}); the snapshot is the transport's cells read now
 //   mediaSession  override navigator.mediaSession (tests, other windows)
 import {loaded, snapshot, FIELDS} from './transport.js';
 
 const owners = new Map(); // MediaSession -> dispose of its current owner
 
-export function mediaSession(ui, tr, {policy = 'skip', skip = [10, 30], metadata = s => ({title: s.title ?? ''}), mediaSession: ms = ui.win.navigator?.mediaSession} = {}) {
+export function mediaSession(ui, tr, {policy = 'skip', skip = [10, 10], metadata = s => ({title: s.title ?? ''}), mediaSession: ms = ui.win.navigator?.mediaSession} = {}) {
   if (!ms) return () => {};
   owners.get(ms)?.();
   const st = () => snapshot(tr);

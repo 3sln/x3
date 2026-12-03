@@ -359,5 +359,36 @@ describe('controls and aria', () => {
     off();
     expect(h.querySelector('#t').hasAttribute('aria-keyshortcuts')).to.equal(false);
   });
+
+  it('a focused scroll container keeps the keys that scroll it, on the axis it scrolls; a body focus does not', async () => {
+    const {k, bind, ran} = make({});
+    const h = mount(`<div id="wide" tabindex="0" style="width:120px;overflow:auto;white-space:nowrap"><div style="width:600px">wide content</div></div>
+      <div id="tall" tabindex="0" style="height:60px;overflow:auto"><div style="height:400px">tall</div></div>
+      <div id="fits" tabindex="0" style="width:120px;overflow:auto">fits</div>`);
+    for (const key of ['ArrowRight', 'ArrowDown', 'End', 'PageDown', 'Space']) bind(key, key);
+    const wide = h.querySelector('#wide'), tall = h.querySelector('#tall'), fits = h.querySelector('#fits');
+    wide.focus();
+    await sendKeys({press: 'ArrowRight'});
+    for (let i = 0; i < 50 && !wide.scrollLeft; i++) await sleep(20);
+    expect(wide.scrollLeft, 'the browser scrolled the code').to.be.above(0);
+    expect(ran, 'ArrowRight did not run the binding').to.deep.equal([]);
+    press({key: 'ArrowDown'}, wide);
+    expect(ran, 'ArrowDown: the block does not scroll vertically, so the binding keeps it').to.deep.equal(['ArrowDown']);
+    ran.length = 0;
+    tall.focus();
+    press({key: ' '}, tall); press({key: 'PageDown'}, tall); press({key: 'ArrowDown'}, tall);
+    expect(ran, 'a vertical scroller keeps Space, Page and the vertical arrows').to.deep.equal([]);
+    press({key: 'ArrowRight'}, tall);
+    expect(ran, 'but not the horizontal arrow it cannot use').to.deep.equal(['ArrowRight']);
+    ran.length = 0;
+    fits.focus();
+    press({key: 'ArrowRight'}, fits);
+    expect(ran, 'nothing to scroll: the binding runs').to.deep.equal(['ArrowRight']);
+    ran.length = 0;
+    document.activeElement?.blur();
+    press({key: 'ArrowRight'}, document.body);
+    expect(ran, 'the page itself is not a container the guard protects').to.deep.equal(['ArrowRight']);
+    k.dispose();
+  });
 });
 

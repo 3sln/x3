@@ -467,3 +467,18 @@ test('Mod+> matches the physical Mod+Shift+Period chord (the browser reports key
     assert.equal(matches('Mod+Shift+.', e, env), false);
   }
 });
+
+test('display: hardware media keys read as words, never as DOM key names; named keys translate', () => {
+  for (const env of [PC, MAC]) {
+    assert.equal(format('MediaPlayPause', env), 'Media Play Pause');
+    assert.equal(format('Shift+MediaTrackNext', env), env.mac ? '⇧Media Track Next' : 'Shift+Media Track Next');
+    assert.equal(format('MediaTrackPrevious', env), 'Media Track Previous');
+  }
+  assert.equal(format('Space', PC), 'Space');
+  assert.equal(format('PageUp', PC), 'Page Up');
+  assert.equal(format('Ctrl+Alt+Shift+P', PC), 'Ctrl+Alt+Shift+P');
+  const t = w => ({'Media Play Pause': 'Reproducir/Pausa'})[w] ?? w;
+  assert.equal(format('MediaPlayPause', PC, {t}), 'Reproducir/Pausa', 'the words go through the catalogue');
+  assert.equal(formatAria('Space MediaPlayPause', PC), 'Space / Media Play Pause');
+  assert.equal(normalize('Comma', PC), ',', 'key aliases still resolve');
+});

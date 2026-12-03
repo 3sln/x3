@@ -114,11 +114,18 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
   }
 
   /* ---- dispatch ---- */
+  // a focused element that scrolls on the key's axis keeps its arrows, Page, Home, End and Space
+  function scrolls(el, k) {
+    if (!el?.clientWidth || el === win.document.body || el === win.document.documentElement) return false;
+    const cs = win.getComputedStyle(el), can = (o, a, c) => /auto|scroll/.test(o) && a > c + 1;
+    const x = can(cs.overflowX, el.scrollWidth, el.clientWidth), y = can(cs.overflowY, el.scrollHeight, el.clientHeight);
+    return /Left|Right/.test(k) ? x : /Up|Down|Page|^ $/.test(k) ? y : /Home|End/.test(k) && (x || y);
+  }
   function eligible(e, origin) {
     const inField = editable(origin), m = eventMods(e);
     const plain = !m.Ctrl && !m.Meta && !m.Alt;
     const activates = plain && origin?.closest?.(ACTIVATES) && (e.key === ' ' || e.key === 'Enter');
-    const arrows = plain && origin?.closest?.(ARROWS) && /^Arrow|^Home$|^End$/.test(e.key);
+    const arrows = plain && ((origin?.closest?.(ARROWS) && /^Arrow|^Home$|^End$/.test(e.key)) || (/^(Arrow|Page|Home|End| )/.test(e.key) && scrolls(origin, e.key)));
     const blocked = blocking();
     return [...binds.values()].filter(b => live(b) && !(inField && !opt(b, 'allowInEditable')) && !(blocked && !inLayer(b))
       && !(e.repeat && !opt(b, 'repeat')) && !((activates || arrows) && !opt(b, 'overrideControls')));
