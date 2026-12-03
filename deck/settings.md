@@ -133,7 +133,7 @@ search.provide(prefs.source({label, order}));   // id 'settings'
 
 Search finds settings by label, group, description and keywords, and shows each with its value (a toggle with its switch). Picking a toggle flips it and leaves the search open; a choice, range, number, text or colour asks for the new value in the same field. A setting that is also a command shows only here, not again under Commands.
 
-Clicking or tapping anywhere on a row operates the setting, on every device and width. A linked setting also gets an "open in settings" icon button after its value; it opens the setting where your app keeps it, and so do Mod+Enter and → at the end of the typed text. Nothing else on the row navigates.
+Clicking or tapping anywhere on a row operates the setting, on every device and width. A linked setting also gets an "open in settings" icon button after its value; it opens the setting where your app keeps it, and so do Mod+Enter and → at the end of the typed text (the field's description names them; the button itself is for pointers). Nothing else on the row navigates. A `#…` link changes the hash of the document the settings live in, so an embedded page stays itself.
 
 ## Commands
 

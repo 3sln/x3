@@ -66,7 +66,7 @@ function build(nook, ui) {
   const pick = picker(ui).create({
     sources: [source], presentation: 'inline', container: $('.pk'),
     label: () => T('Nook'), placeholder: () => T('Find an action'),
-    live: row => { const s = cmds.get(row.id); return s ? commandRow(cmds, s) : {disabled: true, why: ''}; },
+    live: row => { if (pick.step) return null; const s = cmds.get(row.id); return s ? commandRow(cmds, s) : {disabled: true, why: ''}; }, // a step's rows are not commands
     onAccept: async row => {
       const r = await runCommand(ui, cmds, row.id, {source: 'nook', defer: n => { after = n; }});
       if (r === 'close') close();

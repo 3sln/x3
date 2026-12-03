@@ -201,6 +201,7 @@ export const source = {
   pickRecent: pick('Recent'),
   pickOn: pick('On'),
   pickOff: pick('Off'),
+  pickBack: pick('Back from {title}', {title: ''}),
   paletteTitle: palette('Command palette'),
   paletteRun: palette('Run a command…'),
   paletteNone: palette('No commands'),

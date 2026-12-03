@@ -312,3 +312,139 @@ describe('palette: <x3ui-command-palette>', () => {
     p.close();
   });
 });
+
+describe('palette: round-1 trial fixes', () => {
+  const crumb = () => p.pick.input.getRootNode().querySelector('.crumb');
+
+  it('step options (choice and range) are enabled: no aria-disabled, no dimming', async () => {
+    const theme = cell('dark'), vol = cell(40);
+    reg({name: 't.theme', label: 'Theme', kind: 'choice', options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], value: theme, run: v => theme.setValue(v)});
+    reg({name: 't.vol', label: 'Volume', kind: 'range', min: 0, max: 100, step: 5, value: vol, run: v => vol.setValue(v)});
+    await open('theme');
+    await enter();
+    await until(() => titles().includes('Light'));
+    expect(rows().length).to.equal(2);
+    for (const r of rows()) expect(r.hasAttribute('aria-disabled'), r.textContent).to.equal(false);
+    await closed();
+    await open('volume');
+    await enter();
+    await until(() => titles().includes('+5'));
+    await sleep(30);
+    expect(rows().length).to.be.greaterThan(3);
+    for (const r of rows()) expect(r.hasAttribute('aria-disabled'), r.textContent).to.equal(false);
+    expect(getComputedStyle(rows()[0]).opacity).to.equal('1');
+  });
+
+  it('a range step stays open for repeated nudges, repainting the value; Escape steps back', async () => {
+    const vol = cell(40), seen = [];
+    reg({name: 't.vol', label: 'Volume', kind: 'range', min: 0, max: 100, step: 5, value: vol, run: v => { vol.setValue(v); seen.push(v); }});
+    await open('volume');
+    await enter();
+    await until(() => titles().includes('+5'));
+    row('+5').click();
+    expect(await until(() => seen.length === 1)).to.equal(true);
+    expect(await until(() => row('+5')?.textContent.includes('→ 50'))).to.equal(true);
+    expect(p.pick.isOpen).to.equal(true);
+    row('+5').click();
+    expect(await until(() => seen.length === 2)).to.equal(true);
+    expect(seen).to.deep.equal([45, 50]);
+    expect(p.pick.isOpen).to.equal(true);
+    key('Escape');
+    expect(crumb().hidden, 'Escape steps back to the commands').to.equal(true);
+    expect(p.pick.isOpen).to.equal(true);
+  });
+
+  it('Escape and Backspace step back one parameter at a time, with the typed text restored', async () => {
+    const seen = [];
+    reg({name: 't.sleep', label: 'Sleep timer', run: v => seen.push(v), params: [
+      {id: 'then', label: 'Then', type: 'choice', options: [{value: 'stop', label: 'Stop'}, {value: 'pause', label: 'Pause'}], default: 'stop'},
+      {id: 'fade', label: 'Fade out', type: 'toggle', default: true},
+      {id: 'note', label: 'Note', type: 'text'},
+    ]});
+    await open('sleep');
+    await enter();
+    expect(await until(() => titles().includes('Pause'))).to.equal(true);
+    row('Pause').click();
+    expect(await until(() => titles().includes('Off'))).to.equal(true);
+    row('Off').click();
+    expect(await until(() => crumb().textContent.includes('Note'))).to.equal(true);
+    expect(p.pick.input.placeholder).to.contain('Note');
+    key('Escape');
+    expect(crumb().textContent, 'back to Fade out, not the list').to.contain('Fade out');
+    expect(crumb().hidden).to.equal(false);
+    key('Backspace');
+    expect(crumb().textContent, 'back to Then').to.contain('Then');
+    key('Escape');
+    expect(crumb().hidden).to.equal(true);
+    expect(p.pick.input.value, 'the command query is back').to.equal('sleep');
+    expect(await until(() => titles().includes('Sleep timer'))).to.equal(true);
+    expect(seen).to.deep.equal([]);
+  });
+
+  it('groups stay command groups while typing, ranked within and across', async () => {
+    reg({name: 't.g1', label: 'Zoom in', group: 'View', run() {}});
+    reg({name: 't.g2', label: 'Zoom out', group: 'View', run() {}});
+    reg({name: 't.g3', label: 'Zone map', group: 'Map', run() {}});
+    reg({name: 't.g4', label: 'Other thing', group: 'Misc', run() {}});
+    await open('zoom');
+    await until(() => titles().length === 2);
+    expect(heads()).to.deep.equal(['View']);
+    expect(titles()).to.deep.equal(['Zoom in', 'Zoom out']);
+    type('zo');
+    await until(() => titles().length === 3);
+    expect(heads().slice().sort()).to.deep.equal(['Map', 'View']);
+    expect(heads()[0], 'the group with the best hit first').to.equal('View');
+    type('view');
+    await until(() => titles().length >= 2);
+    expect(heads()).to.include('View');
+    expect(heads()).to.not.include('Commands');
+  });
+
+  it('matches abbreviations and one transposition like search does', async () => {
+    reg({name: 't.size', label: 'Text size', group: 'View', run() {}});
+    reg({name: 't.sort', label: 'Sort notes', group: 'View', run() {}});
+    reg({name: 't.prev', label: 'Show previews', group: 'View', run() {}});
+    await open();
+    for (const [text, want] of [['txt sz', 'Text size'], ['prevw', 'Show previews'], ['srot', 'Sort notes'], ['shwo', 'Show previews'], ['size text', 'Text size']]) {
+      type(text);
+      expect(await until(() => titles().includes(want)), `${text} finds ${want}`).to.equal(true);
+    }
+    type('qqqq');
+    expect(await until(() => titles().length === 0)).to.equal(true);
+  });
+
+  it('the opening chord closes the open palette (and restores focus)', async () => {
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    await sendKeys({press: sp.keys.isMac ? 'Meta+k' : 'Control+k'});
+    expect(await until(() => palette.pick.isOpen), 'opens').to.equal(true);
+    p = palette;
+    await sleep(60);
+    await sendKeys({press: sp.keys.isMac ? 'Meta+k' : 'Control+k'});
+    expect(await until(() => !palette.pick.isOpen), 'the same chord closes').to.equal(true);
+    await sleep(50);
+    expect(document.activeElement).to.equal(opener);
+    opener.remove();
+  });
+
+  it('palette rows are not touched by the live refresh outside commands: a recent row of a command keeps its state', async () => {
+    reg({name: 't.rec', label: 'Recent cmd', run() {}});
+    await open('recent cmd');
+    await enter();
+    await until(() => !p.pick.isOpen);
+    await open();
+    expect(row('Recent cmd').hasAttribute('aria-disabled')).to.equal(false);
+  });
+});
+
+describe('palette: the Add shortcut action', () => {
+  it('meets the 24px target minimum', async () => {
+    const km = await import('../../src/compositions/keymap/index.js');
+    reg({name: 't.k1', label: 'Keyed', run() {}});
+    await open('keyed', {keymap: km.install(ui, {commands: sp.commands})});
+    expect(await until(() => p.pick.list.querySelector('.x3pal-add'))).to.equal(true);
+    const r = p.pick.list.querySelector('.x3pal-add').getBoundingClientRect();
+    expect(r.width, 'width').to.be.at.least(24);
+    expect(r.height, 'height').to.be.at.least(24);
+  });
+});

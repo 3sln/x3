@@ -44,7 +44,7 @@ search.provide({id: 'chapters', label: 'Chapters',
 ```
 
 - `provide()` returns a disposer. Providing the same `id` again **stacks**: the newest is used, and disposing it restores the one beneath.
-- [Settings](./?c=%2Fsettings.md) provide a source of their own: `search.provide(prefs.source())`. Its rows change a setting in place; a linked setting has an icon button that opens it in your app's settings.
+- [Settings](./?c=%2Fsettings.md) provide a source of their own: `search.provide(prefs.source())`. Its rows change a setting in place; a linked setting has an icon button for pointers that opens it in your app's settings. The row is the setting; the button is hidden from assistive technology, and keyboard users open the link with Mod+Enter or → at the end of the text (named in the field's description).
 - Pick source options also work: `minQuery` (default 1), `debounce`, `timeout`, `slowAfter`, `limit`.
 - A document source is indexed on its first query, and again after `search.refresh(id)`. If indexing fails, the next query retries it.
 
@@ -62,7 +62,7 @@ A source can handle its rows itself instead of `open`:
 
 ## When a source fails
 
-Sources fail independently, as in [pick](./?c=%2Fpick.md): "Books: unavailable (503)" rather than "No results", "still searching…" after `slowAfter` (1.5 s) and "Books: timed out" after `timeout` (8 s).
+Sources fail independently, as in [pick](./?c=%2Fpick.md): "Books: unavailable (503)" rather than "No results", "still searching…" after `slowAfter` (1.5 s) and "Books: timed out" after `timeout` (8 s). The line stays visible when other sources have rows: a late failure appears below the rows already shown, which do not move.
 
 ## Engines
 
@@ -86,13 +86,15 @@ With `commands` (an attribute, or an option to `search.pick`), the commands driv
 
 - A top hit shows one available command, decided with the first paint so it never appears late.
 - Typing `>` narrows to commands; `>` alone suggests some.
-- A toggle stays open and updates in place, a choice or range asks in the same field, and any other command runs and closes.
+- The lexical engine matches word starts, abbreviations ("cfe" finds Café Society) and one transposition ("tieds" finds Tides).
+- A toggle stays open and updates in place, a choice, a range or a command with parameters asks in the same field (one step per parameter, with Back), and any other command runs and closes.
 
 ## `<x3ui-search>`
 
 By default the element is **inline**: a visible field that shows nothing else until it has focus or text, then shows results beneath it.
 
-- Blur collapses it. Escape clears the text; Escape on an empty field moves focus off it.
+- Blur collapses it, and `aria-expanded` follows. Escape clears the text; Escape on an empty field returns focus to where Mod+K was pressed (else it leaves the field).
+- On a compact touch screen the on-screen keyboard would cover inline results, so touching the field opens the same search as a sheet above the keyboard instead.
 - Attributes: `commands`, `sources="a,b"` (limit to these ids), `presentation` (`inline`, `dialog` or `sheet`), `keys` (default `Mod+K`: focuses the inline field or opens the dialog), `placeholder`, `label`.
 - Picking a source row fires a bubbling `x3ui-pick` event with `{source, doc, row}`, then calls the source's `open(doc, row)` and follows `row.href` if set. A command row runs its command and fires no event.
 - With `dialog` or `sheet`, picks are remembered under "Recent" as `search:<id>` (`search:element` without an id).

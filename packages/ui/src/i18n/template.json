@@ -214,6 +214,7 @@
     "{keys} adds a shortcut to the highlighted command": null
   },
   "x3ui.pick": {
+    "Back from {title}": null,
     "No results": null,
     "No results for “{q}”": null,
     "Off": null,

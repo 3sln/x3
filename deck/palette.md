@@ -39,12 +39,12 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 
 ## What it shows
 
-- Sections are command groups. Within a group: higher `priority` first, then registration order. Groups with a command made available by the current context come first.
+- Sections are command groups, also while typing: the rows that match stay under their group, ranked within it, and groups are ordered by their best match. Within a group: higher `priority` first, then registration order. Groups with a command made available by the current context come first.
 - Each row shows the command's label, `description`, `icon`, and its first shortcut formatted for the platform (`⇧⌘P` on a Mac). The shortcut shown always reflects remaps.
 - A command with a `when` shows the contexts that make it available ("Select next row · Table is focused"). Negated flags are not shown.
 - Unavailable commands are hidden: disabled ones, ones whose `when` does not hold, ones whose cells are still loading or failing, and ones belonging outside the open dialog. Set `show-unavailable` (or `showUnavailable: true`) to list them dimmed with the reason, for a help view. `listed: false` commands never appear.
 - A toggle shows its switch, a choice its current option, a range its formatted value. When state changes (a player's position, say) those cells update in place; rows and the highlight do not move.
-- Filtering matches label, group, description and aliases, ignoring case and accents. Every word must match somewhere; label matches rank first and are highlighted. A leading `>` is ignored, so the same text works in a [search](./?c=%2Fsearch.md) that includes commands.
+- Filtering matches label, group, description and aliases, ignoring case and accents, with the same matcher as [search](./?c=%2Fsearch.md): word starts, abbreviations ("txt sz" finds Text size) and one transposition ("srot" finds Sort notes). Every word must match somewhere; label matches rank first and are highlighted. A leading `>` is ignored, so the same text works in a [search](./?c=%2Fsearch.md) that includes commands.
 
 ## What Enter does
 
@@ -53,10 +53,13 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 | plain (`do`) | The palette closes, **then** the command runs, so focus and context are back where the user was |
 | `toggle` | Flips; the row updates and the palette **stays open**; not added to recents |
 | `choice` | Asks in the same field: filter the options, pick one |
-| `range` | Asks in the same field: `±step`, `±bigStep`, or type a number |
+| `range` | Asks in the same field: `±step` and `±bigStep` keep the palette open so the value can be nudged again; type a number and Enter to set it and close |
+| with `params` | Asks each parameter in turn in the same field, then runs with them all |
 | unavailable (shown dimmed) | Nothing; the palette stays open |
 
 **Add shortcut.** With a `keymap`, the highlighted (or hovered) row shows a keyboard button, and **Alt+Enter** (⌥↩ on Mac) does the same from the field: the palette closes and the [shortcut editor](./?c=%2Fkeymap.md) opens in a dialog at that command, its Add button focused, so Enter and a chord bind it. The field's description tells screen-reader users about Alt+Enter. The button is not shown on touch-only devices.
+
+A step shows a Back button with the command's name, and the field's placeholder names what it asks. Back, Escape and Backspace on an empty field each go back one step (to the previous parameter, then to the command list with the text you had typed), and Escape at the list closes the palette. Options in a step are enabled; only commands that are unavailable are dimmed.
 
 Every run goes through the commands driver's `invoke(name, value, {source: 'palette'})`, like a button or a key. Commands that closed the palette appear first next time, under "Recent" ([pick recents](./?c=%2Fpick.md) stored as `palette`).
 
@@ -65,6 +68,7 @@ The palette freezes the [UI flags](./?c=%2Fui-flags.md) driver of its commands d
 ## Shortcuts
 
 - `palette.open` binds Mod+K at priority -10. A mounted [`<x3ui-search>`](./?c=%2Fsearch.md) (priority 0) takes Mod+K while it is on the page, and the palette keeps Mod+Shift+P. If the search is hidden with CSS, Mod+K opens the palette. The nook's `nook.find` (priority -20) yields to both. The keymap editor shows Mod+K as shared; priority decides which runs.
+- Pressing the opening chord again inside the open palette closes it.
 - Both defaults work inside text fields (`allowInEditable`). If your app uses Mod+K for something else, such as a rich-text link command, pass `keys` or remap. Mod+Shift+P opens a private window in Firefox; remap it if that matters to your users.
 - Registrations stack: when a second palette or element is removed, the earlier `palette.open` and its keys come back.
 

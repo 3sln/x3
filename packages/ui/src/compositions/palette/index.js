@@ -10,11 +10,13 @@ import {DEV} from '#dev';
 import {single, uiOf, driverOf, sheet} from '../../internal/driver.js';
 import {fold, install as picker} from '../pick/index.js';
 import {commandRow, runCommand} from '../pick/commands.js'; // shared with search
+import {prepare, score} from '../search/lexical.js'; // the same matcher search uses: abbreviations, a transposition
+import {matches} from '../../core/keys-identity.js';
 
 export {commandRow, runCommand};
 export const KEYS = ['Mod+K', 'Mod+Shift+P'];
 // the "Add shortcut" row action: a pointer button on the highlighted or hovered row; Alt+Enter from the field
-const ADD_CSS = `.x3pal-add{display:inline-flex;padding:.15rem .3rem;min-block-size:0;border:0;background:none;color:var(--x3-fg-muted)}
+const ADD_CSS = `.x3pal-add{display:inline-flex;align-items:center;justify-content:center;padding:.15rem .3rem;min-block-size:1.5rem;min-inline-size:1.5rem;border:0;background:none;color:var(--x3-fg-muted)}
 .row:not([aria-selected=true],:hover) .x3pal-add{visibility:hidden}
 @media not (any-pointer:fine){.x3pal-add{display:none}}`;
 
@@ -25,22 +27,22 @@ export function commandsSource(ui, commands, {showUnavailable = false, label, or
   const api = {
     id: 'commands', order, label: label ?? (() => P(t => t('Commands'))), list,
     run(text) {
-      const words = fold(text.replace(/^\s*>/, '')).split(/\s+/).filter(Boolean);
-      const rows = [], groups = new Map();
+      const q = text.replace(/^\s*>/, '').trim(), F = {title: 1, keywords: 0.8, subtitle: 0.5, group: 0.5}, groups = new Map();
       for (const s of list()) {
-        const title = fold(s.label), at = words.map(w => title.indexOf(w));
-        if (!words.every((w, i) => at[i] >= 0 || fold([s.group, s.description, ...s.aliases].join(' ')).includes(w))) continue;
-        const row = commandRow(commands, s);
-        if (words.length) rows.push({...row, at: Math.min(...at.map(i => (i < 0 ? 1e3 : i))), p: s.priority, matches: words.map((w, i) => at[i] >= 0 && [at[i], at[i] + w.length]).filter(Boolean)});
-        else {
-          const g = groups.get(s.group) ?? groups.set(s.group, {rows: [], here: false}).get(s.group);
+        const row = commandRow(commands, s, {cmd: true}), g = groups.get(s.group) ?? groups.set(s.group, {rows: [], here: false, best: 0}).get(s.group);
+        if (q) {
+          const r = score(q, prepare({title: s.label, keywords: s.aliases.join(' '), subtitle: s.description, group: s.group}, F), F);
+          if (!r || r.score < 0.2) continue;
+          g.best = Math.max(g.best, r.score);
+          g.rows.push({...row, sc: r.score, p: s.priority, matches: r.matches});
+        } else {
           g.here ||= s.enabled && !!s.when;
           g.rows.push({...row, p: s.priority});
         }
       }
-      if (words.length) return rows.sort((a, b) => a.at - b.at || b.p - a.p);
-      return [...groups].flatMap(([label, g], i) => g.rows.sort((a, b) => b.p - a.p)
-        .map(r => ({...r, section: {id: `g:${label}`, label, order: (g.here ? 2 : 1) - i / 1e3}})));
+      // sections stay the command groups while typing: ranked within a group, and groups by their best hit
+      return [...groups].filter(([, g]) => g.rows.length).flatMap(([label, g], i) => g.rows.sort((a, b) => b.sc - a.sc || b.p - a.p)
+        .map(r => ({...r, section: {id: `g:${label}`, label, order: (q ? g.best : g.here ? 2 : 1) - i / 1e3}})));
     },
   };
   return api;
@@ -66,6 +68,7 @@ export function createPalette(ui, {commands, keymap = null, shortcuts = KEYS, sh
   const addShortcut = name => { pick.close(); setTimeout(() => keymap.edit(name), 0); };
   const decorate = p => {
     const add = P(t => t('Add shortcut'));
+    if (p.step) return;
     for (const el of p.list.querySelectorAll('.row')) {
       const name = el.k?.split('\0').at(-1);
       if (!commands.get(name) || el.querySelector('.x3pal-add')) continue;
@@ -82,7 +85,7 @@ export function createPalette(ui, {commands, keymap = null, shortcuts = KEYS, sh
     pick = picker(ui).create({
       sources: [src], presentation, recents: recents && {key: recents}, flags: commands.flags,
       label: () => P(t => t('Command palette')), placeholder: placeholder ?? (() => P(t => t('Run a command…'))), empty: () => P(t => t('No commands')),
-      live: row => { const s = commands.get(row.id); return s ? commandRow(commands, s) : {disabled: true, why: ''}; },
+      live: row => { if (pick.step) return null; const s = commands.get(row.id); return s ? commandRow(commands, s, {cmd: true}) : row.cmd ? {disabled: true, why: ''} : null; },
       onClose: () => { const name = after; after = null; if (name) setTimeout(() => commands.invoke(name, undefined, {source: 'palette'}), 0); },
       onAccept: row => runCommand(ui, commands, row.id, {defer: name => { after = name; }}),
       onPaint: keymap ? decorate : undefined,
@@ -99,6 +102,13 @@ export function createPalette(ui, {commands, keymap = null, shortcuts = KEYS, sh
         addShortcut(name);
       }, true);
     }
+    // the opening chord, pressed inside the open palette, closes it (the field keeps keys from the app's shortcuts)
+    pick.host.shadowRoot.addEventListener('keydown', e => {
+      const ks = shortcuts === false ? [] : commands.keys?.keysOf?.('palette.open') ?? shortcuts, env = {mac: commands.keys?.isMac};
+      if (e.isComposing || !ks.some(k => { try { return matches(k, e, env); } catch { return false; } })) return;
+      e.preventDefault(); e.stopPropagation();
+      pick.close();
+    }, true);
     // Ticks repaint rows; a registry change re-queries; so does a change in WHICH commands are available.
     offs.push(pick.track(commands), (() => {
       const on = () => { if (pick.isOpen && ids() !== shown) { shown = ids(); pick.requery(); } };

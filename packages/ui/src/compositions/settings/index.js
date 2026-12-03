@@ -28,7 +28,8 @@ export function install(ui, options = {}) {
     let storage = null;
     try { storage = ui.win.localStorage; } catch { /* blocked: values last for the page */ }
     const local = stores.local ?? localStore({storage, events: ui.win, prefix: prefix(app)});
-    const go = l => (typeof l === 'string' ? ui.win.location.assign(l) : commands?.invoke(l.command, l.args, {source: 'settings'}));
+    // a '#…' link stays in the surface's own document (its base may be the embedding page's)
+    const go = l => (typeof l === 'string' ? (l.startsWith('#') ? ui.win.location.hash = l : ui.win.location.assign(l)) : commands?.invoke(l.command, l.args, {source: 'settings'}));
     const prefs = createPrefs({fields, commands, stores: {local, synced: stores.synced}, link, go});
     return Object.assign(prefs, {
       keymap, dodo,

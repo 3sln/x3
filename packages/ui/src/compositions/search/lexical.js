@@ -1,5 +1,5 @@
 // The shipped lexical engine: local, synchronous, diacritic- and case-insensitive, CJK-aware, with
-// word-start prefixes, substrings and a forgiving subsequence ("fz" finds "FuZzy"). DOM-free.
+// word-start prefixes, substrings, a forgiving subsequence ("fz" finds "FuZzy") and one transposition ("srot"). DOM-free.
 //
 // An engine is {id, label?, index(sourceId, docs) -> void | Promise, query(text, {source, signal, limit})}
 // where query returns hits | Promise<hits> | AsyncIterable<hits | {hits, replace?, failed?}> and
@@ -35,7 +35,13 @@ function token(tok, {f, w}) {
     const span = m.at(-1)[0] - st + 1;
     if (!sub || span < sub.span || (span === sub.span && ws > sub.ws)) sub = {span, ws, m};
   }
-  return sub ? {s: Math.min(0.35, 0.12 + (0.15 * tok.length) / sub.span + 0.05 * sub.ws), m: sub.m} : best;
+  if (sub) return {s: Math.min(0.35, 0.12 + (0.15 * tok.length) / sub.span + 0.05 * sub.ws), m: sub.m};
+  // one transposition ("srot" for "sort"): the token with two neighbours swapped, at a word start
+  for (let k = 0; tok.length > 2 && k < tok.length - 1; k++) {
+    const t = tok.slice(0, k) + tok[k + 1] + tok[k] + tok.slice(k + 2);
+    for (let i = f.indexOf(t); i >= 0; i = f.indexOf(t, i + 1)) if (w.has(i)) return {s: 0.3, m: [[i, i + t.length]]};
+  }
+  return best;
 }
 
 /** Prepare a document once: folded fields and their word starts. */

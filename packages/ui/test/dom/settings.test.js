@@ -410,4 +410,32 @@ describe('settings in search', () => {
     expect(prefs.cell('reader.night').getValue()).to.equal(true, 'and did not flip the value');
     expect(p.isOpen).to.equal(false);
   });
+
+  it('the linked row\'s button is not a second control inside the option: hidden from assistive tech, keys named', async () => {
+    define([{id: 'reader.night2', label: 'Night two', group: 'Reading', type: 'toggle', default: false, link: '#night'}]);
+    offs.push(search.provide(prefs.source()));
+    const p = mk();
+    type(p, 'night two');
+    await until(() => rowsOf(p).length === 1);
+    const go = rowsOf(p)[0].querySelector('.x3set-go');
+    expect(go.getAttribute('aria-hidden')).to.equal('true');
+    expect(go.tabIndex).to.equal(-1);
+    expect(p.input.getAttribute('aria-description')).to.contain('opens the highlighted setting');
+  });
+});
+
+describe('settings: round-1 trial fixes', () => {
+  it('a "#…" link-out navigates inside an iframe document instead of loading the embedding page', async () => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    els.push(f);
+    const u = install(f.contentDocument), s = spine(u);
+    s.settings.define([{id: 'x.size', label: 'Size', group: 'G', type: 'text', default: 'a', link: '#settings/size'}]);
+    expect(f.contentWindow.location.href).to.equal('about:blank');
+    expect(s.settings.open('x.size')).to.equal(true);
+    await sleep(50);
+    expect(f.contentWindow.location.hash).to.equal('#settings/size');
+    expect(f.contentWindow.location.href, 'still its own document').to.match(/^about:blank#/);
+    expect(location.hash, 'the parent did not move').to.not.equal('#settings/size');
+  });
+
 });

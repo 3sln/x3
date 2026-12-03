@@ -18,7 +18,7 @@ export default driver => {
       'Change <b>Text size</b>: the page follows at once and the row says “Saving…” until the (pretend) server answers.',
       'Tick <b>Work offline</b> and change it again: the server refuses, the size goes back and the row says why.',
       'Click or tap the words <b>Justify text</b>, here or in the search: anywhere on the row flips it.',
-      'Type <code>font</code> in the search: Enter changes Text size in the field; the arrow icon (or Ctrl+Enter) opens it on the app’s own settings page. Page tint has no link, so no icon.',
+      `Type <code>font</code> in the search: Enter changes Text size in the field; the arrow icon (or ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}+Enter, or → at the end of the text) opens it on the app’s own settings page. Page tint has no link, so no icon.`,
     ), page);
     const say = narrate(), doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
