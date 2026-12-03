@@ -81,10 +81,10 @@ export const POPOVER_CSS = `
 :host(:state(sheet):popover-open)::backdrop{opacity:1}
 @starting-style{:host(:state(sheet):popover-open)::backdrop{opacity:0}}
 .grip{display:none}
-:host(:state(sheet)) .grip{display:block;block-size:1.25rem;margin:-.25rem 0 .25rem;touch-action:none;cursor:grab;}
+:host(:state(sheet)) .grip{display:flow-root;min-block-size:2.75rem;margin:calc(-1 * var(--x3-space-2)) calc(-1 * var(--x3-space-2)) 0;touch-action:none;cursor:grab;}
 :host(:state(sheet)) .grip::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:.5rem auto 0;}
 .head{display:none}
-:host(:state(sheet)) .head:not(:empty){display:block;padding:0 var(--x3-space-3) var(--x3-space-2);
+:host(:state(sheet)) .head:not(:empty){display:block;padding:var(--x3-space-2) var(--x3-space-4);
   font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);}
 @media (forced-colors:active){
   .surface{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}
@@ -97,14 +97,16 @@ export function makePopover(win) {
     static get observedAttributes() { return ['label']; }
     /** Element or `{x, y}` point the popover is placed against. Set by show(anchor) or resolved on open. */
     anchor = null;
-    #int = null; #stop = null; #restore = null; #pres = 'popover'; #unwatch = null; #drag = null; #ready = false;
+    #int = null; #stop = null; #restore = null; #pres = 'popover'; #unwatch = null; #drag = null; #ready = false; #swap = null;
 
     constructor() {
       super();
       try { this.#int = this.attachInternals(); } catch { /* old engine */ }
       const root = this.attachShadow({mode: 'open'});
-      root.innerHTML = '<div class="surface" part="surface"><div class="grip" part="grip" aria-hidden="true"></div><div class="head" part="head"></div><slot></slot></div>';
+      // the grip is the sheet's whole top: edge, handle and title all drag it
+      root.innerHTML = '<div class="surface" part="surface"><div class="grip" part="grip"><div class="head" part="head"></div></div><slot></slot></div>';
       this.addEventListener('beforetoggle', e => this.#before(e));
+      this.addEventListener('keydown', this.#esc);
       this.addEventListener('toggle', e => this.#toggled(e));
     }
 
@@ -112,12 +114,14 @@ export function makePopover(win) {
     get sheetNames() { return ['popover']; }
     /** Re-render locale-dependent chrome text (called on connect and on i18n refresh). */
     refreshText() {
-      const head = this.shadowRoot.querySelector('.head');
-      head.textContent = this.#pres === 'sheet' ? this.getAttribute('label') || '' : '';
+      const label = this.getAttribute('label');
+      this.shadowRoot.querySelector('.head').textContent = this.#pres === 'sheet' ? label || '' : '';
+      if (label) this.setAttribute('aria-label', label);
     }
 
     connectedCallback() {
       if (!this.hasAttribute('popover')) this.setAttribute('popover', 'auto');
+      if (!this.hasAttribute('role')) this.setAttribute('role', 'dialog');
       const ui = uiOf(this);
       if (ui && !this.#ready) {
         this.#ready = true;
@@ -144,11 +148,22 @@ export function makePopover(win) {
     show(anchor) { if (anchor) this.anchor = anchor; if (!this.open) this.showPopover(); }
     hide() { if (this.open) this.hidePopover(); }
     toggle(anchor) { this.open ? this.hide() : this.show(anchor); }
-    /** Called once the popover is open and placed (menus focus here). */
-    opened() {}
+    /** Called once the popover is open and placed (menus focus here). A sheet takes focus. */
+    opened() { if (this.#pres === 'sheet') { this.tabIndex = -1; this.focus({preventScroll: true}); } }
+
+    // Escape that closes this popover is consumed, so app keys under it never see it. Listening here
+    // (bubble) lets content inside handle Escape first; the document capture listener covers focus
+    // left outside the popover (on its trigger).
+    #esc = e => {
+      if (e.key === 'Escape' && !e.defaultPrevented && this.popover === 'auto' && uiOf(this)?.layers.top === this
+        && (e.currentTarget === this) === e.composedPath().includes(this)) {
+        e.preventDefault(); e.stopPropagation(); this.hide();
+      }
+    };
 
     #before(e) {
-      if (e.newState !== 'open') return;
+      // a popovertarget press from another invoker closes it: reopen at that invoker (one press switches)
+      if (e.newState !== 'open') { this.#swap = e.source !== this.anchor && e.source?.isConnected ? e.source : null; return; }
       if (!this.anchor) {
         const root = this.getRootNode(), id = this.getAttribute('anchor');
         // popovertarget IDREFs are tree-scoped: look in this element's own tree (shadow roots too)
@@ -165,6 +180,7 @@ export function makePopover(win) {
       const ui = uiOf(this), win = this.ownerDocument.defaultView;
       if (e.newState === 'open') {
         ui?.layers.push(this, {passive: this.getAttribute('popover') === 'manual', surface: this.hasAttribute('surface')});
+        this.ownerDocument.addEventListener('keydown', this.#esc, true);
         if (this.#pres !== 'sheet' && this.anchor) {
           this.#stop = place.track(this, this.anchor, {
             placement: this.placement,
@@ -179,12 +195,14 @@ export function makePopover(win) {
         const keep = this.#restore; this.#restore = null;
         restoreFocus(this.ownerDocument, keep, n => this.contains(n) || this.shadowRoot.contains(n));
         this.dispatchEvent(new win.CustomEvent('x3ui-close', {bubbles: true, composed: true}));
+        if (this.#swap) { this.show(this.#swap); this.#swap = null; }
       }
     }
 
     #close() {
       this.#stop?.(); this.#stop = null;
       uiOf(this)?.layers.remove(this);
+      this.ownerDocument.removeEventListener('keydown', this.#esc, true);
       for (const p of ['left', 'top', 'inset', 'position', 'margin', '--x3-place-max-inline', '--x3-place-max-block']) this.style.removeProperty(p);
       const id = this.getAttribute('anchor');
       this.anchor = id ? this.getRootNode().getElementById?.(id) ?? null : null;

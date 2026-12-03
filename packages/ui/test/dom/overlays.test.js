@@ -49,7 +49,7 @@ afterEach(async () => {
 
 describe('install wiring', () => {
   it('registers the sheets, the elements and the services', () => {
-    for (const n of ['popover', 'menu', 'tooltip']) expect(ui.css[n], n).to.be.instanceOf(CSSStyleSheet);
+    for (const n of ['popover', 'tooltip']) expect(ui.css[n], n).to.be.instanceOf(CSSStyleSheet);
     for (const n of ['x3ui-popover', 'x3ui-menu', 'x3ui-dialog', 'x3ui-tooltip']) expect(customElements.get(n), n).to.be.a('function');
     expect(ui.dialog).to.be.a('function');
     expect(ui.confirm).to.be.a('function');
@@ -72,7 +72,7 @@ describe('install wiring', () => {
     install(f2.contentDocument);
     expect(f2.contentWindow.customElements.get('x3ui-menu')).to.be.a('function');
     expect(() => copy.install(f2.contentDocument)).to.not.throw();
-    expect(u2.css.menu).to.be.instanceOf(f2.contentWindow.CSSStyleSheet);
+    expect(u2.css.popover).to.be.instanceOf(f2.contentWindow.CSSStyleSheet);
     f.remove(); f2.remove();
   });
 

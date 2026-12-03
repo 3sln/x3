@@ -2,7 +2,7 @@
 // services. Core modules register at load, before any install(); install() applies them all.
 // Compositions do not use this: each has its own `install(ui)` returning a driver.
 //
-//   registerSheet('menu', css)              -> ui.css.menu (unlayered, opens with the layer order)
+//   registerSheet('popover', css)           -> ui.css.popover (unlayered, opens with the layer order)
 //   registerElements((ui, win) => {...})    -> run per install, with the window's own HTMLElement
 //   registerService('icons', (ui, opts) => api) -> ui.icons = api (may return {dispose})
 import {componentCss} from './sheets.js';

@@ -4,12 +4,11 @@
 // side effect; the package marks this file as the only one with side effects.
 import {registerSheet, registerElements, registerService} from './registry.js';
 import {POPOVER_CSS, makePopover} from './popover.js';
-import {MENU_CSS, makeMenu, contextMenu} from './menu.js';
+import {makeMenu, contextMenu} from './menu.js';
 import {createDialogs, makeDialog} from './dialog.js';
 import {TOOLTIP_CSS, makeTooltip, startTooltips} from './tooltip.js';
 
 registerSheet('popover', POPOVER_CSS);
-registerSheet('menu', MENU_CSS);
 registerSheet('tooltip', TOOLTIP_CSS);
 
 registerElements((ui, win) => {

@@ -155,7 +155,7 @@ for (const mode of MODES) {
       expect(sr.bottom, 'docked to the bottom').to.be.closeTo(innerHeight, 2);
       expect(sr.width).to.be.closeTo(innerWidth, 2);
       const grip = p.shadowRoot.querySelector('.grip');
-      expect(getComputedStyle(grip).display).to.equal('block');
+      expect(getComputedStyle(grip).display).to.not.equal('none');
       expect(errors).to.deep.equal([]);
     });
 

@@ -18,11 +18,13 @@ slug: menu
   <button aria-haspopup="menu" value="move">Move to</button>
   <x3ui-menu><button value="inbox">Inbox</button></x3ui-menu>   <!-- the submenu: right after its trigger -->
   <hr>
-  <button value="delete" class="x3-tone-danger">Delete</button>
+  <button value="delete">Delete</button>
 </x3ui-menu>
 ```
 
-Buttons become `role="menuitem"`, `<hr>` is a separator and a `role="presentation"` element is a group label. Choosing an item fires `x3ui-select` (bubbling, composed) with `detail: {value, item}` and closes the menu and its parents; a `role="menuitemcheckbox"` item toggles `aria-checked` first. Name the menu with `aria-label` (default: the translated "Menu").
+Buttons become `role="menuitem"`, `<hr>` is a separator and a `role="presentation"` element is a group label. Choosing an item fires `x3ui-select` (bubbling, composed) with `detail: {value, item}` and closes the menu and its parents; a `role="menuitemcheckbox"` item toggles `aria-checked` first. Name the menu with `label` (also the title of its phone sheet) or `aria-label` (default: the translated "Menu").
+
+Item styles come from the base sheet, so a menu inside a shadow root needs `ui.css.base` adopted there. Items line up in one text column: when any item has an icon, items without one keep the icon space, and a checkbox item shows its check there. A submenu trigger ends in a chevron that points the way the submenu opens (mirrored in RTL). Delete and other destructive items look like any other item; save red for the confirmation step (see [Dialog](./?c=%2Fdialog.md)).
 
 ## Keyboard and pointer
 
@@ -32,10 +34,12 @@ Buttons become `role="menuitem"`, `<hr>` is a separator and a `role="presentatio
 | A letter | Jump to the next item starting with it |
 | Forward arrow (Right in LTR, Left in RTL), Enter, Space | On a submenu trigger: open it and focus its first item |
 | Back arrow | Close the submenu and return to its trigger |
-| Escape | Close the top menu and return focus |
+| Escape | Close the top menu only (a submenu before its parent) and return focus. The key stops there: app shortcuts under the menu never see it |
 | Tab | Close the menu |
 
-Hovering a submenu trigger with a mouse or pen opens it after a short delay.
+With a mouse or pen, the hovered item is the active item, so arrow keys and Enter continue from it. Hovering a submenu trigger opens it after a short delay. Moving towards an open submenu, even across other items, keeps it open; it switches once the pointer rests on another item.
+
+Several buttons can open one shared menu with `popovertarget`. While it is open, pressing another of them moves it there in one press.
 
 ## Building items from data
 
@@ -47,24 +51,30 @@ fillMenu(menuEl, [
   {label: 'Pin', checked: false},
   {label: 'Share', items: [{label: 'Copy link'}]},   // submenu
   '-',                                               // separator
-  {label: 'Delete', danger: true, keys: 'Mod+Backspace'},
+  {label: 'Delete', keys: 'Mod+Backspace'},
 ]);
 ```
 
-Items take `label, value, icon, keys, checked, disabled, danger, run, items`. `label` is a string or `tr => tr('Open')`. `checked` makes a checkbox item and `items` a submenu. `keys` sets `aria-keyshortcuts` and shows a platform-formatted `<kbd>`, hidden unless a mouse or trackpad is present.
+Items take `label, value, icon, keys, checked, disabled, run, items`. `label` is a string or `tr => tr('Open')`. `checked` makes a checkbox item and `items` a submenu. `keys` sets `aria-keyshortcuts` and shows a platform-formatted `<kbd>`, hidden unless a mouse or trackpad is present. Screen readers hear the label only; the shortcut is announced from `aria-keyshortcuts`. Make the shortcut work where the item is offered (for example on the focused row).
 
 ## ui.contextMenu
 
 ```js
-const off = ui.contextMenu(target, menu, {for: 'li', onOpen, placement});
+const off = ui.contextMenu(target, menu, {for: 'li', label: ({item}) => item.dataset.name, onOpen, placement});
 off();   // remove the listeners
 ```
 
 `menu` is an `<x3ui-menu>`, an item list, or a function `({item, x, y, source}) => items | element | null` called at open time. It opens on right-click, on long-press (touch and pen, 480 ms, cancelled by moving 8 px) and on Shift+F10 or the context-menu key, anchored to the pointer or the focused element.
 
 - `{for: selector}` opens for matching descendants of `target`, so a long list needs one set of listeners.
+- `label` (a string or `({item, x, y, source}) => string`) names the menu and titles its phone sheet, so the user sees which object the actions are for. It defaults to the item's `aria-label`, else its first line of text.
+- The item gets the `x3-pressing` class (a pressed tint) while a long-press is held and while its menu is open.
 - A generated menu is removed when it closes. It opens inside the topmost open modal, so it works from within dialogs.
 - The click from lifting a long-press is ignored. The target gets the `x3-context` class so iOS does not show its own callout.
+
+## On phones
+
+Below 40rem a menu is a bottom sheet with 48px rows, titled by its `label`. A submenu opens as a second sheet titled with its trigger's label. A tap on the dimmed parent sheet, or dragging the submenu sheet down, goes back to the parent without choosing anything.
 
 ## Layers and forced colours
 

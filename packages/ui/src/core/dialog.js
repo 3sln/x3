@@ -71,10 +71,14 @@ export function createDialogs(ui) {
         disposers.delete(h.dispose);
       },
     };
-    // `[data-close]` buttons close the dialog even outside a method=dialog form
+    // `[data-close]` buttons close the dialog unless they submit a method=dialog form (which closes it anyway)
     dlg.addEventListener('click', e => {
       const b = e.target.closest?.('button[data-close]');
-      if (b && !/dialog/i.test(b.form?.method ?? '')) dlg.close(b.value || b.dataset.close || '');
+      if (b && !(b.type === 'submit' && /dialog/i.test(b.form?.method ?? ''))) dlg.close(b.value || b.dataset.close || '');
+    });
+    // Escape closes it and is consumed, so app keys under the dialog never see it (content may take it first)
+    dlg.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !e.defaultPrevented && dlg.open) { e.preventDefault(); e.stopPropagation(); dlg.close(''); }
     });
     handles.set(dlg, h);
     disposers.add(h.dispose);

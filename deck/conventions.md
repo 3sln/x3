@@ -41,7 +41,7 @@ Style with one role class on the native element:
 | `.x3-primary`, `.x3-secondary`, `.x3-quiet`, `.x3-danger` | Button roles on `<button>` or `<a>` |
 | `.x3-round` | Round shape (transport buttons) |
 | `.x3-link` | A standalone text link. Links are styled only with this class or inside `.x3-prose` |
-| `.x3-tone-danger` | Danger text in menus and rows |
+| `.x3-tone-danger` | Danger text, inside a destructive action's own confirmation step |
 | `.x3-prose` | Styled long-form text |
 | `.x3-anchored` | A native popover anchored to its invoker |
 | `.x3-sr-only` | Visually hidden, still read by screen readers |

@@ -32,7 +32,7 @@ describe('composition drivers', () => {
     const ui = install(document);
     for (const t of [...TAGS, 'x3ui-command']) expect(customElements.get(t), t).to.equal(undefined);
     const keys = Object.keys(ui.css).sort();
-    expect(keys).to.deep.equal(['anim', 'base', 'icon', 'menu', 'norm', 'popover', 'tooltip']);
+    expect(keys).to.deep.equal(['anim', 'base', 'icon', 'norm', 'popover', 'tooltip']);
   });
 
   it('install(ui) returns one driver per package with css and dispose; ui gains nothing', () => {

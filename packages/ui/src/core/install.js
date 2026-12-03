@@ -80,6 +80,9 @@ function build(doc, options) {
     },
   };
   disposers.push(trackViewport(doc), () => ui.layers.dispose());
+  // While a modal or a sheet is open the page behind it does not scroll (a swipe on the scrim moves nothing).
+  ui.layers.addEventListener('change', () => doc.documentElement.classList.toggle('x3-lock', ui.layers.all.some(e => e.modal || e.el.presentation === 'sheet')));
+  disposers.push(() => doc.documentElement.classList.remove('x3-lock'));
   for (const [name, text] of registered.sheets) applySheet(ui, name, text);
 
   // x3 sheets first: layered app CSS then ranks above them, and unlayered app CSS always wins.
