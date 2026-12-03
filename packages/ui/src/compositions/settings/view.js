@@ -28,7 +28,6 @@ h2:focus{outline:none}
 .row select,.row .go,.row .reset{cursor:pointer}
 .row input:not([type=range],[type=color]){cursor:text}
 .row udom-special{display:grid!important;justify-items:end;grid-column:2} /* dodo writes an inline display:contents */
-.row :is(input,select,[role=switch]){scroll-margin-block-end:calc(var(--x3-keyboard-inset,0px) + 4rem)}
 .go{grid-column:3}
 .empty{grid-column:1/-1}
 .txt{min-inline-size:0;display:grid;gap:2px;justify-items:start;overflow-wrap:break-word}
@@ -38,7 +37,9 @@ h2:focus{outline:none}
 .hint:empty,.err:empty{margin:0}
 .val{font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
 .meta .chg::before{content:"";display:inline-block;inline-size:.45rem;block-size:.45rem;margin-inline-end:.35rem;border-radius:50%;background:currentColor}
-.reset{min-block-size:max(1.75rem,var(--x3-hit,0px));padding-inline:var(--x3-space-2)}
+.meta{min-block-size:1.75rem} /* held for Changed and Reset, so saving never moves the rows below */
+.reset{position:relative;block-size:1.75rem;min-block-size:0;padding-inline:var(--x3-space-2)}
+.reset::after{content:"";position:absolute;inset:min(0px,calc((1.75rem - var(--x3-hit,0px))/2)) 0}
 .foot{display:flex;flex-wrap:wrap;gap:var(--x3-space-2);align-items:center;justify-content:flex-end;margin-block-start:var(--x3-space-3)}
 .foot:empty{display:none}
 .undo{margin:0;display:flex;gap:var(--x3-space-2);align-items:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
@@ -55,9 +56,11 @@ h2:focus{outline:none}
 .cols[data-view=list] .pane,.cols[data-view=group] nav{display:none}
 @container x3settings (max-width:30rem){
   .rows{grid-template-columns:minmax(0,1fr) auto}
-  .txt{grid-column:1/-1}
-  .row udom-special{grid-column:1;grid-row:2;justify-items:start}
-  .go{grid-column:2;grid-row:2}
+  .txt{grid-column:1}
+  .go{grid-column:2;grid-row:1;align-self:start}
+  .row udom-special{grid-column:1/-1;grid-row:2;justify-items:start;min-inline-size:0}
+  .row udom-special>:not([role=switch],[type=color]){inline-size:100%;box-sizing:border-box}
+  .x3f-range input{flex:1;min-inline-size:0}
 }
 @container x3settings (min-width:40rem){
   .cols{grid-template-columns:minmax(11rem,15rem) 1fr}
@@ -81,6 +84,7 @@ const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !=
 export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   const offs = [], win = ui.win;
   let group = null, view = 'list', q = '', gen = 0, narrow = false, undo = null, countT = 0;
+  const ac = new win.AbortController();
   const last = new Map(), saved = new Set(), savedIds = new Set(), nums = new Map();
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
   root.adoptedStyleSheets = [ui.css.norm, ui.css.base, p.fields.css.fields, sheet(ui, VIEW_CSS)];
@@ -107,8 +111,9 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   const open = g => { group = g; view = 'group'; render(); };
   const on = (type, fn) => { p.addEventListener(type, fn); offs.push(() => p.removeEventListener(type, fn)); };
   on('registry', () => render());
+  const snap = () => JSON.stringify(p.list().map(d => p.cell(d.id).getValue()));
   on('change', () => { // values, save states and `when` (batched per microtask); the next edit ends an inline Undo
-    if (undo && JSON.stringify(undo.ids.map(id => p.cell(id).getValue())) !== undo.snap) undo = null;
+    if (undo?.snap && snap() !== undo.snap) undo = null;
     render();
   });
   offs.push(ui.i18n.watch(el, () => { gen++; render(); }));
@@ -120,15 +125,10 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     ro.observe(el);
     offs.push(() => { ro.disconnect(); win.cancelAnimationFrame(raf); });
   }
-  // an edited field stays above the on-screen keyboard (--x3-keyboard-inset is the control's scroll margin)
-  const reveal = () => { const a = root.activeElement; if (a?.matches?.('input,select,[role=switch]')) a.scrollIntoView({block: 'nearest', inline: 'nearest'}); };
-  root.addEventListener('focusin', reveal);
-  const vvs = [win.visualViewport];
-  try { if (win.top !== win) vvs.push(win.top.visualViewport); } catch { /* cross-origin parent */ }
-  for (const v of vvs) if (v) { v.addEventListener('resize', reveal); offs.push(() => v.removeEventListener('resize', reveal)); }
-  offs.push(() => { clearTimeout(countT); saved.forEach(clearTimeout); });
+  offs.push(() => { clearTimeout(countT); saved.forEach(clearTimeout); ac.abort(); });
   narrow = isNarrow();
   if (el.hasAttribute('group')) open(el.getAttribute('group')); else render();
+  p.fields.reveal($('.filter'), ac.signal);
   return {
     get group() { return group; },
     open,
@@ -185,7 +185,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
         ).classes('pane').attrs({'aria-labelledby': 'x3set-h'}),
       ).classes('cols').data({view: q ? 'group' : view}),
       h('div',
-        undo ? h('p', T(t => t('All settings reset')), btn('x3-quiet', 'undo', T(t => t('Undo reset')), restore)).classes('undo').key('undo') : null,
+        undo ? h('p', undo.msg, undo.run ? btn('x3-quiet', 'undo', T(t => t('Undo reset')), restore) : null).classes('undo').key('undo') : null,
         changed.length ? btn('x3-quiet', 'all', T(t => t('Reset all')), resetAll).key('all') : null).classes('foot'),
       h('p').classes('x3-sr-only', 'live').attrs({role: 'status'}),
     ]);
@@ -212,28 +212,36 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     [...root.querySelectorAll('.grp')].find(b => b.dataset.g === was)?.focus();
   }
 
-  /** Reset all: ask first (naming how many), then offer Undo (a toast when the app has one, else inline until the next edit). */
+  /**
+   * Reset all: ask first (naming how many); the cells show their defaults at once, focus goes to Undo (a toast when the
+   * app has one, else an inline line until the next edit) without waiting for the stores, and the outcome is said
+   * once every write has settled: what did not reset stays marked Changed, and only what did reset can be undone.
+   */
   async function resetAll() {
     const ids = p.list().filter(d => p.changed(d.id)).map(d => d.id), n = ids.length;
     const old = ids.map(id => [id, p.cell(id).getValue()]);
     const ok = await ui.confirm({title: T(t => t('Reset all settings?')), body: T(t => t('Settings you changed: {n}. Every one goes back to its default.', {n})), confirm: T(t => t('Reset all')), danger: true});
     if (!ok || !el.isConnected) return $('[data-f=all]')?.focus();
-    await Promise.all(ids.map(id => p.set(id, undefined)));
-    say(T(t => t('All settings reset')));
-    const undoIt = () => Promise.all(old.map(([id, v]) => p.set(id, v))).then(() => say(T(t => t('Settings restored'))));
-    if (p.toast) {
-      p.toast.show(T(t => t('All settings reset')), {undo: undoIt});
-      render();
-      return (firstTarget() ?? $('.grp'))?.focus();
-    }
-    undo = {ids, undo: undoIt, snap: JSON.stringify(ids.map(id => p.cell(id).getValue()))};
+    const writes = Promise.all(ids.map(id => p.set(id, undefined)));
+    const back = list => Promise.all(old.filter(([id]) => list.includes(id)).map(([id, v]) => p.set(id, v))).then(() => say(T(t => t('Settings restored'))));
+    const u = undo = p.toast ? null : {msg: T(t => t('Saving…')), run: () => back(ids)};
     render();
-    $('[data-f=undo]')?.focus();
+    (p.toast ? firstTarget() ?? $('.grp') : $('[data-f=undo]'))?.focus();
+    const res = await writes, bad = ids.filter((_, i) => !res[i].ok);
+    if (!el.isConnected) return;
+    const msg = bad.length ? T(t => t('Settings not reset: {n} ({reason})', {n: bad.length, reason: p.status(bad[0]).getValue().reason})) : T(t => t('All settings reset'));
+    say(msg);
+    if (p.toast && !bad.length) return p.toast.show(msg, {undo: () => back(ids)});
+    if (!p.toast && undo !== u) return;
+    const good = ids.filter(id => !bad.includes(id)), lost = root.activeElement?.dataset.f === 'undo';
+    undo = {msg, run: good.length ? () => back(good) : null, snap: snap()};
+    render();
+    if (lost && !good.length) (targetOf(bad[0]) ?? $('.grp'))?.focus();
   }
   function restore() {
     const u = undo;
     undo = null;
-    u.undo();
+    u.run();
     render();
     (firstTarget() ?? $('.grp'))?.focus();
   }
@@ -261,8 +269,8 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
         p.stores.synced ? h('span', T(t => t(d.persist === 'synced' ? 'All your devices' : 'This device'))).classes('where').attrs({id: id('w')}) : null,
         mark('hint', st.state === 'pending' ? 'pending' : 'ready', hint).attrs({id: id('s'), role: 'status'}),
         h('span', st.state === 'error' ? icon('error') : null, err ? h('span', err) : null).classes('err').data({state: err ? 'error' : 'ready'}).attrs({id: id('e'), role: 'alert'}),
-        p.changed(d.id) ? h('span', h('span', T(t => t('Changed'))).classes('chg'),
-          btn('reset x3-quiet', null, T(t => t('Reset')), reset, {'aria-label': T(t => t('Reset {label}', {label: name}))})).classes('meta') : null,
+        h('span', p.changed(d.id) ? [h('span', T(t => t('Changed'))).classes('chg'),
+          btn('reset x3-quiet', null, T(t => t('Reset')), reset, {'aria-label': T(t => t('Reset {label}', {label: name}))})] : null).classes('meta'),
       ).classes('txt'),
       control(d, gen),
       go,

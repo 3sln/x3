@@ -3339,6 +3339,42 @@ core patches.
     every new test failed except the `aria-valuetext` assertion (it already held; the same test's colour assertions failed).
   - Harness (Chromium): 390x844 and 320x640 touch, 1280x800: link stays `about:blank#settings/size` and the demo survives; rows align;
     Reset restores and focuses the switch; Back 48 px in the theme font; Fields labels one line at 320; 844x390 sheet close clean.
+- [x] **P5.34 Settings + fields trial — round 2 fixes.** Quorum round 2 (`.claude/coord/trials/settings/round-2/synthesis.md`, build
+  10a0e76): every Direction and single-vote item except the slider's value text (below). Commit: see branch.
+  - **Link/overlap (320):** narrow rows put the link icon at the top end of the row and the control full width beneath (`.go` row 1,
+    control `1/-1` row 2, `min-inline-size:0`); reproduced first (icon x182-230 over the input x24-230).
+  - **Reasons:** `fl.invalid(el, reason, at?)` (new) marks any control, custom ones too; the demo's duration type uses it with `fl.reason`.
+    Built-in reasons name the range ("Enter a number from 1 to 9") and text length. The demo's `parse` returns NaN for non-times so
+    `validate()` supplies the reason.
+  - **Keyboard:** `fl.reveal(el, signal)` (new; `control()` calls it for every element control, the settings filter too) scrolls the
+    focused control above `--x3-keyboard-inset` on focus and on visual-viewport resize. It sets the scroll margin inline, so no sheet
+    is needed; the view's own reveal and its CSS rule are gone. Fields demo at 390x844 with a 300 px keyboard: all three inputs visible.
+  - **Reset all:** the cells reset at once and focus goes straight to Undo (first control with a toast), never the filter; the outcome
+    is announced after the writes settle. A refusing store: "Settings not reset: n (reason)" in the foot and live region, Changed marks
+    stay, Undo restores only what did reset, none when all failed (focus then goes to the failed control). The inline Undo ends on any
+    next edit (snapshot of every listed setting, taken after settle). New string `Settings not reset: {n} ({reason})` (es added).
+  - **Rows:** the Changed/Reset line is always reserved (28 px, Reset hit area 44 px through `::after`), so saving shifts nothing
+    (was 46 px).
+  - **Demos:** settings demo's sample page repaints on every cell; it answers its link (opens the group, scrolls and flashes the row);
+    a frame-sized sheet (Reset all confirm, search) fills the visual viewport on any touch screen (was only short ones; the confirm's
+    buttons were at y 846-894 on 844); Work offline is 24 px in a 44 px label. Fields demo: table in its own scroller with whole words,
+    cells read `panel ← strip` when a fallback applies (legend under it), `fl.resolve` also swaps the panel choice for buttons so the
+    toggle is visible. fields.md explains the fallback and documents `invalid`/`reveal`; settings.md's Search no longer repeats itself.
+  - **Not fixed: slider value text (D4).** `aria-valuetext` is already on the `<input type=range>` and matches `format()`. Chromium's
+    AX tree (CDP `Accessibility.getFullAXTree`; Playwright 1.64 has no `page.accessibility`, `ariaSnapshot` shows no value text) reports
+    `valuetext` as the numeric value for a native range and `""` for a `role=slider` div with `aria-valuetext`, so no markup changes
+    it; verified on bare pages. **Upstream (Chromium/CDP):** the tree never exposes `aria-valuetext`; platform APIs can't be checked here.
+  - **Decision (D227):**  raise fields 4.7 -> 5 KB (4.97 measured) and settings view 4.95 -> 5.15 KB (5.10 measured). **Why:**
+    `invalid`, `reveal` and range-naming reasons in fields (+0.3); the reserved line, 44 px hit area, new layout and truthful Reset all in
+    the view, net of the reveal that moved out. **Alternatives:** keep the reveal in the view and duplicate it in fields (more bytes);
+    drop the failure report (a Direction-level a11y major).
+  - Tests (Chromium + Firefox): settings.test.js "trial round 2 (P5.34)" blocks (320 overlap and hit-test, no row shift, Reset all focus,
+    refusal report, all-refused, keyboard reveal, `invalid`, demo live sample, link flash, offline target, custom reason, resolver
+    buttons, table); node: reason texts. With the sources reverted 17 tests failed in both engines (all new ones except the
+    already-true `aria-valuetext` pin). Not testable in the runner: the touch-only frame fill (harness only).
+  - Harness (Chromium): 320x640 and 390x844 touch, 1280x800: no icon/control overlap, tap at the input's end focuses it, Reset all
+    focus undo from 50 ms, Undo gone after the next edit, offline reset message with Changed kept, confirm buttons inside the viewport
+    with the frame scrolled low, table words whole, link-out flashes Theme.
 
 - [x] **P5.33 Keymap trial — round 3 fixes.** Quorum round 3 (`.claude/coord/trials/keymap/round-3/synthesis.md`, build
   213ca68): every Fix item. Commit: see branch.
@@ -4562,6 +4598,11 @@ page flow; accent overuse broke "one accent per screen".
 ### D226 — P5.32: raise `nook: touch` 6 -> 6.8 KB and `nook: tap presentations` 2.6 -> 3 KB
 **Decision**: raise `nook: touch` 6 -> 6.8 KB (6.63 measured) and `nook: tap presentations` 2.6 -> 3 KB (2.88).
 (Recorded in the P5.32 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D227 — P5.34: raise fields 4.7 -> 5 KB (4.97 measured) and settings view 4.95 -> 5.15 KB (5.10 …
+**Decision**: raise fields 4.7 -> 5 KB (4.97 measured) and settings view 4.95 -> 5.15 KB (5.10 measured). **Why:** `invalid`, `reveal` and range-naming reasons in fields (+0.3); the reserved line, 44 px hit area, new layout and truthful Reset all in the view, net of the reveal that moved out. **Alternatives:** keep the reveal in the view and duplicate it in fields (more bytes); drop the failure report (a Direction-level a11y major).
+(Recorded in the P5.34 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---

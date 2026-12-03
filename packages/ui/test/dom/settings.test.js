@@ -548,7 +548,9 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     expect(v.row('p.size').querySelector('.chg'), 'only the changed row').to.equal(null);
     const reset = v.row('p.dense').querySelector('.reset');
     expect(reset.getAttribute('aria-label')).to.equal('Reset Compact');
-    expect(reset.getBoundingClientRect().height).to.be.at.least(43.9);
+    const rb = reset.getBoundingClientRect(), cx = rb.left + rb.width / 2; // 28px to see, 44px to hit
+    expect(v.el.shadowRoot.elementFromPoint(cx, rb.top - 7), 'the touch target extends above').to.equal(reset);
+    expect(v.el.shadowRoot.elementFromPoint(cx, rb.bottom + 7), 'and below').to.equal(reset);
     reset.focus();
     reset.click();
     await until(() => prefs.cell('p.dense').getValue() === false);
@@ -632,7 +634,8 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     const lab = n.row('g.a').querySelector('.lab').getBoundingClientRect(), sel = n.row('g.a').querySelector('select').getBoundingClientRect();
     expect(sel.top, 'narrow: the control moves below the label').to.be.at.least(lab.bottom - 1);
     const go = n.row('g.a').querySelector('.go').getBoundingClientRect();
-    expect(Math.abs(go.top - sel.top), 'narrow: the icon sits beside the control, not alone on a line').to.be.below(12);
+    expect(go.bottom, 'narrow: the icon sits at the top end of the row, above the control').to.be.at.most(sel.top + 1);
+    expect(go.top, 'narrow: level with the label').to.be.below(lab.bottom);
   });
 
   it('save state is the control\'s description: describedby, aria-invalid + alert on failure, "Saved" announced politely once', async () => {
@@ -673,7 +676,7 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     c.value = '12';
     c.dispatchEvent(new Event('change'));
     const why = n.querySelector('.x3f-reason');
-    expect(why.textContent).to.equal('Not a number in range');
+    expect(why.textContent).to.equal('Enter a number from 1 to 9');
     expect(why.getAttribute('role')).to.equal('alert');
     expect(c.getAttribute('aria-invalid')).to.equal('true');
     expect(c.getAttribute('aria-errormessage')).to.equal(why.id);
@@ -883,7 +886,7 @@ describe('settings and fields demos', () => {
     expect(root.querySelector('input[type=checkbox][aria-label="Fade out"]'), 'the override replaced the toggle control').to.not.equal(null);
     const retries = root.querySelector('input[type=number]');
     retries.value = '12'; retries.dispatchEvent(new Event('change'));
-    expect(root.querySelector('.x3f-reason')?.textContent).to.equal('Not a number in range');
+    expect(root.querySelector('.x3f-reason')?.textContent).to.equal('Enter a number from 1 to 9');
     m.stop();
   });
 
@@ -901,6 +904,279 @@ describe('settings and fields demos', () => {
       one.remove();
       expect(l.getBoundingClientRect().width, `${t}: wide enough for its longest word`).to.be.at.least(w - 1);
       expect(l.getBoundingClientRect().height, `${t}: at most two lines`).to.be.below(2.6 * parseFloat(getComputedStyle(l).fontSize) * 1.5);
+    }
+    m.stop();
+  });
+});
+
+describe('settings: trial round 2 (P5.34)', () => {
+  const pageOf = async () => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    els.push(f);
+    f.style.cssText = 'inline-size:900px;block-size:600px';
+    await new Promise(r => { if (f.contentDocument.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
+    return f;
+  };
+  const mount = async (width, attrs = '', host = document.body) => {
+    const box = host.appendChild(document.createElement('div'));
+    if (host === document.body) els.push(box);
+    box.style.inlineSize = `${width}px`;
+    box.innerHTML = `<x3ui-settings ${attrs}></x3ui-settings>`;
+    const el = box.firstChild;
+    await el.ready;
+    return {el, box, $: s => el.shadowRoot.querySelector(s), $$: s => [...el.shadowRoot.querySelectorAll(s)], row: id => el.shadowRoot.querySelector(`.row[data-id="${id}"]`)};
+  };
+  const confirmIn = async doc => { // press OK on the confirmation in `doc`
+    expect(await until(() => doc.querySelector('dialog[open] button[value=ok]'), 3000), 'a confirmation opens').to.equal(true);
+    doc.querySelector('dialog[open] button[value=ok]').click();
+    await until(() => !doc.querySelector('dialog[open]'), 3000);
+    await sleep(40);
+  };
+  const mixed = () => define([
+    {id: 'r.name', label: 'Reader name', group: 'Look', type: 'text', default: 'Reader', link: '#name', description: 'Signs the sample page.'},
+    {id: 'r.margin', label: 'Page margin', group: 'Look', type: 'number', min: 0, max: 8, default: 1, link: '#margin'},
+    {id: 'r.theme', label: 'Theme', group: 'Look', type: 'choice', options: [{value: 's', label: 'Match the system'}, {value: 'l', label: 'Light'}], default: 's', link: '#theme'},
+    {id: 'r.zoom', label: 'Line spacing', group: 'Look', type: 'range', min: 1, max: 2, step: 0.1, default: 1.5, link: '#zoom'},
+  ]);
+
+  it('at 320 the link icon never covers its control, and a tap inside the control reaches the control', async () => {
+    mixed();
+    const v = await mount(272, 'group="Look"');
+    for (const id of ['r.name', 'r.margin', 'r.theme', 'r.zoom']) {
+      const row = v.row(id), ctl = row.querySelector('input,select'), go = row.querySelector('.go').getBoundingClientRect(), b = ctl.getBoundingClientRect();
+      const apart = go.right <= b.left || go.left >= b.right || go.bottom <= b.top || go.top >= b.bottom;
+      expect(apart, `${id}: the link (${go.left}-${go.right}) and the control (${b.left}-${b.right}) do not overlap`).to.equal(true);
+      expect(b.right, `${id}: the control stays inside the row`).to.be.at.most(row.getBoundingClientRect().right + 0.5);
+      if (id !== 'r.zoom') expect(b.width, `${id}: full width under the label`).to.be.above(row.getBoundingClientRect().width * 0.8);
+      ctl.scrollIntoView({block: 'center'});
+      const c = ctl.getBoundingClientRect(), at = v.el.shadowRoot.elementFromPoint(c.right - 6, c.top + c.height / 2);
+      expect(at === ctl || ctl.contains(at), `${id}: a tap at the control's right end lands on it`).to.equal(true);
+    }
+  });
+
+  it('saving a change never moves the rows below it (the Changed line is reserved)', async () => {
+    mixed();
+    const v = await mount(272, 'group="Look"'), name = v.row('r.name'), below = v.row('r.theme');
+    const y0 = below.getBoundingClientRect().top, h0 = name.getBoundingClientRect().height;
+    await prefs.set('r.name', 'Zed');
+    await until(() => name.querySelector('.reset'));
+    expect(name.getBoundingClientRect().height, 'the row keeps its height').to.equal(h0);
+    expect(below.getBoundingClientRect().top, 'the row below stays put').to.equal(y0);
+  });
+
+  it('Reset all: focus goes straight to Undo, never through the filter, while a slow store is still answering', async () => {
+    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    const val = cell(undefined), synced = {cell: () => val, set: (id, x) => new Promise(r => setTimeout(() => { val.setValue(x); r(); }, 400))};
+    const p = settingsDrv.install(u, {fields, stores: {synced}});
+    p.define({id: 'a.on', label: 'Justify', group: 'R', type: 'toggle', default: false, persist: 'synced'});
+    f.contentDocument.body.innerHTML = '<x3ui-settings group="R"></x3ui-settings>';
+    const el = f.contentDocument.querySelector('x3ui-settings');
+    await el.ready;
+    const root = el.shadowRoot, $ = s => root.querySelector(s);
+    await p.set('a.on', true);
+    await until(() => $('[data-f=all]'));
+    $('[data-f=all]').click();
+    await confirmIn(f.contentDocument);
+    const seen = [], t = performance.now();
+    while (performance.now() - t < 700) { seen.push(root.activeElement?.dataset.f || root.activeElement?.className || '-'); await sleep(20); }
+    expect(seen, 'focus never rests on the filter').to.not.include('filter');
+    expect(seen[0], 'Undo has focus at once').to.equal('undo');
+    expect($('[data-f=undo]'), 'and stays until the next edit').to.not.equal(null);
+    await until(() => $('.live').textContent === 'All settings reset');
+    p.dispose();
+  });
+
+  it('Reset all reports what a refusing store did not reset: the words, the Changed marks, and Undo for the rest only', async () => {
+    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    let offline = false;
+    const val = new Map(), synced = {cell: id => val.get(id) ?? val.set(id, cell(undefined)).get(id), set: (id, x) => new Promise((ok, no) => setTimeout(() => (offline ? no(new Error('you are offline')) : (synced.cell(id).setValue(x), ok())), 20))};
+    const p = settingsDrv.install(u, {fields, stores: {synced}});
+    p.define([
+      {id: 's.on', label: 'Synced', group: 'R', type: 'toggle', default: false, persist: 'synced'},
+      {id: 'l.on', label: 'Local', group: 'R', type: 'toggle', default: false},
+    ]);
+    f.contentDocument.body.innerHTML = '<x3ui-settings group="R"></x3ui-settings>';
+    const el = f.contentDocument.querySelector('x3ui-settings');
+    await el.ready;
+    const $ = s => el.shadowRoot.querySelector(s), live = () => $('.live').textContent;
+    await p.set('s.on', true); await p.set('l.on', true);
+    await until(() => $('[data-f=all]'));
+    offline = true;
+    $('[data-f=all]').click();
+    await confirmIn(f.contentDocument);
+    await until(() => live().startsWith('Settings not reset'));
+    expect(live()).to.equal('Settings not reset: 1 (you are offline)');
+    expect($('.foot').textContent).to.contain('Settings not reset: 1 (you are offline)');
+    expect(p.cell('s.on').getValue(), 'the refused one still holds its value').to.equal(true);
+    expect(p.cell('l.on').getValue(), 'the local one reset').to.equal(false);
+    expect($('.row[data-id="s.on"] .meta .chg'), 'Changed stays on the refused row').to.not.equal(null);
+    expect($('.row[data-id="l.on"] .meta .chg')).to.equal(null);
+    $('[data-f=undo]').click(); // restores only what did reset
+    await until(() => p.cell('l.on').getValue() === true);
+    p.dispose();
+  });
+
+  it('when every reset is refused there is no Undo, and focus goes to the failed control', async () => {
+    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    const val = cell(true), synced = {cell: () => val, set: () => new Promise((ok, no) => setTimeout(() => no(new Error('you are offline')), 20))};
+    const p = settingsDrv.install(u, {fields, stores: {synced}});
+    p.define({id: 's.on', label: 'Synced', group: 'R', type: 'toggle', default: false, persist: 'synced'});
+    f.contentDocument.body.innerHTML = '<x3ui-settings group="R"></x3ui-settings>';
+    const el = f.contentDocument.querySelector('x3ui-settings');
+    await el.ready;
+    const $ = s => el.shadowRoot.querySelector(s);
+    await until(() => $('[data-f=all]'));
+    $('[data-f=all]').click();
+    await confirmIn(f.contentDocument);
+    await until(() => $('.live').textContent.startsWith('Settings not reset'));
+    await until(() => !$('[data-f=undo]'));
+    expect(el.shadowRoot.activeElement, 'focus on the failed control').to.equal($('.row [role=switch]'));
+    p.dispose();
+  });
+
+  it('the slider exposes its formatted value as aria-valuetext on the input itself', () => {
+    const c = put(fl.control({id: 'z', type: 'range', label: 'Speed', min: 0.5, max: 3, step: 0.25, format: v => `${v}×`}, {cell: cell(1), set() {}, surface: 'row'}));
+    const input = c.querySelector('input');
+    expect(input.getAttribute('aria-valuetext')).to.equal('1×');
+    input.value = '1.25'; input.dispatchEvent(new Event('input'));
+    expect(input.getAttribute('aria-valuetext')).to.equal('1.25×');
+  });
+});
+
+describe('fields: trial round 2 (P5.34)', () => {
+  it('invalid() marks any control, custom ones included: aria-invalid, an alert named by aria-errormessage, cleared by null', () => {
+    const box = put(document.createElement('span')), text = box.appendChild(document.createElement('input'));
+    box.append(document.createElement('button'));
+    fl.invalid(text, 'Not a time up to 4 hours', box);
+    const why = box.nextElementSibling;
+    expect(why.textContent).to.equal('Not a time up to 4 hours');
+    expect(why.getAttribute('role')).to.equal('alert');
+    expect(text.getAttribute('aria-invalid')).to.equal('true');
+    expect(text.getAttribute('aria-errormessage')).to.equal(why.id);
+    fl.invalid(text, null, box);
+    expect(box.nextElementSibling).to.equal(null);
+    expect(text.getAttribute('aria-errormessage')).to.equal(null);
+    expect(text.getAttribute('aria-invalid')).to.equal('false');
+  });
+
+  it('a field rendered anywhere is scrolled above the keyboard when the keyboard rises while it has focus', async () => {
+    const pad = put(document.createElement('div'));
+    pad.style.cssText = `block-size:3000px;padding-block-start:${innerHeight - 90}px`;
+    const c = fl.control({id: 'k', type: 'text', label: 'Title'}, {cell: cell('x'), set() {}, surface: 'row'});
+    pad.append(c);
+    document.documentElement.style.setProperty('--x3-keyboard-inset', '0px');
+    // the viewport tracker writes the inset on every visual-viewport resize; stand in for it ahead of the field's own listener
+    const rise = () => document.documentElement.style.setProperty('--x3-keyboard-inset', '300px');
+    window.visualViewport.addEventListener('resize', rise);
+    try {
+      scrollTo(0, 0);
+      await frame();
+      c.focus();
+      await frame();
+      expect(c.getBoundingClientRect().bottom, 'visible before the keyboard').to.be.at.most(innerHeight + 1);
+      window.visualViewport.dispatchEvent(new Event('resize'));
+      await until(() => c.getBoundingClientRect().bottom <= innerHeight - 300 + 1);
+      expect(c.getBoundingClientRect().bottom).to.be.at.most(innerHeight - 300 + 1);
+    } finally { window.visualViewport.removeEventListener('resize', rise); document.documentElement.style.removeProperty('--x3-keyboard-inset'); scrollTo(0, 0); }
+  });
+});
+
+describe('settings and fields demos: trial round 2 (P5.34)', () => {
+  const run = async demo => {
+    const ps = [], host = document.body.appendChild(document.createElement('div')), ac = new AbortController();
+    els.push(host);
+    demo({property: () => ({subscribe: fn => { fn(undefined); return {unsubscribe() {}}; }}), panel: (n, fn) => ps.push(fn)});
+    const c = host.appendChild(document.createElement('div'));
+    ps[0](c, ac.signal);
+    return {c, host, stop: () => ac.abort()};
+  };
+  afterEach(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui-demo:')) localStorage.removeItem(k); });
+  const mountSettings = async () => {
+    const m = await run(settingsDemo), f = m.c.querySelector('iframe');
+    await until(() => f.contentDocument.querySelector('x3ui-settings')?.shadowRoot?.querySelector('.grp'), 4000);
+    return {...m, f, doc: f.contentDocument, el: f.contentDocument.querySelector('x3ui-settings')};
+  };
+  const change = (input, value) => { input.value = value; input.dispatchEvent(new Event('change', {bubbles: true})); };
+
+  it('the settings demo\'s sample page follows every setting live', async () => {
+    const a = await mountSettings(), art = a.doc.querySelector('article'), row = id => a.el.shadowRoot.querySelector(`.row[data-id=${id}]`);
+    a.el.group = 'Reading';
+    await until(() => row('zoom'));
+    change(row('zoom').querySelector('input'), '2');
+    await until(() => art.style.lineHeight === '2');
+    row('justify').querySelector('[role=switch]').click();
+    await until(() => art.style.textAlign === 'justify');
+    const size = row('size').querySelector('select');
+    size.selectedIndex = 2; size.dispatchEvent(new Event('change', {bubbles: true}));
+    await until(() => art.style.fontSize === '1.25rem');
+    a.el.group = 'Appearance';
+    await until(() => row('tint'));
+    change(row('tint').querySelector('input'), '#336699');
+    await until(() => a.f.contentWindow.getComputedStyle(art).backgroundColor === 'rgb(51, 102, 153)');
+    change(row('margin').querySelector('input'), '3');
+    await until(() => art.style.padding === '3rem');
+    a.stop();
+  });
+
+  it('the settings demo answers its link: it opens the setting\'s group and flashes the row', async () => {
+    const a = await mountSettings();
+    a.el.group = 'Reading';
+    await until(() => a.el.shadowRoot.querySelector('h2')?.textContent === 'Reading');
+    a.f.contentWindow.location.hash = '#settings/theme';
+    await until(() => a.el.group === 'Appearance');
+    expect(await until(() => a.el.shadowRoot.querySelector('.row[data-id=theme]')?.getAnimations().length > 0, 3000), 'the destination row flashes').to.equal(true);
+    a.stop();
+  });
+
+  it('the demo\'s Work offline checkbox is 24px with a 44px target', async () => {
+    const a = await mountSettings(), box = a.doc.querySelector('.off').getBoundingClientRect(), label = a.doc.querySelector('.off').closest('label').getBoundingClientRect();
+    expect(box.width).to.be.at.least(24);
+    expect(box.height).to.be.at.least(24);
+    expect(label.height).to.be.at.least(44);
+    a.stop();
+  });
+
+  it('the fields demo\'s custom type says why: its reason is shown, announced and linked, and Escape clears it', async () => {
+    const m = await run(fieldsDemo), stop = m.c.querySelector('input[aria-label="Stop after"]');
+    stop.focus();
+    stop.value = 'abc'; stop.dispatchEvent(new Event('change'));
+    const why = m.c.querySelector(`#${stop.getAttribute('aria-errormessage')}`);
+    expect(why.textContent).to.equal('Not a time up to 4 hours');
+    expect(why.getAttribute('role')).to.equal('alert');
+    expect(stop.getAttribute('aria-invalid')).to.equal('true');
+    stop.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    expect(stop.value, 'the draft is dropped').to.equal('30:00');
+    expect(m.c.querySelector('.x3f-reason'), 'and the reason goes').to.equal(null);
+    m.stop();
+  });
+
+  it('the fields demo: the resolver rule visibly changes the control, and the table says when a fallback applies', async () => {
+    const m = await run(fieldsDemo), root = m.c;
+    const cellOf = (type, col) => [...root.querySelectorAll('table tr')].find(r => r.cells[0].textContent === type).cells[col].textContent;
+    expect(cellOf('range', 3), 'no strip control on this page: panel, said with what was asked').to.equal('panel ← strip');
+    expect(cellOf('toggle', 1)).to.equal('inline');
+    expect(root.querySelector('select'), 'a native select by default').to.not.equal(null);
+    const [resolve] = root.querySelectorAll('label input[type=checkbox]');
+    resolve.click();
+    expect(root.querySelector('[role=group][aria-label="When it stops"] button'), 'the panel presentation draws buttons').to.not.equal(null);
+    expect(root.querySelector('select'), 'the select is gone').to.equal(null);
+    expect(cellOf('choice', 1), 'asked for by the rule: no fallback marker').to.equal('panel');
+    resolve.click();
+    expect(root.querySelector('select')).to.not.equal(null);
+    m.stop();
+  });
+
+  it('the fields demo\'s table keeps words whole at 320 and scrolls sideways instead', async () => {
+    const m = await run(fieldsDemo);
+    m.host.style.inlineSize = '256px';
+    await sleep(50);
+    const table = m.c.querySelector('table');
+    expect(getComputedStyle(table).whiteSpace).to.equal('nowrap');
+    expect(getComputedStyle(table.parentElement).overflowX, 'its own scroller').to.equal('auto');
+    for (const c of table.querySelectorAll('th,td')) {
+      const r = document.createRange();
+      r.selectNodeContents(c);
+      expect(r.getClientRects().length, `${c.textContent} on one line`).to.be.at.most(1);
     }
     m.stop();
   });

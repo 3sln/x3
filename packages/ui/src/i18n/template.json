@@ -286,6 +286,7 @@
     "Saving…": null,
     "Settings": null,
     "Settings found: {n}": null,
+    "Settings not reset: {n} ({reason})": null,
     "Settings restored": null,
     "Settings you changed: {n}. Every one goes back to its default.": null,
     "This device": null,

@@ -119,12 +119,12 @@ The settings screen, built from the listed settings:
 - **Wide:** the groups beside the open group.
 - A filter field finds settings across groups by label, group, description and keywords.
 - Each row shows the label, description, the control and its save state: a spinner and "Saving…" while pending, "Saved" once an async write settles, the error icon and "Not saved: reason" on failure (announced as an alert; the control is marked invalid). The description, "This device" / "All your devices" and the state are the control's accessible description. A group's entry shows the worst state of its settings.
-- A setting whose value differs from its default shows "Changed" and a Reset button (labelled "Reset <label>"); focus moves to its control. "Reset all" at the foot asks first, naming how many settings changed, then offers Undo (a toast when the app passes one, else inline until the next edit).
+- A setting whose value differs from its default shows "Changed" and a Reset button (labelled "Reset <label>"); focus moves to its control. The line is always reserved, so saving never moves the rows below. "Reset all" at the foot asks first, naming how many settings changed; focus then goes straight to Undo (a toast when the app passes one, else an inline line until the next edit). When a store refuses a reset (offline), the announcement and the foot say how many settings did not reset and why, those rows stay marked Changed, and Undo restores only what did reset.
 - Filtering says how many settings were found (or that none match), and each result shows its group. A colour setting shows its hex value.
 - With a synced store, each row says "This device" or "All your devices".
 - A click or tap anywhere on a row operates its setting: a toggle flips and takes focus, and a choice, range or text control takes focus. Rows highlight on hover. A focused field scrolls above the on-screen keyboard.
-- A linked setting has an "open in settings" icon button in its own column after the control (labelled "Open <label> in Settings"). It calls `prefs.open(id)`, the same path search and the palette use, and is the only part of the row that navigates. A `#…` link changes the hash of the document the screen lives in.
-- On a narrow row the control sits under the label; on wide ones controls line up in one column across rows.
+- A linked setting has an "open in settings" icon button (labelled "Open <label> in Settings") in its own column after the control, or at the top end of a narrow row, so it never covers the control. It calls `prefs.open(id)`, the same path search and the palette use, and is the only part of the row that navigates. A `#…` link changes the hash of the document the screen lives in.
+- On a narrow row the control sits full width under the label; on wide ones controls line up in one column across rows. A tap anywhere inside a control operates it.
 - With `keymap`, the list ends with "Keyboard shortcuts".
 - Settings added, removed or reordered while the screen is open, and changed values, update the rows in place: the control in use keeps focus and the list keeps its scroll position.
 
@@ -136,9 +136,9 @@ Attribute and property `group` opens a group by its label. `el.ready` resolves o
 search.provide(prefs.source({label, order}));   // id 'settings'
 ```
 
-Search finds settings by label, group, description and keywords, and shows each with its value (a toggle with its switch). Picking a toggle flips it and leaves the search open; a choice, range, number, text or colour asks for the new value in the same field. A setting that is also a command shows only here, not again under Commands.
+Search finds settings by label, group, description and keywords, and shows each with its value (a toggle with its switch). Picking a toggle flips it and leaves the search open; any other setting asks for the new value in the same field: the field names the current value, and the empty list says the format. A setting that is also a command shows only here, not again under Commands.
 
-A linked setting also gets an "Open <label> in Settings" button beside its row, visible to assistive technology (the option's description says "Has a settings page"). It opens the setting where your app keeps it, and so do Mod+Enter and → at the end of the typed text; the button is not in the Tab order. Nothing else on the row navigates. A text, number or colour setting asks in the same field: the field names the current value and the empty list says the format.
+A linked setting also gets an "Open <label> in Settings" button beside its row, visible to assistive technology (the option's description says "Has a settings page"). It opens the setting where your app keeps it, and so do Mod+Enter and → at the end of the typed text; the button is not in the Tab order. Nothing else on the row navigates.
 
 ## Commands
 

@@ -58,7 +58,11 @@ test('fields: built-in types validate, format and parse', () => {
   assert.equal(format(BUILTIN.choice, f('choice', {options: SIZES}), 'm'), 'Medium');
   assert.equal(validate(BUILTIN.range, f('range', {min: 0, max: 10}), 11), 'out of range');
   assert.equal(validate(BUILTIN.number, f('number'), 1e9), null, 'a number without bounds');
-  assert.equal(validate(BUILTIN.text, f('text', {maxLength: 3}), 'abcd'), 'too long');
+  assert.equal(validate(BUILTIN.text, f('text', {maxLength: 3}), 'abcd'), 'use at most 3 characters');
+  assert.equal(validate(BUILTIN.number, f('number', {min: 1, max: 20}), 21), 'enter a number from 1 to 20', 'the reason names the range');
+  assert.equal(validate(BUILTIN.number, f('number', {min: 1}), 0), 'enter a number of 1 or more');
+  assert.equal(validate(BUILTIN.number, f('number', {max: 5}), 6), 'enter a number of 5 or less');
+  assert.equal(validate(BUILTIN.number, f('number'), NaN), 'enter a number');
   assert.equal(validate(BUILTIN.color, f('color'), '#aabbcc'), null);
   assert.equal(parse(BUILTIN.color, f('color'), '#ABC'), '#aabbcc');
   assert.equal(parse(BUILTIN.range, f('range', {min: 0, max: 10}), '12'), undefined, 'parse validates');

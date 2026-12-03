@@ -43,11 +43,11 @@ export const BUILTIN = {
     parse: t => (String(t).trim() ? Number(t) : undefined),
   },
   number: {
-    validate: (v, f) => (num(v) && within(v, f) ? null : 'not a number in range'),
+    validate: (v, f) => (num(v) && within(v, f) ? null : `enter a number${num(f.min) && num(f.max) ? ` from ${f.min} to ${f.max}` : num(f.min) ? ` of ${f.min} or more` : num(f.max) ? ` of ${f.max} or less` : ''}`),
     parse: t => (String(t).trim() ? Number(t) : undefined),
   },
   text: {
-    validate: (v, f) => (typeof v !== 'string' ? 'not text' : f.maxLength != null && v.length > f.maxLength ? 'too long' : null),
+    validate: (v, f) => (typeof v !== 'string' ? 'not text' : f.maxLength != null && v.length > f.maxLength ? `use at most ${f.maxLength} characters` : null),
     parse: t => String(t),
   },
   color: {

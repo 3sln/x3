@@ -254,6 +254,7 @@ export default {
     'Settings restored': 'Ajustes restaurados',
     Saved: 'Guardado',
     'Settings found: {n}': 'Ajustes encontrados: {n}',
+    'Settings not reset: {n} ({reason})': 'Ajustes sin restablecer: {n} ({reason})',
   },
   'x3ui.media': {
     Play: 'Reproducir',

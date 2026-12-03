@@ -25,7 +25,7 @@ export const FIELDS_CSS = `
 .x3f-range output{min-inline-size:3ch;font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
 .x3f-color{inline-size:3rem;block-size:2rem;padding:0;border:1px solid var(--x3-fg-muted);border-radius:var(--x3-radius-2);background:none}
 [aria-invalid=true]{border-color:var(--x3-danger)}
-.x3f-reason{display:block;color:var(--x3-danger-text);font-size:var(--x3-text-sm)}
+.x3f-reason{display:block;flex:1 0 100%;color:var(--x3-danger-text);font-size:var(--x3-text-sm)}
 @media (forced-colors:active){.x3f-switch{border-color:ButtonText}.x3f-switch[aria-checked=true]{background:Highlight}.x3f-switch::after{background:ButtonText}}
 `;
 
@@ -62,26 +62,28 @@ function createFields(ui) {
   // beside it, named by aria-errormessage). Escape drops a draft: back to the stored value, and consumed; with no
   // draft it passes on.
   let uid = 0;
+  const whys = new WeakMap();
+  const invalid = (el, reason, at = el) => {
+    const why = whys.get(el) ?? whys.set(el, h('span', {className: 'x3f-reason', role: 'alert', id: `x3f-why-${++uid}`})).get(el);
+    el.setAttribute('aria-invalid', String(!!reason));
+    why.textContent = reason || '';
+    if (reason) { el.setAttribute('aria-errormessage', why.id); if (!why.isConnected) at.after(why); } else { el.removeAttribute('aria-errormessage'); why.remove(); }
+  };
   const input = (type, extra = () => ({})) => (f, {cell, set, signal}) => {
-    const el = h('input', {type, ...extra(f)}), why = h('span', {className: 'x3f-reason', role: 'alert', id: `x3f-why-${++uid}`});
+    const el = h('input', {type, ...extra(f)});
     named(el, f, signal);
     const stored = () => String(read(cell) ?? '');
-    const mark = reason => {
-      el.setAttribute('aria-invalid', String(!!reason));
-      why.textContent = reason || '';
-      if (reason) { el.setAttribute('aria-errormessage', why.id); if (!why.isConnected) el.after(why); } else { el.removeAttribute('aria-errormessage'); why.remove(); }
-    };
     follow(signal, [cell], () => { if (doc.activeElement !== el || type === 'color') el.value = read(cell) ?? ''; });
     el.addEventListener('change', () => {
       const why = api.reason(f, el.value);
-      mark(why);
+      invalid(el, why);
       if (!why) set(api.parse(f, el.value));
     }, {signal});
     el.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || type === 'color' || (el.value === stored() && el.getAttribute('aria-invalid') !== 'true')) return;
       e.preventDefault(); e.stopPropagation();
       el.value = stored();
-      mark(null);
+      invalid(el, null);
       el.removeAttribute('aria-invalid');
     }, {signal});
     return el;
@@ -192,6 +194,20 @@ function createFields(ui) {
       const why = v === undefined ? null : validate(types.get(f.type), f, v);
       return why ? why[0].toUpperCase() + why.slice(1) : String(P(tr => tr('Not a valid value')));
     },
+    /**
+     * Mark `el` invalid with `reason` (null clears it): `aria-invalid`, plus a polite alert after `at` (default `el`)
+     * named by `aria-errormessage`. For a custom control that draws its own input.
+     */
+    invalid,
+    /** Keep `el` (or what is focused inside it) above the on-screen keyboard while it has focus, until `signal` aborts. */
+    reveal(el, signal) {
+      const w = ui.win, vv = [w.visualViewport];
+      try { if (w.top !== w) vv.push(w.top.visualViewport); } catch { /* cross-origin parent */ }
+      let at = null; // the focused control scrolls to --x3-keyboard-inset (the keyboard) plus a little more
+      const go = () => { if (at) { at.style.scrollMarginBlockEnd = 'calc(var(--x3-keyboard-inset, 0px) + 4rem)'; at.scrollIntoView({block: 'nearest', inline: 'nearest'}); } };
+      el.addEventListener('focusin', e => { at = e.target; go(); vv.forEach(v => v?.addEventListener('resize', go)); }, {signal});
+      el.addEventListener('focusout', () => { at = null; vv.forEach(v => v?.removeEventListener('resize', go)); }, {signal});
+    },
     /** Text to a valid value for `field`, or undefined. */
     parse: (f, text) => parse(types.get(f.type), f, text),
     /**
@@ -214,9 +230,10 @@ function createFields(ui) {
       const c = presentation && own(f, presentation);
       if (!c) return null;
       const args = {...ctx, presentation};
-      if (typeof c !== 'string') return c(f, args);
-      const el = doc.createElement(c);
-      Object.assign(el, {field: f, ...args});
+      let el;
+      if (typeof c !== 'string') el = c(f, args);
+      else Object.assign(el = doc.createElement(c), {field: f, ...args});
+      if (el?.addEventListener) api.reveal(el, ctx.signal);
       return el;
     },
     css: {fields: sheet(ui, FIELDS_CSS)},
