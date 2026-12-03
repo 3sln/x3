@@ -3244,6 +3244,8 @@ core patches.
     `settings.install` (as the keymap does), else inline until the next edit. Focus: Undo, or the first control with a toast.
     The row's `reset` and `go` buttons stop propagation: dodo reuses the removed Reset node in the microtask re-render, so the row's
     own click handler no longer recognised it (found by driving the demo; it flipped the switch back).
+    **Upstream (dodo, read-only here):** a node removed by a click handler is reused in the microtask re-render, so a click that
+    bubbles after the removal lands on the reused node. Report to dodo; worked around with stopPropagation.
   - **Grid:** `.rows` is a grid (text | control | link) and each row a subgrid, so controls and icons line up at every width; under
     30rem of the screen's width the control moves under the label with the icon beside it. dodo writes an inline `display:contents`
     on `udom-special`, so the grid override is `!important`. The view now adopts `ui.css.norm` (buttons inherit the theme font).
