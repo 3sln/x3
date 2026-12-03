@@ -3165,6 +3165,27 @@ core patches.
     Escape, four reserved chords, pending "Q …", Enter saves 30, no empty condition, names, RTL order, overlay clear of the Go to
     Library row, Escape on the keys card's sequence, quiet ArrowDown) and the phone editor measures 44 px targets with Add
     disabled; before the fixes only 2 of 27 checks passed.
+- [x] **P5.29 Pick / palette / search trial — round 3 fixes.** Quorum round 3 (`.claude/coord/trials/pick/round-3/synthesis.md`,
+  build eb4e861): every Fix item. Commit: see branch.
+  - **Short-screen sheet:** under 32rem tall the pick's sheet drops its grip and title band and is capped to
+    `100dvh - keyboard inset - .5rem`, so at 844x390 with a 190 px keyboard the list is 140 px (two rows; was 31 px).
+  - **Settings demo (landscape):** on a short touch screen the demo's iframe leaves the 171 px panel while the sheet is open (fixed,
+    the visual viewport's size, a spacer keeps the page from jumping) and returns on close; a tap on a result toggles it.
+  - **RTL:** an open step re-runs when the document's or body's `dir` attribute changes (an attribute-filtered MutationObserver on
+    those two elements, only while a step is open), so a range's isolated signs and arrows follow. The link-out arrow (`go-to`), the
+    settings screen's group chevrons, Back and `.go` arrows mirror under `:dir(rtl)` (the palette's keyboard icon does not).
+  - **Palette:** Add shortcut is the pick's sibling row action (`act` from `live`, `onAction`), like the settings link-out; no control
+    inside the option; its description is the existing "{keys} adds a shortcut…" string; Alt+Enter unchanged.
+  - **Cards:** settings.md/search.md say the field description names Mod+Enter; search.md states the Escape rule once; pick and palette
+    cards updated. **Reduced motion:** the dialog's translate is already zero (`--x3-motion-scale`); a test now pins it.
+  - **Decision (D218):**  raise pick 8.4 -> 8.5 KB (8.46 measured). **Why:** the short-screen rule, the direction observer and
+    the mirrored arrow are ~0.12 KB in the shell; a more compact rangeStep rewrite measured larger. **Alternatives:** CSS-only RTL
+    arrows (no mirrored glyph available for "→"; would need a row field for pseudo-element text).
+  - Tests (Chromium + Firefox): pick.test.js and settings.test.js "round-3" blocks; keybinding/palette tests moved to the sibling
+    button. With the source reverted all failed except the reduced-motion one (it already held).
+  - Harness (Chromium): 844x390 touch with a 190 px keyboard: Search list 140 px, tap plays a result; settings demo sheet shows and
+    a tap toggles Justify; 1280x800 RTL: sibling Add shortcut buttons, range arrows flip ← / → on live dir changes, settings arrows -1 1.
+
 
 ## Phase 6 — App migrations
 
@@ -4312,6 +4333,11 @@ page flow; accent overuse broke "one accent per screen".
 ### D217 — P5.28: "keyboard seen" on a device without a fine pointer = a keydown with Ctrl/Alt/Meta, Tab …
 **Decision**: "keyboard seen" on a device without a fine pointer = a keydown with Ctrl/Alt/Meta, Tab, Escape or an arrow, or any key outside an editable target (a soft keyboard types into fields and says nothing about a keyboard).
 (Recorded in the P5.28 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D218 — P5.29: raise pick 8.4 -> 8.5 KB (8.46 …
+**Decision**: raise pick 8.4 -> 8.5 KB (8.46 measured). **Why:** the short-screen rule, the direction observer and the mirrored arrow are ~0.12 KB in the shell; a more compact rangeStep rewrite measured larger. **Alternatives:** CSS-only RTL arrows (no mirrored glyph available for "→"; would need a row field for pseudo-element text).
+(Recorded in the P5.29 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---

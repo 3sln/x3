@@ -57,7 +57,7 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 | with `params` | Asks each parameter in turn in the same field, then runs with them all |
 | unavailable (shown dimmed) | Nothing; the palette stays open |
 
-**Add shortcut.** With a `keymap`, the highlighted (or hovered) row shows a keyboard button, and **Alt+Enter** (⌥↩ on Mac) does the same from the field: the palette closes and the [shortcut editor](./?c=%2Fkeymap.md) opens in a dialog at that command, its Add button focused, so Enter and a chord bind it. The field's description tells screen-reader users about Alt+Enter; it is dropped inside a step and on touch-only devices, where the button is not shown either.
+**Add shortcut.** With a `keymap`, the highlighted (or hovered) row shows a keyboard button beside it (a sibling of the option, labelled "Add shortcut", not inside it), and **Alt+Enter** (⌥↩ on Mac) does the same from the field: the palette closes and the [shortcut editor](./?c=%2Fkeymap.md) opens in a dialog at that command, its Add button focused, so Enter and a chord bind it. The field's description tells screen-reader users about Alt+Enter; it is dropped inside a step and on touch-only devices, where the button is not shown either.
 
 A step shows a Back button with the command's name, and the field's placeholder names what it asks. Back, Escape and Backspace on an empty field each go back one step (to the previous parameter, then to the command list with the text you had typed and the command that opened the step highlighted), and Escape at the list closes the palette. Options in a step are enabled; only commands that are unavailable are dimmed.
 

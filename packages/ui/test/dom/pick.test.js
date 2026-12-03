@@ -1184,3 +1184,62 @@ describe('pick: round-2 trial fixes', () => {
     expect(crumbOf(p).getAttribute('aria-label')).to.contain(title);
   });
 });
+
+describe('pick: round-3 trial fixes', () => {
+  const range = (o = {}) => rangeStep(ui, {title: 'Size', value: 10, min: 0, max: 20, step: 1, bigStep: 4, format: v => `${v}px`, onPick() {}, ...o});
+  const withStep = (step, o = {}) => mk([src('a', [{id: 'size', title: 'Size'}])], {onAccept: () => ({ask: step}), ...o});
+
+  it('a short screen (landscape phone, 190px keyboard): the sheet drops its grip and title, and a full row shows above the keyboard', async () => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    f.style.cssText = 'width:844px;height:390px;border:0';
+    const u = install(f.contentDocument), pk = installPick(u);
+    const p = pk.create({sources: [src('a', items(30))], label: 'T', presentation: 'sheet'});
+    made.push(p, {dispose: () => f.remove()});
+    p.open();
+    await until(() => p.dialog.open && rowsOf(p).length === 30);
+    p.host.style.setProperty('--x3-keyboard-inset', '190px'); // the iframe's own viewport tracker owns its root's
+    const visible = 200;
+    expect(await until(() => Math.abs(p.dialog.getBoundingClientRect().bottom - visible) <= 2, 3000), 'above the keyboard').to.equal(true);
+    const list = p.list.getBoundingClientRect(), row = rowsOf(p)[0].getBoundingClientRect();
+    expect(list.height, 'the list gets room').to.be.at.least(100);
+    expect(row.top, 'a full row, below the field').to.be.at.least(list.top);
+    expect(row.bottom, 'a full row, above the keyboard').to.be.at.most(visible + 1);
+    expect(p.dialog.querySelector('.ttl').offsetHeight, 'no title band').to.equal(0);
+    expect(p.dialog.querySelector('.x3-grip')?.offsetHeight ?? 0, 'no grip band').to.equal(0);
+    expect(p.list.scrollHeight, 'the list scrolls').to.be.greaterThan(p.list.clientHeight);
+  });
+
+  it('a range step open when the direction changes re-renders its signs and arrows', async () => {
+    const p = withStep(range());
+    p.open();
+    await until(() => rowsOf(p).length);
+    await enter(p);
+    await until(() => titles(p).length > 2);
+    expect(rowsOf(p)[3].querySelector('.s').textContent).to.equal('→ 14px');
+    document.body.dir = 'rtl';
+    try {
+      expect(await until(() => rowsOf(p)[3]?.querySelector('.s').textContent === '← 14px'), 'the arrow follows').to.equal(true);
+      expect(rowsOf(p)[3].querySelector('.t').textContent).to.equal('⁦+4px⁩');
+      expect(p.step, 'still in the step').to.not.equal(null);
+    } finally { document.body.dir = ''; }
+    expect(await until(() => rowsOf(p)[3]?.querySelector('.s').textContent === '→ 14px'), 'and back').to.equal(true);
+  });
+
+  it('the row action arrow is mirrored in RTL', async () => {
+    const p = mk([src('a', [{id: 'x', title: 'X', act: {icon: 'go-to', label: 'Open X'}}])], {onAction() {}});
+    p.open();
+    await until(() => p.list.querySelector('.act'));
+    const icon = () => getComputedStyle(p.list.querySelector('.act x3ui-icon')).scale;
+    expect(icon()).to.equal('none');
+    document.body.dir = 'rtl';
+    try { expect(icon()).to.equal('-1 1'); } finally { document.body.dir = ''; }
+  });
+
+  it('with reduced motion the dialog does not translate (an opacity fade only)', async () => {
+    const p = mk([src('a', items(2))]);
+    const shift = () => parseFloat(getComputedStyle(p.dialog).translate.split(' ')[1] ?? '0') || 0;
+    expect(shift(), 'normally it rises').to.not.equal(0);
+    await executeServerCommand('media', {reducedMotion: 'reduce'});
+    try { expect(await until(() => shift() === 0), 'reduced: no translate').to.equal(true); } finally { await executeServerCommand('media', {reducedMotion: 'no-preference'}); }
+  });
+});

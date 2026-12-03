@@ -95,9 +95,12 @@ describe('palette: Add shortcut', () => {
   it('each command row has a keyboard button that opens the shortcut editor at that command', async () => {
     later(sp.commands.register({name: 'kb.target', label: 'kb.target thing', run() {}}));
     await open();
-    const b = palette.pick.list.querySelector('.row[aria-selected=true] .x3pal-add');
-    expect(b, 'the row action').to.not.equal(null);
-    expect(b.getAttribute('aria-hidden')).to.equal('true');
+    const sel = palette.pick.list.querySelector('.row[aria-selected=true]');
+    const b = sel.nextElementSibling;
+    expect(b?.matches('button.act'), 'the row action is the option\'s sibling button').to.equal(true);
+    expect(sel.querySelector('button'), 'no control inside the option').to.equal(null);
+    expect(b.getAttribute('aria-label')).to.equal('Add shortcut');
+    expect(sel.getAttribute('aria-description')).to.include('adds a shortcut');
     expect(palette.pick.input.getAttribute('aria-description')).to.include('shortcut');
     b.click();
     await until(() => !palette.pick.isOpen && document.querySelector('dialog[open] x3ui-keymap-editor'));
