@@ -2746,6 +2746,40 @@ core patches.
     **Why:** overlays are being fixed in parallel and core has zero headroom. **Alternatives:** tooltip appends
     `aria-description` for `aria-disabled` controls (benefits every command button; one line in core).
   - Gates: see the reply.
+- [x] **P5.18 Toolbar trial — round 2 fixes.** Quorum round 2 (`.claude/coord/trials/toolbar/round-2/synthesis.md`, build
+  4a6dd43): both Direction items and every single vote. Commit: see branch.
+  - **Forced-colour icons (the still-broken major):** the cause was in core, not the toolbar: icons.js forced
+    `svg{stroke:CanvasText}` (and `fill`) under `forced-colors:active`, which beat any `--x3-icon-color`, so a pressed Bold
+    stayed black on Highlight. Core now says `currentColor` there (same bytes), so every icon follows its control's forced text
+    colour (HighlightText when pressed or checked, GrayText when disabled); the toolbar's own override is gone. Verified by
+    screenshot pixels in Chromium forced colours: the icon box of the pressed Bold button is white (255,255,255 plus
+    antialiasing) on Highlight with no black pixel (before: 121 black), and the checked row in More has no black pixels.
+    Core 26.58 -> 26.59/26.6 KB (the only core change).
+  - **Edge at 320** (phone-r2-1): fields keep a floor of about 4em (`min(natural, 4em)`); the fold counts fields at that floor
+    when More is shown, and hides the last field(s) when More plus the floors do not fit (a field cannot fold into a menu,
+    so it just goes; it returns when there is room). At 320/35% (an 80px bar) the select hides and More is fully inside;
+    at 50% (118px) the select is 66px and readable.
+  - **Open menu while the folded set changes** (desktop major): the focused row is found again by its source button. If the
+    source stays in More, focus goes to its new row; if it left More but More stays, the menu closes and focus goes to the
+    button now visible. `menu.hide()` runs before the focus move (it would otherwise hand focus back to More). Never the page.
+  - **Quote chord** (desktop D6): not a keys bug. Key identity binds a shifted symbol by the character it types (`?` is `?`
+    on every layout), and the browser reports `>` for the physical chord, so `Mod+Shift+.` could never match. The demo binds
+    `Mod+>` (hint and chord agree: checked with a real `Meta+Shift+>` press in Chromium); a node test pins the rule.
+  - **Disabled row**: only the label and icon dim (opacity .5); the reason and the focus ring keep full strength. Sampled
+    on a focused Redo row: reason text 4.82:1 on the row background, ring 4.27:1.
+  - **Disabled reason read twice**: the visible `.why` is `aria-hidden`; `aria-description` stays the one place it is announced.
+  - **Zero-width bar**: the host's `min-inline-size` is `max(--x3-control-h, --x3-hit)` (More's width), so a flex item with no
+    width shows More with everything folded instead of nothing; DEV warns once (card: give it `flex: 1`; `min-width: 0` was
+    never needed because the bar is size-contained).
+  - **Separators** get `aria-orientation="vertical"` (an author's own value stays).
+  - **Phone demo** (phone-r2-2): Bold and Italic outrank Undo and Redo, so a phone shows a live formatting action; the steps
+    are split into pointer-aware pairs (`@media (pointer:coarse)` shows the tap, tap-for-More and press-and-hold wording).
+  - Tests: 9 new in `test/dom/toolbar.test.js` (the forced-colours rule test there is replaced), 1 in `test/dom/icons.test.js`
+    (forced colours via the runner's `media` command; Chromium only), 1 in `test/node/keys.test.mjs`. Each new test was run
+    with its fix reverted and failed: refold focus (both tests), hr orientation, reason `aria-hidden`, row dimming (new
+    test and the updated old one), host minimum width, field floor, forced icons.
+  - Toolbar budget stays 4.3 KB: 4.22 measured (the CSS comments moved out of the template string, ~0.3 KB).
+  - Gates: see the reply.
 
 ## Phase 6 — App migrations
 

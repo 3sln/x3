@@ -1,4 +1,5 @@
 import {expect} from 'chai';
+import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {registerIconSet, defineIcon} from '../../src/core/index.js';
 import '../../src/icons/material/index.js';
@@ -418,5 +419,21 @@ describe('icons: batching', () => {
     expect([...doc.querySelectorAll('x3ui-icon')].every(e => e.shadowRoot.querySelector('svg').childElementCount > 0)).to.equal(true);
     console.log(`[icons] 500 icons, one flush: ${ui.icons.stats.last.ms} ms (${navigator.userAgent.includes('Firefox') ? 'Firefox' : 'Chromium'})`);
     expect(ui.icons.stats.last.ms).to.be.lessThan(250);
+  });
+});
+
+describe('icons: forced colours', () => {
+  it('the glyph follows the text colour (currentColor), not CanvasText', async function () {
+    if (navigator.userAgent.includes('Firefox')) this.skip();
+    const {doc, win} = await frame({body: '<div style="color:Highlight"></div>'});
+    const el = icon(doc, {key: 'close'}, doc.querySelector('div'));
+    await settle(win);
+    await executeServerCommand('media', {forcedColors: 'active'});
+    try {
+      await settle(win);
+      const c = win.getComputedStyle(el.shadowRoot.querySelector('svg'));
+      expect(c.stroke).to.equal(c.color);
+      expect(c.color).to.not.equal('rgb(0, 0, 0)');
+    } finally { await executeServerCommand('media', {forcedColors: 'none'}); }
   });
 });

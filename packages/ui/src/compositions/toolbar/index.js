@@ -34,24 +34,24 @@ import {i18n} from '../../core/i18n.js';
 import {fillMenu} from '../../core/menu.js';
 import {showAria} from '../../core/keys-display.js';
 
+// CSS notes: pinned fields may shrink so More stays inside the bar (they measure at natural width; the fold keeps them above a
+// readable floor or hides them); `!important` on the hr because the page's own hr rules (outer context) would beat ::slotted;
+// menu entries live in this shadow tree, so these beat the menu's ::slotted base styles; an unavailable row dims its label and
+// icon only, so the reason and the focus ring keep full contrast; plain rows keep the check gutter when any row is checkable.
 export const TOOLBAR_CSS = `
-:host{display:flex;align-items:center;gap:var(--x3-space-1);min-inline-size:0;max-inline-size:100%;overflow:clip;overflow-clip-margin:4px;contain:inline-size}
+:host{display:flex;align-items:center;gap:var(--x3-space-1);min-inline-size:max(var(--x3-control-h),var(--x3-hit));max-inline-size:100%;overflow:clip;overflow-clip-margin:4px;contain:inline-size}
 slot{display:contents}
 ::slotted(*){flex:none}
-/* pinned fields may shrink so More always stays inside the bar (measured at their natural width) */
 ::slotted(:is(select,textarea,input)){flex:0 1 auto;min-inline-size:0}
 :host(:state(measuring)) ::slotted(:is(select,textarea,input)){flex:none}
 ::slotted([hidden]),.more[hidden]{display:none!important}
-/* important: the page's own hr rules (outer context) would otherwise win over ::slotted */
 ::slotted(hr){align-self:stretch!important;block-size:auto!important;inline-size:1px!important;margin:.375rem var(--x3-space-1)!important;border:0!important;border-inline-start:1px solid var(--x3-line)!important}
 .more{flex:none}
-/* menu entries live in this shadow tree, so these beat the menu's ::slotted base styles */
-x3ui-menu>:is(:disabled,[aria-disabled=true]){opacity:.5;cursor:default}
-/* one text column: plain rows keep the check gutter when a row is checkable */
+x3ui-menu>:is(:disabled,[aria-disabled=true]){cursor:default}
+x3ui-menu>:is(:disabled,[aria-disabled=true]) :is(.t>:first-child,x3ui-icon){opacity:.5}
 x3ui-menu:has(>[aria-checked])>button:not([aria-checked])::before{content:"";inline-size:var(--x3-icon-size);flex:none}
 .t{display:flex;flex-direction:column;min-inline-size:0;text-align:start}
 .why{font-size:var(--x3-text-xs);color:var(--x3-fg-muted);white-space:normal}
-@media (forced-colors:active){::slotted(button),x3ui-menu>button{--x3-icon-color:currentColor}}
 @media (pointer:coarse){:host{min-block-size:var(--x3-hit)}::slotted(button),.more{min-block-size:var(--x3-hit);min-inline-size:var(--x3-hit)}}
 `;
 
@@ -72,7 +72,7 @@ export function install(ui, options = {}) {
 function define(win) {
   if (win.customElements.get('x3ui-toolbar')) return;
   win.customElements.define('x3ui-toolbar', class X3Toolbar extends win.HTMLElement {
-    #more; #menu; #ro; #int = null; #pairs = []; #sig = null; #active = null; #w = -1; #items = []; #skipped = []; #wd = new Map(); #moreW = 0; #gap = 0; #kids = 0; #tipped = new WeakSet(); #binds = new Map(); #warned = false; #offCmd; #unwatch; #raf = 0; #ui = null; #cmds = null;
+    #more; #menu; #ro; #int = null; #pairs = []; #sig = null; #active = null; #w = -1; #items = []; #skipped = []; #wd = new Map(); #moreW = 0; #gap = 0; #kids = 0; #tipped = new WeakSet(); #binds = new Map(); #warned = false; #warnedW = false; #offCmd; #unwatch; #raf = 0; #ui = null; #cmds = null;
     constructor() {
       super();
       try { this.#int = this.attachInternals(); } catch { /* old engine */ }
@@ -133,6 +133,7 @@ function define(win) {
       if (!this.isConnected || !this.#ui) return;
       const kids = [...this.children];
       for (const k of kids) { // bind data-command buttons once per name
+        if (isSep(k) && !k.hasAttribute('aria-orientation')) k.setAttribute('aria-orientation', 'vertical'); // a divider in a horizontal bar
         const name = k.getAttribute('data-command'), had = this.#binds.get(k);
         if (had && had.name !== name) { had.off(); this.#binds.delete(k); }
         if (name && this.#cmds && !this.#binds.has(k) && k.localName === 'button') this.#binds.set(k, {name, off: this.#cmds.bind(k, name)});
@@ -181,7 +182,8 @@ function define(win) {
         while (out.length && isSep(out.at(-1))) out.pop();
         return out;
       };
-      const width = (list, extra) => list.reduce((s, k) => s + wd.get(k), extra) + gap * (list.length - 1 + (extra ? 1 : 0));
+      const em = 4 * parseFloat(getComputedStyle(this).fontSize); // a field's floor: about four characters
+      const width = (list, extra, floor) => list.reduce((s, k) => s + (floor && k.matches(FIELD) ? Math.min(wd.get(k), em) : wd.get(k)), extra) + gap * (list.length - 1 + (extra ? 1 : 0));
       let keep = new Set(items);
       if (width(shown(keep), 0) > avail + 0.5) {
         const canFold = k => k.localName === 'button';
@@ -193,6 +195,11 @@ function define(win) {
           keep = trial;
         }
       }
+      // Fields shrink to their floor to keep More inside the bar; when even that does not fit, the last ones hide.
+      if (items.some(k => k.localName === 'button' && !isSep(k) && !keep.has(k))) {
+        const fields = items.filter(k => k.matches(FIELD) && keep.has(k));
+        while (fields.length && width(shown(keep), moreW, true) > avail + 0.5) keep.delete(fields.pop());
+      }
       const vis = new Set(shown(keep));
       const entries = []; // menu content in DOM order, '-' where a separator folded between entries
       const origs = [];
@@ -201,6 +208,7 @@ function define(win) {
         folded.add(k);
         k.hidden = true;
         if (isSep(k)) { if (entries.length && entries.at(-1) !== '-') entries.push('-'); continue; }
+        if (k.localName !== 'button') continue; // a field that cannot keep its floor just hides
         origs.push(k);
         entries.push({label: labelOf(k), icon: k.querySelector('x3ui-icon')?.getAttribute('key'), run: () => k.click()}); // an unavailable command refuses itself (the commands driver's `refused`)
       }
@@ -216,7 +224,7 @@ function define(win) {
           const t = b.ownerDocument.createElement('span'), l = b.querySelector('span');
           t.className = 't';
           l.replaceWith(t);
-          t.append(l, Object.assign(b.ownerDocument.createElement('span'), {className: 'why'}));
+          t.append(l, Object.assign(b.ownerDocument.createElement('span'), {className: 'why', ariaHidden: 'true'})); // the reason is the description's, not the name's
         }
         const btns = [...this.#menu.children].filter(c => c.localName === 'button');
         this.#pairs = origs.map((k, i) => [btns[i], k]);
@@ -224,13 +232,19 @@ function define(win) {
       }
       this.#sync();
       this.#rove();
-      // Focus never falls to the page: a folded button hands it to More; when More goes, it goes on to the
-      // button that was focused in the menu, else the last control, and the menu closes after.
-      const was = old[focus.entry]?.[1];
+      // Focus never falls to the page. A folded button hands it to More. With the menu open, the focused row
+      // stays on its source's row; if that source left More, it goes to the button now visible and the menu
+      // closes; when More goes, to the last control.
+      const was = old[focus.entry]?.[1], row = was && this.#pairs.find(p => p[1] === was)?.[0];
       const to = focus.el && folded.has(focus.el) ? this.#more
-        : focus.more && moreGone ? (was && !folded.has(was) ? was : this.#stops().at(-1)) : null;
+        : focus.more && focus.entry >= 0 ? (row ?? (was && !folded.has(was) ? was : this.#stops().at(-1)))
+        : focus.more && moreGone ? this.#stops().at(-1) : null;
+      if (moreGone || (focus.entry >= 0 && !row)) this.#menu.hide();
       if (to) to.focus({preventScroll: true});
-      if (moreGone) this.#menu.hide();
+      if (DEV && !this.#warnedW && items.some(k => k.localName === 'button') && avail <= parseFloat(getComputedStyle(this).minInlineSize) + 0.5) {
+        this.#warnedW = true;
+        console.warn('x3ui-toolbar: the bar is only its minimum width wide, so every action is folded. Its width comes from its container: inside a flex row give it flex: 1.', this);
+      }
       if (DEV && !this.#warned && !origs.length) {
         const max = this.#ui.env().compact ? 3 : 7;
         if (items.filter(k => !isSep(k)).length > max) {
