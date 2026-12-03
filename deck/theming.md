@@ -111,7 +111,7 @@ Overrides replace any `--x3-*` colour token. They are checked like derived value
 ### What you can rely on
 
 - Text, lines, graphics and the focus ring meet their floors on every surface they can sit on (`bg`, `surface-1..3`, `surface-float`), checked on the emitted string, so rounding cannot break a floor. Floors are listed in [Accessibility and contrast](./?c=%2Faccessibility.md).
-- `accent` keeps your seed if its label colour (`accent-ink`, near white or near black) reaches 4.5:1; otherwise it moves the minimum distance. `accent-text`, `accent-graphic` and `focus` are solved separately, so a light accent such as yellow still gives visible scrubbers and readable links.
+- `accent` keeps your seed if its label colour (`accent-ink`, near white or near black) reaches 4.5:1; otherwise it moves the minimum distance. `accent-text`, `accent-graphic`, `accent-progress` and `focus` are solved separately, so a light accent such as yellow still gives visible scrubbers and readable links.
 - Status colours use fixed hues: danger 27, warning 70, success 152, info 245.
 - Greys lean toward the background's hue (or the accent's, if the background is grey).
 - The more-contrast set is derived with higher floors and selected by `--x3-contrast`.

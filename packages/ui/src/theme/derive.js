@@ -163,7 +163,7 @@ export function deriveTheme(input, opts) {
   }
   const fillVsBg = contrast(col('--x3-accent'), col('--x3-bg'));
   R.fillVsGround = +fillVsBg.toFixed(2);
-  if (fillVsBg < 1.4) R.warnings.push(`Accent fill is ${fillVsBg.toFixed(2)}:1 against the ground: primary buttons read by their label only. Progress and toggles use --x3-accent-graphic instead.`);
+  if (fillVsBg < 1.4) R.warnings.push(`Accent fill is ${fillVsBg.toFixed(2)}:1 against the ground: primary buttons read by their label only. Toggles use --x3-accent-graphic and progress fills --x3-accent-progress instead.`);
   const by = n => R.pairs.find(p => p.name === n)?.min;
   Object.assign(R, {fg: by('fg'), muted: by('fg-muted'), accentText: by('accent-text'), graphic: by('accent-graphic'), focus: by('focus'), accentInk: by('accent-ink')});
 
