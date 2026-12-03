@@ -3405,6 +3405,37 @@ core patches.
   - Harness (Chromium): 820x1180 touch with a key seen: recorder shows `<kbd>Q</kbd> …` (38 px wide, display flex); 320x640 sheet
     scrolled to half: Close visible at the top of the dialog.
 
+- [x] **P5.36 Settings + fields trial — round 3 fixes.** Quorum round 3 (`.claude/coord/trials/settings/round-3/synthesis.md`, build
+  9e90e2e): every Fix item; D4 stays an upstream Chromium limitation (no change). Commit: see branch.
+  - **Two tabs (major):** reproduced first with two pages in one context (tab B kept Medium and off after tab A saved Large and Justify).
+    Not the library: the store contract already says changes from elsewhere fire the cell, and the built-in `localStore` follows
+    `storage` events (the local rows updated). The demo's pretend server held plain cells and never listened. It now follows
+    `storage` events on its frame for its keys (a removed key and `clear()` too), so a save, a Reset all and an Undo in one tab show in
+    the other, the sample page included.
+  - **Sample follows Theme:** dark (chosen, or the device's under "Match the system", live) gives light text on a dark page that keeps
+    the tint at 14%; light restores `#222` on the tint.
+  - **Undo vs. early edit:** an edit (a control's write or a row Reset) made while Reset all is still saving sets a flag; when the reset
+    settles the outcome is shown without Undo (toast variant too), and the snapshot is taken as before, so the next edit still ends it.
+  - **Draft commit:** reproduced at 1280 (text column about 110 px: "Changed" and "Reset" wrapped to 54 px, the line was 28 px when
+    empty, rows moved 26 px). Changed and Reset are now always laid out and hidden (`visibility`, so out of the tab order and the AX
+    tree) until the setting changes, so the wrapped height is reserved too: row tops are identical before and after and the click
+    lands. Cost: every row at this width reserves the wrapped line.
+  - **Filter:** a visible `<label>` "Filter settings" above the field (muted token, over 4.5:1) names it; the placeholder and
+    `aria-label` are gone.
+  - **Fields table:** edge shadows while it can scroll (local and scroll background layers), the scroller is a focusable
+    `role=region` named "Presentations by surface"; the legend and fields.md explain `—` (no control there or after falling back;
+    `fl.presentation` is null).
+  - **Firefox:** with the demo reading the device's `prefers-color-scheme`, the shadow-root demo harness hit `getComputedStyle(...)` returning
+    null in the settings view's resize callback (Firefox returns null for a frame that is hidden or going away); the view now tolerates it.
+  - **Decision (D-pending):** raise settings view 5.15 -> 5.25 KB (5.20 measured; fields stays 4.97 of 5). **Why:** the filter label,
+    the always-laid-out meta and the edit flag; trimmed two redundant CSS rules first (-15 B, still 52 B over). **Alternatives:**
+    keep the conditional meta and reserve a fixed two-line height (same bytes, taller rows everywhere); drop the failure report.
+  - Tests (Chromium + Firefox): settings.test.js "trial round 3 (P5.36)" blocks (wrapped-line row shift, filter label, early edit, two
+    tabs by a dispatched `storage` event, dark sample, table cue); existing Changed/Reset selectors now use `.meta.on`. With the
+    sources reverted all new tests failed (one Firefox flake in the keyboard-reveal test reran clean).
+  - Harness (Chromium): 1280x800 two tabs in one context (Large, Justify, Reset all and dark theme all reach tab B within 2 s;
+    draft commit by pointer: select focused, tops unchanged); 320x640 touch (table shows the edge shadow and is focusable, filter
+    label shown).
 
 ## Phase 6 — App migrations
 

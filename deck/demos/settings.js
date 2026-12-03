@@ -37,6 +37,9 @@ export default driver => {
         synced.cell(id).setValue(v); ok();
       }, 700)),
     };
+    // another tab's write arrives as a storage event: the cell follows, like any change from elsewhere (a removed key too)
+    const stored = e => { for (const id of e.key == null ? [...cells.keys()] : e.key.startsWith(KEY) ? [e.key.slice(KEY.length)] : []) cells.get(id)?.setValue(kept(id)); };
+    page.contentWindow.addEventListener('storage', stored);
     const ui = install(doc, {app: 'reader-demo'});
     const {commands, settings} = spine(ui, {stores: {synced}, link: d => `#settings/${d.id}`});
     const search = appSearch.install(ui, {commands});
@@ -46,7 +49,7 @@ export default driver => {
         header label{display:flex;gap:8px;align-items:center;min-block-size:max(2.75rem,var(--x3-hit,0px))}
         header input{inline-size:1.5rem;block-size:1.5rem;margin:0}
         x3ui-search{flex:1 1 14rem}
-        article{margin-block-start:12px;padding:12px;border-radius:var(--x3-radius-3);color:#222}
+        article{margin-block-start:12px;padding:12px;border-radius:var(--x3-radius-3)}
       </style>
       <header><x3ui-search placeholder="Search settings"></x3ui-search><label><input type="checkbox" class="off"> Work offline</label></header>
       <x3ui-settings></x3ui-settings>
@@ -65,12 +68,17 @@ export default driver => {
 
     // The page follows the settings' cells: no repaint calls.
     const article = doc.querySelector('article'), by = doc.querySelector('.by'), v = id => settings.cell(id).getValue();
+    // the sample follows Theme too: dark (chosen, or the device's under "Match the system") darkens the page and keeps the tint in it
+    const system = container.ownerDocument.defaultView.matchMedia('(prefers-color-scheme: dark)');
+    const dark = () => v('theme') === 'dark' || (v('theme') === 'system' && system.matches);
     const paint = () => {
       by.textContent = `— ${v('name')}`;
-      Object.assign(article.style, {lineHeight: v('zoom'), padding: `${v('margin')}rem`, fontSize: SIZES.find(s => s[0] === v('size'))[2], textAlign: v('justify') ? 'justify' : 'start', background: v('tint')});
+      Object.assign(article.style, {lineHeight: v('zoom'), padding: `${v('margin')}rem`, fontSize: SIZES.find(s => s[0] === v('size'))[2], textAlign: v('justify') ? 'justify' : 'start',
+        color: dark() ? '#eee' : '#222', background: dark() ? `color-mix(in oklab, ${v('tint')} 14%, #111)` : v('tint')});
     };
+    system.addEventListener('change', paint);
     const scheme = () => { doc.documentElement.style.colorScheme = v('theme') === 'system' ? 'light dark' : v('theme'); };
-    for (const id of ['size', 'justify', 'tint', 'zoom', 'margin', 'name']) settings.cell(id).onDirty(paint);
+    for (const id of ['size', 'justify', 'tint', 'zoom', 'margin', 'name', 'theme']) settings.cell(id).onDirty(paint);
     settings.cell('theme').onDirty(scheme);
     settings.cell('justify').onDirty(() => say(`Justify text is ${v('justify') ? 'on' : 'off'}: the whole row operates the setting; only its arrow icon leaves for the settings page.`));
     paint(); scheme();

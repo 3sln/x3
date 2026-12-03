@@ -56,10 +56,14 @@ export default driver => {
     ];
     const panel = document.createElement('div'), table = document.createElement('table'), opts = document.createElement('div'), scroll = document.createElement('div'), legend = document.createElement('p');
     panel.style.cssText = 'display:grid;gap:var(--x3-space-3);max-inline-size:30rem';
-    scroll.style.cssText = 'overflow-x:auto;max-inline-size:100%';
+    // scrolls sideways when it must: the edges fade while there is more to see, and the box is a named, focusable region
+    scroll.style.cssText = 'overflow-x:auto;max-inline-size:100%;background:linear-gradient(to right,var(--x3-bg) 30%,transparent) left/2rem 100% no-repeat local,linear-gradient(to left,var(--x3-bg) 30%,transparent) right/2rem 100% no-repeat local,radial-gradient(farthest-side at 0 50%,var(--x3-line-strong),transparent) left/.6rem 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,var(--x3-line-strong),transparent) right/.6rem 100% no-repeat scroll';
+    scroll.tabIndex = 0;
+    scroll.setAttribute('role', 'region');
+    scroll.setAttribute('aria-label', 'Presentations by surface');
     table.style.cssText = 'border-collapse:collapse;font-size:var(--x3-text-sm);overflow-wrap:normal;word-break:normal;white-space:nowrap';
     legend.style.cssText = 'font-size:var(--x3-text-sm);color:var(--x3-fg-muted);margin:var(--x3-space-2) 0 0';
-    legend.textContent = '“a ← b”: the surface asked for b, the type has no control for b here (the nook brings the strip, drag and hint controls; this page has none), so a, the next fallback, is used.';
+    legend.textContent = '“a ← b”: the surface asked for b, the type has no control for b here (the nook brings the strip, drag and hint controls; this page has none), so a, the next fallback, is used. “—”: the type has no control there or after falling back (fl.presentation returns null).';
     scroll.append(table);
     opts.style.cssText = 'display:grid;gap:var(--x3-space-2);margin-block:var(--x3-space-3)';
     const say = narrate();
