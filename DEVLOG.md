@@ -2697,11 +2697,11 @@ core patches.
   - **No core change.** The tooltip reason rides on `data-tip`; the reachable disabled row is a toolbar capture handler.
     Upstream wish (not needed now): `fillMenu` items with secondary text and `disabled` rows that stay focusable
     (`aria-disabled`), which would replace the handler and the `.t`/`.why` wrapping.
-  - **Decision (D-pending):** the toolbar's size budget goes 3.2 -> 4.3 KB (4.25 measured). **Why:** measure-once folding
+  - **Decision (D190):**  the toolbar's size budget goes 3.2 -> 4.3 KB (4.25 measured). **Why:** measure-once folding
     with focus handoff, hints, reasons and the menu key handler are ~1 KB of real behaviour the trial asked for; core is
     untouched (26.6/26.6 KB). **Alternatives:** drop the reachable disabled row (reason stays visible but unreachable), or
     move it into core's menu (no headroom).
-  - **Decision (D-pending):** a disabled reason in the tooltip is `data-tip` set by the toolbar, not a tooltip feature.
+  - **Decision (D191):**  a disabled reason in the tooltip is `data-tip` set by the toolbar, not a tooltip feature.
     **Why:** overlays are being fixed in parallel and core has zero headroom. **Alternatives:** tooltip appends
     `aria-description` for `aria-disabled` controls (benefits every command button; one line in core).
   - Gates: see the reply.
@@ -3712,6 +3712,16 @@ page flow; accent overuse broke "one accent per screen".
 ### D189 — P5.15: drag handlers for dialog sheets load lazily …
 **Decision**: drag handlers for dialog sheets load lazily (`dialog-sheet.js`). **Why:** core was at 26.54/26.6 KB and the fixes needed ~250 B. **Alternatives:** raise the budget (not allowed), drop the heading drag.
 (Recorded in the P5.15 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D190 — P5.17: the toolbar's size budget goes 3.2 -> 4.3 KB (4.25 …
+**Decision**: the toolbar's size budget goes 3.2 -> 4.3 KB (4.25 measured). **Why:** measure-once folding with focus handoff, hints, reasons and the menu key handler are ~1 KB of real behaviour the trial asked for; core is untouched (26.6/26.6 KB). **Alternatives:** drop the reachable disabled row (reason stays visible but unreachable), or move it into core's menu (no headroom).
+(Recorded in the P5.17 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D191 — P5.17: a disabled reason in the tooltip is `data-tip` set by the toolbar, not a tooltip …
+**Decision**: a disabled reason in the tooltip is `data-tip` set by the toolbar, not a tooltip feature. **Why:** overlays are being fixed in parallel and core has zero headroom. **Alternatives:** tooltip appends `aria-description` for `aria-disabled` controls (benefits every command button; one line in core).
+(Recorded in the P5.17 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
