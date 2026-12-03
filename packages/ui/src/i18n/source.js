@@ -259,6 +259,7 @@ export const source = {
   settings22: settings('Settings restored'),
   settings23: settings('Saved'),
   settings24: settings('Settings found: {n}', {n: ''}),
+  settings25: settings('Settings not reset: {n} ({reason})', {n: '', reason: ''}),
   nookSlots0: nook('Move {name} up', {name: ''}),
   nookSlots1: nook('Move {name} down', {name: ''}),
   nookSlots2: nook('Remove {name}', {name: ''}),

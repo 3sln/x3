@@ -81,7 +81,7 @@ The same field shows differently depending on where it is:
 
 "Fit" is `FAST.dragMax` (6) for a drag, `FAST.stripMax` (5) for a tap or click, and `FAST.hintMax` (9) for the keyboard; a toggle counts as two options.
 
-When a type has no control for the chosen presentation, the next one it has is used:
+When a type has no control for the chosen presentation, the next one it has is used. `fl.presentation` returns the presentation that won, not the one asked for. The `strip`, `drag` and `hint` controls exist only once the nook has loaded them, so on a page without a nook a range, toggle or choice asked for `strip` or `drag` gets `panel`, and one asked for `hint` gets `step`. The live table in the demo writes such a cell as `panel ← strip`: the surface asked for `strip`, the type has no control for it, so `panel` is used.
 
 | Asked for | Then tries |
 |---|---|
@@ -133,7 +133,8 @@ A control is a function:
 - Let go of everything when `signal` aborts.
 - Name the control by the field's label, keep it keyboard reachable, and show focus ([Accessibility](./?c=%2Faccessibility.md)).
 - A `step` control returns a quick-pick step `{title, sources, onPick}` instead of an element ([Quick pick](./?c=%2Fpick.md)).
-- Typed controls (number, text) mark a value they cannot take with `aria-invalid` and say why beside the field (the type's `validate` reason, announced as an alert). Escape drops a draft back to the stored value and is consumed; with no draft it passes on. A custom text control should do the same.
+- Typed controls (number, text) mark a value they cannot take with `aria-invalid` and say why beside the field (the type's `validate` reason, announced as an alert). Escape drops a draft back to the stored value and is consumed; with no draft it passes on. A custom text control does the same with `fl.invalid(input, reason)`, using `fl.reason(field, text)` for the words. A number's reason names its range: “Enter a number from 1 to 20”.
+- A focused control scrolls into view above the on-screen keyboard, wherever the driver renders it (`fl.reveal(el, signal)` does the same for an input of your own).
 - Instead of a function, give a custom element's tag name: the element is created and gets `field`, `cell`, `set`, `surface`, `presentation` and `signal` as properties.
 
 `fl.control(field, context)` makes the control: the field's own `control` first (a function or tag for every presentation but `step`, or `{[presentation]: control}`), then an app-wide override, then the type's.
@@ -160,6 +161,8 @@ const off = fl.type('duration', {
 | `resolve(rule)` | add a presentation rule; returns a disposer |
 | `presentation(field, {surface, input, count, fields})` | the presentation to use, or null |
 | `reason(field, text)` | why `text` is not a value for the field (the type's `validate` reason), else null |
+| `invalid(el, reason, at?)` | mark `el` invalid with `reason` (null clears it): `aria-invalid`, and the reason as an alert after `at` (default `el`), named by `aria-errormessage` |
+| `reveal(el, signal)` | keep `el`, or what is focused inside it, above the on-screen keyboard while it has focus |
 | `provide(presentation, {[type]: control})` | give types that have no control for a presentation one (app overrides still win) |
 | `control(field, context)` | the control (or step), or null |
 | `check(field)` | the development check; returns the field |

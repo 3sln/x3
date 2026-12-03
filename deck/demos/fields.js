@@ -2,6 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import {cell} from '@3sln/dodo/reactive';
+import {defaultRule} from '@3sln/ui/fields';
 
 // A podcast app's sleep-timer panel, built from field schemas. Fields of every built-in type, plus "Stop after":
 // a `duration` type the app adds once (format, parse, validate and its own control), and from then on every
@@ -15,7 +16,7 @@ export default driver => {
       'Press <b>−5</b> or <b>+5</b>, or type <code>45:00</code> in <b>Stop after</b>: the app’s own <code>duration</code> type parses and checks it.',
       'Type <code>abc</code> there, or <code>12</code> in <b>Retries</b>: the field is marked invalid, says why, and the timer keeps its value. <kbd>Esc</kbd> drops the draft.',
       'Change <b>Speed</b>, <b>Title</b>, <b>Tint</b> or <b>When it stops</b>: each control reads a cell and writes through <code>set</code>.',
-      'Tick the two boxes under the table: a resolver rule and an override change the table at once, and the controls above are made again.',
+      'Tick the two boxes under the table: a resolver rule and an override change the table at once, and the controls above are made again: <b>When it stops</b> becomes a row of buttons, and <b>Fade out</b> a checkbox.',
     ));
     const root = container.getRootNode();
     if (root instanceof ShadowRoot && !root.adoptedStyleSheets.includes(fl.css.fields)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, fl.css.fields];
@@ -25,7 +26,7 @@ export default driver => {
     const off = fl.type('duration', {
       validate: v => (Number.isInteger(v) && v > 0 && v <= 4 * 3600 ? null : 'not a time up to 4 hours'),
       format: mmss,
-      parse: t => { const m = /^(\d+)(?::(\d\d))?$/.exec(t.trim()); return m ? +m[1] * 60 + +(m[2] ?? 0) : undefined; },
+      parse: t => { const m = /^(\d+)(?::(\d\d))?$/.exec(t.trim()); return m ? +m[1] * 60 + +(m[2] ?? 0) : NaN; }, // text that is no time is a value validate() refuses, with its reason
       controls: {inline: (f, {cell: c, set, signal: s}) => {
         const box = document.createElement('span'), text = document.createElement('input');
         box.style.cssText = 'display:inline-flex;gap:4px;align-items:center';
@@ -33,9 +34,9 @@ export default driver => {
         text.size = 6;
         const step = d => { const b = document.createElement('button'); b.type = 'button'; b.className = 'x3-secondary'; b.textContent = d > 0 ? '+5' : '−5';
           b.setAttribute('aria-label', `${d > 0 ? 'Add' : 'Take'} 5 minutes`); b.onclick = () => set(Math.max(300, c.getValue() + d * 300)); return b; };
-        const show = () => { text.value = mmss(c.getValue()); text.removeAttribute('aria-invalid'); };
-        text.addEventListener('change', () => { const v = fl.parse(f, text.value); if (v === undefined) text.setAttribute('aria-invalid', 'true'); else set(v); });
-        text.addEventListener('keydown', e => { if (e.key === 'Escape' && text.value !== mmss(c.getValue())) { e.preventDefault(); e.stopPropagation(); show(); } });
+        const show = () => { text.value = mmss(c.getValue()); fl.invalid(text, null, box); text.removeAttribute('aria-invalid'); };
+        text.addEventListener('change', () => { const why = fl.reason(f, text.value); fl.invalid(text, why, box); if (!why) set(fl.parse(f, text.value)); });
+        text.addEventListener('keydown', e => { if (e.key === 'Escape' && (text.value !== mmss(c.getValue()) || text.getAttribute('aria-invalid') === 'true')) { e.preventDefault(); e.stopPropagation(); show(); } });
         s.addEventListener('abort', c.onDirty(show));
         show();
         box.append(step(-1), text, step(1));
@@ -53,9 +54,13 @@ export default driver => {
       {id: 'tries', label: 'Retries', type: 'number', min: 1, max: 9},
       {id: 'tint', label: 'Tint', type: 'color'},
     ];
-    const panel = document.createElement('div'), table = document.createElement('table'), opts = document.createElement('div');
+    const panel = document.createElement('div'), table = document.createElement('table'), opts = document.createElement('div'), scroll = document.createElement('div'), legend = document.createElement('p');
     panel.style.cssText = 'display:grid;gap:var(--x3-space-3);max-inline-size:30rem';
-    table.style.cssText = 'border-collapse:collapse;font-size:var(--x3-text-sm);max-inline-size:100%';
+    scroll.style.cssText = 'overflow-x:auto;max-inline-size:100%';
+    table.style.cssText = 'border-collapse:collapse;font-size:var(--x3-text-sm);overflow-wrap:normal;word-break:normal;white-space:nowrap';
+    legend.style.cssText = 'font-size:var(--x3-text-sm);color:var(--x3-fg-muted);margin:var(--x3-space-2) 0 0';
+    legend.textContent = '“a ← b”: the surface asked for b, the type has no control for b here (the nook brings the strip, drag and hint controls; this page has none), so a, the next fallback, is used.';
+    scroll.append(table);
     opts.style.cssText = 'display:grid;gap:var(--x3-space-2);margin-block:var(--x3-space-3)';
     const say = narrate();
     let ac = null;
@@ -76,28 +81,49 @@ export default driver => {
     };
 
     // Which presentation each type gets on each surface (fl.presentation), live.
-    const SURFACES = [['row', {}], ['palette', {}], ['nook', {input: 'pointer'}], ['nook', {input: 'touch-drag'}]];
+    const SURFACES = [['row', 'row', {}], ['palette', 'palette', {}], ['nook pointer', 'nook', {input: 'pointer'}], ['nook touch', 'nook', {input: 'touch-drag'}]];
+    let asked = false; // the resolver rule below is on
+    const shown = (f, surface, o) => {
+      const got = fl.presentation(f, {surface, ...o});
+      const want = asked && f.type === 'choice' && surface === 'row' ? 'panel' : defaultRule({type: f.type, surface, input: o.input, count: f.options?.length ?? 0});
+      return got && got !== want ? `${got} ← ${want}` : got ?? '—';
+    };
     const draw = () => {
       table.replaceChildren();
       const head = table.insertRow();
-      for (const t of ['type', ...SURFACES.map(([s, o]) => (o.input ? `${s} (${o.input})` : s))]) { const th = document.createElement('th'); th.textContent = t; th.style.cssText = 'text-align:start;padding:2px 10px 2px 0;font-weight:var(--x3-weight-strong)'; head.append(th); }
+      for (const t of ['type', ...SURFACES.map(([label]) => label)]) { const th = document.createElement('th'); th.textContent = t; th.style.cssText = 'text-align:start;padding:2px 10px 2px 0;font-weight:var(--x3-weight-strong)'; head.append(th); }
       for (const f of schema) {
-        const tr = table.insertRow(), cells = [f.type, ...SURFACES.map(([surface, o]) => fl.presentation(f, {surface, ...o}) ?? '—')];
+        const tr = table.insertRow(), cells = [f.type, ...SURFACES.map(([, surface, o]) => shown(f, surface, o))];
         cells.forEach((text, i) => { const td = tr.insertCell(); td.textContent = text; td.style.cssText = `padding:2px 10px 2px 0;${i ? 'font-family:var(--x3-font-mono)' : ''}`; });
       }
     };
     const toggle = (text, on, undo) => {
       const l = document.createElement('label'), c = document.createElement('input');
       c.type = 'checkbox';
-      l.style.cssText = 'display:flex;gap:.5rem;align-items:center';
+      l.style.cssText = 'display:flex;gap:.5rem;align-items:center;min-block-size:max(2.75rem,var(--x3-hit,0px))';
       let dispose = null;
       c.onchange = () => { if (c.checked) dispose = on(); else { dispose?.(); dispose = null; } draw(); build(); };
       l.append(c, text);
       signal.addEventListener('abort', () => dispose?.());
       return l;
     };
+    const segmented = (f, {cell: c, set, signal: s}) => {
+      const g = document.createElement('span');
+      g.setAttribute('role', 'group');
+      g.setAttribute('aria-label', f.label);
+      g.style.cssText = 'display:inline-flex;flex-wrap:wrap;gap:4px';
+      const paint = () => [...g.children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(c.getValue()))));
+      for (const o of f.options) { const b = document.createElement('button'); b.type = 'button'; b.className = 'x3-secondary'; b.textContent = o.label; b.dataset.v = String(o.value); b.onclick = () => set(o.value); g.append(b); }
+      s.addEventListener('abort', c.onDirty(paint));
+      paint();
+      return g;
+    };
     opts.append(
-      toggle('fl.resolve: ask a choice in a row as a panel select (rule: type choice, surface row)', () => fl.resolve(({type, surface}) => (type === 'choice' && surface === 'row' ? 'panel' : undefined))),
+      toggle('fl.resolve: ask a choice in a row as a panel (rule: type choice, surface row); this page draws a panel choice as buttons', () => {
+        asked = true;
+        const rule = fl.resolve(({type, surface}) => (type === 'choice' && surface === 'row' ? 'panel' : undefined)), buttons = fl.override('choice', 'panel', segmented);
+        return () => { asked = false; rule(); buttons(); };
+      }),
       toggle('fl.override: draw every toggle in a row as a checkbox', () => fl.override('toggle', 'inline', (f, {cell: c, set, signal: s}) => {
         const b = document.createElement('input');
         b.type = 'checkbox';
@@ -111,7 +137,8 @@ export default driver => {
     draw();
     build();
     container.insertBefore(panel, container.lastChild);
-    container.insertBefore(table, container.lastChild);
+    container.insertBefore(scroll, container.lastChild);
+    container.insertBefore(legend, container.lastChild);
     container.insertBefore(opts, container.lastChild);
     signal.addEventListener('abort', () => { ac.abort(); off(); container.replaceChildren(); });
   });

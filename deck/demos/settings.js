@@ -43,6 +43,8 @@ export default driver => {
     doc.body.innerHTML = `<style>
         body{margin:0;padding:16px;background:var(--x3-bg);color:var(--x3-fg)}
         header{display:flex;gap:8px;flex-wrap:wrap;align-items:start;margin-block-end:12px}
+        header label{display:flex;gap:8px;align-items:center;min-block-size:max(2.75rem,var(--x3-hit,0px))}
+        header input{inline-size:1.5rem;block-size:1.5rem;margin:0}
         x3ui-search{flex:1 1 14rem}
         article{margin-block-start:12px;padding:12px;border-radius:var(--x3-radius-3);color:#222}
       </style>
@@ -63,8 +65,10 @@ export default driver => {
 
     // The page follows the settings' cells: no repaint calls.
     const article = doc.querySelector('article'), by = doc.querySelector('.by'), v = id => settings.cell(id).getValue();
-    const paint = () => by.textContent = `— ${v('name')}`;
-    Object.assign(article.style, {lineHeight: v('zoom'), padding: `${v('margin')}rem`, fontSize: SIZES.find(s => s[0] === v('size'))[2], textAlign: v('justify') ? 'justify' : 'start', background: v('tint')});
+    const paint = () => {
+      by.textContent = `— ${v('name')}`;
+      Object.assign(article.style, {lineHeight: v('zoom'), padding: `${v('margin')}rem`, fontSize: SIZES.find(s => s[0] === v('size'))[2], textAlign: v('justify') ? 'justify' : 'start', background: v('tint')});
+    };
     const scheme = () => { doc.documentElement.style.colorScheme = v('theme') === 'system' ? 'light dark' : v('theme'); };
     for (const id of ['size', 'justify', 'tint', 'zoom', 'margin', 'name']) settings.cell(id).onDirty(paint);
     settings.cell('theme').onDirty(scheme);
@@ -76,17 +80,28 @@ export default driver => {
         : s.state === 'error' ? `The write failed (${s.reason}): the size went back to what the server has, and the row says why.`
           : 'Saved: every device that reads this store now gets the new size.');
     });
-    page.contentWindow.addEventListener('hashchange', () => say(`The link went to ${page.contentWindow.location.hash}: the app’s own settings page would open there.`));
-    // the sheet a touch on the search opens sits at the iframe's bottom edge: bring the whole frame into the panel's view
-    doc.addEventListener('click', e => { if (e.target.closest?.('x3ui-search')) { page.scrollIntoView({block: 'nearest'}); escape(); } }, true);
-    // on a short touch screen (a landscape phone) the panel is a small scroll box: while the sheet is open the frame
-    // leaves it and fills the visual viewport, so the sheet (and the keyboard above which it sits) has the whole screen
+    // the app answers its own link: open the setting's group, bring the row into view and flash it
+    const screen = doc.querySelector('x3ui-settings');
+    page.contentWindow.addEventListener('hashchange', async () => {
+      const hash = page.contentWindow.location.hash, def = settings.field(hash.replace('#settings/', ''));
+      say(`The link went to ${hash}: the app’s own settings page would open there; here the demo opens the setting and flashes its row.`);
+      if (!def) return;
+      if (screen.group !== def.group) screen.group = def.group;
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const row = [...screen.shadowRoot.querySelectorAll('.row')].find(r => r.dataset.id === def.id);
+      row?.scrollIntoView({block: 'center'});
+      row?.animate([{outline: '3px solid var(--x3-accent)', outlineOffset: '-3px'}, {outline: '3px solid transparent', outlineOffset: '-3px'}], {duration: 1600, easing: 'ease-out'});
+    });
+    // a sheet (the search's, or the Reset all confirmation) anchors to the bottom of this frame, which is taller than the
+    // screen: while one is open on a touch screen the frame leaves the panel and fills the visual viewport, so the sheet (and
+    // the keyboard above which it sits) has the whole screen
     let escaped = null;
     const win = container.ownerDocument.defaultView;
     const fill = () => { page.style.blockSize = `${win.visualViewport.height}px`; };
-    const escape = () => setTimeout(() => {
-      const dlg = doc.querySelector('x3ui-search')?.sheet?.()?.dialog;
-      if (escaped || !dlg?.open || !win.matchMedia('(pointer:coarse) and (max-height:32rem)').matches) return;
+    const escape = (tries = 12) => requestAnimationFrame(() => {
+      const sheet = doc.querySelector('x3ui-search')?.sheet?.()?.dialog, dlg = sheet?.open ? sheet : doc.querySelector('dialog[open]');
+      if (escaped || !win.matchMedia('(pointer:coarse)').matches) return;
+      if (!dlg) return tries > 0 && escape(tries - 1);
       const spacer = Object.assign(container.ownerDocument.createElement('div'), {}), saved = page.style.cssText;
       spacer.style.blockSize = `${page.offsetHeight}px`;
       page.before(spacer);
@@ -95,7 +110,12 @@ export default driver => {
       win.visualViewport.addEventListener('resize', fill);
       escaped = () => { win.visualViewport.removeEventListener('resize', fill); spacer.remove(); page.style.cssText = saved; escaped = null; page.style.blockSize = `${doc.documentElement.scrollHeight}px`; };
       dlg.addEventListener('close', () => escaped?.(), {once: true});
-    }, 0);
+    });
+    doc.addEventListener('click', e => {
+      const path = e.composedPath();
+      if (path.some(n => n.localName === 'x3ui-search')) page.scrollIntoView({block: 'nearest'});
+      if (path.some(n => n.localName === 'x3ui-search' || n.dataset?.f === 'all')) escape();
+    }, true);
     // as tall as its content
     let raf = 0; // resize after the observer's turn, so the iframe's own size change never loops it
     const fit = new ResizeObserver(() => { raf ||= requestAnimationFrame(() => { raf = 0; if (!escaped) page.style.blockSize = `${doc.documentElement.scrollHeight}px`; }); });
