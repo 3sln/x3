@@ -51,7 +51,7 @@ pick.open();            // modal dialog, or a bottom sheet on a narrow screen
 | `onClose`, `onEscape`, `onPaint` | Hooks. `onEscape` is for `inline` |
 | `flags` | A [UI flags](./?c=%2Fui-flags.md) driver to freeze while the dialog or sheet is open (the palette, search and nook menu pass their commands driver's flags) |
 
-The handle has `open(text)`, `close()`, `refresh()`, `requery()`, `track(target, {state = 'change', registry = 'registry'})` (calls `refresh()` and `requery()` on those events; returns an off function), `ask(step)`, `back()`, `dispose()`, and `input`, `list`, `status`, `dialog`, `host`, `isOpen`.
+The handle has `open(text)`, `close()`, `refresh()`, `requery()`, `track(target, {state = 'change', registry = 'registry'})` (calls `refresh()` and `requery()` on those events; returns an off function), `ask(step)`, `back()`, `hint(text, scope)`, `dispose()`, and `input`, `list`, `status`, `dialog`, `host`, `isOpen`.
 
 ## Sources
 
@@ -104,7 +104,7 @@ After `slowAfter` ms without a result, the header says "still searching…". Aft
 
 ## Steps
 
-A step asks a follow-up in the same field. Return `{ask: step}` from `onAccept`: the field clears, a Back button shows the step's title (it never takes focus from the field, so the on-screen keyboard stays up), the field's placeholder and label become the step's title, and typing queries the step's sources. A step that asks another step stacks: Back, Escape, and Backspace on an empty field each go back exactly one step, restoring the text typed there, and from the first step return to the original query. Picking runs the step's `onPick`, whose return works like `onAccept`'s.
+A step asks a follow-up in the same field. Return `{ask: step}` from `onAccept`: the field clears, a Back button shows the step's title (it never takes focus from the field, so the on-screen keyboard stays up), the field's placeholder and label become the step's title, and typing queries the step's sources. A step that asks another step stacks: Back, Escape, and Backspace on an empty field each go back exactly one step, restoring the text typed there, and from the first step return to the original query. Going back restores the highlight to the row that opened the step. The Back button truncates a long title (its name keeps the whole title) and the field keeps at least 8em. Picking runs the step's `onPick`, whose return works like `onAccept`'s. A step may set `empty` to say what its empty panel reads (a typed value step names the current value and the format); the live region says the same text as the panel.
 
 ```js
 import {choiceStep, rangeStep} from '@3sln/ui/pick';
@@ -114,7 +114,7 @@ onAccept: row => row.id === 'theme' && {ask: choiceStep(ui, {title: 'Theme', val
 ```
 
 - `choiceStep(ui, {title, options, value, onPick})` filters options as you type and marks the current value.
-- `rangeStep(ui, {title, value, min, max, step, bigStep, format, onPick})` offers `±step` and `±bigStep` rows, each showing where it lands. A nudge runs `onPick` and stays open, with the new value in the section header and the rows, so a value can be adjusted repeatedly. Typing a number adds a "Set to N" row, clamped to `min` and `max`, which runs `onPick` and returns its result. `format` formats the value.
+- `rangeStep(ui, {title, value, min, max, step, bigStep, format, onPick})` offers `±step` and `±bigStep` rows, each showing where it lands. A nudge runs `onPick` and stays open, with the new value in the section header and the rows, so a value can be adjusted repeatedly; the live region announces the new value ("Text size · 15px"). A nudge that would change nothing (at `min` or `max`) is disabled, with "At maximum" or "At minimum" as its reason. Signed values are isolated left-to-right in right-to-left documents ("−4px"), and the arrow in each row's subtitle follows the direction. Typing a number adds a "Set to N" row, clamped to `min` and `max`, which runs `onPick` and returns its result. `format` formats the value.
 
 ## Recents
 
@@ -129,6 +129,10 @@ With `recents: {key: 'palette'}`, picks that close the surface are remembered an
 - Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (after stepping back), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip and a title (the `label`). The dialog presentation fits the visual viewport too: with the on-screen keyboard up (a phone in landscape), it anchors to the top, is capped to the space above the keyboard, and its list scrolls.
 - While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and freezes its `flags` option, so focusing the field does not turn off flags such as `table.focused`. Commands stay listed; only their shortcuts pause.
 - `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3ui-popover>`). Escape clears the field, then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
+
+**Row actions.** A row with `act: {icon, label, hint}` gets a button beside its option (`onAction(row, {source, section, pick})` runs on click). Rows sit in a presentational line (`role="presentation"`) inside their group, so the listbox owns only groups and options, and an option never contains a control: the button is the option's next sibling, named by `label`, outside the Tab order, with a touch-sized hit area; the option's description is `hint`.
+
+**Field description.** `hint(text, scope)` sets the field's `aria-description` to a translated text (for a key the host offers). It is dropped inside a step and where there is no fine pointer, since the key does not apply there.
 
 ## Keyboard
 

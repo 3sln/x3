@@ -103,8 +103,12 @@ function createFields(ui) {
   // Steps: the same field answered in a quick pick's field.
   const choice = (f, {cell, set}) => choiceStep(ui, {title: read(f.label), options: (read(f.options) ?? []).map(o => ({...o, label: String(read(o.label))})), value: read(cell), onPick: v => { set(v); return 'close'; }});
   const range = (f, {cell, set}) => rangeStep(ui, {title: read(f.label), value: read(cell), min: f.min, max: f.max, step: f.step ?? 1, bigStep: f.bigStep, format: v => fmt(f, v), onPick: v => { set(v); return 'close'; }});
+  // a typed value: the field shows the current value, and the empty panel says the format
+  const HINT = {color: tr => tr('Type a color such as #1a2b3c'), number: tr => tr('Type a number')};
   const typed = (f, {cell, set}) => ({
     title: read(f.label),
+    placeholder: `${read(f.label)} · ${fmt(f, read(cell)) || '—'}`,
+    empty: () => `${P(tr => tr('Currently {v}', {v: fmt(f, read(cell)) || '—'}))}. ${P(HINT[f.type] ?? (tr => tr('Type the new value')))}`,
     sources: [{id: 'value', label: `${read(f.label)} · ${fmt(f, read(cell))}`, run: text => {
       const v = text.trim() ? api.parse(f, text.trim()) : undefined;
       return v === undefined ? [] : [{id: 'set', title: P(tr => tr('Set to {v}', {v: fmt(f, v)})), icon: 'check', v}];

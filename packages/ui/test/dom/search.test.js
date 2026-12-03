@@ -521,3 +521,85 @@ describe('search: round-1 trial fixes', () => {
     el.remove();
   });
 });
+
+describe('search: round-2 trial fixes', () => {
+  const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+  const shadowOpener = () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const btn = host.attachShadow({mode: 'open'}).appendChild(document.createElement('button'));
+    btn.textContent = 'opener';
+    cleanup.push(() => host.remove());
+    return btn;
+  };
+  const mount = html => {
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    document.body.append(host);
+    cleanup.push(() => host.remove());
+    return host;
+  };
+
+  it('Mod+K from a control inside a shadow root, then Escape, Escape, returns focus to that control', async () => {
+    provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0});
+    const el = mount('<x3ui-search keys="Mod+Alt+F8"></x3ui-search>').querySelector('x3ui-search');
+    const btn = shadowOpener();
+    btn.focus();
+    await sp.commands.invoke('search.open');
+    expect(deep()).to.equal(el.pick.input);
+    type(el.pick, 'o');
+    await sleep(20);
+    key(el.pick, 'Escape'); // clears
+    expect(el.pick.input.value).to.equal('');
+    key(el.pick, 'Escape'); // leaves
+    expect(deep(), 'back on the shadow-root opener').to.equal(btn);
+  });
+
+  it('the first Escape on an empty inline field closes it, whether or not Mod+K came from a control', async () => {
+    provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0});
+    const el = mount('<x3ui-search keys=""></x3ui-search>').querySelector('x3ui-search');
+    el.pick.input.focus();
+    expect(el.pick.input.value).to.equal('');
+    key(el.pick, 'Escape');
+    expect(deep(), 'focus left the field').to.not.equal(el.pick.input);
+    expect(el.pick.input.getAttribute('aria-expanded')).to.equal('false');
+  });
+
+  it('a dialog search opened from a shadow-root control restores focus on close', async () => {
+    provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0});
+    const btn = shadowOpener();
+    btn.focus();
+    const p = mk({commands: true, presentation: 'dialog'});
+    p.open();
+    await until(() => p.dialog.open);
+    p.close();
+    expect(await until(() => deep() === btn)).to.equal(true);
+  });
+
+  it('landscape phone: touching the inline field opens the results as a sheet that stays above the keyboard', async () => {
+    const f = document.body.appendChild(document.createElement('iframe'));
+    f.style.cssText = 'width:844px;height:390px;border:0';
+    cleanup.push(() => f.remove());
+    const u = install(f.contentDocument), s = spine(u), srch = installSearch(u, {commands: s.commands});
+    f.contentWindow.matchMedia = q => ({matches: /coarse/.test(q), addEventListener() {}, removeEventListener() {}});
+    cleanup.push(srch.provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0}));
+    f.contentDocument.body.innerHTML = '<x3ui-search keys=""></x3ui-search>';
+    const el = f.contentDocument.querySelector('x3ui-search');
+    expect(u.env().compact, 'wide, so not the compact breakpoint').to.equal(false);
+    const down = new f.contentWindow.MouseEvent('mousedown', {bubbles: true, cancelable: true});
+    el.pick.input.dispatchEvent(down);
+    expect(down.defaultPrevented, 'no focus on the inline field').to.equal(true);
+    el.pick.input.dispatchEvent(new f.contentWindow.MouseEvent('click', {bubbles: true}));
+    const sheet = el.sheet();
+    expect(sheet?.dialog?.open, 'a sheet opened').to.equal(true);
+    sheet.host.style.setProperty('--x3-keyboard-inset', '190px'); // on the host: the page's own viewport tracker owns the root's
+    await sleep(500);
+    expect(sheet.dialog.getBoundingClientRect().bottom, 'above the keyboard').to.be.at.most(390 - 190 + 1);
+    sheet.close();
+    // a tall touch screen (a tablet) keeps the inline field
+    f.style.height = '700px';
+    const again = new f.contentWindow.MouseEvent('mousedown', {bubbles: true, cancelable: true});
+    el.pick.input.dispatchEvent(again);
+    expect(again.defaultPrevented).to.equal(false);
+    el.remove();
+  });
+});

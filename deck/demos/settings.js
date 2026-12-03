@@ -68,6 +68,8 @@ export default driver => {
           : 'Saved: every device that reads this store now gets the new size.');
     });
     page.contentWindow.addEventListener('hashchange', () => say(`The link went to ${page.contentWindow.location.hash}: the app’s own settings page would open there.`));
+    // the sheet a touch on the search opens sits at the iframe's bottom edge: bring the whole frame into the panel's view
+    doc.addEventListener('click', e => { if (e.target.closest?.('x3ui-search')) page.scrollIntoView({block: 'nearest'}); }, true);
     // as tall as its content
     let raf = 0; // resize after the observer's turn, so the iframe's own size change never loops it
     const fit = new ResizeObserver(() => { raf ||= requestAnimationFrame(() => { raf = 0; page.style.blockSize = `${doc.documentElement.scrollHeight}px`; }); });

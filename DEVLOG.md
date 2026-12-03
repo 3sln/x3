@@ -3081,6 +3081,42 @@ core patches.
     the demo iframe at `about:blank#settings/size`.
   - Learnt: a modal opened on a touch's mousedown receives the click that follows (light dismiss): open on click.
 
+- [x] **P5.27 Pick / palette / search trial — round 2 fixes.** Quorum round 2 (`.claude/coord/trials/pick/round-2/synthesis.md`,
+  build 773088f): the direction item and every single vote. Commit: see branch.
+  - **Focus:** inline search records the deep active element (`deepActive`, walking shadow roots) for Mod+K and restores it on
+    Escape; if focus does not land it blurs the field, so the first Escape on an empty field always leaves. Dialog presentations
+    (pick, palette, search dialog) already restore through the native dialog and were verified from a shadow-root opener
+    (those tests pass without the fix; the inline-search one fails without it).
+  - **Link-out redesign:** a row may carry `act: {icon, label, hint}`; the shell renders a button as the option's next sibling
+    inside a presentational `.line` (`role=presentation`) in the group, so the option holds nothing interactive and the listbox
+    owns only groups and options. The button is named "Open <setting> in Settings", is not aria-hidden, has `tabindex=-1`
+    (Tab from the field skips it; Mod+Enter and → stay the keyboard route), and is 48 px on touch. The option's
+    `aria-description` is the hint ("Has a settings page"). Settings supplies `act` per linked row and an `act(row, pick)`
+    handler; search passes `onAction`. The field description now comes from `pick.hint(text, scope)` and is dropped inside a
+    step and without a fine pointer (palette and settings both use it). Settings screen string also reads "in Settings".
+  - **Steps:** Back restores the highlight to the row that opened the step (per step in a stack); a nudge announces
+    "Text size · 15px" once; nudges that change nothing are disabled ("At maximum"/"At minimum"); RTL isolates signed values
+    and flips the subtitle arrow (computed from the body's direction); typed value steps (text, number, colour) put the current
+    value in the field and the format in the empty panel (`step.empty`); the live region now says exactly the panel's empty
+    text ("Type to search" vs "No results" mismatch); the Back chip truncates (full title in its name), the field keeps 8em,
+    and the chip has a border in forced colours.
+  - **Search:** a touch phone in landscape (height < 500) opens the sheet like portrait. **Demo:** the settings demo scrolls its
+    iframe fully into the panel on touching the search (the deck's panel is a 466 px scroll box that hid the sheet).
+  - **Decision (D-pending):** raise pick 7.85 -> 8.4 KB (8.34 measured) and fields 4.3 -> 4.4 KB (4.33). **Why:** the
+    action line, restore key, hint, announcement and empty-text parity are ~0.54 KB in the shell; the typed-step hint ~0.1 KB
+    in fields. Core untouched; palette 3.28/3.35, search 3.99/6, settings 4.2/5 unchanged or smaller. **Alternatives:** keep the
+    link button as a decoration after paint (no shell bytes, but the shell's sync removes foreign siblings each paint); drop
+    the RTL/forced-colours polish (~0.15 KB).
+  - Tests (Chromium + Firefox): "round-2 trial fixes" blocks in pick, palette, search and settings tests; the link tests were
+    rewritten for the sibling button. With the source reverted, all new tests failed except the focus-restore ones for pick,
+    palette and the search dialog (native dialog restore already worked) and the forced-colours border (skipped if the engine
+    cannot emulate it).
+  - Harness (Chromium; 390x844 and 844x390 touch, 1280x800): inline search focus returns to the demo's Work offline button;
+    Back lands on Export notes and the step has no description; 320 px step field 144 px; nudges announce 18px/20px and the
+    limit rows read "At maximum"; settings link button 48x48 beside the row, sheet fully visible when the demo starts low
+    on the page; landscape touch opens the sheet.
+
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's

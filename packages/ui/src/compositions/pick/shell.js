@@ -28,10 +28,11 @@ dialog[data-presentation=sheet] .ttl{display:block}
 .bar:focus-within{box-shadow:inset 0 -2px 0 var(--x3-line-strong)}
 .inline[data-c]:not(:focus-within) .list{display:none}
 .bar x3ui-icon{color:var(--x3-fg-muted)}
-.crumb{display:inline-flex;align-items:center;gap:.25rem;margin:0;border:0;color:inherit;font:inherit;font-size:var(--x3-text-sm);min-block-size:max(1.75rem,var(--x3-hit,0px));padding:.15rem .6rem .15rem .35rem;border-radius:var(--x3-radius-2);background:var(--x3-surface-3);white-space:nowrap;cursor:pointer}
+.crumb{display:inline-flex;align-items:center;gap:.25rem;min-inline-size:0;max-inline-size:50%;margin:0;border:0;color:inherit;font:inherit;font-size:var(--x3-text-sm);min-block-size:max(1.75rem,var(--x3-hit,0px));padding:.15rem .6rem .15rem .35rem;border-radius:var(--x3-radius-2);background:var(--x3-surface-3);white-space:nowrap;cursor:pointer}
 .crumb[hidden]{display:none}
+.crumb span{overflow:hidden;text-overflow:ellipsis}
 :dir(rtl) .crumb x3ui-icon{scale:-1 1}
-input{flex:1;min-inline-size:0;padding:.6rem 0;border:0;background:none;outline:none;box-shadow:none;font-size:max(var(--x3-text-lg),var(--x3-field-min-text,0px))}
+input{flex:1;min-inline-size:8em;padding:.6rem 0;border:0;background:none;outline:none;box-shadow:none;font-size:max(var(--x3-text-lg),var(--x3-field-min-text,0px))}
 .list{border-block-start:1px solid var(--x3-line);flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-1) 0 var(--x3-space-2)}
 .hd{display:flex;align-items:center;gap:.5rem;padding:var(--x3-space-3) var(--x3-space-4) var(--x3-space-1);font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);text-transform:uppercase;letter-spacing:.04em}
 .slow{font-weight:var(--x3-weight-regular);text-transform:none;letter-spacing:0}
@@ -41,6 +42,9 @@ input{flex:1;min-inline-size:0;padding:.6rem 0;border:0;background:none;outline:
 .row{position:relative;display:flex;align-items:center;gap:var(--x3-space-3);margin:0 var(--x3-space-2);padding:.45rem var(--x3-space-4);min-block-size:max(2.75rem,var(--x3-hit,0px));border-radius:var(--x3-radius-2);cursor:pointer}
 .row[aria-selected=true]{background:var(--x3-surface-3)}
 .row[aria-selected=true]::before{content:"";position:absolute;inset-block:.4rem;inset-inline-start:.15rem;inline-size:3px;border-radius:2px;background:var(--x3-fg)}
+.line{position:relative}
+.act{position:absolute;inset-block:0;inset-inline-end:var(--x3-space-3);margin-block:auto;block-size:fit-content}
+.line .row{padding-inline-end:calc(var(--x3-space-3) + max(2.25rem,var(--x3-hit,0px)))}
 mark{background:none;color:inherit;font-weight:var(--x3-weight-strong)}
 .row[aria-disabled=true]{opacity:.55}
 .txt{flex:1;min-inline-size:0;display:grid}
@@ -62,6 +66,7 @@ mark{background:none;color:inherit;font-weight:var(--x3-weight-strong)}
 .row[aria-selected=true]::before{background:HighlightText}
 mark{text-decoration:underline}
 .bar:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+.crumb{border:1px solid ButtonText}
 .sw{background:Canvas;border-color:CanvasText}.sw::after,.sw.on{background:CanvasText}.sw.on::after{background:Canvas}
 }
 `;
@@ -113,7 +118,7 @@ export function createPick(ui, options, sheet, live) {
   (o.container ?? doc.body).append(host);
 
   // ---- state of the current query ----
-  let ac = null, token = 0, done = false, qtext = '', step = null, origin = null, release = null, trail = [], shown = true;
+  let ac = null, token = 0, done = false, qtext = '', step = null, origin = null, release = null, trail = [], shown = true, restore = null, lead = '', hintF = null;
   let srcs, secs, segs, els = new Map(), secEls = new Map(), want = new Map(), order = [];
   let frozen = false, follow = true, settling = false, queued = false, active = null, selEl = null, growing = new Set();
   let settleT, annT, composing = false;
@@ -126,7 +131,7 @@ export function createPick(ui, options, sheet, live) {
   };
 
   // ---- rows ----
-  const sigOf = r => JSON.stringify([r.title, r.subtitle, r.icon, r.state, r.value, r.chips, r.kbd, r.disabled, r.why, r.matches, r.aria]);
+  const sigOf = r => JSON.stringify([r.title, r.subtitle, r.icon, r.state, r.value, r.chips, r.kbd, r.disabled, r.why, r.matches, r.aria, r.act]);
   function fill(el, r) {
     const sig = sigOf(r);
     if (el.sig === sig) return; // untouched rows are not mutated: nothing to re-announce, no flicker
@@ -135,6 +140,7 @@ export function createPick(ui, options, sheet, live) {
     set('aria-disabled', r.disabled ? 'true' : null);
     set('aria-checked', r.state ? String(r.state === 'on') : null);
     set('aria-keyshortcuts', r.aria);
+    set('aria-description', r.act?.hint);
     const title = h('span', {class: 't'});
     let i = 0;
     if (r.matches?.length && typeof r.title === 'string') {
@@ -152,6 +158,17 @@ export function createPick(ui, options, sheet, live) {
     el.k = key;
     return el;
   };
+
+  /** A row's action (a link out) is a button BESIDE its option, never inside it: an option holds no interactive content. */
+  function lineOf(r, a) {
+    if (!a) return r;
+    const ln = r.line ??= h('div', {class: 'line', role: 'presentation'}, r, h('button', {class: 'act x3-quiet', type: 'button', tabindex: '-1'}, icon(a.icon)));
+    if (ln.firstChild !== r) ln.prepend(r);
+    ln.lastChild.k = r.k;
+    ln.lastChild.setAttribute('aria-label', a.label);
+    ln.lastChild.firstChild.setAttribute('key', a.icon);
+    return ln;
+  }
 
   // ---- sections ----
   const defSec = st => {
@@ -233,7 +250,7 @@ export function createPick(ui, options, sheet, live) {
         let r = els.get(k);
         if (!r) els.set(k, r = rowEl(k));
         fill(r, want.get(k).row);
-        kids.push(r);
+        kids.push(lineOf(r, want.get(k).row.act));
       }
       const last = g.sec.id === st.s.id && segs.findLast(x => x.sec === g.sec) === g;
       const msg = st.final && last && (st.error || st.note) && errText(st, g.sec);
@@ -250,7 +267,7 @@ export function createPick(ui, options, sheet, live) {
     const failed = [...srcs.values()].some(s => s.error);
     if (!order.length && allFinal && !failed) {
       empty ??= h('div', {class: 'empty', role: 'presentation'});
-      const text = qtext ? C(tr => tr('No results for “{q}”', {q: qtext})) : o.empty != null ? T(o.empty) : C(tr => tr('Type to search'));
+      const text = emptyText();
       if (empty.textContent !== text) empty.textContent = text;
       nodes.push(empty);
     }
@@ -260,7 +277,8 @@ export function createPick(ui, options, sheet, live) {
 
     // 4. highlight, settle, queued Enter, announcement
     const first = order.find(k => !want.get(k).row.disabled) ?? order[0] ?? null;
-    if (follow || !want.has(active)) active = first;
+    if (restore && want.has(restore)) { active = restore; follow = false; restore = null; } else if (follow || !want.has(active)) active = first;
+    if (done) restore = null;
     select(active);
     if (order.length && !settling) { settling = true; settleT = setTimeout(freeze, o.settle); }
     if (queued && active) { queued = false; accept(); }
@@ -269,6 +287,8 @@ export function createPick(ui, options, sheet, live) {
     o.onPaint?.(api);
   }
   let empty = null;
+  // what the panel says when there is nothing to show: the live region says the same
+  const emptyText = () => (step?.empty != null ? T(step.empty) : qtext ? C(tr => tr('No results for “{q}”', {q: qtext})) : o.empty != null ? T(o.empty) : C(tr => tr('Type to search')));
   /** Make `parent`'s children exactly `kids`, moving only what is out of place. */
   function sync(parent, kids) {
     const keep = new Set(kids);
@@ -288,8 +308,9 @@ export function createPick(ui, options, sheet, live) {
       const n = order.filter(k => !want.get(k)?.row.more).length;
       const bad = [...srcs.values()].filter(s => s.final && s.error).map(s => `${T(s.s.label)} ${C(tr => tr(s.error === 'timeout' ? 'timed out' : 'unavailable'))}`);
       const slow = [...srcs.values()].filter(s => s.slow).map(s => `${T(s.s.label)}: ${C(tr => tr('still searching…'))}`);
-      const head = n ? C(tr => tr('{#} results', {count: n}).singular('{#} result')) : bad.length ? '' : done ? C(tr => tr('No results')) : C(tr => tr('Searching…'));
-      const msg = [head, ...bad, ...slow].filter(Boolean).join('. ');
+      const head = n ? C(tr => tr('{#} results', {count: n}).singular('{#} result')) : bad.length ? '' : done ? emptyText() : C(tr => tr('Searching…'));
+      const msg = [lead || head, ...bad, ...slow].filter(Boolean).join('. ');
+      lead = '';
       if (status.textContent !== msg) status.textContent = msg;
     }, o.announce);
   }
@@ -351,8 +372,8 @@ export function createPick(ui, options, sheet, live) {
     let row = x.row, meta = {source: x.sec.st.s.id, section: x.sec.id, pick: api};
     if (row.recent) { meta = {...meta, source: row.recent.source, section: row.recent.source, recent: true}; row = {...row, id: row.recent.id}; }
     const res = step ? await step.onPick(row, meta) : await o.onAccept?.(row, meta);
-    if (res && typeof res === 'object' && res.ask) { origin ??= {row, meta, text: qtext}; return ask(res.ask); }
-    if (res === 'stay') { step ? query({keep: true}) : paint(); return; } // switches stay open: repaint in place, nothing moves (a step asks its sources again)
+    if (res && typeof res === 'object' && res.ask) { origin ??= {row, meta, text: qtext, key: active}; return ask(res.ask); }
+    if (res === 'stay') { if (step) { lead = T(step.sources[0].label); query({keep: true}); } else paint(); return; } // switches stay open: repaint in place, nothing moves (a step asks its sources again)
     record(...(step ? [origin?.row, origin?.meta] : [row, meta])); // no origin: a step asked from outside (pick.ask)
     if (inline) { reset(); input.value = ''; query(); } else api.close();
   }
@@ -367,14 +388,15 @@ export function createPick(ui, options, sheet, live) {
     run: () => recents.get().map(r => ({...r, id: `${r.source}\0${r.id}`, recent: {source: r.source, id: r.id}})),
   });
   function ask(next) {
-    if (step) trail.push({step, text: qtext});
+    if (step) trail.push({step, text: qtext, key: active});
     show(next, '');
   }
-  function show(next, text) {
+  function show(next, text, key = null) {
     step = next;
+    restore = key;
     const title = T(next.title);
     crumb.hidden = false;
-    crumb.replaceChildren(icon('back'), title);
+    crumb.replaceChildren(icon('back'), h('span', {}, title));
     crumb.setAttribute('aria-label', C(tr => tr('Back from {title}', {title})));
     input.value = text;
     labels();
@@ -386,17 +408,19 @@ export function createPick(ui, options, sheet, live) {
   function back() {
     if (!step) return false;
     const t = trail.pop();
-    if (t) show(t.step, t.text);
+    if (t) show(t.step, t.text, t.key);
     else {
       const text = origin?.text ?? '';
+      const key = origin?.key;
       reset();
+      restore = key;
       input.value = text;
       expanded.clear();
       query();
     }
     return true;
   }
-  function reset() { step = origin = null; trail = []; crumb.hidden = true; labels(); }
+  function reset() { step = origin = restore = null; trail = []; crumb.hidden = true; labels(); }
 
   // ---- events ----
   input.addEventListener('compositionstart', () => { composing = true; });
@@ -425,13 +449,15 @@ export function createPick(ui, options, sheet, live) {
     shown = false; input.setAttribute('aria-expanded', 'false');
   }
   list.addEventListener('pointermove', e => {
-    const r = e.target.closest?.('.row');
+    const r = e.target.closest?.('.row,.act');
     if (r && r.k !== active) { follow = false; freeze(); select(r.k); }
   });
-  list.addEventListener('mousedown', e => { if (e.target.closest?.('.row')) e.preventDefault(); }); // keep focus in the field
+  list.addEventListener('mousedown', e => { if (e.target.closest?.('.row,.act')) e.preventDefault(); }); // keep focus in the field
   list.addEventListener('click', e => {
-    const r = e.target.closest?.('.row');
-    if (r) { follow = false; select(r.k); accept(); }
+    const r = e.target.closest?.('.row,.act');
+    if (!r) return;
+    follow = false; select(r.k);
+    if (r.localName === 'button') { const x = want.get(r.k); if (x) o.onAction?.(x.row, {source: x.sec.st.s.id, section: x.sec.id, pick: api}); } else accept();
   });
 
   /** The field names what it is asking: the step's prompt while a step is open. */
@@ -439,6 +465,9 @@ export function createPick(ui, options, sheet, live) {
     const t = step && T(step.placeholder ?? step.title);
     input.placeholder = t ?? T(o.placeholder ?? (tr => tr('Search')));
     input.setAttribute('aria-label', t ?? T(o.label ?? o.placeholder ?? (tr => tr('Search'))));
+    // the field's description names a key the surface offers: not inside a step, not where there is no keyboard
+    const d = hintF && !step && ui.win.matchMedia?.('(any-pointer:fine)')?.matches ? T(hintF[0], hintF[1]) : null;
+    d ? input.setAttribute('aria-description', d) : input.removeAttribute('aria-description');
   }
   function localize() {
     labels();
@@ -485,6 +514,8 @@ export function createPick(ui, options, sheet, live) {
     requery() { if (api.isOpen) query({keep: true}); },
     query,
     ask, back,
+    /** The field's description (a key the host offers): dropped inside a step and without a fine pointer. */
+    hint(f, scope) { hintF = f && [f, scope]; labels(); },
     get step() { return step; },
     /** Wire a registry: `state` events repaint in place, `registry` events re-query. Only while open. */
     track(target, {state = 'change', registry = 'registry'} = {}) {
@@ -536,7 +567,13 @@ export function rangeStep(ui, {title, value = 0, min = -Infinity, max = Infinity
       const rows = [];
       const typed = clamp(Number(text));
       if (text.trim() && Number.isFinite(typed)) rows.push({id: 'set', title: t(tr => tr('Set to {v}', {v: format(typed)})), v: typed, icon: 'check'});
-      for (const d of [-bigStep, -step, step, bigStep]) rows.push({id: `d${d}`, title: `${d > 0 ? '+' : '−'}${format(Math.abs(d))}`, subtitle: `→ ${format(clamp(value + d))}`, v: clamp(value + d), icon: d > 0 ? 'add' : 'remove'});
+      // the signed value is isolated left-to-right ("−4px", never "4px−" in RTL); the arrow points the way the line reads
+      const rtl = ui.win.getComputedStyle(ui.doc.body).direction === 'rtl';
+      for (const d of [-bigStep, -step, step, bigStep]) {
+        const v = clamp(value + d), none = v === value, sign = `${d > 0 ? '+' : '−'}${format(Math.abs(d))}`;
+        rows.push({id: `d${d}`, title: rtl ? `\u2066${sign}\u2069` : sign, subtitle: `${rtl ? '←' : '→'} ${format(v)}`, v, icon: d > 0 ? 'add' : 'remove',
+          disabled: none || undefined, why: none ? t(tr => tr(d > 0 ? 'At maximum' : 'At minimum')) : undefined});
+      }
       return rows;
     }}],
     // a nudge stays open (the rows and the title show the new value); a typed number runs and leaves

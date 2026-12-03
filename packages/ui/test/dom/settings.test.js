@@ -244,7 +244,7 @@ describe('<x3ui-settings>', () => {
     const v = await view(700, 'group="Reading"'); // inside the 800px test viewport: real input
     expect(v.$('.row[data-id="reader.size"] .go')).to.equal(null, 'no link configured: no affordance');
     const go = v.$('.row[data-id="reader.justify"] .go');
-    expect(go.getAttribute('aria-label')).to.equal('Open Justify text in settings');
+    expect(go.getAttribute('aria-label')).to.equal('Open Justify text in Settings');
     expect(go.querySelector('x3ui-icon').getAttribute('key')).to.equal('go-to');
     expect(!!go.previousElementSibling.querySelector('[role=switch]')).to.equal(true, 'the icon trails the control');
     await tap(go);
@@ -320,6 +320,7 @@ describe('<x3ui-settings>', () => {
 describe('settings in search', () => {
   const search = installSearch(ui, {commands: sp.commands});
   const rowsOf = p => [...p.list.querySelectorAll('.row')];
+  const goOf = row => row.nextElementSibling?.matches('button.act') ? row.nextElementSibling : null; // the link button: the option's next sibling
   const type = (p, text) => { p.input.value = text; p.input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true})); };
   const key = (p, k, init = {}) => p.input.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true, ...init}));
   const mk = () => { const p = search.pick({commands: true, presentation: 'dialog'}); offs.push(() => p.dispose()); p.open(); return p; };
@@ -355,7 +356,7 @@ describe('settings in search', () => {
     expect(rowsOf(p)[0].getAttribute('aria-checked')).to.equal('true', 'and repaints in place');
   });
 
-  it('a linked setting has a secondary action: the trailing button and Mod+Enter open it where the app keeps it', async () => {
+  it('a linked setting has a secondary action: the button beside its option and Mod+Enter open it where the app keeps it', async () => {
     const ran = [];
     offs.push(sp.commands.register({name: 'app.settings', label: 'Open settings', listed: false, run: a => ran.push(a)}));
     define([
@@ -367,11 +368,10 @@ describe('settings in search', () => {
     type(p, 'night');
     await until(() => rowsOf(p).length === 2);
     const [night, font] = rowsOf(p);
-    const go = night.querySelector('.x3set-go');
-    expect(go.getAttribute('aria-label')).to.equal('Open Night mode in settings');
+    const go = goOf(night);
+    expect(go.getAttribute('aria-label')).to.equal('Open Night mode in Settings');
     expect(go.querySelector('x3ui-icon').getAttribute('key')).to.equal('go-to');
-    expect(go.previousElementSibling?.className).to.not.equal('sw', 'after the switch');
-    expect(font.querySelector('.x3set-go')).to.equal(null, 'no link: no affordance');
+    expect(goOf(font)).to.equal(null, 'no link: no affordance');
     expect(p.input.getAttribute('aria-description')).to.contain('opens the highlighted setting');
     key(p, 'Enter', {ctrlKey: true});
     await sleep(0);
@@ -390,37 +390,63 @@ describe('settings in search', () => {
     expect(prefs.cell('reader.font').getValue()).to.equal('Sans', 'a text setting is typed in the same field');
   });
 
-  it('real input: a tap on a linked toggle\'s label flips it and stays; only the icon opens the app\'s settings', async () => {
+  it('real input: a tap on a linked toggle\'s label flips it and stays; only the button opens the app\'s settings', async () => {
     const ran = [];
     offs.push(sp.commands.register({name: 'app.settings', label: 'Open settings', listed: false, run: a => ran.push(a)}));
     define([{id: 'reader.night', label: 'Night mode', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.settings', args: {id: 'reader.night'}}}]);
     offs.push(search.provide(prefs.source()));
     const p = mk();
     type(p, 'night');
-    await until(() => rowsOf(p)[0]?.querySelector('.x3set-go'));
+    await until(() => goOf(rowsOf(p)[0]));
     await tap(rowsOf(p)[0].querySelector('.t'));
     await until(() => prefs.cell('reader.night').getValue() === true);
     expect(prefs.cell('reader.night').getValue()).to.equal(true, 'the label flipped the toggle');
     expect(ran).to.deep.equal([], 'the label did not navigate');
     expect(p.isOpen).to.equal(true);
-    await until(() => rowsOf(p)[0]?.getAttribute('aria-checked') === 'true' && rowsOf(p)[0].querySelector('.x3set-go'));
-    await tap(rowsOf(p)[0].querySelector('.x3set-go'));
+    await until(() => rowsOf(p)[0]?.getAttribute('aria-checked') === 'true' && goOf(rowsOf(p)[0]));
+    await tap(goOf(rowsOf(p)[0]));
     await until(() => ran.length);
-    expect(ran).to.deep.equal([{id: 'reader.night'}], 'the icon navigated');
+    expect(ran).to.deep.equal([{id: 'reader.night'}], 'the button navigated');
     expect(prefs.cell('reader.night').getValue()).to.equal(true, 'and did not flip the value');
     expect(p.isOpen).to.equal(false);
   });
 
-  it('the linked row\'s button is not a second control inside the option: hidden from assistive tech, keys named', async () => {
-    define([{id: 'reader.night2', label: 'Night two', group: 'Reading', type: 'toggle', default: false, link: '#night'}]);
+  it('the link button is a real, labelled button beside the option: not inside it, not hidden, off the Tab order, with a per-row description', async () => {
+    define([{id: 'reader.night2', label: 'Night two', group: 'Reading', type: 'toggle', default: false, link: '#night'}, {id: 'reader.plain', label: 'Night plain', group: 'Reading', type: 'toggle', default: false, link: null}]);
     offs.push(search.provide(prefs.source()));
     const p = mk();
-    type(p, 'night two');
-    await until(() => rowsOf(p).length === 1);
-    const go = rowsOf(p)[0].querySelector('.x3set-go');
-    expect(go.getAttribute('aria-hidden')).to.equal('true');
-    expect(go.tabIndex).to.equal(-1);
+    type(p, 'night');
+    await until(() => rowsOf(p).length === 2);
+    const [linked, plain] = rowsOf(p);
+    const go = goOf(linked);
+    expect(go.localName, 'a button').to.equal('button');
+    expect(go.getAttribute('aria-label')).to.equal('Open Night two in Settings');
+    expect(go.hasAttribute('aria-hidden'), 'seen by assistive tech').to.equal(false);
+    expect(linked.contains(go), 'not inside the option').to.equal(false);
+    expect(linked.querySelector('button,a,[tabindex]'), 'the option holds nothing interactive').to.equal(null);
+    expect(go.previousElementSibling, 'a sibling right after the option').to.equal(linked);
+    expect(linked.parentElement.getAttribute('role'), 'a presentational line, so the listbox owns options and groups').to.equal('presentation');
+    expect(go.tabIndex, 'Tab from the field skips it (Mod+Enter and → are the keyboard route)').to.equal(-1);
+    expect(linked.getAttribute('aria-description')).to.equal('Has a settings page');
+    expect(plain.hasAttribute('aria-description'), 'unlinked rows say nothing').to.equal(false);
+    expect(goOf(plain)).to.equal(null);
     expect(p.input.getAttribute('aria-description')).to.contain('opens the highlighted setting');
+    for (const o of p.list.querySelectorAll('[role=option]')) expect(o.querySelector('button'), 'no interactive descendant of an option').to.equal(null);
+  });
+
+  it('the link button is reachable by touch: its box is on top at its centre and at least 24px square', async () => {
+    define([{id: 'reader.night3', label: 'Night three', group: 'Reading', type: 'toggle', default: false, link: '#night'}]);
+    offs.push(search.provide(prefs.source()));
+    const p = mk();
+    type(p, 'night three');
+    await until(() => goOf(rowsOf(p)[0]));
+    await sleep(350); // the dialog's open animation
+    const go = goOf(rowsOf(p)[0]), r = go.getBoundingClientRect();
+    expect(r.width).to.be.at.least(24);
+    expect(r.height).to.be.at.least(24);
+    const at = p.host.shadowRoot.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    expect(at === go || go.contains(at), 'the button, not the row, is hit at its centre').to.equal(true);
+    expect(rowsOf(p)[0].querySelector('.end').getBoundingClientRect().right, 'the row\'s value leaves it room').to.be.at.most(r.left + 1);
   });
 });
 

@@ -44,7 +44,7 @@ search.provide({id: 'chapters', label: 'Chapters',
 ```
 
 - `provide()` returns a disposer. Providing the same `id` again **stacks**: the newest is used, and disposing it restores the one beneath.
-- [Settings](./?c=%2Fsettings.md) provide a source of their own: `search.provide(prefs.source())`. Its rows change a setting in place; a linked setting has an icon button for pointers that opens it in your app's settings. The row is the setting; the button is hidden from assistive technology, and keyboard users open the link with Mod+Enter or → at the end of the text (named in the field's description).
+- [Settings](./?c=%2Fsettings.md) provide a source of their own: `search.provide(prefs.source())`. Its rows change a setting in place; a linked setting has an "Open <setting> in Settings" button beside its row that opens it in your app's settings. The row (the option) is the setting and holds nothing interactive; the button is its sibling, labelled and visible to assistive technology (so a touch screen reader's swipe reaches it), and the option's description says "Has a settings page". The button is not in the Tab order: keyboard users open the link with Mod+Enter or → at the end of the text (named in the field's description).
 - Pick source options also work: `minQuery` (default 1), `debounce`, `timeout`, `slowAfter`, `limit`.
 - A document source is indexed on its first query, and again after `search.refresh(id)`. If indexing fails, the next query retries it.
 
@@ -94,7 +94,8 @@ With `commands` (an attribute, or an option to `search.pick`), the commands driv
 By default the element is **inline**: a visible field that shows nothing else until it has focus or text, then shows results beneath it.
 
 - Blur collapses it, and `aria-expanded` follows. Escape clears the text; Escape on an empty field returns focus to where Mod+K was pressed (else it leaves the field).
-- On a compact touch screen the on-screen keyboard would cover inline results, so touching the field opens the same search as a sheet above the keyboard instead.
+- On a touch phone, in either orientation, the on-screen keyboard would cover inline results, so touching the field opens the same search as a sheet above the keyboard instead.
+- Escape clears the field, then (on an empty field) leaves it: focus goes back to where Mod+K was pressed, even when that control is inside a shadow root, else out of the field.
 - Attributes: `commands`, `sources="a,b"` (limit to these ids), `presentation` (`inline`, `dialog` or `sheet`), `keys` (default `Mod+K`: focuses the inline field or opens the dialog), `placeholder`, `label`.
 - Picking a source row fires a bubbling `x3ui-pick` event with `{source, doc, row}`, then calls the source's `open(doc, row)` and follows `row.href` if set. A command row runs its command and fires no event.
 - With `dialog` or `sheet`, picks are remembered under "Recent" as `search:<id>` (`search:element` without an id).

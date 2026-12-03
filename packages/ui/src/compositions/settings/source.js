@@ -1,12 +1,10 @@
 // Settings as a search source: `search.provide(prefs.source())`. Rows show the value (a toggle its switch); picking
 // one (anywhere on the row, any input) changes it in the same field: a toggle flips and stays, other types ask as a
-// step. A setting with a link back to the app's settings UI gets a trailing icon button after the value, and
-// Mod+Enter or ArrowRight at the end of the text; nothing else on the row navigates.
-import {sheet} from '../../internal/driver.js';
+// step. A setting with a link back to the app's settings UI gets an "Open … in Settings" button beside its option
+// (the pick draws it from the row's `act`; a sibling of the option, never inside it) and Mod+Enter or ArrowRight at
+// the end of the text; nothing else on the row navigates.
 import {isCell, ready} from '../../internal/cells.js';
 
-// a quiet icon button (the design system's: hit area per --x3-hit), pulled into the row's end padding
-const CSS = '.x3set-go{margin-inline-end:calc(var(--x3-space-2)*-1)}';
 const read = v => { try { return isCell(v) ? (ready(v) ? v.getValue() : undefined) : v; } catch { return undefined; } };
 const text = v => String(read(v) ?? '');
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -18,6 +16,7 @@ export function settingsSource(ui, prefs, {id = 'settings', label, order = 50} =
     const hint = st.state === 'pending' ? S(t => t('Saving…')) : st.state === 'error' ? S(t => t('Not saved: {reason}', {reason: st.reason})) : '';
     return {
       id: d.id, from: id, setting: d.id, noRecent: true, link: !!prefs.link(d.id),
+      act: prefs.link(d.id) ? {icon: 'go-to', label: S(t => t('Open {label} in Settings', {label: text(d.label)})), hint: S(t => t('Has a settings page'))} : undefined,
       title: text(d.label), subtitle: [text(d.group), hint].filter(Boolean).join(' · '), icon: st.state === 'error' ? 'error' : d.icon ?? 'settings',
       state: d.type === 'toggle' ? (v ? 'on' : 'off') : undefined, value: d.type === 'toggle' ? null : fl.format(d, v),
     };
@@ -47,14 +46,15 @@ export function settingsSource(ui, prefs, {id = 'settings', label, order = 50} =
       const step = fl.control(d, {cell, set, surface: 'search', presentation: 'step'});
       return step ? {ask: step} : 'stay';
     },
-    /** Decorates the search's pick: the link button on linked rows, and its keys. */
+    /** The row's link button (the pick's action) opens the link. */
+    act: (row, p) => openLink(p, row.setting),
+    /** Decorates the search's pick: the link's keys. */
     paint(p) {
-      const root = p.host.shadowRoot, name = el => { const [sec, n] = String(el?.k ?? '').split('\0'); return sec === id && prefs.link(n) ? n : null; };
+      const root = p.host.shadowRoot;
       if (!wired.has(p)) {
         wired.add(p);
-        root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet(ui, CSS)];
         const keys = prefs.commands?.keys?.format('Mod+Enter') ?? 'Mod+Enter';
-        p.input.setAttribute('aria-description', S(t => t('{keys} opens the highlighted setting where the app keeps it', {keys})));
+        p.hint(t => t('{keys} opens the highlighted setting where the app keeps it', {keys}), 'x3ui.settings');
         root.addEventListener('keydown', e => {
           const r = p.active, i = p.input, end = i.selectionStart === i.value.length && i.selectionEnd === i.value.length;
           const want = (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) || (e.key === 'ArrowRight' && end && !e.shiftKey);
@@ -62,20 +62,6 @@ export function settingsSource(ui, prefs, {id = 'settings', label, order = 50} =
           e.preventDefault(); e.stopPropagation();
           openLink(p, r.setting);
         }, true);
-      }
-      for (const el of p.list.querySelectorAll('.row')) {
-        const n = name(el), b = el.querySelector('.x3set-go');
-        if (!n) { b?.remove(); continue; }
-        const go = S(t => t('Open {label} in settings', {label: text(prefs.field(n).label)}));
-        if (b) { b.setAttribute('aria-label', go); continue; }
-        const btn = ui.doc.createElement('button'), i = ui.doc.createElement('x3ui-icon');
-        i.setAttribute('key', 'go-to');
-        Object.assign(btn, {type: 'button', className: 'x3set-go x3-quiet', tabIndex: -1});
-        btn.setAttribute('aria-label', go); // its tooltip; the option is the setting, so assistive tech skips the button: Mod+Enter and → (the field's description) open the link
-        btn.setAttribute('aria-hidden', 'true');
-        btn.append(i);
-        btn.addEventListener('click', e => { e.stopPropagation(); openLink(p, n); });
-        el.querySelector('.end')?.append(btn);
       }
     },
   };

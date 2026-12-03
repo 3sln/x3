@@ -141,7 +141,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
       target.getAttribute('role') === 'switch' ? target.click() : target.focus();
     };
     const go = l && h(href ? 'a' : 'button', icon('go-to')).classes('go', 'x3-quiet') // its label is also its tooltip
-      .attrs(href ? {href: l, 'aria-label': T(t => t('Open {label} in settings', {label: name}))} : {type: 'button', 'aria-label': T(t => t('Open {label} in settings', {label: name}))})
+      .attrs(href ? {href: l, 'aria-label': T(t => t('Open {label} in Settings', {label: name}))} : {type: 'button', 'aria-label': T(t => t('Open {label} in Settings', {label: name}))})
       .on(href ? {} : {click: () => p.open(d.id)});
     return h('div',
       h('div',

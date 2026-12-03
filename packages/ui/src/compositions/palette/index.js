@@ -93,7 +93,7 @@ export function createPalette(ui, {commands, keymap = null, shortcuts = KEYS, sh
     if (keymap) {
       const root = pick.host.shadowRoot;
       root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet(ui, ADD_CSS)];
-      pick.input.setAttribute('aria-description', P(t => t('{keys} adds a shortcut to the highlighted command', {keys: commands.keys?.format('Alt+Enter') ?? 'Alt+Enter'})));
+      pick.hint(t => t('{keys} adds a shortcut to the highlighted command', {keys: commands.keys?.format('Alt+Enter') ?? 'Alt+Enter'}), 'x3ui.palette');
       // capture at the root, so the field's own Enter never sees it
       root.addEventListener('keydown', e => {
         const name = pick.active?.id;
