@@ -2606,18 +2606,18 @@ core patches.
   - phone-dialog-actions-not-thumb: confirm's buttons `flex:1` on a sheet; the dialog demo/card use
     `dialog[data-presentation=sheet] .actions > * {flex:1}` (no new class in core).
   - phone-demo-panel-clips: demo steps shortened; the cap itself is deck's (`deck-demo` max-height 65dvh) → Found upstream.
-  - **Decision (D-pending):** menu items have no danger tone; `fillMenu`'s `danger` option is removed (nook's reset
+  - **Decision (D184):**  menu items have no danger tone; `fillMenu`'s `danger` option is removed (nook's reset
     item updated) and the dialog demo's Delete is a plain quiet button. **Why:** principles 2 ("Delete is red only
     inside its own confirmation") over menu.md/conventions.md, which offered a danger tone; conventions now scopes
     `.x3-tone-danger` to confirmation steps. **Alternatives:** amend principles to allow a red destructive item
     (iOS does this), keep `danger`.
-  - **Decision (D-pending):** tooltips show on a touch long-press of an icon-only target (amends tooltip.md "Touch:
+  - **Decision (D185):**  tooltips show on a touch long-press of an icon-only target (amends tooltip.md "Touch:
     never"; single phone vote, synthesis said implement). **Why:** touch users otherwise cannot learn an icon's name.
     **Alternatives:** keep touch tooltips off and require visible labels.
-  - **Decision (D-pending):** the dialog sheet's drag area is the top 2.75rem (edge + grip), not the author's title:
+  - **Decision (D186):**  the dialog sheet's drag area is the top 2.75rem (edge + grip), not the author's title:
     dialog content is app markup that may hold controls; the popover's head is our chrome, so it drags. **Alternatives:**
     a `data-grip` opt-in on the author's header.
-  - **Decision (D-pending):** scroll lock is a class on `<html>` driven by `ui.layers`, not inline style or a
+  - **Decision (D187):**  scroll lock is a class on `<html>` driven by `ui.layers`, not inline style or a
     `:root:has()` rule (`:has` cannot see overlays in shadow roots). Layered, so an app's unlayered `html{overflow}` wins.
   - Not done: a Back row in submenu sheets (title + scrim tap + drag cover going back); touch tooltip and `x3-pressing`
     tests are Chromium-only (no touch injection in Firefox); scroll lock untested on real iOS. Core size 26.54/26.6 KB.
@@ -3599,6 +3599,26 @@ page flow; accent overuse broke "one accent per screen".
 ### D183 — P5.13: the editor re-renders on flags `live` instead of patching chips in …
 **Decision**: the editor re-renders on flags `live` instead of patching chips in place. **Why:** keyed reconciliation makes the pass focus-safe and cheap; one render path keeps chips, panel and recording state consistent. **Alternatives:** keep the `#live` in-place toggle (a second update path to keep correct).
 (Recorded in the P5.13 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D184 — P5.14: menu items have no danger tone; `fillMenu`'s `danger` option is removed (nook's reset …
+**Decision**: menu items have no danger tone; `fillMenu`'s `danger` option is removed (nook's reset item updated) and the dialog demo's Delete is a plain quiet button. **Why:** principles 2 ("Delete is red only inside its own confirmation") over menu.md/conventions.md, which offered a danger tone; conventions now scopes `.x3-tone-danger` to confirmation steps. **Alternatives:** amend principles to allow a red destructive item (iOS does this), keep `danger`.
+(Recorded in the P5.14 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D185 — P5.14: tooltips show on a touch long-press of an icon-only target (amends tooltip.md "Touch: …
+**Decision**: tooltips show on a touch long-press of an icon-only target (amends tooltip.md "Touch: never"; single phone vote, synthesis said implement). **Why:** touch users otherwise cannot learn an icon's name. **Alternatives:** keep touch tooltips off and require visible labels.
+(Recorded in the P5.14 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D186 — P5.14: the dialog sheet's drag area is the top 2.75rem (edge + grip), not the author's title: …
+**Decision**: the dialog sheet's drag area is the top 2.75rem (edge + grip), not the author's title: dialog content is app markup that may hold controls; the popover's head is our chrome, so it drags. **Alternatives:** a `data-grip` opt-in on the author's header.
+(Recorded in the P5.14 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D187 — P5.14: scroll lock is a class on `<html>` driven by `ui.layers`, not inline style or a …
+**Decision**: scroll lock is a class on `<html>` driven by `ui.layers`, not inline style or a `:root:has()` rule (`:has` cannot see overlays in shadow roots). Layered, so an app's unlayered `html{overflow}` wins.
+(Recorded in the P5.14 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
