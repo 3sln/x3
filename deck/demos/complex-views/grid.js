@@ -59,6 +59,7 @@ export function installGrid(app) {
     } else if (e.key === 'PageDown' || e.key === 'PageUp') to = page(c, e.key === 'PageDown' ? 1 : -1);
     else if (e.key === 'Enter') {
       e.preventDefault();
+      if (e.repeat) return; // a held key opens the detail once, it never goes on to press what is inside
       if (c.classList.contains('cv-agg')) return zoomGroup(c);
       if (c.matches('[role=gridcell]')) app.setSel(app.ids(c));
       return app.openDetail(c.matches('[role=gridcell]') ? {track: app.cellTrack(c), clip: c.dataset.key} : {track: app.cellTrack(c)});
@@ -70,13 +71,17 @@ export function installGrid(app) {
   // Escape clears the selection, wherever focus is in the view (grid or toolbar). It is consumed only then:
   // with nothing selected (and nothing open: an open detail takes its own Escape first) it is the page's.
   cv.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !app.sel.getValue().length || e.target.closest?.('x3ui-popover,x3ui-menu')) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !app.sel.getValue().length || e.target.closest?.('x3ui-popover,x3ui-menu,dialog')) return;
     e.preventDefault();
     e.stopPropagation();
     app.setSel([]);
+    const a = root.activeElement;
+    if (!a || a === a.ownerDocument.body) app.refocus(); // focus was in the bar that just went away
     say('Selection cleared.');
   }, o);
 
+  // any key (Tab included) makes the next focus a keyboard one: it is scrolled clear of the sticky header
+  root.addEventListener('keydown', () => { last = 'key'; }, {...o, capture: true});
   grid.addEventListener('focusin', e => {
     const c = e.target.closest?.(CELL);
     if (!c) return;
@@ -109,42 +114,51 @@ export function installGrid(app) {
       say('Selection mode: tap more clips to add or remove them. The bar below acts on all of them; Done leaves the mode.');
     }, 480)};
   };
-  // Selection mode: a drag that starts on a selected clip moves the selection along time (snapping to whole
-  // seconds, the playhead and neighbouring edges; one undo step). Anywhere else a drag pans.
+  // A drag that starts on a selected clip moves the selection along time: a mouse drags any selected clip,
+  // touch drags once selection mode is on (anywhere else a touch drag pans). The move snaps to whole seconds, the
+  // playhead and neighbouring edges, stops at a neighbouring clip (a guide marks the edge) and is one undo step.
   const SNAP = 6;
+  const guide = cv.querySelector('#guide');
+  const showGuide = t => { if (t == null) guide.hidden = true; else { guide.hidden = false; guide.style.setProperty('--g', t); } };
   const startDrag = e => {
     const c = e.target.closest?.('[role=gridcell]');
-    if (!app.mode || e.pointerType === 'mouse' || !e.isPrimary || !c || c.getAttribute('aria-selected') !== 'true') return;
+    if (!e.isPrimary || !c || c.getAttribute('aria-selected') !== 'true' || e.button || e.shiftKey || e.metaKey || e.ctrlKey) return;
+    if (e.pointerType !== 'mouse' && !app.mode) return;
     const cells = [...grid.querySelectorAll('[role=gridcell][aria-selected=true]')];
-    const own = new Set(cells.flatMap(app.ids));
+    const ids = cells.flatMap(app.ids), own = new Set(ids);
     const edges = [app.ph, ...app.flat().filter(i => !own.has(i)).flatMap(i => [app.clip(i).t, app.clip(i).t + app.clip(i).d])];
-    drag = {x: e.clientX, c, cells, edges, dt: 0, on: false};
+    drag = {x: e.clientX, c, cells, edges, ids, range: app.moveRange(ids), dt: 0, on: false};
+    if (e.pointerType === 'mouse') try { c.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
   };
   const dragTo = e => {
     const dx = (e.clientX - drag.x) * app.dir();
     if (!drag.on && Math.abs(dx) < 8) return;
     if (!drag.on) { drag.on = true; navigator.vibrate?.(4); }
-    const raw = dx / app.px, t0 = +drag.c.dataset.t, d0 = +drag.c.dataset.d;
-    let best = null;
-    for (const v of [t0, t0 + d0]) for (const g of drag.edges) { const off = g - (v + raw); if (Math.abs(off) * app.px <= SNAP && (best === null || Math.abs(off) < Math.abs(best))) best = off; }
-    const own = drag.cells.map(c => [+c.dataset.t, +c.dataset.d]);
-    drag.dt = Math.round(Math.max(-Math.min(...own.map(a => a[0])), Math.min(TOTAL - Math.max(...own.map(a => a[0] + a[1])), best === null ? Math.round(raw) : raw + best)));
-    drag.snapped = best !== null;
+    const raw = dx / app.px, t0 = +drag.c.dataset.t, d0 = +drag.c.dataset.d, {lo, hi, loAt, hiAt} = drag.range;
+    let best = null, at = null;
+    for (const v of [t0, t0 + d0]) for (const g of drag.edges) { const off = g - (v + raw); if (Math.abs(off) * app.px <= SNAP && (best === null || Math.abs(off) < Math.abs(best))) { best = off; at = g; } }
+    const want = Math.round(best === null ? raw : raw + best);
+    drag.dt = Math.max(lo, Math.min(hi, want));
+    drag.stopped = drag.dt !== want;
+    drag.snapped = best !== null && !drag.stopped;
+    showGuide(drag.stopped ? (drag.dt === lo ? loAt : hiAt) : drag.snapped ? at : null);
     for (const c of drag.cells) c.style.translate = `${drag.dt * app.px * app.dir()}px 0`;
   };
   const endDrag = commit => {
     if (!drag) return;
-    const {dt, on, cells, snapped} = drag;
+    const {dt, on, cells, snapped, stopped} = drag;
     drag = null;
+    showGuide(null);
     for (const c of cells) c.style.translate = '';
     if (!on) return;
     suppress = true;
     setTimeout(() => { suppress = false; }, 400);
-    if (commit && dt) { app.nudge(dt); say(`Moved by ${dt} s${snapped ? ', snapped to the playhead or a neighbouring edge' : ''}. Undo puts it back.`); }
+    if (commit && dt) { if (app.nudge(dt, {offer: true})) say(`Moved by ${dt} s${stopped ? ', stopped at the neighbouring clip' : snapped ? ', snapped to the playhead or a neighbouring edge' : ''}. Undo puts it back.`); }
   };
   const endLong = () => { if (press) { clearTimeout(press.timer); press.c.classList.remove('x3-pressing'); press = null; } };
   grid.addEventListener('pointerdown', e => {
     last = e.pointerType;
+    app.down = e.pointerType !== 'mouse';
     startLong(e);
     startDrag(e);
   }, {...o, capture: true});
@@ -152,8 +166,9 @@ export function installGrid(app) {
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) endLong();
     if (drag) dragTo(e);
   }, o);
-  grid.addEventListener('pointerup', () => { if (press?.fired) setTimeout(() => { suppress = false; }, 400); endLong(); endDrag(true); }, o);
-  grid.addEventListener('pointercancel', () => { endLong(); endDrag(false); suppress = false; }, o);
+  const lifted = () => { app.down = false; if (app.revealBar) setTimeout(() => app.revealBar?.(), 450); };
+  grid.addEventListener('pointerup', () => { lifted(); if (press?.fired) setTimeout(() => { suppress = false; }, 400); endLong(); endDrag(true); }, o);
+  grid.addEventListener('pointercancel', () => { lifted(); endLong(); endDrag(false); suppress = false; }, o);
 
   grid.addEventListener('click', e => {
     const tool = e.target.closest('[data-tool]'), c = e.target.closest(CELL);
@@ -172,7 +187,6 @@ export function installGrid(app) {
     if (e.shiftKey) selectRange(ids[0]);
     else if (e.metaKey || e.ctrlKey) { toggle(ids); say(`${app.sel.getValue().length} selected. Mod-click adds or removes one clip.`); }
     else { app.setSel(ids); say(`"${app.clip(ids[0]).label}" selected, not opened: the toolbar's clip actions apply to it. Press Enter or double-click for its detail.`); }
-    if (e.target.closest('.cv-glyph')) app.openDetail({track: app.cellTrack(c), clip: ids[0]});
   }, o);
   grid.addEventListener('dblclick', e => {
     const c = e.target.closest('[role=gridcell]:not(.cv-agg)');

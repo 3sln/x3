@@ -37,6 +37,7 @@ export function createApp({ui, cmd, flags, say, cv, signal, toast, keyHints = {}
     <div class="cv-rowhead" role="rowheader" tabindex="-1" data-key="h:${t.id}" aria-haspopup="dialog" aria-expanded="false"></div><span class="cv-tools" aria-hidden="true"></span></div><div class="cv-lane" role="presentation"></div></div>`).join('');
   grid.setAttribute('aria-rowcount', app.tracks().length);
 
+  const within = (box, el) => { for (let n = el; n; n = n.parentNode ?? n.host) if (n === box) return true; return false; };
   const deep = () => { let a = cv.getRootNode().activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
   app.layout = () => {
     const had = grid.contains(deep());
@@ -48,6 +49,7 @@ export function createApp({ui, cmd, flags, say, cv, signal, toast, keyHints = {}
       const row = grid.querySelector(`.cv-row[data-track="${t.id}"]`), rh = row.querySelector('.cv-rowhead'), html = headHtml(t);
       row.toggleAttribute('data-muted', t.muted);
       rh.setAttribute('aria-label', headLabel(t));
+      rh.setAttribute('data-tip', t.name); // the full name on hover, also when the header shows only initials or a truncated name
       if (rh.dataset.sig !== html) { rh.dataset.sig = html; rh.innerHTML = html; }
       const tools = row.querySelector('.cv-tools'), th = toolsHtml(t, app.keyHints);
       if (tools.dataset.sig !== th) { tools.dataset.sig = th; tools.innerHTML = th; }
@@ -73,34 +75,51 @@ export function createApp({ui, cmd, flags, say, cv, signal, toast, keyHints = {}
       } else c.setAttribute('aria-expanded', String(!!open && !open.clip && c.dataset.key === `h:${open.track}`));
     }
     const n = sel.size;
-    $('#sel').textContent = n ? `${n} selected` : 'Nothing selected';
+    $('#sel').innerHTML = n ? `<b>${n}</b><span class="cv-w"> selected</span>` : 'Nothing selected';
     const was = $('#actions').hasAttribute('data-on');
+    // closing the bar (Done, Escape) while focus is in it: focus goes back to the last focused clip, never to <body>
+    const inBar = !n && was && within($('#actions'), deep());
     $('#actions').toggleAttribute('data-on', n > 0);
+    if (inBar) app.refocus();
     // the bar docks below the lanes: when it first appears, bring it into view without moving the timeline more than needed
-    if (n > 0 && !was && cv.hasAttribute('data-compact')) requestAnimationFrame(() => $('#actions').scrollIntoView?.({block: 'nearest'}));
+    if (n > 0 && !was && cv.hasAttribute('data-compact')) {
+      // never while a finger is still down: the layout would move under it and its lift would press whatever slid there
+      app.revealBar = () => { app.revealBar = null; $('#actions').scrollIntoView?.({block: 'nearest'}); };
+      if (!app.down) requestAnimationFrame(() => app.revealBar?.());
+    }
     cv.toggleAttribute('data-mode', app.mode);
   };
 
   // ---- model ----
+  // Every edit is an undo entry `{id, doc}` (the document before it). A toast holds its entry's id and
+  // undoes exactly that edit: once anything else has been done (or Mod+Z took it back) its toast goes.
+  let seq = 0, toastOff = null, toastId = 0;
+  const syncToast = () => { if (toastOff && toastId !== app.undoId()) toastOff(); };
+  app.undoId = () => app.history.getValue().at(-1)?.id;
   app.commit = (fn, message) => {
-    const cur = app.doc.getValue(), next = structuredClone(cur);
+    const cur = app.doc.getValue(), next = structuredClone(cur), id = ++seq;
     fn(next);
-    app.history.setValue([...app.history.getValue(), cur].slice(-30));
+    app.history.setValue([...app.history.getValue(), {id, doc: cur}].slice(-30));
     app.doc.setValue(next);
     const live = new Set(app.flat());
     app.setSel(app.sel.getValue().filter(i => live.has(i)));
     app.layout();
+    syncToast();
     if (message) say(message);
+    return id;
   };
-  app.undo = () => {
+  /** Undo the latest edit, or (with an id) only that edit, and only while it is the latest. Returns whether it undid. */
+  app.undo = id => {
     const h = app.history.getValue();
-    if (!h.length) return;
-    app.doc.setValue(h.at(-1));
+    if (!h.length || (id != null && h.at(-1).id !== id)) return false;
+    app.doc.setValue(h.at(-1).doc);
     app.history.setValue(h.slice(0, -1));
     const live = new Set(app.flat());
     app.setSel(app.sel.getValue().filter(i => live.has(i)));
     app.layout();
+    syncToast();
     say('Undone.');
+    return true;
   };
   app.setSel = (ids, anchor = app.anchor) => {
     app.sel.setValue(ids);
@@ -134,41 +153,83 @@ export function createApp({ui, cmd, flags, say, cv, signal, toast, keyHints = {}
     const next = t.clips.slice(at).find(c => !ids.includes(c.id)) ?? keep.at(-1);
     return next ? next.id : `h:${t.id}`;
   };
-  const toastUndo = message => toast?.show(message, {undo: () => { app.undo(); app.refocus(); }});
+  /** One Undo toast at a time (the newest replaces the older, which stay undoable through Mod+Z), below the lanes and above the selection bar. */
+  app.toastUndo = (message, id) => {
+    if (!toast) return;
+    toastOff?.();
+    const off = toast.show(message, {
+      timeout: cv.hasAttribute('data-compact') && app.sel.getValue().length ? 6000 : 10000,
+      undo: () => { if (app.undo(id)) app.refocus(); },
+      onClose: () => { if (toastOff === off) { toastOff = null; cv.removeAttribute('data-toast'); } },
+    });
+    toastOff = off;
+    toastId = id;
+    cv.setAttribute('data-toast', '');
+    // the strip opens between the lanes and the bar: keep what the person is working with in view
+    requestAnimationFrame(() => (cv.hasAttribute('data-compact') ? $('#actions[data-on]') ?? $('#status') : $('#status')).scrollIntoView?.({block: 'nearest'}));
+  };
   /** Put focus back on the active cell of the grid (after a command run from a menu, the toolbar or a button). */
+  const reveal = el => app.reveal(el); // keeps the view unless the clip would be hidden (by the sticky header or the edge)
   app.refocus = () => {
     const to = app.cellFor(app.active);
     if (!to) return;
     to.focus({preventScroll: true});
+    reveal(to);
     requestAnimationFrame(() => { if (!grid.contains(deep()) && to.isConnected && !document.querySelector(':popover-open')) to.focus({preventScroll: true}); });
   };
   app.remove = ids => {
     const keepAt = scroll.scrollLeft, to = successor(ids), what = names(ids), was = app.cellFor(app.active)?.dataset.key;
     app.active = to;
-    app.commit(d => d.forEach(t => { t.clips = t.clips.filter(c => !ids.includes(c.id)); }), `Deleted ${what}. Undo brings ${ids.length > 1 ? 'them' : 'it'} back.`);
+    const entry = app.commit(d => d.forEach(t => { t.clips = t.clips.filter(c => !ids.includes(c.id)); }), `Deleted ${what}. Undo brings ${ids.length > 1 ? 'them' : 'it'} back.`);
     app.active = app.cellFor(to) ? to : was;
     app.paint();
     scroll.scrollLeft = keepAt;
     app.refocus();
-    toastUndo(`Deleted ${what}.`);
+    app.toastUndo(`Deleted ${what}.`, entry);
   };
   app.splitTargets = (s = app.sel.getValue(), ph = app.ph, d = app.tracks()) => s.filter(i => { const c = d.flatMap(t => t.clips).find(x => x.id === i); return c && c.t < ph && ph < c.t + c.d; });
   app.split = () => {
     const ids = app.splitTargets(), at = Math.floor(app.ph);
     if (!ids.length) return;
-    app.commit(d => d.forEach(t => {
+    const entry = app.commit(d => d.forEach(t => {
       t.clips = t.clips.flatMap(c => (ids.includes(c.id) && c.t < at && at < c.t + c.d
         ? [{...c, d: at - c.t}, {...c, id: `${c.id}s${at}`, t: at, d: c.t + c.d - at, label: `${c.label} (2)`, state: '', issues: []}] : [c]));
     }), `Split ${names(ids)} at ${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}.`);
-    toastUndo(`Split ${names(ids)}.`);
+    app.toastUndo(`Split ${names(ids)}.`, entry);
   };
-  /** Move the selected clips along time by `by` seconds (together, kept inside the piece); one undo step. */
-  app.nudge = by => {
+  /**
+   * How far `ids` can move along time, in seconds: `[lo, hi]`, with the time of the edge that stops each way. The clips
+   * never overlap a neighbour in their own track and stay inside the piece.
+   */
+  app.moveRange = ids => {
+    const own = new Set(ids), r = {lo: -Infinity, hi: Infinity, loAt: 0, hiAt: TOTAL};
+    for (const t of app.tracks()) {
+      const others = t.clips.filter(c => !own.has(c.id));
+      for (const c of t.clips.filter(x => own.has(x.id))) {
+        const left = Math.max(0, ...others.filter(o => o.t + o.d <= c.t).map(o => o.t + o.d));
+        const right = Math.min(TOTAL, ...others.filter(o => o.t >= c.t + c.d).map(o => o.t));
+        if (left - c.t > r.lo) Object.assign(r, {lo: left - c.t, loAt: left});
+        if (right - c.t - c.d < r.hi) Object.assign(r, {hi: right - c.t - c.d, hiAt: right});
+      }
+    }
+    return r;
+  };
+  /** Move the selected clips along time by `by` seconds (together, stopping at a neighbour or the ends); one undo step. Returns the entry id. */
+  app.nudge = (by, {offer} = {}) => {
     const ids = app.sel.getValue(), cs = ids.map(i => app.clip(i)).filter(Boolean);
-    if (!cs.length) return;
-    by = Math.max(-Math.min(...cs.map(c => c.t)), Math.min(TOTAL - Math.max(...cs.map(c => c.t + c.d)), by));
-    if (!by) return;
-    app.commit(d => d.forEach(t => t.clips.forEach(c => { if (ids.includes(c.id)) c.t += by; })), `Moved ${names(ids)} by ${by} s.`);
+    if (!cs.length) return 0;
+    const {lo, hi} = app.moveRange(ids), asked = by;
+    by = Math.max(lo, Math.min(hi, by));
+    if (!by) { say('Cannot move further: a neighbouring clip or the end of the piece is in the way.'); return 0; }
+    const id = app.commit(d => d.forEach(t => t.clips.forEach(c => { if (ids.includes(c.id)) c.t += by; })),
+      `Moved ${names(ids)} by ${by} s${by !== asked ? ', where a neighbouring clip or the end stopped it' : ''}.`);
+    if (offer) app.toastUndo(`Moved ${names(ids)}.`, id);
+    return id;
+  };
+  /** Move the selected clips so the first starts at the playhead (stopping at a neighbour). */
+  app.moveToPlayhead = () => {
+    const cs = app.sel.getValue().map(i => app.clip(i)).filter(Boolean);
+    if (cs.length) app.nudge(Math.floor(app.ph) - Math.min(...cs.map(c => c.t)), {offer: true});
   };
 
   // ---- playhead and transport ----

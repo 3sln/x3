@@ -1,12 +1,15 @@
 import {detailHtml} from './view.js';
 import {stateOf} from './data.js';
 
-// The detail of a clip or track: an <x3ui-popover> (a sheet on a phone). Opening it moves focus
-// inside; Tab stays in it; Escape closes it and focus returns to the clip that opened it.
+// The detail of a clip or track: an anchored <x3ui-popover> on a wide window with a fine pointer, a modal
+// <dialog> bottom sheet otherwise (the browser makes the whole page behind it inert). Opening it moves focus
+// inside; Tab stays in it; Escape or its Close button closes it and focus returns to the clip that opened it.
 export function installDetail(app) {
   const {cv, say, signal} = app, root = cv.getRootNode();
-  const detail = cv.querySelector('#detail'), body = cv.querySelector('#body');
-  let pending = null, undoScroll = null, gen = 0;
+  const detail = cv.querySelector('#detail'), body = cv.querySelector('#body'), sheet = cv.querySelector('#sheet');
+  const sheetH = app.ui.dialog(sheet);
+  let pending = null, undoScroll = null, gen = 0, openedAt = 0;
+  const isOpen = () => detail.open || sheet.open;
   const active = () => root.activeElement;
 
   const scrollParent = el => {
@@ -28,13 +31,8 @@ export function installDetail(app) {
   // popover anchored to the clip, even when the timeline itself is laid out compactly.
   const win = cv.ownerDocument.defaultView;
   const asSheet = () => cv.hasAttribute('data-phone') || (cv.hasAttribute('data-compact') && !(win.matchMedia('(pointer:fine)').matches && win.innerWidth >= 1024));
-  const sheetTop = () => win.innerHeight - (detail.shadowRoot.querySelector('.surface')?.offsetHeight ?? detail.getBoundingClientRect().height);
+  const sheetTop = () => win.innerHeight - sheet.offsetHeight;
   const spacer = cv.ownerDocument.createElement('div');
-  const modal = on => {
-    detail.toggleAttribute('aria-modal', on);
-    if (on) detail.setAttribute('aria-modal', 'true');
-    for (const k of cv.children) if (k !== detail) k.toggleAttribute('inert', on);
-  };
   /** A sheet covers the bottom of the screen: scroll the clip it is about above it, adding room below the timeline when the page cannot scroll that far. */
   const clear = () => {
     const r = opener()?.getBoundingClientRect(), need = r ? r.bottom - (sheetTop() - 12) : 0;
@@ -47,46 +45,54 @@ export function installDetail(app) {
 
   /** target: {track} or {track, clip}. */
   app.openDetail = target => {
-    if (detail.open) { pending = target; return detail.hide(); }
+    if (isOpen()) { pending = target; return app.hideDetail(); }
     app.target = target;
     const clip = target.clip && app.clip(target.clip), track = app.tracks().find(t => t.id === target.track);
     if (!track) return;
     app.setActive(opener(), {focus: false});
+    const asS = asSheet();
+    (asS ? sheet : detail).append(body);
+    body.toggleAttribute('data-sheet', asS);
+    sheet.setAttribute('aria-label', clip ? clip.label : track.name);
     detail.setAttribute('label', clip ? clip.label : track.name);
-    detail.setAttribute('presentation', asSheet() ? 'sheet' : 'popover');
+    detail.setAttribute('presentation', 'popover');
     render();
     app.paint();
     ++gen;
-    detail.show(opener());
+    openedAt = performance.now();
+    if (asS) { sheetH.show({presentation: 'sheet'}); opened(); } else detail.show(opener());
     say(clip ? `${clip.label}: the timeline showed an icon and a tint; ${stateOf(clip) ? 'what is wrong' : 'the details'} and the fix are here. Focus moved into this panel; Escape closes it and returns to the clip.`
       : `${track.name}: its problems are listed here, worst first. Choosing one opens that clip.`);
   };
-  app.hideDetail = () => detail.hide();
+  app.hideDetail = () => { detail.hide(); if (sheet.open) sheetH.close(''); };
 
-  // Focus lands on the first control once the popover has taken it (a sheet focuses itself right after this event).
-  detail.addEventListener('x3ui-open', () => {
+  // Focus lands on the first control once the popover or the dialog has taken it.
+  const opened = () => {
     const my = gen;
     queueMicrotask(() => {
-      if (my !== gen || !detail.open) return;
+      if (my !== gen || !isOpen()) return;
       focusIn();
-      if (detail.presentation === 'sheet') modal(true);
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (my !== gen || !detail.open) return;
+        if (my !== gen || !isOpen()) return;
         if (!body.contains(active())) focusIn();
-        if (detail.presentation === 'sheet') clear();
+        if (sheet.open) clear();
       }));
     });
-  }, {signal});
-  detail.addEventListener('beforetoggle', e => { if (e.newState === 'closed') modal(false); }, {signal});
-  detail.addEventListener('x3ui-close', () => {
+  };
+  const closed = () => {
     gen++;
     app.target = null;
     undoScroll?.(); undoScroll = null;
     app.paint();
     if (pending) { const t = pending; pending = null; queueMicrotask(() => app.openDetail(t)); }
-  }, {signal});
+  };
+  detail.addEventListener('x3ui-open', opened, {signal});
+  detail.addEventListener('x3ui-close', closed, {signal});
+  sheet.addEventListener('close', closed, {signal});
 
   body.addEventListener('keydown', e => {
+    // an Enter that opened the detail may still be repeating: it must not press the control focus just landed on
+    if (e.key === 'Enter' && (e.repeat || performance.now() - openedAt < 400) && e.target.closest('[data-act]:not([data-act=close])')) return e.preventDefault();
     if (e.key !== 'Tab') return;
     const items = [...body.querySelectorAll('button:not(:disabled)')], i = items.indexOf(active());
     if (!items.length) return;
@@ -98,12 +104,14 @@ export function installDetail(app) {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const {track, clip} = app.target, act = b.dataset.act;
-    if (act === 'retry') app.retry([clip]);
-    else if (act === 'play') { const c = app.clip(clip); app.playFrom(c.t); detail.hide(); }
+    if (act === 'close') app.hideDetail();
+    else if (act === 'retry') app.retry([clip]);
+    else if (act === 'move') { app.setSel([clip]); app.hideDetail(); queueMicrotask(() => { app.moveToPlayhead(); app.refocus(); }); }
+    else if (act === 'play') { const c = app.clip(clip); app.playFrom(c.t); app.hideDetail(); }
     else if (act === 'mute') app.setFlag([track], 'muted', !app.tracks().find(t => t.id === track).muted);
     else if (act === 'solo') app.setFlag([track], 'solo', !app.tracks().find(t => t.id === track).solo);
     else if (act === 'show') {
-      detail.hide();
+      app.hideDetail();
       queueMicrotask(() => { const c = app.cellFor(clip); if (c) { app.setActive(c); say('Back on the clip in the timeline.'); } });
     } else if (act === 'open') {
       const id = b.dataset.clip, c = app.cellFor(id);
@@ -113,6 +121,6 @@ export function installDetail(app) {
     }
   }, {signal});
 
-  const off = app.doc.onDirty(() => { if (detail.open && app.target) render(); });
-  signal.addEventListener('abort', () => { off(); modal(false); detail.hide(); spacer.remove(); });
+  const off = app.doc.onDirty(() => { if (isOpen() && app.target) render(); });
+  signal.addEventListener('abort', () => { off(); app.hideDetail(); sheetH.dispose(); spacer.remove(); });
 }

@@ -3,7 +3,6 @@
 // aggregation at low zoom and touch target sizes.
 import {expect} from 'chai';
 import {sendKeys, setViewport} from '@web/test-runner-commands';
-import * as toastDrv from '../../src/compositions/toast/index.js';
 import {install} from '../../src/core/install.js';
 import complexViews from '../../../../deck/demos/complex-views.js';
 
@@ -36,7 +35,9 @@ async function mount({phone = false, shadow = false, width = 760} = {}) {
   await frames(4);
   const $ = s => container.querySelector(s);
   const active = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
-  return {host, container, $, active, cv: $('#cv'), scroll: $('#scroll'), grid: $('#grid'), detail: $('#detail'),
+  const detail = $('#detail'), sheet = $('#sheet');
+  return {host, container, $, active, cv: $('#cv'), scroll: $('#scroll'), grid: $('#grid'), detail, sheet,
+    isOpen: () => detail.open || !!sheet?.open, panel: () => (sheet?.open ? sheet : detail), hide() { detail.hide(); sheet?.close(); },
     cell: key => $(`[data-key="${key}"]`), stop() { ac.abort(); host.remove(); }};
 }
 const click = (el, init = {}) => el.dispatchEvent(new MouseEvent('click', {bubbles: true, composed: true, cancelable: true, ...init}));
@@ -111,7 +112,7 @@ describe('complex-views demo', () => {
     expect(del.getAttribute('aria-disabled'), 'no selection: Delete unavailable').to.equal('true');
     click(m.cell('c2'));
     expect(m.cell('c2').getAttribute('aria-selected')).to.equal('true');
-    expect(m.detail.open, 'selected, not opened').to.equal(false);
+    expect(m.isOpen(), 'selected, not opened').to.equal(false);
     click(m.cell('c4'), {shiftKey: true});
     expect(['c2', 'c3', 'c4'].map(k => m.cell(k).getAttribute('aria-selected'))).to.deep.equal(['true', 'true', 'true']);
     click(m.cell('c1'), {ctrlKey: true});
@@ -157,7 +158,7 @@ describe('complex-views demo', () => {
     click(c3);
     expect(m.cv.hasAttribute('data-mode')).to.equal(true);
     expect(c3.getAttribute('aria-selected')).to.equal('true');
-    expect(m.detail.open, 'the lift after a long-press does not open the detail').to.equal(false);
+    expect(m.isOpen(), 'the lift after a long-press does not open the detail').to.equal(false);
     const bar = m.$('#actions');
     expect(getComputedStyle(bar).display).to.not.equal('none');
     expect(getComputedStyle(bar).position, 'docked below the timeline, not floating over it').to.equal('static');
@@ -165,14 +166,14 @@ describe('complex-views demo', () => {
     const tap = el => { ptr(el, 'pointerdown', 'touch'); ptr(el, 'pointerup', 'touch'); click(el); };
     tap(m.cell('c4'));
     expect(m.$('#sel').textContent).to.equal('2 selected');
-    expect(m.detail.open, 'in selection mode a tap toggles').to.equal(false);
+    expect(m.isOpen(), 'in selection mode a tap toggles').to.equal(false);
     tap(m.cell('c3'));
     expect(m.$('#sel').textContent).to.equal('1 selected');
     m.$('#done').click();
     expect(m.cv.hasAttribute('data-mode')).to.equal(false);
     expect(m.grid.querySelectorAll('[aria-selected=true]').length).to.equal(0);
     tap(m.cell('c5'));
-    expect(await until(() => m.detail.open), 'outside selection mode a tap opens the detail').to.equal(true);
+    expect(await until(() => m.isOpen()), 'outside selection mode a tap opens the detail').to.equal(true);
   });
 
   it('actions change state: mute (with a mark that survives collapse), retry, delete and undo, play', async () => {
@@ -226,15 +227,15 @@ describe('complex-views demo', () => {
     const clip = m.cell('c5');
     clip.focus();
     await sendKeys({press: 'Enter'});
-    expect(await until(() => m.detail.open)).to.equal(true);
+    expect(await until(() => m.isOpen())).to.equal(true);
     expect(clip.getAttribute('aria-expanded')).to.equal('true');
-    expect(await until(() => m.detail.contains(m.active()))).to.equal(true);
+    expect(await until(() => m.panel().contains(m.active()))).to.equal(true);
     expect(m.active().textContent).to.equal('Retry');
     const seen = [];
     for (let i = 0; i < 3; i++) { await sendKeys({press: 'Tab'}); seen.push(m.active().textContent); }
-    expect(seen, 'Tab cycles inside the detail').to.deep.equal(['Play', 'Show in timeline', 'Retry']);
+    expect(seen, 'Tab cycles inside the detail (the sheet has its Close button too)').to.deep.equal(['Play', 'Show in timeline', 'Move to playhead']);
     await sendKeys({press: 'Escape'});
-    expect(await until(() => !m.detail.open)).to.equal(true);
+    expect(await until(() => !m.isOpen())).to.equal(true);
     expect(await until(() => m.active() === clip), 'focus returns to the clip').to.equal(true);
     expect(clip.getAttribute('aria-expanded')).to.equal('false');
   });
@@ -244,8 +245,8 @@ describe('complex-views demo', () => {
     const clip = m.cell('c2');
     clip.focus();
     await sendKeys({press: 'Enter'});
-    expect(await until(() => m.detail.open)).to.equal(true);
-    expect(await until(() => m.detail.contains(m.active()))).to.equal(true);
+    expect(await until(() => m.isOpen())).to.equal(true);
+    expect(await until(() => m.panel().contains(m.active()))).to.equal(true);
     await sendKeys({press: 'Escape'});
     expect(await until(() => m.active() === clip)).to.equal(true);
   });
@@ -323,7 +324,7 @@ describe('complex-views demo', () => {
     m = await mount();
     m.cell('h:t1').focus();
     await sendKeys({press: 'Enter'});
-    expect(await until(() => m.detail.open)).to.equal(true);
+    expect(await until(() => m.isOpen())).to.equal(true);
     const rows = [...m.$('#body').querySelectorAll('.cv-issue')].map(b => b.textContent.trim());
     expect(rows.length).to.equal(2);
     expect(rows[0], 'worst first').to.contain('Smoke');
@@ -335,7 +336,12 @@ describe('complex-views demo', () => {
 });
 
 // ---- round 2: hit geometry, the sheet, Delete and its Undo, Escape, drag, the bar, command keys, names ----
-const toaster = toastDrv.install(install(document));
+// The demo owns its toaster (anchored below the lanes) and disposes it on stop, so the tests read the toasts from the DOM.
+const toaster = {
+  get region() { return document.querySelector('x3ui-toasts'); },
+  clear() { document.querySelectorAll('x3ui-toasts').forEach(r => r.shadowRoot.querySelectorAll('.t').forEach(t => t.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})))); },
+};
+const toastsNow = () => [...(toaster.region?.shadowRoot.querySelectorAll('.t:not(.out)') ?? [])];
 const tapOn = el => { ptr(el, 'pointerdown', 'touch'); ptr(el, 'pointerup', 'touch'); click(el); };
 const hold = async el => { ptr(el, 'pointerdown', 'touch', {clientX: 300, clientY: 300}); await sleep(560); ptr(el, 'pointerup', 'touch', {clientX: 300, clientY: 300}); click(el); };
 afterEach(async () => { toaster.clear(); await until(() => !toaster.region?.matches(':popover-open'), 1000); });
@@ -402,17 +408,20 @@ describe('complex-views demo, round 2', () => {
     m.host.style.top = `${innerHeight - 260}px`; // the timeline starts near the bottom of the viewport
     await frames(3);
     tapOn(m.cell('c5'));
-    expect(await until(() => m.detail.open)).to.equal(true);
-    const surface = () => m.detail.shadowRoot.querySelector('.surface');
+    expect(await until(() => m.isOpen())).to.equal(true);
+    const surface = () => m.sheet;
     expect(await until(() => { const r = m.cell('c5').getBoundingClientRect(); return r.bottom <= surface().getBoundingClientRect().top && r.top >= 0; }, 3000), 'the clip is visible above the sheet').to.equal(true);
-    expect(await until(() => m.detail.contains(m.active())), 'focus is on the first control, not the sheet').to.equal(true);
+    expect(await until(() => m.panel().contains(m.active())), 'focus is on the first control, not the sheet').to.equal(true);
     expect(m.active().textContent).to.equal('Retry');
-    expect(m.detail.getAttribute('aria-modal'), 'the sheet is modal to assistive tech').to.equal('true');
-    expect(m.scroll.hasAttribute('inert'), 'and the timeline behind it is inert').to.equal(true);
-    m.detail.hide();
-    expect(await until(() => !m.detail.open)).to.equal(true);
-    expect(m.scroll.hasAttribute('inert')).to.equal(false);
-    expect(m.detail.hasAttribute('aria-modal')).to.equal(false);
+    expect(m.sheet.matches(':modal'), 'the sheet is a modal dialog: the browser makes the whole page behind it inert').to.equal(true);
+    const outside = document.createElement('button');
+    m.host.after(outside);
+    outside.focus();
+    expect(document.activeElement, 'a control outside the demo cannot take focus while the sheet is open').to.not.equal(outside);
+    outside.remove();
+    m.hide();
+    expect(await until(() => !m.isOpen())).to.equal(true);
+    expect(m.sheet.matches(':modal')).to.equal(false);
   });
 
   it('opens the anchored popover at 1024 wide with a fine pointer, and focuses its first control every time', async () => {
@@ -423,11 +432,11 @@ describe('complex-views demo, round 2', () => {
       for (const key of ['c3', 'c5', 'c3', 'c5', 'c2']) {
         m.cell(key).focus();
         await sendKeys({press: 'Enter'});
-        expect(await until(() => m.detail.open)).to.equal(true);
+        expect(await until(() => m.isOpen())).to.equal(true);
         expect(m.detail.presentation, 'a popover, not a sheet').to.equal('popover');
-        expect(await until(() => m.detail.contains(m.active()) && m.active().localName === 'button'), `focus on a control (${key})`).to.equal(true);
+        expect(await until(() => m.panel().contains(m.active()) && m.active().localName === 'button'), `focus on a control (${key})`).to.equal(true);
         await sendKeys({press: 'Escape'});
-        expect(await until(() => !m.detail.open)).to.equal(true);
+        expect(await until(() => !m.isOpen())).to.equal(true);
         expect(await until(() => m.active() === m.cell(key))).to.equal(true);
       }
     } finally { await setViewport({width: 800, height: 600}); }
@@ -549,7 +558,7 @@ describe('complex-views demo, round 2', () => {
     click(c); // the click that follows a drag is ignored
     await frames(3);
     expect(+m.cell('c7').dataset.t, 'moved 3.4 s, snapped so its end meets the end of Theme reprise').to.equal(28);
-    expect(m.detail.open).to.equal(false);
+    expect(m.isOpen()).to.equal(false);
     expect(m.$('#sel').textContent, 'still selected, not toggled').to.equal('1 selected');
     m.$('.cv-actions [data-command="timeline.undo"]').click();
     await frames(2);
@@ -642,13 +651,259 @@ describe('complex-views demo, round 2', () => {
     m = await mount({phone: true, width: 320});
     m.cell('h:t1').focus();
     await sendKeys({press: 'Enter'});
-    expect(await until(() => m.detail.open)).to.equal(true);
+    expect(await until(() => m.isOpen())).to.equal(true);
     await frames(6);
-    const sheet = m.detail.shadowRoot.querySelector('.surface').getBoundingClientRect();
+    const sheet = m.sheet.getBoundingClientRect();
     for (const b of m.$('#body').querySelectorAll('.cv-issue')) {
       const r = b.getBoundingClientRect();
       expect(r.right, b.textContent).to.be.at.most(sheet.right + 0.5);
       expect(b.scrollWidth, 'no overflow inside the row').to.be.at.most(b.clientWidth + 1);
     }
+  });
+});
+
+// ---- round 3: toasts that name their edit, one clear toast, clicks that only select, the 44px header, drag that
+// stops at a neighbour, focus after the bar, the sheet's Close and focus, mouse drag, Move to playhead, focus at maximum zoom ----
+const rect = el => el.getBoundingClientRect();
+const apart = (a, b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+const toastText = () => toastsNow().map(t => t.querySelector('.msg').textContent);
+const clipT = (m, key) => +m.cell(key)?.dataset.t;
+
+describe('complex-views demo, round 3', () => {
+  describe('an Undo toast undoes the edit it names', () => {
+    it('goes away when Mod+Z has already taken that edit back, and when another edit has followed it', async () => {
+      m = await mount({width: 760});
+      click(m.cell('c4'));
+      m.cell('c4').focus();
+      await sendKeys({press: 'Delete'});
+      expect(await until(() => toastText().join() === 'Deleted "Larrow".'), toastText().join()).to.equal(true);
+      await sendKeys({press: `${MOD}+z`});
+      expect(m.cell('c4'), 'Mod+Z brought Larrow back').to.be.ok;
+      expect(await until(() => toastsNow().length === 0), 'the toast for an edit that is undone is gone').to.equal(true);
+      // an edit after Delete: its toast can no longer undo only the Delete, so it goes
+      click(m.cell('c4'));
+      m.cell('c4').focus();
+      await sendKeys({press: 'Delete'});
+      expect(await until(() => toastsNow().length === 1)).to.equal(true);
+      const stale = toaster.region.shadowRoot.querySelector('.t:not(.out) button');
+      await sendKeys({press: 'm'});
+      expect(await until(() => toastsNow().length === 0), 'a later edit (mute) retires the toast').to.equal(true);
+      stale.click();
+      expect(m.cell('c4'), 'a stale Undo does not undo anything else').to.equal(null);
+      expect(m.cell('h:t1').getAttribute('aria-label')).to.contain('muted');
+    });
+
+    it('shows one toast at a time; its Undo undoes only its edit and the older edit stays undoable with Mod+Z', async () => {
+      m = await mount({width: 760});
+      click(m.cell('c4'));
+      m.cell('c4').focus();
+      await sendKeys({press: 'Delete'});
+      expect(await until(() => toastsNow().length === 1)).to.equal(true);
+      click(m.cell('c6'));
+      m.cell('c6').focus();
+      await sendKeys({press: 'Delete'});
+      expect(await until(() => toastText().join() === 'Deleted "Market crowd".'), toastText().join()).to.equal(true);
+      expect(toastsNow().length, 'the newest replaces the older').to.equal(1);
+      toaster.region.shadowRoot.querySelector('.t:not(.out) button').click();
+      expect(await until(() => m.cell('c6')), 'Undo brought back what its toast names').to.be.ok;
+      expect(m.cell('c4'), 'and nothing else').to.equal(null);
+      await sendKeys({press: `${MOD}+z`});
+      expect(await until(() => m.cell('c4')), 'the older edit is still undoable').to.be.ok;
+    });
+  });
+
+  it('puts the toast below the lanes and above the phone selection bar, and ', async () => {
+    m = await mount({phone: true, width: 390});
+    await touchify(m, 390);
+    await hold(m.cell('c6'));
+    await frames(3);
+    m.cell('c6').focus();
+    await sendKeys({press: 's'}); // the playhead (0:14) is inside Market crowd
+    expect(await until(() => toastsNow().length === 1), 'one toast').to.equal(true);
+    await frames(8);
+    const t = rect(toastsNow()[0]), bar = rect(m.$('#actions')), lanes = rect(m.scroll);
+    expect(apart(t, bar), `the toast ${JSON.stringify(t)} does not cover the selection bar ${JSON.stringify(bar)}`).to.equal(true);
+    expect(apart(t, lanes), 'nor the lanes').to.equal(true);
+    expect(apart(t, rect(m.$('#sel'))), 'nor the selection count').to.equal(true);
+    expect(t.bottom, 'inside the viewport').to.be.at.most(innerHeight + 0.5);
+    for (const control of ['.cv-play', '#done']) expect(document.elementFromPoint(rect(m.$(control)).left + 4, rect(m.$(control)).top + 4)?.closest('x3ui-toasts'), `${control} is not under the toast`).to.equal(null);
+  });
+
+  it('clicking the state icon of a clip only selects it, and Enter opens its detail without pressing Retry', async () => {
+    await setViewport({width: 1100, height: 800});
+    try {
+      m = await mount({width: 760});
+      const glyph = m.cell('c5').querySelector('.cv-glyph');
+      click(glyph);
+      expect(m.cell('c5').getAttribute('aria-selected'), 'selected').to.equal('true');
+      await frames(3);
+      expect(m.isOpen(), 'the icon is not a detail control').to.equal(false);
+      m.cell('c5').focus();
+      await sendKeys({press: 'Enter'});
+      expect(await until(() => m.isOpen() && m.panel().contains(m.active()))).to.equal(true);
+      expect(m.active().textContent, 'focus lands on Retry').to.equal('Retry');
+      await sendKeys({press: 'Enter'}); // a stray second Enter right after opening
+      await sleep(250);
+      expect(m.cell('c5').hasAttribute('aria-busy'), 'Retry did not run').to.equal(false);
+      expect(m.cell('c5').dataset.state, 'still failed').to.equal('error');
+    } finally { await setViewport({width: 800, height: 600}); }
+  });
+
+  it('keeps a collapsed track header at least 44px wide, hit area included', async () => {
+    m = await mount({phone: true, width: 390});
+    await touchify(m, 390);
+    await zoomTo(m, 1);
+    m.scroll.scrollLeft = m.scroll.scrollWidth;
+    await frames(4);
+    for (const h of m.grid.querySelectorAll('[role=rowheader]')) expect(rect(h).width, h.getAttribute('aria-label')).to.be.at.least(43.9);
+  });
+
+  describe('dragging a selected clip', () => {
+    const drag = async (m, key, dxSeconds, type = 'touch') => {
+      const c = m.cell(key), r = rect(c), y = r.top + 10, x0 = r.left + 10, p = px(m);
+      ptr(c, 'pointerdown', type, {clientX: x0, clientY: y, button: 0});
+      for (let i = 1; i <= 4; i++) ptr(c, 'pointermove', type, {clientX: x0 + (p * dxSeconds * i) / 4 + 0.4, clientY: y});
+      return {c, end: () => ptr(c, 'pointerup', type, {clientX: x0 + p * dxSeconds + 0.4, clientY: y})};
+    };
+
+    it('stops at the neighbouring clip, shows a guide there, and leaves an Undo toast', async () => {
+      m = await mount({phone: true, width: 360});
+      await hold(m.cell('c4')); // Larrow 0:37-0:49, with Smoke at 0:50
+      const d = await drag(m, 'c4', 5);
+      expect(m.$('#guide').hidden, 'a guide marks the edge it stopped at').to.equal(false);
+      expect(+m.$('#guide').style.getPropertyValue('--g'), 'at the start of Smoke').to.equal(50);
+      d.end();
+      click(d.c);
+      await frames(3);
+      expect(clipT(m, 'c4'), 'one second, not five: Larrow ends where Smoke starts').to.equal(38);
+      expect(m.$('#guide').hidden).to.equal(true);
+      expect(m.grid.querySelector('.cv-agg'), 'no clips merged by an overlap').to.satisfy(a => !a || !a.dataset.ids.includes('c4 c5'));
+      expect(await until(() => toastText().join().startsWith('Moved')), toastText().join()).to.equal(true);
+      toaster.region.shadowRoot.querySelector('.t:not(.out) button').click();
+      await frames(2);
+      expect(clipT(m, 'c4'), 'Undo puts it back').to.equal(37);
+    });
+
+    it('moves with the mouse too, when the clip is selected first', async () => {
+      m = await mount({width: 760});
+      click(m.cell('c7')); // Wind, open road 0:24-0:54; free from 0:21 to 1:00
+      const d = await drag(m, 'c7', 3, 'mouse');
+      expect(m.cell('c7').style.translate, 'it follows the pointer').to.not.equal('');
+      d.end();
+      click(d.c);
+      await frames(3);
+      expect(clipT(m, 'c7')).to.equal(27);
+      expect(m.isOpen(), 'a drag does not open the detail').to.equal(false);
+      expect(m.cell('c7').getAttribute('aria-selected')).to.equal('true');
+      m.$('.cv-actions [data-command="timeline.undo"]').click();
+      await frames(2);
+      expect(clipT(m, 'c7')).to.equal(24);
+      // an unselected clip is not moved by a mouse drag
+      const o = await drag(m, 'c6', 3, 'mouse');
+      o.end();
+      expect(clipT(m, 'c6')).to.equal(0);
+    });
+
+    it('the arrow keys stop at a neighbour too', async () => {
+      m = await mount({width: 760});
+      click(m.cell('c4'));
+      m.cell('c4').focus();
+      for (let i = 0; i < 3; i++) await sendKeys({press: 'Alt+ArrowRight'});
+      expect(clipT(m, 'c4'), 'Smoke is in the way after one second').to.equal(38);
+    });
+  });
+
+  describe('closing the selection bar returns focus to the clip', () => {
+    it('Done on a phone', async () => {
+      m = await mount({phone: true, width: 360});
+      await hold(m.cell('c6'));
+      await frames(3);
+      m.$('#done').focus();
+      await sendKeys({press: 'Enter'});
+      expect(await until(() => m.active() === m.cell('c6')), `focus is ${m.active()?.localName}`).to.equal(true);
+    });
+
+    it('Escape from a bar button at a compact desktop width', async () => {
+      m = await mount({width: 500});
+      expect(m.cv.hasAttribute('data-compact')).to.equal(true);
+      click(m.cell('c2'));
+      await frames(3);
+      m.$('.cv-actions [data-command="timeline.mute"]').focus();
+      await sendKeys({press: 'Escape'});
+      expect(m.grid.querySelectorAll('[aria-selected=true]').length).to.equal(0);
+      expect(await until(() => m.grid.contains(m.active())), `focus is ${m.active()?.localName}`).to.equal(true);
+      await sendKeys({press: 'ArrowRight'});
+      expect(m.active().dataset.key, 'the arrow keys work again').to.equal('c3');
+    });
+  });
+
+  describe('the sheet', () => {
+    it('has a Close button in its header that AT and keyboard reach, and focuses its first control (track and clip)', async () => {
+      m = await mount({phone: true, width: 360});
+      await touchify(m, 360);
+      m.cell('h:t1').focus();
+      await sendKeys({press: 'Enter'});
+      expect(await until(() => m.sheet.open && m.sheet.contains(m.active()))).to.equal(true);
+      expect(m.active().dataset.act, 'the first issue, not the dialog').to.equal('open');
+      const close = m.sheet.querySelector('.cv-dh [data-act=close]');
+      expect(close.getAttribute('aria-label')).to.equal('Close');
+      expect(rect(close).width, 'visible and a 44px target').to.be.at.least(43.5);
+      close.focus();
+      await sendKeys({press: 'Enter'});
+      expect(await until(() => !m.sheet.open)).to.equal(true);
+      expect(await until(() => m.active() === m.cell('h:t1')), 'focus returns to the header').to.equal(true);
+      tapOn(m.cell('c5'));
+      expect(await until(() => m.sheet.open && m.sheet.contains(m.active()))).to.equal(true);
+      expect(m.active().textContent, 'the clip sheet: Retry').to.equal('Retry');
+      m.sheet.querySelector('[data-act=close]').click();
+      expect(await until(() => !m.sheet.open)).to.equal(true);
+    });
+
+    it('offers Move to playhead, which moves the clip to the playhead with an Undo', async () => {
+      m = await mount({phone: true, width: 360});
+      const lane = m.$('.cv-row:not(.cv-ruler) .cv-lane');
+      click(m.$('#ruler .cv-lane'), {clientX: rect(lane).left + 2.2 * px(m)});
+      expect(m.$('#clock').textContent).to.match(/^0:02/);
+      tapOn(m.cell('c6'));
+      expect(await until(() => m.sheet.open)).to.equal(true);
+      const move = m.sheet.querySelector('[data-act=move]');
+      expect(move.textContent).to.equal('Move to playhead');
+      move.click();
+      expect(await until(() => clipT(m, 'c6') === 2), `Market crowd starts at ${clipT(m, 'c6')}`).to.equal(true);
+      expect(await until(() => toastText().join().startsWith('Moved'))).to.equal(true);
+      toaster.region.shadowRoot.querySelector('.t:not(.out) button').click();
+      expect(await until(() => clipT(m, 'c6') === 0)).to.equal(true);
+    });
+  });
+
+  it('scrolls a focused clip clear of the sticky header at maximum zoom (Tab, and after Delete)', async () => {
+    m = await mount({width: 760});
+    await zoomTo(m, 1);
+    const clear = key => { const r = rect(m.cell(key)), head = rect(m.$('.cv-row:not(.cv-ruler) .cv-head')), sr = rect(m.scroll); return r.left >= head.right - 1 && r.left < sr.right - 8; };
+    click(m.cell('c5')); // selected and active, far to the right
+    m.scroll.scrollLeft = 0;
+    await frames(3);
+    const before = document.createElement('button');
+    m.host.after(before);
+    before.focus();
+    await sendKeys({press: 'Shift+Tab'});
+    expect(m.active(), 'Tab lands on the active clip').to.equal(m.cell('c5'));
+    await frames(4); // the header collapses with the scroll (a frame later where there is no scroll-driven animation)
+    expect(clear('c5'), `clear of the header: ${JSON.stringify([rect(m.cell('c5')).left, rect(m.$('.cv-row:not(.cv-ruler) .cv-head')).right, rect(m.scroll).right, m.scroll.scrollLeft])}`).to.equal(true);
+    before.remove();
+    // after Delete the view stays unless the next clip would be hidden
+    click(m.cell('c1'));
+    m.cell('c1').focus();
+    await frames(3);
+    m.scroll.scrollLeft = 0;
+    await sendKeys({press: 'Delete'});
+    expect(await until(() => m.active()?.dataset.key === 'c2')).to.equal(true);
+    await frames(4);
+    expect(clear('c2'), 'the successor is not left under the header').to.equal(true);
+  });
+
+  it('gives track names a tooltip with the full name', async () => {
+    m = await mount({width: 760});
+    expect(m.cell('h:t1').getAttribute('data-tip')).to.equal('Narration');
   });
 });
