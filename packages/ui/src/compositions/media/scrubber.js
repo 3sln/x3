@@ -25,11 +25,11 @@ export const SCRUBBER_CSS = `
 :host{display:block;padding-inline:.5rem}
 .track{position:relative;display:flex;align-items:center;block-size:var(--x3-hit,2.75rem);cursor:pointer;touch-action:pan-y;outline:none;user-select:none;direction:ltr}
 .rail,.fill{position:absolute;border-radius:999px}
-.track{--k:.5rem;--f:color-mix(in oklch,var(--x3-accent-graphic),var(--x3-fg) 40%)}
+.track{--k:.5rem}
 .rail,.fill{mask:radial-gradient(circle at var(--c,100%) 50%,#0000 calc(var(--k) + 3px),#000 calc(var(--k) + 3.5px))}
 .rail{inset-inline:0;block-size:.2rem;background:var(--x3-line-strong);--c:var(--p)}
-.fill{inset-inline-start:0;inline-size:var(--p);block-size:.4rem;background:var(--f)}
-.knob{position:absolute;inset-inline-start:var(--p);inline-size:1rem;block-size:1rem;margin-inline-start:-.5rem;border-radius:50%;background:var(--f);
+.fill{inset-inline-start:0;inline-size:var(--p);block-size:.4rem;background:var(--x3-accent-progress)}
+.knob{position:absolute;inset-inline-start:var(--p);inline-size:1rem;block-size:1rem;margin-inline-start:-.5rem;border-radius:50%;background:var(--x3-accent-progress);
   box-shadow:0 0 0 3px var(--x3-scrubber-halo,#0000);transition:scale calc(.12s * var(--x3-motion-scale,1))}
 .track:focus-visible .knob{outline:var(--x3-focus-width,2px) solid var(--x3-focus);outline-offset:2px}
 :host(:state(dragging)) .knob{scale:1.3}

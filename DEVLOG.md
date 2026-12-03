@@ -3023,10 +3023,11 @@ core patches.
     body inside that focusout.
   - **Decision (D-pending):** speed radio buttons get `dir="auto"` (each label is isolated: "1.25×" reads in order in RTL
     and an Arabic label such as a sleep time still follows its own direction). Scrubber: the played fill and knob use
-    `color-mix(accent-graphic, fg 40%)` (darker in light themes, lighter in dark), so the fill separates from the 3:1 rail
-    by lightness as well as thickness (light fill vs rail 1.1:1 -> above 2:1). With no room above the contact point the
+    the new derived token `--x3-accent-progress` (solved against `--x3-line-strong`: 2:1, 2.5:1 under more contrast; in
+    CHECKS and the accessibility table; no `color-mix` in component CSS), so the fill separates from the 3:1 rail
+    by lightness as well as thickness (light fill vs rail 1.1:1 -> 2.04:1; dark 2.03:1). With no room above the contact point the
     bubble sits beside it (`right-center`, flips at the edge) instead of over it.
-  - **Core bytes:** core 26,580 -> 26,597 B of 26,600 (budget unchanged). The fix cost ~+40 B; found by merging the two
+  - **Core bytes:** core 26,580 -> 26,596 B of 26,600 (with the new token in the baked defaults) (budget unchanged). The fix cost ~+40 B; found by merging the two
     "keep it open" cases in the pointer handler, one `keep()`/`stop()` pair for the timers, and registering `pointermove`
     through `current && over(e)` rather than an event-type test. Media 5.97 KB of 6.0; ui-flags 2.92 of 3.0.
   - **Cards:** media.md ends with a link to tooltip.md and states the label order and the fill/rail contrast; tooltip.md

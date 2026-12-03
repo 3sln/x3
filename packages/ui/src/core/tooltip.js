@@ -40,7 +40,7 @@ export function makeTooltip(win) {
       this.shadowRoot.querySelector('.l').textContent = label;
       this.shadowRoot.querySelector('.k').textContent = shortcut || '';
       if (!this.matches(':popover-open')) this.showPopover();
-      place(this, target, {placement: touch ? 'top-center' : target.dataset.tipPlacement || 'top-center', offset: 0});
+      place(this, target, {placement: !touch && target.dataset.tipPlacement || 'top-center', offset: 0});
     }
     hide() { if (this.matches(':popover-open')) this.hidePopover(); }
   };
@@ -48,7 +48,7 @@ export function makeTooltip(win) {
 
 /** Start tooltips for a package. Returns `{dispose, hide, enabled}`. */
 export function startTooltips(ui) {
-  const doc = ui.doc, win = ui.win;
+  const doc = ui.doc;
   let tip = null, timer = 0, hideTimer = 0, warmUntil = 0, current = null, lastPointer = 'mouse', viaFocus = false, hold = 0;
   const get = () => {
     if (!tip) { tip = doc.createElement('x3ui-tooltip'); tip.adopt([ui.css.base, ui.css.tooltip].filter(Boolean)); }
@@ -58,15 +58,10 @@ export function startTooltips(ui) {
   };
   const labelOf = n => n.getAttribute('data-tip') || n.getAttribute('aria-label');
   const findTarget = path => {
-    for (const n of path) {
-      if (!(n instanceof win.Element)) continue;
-      if (n.hasAttribute('data-tip')) return n;
-      if (n.matches('button[aria-label],a[aria-label],[role=button][aria-label]') && !n.textContent.trim()) return n;
-    }
-    return null;
+    for (const n of path) if (n.nodeType === 1 && (n.hasAttribute('data-tip') || n.matches('button[aria-label],a[aria-label],[role=button][aria-label]') && !n.textContent.trim())) return n;
   };
-  const keep = () => hideTimer = clearTimeout(hideTimer), stop = () => { clearTimeout(timer); keep(); };
-  const show = (el, delay, focus = false) => {
+  const keep = () => hideTimer = clearTimeout(hideTimer), stop = () => { clearTimeout(timer); clearTimeout(hold); keep(); };
+  const show = (el, delay, focus) => {
     stop();
     viaFocus = focus;
     timer = setTimeout(() => {
@@ -78,8 +73,7 @@ export function startTooltips(ui) {
   };
   const hide = () => {
     stop();
-    if (current) warmUntil = performance.now() + 400;
-    current = null;
+    if (current) warmUntil = performance.now() + 400, current = null;
     tip?.hide();
   };
 
@@ -94,13 +88,13 @@ export function startTooltips(ui) {
   // one capture delegation, into shadow roots too: an over/focus move or a scroll inside a root never reaches the document
   const off = delegate(doc, {
     pointerdown: e => {
-      lastPointer = e.pointerType; hide(); clearTimeout(hold);
+      lastPointer = e.pointerType; hide();
       // long-press names an icon button on touch; inside a context-menu target the long-press is the menu's
       const t = e.pointerType === 'touch' && findTarget(e.composedPath());
       if (t && !t.closest('.x3-context')) hold = setTimeout(() => { if (claim(e, {owner: t})) show(t, 0); }, 480);
     },
     pointerup: e => { clearTimeout(hold); if (e.pointerType === 'touch' && current) hideTimer = setTimeout(hide, 1500); },
-    pointercancel: () => { clearTimeout(hold); hide(); },
+    pointercancel: hide,
     keydown: e => { if (e.key === 'Escape' && current) { e.stopPropagation(); hide(); } }, // closes only the tooltip: focus stays, the app never sees it
     scroll: hide,
     // per-event pointerType: an iPad with a trackpad gets tooltips, a finger never does. Move too: sliding along a rail away from the tooltip crosses no element
@@ -119,7 +113,7 @@ export function startTooltips(ui) {
     dispose() {
       if (!live) return;
       live = false;
-      clearTimeout(timer); clearTimeout(hideTimer); clearTimeout(hold);
+      stop();
       off();
       tip?.remove(); tip = null;
     },

@@ -21,6 +21,7 @@ The theme generator ([Theming](./?c=%2Ftheming.md)) solves every colour token ag
 | `accent-ink` | 4.5 on `accent` | 7 | Primary button label |
 | `accent-text` | 4.5 | 7 | Links, accent text |
 | `accent-graphic` | 3 | 4.5 | Bars, rings, toggles, `accent-color` |
+| `accent-progress` | 2 on `line-strong` | 2.5 | Played fill and knob of a scrubber or progress bar, beside its unplayed rail |
 | `focus` | 3 | 4.5 | Focus ring |
 | `accent-soft-ink` | 4.5 on `accent-soft` | 7 | Selected chips and rows |
 | `{status}-text` | 4.5 on surfaces and its own soft tint | 7 | Errors, warnings, success, info |

@@ -7,8 +7,8 @@ export const DEFAULT_SEEDS = {
   dark: {bg: 'oklch(18.5% 0.006 75)', accent: 'oklch(72% 0.13 48)'},
 };
 export const FLOORS = {
-  normal: {fg: 7, fgTarget: 13, muted: 4.5, subtle: 3, line: 1.3, lineStrong: 3, accentText: 4.5, focus: 3, graphic: 3, ink: 4.5, status: 4.5, inverse: 7},
-  more: {fg: 12, fgTarget: 16, muted: 7, subtle: 4.5, line: 1.6, lineStrong: 4.5, accentText: 7, focus: 4.5, graphic: 4.5, ink: 7, status: 7, inverse: 12},
+  normal: {fg: 7, fgTarget: 13, muted: 4.5, subtle: 3, line: 1.3, lineStrong: 3, accentText: 4.5, focus: 3, graphic: 3, progress: 2, ink: 4.5, status: 4.5, inverse: 7},
+  more: {fg: 12, fgTarget: 16, muted: 7, subtle: 4.5, line: 1.6, lineStrong: 4.5, accentText: 7, focus: 4.5, graphic: 4.5, progress: 2.5, ink: 7, status: 7, inverse: 12},
 };
 const MARGIN = 0.03;
 /**
@@ -34,6 +34,7 @@ export const CHECKS = [
   ['accent-ink', '--x3-accent-ink', ['--x3-accent'], 'ink', 'primary button label'],
   ['accent-text', '--x3-accent-text', SURF, 'accentText', 'links, accent text'],
   ['accent-graphic', '--x3-accent-graphic', SURF, 'graphic', 'scrubbers, progress, rings, accent-color'],
+  ['accent-progress', '--x3-accent-progress', ['--x3-line-strong'], 'progress', 'the played fill and knob of a scrubber or progress bar, beside its unplayed rail'],
   ['focus', '--x3-focus', SURF, 'focus', 'focus ring'],
   ['accent-soft-ink', '--x3-accent-soft-ink', ['--x3-accent-soft'], 'accentText', 'selected chips, rows'],
   ...Object.keys(STATUS).map(n => [`${n}-text`, `--x3-${n}-text`, [...SURF, `--x3-${n}-soft`], 'status', '']),
@@ -97,7 +98,7 @@ export function deriveTheme(input, opts) {
   set('--x3-fg-muted', solve([...surf, ...hovered], N, F.muted + MARGIN, dir).col);
   set('--x3-fg-subtle', solve(surf, N, F.subtle + MARGIN, dir).col);
   set('--x3-line', solve([bg], N, F.line, dir).col);
-  set('--x3-line-strong', solve(surf, N, F.lineStrong + MARGIN, dir).col);
+  const rail = set('--x3-line-strong', solve(surf, N, F.lineStrong + MARGIN, dir).col);
   set('--x3-state-hover', fg, dark ? 0.08 : 0.055);
   set('--x3-state-press', fg, dark ? 0.14 : 0.1);
   const inv = set('--x3-surface-inverse', {l: dark ? 0.93 : 0.25, c: nc, h: nh});
@@ -115,6 +116,7 @@ export function deriveTheme(input, opts) {
   const onAll = floor => (minContrast(acc, surf) >= floor + MARGIN ? acc : solve(surf, {c: acc.c, h: acc.h}, floor + MARGIN, dir).col);
   const accText = set('--x3-accent-text', onAll(F.accentText));
   set('--x3-accent-graphic', onAll(F.graphic));
+  set('--x3-accent-progress', solve([rail], {c: acc.c, h: acc.h}, F.progress + MARGIN, dir).col); // past the rail in lightness, so progress reads without hue
   set('--x3-focus', onAll(F.focus));
   R.accentTextNudged = T['--x3-accent-text'] !== fmt(acc);
   const soft = set('--x3-accent-soft', {l: g.l + dir * (dark ? 0.09 : 0.06), c: clamp(acc.c * 0.45, 0.02, 0.07), h: acc.h});
