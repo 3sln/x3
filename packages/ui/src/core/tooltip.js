@@ -5,7 +5,7 @@
 // (`showAria`). It opens on mouse or pen hover (after 550 ms; at once while "warm" or while another
 // is showing), on keyboard focus (`:focus-visible`, 250 ms) and on a touch long-press (480 ms, until
 // the finger lifts; the press then does not activate), never on a tap. It is hoverable (WCAG 1.4.13),
-// dismissed by Escape, scroll and press, and is a `popover=hint` so it never closes an open menu.
+// dismissed by Escape (consumed), scroll and press, and is a `popover=hint` so it never closes an open menu.
 import {place} from './place.js';
 import {showAria} from './keys-display.js';
 import {gesture, claim} from './gesture.js';
@@ -20,7 +20,7 @@ export const TOOLTIP_CSS = `
 .b{display:flex;align-items:center;gap:.5rem;padding:.3rem .55rem;font:var(--x3-weight-regular) var(--x3-text-xs)/1.4 var(--x3-font-ui);
   color:var(--x3-fg-inverse);background:var(--x3-surface-inverse);border-radius:var(--x3-radius-2);box-shadow:var(--x3-elevation-float);}
 .k:empty{display:none}
-.k{color:var(--x3-fg-inverse-muted);font-family:var(--x3-font-sans);letter-spacing:.04em;}
+.k{color:var(--x3-fg-inverse-muted);font-family:var(--x3-font-sans);letter-spacing:.04em;direction:ltr;}
 @media (forced-colors:active){.b{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}.k{color:CanvasText}}
 `;
 
@@ -74,7 +74,7 @@ export function startTooltips(ui) {
     timer = setTimeout(() => {
       if (!el.isConnected || !labelOf(el)) return;
       current = el;
-      const ks = el.getAttribute('aria-keyshortcuts');
+      const ks = lastPointer !== 'touch' && el.getAttribute('aria-keyshortcuts'); // a finger has no keyboard: name only
       get().showFor(el, labelOf(el), ks ? showAria(ks, el) : '');
     }, current || performance.now() < warmUntil ? 0 : delay);
   };
@@ -95,7 +95,7 @@ export function startTooltips(ui) {
     },
     pointerup: e => { clearTimeout(hold); if (e.pointerType === 'touch') hide(); },
     pointercancel: () => { clearTimeout(hold); hide(); },
-    keydown: e => { if (e.key === 'Escape' && current) hide(); },
+    keydown: e => { if (e.key === 'Escape' && current) { e.stopPropagation(); hide(); } }, // closes only the tooltip: focus stays, the app never sees it
     scroll: hide,
     // per-event pointerType: an iPad with a trackpad gets tooltips, a finger never does
     pointerover: e => {

@@ -171,7 +171,11 @@ export function makeMenu(win, Popover) {
       else if (e.key === forward && this.#sub(at)) { e.preventDefault(); this.#openSub(at, true); }
       else if (e.key === back && this.parentElement?.closest('x3ui-menu')) { e.preventDefault(); this.hide(); }
       else if ((e.key === 'Enter' || e.key === ' ') && at && this.#sub(at)) { e.preventDefault(); this.#openSub(at, true); }
-      else if (e.key === 'Tab') this.#root().hide();
+      else if (e.key === 'Tab') { // leave the whole stack and carry on from the invoker (no preventDefault: the browser tabs from it)
+        const root = this.#root(), from = root.invoker;
+        root.hide();
+        from?.focus();
+      }
       else if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const now = performance.now();
         this.#typed = (now - this.#typedAt < 600 ? this.#typed : '') + e.key.toLowerCase();

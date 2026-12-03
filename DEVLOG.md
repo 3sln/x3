@@ -2623,6 +2623,48 @@ core patches.
     tests are Chromium-only (no touch injection in Firefox); scroll lock untested on real iOS. Core size 26.54/26.6 KB.
   - Gates (run locally): `bun run test`: node 270/270, bun 270/270, DOM serial 32 files Chromium 881/881, Firefox 873 + 8 skipped (250 s). `bun run lint` ok. `bun run size` ok (core 26.54/26.6 KB, ssr 11.06/14). `bun run build` ok (35 cards). Deck spot check (Playwright phone, Chromium): menu sheets titled, padded, disabled dimmed, scrim swipe does not scroll, parent tap goes back.
 
+- [x] **P5.15 Overlays trial — round 2 fixes.** Quorum round 2 (`.claude/coord/trials/overlays/round-2/synthesis.md`,
+  build e84b207): every Direction and single-vote item. Tests: `test/dom/overlays-trial-2.test.js` (20, real keys /
+  mouse / CDP touch, Chromium + Firefox; touch and forced colours Chromium only). Run against `git archive HEAD`, 13 of
+  them fail on the pre-fix tree (the rest are regression guards: forced colours, drag from content, the grip,
+  climbing confirm). Commit: see branch.
+  - **Menu focus ring** (desktop-r2-menu-focus-ring, design-r2-menu-focus-low-contrast): a `:focus-visible` item keeps the
+    state fill and gets the deck ring (2px `--x3-focus`, offset -2px so it stays inside the item); hover and the expanded
+    parent are fill only, and a hovered item shows no ring (hover also focuses it).
+  - **Touch tooltip**: a long-press tooltip is the label only (it keys off `lastPointer`, set on press); hover and
+    keyboard keep the shortcut. A touch followed by a trackpad hover with no press keeps hiding it until the next mouse press.
+  - **RTL chords**: base `kbd` is `direction:ltr` (menu hint, tooltip `.k`, `<x3ui-command-keybinding>`); in an RTL row
+    the hint's auto margin is flipped so it still sits at the inline end.
+  - **Escape on a tooltip** is consumed (`stopPropagation` in the delegated capture); focus stays; the next Escape goes on.
+  - **Tab / Shift+Tab in a menu stack** closes it and focuses the invoker (`popover.invoker`, the element focused when it
+    opened) so the browser tabs on from there. Reproduced only inside a shadow root (the deck): the native focus restore
+    did not run in time there, so the test builds the deck's structure.
+  - **confirm focus** (D9): `ui.confirm` records the opener's ancestor chain (through shadow hosts) when it opens and,
+    if the answer hid or removed the opener, climbs it to the first ancestor holding a visible control. The old loop
+    stopped at a `display:contents` container. The dialog demo also focuses Restore itself.
+  - **Dialog sheet heading drags** (phone-dialog-title-not-draggable): the grip and the `aria-labelledby` element (else
+    the first h1-h6) both drag; nothing else in the content does. The drag handlers and the no-`closedby` scrim fallback
+    moved to `core/dialog-sheet.js`, loaded on first sheet or legacy open (outside core; the grip itself is still created
+    synchronously, so no layout shift).
+  - **Sheet head**: `aria-hidden` on the visible head (the name is `aria-label`); the grip gets `padding-bottom` so the
+    grab area covers the band above the first item. The popover grip now shares the `.x3-grip` rules in the base sheet.
+  - **Chevron after a flip**: the popover sets `:state(flip)` from `place`'s `flipped`; the base sheet swaps the chevron
+    glyph for a trigger followed by a flipped submenu (`:has(+ x3ui-menu:state(flip))`; works in RTL as the glyph mirrors).
+  - Demos: the menu demo's steps are shorter and file names truncate, so it fits 320x640 with every row reachable; the
+    tooltip demo's Add link (button and Mod+K) wraps the selection in a Markdown link, Undo/Redo work.
+  - Cards (plain style): tooltip (Escape, touch label only, LTR chords), menu (ring, flipped chevron, Tab, RTL hints), dialog (heading drag, confirm focus).
+  - **Decision (D-pending):** the dialog sheet's drag area is the grip plus the dialog's heading (amends D186).
+    **Why:** round 2 phone/design votes; the heading is not a control, so the round-1 rule (content controls never drag) holds.
+    **Alternatives:** a `data-grip` opt-in.
+  - **Decision (D-pending):** drag handlers for dialog sheets load lazily (`dialog-sheet.js`). **Why:** core was at
+    26.54/26.6 KB and the fixes needed ~250 B. **Alternatives:** raise the budget (not allowed), drop the heading drag.
+  - Core size 26.6/26.6 KB (zero headroom; ssr 11.11/14). Flaky (also on the pre-fix tree, Firefox ~1 in 3): trial
+    "a slow diagonal towards the open submenu" (D5).
+  - Gates: `bun run test` full run before the last small edits: node/bun pass, DOM Chromium 902 + 2 failed, Firefox 892 +
+    2 failed (+10 skipped); the 2 were the round-1 "a fill, not a ring" checks, fixed by hiding the ring on hover and
+    rerun green with the other overlay files (overlays-trial, -2, overlays, shadow-rtl: Chromium all pass, Firefox all pass
+    except the D5 flake above). `bun run lint` ok, `bun run size` ok, `bun run build` ok (34 cards; run before the final CSS tweaks).
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's

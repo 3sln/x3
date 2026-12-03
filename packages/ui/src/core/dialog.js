@@ -5,7 +5,7 @@
 // open, a grip that drags a bottom sheet down to dismiss, light dismiss where the engine has
 // `closedby` (a small fallback where it does not), a layers entry, and a promise that settles
 // with `returnValue`. `<form method="dialog">`, `autofocus` and `returnValue` stay native.
-import {uiOf, sheetDrag} from './popover.js';
+import {uiOf} from './popover.js';
 
 /** The dialog API for one package: `dialog(el, opts)` and `confirm(opts)` (loaded on first use). */
 export function createDialogs(ui) {
@@ -17,9 +17,8 @@ export function createDialogs(ui) {
     let h = handles.get(dlg);
     if (h) { Object.assign(h.opts, opts); return h; }
     const o = {presentation: dlg.dataset.presentation || 'auto', layer: dlg, ...opts};
-    let pending = null, settle = null, grip = null, stopDrag = null, scrim = null;
-
-    const outside = e => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+    let pending = null, settle = null, grip = null, off = null, gen = 0;
+    const stop = () => { gen++; off?.(); off = null; };
     const onClose = () => ui.layers.remove(o.layer);
 
     h = {
@@ -34,25 +33,21 @@ export function createDialogs(ui) {
         if (sheet && !grip) {
           grip = doc.createElement('div');
           grip.className = 'x3-grip';
-          grip.setAttribute('aria-hidden', 'true');
+          grip.ariaHidden = 'true';
           dlg.prepend(grip);
-          stopDrag = sheetDrag(ui, grip, dlg, () => dlg.close(''));
         }
-        if ('closedBy' in win.HTMLDialogElement.prototype) {
-          if (!dlg.hasAttribute('closedby')) dlg.setAttribute('closedby', 'any');
-        } else if (!scrim) {
-          // a text-selection drag that ends outside must not close: both press and click land on the scrim
-          let down = false;
-          scrim = new win.AbortController();
-          dlg.addEventListener('pointerdown', e => { down = e.target === dlg && outside(e); }, {signal: scrim.signal});
-          dlg.addEventListener('click', e => { if (down && e.target === dlg && outside(e)) dlg.close(''); down = false; }, {signal: scrim.signal});
-        }
+        stop();
+        const g = gen, legacy = !('closedBy' in win.HTMLDialogElement.prototype);
+        if (!legacy && !dlg.hasAttribute('closedby')) dlg.setAttribute('closedby', 'any');
+        // drag areas and the light-dismiss fallback need no first paint: they load on first use, outside core
+        if (sheet || legacy) import('./dialog-sheet.js').then(m => { if (g === gen && dlg.open) off = m.enhance(ui, dlg, sheet ? grip : null, legacy); });
         dlg.returnValue = '';
         dlg.showModal();
         ui.layers.push(o.layer, {modal: true, container: dlg});
         const mine = pending = new Promise(resolve => {
           const done = () => {
             dlg.removeEventListener('close', done);
+            stop();
             if (pending === mine) { pending = settle = null; onClose(); }
             resolve(dlg.returnValue);
           };
@@ -63,8 +58,8 @@ export function createDialogs(ui) {
       },
       close: v => dlg.close(v),
       dispose() {
-        stopDrag?.(); scrim?.abort(); grip?.remove();
-        grip = stopDrag = scrim = null;
+        stop(); grip?.remove();
+        grip = null;
         if (dlg.open) dlg.close('');
         onClose();
         handles.delete(dlg);

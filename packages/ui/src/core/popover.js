@@ -9,7 +9,7 @@
 //
 // Attributes: placement (`side[-align]`, default bottom-start), presentation (auto|popover|sheet),
 // anchor (id of the anchor, same tree), label (sheet title), popover (auto|manual), surface.
-// Custom states: :state(sheet), :state(top), :state(free) (no anchor: centred).
+// Custom states: :state(sheet), :state(top), :state(flip) (placed on the far side), :state(free) (no anchor: centred).
 import {place} from './place.js';
 import {gesture} from './gesture.js';
 
@@ -80,15 +80,12 @@ export const POPOVER_CSS = `
 :host(:state(sheet))::backdrop{background:var(--x3-scrim);opacity:0;transition:opacity var(--x3-duration-3),overlay var(--x3-duration-3) allow-discrete,display var(--x3-duration-3) allow-discrete;}
 :host(:state(sheet):popover-open)::backdrop{opacity:1}
 @starting-style{:host(:state(sheet):popover-open)::backdrop{opacity:0}}
-.grip{display:none}
-:host(:state(sheet)) .grip{display:flow-root;min-block-size:2.75rem;margin:calc(-1 * var(--x3-space-2)) calc(-1 * var(--x3-space-2)) 0;touch-action:none;cursor:grab;}
-:host(:state(sheet)) .grip::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:.5rem auto 0;}
+:host(:state(sheet)) .grip{display:flow-root;margin:calc(-1 * var(--x3-space-2)) calc(-1 * var(--x3-space-2)) 0;padding-bottom:var(--x3-space-2);}
 .head{display:none}
 :host(:state(sheet)) .head:not(:empty){display:block;padding:var(--x3-space-2) var(--x3-space-4);
   font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);}
 @media (forced-colors:active){
   .surface{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}
-  :host(:state(sheet)) .grip::before{background:CanvasText}
 }
 `;
 
@@ -104,7 +101,7 @@ export function makePopover(win) {
       try { this.#int = this.attachInternals(); } catch { /* old engine */ }
       const root = this.attachShadow({mode: 'open'});
       // the grip is the sheet's whole top: edge, handle and title all drag it
-      root.innerHTML = '<div class="surface" part="surface"><div class="grip" part="grip"><div class="head" part="head"></div></div><slot></slot></div>';
+      root.innerHTML = '<div class="surface" part="surface"><div class="grip x3-grip" part="grip"><div class="head" part="head" aria-hidden="true"></div></div><slot></slot></div>';
       this.addEventListener('beforetoggle', e => this.#before(e));
       this.addEventListener('keydown', this.#esc);
       this.addEventListener('toggle', e => this.#toggled(e));
@@ -148,6 +145,8 @@ export function makePopover(win) {
     show(anchor) { if (anchor) this.anchor = anchor; if (!this.open) this.showPopover(); }
     hide() { if (this.open) this.hidePopover(); }
     toggle(anchor) { this.open ? this.hide() : this.show(anchor); }
+    /** The element that had focus when it opened (what focus returns to). */
+    get invoker() { return this.#restore; }
     /** Called once the popover is open and placed (menus focus here). A sheet takes focus. */
     opened() { if (this.#pres === 'sheet') { this.tabIndex = -1; this.focus({preventScroll: true}); } }
 
@@ -184,7 +183,7 @@ export function makePopover(win) {
         if (this.#pres !== 'sheet' && this.anchor) {
           this.#stop = place.track(this, this.anchor, {
             placement: this.placement,
-            onPlace: r => setState(this.#int, 'top', r.side === 'top'),
+            onPlace: r => { setState(this.#int, 'top', r.side === 'top'); setState(this.#int, 'flip', r.flipped); },
             onClose: () => this.hide(), // the anchor left its clip or went away
           });
         }

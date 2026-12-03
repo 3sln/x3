@@ -10,10 +10,11 @@ let ids = 0;
  * `cancel` are strings or `tr => message`; the button defaults are the translated OK and Cancel.
  * `danger` styles the confirm button as destructive and focuses Cancel. On a sheet the buttons fill
  * the row. If the opener is gone or hidden once the caller has acted (a deleted row), focus moves
- * to the nearest visible container's first focusable element instead of falling to <body>.
+ * to the first visible control of the nearest ancestor that has one (through shadow hosts), never <body>.
  */
 export async function confirm(ui, dialog, {title, body, confirm: ok, cancel, danger = false} = {}) {
-  const doc = ui.doc, from = deepActive(doc);
+  const doc = ui.doc, from = deepActive(doc), up = [];
+  for (let n = from; n; n = n.nodeType === 11 ? n.host : n.parentNode) up.push(n); // kept in case the answer removes the opener
   const host = ui.layers.topModal?.container ?? doc.body; // inside an open modal, or it would be inert
   const t = l => i18n.text(host, l, 'x3ui');
   const el = doc.createElement('dialog');
@@ -52,16 +53,18 @@ export async function confirm(ui, dialog, {title, body, confirm: ok, cancel, dan
   if (el.dataset.presentation === 'sheet') for (const b of [no, yes]) b.style.flex = '1';
   try { return (await shown) === 'ok'; } finally {
     h2.dispose(); el.remove();
-    ui.win.setTimeout(() => refocus(doc, from)); // after the caller's own `await` has acted on the answer
+    ui.win.setTimeout(() => refocus(doc, from, up)); // after the caller's own `await` has acted on the answer
   }
 }
 
 const FOCUSABLE = 'button:not(:disabled),[href],input:not(:disabled),select,textarea,[tabindex]:not([tabindex="-1"])';
-function refocus(doc, from) {
+const seen = n => n.checkVisibility?.() ?? true;
+function refocus(doc, from, up) {
   const ae = deepActive(doc);
   if (!from || from.checkVisibility?.() !== false || (ae && ae !== doc.body && ae !== from && !ae.shadowRoot)) return;
-  for (let n = from.parentElement; n; n = n.parentElement ?? n.parentNode?.host) {
-    if (!n.checkVisibility?.()) continue;
-    return (n.matches(FOCUSABLE) ? n : [...n.querySelectorAll(FOCUSABLE)].find(x => x.checkVisibility()))?.focus();
+  // climb (through shadow hosts) until an ancestor holds a visible control; never leave focus on <body>
+  for (const n of up.slice(1)) {
+    const hit = n.nodeType === 1 && n.matches(FOCUSABLE) && seen(n) ? n : [...(n.querySelectorAll?.(FOCUSABLE) ?? [])].find(seen);
+    if (hit) return hit.focus();
   }
 }

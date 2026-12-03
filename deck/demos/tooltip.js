@@ -26,7 +26,7 @@ export default driver => {
       'Hover a toolbar button with a mouse: the tooltip is its aria-label plus the shortcut, written for your platform (⌘B on a Mac).',
       'Slide along to the next button: once one tooltip has shown, the next appears at once.',
       'Press <kbd>Tab</kbd> into the toolbar: keyboard focus shows tooltips too. Hover the word count: any element with data-tip gets one.',
-      'On touch (device toolbar with touch), a tap just presses. Press and hold a button to see its name; lifting does not press it.',
+      'On touch (device toolbar with touch), a tap just presses. Press and hold a button to see its name (no shortcut, there is no keyboard); lifting does not press it.',
     ));
     const say = narrate();
     const area = container.querySelector('textarea');
@@ -36,13 +36,23 @@ export default driver => {
       area.classList.toggle(tool[0], on);
       say(`${b.getAttribute('aria-label')} is ${on ? 'on' : 'off'}. The button looks pressed from aria-pressed; its tooltip still says "${b.getAttribute('aria-label')}", because a label names the action, not its state.`);
     };
+    // Add link wraps the selection as a Markdown link; the button and its shortcut run the same function.
+    const link = () => {
+      const {selectionStart: a, selectionEnd: z, value} = area;
+      area.setRangeText(`[${value.slice(a, z) || 'link'}](https://example.com)`, a, z, 'select');
+      area.focus();
+      area.dispatchEvent(new Event('input'));
+      say('Add link wrapped the selection as a Markdown link. The button and its shortcut run the same function.');
+    };
     container.querySelector('[role=toolbar]').addEventListener('click', e => {
       const tool = e.target.closest?.('[data-tool]')?.dataset.tool;
       if (tool === 'bold' || tool === 'italic') toggle(tool);
+      else if (tool === 'link') link();
+      else if (tool === 'undo' || tool === 'redo') { area.focus(); document.execCommand(tool); }
     }, {signal});
     area.addEventListener('keydown', e => {
-      const tool = {b: 'bold', i: 'italic'}[e.key.toLowerCase()];
-      if (tool && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) { e.preventDefault(); toggle(tool); }
+      const tool = {b: 'bold', i: 'italic', k: 'link'}[e.key.toLowerCase()];
+      if (tool && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) { e.preventDefault(); tool === 'link' ? link() : toggle(tool); }
     }, {signal});
     area.addEventListener('input', () => { container.querySelector('.count').textContent = `${area.value.split(/\s+/).filter(Boolean).length} words`; }, {signal});
     signal.addEventListener('abort', () => container.replaceChildren());

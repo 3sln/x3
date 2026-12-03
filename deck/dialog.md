@@ -43,7 +43,7 @@ Pressing Enter in a text field submits the form with its **first** submit button
 ## Behaviour
 
 - Presentation is `dialog`, `sheet` or `auto` (default: a bottom sheet below 40rem, a centred dialog above, decided when it opens). The result is set as `data-presentation` on the `<dialog>` for your CSS.
-- A sheet is full width at the bottom, above the on-screen keyboard, with a grip. Drag its top 44px (edge and grip) down to dismiss (a flick or past 30%); otherwise it springs back. With reduced motion it fades (see [Motion](./?c=%2Fmotion.md)); the drag never fights a scroller (see [Gesture](./?c=%2Fgesture.md)).
+- A sheet is full width at the bottom, above the on-screen keyboard, with a grip. Drag its top 44px (edge and grip) or its heading (the `aria-labelledby` element, else the first heading) down to dismiss; controls in the content never start a drag (a flick or past 30%); otherwise it springs back. With reduced motion it fades (see [Motion](./?c=%2Fmotion.md)); the drag never fights a scroller (see [Gesture](./?c=%2Fgesture.md)).
 - Clicking the scrim closes it, but only when the press also started on the scrim, so a text selection that ends outside does not close it.
 - Escape closes it with `''` and stops there: app shortcuts under the dialog never see it. A control inside that handles Escape itself (calls `preventDefault()`) keeps it.
 - While open it is a modal layer in `ui.layers`, and the page behind it does not scroll.
@@ -63,4 +63,4 @@ Resolves `true` on confirm and `false` on cancel, Escape or a scrim click.
 | `confirm`, `cancel` | Button labels; strings or `tr => message`. Default the translated "OK" and "Cancel" |
 | `danger` | Styles the confirm button as destructive and puts initial focus on **Cancel** |
 
-It works when called from inside another open dialog. On a sheet its two buttons fill the row. Focus returns to the button that asked; if your answer hides or removes that button (a deleted row), focus moves to the first visible control in its nearest visible container instead of being lost.
+It works when called from inside another open dialog. On a sheet its two buttons fill the row. Focus returns to the button that asked; if your answer hides or removes that button (a deleted row), focus moves to the first visible control of the nearest ancestor that has one (through shadow roots), never to `<body>`.

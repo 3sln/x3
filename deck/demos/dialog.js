@@ -54,6 +54,7 @@ export default driver => {
       const ok = await ui.confirm({title: `Delete "${$('#title').textContent}"?`, body: 'It cannot be recovered.', confirm: 'Delete', danger: true});
       if (!ok) return say('Kept the note: ui.confirm() resolved false.');
       note.hidden = true; $('#gone').hidden = false;
+      $('#restore').focus(); // the Delete button went with the note: the next control takes focus
       say('Note deleted: ui.confirm() resolved true. Its Delete button went with it, so focus moved to Restore.');
     }, {signal});
 
