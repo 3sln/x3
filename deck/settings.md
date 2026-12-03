@@ -119,7 +119,7 @@ The settings screen, built from the listed settings:
 - Each row shows the label, description, the control and its save state: a spinner and "Saving…" while pending, the error icon and "Not saved: reason" on failure. A group's entry shows the worst state of its settings.
 - With a synced store, each row says "This device" or "All your devices".
 - A click or tap anywhere on a row operates its setting: a toggle flips, and a choice, range or text control takes focus.
-- A linked setting has an "open in settings" icon button after its control (labelled "Open <label> in settings"). It is the only part of the row that navigates.
+- A linked setting has an "open in settings" icon button after its control (labelled "Open <label> in Settings"). It is the only part of the row that navigates.
 - With `keymap`, the list ends with "Keyboard shortcuts".
 - Settings added, removed or reordered while the screen is open, and changed values, update the rows in place: the control in use keeps focus and the list keeps its scroll position.
 
@@ -133,7 +133,7 @@ search.provide(prefs.source({label, order}));   // id 'settings'
 
 Search finds settings by label, group, description and keywords, and shows each with its value (a toggle with its switch). Picking a toggle flips it and leaves the search open; a choice, range, number, text or colour asks for the new value in the same field. A setting that is also a command shows only here, not again under Commands.
 
-Clicking or tapping anywhere on a row operates the setting, on every device and width. A linked setting also gets an "open in settings" icon button after its value; it opens the setting where your app keeps it, and so do Mod+Enter and → at the end of the typed text (the field's description names them; the button itself is for pointers). Nothing else on the row navigates. A `#…` link changes the hash of the document the settings live in, so an embedded page stays itself.
+Clicking or tapping anywhere on a row operates the setting, on every device and width. A linked setting also gets an "Open <label> in Settings" button beside its row (a sibling of the option, not inside it, and visible to assistive technology; the option's description says "Has a settings page"). It opens the setting where your app keeps it, and so do Mod+Enter and → at the end of the typed text (the field's description names them on devices with a keyboard and drops them inside a step). The button is not in the Tab order. Nothing else on the row navigates. A text, number or colour setting asks in the same field: the field names the current value and the empty list says the format. A `#…` link changes the hash of the document the settings live in, so an embedded page stays itself.
 
 ## Commands
 

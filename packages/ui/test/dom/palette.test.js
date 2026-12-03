@@ -448,3 +448,43 @@ describe('palette: the Add shortcut action', () => {
     expect(r.height, 'height').to.be.at.least(24);
   });
 });
+
+describe('palette: round-2 trial fixes', () => {
+  it('a palette opened from a control inside a shadow root restores focus to it on close', async () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const btn = host.attachShadow({mode: 'open'}).appendChild(document.createElement('button'));
+    btn.focus();
+    reg({name: 't.one', label: 'One', run() {}});
+    await open('one');
+    await closed();
+    const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+    const ok = await until(() => deep() === btn);
+    host.remove();
+    expect(ok, 'back on the shadow-root control').to.equal(true);
+  });
+
+  it('Back from a step restores the highlight to the command that opened it', async () => {
+    reg({name: 't.aa', label: 'Alpha open', run() {}});
+    reg({name: 't.fmt', label: 'Beta format', kind: 'choice', options: [{value: 'a', label: 'A'}, {value: 'b', label: 'B'}], value: cell('a'), run() {}});
+    reg({name: 't.cc', label: 'Gamma open', run() {}});
+    await open('');
+    for (let i = 0; i < 10 && selTitle() !== 'Beta format'; i++) key('ArrowDown');
+    const opener = selTitle();
+    expect(opener).to.equal('Beta format');
+    await enter();
+    await until(() => titles().join() === 'A,B');
+    key('Escape');
+    await until(() => titles().length > 2);
+    expect(selTitle(), 'Enter would run the same command again').to.equal(opener);
+  });
+
+  it('nudge rows that change nothing at the limit are disabled', async () => {
+    const vol = cell(100);
+    reg({name: 't.vol', label: 'Volume', kind: 'range', min: 0, max: 100, step: 5, value: vol, run: v => vol.setValue(v)});
+    await open('volume');
+    await enter();
+    await until(() => titles().includes('+5'));
+    expect(row('+5').getAttribute('aria-disabled')).to.equal('true');
+    expect(row('−5').hasAttribute('aria-disabled')).to.equal(false);
+  });
+});

@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {sendKeys} from '@web/test-runner-commands';
+import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {createFlags} from '../../src/spine/ui-flags.js';
 import {createCommands} from '../../src/spine/commands.js';
@@ -569,7 +569,7 @@ describe('pick: failures and the live region (review bugs 8-11)', () => {
     p.query();
     const q = mk([src('b', [])]);
     q.open();
-    expect(await status(q)).to.equal('No results');
+    expect(await status(q)).to.equal('Type to search');
     expect(q.list.querySelector('.empty').textContent).to.contain('Type to search');
     type(q, 'xy');
     expect(await until(() => q.list.querySelector('.empty')?.textContent.includes('xy'))).to.equal(true);
@@ -979,5 +979,208 @@ describe('pick: round-1 trial fixes', () => {
     expect(title.textContent).to.equal('Move to…');
     const css = [...p.host.shadowRoot.adoptedStyleSheets].flatMap(s => [...s.cssRules]).map(r => r.cssText).join('\n');
     expect(css).to.match(/not \(any-pointer: ?fine\)[\s\S]*kbd/);
+  });
+});
+
+describe('pick: round-2 trial fixes', () => {
+  const crumbOf = p => p.host.shadowRoot.querySelector('.crumb');
+  const shadowOpener = () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const btn = host.attachShadow({mode: 'open'}).appendChild(document.createElement('button'));
+    btn.textContent = 'opener';
+    made.push({dispose: () => host.remove()});
+    return {host, btn};
+  };
+  const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+  const range = (o = {}) => rangeStep(ui, {title: 'Size', value: 10, min: 0, max: 20, step: 1, bigStep: 4, format: v => `${v}px`, onPick() {}, ...o});
+  const withStep = (step, o = {}) => mk([src('a', [{id: 'size', title: 'Size'}])], {onAccept: () => ({ask: step}), ...o});
+
+  it('closing a pick opened from a control inside a shadow root restores focus to that control', async () => {
+    const {btn} = shadowOpener();
+    btn.focus();
+    expect(deep()).to.equal(btn);
+    const p = mk([src('a', items(2))]);
+    p.open();
+    await until(() => p.dialog.open);
+    key(p, 'Escape');
+    p.dialog.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    await until(() => !p.dialog.open);
+    expect(await until(() => deep() === btn), 'back on the shadow-root control, not the host or body').to.equal(true);
+  });
+
+  it('Back restores the highlight to the row that opened the step (Escape, then Enter runs the same row)', async () => {
+    const p = mk([src('a', items(3))], {onAccept: row => ({ask: choiceStep(ui, {title: 'Pick', options: [{value: 1, label: 'One'}], onPick() { return 'close'; }, value: row.id})})});
+    p.open();
+    await until(() => rowsOf(p).length === 3);
+    key(p, 'ArrowDown');
+    expect(selected(p).querySelector('.t').textContent).to.equal('Item 1');
+    await enter(p);
+    await until(() => titles(p)[0] === 'One');
+    key(p, 'Escape');
+    await until(() => rowsOf(p).length === 3);
+    expect(selected(p).querySelector('.t').textContent, 'the row that opened the step').to.equal('Item 1');
+  });
+
+  it('nested steps: Back restores each step\'s own highlight', async () => {
+    const inner = choiceStep(ui, {title: 'Inner', options: [{value: 'x', label: 'X'}], onPick() { return 'close'; }});
+    const outer = choiceStep(ui, {title: 'Outer', options: [{value: 'a', label: 'A'}, {value: 'b', label: 'B'}], onPick: () => ({ask: inner})});
+    const p = mk([src('a', items(2))], {onAccept: () => ({ask: outer})});
+    p.open();
+    await until(() => rowsOf(p).length === 2);
+    await enter(p);
+    await until(() => titles(p).join() === 'A,B');
+    key(p, 'ArrowDown');
+    await enter(p);
+    await until(() => titles(p)[0] === 'X');
+    key(p, 'Escape');
+    await until(() => titles(p).join() === 'A,B');
+    expect(selected(p).querySelector('.t').textContent).to.equal('B');
+  });
+
+  it('a typed value step names the current value in its field and the format in its empty panel', async () => {
+    const {install: fieldsInstall} = await import('../../src/compositions/fields/index.js');
+    const fl = fieldsInstall(ui);
+    const st = fl.control({id: 'tint', label: 'Page tint', type: 'color'}, {presentation: 'step', cell: cell('#fffdf7'), set() {}});
+    const p = withStep(st);
+    p.open();
+    await until(() => rowsOf(p).length);
+    await enter(p);
+    await until(() => p.input.placeholder.includes('Page tint'));
+    expect(p.input.placeholder).to.equal('Page tint · #fffdf7');
+    expect(p.input.getAttribute('aria-label')).to.equal('Page tint · #fffdf7');
+    expect(await until(() => p.list.querySelector('.empty')?.textContent.includes('Type a color such as #1a2b3c'))).to.equal(true);
+    expect(p.list.querySelector('.empty').textContent).to.contain('Currently #fffdf7');
+    await sleep(60);
+    expect(p.status.textContent, 'the live region says what the panel says').to.equal(p.list.querySelector('.empty').textContent);
+  });
+
+  it('the live region and the panel agree when an inline pick resets after a choice', async () => {
+    const box = document.body.appendChild(document.createElement('div'));
+    made.push({dispose: () => box.remove()});
+    const step = choiceStep(ui, {title: 'Size', options: [{value: 's', label: 'Small'}], onPick() { return 'close'; }});
+    const p = mk([{id: 'a', label: 'A', minQuery: 1, run: () => [{id: 'size', title: 'Size'}]}], {presentation: 'inline', container: box, onAccept: () => ({ask: step})});
+    p.open('si');
+    await until(() => rowsOf(p).length);
+    await enter(p);
+    await until(() => titles(p)[0] === 'Small');
+    await enter(p); // picks Small; the inline field resets
+    await until(() => p.list.querySelector('.empty'));
+    await sleep(60);
+    const panel = p.list.querySelector('.empty').textContent;
+    expect(p.status.textContent).to.equal(panel);
+    expect(panel).to.equal('Type to search');
+  });
+
+  it('a range nudge announces the new value once', async () => {
+    const p = withStep(range());
+    p.open();
+    await until(() => rowsOf(p).length);
+    await enter(p);
+    await until(() => titles(p).includes('+1px'));
+    await sleep(60);
+    const changes = [];
+    new MutationObserver(() => changes.push(p.status.textContent)).observe(p.status, {childList: true, characterData: true, subtree: true});
+    rowsOf(p).find(r => r.textContent.startsWith('+1px')).click();
+    await sleep(150);
+    expect(p.status.textContent).to.contain('Size · 11px');
+    expect(changes.filter(c => c.includes('11px')).length, 'once').to.equal(1);
+    rowsOf(p).find(r => r.textContent.startsWith('+1px')).click();
+    await sleep(150);
+    expect(p.status.textContent).to.contain('Size · 12px');
+  });
+
+  it('the field\'s description is dropped inside a step and where there is no fine pointer', async () => {
+    const p = withStep(range());
+    p.hint(tr => tr('{k} adds a shortcut', {k: '⌥↵'}));
+    p.open();
+    await until(() => rowsOf(p).length);
+    const fine = window.matchMedia('(any-pointer:fine)').matches;
+    if (fine) expect(p.input.getAttribute('aria-description')).to.contain('adds a shortcut');
+    await enter(p);
+    await until(() => titles(p).includes('+1px'));
+    expect(p.input.hasAttribute('aria-description'), 'not inside a step').to.equal(false);
+    key(p, 'Escape');
+    await until(() => titles(p).length === 1);
+    if (fine) expect(p.input.getAttribute('aria-description'), 'back at the root').to.contain('adds a shortcut');
+    const mm = window.matchMedia;
+    window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}});
+    try {
+      p.hint(tr => tr('{k} adds a shortcut', {k: '⌥↵'}));
+      expect(p.input.hasAttribute('aria-description'), 'touch only').to.equal(false);
+    } finally { window.matchMedia = mm; }
+  });
+
+  it('range rows that would change nothing are disabled with a reason', async () => {
+    const p = withStep(range({value: 20}));
+    p.open();
+    await until(() => rowsOf(p).length);
+    await enter(p);
+    await until(() => titles(p).includes('+1px'));
+    const row = t => rowsOf(p).find(r => r.querySelector('.t').textContent === t);
+    for (const t of ['+1px', '+4px']) {
+      expect(row(t).getAttribute('aria-disabled'), t).to.equal('true');
+      expect(row(t).textContent).to.contain('At maximum');
+    }
+    for (const t of ['−1px', '−4px']) expect(row(t).hasAttribute('aria-disabled'), t).to.equal(false);
+    expect(selected(p).querySelector('.t').textContent, 'the highlight starts on a live row').to.equal('−4px');
+    const q = withStep(range({value: 0}));
+    q.open();
+    await until(() => rowsOf(q).length);
+    await enter(q);
+    await until(() => titles(q).includes('−1px'));
+    expect(rowsOf(q).find(r => r.textContent.startsWith('−1px')).textContent).to.contain('At minimum');
+  });
+
+  it('RTL: signed values are isolated left-to-right and the arrow points the way the line reads', async () => {
+    document.body.dir = 'rtl';
+    try {
+      const p = withStep(range());
+      p.open();
+      await until(() => rowsOf(p).length);
+      await enter(p);
+      await until(() => titles(p).length > 2);
+      const plus = rowsOf(p).find(r => r.querySelector('.t').textContent.includes('+4px'));
+      const t = plus.querySelector('.t').firstChild;
+      expect(t.textContent).to.equal('⁦+4px⁩');
+      const at = i => { const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 1); return r.getBoundingClientRect().left; };
+      expect(at(1), '"+" sits left of its digits').to.be.lessThan(at(2));
+      expect(plus.querySelector('.s').textContent).to.equal('← 14px');
+    } finally { document.body.dir = ''; }
+    const q = withStep(range());
+    q.open();
+    await until(() => rowsOf(q).length);
+    await enter(q);
+    await until(() => titles(q).length > 2);
+    expect(titles(q)[3], 'LTR is plain').to.equal('+4px');
+    expect(rowsOf(q)[3].querySelector('.s').textContent).to.equal('→ 14px');
+  });
+
+  it('the Back chip has a border in forced colours', async () => {
+    const p = withStep(range());
+    p.open();
+    await until(() => rowsOf(p).length);
+    await enter(p);
+    await until(() => !crumbOf(p).hidden);
+    expect(getComputedStyle(crumbOf(p)).borderTopWidth).to.equal('0px');
+    const on = await executeServerCommand('media', {forcedColors: 'active'}).then(() => matchMedia('(forced-colors:active)').matches, () => false);
+    try {
+      if (on) expect(parseFloat(getComputedStyle(crumbOf(p)).borderTopWidth), 'a visible boundary').to.be.at.least(1);
+    } finally { await executeServerCommand('media', {forcedColors: 'none'}); }
+  });
+
+  it('a long step title truncates in the Back chip (full title in its name) and the field keeps its width', async () => {
+    const box = document.body.appendChild(document.createElement('div'));
+    box.style.cssText = 'inline-size:300px';
+    made.push({dispose: () => box.remove()});
+    const title = 'Export notes · Which notes would you like to export today';
+    const p = withStep(choiceStep(ui, {title, options: [{value: 1, label: 'One'}], onPick() { return 'close'; }}), {presentation: 'inline', container: box});
+    p.open();
+    await until(() => rowsOf(p).length);
+    await enter(p);
+    await until(() => !crumbOf(p).hidden);
+    expect(p.input.getBoundingClientRect().width, 'at least 8em').to.be.at.least(parseFloat(getComputedStyle(p.input).fontSize) * 8 - 1);
+    const label = crumbOf(p).querySelector('span');
+    expect(label.scrollWidth, 'truncated').to.be.greaterThan(label.clientWidth);
+    expect(crumbOf(p).getAttribute('aria-label')).to.contain(title);
   });
 });

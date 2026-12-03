@@ -14,6 +14,7 @@ import {install as picker} from '../pick/index.js';
 import {DEV} from '#dev';
 import {commandRow as cmdRow, runCommand} from '../pick/commands.js'; // shared with the palette
 import {lexical, prepare, score} from './lexical.js';
+import {deepActive} from '../../core/popover.js';
 
 export {lexical} from './lexical.js';
 
@@ -172,6 +173,7 @@ function createSearch(ui, cmds) {
         },
         live: row => (row.cmd ? (cmds.get(row.id) && commandRow(cmds.get(row.id))) : stacks.get(row.from)?.at(-1)?.live?.(row) ?? live?.(row)),
         onPaint: p => { for (const s of sources()) s.paint?.(p); onPaint?.(p); },
+        onAction: (row, meta) => stacks.get(meta.source)?.at(-1)?.act?.(row, meta.pick),
         async onAccept(row, meta) {
           if (row.cmd) return runCommand(ui, cmds, row.id, {source: 'search'});
           const s = stacks.get(meta.source)?.at(-1);
@@ -222,13 +224,13 @@ function define(win) {
       };
       const p = this.pick = search.pick({
         ...opts, presentation, collapsible: inline,
-        onEscape: () => { const f = from; from = null; if (f?.isConnected) f.focus(); else this.pick.input.blur(); },
+        onEscape: () => { const f = from; from = null; f?.isConnected && f.focus(); if (deepActive(ui.doc) === p.input) p.input.blur(); }, // back to the opener (its own shadow root included), else out of the field
         recents: inline ? undefined : {key: `search:${this.id || 'element'}`}, // never 'search' (search.open's list)
       });
       p.input.addEventListener('blur', () => { from = null; });
       // A phone's keyboard would cover an inline list: touching the field there opens the results as a sheet instead.
       let sheet = null;
-      const compact = () => inline && ui.win.matchMedia?.('(pointer:coarse)').matches && ui.env().compact;
+      const compact = () => inline && ui.win.matchMedia?.('(pointer:coarse)').matches && (ui.env().compact || ui.win.innerHeight < 500); // a phone, either way up: a landscape keyboard would cover an inline list
       p.input.addEventListener('mousedown', e => { if (compact()) e.preventDefault(); }); // no focus (no keyboard) on the inline field
       p.input.addEventListener('click', () => { // opened on click: a sheet opened on the press would take the click that follows it
         if (!compact()) return;
@@ -242,7 +244,7 @@ function define(win) {
         keys, allowInEditable: true, listed: false, run: () => {
           if (!inline) return p.open();
           // An inline field the page hides (a phone layout) cannot take focus: the palette, if loaded, answers.
-          if (this.checkVisibility()) { if (!this.contains(ui.doc.activeElement) && ui.doc.activeElement !== ui.doc.body) from = ui.doc.activeElement; p.input.focus(); } else if (cmds.has('palette.open')) cmds.invoke('palette.open');
+          if (this.checkVisibility()) { const a = deepActive(ui.doc); if (a !== p.input && a !== ui.doc.body) from = a; p.input.focus(); } else if (cmds.has('palette.open')) cmds.invoke('palette.open');
         },
       }) : null;
     }
