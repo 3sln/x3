@@ -28,6 +28,7 @@ export const TOAST_CSS = `
 button{font:inherit;font-weight:var(--x3-weight-strong);color:var(--x3-fg-inverse);padding:.4rem .7rem;border:0;background:none;border-radius:var(--x3-radius-2);cursor:pointer;}
 button:hover{background:color-mix(in oklch,var(--x3-fg-inverse) 12%,transparent);}
 button:focus-visible{outline:2px solid var(--x3-fg-inverse);outline-offset:1px}
+@media (pointer:coarse){button{min-block-size:2.75rem;min-inline-size:2.75rem}}
 @media (forced-colors:active){.t{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}button{color:CanvasText}}
 `;
 
@@ -58,15 +59,19 @@ const EXIT_MS = 160;
  * The toaster for one package: `show(message, options)` returns a dismiss function.
  * `message` and `action.label` are strings or `tr => message` (translated in the `x3ui` scope).
  * Options: `action: {label, run}`, `undo: fn` (sugar for a translated Undo action), `timeout` in ms
- * (default 5000, 10000 with an action; 0 keeps it until dismissed), `kind: info|success|warning|error`.
+ * (default 5000, 10000 with an action; 0 keeps it until dismissed), `kind: info|success|warning|error`,
+ * `onClose` (called once when the toast goes, by any route).
+ * Install option `anchor: () => Element|null` places toasts just below that element, at its inline end, while it has a box.
  */
 export function install(ui, options = {}) {
-  return single('toast', ui, options, () => createToasts(ui), define);
+  return single('toast', ui, options, () => createToasts(ui, options), define);
 }
 
-function createToasts(ui) {
+function createToasts(ui, {anchor} = {}) {
   const {doc, win} = ui;
   const A = anchors(ui);
+  // `anchor: () => Element|null`: while it answers an element with a box, toasts sit just below it, at its inline end
+  if (anchor) A.provide('status', {id: 'toast-anchor', priority: 1, element: anchor, placement: 'bottom-end', offset: 0});
   let region = null, stopTracking = null;
   const items = new Set();
   const t = (el, l) => i18n.text(el, l, 'x3ui');
@@ -116,7 +121,7 @@ function createToasts(ui) {
   };
   ui.layers.addEventListener('change', onLayers);
 
-  function toast(message, {action, undo, timeout, kind = 'info'} = {}) {
+  function toast(message, {action, undo, timeout, kind = 'info', onClose} = {}) {
     show();
     const list = region.shadowRoot.querySelector('.list');
     const el = doc.createElement('div');
@@ -135,6 +140,7 @@ function createToasts(ui) {
       clearTimeout(timer);
       items.delete(dismiss);
       unwatch();
+      onClose?.();
       el.classList.add('out');
       setTimeout(() => { el.remove(); if (!items.size) hide(); }, ui.env().reducedMotion ? 0 : EXIT_MS);
     };

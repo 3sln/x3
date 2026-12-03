@@ -90,9 +90,9 @@ The main view hints at state; the detail lives one tap or click away. Show what 
 - Every hinted state has an icon shape as well as a tint, and its words in the element's accessible name ("Smoke, 0:50 to 0:59, error"). Never colour alone ([Accessibility](./?c=%2Faccessibility.md)).
 - A container shows the worst state of what it holds: a track header, a collapsed paragraph group, a scene in the outline. The mark survives collapse (it moves to a corner of the initials).
 - More than one issue: a small count, hidden when the item is too narrow.
-- The hinted thing is a button. Activating it opens an [`<x3ui-popover>`](./?c=%2Fpopover.md) anchored to it: a popover with a fine pointer on a wide window (1024px and up, even when the view itself is laid out compactly), a sheet on phone. The detail says what is wrong in words and offers the fix as its primary action ("Retry", "Relink"), with "Show in timeline" or "Show in manuscript" as secondary.
-- Set `aria-expanded` on the opener while its detail is open, and mark the opener (accent outline) so the person can see which item the sheet is about. On a phone, scroll the opener above the sheet before it covers the screen (add room below the view when the page cannot scroll that far), make the sheet modal to assistive technology (`aria-modal`, the view behind it inert) and add "Show in timeline" as a secondary action.
-- Opening the detail moves focus into it (its primary action); Tab stays inside and Escape returns to the opener.
+- The hinted thing is a cell of the grid (see Semantics). Opening its detail is explicit: Enter, Inspect, double-click, or a tap on touch outside selection mode; a pointer click on it, its state icon included, only selects. The detail is an anchored [`<x3ui-popover>`](./?c=%2Fpopover.md) with a fine pointer on a wide window (1024px and up, even when the view itself is laid out compactly), a modal sheet on phone. The detail says what is wrong in words and offers the fix as its primary action ("Retry", "Relink"), with "Show in timeline" or "Show in manuscript" as secondary.
+- Set `aria-expanded` on the opener while its detail is open, and mark the opener (accent outline) so the person can see which item the sheet is about. On a phone, scroll the opener above the sheet before it covers the screen (add room below the view when the page cannot scroll that far), make the sheet a modal `<dialog>` (the browser makes the whole page behind it inert) with a visible Close button in its header, and add "Show in timeline" as a secondary action.
+- Opening the detail moves focus into it (its primary action, or the first control of a track's list); Tab stays inside and Escape or Close returns to the opener. Enter never presses a control inside the detail: a held or repeated Enter right after opening is ignored.
 - A container's detail lists what is wrong inside it, worst first; each row opens that item.
 - Controls hidden by collapse stay reachable in the header's detail and by key, and their state (muted, solo, the worst issue) stays visible as a mark next to the initials and in the header's accessible name.
 - Offer one place that lists every open issue too (a nook item or a review view). It complements in-place hints; it does not replace them.
@@ -105,7 +105,7 @@ When a timeline or canvas zooms, change what each item shows, not only its size.
 |---|---|---|
 | Wide (7rem and up) | State icon, name, issue count | Clip name and track |
 | Medium (4 to 7rem) | State icon, truncated name | Bar with state icon |
-| Narrow (1.5 to 4rem) | State icon only, centred | Bar, tinted by state |
+| Narrow (1.5 to 4rem) | State icon only, centred | Bar with a state icon or shape (a solid or wavy edge), never a tint alone |
 | Tiny (under 1.5rem) | Small state icon on a bar; neighbours with no room for a hit area each merge into one mark with a count and the worst state's icon | Dot with the state icon; nearby marks merge into a count |
 
 ```css
@@ -134,8 +134,8 @@ Selecting something reveals what can be done to it. Map each action to the [disc
 
 - **Manuscript, phone:** long-press selects text with the system's handles; never take that gesture over. When a selection exists, show the selection bar: *Link to beat*, *Dialogue*, *Comment*, More. More lists the rest (draft a fact, change layer, add a cue).
 - **Manuscript, desktop:** the same actions in a [context menu](./?c=%2Fmenu.md) on right-click over the selection, in a small toolbar above the selection, and as commands with keys.
-- **Timeline, phone:** tap a clip to open its detail sheet. Long-press a clip to start selection mode: taps then add or remove clips, and the bar shows the count, *Play*, *Split at playhead*, *Inspect*, More and Done. Tapping empty lane or Done leaves the mode. A drag that starts on a selected clip moves the selection along time (snapping to seconds, the playhead and neighbouring edges, one undo step); a drag anywhere else pans.
-- **Timeline, desktop:** click selects (it does not open the detail), Shift extends a range, Mod toggles; Enter or double-click opens the detail; right-click or Shift+F10 opens the clip menu; the toolbar's clip actions enable with the selection.
+- **Timeline, phone:** tap a clip to open its detail sheet. Long-press a clip to start selection mode: taps then add or remove clips, and the bar shows the count, *Play*, *Split at playhead*, *Inspect*, More and Done. Tapping empty lane, Done or Escape leaves the mode and focus returns to the last focused clip. At 320px the count shrinks to its number so Play stays. A drag that starts on a selected clip moves the selection along time (snapping to seconds, the playhead and neighbouring edges, stopping at a neighbouring clip, one undo step with a toast); a drag anywhere else pans. The clip's sheet offers *Move to playhead*.
+- **Timeline, desktop:** click selects (it does not open the detail; neither does a click on the state icon), a drag of a selected clip moves it like on touch, Shift extends a range, Mod toggles; Enter or double-click opens the detail; right-click or Shift+F10 opens the clip menu; the toolbar's clip actions enable with the selection.
 - Register each action once as a [command](./?c=%2Fcommands.md) with a `when` on the selection; the selection bar, context menu, toolbar and palette all read it.
 
 ## Panes
@@ -156,9 +156,9 @@ A workbench has a list, a canvas and an inspector. Collapse it in that order of 
 
 - **Handles:** draw trim and fade handles small (4px bar), but give each a hit area of at least `--x3-hit`. Show handles only on the selected item, so they never overlap their neighbours' targets.
 - **Who owns the gesture:** a one-finger drag on empty canvas scrolls; on a selected item it moves it; on a handle it trims; two fingers pinch-zoom. Start item drags only after a selection or a long-press, and claim them with [`ui.gesture.drag`](./?c=%2Fgesture.md) so the page does not scroll mid-drag.
-- **Undo, not confirm:** apply edits at once and offer Undo in a [toast](./?c=%2Ftoast.md) (it stays at least 10 seconds, whatever is selected). After Delete, focus goes to the nearest remaining item of the same track (else its header) and the view does not move. One finished gesture is one undo step. Confirm only what Undo cannot bring back.
-- **Every drag has another way:** *Set start at playhead*, a nudge by keys or stepper buttons, and an exact value in the detail sheet.
-- **Snap visibly:** show the edge or marker it snapped to, and let the person turn snapping off for the next drag.
+- **Undo, not confirm:** apply edits at once and offer Undo in a [toast](./?c=%2Ftoast.md) that names the edit and undoes exactly that edit. Show one toast at a time (the newest replaces the older, which stay undoable with Mod+Z), and drop it once Mod+Z or a later edit has changed what it would undo. Place it where it covers no lane, the selection count or the selection bar (the toast's `anchor` option: a strip below the lanes, above the bar on a phone); on touch its Undo is a `--x3-hit` target. After Delete, focus goes to the nearest remaining item of the same track (else its header) and the view does not move. One finished gesture is one undo step. Confirm only what Undo cannot bring back.
+- **Every drag has another way:** *Move to playhead* in the clip's sheet, Alt+arrows, stepper buttons, or an exact value in the detail sheet. A move stops at the neighbouring clip.
+- **Snap visibly:** show the edge or marker it snapped to (a dashed guide line, also where a neighbour stopped the move), and let the person turn snapping off for the next drag.
 
 ## Keyboard on desktop
 
@@ -176,7 +176,7 @@ Make every frequent edit reachable without the pointer, through [commands](./?c=
 
 - A timeline or table is one tab stop; arrows move within it (roving focus), Tab leaves it.
 - Up and Down go to the clip on the next or previous track nearest in time.
-- Home and End go to the first and last cell of a row, Mod+Home and Mod+End to the first and last cell; Page keys jump about a screen. The focused item scrolls clear of the sticky header. Shift+arrows extend the selection; X toggles the focused item. Escape clears the selection and is consumed only then: with nothing selected or open it is left to the page.
+- Home and End go to the first and last cell of a row, Mod+Home and Mod+End to the first and last cell; Page keys jump about a screen. The focused item scrolls clear of the sticky header (`scroll-padding-inline-start` equal to the header's collapsed width, also for Tab and after Delete): the view keeps its place unless the focused item would be hidden. Shift+arrows extend the selection; X toggles the focused item. Escape clears the selection and is consumed only then: with nothing selected or open it is left to the page.
 - Scope keys to the view that has focus, so Space and arrows act on the text inside the editor and on the clips inside the timeline.
 - Returning from a detail puts focus back on the item that opened it.
 - Command keys work wherever focus is in the view, its toolbars included, except Space, which on a toolbar button presses the button.

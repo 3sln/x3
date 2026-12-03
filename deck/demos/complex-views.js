@@ -35,8 +35,10 @@ export default driver => {
           <i class="cv-probe" id="probe-head" style="inline-size:var(--head)"></i><i class="cv-probe" id="probe-min" style="inline-size:var(--head-min)"></i>
           <div class="cv-row cv-ruler" id="ruler" aria-hidden="true"><div class="cv-head">Track</div><div class="cv-lane"></div></div>
           <div class="cv-grid" id="grid" role="grid" aria-label="Timeline" aria-roledescription="timeline" aria-multiselectable="true"></div>
-          <div class="cv-playhead" aria-hidden="true"></div></div></div>
+          <div class="cv-playhead" aria-hidden="true"></div><div class="cv-guide" id="guide" aria-hidden="true" hidden></div></div></div>
+        <div class="cv-status" id="status" aria-hidden="true"></div>
         <x3ui-popover id="detail"><div class="cv-detail" id="body"></div></x3ui-popover>
+        <dialog id="sheet" class="cv-sheet"></dialog>
       </div>`;
     container.prepend(steps(
       `<span class="fine">Click a clip, then <kbd>Shift</kbd>-click another and <kbd>Mod</kbd>-click a third: they are selected, not opened, and the toolbar acts on all of them. Right-click for the same actions as a menu.</span><span class="touch">Tap a clip: its detail opens as a sheet. Press and hold one to start selecting; tap more clips, use the bar at the bottom, then Done.</span>`,
@@ -45,7 +47,10 @@ export default driver => {
       'Scroll sideways: the track headers shrink to initials, and keep a mark for mute, solo and the worst state.'));
     const say = narrate();
     const cv = container.querySelector('#cv'), scroll = container.querySelector('#scroll');
-    const toaster = toastDrv.install(ui);
+    // Undo toasts sit in the strip below the lanes (above the selection bar on a phone), never over them. The deck shares one
+    // toaster per page, so take a fresh one that knows this anchor.
+    toastDrv.install(ui).dispose();
+    const toaster = toastDrv.install(ui, {anchor: () => scroll});
     const app = createApp({ui, cmd: commands, flags, say, cv, signal, toast: toaster, keyHints: {mute: keys.format('M'), solo: keys.format('O')}});
     flags.track(cv, 'timeline');
     flags.track(app.grid, 'timeline-grid');
@@ -58,7 +63,7 @@ export default driver => {
       app.zoom(app.fit * (app.max / app.fit) ** +e.target.value, app.anchorXs(true));
       say('Zoomed around the selected clips, or the middle of what you see when nothing is selected.');
     }, {signal});
-    container.querySelector('#done').addEventListener('click', () => { app.setSel([]); say('Selection mode off.'); }, {signal});
+    container.querySelector('#done').addEventListener('click', () => { app.setSel([]); app.refocus(); say('Selection mode off.'); }, {signal});
 
     // The header column shrinks over the first part of the scroll (CSS scroll-driven animation; a
     // scroll listener feeds the same CSS where unsupported).
@@ -79,7 +84,7 @@ export default driver => {
       density$.subscribe(v => { cv.style.setProperty('--x3-density', v?.trim() || null); app.resize(); })];
     signal.addEventListener('abort', () => {
       cancelAnimationFrame(raf); ro.disconnect(); subs.forEach(s => s.unsubscribe()); offCommands(); playIcon();
-      app.pause(); app.timers.forEach(clearTimeout); container.replaceChildren();
+      app.pause(); app.timers.forEach(clearTimeout); toaster.dispose(); container.replaceChildren();
     });
   });
 };

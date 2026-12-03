@@ -2930,6 +2930,48 @@ core patches.
     pre-fix build: tooltip placement (existing `data-tip-placement`) and the radio group (new).
   - Gates: see the reply.
 
+- [x] **P5.23 Complex views trial — round 3 fixes.** Quorum round 3 (`.claude/coord/trials/complex-views/round-3/synthesis.md`,
+  build 681b7aa): every Direction item and single vote. Commit: see branch.
+  - **Toast** (`@3sln/ui/toast`): install option `anchor: () => Element|null` (toasts sit just below that element at its
+    inline end while it has a box; an internal `status` anchor provider, no demo hacks), `show(..., {onClose})` (once,
+    by any route), and a 44px-tall Undo on coarse pointers. Test `test/dom/toast-anchor.test.js` (4). 3.1 -> 3.18 / 3.2 KB;
+    core untouched (26.59 / 26.6).
+  - **Undo entries with ids** (`timeline.js`): history is `{id, doc}`; a toast holds its entry and `undo(id)` only undoes
+    that edit while it is the latest. One toast at a time (the newest replaces the older, which stay undoable by Mod+Z); a
+    toast goes when Mod+Z or a later edit changed what it would undo. Toasts sit in a `#status` strip between the lanes and the
+    selection bar (the toast `anchor`), opened only while a toast is up and scrolled into view; timeout 6 s (10 s otherwise)
+    while the phone bar is up. The demo disposes the page's toaster first so its anchor takes effect (the driver is one per
+    document and the Toasts card's demo leaves it installed).
+  - **Clicks and Enter:** a click on a clip's state icon only selects (details: Enter, Inspect, double-click, touch tap); a held
+    or repeated Enter, or one within 400 ms of opening, never presses a control in the detail.
+  - **Header:** the 1px border of the sticky header moved to a pseudo-element, so the collapsed rowheader hit area is 44, not 43.
+  - **Drag:** `moveRange` stops moves (drag, Alt+arrows, Move to playhead) at the neighbour in the clip's track or the ends; a dashed
+    guide marks the stopping or snapping edge; a mouse drags any selected clip (touch needs selection mode); every drag and
+    Move to playhead leaves an Undo toast. Mouse drag uses pointer capture.
+  - **Focus:** closing the bar (Done, Escape, any width) refocuses the active clip; refocus after Delete/Undo and any keyboard focus
+    (Tab included, via a root keydown) reveal the clip clear of the header (`scroll-padding-inline-start` too).
+  - **Sheet:** a modal `<dialog>` through `ui.dialog` (D2-6: the browser inerts the whole page), the same body moves into the
+    anchored popover on wide fine-pointer windows. Header with title and a Close button (sheet only); track sheet focuses its first
+    issue (else Mute); clip sheet gains Move to playhead.
+  - **Also:** track names have a `data-tip` on the header (full name, also under initials); the phone bar's count shrinks to its number
+    below 24rem so Play stays at 320 (Play, Split, More, Done).
+  - **Learnt:** a long-press that raises the selection bar scrolled the page under the still-down finger, so the lift pressed More:
+    the bar scroll now waits until the finger is up (+450 ms). Firefox has no scroll-driven animation, so the header width follows
+    a frame later: tests wait frames before measuring it.
+  - **Decision (D202):**  the sheet is a native modal dialog (`ui.dialog`), the popover only for the anchored case. **Why:** round-3
+    D2-6: `inert` on siblings reached only the demo; showModal inerts the page. **Alternatives:** inert every sibling up the shadow/host
+    chain around the popover.
+  - **Decision (D203):**  toast `anchor` and `onClose` options, toast budget unchanged at 3.2 KB (3.18). **Why:** placement and the single-toast
+    footer needed a driver hook; hacking `--x3-reserve-bottom` or polling was worse. **Alternatives:** per-show anchor.
+  - Tests: `test/dom/complex-views.test.js` (+14 round-3 tests; Chromium + Firefox): toast identity (incl. Mod+Z, stale toast, replace),
+    toast clear of the bar/lanes/count at 390, state-icon click and stray Enter, 44px header, drag stopping at the neighbour (guide, toast,
+    Undo), mouse drag, arrow stop, focus after Done and Escape, sheet Close/focus/modal, Move to playhead, focus clear of the header at
+    max zoom (Tab, Delete), tooltips. Checked against the pre-fix demo: all 14 new tests fail there (several need the new structure).
+    Not tested: the bar-scroll-after-lift timing (the page does not scroll in the runner); the 44px Undo is checked by stylesheet (no coarse pointer in the runner).
+  - Harness (Chromium): 390x844 and 320x640 touch (track sheet and Close, long-press, drag stopping at Smoke with guide and toast above
+    the bar, bar with Play), 1280x800 and 1024x768 (icon click, Enter twice, mouse drag, Escape focus).
+  - Gates: see the reply.
+
 ## Phase 6 — App migrations
 
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
@@ -3996,6 +4038,16 @@ page flow; accent overuse broke "one accent per screen".
 ### D201 — P5.22: budgets: media 4.5 -> 5.9 KB (5.81: top-layer tip with hover, drift/cancel commit …
 **Decision**: budgets: media 4.5 -> 5.9 KB (5.81: top-layer tip with hover, drift/cancel commit, Escape, throttled ARIA, big-step verbs, `radios`); keys 5.0 -> 5.2 KB (5.14: focused scroll containers keep their keys). Core unchanged: 26.59 KB (freed ~50 B in keys-identity: US key map reuses ALIAS, WORD map only for Win, Page names from the split).
 (Recorded in the P5.22 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D202 — P5.23: the sheet is a native modal dialog (`ui.dialog`), the popover only for the anchored …
+**Decision**: the sheet is a native modal dialog (`ui.dialog`), the popover only for the anchored case. **Why:** round-3 D2-6: `inert` on siblings reached only the demo; showModal inerts the page. **Alternatives:** inert every sibling up the shadow/host chain around the popover.
+(Recorded in the P5.23 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D203 — P5.23: toast `anchor` and `onClose` options, toast budget unchanged at 3.2 KB …
+**Decision**: toast `anchor` and `onClose` options, toast budget unchanged at 3.2 KB (3.18). **Why:** placement and the single-toast footer needed a driver hook; hacking `--x3-reserve-bottom` or polling was worse. **Alternatives:** per-show anchor.
+(Recorded in the P5.23 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---

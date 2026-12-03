@@ -42,21 +42,22 @@ export function rulerHtml(px) {
 }
 
 /** The detail of a clip or track: what is wrong, in words, and the fix as the primary action. */
+const head = title => `<div class="cv-dh"><h4 tabindex="-1">${esc(title)}</h4><button class="x3-quiet cv-close" data-act="close" aria-label="Close"><x3ui-icon key="close"></x3ui-icon></button></div>`;
 export function detailHtml(model, target) {
   const track = model.find(t => t.id === target.track), clip = target.clip && track?.clips.find(c => c.id === target.clip);
   if (!track || (target.clip && !clip)) return '';
   if (clip) {
     const st = stateOf(clip);
-    return `<h4 tabindex="-1">${esc(clip.label)}</h4><span class="cv-meta">${esc(track.name)} · ${time(clip.t)} to ${time(clip.t + clip.d)}${st ? ` · ${WORDS[st]}` : ''}</span>${
+    return `${head(clip.label)}<span class="cv-meta">${esc(track.name)} · ${time(clip.t)} to ${time(clip.t + clip.d)}${st ? ` · ${WORDS[st]}` : ''}</span>${
       clip.working ? '<span role="status">Narrating again…</span>' : clip.issues.length ? `<ul>${clip.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '<span>Ready</span>'}
       <div class="cv-acts">${st === 'error' ? '<button class="x3-primary" data-act="retry" data-primary>Retry</button>' : ''}<button class="${st === 'error' ? 'x3-secondary' : 'x3-primary'}" data-act="play"${st === 'error' ? '' : ' data-primary'}>Play</button>
-      <button class="x3-secondary" data-act="show">Show in timeline</button></div>`;
+      <button class="x3-secondary" data-act="show">Show in timeline</button><button class="x3-secondary" data-act="move">Move to playhead</button></div>`;
   }
   const bad = track.clips.filter(c => stateOf(c) === 'error' || stateOf(c) === 'warning' || stateOf(c) === 'working')
     .sort((a, b) => ['warning', 'working', 'error'].indexOf(stateOf(b)) - ['warning', 'working', 'error'].indexOf(stateOf(a)));
-  return `<h4 tabindex="-1">${esc(track.name)}</h4><span class="cv-meta">${track.clips.length} clips${track.muted ? ' · muted' : ''}${track.solo ? ' · solo' : ''}</span>${
-    bad.length ? `<div>${bad.map(c => `<button class="x3-quiet cv-issue" data-act="open" data-clip="${c.id}">${glyph(stateOf(c), '')}<span>${esc(c.label)} · ${time(c.t)} · ${esc(c.issues[0] ?? WORDS[stateOf(c)])}</span></button>`).join('')}</div>` : '<span>No problems</span>'}
-    <div class="cv-acts cv-sheet-tools"><button class="x3-secondary" data-act="mute" aria-pressed="${track.muted}">Mute</button><button class="x3-secondary" data-act="solo" aria-pressed="${track.solo}">Solo</button></div>`;
+  return `${head(track.name)}<span class="cv-meta">${track.clips.length} clips${track.muted ? ' · muted' : ''}${track.solo ? ' · solo' : ''}</span>${
+    bad.length ? `<div>${bad.map((c, i) => `<button class="x3-quiet cv-issue" data-act="open" data-clip="${c.id}"${i ? '' : ' data-primary'}>${glyph(stateOf(c), '')}<span>${esc(c.label)} · ${time(c.t)} · ${esc(c.issues[0] ?? WORDS[stateOf(c)])}</span></button>`).join('')}</div>` : '<span>No problems</span>'}
+    <div class="cv-acts cv-sheet-tools"><button class="x3-secondary" data-act="mute" aria-pressed="${track.muted}"${bad.length ? '' : ' data-primary'}>Mute</button><button class="x3-secondary" data-act="solo" aria-pressed="${track.solo}">Solo</button></div>`;
 }
 
 /** Update `el` to look like `next` while keeping the element (so focus and anchors survive). */
