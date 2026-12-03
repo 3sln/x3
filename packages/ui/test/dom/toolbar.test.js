@@ -410,7 +410,7 @@ describe('@3sln/ui/toolbar: CSS-hidden children, disabled entries, event', () =>
     expect(e, 'folded entry').to.be.ok;
     expect(e.getAttribute('aria-description')).to.equal('Nope');
     expect(e.querySelector('.why').textContent, 'the reason is visible as secondary text').to.equal('Nope');
-    expect(getComputedStyle(e).opacity).to.equal('0.5');
+    expect(getComputedStyle(e.querySelector('.t > :first-child')).opacity, 'the label is dimmed').to.equal('0.5');
   });
 });
 
@@ -619,14 +619,109 @@ describe('@3sln/ui/toolbar: arrows past the select, menu layout', () => {
     expect(menuOf(m.bar).getAttribute('label')).to.equal('Test');
   });
 
-  it('has a forced-colours rule so icons follow the pressed text colour', () => {
-    const text = [...toolbar.css.toolbar.cssRules].map(r => r.cssText).join('\n');
-    expect(text).to.match(/forced-colors/);
-    expect(text.toLowerCase()).to.include('--x3-icon-color: currentcolor');
-  });
-
   it('has contain: inline-size on the host', () => {
     const bar = mount(BTN('A')).bar;
     expect(getComputedStyle(bar).contain).to.include('inline-size');
+  });
+});
+
+describe('@3sln/ui/toolbar: round 2', () => {
+  const rows = bar => [...menuOf(bar).querySelectorAll(':scope>button')];
+  const srcOf = (bar, row) => bar.folded[rows(bar).indexOf(row)];
+
+  it('with More open, a resize that changes the folded set keeps focus on the same source row', async () => {
+    const m = mount(SIX, {width: 300});
+    await frames(4);
+    moreOf(m.bar).focus();
+    await sendKeys({press: 'ArrowDown'});
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    await sendKeys({press: 'End'});
+    const target = srcOf(m.bar, m.bar.shadowRoot.activeElement), before = m.bar.folded.length;
+    expect(target).to.be.ok;
+    await m.resize(200);
+    expect(m.bar.folded.length, 'the folded set grew').to.be.greaterThan(before);
+    const at = m.bar.shadowRoot.activeElement;
+    expect(at, 'focus is on a menu row, not the page').to.be.ok;
+    expect(srcOf(m.bar, at)).to.equal(target);
+    await sendKeys({press: 'ArrowUp'});
+    expect(m.bar.shadowRoot.activeElement, 'the menu still answers arrows').to.not.equal(at);
+  });
+
+  it('if the focused source leaves More but More stays, focus goes to its button and the menu closes', async () => {
+    const m = mount(SIX, {width: 200});
+    await frames(4);
+    moreOf(m.bar).focus();
+    await sendKeys({press: 'ArrowDown'});
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    await sendKeys({press: 'Home'});
+    const target = srcOf(m.bar, m.bar.shadowRoot.activeElement); // the first folded button: first to return
+    for (let w = 200; w <= 480 && m.bar.folded.includes(target); w += 10) await m.resize(w);
+    expect(m.bar.folded.includes(target)).to.equal(false);
+    expect(moreOf(m.bar).hidden, 'More is still there').to.equal(false);
+    expect(active(document)).to.equal(target);
+    expect(await until(() => !menuOf(m.bar).open)).to.equal(true);
+  });
+
+  it('an unavailable row dims its label and icon only; the reason and the ring stay at full strength', async () => {
+    const m = mount(BTN('Undo', 'aria-disabled="true" aria-description="Nothing to undo" data-priority="1"') + BTN('Keep', 'data-priority="9"'), {width: 60});
+    await frames(4);
+    moreOf(m.bar).focus();
+    await sendKeys({press: 'ArrowDown'});
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    const row = rows(m.bar)[0];
+    expect(row.querySelector('.why').textContent).to.equal('Nothing to undo');
+    expect(getComputedStyle(row).opacity).to.equal('1');
+    expect(getComputedStyle(row.querySelector('.why')).opacity).to.equal('1');
+    expect(getComputedStyle(row.querySelector('.t > :first-child')).opacity).to.equal('0.5');
+  });
+
+  it('the visible reason is hidden from the accessibility tree (the description carries it once)', async () => {
+    const m = mount(BTN('Undo', 'aria-disabled="true" aria-description="Nothing to undo" data-priority="1"') + BTN('Keep', 'data-priority="9"'), {width: 60});
+    await frames(4);
+    const row = rows(m.bar)[0];
+    expect(row.querySelector('.why').getAttribute('aria-hidden')).to.equal('true');
+    expect(row.getAttribute('aria-description')).to.equal('Nothing to undo');
+  });
+
+  it('a bar in a flex row without flex: 1 keeps More visible and warns once in development', async () => {
+    const calls = [], orig = console.warn;
+    console.warn = (...a) => calls.push(a.join(' '));
+    try {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex;inline-size:600px';
+      wrap.innerHTML = '<span>Label</span><x3ui-toolbar aria-label="Flex">' + FIVE + '</x3ui-toolbar>';
+      document.body.append(wrap);
+      made.push(wrap);
+      const bar = wrap.querySelector('x3ui-toolbar');
+      await frames(5);
+      expect(bar.getBoundingClientRect().width, 'never below More').to.be.greaterThan(30);
+      expect(moreOf(bar).hidden).to.equal(false);
+      expect(rectIn(moreOf(bar), bar)).to.equal(true);
+      bar.refresh(); await frames(2);
+      expect(calls.filter(c => c.includes('flex: 1'))).to.have.length(1);
+      bar.style.flex = '1'; await frames(5);
+      expect(bar.folded.length, 'with flex: 1 the buttons show').to.equal(0);
+    } finally { console.warn = orig; }
+  });
+
+  it('at the narrowest widths More stays inside the bar; the field keeps a readable width or hides', async () => {
+    const m = mount(SIX, {width: 560});
+    const sel = m.bar.querySelector('select');
+    for (const w of [200, 130, 110, 90, 70, 50]) {
+      await m.resize(w);
+      expect(rectIn(moreOf(m.bar), m.bar), `More inside the bar at ${w}px`).to.equal(true);
+      expect(sel.hidden || sel.getBoundingClientRect().width >= 60, `select readable or hidden at ${w}px`).to.equal(true);
+    }
+    expect(sel.hidden).to.equal(true);
+    await m.resize(400);
+    expect(sel.hidden, 'comes back').to.equal(false);
+  });
+
+  it('separators are vertical to assistive technology; an author value stays', async () => {
+    const m = mount(BTN('A') + '<hr>' + BTN('B') + '<hr aria-orientation="horizontal">' + BTN('C'), {width: 600});
+    await frames(3);
+    const hrs = m.bar.querySelectorAll('hr');
+    expect(hrs[0].getAttribute('aria-orientation')).to.equal('vertical');
+    expect(hrs[1].getAttribute('aria-orientation')).to.equal('horizontal');
   });
 });

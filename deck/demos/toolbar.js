@@ -14,12 +14,13 @@ export default driver => {
     const mod = keys.format('Mod+B');
     container.append(steps(
       'Drag <b>Pane width</b> down: the least important buttons fold into <b>More</b> (⋯), always in the same order. The text size menu never folds.',
-      `Click in the note and press <kbd>${mod}</kbd>: Bold turns on, and the B button (or its entry in More) shows it.`,
-      'Press <kbd>' + keys.format('Mod+Z') + '</kbd> in the note to undo the formatting, and hover a dimmed button to read why it is unavailable.',
-      'Tab into the toolbar and use the arrow keys to move along it; Tab again leaves it.'));
+      `<span class="fine">Click in the note and press <kbd>${mod}</kbd>: Bold turns on, and the B button (or its entry in More) shows it. Then press <kbd>${keys.format('Mod+Z')}</kbd> to undo it.</span><span class="touch">Tap <b>Bold</b>: the note turns bold and the button shows it. Tap <b>⋯</b> for the folded buttons: tapping one runs it.</span>`,
+      '<span class="fine">Hover a dimmed button to read why it is unavailable, and press <kbd>Tab</kbd> into the toolbar to move along it with the arrow keys.</span><span class="touch">Press and hold a dimmed button to read why it is unavailable, and hold any button to read its name.</span>'));
     const app = document.createElement('div');
     app.innerHTML = `
       <style>
+        .demo-try .touch{display:none}
+        @media (pointer:coarse){.demo-try .touch{display:inline}.demo-try .fine{display:none}}
         .ed{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);font-size:var(--x3-text-sm)}
         .ed .pane{inline-size:100%;max-inline-size:100%;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);padding:var(--x3-space-1)}
         .ed textarea{display:block;inline-size:100%;box-sizing:border-box;border:0;border-block-start:1px solid var(--x3-line);border-radius:0;resize:none;background:none}
@@ -28,11 +29,11 @@ export default driver => {
         <label>Pane width <input type="range" id="w" min="35" max="100" value="100"></label>
         <div class="pane">
           <x3ui-toolbar aria-label="Format">
-            <button class="x3-quiet" data-command="note.undo" data-priority="6"><x3ui-icon key="undo"></x3ui-icon></button>
-            <button class="x3-quiet" data-command="note.redo" data-priority="5"><x3ui-icon key="redo"></x3ui-icon></button>
+            <button class="x3-quiet" data-command="note.undo" data-priority="4"><x3ui-icon key="undo"></x3ui-icon></button>
+            <button class="x3-quiet" data-command="note.redo" data-priority="3"><x3ui-icon key="redo"></x3ui-icon></button>
             <hr>
-            <button class="x3-quiet" data-command="note.bold" data-priority="4"><x3ui-icon key="bold"></x3ui-icon></button>
-            <button class="x3-quiet" data-command="note.italic" data-priority="3"><x3ui-icon key="italic"></x3ui-icon></button>
+            <button class="x3-quiet" data-command="note.bold" data-priority="6"><x3ui-icon key="bold"></x3ui-icon></button>
+            <button class="x3-quiet" data-command="note.italic" data-priority="5"><x3ui-icon key="italic"></x3ui-icon></button>
             <button class="x3-quiet" data-command="note.code" data-priority="2"><x3ui-icon key="code"></x3ui-icon></button>
             <hr>
             <button class="x3-quiet" data-command="note.quote" data-priority="1"><x3ui-icon key="quote"></x3ui-icon></button>
@@ -62,7 +63,7 @@ export default driver => {
         run: () => doc.update(d => ({fmt: d.past.at(-1), past: d.past.slice(0, -1), future: [...d.future, d.fmt]}))},
       {name: 'note.redo', label: 'Redo', keys: ['Mod+Shift+Z'], allowInEditable: true, disabled: derive([doc], d => !d.future.length && 'Nothing to redo'),
         run: () => doc.update(d => ({fmt: d.future.at(-1), future: d.future.slice(0, -1), past: [...d.past, d.fmt]}))},
-      toggle('bold', 'Bold', ['Mod+B']), toggle('italic', 'Italic', ['Mod+I']), toggle('code', 'Code', ['Mod+E']), toggle('quote', 'Quote', ['Mod+Shift+.']),
+      toggle('bold', 'Bold', ['Mod+B']), toggle('italic', 'Italic', ['Mod+I']), toggle('code', 'Code', ['Mod+E']), toggle('quote', 'Quote', ['Mod+>']),
     ])];
     const bar = $('x3ui-toolbar');
     $('#w').addEventListener('input', e => { $('.pane').style.inlineSize = `${e.target.value}%`; }, {signal});

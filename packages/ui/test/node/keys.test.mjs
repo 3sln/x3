@@ -458,3 +458,12 @@ test('when is a cell: the keys driver needs no flags; `live` fires when one move
   assert.equal(subs, 0);
   if (DEV) assert.throws(() => k.bind({id: 'x', keys: ['X'], when: 'editor.focused', run() {}}), /`when` takes a Cell<boolean>/);
 });
+
+/* ---------- a shifted symbol is bound by the character it types ---------- */
+test('Mod+> matches the physical Mod+Shift+Period chord (the browser reports key ">"); Mod+Shift+. does not', () => {
+  for (const env of [PC, MAC]) {
+    const e = {key: '>', code: 'Period', shiftKey: true, ...(env.mac ? {metaKey: true} : {ctrlKey: true})};
+    assert.ok(matches('Mod+>', e, env));
+    assert.equal(matches('Mod+Shift+.', e, env), false);
+  }
+});

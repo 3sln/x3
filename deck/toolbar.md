@@ -31,16 +31,18 @@ const bold = cell(false); // import {cell} from '@3sln/dodo/reactive'
 cmd.register({name: 'doc.bold', label: 'Bold', kind: 'toggle', value: bold, run: v => bold.setValue(v)});
 ```
 
-The toolbar has `role="toolbar"`; name it with `aria-label`. Its width comes from its container, never from its items: the bar is size-contained on the inline axis (`contain: inline-size`), so a grid track, an auto or percentage width, or a window resize all give it the width it folds against. It is a block-level flex box that fills its container; inside a flex row give it `flex: 1; min-width: 0`, since a flex item with no width would measure zero.
+The toolbar has `role="toolbar"`; name it with `aria-label`. Its width comes from its container, never from its items: the bar is size-contained on the inline axis (`contain: inline-size`), so a grid track, an auto or percentage width, or a window resize all give it the width it folds against. It is a block-level flex box that fills its container.
+
+**Layout.** Inside a flex row give the toolbar `flex: 1`: a flex item with no width measures zero, so only More shows (the bar never goes below the width of More) and a development build warns once.
 
 Item widths are measured once and again on `refresh()`, on child changes and when a CSS-hidden item becomes visible. A resize only folds again against those widths, so the fold depends on the width alone: it does not flicker at a boundary and `x3ui-overflow` stays quiet at rest.
 
 ## What folds
 
-- Only buttons fold. A `<select>`, range or other control always stays visible. Keep these few and narrow: if they fill the bar, every button folds, and the fields then shrink so More stays inside the bar.
+- Only buttons fold. A `<select>`, range or other control always stays visible. Keep these few and narrow: if they fill the bar, every button folds, and the fields then shrink (down to about 4em) so More stays inside the bar; a field that cannot keep that minimum hides.
 - `data-priority` is a number, default 0; higher stays visible longer. Buttons are kept from the highest priority down, and the first one that does not fit stops the fill, so a small low-priority button never appears while a higher one is folded. Among equal priorities the later button folds first.
 - Visible items stay in DOM order, and the menu lists folded items in DOM order.
-- An `<hr>` (or `role="separator"`) shows only between two visible items. In the menu it becomes a separator between the entries it divided.
+- An `<hr>` (or `role="separator"`) shows only between two visible items; the toolbar marks it `aria-orientation="vertical"`. In the menu it becomes a separator between the entries it divided.
 - The toolbar never unhides an item you hid. Items hidden by CSS (a media query, a `:state()` rule) neither show nor appear in the menu.
 
 Adding or removing children lays the bar out again. Call `refresh()` after changes it cannot see, such as a label or font that changes widths, or a new `data-priority`.

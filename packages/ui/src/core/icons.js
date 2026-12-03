@@ -22,7 +22,7 @@ svg>*{vector-effect:non-scaling-stroke;transition:fill var(--x3-duration-2,140ms
 svg[data-paint=fill]{fill:var(--x3-icon-color,currentColor);stroke:none}
 svg[data-paint=fill] .accent{fill:var(--x3-icon-color-2,var(--x3-icon-color,currentColor))}
 :host(:state(error)) svg{stroke:var(--x3-icon-error-color,currentColor);opacity:.55}
-@media (forced-colors:active){svg{stroke:CanvasText}.solid{fill:none}svg[data-paint=fill]{fill:CanvasText}}`;
+@media (forced-colors:active){svg{stroke:currentColor}.solid{fill:none}svg[data-paint=fill]{fill:currentColor}}`;
 
 /** Is `node` inside `root` (a document, an element or a shadow root), crossing shadow boundaries? */
 function inside(node, root) {
