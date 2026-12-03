@@ -4559,6 +4559,12 @@ page flow; accent overuse broke "one accent per screen".
 - [ ] **Signed off** (@raystubbs)
 
 ---
+### D226 — P5.32: raise `nook: touch` 6 -> 6.8 KB and `nook: tap presentations` 2.6 -> 3 KB
+**Decision**: raise `nook: touch` 6 -> 6.8 KB (6.63 measured) and `nook: tap presentations` 2.6 -> 3 KB (2.88).
+(Recorded in the P5.32 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+---
 
 ## Findings
 
@@ -4619,6 +4625,3 @@ Not ours to fix here; file or note, never edit the sibling repo.
   focus over clips), a selection bar element docked above `--x3-keyboard-inset`, a margin-mark layer for text editors
   (anchors that follow paragraph geometry), and a `ui.color()` resolver for canvas waveforms (already listed above).
 - Audiobook player (`@3sln/audiobook`, `<x3ui-audiobook>` on the media parts) gets its own deck card when it lands.
-
-### D226 — P5.32: raise `nook: touch` 6 -> 6.8 KB and `nook: tap presentations` 2.6 -> 3 KB
-(Recorded in the P5.32 item block.)
