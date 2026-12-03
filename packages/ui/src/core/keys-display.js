@@ -12,8 +12,8 @@ export const showKeys = (combo, el) => format(combo, env(el), tr(el));
 /** An `aria-keyshortcuts` value ('Control+K') as display text inside `el`. */
 export const showAria = (value, el) => {
   // 'Control+B Meta+B' is one action for both platforms: show only this platform's chord
-  const mac = env(el).mac, [a, b] = mac ? ['Control', 'Meta'] : ['Meta', 'Control'], all = String(value).trim().split(/\s+/);
-  return formatAria(all.filter(c => !(c.includes(a) && all.includes(c.replace(a, b)))).join(' '), env(el), tr(el));
+  const e = env(el), mac = e.mac, [a, b] = mac ? ['Control', 'Meta'] : ['Meta', 'Control'], all = String(value).trim().split(/\s+/);
+  return formatAria(all.filter(c => !(c.includes(a) && all.includes(c.replace(a, b)))).join(' '), e, tr(el));
 };
 
 /** A combo ('Mod+K') as an `aria-keyshortcuts` value naming both platforms' chords: 'Control+K Meta+K'. */

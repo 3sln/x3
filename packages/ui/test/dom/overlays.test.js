@@ -800,6 +800,63 @@ describe('tooltips', () => {
     expect(await until(() => !visible()), 'the scroll hides it').to.equal(true);
   });
 
+  // A tooltip is hoverable but never takes a press: the control under it gets the click.
+  const pair = () => {
+    const a = mk('<button aria-label="Alpha" data-tip-placement="bottom" style="position:absolute;left:200px;top:200px;width:40px;height:40px"><i aria-hidden="true"></i></button>');
+    const b = mk('<button style="position:absolute;left:190px;top:252px;width:60px;height:30px">Beta</button>');
+    const clicks = [];
+    b.addEventListener('click', () => clicks.push('beta'));
+    return {a, b, clicks};
+  };
+
+  it('a press on an open tooltip reaches the control underneath, and dismisses it', async () => {
+    const {a, b, clicks} = pair();
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    await mouse('move', ra.left + 20, ra.top + 20);
+    await until(visible);
+    expect(tip().getBoundingClientRect().top, 'the tooltip sits over Beta').to.be.below(rb.top + 10);
+    expect(getComputedStyle(tip()).pointerEvents).to.equal('none');
+    await mouse('click', rb.left + 30, rb.top + 15);
+    expect(clicks, 'the first click lands on Beta').to.deep.equal(['beta']);
+    expect(await until(() => !visible()), 'the press dismissed the tooltip').to.equal(true);
+  });
+
+  it('moving onto the tooltip keeps it open (WCAG 1.4.13), and leaving it closes it', async () => {
+    const {a, b} = pair();
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    await mouse('move', ra.left + 20, ra.top + 20);
+    await until(visible);
+    await mouse('move', ra.left + 20, ra.bottom + 4); // the gap between the target and the tooltip
+    await mouse('move', rb.left + 30, rb.top + 15); // onto the tooltip (Beta is under it)
+    await sleep(450);
+    expect(visible(), 'still open after the close delay').to.equal(true);
+    await mouse('move', 600, 500);
+    expect(await until(() => !visible()), 'closes once the pointer is away').to.equal(true);
+    expect(b).to.be.ok;
+  });
+
+  (FIREFOX ? it.skip : it)('a touch tooltip goes above the finger whatever the placement says, and stays about 1.5 s after the lift', async () => {
+    const {a} = pair();
+    const r = a.getBoundingClientRect(), x = r.left + 20, y = r.top + 20;
+    await touch('down', x, y);
+    try {
+      expect(await until(visible, 1500), 'opens on the long-press').to.equal(true);
+      expect(tip().getBoundingClientRect().bottom, 'above the control (placement bottom is ignored)').to.be.at.most(r.top + 1);
+    } finally { await touch('up', x, y); }
+    await sleep(900);
+    expect(visible(), 'still there after the lift').to.equal(true);
+    expect(await until(() => !visible(), 1500), 'gone after about 1.5 s').to.equal(true);
+  });
+
+  (FIREFOX ? it.skip : it)('a touch tooltip flips below only when there is no room above', async () => {
+    const a = mk('<button aria-label="Top edge" style="position:absolute;left:200px;top:4px;width:40px;height:40px"><i aria-hidden="true"></i></button>');
+    const r = a.getBoundingClientRect();
+    await touch('down', r.left + 20, r.top + 20);
+    expect(await until(visible, 1500)).to.equal(true);
+    expect(tip().getBoundingClientRect().top).to.be.at.least(r.bottom);
+    await touch('up', r.left + 20, r.top + 20);
+  });
+
   it('moves into an open modal (outside it, the tooltip would be inert)', async () => {
     const d = mk('<dialog><button aria-label="In dialog" style="width:40px;height:40px"></button></dialog>');
     ui.dialog(d).show();

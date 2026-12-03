@@ -15,11 +15,17 @@ slug: media
 
 ```js
 import {install} from '@3sln/ui';
+import * as uiFlags from '@3sln/ui/ui-flags';
+import * as keys from '@3sln/ui/keys';
+import * as commands from '@3sln/ui/commands';
 import * as media from '@3sln/ui/media';
 
 const ui = install(document);
+const flags = uiFlags.install(ui);
+const cmd = commands.install(ui, {keys: keys.install(ui), flags});
 const player = media.install(ui, {commands: cmd});
 const transport = media.fromMediaElement(audio);
+playerElement.tabIndex = -1;                    // a click on the player's own text puts focus in it
 flags.track(playerElement, 'player');           // player.focused: focus is inside the player
 const offs = [
   player.commands(transport, {quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}),
@@ -96,16 +102,18 @@ A slider over any range command of the commands driver the media driver was inst
 ```
 
 - It reacts only to a pointer that went down on its track ([gesture ownership](./?c=%2Fgesture.md)); a drag that starts elsewhere and crosses it does nothing. After 4 px of sideways movement it takes the pointer; before that the page can still scroll vertically.
-- A time bubble shows where you are: above the thumb while dragging (higher on touch, clear of the finger, and never clipped by a scrolling pane), and under a hovering mouse before any click.
+- A time bubble shows where you are: above the thumb while dragging (higher on touch, never below the finger: with no room above it sits at the top edge of the visible area, and a scrolling pane never clips it), and above a hovering mouse before any click. The bubble is hidden from assistive technology; during a drag the slider's own value follows the preview, and Escape restores it.
 - While dragging it previews the value and runs the command once on release, so one Undo undoes it. A tap commits where it landed. A preview that was shown is kept: moving off the rail sideways or vertically, or the browser taking the touch to scroll, still commits it. `Escape` cancels the drag (nothing commits, and the key goes no further). The `x3ui-scrub` event (bubbles, composed) reports `{value, previous}` on each commit.
 - Arrow keys move by the command's `step` (10 s for `player.seek`, the same as `J` and `L`), Shift and `PageUp`/`PageDown` by its big step (30 s), and `Home` and `End` jump to the ends.
-- Time runs left to right in right-to-left pages too: the rail, the knob, a tap's position and the arrow keys are not mirrored (nor are the transport icons; keep a transport row in left-to-right order, as the demo does). Text and the layout around them mirror as usual.
+- Time runs left to right in right-to-left pages too: the rail, the knob, a tap's position and the arrow keys are not mirrored (nor are the transport icons; keep a transport row in left-to-right order, as the demo does). Text and the layout around them mirror as usual; isolate an "elapsed / total" readout as left to right too (`direction:ltr; unicode-bidi:isolate`) so it keeps that order.
 - `role="slider"`, named by the command's label, with `aria-valuenow` in seconds and an `aria-valuetext` such as "1:05 of 1:00:00" in the page's locale. The position moves on every tick, but the ARIA value does not: it updates on your input, on a jump, on focus, when playback pauses, and otherwise at most every 15 seconds, so a screen reader is not reading the time aloud. When the command is unavailable it is `aria-disabled` and not interactive.
-- The played part is a thicker, stronger line than the unplayed rail, so progress shows without colour. The knob's halo is `--x3-scrubber-halo` (default: the surface it sits on). Its grow-on-drag follows reduced motion.
+- The played part is a thicker, stronger line than the unplayed rail (which meets 3:1 against the page), so progress shows without colour. The knob has a gap cut out of the rails around it, so it follows whatever surface it sits on; `--x3-scrubber-halo` paints that gap a colour instead. Its grow-on-drag follows reduced motion.
 - States `:state(dragging)` and `:state(disabled)`; parts `track`, `rail`, `fill`, `knob` and `tip`; hit area size `--x3-hit`.
 
 ## `player.radios(group, {command, className}) -> off`
 
 Fills `group` with one button per option of a choice command (`player.rate` by default) as a radio group: `role="radiogroup"` named by the command, `role="radio"` buttons with `aria-checked` and one tab stop. The arrow keys move and select (following what you see in right-to-left rows), `Home` and `End` jump, and the player's own arrow shortcuts leave them alone.
 
-Transport buttons that sit above or below the scrubber should set `data-tip-placement="bottom"` (or `top`) so their [tooltips](./?c=%2Ftooltip.md) open away from it.
+Style the checked radio with something besides colour (the demo uses a fill and an underline bar on `[role="radio"][aria-checked="true"]`).
+
+[Tooltips](./?c=%2Ftooltip.md) on the transport buttons never take a click: one that opens over the speed row or the scrubber lets the press through to the control under it. A tooltip opened by a long-press goes above the finger.
