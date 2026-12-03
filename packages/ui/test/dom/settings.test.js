@@ -464,4 +464,20 @@ describe('settings: round-1 trial fixes', () => {
     expect(location.hash, 'the parent did not move').to.not.equal('#settings/size');
   });
 
+  it('RTL: the group chevrons, the Back arrow and the link-out arrow are mirrored', async () => {
+    define([{id: 'rt.size', label: 'Size', group: 'Reading', type: 'toggle', default: false, link: '#settings/size'}]);
+    const host = put(document.createElement('div'));
+    host.dir = 'rtl';
+    host.style.inlineSize = '320px';
+    host.innerHTML = '<x3ui-settings></x3ui-settings>';
+    const el = host.firstChild;
+    await el.ready;
+    const scale = sel => getComputedStyle(el.shadowRoot.querySelector(sel)).scale;
+    expect(scale('.grp>x3ui-icon:last-child'), 'group chevron').to.equal('-1 1');
+    [...el.shadowRoot.querySelectorAll('.grp')].find(b => b.dataset.g === 'Reading').click();
+    expect(scale('.back>x3ui-icon'), 'Back').to.equal('-1 1');
+    expect(scale('.go>x3ui-icon'), 'link-out').to.equal('-1 1');
+    host.dir = 'ltr';
+    expect(scale('.go>x3ui-icon'), 'LTR untouched').to.equal('none');
+  });
 });

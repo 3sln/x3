@@ -22,6 +22,7 @@ dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 dialog>.x3-grip{margin:0}
 .ttl{display:none;margin:0;padding:0 var(--x3-space-4) var(--x3-space-1);font-size:var(--x3-text-sm);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted)}
 dialog[data-presentation=sheet] .ttl{display:block}
+@media (max-height:32rem){dialog[data-presentation=sheet]{block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - .5rem))}dialog[data-presentation=sheet] :is(.x3-grip,.ttl){display:none}}
 .shell{display:flex;flex-direction:column;min-block-size:0;flex:1}
 .inline .shell{background:var(--x3-surface-float);border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);overflow:hidden}
 .bar{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3);min-block-size:3.25rem}
@@ -31,7 +32,7 @@ dialog[data-presentation=sheet] .ttl{display:block}
 .crumb{display:inline-flex;align-items:center;gap:.25rem;min-inline-size:0;max-inline-size:50%;margin:0;border:0;color:inherit;font:inherit;font-size:var(--x3-text-sm);min-block-size:max(1.75rem,var(--x3-hit,0px));padding:.15rem .6rem .15rem .35rem;border-radius:var(--x3-radius-2);background:var(--x3-surface-3);white-space:nowrap;cursor:pointer}
 .crumb[hidden]{display:none}
 .crumb span{overflow:hidden;text-overflow:ellipsis}
-:dir(rtl) .crumb x3ui-icon{scale:-1 1}
+:dir(rtl) :is(.crumb x3ui-icon,.act x3ui-icon[key=go-to]){scale:-1 1}
 input{flex:1;min-inline-size:8em;padding:.6rem 0;border:0;background:none;outline:none;box-shadow:none;font-size:max(var(--x3-text-lg),var(--x3-field-min-text,0px))}
 .list{border-block-start:1px solid var(--x3-line);flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-1) 0 var(--x3-space-2)}
 .hd{display:flex;align-items:center;gap:.5rem;padding:var(--x3-space-3) var(--x3-space-4) var(--x3-space-1);font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);text-transform:uppercase;letter-spacing:.04em}
@@ -121,7 +122,7 @@ export function createPick(ui, options, sheet, live) {
   let ac = null, token = 0, done = false, qtext = '', step = null, origin = null, release = null, trail = [], shown = true, restore = null, lead = '', hintF = null;
   let srcs, secs, segs, els = new Map(), secEls = new Map(), want = new Map(), order = [];
   let frozen = false, follow = true, settling = false, queued = false, active = null, selEl = null, growing = new Set();
-  let settleT, annT, composing = false;
+  let settleT, annT, composing = false, dirs;
   const expanded = new Set();
   const offs = [];
   const recents = o.recents && {
@@ -396,6 +397,9 @@ export function createPick(ui, options, sheet, live) {
     restore = key;
     const title = T(next.title);
     crumb.hidden = false;
+    // a direction change under an open step re-runs it (a range's signs and arrows follow the direction)
+    dirs ??= new ui.win.MutationObserver(() => query({keep: true}));
+    for (const e of [ui.doc.documentElement, ui.doc.body]) dirs.observe(e, {attributes: true, attributeFilter: ['dir']});
     crumb.replaceChildren(icon('back'), h('span', {}, title));
     crumb.setAttribute('aria-label', C(tr => tr('Back from {title}', {title})));
     input.value = text;
@@ -420,7 +424,7 @@ export function createPick(ui, options, sheet, live) {
     }
     return true;
   }
-  function reset() { step = origin = restore = null; trail = []; crumb.hidden = true; labels(); }
+  function reset() { step = origin = restore = null; trail = []; crumb.hidden = true; dirs?.disconnect(); labels(); }
 
   // ---- events ----
   input.addEventListener('compositionstart', () => { composing = true; });
@@ -529,7 +533,7 @@ export function createPick(ui, options, sheet, live) {
     dispose() {
       live.delete(api);
       ac?.abort(); token++;
-      clearTimeout(settleT); clearTimeout(annT);
+      dirs?.disconnect(); clearTimeout(settleT); clearTimeout(annT);
       for (const off of offs.splice(0)) off();
       release?.(); release = null;
       if (dlg) { if (dlg.open) dlg.close(''); ui.dialog(dlg).dispose(); }

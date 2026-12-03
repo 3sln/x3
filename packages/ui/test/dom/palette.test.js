@@ -442,8 +442,8 @@ describe('palette: the Add shortcut action', () => {
     const km = await import('../../src/compositions/keymap/index.js');
     reg({name: 't.k1', label: 'Keyed', run() {}});
     await open('keyed', {keymap: km.install(ui, {commands: sp.commands})});
-    expect(await until(() => p.pick.list.querySelector('.x3pal-add'))).to.equal(true);
-    const r = p.pick.list.querySelector('.x3pal-add').getBoundingClientRect();
+    expect(await until(() => p.pick.list.querySelector('.act'))).to.equal(true);
+    const r = p.pick.list.querySelector('.act').getBoundingClientRect();
     expect(r.width, 'width').to.be.at.least(24);
     expect(r.height, 'height').to.be.at.least(24);
   });

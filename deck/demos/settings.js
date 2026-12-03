@@ -69,11 +69,28 @@ export default driver => {
     });
     page.contentWindow.addEventListener('hashchange', () => say(`The link went to ${page.contentWindow.location.hash}: the app’s own settings page would open there.`));
     // the sheet a touch on the search opens sits at the iframe's bottom edge: bring the whole frame into the panel's view
-    doc.addEventListener('click', e => { if (e.target.closest?.('x3ui-search')) page.scrollIntoView({block: 'nearest'}); }, true);
+    doc.addEventListener('click', e => { if (e.target.closest?.('x3ui-search')) { page.scrollIntoView({block: 'nearest'}); escape(); } }, true);
+    // on a short touch screen (a landscape phone) the panel is a small scroll box: while the sheet is open the frame
+    // leaves it and fills the visual viewport, so the sheet (and the keyboard above which it sits) has the whole screen
+    let escaped = null;
+    const win = container.ownerDocument.defaultView;
+    const fill = () => { page.style.blockSize = `${win.visualViewport.height}px`; };
+    const escape = () => setTimeout(() => {
+      const dlg = doc.querySelector('x3ui-search')?.sheet?.()?.dialog;
+      if (escaped || !dlg?.open || !win.matchMedia('(pointer:coarse) and (max-height:32rem)').matches) return;
+      const spacer = Object.assign(container.ownerDocument.createElement('div'), {}), saved = page.style.cssText;
+      spacer.style.blockSize = `${page.offsetHeight}px`;
+      page.before(spacer);
+      page.style.cssText += ';position:fixed;inset:0 auto auto 0;inline-size:100vw;border-radius:0;z-index:10';
+      fill();
+      win.visualViewport.addEventListener('resize', fill);
+      escaped = () => { win.visualViewport.removeEventListener('resize', fill); spacer.remove(); page.style.cssText = saved; escaped = null; fit.takeRecords(); page.style.blockSize = `${doc.documentElement.scrollHeight}px`; };
+      dlg.addEventListener('close', () => escaped?.(), {once: true});
+    }, 0);
     // as tall as its content
     let raf = 0; // resize after the observer's turn, so the iframe's own size change never loops it
-    const fit = new ResizeObserver(() => { raf ||= requestAnimationFrame(() => { raf = 0; page.style.blockSize = `${doc.documentElement.scrollHeight}px`; }); });
+    const fit = new ResizeObserver(() => { raf ||= requestAnimationFrame(() => { raf = 0; if (!escaped) page.style.blockSize = `${doc.documentElement.scrollHeight}px`; }); });
     fit.observe(doc.body);
-    signal.addEventListener('abort', () => { fit.disconnect(); cancelAnimationFrame(raf); ui.dispose(); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { escaped?.(); fit.disconnect(); cancelAnimationFrame(raf); ui.dispose(); container.replaceChildren(); });
   });
 };

@@ -15,10 +15,9 @@ import {matches} from '../../core/keys-identity.js';
 
 export {commandRow, runCommand};
 export const KEYS = ['Mod+K', 'Mod+Shift+P'];
-// the "Add shortcut" row action: a pointer button on the highlighted or hovered row; Alt+Enter from the field
-const ADD_CSS = `.x3pal-add{display:inline-flex;align-items:center;justify-content:center;padding:.15rem .3rem;min-block-size:1.5rem;min-inline-size:1.5rem;border:0;background:none;color:var(--x3-fg-muted)}
-.row:not([aria-selected=true],:hover) .x3pal-add{visibility:hidden}
-@media not (any-pointer:fine){.x3pal-add{display:none}}`;
+// the "Add shortcut" row action (the pick's sibling action button): shown on the highlighted or hovered row, for a pointer; Alt+Enter from the field
+const ADD_CSS = `.line:not(:hover) .row[aria-selected=false]+.act{visibility:hidden}
+@media not (any-pointer:fine){.act{display:none}}`;
 
 /** The commands source for a pick: `run(text)` lists or filters the commands driver. */
 export function commandsSource(ui, commands, {showUnavailable = false, label, order = 5} = {}) {
@@ -66,29 +65,20 @@ export function createPalette(ui, {commands, keymap = null, shortcuts = KEYS, sh
   const ids = () => src.list().map(s => s.name).join();
   // close, then open the shortcut editor at that command
   const addShortcut = name => { pick.close(); setTimeout(() => keymap.edit(name), 0); };
-  const decorate = p => {
-    const add = P(t => t('Add shortcut'));
-    if (p.step) return;
-    for (const el of p.list.querySelectorAll('.row')) {
-      const name = el.k?.split('\0').at(-1);
-      if (!commands.get(name) || el.querySelector('.x3pal-add')) continue;
-      const b = ui.doc.createElement('button'), i = ui.doc.createElement('x3ui-icon');
-      i.setAttribute('key', 'keyboard');
-      Object.assign(b, {type: 'button', className: 'x3pal-add', tabIndex: -1, title: `${add} (${commands.keys?.format('Alt+Enter') ?? 'Alt+Enter'})`});
-      b.setAttribute('aria-hidden', 'true'); // inside an option; the field's description names Alt+Enter
-      b.append(i);
-      b.addEventListener('click', e => { e.stopPropagation(); addShortcut(name); });
-      el.querySelector('.end')?.append(b);
-    }
-  };
+  const keyHint = () => P(t => t('{keys} adds a shortcut to the highlighted command', {keys: commands.keys?.format('Alt+Enter') ?? 'Alt+Enter'}));
+  const nameOf = row => row.id.split('\0').at(-1); // a Recent row's id carries its source
   const build = () => {
     pick = picker(ui).create({
       sources: [src], presentation, recents: recents && {key: recents}, flags: commands.flags,
       label: () => P(t => t('Command palette')), placeholder: placeholder ?? (() => P(t => t('Run a command…'))), empty: () => P(t => t('No commands')),
-      live: row => { if (pick.step) return null; const s = commands.get(row.id); return s ? commandRow(commands, s, {cmd: true}) : row.cmd ? {disabled: true, why: ''} : null; },
+      live: row => {
+        if (pick.step) return null;
+        const s = commands.get(row.id), f = s ? commandRow(commands, s, {cmd: true}) : row.cmd ? {disabled: true, why: ''} : null;
+        return keymap && commands.get(nameOf(row)) ? {...f, act: {icon: 'keyboard', label: P(t => t('Add shortcut')), hint: keyHint()}} : f;
+      },
+      onAction: row => addShortcut(nameOf(row)),
       onClose: () => { const name = after; after = null; if (name) setTimeout(() => commands.invoke(name, undefined, {source: 'palette'}), 0); },
       onAccept: row => runCommand(ui, commands, row.id, {defer: name => { after = name; }}),
-      onPaint: keymap ? decorate : undefined,
     });
     if (keymap) {
       const root = pick.host.shadowRoot;

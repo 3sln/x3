@@ -17,6 +17,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .grp:hover{background:var(--x3-state-hover)}
 .grp[aria-current=true]{background:var(--x3-surface-3);font-weight:var(--x3-weight-strong)}
 .grp .lab{flex:1}
+:dir(rtl) :is(.grp,.back,.go)>x3ui-icon{scale:-1 1}
 .grp>x3ui-icon:last-child,.desc,.where,.empty{color:var(--x3-fg-muted)}
 h2{font-size:var(--x3-text-lg);margin:0 0 var(--x3-space-2)}
 h2:focus{outline:none}
