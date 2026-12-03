@@ -34,8 +34,9 @@ const num = (v, d) => (typeof v === 'number' && v >= 0 && !Number.isNaN(v) ? v :
  *   built from (default `commands.flags`); without one, saved conditions are dropped.
  *   `tabDigits`: does the browser take Alt+digit here (default: Linux and ChromeOS, never Mac)?
  *   `dodo`: the dodo instance the editor renders with (default: one shared instance, loaded when the first editor renders).
+ *   `toast`: the toast driver; "Reset all" offers Undo there (without one, the editor shows Undo inline).
  */
-export function createKeymap(ui, {commands = null, keys = commands?.keys, flags = commands?.flags ?? null, storage, timers, tabDigits, dodo = null} = {}) {
+export function createKeymap(ui, {commands = null, keys = commands?.keys, flags = commands?.flags ?? null, storage, timers, tabDigits, dodo = null, toast = null} = {}) {
   if (DEV && !keys?.bind) throw new TypeError('@3sln/ui/keymap: install(ui, {commands} or {keys}) needs the keys driver');
   const win = ui.win, doc = ui.doc;
   const t = new win.EventTarget();
@@ -144,6 +145,8 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
   }
   /** remove(id): a user record goes; an app record loses its keys (reset brings them back). */
   const remove = id => (user(id) ? reset(id) : change(id, {keys: []}));
+  /** restore(layer): replace the whole layer with one `user()` returned (Undo of a reset). Saved at once. */
+  const restore = l => commit(structuredClone(l));
   /** reset(id?): one record back to the app's (a user record is removed), or every record. */
   function reset(id) {
     const next = id == null ? empty() : copy();
@@ -157,6 +160,7 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
     const meta = labelsOf();
     return keys.candidates(o).map(c => ({...c, whenLabels: meta.get(c.id)?.whenLabels ?? []}));
   }
+  const avoiders = new Set(); // the editors' shortcut buttons, by the first chord of their sequences
   const active = () => { let a = doc.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
   function showHold(fam) {
     const list = candidates({mods: [fam], inField: editable(active())});
@@ -170,7 +174,7 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
   /* ---- sequence hints ---- */
   function sequenceDetail(prefix) {
     const list = candidates({prefix}).map(c => ({...c, keys: keys.format(c.next)}));
-    return {prefix: keys.format(prefix), candidates: list};
+    return {prefix: keys.format(prefix), raw: prefix, candidates: list};
   }
   function onPending(e) {
     tm.clearTimeout(seqTimer); tm.clearTimeout(deadTimer);
@@ -224,8 +228,8 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
   });
   return Object.assign(t, {
     /** The drivers this keymap works on (commands and flags may be null), and the dodo the editor renders with. */
-    keys, commands, flags, dodo,
-    load, change, add, remove, reset, validate, candidates, start,
+    keys, commands, flags, dodo, toast,
+    load, change, add, remove, reset, restore, validate, candidates, start,
     /** Sets record `id`'s keys (`null` resets it): `change(id, {keys})`. */
     remap: (id, combos) => (combos == null ? reset(id) : change(id, {keys: combos})),
     /** The user's layer as stored: `{change: {id: {keys?, when?}}, add: [{id, command, keys, args?, when?}]}`. */
@@ -240,7 +244,10 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
       h.id = `x3km-${++n}`;
       d.setAttribute('aria-labelledby', h.id);
       f.method = 'dialog';
-      f.style.cssText = 'display:grid;gap:var(--x3-space-3);inline-size:min(40rem,100%)';
+      f.style.cssText = 'display:grid;gap:var(--x3-space-3);inline-size:min(40rem,100%);--x3km-sticky:sticky;--x3km-bg:var(--x3-surface-float);--x3km-pin:calc(var(--x3km-title,2.75rem) + var(--x3-space-5))';
+      d.style.paddingBlockStart = '0'; // the pinned title brings its own, so nothing scrolls past above it
+      // the title and the editor's filter stay put while the list scrolls (a sheet scrolls as one)
+      h.style.cssText = 'position:sticky;inset-block-start:0;z-index:2;margin:0;padding-block-start:var(--x3-space-5);display:flex;align-items:center;box-sizing:content-box;block-size:var(--x3km-title,2.75rem);background:var(--x3-surface-float)';
       ok.className = 'x3-primary';
       (ui.layers.topModal?.container ?? doc.body).append(d);
       h.textContent = tr('Keyboard shortcuts');
@@ -252,6 +259,14 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
       if (command) ed.reveal?.(command); // after showModal, which moves focus into the dialog
       return shown.then(() => d.remove());
     },
+    /** Rects the sequence overlay should not cover while `prefix` (a normalised chord) is pending: the focused element and every `avoid` source's. */
+    avoided(prefix) {
+      const a = active(), out = a && a !== doc.body ? [a.getBoundingClientRect()] : [];
+      for (const f of avoiders) out.push(...f(prefix));
+      return out.filter(r => r.width || r.height);
+    },
+    /** `avoid(fn)`: `fn(prefix) -> DOMRect[]` names what a pending sequence's overlay should stay clear of (the editor lists its shortcuts). Returns the remover. */
+    avoid(fn) { avoiders.add(fn); return () => avoiders.delete(fn); },
     /** Add a chord the editor must refuse, with the reason. Returns a function that removes it. */
     reserve(combo, reason) {
       const chords = chordsOf(combo);

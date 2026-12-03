@@ -17,7 +17,7 @@ export default driver => {
     const k = c => `<kbd>${keys.format(c)}</kbd>`;
     container.append(steps(
       `Click a message, then press ${k('j')} and ${k('k')} to move through the list.`,
-      `Press ${k('g')} and pause: a hint lists what can follow. Finish with ${k('s')} for Sent or ${k('i')} for Inbox.`,
+      `Press ${k('g')} and pause: a hint lists what can follow. Finish with ${k('s')} for Sent or ${k('i')} for Inbox, or press <kbd>Esc</kbd> to cancel.`,
       `Press ${k('?')} to see every shortcut, written for your platform.`,
       `Click outside the mailbox and press ${k('j')}: nothing happens there.`,
     ));
@@ -37,6 +37,7 @@ export default driver => {
     container.append(app);
     const say = narrate();
     const box = app.querySelector('.mail'), list = box.querySelector('ul'), hint = box.querySelector('.hint'), help = box.querySelector('dl');
+    hint.setAttribute('role', 'status'); // what can follow a pending key is announced
     let folder = 'Inbox', at = 0;
     const paint = () => {
       box.querySelector('h4').textContent = folder;

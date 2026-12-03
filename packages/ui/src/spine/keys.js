@@ -156,6 +156,8 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     if (MODKEYS.has(e.key)) return;
     const origin = originOf(e), sig = canonOf(e, env);
     if (pending) {
+      // Escape ends the sequence quietly and is consumed (the capture listener below gets there before the page's own handlers)
+      if (e.key === 'Escape' && !modified) { reset(); e.preventDefault(); return; }
       // a sequence never continues inside a field: the key types, the sequence ends
       if (editable(origin)) { reset(); return; }
       const next = pending.filter(c => live(c.b) && c.chords[depth]?.canon === sig);
@@ -165,12 +167,10 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
         e.preventDefault(); pending = next; depth++; arm(next);
         return;
       }
-      // dead end: a plain key is swallowed, a modified chord is processed fresh,
-      // navigation cancels and keeps its native action, Escape cancels and is swallowed
-      reset(prefixOf(pending));
-      if (e.key === 'Escape') { e.preventDefault(); return; }
-      if (NAV.has(e.key)) return;
-      if (!modified) { e.preventDefault(); return; }
+      // dead end: only a plain unbound key says so (and is swallowed); navigation ends the sequence quietly and keeps
+      // its native action, and a modified chord ends it quietly and is processed fresh
+      if (NAV.has(e.key) || modified) reset(); else { reset(prefixOf(pending)); e.preventDefault(); return; }
+      if (!modified) return;
     }
     const pool = eligible(e, origin).flatMap(b => parsed(b).map(p => ({b, combo: p.combo, chords: p.chords})));
     const first = pool.filter(c => c.chords[0].canon === sig);
@@ -185,6 +185,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     wired = true;
     const doc = win.document, on = (target, type, fn, cap) => { target.addEventListener(type, fn, cap); cleanups.push(() => target.removeEventListener(type, fn, cap)); };
     const cancel = () => reset();
+    on(doc, 'keydown', e => { if (pending && e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); handle(e); } }, true);
     on(doc, 'keydown', handle);
     // a pending sequence ends on a click, a focus move or a blur, so it cannot complete later in a field
     on(doc, 'pointerdown', cancel, true);

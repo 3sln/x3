@@ -7,11 +7,13 @@ slug: keymap
 
 # Keymap
 
-`@3sln/ui/keymap` lets users see, change and keep their keyboard shortcuts. Holding a modifier or starting a sequence shows what can follow; the editor lists every command, lets users change, remove and add shortcuts (with a value for a choice or a range, and a condition for when it works); changes are saved to `localStorage` for the app.
-
-`install(ui, {commands})` takes the [commands](./?c=%2Fcommands.md) driver (and uses its keys and flags drivers), returns the keymap driver and defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document. Nothing listens to the page until a hints element is added (or `start()` is called).
+`@3sln/ui/keymap` lets users see, change and keep their keyboard shortcuts. Holding a modifier or starting a sequence shows what can follow. The editor lists every command and lets users change, remove and add shortcuts, with a value for a choice or a range and a condition for when each works. Changes are saved for the app.
 
 <deck-demo id="x3ui-keymap" src="/demos/keymap.js"></deck-demo>
+
+## Setup
+
+`install(ui, {commands})` takes the [commands](./?c=%2Fcommands.md) driver (and uses its keys and flags drivers) and returns the keymap driver. It defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document. Nothing listens to the page until a hints element is added (or `start()` is called).
 
 ```js
 import {install} from '@3sln/ui';
@@ -30,7 +32,7 @@ settings.append(document.createElement('x3ui-keymap-editor'));    // a list the 
 
 ## The keymap driver
 
-`install(ui, {commands, storage, tabDigits, dodo})`: `commands` is the commands driver (`keymap.commands`; its `keys` and `flags` are `keymap.keys` and `keymap.flags`). Without commands, pass `{keys, flags?}`: the editor then lists the keys driver's records only. `storage` replaces `localStorage` (`null` keeps changes for this session only); `tabDigits` says whether the browser takes Alt+digit (default: Linux and ChromeOS); `dodo` is the [dodo](https://github.com/3sln/dodo) instance the editor renders with (default: one instance shared by every @3sln/ui screen, loaded when the first editor or settings screen renders).
+`install(ui, {commands, storage, tabDigits, dodo, toast})`: `commands` is the commands driver (`keymap.commands`; its `keys` and `flags` are `keymap.keys` and `keymap.flags`). Without commands, pass `{keys, flags?}`: the editor then lists the keys driver's records only. `storage` replaces `localStorage` (`null` keeps changes for this session only); `tabDigits` says whether the browser takes Alt+digit (default: Linux and ChromeOS); `dodo` is the [dodo](https://github.com/3sln/dodo) instance the editor renders with (default: one instance shared by every @3sln/ui screen, loaded when the first editor or settings screen renders). `toast` is the [toast](./?c=%2Ftoast.md) driver: Reset all offers Undo there (without one, the editor shows Undo inline).
 
 The user's changes are a **layer** over the app's [binding records](./?c=%2Fkeys.md): new keys or a new condition for an app record (removing one is new keys `[]`), and records the user created.
 
@@ -42,6 +44,7 @@ The user's changes are a **layer** over the app's [binding records](./?c=%2Fkeys
 | `remove(id)` | A user's record goes; an app record loses its keys until reset |
 | `remap(id, keys)` | `change(id, {keys})`; `null` resets |
 | `reset(id?)` | One record back to the app's (a user's record is removed), or everything |
+| `restore(layer)` | Replaces the whole layer with one `user()` returned (what Undo does) |
 | `user()` | A copy of the saved layer (below) |
 | `edit(command?)` | Opens the editor in a dialog, at `command` (its Add button focused). Resolves when it closes |
 | `validate(id, keys, {when}?)` | the keys driver's `validate` plus the editor's refusals (below) |
@@ -96,11 +99,11 @@ Keydowns are never blocked. When a hint was shown, the keyup that ends it is blo
 
 ## Sequence hints
 
-After the first key of a sequence such as `g h`, the overlay lists what can follow after 300 ms (`seqDelay`), so typing `g h` quickly doesn't flash it. It hides when the sequence completes or is cancelled (Escape, a click, focus moving, window blur, `kb.cancel()`). A dead end is shown briefly. To wait indefinitely for the next key, set `kb.configure({sequenceTimeout: Infinity})`.
+After the first key of a sequence such as `g h`, the overlay lists what can follow after 300 ms (`seqDelay`), so typing `g h` quickly doesn't flash it. It hides when the sequence completes or is cancelled (Escape, a click, focus moving, window blur, `kb.cancel()`). Escape, the arrow keys and a modified chord end it quietly (Escape is consumed, so the page's own Escape handlers don't see it); only a plain key that follows nothing shows a brief dead end. When the overlay would cover the focused element, or the editor's shortcut for the sequence, it moves to the top corner. To wait indefinitely for the next key, set `kb.configure({sequenceTimeout: Infinity})`.
 
 ## `<x3ui-key-hints>`
 
-Add one per page. It is visual only: `aria-hidden`, `inert` and `pointer-events: none`. Screen-reader users get shortcuts through `aria-keyshortcuts` on controls, tooltips and the editor. It shows up to 12 rows, then "N more".
+Add one per page. It takes no pointer events and no focus. Its list is readable, and a polite live region announces what can follow once per prefix ("G: then H Home, D Docs"). Controls also carry `aria-keyshortcuts`. It shows up to 12 rows, then "N more".
 
 It sits at the bottom inline-end corner of the visible viewport, so it stays in view when an on-screen keyboard opens, unless a provider such as the nook places it. It fires a composed `x3ui-hints` event each time it paints.
 
@@ -116,20 +119,20 @@ Each row shows its shortcuts as buttons, and a quiet **Add shortcut** slot when 
 
 Press **Add shortcut** (or **+**) and then the new keys to add one. Press a shortcut to open its panel: **Change keys**, **Remove**, its value, and **Advanced**.
 
-- A chord with Ctrl, Alt or Cmd is taken at once. A plain key waits about a second for a second key, so `g h` is two presses and `?` is one.
+- A chord with Ctrl, Alt or Cmd is taken at once. A plain key waits about a second for a second key, so `g h` is two presses and `?` is one: the recorder shows the key pressed and "…" while it waits.
 - What you record fires on the same keypress on any layout (AZERTY, QWERTZ, Dvorak, Mac Option).
-- Escape cancels; Backspace removes the shortcut being changed. Clicking away, leaving the window or removing the editor also cancels. While recording, no command runs, no hint shows, and the final key-up is swallowed so it can't activate anything.
-- Changes save immediately. **Reset** (per row) and **Reset all** restore the app's shortcuts and remove the user's own.
+- Escape cancels; Backspace removes the shortcut being changed. A second press on the recorder button, clicking away, leaving the window or removing the editor also cancels. While recording, no command runs, no hint shows, and the final key-up is swallowed so it can't activate anything.
+- Changes save immediately. **Reset** (per row) restores the row's shortcuts and removes the user's own. **Reset all** asks first (naming how many changes go), then offers **Undo reset** (a toast with a `toast` driver; otherwise inline until the next edit).
 - A new shortcut for a **choice** asks which option it picks ("Sort by: Date"); for a **range**, how much it changes the value by ("Text size: +1", default the command's `step`). Then **Save**.
-- **Advanced: when it works**, behind a disclosure: **Default** (the command's own condition), **Everywhere**, or **Only when…** all (or any) of the app's labelled UI flags you pick are on or off. The flags are the driver's `labelled()`: those defined with a label. When the app's own condition is an app cell rather than flags, the panel says "Set by the app" and offers no choice.
+- **Advanced: when it works**, behind a disclosure: **Default** (the command's own condition), **Everywhere**, or **Only when…** all (or any) of the app's labelled UI flags you pick are on or off. The flags are the driver's `labelled()`: those defined with a label. **Only when…** stores nothing until a flag is chosen, so an empty condition is never saved. When the app's own condition is an app cell rather than flags, the panel says "Set by the app" and offers no choice.
 
 ### Refused shortcuts
 
-The reason is shown in the row and announced:
+The reason is shown in the row and announced, and recording continues so the user can try another chord:
 
 | Shortcut | Reason |
 |---|---|
-| Reserved by the browser or OS (`Mod+W`, `Mod+Tab`, `F5`, `Tab`, Escape…) | The page never receives it |
+| Reserved by the browser or OS (`Mod+W`, `Mod+Tab`, `Ctrl+PageUp/PageDown`, `F5`, `Tab`, Escape…; on Mac also ⇧⌘[ ], ⌥⌘I, ⌘`) | The page never receives it. The list covers the common chords, not all of them: add your own with `reserve()` |
 | `Alt+1`…`Alt+9` on Linux and ChromeOS | The browser (or ChromeOS shelf) uses them to switch tabs. Allowed for the nook's `quick.1`…`quick.9`. Override detection with `createKeymap(ui, {tabDigits})` |
 | `Alt+E U I N` and `` Alt+` `` on Mac | They start an accent |
 | Anything added with `reserve()` | Your reason |
@@ -147,9 +150,13 @@ The same key in a different context is not a clash. It applies, and a note names
 
 ### Keyboard
 
-Tab reaches each shortcut, then the row's Add button. Enter on a shortcut opens its panel with **Change keys** focused; Escape closes the panel. Focus returns to the button that started each recording.
+Tab reaches each shortcut, then the row's Add button. Enter on a shortcut opens its panel with **Change keys** focused; Escape closes the panel (and Escape in a clash prompt cancels it, in a filled filter clears it). Enter in the **Change by** field saves. Focus returns to the control that started each action: after a row Reset, Remove or Reset all it lands on the row's Add button, Undo or Reset all, and a clash prompt takes it on its first action.
 
-On phones and tablets without a keyboard there is nothing to record; the editor is for keyboards.
+Shortcut buttons are named with their condition and whether it holds here ("Alt+R for Record, only when editing, inactive here"). Sequences keep their left-to-right order in right-to-left pages.
+
+On a device with no fine pointer, recording stays disabled ("Connect a keyboard to record") until a key has been pressed; changing a value or condition, Remove and Reset still work. Every control is at least 2 rem tall, and `--x3-hit` on coarse pointers.
+
+In the dialog `keymap.edit()` opens, the title and the filter stay pinned while the list scrolls.
 
 ## Text
 
