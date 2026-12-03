@@ -873,3 +873,148 @@ describe('x3ui-nook-frame: guide and menu details for a mouse (P5.35)', () => {
     } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
   });
 });
+
+describe('x3ui-nook-frame: touch round 3 + desktop round 2 (P5.37)', () => {
+  const css = text => { const s = document.createElement('style'); s.textContent = text; document.head.append(s); return () => s.remove(); };
+  const HIDE = 'x3ui-nook-frame:state(floating) .bar{display:none!important}'; // the card's own advice
+
+  it('ND2-P1 / nt3-phone-1: a dock the app hides while the nook floats still counts: Auto docks on load and after a reload, and In the bar stays offered', async () => {
+    const un = css(HIDE);
+    try {
+      hinted();
+      let f = mount({on: true, dock: true});
+      expect(await until(() => f.mode === 'docked'), 'docks on load although the first frame floated and hid the bar').to.equal(true);
+      expect(state(f, 'docked')).to.equal(true);
+      f.remove(); // a reload: the stored preferences, a fresh frame
+      f = mount({on: true, dock: true});
+      expect(await until(() => f.mode === 'docked'), 'docks after a reload').to.equal(true);
+      expect(getComputedStyle(f.querySelector('.bar')).display, 'the bar is shown').to.not.equal('none');
+      await f.setPref({handle: 'floating'});
+      expect(await until(() => f.mode === 'floating' && getComputedStyle(f.querySelector('.bar')).display === 'none')).to.equal(true);
+      await f.open('options');
+      const m = optionsMenu(f);
+      await until(() => m.open);
+      const button = [...m.querySelectorAll(':scope > x3ui-menu')].find(sub => sub.getAttribute('label') === 'Button');
+      expect([...button.querySelectorAll(':scope > button')].map(b => b.textContent), 'every Button option while floating').to.deep.equal(['Auto', 'In the bar', 'Floating']);
+      f.close();
+      await f.setPref({handle: 'auto'});
+      expect(await until(() => f.mode === 'docked'), 'Auto returns to the bar').to.equal(true);
+    } finally { un(); }
+  });
+
+  it('a dock hidden for another reason (a media query, disabled) is still not on offer', async () => {
+    const un = css('.bar{display:none!important}');
+    try {
+      hinted();
+      const f = mount({on: true, dock: true});
+      await frames(3);
+      expect(f.mode).to.equal('floating');
+      expect(f.docks.some(d => d.offered)).to.equal(false);
+    } finally { un(); }
+  });
+
+  it('nd-d4: the hint counts as seen only while the nook is on screen', async function () {
+    this.timeout(9000);
+    const f = mount({on: true, dock: true});
+    const gap = document.createElement('div');
+    gap.style.cssText = 'block-size:3000px';
+    f.querySelector('main').prepend(gap); // the dock (the nook, here) is far below the fold
+    await frames(2);
+    expect(await until(() => f.mode === 'docked' && hintOf(f))).to.equal(true);
+    await sleep(2400);
+    expect(stored('hinted'), 'off screen: not seen').to.not.equal(true);
+    f.querySelector('x3ui-nook-dock').scrollIntoView({block: 'center'});
+    await sleep(1000);
+    expect(stored('hinted'), 'not yet 2 s on screen').to.not.equal(true);
+    expect(await until(() => stored('hinted') === true, 2500), 'seen after 2 s in view').to.equal(true);
+    window.scrollTo(0, 0);
+  });
+
+  it('nt3-phone-3: the hint offers the side switch only while the nook floats (in the bar, Side moves nothing)', async () => {
+    await withTouch(async () => {
+      const f = mount({on: true, dock: true});
+      expect(await until(() => hintOf(f))).to.equal(true);
+      const side = () => [...hintOf(f).querySelectorAll('button')].find(b => /handed\?/.test(b.textContent));
+      expect(await until(() => f.mode === 'docked' && side()?.hidden === true), 'docked: no side switch').to.equal(true);
+      await f.setPref({handle: 'floating'});
+      expect(await until(() => f.mode === 'floating' && side().hidden === false), 'floating: offered').to.equal(true);
+    });
+  });
+
+  it('ND2-P3: picking an unavailable item in the open menu shows its reason inside the menu, not in a message over it', async () => {
+    sample(); hinted();
+    const f = mount({on: true});
+    await frames(2);
+    await f.open('menu');
+    expect(await until(() => quickRow(f).length > 0)).to.equal(true);
+    const b = quickRow(f).find(x => x.getAttribute('aria-disabled') === 'true');
+    expect(b, 'a dimmed quick item').to.not.equal(undefined);
+    b.click();
+    const why = menuOf(f).querySelector('.why');
+    expect(await until(() => why.textContent.startsWith('Clear formatting: ')), 'the reason under the quick row').to.equal(true);
+    expect([...document.querySelectorAll('x3ui-toasts')].some(t => t.matches(':popover-open')), 'no message over the menu').to.equal(false);
+    f.close();
+  });
+
+  it('nt3-tab-3: a menu opened without a key shows no focus ring until a key is pressed', async () => {
+    hinted();
+    const f = mount({on: true});
+    await frames(2);
+    window.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerType: 'touch'}));
+    await f.open('options');
+    const m = optionsMenu(f);
+    await until(() => m.open);
+    const ov = f.root.host;
+    expect(ov.hasAttribute('data-kb'), 'opened by a pointer').to.equal(false);
+    const row = m.querySelector(':scope > button');
+    row.focus();
+    expect(getComputedStyle(row).outlineStyle, 'no ring on a row a finger opened').to.equal('none');
+    window.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}));
+    expect(ov.hasAttribute('data-kb'), 'a key').to.equal(true);
+    f.close();
+  });
+
+  it('nd-a9: the dock cell\'s focus ring is drawn inside the cell (a status bar at the window edge cuts an outer one)', async () => {
+    hinted();
+    const f = mount({on: true, dock: true});
+    await until(() => state(f, 'docked'));
+    const cell = f.querySelector('x3ui-nook-dock').cell;
+    const rules = [...cell.getRootNode().adoptedStyleSheets].flatMap(s => [...s.cssRules].map(r => r.cssText));
+    const rule = rules.find(r => r.includes('.cell:focus-visible'));
+    expect(rule, 'the dock\'s own root has the rule').to.not.equal(undefined);
+    expect(rule.replace(/\s/g, '')).to.contain('outline-offset:calc(var(--x3-focus-width)*-1)');
+  });
+
+  it('nd-a8: the guide\'s title is a heading style and its text keeps clear of the practice nook\'s side', async () => {
+    sample(); hinted();
+    const f = mount({on: true});
+    await frames(2);
+    const g = await f.open('guide'), d = g.el;
+    await until(() => f.scoped?.name === 'guide');
+    const form = d.querySelector('form'), h = d.querySelector('h2'), body = getComputedStyle(d.querySelector('p'));
+    expect(parseFloat(getComputedStyle(h).fontSize), 'larger than the body').to.be.above(parseFloat(body.fontSize));
+    expect(parseInt(getComputedStyle(h).fontWeight, 10)).to.be.at.least(600);
+    expect(form.dataset.hand).to.equal('right');
+    expect(parseFloat(getComputedStyle(form).paddingRight), 'room for the nook at the right').to.be.at.least(48);
+    await f.setPref({hand: 'left'});
+    expect(await until(() => form.dataset.hand === 'left')).to.equal(true);
+    expect(parseFloat(getComputedStyle(form).paddingLeft)).to.be.at.least(48);
+    d.close();
+  });
+
+  it('nd-a9: the sequence hints card has one border (the app\'s popover look is not drawn around it)', async () => {
+    hinted();
+    const f = mount({on: true});
+    await frames(2);
+    const {default: attach} = await import('../../src/compositions/nook/desktop.js'); // its sheet carries the rule
+    const l = f.use(attach);
+    try {
+      const h = document.createElement('x3ui-key-hints');
+      f.root.append(h);
+      const cs = getComputedStyle(h);
+      expect(cs.boxShadow, 'no shadow on the host').to.equal('none');
+      expect(parseFloat(cs.paddingTop)).to.equal(0);
+      h.remove();
+    } finally { l.dispose(); }
+  });
+});

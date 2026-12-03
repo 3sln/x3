@@ -832,3 +832,56 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
     expect(getComputedStyle(nf).borderRadius).to.equal('0px');
   });
 });
+
+describe('nook mobile: touch trial round 3 (P5.37)', () => {
+  it('nt3-a11y-1 / nt3-tab-2: Vibration is a checkbox item that flips; Swipe sensitivity, Side and Button are radio groups', async () => {
+    const r = await phoneRig(), f = r.f;
+    r.win.matchMedia = q => ({matches: /any-pointer:\s*coarse/.test(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}});
+    Object.defineProperty(r.win.navigator, 'vibrate', {value: () => true, configurable: true});
+    await f.open('options');
+    const m = f.root.querySelector('x3ui-menu');
+    expect(await until(() => m.open)).to.equal(true);
+    const top = [...m.querySelectorAll(':scope > button')], vib = top.find(b => b.textContent.includes('Vibration'));
+    expect(vib.getAttribute('role'), 'an on/off option').to.equal('menuitemcheckbox');
+    expect(vib.getAttribute('aria-checked')).to.equal('true');
+    const groups = [...m.querySelectorAll(':scope > x3ui-menu')].filter(sub => sub.querySelector(':scope > [aria-checked]'));
+    expect(groups.map(g => g.getAttribute('label')).sort()).to.deep.equal(['Button', 'Side', 'Swipe sensitivity']);
+    for (const g of groups) for (const b of g.querySelectorAll(':scope > [aria-checked]')) expect(b.getAttribute('role'), `${g.getAttribute('label')}: ${b.textContent}`).to.equal('menuitemradio');
+    vib.click();
+    expect(await until(() => f.prefs.haptics === false), 'it flips').to.equal(true);
+  });
+
+  it('nt3-phone-2: a range strip left open closes when the next swipe starts on the nook', async () => {
+    const r = await phoneRig(), f = r.f, c = centre(f);
+    await input('down', c.x, c.y);
+    for (const dx of [12, 24, 40, 70, 110]) await input('move', c.x - dx, c.y - 6);
+    await input('move', slotX(f, 2), c.y - 6); // Seek
+    await input('up', slotX(f, 2), c.y - 6);
+    expect(await until(() => !!f.root.querySelector('.nf:popover-open')), 'the range strip is open').to.equal(true);
+    await input('down', c.x, c.y);
+    expect(f.root.querySelector('.nf:popover-open'), 'the new gesture replaced it').to.equal(null);
+    await input('up', c.x, c.y);
+  });
+
+  it('nt3-a11y-4: the touch popover on a wide screen has a named Close that closes it and puts focus back', async () => {
+    const r = await phoneRig({width: 820, height: 900}), f = r.f;
+    await f.open('menu');
+    const pop = f.root.querySelector('x3ui-popover.menu');
+    expect(await until(() => pop.open)).to.equal(true);
+    expect(pop.presentation).to.equal('popover');
+    const close = pop.querySelector('.cl');
+    expect(close.checkVisibility(), 'shown on touch').to.equal(true);
+    expect(close.getAttribute('aria-label')).to.equal('Close');
+    expect(close.getBoundingClientRect().height).to.be.at.least(44);
+    close.click();
+    expect(await until(() => !pop.open)).to.equal(true);
+  });
+
+  it('a menu on a screen with a keyboard and mouse has no Close of its own in the popover', async () => {
+    const r = await phoneRig({width: 820, height: 900, touch: false}), f = r.f;
+    await f.open('menu');
+    const pop = f.root.querySelector('x3ui-popover.menu');
+    expect(await until(() => pop.open)).to.equal(true);
+    expect(pop.querySelector('.cl').checkVisibility()).to.equal(false);
+  });
+});

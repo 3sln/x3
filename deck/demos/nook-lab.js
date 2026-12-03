@@ -23,12 +23,12 @@ const LAB_CSS = `
 .lab{display:flex;flex-wrap:wrap;gap:var(--x3-space-4);align-items:flex-start}
 .lab>.phone{flex:3 1 12rem;min-inline-size:0;position:sticky;inset-block-start:0}
 .lab>.knobs{flex:2 1 10rem;min-inline-size:0;display:grid;gap:2px;font-size:var(--x3-text-sm)}
-.knobs label{display:grid;grid-template-columns:1fr auto;gap:0 var(--x3-space-3);align-items:center;min-block-size:2.75rem}
-.knobs label span{grid-column:1}.knobs label output{grid-column:2;font-variant-numeric:tabular-nums;min-inline-size:6ch;text-align:end;color:var(--x3-fg-muted)}
-.knobs label input[type=range]{grid-column:1/-1;inline-size:100%;min-block-size:1.75rem;margin:0}
+.knobs .knob{display:grid;grid-template-columns:1fr auto;gap:0 var(--x3-space-3);align-items:center;min-block-size:2.75rem}
+.knobs .knob label{grid-column:1}.knobs .knob output{grid-column:2;font-variant-numeric:tabular-nums;min-inline-size:6ch;text-align:end;color:var(--x3-fg-muted)}
+.knobs .knob input[type=range]{grid-column:1/-1;inline-size:100%;min-block-size:2.75rem;margin:0}
 .knobs .row{display:flex;gap:var(--x3-space-3);flex-wrap:wrap;align-items:center;min-block-size:2.75rem}
 .knobs .row label{display:flex;grid-template-columns:none;gap:var(--x3-space-2);min-block-size:2.75rem}
-.readout{margin:var(--x3-space-2) 0 0;padding:var(--x3-space-2) var(--x3-space-3);border-radius:var(--x3-radius-2);background:var(--x3-surface-2);font:var(--x3-text-xs)/1.4 var(--x3-font-mono);white-space:pre-wrap;overflow-wrap:anywhere;min-block-size:5.6em}
+.readout{margin:var(--x3-space-2) 0 0;padding:var(--x3-space-2) var(--x3-space-3);border-radius:var(--x3-radius-2);background:var(--x3-surface-2);font:var(--x3-text-xs)/1.4 var(--x3-font-mono);white-space:pre-wrap;overflow-wrap:anywhere;box-sizing:border-box;block-size:8em;overflow:auto}
 `;
 const PAGE = `<style>
   html,body{margin:0;block-size:100%}body{font:15px/1.4 system-ui,sans-serif;background:var(--x3-bg);color:var(--x3-fg);overflow:hidden}
@@ -55,12 +55,15 @@ export default driver => {
     // each knob: a slider with its value and unit; changes edit FAST at once
     const text = (v, unit, scale) => `${scale && scale < 1 ? v.toFixed(2) : Math.round(v)}${unit ? ` ${unit}` : ''}`;
     const rows = KNOBS.map(([label, key, min, max, unit, scale]) => {
-      const l = outer.createElement('label'), name = outer.createElement('span'), r = outer.createElement('input'), out = outer.createElement('output');
+      const l = outer.createElement('div'), name = outer.createElement('label'), r = outer.createElement('input'), out = outer.createElement('output');
       name.textContent = label;
+      name.htmlFor = r.id = `knob-${key}`; // the name is the slider's (a label around an <output> would name the output)
+      out.htmlFor = r.id;
       Object.assign(r, {type: 'range', min, max, step: scale ?? 1, value: FAST[key]});
-      const paint = () => { out.textContent = text(FAST[key], unit, scale); };
+      const paint = () => { out.textContent = text(FAST[key], unit, scale); r.setAttribute('aria-valuetext', out.textContent); };
       r.addEventListener('input', () => { FAST[key] = Number(r.value); paint(); }, {signal});
       paint();
+      l.className = 'knob';
       l.append(name, out, r);
       knobs.append(l);
       return () => { r.value = String(FAST[key]); paint(); };

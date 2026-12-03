@@ -333,6 +333,7 @@ export default function attach(nook) {
             inward: x0 > win.innerWidth / 2 ? -1 : 1, samples: [{y: y0, t: now()}]};
           const g = G;
           g.t0 = now();
+          for (const p of nook.root.querySelectorAll('.nf:popover-open')) p.hidePopover(); // a new gesture replaces the options or panel the last one left
           ui.tooltips?.hide(); // a touch on the nook never names it: the options hold is the long-press here (and no tooltip beside the gesture)
           quiet();
           ix.signal.addEventListener('abort', () => { if (G === g) drag.abort(); });

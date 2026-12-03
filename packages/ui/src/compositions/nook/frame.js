@@ -26,6 +26,8 @@ export const NOOK_CSS = `
 .handle[data-idle]:not(:hover,:focus-visible){opacity:.45}
 .cell{display:grid;place-items:center;align-content:center;gap:2px;inline-size:100%;block-size:100%;min-block-size:3rem;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:var(--x3-text-xs);cursor:pointer;
   --x3-icon-size:1.35rem;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cell:focus-visible{outline-offset:calc(var(--x3-focus-width) * -1)}
+:host(:not([data-kb])) :is(x3ui-menu,.menu):focus-visible,:host(:not([data-kb])) :is(x3ui-menu,.menu) :focus-visible{outline:none}
 @media (forced-colors:active){.handle{border:1px solid CanvasText}}
 `;
 const DOCK_CSS = ':host{display:block}';
@@ -121,7 +123,13 @@ function build(win, ui, D) {
     }
     disconnectedCallback() { if (S?.docks.delete(this)) { this.#ro?.disconnect(); S.ping(); } }
     /** Is this spot on offer: not disabled and rendered (the app's CSS may hide it at some widths)? */
-    get offered() { return this.isConnected && !this.hasAttribute('disabled') && (this.checkVisibility?.() ?? this.getClientRects().length > 0); }
+    get offered() {
+      if (!this.isConnected || this.hasAttribute('disabled')) return false;
+      const seen = () => this.checkVisibility?.() ?? this.getClientRects().length > 0;
+      // the app hides its bar while the nook floats (`:state(floating)`): that is not the spot being unavailable, so it is judged without it
+      return seen() || !!this.#frame()?._unfloated(seen);
+    }
+    #frame() { for (let n = this; n; n = n.parentNode ?? n.host) if (n.localName === 'x3ui-nook-frame') return n; return null; }
     get docked() { return this.cell.isConnected; }
     _render(docked, T) {
       // label-in-name: the cell is named by its visible text; "Nook" is its description
@@ -202,11 +210,11 @@ function build(win, ui, D) {
      * nothing). An unavailable slot says why. A 2-option choice flips; a 3+ option choice, a range or a
      * command with `params` is not run: the result carries `expand` (the state) for the caller's surface to ask.
      */
-    async runQuick(i, {source = 'strip', signal} = {}) {
+    async runQuick(i, {source = 'strip', signal, say = true} = {}) {
       if (signal?.aborted || !this.handle) return {ok: false, why: 'inactive'};
       const s = this.quick()[i];
       if (!s) return {ok: false, why: 'empty'};
-      if (!s.enabled) { this.say(`${s.label}: ${s.unavailable}`); return {ok: false, why: s.unavailable}; }
+      if (!s.enabled) { if (say) this.say(`${s.label}: ${s.unavailable}`); return {ok: false, why: s.unavailable}; }
       let value;
       if (s.kind === 'choice' && s.options.length === 2) value = s.options.find(o => String(o.value) !== String(s.value))?.value;
       else if (s.kind === 'choice' || s.kind === 'range' || s.params?.length) return {ok: false, expand: s};
@@ -322,6 +330,12 @@ function build(win, ui, D) {
       if (tree !== doc && tree.host) this.#offs.push(ui.layers.observe(tree));
       on(S, 'change', this.#sync);
       on(win, 'resize', this.#sync);
+      // a ring on a row or popover is a keyboard cue: a menu a finger or mouse opened shows none until a key is pressed
+      for (const t of ['keydown', 'pointerdown']) {
+        const kb = e => this.#ov.toggleAttribute('data-kb', e.type === 'keydown');
+        win.addEventListener(t, kb, true);
+        this.#offs.push(() => win.removeEventListener(t, kb, true));
+      }
       this.#offs.push(ui.i18n.watch(this.#ov, () => { this.#key = ''; this.#sync(); }));
       this.#load();
       const g = this.#gen, mq = q => !!win.matchMedia?.(q).matches;
@@ -371,6 +385,13 @@ function build(win, ui, D) {
     }
 
     #dock() { return this.docks.findLast(d => d.offered); }
+    /** Run `fn` with the floating state cleared (and put back at once, before anything paints): what a dock looks like to the app's CSS were the nook docked. */
+    _unfloated(fn) {
+      const st = this.#int?.states;
+      if (!st?.has('floating')) return false;
+      st.delete('floating');
+      try { return fn(); } finally { st.add('floating'); }
+    }
     #abort() { for (const ac of [...this.#ix]) ac.abort(); }
 
     #wire(el) {

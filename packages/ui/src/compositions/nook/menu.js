@@ -20,7 +20,9 @@ export const MENU_CSS = `
 .qr{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--x3-space-1);padding:0 var(--x3-space-2) var(--x3-space-2)}
 .qr button{flex:1 1 2.75rem;min-inline-size:2.75rem;max-inline-size:4.5rem;display:grid;justify-items:center;align-content:start;gap:.2rem;padding:var(--x3-space-2) 2px;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg);font-size:var(--x3-text-xs);cursor:pointer;--x3-icon-size:1.35rem}
 .qr span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;text-align:center;color:var(--x3-fg-muted)}
-.menu:not(:state(sheet)) .cl{display:none}
+.menu:not(:state(sheet),[data-touch]) .cl{display:none}
+.why{flex:none;padding:0 var(--x3-space-4) var(--x3-space-2);font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
+.why:empty{display:none}
 .mhd button:hover,.qr button:hover{background:var(--x3-state-hover)}
 .qr button[aria-disabled=true]{opacity:.4}
 .qr button[aria-pressed=true]{background:var(--x3-surface-3)}
@@ -47,9 +49,9 @@ function build(nook, ui) {
   const pop = doc.createElement('x3ui-popover');
   pop.className = 'menu';
   pop.setAttribute('surface', '');
-  pop.innerHTML = '<div class="mhd"><x3ui-icon key="nook"></x3ui-icon><span></span><button type="button" class="find" hidden><x3ui-icon key="search"></x3ui-icon></button><button type="button" class="opt"><x3ui-icon key="settings"></x3ui-icon></button><button type="button" class="cl"><x3ui-icon key="close"></x3ui-icon></button></div><div class="qr" role="toolbar"></div><div class="pk"></div>';
+  pop.innerHTML = '<div class="mhd"><x3ui-icon key="nook"></x3ui-icon><span></span><button type="button" class="find" hidden><x3ui-icon key="search"></x3ui-icon></button><button type="button" class="opt"><x3ui-icon key="settings"></x3ui-icon></button><button type="button" class="cl"><x3ui-icon key="close"></x3ui-icon></button></div><div class="qr" role="toolbar"></div><div class="why" role="status"></div><div class="pk"></div>';
   root.append(pop);
-  const $ = s => pop.querySelector(s), qr = $('.qr'), find = $('.find');
+  const $ = s => pop.querySelector(s), qr = $('.qr'), find = $('.find'), why = $('.why');
   let after = null, offs = [], anchor = null, back = null;
 
   const source = {
@@ -82,7 +84,8 @@ function build(nook, ui) {
 
   /* the quick row: diff-painted, so keyboard focus survives state ticks (review bug 7) */
   async function quick(i) {
-    const s = nook.quick()[i], r = await nook.runQuick(i, {source: 'menu'});
+    const s = nook.quick()[i], r = await nook.runQuick(i, {source: 'menu', say: false});
+    why.textContent = s && !s.enabled ? `${s.label}: ${s.unavailable}` : ''; // the reason sits in the menu, not over it
     if (r.expand) {
       const a = await runCommand(ui, cmds, s.name, {source: 'nook'});
       if (a?.ask) { pick.input.focus(); pick.ask(a.ask); }
@@ -154,6 +157,8 @@ function build(nook, ui) {
       const right = from.getBoundingClientRect().left > ui.win.innerWidth / 2; // the handle's physical side
       pop.setAttribute('placement', right !== from.matches(':dir(rtl)') ? 'top-end' : 'top-start');
       qr.toggleAttribute('data-rev', right && ui.env().touch); // mirrors the strip: slot 1 nearest the thumb
+      why.textContent = '';
+      pop.toggleAttribute('data-touch', ui.env().touch); // a touch popover has a Close, as the sheet does
       paint();
       const on = (type, fn) => { cmds.addEventListener(type, fn); offs.push(() => cmds.removeEventListener(type, fn)); };
       on('change', paint);
