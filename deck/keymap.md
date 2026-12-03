@@ -100,7 +100,7 @@ Keydowns are never blocked. When a hint was shown, the keyup that ends it is blo
 
 ## Sequence hints
 
-After the first key of a sequence such as `g h`, the overlay lists what can follow after 300 ms (`seqDelay`), so typing `g h` quickly doesn't flash it. It hides when the sequence completes or is cancelled (Escape, a click, focus moving, window blur, `kb.cancel()`). Escape, the arrow keys and a modified chord end it quietly (Escape is consumed, so the page's own Escape handlers don't see it); only a plain key that follows nothing shows a brief dead end. When the overlay would cover the focused element, or the editor's shortcut for the sequence, it moves to the top corner; the hold overlay moves away from the focused element the same way. To wait indefinitely for the next key, set `kb.configure({sequenceTimeout: Infinity})`.
+After the first key of a sequence such as `g h`, the overlay lists what can follow after 300 ms (`seqDelay`), so typing `g h` quickly doesn't flash it. It hides when the sequence ends, however it ends (see [sequences](./?c=%2Fkeys.md) for what ends one quietly and what shows a dead end). When the overlay would cover the focused element, or the editor's shortcut for the sequence, it moves to the top corner; the hold overlay moves away from the focused element the same way. To wait indefinitely for the next key, set `kb.configure({sequenceTimeout: Infinity})`.
 
 ## `<x3ui-key-hints>`
 
@@ -114,7 +114,7 @@ Lists every listed command (`listed !== false`), and any other command or bindin
 
 Rows update in place as shortcuts change anywhere (another tab, a remap, a command registered later, flags turning chips live): focus, scroll position, an open shortcut panel and a recording in progress stay as they are.
 
-Each row shows its shortcuts as buttons, and a quiet **Add shortcut** slot when it has none (a quiet **+** otherwise, shown on hover or focus with a mouse). A row can hold several shortcuts. A shortcut that runs the command with a value shows it ("L **+10**"); one with its own condition shows that condition's chips.
+Each row shows its shortcuts as buttons, and a quiet **Add shortcut** slot when it has none (a quiet **+** otherwise, shown on hover or focus with a mouse). A row can hold several shortcuts. A shortcut that runs the command with a value shows it ("L **+10 s**"); one with its own condition shows that condition's chips.
 
 ### Changing and adding
 
@@ -126,7 +126,7 @@ Press **Add shortcut** (or **+**) and then the new keys to add one. Press a shor
 - Changes save immediately. **Reset** (per row) restores the row's shortcuts and removes the user's own. If a restored key is now used by another record (a swap leaves that), that record goes back too, or for a shortcut the user added loses just that key, and a note names it, so a reset never leaves an unflagged clash. **Reset all** asks first (naming how many changes go), then offers **Undo reset** (a toast with a `toast` driver; otherwise inline until the next edit).
 - A new shortcut for a **choice** asks which option it picks ("Sort by: Date"); for a **range**, how much it changes the value by ("Text size: +1", default the command's `step`). Then **Save**.
 - A value (a choice's option or a range's step) can be changed for an app's shortcut too: it is saved like any change, marks the row Customised and Reset brings the app's value back.
-- **Advanced: when it works**, behind a disclosure, a group named "When this shortcut works": **Works everywhere the command does** (or "Same as the app: …" when the command has its own condition), **Everywhere**, or **Only when…**, which shows the app's labelled UI flags to set to yes, no or Either. The flags are the driver's `labelled()`: those defined with a label. A **Match** choice (all or any) appears once two flags are chosen. **Only when…** stores nothing until a flag is chosen, so an empty condition is never saved. When the app's own condition is an app cell rather than flags, the panel says "Set by the app" and offers no choice.
+- **Advanced: when it works**, behind a disclosure, a group named "When this shortcut works": **Works everywhere the command does** (or "Same as the app: …" when the command has its own condition), **Everywhere**, or **Only when…**, which shows the app's labelled UI flags to set to yes, no or Either. The flags are the driver's `labelled()`: those defined with a label. The flags are a group named "Only when these are set", and a labelled **Match** choice (all or any) follows them once two are chosen. **Only when…** stores nothing until a flag is chosen, so an empty condition is never saved. When the app's own condition is an app cell rather than flags, the panel says "Set by the app" and offers no choice.
 
 ### Refused shortcuts
 
@@ -144,11 +144,11 @@ The reason is shown in the row, announced, and described by the recorder button;
 
 If another shortcut already uses the key in the same context, the row offers:
 
-The clash prompt is a group named by its message. Its actions say what they do ("Use here, takes Alt+R from Record").
-
 - **Use here**: the other shortcut loses the key;
 - **Swap**: when changing a shortcut, the other one takes this shortcut's old key (offered only when exactly one clashes and it can take that key);
 - **Cancel**.
+
+The prompt is a group named by its message, and its actions say what they do ("Use here, takes Alt+R from Record").
 
 The same key in a different context is not a clash. It applies, and a note names the other commands using it; the most specific context wins.
 
@@ -158,9 +158,9 @@ Tab reaches each shortcut, then the row's Add button. Enter on a shortcut opens 
 
 Shortcut buttons are named with their condition and whether it holds here ("Alt+R for Record, only when editing, inactive here"), every Add button names its command, and "Customised" is spoken apart from the label. Sequences and values ("+10 s") keep their left-to-right order in right-to-left pages.
 
-On a device with no fine pointer, recording is off (the buttons are `aria-disabled`, still focusable, described by the note under the list) until the session has seen a hardware key: a chord with Ctrl, Alt or Cmd (so the Alt+Enter that opens the editor from the palette counts), Tab, Escape, an arrow, or any key outside a field. Pressing an off button says "Connect a keyboard to record" beside it; changing a value or condition, Remove and Reset still work. Every control is at least 2 rem tall, and `--x3-hit` on coarse pointers.
+On a device with no fine pointer, recording is off (the buttons are `aria-disabled`, still focusable, described by the note under the list) until the session has seen a hardware key: a chord with Ctrl, Alt or Cmd (so the Alt+Enter that opens the editor from the palette counts), Tab, Escape, an arrow, or any key outside a field. Pressing an off button says "Connect a keyboard to record" beside it, and the message goes as soon as a key is seen; changing a value or condition, Remove and Reset still work. Every control is at least 2 rem tall, and `--x3-hit` on coarse pointers.
 
-In the dialog `keymap.edit()` opens, the title and the filter stay pinned while the list scrolls.
+In the dialog `keymap.edit()` opens, the title, Close and the filter stay pinned while the list scrolls.
 
 ## Text
 

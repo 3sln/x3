@@ -116,6 +116,7 @@ export function makeKeyHints(win, of = own) {
     }
     hide() {
       this.#kind = null; this.#said = null;
+      this.#live.textContent = ''; // the announcement is made: a status that outlives the hold describes nothing
       this.shadowRoot?.replaceChildren(this.#live);
       if (this.matches(':popover-open')) this.hidePopover();
     }

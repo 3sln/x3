@@ -1436,7 +1436,7 @@ describe('<x3ui-keymap-editor> with commands: trial round 1', () => {
 });
 
 describe('keymap.edit(): the sheet\'s header stays pinned', () => {
-  it('the title and the filter keep their place while the list scrolls', async () => {
+  it('the title, Close and the filter keep their place while the list scrolls', async () => {
     const offs = [];
     for (let i = 0; i < 40; i++) offs.push(sp.keys.bind({id: `pin.${i}`, keys: `Alt+Shift+${i % 10}`, label: `Row ${i}`, group: 'Pins', run() {}}));
     later(() => offs.forEach(o => o()));
@@ -1447,7 +1447,8 @@ describe('keymap.edit(): the sheet\'s header stays pinned', () => {
     d.style.maxBlockSize = '260px';
     d.style.overflowY = 'auto';
     await frames(2);
-    const h2 = d.querySelector('h2'), f = ed.shadowRoot.querySelector('input[type=search]');
+    const h2 = d.querySelector('h2').parentElement, close = h2.querySelector('button'), f = ed.shadowRoot.querySelector('input[type=search]');
+    expect(close.textContent, 'Close is in the pinned header').to.equal('Close');
     expect(getComputedStyle(h2).position).to.equal('sticky');
     expect(getComputedStyle(f).position).to.equal('sticky');
     expect(d.scrollHeight).to.be.greaterThan(d.clientHeight + 100);
@@ -1455,6 +1456,8 @@ describe('keymap.edit(): the sheet\'s header stays pinned', () => {
     await frames(2);
     const top = d.getBoundingClientRect().top + d.clientTop;
     expect(Math.abs(h2.getBoundingClientRect().top - top), 'title at the top').to.be.below(3);
+    expect(close.getBoundingClientRect().top, 'Close stays inside the sheet\'s visible area').to.be.within(top, top + 120);
+    expect(d.querySelector('h2').getBoundingClientRect().right, 'beside the title').to.be.below(close.getBoundingClientRect().left + 1);
     expect(Math.abs(f.getBoundingClientRect().top - (top + h2.getBoundingClientRect().height)), 'filter under it').to.be.below(3);
     d.close();
     await done;
@@ -1600,6 +1603,30 @@ describe('<x3ui-keymap-editor>: trial round 2', () => {
       expect($(second, 'add:rec.export').hasAttribute('aria-disabled'), 'one opened afterwards starts enabled').to.equal(false);
     });
 
+    it('the "connect a keyboard" reason goes as soon as a key is seen, and so does its description', async () => {
+      $(ed, 'add:rec.export').click();
+      await settle();
+      const m = row(ed, 'rec.export').querySelector('.msg');
+      expect($(ed, 'add:rec.export').getAttribute('aria-describedby')).to.equal(m.id);
+      fire('keydown', {key: 'Shift', code: 'ShiftLeft', shiftKey: true});
+      await settle();
+      expect(row(ed, 'rec.export').querySelector('.msg'), 'the message is gone').to.equal(null);
+      expect($(ed, 'add:rec.export').hasAttribute('aria-describedby')).to.equal(false);
+      expect($(ed, 'add:rec.export').hasAttribute('aria-disabled')).to.equal(false);
+    });
+
+    it('a refusal is not cleared by a key being seen', async () => {
+      km.reserve('Alt+Q', 'taken');
+      fire('keydown', {key: 'Shift', code: 'ShiftLeft', shiftKey: true});
+      await settle();
+      $(ed, 'add:rec.export').click();
+      await settle();
+      press({key: 'q', code: 'KeyQ', alt: true});
+      await settle();
+      expect(row(ed, 'rec.export').querySelector('.msg').textContent).to.include('taken');
+      press({key: 'Escape', code: 'Escape'});
+    });
+
     it('reveal(command) focuses its Add button even while recording is off', async () => {
       ed.reveal('rec.export');
       await settle();
@@ -1659,12 +1686,47 @@ describe('<x3ui-keymap-editor>: trial round 2', () => {
     expect([...$(ed, 'wf:reading').options].map(o => o.textContent)).to.deep.equal(['Either', 'yes', 'no']);
     for (const f of ['reading', 'recording']) { const s = $(ed, `wf:${f}`); s.value = 'on'; s.dispatchEvent(new Event('change')); await settle(); }
     const m = $(ed, 'wm');
-    expect(m.getAttribute('aria-label')).to.equal('Match');
+    expect(m.parentElement.textContent, 'a visible label').to.match(/^Match/);
     expect([...m.options].map(o => o.textContent)).to.deep.equal(['All of these', 'Any of these']);
-    $(ed, 'w:always').click();
+    $(ed, 'w:same').click();
     await settle();
     expect(ex.querySelector('[data-f^="wf:"]'), 'hidden again, not just disabled').to.equal(null);
     expect(ex.querySelector('[data-f="wm"]')).to.equal(null);
+  });
+
+  it('the pending first chord is a visible keycap even where core hides keycaps in buttons (touch)', async () => {
+    const hide = new CSSStyleSheet(); hide.replaceSync(':where(button,[role=menuitem]) kbd{display:none}'); // core's rule without a fine pointer
+    ed.shadowRoot.adoptedStyleSheets = [...ed.shadowRoot.adoptedStyleSheets, hide];
+    $(ed, 'add:rec.export').click();
+    await settle();
+    press({key: 'q', code: 'KeyQ'});
+    await settle();
+    const k = $(ed, 'add:rec.export').querySelector('kbd');
+    expect(k.textContent).to.equal('Q');
+    expect(k.getBoundingClientRect().width, 'shown').to.be.greaterThan(0);
+    press({key: 'Escape', code: 'Escape'});
+  });
+
+  it('the condition builder names the flags group, labels Match visibly after the flags, and offers one "everywhere" for a command with no condition', async () => {
+    km.add({command: 'rec.export', keys: ['Alt+X']});
+    await settle();
+    const ex = row(ed, 'rec.export');
+    ex.querySelector('.k').click();
+    ex.querySelector('summary').click();
+    expect(ex.querySelectorAll('[name=w]'), 'Works everywhere / Only when…').to.have.length(2);
+    expect(ex.textContent).to.not.include('Everywhere');
+    $(ed, 'w:only').click();
+    await settle();
+    const g = $(ed, 'wf:reading').closest('fieldset');
+    expect(g.querySelector('legend').textContent).to.equal('Only when these are set');
+    for (const f of ['reading', 'recording']) { const s = $(ed, `wf:${f}`); s.value = 'on'; s.dispatchEvent(new Event('change')); await settle(); }
+    const fields = [...g.querySelectorAll('select')].map(x => x.dataset.f);
+    expect(fields, 'Match follows the flags it applies to').to.deep.equal(['wf:reading', 'wf:recording', 'wm']);
+    expect($(ed, 'wm').parentElement.tagName).to.equal('LABEL');
+    // a command with its own condition keeps both
+    row(ed, 'rec.mark').querySelector('.k').click();
+    row(ed, 'rec.mark').querySelector('summary').click();
+    expect(row(ed, 'rec.mark').querySelectorAll('[name=w]')).to.have.length(3);
   });
 
   it('values keep their sign and unit in order in a right-to-left page', async () => {
@@ -1702,5 +1764,22 @@ describe('hold hints stay clear of the focused element', () => {
     down('Alt', ALT, b); r.timers.tick(450);
     expect(el.shadowRoot.querySelector('.card').getBoundingClientRect().top, 'focused control there: the top corner').to.be.lessThan(innerHeight / 2);
     up('Alt');
+  });
+});
+
+describe('the hints status ends with the hold or the sequence', () => {
+  it('a held modifier\'s announcement is cleared on release, and a sequence\'s when it ends', () => {
+    const r = rig();
+    r.bind('a', 'Alt+A', {label: 'Apple'}); r.bind('go.home', 'g h', {label: 'Home'});
+    const el = r.hints();
+    const live = () => el.shadowRoot.querySelector('[role=status]').textContent;
+    down('Alt', ALT); r.timers.tick(450);
+    expect(live()).to.include('held');
+    up('Alt');
+    expect(live(), 'after release').to.equal('');
+    down('g', {key: 'g', code: 'KeyG'}); r.timers.tick(300);
+    expect(live()).to.include('Home');
+    r.keys.cancel();
+    expect(live(), 'after the sequence').to.equal('');
   });
 });

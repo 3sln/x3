@@ -215,6 +215,7 @@ export default {
     'Use here, takes {keys} from {other}': 'Usar aquí, quita {keys} de {other}',
     '{others} also changed: it held {keys}': '{others} también cambió: tenía {keys}',
     'When this shortcut works': 'Cuándo funciona este atajo',
+    'Only when these are set': 'Solo cuando estén activados',
     'Works everywhere the command does': 'Funciona donde funcione la orden',
     'Same as the app: {when}': 'Como en la app: {when}',
     'Same as the app': 'Como en la app',
