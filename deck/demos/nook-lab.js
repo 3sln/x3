@@ -1,44 +1,86 @@
 import {install} from '@3sln/ui';
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
-import touch from '@3sln/ui/nook/touch';
+import touch, {TH, LOCK} from '@3sln/ui/nook/touch';
 import {FAST} from '@3sln/ui/fields';
 import {cell} from '@3sln/dodo/reactive';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
+import {phoneStage} from './phone.js';
 
 // The nook lab: a podcast player on a phone (an iframe, so the nook's layers stay inside it) with one quick
-// item of each shape, the fast-path thresholds as deck Properties (they edit FAST live), and a trace of what
-// the touch recogniser decided. Open it on a real phone to judge the feel.
-const KNOBS = [ // [property, FAST key, min, max]
-  ['Rest before slide up (ms)', 'dwell', 0, 600], ['Slide up to start (px)', 'lift', 20, 140], ['Dead zone (px)', 'dead', 0, 60],
-  ['Travel per option (px)', 'travel', 16, 80], ['Drag off sideways (px)', 'off', 60, 300], ['Options above finger (px)', 'gap', 30, 160],
-  ['Offset from thumb (px)', 'offset', 0, 140], ['Arc radius (px)', 'radius', 60, 220], ['Callout above finger (px)', 'callout', 30, 160],
-  ['Range span (px)', 'span', 80, 600], ['Least px per step', 'stepPx', 1, 30], ['Acceleration ×100', 'accel', 100, 250, 100],
-  ['Tap: most options in the strip', 'stripMax', 2, 12], ['Drag: most options', 'dragMax', 2, 12], ['Alt: most options', 'hintMax', 2, 9],
+// item of each shape, the fast-path thresholds as knobs beside it (each shows its value; they edit FAST live),
+// and a trace of what the touch recogniser measured and decided. Open it on a real phone to judge the feel.
+const KNOBS = [ // [label, FAST key, min, max, unit, scale]
+  ['Rest before slide up', 'dwell', 0, 600, 'ms'], ['Slide up to start', 'lift', 20, 140, 'px'], ['Dead zone', 'dead', 0, 60, 'px'],
+  ['Travel per option', 'travel', 16, 80, 'px'], ['Drag off sideways', 'off', 60, 300, 'px'], ['Options above finger', 'gap', 30, 160, 'px'],
+  ['Offset from thumb', 'offset', 0, 140, 'px'], ['Arc radius', 'radius', 60, 220, 'px'], ['Callout above finger', 'callout', 30, 160, 'px'],
+  ['Range span', 'span', 80, 600, 'px'], ['Least px per step', 'stepPx', 1, 30, 'px'], ['Acceleration', 'accel', 1, 2.5, '×', 0.05],
+  ['Tap: most options in the strip', 'stripMax', 2, 12, ''], ['Drag: most options', 'dragMax', 2, 12, ''], ['Alt: most options', 'hintMax', 2, 9, ''],
 ];
+const DEFAULTS = {...FAST};
+const LAB_CSS = `
+.lab{display:flex;flex-wrap:wrap;gap:var(--x3-space-4);align-items:flex-start}
+.lab>.phone{flex:1 1 300px;min-inline-size:0}
+.lab>.knobs{flex:1 1 280px;min-inline-size:0;display:grid;gap:2px;font-size:var(--x3-text-sm)}
+.knobs label{display:grid;grid-template-columns:1fr auto;gap:0 var(--x3-space-3);align-items:center;min-block-size:2.75rem}
+.knobs label span{grid-column:1}.knobs label output{grid-column:2;font-variant-numeric:tabular-nums;min-inline-size:6ch;text-align:end;color:var(--x3-fg-muted)}
+.knobs label input[type=range]{grid-column:1/-1;inline-size:100%;min-block-size:1.75rem;margin:0}
+.knobs .row{display:flex;gap:var(--x3-space-3);flex-wrap:wrap;align-items:center;min-block-size:2.75rem}
+.knobs .row label{display:flex;grid-template-columns:none;gap:var(--x3-space-2);min-block-size:2.75rem}
+.readout{margin:var(--x3-space-3) 0 0;padding:var(--x3-space-2) var(--x3-space-3);border-radius:var(--x3-radius-2);background:var(--x3-surface-2);font:var(--x3-text-xs)/1.5 var(--x3-font-mono);white-space:pre-wrap;min-block-size:4.5em}
+`;
 const PAGE = `<style>
   html,body{margin:0;block-size:100%}body{font:15px/1.4 system-ui,sans-serif;background:var(--x3-bg);color:var(--x3-fg);overflow:hidden}
   x3ui-nook-frame{display:block;block-size:100%}main{padding:16px;display:grid;gap:8px}main h1{font-size:18px;margin:0}
   main p{margin:0;color:var(--x3-fg-muted);font-variant-numeric:tabular-nums}
   canvas{position:fixed;inset:0;inline-size:100%;block-size:100%;pointer-events:none;z-index:2147483647}
-  pre{position:fixed;inset:auto 8px 8px;margin:0;padding:6px 8px;border-radius:8px;background:#000b;color:#fff;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre-wrap}
 </style><x3ui-nook-frame app="nook-lab" default="on"><main><h1>Episode 12: Tide tables</h1><p id="state"></p></main></x3ui-nook-frame>`;
 
 export default driver => {
-  const props = KNOBS.map(([label, key, min, max, scale = 1]) => [key, scale, driver.property(label, {type: 'range', min, max, defaultValue: FAST[key] * scale})]);
-  const arc$ = driver.property('Arc layout', {type: 'checkbox', defaultValue: FAST.layout === 'arc'});
-  const trace$ = driver.property('Gesture trace', {type: 'checkbox', defaultValue: true});
   driver.panel('Lab', (container, signal) => {
-    const outer = container.ownerDocument ?? document, phone = outer.createElement('iframe');
-    phone.title = 'A podcast player with one quick item of each shape';
-    phone.style.cssText = 'display:block;box-sizing:border-box;inline-size:min(430px,100%);block-size:480px;margin:0 auto;border:8px solid #1c1c1e;border-radius:28px;background:#fff';
+    const outer = container.ownerDocument ?? document;
+    const style = outer.createElement('style');
+    style.textContent = LAB_CSS;
+    const lab = outer.createElement('div'), left = outer.createElement('div'), knobs = outer.createElement('div');
+    lab.className = 'lab'; left.className = 'phone'; knobs.className = 'knobs';
+    const {phone, stage, pick} = phoneStage(container, signal, {title: 'A podcast player with one quick item of each shape', natural: 480});
+    const readout = outer.createElement('pre');
+    readout.className = 'readout';
+    readout.setAttribute('aria-hidden', 'true');
+    left.append(pick, stage, readout);
+    lab.append(left, knobs);
+    container.append(style, lab);
+    stage.layout();
+    // each knob: a slider with its value and unit; changes edit FAST at once
+    const text = (v, unit, scale) => `${scale && scale < 1 ? v.toFixed(2) : Math.round(v)}${unit ? ` ${unit}` : ''}`;
+    const rows = KNOBS.map(([label, key, min, max, unit, scale]) => {
+      const l = outer.createElement('label'), name = outer.createElement('span'), r = outer.createElement('input'), out = outer.createElement('output');
+      name.textContent = label;
+      Object.assign(r, {type: 'range', min, max, step: scale ?? 1, value: FAST[key]});
+      const paint = () => { out.textContent = text(FAST[key], unit, scale); };
+      r.addEventListener('input', () => { FAST[key] = Number(r.value); paint(); }, {signal});
+      paint();
+      l.append(name, out, r);
+      knobs.append(l);
+      return () => { r.value = String(FAST[key]); paint(); };
+    });
+    const toggles = outer.createElement('div');
+    toggles.className = 'row';
+    const check = (label, on, set) => { const l = outer.createElement('label'), c = outer.createElement('input'); c.type = 'checkbox'; c.checked = on; c.addEventListener('change', () => set(c.checked), {signal}); l.append(c, label); toggles.append(l); return c; };
+    const arc = check('Arc layout', FAST.layout === 'arc', on => { FAST.layout = on ? 'arc' : 'column'; });
+    check('Gesture trace', true, on => { trace(on); });
+    const reset = outer.createElement('button');
+    reset.type = 'button'; reset.className = 'x3-secondary'; reset.textContent = 'Reset knobs'; reset.style.minBlockSize = '2.75rem';
+    reset.addEventListener('click', () => { Object.assign(FAST, DEFAULTS); rows.forEach(f => f()); arc.checked = FAST.layout === 'arc'; }, {signal});
+    toggles.append(reset);
+    knobs.append(toggles);
     const {steps, narrate} = explain(container);
     container.append(steps(
       '<b>Swipe sideways</b> from the nook, stop on Speed and <b>let go</b>: its options replace the strip. Tap one.',
       '<b>Swipe to Speed, rest, then slide up</b>: the options appear above and beside your finger. Keep sliding up to move through them; let go to pick, or slide back down to cancel.',
-      'Do the same on <b>Volume</b> (a value bubble), <b>Sleep timer</b> (several settings: a panel) and <b>Chapter</b> (too many options: a list). Change the numbers in Properties and try again.',
-      'Desktop: click in the phone, <b>hold Alt</b> and press 1 (Speed) or 2 (Volume, then ← →, let go of Alt).'), phone);
+      'Do the same on <b>Volume</b> (a value bubble), <b>Sleep timer</b> (several settings: a panel) and <b>Chapter</b> (too many options: a list). Change the knobs and try again.',
+      'Desktop: click in the phone, <b>hold Alt</b> and press 1 (Speed) or 2 (Volume, then ← →, let go of Alt).'));
     const say = narrate();
     say('On a real phone: run `bun run dev -- --host` and open this card at the address it prints. No touch screen? Drag with the mouse.');
     const doc = phone.contentDocument, win = phone.contentWindow;
@@ -59,9 +101,12 @@ export default driver => {
       {name: 'lab.note', label: 'Bookmark with a note', icon: 'bookmark', quick: 94, params: [{id: 'text', label: 'Note', type: 'text'}], run: x => say(`Bookmarked: “${x.text}”. Text is typed, so it always asks in the menu's field.`)},
     ]));
     commands.addEventListener('invoke', ({detail: d}) => d.name.startsWith('lab.') && d.name !== 'lab.sleep' && d.name !== 'lab.note' && say(`${commands.get(d.name).label}: ${d.value} (from ${({strip: 'the strip or a drag', nook: 'a tap presentation', hint: 'the Alt row'})[d.source] ?? d.source}).`), {signal});
-    // the trace: finger path, where the drag began, its dead zone and one band per option of travel
-    const cv = doc.createElement('canvas'), out = doc.createElement('pre'), ctx = cv.getContext('2d');
+    // the trace: finger path, where the drag began, its dead zone and one band per option of travel; the readout
+    // prints what was measured against the threshold that decides it
+    const cv = doc.createElement('canvas'), ctx = cv.getContext('2d');
     let path = [], at = null;
+    const idle = 'Touch the nook in the phone: the readout shows what the recogniser measured against each threshold.';
+    readout.textContent = idle;
     const draw = d => {
       if (d.phase === 'pressed' && !d.lift) { path = []; at = null; }
       path.push([d.x, d.y]);
@@ -72,19 +117,23 @@ export default driver => {
         ctx.strokeStyle = '#2b7de9'; ctx.beginPath(); ctx.arc(at.x, at.y, FAST.dead, 0, 7); ctx.stroke();
         for (let k = 0; k < 6; k++) { const y = at.y - FAST.dead - k * FAST.travel; ctx.beginPath(); ctx.moveTo(at.x - 30, y); ctx.lineTo(at.x + 30, y); ctx.stroke(); }
       }
-      out.textContent = `phase ${d.phase}${d.mode ? ` · ${d.mode}` : ''} · slot ${d.slot ?? '–'}${d.lift != null ? ` · lift ${Math.round(d.lift)}` : ''}${d.armed ? ' · armed' : ''}`
-        + `${d.expand ? ` · expand → ${d.expand}` : ''}${d.target != null ? ` · target ${d.target}` : ''}${d.value != null ? ` · value ${d.value}` : ''}${d.end ? ` · END ${d.end}` : ''}`;
+      const lock = LOCK[n.frame.prefs.sensitivity] ?? LOCK.normal, num = (v, of, unit) => `${v ?? '–'}${unit} of ${of}${unit}`;
+      readout.textContent = [
+        `phase ${d.phase}${d.mode ? ` · ${d.mode}` : ''} · slot ${d.slot ?? '–'}${d.expand ? ` · expand → ${d.expand}` : ''}${d.end ? ` · END ${d.end}` : ''}`,
+        `moved ${num(d.dist, lock, ' px')} to lock · angle ${d.angle ?? '–'}° (strip under ${TH.angle}°) · ${d.ms ?? '–'} ms (hold ${TH.hold} ms)`,
+        `lift ${Math.round(d.lift ?? 0)} px (slide up starts at ${FAST.lift} px)${d.armed ? ' · rested: armed' : ` · rest needs ${FAST.dwell} ms`}`,
+        `${d.target != null ? `target ${d.target} ` : ''}${d.value != null ? `value ${d.value}` : ''}`,
+      ].join('\n');
     };
     const onTrace = e => draw(e.detail);
     n.frame.addEventListener('x3ui-nook-trace', onTrace);
-    const subs = [...props.map(([key, scale, p$]) => p$.subscribe(x => { if (x != null) FAST[key] = x / scale; })),
-      arc$.subscribe(x => { FAST.layout = x ? 'arc' : 'column'; }),
-      trace$.subscribe(on => { n.frame.trace = !!on; on ? doc.body.append(cv, out) : (cv.remove(), out.remove()); })];
+    const trace = on => { n.frame.trace = !!on; on ? doc.body.append(cv) : cv.remove(); readout.hidden = !on; };
+    trace(true);
     paint();
     n.frame.setPref({hinted: true}); // the lab skips the first-run hint
     if (!win.matchMedia('(any-pointer:coarse)').matches) offs.push((l => () => l.dispose())(n.frame.use(touch)));
     signal.addEventListener('abort', () => {
-      subs.forEach(s => s.unsubscribe()); offs.forEach(f => f()); n.frame.removeEventListener('x3ui-nook-trace', onTrace);
+      offs.forEach(f => f()); n.frame.removeEventListener('x3ui-nook-trace', onTrace); Object.assign(FAST, DEFAULTS);
       doc.body.replaceChildren(); n.dispose(); toaster.dispose(); ui.dispose(); container.replaceChildren();
     });
   });

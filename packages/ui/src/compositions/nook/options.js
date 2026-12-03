@@ -4,6 +4,10 @@
 // (touch), hold-key hints (keyboard), off, and reset for this app. Each preference is a `nook.*` setting; the
 // guide itself is guide.js.
 import {fillMenu} from '../../core/menu.js';
+import {sheet} from '../../internal/driver.js';
+
+// The check of an "on" row: the base sheet's icon-gutter rule has the higher specificity in a menu whose rows have icons
+const OPTIONS_CSS = 'x3ui-menu>[role=menuitemcheckbox][aria-checked=true]::before,x3ui-menu>[role=menuitemradio][aria-checked=true]::before,x3ui-menu>[aria-checked=true]::before{content:"\\2713"/""}';
 
 export function open(nook, view, {ui, at, from}) {
   const T = s => nook.t(s), mq = q => !!ui.win.matchMedia?.(q).matches;
@@ -27,6 +31,9 @@ export function open(nook, view, {ui, at, from}) {
   const touch = mq('(any-pointer:coarse)');
   const menu = ui.doc.createElement('x3ui-menu');
   menu.setAttribute('aria-label', T('Nook options'));
+  // the rows are light-DOM children in the nook's own shadow root: they need the reset and base sheets there
+  const sheets = nook.root.adoptedStyleSheets, need = [ui.css.norm, ui.css.base, sheet(ui, OPTIONS_CSS)].filter(s => s && !sheets.includes(s));
+  if (need.length) nook.root.adoptedStyleSheets = [...need, ...sheets];
   nook.root.append(menu);
   fillMenu(menu, [
     {group: T('Nook · for this app')},

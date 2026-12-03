@@ -458,3 +458,246 @@ describe('nook mobile: ownership and guards', () => {
     expect(f.root.querySelector('.ml')).to.equal(null);
   });
 });
+
+/* ---- touch trial round 1 ---- */
+const status = f => f.root.querySelector('.sr[role=status]');
+const walk = (rules, fn) => [...rules].some(r => fn(r) || (r.cssRules && walk(r.cssRules, fn)));
+const rule = (f, media, needle) => [...f.root.adoptedStyleSheets].some(s => walk(s.cssRules, r => r.conditionText?.includes(media) && r.cssText.toLowerCase().includes(needle.toLowerCase())));
+const rgb = css => { const c = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); c.fillStyle = '#000'; c.fillStyle = css; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+const lum = ([r, g, b]) => { const k = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * k(r) + 0.7152 * k(g) + 0.0722 * k(b); };
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+describe('nook mobile: touch trial round 1', () => {
+  it('the magnified value stays inside the viewport and off the finger, even at the top of the screen', async () => {
+    const f = await ready(mount());
+    const c = await swipe(f, left(3), {release: false});
+    const x = slotX(f, 0);
+    await input('move', x, c.y);
+    await sleep(FAST.dwell + 80);
+    await input('move', x, c.y - 80);
+    const fy = 30;
+    await input('move', x, fy);
+    const r = f.root.querySelector('.ml .x3f-call').getBoundingClientRect();
+    expect(r.top, 'not above the screen').to.be.at.least(0);
+    expect(r.left).to.be.at.least(0);
+    expect(r.right).to.be.at.most(innerWidth);
+    expect(r.bottom > fy - 12 && r.top < fy + 12 && r.left < x + 12 && r.right > x - 12, 'not under the finger').to.equal(false);
+    await input('up', x, fy);
+  });
+
+  it('the strip keeps its clearance above the finger as the finger rises', async () => {
+    const f = await ready(mount());
+    const c = await swipe(f, [[-24, -10], [-48, -20], [-66, -28]], {release: false});
+    await sleep(60);
+    const gap = (c.y - 28) - strip(f).getBoundingClientRect().bottom;
+    expect(gap, 'at least the 64 px of a level swipe').to.be.at.least(60);
+    await input('up', c.x - 66, c.y - 28);
+  });
+
+  it('options too wide for the screen wrap to a second row, too many rows fall back to the menu, and Back is on the thumb side', async () => {
+    const mk = n => ({name: 't.wide', kind: 'choice', label: 'Wide', icon: 'text', quick: 100, value: cell(1), options: Array.from({length: n}, (_, i) => ({value: i + 1, label: `Long option label ${i + 1}`})), run() {}});
+    const old = FAST.stripMax;
+    try {
+      FAST.stripMax = 12;
+      let off = sp.commands.register([mk(6)]);
+      let f = await ready(mount());
+      let c = await swipe(f, left(3), {release: false});
+      await input('move', slotX(f, 0), c.y);
+      await input('up', slotX(f, 0), c.y);
+      expect(await until(() => !!f.root.querySelector('.nf:popover-open'))).to.equal(true);
+      const box = f.root.querySelector('.nf .x3f-strip'), r = box.getBoundingClientRect();
+      expect(box.scrollWidth, 'no hidden scroll').to.be.at.most(box.clientWidth + 1);
+      expect(r.left).to.be.at.least(0);
+      expect(r.right).to.be.at.most(innerWidth);
+      expect(r.height, 'two rows').to.be.above(80);
+      const back = box.querySelector('[aria-label=Back]').getBoundingClientRect(), opts = [...box.querySelectorAll('button:not([aria-label=Back])')].map(b => b.getBoundingClientRect());
+      expect(back.right, 'right hand: Back at the right end').to.be.at.least(Math.max(...opts.map(o => o.right)) - 1);
+      f.root.querySelector('.nf').hidePopover();
+      off();
+      f.remove();
+
+      off = sp.commands.register([mk(12)]);
+      f = await ready(mount());
+      c = await swipe(f, left(3), {release: false});
+      await input('move', slotX(f, 0), c.y);
+      await input('up', slotX(f, 0), c.y);
+      expect(await until(() => menuOpen(f)), 'too many rows: the menu asks').to.equal(true);
+      expect(f.root.querySelector('.nf:popover-open')).to.equal(null);
+      off();
+    } finally { FAST.stripMax = old; }
+  });
+
+  it('Back sits at the left end of the options for a left hand', async () => {
+    const f = await ready(mount({hand: 'left'}));
+    const c = await swipe(f, [[12, 0], [24, 0], [36, 0]], {release: false});
+    await input('move', slotX(f, 3), c.y);
+    await input('up', slotX(f, 3), c.y);
+    expect(await until(() => !!f.root.querySelector('.nf:popover-open'))).to.equal(true);
+    const bs = [...f.root.querySelectorAll('.nf .x3f-strip button')].map(b => [b.getAttribute('aria-label'), b.getBoundingClientRect().left]);
+    expect(bs[0][0]).to.equal('Back');
+    expect(bs[0][1]).to.equal(Math.min(...bs.map(b => b[1])));
+  });
+
+  it('a screen reader hears the lit slot and the cancel, and nothing once the gesture ends', async () => {
+    const f = await ready(mount());
+    const c = await swipe(f, left(3), {release: false});
+    expect(status(f).closest('[aria-hidden=true]'), 'outside the drawing layer').to.equal(null);
+    expect(status(f).getAttribute('role')).to.equal('status');
+    await input('move', slotX(f, 1), c.y);
+    expect(await until(() => status(f).textContent === 'Back 10 s')).to.equal(true);
+    await input('move', slotX(f, 1) + 4, c.y);
+    await sleep(300);
+    expect(status(f).textContent, 'no repeat while it is the same slot').to.equal('Back 10 s');
+    await input('move', c.x, c.y);
+    expect(await until(() => status(f).textContent === 'Let go to cancel')).to.equal(true);
+    await input('up', c.x, c.y);
+    expect(await until(() => status(f).textContent === '')).to.equal(true);
+  });
+
+  it('a screen reader hears the value while ranging', async () => {
+    const f = await ready(mount());
+    const c = await swipe(f, left(3), {release: false});
+    const x = slotX(f, 0);
+    await input('move', x, c.y);
+    await sleep(FAST.dwell + 80);
+    await input('move', x, c.y - 80);
+    await input('move', x, c.y - 80 - FAST.dead - 60);
+    expect(await until(() => /^Seek: \d+:\d\d$/.test(status(f).textContent), 1500), status(f).textContent).to.equal(true);
+    await input('up', x, c.y - 80 - FAST.dead - 60);
+  });
+
+  it('a resize mid-swipe runs nothing', async () => {
+    const f = await ready(mount());
+    f.trace = true;
+    const ends = [];
+    f.addEventListener('x3ui-nook-trace', e => e.detail.end && ends.push(e.detail.end));
+    const c = await swipe(f, left(3), {release: false});
+    await input('move', slotX(f, 1), c.y);
+    window.dispatchEvent(new Event('resize'));
+    await frames(2);
+    await input('up', slotX(f, 1), c.y);
+    await sleep(80);
+    expect(ends).to.deep.equal(['cancel']);
+    expect(ran).to.deep.equal([]);
+    expect(strip(f)).to.equal(null);
+  });
+
+  it('a drag that moved but never locked opens nothing; a tap does', async () => {
+    const f = await ready(mount());
+    await swipe(f, [[0, 14]]);
+    await sleep(100);
+    expect(menuOpen(f), 'down').to.equal(false);
+    await swipe(f, [[14, 0]]);
+    await sleep(100);
+    expect(menuOpen(f), 'outward').to.equal(false);
+    await swipe(f, [[-14, 0], [0, 0]]);
+    await sleep(100);
+    expect(menuOpen(f), 'back to the start').to.equal(false);
+    await swipe(f, []);
+    expect(await until(() => menuOpen(f)), 'a tap').to.equal(true);
+  });
+
+  it('a drift up before a clearly sideways swipe still becomes the strip; a diagonal stays the menu', async () => {
+    const f = await ready(mount());
+    const c = await swipe(f, [[-3, -12], [-50, -14], [-100, -14]], {release: false});
+    expect(slots(f).length, 'the strip').to.be.greaterThan(0);
+    await input('move', slotX(f, 1), c.y - 14);
+    await input('up', slotX(f, 1), c.y - 14);
+    expect(await until(() => ran.at(-1)?.[0] === 'back')).to.equal(true);
+    await swipe(f, [[-30, -30], [-60, -60], [-90, -90]]);
+    expect(await until(() => menuOpen(f)), 'diagonal 45 degrees').to.equal(true);
+  });
+
+  it('forced colours keep the strip boundary and selection, and reduced motion stops the scale (emulated)', async () => {
+    const f = await ready(mount());
+    expect(rule(f, 'forced-colors', 'Highlight'), 'selection').to.equal(true);
+    expect(rule(f, 'forced-colors', '.x3f-g::after'), 'range fill').to.equal(true);
+    try {
+      await executeServerCommand('media', {forcedColors: 'active', reducedMotion: 'reduce'});
+      const c = await swipe(f, left(3), {release: false});
+      await input('move', slotX(f, 1), c.y);
+      const s = strip(f), hotSlot = slots(f)[hot(f)];
+      expect(getComputedStyle(s).borderTopWidth, 'forced colours: a system-colour boundary').to.equal('1px');
+      expect(getComputedStyle(hotSlot).transitionDuration, 'reduced motion: no scale animation').to.equal('0s');
+      expect(getComputedStyle(hotSlot).transform).to.equal('none');
+      await input('up', slotX(f, 1), c.y);
+    } finally { await executeServerCommand('media', {forcedColors: 'none', reducedMotion: 'no-preference'}).catch(() => {}); }
+  });
+
+  it('the hold ring is fully opaque while it grows and meets 3:1', async () => {
+    const f = await ready(mount());
+    const c = centre(f);
+    await input('down', c.x, c.y);
+    await sleep(250);
+    const cs = getComputedStyle(f.root.querySelector('.ml .rg'));
+    expect(cs.opacity).to.equal('1');
+    expect(contrast(rgb(cs.borderTopColor), rgb(getComputedStyle(f.handle).backgroundColor))).to.be.at.least(3);
+    await input('up', c.x, c.y);
+  });
+
+  it('no tooltip names the nook during or after a touch gesture', async function () {
+    if (!TOUCH) this.skip(); // a mouse gets its hover tooltip
+    const f = await ready(mount());
+    const c = await swipe(f, left(3), {release: false});
+    await sleep(900);
+    const open = () => [...document.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open'));
+    expect(open(), 'during').to.equal(false);
+    await input('up', c.x - 36, c.y);
+    await sleep(200);
+    expect(open(), 'after').to.equal(false);
+  });
+
+  it('the quick row exposes an unavailable command as aria-disabled with its reason; a sheet has a named close control', async () => {
+    const off = sp.commands.register([{name: 't.off', label: 'Sync', icon: 'refresh', quick: 50, disabled: 'You are offline', run() {}}]);
+    try {
+      const f = await ready(mount());
+      await f.open('menu');
+      const m = f.root.querySelector('x3ui-popover.menu'), b = m.querySelector('.qr [data-name="t.off"]');
+      expect(b.getAttribute('aria-disabled')).to.equal('true');
+      expect(b.getAttribute('aria-description')).to.equal('You are offline');
+      expect(m.querySelector('.qr [data-name="t.back"]').hasAttribute('aria-disabled')).to.equal(false);
+      f.close();
+      await sleep(150);
+      m.setAttribute('presentation', 'sheet');
+      await f.open('menu');
+      expect(await until(() => m.matches(':state(sheet)'))).to.equal(true);
+      const cl = m.querySelector('.cl');
+      expect(cl.getAttribute('aria-label')).to.equal('Close');
+      expect(cl.getBoundingClientRect().width, 'shown on a sheet, 44 px').to.be.at.least(44);
+      cl.click();
+      expect(await until(() => !menuOpen(f))).to.equal(true);
+    } finally { off(); }
+  });
+
+  it('nook options use the menu row styles and show a switch\'s state', async () => {
+    const f = await ready(mount());
+    await f.setPref({haptics: true});
+    await frames(2);
+    await f.open('options');
+    const m = f.root.querySelector('x3ui-menu'), items = [...m.querySelectorAll('[role^=menuitem]')];
+    const cs = getComputedStyle(items.find(b => b.textContent.includes('Guide')));
+    expect(cs.borderTopWidth, 'no UA button border').to.equal('0px');
+    expect(cs.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    const vib = items.find(b => b.textContent.includes('Vibration'));
+    if (vib) {
+      expect(vib.getAttribute('aria-checked')).to.equal('true');
+      expect(getComputedStyle(vib, '::before').content).to.contain('✓');
+    }
+  });
+
+  it('range and panel controls in the tap presentations are 44 px high', async () => {
+    const f = await ready(mount());
+    const {present} = await import('../../src/compositions/nook/present.js');
+    const u = ui;
+    await present(f, sp.commands.get('t.seek'), {ui: u, input: 'touch-tap', at: {x: 300, y: 400}});
+    const slider = f.root.querySelector('.nf input[type=range]');
+    expect(slider, 'the range strip').to.not.equal(null);
+    expect(slider.getBoundingClientRect().height).to.be.at.least(44);
+    f.root.querySelector('.nf').hidePopover();
+    await present(f, {name: 't.panel', label: 'Panel', enabled: true, kind: 'do', params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui: u, input: 'touch-tap', at: {x: 300, y: 400}});
+    const rows = [...f.root.querySelectorAll('.nfp label')];
+    expect(rows.length).to.equal(2);
+    for (const r of rows) expect(r.getBoundingClientRect().height).to.be.at.least(44);
+    f.root.querySelector('.nf').hidePopover();
+  });
+});

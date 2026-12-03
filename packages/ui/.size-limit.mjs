@@ -65,8 +65,8 @@ export default [
   entry('@3sln/ui/nook: menu (lazy)', 'src/compositions/nook/menu.js', 3.1), // 3.0: freezes the commands driver's context (P5.6)
   entry('@3sln/ui/nook: options (lazy)', 'src/compositions/nook/options.js', 2),
   entry('@3sln/ui/nook: guide (lazy)', 'src/compositions/nook/guide.js', 3.2), // ~3.0: the guide, its practice scope and the first-run hint; mostly English text (D-pending in P3.4)
-  entry('@3sln/ui/nook: touch (lazy)', 'src/compositions/nook/mobile.js', 6), // 5.4: the gesture engine + its own sheet; coarse-pointer devices only (D-pending in P3.2)
-  entry('@3sln/ui/nook: tap presentations (lazy)', 'src/compositions/nook/present.js', 2.6), // 2.48: strip, panel and step for an item that asks (P5.11)
+  entry('@3sln/ui/nook: touch (lazy)', 'src/compositions/nook/mobile.js', 6.8), // 6.63 after P5.32 (live status, viewport clamping, forced-colours/reduced-motion CSS); 5.4 before: the gesture engine + its own sheet; coarse-pointer devices only (D-pending in P3.2)
+  entry('@3sln/ui/nook: tap presentations (lazy)', 'src/compositions/nook/present.js', 3), // 2.88 after P5.32 (wrapping strip, thumb-side Back, viewport clamp, menu fallback); 2.48 before: strip, panel and step for an item that asks (P5.11)
   entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 5.4), // 5.27: + the hint mode (keys owned until Alt lifts), the status region, paramsOf (P5.11; was 4.5; own code + internal anchors ~1.2 counted again, D075)
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
   entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 5), // 4.92: a select folds into More as a submenu, value-fit floors, parked fields, menu typeahead (P5.19); 4.25: roving, commands mirror, RTL, coarse targets; the element resolves its driver (P5.3a); measure-once folding, focus handoff, menu hints and reasons (P5.17)

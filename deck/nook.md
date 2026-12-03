@@ -25,7 +25,7 @@ The nook has three depths, the same in every app:
 
 **Nook options** is the nook's own menu: the guide and the nook's preferences for this app. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it.
 
-**Quick items keep their places.** Slot 3 is always the same item, even when that item can't run right now. It stays in place, dimmed, and says why when picked. Phones show 4 to 6 slots depending on width (4 at 320 px, 5 at 390 px, 6 at 430 px); with a keyboard there are up to 9.
+**Quick items keep their places.** Slot 3 is always the same item, even when that item can't run right now. It stays in place, dimmed, and says why when picked. Touch screens show 4 to 6 slots depending on width (4 at 320 px, 5 at 390 px, 6 at 430 px and on tablets, which never show more than 6); with a keyboard there are up to 9. A strip only shows the slots that fit between the nook and the far edge of the screen at 44 px each; the rest are in the menu.
 
 **What picking a quick item does:** a plain action runs, a toggle flips, and a two-option choice flips. A choice with three or more options, a range (like a seek position) or a command with [parameters](./?c=%2Fcommands.md) asks instead of guessing, in the most direct way for the input: the options in place of the strip, options that follow the finger, the hold-Alt row, a small panel, or the menu's field. The [fields](./?c=%2Ffields.md) resolver picks which, and the [nook lab](./?c=%2Fnook-lab.md) shows every case. Actions close the nook; switches keep it open.
 
@@ -33,7 +33,7 @@ The nook has three depths, the same in every app:
 
 Every gesture starts on the nook and belongs to it until the finger lifts. Nothing underneath reacts, not even a seek bar the swipe crosses.
 
-Try it in the phone below, an audiobook app with the nook docked in its tab bar. A mouse drag works the same way.
+Try it in the phone below, an audiobook app with the nook docked in its tab bar. Its width toggle (320, 390, 430) shows the 4, 5 and 6 slot cases. A mouse drag works the same way.
 
 <deck-demo id="x3ui-nook-touch" src="/demos/nook-touch.js"></deck-demo>
 
@@ -41,21 +41,25 @@ Try it in the phone below, an audiobook app with the nook docked in its tab bar.
 |---|---|
 | Tap | Opens the menu. Screen readers: double-tap opens the same menu |
 | Swipe sideways, toward the middle of the screen | Shows the quick strip **above your finger**: icons only, slot 1 nearest your thumb. The slot under your finger lights up with its name. Let go to run it |
-| Swipe up, or diagonally | Opens the menu once your finger has gone 80 px up, or on a flick |
+| Swipe up, or diagonally | Ready once your finger has gone 80 px up (the pill reads "Let go to open the menu"); the menu opens when you let go. A quick flick up opens it too |
 | Hold until the ring fills, then let go without moving | Opens nook options. Moving after the hold is still a swipe |
 | Slide back to where you started | Cancels (the ring turns red: "Let go to cancel"). Sliding well past the last slot also cancels |
-| Let go on a choice, range or command with parameters | A few options replace the strip, as buttons to tap, with Back; a range gets − and + around a slider. Several parameters open a small panel above the nook with Run on your thumb's side. Many options or typed values open the menu, asking in its field |
+| Let go on a choice, range or command with parameters | A few options replace the strip, as buttons to tap, with Back on your thumb's side (they wrap to a second row when the screen is narrow; more than two rows open the menu instead); a range gets − and + around a slider. Several parameters open a small panel above the nook with Run on your thumb's side. Many options or typed values open the menu, asking in its field |
 | Rest on a choice or range, then slide up | Its options appear above your finger and away from your thumb. Keep sliding up to move through them and let go to pick. A range shows its value above your finger: up is more, down is less |
 
 Details you can feel:
 
 - **Sideways or up** is decided after the finger moves 16 px, by angle: less than 35° from horizontal is sideways. The **Swipe sensitivity** option changes that distance to 26 px (gentle) or 10 px (quick).
 - **The slot depends only on distance** from the nook (56 px slots, shrinking to 44 px to fit), so a fast blind flick picks the same slot as a slow drag.
-- **The strip sits 92 px above your finger** and runs inward, away from the screen edge, so your thumb never covers it.
+- **The strip sits 92 px above your finger** and runs inward, away from the screen edge, so your thumb never covers it. It rises with your finger, so the gap stays; the strip, its captions, the magnified option or value and the cancel cue always stay inside the screen and its safe areas, and a value that can't fit above your finger moves beside it.
+- **A short drag is not a tap.** A drag that moves past 10 px but never becomes a swipe (down, outward, or back to where you started) does nothing; only a tap opens the menu.
+- **A swipe that starts with a small upward drift** and then clearly goes sideways (under 35° from horizontal) before it is 80 px up becomes the strip.
+- **Past the end of the strip** the "Let go to cancel" cue follows your finger and the strip dims.
 - **Sliding up from a slot.** Rest 150 ms on the slot first; sweeping past doesn't arm it (a small caret lights when it's armed), and slide up 60 px. Nothing is ever under your fingertip: the options sit above it and to the side, and the one you are on shows magnified above your finger. What you pick depends only on how far you have slid since they appeared (36 px per option), so a short or long first slide picks the same way. Back to where they appeared, or far off to the side, says "Let go to cancel". Slide back down to return to the strip. A changed range comes with Undo when nook has the [toast](./?c=%2Ftoast.md) driver. Items without a drag form (several parameters, typed values) say "Let go to choose" and open their tap form.
 - **No quick items?** A sideways swipe opens the menu on release instead.
 - **Vibration.** On Android, slot and option changes, a full hold ring and a slide up give a short tick, unless **Vibration** is off in nook options. iOS browsers can't vibrate.
-- **Interrupted gestures run nothing.** If the nook turns off, moves, or a dialog opens mid-swipe, letting go does nothing.
+- **Interrupted gestures run nothing.** If the nook turns off, moves, the screen rotates or resizes, or a dialog opens mid-swipe, letting go does nothing.
+- **No tooltip** appears on the nook during or after a touch gesture; holding it is how you get its options.
 - The floating nook stays clear of the system's edge gestures, and steps aside while the on-screen keyboard is up.
 
 ### On desktop
@@ -193,7 +197,7 @@ Marks a spot in the app's chrome where the nook can dock, such as the last cell 
 - Button mode is the person's choice: `auto` (docked when the app shows a visible dock, else floating), `docked` or `floating`.
 - The floating button sits in the bottom corner of the person's hand. It's a physical side: right stays right on a right-to-left page.
 - Its centre is at least 48 px from the side edge and 56 px from the bottom, above the safe area and the app's own bottom chrome. Its hit area grows inward and upward only, away from the system back and home gestures. Don't put a floating action button on the nook's side.
-- Set `--x3-app-inset-bottom` to the height of the app's own bottom chrome. While floating, the nook reserves `--x3-overlay-inset-bottom`, so toasts and mini players sit above it. Docked or off, it reserves nothing.
+- Set `--x3-app-inset-bottom` to the height of the app's own bottom chrome (a mini player, a transport bar) while the nook floats, so the nook sits above it and never covers its readouts or seek bar: `x3ui-nook-frame:state(floating) { --x3-app-inset-bottom: 68px; }`. While floating, the nook reserves `--x3-overlay-inset-bottom`, so toasts and mini players sit above it. Docked or off, it reserves nothing.
 - With a mouse, the floating button fades to 45% while the pointer is more than 160 px away, and returns on approach, hover or focus.
 
 ### Quick items
@@ -277,6 +281,8 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 - The button is named "Nook", with `aria-haspopup` and `aria-expanded`. A docked cell is named by its label and described as "Nook". The quick row is a labelled toolbar of buttons, with `aria-pressed` on toggles. Menu groups are labelled groups. Shortcuts go in `aria-keyshortcuts`.
 - Arrow keys, Home and End move along the quick row as drawn. On touch slot 1 is nearest the thumb; with a keyboard slot 1 is leftmost.
 - The guide announces each step as it's done.
+- **During a touch gesture** a polite status message says what letting go would do: the slot under the finger (and "Unavailable: reason"), the option or value while sliding up (settled for a moment first, so sweeping is not a stream), "Let go to cancel", "Let go to open the menu", and "Let go for nook options" when the hold ring is full. Everything a gesture can do is also in the menu, whose quick row marks an unavailable command `aria-disabled` with its reason as the description, and the menu sheet has a Close button. Quick items and Nook options (both in the menu) reach the same commands and settings without a gesture.
+- Forced colours keep the strip's boundary and selection (Highlight) and the range track; reduced motion drops the slot and option scale; the hold ring stays at 3:1 contrast while it grows; options and panel controls are at least 44 px.
 - Every fast path has a plain one: an item that asks opens its options as buttons, a panel of labelled fields, or the menu's field, from a tap, Enter or a click. The hold-Alt row announces its options or value through a status message, and the panel and option strips take focus (arrows move between options, Tab between fields, Enter picks or runs, Escape closes).
 
 ## Customising
@@ -312,7 +318,7 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 | `root` | the shadow root the nook's overlay lives in |
 | `quick()` | the current quick slots |
 | `runQuick(i, {source, signal})` | pick quick slot `i`; returns `{ok, why}`, or `{expand: state}` for an item that asks (the caller presents it) |
-| `trace` | set to `true` to get an `x3ui-nook-trace` event per touch step (`detail`: position, phase, slot, lift, target, value, how it ended); the [nook lab](./?c=%2Fnook-lab.md) draws them |
+| `trace` | set to `true` to get an `x3ui-nook-trace` event per touch step (`detail`: position, phase, slot, lift, distance, angle, time, target, value, how it ended); the [nook lab](./?c=%2Fnook-lab.md) draws them |
 | `open(view, {at})` | open `menu`, `options`, `quick-items`, `find`, `palette`, `keys` or `guide`. `find` opens the search driver, else the palette driver, else the menu's field |
 | `close()`, `toggle(view)` | close, or toggle a view |
 | `setPref(patch)` | set nook settings by name: `{enabled, hand, handle, quick, sensitivity, haptics, holdHints, hinted}` |

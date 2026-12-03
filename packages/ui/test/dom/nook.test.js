@@ -269,7 +269,7 @@ describe('x3ui-nook-frame: menu and options', () => {
     expect(handleOf(f).getAttribute('aria-expanded')).to.equal('true');
     expect(quickRow(f).map(b => b.dataset.name)).to.deep.equal(['go.search', 'fmt.bold', 'fmt.clear', 'go.home']);
     const clear = quickRow(f)[2];
-    expect(clear.getAttribute('aria-disabled')).to.equal('', 'unavailable keeps its slot, dimmed');
+    expect(clear.getAttribute('aria-disabled')).to.equal('true', 'unavailable keeps its slot, dimmed');
     expect(clear.title).to.contain('nothing selected');
     expect(heads(f)).to.include.members(['Go to', 'Format', 'App', 'Nook']);
     expect(heads(f).at(-1)).to.equal('Nook');

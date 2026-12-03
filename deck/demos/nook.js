@@ -45,6 +45,14 @@ export default driver => {
           <p style="margin:0">It was late when the last train left. The nook moved into this dialog: open it to change the text size or close the reader.</p></div></dialog>
       </x3ui-nook-frame>`;
     container.append(app);
+    // the tabs are this page's own: they mark the current section and never navigate the deck
+    app.addEventListener('click', e => {
+      const a = e.target.closest?.('.tabbar a');
+      if (!a) return;
+      e.preventDefault();
+      for (const t of app.querySelectorAll('.tabbar a')) t === a ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current');
+      if (a.hash === '#search') app.querySelector('input').focus();
+    }, {signal});
     const say = narrate();
     const $ = s => app.querySelector(s), frame = $('x3ui-nook-frame'), reader = $('dialog');
     const books = ['The Long Road', 'Quiet Rivers', 'Paper Moons'];
