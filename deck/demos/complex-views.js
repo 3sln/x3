@@ -1,4 +1,5 @@
 import * as toolbar from '@3sln/ui/toolbar';
+import * as toastDrv from '@3sln/ui/toast';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
@@ -44,16 +45,18 @@ export default driver => {
       'Scroll sideways: the track headers shrink to initials, and keep a mark for mute, solo and the worst state.'));
     const say = narrate();
     const cv = container.querySelector('#cv'), scroll = container.querySelector('#scroll');
-    const app = createApp({ui, cmd: commands, flags, say, cv, signal});
-    flags.track(app.grid, 'timeline');
+    const toaster = toastDrv.install(ui);
+    const app = createApp({ui, cmd: commands, flags, say, cv, signal, toast: toaster, keyHints: {mute: keys.format('M'), solo: keys.format('O')}});
+    flags.track(cv, 'timeline');
+    flags.track(app.grid, 'timeline-grid');
     installDetail(app);
     installGrid(app);
     const offCommands = installCommands(app);
     const playIcon = app.playing.onDirty(() => cv.querySelectorAll('.cv-bars [data-command="timeline.play"] x3ui-icon, .cv-play x3ui-icon').forEach(i => i.setAttribute('key', app.playing.getValue() ? 'pause' : 'play')));
 
     container.querySelector('#zoom').addEventListener('input', e => {
-      app.zoom(app.fit * (app.max / app.fit) ** +e.target.value);
-      say('Zoomed around the focused clip, or the playhead if the clip is out of view.');
+      app.zoom(app.fit * (app.max / app.fit) ** +e.target.value, app.anchorXs(true));
+      say('Zoomed around the selected clips, or the middle of what you see when nothing is selected.');
     }, {signal});
     container.querySelector('#done').addEventListener('click', () => { app.setSel([]); say('Selection mode off.'); }, {signal});
 
@@ -69,7 +72,7 @@ export default driver => {
       if (collapsed && !x && !(collapsed = false)) say('Back at the start, so the headers are full width again.');
     }); }, {passive: true, signal});
 
-    const ro = new ResizeObserver(() => app.resize());
+    const ro = new ResizeObserver(() => { app.resize(); cv.querySelectorAll('x3ui-toolbar').forEach(t => t.refresh?.()); });
     ro.observe(cv);
     app.resize();
     const subs = [phone$.subscribe(v => { cv.toggleAttribute('data-phone', !!v); app.hideDetail(); app.resize(); }),

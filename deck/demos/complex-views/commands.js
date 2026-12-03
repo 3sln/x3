@@ -5,14 +5,15 @@ import {stateOf} from './data.js';
 // the keyboard all read it, so they always agree on the label, the state and what is available.
 export function installCommands(app) {
   const {cmd, flags, doc, sel, playing, history, sec, cursorTrack, zoomRatio} = app;
-  const inGrid = flags.cell('timeline.focused');
-  const key = (keys) => ({keys, when: inGrid});
+  // keys work wherever focus is in the view (grid, toolbars); Space stays the grid's, since on a toolbar button it presses the button
+  const inView = flags.cell('timeline.focused'), inGrid = flags.cell('timeline-grid.focused');
+  const key = (keys, when = inView) => ({keys, when});
   const clips = (d, s) => d.flatMap(t => t.clips).filter(c => s.includes(c.id));
   const needs = 'Select a clip first';
   const flag = (k) => derive([doc, sel, cursorTrack], (d, s, ct) => { const ts = app.targetTracks(d, s, ct).map(i => d.find(t => t.id === i)); return ts.length > 0 && ts.every(t => t[k]); });
   return cmd.register([
     {name: 'timeline.play', label: derive([playing], p => (p ? 'Pause' : 'Play')), icon: derive([playing], p => (p ? 'pause' : 'play')), group: 'Timeline',
-      keys: [key('Space')], run: () => app.togglePlay()},
+      keys: [key('Space', inGrid)], run: () => app.togglePlay()},
     {name: 'timeline.split', label: 'Split at playhead', icon: 'chapters', group: 'Timeline', keys: [key('S')],
       disabled: derive([doc, sel, sec], (d, s, at) => (!s.length ? needs : app.splitTargets(s, at, d).length ? false : 'Move the playhead into a selected clip')), run: () => app.split()},
     {name: 'timeline.mute', label: 'Mute', icon: 'mute', kind: 'toggle', group: 'Timeline', keys: [key('M')], value: flag('muted'),

@@ -403,6 +403,31 @@ describe('@3sln/ui/toolbar: CSS-hidden children, disabled entries, event', () =>
     } finally { st.remove(); }
   });
 
+  it('keeps its tab stop on a rendered item when the first one is hidden (CSS), and moves it when that changes', async () => {
+    const st = document.createElement('style');
+    st.textContent = '.gone{display:none!important}';
+    document.head.append(st);
+    try {
+      const before = document.createElement('button'), after = document.createElement('button');
+      const m = mount(BTN('A', 'class="gone"') + BTN('B') + BTN('C'), {width: 400});
+      m.wrap.before(before); m.wrap.after(after);
+      offs.push(() => { before.remove(); after.remove(); });
+      await frames(4);
+      const tabbable = () => [...m.bar.children].filter(c => c.getAttribute('tabindex') === '0' && c.checkVisibility()).map(c => c.getAttribute('aria-label'));
+      expect(tabbable(), 'the hidden first item holds no stop').to.deep.equal(['B']);
+      before.focus();
+      await sendKeys({press: 'Tab'});
+      expect(active(m.root).getAttribute('aria-label'), 'Tab lands in the toolbar').to.equal('B');
+      m.bar.children[0].classList.remove('gone');
+      m.bar.children[1].classList.add('gone');
+      m.bar.children[2].classList.add('gone');
+      active(m.root).blur();
+      m.bar.refresh();
+      await frames(3);
+      expect(tabbable(), 'a hidden active item hands the stop on').to.deep.equal(['A']);
+    } finally { st.remove(); }
+  });
+
   it('renders a disabled overflow entry dimmed with its reason', async () => {
     const m = mount(BTN('A', 'data-priority="9"') + BTN('B', 'aria-disabled="true" aria-description="Nope"') + BTN('C'), {width: 60});
     await frames(4);

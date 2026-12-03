@@ -1,22 +1,22 @@
-import {TOTAL, glyph, stateOf, worst, time, clipName, trackName, itemsOf, WORDS} from './data.js';
+import {TOTAL, glyph, stateOf, worst, time, clipName, trackName, itemsOf, aggName, WORDS} from './data.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[ch]);
 
-/** The cells of a track's lane at the current zoom: one gridcell per clip or merged group. */
-export function laneHtml(track, px, tiny, hit) {
-  return itemsOf(track, px, tiny, hit).map((it, i) => {
+const px1 = n => `${Math.round(n * 100) / 100}px`;
+/** The cells of a track's lane at the current zoom: one gridcell per clip or merged group, laid out in px. */
+export function laneHtml(track, px, hit, end) {
+  return itemsOf(track, px, hit, end).map(it => {
+    const box = `inset-inline-start:${px1(it.left)};inline-size:${px1(it.width)};--vm:${px1(it.vl - it.left)};--vw:${px1(it.vw)}`;
     if (it.agg) {
-      const g = it.agg, st = worst(g.map(stateOf)), t = g[0].t, d = g.at(-1).t + g.at(-1).d - t;
-      const issues = g.filter(c => stateOf(c)).length;
-      const name = `${g.length} clips, ${time(t)} to ${time(t + d)}${issues ? `, ${issues} with ${WORDS[st]} or other states` : ''}. Activate to zoom in`;
+      const g = it.agg, st = worst(g.map(stateOf)), t = g[0].t, d = g.at(-1).t + g.at(-1).d - t, name = aggName(g);
       return `<div class="cv-clip cv-agg" role="gridcell" tabindex="-1" data-key="a:${g[0].id}" data-ids="${g.map(c => c.id).join(' ')}" data-t="${t}" data-d="${d}" data-state="${st}"
-        aria-colindex="${i + 2}" aria-selected="false" aria-label="${esc(name)}" data-tip="${esc(name)}" style="--t:${t};--d:${d}">
+        aria-selected="false" aria-label="${esc(name)}" aria-description="Activate to zoom in" data-tip="${esc(name)}" style="${box}">
         <span class="cv-vis"><span class="cv-in">${glyph(st) || '<x3ui-icon class="cv-glyph" key="layers"></x3ui-icon>'}<span class="cv-n">${g.length}</span></span></span></div>`;
     }
-    const c = it.clip, st = stateOf(c);
+    const c = it.clip, st = stateOf(c), name = clipName(c, track);
     return `<div class="cv-clip" role="gridcell" tabindex="-1" data-key="${c.id}" data-ids="${c.id}" data-t="${c.t}" data-d="${c.d}" data-state="${st}"
-      aria-colindex="${i + 2}" aria-selected="false" aria-haspopup="dialog" aria-expanded="false"${c.working ? ' aria-busy="true"' : ''}
-      aria-label="${esc(clipName(c, track))}" style="--t:${c.t};--d:${c.d}"><span class="cv-vis"><span class="cv-in">${glyph(st)}<span class="cv-label">${esc(c.label)}</span>${
+      aria-selected="false" aria-haspopup="dialog" aria-expanded="false"${c.working ? ' aria-busy="true"' : ''}
+      aria-label="${esc(name)}" data-tip="${esc(name)}" style="${box}"><span class="cv-vis"><span class="cv-in">${glyph(st)}<span class="cv-label">${esc(c.label)}</span>${
       c.issues.length > 1 && !c.working ? `<span class="cv-count" aria-hidden="true">${c.issues.length}</span>` : ''}</span></span></div>`;
   }).join('');
 }
@@ -25,8 +25,12 @@ export function laneHtml(track, px, tiny, hit) {
 export function headHtml(track) {
   const st = worst(track.clips.map(stateOf));
   return `<span class="cv-name">${esc(track.name)}</span><span class="cv-ini" aria-hidden="true">${esc(track.name.slice(0, 2))}</span>
-    <span class="cv-marks" aria-hidden="true">${glyph(st, '')}${track.muted ? '<x3ui-icon key="mute"></x3ui-icon>' : ''}${track.solo ? '<x3ui-icon key="headphones"></x3ui-icon>' : ''}</span>
-    <span class="cv-tools"><button class="x3-quiet" tabindex="-1" data-tool="mute" aria-pressed="${track.muted}" aria-label="Mute ${esc(track.name)}">M</button><button class="x3-quiet" tabindex="-1" data-tool="solo" aria-pressed="${track.solo}" aria-label="Solo ${esc(track.name)}">S</button></span>`;
+    <span class="cv-marks" aria-hidden="true">${glyph(st, '')}${track.muted ? '<x3ui-icon key="mute"></x3ui-icon>' : ''}${track.solo ? '<x3ui-icon key="headphones"></x3ui-icon>' : ''}</span>`;
+}
+/** Mute and Solo for the mouse. They sit beside the header cell, outside the accessibility tree: M, O and the track detail do the same. */
+export function toolsHtml(track, keys) {
+  const tip = (w, k) => `${w} ${esc(track.name)}${k ? ` ${k}` : ''}`;
+  return `<button class="x3-quiet" tabindex="-1" data-tool="mute" aria-pressed="${track.muted}" aria-label="Mute ${esc(track.name)}" data-tip="${tip('Mute', keys.mute)}"><x3ui-icon key="mute"></x3ui-icon></button><button class="x3-quiet" tabindex="-1" data-tool="solo" aria-pressed="${track.solo}" aria-label="Solo ${esc(track.name)}" data-tip="${tip('Solo', keys.solo)}"><x3ui-icon key="headphones"></x3ui-icon></button>`;
 }
 export const headLabel = trackName;
 

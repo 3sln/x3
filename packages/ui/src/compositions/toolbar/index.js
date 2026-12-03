@@ -25,6 +25,7 @@
 // "more" button; ArrowDown on it opens the menu. Fields keep their own arrows (a `select` keeps only Up and
 // Down) and stay in the tab order. If More goes away while it (or its menu) has focus, focus moves on to the
 // button that was focused in the menu, else the last control.
+// The tab stop always sits on a rendered control (one hidden by CSS or `hidden`, or removed, hands it on).
 // `refresh()` re-measures (after fonts or labels change). Children hidden by CSS (not just `hidden`) are skipped.
 // Event `x3ui-overflow` {folded} when the set changes (bubbles, composed). A disabled entry renders dimmed.
 // `install(ui, {commands})` defines the element and returns the driver: {commands, css: {toolbar}, dispose()}.
@@ -324,7 +325,7 @@ function define(win) {
       rows[((n % rows.length) + rows.length) % rows.length].focus({preventScroll: true});
     }
 
-    #members() { return [...this.children].filter(c => !c.hidden && c.matches(STOP) && !c.disabled).concat(this.#more.hidden ? [] : [this.#more]); }
+    #members() { return [...this.children].filter(c => !c.hidden && c.matches(STOP) && !c.disabled && c.checkVisibility()).concat(this.#more.hidden ? [] : [this.#more]); }
     #stops() { return this.#members().filter(c => !c.matches(FIELD)); }
     /** One tab stop: the active control is tabbable, every other button is not. Fields stay tabbable, except that
      *  while focus is outside and the remembered control comes after them, they are parked so Tab lands on it. */
