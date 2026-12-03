@@ -201,3 +201,26 @@ test('validate and conflicts work per record', () => {
   assert.deepEqual(v.problems.map(p => [p.reason, p.with]), [['duplicate', ['a#1']]]);
   assert.equal(keys.validate('a#1', 'y').problems.length, 0, 'a record never clashes with itself');
 });
+
+test('a value override for an app record: runs, labels, persists, reloads and resets', async () => {
+  const {keys, commands, km, storage} = rig();
+  km.load('app');
+  const size = cell(3);
+  commands.register({name: 'size', label: 'Text size', kind: 'range', min: 0, max: 100, step: 1, value: size, run: v => size.setValue(v),
+    keys: [{keys: 'l', args: {by: 10}}, {keys: 'j', args: {by: -10}}]});
+  const id = keys.list().find(e => e.keys[0] === 'l').id;
+  km.change(id, {args: {by: 15}});
+  assert.deepEqual(km.user().change[id], {args: {by: 15}});
+  assert.equal(keys.list().find(e => e.id === id).custom, true);
+  assert.equal(keys.list().find(e => e.id === id).label, 'Text size: +15');
+  keys.handle(key('l')); await tick();
+  assert.equal(size.getValue(), 18);
+  assert.deepEqual(parseLayer(storage.data[storageKey('app')]).layer.change[id], {args: {by: 15}});
+  km.load('app'); // read back
+  keys.handle(key('l')); await tick();
+  assert.equal(size.getValue(), 33, 'after a reload');
+  km.change(id, {args: undefined});
+  assert.deepEqual(km.user().change, {}, 'back to the app\'s value: nothing stored');
+  keys.handle(key('l')); await tick();
+  assert.equal(size.getValue(), 43);
+});

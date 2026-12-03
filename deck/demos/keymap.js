@@ -30,12 +30,14 @@ export default driver => {
         <div class="bar">
           <button class="x3-primary" data-command="rec.toggle">Record</button>
           <button class="x3-secondary" data-command="rec.export">Export</button>
+          <button class="x3-quiet" data-edit>Keyboard shortcuts…</button>
           <span id="status"></span>
         </div>
         <h4>Keyboard shortcuts</h4>
       </div>
       <x3ui-key-hints></x3ui-key-hints>`;
     container.append(app);
+    app.querySelector('[data-edit]').addEventListener('click', () => keymap.edit());
     const say = narrate();
     const status = app.querySelector('#status');
     const recording = cell(false), at = cell(60);

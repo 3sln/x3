@@ -3185,7 +3185,55 @@ core patches.
     button. With the source reverted all failed except the reduced-motion one (it already held).
   - Harness (Chromium): 844x390 touch with a 190 px keyboard: Search list 140 px, tap plays a result; settings demo sheet shows and
     a tap toggles Justify; 1280x800 RTL: sibling Add shortcut buttons, range arrows flip ← / → on live dir changes, settings arrows -1 1.
-
+- [x] **P5.31 Keymap trial — round 2 fixes.** Quorum round 2 (`.claude/coord/trials/keymap/round-2/synthesis.md`, build
+  911d7cf): every Direction item and every single vote. Commit: see branch.
+  - **Association:** a clash is `role=group` labelled by its message; "Use here" is named "Use here, takes ⌥R from Record" and
+    described by the message; a refusal (or the reason a recorder is off) is the `aria-describedby` of the recorder; Cancel clears
+    the status region. **Hold overlay:** avoids the focused element like the sequence overlay (`km.avoided('')`).
+  - **Reset never leaves a clash:** a row Reset restores the row, then walks every restored chord: a record that now holds it
+    (same chord or a prefix) goes back too (an app record is reset, cascading), and a shortcut the user created loses only the
+    overlapping chords; an info note names who changed ("Seek: −10 s also changed: it held ⌥R"). A swap followed by a Reset
+    therefore reverts the whole swap. Remove, Backspace and Undo cannot create a clash (they only drop keys or restore a layer
+    that was consistent).
+  - **"Change by" on an app shortcut** persists: the layer's `change[id]` takes `args` (store, `change()`, `sync()`), the keys
+    driver's `remap` takes `args` (its `argsOf` feeds run, label, list and the plain-record test); Reset clears it.
+  - **Keyboard seen is the session's:** the keymap driver watches for the first hardware key (a window capture `keydown`: Ctrl/Alt/
+    Meta, Tab, Escape, arrows, or any key outside a field), exposes `km.keyboard` and emits `keyboard`; every editor follows it,
+    so an editor opened later, and the one the palette's Alt+Enter opens, starts enabled. No palette change was needed (its
+    Alt+Enter keydown is that chord). Recorders are `aria-disabled` and focusable when off, so `edit(id)` and `reveal` focus the
+    Add button and, on a touch-only device, focus after Remove/Reset lands on the row's Add button instead of `<body>`. Pressing an
+    off recorder shows "Connect a keyboard to record" in the row (announced, and its description); the footer note is the
+    description of an idle one.
+  - **Condition builder:** a radiogroup named "When this shortcut works"; Default reads "Works everywhere the command does" (or
+    "Same as the app: Recording" when the command has its own condition); the flag choices exist only under "Only when…" (Either/yes/
+    no); "Match" (All/Any) appears at two or more chosen flags. **RTL:** values are an LTR isolate. **Names:** an empty row's button
+    is "Add shortcut for {command}"; "Customised" is spoken apart. keys.md: one cancel-keys bullet. Keymap demo: a "Keyboard
+    shortcuts…" button opens `keymap.edit()` (pinned header check).
+  - **Decision (D-pending):** after a row Reset, restored chords win and whoever held them is reset too (user-created shortcuts
+    lose just the overlapping chord), with a note. **Why:** never leaves an unflagged clash, and the common case (undoing a swap)
+    gets exactly what the user expects. **Alternatives:** keep the row cleared and show the clash (Reset would not reset);
+    reset only the row and flag the clash on both rows (the user must then resolve a state their own Reset created).
+  - **Decision (D-pending):** the off recorders are `aria-disabled` + focusable (not `disabled`), and focus after Remove/Reset goes
+    to the row's Add button even then. **Why:** one mechanism fixes the focus-to-body, the missing reason on tap and the
+    `edit(id)` focus; a native `disabled` button cannot be focused or described to a touch screen-reader user. **Alternatives:**
+    focus the next enabled control (Reset/Remove/value, else the row heading): more code for the same outcome.
+  - **Decision (D-pending):** raise keymap 7.85 -> 7.95 KB (7.91) and keymap editor view 7.35 -> 7.75 KB (7.74); keys stays 5.19 of
+    5.2 KB (`argsOf`); core unchanged. **Why:** the session flag moved out of the view into the driver (+~0.05), the view gained
+    the reset cascade, message association, inline reasons and the condition builder text (~0.4). **Alternatives:** drop the
+    cascade's prefix handling or the Swap/Use-here aria names (rejected: both are fixes the synthesis asks for).
+  - **Decision (D-pending):** the keymap driver's keyboard-seen listener is attached at `createKeymap` (one capture `keydown` on the
+    window), not at `start()`. **Why:** the editor can open from a palette in an app that never mounts `<x3ui-key-hints>`, and the
+    chord that opened it must count. **Alternatives:** the palette marks the keyboard itself (couples palette to keymap internals).
+  - Tests (Chromium + Firefox): keymap.test.js "trial round 2" and "hold hints stay clear" blocks (clash/refusal association and
+    Cancel status, hold avoidance, reset after a swap and with a user shortcut, Change by persisting and reloading, session-wide
+    keyboard incl. Alt+Enter and `reveal` focusing Add, touch focus after Remove/Reset, the inline reason, condition builder names
+    and visibility, RTL value order, row names); bindings.test.mjs (value override: runs, labels, persists, resets; Node + Bun).
+    Two round-1 touch-only assertions moved from `disabled` to `aria-disabled`. With the sources reverted all 15 new/changed DOM
+    tests failed in both engines.
+  - Harness (Chromium): 1280x800 clash group and label, swap then Reset (both rows restored, note names Seek), Change by 15 saved
+    and in storage, the demo's edit button, hold overlay at the top when the focused + sits at the bottom edge; 390x844 touch:
+    Add aria-disabled, tap shows the inline reason, focus after Remove is the row's Add; 820x1180 touch after a key: Add enabled
+    and the sheet opened by tap starts enabled.
 
 ## Phase 6 — App migrations
 

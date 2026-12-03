@@ -29,6 +29,7 @@
   "x3ui.keymap": {
     "Add a shortcut for {label}": null,
     "Add shortcut": null,
+    "Add shortcut for {label}": null,
     "Advanced: when it works": null,
     "All of these": null,
     "All shortcuts reset": null,
@@ -46,6 +47,7 @@
     "Default": null,
     "Delete": null,
     "Done": null,
+    "Either": null,
     "End": null,
     "Enter": null,
     "Esc": null,
@@ -53,6 +55,7 @@
     "Filter shortcuts": null,
     "Home": null,
     "Keyboard shortcuts": null,
+    "Match": null,
     "Media Play Pause": null,
     "Media Track Next": null,
     "Media Track Previous": null,
@@ -69,6 +72,8 @@
     "Reset all": null,
     "Reset all shortcuts?": null,
     "Reset {label}": null,
+    "Same as the app": null,
+    "Same as the app: {when}": null,
     "Save": null,
     "Set by the app": null,
     "Shift": null,
@@ -79,8 +84,11 @@
     "Unassigned {label}": null,
     "Undo reset": null,
     "Use here": null,
+    "Use here, takes {keys} from {other}": null,
     "Value": null,
+    "When this shortcut works": null,
     "Win": null,
+    "Works everywhere the command does": null,
     "Your {n} saved changes are discarded and every shortcut goes back to the app's.": null,
     "held: shortcuts that work here": null,
     "inactive here": null,
@@ -101,7 +109,8 @@
     "{keys} is not a valid shortcut": null,
     "{keys} is now {label}": null,
     "{keys}, waiting for a second key": null,
-    "{n} more": null
+    "{n} more": null,
+    "{others} also changed: it held {keys}": null
   },
   "x3ui.media": {
     "Back {#} seconds": {

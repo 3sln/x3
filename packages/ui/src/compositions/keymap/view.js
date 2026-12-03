@@ -7,10 +7,10 @@
 // Every change is saved at once through the keymap driver. Rows are keyed by command and shortcuts by record and
 // index, so focus, scroll, an open panel and a recording in progress survive binding changes from elsewhere.
 // Fully keyboard operable: Tab to a row's buttons, Enter or Space to start, press the shortcut, Escape cancels.
-// Recording needs a keyboard: without a fine pointer, and until a key has been pressed, it is disabled with a reason.
+// Recording needs a keyboard: without a fine pointer, and until the session has seen a key (km.keyboard), the recorders are
+// aria-disabled (still focusable) and say why when pressed.
 import {sheet} from '../../internal/driver.js';
 import {chips, toData} from '../../spine/ui-flags.js';
-import {editable} from '../../spine/keys.js';
 
 export const EDITOR_CSS = `
 :host{display:block;color:var(--x3-fg);container-type:inline-size}
@@ -26,11 +26,11 @@ button{border:0}
 .k{display:inline-flex;gap:.3rem;align-items:center;min-block-size:max(2rem,var(--x3-hit));padding:0 .35rem;font-size:var(--x3-text-sm)}
 .k[aria-expanded=true]{background:var(--x3-surface-2)}
 kbd{padding:0 .5em;border:1px solid var(--x3-line-strong);border-block-end-width:2px;background:var(--x3-surface-1);color:var(--x3-fg);font-size:1em;font-weight:var(--x3-weight-strong)}
-.arg{color:var(--x3-fg)}
+.arg{color:var(--x3-fg);direction:ltr;unicode-bidi:isolate}
 .none{color:var(--x3-fg-subtle)}
 .acts{display:flex;gap:.25rem}
 .acts button{min-block-size:max(2rem,var(--x3-hit));min-inline-size:max(2rem,var(--x3-hit));padding:0 .5rem;font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
-.acts button:disabled{opacity:.5}
+.acts button[aria-disabled=true]{opacity:.5}
 .add[data-slot]{color:var(--x3-accent-text)}
 @media (hover:hover){li:not(:hover,:focus-within) .add:not([data-slot]){opacity:0}}
 .ctx{display:inline-block;margin-inline-start:.4rem;padding:.05rem .45rem;border-radius:999px;background:var(--x3-surface-2);color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
@@ -82,16 +82,19 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   status.setAttribute('role', 'status');
   root.replaceChildren(main, status);
   const msgs = new Map(), offs = [];
-  let rec = null, ended = null, queued = false, q = '', undo = null, typed = false; // typed: a hardware key was pressed (touch-only devices)
+  let rec = null, ended = null, queued = false, q = '', undo = null;
   let open = null; // the panel: {row, rec?, i?, combos?, args?, when?} (no rec: a draft for a new record)
   const tr = (id, params) => String(ui.i18n.for(el, 'x3ui.keymap')(id, params));
   const fmt = combo => keys.format(combo, {t: w => tr(w)});
   const shown = combos => [].concat(combos).map(fmt).join(', ');
   const btn = (cls, f, kids, click, attrs) => h('button', kids).classes(cls.split(' ')).attrs(defined({type: 'button', 'data-f': f, ...attrs})).on({click});
+  const msgId = r => `msg:${r.id}`;
+  // what describes a recorder: the row's message (a refusal, a clash, why it is off), else the footer's reason
+  const aria = r => ({'aria-describedby': msgs.has(r.id) ? msgId(r) : canRecord() ? null : 'note', 'aria-disabled': canRecord() ? null : 'true', title: canRecord() ? null : tr('Connect a keyboard to record')});
   const say = text => { status.textContent = ''; status.textContent = text; };
   const focus = f => (root.querySelector(`[data-f="${CSS.escape(f)}"]`) ?? root.querySelector('.f'))?.focus();
-  // recording needs a keyboard: a fine pointer (a desktop), or a key pressed outside a field since this editor opened
-  const canRecord = () => typed || (win.matchMedia?.('(any-pointer: fine)')?.matches ?? true);
+  // recording needs a keyboard: a fine pointer (a desktop), or a hardware key seen this session
+  const canRecord = () => km.keyboard || (win.matchMedia?.('(any-pointer: fine)')?.matches ?? true);
   const schedule = () => {
     if (queued) return;
     queued = true;
@@ -101,9 +104,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   // bindings, the layer, registrations and flags (live chips) all re-render: rows are keyed, so nothing is lost
   on(keys, 'change', schedule); on(km.commands, 'registry', schedule); on(keys, 'live', schedule);
   on(km, 'change', () => { const u = km.user(); if (undo && (Object.keys(u.change).length || u.add.length)) undo = null; schedule(); }); // the next edit ends Undo
-  on(doc, 'keydown', ev => {
-    if (!typed && (ev.ctrlKey || ev.altKey || ev.metaKey || /^(Tab|Escape|Arrow)/.test(ev.key) || !editable(ev.composedPath?.()[0]))) { typed = true; schedule(); }
-  });
+  on(km, 'keyboard', schedule);
   offs.push(ui.i18n.watch(el, () => render()));
   offs.push(km.avoid(prefix => [...root.querySelectorAll(`.k[data-first="${CSS.escape(prefix)}"]`)].map(b => b.getBoundingClientRect())));
   keys.loadReserved().then(() => { if (el.isConnected) render(); });
@@ -155,7 +156,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       [...groups].map(([group, rows]) => h('section', h('h3', group), h('ul', rows.map(r => row(r, live)))).attrs(defined({'aria-label': group})).key(`g:${group}`)),
       groups.size ? null : h('p', tr('No shortcuts found')).classes('empty'),
       h('p', canRecord() ? tr('Changes save at once. A plain key waits a moment for a second key (a sequence). Escape cancels recording and Backspace unassigns.')
-        : tr('Changes save at once. Recording a shortcut needs a keyboard: connect one to add or change shortcuts.')).classes('note'),
+        : tr('Changes save at once. Recording a shortcut needs a keyboard: connect one to add or change shortcuts.')).classes('note').attrs({id: 'note'}),
       h('div',
         undo ? h('p', tr('All shortcuts reset'), btn('x3-quiet', 'undo', tr('Undo reset'), () => { km.restore(undo.layer); undo = null; say(tr('Shortcuts restored')); render(); focus('all'); })).classes('undo').key('undo') : null,
         custom ? btn('x3-quiet', 'all', tr('Reset all'), resetAll).key('all') : null).classes('foot'),
@@ -200,20 +201,44 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
     }));
     const adding = rec?.row === r.id && rec.add;
     return h('li',
-      h('span', r.label, chipsOf, custom ? h('span', tr('Customised')).classes('mine') : null),
+      h('span', r.label, chipsOf, custom ? [' ', h('span', tr('Customised')).classes('mine')] : null),
       h('span', scs.length || adding ? scs : h('span', tr('none')).classes('none')).classes('keys'),
       h('span',
         btn('x3-quiet add', `add:${r.id}`, adding ? recLabel() : scs.length ? '+' : tr('Add shortcut'), ev => record({row: r}, ev.currentTarget),
-          {'data-slot': !scs.length && '', 'aria-pressed': String(!!adding), 'aria-label': adding ? null : scs.length ? tr('Add a shortcut for {label}', {label: r.label}) : tr('Add shortcut'),
-            disabled: !canRecord() && '', title: canRecord() ? null : tr('Connect a keyboard to record')}),
+          {'data-slot': !scs.length && '', 'aria-pressed': String(!!adding), 'aria-label': adding ? null : tr(scs.length ? 'Add a shortcut for {label}' : 'Add shortcut for {label}', {label: r.label}), ...aria(r)}),
         custom ? btn('x3-quiet', `reset:${r.id}`, tr('Reset'), () => {
-          msgs.delete(r.id); open = null; r.recs.filter(e => e.custom).forEach(e => km.reset(e.id));
-          say(tr('Reset {label}', {label: r.label}));
+          msgs.delete(r.id); open = null;
+          const also = resetRow(r);
+          if (also) msgs.set(r.id, {type: 'info', text: also});
+          say(also || tr('Reset {label}', {label: r.label}));
           render(); focus(`add:${r.id}`); // the Reset button is gone: its neighbour takes focus
         }, {'aria-label': tr('Reset {label}', {label: r.label})}) : null,
       ).classes('acts'),
       msg?.type === 'dup' ? message(r, msg) : [msg ? message(r, msg) : null, p ? panel(r, p) : null],
     ).data({id: r.id}).key(r.id);
+  }
+
+  /**
+   * Reset a row's shortcuts. A restored chord another record now holds would be a clash nobody was asked about (a swap
+   * leaves exactly that), so whoever holds it goes back too: an app record is reset, a user's own shortcut loses only
+   * the chords that overlap. Returns what was said of those changes, or ''.
+   */
+  function resetRow(r) {
+    const queue = r.recs.filter(e => e.custom).map(e => e.id), seen = new Set(queue), also = [], lost = [];
+    const lap = (a, b) => { const x = keys.normalize(a).split(' '), y = keys.normalize(b).split(' '), n = Math.min(x.length, y.length); return x.slice(0, n).join(' ') === y.slice(0, n).join(' '); };
+    queue.forEach(id => km.reset(id));
+    while (queue.length) {
+      const id = queue.shift(), ks = keys.list().find(e => e.id === id)?.keys ?? [];
+      for (const o of km.validate(id, ks).problems.filter(x => x.reason === 'duplicate' || x.reason === 'prefix').flatMap(x => x.with)) {
+        const e = keys.list().find(x => x.id === o);
+        if (!e?.custom || seen.has(o)) continue;
+        seen.add(o);
+        if (e.user) km.change(o, {keys: e.keys.filter(k => !ks.some(c => lap(c, k)))});
+        else { km.reset(o); queue.push(o); }
+        also.push(e.label); lost.push(...e.keys.filter(k => ks.some(c => lap(c, k))));
+      }
+    }
+    return also.length ? tr('{others} also changed: it held {keys}', {others: also.join(', '), keys: shown(lost)}) : '';
   }
 
   // the recorder's face: what it waits for, and the first key of a possible sequence once pressed
@@ -240,7 +265,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
         btn('x3-quiet', null, tr('Cancel'), () => close(`add:${r.id}`)).key('cancel'),
       ] : [
         btn('x3-secondary', `rec:${e.id}:${p.i}`, recording ? recLabel() : tr('Change keys'), ev => record({row: r, rec: e, i: p.i}, ev.currentTarget),
-          {'aria-pressed': String(recording), disabled: !canRecord() && '', title: canRecord() ? null : tr('Connect a keyboard to record')}).key('rec'),
+          {'aria-pressed': String(recording), ...aria(r)}).key('rec'),
         btn('x3-quiet', `rm:${e.id}:${p.i}`, tr('Remove'), () => {
           const rest = e.keys.filter((_, j) => j !== p.i);
           rest.length ? km.change(e.id, {keys: rest}) : km.remove(e.id);
@@ -286,14 +311,18 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       const radio = (v, label) => h('label', h('input').attrs({type: 'radio', name: 'w', value: v, 'data-f': `w:${v}`}).props({checked: mode === v})
         .on({change: () => { p.only = v === 'only'; if (v === 'only') saveOnly(); else save(v === 'same' ? undefined : {all: []}); render(); }}), label);
       const opt = (v, l, cur) => h('option', l).props({value: v, selected: cur === v});
+      const names = base ? chips(base).map(c => c.label).join(', ') : '';
+      // the flag choices exist only under "Only when…"; the all/any choice only once two flags are chosen
       body = [
-        h('fieldset', radio('same', tr('Default')), radio('always', tr('Everywhere')), radio('only', tr('Only when…'))),
-        h('fieldset',
-          h('select', opt('all', tr('All of these'), state.mode), opt('any', tr('Any of these'), state.mode))
-            .attrs({'data-f': 'wm', 'aria-label': tr('Only when…')}).on({change: ev => { state.mode = p.mode = ev.target.value; saveOnly(); }}),
-          ctx.labelled().map(f => h('label', f.label, h('select', [['', '—'], ['on', tr('yes')], ['off', tr('no')]].map(([v, l]) => opt(v, l, state.terms[f.id] ?? '')))
+        h('fieldset', h('legend', tr('When this shortcut works')).classes('x3-sr-only'),
+          radio('same', base == null ? tr('Works everywhere the command does') : names ? tr('Same as the app: {when}', {when: names}) : tr('Same as the app')),
+          radio('always', tr('Everywhere')), radio('only', tr('Only when…'))).key('r'),
+        mode === 'only' ? h('fieldset',
+          Object.values(state.terms).filter(Boolean).length > 1 ? h('select', opt('all', tr('All of these'), state.mode), opt('any', tr('Any of these'), state.mode))
+            .attrs({'data-f': 'wm', 'aria-label': tr('Match')}).on({change: ev => { state.mode = p.mode = ev.target.value; saveOnly(); }}) : null,
+          ctx.labelled().map(f => h('label', f.label, h('select', [['', tr('Either')], ['on', tr('yes')], ['off', tr('no')]].map(([v, l]) => opt(v, l, state.terms[f.id] ?? '')))
             .attrs({'data-f': `wf:${f.id}`}).on({change: ev => { state.terms[f.id] = ev.target.value; saveOnly(); }})).key(f.id)),
-        ).props({disabled: mode !== 'only'}),
+        ).key('f') : null,
       ];
     }
     return h('details', h('summary', tr('Advanced: when it works')).attrs({'data-f': 'adv'}), h('div', body))
@@ -301,8 +330,8 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   }
 
   function message(r, m) {
-    const close = () => { msgs.delete(r.id); render(); focus(m.back); };
-    if (m.type !== 'dup') return h('div', m.text).classes('msg').attrs(defined({'data-info': m.type === 'info' && ''})).key('msg');
+    const close = () => { msgs.delete(r.id); status.textContent = ''; render(); focus(m.back); };
+    if (m.type !== 'dup') return h('div', m.text).classes('msg').attrs(defined({id: msgId(r), 'data-info': m.type === 'info' && ''})).key('msg');
     const all = keys.list(), other = id => all.find(x => x.id === id);
     const names = m.with.map(id => other(id)?.label ?? id).join(', ');
     const same = k => m.combos.some(c => keys.normalize(c) === keys.normalize(k));
@@ -315,11 +344,12 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       msgs.delete(r.id);
       applyKeys(m.target, m.combos);
     };
-    return h('div', tr('{keys} is already used by {other}', {keys: m.shown, other: names}),
-      btn('x3-secondary', `use:${r.id}`, tr('Use here'), () => apply(false)),
-      was && m.with.length === 1 && km.validate(m.with[0], [was]).ok ? btn('x3-secondary', null, tr('Swap'), () => apply(true)).key('swap') : null,
+    const d = {'aria-describedby': msgId(r)};
+    return h('div', h('span', tr('{keys} is already used by {other}', {keys: m.shown, other: names})).attrs({id: msgId(r)}),
+      btn('x3-secondary', `use:${r.id}`, tr('Use here'), () => apply(false), {...d, 'aria-label': tr('Use here, takes {keys} from {other}', {keys: m.shown, other: names})}),
+      was && m.with.length === 1 && km.validate(m.with[0], [was]).ok ? btn('x3-secondary', null, tr('Swap'), () => apply(true), d).key('swap') : null,
       btn('x3-quiet', null, tr('Cancel'), close).key('cancel'),
-    ).classes('msg').key('dup').on({keydown: ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } }});
+    ).classes('msg').attrs({role: 'group', 'aria-labelledby': msgId(r)}).key('dup').on({keydown: ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } }});
   }
 
   /* ---- recording ---- */
@@ -339,7 +369,11 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   function record(target, b) {
     if (rec && rec.f === b.dataset.f) { endRec(); msgs.delete(target.row.id); return back(target); }
     endRec();
-    if (!canRecord()) return;
+    if (!canRecord()) { // aria-disabled: say why here, once, not only in the footer
+      const text = tr('Connect a keyboard to record');
+      msgs.set(target.row.id, {type: 'info', text}); say(text);
+      return back(target);
+    }
     const chords = [];
     const r = rec = {row: target.row.id, add: !target.rec, rec: target.rec?.id, i: target.i, f: b.dataset.f, pending: null, timer: 0, release: km.pause(), off: () => {}, offUp: () => {}};
     msgs.delete(target.row.id);

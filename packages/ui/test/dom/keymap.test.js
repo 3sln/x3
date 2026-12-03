@@ -1315,25 +1315,26 @@ describe('<x3ui-keymap-editor>: trial round 1', () => {
     afterEach(() => { window.matchMedia = real; });
     const touchOnly = () => { window.matchMedia = q => (/any-pointer/.test(q) ? {matches: false, media: q, addEventListener() {}, removeEventListener() {}} : real.call(window, q)); };
 
-    it('recording is disabled with a reason, the rest stays usable, and a key press enables it', async () => {
+    it('recording is off (aria-disabled, focusable) with a reason, the rest stays usable, and a key press enables it', async () => {
       touchOnly();
       const e2 = await r.editor();
       await settle();
       const addB = $(e2, 'add:player.mute');
-      expect(addB.disabled).to.equal(true);
+      expect(addB.getAttribute('aria-disabled')).to.equal('true');
+      expect(addB.disabled, 'focusable').to.equal(false);
       expect(addB.title).to.equal('Connect a keyboard to record');
       expect(e2.shadowRoot.querySelector('.note').textContent).to.include('needs a keyboard');
       expect(e2.shadowRoot.querySelector('.note').textContent).to.not.include('Escape');
       addB.click();
       expect($(e2, 'add:player.mute').getAttribute('aria-pressed'), 'it did not start').to.equal('false');
       scBtn(e2, 'player.toggle', 1).click();
-      expect($(e2, 'rec:player.toggle:1').disabled, 'Change keys too').to.equal(true);
+      expect($(e2, 'rec:player.toggle:1').getAttribute('aria-disabled'), 'Change keys too').to.equal('true');
       $(e2, 'rm:player.toggle:1').click();
       await settle();
       expect(r.keys.keysOf('player.toggle'), 'Remove works').to.deep.equal(['Space']);
       fire('keydown', {key: 'Tab', code: 'Tab'});
       await settle();
-      expect($(e2, 'add:player.mute').disabled, 'a keyboard has been seen').to.equal(false);
+      expect($(e2, 'add:player.mute').hasAttribute('aria-disabled'), 'a keyboard has been seen').to.equal(false);
       expect(e2.shadowRoot.querySelector('.note').textContent).to.include('Escape');
     });
 
@@ -1343,7 +1344,7 @@ describe('<x3ui-keymap-editor>: trial round 1', () => {
       const f = e2.shadowRoot.querySelector('input[type=search]');
       f.dispatchEvent(new KeyboardEvent('keydown', {key: 'a', bubbles: true, composed: true}));
       await settle();
-      expect($(e2, 'add:player.mute').disabled).to.equal(true);
+      expect($(e2, 'add:player.mute').getAttribute('aria-disabled')).to.equal('true');
     });
   });
 
@@ -1457,5 +1458,249 @@ describe('keymap.edit(): the sheet\'s header stays pinned', () => {
     expect(Math.abs(f.getBoundingClientRect().top - (top + h2.getBoundingClientRect().height)), 'filter under it').to.be.below(3);
     d.close();
     await done;
+  });
+});
+
+/* ---------------- trial round 2 ---------------- */
+describe('<x3ui-keymap-editor>: trial round 2', () => {
+  let r, ed, km, commands, flags, keys, pos;
+  const real = window.matchMedia;
+  afterEach(() => { window.matchMedia = real; document.documentElement.dir = ''; });
+  const touchOnly = () => { window.matchMedia = q => (/any-pointer/.test(q) ? {matches: false, media: q, addEventListener() {}, removeEventListener() {}} : real.call(window, q)); };
+  const open = async () => {
+    const n = ++tags;
+    customElements.define(`x3ui-keymap-editor-r${n}`, makeEditor(window, () => ({ui: base, km})));
+    const el = document.createElement(`x3ui-keymap-editor-r${n}`);
+    document.body.append(el);
+    later(() => el.remove());
+    await el.ready; await settle();
+    return el;
+  };
+  const text = (el, id) => el.shadowRoot.getElementById(id)?.textContent;
+  const clash = () => { const seen = new Map(); for (const e of keys.list()) for (const k of e.keys) { const n = keys.normalize(k); if (seen.has(n) && seen.get(n) !== e.id) return [n, seen.get(n), e.id]; seen.set(n, e.id); } return null; };
+  beforeEach(async () => {
+    r = rig();
+    flags = r.flags; keys = r.keys;
+    commands = createCommands({keys, flags, i18n: null, layers: base.layers});
+    km = Object.assign(createKeymap(base, {commands, storage: r.storage, timers: r.timers}), {css: keymap.css});
+    later(() => { km.dispose(); commands.dispose(); });
+    await keys.loadReserved();
+    km.load('r2');
+    flags.define('reading', {label: 'Reading'}).define('recording', {label: 'Recording'});
+    pos = cell(60);
+    later(commands.register([
+      {name: 'rec.toggle', label: 'Record', group: 'Recorder', keys: ['Alt+R'], run() {}},
+      {name: 'rec.seek', label: 'Seek', group: 'Recorder', kind: 'range', min: 0, max: 300, step: 5, value: pos, format: v => `${v} s`,
+        keys: [{keys: 'l', args: {by: 10}}, {keys: 'j', args: {by: -10}}], run: v => pos.setValue(v)},
+      {name: 'rec.export', label: 'Export', group: 'Recorder', run() {}},
+      {name: 'rec.mark', label: 'Mark', group: 'Recorder', keys: ['Alt+K'], when: flags.cell('recording'), run() {}},
+    ]));
+    ed = await open();
+  });
+  const seekBtn = i => row(ed, 'rec.seek').querySelectorAll('.k')[i];
+  const recOf = b => $(ed, `rec:${b.dataset.f.split(':')[1]}:0`);
+  const group = () => row(ed, 'rec.seek').querySelector('.msg[role=group]');
+
+  it('a clash is a group named by its message, and its actions say what they take; Cancel clears the announcement', async () => {
+    seekBtn(1).click();
+    recOf(seekBtn(1)).click();
+    press({key: 'r', code: 'KeyR', alt: true});
+    await settle();
+    const g = group();
+    expect(g, 'a labelled group').to.not.equal(null);
+    expect(text(ed, g.getAttribute('aria-labelledby'))).to.include('Alt+R').and.include('Record');
+    const use = $(ed, 'use:rec.seek');
+    expect(use.getAttribute('aria-describedby')).to.equal(g.getAttribute('aria-labelledby'));
+    expect(use.getAttribute('aria-label')).to.include('Use here').and.include('Alt+R').and.include('Record');
+    expect(say(ed)).to.include('already used');
+    g.querySelector('button:last-of-type').click();
+    await settle();
+    expect(say(ed), 'no stale clash text').to.equal('');
+  });
+
+  it('a refusal is the description of the recorder', async () => {
+    $(ed, 'add:rec.export').click();
+    press({key: 'w', code: 'KeyW', ctrl: true});
+    await settle();
+    const id = $(ed, 'add:rec.export').getAttribute('aria-describedby');
+    expect(id).to.be.a('string');
+    expect(text(ed, id)).to.include('cannot be used');
+    press({key: 'Escape', code: 'Escape'});
+    await settle();
+    expect($(ed, 'add:rec.export').hasAttribute('aria-describedby'), 'gone with the message').to.equal(false);
+  });
+
+  it('Reset after a swap puts the swap back instead of leaving two commands on one chord', async () => {
+    seekBtn(1).click();
+    recOf(seekBtn(1)).click();
+    press({key: 'r', code: 'KeyR', alt: true});
+    await settle();
+    row(ed, 'rec.seek').querySelectorAll('.msg button')[1].click(); // Swap
+    await settle();
+    expect(keys.keysOf('rec.toggle').map(keys.normalize), 'Record has J now').to.deep.equal(['j']);
+    $(ed, 'reset:rec.toggle').click();
+    await settle();
+    expect(clash(), 'no two records share a chord').to.equal(null);
+    expect(keys.keysOf('rec.toggle').map(keys.normalize)).to.deep.equal([keys.normalize('Alt+R')]);
+    expect(keys.list({command: 'rec.seek'}).flatMap(e => e.keys.map(keys.normalize)).sort()).to.deep.equal(['j', 'l']);
+    expect(row(ed, 'rec.toggle').querySelector('.msg').textContent, 'it says what else moved').to.include('Seek');
+    expect(km.user().change, 'nothing is left customised').to.deep.equal({});
+    expect(document.activeElement).to.equal(ed);
+  });
+
+  it('Reset leaves a shortcut the user created in place, minus the chord it would clash on', async () => {
+    km.change('rec.toggle', {keys: ['Alt+Q']});
+    km.add({command: 'rec.export', keys: ['Alt+R', 'Alt+E']});
+    await settle();
+    $(ed, 'reset:rec.toggle').click();
+    await settle();
+    expect(clash()).to.equal(null);
+    expect(keys.keysOf('rec.toggle').map(keys.normalize)).to.deep.equal([keys.normalize('Alt+R')]);
+    expect(keys.list({command: 'rec.export'}).flatMap(e => e.keys.map(keys.normalize)), 'Export keeps its other key').to.deep.equal([keys.normalize('Alt+E')]);
+  });
+
+  it('"Change by" on an app shortcut saves, persists, marks the row Customised and Reset brings the app\'s value back', async () => {
+    const l = seekBtn(0);
+    l.click();
+    const num = row(ed, 'rec.seek').querySelector('.pan input[type=number]');
+    num.value = '15'; num.dispatchEvent(new Event('change'));
+    await settle();
+    const id = l.dataset.f.split(':')[1];
+    expect(km.user().change[id]).to.deep.equal({args: {by: 15}});
+    expect(parseLayer(r.storage.data[storageKey('r2')]).layer.change[id].args).to.deep.equal({by: 15});
+    expect(row(ed, 'rec.seek').querySelector('.mine'), 'Customised').to.not.equal(null);
+    expect(row(ed, 'rec.seek').querySelector('.arg').textContent).to.include('15');
+    fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
+    expect(pos.getValue(), 'the shortcut runs with the new value').to.equal(75);
+    km.load('r2'); await settle(); // read back from storage
+    fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
+    expect(pos.getValue(), 'after a reload').to.equal(90);
+    $(ed, 'reset:rec.seek').click();
+    await settle();
+    expect(km.user().change).to.deep.equal({});
+    fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
+    expect(pos.getValue()).to.equal(100);
+  });
+
+  describe('without a keyboard', () => {
+    beforeEach(async () => { touchOnly(); ed = await open(); });
+
+    it('a keyboard seen anywhere counts for every editor of the session, Alt+Enter included', async () => {
+      expect(km.keyboard).to.equal(false);
+      expect($(ed, 'add:rec.export').getAttribute('aria-disabled')).to.equal('true');
+      const input = document.createElement('input'); // the palette's field: typing in it is nothing, Alt+Enter is
+      document.body.append(input); later(() => input.remove());
+      fire('keydown', {key: 'a', code: 'KeyA'}, input);
+      expect(km.keyboard, 'typing in a field').to.equal(false);
+      fire('keydown', {key: 'Enter', code: 'Enter', altKey: true}, input);
+      expect(km.keyboard).to.equal(true);
+      await settle();
+      expect($(ed, 'add:rec.export').hasAttribute('aria-disabled'), 'the open editor follows').to.equal(false);
+      const second = await open();
+      expect($(second, 'add:rec.export').hasAttribute('aria-disabled'), 'one opened afterwards starts enabled').to.equal(false);
+    });
+
+    it('reveal(command) focuses its Add button even while recording is off', async () => {
+      ed.reveal('rec.export');
+      await settle();
+      expect(active(ed)).to.equal($(ed, 'add:rec.export'));
+    });
+
+    it('after Remove and Reset focus stays in the row, never on body', async () => {
+      km.change('rec.mark', {keys: ['Alt+M']});
+      await settle();
+      seekBtn(1).click();
+      $(ed, `rm:${seekBtn(1).dataset.f.split(':')[1]}:0`).click();
+      await settle();
+      expect(active(ed), 'after Remove').to.equal($(ed, 'add:rec.seek'));
+      $(ed, 'reset:rec.mark').focus();
+      $(ed, 'reset:rec.mark').click();
+      await settle();
+      expect(active(ed), 'after Reset').to.equal($(ed, 'add:rec.mark'));
+      expect(document.activeElement).to.equal(ed);
+    });
+
+    it('pressing a recorder that is off says why beside it, and describes it', async () => {
+      $(ed, 'add:rec.export').click();
+      await settle();
+      const m = row(ed, 'rec.export').querySelector('.msg');
+      expect(m.textContent).to.equal('Connect a keyboard to record');
+      expect($(ed, 'add:rec.export').getAttribute('aria-describedby')).to.equal(m.id);
+      expect(say(ed)).to.equal('Connect a keyboard to record');
+      seekBtn(0).click();
+      await settle();
+      expect(recOf(seekBtn(0)).getAttribute('aria-describedby'), 'in the panel the footer describes it').to.equal('note');
+      recOf(seekBtn(0)).click();
+      await settle();
+      expect(row(ed, 'rec.seek').querySelector('.msg').textContent).to.equal('Connect a keyboard to record');
+    });
+  });
+
+  it('the condition builder is a named group that says what Default means, with flag choices only under "Only when…"', async () => {
+    row(ed, 'rec.mark').querySelector('.k').click();
+    let li = row(ed, 'rec.mark');
+    li.querySelector('summary').click();
+    expect(li.querySelector('legend').textContent).to.equal('When this shortcut works');
+    expect(li.querySelector('fieldset').contains($(ed, 'w:same'))).to.equal(true);
+    expect($(ed, 'w:same').parentElement.textContent, 'the app\'s own condition, named').to.include('Same as the app').and.include('Recording');
+    expect(li.querySelector('[data-f^="wf:"]'), 'no flag rows until asked').to.equal(null);
+    row(ed, 'rec.mark').querySelector('.k').click(); // close
+    // a command with no condition says it works everywhere
+    km.add({command: 'rec.export', keys: ['Alt+X']});
+    await settle();
+    const ex = row(ed, 'rec.export');
+    ex.querySelector('.k').click();
+    ex.querySelector('summary').click();
+    expect($(ed, 'w:same').parentElement.textContent).to.equal('Works everywhere the command does');
+    $(ed, 'w:only').click();
+    await settle();
+    expect(ex.querySelectorAll('[data-f^="wf:"]'), 'both flags').to.have.length(2);
+    expect(ex.querySelector('[data-f="wm"]'), 'no all/any for fewer than two flags').to.equal(null);
+    expect([...$(ed, 'wf:reading').options].map(o => o.textContent)).to.deep.equal(['Either', 'yes', 'no']);
+    for (const f of ['reading', 'recording']) { const s = $(ed, `wf:${f}`); s.value = 'on'; s.dispatchEvent(new Event('change')); await settle(); }
+    const m = $(ed, 'wm');
+    expect(m.getAttribute('aria-label')).to.equal('Match');
+    expect([...m.options].map(o => o.textContent)).to.deep.equal(['All of these', 'Any of these']);
+    $(ed, 'w:always').click();
+    await settle();
+    expect(ex.querySelector('[data-f^="wf:"]'), 'hidden again, not just disabled').to.equal(null);
+    expect(ex.querySelector('[data-f="wm"]')).to.equal(null);
+  });
+
+  it('values keep their sign and unit in order in a right-to-left page', async () => {
+    document.documentElement.dir = 'rtl';
+    await settle();
+    const arg = row(ed, 'rec.seek').querySelector('.arg');
+    expect(getComputedStyle(arg).direction).to.equal('ltr');
+    expect(getComputedStyle(arg).unicodeBidi).to.match(/isolate/);
+    const t = arg.firstChild, at = i => { const g = document.createRange(); g.setStart(t, i); g.setEnd(t, i + 1); return g.getBoundingClientRect().left; };
+    expect(t.textContent).to.match(/^[+−]\d/);
+    expect(at(0), 'the sign is left of the digits').to.be.lessThan(at(1));
+  });
+
+  it('every Add button names its command, and "Customised" is spoken apart from it', async () => {
+    expect($(ed, 'add:rec.export').getAttribute('aria-label')).to.equal('Add shortcut for Export');
+    expect($(ed, 'add:rec.seek').getAttribute('aria-label')).to.equal('Add a shortcut for Seek');
+    km.change('rec.toggle', {keys: ['Alt+Q']});
+    await settle();
+    expect(row(ed, 'rec.toggle').querySelector('span').textContent).to.match(/Record\sCustomised/);
+  });
+});
+
+describe('hold hints stay clear of the focused element', () => {
+  it('the Alt overlay moves to the top corner when it would cover the focused control, like a sequence', () => {
+    const r = rig();
+    r.bind('studio.rec', 'Alt+R', {label: 'Record'});
+    const el = r.hints();
+    const b = document.createElement('button');
+    b.textContent = 'focused'; b.style.cssText = 'position:fixed;inset-inline-end:8px;inset-block-end:8px;inline-size:200px;block-size:60px';
+    document.body.append(b); later(() => b.remove());
+    down('Alt', ALT); r.timers.tick(450);
+    expect(el.shadowRoot.querySelector('.card').getBoundingClientRect().top, 'nothing focused: the bottom corner').to.be.greaterThan(innerHeight / 2);
+    up('Alt');
+    b.focus();
+    down('Alt', ALT, b); r.timers.tick(450);
+    expect(el.shadowRoot.querySelector('.card').getBoundingClientRect().top, 'focused control there: the top corner').to.be.lessThan(innerHeight / 2);
+    up('Alt');
   });
 });

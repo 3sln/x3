@@ -3,7 +3,7 @@
 // region announces what can follow once per prefix. It lists only chords that would run now, each with the
 // condition that made it live. Placement goes through the internal anchors seam by purpose "hints" (the default
 // is the visual viewport's bottom inline-end corner); a sequence's overlay moves to the top corner when it would
-// cover the focused element or the editor's shortcut it describes.
+// cover the focused element or the editor's shortcut it describes; a held modifier's overlay avoids the focused element too.
 import {h} from './dom.js';
 import {anchors} from '../../internal/anchors.js';
 import {uiOf, driverOf} from '../../internal/driver.js';
@@ -106,11 +106,10 @@ export function makeKeyHints(win, of = own) {
     #place(shape, prefix) {
       const ui = this.#ui;
       anchors(ui).place(this, 'hints', {shape});
-      if (this.#kind !== 'sequence' || prefix == null) return;
-      // opposite corner when the overlay would cover what the user is looking at
+      // opposite corner when the overlay would cover what the user is looking at (held hints: the focused element)
       const card = this.shadowRoot.querySelector('.card')?.getBoundingClientRect();
       const hit = a => card && !(card.right <= a.left || a.right <= card.left || card.bottom <= a.top || a.bottom <= card.top);
-      if (this.#km.avoided(prefix).some(hit)) {
+      if (this.#km.avoided(prefix ?? '').some(hit)) {
         const v = ui.place.visibleRect(ui.win);
         ui.place(this, {x: v.x + v.w - 16, y: v.y}, {placement: 'bottom-end', offset: 16});
       }
