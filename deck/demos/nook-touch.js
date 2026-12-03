@@ -4,12 +4,15 @@ import * as toast from '@3sln/ui/toast';
 import touch from '@3sln/ui/nook/touch';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
+import {phoneStage} from './phone.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 
 // An audiobook app on a phone (an iframe, so the nook's overlay and strip stay inside the phone): a book
 // list, a mini player with a real seek bar, and a tab bar whose last cell is the nook dock. The seek bar
-// sits right where a sideways swipe from the nook travels, and never reacts to it. On a device without a
-// touch screen the touch layer is attached by hand, so a mouse drag works too.
+// sits right where a sideways swipe from the nook travels, and never reacts to it. The tabs switch views inside
+// the phone (nothing in it navigates the frame). A width toggle (320, 390, 430) shows 4, 5 and 6 quick slots; the
+// phone is scaled down to fit its pane. On a device without a touch screen the touch layer is attached by hand,
+// so a mouse drag works too.
 const LEN = 4 * 3600 + 12 * 60;
 const PAGE = `
 <style>
@@ -21,7 +24,7 @@ const PAGE = `
   .list{overflow:hidden;padding:0 16px;display:grid;gap:10px;align-content:start}
   .book{display:flex;gap:12px;align-items:center;padding:8px;border-radius:12px;background:var(--x3-surface-2)}
   .book i{inline-size:40px;block-size:56px;border-radius:6px;background:var(--x3-accent-soft)}
-  .player{padding:6px 16px 4px;border-block-start:1px solid var(--x3-line);display:grid;gap:6px;background:var(--x3-surface-1)}
+  .player{box-sizing:border-box;min-block-size:68px;padding:6px 16px 4px;border-block-start:1px solid var(--x3-line);display:grid;gap:6px;background:var(--x3-surface-1)}
   .row{display:flex;align-items:center;gap:10px}
   .row b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .row small{color:var(--x3-fg-muted);font-variant-numeric:tabular-nums}
@@ -31,41 +34,42 @@ const PAGE = `
   .seek b{position:absolute;inset-block-start:6px;inline-size:16px;block-size:16px;margin-inline-start:-8px;border-radius:50%;background:var(--x3-accent)}
   .seek:focus-visible{outline:2px solid var(--x3-focus);outline-offset:2px}
   .tabs{display:flex;border-block-start:1px solid var(--x3-line);padding:0 14px 6px;background:var(--x3-surface-1)}
-  .tabs>*{flex:1;display:grid;place-items:center;min-block-size:3.25rem;color:inherit;text-decoration:none;font-size:12px}
+  .tabs>*,.tabs x3ui-nook-dock>*{flex:1;display:grid;place-items:center;min-block-size:3.25rem;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+  .tabs x3ui-nook-dock{flex:1}.tabs x3ui-nook-dock>*{inline-size:100%}
   .tabs [aria-current]{color:var(--x3-accent-text)}
+  .find{margin:0 16px 8px;padding:10px 12px;border:1px solid var(--x3-line);border-radius:10px;background:var(--x3-surface-1);color:inherit;font:inherit;min-block-size:44px;box-sizing:border-box}
+  .find[hidden]{display:none}
+  .empty{color:var(--x3-fg-muted);padding:8px 4px}
   x3ui-nook-frame:state(floating) .tabs{display:none}
+  x3ui-nook-frame:state(floating){--x3-app-inset-bottom:68px}
 </style>
 <x3ui-nook-frame app="nook-touch-demo" default="on">
   <div class="app">
     <header>Library</header>
-    <div class="list">
-      <div class="book"><i></i><div><b>The Long Road</b><br><small>12 h 10 min</small></div></div>
-      <div class="book"><i></i><div><b>Quiet Rivers</b><br><small>8 h 2 min</small></div></div>
-      <div class="book"><i></i><div><b>Paper Moons</b><br><small>6 h 45 min</small></div></div>
-    </div>
+    <div class="list"><input class="find" type="search" placeholder="Search your books" aria-label="Search your books" hidden><div class="books" style="display:grid;gap:10px"></div></div>
     <div class="player">
       <div class="row"><b>The Long Road, chapter 4</b><small id="time"></small></div>
       <div class="seek" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="${LEN}"><i></i><b></b></div>
     </div>
     <nav class="tabs" aria-label="Sections">
-      <a href="#home">Home</a><a href="#library" aria-current="page">Library</a><a href="#search">Search</a>
-      <x3ui-nook-dock label="More"><a href="#more">More</a></x3ui-nook-dock>
+      <button type="button" data-view="home">Home</button><button type="button" data-view="library" aria-current="page">Library</button><button type="button" data-view="search">Search</button>
+      <x3ui-nook-dock label="More"><button type="button" aria-disabled="true">More</button></x3ui-nook-dock>
     </nav>
   </div>
 </x3ui-nook-frame>`;
 
 export default driver => {
   driver.panel('Phone', (container, signal) => {
-    const outer = container.ownerDocument ?? document;
-    const phone = outer.createElement('iframe');
-    phone.title = 'An audiobook app on a phone';
-    phone.style.cssText = 'display:block;box-sizing:border-box;inline-size:min(360px,100%);block-size:424px;margin:0 auto;border:8px solid #1c1c1e;border-radius:28px;background:#fff';
+    const {phone, stage, pick} = phoneStage(container, signal, {title: 'An audiobook app on a phone'});
+    container.append(pick, stage);
+    stage.layout();
     const {steps, narrate} = explain(container);
     container.append(steps(
       '<b>Tap</b> More (the nook): the menu, with everything the app can do.',
       '<b>Swipe sideways</b> from More toward the middle: the quick strip shows above your finger. Slide to Back 15 seconds and let go. The seek bar you crossed doesn\'t move.',
       '<b>Swipe up</b> from More: the menu again. Or rest on Speed in the strip, then slide up to pick a speed.',
-      '<b>Hold</b> More until the ring fills, then let go: the nook\'s own options.'), phone);
+      '<b>Hold</b> More until the ring fills, then let go: the nook\'s own options.',
+      '<b>Phone width</b>: 320 shows four quick items, 390 five (the last is a switch: Dark reading), 430 six.'));
     const say = narrate();
     say('No touch screen? Drag with the mouse, or turn on touch in your browser\'s device toolbar (DevTools, Ctrl+Shift+M or ⌘⇧M) and reload.');
     const doc = phone.contentDocument, win = phone.contentWindow;
@@ -88,6 +92,26 @@ export default driver => {
     };
     const setPos = v => pos.setValue(Math.max(0, Math.min(LEN, v)));
 
+    // The app's three views: a tab switches them here (nothing in the phone navigates the frame)
+    const BOOKS = [['The Long Road', '12 h 10 min'], ['Quiet Rivers', '8 h 2 min'], ['Paper Moons', '6 h 45 min']];
+    const find = $('.find'), list = $('.books'), view = cell('library');
+    const show = () => {
+      const v = view.getValue(), q = find.value.trim().toLowerCase();
+      $('header').textContent = {home: 'Home', library: 'Library', search: 'Search'}[v];
+      find.hidden = v !== 'search';
+      const rows = v === 'home' ? BOOKS.slice(0, 1) : BOOKS.filter(([t]) => v !== 'search' || t.toLowerCase().includes(q));
+      const row = ([t, d]) => { const e = doc.createElement('div'); e.className = 'book'; e.innerHTML = '<i></i><div><b></b><br><small></small></div>'; e.querySelector('b').textContent = t; e.querySelector('small').textContent = d; return e; };
+      const none = Object.assign(doc.createElement('div'), {className: 'empty', textContent: 'No books match.'});
+      list.replaceChildren(...(rows.length ? rows.map(row) : [none]));
+      for (const b of doc.querySelectorAll('.tabs [data-view]')) b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+    };
+    const go = v => { view.setValue(v); show(); if (v === 'search') find.focus(); };
+    for (const b of doc.querySelectorAll('.tabs [data-view]')) b.addEventListener('click', () => go(b.dataset.view));
+    find.addEventListener('input', show);
+    // any other link in the page stays in the page: the phone is an about:blank frame that inherits the deck's address
+    doc.addEventListener('click', e => { if (e.target.closest?.('a[href]')) e.preventDefault(); });
+    show();
+
     // The app's own seek bar: reacts only to gestures that begin on it (ui.gesture).
     const at = e => { const r = seekBar.getBoundingClientRect(); setPos(((e.clientX - r.left) / r.width) * LEN); };
     const offs = [pos.onDirty(paint), ui.gesture.drag(seekBar, {axis: 'x', threshold: 4,
@@ -102,8 +126,9 @@ export default driver => {
       {name: 'player.speed', kind: 'choice', label: 'Speed', icon: 'speed', group: 'Now playing', quick: 70, value: speed,
         options: [0.8, 1, 1.25, 1.5, 2].map(v => ({value: v, label: `${v}×`})), run: v => speed.setValue(v)},
       {name: 'view.dark', kind: 'toggle', label: 'Dark reading', icon: 'dark', group: 'View', quick: 40, value: dark, run: v => dark.setValue(v)},
-      {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', run() {}},
-      {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', run() {}},
+      {name: 'player.bookmark', label: 'Bookmark here', icon: 'bookmark', group: 'Now playing', quick: 30, run: () => say(`Bookmarked at ${clock(pos.getValue())}.`)},
+      {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', run: () => go('library')},
+      {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', run: () => go('search')},
     ]));
     // what just happened, in words (the commands themselves just change the app)
     const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };

@@ -13,13 +13,17 @@ import {paramsOf, read} from '../fields/schema.js';
 import {provideFast} from '../fields/fast.js';
 
 export const PRESENT_CSS = `
-.nf{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--x3-fg);max-inline-size:calc(100vw - 16px)}
-.nf>.x3f-strip{max-inline-size:calc(100vw - 16px);overflow-x:auto}
+.nf{scroll-padding:var(--x3-inset-top) var(--x3-inset-right) var(--x3-inset-bottom) var(--x3-inset-left);position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--x3-fg);max-inline-size:calc(100vw - 16px - var(--x3-inset-left) - var(--x3-inset-right))}
+.nf>.x3f-strip{max-inline-size:100%;flex-wrap:wrap;justify-content:flex-end;direction:ltr;border-radius:1.5rem}
+.nf>.x3f-strip[data-left]{justify-content:flex-start}
+.nf>.x3f-strip>input{flex:1 1 6rem;min-inline-size:6rem;min-block-size:2.75rem}
+@media (forced-colors:active){.nf>.x3f-strip{border:1px solid CanvasText;background:Canvas}.nf>.x3f-strip button[aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText}}
 .nfp{box-sizing:border-box;inline-size:min(22rem,calc(100vw - 16px));padding:var(--x3-space-3);border-radius:var(--x3-radius-float);background:var(--x3-surface-float);
   box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);display:grid;gap:var(--x3-space-3);font:var(--x3-text-md)/1.3 var(--x3-font-ui)}
 .nfp h2{margin:0;font-size:var(--x3-text-md);font-weight:600}
-.nfp div{display:flex;align-items:center;justify-content:space-between;gap:var(--x3-space-3)}
-.nfp div>:last-child{flex:0 1 auto;min-inline-size:0;max-inline-size:60%}
+.nfp label{display:flex;align-items:center;justify-content:space-between;gap:var(--x3-space-3);min-block-size:2.75rem}
+.nfp label>:last-child{flex:0 1 auto;min-inline-size:0;max-inline-size:60%}
+.nfp input[type=range]{min-block-size:2.75rem;inline-size:100%}
 .nfp footer{display:flex;justify-content:flex-end;gap:var(--x3-space-2)}
 .nfp[data-left] footer{flex-direction:row-reverse}
 .nfp footer button{min-block-size:2.75rem;padding:0 var(--x3-space-4)}
@@ -37,13 +41,15 @@ export async function present(nook, s, {ui, input = 'touch-tap', at}) {
   root.adoptedStyleSheets = [...root.adoptedStyleSheets.filter(x => !css.includes(x)), ...css];
   const fs = paramsOf(s), n = fs.length;
   const p = n ? fl.presentation(fs[0], {surface: 'nook', input, fields: n}) : null;
-  if (p !== 'strip' && p !== 'panel' && p !== 'inline') {
+  // the menu opens and asks in its field
+  const step = async () => {
     const m = await nook.open('menu');
     const {runCommand} = await import('../pick/commands.js');
     const a = m?.pick && await runCommand(ui, cmds, s.name, {source: 'nook'});
     if (a?.ask) { m.pick.input.focus(); m.pick.ask(a.ask); }
     return 'step';
-  }
+  };
+  if (p !== 'strip' && p !== 'panel' && p !== 'inline') return step();
   const doc = ui.doc, ix = nook.interaction(), ac = new ui.win.AbortController(), signal = ac.signal, T = w => nook.t(w);
   const h = (tag, cls, ...kids) => { const e = doc.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
   const mine = last.get(nook) ?? last.set(nook, new Map()).get(nook);
@@ -58,7 +64,7 @@ export async function present(nook, s, {ui, input = 'touch-tap', at}) {
 
   if (p === 'strip') {
     const f = fs[0], v0 = start(f);
-    const back = h('button', '', h('x3ui-icon'));
+    const back = h('button', 'x3f-back', h('x3ui-icon'));
     back.type = 'button';
     back.firstChild.setAttribute('key', 'back');
     back.setAttribute('aria-label', T('Back'));
@@ -69,7 +75,10 @@ export async function present(nook, s, {ui, input = 'touch-tap', at}) {
       if (f.type === 'range') changed = () => nook.say(`${read(f.label)}: ${fl.format(f, v)}`, {undo: () => run({[f.id]: v0})});
       else close();
     }});
-    ctl.prepend(back);
+    // Back sits on the thumb's side (the nook's side of the screen), at the end of the options nearest it
+    const hr = nook.handle?.getBoundingClientRect(), left = hr ? hr.left + hr.width / 2 < ui.win.innerWidth / 2 : nook.prefs.hand === 'left';
+    ctl.toggleAttribute('data-left', left);
+    left ? ctl.prepend(back) : ctl.append(back);
     pop.append(ctl);
   } else {
     const cells = fs.map(f => cell(start(f)));
@@ -79,7 +88,7 @@ export async function present(nook, s, {ui, input = 'touch-tap', at}) {
     pop.append(h('h2', '', String(s.label)));
     fs.forEach((f, i) => {
       const c = fl.control(f, {presentation: 'panel', surface: 'nook', input, cell: cells[i], signal, set: v => cells[i].setValue(v)});
-      if (c) pop.append(h('div', '', h('span', '', String(read(f.label) ?? f.id)), c));
+      if (c) pop.append(h('label', '', h('span', '', String(read(f.label) ?? f.id)), c));
     });
     const cancel = h('button', 'x3-secondary', T('Cancel')), go = h('button', 'x3-primary', T('Run'));
     cancel.type = 'button';
@@ -100,11 +109,15 @@ export async function present(nook, s, {ui, input = 'touch-tap', at}) {
   });
   ix.signal.addEventListener('abort', close); // the nook turned off or a dialog opened
   root.append(pop);
+  pop.style.left = pop.style.top = '0px'; // measured with the whole width to wrap in
   pop.showPopover();
-  const r = pop.getBoundingClientRect(), w = ui.win.innerWidth;
-  pop.style.left = `${Math.max(8, Math.min(w - r.width - 8, at.x - r.width / 2))}px`;
-  pop.style.top = `${Math.max(8, at.y - r.height)}px`;
-  const first = p === 'strip' ? pop.querySelector('[aria-pressed=true]') ?? pop.querySelector('input') : pop.querySelector('div :is(input,select,button,textarea)');
+  // options that need more than two rows at 44 px are a menu's job (the resolver's count, at this width)
+  if (p === 'strip' && fs[0].type !== 'range' && pop.firstChild.getBoundingClientRect().height > 2 * 44 + 16) { ix.end(); pop.hidePopover(); return step(); }
+  const r = pop.getBoundingClientRect(), cs = ui.win.getComputedStyle(pop), vv = ui.win.visualViewport, m = 8, inset = k => parseFloat(cs.getPropertyValue(`scroll-padding-${k}`)) || 0;
+  const lo = (vv?.offsetLeft ?? 0) + Math.max(m, inset('left')), hi = (vv?.offsetLeft ?? 0) + (vv?.width ?? ui.win.innerWidth) - Math.max(m, inset('right'));
+  pop.style.left = `${Math.max(lo, Math.min(hi - r.width, at.x - r.width / 2))}px`;
+  pop.style.top = `${Math.max((vv?.offsetTop ?? 0) + Math.max(m, inset('top')), at.y - r.height)}px`;
+  const first = p === 'strip' ? pop.querySelector('[aria-pressed=true]') ?? pop.querySelector('input') : pop.querySelector('label :is(input,select,button,textarea)');
   (first ?? pop.querySelector('button'))?.focus();
   return p;
 }

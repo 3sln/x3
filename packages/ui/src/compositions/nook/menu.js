@@ -19,6 +19,7 @@ export const MENU_CSS = `
 .qr{display:flex;justify-content:safe center;gap:var(--x3-space-1);padding:0 var(--x3-space-2) var(--x3-space-2);overflow-x:auto;scrollbar-width:none}
 .qr button{flex:0 0 4.5rem;display:grid;justify-items:center;align-content:start;gap:.2rem;padding:var(--x3-space-2) 2px;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg);font-size:var(--x3-text-xs);cursor:pointer;--x3-icon-size:1.35rem}
 .qr span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;text-align:center;color:var(--x3-fg-muted)}
+.menu:not(:state(sheet)) .cl{display:none}
 .mhd button:hover,.qr button:hover{background:var(--x3-state-hover)}
 .qr button[aria-disabled=true]{opacity:.4}
 .qr button[aria-pressed=true]{background:var(--x3-surface-3)}
@@ -44,7 +45,7 @@ function build(nook, ui) {
   const pop = doc.createElement('x3ui-popover');
   pop.className = 'menu';
   pop.setAttribute('surface', '');
-  pop.innerHTML = '<div class="mhd"><x3ui-icon key="nook"></x3ui-icon><span></span><button type="button" class="find" hidden><x3ui-icon key="search"></x3ui-icon></button><button type="button" class="opt"><x3ui-icon key="settings"></x3ui-icon></button></div><div class="qr" role="toolbar"></div><div class="pk"></div>';
+  pop.innerHTML = '<div class="mhd"><x3ui-icon key="nook"></x3ui-icon><span></span><button type="button" class="find" hidden><x3ui-icon key="search"></x3ui-icon></button><button type="button" class="opt"><x3ui-icon key="settings"></x3ui-icon></button><button type="button" class="cl"><x3ui-icon key="close"></x3ui-icon></button></div><div class="qr" role="toolbar"></div><div class="pk"></div>';
   root.append(pop);
   const $ = s => pop.querySelector(s), qr = $('.qr'), find = $('.find');
   let after = null, offs = [], anchor = null;
@@ -101,7 +102,8 @@ function build(nook, ui) {
       const b = qr.children[i];
       b.lastChild.textContent = s.label;
       b.title = s.enabled ? '' : `${s.label}: ${s.unavailable}`;
-      b.toggleAttribute('aria-disabled', !s.enabled);
+      // unavailable: exposed as such (aria-disabled="true", not an empty attribute), with its reason as the description
+      if (s.enabled) { b.removeAttribute('aria-disabled'); b.removeAttribute('aria-description'); } else { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-description', s.unavailable); }
       if (s.kind === 'toggle') b.setAttribute('aria-pressed', String(!!s.checked)); else b.removeAttribute('aria-pressed');
       if (b.firstChild.getAttribute('key') !== s.icon) b.firstChild.setAttribute('key', s.icon);
     });
@@ -110,6 +112,7 @@ function build(nook, ui) {
   const label = () => {
     $('.mhd span').textContent = T('Everything here');
     $('.opt').setAttribute('aria-label', T('Nook options'));
+    $('.cl').setAttribute('aria-label', ui.i18n.text(pop, tr => tr('Close'), 'x3ui'));
     find.setAttribute('aria-label', T('Search'));
     qr.setAttribute('aria-label', T('Quick items'));
     pop.setAttribute('label', T('Nook'));
@@ -124,6 +127,7 @@ function build(nook, ui) {
     bs[to].focus();
   });
   $('.opt').addEventListener('click', () => nook.open('options'));
+  $('.cl').addEventListener('click', close);
   find.addEventListener('click', () => { const text = pick.input.value; close(); nook.drivers.search?.open(text); });
 
   pop.addEventListener('x3ui-close', () => {

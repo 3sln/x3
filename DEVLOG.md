@@ -3234,6 +3234,70 @@ core patches.
     and in storage, the demo's edit button, hold overlay at the top when the focused + sits at the bottom edge; 390x844 touch:
     Add aria-disabled, tap shows the inline reason, focus after Remove is the row's Add; 820x1180 touch after a key: Add enabled
     and the sheet opened by tap starts enabled.
+- [x] **P5.32 Nook on touch trial — round 1 fixes.** Quorum round 1 (`.claude/coord/trials/nook-touch/round-1/synthesis.md`, build
+  3ca9dc3; Codex design, Claude phone, Claude tablet + lab): every Direction item and every single vote. Commit: see branch.
+  Each finding was reproduced first with the harness (real CDP touch, `.scratch/probe.mjs`: 17 of 20 probes failed on 213ca68, the
+  other three were the rows already passing or not reproducible at full-viewport width), and all 20 pass now at 390x844, 320x640
+  and 820x1180.
+  - **Decision (D-pending):** swipe up keeps opening the menu on release (ready past 80 px up, or on a flick); the card says so
+    ("let go to open the menu") and the pill reads "Let go to open the menu" once it is ready. **Why:** opening a sheet under a
+    moving finger is jarring; the wording was wrong, not the behaviour (coordinator decision on item 1). **Alternatives:** open at
+    80 px.
+  - **Viewport:** `mobile.js` computes the room (visual viewport inside the safe-area insets: the layer's padding is the
+    `--x3-inset-*` tokens, read back resolved, 8 px in) and `keep()`s every floating piece inside it: strip, captions (below the strip
+    when the top is reached), pill, cancel cue, and the drag presentation's options, magnified value and range track (`fitCtl`, no
+    change to `fields/fast.js`). A magnified value that can't sit above the finger goes beside it, away from the thumb. The strip's
+    row rides `min(origin, finger) - 92` so the 92 px clearance holds as the finger rises (slot picking and slide-up detection
+    still measure from the nook's centre). Strips show only the slots that fit at 44 px between the nook and the far edge (the
+    rest are in the menu); past the last slot the cancel cue follows the finger and the strip dims. Tap options (`present.js`)
+    wrap (`flex-wrap`, no horizontal scroll), the popover is clamped with the insets (read through `scroll-padding`), and more than
+    two rows fall back to the menu's field.
+  - **Gesture rules:** a drag past the 10 px slop that never locks (down, outward, back to the start, any direction) cancels;
+    only a tap (or an empty strip: the M9 case) opens the menu. While locked as the menu and still under 80 px of lift, a swipe
+    whose total displacement is clearly sideways (< 35° from horizontal, inward) switches to the strip: the decision uses the
+    dominant direction at the point it is made, not only the first 16 px. No threshold changed (`LOCK`, `TH.angle`, `TH.menuCommit`,
+    `FAST` all as before): the lab's values are unchanged. A window `resize` mid-swipe aborts the gesture, and a nook that moved
+    from where the gesture began (checked at release) cancels it: letting go runs nothing. `ui.tooltips.hide()` on pointerdown
+    clears the long-press timer, so no "Nook" tooltip appears during or after a touch gesture.
+  - **Hand side:** Back on the option strip and the range strip sits at the end nearest the thumb (the handle's side of the
+    screen; DOM order matches the visual order).
+  - **Announcements:** a visually hidden `role=status` in the nook root (outside the aria-hidden layer): the lit slot (with
+    "Unavailable: reason"), the option or range value while sliding up (250 ms settle), "Let go to cancel" after a slot was seen or
+    on a menu cancel, "Let go to open the menu", "Let go for nook options" when the ring fills; written only when the words change
+    and cleared when the gesture ends. New strings (en, es): Unavailable, Let go for nook options, Let go to open the menu.
+  - **Menus:** nook options adopt `norm` and `base` in the nook root (the rows were raw UA buttons) plus a one-rule sheet for the
+    check mark: the base sheet's icon-gutter rule (`...:not(:has(x3ui-icon))::before`, specificity 0,1,2) beats the checked rule
+    (0,1,1) in any menu whose rows have icons, so no row ever showed a check. The quick row's unavailable buttons are
+    `aria-disabled="true"` with `aria-description` = the reason (they carried an empty attribute); the sheet's header has a named
+    Close button (hidden on a popover). Panel rows are `<label>`s (44 px, the whole row taps the control) and range inputs are
+    44 px high.
+  - **Visuals:** the hold ring is fully opaque while it grows (the stroke is the accent, 3:1 or better against the handle; held =
+    a thicker stroke); forced colours: strip/option/callout boundaries, the active slot in Highlight, the range track and fill
+    (system colours, `forced-color-adjust:none`); reduced motion: no scale or transition on slots and options.
+  - **Hit area unchanged:** the floating handle's expanded hit area still grows inward and upward only (away from the system gesture
+    edges; an existing test pins it). The seek-bar finding is fixed by the app inset: the demo's floating nook sits above the player.
+  - **Demos.** nook-touch: the tabs are buttons that switch Home / Library / Search views inside the phone (a stray link is
+    prevented; nook.js's tabs only move `aria-current`), the floating nook sets `--x3-app-inset-bottom: 68px` (the player's
+    height) so it sits above the player, a width toggle (320 / 390 / 430) shows 4, 5 and 6 quick slots (a sixth item, Bookmark,
+    was added), and the phone is scaled to fit its pane (shared `deck/demos/phone.js`, also used by the lab). The lab keeps the
+    knobs in its own panel beside the phone (stacked when narrow): each shows its value and unit, plus Reset; the readout under the
+    phone prints distance / angle / time / lift against the threshold that decides them (the trace detail gained `dist`, `angle`,
+    `ms`); FAST is restored when the lab unmounts. The deck's Properties pane is no longer used by the lab.
+  - **Budgets (D-pending):** `nook: touch` 6 -> 6.8 KB (6.63: status, clamping, forced-colours and reduced-motion CSS), `nook: tap
+    presentations` 2.6 -> 3 KB (2.88: wrap, Back side, clamp, fallback). Nook 8.46 of 10, menu 3.09 of 3.1, options 1.78 of 2,
+    core unchanged (no core file touched).
+  - Cards: nook.md (swipe-up wording, slot counts including tablets, short drags, late sideways, clamping, wrapped options, no
+    tooltip, `--x3-app-inset-bottom` in Placement, announcements and gesture-free paths in Accessibility), nook-lab.md.
+  - Tests: nook-mobile.test.js "touch trial round 1" (15: viewport clamp at the top of the screen, strip clearance, wrapped options
+    and the menu fallback, Back on both hands, announcements at a slot / cancel / ranging / after release, resize mid-swipe,
+    short drags, late sideways and a 45° diagonal, forced colours and reduced motion with emulated media, ring opacity and 3:1,
+    no tooltip, quick-row aria-disabled and the sheet's Close, options styles and check mark, 44 px targets); shadow-rtl.test.js
+    (demo views never navigate the frame, width toggle, floating nook above the player and a press on its lower part never reaching the
+    seek bar (Chromium touch), lab knob values and FAST). With the nook sources reverted to 213ca68 all 15 new nook-mobile tests
+    failed in Chromium; the demo tests exercise the demo changes.
+  - **Found upstream:** core `sheets.js` menu rows: the icon-gutter rule outranks `[aria-checked=true]::before`, so checked rows
+    in icon menus show no check (worked around in nook options only). Any shadow root that hosts `x3ui-menu` rows must adopt
+    `norm` too. Deck demos cannot size from their pane (the pane's height is only readable through its scroller).
 
 ## Phase 6 — App migrations
 

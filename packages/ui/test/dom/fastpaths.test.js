@@ -181,7 +181,7 @@ describe('fast paths: tap presentations', () => {
     await release(f, 1);
     expect(await until(() => !!pop(f))).to.equal(true);
     const strip = pop(f).querySelector('.x3f-strip');
-    const [back, less, slider, , more] = strip.children;
+    const [less, slider, , more, back] = strip.children; // Back at the thumb's end (right hand: last)
     expect(back.getAttribute('aria-label')).to.equal('Back');
     expect(slider.getAttribute('aria-label')).to.equal('Volume');
     expect(f.root.activeElement, 'focus goes to the slider').to.equal(slider);
@@ -205,7 +205,7 @@ describe('fast paths: tap presentations', () => {
     expect(p.getAttribute('role')).to.equal('dialog');
     expect(p.getAttribute('aria-label')).to.equal('Sleep timer');
     expect(r.bottom, 'above the nook').to.be.below(h.y);
-    expect([...p.querySelectorAll('div > span:first-child')].map(s => s.textContent)).to.deep.equal(['Minutes', 'Fade out', 'Then']);
+    expect([...p.querySelectorAll('label > span:first-child')].map(s => s.textContent)).to.deep.equal(['Minutes', 'Fade out', 'Then']);
     const [cancel, run] = p.querySelectorAll('footer button');
     expect(run.getBoundingClientRect().left, 'right hand: Run on the right').to.be.above(cancel.getBoundingClientRect().left);
     const sel = p.querySelector('select');

@@ -456,6 +456,77 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
+    it('nook-touch: the tabs switch views inside the phone and nothing navigates the frame; the width toggle changes the quick slots', async () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
+      m = await mount(nookTouch, mode);
+      const phone = m.$('iframe'), d = phone.contentDocument, w = phone.contentWindow;
+      const f = d.querySelector('x3ui-nook-frame');
+      expect(await until(() => !!f.handle)).to.equal(true);
+      d.body.insertAdjacentHTML('beforeend', '<a id="stray" href="#stray">x</a>');
+      d.querySelector('#stray').click();
+      d.querySelector('[data-view=search]').click();
+      await frames(2);
+      expect(w.location.href, 'the phone never navigates').to.equal('about:blank');
+      expect(d.querySelector('x3ui-nook-frame'), 'the app is still there').to.equal(f);
+      expect(d.querySelector('header').textContent).to.equal('Search');
+      expect(d.querySelector('.tabs [aria-current]').dataset.view).to.equal('search');
+      expect(d.querySelector('.find').hidden).to.equal(false);
+      for (const px of [320, 390, 430]) {
+        [...m.container.querySelectorAll('button')].find(b => b.textContent === String(px)).click();
+        await frames(3);
+        expect(w.innerWidth, `the page inside sees ${px} px`).to.equal(px);
+      }
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('nook-touch: a floating nook sits above the player, and a press on its lower part never reaches the seek bar', async function () {
+      if (navigator.userAgent.includes('Firefox')) this.skip(); // needs real touch (Playwright injects none in Firefox)
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
+      m = await mount(nookTouch, mode);
+      const phone = m.$('iframe'), d = phone.contentDocument;
+      const f = d.querySelector('x3ui-nook-frame');
+      expect(await until(() => !!f.handle)).to.equal(true);
+      await f.setPref({handle: 'floating', hinted: true});
+      expect(await until(() => f.matches(':state(floating)') && !!f.handle)).to.equal(true);
+      phone.scrollIntoView({block: 'center'});
+      await frames(3);
+      const r = f.handle.getBoundingClientRect(), player = d.querySelector('.player').getBoundingClientRect();
+      expect(r.bottom, 'above the player').to.be.at.most(player.top);
+      const off = phone.getBoundingClientRect(), b = phone.clientLeft;
+      const TOUCH = !navigator.userAgent.includes('Firefox');
+      const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };
+      const x = off.left + b + r.left + r.width / 2, y = off.top + b + r.bottom - 4; // the button's lower part
+      const seekState = () => `${d.querySelector('.seek').dataset.touches} ${d.querySelector('.seek').getAttribute('aria-valuenow')} y=${y} handle=${JSON.stringify(f.handle.getBoundingClientRect())} off=${off.top}`;
+            await go('down', off.left + b + 6, off.top + b + 40); // warm up real input inside the phone (not the page: a page touch would flip the page's tooltips to touch)
+      await go('up', off.left + b + 6, off.top + b + 40);
+      await sleep(300);
+      await go('down', x, y);
+      await go('up', x, y);
+      await sleep(80);
+      expect(d.querySelector('.seek').dataset.touches ?? '0', 'the seek bar never saw it').to.equal('0');
+      expect(await until(() => !!f.root.querySelector('x3ui-popover.menu')?.open, 4000), `the nook took the press (${f.root.querySelector('x3ui-popover.menu')?.open}, ${seekState()})`).to.equal(true);
+      f.close();
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
+    });
+
+    it('nook-lab: every knob shows its value and unit and edits FAST; the readout prints measured values against thresholds', async () => {
+      m = await mount(nookLab, mode);
+      const {FAST} = await import('../../src/compositions/fields/schema.js');
+      const was = {...FAST};
+      try {
+        const outs = [...m.container.querySelectorAll('.knobs label output')];
+        expect(outs.length).to.equal(15);
+        expect(outs[0].textContent).to.equal('150 ms');
+        expect(outs[1].textContent).to.equal('60 px');
+        const slider = m.container.querySelector('.knobs label input');
+        slider.value = '300';
+        slider.dispatchEvent(new Event('input', {bubbles: true}));
+        expect(FAST.dwell).to.equal(300);
+        expect(outs[0].textContent).to.equal('300 ms');
+        expect(m.container.querySelector('.readout').textContent).to.contain('threshold');
+      } finally { Object.assign(FAST, was); }
+    });
+
     it('nook-desktop: real keys: Alt+1 starts a session, Space reveals, Alt+3 grades from the takeover strip; held Alt shows the badges by the nook', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nookDesktop, mode);
