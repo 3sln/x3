@@ -346,7 +346,7 @@ describe('<x3ui-media-scrubber>: the time bubble, drift, Escape', () => {
     await mouse('up', r.left + 300, y);
   });
 
-  it('the bubble is never below the finger: with no room above it is pinned to the top edge of the visible area', async () => {
+  it('the bubble is never below the finger: with no room above it sits beside the contact point, inside the visible area', async () => {
     await setup();
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:0;width:400px';
@@ -362,6 +362,7 @@ describe('<x3ui-media-scrubber>: the time bubble, drift, Escape', () => {
     expect(open(tip)).to.equal(true);
     expect(t.top, 'not below the pointer').to.be.below(y);
     expect(t.top, 'inside the visible area').to.be.at.least(0);
+    expect(t.left > r.left + 300 || t.right < r.left + 300, 'beside the contact point, not over it').to.equal(true);
     await mouse('up', r.left + 300, y);
   });
 
@@ -573,6 +574,23 @@ describe('player keys are scoped to the player', () => {
   const keydowns = [];
   const watch = e => keydowns.push({key: e.key, prevented: e.defaultPrevented});
 
+  it('the focused cell drops the moment focus leaves the player, so a Space straight after a click outside scrolls', async () => {
+    await mkPlayer();
+    host.insertAdjacentHTML('beforeend', '<p id="prose" style="margin:0;padding:20px">prose</p>');
+    const seen = [];
+    const spy = e => { if (!e.relatedTarget) seen.push(focused.getValue()); }; // runs after the flags' own focusout handler, before any timer
+    document.addEventListener('focusout', spy, true);
+    try {
+      host.querySelector('#title').scrollIntoView({block: 'center'});
+      const t = host.querySelector('#title').getBoundingClientRect();
+      await mouse('click', t.left + 5, t.top + 5);
+      expect(focused.getValue(), 'focus is in the player').to.equal(true);
+      const p = host.querySelector('#prose').getBoundingClientRect();
+      await mouse('click', p.left + 5, p.top + 5);
+      expect(seen.at(-1), 'already false inside the focusout that left the player').to.equal(false);
+    } finally { document.removeEventListener('focusout', spy, true); }
+  });
+
   it('Space scrolls the page when focus is outside the player, and toggles when it is inside', async () => {
     await mkPlayer();
     window.addEventListener('keydown', watch);
@@ -704,6 +722,14 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
       expect(audio.currentTime, 'the arrows never reached the seek keys').to.be.below(0.3);
     });
 
+    it('in a right-to-left row each speed label still reads "1.25×", not "×1.25"', async () => {
+      await mountGroup('rtl');
+      const b = radios()[2], node = b.firstChild;
+      expect(node.textContent).to.equal('1.25×');
+      const at = i => { const g = document.createRange(); g.setStart(node, i); g.setEnd(node, i + 1); return g.getBoundingClientRect().left; };
+      expect(at(0), 'the number is left of the ×').to.be.below(at(node.textContent.length - 1));
+    });
+
     it('a click selects; in a right-to-left row the arrows follow what you see', async () => {
       await mountGroup('rtl');
       radios()[3].click();
@@ -770,6 +796,20 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
           expect(contrast(getComputedStyle(rail).backgroundColor, bg), `${scheme} rail vs ${bg}`).to.be.at.least(3);
           expect(getComputedStyle(fill).backgroundColor).to.not.equal(getComputedStyle(rail).backgroundColor);
           expect(fill.getBoundingClientRect().height).to.be.above(rail.getBoundingClientRect().height);
+        } finally { document.documentElement.style.colorScheme = ''; }
+      });
+    }
+    for (const [scheme, min] of [['light', 2], ['dark', 1.5]]) {
+      it(`the played fill and the unplayed rail differ in lightness in ${scheme}, not only in thickness (${min}:1)`, async () => {
+        const {rail, fill, knob} = await mountScrubber();
+        document.documentElement.style.colorScheme = scheme;
+        try {
+          await sleep(30);
+          const bg = getComputedStyle(document.documentElement).backgroundColor, bgOf = e => getComputedStyle(e).backgroundColor;
+          expect(contrast(bgOf(fill), bgOf(rail)), `${scheme} fill vs rail`).to.be.at.least(min);
+          expect(contrast(bgOf(fill), bg), `${scheme} fill vs page`).to.be.at.least(3);
+          expect(contrast(bgOf(rail), bg), `${scheme} rail vs page`).to.be.at.least(3);
+          expect(bgOf(knob)).to.equal(bgOf(fill));
         } finally { document.documentElement.style.colorScheme = ''; }
       });
     }
