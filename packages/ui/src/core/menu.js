@@ -48,7 +48,8 @@ export function fillMenu(menu, items) {
       b.append(k);
       b.setAttribute('aria-keyshortcuts', ariaKeys(it.keys));
     }
-    if (it.checked != null) { b.setAttribute('role', 'menuitemcheckbox'); b.setAttribute('aria-checked', String(!!it.checked)); }
+    b.setAttribute('role', it.checked == null ? 'menuitem' : 'menuitemcheckbox'); // rows rebuilt while the menu is open never pass through opened()
+    if (it.checked != null) b.setAttribute('aria-checked', String(!!it.checked));
     if (it.disabled) b.disabled = true;
     if (it.run) b.addEventListener('click', e => it.run(e, it));
     out.push(b);
@@ -68,7 +69,7 @@ export function fillMenu(menu, items) {
 
 export function makeMenu(win, Popover) {
   return class X3Menu extends Popover {
-    #typed = ''; #typedAt = 0; #hover = 0; #autoLabel = false; #pt = null; #aim = 0; #back = false;
+    #typed = ''; #typedAt = 0; #hover = 0; #autoLabel = false; #pt = null; #aim = 0; #back = false; #hit = null;
     noFocus = false;
     get dragArea() { return this; } // a sheet drags from its head, grip or any item (a tap still selects)
     dragSlop = 10;
@@ -81,7 +82,10 @@ export function makeMenu(win, Popover) {
       this.addEventListener('pointermove', e => this.#move(e));
       // a press on this sheet while its submenu sheet is open only goes back (the press closes the submenu)
       this.addEventListener('pointerdown', e => { this.#back = this.#owns(e) && this.presentation === 'sheet' && !!this.querySelector(':scope > x3ui-menu:popover-open'); });
-      this.addEventListener('click', e => { if (this.#back) { this.#back = false; e.stopPropagation(); } }, true);
+      this.addEventListener('click', e => { // the item is found before any handler of its own runs (one that disables itself still closes the menu)
+        this.#hit = this.#owns(e) ? e.composedPath().find(n => n.parentNode === this && n.matches?.(ENABLED)) : null;
+        if (this.#back) { this.#back = false; e.stopPropagation(); }
+      }, true);
     }
     get placement() { return this.getAttribute('placement') || (this.parentElement?.closest('x3ui-menu') ? 'end-start' : 'bottom-start'); }
     refreshText() {
@@ -126,8 +130,7 @@ export function makeMenu(win, Popover) {
     #root() { let m = this; for (let p; (p = m.parentElement?.closest('x3ui-menu')); ) m = p; return m; }
 
     #click(e) {
-      if (!this.#owns(e)) return;
-      const item = e.composedPath().find(n => n.parentNode === this && n.matches?.(ENABLED));
+      const item = this.#hit;
       if (!item) return;
       if (this.#openSub(item, true)) return;
       const checked = item.getAttribute('role') === 'menuitemcheckbox';

@@ -1,5 +1,5 @@
 /* Derivation: seeds -> tokens, overrides, validation report. Pure and DOM-free. */
-import {clamp, parseColor, contrast, toHex, fmt, gamut, luminance, emitted, solve, minContrast} from './color.js';
+import {clamp, parseColor, contrast, toHex, fmt, gamut, luminance, emitted, solve, minContrast, over} from './color.js';
 
 export const STATUS = {danger: [27, 0.18], warning: [70, 0.15], success: [152, 0.14], info: [245, 0.13]};
 export const DEFAULT_SEEDS = {
@@ -22,10 +22,12 @@ const MARGIN = 0.03;
 const GROUND_MIN = 17;
 const SNAP = {light: 0.94, dark: 0.2};
 const SURF = ['--x3-bg', '--x3-surface-1', '--x3-surface-2', '--x3-surface-3', '--x3-surface-float'];
+/** Each surface under the hover tint (the fill of a hovered or focused menu row, list row or quiet button): virtual grounds, named `<surface>+hover`. */
+const HOVER = SURF.map(k => k + '+hover');
 /** Every guarantee, as data: [name, token, ground tokens, floor key, use]. Overrides are checked by the same table. */
 export const CHECKS = [
   ['fg', '--x3-fg', SURF, 'fg', 'body text'],
-  ['fg-muted', '--x3-fg-muted', SURF, 'muted', 'secondary text, meta, times'],
+  ['fg-muted', '--x3-fg-muted', [...SURF, ...HOVER], 'muted', 'secondary text, meta, times, also on a hovered or focused row'],
   ['fg-subtle (tertiary)', '--x3-fg-subtle', SURF, 'subtle', 'tertiary text: counts, times, numbering, dividers, placeholders'],
   ['line-strong', '--x3-line-strong', SURF, 'lineStrong', 'field boundaries'],
   ['fg-inverse', '--x3-fg-inverse', ['--x3-surface-inverse'], 'inverse', 'tooltip, toast'],
@@ -91,7 +93,8 @@ export function deriveTheme(input, opts) {
   let fgCol = solve(surf, {c: nc * 1.3, h: nh}, F.fgTarget, dir);
   if (!fgCol.ok) fgCol = solve(surf, {c: nc * 1.3, h: nh}, F.fg + MARGIN, dir);
   const fg = set('--x3-fg', fgCol.col);
-  set('--x3-fg-muted', solve(surf, N, F.muted + MARGIN, dir).col);
+  const hovered = surf.map(s => emitted(over(fg, dark ? 0.08 : 0.055, s))); // what a hover tint makes of each surface
+  set('--x3-fg-muted', solve([...surf, ...hovered], N, F.muted + MARGIN, dir).col);
   set('--x3-fg-subtle', solve(surf, N, F.subtle + MARGIN, dir).col);
   set('--x3-line', solve([bg], N, F.line, dir).col);
   set('--x3-line-strong', solve(surf, N, F.lineStrong + MARGIN, dir).col);
@@ -138,7 +141,8 @@ export function deriveTheme(input, opts) {
   }
 
   // Validation: every pair, on the final (possibly overridden) emitted strings.
-  const col = k => gamut(parseColor(T[k]));
+  const hov = Object.fromEntries(SURF.map((k, i) => [k + '+hover', hovered[i]]));
+  const col = k => gamut(parseColor(T[k] ?? hov[k]));
   for (const [name, token, grounds, floorKey, use] of CHECKS) {
     const floor = F[floorKey];
     const ratios = grounds.map(gk => [gk, contrast(col(token), col(gk))]);

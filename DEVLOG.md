@@ -2780,6 +2780,37 @@ core patches.
     test and the updated old one), host minimum width, field floor, forced icons.
   - Toolbar budget stays 4.3 KB: 4.22 measured (the CSS comments moved out of the template string, ~0.3 KB).
   - Gates: see the reply.
+- [x] **P5.19 Toolbar trial — round 3 fixes.** Quorum round 3 (`.claude/coord/trials/toolbar/round-3/synthesis.md`, build
+  7026f62): every item. Commit: see branch.
+  - **Dark reason contrast (theme, not toolbar):** `--x3-fg-muted` was solved against the five surfaces only; a hovered or
+    focused row sits on the hover tint (fg at 8% dark, 5.5% light), where it measured 4.03:1. The solver now also takes each
+    surface under the hover tint as a ground (`color.js` `over()` composites in gamma sRGB as a browser does; the validation
+    table gains `<surface>+hover` grounds, so overrides are checked the same). Every muted use gets it (menu hints, group labels,
+    list rows). Default dark muted 65.2% -> 71.2% L (light 48.9 -> 46.4). Sampled on the focused disabled Undo row: the reason
+    token against the row's pixel is 5.08:1 dark (was 4.03) and 6.24:1 light; glyph-peak pixels read lower only through antialiasing.
+  - **Select floor and folding:** a select's floor is measured (canvas text width of the selected option plus the padding and
+    chevron the natural width already holds), refreshed on `change`; other fields keep 4em. A select that cannot keep it folds
+    into More as a submenu (radio rows, current checked, shows the value; picking sets the select and fires input+change);
+    other fields hide with a DEV warning. At 320 the select is 89px until the bar is 131px, then it is in More (was "Bo", then
+    unreachable); at 390 it shrinks to 85px then folds. More keeps the bar's measured height (48 on coarse stays 48).
+  - **Disabled button ring:** a `.x3-quiet[aria-disabled]` slotted button dims by colour, not opacity (`!important`, the page's
+    own rule is outer context). Ring sampled: light 4.76:1 (was 1.94), dark 6.03:1 (was 2.31). Core's `opacity:.45` remains for
+    other focusable disabled buttons (a generic fix needs core bytes; later).
+  - **Core menu (2 fixes):** `fillMenu` gives every row a role (it only got one at open, so rows rebuilt while open were roleless);
+    `#click` takes the item at capture time, so an item that disables itself when it runs (Undo) still selects and closes.
+    Core 26.59 -> 26.597/26.6 KB: the 39 bytes came from `icons.js` `#state` now using popover's `setState` and dropping its
+    legacy `--name` fallback (dead: `:state()` CSS never matched that form).
+  - **Tab entry:** while focus is outside and the remembered stop comes after a field, the fields are parked (`tabindex=-1`)
+    so Tab lands on it (More included); they are restored on focus-in. **Typeahead** in More reaches unavailable rows
+    (toolbar-side, same row set as the arrows; a submenu keeps its own keys).
+  - **Demo:** portrait wording names More as where Undo/Redo reasons are read; Pane width slider is 44px (`--x3-hit`) on coarse
+    (drag from 20px off the thumb now works); step 1 describes the select going last.
+  - **Decision (D194):**  toolbar budget 4.3 -> 5.0 KB (4.92 measured). **Why:** submenu entries, measured floors, parked
+    fields, typeahead and height keeping are ~0.7 KB of behaviour the trial asked for. **Alternatives:** keep the select pinned
+    (unreachable below the floor, rejected by two lenses); move typeahead into core (no headroom).
+  - Tests: theme (hover-tint floor, node), 2 core menu (overlays.test.js), 8 toolbar (+1 rewritten). Reverted-fix checks: theme
+    solver, both menu fixes, and every toolbar fix except the two that the core fix covers (checked at core) failed without it.
+  - Gates: see the reply.
 
 ## Phase 6 — App migrations
 
@@ -3807,6 +3838,11 @@ page flow; accent overuse broke "one accent per screen".
 ### D193 — P5.16: `sheetDrag` loads lazily from popover (outside …
 **Decision**: `sheetDrag` loads lazily from popover (outside core). **Why:** zero core headroom. **Alternatives:** raise the budget (not allowed).
 (Recorded in the P5.16 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D194 — P5.19: toolbar budget 4.3 -> 5.0 KB (4.92 …
+**Decision**: toolbar budget 4.3 -> 5.0 KB (4.92 measured). **Why:** submenu entries, measured floors, parked fields, typeahead and height keeping are ~0.7 KB of behaviour the trial asked for. **Alternatives:** keep the select pinned (unreachable below the floor, rejected by two lenses); move typeahead into core (no headroom).
+(Recorded in the P5.19 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---

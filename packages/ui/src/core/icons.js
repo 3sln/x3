@@ -1,6 +1,7 @@
 // <x3ui-icon>, the per-document `ui.icons` service and the icon sheet (D014, D038). Plugs into
 // install() through core's registry seams (registerSheet / registerService / registerElements). Sets, resolution and loading are in icons-registry.js.
 import {DEV} from '#dev';
+import {setState} from './popover.js';
 import {registerSheet, registerElements, registerService} from './registry.js';
 import {
   DEFAULT_METRICS, MISSING, chainOf, resolve, status, names, preload, registerSet, registerShard, define,
@@ -136,11 +137,7 @@ function defineElement(ui, win) {
       if (label) { this.setAttribute('role', 'img'); this.setAttribute('aria-label', label); this.removeAttribute('aria-hidden'); }
       else { this.removeAttribute('role'); this.removeAttribute('aria-label'); this.setAttribute('aria-hidden', 'true'); }
     }
-    #state(name, on) {
-      const st = this.#int?.states;
-      if (!st) return;
-      try { on ? st.add(name) : st.delete(name); } catch { try { on ? st.add(`--${name}`) : st.delete(`--${name}`); } catch { /* unsupported */ } }
-    }
+    #state(name, on) { setState(this.#int, name, on); }
     #paint(glyph, m) {
       const svg = this.#svg;
       svg.setAttribute('viewBox', m.viewBox);
