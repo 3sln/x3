@@ -74,6 +74,22 @@ These custom properties are kept on the root element:
 | `--x3-overlay-inset-bottom` | Space taken by floating bottom chrome such as nook's strip. Set it with `ui.overlayInset(px)`. |
 | `--x3-app-inset-bottom` | Space taken by the app's own dock. Set by the app. |
 
+## Top overlay
+
+`import {overlay} from '@3sln/ui/overlay'`. One popover per document that stays above everything else in the top layer while anything holds a lease on it: something floating that must stay reachable whatever the app opens (the feedback capture toolbar uses it).
+
+```js
+const lease = overlay(ui).lease({label: 'my widget', order: 0});
+lease.root.append(myWidget); // position it yourself, usually position: fixed
+// ...
+lease.release();
+```
+
+- `overlay(ui)` is the same object for every caller on a document. `lease({label?, order?})` returns `{root, release()}`; render into `root` (an element with `display: contents`).
+- Leases stack by `order` (lower first, default 0), then by the time taken: the latest is on top. The overlay shows while a lease is held and hides with the last `release()`.
+- The overlay itself does not take the pointer; only what you render does, so the app stays usable around it.
+- When a popover, menu or dialog opens after it, the overlay is shown again on top, at most once a frame and six times a second. While a modal dialog or sheet is open the overlay lives inside the topmost one (a modal makes everything outside it unusable) and moves back to the page when it closes. Elements that mark themselves `data-x3-top` and do the same never trigger each other.
+
 ## Without install
 
 `install()` sets these up for you. To wire them yourself:

@@ -301,7 +301,7 @@ describe('@3sln/ui/feedback', () => {
       btn(d, 'Capture app view').click();
       expect(d.open).to.equal(false);
       const b = bar(), tb = b.querySelector('[role=toolbar]');
-      expect(b.matches(':popover-open')).to.equal(true);
+      expect(b.isConnected).to.equal(true);
       expect(tb.getAttribute('aria-label')).to.equal('Screenshot session');
       const shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
       expect(document.activeElement).to.equal(shutter);
@@ -414,7 +414,7 @@ describe('@3sln/ui/feedback', () => {
         const {d, reports} = await make({capture: undefined});
         expect(btn(d, 'Capture app view').hidden).to.equal(false);
         btn(d, 'Capture app view').click();
-        expect(await until(() => bar()?.matches(':popover-open'))).to.equal(true);
+        expect(await until(() => bar()?.isConnected)).to.equal(true);
         expect(calls).to.equal(1); // the chooser opened from the press itself
         expect(d.open).to.equal(false);
         const b = bar();
@@ -882,7 +882,7 @@ describe('@3sln/ui/feedback trial round 1', () => {
       const {d} = await make({capture: s});
       btn(d, 'Capture app view').click();
       expect(s.calls0).to.have.length(1); // synchronously, inside the press
-      expect(await until(() => bar()?.matches(':popover-open'))).to.equal(true);
+      expect(await until(() => bar()?.isConnected)).to.equal(true);
       expect(d.open).to.equal(false);
       expect([...bar().querySelectorAll('.x3fb-note')].map(n => n.textContent)).to.include('Use the app, then press Capture. Done returns to your report.');
       expect(document.activeElement).to.equal(btn(bar(), 'Capture'));
@@ -1631,6 +1631,102 @@ describe('@3sln/ui/feedback trial round 3', () => {
         expect(g.right).to.be.at.most(r.right + 0.5); expect(g.left).to.be.at.least(r.left - 0.5);
         expect(r.right).to.be.at.most(v.w + 0.5);
       } finally { await restore(); }
+    });
+  });
+
+  describe('the capture toolbar is always on top', () => {
+    const mkEl = html => { const t = document.createElement('div'); t.innerHTML = html; const e = t.firstElementChild; document.body.append(e); return e; };
+    const host = b => b.closest('[data-x3-top]');
+    const topmost = b => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + 8); return !!e && b.contains(e); };
+    const cleanup = [];
+    afterEach(() => { for (const f of cleanup.splice(0)) try { f(); } catch { /* gone */ } });
+    const begin = async o => {
+      const s = session(o), {fb, d} = await make({capture: s});
+      btn(d, 'Capture app view').click();
+      expect(await until(() => bar()?.isConnected && host(bar())?.matches(':popover-open'))).to.equal(true);
+      return {s, fb, d, b: bar()};
+    };
+    const modal = () => { const m = mkEl('<dialog style="inline-size:90vw;block-size:80vh"><p>app dialog</p><button id="appbtn">ok</button></dialog>'); m.showModal(); cleanup.push(() => { m.close(); m.remove(); }); return m; };
+
+    it('a modal dialog: the toolbar lives inside it, is clickable, and comes back to the body when it closes', async () => {
+      const {b} = await begin();
+      const m = modal();
+      expect(await until(() => host(b).parentNode === m && topmost(b))).to.equal(true);
+      btn(b, 'Capture').click();
+      expect(await until(() => !b.querySelector('[aria-controls]').disabled)).to.equal(true);
+      m.close();
+      expect(await until(() => host(b).parentNode === document.body && host(b).matches(':popover-open') && topmost(b))).to.equal(true);
+      m.remove();
+      btn(b, 'Done').click();
+    });
+
+    it('previews opened before a modal stay open in it, and survive the modal being removed', async () => {
+      const {b} = await begin();
+      btn(b, 'Capture').click();
+      const review = b.querySelector('[aria-controls]');
+      expect(await until(() => !review.disabled)).to.equal(true);
+      review.click();
+      const gal = b.querySelector('.x3fb-gal');
+      expect(gal.hidden).to.equal(false);
+      const m = modal();
+      expect(await until(() => host(b).parentNode === m && topmost(b))).to.equal(true);
+      expect(gal.hidden).to.equal(false);
+      expect(gal.querySelectorAll('.x3fb-tile')).to.have.length(1);
+      m.remove(); // gone with the overlay inside it
+      expect(await until(() => host(b).parentNode === document.body && host(b).matches(':popover-open'))).to.equal(true);
+      expect(gal.hidden).to.equal(false);
+      btn(b, 'Done').click();
+    });
+
+    it('Escape on the toolbar inside a modal ends the session and never closes the app dialog; the form opens there', async () => {
+      const {d, b} = await begin();
+      const m = modal();
+      expect(await until(() => host(b).parentNode === m)).to.equal(true);
+      btn(b, 'Capture').focus();
+      await sendKeys({press: 'Escape'});
+      expect(m.open, 'the app dialog stays').to.equal(true);
+      expect(b.isConnected).to.equal(false);
+      expect(d.open).to.equal(true);
+      expect(d.parentNode).to.equal(m);
+      d.close(''); m.close(); m.remove();
+    });
+
+    it('the shortcut moves focus to the toolbar inside a modal', async () => {
+      const {fb, b} = await begin();
+      const m = modal();
+      expect(await until(() => host(b).parentNode === m)).to.equal(true);
+      m.querySelector('#appbtn').focus();
+      await fb.open();
+      expect(document.activeElement).to.equal(btn(b, 'Capture'));
+      btn(b, 'Done').click();
+      m.close(); m.remove();
+    });
+
+    it('Done inside a modal returns to the form with the draft', async () => {
+      const {d, b} = await begin();
+      const m = modal();
+      expect(await until(() => host(b).parentNode === m)).to.equal(true);
+      btn(b, 'Done').click();
+      expect(b.isConnected).to.equal(false);
+      expect(host(b)?.isConnected ?? false).to.equal(false);
+      expect(d.open).to.equal(true);
+      d.close(''); m.close(); m.remove();
+    });
+
+    it('a snapshot hides the toolbar wherever it is hosted, and the app dialog stays visible', async () => {
+      const gate = {}; const hold = new Promise(r => { gate.go = r; });
+      const {s, b} = await begin({hold});
+      const m = modal();
+      expect(await until(() => host(b).parentNode === m)).to.equal(true);
+      btn(b, 'Capture').click();
+      expect(await until(() => s.calls.length === 1)).to.equal(true);
+      expect(getComputedStyle(b).visibility).to.equal('hidden');
+      expect(getComputedStyle(m).visibility).to.equal('visible');
+      expect(m.querySelector('p').getBoundingClientRect().width).to.be.above(0);
+      gate.go();
+      expect(await until(() => getComputedStyle(b).visibility === 'visible')).to.equal(true);
+      btn(b, 'Done').click();
+      m.close(); m.remove();
     });
   });
 });

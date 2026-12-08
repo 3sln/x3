@@ -7,6 +7,7 @@ import {ariaKeys, showKeys} from '../../core/keys-display.js';
 import {deepActive, restoreFocus} from '../../core/popover.js';
 import {createDraftStore} from './draft.js';
 import {backStep} from '../../internal/back.js';
+import {overlay} from '../../internal/overlay.js';
 
 export const FEEDBACK_CSS = `
 dialog.x3fb{inline-size:min(34rem,calc(100vw - 2rem));max-block-size:min(calc(100dvh - 1rem),calc(100dvh - var(--x3-keyboard-inset) - 1rem),calc(var(--x3-vv-height,100dvh) - 1rem))}
@@ -80,8 +81,7 @@ dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
   inline-size:max-content;max-inline-size:calc(100vw - 2 * var(--x3-space-4));max-block-size:calc(var(--x3-vv-height,100dvh) - 2 * var(--x3-space-4) - var(--x3-reserve-bottom));
   padding:var(--x3-space-2);border:0;overflow:visible;
   color:var(--x3-fg);background:var(--x3-surface-float);border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);
-  display:none;gap:var(--x3-space-2);flex-direction:column;font-size:var(--x3-text-sm)}
-.x3fb-bar:popover-open{display:flex}
+  display:flex;gap:var(--x3-space-2);flex-direction:column;font-size:var(--x3-text-sm)}
 .x3fb-bar>*{flex:none;min-inline-size:0}
 @media (max-width:40rem){.x3fb-bar{inset-inline:var(--x3-space-2);inline-size:auto;max-inline-size:none}}
 .x3fb-bar [role=toolbar]{display:flex;flex-wrap:wrap;align-items:center;gap:var(--x3-space-2)}
@@ -441,7 +441,7 @@ export function mount(ui, o, api) {
   });
 
   // ---- the capture session
-  let bar = null, live = null, shutter, review, endBtn, gallery, big, tiles, barErr, limit, intro;
+  let lease = null, bar = null, live = null, shutter, review, endBtn, gallery, big, tiles, barErr, limit, intro;
   function buildBar() {
     shutter = textBtn('x3-primary', 'cast', t => t('Capture'));
     const count = h('span', {className: 'x3fb-count'});
@@ -458,8 +458,7 @@ export function mount(ui, o, api) {
     limit = h('p', {className: 'x3fb-note'});
     intro = L(h('p', {className: 'x3fb-note'}), t => t('Use the app, then press Capture. Done returns to your report.'));
     intro.id = `${id}-in`; tb.setAttribute('aria-describedby', intro.id);
-    bar = h('div', {className: 'x3fb-bar', popover: 'manual'}, gallery, barErr, limit, intro, tb, live);
-    bar.dataset.x3Layer = 'none';
+    bar = h('div', {className: 'x3fb-bar'}, gallery, barErr, limit, intro, tb, live);
     const parts = [shutter, review, endBtn];
     tb.addEventListener('keydown', e => {
       const seen = parts.map((b, i) => [b, i]).sort((a, b) => (+win.getComputedStyle(a[0]).order - +win.getComputedStyle(b[0]).order) || a[1] - b[1]).map(x => x[0]); // arrows follow what is on screen
@@ -552,7 +551,7 @@ export function mount(ui, o, api) {
     } finally {
       doc.documentElement.removeAttribute('data-x3fb-shot');
       shooting = false;
-      if (hold) { barUpdate(); if (within && bar.matches(':popover-open') && !bar.contains(doc.activeElement)) fit().focus(); }
+      if (hold) { barUpdate(); if (within && bar.isConnected && !bar.contains(doc.activeElement)) fit().focus(); }
     }
   }
   // Android Back during a session steps back as Escape does: the previews close first, then the session ends (never the page)
@@ -578,8 +577,8 @@ export function mount(ui, o, api) {
     if (!bar) buildBar();
     round = true;
     dlg.close('capture');
-    (ui.layers.topModal?.container ?? doc.body).append(bar);
-    bar.showPopover();
+    lease = overlay(ui).lease({label: 'feedback capture'});
+    lease.root.append(bar);
     bk.set(true);
     barErr.textContent = ''; live.textContent = ''; wasFull = full();
     barUpdate();
@@ -592,8 +591,8 @@ export function mount(ui, o, api) {
     hold = null; bk.set(false);
     was.abort();
     session?.stop?.();
-    if (bar?.matches(':popover-open')) bar.hidePopover();
     bar?.remove();
+    lease?.release(); lease = null;
     doc.documentElement.removeAttribute('data-x3fb-shot');
     if (restore) {
       reopen(bCapture.hidden ? bShot : bCapture);
@@ -628,7 +627,7 @@ export function mount(ui, o, api) {
     async open() {
       await ready;
       if (life.aborted) return;
-      if (hold) { if (bar?.matches(':popover-open')) fit().focus(); return; } // during a session the shortcut goes to the toolbar
+      if (hold) { if (bar?.isConnected) fit().focus(); return; } // during a session the shortcut goes to the toolbar
       await sync();
       if (ok.hidden === false && !busy && !dlg.open) showForm();
       show();

@@ -313,7 +313,7 @@ describe('Back (CloseWatcher) steps back inside a surface', function () {
       await fb.open();
       const d = fb.dialog;
       [...d.querySelectorAll('button')].find(b => b.textContent.trim() === 'Capture app view').click();
-      const bar = await until(() => document.querySelector('.x3fb-bar:popover-open')) && document.querySelector('.x3fb-bar');
+      const bar = await until(() => document.querySelector('[data-x3-top]:popover-open .x3fb-bar')) && document.querySelector('.x3fb-bar');
       const review = bar.querySelector('[aria-controls]'), shutter = [...bar.querySelectorAll('button')].find(b => b.textContent.trim() === 'Capture');
       shutter.click();
       await until(() => !review.disabled);
@@ -322,10 +322,10 @@ describe('Back (CloseWatcher) steps back inside a surface', function () {
       expect(bar.querySelector('.x3fb-gal').hidden).to.equal(false);
       w.at(-1).requestClose();
       expect(await until(() => bar.querySelector('.x3fb-gal').hidden), 'the first Back closed the previews').to.equal(true);
-      expect(bar.matches(':popover-open'), 'and the session went on').to.equal(true);
+      expect(bar.isConnected, 'and the session went on').to.equal(true);
       expect(await until(() => w.length >= 2)).to.equal(true);
       w.at(-1).requestClose();
-      expect(await until(() => !bar.isConnected || !bar.matches(':popover-open')), 'the second Back ended the session').to.equal(true);
+      expect(await until(() => !bar.isConnected), 'the second Back ended the session').to.equal(true);
       expect(session.stopped).to.be.at.least(1);
     } finally { fb.dispose(); w.restore(); }
   });
