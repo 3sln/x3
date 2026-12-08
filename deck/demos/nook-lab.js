@@ -36,8 +36,9 @@ const PAGE = `<style>
   html,body{margin:0;block-size:100%}body{font:15px/1.4 system-ui,sans-serif;background:var(--x3-bg);color:var(--x3-fg);overflow:hidden}
   x3ui-nook-frame{display:block;block-size:100%}main{padding:16px;display:grid;gap:8px}main h1{font-size:18px;margin:0}
   main p{margin:0;color:var(--x3-fg-muted);font-variant-numeric:tabular-nums}
+  #feed{block-size:52dvh;overflow:auto;border:1px solid var(--x3-line);border-radius:8px;padding:0 12px;font-size:13px}#feed p{margin:10px 0}
   canvas{position:fixed;inset:0;inline-size:100%;block-size:100%;pointer-events:none;z-index:2147483647}
-</style><x3ui-nook-frame app="nook-lab" default="on"><main><h1>Episode 12: Tide tables</h1><p id="state"></p></main></x3ui-nook-frame>`;
+</style><x3ui-nook-frame app="nook-lab" default="on" swipe-zone><main><h1>Episode 12: Tide tables</h1><p id="state"></p><div id="feed" tabindex="0" aria-label="A scrolling list under the nook's zone"></div></main></x3ui-nook-frame>`;
 
 export default driver => {
   driver.panel('Lab', (container, signal) => {
@@ -72,12 +73,24 @@ export default driver => {
     });
     const toggles = outer.createElement('div');
     toggles.className = 'row';
+    // the swipe zone (frame attribute `swipe-zone`: its value is the radius): on or off, and its radius
+    const zr = outer.createElement('div'), zl = outer.createElement('label'), zo = outer.createElement('output'), zs = outer.createElement('input');
+    zr.className = 'knob'; zl.textContent = 'Swipe zone radius'; zl.htmlFor = zs.id = 'knob-zone'; zo.htmlFor = zs.id;
+    Object.assign(zs, {type: 'range', min: 30, max: 140, step: 1, value: 72});
+    const zoneOn = () => n.frame.hasAttribute('swipe-zone');
+    const zonePaint = () => { zo.textContent = `${zs.value} px`; zs.setAttribute('aria-valuetext', zo.textContent); };
+    const zoneSet = () => { if (zoneOn()) n.frame.setAttribute('swipe-zone', zs.value); zonePaint(); redraw(); };
+    zs.addEventListener('input', zoneSet, {signal});
+    zr.append(zl, zo, zs);
+    knobs.append(zr);
+    zonePaint();
     const check = (label, on, set) => { const l = outer.createElement('label'), c = outer.createElement('input'); c.type = 'checkbox'; c.checked = on; c.addEventListener('change', () => set(c.checked), {signal}); l.append(c, label); toggles.append(l); return c; };
     const arc = check('Arc layout', FAST.layout === 'arc', on => { FAST.layout = on ? 'arc' : 'column'; });
     check('Gesture trace', true, on => { trace(on); });
+    check('Swipe zone', true, on => { on ? n.frame.setAttribute('swipe-zone', zs.value) : n.frame.removeAttribute('swipe-zone'); redraw(); });
     const reset = outer.createElement('button');
     reset.type = 'button'; reset.className = 'x3-secondary'; reset.textContent = 'Reset knobs'; reset.style.minBlockSize = '2.75rem';
-    reset.addEventListener('click', () => { Object.assign(FAST, DEFAULTS); Object.assign(TH, TH_DEFAULTS); rows.forEach(f => f()); arc.checked = FAST.layout === 'arc'; }, {signal});
+    reset.addEventListener('click', () => { zs.value = '72'; zoneSet(); Object.assign(FAST, DEFAULTS); Object.assign(TH, TH_DEFAULTS); rows.forEach(f => f()); arc.checked = FAST.layout === 'arc'; }, {signal});
     toggles.append(reset);
     knobs.append(toggles);
     const {steps, narrate} = explain(container);
@@ -113,9 +126,11 @@ export default driver => {
     let path = [], at = null;
     const idle = 'Touch the nook in the phone: the readout shows what the recogniser measured against each threshold.';
     readout.textContent = idle;
+    let zone = null; // the last zone event: what it decided and whether it held the page's scroll
     const draw = d => {
+      if (d.zone) { zone = d; if (d.zone === 'down') { path = []; at = null; } }
       if (d.phase === 'pressed' && !d.lift) { path = []; at = null; }
-      path.push([d.x, d.y]);
+      if (d.x != null) path.push([d.x, d.y]);
       if (d.expand) at = {x: d.x, y: d.y};
       cv.width = win.innerWidth; cv.height = win.innerHeight;
       ctx.lineWidth = 2; ctx.strokeStyle = '#e0457b'; ctx.beginPath(); path.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
@@ -126,6 +141,11 @@ export default driver => {
         ctx.save(); ctx.lineWidth = 1; ctx.setLineDash([6, 6]); ctx.strokeStyle = '#2b7de9';
         for (const sx of ix ? [ix] : [1, -1]) for (const sy of iy ? [iy] : [1, -1]) for (const t of [a, Math.PI / 2 - a]) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + sx * 220 * Math.cos(t), py + sy * 220 * Math.sin(t)); ctx.stroke(); }
         ctx.restore();
+      }
+      if (zoneOn()) { // the swipe zone around the handle's mark, and where the press that began in it started
+        const h = n.frame.handle?.firstChild?.getBoundingClientRect(), r = Number(n.frame.getAttribute('swipe-zone')) || 72;
+        if (h) { ctx.save(); ctx.setLineDash([2, 6]); ctx.lineWidth = 2; ctx.strokeStyle = '#1a8f4c'; ctx.beginPath(); ctx.arc(h.left + h.width / 2, h.top + h.height / 2, r, 0, 7); ctx.stroke(); ctx.restore(); }
+        if (zone && zone.x0 != null) { ctx.save(); ctx.strokeStyle = zone.zone === 'void' || zone.zone === 'scroll' ? '#c0392b' : '#1a8f4c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(zone.x0 - 8, zone.y0); ctx.lineTo(zone.x0 + 8, zone.y0); ctx.moveTo(zone.x0, zone.y0 - 8); ctx.lineTo(zone.x0, zone.y0 + 8); ctx.stroke(); ctx.restore(); }
       }
       if (d.anchor) { // where the strip was anchored: the finger when it appeared (the strip sits the clearance away from it, flipped or slid to fit)
         ctx.save(); ctx.strokeStyle = '#1a8f4c'; ctx.fillStyle = '#1a8f4c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(d.anchor.x, d.anchor.y, 10, 0, 7); ctx.stroke(); ctx.font = '12px system-ui'; ctx.fillText('anchor', d.anchor.x + 14, d.anchor.y - 8); ctx.restore();
@@ -140,13 +160,19 @@ export default driver => {
         `moved ${num(d.dist, lock, ' px')} to lock · angle ${d.angle ?? '–'}° from horizontal (within ${TH.band}° of horizontal: quick items; of vertical: groups; between: the menu) · ${d.ms ?? '–'} ms (hold ${TH.hold} ms)`,
         `lift ${Math.round(d.lift ?? 0)} px (slide in starts at ${FAST.lift} px)${d.armed ? ' · rested: armed' : ` · rest needs ${FAST.dwell} ms`}`,
         `${d.target != null ? `target ${d.target} ` : ''}${d.value != null ? `value ${d.value}` : ''}`,
+        zoneOn() ? `zone ${zone ? `${zone.zone}${zone.angle != null ? ` at ${zone.angle}°` : ''} · page scroll ${zone.blocked ? 'HELD' : 'free'}` : 'idle'}` : 'zone off',
       ].join('\n');
     };
+    const redraw = () => { if (n.frame.trace) draw({phase: 'idle'}); };
     const onTrace = e => draw(e.detail);
+    n.frame.zoneMouse = true; // without a touch screen the mouse swipes from the zone too
     n.frame.addEventListener('x3ui-nook-trace', onTrace);
     const trace = on => { n.frame.trace = !!on; on ? doc.body.append(cv) : cv.remove(); readout.hidden = !on; };
     trace(true);
     paint();
+    const feed = doc.getElementById('feed');
+    feed.innerHTML = Array.from({length: 40}, (_, i) => `<p>Line ${i + 1}: scroll this list with a swipe that starts near the nook, or one that starts on it.</p>`).join('');
+    win.setTimeout(redraw, 300); // the zone's ring, once the handle is laid out
     n.frame.setPref({hinted: true}); // the lab skips the first-run hint
     if (!win.matchMedia('(any-pointer:coarse)').matches) offs.push((l => () => l.dispose())(n.frame.use(touch)));
     signal.addEventListener('abort', () => {

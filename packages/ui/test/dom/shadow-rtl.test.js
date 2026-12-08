@@ -563,7 +563,7 @@ for (const mode of MODES) {
       const was = {...FAST};
       try {
         const outs = [...m.container.querySelectorAll('.knobs .knob output')];
-        expect(outs.length).to.equal(16);
+        expect(outs.length).to.equal(17); // the 16 thresholds and the swipe zone's radius
         expect(outs[0].textContent).to.equal('150 ms');
         expect(outs[1].textContent).to.equal('60 px');
         const slider = m.container.querySelector('.knobs .knob input');
@@ -706,7 +706,7 @@ for (const mode of MODES) {
       m.host.style.cssText += ';right:auto;width:300px'; // a pane too small for the phone at full size
       await frames(4);
       const sliders = [...m.container.querySelectorAll('.knobs input[type=range]')];
-      expect(sliders).to.have.length(16);
+      expect(sliders).to.have.length(17);
       for (const s of sliders) {
         const name = s.labels?.[0]?.textContent;
         expect(name, 'a label that names the slider').to.not.equal(undefined);

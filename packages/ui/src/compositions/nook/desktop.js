@@ -313,7 +313,7 @@ export default function attach(nook) {
       h.addEventListener('pointerdown', e => {
         if (e.pointerType === 'touch' || 'gestures' in h.dataset || e.button !== 0 || e.isPrimary === false || drag) return;
         const x0 = e.clientX, y0 = e.clientY, id = e.pointerId, g = new ui.win.AbortController(), on = (t, type, fn) => t.addEventListener(type, fn, {capture: true, signal: g.signal});
-        let mv = null, ix = null;
+        let mv = null, ix = null, last = null;
         drag = g;
         const swallow = e2 => { e2.preventDefault(); e2.stopImmediatePropagation(); };
         const end = place => {
@@ -325,6 +325,7 @@ export default function attach(nook) {
         };
         on(ui.win, 'pointermove', async m => {
           if (m.pointerId !== id) return;
+          last = m; // the move module loads on the first one: what arrives meanwhile is applied when it is ready
           if (!mv && !ix && Math.hypot(m.clientX - x0, m.clientY - y0) > DRAG) {
             ix = nook.interaction();
             ix.signal.addEventListener('abort', () => end(false));
@@ -332,6 +333,7 @@ export default function attach(nook) {
             const {begin} = await import('./move.js');
             if (!drag || drag !== g) return;
             mv = begin(nook, {ui, caption: p => tr('Let go to move to {position}', {position: tr(NAMES[p])})});
+            m = last;
           }
           if (mv) { m.preventDefault(); mv.at(m.clientX, m.clientY); }
         });

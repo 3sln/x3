@@ -22,6 +22,9 @@
 //     then slide inward           the strip) and away from the thumb, picked by travel from there; release commits,
 //     (FAST.lift)                 back cancels. Without a drag control, release opens the tap presentation
 //
+// With `swipe-zone` on the frame (zone.js, lazy) the same swipes also start within reach of the handle, not only on it; the handle's
+// hit area then shrinks to what it shows (`data-zone`) and the zone drives these same callbacks once a swipe is claimed by direction.
+//
 // Strip selection is pure geometry from the handle's mark, so a blind flick picks the same slot as a slow drag.
 // "Slide up" is measured perpendicular to the swipe's own line (fixed when it locks), so a thumb's rising
 // arc never counts (review M1). Everything renders into `nook.root`, in a manual popover (top layer).
@@ -76,6 +79,7 @@ export function slotAt(d, n, prev = -1, w = TH.slotW, edge = 1e4) {
 
 const CSS = `
 .handle[data-kb]{display:none}
+.handle[data-zone]{pointer-events:none}.handle[data-zone]::before{pointer-events:auto}
 .ml{position:fixed;inset:0;inline-size:auto;block-size:auto;max-inline-size:none;max-block-size:none;margin:0;padding:calc(var(--x3-inset-top) + var(--x3-app-inset-top,0px)) calc(var(--x3-inset-right) + var(--x3-app-inset-right,0px)) calc(var(--x3-inset-bottom) + var(--x3-app-inset-bottom,0px)) calc(var(--x3-inset-left) + var(--x3-app-inset-left,0px));border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg);font:var(--x3-text-sm)/1.3 var(--x3-font-ui)}
 .ml>*{position:fixed;box-sizing:border-box}
 .ml .o,.ml .rg{inline-size:52px;block-size:52px;margin:-26px 0 0 -26px;border-radius:50%;display:grid;place-items:center}
@@ -452,22 +456,24 @@ export default function attach(nook) {
       }
 
       /* ---- the gesture ---- */
-      const drag = ui.gesture.drag(h, {
-        threshold: TH.slop,
+      const cb = {
         onDown(e) {
           if (nook.handle !== h) return;
-          const [x0, y0] = origin(), ix = nook.interaction(), b = basisOf(nook.position);
-          G = {ix, ptype: e.pointerType, x0, y0, hx: x0, hy: y0, x: x0, y: y0, ox: e.clientX - x0, oy: e.clientY - y0, phase: 'pressed',
+          // a swipe from the zone (zone.js) starts where the finger went down, not at the handle's mark; it has no ring and no hold
+          const [hx, hy] = origin(), zn = !!e.zone, x0 = zn ? e.clientX : hx, y0 = zn ? e.clientY : hy, ix = nook.interaction(), b = basisOf(nook.position);
+          G = {ix, ptype: e.pointerType, x0, y0, hx, hy, x: x0, y: y0, ox: zn ? 0 : e.clientX - x0, oy: zn ? 0 : e.clientY - y0, phase: 'pressed',
             b, dir: b.dir, samples: [{x: x0, y: y0, t: now()}]}; // `b` is refined when the swipe locks (a corner has three)
           const g = G;
           g.t0 = now();
           for (const p of nook.root.querySelectorAll('.nf:popover-open')) p.hidePopover(); // a new gesture replaces the options or panel the last one left
           ui.tooltips?.hide(); // a touch on the nook never names it: the options hold is the long-press here (and no tooltip beside the gesture)
           quiet();
-          ix.signal.addEventListener('abort', () => { if (G === g) drag.abort(); });
-          const ring = at(el('div', 'rg', show()), x0, y0);
-          win.requestAnimationFrame(() => ring.toggleAttribute('data-on', G === g && g.phase === 'pressed'));
-          g.holdT = win.setTimeout(() => { if (G === g && g.phase === 'pressed') { g.held = true; ring.toggleAttribute('data-held', true); tick(g, 12); say(T('Let go for nook options, or drag to move the nook'), 0); } }, TH.hold);
+          ix.signal.addEventListener('abort', () => { if (G === g) abort(); });
+          if (!zn) {
+            const ring = at(el('div', 'rg', show()), x0, y0);
+            win.requestAnimationFrame(() => ring.toggleAttribute('data-on', G === g && g.phase === 'pressed'));
+            g.holdT = win.setTimeout(() => { if (G === g && g.phase === 'pressed') { g.held = true; ring.toggleAttribute('data-held', true); tick(g, 12); say(T('Let go for nook options, or drag to move the nook'), 0); } }, TH.hold);
+          }
           trace(g, {});
         },
         onMove(e) {
@@ -518,7 +524,24 @@ export default function attach(nook) {
           end(true); // not a swipe: the frame's click opens the menu, unless this was a hold
           if (g?.held && live(g.ix.signal)) { swallow = now(); nook.open('options'); }
         },
-      });
+      };
+      const drag = ui.gesture.drag(h, {threshold: TH.slop, ...cb});
+      const abort = () => { drag.abort(); zn?.abort(); }; // a swipe from the zone is ended the same way
+      // The swipe zone (`swipe-zone` on the frame; lazy): a swipe that starts near the handle, not on it, runs the same recogniser.
+      // The handle's hit area then shrinks to what it shows (`data-zone`), so a tap beside it reaches the app.
+      let zn = null, zp = null, off = false;
+      const zoneSync = () => {
+        const on = nook.hasAttribute('swipe-zone') && !off;
+        h.toggleAttribute('data-zone', on);
+        if (!on) { zn?.dispose(); zn = null; } else if (!zn && !zp) {
+          zp = import('./zone.js').then(m => {
+            zp = null;
+            if (!off && nook.hasAttribute('swipe-zone') && !zn) zn = m.zone(nook, {win, h, origin, busy: () => !!G, cb, classify: (dx, dy) => swipeAt(nook.position, dx, dy).kind !== 'void'});
+          });
+        }
+      };
+      nook.addEventListener('x3ui-nook-change', zoneSync);
+      zoneSync();
       // The click after a hold is ours; so is the touch long-press contextmenu (options open on release, not on the timer).
       const click = e => { if (now() - swallow < 600) { swallow = 0; e.preventDefault(); } };
       const menu = e => { if (G && G.ptype !== 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); } };
@@ -526,9 +549,13 @@ export default function attach(nook) {
       h.addEventListener('contextmenu', menu, true);
       h.dataset.gestures = ''; // this layer takes every pointer here (the keyboard layer's mouse drag stands aside)
       // a resize or rotation mid-swipe: the nook has moved, so letting go runs nothing
-      const resized = () => { if (G) drag.abort(); };
+      const resized = () => { if (G) abort(); };
       win.addEventListener('resize', resized);
       return () => {
+        off = true;
+        nook.removeEventListener('x3ui-nook-change', zoneSync);
+        zn?.dispose(); zn = null;
+        h.removeAttribute('data-zone');
         drag();
         win.removeEventListener('resize', resized);
         h.removeEventListener('click', click, true);
