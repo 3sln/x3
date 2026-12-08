@@ -809,15 +809,21 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     const pad = put(document.createElement('div'));
     pad.style.cssText = `block-size:3000px;padding-block-start:${innerHeight - 90}px`;
     const v = await mount(500, 'group="Look"', pad);
+    // the viewport tracker (installed by the library) rewrites the inset on every visual-viewport scroll or resize, and Firefox
+    // fires those for the page scrolls below, wiping the simulated keyboard; hold it, after the tracker's own listener
+    const hold = () => document.documentElement.style.setProperty('--x3-keyboard-inset', '300px');
+    window.visualViewport.addEventListener('scroll', hold);
+    window.visualViewport.addEventListener('resize', hold);
     try {
       const input = v.row('p.name').querySelector('input');
       scrollTo(0, 0);
       await frame();
+      hold();
       expect(input.getBoundingClientRect().bottom, 'starts under the keyboard').to.be.above(innerHeight - 300);
       input.focus();
       await until(() => input.getBoundingClientRect().bottom <= innerHeight - 300 + 1);
       expect(input.getBoundingClientRect().bottom).to.be.at.most(innerHeight - 300 + 1);
-    } finally { document.documentElement.style.removeProperty('--x3-keyboard-inset'); scrollTo(0, 0); }
+    } finally { window.visualViewport.removeEventListener('scroll', hold); window.visualViewport.removeEventListener('resize', hold); document.documentElement.style.removeProperty('--x3-keyboard-inset'); scrollTo(0, 0); }
   });
 
   it('a synced setting without a synced store warns the app (development)', async () => {

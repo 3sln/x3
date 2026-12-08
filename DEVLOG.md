@@ -3647,6 +3647,17 @@ core patches.
   - **Decision (D243):**  the guide's practice-nook gutter is a margin on a form that scrolls inside a non-scrolling dialog, not padding on the scrolling dialog. **Why:** a fixed child of a scroller scrolls with it; a margin also keeps the form's scrollbar off the nook. **Alternatives:** `position:sticky` on the nook (it lives in its own shadow root, fixed to the dialog).
   - **Found upstream (core, not touched):** a core menu's hover timer can still call `showPopover` on a submenu after the menu was removed from the page (seen in a test that removed the frame while the real mouse rested on Button: "Invalid on disconnected popover elements"). The nook test moves the mouse away and waits first.
   - Tests (Chromium + Firefox): nook.test.js "desktop trial round 3 (P5.38)" (Escape and ← in submenus with real keys, Side then Button with a real mouse and no logged error, the saved In the bar after a reload, the dock cell's room for the ring, the quick row's single Tab stop, the practice nook inside a scrolled guide), nook-desktop.test.js "desktop trial round 3 (P5.38)" on PC and Mac (a hover on the focused nook shows no tooltip, with a control); nd-a8 now reads the form's margin.
+- [x] **P5.39 Firefox keyboard-reveal flake.** Commit: see branch. settings.test.js "a field being edited is scrolled above the keyboard"
+  failed in Firefox (`expected 320 to be at most 301`). **Root cause: the test, not `fields.reveal()`.** Instrumented (scrollY, rect and the
+  computed scroll-margin at focus, after two frames, at the end): in the failing runs `scroll-margin-bottom` was 64px, not 364px, so the
+  simulated `--x3-keyboard-inset: 300px` had been reset to 0 before focus. The core viewport tracker (`trackViewport`, installed by `install()`)
+  rewrites the inset on every visualViewport `scroll` and `resize`; Firefox fires a vv scroll for the `scrollTo(0, 0)` and the following frame,
+  after the test set the inset. With a zero inset `nearest` sees a field 320 px from the top of a 600 px viewport as already visible and
+  stays put (the field is then 19 px short of the test's bound; always exactly 320 because that is where focus's own scroll leaves it).
+  Chromium orders those events earlier. The library behaves correctly given a real inset (a real keyboard keeps the tracker's value).
+  Fix: the test holds the simulated inset from vv `scroll`/`resize` listeners added after the tracker's (as the sibling test for a rising
+  keyboard already does), and sets it again after the scroll settles; the 1 px tolerance and the premise are unchanged. `src/` untouched.
+  Proof: the file ran 16 of 16 green (Chromium and Firefox); before the fix it failed in 2 of 2 instrumented runs here.
 
 ## Phase 6 — App migrations
 
