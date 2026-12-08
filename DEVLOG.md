@@ -3844,11 +3844,11 @@ core patches.
   - **Back:** `src/internal/back.js` (`backStep(win, step)`, its own size entry): a level holds a `CloseWatcher` while it is open (feature-detected: none where the engine has none, Escape handlers remain), levels stack, `watcher` is exposed for tests. Used by the keymap editor (a recording, then an open panel), the settings screen (a pushed group on a narrow screen) and the feedback capture session (previews, then the session; it never navigates the page). The nook menu, pick steps and palette stepping are P5.48's.
   - **Removed or changed controls:** feedback header X, "Send another", "Hide previews" (the count toggles), the "Logs or other files." hint, and "Tell us more" with its help line (the question is the message label; the field is described only by its error). Keymap: the header "Close" is a secondary "Done", the panel's "Done" and the permanent note go (the recording tip shows while recording; "needs a keyboard" stays), the grip sits above the pinned title on a sheet, and the filter is the select's style (search icon, placeholder, name). Settings: the per-row link icon, the word "Changed", "This device" (only "All your devices" on `persist: 'synced'` rows), the visible filter label (icon, placeholder, name), the back button reads "Settings" (named "Back to Settings"), and the Keyboard shortcuts row waits for a fine pointer or the keymap's `keyboard` event. Nook options dialogs and the guide: "Close" is a secondary "Done". Demos: the menu demo's more button shows on hover or focus with a fine pointer; the player's speed is one button opening a menu on a phone; the dialog demo uses `dirty`.
   - **Select verify items (coordinator):** the settings demo's `pointerdown` scroll hack is gone; the frame is scrolled into view on `x3ui-open` instead, so a press is never moved off its target (test: a frame partly under the fold opens on the first tap, popup whole). At narrow widths the select trigger now drops the option icon (container query at 9ch) before the label truncates after the detail has hidden.
-  - **Decision (D-pending):** budget `@3sln/ui (core)` 26.7 to 26.71 KB (measured 26,701 B, was 26,657). **Why:** the grip button, its shadow-root markup and CSS, and the base-sheet tap highlight cost 44 B after trimming; the label, tap and Enter are in lazy code. **Alternatives:** none left to trim (tried shorter selectors and moving the label out of core).
-  - **Decision (D-pending):** budget `@3sln/ui/keymap: editor view (lazy)` 7.85 to 7.88 KB (measured 7,871 B). **Why:** the search-icon filter, the Back step and the recording tip, less the removed panel Done. **Alternatives:** none.
-  - **Decision (D-pending):** the CloseWatcher stepping lives in its own internal module (`src/internal/back.js`, 0.3 KB budget, measured 148 B), not in core. **Why:** only the compositions that have levels need it, and core has no room. **Alternatives:** a `ui.back` core API (core budget).
-  - **Decision (D-pending):** a form's scrim-close is controlled by `ui.dialog(el, {dirty})` rather than a static `closedby` on authors' dialogs. **Why:** the draft changes while the dialog is open. **Alternatives:** `closedby="closerequest"` by hand (static; still works).
-  - **Decision (D-pending):** the select trigger drops its option icon at narrow widths but does not tighten its padding. **Why:** a container query cannot restyle its own container or ancestors, and making the host a container (layout containment) slowed the 1,000-option filter test past its budget. **Alternatives:** a ResizeObserver flag (costs code and a frame).
+  - **Decision (D302):**  budget `@3sln/ui (core)` 26.7 to 26.71 KB (measured 26,701 B, was 26,657). **Why:** the grip button, its shadow-root markup and CSS, and the base-sheet tap highlight cost 44 B after trimming; the label, tap and Enter are in lazy code. **Alternatives:** none left to trim (tried shorter selectors and moving the label out of core).
+  - **Decision (D303):**  budget `@3sln/ui/keymap: editor view (lazy)` 7.85 to 7.88 KB (measured 7,871 B). **Why:** the search-icon filter, the Back step and the recording tip, less the removed panel Done. **Alternatives:** none.
+  - **Decision (D304):**  the CloseWatcher stepping lives in its own internal module (`src/internal/back.js`, 0.3 KB budget, measured 148 B), not in core. **Why:** only the compositions that have levels need it, and core has no room. **Alternatives:** a `ui.back` core API (core budget).
+  - **Decision (D305):**  a form's scrim-close is controlled by `ui.dialog(el, {dirty})` rather than a static `closedby` on authors' dialogs. **Why:** the draft changes while the dialog is open. **Alternatives:** `closedby="closerequest"` by hand (static; still works).
+  - **Decision (D306):**  the select trigger drops its option icon at narrow widths but does not tighten its padding. **Why:** a container query cannot restyle its own container or ancestors, and making the host a container (layout containment) slowed the 1,000-option filter test past its budget. **Alternatives:** a ResizeObserver flag (costs code and a frame).
   - Tests (Chromium and Firefox; the CloseWatcher cases skip where there is none): `test/dom/less-ui.test.js` (grip button: name, 44 px, focus, tap, Enter, popover and menu grips; confirm has no grip; dirty dialogs ignore the scrim, Escape still closes; feedback form with a draft; removed controls; keymap Done, panel and grip placement; Escape steps back; backStep and Back for the keymap panel, a settings group and the capture session; settings less; tap highlight), plus updated tests where a control went (feedback, keymap, settings, nook options and guide Done, select icon, settings demo first tap).
   - Not done: the toast "x" glyph to the `close` icon and the "Feedback sent" toast replacing the success panel (toast driver, not in this scope); pick, palette and search stepping with Back and sheet titles, and the nook menu (P5.48); chapters moved off the phone transport. `nook.md` still mentions the nook menu's Close button (P5.48 rewrites it). WebKit not run.
 
@@ -5426,6 +5426,31 @@ page flow; accent overuse broke "one accent per screen".
 ### D301 — P5.51: the groups strip shows only as many chips as fit between the nook and the far edge (the …
 **Decision**: the groups strip shows only as many chips as fit between the nook and the far edge (the rest are in the menu), and a vertical swipe with no groups, like a horizontal one with no quick items, opens the menu on release (no dead gesture). Release on a group chip opens the menu. **Why:** the brief says nothing; no dead ends. **Alternatives:** scrolling the chips.
 (Recorded in the P5.51 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D302 — P5.55: budget `@3sln/ui (core)` 26.7 to 26.71 KB (measured 26,701 B, was …
+**Decision**: budget `@3sln/ui (core)` 26.7 to 26.71 KB (measured 26,701 B, was 26,657). **Why:** the grip button, its shadow-root markup and CSS, and the base-sheet tap highlight cost 44 B after trimming; the label, tap and Enter are in lazy code. **Alternatives:** none left to trim (tried shorter selectors and moving the label out of core).
+(Recorded in the P5.55 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D303 — P5.55: budget `@3sln/ui/keymap: editor view (lazy)` 7.85 to 7.88 KB (measured 7,871 …
+**Decision**: budget `@3sln/ui/keymap: editor view (lazy)` 7.85 to 7.88 KB (measured 7,871 B). **Why:** the search-icon filter, the Back step and the recording tip, less the removed panel Done. **Alternatives:** none.
+(Recorded in the P5.55 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D304 — P5.55: the CloseWatcher stepping lives in its own internal module (`src/internal/back.js`, 0.3 …
+**Decision**: the CloseWatcher stepping lives in its own internal module (`src/internal/back.js`, 0.3 KB budget, measured 148 B), not in core. **Why:** only the compositions that have levels need it, and core has no room. **Alternatives:** a `ui.back` core API (core budget).
+(Recorded in the P5.55 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D305 — P5.55: a form's scrim-close is controlled by `ui.dialog(el, {dirty})` rather than a static …
+**Decision**: a form's scrim-close is controlled by `ui.dialog(el, {dirty})` rather than a static `closedby` on authors' dialogs. **Why:** the draft changes while the dialog is open. **Alternatives:** `closedby="closerequest"` by hand (static; still works).
+(Recorded in the P5.55 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D306 — P5.55: the select trigger drops its option icon at narrow widths but does not tighten its …
+**Decision**: the select trigger drops its option icon at narrow widths but does not tighten its padding. **Why:** a container query cannot restyle its own container or ancestors, and making the host a container (layout containment) slowed the 1,000-option filter test past its budget. **Alternatives:** a ResizeObserver flag (costs code and a frame).
+(Recorded in the P5.55 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
