@@ -1,5 +1,6 @@
 import {install} from '@3sln/ui';
 import {explain} from './explain.js';
+import {deviceFrame} from './device.js';
 import {spine} from './spine.js';
 import * as appSearch from '@3sln/ui/search';
 import {cell} from '@3sln/dodo/reactive';
@@ -10,9 +11,7 @@ import {cell} from '@3sln/dodo/reactive';
 // trailing arrow icon (the only part that navigates) opens the app's own settings page.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const page = container.ownerDocument.createElement('iframe');
-    page.title = 'A reader app’s settings';
-    page.style.cssText = 'display:block;inline-size:100%;min-block-size:min(26rem,calc(100dvh - 6rem));max-block-size:calc(100dvh - 6rem);border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)'; // room for a select's list inside the frame, never more than the window shows
+    const {frame: page, stage, bar} = deviceFrame(container, signal, {title: 'A reader app’s settings'});
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Change <b>Text size</b>: the page follows at once and the row says “Saving…” until the (pretend) server answers.',
@@ -20,7 +19,8 @@ export default driver => {
       'Change any setting: its row gets a <b>Changed</b> mark and <b>Reset</b>. <b>Reset all</b> at the foot asks first, then offers <b>Undo</b>. Reload the page: <b>Text size</b> and <b>Justify text</b> (all your devices) keep their values.',
       'Click or tap the words <b>Justify text</b>, here or in the search: anywhere on the row flips it.',
       `Type <code>font</code> in the search: Enter changes Text size in the field; the arrow icon (or ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}+Enter, or → at the end of the text) opens it on the app’s own settings page. Page tint has no link, so no icon.`,
-    ), page);
+    ), bar, stage);
+    stage.layout();
     const say = narrate(), doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
 
@@ -100,13 +100,8 @@ export default driver => {
       row?.scrollIntoView({block: 'center'});
       row?.animate([{outline: '3px solid var(--x3-accent)', outlineOffset: '-3px'}, {outline: '3px solid transparent', outlineOffset: '-3px'}], {duration: 1600, easing: 'ease-out'});
     });
-    // the frame is never taller than the visible window (it scrolls inside). A press is never scrolled away from its target:
     // once a list or sheet has opened, the frame is brought into view so the popup is whole on screen
     doc.addEventListener('x3ui-open', () => page.scrollIntoView({block: 'nearest'}));
-    // as tall as its content
-    let raf = 0; // resize after the observer's turn, so the iframe's own size change never loops it
-    const fit = new ResizeObserver(() => { raf ||= requestAnimationFrame(() => { raf = 0; page.style.blockSize = `${doc.documentElement.scrollHeight}px`; }); });
-    fit.observe(doc.body);
-    signal.addEventListener('abort', () => { fit.disconnect(); cancelAnimationFrame(raf); ui.dispose(); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { ui.dispose(); container.replaceChildren(); });
   });
 };

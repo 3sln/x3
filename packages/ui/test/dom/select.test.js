@@ -1017,8 +1017,8 @@ describe('select: where the cards claim it', () => {
     sel.focus();
     sel.show();
     expect(await until(() => sel.open)).to.equal(true);
-    await frames(6);
-    const view = f.contentWindow.innerHeight;
+    const view = f.contentWindow.innerHeight; // a phone-sized page: the list is a sheet that slides in, so wait for it to settle
+    await until(() => [...sel.shadowRoot.querySelectorAll('.o')].every(r => r.getBoundingClientRect().bottom <= view + 1), 2000);
     for (const r of sel.shadowRoot.querySelectorAll('.o')) {
       const b = r.getBoundingClientRect();
       expect(b.bottom <= view + 1 && b.top >= -1, `${r.textContent} is inside the frame (${b.top}..${b.bottom} of ${view})`).to.equal(true);

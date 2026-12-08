@@ -11,7 +11,7 @@ The nook is a small floating handle at the edge of the screen, like a floating a
 
 The nook is **opt-in**. It is off unless the app turns it on by default, and each person can turn it on or off in each app. It overlays the app's bars instead of lifting above them: a bar pads itself a little where the nook sits.
 
-<deck-demo id="x3ui-nook" src="/demos/nook.js"></deck-demo>
+<deck-demo id="x3ui-nook" src="/demos/nook.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
 ## Using the nook
 
@@ -54,9 +54,9 @@ Everything opens **inward from the handle's edge**: the menu, options, tap prese
 
 Every gesture starts on the nook and belongs to it until the finger lifts. Nothing underneath reacts, not even a seek bar the swipe crosses.
 
-Try it in the phone below, an audiobook app with the nook in the corner over its tab bar. Its width toggle (320, 390, 430) shows the 4, 5 and 6 slot cases. A mouse drag works the same way.
+Try it in the phone below, an audiobook app with the nook in the corner over its tab bar. The phone is shown whole at a real size, 390 by 844, scaled down uniformly only when the pane is smaller. Its width presets (320, 390, 430) show the 4, 5 and 6 slot cases, **Rotate** turns it on its side, and **Open full size** shows it at 1:1 over the window (Escape closes). A mouse drag works the same way.
 
-<deck-demo id="x3ui-nook-touch" src="/demos/nook-touch.js"></deck-demo>
+<deck-demo id="x3ui-nook-touch" src="/demos/nook-touch.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
 | Gesture | Does |
 |---|---|

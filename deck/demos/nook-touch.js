@@ -4,14 +4,14 @@ import * as toast from '@3sln/ui/toast';
 import touch from '@3sln/ui/nook/touch';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
-import {phoneStage} from './phone.js';
+import {deviceFrame} from './device.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 
 // An audiobook app on a phone (an iframe, so the nook's overlay and strip stay inside the phone): a book
 // list, a mini player with a real seek bar, and a tab bar the nook's handle overlays (the bar pads its end where the
 // handle sits). The seek bar sits right where a swipe along the bottom edge travels, and never reacts to it. The tabs
-// switch views inside the phone (nothing in it navigates the frame). A width toggle (320, 390, 430) shows 4, 5 and 6
-// quick slots; the phone is scaled down to fit its pane. On a device without a touch screen the touch layer is
+// switch views inside the phone (nothing in it navigates the frame). The size presets (320, 390, 430) show 4, 5 and 6
+// quick slots; the phone is always whole, scaled down to fit its pane. On a device without a touch screen the touch layer is
 // attached by hand, so a mouse drag works too.
 const LEN = 4 * 3600 + 12 * 60;
 const PAGE = `
@@ -58,8 +58,8 @@ const PAGE = `
 
 export default driver => {
   driver.panel('Phone', (container, signal) => {
-    const {phone, stage, pick} = phoneStage(container, signal, {title: 'An audiobook app on a phone', natural: 480});
-    container.append(pick, stage);
+    const {frame: phone, stage, bar} = deviceFrame(container, signal, {title: 'An audiobook app on a phone'});
+    container.append(bar, stage);
     stage.layout();
     const {steps, narrate} = explain(container);
     container.append(steps(
@@ -67,7 +67,7 @@ export default driver => {
       '<b>Swipe along the edge</b> from the nook toward the middle: the quick strip shows above your finger. Slide to Back 15 seconds and let go. The seek bar you crossed doesn\'t move.',
       '<b>Swipe diagonally</b> (up and toward the middle): the menu again. Swipe along the other edge for a strip up the side. Or rest on Speed in the strip, then slide up to pick a speed.',
       '<b>Hold</b> the nook until the ring fills, then let go: the nook\'s own options. <b>Hold, then drag</b>: every spot is outlined and the nearest one lit; let go to place it. Each orientation keeps its own spot. The strip and the menu then run along the new edge.',
-      '<b>Phone width</b>: 320 shows four quick items, 390 five (the last is a switch: Dark reading), 430 six.'));
+      '<b>Width</b>: 320 shows four quick items, 390 five (the last is a switch: Dark reading), 430 six. <b>Rotate</b> turns the phone on its side; <b>Open full size</b> shows it at real scale.'));
     const say = narrate();
     say('No touch screen? Drag with the mouse, or turn on touch in your browser\'s device toolbar (DevTools, Ctrl+Shift+M or ⌘⇧M) and reload.');
     const doc = phone.contentDocument, win = phone.contentWindow;

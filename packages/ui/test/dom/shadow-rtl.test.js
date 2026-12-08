@@ -459,8 +459,8 @@ for (const mode of MODES) {
       const menu = () => f.root.querySelector('x3ui-popover.menu');
       expect(await until(() => menu()?.open)).to.equal(true);
       await settle(menu());
-      const off = page.getBoundingClientRect(), r = menu().getBoundingClientRect();
-      expect(inViewport({left: off.left + r.left, top: off.top + r.top, right: off.left + r.right, bottom: off.top + r.bottom}), 'inside the viewport').to.equal(true);
+      const off = page.getBoundingClientRect(), r = menu().getBoundingClientRect(), k = off.width / page.offsetWidth; // the device is scaled to fit the pane
+      expect(inViewport({left: off.left + r.left * k, top: off.top + r.top * k, right: off.left + r.right * k, bottom: off.top + r.bottom * k}), 'inside the viewport').to.equal(true);
       expect(r.left >= -1 && r.right <= w.innerWidth + 1 && r.top >= -1 && r.bottom <= w.innerHeight + 1, 'and inside its own page').to.equal(true);
       menu().hide();
       const mark = f.handle.firstChild.getBoundingClientRect(), bar = $('.tabbar'), more = $('#more').getBoundingClientRect();
@@ -483,19 +483,19 @@ for (const mode of MODES) {
       expect(await until(() => f.matches(':state(on)') && !!f.handle), 'the nook is up in the phone').to.equal(true);
       phone.scrollIntoView({block: 'center'});
       await frames(2);
-      const off = phone.getBoundingClientRect(), b = phone.clientLeft, r = f.handle.firstChild.getBoundingClientRect();
+      const off = phone.getBoundingClientRect(), r = f.handle.firstChild.getBoundingClientRect(), k = off.width / phone.offsetWidth; // scaled to fit the pane
       expect(off.bottom, 'the phone fits the test viewport').to.be.at.most(innerHeight);
-      const x0 = off.left + b + r.left + r.width / 2, y0 = off.top + b + r.top + r.height / 2;
+      const x0 = off.left + (r.left + r.width / 2) * k, y0 = off.top + (r.top + r.height / 2) * k;
       const time = () => d.querySelector('#time').textContent, before = time();
       const TOUCH = !navigator.userAgent.includes('Firefox');
       const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };
       // slot 2 (Back 15 s) is ~2.5 slots inward; the path rises over the seek bar
       await go('down', x0, y0);
-      for (const dx of [12, 24, 40, 60, 90]) await go('move', x0 - dx, y0 - dx * 0.2);
+      for (const dx of [12, 24, 40, 60, 90]) await go('move', x0 - dx * k, y0 - dx * 0.2 * k);
       expect(f.root.querySelectorAll('.ml .s > *').length, 'the strip').to.be.greaterThan(3);
       const s1 = f.root.querySelectorAll('.ml .s > *')[1].getBoundingClientRect();
-      await go('move', off.left + b + s1.left + s1.width / 2, y0 - 30);
-      await go('up', off.left + b + s1.left + s1.width / 2, y0 - 30);
+      await go('move', off.left + (s1.left + s1.width / 2) * k, y0 - 30 * k);
+      await go('up', off.left + (s1.left + s1.width / 2) * k, y0 - 30 * k);
       expect(await until(() => /^Back 15 seconds ran from the quick strip/.test(m.$('.demo-say').textContent)), 'the caption says what ran').to.equal(true);
       expect(d.querySelector('.seek').dataset.touches ?? '0', 'the seek bar never saw it').to.equal('0');
       expect(time()).to.not.equal(before); // only the command moved the position (back 15 s)
@@ -504,7 +504,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook-touch: the tabs switch views inside the phone and nothing navigates the frame; the width toggle changes the quick slots', async () => {
+    it('nook-touch: the tabs switch views inside the phone and nothing navigates the frame; the size presets change the quick slots', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nookTouch, mode);
       const phone = m.$('iframe'), d = phone.contentDocument, w = phone.contentWindow;
@@ -541,10 +541,10 @@ for (const mode of MODES) {
       const r = f.handle.firstChild.getBoundingClientRect();
       expect(r.top + r.height / 2, 'the mark is over the tab bar').to.be.within(tabs.top, tabs.bottom);
       expect(more.right, 'More is clear of the handle\'s visible part').to.be.at.most(d.defaultView.innerWidth - 32 + 1);
-      const off = phone.getBoundingClientRect(), b = phone.clientLeft;
+      const off = phone.getBoundingClientRect(), b = 0, k = off.width / phone.offsetWidth;
       const TOUCH = !navigator.userAgent.includes('Firefox');
       const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };
-      const x = off.left + b + r.left + r.width / 2, y = off.top + b + r.top + r.height / 2;
+      const x = off.left + (r.left + r.width / 2) * k, y = off.top + (r.top + r.height / 2) * k;
       await go('down', off.left + b + 6, off.top + b + 40); // warm up real input inside the phone (not the page: a page touch would flip the page's tooltips to touch)
       await go('up', off.left + b + 6, off.top + b + 40);
       await sleep(300);
@@ -615,7 +615,7 @@ for (const mode of MODES) {
       const phone = m.$('iframe'), d = phone.contentDocument, f = d.querySelector('x3ui-nook-frame');
       expect(await until(() => f.matches(':state(on)') && !!f.handle)).to.equal(true);
       // the width toggle: system buttons, the current width pressed, every target 44 px
-      const bs = [...m.container.querySelectorAll('[aria-label="Phone width"] button')];
+      const bs = [...m.container.querySelectorAll('[aria-label="Device size"] button')];
       expect(bs.map(b => b.textContent)).to.deep.equal(['320', '390', '430']);
       expect(bs.map(b => b.getAttribute('aria-pressed'))).to.deep.equal(['false', 'true', 'false']);
       for (const b of bs) {
@@ -701,7 +701,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook-lab: every slider is named by its visible label, reads its unit, is 44 px high; the readout never changes height; a scaled phone offers Actual size', async () => {
+    it('nook-lab: every slider is named by its visible label, reads its unit, is 44 px high; the readout never changes height; a scaled phone says so and opens at full size', async () => {
       m = await mount(nookLab, mode);
       m.host.style.cssText += ';right:auto;width:300px'; // a pane too small for the phone at full size
       await frames(4);
@@ -724,15 +724,18 @@ for (const mode of MODES) {
       await frames(3);
       expect(readout.getBoundingClientRect().height, 'the readout').to.equal(h0);
       expect(phone.getBoundingClientRect().height, 'the phone').to.equal(p0);
-      // scaled: it says so and offers 1:1
-      const actual = [...m.container.querySelectorAll('button')].find(b => /^Actual size/.test(b.textContent));
-      expect(actual, 'an Actual size button').to.not.equal(undefined);
-      expect(actual.hidden).to.equal(false);
-      expect(phone.style.transform).to.contain('scale');
-      actual.click();
+      // scaled: it says so, and Open full size shows it at 1:1
+      expect(phone.parentElement.style.transform, 'scaled to fit').to.contain('scale');
+      expect(m.container.textContent).to.contain('% of real size');
+      const open = [...m.container.querySelectorAll('button')].find(b => b.textContent === 'Open full size');
+      expect(open, 'an Open full size button').to.not.equal(undefined);
+      open.click();
       await frames(3);
-      expect(phone.style.transform, 'shown at 1:1').to.equal('');
-      expect(actual.getAttribute('aria-pressed')).to.equal('true');
+      expect(phone.parentElement.style.transform, 'shown at 1:1').to.equal('');
+      expect(phone.getBoundingClientRect().width).to.be.closeTo(phone.offsetWidth, 0.5);
+      await sendKeys({press: 'Escape'});
+      await frames(3);
+      expect(phone.parentElement.style.transform, 'scaled again').to.contain('scale');
       expect(errors).to.deep.equal([]);
     });
 
