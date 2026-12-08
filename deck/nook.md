@@ -36,7 +36,7 @@ Arrow keys move through the grid as it is drawn (Left and Right along a row, Up 
 
 **Quick items keep their places.** Slot 3 is always the same item, even when that item can't run right now. It stays in place, dimmed, and says why when picked. Touch screens show 4 to 6 slots depending on width (4 at 320 px, 5 at 390 px, 6 at 430 px and on tablets, which never show more than 6); with a keyboard there are up to 9. A strip only shows the slots that fit between the nook and the far edge of the screen at 44 px each; the rest are in the menu.
 
-**What picking a quick item does:** a plain action runs, a toggle flips, and a two-option choice flips. A choice with three or more options, a range (like a seek position) or a command with [parameters](./?c=%2Fcommands.md) asks instead of guessing, in the most direct way for the input: the options in place of the strip, options that follow the finger, the hold-Alt row, a small panel, or the menu's field. The [fields](./?c=%2Ffields.md) resolver picks which, and the [nook lab](./?c=%2Fnook-lab.md) shows every case. Actions close the nook; switches keep it open.
+**What picking a quick item does:** a plain action runs, a toggle flips, and a two-option choice flips. A choice with three or more options, a range (like a seek position) or a command with [parameters](./?c=%2Fcommands.md) asks instead of guessing, in the most direct way for the input: the options in place of the strip, options that follow the finger, the hold-Alt row, a small panel, or the menu's field. The [fields](./?c=%2Ffields.md) resolver picks which. Actions close the nook; switches keep it open.
 
 ### Where it sits, and moving it
 
@@ -402,7 +402,7 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 | `root` | the shadow root the nook's overlay lives in |
 | `quick()` | the current quick slots |
 | `runQuick(i, {source, signal})` | pick quick slot `i`; returns `{ok, why}`, or `{expand: state}` for an item that asks (the caller presents it) |
-| `trace` | set to `true` to get an `x3ui-nook-trace` event per touch step (`detail`: position, phase, slot, lift, distance, angle, time, target, value, how it ended); the [nook lab](./?c=%2Fnook-lab.md) draws them |
+| `trace` | set to `true` to get an `x3ui-nook-trace` event per touch step (`detail`: position, phase, slot, lift, distance, angle, time, target, value, how it ended) |
 | `open(view, {at})` | open `menu`, `options`, `quick-items`, `find`, `palette`, `keys` or `move`. `find` opens the search driver, else the palette driver, else the menu's field |
 | `close()`, `toggle(view)` | close, or toggle a view |
 | `setPref(patch)` | set nook settings by name: `{enabled, portrait, landscape, quick, sensitivity, haptics, holdHints, hinted}` |

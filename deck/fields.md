@@ -123,7 +123,7 @@ el.end(commit)      // the finger lifted (commit: true) or the gesture was cance
 
 Select by how far the finger has travelled from `origin`, not by what is under it (the finger hides it). `dragSpots(n, {x, y, side, w})`, `dragPick(dx, dy, n)` and `rangeAt(dx, dy, {v0, min, max, step})` are the built-in geometry, worked out for "inward is up" and rotated to `inward` by the built-in controls, exported from `@3sln/ui/fields/fast` (with `provideFast(fl, ui)`, which the nook calls). A `hint` control answers `el.key(event)` with `'done'`, `'cancel'`, `true` (handled) or `false` (not its key), `el.end(commit)`, and `el.say`, the text a screen reader hears.
 
-`FAST` (exported) holds the numbers: the option limits above, and the drag and range distances described on the [nook lab](./?c=%2Fnook-lab.md) card. It is read on every gesture, so changing it applies at once.
+`FAST` (exported) holds the numbers: the option limits above, and the drag and range distances for fast paths. It is read on every gesture, so changing it applies at once.
 
 ## Controls
 

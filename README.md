@@ -2,6 +2,16 @@
 
 Shared design system, styling runtime and custom elements for 3sln apps.
 
-The documentation lives in the deck cards under [`deck/`](deck/). Read them as Markdown on GitHub (start with [`deck/overview.md`](deck/overview.md)), or run `bun install && bun run dev` for the deck site with search and demos.
+The documentation lives in the deck cards under [`deck/`](deck/). Read them as Markdown on GitHub (start with [`deck/overview.md`](deck/overview.md)), or run the deck site with search and demos (below).
 
 Status: core, the theme generator and the compositions (pick, palette, search, keymap, toolbar, toasts, media, nook) are built; the audiobook player is next. The package is private and unpublished.
+
+## Run the docs
+
+```sh
+bun install
+bun run dev      # the deck with live demos (vite prints the URL, usually http://localhost:5173)
+bun run build    # the static site, in deck/out
+```
+
+The demos need the deck. Each demo has a **Source** tab, and many have **Properties** (knobs such as placement, density or seeds). Try demos at desktop and phone width (the browser's device toolbar with touch), in light and dark. To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
