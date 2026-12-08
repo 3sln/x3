@@ -5,6 +5,7 @@
 import {DEV} from '#dev';
 import {single} from '../../internal/driver.js';
 import {i18n} from '../../core/i18n.js';
+import {MARKER, inboxName, takeShared} from './inbox.js';
 
 export const KEYS = ['Alt+Shift+F'];
 
@@ -15,7 +16,7 @@ export const KEYS = ['Alt+Shift+F'];
  * `accept` (file picker hint), `maxFiles` (5), `maxFileBytes` (10 MiB), `types` (`[{value, label}]`),
  * `context` (object or function for `report.context`), `attachments: false`, `successMessage`,
  * `commands` (the commands driver), `toast` (the toast driver: success is a toast instead of an in-form message),
- * `shortcuts` (default Alt+Shift+F, `false` for none).
+ * `shortcuts` (default Alt+Shift+F, `false` for none), `share: false` (do not watch for files shared from the system share sheet).
  */
 export function install(ui, options = {}) {
   return single('feedback', ui, options, () => create(ui, options));
@@ -42,6 +43,16 @@ function create(ui, options) {
       await (opening ??= import('./view.js').then(m => { if (g === gen) view ??= m.mount(ui, options0, api); }));
       return view ? view.addToDraft(files, options) : {added: 0, rejected: 0};
     },
+    /**
+     * Move the files a service worker stored from the share sheet (`@3sln/ui/feedback/share`) into the draft and open
+     * the form: `{added, rejected}`. Each file is taken once, however many tabs ask. Runs by itself when the page is opened by a share.
+     */
+    async drainShared() {
+      const g = gen, win = ui.win;
+      let files = [];
+      try { if (win.indexedDB) files = await takeShared(win.indexedDB, inboxName(ui.app)); } catch { /* no inbox: nothing was shared */ }
+      return files.length && g === gen ? api.addToDraft(files, {kind: 'screenshot'}) : {added: 0, rejected: 0};
+    },
     /** Whether the draft is kept in IndexedDB (false: in memory). */
     get persistent() { return view?.persistent ?? null; },
     get isOpen() { return !!view?.isOpen; },
@@ -49,8 +60,18 @@ function create(ui, options) {
     get dialog() { return view?.dialog ?? null; },
     get capturing() { return !!view?.capturing; },
     css: {},
-    dispose() { gen++; off(); view?.dispose(); view = opening = null; },
+    dispose() { gen++; off(); if (options.share !== false) win.launchQueue?.setConsumer?.(() => {}); view?.dispose(); view = opening = null; },
   };
+  // a share opens the page (or, with launch_handler focus-existing, reaches the open window through launchQueue) with the marker
+  const win = ui.win, marked = href => { try { return new URL(href, win.location.href).searchParams.get(MARKER) === 'shared'; } catch { return false; } };
+  const drain = () => api.drainShared().finally(() => {
+    const u = new URL(win.location.href);
+    if (u.searchParams.has(MARKER)) { u.searchParams.delete(MARKER); win.history.replaceState(win.history.state, '', u); }
+  });
+  if (options.share !== false) {
+    if (marked(win.location.href)) drain();
+    win.launchQueue?.setConsumer?.(p => { if (p?.targetURL && marked(p.targetURL)) drain(); });
+  }
   const off = !commands?.register || shortcuts === false ? () => {} : commands.register({
     name: 'feedback.open', label: i18n.cell(ui.doc.body, t => t('Send feedback'), 'x3ui.feedback'), icon: 'flag', group: 'App', keys: shortcuts,
     allowInEditable: true, run: () => api.open(),

@@ -90,6 +90,10 @@
       "development": "./src/compositions/feedback/index.js",
       "default": "./src/compositions/feedback/index.js"
     },
+    "./feedback/share": {
+      "development": "./src/compositions/feedback/share.js",
+      "default": "./src/compositions/feedback/share.js"
+    },
     "./toast": {
       "development": "./src/compositions/toast/index.js",
       "default": "./src/compositions/toast/index.js"
