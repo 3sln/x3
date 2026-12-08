@@ -340,7 +340,7 @@ describe('trial r2: a dialog sheet drags from its heading (phone-dialog-title-no
     await drag(...mid(d.querySelector('textarea')));
     await sleep(350);
     expect(d.open, 'dragging in the textarea selects text').to.equal(true);
-    await drag(...mid(d.querySelector('button')));
+    await drag(...mid(d.querySelector('button:not(.x3-grip)'))); // (the grip is a button now, and a drag on it does dismiss)
     await sleep(350);
     expect(d.open).to.equal(true);
   });

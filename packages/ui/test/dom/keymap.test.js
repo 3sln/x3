@@ -737,8 +737,8 @@ describe('<x3ui-keymap-editor> over binding records', () => {
     const mute = scBtn(ed, 'player.mute');
     expect(ed.shadowRoot.activeElement).to.equal(mute);
     await sendKeys({press: 'Enter'}); // its panel, Change keys focused
-    await sendKeys({press: 'Tab'}); await sendKeys({press: 'Tab'}); // Remove, Done (a control with no focus hook)
-    const done = [...row(ed, 'player.mute').querySelectorAll('.pan button')].find(b => b.textContent === 'Done');
+    await sendKeys({press: 'Tab'}); // Remove, the panel's last button
+    const done = [...row(ed, 'player.mute').querySelectorAll('.pan button')].find(b => b.textContent === 'Remove');
     expect(ed.shadowRoot.activeElement).to.equal(done);
     mute.scrollIntoView({block: 'start'});
     const at = () => done.getBoundingClientRect().top - box.getBoundingClientRect().top;
@@ -758,9 +758,9 @@ describe('<x3ui-keymap-editor> over binding records', () => {
     expect(row(ed, 'player.mute'), 'the same row').to.equal(li);
     expect(scBtn(ed, 'player.mute'), 'the same shortcut button').to.equal(mute);
     expect(row(ed, 'player.mute').querySelector('.pan button:last-child'), 'the panel stayed open').to.equal(done);
-    expect(ed.shadowRoot.activeElement, 'focus stayed on Done').to.equal(done);
+    expect(ed.shadowRoot.activeElement, 'focus stayed on the panel\'s last button').to.equal(done);
     expect(Math.abs(at() - top)).to.be.below(2, 'it stayed where it was in the scrolled view');
-    await sendKeys({press: 'Enter'}); // Done still works from the keyboard
+    await sendKeys({press: 'Escape'}); // Escape closes the panel, focus back on the shortcut
     expect(row(ed, 'player.mute').querySelector('.pan')).to.equal(null);
     expect(ed.shadowRoot.activeElement).to.equal(mute);
   });
@@ -1335,7 +1335,7 @@ describe('<x3ui-keymap-editor>: trial round 1', () => {
       fire('keydown', {key: 'Tab', code: 'Tab'});
       await settle();
       expect($(e2, 'add:player.mute').hasAttribute('aria-disabled'), 'a keyboard has been seen').to.equal(false);
-      expect(e2.shadowRoot.querySelector('.note').textContent).to.include('Escape');
+      expect(e2.shadowRoot.querySelector('.note'), 'the keyboard note is over: nothing permanent is left').to.equal(null);
     });
 
     it('typing in the filter (a soft keyboard) is not evidence of a keyboard', async () => {
@@ -1436,7 +1436,7 @@ describe('<x3ui-keymap-editor> with commands: trial round 1', () => {
 });
 
 describe('keymap.edit(): the sheet\'s header stays pinned', () => {
-  it('the title, Close and the filter keep their place while the list scrolls', async () => {
+  it('the title, Done and the filter keep their place while the list scrolls', async () => {
     const offs = [];
     for (let i = 0; i < 40; i++) offs.push(sp.keys.bind({id: `pin.${i}`, keys: `Alt+Shift+${i % 10}`, label: `Row ${i}`, group: 'Pins', run() {}}));
     later(() => offs.forEach(o => o()));
@@ -1448,9 +1448,10 @@ describe('keymap.edit(): the sheet\'s header stays pinned', () => {
     d.style.overflowY = 'auto';
     await frames(2);
     const h2 = d.querySelector('h2').parentElement, close = h2.querySelector('button'), f = ed.shadowRoot.querySelector('input[type=search]');
-    expect(close.textContent, 'Close is in the pinned header').to.equal('Close');
+    expect(close.textContent, 'Done is in the pinned header').to.equal('Done');
+    expect(close.className, 'quiet weight, never the primary').to.equal('x3-secondary');
     expect(getComputedStyle(h2).position).to.equal('sticky');
-    expect(getComputedStyle(f).position).to.equal('sticky');
+    expect(getComputedStyle(f.parentElement).position, 'the filter (its wrapper) is pinned').to.equal('sticky');
     expect(d.scrollHeight).to.be.greaterThan(d.clientHeight + 100);
     d.scrollTop = 300;
     await frames(2);
@@ -1458,7 +1459,7 @@ describe('keymap.edit(): the sheet\'s header stays pinned', () => {
     expect(Math.abs(h2.getBoundingClientRect().top - top), 'title at the top').to.be.below(3);
     expect(close.getBoundingClientRect().top, 'Close stays inside the sheet\'s visible area').to.be.within(top, top + 120);
     expect(d.querySelector('h2').getBoundingClientRect().right, 'beside the title').to.be.below(close.getBoundingClientRect().left + 1);
-    expect(Math.abs(f.getBoundingClientRect().top - (top + h2.getBoundingClientRect().height)), 'filter under it').to.be.below(3);
+    expect(Math.abs(f.parentElement.getBoundingClientRect().top - (top + h2.getBoundingClientRect().height)), 'filter under it').to.be.below(3);
     d.close();
     await done;
   });

@@ -1104,6 +1104,27 @@ describe('select: trial round 2', () => {
     });
   }
 
+  it('at 200% text the option icon goes before the label truncates; the chevron stays', async () => {
+    root2.style.fontSize = '200%';
+    const el = mk([{value: 'js', label: 'JavaScript', icon: 'info'}], {props: {value: 'js'}});
+    el.style.setProperty('--x3-field-inline-size', '9rem');
+    await frames(3);
+    const v = root(el).querySelector('.value'), ic = v.querySelector(':scope > .ic');
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+    probe.textContent = '0'.repeat(9);
+    v.append(probe);
+    const nine = probe.getBoundingClientRect().width; probe.remove();
+    if (v.getBoundingClientRect().width < nine) expect(getComputedStyle(ic).display, 'no room: the icon is dropped').to.equal('none');
+    el.style.setProperty('--x3-field-inline-size', '5rem');
+    await frames(3);
+    expect(getComputedStyle(ic).display).to.equal('none');
+    expect(root(el).querySelector('.chev').getBoundingClientRect().width, 'the chevron stays').to.be.above(0);
+    el.style.setProperty('--x3-field-inline-size', '60rem');
+    await frames(3);
+    expect(getComputedStyle(ic).display, 'with room the icon is back').to.not.equal('none');
+  });
+
   it('the sheet keeps its height while the filter has text, so the field does not move', async () => {
     const el = mk(many(30), {attrs: {presentation: 'sheet', 'aria-label': 'Items'}});
     el.focus();

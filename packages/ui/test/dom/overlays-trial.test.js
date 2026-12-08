@@ -381,7 +381,7 @@ describe('trial: dialogs and confirm (D4, D9, phone-dialog-actions-not-thumb, de
     expect(document.activeElement).to.equal(wrap.querySelector('#undo'));
   });
 
-  it('confirm on a phone-width sheet: Cancel and OK fill the row', async () => {
+  it('confirm on a phone-width screen is a centred alert with no grip: Cancel and OK fill the row', async () => {
     const f = document.createElement('iframe');
     f.style.cssText = 'width:390px;height:600px;border:0';
     document.body.append(f);
@@ -389,7 +389,8 @@ describe('trial: dialogs and confirm (D4, D9, phone-dialog-actions-not-thumb, de
     const ok = u.confirm({title: 'Delete?'});
     await until(() => f.contentDocument.querySelector('dialog[open]'));
     const d = f.contentDocument.querySelector('dialog[open]');
-    expect(d.dataset.presentation).to.equal('sheet');
+    expect(d.dataset.presentation).to.equal('dialog');
+    expect(d.querySelector('.x3-grip'), 'no grip').to.equal(null);
     const [no, yes] = d.querySelectorAll('button');
     await frames(4);
     expect(no.getBoundingClientRect().width).to.be.closeTo(yes.getBoundingClientRect().width, 1);

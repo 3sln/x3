@@ -32,6 +32,7 @@ export const SELECT_CSS = `
 .value .t{flex:0 1 auto}
 .value .d{flex:0 100 auto;min-inline-size:0;max-inline-size:40%} /* the detail gives way first: it shrinks, then hides, before the label truncates */
 @container (max-inline-size:12ch){.d{display:none}}
+@container (max-inline-size:9ch){.value>.ic{display:none}} /* then the option icon goes before the label truncates */
 .chev{flex:none;color:var(--x3-fg-muted);--x3-icon-size:1.25rem}
 .ic{flex:none;display:inline-grid;place-items:center;--x3-icon-size:1.25rem}
 x3ui-popover::part(surface){display:flex;flex-direction:column;overflow:hidden}

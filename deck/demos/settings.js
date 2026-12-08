@@ -100,9 +100,9 @@ export default driver => {
       row?.scrollIntoView({block: 'center'});
       row?.animate([{outline: '3px solid var(--x3-accent)', outlineOffset: '-3px'}, {outline: '3px solid transparent', outlineOffset: '-3px'}], {duration: 1600, easing: 'ease-out'});
     });
-    // the frame is never taller than the visible window (it scrolls inside), so a list or sheet that opens in it is whole on screen;
-    // a click inside brings the frame fully into view first
-    doc.addEventListener('pointerdown', () => page.scrollIntoView({block: 'nearest'}), true);
+    // the frame is never taller than the visible window (it scrolls inside). A press is never scrolled away from its target:
+    // once a list or sheet has opened, the frame is brought into view so the popup is whole on screen
+    doc.addEventListener('x3ui-open', () => page.scrollIntoView({block: 'nearest'}));
     // as tall as its content
     let raf = 0; // resize after the observer's turn, so the iframe's own size change never loops it
     const fit = new ResizeObserver(() => { raf ||= requestAnimationFrame(() => { raf = 0; page.style.blockSize = `${doc.documentElement.scrollHeight}px`; }); });

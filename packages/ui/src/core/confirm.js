@@ -8,8 +8,8 @@ let ids = 0;
 /**
  * Resolves true on confirm, false on cancel, Escape or scrim. `title`, `body`, `confirm` and
  * `cancel` are strings or `tr => message`; the button defaults are the translated OK and Cancel.
- * `danger` styles the confirm button as destructive and focuses Cancel. On a sheet the buttons fill
- * the row. If the opener is gone or hidden once the caller has acted (a deleted row), focus moves
+ * `danger` styles the confirm button as destructive and focuses Cancel. On a compact screen it is a centred alert (never a sheet) and the
+ * buttons fill the row. If the opener is gone or hidden once the caller has acted (a deleted row), focus moves
  * to the first visible control of the nearest ancestor that has one (through shadow hosts), never <body>.
  */
 export async function confirm(ui, dialog, {title, body, confirm: ok, cancel, danger = false} = {}) {
@@ -48,9 +48,9 @@ export async function confirm(ui, dialog, {title, body, confirm: ok, cancel, dan
   form.append(row);
   el.append(form);
   host.append(el);
-  const h2 = dialog(el);
+  const h2 = dialog(el, {presentation: 'dialog'}); // a two-button question is a centred alert, never a sheet
   const shown = h2.show();
-  if (el.dataset.presentation === 'sheet') for (const b of [no, yes]) b.style.flex = '1';
+  if (ui.env().compact) for (const b of [no, yes]) b.style.flex = '1';
   try { return (await shown) === 'ok'; } finally {
     h2.dispose(); el.remove();
     ui.win.setTimeout(() => refocus(doc, from, up)); // after the caller's own `await` has acted on the answer

@@ -43,11 +43,13 @@ Pressing Enter in a text field submits the form with its **first** submit button
 ## Behaviour
 
 - Presentation is `dialog`, `sheet` or `auto` (default: a bottom sheet below 40rem, a centred dialog above, decided when it opens). The result is set as `data-presentation` on the `<dialog>` for your CSS.
-- A sheet is full width at the bottom, above the on-screen keyboard, with a grip. Drag its top 44px (edge and grip) or its heading (the `aria-labelledby` element, else the first heading) down to dismiss; controls in the content never start a drag (a flick or past 30%); otherwise it springs back. With reduced motion it fades (see [Motion](./?c=%2Fmotion.md)); the drag never fights a scroller (see [Gesture](./?c=%2Fgesture.md)).
-- Clicking the scrim closes it, but only when the press also started on the scrim, so a text selection that ends outside does not close it.
+- A sheet is full width at the bottom, above the on-screen keyboard, with a grip button named "Close": tap it (or press Enter on it) to close, or drag its top 44px (edge and grip) or its heading (the `aria-labelledby` element, else the first heading) down to dismiss; controls in the content never start a drag (a flick or past 30%); otherwise it springs back. With reduced motion it fades (see [Motion](./?c=%2Fmotion.md)); the drag never fights a scroller (see [Gesture](./?c=%2Fgesture.md)).
+- Clicking the scrim closes it, unless the dialog has unsaved input (see `dirty`), but only when the press also started on the scrim, so a text selection that ends outside does not close it.
 - Escape closes it with `''` and stops there: app shortcuts under the dialog never see it. A control inside that handles Escape itself (calls `preventDefault()`) keeps it.
 - While open it is a modal layer in `ui.layers`, and the page behind it does not scroll.
 - On a sheet, lay the action row out full width for the thumb, Cancel first: `dialog[data-presentation=sheet] .actions > * {flex: 1}`.
+
+**Closing.** Escape, the grip button on a sheet and a click on the scrim close it; a form keeps its Cancel and a dialog that saves as it changes keeps one quiet **Done**. There is no ✕. See [Closing](./?c=%2Fmobile-desktop.md). Pass `ui.dialog(el, {dirty: () => boolean})` for a form with unsaved input: while `dirty()` is true a press on the scrim does nothing (Escape, Back, the grip and Cancel still close it).
 
 ## ui.confirm
 
@@ -55,7 +57,7 @@ Pressing Enter in a text field submits the form with its **first** submit button
 if (await ui.confirm({title: 'Delete this note?', body: 'It cannot be undone.', confirm: 'Delete', danger: true})) …
 ```
 
-Resolves `true` on confirm and `false` on cancel, Escape or a scrim click.
+Resolves `true` on confirm and `false` on cancel, Escape or a scrim click. It is a centred alert on every screen size (never a sheet, so it has no grip); on a phone the two buttons fill the row.
 
 | Option | Meaning |
 |---|---|

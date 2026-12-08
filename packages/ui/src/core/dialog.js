@@ -31,16 +31,16 @@ export function createDialogs(ui) {
         const sheet = want === 'sheet' || (want === 'auto' && ui.env().compact);
         dlg.dataset.presentation = sheet ? 'sheet' : 'dialog';
         if (sheet && !grip) {
-          grip = doc.createElement('div');
+          grip = doc.createElement('button'); // named and tappable once sheet-drag.js loads
           grip.className = 'x3-grip';
-          grip.ariaHidden = 'true';
+          grip.type = 'button';
           dlg.prepend(grip);
         }
         stop();
         const g = gen, legacy = !('closedBy' in win.HTMLDialogElement.prototype);
         if (!legacy && !dlg.hasAttribute('closedby')) dlg.setAttribute('closedby', 'any');
         // drag areas and the light-dismiss fallback need no first paint: they load on first use, outside core
-        if (sheet || legacy) import('./dialog-sheet.js').then(m => { if (g === gen && dlg.open) off = m.enhance(ui, dlg, sheet ? grip : null, legacy); });
+        if (sheet || legacy || o.dirty) import('./dialog-sheet.js').then(m => { if (g === gen && dlg.open) off = m.enhance(ui, dlg, sheet ? grip : null, legacy, o.dirty); });
         dlg.returnValue = '';
         dlg.showModal();
         ui.layers.push(o.layer, {modal: true, container: dlg});

@@ -1,3 +1,4 @@
+import {fillMenu} from '@3sln/ui';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
@@ -39,6 +40,8 @@ export default driver => {
         .pl #rates{flex-wrap:nowrap;gap:0}
         .pl #rates button{flex:1 1 0;min-inline-size:0;padding-inline:.25rem}
         .pl #rates [aria-checked=true]{background-color:var(--x3-surface-2);box-shadow:inset 0 -.15rem 0 currentColor}
+        .pl #ratebtn{display:none}
+        @media (pointer:coarse) and (not (pointer:fine)){.pl #rates{display:none}.pl #ratebtn{display:inline-flex;justify-self:center}}
         .pl .now{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--x3-space-2);font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)} .pl .now b{color:var(--x3-fg)}
       </style>
       <div class="pl" tabindex="-1">
@@ -48,6 +51,7 @@ export default driver => {
           <button class="x3-primary" data-command="player.toggle"></button>
           <button class="x3-quiet" data-command="player.forward"></button><button class="x3-quiet" data-command="player.next"></button></div>
         <div class="row" id="rates"></div>
+        <button class="x3-secondary" id="ratebtn" popovertarget="ratemenu"></button><x3ui-menu id="ratemenu" label="Speed" placement="top"></x3ui-menu>
       </div>`;
     container.append(app);
     const say = narrate(), q = s => app.querySelector(s);
@@ -61,6 +65,16 @@ export default driver => {
     });
     const offs = [() => base.dispose(), media.commands(tr, {quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}), media.session(tr, {policy: 'chapter'}), commands.bindAll(app)];
     offs.push(flags.track(app, 'player'), media.radios(q('#rates')));
+    // a phone: the speed is one button (the current rate) that opens the choices as a sheet, not a row of five
+    const rate = () => commands.get('player.rate'), menu = q('#ratemenu'), rateBtn = q('#ratebtn');
+    const paintRate = () => {
+      const s = rate(); if (!s) return;
+      rateBtn.textContent = s.options.find(o => String(o.value) === String(s.value))?.label ?? s.label;
+      rateBtn.setAttribute('aria-label', `${s.label}: ${rateBtn.textContent}`);
+      fillMenu(menu, s.options.map(o => ({label: o.label, checked: String(o.value) === String(s.value), run: () => commands.invoke('player.rate', o.value, {source: 'control', invoker: rateBtn})})));
+    };
+    commands.addEventListener('change', paintRate); commands.addEventListener('registry', paintRate); paintRate();
+    offs.push(() => { commands.removeEventListener('change', paintRate); commands.removeEventListener('registry', paintRate); });
     let lastRun = 0, wasPlaying = false;
     const onInvoke = ({detail: d}) => {
       const verb = d.name.replace(/^player\./, '');

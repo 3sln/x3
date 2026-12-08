@@ -25,10 +25,10 @@ Three separate signals decide behaviour. Never use the user agent.
 | Top bar | At most 3 icon buttons: back or close, title, overflow | Title, toolbar (at most 7), overflow |
 | Primary action | Thumb zone, full width, at least 48px | Near the content, with a key hint |
 | View overflow (L2) | Bottom sheet with a label header, 48px rows, drag to dismiss | Popover menu with key hints and typeahead |
-| Object actions (L3) | Visible muted overflow button plus long-press (480ms, cancelled by 8px of movement) | Button on hover or focus, plus right-click and Shift+F10 / Menu key |
+| Object actions (L3) | Visible muted overflow button plus long-press (480ms, cancelled by 8px of movement) | Button on hover or focus only (still in the tab order), plus right-click and Shift+F10 / Menu key |
 | Text | Long-press selects text: never take it over, and don't attach a context menu to prose under touch | A right-click paragraph menu is fine |
 | Details (L4) | Sheet up to 85dvh, or a pushed view for a form | Inspector panel or popover. Move the content node, don't duplicate it |
-| Dialogs | Bottom sheet, Cancel first | Centred, at most 32rem wide |
+| Dialogs | Bottom sheet with a grip button, Cancel first (see Closing) | Centred, at most 32rem wide, no ✕ |
 | Tooltips | Press and hold an icon button to see its name (the hold does not activate it); none from a tap, so labels must be visible or obvious | Hover 550ms (instant while one shows or for 400ms after one closes), keyboard focus 250ms; shows this platform's shortcut; you can hover the tooltip |
 | Hit targets | At least 44px (`--x3-hit`) | At least 24px; visual size 32 to 40px |
 | Density | Touch (48px controls) | Comfortable (40px), or compact (32px) where opted in |
@@ -36,8 +36,17 @@ Three separate signals decide behaviour. Never use the user agent.
 | Hover | Never required | Extra only: reveals L3 buttons and state layers. Wrap every hover style in `@media (hover: hover)` |
 | Keyboard | On-screen keyboard: keep the focused field and its action visible; dock toolbars to `--x3-keyboard-inset` | Every action has a default shortcut; Esc closes the top layer |
 | Safe areas | Bars and sheets pad with `--x3-inset-*` | n/a |
-| Gestures | Drag a sheet's top (edge, grip and title) down to dismiss (30% of its height, or faster than 0.6px/ms). Never override the system edge-back gesture | None required |
+| Gestures | Drag a sheet's top (edge, grip and title) down to dismiss (30% of its height, or faster than 0.6px/ms), or tap the grip. Never override the system edge-back gesture | None required |
 | Scrolling | Whole-page scroll, sticky bars, `overscroll-behavior: contain` in sheets; the page does not scroll behind an open sheet or modal | Each pane scrolls in multi-pane layouts |
+
+## Closing
+
+One convention per medium; the same words everywhere: **Cancel** discards, **Done** keeps, **Back** goes up one level, **Close** is the name of the sheet grip. There is no ✕ except on an item (an attachment, a quick item) and on a persistent toast ("Dismiss").
+
+- **Phone and touch.** Every modal sheet's grip is a real button: focusable, named "Close", at least 44px tall, tappable to close and still draggable. A tap on the scrim and a drag down close too. Android Back (and Escape) steps back one level inside a surface (a palette step, a keymap panel, a settings group, the capture previews) before it closes it; during a capture session it ends the session and never leaves the page. Back is the platform's own close request (`CloseWatcher`, feature-detected); where it is missing, Escape and the visible controls remain.
+- **Desktop and tablet.** No ✕ and no grip. Escape and a click outside close every surface. Popovers, menus and the palette have no close control; forms keep **Cancel**; a dialog whose content saves as it changes keeps one quiet **Done**.
+- **Unsaved input.** A dialog or sheet holding typed text or a draft does not close on a press on the scrim; Escape, Back, the grip and Cancel close it.
+- **Confirm** is a centred alert in both mediums, never a sheet.
 
 **Hit area.** `--x3-hit` follows input type, not density: a compact desktop control still has a 24px hit area, a touch control 44px. The hit area is a pseudo-element sized `max(control, --x3-hit)`.
 

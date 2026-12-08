@@ -248,26 +248,20 @@ describe('<x3ui-settings>', () => {
     expect(v.$('.empty').textContent).to.contain('zzz');
   });
 
-  it('links back to where the app keeps a setting: an href, or a command with args', async () => {
+  it('the screen shows no link icon on its rows; prefs.open still follows a setting\'s link (search and the palette use it)', async () => {
     reading();
     const ran = [];
     offs.push(sp.commands.register({name: 'app.settings', label: 'Settings', listed: false, run: a => ran.push(a)}));
-    const v = await view(700, 'group="Reading"'); // inside the 800px test viewport: real input
-    expect(v.$('.row[data-id="reader.size"] .go')).to.equal(null, 'no link configured: no affordance');
-    const go = v.$('.row[data-id="reader.justify"] .go');
-    expect(go.getAttribute('aria-label')).to.equal('Open Justify text in Settings');
-    expect(go.querySelector('x3ui-icon').getAttribute('key')).to.equal('go-to');
-    expect(!!go.previousElementSibling.querySelector('[role=switch]')).to.equal(true, 'the icon trails the control');
-    await tap(go);
+    const v = await view(700, 'group="Reading"');
+    expect(v.$$('.row .go'), 'a row points to itself: no link control').to.have.length(0);
+    expect(v.$$('.row').length).to.be.above(0);
+    prefs.open('reader.justify');
     await until(() => ran.length);
     expect(ran).to.deep.equal([{id: 'reader.justify'}]);
-    expect(prefs.cell('reader.justify').getValue()).to.equal(false, 'the icon did not change the value');
-    v.el.group = 'Appearance';
-    const link = v.$('.row[data-id="look.accent"] .go');
-    expect(link.localName, 'every link-out is a button (one path: prefs.open), never an anchor').to.equal('button');
+    expect(prefs.cell('reader.justify').getValue()).to.equal(false, 'following the link did not change the value');
   });
 
-  it('the whole row operates the setting (real input): a tap on the label flips a toggle, a choice takes focus; only the icon navigates', async () => {
+  it('the whole row operates the setting (real input): a tap on the label flips a toggle, a choice takes focus; nothing navigates', async () => {
     reading();
     const ran = [];
     offs.push(sp.commands.register({name: 'app.settings', label: 'Settings', listed: false, run: a => ran.push(a)}));
@@ -302,7 +296,7 @@ describe('<x3ui-settings>', () => {
     await el.ready;
     const $ = s => el.shadowRoot.querySelector(s);
     expect($('.row[data-id="sync.size"] .where').textContent).to.equal('All your devices');
-    expect($('.row[data-id="dev.dense"] .where').textContent).to.equal('This device');
+    expect($('.row[data-id="dev.dense"] .where'), 'the default (this device) says nothing').to.equal(null);
     const sel = $('.row[data-id="sync.size"] x3ui-select');
     await until(() => sel.shadowRoot);
     sel.choose(sel.choices[0].value);
@@ -478,7 +472,7 @@ describe('settings: round-1 trial fixes', () => {
     expect(location.hash, 'the parent did not move').to.not.equal('#settings/size');
   });
 
-  it('RTL: the group chevrons, the Back arrow and the link-out arrow are mirrored', async () => {
+  it('RTL: the group chevrons and the Back arrow are mirrored', async () => {
     define([{id: 'rt.size', label: 'Size', group: 'Reading', type: 'toggle', default: false, link: '#settings/size'}]);
     const host = put(document.createElement('div'));
     host.dir = 'rtl';
@@ -490,9 +484,8 @@ describe('settings: round-1 trial fixes', () => {
     expect(scale('.grp>x3ui-icon:last-child'), 'group chevron').to.equal('-1 1');
     [...el.shadowRoot.querySelectorAll('.grp')].find(b => b.dataset.g === 'Reading').click();
     expect(scale('.back>x3ui-icon'), 'Back').to.equal('-1 1');
-    expect(scale('.go>x3ui-icon'), 'link-out').to.equal('-1 1');
     host.dir = 'ltr';
-    expect(scale('.go>x3ui-icon'), 'LTR untouched').to.equal('none');
+    expect(scale('.back>x3ui-icon'), 'LTR untouched').to.equal('none');
   });
 });
 
@@ -528,7 +521,7 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     {id: 'p.name', label: 'Name', group: 'Look', type: 'text', default: 'Reader'},
   ]);
 
-  it('the link-out never navigates the frame: it follows prefs.open, in a document with a <base>', async () => {
+  it('a followed link never navigates the frame: prefs.open, in a document with a <base>', async () => {
     const f = await pageOf();
     f.contentDocument.head.innerHTML = '<base href="http://localhost:9/elsewhere/">';
     const u = install(f.contentDocument), s = spine(u);
@@ -536,24 +529,23 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     f.contentDocument.body.innerHTML = '<x3ui-settings group="G"></x3ui-settings>';
     const el = f.contentDocument.querySelector('x3ui-settings');
     await el.ready;
-    const go = el.shadowRoot.querySelector('.go');
-    expect(go.localName).to.equal('button');
-    go.click();
+    expect(el.shadowRoot.querySelector('.go'), 'no link control on the screen').to.equal(null);
+    s.settings.open('l.size'); // the path search and the palette use
     await sleep(80);
     expect(f.contentWindow.location.href, 'the frame stays on its own document').to.match(/^about:blank#settings\/size$/);
     expect(f.contentWindow.location.hash).to.equal('#settings/size');
   });
 
-  it('per-row reset: a "Changed" mark (text, not colour) and Reset, 44px on touch; focus lands on the control', async () => {
+  it('per-row reset: Reset appears once the value changed (no "Changed" word), 44px on touch; focus lands on the control', async () => {
     two();
     const v = await mount(700, 'group="Look"');
     v.box.style.setProperty('--x3-hit', '44px');
-    expect(v.$$('.row .meta.on .chg').length, 'nothing changed: no mark, no Reset').to.equal(0);
+    expect(v.$$('.row .chg').length, 'no "Changed" word at all').to.equal(0);
     expect(v.$$('.meta.on .reset').length).to.equal(0);
     await prefs.set('p.dense', true);
-    await until(() => v.row('p.dense').querySelector('.meta.on .chg'));
-    expect(v.row('p.dense').querySelector('.chg').textContent).to.equal('Changed');
-    expect(v.row('p.size').querySelector('.meta.on .chg'), 'only the changed row').to.equal(null);
+    await until(() => v.row('p.dense').querySelector('.meta.on .reset'));
+    expect(v.row('p.dense').querySelector('.chg'), 'Reset says it').to.equal(null);
+    expect(v.row('p.size').querySelector('.meta.on .reset'), 'only the changed row').to.equal(null);
     const reset = v.row('p.dense').querySelector('.reset');
     expect(reset.getAttribute('aria-label')).to.equal('Reset Compact');
     const rb = reset.getBoundingClientRect(), cx = rb.left + rb.width / 2; // 28px to see, 44px to hit
@@ -633,17 +625,11 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
       expect(a.width && b.width && c.width, `${width}: the control hosts are boxes`).to.be.above(0);
       expect(Math.round(a.right), `${width}: right edges line up`).to.equal(Math.round(b.right));
       expect(Math.round(c.right), `${width}: even without a link`).to.equal(Math.round(b.right));
-      const go = v.row('g.a').querySelector('.go').getBoundingClientRect(), ctl = v.row('g.a').querySelector('x3ui-select').getBoundingClientRect();
-      expect(Math.abs((go.top + go.height / 2) - (ctl.top + ctl.height / 2)), `${width}: the icon is level with its control`).to.be.below(8);
-      expect(go.left).to.be.at.least(ctl.right - 1, `${width}: after the control`);
       v.box.remove();
     }
     const n = await mount(320, 'group="Look"');
     const lab = n.row('g.a').querySelector('.lab').getBoundingClientRect(), sel = n.row('g.a').querySelector('x3ui-select').getBoundingClientRect();
     expect(sel.top, 'narrow: the control moves below the label').to.be.at.least(lab.bottom - 1);
-    const go = n.row('g.a').querySelector('.go').getBoundingClientRect();
-    expect(go.bottom, 'narrow: the icon sits at the top end of the row, above the control').to.be.at.most(sel.top + 1);
-    expect(go.top, 'narrow: level with the label').to.be.below(lab.bottom);
   });
 
   it('save state is the control\'s description: describedby, aria-invalid + alert on failure, "Saved" announced politely once', async () => {
@@ -729,8 +715,8 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     expect(cs.fontFamily).to.equal(page.fontFamily);
     expect(cs.fontSize, 'the system\'s control text, not the UA 13.33px').to.not.equal('13.3333px');
     expect(cs.color, 'the theme\'s colour, not the UA button colour').to.not.equal('rgb(0, 0, 0)').and.not.equal('rgb(255, 255, 255)');
-    expect(back.getAttribute('aria-label'), 'named by its visible text').to.equal(null);
-    expect(back.textContent.trim()).to.equal('Back to Settings');
+    expect(back.getAttribute('aria-label'), 'named in full').to.equal('Back to Settings');
+    expect(back.textContent.trim(), 'shown short').to.equal('Settings');
     const b = back.getBoundingClientRect();
     expect(b.height).to.be.at.least(43.9);
     for (const y of [b.top + 2, b.bottom - 2]) expect(v.el.shadowRoot.elementFromPoint(b.left + 20, y)?.closest('.back'), `hit-testable at y=${Math.round(y)}`).to.equal(back);
@@ -954,13 +940,11 @@ describe('settings: trial round 2 (P5.34)', () => {
     {id: 'r.zoom', label: 'Line spacing', group: 'Look', type: 'range', min: 1, max: 2, step: 0.1, default: 1.5, link: '#zoom'},
   ]);
 
-  it('at 320 the link icon never covers its control, and a tap inside the control reaches the control', async () => {
+  it('at 320 a tap inside the control reaches the control', async () => {
     mixed();
     const v = await mount(272, 'group="Look"');
     for (const id of ['r.name', 'r.margin', 'r.theme', 'r.zoom']) {
-      const row = v.row(id), ctl = row.querySelector('input,x3ui-select'), go = row.querySelector('.go').getBoundingClientRect(), b = ctl.getBoundingClientRect();
-      const apart = go.right <= b.left || go.left >= b.right || go.bottom <= b.top || go.top >= b.bottom;
-      expect(apart, `${id}: the link (${go.left}-${go.right}) and the control (${b.left}-${b.right}) do not overlap`).to.equal(true);
+      const row = v.row(id), ctl = row.querySelector('input,x3ui-select'), b = ctl.getBoundingClientRect();
       expect(b.right, `${id}: the control stays inside the row`).to.be.at.most(row.getBoundingClientRect().right + 0.5);
       if (id !== 'r.zoom') expect(b.width, `${id}: full width under the label`).to.be.above(row.getBoundingClientRect().width * 0.8);
       ctl.scrollIntoView({block: 'center'});
@@ -969,7 +953,7 @@ describe('settings: trial round 2 (P5.34)', () => {
     }
   });
 
-  it('saving a change never moves the rows below it (the Changed line is reserved)', async () => {
+  it('saving a change never moves the rows below it (the Reset line is reserved)', async () => {
     mixed();
     const v = await mount(272, 'group="Look"'), name = v.row('r.name'), below = v.row('r.theme');
     const y0 = below.getBoundingClientRect().top, h0 = name.getBoundingClientRect().height;
@@ -1001,7 +985,7 @@ describe('settings: trial round 2 (P5.34)', () => {
     p.dispose();
   });
 
-  it('Reset all reports what a refusing store did not reset: the words, the Changed marks, and Undo for the rest only', async () => {
+  it('Reset all reports what a refusing store did not reset: the words, the Reset marks, and Undo for the rest only', async () => {
     const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
     let offline = false;
     const val = new Map(), synced = {cell: id => val.get(id) ?? val.set(id, cell(undefined)).get(id), set: (id, x) => new Promise((ok, no) => setTimeout(() => (offline ? no(new Error('you are offline')) : (synced.cell(id).setValue(x), ok())), 20))};
@@ -1024,7 +1008,7 @@ describe('settings: trial round 2 (P5.34)', () => {
     expect($('.foot').textContent).to.contain('Settings not reset: 1 (you are offline)');
     expect(p.cell('s.on').getValue(), 'the refused one still holds its value').to.equal(true);
     expect(p.cell('l.on').getValue(), 'the local one reset').to.equal(false);
-    expect($('.row[data-id="s.on"] .meta.on .chg'), 'Changed stays on the refused row').to.not.equal(null);
+    expect($('.row[data-id="s.on"] .meta.on .reset'), 'Reset stays on the refused row').to.not.equal(null);
     expect($('.row[data-id="l.on"] .meta.on .chg')).to.equal(null);
     $('[data-f=undo]').click(); // restores only what did reset
     await until(() => p.cell('l.on').getValue() === true);
@@ -1134,6 +1118,32 @@ describe('settings and fields demos: trial round 2 (P5.34)', () => {
     a.stop();
   });
 
+  it('a demo frame partly under the fold opens its select on the first tap, and the popup ends up in view', async () => {
+    window.scrollTo(0, 0);
+    const a = await mountSettings();
+    a.host.style.marginTop = `${Math.round(innerHeight * 0.45)}px`;
+    a.host.style.paddingBottom = '120vh'; // the page scrolls: the frame is partly below the fold
+    a.el.group = 'Reading';
+    const sel = await until(() => a.el.shadowRoot.querySelector('.row[data-id=size] x3ui-select')?.shadowRoot) && a.el.shadowRoot.querySelector('.row[data-id=size] x3ui-select');
+    await sleep(100);
+    const fr = () => a.f.getBoundingClientRect(), trig = sel.shadowRoot.querySelector('.trigger');
+    const at = () => fr().top + trig.getBoundingClientRect().bottom;
+    a.host.style.marginTop = `${Math.round(innerHeight * 0.45 + (innerHeight * 0.8 - at()))}px`; // the trigger a little above the fold, the rest of the frame below it
+    await sleep(100);
+    const r = trig.getBoundingClientRect(), f = fr();
+    expect(f.bottom, 'the frame is partly under the fold').to.be.above(innerHeight);
+    expect(f.top + r.bottom, 'the trigger itself is visible').to.be.below(innerHeight);
+    const y0 = scrollY;
+    await tap({getBoundingClientRect: () => ({left: f.left + r.left, top: f.top + r.top, width: r.width, height: r.height})});
+    expect(await until(() => sel.open, 2000), 'the first tap opened it').to.equal(true);
+    await sleep(500);
+    const pop = sel.shadowRoot.querySelector('x3ui-popover'), pr = pop.getBoundingClientRect(), f2 = fr();
+    expect(f2.top + pr.bottom, 'the popup is whole on screen').to.be.at.most(innerHeight + 1);
+    expect(f2.top + pr.top).to.be.at.least(-1);
+    void y0;
+    a.stop();
+  });
+
   it('the settings demo answers its link: it opens the setting\'s group and flashes the row', async () => {
     const a = await mountSettings();
     a.el.group = 'Reading';
@@ -1223,16 +1233,16 @@ describe('settings: trial round 3 (P5.36)', () => {
     return {el, box, $: s => el.shadowRoot.querySelector(s), row: id => el.shadowRoot.querySelector(`.row[data-id="${id}"]`)};
   };
 
-  it('committing a draft never moves the rows below, even when the Changed and Reset line wraps in a narrow text column', async () => {
+  it('committing a draft never moves the rows below, even when the Reset line wraps in a narrow text column', async () => {
     define([
       {id: 'w.name', label: 'Reader name', group: 'Look', type: 'text', default: 'Reader', link: '#name'},
       {id: 'w.theme', label: 'Theme', group: 'Look', type: 'choice', options: [{value: 's', label: 'Match the system'}, {value: 'l', label: 'Light'}], default: 's'},
     ]);
     const v = await mountIn(700, 'group="Look"');
-    v.$('.rows').style.gridTemplateColumns = '5rem auto auto'; // a text column too narrow for "Changed" and "Reset" on one line
+    v.$('.rows').style.gridTemplateColumns = '5rem auto auto'; // a text column too narrow for the Reset line
     const name = v.row('w.name'), below = v.row('w.theme'), h0 = name.getBoundingClientRect().height, y0 = below.getBoundingClientRect().top;
     const input = name.querySelector('input');
-    expect(name.querySelector('.meta').getBoundingClientRect().height, 'the line wraps here').to.be.above(40);
+    expect(name.querySelector('.meta').getBoundingClientRect().height, 'the Reset line is laid out before it shows').to.be.above(20);
     input.value = 'Zed';
     input.dispatchEvent(new Event('change', {bubbles: true})); // the commit
     await until(() => prefs.cell('w.name').getValue() === 'Zed');
@@ -1241,15 +1251,16 @@ describe('settings: trial round 3 (P5.36)', () => {
     expect(below.getBoundingClientRect().top, 'the row below stays put').to.equal(y0);
   });
 
-  it('the filter has a visible, persistent label that names the field', async () => {
+  it('the filter is a search icon, a placeholder and a name (no visible label)', async () => {
     define({id: 'f.on', label: 'Night', group: 'Look', type: 'toggle', default: false});
-    const v = await mountIn(700, 'group="Look"'), input = v.$('.filter'), label = input.labels[0];
-    expect(label?.textContent.trim(), 'a label element names it').to.equal('Filter settings');
-    expect(label.getBoundingClientRect().height, 'and it is on screen').to.be.above(8);
+    const v = await mountIn(700, 'group="Look"'), input = v.$('.filter');
+    expect(input.labels.length, 'no label element').to.equal(0);
+    expect(input.getAttribute('aria-label')).to.equal('Filter settings');
+    expect(input.placeholder).to.equal('Filter settings');
+    expect(v.$('.flab x3ui-icon.si')).to.not.equal(null);
     input.value = 'night';
     input.dispatchEvent(new Event('input', {bubbles: true}));
-    expect(label.getBoundingClientRect().height, 'while typing too').to.be.above(8);
-    expect(input.placeholder, 'the placeholder is not the name').to.equal('');
+    expect(input.getAttribute('aria-label'), 'while typing too').to.equal('Filter settings');
   });
 
   it('an edit made while Reset all is still saving ends the inline Undo once the reset settles', async () => {

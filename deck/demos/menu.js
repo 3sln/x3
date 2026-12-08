@@ -16,6 +16,7 @@ export default driver => {
         .files li{display:flex;align-items:center;gap:var(--x3-space-3);padding-inline:var(--x3-space-3) var(--x3-space-1);min-block-size:var(--x3-row-h)}
         .files li+li{border-block-start:1px solid var(--x3-line)}
         .files .name{flex:1;min-inline-size:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.files .meta{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+        @media (hover:hover) and (pointer:fine){.files li:not(:hover,:focus-within) button{opacity:0}} /* desktop: the ⋯ shows on hover or focus (right-click and Shift+F10 reach the menu too); touch always shows it */
         .files [data-starred=true] .name::after{content:' ★';color:var(--x3-accent-text)}
       </style>
       <ul class="files" id="list">${FILES.map(([name, folder]) => `<li tabindex="0" data-folder="${folder}">

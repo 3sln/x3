@@ -41,10 +41,12 @@ popover.toggle(anchor);
 
 ## Behaviour
 
+**Closing.** A popover has no close control: a click outside, Escape and Android Back close it, and on a sheet the grip button does too ([Closing](./?c=%2Fmobile-desktop.md)).
+
 - The anchor passed to `show()` wins, then the `popovertarget` invoker that opened it (this works across shadow roots), then the `anchor` attribute. Pass a point `{x, y}` to anchor a context menu.
 - While open it follows the anchor: it flips and shifts to stay on screen and follows scroll (in any ancestor or shadow root), resize and the on-screen keyboard. Maximum sizes come from `--x3-place-max-*`. If the anchor scrolls out of view inside its container, or is removed, the popover closes.
 - Focus returns to the element that had it before opening, unless you moved focus somewhere else.
-- The sheet docks to the bottom above the keyboard, with a scrim, a grip and its title, and takes focus when it opens. Drag its top (the edge, grip and title, at least 44px tall) down to dismiss (a fast flick or past 30%); otherwise it springs back. While a sheet is open the page behind it does not scroll.
+- The sheet docks to the bottom above the keyboard, with a scrim, a grip button (the `grip` part, named "Close": a tap or Enter closes) and its title, and takes focus when it opens. Drag its top (the edge, grip and title, at least 44px tall) down to dismiss (a fast flick or past 30%); otherwise it springs back. While a sheet is open the page behind it does not scroll.
 - In a sheet, checkbox and radio rows (a `<label>` wrapping the input) are at least 44px tall on touch screens. With reduced motion it fades instead of sliding (see [Motion](./?c=%2Fmotion.md)). The drag never fights a scroller underneath (see [Gesture](./?c=%2Fgesture.md)).
 - While open it is a layer in `ui.layers` and blocks app keys, unless `popover="manual"`. Escape closes it and stops there, even with focus still on the button that opened it: app shortcuts never see that Escape. Content inside that handles Escape itself (calls `preventDefault()`) keeps it.
 - When several `popovertarget` buttons share one popover, pressing another of them while it is open moves it to that button.
