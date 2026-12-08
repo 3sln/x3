@@ -64,6 +64,10 @@ Everything opens **inward from the handle's edge**: the menu, options, tap prese
 
 Every gesture starts on the nook and belongs to it until the finger lifts. Nothing underneath reacts, not even a seek bar the swipe crosses.
 
+**Swipe zone.** Add `swipe-zone` to the frame and a swipe can also start anywhere within about 72 px of the handle, not only on it. The handle then takes only the part it shows: a tap beside it reaches the app's own control (a tab bar button, say), and a tap on the visible handle still opens the menu. A press in the zone is watched, never taken: the nook claims it only once the finger has moved in the direction of a swipe (across, down the edge or diagonally, as below, always toward the middle of the screen). Any other movement, such as scrolling the app or swiping outward, is left to the page. After the claim the strip, groups or menu appear under your finger as usual. Swipes that start in the safe-area insets on the left or right, on the handle's own menus, or while the nook is off or under a dialog are never claimed. Hold and hold-then-drag work on the visible handle only.
+
+A swipe toward the middle of the screen that starts in the zone is the nook's, so content scrolled under the zone scrolls only from outside it, or by swiping the other way.
+
 Try it in the phone below, an audiobook app with the nook in the corner over its tab bar. The phone is shown whole at a real size, 390 by 844, scaled down uniformly only when the pane is smaller. Its width presets (320, 390, 430) show the 4, 5 and 6 slot cases, **Rotate** turns it on its side, and **Open full size** shows it at 1:1 over the window (Escape closes). A mouse drag works the same way.
 
 <deck-demo id="x3ui-nook-touch" src="/demos/nook-touch.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
@@ -227,6 +231,7 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | `optional` | Lets people turn the nook off in this app (the "Turn the nook off" item in nook options, the `nook.enabled` setting in the settings screen and search). Without it the nook is always on, there is no off switch anywhere, and a remembered "off" is cleared. Also a property |
 | `default` | `off` (with `optional`) makes the nook start off for people who haven't chosen. Otherwise the nook starts on |
 | `hand` | The side of the default spot, the bottom corner: `right` (default) or `left`, until the person places the nook |
+| `swipe-zone` | Lets a swipe start near the handle instead of on it (see On touch). The value is the radius in px, 72 by default. Without the attribute only the handle itself takes swipes |
 
 **States** for the app's CSS: `:state(on)` or `:state(off)`. **Custom properties** the frame sets on itself, so the app's content inherits them: one per spot, `--x3-nook-inset-bottom-right`, `--x3-nook-inset-bottom-left`, `--x3-nook-inset-top-left`, `--x3-nook-inset-top-right`, `--x3-nook-inset-left-center`, `--x3-nook-inset-right-center`, `--x3-nook-inset-top-center` and `--x3-nook-inset-bottom-center`. A property is the handle's footprint (half its size plus 8 px) while the nook is at that spot and on, and `0px` otherwise, so a bar pads itself with `padding-right: var(--x3-nook-inset-bottom-right, 0px)` and nothing in it is covered, wherever the person puts the nook.
 

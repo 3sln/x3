@@ -41,7 +41,7 @@ const PAGE = `
   .find[hidden]{display:none}
   .empty{color:var(--x3-fg-muted);padding:8px 4px}
 </style>
-<x3ui-nook-frame app="nook-touch-demo" default="on">
+<x3ui-nook-frame app="nook-touch-demo" default="on" swipe-zone>
   <div class="app">
     <header>Library</header>
     <div class="list"><input class="find" type="search" placeholder="Search your books" aria-label="Search your books" hidden><div class="books" style="display:grid;gap:10px"></div></div>
