@@ -14,7 +14,7 @@
 //     `hints` anchor the frame provides, so candidates surface beside the nook; while it is mounted the
 //     sequence waits for the next key, Escape, a click or blur (no timeout: review D9);
 //   - the handle with keyboard focus: the same badged strip shows, digits 1..9 pick and ArrowUp opens
-//     the menu; `aria-keyshortcuts` names the menu's keys (the tooltip shows them).
+//     the menu (the arrow pointing away from the nook's edge); `aria-keyshortcuts` names the menu's keys (the tooltip shows them).
 //
 // A slot that asks (a 3+ option choice, a range, a command with params) gets the fields resolver's keyboard
 // presentation: `hint` (the row turns into its numbered options, or a readout the arrows step; releasing Alt sets
@@ -28,6 +28,7 @@ import {anchors} from '../../internal/anchors.js';
 import {derive} from '../../internal/cells.js';
 import {paramsOf, read} from '../fields/schema.js';
 import {provideFast, FAST_CSS} from '../fields/fast.js';
+import {basisOf, dockPoint, sideOf} from './position.js';
 
 export const DESKTOP_CSS = `
 .qh{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg)}
@@ -48,11 +49,13 @@ export const DESKTOP_CSS = `
 .qh li kbd{font-size:var(--x3-text-xs)}
 .sr{position:fixed;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 x3ui-key-hints{padding:0;background:none;border-radius:0;box-shadow:none}
-.handle:focus-visible{opacity:1;outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
+.handle:focus-visible{opacity:1;outline:none}
+.handle:focus-visible::before{outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
 @media (forced-colors:active){.qh .card{border:1px solid CanvasText;box-shadow:none}.qh .q[data-on]{outline:1px solid CanvasText}}
 `;
 
 const SLOTS = 9; // Alt+1..9
+const away = spot => { const a = basisOf(spot).away; return a.y < 0 ? 'ArrowUp' : a.y > 0 ? 'ArrowDown' : a.x > 0 ? 'ArrowRight' : 'ArrowLeft'; };
 const MAX_REST = 8; // other Alt chords listed under the strip
 const ITEM = 72, PAD = 16; // a strip item and the card's inline padding, in px: one row, as many as fit
 
@@ -118,8 +121,8 @@ export default function attach(nook) {
     const fs = paramsOf(s), f = fs[0], fl = nook.settings.fields;
     provideFast(fl, ui);
     if (fs.length === 1 && fl.presentation(f, {surface: 'nook', input: 'keyboard'}) === 'hint') return hint(s, f, source === 'alt-digit'), r;
-    const {present} = await import('./present.js'), b = nook.handle.getBoundingClientRect();
-    await present(nook, s, {ui, input: 'keyboard', at: {x: b.left + b.width / 2, y: b.top - 10}});
+    const {present} = await import('./present.js');
+    await present(nook, s, {ui, input: 'keyboard', ...dockPoint(nook.position, nook.handle.getBoundingClientRect())});
     return r;
   }
 
@@ -267,8 +270,10 @@ export default function attach(nook) {
       const ac = new ui.win.AbortController(), o = {signal: ac.signal};
       wired.add(h);
       label(h);
-      // the tooltip goes beside a floating handle, toward the page, so the strip above it stays clear
-      const side = () => { if (h.classList.contains('handle')) h.dataset.tipPlacement = nook.prefs.hand === 'left' ? 'right' : 'left'; };
+      // the tooltip goes beside the handle, toward the page along its edge, so the strip inward of it stays clear
+      const side = () => { h.dataset.tipPlacement = sideOf(nook.position) === 'right' ? 'left' : 'right'; };
+      side();
+      nook.addEventListener('x3ui-nook-change', side, o); // it moves
       h.addEventListener('pointerenter', side, o);
       h.addEventListener('pointerover', () => { if (shown) ui.tooltips?.hide(); }, o); // the strip or row is already beside it: a hover cancels the tooltip's timer
       // after this task: focus can come back while a popover is still closing, and none may open during that
@@ -278,7 +283,7 @@ export default function attach(nook) {
         if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const n = /^Digit([1-9])$/.exec(e.code)?.[1];
         if (n && nook.quick()[n - 1]) { e.preventDefault(); quick(n - 1, 'handle'); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); nook.open('menu'); }
+        else if (e.key === away(nook.position)) { e.preventDefault(); nook.open('menu'); } // the arrow pointing away from the edge
         else if (e.key === 'Escape' && shown === 'focus') hide();
       }, o);
       return () => { ac.abort(); wired.delete(h); h.removeAttribute('aria-keyshortcuts'); delete h.dataset.tipPlacement; if (shown === 'focus') hide(); };

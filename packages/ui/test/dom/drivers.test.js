@@ -18,7 +18,7 @@ import * as keysMod from '../../src/spine/keys.js';
 import * as commandsMod from '../../src/spine/commands.js';
 import {spine} from './spine.js';
 
-const TAGS = ['x3ui-command-palette', 'x3ui-search', 'x3ui-key-hints', 'x3ui-keymap-editor', 'x3ui-toasts', 'x3ui-toolbar', 'x3ui-media-scrubber', 'x3ui-nook-frame', 'x3ui-nook-dock', 'x3ui-settings'];
+const TAGS = ['x3ui-command-palette', 'x3ui-search', 'x3ui-key-hints', 'x3ui-keymap-editor', 'x3ui-toasts', 'x3ui-toolbar', 'x3ui-media-scrubber', 'x3ui-nook-frame', 'x3ui-settings'];
 const ALL = {pick, palette, search, keymap, toast, toolbar, media, fields, settings, nook};
 // each composition's driver options: the spine drivers it takes
 const OPTS = d => ({palette: {commands: d.commands}, search: {commands: d.commands}, keymap: {keys: d.keys}, toolbar: {commands: d.commands}, media: {commands: d.commands}, settings: {fields: d.fields, commands: d.commands}, nook: {commands: d.commands, settings: d.settings}});

@@ -6,7 +6,7 @@ import * as nook from '@3sln/ui/nook';
 import * as km from '@3sln/ui/keymap';
 import * as toast from '@3sln/ui/toast';
 
-// A flashcard app driven from the keyboard, docked in its status bar. Decks are `g 1`..`g 3`, deck verbs
+// A flashcard app driven from the keyboard, with the nook tucked into the corner over its status bar (the bar pads its end). Decks are `g 1`..`g 3`, deck verbs
 // are quick items, and a study session is a takeover scope whose strip is the grade bar. The app is its
 // own page (an iframe) so its nook, keys and commands don't meet the card's other nook demos.
 export default driver => {
@@ -35,10 +35,11 @@ export default driver => {
     const ui = install(doc, {app: 'nook-desktop-demo'}), {commands, keys, settings} = spine(ui), keymap = km.install(ui, {commands}), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, keymap, toast: toaster});
     const k = c => `<kbd>${keys.format(c)}</kbd>`, alt = `<kbd>${keys.isMac ? '⌥' : 'Alt'}</kbd>`;
     container.insertBefore(steps(
-      `Click the nook in the status bar: everything the app can do, with the quick items in the top row. Or click inside the app, then hold ${alt} for half a second: the quick items appear by the nook, numbered. Press <kbd>1</kbd> while holding to study.`,
+      `Click the nook, the quarter circle in the bottom right corner over the status bar: everything the app can do, with the quick items in the top row. Or click inside the app, then hold ${alt} for half a second: the quick items appear by the nook, numbered. Press <kbd>1</kbd> while holding to study.`,
       `In the session, <b>Show answer</b> (or ${k('Space')}) shows the answer and the quick items (or ${k('Alt+1')} … ${k('Alt+4')}) grade it.`,
       `Press <kbd>g</kbd> and wait: the keys that can follow appear by the nook. Press <kbd>2</kbd> to go to Kanji.`,
-      'Press <kbd>?</kbd> for the shortcuts, pick <b>Study now</b> and record a new key. It works at once, and the app remembers it.'), wrap);
+      'Press <kbd>?</kbd> for the shortcuts, pick <b>Study now</b> and record a new key. It works at once, and the app remembers it.',
+      'Right-click the nook and choose <b>Move nook</b>: arrow keys pick a spot, <kbd>Enter</kbd> places it. The status bar pads itself to match.'), wrap);
     const say = narrate();
     doc.body.innerHTML = `
       <style>
@@ -50,13 +51,14 @@ export default driver => {
         .dk .card{display:grid;place-content:center;text-align:center;gap:6px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);font-size:1.4rem}
         .dk .card small{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
         .dk .card button{justify-self:center}
-        .dk footer{display:flex;align-items:center;justify-content:space-between;border-block-start:1px solid var(--x3-line);min-block-size:3rem;color:var(--x3-fg-muted)}
+        .dk footer{display:flex;align-items:center;justify-content:space-between;border-block-start:1px solid var(--x3-line);min-block-size:3rem;color:var(--x3-fg-muted);
+          padding-left:var(--x3-nook-inset-bottom-left,0px);padding-right:var(--x3-nook-inset-bottom-right,0px)}
       </style>
       <x3ui-nook-frame app="nook-desktop-demo" default="on">
         <div class="dk">
           <div class="row" id="decks" role="group" aria-label="Decks"></div>
           <div class="card" aria-live="polite"><span></span><small></small><button type="button" class="x3-primary" id="reveal" hidden>Show answer</button></div>
-          <footer><span id="status"></span><x3ui-nook-dock label="Menu"></x3ui-nook-dock></footer>
+          <footer><span id="status"></span></footer>
         </div>
       </x3ui-nook-frame>`;
     const $ = s => doc.querySelector(s), f = $('x3ui-nook-frame');

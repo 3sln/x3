@@ -60,3 +60,57 @@ test('model: menu groups: live-here groups first, app groups in order, nook last
   assert.deepEqual(menuGroups(list).map(x => x.label), ['Go to', 'Format', 'Nook'], 'nothing live here: registration order');
   assert.deepEqual(menuGroups(list, {only: new Set(['fmt.it'])}).map(x => x.label), ['Format', 'Nook'], 'a scope keeps nook\'s own');
 });
+
+import {SPOTS, orientationOf, resolveSpot, cornerOf, nearest, step, cycle, placementOf, basisOf, mirror, dockPoint, edgeOf} from '../../src/compositions/nook/position.js';
+
+test('position: the spots are the four corners plus the middles of the two long edges', () => {
+  assert.deepEqual(SPOTS.portrait.slice(4), ['left-center', 'right-center']);
+  assert.deepEqual(SPOTS.landscape.slice(4), ['top-center', 'bottom-center']);
+  assert.equal(SPOTS.portrait.length, 6);
+  assert.equal(orientationOf(390, 800), 'portrait');
+  assert.equal(orientationOf(800, 390), 'landscape');
+  assert.equal(orientationOf(500, 500), 'landscape', 'a square counts as landscape');
+});
+
+test('position: one remembered spot per orientation; a corner carries over, an edge middle maps to its nearest corner', () => {
+  assert.equal(resolveSpot({}, 'portrait'), 'bottom-right', 'default: the bottom corner on the person\'s side');
+  assert.equal(resolveSpot({}, 'landscape', 'left'), 'bottom-left');
+  assert.equal(resolveSpot({portrait: 'top-left'}, 'landscape'), 'top-left', 'a corner carries over');
+  assert.equal(resolveSpot({portrait: 'left-center'}, 'landscape'), 'bottom-left', 'an edge middle becomes a corner');
+  assert.equal(resolveSpot({portrait: 'right-center'}, 'landscape'), 'bottom-right');
+  assert.equal(resolveSpot({landscape: 'top-center'}, 'portrait', 'left'), 'top-left');
+  assert.equal(resolveSpot({portrait: 'left-center', landscape: 'top-right'}, 'portrait'), 'left-center', 'its own wins');
+  assert.equal(resolveSpot({portrait: 'top-center'}, 'portrait'), 'bottom-right', 'a middle that is not on offer in this orientation is ignored');
+  assert.equal(resolveSpot({portrait: 'auto', landscape: 'auto'}, 'portrait'), 'bottom-right');
+  assert.equal(cornerOf('bottom-center', 'left'), 'bottom-left');
+});
+
+test('position: nearest spot, arrow steps, cycling, mirroring', () => {
+  const spots = SPOTS.portrait;
+  assert.equal(nearest(5, 790, 390, 800, spots), 'bottom-left');
+  assert.equal(nearest(380, 400, 390, 800, spots), 'right-center');
+  assert.equal(nearest(100, 20, 390, 800, spots), 'top-left', 'a landscape-only middle is not on offer');
+  assert.equal(step('bottom-right', 'ArrowLeft', spots, 390, 800), 'bottom-left');
+  assert.equal(step('bottom-right', 'ArrowUp', spots, 390, 800), 'right-center');
+  assert.equal(step('right-center', 'ArrowUp', spots, 390, 800), 'top-right');
+  assert.equal(step('bottom-right', 'ArrowRight', spots, 390, 800), 'bottom-right', 'nothing that way: stay');
+  assert.equal(cycle('top-right', spots), 'left-center');
+  assert.equal(cycle('bottom-right', spots, -1), 'right-center');
+  assert.equal(mirror('bottom-left'), 'bottom-right');
+  assert.equal(mirror('top-center'), 'top-center');
+});
+
+test('position: menus open inward; the swipe geometry follows the edge', () => {
+  assert.equal(placementOf('bottom-right'), 'top-end');
+  assert.equal(placementOf('bottom-right', true), 'top-start');
+  assert.equal(placementOf('top-left'), 'bottom-start');
+  assert.equal(placementOf('left-center'), 'right');
+  assert.equal(placementOf('right-center'), 'left');
+  assert.equal(placementOf('top-center'), 'bottom');
+  assert.deepEqual(basisOf('bottom-right'), {axis: 'x', dir: -1, away: {x: 0, y: -1}});
+  assert.deepEqual(basisOf('top-left'), {axis: 'x', dir: 1, away: {x: 0, y: 1}});
+  assert.deepEqual(basisOf('left-center'), {axis: 'y', dir: 0, away: {x: 1, y: 0}});
+  assert.deepEqual(basisOf('bottom-center'), {axis: 'x', dir: 0, away: {x: 0, y: -1}});
+  assert.equal(edgeOf('top-right'), 'top');
+  assert.deepEqual(dockPoint('left-center', {left: 0, top: 100, width: 48, height: 64}).dir, 'r');
+});

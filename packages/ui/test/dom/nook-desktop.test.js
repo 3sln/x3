@@ -640,34 +640,14 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       r.altUp();
     });
 
-    it('ND2-P2: in a narrow window (a sheet) hovering Side and Button opens no sub-sheet; a press does', async () => {
-      const r = await rig({mac, cmds: three()});
-      r.win.frameElement.style.width = '400px';
-      await sleep(80);
-      await r.f.open('options');
-      const m = r.options();
-      expect(await until(() => m.open)).to.equal(true);
-      expect(m.presentation).to.equal('sheet');
-      const row = label => [...m.querySelectorAll(':scope > button')].find(b => b.textContent.trim() === label);
-      for (const label of ['Side', 'Button']) {
-        const b = row(label);
-        b.dispatchEvent(new r.win.PointerEvent('pointermove', {bubbles: true, composed: true, pointerType: 'mouse', movementX: 3, movementY: 3}));
-        b.dispatchEvent(new r.win.PointerEvent('pointerover', {bubbles: true, composed: true, pointerType: 'mouse', movementX: 3, movementY: 3}));
-      }
-      await sleep(500);
-      expect(m.querySelectorAll(':scope > x3ui-menu:popover-open').length, 'nothing opened by the pointer travelling past').to.equal(0);
-      row('Button').click();
-      expect(await until(() => m.querySelectorAll(':scope > x3ui-menu:popover-open').length === 1), 'a press opens it').to.equal(true);
-      m.hide();
-    });
-  });
+ });
 
   describe(`nook desktop trial round 3 (P5.38) on ${name}`, () => {
     it('ND2-K2: a mouse hover on the focused nook shows no tooltip over its strip', async () => {
       const r = await rig({mac, cmds: three()});
       Object.assign(r.win.frameElement.style, {width: '600px', height: '460px'}); // the handle is within the page's viewport
       await sleep(100);
-      const at = () => { const b = r.handle().getBoundingClientRect(), fb = r.win.frameElement.getBoundingClientRect(); return {x: fb.left + b.left + b.width / 2, y: fb.top + b.top + b.height / 2}; };
+      const at = () => { const b = r.handle().firstChild.getBoundingClientRect(), fb = r.win.frameElement.getBoundingClientRect(); return {x: fb.left + b.left + b.width / 2, y: fb.top + b.top + b.height / 2}; };
       const tip = () => [...r.doc.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open'));
       await executeServerCommand('mouse', {type: 'move', ...at()});
       expect(await until(tip), 'control: a hover on the bare nook names it').to.equal(true);

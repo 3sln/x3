@@ -6,10 +6,11 @@ import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import * as km from '@3sln/ui/keymap';
 
-// A small reading app installed the way an app installs the nook: the frame wraps the app, the tab bar's
-// last cell is a dock (More is the fallback), the app's commands carry `quick` slots, and the app's own
-// CSS hides the tab bar while the nook floats. The reader is a modal with a nook scope. The app is its own page
-// (an iframe) with its own app id, so its nook preferences are its own and the card's other nook demos keep theirs.
+// A small reading app installed the way an app installs the nook: the frame wraps the app, the handle tucks into
+// a corner over the app's bars (a top app bar and a bottom tab bar), which pad themselves where it sits with the
+// frame's `--x3-nook-inset-<spot>` properties. The tab bar's More tab opens the nook's menu from the app's own
+// button (`openMenu`). The app's commands carry `quick` slots; the reader is a modal with a nook scope. The app is
+// its own page (an iframe) with its own app id, so its nook preferences are its own and the card's other nook demos keep theirs.
 export default driver => {
   driver.panel('Reading app', (container, signal) => {
     const outer = container.ownerDocument ?? document;
@@ -23,8 +24,9 @@ export default driver => {
     const ui = install(doc, {app: 'nook-reading-demo'}), {commands, settings} = spine(ui), toaster = toast.install(ui), keymap = km.install(ui, {commands});
     const n = nook.install(ui, {commands, settings, toast: toaster, keymap});
     container.insertBefore(steps(
-      'Type in the search field, then press <b>Use the nook</b>: it takes the place of More in the tab bar, and the field keeps its text.',
-      'Click the nook for everything the app can do. Right-click it for the nook\'s own options: set <b>Button</b> to Floating and the tab bar hides.',
+      'Press <b>Use the nook</b>: a small handle tucks into the bottom corner, over the tab bar. The bar has a little padding there, so nothing in it is covered.',
+      'Click the handle for everything the app can do. Right-click it, then choose <b>Move nook</b>: arrow keys pick another spot, Enter places it, and the bars\' padding follows. On a touch screen, hold it, then drag.',
+      '<b>More</b> in the tab bar opens the same menu from the app\'s own button. It is the menu, not the nook: it works with the nook off.',
       'Press <b>Read</b> on a book: the nook moves into the reader and holds only the reader\'s items.'), page);
     const app = doc.body;
     app.innerHTML = `
@@ -35,20 +37,26 @@ export default driver => {
         .rd li{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-2);border-radius:var(--x3-radius-2);background:var(--x3-surface-2)}
         .rd li span{flex:1}
         .rd.dark li{background:var(--x3-surface-inverse);color:var(--x3-fg-inverse)}
-        .tabbar{display:flex;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);overflow:hidden}
-        .tabbar > *{flex:1;display:grid;place-items:center;min-block-size:3rem;text-decoration:none;color:inherit}
+        body{padding:0;display:grid;grid-template-rows:auto 1fr auto;block-size:100dvh}
+        /* the bars pad themselves where the nook overlays them: one property per spot, 0px unless it sits there */
+        .appbar{display:flex;align-items:center;min-block-size:3rem;padding:0 var(--x3-space-3);font-weight:600;border-block-end:1px solid var(--x3-line);
+          padding-left:calc(var(--x3-space-3) + var(--x3-nook-inset-top-left,0px));padding-right:calc(var(--x3-space-3) + var(--x3-nook-inset-top-right,0px))}
+        .rd{padding:var(--x3-space-3);overflow:auto}
+        .tabbar{display:flex;border-block-start:1px solid var(--x3-line);background:var(--x3-surface-1);
+          padding-left:var(--x3-nook-inset-bottom-left,0px);padding-right:var(--x3-nook-inset-bottom-right,0px)}
+        .tabbar > *{flex:1;display:grid;place-items:center;min-block-size:3rem;padding:0;border:0;background:none;font:inherit;text-decoration:none;color:inherit;cursor:pointer}
         .tabbar [aria-current]{color:var(--x3-accent-text);font-weight:600}
-        x3ui-nook-frame:state(floating) .tabbar{display:none}
       </style>
-      <x3ui-nook-frame app="nook-reading-demo">
+      <x3ui-nook-frame app="nook-reading-demo" style="display:contents">
+        <div class="appbar">Reading</div>
         <div class="rd">
           <div style="display:flex;gap:var(--x3-space-2);flex-wrap:wrap">
             <input type="search" placeholder="Search your books" aria-label="Search your books" style="flex:1 1 12rem">
             <button class="x3-secondary" data-command="nook.enabled">Use the nook</button></div>
           <ul aria-label="Books"></ul>
-          <nav class="tabbar" aria-label="Sections"><a href="#library" aria-current="page">Library</a><a href="#search">Search</a>
-            <x3ui-nook-dock label="More"><a href="#more">More</a></x3ui-nook-dock></nav>
         </div>
+        <nav class="tabbar" aria-label="Sections"><a href="#library" aria-current="page">Library</a><a href="#search">Search</a>
+          <button type="button" id="more" aria-haspopup="dialog">More</button></nav>
         <dialog aria-label="Reader"><div style="display:grid;gap:var(--x3-space-3);max-inline-size:24rem;padding-block-end:4rem">
           <h2 style="margin:0;font-size:var(--x3-text-lg)"></h2>
           <p style="margin:0">It was late when the last train left. The nook moved into this dialog: open it to change the text size or close the reader.</p></div></dialog>
@@ -87,16 +95,21 @@ export default driver => {
         run: () => { const v = size.getValue() === 'L' ? 'M' : 'L'; size.setValue(v); reader.style.fontSize = v === 'L' ? '1.25rem' : ''; }},
       {name: 'reader.close', label: 'Close the reader', icon: 'close', quick: 1, run: () => reader.close()},
     ], {layer: reader}));
+    // the app's own control opens the nook's menu: the same menu, anchored to it
+    $('#more').addEventListener('click', () => n.openMenu({anchor: $('#more')}), {signal});
+    const names = {'bottom-right': 'the bottom right corner', 'bottom-left': 'the bottom left corner', 'top-left': 'the top left corner', 'top-right': 'the top right corner',
+      'left-center': 'the middle of the left edge', 'right-center': 'the middle of the right edge', 'top-center': 'the middle of the top edge', 'bottom-center': 'the middle of the bottom edge'};
     const state = () => (frame.mode !== 'off' && frame.scoped ? 'scoped' : frame.mode);
-    let was = state();
+    let was = state(), at = frame.position;
     frame.addEventListener('x3ui-nook-change', () => {
-      const now = state(), back = was === 'scoped';
+      const now = state(), back = was === 'scoped', moved = frame.position !== at;
+      at = frame.position;
+      if (now === was && moved && now === 'on') return say(`The nook is in ${names[at]}. The bars pad themselves there with --x3-nook-inset-${at}, so nothing in them is covered.`);
       if (now === was) return;
       was = now;
       if (back) return say('The reader closed and took its scope with it: the nook is back with the app\'s items.');
-      say({docked: 'The nook is docked in the tab bar, where More was. Nothing remounted: the search field kept its text.',
-        floating: 'Floating: the nook sits in the bottom corner on your side, and the app\'s CSS (:state(floating)) hides its tab bar.',
-        off: 'The nook is off: More is back in the tab bar.',
+      say({on: `The nook sits in ${names[at]}, over the app's bars. Only a quarter of its circle shows; the bar pads itself so its last tab stays clear.`,
+        off: 'The nook is off. More still opens the same menu.',
         scoped: 'The reader registered a nook scope for its dialog, so the nook moved inside with only the text size and Close.'}[now]);
     }, {signal});
     // removing an iframe unloads its document without disconnecting its elements: disconnect the app first

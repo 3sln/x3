@@ -36,9 +36,9 @@ const FLAT = '.inline .shell{background:none;border-radius:0;box-shadow:none}@me
 
 const menus = new WeakMap(); // frame -> controller
 
-export function open(nook, view, {ui, from}) {
+export function open(nook, view, {ui, from, anchor, placement}) {
   const m = menus.get(nook) ?? menus.set(nook, build(nook, ui)).get(nook);
-  m.show(from);
+  m.show(from, anchor, placement);
   return m;
 }
 
@@ -153,13 +153,14 @@ function build(nook, ui) {
   return {
     get isOpen() { return pop.open; },
     el: pop, pick,
-    show(from) {
+    show(from, external, place) {
       if (pop.open) return;
       anchor = from;
       label();
       find.hidden = !nook.drivers.search;
-      const right = from.getBoundingClientRect().left > ui.win.innerWidth / 2; // the handle's physical side
-      pop.setAttribute('placement', right !== from.matches(':dir(rtl)') ? 'top-end' : 'top-start');
+      const r = from.getBoundingClientRect(), right = r.left + r.width / 2 > ui.win.innerWidth / 2; // the handle's physical side
+      // inward from the handle's edge; at an app's own control, toward the larger side of the screen
+      pop.setAttribute('placement', place ?? (external ? (r.top + r.height / 2 > ui.win.innerHeight / 2 ? 'top' : 'bottom') : nook.placement));
       qr.toggleAttribute('data-rev', right && ui.env().touch); // mirrors the strip: slot 1 nearest the thumb
       why.textContent = '';
       pop.toggleAttribute('data-touch', ui.env().touch); // a touch popover has a Close, as the sheet does

@@ -442,7 +442,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook: the switch turns it on without remounting; the dock cell opens the menu inside the viewport; floating keeps the physical side', async () => {
+    it('nook: the switch turns it on without remounting; the handle overlays the padded tab bar and opens the menu inside the viewport; More opens the same menu; it keeps the physical side', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nook, mode);
       // the demo is its own page (an iframe): its own window, package, app id and nook
@@ -451,7 +451,7 @@ for (const mode of MODES) {
       page.scrollIntoView({block: 'center'});
       field.value = 'kept';
       $('[data-command="nook.enabled"]').click();
-      expect(await until(() => f.matches(':state(docked)')), 'docked in the tab bar').to.equal(true);
+      expect(await until(() => f.matches(':state(on)') && !!f.handle), 'on, at the corner').to.equal(true);
       expect($('input[type=search]')).to.equal(field);
       expect(field.value).to.equal('kept');
       expect(localStorage.getItem('x3ui:v1:app:nook-reading-demo:settings:nook.enabled'), 'its own app id').to.equal('true');
@@ -463,24 +463,27 @@ for (const mode of MODES) {
       expect(inViewport({left: off.left + r.left, top: off.top + r.top, right: off.left + r.right, bottom: off.top + r.bottom}), 'inside the viewport').to.equal(true);
       expect(r.left >= -1 && r.right <= w.innerWidth + 1 && r.top >= -1 && r.bottom <= w.innerHeight + 1, 'and inside its own page').to.equal(true);
       menu().hide();
-      f.setPref({handle: 'floating'}); // the person's Button option in nook options
-      expect(await until(() => f.matches(':state(floating)'))).to.equal(true);
-      expect(w.getComputedStyle($('.tabbar')).display, 'the app CSS hides its tab bar').to.equal('none');
-      const hr = f.handle.getBoundingClientRect();
-      expect(hr.left > w.innerWidth / 2, 'the right hand stays on the physical right, in rtl too').to.equal(true);
+      const mark = f.handle.firstChild.getBoundingClientRect(), bar = $('.tabbar'), more = $('#more').getBoundingClientRect();
+      expect(mark.left + mark.width / 2 > w.innerWidth / 2, 'the default corner is the physical right, in rtl too').to.equal(true);
+      expect(parseFloat(w.getComputedStyle(bar).paddingRight), 'the bar pads its end where the handle sits').to.be.at.least(32);
+      expect(more.right, 'so the last tab is not covered').to.be.at.most(w.innerWidth - 32 + 1);
+      expect(w.getComputedStyle(bar).display, 'nothing is hidden: the bar stays').to.not.equal('none');
+      $('#more').click(); // the app's own control opens the same menu
+      expect(await until(() => menu()?.open)).to.equal(true);
+      menu().hide();
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook-touch: a sideways swipe from the docked cell crosses the seek bar without moving it, and runs the slot', async () => {
+    it('nook-touch: a swipe along the bottom edge from the nook crosses the seek bar without moving it, and runs the slot', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nookTouch, mode);
       const phone = m.$('iframe'), w = phone.contentWindow, d = phone.contentDocument;
       const f = d.querySelector('x3ui-nook-frame');
-      expect(await until(() => f.matches(':state(docked)') && !!f.handle), 'docked in the phone tab bar').to.equal(true);
+      expect(await until(() => f.matches(':state(on)') && !!f.handle), 'the nook is up in the phone').to.equal(true);
       phone.scrollIntoView({block: 'center'});
       await frames(2);
-      const off = phone.getBoundingClientRect(), b = phone.clientLeft, r = f.handle.getBoundingClientRect();
+      const off = phone.getBoundingClientRect(), b = phone.clientLeft, r = f.handle.firstChild.getBoundingClientRect();
       expect(off.bottom, 'the phone fits the test viewport').to.be.at.most(innerHeight);
       const x0 = off.left + b + r.left + r.width / 2, y0 = off.top + b + r.top + r.height / 2;
       const time = () => d.querySelector('#time').textContent, before = time();
@@ -524,32 +527,32 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook-touch: a floating nook sits above the player, and a press on its lower part never reaches the seek bar', async function () {
+    it('nook-touch: the nook overlays the tab bar, which pads its end; a press on the handle opens the menu and never reaches the seek bar', async function () {
       if (navigator.userAgent.includes('Firefox')) this.skip(); // needs real touch (Playwright injects none in Firefox)
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nookTouch, mode);
       const phone = m.$('iframe'), d = phone.contentDocument;
       const f = d.querySelector('x3ui-nook-frame');
       expect(await until(() => !!f.handle)).to.equal(true);
-      await f.setPref({handle: 'floating', hinted: true});
-      expect(await until(() => f.matches(':state(floating)') && !!f.handle)).to.equal(true);
+      await f.setPref({hinted: true});
       phone.scrollIntoView({block: 'center'});
       await frames(3);
-      const r = f.handle.getBoundingClientRect(), player = d.querySelector('.player').getBoundingClientRect();
-      expect(r.bottom, 'above the player').to.be.at.most(player.top);
+      const tabs = d.querySelector('.tabs').getBoundingClientRect(), more = d.querySelector('#more').getBoundingClientRect();
+      const r = f.handle.firstChild.getBoundingClientRect();
+      expect(r.top + r.height / 2, 'the mark is over the tab bar').to.be.within(tabs.top, tabs.bottom);
+      expect(more.right, 'More is clear of the handle\'s visible part').to.be.at.most(d.defaultView.innerWidth - 32 + 1);
       const off = phone.getBoundingClientRect(), b = phone.clientLeft;
       const TOUCH = !navigator.userAgent.includes('Firefox');
       const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };
-      const x = off.left + b + r.left + r.width / 2, y = off.top + b + r.bottom - 4; // the button's lower part
-      const seekState = () => `${d.querySelector('.seek').dataset.touches} ${d.querySelector('.seek').getAttribute('aria-valuenow')} y=${y} handle=${JSON.stringify(f.handle.getBoundingClientRect())} off=${off.top}`;
-            await go('down', off.left + b + 6, off.top + b + 40); // warm up real input inside the phone (not the page: a page touch would flip the page's tooltips to touch)
+      const x = off.left + b + r.left + r.width / 2, y = off.top + b + r.top + r.height / 2;
+      await go('down', off.left + b + 6, off.top + b + 40); // warm up real input inside the phone (not the page: a page touch would flip the page's tooltips to touch)
       await go('up', off.left + b + 6, off.top + b + 40);
       await sleep(300);
       await go('down', x, y);
       await go('up', x, y);
       await sleep(80);
       expect(d.querySelector('.seek').dataset.touches ?? '0', 'the seek bar never saw it').to.equal('0');
-      expect(await until(() => !!f.root.querySelector('x3ui-popover.menu')?.open, 4000), `the nook took the press (${f.root.querySelector('x3ui-popover.menu')?.open}, ${seekState()})`).to.equal(true);
+      expect(await until(() => !!f.root.querySelector('x3ui-popover.menu')?.open, 4000), 'the nook took the press').to.equal(true);
       f.close();
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
     });
@@ -610,7 +613,7 @@ for (const mode of MODES) {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nookTouch, mode);
       const phone = m.$('iframe'), d = phone.contentDocument, f = d.querySelector('x3ui-nook-frame');
-      expect(await until(() => f.matches(':state(docked)') && !!f.handle)).to.equal(true);
+      expect(await until(() => f.matches(':state(on)') && !!f.handle)).to.equal(true);
       // the width toggle: system buttons, the current width pressed, every target 44 px
       const bs = [...m.container.querySelectorAll('[aria-label="Phone width"] button')];
       expect(bs.map(b => b.textContent)).to.deep.equal(['320', '390', '430']);
@@ -628,7 +631,7 @@ for (const mode of MODES) {
       // a strip is up under a finger; the outer window resizes; letting go runs nothing
       phone.scrollIntoView({block: 'center'});
       await frames(2);
-      const off = phone.getBoundingClientRect(), b = phone.clientLeft, r = f.handle.getBoundingClientRect(), k = off.width / phone.offsetWidth || 1;
+      const off = phone.getBoundingClientRect(), b = phone.clientLeft, r = f.handle.firstChild.getBoundingClientRect(), k = off.width / phone.offsetWidth || 1;
       const x0 = off.left + (b + r.left + r.width / 2) * k, y0 = off.top + (b + r.top + r.height / 2) * k;
       const time = () => d.querySelector('#time').textContent, before = time();
       const TOUCH = !navigator.userAgent.includes('Firefox');
@@ -733,13 +736,13 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook: the reader\'s text-size item runs and closes the menu, so the resized text is in view; and the nook docks again after a reload', async () => {
+    it('nook: the reader\'s text-size item runs and closes the menu, so the resized text is in view; and the nook is back after a reload', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nook, mode);
       let page = m.$('iframe'), d = page.contentDocument, f = d.querySelector('x3ui-nook-frame');
       page.scrollIntoView({block: 'center'});
       d.querySelector('[data-command="nook.enabled"]').click();
-      expect(await until(() => f.matches(':state(docked)')), 'docked').to.equal(true);
+      expect(await until(() => f.matches(':state(on)')), 'on').to.equal(true);
       f.setPref({hinted: true});
       d.querySelector('li button').click(); // Read
       expect(await until(() => f.scoped?.name === 'reader')).to.equal(true);
@@ -752,12 +755,12 @@ for (const mode of MODES) {
       expect(await until(() => d.querySelector('dialog').style.fontSize === '1.25rem'), 'the text got larger').to.equal(true);
       expect(await until(() => !menu().open), 'the menu got out of the way').to.equal(true);
       d.querySelector('dialog').close();
-      // a reload: a fresh page, the same stored preferences; the demo hides its tab bar while the nook floats
+      // a reload: a fresh page, the same stored preferences
       m.stop();
       m = await mount(nook, mode);
       page = m.$('iframe'); d = page.contentDocument; f = d.querySelector('x3ui-nook-frame');
-      expect(await until(() => f.matches(':state(docked)'), 3000), 'docked after the reload').to.equal(true);
-      expect(d.querySelector('.tabbar').checkVisibility(), 'the tab bar is shown').to.equal(true);
+      expect(await until(() => f.matches(':state(on)') && !!f.handle, 3000), 'on after the reload').to.equal(true);
+      expect(d.querySelector('.tabbar').checkVisibility(), 'the tab bar is shown, the handle overlays it').to.equal(true);
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       expect(errors).to.deep.equal([]);
     });

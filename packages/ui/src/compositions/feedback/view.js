@@ -111,7 +111,8 @@ dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
   border-radius:var(--x3-radius-full);background:var(--x3-surface-float);color:var(--x3-fg);box-shadow:0 0 0 1px var(--x3-line)}
 .x3fb-bar :is(.x3fb-err,.x3fb-note){max-inline-size:min(22rem,100%);padding-inline:var(--x3-space-1);margin:0;overflow-wrap:break-word}
 .x3fb-bar :is(.x3fb-err,.x3fb-note):empty{display:none}
-:root[data-x3fb-shot] :is(.x3fb-bar,dialog.x3fb,x3ui-toasts,x3ui-popover,x3ui-menu,x3ui-tooltip,x3ui-nook-dock){visibility:hidden!important}
+:root[data-x3fb-shot] :is(.x3fb-bar,dialog.x3fb,x3ui-toasts,x3ui-popover,x3ui-menu,x3ui-tooltip){visibility:hidden!important}
+:root[data-x3fb-shot] x3ui-nook-frame::part(handle){visibility:hidden!important}
 @media (forced-colors:active){
   .x3fb-type input:checked+span{background:Highlight;color:HighlightText;border-color:Highlight;forced-color-adjust:none}
   .x3fb-bar{border:1px solid CanvasText;background:Canvas}

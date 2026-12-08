@@ -8,11 +8,11 @@ import {phoneStage} from './phone.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 
 // An audiobook app on a phone (an iframe, so the nook's overlay and strip stay inside the phone): a book
-// list, a mini player with a real seek bar, and a tab bar whose last cell is the nook dock. The seek bar
-// sits right where a sideways swipe from the nook travels, and never reacts to it. The tabs switch views inside
-// the phone (nothing in it navigates the frame). A width toggle (320, 390, 430) shows 4, 5 and 6 quick slots; the
-// phone is scaled down to fit its pane. On a device without a touch screen the touch layer is attached by hand,
-// so a mouse drag works too.
+// list, a mini player with a real seek bar, and a tab bar the nook's handle overlays (the bar pads its end where the
+// handle sits). The seek bar sits right where a swipe along the bottom edge travels, and never reacts to it. The tabs
+// switch views inside the phone (nothing in it navigates the frame). A width toggle (320, 390, 430) shows 4, 5 and 6
+// quick slots; the phone is scaled down to fit its pane. On a device without a touch screen the touch layer is
+// attached by hand, so a mouse drag works too.
 const LEN = 4 * 3600 + 12 * 60;
 const PAGE = `
 <style>
@@ -33,15 +33,13 @@ const PAGE = `
   .seek i{position:absolute;inset-block:12px;inset-inline-start:0;border-radius:2px;background:var(--x3-accent)}
   .seek b{position:absolute;inset-block-start:6px;inline-size:16px;block-size:16px;margin-inline-start:-8px;border-radius:50%;background:var(--x3-accent)}
   .seek:focus-visible{outline:2px solid var(--x3-focus);outline-offset:2px}
-  .tabs{display:flex;border-block-start:1px solid var(--x3-line);padding:0 14px 6px;background:var(--x3-surface-1)}
-  .tabs>*,.tabs x3ui-nook-dock>*{flex:1;display:grid;place-items:center;min-block-size:3.25rem;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer}
-  .tabs x3ui-nook-dock{flex:1}.tabs x3ui-nook-dock>*{inline-size:100%}
+  /* the bar pads its ends where the handle overlays it: 0px unless the nook sits at that corner */
+  .tabs{display:flex;border-block-start:1px solid var(--x3-line);background:var(--x3-surface-1);padding-left:var(--x3-nook-inset-bottom-left,0px);padding-right:var(--x3-nook-inset-bottom-right,0px)}
+  .tabs>*{flex:1;display:grid;place-items:center;min-block-size:3.25rem;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer}
   .tabs [aria-current]{color:var(--x3-accent-text)}
   .find{margin:0 16px 8px;padding:10px 12px;border:1px solid var(--x3-line);border-radius:10px;background:var(--x3-surface-1);color:inherit;font:inherit;min-block-size:44px;box-sizing:border-box}
   .find[hidden]{display:none}
   .empty{color:var(--x3-fg-muted);padding:8px 4px}
-  x3ui-nook-frame:state(floating) .tabs{display:none}
-  x3ui-nook-frame:state(floating){--x3-app-inset-bottom:68px}
 </style>
 <x3ui-nook-frame app="nook-touch-demo" default="on">
   <div class="app">
@@ -53,22 +51,22 @@ const PAGE = `
     </div>
     <nav class="tabs" aria-label="Sections">
       <button type="button" data-view="home">Home</button><button type="button" data-view="library" aria-current="page">Library</button><button type="button" data-view="search">Search</button>
-      <x3ui-nook-dock label="More"><button type="button" aria-disabled="true">More</button></x3ui-nook-dock>
+      <button type="button" id="more" aria-haspopup="dialog">More</button>
     </nav>
   </div>
 </x3ui-nook-frame>`;
 
 export default driver => {
   driver.panel('Phone', (container, signal) => {
-    const {phone, stage, pick} = phoneStage(container, signal, {title: 'An audiobook app on a phone'});
+    const {phone, stage, pick} = phoneStage(container, signal, {title: 'An audiobook app on a phone', natural: 480});
     container.append(pick, stage);
     stage.layout();
     const {steps, narrate} = explain(container);
     container.append(steps(
-      '<b>Tap</b> More (the nook): the menu, with everything the app can do.',
-      '<b>Swipe sideways</b> from More toward the middle: the quick strip shows above your finger. Slide to Back 15 seconds and let go. The seek bar you crossed doesn\'t move.',
-      '<b>Swipe up</b> from More: the menu again. Or rest on Speed in the strip, then slide up to pick a speed.',
-      '<b>Hold</b> More until the ring fills, then let go: the nook\'s own options.',
+      '<b>Tap</b> the nook, the quarter circle in the corner over the tab bar: the menu, with everything the app can do. <b>More</b> in the bar opens the same menu.',
+      '<b>Swipe along the edge</b> from the nook toward the middle: the quick strip shows above your finger. Slide to Back 15 seconds and let go. The seek bar you crossed doesn\'t move.',
+      '<b>Swipe away from the edge</b> (up): the menu again. Or rest on Speed in the strip, then slide up to pick a speed.',
+      '<b>Hold</b> the nook until the ring fills, then let go: the nook\'s own options. <b>Hold, then drag</b>: every spot is outlined and the nearest one lit; let go to place it. Each orientation keeps its own spot. The strip and the menu then run along the new edge.',
       '<b>Phone width</b>: 320 shows four quick items, 390 five (the last is a switch: Dark reading), 430 six.'));
     const say = narrate();
     say('No touch screen? Drag with the mouse, or turn on touch in your browser\'s device toolbar (DevTools, Ctrl+Shift+M or ⌘⇧M) and reload.');
@@ -134,8 +132,12 @@ export default driver => {
     const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
     on(commands, 'invoke', ({detail: d}) => d.source === 'strip' && say(`${commands.get(d.name).label} ran from the quick strip. ${d.name === 'player.back'
       ? 'The seek bar never moved: a swipe that starts on the nook belongs to the nook until you lift your finger.' : 'Actions close the strip; switches keep it open.'}`));
+    const more = $('#more');
+    more.addEventListener('click', () => n.openMenu({anchor: more}), {signal});
+    on(n.frame, 'x3ui-nook-change', () => { if (n.frame.position !== spot) { spot = n.frame.position; say(`Moved to the ${spot.replace('-center', ' edge').replace('-', ' ')}. Swipes now run along that edge, and the menu opens away from it.`); } });
     on(n.frame, 'x3ui-nook-open', ({detail: {view}}) => view === 'menu' ? say('The menu: everything the app can do, grouped. A tap and a swipe up both open it.')
       : view === 'options' && say('Nook options: your own settings for the nook (side, sensitivity, vibration). Apps can\'t add to it.'));
+    let spot = n.frame?.position;
     paint();
     // The frame loads the touch layer itself on touch screens; attach it here too everywhere else.
     if (!win.matchMedia('(any-pointer:coarse)').matches) offs.push((l => () => l.dispose())(n.frame.use(touch)));

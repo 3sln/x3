@@ -1,5 +1,5 @@
 // @3sln/ui/nook: `install(ui, {commands, settings, toast, keymap, palette, search})` returns the nook driver and defines
-// <x3ui-nook-frame> and <x3ui-nook-dock>. The menu, nook options, and the touch and keyboard layers load
+// <x3ui-nook-frame>. The menu, nook options, and the touch and keyboard layers load
 // on demand (see frame.js).
 import {define, getOverride} from '../../core/icons-registry.js';
 import {DEV} from '#dev';
@@ -9,6 +9,7 @@ import {nookSettings} from './settings.js';
 
 export {DEFAULTS} from './settings.js';
 export {quickSlots, menuGroups, capFor, isQuick} from './model.js';
+export {SPOTS, orientationOf, resolveSpot} from './position.js';
 
 /**
  * The nook driver for `ui`: `{frame, scope(name, defs, options), css: {frame}, dispose()}`. Options are
@@ -20,21 +21,24 @@ export {quickSlots, menuGroups, capFor, isQuick} from './model.js';
 export function install(ui, options = {}) {
   return single('nook', ui, options, () => {
     // the nook mark (an app may define its own `nook` icon first)
-    if (!getOverride('nook')) define('nook', 'M5 19V11a6 6 0 0 1 6-6h8M9 19v-6a2 2 0 0 1 2-2h8');
+    if (!getOverride('nook')) define('nook', 'M12 6.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11zM12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z');
     const {commands, settings, toast, keymap, palette, search} = options;
     if (DEV && !commands?.register) throw new TypeError('@3sln/ui/nook: install(ui, {commands}) needs the commands driver');
     if (DEV && !settings?.define) throw new TypeError('@3sln/ui/nook: install(ui, {settings}) needs the settings driver (nook keeps its options there)');
     if (DEV && settings.commands !== commands) console.warn('@3sln/ui/nook: settings was installed without this commands driver, so nook.enabled and nook.sensitivity are not commands');
     const own = nookSettings(ui, {settings, commands, keymap});
-    return {
+    const driver = {
       /** The connected `<x3ui-nook-frame>` that owns the nook keys, or null. */
       frame: null,
       drivers: {commands, settings, toast, keymap, palette, search},
-      /** Nook's setting definitions by preference name (`enabled`, `hand`, …). */
+      /** Nook's setting definitions by preference name (`enabled`, `portrait`, …). */
       settingDefs: own.defs,
       css: {frame: sheet(ui, NOOK_CSS)},
       scope: (name, defs, o) => scope(ui, commands, name, defs, o),
+      /** Open the nook's menu at an element of the app (`{anchor, placement}`): see `<x3ui-nook-frame>.openMenu`. */
+      openMenu: o => driver.frame?.openMenu(o) ?? Promise.resolve(null),
       dispose() { defineNook(ui, null); own.dispose(); },
     };
+    return driver;
   }, (win, driver) => defineNook(ui, driver));
 }
