@@ -3305,9 +3305,9 @@ core patches.
   - **Reset:** `prefs.changed(id)`; a changed row shows "Changed" (dot + text) and "Reset <label>" (`--x3-hit` high on touch); focus goes
     to the row's control. "Reset all" at the foot: `ui.confirm` naming the count, then Undo: a toast when the app passes `toast` to
     `settings.install` (as the keymap does), else inline until the next edit. Focus: Undo, or the first control with a toast.
-    The row's `reset` and `go` buttons stop propagation: the microtask re-render removes Reset, and dodo strips a removed element's
-    classes and attributes, so the row's own click handler no longer recognised it (found by driving the demo; it flipped the switch
-    back). **Upstream:** filed as 3sln/dodo#8 with a repro; worked around with stopPropagation.
+    The row's `reset` and `go` buttons stop propagation, since they own the click. Otherwise the view's microtask re-render, which runs
+    between listeners on a real click, removes Reset before the row's handler sees the click, and the row flipped the switch straight
+    back (found by driving the demo).
   - **Grid:** `.rows` is a grid (text | control | link) and each row a subgrid, so controls and icons line up at every width; under
     30rem of the screen's width the control moves under the label with the icon beside it. dodo writes an inline `display:contents`
     on `udom-special`, so the grid override is `!important`. The view now adopts `ui.css.norm` (buttons inherit the theme font).
