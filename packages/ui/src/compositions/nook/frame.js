@@ -9,7 +9,7 @@
 import {DEV} from '#dev';
 import {anchors} from '../../internal/anchors.js';
 import {DEFAULTS} from './settings.js';
-import {quickSlots, capFor} from './model.js';
+import {quickSlots, menuGroups, capFor} from './model.js';
 import {SPOTS, ALL, orientationOf, resolveSpot, edgeOf, placementOf} from './position.js';
 import {cell, derive} from '../../internal/cells.js';
 
@@ -183,6 +183,14 @@ function build(win, ui, D) {
       });
     }
     /**
+     * The command groups for the touch layer's groups strip, in the menu's order, without nook's own: `{kind: 'group', name, label,
+     * icon, enabled, items}` (a group has no icon today).
+     */
+    groups() {
+      if (!this.commands) return [];
+      return menuGroups(this.commands.list(), {only: this.scopeNames()}).filter(g => !g.own).map(g => ({kind: 'group', name: `group:${g.label}`, label: g.label, icon: undefined, enabled: true, items: g.items}));
+    }
+    /**
      * Names the menu is narrowed to, or null for everything: a scoped modal's own items while it is on top;
      * otherwise everything except the items of layered scopes, which belong to a modal that is not open.
      */
@@ -201,7 +209,12 @@ function build(win, ui, D) {
      */
     async runQuick(i, {source = 'strip', signal, say = true} = {}) {
       if (signal?.aborted || !(this.handle || this.#anchored?.isOpen)) return {ok: false, why: 'inactive'};
-      const s = this.quick()[i];
+      return this.runState(this.quick()[i], {source, signal, say});
+    }
+    /** Run a command state the way a quick slot runs (`runQuick`): the groups strip's items come here. */
+    async runState(s, {source = 'strip', signal, say = true} = {}) {
+      if (signal?.aborted || !(this.handle || this.#anchored?.isOpen)) return {ok: false, why: 'inactive'};
+      s &&= this.commands?.get(s.name) ?? s;
       if (!s) return {ok: false, why: 'empty'};
       if (!s.enabled) { if (say) this.say(`${s.label}: ${s.unavailable}`); return {ok: false, why: s.unavailable}; }
       let value;

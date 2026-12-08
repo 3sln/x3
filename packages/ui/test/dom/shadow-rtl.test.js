@@ -563,7 +563,7 @@ for (const mode of MODES) {
       const was = {...FAST};
       try {
         const outs = [...m.container.querySelectorAll('.knobs .knob output')];
-        expect(outs.length).to.equal(15);
+        expect(outs.length).to.equal(16);
         expect(outs[0].textContent).to.equal('150 ms');
         expect(outs[1].textContent).to.equal('60 px');
         const slider = m.container.querySelector('.knobs .knob input');
@@ -706,7 +706,7 @@ for (const mode of MODES) {
       m.host.style.cssText += ';right:auto;width:300px'; // a pane too small for the phone at full size
       await frames(4);
       const sliders = [...m.container.querySelectorAll('.knobs input[type=range]')];
-      expect(sliders).to.have.length(15);
+      expect(sliders).to.have.length(16);
       for (const s of sliders) {
         const name = s.labels?.[0]?.textContent;
         expect(name, 'a label that names the slider').to.not.equal(undefined);
@@ -715,7 +715,7 @@ for (const mode of MODES) {
         expect(s.getAttribute('aria-valuetext'), name).to.match(/\d/);
         expect(s.getBoundingClientRect().height, `${name}: touch height`).to.be.at.least(43.5);
       }
-      expect(sliders[0].labels[0].textContent).to.equal('Rest before slide up');
+      expect(sliders[0].labels[0].textContent).to.equal('Rest before slide in');
       expect(sliders[0].getAttribute('aria-valuetext')).to.equal('150 ms');
       // the readout keeps one height from the first touch (the phone must not resize under a finger)
       const readout = m.$('.readout'), phone = m.$('iframe'), f = phone.contentDocument.querySelector('x3ui-nook-frame');

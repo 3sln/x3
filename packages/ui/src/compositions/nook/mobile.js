@@ -1,25 +1,26 @@
 // Nook's touch layer (lazy; the frame loads it when the device has any coarse pointer and attaches it with
 // `nook.use(attach)`). One gesture on the handle, owned through `ui.gesture.drag`, so nothing under the finger
-// reacts and the click that follows is swallowed. The directions are relative to the handle's edge (position.js
-// `basisOf`): ALONG the edge is the strip's axis and AWAY from it is the menu. At the bottom edge that is sideways and
-// up; at a left or right middle it is up or down the edge and across it.
+// reacts and the click that follows is swallowed. The same rule at every spot (position.js `touchBasis`): horizontal
+// is quick items, vertical is groups, diagonal is the menu; the spot only says which way is inward.
 //
 //   tap                         -> the menu (the frame's own click; screen readers get the same)
 //   hold until the ring fills,  -> nook options, on release only
 //     then let go
 //   hold until the ring fills,  -> move the nook: every spot is outlined, the nearest lit, a preview shows the
 //     then drag                    destination, release places it (move.js)
-//   swipe along the edge        -> the quick strip beside the finger: slot 1 nearest the thumb, the slot under
-//     (< 35° from the edge)        the finger lights up, release runs it; back to the origin cancels. At a
-//                                  corner it runs inward; at an edge middle it runs the way the swipe goes
-//   swipe away from the edge,   -> the full menu: ready past 80 px away (or on a flick), opens when you let go
-//     or diagonally                (a swipe that turns clearly along the edge before it is ready becomes the strip)
+//   swipe horizontally          -> the QUICK items strip, running the way the swipe goes (inward; at the top or
+//     (within TH.band of it)      bottom middle either way): slot 1 nearest the thumb, the slot under the finger lights
+//                                  up, release runs it; back to the origin cancels
+//   swipe vertically            -> the GROUPS strip: one chip per command group (label, and icon if it has one),
+//     (within TH.band of it)      inward (at a side middle either way). Rest on a chip, then slide inward: the group's
+//                                  items open as a strip of their own, level with the chip; release on one runs it
+//   swipe diagonally            -> the full menu: ready past 80 px away (or on a flick), opens when you let go (a swipe
+//     (between the bands)         that turns clearly along an axis before it is ready becomes that strip)
 //   release on an item that     -> its tap presentation (present.js): options replacing the strip, a panel
 //     asks (choice, range, params)  above the nook, or the menu asking in its field
-//   rest on it (FAST.dwell),    -> its drag presentation (fields `drag`): options above the finger and away from
-//     then slide up (FAST.lift)    the thumb, picked by travel from there; release commits, back down cancels.
-//                                  Only where the strip runs along the bottom edge (the options are drawn above
-//                                  the finger); elsewhere, and without a drag control, release opens the tap presentation
+//   rest on it (FAST.dwell),    -> its drag presentation (fields `drag`): options inward of the finger (perpendicular to
+//     then slide inward           the strip) and away from the thumb, picked by travel from there; release commits,
+//     (FAST.lift)                 back cancels. Without a drag control, release opens the tap presentation
 //
 // Strip selection is pure geometry from the handle's mark, so a blind flick picks the same slot as a slow drag.
 // "Slide up" is measured perpendicular to the swipe's own line (fixed when it locks), so a thumb's rising
@@ -28,23 +29,31 @@
 import {sheet} from '../../internal/driver.js';
 import {FAST, paramsOf, read} from '../fields/schema.js';
 import {provideFast} from '../fields/fast.js';
-import {basisOf, NAMES} from './position.js';
+import {basisOf, touchBasis, inwardOf, NAMES} from './position.js';
 
-/** Recogniser thresholds in CSS px / ms (concept §4.2). The fast paths' own are `FAST` in @3sln/ui/fields. */
-export const TH = {slop: 10, angle: 35, originR: 26, slotW: 56, minSlotW: 44, above: 92, hold: 450, menuCommit: 80, flick: 0.45, hyst: 6};
+/**
+ * Recogniser thresholds in CSS px / ms (concept §4.2). The fast paths' own are `FAST` in @3sln/ui/fields. `band` is
+ * the cone around the horizontal swipe (quick items) and around the vertical one (groups); the rest, between
+ * them, is the diagonal: the menu.
+ */
+export const TH = {slop: 10, band: 30, originR: 26, slotW: 56, minSlotW: 44, above: 92, hold: 450, menuCommit: 80, flick: 0.45, hyst: 6};
 /** Direction-lock distance per swipe sensitivity (the user's pref). */
 export const LOCK = {gentle: 26, normal: 16, quick: 10};
 
 /* ---- geometry (DOM-free) ---- */
 /**
- * What a locked swipe is at a spot whose geometry is `basis` (position.js): 'strip' (along the edge, the way the
- * strip runs: either way at an edge middle), 'menu' (away from the edge, or diagonally) or 'void' (back into the
- * edge, or against the strip's direction).
+ * What a locked swipe is at `spot`, and the geometry it runs in: `{kind, strip, basis}`. The same rule at every
+ * spot: a horizontal swipe is the quick items (`strip: 'quick'`), a vertical one the groups (`'groups'`), and
+ * between them (the diagonal) is the menu. `band` is the cone around each axis, in degrees from it. A swipe must
+ * head inward on each axis the spot has an inward for (a corner has both; an edge middle's own edge axis is free:
+ * either way along it); anything else is 'void'.
  */
-export function classify(dx, dy, basis, angle = TH.angle) {
-  const s = basis.axis === 'x' ? dx : dy, t = dx * basis.away.x + dy * basis.away.y;
-  const a = Math.atan2(Math.abs(t), Math.abs(s)) * 180 / Math.PI;
-  return a < angle && (basis.dir ? s * basis.dir > 0 : s !== 0) ? 'strip' : t > 0 ? 'menu' : 'void';
+export function swipeAt(spot, dx, dy, band = TH.band) {
+  const i = inwardOf(spot), a = Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI;
+  const okx = !i.x || dx * i.x > 0, oky = !i.y || dy * i.y > 0;
+  if (a < band && okx && dx) return {kind: 'strip', strip: 'quick', basis: touchBasis(spot, 'q', dx, dy)};
+  if (a > 90 - band && oky && dy) return {kind: 'strip', strip: 'groups', basis: touchBasis(spot, 'g', dx, dy)};
+  return a >= band && a <= 90 - band && okx && oky ? {kind: 'menu', basis: touchBasis(spot, 'd')} : {kind: 'void', basis: touchBasis(spot, 'q', dx, dy)};
 }
 /** Distance "away" (default: up) from the swipe's own line `u` (a unit vector): ~0 along a rising arc. */
 export function perpLift(dx, dy, u, away = {x: 0, y: -1}) {
@@ -78,6 +87,10 @@ const CSS = `
 .ml .s[data-v]{flex-direction:column;block-size:auto;inline-size:56px;margin:0 0 0 -28px;padding:4px 0}
 .ml .s[data-rev]{flex-direction:row-reverse}.ml .s[data-v][data-rev]{flex-direction:column-reverse}
 .ml .s[data-dim]{opacity:.35}
+.ml .s[data-g]{inline-size:auto;max-inline-size:min(14rem,60vw);margin:0 0 0 -28px}
+.ml .s[data-g][data-flip]{margin:0;transform:translateX(calc(-100% + 28px))}
+.ml .s[data-g] .i{inline-size:auto;padding:0 var(--x3-space-3);gap:var(--x3-space-2);grid-auto-flow:column;justify-content:start}
+.ml .i .t{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--x3-text-sm)/1.1 var(--x3-font-ui)}
 .ml .i{position:relative;flex:none;display:grid;place-items:center;border-radius:var(--x3-radius-full);--x3-icon-size:1.5rem;transition:transform var(--x3-duration-1) var(--x3-ease-standard)}
 .ml .i[data-off]{opacity:.4}
 .ml .i[data-hot]{background:var(--x3-accent);color:var(--x3-accent-ink);transform:translate(calc(var(--ax,0) * 8px),calc(var(--ay,-1) * 8px)) scale(1.12)}
@@ -148,14 +161,13 @@ export default function attach(nook) {
     if (dy) e.style.top = `${parseFloat(e.style.top) + dy}px`;
     return e;
   };
-  function show() {
+  // which way is "away" for the strip being drawn: 'u', 'd', 'r' or 'l' (captions sit that side of the strip)
+  const orient = b => { const n = b.away; layer.dataset.n = n.y < 0 ? 'u' : n.y > 0 ? 'd' : n.x > 0 ? 'r' : 'l'; layer.style.setProperty('--ax', n.x); layer.style.setProperty('--ay', n.y); };
+  function show(b = basisOf(nook.position)) {
     const root = nook.root;
     adopt(root);
     if (!layer) { layer = el('div', 'ml'); layer.setAttribute('popover', 'manual'); layer.setAttribute('aria-hidden', 'true'); }
-    const n = basisOf(nook.position).away; // which way is away from the edge: 'u', 'd', 'r' or 'l' (captions sit that side of the strip)
-    layer.dataset.n = n.y < 0 ? 'u' : n.y > 0 ? 'd' : n.x > 0 ? 'r' : 'l';
-    layer.style.setProperty('--ax', n.x);
-    layer.style.setProperty('--ay', n.y);
+    orient(b);
     if (layer.parentNode !== root) root.append(layer);
     layer.replaceChildren();
     if (!layer.matches(':popover-open')) layer.showPopover();
@@ -193,7 +205,7 @@ export default function attach(nook) {
         quiet();
         // the nook moved or the screen changed under the finger (rotation, a split view): what it drew is stale
         const [ox, oy] = origin();
-        if (Math.abs(ox - g.x0) > 1 || Math.abs(oy - g.y0) > 1) cancelled = true;
+        if (Math.abs(ox - g.hx) > 1 || Math.abs(oy - g.hy) > 1) cancelled = true;
         if (g.phase === 'strip') endStrip(g, cancelled);
         else if (g.phase === 'move') {
           const sig = g.ix.signal;
@@ -209,7 +221,7 @@ export default function attach(nook) {
       // the mark's centre is the gesture's origin (the box around it is bigger than what is drawn)
       const origin = () => { const r = (h.firstChild ?? h).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
       const away = g => (g.x - g.x0) * g.b.away.x + (g.y - g.y0) * g.b.away.y; // how far the finger is from the edge's line, away from it
-      const velocity = g => { const a = g.samples[0], b = g.samples.at(-1); return (b.a - a.a) / Math.max(1, b.t - a.t); }; // away from the edge, px per ms
+      const velocity = g => { const a = g.samples[0], b = g.samples.at(-1); return ((b.x - a.x) * g.b.away.x + (b.y - a.y) * g.b.away.y) / Math.max(1, b.t - a.t); }; // away from the edge, px per ms
 
       /* ---- move ---- */
       // Held, then dragged: the nook's spots are outlined and the nearest one to the finger is lit; release places it there.
@@ -226,8 +238,10 @@ export default function attach(nook) {
       // the strip's axis: `along(g)` is the coordinate along it, `cross` the other; slots run from the origin the way `g.dir` points
       const X = g => g.b.axis === 'x';
       const center = (g, i) => (X(g) ? g.x0 : g.y0) + g.dir * (TH.originR + g.w * (i + 0.5));
-      // where the strip's line sits across its axis: 92 px from the finger (or the origin, whichever is further from the edge), kept in the room
+      // where the strip's line sits across its axis: 92 px from the finger (or the origin, whichever is further from the edge), kept in the room;
+      // an expanded group's items sit level with the group (`pinned`)
       const line = (g, bx) => {
+        if (g.pinned != null) return g.pinned;
         const n = g.b.away, sg = n.x + n.y, c0 = X(g) ? g.y0 : g.x0, c = X(g) ? g.y : g.x, v = (sg < 0 ? Math.min(c0, c) : Math.max(c0, c)) + sg * TH.above;
         const lo = (X(g) ? bx.t : bx.l) + 40, hi = (X(g) ? bx.b : bx.r) - 40;
         return sg < 0 ? Math.max(lo, v) : Math.min(hi, v);
@@ -238,35 +252,75 @@ export default function attach(nook) {
       const nDir = g => (g.b.away.y < 0 ? 'u' : g.b.away.y > 0 ? 'd' : g.b.away.x > 0 ? 'r' : 'l');
       // an item that asks: a choice, a range, or a command with params (a toggle flips, a 2-option choice too)
       const asks = s => !!s?.enabled && s.kind !== 'toggle' && (s.kind !== 'choice' || s.options.length > 2) && paramsOf(s).length > 0;
-      function startStrip(g) {
-        const L = show(), bx = box(L);
-        // the slots that fit between the nook and the far edge at the least width; the rest are in the menu
+      const group = s => s?.kind === 'group';
+      // Draw the strip of `list` for the gesture's current origin and basis (the groups strip, the quick strip, or an
+      // expanded group's items). Returns false when nothing fits.
+      function buildStrip(g, list) {
+        const L = layer, bx = box(L);
+        // the slots that fit between the origin and the far edge at the least width; the rest are in the menu
         const a0 = X(g) ? g.x0 : g.y0, lo = X(g) ? bx.l : bx.t, hi = X(g) ? bx.r : bx.b;
         const room = (g.dir > 0 ? hi - a0 : a0 - lo) - TH.originR - 8;
-        g.slots = nook.quick().slice(0, Math.max(0, Math.floor(room / TH.minSlotW)));
-        if (!g.slots.length) { g.phase = 'void'; g.empty = true; hide(); return; } // no quick items: the menu on release (no dead gesture)
+        g.slots = list.slice(0, Math.max(0, Math.floor(room / TH.minSlotW)));
+        if (!g.slots.length) return false;
         const n = g.slots.length;
-        g.phase = 'strip'; g.mode = 'strip'; g.slot = -1; g.since = now();
+        g.slot = -1; g.since = now();
         g.w = clamp(room / n, TH.minSlotW, TH.slotW);
         const size = X(g) ? win.visualViewport?.width ?? win.innerWidth : win.visualViewport?.height ?? win.innerHeight;
         g.edge = g.dir > 0 ? size - a0 : a0; // to the screen edge the strip runs towards
-        g.sy = line(g, bx); // the icon row's centre: beside the fingertip and the thumb pad, away from the edge
-        at(el('div', 'o', L), g.x0, g.y0);
-        icon('close', L.lastChild);
-        const first = Math.min(center(g, 0), center(g, n - 1)) - g.w / 2 - 4;
+        g.sy = line(g, bx); // the row's centre: beside the fingertip and the thumb pad, away from the edge
+        g.o = at(el('div', 'o', L), g.x0, g.y0);
+        icon('close', g.o);
+        const first = Math.min(center(g, 0), center(g, n - 1)) - g.w / 2 - 4, gs = g.sk === 'groups';
         g.strip = at(el('div', 's', L), ...lineAt(g, first));
         g.strip.toggleAttribute('data-rev', g.dir < 0);
         g.strip.toggleAttribute('data-v', !X(g));
+        g.strip.toggleAttribute('data-g', gs);
+        g.strip.toggleAttribute('data-flip', gs && g.b.away.x < 0);
+        g.strip.style.setProperty('--ax', g.b.away.x);
+        g.strip.style.setProperty('--ay', g.b.away.y);
         g.els = g.slots.map(s => {
           const i = el('span', 'i', g.strip);
-          i.style.inlineSize = i.style.blockSize = `${g.w}px`;
-          icon(s.icon, i);
+          i.style.blockSize = `${g.w}px`;
+          if (!gs) i.style.inlineSize = `${g.w}px`;
+          if (s.icon) icon(s.icon, i);
+          if (!s.icon || group(s)) el('span', 't', i).textContent = s.label; // a group, or an item without an icon, shows its name
           i.toggleAttribute('data-off', !s.enabled);
           i.toggleAttribute('data-dot', s.kind === 'toggle' && !!s.checked);
-          i.toggleAttribute('data-more', asks(s));
+          i.toggleAttribute('data-more', asks(s) || group(s));
           return i;
         });
         g.cap = el('div', 'c', L);
+        orient(g.b);
+        return true;
+      }
+      function startStrip(g) {
+        show(g.b);
+        if (!buildStrip(g, g.sk === 'groups' ? nook.groups() : nook.quick())) { g.phase = 'void'; g.empty = true; hide(); return; } // nothing to show: the menu on release (no dead gesture)
+        g.phase = 'strip'; g.mode = 'strip';
+        tick(g, 6);
+        updateStrip(g);
+      }
+      // Rest on a group, then slide inward: its items open as a strip of their own, level with the group, running
+      // inward from where the finger is (slot 1 nearest it; the same distance rules as any strip).
+      function expandGroup(g, grp) {
+        const {strip, o, cap, ctl} = g, keepKeys = ['b', 'dir', 'x0', 'y0', 'slots', 'slot', 'w', 'edge', 'sy', 'strip', 'els', 'cap', 'o', 'sk', 'u', 'pinned', 'armed'];
+        const base = Object.fromEntries(keepKeys.map(k => [k, g[k]])), a = g.b.away.x, vh = win.visualViewport?.height ?? win.innerHeight;
+        Object.assign(g, {base, b: {axis: 'x', dir: a, away: {x: 0, y: g.y < vh / 2 ? 1 : -1}}, dir: a, x0: g.x, y0: g.y, sk: 'items', u: {x: a, y: 0}, pinned: center(g, g.slot), armed: false});
+        if (!buildStrip(g, grp.items)) { Object.assign(g, base, {base: null}); return updateStrip(g); }
+        strip.toggleAttribute('data-dim', true);
+        cap.hidden = true;
+        ctl?.remove();
+        tick(g, 12);
+        trace(g, {expand: 'group'});
+        updateStrip(g);
+      }
+      // slid back out of the items: the groups strip again
+      function collapse(g) {
+        g.strip.remove(); g.o.remove(); g.cap.remove(); g.ctl?.remove(); g.ctl = null;
+        Object.assign(g, g.base, {base: null, mode: 'strip'});
+        g.strip.removeAttribute('data-dim');
+        g.cap.hidden = false;
+        orient(g.b);
         tick(g, 6);
         updateStrip(g);
       }
@@ -290,13 +344,16 @@ export default function attach(nook) {
         let sub = '';
         if (!s) { /* cancel */ } else if (!s.enabled) sub = s.unavailable;
         else if (s.kind === 'toggle') sub = T(s.checked ? 'On' : 'Off');
+        else if (group(s)) sub = T(g.armed ? 'Slide inward' : 'Rest, then slide inward');
         else if (asks(s)) {
           const cur = s.params ? '' : s.kind === 'choice' ? s.options.find(o => String(o.value) === String(s.value))?.label : fmt(s, s.value);
-          sub = `${cur ? `${cur} · ` : ''}${T(g.armed ? 'Slide up' : 'Rest, then slide up')}`;
+          const up = g.b.away.y < 0; // the options open away from the edge: up from the bottom edge, else inward
+          sub = `${cur ? `${cur} · ` : ''}${T(g.armed ? (up ? 'Slide up' : 'Slide inward') : up ? 'Rest, then slide up' : 'Rest, then slide inward')}`;
         }
         // past the origin (and past the far end) the cancel cue is above the finger, not left at the nook
         const n = g.b.away;
-        caption(g, s ? s.label : T('Let go to cancel'), sub, ...lineAt(g, s ? center(g, g.slot) : g.far ? (X(g) ? g.x : g.y) : (X(g) ? g.x0 : g.y0), g.sy + (X(g) ? n.y : n.x) * 34));
+        const r = g.strip.getBoundingClientRect(), beyond = X(g) ? (n.y < 0 ? r.top - 6 : r.bottom + 6) : (n.x > 0 ? r.right + 6 : r.left - 6); // 6 px past the strip's far side
+        caption(g, s ? s.label : T('Let go to cancel'), sub, ...lineAt(g, s ? center(g, g.slot) : g.far ? (X(g) ? g.x : g.y) : (X(g) ? g.x0 : g.y0), beyond));
         // what a screen reader hears: the slot (and why it is unavailable), or that letting go cancels
         if (s) say(s.enabled ? [s.label, sub].filter(Boolean).join(', ') : `${s.label}, ${T('Unavailable')}: ${s.unavailable}`);
         else if (g.sawSlot) say(T('Let go to cancel'));
@@ -307,19 +364,20 @@ export default function attach(nook) {
         // the strip rides ahead of the live finger as it moves away from the edge (the slots are still picked from the nook's mark)
         g.sy = line(g, box(layer));
         if (g.strip) g.strip.style[X(g) ? 'top' : 'left'] = `${g.sy}px`;
+        if (g.mode === 'strip' && g.base && along < -TH.originR) return collapse(g); // slid back out of an expanded group
         if (g.mode === 'strip') {
           const i = slotAt(along, g.slots.length, g.slot, g.w, g.edge);
           if (i !== g.slot) { g.slot = i; g.since = t; if (i >= 0) tick(g, 5); }
           g.far = i < 0 && along > TH.originR; // slid on past the last slot
           g.strip.toggleAttribute('data-dim', g.far);
-          const s = g.slots[g.slot], dwell = t - g.since, expandable = asks(s);
-          g.armed = expandable && g.drag && dwell >= FAST.dwell; // the drag options are drawn above the finger: only a strip along the bottom edge has them
+          const s = g.slots[g.slot], dwell = t - g.since, expandable = asks(s) || group(s);
+          g.armed = expandable && dwell >= FAST.dwell; // the drag options open inward, perpendicular to the strip, beside or above the finger
           g.els.forEach((e, k) => { e.toggleAttribute('data-hot', k === g.slot); e.toggleAttribute('data-armed', k === g.slot && g.armed); });
-          layer.querySelector('.o').toggleAttribute('data-hot', g.slot < 0);
+          g.o.toggleAttribute('data-hot', g.slot < 0);
           stripCaption(g);
           win.clearTimeout(g.armT);
-          if (g.armed && lift > FAST.lift) return expand(g, s);
-          if (expandable && g.drag && !g.armed) g.armT = win.setTimeout(() => { if (G === g && g.mode === 'strip') updateStrip(g); }, FAST.dwell - dwell + 5);
+          if (g.armed && lift > FAST.lift) return group(s) ? expandGroup(g, s) : expand(g, s);
+          if (expandable && !g.armed) g.armT = win.setTimeout(() => { if (G === g && g.mode === 'strip') updateStrip(g); }, FAST.dwell - dwell + 5);
         } else if (lift < FAST.lift / 2) { // slid back down: the strip again
           g.mode = 'strip'; g.since = t; g.armed = false; g.ctl?.remove(); g.ctl = null; g.strip.removeAttribute('data-dim'); tick(g, 6); updateStrip(g);
         } else if (g.ctl) {
@@ -333,13 +391,15 @@ export default function attach(nook) {
       // The drag presentation's pieces (options, magnified value, range track) stay inside the room. A value that
       // can't sit above the finger any more goes beside it, away from the thumb, so it is still readable at release.
       function fitCtl(g) {
-        const bx = box(layer), f = {x: g.x + g.ox, y: g.y + g.oy};
+        const bx = box(layer), f = {x: g.x + g.ox, y: g.y + g.oy}, u = g.b.away, ra = {x: -u.y, y: u.x}; // `ra`: across the options' way in
         for (const e of g.ctl.children) {
           keep(e, bx);
           if (!e.classList.contains('x3f-call')) continue;
           const r = e.getBoundingClientRect();
           if (r.bottom > f.y - 12 && r.top < f.y + 12 && r.left < f.x + 12 && r.right > f.x - 12) {
-            at(e, f.x + (g.ctl.shifted ? -g.side : g.side) * (r.width / 2 + 40), f.y + r.height / 2); // the options hold that side when they were moved down level with the finger
+            // level with the finger, across from it, on the side the options hold (they were moved down level with the finger when `shifted`)
+            const off = (Math.abs(ra.x) * r.width + Math.abs(ra.y) * r.height) / 2 + 40, sd = g.ctl.shifted ? -g.side : g.side;
+            at(e, parseFloat(e.style.left) + f.x + sd * ra.x * off - (r.left + r.width / 2), parseFloat(e.style.top) + f.y + sd * ra.y * off - (r.top + r.height / 2));
             keep(e, bx);
           }
         }
@@ -352,10 +412,14 @@ export default function attach(nook) {
       function expand(g, s) {
         const fs = paramsOf(s), f = fs[0], cur = s.params ? read(f.default) : s.value;
         const p = fs.length === 1 ? fl.presentation(f, {surface: 'nook', input: 'touch-drag'}) : 'panel';
-        g.mode = 'drag'; g.item = s; g.commit = undefined; g.side = g.x0 < win.innerWidth / 2 ? 1 : -1; // away from the thumb tick(g, 12);
+        g.mode = 'drag'; g.item = s; g.commit = undefined; 
+        // away from the thumb: across the way in, towards the middle of the screen (up, on a strip beside an edge middle)
+        const u = g.b.away, cr = -u.y * (win.innerWidth / 2 - g.x0) + u.x * (win.innerHeight / 2 - g.y0) || -u.x;
+        g.side = cr > 0 ? 1 : -1;
+        tick(g, 12);
         g.strip.toggleAttribute('data-dim', true);
         g.ctl = p === 'drag' && fl.control(f, {presentation: 'drag', surface: 'nook', input: 'touch-drag', cell: cur, signal: g.ix.signal,
-          origin: {x: g.x, y: g.y}, side: g.side, tick: () => tick(g, 5), set: v => { g.commit = s.params ? {[f.id]: v} : v; }});
+          origin: {x: g.x, y: g.y}, inward: g.b.away, side: g.side, tick: () => tick(g, 5), set: v => { g.commit = s.params ? {[f.id]: v} : v; }});
         if (g.ctl) { layer.append(g.ctl); g.cap.hidden = true; fitCtl(g); }
         trace(g, {expand: p});
         updateStrip(g);
@@ -371,9 +435,12 @@ export default function attach(nook) {
           if (v === undefined) return;
           const r = await invoke(s0, v, sig);
           if (r?.ok && s0.kind === 'range') nook.say(`${s0.label}: ${fmt(s0, v)}`, {undo: () => nook.commands.invoke(s0.name, v0, {source: 'strip'})});
+        } else if (group(s)) {
+          trace(g, {end: 'menu'}); // let go on a group: the menu
+          nook.open('menu');
         } else if (s) {
           trace(g, {end: asks(s) ? 'open' : 'run'});
-          const r = await nook.runQuick(g.slot, {source: 'strip', signal: sig});
+          const r = g.sk === 'items' ? await nook.runState(s, {source: 'strip', signal: sig}) : await nook.runQuick(g.slot, {source: 'strip', signal: sig});
           if (r?.expand) present(r.expand, ...stripAt(g, center(g, g.slot)), nDir(g));
         } else trace(g, {end: 'cancel'});
       }
@@ -384,8 +451,8 @@ export default function attach(nook) {
         onDown(e) {
           if (nook.handle !== h) return;
           const [x0, y0] = origin(), ix = nook.interaction(), b = basisOf(nook.position);
-          G = {ix, ptype: e.pointerType, x0, y0, x: x0, y: y0, ox: e.clientX - x0, oy: e.clientY - y0, phase: 'pressed',
-            b, dir: b.dir, drag: b.away.y < 0, samples: [{a: y0 * b.away.y + x0 * b.away.x, t: now()}]};
+          G = {ix, ptype: e.pointerType, x0, y0, hx: x0, hy: y0, x: x0, y: y0, ox: e.clientX - x0, oy: e.clientY - y0, phase: 'pressed',
+            b, dir: b.dir, samples: [{x: x0, y: y0, t: now()}]}; // `b` is refined when the swipe locks (a corner has three)
           const g = G;
           g.t0 = now();
           for (const p of nook.root.querySelectorAll('.nf:popover-open')) p.hidePopover(); // a new gesture replaces the options or panel the last one left
@@ -409,18 +476,20 @@ export default function attach(nook) {
             else g.held = false; // past the slop before the ring filled: never a hold
           }
           if (g.phase === 'move') return g.mv?.at(g.x, g.y);
-          g.samples.push({a: g.x * g.b.away.x + g.y * g.b.away.y, t: now()}); if (g.samples.length > 6) g.samples.shift();
+          g.samples.push({x: g.x, y: g.y, t: now()}); if (g.samples.length > 6) g.samples.shift();
           const dx = g.x - g.x0, dy = g.y - g.y0, d = Math.hypot(dx, dy);
           if (g.phase === 'pressed' && d >= (LOCK[nook.prefs.sensitivity] ?? LOCK.normal)) {
             g.u = {x: dx / d, y: dy / d};
-            g.phase = classify(dx, dy, g.b);
-            if (g.phase === 'strip') { g.dir ||= Math.sign(X(g) ? dx : dy); startStrip(g); }
-            else if (g.phase === 'menu') g.pill = el('div', 'p', show());
-          } else if (g.phase === 'menu' && away(g) < TH.menuCommit && classify(dx, dy, g.b) === 'strip') {
+            const r = swipeAt(nook.position, dx, dy);
+            g.b = r.basis; g.dir = r.basis.dir; g.sk = r.strip; g.phase = r.kind;
+            if (g.phase === 'strip') startStrip(g);
+            else if (g.phase === 'menu') g.pill = el('div', 'p', show(g.b));
+          } else if (g.phase === 'menu' && away(g) < TH.menuCommit && swipeAt(nook.position, dx, dy).kind === 'strip') {
             // an early drift up locked it as the menu; the swipe has turned clearly sideways before the menu was ready
             g.u = {x: dx / d, y: dy / d};
+            const r = swipeAt(nook.position, dx, dy);
+            g.b = r.basis; g.dir = r.basis.dir; g.sk = r.strip;
             g.pill.remove(); g.pill = null; g.phase = 'strip';
-            g.dir ||= Math.sign(X(g) ? dx : dy);
             startStrip(g);
           }
           if (g.phase === 'strip') updateStrip(g);
@@ -433,7 +502,7 @@ export default function attach(nook) {
             keep(at(g.pill, g.x + n.x * 60, n.y < 0 ? Math.max(48, py) : py));
             say(g.pill.textContent);
           }
-          trace(g, {lift: g.u ? perpLift(dx, dy, g.u, g.b.away) : 0, armed: !!g.armed, target: g.ctl?.target, value: g.ctl?.value,
+          trace(g, {strip: g.sk, lift: g.u ? perpLift(dx, dy, g.u, g.b.away) : 0, armed: !!g.armed, target: g.ctl?.target, value: g.ctl?.value,
             dist: Math.round(d), angle: Math.round(Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI), ms: Math.round(now() - g.t0)});
         },
         onEnd() { end(false); }, // core's claim swallows this release's click

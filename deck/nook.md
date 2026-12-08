@@ -19,8 +19,9 @@ The nook has three depths, the same in every app:
 
 | Depth | Touch | Mouse | Keyboard | Holds |
 |---|---|---|---|---|
-| Quick | swipe along the edge, toward the middle | click the nook, then the menu's top row | hold Alt (⌥), then a digit, or Alt+digit | the few things done most here, as icons in fixed places |
-| Everything | tap, or swipe away from the edge | click the nook | Alt+M | every command, grouped; unavailable ones dimmed with the reason |
+| Quick | swipe horizontally | click the nook, then the menu's top row | hold Alt (⌥), then a digit, or Alt+digit | the few things done most here, as icons in fixed places |
+| Groups, then their items | swipe vertically; rest on a group, then slide inward | click the nook, then the menu's groups | the menu's groups (Alt+M) | the command groups, then the items of one |
+| Everything | tap, or swipe diagonally | click the nook | Alt+M | every command, grouped; unavailable ones dimmed with the reason |
 | Find | the field at the top of the menu | the field at the top of the menu | Mod+K | [search](./?c=%2Fsearch.md), or the [palette](./?c=%2Fpalette.md), when nook is given one |
 
 **Nook options** is the nook's own menu: the guide, **Move nook** and the nook's preferences for this app. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it. Swipe sensitivity is a group of radio items, one checked; Vibration and Hints while holding a key are checkbox items. Escape or ← in a submenu closes just that list, with focus back on its row; a second Escape closes the menu and returns focus to the nook. On a tablet the touch popover has a Close button, as the phone sheet does; a menu opened with a finger or the mouse shows no focus ring until a key is pressed.
@@ -54,25 +55,36 @@ Try it in the phone below, an audiobook app with the nook in the corner over its
 | Gesture | Does |
 |---|---|
 | Tap | Opens the menu. Screen readers: double-tap opens the same menu |
-| Swipe **along the edge**, toward the middle of the screen | Shows the quick strip **beside your finger**, away from the edge: icons only, slot 1 nearest your thumb. The slot under your finger lights up with its name. Let go to run it. At a corner the strip runs inward along its top or bottom edge; on an edge middle it runs the way you swipe |
-| Swipe **away from the edge**, or diagonally | Ready once your finger is 80 px away (the pill reads "Let go to open the menu"); the menu opens when you let go. A quick flick away opens it too |
+| Swipe **horizontally** | The **quick items**: a strip of icons **beside your finger**, away from the edge, slot 1 nearest your thumb. The slot under your finger lights up with its name. Let go to run it |
+| Swipe **vertically** | The **groups**: a strip of chips, one per command group, with its name (and icon, if it has one), slot 1 nearest your thumb. **Rest on a group, then slide inward** and its items open as a strip of their own beside it, slot 1 nearest your finger; let go on one to run it. Let go on a group itself opens the menu. Slide back out of the items to return to the groups |
+| Swipe **diagonally**, or tap | Ready once your finger is 80 px away (the pill reads "Let go to open the menu"); the menu opens when you let go. A quick flick opens it too |
 | Hold until the ring fills, then let go without moving | Opens nook options |
 | Hold until the ring fills, then drag | Moves the nook (see above) |
 | Slide back to where you started | Cancels (the ring turns red: "Let go to cancel"). Sliding past the end of the strip by more than half a slot also cancels, and so does going on to the screen edge when the strip ends close to it |
 | Let go on a choice, range or command with parameters | A few options replace the strip, as buttons to tap, with Back on your thumb's side (they wrap to a second row when the screen is narrow; more than two rows open the menu instead); a range gets − and + around a slider. Several parameters open a small panel above the nook with Run on your thumb's side. Many options or typed values open the menu, asking in its field |
-| Rest on a choice or range, then slide up | Where the strip runs along the bottom edge: its options appear above your finger and away from your thumb. Keep sliding up to move through them and let go to pick. A range shows its value above your finger: up is more, down is less. At other spots, letting go on the item opens its options instead |
+| Rest on a choice or range (in the quick strip, or in an expanded group), then slide inward | Its options appear **perpendicular to the strip, inward of your finger** (above a strip along the bottom, below one along the top) and away from your thumb. Keep sliding inward to move through them and let go to pick. A range shows its value inward of your finger: further in is more, back toward the strip is less |
+
+The same rule holds wherever the nook sits; the spot only decides which way is inward:
+
+| The nook is at | Horizontal swipe: quick items | Vertical swipe: groups | Diagonal swipe |
+|---|---|---|---|
+| A corner | inward along the top or bottom edge | inward along the side edge | inward, between: the menu |
+| The middle of a side edge (portrait) | inward (across the screen) | up or down the edge, either way | inward, between: the menu |
+| The middle of the top or bottom edge (landscape) | along the edge, either way | inward (across the screen) | inward, between: the menu |
+
+An expanded group's items run inward from your finger (away from the edge for a side strip). A swipe heading off the screen does nothing. The strip's items are in the order the app gave them, slot 1 nearest the nook, whichever strip it is; the groups are the menu's own, in its order, without the nook's own group.
 
 Details you can feel:
 
-- **Along the edge or away from it** is decided after the finger moves 16 px, by angle: less than 35° from the edge is along it. The **Swipe sensitivity** option changes that distance to 26 px (gentle) or 10 px (quick).
+- **Which strip, or the menu,** is decided after the finger moves 16 px, by angle: within 30° of horizontal is the quick items, within 30° of vertical is the groups, and the 30° to 60° between is the menu. The **Swipe sensitivity** option changes that distance to 26 px (gentle) or 10 px (quick).
 - **The slot depends only on distance** from the nook (56 px slots, shrinking to 44 px to fit), so a fast blind flick picks the same slot as a slow drag.
 - **The strip sits 92 px from your finger**, away from the edge and running along it, so your thumb never covers it. It moves with your finger as it moves away, so the gap stays; the strip, its captions, the magnified option or value and the cancel cue always stay inside the screen and its safe areas, and a value that can't fit above your finger moves beside it.
 - **A short drag is not a tap.** A drag that moves past 10 px but never becomes a swipe (back into the edge, against the strip's direction, or back to where you started) does nothing; only a tap opens the menu.
-- **A swipe that starts with a small drift away from the edge** and then clearly goes along it (under 35° from the edge) before it is 80 px away becomes the strip.
+- **A swipe that starts with a small drift away from the edge** and then clearly goes along it (inside a strip's cone) before it is 80 px away becomes the strip.
 - **Past the end of the strip** the "Let go to cancel" cue follows your finger and the strip dims. The strip's own end is what counts: more than half a slot beyond it cancels, however close the strip ends to the screen edge.
-- **Sliding up from a slot.** Rest 150 ms on the slot first; sweeping past doesn't arm it (a small caret lights when it's armed), and slide up 60 px. Nothing is ever under your fingertip: the options sit above it and to the side, 36 px apart at the least (near the top of the screen they slide down beside your finger rather than overlap), and the one you are on shows magnified above your finger. What you pick depends only on how far you have slid since they appeared (36 px per option), so a short or long first slide picks the same way. Back to where they appeared, or far off to the side, says "Let go to cancel". Slide back down to return to the strip. A changed range comes with Undo when nook has the [toast](./?c=%2Ftoast.md) driver. Items without a drag form (several parameters, typed values) say "Let go to choose" and open their tap form.
-- **No quick items?** A swipe along the edge opens the menu on release instead.
-- **Vibration.** On Android, slot and option changes, a full hold ring and a slide up give a short tick, unless **Vibration** is off in nook options. iOS browsers can't vibrate.
+- **Sliding in from a slot.** Rest 150 ms on the slot first (a group, or a choice or range item); sweeping past doesn't arm it (a small caret lights when it's armed), and slide inward 60 px. Nothing is ever under your fingertip: the options sit inward of it and to the side, 36 px apart at the least (near the end of the screen they slide down beside your finger rather than overlap), and the one you are on shows magnified inward of your finger. What you pick depends only on how far you have slid since they appeared (36 px per option), so a short or long first slide picks the same way. Back to where they appeared, or far off to the side, says "Let go to cancel". Slide back down to return to the strip. A changed range comes with Undo when nook has the [toast](./?c=%2Ftoast.md) driver. Items without a drag form (several parameters, typed values) say "Let go to choose" and open their tap form.
+- **Nothing to show?** A horizontal swipe with no quick items, or a vertical one with no groups, opens the menu on release instead.
+- **Vibration.** On Android, slot and option changes, a full hold ring and a slide in give a short tick, unless **Vibration** is off in nook options. iOS browsers can't vibrate.
 - **Interrupted gestures run nothing.** If the nook turns off, moves, the screen rotates or resizes, or a dialog opens mid-swipe, letting go does nothing.
 - **No tooltip** appears on the nook during or after a touch gesture; holding it is how you get its options.
 - The nook steps aside while the on-screen keyboard is up.
@@ -372,4 +384,4 @@ Removing the frame removes its commands, anchors, inset, spot properties and lis
 ### Limitations
 
 - On a very short screen a drag's options slide down beside the finger when there is no room above it.
-- Rest then slide up (options above the finger) works where the strip runs along the bottom edge; at other spots letting go on the item opens its options.
+- The groups strip shows as many chips as fit between the nook and the far edge; the rest are in the menu.

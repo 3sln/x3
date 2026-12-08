@@ -290,6 +290,6 @@ describe('fast paths: tuning is data', () => {
     } finally { FAST.stripMax = was; }
   });
   it('TH stays the recogniser\'s own (the strip still locks sideways)', () => {
-    expect(TH.angle).to.equal(35);
+    expect(TH.band).to.equal(30);
   });
 });
