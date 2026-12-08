@@ -556,7 +556,7 @@ describe('ui.dialog and x3ui-dialog', () => {
     const p = ui.dialog(d).show({presentation: 'sheet'});
     await frames(8);
     const g = d.querySelector('.x3-grip').getBoundingClientRect();
-    const x = g.left + g.width / 2, y = g.top + g.height / 2;
+    const x = g.left + g.width / 2, y = g.top + 12 // the bar's strip: the lower part of the grip's box lies under the content;
     await pull(x, y);
     expect(await p).to.equal('');
     expect(d.open).to.equal(false);

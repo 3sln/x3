@@ -266,8 +266,8 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
       d.append(f);
       const shown = ui.dialog(d).show({presentation: 'auto'});
       if (d.querySelector(':scope > .x3-grip')) { // a sheet: the grip pins above the search row (it is the way to close)
-        d.firstChild.style.cssText = 'position:sticky;inset-block-start:0;z-index:3;margin:0 -1rem;background:var(--x3-surface-float)';
-        f.style.setProperty('--x3km-pin', '2.75rem');
+        d.firstChild.style.cssText = 'position:sticky;inset-block-start:0;z-index:1;margin:0 -1rem -1.25rem;background:var(--x3-surface-float)';
+        f.style.setProperty('--x3km-pin', '1.5rem'); // the grip's 44 px box reaches under the field row (the row is above it)
         f.style.setProperty('--x3km-pad', 'var(--x3-space-1)');
       }
       if (command) ed.reveal?.(command); // after showModal, which moves focus into the dialog

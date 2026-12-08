@@ -35,6 +35,7 @@ export function install(ui, options = {}) {
       settingDefs: own.defs,
       /** A cell: whether the connected frame lets people turn the nook off (it gates the `nook.enabled` setting). */
       optional: own.optional,
+      blocked: own.blocked,
       css: {frame: sheet(ui, NOOK_CSS)},
       scope: (name, defs, o) => scope(ui, commands, name, defs, o),
       /** Open the nook's menu at an element of the app (`{anchor, placement}`): see `<x3ui-nook-frame>.openMenu`. */

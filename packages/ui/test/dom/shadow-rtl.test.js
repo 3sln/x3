@@ -739,7 +739,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook: the reader\'s text-size item runs and closes the menu, so the resized text is in view; and the nook is back after a reload', async () => {
+    it('nook: the reader is a modal, so the nook sits under its scrim until it closes; and the nook is back after a reload', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nook, mode);
       let page = m.$('iframe'), d = page.contentDocument, f = d.querySelector('x3ui-nook-frame');
@@ -748,16 +748,10 @@ for (const mode of MODES) {
       expect(await until(() => f.matches(':state(on)')), 'on').to.equal(true);
       f.setPref({hinted: true});
       d.querySelector('li button').click(); // Read
-      expect(await until(() => f.scoped?.name === 'reader')).to.equal(true);
-      await f.open('menu');
-      const menu = () => f.root.querySelector('x3ui-popover.menu');
-      expect(await until(() => menu()?.open)).to.equal(true);
-      const size = [...menu().querySelectorAll('.qr button')].find(b => /text$/.test(b.textContent.trim()));
-      expect(size.textContent, 'Larger text').to.contain('Larger text');
-      size.click();
-      expect(await until(() => d.querySelector('dialog').style.fontSize === '1.25rem'), 'the text got larger').to.equal(true);
-      expect(await until(() => !menu().open), 'the menu got out of the way').to.equal(true);
+      expect(await until(() => f.suspended)).to.equal(true);
+      expect(f.root.host.inert, 'inert under the scrim').to.equal(true);
       d.querySelector('dialog').close();
+      expect(await until(() => !f.suspended)).to.equal(true);
       // a reload: a fresh page, the same stored preferences
       m.stop();
       m = await mount(nook, mode);

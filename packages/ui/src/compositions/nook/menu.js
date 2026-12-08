@@ -16,22 +16,23 @@ export const MENU_CSS = `
 .menu:state(sheet)::part(surface){max-block-size:none;padding-block-end:var(--x3-inset-bottom)}
 .menu[data-q]::part(surface){block-size:min(36rem,80dvh)}
 .menu::part(head){display:none}
-.mhd{flex:none;display:flex;align-items:center;gap:var(--x3-space-1);padding:var(--x3-space-1) var(--x3-space-1) var(--x3-space-1) var(--x3-space-4);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+.menu::part(grip){margin-block:0 -1.25rem;padding-block-end:1.25rem}
+.mhd{flex:none;display:flex;align-items:center;gap:var(--x3-space-1);padding:0 var(--x3-space-2) 0 var(--x3-space-4);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
 .mhd span{flex:1}
 .mhd button{display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg-muted);cursor:pointer}
 .mhd button:hover,.tile:hover{background:var(--x3-surface-3)}
 .mhd button[aria-pressed=true]{background:var(--x3-surface-3);color:var(--x3-fg)}
 .menu:state(sheet) .cl{display:none}
-.body{flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:0 var(--x3-space-3) var(--x3-space-3)}
+.body{flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-3) var(--x3-space-4) var(--x3-space-5)}
+.body,.groups{display:flex;flex-direction:column;gap:var(--x3-space-6)}
 .menu[data-q] .body,.pk[hidden]{display:none}
 .why{flex:none;padding:0 var(--x3-space-4) var(--x3-space-2);font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .why:empty{display:none}
-.gs{margin-block-start:var(--x3-space-3)}
-.gs:first-child{margin-block-start:0}
-.gh{display:flex;align-items:center;gap:var(--x3-space-2);margin:0 0 var(--x3-space-1);padding-inline:var(--x3-space-1);font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);text-transform:uppercase;letter-spacing:.04em;--x3-icon-size:1rem}
-.gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(4.25rem,1fr));gap:var(--x3-space-1)}
+.gh{display:flex;align-items:center;gap:var(--x3-space-2);margin:0 0 var(--x3-space-2);padding:0;font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);text-transform:uppercase;letter-spacing:.04em;--x3-icon-size:1rem}
+.gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(4.25rem,1fr));gap:var(--x3-space-2)}
+.menu:state(sheet) .gg{grid-template-columns:repeat(auto-fill,minmax(3.75rem,1fr))}
 .menu[data-labels] .gg{grid-template-columns:repeat(auto-fill,minmax(5.25rem,1fr))}
-.tile{position:relative;display:grid;justify-items:center;align-content:center;gap:.15rem;min-block-size:max(3.5rem,var(--x3-hit,0px));min-inline-size:0;padding:var(--x3-space-2) var(--x3-space-1);border:0;border-radius:var(--x3-radius-3);background:var(--x3-surface-2);color:var(--x3-fg);font-size:var(--x3-text-xs);cursor:pointer;--x3-icon-size:1.5rem;transition:background-color var(--x3-duration-2) var(--x3-ease-standard)}
+.tile{position:relative;display:grid;justify-items:center;align-content:center;gap:var(--x3-space-1);min-block-size:max(3.5rem,var(--x3-hit,0px));min-inline-size:0;padding:var(--x3-space-2) var(--x3-space-1);border:0;border-radius:var(--x3-radius-3);background:var(--x3-surface-2);color:var(--x3-fg);font-size:var(--x3-text-xs);cursor:pointer;--x3-icon-size:1.5rem;transition:background-color var(--x3-duration-2) var(--x3-ease-standard)}
 .l,.v{max-inline-size:100%;line-height:1.25;text-align:center;unicode-bidi:plaintext}
 .l{display:none;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:inherit}
 .menu[data-labels] .l,.tile[data-bare] .l{display:-webkit-box}

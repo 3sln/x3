@@ -127,6 +127,9 @@ export default driver => {
         for (const sx of ix ? [ix] : [1, -1]) for (const sy of iy ? [iy] : [1, -1]) for (const t of [a, Math.PI / 2 - a]) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + sx * 220 * Math.cos(t), py + sy * 220 * Math.sin(t)); ctx.stroke(); }
         ctx.restore();
       }
+      if (d.anchor) { // where the strip was anchored: the finger when it appeared (the strip sits the clearance away from it, flipped or slid to fit)
+        ctx.save(); ctx.strokeStyle = '#1a8f4c'; ctx.fillStyle = '#1a8f4c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(d.anchor.x, d.anchor.y, 10, 0, 7); ctx.stroke(); ctx.font = '12px system-ui'; ctx.fillText('anchor', d.anchor.x + 14, d.anchor.y - 8); ctx.restore();
+      }
       if (at) {
         ctx.strokeStyle = '#2b7de9'; ctx.beginPath(); ctx.arc(at.x, at.y, FAST.dead, 0, 7); ctx.stroke();
         for (let k = 0; k < 6; k++) { const y = at.y - FAST.dead - k * FAST.travel; ctx.beginPath(); ctx.moveTo(at.x - 30, y); ctx.lineTo(at.x + 30, y); ctx.stroke(); }

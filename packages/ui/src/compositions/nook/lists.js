@@ -22,14 +22,14 @@ export const LISTS_CSS = `
 .kn .hd u:empty{display:none}
 .kn [role=menu]{display:grid;margin:0;padding:0 var(--x3-space-1);max-block-size:min(22rem,60vh);overflow:auto;outline:none}
 .kn [role=menu].row{display:flex;flex-wrap:nowrap;overflow:hidden;padding:0 var(--x3-space-2)}
-.kn .r{display:flex;align-items:center;gap:var(--x3-space-2);min-block-size:2.25rem;padding:0 var(--x3-space-2);border-radius:var(--x3-radius-3);cursor:pointer}
+.kn .r{display:flex;align-items:center;gap:var(--x3-space-2);min-block-size:2.25rem;padding:0 var(--x3-space-2);border-radius:calc(var(--x3-radius-float) - var(--x3-space-1));cursor:pointer}
 .kn .r i{flex:none;inline-size:1rem;font:var(--x3-weight-regular) 12px/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-muted);text-align:center}
 .kn .r span{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kn .r small{flex:none;color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
 .kn .r[aria-disabled=true]{opacity:.5}
 .kn .r[data-cur]{background:var(--x3-surface-3);outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:-1px}
 .kn .r[aria-checked=true] small{color:var(--x3-accent)}
-.kn .row .r{flex:0 0 4.5rem;display:grid;justify-items:center;align-content:start;gap:.2rem;padding:var(--x3-space-2) 2px var(--x3-space-1);--x3-icon-size:1.35rem}
+.kn .row .r{flex:0 0 4.5rem;display:grid;justify-items:center;align-content:start;gap:var(--x3-space-1);padding:var(--x3-space-2) var(--x3-space-1) var(--x3-space-1);--x3-icon-size:1.35rem;border-radius:calc(var(--x3-radius-float) - var(--x3-space-2))}
 .kn .row .r span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere;line-height:1.25;text-align:center;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .kn .none{padding:var(--x3-space-2) var(--x3-space-3);color:var(--x3-fg-muted)}
 @media (forced-colors:active){.kn .card{border:1px solid CanvasText;box-shadow:none}.kn .r[data-cur]{outline:2px solid Highlight}}

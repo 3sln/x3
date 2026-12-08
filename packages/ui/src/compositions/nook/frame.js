@@ -63,14 +63,13 @@ export function shared(ui) {
 }
 
 /**
- * A nook scope: commands that live as long as the returned disposer. `{layer}` ties them to an app
- * modal (they run under it, and while it is the top modal the nook mounts inside it showing only this
- * scope); `{takeover: true}` makes the scope's quick items the whole strip while it lives.
+ * A nook scope: commands that live as long as the returned disposer. `{takeover: true}` makes the
+ * scope's quick items the whole strip while it lives.
  */
-export function scope(ui, commands, name, defs, {layer = null, takeover = false} = {}) {
+export function scope(ui, commands, name, defs, {takeover = false} = {}) {
   const S = shared(ui), list = [].concat(defs);
-  const off = commands.register(list, layer ? {layer} : {});
-  const rec = {name, names: new Set(list.map(d => d.name)), layer, takeover};
+  const off = commands.register(list);
+  const rec = {name, names: new Set(list.map(d => d.name)), takeover};
   S.scopes.push(rec);
   S.ping();
   return () => {
@@ -116,7 +115,7 @@ function build(win, ui, D) {
     static observedAttributes = ['app', 'default', 'optional', 'hand', 'blocked-portrait', 'blocked-landscape'];
     #blocked = null; #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #own = null; #vp = null;
     #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}, position: null});
-    #susp = false; #scoped = null; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null; #says = 0;
+    #susp = false; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null; #says = 0;
 
     constructor() {
       super();
@@ -146,10 +145,9 @@ function build(win, ui, D) {
     /** A cell of {mode, suspended, handle (whether there is one), prefs, position}: commands that depend on the nook follow it. */
     get state() { return this.#state; }
     /** The scope whose modal the nook is mounted in, or null. */
-    get scoped() { return this.#scoped; }
     /** The element the user reaches the nook by now: the handle (null while off or suspended). */
     get handle() { return !this.isConnected || this.mode === 'off' || this.#susp ? null : this.#handle; }
-    /** The shadow root the handle and surfaces live in (it moves with the nook into a scoped modal). */
+    /** The shadow root the handle and surfaces live in (it never moves). */
     get root() { return this.#root; }
     /** Translate nook chrome text. */
     t(s, p) { return ui.i18n.for(this, 'x3ui.nook')(s, p); }
@@ -194,16 +192,16 @@ function build(win, ui, D) {
 
     /** The quick slots, in strip order: stable, unavailable ones dimmed in place (see model.js). */
     quick() {
-      const take = S.scopes.findLast(s => s.takeover && !s.layer);
+      const take = S.scopes.findLast(s => s.takeover);
       if (!this.commands) return []; // the driver was disposed
       return quickSlots(this.commands.list(), {
         cap: capFor({touch: ui.env().touch, width: win.innerWidth}),
-        only: this.#scoped?.names ?? take?.names ?? this.scopeNames(),
-        order: this.#scoped || take ? null : this.#prefs?.quick, // the person's quick items; a scope shows its own
+        only: take?.names ?? this.scopeNames(),
+        order: take ? null : this.#prefs?.quick, // the person's quick items; a scope shows its own
       });
     }
-    /** Whether the person's quick-items choice applies now (not inside a scoped modal or a takeover scope). */
-    get pinnable() { return !this.#scoped && !S.scopes.some(s => s.takeover && !s.layer); }
+    /** Whether the person's quick-items choice applies now (not inside a takeover scope). */
+    get pinnable() { return !S.scopes.some(s => s.takeover); }
     /** The quick items' current context (see `quickContext` in model.js): `''` when no context-bound item applies. */
     quickContext() { return this.commands ? quickContext(this.commands.list(), {only: this.scopeNames()}) : ''; }
     /** Pin (`on`) or unpin command `name` in the current context: the person's choice beats the app's ranks. Resolves once stored. */
@@ -216,15 +214,8 @@ function build(win, ui, D) {
       if (!this.commands) return [];
       return menuGroups(this.commands.list(), {only: this.scopeNames()}).filter(g => !g.own).map(g => ({kind: 'group', name: `group:${g.label}`, label: g.label, icon: g.icon, enabled: true, items: g.items}));
     }
-    /**
-     * Names the menu is narrowed to, or null for everything: a scoped modal's own items while it is on top;
-     * otherwise everything except the items of layered scopes, which belong to a modal that is not open.
-     */
-    scopeNames() {
-      if (this.#scoped) return this.#scoped.names;
-      const away = new Set(S.scopes.flatMap(s => (s.layer ? [...s.names] : [])));
-      return away.size && this.commands ? new Set(this.commands.list().map(s => s.name).filter(n => !away.has(n))) : null;
-    }
+    /** Names the menu is narrowed to, or null for everything (nothing narrows it now). */
+    scopeNames() { return null; }
 
     /**
      * Run quick slot `i`. Re-checks at the moment of running that the nook is on, connected and not
@@ -289,7 +280,7 @@ function build(win, ui, D) {
     /**
      * Open a surface: 'menu' (everything, with the quick row), 'options' (nook's own menu), 'find'
      * (search if loaded, else the palette, else the menu), 'palette', 'keys' (the keymap editor),
-     * 'guide', 'move' (choose a new spot with the keyboard). `{at: {x, y}}` places a context menu at a point.
+     * 'move' (choose a new spot with the keyboard). `{at: {x, y}}` places a context menu at a point.
      * `{anchor}` opens the menu at an element of the app (see `openMenu`). Resolves the surface, or null when
      * the nook is off, suspended or disconnected (also re-checked after the lazy load).
      */
@@ -304,10 +295,10 @@ function build(win, ui, D) {
         view = 'menu';
       }
       const g = this.#gen, from = anchor ?? this.handle, was = this.#surf.get(view);
-      if (was?.modal && was.isOpen) return was; // the guide stays one dialog
-      const mod = await (view === 'menu' ? import('./menu.js') : view === 'guide' ? import('./guide.js') : view === 'move' ? import('./move.js') : import('./options.js'));
+      if (was?.modal && was.isOpen) return was; // nook's own dialog stays one dialog
+      const mod = await (view === 'menu' ? import('./menu.js') : view === 'move' ? import('./move.js') : import('./options.js'));
       if (g !== this.#gen || !ok()) return null;
-      this.#shut(); // the menu or options; nook's own dialogs stay (a menu opens inside the guide)
+      this.#shut(); // the menu or options; nook's own dialogs stay (a keyboard-shortcuts dialog stays)
       const s = mod.open(this, view, {ui, at, from, anchor: !!anchor, placement});
       if (s) this.#surf.set(view, s);
       if (view === 'menu') this.#anchored = anchor ? s : null;
@@ -408,7 +399,7 @@ function build(win, ui, D) {
     attributeChangedCallback() { if (this.#prefs) { this.#defaults(); this.#load(); } }
     #migrate() {
       if (!this.optional && this.#prefs.enabled === false) this.setPref({enabled: undefined}); // an off nobody may choose: cleared
-      if (D) D.optional.setValue(this.optional); // a remembered spot that is blocked or unknown is replaced by the allowed one nearest it (stored: it stays put if the block lifts)
+      if (D) { D.optional.setValue(this.optional); for (const o of ['portrait', 'landscape']) D.blocked[o].setValue(this.#blockedIn(o).join(' ')); } // a remembered spot that is blocked or unknown is replaced by the allowed one nearest it (stored: it stays put if the block lifts)
       const o = this.orientation, mine = this.#prefs[o];
       if (mine && mine !== 'auto' && this.#allowed(o).length && mine !== this.position) this.setPref({[o]: this.position});
     }
@@ -449,25 +440,23 @@ function build(win, ui, D) {
     #sync = () => {
       if (!this.isConnected || !this.#prefs) return;
       const p = this.#prefs, top = ui.layers.topModal, T = s => this.t(s);
-      const scoped = top ? S.scopes.findLast(s => s.layer && (s.layer === top.el || s.layer === top.container || top.el.contains?.(s.layer))) ?? null : null;
-      this.#susp = !!top && !scoped;
-      this.#scoped = this.#susp ? null : scoped;
+      this.#susp = !!top; // a modal dialog or sheet: the handle stays in its spot under the scrim, inert
       this.#migrate();
       const mode = this.mode, h = this.#handle, spot = this.position;
-      const key = `${mode}|${this.#susp}|${scoped?.name}|${spot}`;
+      const key = `${mode}|${this.#susp}|${spot}`;
 
       this.#wire(h);
-      const target = this.#scoped ? top.container : this.shadowRoot;
-      if (this.#ov.parentNode !== target) target.append(this.#ov);
-      const live = !!this.handle;
-      h.hidden = !live;
+      if (this.#ov.parentNode !== this.shadowRoot) this.shadowRoot.append(this.#ov);
+      const live = !!this.handle, shown = mode !== 'off';
+      this.#ov.inert = this.#susp;
+      h.hidden = !shown;
       h.dataset.pos = spot;
       h.setAttribute('aria-label', T('Nook'));
       live && win.matchMedia?.('(hover:hover)').matches ? this.#idleOn() : this.#idleOff();
-      ui.overlayInset(live && !this.#scoped && edgeOf(spot) === 'bottom' ? RESERVE : null);
+      ui.overlayInset(shown && edgeOf(spot) === 'bottom' ? RESERVE : null);
       // first run in this app: one calm hint beside the nook (lazy, never again once shown)
       if (p.hinted) this.#hint = null; // shown (or reset since: then it may show again)
-      else if (this.handle && !this.#scoped && !this.#hint) this.#hint = import('./guide.js').then(m => this.isConnected && m.hint(this, ui));
+      else if (this.handle && !this.#hint) this.#hint = import('./hint.js').then(m => this.isConnected && m.hint(this, ui));
       if (key === this.#key) return;
       // off, moved or suspended mid-interaction: nothing runs, and surfaces close (nook's own dialogs stay)
       if (this.#key) { this.#abort(); for (const s of this.#surf.values()) if (!s.modal) s.close(); }
@@ -476,7 +465,7 @@ function build(win, ui, D) {
       // the handle's footprint, one property per spot: `--x3-nook-inset-bottom-right` is half the handle's size plus 8px while
       // the nook sits there and 0px otherwise, so a bar pads itself where the nook overlays it (`padding-right:
       // var(--x3-nook-inset-bottom-right)`). Set on the frame, so the app's content inherits them.
-      for (const sp of ALL) this.style.setProperty(`--x3-nook-inset-${sp}`, live && !this.#scoped && sp === spot ? 'calc(var(--x3-nook-size, 64px) / 2 + 8px)' : '0px');
+      for (const sp of ALL) this.style.setProperty(`--x3-nook-inset-${sp}`, shown && sp === spot ? 'calc(var(--x3-nook-size, 64px) / 2 + 8px)' : '0px');
       // anchors: hints (the hold strip) and status (toasts, on narrow screens) beside the handle
       this.#provide?.();
       const pl = this.placement;

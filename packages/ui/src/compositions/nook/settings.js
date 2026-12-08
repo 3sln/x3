@@ -17,7 +17,10 @@ export function nookSettings(ui, {settings, commands, keymap}) {
   const C = s => ui.i18n.cell(ui.doc.documentElement, t => t(s), 'x3ui.nook');
   const touch = mq('(any-pointer:coarse)'), touchOnly = touch && !mq('(any-pointer:fine)');
   const opts = list => derive(list.map(([, l]) => C(l)), (...labels) => list.map(([value], i) => ({value, label: labels[i]})));
-  const spots = o => opts([['auto', 'Automatic'], ...SPOTS[o].map(p => [p, NAMES[p]])]);
+  const blocked = {portrait: cell(''), landscape: cell('')}; // the spots the app blocks, space separated (the frame sets them)
+  // the choices list the spots the person can pick: the frame's blocked ones are left out (as in the Move nook flow)
+  const spots = o => derive([blocked[o], C('Automatic'), ...SPOTS[o].map(p => C(NAMES[p]))], (b, auto, ...labels) =>
+    [{value: 'auto', label: auto}, ...SPOTS[o].map((p, i) => ({value: p, label: labels[i]})).filter(x => !b.split(' ').includes(x.value))]);
   const group = C('Nook'), optional = cell(false); // whether the app lets people turn the nook off (the frame sets it)
   const offType = fl.type('nook.slots', slotsType(ui, commands));
   const list = [
@@ -39,7 +42,7 @@ export function nookSettings(ui, {settings, commands, keymap}) {
     if (t ? touch && (d.id !== 'haptics' || 'vibrate' in win.navigator) : !k || (keymap && !touchOnly)) now.push(defs[d.id]);
   }
   const off = settings.define(now);
-  return {defs, optional, dispose() { off(); offType(); }};
+  return {defs, optional, blocked, dispose() { off(); offType(); }};
 }
 
 const list = v => Array.isArray(v) && v.every(n => typeof n === 'string');

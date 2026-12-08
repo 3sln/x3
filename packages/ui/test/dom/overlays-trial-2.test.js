@@ -307,7 +307,7 @@ describe('trial r2: a sheet menu\'s head is not content of the menu (design-r2-s
     const grip = m.shadowRoot.querySelector('.grip'), head = m.shadowRoot.querySelector('.head');
     const item = m.querySelector(':scope > button').getBoundingClientRect(), h = head.getBoundingClientRect(), g = grip.getBoundingClientRect();
     expect(item.top - h.bottom, 'room under the title').to.be.at.least(7);
-    expect(g.bottom, 'the grip reaches the first item').to.be.closeTo(item.top, 1);
+    expect(g.bottom, 'the grip reaches the first item (its box overlaps the top of it)').to.be.at.least(item.top - 1);
     const at = m.shadowRoot.elementsFromPoint(g.left + g.width / 2, item.top - 3);
     expect(at.includes(grip), 'a touch just above the first item grabs the grip').to.equal(true);
   });

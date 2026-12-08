@@ -1300,7 +1300,7 @@ core patches.
     in the frame now.
   - **Decision (D103):** the full menu lists unavailable commands dimmed with their reason (the palette hides them).
     **Why:** the menu is the annotated "everything"; it explains why a slot is dim. **Alternatives:** hide like the palette.
-  - **Decision (D104):** nook's own dialogs (guide, keymap) suspend the handle like any modal but are not closed by
+  - **Decision (D104):** nook's own dialogs (guide, keymap) suspend the handle like any modal but are not closed by **[superseded by P5.58: the guide is removed]**
     that suspension (surfaces carry `modal: true`). **Why:** one suspension rule; closing them would close themselves.
   - **Decision (D105):** the menu and options load lazily and get size entries of their own (3 and 2 KB) beside the
     10 KB eager entry. **Why:** the brief's lazy parts would otherwise be unmeasured (dynamic imports are external).
@@ -1408,7 +1408,7 @@ core patches.
   - **Decision (D108):** while the nook is on (hints mounted) `ui.keys` `sequenceTimeout` is `Infinity`, restored when
     it goes off or disconnects. **Why:** review D9 (a slow typist loses `g ... d`) and the concept's "overlay waits for the
     next key, Escape, a click or blur". **Alternatives:** leave 1.5 s and let apps opt in (the D9 bug stays by default).
-  - **Decision (D109):** default keys: Alt+M menu, Alt+, options, Alt+G guide, ? shortcuts editor, Mod+K find at
+  - **Decision (D109):** default keys: Alt+M menu, Alt+, options, Alt+G guide, ? shortcuts editor, Mod+K find at **[superseded by P5.58: the guide is removed]**
     priority -20 (search 0 and the palette -10 win when loaded, D095), Alt+1..9 quick. Tap-Alt does nothing (hold only,
     D016). **Why:** concept §5.4 minus tap-Alt; Alt+P (actions only) is left to the palette's Mod+Shift+P. **Alternatives:**
     Ctrl/Cmd+Q (quits browsers), `nook.find` only when neither search nor palette exist (a key that appears and vanishes).
@@ -1479,7 +1479,7 @@ core patches.
     skipped. `bun run lint` ok. `bun run build` ok (31 cards). `bun run size`: nook 6.4 of 10, menu 2.72 of 3, options 1.6
     of 2, guide (new) 3.03 of 3.2, touch 5.41 of 6, desktop 4.18 of 4.5, keymap 8.28 of 8.5, search 3.34 of 6; core
     unchanged.
-  - **Decision (D117):** the guide is hands-on through a nook scope on its own dialog: the real nook moves into the
+  - **Decision (D117):** the guide is hands-on through a nook scope on its own dialog: the real nook moves into the **[superseded by P5.58: the guide is removed]**
     guide with three practice items and steps tick when done. **Why:** "live practice where cheap": the scope mechanism
     (D042 opt-in) already mounts the nook in a modal, so practice costs three registrations, and nothing the app owns can be
     run by accident while learning. **Alternatives:** a text-only dialog (the P3.1 placeholder); a coach-mark tour over the
@@ -1488,7 +1488,7 @@ core patches.
     **Why:** "never intrudes again": a reload, a crash or a closed tab must not bring it back; the guide stays one tap away
     in options. **Alternatives:** store on dismissal (it reappears on every load until dismissed); shared across apps (one
     hint per origin, though each app's dock differs).
-  - **Decision (D119):** the guide and hint are one lazy module with their own size entry, 3.2 KB (measured 3.03,
+  - **Decision (D119):** the guide and hint are one lazy module with their own size entry, 3.2 KB (measured 3.03, **[superseded by P5.58: the guide is removed]**
     mostly English text). **Why:** D105's pattern: loaded only when the guide opens or the hint is due, so the eager frame
     and options keep their budgets. **Alternatives:** inside options.js (its 2 KB budget breaks).
   - **Decision (D120):** keymap gets an explicit opt-in, `configure({holdUnderModal: (topModal) => boolean})`; nook
@@ -3599,7 +3599,7 @@ core patches.
     `pointerdown` on the window, switches the focus ring on `x3ui-menu` and `.menu` (frame.js, eager, about 150 B). **Why:** a ring on a
     popover or the first row after a finger tap reads as an error frame; the popover keeps its programmatic focus for screen readers.
     **Alternatives:** `focus({focusVisible: false})` at each open (the core menu focuses its first row itself).
-  - **Decision (D239):**  raise `nook: menu` 3.3 -> 3.4 KB (3354 B) and `nook: guide` 3.3 -> 3.5 KB (3496 B). **Why:** the reason line, the
+  - **Decision (D239):**  raise `nook: menu` 3.3 -> 3.4 KB (3354 B) and `nook: guide` 3.3 -> 3.5 KB (3496 B). **Why:** the reason line, the **[superseded by P5.58: the guide is removed]**
     touch Close and the ring rule; the visibility-aware hint, the side-only-floating switch, the heading and the gutter. **Alternatives:**
     drop the reason line (the toast covered the menu rows). `nook` eager 8.77 of 10 KB, desktop at 5.4 (5397 B),
     touch 6.7 of 6.8, options 1.76 of 2, tap presentations 2.89 of 3, fields/fast 3.94 of 4; **core unchanged: 26 600 B of 26.6 KB**.
@@ -3640,9 +3640,9 @@ core patches.
   - **R3-D3:** the menu's quick row is a roving tabindex: one button at 0 (the last focused, else slot 1), the others -1; arrows move as before.
   - **Cards:** nook.md (submenu Escape and ←, hover and the strip tooltip, the guide's scrolling, one Tab stop).
   - **Decision (D240):**  raise `nook: menu` 3.4 -> 3.5 KB (3.44 measured). **Why:** the roving tabindex (about 35 B over). **Alternatives:** make the quick row's Tab order a CSS-only change (not possible: tabindex is an attribute).
-  - **Decision (D241):**  raise `nook: guide` 3.5 -> 3.6 KB (3.55 measured). **Why:** the scrolling-form rules and the margin gutter (47 B over). **Alternatives:** keep the dialog as the scroller and move the practice nook out of it (it mounts in the dialog by design).
+  - **Decision (D241):**  raise `nook: guide` 3.5 -> 3.6 KB (3.55 measured). **Why:** the scrolling-form rules and the margin gutter (47 B over). **Alternatives:** keep the dialog as the scroller and move the practice nook out of it (it mounts in the dialog by design). **[superseded by P5.58: the guide is removed]**
   - **Decision (D242):**  raise `nook: desktop` 5.4 -> 5.5 KB (5.41 measured; the entry had 3 B of headroom). **Why:** the hover rule (6 B over). **Alternatives:** a core tooltip hook (core is at its budget).
-  - **Decision (D243):**  the guide's practice-nook gutter is a margin on a form that scrolls inside a non-scrolling dialog, not padding on the scrolling dialog. **Why:** a fixed child of a scroller scrolls with it; a margin also keeps the form's scrollbar off the nook. **Alternatives:** `position:sticky` on the nook (it lives in its own shadow root, fixed to the dialog).
+  - **Decision (D243):**  the guide's practice-nook gutter is a margin on a form that scrolls inside a non-scrolling dialog, not padding on the scrolling dialog. **Why:** a fixed child of a scroller scrolls with it; a margin also keeps the form's scrollbar off the nook. **Alternatives:** `position:sticky` on the nook (it lives in its own shadow root, fixed to the dialog). **[superseded by P5.58: the guide is removed]**
   - **Found upstream (core, not touched):** a core menu's hover timer can still call `showPopover` on a submenu after the menu was removed from the page (seen in a test that removed the frame while the real mouse rested on Button: "Invalid on disconnected popover elements"). The nook test moves the mouse away and waits first.
   - Tests (Chromium + Firefox): nook.test.js "desktop trial round 3 (P5.38)" (Escape and ← in submenus with real keys, Side then Button with a real mouse and no logged error, the saved In the bar after a reload, the dock cell's room for the ring, the quick row's single Tab stop, the practice nook inside a scrolled guide), nook-desktop.test.js "desktop trial round 3 (P5.38)" on PC and Mac (a hover on the focused nook shows no tooltip, with a control); nd-a8 now reads the form's margin.
 - [x] **P5.39 Firefox keyboard-reveal flake.** Commit: see branch. settings.test.js "a field being edited is scrolled above the keyboard"
@@ -3812,7 +3812,7 @@ core patches.
   - **Decision (D323):**  `optional` defaults to false: the nook is essential unless the app allows turning it off. **Why:** the maintainer's rule. No migration (re-baselined): a stored off is cleared.
   - **Decision (D324):**  the mouse drag threshold is 6 px, with no hold; hover intent 300 ms, grace 250 ms.
   - **Sizes (gzip):** new `nook: keyboard lists` 4.21 kB (budget 4.3); desktop 6.03 (was 5.5, now 6.1: lists' keys and loader, mouse drag, hover strip, minus the focus strip); position 1.16 (1.2); guide 3.61 (3.7). Nook eager, menu, options, touch, move unchanged within budget.
-  - **Decision (D-pending, NOT implemented):** the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer or a dialog, inert behind the scrim, own surface keys dead while a modal is open, `overLayers` keys still work). **Why not done:** it removes the nook scope's `layer` mode (P5.42), which the guide's practice nook, the nook scope tests and `nook.scope(..., {layer})` build on; it needs a decision on the guide (practice items would need another host) before it is safe. **Observed today:** a modal with a nook scope re-hosts the overlay into the dialog and the handle is placed against the dialog's box; a plain modal hides the handle (nook off).
+  - **Decision (D-pending, implemented in P5.58):** the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer or a dialog, inert behind the scrim, own surface keys dead while a modal is open, `overLayers` keys still work). **Why not done:** it removes the nook scope's `layer` mode (P5.42), which the guide's practice nook, the nook scope tests and `nook.scope(..., {layer})` build on; it needs a decision on the guide (practice items would need another host) before it is safe. **Observed today:** a modal with a nook scope re-hosts the overlay into the dialog and the handle is placed against the dialog's box; a plain modal hides the handle (nook off).
   - **Not done / unsure:** (1) the sigil (mark) is NOT moved: measured at 16 px from each screen edge (centre of the 20 px icon at the 64 px circle's quarter), the quarter's visual centre (equal gap to edge and arc) is 13 px, so the mark already sits farther in than the geometric centre, and moving it further would touch the arc; I left it and want a screenshot judgement. (2) The spacing pass and before/after screenshots (phone 390x844, desktop 1280x800) were NOT done. (3) The handle during a modal dialog: reproduced, not changed (on hold). With a modal that has a nook scope the overlay host is moved INTO the dialog (not the top layer), and the handle is then placed against the dialog's box, not the viewport: at 390x800 with a 200x120 dialog the bottom-right handle centre moved from (390,800) to about (295,462) (a dialog is a containing block for `position:fixed`). A plain modal without a scope hides the handle (nook off while a dialog is open). A viable fix when confirmed: make the overlay host a `popover=manual` while hosted in a modal (the top layer is placed against the viewport). (4) The settings screen's two position choices still list every spot of the orientation (the static options), including blocked ones; the frame stores a blocked value as its nearest allowed spot on load. (5) The Escape-in-quick-list-from-menu paths are tested for click and Alt+M only. (6) WebKit not run; Linux/ChromeOS browsers may take Alt+Left/Right (history) before the page: the keys are remappable.
 - [x] **P5.47 The nook floats at the edge again.** Brief `.claude/coord/briefs/nook-floating.md` plus three maintainer follow-ups (overlay the bars; a full circle clipped by the edge; a symmetric mark). Commit: see branch.
   - **Removed:** `<x3ui-nook-dock>`, the Button preference (Auto / In the bar / Floating), `nook.hand`/`nook.handle`, the dock fallback children, the hint's dock special cases, `frame.docks`, `:state(docked|floating)`. `mode` is `on` or `off`. The dock decisions are **superseded**: D232 (a dock hidden while floating still counts), the dock half of D098-era mode rules and the P5.37 "Left-handed? only while floating" rule (the switch now mirrors the spot and is hidden on a top or bottom middle). History above is untouched.
@@ -3903,6 +3903,34 @@ core patches.
   - **Decision (D319):**  the size presets are the three portrait sizes labelled by width ("320", "390", "430", with the full size as title), and Rotate is its own control, rather than six width x orientation buttons. **Why:** the nook-touch slot cases (4, 5, 6) are the point of the presets; rotation is orthogonal. **Alternatives:** a select of named devices.
   - Tests: `test/dom/device.test.js` (Chromium and Firefox): real size, aspect kept and nothing cropped when the pane is narrow, hit-testing through the scale, presets and rotate without reloading the page, full size at 1:1 over the window and Escape/Close back. The harness tests that measure inside the phone (nook, nook-touch, nook-lab, settings' "under the fold") now divide by the frame's scale; the lab test checks the scale note and Open full size instead of Actual size.
   - Not verified: real touch on a physical phone through the scale (CDP touch tests pass; they hit the scaled frame); WebKit; a deck build in a browser at the real card sizes (the build runs, the layout was checked in the test pane only); complex-views is unchanged.
+- [x] **P5.58 Sheet header space and nook spacing.** Brief `.claude/coord/briefs/nook-spacing.md` (maintainer 2026-12-08: "the gray top area on the sheet is wasted space and we need more space between grid rows/groups"). Commit: see branch. Screenshots (390x844 and 1280x800, before and after) in `.claude/coord/review/nook-spacing/`.
+  - **Cause of the grey band:** the grip button took the platform's button ground (grey on a white sheet) and a 44 px band of its own, with the bar centred in it, so the content began about 50 px down. Now `.x3-grip` has no ground, keeps its 44 px box (`min-block-size: 2.75rem`, it is still a button named Close) but the box ends 1.25rem into the first row: a negative bottom margin, with 1.25rem of bottom padding so the bar sits near the top (about 10 px). The content starts about 24 px under the sheet top (was about 50). The content comes later in the tree, so a header control under the grip's lower part takes the press (tested with a real mouse press 3 px into the options button); the grip's own hit area is the top part plus any gaps. Core `sheets.js` (dialog sheets), `popover.js` (the `grip` part of popover and menu sheets; a sheet with a visible title in its head keeps the old stacking), pick's dialog (palette, search, any pick), the keymap editor's sticky grip (the field row is now above it, pinned at 1.5rem), the feedback form (core rule only; its own file is untouched). A sheet with a visible title keeps it in the grip box above the overlapped strip (no `:has` rule: the overlapped part is the box's own bottom padding, so a title is never covered). The tap and drag tests press the bar's strip (12 px from the top) because the lower part of the box lies under the content.
+  - **Nook grid (menu.js):** sections are `--x3-space-6` apart (the first group had no gap under the quick items), a heading sits `--x3-space-2` above its tiles, tiles are `--x3-space-2` apart in both directions (was `space-1`), the body's inset is `--x3-space-4` on both sides (was `space-3` with the heading at `space-1` more: tiles, headings and the title now share one edge, which is the dialog sheets' inset), the header row is one 44 px row under the grip (it had 4 px above and below), the tile's inner gap is `space-1`. On a sheet the tile track is 3.75rem min, so a phone fits five (the old 4.25rem fits four at the new inset, leaving one quick item alone on a second row); labels stay 5.25rem; desktop keeps 4.25rem.
+  - **The pass P5.52 skipped, to tokens:** the nook's strips and lists (`desktop.js` hover and hold strip, `lists.js` keyboard lists): the item gap and inner padding `.2rem`, `2px` and `.1rem` became `space-1`; the menu's tile gap `.15rem` became `space-1`. Checked, left as they were because they were already token-based, even and 44 px where touched: the guide (gap `space-3` and `space-2`), the first-run hint (padding `space-3`, 44 px buttons), nook options (a core menu: rows 44 px, group label, dividers), the tap presentations (`space-3`, 44 px rows). Not changed: the core tooltip (core is full; it is a `space-2` pill already).
+  - **Settings screen (item 4):** `nook.portrait` and `nook.landscape` list only the spots the frame allows. The settings choices are derived from a `blocked` cell per orientation on the nook driver (`driver.blocked`, like `driver.optional`), which the frame sets on load and whenever `blockedPositions` or a `blocked-*` attribute changes. Automatic stays first.
+  - **Decision (D-pending):** the grip overlaps the header row (a negative margin) rather than sitting in it as a flex row with the header's controls beside it. **Why:** every sheet shape (dialog, popover, menu, pick's dialog, the keymap's sticky one) lays out its own header, so one core rule serves all; a grip inside each header would need each composition to change. A header control wins the press where they overlap. **Alternatives:** the grip as a flex item in each header (more code in every composition; core has no room).
+  - **Decision (D-pending):** the nook menu's sheet grid is `minmax(3.75rem, 1fr)` (five tiles on a phone) and the quick row is one row of five at 390 px. **Why:** the quick row holds five slots; 4.25rem broke it onto two rows at the wider inset. **Alternatives:** keep 4.25rem and a narrower inset (the sheet's edges would not match the dialogs').
+  - **Decision (D-pending):** budgets: `@3sln/ui (core)` 26.71 to 26.73 KB (26,723 B) and `@3sln/ui/nook: menu (lazy)` 5.5 to 5.52 KB (5,510 B). **Why:** the grip's padded 44 px box and its bar; the menu's token spacing and the sheet column rule. **Alternatives:** none found to trim.
+  - Tests (Chromium and Firefox): `test/dom/nook-spacing.test.js`: a dialog sheet's content starts within 28 px of its top with the grip a 44 px button on no ground; the nook menu sheet's header starts within 28 px, the grip is 44 px and a real press at the top of the options button reaches the button, not the grip; the sections are `space-6` apart, headings `space-2` above their tiles, tiles `space-2` apart in rows and columns, every edge at `space-4`, all tiles 44 px or more and five quick items on a phone row; the settings choices drop blocked spots and return them when the block lifts.
+  - **Maintainer changes (2026-12-08), done in this item:**
+    - **The guide is removed:** `nook/guide.js` (and its size entry), the `nook.guide` command (Alt+G), the guide item in Nook options, the guide's i18n strings (source, es, template), the guide sections of `deck/nook.md`, and the guide tests. The first-run hint stays as `nook/hint.js` (own lazy size entry, 1.5 KB; measured 1.47) with **Got it** and, on touch, the side switch; **Show me** is gone. It still reads sensibly (it says what the nook is and how to use it). Earlier guide decisions (D104 in part, D109's Alt+G, D117, D119, D229 to D243 on the guide) are marked superseded; their text is unchanged.
+    - **The nook sits under modals (the P5.52 D-pending, now implemented):** while a modal dialog or sheet is open the handle stays in its app spot, behind the scrim, `inert` (the overlay host gets `inert`; the browser also makes the page behind a modal inert and the dialog's backdrop is over it, so a point on the handle hits the backdrop), with no re-hosting. The bars keep their per-spot padding and the bottom overlay inset while it is there. Its surfaces still close, a gesture in progress still aborts, its shortcuts are suspended (P5.52), `nook.enabled` stays reachable, popovers and toasts do not suspend it (tested with a manual popover). The scope `layer` mode (re-hosting a nook into an app modal with only that scope's items) is removed: `scope(name, defs, {takeover})` only; `frame.scoped`, the `holdOverLayers` config and the layered-scope filtering in `scopeNames` went with it. Nothing but the guide's practice nook, the reading-app demo's reader scope and two tests used it; the demo's reader is now a plain modal and its narration says the nook is under the scrim. `commands.register(..., {layer})` in the commands driver (a command that runs only under one modal) is separate and untouched.
+    - **The grip bar and its box:** the bar sits about 6 px from the sheet top and the box is a 44 px button whose lower 20 px lies under the first row: the first content row starts 24 px under the sheet top (it was about 50 before the item). Nothing interactive sits under a press on the box: a header control wins where they overlap (tree order, tested with a real press), so the grip's own free strip is the top 24 px, which is also what a drag needs.
+  - **Decision (D-pending):** the grip's free hit strip is 24 px, not 44: its box is 44 px tall but the lower part is under the content (so header controls stay reachable). **Why:** the maintainer's rule (hit area overlaps the header; at least 24 px where controls are under it). **Alternatives:** the grip above the content (covers header controls); a 44 px band (the wasted space).
+  - **Decision (D-pending):** the guide is removed, not hidden, and the nook scope has no `layer` mode. **Why:** maintainer. **Alternatives:** keep the scope mode for apps (it contradicts "no re-hosting").
+  - **Touch strips, finger-anchored (maintainer, later the same day):**
+    - **Placement rule:** every touch strip is placed from where the finger is when it appears, never from the handle: the quick-items strip and the groups strip anchor at the point where the swipe committed (the lock distance on its line; a single coalesced jump, as in a blind flick, anchors where the lock distance was crossed, so slots are still picked by geometry), a group's items at the finger when the expansion opens, and the drag controls (choice options, range gauge) at the finger when they open. The spot only says which way is inward: the direction a strip runs and which side of the finger it sits on. The strip sits `TH.above` (92 px) from the finger on that side, **settled when it appears and never moved while the finger moves**; if that side has no room it flips to the other side of the finger, and only then is it clamped to the room (visual viewport plus safe areas). Slots that do not fit are left out as before; picking is still by distance travelled from the anchor.
+    - **Expanded group items** no longer run level with the chip (under the fingertip): they are placed like any strip, 92 px from the finger (above it near the bottom, below it near the top).
+    - **No duplicate label:** a chip or slot that shows its name (a group, or an item without an icon) gets no magnified callout; the live region still announces it. Icon-only slots keep the callout.
+    - **Nested radii:** a strip's items have the container's radius minus its padding (`--x3-strip-radius`, `--x3-strip-pad`, defaults 28 px and 4 px for the touch strips, 26 px and 4 px for the options strip, 1.5rem for a wrapped options strip); the active item no longer scales or shifts (it filled past the container's curve at the ends), it fills its slot. The desktop hold row and the keyboard lists' items use `--x3-radius-float` minus the card's padding. The touch strip's item height now fills the container's padding box (48 px in a 56 px strip).
+    - **Choice and range at the finger:** the drag options column slides along the way in so the current option is level with the finger (clamped to the room, never moved off screen), beside it as before; picking is relative to the current option (`dragPick(..., from)`: one row (44 px) per option from it, a row up is the next option, a row down the previous one; the dead zone still cancels), so nothing changes until the finger moves. The range gauge places its thumb, at the current value, level with the finger (the bar is `fr.a + fr.b - 16` long at most 180 px, clamped into the room: when clamped the thumb starts off the finger, the value still only changes by travel). The lab draws the anchor (a green ring labelled "anchor") on its trace canvas.
+  - **Decision (D-pending):** the origin of a strip's slot picking moves from the handle's mark to the finger at commit (`g.x0, g.y0` are reassigned in `startStrip`). **Why:** the maintainer's rule; a strip must never be placed from the nook's spot. **Alternatives:** keep picking from the mark and draw the strip offset (the highlighted slot would not be under the finger).
+  - **Decision (D-pending):** radii are two custom properties on the strip (`--x3-strip-radius`, `--x3-strip-pad`) rather than new core tokens. **Why:** core is at its budget and baked tokens are checked; the properties are local to the strips. **Alternatives:** `--x3-radius-*` tokens (a core change).
+  - **Decision (D-pending):** the active strip item loses its 1.12 scale and 8 px lift. **Why:** it overflowed the container's padding box, which is what made the end shapes odd. **Alternatives:** keep it and inset the strip's padding.
+  - Tests (CDP touch, Chromium; Firefox mouse): per spot (all six portrait spots) and per strip (quick, groups): the strip is whole on screen, the fingertip is at least 30 px from it and the origin ring is on the finger, not the handle; the items strip's box does not contain or touch the finger and keeps 60 px; the strip does not move while the finger rises; the active end item's radius is the container's minus its padding with no transform; a labelled chip has no callout while the live region says it; the choice's current option is level with the finger and one row up is the next option; the range thumb is level with the finger, beside it, and does not move in the dead zone. Existing tests that assumed picking from the handle, the strip following the finger, options above the finger and absolute option picks were updated.
+  - **Not done / unsure:** (1) the clamped-to-the-room case (a thumb that cannot sit under the finger) is built (the gauge and column clamp) but has no test of its own; (2) the tap presentations (options replacing the strip, `present.js`) and the hint are placed as before (the tap options sit on the strip's line, which is finger-derived now); (3) before screenshots of the touch strips were not taken (the old behaviour was replaced as I went), only after: `after-touch-*.png`. The group-items shot did not catch the expanded strip (the script's timing), its geometry is in the tests.
+  - **Decision (D-pending):** budgets `nook: touch (lazy)` 8.4 to 8.44 KB (8,416 B) and `fields/fast` 4.45 to 4.65 KB (4,627 B). **Why:** the finger-anchored strips, the flip, the in-line choice and range, nested radii. **Alternatives:** none found to trim.
+  - **Seen, not changed:** (1) in the feedback form (P5.57's) `.x3fb :is(button,legend,label){max-inline-size:100%}` caps the grip's full-bleed width (`calc(100% + 2rem)`) to the content width, so its bar sits 16 px left of centre on a phone (it did before this item, since P5.55's grip button). Not fixed here (feedback is P5.57's file); the fix is `:not(.x3-grip)` on that selector, but its short-screen rule at 320 px relies on the cap (an uncapped grip scrolls sideways by 8 px: tested), so it needs the short-screen margin changed with it. (2) The grip's focus ring (a line at the bottom edge of its box) shows when it takes focus on open in the keymap editor (known since P5.56); its box is now 44 px tall over a 24 px strip, so the line sits under the field row's top. (3) The short-screen feedback form (`max-height: 32rem`) sets the grip to `min-block-size: 16px` with no bottom margin; with the new bottom padding its box is about 4 px taller there. Not checked at 844x390. (4) Not run: WebKit; the other sheets (select, settings group screen, toast) were not screenshotted, only run through the existing tests.
 
 ## Phase 6 — App migrations
 
@@ -4470,7 +4498,7 @@ suite gets slow).
 (Recorded in the P3.1 item block.)
 - [ ] **Signed off** (@raystubbs)
 
-### D104 — P3.1: nook's own dialogs (guide, keymap) suspend the handle like any modal but are not closed …
+### D104 — P3.1: nook's own dialogs (guide, keymap) suspend the handle like any modal but are not closed … **[superseded by P5.58: the guide is removed]**
 **Decision**: nook's own dialogs (guide, keymap) suspend the handle like any modal but are not closed by that suspension (surfaces carry `modal: true`). **Why:** one suspension rule; closing them would close themselves.
 (Recorded in the P3.1 item block.)
 - [ ] **Signed off** (@raystubbs)
@@ -4495,7 +4523,7 @@ suite gets slow).
 (Recorded in the P3.3 item block.)
 - [ ] **Signed off** (@raystubbs)
 
-### D109 — P3.3: default keys: Alt+M menu, Alt+, options, Alt+G guide, ? shortcuts editor, Mod+K find at …
+### D109 — P3.3: default keys: Alt+M menu, Alt+, options, Alt+G guide, ? shortcuts editor, Mod+K find at … **[superseded by P5.58: the guide is removed]**
 **Decision**: default keys: Alt+M menu, Alt+, options, Alt+G guide, ? shortcuts editor, Mod+K find at priority -20 (search 0 and the palette -10 win when loaded, D095), Alt+1..9 quick. Tap-Alt does nothing (hold only, D016). **Why:** concept §5.4 minus tap-Alt; Alt+P (actions only) is left to the palette's Mod+Shift+P. **Alternatives:** Ctrl/Cmd+Q (quits browsers), `nook.find` only when neither search nor palette exist (a key that appears and vanishes).
 (Recorded in the P3.3 item block.)
 - [ ] **Signed off** (@raystubbs)
@@ -4535,7 +4563,7 @@ suite gets slow).
 (Recorded in the P3.2 item block.)
 - [ ] **Signed off** (@raystubbs)
 
-### D117 — P3.4: the guide is hands-on through a nook scope on its own dialog: the real nook moves into …
+### D117 — P3.4: the guide is hands-on through a nook scope on its own dialog: the real nook moves into … **[superseded by P5.58: the guide is removed]**
 **Decision**: the guide is hands-on through a nook scope on its own dialog: the real nook moves into the guide with three practice items and steps tick when done. **Why:** "live practice where cheap": the scope mechanism (D042 opt-in) already mounts the nook in a modal, so practice costs three registrations, and nothing the app owns can be run by accident while learning. **Alternatives:** a text-only dialog (the P3.1 placeholder); a coach-mark tour over the app's own quick items (runs real app verbs; differs per app).
 (Recorded in the P3.4 item block.)
 - [ ] **Signed off** (@raystubbs)
@@ -4545,7 +4573,7 @@ suite gets slow).
 (Recorded in the P3.4 item block.)
 - [ ] **Signed off** (@raystubbs)
 
-### D119 — P3.4: the guide and hint are one lazy module with their own size entry, 3.2 KB (measured 3.03 …
+### D119 — P3.4: the guide and hint are one lazy module with their own size entry, 3.2 KB (measured 3.03 … **[superseded by P5.58: the guide is removed]**
 **Decision**: the guide and hint are one lazy module with their own size entry, 3.2 KB (measured 3.03, mostly English text). **Why:** D105's pattern: loaded only when the guide opens or the hint is due, so the eager frame and options keep their budgets. **Alternatives:** inside options.js (its 2 KB budget breaks).
 (Recorded in the P3.4 item block.)
 - [ ] **Signed off** (@raystubbs)
@@ -5111,14 +5139,14 @@ page flow; accent overuse broke "one accent per screen".
 
 ---
 
-### D229 — P5.35: raise `nook: menu` 3.1 -> 3.3 KB and `nook: guide` 3.2 -> 3.3 KB
+### D229 — P5.35: raise `nook: menu` 3.1 -> 3.3 KB and `nook: guide` 3.2 -> 3.3 KB **[superseded by P5.58: the guide is removed]**
 **Decision**: raise `nook: menu` 3.1 -> 3.3 KB and `nook: guide` 3.2 -> 3.3 KB.
 (Recorded in the P5.35 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
 
-### D230 — P5.35: the keyboard guide opens focused on its heading (its steps are text, not controls)
+### D230 — P5.35: the keyboard guide opens focused on its heading (its steps are text, not controls) **[superseded by P5.58: the guide is removed]**
 **Decision**: the keyboard guide opens focused on its heading (its steps are text, not controls).
 (Recorded in the P5.35 item block.)
 - [ ] **Signed off** (@raystubbs)
@@ -5165,7 +5193,7 @@ page flow; accent overuse broke "one accent per screen".
 (Recorded in the P5.37 item block.)
 - [ ] **Signed off** (@raystubbs)
 
-### D239 — P5.37: raise `nook: menu` 3.3 -> 3.4 KB (3354 B) and `nook: guide` 3.3 -> 3.5 KB (3496 …
+### D239 — P5.37: raise `nook: menu` 3.3 -> 3.4 KB (3354 B) and `nook: guide` 3.3 -> 3.5 KB (3496 … **[superseded by P5.58: the guide is removed]**
 **Decision**: raise `nook: menu` 3.3 -> 3.4 KB (3354 B) and `nook: guide` 3.3 -> 3.5 KB (3496 B). **Why:** the reason line, the touch Close and the ring rule; the visibility-aware hint, the side-only-floating switch, the heading and the gutter. **Alternatives:** drop the reason line (the toast covered the menu rows). `nook` eager 8.77 of 10 KB, desktop at 5.4 (5397 B), touch 6.7 of 6.8, options 1.76 of 2, tap presentations 2.89 of 3, fields/fast 3.94 of 4; **core unchanged: 26 600 B of 26.6 KB**.
 (Recorded in the P5.37 item block.)
 - [ ] **Signed off** (@raystubbs)
@@ -5175,7 +5203,7 @@ page flow; accent overuse broke "one accent per screen".
 (Recorded in the P5.38 item block.)
 - [ ] **Signed off** (@raystubbs)
 
-### D241 — P5.38: raise `nook: guide` 3.5 -> 3.6 KB (3.55 …
+### D241 — P5.38: raise `nook: guide` 3.5 -> 3.6 KB (3.55 … **[superseded by P5.58: the guide is removed]**
 **Decision**: raise `nook: guide` 3.5 -> 3.6 KB (3.55 measured). **Why:** the scrolling-form rules and the margin gutter (47 B over). **Alternatives:** keep the dialog as the scroller and move the practice nook out of it (it mounts in the dialog by design).
 (Recorded in the P5.38 item block.)
 - [ ] **Signed off** (@raystubbs)
@@ -5185,7 +5213,7 @@ page flow; accent overuse broke "one accent per screen".
 (Recorded in the P5.38 item block.)
 - [ ] **Signed off** (@raystubbs)
 
-### D243 — P5.38: the guide's practice-nook gutter is a margin on a form that scrolls inside a …
+### D243 — P5.38: the guide's practice-nook gutter is a margin on a form that scrolls inside a … **[superseded by P5.58: the guide is removed]**
 **Decision**: the guide's practice-nook gutter is a margin on a form that scrolls inside a non-scrolling dialog, not padding on the scrolling dialog. **Why:** a fixed child of a scroller scrolls with it; a margin also keeps the form's scrollbar off the nook. **Alternatives:** `position:sticky` on the nook (it lives in its own shadow root, fixed to the dialog).
 (Recorded in the P5.38 item block.)
 - [ ] **Signed off** (@raystubbs)

@@ -91,7 +91,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
     it('registers a remappable key for every nook surface and quick.1..9, displayed for the platform', async () => {
       const r = await rig({mac});
       const ids = r.sp.keys.list().map(e => e.id);
-      for (const id of ['nook.menu', 'nook.options', 'nook.find', 'nook.guide', 'nook.keys', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `quick.${n}`)]) expect(ids, id).to.include(id);
+      for (const id of ['nook.menu', 'nook.options', 'nook.find', 'nook.keys', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `quick.${n}`)]) expect(ids, id).to.include(id);
       const disp = n => r.sp.commands.get(n).display[0];
       expect(disp('nook.menu')).to.equal(mac ? '⌥M' : 'Alt+M');
       expect(disp('nook.options')).to.equal(mac ? '⌥,' : 'Alt+,');
@@ -351,7 +351,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       r.f.setPref({enabled: true});
       expect(await until(() => r.hints())).to.equal(true);
       r.f.remove();
-      for (const n of ['nook.find', 'nook.guide', 'nook.keys', 'quick.1', 'quick.9']) expect(r.sp.commands.has(n), n).to.equal(false);
+      for (const n of ['nook.find', 'nook.keys', 'quick.1', 'quick.9']) expect(r.sp.commands.has(n), n).to.equal(false);
       expect(r.sp.keys.configure().sequenceTimeout).to.equal(1500);
       expect(r.sp.keys.list().some(e => e.id === 'nook.menu' && e.keys.length)).to.equal(false);
     });

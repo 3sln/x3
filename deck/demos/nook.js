@@ -12,7 +12,7 @@ import * as appSearch from '@3sln/ui/search';
 // a corner over the app's bars (a top app bar and a bottom tab bar), which pad themselves where it sits with the
 // frame's `--x3-nook-inset-<spot>` properties. The tab bar's More tab opens the nook's menu from the app's own
 // button (`openMenu`). The app's commands carry `quick` slots that follow the section (the library or search); the reader
-// is a modal with a nook scope. The menu's search is the app's own search over its commands and settings. The app is
+// is a modal dialog the nook sits under. The menu's search is the app's own search over its commands and settings. The app is
 // its own page (an iframe) with its own app id, so its nook preferences are its own and the card's other nook demos keep theirs.
 export default driver => {
   driver.panel('Reading app', (container, signal) => {
@@ -30,7 +30,7 @@ export default driver => {
       'Click the handle: everything the app can do is a grid of tiles by group. Hover a tile for its name; right-click one (a long-press on touch) to see what it is and pin it to the quick items at the top. Type to search the app\'s commands and settings: a setting changes right in its row.',
       'Right-click the handle, then choose <b>Move nook</b>: arrow keys pick another spot, Enter places it, and the bars\' padding follows. On a touch screen, hold it, then drag.',
       '<b>More</b> in the tab bar opens the same menu from the app\'s own button. It is the menu, not the nook: it works with the nook off.',
-      'Press <b>Read</b> on a book: the nook moves into the reader and holds only the reader\'s items.'), bar);
+      'Press <b>Read</b> on a book: the reader is a modal, so the nook stays in its corner under the scrim, out of reach, until the reader closes.'), bar);
     const app = doc.body;
     app.innerHTML = `
       <style>
@@ -62,7 +62,7 @@ export default driver => {
           <button type="button" id="more" aria-haspopup="dialog">More</button></nav>
         <dialog aria-label="Reader"><div style="display:grid;gap:var(--x3-space-3);max-inline-size:24rem;padding-block-end:4rem">
           <h2 style="margin:0;font-size:var(--x3-text-lg)"></h2>
-          <p style="margin:0">It was late when the last train left. The nook moved into this dialog: open it to change the text size or close the reader.</p></div></dialog>
+          <p style="margin:0">It was late when the last train left. The nook is still in its corner, under the scrim, until you close the reader.</p></div></dialog>
       </x3ui-nook-frame>`;
     // the tabs are this page's own: they mark the current section and never navigate the deck
     app.addEventListener('click', e => {
@@ -107,28 +107,20 @@ export default driver => {
     const look = () => { const r = $('.rd').style; r.fontSize = {s: '.9rem', m: '', l: '1.2rem'}[settings.cell('reading.size').getValue()]; r.lineHeight = settings.cell('reading.spacing').getValue(); r.textAlign = settings.cell('reading.justify').getValue() ? 'justify' : ''; };
     for (const id of ['reading.size', 'reading.spacing', 'reading.justify']) offs.push(settings.cell(id).onDirty(look));
     look();
-    offs.push(n.scope('reader', [
-      // a command that runs and closes the menu, so the text it resizes is in view (a switch would keep the menu over it)
-      {name: 'reader.size', label: derive([size], v => (v === 'L' ? 'Smaller text' : 'Larger text')), icon: 'heading', quick: 2,
-        run: () => { const v = size.getValue() === 'L' ? 'M' : 'L'; size.setValue(v); reader.style.fontSize = v === 'L' ? '1.25rem' : ''; }},
-      {name: 'reader.close', label: 'Close the reader', icon: 'close', quick: 1, run: () => reader.close()},
-    ], {layer: reader}));
     // the app's own control opens the nook's menu: the same menu, anchored to it
     $('#more').addEventListener('click', () => n.openMenu({anchor: $('#more')}), {signal});
     const names = {'bottom-right': 'the bottom right corner', 'bottom-left': 'the bottom left corner', 'top-left': 'the top left corner', 'top-right': 'the top right corner',
       'left-center': 'the middle of the left edge', 'right-center': 'the middle of the right edge', 'top-center': 'the middle of the top edge', 'bottom-center': 'the middle of the bottom edge'};
-    const state = () => (frame.mode !== 'off' && frame.scoped ? 'scoped' : frame.mode);
+    const state = () => frame.mode;
     let was = state(), at = frame.position;
     frame.addEventListener('x3ui-nook-change', () => {
-      const now = state(), back = was === 'scoped', moved = frame.position !== at;
+      const now = state(), moved = frame.position !== at;
       at = frame.position;
       if (now === was && moved && now === 'on') return say(`The nook is in ${names[at]}. The bars pad themselves there with --x3-nook-inset-${at}, so nothing in them is covered.`);
       if (now === was) return;
       was = now;
-      if (back) return say('The reader closed and took its scope with it: the nook is back with the app\'s items.');
       say({on: `The nook sits in ${names[at]}, over the app's bars. Only a quarter of its circle shows; the bar pads itself so its last tab stays clear.`,
-        off: 'The nook is off. More still opens the same menu.',
-        scoped: 'The reader registered a nook scope for its dialog, so the nook moved inside with only the text size and Close.'}[now]);
+        off: 'The nook is off. More still opens the same menu.'}[now]);
     }, {signal});
     // removing an iframe unloads its document without disconnecting its elements: disconnect the app first
     signal.addEventListener('abort', () => { offs.forEach(f => f()); reader.close(); doc.body.replaceChildren(); for (const d of [n, search, keymap, toaster]) d.dispose(); ui.dispose(); container.replaceChildren(); });

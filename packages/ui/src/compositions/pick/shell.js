@@ -19,7 +19,7 @@ export const PICK_CSS = `
 dialog:not([data-presentation=sheet]){position:fixed;inset:max(8vh,1rem) 0 auto;margin:0 auto;padding:0;inline-size:min(40rem,calc(100vw - 2rem));max-block-size:min(34rem,calc(100dvh - var(--x3-keyboard-inset) - max(8vh,1rem) - 1rem))}
 dialog[data-presentation=sheet]{padding:0;block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - 3rem))}
 dialog[open]{display:flex;flex-direction:column;overflow:hidden}
-dialog>.x3-grip{margin:0}
+dialog>.x3-grip{margin:0 0 -1.25rem}
 @media (max-height:32rem){dialog[data-presentation=sheet]{block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - .5rem))}dialog[data-presentation=sheet] .x3-grip{display:none}}
 .shell{display:flex;flex-direction:column;min-block-size:0;flex:1}
 .inline .shell{background:var(--x3-surface-float);border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);overflow:hidden}
