@@ -3951,9 +3951,9 @@ go-ahead.
   - **Fix:** the layers registry's `change` event now has `event.opened`: the elements that entered the stack since the previous report (a layer is new when its open order is past the last report's). The overlay answers it through the same `react()` (once a frame, six a second, never for `data-x3-top` content, now also not for anything inside it through shadow hosts). The same open arrives twice for light-DOM elements (`toggle` and `change`): a per-frame set makes it one re-raise. The re-raise cap now resets when a new overlay session starts (the first lease), so unrelated sessions in one document do not share it.
   - **Registered with layers?** Tooltips and the toasts host are deliberately not layers (`data-x3-layer=none`: they block nothing) but live in the page (or the topmost modal), so the document `toggle` listener already sees them; tested. The select's popup is an `x3ui-popover` (registered). Nook surfaces: the frame already `observe`s its shadow trees and its popovers/menus are `x3ui-popover`/`x3ui-menu`; nothing in nook was touched.
   - **Grip:** the feedback form's `max-inline-size:100%` button rule excluded the grip (`button:not(.x3-grip)`), so its full-bleed width (`calc(100% + 2rem)`) is no longer capped and the bar is centred. The short-screen rule had relied on the cap: its grip now has `inline-size: calc(100% + 2 * var(--x3-space-3))`, matching its margin, so there is no sideways scroll at 320 (existing test passes).
-  - **Decision (D-pending):** `layers` `change` carries `opened` rather than adding a second event. **Why:** one subscription for every consumer, no new surface in core (+37 B after trimming). **Alternatives:** a dedicated `open` event; per-root toggle listeners in the overlay.
-  - **Decision (D-pending):** raise core 26.73 -> 26.77 KB (26,767 B measured; the first version was +54 B and was trimmed to +37 B by dropping a snapshot set for a counter mark). **Why:** the event detail is the one-place fix the brief asked for. **Alternatives:** an overlay-side shadow-root observer (more code outside core, but a second source of truth for layers).
-  - **Decision (D-pending):** tooltips and toasts stay out of layers. **Why:** they must not block keys or modals; their light-DOM `toggle` is already seen. **Alternatives:** a non-blocking `passive` registration.
+  - **Decision (D338):**  `layers` `change` carries `opened` rather than adding a second event. **Why:** one subscription for every consumer, no new surface in core (+37 B after trimming). **Alternatives:** a dedicated `open` event; per-root toggle listeners in the overlay.
+  - **Decision (D339):**  raise core 26.73 -> 26.77 KB (26,767 B measured; the first version was +54 B and was trimmed to +37 B by dropping a snapshot set for a counter mark). **Why:** the event detail is the one-place fix the brief asked for. **Alternatives:** an overlay-side shadow-root observer (more code outside core, but a second source of truth for layers).
+  - **Decision (D340):**  tooltips and toasts stay out of layers. **Why:** they must not block keys or modals; their light-DOM `toggle` is already seen. **Alternatives:** a non-blocking `passive` registration.
   - **Tests (Chromium and Firefox):** `overlay.test.js` (+8): x3ui-popover and x3ui-menu in the page and in a shadow root, the select popup, a tooltip (each topmost by `elementFromPoint` and clickable; the shadow cases fail without the fix), a layer inside the overlay's own content causes no re-raise, a 30-popover storm in a shadow root settles under the cap. `feedback.test.js`: the grip is centred at 390x844 and 320x350. Known: a layer pushed before it opens (old open order) is not reported as opened; nothing does this today (modals are followed through the topmost-modal path). WebKit not run.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -5698,6 +5698,21 @@ page flow; accent overuse broke "one accent per screen".
 ### D336 — P5.58: budgets `nook: touch (lazy)` 8.4 to 8.44 KB (8,416 B) and `fields/fast` 4.45 to 4.65 KB …
 **Decision**: budgets `nook: touch (lazy)` 8.4 to 8.44 KB (8,416 B) and `fields/fast` 4.45 to 4.65 KB (4,627 B). **Why:** the finger-anchored strips, the flip, the in-line choice and range, nested radii. **Alternatives:** none found to trim.
 (Recorded in the P5.58 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D338 — P5.59: `layers` `change` carries `opened` rather than adding a second …
+**Decision**: `layers` `change` carries `opened` rather than adding a second event. **Why:** one subscription for every consumer, no new surface in core (+37 B after trimming). **Alternatives:** a dedicated `open` event; per-root toggle listeners in the overlay.
+(Recorded in the P5.59 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D339 — P5.59: raise core 26.73 -> 26.77 KB (26,767 B measured; the first version was +54 B and was …
+**Decision**: raise core 26.73 -> 26.77 KB (26,767 B measured; the first version was +54 B and was trimmed to +37 B by dropping a snapshot set for a counter mark). **Why:** the event detail is the one-place fix the brief asked for. **Alternatives:** an overlay-side shadow-root observer (more code outside core, but a second source of truth for layers).
+(Recorded in the P5.59 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D340 — P5.59: tooltips and toasts stay out of …
+**Decision**: tooltips and toasts stay out of layers. **Why:** they must not block keys or modals; their light-DOM `toggle` is already seen. **Alternatives:** a non-blocking `passive` registration.
+(Recorded in the P5.59 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
