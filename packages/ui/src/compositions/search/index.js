@@ -122,7 +122,17 @@ function createSearch(ui, cmds) {
     },
   };
 
-  const commandRow = s => cmdRow(cmds, s, {cmd: true, noRecent: true});
+  const commandRow = s => cmdRow(cmds, s, {cmd: true, noRecent: true, group: s.group, gicon: s.groupIcon});
+
+  // A setting row (`row.setting`, from a source whose `events` is the settings driver) is changed right in the results:
+  // its live control (switch, choice, slider: the fields driver's `row` presentation) sits beside the option.
+  const made = new WeakMap(); // prefs -> setting id -> {key, css, make}
+  function controlOf(src, row) {
+    const prefs = src?.events, d = row.setting && prefs?.field?.(row.setting);
+    if (!d || !prefs.fields?.presentation(d, {surface: 'row'})) return null;
+    const byId = made.get(prefs) ?? made.set(prefs, new Map()).get(prefs);
+    return byId.get(d.id) ?? byId.set(d.id, {key: d.id, css: prefs.fields.css.fields, make: signal => prefs.fields.control(d, {cell: prefs.cell(d.id), set: v => prefs.set(d.id, v), surface: 'row', signal})}).get(d.id);
+  }
 
   Object.defineProperty(t, 'engine', {get: () => engine});
   return Object.assign(t, {
@@ -160,9 +170,11 @@ function createSearch(ui, cmds) {
     /**
      * A pick over the registered sources: {sources?: ids, commands?: boolean, onPick(row, {source, doc}), ...pick options}.
      * `>` narrows to commands; the top hit is a command; each source is its own section. `commands: true`
-     * needs the search installed with the commands driver.
+     * needs the search installed with the commands driver. `defer(name)` takes a plain command's name to run once the host
+     * surface has closed (a host that closes on `onDone`); without it the command runs at once. A setting row (`row.setting`)
+     * from a source whose `events` is the settings driver carries its live control beside the option.
      */
-    pick({sources: ids, commands: want, onPick, live, onPaint, ...rest} = {}) {
+    pick({sources: ids, commands: want, onPick, live, onPaint, defer, ...rest} = {}) {
       const withCommands = !!want && !!cmds;
       const p = picker(ui).create({
         label: tr => tr('Search'), flags: cmds?.flags, ...rest,
@@ -171,11 +183,15 @@ function createSearch(ui, cmds) {
           const all = sources().filter(s => !ids || ids.includes(s.id)).map(s => (withCommands ? deduped(s) : toPick(s)));
           return withCommands ? [toPick(top), ...all, toPick(cmdSource)] : all;
         },
-        live: row => (row.cmd ? (cmds.get(row.id) && commandRow(cmds.get(row.id))) : stacks.get(row.from)?.at(-1)?.live?.(row) ?? live?.(row)),
+        live: row => {
+          if (row.cmd) return cmds.get(row.id) && commandRow(cmds.get(row.id));
+          const src = stacks.get(row.from)?.at(-1), f = src?.live?.(row) ?? live?.(row), c = controlOf(src, row);
+          return c ? {...f, ctl: c} : f;
+        },
         onPaint: p => { for (const s of sources()) s.paint?.(p); onPaint?.(p); },
         onAction: (row, meta) => stacks.get(meta.source)?.at(-1)?.act?.(row, meta.pick),
         async onAccept(row, meta) {
-          if (row.cmd) return runCommand(ui, cmds, row.id, {source: 'search'});
+          if (row.cmd) return runCommand(ui, cmds, row.id, {source: 'search', defer});
           const s = stacks.get(meta.source)?.at(-1);
           if (s?.accept) return s.accept(row, meta); // the source answers itself: 'close' | 'stay' | {ask}
           const doc = (await s?.ix?.p)?.get(String(row.id)) ?? row;

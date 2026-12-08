@@ -46,8 +46,8 @@ export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'})
   const step = async () => {
     const m = await nook.open('menu');
     const {runCommand} = await import('../pick/commands.js');
-    const a = m?.pick && await runCommand(ui, cmds, s.name, {source: 'nook'});
-    if (a?.ask) { m.pick.input.focus(); m.pick.ask(a.ask); }
+    const a = m?.ask && await runCommand(ui, cmds, s.name, {source: 'nook'});
+    if (a?.ask) m.ask(a.ask);
     return 'step';
   };
   if (p !== 'strip' && p !== 'panel' && p !== 'inline') return step();

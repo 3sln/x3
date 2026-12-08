@@ -31,9 +31,10 @@ const states = el => ['on', 'off'].filter(s => state(el, s));
 const inset = () => document.documentElement.style.getPropertyValue('--x3-overlay-inset-bottom');
 const handleOf = f => f.root.querySelector('.handle');
 const menuOf = f => f.root.querySelector('x3ui-popover.menu');
-const rows = f => [...(menuOf(f)?.querySelector('.pk > div')?.shadowRoot.querySelectorAll('.row') ?? [])];
-const heads = f => [...(menuOf(f)?.querySelector('.pk > div')?.shadowRoot.querySelectorAll('.sec .hd span:first-child') ?? [])].map(e => e.textContent);
-const quickRow = f => [...(menuOf(f)?.querySelectorAll('.qr button') ?? [])];
+const rows = f => [...(menuOf(f)?.querySelectorAll('.groups .tile') ?? [])]; // the grid's tiles, one per command, by group
+const heads = f => [...(menuOf(f)?.querySelectorAll('.groups .gh') ?? [])].map(e => e.textContent);
+const quickRow = f => [...(menuOf(f)?.querySelectorAll('.qr .tile') ?? [])];
+const found = f => [...(menuOf(f)?.querySelector('.pk > div')?.shadowRoot.querySelectorAll('.row') ?? [])]; // the embedded search's results
 const optionsMenu = f => f.root.querySelector('x3ui-menu');
 
 function mount({app = 't', on = false, hand} = {}) {
@@ -193,12 +194,12 @@ describe('x3ui-nook-frame: menu and options', () => {
     expect(quickRow(f).map(b => b.dataset.name)).to.deep.equal(['go.search', 'fmt.bold', 'fmt.clear', 'go.home']);
     const clear = quickRow(f)[2];
     expect(clear.getAttribute('aria-disabled')).to.equal('true', 'unavailable keeps its slot, dimmed');
-    expect(clear.title).to.contain('nothing selected');
+    expect(clear.getAttribute('aria-description')).to.contain('nothing selected');
     expect(heads(f)).to.include.members(['Go to', 'Format', 'App', 'Nook']);
     expect(heads(f).at(-1)).to.equal('Nook');
-    const dim = rows(f).find(r => r.textContent.includes('Clear formatting'));
+    const dim = rows(f).find(r => r.getAttribute('aria-label') === 'Clear formatting');
     expect(dim.getAttribute('aria-disabled')).to.equal('true', 'unavailable rows stay listed, dimmed');
-    expect(rows(f).some(r => r.textContent.includes('quick.'))).to.equal(false);
+    expect(rows(f).some(r => r.dataset.name.startsWith('quick.'))).to.equal(false);
     handleOf(f).click();
     expect(await until(() => !menuOf(f).open && handleOf(f).getAttribute('aria-expanded') === 'false')).to.equal(true);
   });
@@ -227,7 +228,7 @@ describe('x3ui-nook-frame: menu and options', () => {
     await frames(2);
     await f.open('menu');
     await until(() => rows(f).length);
-    rows(f).find(r => r.textContent.includes('Go somewhere')).click();
+    rows(f).find(r => r.getAttribute('aria-label') === 'Go somewhere').click();
     expect(await until(() => !menuOf(f).open && ran === 1)).to.equal(true);
   });
 
@@ -236,10 +237,13 @@ describe('x3ui-nook-frame: menu and options', () => {
     const f = mount({on: true});
     await frames(2);
     const m = await f.open('menu');
+    menuOf(f).querySelector('.find').click();
+    expect(await until(() => m.pick?.input)).to.be.ok;
     m.pick.input.value = 'bold';
     m.pick.input.dispatchEvent(new Event('input'));
-    expect(await until(() => rows(f).length === 1)).to.equal(true);
-    expect(rows(f)[0].textContent).to.contain('Bold');
+    expect(await until(() => found(f).length === 1)).to.equal(true);
+    expect(found(f)[0].textContent).to.contain('Bold');
+    expect(menuOf(f).hasAttribute('data-q'), 'the grid gives way to the results').to.equal(true);
   });
 
   it('right-click opens nook options (its own menu); Turn off turns it off', async () => {
@@ -416,7 +420,7 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
     expect(finish.textContent, 'live-saving: a quiet Done, not a primary Close').to.equal('Done');
     expect(finish.className).to.equal('x3-secondary');
     expect([...box.querySelectorAll('li span')].map(e => e.textContent)).to.deep.equal(['Home', 'Bold']);
-    const order = () => sp.settings.cell('nook.quick').getValue();
+    const order = () => sp.settings.cell('nook.quick').getValue()[''];
     box.querySelector('button[aria-label="Move Bold up"]').click();
     expect(order()).to.deep.equal(['fmt.bold', 'go.home']);
     expect(document.activeElement?.getAttribute('aria-label')).to.match(/Move Bold (up|down)/, 'focus stays on the moved item');
@@ -445,6 +449,7 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
     await until(() => !menuOf(f).open);
     await f.open('menu');
     await until(() => menuOf(f).open);
+    await frames(3); // the nook's own commands finish registering: the grid settles
     const bs = quickRow(f);
     expect(x(bs[0])).to.be.lessThan(x(bs[1]), 'keyboard: 1 is leftmost, like the hold strip');
     bs[0].focus();
@@ -696,7 +701,7 @@ describe('x3ui-nook-frame: desktop trial round 1 (P5.35)', () => {
     // a row picked: the same
     await f.open('menu');
     await until(() => menuOf(f).open && rows(f).length);
-    rows(f).find(r => r.textContent.includes('About')).click();
+    rows(f).find(r => r.getAttribute('aria-label') === 'About').click();
     expect(await until(() => !menuOf(f).open)).to.equal(true);
     expect(await until(() => document.activeElement === field), 'after picking a row').to.equal(true);
   });
@@ -779,9 +784,13 @@ describe('x3ui-nook-frame: guide and menu details for a mouse (P5.35)', () => {
     await frames(2);
     try {
       await executeServerCommand('media', {forcedColors: 'active'});
-      await f.open('menu');
-      expect(await until(() => rows(f).some(r => r.getAttribute('aria-selected') === 'true' && r.querySelector('kbd')))).to.equal(true);
-      const kbd = rows(f).find(r => r.getAttribute('aria-selected') === 'true').querySelector('kbd'), cs = getComputedStyle(kbd);
+      const m = await f.open('menu');
+      menuOf(f).querySelector('.find').click(); // the shortcut chip is in the search's results
+      await until(() => m.pick);
+      m.pick.input.value = 'Alpha';
+      m.pick.input.dispatchEvent(new Event('input'));
+      expect(await until(() => found(f).some(r => r.getAttribute('aria-selected') === 'true' && r.querySelector('kbd')))).to.equal(true);
+      const kbd = found(f).find(r => r.getAttribute('aria-selected') === 'true').querySelector('kbd'), cs = getComputedStyle(kbd);
       expect(ratio(cs.color, cs.backgroundColor), `${cs.color} on ${cs.backgroundColor}`).to.be.at.least(4.5);
     } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
   });

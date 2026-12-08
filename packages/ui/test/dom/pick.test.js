@@ -970,15 +970,16 @@ describe('pick: round-1 trial fixes', () => {
     } finally { document.documentElement.style.colorScheme = ''; }
   });
 
-  it('a sheet has its grip inside it and a visible title; key hints hide without a fine pointer', async () => {
+  it('a sheet has its grip inside it and no title (the field says what it is); key hints hide without a fine pointer', async () => {
     const p = mk([src('a', items(2, 'Item', {kbd: ['⌘K']}))], {presentation: 'sheet', label: 'Move to…'});
     p.open();
     await until(() => rowsOf(p).length === 2);
     await sleep(400);
-    const grip = p.dialog.querySelector('.x3-grip'), title = p.host.shadowRoot.querySelector('.ttl');
+    const grip = p.dialog.querySelector('.x3-grip');
     expect(getComputedStyle(grip).marginTop, 'grip is inside the sheet').to.equal('0px');
-    expect(getComputedStyle(title).display).to.equal('block');
-    expect(title.textContent).to.equal('Move to…');
+    expect(p.host.shadowRoot.querySelector('.ttl'), 'no sheet title').to.equal(null);
+    expect(p.dialog.getAttribute('aria-label'), 'still named').to.equal('Move to…');
+    expect(p.input.placeholder, 'the field names it with its placeholder').to.be.ok;
     const css = [...p.host.shadowRoot.adoptedStyleSheets].flatMap(s => [...s.cssRules]).map(r => r.cssText).join('\n');
     expect(css).to.match(/not \(any-pointer: ?fine\)[\s\S]*kbd/);
   });
@@ -1191,7 +1192,7 @@ describe('pick: round-3 trial fixes', () => {
   const range = (o = {}) => rangeStep(ui, {title: 'Size', value: 10, min: 0, max: 20, step: 1, bigStep: 4, format: v => `${v}px`, onPick() {}, ...o});
   const withStep = (step, o = {}) => mk([src('a', [{id: 'size', title: 'Size'}])], {onAccept: () => ({ask: step}), ...o});
 
-  it('a short screen (landscape phone, 190px keyboard): the sheet drops its grip and title, and a full row shows above the keyboard', async () => {
+  it('a short screen (landscape phone, 190px keyboard): the sheet drops its grip, and a full row shows above the keyboard', async () => {
     const f = document.body.appendChild(document.createElement('iframe'));
     f.style.cssText = 'width:844px;height:390px;border:0';
     const u = install(f.contentDocument), pk = installPick(u);
@@ -1206,7 +1207,6 @@ describe('pick: round-3 trial fixes', () => {
     expect(list.height, 'the list gets room').to.be.at.least(100);
     expect(row.top, 'a full row, below the field').to.be.at.least(list.top);
     expect(row.bottom, 'a full row, above the keyboard').to.be.at.most(visible + 1);
-    expect(p.dialog.querySelector('.ttl').offsetHeight, 'no title band').to.equal(0);
     expect(p.dialog.querySelector('.x3-grip')?.offsetHeight ?? 0, 'no grip band').to.equal(0);
     expect(p.list.scrollHeight, 'the list scrolls').to.be.greaterThan(p.list.clientHeight);
   });

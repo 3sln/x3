@@ -2,7 +2,7 @@
 // (test/node/settings.test.mjs, test/dom/nook.test.js). Runs under Node and Bun.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {quickSlots, menuGroups, capFor, isQuick} from '../../src/compositions/nook/model.js';
+import {quickSlots, menuGroups, capFor, isQuick, quickContext, orderFor, pinned} from '../../src/compositions/nook/model.js';
 
 const st = (name, o = {}) => ({name, label: name, icon: 'x', quick: false, order: 0, enabled: true, listed: true, group: 'G', priority: 0, when: undefined, ...o});
 
@@ -40,6 +40,55 @@ test('model: the person\'s quick order replaces the app\'s ranking; unknown name
   assert.deepEqual(quickSlots(list, {order: ['c', 'a', 'e'], cap: 2}).map(s => s.name), ['c', 'a'], 'capped');
   assert.deepEqual(quickSlots(list, {order: ['c', 'a'], only: new Set(['a'])}).map(s => s.name), ['a'], 'a scope still narrows');
   assert.deepEqual(quickSlots(list, {order: null}).map(s => s.name), ['b', 'e', 'a'], 'null: the app\'s quick ranking');
+});
+
+// an audiobook app: while playing the transport items, in the library search and sort (quick: {rank, when})
+const book = (name, o = {}) => st(name, {quick: {rank: 0}, quickRank: 0, quickOn: true, quickCtx: false, ...o});
+const player = () => [
+  book('speed', {order: 1, quick: {rank: 90, when: 1}, quickRank: 90, quickCtx: true, quickOn: true}),
+  book('sleep', {order: 2, quick: {rank: 80, when: 1}, quickRank: 80, quickCtx: true, quickOn: true}),
+  book('bookmark', {order: 3, quick: {rank: 70, when: 1}, quickRank: 70, quickCtx: true, quickOn: true}),
+  book('find', {order: 4, quick: {rank: 95, when: 1}, quickRank: 95, quickCtx: true, quickOn: false}),
+  book('sort', {order: 5, quick: {rank: 60, when: 1}, quickRank: 60, quickCtx: true, quickOn: false}),
+  book('theme', {order: 6, quick: 10, quickRank: 10}),
+];
+
+test('model: quick {rank, when}: only the items whose context holds are candidates, ranked, and the slots hold still while the context does', () => {
+  const list = player();
+  assert.deepEqual(quickSlots(list).map(s => s.name), ['speed', 'sleep', 'bookmark', 'theme'], 'playing');
+  assert.equal(quickContext(list), 'bookmark,sleep,speed');
+  list[2].enabled = false; // an unavailable item keeps its place
+  assert.deepEqual(quickSlots(list).map(s => s.name), ['speed', 'sleep', 'bookmark', 'theme']);
+  // the library: the other context-bound items hold
+  for (const s of list) if (s.quickCtx) s.quickOn = !s.quickOn;
+  assert.deepEqual(quickSlots(list).map(s => s.name), ['find', 'sort', 'theme'], 'library');
+  assert.equal(quickContext(list), 'find,sort');
+  assert.equal(quickContext(list, {only: new Set(['sort'])}), 'sort', 'a scope narrows the context too');
+});
+
+test('model: a person\'s order is per context; a list applies everywhere; their choice beats the ranks', () => {
+  const list = player();
+  const here = quickContext(list), mine = {[here]: ['theme', 'speed'], '*': ['find']};
+  assert.deepEqual(quickSlots(list, {order: mine}).map(s => s.name), ['theme', 'speed']);
+  for (const s of list) if (s.quickCtx) s.quickOn = !s.quickOn;
+  assert.deepEqual(quickSlots(list, {order: {[here]: ['theme']}}).map(s => s.name), ['find', 'sort', 'theme'], 'another context keeps the app\'s ranking');
+  assert.deepEqual(quickSlots(list, {order: mine}).map(s => s.name), ['find'], 'the "*" list is the fallback');
+  assert.equal(orderFor(['a'], 'x')[0], 'a');
+  assert.equal(orderFor(null, 'x'), null);
+});
+
+test('model: pinning writes the context\'s own list from the slots shown now', () => {
+  const list = player(), here = quickContext(list), slots = quickSlots(list);
+  const added = pinned(null, here, slots.filter(s => s.name !== 'theme'), 'theme', true);
+  assert.deepEqual(added[here], ['speed', 'sleep', 'bookmark', 'theme']);
+  const removed = pinned(added, here, slots, 'sleep', false);
+  assert.deepEqual(removed[here], ['speed', 'bookmark', 'theme']);
+  assert.deepEqual(pinned(['x'], here, slots, 'speed', false)['*'], ['x'], 'a list that applied everywhere stays the fallback');
+});
+
+test('model: menu groups carry the group\'s icon', () => {
+  const g = menuGroups([st('a', {group: 'Playback', groupIcon: 'play'}), st('b', {group: 'Playback', groupIcon: 'play'}), st('c', {group: 'Other'})]);
+  assert.deepEqual(g.map(x => [x.label, x.icon]), [['Playback', 'play'], ['Other', undefined]]);
 });
 
 test('model: menu groups: live-here groups first, app groups in order, nook last; quick.* and unlisted left out', () => {

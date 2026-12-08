@@ -20,9 +20,7 @@ dialog:not([data-presentation=sheet]){position:fixed;inset:max(8vh,1rem) 0 auto;
 dialog[data-presentation=sheet]{padding:0;block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - 3rem))}
 dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 dialog>.x3-grip{margin:0}
-.ttl{display:none;margin:0;padding:0 var(--x3-space-4) var(--x3-space-1);font-size:var(--x3-text-sm);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted)}
-dialog[data-presentation=sheet] .ttl{display:block}
-@media (max-height:32rem){dialog[data-presentation=sheet]{block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - .5rem))}dialog[data-presentation=sheet] :is(.x3-grip,.ttl){display:none}}
+@media (max-height:32rem){dialog[data-presentation=sheet]{block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - .5rem))}dialog[data-presentation=sheet] .x3-grip{display:none}}
 .shell{display:flex;flex-direction:column;min-block-size:0;flex:1}
 .inline .shell{background:var(--x3-surface-float);border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);overflow:hidden}
 .bar{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3);min-block-size:3.25rem}
@@ -46,11 +44,16 @@ input{flex:1;min-inline-size:8em;padding:.6rem 0;border:0;background:none;outlin
 .line{position:relative}
 .act{position:absolute;inset-block:0;inset-inline-end:var(--x3-space-3);margin-block:auto;block-size:fit-content}
 .line .row{padding-inline-end:calc(var(--x3-space-3) + max(2.25rem,var(--x3-hit,0px)))}
+.line.c{display:flex;align-items:center;gap:var(--x3-space-1);margin-inline-end:var(--x3-space-4)}
+.line.c .row{flex:1;min-inline-size:0;padding-inline-end:var(--x3-space-2)}
+.line.c .act{position:relative;inset:auto;margin:0}
+.ctl{flex:none;display:flex;align-items:center;--x3-field-inline-size:min(10rem,36vw)}
 mark{background:none;color:inherit;font-weight:var(--x3-weight-strong)}
 .row[aria-disabled=true]{opacity:.55}
 .txt{flex:1;min-inline-size:0;display:grid}
 .t,.s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .s{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+.s x3ui-icon{--x3-icon-size:1em;vertical-align:-.15em;margin-inline-end:.3em}
 .end{display:flex;gap:.25rem;align-items:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .chip{padding:.1rem .45rem;border-radius:999px;background:var(--x3-surface-2);font-size:var(--x3-text-xs);white-space:nowrap}
 @media not (any-pointer:fine){.end kbd{display:none}}
@@ -84,6 +87,7 @@ mark{text-decoration:underline}
  *   container?                                 where the host mounts (default: document.body)
  *   recents?: {key, max?: 8, store?: {get(), set(list)}}   recorded when a pick closes the surface
  *   limit: 50, settle: 250, announce: 350, onClose?, onEscape?
+ *   onDone?(row, {…meta, step})                an inline pick: a row (or a step's answer) was accepted and the field reset
  *   flags?                                     a flags driver to freeze while the dialog is open
  * }
  * step: {title, sources: source[], onPick(row) -> result}    a nested question in the same field
@@ -108,10 +112,9 @@ export function createPick(ui, options, sheet, live) {
   const listId = `x3pick-${++uid}`;
   const input = h('input', {type: 'text', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': listId, 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false'});
   const crumb = h('button', {class: 'crumb', type: 'button', hidden: ''});
-  const ttl = h('h2', {class: 'ttl'});
   const list = h('div', {class: 'list', id: listId, role: 'listbox'});
   const status = h('div', {class: 'x3-sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true'});
-  const shell = h('div', {class: 'shell'}, ttl, h('div', {class: 'bar'}, icon('search'), crumb, input), list, status);
+  const shell = h('div', {class: 'shell'}, h('div', {class: 'bar'}, icon('search'), crumb, input), list, status);
   const dlg = inline ? null : h('dialog', {}, shell);
   const box = dlg ? null : h('div', {class: 'inline'}, shell);
   if (box && o.collapsible) { box.setAttribute('data-c', ''); input.addEventListener('focus', () => srcs || query()); }
@@ -132,7 +135,7 @@ export function createPick(ui, options, sheet, live) {
   };
 
   // ---- rows ----
-  const sigOf = r => JSON.stringify([r.title, r.subtitle, r.icon, r.state, r.value, r.chips, r.kbd, r.disabled, r.why, r.matches, r.aria, r.act]);
+  const sigOf = r => JSON.stringify([r.title, r.subtitle, r.icon, r.state, r.value, r.chips, r.kbd, r.disabled, r.why, r.matches, r.aria, r.act, r.ctl?.key, r.group, r.gicon]);
   function fill(el, r) {
     const sig = sigOf(r);
     if (el.sig === sig) return; // untouched rows are not mutated: nothing to re-announce, no flicker
@@ -149,10 +152,10 @@ export function createPick(ui, options, sheet, live) {
     }
     title.append(String(r.title ?? '').slice(i));
     const end = h('span', {class: 'end'}, ...(r.chips ?? []).map(c => h('span', {class: 'chip'}, c)),
-      r.state && h('span', {class: `sw${r.state === 'on' ? ' on' : ''}`, 'aria-hidden': 'true'}), r.state && h('span', {class: 'x3-sr-only'}, C(tr => tr(r.state === 'on' ? 'On' : 'Off'))),
-      r.value != null && h('span', {}, r.value), ...(r.kbd ?? []).map(k => h('kbd', {'aria-hidden': 'true'}, k)));
-    const sub = r.disabled && r.why ? r.why : r.subtitle;
-    el.replaceChildren(icon(r.icon), h('span', {class: 'txt'}, title, sub && h('span', {class: 's'}, sub)), end);
+      !r.ctl && r.state && h('span', {class: `sw${r.state === 'on' ? ' on' : ''}`, 'aria-hidden': 'true'}), r.state && h('span', {class: 'x3-sr-only'}, C(tr => tr(r.state === 'on' ? 'On' : 'Off'))),
+      !r.ctl && r.value != null && h('span', {}, r.value), ...(r.kbd ?? []).map(k => h('kbd', {'aria-hidden': 'true'}, k)));
+    const sub = r.disabled && r.why ? r.why : r.subtitle, from = r.group && (r.gicon ? [icon(r.gicon), r.group] : [r.group]); // a result's details: its group (with the group's icon), then the description
+    el.replaceChildren(icon(r.icon), h('span', {class: 'txt'}, title, (sub || from) && h('span', {class: 's'}, ...(from ?? []), sub && `${from ? ' · ' : ''}${sub}`)), end);
   }
   const rowEl = key => {
     const el = h('div', {class: 'row', role: 'option', id: `${listId}-${++uid}`, 'aria-selected': 'false'});
@@ -160,14 +163,36 @@ export function createPick(ui, options, sheet, live) {
     return el;
   };
 
-  /** A row's action (a link out) is a button BESIDE its option, never inside it: an option holds no interactive content. */
-  function lineOf(r, a) {
-    if (!a) return r;
-    const ln = r.line ??= h('div', {class: 'line', role: 'presentation'}, r, h('button', {class: 'act x3-quiet', type: 'button', tabindex: '-1'}, icon(a.icon)));
+  /**
+   * A row's action (a link out) and live control (`ctl: {key, make(signal) -> Element, css?}`, made once per key) are
+   * siblings BESIDE its option, never inside it: an option holds no interactive content.
+   */
+  const ctls = new Set();
+  function lineOf(r, a, c) {
+    if (!a && !c) return r;
+    const ln = r.line ??= h('div', {class: 'line', role: 'presentation'}, r);
     if (ln.firstChild !== r) ln.prepend(r);
-    ln.lastChild.k = r.k;
-    ln.lastChild.setAttribute('aria-label', a.label);
-    ln.lastChild.firstChild.setAttribute('key', a.icon);
+    ln.classList.toggle('c', !!c);
+    if (a) {
+      const b = ln.act ??= h('button', {class: 'act x3-quiet', type: 'button', tabindex: '-1'}, icon(a.icon));
+      b.k = r.k;
+      b.setAttribute('aria-label', a.label);
+      b.firstChild.setAttribute('key', a.icon);
+      if (!b.parentNode) r.after(b);
+    } else ln.act?.remove();
+    if (c) {
+      const box = ln.ctl ??= h('span', {class: 'ctl'});
+      if (c.css && !root.adoptedStyleSheets.includes(c.css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, c.css];
+      if (box.key !== c.key) {
+        box.ac?.abort();
+        ctls.delete(box.ac);
+        const ac = box.ac = new ui.win.AbortController();
+        ctls.add(ac);
+        box.key = c.key;
+        box.replaceChildren(...[c.make(ac.signal)].filter(Boolean));
+      }
+      if (!box.parentNode) ln.append(box);
+    } else if (ln.ctl) { ln.ctl.ac?.abort(); ctls.delete(ln.ctl.ac); ln.ctl.remove(); ln.ctl = null; }
     return ln;
   }
 
@@ -251,7 +276,7 @@ export function createPick(ui, options, sheet, live) {
         let r = els.get(k);
         if (!r) els.set(k, r = rowEl(k));
         fill(r, want.get(k).row);
-        kids.push(lineOf(r, want.get(k).row.act));
+        kids.push(lineOf(r, want.get(k).row.act, want.get(k).row.ctl));
       }
       const last = g.sec.id === st.s.id && segs.findLast(x => x.sec === g.sec) === g;
       const msg = st.final && last && (st.error || st.note) && errText(st, g.sec);
@@ -376,7 +401,7 @@ export function createPick(ui, options, sheet, live) {
     if (res && typeof res === 'object' && res.ask) { origin ??= {row, meta, text: qtext, key: active}; return ask(res.ask); }
     if (res === 'stay') { if (step) { lead = T(step.sources[0].label); query({keep: true}); } else paint(); return; } // switches stay open: repaint in place, nothing moves (a step asks its sources again)
     record(...(step ? [origin?.row, origin?.meta] : [row, meta])); // no origin: a step asked from outside (pick.ask)
-    if (inline) { reset(); input.value = ''; query(); } else api.close();
+    if (inline) { const asked = !!step; reset(); input.value = ''; query(); o.onDone?.(row, {...meta, step: asked}); } else api.close();
   }
   function record(row, meta) {
     if (!recents || !row || row.more || row.noRecent) return;
@@ -475,7 +500,6 @@ export function createPick(ui, options, sheet, live) {
   }
   function localize() {
     labels();
-    ttl.textContent = T(o.label ?? (tr => tr('Search')));
     list.setAttribute('aria-label', T(o.label ?? (tr => tr('Results'))));
     dlg?.setAttribute('aria-label', T(o.label ?? (tr => tr('Search'))));
     if (srcs && (inline || dlg.open)) paint();
@@ -536,6 +560,7 @@ export function createPick(ui, options, sheet, live) {
       dirs?.disconnect(); clearTimeout(settleT); clearTimeout(annT);
       for (const off of offs.splice(0)) off();
       release?.(); release = null;
+      for (const c of ctls) c.abort();
       if (dlg) { if (dlg.open) dlg.close(''); ui.dialog(dlg).dispose(); }
       host.remove();
     },
