@@ -48,7 +48,7 @@ export function open(nook, view, {ui, at, from}) {
   for (const b of menu.querySelectorAll(':scope x3ui-menu>[aria-checked]')) b.setAttribute('role', 'menuitemradio'); // Side, Button and Swipe sensitivity: one of several (Vibration and Hints stay checkboxes)
   // a sheet covers the rows under it: its sub-sheets open on a press only, never as the pointer travels down the list
   for (const type of ['pointerover', 'pointermove']) menu.addEventListener(type, e => { if (menu.presentation === 'sheet' && e.pointerType !== 'touch' && !e.buttons) e.stopImmediatePropagation(); }, true);
-  menu.addEventListener('x3ui-close', () => menu.remove());
+  menu.addEventListener('x3ui-close', e => { if (e.target === menu) menu.remove(); }); // not a Side/Button submenu's close, which bubbles here
   menu.setAttribute('placement', at ? 'bottom-start' : 'top-start');
   menu.show(at ?? from);
   return {get isOpen() { return menu.open; }, close: () => menu.hide()};

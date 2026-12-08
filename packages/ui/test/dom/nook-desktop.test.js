@@ -4,6 +4,7 @@
 // Every test runs on a spoofed PC and a spoofed Mac: a fresh iframe whose navigator says the platform
 // (and a fixed keyboard layout map), so its own keys driver detects it. Chromium and Firefox.
 import {expect} from 'chai';
+import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
@@ -658,6 +659,29 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       row('Button').click();
       expect(await until(() => m.querySelectorAll(':scope > x3ui-menu:popover-open').length === 1), 'a press opens it').to.equal(true);
       m.hide();
+    });
+  });
+
+  describe(`nook desktop trial round 3 (P5.38) on ${name}`, () => {
+    it('ND2-K2: a mouse hover on the focused nook shows no tooltip over its strip', async () => {
+      const r = await rig({mac, cmds: three()});
+      Object.assign(r.win.frameElement.style, {width: '600px', height: '460px'}); // the handle is within the page's viewport
+      await sleep(100);
+      const at = () => { const b = r.handle().getBoundingClientRect(), fb = r.win.frameElement.getBoundingClientRect(); return {x: fb.left + b.left + b.width / 2, y: fb.top + b.top + b.height / 2}; };
+      const tip = () => [...r.doc.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open'));
+      await executeServerCommand('mouse', {type: 'move', ...at()});
+      expect(await until(tip), 'control: a hover on the bare nook names it').to.equal(true);
+      await executeServerCommand('mouse', {type: 'move', x: 590, y: 5});
+      expect(await until(() => !tip())).to.equal(true);
+      const h = r.handle();
+      h.focus();
+      expect(await until(() => r.card()?.dataset.kind === 'focus' && r.shown())).to.equal(true);
+      await sleep(0);
+      await executeServerCommand('mouse', {type: 'move', ...at()});
+      await sleep(900); // the tooltip's hover delay is 550 ms
+      expect([...r.doc.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open')), 'no tooltip on the strip').to.equal(false);
+      h.blur();
+      await executeServerCommand('mouse', {type: 'move', x: 890, y: 5});
     });
   });
 }

@@ -25,7 +25,9 @@ export const GUIDE_CSS = `
 .x3g li x3ui-icon{flex:none;color:var(--x3-success-text)}
 .x3g [role=status]:empty{display:none}
 .x3g.touch{padding-block-end:5.5rem}
-.x3g[data-hand=right]{padding-right:3.5rem}.x3g[data-hand=left]{padding-left:3.5rem}
+dialog[open]:has(>.x3g){display:flex;flex-direction:column;overflow:hidden}
+.x3g{min-block-size:0;overflow:auto}
+.x3g[data-hand=right]{margin-right:3.5rem}.x3g[data-hand=left]{margin-left:3.5rem}
 .hint{inset:auto;margin:0;max-inline-size:min(19rem,calc(100vw - 32px));padding:var(--x3-space-3);border:0;border-radius:var(--x3-radius-float);
   background:var(--x3-surface-inverse);color:var(--x3-fg-inverse);box-shadow:var(--x3-elevation-float);font:var(--x3-text-sm)/1.4 var(--x3-font-ui)}
 .hint p{margin:0 0 var(--x3-space-2)}

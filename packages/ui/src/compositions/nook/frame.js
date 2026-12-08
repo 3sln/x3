@@ -24,13 +24,13 @@ export const NOOK_CSS = `
 .handle::before{content:"";position:absolute;inset:-16px 0 0 -16px}
 .handle[data-hand=left]::before{inset:-16px -16px 0 0}
 .handle[data-idle]:not(:hover,:focus-visible){opacity:.45}
-.cell{display:grid;place-items:center;align-content:center;gap:2px;inline-size:100%;block-size:100%;min-block-size:3rem;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:var(--x3-text-xs);cursor:pointer;
+.cell{display:grid;place-items:center;align-content:center;gap:2px;inline-size:100%;block-size:100%;min-block-size:3rem;min-inline-size:max-content;box-sizing:border-box;padding:0 var(--x3-space-2);border:0;background:none;color:inherit;font:inherit;font-size:var(--x3-text-xs);cursor:pointer;
   --x3-icon-size:1.35rem;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .cell:focus-visible{outline-offset:calc(var(--x3-focus-width) * -1)}
 :host(:not([data-kb])) :is(x3ui-menu,.menu):focus-visible,:host(:not([data-kb])) :is(x3ui-menu,.menu) :focus-visible{outline:none}
 @media (forced-colors:active){.handle{border:1px solid CanvasText}}
 `;
-const DOCK_CSS = ':host{display:block}';
+const DOCK_CSS = ':host{display:block;min-inline-size:fit-content}'; // wide enough for its label and the ring around it
 const FLOAT_INSET = 78; // the floating handle's top edge above the reserve: 34 px gap + 44 px button
 
 /* ---- per-package state shared by frames, docks and scopes (no DOM scanning) ---- */
@@ -328,7 +328,8 @@ function build(win, ui, D) {
       // a frame inside a shadow root: the app's modals live there too, and layers watch only the document by default
       const tree = this.getRootNode();
       if (tree !== doc && tree.host) this.#offs.push(ui.layers.observe(tree));
-      on(S, 'change', this.#sync);
+      // a dock coming or going changes whether "In the bar" is a valid Button choice: the saved choice reads back once it is
+      on(S, 'change', () => (this.settings?.cell('nook.handle').getValue() === this.#prefs?.handle ? this.#sync() : this.#load()));
       on(win, 'resize', this.#sync);
       // a ring on a row or popover is a keyboard cue: a menu a finger or mouse opened shows none until a key is pressed
       for (const t of ['keydown', 'pointerdown']) {

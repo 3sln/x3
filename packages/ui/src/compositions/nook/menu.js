@@ -91,6 +91,9 @@ function build(nook, ui) {
       if (a?.ask) { pick.input.focus(); pick.ask(a.ask); }
     } else if (r.ok && s.kind === 'do') close();
   }
+  let at = 0;
+  const rove = b => { [...qr.children].forEach((x, i) => { x.tabIndex = x === b ? 0 : -1; if (x === b) at = i; }); };
+  qr.addEventListener('focusin', e => e.target.parentNode === qr && rove(e.target));
   function paint() {
     const q = nook.quick(), bs = [...qr.children];
     if (bs.length !== q.length || bs.some((b, i) => b.dataset.name !== q[i].name)) {
@@ -113,6 +116,7 @@ function build(nook, ui) {
       if (b.firstChild.getAttribute('key') !== s.icon) b.firstChild.setAttribute('key', s.icon);
     });
     qr.hidden = !q.length;
+    rove(qr.children[Math.min(at, q.length - 1)]); // one Tab stop for the row
   }
   const label = () => {
     $('.mhd span').textContent = T('Everything here');

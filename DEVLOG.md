@@ -3619,6 +3619,34 @@ core patches.
   - **Found upstream (not ours to fix here):** the keymap element `<x3ui-key-hints>` is drawn with the app's popover look wherever the app's
     base sheet is adopted in its root (its `:host` rule loses to an outer-context rule); core's `X3_HOSTS` list lacks it. Core's menu hover has
     no "sheet" check (see the decision above).
+- [x] **P5.38 Nook on desktop trial — round 3 fixes.** Work list `.claude/coord/trials/nook-desktop/round-3/synthesis.md` (build 16347e9):
+  R3-K1, the rest of ND2-K2, ND3-P1, ND3-P2 + R3-D2, R3-D1, R3-D3. Commit: see branch. Each was reproduced first with the harness
+  (real mouse and keys, Chromium, 1280x800 and 1024x768, platform patched into the demo realm) and checked after the fix. Every new test
+  fails with `src/` reverted to 16347e9 and passes now, in Chromium and Firefox. Core untouched (26 600 B of 26.6 KB).
+  - **R3-K1 (major):** `options.js` removed the menu on any `x3ui-close`, and the Side/Button submenu's close bubbles up to it, so Escape or ←
+    in a submenu removed the whole menu (focus to body) and clicking Button with Side open removed it under the core menu, which then called
+    `showPopover` on a disconnected element (the logged error). It now removes the menu only when `e.target === menu`. Reproduced both ways;
+    afterwards Escape and ← close the submenu with focus on its row, a second Escape returns focus to the nook, and Side then Button by mouse
+    swaps submenus with no error.
+  - **ND2-K2 remainder:** the tooltip's 550 ms hover timer started under a strip that was already showing. The handle's `pointerover` now
+    calls `ui.tooltips.hide()` while a strip or value row shows (it clears the pending timer; the tooltip's own delegate runs first). A
+    hover on the bare nook still names it (a control in the test).
+  - **ND3-P1:** after a reload the stored "In the bar" is not a valid Button value until a dock is on offer, so the settings cell read the
+    default (Auto) and the frame kept that: its preferences were loaded once. The frame now reloads them when a dock comes or goes (the shared
+    `change`) and the saved choice differs, so Button shows "In the bar" checked once the dock registers.
+  - **ND3-P2 + R3-D2:** the guide's dialog was the scroller and the practice nook (fixed inside it) scrolled with the steps, up to half out of
+    the dialog. The dialog is now a non-scrolling flex box and the form scrolls inside it (`dialog[open]:has(>.x3g)`), with the practice nook's
+    gutter a margin on the form's hand side so the form's scrollbar sits clear of the nook. The nook stays in its corner at any scroll.
+  - **R3-D1:** the dock cell has `min-inline-size:max-content` and 0.5rem inline padding, and the dock host `min-inline-size:fit-content`, so
+    the inset ring has a gap around the label (31 px cell, 31 px label before: now 47 px, 8 px each side).
+  - **R3-D3:** the menu's quick row is a roving tabindex: one button at 0 (the last focused, else slot 1), the others -1; arrows move as before.
+  - **Cards:** nook.md (submenu Escape and ←, hover and the strip tooltip, the guide's scrolling, one Tab stop).
+  - **Decision (D-pending):** raise `nook: menu` 3.4 -> 3.5 KB (3.44 measured). **Why:** the roving tabindex (about 35 B over). **Alternatives:** make the quick row's Tab order a CSS-only change (not possible: tabindex is an attribute).
+  - **Decision (D-pending):** raise `nook: guide` 3.5 -> 3.6 KB (3.55 measured). **Why:** the scrolling-form rules and the margin gutter (47 B over). **Alternatives:** keep the dialog as the scroller and move the practice nook out of it (it mounts in the dialog by design).
+  - **Decision (D-pending):** raise `nook: desktop` 5.4 -> 5.5 KB (5.41 measured; the entry had 3 B of headroom). **Why:** the hover rule (6 B over). **Alternatives:** a core tooltip hook (core is at its budget).
+  - **Decision (D-pending):** the guide's practice-nook gutter is a margin on a form that scrolls inside a non-scrolling dialog, not padding on the scrolling dialog. **Why:** a fixed child of a scroller scrolls with it; a margin also keeps the form's scrollbar off the nook. **Alternatives:** `position:sticky` on the nook (it lives in its own shadow root, fixed to the dialog).
+  - **Found upstream (core, not touched):** a core menu's hover timer can still call `showPopover` on a submenu after the menu was removed from the page (seen in a test that removed the frame while the real mouse rested on Button: "Invalid on disconnected popover elements"). The nook test moves the mouse away and waits first.
+  - Tests (Chromium + Firefox): nook.test.js "desktop trial round 3 (P5.38)" (Escape and ← in submenus with real keys, Side then Button with a real mouse and no logged error, the saved In the bar after a reload, the dock cell's room for the ring, the quick row's single Tab stop, the practice nook inside a scrolled guide), nook-desktop.test.js "desktop trial round 3 (P5.38)" on PC and Mac (a hover on the focused nook shows no tooltip, with a control); nd-a8 now reads the form's margin.
 
 ## Phase 6 — App migrations
 
