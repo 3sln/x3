@@ -246,7 +246,7 @@ function define(win) {
       p.input.addEventListener('blur', () => { from = null; });
       // A phone's keyboard would cover an inline list: touching the field there opens the results as a sheet instead.
       let sheet = null;
-      const compact = () => inline && ui.win.matchMedia?.('(pointer:coarse)').matches && (ui.env().compact || ui.win.innerHeight < 500); // a phone, either way up: a landscape keyboard would cover an inline list
+      const compact = () => inline && ui.mq('(pointer:coarse)') && (ui.env().compact || ui.win.innerHeight < 500); // a phone, either way up: a landscape keyboard would cover an inline list
       p.input.addEventListener('mousedown', e => { if (compact()) e.preventDefault(); }); // no focus (no keyboard) on the inline field
       p.input.addEventListener('click', () => { // opened on click: a sheet opened on the press would take the click that follows it
         if (!compact()) return;

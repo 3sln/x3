@@ -1274,7 +1274,7 @@ describe('select: trial round 2', () => {
     await frames(8); await sleep(100);
     expect(f.getBoundingClientRect().height, 'the frame did not grow').to.equal(h);
     expect(getComputedStyle(f).position, 'nor leave the page').to.not.equal('fixed');
-    expect(sel.shadowRoot.querySelector('x3ui-popover').presentation, 'a mouse press: a popover').to.equal('popover');
+    expect(sel.shadowRoot.querySelector('x3ui-popover').presentation, 'the phone is in touch mode: a mouse press is a finger, so a sheet').to.equal('sheet');
     ac.abort();
   });
 });

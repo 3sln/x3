@@ -80,8 +80,12 @@ export const densityCss = () => `:where(*,:host){${DENSITY_DERIVED}}`;
  * The x3.tokens layer: static scales, the baked default theme, and the input/preference
  * defaults. Starts with the layer order so any subset a shadow root adopts orders correctly.
  */
+/** A hover style: only where something hovers (`@media (hover:hover)`, so a tap leaves no sticky hover) and not in touch mode (`install(doc, {input: 'touch'})` sets `--x3-input`, which reaches shadow roots). */
+export const hover = css => `@media (hover:hover){@container not style(--x3-input:touch){${css}}}`;
+
 export const tokensCss = () => `${LAYERS}@layer x3.tokens{:root{${STATIC_TOKENS}${DEFAULT_DECLS}${INHERITED_DEFAULTS}}
 @media (pointer:coarse){:root{--x3-density:1;--x3-hit:2.75rem}}
+:root[data-x3-input=touch]{--x3-density:1;--x3-hit:2.75rem}
 @media (prefers-reduced-motion:reduce){:root{--x3-motion-scale:0}}
 @media (prefers-contrast:more){:root{--x3-contrast:1}}
 }`;

@@ -1,12 +1,11 @@
-import {install} from '@3sln/ui';
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
-import touch, {TH, LOCK} from '@3sln/ui/nook/touch';
+import {TH, LOCK} from '@3sln/ui/nook/touch';
 import {FAST} from '@3sln/ui/fields';
 import {cell} from '@3sln/dodo/reactive';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
-import {deviceFrame} from './device.js';
+import {deviceFrame, installOnDevice} from './device.js';
 
 // The nook lab: a podcast player on a phone (an iframe, so the nook's layers stay inside it) with one quick
 // item of each shape, the fast-path thresholds as knobs beside it (each shows its value; they edit FAST live),
@@ -105,7 +104,7 @@ export default driver => {
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = install(doc, {app: 'nook-lab'}), {commands, settings} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster});
+    const ui = installOnDevice(doc, {app: 'nook-lab'}), {commands, settings} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster});
     const v = {shuffle: cell(false), speed: cell(1), chapter: cell(3), volume: cell(60)};
     const pct = x => `${x}%`, paint = () => { doc.getElementById('state').textContent = `Speed ${v.speed.getValue()}× · Volume ${v.volume.getValue()}% · Chapter ${v.chapter.getValue()} · Repeat ${v.shuffle.getValue() ? 'on' : 'off'}`; };
     const offs = Object.values(v).map(c => c.onDirty(paint));
@@ -165,7 +164,6 @@ export default driver => {
     };
     const redraw = () => { if (n.frame.trace) draw({phase: 'idle'}); };
     const onTrace = e => draw(e.detail);
-    n.frame.zoneMouse = true; // without a touch screen the mouse swipes from the zone too
     n.frame.addEventListener('x3ui-nook-trace', onTrace);
     const trace = on => { n.frame.trace = !!on; on ? doc.body.append(cv) : cv.remove(); readout.hidden = !on; };
     trace(true);
@@ -174,7 +172,6 @@ export default driver => {
     feed.innerHTML = Array.from({length: 40}, (_, i) => `<p>Line ${i + 1}: scroll this list with a swipe that starts near the nook, or one that starts on it.</p>`).join('');
     win.setTimeout(redraw, 300); // the zone's ring, once the handle is laid out
     n.frame.setPref({hinted: true}); // the lab skips the first-run hint
-    if (!win.matchMedia('(any-pointer:coarse)').matches) offs.push((l => () => l.dispose())(n.frame.use(touch)));
     signal.addEventListener('abort', () => {
       offs.forEach(f => f()); n.frame.removeEventListener('x3ui-nook-trace', onTrace); Object.assign(FAST, DEFAULTS); Object.assign(TH, TH_DEFAULTS);
       doc.body.replaceChildren(); n.dispose(); toaster.dispose(); ui.dispose(); container.replaceChildren();

@@ -14,6 +14,7 @@
 // `tick()`, and answers `el.move(x, y)` and `el.end(commit)`. A `hint` control answers `el.key(event)` -> 'done' | 'cancel' |
 // true (handled) | false, `el.end(commit)` and `el.say` (what a screen reader should hear now).
 import {FAST, dragSpots, dragPick, rangeAt, read, widest} from './schema.js';
+import {hover} from '../../core/tokens.js';
 
 export {dragSpots, dragPick, rangeAt};
 
@@ -22,7 +23,7 @@ export const FAST_CSS = `
   box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);font:var(--x3-text-md)/1.2 var(--x3-font-ui)}
 .x3f-strip button{flex:none;display:grid;place-items:center;min-block-size:2.75rem;min-inline-size:2.75rem;padding:0 var(--x3-space-3);border:0;border-radius:calc(var(--x3-strip-radius) - var(--x3-strip-pad));
   background:none;color:inherit;font:inherit;cursor:pointer;--x3-icon-size:1.25rem}
-.x3f-strip button:hover{background:var(--x3-state-hover)}
+${hover('.x3f-strip button:hover{background:var(--x3-state-hover)}')}
 .x3f-strip button[aria-pressed=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);font-weight:600}
 .x3f-strip input{flex:1;min-inline-size:6rem;accent-color:var(--x3-accent)}
 .x3f-strip output{text-align:center;font-variant-numeric:tabular-nums}

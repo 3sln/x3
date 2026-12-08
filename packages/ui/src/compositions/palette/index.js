@@ -12,12 +12,14 @@ import {fold, install as picker} from '../pick/index.js';
 import {commandRow, runCommand} from '../pick/commands.js'; // shared with search
 import {prepare, score} from '../search/lexical.js'; // the same matcher search uses: abbreviations, a transposition
 import {matches} from '../../core/keys-identity.js';
+import {hover} from '../../core/tokens.js';
 
 export {commandRow, runCommand};
 export const KEYS = ['Mod+K', 'Mod+Shift+P'];
 // the "Add shortcut" row action (the pick's sibling action button): shown on the highlighted or hovered row, for a pointer; Alt+Enter from the field
-const ADD_CSS = `.line:not(:hover) .row[aria-selected=false]+.act{visibility:hidden}
-@media not (any-pointer:fine){.act{display:none}}`;
+const ADD_CSS = `${hover('.line:not(:hover) .row[aria-selected=false]+.act{visibility:hidden}')}
+@media not (any-pointer:fine){.act{display:none}}
+@container style(--x3-input:touch){.act{display:none}}`;
 
 /** The commands source for a pick: `run(text)` lists or filters the commands driver. */
 export function commandsSource(ui, commands, {showUnavailable = false, label, order = 5} = {}) {

@@ -33,7 +33,7 @@ Three separate signals decide behaviour. Never use the user agent.
 | Hit targets | At least 44px (`--x3-hit`) | At least 24px; visual size 32 to 40px |
 | Density | Touch (48px controls) | Comfortable (40px), or compact (32px) where opted in |
 | Text size | Body and inputs at least 16px (iOS zooms into smaller fields) | 14px allowed in compact |
-| Hover | Never required | Extra only: reveals L3 buttons and state layers. Wrap every hover style in `@media (hover: hover)` |
+| Hover | Never required | Extra only: reveals L3 buttons and state layers. Wrap every hover style in `@media (hover: hover)` (a tap leaves no sticky hover) |
 | Keyboard | On-screen keyboard: keep the focused field and its action visible; dock toolbars to `--x3-keyboard-inset` | Every action has a default shortcut; Esc closes the top layer |
 | Safe areas | Bars and sheets pad with `--x3-inset-*` | n/a |
 | Gestures | Drag a sheet's top (edge, grip and title) down to dismiss (30% of its height, or faster than 0.6px/ms), or tap the grip. Never override the system edge-back gesture | None required |
@@ -51,3 +51,9 @@ One convention per medium; the same words everywhere: **Cancel** discards, **Don
 **Hit area.** `--x3-hit` follows input type, not density: a compact desktop control still has a 24px hit area, a touch control 44px. The hit area is a pseudo-element sized `max(control, --x3-hit)`.
 
 See also: [Principles](./?c=%2Fprinciples.md), [Tokens](./?c=%2Ftokens.md) (density), [Conventions](./?c=%2Fconventions.md) (gestures).
+
+## Hover
+
+Hover only means hover. Touch screens still send `pointerover` and compatibility `mouse*` events and keep `:hover` on the tapped element, so ui decides by each event's `pointerType` (`mouse` and `pen` hover, `touch` never does), never uses `mouse*` events for hover, and wraps hover styles in `@media (hover: hover)`; yours should too.
+
+A phone demo or a kiosk on a machine with a mouse installs in touch mode, `install(document, {input: 'touch'})`: the mouse is a finger (events read `pointerType: 'touch'`, a press-hold is a long-press, a hover is nothing), `ui.env()` and `ui.mq()` answer touch, so the nook loads its touch layer and selects open as sheets, and no hover style applies (`:root` carries `data-x3-input="touch"` and `--x3-input: touch`; guard your own with `@media (hover: hover) { @container not style(--x3-input: touch) {…} }`). Apps leave it off.

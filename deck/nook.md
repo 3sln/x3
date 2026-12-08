@@ -373,11 +373,7 @@ search.provide({id: 'books', label: 'Books', search: (q, o) => library.search(q,
 
 With a mouse or trackpad the frame loads its keyboard layer. Given the [keymap](./?c=%2Fkeymap.md) driver, the nook mounts its own `<x3ui-key-hints>` while on, so don't add another. If the app hasn't called `keymap.load()`, the nook loads the remaps saved for its `app` id. The shortcut editor lists `quick.N` only for slots that hold an item.
 
-On a touch device the frame loads its touch layer. To get the touch gestures on a device without a touch screen (a demo, a kiosk), attach the layer yourself:
-
-```js
-n.frame.use((await import('@3sln/ui/nook/touch')).default);
-```
+On a touch device the frame loads its touch layer. To get the touch gestures on a device without a touch screen (a demo, a kiosk), install in touch mode: `install(document, {input: 'touch'})`. The frame then loads the touch layer, and a mouse press-drag works like a finger ([Mobile vs desktop](./?c=%2Fmobile-desktop.md)).
 
 ### Preferences
 
@@ -395,7 +391,7 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 | `nook.holdHints` | hints while holding a key; with the keymap driver and a keyboard |
 | `nook.hinted` | the first-run hint was shown (not listed) |
 
-`n.frame.setPref(patch)` sets several (`{portrait: 'top-left'}`); `n.frame.reset()` puts every nook setting back to its default. A touch layer attached on a device without a touch screen adds the two touch settings.
+`n.frame.setPref(patch)` sets several (`{portrait: 'top-left'}`); `n.frame.reset()` puts every nook setting back to its default. In touch mode (`input: 'touch'`) the two touch settings are there too.
 
 ## Accessibility
 
