@@ -50,7 +50,10 @@ describe('the sheet grip takes no band of its own', () => {
     const top = pop.shadowRoot.querySelector('.surface').getBoundingClientRect().top, hd = pop.querySelector('.mhd');
     expect(grip.getBoundingClientRect().height).to.be.at.least(44);
     expect(hd.getBoundingClientRect().top - top).to.be.at.most(28);
-    const opt = pop.querySelector('.opt'), b = opt.getBoundingClientRect();
+    const opt = pop.querySelector('.opt');
+    // the sheet slides in: measure where to press only once it has stopped moving (under load it can still be moving here)
+    for (let last = NaN, i = 0; i < 120; i++) { await new Promise(r => requestAnimationFrame(r)); const t = opt.getBoundingClientRect().top; if (t === last) break; last = t; }
+    const b = opt.getBoundingClientRect();
     expect(b.height).to.be.at.least(44);
     let hits = 0, gripHits = 0;
     opt.addEventListener('click', () => hits++);
