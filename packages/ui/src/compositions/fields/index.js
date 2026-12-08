@@ -9,7 +9,7 @@ import {DEV} from '#dev';
 import {single, sheet} from '../../internal/driver.js';
 import {isCell} from '../../internal/cells.js';
 import {choiceStep, rangeStep} from '../pick/index.js';
-import {BUILTIN, FALLBACK, PRESENTATIONS, defaultRule, check, validate, format, parse, read} from './schema.js';
+import {BUILTIN, FALLBACK, PRESENTATIONS, defaultRule, check, validate, format, parse, read, widest} from './schema.js';
 
 export {BUILTIN, FALLBACK, PRESENTATIONS, FAST, defaultRule, argsField, paramsOf, read} from './schema.js';
 
@@ -22,7 +22,8 @@ export const FIELDS_CSS = `
 .x3f-switch[aria-checked=true]{background:var(--x3-accent);border-color:var(--x3-accent)}
 .x3f-switch[aria-checked=true]::after{inset-inline-start:calc(100% - 1.45rem);background:var(--x3-accent-ink)}
 .x3f-range{display:inline-flex;align-items:center;gap:var(--x3-space-2)}
-.x3f-range output{min-inline-size:3ch;font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
+.x3f-range output{text-align:end;font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
+.x3f-range output::after{content:attr(data-w);display:block;block-size:0;overflow:hidden;visibility:hidden}
 .x3f-color{inline-size:3rem;block-size:2rem;padding:0;border:1px solid var(--x3-fg-muted);border-radius:var(--x3-radius-2);background:none}
 [aria-invalid=true]{border-color:var(--x3-danger)}
 .x3f-reason{display:block;flex:1 0 100%;color:var(--x3-danger-text);font-size:var(--x3-text-sm)}
@@ -111,6 +112,7 @@ function createFields(ui) {
   };
   const rangeControl = (f, {cell, set, signal}) => {
     const r = h('input', {type: 'range', min: f.min, max: f.max, step: f.step ?? 1}), out = h('output', {'aria-hidden': 'true'});
+    out.dataset.w = widest(f, fmt); // reserves the widest readout, so the slider never moves while it changes
     named(r, f, signal);
     const show = v => { out.textContent = fmt(f, v); r.setAttribute('aria-valuetext', out.textContent); };
     follow(signal, [cell], () => { const v = read(cell); r.value = String(v); show(v); });

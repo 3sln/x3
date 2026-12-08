@@ -74,6 +74,14 @@ describe('fields: built-in controls', () => {
     input.value = '2';
     input.dispatchEvent(new Event('change'));
     expect(out).to.deep.equal([2]);
+    // the readout reserves its widest value, so neither it nor the slider moves while the value changes
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, fl.css.fields];
+    offs.push(() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== fl.css.fields); });
+    const box = () => { const a = input.getBoundingClientRect(), o = r.querySelector('output').getBoundingClientRect(); return [a.left, a.width, o.width]; };
+    const at = v => { input.value = v; input.dispatchEvent(new Event('input')); return box(); };
+    const first = at('0.5');
+    for (const v of ['1', '1.25', '2.75', '3']) expect(at(v), `at ${v}`).to.deep.equal(first);
+    expect(first[2]).to.be.above(0);
     const n = put(fl.control({id: 'n', type: 'number', label: 'Port', min: 1, max: 9}, {cell: cell(3), set: x => out.push(x), surface: 'row'}));
     n.value = '12';
     n.dispatchEvent(new Event('change'));

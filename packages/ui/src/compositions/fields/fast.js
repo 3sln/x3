@@ -12,7 +12,7 @@
 // A `drag` control also gets `origin: {x, y}`, `side` (+1 right, -1 left: away from the thumb) and `tick()`, and
 // answers `el.move(x, y)` and `el.end(commit)`. A `hint` control answers `el.key(event)` -> 'done' | 'cancel' |
 // true (handled) | false, `el.end(commit)` and `el.say` (what a screen reader should hear now).
-import {FAST, dragSpots, dragPick, rangeAt, read} from './schema.js';
+import {FAST, dragSpots, dragPick, rangeAt, read, widest} from './schema.js';
 
 export {dragSpots, dragPick, rangeAt};
 
@@ -24,7 +24,8 @@ export const FAST_CSS = `
 .x3f-strip button:hover{background:var(--x3-state-hover)}
 .x3f-strip button[aria-pressed=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);font-weight:600}
 .x3f-strip input{flex:1;min-inline-size:6rem;accent-color:var(--x3-accent)}
-.x3f-strip output{min-inline-size:4.5ch;text-align:center;font-variant-numeric:tabular-nums}
+.x3f-strip output{text-align:center;font-variant-numeric:tabular-nums}
+.x3f-strip output::after{content:attr(data-w);display:block;block-size:0;overflow:hidden;visibility:hidden}
 .x3f-drag{position:fixed;inset:0;pointer-events:none;color:var(--x3-fg);font:var(--x3-text-md)/1.2 var(--x3-font-ui)}
 .x3f-drag>*{position:fixed;box-sizing:border-box;transform:translate(-50%,-50%);white-space:nowrap}
 .x3f-o{padding:.45rem 1rem;border-radius:var(--x3-radius-full);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);
@@ -91,6 +92,7 @@ export function provideFast(fl, ui) {
     Object.assign(r, {type: 'range', min: f.min, max: f.max, step: st});
     name(r, f);
     out.setAttribute('aria-hidden', 'true');
+    out.dataset.w = widest(f, fmt);
     const show = n => { r.value = String(n); out.textContent = fmt(f, n); r.setAttribute('aria-valuetext', out.textContent); };
     const put = n => { n = snap(f, n); show(n); if (n !== v) { v = n; set(n); } };
     const btn = (key, d, text) => {

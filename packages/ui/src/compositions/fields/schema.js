@@ -63,6 +63,9 @@ export function validate(type, field, value) {
 }
 
 /** A value as text: the field's own `format`, else its type's, else `String(value)`. */
+/** The widest readout a range can show (its ends and one step in from each), so the readout can reserve its width. */
+export const widest = (f, fmt) => [f.min, f.max, f.min + (f.step ?? 1), f.max - (f.step ?? 1)].map(v => fmt(f, v)).reduce((a, b) => (b.length > a.length ? b : a));
+
 export function format(type, field, value) {
   try { return String(field.format ? field.format(value) : type?.format ? type.format(value, field) : value ?? ''); } catch { return String(value ?? ''); }
 }
