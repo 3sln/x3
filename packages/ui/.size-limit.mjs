@@ -30,15 +30,16 @@ const coreExternal = {
       const fast = /\/fields\/fast\.js$/.test(file); // the fast-path controls nook's layers share: their own entry
       const dodo = /\/src\/internal\/dodo\.js$/.test(file); // the dodo seam (settings, keymap): its own entry
       const back = /\/src\/internal\/back\.js$/.test(file); // the close-request stepper (keymap, settings, feedback): its own entry
+      const overlay = /\/src\/internal\/overlay\.js$/.test(file); // the shared top overlay (feedback's toolbar, apps): its own entry
       const position = /\/nook\/position\.js$/.test(file); // nook's DOM-free position rules, shared by its frame and layers: their own entry
       const capture = /\/compositions\/capture\/index\.js$/.test(file) && !/\/compositions\/capture\//.test(from); // the capture session: its own entry
-      return position || capture || shared || pick || commands || shell || driver || spine || cells || fast || dodo || back ? {path: stable(file), external: true} : undefined;
+      return overlay || position || capture || shared || pick || commands || shell || driver || spine || cells || fast || dodo || back ? {path: stable(file), external: true} : undefined;
     });
   },
 };
 const modifyEsbuildConfig = config => ({...config, plugins: [...(config.plugins ?? []), lazy]});
 const composition = config => ({...config, plugins: [...(config.plugins ?? []), lazy, coreExternal]});
-const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\/|spine\/|internal\/(driver|cells|dodo|back)/.test(path) ? composition : modifyEsbuildConfig});
+const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\/|spine\/|internal\/(driver|cells|dodo|back|overlay)/.test(path) ? composition : modifyEsbuildConfig});
 
 export default [
   entry('@3sln/ui (core)', 'src/core/index.js', 26.71), // 26.70 (26,701 B): + the grip is a button (the popover's one in its shadow root; the label, tap and Enter load with the drag code), the base sheet's tap-highlight for ui's own elements, `dirty` dialogs load the lazy part (P5.55, D-pending; was 26.7, +44 B after trimming); 26.66 (26,657 B): + layers.inClosed, the closed-layer test commands and keys use (P5.42, D-pending; was 26.6); 26.6 after P5.35 (the check in icon menus, hover only after a real move; paid for in the same files: tidier button selectors, the redundant submenu placement and separator form dropped); 25.64 after context, keys and commands became opt-in drivers (P5.6; was 35, D071)
@@ -52,6 +53,7 @@ export default [
   entry('internal: composition drivers (shared by every composition)', 'src/internal/driver.js', 0.7),
   entry('internal: cells (shared by the drivers)', 'src/internal/cells.js', 0.6), // 0.48: cell, derive, constant, isCell, ready (P5.8; was the public @3sln/ui/cell)
   entry('internal: back stepper (CloseWatcher levels, shared by keymap, settings and feedback)', 'src/internal/back.js', 0.3),
+  entry('@3sln/ui/overlay (shared top overlay)', 'src/internal/overlay.js', 1.3),
   entry('internal: dodo seam (an app-passed instance or one shared default, loaded on demand)', 'src/internal/dodo.js', 0.6), // 0.54: dodoFor (P5.12)
   entry('@3sln/ui/ui-flags', 'src/spine/ui-flags.js', 3), // 2.92: + toData/fromData/flags() for user conditions (P5.9; was 2.7)
   entry('@3sln/ui/keys', 'src/spine/keys.js', 5.35), // 5.32 (5,323 B): + bindings follow the layer they sit in: closed layers are off, overLayers defaults on inside the held layer (P5.42, D-pending; was 5.2); 5.14: + a focused scroll container keeps its scrolling keys (P5.22; was 5); 4.96: + binding records (command source, own/inherited when, args), the bindings cell (P5.9; was 4.5)
