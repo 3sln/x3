@@ -25,15 +25,18 @@ export const SELECT_CSS = `
 .trigger:focus-visible{outline-offset:0}
 .trigger[aria-invalid=true]{border-color:var(--x3-danger)}
 .trigger[aria-disabled=true]{opacity:.45;cursor:not-allowed}
-.value{flex:1;display:flex;align-items:center;gap:var(--x3-space-2);min-inline-size:0;overflow:hidden}
+.value{flex:1;display:flex;align-items:center;gap:var(--x3-space-2);min-inline-size:0;overflow:hidden;container-type:inline-size}
 .value[data-empty]{color:var(--x3-fg-muted)}
 .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .d{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
-.value .d{flex:none;max-inline-size:40%}
+.value .t{flex:0 1 auto}
+.value .d{flex:0 100 auto;min-inline-size:0;max-inline-size:40%} /* the detail gives way first: it shrinks, then hides, before the label truncates */
+@container (max-inline-size:12ch){.d{display:none}}
 .chev{flex:none;color:var(--x3-fg-muted);--x3-icon-size:1.25rem}
 .ic{flex:none;display:inline-grid;place-items:center;--x3-icon-size:1.25rem}
 x3ui-popover::part(surface){display:flex;flex-direction:column;overflow:hidden}
 x3ui-popover:not(:state(sheet))::part(surface){padding:0}
+x3ui-popover:state(sheet){min-block-size:min(var(--x3sel-keep,0px),calc(100dvh - var(--x3-keyboard-inset,0px) - 3rem))} /* while the filter has text the sheet keeps the height it had, so the field stays put */
 .filter{position:relative;flex:none;padding:var(--x3-space-1)}
 .filter[hidden]{display:none}
 .filter input{inline-size:100%;box-sizing:border-box;padding-inline-start:2.1rem}
@@ -50,13 +53,18 @@ x3ui-popover:not(:state(sheet))::part(surface){padding:0}
 .sep{block-size:0;margin:var(--x3-space-1) var(--x3-space-3);border-block-start:1px solid var(--x3-line)}
 .ic.gap{inline-size:1.25rem}
 .o .txt{flex:1;min-inline-size:0;display:grid}
+.o .d{overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere}
 .ck{flex:none;--x3-icon-size:1.25rem;visibility:hidden}
 .o[aria-selected=true] .ck{visibility:visible}
 .g{padding:var(--x3-space-2) var(--x3-space-3) var(--x3-space-1);font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);letter-spacing:.04em}
 mark{background:none;color:inherit;font-weight:var(--x3-weight-strong);text-decoration:underline}
 .msg{flex:none;padding:var(--x3-space-4);text-align:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .msg:empty{display:none}
+.err{display:none;align-items:center;gap:var(--x3-space-1);padding-block-start:var(--x3-space-1);font-size:var(--x3-text-sm);overflow-wrap:anywhere;--x3-icon-size:1rem}
+.err x3ui-icon{flex:none}
 @media (forced-colors:active){
+.trigger[aria-invalid=true]~.err{display:flex;color:CanvasText}
+.trigger[aria-invalid=true]{border-width:2px}
 .trigger{border-color:ButtonText;background:ButtonFace;color:ButtonText}
 .trigger:focus-visible{outline:2px solid Highlight}
 .o{forced-color-adjust:none}
@@ -113,7 +121,7 @@ function define(win) {
     static formAssociated = true;
     static get observedAttributes() { return ['value', 'disabled', 'required', 'placeholder', 'aria-label', 'aria-description', 'aria-describedby', 'aria-labelledby', 'aria-invalid', 'aria-errormessage']; }
 
-    #int; #id = `x3sel-${++uid}`; #trigger; #valueEl; #pop; #filterBox; #filter; #list; #msg; #count;
+    #int; #id = `x3sel-${++uid}`; #trigger; #valueEl; #pop; #filterBox; #filter; #list; #msg; #count; #err; #errText; #keep = false;
     #opts = []; #src = null; #off = null; #known = new Map(); #v; #dv; #q = ''; #view = []; #at = -1; #rows = []; #composing = false;
     #fn = null; #ac = null; #state = 'ready'; #debounce = 0; #owner = null; #ahead = ''; #aheadAt = 0; #was = false; #fsOff = false; #mo = null; #ready = false;
     #searchable = false; #unwatch = null; #via = ''; #touch = false; #pin = false; #ro = null; #bad = false; #iconCol = false;
@@ -135,11 +143,13 @@ function define(win) {
       this.#list = h('div', {class: 'list', part: 'list', role: 'listbox', id: `${id}-l`});
       this.#msg = h('div', {class: 'msg', part: 'message', role: 'status'});
       this.#count = h('div', {class: 'x3-sr-only', role: 'status', 'aria-live': 'polite'});
+      this.#err = h('div', {class: 'err', part: 'error', 'aria-hidden': 'true'}, h('x3ui-icon', {key: 'error'}), this.#errText = h('span'));
       this.#pop = h('x3ui-popover', {part: 'popup', exportparts: 'surface:popup-surface', role: 'none', placement: 'bottom-start'}, this.#filterBox, this.#list, this.#msg, this.#count);
-      root.append(this.#trigger, this.#pop);
+      root.append(this.#trigger, this.#err, this.#pop);
       this.#pop.opened = () => this.#opened();
       this.#pop.addEventListener('toggle', e => this.#toggled(e.newState === 'open'));
       this.#trigger.addEventListener('pointerdown', e => { this.#was = this.#pop.open; this.#via = e.pointerType; });
+      this.#trigger.addEventListener('mousedown', e => { if (e.button === 0 && !this.disabled && !this.#fsOff) { e.preventDefault(); this.#trigger.focus({preventScroll: true}); } }); // focus without scrolling: a trigger partly under the edge still opens, like a native select
       this.#trigger.addEventListener('click', () => { const was = this.#was; this.#was = false; if (was || this.#pop.open) this.hide(); else this.show(); });
       this.#list.addEventListener('mousedown', e => e.preventDefault()); // focus stays where it is
       this.#list.addEventListener('click', e => { const i = this.#rowAt(e); if (i >= 0) this.#pick(this.#view[i]); });
@@ -287,10 +297,15 @@ function define(win) {
       const t = this.#trigger;
       if (!t) return;
       const root = this.getRootNode(), words = n => { let out = ''; const walk = x => { if (x === this || x.localName === 'x3ui-select') return; if (x.nodeType === 3) out += x.data; else for (const c of x.childNodes) walk(c); }; walk(n); return out.replace(/\s+/g, ' ').trim(); }; // a wrapping label's text without this select's own options
-      const text = ids => ids?.split(/\s+/).map(i => { const e = root.getElementById?.(i); return e ? words(e) : ''; }).filter(Boolean).join(' ') ?? '';
+      const texts = ids => ids?.split(/\s+/).map(i => { const e = root.getElementById?.(i); return e ? words(e) : ''; }).filter(Boolean) ?? [];
+      const text = ids => texts(ids).join(' ');
       const name = (this.getAttribute('aria-label') ?? (this.hasAttribute('aria-labelledby') ? text(this.getAttribute('aria-labelledby')) : [...this.labels].map(words).join(' '))).trim();
       const shown = this.#bad || this.getAttribute('aria-invalid') === 'true';
-      const d = [this.getAttribute('aria-description'), text(this.getAttribute('aria-describedby')), shown ? text(this.getAttribute('aria-errormessage')) || (this.#bad ? this.validationMessage : '') : ''].filter(Boolean).join('. ');
+      const bad = shown ? text(this.getAttribute('aria-errormessage')) || (this.#bad ? this.validationMessage : '') : '';
+      const all = [this.getAttribute('aria-description')?.trim(), ...texts(this.getAttribute('aria-describedby')), bad].filter(Boolean);
+      const parts = all.filter((x, i) => all.indexOf(x) === i && !all.some((y, j) => j !== i && y.length > x.length && y.includes(x))); // each text once, however many ways it was given
+      const d = parts.reduce((a, x) => a ? a + (/[.!?…:;]$/.test(a) ? ' ' : '. ') + x : x, '');
+      this.#errText.textContent = bad;
       name ? t.setAttribute('aria-label', name) : t.removeAttribute('aria-label');
       d ? t.setAttribute('aria-description', d) : t.removeAttribute('aria-description');
       this.#list.setAttribute('aria-label', name);
@@ -306,8 +321,10 @@ function define(win) {
       this.#name();
       const pres = this.getAttribute('presentation'); // auto (default), popover or sheet: forwarded to the popup; a touch opens the sheet under auto
       this.#touch = this.#via === 'touch';
+      const mouse = this.#via === 'mouse';
       this.#via = '';
-      pres && (pres !== 'auto' || !this.#touch) ? this.#pop.setAttribute('presentation', pres) : this.#touch ? this.#pop.setAttribute('presentation', 'sheet') : this.#pop.removeAttribute('presentation');
+      this.#keep = false; this.#pop.style.removeProperty('--x3sel-keep');
+      pres && (pres !== 'auto' || !this.#touch) ? this.#pop.setAttribute('presentation', pres) : this.#touch ? this.#pop.setAttribute('presentation', 'sheet') : mouse ? this.#pop.setAttribute('presentation', 'popover') : this.#pop.removeAttribute('presentation'); // a mouse open is a popover even in a narrow frame
       this.#filter.placeholder = String(i18n.text(this, tr => tr('Search options'), SCOPE));
       this.#pop.style.minInlineSize = `${this.#trigger.offsetWidth}px`;
       this.#pop.style.setProperty('--x3ui-popover-max-inline-size', `max(22rem,${this.#trigger.offsetWidth}px)`);
@@ -430,6 +447,8 @@ function define(win) {
     }
     #typed() {
       this.#q = this.#filter.value;
+      if (this.#q && !this.#keep && this.#pop.presentation === 'sheet') { this.#keep = true; this.#pop.style.setProperty('--x3sel-keep', `${this.#pop.offsetHeight}px`); }
+      else if (!this.#q && this.#keep) { this.#keep = false; this.#pop.style.removeProperty('--x3sel-keep'); }
       this.#pin = !this.#q;
       if (this.#fn) { this.#ac?.abort(); win.clearTimeout(this.#debounce); this.#debounce = win.setTimeout(() => this.#load(this.#q), 200); } else this.#render();
     }

@@ -74,7 +74,7 @@ Above 8 options the popup opens with a filter field at the top (a search icon an
 | `search` | `auto` (default), `always` or `never`. An async list is always searchable |
 | `search-threshold` | the option count above which `auto` shows the filter (default 8) |
 
-The popup opens with the current option scrolled into view, and again when the filter is cleared. In a sheet the grip, title and filter stay put; only the options scroll.
+The popup opens with the current option scrolled into view, and again when the filter is cleared. In a sheet the grip, title and filter stay put; only the options scroll, and while the filter has text the sheet keeps the height it had, so the field does not move as the list narrows. A row's detail and disabled reason wrap onto more lines (a long unbroken string breaks too) so it can be read in full.
 
 Large lists stay fast: rows render once per query and the browser skips painting those off screen (1,000 options open in about 70 ms, including the key round trip).
 
@@ -104,7 +104,7 @@ el.renderValue = option => { /* the trigger's content */ };
 | `Escape` | | close, no change, focus back on the trigger |
 | `Tab` | | close, no change, and move on: one `Tab` from the filter or the list reaches the next control (`Shift+Tab` the previous) |
 
-Without a filter, focus stays on the trigger and `aria-activedescendant` points into the list. With a filter, the filter field owns focus. A touch opens the list as a sheet (unless `presentation` says otherwise) and does not focus the filter, which would raise the keyboard over the list; tap the filter to type. A sheet with no filter focuses the listbox. Click or tap opens; choose a row by clicking it; click outside dismisses; scrolling the sheet chooses nothing. Directions mirror in right-to-left text.
+Without a filter, focus stays on the trigger and `aria-activedescendant` points into the list. With a filter, the filter field owns focus. A touch opens the list as a sheet (unless `presentation` says otherwise); a mouse press opens a popover even in a narrow frame, and the keyboard follows the window and does not focus the filter, which would raise the keyboard over the list; tap the filter to type. A sheet with no filter focuses the listbox. A mouse press focuses the trigger without scrolling the page, so a trigger partly under the edge still opens. Click or tap opens; choose a row by clicking it; click outside dismisses; scrolling the sheet chooses nothing. Directions mirror in right-to-left text.
 
 ## Forms and events
 
@@ -117,11 +117,11 @@ Without a filter, focus stays on the trigger and `aria-activedescendant` points 
 | `validity`, `validationMessage`, `checkValidity()`, `reportValidity()`, `setCustomValidity()` | `required` with no value is `valueMissing` |
 | `presentation` attribute | `auto`, `popover` or `sheet` (see [Popover](./?c=%2Fpopover.md)) |
 
-After a failed submit (the `invalid` event) the trigger carries `aria-invalid="true"`, the error border and the validation message as its description, until the value is valid or the form resets (the `:state(user-invalid)` custom state mirrors it); apps can still set `aria-invalid` themselves. `input` then `change` bubble from the element when the user chooses a different option; setting `value` from code fires nothing. `form.reset()` goes back to the `value` attribute, the `selected` child, or empty. It is named by `<label for>`, a wrapping `<label>` (its own text, not the options inside it), `aria-labelledby` or `aria-label`, and carries `aria-describedby`, `aria-invalid` and `aria-errormessage` to its trigger.
+After a failed submit (the `invalid` event) the trigger carries `aria-invalid="true"`, the error border and the validation message as its description, until the value is valid or the form resets (the `:state(user-invalid)` custom state mirrors it); apps can still set `aria-invalid` themselves. `input` then `change` bubble from the element when the user chooses a different option; setting `value` from code fires nothing. `form.reset()` goes back to the `value` attribute, the `selected` child, or empty. It is named by `<label for>`, a wrapping `<label>` (its own text, not the options inside it), `aria-labelledby` or `aria-label`, and carries `aria-describedby`, `aria-invalid` and `aria-errormessage` to its trigger; the host's description and the described-by texts reach the trigger's description once each, however many ways they were given.
 
 ## Styling
 
-The trigger is the field look of the [base sheet](./?c=%2Finstall.md) (surface, line, radius, control height, focus ring), with the chevron padded like the text start. Size it with `inline-size`, or with `--x3-field-inline-size` (also used by every [fields](./?c=%2Ffields.md) control, so a panel can ask for one width); without either, it is wide enough for the longest label, so it never resizes as the value changes. It never grows past its cell: in a narrow grid or flex cell a long value truncates with an ellipsis inside the trigger, and the icon and chevron stay visible.
+The trigger is the field look of the [base sheet](./?c=%2Finstall.md) (surface, line, radius, control height, focus ring), with the chevron padded like the text start. Size it with `inline-size`, or with `--x3-field-inline-size` (also used by every [fields](./?c=%2Ffields.md) control, so a panel can ask for one width); without either, it is wide enough for the longest label, so it never resizes as the value changes. It never grows past its cell: in a narrow grid or flex cell a long value truncates with an ellipsis inside the trigger, and the icon and chevron stay visible. The detail gives way first: it shrinks, then hides, before the label truncates.
 
 | Part | |
 |---|---|
@@ -135,7 +135,7 @@ x3ui-select::part(trigger) { border-radius: var(--x3-radius-full); }
 x3ui-select::part(check) { color: var(--x3-accent); }
 ```
 
-Colours come from tokens, so themes and the generator's output apply. In forced colours the active row is `Highlight`/`HighlightText` (its detail follows), the selected row is outlined with its check, and the trigger uses system colours; rows are at least 44px tall on coarse pointers, and nothing animates under reduced motion beyond the popover's own fade.
+Colours come from tokens, so themes and the generator's output apply. In forced colours the active row is `Highlight`/`HighlightText` (its detail follows), the selected row is outlined with its check, the trigger uses system colours, and an invalid trigger shows an error icon and its message under the field; rows are at least 44px tall on coarse pointers, and nothing animates under reduced motion beyond the popover's own fade.
 
 In a [toolbar](./?c=%2Ftoolbar.md) an `x3ui-select` is pinned like a native one and folds into More as a submenu of radio rows when it cannot keep its selected text readable.
 
