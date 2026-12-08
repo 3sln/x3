@@ -254,33 +254,13 @@ describe('x3ui-nook-frame: menu and options', () => {
     handleOf(f).dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, composed: true, clientX: r.left, clientY: r.top}));
     expect(await until(() => optionsMenu(f)?.open)).to.equal(true);
     const items = () => [...optionsMenu(f).querySelectorAll('button')].map(b => b.textContent.trim());
-    expect(items()).to.include.members(['Guide', 'Move nook', 'Turn the nook off', 'Reset nook for this app']);
+    expect(items()).to.include.members(['Move nook', 'Turn the nook off', 'Reset nook for this app']);
     expect(items().includes('Side') || items().includes('Button'), 'no side or button choice any more').to.equal(false);
     expect(items().includes('Keyboard shortcuts'), 'only with a keymap driver').to.equal(false);
     handleOf(f).dispatchEvent(new KeyboardEvent('keydown', {key: 'F10', shiftKey: true, bubbles: true, composed: true, cancelable: true}));
     expect(await until(() => optionsMenu(f)?.open)).to.equal(true);
     [...optionsMenu(f).querySelectorAll(':scope > button')].find(b => b.textContent.trim() === 'Turn the nook off').click();
     expect(state(f, 'off')).to.equal(true);
-  });
-
-  it('the guide is a labelled dialog the nook mounts in; an app modal over it suspends the nook but not the guide', async () => {
-    const f = mount({on: true});
-    await frames(2);
-    await f.open('guide');
-    const d = document.querySelector('dialog[open]');
-    expect(d).to.not.equal(null);
-    expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent).to.equal('The nook');
-    expect(await until(() => f.scoped)).to.equal(true);
-    const app = document.createElement('dialog');
-    document.body.append(app);
-    made.push(app);
-    app.showModal();
-    expect(await until(() => f.suspended)).to.equal(true);
-    expect(d.open).to.equal(true, 'nook\'s own dialog is not closed by the suspension');
-    app.close();
-    d.close();
-    await until(() => !f.suspended && !f.scoped);
-    expect(handleOf(f).hidden).to.equal(false);
   });
 
   it('open() re-checks after the lazy load: turned off meanwhile, nothing opens', async () => {
@@ -307,14 +287,14 @@ const withTouch = async fn => { // ui.env().touch as on a phone (the media queri
   try { return await fn(); } finally { ui.env = env; }
 };
 
-describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
+describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
   it('the first time the nook appears in an app: one calm hint beside it, stored as shown, gone on Got it, never again', async () => {
     const f = mount({on: true});
     expect(await until(() => hintOf(f)?.matches(':popover-open'))).to.equal(true);
     expect(f.prefs.hinted).to.equal(false, 'not stored yet: a page that goes away at once shows it again');
     expect(hintOf(f).getAttribute('role')).to.equal('note');
     const labels = [...hintOf(f).querySelectorAll('button')].map(b => b.textContent);
-    expect(labels).to.deep.equal(['Show me', 'Got it'], 'no side switch without touch');
+    expect(labels).to.deep.equal(['Got it'], 'no side switch without touch');
     const h = handleOf(f).getBoundingClientRect(), r = hintOf(f).getBoundingClientRect();
     expect(r.bottom).to.be.at.most(h.top + 1, 'above the handle');
     hintOf(f).querySelector('button:last-child').click();
@@ -343,51 +323,6 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
       expect(await until(() => side.textContent === 'Right-handed?')).to.equal(true);
       await f.open('menu');
       expect(hintOf(f)).to.equal(null, 'any surface opening dismisses it');
-    });
-  });
-
-  it('the guide teaches with the real nook: it mounts inside with three practice items, and steps tick as they are done', async () => {
-    sample();
-    hinted();
-    const f = mount({on: true});
-    await frames(2);
-    const g = await f.open('guide');
-    const d = g.el;
-    expect(d.open).to.equal(true);
-    expect(await until(() => f.scoped?.name === 'guide')).to.equal(true);
-    const end = [...d.querySelectorAll('form > button')].at(-1);
-    expect(end.textContent, 'the guide ends with Done').to.equal('Done');
-    expect(end.className).to.equal('x3-secondary');
-    expect(f.suspended).to.equal(false);
-    expect(d.contains(f.root.host)).to.equal(true);
-    expect(f.quick().map(s => s.name)).to.deep.equal(['guide.star', 'guide.bell', 'guide.speed'], 'only the practice items');
-    const done = () => d.querySelectorAll('li[data-done]').length;
-    const steps = [...d.querySelectorAll('li')].map(li => li.textContent);
-    expect(steps.some(t => t.includes('hold Alt'))).to.equal(true, 'the keyboard guide on a fine pointer');
-    expect(await f.open('guide')).to.equal(g, 'one guide');
-    await f.open('menu');
-    expect(menuOf(f).open).to.equal(true);
-    expect(d.open).to.equal(true, 'the menu opens inside the guide, which stays');
-    expect(done()).to.equal(1);
-    expect(d.querySelector('[role=status]').textContent).to.contain('Done');
-    f.close();
-    await until(() => !menuOf(f).open && !d.open);
-    expect(await until(() => !f.scoped && !sp.commands.get('guide.star'))).to.equal(true, 'closing the guide drops the practice scope');
-  });
-
-  it('the touch guide: a strip pick and a speed picked on the strip tick their steps', async () => {
-    await withTouch(async () => {
-      hinted();
-      const f = mount({on: true});
-      await frames(2);
-      const {el: d} = await f.open('guide');
-      await until(() => f.scoped);
-      expect([...d.querySelectorAll('li')][1].textContent).to.contain('Swipe sideways');
-      expect(d.querySelector('form').classList.contains('touch')).to.equal(true, 'room at the bottom for the handle');
-      await f.runQuick(1, {source: 'strip'}); // Bell, released on the strip
-      await sp.commands.invoke('guide.speed', 2, {source: 'strip'}); // rest, slide up, pick
-      expect([...d.querySelectorAll('li')].map(li => li.hasAttribute('data-done'))).to.deep.equal([false, true, true, false]);
-      d.close();
     });
   });
 
@@ -465,10 +400,11 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
 });
 
 describe('x3ui-nook-frame: modals, scopes, interactions', () => {
-  it('suspends under a plain dialog.showModal(): handle hidden, menu closed, anchors skip it, commands refused', async () => {
+  it('under a plain dialog.showModal() the nook sits under the scrim, inert, in its own spot: menu closed, anchors skip it, commands refused', async () => {
     sample();
     const f = mount({on: true});
     await frames(2);
+    const before = handleOf(f).getBoundingClientRect(), spot = f.position, was = inset();
     await f.open('menu');
     expect(A.resolve('hints').id).to.equal('nook');
     const d = document.createElement('dialog');
@@ -477,17 +413,57 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     made.push(d);
     d.showModal();
     expect(await until(() => f.suspended)).to.equal(true);
-    expect(handleOf(f).hidden).to.equal(true);
+    await frames(2);
+    expect(handleOf(f).hidden, 'still there').to.equal(false);
+    const now = handleOf(f).getBoundingClientRect();
+    expect([now.left, now.top, now.width, now.height], 'in its spot, not moved or re-hosted').to.deep.equal([before.left, before.top, before.width, before.height]);
+    expect(f.shadowRoot.contains(f.root.host), 'not re-hosted into the dialog').to.equal(true);
+    expect(d.contains(f.root.host)).to.equal(false);
+    expect(f.root.host.inert, 'inert').to.equal(true);
+    // behind the scrim: a point on the handle hits the dialog's backdrop, never the nook
+    const x = Math.min(window.innerWidth - 2, Math.max(2, now.left + now.width / 2)), y = Math.min(window.innerHeight - 2, Math.max(2, now.top + now.height / 2));
+    const top = document.elementFromPoint(x, y);
+    expect(top === d || d.contains(top), 'the scrim is over it').to.equal(true);
+    expect(f.position).to.equal(spot);
+    expect(inset(), 'the bars keep their padding').to.equal(was);
     expect(menuOf(f).open).to.equal(false);
     expect(A.resolve('hints').id).to.equal('viewport');
     expect(A.resolve('status').id).to.equal('viewport');
-    expect(inset()).to.equal('');
     expect((await sp.commands.invoke('nook.menu')).ok).to.equal(false);
     expect((await f.runQuick(0)).ok).to.equal(false);
     expect(sp.commands.get('nook.enabled').enabled).to.equal(true, 'nook.enabled stays reachable (app settings dialog)');
     d.close();
     expect(await until(() => !f.suspended)).to.equal(true);
+    await frames(2);
+    expect(f.root.host.inert).to.equal(false);
+    const after = handleOf(f).getBoundingClientRect();
+    expect([after.left, after.top], 'unchanged after it closes').to.deep.equal([before.left, before.top]);
     expect(handleOf(f).hidden).to.equal(false);
+  });
+
+  it('a sheet (a modal x3ui dialog) and a popover: the sheet puts the nook under its scrim, a popover or toast leaves it live', async () => {
+    const f = mount({on: true});
+    await frames(2);
+    const p = document.createElement('div');
+    p.setAttribute('popover', 'manual');
+    document.body.append(p);
+    made.push(p);
+    p.showPopover();
+    await frames(2);
+    expect(f.suspended, 'a popover does not suspend').to.equal(false);
+    expect(f.root.host.inert).to.equal(false);
+    p.hidePopover();
+    const d = document.createElement('dialog');
+    d.innerHTML = '<p>sheet</p>';
+    document.body.append(d);
+    made.push(d);
+    const shown = ui.dialog(d).show({presentation: 'sheet'});
+    expect(await until(() => f.suspended)).to.equal(true);
+    expect(handleOf(f).hidden).to.equal(false);
+    expect(f.root.host.inert).to.equal(true);
+    d.close('');
+    await shown;
+    expect(await until(() => !f.suspended)).to.equal(true);
   });
 
   it('a frame inside a shadow root sees the modals of its own tree (it observes that root for layers)', async () => {
@@ -507,41 +483,6 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     expect(await until(() => f.suspended)).to.equal(true, 'a modal in the frame\'s shadow tree suspends it');
     f.querySelector('dialog').close();
     expect(await until(() => !f.suspended)).to.equal(true);
-  });
-
-  it('a modal scope: the nook mounts inside the dialog with only that scope\'s items, and works there', async () => {
-    sample();
-    const f = mount({on: true});
-    await frames(1);
-    const d = document.createElement('dialog');
-    d.innerHTML = '<p>Reader</p>';
-    document.body.append(d);
-    made.push(d);
-    const size = cell(1);
-    offs.push(nook.scope('reader', [
-      {name: 'reader.size', kind: 'choice', label: 'Text size', icon: 'search', quick: 2, options: [{value: 1, label: 'S'}, {value: 2, label: 'L'}], value: size, run: v => size.setValue(v)},
-      {name: 'reader.close', label: 'Close reader', icon: 'close', quick: 1, run: () => d.close()},
-    ], {layer: d}));
-    // closed: the scope's items belong to the dialog, so neither the strip nor the menu shows them
-    expect(f.quick().map(s => s.name)).to.not.include.members(['reader.size', 'reader.close']);
-    await f.open('menu');
-    await until(() => rows(f).length);
-    expect(rows(f).map(r => r.textContent).join(' ')).to.not.include('Close reader');
-    f.close();
-    d.showModal();
-    await until(() => f.scoped);
-    expect(f.suspended).to.equal(false);
-    expect(f.scoped.name).to.equal('reader');
-    expect(d.contains(f.root.host)).to.equal(true, 'mounted inside the modal: not inert');
-    expect(handleOf(f).hidden).to.equal(false);
-    expect(f.quick().map(s => s.name)).to.deep.equal(['reader.size', 'reader.close']);
-    expect((await f.runQuick(0, {source: 'test'})).ok).to.equal(true, 'a two-option choice flips');
-    expect(size.getValue()).to.equal(2);
-    await f.open('menu');
-    await until(() => rows(f).length);
-    expect(heads(f)).to.not.include('Go to');
-    d.close();
-    expect(await until(() => !f.scoped && f.shadowRoot.contains(f.root.host))).to.equal(true);
   });
 
   it('a takeover scope is the whole strip while it lives', async () => {
@@ -760,25 +701,6 @@ describe('x3ui-nook-frame: guide and menu details for a mouse (P5.35)', () => {
   const rgb = s => s.match(/[\d.]+/g).slice(0, 3).map(Number);
   const ratio = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
-  it('the keyboard guide opens at its heading (not on Close) and says clicking is enough; running a practice item from the menu\'s quick row ticks its own step', async () => {
-    sample(); hinted();
-    const f = mount({on: true});
-    await frames(2);
-    const g = await f.open('guide'), d = g.el;
-    expect(await until(() => f.scoped?.name === 'guide')).to.equal(true);
-    expect(d.scrollTop, 'at the top').to.equal(0);
-    expect(deep(), 'focus on the heading, with the first step in view').to.equal(d.querySelector('h2'));
-    expect(d.textContent).to.contain('With a mouse, clicking is enough');
-    const step = [...d.querySelectorAll('li')].find(li => li.textContent.includes('Click an item in the menu'));
-    expect(step, 'a step with a pointer path').to.not.equal(undefined);
-    expect(step.hasAttribute('data-done')).to.equal(false);
-    await f.open('menu');
-    expect(await until(() => quickRow(f).length === 3)).to.equal(true);
-    quickRow(f)[0].click(); // Star, from the quick row
-    expect(await until(() => step.hasAttribute('data-done')), 'ticked by a click').to.equal(true);
-    d.close();
-  });
-
   it('forced colours: the shortcut chip in the highlighted row stays readable', async function () {
     cmds([{name: 'k.one', label: 'Alpha', icon: 'home', group: 'K', quick: 1, keys: ['S'], run() {}}]); hinted();
     const f = mount({on: true});
@@ -833,23 +755,6 @@ describe('x3ui-nook-frame: touch round 3 + desktop round 2 (P5.37)', () => {
     f.close();
   });
 
-  it('nd-a8: the guide\'s title is a heading style and its text keeps clear of the practice nook\'s side', async () => {
-    sample(); hinted();
-    const f = mount({on: true});
-    await frames(2);
-    const g = await f.open('guide'), d = g.el;
-    await until(() => f.scoped?.name === 'guide');
-    const form = d.querySelector('form'), h = d.querySelector('h2'), body = getComputedStyle(d.querySelector('p'));
-    expect(parseFloat(getComputedStyle(h).fontSize), 'larger than the body').to.be.above(parseFloat(body.fontSize));
-    expect(parseInt(getComputedStyle(h).fontWeight, 10)).to.be.at.least(600);
-    expect(form.dataset.pos).to.equal('bottom-right');
-    expect(parseFloat(getComputedStyle(form).marginRight), 'room for the nook at the right').to.be.at.least(48);
-    await f.setPosition('bottom-left');
-    expect(await until(() => form.dataset.pos === 'bottom-left')).to.equal(true);
-    expect(parseFloat(getComputedStyle(form).marginLeft)).to.be.at.least(48);
-    d.close();
-  });
-
   it('nd-a9: the sequence hints card has one border (the app\'s popover look is not drawn around it)', async () => {
     hinted();
     const f = mount({on: true});
@@ -890,22 +795,4 @@ describe('x3ui-nook-frame: desktop trial round 3 (P5.38)', () => {
     expect(stops()).to.deep.equal([quickRow(f)[1]]);
   });
 
-  it('ND3-P2 / R3-D2: the practice nook stays inside the guide dialog while the steps scroll', async () => {
-    hinted();
-    const f = mount({on: true});
-    await frames(2);
-    const g = await f.open('guide'), d = g.el;
-    await until(() => f.scoped?.name === 'guide');
-    d.style.maxBlockSize = '300px';
-    await sleep(500); // the dialog's entrance has settled
-    await frames(2);
-    const form = d.querySelector('form'), h = () => handleOf(f).getBoundingClientRect(), box = () => d.getBoundingClientRect();
-    expect(form.scrollHeight, 'there is something to scroll').to.be.above(form.clientHeight + 20);
-    const before = h().top;
-    form.scrollTop = form.scrollHeight;
-    await frames(2);
-    expect(h().top, 'it did not ride up with the steps').to.be.closeTo(before, 1);
-    expect(h().top).to.be.at.least(box().top);
-    d.close();
-  });
 });

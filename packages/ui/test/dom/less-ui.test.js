@@ -60,7 +60,7 @@ describe('the grip is a real button', () => {
     p = ui.dialog(d).show({presentation: 'sheet'});
     await frames(8);
     const r = d.querySelector('.x3-grip').getBoundingClientRect();
-    await click(r.left + r.width / 2, r.top + r.height / 2);
+    await click(r.left + r.width / 2, r.top + 12); // the bar's strip: the lower part of the box lies under the content
     expect(await p).to.equal('');
   });
 

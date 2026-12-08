@@ -4,7 +4,7 @@
 //   - default keys for every nook surface, as commands registrations of its own (stacked over the
 //     frame's key-less `nook.menu` / `nook.options`), so the keymap editor lists and remaps them:
 //     Alt+M menu, Alt+, options, Mod+K find (below search and the palette, which own it when loaded),
-//     Alt+G guide, ? shortcuts, and `quick.1..9` on Alt+1..9 (slot N in strip order);
+//     ? shortcuts, and `quick.1..9` on Alt+1..9 (slot N in strip order);
 //   - HOLD Alt: the keymap driver's hold controller (it already refuses Alt+Shift, VoiceOver, Option-click
 //     and drag, Option-typing, AltGr, Alt+Tab) emits `hold`; while the nook is on and has quick items
 //     the nook answers it with the quick items, badged 1..N left to right like the digit row, plus the
@@ -37,14 +37,14 @@ export const DESKTOP_CSS = `
   font:var(--x3-weight-regular) var(--x3-text-sm)/1.4 var(--x3-font-ui);min-inline-size:16rem;max-inline-size:min(42rem,calc(100vw - 16px))}
 .qh .hd{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3) var(--x3-space-1);color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
 .qh .row{display:flex;flex-wrap:nowrap;overflow:hidden;padding:0 var(--x3-space-2)}
-.qh .q{flex:0 0 4.5rem;display:grid;justify-items:center;align-content:start;gap:.2rem;padding:var(--x3-space-2) 2px var(--x3-space-1);border-radius:var(--x3-radius-3);--x3-icon-size:1.35rem}
+.qh .q{flex:0 0 4.5rem;display:grid;justify-items:center;align-content:start;gap:var(--x3-space-1);padding:var(--x3-space-2) var(--x3-space-1) var(--x3-space-1);border-radius:calc(var(--x3-radius-float) - var(--x3-space-2));--x3-icon-size:1.35rem}
 .qh .q i{font:var(--x3-weight-regular) 12px/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-muted)}
 .qh .q span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.25;text-align:center;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .qh .q[data-off]{opacity:.4}
 .qh .q[data-on]{background:var(--x3-surface-3)}
 .qh ul{list-style:none;contain:inline-size;display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));column-gap:var(--x3-space-4);margin:var(--x3-space-1) 0 0;padding:var(--x3-space-2) var(--x3-space-3) 0;
   border-block-start:1px solid var(--x3-line);font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
-.qh li{display:flex;align-items:center;gap:var(--x3-space-2);padding:.1rem 0}
+.qh li{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-1) 0}
 .qh li span{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qh li kbd{font-size:var(--x3-text-xs)}
 .qh[data-kind=hover]{pointer-events:auto}
@@ -97,7 +97,6 @@ export default function attach(nook) {
     surface('nook.options', 'options', ['Alt+,'], {label: C('Nook options'), icon: 'settings'}),
     // below <x3ui-search> (0) and the palette (-10): with either loaded, Mod+K opens it; without, the menu's field
     surface('nook.find', 'find', ['Mod+K'], {label: C('Find an action'), icon: 'search', group: undefined, overLayers: true, listed: false, allowInEditable: true, priority: -20}),
-    surface('nook.guide', 'guide', ['Alt+G'], {label: C('Guide'), icon: 'info'}),
     surface('nook.keys', 'keys', ['?'], {label: C('Keyboard shortcuts'), icon: 'keyboard', group: undefined}),
     ...Array.from({length: SLOTS}, (_, i) => ({
       name: `quick.${i + 1}`, keys: [`Alt+${i + 1}`], group, overLayers: false, listed: false,
@@ -269,7 +268,7 @@ export default function attach(nook) {
   if (km) {
     if (km.app == null) km.load(nook.app);
     // holding Alt inside a modal that has a nook scope shows that scope's quick items
-    km.configure({holdOverLayers: () => !!nook.scoped});
+    
     offs.push(() => km.configure({holdOverLayers: null}));
     km.addEventListener('hold', onHold);
     ready = true; // <x3ui-key-hints> mounts after this listener, so nook answers an Alt hold first

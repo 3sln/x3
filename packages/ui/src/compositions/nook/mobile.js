@@ -83,17 +83,17 @@ const CSS = `
 .ml .o[data-hot]{border-style:solid;border-color:var(--x3-danger);color:var(--x3-danger-text)}
 .ml .rg{border:3px solid var(--x3-accent);box-shadow:0 0 0 1px var(--x3-surface-float);opacity:0;transform:scale(.6);transition:opacity var(--x3-duration-2),transform calc(var(--x3-motion-scale,1)*${TH.hold - 120}ms) linear 120ms}
 .ml .rg[data-on]{opacity:1;transform:none}.ml .rg[data-held]{border-width:7px}
-.ml .s{direction:ltr;display:flex;block-size:56px;margin-block-start:-28px;padding:0 4px;border-radius:var(--x3-radius-full);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line)}
-.ml .s[data-v]{flex-direction:column;block-size:auto;inline-size:56px;margin:0 0 0 -28px;padding:4px 0}
+.ml .s{--x3-strip-radius:28px;--x3-strip-pad:4px;direction:ltr;display:flex;block-size:56px;margin-block-start:-28px;padding:var(--x3-strip-pad);border-radius:var(--x3-strip-radius);background:var(--x3-surface-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line)}
+.ml .s[data-v]{flex-direction:column;block-size:auto;inline-size:56px;margin:0 0 0 -28px}
 .ml .s[data-rev]{flex-direction:row-reverse}.ml .s[data-v][data-rev]{flex-direction:column-reverse}
 .ml .s[data-dim]{opacity:.35}
 .ml .s[data-g]{inline-size:auto;max-inline-size:min(14rem,60vw);margin:0 0 0 -28px}
 .ml .s[data-g][data-flip]{margin:0;transform:translateX(calc(-100% + 28px))}
 .ml .s[data-g] .i{inline-size:auto;padding:0 var(--x3-space-3);gap:var(--x3-space-2);grid-auto-flow:column;justify-content:start}
 .ml .i .t{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--x3-text-sm)/1.1 var(--x3-font-ui)}
-.ml .i{position:relative;flex:none;display:grid;place-items:center;border-radius:var(--x3-radius-full);--x3-icon-size:1.5rem;transition:transform var(--x3-duration-1) var(--x3-ease-standard)}
+.ml .i{position:relative;flex:none;display:grid;place-items:center;border-radius:calc(var(--x3-strip-radius,28px) - var(--x3-strip-pad,4px));--x3-icon-size:1.5rem;transition:transform var(--x3-duration-1) var(--x3-ease-standard)}
 .ml .i[data-off]{opacity:.4}
-.ml .i[data-hot]{background:var(--x3-accent);color:var(--x3-accent-ink);transform:translate(calc(var(--ax,0) * 8px),calc(var(--ay,-1) * 8px)) scale(1.12)}
+.ml .i[data-hot]{background:var(--x3-accent);color:var(--x3-accent-ink)}
 .ml .i[data-dot]::before,.ml .i[data-more]::after{content:"";position:absolute;inset-block-end:6px;inline-size:5px;block-size:5px;border-radius:50%;background:currentColor}
 .ml .i[data-more]::after{inset-block:4px auto;border-radius:1px;transform:rotate(45deg);background:none;border:solid currentColor;border-width:1.5px 0 0 1.5px}
 .ml .i[data-armed]::after{border-color:var(--x3-accent-ink);transform:translateY(-3px) rotate(45deg)}
@@ -102,7 +102,7 @@ const CSS = `
 .ml .c small{display:block;color:var(--x3-fg-inverse-muted)}
 .ml .p[data-go]{background:var(--x3-accent);color:var(--x3-accent-ink)}
 .sr{position:fixed;inline-size:1px;block-size:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (prefers-reduced-motion:reduce){.ml .i,.ml .x3f-o{transition:none}.ml .i[data-hot]{transform:none}.ml .x3f-o[data-hot]{transform:translate(-50%,-50%)}}
+@media (prefers-reduced-motion:reduce){.ml .i,.ml .x3f-o{transition:none}.ml .x3f-o[data-hot]{transform:translate(-50%,-50%)}}
 @media (forced-colors:active){
 .ml .s,.ml .o,.ml .c,.ml .p,.ml .x3f-o,.ml .x3f-call{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}
 .ml .i[data-hot],.ml .p[data-go]{forced-color-adjust:none;background:Highlight;color:HighlightText}
@@ -239,12 +239,15 @@ export default function attach(nook) {
       const X = g => g.b.axis === 'x';
       const center = (g, i) => (X(g) ? g.x0 : g.y0) + g.dir * (TH.originR + g.w * (i + 0.5));
       // where the strip's line sits across its axis: 92 px from the finger (or the origin, whichever is further from the edge), kept in the room;
-      // an expanded group's items sit level with the group (`pinned`)
+      // an expanded group's items are placed the same way, from the finger (never level with it, which runs under the fingertip)
       const line = (g, bx) => {
         if (g.pinned != null) return g.pinned;
         const n = g.b.away, sg = n.x + n.y, c0 = X(g) ? g.y0 : g.x0, c = X(g) ? g.y : g.x, v = (sg < 0 ? Math.min(c0, c) : Math.max(c0, c)) + sg * TH.above;
         const lo = (X(g) ? bx.t : bx.l) + 40, hi = (X(g) ? bx.b : bx.r) - 40;
-        return sg < 0 ? Math.max(lo, v) : Math.min(hi, v);
+        if (v >= lo && v <= hi) return v;
+        // no room on the clearance side of the finger: the other side of it (the finger never covers the strip), else the nearest that fits
+        const w = (sg < 0 ? Math.max(c0, c) : Math.min(c0, c)) - sg * TH.above;
+        return w >= lo && w <= hi ? w : clamp(v, lo, hi);
       };
       const lineAt = (g, along, ln = g.sy) => (X(g) ? [along, ln] : [ln, along]);
       // the point on the strip's edge nearest the handle, where a presentation that replaces the strip starts (it grows away from there)
@@ -267,7 +270,8 @@ export default function attach(nook) {
         g.w = clamp(room / n, TH.minSlotW, TH.slotW);
         const size = X(g) ? win.visualViewport?.width ?? win.innerWidth : win.visualViewport?.height ?? win.innerHeight;
         g.edge = g.dir > 0 ? size - a0 : a0; // to the screen edge the strip runs towards
-        g.sy = line(g, bx); // the row's centre: beside the fingertip and the thumb pad, away from the edge
+        g.sy = line(g, bx); // the row's centre, settled now: 92 px from the finger where the strip appears, away from the edge, flipped or slid to fit
+        g.anchor = {x: g.x, y: g.y}; // the lab draws it
         g.o = at(el('div', 'o', L), g.x0, g.y0);
         icon('close', g.o);
         const first = Math.min(center(g, 0), center(g, n - 1)) - g.w / 2 - 4, gs = g.sk === 'groups';
@@ -280,8 +284,7 @@ export default function attach(nook) {
         g.strip.style.setProperty('--ay', g.b.away.y);
         g.els = g.slots.map(s => {
           const i = el('span', 'i', g.strip);
-          i.style.blockSize = `${g.w}px`;
-          if (!gs) i.style.inlineSize = `${g.w}px`;
+          i.style[X(g) ? 'inlineSize' : 'blockSize'] = `${g.w}px`; // along the strip; across it the item fills the container's padding box
           if (s.icon) icon(s.icon, i);
           if (!s.icon || group(s)) el('span', 't', i).textContent = s.label; // a group, or an item without an icon, shows its name
           i.toggleAttribute('data-off', !s.enabled);
@@ -294,18 +297,22 @@ export default function attach(nook) {
         return true;
       }
       function startStrip(g) {
+        // anchored on the finger where the swipe committed, not on the handle: the spot only says which way is inward. A coalesced
+        // jump (a flick reported in one move) anchors where the lock distance was crossed on its line, so slots are still picked by geometry
+        const lk = LOCK[nook.prefs.sensitivity] ?? LOCK.normal, dd = Math.hypot(g.x - g.x0, g.y - g.y0), k = dd > 2 * lk ? lk / dd : 1;
+        g.x0 += (g.x - g.x0) * k; g.y0 += (g.y - g.y0) * k;
         show(g.b);
         if (!buildStrip(g, g.sk === 'groups' ? nook.groups() : nook.quick())) { g.phase = 'void'; g.empty = true; hide(); return; } // nothing to show: the menu on release (no dead gesture)
         g.phase = 'strip'; g.mode = 'strip';
         tick(g, 6);
         updateStrip(g);
       }
-      // Rest on a group, then slide inward: its items open as a strip of their own, level with the group, running
-      // inward from where the finger is (slot 1 nearest it; the same distance rules as any strip).
+      // Rest on a group, then slide inward: its items open as a strip of their own, 92 px clear of the finger like any strip (above
+      // it, or below near the top), running inward from where the finger is (slot 1 nearest it; the same distance rules as any strip).
       function expandGroup(g, grp) {
         const {strip, o, cap, ctl} = g, keepKeys = ['b', 'dir', 'x0', 'y0', 'slots', 'slot', 'w', 'edge', 'sy', 'strip', 'els', 'cap', 'o', 'sk', 'u', 'pinned', 'armed'];
         const base = Object.fromEntries(keepKeys.map(k => [k, g[k]])), a = g.b.away.x, vh = win.visualViewport?.height ?? win.innerHeight;
-        Object.assign(g, {base, b: {axis: 'x', dir: a, away: {x: 0, y: g.y < vh / 2 ? 1 : -1}}, dir: a, x0: g.x, y0: g.y, sk: 'items', u: {x: a, y: 0}, pinned: center(g, g.slot), armed: false});
+        Object.assign(g, {base, b: {axis: 'x', dir: a, away: {x: 0, y: g.y < vh / 2 ? 1 : -1}}, dir: a, x0: g.x, y0: g.y, sk: 'items', u: {x: a, y: 0}, pinned: null, armed: false});
         if (!buildStrip(g, grp.items)) { Object.assign(g, base, {base: null}); return updateStrip(g); }
         strip.toggleAttribute('data-dim', true);
         cap.hidden = true;
@@ -353,7 +360,8 @@ export default function attach(nook) {
         // past the origin (and past the far end) the cancel cue is above the finger, not left at the nook
         const n = g.b.away;
         const r = g.strip.getBoundingClientRect(), beyond = X(g) ? (n.y < 0 ? r.top - 6 : r.bottom + 6) : (n.x > 0 ? r.right + 6 : r.left - 6); // 6 px past the strip's far side
-        caption(g, s ? s.label : T('Let go to cancel'), sub, ...lineAt(g, s ? center(g, g.slot) : g.far ? (X(g) ? g.x : g.y) : (X(g) ? g.x0 : g.y0), beyond));
+        const named = s && (group(s) || !s.icon); // its chip already shows its name: no callout repeating it (the live region still says it)
+        caption(g, named ? '' : s ? s.label : T('Let go to cancel'), sub, ...lineAt(g, s ? center(g, g.slot) : g.far ? (X(g) ? g.x : g.y) : (X(g) ? g.x0 : g.y0), beyond));
         // what a screen reader hears: the slot (and why it is unavailable), or that letting go cancels
         if (s) say(s.enabled ? [s.label, sub].filter(Boolean).join(', ') : `${s.label}, ${T('Unavailable')}: ${s.unavailable}`);
         else if (g.sawSlot) say(T('Let go to cancel'));
@@ -361,9 +369,7 @@ export default function attach(nook) {
       }
       function updateStrip(g) {
         const dx = g.x - g.x0, dy = g.y - g.y0, lift = perpLift(dx, dy, g.u, g.b.away), t = now(), along = (X(g) ? dx : dy) * g.dir;
-        // the strip rides ahead of the live finger as it moves away from the edge (the slots are still picked from the nook's mark)
-        g.sy = line(g, box(layer));
-        if (g.strip) g.strip.style[X(g) ? 'top' : 'left'] = `${g.sy}px`;
+        // the strip's line was settled where the finger was when it appeared (buildStrip): it never moves while the finger does
         if (g.mode === 'strip' && g.base && along < -TH.originR) return collapse(g); // slid back out of an expanded group
         if (g.mode === 'strip') {
           const i = slotAt(along, g.slots.length, g.slot, g.w, g.edge);
@@ -502,7 +508,7 @@ export default function attach(nook) {
             keep(at(g.pill, g.x + n.x * 60, n.y < 0 ? Math.max(48, py) : py));
             say(g.pill.textContent);
           }
-          trace(g, {strip: g.sk, lift: g.u ? perpLift(dx, dy, g.u, g.b.away) : 0, armed: !!g.armed, target: g.ctl?.target, value: g.ctl?.value,
+          trace(g, {strip: g.sk, lift: g.u ? perpLift(dx, dy, g.u, g.b.away) : 0, armed: !!g.armed, target: g.ctl?.target, value: g.ctl?.value, anchor: g.anchor, sy: g.sy,
             dist: Math.round(d), angle: Math.round(Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI), ms: Math.round(now() - g.t0)});
         },
         onEnd() { end(false); }, // core's claim swallows this release's click

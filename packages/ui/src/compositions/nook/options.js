@@ -1,8 +1,7 @@
 // Nook's own menu (lazy): what belongs to the nook, never to the app, and the app cannot add to it.
-// Guide, keyboard shortcuts (the keymap editor, only when nook has the keymap driver, the app has bindings
+// Keyboard shortcuts (the keymap editor, only when nook has the keymap driver, the app has bindings
 // and there is a keyboard-class pointer), quick items, move nook, swipe sensitivity and vibration
-// (touch), hold-key hints (keyboard), off, and reset for this app. Each preference is a `nook.*` setting; the
-// guide itself is guide.js.
+// (touch), hold-key hints (keyboard), off, and reset for this app. Each preference is a `nook.*` setting.
 import {fillMenu} from '../../core/menu.js';
 
 export function open(nook, view, {ui, at, from}) {
@@ -30,7 +29,6 @@ export function open(nook, view, {ui, at, from}) {
   nook.root.append(menu);
   fillMenu(menu, [
     {group: T('Nook · for this app')},
-    {label: T('Guide'), icon: 'info', run: () => nook.open('guide')},
     keys && {label: T('Keyboard shortcuts'), icon: 'keyboard', run: () => nook.open('keys')},
     {label: T('Quick items'), icon: 'star', run: () => nook.open('quick-items')},
     flip('labels', 'Show labels', !!p.labels),

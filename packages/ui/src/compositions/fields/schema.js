@@ -186,9 +186,12 @@ export function dragSpots(n, {x, y, side = -1, w = 1e4}, c = FAST) {
  * zone; inside the dead zone, below the start or `off` sideways it is -1 (letting go cancels). Past the last
  * option it stays on the last.
  */
-export function dragPick(dx, dy, n, c = FAST) {
+export function dragPick(dx, dy, n, c = FAST, from = null) {
   const t = -dy;
-  if (t < c.dead || Math.abs(dx) > c.off || !n) return -1;
+  if (Math.abs(t) < c.dead || Math.abs(dx) > c.off || !n || (t < 0 && from === null)) return -1;
+  // `from`: the current option, drawn level with the finger: travel moves the pick from it, a row (`c.row` px) per option, so the
+  // highlighted option follows the finger and nothing jumps when the drag starts
+  if (from !== null) return Math.max(0, Math.min(n - 1, from + Math.sign(t) * (Math.floor((Math.abs(t) - c.dead) / c.row) + 1)));
   return Math.min(n - 1, Math.floor((t - c.dead) / c.travel));
 }
 

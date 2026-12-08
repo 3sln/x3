@@ -101,7 +101,7 @@ describe('fast paths: the drag presentation (touch)', () => {
       speed.setValue(1);
       ran.length = 0;
       const {x, y0} = await arm(f, 0, lift);
-      const y = y0 - (FAST.dead + FAST.travel * 2 + 6);
+      const y = y0 - (FAST.dead + 2); // one row up from the current option (1×, level with the finger)
       await input('move', x, y);
       await input('up', x, y);
       expect(await until(() => ran.length), `start ${lift} px up`).to.equal(true);
@@ -165,8 +165,8 @@ describe('fast paths: the drag presentation (touch)', () => {
     f.addEventListener('x3ui-nook-trace', on);
     offs.push(() => { f.removeEventListener('x3ui-nook-trace', on); f.trace = false; });
     const {x, y0} = await arm(f, 0);
-    await input('move', x, y0 - (FAST.dead + 4));
-    await input('up', x, y0 - (FAST.dead + 4));
+    await input('move', x, y0 + (FAST.dead + 4)); // a row down from the current option (1×, level with the finger): 0.75×
+    await input('up', x, y0 + (FAST.dead + 4));
     expect(await until(() => log.some(d => d.end))).to.equal(true);
     expect(log.some(d => d.phase === 'strip' && d.slot === 0)).to.equal(true);
     expect(log.find(d => d.expand)?.expand).to.equal('drag');

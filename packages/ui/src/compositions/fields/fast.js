@@ -18,9 +18,9 @@ import {FAST, dragSpots, dragPick, rangeAt, read, widest} from './schema.js';
 export {dragSpots, dragPick, rangeAt};
 
 export const FAST_CSS = `
-.x3f-strip{display:flex;align-items:center;gap:2px;padding:4px;border-radius:var(--x3-radius-full);background:var(--x3-surface-float);color:var(--x3-fg);
+.x3f-strip{--x3-strip-radius:26px;--x3-strip-pad:4px;display:flex;align-items:center;gap:2px;padding:var(--x3-strip-pad);border-radius:var(--x3-strip-radius);background:var(--x3-surface-float);color:var(--x3-fg);
   box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);font:var(--x3-text-md)/1.2 var(--x3-font-ui)}
-.x3f-strip button{flex:none;display:grid;place-items:center;min-block-size:2.75rem;min-inline-size:2.75rem;padding:0 var(--x3-space-3);border:0;border-radius:var(--x3-radius-full);
+.x3f-strip button{flex:none;display:grid;place-items:center;min-block-size:2.75rem;min-inline-size:2.75rem;padding:0 var(--x3-space-3);border:0;border-radius:calc(var(--x3-strip-radius) - var(--x3-strip-pad));
   background:none;color:inherit;font:inherit;cursor:pointer;--x3-icon-size:1.25rem}
 .x3f-strip button:hover{background:var(--x3-state-hover)}
 .x3f-strip button[aria-pressed=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);font-weight:600}
@@ -119,7 +119,7 @@ export function provideFast(fl, ui) {
     const r = {x: -u.y, y: u.x}, W = win.innerWidth, H = win.innerHeight;
     const reach = d => Math.min(d.x > 0 ? (W - origin.x) / d.x : d.x < 0 ? origin.x / -d.x : Infinity, d.y > 0 ? (H - origin.y) / d.y : d.y < 0 ? origin.y / -d.y : Infinity);
     const a = reach(u), ll = reach({x: -r.x, y: -r.y});
-    return {u, a, ll, w: ll + reach(r), rot: Math.atan2(u.x, -u.y) * 180 / Math.PI,
+    return {u, a, ll, b: reach({x: -u.x, y: -u.y}), w: ll + reach(r), rot: Math.atan2(u.x, -u.y) * 180 / Math.PI,
       travel: (x, y) => { const dx = x - origin.x, dy = y - origin.y; return [dx * r.x + dy * r.y, -(dx * u.x + dy * u.y)]; },
       out: p => ({x: origin.x + (p.x - ll) * r.x + (a - p.y) * u.x, y: origin.y + (p.x - ll) * r.y + (a - p.y) * u.y})};
   };
@@ -135,7 +135,15 @@ export function provideFast(fl, ui) {
     const os = opts(f), cur = read(cell), box = h('div', 'x3f-drag'), fr = frame(origin, inward);
     box.setAttribute('aria-hidden', 'true');
     box.inward = fr.u;
-    const spots = dragSpots(os.length, {x: fr.ll, y: fr.a, side, w: fr.w});
+    const spots = dragSpots(os.length, {x: fr.ll, y: fr.a, side, w: fr.w}), k0 = os.findIndex(o => same(o.value, cur));
+    if (k0 >= 0 && !spots.shifted) { // the current option level with the finger along the way in (the rows run along it), slid only as far as the room needs
+      const m = 26, lo = m, hi = fr.a + fr.b - m;
+      let d = fr.a - spots[k0].y;
+      const ys = spots.map(s => s.y + d);
+      d += Math.max(0, lo - Math.min(...ys)) - Math.max(0, Math.max(...ys) - hi);
+      for (const s of spots) s.y += d;
+    }
+    const from = k0 >= 0 && !spots.shifted ? k0 : null;
     const els = os.map((o, k) => {
       const p = fr.out(spots[k]), e = at(h('div', 'x3f-o', label(o)), p.x, p.y);
       e.toggleAttribute('data-cur', same(o.value, cur));
@@ -145,7 +153,7 @@ export function provideFast(fl, ui) {
     box.shifted = spots.shifted;
     let k = -2;
     box.move = (x, y) => {
-      const n = dragPick(...fr.travel(x, y), os.length);
+      const n = dragPick(...fr.travel(x, y), os.length, FAST, from);
       if (n !== k) { if (k > -2) tick?.(); k = n; els.forEach((e, j) => e.toggleAttribute('data-hot', j === n)); }
       box.target = n;
       box.value = os[n]?.value;
@@ -159,8 +167,12 @@ export function provideFast(fl, ui) {
     const v0 = num(f, cell), box = h('div', 'x3f-drag'), lo = f.min, hi = f.max, fr = frame(origin, inward);
     box.setAttribute('aria-hidden', 'true');
     box.inward = fr.u;
-    const g = h('div', 'x3f-g'), [spot] = dragSpots(1, {x: fr.ll, y: fr.a, side, w: fr.w}), H = Math.min(180, fr.a - FAST.gap - 16), p = fr.out({x: spot.x, y: fr.a - FAST.gap / 2});
-    at(g, p.x, p.y).style.setProperty('--h', `${Math.max(40, H)}px`);
+    // the gauge's thumb (at the current value) sits level with the finger along the way in, beside it (the same side the options take);
+    // slid only as far as the room needs, so a gauge that cannot centre on the finger still starts where the value is
+    const g = h('div', 'x3f-g'), [spot] = dragSpots(1, {x: fr.ll, y: fr.a, side, w: fr.w}), H = Math.max(40, Math.min(180, fr.a + fr.b - 16));
+    const f0 = Number.isFinite(lo) && Number.isFinite(hi) ? (v0 - lo) / (hi - lo || 1) : 0.5;
+    const p = fr.out({x: spot.x, y: Math.max(H + 8, Math.min(fr.a + fr.b - 8, fr.a + f0 * H))});
+    at(g, p.x, p.y).style.setProperty('--h', `${H}px`);
     g.style.setProperty('--rot', `${fr.rot}deg`);
     box.append(g);
     let v = v0;
