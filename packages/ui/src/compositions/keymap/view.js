@@ -15,12 +15,13 @@ import {backStep} from '../../internal/back.js';
 
 export const EDITOR_CSS = `
 :host{display:block;color:var(--x3-fg);container-type:inline-size}
-.ff{position:var(--x3km-sticky,relative);inset-block-start:var(--x3km-pin,0px);z-index:1;background:var(--x3km-bg,transparent);margin-block-end:var(--x3-space-3)}
+.ff{position:var(--x3km-sticky,relative);inset-block-start:var(--x3km-pin,0px);z-index:1;display:flex;gap:var(--x3-space-2);align-items:center;background:var(--x3km-bg,transparent);padding-block:var(--x3km-pad,0px) var(--x3-space-2);margin-block-end:var(--x3-space-2)}
+.fw{position:relative;flex:1;min-inline-size:0}
 .f{inline-size:100%;box-sizing:border-box;padding-inline-start:2.1rem;min-block-size:max(2rem,var(--x3-hit))}
 .si{position:absolute;inset-inline-start:.65rem;inset-block-start:50%;translate:0 -50%;pointer-events:none;color:var(--x3-fg-muted);--x3-icon-size:1.1rem;display:inline-grid}
 h3{margin:var(--x3-space-4) 0 var(--x3-space-1);font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong)}
 ul{list-style:none;margin:0;padding:0}
-li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--x3-space-1) var(--x3-space-2);align-items:center;min-block-size:2.75rem;padding:.25rem 0;border-block-end:1px solid var(--x3-line)}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--x3-space-1) var(--x3-space-2);align-items:center;min-block-size:2.75rem;padding:var(--x3-space-1) 0;border-block-end:1px solid var(--x3-line)}
 @container (max-width:30rem){li{grid-template-columns:minmax(0,1fr) auto}.keys{grid-column:1;justify-content:flex-start}}
 .keys{display:flex;flex-wrap:wrap;gap:.25rem;justify-content:flex-end;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 button{border:0}
@@ -30,8 +31,7 @@ button kbd{display:inline-flex}
 .k[aria-expanded=true]{background:var(--x3-surface-2)}
 kbd{padding:0 .5em;border:1px solid var(--x3-line-strong);border-block-end-width:2px;background:var(--x3-surface-1);color:var(--x3-fg);font-size:1em;font-weight:var(--x3-weight-strong)}
 .arg{color:var(--x3-fg);direction:ltr;unicode-bidi:isolate}
-.none{color:var(--x3-fg-subtle)}
-.acts{display:flex;gap:.25rem}
+.acts{display:flex;gap:.25rem;grid-column:-2/-1;justify-self:end}
 .acts button{min-block-size:max(2rem,var(--x3-hit));min-inline-size:max(2rem,var(--x3-hit));padding:0 .5rem;font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
 .acts button[aria-disabled=true]{opacity:.5}
 .add[data-slot]{color:var(--x3-accent-text)}
@@ -98,7 +98,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   const btn = (cls, f, kids, click, attrs) => h('button', kids).classes(cls.split(' ')).attrs(defined({type: 'button', 'data-f': f, ...attrs})).on({click});
   const msgId = r => `msg:${r.id}`;
   // what describes a recorder: the row's message (a refusal, a clash, why it is off), else the footer's reason
-  const aria = r => ({'aria-describedby': msgs.has(r.id) ? msgId(r) : canRecord() ? null : 'note', 'aria-disabled': canRecord() ? null : 'true', title: canRecord() ? null : tr('Connect a keyboard to record')});
+  const aria = r => ({'aria-describedby': msgs.has(r.id) ? msgId(r) : canRecord() ? (r.recs.some(e => e.keys.length) ? null : `ns:${r.id}`) : 'note', 'aria-disabled': canRecord() ? null : 'true', title: canRecord() ? null : tr('Connect a keyboard to record')});
   const say = text => { status.textContent = ''; status.textContent = text; };
   const focus = f => (root.querySelector(`[data-f="${CSS.escape(f)}"]`) ?? root.querySelector('.f'))?.focus();
   // recording needs a keyboard: a fine pointer (a desktop), or a hardware key seen this session
@@ -157,11 +157,12 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       if (fq && !fold([r.label, r.group, ...r.recs.flatMap(e => e.whenLabels), ...(r.s?.whenLabels ?? [])].join(' ')).includes(fq)) continue;
       (groups.get(r.group) ?? groups.set(r.group, []).get(r.group)).push(r);
     }
-    const find = tr('Filter shortcuts');
+    const find = tr('Search keyboard shortcuts');
     reconcile(main, [
-      h('div', h('x3ui-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
+      h('div', h('div', h('x3ui-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
         h('input').classes('f').attrs({type: 'search', placeholder: find, 'aria-label': find}).props({value: q})
-          .on({input: e => { q = e.target.value; render(); }, keydown: e => { if (e.key === 'Escape' && q) { e.preventDefault(); e.stopPropagation(); q = ''; render(); } }})).classes('ff').key('ff'),
+          .on({input: e => { q = e.target.value; render(); }, keydown: e => { if (e.key === 'Escape' && q) { e.preventDefault(); e.stopPropagation(); q = ''; render(); } }})).classes('fw'),
+        h('slot').attrs({name: 'end'})).classes('ff').key('ff'),
       [...groups].map(([group, rows]) => h('section', h('h3', group), h('ul', rows.map(r => row(r, live)))).attrs(defined({'aria-label': group})).key(`g:${group}`)),
       groups.size ? null : h('p', tr('No shortcuts found')).classes('empty'),
       // only what the moment needs: why recording is off, or how to finish a recording in progress
@@ -211,8 +212,9 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
     }));
     const adding = rec?.row === r.id && rec.add;
     return h('li',
-      h('span', r.label, chipsOf, custom ? [' ', h('span', tr('Customised')).classes('mine')] : null),
-      h('span', scs.length || adding ? scs : h('span', tr('none')).classes('none')).classes('keys'),
+      h('span', r.label, chipsOf, custom ? [' ', h('span', tr('Customised')).classes('mine')] : null,
+        scs.length ? null : h('span', tr('No shortcut')).classes('x3-sr-only').attrs({id: `ns:${r.id}`}).key('ns')),
+      scs.length || adding ? h('span', scs).classes('keys') : null,
       h('span',
         btn('x3-quiet add', `add:${r.id}`, adding ? recLabel() : scs.length ? '+' : tr('Add shortcut'), ev => record({row: r}, ev.currentTarget),
           {'data-slot': !scs.length && '', 'aria-pressed': String(!!adding), 'aria-label': adding ? null : tr(scs.length ? 'Add a shortcut for {label}' : 'Add shortcut for {label}', {label: r.label}), ...aria(r)}),

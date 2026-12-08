@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {sendKeys} from '@web/test-runner-commands';
+import {sendKeys, setViewport} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {createKeys} from '../../src/spine/keys.js';
 import {createFlags, fromAttribute} from '../../src/spine/ui-flags.js';
@@ -675,7 +675,10 @@ describe('<x3ui-keymap-editor> over binding records', () => {
     rec(ed, 'player.mute', {key: 'Backspace', code: 'Backspace'});
     await settle();
     expect(r.keys.keysOf('player.mute')).to.deep.equal([]);
-    expect(row(ed, 'player.mute').querySelector('.none')).to.not.equal(null);
+    expect(row(ed, 'player.mute').querySelector('.keys'), 'no "none" text').to.equal(null);
+    expect(row(ed, 'player.mute').textContent).to.not.match(/none/i);
+    const ad = $(ed, 'add:player.mute');
+    expect(ed.shadowRoot.getElementById(ad.getAttribute('aria-describedby')).textContent, 'a screen reader hears it has none').to.equal('No shortcut');
     expect($(ed, 'add:player.mute').textContent, 'an unbound row shows the Add shortcut slot').to.equal('Add shortcut');
     $(ed, 'reset:player.mute').click();
     await settle();
@@ -1435,31 +1438,62 @@ describe('<x3ui-keymap-editor> with commands: trial round 1', () => {
   });
 });
 
-describe('keymap.edit(): the sheet\'s header stays pinned', () => {
-  it('the title, Done and the filter keep their place while the list scrolls', async () => {
+describe('keymap.edit(): the search row stays pinned', () => {
+  const longList = () => {
     const offs = [];
     for (let i = 0; i < 40; i++) offs.push(sp.keys.bind({id: `pin.${i}`, keys: `Alt+Shift+${i % 10}`, label: `Row ${i}`, group: 'Pins', run() {}}));
     later(() => offs.forEach(o => o()));
+  };
+  const open = async () => {
     const done = keymap.edit();
     await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
     const d = document.querySelector('dialog[open]'), ed = d.querySelector('x3ui-keymap-editor');
     await ed.ready; await settle();
+    return {d, ed, done};
+  };
+
+  it('the search field and Done keep their place while the list scrolls; no visible title', async () => {
+    longList();
+    const {d, ed, done} = await open();
     d.style.maxBlockSize = '260px';
     d.style.overflowY = 'auto';
     await frames(2);
-    const h2 = d.querySelector('h2').parentElement, close = h2.querySelector('button'), f = ed.shadowRoot.querySelector('input[type=search]');
-    expect(close.textContent, 'Done is in the pinned header').to.equal('Done');
-    expect(close.className, 'quiet weight, never the primary').to.equal('x3-secondary');
-    expect(getComputedStyle(h2).position).to.equal('sticky');
-    expect(getComputedStyle(f.parentElement).position, 'the filter (its wrapper) is pinned').to.equal('sticky');
+    const f = ed.shadowRoot.querySelector('input[type=search]'), ok = d.querySelector('button[slot=end]');
+    expect(ok.textContent).to.equal('Done');
+    expect(ok.className, 'quiet weight, never the primary').to.equal('x3-secondary');
+    expect(d.querySelector('h2'), 'no title').to.equal(null);
+    expect(f.placeholder, 'the placeholder says what this is').to.equal('Search keyboard shortcuts');
+    expect(d.getAttribute('aria-label'), 'the dialog keeps its name').to.equal('Keyboard shortcuts');
+    expect(d.hasAttribute('aria-labelledby')).to.equal(false);
+    expect(getComputedStyle(f.closest('.ff')).position).to.equal('sticky');
     expect(d.scrollHeight).to.be.greaterThan(d.clientHeight + 100);
     d.scrollTop = 300;
     await frames(2);
-    const top = d.getBoundingClientRect().top + d.clientTop;
-    expect(Math.abs(h2.getBoundingClientRect().top - top), 'title at the top').to.be.below(3);
-    expect(close.getBoundingClientRect().top, 'Close stays inside the sheet\'s visible area').to.be.within(top, top + 120);
-    expect(d.querySelector('h2').getBoundingClientRect().right, 'beside the title').to.be.below(close.getBoundingClientRect().left + 1);
-    expect(Math.abs(f.parentElement.getBoundingClientRect().top - (top + h2.getBoundingClientRect().height)), 'filter under it').to.be.below(3);
+    const top = d.getBoundingClientRect().top + d.clientTop, fr = f.getBoundingClientRect(), okr = ok.getBoundingClientRect();
+    expect(fr.top, 'the field stays at the top').to.be.within(top, top + 60);
+    expect(okr.top, 'Done stays inside the visible area').to.be.within(top, top + 60);
+    expect(fr.right, 'Done beside the field').to.be.below(okr.left + 1);
+    d.close();
+    await done;
+  });
+
+  it('on a phone sheet the header stays above the on-screen keyboard', async () => {
+    longList();
+    const root = document.documentElement;
+    await setViewport({width: 390, height: 844});
+    later(() => setViewport({width: 800, height: 600}));
+    later(() => root.style.removeProperty('--x3-keyboard-inset'));
+    const {d, ed, done} = await open();
+    expect(d.dataset.presentation, 'a phone sheet').to.equal('sheet');
+    root.style.setProperty('--x3-keyboard-inset', '300px');
+    await until(() => Math.abs(d.getBoundingClientRect().bottom - (innerHeight - 300)) < 2, 3000);
+    const f = ed.shadowRoot.querySelector('input[type=search]'), r = d.getBoundingClientRect();
+    expect(r.bottom, 'the dialog ends above the keyboard').to.be.at.most(innerHeight - 300 + 2);
+    expect(r.top).to.be.at.least(-1);
+    d.scrollTop = 400;
+    await frames(2);
+    expect(f.getBoundingClientRect().top, 'the field is visible').to.be.at.least(r.top - 1);
+    expect(f.getBoundingClientRect().bottom).to.be.below(innerHeight - 300);
     d.close();
     await done;
   });
@@ -1531,7 +1565,7 @@ describe('<x3ui-keymap-editor>: trial round 2', () => {
     expect(text(ed, id)).to.include('cannot be used');
     press({key: 'Escape', code: 'Escape'});
     await settle();
-    expect($(ed, 'add:rec.export').hasAttribute('aria-describedby'), 'gone with the message').to.equal(false);
+    expect($(ed, 'add:rec.export').getAttribute('aria-describedby'), 'back to saying it has no shortcut').to.equal('ns:rec.export');
   });
 
   it('Reset after a swap puts the swap back instead of leaving two commands on one chord', async () => {
@@ -1612,7 +1646,7 @@ describe('<x3ui-keymap-editor>: trial round 2', () => {
       fire('keydown', {key: 'Shift', code: 'ShiftLeft', shiftKey: true});
       await settle();
       expect(row(ed, 'rec.export').querySelector('.msg'), 'the message is gone').to.equal(null);
-      expect($(ed, 'add:rec.export').hasAttribute('aria-describedby')).to.equal(false);
+      expect($(ed, 'add:rec.export').getAttribute('aria-describedby')).to.equal('ns:rec.export');
       expect($(ed, 'add:rec.export').hasAttribute('aria-disabled')).to.equal(false);
     });
 

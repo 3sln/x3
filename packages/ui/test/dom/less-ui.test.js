@@ -192,7 +192,7 @@ describe('the removed controls are gone', () => {
     } finally { off(); km.dispose(); }
   });
 
-  it('keymap editor on a phone sheet: the grip is visible above the pinned title', async () => {
+  it('keymap editor on a phone sheet: the grip is visible above the pinned search row', async () => {
     const km = installKeymap(ui, {keys: sp.keys});
     const offs = [];
     for (let i = 0; i < 30; i++) offs.push(sp.keys.bind({id: `grip.${i}`, keys: `Alt+Shift+${i % 10}`, label: `Row ${i}`, group: 'Grip', run() {}}));
@@ -202,9 +202,9 @@ describe('the removed controls are gone', () => {
       const d = document.querySelector('dialog[open]');
       await d.querySelector('x3ui-keymap-editor').ready; await frames(4);
       if (d.dataset.presentation === 'sheet') { // the sheet only on a compact screen; the desktop run has no grip to place
-        const g = d.querySelector('.x3-grip'), title = d.querySelector('h2');
+        const g = d.querySelector('.x3-grip'), title = d.querySelector('x3ui-keymap-editor').shadowRoot.querySelector('.ff');
         d.scrollTop = 200; await frames(3);
-        expect(g.getBoundingClientRect().bottom, 'the grip stays above the title').to.be.at.most(title.getBoundingClientRect().top + 1);
+        expect(g.getBoundingClientRect().bottom, 'the grip stays above the search row').to.be.at.most(title.getBoundingClientRect().top + 1);
         expect(g.getBoundingClientRect().top).to.be.at.least(d.getBoundingClientRect().top - 1);
       } else expect(d.querySelector('.x3-grip')?.offsetHeight ?? 0, 'no grip on a desktop dialog').to.equal(0);
       d.close();

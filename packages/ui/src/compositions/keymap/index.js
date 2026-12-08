@@ -249,29 +249,26 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
      * focus). Resolves when the dialog closes.
      */
     edit(command) {
-      const d = doc.createElement('dialog'), ed = doc.createElement('x3ui-keymap-editor'), f = doc.createElement('form'), hd = doc.createElement('div'), h = doc.createElement('h2'), ok = doc.createElement('button');
+      const d = doc.createElement('dialog'), ed = doc.createElement('x3ui-keymap-editor'), f = doc.createElement('form'), ok = doc.createElement('button');
       const tr = w => String(ui.i18n.for(d, 'x3ui.keymap')(w));
-      h.id = `x3km-${++n}`;
-      d.setAttribute('aria-labelledby', h.id);
+      d.setAttribute('aria-label', tr('Keyboard shortcuts')); // no visible title: the search field's placeholder says what this is
       f.method = 'dialog';
-      f.style.cssText = 'display:grid;gap:var(--x3-space-3);inline-size:min(40rem,100%);--x3km-title:3rem;--x3km-sticky:sticky;--x3km-bg:var(--x3-surface-float);--x3km-pin:calc(var(--x3km-title,2.75rem) + var(--x3-space-5))';
-      d.style.paddingBlockStart = '0'; // the pinned title brings its own, so nothing scrolls past above it
-      // the title, Done and the editor's filter stay put while the list scrolls (a sheet scrolls as one)
-      hd.style.cssText = 'position:sticky;inset-block-start:0;z-index:2;padding-block-start:var(--x3-space-5);display:flex;gap:var(--x3-space-2);align-items:center;box-sizing:content-box;block-size:var(--x3km-title,2.75rem);background:var(--x3-surface-float)';
-      h.style.cssText = 'margin:0;flex:1';
+      f.style.cssText = 'display:grid;inline-size:min(40rem,100%);--x3km-sticky:sticky;--x3km-bg:var(--x3-surface-float);--x3km-pin:0px;--x3km-pad:var(--x3-space-4)';
+      d.style.paddingBlockStart = '0'; // the pinned search row brings its own, so nothing scrolls past above it
+      d.style.maxBlockSize = 'calc(100dvh - var(--x3-keyboard-inset) - 2rem)'; // the header stays above the on-screen keyboard
       ok.className = 'x3-secondary'; // live-saving: Done is a quiet finish, never the loudest thing in the dialog
-      (ui.layers.topModal?.container ?? doc.body).append(d);
-      h.textContent = tr('Keyboard shortcuts');
+      ok.slot = 'end'; // beside the search field, pinned with it
       ok.textContent = tr('Done');
+      (ui.layers.topModal?.container ?? doc.body).append(d);
       if (command) ed.setAttribute('command', command);
-      hd.append(h, ok);
-      f.append(hd, ed);
+      ed.append(ok);
+      f.append(ed);
       d.append(f);
       const shown = ui.dialog(d).show({presentation: 'auto'});
-      if (d.querySelector(':scope > .x3-grip')) { // a sheet: the grip pins above the title (it is the way to close), and the title sits under it
+      if (d.querySelector(':scope > .x3-grip')) { // a sheet: the grip pins above the search row (it is the way to close)
         d.firstChild.style.cssText = 'position:sticky;inset-block-start:0;z-index:3;margin:0 -1rem;background:var(--x3-surface-float)';
-        hd.style.cssText += ';inset-block-start:2.75rem;padding-block-start:var(--x3-space-2)';
-        f.style.setProperty('--x3km-pin', 'calc(2.75rem + var(--x3km-title,2.75rem) + var(--x3-space-2))');
+        f.style.setProperty('--x3km-pin', '2.75rem');
+        f.style.setProperty('--x3km-pad', 'var(--x3-space-1)');
       }
       if (command) ed.reveal?.(command); // after showModal, which moves focus into the dialog
       return shown.then(() => d.remove());
