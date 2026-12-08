@@ -1131,19 +1131,20 @@ describe('settings and fields demos: trial round 2 (P5.34)', () => {
     const sel = await until(() => a.el.shadowRoot.querySelector('.row[data-id=size] x3ui-select')?.shadowRoot) && a.el.shadowRoot.querySelector('.row[data-id=size] x3ui-select');
     await sleep(100);
     const fr = () => a.f.getBoundingClientRect(), trig = sel.shadowRoot.querySelector('.trigger');
-    const at = () => fr().top + trig.getBoundingClientRect().bottom;
+    const k = () => fr().width / a.f.offsetWidth; // the device is scaled to fit the pane
+    const at = () => fr().top + trig.getBoundingClientRect().bottom * k();
     a.host.style.marginTop = `${Math.round(innerHeight * 0.45 + (innerHeight * 0.8 - at()))}px`; // the trigger a little above the fold, the rest of the frame below it
     await sleep(100);
-    const r = trig.getBoundingClientRect(), f = fr();
+    const r = trig.getBoundingClientRect(), f = fr(), sc = k();
     expect(f.bottom, 'the frame is partly under the fold').to.be.above(innerHeight);
-    expect(f.top + r.bottom, 'the trigger itself is visible').to.be.below(innerHeight);
+    expect(f.top + r.bottom * sc, 'the trigger itself is visible').to.be.below(innerHeight);
     const y0 = scrollY;
-    await tap({getBoundingClientRect: () => ({left: f.left + r.left, top: f.top + r.top, width: r.width, height: r.height})});
+    await tap({getBoundingClientRect: () => ({left: f.left + r.left * sc, top: f.top + r.top * sc, width: r.width * sc, height: r.height * sc})});
     expect(await until(() => sel.open, 2000), 'the first tap opened it').to.equal(true);
     await sleep(500);
     const pop = sel.shadowRoot.querySelector('x3ui-popover'), pr = pop.getBoundingClientRect(), f2 = fr();
-    expect(f2.top + pr.bottom, 'the popup is whole on screen').to.be.at.most(innerHeight + 1);
-    expect(f2.top + pr.top).to.be.at.least(-1);
+    expect(f2.top + pr.bottom * sc, 'the popup is whole on screen').to.be.at.most(innerHeight + 1);
+    expect(f2.top + pr.top * sc).to.be.at.least(-1);
     void y0;
     a.stop();
   });

@@ -7,9 +7,9 @@ slug: nook-lab
 
 # Nook lab
 
-Use the lab to try and tune how the [nook](./?c=%2Fnook.md) asks for a value: options in place of the strip, options that follow your finger, the hold-Alt row, a panel, or the menu's field. The phone below has one quick item of each shape, the knobs beside it (below it only when the pane is very narrow) change the thresholds while you try them, each showing its value, and the trace draws what the recogniser measured and decided. The phone and its readout stay in view while the knobs scroll. A width toggle (320, 390, 430) changes the phone's width; the phone scales down to fit its pane, and then says so (touch targets are smaller than on a phone) and offers **Actual size**, the phone at 1:1 with the pane scrolling. Each knob's slider is named by its label and reads its value with the unit. The readout keeps one height, so the phone never moves under your first touch.
+Use the lab to try and tune how the [nook](./?c=%2Fnook.md) asks for a value: options in place of the strip, options that follow your finger, the hold-Alt row, a panel, or the menu's field. The phone below has one quick item of each shape, the knobs beside it (below it only when the pane is very narrow) change the thresholds while you try them, each showing its value, and the trace draws what the recogniser measured and decided. The phone and its readout stay in view while the knobs scroll. The phone is shown whole at a real size (390 by 844 to start); the width presets (320, 390, 430) and **Rotate** change it, and when the pane is smaller the phone scales down uniformly and says so (touch targets are then smaller than on a phone). **Open full size** shows it at 1:1 over the window (Escape closes). Each knob's slider is named by its label and reads its value with the unit. The readout keeps one height, so the phone never moves under your first touch.
 
-<deck-demo id="x3ui-nook-lab" src="/demos/nook-lab.js"></deck-demo>
+<deck-demo id="x3ui-nook-lab" src="/demos/nook-lab.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
 ## Open it on a phone
 

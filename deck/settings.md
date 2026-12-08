@@ -11,7 +11,7 @@ A setting is a preference the person keeps: text size, theme, whether the nook i
 
 Settings belong to one app. Another app on the same origin never sees them.
 
-<deck-demo id="x3ui-settings" src="/demos/settings.js"></deck-demo>
+<deck-demo id="x3ui-settings" src="/demos/settings.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
 ```js
 import * as fields from '@3sln/ui/fields';

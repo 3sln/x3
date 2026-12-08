@@ -6,7 +6,7 @@ import {FAST} from '@3sln/ui/fields';
 import {cell} from '@3sln/dodo/reactive';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
-import {phoneStage} from './phone.js';
+import {deviceFrame} from './device.js';
 
 // The nook lab: a podcast player on a phone (an iframe, so the nook's layers stay inside it) with one quick
 // item of each shape, the fast-path thresholds as knobs beside it (each shows its value; they edit FAST live),
@@ -47,10 +47,10 @@ export default driver => {
     const lab = outer.createElement('div'), left = outer.createElement('div'), knobs = outer.createElement('div');
     lab.className = 'lab'; left.className = 'phone'; knobs.className = 'knobs';
     const readout = outer.createElement('pre');
-    const {phone, stage, pick} = phoneStage(container, signal, {title: 'A podcast player with one quick item of each shape', natural: 480, reserve: () => readout.offsetHeight + 8});
+    const {frame: phone, stage, bar} = deviceFrame(container, signal, {title: 'A podcast player with one quick item of each shape', beside: true, reserve: () => readout.offsetHeight + 8});
     readout.className = 'readout';
     readout.setAttribute('aria-hidden', 'true');
-    left.append(pick, stage, readout);
+    left.append(bar, stage, readout);
     lab.append(left, knobs);
     container.append(style, lab);
     stage.layout();

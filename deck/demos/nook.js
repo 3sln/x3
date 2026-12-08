@@ -1,5 +1,6 @@
 import {install} from '@3sln/ui';
 import {explain} from './explain.js';
+import {deviceFrame} from './device.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 import {spine} from './spine.js';
 import * as nook from '@3sln/ui/nook';
@@ -15,12 +16,10 @@ import * as appSearch from '@3sln/ui/search';
 // its own page (an iframe) with its own app id, so its nook preferences are its own and the card's other nook demos keep theirs.
 export default driver => {
   driver.panel('Reading app', (container, signal) => {
-    const outer = container.ownerDocument ?? document;
-    const page = outer.createElement('iframe');
-    page.title = 'A small reading app with the nook';
-    page.style.cssText = 'display:block;inline-size:100%;block-size:27rem;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)';
+    const {frame: page, stage, bar} = deviceFrame(container, signal, {title: 'A small reading app with the nook'});
     const {steps, narrate} = explain(container);
-    container.append(page);
+    container.append(bar, stage);
+    stage.layout();
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
     const ui = install(doc, {app: 'nook-reading-demo'}), {commands, settings} = spine(ui), toaster = toast.install(ui), keymap = km.install(ui, {commands});
@@ -31,7 +30,7 @@ export default driver => {
       'Click the handle: everything the app can do is a grid of tiles by group. Hover a tile for its name; right-click one (a long-press on touch) to see what it is and pin it to the quick items at the top. Type to search the app\'s commands and settings: a setting changes right in its row.',
       'Right-click the handle, then choose <b>Move nook</b>: arrow keys pick another spot, Enter places it, and the bars\' padding follows. On a touch screen, hold it, then drag.',
       '<b>More</b> in the tab bar opens the same menu from the app\'s own button. It is the menu, not the nook: it works with the nook off.',
-      'Press <b>Read</b> on a book: the nook moves into the reader and holds only the reader\'s items.'), page);
+      'Press <b>Read</b> on a book: the nook moves into the reader and holds only the reader\'s items.'), bar);
     const app = doc.body;
     app.innerHTML = `
       <style>
