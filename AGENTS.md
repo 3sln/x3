@@ -19,11 +19,11 @@ Rules for every contributor, human or agent:
   read as plain Markdown on GitHub as well as in the deck server. `README.md`
   is a short pointer: no D-numbers, phase IDs or process. Never duplicate a
   card's content elsewhere. Every component ships with a card and a live
-  demo (`deck/contributing.md`). The concept phase is retired: its
+  demo (`CONTRIBUTING.md`). The concept phase is retired: its
   prototypes live only in version control; the cards hold every rule.
   Cards just document the thing: what it is, how to use it, what users see.
   No history, decisions, rationale essays, status or budgets (those go in
-  DEVLOG.md). See "Writing cards" in `deck/contributing.md`.
+  DEVLOG.md). See "Writing cards" in `CONTRIBUTING.md`.
 * **State is cells.** Command state, UI flags and `when` clauses are Cells
   (`{onDirty, getValue, hasValue?}`, the dodo/ngin protocol); never add a
   function-valued state field or a manual "changed" nudge. Drivers depend on

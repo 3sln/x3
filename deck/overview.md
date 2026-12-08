@@ -1,6 +1,6 @@
 ---
 title: Overview
-summary: "What @3sln/ui is, how to run these docs, and where to start."
+summary: "What @3sln/ui is and where to start."
 tags: [core, composition, overview]
 slug: overview
 ---
@@ -15,16 +15,6 @@ slug: overview
 - Opt-in drivers for keyboard-driven apps: [UI flags](./?c=%2Fui-flags.md), [keys](./?c=%2Fkeys.md) and [commands](./?c=%2Fcommands.md).
 - A theme generator, `@3sln/ui/theme`: derives a contrast-checked token set from two seed colours. It has no DOM dependency. See [Theming](./?c=%2Ftheming.md).
 - Compositions: larger components built on core, such as the quick pick, command palette, search, keymap editor, nook, toolbar, toasts and media player.
-
-## Run the docs
-
-```sh
-bun install
-bun run dev      # the deck with live demos (vite prints the URL, usually http://localhost:5173)
-bun run build    # the static site, in deck/out
-```
-
-The demos need the deck. Each demo has a **Source** tab, and many have **Properties** (knobs such as placement, density or seeds). Try demos at desktop and phone width (the browser's device toolbar with touch), in light and dark.
 
 ## Start here
 

@@ -100,7 +100,7 @@ export function check(field, types) {
 
 /**
  * The fast paths' tunables, in CSS px, ms and option counts: one object, read live, so tuning is data (the nook
- * lab edits it in place). deck/nook-lab.md says what each one does.
+ * lab edits it in place). deck/dev/nook-lab.md says what each one does.
  */
 export const FAST = {
   // which presentation a nook gesture or key gets (the resolver below)

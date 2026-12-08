@@ -21,6 +21,23 @@
     "description": "The 3sln design system: principles, tokens, theming and custom elements.",
     "pinned": [
       "/overview.md"
-    ]
+    ],
+    "build": {
+      "exclude": [
+        "**/node_modules/**",
+        "out/**",
+        "**/.git/**",
+        "**/package.json",
+        "**/package-lock.json",
+        "**/bun.lock",
+        "**/bun.lockb",
+        "**/vite.config.js",
+        "**/web-dev-server.config.mjs",
+        "**/rspack.config.js",
+        "**/webpack.config.js",
+        "dev/**",
+        "demos/nook-lab.js"
+      ]
+    }
   }
 }
