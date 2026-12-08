@@ -285,7 +285,7 @@ export default {
     'Your feedback has been sent.': 'Tus comentarios se han enviado.',
     'Send another': 'Enviar otro',
     Done: 'Hecho',
-    'Your message is sent with this page’s address and window size. Screenshots and files are sent only when you press Send.': 'Tu mensaje se envía con la dirección de esta página y el tamaño de la ventana. Las capturas y los archivos se envían solo al pulsar Enviar.',
+    'Your message is sent with this page’s address and title, your language, the window size and the time. Screenshots and files are sent only when you press Send.': 'Tu mensaje se envía con la dirección y el título de esta página, tu idioma, el tamaño de la ventana y la hora. Las capturas y los archivos se envían solo al pulsar Enviar.',
     'Screenshot session': 'Sesión de capturas',
     Capture: 'Capturar',
     '{#} snapshots': {one: '{#} captura', other: '{#} capturas'},

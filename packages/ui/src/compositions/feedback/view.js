@@ -120,7 +120,7 @@ export function mount(ui, o, api) {
   const list = h('ul', {className: 'x3fb-files', role: 'list'});
   const attachments = h('div', {className: 'x3fb-field'}, L(h('span', {className: 'x3fb-lab'}), t => t('Screenshots and files')),
     h('div', {className: 'x3fb-add'}, bCapture, bShot, bFiles, general, images), capErr, hint, attErr, list);
-  const note = L(h('p', {className: 'x3fb-note'}), t => t('Your message is sent with this page’s address and window size. Screenshots and files are sent only when you press Send.'));
+  const note = L(h('p', {className: 'x3fb-note'}), t => t('Your message is sent with this page’s address and title, your language, the window size and the time. Screenshots and files are sent only when you press Send.'));
   const set = h('fieldset', {}, kinds, field, attachments, note);
   const formErr = h('p', {className: 'x3fb-err', role: 'alert', tabIndex: -1});
   const send = textBtn('x3-primary', null, t => t('Send feedback')); send.type = 'submit';

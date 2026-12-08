@@ -300,7 +300,7 @@ export const source = {
   feedback22: feedback("Your feedback has been sent."),
   feedback23: feedback("Send another"),
   feedback24: feedback("Done"),
-  feedback25: feedback("Your message is sent with this page’s address and window size. Screenshots and files are sent only when you press Send."),
+  feedback25: feedback("Your message is sent with this page’s address and title, your language, the window size and the time. Screenshots and files are sent only when you press Send."),
   feedback26: feedback("Screenshot session"),
   feedback27: feedback("Capture"),
   feedback28: feedback("{#} snapshots", {count: 2}).singular('{#} snapshot'),
