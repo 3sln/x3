@@ -254,7 +254,9 @@ describe('@3sln/ui/feedback', () => {
       expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['a', 'b']);
       const err = $(d, '.x3fb-files').previousElementSibling;
       expect(err.getAttribute('role')).to.equal('alert');
-      expect(err.textContent).to.equal('Not added: c, over the limit of 2 files.');
+      expect(err.textContent).to.equal('Too large: big. Over the 2-file limit: c.');
+      await pickInto(inputs(d)[0], file('d'));
+      expect(err.textContent).to.equal('Not added: d, over the limit of 2 files.');
       for (const e of [...$(d, '.x3fb-files').querySelectorAll('button')]) e.click();
       await pickInto(inputs(d)[0], file('big2', 'text/plain', 4096));
       expect(err.textContent).to.match(/big2 is too large/);
@@ -1023,9 +1025,10 @@ describe('@3sln/ui/feedback trial round 1', () => {
       expect(d.open).to.equal(true);
       expect(document.activeElement).to.equal(document.getElementById(d.getAttribute('aria-labelledby')));
       const r = d.getBoundingClientRect(), t = document.activeElement.getBoundingClientRect(), li = $(d, '.x3fb-files li:last-child').getBoundingClientRect(), body = $(d, '.x3fb-body').getBoundingClientRect();
-      expect(t.top).to.be.at.least(r.top);
-      expect(li.top).to.be.at.least(body.top - 1);
-      expect(li.bottom).to.be.at.most(body.bottom + 1);
+      expect(t.top, 'the title is on screen when the form fits').to.be.at.least(r.top - (d.scrollTop > 0 ? t.height : 0));
+      const foot = $(d, '.x3fb-tail').getBoundingClientRect();
+      expect(li.top).to.be.at.least(r.top - 1);
+      expect(li.bottom, 'the new attachment is above the pinned footer').to.be.at.most(foot.top + 1);
     });
   });
 
@@ -1036,12 +1039,13 @@ describe('@3sln/ui/feedback trial round 1', () => {
       return x;
     };
 
-    it('the footer stays at the bottom while the body scrolls, and a keyboard inset shrinks the sheet so the title and Close stay on screen', async () => {
+    it('the footer stays at the bottom while the sheet scrolls, and a keyboard inset shrinks the sheet so the title and Close stay on screen', async () => {
       const {d} = await sheetOf();
       for (let i = 0; i < 5; i++) await pickInto(inputs(d)[0], file(`file-${i}.log`));
       document.documentElement.style.setProperty('--x3-keyboard-inset', '300px');
       try {
         await sleep(50);
+        d.scrollTop = 0; // the sheet is the scroller: at its top the title and Close are on screen
         const r = d.getBoundingClientRect(), body = $(d, '.x3fb-body');
         expect(r.bottom).to.be.at.most(innerHeight - 300 + 1);
         expect(r.top).to.be.at.least(0);
@@ -1051,12 +1055,14 @@ describe('@3sln/ui/feedback trial round 1', () => {
           expect(e.top).to.be.at.least(r.top);
           expect(e.bottom).to.be.at.most(r.bottom);
         }
-        expect(body.scrollHeight).to.be.greaterThan(body.clientHeight); // the body scrolls
+        expect(d.scrollHeight).to.be.greaterThan(d.clientHeight); // the sheet is the one scroller
+        expect(body.scrollHeight).to.equal(body.clientHeight);
         const send = d.querySelector('button[type=submit]').getBoundingClientRect();
         expect(send.bottom).to.be.at.most(r.bottom + 1); // Send and Cancel stay inside the sheet
-        expect(send.top).to.be.at.least(body.getBoundingClientRect().bottom - 1); // below the scrolling body, never inside it
-        body.scrollTop = body.scrollHeight;
-        expect(d.querySelector('button[type=submit]').getBoundingClientRect().top).to.equal(send.top); // not moved by scrolling
+        d.scrollTop = 0;
+        expect(d.querySelector('button[type=submit]').getBoundingClientRect().top).to.equal(send.top);
+        d.scrollTop = d.scrollHeight;
+        expect(d.querySelector('button[type=submit]').getBoundingClientRect().top).to.equal(send.top); // pinned: scrolling does not move it
       } finally { document.documentElement.style.removeProperty('--x3-keyboard-inset'); }
     });
 
@@ -1334,6 +1340,245 @@ describe('@3sln/ui/feedback trial round 2', () => {
         const shutter = getComputedStyle(btn(bar(), 'Capture')), review = getComputedStyle(bar().querySelector('[aria-controls]'));
         expect(shutter.backgroundColor).to.not.equal(review.backgroundColor);
       } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
+    });
+  });
+});
+
+describe('@3sln/ui/feedback trial round 3', () => {
+  const root = document.documentElement;
+  const phone = async (w, h, {text = '', inset = 0} = {}) => {
+    await setViewport({width: w, height: h});
+    await sleep(150);
+    root.style.fontSize = text;
+    root.style.setProperty('--x3-keyboard-inset', `${inset}px`);
+    root.style.setProperty('--x3-vv-height', `${h - inset}px`);
+    return {w, h, vh: h - inset};
+  };
+  const restore = async () => {
+    root.style.fontSize = '';
+    root.style.removeProperty('--x3-keyboard-inset');
+    root.style.removeProperty('--x3-vv-height');
+    await setViewport({width: 800, height: 600});
+    await sleep(100);
+  };
+  const settled = async d => { await Promise.all(d.getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); await sleep(30); };
+  const shoots = async (b, n) => {
+    const shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
+    for (let i = 1; i <= n; i++) { shutter.click(); expect(await until(() => review.textContent.trim() === String(i), 3000), `shot ${i}`).to.equal(true); }
+    return review;
+  };
+
+  describe('a send never erases what another tab added', () => {
+    // "Another tab" is a direct write to the shared IndexedDB draft while this tab's send is in flight.
+    const otherTab = async change => { const d = await stored(); await rawDraft({...d, ...change(d), updated: Date.now() + 1}); };
+    it('keeps an attachment another tab added, and says so; the sent one goes', async () => {
+      let release; const toasts = [];
+      const {d} = await make({toast: {show: m => toasts.push(m)}, submit: () => new Promise(r => { release = r; })});
+      $(d, 'textarea').value = 'It breaks';
+      await pickInto(inputs(d)[0], file('mine.log'));
+      await send(d);
+      await otherTab(x => ({attachments: [...x.attachments, {id: 'from-tab-b', kind: 'file', file: file('theirs.log'), name: 'theirs.log', src: 'file'}]}));
+      release(); await sleep(150);
+      const left = await stored();
+      expect(left.attachments.map(a => a.name)).to.deep.equal(['theirs.log']);
+      expect(left.message).to.equal('');
+      expect(toasts).to.deep.equal(['Thanks, your feedback was sent. 1 attachment kept for your next report.']);
+      expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['theirs.log']);
+    });
+
+    it('keeps text another tab typed after the submit', async () => {
+      let release;
+      const {d} = await make({toast: {show() {}}, submit: () => new Promise(r => { release = r; })});
+      $(d, 'textarea').value = 'It breaks';
+      await send(d);
+      await otherTab(() => ({message: 'It breaks, and also this'}));
+      release(); await sleep(150);
+      expect((await stored()).message).to.equal('It breaks, and also this');
+      expect($(d, 'textarea').value).to.equal('It breaks, and also this');
+    });
+
+    it('an unchanged draft is deleted', async () => {
+      const {d} = await make({toast: {show() {}}});
+      $(d, 'textarea').value = 'hi';
+      await pickInto(inputs(d)[0], file('a.log'));
+      await send(d); await sleep(100);
+      expect(await stored()).to.equal(null);
+    });
+  });
+
+  describe('focus after a capture session', () => {
+    for (const how of ['Escape', 'Cancel', 'Close', 'Send']) {
+      it(`${how} returns focus to the element that opened the form`, async () => {
+        const opener = document.body.appendChild(document.createElement('button'));
+        opener.textContent = 'Report a problem';
+        try {
+          opener.focus();
+          const fb = installFeedbackOnce({capture: session(), toast: {show() {}}}, []);
+          drivers.push(fb);
+          await fb.open();
+          const d = fb.dialog;
+          $(d, 'textarea').value = 'hi';
+          btn(d, 'Capture app view').click();
+          await shoots(bar(), 1);
+          btn(bar(), 'Done').click();
+          await sleep(60);
+          expect(d.open).to.equal(true);
+          if (how === 'Escape') d.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+          else if (how === 'Close') $(d, '[data-close=""]').click();
+          else if (how === 'Cancel') btn(d, 'Cancel').click();
+          else await send(d);
+          await sleep(120);
+          expect(d.open).to.equal(false);
+          expect(document.activeElement).to.equal(opener);
+        } finally { opener.remove(); }
+      });
+    }
+
+    it('an opener from an earlier opening is not reused when nothing had focus', async () => {
+      const opener = document.body.appendChild(document.createElement('button'));
+      try {
+        opener.focus();
+        const {fb} = await make({capture: false});
+        fb.close(); await sleep(50);
+        expect(document.activeElement).to.equal(opener);
+        opener.blur();
+        await fb.open();
+        fb.close(); await sleep(50);
+        expect(document.activeElement).to.not.equal(opener);
+      } finally { opener.remove(); }
+    });
+  });
+
+  describe('200% text on a small phone with the keyboard up', () => {
+    it('the sheet fills the visible height, Send is on screen without scrolling and the message keeps its label', async () => {
+      try {
+        const v = await phone(320, 640, {text: '200%', inset: 290});
+        const {d} = await make();
+        d.dataset.presentation = 'sheet';
+        await pickInto(inputs(d)[0], file('a.log'));
+        await settled(d);
+        const dr = d.getBoundingClientRect();
+        expect(dr.height, 'the sheet uses the visible height').to.be.at.least(v.vh * 0.85);
+        expect(dr.bottom).to.be.at.most(v.vh + 1);
+        d.scrollTop = 0;
+        const s = d.querySelector('button[type=submit]'), sr = s.getBoundingClientRect();
+        expect(sr.bottom, 'Send inside the sheet').to.be.at.most(dr.bottom + 1);
+        expect(sr.top).to.be.at.least(dr.top);
+        const hit = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
+        expect(s.contains(hit), 'Send is what is on top at its centre').to.equal(true);
+        const t = $(d, 'textarea'), label = $(d, 'label[for]');
+        expect(t.getBoundingClientRect().height, 'the message box is not forced tall').to.be.at.most(150);
+        t.scrollIntoView({block: 'nearest'});
+        const lr = label.getBoundingClientRect(), tr = t.getBoundingClientRect(), now = d.getBoundingClientRect();
+        expect(lr.height).to.be.greaterThan(0);
+        expect(lr.top, 'label visible').to.be.at.least(now.top - 1);
+        expect(lr.bottom, 'label above the box').to.be.at.most(tr.top + 1);
+        expect(lr.bottom).to.be.at.most(sr.top + 1);
+        const over = document.elementFromPoint(lr.left + 4, lr.top + lr.height / 2);
+        expect(over?.closest('label'), `on top of the label: ${over?.outerHTML.slice(0, 80)} (${JSON.stringify([lr, tr, now])})`).to.equal(label);
+      } finally { await restore(); }
+    });
+
+    it('Cancel and Send share a row where they fit, at 100% text with the keyboard up', async () => {
+      try {
+        await phone(390, 844, {inset: 330});
+        const {d} = await make();
+        d.dataset.presentation = 'sheet';
+        await settled(d);
+        const [c, s] = [btn(d, 'Cancel'), d.querySelector('button[type=submit]')].map(b => b.getBoundingClientRect());
+        expect(Math.abs(c.top - s.top)).to.be.at.most(2);
+        expect(s.bottom).to.be.at.most(844 - 330 + 1);
+      } finally { await restore(); }
+    });
+
+    it('the previews of a landscape phone at 200% show each tile\'s Remove button whole', async () => {
+      try {
+        const v = await phone(844, 390, {text: '200%'});
+        const {d} = await make({capture: session()});
+        btn(d, 'Capture app view').click();
+        const b = bar(), review = await shoots(b, 3);
+        review.click(); await sleep(80);
+        const pv = $(b, '.x3fb-pv'), p = pv.getBoundingClientRect();
+        expect(pv.scrollHeight, 'every tile is in view without scrolling').to.be.at.most(pv.clientHeight + 1);
+        const first = b.querySelector('.x3fb-tile > .x3fb-rm').getBoundingClientRect();
+        expect(first.top).to.be.at.least(p.top - 1);
+        expect(first.bottom).to.be.at.most(p.bottom + 1);
+        expect(first.right).to.be.at.most(Math.min(p.right, v.w) + 1);
+        expect(first.height).to.be.at.most(60);
+        btn(b, 'Done').click();
+      } finally { await restore(); }
+    });
+  });
+
+  describe('the grouped limit message', () => {
+    it('names every reason for one pick, once', async () => {
+      const {d} = await make({maxFiles: 3, maxFileBytes: 1024});
+      await pickInto(inputs(d)[0], file('a'), file('b'));
+      const err = $(d, '.x3fb-files').previousElementSibling, writes = [];
+      new MutationObserver(rs => rs.forEach(r => r.addedNodes.forEach(n => writes.push(n.data)))).observe(err, {childList: true});
+      await pickInto(inputs(d)[0], file('c'), file('big.mov', 'text/plain', 4096), file('d.png'), file('e.png'));
+      await sleep(30);
+      expect(err.textContent).to.equal('Too large: big.mov. Over the 3-file limit: d.png, e.png.');
+      expect(writes.filter(Boolean)).to.deep.equal(['Too large: big.mov. Over the 3-file limit: d.png, e.png.']);
+    });
+
+    it('several oversize files are listed together', async () => {
+      const {d} = await make({maxFileBytes: 1024});
+      await pickInto(inputs(d)[0], file('x', 'text/plain', 4096), file('y', 'text/plain', 4096));
+      expect($(d, '.x3fb-files').previousElementSibling.textContent).to.equal('Too large: x, y.');
+    });
+  });
+
+  describe('"Draft saved." and the opening form', () => {
+    it('is dismissed when the form reopens', async () => {
+      let gone = 0;
+      const {fb, d} = await make({toast: {show: () => () => { gone++; }}});
+      $(d, 'textarea').value = 'hi';
+      fb.close(); await sleep(80);
+      expect(gone).to.equal(0);
+      await fb.open();
+      expect(gone).to.equal(1);
+    });
+  });
+
+  describe('announcements', () => {
+    it('one announcement per snapshot', async () => {
+      const {d} = await make({capture: session()});
+      btn(d, 'Capture app view').click();
+      const b = bar(), said = [];
+      new MutationObserver(rs => rs.forEach(r => { if (r.target.getAttribute?.('role') === 'status') r.addedNodes.forEach(n => n.data && said.push(n.data)); })).observe(document.body, {childList: true, subtree: true});
+      await shoots(b, 1);
+      await sleep(80);
+      expect(said).to.deep.equal(['Screenshot 1 added.']);
+      btn(b, 'Done').click();
+    });
+  });
+
+  describe('Done and Discard draft are buttons', () => {
+    it('Done in the toolbar and Discard draft use the secondary button style', async () => {
+      const {d} = await make({capture: session()});
+      $(d, 'textarea').value = 'hi'; $(d, 'textarea').dispatchEvent(new Event('input'));
+      expect(btn(d, 'Discard draft').classList.contains('x3-secondary')).to.equal(true);
+      btn(d, 'Capture app view').click();
+      const done = btn(bar(), 'Done');
+      expect(done.classList.contains('x3-secondary')).to.equal(true);
+      done.click();
+    });
+    it('at 320 wide the toolbar buttons fill their rows: none floats alone and narrow', async () => {
+      try {
+        const v = await phone(320, 640);
+        const {d} = await make({capture: session()});
+        btn(d, 'Capture app view').click();
+        const b = bar();
+        await shoots(b, 1);
+        const rects = [...b.querySelectorAll('[role=toolbar] button')].map(x => x.getBoundingClientRect());
+        const rows = [...new Set(rects.map(r => Math.round(r.top)))];
+        for (const row of rows) {
+          const on = rects.filter(r => Math.round(r.top) === row);
+          if (on.length === 1) expect(on[0].width, 'a button alone on its row spans it').to.be.at.least(v.w * 0.6);
+        }
+        btn(b, 'Done').click();
+      } finally { await restore(); }
     });
   });
 });

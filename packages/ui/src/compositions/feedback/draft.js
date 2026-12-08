@@ -2,7 +2,7 @@
 // named by ui's per-app scheme (`x3ui:v1:app:<app>:feedback`). Where IndexedDB is missing or fails (private modes), the
 // draft lives in memory for the page and everything still works. Writes are serialised.
 //
-// A draft is `{type, message, attachments: [{kind, file, name, src?}], updated}`.
+// A draft is `{type, message, attachments: [{id, kind, file, name, src?}], updated}`; `id` names an attachment across tabs.
 
 export function createDraftStore(win, name) {
   let db = null, mem = null, idb = !!win.indexedDB, queue = Promise.resolve();
@@ -30,6 +30,29 @@ export function createDraftStore(win, name) {
     get persistent() { return idb; },
     load: () => later(() => guard(() => tx('readonly', s => s.get('draft')).then(d => d ?? null), () => mem)),
     save(draft) { mem = draft; return later(() => guard(() => tx('readwrite', s => s.put(draft, 'draft')), () => {})); },
+    /**
+     * A send went through: in one transaction, take the entries `ids` out of whatever draft is stored now (another tab may
+     * have added files or typed since), clear the message only if it is still `message`, and resolve to the draft that remains.
+     */
+    reconcile(ids, message, type) {
+      const apply = d => {
+        if (!d) return null;
+        const attachments = (d.attachments ?? []).filter(a => !ids.includes(a.id));
+        const same = d.message === message;
+        const next = {...d, attachments, message: same ? '' : d.message, type: same ? type : d.type, updated: Date.now()};
+        return next.message.trim() || attachments.length ? next : null;
+      };
+      return later(() => guard(async () => {
+        const d = await open();
+        return new Promise((resolve, reject) => {
+          const t = d.transaction('draft', 'readwrite'), s = t.objectStore('draft'), get = s.get('draft');
+          let out = null;
+          get.onsuccess = () => { out = apply(get.result); out ? s.put(out, 'draft') : s.delete('draft'); };
+          t.oncomplete = () => resolve(mem = out);
+          t.onerror = t.onabort = () => reject(t.error);
+        });
+      }, () => (mem = apply(mem))));
+    },
     clear() { mem = null; return later(() => guard(() => tx('readwrite', s => s.delete('draft')), () => {})); },
     /** Finish pending writes and release the connection. */
     close: () => later(async () => { const d = await db?.catch(() => null); d?.close(); db = null; }),
