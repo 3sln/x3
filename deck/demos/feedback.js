@@ -12,7 +12,7 @@ export default driver => {
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Press <b>Report a problem</b> (or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>), choose a kind and write a message.',
-      'Press <b>Capture app view</b> (desktop Chrome or Edge) and choose <i>this tab</i>. The form steps aside and a small toolbar stays over the app: press <b>Capture</b> for each shot, open the count to review or remove, then <b>Done</b>.',
+      'Press <b>Capture app view</b> (desktop Chrome or Edge) and choose <i>this tab</i> in the browser’s chooser. The form then steps aside and a small toolbar stays over the app ("Use the app, then press Capture. Done returns to your report."): press <b>Capture</b> for each shot, open the count to review or remove, then <b>Done</b>.',
       'Add an image with <b>Add screenshot</b> or a file with <b>Attach files</b>, then <b>Send</b>. The report appears below.',
       'Press <b>Simulate a share</b>: it puts a picture in the app\'s share inbox, as the service worker does when someone shares a screenshot to an installed app on Android, then the form opens with the picture attached to your draft. This is a simulation: nothing was shared from a phone.',
       'Tick <b>Pretend the network is down</b> and send: the error appears and your draft stays.'));
