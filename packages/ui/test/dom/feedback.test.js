@@ -1619,6 +1619,18 @@ describe('@3sln/ui/feedback trial round 3', () => {
       } finally { await restore(); }
     });
 
+    it('the grip bar is centred on the sheet, tall and short', async () => {
+      try {
+        for (const [w, h] of [[390, 844], [320, 350]]) {
+          await phone(w, h);
+          const {d} = await make();
+          await settled(d);
+          const grip = $(d, '.x3-grip'), g = grip.getBoundingClientRect(), r = d.getBoundingClientRect();
+          expect(Math.abs((g.left + g.right) / 2 - (r.left + r.right) / 2), `the grip is centred at ${w}x${h}`).to.be.below(1);
+        }
+      } finally { await restore(); }
+    });
+
     it('at 320 with the keyboard up the sheet and its grip do not scroll sideways', async () => {
       try {
         const v = await phone(320, 350); // the keyboard up: a short viewport
