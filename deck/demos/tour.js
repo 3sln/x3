@@ -1,0 +1,68 @@
+import {adopt} from './adopt.js';
+import {explain} from './explain.js';
+import {tour} from '@3sln/ui/tour';
+
+// A small notes app with a six-step onboarding tour: a welcome, a spotlight, an arrow from a button to the panel
+// it fills, a step that waits for a real click on Filter, a step over the filter popover it opened, and a goodbye.
+export default driver => {
+  driver.panel('Onboarding tour', (container, signal) => {
+    const ui = adopt(container);
+    container.innerHTML = `<style>
+        .nt{display:grid;gap:var(--x3-space-3);max-inline-size:40rem;padding:var(--x3-space-3);font-size:var(--x3-text-sm)}
+        .nt header{display:flex;flex-wrap:wrap;gap:var(--x3-space-2);align-items:center}
+        .nt header strong{flex:1;font-size:var(--x3-text-lg)}
+        .nt main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:var(--x3-space-5);align-items:start}
+        .nt ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--x3-space-1)}
+        .nt li{padding:var(--x3-space-2);border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)}
+        .nt #preview{min-block-size:7rem;padding:var(--x3-space-3);border:1px dashed var(--x3-line-strong);border-radius:var(--x3-radius-3);color:var(--x3-fg-muted)}
+        .nt #fp form{display:grid;gap:var(--x3-space-2);padding:var(--x3-space-3);min-inline-size:12rem}
+        .nt .row{display:flex;gap:var(--x3-space-2);align-items:center;flex-wrap:wrap}
+      </style>
+      <div class="nt">
+        <header><strong>Notes</strong>
+          <button class="x3-secondary" id="filter" popovertarget="fp">Filter</button>
+          <button class="x3-primary" id="new">New note</button></header>
+        <x3ui-popover id="fp" label="Filter" placement="bottom-end"><form>
+          <label><input type="checkbox" id="pinned"> Pinned only</label><label><input type="checkbox"> This week</label></form></x3ui-popover>
+        <main><ul id="list"><li>Trip plan</li><li>Reading list</li><li>Quarterly notes</li></ul>
+          <section id="preview" aria-label="Preview">Select or create a note to see it here.</section></main>
+        <div class="row"><button class="x3-secondary" id="start">Take the tour</button>
+          <button class="x3-quiet" id="forget">Forget that I saw it</button></div>
+      </div>`;
+    const {steps, narrate} = explain(container);
+    container.prepend(steps(
+      'Press <b>Take the tour</b>. Next and Back step through it; <kbd>Esc</kbd> skips.',
+      'On the Filter step, press the real <b>Filter</b> button: the tour waits for you.',
+      'Finish or skip, then press the button again: the tour remembers it was seen (see the line below).'));
+    const say = narrate();
+    const $ = s => container.querySelector(s);
+    const pop = $('#fp');
+
+    const t = tour(ui, {
+      id: 'notes-demo',
+      persist: true,
+      steps: [
+        {id: 'welcome', title: 'Welcome to Notes', body: 'A short tour of the four things you need. Skip it any time with Escape.'},
+        {id: 'new', title: 'Start here', body: 'New note opens an empty note in the preview.', target: () => $('#new'), placement: 'bottom-end'},
+        {id: 'flow', title: 'Where it goes', body: 'Your list is on the left and the open note on the right.',
+          holes: [() => $('#list'), () => $('#preview')], target: () => $('#preview'), placement: 'bottom',
+          annotations: [{from: () => $('#new'), to: () => $('#preview'), label: 'Opens here', bend: 0.3}]},
+        {id: 'filter', title: 'Try the filter', body: 'Press Filter to open it. The tour moves on when you do.', target: () => $('#filter'), placement: 'bottom-end',
+          advance: {event: 'click'}},
+        {id: 'menu', title: 'Narrow the list', body: 'Tick a box to filter the list. The popover stays open while the tour explains it.',
+          target: () => pop.querySelector('form'), placement: 'start',
+          before: () => { if (!pop.open) pop.show($('#filter')); },
+          annotations: [{type: 'ring', target: () => pop.querySelector('#pinned'), padding: 4}], after: () => pop.hide()},
+        {id: 'done', title: 'That is it', body: 'Replay it from the button below the list.'},
+      ],
+      onEnd: reason => say(reason === 'done' ? 'Finished: the tour is remembered as seen, so an app would not offer it again.'
+        : reason === 'skipped' ? 'Skipped (also remembered as seen).' : 'Stopped (not remembered).'),
+    });
+    const show = () => { $('#forget').disabled = !t.seen; };
+    show();
+    $('#start').addEventListener('click', async () => { await t.start(); show(); }, {signal});
+    $('#forget').addEventListener('click', () => { t.reset(); show(); say('Forgotten: tour.seen is false again.'); }, {signal});
+    $('#new').addEventListener('click', () => { $('#preview').textContent = 'Untitled note'; }, {signal});
+    signal.addEventListener('abort', () => { t.stop(); pop.hide(); container.replaceChildren(); });
+  });
+};

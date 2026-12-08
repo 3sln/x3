@@ -1,0 +1,154 @@
+---
+title: Guided tours
+summary: "@3sln/ui/tour walks people through your UI with a spotlight, a callout and arrows between elements."
+tags: [composition, tour, overlay]
+slug: tour
+---
+
+# Guided tours
+
+A tour is a list of steps. Each step spotlights part of the page, explains it in a callout and can draw arrows, rings and labels on top. Use it for onboarding, a "what's new" walk-through or any lesson that points at real UI.
+
+<deck-demo id="x3ui-tour" src="/demos/tour.js"></deck-demo>
+
+```js
+import {install} from '@3sln/ui';
+import {tour} from '@3sln/ui/tour';
+
+const ui = install(document);
+const t = tour(ui, {
+  id: 'welcome',
+  persist: true,
+  steps: [
+    {id: 'hello', title: 'Welcome', body: 'A quick look around.'},
+    {id: 'new', title: 'Start here', body: 'Create your first note.', target: '#new'},
+    {id: 'search', title: 'Find anything', body: 'Search covers every note.', target: '#search', placement: 'bottom-start'},
+  ],
+});
+
+if (!t.seen) t.start();
+```
+
+`tour(ui, options)` returns the tour; it does not install anything. The module is never loaded unless you import it, and it renders into the [top overlay](./?c=%2Fplace-layers.md), so it stays above popovers, menus and modals.
+
+## Tour options
+
+| Option | Meaning |
+|---|---|
+| `id` | Names the tour. Required with `persist` |
+| `steps` | The steps, in order |
+| `persist` | `true` remembers "seen" in `localStorage` (key `x3ui:v1:app:<app>:tour:<id>`, `app` from `install`). Or `{read(): boolean, write(seen: boolean)}` for your own store |
+| `onEnd(reason, tour)` | Called once when it ends |
+| `escape` | `'skip'` (default) ends the tour on Escape, `'back'` steps back (and skips on the first step), `false` ignores it |
+| `wait` | Milliseconds a step waits for its targets to appear. Default 3000 |
+| `missing` | When a step's target never appears: `'skip'` the step (default) or `'end'` the tour |
+| `backdrop` | `'auto'` (default), or force `'path'` (one clipped element) or `'panes'` (four rectangles) |
+
+## The tour object
+
+| Member | Meaning |
+|---|---|
+| `start(at?)` | Shows the tour from the first step, or from `at` (a step id or index). Returns a promise of how it ended |
+| `stop()` | Ends it now. Not remembered as seen |
+| `next()`, `back()`, `goTo(id)` | Move between steps |
+| `seen` | `true` once the tour was finished or skipped (remembered when `persist` is set) |
+| `reset()` | Forgets that it was seen |
+| `active`, `step` | Whether it is showing, and the id of the current step |
+
+A tour ends with one of `'done'` (Done on the last step), `'skipped'` (Skip tour or Escape), `'stopped'` (`stop()`) or `'missing'` (`missing: 'end'` and a target that never came). Only `'done'` and `'skipped'` set `seen`. `start()` always runs, whether or not it was seen: you decide when to offer it.
+
+## Steps
+
+```js
+{
+  id: 'filter',
+  title: 'Try the filter',
+  body: 'Press Filter. The tour moves on when you do.',
+  target: '#filter',
+  placement: 'bottom-end',
+  advance: {event: 'click'},
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Used by `goTo`, `start(at)` and `tour.step` |
+| `title`, `body` | A string, a function returning one, or (for `body`) a DOM node. Text is never parsed as HTML |
+| `target` | What the step is about: an element, a selector, a function returning either, a point `{x, y}` or `{rect}` (a rect, or a function returning one). The callout sits beside it and it is spotlit |
+| `holes` | Targets to spotlight instead of `target`. `holes: []`, or `hole: false`, spotlights nothing |
+| `padding` | Space around a hole, in px. Default 6 |
+| `placement` | Where the callout goes: `side[-align]` like [popovers](./?c=%2Fplace-layers.md). Default `bottom`. It flips and shifts to stay on screen. With no target it is centred |
+| `annotations` | Arrows, rings, labels and a gesture drawn over the page (below) |
+| `advance` | What moves the tour on, see below. Default `'next'` |
+| `when` | `() => boolean`; a step that answers `false` is skipped, forwards or backwards |
+| `before`, `after` | Run on entering and leaving the step, awaited. Use them to open and close menus. They receive `{tour, step, signal}` |
+| `keys` | Keys allowed through to the page outside the holes: `true`, a list of `event.key` values, or `(event) => boolean`. Default none |
+| `scroll` | `false` keeps the page from scrolling the target into view |
+
+Targets are looked up fresh on every frame. A step waits (backdrop up, no callout) until its `target` and `holes` all exist, up to `wait`. A selector reads the document; for something inside a shadow root pass an element or a function.
+
+### Advancing
+
+- `'next'` (default): the person presses Next.
+- `{event, on?}`: waits for that event on `on` (default the step's `target`) or inside it, for example `{event: 'click'}` or `{event: 'my-app:saved', on: '#editor'}`. The app's own handlers run first. The Next button is hidden while the step waits.
+- `(signal) => Promise`: moves on when the promise resolves; `signal` aborts when the step ends.
+
+## The spotlight
+
+The page is dimmed by one full-screen element with a rounded hole over each target. Presses inside a hole reach the real element; everything else is blocked. A step with no hole blocks the whole page. Holes follow their targets as they move, resize or scroll, and the callout stays inside the visible viewport (pinch zoom, the on-screen keyboard).
+
+Where `clip-path: path()` is not available the backdrop is four panes around one rectangular hole.
+
+A press outside every hole counts as a press outside for the page: light-dismiss popovers and menus close. Open what a step shows in `before`, and let the step wait for its targets again if you want it to survive.
+
+## Annotations
+
+```js
+annotations: [
+  {from: '#new', to: '#preview', label: 'Opens here'},   // an arrow
+  {type: 'ring', target: '#filter'},                      // a highlight ring
+  {text: 'Tap here first', target: '#menu', placement: 'bottom'}, // a label
+  {gesture: {from: '#card', to: '#trash'}},               // a finger
+]
+```
+
+Each annotation uses the same kinds of target as a step and tracks it live; one whose target is missing stays hidden.
+
+| Annotation | Fields |
+|---|---|
+| Arrow | `from`, `to`, `label?`, `bend?` (sideways pull as a share of the length, default 0.25, negative bends the other way), `gap?` (px off each element, default 6), `draw?` (`false` skips the draw-on animation) |
+| Ring | `type: 'ring'`, `target`, `padding?`, `radius?` |
+| Label | `text`, `target`, `placement?` (`top`, `bottom`, `start`, `end`, `left`, `right`; default `top`), `padding?` |
+| Gesture | `gesture: {from, to?}`: a finger moving from one target to the other on a loop; with no `to` it taps in place. Static at the end point under reduced motion |
+
+An arrow runs between the edges of its two targets along a curve that leaves both clear, and its head and `label` follow. In a right-to-left page the curve bends the other way, so it looks mirrored. `from` and `to` can be points, so an arrow can point at a spot with no element.
+
+## Keyboard, focus and screen readers
+
+- Each step is a `dialog` named by its title and described by its body and the target's name ("Pointing at: Save"). Focus moves to it on every step and returns to where it was when the tour ends. A polite status announces "Step 2 of 5" and the title.
+- Tab cycles through the callout's buttons and the focusable parts of the holes. Keys pressed with focus elsewhere are swallowed unless the step's `keys` allows them. Typing into a spotlit field works.
+- Escape follows the `escape` option.
+- Callout text and buttons use the interface language ([i18n](./?c=%2Fi18n.md)); `title` and `body` are yours to translate. In forced colours the dim, rings and arrows use system colours. Reduced motion removes the callout's entrance, the arrow draw-on and the finger's travel. The callout scrolls inside the viewport at large text sizes.
+
+## Theming
+
+The tour renders in a shadow root on `[data-x3-tour]`, so page CSS does not leak in. Style it from the page with `::part()`:
+
+| Part | Element |
+|---|---|
+| `backdrop` | The dim (or each of the four panes) |
+| `hole` | The outline around a hole |
+| `callout`, `title`, `body`, `count`, `actions` | The callout and its pieces |
+| `skip`, `back`, `next` | Its buttons |
+| `arrow`, `label`, `ring`, `finger`, `trail` | Annotations |
+
+```css
+[data-x3-tour]::part(callout) { max-inline-size: 30rem; }
+[data-x3-tour]::part(arrow) { stroke-width: 3; }
+```
+
+Custom properties on any ancestor: `--x3ui-tour-dim` (backdrop colour), `--x3ui-tour-accent` (holes, rings, arrows, finger) and `--x3ui-tour-width` (callout maximum width). Everything else comes from the theme's tokens.
+
+## See also
+
+[Place and layers](./?c=%2Fplace-layers.md) for the overlay the tour renders into and for placement strings; [Accessibility](./?c=%2Faccessibility.md).

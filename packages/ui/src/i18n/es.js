@@ -322,6 +322,15 @@ export default {
     'The message and attachments are deleted from this device.': 'El mensaje y los adjuntos se borran de este dispositivo.',
     Discard: 'Descartar',
   },
+  'x3ui.tour': {
+    Next: 'Siguiente',
+    Back: 'Atrás',
+    'Skip tour': 'Omitir recorrido',
+    Done: 'Listo',
+    'Step {current} of {total}': 'Paso {current} de {total}',
+    'Guided tour': 'Recorrido guiado',
+    'Pointing at: {name}': 'Señalando: {name}',
+  },
   'x3ui.media': {
     Play: 'Reproducir',
     Pause: 'Pausar',

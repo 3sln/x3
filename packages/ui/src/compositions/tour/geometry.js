@@ -1,0 +1,71 @@
+// Tour geometry: numbers in, numbers and path strings out (DOM-free, unit-tested under Node and Bun).
+// Rects are `{left, top, right, bottom}` in viewport pixels.
+
+const n = v => Math.round(v * 10) / 10;
+
+/** `rect` grown by `pad` on every side. */
+export const grow = (r, pad) => ({left: r.left - pad, top: r.top - pad, right: r.right + pad, bottom: r.bottom + pad});
+
+/** The rects with every overlapping pair replaced by their bounding box (an even-odd fill would close the overlap again). */
+export function mergeRects(rects) {
+  const out = rects.map(r => ({...r}));
+  for (let i = 0; i < out.length; i++) {
+    for (let j = out.length - 1; j > i; j--) {
+      const a = out[i], b = out[j];
+      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) {
+        a.left = Math.min(a.left, b.left); a.top = Math.min(a.top, b.top);
+        a.right = Math.max(a.right, b.right); a.bottom = Math.max(a.bottom, b.bottom);
+        a.radius = Math.max(a.radius ?? 0, b.radius ?? 0);
+        out.splice(j, 1);
+        j = out.length; // the grown box may now touch an earlier one
+      }
+    }
+  }
+  return out;
+}
+
+const rounded = ({left, top, right, bottom, radius = 0}) => {
+  const r = Math.max(0, Math.min(radius, (right - left) / 2, (bottom - top) / 2));
+  const [x0, x1, y0, y1] = [n(left), n(right), n(top), n(bottom)];
+  const arc = (x, y) => `A${n(r)} ${n(r)} 0 0 1 ${n(x)} ${n(y)}`;
+  return `M${n(x0 + r)} ${y0}H${n(x1 - r)}${arc(x1, y0 + r)}V${n(y1 - r)}${arc(x1 - r, y1)}H${n(x0 + r)}${arc(x0, y1 - r)}V${n(y0 + r)}${arc(x0 + r, y0)}Z`;
+};
+
+/** A `clip-path: path(evenodd, …)` string: the whole `w`×`h` viewport with a rounded hole for each rect (`radius` on the rect). */
+export const holePath = (w, h, holes) => `M0 0H${w}V${h}H0Z${mergeRects(holes).map(rounded).join('')}`;
+
+/** Where the line from `rect`'s centre toward `toward` ({x, y}) leaves the rect, pushed `gap` further out. */
+export function edgePoint(rect, toward, gap = 0) {
+  const cx = (rect.left + rect.right) / 2, cy = (rect.top + rect.bottom) / 2;
+  const dx = toward.x - cx, dy = toward.y - cy, len = Math.hypot(dx, dy);
+  if (!len) return {x: cx, y: cy};
+  const hw = (rect.right - rect.left) / 2, hh = (rect.bottom - rect.top) / 2;
+  const s = Math.min(1, dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+  const k = s + (hw || hh ? gap / len : 0); // a bare point keeps its place: nothing to stand off from
+  return {x: cx + dx * k, y: cy + dy * k};
+}
+
+/**
+ * A quadratic curve from `a` to `b`. `bend` is the sideways pull as a share of the length: positive bulges to the
+ * left of the direction of travel on screen, negative to the right. Returns the path data, the control point, the
+ * point halfway along, the unit normal on the bulging side and the angle of the tangent at the end.
+ */
+export function curve(a, b, bend = 0.25) {
+  const vx = b.x - a.x, vy = b.y - a.y, len = Math.hypot(vx, vy) || 1;
+  const nx = vy / len, ny = -vx / len; // left of travel (y points down)
+  const c = {x: (a.x + b.x) / 2 + nx * bend * len, y: (a.y + b.y) / 2 + ny * bend * len};
+  const side = bend < 0 ? -1 : 1;
+  return {
+    d: `M${n(a.x)} ${n(a.y)}Q${n(c.x)} ${n(c.y)} ${n(b.x)} ${n(b.y)}`,
+    c,
+    mid: {x: a.x / 4 + c.x / 2 + b.x / 4, y: a.y / 4 + c.y / 2 + b.y / 4},
+    normal: {x: nx * side, y: ny * side},
+    angle: Math.atan2(b.y - c.y || vy, b.x - c.x || vx),
+  };
+}
+
+/** An open arrowhead whose tip is `p`, pointing along `angle`. */
+export function head(p, angle, size = 10, spread = 0.5) {
+  const wing = a => `${n(p.x - size * Math.cos(angle + a))} ${n(p.y - size * Math.sin(angle + a))}`;
+  return `M${wing(spread)}L${n(p.x)} ${n(p.y)}L${wing(-spread)}`;
+}

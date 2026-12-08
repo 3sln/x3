@@ -98,6 +98,10 @@
       "development": "./src/compositions/feedback/share.js",
       "default": "./src/compositions/feedback/share.js"
     },
+    "./tour": {
+      "development": "./src/compositions/tour/index.js",
+      "default": "./src/compositions/tour/index.js"
+    },
     "./toast": {
       "development": "./src/compositions/toast/index.js",
       "default": "./src/compositions/toast/index.js"
