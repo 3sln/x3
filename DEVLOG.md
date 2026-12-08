@@ -3988,10 +3988,10 @@ go-ahead.
   - **Marker:** `data-x3-keep-open` on the shared overlay's lease roots (so the capture toolbar and every lease), the tour host (backdrop and callout), and the nook handle. Documented in place-layers, popover, menu, tour. The tour's D353 re-raise (a throwaway lease after `before`) and the card's "open it in `before`" note are removed.
   - **nook present.js** (plain div popovers for the tap presentations) was native `auto`: it now calls `layers.light`, pushes itself as a blocking layer (it was blocking as `auto`; manual would be passive), has its own Escape and Back.
   - **Not covered:** app-owned `popover="auto"` elements still light-dismiss natively and close on presses in ui surfaces (documented). WebKit not run; real touch is CDP touch in Chromium only (Firefox falls back to mouse).
-  - **Decision (D-pending):** ui popovers and menus are native `manual` popovers with ui-owned light dismiss in the layers registry. **Why:** the maintainer's rule; it is the only way a press can opt out (`data-x3-keep-open`) and fixes tours and screenshots. **Alternatives:** keep `auto` and re-open after a dismiss (flicker, loses focus); intercept `pointerdown` with `preventDefault` (does not stop native light dismiss).
-  - **Decision (D-pending):** the pointer half is lazy (`core/light.js`), the sync open/close rules are in core. **Why:** the first version was +453 B; the lazy split took it to +313 B. A press in the first milliseconds after the very first light surface opens in a document could precede the import (cached afterwards). **Alternatives:** all in core (+453 B); all lazy (a second popover opened in the same task as the first would not close it).
-  - **Decision (D-pending):** nesting by anchor and DOM only, not by focus. **Why:** a first version counted the focused element at open as the "invoker": focus left inside a menu made every later unrelated popover its child. **Alternatives:** focus-based invoker (native has none: only `popovertarget`).
-  - **Decision (D-pending):** raise core 26.77 to 27.08 KB (27,080 B measured). **Why:** the rules above, after trimming (+321 B first, then +313 B). **Alternatives:** more lazy code (breaks same-task opens).
+  - **Decision (D354):**  ui popovers and menus are native `manual` popovers with ui-owned light dismiss in the layers registry. **Why:** the maintainer's rule; it is the only way a press can opt out (`data-x3-keep-open`) and fixes tours and screenshots. **Alternatives:** keep `auto` and re-open after a dismiss (flicker, loses focus); intercept `pointerdown` with `preventDefault` (does not stop native light dismiss).
+  - **Decision (D355):**  the pointer half is lazy (`core/light.js`), the sync open/close rules are in core. **Why:** the first version was +453 B; the lazy split took it to +313 B. A press in the first milliseconds after the very first light surface opens in a document could precede the import (cached afterwards). **Alternatives:** all in core (+453 B); all lazy (a second popover opened in the same task as the first would not close it).
+  - **Decision (D356):**  nesting by anchor and DOM only, not by focus. **Why:** a first version counted the focused element at open as the "invoker": focus left inside a menu made every later unrelated popover its child. **Alternatives:** focus-based invoker (native has none: only `popovertarget`).
+  - **Decision (D357):**  raise core 26.77 to 27.08 KB (27,080 B measured). **Why:** the rules above, after trimming (+321 B first, then +313 B). **Alternatives:** more lazy code (breaks same-task opens).
   - Tests (Chromium and Firefox): `test/dom/light-dismiss.test.js` (15; the touch tap runs on Chromium only): manual stays, outside press, inside, toggle events, focus return, popovertarget toggle and no reopen, nested and anchored children, siblings and submenus, closing a menu closes its submenu, Escape order and consumed, marker (light DOM and shadow root), drag from inside, a press begun before an open, sheet scrim, overlay lease, the feedback capture toolbar over an open menu, a tour step spotlighting an open menu through backdrop and callout presses, native app popovers still dismiss. Existing popover, menu, select, nook, overlay and tour tests unchanged.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -5816,6 +5816,26 @@ page flow; accent overuse broke "one accent per screen".
 ### D353 — P5.62: a step re-raises the overlay (takes and drops a throwaway lease) after its `before` …
 **Decision**: a step re-raises the overlay (takes and drops a throwaway lease) after its `before` hook. **Why:** whatever `before` opened (a popover, menu) is in the top layer above the overlay, including popovers in shadow roots, which the overlay's document-level `toggle` listener cannot see until P5.59. This uses only the public lease API. **Alternatives:** wait for P5.59.
 (Recorded in the P5.62 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D354 — P5.63: ui popovers and menus are native `manual` popovers with ui-owned light dismiss in the …
+**Decision**: ui popovers and menus are native `manual` popovers with ui-owned light dismiss in the layers registry. **Why:** the maintainer's rule; it is the only way a press can opt out (`data-x3-keep-open`) and fixes tours and screenshots. **Alternatives:** keep `auto` and re-open after a dismiss (flicker, loses focus); intercept `pointerdown` with `preventDefault` (does not stop native light dismiss).
+(Recorded in the P5.63 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D355 — P5.63: the pointer half is lazy (`core/light.js`), the sync open/close rules are in …
+**Decision**: the pointer half is lazy (`core/light.js`), the sync open/close rules are in core. **Why:** the first version was +453 B; the lazy split took it to +313 B. A press in the first milliseconds after the very first light surface opens in a document could precede the import (cached afterwards). **Alternatives:** all in core (+453 B); all lazy (a second popover opened in the same task as the first would not close it).
+(Recorded in the P5.63 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D356 — P5.63: nesting by anchor and DOM only, not by …
+**Decision**: nesting by anchor and DOM only, not by focus. **Why:** a first version counted the focused element at open as the "invoker": focus left inside a menu made every later unrelated popover its child. **Alternatives:** focus-based invoker (native has none: only `popovertarget`).
+(Recorded in the P5.63 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D357 — P5.63: raise core 26.77 to 27.08 KB (27,080 B …
+**Decision**: raise core 26.77 to 27.08 KB (27,080 B measured). **Why:** the rules above, after trimming (+321 B first, then +313 B). **Alternatives:** more lazy code (breaks same-task opens).
+(Recorded in the P5.63 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
