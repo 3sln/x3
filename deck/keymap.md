@@ -114,7 +114,7 @@ Lists every listed command (`listed !== false`), and any other command or bindin
 
 Rows update in place as shortcuts change anywhere (another tab, a remap, a command registered later, flags turning chips live): focus, scroll position, an open shortcut panel and a recording in progress stay as they are.
 
-Each row shows its shortcuts as buttons, and a quiet **Add shortcut** slot when it has none (a quiet **+** otherwise, shown on hover or focus with a mouse). A row can hold several shortcuts. A shortcut that runs the command with a value shows it ("L **+10 s**"); one with its own condition shows that condition's chips.
+Each row shows its shortcuts as buttons, and only a quiet **Add shortcut** button when it has none (no "none" text: a screen reader hears "No shortcut" as the button's description; a quiet **+** otherwise, shown on hover or focus with a mouse). A row can hold several shortcuts. A shortcut that runs the command with a value shows it ("L **+10 s**"); one with its own condition shows that condition's chips.
 
 ### Changing and adding
 
@@ -160,7 +160,7 @@ Shortcut buttons are named with their condition and whether it holds here ("Alt+
 
 On a device with no fine pointer, recording is off (the buttons are `aria-disabled`, still focusable, described by the note under the list) until the session has seen a hardware key: a chord with Ctrl, Alt or Cmd (so the Alt+Enter that opens the editor from the palette counts), Tab, Escape, an arrow, or any key outside a field. Pressing an off button says "Connect a keyboard to record" beside it, and the message goes as soon as a key is seen; changing a value or condition, Remove and Reset still work. Every control is at least 2 rem tall, and `--x3-hit` on coarse pointers.
 
-In the dialog `keymap.edit()` opens, the title, a quiet **Done** and the filter stay pinned while the list scrolls; changes save as you make them, so Done is just the way out (as are Escape, a click outside and, on a phone, the grip button above the title). The filter is a search icon with the placeholder "Filter shortcuts". The footer note appears only while it is needed: why recording is off, or how to finish a recording.
+In the dialog `keymap.edit()` opens there is no visible title: the search field (a search icon, the placeholder "Search keyboard shortcuts") and a quiet **Done** sit in one pinned row while only the list scrolls, above the on-screen keyboard on a phone. The dialog is named "Keyboard shortcuts". Changes save as you make them, so Done is just the way out (as are Escape, a click outside and, on a phone, the grip button above the search row). The footer note appears only while it is needed: why recording is off, or how to finish a recording.
 
 ## Text
 
