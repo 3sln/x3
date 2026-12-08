@@ -350,6 +350,9 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
     const d = g.el;
     expect(d.open).to.equal(true);
     expect(await until(() => f.scoped?.name === 'guide')).to.equal(true);
+    const end = [...d.querySelectorAll('form > button')].at(-1);
+    expect(end.textContent, 'the guide ends with Done').to.equal('Done');
+    expect(end.className).to.equal('x3-secondary');
     expect(f.suspended).to.equal(false);
     expect(d.contains(f.root.host)).to.equal(true);
     expect(f.quick().map(s => s.name)).to.deep.equal(['guide.star', 'guide.bell', 'guide.speed'], 'only the practice items');
@@ -409,6 +412,9 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
     expect(f.quick().map(s => s.name)).to.deep.equal(['go.home', 'fmt.bold']);
     const s = await f.open('quick-items');
     const box = await until(() => document.querySelector('dialog[open] .x3nk-slots')) && document.querySelector('dialog[open] .x3nk-slots');
+    const finish = [...document.querySelectorAll('dialog[open] form > button')].at(-1);
+    expect(finish.textContent, 'live-saving: a quiet Done, not a primary Close').to.equal('Done');
+    expect(finish.className).to.equal('x3-secondary');
     expect([...box.querySelectorAll('li span')].map(e => e.textContent)).to.deep.equal(['Home', 'Bold']);
     const order = () => sp.settings.cell('nook.quick').getValue();
     box.querySelector('button[aria-label="Move Bold up"]').click();

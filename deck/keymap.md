@@ -118,7 +118,7 @@ Each row shows its shortcuts as buttons, and a quiet **Add shortcut** slot when 
 
 ### Changing and adding
 
-Press **Add shortcut** (or **+**) and then the new keys to add one. Press a shortcut to open its panel: **Change keys**, **Remove**, its value, and **Advanced**.
+Press **Add shortcut** (or **+**) and then the new keys to add one. Press a shortcut to open its panel: **Change keys**, **Remove**, its value, and **Advanced**. Pressing the shortcut again, or Escape, closes the panel (a draft panel has **Save** and **Cancel**).
 
 - A chord with Ctrl, Alt or Cmd is taken at once. A plain key waits about a second for a second key, so `g h` is two presses and `?` is one: the recorder shows the key pressed and "…" while it waits.
 - What you record fires on the same keypress on any layout (AZERTY, QWERTZ, Dvorak, Mac Option).
@@ -154,13 +154,13 @@ The same key in a different context is not a clash. It applies, and a note names
 
 ### Keyboard
 
-Tab reaches each shortcut, then the row's Add button. Enter on a shortcut opens its panel with **Change keys** focused; Escape closes the panel (and Escape in a clash prompt cancels it, in a filled filter clears it). Enter in the **Change by** field saves. Focus returns to the control that started each action: after a row Reset, Remove or Reset all it lands on the row's Add button (focusable even when recording is off), Undo or Reset all, and a clash prompt takes it on its first action.
+Tab reaches each shortcut, then the row's Add button. Enter on a shortcut opens its panel with **Change keys** focused; Escape closes the panel, and so does Android Back where the browser has `CloseWatcher` (a recording in progress ends first; Escape in a clash prompt cancels it, in a filled filter clears it). Enter in the **Change by** field saves. Focus returns to the control that started each action: after a row Reset, Remove or Reset all it lands on the row's Add button (focusable even when recording is off), Undo or Reset all, and a clash prompt takes it on its first action.
 
 Shortcut buttons are named with their condition and whether it holds here ("Alt+R for Record, only when editing, inactive here"), every Add button names its command, and "Customised" is spoken apart from the label. Sequences and values ("+10 s") keep their left-to-right order in right-to-left pages.
 
 On a device with no fine pointer, recording is off (the buttons are `aria-disabled`, still focusable, described by the note under the list) until the session has seen a hardware key: a chord with Ctrl, Alt or Cmd (so the Alt+Enter that opens the editor from the palette counts), Tab, Escape, an arrow, or any key outside a field. Pressing an off button says "Connect a keyboard to record" beside it, and the message goes as soon as a key is seen; changing a value or condition, Remove and Reset still work. Every control is at least 2 rem tall, and `--x3-hit` on coarse pointers.
 
-In the dialog `keymap.edit()` opens, the title, Close and the filter stay pinned while the list scrolls.
+In the dialog `keymap.edit()` opens, the title, a quiet **Done** and the filter stay pinned while the list scrolls; changes save as you make them, so Done is just the way out (as are Escape, a click outside and, on a phone, the grip button above the title). The filter is a search icon with the placeholder "Filter shortcuts". The footer note appears only while it is needed: why recording is off, or how to finish a recording.
 
 ## Text
 

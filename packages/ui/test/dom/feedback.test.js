@@ -85,14 +85,16 @@ describe('@3sln/ui/feedback', () => {
     expect(labels).to.deep.equal(['Bug report', 'UI / usability', 'Feature request', 'Other']);
     expect(d.querySelectorAll('input[type=radio]:checked')).to.have.length(1);
     expect(d.getRootNode().activeElement).to.equal($(d, 'textarea'));
-    expect($(d, 'label[for]').textContent).to.equal('Tell us more');
+    expect($(d, 'label[for]').textContent, 'the question is the label').to.equal('What happened, and what did you expect?');
+    expect($(d, '.x3fb-help'), 'no separate help line').to.equal(null);
+    expect($(d, '.x3fb-head button'), 'no header close button').to.equal(null);
   });
 
   it('refuses an empty message: the field is invalid, described by an alert, focused, and nothing is submitted', async () => {
     const {d, reports} = await make();
     await send(d);
     const t = $(d, 'textarea'), err = document.getElementById(t.getAttribute('aria-describedby').split(' ').at(-1));
-    expect(t.getAttribute('aria-describedby').split(' ')).to.have.length(2); // the helper stays, the error joins it
+    expect(t.getAttribute('aria-describedby').split(' ')).to.have.length(1); // the question is the label; only the error describes it
     expect(reports).to.have.length(0);
     expect(t.getAttribute('aria-invalid')).to.equal('true');
     expect(err.getAttribute('role')).to.equal('alert');
@@ -121,11 +123,9 @@ describe('@3sln/ui/feedback', () => {
     expect(document.activeElement.tagName).to.equal('H2');
     expect(document.getElementById(d.getAttribute('aria-labelledby'))).to.equal(document.activeElement);
     expect(document.activeElement.textContent).to.equal('Thank you for the feedback.');
-    btn(d, 'Send another').click();
-    expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent).to.equal('Send feedback');
-    expect($(d, 'form').hidden).to.equal(false);
-    expect($(d, 'textarea').value).to.equal('');
-    expect($(d, '.x3fb-files').children).to.have.length(0);
+    expect(btn(d, 'Send another'), 'only Done on the thanks').to.equal(undefined);
+    btn(d, 'Done').click();
+    await until(() => !d.open);
   });
 
   it('the default context is the page address, title, language and window size', async () => {
@@ -912,8 +912,7 @@ describe('@3sln/ui/feedback trial round 1', () => {
       expect(opts.map(o => o.querySelector('button').textContent.trim())).to.deep.equal(['Capture app view', 'Add screenshot', 'Attach files']);
       expect(opts[0].querySelector('.x3fb-hint')).to.equal(null);
       expect(opts[1].querySelector('.x3fb-hint').textContent).to.equal('Take a screenshot first, then add it here.');
-      expect(opts[2].querySelector('.x3fb-hint').textContent).to.equal('Logs or other files.');
-      expect(ids(btn(d, 'Attach files'))[0].textContent).to.equal('Logs or other files.');
+      expect(opts[2].querySelector('.x3fb-hint'), 'no "Logs or other files." hint').to.equal(null);
       expect(getComputedStyle(row).display).to.equal('grid');
       expect($(d, '.x3fb-foot').contains(btn(d, 'Discard draft'))).to.equal(false);
       const order = [...d.querySelectorAll('button')].filter(b => !b.hidden);
@@ -921,13 +920,14 @@ describe('@3sln/ui/feedback trial round 1', () => {
       expect(order.indexOf(btn(d, 'Cancel'))).to.be.lessThan(order.indexOf(d.querySelector('button[type=submit]')));
     });
 
-    it('the message has a persistent helper that describes it', async () => {
+    it('the message is named by its question and described only by an error', async () => {
       const {d} = await make();
       const t = $(d, 'textarea');
       expect(t.hasAttribute('placeholder')).to.equal(false);
-      expect(ids(t).map(e => e.textContent)).to.deep.equal(['What happened, and what did you expect?']);
+      expect(t.labels[0].textContent).to.equal('What happened, and what did you expect?');
+      expect(ids(t)).to.deep.equal([]);
       await send(d);
-      expect(ids(t).map(e => e.textContent)).to.deep.equal(['What happened, and what did you expect?', 'Please describe your feedback.']);
+      expect(ids(t).map(e => e.textContent)).to.deep.equal(['Please describe your feedback.']);
     });
 
     it('Send shows its shortcut', async () => {
@@ -1039,7 +1039,7 @@ describe('@3sln/ui/feedback trial round 1', () => {
       return x;
     };
 
-    it('the footer stays at the bottom while the sheet scrolls, and a keyboard inset shrinks the sheet so the title and Close stay on screen', async () => {
+    it('the footer stays at the bottom while the sheet scrolls, and a keyboard inset shrinks the sheet so the title stays on screen', async () => {
       const {d} = await sheetOf();
       for (let i = 0; i < 5; i++) await pickInto(inputs(d)[0], file(`file-${i}.log`));
       document.documentElement.style.setProperty('--x3-keyboard-inset', '300px');
@@ -1050,7 +1050,7 @@ describe('@3sln/ui/feedback trial round 1', () => {
         expect(r.bottom).to.be.at.most(innerHeight - 300 + 1);
         expect(r.top).to.be.at.least(0);
         expect(r.height).to.be.at.most(innerHeight - 300);
-        for (const el of [document.getElementById(d.getAttribute('aria-labelledby')), $(d, '[data-close=""]')]) {
+        for (const el of [document.getElementById(d.getAttribute('aria-labelledby'))]) {
           const e = el.getBoundingClientRect();
           expect(e.top).to.be.at.least(r.top);
           expect(e.bottom).to.be.at.most(r.bottom);
@@ -1153,11 +1153,11 @@ describe('@3sln/ui/feedback trial round 2', () => {
           t.scrollIntoView({block: 'nearest'});
           const tr = t.getBoundingClientRect(), br = body.getBoundingClientRect();
           expect(Math.min(tr.bottom, br.bottom, v.vh) - Math.max(tr.top, br.top, 0), 'visible part of the message').to.be.at.least(24);
-          // Send and Close: on screen (the dialog itself scrolls only when it cannot fit them with a usable body)
+          // Send and Cancel: on screen (the dialog itself scrolls only when it cannot fit them with a usable body)
           sendBtn.scrollIntoView({block: 'nearest'});
           inside(sendBtn, v, 'Send');
-          $(d, '[data-close=""]').scrollIntoView({block: 'nearest'});
-          inside($(d, '[data-close=""]'), v, 'Close');
+          btn(d, 'Cancel').scrollIntoView({block: 'nearest'});
+          inside(btn(d, 'Cancel'), v, 'Cancel');
           if (!text) { // default text: nothing needs scrolling to reach Send, and the body keeps a usable height
             d.scrollTop = 0;
             expect(sendBtn.getBoundingClientRect().bottom).to.be.at.most(d.getBoundingClientRect().bottom + 1);
@@ -1183,7 +1183,7 @@ describe('@3sln/ui/feedback trial round 2', () => {
     });
 
     for (const [name, w, h, text, inset] of cases) {
-      it(`the toolbar and the previews fit the visible viewport and Done and Hide previews stay reachable: ${name}`, async () => {
+      it(`the toolbar and the previews fit the visible viewport and Done stays reachable: ${name}`, async () => {
         try {
           const v = await phone(w, h, {text, inset});
           const {d} = await make({capture: session()});
@@ -1194,14 +1194,13 @@ describe('@3sln/ui/feedback trial round 2', () => {
           inside(b, v, 'the toolbar');
           for (const x of b.querySelectorAll('[role=toolbar] button')) { inside(x, v, x.textContent.trim() || 'the count'); within(x, b, x.textContent.trim() || 'the count'); }
           review.click(); await sleep(60);
-          const hide = btn(b, 'Hide previews');
+          expect(btn(b, 'Hide previews'), 'no Hide previews: the count toggles them').to.equal(undefined);
           inside(b, v, 'the previews panel');
-          inside(hide, v, 'Hide previews'); within(hide, b, 'Hide previews');
           inside(btn(b, 'Done'), v, 'Done');
           const pv = $(b, '.x3fb-pv');
           expect(pv.scrollWidth).to.be.at.most(pv.clientWidth + 1);
           for (const x of b.querySelectorAll('.x3fb-tile button, img.x3fb-big')) if (x.offsetParent) within(x, pv, 'a tile');
-          hide.click();
+          review.click();
         } finally { await restore(); }
       });
     }
@@ -1244,9 +1243,8 @@ describe('@3sln/ui/feedback trial round 2', () => {
       expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['shared.png']);
       expect($(d, '.x3fb-ok').hidden).to.equal(false);
       expect($(d, '.x3fb-ok .x3fb-note').textContent).to.equal('1 screenshot kept for your next report.');
-      btn(d, 'Send another').click();
-      expect($(d, 'textarea').value).to.equal('');
-      expect($(d, '.x3fb-ok').hidden).to.equal(true);
+      btn(d, 'Done').click();
+      await until(() => !d.open);
     });
 
     it('with a toast driver the toast says what was kept', async () => {
@@ -1407,7 +1405,7 @@ describe('@3sln/ui/feedback trial round 3', () => {
   });
 
   describe('focus after a capture session', () => {
-    for (const how of ['Escape', 'Cancel', 'Close', 'Send']) {
+    for (const how of ['Escape', 'Cancel', 'Send']) {
       it(`${how} returns focus to the element that opened the form`, async () => {
         const opener = document.body.appendChild(document.createElement('button'));
         opener.textContent = 'Report a problem';
@@ -1424,7 +1422,6 @@ describe('@3sln/ui/feedback trial round 3', () => {
           await sleep(60);
           expect(d.open).to.equal(true);
           if (how === 'Escape') d.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
-          else if (how === 'Close') $(d, '[data-close=""]').click();
           else if (how === 'Cancel') btn(d, 'Cancel').click();
           else await send(d);
           await sleep(120);

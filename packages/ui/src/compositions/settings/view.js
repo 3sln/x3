@@ -1,24 +1,26 @@
 // <x3ui-settings [group]> (lazy: loaded when the first one connects): the settings screen, built from the definitions. Narrow (phone): a grouped list, and a
 // group opens as a pushed view with Back. Wide (40rem of its own width): two panes, groups beside the open group.
-// A filter field finds settings across groups. Each row shows its control, its save state (pending, error) and,
-// when configured, a trailing icon button to where the app keeps the setting. A click anywhere else on the row
+// A filter field finds settings across groups. Each row shows its control and its save state (pending, error); Reset
+// shows once the setting changed. A click anywhere else on the row
 // operates the control (a switch flips, other controls take focus). Rendered with dodo, keyed by setting id: adding,
 // removing or reordering settings, and value changes, keep the rows, their controls, focus and scroll.
 import {sheet} from '../../internal/driver.js';
 import {isCell, ready} from '../../internal/cells.js';
+import {backStep} from '../../internal/back.js';
 
 export const VIEW_CSS = `
 :host{display:block;container:x3settings/inline-size}
 udom-special{display:contents}
-.flab{display:grid;gap:var(--x3-space-1);margin-block-end:var(--x3-space-3);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
-.filter{inline-size:100%}
+.flab{position:relative;display:block;margin-block-end:var(--x3-space-3)}
+.filter{inline-size:100%;box-sizing:border-box;padding-inline-start:2.1rem}
+.si{position:absolute;inset-inline-start:.65rem;inset-block-start:50%;translate:0 -50%;pointer-events:none;color:var(--x3-fg-muted);--x3-icon-size:1.1rem;display:inline-grid}
 .cols{display:grid;gap:var(--x3-space-4);align-items:start}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .grp{font:inherit;color:inherit;display:flex;align-items:center;gap:var(--x3-space-2);inline-size:100%;min-block-size:max(2.75rem,var(--x3-hit,0px));padding:.5rem var(--x3-space-3);border:0;border-radius:var(--x3-radius-2);background:none;text-align:start}
 .grp:hover{background:var(--x3-state-hover)}
 .grp[aria-current=true]{background:var(--x3-surface-3);font-weight:var(--x3-weight-strong)}
 .grp .lab{flex:1}
-:dir(rtl) :is(.grp,.back,.go)>x3ui-icon{scale:-1 1}
+:dir(rtl) :is(.grp,.back)>x3ui-icon{scale:-1 1}
 .grp>x3ui-icon:last-child,.desc,.where,.empty{color:var(--x3-fg-muted)}
 h2{font-size:var(--x3-text-lg);margin:0 0 var(--x3-space-2)}
 h2:focus{outline:none}
@@ -29,15 +31,13 @@ h2:focus{outline:none}
 .row x3ui-select,.row button{cursor:pointer}
 .row input:not([type=range],[type=color]){cursor:text}
 .row udom-special{display:grid!important;justify-items:end;grid-column:2} /* dodo writes an inline display:contents */
-.go{grid-column:3}
 .empty{grid-column:1/-1}
 .txt{min-inline-size:0;display:grid;gap:2px;justify-items:start;overflow-wrap:break-word}
 .desc,.where,.hint,.err,.crumb,.meta,.val{font-size:var(--x3-text-sm)}
 .hint,.err,.meta{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem}
-.hint,.crumb,.meta .chg{color:var(--x3-fg-muted)}
+.hint,.crumb{color:var(--x3-fg-muted)}
 .val{font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
-.meta .chg::before{content:"";display:inline-block;inline-size:.45rem;block-size:.45rem;margin-inline-end:.35rem;border-radius:50%;background:currentColor}
-.meta{min-block-size:1.75rem} /* Changed and Reset are always laid out (hidden until the setting changes), so a commit never moves the rows below, wrapped or not */
+.meta{min-block-size:1.75rem} /* Reset is always laid out (hidden until the setting changes), so a commit never moves the rows below, wrapped or not */
 .meta:not(.on){visibility:hidden}
 .reset{position:relative;block-size:1.75rem;min-block-size:0;padding-inline:var(--x3-space-2)}
 .reset::after{content:"";position:absolute;inset:min(0px,calc((1.75rem - var(--x3-hit,0px))/2)) 0}
@@ -48,7 +48,7 @@ h2:focus{outline:none}
 .mark{--x3-icon-size:1rem}
 .spin{display:inline-block;inline-size:.8rem;block-size:.8rem;border-radius:50%;border:2px solid var(--x3-line-strong);border-block-start-color:var(--x3-fg-muted);animation:x3set-spin .8s linear infinite}
 @media (forced-colors:active){
-  .grp>x3ui-icon:last-child{color:CanvasText}
+  .si,.grp>x3ui-icon:last-child{color:CanvasText}
   .grp[aria-current=true]{background:Highlight;color:HighlightText}
   .grp[aria-current=true]>x3ui-icon:last-child{color:HighlightText}
 }
@@ -58,7 +58,6 @@ h2:focus{outline:none}
 @container x3settings (max-width:30rem){
   .rows{grid-template-columns:minmax(0,1fr) auto}
   .txt{grid-column:1}
-  .go{grid-column:2;grid-row:1;align-self:start}
   .row udom-special{grid-column:1/-1;grid-row:2;justify-items:start;min-inline-size:0}
   .row udom-special>:not([role=switch],[type=color]){inline-size:100%;box-sizing:border-box}
   .row udom-special>[type=color]{inline-size:3rem}
@@ -110,10 +109,16 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     },
     detach(host) { host.ac?.abort(); reconcile(host, []); },
   });
+  // the shortcuts editor records keys: offered with a fine pointer, or once a key has been used (the keymap's own rule)
+  const fine = () => win.matchMedia?.('(any-pointer: fine)')?.matches ?? true;
+  const bk = backStep(win, () => back()); // Android Back leaves a pushed group like the Back button, before it leaves the screen
+  offs.push(() => bk.dispose());
   const edit = () => { if (resetting) resetting.edited = true; }; // an edit while Reset all is still saving: no Undo once it settles
   const open = g => { group = g; view = 'group'; render(); };
   const on = (type, fn) => { p.addEventListener(type, fn); offs.push(() => p.removeEventListener(type, fn)); };
   on('registry', () => render());
+  const kb = () => render(), km = p.keymap;
+  if (km?.addEventListener) { km.addEventListener('keyboard', kb); offs.push(() => km.removeEventListener('keyboard', kb)); }
   const snap = () => JSON.stringify(p.list().map(d => p.cell(d.id).getValue()));
   on('change', () => { // values, save states and `when` (batched per microtask); the next edit ends an inline Undo
     if (undo?.snap && snap() !== undo.snap) undo = null;
@@ -175,14 +180,15 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
       q = ''; $('.filter').value = ''; open(g);
       if ($('.back').checkVisibility?.()) $('h2').focus(); // pushed: focus moves to the group's heading
     }, g));
-    if (p.keymap) list.push(item(T(t => t('Keyboard shortcuts')), () => p.keymap.edit()));
+    if (p.keymap && (p.keymap.keyboard || fine())) list.push(item(T(t => t('Keyboard shortcuts')), () => p.keymap.edit()));
 
     reconcile(root, [
-      h('label', h('span', find), h('input').classes('filter').attrs({type: 'search'}).on({input: e => { q = e.target.value.trim(); render(); announce(); }})).classes('flab'),
+      h('div', h('x3ui-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
+        h('input').classes('filter').attrs({type: 'search', placeholder: find, 'aria-label': find}).on({input: e => { q = e.target.value.trim(); render(); announce(); }})).classes('flab').key('flab'),
       h('div',
         h('nav', h('ul', list)).attrs({'aria-label': title}),
         h('section',
-          h('button', icon('chevron-left'), h('span', T(t => t('Back to Settings')))).classes('back', 'x3-quiet').attrs({type: 'button'}).on({click: back}),
+          h('button', icon('chevron-left'), h('span', title)).classes('back', 'x3-quiet').attrs({type: 'button', 'aria-label': T(t => t('Back to Settings'))}).on({click: back}),
           h('h2', words.length ? title : group ?? '').attrs({id: 'x3set-h', tabindex: '-1'}),
           h('div', shown.map(d => row(d, words.length > 0)), words.length && !shown.length ? h('p', T(t => t('No settings match “{q}”', {q}))).classes('empty') : null).classes('rows'),
         ).classes('pane').attrs({'aria-labelledby': 'x3set-h'}),
@@ -192,6 +198,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
         changed.length ? btn('x3-quiet', 'all', T(t => t('Reset all')), resetAll).key('all') : null).classes('foot'),
       h('p').classes('x3-sr-only', 'live').attrs({role: 'status'}),
     ]);
+    bk.set(narrow && view === 'group' && !q);
     // a failed save marks the control invalid (once per failure: a control's own invalid mark is left alone)
     for (const r of root.querySelectorAll('.row')) {
       const c = r.querySelector('udom-special'), bad = p.status(r.dataset.id).getValue().state === 'error';
@@ -218,7 +225,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   /**
    * Reset all: ask first (naming how many); the cells show their defaults at once, focus goes to Undo (a toast when the
    * app has one, else an inline line until the next edit) without waiting for the stores, and the outcome is said
-   * once every write has settled: what did not reset stays marked Changed, and only what did reset can be undone.
+   * once every write has settled: what did not reset keeps its Reset, and only what did reset can be undone.
    */
   async function resetAll() {
     const ids = p.list().filter(d => p.changed(d.id)).map(d => d.id), n = ids.length;
@@ -251,33 +258,30 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   }
 
   function row(d, filtering) {
-    const st = p.status(d.id).getValue(), l = p.link(d.id), name = text(d.label), n = num(d.id), id = k => `x3set-${k}${n}`;
+    const st = p.status(d.id).getValue(), name = text(d.label), n = num(d.id), id = k => `x3set-${k}${n}`;
     const err = st.state === 'error' ? T(t => t('Not saved: {reason}', {reason: st.reason})) : '';
     const hint = st.state === 'pending' ? T(t => t('Saving…')) : savedIds.has(d.id) && st.state === 'ready' ? T(t => t('Saved')) : '';
     // the whole row operates the control: a switch flips, anything else takes focus
     const click = e => {
       const c = e.currentTarget.querySelector('udom-special'), target = c?.target;
-      if (!target || c.contains(e.target) || e.target.closest('.go,.reset')) return;
+      if (!target || c.contains(e.target) || e.target.closest('.reset')) return;
       if (target.getAttribute('role') === 'switch') target.click();
       target.focus();
     };
     const reset = e => { e.stopPropagation(); edit(); targetOf(d.id)?.focus(); p.set(d.id, undefined); };
-    // one way out, for the screen, search and palette alike: prefs.open follows the link (never a plain anchor)
-    const go = l && btn('go x3-quiet', null, icon('go-to'), e => { e.stopPropagation(); p.open(d.id); }, {'aria-label': T(t => t('Open {label} in Settings', {label: name}))}); // its label is also its tooltip
     return h('div',
       h('div',
         h('span', name).classes('lab'),
         d.type === 'color' ? h('span', p.fields.format(d, p.cell(d.id).getValue())).classes('val') : null,
         d.description ? h('span', text(d.description)).classes('desc').attrs({id: id('d')}) : null,
         filtering ? h('span', text(d.group)).classes('crumb') : null,
-        p.stores.synced ? h('span', T(t => t(d.persist === 'synced' ? 'All your devices' : 'This device'))).classes('where').attrs({id: id('w')}) : null,
+        p.stores.synced && d.persist === 'synced' ? h('span', T(t => t('All your devices'))).classes('where').attrs({id: id('w')}) : null, // only where it differs from the default (this device)
         mark('hint', st.state === 'pending' ? 'pending' : 'ready', hint).attrs({id: id('s'), role: 'status'}),
         h('span', st.state === 'error' ? icon('error') : null, err ? h('span', err) : null).classes('err').data({state: err ? 'error' : 'ready'}).attrs({id: id('e'), role: 'alert'}),
-        h('span', h('span', T(t => t('Changed'))).classes('chg'),
+        h('span',
           btn('reset x3-quiet', null, T(t => t('Reset')), reset, {'aria-label': T(t => t('Reset {label}', {label: name}))})).classes(...(p.changed(d.id) ? ['meta', 'on'] : ['meta'])),
       ).classes('txt'),
       control(d, gen),
-      go,
     ).classes('row').data({id: d.id}).key(d.id).on({click});
   }
 }

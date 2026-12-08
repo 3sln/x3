@@ -114,6 +114,8 @@ A slider over any range command of the commands driver the media driver was inst
 
 Fills `group` with one button per option of a choice command (`player.rate` by default) as a radio group: `role="radiogroup"` named by the command, `role="radio"` buttons with `aria-checked` and one tab stop. Each label reads left to right, so "1.25×" keeps its order in right-to-left pages. The arrow keys move and select (following what you see in right-to-left rows), `Home` and `End` jump, and the player's own arrow shortcuts leave them alone.
 
+On a phone a row of five speeds costs a whole line: show the current rate as one button that opens the choices (a [menu](./?c=%2Fmenu.md) or a [select](./?c=%2Fselect.md)) and keep `radios` for desktop. The demo above does this.
+
 Style the checked radio with something besides colour (the demo uses a fill and an underline bar on `[role="radio"][aria-checked="true"]`).
 
 See also [Tooltips](./?c=%2Ftooltip.md).

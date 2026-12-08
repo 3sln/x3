@@ -29,18 +29,19 @@ const coreExternal = {
       const cells = /\/src\/internal\/cells\.js$/.test(file); // the internal cell helpers the drivers share: their own entry
       const fast = /\/fields\/fast\.js$/.test(file); // the fast-path controls nook's layers share: their own entry
       const dodo = /\/src\/internal\/dodo\.js$/.test(file); // the dodo seam (settings, keymap): its own entry
+      const back = /\/src\/internal\/back\.js$/.test(file); // the close-request stepper (keymap, settings, feedback): its own entry
       const position = /\/nook\/position\.js$/.test(file); // nook's DOM-free position rules, shared by its frame and layers: their own entry
       const capture = /\/compositions\/capture\/index\.js$/.test(file) && !/\/compositions\/capture\//.test(from); // the capture session: its own entry
-      return position || capture || shared || pick || commands || shell || driver || spine || cells || fast || dodo ? {path: stable(file), external: true} : undefined;
+      return position || capture || shared || pick || commands || shell || driver || spine || cells || fast || dodo || back ? {path: stable(file), external: true} : undefined;
     });
   },
 };
 const modifyEsbuildConfig = config => ({...config, plugins: [...(config.plugins ?? []), lazy]});
 const composition = config => ({...config, plugins: [...(config.plugins ?? []), lazy, coreExternal]});
-const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\/|spine\/|internal\/(driver|cells|dodo)/.test(path) ? composition : modifyEsbuildConfig});
+const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\/|spine\/|internal\/(driver|cells|dodo|back)/.test(path) ? composition : modifyEsbuildConfig});
 
 export default [
-  entry('@3sln/ui (core)', 'src/core/index.js', 26.7), // 26.66 (26,657 B): + layers.inClosed, the closed-layer test commands and keys use (P5.42, D-pending; was 26.6); 26.6 after P5.35 (the check in icon menus, hover only after a real move; paid for in the same files: tidier button selectors, the redundant submenu placement and separator form dropped); 25.64 after context, keys and commands became opt-in drivers (P5.6; was 35, D071)
+  entry('@3sln/ui (core)', 'src/core/index.js', 26.71), // 26.70 (26,701 B): + the grip is a button (the popover's one in its shadow root; the label, tap and Enter load with the drag code), the base sheet's tap-highlight for ui's own elements, `dirty` dialogs load the lazy part (P5.55, D-pending; was 26.7, +44 B after trimming); 26.66 (26,657 B): + layers.inClosed, the closed-layer test commands and keys use (P5.42, D-pending; was 26.6); 26.6 after P5.35 (the check in icon menus, hover only after a real move; paid for in the same files: tidier button selectors, the redundant submenu placement and separator form dropped); 25.64 after context, keys and commands became opt-in drivers (P5.6; was 35, D071)
   entry('@3sln/ui/ssr', 'src/ssr/index.js', 14),
   entry('@3sln/ui/theme', 'src/theme/index.js', 6),
   entry('@3sln/ui/icons/material (manifest)', 'src/icons/material/index.js', 4),
@@ -50,6 +51,7 @@ export default [
   entry('icons: material shard (media)', 'src/icons/material/media.js', 4),
   entry('internal: composition drivers (shared by every composition)', 'src/internal/driver.js', 0.7),
   entry('internal: cells (shared by the drivers)', 'src/internal/cells.js', 0.6), // 0.48: cell, derive, constant, isCell, ready (P5.8; was the public @3sln/ui/cell)
+  entry('internal: back stepper (CloseWatcher levels, shared by keymap, settings and feedback)', 'src/internal/back.js', 0.3),
   entry('internal: dodo seam (an app-passed instance or one shared default, loaded on demand)', 'src/internal/dodo.js', 0.6), // 0.54: dodoFor (P5.12)
   entry('@3sln/ui/ui-flags', 'src/spine/ui-flags.js', 3), // 2.92: + toData/fromData/flags() for user conditions (P5.9; was 2.7)
   entry('@3sln/ui/keys', 'src/spine/keys.js', 5.35), // 5.32 (5,323 B): + bindings follow the layer they sit in: closed layers are off, overLayers defaults on inside the held layer (P5.42, D-pending; was 5.2); 5.14: + a focused scroll container keeps its scrolling keys (P5.22; was 5); 4.96: + binding records (command source, own/inherited when, args), the bindings cell (P5.9; was 4.5)
@@ -65,7 +67,7 @@ export default [
   entry('@3sln/ui/search', 'src/compositions/search/index.js', 6),
   entry('@3sln/ui/search/engines', 'src/compositions/search/engines.js', 3),
   entry('@3sln/ui/keymap', 'src/compositions/keymap/index.js', 7.95), // 7.91: + the session's keyboard-seen flag and the args override in the layer (P5.31; was 7.85); 7.79: + hints live region, readable overlay, placement that avoids what it describes, toast option, restore, sticky sheet title (P5.28; was 7.3); 7.16: the driver, hints and the editor's element; its screen is the lazy entry below (P5.13; was 12.4 with it, 12.29)
-  entry('@3sln/ui/keymap: editor view (lazy)', 'src/compositions/keymap/view.js', 7.85), // 7.79: + a keycap on the pending recorder, the keyboard reason clearing, a named flags group with a visible Match after the flags, one "everywhere" choice (P5.33, D-pending; was 7.75); 7.74: + clash/refusal association, reset that never leaves a clash, inline reasons for the off recorder, plainer condition builder (P5.31; was 7.35); 7.30: + Reset all confirm and Undo, focus handling, touch-only recording, keep recording after a refusal, pending display, named shortcuts, 44 px targets (P5.28; was 6.3); 6.17: the <x3ui-keymap-editor> screen, loaded on first connect, rendered with dodo (P5.13; dodo not counted)
+  entry('@3sln/ui/keymap: editor view (lazy)', 'src/compositions/keymap/view.js', 7.88), // 7.87 (7,871 B): + the search-icon filter, the CloseWatcher step back, the recording tip in place of the permanent note, minus the panel Done (P5.55, D-pending; was 7.85); 7.79: + a keycap on the pending recorder, the keyboard reason clearing, a named flags group with a visible Match after the flags, one "everywhere" choice (P5.33, D-pending; was 7.75); 7.74: + clash/refusal association, reset that never leaves a clash, inline reasons for the off recorder, plainer condition builder (P5.31; was 7.35); 7.30: + Reset all confirm and Undo, focus handling, touch-only recording, keep recording after a refusal, pending display, named shortcuts, 44 px targets (P5.28; was 6.3); 6.17: the <x3ui-keymap-editor> screen, loaded on first connect, rendered with dodo (P5.13; dodo not counted)
   entry('@3sln/ui/nook: position rules (shared by the frame and its layers)', 'src/compositions/nook/position.js', 1.1), // 1.06: + the touch swipe geometry: inward per spot, quick, groups and diagonal (P5.51, D-pending; was 1)
   entry('@3sln/ui/nook', 'src/compositions/nook/index.js', 10), // eager: frame, dock, prefs, model, anchors; the parts below load on demand
   entry('@3sln/ui/nook: menu (lazy)', 'src/compositions/nook/menu.js', 3.5), // 3.44: + one Tab stop in the quick row (P5.38, D-pending; was 3.4); 3.35: + the reason line under the quick row, the touch popover's Close, no focus ring on a popover a finger opened (P5.37, D-pending; was 3.3); 3.27: + focus back where it was, touch popover focus, wrapping quick row, forced-colours chip (P5.35, D-pending; was 3.1); 3.0: freezes the commands driver's context (P5.6)

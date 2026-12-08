@@ -1,4 +1,5 @@
 import {gesture} from './gesture.js';
+import {i18n} from './i18n.js';
 
 /**
  * Drag a sheet down by its grip to dismiss it. `target` is what moves, `dismiss()` closes it.
@@ -6,8 +7,11 @@ import {gesture} from './gesture.js';
  */
 export function sheetDrag(ui, grip, target, dismiss, slop = 4) {
   let t0 = 0, dy = 0;
+  // the grip is a button (the dialog's own, or the one in a popover's shadow root): a tap or Enter closes
+  const btn = grip.localName === 'button' ? grip : grip.shadowRoot?.querySelector('.grip');
+  if (btn) { btn.ariaLabel = i18n.text(target, tr => tr('Close'), 'x3ui'); btn.addEventListener('click', dismiss); }
   const move = el => { el.style.translate = `0 ${dy}px`; };
-  return gesture.drag(grip, {
+  const stop = gesture.drag(grip, {
     axis: 'y', threshold: slop, capture: grip !== target, // a menu sheet drags from itself: taps on its items stay taps
     onDown: () => { t0 = performance.now(); dy = 0; },
     onStart: e => {
@@ -30,4 +34,5 @@ export function sheetDrag(ui, grip, target, dismiss, slop = 4) {
     },
     onCancel: () => { target.style.removeProperty('transition'); target.style.removeProperty('translate'); },
   });
+  return () => { btn?.removeEventListener('click', dismiss); stop(); };
 }

@@ -11,10 +11,13 @@
 // aria-disabled (still focusable) and say why when pressed.
 import {sheet} from '../../internal/driver.js';
 import {chips, toData} from '../../spine/ui-flags.js';
+import {backStep} from '../../internal/back.js';
 
 export const EDITOR_CSS = `
 :host{display:block;color:var(--x3-fg);container-type:inline-size}
-.f{inline-size:100%;margin-block-end:var(--x3-space-3);position:var(--x3km-sticky,static);inset-block-start:var(--x3km-pin,0px);z-index:1;background:var(--x3km-bg,transparent);min-block-size:max(2rem,var(--x3-hit))}
+.ff{position:var(--x3km-sticky,relative);inset-block-start:var(--x3km-pin,0px);z-index:1;background:var(--x3km-bg,transparent);margin-block-end:var(--x3-space-3)}
+.f{inline-size:100%;box-sizing:border-box;padding-inline-start:2.1rem;min-block-size:max(2rem,var(--x3-hit))}
+.si{position:absolute;inset-inline-start:.65rem;inset-block-start:50%;translate:0 -50%;pointer-events:none;color:var(--x3-fg-muted);--x3-icon-size:1.1rem;display:inline-grid}
 h3{margin:var(--x3-space-4) 0 var(--x3-space-1);font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong)}
 ul{list-style:none;margin:0;padding:0}
 li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--x3-space-1) var(--x3-space-2);align-items:center;min-block-size:2.75rem;padding:.25rem 0;border-block-end:1px solid var(--x3-line)}
@@ -50,7 +53,7 @@ fieldset{display:grid;gap:.35rem;margin:0;padding:0;border:0}
 .note,.empty{margin-block:var(--x3-space-3);color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .foot{display:flex;flex-wrap:wrap;gap:var(--x3-space-2);align-items:center;justify-content:flex-end}
 .undo{margin:0;display:flex;gap:var(--x3-space-2);align-items:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
-@media (forced-colors:active){button{border:1px solid ButtonText}.ctx[data-live]{border:1px solid Highlight}.msg,.pan{border:1px solid CanvasText}kbd{border-color:CanvasText}}
+@media (forced-colors:active){.si{color:CanvasText}button{border:1px solid ButtonText}.ctx[data-live]{border:1px solid Highlight}.msg,.pan{border:1px solid CanvasText}kbd{border-color:CanvasText}}
 `;
 
 const MODS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'OS', 'Fn', 'FnLock']);
@@ -83,6 +86,11 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   root.replaceChildren(main, status);
   const msgs = new Map(), offs = [];
   let rec = null, ended = null, queued = false, q = '', undo = null;
+  const bk = backStep(win, () => { // Android Back (or a screen reader's escape) steps back as Escape does: a recording, else the open panel
+    if (rec) { const t = rec; endRec(); msgs.delete(t.row); render(); return focus(t.f); }
+    const o = open;
+    if (o) { open = null; render(); focus(o.rec ? `k:${o.rec.id}:${o.i}` : `add:${o.row}`); }
+  });
   let open = null; // the panel: {row, rec?, i?, combos?, args?, when?} (no rec: a draft for a new record)
   const tr = (id, params) => String(ui.i18n.for(el, 'x3ui.keymap')(id, params));
   const fmt = combo => keys.format(combo, {t: w => tr(w)});
@@ -120,7 +128,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       b?.focus();
     },
     dispose() {
-      endRec();
+      endRec(); bk.dispose();
       ended?.offUp(); ended = null;
       offs.splice(0).forEach(f => f());
       reconcile(main, null);
@@ -151,16 +159,18 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
     }
     const find = tr('Filter shortcuts');
     reconcile(main, [
-      h('input').classes('f').attrs({type: 'search', placeholder: find, 'aria-label': find}).props({value: q})
-        .on({input: e => { q = e.target.value; render(); }, keydown: e => { if (e.key === 'Escape' && q) { e.preventDefault(); e.stopPropagation(); q = ''; render(); } }}),
+      h('div', h('x3ui-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
+        h('input').classes('f').attrs({type: 'search', placeholder: find, 'aria-label': find}).props({value: q})
+          .on({input: e => { q = e.target.value; render(); }, keydown: e => { if (e.key === 'Escape' && q) { e.preventDefault(); e.stopPropagation(); q = ''; render(); } }})).classes('ff').key('ff'),
       [...groups].map(([group, rows]) => h('section', h('h3', group), h('ul', rows.map(r => row(r, live)))).attrs(defined({'aria-label': group})).key(`g:${group}`)),
       groups.size ? null : h('p', tr('No shortcuts found')).classes('empty'),
-      h('p', canRecord() ? tr('Changes save at once. A plain key waits a moment for a second key (a sequence). Escape cancels recording and Backspace unassigns.')
-        : tr('Changes save at once. Recording a shortcut needs a keyboard: connect one to add or change shortcuts.')).classes('note').attrs({id: 'note'}),
+      // only what the moment needs: why recording is off, or how to finish a recording in progress
+      canRecord() && !rec ? null : h('p', canRecord() ? tr('Recording. Press the shortcut. Escape cancels and Backspace unassigns.') : tr('Recording a shortcut needs a keyboard: connect one to add or change shortcuts.')).classes('note').attrs({id: 'note'}),
       h('div',
         undo ? h('p', tr('All shortcuts reset'), btn('x3-quiet', 'undo', tr('Undo reset'), () => { km.restore(undo.layer); undo = null; say(tr('Shortcuts restored')); render(); focus('all'); })).classes('undo').key('undo') : null,
         custom ? btn('x3-quiet', 'all', tr('Reset all'), resetAll).key('all') : null).classes('foot'),
     ]);
+    bk.set(!!(rec || open));
   }
 
   /** Reset all: ask first, then offer Undo (a toast when the app has one, else inline until the next edit). */
@@ -272,7 +282,6 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
           say(tr('Removed {keys} from {label}', {keys: shown(e.keys[p.i]), label: r.label}));
           close(`add:${r.id}`);
         }).key('rm'),
-        btn('x3-quiet', null, tr('Done'), () => close(`k:${e.id}:${p.i}`)).key('done'),
       ],
     ).classes('pan').attrs({role: 'group', 'aria-label': title}).key('pan')
       .on({keydown: ev => { if (ev.key === 'Escape' && !rec) { ev.preventDefault(); ev.stopPropagation(); close(draft ? `add:${r.id}` : `k:${e.id}:${p.i}`); } }});

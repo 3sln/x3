@@ -6,6 +6,7 @@ import {createTabCaptureSession, supported} from '../capture/index.js';
 import {ariaKeys, showKeys} from '../../core/keys-display.js';
 import {deepActive, restoreFocus} from '../../core/popover.js';
 import {createDraftStore} from './draft.js';
+import {backStep} from '../../internal/back.js';
 
 export const FEEDBACK_CSS = `
 dialog.x3fb{inline-size:min(34rem,calc(100vw - 2rem));max-block-size:min(calc(100dvh - 1rem),calc(100dvh - var(--x3-keyboard-inset) - 1rem),calc(var(--x3-vv-height,100dvh) - 1rem))}
@@ -50,7 +51,6 @@ dialog.x3fb[data-presentation=sheet] .x3fb-tail{padding-block-end:calc(var(--x3-
 .x3fb-opt>button{inline-size:100%}
 .x3fb-opt>.x3fb-hint{justify-self:start}
 .x3fb-opt[hidden]{display:none}
-.x3fb-help{color:var(--x3-fg);font-size:var(--x3-text-sm)}
 .x3fb kbd{margin-inline-start:var(--x3-space-2)}
 @media (hover:none),(pointer:coarse),(max-width:40rem){.x3fb kbd{display:none}}
 .x3fb-hint,.x3fb-note,.x3fb-size{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
@@ -146,7 +146,6 @@ export function mount(ui, o, api) {
   };
   const icon = key => h('x3ui-icon', {key});
   const btn = (cls, ...kids) => h('button', {type: 'button', className: cls}, ...kids);
-  const iconBtn = (cls, key, f) => L(btn(cls, icon(key)), f, 'aria-label');
   const textBtn = (cls, key, f) => { const s = h('span'); L(s, f); return btn(cls, ...(key ? [icon(key)] : []), s); };
   const num = n => ui.i18n.number(doc.body, n);
   const sizeText = n => (n >= 1048576 ? `${num(Math.round(n / 104857.6) / 10)} MB` : n >= 1024 ? `${num(Math.round(n / 1024))} KB` : `${num(n)} B`);
@@ -155,7 +154,6 @@ export function mount(ui, o, api) {
   const dlg = h('dialog', {className: 'x3fb', id});
   dlg.setAttribute('aria-labelledby', `${id}-t`);
   const title = L(h('h2', {id: `${id}-t`, tabIndex: -1}), t => t('Send feedback'));
-  const closeX = iconBtn('x3-quiet', 'close', t => t('Close')); closeX.dataset.close = '';
   const types = o.types ?? TYPES.map(([value, label]) => ({value, label: tr => tr(label)}));
   const radios = types.map((t, i) => {
     const r = h('input', {type: 'radio', name: `${id}-type`, value: t.value, checked: i === 0}), s = h('span');
@@ -165,17 +163,15 @@ export function mount(ui, o, api) {
   const kinds = h('fieldset', {}, L(h('legend'), t => t('What kind of feedback?')), h('div', {className: 'x3fb-types'}, ...radios));
   const text = h('textarea', {name: 'message', required: true, rows: 5, id: `${id}-m`});
   const textErr = h('p', {className: 'x3fb-err', id: `${id}-me`, role: 'alert'});
-  const help = L(h('p', {className: 'x3fb-help', id: `${id}-mh`}), t => t('What happened, and what did you expect?'));
-  const describe = bad => { text.setAttribute('aria-describedby', bad ? `${help.id} ${textErr.id}` : help.id); bad ? text.setAttribute('aria-invalid', 'true') : text.removeAttribute('aria-invalid'); };
+  const describe = bad => { bad ? text.setAttribute('aria-describedby', textErr.id) : text.removeAttribute('aria-describedby'); bad ? text.setAttribute('aria-invalid', 'true') : text.removeAttribute('aria-invalid'); };
   describe(false);
-  const field = h('div', {className: 'x3fb-field'}, L(h('label', {htmlFor: text.id, className: 'x3fb-lab'}), t => t('Tell us more')), text, help, textErr);
+  const field = h('div', {className: 'x3fb-field'}, L(h('label', {htmlFor: text.id, className: 'x3fb-lab'}), t => t('What happened, and what did you expect?')), text, textErr);
   const general = h('input', {type: 'file', multiple: true, hidden: true, accept: o.accept ?? ''}), images = h('input', {type: 'file', multiple: true, hidden: true, accept: 'image/*'});
   const bCapture = textBtn('x3-secondary', 'cast', t => t('Capture app view')), bShot = textBtn('x3-secondary', 'image', t => t('Add screenshot')), bFiles = textBtn('x3-secondary', 'upload', t => t('Attach files'));
   const capErr = h('p', {className: 'x3fb-err', role: 'alert', id: `${id}-ce`});
   const hintShot = L(h('p', {className: 'x3fb-hint', id: `${id}-hs`}), t => t('Take a screenshot first, then add it here.'));
-  const hintFiles = L(h('p', {className: 'x3fb-hint', id: `${id}-hf`}), t => t('Logs or other files.'));
-  bShot.setAttribute('aria-describedby', hintShot.id); bFiles.setAttribute('aria-describedby', hintFiles.id);
-  const optCapture = h('div', {className: 'x3fb-opt'}, bCapture), optShot = h('div', {className: 'x3fb-opt'}, bShot, hintShot), optFiles = h('div', {className: 'x3fb-opt'}, bFiles, hintFiles);
+  bShot.setAttribute('aria-describedby', hintShot.id);
+  const optCapture = h('div', {className: 'x3fb-opt'}, bCapture), optShot = h('div', {className: 'x3fb-opt'}, bShot, hintShot), optFiles = h('div', {className: 'x3fb-opt'}, bFiles);
   const attErr = h('p', {className: 'x3fb-err', role: 'alert', id: `${id}-ae`});
   const list = h('ul', {className: 'x3fb-files', role: 'list'});
   const attachments = h('div', {className: 'x3fb-field'}, L(h('span', {className: 'x3fb-lab'}), t => t('Screenshots and files')),
@@ -188,16 +184,16 @@ export function mount(ui, o, api) {
   send.setAttribute('aria-keyshortcuts', ariaKeys('Mod+Enter'));
   const sendKeys = h('kbd'); send.append(sendKeys);
   const cancel = L(btn('x3-secondary'), t => t('Cancel')); cancel.dataset.close = 'cancel';
-  const form = h('form', {noValidate: true}, h('div', {className: 'x3fb-head'}, title, closeX), h('div', {className: 'x3fb-body'}, set),
+  const form = h('form', {noValidate: true}, h('div', {className: 'x3fb-head'}, title), h('div', {className: 'x3fb-body'}, set),
     h('div', {className: 'x3fb-tail'}, formErr, h('div', {className: 'x3fb-foot'}, cancel, send)));
   const okTitle = L(h('h2', {id: `${id}-ok`, tabIndex: -1}), t => t('Thank you for the feedback.')), okText = L(h('p'), t => t('Your feedback has been sent.'));
   if (o.successMessage) okText.textContent = String(typeof o.successMessage === 'function' ? o.successMessage(doc.body) : o.successMessage);
   const kept = h('p', {className: 'x3fb-note', hidden: true});
-  const again = L(btn('x3-secondary'), t => t('Send another')), done = L(btn('x3-primary'), t => t('Done')); done.dataset.close = 'done';
-  const ok = h('div', {className: 'x3fb-ok', hidden: true}, okTitle, okText, kept, h('div', {className: 'x3fb-foot'}, again, done));
+  const done = L(btn('x3-primary'), t => t('Done')); done.dataset.close = 'done';
+  const ok = h('div', {className: 'x3fb-ok', hidden: true}, okTitle, okText, kept, h('div', {className: 'x3fb-foot'}, done));
   const dlgLive = h('p', {className: 'x3-sr-only', role: 'status'});
   dlg.append(form, ok, dlgLive);
-  const handle = () => ui.dialog(dlg);
+  const handle = () => ui.dialog(dlg, {dirty: () => hasContent()}); // a draft in the form: a press on the scrim never closes it
   const tail = form.querySelector('.x3fb-tail'), msgLabel = field.firstChild;
   // the sticky footer and message label cover the scroller's edges: scrolling to the caret or a field keeps clear of them
   const pad = () => {
@@ -431,7 +427,6 @@ export function mount(ui, o, api) {
   });
   text.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
   text.addEventListener('input', () => { changed(false); if (textErr.textContent) { setErr(textErr, ''); describe(false); } });
-  again.addEventListener('click', () => { showForm(); text.focus(); });
   const unsay = () => { const f = unsaid; unsaid = null; typeof f === 'function' && f(); };
   /** The form is really closed: focus goes back to what opened it, even when a capture session came between. */
   function giveBack() {
@@ -456,9 +451,7 @@ export function mount(ui, o, api) {
     tb.setAttribute('aria-label', T(t => t('Screenshot session')));
     labels.push(() => tb.setAttribute('aria-label', T(t => t('Screenshot session'))));
     big = h('img', {className: 'x3fb-big', alt: ''}); tiles = h('div', {className: 'x3fb-tiles'});
-    const hide = textBtn('x3-secondary', 'chevron-down', t => t('Hide previews'));
-    gallery = h('div', {className: 'x3fb-gal', hidden: true, id: `${id}-g`}, hide, h('div', {className: 'x3fb-pv'}, big, tiles));
-    hide.addEventListener('click', () => collapse());
+    gallery = h('div', {className: 'x3fb-gal', hidden: true, id: `${id}-g`}, h('div', {className: 'x3fb-pv'}, big, tiles));
     review.setAttribute('aria-controls', gallery.id);
     live = h('p', {className: 'x3-sr-only', role: 'status'});
     barErr = h('p', {className: 'x3fb-err', role: 'alert'});
@@ -486,7 +479,7 @@ export function mount(ui, o, api) {
     shutter.addEventListener('click', shoot);
     review.addEventListener('click', () => {
       gallery.hidden = !gallery.hidden; review.setAttribute('aria-expanded', String(!gallery.hidden)); barUpdate();
-      if (!gallery.hidden) (selected?.tile?.view ?? hide).focus(); // into the previews; the count takes focus back on close
+      if (!gallery.hidden) (selected?.tile?.view ?? review).focus(); // into the previews; the count (which toggles them) keeps its place on close
     });
     endBtn.addEventListener('click', () => endSession());
     labels.push(() => barUpdate());
@@ -562,6 +555,9 @@ export function mount(ui, o, api) {
       if (hold) { barUpdate(); if (within && bar.matches(':popover-open') && !bar.contains(doc.activeElement)) fit().focus(); }
     }
   }
+  // Android Back during a session steps back as Escape does: the previews close first, then the session ends (never the page)
+  const bk = backStep(win, () => { gallery.hidden ? endSession() : collapse(); if (hold) bk.set(true); });
+  life.addEventListener('abort', () => bk.dispose());
   /** Ask the browser straight away (inside the press), then step the form aside; a refusal leaves the form as it was. */
   async function startSession() {
     if (busy || hold || captureOff) return;
@@ -584,6 +580,7 @@ export function mount(ui, o, api) {
     dlg.close('capture');
     (ui.layers.topModal?.container ?? doc.body).append(bar);
     bar.showPopover();
+    bk.set(true);
     barErr.textContent = ''; live.textContent = ''; wasFull = full();
     barUpdate();
     shutter.focus();
@@ -592,7 +589,7 @@ export function mount(ui, o, api) {
   function endSession(restore = true) {
     if (!hold) return;
     const was = hold;
-    hold = null;
+    hold = null; bk.set(false);
     was.abort();
     session?.stop?.();
     if (bar?.matches(':popover-open')) bar.hidePopover();

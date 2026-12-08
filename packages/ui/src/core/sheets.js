@@ -115,8 +115,9 @@ const BASE = `@layer x3.base{
   :where(dialog[data-presentation=sheet][open]){translate:0 0}
   @starting-style{:where(dialog[data-presentation=sheet][open]){translate:0 calc(var(--x3-motion-scale) * 100%)}}
 
-  :where(.x3-grip){display:none;min-block-size:2.75rem;margin:-1rem -1rem 0;touch-action:none;cursor:grab;}
-  :where(dialog[data-presentation=sheet]>.x3-grip){display:flow-root;}
+  :where(.x3-grip){display:none;min-block-size:2.75rem;margin:-1rem -1rem 0;touch-action:none;cursor:grab;inline-size:calc(100% + 2rem);padding:0;border:0;}
+  :where(dialog[data-presentation=sheet]>.x3-grip){display:block;}
+  :where(button,${X3_HOSTS}){-webkit-tap-highlight-color:transparent;}
   :where(.x3-grip)::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:.5rem auto 0;}
 
   :where([popover]:not(${X3_HOSTS})){padding:var(--x3-space-1);color:var(--x3-fg);background:var(--x3-surface-float);

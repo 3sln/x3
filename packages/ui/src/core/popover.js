@@ -51,7 +51,7 @@ export const POPOVER_CSS = `
 :host(:state(sheet))::backdrop{background:var(--x3-scrim);opacity:0;transition:opacity var(--x3-duration-3),overlay var(--x3-duration-3) allow-discrete,display var(--x3-duration-3) allow-discrete;}
 :host(:state(sheet):popover-open)::backdrop{opacity:1}
 @starting-style{:host(:state(sheet):popover-open)::backdrop{opacity:0}}
-:host(:state(sheet)) .grip{display:flow-root;margin:calc(-1 * var(--x3-space-2)) calc(-1 * var(--x3-space-2)) 0;padding-bottom:var(--x3-space-2);}
+:host(:state(sheet)) .grip{display:block;inline-size:calc(100% + 2 * var(--x3-space-2));margin:calc(-1 * var(--x3-space-2)) calc(-1 * var(--x3-space-2)) 0;padding-bottom:var(--x3-space-2);text-align:start;}
 .head{display:none}
 :host(:state(sheet)) .head:not(:empty){display:block;padding:var(--x3-space-2) var(--x3-space-4);
   font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);}
@@ -72,7 +72,7 @@ export function makePopover(win) {
       try { this.#int = this.attachInternals(); } catch { /* old engine */ }
       const root = this.attachShadow({mode: 'open'});
       // the grip is the sheet's whole top: edge, handle and title all drag it
-      root.innerHTML = '<div class="surface" part="surface"><div class="grip x3-grip" part="grip"><div class="head" part="head" aria-hidden="true"></div></div><slot></slot></div>';
+      root.innerHTML = '<div class="surface" part="surface"><button class="grip x3-grip" part="grip"><span class="head" part="head" aria-hidden="true"></span></button><slot></slot></div>';
       this.addEventListener('beforetoggle', e => this.#before(e));
       this.addEventListener('keydown', this.#esc);
       this.addEventListener('toggle', e => this.#toggled(e));

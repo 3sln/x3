@@ -27,13 +27,15 @@ export default driver => {
     const {steps, narrate} = explain(container);
     container.prepend(steps(
       'Press <b>Edit</b>. On a wide screen it is a centred dialog; below 40rem (a phone, or the device toolbar) the same &lt;dialog&gt; opens as a bottom sheet.',
-      'Type in Title and press <kbd>Enter</kbd>: Save is the form\'s first submit button. On a sheet, drag its top down to dismiss.',
+      'Type in Title and press <kbd>Enter</kbd>: Save is the form\'s first submit button. On a sheet, drag its top down, or tap its grip, to dismiss; once you have typed, a click on the scrim no longer closes it.',
       'Press <b>Delete</b>: ui.confirm() asks first, with focus on Cancel because the action cannot be undone.',
     ));
     const say = narrate();
     const $ = s => container.querySelector(s);
     $('.note').before($('.demo-say')); // the result sits under the steps, inside the demo panel's first screen
-    const d = $('#d'), form = d.querySelector('form'), dialog = ui.dialog(d);
+    const d = $('#d'), form = d.querySelector('form');
+    // typed changes are unsaved input: a press on the scrim does not throw them away (Escape, Cancel and the grip still close it)
+    const dialog = ui.dialog(d, {dirty: () => form.elements.t.value !== $('#title').textContent || form.elements.b.value !== $('#body').textContent});
     let presentation = 'auto';
     const sub = presentation$.subscribe(v => { presentation = v || 'auto'; });
 

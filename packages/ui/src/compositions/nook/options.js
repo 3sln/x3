@@ -12,9 +12,9 @@ export function open(nook, view, {ui, at, from}) {
   if (view === 'quick-items') {
     // the quick-items setting's own control: the same one the app's settings screen shows
     const s = nook.settings, f = s.field('nook.quick');
-    return dialog(ui, T('Quick items'), (p, signal) => p.replaceWith(s.fields.control(f, {cell: s.cell(f.id), set: v => s.set(f.id, v), surface: 'panel', signal})));
+    return dialog(ui, T, T('Quick items'), (p, signal) => p.replaceWith(s.fields.control(f, {cell: s.cell(f.id), set: v => s.set(f.id, v), surface: 'panel', signal})));
   }
-  if (view === 'keys') return keys ? dialog(ui, T('Keyboard shortcuts'), p => {
+  if (view === 'keys') return keys ? dialog(ui, T, T('Keyboard shortcuts'), p => {
     // quick.N rows only for the slots that hold an item (an empty slot's Alt+N does nothing); counted now: the editor's own dialog suspends the nook
     const ed = ui.doc.createElement('x3ui-keymap-editor'), n = /^quick\.(\d)$/, held = nook.quick().length;
     ed.filter = e => !n.test(e.id) || +n.exec(e.id)[1] <= held;
@@ -53,8 +53,8 @@ export function open(nook, view, {ui, at, from}) {
   return {get isOpen() { return menu.open; }, close: () => menu.hide()};
 }
 
-/** A small labelled dialog (inside the top modal if one is open) with a body and a close button. */
-function dialog(ui, title, fill) {
+/** A small labelled dialog (inside the top modal if one is open) with a body and a quiet Done: its content saves as it changes. */
+function dialog(ui, T, title, fill) {
   const doc = ui.doc, d = doc.createElement('dialog'), h = doc.createElement('h2'), p = doc.createElement('p'), f = doc.createElement('form');
   h.id = `x3nook-${Math.random().toString(36).slice(2)}`;
   h.textContent = title;
@@ -62,8 +62,8 @@ function dialog(ui, title, fill) {
   f.method = 'dialog';
   f.style.cssText = 'display:grid;gap:var(--x3-space-3);max-inline-size:40rem';
   const ok = doc.createElement('button');
-  ok.className = 'x3-primary';
-  ok.textContent = ui.i18n.text(d, tr => tr('Close'), 'x3ui');
+  ok.className = 'x3-secondary';
+  ok.textContent = T('Done');
   f.append(h, p, ok);
   d.append(f);
   (ui.layers.topModal?.container ?? doc.body).append(d);

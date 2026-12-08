@@ -76,6 +76,8 @@ Above 8 options the popup opens with a filter field at the top (a search icon an
 
 The popup opens with the current option scrolled into view, and again when the filter is cleared. In a sheet the grip, title and filter stay put; only the options scroll, and while the filter has text the sheet keeps the height it had, so the field does not move as the list narrows. A row's detail and disabled reason wrap onto more lines (a long unbroken string breaks too) so it can be read in full.
 
+**Closing.** Choosing an option, Escape, a click outside and Android Back close it; on a sheet the grip button does too, and there is no other close control ([Closing](./?c=%2Fmobile-desktop.md)).
+
 Large lists stay fast: rows render once per query and the browser skips painting those off screen (1,000 options open in about 70 ms, including the key round trip).
 
 ## Custom rendering

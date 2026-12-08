@@ -77,7 +77,7 @@ export function open(nook, view, {ui}) {
     list.append(li);
     return [id, li];
   }));
-  const ok = make(doc, 'button', ui.i18n.text(d, tr => tr('Close'), 'x3ui'), 'x3-primary');
+  const ok = make(doc, 'button', T('Done'), 'x3-secondary');
   f.append(h,
     make(doc, 'p', T('One button for everything this app can do. It works the same in every 3sln app, so you learn it once.')),
     make(doc, 'p', T(touch ? 'It is a small handle at the edge of the screen. Hold it, then drag it wherever suits your thumb.' : 'It is a small handle at the edge of the screen, and the keyboard reaches everything without it.')),
@@ -88,7 +88,7 @@ export function open(nook, view, {ui}) {
     ok);
   d.append(f);
   h.tabIndex = -1;
-  h.setAttribute('autofocus', ''); // the dialog opens at its heading, not on Close
+  h.setAttribute('autofocus', ''); // the dialog opens at its heading, not on Done
   (ui.layers.topModal?.container ?? doc.body).append(d);
   adopt(ui, d.getRootNode());
 
