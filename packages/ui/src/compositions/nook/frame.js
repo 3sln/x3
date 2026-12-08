@@ -1,37 +1,50 @@
-// <x3ui-nook-frame> and <x3ui-nook-dock>: the container that provides the nook, and the spots in app
-// chrome where its handle can dock. See deck/nook.md for the contract; the seams for the gesture
-// (mobile.js) and keyboard (desktop.js) layers are described at `use()` below.
+// <x3ui-nook-frame>: the container that provides the nook, a small handle tucked into an edge of the viewport
+// that the person can move. See deck/nook.md for the contract; the seams for the gesture (mobile.js) and
+// keyboard (desktop.js) layers are described at `use()` below.
 //
-// The frame never remounts app content: it wraps it in a <slot>, and the app hides its own chrome
-// with CSS on `:state(on|off|docked|floating)`. The handle and nook's surfaces live in one overlay
-// host (a span with its own shadow root) that normally sits in the frame's shadow root and moves into
-// a modal that registered a nook scope (D042 opt-in), so it is never inert where it is shown.
+// The frame never remounts app content: it wraps it in a <slot>, and the app styles its own chrome with CSS on
+// `:state(on|off)`. The handle and nook's surfaces live in one overlay host (a span with its own shadow
+// root) that normally sits in the frame's shadow root and moves into a modal that registered a nook scope
+// (D042 opt-in), so it is never inert where it is shown.
 import {DEV} from '#dev';
 import {anchors} from '../../internal/anchors.js';
 import {DEFAULTS} from './settings.js';
 import {quickSlots, capFor} from './model.js';
+import {SPOTS, ALL, orientationOf, resolveSpot, edgeOf, placementOf} from './position.js';
 import {cell, derive} from '../../internal/cells.js';
 
+// The handle is a full circle (`--x3-nook-size` across, 64px by default) centred on the viewport's corner point or on
+// the line of an edge, so the viewport clips it to the quarter or half that shows. The point is on the safe-area edge,
+// so near a notch or rounded corner more of the circle shows. The element is a 96px square around the same centre (its
+// hit area: 48px or more of it is on screen), the circle is its ::before and the mark sits in the middle of the
+// visible part (`--mx`, `--my`): a symmetric mark (a ring), so it reads the same at every spot. It overlays the app's bars, which pad themselves
+// (`--x3-nook-inset-<spot>`, set below). The move preview and the landing outlines use the same shapes, a little bigger.
 export const NOOK_CSS = `
-:host{display:contents}
-.handle{position:fixed;z-index:var(--x3-z-chrome);inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
-  inset-block-end:calc(34px + var(--x3-inset-bottom) + var(--x3-app-inset-bottom));background:var(--x3-surface-float);color:var(--x3-fg);
-  box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);--x3-icon-size:1.35rem;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
-  transition:opacity var(--x3-duration-3) var(--x3-ease-standard)}
+:host{display:contents;--nl:var(--x3-inset-left);--nr:var(--x3-inset-right);--nt:var(--x3-inset-top);--nb:var(--x3-inset-bottom)}
+.sp{--s:var(--x3-nook-size,64px);--hb:max(96px,var(--s));--q:calc(var(--s) / 4);position:fixed;z-index:var(--x3-z-chrome);box-sizing:border-box;inline-size:var(--hb);block-size:var(--hb);padding:0;border:0;background:none;color:var(--x3-nook-fg,var(--x3-fg));display:grid;place-items:center;
+  --x3-icon-size:1.25rem;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sp::before{content:"";position:absolute;inset:calc((var(--hb) - var(--s)) / 2);border-radius:50%;background:var(--x3-nook-bg,var(--x3-surface-float));box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line)}
+.sp x3ui-icon{position:relative;translate:var(--mx) var(--my)}
+.sp[data-pos$=right]{right:calc(var(--nr) - var(--hb) / 2)}.sp[data-pos$=left]{left:calc(var(--nl) - var(--hb) / 2)}
+.sp[data-pos^=top]{top:calc(var(--nt) - var(--hb) / 2)}.sp[data-pos^=bottom]{bottom:calc(var(--nb) - var(--hb) / 2)}
+.sp[data-pos=bottom-right]{--mx:calc(var(--q) * -1);--my:calc(var(--q) * -1)}
+.sp[data-pos=bottom-left]{--mx:var(--q);--my:calc(var(--q) * -1)}
+.sp[data-pos=top-left]{--mx:var(--q);--my:var(--q)}
+.sp[data-pos=top-right]{--mx:calc(var(--q) * -1);--my:var(--q)}
+.sp[data-pos=top-center],.sp[data-pos=bottom-center]{left:calc(50% + (var(--nl) - var(--nr)) / 2 - var(--hb) / 2)}
+.sp[data-pos=bottom-center]{--mx:0px;--my:calc(var(--q) * -1)}
+.sp[data-pos=top-center]{--mx:0px;--my:var(--q)}
+.sp[data-pos=left-center],.sp[data-pos=right-center]{top:calc(50% + (var(--nt) - var(--nb)) / 2 - var(--hb) / 2)}
+.sp[data-pos=left-center]{left:calc(var(--nl) - var(--hb) / 2);--mx:var(--q);--my:0px}
+.sp[data-pos=right-center]{right:calc(var(--nr) - var(--hb) / 2);--mx:calc(var(--q) * -1);--my:0px}
+.handle{cursor:pointer;transition:opacity var(--x3-duration-3) var(--x3-ease-standard)}
 .handle[hidden]{display:none}
-.handle[data-hand=right]{right:calc(26px + var(--x3-inset-right))}
-.handle[data-hand=left]{left:calc(26px + var(--x3-inset-left))}
-.handle::before{content:"";position:absolute;inset:-16px 0 0 -16px}
-.handle[data-hand=left]::before{inset:-16px -16px 0 0}
 .handle[data-idle]:not(:hover,:focus-visible){opacity:.45}
-.cell{display:grid;place-items:center;align-content:center;gap:2px;inline-size:100%;block-size:100%;min-block-size:3rem;min-inline-size:max-content;box-sizing:border-box;padding:0 var(--x3-space-2);border:0;background:none;color:inherit;font:inherit;font-size:var(--x3-text-xs);cursor:pointer;
-  --x3-icon-size:1.35rem;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.cell:focus-visible{outline-offset:calc(var(--x3-focus-width) * -1)}
+.handle[data-moving]{opacity:.4}
 :host(:not([data-kb])) :is(x3ui-menu,.menu):focus-visible,:host(:not([data-kb])) :is(x3ui-menu,.menu) :focus-visible{outline:none}
-@media (forced-colors:active){.handle{border:1px solid CanvasText}}
+@media (forced-colors:active){.sp::before{border:1px solid CanvasText}}
 `;
-const DOCK_CSS = ':host{display:block;min-inline-size:fit-content}'; // wide enough for its label and the ring around it
-const FLOAT_INSET = 78; // the floating handle's top edge above the reserve: 34 px gap + 44 px button
+const RESERVE = 40; // a bottom handle's visible half (32 px) and 8 px of air, for what sits above it
 
 /* ---- per-package state shared by frames, docks and scopes (no DOM scanning) ---- */
 const states = new WeakMap();
@@ -41,7 +54,7 @@ export function shared(ui) {
     const t = new ui.win.EventTarget();
     let queued = false;
     s = Object.assign(t, {
-      docks: new Set(), scopes: [],
+      scopes: [],
       ping() { if (!queued) { queued = true; queueMicrotask(() => { queued = false; t.dispatchEvent(new ui.win.Event('change')); }); } },
     });
     states.set(ui, s);
@@ -67,16 +80,14 @@ export function scope(ui, commands, name, defs, {layer = null, takeover = false}
   };
 }
 
-/** Is `node` inside `root`, through shadow roots? A frame claims only the docks in its own subtree. */
-const within = (root, node) => { for (let n = node; n; n = n.parentNode ?? n.host) if (n === root) return true; return false; };
 const setStates = (int, on) => {
   for (const [k, v] of Object.entries(on)) { try { v ? int?.states.add(k) : int?.states.delete(k); } catch { /* no CustomStateSet */ } }
 };
-const btn = (doc, cls, part) => {
+const btn = doc => {
   const b = doc.createElement('button');
   b.type = 'button';
-  b.className = cls;
-  b.setAttribute('part', part);
+  b.className = 'handle sp';
+  b.setAttribute('part', 'handle');
   b.setAttribute('aria-haspopup', 'dialog');
   b.setAttribute('aria-expanded', 'false');
   b.append(doc.createElement('x3ui-icon'));
@@ -100,51 +111,10 @@ function build(win, ui, D) {
   const frames = new Set();
   const adopt = (root, norm) => { root.adoptedStyleSheets = [...(norm ? [ui.css.norm] : []), ui.css.base, D.css.frame]; }; // the overlay's buttons and fields need the reset
 
-  win.customElements.define('x3ui-nook-dock', class X3NookDock extends win.HTMLElement {
-    #int; #ro;
-    constructor() {
-      super();
-      try { this.#int = this.attachInternals(); } catch { /* old engine */ }
-      this.attachShadow({mode: 'open'}).innerHTML = '<slot></slot>';
-      this.cell = btn(doc, 'cell', 'cell');
-      this.cell.append(doc.createElement('span'));
-    }
-    connectedCallback() {
-      if (!D) return;
-      adopt(this.shadowRoot);
-      const s = new win.CSSStyleSheet();
-      s.replaceSync(DOCK_CSS);
-      this.shadowRoot.adoptedStyleSheets = [...this.shadowRoot.adoptedStyleSheets, s];
-      S.docks.add(this);
-      // the app's CSS showing or hiding the spot; next frame, as docking changes this element's own size
-      this.#ro = new win.ResizeObserver(() => win.requestAnimationFrame(() => S.ping()));
-      this.#ro.observe(this);
-      S.ping();
-    }
-    disconnectedCallback() { if (S?.docks.delete(this)) { this.#ro?.disconnect(); S.ping(); } }
-    /** Is this spot on offer: not disabled and rendered (the app's CSS may hide it at some widths)? */
-    get offered() {
-      if (!this.isConnected || this.hasAttribute('disabled')) return false;
-      const seen = () => this.checkVisibility?.() ?? this.getClientRects().length > 0;
-      // the app hides its bar while the nook floats (`:state(floating)`): that is not the spot being unavailable, so it is judged without it
-      return seen() || !!this.#frame()?._unfloated(seen);
-    }
-    #frame() { for (let n = this; n; n = n.parentNode ?? n.host) if (n.localName === 'x3ui-nook-frame') return n; return null; }
-    get docked() { return this.cell.isConnected; }
-    _render(docked, T) {
-      // label-in-name: the cell is named by its visible text; "Nook" is its description
-      this.cell.lastChild.textContent = this.getAttribute('label') || T('More');
-      this.cell.setAttribute('aria-description', T('Nook'));
-      this.cell.dataset.tip = T('Nook'); // the tooltip the floating button has (its name and the shortcut)
-      if (docked !== this.docked) this.shadowRoot.replaceChildren(docked ? this.cell : doc.createElement('slot'));
-      setStates(this.#int, {docked});
-    }
-  });
-
   win.customElements.define('x3ui-nook-frame', class X3NookFrame extends win.HTMLElement {
     static observedAttributes = ['app', 'default', 'hand'];
-    #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #own = null;
-    #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}});
+    #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #own = null; #vp = null;
+    #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}, position: null});
     #susp = false; #scoped = null; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null; #says = 0;
 
     constructor() {
@@ -154,35 +124,53 @@ function build(win, ui, D) {
       this.#ov = doc.createElement('span');
       this.#ov.setAttribute('exportparts', 'handle');
       this.#root = this.#ov.attachShadow({mode: 'open'});
-      this.#handle = btn(doc, 'handle', 'handle');
+      this.#handle = btn(doc);
       this.#root.append(this.#handle);
     }
 
     /* ---- what the layers and surfaces read ---- */
     /** The app id: the `app` attribute, else `install(document, {app})`'s (the keymap's saved shortcuts are read for it). */
     get app() { return this.getAttribute('app') || ui.app || 'app'; }
-    /** The `<x3ui-nook-dock>` spots inside this frame (several frames on one page never share one). */
-    get docks() { return [...S.docks].filter(d => within(this, d)); }
     get prefs() { return {...this.#prefs}; }
-    /** 'off' | 'docked' | 'floating': the user's preference constrained by what the app offers. */
-    get mode() {
-      const p = this.#prefs;
-      return !p?.enabled ? 'off' : p.handle !== 'floating' && this.#dock() ? 'docked' : 'floating';
-    }
+    /** 'on' or 'off': whether the person has the nook on in this app. */
+    get mode() { return this.#prefs?.enabled ? 'on' : 'off'; }
     get suspended() { return this.#susp; }
-    /** A cell of {mode, suspended, handle (whether there is one), prefs}: commands that depend on the nook follow it. */
+    /** A cell of {mode, suspended, handle (whether there is one), prefs, position}: commands that depend on the nook follow it. */
     get state() { return this.#state; }
     /** The scope whose modal the nook is mounted in, or null. */
     get scoped() { return this.#scoped; }
-    /** The element the user reaches the nook by now: the docked cell or the floating handle (null if none). */
-    get handle() {
-      if (!this.isConnected || this.mode === 'off' || this.#susp) return null;
-      return this.mode === 'docked' && !this.#scoped ? this.#dock()?.cell ?? null : this.#handle;
-    }
+    /** The element the user reaches the nook by now: the handle (null while off or suspended). */
+    get handle() { return !this.isConnected || this.mode === 'off' || this.#susp ? null : this.#handle; }
     /** The shadow root the handle and surfaces live in (it moves with the nook into a scoped modal). */
     get root() { return this.#root; }
     /** Translate nook chrome text. */
-    t(s) { return ui.i18n.for(this, 'x3ui.nook')(s); }
+    t(s, p) { return ui.i18n.for(this, 'x3ui.nook')(s, p); }
+
+    /**
+     * 'portrait' or 'landscape', from the viewport's shape. A height-only resize while a text field has focus (the
+     * on-screen keyboard) does not count: the shape it had before the field was focused stays until the width changes.
+     */
+    get orientation() { return orientationOf(...this.#view()); }
+    /** The spot the handle is at now (`bottom-right`, `top-center`, …), for the current orientation. */
+    get position() { return this.#prefs ? resolveSpot(this.#prefs, this.orientation, this.getAttribute('hand') === 'left' ? 'left' : 'right') : null; }
+    /** The spots the handle can be moved to in this orientation: the four corners and the middles of the two long edges. */
+    get spots() { return [...SPOTS[this.orientation]]; }
+    /** Where menus and popovers open from the handle: a `ui.place` placement, inward from its edge. */
+    get placement() { return placementOf(this.position, this.matches(':dir(rtl)')); }
+    /** Move the handle to `spot` in the current orientation (it keeps one spot per orientation). Resolves once stored. */
+    async setPosition(spot) {
+      const o = this.orientation;
+      if (!SPOTS[o].includes(spot)) throw new RangeError(`x3ui-nook-frame: ${spot} is not a spot in ${o}`);
+      await this.setPref({[o]: spot});
+    }
+    #view() {
+      const w = win.innerWidth, h = win.innerHeight;
+      let a = doc.activeElement;
+      while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+      const editing = a?.isContentEditable || a?.matches?.('input,textarea,select,[contenteditable]:not([contenteditable=false])');
+      if (!this.#vp || !editing || w !== this.#vp[0]) this.#vp = [w, h];
+      return this.#vp;
+    }
 
     /** The quick slots, in strip order: stable, unavailable ones dimmed in place (see model.js). */
     quick() {
@@ -206,12 +194,13 @@ function build(win, ui, D) {
 
     /**
      * Run quick slot `i`. Re-checks at the moment of running that the nook is on, connected and not
-     * suspended, and that the caller's interaction was not aborted (nook turned off mid-swipe runs
-     * nothing). An unavailable slot says why. A 2-option choice flips; a 3+ option choice, a range or a
-     * command with `params` is not run: the result carries `expand` (the state) for the caller's surface to ask.
+     * suspended (or its menu is open at an app's own control), and that the caller's interaction was not aborted
+     * (nook turned off mid-swipe runs nothing). An unavailable slot says why. A 2-option choice flips; a 3+ option
+     * choice, a range or a command with `params` is not run: the result carries `expand` (the state) for the caller's
+     * surface to ask.
      */
     async runQuick(i, {source = 'strip', signal, say = true} = {}) {
-      if (signal?.aborted || !this.handle) return {ok: false, why: 'inactive'};
+      if (signal?.aborted || !(this.handle || this.#anchored?.isOpen)) return {ok: false, why: 'inactive'};
       const s = this.quick()[i];
       if (!s) return {ok: false, why: 'empty'};
       if (!s.enabled) { if (say) this.say(`${s.label}: ${s.unavailable}`); return {ok: false, why: s.unavailable}; }
@@ -234,7 +223,7 @@ function build(win, ui, D) {
     }
 
     /**
-     * Start an interaction (a swipe, a held key): its `signal` aborts when the nook changes mode, is
+     * Start an interaction (a swipe, a held key, a move): its `signal` aborts when the nook changes spot, is
      * turned off, suspends or disconnects. Call `end()` when it finishes normally.
      */
     interaction() {
@@ -246,11 +235,10 @@ function build(win, ui, D) {
     }
 
     /**
-     * Attach a layer: `layer = factory(nook)` with optional `handle(el) -> cleanup` (called for the
-     * floating handle and every dock cell, now and later) and `dispose()` (on disconnect). The frame
-     * loads ./mobile.js (any coarse pointer) and ./desktop.js (any fine pointer, or no coarse one)
-     * this way; tests and apps may add their own. A layer that handles a click itself calls
-     * `preventDefault()` on it so the frame does not also open the menu.
+     * Attach a layer: `layer = factory(nook)` with optional `handle(el) -> cleanup` (called for the handle, now
+     * and later) and `dispose()` (on disconnect). The frame loads ./mobile.js (any coarse pointer) and ./desktop.js
+     * (any fine pointer, or no coarse one) this way; tests and apps may add their own. A layer that handles a
+     * click itself calls `preventDefault()` on it so the frame does not also open the menu.
      */
     use(factory) {
       const l = factory(this) ?? {};
@@ -262,27 +250,38 @@ function build(win, ui, D) {
     /**
      * Open a surface: 'menu' (everything, with the quick row), 'options' (nook's own menu), 'find'
      * (search if loaded, else the palette, else the menu), 'palette', 'keys' (the keymap editor),
-     * 'guide'. `{at: {x, y}}` places a context menu at a point. Resolves the surface, or null when
+     * 'guide', 'move' (choose a new spot with the keyboard). `{at: {x, y}}` places a context menu at a point.
+     * `{anchor}` opens the menu at an element of the app (see `openMenu`). Resolves the surface, or null when
      * the nook is off, suspended or disconnected (also re-checked after the lazy load).
      */
-    async open(view, {at} = {}) {
+    async open(view, {at, anchor, placement} = {}) {
       if (!view) return this.close();
-      if (!this.handle) return null;
+      const ok = () => this.handle || (anchor && view === 'menu' && this.isConnected && !this.#susp);
+      if (!ok()) return null;
       const asked = view, opened = s => { if (s) this.dispatchEvent(new win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: asked}})); return s; };
       if (view === 'find' || view === 'palette') {
         const {search, palette} = this.drivers, other = (view === 'find' && search) || palette;
         if (other) { this.#shut(); other.open(); return opened(other); }
         view = 'menu';
       }
-      const g = this.#gen, from = this.handle, was = this.#surf.get(view);
+      const g = this.#gen, from = anchor ?? this.handle, was = this.#surf.get(view);
       if (was?.modal && was.isOpen) return was; // the guide stays one dialog
-      const mod = await (view === 'menu' ? import('./menu.js') : view === 'guide' ? import('./guide.js') : import('./options.js'));
-      if (g !== this.#gen || !this.handle) return null;
+      const mod = await (view === 'menu' ? import('./menu.js') : view === 'guide' ? import('./guide.js') : view === 'move' ? import('./move.js') : import('./options.js'));
+      if (g !== this.#gen || !ok()) return null;
       this.#shut(); // the menu or options; nook's own dialogs stay (a menu opens inside the guide)
-      const s = mod.open(this, view, {ui, at, from});
+      const s = mod.open(this, view, {ui, at, from, anchor: !!anchor, placement});
       if (s) this.#surf.set(view, s);
+      if (view === 'menu') this.#anchored = anchor ? s : null;
       return opened(s);
     }
+    #anchored = null;
+    /**
+     * Open the nook's menu at an element of the app, such as a "More" tab: the same menu the handle opens, placed
+     * against `anchor` (`placement` is a `ui.place` placement; by default it opens toward the larger side of the
+     * screen). It is the menu, not the nook: it works while the nook is off, and only needs the frame to be
+     * connected and not suspended by a dialog. Focus returns to `anchor` when it closes.
+     */
+    openMenu({anchor, placement} = {}) { return anchor ? this.open('menu', {anchor, placement}) : Promise.resolve(null); }
     /** Open the menu, or close it if it is open. */
     toggle(view = 'menu') { return this.#surf.get(view)?.isOpen ? this.close() : this.open(view); }
     /** Close every nook surface. */
@@ -293,7 +292,7 @@ function build(win, ui, D) {
     get settingDefs() { return D?.settingDefs ?? null; }
     /** The settings driver nook keeps its preferences in. */
     get settings() { return D?.drivers.settings ?? null; }
-    /** Change preferences (the `nook.*` settings): `{enabled, hand, handle, sensitivity, haptics, holdHints, hinted, quick}`. */
+    /** Change preferences (the `nook.*` settings): `{enabled, portrait, landscape, sensitivity, haptics, holdHints, hinted, quick}`. */
     setPref(patch) {
       const s = this.settings;
       return Promise.all(Object.entries(patch).filter(([k]) => s?.field(`nook.${k}`)).map(([k, v]) => s.set(`nook.${k}`, v)));
@@ -313,6 +312,7 @@ function build(win, ui, D) {
       frames.add(this);
       adopt(this.#root, true);
       this.#prefs = null;
+      this.#vp = null;
       const T = s => ui.i18n.cell(this, t => t(s), 'x3ui.nook'), st = this.#state, group = T('Nook');
       const off = derive([st, T('Nook is off'), T('Not while a dialog is open')], (s, no, modal) => (!s.prefs.enabled ? no : s.suspended ? modal : false));
       // the preferences are settings (nook.*): follow them, here and from other tabs or devices
@@ -322,15 +322,16 @@ function build(win, ui, D) {
       this.#offs.push(this.commands.register([
         {name: 'nook.menu', label: T('Everything here'), icon: 'nook', group, listed: false, overLayers: true, disabled: off, run: () => this.open('menu')},
         {name: 'nook.options', label: T('Nook options'), icon: 'settings', group, overLayers: true, disabled: off, run: () => this.open('options')},
+        {name: 'nook.move', label: T('Move nook'), icon: 'drag', group, overLayers: true, disabled: off, run: () => this.open('move')},
       ]));
       const on = (target, type, fn) => { target.addEventListener(type, fn); this.#offs.push(() => target.removeEventListener(type, fn)); };
       on(ui.layers, 'change', this.#sync);
+      on(S, 'change', this.#sync); // a scope came or went
       // a frame inside a shadow root: the app's modals live there too, and layers watch only the document by default
       const tree = this.getRootNode();
       if (tree !== doc && tree.host) this.#offs.push(ui.layers.observe(tree));
-      // a dock coming or going changes whether "In the bar" is a valid Button choice: the saved choice reads back once it is
-      on(S, 'change', () => (this.settings?.cell('nook.handle').getValue() === this.#prefs?.handle ? this.#sync() : this.#load()));
       on(win, 'resize', this.#sync);
+      on(win, 'focusout', () => queueMicrotask(this.#sync)); // a field that lost focus ends the keyboard's hold on the orientation
       // a ring on a row or popover is a keyboard cue: a menu a finger or mouse opened shows none until a key is pressed
       for (const t of ['keydown', 'pointerdown']) {
         const kb = e => this.#ov.toggleAttribute('data-kb', e.type === 'keydown');
@@ -358,7 +359,7 @@ function build(win, ui, D) {
       this.#hint = null;
       this.#idleOff();
       this.#ov.remove();
-      for (const d of this.docks) d._render(false, s => this.t(s));
+      for (const sp of ALL) this.style.removeProperty(`--x3-nook-inset-${sp}`);
       if (D?.frame === this) D.frame = null;
       ui.overlayInset(null);
       anchors(ui).changed();
@@ -367,12 +368,12 @@ function build(win, ui, D) {
 
     attributeChangedCallback() { if (this.#prefs) { this.#defaults(); this.#load(); } }
 
-    // The frame's `default="on"` and `hand` are the defaults of nook.enabled and nook.hand while it is connected
-    // (a definition stacked on nook's own).
+    // The frame's `default="on"` is the default of nook.enabled while it is connected (a definition stacked on nook's
+    // own). `hand` is the side of the default spot, the bottom corner on the person's side.
     #defaults() {
       this.#own?.(); this.#own = null;
-      const defs = D?.settingDefs, on = this.getAttribute('default') === 'on', left = this.getAttribute('hand') === 'left';
-      if (defs && (on || left)) this.#own = this.settings.define([on && {...defs.enabled, default: true}, left && {...defs.hand, default: 'left'}].filter(Boolean));
+      const defs = D?.settingDefs;
+      if (defs && this.getAttribute('default') === 'on') this.#own = this.settings.define([{...defs.enabled, default: true}]);
     }
 
     #load() {
@@ -385,14 +386,6 @@ function build(win, ui, D) {
       this.#publish();
     }
 
-    #dock() { return this.docks.findLast(d => d.offered); }
-    /** Run `fn` with the floating state cleared (and put back at once, before anything paints): what a dock looks like to the app's CSS were the nook docked. */
-    _unfloated(fn) {
-      const st = this.#int?.states;
-      if (!st?.has('floating')) return false;
-      st.delete('floating');
-      try { return fn(); } finally { st.add('floating'); }
-    }
     #abort() { for (const ac of [...this.#ix]) ac.abort(); }
 
     #wire(el) {
@@ -413,48 +406,49 @@ function build(win, ui, D) {
       const scoped = top ? S.scopes.findLast(s => s.layer && (s.layer === top.el || s.layer === top.container || top.el.contains?.(s.layer))) ?? null : null;
       this.#susp = !!top && !scoped;
       this.#scoped = this.#susp ? null : scoped;
-      const mode = this.mode, dock = mode === 'docked' ? this.#dock() : null, h = this.#handle, mine = this.docks;
-      const key = `${mode}|${this.#susp}|${scoped?.name}|${p.hand}|${dock && mine.indexOf(dock)}`;
+      const mode = this.mode, h = this.#handle, spot = this.position;
+      const key = `${mode}|${this.#susp}|${scoped?.name}|${spot}`;
 
-      // A dock spot or the handle the user can reach; everything else is closed.
-      for (const d of mine) { d._render(d === dock && !this.#scoped, T); this.#wire(d.cell); }
-      for (const [el, offs] of this.#wired) if (el !== h && !mine.some(d => d.cell === el)) { offs.forEach(f => f()); this.#wired.delete(el); }
       this.#wire(h);
       const target = this.#scoped ? top.container : this.shadowRoot;
       if (this.#ov.parentNode !== target) target.append(this.#ov);
-      const floating = this.handle === h;
-      h.hidden = !floating;
-      h.dataset.hand = p.hand;
+      const live = !!this.handle;
+      h.hidden = !live;
+      h.dataset.pos = spot;
       h.setAttribute('aria-label', T('Nook'));
-      floating && win.matchMedia?.('(hover:hover)').matches ? this.#idleOn() : this.#idleOff();
-      ui.overlayInset(floating && !this.#scoped ? FLOAT_INSET : null);
+      live && win.matchMedia?.('(hover:hover)').matches ? this.#idleOn() : this.#idleOff();
+      ui.overlayInset(live && !this.#scoped && edgeOf(spot) === 'bottom' ? RESERVE : null);
       // first run in this app: one calm hint beside the nook (lazy, never again once shown)
       if (p.hinted) this.#hint = null; // shown (or reset since: then it may show again)
       else if (this.handle && !this.#scoped && !this.#hint) this.#hint = import('./guide.js').then(m => this.isConnected && m.hint(this, ui));
       if (key === this.#key) return;
-      // off, re-docked or suspended mid-interaction: nothing runs, and surfaces close (nook's own dialogs stay)
+      // off, moved or suspended mid-interaction: nothing runs, and surfaces close (nook's own dialogs stay)
       if (this.#key) { this.#abort(); for (const s of this.#surf.values()) if (!s.modal) s.close(); }
       this.#key = key;
-      setStates(this.#int, {on: mode !== 'off', off: mode === 'off', docked: mode === 'docked', floating: mode === 'floating'});
+      setStates(this.#int, {on: mode !== 'off', off: mode === 'off'});
+      // the handle's footprint, one property per spot: `--x3-nook-inset-bottom-right` is half the handle's size plus 8px while
+      // the nook sits there and 0px otherwise, so a bar pads itself where the nook overlays it (`padding-right:
+      // var(--x3-nook-inset-bottom-right)`). Set on the frame, so the app's content inherits them.
+      for (const sp of ALL) this.style.setProperty(`--x3-nook-inset-${sp}`, live && !this.#scoped && sp === spot ? 'calc(var(--x3-nook-size, 64px) / 2 + 8px)' : '0px');
       // anchors: hints (the hold strip) and status (toasts, on narrow screens) beside the handle
       this.#provide?.();
-      const end = (p.hand === 'right') !== this.matches(':dir(rtl)'), pl = end ? 'top-end' : 'top-start';
-      const A = anchors(ui), el = () => this.handle, live = () => !!this.handle;
+      const pl = this.placement;
+      const A = anchors(ui), el = () => this.handle, up = () => !!this.handle;
       const offs = [
-        A.provide('hints', {id: 'nook', priority: 10, element: el, when: live, placement: {row: pl, column: pl}, offset: 10}),
-        A.provide('status', {id: 'nook', priority: 10, element: el, when: () => live() && (ui.env().compact || this.#says > 0), placement: pl, offset: 12}),
+        A.provide('hints', {id: 'nook', priority: 10, element: el, when: up, placement: {row: pl, column: pl}, offset: 10}),
+        A.provide('status', {id: 'nook', priority: 10, element: el, when: () => up() && (ui.env().compact || this.#says > 0), placement: pl, offset: 12}),
       ];
       this.#provide = () => offs.forEach(f => f());
       this.#emit();
     };
     #publish() {
-      const s = {mode: this.mode, suspended: this.#susp, handle: !!this.handle, prefs: this.prefs};
+      const s = {mode: this.mode, suspended: this.#susp, handle: !!this.handle, prefs: this.prefs, position: this.position};
       if (JSON.stringify(s) !== JSON.stringify(this.#state.getValue())) this.#state.setValue(s);
     }
     #emit() {
-      this.#publish(); this.dispatchEvent(new win.CustomEvent('x3ui-nook-change', {bubbles: true, composed: true, detail: {mode: this.mode, suspended: this.#susp, prefs: this.prefs}})); }
+      this.#publish(); this.dispatchEvent(new win.CustomEvent('x3ui-nook-change', {bubbles: true, composed: true, detail: {mode: this.mode, suspended: this.#susp, prefs: this.prefs, position: this.position, orientation: this.orientation}})); }
 
-    /* idle fade of the floating handle: 45% while a mouse is more than 160 px away */
+    /* idle fade of the handle: 45% while a mouse is more than 160 px away */
     #idleOn() {
       if (this.#idle) return;
       let raf = 0, x = 0, y = 0;

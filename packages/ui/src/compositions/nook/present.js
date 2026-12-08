@@ -33,9 +33,10 @@ const last = new WeakMap(); // nook -> Map(command name -> values it last ran wi
 
 /**
  * Open the tap presentation for quick item `s` (its command state). `input`: 'touch-tap' | 'keyboard' | 'pointer';
- * `at`: {x, y}, the bottom centre of where it goes (above the nook). Resolves to the presentation used.
+ * `at`: {x, y}, the edge of where it goes that touches the nook, and `dir` the way it grows from there: 'u' (above, the
+ * default), 'd', 'l' or 'r'. Resolves to the presentation used.
  */
-export async function present(nook, s, {ui, input = 'touch-tap', at}) {
+export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'}) {
   const fl = nook.settings.fields, root = nook.root, cmds = nook.commands;
   const css = [sheet(ui, provideFast(fl, ui)), sheet(ui, PRESENT_CSS), fl.css.fields];
   root.adoptedStyleSheets = [...root.adoptedStyleSheets.filter(x => !css.includes(x)), ...css];
@@ -52,6 +53,7 @@ export async function present(nook, s, {ui, input = 'touch-tap', at}) {
   if (p !== 'strip' && p !== 'panel' && p !== 'inline') return step();
   const doc = ui.doc, ix = nook.interaction(), ac = new ui.win.AbortController(), signal = ac.signal, T = w => nook.t(w);
   const h = (tag, cls, ...kids) => { const e = doc.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+  const onLeft = () => { const hr = nook.handle?.getBoundingClientRect(); return hr ? hr.left + hr.width / 2 < ui.win.innerWidth / 2 : false; }; // the nook's side of the screen
   const mine = last.get(nook) ?? last.set(nook, new Map()).get(nook);
   // what each field starts at: the command's own value, else what it last ran with, else the field's default
   const start = f => (s.params ? mine.get(s.name)?.[f.id] ?? read(f.default) : s.value);
@@ -76,7 +78,7 @@ export async function present(nook, s, {ui, input = 'touch-tap', at}) {
       else close();
     }});
     // Back sits on the thumb's side (the nook's side of the screen), at the end of the options nearest it
-    const hr = nook.handle?.getBoundingClientRect(), left = hr ? hr.left + hr.width / 2 < ui.win.innerWidth / 2 : nook.prefs.hand === 'left';
+    const left = onLeft();
     ctl.toggleAttribute('data-left', left);
     left ? ctl.prepend(back) : ctl.append(back);
     pop.append(ctl);
@@ -84,7 +86,7 @@ export async function present(nook, s, {ui, input = 'touch-tap', at}) {
     const cells = fs.map(f => cell(start(f)));
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', String(s.label));
-    pop.toggleAttribute('data-left', nook.prefs.hand === 'left'); // Run sits on the thumb's side
+    pop.toggleAttribute('data-left', onLeft()); // Run sits on the thumb's side
     pop.append(h('h2', '', String(s.label)));
     fs.forEach((f, i) => {
       const c = fl.control(f, {presentation: 'panel', surface: 'nook', input, cell: cells[i], signal, set: v => cells[i].setValue(v)});
@@ -115,8 +117,10 @@ export async function present(nook, s, {ui, input = 'touch-tap', at}) {
   if (p === 'strip' && fs[0].type !== 'range' && pop.firstChild.getBoundingClientRect().height > 2 * 44 + 16) { ix.end(); pop.hidePopover(); return step(); }
   const r = pop.getBoundingClientRect(), cs = ui.win.getComputedStyle(pop), vv = ui.win.visualViewport, m = 8, inset = k => parseFloat(cs.getPropertyValue(`scroll-padding-${k}`)) || 0;
   const lo = (vv?.offsetLeft ?? 0) + Math.max(m, inset('left')), hi = (vv?.offsetLeft ?? 0) + (vv?.width ?? ui.win.innerWidth) - Math.max(m, inset('right'));
-  pop.style.left = `${Math.max(lo, Math.min(hi - r.width, at.x - r.width / 2))}px`;
-  pop.style.top = `${Math.max((vv?.offsetTop ?? 0) + Math.max(m, inset('top')), at.y - r.height)}px`;
+  const tlo = (vv?.offsetTop ?? 0) + Math.max(m, inset('top')), thi = (vv?.offsetTop ?? 0) + (vv?.height ?? ui.win.innerHeight) - Math.max(m, inset('bottom'));
+  const x = dir === 'r' ? at.x : dir === 'l' ? at.x - r.width : at.x - r.width / 2, y = dir === 'd' ? at.y : dir === 'u' ? at.y - r.height : at.y - r.height / 2;
+  pop.style.left = `${Math.max(lo, Math.min(hi - r.width, x))}px`;
+  pop.style.top = `${Math.max(tlo, Math.min(thi - r.height, y))}px`;
   const first = p === 'strip' ? pop.querySelector('[aria-pressed=true]') ?? pop.querySelector('input') : pop.querySelector('label :is(input,select,button,textarea)');
   (first ?? pop.querySelector('button'))?.focus();
   return p;

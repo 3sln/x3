@@ -2,10 +2,10 @@
 // and the `nook.slots` field type: which commands fill the quick slots, in what order (null: the app's `quick`).
 import {derive} from '../../internal/cells.js';
 import {quickSlots, isOwn} from './model.js';
-import {shared} from './frame.js';
+import {SPOTS, NAMES} from './position.js';
 
 /** Every nook preference and what it is until the person (or the frame's attributes) say otherwise. */
-export const DEFAULTS = {enabled: false, hand: 'right', handle: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, quick: null};
+export const DEFAULTS = {enabled: false, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, quick: null};
 
 /**
  * Define nook's settings for the nook driver: returns `{defs: {key: def}, dispose()}`. Touch-only options
@@ -16,18 +16,14 @@ export function nookSettings(ui, {settings, commands, keymap}) {
   const fl = settings.fields, win = ui.win, mq = q => !!win.matchMedia?.(q).matches;
   const C = s => ui.i18n.cell(ui.doc.documentElement, t => t(s), 'x3ui.nook');
   const touch = mq('(any-pointer:coarse)'), touchOnly = touch && !mq('(any-pointer:fine)');
-  const opts = (list, keep) => derive([...list.map(([, l]) => C(l)), ...(keep ? [docked] : [])], (...labels) => list.map(([value], i) => ({value, label: labels[i]})).filter(keep ?? Boolean));
-  // "In the bar" is offered only while a frame of this ui has a dock on offer
-  const S = shared(ui), docked = {
-    onDirty: fn => { S.addEventListener('change', fn); return () => S.removeEventListener('change', fn); },
-    getValue: () => [...S.docks].some(d => d.offered), hasValue: () => true,
-  };
+  const opts = list => derive(list.map(([, l]) => C(l)), (...labels) => list.map(([value], i) => ({value, label: labels[i]})));
+  const spots = o => opts([['auto', 'Automatic'], ...SPOTS[o].map(p => [p, NAMES[p]])]);
   const group = C('Nook');
   const offType = fl.type('nook.slots', slotsType(ui, commands));
   const list = [
-    {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook instead of the full toolbar'), command: {icon: 'nook', overLayers: true}},
-    {id: 'hand', type: 'choice', label: C('Side'), options: opts([['left', 'Left'], ['right', 'Right']])},
-    {id: 'handle', type: 'choice', label: C('Button'), options: opts([['auto', 'Auto'], ['docked', 'In the bar'], ['floating', 'Floating']], o => o.value !== 'docked' || docked.getValue())},
+    {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), command: {icon: 'nook', overLayers: true}},
+    {id: 'portrait', type: 'choice', label: C('Position, portrait'), description: C('Where the nook sits while the screen is taller than wide'), options: spots('portrait')},
+    {id: 'landscape', type: 'choice', label: C('Position, landscape'), description: C('Where the nook sits while the screen is wider than tall'), options: spots('landscape')},
     {id: 'quick', type: 'nook.slots', label: C('Quick items')},
     {id: 'sensitivity', touch: true, type: 'choice', label: C('Swipe sensitivity'), description: C('How far a swipe travels before it counts'),
       options: opts([['gentle', 'Gentle'], ['normal', 'Normal'], ['quick', 'Quick']]), command: {overLayers: true}},

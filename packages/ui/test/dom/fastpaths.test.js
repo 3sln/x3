@@ -57,7 +57,7 @@ async function ready(f) {
   await frames(1);
   return f;
 }
-const centre = f => { const r = f.handle.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; };
+const centre = f => { const r = f.handle.firstChild.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; };
 const slotX = (f, i) => { const s = f.root.querySelector('.ml .s')?.children[i]?.getBoundingClientRect(); return s.left + s.width / 2; };
 /** Swipe onto slot i and let go there. */
 async function release(f, i) {
