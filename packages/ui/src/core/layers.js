@@ -18,6 +18,8 @@ export function createLayers(doc) {
   const roots = new Set([doc]);
   let counter = 0, last = '', mark = 0, disposed = false;
   const cleanups = [];
+  const lights = []; // light-dismiss surfaces (popovers x3 closes itself), in open order
+  let armed = false;
 
   const isPopover = el => el.hasAttribute('popover');
   const isOpen = el => isPopover(el) ? el.matches(':popover-open') : !!el.open;
@@ -84,6 +86,13 @@ export function createLayers(doc) {
     cleanups.push(stop);
     return stop;
   }
+  // ---- light dismiss: a popover is `manual` natively; a press outside the topmost light surface closes it (and what is above
+  // the one pressed), unless the press sits in `data-x3-keep-open`. Nesting: a surface holds what is inside it, or anchored to it.
+  const chain = n => { const a = []; for (; n; n = n.parentNode || n.host) a.push(n); return a; };
+  const shown = () => lights.filter(e => e.matches(':popover-open'));
+  const near = (path, held) => shown().findLast(e => (path.includes(e) && path[0] !== e) || held?.(e)) ?? null;
+  const hideAbove = (c, only) => { const L = shown(); for (const e of L.slice(L.indexOf(c) + 1).reverse()) if (!only || only.includes(e)) e.hidePopover(); };
+  const arm = () => { armed = true; import('./light.js').then(m => disposed || cleanups.push(m.pointers(doc, near, shown, hideAbove))); }; // the press code loads with the first light surface
   watch(doc);
   last = signature(list());
   mark = counter;
@@ -118,9 +127,18 @@ export function createLayers(doc) {
     remove: {value(el) {
       const i = pushed.findIndex(p => p.el === el);
       if (i >= 0) pushed.splice(i, 1);
+      lights.includes(el) && lights.splice(lights.indexOf(el), 1);
       refresh();
     }},
     observe: {value: observe},
-    dispose: {value() { disposed = true; for (const c of cleanups) c(); cleanups.length = 0; roots.clear(); pushed.length = 0; }},
+    /** A light-dismiss surface is about to open (`beforetoggle`): close what is not its ancestor, then track it. `anchor`: where it opens from. */
+    light: {value(el, anchor) {
+      hideAbove(near([...chain(el), ...chain(anchor)]));
+      this.remove(el); lights.push(el);
+      armed || arm();
+    }},
+    /** Close the light-dismiss surfaces above `el` (it is closing: what opened from it goes with it). */
+    hideAbove: {value: el => lights.includes(el) && hideAbove(el)},
+    dispose: {value() { disposed = true; for (const c of cleanups) c(); cleanups.length = 0; roots.clear(); pushed.length = lights.length = 0; }},
   });
 }

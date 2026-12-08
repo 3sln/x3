@@ -103,6 +103,7 @@ export function tour(ui, options = {}) {
     const lease = overlay(ui).lease({label: 'tour', order: 100});
     const host = doc.createElement('div'); // a shadow root keeps the page's CSS out and exposes ::part() hooks
     host.setAttribute('data-x3-tour', '');
+    host.setAttribute('data-x3-keep-open', ''); // the backdrop and callout never close the popovers and menus a step spotlights
     host.style.display = 'contents';
     const shadow = host.attachShadow({mode: 'open'});
     shadow.adoptedStyleSheets = [ui.css.base, sheet(ui, TOUR_CSS)];
@@ -328,7 +329,6 @@ export function tour(ui, options = {}) {
     }
     const first = need.length ? measure(need[0]) : null;
     if (first?.el && s.scroll !== false) first.el.scrollIntoView?.({block: 'nearest', inline: 'nearest'});
-    overlay(ui).lease({order: 1e6}).release(); // taking and dropping a lease raises the overlay again: whatever `before` opened is under it now
     L.waiting = false;
     L.ann = (s.annotations ?? []).map(a => annotate(L, a));
     render(L, s, i);

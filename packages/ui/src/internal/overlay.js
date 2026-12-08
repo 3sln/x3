@@ -77,6 +77,7 @@ export function overlay(ui) {
     lease({label, order = 0} = {}) {
       const root = doc.createElement('div');
       root.style.cssText = 'display:contents;pointer-events:auto';
+      root.setAttribute('data-x3-keep-open', ''); // a press here never light-dismisses the app's popovers
       if (label) root.setAttribute('data-label', label);
       const l = {root, order, seq: seq++};
       leases.push(l);
