@@ -1,0 +1,627 @@
+import {expect} from 'chai';
+import {sendKeys} from '@web/test-runner-commands';
+import {install} from '../../src/core/install.js';
+import {install as installFeedback} from '../../src/compositions/feedback/index.js';
+import {install as installToast} from '../../src/compositions/toast/index.js';
+import {spine} from './spine.js';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
+
+const ui = install(document);
+const drivers = [];
+const make = async (o = {}) => {
+  const reports = [];
+  const fb = installFeedbackOnce(o, reports);
+  drivers.push(fb);
+  await fb.open();
+  return {fb, reports, d: fb.dialog};
+};
+// each test needs its own driver: dispose the previous one (a second install returns the first)
+function installFeedbackOnce(o, reports) {
+  return installFeedback(ui, {submit: async r => { reports.push(r); }, capture: false, ...o});
+}
+const DB = `x3ui:v1:app:${ui.app}:feedback`;
+const wipe = () => new Promise(r => { const q = indexedDB.deleteDatabase(DB); q.onsuccess = q.onerror = () => r(); setTimeout(r, 1500); });
+const rawDraft = (draft) => new Promise((resolve, reject) => {
+  const r = indexedDB.open(DB, 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('draft');
+  r.onsuccess = () => { const t = r.result.transaction('draft', 'readwrite'); draft ? t.objectStore('draft').put(draft, 'draft') : t.objectStore('draft').get('draft').onsuccess = e => resolve(e.target.result); t.oncomplete = () => { r.result.close(); resolve(); }; };
+  r.onerror = () => reject(r.error);
+});
+const stored = () => new Promise((resolve, reject) => {
+  const r = indexedDB.open(DB, 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('draft');
+  r.onsuccess = () => { const q = r.result.transaction('draft').objectStore('draft').get('draft'); q.onsuccess = () => { r.result.close(); resolve(q.result ?? null); }; };
+  r.onerror = () => reject(r.error);
+});
+beforeEach(wipe);
+afterEach(async () => {
+  while (drivers.length) drivers.pop().dispose();
+  document.documentElement.removeAttribute('lang');
+  await sleep(30);
+  await wipe();
+});
+
+const file = (name, type = 'text/plain', size = 4) => new File([new Uint8Array(size)], name, {type});
+const pickInto = async (input, ...files) => {
+  const dt = new DataTransfer();
+  files.forEach(f => dt.items.add(f));
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change', {bubbles: true}));
+  await sleep(20);
+};
+const png = (name = 'a.png') => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 8;
+  return new Promise(r => c.toBlob(b => r(new File([b], name, {type: 'image/png'}))));
+};
+const $ = (d, s) => d.querySelector(s);
+const btn = (d, text) => [...d.querySelectorAll('button')].find(b => b.textContent.trim() === text);
+const inputs = d => d.querySelectorAll('input[type=file]');
+const bar = () => document.querySelector('.x3fb-bar');
+const send = async d => { btn(d, 'Send feedback').click(); await sleep(30); };
+
+// A capture session double: `capture({signal, name})` answers a PNG, or rejects with the given error name.
+function session({fail, hold} = {}) {
+  const s = {calls: [], stopped: 0, shotAttr: [], async capture(o) {
+    s.calls.push(o);
+    s.shotAttr.push(document.documentElement.hasAttribute('data-x3fb-shot'));
+    if (hold) await hold;
+    if (fail) throw new DOMException('x', fail);
+    return png(o.name);
+  }, stop() { s.stopped++; }};
+  return s;
+}
+
+describe('@3sln/ui/feedback', () => {
+  it('opens a labelled dialog with the kinds, a required message and focus in the message', async () => {
+    const {d} = await make();
+    expect(d.open).to.equal(true);
+    expect(d.getAttribute('aria-labelledby')).to.be.ok;
+    expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent).to.equal('Send feedback');
+    const labels = [...d.querySelectorAll('.x3fb-type span')].map(s => s.textContent);
+    expect(labels).to.deep.equal(['Bug report', 'UI / usability', 'Feature request', 'Other']);
+    expect(d.querySelectorAll('input[type=radio]:checked')).to.have.length(1);
+    expect(d.getRootNode().activeElement).to.equal($(d, 'textarea'));
+    expect($(d, 'label[for]').textContent).to.equal('Tell us more');
+  });
+
+  it('refuses an empty message: the field is invalid, described by an alert, focused, and nothing is submitted', async () => {
+    const {d, reports} = await make();
+    await send(d);
+    const t = $(d, 'textarea'), err = document.getElementById(t.getAttribute('aria-describedby'));
+    expect(reports).to.have.length(0);
+    expect(t.getAttribute('aria-invalid')).to.equal('true');
+    expect(err.getAttribute('role')).to.equal('alert');
+    expect(err.textContent).to.equal('Please describe your feedback.');
+    expect(document.activeElement).to.equal(t);
+    t.value = 'x'; t.dispatchEvent(new Event('input'));
+    expect(t.hasAttribute('aria-invalid')).to.equal(false);
+  });
+
+  it('submits {type, message, attachments, context}, then shows the thanks state with focus on Done', async () => {
+    const {d, reports} = await make({context: {build: '7'}});
+    d.querySelectorAll('input[type=radio]')[2].click();
+    $(d, 'textarea').value = '  It breaks  ';
+    await pickInto(inputs(d)[0], file('log.txt'));
+    await send(d);
+    expect(reports).to.have.length(1);
+    const r = reports[0];
+    expect(r.type).to.equal('feature');
+    expect(r.message).to.equal('It breaks');
+    expect(r.attachments).to.have.length(1);
+    expect(r.attachments[0].kind).to.equal('file');
+    expect(r.attachments[0].file.name).to.equal('log.txt');
+    expect(r.context).to.deep.equal({build: '7'});
+    expect($(d, '.x3fb-ok').hidden).to.equal(false);
+    expect($(d, 'form').hidden).to.equal(true);
+    expect(document.activeElement).to.equal(btn(d, 'Done'));
+    btn(d, 'Send another').click();
+    expect($(d, 'form').hidden).to.equal(false);
+    expect($(d, 'textarea').value).to.equal('');
+    expect($(d, '.x3fb-files').children).to.have.length(0);
+  });
+
+  it('the default context is the page address, title, language and window size', async () => {
+    const {d, reports} = await make();
+    $(d, 'textarea').value = 'hi';
+    await send(d);
+    const c = reports[0].context;
+    expect(c.url).to.equal(location.href);
+    expect(c.viewport.width).to.equal(innerWidth);
+    expect(c.time).to.be.a('string');
+  });
+
+  it('with a toast driver, success closes the form and toasts instead', async () => {
+    const toast = installToast(ui);
+    const {d} = await make({toast});
+    $(d, 'textarea').value = 'hi';
+    await send(d);
+    expect(d.open).to.equal(false);
+    expect(await until(() => toast.region?.shadowRoot.querySelector('.t'))).to.be.ok;
+    expect(toast.region.shadowRoot.querySelector('.msg').textContent).to.equal('Thanks, your feedback was sent.');
+    toast.clear();
+  });
+
+  it('a failed submit keeps the draft and attachments, says so in an alert, and can be retried', async () => {
+    let fail = true;
+    const {d, reports} = await make({submit: async r => { reports2.push(r); if (fail) throw new Error('Server is down'); }});
+    const reports2 = []; void reports;
+    $(d, 'textarea').value = 'keep me';
+    await pickInto(inputs(d)[0], file('a.log'));
+    await send(d);
+    const err = $(d, 'form > .x3fb-err');
+    expect(err.getAttribute('role')).to.equal('alert');
+    expect(err.textContent).to.equal('Could not send feedback: Server is down. Your draft is still here.');
+    expect(document.activeElement).to.equal(err);
+    expect($(d, 'textarea').value).to.equal('keep me');
+    expect($(d, '.x3fb-files').children).to.have.length(1);
+    expect(btn(d, 'Send feedback').getAttribute('aria-disabled')).to.equal('false');
+    fail = false;
+    await send(d);
+    expect(reports2).to.have.length(2);
+    expect($(d, '.x3fb-ok').hidden).to.equal(false);
+  });
+
+  it('never submits twice while sending, and reports the busy state', async () => {
+    let release, calls = 0;
+    const {d} = await make({submit: () => { calls++; return new Promise(r => { release = r; }); }});
+    $(d, 'textarea').value = 'hi';
+    await send(d);
+    const b = d.querySelector('button[type=submit]');
+    expect(b.getAttribute('aria-disabled')).to.equal('true');
+    expect(b.textContent).to.equal('Sending…');
+    expect($(d, 'form').getAttribute('aria-busy')).to.equal('true');
+    b.click(); $(d, 'form').requestSubmit(); await sleep(20);
+    expect(calls).to.equal(1);
+    release(); await sleep(30);
+    expect($(d, '.x3fb-ok').hidden).to.equal(false);
+  });
+
+  it('Ctrl+Enter in the message sends', async () => {
+    const {d, reports} = await make();
+    $(d, 'textarea').value = 'quick';
+    $(d, 'textarea').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true}));
+    await sleep(30);
+    expect(reports).to.have.length(1);
+  });
+
+  it('uninstalling aborts an outstanding submit and removes the form', async () => {
+    let signal;
+    const {fb, d} = await make({submit: (r, o) => { signal = o.signal; return new Promise(() => {}); }});
+    $(d, 'textarea').value = 'hi';
+    await send(d);
+    expect(signal.aborted).to.equal(false);
+    fb.dispose();
+    expect(signal.aborted).to.equal(true);
+    expect(d.isConnected).to.equal(false);
+  });
+
+  it('closing by accident keeps the draft for the next opening', async () => {
+    const {fb, d} = await make();
+    $(d, 'textarea').value = 'half written';
+    await pickInto(inputs(d)[0], file('a.log'));
+    await sendKeys({press: 'Escape'});
+    expect(await until(() => !d.open)).to.equal(true);
+    await fb.open();
+    expect(d.open).to.equal(true);
+    expect($(d, 'textarea').value).to.equal('half written');
+    expect($(d, '.x3fb-files').children).to.have.length(1);
+    expect(document.activeElement).to.equal($(d, 'textarea'));
+  });
+
+  describe('attachments', () => {
+    it('lists each with a preview for images, removes one and moves focus on, and revokes its URL', async () => {
+      const revoked = [], real = URL.revokeObjectURL;
+      URL.revokeObjectURL = u => { revoked.push(u); real.call(URL, u); };
+      try {
+        const {d, reports} = await make();
+        await pickInto(inputs(d)[1], await png('shot.png'));
+        await pickInto(inputs(d)[0], file('notes.txt'));
+        const items = [...$(d, '.x3fb-files').children];
+        expect(items.map(i => i.querySelector('b').textContent)).to.deep.equal(['shot.png', 'notes.txt']);
+        expect(items[0].querySelector('img.x3fb-thumb').src).to.match(/^blob:/);
+        expect(items[1].querySelector('img')).to.equal(null);
+        const rm = items[0].querySelector('button');
+        expect(rm.getAttribute('aria-label')).to.equal('Remove shot.png');
+        rm.click();
+        expect(revoked).to.have.length(1);
+        expect(document.activeElement).to.equal(items[1].querySelector('button'));
+        $(d, 'textarea').value = 'x';
+        await send(d);
+        expect(reports[0].attachments.map(a => [a.kind, a.file.name])).to.deep.equal([['file', 'notes.txt']]);
+      } finally { URL.revokeObjectURL = real; }
+    });
+
+    it('an image from the picker is a screenshot; the image picker only accepts images', async () => {
+      const {d, reports} = await make();
+      expect(inputs(d)[1].accept).to.equal('image/*');
+      await pickInto(inputs(d)[1], await png());
+      $(d, 'textarea').value = 'x';
+      await send(d);
+      expect(reports[0].attachments[0].kind).to.equal('screenshot');
+    });
+
+    it('stops at the limit and says why, and refuses a file over the size limit but keeps the rest', async () => {
+      const {d} = await make({maxFiles: 2, maxFileBytes: 1024});
+      await pickInto(inputs(d)[0], file('a'), file('big', 'text/plain', 4096), file('b'), file('c'));
+      expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['a', 'b']);
+      const err = $(d, '.x3fb-files').previousElementSibling;
+      expect(err.getAttribute('role')).to.equal('alert');
+      expect(err.textContent).to.equal('You can attach up to 2 files.');
+      for (const e of [...$(d, '.x3fb-files').querySelectorAll('button')]) e.click();
+      await pickInto(inputs(d)[0], file('big2', 'text/plain', 4096));
+      expect(err.textContent).to.match(/big2 is too large/);
+    });
+
+    it('passes the picked files through attach() and stages what it returns; a failure is shown', async () => {
+      const seen = [];
+      let fail = false;
+      const {d} = await make({attach: async (files, {signal}) => { seen.push([files.length, signal instanceof AbortSignal]); if (fail) throw new Error('Upload failed'); return [file('uploaded.txt')]; }});
+      await pickInto(inputs(d)[0], file('a'), file('b'));
+      expect(seen).to.deep.equal([[2, true]]);
+      expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['uploaded.txt']);
+      fail = true;
+      await pickInto(inputs(d)[0], file('c'));
+      expect($(d, '.x3fb-files').previousElementSibling.textContent).to.equal('Upload failed');
+    });
+
+    it('uninstalling revokes the preview URLs', async () => {
+      const revoked = [], real = URL.revokeObjectURL;
+      URL.revokeObjectURL = u => { revoked.push(u); real.call(URL, u); };
+      try {
+        const {fb, d} = await make();
+        await pickInto(inputs(d)[1], await png('a.png'), await png('b.png'));
+        fb.dispose();
+        expect(revoked).to.have.length(2);
+      } finally { URL.revokeObjectURL = real; }
+    });
+  });
+
+  describe('capture session', () => {
+    it('has no Capture button without capture, and no picker hint noise: Add screenshot is always there', async () => {
+      const {d} = await make();
+      expect(btn(d, 'Capture app view').hidden).to.equal(true);
+      expect(btn(d, 'Add screenshot').hidden).to.equal(false);
+      expect($(d, '.x3fb-hint').textContent).to.equal('or attach a screenshot you took');
+    });
+
+    it('the form gets out of the way: a labelled toolbar floats, snapshots count, previews open on the count, Done returns', async () => {
+      const s = session();
+      const {d, reports} = await make({capture: s});
+      $(d, 'textarea').value = 'look';
+      btn(d, 'Capture app view').click();
+      expect(d.open).to.equal(false);
+      const b = bar(), tb = b.querySelector('[role=toolbar]');
+      expect(b.matches(':popover-open')).to.equal(true);
+      expect(tb.getAttribute('aria-label')).to.equal('Screenshot session');
+      const shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
+      expect(document.activeElement).to.equal(shutter);
+      expect(review.disabled).to.equal(true);
+      shutter.click();
+      expect(await until(() => !review.disabled)).to.equal(true);
+      expect(s.shotAttr).to.deep.equal([true]); // ui surfaces were hidden during the shot
+      expect(document.documentElement.hasAttribute('data-x3fb-shot')).to.equal(false);
+      expect(b.querySelector('[role=status]').textContent).to.equal('Snapshot 1 added.');
+      expect(review.textContent.trim()).to.equal('1');
+      expect(review.getAttribute('aria-label')).to.equal('1 snapshot');
+      shutter.click();
+      expect(await until(() => review.textContent.trim() === '2')).to.equal(true);
+      expect(review.getAttribute('aria-label')).to.equal('2 snapshots');
+      expect(s.calls[0].signal).to.be.instanceOf(AbortSignal);
+      // the previews open on the count
+      const gal = b.querySelector('.x3fb-gal');
+      expect(gal.hidden).to.equal(true);
+      review.click();
+      expect(gal.hidden).to.equal(false);
+      expect(review.getAttribute('aria-expanded')).to.equal('true');
+      expect(gal.querySelectorAll('.x3fb-tile')).to.have.length(2);
+      // remove the first snapshot
+      gal.querySelector('.x3fb-tile button[aria-label="Remove snapshot 1"]').click();
+      expect(gal.querySelectorAll('.x3fb-tile')).to.have.length(1);
+      expect(review.textContent.trim()).to.equal('1');
+      // Escape collapses the previews first, then ends the session
+      b.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+      expect(gal.hidden).to.equal(true);
+      expect(document.activeElement).to.equal(review);
+      expect(b.isConnected).to.equal(true);
+      btn(b, 'Done').click();
+      expect(b.isConnected).to.equal(false);
+      expect(s.stopped).to.be.at.least(1);
+      expect(s.calls[0].signal.aborted).to.equal(true);
+      expect(d.open).to.equal(true);
+      expect($(d, 'textarea').value).to.equal('look');
+      expect(document.activeElement).to.equal(btn(d, 'Capture app view'));
+      expect($(d, '.x3fb-files').children).to.have.length(1);
+      await send(d);
+      expect(reports[0].attachments.map(a => a.kind)).to.deep.equal(['screenshot']);
+    });
+
+    it('Escape on the toolbar with no previews ends the session; the arrow keys move along the toolbar', async () => {
+      const {d} = await make({capture: session()});
+      btn(d, 'Capture app view').click();
+      const b = bar(), shutter = btn(b, 'Capture');
+      shutter.focus();
+      shutter.dispatchEvent(new KeyboardEvent('keydown', {key: 'End', bubbles: true, cancelable: true}));
+      expect(document.activeElement).to.equal(btn(b, 'Done'));
+      b.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+      expect(b.isConnected).to.equal(false);
+      expect(d.open).to.equal(true);
+    });
+
+    it('stops at the attachment limit: Capture is disabled', async () => {
+      const {d} = await make({capture: session(), maxFiles: 1});
+      btn(d, 'Capture app view').click();
+      const b = bar(), shutter = btn(b, 'Capture');
+      shutter.click();
+      expect(await until(() => shutter.disabled)).to.equal(true);
+      btn(b, 'Done').click();
+    });
+
+    it('a refusal keeps the draft, says so beside the button and keeps the button', async () => {
+      const s = session({fail: 'NotAllowedError'});
+      const {d} = await make({capture: s});
+      $(d, 'textarea').value = 'draft';
+      btn(d, 'Capture app view').click();
+      btn(bar(), 'Capture').click();
+      expect(await until(() => d.open)).to.equal(true);
+      const err = $(d, '.x3fb-err[id$="-ce"]');
+      expect(err.getAttribute('role')).to.equal('alert');
+      expect(err.textContent).to.equal('Screen capture did not start. Try again, or add a screenshot you took.');
+      expect(btn(d, 'Capture app view').hidden).to.equal(false);
+      expect($(d, 'textarea').value).to.equal('draft');
+      expect(bar()).to.equal(null);
+      expect(document.activeElement).to.equal(btn(d, 'Capture app view'));
+      // trying again clears the message
+      btn(d, 'Capture app view').click();
+      expect(err.textContent).to.equal('');
+      btn(bar(), 'Done').click();
+    });
+
+    it('NotSupportedError hides Capture for good and points at the screenshot picker; TypeError too', async () => {
+      for (const name of ['NotSupportedError', 'TypeError']) {
+        const {fb, d} = await make({capture: session({fail: name})});
+        btn(d, 'Capture app view').click();
+        btn(bar(), 'Capture').click();
+        expect(await until(() => d.open)).to.equal(true);
+        expect(btn(d, 'Capture app view').hidden).to.equal(true);
+        expect($(d, '.x3fb-err[id$="-ce"]').textContent).to.match(/not available in this browser/);
+        expect(document.activeElement).to.equal(btn(d, 'Add screenshot'));
+        fb.dispose(); drivers.pop();
+      }
+    });
+
+    it('with the real tab session over a stubbed getDisplayMedia, a snapshot is a PNG File', async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64; canvas.height = 48;
+      const g = canvas.getContext('2d');
+      let n = 0;
+      const timer = setInterval(() => { g.fillStyle = `hsl(${n++ * 20} 80% 50%)`; g.fillRect(0, 0, 64, 48); }, 30);
+      let calls = 0, asked;
+      const had = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+      Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {getDisplayMedia: async o => { calls++; asked = o; return canvas.captureStream(30); }}});
+      try {
+        const {d, reports} = await make({capture: undefined});
+        expect(btn(d, 'Capture app view').hidden).to.equal(false);
+        btn(d, 'Capture app view').click();
+        const b = bar();
+        btn(b, 'Capture').click();
+        expect(await until(() => b.querySelector('.x3fb-count').textContent === '1', 4000)).to.equal(true);
+        btn(b, 'Capture').click();
+        expect(await until(() => b.querySelector('.x3fb-count').textContent === '2', 4000)).to.equal(true);
+        expect(calls).to.equal(1);
+        expect(asked.preferCurrentTab).to.equal(true);
+        btn(b, 'Done').click();
+        $(d, 'textarea').value = 'x';
+        await send(d);
+        const files = reports[0].attachments.map(a => a.file);
+        expect(files.map(f => f.type)).to.deep.equal(['image/png', 'image/png']);
+        expect(files[0].size).to.be.greaterThan(0);
+        expect(files[1].name).to.equal('app-screenshot-2.png');
+      } finally {
+        clearInterval(timer);
+        if (had) Object.defineProperty(navigator, 'mediaDevices', had); else delete navigator.mediaDevices;
+      }
+    });
+
+    it('uninstalling during a session aborts it, removes the toolbar and does not reopen the form', async () => {
+      const s = session({hold: new Promise(() => {})});
+      const {fb, d} = await make({capture: s});
+      btn(d, 'Capture app view').click();
+      btn(bar(), 'Capture').click();
+      await sleep(150);
+      const signal = s.calls[0].signal;
+      fb.dispose();
+      expect(signal.aborted).to.equal(true);
+      expect(bar()).to.equal(null);
+      expect(s.stopped).to.be.at.least(1);
+      expect(document.documentElement.hasAttribute('data-x3fb-shot')).to.equal(false);
+    });
+  });
+
+  describe('the draft', () => {
+    const reopen = async (o = {}) => { const x = await make(o); return x; };
+
+    it('is kept in IndexedDB: text after a pause, attachments at once', async () => {
+      const {fb, d} = await make();
+      expect(fb.persistent).to.equal(true);
+      await pickInto(inputs(d)[0], file('a.log'));
+      expect(await until(async () => { try { return !!(await stored()); } catch { return false; } }, 1500) || (await stored())).to.be.ok;
+      expect((await stored()).attachments.map(a => a.name)).to.deep.equal(['a.log']);
+      $(d, 'textarea').value = 'typing'; $(d, 'textarea').dispatchEvent(new Event('input'));
+      expect((await stored()).message).to.equal('');
+      await sleep(600);
+      expect((await stored()).message).to.equal('typing');
+      d.querySelectorAll('input[type=radio]')[1].click();
+      await sleep(600);
+      expect((await stored()).type).to.equal('ui');
+    });
+
+    it('is restored when the form opens again, attachments and previews included, in a new page session', async () => {
+      const a = await make();
+      $(a.d, 'textarea').value = 'half done';
+      $(a.d, 'textarea').dispatchEvent(new Event('input'));
+      a.d.querySelectorAll('input[type=radio]')[2].click();
+      await pickInto(inputs(a.d)[1], await png('shot.png'));
+      a.fb.dispose(); drivers.pop(); // the page closes: pending writes finish
+      await sleep(100);
+      const {d, reports} = await reopen();
+      expect($(d, 'textarea').value).to.equal('half done');
+      expect(d.querySelectorAll('input[type=radio]:checked')[0].value).to.equal('feature');
+      const items = [...$(d, '.x3fb-files').children];
+      expect(items.map(i => i.querySelector('b').textContent)).to.deep.equal(['shot.png']);
+      expect(items[0].querySelector('img.x3fb-thumb').src).to.match(/^blob:/);
+      expect(btn(d, 'Discard draft').hidden).to.equal(false);
+      await send(d);
+      expect(reports[0].attachments[0].file).to.be.instanceOf(File);
+      expect(reports[0].attachments[0].kind).to.equal('screenshot');
+    });
+
+    it('a successful submit clears it', async () => {
+      const a = await make();
+      $(a.d, 'textarea').value = 'sent';
+      await pickInto(inputs(a.d)[0], file('a.log'));
+      await send(a.d);
+      expect(await stored()).to.equal(null);
+      a.fb.dispose(); drivers.pop();
+      const {d} = await reopen();
+      expect($(d, 'textarea').value).to.equal('');
+      expect(btn(d, 'Discard draft').hidden).to.equal(true);
+    });
+
+    it('a failed submit keeps it', async () => {
+      const a = await make({submit: async () => { throw new Error('no'); }});
+      $(a.d, 'textarea').value = 'keep';
+      await send(a.d);
+      await sleep(500);
+      expect((await stored()).message).to.equal('keep');
+    });
+
+    it('Discard draft asks first, then clears the form and the store and focuses the message', async () => {
+      const {d} = await make();
+      $(d, 'textarea').value = 'throw away';
+      $(d, 'textarea').dispatchEvent(new Event('input'));
+      await pickInto(inputs(d)[0], file('a.log'));
+      btn(d, 'Discard draft').click();
+      expect(await until(() => [...document.querySelectorAll('dialog[open]')].some(x => x !== d))).to.equal(true);
+      const confirm = [...document.querySelectorAll('dialog[open]')].find(x => x !== d);
+      expect(confirm.textContent).to.match(/Discard this draft/);
+      // cancelling keeps everything
+      confirm.querySelector('button[value=cancel]').click();
+      await sleep(250);
+      expect($(d, 'textarea').value).to.equal('throw away');
+      btn(d, 'Discard draft').click();
+      await until(() => [...document.querySelectorAll('dialog[open]')].some(x => x !== d));
+      [...document.querySelectorAll('dialog[open]')].find(x => x !== d).querySelector('button[value=ok]').click();
+      expect(await until(() => $(d, 'textarea').value === '')).to.equal(true);
+      expect($(d, '.x3fb-files').children).to.have.length(0);
+      expect(btn(d, 'Discard draft').hidden).to.equal(true);
+      expect(await stored()).to.equal(null);
+      await until(() => document.activeElement === $(d, 'textarea'));
+      expect(document.activeElement).to.equal($(d, 'textarea'));
+    });
+
+    it('works without IndexedDB: the draft stays in memory', async () => {
+      const had = Object.getOwnPropertyDescriptor(window, 'indexedDB');
+      Object.defineProperty(window, 'indexedDB', {configurable: true, value: undefined});
+      try {
+        const {fb, d, reports} = await make();
+        expect(fb.persistent).to.equal(false);
+        $(d, 'textarea').value = 'memory';
+        $(d, 'textarea').dispatchEvent(new Event('input'));
+        await pickInto(inputs(d)[0], file('a.log'));
+        fb.close();
+        await sleep(30);
+        await fb.open();
+        expect($(d, 'textarea').value).to.equal('memory');
+        expect($(d, '.x3fb-files').children).to.have.length(1);
+        await send(d);
+        expect(reports[0].message).to.equal('memory');
+        expect(reports[0].attachments).to.have.length(1);
+      } finally { Object.defineProperty(window, 'indexedDB', had); }
+    });
+
+    it('works when opening IndexedDB throws', async () => {
+      const real = indexedDB.open;
+      indexedDB.open = () => { throw new DOMException('blocked', 'SecurityError'); };
+      try {
+        const {fb, d, reports} = await make();
+        $(d, 'textarea').value = 'still works';
+        await pickInto(inputs(d)[0], file('a.log'));
+        await send(d);
+        expect(reports[0].message).to.equal('still works');
+        expect(fb.persistent).to.equal(false);
+      } finally { indexedDB.open = real; }
+    });
+
+    it('addToDraft appends, keeps the first files that fit, says how many were left out and opens the form', async () => {
+      const {fb, d} = await make({maxFiles: 3});
+      fb.close();
+      await pickInto(inputs(d)[0], file('first.log'));
+      const r = await fb.addToDraft([await png('1.png'), await png('2.png'), await png('3.png'), await png('4.png')]);
+      expect(r).to.deep.equal({added: 2, rejected: 2});
+      expect(d.open).to.equal(true);
+      expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['first.log', '1.png', '2.png']);
+      const err = $(d, '.x3fb-aerr, .x3fb-files').previousElementSibling;
+      expect(err.getAttribute('role')).to.equal('alert');
+      expect(err.textContent).to.equal('Not added: 2 over the attachment limit.');
+      expect((await stored()).attachments.map(a => [a.name, a.kind])).to.deep.equal([['first.log', 'file'], ['1.png', 'screenshot'], ['2.png', 'screenshot']]);
+    });
+
+    it('addToDraft works before the form has ever opened, and its screenshots are in the report', async () => {
+      const reports = [];
+      const fb = installFeedback(ui, {submit: async r => { reports.push(r); }, capture: false});
+      drivers.push(fb);
+      const r = await fb.addToDraft([await png('shared.png')], {kind: 'screenshot'});
+      expect(r.added).to.equal(1);
+      const d = fb.dialog;
+      expect(d.open).to.equal(true);
+      $(d, 'textarea').value = 'from a share';
+      await send(d);
+      expect(reports[0].attachments.map(a => [a.kind, a.file.name])).to.deep.equal([['screenshot', 'shared.png']]);
+    });
+
+    it('another tab\'s change shows when the form opens and when the window regains focus', async () => {
+      const {fb, d} = await make();
+      fb.close();
+      await sleep(30);
+      await rawDraft({type: 'ui', message: 'from tab B', attachments: [], updated: Date.now() + 5});
+      await fb.open();
+      expect($(d, 'textarea').value).to.equal('from tab B');
+      expect(d.querySelectorAll('input[type=radio]:checked')[0].value).to.equal('ui');
+      await rawDraft({type: 'bug', message: 'tab B again', attachments: [], updated: Date.now() + 9000});
+      window.dispatchEvent(new Event('focus'));
+      expect(await until(() => $(d, 'textarea').value === 'tab B again')).to.equal(true);
+    });
+  });
+
+  describe('command', () => {
+    it('registers feedback.open with Alt+Shift+F and opens the form; disposing removes it', async () => {
+      const sp = spine(ui);
+      const fb = installFeedback(ui, {submit: async () => {}, capture: false, commands: sp.commands});
+      drivers.push(fb);
+      const s = sp.commands.get('feedback.open');
+      expect(s.label).to.equal('Send feedback');
+      expect(sp.commands.keysOf?.('feedback.open') ?? s.keys).to.deep.equal(['Alt+Shift+F']);
+      sp.commands.invoke('feedback.open');
+      expect(await until(() => fb.dialog?.open)).to.equal(true);
+      fb.close();
+      expect(fb.isOpen).to.equal(false);
+      fb.dispose(); drivers.pop();
+      expect(sp.commands.get('feedback.open')).to.equal(null);
+    });
+  });
+
+  it('is translated: the title follows the page language', async () => {
+    document.documentElement.lang = 'es';
+    const {d} = await make();
+    expect(await until(() => document.getElementById(d.getAttribute('aria-labelledby')).textContent === 'Enviar comentarios', 3000)).to.equal(true);
+  });
+
+  it('on a narrow screen the form is a bottom sheet', async () => {
+    const {fb, d} = await make();
+    expect(d.dataset.presentation).to.equal(innerWidth < ui.breakpoints.compact ? 'sheet' : 'dialog');
+    fb.close();
+  });
+});

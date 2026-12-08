@@ -31,6 +31,7 @@ import placeBasic from '../../../../deck/demos/place-basic.js';
 import palette from '../../../../deck/demos/palette.js';
 import pick from '../../../../deck/demos/pick.js';
 import search from '../../../../deck/demos/search.js';
+import feedbackDemo from '../../../../deck/demos/feedback.js';
 import fieldsDemo from '../../../../deck/demos/fields.js';
 import settingsDemo from '../../../../deck/demos/settings.js';
 import popover from '../../../../deck/demos/popover.js';
@@ -41,7 +42,7 @@ import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
 const DEMOS = {commands, 'ui-flags': uiFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, keybinding: keybindingDemo, media, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
-  palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search, fields: fieldsDemo, settings: settingsDemo};
+  palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search, fields: fieldsDemo, settings: settingsDemo, feedback: feedbackDemo};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -364,6 +365,25 @@ for (const mode of MODES) {
       expect(text).to.contain('Bold');
       expect(text).to.contain(showAria(bold.getAttribute('aria-keyshortcuts'), bold));
       ui.tooltips.hide();
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('feedback: the form opens from the app, sends the report to submit, and keeps the draft when sending fails', async () => {
+      m = await mount(feedbackDemo, mode);
+      m.$('#open').click();
+      const dlg = await (async () => { await until(() => document.querySelector('dialog.x3fb')?.open); return document.querySelector('dialog.x3fb'); })();
+      expect(dlg.open, 'opens').to.equal(true);
+      expect(inViewport(dlg.getBoundingClientRect()), 'inside the viewport').to.equal(true);
+      m.$('#down').checked = true;
+      dlg.querySelector('textarea').value = 'It broke';
+      dlg.querySelector('button[type=submit]').click();
+      expect(await until(() => dlg.querySelector('form > .x3fb-err')?.textContent)).to.be.ok;
+      expect(dlg.querySelector('textarea').value).to.equal('It broke');
+      m.$('#down').checked = false;
+      dlg.querySelector('button[type=submit]').click();
+      expect(await until(() => !m.$('#report').hidden, 3000)).to.equal(true);
+      expect(JSON.parse(m.$('#report').textContent).message).to.equal('It broke');
+      dlg.querySelector('.x3fb-ok button[data-close]').click();
       expect(errors).to.deep.equal([]);
     });
 

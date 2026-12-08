@@ -82,6 +82,14 @@
       "development": "./src/compositions/nook/mobile.js",
       "default": "./src/compositions/nook/mobile.js"
     },
+    "./capture": {
+      "development": "./src/compositions/capture/index.js",
+      "default": "./src/compositions/capture/index.js"
+    },
+    "./feedback": {
+      "development": "./src/compositions/feedback/index.js",
+      "default": "./src/compositions/feedback/index.js"
+    },
     "./toast": {
       "development": "./src/compositions/toast/index.js",
       "default": "./src/compositions/toast/index.js"
