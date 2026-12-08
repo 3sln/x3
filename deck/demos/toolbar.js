@@ -2,6 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import * as toolbar from '@3sln/ui/toolbar';
+import * as select from '@3sln/ui/select';
 import {cell, derive} from '@3sln/dodo/reactive';
 
 // A note editor with a format toolbar. Every button is a command, so the keyboard, the button and its
@@ -10,6 +11,7 @@ export default driver => {
   driver.panel('Editor', (container, signal) => {
     const ui = adopt(container), {commands, keys} = spine(ui);
     toolbar.install(ui, {commands});
+    select.install(ui);
     const {steps, narrate} = explain(container);
     const mod = keys.format('Mod+B');
     container.append(steps(
@@ -38,7 +40,7 @@ export default driver => {
             <button class="x3-quiet" data-command="note.code" data-priority="2"><x3ui-icon key="code"></x3ui-icon></button>
             <hr>
             <button class="x3-quiet" data-command="note.quote" data-priority="1"><x3ui-icon key="quote"></x3ui-icon></button>
-            <select aria-label="Text size"><option>Body</option><option>Large</option></select>
+            <x3ui-select aria-label="Text size"><option>Body</option><option>Large</option></x3ui-select>
           </x3ui-toolbar>
           <textarea rows="3" aria-label="Note">Meeting notes: ship the beta on Friday, then plan the docs sprint.</textarea>
         </div>

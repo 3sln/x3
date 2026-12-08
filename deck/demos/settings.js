@@ -12,7 +12,7 @@ export default driver => {
   driver.panel('Demo', (container, signal) => {
     const page = container.ownerDocument.createElement('iframe');
     page.title = 'A reader app’s settings';
-    page.style.cssText = 'display:block;inline-size:100%;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)';
+    page.style.cssText = 'display:block;inline-size:100%;min-block-size:26rem;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)'; // room for a select's list inside the frame
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Change <b>Text size</b>: the page follows at once and the row says “Saving…” until the (pretend) server answers.',
@@ -106,10 +106,12 @@ export default driver => {
     let escaped = null;
     const win = container.ownerDocument.defaultView;
     const fill = () => { page.style.blockSize = `${win.visualViewport.height}px`; };
-    const escape = (tries = 12) => requestAnimationFrame(() => {
-      const sheet = doc.querySelector('x3ui-search')?.sheet?.()?.dialog, dlg = sheet?.open ? sheet : doc.querySelector('dialog[open]');
-      if (escaped || !win.matchMedia('(pointer:coarse)').matches) return;
-      if (!dlg) return tries > 0 && escape(tries - 1);
+    // `via` is the select whose list was just opened (a sheet there anchors to the frame too): its popup is the sheet, and 'toggle' ends it
+    const escape = (tries = 12, via = null) => requestAnimationFrame(() => {
+      const pop = via?.shadowRoot?.querySelector('x3ui-popover'), up = pop?.open && pop.presentation === 'sheet' ? pop : null;
+      const sheet = doc.querySelector('x3ui-search')?.sheet?.()?.dialog, dlg = up ?? (sheet?.open ? sheet : doc.querySelector('dialog[open]'));
+      if (escaped || !(up || win.matchMedia('(pointer:coarse)').matches)) return;
+      if (!dlg) return tries > 0 && escape(tries - 1, via);
       const spacer = Object.assign(container.ownerDocument.createElement('div'), {}), saved = page.style.cssText;
       spacer.style.blockSize = `${page.offsetHeight}px`;
       page.before(spacer);
@@ -117,12 +119,13 @@ export default driver => {
       fill();
       win.visualViewport.addEventListener('resize', fill);
       escaped = () => { win.visualViewport.removeEventListener('resize', fill); spacer.remove(); page.style.cssText = saved; escaped = null; page.style.blockSize = `${doc.documentElement.scrollHeight}px`; };
-      dlg.addEventListener('close', () => escaped?.(), {once: true});
+      dlg.addEventListener(up ? 'toggle' : 'close', e => { if (!up || e.newState === 'closed') escaped?.(); }, {once: !up});
     });
     doc.addEventListener('click', e => {
       const path = e.composedPath();
       if (path.some(n => n.localName === 'x3ui-search')) page.scrollIntoView({block: 'nearest'});
-      if (path.some(n => n.localName === 'x3ui-search' || n.dataset?.f === 'all')) escape();
+      const sel = path.find(n => n.localName === 'x3ui-select');
+      if (path.some(n => n.localName === 'x3ui-search' || n.dataset?.f === 'all') || sel) escape(12, sel);
     }, true);
     // as tall as its content
     let raf = 0; // resize after the observer's turn, so the iframe's own size change never loops it

@@ -249,6 +249,7 @@ export const source = {
   selectFailed: select('Could not load options'),
   selectFilter: select('Filter options'),
   selectChoose: select('Choose an option'),
+  selectSearch: select('Search options'),
   selectMatches: select('{#} matches', {count: 2}).singular('{#} match'),
   paletteTitle: palette('Command palette'),
   paletteRun: palette('Run a command…'),

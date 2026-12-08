@@ -15,15 +15,15 @@ import {i18n} from '../../core/i18n.js';
 import {fold} from '../pick/sources.js';
 
 export const SELECT_CSS = `
-:host{display:inline-block;vertical-align:middle;max-inline-size:100%;
+:host{display:inline-block;vertical-align:middle;max-inline-size:100%;min-inline-size:0;contain:inline-size; /* a long value never widens the control: it shrinks into a grid or flex cell and the value truncates */
   inline-size:var(--x3-field-inline-size,calc(var(--x3-select-ch,8) * 1ch + var(--x3-control-px) * 1.5 + var(--x3-space-2) + 1.25rem + 2px))} /* the shared field width, else room for the longest label, so the control never resizes as the value changes */
 :host([hidden]){display:none}
-.trigger{box-sizing:border-box;display:flex;align-items:center;gap:var(--x3-space-2);inline-size:100%;min-block-size:var(--x3-control-h);
+.trigger{box-sizing:border-box;display:flex;min-inline-size:0;align-items:center;gap:var(--x3-space-2);inline-size:100%;min-block-size:var(--x3-control-h);
   padding:0 calc(var(--x3-control-px) * .75);border:1px solid var(--x3-line-strong);border-radius:var(--x3-radius-control);
   background:var(--x3-surface-1);color:var(--x3-fg);font-size:max(var(--x3-control-text),var(--x3-field-min-text,0px));text-align:start;cursor:pointer;user-select:none}
 .trigger:focus-visible,.trigger[aria-expanded=true]{border-color:var(--x3-focus)}
 .trigger:focus-visible{outline-offset:0}
-:host([aria-invalid=true]) .trigger{border-color:var(--x3-danger)}
+.trigger[aria-invalid=true]{border-color:var(--x3-danger)}
 .trigger[aria-disabled=true]{opacity:.45;cursor:not-allowed}
 .value{flex:1;display:flex;align-items:center;gap:var(--x3-space-2);min-inline-size:0;overflow:hidden}
 .value[data-empty]{color:var(--x3-fg-muted)}
@@ -32,31 +32,41 @@ export const SELECT_CSS = `
 .value .d{flex:none;max-inline-size:40%}
 .chev{flex:none;color:var(--x3-fg-muted);--x3-icon-size:1.25rem}
 .ic{flex:none;display:inline-grid;place-items:center;--x3-icon-size:1.25rem}
-x3ui-popover::part(surface){padding:0;scroll-padding-block:3.25rem var(--x3-space-1)}
-.filter{position:sticky;inset-block-start:0;z-index:1;padding:var(--x3-space-1);background:var(--x3-surface-float)}
+x3ui-popover::part(surface){display:flex;flex-direction:column;overflow:hidden}
+x3ui-popover:not(:state(sheet))::part(surface){padding:0}
+.filter{position:relative;flex:none;padding:var(--x3-space-1)}
 .filter[hidden]{display:none}
-.filter input{inline-size:100%;box-sizing:border-box}
-.list{padding:var(--x3-space-1)}
+.filter input{inline-size:100%;box-sizing:border-box;padding-inline-start:2.1rem}
+.si{position:absolute;inset-inline-start:calc(var(--x3-space-1) + .65rem);inset-block-start:50%;translate:0 -50%;pointer-events:none;color:var(--x3-fg-muted);--x3-icon-size:1.1rem;display:inline-grid}
+.list{flex:1 1 auto;min-block-size:0;max-block-size:min(24rem,70dvh);overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-1)}
 .list:focus-visible{outline-offset:-2px}
 .list:empty{display:none}
 .o{position:relative;display:flex;align-items:center;gap:var(--x3-space-3);padding:.4rem var(--x3-space-3);min-block-size:max(2.25rem,var(--x3-hit,0px));
   border-radius:var(--x3-radius-2);cursor:pointer;content-visibility:auto;contain-intrinsic-block-size:auto 2.25rem}
 .o[data-active]{background:var(--x3-state-hover)}
 .o[aria-selected=true]:not([data-active]){background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
-.o[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.o[aria-disabled=true]{cursor:not-allowed}
+.o[aria-disabled=true] :is(.t,.ic,.ck){color:var(--x3-fg-subtle)}
+.sep{block-size:0;margin:var(--x3-space-1) var(--x3-space-3);border-block-start:1px solid var(--x3-line)}
+.ic.gap{inline-size:1.25rem}
 .o .txt{flex:1;min-inline-size:0;display:grid}
 .ck{flex:none;--x3-icon-size:1.25rem;visibility:hidden}
 .o[aria-selected=true] .ck{visibility:visible}
 .g{padding:var(--x3-space-2) var(--x3-space-3) var(--x3-space-1);font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);letter-spacing:.04em}
 mark{background:none;color:inherit;font-weight:var(--x3-weight-strong);text-decoration:underline}
-.msg{padding:var(--x3-space-4);text-align:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+.msg{flex:none;padding:var(--x3-space-4);text-align:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .msg:empty{display:none}
 @media (forced-colors:active){
 .trigger{border-color:ButtonText;background:ButtonFace;color:ButtonText}
 .trigger:focus-visible{outline:2px solid Highlight}
-.o[data-active]{background:Highlight;color:HighlightText;forced-color-adjust:none}
-.o[data-active] :is(.d,x3ui-icon){color:inherit}
-.o[aria-selected=true] .ck{color:inherit}
+.o{forced-color-adjust:none}
+@layer x3.base{.o[aria-selected=true]:not([data-active]){background:Canvas!important;color:CanvasText!important;outline:2px solid Highlight;outline-offset:-2px}} /* the base sheet forces every selected thing to Highlight, !important in its layer: this must be in that layer, more specific */
+.o[data-active]{background:Highlight;color:HighlightText}
+.o :is(.d,.t,.ic,.ck),.o :is(.d,.t,.ic,.ck) x3ui-icon{color:inherit}
+.o[aria-disabled=true]{color:GrayText}
+.o[aria-disabled=true][data-active]{color:HighlightText}
+.sep{border-color:CanvasText}
+.si{color:CanvasText}
 }
 `;
 
@@ -106,7 +116,7 @@ function define(win) {
     #int; #id = `x3sel-${++uid}`; #trigger; #valueEl; #pop; #filterBox; #filter; #list; #msg; #count;
     #opts = []; #src = null; #off = null; #known = new Map(); #v; #dv; #q = ''; #view = []; #at = -1; #rows = []; #composing = false;
     #fn = null; #ac = null; #state = 'ready'; #debounce = 0; #owner = null; #ahead = ''; #aheadAt = 0; #was = false; #fsOff = false; #mo = null; #ready = false;
-    #searchable = false; #unwatch = null;
+    #searchable = false; #unwatch = null; #via = ''; #touch = false; #pin = false; #ro = null; #bad = false; #iconCol = false;
     /** `(option, {selected, active, query}) -> Node`: draws a row's content. */
     renderOption = null;
     /** `(option) -> Node`: draws the trigger's content for the current option. */
@@ -121,7 +131,7 @@ function define(win) {
       this.#trigger = h('div', {class: 'trigger', part: 'trigger', role: 'combobox', tabindex: '0', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-controls': `${id}-l`},
         this.#valueEl, h('span', {class: 'chev', part: 'chevron', 'aria-hidden': 'true'}, h('x3ui-icon', {key: 'chevron-down'})));
       this.#filter = h('input', {part: 'filter', type: 'text', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': `${id}-l`, 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false'});
-      this.#filterBox = h('div', {class: 'filter', part: 'filter-box', hidden: ''}, this.#filter);
+      this.#filterBox = h('div', {class: 'filter', part: 'filter-box', hidden: ''}, h('span', {class: 'si', 'aria-hidden': 'true'}, h('x3ui-icon', {key: 'search'})), this.#filter);
       this.#list = h('div', {class: 'list', part: 'list', role: 'listbox', id: `${id}-l`});
       this.#msg = h('div', {class: 'msg', part: 'message', role: 'status'});
       this.#count = h('div', {class: 'x3-sr-only', role: 'status', 'aria-live': 'polite'});
@@ -129,16 +139,17 @@ function define(win) {
       root.append(this.#trigger, this.#pop);
       this.#pop.opened = () => this.#opened();
       this.#pop.addEventListener('toggle', e => this.#toggled(e.newState === 'open'));
-      this.#trigger.addEventListener('pointerdown', () => { this.#was = this.#pop.open; });
+      this.#trigger.addEventListener('pointerdown', e => { this.#was = this.#pop.open; this.#via = e.pointerType; });
       this.#trigger.addEventListener('click', () => { const was = this.#was; this.#was = false; if (was || this.#pop.open) this.hide(); else this.show(); });
       this.#list.addEventListener('mousedown', e => e.preventDefault()); // focus stays where it is
       this.#list.addEventListener('click', e => { const i = this.#rowAt(e); if (i >= 0) this.#pick(this.#view[i]); });
-      this.#list.addEventListener('pointermove', e => { const i = this.#rowAt(e); if (i >= 0 && i !== this.#at && e.pointerType === 'mouse') this.#active(i, false); });
+      this.#list.addEventListener('pointermove', e => { const i = this.#rowAt(e); if (i >= 0 && i !== this.#at && e.pointerType === 'mouse') { this.#moved(); this.#active(i, false); } });
       this.#filter.addEventListener('input', e => { e.stopPropagation(); if (!this.#composing) this.#typed(); }); // the filter's own input events are not the select's
       this.#filter.addEventListener('compositionstart', () => { this.#composing = true; });
       this.#filter.addEventListener('compositionend', () => { this.#composing = false; this.#typed(); });
       root.addEventListener('keydown', e => this.#key(e));
       this.addEventListener('focusin', () => this.#name());
+      this.addEventListener('invalid', () => { this.#bad = true; this.#sync(); }); // a failed submit: the field stays marked until it is valid (native :user-invalid)
     }
 
     // ---- the public surface ----
@@ -182,7 +193,7 @@ function define(win) {
     hide() { this.#pop.hide(); }
 
     // ---- form association ----
-    formResetCallback() { this.#v = this.#dv; this.#sync(); }
+    formResetCallback() { this.#v = this.#dv; this.#bad = false; this.#sync(); }
     formStateRestoreCallback(s) { this.#v = s ?? undefined; this.#sync(); }
     formDisabledCallback(d) { this.#fsOff = d; this.#sync(); }
 
@@ -262,20 +273,24 @@ function define(win) {
       t.setAttribute('aria-disabled', String(off));
       t.tabIndex = off ? -1 : 0;
       t.setAttribute('aria-required', String(this.required));
-      this.hasAttribute('aria-invalid') ? t.setAttribute('aria-invalid', this.getAttribute('aria-invalid')) : t.removeAttribute('aria-invalid');
-      this.#name();
       const val = empty(v) ? null : String(v);
       this.#int?.setFormValue(val);
       if (this.required && val === null) this.#int?.setValidity({valueMissing: true}, i18n.text(this, tr => tr('Choose an option'), SCOPE), t);
-      else this.#int?.setValidity({});
+      else { this.#int?.setValidity({}); this.#bad = false; }
+      const shown = this.#bad ? 'true' : this.getAttribute('aria-invalid');
+      shown ? t.setAttribute('aria-invalid', shown) : t.removeAttribute('aria-invalid');
+      try { this.#bad ? this.#int?.states.add('user-invalid') : this.#int?.states.delete('user-invalid'); } catch { /* no custom states */ }
+      this.#name();
     }
     /** The accessible name and description: the trigger sits in this shadow root, so what the host points at (ids in its own tree) is copied onto it. */
     #name() {
       const t = this.#trigger;
       if (!t) return;
-      const root = this.getRootNode(), text = ids => ids?.split(/\s+/).map(i => root.getElementById?.(i)?.textContent.trim() ?? '').filter(Boolean).join(' ') ?? '';
-      const name = (this.getAttribute('aria-label') ?? (this.hasAttribute('aria-labelledby') ? text(this.getAttribute('aria-labelledby')) : [...this.labels].map(l => l.textContent).join(' '))).trim();
-      const d = [this.getAttribute('aria-description'), text(this.getAttribute('aria-describedby')), this.getAttribute('aria-invalid') === 'true' ? text(this.getAttribute('aria-errormessage')) : ''].filter(Boolean).join('. ');
+      const root = this.getRootNode(), words = n => { let out = ''; const walk = x => { if (x === this || x.localName === 'x3ui-select') return; if (x.nodeType === 3) out += x.data; else for (const c of x.childNodes) walk(c); }; walk(n); return out.replace(/\s+/g, ' ').trim(); }; // a wrapping label's text without this select's own options
+      const text = ids => ids?.split(/\s+/).map(i => { const e = root.getElementById?.(i); return e ? words(e) : ''; }).filter(Boolean).join(' ') ?? '';
+      const name = (this.getAttribute('aria-label') ?? (this.hasAttribute('aria-labelledby') ? text(this.getAttribute('aria-labelledby')) : [...this.labels].map(words).join(' '))).trim();
+      const shown = this.#bad || this.getAttribute('aria-invalid') === 'true';
+      const d = [this.getAttribute('aria-description'), text(this.getAttribute('aria-describedby')), shown ? text(this.getAttribute('aria-errormessage')) || (this.#bad ? this.validationMessage : '') : ''].filter(Boolean).join('. ');
       name ? t.setAttribute('aria-label', name) : t.removeAttribute('aria-label');
       d ? t.setAttribute('aria-description', d) : t.removeAttribute('aria-description');
       this.#list.setAttribute('aria-label', name);
@@ -289,8 +304,11 @@ function define(win) {
       this.#filterBox.hidden = !this.#searchable;
       this.#q = this.#filter.value = '';
       this.#name();
-      const pres = this.getAttribute('presentation'); // auto (default), popover or sheet: forwarded to the popup
-      pres ? this.#pop.setAttribute('presentation', pres) : this.#pop.removeAttribute('presentation');
+      const pres = this.getAttribute('presentation'); // auto (default), popover or sheet: forwarded to the popup; a touch opens the sheet under auto
+      this.#touch = this.#via === 'touch';
+      this.#via = '';
+      pres && (pres !== 'auto' || !this.#touch) ? this.#pop.setAttribute('presentation', pres) : this.#touch ? this.#pop.setAttribute('presentation', 'sheet') : this.#pop.removeAttribute('presentation');
+      this.#filter.placeholder = String(i18n.text(this, tr => tr('Search options'), SCOPE));
       this.#pop.style.minInlineSize = `${this.#trigger.offsetWidth}px`;
       this.#pop.style.setProperty('--x3ui-popover-max-inline-size', `max(22rem,${this.#trigger.offsetWidth}px)`);
       this.#filter.setAttribute('aria-label', String(i18n.text(this, tr => tr('Filter options'), SCOPE)));
@@ -299,15 +317,25 @@ function define(win) {
     #opened() {
       const sheetMode = this.#pop.presentation === 'sheet';
       if (sheetMode) this.#pop.setAttribute('label', this.#trigger.getAttribute('aria-label') || ''); else this.#pop.removeAttribute('label');
-      this.#owner = this.#searchable && !(sheetMode && win.matchMedia('(pointer:coarse)').matches) ? this.#filter : sheetMode ? this.#list : this.#trigger;
+      this.#owner = this.#searchable && !(sheetMode && this.#touch) ? this.#filter : sheetMode ? this.#list : this.#trigger; // a touch never raises the keyboard unasked
       if (this.#owner === this.#list) this.#list.tabIndex = -1;
       if (this.#owner !== this.#trigger) this.#owner.focus({preventScroll: true});
       this.#active(this.#at, true);
+      this.#settle();
+    }
+    /** The popup is capped to the room it has only after placement: keep the current option in view as the list settles, until the user moves. */
+    #settle() {
+      this.#pin = true;
+      this.#ro?.disconnect();
+      if (!win.ResizeObserver) return;
+      this.#ro = new win.ResizeObserver(() => win.requestAnimationFrame(() => { if (this.#pin && this.open) this.#rows[this.#at]?.scrollIntoView({block: 'nearest'}); }));
+      this.#ro.observe(this.#list);
     }
     #toggled(open) {
       this.#trigger.setAttribute('aria-expanded', String(open));
       if (open) return;
       this.#ac?.abort();
+      this.#ro?.disconnect(); this.#ro = null; this.#pin = false;
       for (const e of [this.#trigger, this.#filter, this.#list]) e.removeAttribute('aria-activedescendant');
       this.#ahead = '';
       this.#owner = null;
@@ -320,9 +348,11 @@ function define(win) {
       const view = this.#view = this.#fn ? this.#opts : this.#opts.filter(r => this.#match(r, q));
       const cur = this.#cur(), frag = doc.createDocumentFragment(), id = this.#id;
       this.#rows = [];
+      this.#iconCol = view.some(r => r.icon != null && r.icon !== '');
       let group, box = frag;
       view.forEach((r, i) => {
         if (r.group !== group) {
+          if (group != null && r.group == null) frag.append(h('div', {class: 'sep', role: 'presentation', 'aria-hidden': 'true'})); // ungrouped options after a group start a new run
           group = r.group;
           if (group != null) {
             const gid = `${id}-g${i}`;
@@ -342,16 +372,17 @@ function define(win) {
       this.#count.textContent = view.length && q ? String(i18n.text(this, tr => tr('{#} matches', {count: view.length}), SCOPE)) : '';
       const sel = view.findIndex(r => cur && same(cur.value, r.value));
       this.#at = !q && sel >= 0 ? sel : view.findIndex(r => this.#nav(r));
-      if (this.open) this.#active(this.#at, true);
+      if (this.open) { this.#active(this.#at, true); if (!q) this.#pin = true; }
     }
     #row(r, i, q, selected) {
       const el = h('div', {class: 'o', part: 'row', role: 'option', id: `${this.#id}-o${i}`, 'aria-selected': String(!!selected)});
-      if (r.disabled) { el.setAttribute('aria-disabled', 'true'); if (r.why) el.setAttribute('aria-description', r.why); }
+      if (r.disabled) { el.setAttribute('aria-disabled', 'true'); if (r.why) el.setAttribute('aria-description', r.why); } // the reason is the description: its visible text is hidden from the name, so it is read once
       const custom = this.renderOption?.(r.o, {selected: !!selected, active: i === this.#at, query: this.#q});
       if (custom) el.append(custom);
       else {
         const sub = r.disabled && r.why ? r.why : r.detail;
-        el.append(iconEl(r.icon) ?? '', h('span', {class: 'txt'}, h('span', {class: 't', part: 'label'}, ...[].concat(mark(r.label, q))), sub && h('span', {class: 'd', part: 'detail'}, ...[].concat(r.disabled ? sub : mark(sub, q)))));
+        const reason = r.disabled && r.why;
+        el.append(iconEl(r.icon) ?? (this.#iconCol ? h('span', {class: 'ic gap', 'aria-hidden': 'true'}) : ''), h('span', {class: 'txt'}, h('span', {class: 't', part: 'label'}, ...[].concat(mark(r.label, q))), sub && h('span', {class: 'd', part: 'detail', 'aria-hidden': reason ? 'true' : null}, ...[].concat(r.disabled ? sub : mark(sub, q)))));
       }
       el.append(h('span', {class: 'ck', part: 'check', 'aria-hidden': 'true'}, h('x3ui-icon', {key: 'check'})));
       return el;
@@ -368,21 +399,23 @@ function define(win) {
       if (o) el ? o.setAttribute('aria-activedescendant', el.id) : o.removeAttribute('aria-activedescendant');
       if (scroll) el?.scrollIntoView({block: 'nearest'});
     }
+    /** Keys and the pointer take over from the settling scroll. */
+    #moved() { this.#pin = false; }
     #step(d, big) {
       const at = this.#at, n = this.#view.length;
       let i = at < 0 ? (d > 0 ? -1 : n) : at;
-      const rows = big ? Math.max(1, Math.floor((this.#pop.shadowRoot.querySelector('.surface').clientHeight || 200) / ((this.#rows[0]?.offsetHeight) || 36)) - 1) : 1;
+      const rows = big ? Math.max(1, Math.floor((this.#list.clientHeight || 200) / ((this.#rows[0]?.offsetHeight) || 36)) - 1) : 1;
       for (let k = 0; k < rows; k++) {
         let j = i + d;
         while (j >= 0 && j < n && !this.#nav(this.#view[j])) j += d;
         if (j < 0 || j >= n) break;
         i = j;
       }
-      if (i !== at && i >= 0 && i < n) this.#active(i, true);
+      if (i !== at && i >= 0 && i < n) { this.#moved(); this.#active(i, true); }
     }
     #edge(last) {
       const v = this.#view, i = last ? v.findLastIndex(r => this.#nav(r)) : v.findIndex(r => this.#nav(r));
-      if (i >= 0) this.#active(i, true);
+      if (i >= 0) { this.#moved(); this.#active(i, true); }
     }
     #typeahead(c) {
       const now = performance.now();
@@ -392,11 +425,12 @@ function define(win) {
       const from = cycle ? this.#at + 1 : Math.max(0, this.#at); // one letter repeated steps through the matches
       for (let k = 0; k < n; k++) {
         const i = (from + k) % n;
-        if (this.#nav(v[i]) && v[i].f.startsWith(s)) return this.#active(i, true);
+        if (this.#nav(v[i]) && v[i].f.startsWith(s)) { this.#moved(); return this.#active(i, true); }
       }
     }
     #typed() {
       this.#q = this.#filter.value;
+      this.#pin = !this.#q;
       if (this.#fn) { this.#ac?.abort(); win.clearTimeout(this.#debounce); this.#debounce = win.setTimeout(() => this.#load(this.#q), 200); } else this.#render();
     }
     async #load(q) {
@@ -436,6 +470,7 @@ function define(win) {
     #key(e) {
       if (e.isComposing || e.defaultPrevented) return;
       const k = e.key, open = this.open, onFilter = e.target === this.#filter;
+      this.#via = '';
       if (!open) {
         if (this.disabled || this.#fsOff || e.target !== this.#trigger) return;
         const go = /^(ArrowDown|ArrowUp|Enter| |Home|End|PageUp|PageDown)$/.test(k) || PRINTABLE(e);
@@ -457,7 +492,7 @@ function define(win) {
         case 'PageDown': case 'PageUp': e.preventDefault(); return this.#step(k === 'PageDown' ? 1 : -1, true);
         case 'Home': case 'End': if (!onFilter) { e.preventDefault(); this.#edge(k === 'End'); } return;
         case 'Enter': e.preventDefault(); return this.#pick(this.#view[this.#at]);
-        case 'Tab': this.hide(); if (e.target !== this.#trigger) { e.preventDefault(); this.#trigger.focus({preventScroll: true}); } return;
+        case 'Tab': this.hide(); if (e.target !== this.#trigger) this.#trigger.focus({preventScroll: true}); return; // focus is back on the trigger, so this one Tab goes on from it
         case ' ':
           if (onFilter) return;
           e.preventDefault();
