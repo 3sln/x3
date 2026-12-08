@@ -29,7 +29,7 @@ export default driver => {
         .ed textarea{display:block;inline-size:100%;box-sizing:border-box;border:0;border-block-start:1px solid var(--x3-line);border-radius:0;resize:none;background:none}
       </style>
       <div class="ed">
-        <label>Pane width <input type="range" id="w" min="35" max="100" value="100"></label>
+        <label>Pane width <input type="range" id="w" min="15" max="100" value="100"></label>
         <div class="pane">
           <x3ui-toolbar aria-label="Format">
             <button class="x3-quiet" data-command="note.undo" data-priority="4"><x3ui-icon key="undo"></x3ui-icon></button>

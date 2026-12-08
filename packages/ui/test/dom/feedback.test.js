@@ -1581,4 +1581,59 @@ describe('@3sln/ui/feedback trial round 3', () => {
       } finally { await restore(); }
     });
   });
+  describe('verify leftovers', () => {
+    it('landscape 200% text with a coarse pointer: Remove stays inside its compact row and off the toolbar', async () => {
+      try {
+        await phone(844, 390, {text: '200%'});
+        root.style.setProperty('--x3-hit', '2.75rem'); // what pointer:coarse sets: 88px at 200% text
+        const {d} = await make({capture: session()});
+        btn(d, 'Capture app view').click();
+        const b = bar(), review = await shoots(b, 3);
+        review.click(); await sleep(60);
+        const tiles = [...b.querySelectorAll('.x3fb-tile')];
+        expect(tiles).to.have.length(3);
+        for (const tile of tiles) {
+          const t = tile.getBoundingClientRect(), r = tile.querySelector('.x3fb-rm').getBoundingClientRect();
+          expect(r.height, 'a usable target').to.be.at.least(39.5);
+          expect(r.width, 'a usable target').to.be.at.least(39.5);
+          expect(r.top, 'inside the row (top)').to.be.at.least(t.top - 1);
+          expect(r.bottom, 'inside the row (bottom)').to.be.at.most(t.bottom + 1);
+          expect(r.right, 'inside the row (end)').to.be.at.most(t.right + 1);
+        }
+        btn(b, 'Done').click();
+      } finally { root.style.removeProperty('--x3-hit'); await restore(); }
+    });
+
+    it('at 320 and 100% text, Capture and Done share a row: the count is what wraps', async () => {
+      try {
+        await phone(300, 640); // too narrow for all three
+        const {d} = await make({capture: session()});
+        btn(d, 'Capture app view').click();
+        const b = bar();
+        await shoots(b, 1);
+        const cap = btn(b, 'Capture').getBoundingClientRect(), done = btn(b, 'Done').getBoundingClientRect();
+        expect(Math.abs(cap.top - done.top), 'Capture and Done on one row').to.be.below(2);
+        // the arrow keys follow the screen order
+        btn(b, 'Capture').focus();
+        const seen = [];
+        for (let i = 0; i < 2; i++) { await sendKeys({press: 'ArrowRight'}); seen.push(document.activeElement.closest('button').textContent.trim()); }
+        expect(seen).to.deep.equal(['Done', '1']);
+        btn(b, 'Done').click();
+      } finally { await restore(); }
+    });
+
+    it('at 320 with the keyboard up the sheet and its grip do not scroll sideways', async () => {
+      try {
+        const v = await phone(320, 350); // the keyboard up: a short viewport
+        const {d} = await make();
+        await settled(d);
+        const grip = $(d, '.x3-grip');
+        expect(grip, 'the sheet has a grip').to.exist;
+        expect(d.scrollWidth, 'no sideways scroll').to.be.at.most(d.clientWidth);
+        const g = grip.getBoundingClientRect(), r = d.getBoundingClientRect();
+        expect(g.right).to.be.at.most(r.right + 0.5); expect(g.left).to.be.at.least(r.left - 0.5);
+        expect(r.right).to.be.at.most(v.w + 0.5);
+      } finally { await restore(); }
+    });
+  });
 });

@@ -67,7 +67,7 @@ dialog.x3fb[data-presentation=sheet] .x3fb-tail{padding-block-end:calc(var(--x3-
 dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
 @media (max-height:32rem){
   dialog.x3fb,dialog.x3fb[data-presentation=sheet]{--x3fb-pt:var(--x3-space-2);padding:var(--x3fb-pt) var(--x3-space-3) 0;max-block-size:min(calc(100dvh - var(--x3-keyboard-inset) - .5rem),calc(var(--x3-vv-height,100dvh) - .5rem))}
-  dialog.x3fb>.x3-grip{min-block-size:16px;margin-block-end:0}
+  dialog.x3fb>.x3-grip{min-block-size:16px;margin-block-end:0;margin-inline:calc(-1 * var(--x3-space-3))}
   .x3fb form,.x3fb-tail{gap:var(--x3-space-1)}
   dialog.x3fb .x3fb-tail,dialog.x3fb[data-presentation=sheet] .x3fb-tail{padding-block-end:var(--x3-space-2)}
 }
@@ -88,7 +88,8 @@ dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
 .x3fb-bar .x3fb-count{font-variant-numeric:tabular-nums}
 .x3fb-bar .x3fb-gal{display:flex;flex-direction:column;gap:var(--x3-space-2);flex:0 1 auto;min-block-size:0;inline-size:min(26rem,calc(100vw - 4 * var(--x3-space-4)))}
 .x3fb-bar .x3fb-gal[hidden]{display:none}
-@media (max-width:40rem){.x3fb-bar .x3fb-gal{inline-size:100%}.x3fb-bar [role=toolbar]>button{flex:1 1 auto}}
+@media (max-width:40rem){.x3fb-bar .x3fb-gal{inline-size:100%}.x3fb-bar [role=toolbar]>button{flex:1 1 auto}
+  .x3fb-bar [role=toolbar]>:last-child{order:1}.x3fb-bar [role=toolbar]>[aria-controls]{order:2}} /* Capture and Done stay together; the count is what wraps */
 @media (max-height:32rem){
   .x3fb-bar{padding:var(--x3-space-1);gap:var(--x3-space-1)}
   .x3fb-bar img.x3fb-big{display:none}
@@ -109,6 +110,7 @@ dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
 .x3fb-tile img{inline-size:100%;block-size:auto;aspect-ratio:4/3;object-fit:cover;border-radius:var(--x3-radius-1)}
 .x3fb-tile>.x3fb-rm{position:absolute;inset-block-start:2px;inset-inline-end:2px;inline-size:max(40px,var(--x3-hit));block-size:max(40px,var(--x3-hit));padding:0;
   border-radius:var(--x3-radius-full);background:var(--x3-surface-float);color:var(--x3-fg);box-shadow:0 0 0 1px var(--x3-line)}
+@media (max-height:32rem){.x3fb-tile>.x3fb-rm{align-self:stretch;inline-size:40px;block-size:auto;min-block-size:40px}} /* in a compact row Remove is never taller than the row, even where --x3-hit is scaled by large text */
 .x3fb-bar :is(.x3fb-err,.x3fb-note){max-inline-size:min(22rem,100%);padding-inline:var(--x3-space-1);margin:0;overflow-wrap:break-word}
 .x3fb-bar :is(.x3fb-err,.x3fb-note):empty{display:none}
 :root[data-x3fb-shot] :is(.x3fb-bar,dialog.x3fb,x3ui-toasts,x3ui-popover,x3ui-menu,x3ui-tooltip){visibility:hidden!important}
@@ -467,12 +469,13 @@ export function mount(ui, o, api) {
     bar.dataset.x3Layer = 'none';
     const parts = [shutter, review, endBtn];
     tb.addEventListener('keydown', e => {
-      const at = parts.indexOf(doc.activeElement?.closest('button') ?? null), rtl = bar.matches(':dir(rtl)');
+      const seen = parts.map((b, i) => [b, i]).sort((a, b) => (+win.getComputedStyle(a[0]).order - +win.getComputedStyle(b[0]).order) || a[1] - b[1]).map(x => x[0]); // arrows follow what is on screen
+      const at = seen.indexOf(doc.activeElement?.closest('button') ?? null), rtl = bar.matches(':dir(rtl)');
       const step = e.key === 'ArrowRight' ? (rtl ? -1 : 1) : e.key === 'ArrowLeft' ? (rtl ? 1 : -1) : e.key === 'Home' ? -9 : e.key === 'End' ? 9 : 0;
       if (!step || at < 0) return;
       e.preventDefault();
-      const on = parts.filter(b => !b.disabled);
-      on[Math.max(0, Math.min(on.length - 1, on.indexOf(parts[at]) + step))]?.focus();
+      const on = seen.filter(b => !b.disabled);
+      on[Math.max(0, Math.min(on.length - 1, on.indexOf(seen[at]) + step))]?.focus();
     });
     tb.addEventListener('focusin', e => parts.forEach(b => { b.tabIndex = b === e.target.closest('button') ? 0 : -1; }));
     bar.addEventListener('keydown', e => {

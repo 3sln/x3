@@ -422,7 +422,7 @@ for (const mode of MODES) {
     it('toolbar: narrow folds the low priorities into the menu; the menu opens inside the viewport; arrows follow the direction', async () => {
       m = await mount(toolbar, mode);
       const bar = m.$('x3ui-toolbar'), w = m.$('#w');
-      w.value = w.min; w.dispatchEvent(new Event('input'));
+      w.value = '35'; w.dispatchEvent(new Event('input')); // narrow, with buttons left on the bar to arrow along (the slider goes lower, to the select's fold)
       expect(await until(() => bar.folded.length > 0), 'something folds').to.equal(true);
       const more = bar.shadowRoot.querySelector('.more');
       expect(more.hidden).to.equal(false);

@@ -12,7 +12,7 @@ export default driver => {
   driver.panel('Demo', (container, signal) => {
     const page = container.ownerDocument.createElement('iframe');
     page.title = 'A reader app’s settings';
-    page.style.cssText = 'display:block;inline-size:100%;min-block-size:26rem;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)'; // room for a select's list inside the frame
+    page.style.cssText = 'display:block;inline-size:100%;min-block-size:min(26rem,calc(100dvh - 6rem));max-block-size:calc(100dvh - 6rem);border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)'; // room for a select's list inside the frame, never more than the window shows
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Change <b>Text size</b>: the page follows at once and the row says “Saving…” until the (pretend) server answers.',
@@ -100,37 +100,13 @@ export default driver => {
       row?.scrollIntoView({block: 'center'});
       row?.animate([{outline: '3px solid var(--x3-accent)', outlineOffset: '-3px'}, {outline: '3px solid transparent', outlineOffset: '-3px'}], {duration: 1600, easing: 'ease-out'});
     });
-    // a sheet (the search's, or the Reset all confirmation) anchors to the bottom of this frame, which is taller than the
-    // screen: while one is open on a touch screen the frame leaves the panel and fills the visual viewport, so the sheet (and
-    // the keyboard above which it sits) has the whole screen
-    let escaped = null;
-    const win = container.ownerDocument.defaultView;
-    const fill = () => { page.style.blockSize = `${win.visualViewport.height}px`; };
-    // `via` is the select whose list was just opened (a sheet there anchors to the frame too): its popup is the sheet, and 'toggle' ends it
-    const escape = (tries = 12, via = null) => requestAnimationFrame(() => {
-      const pop = via?.shadowRoot?.querySelector('x3ui-popover'), up = pop?.open && pop.presentation === 'sheet' ? pop : null;
-      const sheet = doc.querySelector('x3ui-search')?.sheet?.()?.dialog, dlg = up ?? (sheet?.open ? sheet : doc.querySelector('dialog[open]'));
-      if (escaped || !(up || win.matchMedia('(pointer:coarse)').matches)) return;
-      if (!dlg) return tries > 0 && escape(tries - 1, via);
-      const spacer = Object.assign(container.ownerDocument.createElement('div'), {}), saved = page.style.cssText;
-      spacer.style.blockSize = `${page.offsetHeight}px`;
-      page.before(spacer);
-      page.style.cssText += ';position:fixed;inset:0 auto auto 0;inline-size:100vw;border-radius:0;z-index:10';
-      fill();
-      win.visualViewport.addEventListener('resize', fill);
-      escaped = () => { win.visualViewport.removeEventListener('resize', fill); spacer.remove(); page.style.cssText = saved; escaped = null; page.style.blockSize = `${doc.documentElement.scrollHeight}px`; };
-      dlg.addEventListener(up ? 'toggle' : 'close', e => { if (!up || e.newState === 'closed') escaped?.(); }, {once: !up});
-    });
-    doc.addEventListener('click', e => {
-      const path = e.composedPath();
-      if (path.some(n => n.localName === 'x3ui-search')) page.scrollIntoView({block: 'nearest'});
-      const sel = path.find(n => n.localName === 'x3ui-select');
-      if (path.some(n => n.localName === 'x3ui-search' || n.dataset?.f === 'all') || sel) escape(12, sel);
-    }, true);
+    // the frame is never taller than the visible window (it scrolls inside), so a list or sheet that opens in it is whole on screen;
+    // a click inside brings the frame fully into view first
+    doc.addEventListener('pointerdown', () => page.scrollIntoView({block: 'nearest'}), true);
     // as tall as its content
     let raf = 0; // resize after the observer's turn, so the iframe's own size change never loops it
-    const fit = new ResizeObserver(() => { raf ||= requestAnimationFrame(() => { raf = 0; if (!escaped) page.style.blockSize = `${doc.documentElement.scrollHeight}px`; }); });
+    const fit = new ResizeObserver(() => { raf ||= requestAnimationFrame(() => { raf = 0; page.style.blockSize = `${doc.documentElement.scrollHeight}px`; }); });
     fit.observe(doc.body);
-    signal.addEventListener('abort', () => { escaped?.(); fit.disconnect(); cancelAnimationFrame(raf); ui.dispose(); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { fit.disconnect(); cancelAnimationFrame(raf); ui.dispose(); container.replaceChildren(); });
   });
 };

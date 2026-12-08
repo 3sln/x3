@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
+import {sendKeys, executeServerCommand, setViewport} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installSelect} from '../../src/compositions/select/index.js';
 import {install as installToolbar} from '../../src/compositions/toolbar/index.js';
@@ -1077,4 +1077,183 @@ describe('select: the deck demo', () => {
       ac.abort();
     });
   }
+});
+
+describe('select: trial round 2', () => {
+  const root2 = document.documentElement;
+  afterEach(async () => { root2.style.fontSize = ''; await setViewport({width: 800, height: 600}); await sleep(80); });
+  const settle = async el => { await Promise.all(popup(el).getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); await frames(2); };
+  const typeIn = (el, v) => { filter(el).value = v; filter(el).dispatchEvent(new Event('input', {bubbles: true})); };
+
+  for (const text of ['', '200%']) {
+    it(`the trigger keeps the label readable and gives the detail up first${text ? ' at 200% text' : ''}`, async () => {
+      root2.style.fontSize = text;
+      const el = mk([{value: 'js', label: 'JavaScript', detail: '1995 and then a good deal more besides'}], {props: {value: 'js'}});
+      el.style.setProperty('--x3-field-inline-size', '60rem');
+      await frames(3);
+      const t = root(el).querySelector('.value .t'), d = root(el).querySelector('.value .d');
+      const tw = t.getBoundingClientRect().width, chrome = trigger(el).getBoundingClientRect().width - root(el).querySelector('.value').getBoundingClientRect().width;
+      el.style.setProperty('--x3-field-inline-size', `${Math.ceil(tw + chrome + 28)}px`); // the label fits with a sliver to spare, the detail cannot
+      await frames(3);
+      expect(t.scrollWidth, 'the label is whole').to.be.at.most(t.clientWidth + 1);
+      expect(getComputedStyle(d).display === 'none' || d.getBoundingClientRect().width < 40, 'the detail yielded').to.equal(true);
+      el.style.setProperty('--x3-field-inline-size', `${Math.ceil(tw * 0.5 + chrome)}px`); // not even the label fits: it truncates and the detail is gone
+      await frames(3);
+      expect(getComputedStyle(d).display, 'the detail hides before the label truncates').to.equal('none');
+      expect(t.getBoundingClientRect().width, 'the label has the room').to.be.above(tw * 0.4);
+    });
+  }
+
+  it('the sheet keeps its height while the filter has text, so the field does not move', async () => {
+    const el = mk(many(30), {attrs: {presentation: 'sheet', 'aria-label': 'Items'}});
+    el.focus();
+    await open(el); await settle(el);
+    expect(deep(), 'the filter owns focus').to.equal(filter(el));
+    const h0 = popup(el).getBoundingClientRect().height, f0 = filter(el).getBoundingClientRect().top;
+    typeIn(el, 'Item 2'); await frames(3);
+    expect(rows(el).length, 'the list shrank').to.be.below(30);
+    expect(Math.abs(popup(el).getBoundingClientRect().height - h0), 'same height').to.be.below(1.5);
+    expect(Math.abs(filter(el).getBoundingClientRect().top - f0), 'the field stayed').to.be.below(1.5);
+    typeIn(el, 'zzz'); await frames(3);
+    expect(Math.abs(filter(el).getBoundingClientRect().top - f0), 'also with no match').to.be.below(1.5);
+    typeIn(el, ''); await frames(3);
+    expect(popup(el).style.getPropertyValue('--x3sel-keep'), 'released with the text').to.equal('');
+  });
+
+  it('forced colours keep a visible invalid state: an error icon and the message under the field', async () => {
+    await executeServerCommand('media', {forcedColors: 'active'});
+    const msg = document.body.appendChild(document.createElement('p')); msg.id = 'fc-msg'; msg.textContent = 'Choose a language'; made.push(msg);
+    const el = mk(FRUIT, {attrs: {'aria-label': 'Language', 'aria-invalid': 'true', 'aria-errormessage': 'fc-msg'}});
+    await frames(3);
+    const err = root(el).querySelector('.err');
+    expect(getComputedStyle(err).display).to.equal('flex');
+    expect(err.textContent).to.equal('Choose a language');
+    expect(err.querySelector('x3ui-icon'), 'an icon').to.be.ok;
+    expect(err.getBoundingClientRect().top, 'under the trigger').to.be.at.least(trigger(el).getBoundingClientRect().bottom - 1);
+    el.removeAttribute('aria-invalid');
+    await frames(2);
+    expect(getComputedStyle(err).display, 'valid again: gone').to.equal('none');
+    await executeServerCommand('media', {forcedColors: 'none'});
+    el.setAttribute('aria-invalid', 'true');
+    await frames(2);
+    expect(getComputedStyle(err).display, 'not shown outside forced colours').to.equal('none');
+  });
+
+  it('a failed submit shows the validation message in forced colours', async () => {
+    await executeServerCommand('media', {forcedColors: 'active'});
+    const form = document.body.appendChild(document.createElement('form')); made.push(form);
+    const el = mk(FRUIT, {attrs: {required: '', placeholder: 'Fruit', 'aria-label': 'Fruit'}, parent: form});
+    await frames(2);
+    el.dispatchEvent(new Event('invalid'));
+    await frames(2);
+    const err = root(el).querySelector('.err');
+    expect(getComputedStyle(err).display).to.equal('flex');
+    expect(err.textContent).to.equal('Choose an option');
+  });
+
+  it('popup rows wrap their detail and disabled reason, even an unbroken string, while the trigger stays on one line', async () => {
+    const long = 'x'.repeat(120), reason = 'Not supported yet, and the reason is a fairly long explanation of why';
+    const el = mk([{value: 'a', label: 'Alpha', detail: long}, {value: 'b', label: 'Bravo', disabled: true, why: reason}, {value: 'c', label: 'Charlie', detail: 'short'}], {props: {value: 'a'}});
+    el.style.setProperty('--x3-field-inline-size', '9rem');
+    await open(el); await settle(el);
+    const list = root(el).querySelector('.list').getBoundingClientRect();
+    for (const r of rows(el).slice(0, 2)) {
+      const d = r.querySelector('.d'), b = r.getBoundingClientRect();
+      expect(d.scrollWidth, `${label(r)}: nothing cut off`).to.be.at.most(d.clientWidth + 1);
+      expect(d.getBoundingClientRect().height, `${label(r)}: wrapped onto lines`).to.be.above(parseFloat(getComputedStyle(d).lineHeight) * 1.5);
+      expect(b.right).to.be.at.most(list.right + 1);
+    }
+    expect(getComputedStyle(root(el).querySelector('.value .d')).whiteSpace, 'the trigger is single-line').to.equal('nowrap');
+  });
+
+  it('a description given twice reaches the trigger once, and joins without a double full stop', async () => {
+    const wrap = document.body.appendChild(document.createElement('div')); made.push(wrap);
+    wrap.innerHTML = '<span id="dd-a">How large the text reads.</span><span id="dd-b">All your devices</span>';
+    const el = mk(FRUIT, {attrs: {'aria-label': 'Size', 'aria-description': 'How large the text reads.', 'aria-describedby': 'dd-a dd-b'}, parent: wrap});
+    await frames(3);
+    expect(trigger(el).getAttribute('aria-description')).to.equal('How large the text reads. All your devices');
+    el.setAttribute('aria-description', 'Plain words');
+    await frames(2);
+    expect(trigger(el).getAttribute('aria-description'), 'no full stop: one is added').to.equal('Plain words. How large the text reads. All your devices');
+    el.removeAttribute('aria-description');
+    el.setAttribute('aria-describedby', 'dd-a');
+    await frames(2);
+    expect(trigger(el).getAttribute('aria-description')).to.equal('How large the text reads.');
+  });
+
+  it('a mouse press focuses the trigger without scrolling, so one partly under the edge still opens', async () => {
+    const spacer = document.body.appendChild(document.createElement('div')); spacer.style.cssText = 'block-size:2500px'; made.push(spacer);
+    const el = mk(FRUIT, {attrs: {'aria-label': 'Fruit'}});
+    const after = document.body.appendChild(document.createElement('div')); after.style.cssText = 'block-size:2500px'; made.push(after);
+    const md = new MouseEvent('mousedown', {bubbles: true, composed: true, cancelable: true, button: 0});
+    trigger(el).dispatchEvent(md);
+    expect(md.defaultPrevented, 'the browser does not move focus itself').to.equal(true);
+    expect(deep()).to.equal(trigger(el));
+    el.blur(); el.hide();
+    // a few pixels under the fold: a real press on its visible part
+    const r0 = trigger(el).getBoundingClientRect();
+    window.scrollTo(0, Math.floor(window.scrollY + r0.bottom - window.innerHeight - 3));
+    await frames(3);
+    const y0 = window.scrollY, r = trigger(el).getBoundingClientRect();
+    expect(r.bottom, 'partly below the fold').to.be.above(window.innerHeight);
+    await executeServerCommand('mouse', {type: 'click', x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 6)});
+    expect(await until(() => el.open), 'it opened').to.equal(true);
+    expect(window.scrollY, 'the press did not scroll the page').to.equal(y0);
+    el.hide();
+    window.scrollTo(0, 0);
+  });
+
+  it('a mouse open in a narrow frame is a popover; a keyboard open follows the window', async () => {
+    await setViewport({width: 500, height: 700}); await sleep(120);
+    const el = mk(many(30), {attrs: {'aria-label': 'Items'}});
+    const down = type => trigger(el).dispatchEvent(new PointerEvent('pointerdown', {pointerType: type, bubbles: true, composed: true}));
+    down('mouse'); trigger(el).click();
+    expect(await until(() => el.open)).to.equal(true); await frames(3);
+    expect(popup(el).presentation, 'a mouse press').to.equal('popover');
+    el.hide(); await until(() => !el.open); await frames(3);
+    el.focus();
+    await press('ArrowDown');
+    expect(await until(() => el.open)).to.equal(true); await frames(3);
+    expect(popup(el).presentation, 'the keyboard in a narrow window').to.equal('sheet');
+  });
+
+  it('the toolbar demo\'s width slider reaches the select\'s fold into More', async () => {
+    const ps = [], host = document.body.appendChild(document.createElement('div')); made.push(host);
+    toolbarDemo({property: () => ({subscribe: fn => { fn(undefined); return {unsubscribe() {}}; }}), panel: (n, fn) => ps.push(fn)});
+    const c = host.appendChild(document.createElement('div')), ac = new AbortController();
+    ps[0](c, ac.signal);
+    await frames(4);
+    const w = c.querySelector('#w'), bar = c.querySelector('x3ui-toolbar'), sel = bar.querySelector('x3ui-select');
+    host.style.inlineSize = '556px';
+    w.value = w.min; w.dispatchEvent(new Event('input'));
+    expect(await until(() => bar.folded.includes(sel)), 'the select folded at the slider minimum').to.equal(true);
+    w.value = '100'; w.dispatchEvent(new Event('input'));
+    expect(await until(() => !bar.folded.includes(sel))).to.equal(true);
+    ac.abort();
+  });
+
+  it('the settings demo frame is bounded by the window, scrolls inside, and does not enlarge itself for a sheet', async () => {
+    await setViewport({width: 500, height: 560}); await sleep(120);
+    const ps = [], host = document.body.appendChild(document.createElement('div')); made.push(host);
+    settingsDemo({property: () => ({subscribe: fn => { fn(undefined); return {unsubscribe() {}}; }}), panel: (n, fn) => ps.push(fn)});
+    const c = host.appendChild(document.createElement('div')), ac = new AbortController();
+    ps[0](c, ac.signal);
+    const f = c.querySelector('iframe');
+    await until(() => f.contentDocument.querySelector('x3ui-settings')?.shadowRoot?.querySelector('.grp'), 4000);
+    await frames(6); await sleep(100);
+    expect(f.getBoundingClientRect().height, 'shorter than the window').to.be.below(window.innerHeight);
+    const el = f.contentDocument.querySelector('x3ui-settings');
+    el.group = 'Reading';
+    await until(() => el.shadowRoot.querySelector('.row[data-id=size] x3ui-select')?.shadowRoot);
+    await frames(6); await sleep(100);
+    const h = f.getBoundingClientRect().height, sel = el.shadowRoot.querySelector('.row[data-id=size] x3ui-select');
+    trigger(sel).dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'mouse', bubbles: true, composed: true}));
+    trigger(sel).click();
+    expect(await until(() => sel.open)).to.equal(true);
+    await frames(8); await sleep(100);
+    expect(f.getBoundingClientRect().height, 'the frame did not grow').to.equal(h);
+    expect(getComputedStyle(f).position, 'nor leave the page').to.not.equal('fixed');
+    expect(sel.shadowRoot.querySelector('x3ui-popover').presentation, 'a mouse press: a popover').to.equal('popover');
+    ac.abort();
+  });
 });
