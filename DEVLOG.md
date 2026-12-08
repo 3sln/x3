@@ -3730,11 +3730,11 @@ core patches.
   - **Files that arrive during a send (FB-PHONE-R2-01):** `submit` takes a snapshot of the entries it sends; on success only those are removed (text and kind reset), files added meanwhile (a share, `addToDraft`) stay in the persisted draft, and the thank-you (or the toast) says "1 screenshot kept for your next report." ("attachments" when any is a file). Nothing added: cleared as before.
   - **Announcements (FB2-A11Y-03/04):** starting a session announces "Capturing: use the app, then press Capture." on the page's status (the form is closed then); Done announces "Back to your report, N screenshots attached." (or "Back to your report.") in the reopened form; the toolbar is `aria-describedby` its instruction; removing from the form list now says "{name} removed." like the previews (one message, said inside `drop`).
   - **Tiles (FB2-A11Y-06) and forced colours (FB2-A11Y-07):** Remove is a corner overlay on its tile (max(2.5rem, `--x3-hit`): 40 px, 44 px on coarse pointers; still named "Remove Screenshot N"); in `forced-colors: active` primary buttons in the form and toolbar get Highlight/HighlightText with a 2 px ButtonText border.
-  - **Decision (D-pending):** the attach cells switch from three columns to one by a container query at 28rem on the form body, not a media query or auto-fit. **Why:** auto-fit gives two columns for some widths (2+1); a container query follows the dialog's real width and the text size, so it is 3 or 1. **Alternatives:** `repeat(auto-fit, minmax())`; hints folded into the buttons' descriptions.
-  - **Decision (D-pending):** files added during a send are kept, not merged into the sent report or dropped; the success view and toast say how many stayed. **Why:** the report on the wire is what the person saw when pressing Send; anything newer belongs to the next one. **Alternatives:** blocking `addToDraft` while sending; including them in the report.
-  - **Decision (D-pending):** the form's own "Removed" announcement reuses "{name} removed." instead of a new "Removed {name}" string. **Why:** one message for the form list and the previews. **Alternatives:** a second string.
-  - **Decision (D-pending):** the session-start announcement goes to the page's status region, not the toolbar's. **Why:** the toolbar is just shown (a new live region may not be announced), and the modal form that would hold the dialog's region has closed. **Alternatives:** the toolbar's region only.
-  - **Decision (D-pending):** budget `@3sln/ui/feedback: form and capture toolbar (lazy)` 9 KB to 9.7 KB (measured 9.67: +0.70 KB for the wrapping toolbar and scrolling previews, tile overlays, the short-height layout, the attach grid, kept-after-send, five new strings' calls and the forced-colours rules). Core 26.66 KB and the other feedback entries are unchanged. **Alternatives:** none.
+  - **Decision (D265):**  the attach cells switch from three columns to one by a container query at 28rem on the form body, not a media query or auto-fit. **Why:** auto-fit gives two columns for some widths (2+1); a container query follows the dialog's real width and the text size, so it is 3 or 1. **Alternatives:** `repeat(auto-fit, minmax())`; hints folded into the buttons' descriptions.
+  - **Decision (D266):**  files added during a send are kept, not merged into the sent report or dropped; the success view and toast say how many stayed. **Why:** the report on the wire is what the person saw when pressing Send; anything newer belongs to the next one. **Alternatives:** blocking `addToDraft` while sending; including them in the report.
+  - **Decision (D267):**  the form's own "Removed" announcement reuses "{name} removed." instead of a new "Removed {name}" string. **Why:** one message for the form list and the previews. **Alternatives:** a second string.
+  - **Decision (D268):**  the session-start announcement goes to the page's status region, not the toolbar's. **Why:** the toolbar is just shown (a new live region may not be announced), and the modal form that would hold the dialog's region has closed. **Alternatives:** the toolbar's region only.
+  - **Decision (D269):**  budget `@3sln/ui/feedback: form and capture toolbar (lazy)` 9 KB to 9.7 KB (measured 9.67: +0.70 KB for the wrapping toolbar and scrolling previews, tile overlays, the short-height layout, the attach grid, kept-after-send, five new strings' calls and the forced-colours rules). Core 26.66 KB and the other feedback entries are unchanged. **Alternatives:** none.
   - Tests: `test/dom/feedback.test.js` "trial round 2" (Chromium and Firefox): the form at 320x640 and 390x844 with 200% text and the keyboard inset, landscape 844x390 with 200% text, with the keyboard, and both (dialog inside the visible viewport, no sideways scroll, Send, Close and a piece of the message reachable, a usable body at default text); no word of a footer label spans two lines; the toolbar and previews at the same five sizes (inside the viewport and the bar, Done and Hide previews reachable, the preview area scrolls inside); the attach row at 1280, 1024, 390 and 320 (one row or three, hints under their buttons); a file shared during a send survives its success (draft, list, thanks, toast); the start, Done and removal announcements and the toolbar's description; the tile Remove corner and size (also with `--x3-hit` 2.75rem); the phone gallery filling its panel; forced colours. Two round-1 tests were updated (the attach row is a grid). A dialog under test is read after its opening animation settles (the sheet slides in).
   - Not verified: a real keyboard on a phone (the inset and visible height are written as the tracker does), a real tab capture, screen readers, WebKit. `bun run size` reports `@3sln/ui/fields` (+25 B) and `fields/fast` (+9 B) over budget on main at 81b525a, before this change; untouched here.
 
@@ -5126,6 +5126,31 @@ page flow; accent overuse broke "one accent per screen".
 ### D264 — P5.43: budgets: `@3sln/ui/feedback: form and capture toolbar (lazy)` 7.75 KB to 9 KB (measured …
 **Decision**: budgets: `@3sln/ui/feedback: form and capture toolbar (lazy)` 7.75 KB to 9 KB (measured 8.97), `@3sln/ui/capture` 1 KB to 1.05 KB (1.02: `start()`). The form grew 1.22 KB for 25 behaviour fixes (focus management, the limit note, the status regions, names, the pinned layout, CSS); the eager `@3sln/ui/feedback` entry (1.49) and core are unchanged. **Alternatives:** splitting the toolbar into its own lazy entry (a second request on the first Capture press).
 (Recorded in the P5.43 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D265 — P5.44: the attach cells switch from three columns to one by a container query at 28rem on the …
+**Decision**: the attach cells switch from three columns to one by a container query at 28rem on the form body, not a media query or auto-fit. **Why:** auto-fit gives two columns for some widths (2+1); a container query follows the dialog's real width and the text size, so it is 3 or 1. **Alternatives:** `repeat(auto-fit, minmax())`; hints folded into the buttons' descriptions.
+(Recorded in the P5.44 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D266 — P5.44: files added during a send are kept, not merged into the sent report or dropped; the …
+**Decision**: files added during a send are kept, not merged into the sent report or dropped; the success view and toast say how many stayed. **Why:** the report on the wire is what the person saw when pressing Send; anything newer belongs to the next one. **Alternatives:** blocking `addToDraft` while sending; including them in the report.
+(Recorded in the P5.44 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D267 — P5.44: the form's own "Removed" announcement reuses "{name} removed." instead of a new "Removed …
+**Decision**: the form's own "Removed" announcement reuses "{name} removed." instead of a new "Removed {name}" string. **Why:** one message for the form list and the previews. **Alternatives:** a second string.
+(Recorded in the P5.44 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D268 — P5.44: the session-start announcement goes to the page's status region, not the …
+**Decision**: the session-start announcement goes to the page's status region, not the toolbar's. **Why:** the toolbar is just shown (a new live region may not be announced), and the modal form that would hold the dialog's region has closed. **Alternatives:** the toolbar's region only.
+(Recorded in the P5.44 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D269 — P5.44: budget `@3sln/ui/feedback: form and capture toolbar (lazy)` 9 KB to 9.7 KB (measured …
+**Decision**: budget `@3sln/ui/feedback: form and capture toolbar (lazy)` 9 KB to 9.7 KB (measured 9.67: +0.70 KB for the wrapping toolbar and scrolling previews, tile overlays, the short-height layout, the attach grid, kept-after-send, five new strings' calls and the forced-colours rules). Core 26.66 KB and the other feedback entries are unchanged. **Alternatives:** none.
+(Recorded in the P5.44 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
