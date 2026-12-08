@@ -4,6 +4,7 @@ import {createCommands, defineCommand} from '../../src/spine/commands.js';
 import {createFlags} from '../../src/spine/ui-flags.js';
 import {cell} from '../../src/internal/cells.js';
 import {createKeys} from '../../src/spine/keys.js';
+import {createLayers} from '../../src/core/layers.js';
 
 const tick = () => new Promise(r => setTimeout(r, 30));
 const flags = createFlags();
@@ -522,5 +523,36 @@ describe('commands.bind: icon rendering', () => {
     expect(h.querySelector('#l').querySelector('x3ui-icon')).to.be.ok; // an aria-label alone is not content
     const off = reg.bind(e, 'ic.toggle'); off();
     expect(e.querySelector('x3ui-icon')).to.equal(null);
+  });
+});
+
+describe('commands follow the layer they sit in', () => {
+  let layers;
+  beforeEach(() => { layers = createLayers(document); reg.configure({layers}); });
+  afterEach(() => { layers.dispose(); reg.configure({layers: null}); });
+
+  it('an <x3ui-command> in a <dialog> works while it is open, and is off while closed', () => {
+    const h = mount('<dialog id="d"><x3ui-command name="lay.in" label="In"></x3ui-command></dialog><x3ui-command name="lay.page" label="Page"></x3ui-command>');
+    const d = h.querySelector('dialog');
+    expect(reg.get('lay.in').enabled).to.equal(false);
+    expect(reg.get('lay.in').unavailable).to.equal('its dialog is closed');
+    expect(reg.get('lay.page').enabled).to.equal(true);
+    d.showModal();
+    expect(reg.get('lay.in').enabled).to.equal(true);
+    expect(reg.get('lay.page').enabled).to.equal(false);
+    d.close();
+    expect(reg.get('lay.in').enabled).to.equal(false);
+    expect(reg.get('lay.page').enabled).to.equal(true);
+  });
+
+  it('an <x3ui-command> in an open shadow root inside the dialog follows the dialog', () => {
+    const h = mount('<dialog id="d"><div id="host"></div></dialog>');
+    const d = h.querySelector('dialog'), root = h.querySelector('#host').attachShadow({mode: 'open'});
+    root.innerHTML = '<x3ui-command name="lay.shadow" label="Shadow"></x3ui-command>';
+    expect(reg.get('lay.shadow').enabled).to.equal(false);
+    d.showModal();
+    expect(reg.get('lay.shadow').enabled).to.equal(true);
+    d.close();
+    expect(reg.get('lay.shadow').enabled).to.equal(false);
   });
 });

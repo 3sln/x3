@@ -42,7 +42,7 @@ const off = kb.bind({
 });
 ```
 
-`Mod` is Cmd on Mac and Ctrl elsewhere. Other options: `enabled()` (return false to skip), and `allowInEditable`, `inLayer`, `repeat`, `overrideControls`, which lift the guards listed under "When a key does not fire". Binding an id again replaces it; the returned function removes only its own binding.
+`Mod` is Cmd on Mac and Ctrl elsewhere. Other options: `enabled()` (return false to skip), and `allowInEditable`, `overLayers`, `repeat`, `overrideControls`, which lift the guards listed under "When a key does not fire". Binding an id again replaces it; the returned function removes only its own binding.
 
 ## Binding records
 
@@ -128,9 +128,10 @@ A binding is skipped when:
 - the target is a text field (unless `allowInEditable`);
 - it is an auto-repeat (unless `repeat`);
 - an unmodified Space or Enter lands on a button, link, tab, menu item or similar, or an unmodified arrow lands on a slider, radio, tab, option, listbox or similar (unless `overrideControls`);
-- a blocking layer is open (unless `inLayer`). A modal dialog, a non-passive popover or a menu pauses app keys; a passive hint does not.
+- a blocking layer is open and the binding is not in it (unless `overLayers`). A modal dialog, a non-passive popover or a menu pauses app keys; a passive hint does not. A binding whose `target` is inside the top blocking layer still runs, and a command binding follows its command's [availability](./?c=%2Fcommands.md);
+- its `target` sits in a dialog or popover that is not open.
 
-The driver reads `ui.layers` (see [layers](./?c=%2Fplace-layers.md)). For your own registry, pass a layers instance (its `blocking` is read) or a `() => boolean` as `createKeys({layers})` or `configure({layers})`.
+The driver reads `ui.layers` (see [layers](./?c=%2Fplace-layers.md)). For your own registry, pass a layers instance (its `blocking`, `all` and `inClosed` are read) or a `() => boolean` as `createKeys({layers})` or `configure({layers})`.
 
 Bindings run in the bubble phase, so calling `preventDefault()` in an earlier handler stops them.
 

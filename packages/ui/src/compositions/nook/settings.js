@@ -25,12 +25,12 @@ export function nookSettings(ui, {settings, commands, keymap}) {
   const group = C('Nook');
   const offType = fl.type('nook.slots', slotsType(ui, commands));
   const list = [
-    {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook instead of the full toolbar'), command: {icon: 'nook', inLayer: true}},
+    {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook instead of the full toolbar'), command: {icon: 'nook', overLayers: true}},
     {id: 'hand', type: 'choice', label: C('Side'), options: opts([['left', 'Left'], ['right', 'Right']])},
     {id: 'handle', type: 'choice', label: C('Button'), options: opts([['auto', 'Auto'], ['docked', 'In the bar'], ['floating', 'Floating']], o => o.value !== 'docked' || docked.getValue())},
     {id: 'quick', type: 'nook.slots', label: C('Quick items')},
     {id: 'sensitivity', touch: true, type: 'choice', label: C('Swipe sensitivity'), description: C('How far a swipe travels before it counts'),
-      options: opts([['gentle', 'Gentle'], ['normal', 'Normal'], ['quick', 'Quick']]), command: {inLayer: true}},
+      options: opts([['gentle', 'Gentle'], ['normal', 'Normal'], ['quick', 'Quick']]), command: {overLayers: true}},
     {id: 'haptics', touch: true, type: 'toggle', label: C('Vibration')},
     {id: 'holdHints', keys: true, type: 'toggle', label: C('Hints while holding a key'), default: keymap?.configure().holdHints !== false},
     {id: 'hinted', type: 'toggle', label: 'hinted', listed: false},

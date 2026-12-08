@@ -37,7 +37,7 @@ const composition = config => ({...config, plugins: [...(config.plugins ?? []), 
 const entry = (name, path, limit) => ({name, path, limit: `${limit} KB`, gzip: true, modifyEsbuildConfig: /compositions\/|spine\/|internal\/(driver|cells|dodo)/.test(path) ? composition : modifyEsbuildConfig});
 
 export default [
-  entry('@3sln/ui (core)', 'src/core/index.js', 26.6), // 26.6 after P5.35 (the check in icon menus, hover only after a real move; paid for in the same files: tidier button selectors, the redundant submenu placement and separator form dropped); 25.64 after context, keys and commands became opt-in drivers (P5.6; was 35, D071)
+  entry('@3sln/ui (core)', 'src/core/index.js', 26.7), // 26.66 (26,657 B): + layers.inClosed, the closed-layer test commands and keys use (P5.42, D-pending; was 26.6); 26.6 after P5.35 (the check in icon menus, hover only after a real move; paid for in the same files: tidier button selectors, the redundant submenu placement and separator form dropped); 25.64 after context, keys and commands became opt-in drivers (P5.6; was 35, D071)
   entry('@3sln/ui/ssr', 'src/ssr/index.js', 14),
   entry('@3sln/ui/theme', 'src/theme/index.js', 6),
   entry('@3sln/ui/icons/material (manifest)', 'src/icons/material/index.js', 4),
@@ -49,7 +49,7 @@ export default [
   entry('internal: cells (shared by the drivers)', 'src/internal/cells.js', 0.6), // 0.48: cell, derive, constant, isCell, ready (P5.8; was the public @3sln/ui/cell)
   entry('internal: dodo seam (an app-passed instance or one shared default, loaded on demand)', 'src/internal/dodo.js', 0.6), // 0.54: dodoFor (P5.12)
   entry('@3sln/ui/ui-flags', 'src/spine/ui-flags.js', 3), // 2.92: + toData/fromData/flags() for user conditions (P5.9; was 2.7)
-  entry('@3sln/ui/keys', 'src/spine/keys.js', 5.2), // 5.14: + a focused scroll container keeps its scrolling keys (P5.22; was 5); 4.96: + binding records (command source, own/inherited when, args), the bindings cell (P5.9; was 4.5)
+  entry('@3sln/ui/keys', 'src/spine/keys.js', 5.35), // 5.32 (5,323 B): + bindings follow the layer they sit in: closed layers are off, overLayers defaults on inside the held layer (P5.42, D-pending; was 5.2); 5.14: + a focused scroll container keeps its scrolling keys (P5.22; was 5); 4.96: + binding records (command source, own/inherited when, args), the bindings cell (P5.9; was 4.5)
   entry('@3sln/ui/commands', 'src/spine/commands.js', 6.3), // 6.2: + params (state, run(values) with defaults, the fields option) (P5.11; was 6.1)
   entry('@3sln/ui/pick', 'src/compositions/pick/index.js', 8.5), // 8.46: + short-screen sheet without grip/title, a direction change re-runs an open step, mirrored row-action arrow (P5.29, D-pending; was 8.4); 8.34: + link-out action beside the option, Back restores the highlight, nudge announcement, hint(), no-op nudges, RTL signs, empty-text parity, crumb truncation (P5.27, D-pending; was 7.85); 7.80: + status rows, disabled refusal, step stack and Back, Page clamp, aria-expanded, keyboard fit, active bar (P5.26, D-pending; was 7.25); 7.21: the driver (create + live picks) replaces the service (P5.3a)
   entry('@3sln/ui/pick/commands (shared by palette and search)', 'src/compositions/pick/commands.js', 1),

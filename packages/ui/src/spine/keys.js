@@ -36,7 +36,7 @@ export function originOf(e) {
  * A keyboard registry. Options:
  *  - `platform`: boolean (is Mac) or a platform string; default `window.navigator.platform`, read on first use;
  *  - `layers`: a ui.layers instance (its `blocking`) or a `() => boolean`; while it says blocking, only
- *    `inLayer` bindings run. Can be set later with `configure({layers})`;
+ *    `overLayers` bindings run. Can be set later with `configure({layers})`;
  *  - `layout`: anything with `get(code)` (default `navigator.keyboard.getLayoutMap()`, when it exists).
  */
 export function createKeys({window: win = globalThis, layers = null, platform, layout = null, timers = null} = {}) {
@@ -128,11 +128,14 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     const activates = plain && origin?.closest?.(ACTIVATES) && (e.key === ' ' || e.key === 'Enter');
     const arrows = plain && ((origin?.closest?.(ARROWS) && /^Arrow|^Home$|^End$/.test(e.key)) || (/^(Arrow|Page|Home|End| )/.test(e.key) && scrolls(origin, e.key)));
     const blocked = blocking();
-    return [...binds.values()].filter(b => live(b) && !(inField && !opt(b, 'allowInEditable')) && !(blocked && !inLayer(b))
+    return [...binds.values()].filter(b => live(b) && !closed(b) && !(inField && !opt(b, 'allowInEditable')) && !(blocked && !overLayers(b))
       && !(e.repeat && !opt(b, 'repeat')) && !((activates || arrows) && !opt(b, 'overrideControls')));
   }
   const prefixOf = list => list[0].chords.slice(0, depth).map(c => c.canon).join(' ');
-  const inLayer = b => b.inLayer ?? !!b.command; // a command's own availability knows its layer
+  const closed = b => b.target && blocker?.inClosed?.(b.target);
+  const held = b => b.target && blocker?.all?.slice(Math.max(0, blocker.all.findLastIndex(e => e.modal || !e.passive)))
+    .some(l => { for (let n = b.target; n; n = n.parentNode || n.host) if (n === l.el || n === l.container) return true; });
+  const overLayers = b => b.overLayers ?? (!!b.command || held(b)); // a command's own availability knows its layer
   const describe = (c, from) => ({id: c.b.id, command: c.b.command ?? null, label: labelOf(c.b), keys: fmt(c.combo), next: c.combo.trim().split(/\s+/).slice(from).join(' ')});
 
   function arm(list) {
@@ -216,7 +219,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     isMac: {get: () => env.mac},
     /**
      * bind(record) -> unbind. A record is {id?, keys, run | command, args?, when?, whenLabel?, label?, group?, enabled?,
-     * priority?, target?, allowInEditable?, inLayer?, repeat?, overrideControls?, user?}. Rebinding an id replaces it.
+     * priority?, target?, allowInEditable?, overLayers?, repeat?, overrideControls?, user?}. Rebinding an id replaces it.
      * `when` is a Cell<boolean> (UI flags and `all`/`any`/`not` from @3sln/ui/ui-flags, or any app cell;
      * `whenLabel` names an app cell's chip). A `command` record runs that command with `args` through the command
      * source (the commands driver) and reads its label, group, availability and, without its own, its `when`.
@@ -295,7 +298,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
       const pre = prefix != null ? normalize(prefix, env) : null, n = pre?.split(' ').length, blocked = blocking();
       const byKey = new Map();
       for (const b of binds.values()) {
-        if (!live(b) || (inField && !opt(b, 'allowInEditable')) || (blocked && !inLayer(b))) continue;
+        if (!live(b) || closed(b) || (inField && !opt(b, 'allowInEditable')) || (blocked && !overLayers(b))) continue;
         for (const {combo, chords} of parsed(b)) {
           let item;
           if (pre != null) {

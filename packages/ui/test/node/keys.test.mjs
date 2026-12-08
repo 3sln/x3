@@ -201,12 +201,12 @@ test('dispatch: editable, IME, repeat, defaultPrevented, modifier keys, Shift+Sp
   assert.equal(r.ran.at(-1), 'sp2');
 });
 
-test('dispatch: layers as an instance or a predicate pause app keys; inLayer keys run', () => {
+test('dispatch: layers as an instance or a predicate pause app keys; overLayers keys run', () => {
   for (const make of [blocking => ({get blocking() { return blocking(); }}), blocking => blocking]) {
     let open = false;
     const r = rig({layers: make(() => open)});
     r.bind('app', 'a');
-    r.bind('menu', 'm', {inLayer: true});
+    r.bind('menu', 'm', {overLayers: true});
     open = true;
     r.fire('a'); r.fire('m');
     assert.deepEqual(r.ran, ['menu']);
@@ -219,6 +219,27 @@ test('dispatch: layers as an instance or a predicate pause app keys; inLayer key
   r.k.configure({layers: () => true});
   r.fire('a');
   assert.deepEqual(r.ran, [], 'layers can be wired after creation');
+});
+
+test('layer containment: a binding in a closed layer is off; in an open one it runs while page keys pause', () => {
+  const node = parentNode => ({nodeType: 1, parentNode, setAttribute() {}, removeAttribute() {}});
+  const dialog = node(null), inside = node(dialog), page = node(null);
+  let open = false;
+  const layers = {
+    get blocking() { return open; },
+    get all() { return open ? [{el: dialog, container: dialog, modal: true}] : []; },
+    inClosed: n => { for (; n; n = n.parentNode) if (n === dialog) return !open; return false; },
+  };
+  const r = rig({layers});
+  r.bind('page', 'p', {target: page});
+  r.bind('in', 'i', {target: inside});
+  r.bind('over', 'o', {target: page, overLayers: true});
+  r.fire('p'); r.fire('i'); r.fire('o');
+  assert.deepEqual(r.ran, ['page', 'over'], 'closed: the dialog binding is off');
+  r.ran.length = 0;
+  open = true;
+  r.fire('p'); r.fire('i'); r.fire('o');
+  assert.deepEqual(r.ran, ['in', 'over'], 'open: the dialog binding runs, the page one pauses');
 });
 
 test('sequences: complete, candidates event, wrong key ends them', () => {

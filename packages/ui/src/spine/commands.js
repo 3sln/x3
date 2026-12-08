@@ -87,6 +87,7 @@ export function createCommands({flags = null, keys = null, fields = null, layers
   }
 
   /** Availability = layer rule + cells ready + disabled + flags `when`. `forKeys` skips `when` (the keys driver ranks it). */
+  const within = (l, node) => { for (let n = node; n; n = n.parentNode || n.host) if (n === l.el || n === l.container) return true; return false; };
   function availability(rec, {forKeys = false} = {}, s = snap(rec)) {
     const d = rec.def;
     let top = host?.topModal ?? null;
@@ -96,11 +97,12 @@ export function createCommands({flags = null, keys = null, fields = null, layers
       if (forKeys && !d.allowInEditable) return {ok: false, why: 'a command surface is open'};
       top = [...host.all].reverse().find(l => l.modal && !host.isSurface(l.el)) ?? null;
     }
-    const L = rec.layer;
-    const mine = l => L && (L === l.el || L === l.container || l.el.contains?.(L) || L.contains?.(l.el));
-    if (top && !d.inLayer && !mine(top)) return {ok: false, why: 'not while a dialog is open', suspended: true};
-    // a command registered for a layer exists only while that layer is open
-    if (L && host?.all && !host.all.some(mine)) return {ok: false, why: 'its dialog is closed', suspended: true};
+    const L = rec.layer, el = rec.element;
+    const mine = l => L && (within(l, L) || L.contains?.(l.el));
+    const placed = l => within(l, el); // an element-defined command belongs to the layer it sits in
+    if (top && !d.overLayers && !mine(top) && !placed(top)) return {ok: false, why: 'not while a dialog is open', suspended: true};
+    // a command registered for a layer, or placed inside one, exists only while that layer is open
+    if ((L && host?.all && !host.all.some(mine)) || (el && host?.inClosed?.(el))) return {ok: false, why: 'its dialog is closed', suspended: true};
     if (s.err) return {ok: false, why: tx('Something went wrong'), error: true};
     if (s.wait) return {ok: false, why: tx('Loading…'), loading: true};
     const off = s.disabled;

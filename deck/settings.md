@@ -63,7 +63,7 @@ Every [field](./?c=%2Ffields.md) key applies. Besides those:
 | `link` | an href, `{command, args}`, or `null` for none; overrides the driver's `link` | the driver's `link(def)` |
 | `when` | a `Cell<boolean>`: while false the setting is hidden from the screen and search, and its command is unavailable | always |
 | `listed` | `false` keeps it out of the screen, search and commands (internal state) | `true` |
-| `command` | `false` for no command, or extra command options (`icon`, `keys`, `quick`, `inLayer`, …) | a command |
+| `command` | `false` for no command, or extra command options (`icon`, `keys`, `quick`, `overLayers`, …) | a command |
 
 Keep device-specific settings (density, swipe sensitivity, a button's position) `local` even when you have a synced store. `define` takes a list too, and returns one disposer. Defining an id again stacks: the newest definition is live, and disposing it brings the previous one back.
 

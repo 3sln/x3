@@ -45,6 +45,7 @@ Placement rules:
 | `modal`, `topModal` | Whether any modal is open; the topmost modal entry |
 | `blocking` | Whether any modal or non-passive layer is open: app keys should pause |
 | `contains(node)` | Whether the node is inside a layer (crosses shadow roots) |
+| `inClosed(node)` | Whether the node sits in a dialog or popover that is not open (crosses shadow roots) |
 | `isSurface(node)` | Whether it is inside a pushed command surface (palette, search) |
 | `push(el, {modal, passive, surface, container})`, `remove(el)` | Register a layer you open yourself |
 | `observe(shadowRoot)` | Also watch dialogs and popovers inside a shadow root; returns a stop function |

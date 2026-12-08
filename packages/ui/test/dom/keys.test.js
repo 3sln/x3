@@ -331,7 +331,7 @@ describe('layers: a blocking layer pauses app keys', () => {
     later(() => layers.dispose());
     const {k, bind, ran} = make({layers});
     bind('app', 'a');
-    bind('menu', 'm', {inLayer: true});
+    bind('menu', 'm', {overLayers: true});
     const d = document.createElement('dialog');
     d.innerHTML = '<button id="ok">ok</button>';
     document.body.append(d);

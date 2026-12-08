@@ -320,8 +320,8 @@ function build(win, ui, D) {
       this.#offs.push(() => { this.#own?.(); this.#own = null; });
       for (const k of Object.keys(DEFAULTS)) this.#offs.push(this.settings.cell(`nook.${k}`).onDirty(() => this.#load()));
       this.#offs.push(this.commands.register([
-        {name: 'nook.menu', label: T('Everything here'), icon: 'nook', group, listed: false, inLayer: true, disabled: off, run: () => this.open('menu')},
-        {name: 'nook.options', label: T('Nook options'), icon: 'settings', group, inLayer: true, disabled: off, run: () => this.open('options')},
+        {name: 'nook.menu', label: T('Everything here'), icon: 'nook', group, listed: false, overLayers: true, disabled: off, run: () => this.open('menu')},
+        {name: 'nook.options', label: T('Nook options'), icon: 'settings', group, overLayers: true, disabled: off, run: () => this.open('options')},
       ]));
       const on = (target, type, fn) => { target.addEventListener(type, fn); this.#offs.push(() => target.removeEventListener(type, fn)); };
       on(ui.layers, 'change', this.#sync);
