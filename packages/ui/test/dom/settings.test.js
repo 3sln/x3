@@ -1324,6 +1324,8 @@ describe('settings and fields demos: trial round 3 (P5.36)', () => {
     elsewhere(a, 'justify', true);
     await until(() => art.style.fontSize === '1.25rem');
     expect(art.style.textAlign).to.equal('justify');
+    // the select's definition loads lazily: under load it can still be upgrading when the row appears
+    await until(() => row('size').querySelector('x3ui-select')?.selectedOption?.label === 'Large');
     expect(row('size').querySelector('x3ui-select').selectedOption.label, 'the row follows').to.equal('Large');
     expect(row('justify').querySelector('[role=switch]').getAttribute('aria-checked')).to.equal('true');
     elsewhere(a, 'size', undefined);
