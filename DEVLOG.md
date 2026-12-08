@@ -3715,12 +3715,12 @@ core patches.
   - **Sending and success (FB-A11Y-03, D7):** a result that lands after Escape/Cancel is shown: toast with the `toast` driver, else the form reopens on the thank-you (or on the error with the draft). The dialog's `aria-labelledby` follows the thank-you heading, which takes focus.
   - **Sheet (P1, P2, FB-A11Y-02):** the dialog is a flex column: title/Close, a scrolling body, then the error and the footer (Cancel, Send) pinned. The sheet's max height is `min(85dvh, 100dvh - --x3-keyboard-inset - 1rem, --x3-vv-height - 1rem)`. Grids use `minmax(0, 1fr)`, buttons and kind chips wrap, and the body clips horizontal overflow, so at 200% text it scrolls only vertically.
   - **Single votes:** captures are named `Screenshot N` (file `app-screenshot-N.png`; N is never reused within a draft) in rows, tiles and Remove/View labels; the message has a persistent helper "What happened, and what did you expect?" (`aria-describedby`, the error joins it) instead of a placeholder; closing with a non-empty draft says "Draft saved."; over-limit files are named ("Not added: report.log, over the limit of 5 files."; `addToDraft` and the share path use the same text); a share opens the form with focus on the title and the new attachment scrolled into view; Hide previews is a secondary button with an icon; Alt+Shift+F during a session focuses the toolbar; Add screenshot (and `addToDraft` kind screenshot) refuses non-images with "{name} is not an image. Use Attach files for other files."; Send carries `aria-keyshortcuts` and a `<kbd>` hint (`showKeys`, hidden on coarse/no-hover pointers by a media query); the toolbar sits in the inline-end corner (centred on narrow screens) above `--x3-app-inset-bottom`, and the previews panel is as wide as its tiles.
-  - **Decision (D-pending):** Add screenshot refuses non-image files with a reason instead of re-routing them as plain attachments. **Why:** the button is named for images and the picker already filters; a silent re-route would make a file appear under a label the person did not choose. **Alternatives:** treat it as an Attach files add.
-  - **Decision (D-pending):** the draft-saved message is a toast when the toast driver is wired, otherwise only a polite status announcement (nothing visible, because the form is closed and the library has no inline surface to put it in). **Why:** keeps the lazy entry small and avoids a second floating surface. **Alternatives:** a small visible pill owned by feedback.
-  - **Decision (D-pending):** a result that lands after the form was closed reopens the form (thank-you or error) when there is no toast driver. **Why:** the report was sent or failed and the person must be able to find out; the form was the only surface. **Alternatives:** hold the form open until the result arrives (blocks Escape).
-  - **Decision (D-pending):** Capture app view needs `start()` on the session to ask inside the press; sessions without it keep the toolbar-first behaviour. **Why:** the `capture` option is public and a custom renderer has nothing to "start". **Alternatives:** make `start` required.
-  - **Decision (D-pending):** the capture toolbar moves to the inline-end bottom corner on wide screens (centred under 40rem) instead of the middle; only `--x3-app-inset-bottom` exists as an app inset token, so no other insets are read. **Why:** less likely to cover left-aligned app content, no drag-to-move code. **Alternatives:** a draggable toolbar.
-  - **Decision (D-pending):** budgets: `@3sln/ui/feedback: form and capture toolbar (lazy)` 7.75 KB to 9 KB (measured 8.97), `@3sln/ui/capture` 1 KB to 1.05 KB (1.02: `start()`). The form grew 1.22 KB for 25 behaviour fixes (focus management, the limit note, the status regions, names, the pinned layout, CSS); the eager `@3sln/ui/feedback` entry (1.49) and core are unchanged. **Alternatives:** splitting the toolbar into its own lazy entry (a second request on the first Capture press).
+  - **Decision (D259):**  Add screenshot refuses non-image files with a reason instead of re-routing them as plain attachments. **Why:** the button is named for images and the picker already filters; a silent re-route would make a file appear under a label the person did not choose. **Alternatives:** treat it as an Attach files add.
+  - **Decision (D260):**  the draft-saved message is a toast when the toast driver is wired, otherwise only a polite status announcement (nothing visible, because the form is closed and the library has no inline surface to put it in). **Why:** keeps the lazy entry small and avoids a second floating surface. **Alternatives:** a small visible pill owned by feedback.
+  - **Decision (D261):**  a result that lands after the form was closed reopens the form (thank-you or error) when there is no toast driver. **Why:** the report was sent or failed and the person must be able to find out; the form was the only surface. **Alternatives:** hold the form open until the result arrives (blocks Escape).
+  - **Decision (D262):**  Capture app view needs `start()` on the session to ask inside the press; sessions without it keep the toolbar-first behaviour. **Why:** the `capture` option is public and a custom renderer has nothing to "start". **Alternatives:** make `start` required.
+  - **Decision (D263):**  the capture toolbar moves to the inline-end bottom corner on wide screens (centred under 40rem) instead of the middle; only `--x3-app-inset-bottom` exists as an app inset token, so no other insets are read. **Why:** less likely to cover left-aligned app content, no drag-to-move code. **Alternatives:** a draggable toolbar.
+  - **Decision (D264):**  budgets: `@3sln/ui/feedback: form and capture toolbar (lazy)` 7.75 KB to 9 KB (measured 8.97), `@3sln/ui/capture` 1 KB to 1.05 KB (1.02: `start()`). The form grew 1.22 KB for 25 behaviour fixes (focus management, the limit note, the status regions, names, the pinned layout, CSS); the eager `@3sln/ui/feedback` entry (1.49) and core are unchanged. **Alternatives:** splitting the toolbar into its own lazy entry (a second request on the first Capture press).
   - Tests: `test/dom/feedback.test.js` (Chromium and Firefox) has a "trial round 1" block: picker focus (busy, lost), images only, toolbar limit and focus, previews focus, full draft, shortcut during a session, sending focus and status, capture from the press (start inside the click, refusal), attach row order and hints, helper, shortcut hint, closed-send results (thanks, error, toast), "Draft saved", stable names, share focus and scroll, the sheet with `--x3-keyboard-inset: 300px` (title and Close on screen, footer pinned, body scrolls) and 200% text at 320px (no sideways overflow). The existing tests were updated for the new wording, the `Send` button's hint, the thank-you heading focus and aria-disabled.
   - Not verified: a real keyboard on a phone (the inset is simulated with the CSS variable), a real tab capture (headless Chromium cannot start one), screen readers.
 
@@ -5082,6 +5082,36 @@ page flow; accent overuse broke "one accent per screen".
 ### D258 — P5.42: budgets: core 26.6 to 26.7 KB (26,657 B: `inClosed` could not be trimmed away; a dedup of …
 **Decision**: budgets: core 26.6 to 26.7 KB (26,657 B: `inClosed` could not be trimmed away; a dedup of the listeners and a one-selector form were tried and saved 2 B or cost more) and `@3sln/ui/keys` 5.2 to 5.35 KB (5,323 B). **Why:** both pieces are needed in the driver and the layer registry. **Alternatives:** `layers.contains` for the held test (cheaper, but a binding in a lower layer would run under a higher blocking one).
 (Recorded in the P5.42 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D259 — P5.43: Add screenshot refuses non-image files with a reason instead of re-routing them as plain …
+**Decision**: Add screenshot refuses non-image files with a reason instead of re-routing them as plain attachments. **Why:** the button is named for images and the picker already filters; a silent re-route would make a file appear under a label the person did not choose. **Alternatives:** treat it as an Attach files add.
+(Recorded in the P5.43 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D260 — P5.43: the draft-saved message is a toast when the toast driver is wired, otherwise only a …
+**Decision**: the draft-saved message is a toast when the toast driver is wired, otherwise only a polite status announcement (nothing visible, because the form is closed and the library has no inline surface to put it in). **Why:** keeps the lazy entry small and avoids a second floating surface. **Alternatives:** a small visible pill owned by feedback.
+(Recorded in the P5.43 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D261 — P5.43: a result that lands after the form was closed reopens the form (thank-you or error) when …
+**Decision**: a result that lands after the form was closed reopens the form (thank-you or error) when there is no toast driver. **Why:** the report was sent or failed and the person must be able to find out; the form was the only surface. **Alternatives:** hold the form open until the result arrives (blocks Escape).
+(Recorded in the P5.43 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D262 — P5.43: Capture app view needs `start()` on the session to ask inside the press; sessions without …
+**Decision**: Capture app view needs `start()` on the session to ask inside the press; sessions without it keep the toolbar-first behaviour. **Why:** the `capture` option is public and a custom renderer has nothing to "start". **Alternatives:** make `start` required.
+(Recorded in the P5.43 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D263 — P5.43: the capture toolbar moves to the inline-end bottom corner on wide screens (centred under …
+**Decision**: the capture toolbar moves to the inline-end bottom corner on wide screens (centred under 40rem) instead of the middle; only `--x3-app-inset-bottom` exists as an app inset token, so no other insets are read. **Why:** less likely to cover left-aligned app content, no drag-to-move code. **Alternatives:** a draggable toolbar.
+(Recorded in the P5.43 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D264 — P5.43: budgets: `@3sln/ui/feedback: form and capture toolbar (lazy)` 7.75 KB to 9 KB (measured …
+**Decision**: budgets: `@3sln/ui/feedback: form and capture toolbar (lazy)` 7.75 KB to 9 KB (measured 8.97), `@3sln/ui/capture` 1 KB to 1.05 KB (1.02: `start()`). The form grew 1.22 KB for 25 behaviour fixes (focus management, the limit note, the status regions, names, the pinned layout, CSS); the eager `@3sln/ui/feedback` entry (1.49) and core are unchanged. **Alternatives:** splitting the toolbar into its own lazy entry (a second request on the first Capture press).
+(Recorded in the P5.43 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
