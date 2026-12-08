@@ -1,4 +1,6 @@
-import {resolve} from 'node:path';
+import {relative, resolve} from 'node:path';
+// externals are named relative to the package, so a measurement doesn't depend on where the checkout lives
+const stable = file => '#' + relative(import.meta.dirname, file);
 // Size budgets (D044). Lazy icon shards are loaded through dynamic import(), so each entry counts only
 // what it loads up front: dynamic imports are left external, and the shards and the pin catalogue are
 // measured as entries of their own.
@@ -28,7 +30,7 @@ const coreExternal = {
       const fast = /\/fields\/fast\.js$/.test(file); // the fast-path controls nook's layers share: their own entry
       const dodo = /\/src\/internal\/dodo\.js$/.test(file); // the dodo seam (settings, keymap): its own entry
       const capture = /\/compositions\/capture\/index\.js$/.test(file) && !/\/compositions\/capture\//.test(from); // the capture session: its own entry
-      return capture || shared || pick || commands || shell || driver || spine || cells || fast || dodo ? {path: file, external: true} : undefined;
+      return capture || shared || pick || commands || shell || driver || spine || cells || fast || dodo ? {path: stable(file), external: true} : undefined;
     });
   },
 };
