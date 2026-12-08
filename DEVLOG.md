@@ -3870,9 +3870,9 @@ core patches.
 - [x] **P5.56 Keymap editor: less, and the list scrolls.** Brief `.claude/coord/briefs/keymap-editor-polish.md` (maintainer 2026-12-08). Commit: see branch.
   - **No "none":** a command with no shortcut shows only its Add button ("Add shortcut", named "Add shortcut for {label}"); the row carries a screen-reader-only "No shortcut" that the Add button is described by (when no message or footer note is describing it already). The empty `.keys` cell is not rendered; `.acts` takes the last grid column.
   - **Layout:** `keymap.edit()` has no visible title (the `h2` is gone; the dialog is named by `aria-label` "Keyboard shortcuts"). The search field (placeholder "Search keyboard shortcuts", replacing "Filter shortcuts") and Done share one pinned row: Done is a light-DOM child of the editor in `slot="end"`, rendered in the sticky `.ff` row, so the pinned part is one element in both cases. Desktop: pinned at the top with `--x3km-pad`; sheet: under the sticky grip (`--x3km-pin: 2.75rem`). The dialog's `max-block-size` subtracts `--x3-keyboard-inset`, so the pinned row and the list stay above the on-screen keyboard. Row padding and the heading/field gaps use space tokens.
-  - **Decision (D-pending):** Done is slotted into the editor's pinned search row rather than a separate sticky header above the editor. **Why:** one sticky element (the field's row) instead of two stacked sticky layers with hard-coded heights; the dialog keeps scrolling as one box. **Alternatives:** a dialog header outside the shadow root (the old approach: needs the title height as a CSS variable); making the list its own scroller (nested scrollers on touch).
-  - **Decision (D-pending):** the "no shortcut" description yields to a row's message or the footer note (`aria-describedby` holds one reason at a time). **Why:** existing contract (a refusal or "Connect a keyboard" describes the recorder). **Alternatives:** space-separated ids.
-  - **Decision (D-pending):** budget `@3sln/ui/keymap: editor view (lazy)` 7.88 to 7.96 KB (measured 7.95 KB). **Why:** the slot row and the SR-only description.
+  - **Decision (D313):**  Done is slotted into the editor's pinned search row rather than a separate sticky header above the editor. **Why:** one sticky element (the field's row) instead of two stacked sticky layers with hard-coded heights; the dialog keeps scrolling as one box. **Alternatives:** a dialog header outside the shadow root (the old approach: needs the title height as a CSS variable); making the list its own scroller (nested scrollers on touch).
+  - **Decision (D314):**  the "no shortcut" description yields to a row's message or the footer note (`aria-describedby` holds one reason at a time). **Why:** existing contract (a refusal or "Connect a keyboard" describes the recorder). **Alternatives:** space-separated ids.
+  - **Decision (D315):**  budget `@3sln/ui/keymap: editor view (lazy)` 7.88 to 7.96 KB (measured 7.95 KB). **Why:** the slot row and the SR-only description.
   - Tests (Chromium and Firefox): no "none" text, the Add button's description, the pinned field and Done while a long list scrolls, no visible title with the dialog's accessible name, the phone sheet (390x844) with a 300 px keyboard inset; P5.55's grip test now checks against the search row.
   - Screenshots at 390x844 and 1280x800 checked. Seen, not changed: on open, focus lands on the first control (the sheet grip, whose ring shows as a line under it; Done on desktop).
 
@@ -5505,6 +5505,21 @@ page flow; accent overuse broke "one accent per screen".
 ### D312 — P5.48: budgets: `@3sln/ui/nook: menu (lazy)` 3.5 to 5.5 KB (measured 5.48: grid and CSS, 2D …
 **Decision**: budgets: `@3sln/ui/nook: menu (lazy)` 3.5 to 5.5 KB (measured 5.48: grid and CSS, 2D keys, embedded search, tile menu and pins replace a quick row and pick wiring of about 3.4), `@3sln/ui/pick` 8.5 to 8.8 (8.74: `ctl`, result details, `onDone`; net of the removed sheet title), `@3sln/ui/commands` 6.3 to 6.35 (6.31: group icons, quick state). Core 26.66 (unchanged), nook eager 9.23 (limit 10), search 4.11 (limit 6).
 (Recorded in the P5.48 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D313 — P5.56: Done is slotted into the editor's pinned search row rather than a separate sticky header …
+**Decision**: Done is slotted into the editor's pinned search row rather than a separate sticky header above the editor. **Why:** one sticky element (the field's row) instead of two stacked sticky layers with hard-coded heights; the dialog keeps scrolling as one box. **Alternatives:** a dialog header outside the shadow root (the old approach: needs the title height as a CSS variable); making the list its own scroller (nested scrollers on touch).
+(Recorded in the P5.56 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D314 — P5.56: the "no shortcut" description yields to a row's message or the footer note …
+**Decision**: the "no shortcut" description yields to a row's message or the footer note (`aria-describedby` holds one reason at a time). **Why:** existing contract (a refusal or "Connect a keyboard" describes the recorder). **Alternatives:** space-separated ids.
+(Recorded in the P5.56 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D315 — P5.56: budget `@3sln/ui/keymap: editor view (lazy)` 7.88 to 7.96 KB (measured 7.95 …
+**Decision**: budget `@3sln/ui/keymap: editor view (lazy)` 7.88 to 7.96 KB (measured 7.95 KB). **Why:** the slot row and the SR-only description.
+(Recorded in the P5.56 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
