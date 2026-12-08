@@ -2,6 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import * as feedback from '@3sln/ui/feedback';
+import {storeShared, inboxName} from '@3sln/ui/feedback/share';
 
 // A small notes app with "Report a problem": the form's submit hook receives the report and the demo prints it.
 // Nothing is sent anywhere.
@@ -13,6 +14,7 @@ export default driver => {
       'Press <b>Report a problem</b> (or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>), choose a kind and write a message.',
       'Press <b>Capture app view</b> (desktop Chrome or Edge) and choose <i>this tab</i>. The form steps aside and a small toolbar stays over the app: press <b>Capture</b> for each shot, open the count to review or remove, then <b>Done</b>.',
       'Add an image with <b>Add screenshot</b> or a file with <b>Attach files</b>, then <b>Send</b>. The report appears below.',
+      'Press <b>Simulate a share</b>: it puts a picture in the app\'s share inbox, as the service worker does when someone shares a screenshot to an installed app on Android, then the form opens with the picture attached to your draft. This is a simulation: nothing was shared from a phone.',
       'Tick <b>Pretend the network is down</b> and send: the error appears and your draft stays.'));
     const app = document.createElement('div');
     app.innerHTML = `
@@ -26,6 +28,7 @@ export default driver => {
       <div class="fb">
         <ul aria-label="Notes"><li>Buy oat milk and coffee filters</li><li>Call the plumber about the sink</li><li>Book train tickets for Friday</li></ul>
         <div class="row"><button class="x3-secondary" id="open">Report a problem</button>
+          <button class="x3-secondary" id="share">Simulate a share</button>
           <label><input type="checkbox" id="down"> Pretend the network is down</label></div>
         <p id="got" hidden>The app received this report. Nothing was sent anywhere.</p>
         <pre id="report" hidden aria-label="The report that submit received"></pre>
@@ -45,6 +48,14 @@ export default driver => {
       },
     });
     $('#open').addEventListener('click', () => fb.open(), {signal});
+    $('#share').addEventListener('click', async () => {
+      const c = document.createElement('canvas'); c.width = 160; c.height = 90;
+      const g = c.getContext('2d'); g.fillStyle = '#4a6fa5'; g.fillRect(0, 0, 160, 90); g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText('Shared screenshot', 14, 50);
+      const blob = await new Promise(r => c.toBlob(r));
+      await storeShared(indexedDB, inboxName(ui.app), [new File([blob], `Screenshot-${Date.now() % 10000}.png`, {type: 'image/png'})]);
+      const r = await fb.drainShared(); // what the page does when it opens with ?x3ui-feedback=shared
+      say(`Simulated share: ${r.added} picture added to the draft.`);
+    }, {signal});
     signal.addEventListener('abort', () => { fb.dispose(); container.replaceChildren(); });
   });
 };

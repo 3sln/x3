@@ -44,8 +44,9 @@ fb.open();
 | `commands` | The [commands](./?c=%2Fcommands.md) driver | no command |
 | `toast` | The [toast](./?c=%2Ftoast.md) driver: success is a toast and the form closes | success shows in the form |
 | `shortcuts` | Keys for `feedback.open`; `false` for none | `['Alt+Shift+F']` |
+| `share` | `false` to ignore files shared to the app (see [below](#screenshots-shared-from-android)) | watch for them |
 
-Driver members: `open()` (a promise; the form loads on first use), `close()`, `addToDraft(files, {kind})`, `isOpen`, `capturing`, `persistent`, `dialog` (the `<dialog>` once opened) and `dispose()`. Disposing aborts a pending submit or capture, releases the screenshots and removes the form.
+Driver members: `open()` (a promise; the form loads on first use), `close()`, `addToDraft(files, {kind})`, `drainShared()`, `isOpen`, `capturing`, `persistent`, `dialog` (the `<dialog>` once opened) and `dispose()`. Disposing aborts a pending submit or capture, releases the screenshots and removes the form.
 
 ## The report
 
@@ -77,6 +78,49 @@ A draft, screenshots and files included, stays on this device until it is sent o
 - Sending successfully, or **Discard draft**, deletes it. A failed send keeps it.
 - Where IndexedDB is not available (some private modes), the draft is kept in memory for the page and the form works the same. `fb.persistent` says which.
 - `fb.addToDraft(files, {kind: 'screenshot' | 'file'})` appends files to the draft and opens the form. It resolves to `{added, rejected}`: files over the count or size limit are left out, the first ones that fit are kept, and the form says how many were not added. Use it to hand the form screenshots your app received some other way.
+
+## Screenshots shared from Android
+
+On Android, an installed web app can appear in the system share sheet. Someone takes a screenshot, taps Share in the preview, picks your app, and the screenshot is added to their current feedback draft; the form opens with their message and earlier attachments intact. Where the browser does not offer share targets (for example iOS), nothing changes: the app is not listed and the form works as before.
+
+Add the share target to the web app manifest. `shareTarget()` from `@3sln/ui/feedback/share` returns the member:
+
+```json
+"share_target": {
+  "action": "/share",
+  "method": "POST",
+  "enctype": "multipart/form-data",
+  "params": {"files": [{"name": "media", "accept": ["image/*"]}]}
+}
+```
+
+The share arrives as a POST to your service worker, not to the page. Two lines in the worker's `fetch` handler take it:
+
+```js
+import {handleShare} from '@3sln/ui/feedback/share';
+
+self.addEventListener('fetch', event => {
+  if (handleShare(event, {action: '/share', app: 'notes', redirect: '/'})) return;
+  // ...the rest of your caching
+});
+```
+
+`handleShare` returns `true` when it took the request. It reads the form's files, stores them in an IndexedDB inbox for `app` (the id you pass to `install(document, {app})`; database `x3ui:v1:app:<app>:feedback-inbox`) and answers with a 303 redirect to `redirect` (default: the worker's scope) with `?x3ui-feedback=shared` added. The module has no DOM and imports nothing from ui, so it runs in the worker as is.
+
+On the page, the feedback driver does the rest. When the page opens with the marker, or an already open window receives it through `launchQueue` (a manifest with `"launch_handler": {"client_mode": "focus-existing"}`), the driver:
+
+- takes the files out of the inbox (each file is taken once, even with several tabs open);
+- adds them to the persisted [draft](#the-draft) as screenshots, within the same count and size limits as any attachment, saying "Not added: N over the attachment limit." for those that do not fit;
+- opens the form;
+- removes `x3ui-feedback` from the address with `history.replaceState`, keeping the rest of it.
+
+`fb.drainShared()` does the same on request and resolves to `{added, rejected}`. Pass `share: false` to `install` if your app uses `launchQueue` itself.
+
+The demo's **Simulate a share** button writes a picture to the inbox and calls `drainShared()`. It is a simulation of what the service worker and the page do; no phone is involved.
+
+- Where IndexedDB is not available in the worker or the page (some private modes), the shared file cannot be stored: the app opens without the marker and without the screenshot.
+- Only files are used; the shared title, text and URL are ignored.
+- Browsers decide when an installed app is offered as a share target, and a manifest change may need the app to be reinstalled.
 
 ## Capture
 

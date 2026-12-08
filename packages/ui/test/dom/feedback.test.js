@@ -4,6 +4,7 @@ import {install} from '../../src/core/install.js';
 import {install as installFeedback} from '../../src/compositions/feedback/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {spine} from './spine.js';
+import {handleShare} from '../../src/compositions/feedback/share.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
@@ -593,6 +594,115 @@ describe('@3sln/ui/feedback', () => {
       await rawDraft({type: 'bug', message: 'tab B again', attachments: [], updated: Date.now() + 9000});
       window.dispatchEvent(new Event('focus'));
       expect(await until(() => $(d, 'textarea').value === 'tab B again')).to.equal(true);
+    });
+  });
+
+  describe('shared screenshots', () => {
+    const INBOX = `x3ui:v1:app:${ui.app}:feedback-inbox`;
+    const wipeInbox = () => new Promise(r => { const q = indexedDB.deleteDatabase(INBOX); q.onsuccess = q.onerror = () => r(); setTimeout(r, 1500); });
+    const url0 = location.href;
+    beforeEach(wipeInbox);
+    afterEach(async () => { history.replaceState(null, '', url0); delete window.launchQueue; await wipeInbox(); });
+    // what the service worker does with the share sheet's POST
+    const share = async (...files) => {
+      const form = new FormData();
+      files.forEach(f => form.append('media', f));
+      let res;
+      const e = {request: new Request(new URL('/share', location.href), {method: 'POST', body: form}), respondWith: p => { res = p; }};
+      expect(handleShare(e, {action: '/share', app: ui.app, redirect: location.pathname + location.search})).to.equal(true);
+      return res;
+    };
+    const names = d => [...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent);
+
+    it('the service worker answers with a 303 to the app carrying the marker', async () => {
+      const res = await share(await png('s.png'));
+      expect(res.status).to.equal(303);
+      expect(new URL(res.headers.get('location')).searchParams.get('x3ui-feedback')).to.equal('shared');
+    });
+
+    it('drainShared adds the files to the draft already started and opens the form', async () => {
+      const {fb, d} = await make();
+      $(d, 'textarea').value = 'half written';
+      $(d, 'textarea').dispatchEvent(new Event('input'));
+      await pickInto(inputs(d)[0], file('first.log'));
+      fb.close();
+      await share(await png('s1.png'), await png('s2.png'));
+      expect(await fb.drainShared()).to.deep.equal({added: 2, rejected: 0});
+      expect(d.open).to.equal(true);
+      expect($(d, 'textarea').value).to.equal('half written');
+      expect(names(d)).to.deep.equal(['first.log', 's1.png', 's2.png']);
+      expect((await stored()).attachments.map(a => [a.name, a.kind])).to.deep.equal([['first.log', 'file'], ['s1.png', 'screenshot'], ['s2.png', 'screenshot']]);
+    });
+
+    it('respects the attachment limits and says how many were left out', async () => {
+      const {fb, d} = await make({maxFiles: 2});
+      fb.close();
+      await share(await png('1.png'), await png('2.png'), await png('3.png'));
+      expect(await fb.drainShared()).to.deep.equal({added: 2, rejected: 1});
+      expect(names(d)).to.deep.equal(['1.png', '2.png']);
+      expect($(d, '.x3fb-files').previousElementSibling.textContent).to.equal('Not added: 1 over the attachment limit.');
+    });
+
+    it('takes each file once, however many callers ask', async () => {
+      const {fb, d} = await make();
+      await share(await png('only.png'));
+      const rs = await Promise.all([fb.drainShared(), fb.drainShared()]);
+      expect(rs.map(r => r.added).sort()).to.deep.equal([0, 1]);
+      expect(names(d)).to.deep.equal(['only.png']);
+      expect(await fb.drainShared()).to.deep.equal({added: 0, rejected: 0});
+    });
+
+    it('opens by itself when the page was opened by a share, then removes the marker and keeps the rest of the address', async () => {
+      await share(await png('launch.png'));
+      history.replaceState(null, '', `${location.pathname}?keep=1&x3ui-feedback=shared`);
+      const fb = installFeedbackOnce({}, []);
+      drivers.push(fb);
+      expect(await until(() => fb.dialog?.open)).to.equal(true);
+      expect(names(fb.dialog)).to.deep.equal(['launch.png']);
+      expect(await until(() => !location.search.includes('x3ui-feedback'))).to.equal(true);
+      expect(new URL(location.href).searchParams.get('keep')).to.equal('1');
+    });
+
+    it('does nothing without the marker, and share: false ignores it', async () => {
+      await share(await png('wait.png'));
+      const fb = installFeedbackOnce({}, []);
+      drivers.push(fb);
+      await sleep(80);
+      expect(fb.isOpen).to.equal(false);
+      fb.dispose();
+      history.replaceState(null, '', `${location.pathname}?x3ui-feedback=shared`);
+      const off = installFeedbackOnce({share: false}, []);
+      drivers.push(off);
+      await sleep(80);
+      expect(off.isOpen).to.equal(false);
+      expect(location.search).to.include('x3ui-feedback');
+    });
+
+    it('a window kept by launch_handler gets the share through launchQueue', async () => {
+      let consumer;
+      window.launchQueue = {setConsumer: fn => { consumer = fn; }};
+      const fb = installFeedbackOnce({}, []);
+      drivers.push(fb);
+      await share(await png('queued.png'));
+      consumer({targetURL: `${location.origin}${location.pathname}?x3ui-feedback=shared`});
+      expect(await until(() => fb.dialog?.open)).to.equal(true);
+      expect(names(fb.dialog)).to.deep.equal(['queued.png']);
+      fb.dispose(); // the consumer is released
+      await share(await png('late.png'));
+      consumer({targetURL: `${location.origin}${location.pathname}?x3ui-feedback=shared`});
+      await sleep(60);
+      expect(document.querySelector('dialog.x3fb')).to.equal(null);
+    });
+
+    it('where IndexedDB cannot be opened nothing is added and nothing breaks', async () => {
+      const {fb, d} = await make();
+      fb.close();
+      const real = indexedDB.open;
+      indexedDB.open = () => { throw new DOMException('blocked', 'SecurityError'); };
+      try {
+        expect(await fb.drainShared()).to.deep.equal({added: 0, rejected: 0});
+        expect(d.open).to.equal(false);
+      } finally { indexedDB.open = real; }
     });
   });
 
