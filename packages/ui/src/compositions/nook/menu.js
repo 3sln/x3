@@ -6,6 +6,7 @@ import {sheet} from '../../internal/driver.js';
 import {restoreFocus} from '../../core/popover.js';
 import {fillMenu} from '../../core/menu.js';
 import {aria} from '../../core/keys-identity.js';
+import {hover} from '../../core/tokens.js';
 import {fold, install as picker} from '../pick/index.js';
 import {commandRow, runCommand} from '../pick/commands.js';
 import {menuGroups} from './model.js';
@@ -20,7 +21,7 @@ export const MENU_CSS = `
 .mhd{flex:none;display:flex;align-items:center;gap:var(--x3-space-1);padding:0 var(--x3-space-2) 0 var(--x3-space-4);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
 .mhd span{flex:1}
 .mhd button{display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg-muted);cursor:pointer}
-.mhd button:hover,.tile:hover{background:var(--x3-surface-3)}
+${hover('.mhd button:hover,.tile:hover{background:var(--x3-surface-3)}')}
 .mhd button[aria-pressed=true]{background:var(--x3-surface-3);color:var(--x3-fg)}
 .menu:state(sheet) .cl{display:none}
 .body{flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-3) var(--x3-space-4) var(--x3-space-5)}

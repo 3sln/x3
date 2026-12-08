@@ -92,7 +92,8 @@ export function createLayers(doc) {
   const shown = () => lights.filter(e => e.matches(':popover-open'));
   const near = (path, held) => shown().findLast(e => (path.includes(e) && path[0] !== e) || held?.(e)) ?? null;
   const hideAbove = (c, only) => { const L = shown(); for (const e of L.slice(L.indexOf(c) + 1).reverse()) if (!only || only.includes(e)) e.hidePopover(); };
-  const arm = () => { armed = true; import('./light.js').then(m => disposed || cleanups.push(m.pointers(doc, near, shown, hideAbove))); }; // the press code loads with the first light surface
+  const arm = () => { armed = true; light.then(m => disposed || cleanups.push(m.pointers(doc, near, shown, hideAbove))); };
+  const light = import('./light.js'); // the press code is fetched with the page, so even the very first surface finds it loaded
   watch(doc);
   last = signature(list());
   mark = counter;

@@ -478,6 +478,7 @@ export function createPick(ui, options, sheet, live) {
     shown = false; input.setAttribute('aria-expanded', 'false');
   }
   list.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return; // a finger scrolling the list is not a hover
     const r = e.target.closest?.('.row,.act');
     if (r && r.k !== active) { follow = false; freeze(); select(r.k); }
   });
@@ -495,7 +496,7 @@ export function createPick(ui, options, sheet, live) {
     input.placeholder = t ?? T(o.placeholder ?? (tr => tr('Search')));
     input.setAttribute('aria-label', t ?? T(o.label ?? o.placeholder ?? (tr => tr('Search'))));
     // the field's description names a key the surface offers: not inside a step, not where there is no keyboard
-    const d = hintF && !step && ui.win.matchMedia?.('(any-pointer:fine)')?.matches ? T(hintF[0], hintF[1]) : null;
+    const d = hintF && !step && ui.mq('(any-pointer:fine)') ? T(hintF[0], hintF[1]) : null;
     d ? input.setAttribute('aria-description', d) : input.removeAttribute('aria-description');
   }
   function localize() {

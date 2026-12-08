@@ -12,6 +12,7 @@
 import {sheet} from '../../internal/driver.js';
 import {chips, toData} from '../../spine/ui-flags.js';
 import {backStep} from '../../internal/back.js';
+import {hover} from '../../core/tokens.js';
 
 export const EDITOR_CSS = `
 :host{display:block;color:var(--x3-fg);container-type:inline-size}
@@ -35,7 +36,7 @@ kbd{padding:0 .5em;border:1px solid var(--x3-line-strong);border-block-end-width
 .acts button{min-block-size:max(2rem,var(--x3-hit));min-inline-size:max(2rem,var(--x3-hit));padding:0 .5rem;font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
 .acts button[aria-disabled=true]{opacity:.5}
 .add[data-slot]{color:var(--x3-accent-text)}
-@media (hover:hover){li:not(:hover,:focus-within) .add:not([data-slot]){opacity:0}}
+${hover('li:not(:hover,:focus-within) .add:not([data-slot]){opacity:0}')}
 .ctx{display:inline-block;margin-inline-start:.4rem;padding:.05rem .45rem;border-radius:999px;background:var(--x3-surface-2);color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
 .ctx[data-live]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
 .mine{margin-inline-start:.4rem;color:var(--x3-accent-text);font-size:var(--x3-text-xs)}
@@ -102,7 +103,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   const say = text => { status.textContent = ''; status.textContent = text; };
   const focus = f => (root.querySelector(`[data-f="${CSS.escape(f)}"]`) ?? root.querySelector('.f'))?.focus();
   // recording needs a keyboard: a fine pointer (a desktop), or a hardware key seen this session
-  const canRecord = () => km.keyboard || (win.matchMedia?.('(any-pointer: fine)')?.matches ?? true);
+  const canRecord = () => km.keyboard || ui.mq('(any-pointer: fine)');
   const schedule = () => {
     if (queued) return;
     queued = true;

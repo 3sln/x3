@@ -1,6 +1,5 @@
-import {install} from '@3sln/ui';
 import {explain} from './explain.js';
-import {deviceFrame} from './device.js';
+import {deviceFrame, installOnDevice} from './device.js';
 import {spine} from './spine.js';
 import * as appSearch from '@3sln/ui/search';
 import {cell} from '@3sln/dodo/reactive';
@@ -40,7 +39,7 @@ export default driver => {
     // another tab's write arrives as a storage event: the cell follows, like any change from elsewhere (a removed key too)
     const stored = e => { for (const id of e.key == null ? [...cells.keys()] : e.key.startsWith(KEY) ? [e.key.slice(KEY.length)] : []) cells.get(id)?.setValue(kept(id)); };
     page.contentWindow.addEventListener('storage', stored);
-    const ui = install(doc, {app: 'reader-demo'});
+    const ui = installOnDevice(doc, {app: 'reader-demo'});
     const {commands, settings} = spine(ui, {stores: {synced}, link: d => `#settings/${d.id}`});
     const search = appSearch.install(ui, {commands});
     doc.body.innerHTML = `<style>

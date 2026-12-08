@@ -1,6 +1,5 @@
-import {install} from '@3sln/ui';
 import {explain} from './explain.js';
-import {deviceFrame} from './device.js';
+import {deviceFrame, installOnDevice} from './device.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 import {spine} from './spine.js';
 import * as nook from '@3sln/ui/nook';
@@ -22,7 +21,7 @@ export default driver => {
     stage.layout();
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
-    const ui = install(doc, {app: 'nook-reading-demo'}), {commands, settings} = spine(ui), toaster = toast.install(ui), keymap = km.install(ui, {commands});
+    const ui = installOnDevice(doc, {app: 'nook-reading-demo'}), {commands, settings} = spine(ui), toaster = toast.install(ui), keymap = km.install(ui, {commands});
     const search = appSearch.install(ui, {commands});
     const n = nook.install(ui, {commands, settings, toast: toaster, keymap, search});
     container.insertBefore(steps(

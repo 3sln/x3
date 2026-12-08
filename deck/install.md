@@ -19,6 +19,7 @@ const ui = install(document, {
   norm: true,       // false: do not adopt the normalise sheet (script-tag embeds)
   nonce: undefined, // CSP nonce for the <style data-x3ui-order> it inserts
   app: 'app',       // the id all saved state is keyed by
+  input: undefined, // 'touch': the document behaves as touch whatever pointer it has (a phone demo, a kiosk)
 });
 ```
 
@@ -59,6 +60,7 @@ A record saved under a different version reads as nothing stored.
 | `ui.confirm(...)`, `ui.contextMenu(...)` | Helpers. `contextMenu` returns a disposer and supports delegation with `for: '.row'` |
 | `ui.tooltips` | The tooltip controller (`hide()`); absent with `tooltips: false` or `elements: false` ([Tooltips](./?c=%2Ftooltip.md)) |
 | `ui.env()`, `ui.breakpoints` | `{touch, hover, compact, expanded, reducedMotion}`; `{compact: 640, expanded: 1024}` |
+| `ui.mq(query)` | `matchMedia` for the input queries (`pointer`, `any-pointer`, `hover`): with `input: 'touch'` they answer for a finger. Components ask this, not `matchMedia` |
 
 The sheets:
 

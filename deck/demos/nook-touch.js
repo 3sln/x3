@@ -1,19 +1,17 @@
-import {install} from '@3sln/ui';
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import {tutorial} from '@3sln/ui/nook/tutorial';
-import touch from '@3sln/ui/nook/touch';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
-import {deviceFrame} from './device.js';
+import {deviceFrame, installOnDevice} from './device.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 
 // An audiobook app on a phone (an iframe, so the nook's overlay and strip stay inside the phone): a book
 // list, a mini player with a real seek bar, and a tab bar the nook's handle overlays (the bar pads its end where the
 // handle sits). The seek bar sits right where a swipe along the bottom edge travels, and never reacts to it. The tabs
 // switch views inside the phone (nothing in it navigates the frame). The size presets (320, 390, 430) show 4, 5 and 6
-// quick slots; the phone is always whole, scaled down to fit its pane. On a device without a touch screen the touch layer is
-// attached by hand, so a mouse drag works too.
+// quick slots; the phone is always whole, scaled down to fit its pane. The page installs in touch mode, so a mouse
+// drag works like a finger.
 const LEN = 4 * 3600 + 12 * 60;
 const PAGE = `
 <style>
@@ -70,12 +68,11 @@ export default driver => {
       '<b>Hold</b> the nook until the ring fills, then let go: the nook\'s own options. <b>Hold, then drag</b>: every spot is outlined and the nearest one lit; let go to place it. Each orientation keeps its own spot. The strip and the menu then run along the new edge.',
       '<b>Width</b>: 320 shows four quick items, 390 five (the last is a switch: Dark reading), 430 six. <b>Rotate</b> turns the phone on its side; <b>Open full size</b> shows it at real scale.'));
     const say = narrate();
-    say('No touch screen? Drag with the mouse, or turn on touch in your browser\'s device toolbar (DevTools, Ctrl+Shift+M or ⌘⇧M) and reload.');
+    say('The phone is a touch device: drag with the mouse as you would with a finger. Hovering does nothing, as on a phone.');
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = install(doc, {app: 'nook-touch-demo'}), {commands, settings} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster, tutorial: tutorial({
-      medium: () => 'touch', // the phone is a touch device even when it is a mouse that drives it here
+    const ui = installOnDevice(doc, {app: 'nook-touch-demo'}), {commands, settings} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster, tutorial: tutorial({
       steps: [{id: 'speed', target: {command: 'player.speed'}, title: 'Speed lives here', body: 'Listening faster or slower is one tap away. Set it per book, or for everything.'}], // the app's own step
     })});
     const replay = Object.assign(container.ownerDocument.createElement('button'), {type: 'button', className: 'x3-secondary', textContent: 'Replay tour'});
@@ -146,8 +143,6 @@ export default driver => {
       : view === 'options' && say('Nook options: your own settings for the nook (side, sensitivity, vibration). Apps can\'t add to it.'));
     let spot = n.frame?.position;
     paint();
-    // The frame loads the touch layer itself on touch screens; attach it here too everywhere else.
-    if (!win.matchMedia('(any-pointer:coarse)').matches) offs.push((l => () => l.dispose())(n.frame.use(touch)));
     // Removing an iframe unloads its document without disconnecting its elements: disconnect the app first.
     signal.addEventListener('abort', () => { offs.forEach(f => f()); doc.body.replaceChildren(); n.dispose(); toaster.dispose(); ui.dispose(); container.replaceChildren(); });
   });

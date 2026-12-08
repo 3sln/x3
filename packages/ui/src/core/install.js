@@ -51,6 +51,11 @@ function build(doc, options) {
   const served = !!doc.querySelector('style[data-x3ui]');
   const adopted = served ? [css.anim] : [css.norm, tokens, css.base, css.anim].filter(s => options.norm !== false || s !== css.norm);
 
+  // `input: 'touch'` (a phone demo, a kiosk): the document behaves as touch whatever pointer it really has. The mouse is a finger
+  // (every pointer event says `touch`), nothing hovers, and the input queries answer coarse.
+  const touchMode = options.input === 'touch';
+  const mq = q => touchMode && /pointer|hover/.test(q) ? /coarse|none/.test(q) : !!win.matchMedia?.(q)?.matches;
+
   const ui = {
     version: VERSION, doc, win, options, css, disposed: false,
     /** The app id saved state is keyed by (`x3ui:v1:app:<app>:…`): nook preferences, keymap remaps, pick recents. */
@@ -58,11 +63,10 @@ function build(doc, options) {
     /** Tagged template (or plain string): a sheet built in THIS document's realm. Raw text, so CSS escapes survive. */
     sheet: (strings, ...values) => make(typeof strings === 'string' ? strings : String.raw(strings, ...values)),
     breakpoints: BREAKPOINTS,
-    env: () => {
-      const mq = q => !!win.matchMedia?.(q).matches;
-      return {touch: mq('(pointer:coarse)'), hover: mq('(hover:hover)'), compact: win.innerWidth < BREAKPOINTS.compact,
-        expanded: win.innerWidth >= BREAKPOINTS.expanded, reducedMotion: mq('(prefers-reduced-motion:reduce)')};
-    },
+    /** `matchMedia` for the input queries: with `input: 'touch'` the pointer is a finger whatever the device really has. */
+    mq,
+    env: () => ({touch: mq('(pointer:coarse)'), hover: mq('(hover:hover)'), compact: win.innerWidth < BREAKPOINTS.compact,
+      expanded: win.innerWidth >= BREAKPOINTS.expanded, reducedMotion: mq('(prefers-reduced-motion:reduce)')}),
     motion: win === globalThis ? sharedMotion : createMotion({window: win}),
     layers: createLayers(doc),
     place,
@@ -79,6 +83,13 @@ function build(doc, options) {
     },
   };
   disposers.push(trackViewport(doc), () => ui.layers.dispose());
+  if (touchMode) {
+    const root = doc.documentElement;
+    root.setAttribute('data-x3-input', 'touch');
+    root.style.setProperty('--x3-input', 'touch'); // hover styles ask for it (a style query reaches shadow roots; the attribute cannot)
+    disposers.push(() => { root.removeAttribute('data-x3-input'); root.style.removeProperty('--x3-input'); });
+    import('./touch-mode.js').then(m => ui.disposed || disposers.push(m.fingers(doc))); // lazy: only a phone demo or a kiosk
+  }
   // While a modal or a sheet is open the page behind it does not scroll (a swipe on the scrim moves nothing).
   ui.layers.addEventListener('change', () => doc.documentElement.classList.toggle('x3-lock', ui.layers.all.some(e => e.modal || e.el.presentation === 'sheet')));
   disposers.push(() => doc.documentElement.classList.remove('x3-lock'));

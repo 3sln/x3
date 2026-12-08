@@ -10,10 +10,15 @@
 // Presets are portrait sizes keyed by their width (320x640, 390x844, 430x932); Rotate swaps width and height
 // (844x390 in landscape). "Open full size" shows the device at 1:1 in a window-sized overlay that scrolls when the
 // window is smaller (Escape or Close returns); the iframe is never reparented or reloaded, so the page keeps its state.
+// Every page shown here installs through `installOnDevice(doc, options)` (`input: 'touch'`).
 // `beside` (the lab): other content sits next to the device, not under it, so only the bar and `reserve()` count.
 // `reserve()` (optional) is the height the pane keeps for things under the device (the lab's readout). An outer window
 // resize is forwarded to the page inside as a `resize`, so a gesture it is tracking cancels as it would on a phone.
+import {install} from '@3sln/ui';
 import {adopt} from './adopt.js';
+
+/** Installs the system into a phone page: it behaves as touch (no hover, a mouse is a finger), whatever drives the demo. */
+export const installOnDevice = (doc, options) => install(doc, {...options, input: 'touch'});
 
 export const PRESETS = [[320, 640], [390, 844], [430, 932]];
 const BORDER = 8;

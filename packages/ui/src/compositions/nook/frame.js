@@ -379,7 +379,7 @@ function build(win, ui, D) {
       }
       this.#offs.push(ui.i18n.watch(this.#ov, () => { this.#key = ''; this.#sync(); }));
       this.#load();
-      const g = this.#gen, mq = q => !!win.matchMedia?.(q).matches;
+      const g = this.#gen, mq = ui.mq;
       const parts = [mq('(any-pointer:coarse)') && import('./mobile.js'), (mq('(any-pointer:fine)') || !mq('(any-pointer:coarse)')) && import('./desktop.js')];
       for (const p of parts) p && p.then(m => { if (g === this.#gen) this.use(m.default); });
     }
@@ -461,7 +461,7 @@ function build(win, ui, D) {
       h.hidden = !shown;
       h.dataset.pos = spot;
       h.setAttribute('aria-label', T('Nook'));
-      live && win.matchMedia?.('(hover:hover)').matches ? this.#idleOn() : this.#idleOff();
+      live && ui.mq('(hover:hover)') ? this.#idleOn() : this.#idleOff();
       ui.overlayInset(shown && edgeOf(spot) === 'bottom' ? RESERVE : null);
       // first run in this app: one calm hint beside the nook (lazy, never again once shown)
       if (p.hinted) this.#hint = null; // shown (or reset since: then it may show again)

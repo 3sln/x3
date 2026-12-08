@@ -7,6 +7,7 @@
 import {sheet} from '../../internal/driver.js';
 import {isCell, ready} from '../../internal/cells.js';
 import {backStep} from '../../internal/back.js';
+import {hover} from '../../core/tokens.js';
 
 export const VIEW_CSS = `
 :host{display:block;container:x3settings/inline-size}
@@ -17,7 +18,7 @@ udom-special{display:contents}
 .cols{display:grid;gap:var(--x3-space-4);align-items:start}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .grp{font:inherit;color:inherit;display:flex;align-items:center;gap:var(--x3-space-2);inline-size:100%;min-block-size:max(2.75rem,var(--x3-hit,0px));padding:.5rem var(--x3-space-3);border:0;border-radius:var(--x3-radius-2);background:none;text-align:start}
-.grp:hover{background:var(--x3-state-hover)}
+${hover('.grp:hover{background:var(--x3-state-hover)}')}
 .grp[aria-current=true]{background:var(--x3-surface-3);font-weight:var(--x3-weight-strong)}
 .grp .lab{flex:1}
 :dir(rtl) :is(.grp,.back)>x3ui-icon{scale:-1 1}
@@ -27,7 +28,7 @@ h2:focus{outline:none}
 .back{align-self:start;min-block-size:max(var(--x3-control-h),var(--x3-hit,0px));margin-block-end:var(--x3-space-2)}
 .rows{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:var(--x3-space-3);--x3-field-inline-size:12rem}
 .row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:var(--x3-space-3) var(--x3-space-2);border-block-end:1px solid var(--x3-line);border-radius:var(--x3-radius-2);cursor:pointer}
-@media (hover:hover){.row:hover{background:var(--x3-state-hover)}}
+${hover('.row:hover{background:var(--x3-state-hover)}')}
 .row x3ui-select,.row button{cursor:pointer}
 .row input:not([type=range],[type=color]){cursor:text}
 .row udom-special{display:grid!important;justify-items:end;grid-column:2} /* dodo writes an inline display:contents */
@@ -110,7 +111,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     detach(host) { host.ac?.abort(); reconcile(host, []); },
   });
   // the shortcuts editor records keys: offered with a fine pointer, or once a key has been used (the keymap's own rule)
-  const fine = () => win.matchMedia?.('(any-pointer: fine)')?.matches ?? true;
+  const fine = () => ui.mq('(any-pointer: fine)');
   const bk = backStep(win, () => back()); // Android Back leaves a pushed group like the Back button, before it leaves the screen
   offs.push(() => bk.dispose());
   const edit = () => { if (resetting) resetting.edited = true; }; // an edit while Reset all is still saving: no Undo once it settles

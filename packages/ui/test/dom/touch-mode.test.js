@@ -1,0 +1,206 @@
+// Touch mode (P5.60): `install(doc, {input: 'touch'})` makes a document behave as touch whatever pointer drives it (a phone
+// demo, a kiosk), and hover only means hover everywhere else (a finger opens no hover surface, leaves no hover style).
+// Pages are iframes at the page's top-left, so a point in the iframe is the same point on the page for the real mouse.
+import {expect} from 'chai';
+import {executeServerCommand} from '@web/test-runner-commands';
+import {install} from '../../src/core/install.js';
+import {hover} from '../../src/core/tokens.js';
+import {install as installSelect} from '../../src/compositions/select/index.js';
+import {install as installToast} from '../../src/compositions/toast/index.js';
+import {medium} from '../../src/compositions/nook/tutorial.js';
+import {phone} from './nook-phone.js';
+
+const TOUCH = !navigator.userAgent.includes('Firefox');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+const until = async (fn, ms = 2500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
+const mouse = (type, x, y) => executeServerCommand('mouse', {type, x: Math.round(x), y: Math.round(y)});
+const touch = (type, x, y) => executeServerCommand('touch', {type, id: 1, x: Math.round(x), y: Math.round(y)});
+const centre = e => { const r = e.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; };
+
+const made = [];
+afterEach(async () => { for (const f of made.splice(0).reverse()) { try { await f(); } catch { /* gone */ } } });
+
+/** A page in an iframe at the top-left corner; `input: 'touch'` installs it in touch mode. */
+async function page(input, html = '', left = 0) {
+  const fr = document.createElement('iframe');
+  fr.style.cssText = `position:fixed;left:${left}px;top:0;border:0;inline-size:380px;block-size:500px;z-index:99999;background:#fff`;
+  fr.srcdoc = `<!doctype html><body style="margin:0;padding:24px">${html}`;
+  const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
+  document.body.append(fr);
+  await loaded;
+  const doc = fr.contentDocument, win = fr.contentWindow, ui = install(doc, {app: 'tm', input});
+  made.push(() => { ui.dispose(); fr.remove(); });
+  if (input) { // the pointer rewrite is a lazy module: wait until it is on
+    let seen = '';
+    doc.addEventListener('pointermove', e => { seen = e.pointerType; });
+    expect(await until(() => { doc.dispatchEvent(new win.PointerEvent('pointermove', {pointerType: 'mouse'})); return seen === 'touch'; })).to.equal(true);
+  }
+  await frames(2);
+  const at = e => { const r = e.getBoundingClientRect(), o = fr.getBoundingClientRect(); return {x: o.left + r.left + r.width / 2, y: o.top + r.top + r.height / 2}; }; // an element's centre on the page
+  return {fr, doc, win, ui, at, $: s => doc.querySelector(s)};
+}
+const tipOpen = doc => [...doc.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open'));
+const ICON = '<button id="b" class="x3-secondary" aria-label="Save" style="width:60px;height:44px"></button>';
+
+describe('touch mode: the document behaves as touch', () => {
+  it('the input queries answer a finger, the root says so, touch targets are used; outside touch mode nothing changes', async () => {
+    const t = await page('touch'), d = await page();
+    expect(t.ui.env().touch).to.equal(true);
+    expect(t.ui.env().hover).to.equal(false);
+    expect(t.ui.mq('(any-pointer:fine)')).to.equal(false);
+    expect(t.ui.mq('(any-pointer: coarse)')).to.equal(true);
+    expect(t.ui.mq('(prefers-reduced-motion:reduce)'), 'other queries are real').to.equal(t.win.matchMedia('(prefers-reduced-motion:reduce)').matches);
+    expect(t.doc.documentElement.getAttribute('data-x3-input')).to.equal('touch');
+    expect(d.doc.documentElement.hasAttribute('data-x3-input')).to.equal(false);
+    expect(d.ui.env().touch, 'a desktop browser is not touch').to.equal(false);
+    const hit = p => t.win.getComputedStyle(p.doc.documentElement).getPropertyValue('--x3-hit');
+    expect(hit(t), 'the touch target token').to.not.equal(hit(d));
+    expect(t.ui.env().touch && medium(t.ui), 'the nook tour picks its steps from the same place').to.equal('touch');
+    expect(medium(d.ui)).to.equal('desktop');
+  });
+
+  it('every pointer event says touch: hover, press, click', async () => {
+    const t = await page('touch', ICON), d = await page(undefined, ICON, 400);
+    for (const [p, want] of [[t, 'touch'], [d, 'mouse']]) {
+      const seen = {};
+      for (const k of ['pointerover', 'pointermove', 'pointerdown', 'pointerup', 'click']) p.$('#b').addEventListener(k, e => { seen[k] = e.pointerType; });
+      const c = p.at(p.$('#b'));
+      await mouse('move', c.x, c.y);
+      await mouse('click', c.x + 1, c.y);
+      await until(() => seen.click);
+      expect(seen, want).to.deep.equal({pointerover: want, pointermove: want, pointerdown: want, pointerup: want, click: want});
+    }
+  });
+
+  it('a mouse hover opens no tooltip; a press-hold names the button like a long-press; outside touch mode a hover still does', async () => {
+    const t = await page('touch', ICON), d = await page(undefined, ICON, 400);
+    let c = d.at(d.$('#b'));
+    await mouse('move', c.x, c.y);
+    expect(await until(() => tipOpen(d.doc)), 'a mouse hover shows the tooltip').to.equal(true);
+    c = t.at(t.$('#b'));
+    await mouse('move', c.x, c.y);
+    await sleep(900);
+    expect(tipOpen(t.doc), 'no hover tooltip in touch mode').to.equal(false);
+    await mouse('down', c.x, c.y);
+    expect(await until(() => tipOpen(t.doc), 1500), 'a held press names it').to.equal(true);
+    await mouse('up', c.x, c.y);
+  });
+
+  it('hover styles are off in touch mode, in the light DOM and in shadow roots; on without it', async () => {
+    const html = '<button id="b" class="x3-secondary" style="width:80px;height:44px">Go</button><div id="host" style="width:80px;height:44px"></div>';
+    const t = await page('touch', html), d = await page(undefined, html, 400);
+    const res = {};
+    for (const [k, p] of [['touch', t], ['plain', d]]) {
+      const root = p.$('#host').attachShadow({mode: 'open'});
+      root.adoptedStyleSheets = [p.ui.sheet(`b{display:block;inline-size:100%;block-size:100%;background:rgb(0,0,255)}${hover('b:hover{background:rgb(255,0,0)}')}`)];
+      root.innerHTML = '<b></b>';
+      res[k] = {root, b: p.$('#b')};
+      const c = p.at(res[k].b);
+      await mouse('move', c.x, c.y);
+      await sleep(250);
+      res[k].light = p.win.getComputedStyle(res[k].b).backgroundImage;
+      const h = p.at(p.$('#host'));
+      await mouse('move', h.x, h.y);
+      await sleep(250);
+      res[k].shadow = p.win.getComputedStyle(root.querySelector('b')).backgroundColor;
+    }
+    expect(res.plain.light, 'a hovered button').to.contain('gradient');
+    expect(res.touch.light, 'no hover style in touch mode').to.equal('none');
+    expect(res.plain.shadow).to.equal('rgb(255, 0, 0)');
+    expect(res.touch.shadow, 'shadow roots too').to.equal('rgb(0, 0, 255)');
+  });
+
+  it('a select opens as a sheet under a mouse click, a popover without touch mode', async () => {
+    const make = async input => {
+      const p = await page(input);
+      installSelect(p.ui);
+      const el = p.doc.createElement('x3ui-select');
+      el.setAttribute('aria-label', 'Items');
+      el.options = [{value: 'a', label: 'Apple'}, {value: 'b', label: 'Banana'}];
+      p.doc.body.append(el);
+      await frames(2);
+      const c = p.at(el.shadowRoot.querySelector('.trigger'));
+      await mouse('click', c.x, c.y);
+      expect(await until(() => el.open)).to.equal(true);
+      await frames(3);
+      return el.shadowRoot.querySelector('x3ui-popover').presentation;
+    };
+    expect(await make('touch')).to.equal('sheet');
+    expect(await make()).to.equal('popover');
+  });
+
+  it('a toast keeps running under a hovering mouse in touch mode, and pauses under one without it', async () => {
+    const run = async input => {
+      const p = await page(input);
+      const toasts = installToast(p.ui);
+      made.push(() => { toasts.clear(); toasts.dispose(); });
+      toasts.show('Saved', {timeout: 1200});
+      await until(() => p.doc.querySelector('x3ui-toasts')?.shadowRoot?.querySelector('.t') ?? p.doc.querySelector('.t'));
+      const t = p.doc.querySelector('x3ui-toasts').shadowRoot.querySelector('.t');
+      const c = p.at(t);
+      await mouse('move', c.x, c.y);
+      await sleep(1800);
+      return t.isConnected && !t.classList.contains('out');
+    };
+    expect(await run()).to.equal(true);
+    expect(await run('touch')).to.equal(false);
+  });
+});
+
+describe('touch mode: the nook', () => {
+  it('a mouse press-drag on the handle works like a finger: the strip opens, no touch layer is attached by hand', async () => {
+    const p = await phone(390, 560, {input: 'touch', app: 'tm-nook'});
+    made.push(() => p.dispose());
+    const off = p.sp.commands.register([
+      {name: 'tm.a', label: 'Back', icon: 'back', quick: 90, run() {}},
+      {name: 'tm.b', label: 'Play', icon: 'play', quick: 80, run() {}},
+    ]);
+    made.push(off);
+    expect(p.ui.env().touch).to.equal(true);
+    await sleep(600); // the frame loads its touch layer on its own
+    const c = centre(p.f.handle.firstChild);
+    await mouse('down', c.x, c.y);
+    for (let i = 1; i <= 8; i++) { await mouse('move', c.x - i * 12, c.y); await frames(1); }
+    expect(await until(() => p.f.root.querySelector('.ml .s')), 'the quick strip is open under a held mouse').to.be.ok;
+    await mouse('up', c.x - 96, c.y);
+  });
+
+  it('a mouse hovering the handle shows no hover strip', async () => {
+    const p = await phone(390, 560, {input: 'touch', app: 'tm-nook2'});
+    made.push(() => p.dispose());
+    p.sp.commands.register([{name: 'tm.a', label: 'Back', icon: 'back', quick: 90, run() {}}]);
+    const c = centre(p.f.handle.firstChild);
+    await mouse('move', c.x - 10, c.y - 10);
+    await mouse('move', c.x, c.y);
+    await sleep(700);
+    expect(p.f.root.querySelector('.qh'), 'nothing hovers').to.equal(null);
+    expect(p.f.root.querySelector('.s'), 'nothing opens').to.equal(null);
+  });
+});
+
+describe('hover only means hover: a real touch tap', () => {
+  it('a tap on an icon button shows no hover tooltip', async function () {
+    if (!TOUCH) this.skip(); // Firefox has no touch injection
+    const p = await page(undefined, ICON);
+    const c = p.at(p.$('#b'));
+    await touch('down', c.x, c.y);
+    await touch('up', c.x, c.y);
+    await sleep(900);
+    expect(tipOpen(p.doc)).to.equal(false);
+  });
+
+  it('a tap on a menu item opens no submenu by hover', async function () {
+    if (!TOUCH) this.skip();
+    const p = await page(undefined, '<x3ui-menu id="m"><button>Plain</button><x3ui-menu><button slot="trigger">More</button><button>Inner</button></x3ui-menu></x3ui-menu>');
+    const m = p.$('#m');
+    m.show({x: 100, y: 100});
+    await until(() => m.open);
+    await sleep(350);
+    const plain = m.querySelector(':scope > button'), c = p.at(plain);
+    await touch('down', c.x, c.y);
+    await touch('up', c.x, c.y);
+    await sleep(600);
+    expect(m.querySelector('x3ui-menu')?.open ?? false).to.equal(false);
+  });
+});

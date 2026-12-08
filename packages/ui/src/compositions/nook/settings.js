@@ -13,7 +13,7 @@ export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', sen
  * they apply; `defs` holds them all. `nook.enabled` and `nook.sensitivity` are commands too (when settings has the commands driver).
  */
 export function nookSettings(ui, {settings, commands, keymap}) {
-  const fl = settings.fields, win = ui.win, mq = q => !!win.matchMedia?.(q).matches;
+  const fl = settings.fields, win = ui.win, mq = ui.mq;
   const C = s => ui.i18n.cell(ui.doc.documentElement, t => t(s), 'x3ui.nook');
   const touch = mq('(any-pointer:coarse)'), touchOnly = touch && !mq('(any-pointer:fine)');
   const opts = list => derive(list.map(([, l]) => C(l)), (...labels) => list.map(([value], i) => ({value, label: labels[i]})));

@@ -10,6 +10,8 @@ import {overlay} from '../../src/internal/overlay.js';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 2500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const ui = install(document, {app: 'light-dismiss'});
+// the press code is requested by install itself: this runs before any surface of this file has opened
+const lightLoaded = await until(() => performance.getEntriesByType('resource').some(e => e.name.includes('core/light.js')));
 const TOUCH = navigator.userAgent.includes('Chrome');
 
 const cleanup = [];
@@ -239,5 +241,24 @@ describe('light dismiss: ui owns it', () => {
     cleanup.push(() => { try { n.hidePopover(); } catch { /* closed */ } });
     await mouse('click', OUT);
     expect(await until(() => !n.matches(':popover-open'))).to.equal(true);
+  });
+  it('the press code is loaded at install, so a press right after the very first surface opens dismisses it', async () => {
+    const fr = document.createElement('iframe');
+    fr.style.cssText = 'position:fixed;left:0;top:0;border:0;inline-size:380px;block-size:500px;z-index:99999;background:#fff';
+    fr.srcdoc = '<!doctype html><body style="margin:0">';
+    const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
+    document.body.append(fr);
+    cleanup.push(() => fr.remove());
+    await loaded;
+    const doc = fr.contentDocument, fui = install(doc, {app: 'ld-first'});
+    cleanup.push(() => fui.dispose());
+    expect(lightLoaded, 'requested at install, before any surface exists').to.equal(true);
+    const p = doc.createElement('x3ui-popover');
+    p.setAttribute('presentation', 'popover');
+    p.innerHTML = '<button>in</button>';
+    doc.body.append(p);
+    p.show({x: 200, y: 200});
+    await mouse('click', {x: 20, y: 480}); // at once: no wait after the open
+    expect(await until(() => !p.open), 'the very first surface closes on the very first press').to.equal(true);
   });
 });

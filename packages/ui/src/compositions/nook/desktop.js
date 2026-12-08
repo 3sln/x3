@@ -301,7 +301,7 @@ export default function attach(nook) {
       const win = ui.win, stop = () => { win.clearTimeout(inT); win.clearTimeout(outT); };
       h.addEventListener('pointerenter', e => {
         stop();
-        if (e.pointerType === 'touch' || !win.matchMedia?.('(hover:hover)').matches) return;
+        if (e.pointerType === 'touch' || !ui.mq('(hover:hover)')) return;
         inT = win.setTimeout(() => { if (!shown && !drag && !lsts?.isOpen && nook.handle === h && !nook.root.querySelector('x3ui-popover:popover-open, x3ui-menu[open]')) show('hover'); }, HOVER_IN);
       }, o);
       h.addEventListener('pointerleave', () => { win.clearTimeout(inT); if (shown === 'hover') away(); }, o);
