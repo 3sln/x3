@@ -50,7 +50,7 @@ export default driver => {
         .tabbar > *{flex:1;display:grid;place-items:center;min-block-size:3rem;padding:0;border:0;background:none;font:inherit;text-decoration:none;color:inherit;cursor:pointer}
         .tabbar [aria-current]{color:var(--x3-accent-text);font-weight:600}
       </style>
-      <x3ui-nook-frame app="nook-reading-demo" style="display:contents">
+      <x3ui-nook-frame app="nook-reading-demo" optional default="off" style="display:contents">
         <div class="appbar">Reading</div>
         <div class="rd">
           <div style="display:flex;gap:var(--x3-space-2);flex-wrap:wrap">

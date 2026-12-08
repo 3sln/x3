@@ -10,7 +10,7 @@ import {DEV} from '#dev';
 import {anchors} from '../../internal/anchors.js';
 import {DEFAULTS} from './settings.js';
 import {quickSlots, menuGroups, capFor, quickContext, pinned} from './model.js';
-import {SPOTS, ALL, orientationOf, resolveSpot, edgeOf, placementOf} from './position.js';
+import {SPOTS, ALL, orientationOf, resolveSpot, allowedSpot, edgeOf, placementOf} from './position.js';
 import {cell, derive} from '../../internal/cells.js';
 
 // The handle is a full circle (`--x3-nook-size` across, 64px by default) centred on the viewport's corner point or on
@@ -89,6 +89,7 @@ const btn = doc => {
   b.className = 'handle sp';
   b.setAttribute('part', 'handle');
   b.setAttribute('aria-haspopup', 'dialog');
+  b.tabIndex = -1; // out of the Tab order: the keyboard reaches the nook by its shortcuts (and a press never focuses it, see #wire)
   b.setAttribute('aria-expanded', 'false');
   b.append(doc.createElement('x3ui-icon'));
   b.firstChild.setAttribute('key', 'nook');
@@ -112,8 +113,8 @@ function build(win, ui, D) {
   const adopt = (root, norm) => { root.adoptedStyleSheets = [...(norm ? [ui.css.norm] : []), ui.css.base, D.css.frame]; }; // the overlay's buttons and fields need the reset
 
   win.customElements.define('x3ui-nook-frame', class X3NookFrame extends win.HTMLElement {
-    static observedAttributes = ['app', 'default', 'hand'];
-    #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #own = null; #vp = null;
+    static observedAttributes = ['app', 'default', 'optional', 'hand', 'blocked-portrait', 'blocked-landscape'];
+    #blocked = null; #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #own = null; #vp = null;
     #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}, position: null});
     #susp = false; #scoped = null; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null; #says = 0;
 
@@ -133,7 +134,14 @@ function build(win, ui, D) {
     get app() { return this.getAttribute('app') || ui.app || 'app'; }
     get prefs() { return {...this.#prefs}; }
     /** 'on' or 'off': whether the person has the nook on in this app. */
-    get mode() { return this.#prefs?.enabled ? 'on' : 'off'; }
+    get mode() { return this.#prefs && (this.optional ? this.#prefs.enabled : true) ? 'on' : 'off'; }
+    /**
+     * Whether the app lets people turn the nook off (the `optional` attribute). By default the nook is essential: it is on, there is no
+     * off switch in its options, the settings screen or search, and a remembered "off" is cleared. Allow it only when the app has
+     * another way to reach everything the nook offers.
+     */
+    get optional() { return this.hasAttribute('optional'); }
+    set optional(v) { this.toggleAttribute('optional', !!v); }
     get suspended() { return this.#susp; }
     /** A cell of {mode, suspended, handle (whether there is one), prefs, position}: commands that depend on the nook follow it. */
     get state() { return this.#state; }
@@ -152,15 +160,27 @@ function build(win, ui, D) {
      */
     get orientation() { return orientationOf(...this.#view()); }
     /** The spot the handle is at now (`bottom-right`, `top-center`, …), for the current orientation. */
-    get position() { return this.#prefs ? resolveSpot(this.#prefs, this.orientation, this.getAttribute('hand') === 'left' ? 'left' : 'right') : null; }
-    /** The spots the handle can be moved to in this orientation: the four corners and the middles of the two long edges. */
-    get spots() { return [...SPOTS[this.orientation]]; }
+    get position() { return this.#prefs ? allowedSpot(this.#prefs, this.orientation, this.getAttribute('hand') === 'left' ? 'left' : 'right', this.#blockedIn(this.orientation), win.innerWidth, win.innerHeight) : null; }
+    /** The spots the handle can be moved to in this orientation: the four corners and the middles of the two long edges, less the app's blocked ones. */
+    get spots() { return this.#allowed(this.orientation); }
+    /**
+     * The spots the app blocks, per orientation: `{portrait: ['bottom-right'], landscape: ['bottom-center']}` (also the attributes
+     * `blocked-portrait` and `blocked-landscape`, spot names separated by spaces; the property wins once set). A blocked spot is never
+     * offered, the default skips it, and a remembered one is replaced by the nearest allowed spot. With every spot of an orientation
+     * blocked the nook stays where the rules put it and cannot be moved there. Setting it re-evaluates at once.
+     */
+    get blockedPositions() { return {portrait: this.#blockedIn('portrait'), landscape: this.#blockedIn('landscape')}; }
+    set blockedPositions(v) { this.#blocked = v ? {portrait: [...(v.portrait ?? [])], landscape: [...(v.landscape ?? [])]} : null; if (this.#prefs) this.#load(); }
+    /** Whether the person can move the nook in this orientation (not when the app blocked every spot). */
+    get movable() { return this.spots.length > 0; }
+    #blockedIn(o) { return this.#blocked ? this.#blocked[o] ?? [] : (this.getAttribute(`blocked-${o}`) ?? '').split(/[\s,]+/).filter(Boolean); }
+    #allowed(o) { const b = this.#blockedIn(o); return SPOTS[o].filter(s => !b.includes(s)); }
     /** Where menus and popovers open from the handle: a `ui.place` placement, inward from its edge. */
     get placement() { return placementOf(this.position, this.matches(':dir(rtl)')); }
     /** Move the handle to `spot` in the current orientation (it keeps one spot per orientation). Resolves once stored. */
     async setPosition(spot) {
       const o = this.orientation;
-      if (!SPOTS[o].includes(spot)) throw new RangeError(`x3ui-nook-frame: ${spot} is not a spot in ${o}`);
+      if (!this.spots.includes(spot)) throw new RangeError(`x3ui-nook-frame: ${spot} is not an allowed spot in ${o}`);
       await this.setPref({[o]: spot});
     }
     #view() {
@@ -333,15 +353,15 @@ function build(win, ui, D) {
       this.#prefs = null;
       this.#vp = null;
       const T = s => ui.i18n.cell(this, t => t(s), 'x3ui.nook'), st = this.#state, group = T('Nook');
-      const off = derive([st, T('Nook is off'), T('Not while a dialog is open')], (s, no, modal) => (!s.prefs.enabled ? no : s.suspended ? modal : false));
+      const off = derive([st, T('Nook is off'), T('Not while a dialog is open')], (s, no, modal) => (s.mode === 'off' ? no : s.suspended ? modal : false));
       // the preferences are settings (nook.*): follow them, here and from other tabs or devices
       this.#defaults();
       this.#offs.push(() => { this.#own?.(); this.#own = null; });
       for (const k of Object.keys(DEFAULTS)) this.#offs.push(this.settings.cell(`nook.${k}`).onDirty(() => this.#load()));
       this.#offs.push(this.commands.register([
-        {name: 'nook.menu', label: T('Everything here'), icon: 'nook', group, listed: false, overLayers: true, disabled: off, run: () => this.open('menu')},
-        {name: 'nook.options', label: T('Nook options'), icon: 'settings', group, overLayers: true, disabled: off, run: () => this.open('options')},
-        {name: 'nook.move', label: T('Move nook'), icon: 'drag', group, overLayers: true, disabled: off, run: () => this.open('move')},
+        {name: 'nook.menu', label: T('Open menu'), icon: 'nook', group, listed: false, overLayers: false, disabled: off, run: () => this.open('menu')},
+        {name: 'nook.options', label: T('Nook options'), icon: 'settings', group, overLayers: false, disabled: off, run: () => this.open('options')},
+        {name: 'nook.move', label: T('Move nook'), icon: 'drag', group, overLayers: false, disabled: derive([off, T('Every spot is taken by the app')], (o, no) => o || (this.movable ? false : no)), run: () => this.open('move')},
       ]));
       const on = (target, type, fn) => { target.addEventListener(type, fn); this.#offs.push(() => target.removeEventListener(type, fn)); };
       on(ui.layers, 'change', this.#sync);
@@ -386,13 +406,19 @@ function build(win, ui, D) {
     }
 
     attributeChangedCallback() { if (this.#prefs) { this.#defaults(); this.#load(); } }
+    #migrate() {
+      if (!this.optional && this.#prefs.enabled === false) this.setPref({enabled: undefined}); // an off nobody may choose: cleared
+      if (D) D.optional.setValue(this.optional); // a remembered spot that is blocked or unknown is replaced by the allowed one nearest it (stored: it stays put if the block lifts)
+      const o = this.orientation, mine = this.#prefs[o];
+      if (mine && mine !== 'auto' && this.#allowed(o).length && mine !== this.position) this.setPref({[o]: this.position});
+    }
 
-    // The frame's `default="on"` is the default of nook.enabled while it is connected (a definition stacked on nook's
+    // `default="off"` (with `optional`) is the default of nook.enabled while it is connected (a definition stacked on nook's
     // own). `hand` is the side of the default spot, the bottom corner on the person's side.
     #defaults() {
       this.#own?.(); this.#own = null;
       const defs = D?.settingDefs;
-      if (defs && this.getAttribute('default') === 'on') this.#own = this.settings.define([{...defs.enabled, default: true}]);
+      if (defs && this.getAttribute('default') === 'off') this.#own = this.settings.define([{...defs.enabled, default: false}]);
     }
 
     #load() {
@@ -411,6 +437,7 @@ function build(win, ui, D) {
       if (this.#wired.has(el)) return;
       const ac = new win.AbortController(), o = {signal: ac.signal};
       const options = at => e => { e.preventDefault(); this.open('options', {at}); };
+      el.addEventListener('mousedown', e => e.preventDefault(), o); // pressing it never takes focus from the app: closing a surface returns focus to the app's element
       el.addEventListener('click', e => { if (!e.defaultPrevented) this.toggle('menu'); }, o);
       el.addEventListener('contextmenu', e => options({x: e.clientX, y: e.clientY})(e), o);
       el.addEventListener('keydown', e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) options()(e); }, o);
@@ -425,6 +452,7 @@ function build(win, ui, D) {
       const scoped = top ? S.scopes.findLast(s => s.layer && (s.layer === top.el || s.layer === top.container || top.el.contains?.(s.layer))) ?? null : null;
       this.#susp = !!top && !scoped;
       this.#scoped = this.#susp ? null : scoped;
+      this.#migrate();
       const mode = this.mode, h = this.#handle, spot = this.position;
       const key = `${mode}|${this.#susp}|${scoped?.name}|${spot}`;
 

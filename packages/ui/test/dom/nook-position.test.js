@@ -70,6 +70,7 @@ describe('nook position: the handle is a full circle at the edge', () => {
     expect([get('top-left'), get('bottom-right')]).to.deep.equal([foot, '0px']);
     await p.f.setPosition('left-center');
     expect(get('left-center')).to.equal(foot);
+    p.f.optional = true;
     p.f.setPref({enabled: false});
     expect(get('left-center'), 'off: nothing to make room for').to.equal('0px');
   });
@@ -185,6 +186,7 @@ describe('nook position: moving it by keyboard and mouse', () => {
   it('opening another surface, or turning the nook off, ends the move', async () => {
     p = await phone(390, 800);
     await p.f.open('move');
+    p.f.optional = true;
     p.f.setPref({enabled: false});
     expect(await until(() => !p.f.root.querySelector('.mv'))).to.equal(true);
   });
@@ -236,18 +238,104 @@ describe('nook position: openMenu({anchor}) reuses the menu from an app\'s own c
 });
 
 describe('nook position: the keyboard layer follows the edge', () => {
-  it('the arrow that opens the menu points away from the nook\'s edge, and the tooltip goes toward the page', async () => {
+  it('the tooltip goes toward the page, away from the nook\'s edge', async () => {
     p = await phone(800, 390);
-    for (const [spot, key, tip] of [['top-left', 'ArrowDown', 'right'], ['bottom-right', 'ArrowUp', 'left'], ['top-center', 'ArrowDown', 'right']]) {
+    for (const [spot, tip] of [['top-left', 'right'], ['bottom-right', 'left'], ['top-center', 'right']]) {
       await p.f.setPosition(spot);
       await frames(2);
       const h = p.handle();
-      h.focus({focusVisible: true});
+      h.dispatchEvent(new p.win.PointerEvent('pointerenter', {pointerType: 'mouse'}));
       expect(await until(() => h.dataset.tipPlacement === tip), `${spot}: tooltip`).to.equal(true);
-      h.dispatchEvent(new p.win.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, composed: true}));
-      expect(await until(() => p.f.root.querySelector('x3ui-popover.menu')?.open), `${spot}: ${key} opens the menu`).to.equal(true);
-      p.f.close();
-      await frames(2);
     }
+  });
+});
+
+describe('nook position: spots the app blocks (P5.52)', () => {
+  const stored = o => JSON.parse(localStorage.getItem(`x3ui:v1:app:ph:settings:nook.${o}`));
+  const zones = () => [...p.f.root.querySelectorAll('.mv .z')].map(z => z.dataset.pos);
+
+  it('a blocked spot is never offered: not in `spots`, not outlined by Move nook, not reached by its arrows; each orientation has its own list', async () => {
+    p = await phone(800, 390);
+    p.f.blockedPositions = {landscape: ['bottom-center', 'top-right'], portrait: ['left-center']};
+    expect(p.f.spots).to.have.members(SPOTS.landscape.filter(s => s !== 'bottom-center' && s !== 'top-right'));
+    await p.f.open('move');
+    expect(zones()).to.have.members(p.f.spots);
+    expect(zones()).to.not.include('bottom-center');
+    p.f.close();
+    await p.size(390, 800);
+    expect(p.f.spots, 'portrait has its own list').to.not.include('left-center');
+    expect(p.f.spots).to.include('right-center');
+    let threw = false;
+    try { await p.f.setPosition('left-center'); } catch { threw = true; }
+    expect(threw, 'moving to a blocked spot is refused').to.equal(true);
+  });
+
+  it('the attributes blocked-portrait and blocked-landscape are the same list, and the default skips a blocked spot', async () => {
+    p = await phone(800, 390);
+    expect(p.f.position).to.equal('bottom-right');
+    p.f.setAttribute('blocked-landscape', 'bottom-right bottom-center');
+    expect(await until(() => p.f.position === 'top-right'), 'the next spot on the same side').to.equal(true);
+    expect(p.f.blockedPositions).to.deep.equal({portrait: [], landscape: ['bottom-right', 'bottom-center']});
+  });
+
+  it('a remembered spot that becomes blocked moves to the nearest allowed one on its edge, and the stored value follows', async () => {
+    p = await phone(800, 390);
+    await p.f.setPosition('bottom-center');
+    p.f.blockedPositions = {landscape: ['bottom-center']};
+    expect(await until(() => p.f.position === 'bottom-right' || p.f.position === 'bottom-left'), 'same edge').to.equal(true);
+    expect(await until(() => stored('landscape') === p.f.position), 'stored, so it does not keep resolving against a stale value').to.equal(true);
+    p.f.blockedPositions = null;
+    await sleep(60);
+    expect(p.f.position, 'lifting the block does not undo it').to.not.equal('bottom-center');
+  });
+
+  it('an unknown stored value (an older version) is treated the same way', async () => {
+    localStorage.setItem('x3ui:v1:app:ph:settings:nook.landscape', JSON.stringify('top-center-ish'));
+    p = await phone(800, 390);
+    expect(SPOTS.landscape.includes(p.f.position), 'a real spot').to.equal(true);
+    expect(['auto', ...SPOTS.landscape], 'the settings layer drops a value that is not an option').to.include(p.f.prefs.landscape);
+  });
+
+  it('every spot blocked: the nook stays where the rules put it and cannot be moved', async () => {
+    p = await phone(800, 390);
+    p.f.blockedPositions = {landscape: [...SPOTS.landscape]};
+    await sleep(60);
+    expect(p.f.spots).to.deep.equal([]);
+    expect(p.f.movable).to.equal(false);
+    expect(p.f.position, 'it keeps the spot it had').to.equal('bottom-right');
+    expect(await p.f.open('move'), 'there is nothing to choose').to.equal(null);
+  });
+});
+
+describe('nook: on by default, and the app decides whether it can be turned off (P5.52)', () => {
+  const key = 'x3ui:v1:app:ph:settings:nook.enabled';
+  const optionsText = async () => { await p.f.open('options'); await until(() => p.f.root.querySelector('x3ui-menu')); return p.f.root.querySelector('x3ui-menu').textContent; };
+
+  it('on by default, with no attribute at all, and not optional', async () => {
+    p = await phone(390, 800);
+    expect(p.f.optional).to.equal(false);
+    expect(p.f.mode).to.equal('on');
+    expect(p.f.handle).to.not.equal(null);
+  });
+
+  it('not optional: no off item in nook options or the settings, and a stored off is ignored and cleared', async () => {
+    localStorage.setItem(key, 'false');
+    p = await phone(390, 800);
+    expect(p.f.mode, 'a remembered off is ignored').to.equal('on');
+    expect(await until(() => localStorage.getItem(key) === null || JSON.parse(localStorage.getItem(key)) !== false), 'and cleared').to.equal(true);
+    expect(await optionsText()).to.not.contain('Turn the nook off');
+    expect(p.sp.settings.list().map(f => f.id), 'not in the settings screen').to.not.include('nook.enabled');
+  });
+
+  it('optional: the off item is there, works, and persists', async () => {
+    p = await phone(390, 800);
+    p.f.optional = true;
+    expect(await optionsText()).to.contain('Turn the nook off');
+    expect(p.sp.settings.list().map(f => f.id), 'in the settings screen').to.include('nook.enabled');
+    await p.f.setPref({enabled: false});
+    expect(await until(() => p.f.mode === 'off')).to.equal(true);
+    expect(JSON.parse(localStorage.getItem(key))).to.equal(false);
+    p.f.optional = false;
+    expect(await until(() => p.f.mode === 'on'), 'the app took the choice away').to.equal(true);
   });
 });

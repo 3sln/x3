@@ -38,7 +38,7 @@ const put = (k, v) => { ({seek: () => { seek = v; }, speed: () => { speed = v; }
 function mount({hand = 'right', quick = true} = {}) {
   const f = document.createElement('x3ui-nook-frame');
   f.setAttribute('app', 'm');
-  f.setAttribute('default', 'on');
+  f.setAttribute('optional', '');
   f.setAttribute('hand', hand);
   f.innerHTML = '<main style="block-size:100vh"><input id="field"></main>';
   document.body.append(f);
@@ -789,7 +789,7 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
     ...(six ? [{name: 'r.mark', label: 'Bookmark', icon: 'bookmark', quick: 30, run: () => log.push(['mark'])}] : []),
   ]);
   localStorage.setItem('x3ui:v1:app:app:settings:nook.hinted', 'true');
-  doc.body.innerHTML = `<x3ui-nook-frame app="p" default="on" hand="${hand}"><main style="block-size:100vh"></main></x3ui-nook-frame>`;
+  doc.body.innerHTML = `<x3ui-nook-frame app="p" optional hand="${hand}"><main style="block-size:100vh"></main></x3ui-nook-frame>`;
   const f = doc.querySelector('x3ui-nook-frame');
   expect(await until(() => !!f.handle), 'the nook is up').to.equal(true);
   const layer = f.use(attach);
@@ -1206,3 +1206,24 @@ describe('nook mobile: quick items across, groups down (P5.51)', () => {
   });
 });
 const slotY = (sl, i) => { const b = sl[i].getBoundingClientRect(); return b.top + b.height / 2; };
+
+describe('nook mobile: hold then drag in a demo-like page of its own (P5.52)', () => {
+  it('the ring fills, the outlines show, and release places the nook (the layer attached with use(), as the deck demos do)', async () => {
+    const {phone} = await import('./nook-phone.js');
+    const p = await phone(Math.min(390, innerWidth), Math.min(844, innerHeight), {hand: 'right'}); // the touch must land inside the page
+    try {
+      p.f.use(attach);
+      await frames(3);
+      const r = p.handle().firstChild.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      await input('down', x, y);
+      await sleep(TH.hold + 80);
+      expect(await until(() => !!p.f.root.querySelector('.ml .rg[data-held]')), 'the ring filled').to.equal(true);
+      await input('move', x - 30, y - 30);
+      await input('move', 8, 8);
+      expect(await until(() => p.f.root.querySelectorAll('.mv .z').length === p.f.spots.length), 'every allowed spot is outlined').to.equal(true);
+      await input('up', 8, 8);
+      expect(await until(() => p.f.position === 'top-left'), 'placed').to.equal(true);
+      expect(p.f.root.querySelector('x3ui-popover.menu'), 'no menu').to.equal(null);
+    } finally { await p.dispose(); }
+  });
+});

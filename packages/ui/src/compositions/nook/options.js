@@ -33,12 +33,13 @@ export function open(nook, view, {ui, at, from}) {
     {label: T('Guide'), icon: 'info', run: () => nook.open('guide')},
     keys && {label: T('Keyboard shortcuts'), icon: 'keyboard', run: () => nook.open('keys')},
     {label: T('Quick items'), icon: 'star', run: () => nook.open('quick-items')},
+    flip('labels', 'Show labels', !!p.labels),
     '-',
-    {label: T('Move nook'), icon: 'drag', run: () => nook.open('move')},
+    nook.movable && {label: T('Move nook'), icon: 'drag', run: () => nook.open('move')},
     touch && {label: T('Swipe sensitivity'), items: pick('sensitivity', [['gentle', T('Gentle')], ['normal', T('Normal')], ['quick', T('Quick')]])},
     touch && 'vibrate' in ui.win.navigator && flip('haptics', 'Vibration', p.haptics),
     km && !touchOnly && flip('holdHints', 'Hints while holding a key', p.holdHints ?? km.configure().holdHints),
-    {label: T('Turn the nook off'), run: () => nook.setPref({enabled: false})},
+    nook.optional && {label: T('Turn the nook off'), run: () => nook.setPref({enabled: false})},
     '-',
     {label: T('Reset nook for this app'), async run() {
       if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Every nook setting for this app goes back to its default.'), confirm: T('Reset'), danger: true})) nook.reset();

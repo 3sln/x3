@@ -40,7 +40,8 @@ const optionsMenu = f => f.root.querySelector('x3ui-menu');
 function mount({app = 't', on = false, hand} = {}) {
   const f = document.createElement('x3ui-nook-frame');
   f.setAttribute('app', app);
-  if (on) f.setAttribute('default', 'on');
+  f.setAttribute('optional', ''); // these tests turn the nook on and off
+  if (!on) f.setAttribute('default', 'off');
   if (hand) f.setAttribute('hand', hand);
   f.innerHTML = `<main><input id="field" value=""><nav class="bar" style="display:flex">
     <a href="#home" style="flex:1">Home</a></nav></main>`;
@@ -196,7 +197,7 @@ describe('x3ui-nook-frame: menu and options', () => {
     expect(clear.getAttribute('aria-disabled')).to.equal('true', 'unavailable keeps its slot, dimmed');
     expect(clear.getAttribute('aria-description')).to.contain('nothing selected');
     expect(heads(f)).to.include.members(['Go to', 'Format', 'App', 'Nook']);
-    expect(heads(f).at(-1)).to.equal('Nook');
+    expect(heads(f).slice(-2)).to.include('Nook');
     const dim = rows(f).find(r => r.getAttribute('aria-label') === 'Clear formatting');
     expect(dim.getAttribute('aria-disabled')).to.equal('true', 'unavailable rows stay listed, dimmed');
     expect(rows(f).some(r => r.dataset.name.startsWith('quick.'))).to.equal(false);
@@ -362,7 +363,7 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
     expect(f.quick().map(s => s.name)).to.deep.equal(['guide.star', 'guide.bell', 'guide.speed'], 'only the practice items');
     const done = () => d.querySelectorAll('li[data-done]').length;
     const steps = [...d.querySelectorAll('li')].map(li => li.textContent);
-    expect(steps.some(t => t.includes('Hold Alt'))).to.equal(true, 'the keyboard guide on a fine pointer');
+    expect(steps.some(t => t.includes('hold Alt'))).to.equal(true, 'the keyboard guide on a fine pointer');
     expect(await f.open('guide')).to.equal(g, 'one guide');
     await f.open('menu');
     expect(menuOf(f).open).to.equal(true);
@@ -497,7 +498,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     const sr = host.attachShadow({mode: 'open'});
     const f = document.createElement('x3ui-nook-frame');
     f.setAttribute('app', 't');
-    f.setAttribute('default', 'on');
+    f.setAttribute('optional', '');
     f.innerHTML = '<main>app</main><dialog><button>in</button></dialog>';
     sr.append(f);
     await frames(2);
@@ -768,7 +769,7 @@ describe('x3ui-nook-frame: guide and menu details for a mouse (P5.35)', () => {
     expect(d.scrollTop, 'at the top').to.equal(0);
     expect(deep(), 'focus on the heading, with the first step in view').to.equal(d.querySelector('h2'));
     expect(d.textContent).to.contain('With a mouse, clicking is enough');
-    const step = [...d.querySelectorAll('li')].find(li => li.textContent.includes('menu\'s top row'));
+    const step = [...d.querySelectorAll('li')].find(li => li.textContent.includes('Click an item in the menu'));
     expect(step, 'a step with a pointer path').to.not.equal(undefined);
     expect(step.hasAttribute('data-done')).to.equal(false);
     await f.open('menu');

@@ -1,11 +1,11 @@
 // Nook's own options as settings, in the settings driver nook is installed with (group "Nook", ids `nook.*`),
 // and the `nook.slots` field type: which commands fill the quick slots, in what order (null: the app's `quick`).
-import {derive} from '../../internal/cells.js';
+import {cell, derive} from '../../internal/cells.js';
 import {quickSlots, isOwn, quickContext, orderFor} from './model.js';
 import {SPOTS, NAMES} from './position.js';
 
 /** Every nook preference and what it is until the person (or the frame's attributes) say otherwise. */
-export const DEFAULTS = {enabled: false, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, quick: null, labels: false};
+export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, quick: null, labels: false};
 
 /**
  * Define nook's settings for the nook driver: returns `{defs: {key: def}, dispose()}`. Touch-only options
@@ -18,10 +18,10 @@ export function nookSettings(ui, {settings, commands, keymap}) {
   const touch = mq('(any-pointer:coarse)'), touchOnly = touch && !mq('(any-pointer:fine)');
   const opts = list => derive(list.map(([, l]) => C(l)), (...labels) => list.map(([value], i) => ({value, label: labels[i]})));
   const spots = o => opts([['auto', 'Automatic'], ...SPOTS[o].map(p => [p, NAMES[p]])]);
-  const group = C('Nook');
+  const group = C('Nook'), optional = cell(false); // whether the app lets people turn the nook off (the frame sets it)
   const offType = fl.type('nook.slots', slotsType(ui, commands));
   const list = [
-    {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), command: {icon: 'nook', overLayers: true}},
+    {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), when: optional, command: {icon: 'nook', overLayers: true}},
     {id: 'portrait', type: 'choice', label: C('Position, portrait'), description: C('Where the nook sits while the screen is taller than wide'), options: spots('portrait')},
     {id: 'landscape', type: 'choice', label: C('Position, landscape'), description: C('Where the nook sits while the screen is wider than tall'), options: spots('landscape')},
     {id: 'labels', type: 'toggle', label: C('Show labels'), description: C('Name every action in the nook menu, not only on hover')},
@@ -39,7 +39,7 @@ export function nookSettings(ui, {settings, commands, keymap}) {
     if (t ? touch && (d.id !== 'haptics' || 'vibrate' in win.navigator) : !k || (keymap && !touchOnly)) now.push(defs[d.id]);
   }
   const off = settings.define(now);
-  return {defs, dispose() { off(); offType(); }};
+  return {defs, optional, dispose() { off(); offType(); }};
 }
 
 const list = v => Array.isArray(v) && v.every(n => typeof n === 'string');

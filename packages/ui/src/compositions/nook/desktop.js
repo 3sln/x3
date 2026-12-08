@@ -13,8 +13,8 @@
 //   - a pending sequence: the keymap's `<x3ui-key-hints>`, mounted in the nook's root and placed by the
 //     `hints` anchor the frame provides, so candidates surface beside the nook; while it is mounted the
 //     sequence waits for the next key, Escape, a click or blur (no timeout: review D9);
-//   - the handle with keyboard focus: the same badged strip shows, digits 1..9 pick and ArrowUp opens
-//     the menu (the arrow pointing away from the nook's edge); `aria-keyshortcuts` names the menu's keys (the tooltip shows them).
+//   - the arrow lists (lists.js, lazy): Alt+Left/Right the quick items, Alt+Up/Down the groups, numbered, with type-to-filter;
+//   - the handle itself is out of the Tab order and a press never focuses it; `aria-keyshortcuts` names the menu's keys (the tooltip shows them).
 //
 // A slot that asks (a 3+ option choice, a range, a command with params) gets the fields resolver's keyboard
 // presentation: `hint` (the row turns into its numbered options, or a readout the arrows step; releasing Alt sets
@@ -28,7 +28,7 @@ import {anchors} from '../../internal/anchors.js';
 import {derive} from '../../internal/cells.js';
 import {paramsOf, read} from '../fields/schema.js';
 import {provideFast, FAST_CSS} from '../fields/fast.js';
-import {basisOf, dockPoint, sideOf} from './position.js';
+import {dockPoint, sideOf, NAMES} from './position.js';
 
 export const DESKTOP_CSS = `
 .qh{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg)}
@@ -47,15 +47,17 @@ export const DESKTOP_CSS = `
 .qh li{display:flex;align-items:center;gap:var(--x3-space-2);padding:.1rem 0}
 .qh li span{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qh li kbd{font-size:var(--x3-text-xs)}
+.qh[data-kind=hover]{pointer-events:auto}
+.qh[data-kind=hover] .q{cursor:pointer}
+.qh[data-kind=hover] .q:hover{background:var(--x3-surface-3)}
 .sr{position:fixed;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 x3ui-key-hints{padding:0;background:none;border-radius:0;box-shadow:none}
-.handle:focus-visible{opacity:1;outline:none}
-.handle:focus-visible::before{outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
 @media (forced-colors:active){.qh .card{border:1px solid CanvasText;box-shadow:none}.qh .q[data-on]{outline:1px solid CanvasText}}
 `;
 
+const HOVER_IN = 300, HOVER_OUT = 250; // ms: the hover strip's intent delay and its grace after the pointer leaves
+const DRAG = 6; // px a mouse press travels before it is a drag (a move), not a click
 const SLOTS = 9; // Alt+1..9
-const away = spot => { const a = basisOf(spot).away; return a.y < 0 ? 'ArrowUp' : a.y > 0 ? 'ArrowDown' : a.x > 0 ? 'ArrowRight' : 'ArrowLeft'; };
 const MAX_REST = 8; // other Alt chords listed under the strip
 const ITEM = 72, PAD = 16; // a strip item and the card's inline padding, in px: one row, as many as fit
 
@@ -68,7 +70,9 @@ export default function attach(nook) {
   const fast = [built(ui, FAST_CSS)];
 
   const offs = [], wired = new Set();
-  let dead = false, ready = false, card = null, shown = null, ix = null, hints = null, seq = null;
+  let inT = 0, outT = 0; // the hover strip's intent and grace timers
+  const away = () => { ui.win.clearTimeout(outT); outT = ui.win.setTimeout(() => { if (shown === 'hover') hide(); }, HOVER_OUT); };
+  let drag = null, dead = false, ready = false, card = null, shown = null, ix = null, hints = null, seq = null;
 
   /* ---- the nook's own keys: one registration per surface, remappable by id ---- */
   const C = (s, p) => ui.i18n.cell(nook, t => t(s, p), 'x3ui.nook');
@@ -84,16 +88,19 @@ export default function attach(nook) {
     getValue: () => off.getValue() || (!slots()[i] && tr('No quick item in this slot')),
     hasValue: () => true,
   });
-  const surface = (name, view, keys, more) => ({name, keys, group, overLayers: true, disabled: off, run: () => nook.open(view), ...more});
+  const surface = (name, view, keys, more) => ({name, keys, group, overLayers: false, disabled: off, run: () => nook.open(view), ...more});
   offs.push(cmds.register([
-    surface('nook.menu', 'menu', ['Alt+M'], {label: C('Everything here'), icon: 'nook', listed: false}),
+    surface('nook.menu', 'menu', ['Alt+M'], {label: C('Open menu'), icon: 'nook', listed: false}),
+    // the keyboard's strips: Alt+Left/Right the quick items, Alt+Up/Down the groups (lists.js)
+    {name: 'nook.across', keys: ['Alt+ArrowLeft', 'Alt+ArrowRight'], group, overLayers: false, listed: false, label: C('Quick items'), disabled: off, run: () => list('quick')},
+    {name: 'nook.down', keys: ['Alt+ArrowUp', 'Alt+ArrowDown'], group, overLayers: false, listed: false, label: C('Groups'), disabled: off, run: () => list('groups')},
     surface('nook.options', 'options', ['Alt+,'], {label: C('Nook options'), icon: 'settings'}),
     // below <x3ui-search> (0) and the palette (-10): with either loaded, Mod+K opens it; without, the menu's field
-    surface('nook.find', 'find', ['Mod+K'], {label: C('Find an action'), icon: 'search', listed: false, allowInEditable: true, priority: -20}),
+    surface('nook.find', 'find', ['Mod+K'], {label: C('Find an action'), icon: 'search', group: undefined, overLayers: true, listed: false, allowInEditable: true, priority: -20}),
     surface('nook.guide', 'guide', ['Alt+G'], {label: C('Guide'), icon: 'info'}),
-    surface('nook.keys', 'keys', ['?'], {label: C('Keyboard shortcuts'), icon: 'keyboard'}),
+    surface('nook.keys', 'keys', ['?'], {label: C('Keyboard shortcuts'), icon: 'keyboard', group: undefined}),
     ...Array.from({length: SLOTS}, (_, i) => ({
-      name: `quick.${i + 1}`, keys: [`Alt+${i + 1}`], group, overLayers: true, listed: false,
+      name: `quick.${i + 1}`, keys: [`Alt+${i + 1}`], group, overLayers: false, listed: false,
       label: C('Quick item {n}', {n: i + 1}),
       disabled: slot(i),
       run: () => quick(i, 'alt-digit'),
@@ -116,17 +123,28 @@ export default function attach(nook) {
     const x = ix ?? nook.interaction();
     const r = await nook.runQuick(i, {source, signal: x.signal});
     if (x !== ix) x.end();
-    const s = r.expand;
-    if (!s || !nook.handle) return r;
-    const fs = paramsOf(s), f = fs[0], fl = nook.settings.fields;
-    provideFast(fl, ui);
-    if (fs.length === 1 && fl.presentation(f, {surface: 'nook', input: 'keyboard'}) === 'hint') return hint(s, f, source === 'alt-digit'), r;
-    const {present} = await import('./present.js');
-    await present(nook, s, {ui, input: 'keyboard', ...dockPoint(nook.position, nook.handle.getBoundingClientRect())});
+    if (r.expand && nook.handle) await ask(r.expand, source);
     return r;
   }
+  /** A command that asks (a choice, a range, params): the keyboard presentation. */
+  async function ask(s, source) {
+    const fs = paramsOf(s), f = fs[0], fl = nook.settings.fields;
+    provideFast(fl, ui);
+    if (fs.length === 1 && fl.presentation(f, {surface: 'nook', input: 'keyboard'}) === 'hint') return hint(s, f, source === 'alt-digit');
+    const {present} = await import('./present.js');
+    await present(nook, s, {ui, input: 'keyboard', ...dockPoint(nook.position, nook.handle.getBoundingClientRect())});
+  }
 
-  /* ---- hint: a slot that asks, answered in the row beside the nook (Alt still held, or the handle focused) ---- */
+  /* ---- the keyboard lists (lists.js, lazy) ---- */
+  let lst = null, lsts = null;
+  async function list(kind) {
+    if (!nook.handle || dead) return;
+    lst ??= import('./lists.js').then(m => m.lists(nook, {ui, quick, ask, speak, hide}));
+    const l = lsts = await lst;
+    if (!dead && l.open(kind)) nook.dispatchEvent(new ui.win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: kind === 'quick' ? 'across' : 'down'}}));
+  }
+
+  /* ---- hint: a slot that asks, answered in the row beside the nook (Alt still held) ---- */
   let hinting = null;
   function hint(s, f, alt) {
     hinting?.(false);
@@ -145,8 +163,6 @@ export default function attach(nook) {
       ac.abort(); x.end();
       ctl.end(commit);
       hide();
-      const h = nook.handle;
-      if (h && h.getRootNode().activeElement === h) show('focus'); // the nook still has focus: its numbered strip stays
     };
     x.signal.addEventListener('abort', () => finish(false));
     // this layer owns the keyboard until it finishes: nothing reaches the keys driver or the hold controller
@@ -184,6 +200,8 @@ export default function attach(nook) {
       card.setAttribute('aria-hidden', 'true');
       card.setAttribute('inert', '');
       card.dataset.x3Layer = 'none'; // never a layer: it blocks nothing and nothing suspends it
+      card.addEventListener('pointerenter', () => ui.win.clearTimeout(outT)); // the pointer moved from the handle onto the hover strip
+      card.addEventListener('pointerleave', () => { if (shown === 'hover') away(); });
     }
     if (card.parentNode !== root) root.append(card);
     const row = el('div', 'row');
@@ -197,12 +215,14 @@ export default function attach(nook) {
       b.dataset.name = s.name;
       b.toggleAttribute('data-off', !s.enabled);
       b.toggleAttribute('data-on', !!s.checked);
+      if (kind === 'hover') b.addEventListener('click', () => { hide(); quick(i, 'hover'); });
       row.append(b);
     });
     const mac = !!keys?.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
     const hd = el('div', 'hd', ...(badge ? [el('kbd', '', alt)] : []), help || tr('Quick items'));
     const list = rest.length ? el('ul', '', ...rest.slice(0, MAX_REST).map(c => el('li', '', el('span', '', String(c.label ?? '')), el('kbd', '', c.keys)))) : '';
     card.replaceChildren(el('div', 'card', hd, ctl ?? row, ctl ? '' : list));
+    card.toggleAttribute('inert', kind !== 'hover'); // the hover strip is clickable; every other strip is passive
     card.dataset.kind = shown = kind;
     if (!card.matches(':popover-open')) card.showPopover();
     anchors(ui).place(card, 'hints', {shape: 'row'});
@@ -217,6 +237,7 @@ export default function attach(nook) {
   // Alt held: answer the keymap's `hold` before the generic hints list does (it listens later)
   const onHold = e => {
     const d = e.detail;
+    if (d && lsts?.isOpen) { e.stopImmediatePropagation(); return; }
     if (!d) { if (shown === 'hold') hide(); return; }
     if (d.fam !== 'Alt' || !show('hold', d.candidates.filter(c => !/^quick\./.test(c.id)))) return;
     e.stopImmediatePropagation();
@@ -256,7 +277,7 @@ export default function attach(nook) {
     sync();
   }
 
-  /* ---- each handle element: shortcuts named, focus shows the strip, digits pick ---- */
+  /* ---- each handle element: shortcuts named, the tooltip beside it, a mouse drag moves it ---- */
   const label = h => {
     const v = (keys?.keysOf('nook.menu') ?? []).filter(k => !/\s/.test(k.trim())).map(k => { try { return aria(k, {mac: keys.isMac}); } catch { return ''; } }).filter(Boolean);
     v.length ? h.setAttribute('aria-keyshortcuts', v.join(' ')) : h.removeAttribute('aria-keyshortcuts');
@@ -275,21 +296,57 @@ export default function attach(nook) {
       side();
       nook.addEventListener('x3ui-nook-change', side, o); // it moves
       h.addEventListener('pointerenter', side, o);
-      h.addEventListener('pointerover', () => { if (shown) ui.tooltips?.hide(); }, o); // the strip or row is already beside it: a hover cancels the tooltip's timer
-      // after this task: focus can come back while a popover is still closing, and none may open during that
-      h.addEventListener('focus', () => { side(); queueMicrotask(() => { if (h.matches(':focus-visible') && !hinting) show('focus'); }); }, o);
-      h.addEventListener('blur', () => { if (shown === 'focus') hide(); }, o);
-      h.addEventListener('keydown', e => {
-        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-        const n = /^Digit([1-9])$/.exec(e.code)?.[1];
-        if (n && nook.quick()[n - 1]) { e.preventDefault(); quick(n - 1, 'handle'); }
-        else if (e.key === away(nook.position)) { e.preventDefault(); nook.open('menu'); } // the arrow pointing away from the edge
-        else if (e.key === 'Escape' && shown === 'focus') hide();
+      // hovering with a mouse or pen (a pointer that can hover) shows the quick items after a short intent delay; leaving
+      // the handle and the strip hides it after a short grace. Never on touch, never on focus.
+      const win = ui.win, stop = () => { win.clearTimeout(inT); win.clearTimeout(outT); };
+      h.addEventListener('pointerenter', e => {
+        stop();
+        if (e.pointerType === 'touch' || !win.matchMedia?.('(hover:hover)').matches) return;
+        inT = win.setTimeout(() => { if (!shown && !drag && !lsts?.isOpen && nook.handle === h && !nook.root.querySelector('x3ui-popover:popover-open, x3ui-menu[open]')) show('hover'); }, HOVER_IN);
       }, o);
-      return () => { ac.abort(); wired.delete(h); h.removeAttribute('aria-keyshortcuts'); delete h.dataset.tipPlacement; if (shown === 'focus') hide(); };
+      h.addEventListener('pointerleave', () => { win.clearTimeout(inT); if (shown === 'hover') away(); }, o);
+      h.addEventListener('pointermove', () => { if (shown === 'hover') ui.tooltips?.hide(); }, o); // the strip says enough: no tooltip beside it
+      h.addEventListener('pointerdown', () => { stop(); if (shown === 'hover') hide(); }, o);
+      nook.addEventListener('x3ui-nook-open', () => { stop(); if (shown === 'hover') hide(); }, o);
+      h.addEventListener('pointerover', () => { if (shown) ui.tooltips?.hide(); }, o); // the strip or row is already beside it: a hover cancels the tooltip's timer
+      // a mouse or pen drags the nook to move it: past DRAG px a press-and-move starts the move (no hold; a plain click
+      // still opens the menu). When the touch layer (mobile.js) is attached it takes every pointer, mouse included, so this stands aside.
+      h.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'touch' || 'gestures' in h.dataset || e.button !== 0 || e.isPrimary === false || drag) return;
+        const x0 = e.clientX, y0 = e.clientY, id = e.pointerId, g = new ui.win.AbortController(), on = (t, type, fn) => t.addEventListener(type, fn, {capture: true, signal: g.signal});
+        let mv = null, ix = null;
+        drag = g;
+        const swallow = e2 => { e2.preventDefault(); e2.stopImmediatePropagation(); };
+        const end = place => {
+          g.abort(); drag = null; ix?.end();
+          if (!ix) return; // never became a drag: the click stands
+          if (mv) place ? mv.commit() : mv.cancel();
+          h.addEventListener('click', swallow, true); // the click that follows a drag opens nothing
+          ui.win.setTimeout(() => h.removeEventListener('click', swallow, true), 0);
+        };
+        on(ui.win, 'pointermove', async m => {
+          if (m.pointerId !== id) return;
+          if (!mv && !ix && Math.hypot(m.clientX - x0, m.clientY - y0) > DRAG) {
+            ix = nook.interaction();
+            ix.signal.addEventListener('abort', () => end(false));
+            ui.tooltips?.hide(); hide();
+            const {begin} = await import('./move.js');
+            if (!drag || drag !== g) return;
+            mv = begin(nook, {ui, caption: p => tr('Let go to move to {position}', {position: tr(NAMES[p])})});
+          }
+          if (mv) { m.preventDefault(); mv.at(m.clientX, m.clientY); }
+        });
+        on(ui.win, 'pointerup', u => { if (u.pointerId === id) end(true); });
+        on(ui.win, 'pointercancel', u => { if (u.pointerId === id) end(false); });
+        on(ui.win, 'keydown', k => { if (k.key === 'Escape' && (mv || ix)) { k.preventDefault(); k.stopImmediatePropagation(); end(false); } });
+        on(ui.win, 'selectstart', s => { if (mv || ix) s.preventDefault(); });
+      }, o);
+      return () => { ac.abort(); drag?.abort(); drag = null; wired.delete(h); h.removeAttribute('aria-keyshortcuts'); delete h.dataset.tipPlacement; if (shown === 'focus') hide(); };
     },
     dispose() {
       dead = true;
+      ui.win.clearTimeout(inT); ui.win.clearTimeout(outT);
+      lst?.then(l => l.close(false));
       hinting?.(false);
       sr?.remove();
       hide();

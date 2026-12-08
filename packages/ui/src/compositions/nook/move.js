@@ -30,6 +30,7 @@ export const MOVE_CSS = `
  * spot now targeted; `click` makes the outlines clickable (the mouse and keyboard way); `onTarget(spot)` hears each change.
  */
 export function begin(nook, {ui, caption, click = false, onTarget}) {
+  if (!nook.movable) return null;
   const doc = ui.doc, win = ui.win, root = nook.root, from = nook.position, spots = nook.spots, handle = nook.handle;
   const css = sheet(ui, MOVE_CSS);
   if (!root.adoptedStyleSheets.includes(css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, css];
@@ -94,6 +95,7 @@ export function begin(nook, {ui, caption, click = false, onTarget}) {
 
 /** The keyboard and mouse move: a surface for `nook.open('move')`. */
 export function open(nook, view, {ui}) {
+  if (!nook.movable) return null; // the app blocked every spot here
   const win = ui.win, T = (s, p) => nook.t(s, p), W = () => win.innerWidth, H = () => win.innerHeight;
   const name = s => T(NAMES[s]);
   const ix = nook.interaction(), ac = new win.AbortController(), on = (type, fn) => win.addEventListener(type, fn, {capture: true, signal: ac.signal});
