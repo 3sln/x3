@@ -377,7 +377,7 @@ for (const mode of MODES) {
       m.$('#down').checked = true;
       dlg.querySelector('textarea').value = 'It broke';
       dlg.querySelector('button[type=submit]').click();
-      expect(await until(() => dlg.querySelector('form > .x3fb-err')?.textContent)).to.be.ok;
+      expect(await until(() => dlg.querySelector('.x3fb-tail > .x3fb-err')?.textContent)).to.be.ok;
       expect(dlg.querySelector('textarea').value).to.equal('It broke');
       m.$('#down').checked = false;
       dlg.querySelector('button[type=submit]').click();

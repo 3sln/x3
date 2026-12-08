@@ -34,7 +34,7 @@ fb.open();
 |---|---|---|
 | `submit(report, {signal})` | Required. Resolve when delivered; throw to keep the draft and show the error. `signal` aborts on uninstall | |
 | `attach(files, {signal})` | Prepare or upload picked files; return the files to keep (or nothing to keep the originals) | keep the files |
-| `capture` | `false` for no capture, or a session `{capture({signal, name}) → File, stop?()}` | a [tab capture session](#capture) where the browser offers one |
+| `capture` | `false` for no capture, or a session `{capture({signal, name}) → File, start?({signal}), stop?()}`; with `start`, the browser's chooser opens from the press on **Capture app view** | a [tab capture session](#capture) where the browser offers one |
 | `accept` | The file picker's `accept` for **Attach files** | any file |
 | `maxFiles`, `maxFileBytes` | Attachment limits | 5, 10 MiB |
 | `types` | `[{value, label}]`; `label` is a string or `tr => message` | Bug report, UI / usability, Feature request, Other |
@@ -63,12 +63,14 @@ Driver members: `open()` (a promise; the form loads on first use), `close()`, `a
 
 ## What people see
 
-- The form is a dialog on wide screens and a bottom sheet on narrow ones, above the on-screen keyboard. Focus starts in the message.
-- Kinds are radio buttons. The message is required: an empty one shows an error under the field and focuses it.
-- **Add screenshot** opens the image picker; **Attach files** opens the file picker. Each attachment shows a preview (images) or an icon, its name and size, and a Remove button. Going over the count or size limit adds what fits and says what did not.
-- **Send** shows "Sending…" and ignores further presses. On failure the error appears above the buttons (with your error's message), focus moves to it, and the message and attachments stay. Ctrl or Cmd+Enter in the message also sends.
-- Closing the form by Escape, Cancel or a click outside keeps the draft for the next opening. Success clears it. **Discard draft** (shown while there is anything in the draft) asks first, then clears the form and returns focus to the message.
-- Success shows a thank-you with **Send another** and **Done**, or a toast when you pass `toast`.
+- The form is a dialog on wide screens and a bottom sheet on narrow ones. Focus starts in the message. The title and Close stay at the top and **Cancel** and **Send** stay at the bottom while the middle scrolls; the sheet is never taller than the space above the on-screen keyboard, and at large text sizes it scrolls only vertically.
+- Kinds are radio buttons. A line under the message says what to write ("What happened, and what did you expect?"). The message is required: an empty one shows an error under the field and focuses it.
+- One row offers **Capture app view** (where the browser can capture the screen), **Add screenshot** ("Take a screenshot first, then add it here.") and **Attach files** ("Logs or other files."). **Add screenshot** opens the image picker and takes images only; a file of another kind is refused with the reason. **Attach files** opens the file picker. The pickers keep focus on their button and say what was added. Each attachment shows a preview (images) or an icon, its name and size, and a Remove button. Going over the count or size limit adds what fits and names what did not ("Not added: report.log, over the limit of 5 files.").
+- Screenshots from a capture are named **Screenshot 1**, **Screenshot 2**, ... in the list and in the Remove buttons; a name is not reused within a draft.
+- **Send** shows "Sending…" (announced politely), keeps focus where it was and ignores further presses; the shortcut is shown on the button on desktop. On failure the error appears above the buttons (with your error's message), focus moves to it, and the message and attachments stay. Ctrl or Cmd+Enter in the message also sends.
+- Closing the form by Escape, Cancel or a click outside keeps the draft for the next opening and says "Draft saved." (a toast with the `toast` driver, else a polite announcement). Success clears it. **Discard draft** (a quiet button at the end of the form, shown while there is anything in the draft) asks first, then clears the form and returns focus to the message.
+- If the form is closed while a send is in flight, the result still arrives: a toast with the `toast` driver, else the form reopens on the thank-you (or on the error, with the draft).
+- Success shows a thank-you with **Send another** and **Done**, or a toast when you pass `toast`. The dialog's name becomes the thank-you heading and focus moves to it.
 
 ## The draft
 
@@ -77,7 +79,7 @@ A draft, screenshots and files included, stays on this device until it is sent o
 - The draft is stored in IndexedDB under the app id (`x3ui:v1:app:<app>:feedback`, the app id from `install(document, {app})`): one draft per app. Typing is saved after a short pause; adding or removing an attachment is saved at once.
 - Sending successfully, or **Discard draft**, deletes it. A failed send keeps it.
 - Where IndexedDB is not available (some private modes), the draft is kept in memory for the page and the form works the same. `fb.persistent` says which.
-- `fb.addToDraft(files, {kind: 'screenshot' | 'file'})` appends files to the draft and opens the form. It resolves to `{added, rejected}`: files over the count or size limit are left out, the first ones that fit are kept, and the form says how many were not added. Use it to hand the form screenshots your app received some other way.
+- `fb.addToDraft(files, {kind: 'screenshot' | 'file'})` appends files to the draft and opens the form. It resolves to `{added, rejected}`: files over the count or size limit are left out, the first ones that fit are kept, and the form names those not added. The form opens at its top (focus on the title) with the new attachment in view. Use it to hand the form screenshots your app received some other way.
 
 ## Screenshots shared from Android
 
@@ -110,7 +112,7 @@ self.addEventListener('fetch', event => {
 On the page, the feedback driver does the rest. When the page opens with the marker, or an already open window receives it through `launchQueue` (a manifest with `"launch_handler": {"client_mode": "focus-existing"}`), the driver:
 
 - takes the files out of the inbox (each file is taken once, even with several tabs open);
-- adds them to the persisted [draft](#the-draft) as screenshots, within the same count and size limits as any attachment, saying "Not added: N over the attachment limit." for those that do not fit;
+- adds them to the persisted [draft](#the-draft) as screenshots, within the same count and size limits as any attachment, naming the files that do not fit ("Not added: shot.png, over the limit of 5 files.");
 - opens the form;
 - removes `x3ui-feedback` from the address with `history.replaceState`, keeping the rest of it.
 
@@ -126,12 +128,14 @@ The demo's **Simulate a share** button writes a picture to the inbox and calls `
 
 **Capture app view** shows when the browser offers screen capture (`navigator.mediaDevices.getDisplayMedia` is a function). The first press opens the browser's own chooser; pick this tab. The browser decides what can be shared, so the shot is of the surface the person picked.
 
-- The form closes and a small toolbar floats over the app: **Capture**, a count, **Done**. The app stays usable, so people can scroll to the problem and capture again.
-- The count opens the previews: a large preview, a tile per snapshot, and a Remove button on each. **Hide previews** or Escape closes them; Escape with no previews ends the session.
+- The press opens the browser's chooser at once, with the form still showing. When the person agrees the form closes and a small toolbar floats over the app (in the inline-end corner, centred on narrow screens, above `--x3-app-inset-bottom`): "Use the app, then press Capture. Done returns to your report.", then **Capture**, a count, **Done**. The app stays usable, so people can scroll to the problem and capture again. Pressing Alt+Shift+F (or whatever opens the form) during a session moves focus to the toolbar.
+- The count opens the previews: a large preview, a tile per snapshot, and a Remove button on each. Focus moves into the previews on open and stays on a neighbouring tile after a removal; **Hide previews** or Escape closes them and returns focus to the count. Escape with no previews ends the session.
+- When the draft reaches the attachment limit the toolbar says so, once, with how to free a slot ("Attachment limit reached (5). Remove a screenshot in the previews, or press Done."), and focus moves from Capture to the count (or Done). When a removal frees a slot, Capture works again. A full draft does not start a session: the message appears by the button.
+- Focus never falls to the page: when the control it was on stops being usable it moves to the nearest one that is.
 - Each shot hides ui's own surfaces (the toolbar, the form, toasts, popovers, the nook's button) while it is taken; your app stays in the picture.
 - Routine messages ("Snapshot 2 added.") go to a live region, not the screen. A failure in the middle of a session shows beside the toolbar.
 - **Done** returns to the form, with the snapshots attached, and stops the sharing. Ending the sharing from the browser has the same effect on the next press: the chooser opens again.
-- If the browser refuses (the person cancelled, or the page is not allowed), the form comes back with a message beside the button and the draft untouched; the button stays so they can try again. If the browser reports it cannot capture (`NotSupportedError` or `TypeError`), the button goes away until the page reloads. **Add screenshot** is always there, so a screenshot taken with the device works everywhere.
+- If the browser refuses (the person cancelled, or the page is not allowed), the form stays with a message beside the button and the draft untouched; the button stays so they can try again. If the browser reports it cannot capture (`NotSupportedError` or `TypeError`), the button goes away until the page reloads. **Add screenshot** is always there, so a screenshot taken with the device works everywhere.
 
 The toolbar is a labelled `role="toolbar"`: Left and Right (reversed in right-to-left) move along it.
 
@@ -142,17 +146,19 @@ import {createTabCaptureSession, supported} from '@3sln/ui/capture';
 
 supported(window);                          // true when getDisplayMedia exists
 const session = createTabCaptureSession({window});
+await session.start({signal});                                    // the chooser alone, from a press
 const file = await session.capture({signal, name: 'bug.png'});   // a PNG File
 session.stop();
 ```
 
-One chooser prompt serves every `capture()`; the stream is reused and stopped by `stop()`, by aborting the `signal` you passed, or when the person stops sharing. A `capture()` while another is running throws. It needs a user gesture to start. `supported` only checks that the browser offers the API.
+One chooser prompt serves every `capture()` (`start()` shows it ahead of the first, inside the press that asks); the stream is reused and stopped by `stop()`, by aborting the `signal` you passed, or when the person stops sharing. A `capture()` while another is running throws. It needs a user gesture to start. `supported` only checks that the browser offers the API.
 
 To use your own renderer instead, pass `capture: {capture: async ({signal, name}) => file}` to the form.
 
 ## Accessibility and text
 
-- The dialog is labelled by its title; the message, attachments and errors are named and described (`aria-invalid`, `aria-describedby`, `role="alert"`).
+- The dialog is labelled by its title (by the thank-you heading once sent); the message, attachments and errors are named and described (`aria-invalid`, `aria-describedby`, `role="alert"`). Progress ("Sending…", "Added: a.png.", "Screenshot 2 added.", "Draft saved.") is announced politely from a status outside the busy form.
+- Focus never lands on the page behind: pickers, the toolbar and the previews keep it on a control that still works.
 - Strings are in the `x3ui.feedback` i18n scope, with Spanish shipped; see [i18n](./?c=%2Fi18n.md).
 - Controls use the theme, density, coarse-pointer sizes and forced-colours styles of the rest of ui, and the toolbar sits above the keyboard.
 

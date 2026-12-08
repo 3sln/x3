@@ -9,7 +9,7 @@ const canceled = () => new DOMException('Capture canceled', 'AbortError');
 export const supported = (win = globalThis.window) => typeof win?.navigator?.mediaDevices?.getDisplayMedia === 'function';
 
 /**
- * A capture session: `capture({signal, name}) -> Promise<File>` (one PNG per call), `stop()`. The first capture
+ * A capture session: `start({signal})` (the chooser alone), `capture({signal, name}) -> Promise<File>` (one PNG per call), `stop()`. The first capture
  * shows the browser's chooser (it needs a user gesture); later ones reuse the stream. Aborting `signal` (the
  * one given to the first capture, or the latest) stops the stream, as does the person ending sharing.
  */
@@ -24,11 +24,8 @@ export function createTabCaptureSession({window: win = globalThis.window} = {}) 
     boundSignal = boundAbort = null;
     for (const track of current?.getTracks() ?? []) track.stop();
   };
-  const capture = async ({signal, name} = {}) => {
-    if (busy) throw new Error('A snapshot is already being captured.');
-    if (signal?.aborted) throw canceled();
-    if (!supported(win)) throw new DOMException('Screen capture is not available in this browser.', 'NotSupportedError');
-    busy = true;
+  // Under `busy`: bind the signal and, when there is no stream, show the chooser (needs a user gesture).
+  const acquire = async signal => {
     controller ??= new AbortController();
     const lifetime = controller.signal;
     if (signal !== boundSignal) {
@@ -37,16 +34,21 @@ export function createTabCaptureSession({window: win = globalThis.window} = {}) 
       boundAbort = stop;
       signal?.addEventListener('abort', stop, {once: true});
     }
+    if (!stream) {
+      const chosen = await win.navigator.mediaDevices.getDisplayMedia({video: true, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include'});
+      if (lifetime.aborted) { chosen.getTracks().forEach(t => t.stop()); throw canceled(); }
+      stream = chosen;
+      for (const track of stream.getTracks()) track.addEventListener?.('ended', stop, {once: true});
+    }
+    return lifetime;
+  };
+  const run = async (signal, job) => {
+    if (busy) throw new Error('A snapshot is already being captured.');
+    if (signal?.aborted) throw canceled();
+    if (!supported(win)) throw new DOMException('Screen capture is not available in this browser.', 'NotSupportedError');
+    busy = true;
     try {
-      if (!stream) {
-        const chosen = await win.navigator.mediaDevices.getDisplayMedia({video: true, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include'});
-        if (lifetime.aborted) { chosen.getTracks().forEach(t => t.stop()); throw canceled(); }
-        stream = chosen;
-        for (const track of stream.getTracks()) track.addEventListener?.('ended', stop, {once: true});
-      }
-      const file = await snapshot(stream, {win, signal: lifetime, name: name || `app-screenshot-${count + 1}.png`});
-      count++;
-      return file;
+      return await job(await acquire(signal));
     } catch (error) {
       if (!stream) stop();
       throw error;
@@ -54,7 +56,14 @@ export function createTabCaptureSession({window: win = globalThis.window} = {}) 
       busy = false;
     }
   };
-  return {capture, stop};
+  const capture = ({signal, name} = {}) => run(signal, async lifetime => {
+    const file = await snapshot(stream, {win, signal: lifetime, name: name || `app-screenshot-${count + 1}.png`});
+    count++;
+    return file;
+  });
+  /** Show the chooser now (inside the press that asks) and keep the stream for the captures that follow. */
+  const start = ({signal} = {}) => run(signal, () => {});
+  return {capture, start, stop};
 }
 
 async function snapshot(stream, {win, signal, name}) {
