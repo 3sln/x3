@@ -49,7 +49,7 @@ Placement rules:
 | `isSurface(node)` | Whether it is inside a pushed command surface (palette, search) |
 | `push(el, {modal, passive, surface, container})`, `remove(el)` | Register a layer you open yourself |
 | `observe(shadowRoot)` | Also watch dialogs and popovers inside a shadow root; returns a stop function |
-| `change` event | Fires whenever a layer opens, closes or changes, including native dialogs and popovers |
+| `change` event | Fires whenever a layer opens, closes or changes, including native dialogs and popovers; `event.opened` lists the elements that entered the stack since the last event |
 
 What counts as a layer:
 
@@ -88,7 +88,7 @@ lease.release();
 - `overlay(ui)` is the same object for every caller on a document. `lease({label?, order?})` returns `{root, release()}`; render into `root` (an element with `display: contents`).
 - Leases stack by `order` (lower first, default 0), then by the time taken: the latest is on top. The overlay shows while a lease is held and hides with the last `release()`.
 - The overlay itself does not take the pointer; only what you render does, so the app stays usable around it.
-- When a popover, menu or dialog opens after it, the overlay is shown again on top, at most once a frame and six times a second. While a modal dialog or sheet is open the overlay lives inside the topmost one (a modal makes everything outside it unusable) and moves back to the page when it closes. Elements that mark themselves `data-x3-top` and do the same never trigger each other.
+- When a popover, menu, select popup, tooltip or dialog opens after it, including one inside a shadow root (reported by the layers registry's `change`), the overlay is shown again on top, at most once a frame and six times a second. While a modal dialog or sheet is open the overlay lives inside the topmost one (a modal makes everything outside it unusable) and moves back to the page when it closes. Elements that mark themselves `data-x3-top` and do the same never trigger each other.
 
 ## Without install
 

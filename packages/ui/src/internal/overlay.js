@@ -19,7 +19,14 @@ export function overlay(ui) {
   if (o) return o;
   const leases = [];
   let el = null, off = null, seq = 0, raising = false, frameUsed = false, pending = false, warned = false;
-  const stamps = [];
+  const stamps = [], handled = new Set(); // elements whose open the other listener already saw this frame
+  // the same open reaches us twice (`toggle`, and the layers registry): answer it once
+  const again = n => {
+    if (handled.delete(n)) return true;
+    handled.add(n); win.requestAnimationFrame(() => handled.delete(n));
+    return false;
+  };
+  const inTop = n => { for (; n; n = n.parentNode || n.host) if (n.hasAttribute?.('data-x3-top')) return true; return false; };
 
   // Hosted in the topmost modal (a modal makes everything outside it inert, top-layer popovers included), else on the body;
   // shown again so it is the last thing in the top layer. Moving it keeps its content; focus stays on the control that had it.
@@ -53,9 +60,11 @@ export function overlay(ui) {
   function watch() {
     const ac = new AbortController();
     // events from the overlay's own content, and from any element that marks itself `data-x3-top`, are never answered
-    doc.addEventListener('toggle', e => { if (e.newState === 'open' && !e.target.closest?.('[data-x3-top]')) react(); }, {capture: true, signal: ac.signal});
+    doc.addEventListener('toggle', e => { if (e.newState === 'open' && !inTop(e.target) && !again(e.target)) react(); }, {capture: true, signal: ac.signal});
     // a different topmost modal (or none): a state, not a reaction, so it is always followed
-    ui.layers.addEventListener('change', () => {
+    ui.layers.addEventListener('change', e => {
+      // a layer opened inside a shadow root sends no `toggle` across it, but the layers registry reports it (once, not twice)
+      if (el && e.opened?.filter(n => !inTop(n) && !again(n)).length) react();
       if (el && (!el.isConnected || el.parentNode !== (ui.layers.topModal?.container ?? doc.body))) place();
     }, {signal: ac.signal});
     return () => ac.abort();
@@ -78,6 +87,7 @@ export function overlay(ui) {
         el.setAttribute('data-x3-layer', 'none');
         el.style.cssText = STYLE;
         off = watch();
+        stamps.length = 0; // the cap is per session
       }
       leases.sort((a, b) => a.order - b.order || a.seq - b.seq);
       el.replaceChildren(...leases.map(x => x.root));

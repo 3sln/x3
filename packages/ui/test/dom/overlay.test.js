@@ -1,10 +1,12 @@
 import {expect} from 'chai';
 import {install} from '../../src/core/install.js';
+import {install as installSelect} from '../../src/compositions/select/index.js';
 import {overlay} from '../../src/internal/overlay.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const ui = install(document);
+installSelect(ui);
 const frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(r)); };
 
 const cleanup = [];
@@ -112,5 +114,93 @@ describe('@3sln/ui/overlay: the shared top overlay', () => {
     expect(toggles, 'it stopped').to.equal(settled);
     expect(settled).to.be.below(80);
     await frames(2);
+  });
+
+  describe('answers ui surfaces that open during a session, in shadow roots too', () => {
+    const shadowHost = () => { const h = mk('<div></div>'); return h.attachShadow({mode: 'open'}); };
+    const covers = () => ({style: 'position:fixed;inset:auto 0 0 0;block-size:6rem'});
+    const check = async (b, open) => {
+      expect(topmost(b)).to.equal(true);
+      open();
+      await frames(3);
+      expect(await until(() => topmost(b)), 'the toolbar is topmost').to.equal(true);
+      b.click();
+      expect(b.clicks).to.equal(1);
+    };
+    // the lease button sits bottom-left; the surfaces are anchored to cover that spot
+    const over = el => { el.style.cssText += ';--x3ui-popover-max-inline-size:100vw;max-inline-size:100vw;max-block-size:100vh;inline-size:100vw;block-size:100vh'; return el; };
+
+    for (const where of ['light', 'shadow']) {
+      for (const tag of ['x3ui-popover', 'x3ui-menu']) {
+        it(`${tag} opened in ${where === 'light' ? 'the page' : 'a shadow root'} stays under the toolbar`, async () => {
+          const {b} = lease();
+          const host = where === 'light' ? document.body : shadowHost();
+          const el = document.createElement(tag);
+          el.setAttribute('presentation', 'popover');
+          el.innerHTML = '<p>content</p><button>x</button>';
+          host.append(el); cleanup.push(() => el.remove());
+          over(el);
+          await check(b, () => el.show({x: 0, y: 0}));
+          expect(el.matches(':popover-open')).to.equal(true);
+        });
+      }
+    }
+
+    it('the select popup (in the select\'s shadow root) stays under the toolbar', async () => {
+      const {b} = lease();
+      b.style.cssText = 'position:fixed;inset:5rem auto auto 1rem;inline-size:12rem;block-size:3rem'; // right under the select: its popup opens over it
+      const sel = document.createElement('x3ui-select');
+      sel.options = [{value: 'a', label: 'Apple'}, {value: 'b', label: 'Banana'}];
+      sel.style.cssText = 'position:fixed;inset:1rem auto auto 1rem;inline-size:12rem';
+      document.body.append(sel); cleanup.push(() => sel.remove());
+      await frames(2);
+      await check(b, () => sel.show());
+      const pop = sel.shadowRoot.querySelector('x3ui-popover');
+      expect(pop.matches(':popover-open')).to.equal(true);
+    });
+
+    it('a tooltip stays under the toolbar', async () => {
+      const {b} = lease();
+      b.style.cssText = 'position:fixed;inset:2rem auto auto 1rem;inline-size:12rem;block-size:6rem'; // its bottom edge is where the tooltip above the target sits
+      const t = mk('<button data-tip="Tip text" style="position:fixed;inset:8rem auto auto 1rem;inline-size:12rem;block-size:2rem">target</button>');
+      t.dispatchEvent(new PointerEvent('pointerover', {bubbles: true, composed: true, pointerType: 'mouse'}));
+      expect(await until(() => document.querySelector('x3ui-tooltip:popover-open'), 3000)).to.be.ok;
+      const low = () => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.bottom - 6) === b; };
+      expect(await until(low)).to.equal(true);
+      b.click();
+      expect(b.clicks).to.equal(1);
+    });
+
+    it('a layer inside the overlay\'s own content does not make it re-raise', async () => {
+      const {b} = lease();
+      await frames(3); // the lease's own open toggle has been delivered
+      const el = document.createElement('x3ui-popover');
+      el.setAttribute('presentation', 'popover');
+      el.innerHTML = '<p>inside</p>';
+      overlay(ui).element.append(el);
+      let toggles = 0;
+      const ac = new AbortController(); cleanup.push(() => ac.abort());
+      document.addEventListener('toggle', e => { if (e.target !== el) toggles++; }, {capture: true, signal: ac.signal});
+      over(el).show({x: 0, y: 0});
+      await sleep(300);
+      expect(toggles, 'no re-raise cycle').to.equal(0);
+      el.hide(); el.remove();
+      void b;
+    });
+
+    it('a shadow-root popover storm is held by the cap', async () => {
+      lease();
+      const root = shadowHost();
+      const els = [];
+      for (let i = 0; i < 30; i++) { const e = document.createElement('x3ui-popover'); e.setAttribute('presentation', 'popover'); e.innerHTML = 'p'; root.append(e); els.push(e); }
+      let toggles = 0;
+      const ac = new AbortController(); cleanup.push(() => ac.abort());
+      document.addEventListener('toggle', () => toggles++, {capture: true, signal: ac.signal});
+      for (const e of els) { e.show({x: 10, y: 10}); await frames(1); }
+      await sleep(200);
+      const settled = toggles; await sleep(300);
+      expect(toggles, 'settled').to.equal(settled);
+      expect(settled, 'at most the 6 a second re-raises (a hide+show each)').to.be.below(30 + 2 * 8);
+    });
   });
 });

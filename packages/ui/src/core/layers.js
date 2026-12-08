@@ -16,7 +16,7 @@ export function createLayers(doc) {
   const pushed = []; // {el, container, modal, passive, surface, seq}
   const seqs = new WeakMap(); // native element -> open order
   const roots = new Set([doc]);
-  let counter = 0, last = '', disposed = false;
+  let counter = 0, last = '', mark = 0, disposed = false;
   const cleanups = [];
 
   const isPopover = el => el.hasAttribute('popover');
@@ -47,13 +47,17 @@ export function createLayers(doc) {
   function compute() {
     return list().map(e => Object.freeze({el: e.el, container: e.container, modal: e.modal, passive: e.passive, surface: e.surface, native: !!e.native}));
   }
-  const signature = () => list().map(e => `${e.seq}${e.modal ? 'm' : ''}${e.passive ? 'p' : ''}${e.surface ? 's' : ''}`).join(',');
+  const signature = now => now.map(e => `${e.seq}${e.modal ? 'm' : ''}${e.passive ? 'p' : ''}${e.surface ? 's' : ''}`).join(',');
   function refresh() {
     if (disposed) return;
-    const s = signature();
+    const now = list(), s = signature(now);
     if (s === last) return;
     last = s;
-    target.dispatchEvent(new win.Event('change'));
+    // `opened`: the elements that entered the stack since the last change (an overlay answers these, even from a shadow root); a layer is new when its open order is past the last report's
+    const ev = new win.Event('change');
+    ev.opened = now.filter(e => e.seq > mark).map(e => e.el);
+    mark = counter;
+    target.dispatchEvent(ev);
   }
 
   const inside = (entry, node) => {
@@ -81,7 +85,8 @@ export function createLayers(doc) {
     return stop;
   }
   watch(doc);
-  last = signature();
+  last = signature(list());
+  mark = counter;
 
   return Object.defineProperties(target, {
     /** Entries `{el, container, modal, passive, surface, native}`, bottom to top. A fresh snapshot per read. */

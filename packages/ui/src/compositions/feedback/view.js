@@ -25,7 +25,7 @@ dialog.x3fb[open]{display:flex;flex-direction:column;overflow:auto;padding-block
   padding-block:var(--x3-space-2) var(--x3-space-5)}
 dialog.x3fb[data-presentation=sheet] .x3fb-tail{padding-block-end:calc(var(--x3-space-4) + var(--x3-inset-bottom))}
 .x3fb-ok{overflow:auto}
-.x3fb :is(button,legend,label),.x3fb-bar button,.x3fb-type span{white-space:normal;overflow-wrap:break-word;max-inline-size:100%}
+.x3fb :is(button:not(.x3-grip),legend,label),.x3fb-bar button,.x3fb-type span{white-space:normal;overflow-wrap:break-word;max-inline-size:100%}
 .x3fb-head{display:flex;align-items:center;justify-content:space-between;gap:var(--x3-space-3);flex:none}
 .x3fb h2{font-size:var(--x3-text-lg);font-weight:var(--x3-weight-strong)}
 .x3fb h2:focus{outline:none}
@@ -68,7 +68,7 @@ dialog.x3fb[data-presentation=sheet] .x3fb-tail{padding-block-end:calc(var(--x3-
 dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
 @media (max-height:32rem){
   dialog.x3fb,dialog.x3fb[data-presentation=sheet]{--x3fb-pt:var(--x3-space-2);padding:var(--x3fb-pt) var(--x3-space-3) 0;max-block-size:min(calc(100dvh - var(--x3-keyboard-inset) - .5rem),calc(var(--x3-vv-height,100dvh) - .5rem))}
-  dialog.x3fb>.x3-grip{min-block-size:16px;margin-block-end:0;margin-inline:calc(-1 * var(--x3-space-3))}
+  dialog.x3fb>.x3-grip{min-block-size:16px;margin-block-end:0;margin-inline:calc(-1 * var(--x3-space-3));inline-size:calc(100% + 2 * var(--x3-space-3))}
   .x3fb form,.x3fb-tail{gap:var(--x3-space-1)}
   dialog.x3fb .x3fb-tail,dialog.x3fb[data-presentation=sheet] .x3fb-tail{padding-block-end:var(--x3-space-2)}
 }
