@@ -99,7 +99,7 @@ The page is dimmed by one full-screen element with a rounded hole over each targ
 
 Where `clip-path: path()` is not available the backdrop is four panes around one rectangular hole.
 
-A press outside every hole counts as a press outside for the page: light-dismiss popovers and menus close. Open what a step shows in `before`, and let the step wait for its targets again if you want it to survive.
+The backdrop and the callout carry `data-x3-keep-open` ([Place and layers](./?c=%2Fplace-layers.md)), so pressing them never closes the popovers and menus a step spotlights: open one in `before` and it stays open for the whole step. (A native `popover="auto"` that your own app made still closes on a press outside it.)
 
 ## Annotations
 

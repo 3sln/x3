@@ -87,6 +87,7 @@ const btn = doc => {
   b.type = 'button';
   b.className = 'handle sp';
   b.setAttribute('part', 'handle');
+  b.setAttribute('data-x3-keep-open', ''); // a press on the handle is not a press outside the nook's own surfaces
   b.setAttribute('aria-haspopup', 'dialog');
   b.tabIndex = -1; // out of the Tab order: the keyboard reaches the nook by its shortcuts (and a press never focuses it, see #wire)
   b.setAttribute('aria-expanded', 'false');

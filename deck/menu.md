@@ -76,6 +76,8 @@ off();   // remove the listeners
 
 **Closing.** A menu has no close control: choosing an item, Escape, a click outside and Android Back close it, and on a phone the sheet's grip button does too ([Closing](./?c=%2Fmobile-desktop.md)). A row's "More actions" ⋯ button shows on hover or focus with a fine pointer (it stays in the tab order) and is always visible on touch.
 
+A menu closes on a press outside it like a [popover](./?c=%2Fpopover.md): a press in a submenu keeps its menu, and a press on anything marked `data-x3-keep-open` leaves it open.
+
 Below 40rem a menu is a bottom sheet with 48px rows, titled by its `label`. A submenu opens as a second sheet titled with its trigger's label. A tap on the dimmed parent sheet, or dragging the submenu sheet down, goes back to the parent without choosing anything. A menu sheet drags down from its head, its grip or any of its items (a tap on an item still chooses it); a menu too long to fit scrolls instead when dragged from an item.
 
 ## Layers and forced colours

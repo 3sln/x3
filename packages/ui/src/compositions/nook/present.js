@@ -5,7 +5,7 @@
 //   panel  several fields (or one with no strip control): a small form above the nook, Run at the thumb's side
 //   step   many options, text, numbers: the menu opens and asks in its field (a pick sheet on a phone)
 //
-// Each is a plain popover (Escape and a tap outside close it), focus goes into it, and a changed range says so
+// Each is a plain popover (ui's light dismiss: Escape and a tap outside close it), focus goes into it, and a changed range says so
 // with Undo when nook has a toast driver.
 import {sheet} from '../../internal/driver.js';
 import {cell} from '../../internal/cells.js';
@@ -59,7 +59,7 @@ export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'})
   const start = f => (s.params ? mine.get(s.name)?.[f.id] ?? read(f.default) : s.value);
   const pack = vals => (s.params ? vals : vals[fs[0].id]);
   const pop = h(p === 'strip' ? 'div' : 'form', p === 'strip' ? 'nf' : 'nf nfp');
-  pop.setAttribute('popover', 'auto');
+  pop.setAttribute('popover', 'manual'); // light dismissed by ui (layers), below
   const close = () => pop.matches(':popover-open') && pop.hidePopover();
   const run = vals => { if (s.params) mine.set(s.name, vals); return cmds.invoke(s.name, pack(vals), {source: 'nook'}); };
   let changed = null;
@@ -106,12 +106,16 @@ export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'})
   }
   pop.addEventListener('toggle', e => {
     if (e.newState !== 'closed') return;
-    ac.abort(); ix.end(); pop.remove();
+    ac.abort(); ix.end(); ui.layers.remove(pop); pop.remove();
     changed?.();
   });
   ix.signal.addEventListener('abort', close); // the nook turned off or a dialog opened
   root.append(pop);
   pop.style.left = pop.style.top = '0px'; // measured with the whole width to wrap in
+  ui.layers.light(pop); // closes other light surfaces; a press outside (or Escape) closes this one
+  ui.layers.push(pop);
+  ui.doc.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && ui.layers.top === pop) { e.preventDefault(); e.stopPropagation(); close(); } }, {capture: true, signal});
+  if (ui.win.CloseWatcher) new ui.win.CloseWatcher({signal}).onclose = close; // Back
   pop.showPopover();
   // options that need more than two rows at 44 px are a menu's job (the resolver's count, at this width)
   if (p === 'strip' && fs[0].type !== 'range' && pop.firstChild.getBoundingClientRect().height > 2 * 44 + 16) { ix.end(); pop.hidePopover(); return step(); }

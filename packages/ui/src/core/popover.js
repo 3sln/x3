@@ -1,6 +1,7 @@
 // <x3ui-popover>: a top-layer surface anchored to an element or a point.
 //
-// Native Popover API for the top layer, light dismiss and Escape; `place.track` for position
+// Native Popover API for the top layer (always `popover=manual`: ui owns light dismiss, in layers.js, so a press can opt out with
+// `data-x3-keep-open`), Escape and Back; `place.track` for position
 // (flip, shift, caps, and closing when the anchor leaves its clip); a bottom sheet below the
 // compact breakpoint. The host carries only positioning; the visible surface is a shadow part.
 //
@@ -8,7 +9,7 @@
 //   <x3ui-popover id="p" placement="bottom-start" label="Filters">...</x3ui-popover>
 //
 // Attributes: placement (`side[-align]`, default bottom-start), presentation (auto|popover|sheet),
-// anchor (id of the anchor, same tree), label (sheet title), popover (auto|manual), surface.
+// anchor (id of the anchor, same tree), label (sheet title), popover (auto: light dismiss by ui, the default|manual), surface.
 // Custom states: :state(sheet), :state(top), :state(flip) (placed on the far side), :state(free) (no anchor: centred).
 import {place} from './place.js';
 
@@ -65,7 +66,7 @@ export function makePopover(win) {
     static get observedAttributes() { return ['label']; }
     /** Element or `{x, y}` point the popover is placed against. Set by show(anchor) or resolved on open. */
     anchor = null;
-    #int = null; #stop = null; #restore = null; #pres = 'popover'; #unwatch = null; #drag = null; #ready = false; #swap = null; #gen = 0;
+    #int = null; #stop = null; #restore = null; #pres = 'popover'; #unwatch = null; #drag = null; #ready = false; #swap = null; #gen = 0; #light = null; #cw = null;
 
     constructor() {
       super();
@@ -88,7 +89,10 @@ export function makePopover(win) {
     }
 
     connectedCallback() {
-      if (!this.hasAttribute('popover')) this.setAttribute('popover', 'auto');
+      // ui owns light dismiss (layers): `auto` (the default) is a native `manual` popover that ui closes itself
+      const a = this.getAttribute('popover');
+      this.#light ??= !a || a === 'auto';
+      if (this.#light) this.setAttribute('popover', 'manual');
       if (!this.hasAttribute('role')) this.setAttribute('role', 'dialog');
       const ui = uiOf(this);
       if (ui && !this.#ready) {
@@ -127,7 +131,7 @@ export function makePopover(win) {
     // (bubble) lets content inside handle Escape first; the document capture listener covers focus
     // left outside the popover (on its trigger).
     #esc = e => {
-      if (e.key === 'Escape' && !e.defaultPrevented && this.popover === 'auto' && uiOf(this)?.layers.top === this
+      if (e.key === 'Escape' && !e.defaultPrevented && this.#light && uiOf(this)?.layers.top === this
         && (e.currentTarget === this) === e.composedPath().includes(this)) {
         e.preventDefault(); e.stopPropagation(); this.hide();
       }
@@ -135,7 +139,10 @@ export function makePopover(win) {
 
     #before(e) {
       // a popovertarget press from another invoker closes it: reopen at that invoker (one press switches)
-      if (e.newState !== 'open') { this.#swap = e.source !== this.anchor && e.source?.isConnected ? e.source : null; return; }
+      if (e.newState !== 'open') {
+        uiOf(this)?.layers.hideAbove(this);
+        this.#swap = e.source !== this.anchor && e.source?.isConnected ? e.source : null; return;
+      }
       if (!this.anchor) {
         const root = this.getRootNode(), id = this.getAttribute('anchor');
         // popovertarget IDREFs are tree-scoped: look in this element's own tree (shadow roots too)
@@ -146,13 +153,15 @@ export function makePopover(win) {
       setState(this.#int, 'free', this.#pres !== 'sheet' && !this.anchor);
       this.refreshText();
       this.#restore = deepActive(this.ownerDocument);
+      if (this.#light) uiOf(this)?.layers.light(this, this.anchor);
     }
 
     #toggled(e) {
       const ui = uiOf(this), win = this.ownerDocument.defaultView;
       if (e.newState === 'open') {
-        ui?.layers.push(this, {passive: this.getAttribute('popover') === 'manual', surface: this.hasAttribute('surface')});
+        ui?.layers.push(this, {passive: !this.#light, surface: this.hasAttribute('surface')});
         this.ownerDocument.addEventListener('keydown', this.#esc, true);
+        if (this.#light && win.CloseWatcher) (this.#cw = new win.CloseWatcher()).onclose = () => this.hide(); // Android Back, as for a native auto popover
         if (this.#pres !== 'sheet' && this.anchor) {
           this.#stop = place.track(this, this.anchor, {
             placement: this.placement,
@@ -177,6 +186,7 @@ export function makePopover(win) {
 
     #close() {
       this.#stop?.(); this.#stop = null;
+      this.#cw?.destroy(); this.#cw = null;
       this.#gen++; this.#drag?.(); this.#drag = null;
       uiOf(this)?.layers.remove(this);
       this.ownerDocument.removeEventListener('keydown', this.#esc, true);

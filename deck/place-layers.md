@@ -54,7 +54,7 @@ Placement rules:
 What counts as a layer:
 
 - A modal `<dialog>`.
-- An open `[popover]`. `auto` popovers are blocking; `manual` and `hint` are passive.
+- An open `[popover]`. `auto` popovers and ui's own popovers and menus (light dismiss) are blocking; `manual` and `hint` are passive.
 - A pushed element while it is connected (and open, if it is a popover or dialog).
 
 A non-modal `dialog.show()` is page content, not a layer. Tooltips, toasts and anything with `data-x3-layer="none"` are left out.
@@ -87,8 +87,12 @@ lease.release();
 
 - `overlay(ui)` is the same object for every caller on a document. `lease({label?, order?})` returns `{root, release()}`; render into `root` (an element with `display: contents`).
 - Leases stack by `order` (lower first, default 0), then by the time taken: the latest is on top. The overlay shows while a lease is held and hides with the last `release()`.
-- The overlay itself does not take the pointer; only what you render does, so the app stays usable around it.
+- The overlay itself does not take the pointer; only what you render does, so the app stays usable around it. A press on a lease's content is never a press outside for ui's popovers and menus: an open menu stays open while the user presses your widget.
 - When a popover, menu, select popup, tooltip or dialog opens after it, including one inside a shadow root (reported by the layers registry's `change`), the overlay is shown again on top, at most once a frame and six times a second. While a modal dialog or sheet is open the overlay lives inside the topmost one (a modal makes everything outside it unusable) and moves back to the page when it closes. Elements that mark themselves `data-x3-top` and do the same never trigger each other.
+
+## Keeping popovers open: `data-x3-keep-open`
+
+ui's popovers and menus close on a press outside them. Put `data-x3-keep-open` on an element (a floating toolbar, a drawer, a tour backdrop) and a press on it, or anything inside it (shadow roots included), never counts as outside, so the popovers and menus that were open stay open. The press still reaches your element as normal. It only affects ui's own light dismiss: native `popover="auto"` elements that your app makes still close on any outside press.
 
 ## Without install
 
