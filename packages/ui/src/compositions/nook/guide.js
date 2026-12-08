@@ -44,8 +44,8 @@ const make = (doc, tag, text, cls) => { const e = doc.createElement(tag); if (te
 
 // The steps per input: [id, text, key] (key: a command whose first key is shown, or a function).
 const TOUCH = [
-  ['menu', 'Tap the nook, or swipe away from the edge it sits on: everything here, with a field to find an action.'],
-  ['strip', 'Swipe along the edge, toward the middle: quick items appear beside your finger. Slide to one and let go.'],
+  ['menu', 'Tap the nook, or swipe diagonally: everything here, with a field to find an action.'],
+  ['strip', 'Swipe sideways: quick items appear beside your finger. Slide to one and let go. Swipe up or down the edge for the groups.'],
   ['speed', 'Swipe to Speed and let go: pick a speed from its options.'],
   ['options', 'Hold the nook until the ring fills, then let go: its own options. Hold, then drag, to move it.'],
 ];
@@ -139,7 +139,7 @@ export function hint(nook, ui) {
   pop.setAttribute('role', 'note');
   pop.dataset.x3Layer = 'none';
   const btn = (text, run) => { const b = make(doc, 'button', T(text)); b.type = 'button'; b.addEventListener('click', run); row.append(b); return b; };
-  pop.append(make(doc, 'p', T(touch ? 'This is the nook: tap it for everything here, or swipe along the edge for your quick items. Hold, then drag, to move it.' : 'This is the nook: click it for everything here, or hold Alt for your quick items.')), row);
+  pop.append(make(doc, 'p', T(touch ? 'This is the nook: tap it for everything here, or swipe sideways for your quick items. Hold, then drag, to move it.' : 'This is the nook: click it for everything here, or hold Alt for your quick items.')), row);
   // marked as shown once it has been seen: dismissed, or on screen for 2 s (a page that reloads at once shows it again)
   const mark = () => { if (!nook.prefs.hinted) nook.setPref({hinted: true}); };
   const close = seen => { if (seen !== false) mark(); offs.splice(0).forEach(f => f()); if (pop.matches(':popover-open')) pop.hidePopover(); pop.remove(); };

@@ -374,7 +374,7 @@ describe('x3ui-nook-frame: guide, first-run hint, preferences (P3.4)', () => {
       await frames(2);
       const {el: d} = await f.open('guide');
       await until(() => f.scoped);
-      expect([...d.querySelectorAll('li')][1].textContent).to.contain('Swipe along the edge');
+      expect([...d.querySelectorAll('li')][1].textContent).to.contain('Swipe sideways');
       expect(d.querySelector('form').classList.contains('touch')).to.equal(true, 'room at the bottom for the handle');
       await f.runQuick(1, {source: 'strip'}); // Bell, released on the strip
       await sp.commands.invoke('guide.speed', 2, {source: 'strip'}); // rest, slide up, pick

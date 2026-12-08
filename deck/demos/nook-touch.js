@@ -65,7 +65,7 @@ export default driver => {
     container.append(steps(
       '<b>Tap</b> the nook, the quarter circle in the corner over the tab bar: the menu, with everything the app can do. <b>More</b> in the bar opens the same menu.',
       '<b>Swipe along the edge</b> from the nook toward the middle: the quick strip shows above your finger. Slide to Back 15 seconds and let go. The seek bar you crossed doesn\'t move.',
-      '<b>Swipe away from the edge</b> (up): the menu again. Or rest on Speed in the strip, then slide up to pick a speed.',
+      '<b>Swipe diagonally</b> (up and toward the middle): the menu again. Swipe along the other edge for a strip up the side. Or rest on Speed in the strip, then slide up to pick a speed.',
       '<b>Hold</b> the nook until the ring fills, then let go: the nook\'s own options. <b>Hold, then drag</b>: every spot is outlined and the nearest one lit; let go to place it. Each orientation keeps its own spot. The strip and the menu then run along the new edge.',
       '<b>Phone width</b>: 320 shows four quick items, 390 five (the last is a switch: Dark reading), 430 six.'));
     const say = narrate();
@@ -135,7 +135,7 @@ export default driver => {
     const more = $('#more');
     more.addEventListener('click', () => n.openMenu({anchor: more}), {signal});
     on(n.frame, 'x3ui-nook-change', () => { if (n.frame.position !== spot) { spot = n.frame.position; say(`Moved to the ${spot.replace('-center', ' edge').replace('-', ' ')}. Swipes now run along that edge, and the menu opens away from it.`); } });
-    on(n.frame, 'x3ui-nook-open', ({detail: {view}}) => view === 'menu' ? say('The menu: everything the app can do, grouped. A tap and a swipe up both open it.')
+    on(n.frame, 'x3ui-nook-open', ({detail: {view}}) => view === 'menu' ? say('The menu: everything the app can do, grouped. A tap and a diagonal swipe both open it.')
       : view === 'options' && say('Nook options: your own settings for the nook (side, sensitivity, vibration). Apps can\'t add to it.'));
     let spot = n.frame?.position;
     paint();

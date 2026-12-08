@@ -66,7 +66,7 @@ The same field shows differently depending on where it is:
 | `panel` | a field in a form or panel |
 | `step` | a quick-pick step: the palette or search asks in its own field |
 | `strip` | replaces the nook's quick strip after a tap |
-| `drag` | the nook's drag-up fast path, laid out away from the finger |
+| `drag` | the nook's slide-inward fast path, laid out away from the finger |
 | `hint` | the row shown while Alt is held |
 
 `fl.presentation(field, {surface, input, count, fields})` picks one: `surface` is `row`, `panel`, `palette`, `search` or `nook`; `input` is `touch-drag`, `touch-tap`, `keyboard` or `pointer`; `count` is the number of options (read from the field when left out) and `fields` how many fields are asked together (default 1).
@@ -110,18 +110,18 @@ The nook's touch and keyboard layers give toggle, choice and range their `strip`
 | Presentation | Toggle and choice | Range |
 |---|---|---|
 | `strip` | the options as buttons, the current one pressed; ← → move between them | − and + buttons around a slider; the mouse wheel steps it |
-| `drag` | the options stacked above the finger and toward the side away from the thumb, with a magnified callout of the targeted one | a gauge beside the finger and the value in a bubble above it |
+| `drag` | the options stacked inward of the finger (above it for a strip along the bottom, below it for one along the top) and toward the side away from the thumb, with a magnified callout of the targeted one | a gauge beside the finger and the value in a bubble inward of it |
 | `hint` | the options numbered 1 to n | the value, a bar, and ← → |
 
 A `drag` control works while the finger is still down, so it gets more context and answers the nook's moves:
 
 ```js
-(field, {cell, set, signal, origin: {x, y}, side, tick}) -> Element  // side: +1 right, -1 left (away from the thumb)
+(field, {cell, set, signal, origin: {x, y}, inward: {x, y}, side, tick}) -> Element  // inward: the unit vector the options open along (default up); side: +1 or -1, to the right or left of inward (away from the thumb)
 el.move(x, y)       // the finger moved
 el.end(commit)      // the finger lifted (commit: true) or the gesture was cancelled; call set(value) to commit
 ```
 
-Select by how far the finger has travelled from `origin`, not by what is under it (the finger hides it). `dragSpots(n, {x, y, side, w})`, `dragPick(dx, dy, n)` and `rangeAt(dx, dy, {v0, min, max, step})` are the built-in geometry, exported from `@3sln/ui/fields/fast` (with `provideFast(fl, ui)`, which the nook calls). A `hint` control answers `el.key(event)` with `'done'`, `'cancel'`, `true` (handled) or `false` (not its key), `el.end(commit)`, and `el.say`, the text a screen reader hears.
+Select by how far the finger has travelled from `origin`, not by what is under it (the finger hides it). `dragSpots(n, {x, y, side, w})`, `dragPick(dx, dy, n)` and `rangeAt(dx, dy, {v0, min, max, step})` are the built-in geometry, worked out for "inward is up" and rotated to `inward` by the built-in controls, exported from `@3sln/ui/fields/fast` (with `provideFast(fl, ui)`, which the nook calls). A `hint` control answers `el.key(event)` with `'done'`, `'cancel'`, `true` (handled) or `false` (not its key), `el.end(commit)`, and `el.say`, the text a screen reader hears.
 
 `FAST` (exported) holds the numbers: the option limits above, and the drag and range distances described on the [nook lab](./?c=%2Fnook-lab.md) card. It is read on every gesture, so changing it applies at once.
 

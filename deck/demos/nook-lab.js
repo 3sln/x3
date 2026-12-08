@@ -12,13 +12,15 @@ import {phoneStage} from './phone.js';
 // item of each shape, the fast-path thresholds as knobs beside it (each shows its value; they edit FAST live),
 // and a trace of what the touch recogniser measured and decided. Open it on a real phone to judge the feel.
 const KNOBS = [ // [label, FAST key, min, max, unit, scale]
-  ['Rest before slide up', 'dwell', 0, 600, 'ms'], ['Slide up to start', 'lift', 20, 140, 'px'], ['Dead zone', 'dead', 0, 60, 'px'],
-  ['Travel per option', 'travel', 16, 80, 'px'], ['Drag off sideways', 'off', 60, 300, 'px'], ['Options above finger', 'gap', 30, 160, 'px'],
-  ['Offset from thumb', 'offset', 0, 140, 'px'], ['Arc radius', 'radius', 60, 220, 'px'], ['Callout above finger', 'callout', 30, 160, 'px'],
+  ['Rest before slide in', 'dwell', 0, 600, 'ms'], ['Slide in to start', 'lift', 20, 140, 'px'], ['Dead zone', 'dead', 0, 60, 'px'],
+  ['Travel per option', 'travel', 16, 80, 'px'], ['Drag off sideways', 'off', 60, 300, 'px'], ['Options inward of finger', 'gap', 30, 160, 'px'],
+  ['Offset from thumb', 'offset', 0, 140, 'px'], ['Arc radius', 'radius', 60, 220, 'px'], ['Callout inward of finger', 'callout', 30, 160, 'px'],
   ['Range span', 'span', 80, 600, 'px'], ['Least px per step', 'stepPx', 1, 30, 'px'], ['Acceleration', 'accel', 1, 2.5, '×', 0.05],
+  ['Strip cone (each axis)', 'band', 10, 44, '°'],
   ['Tap: most options in the strip', 'stripMax', 2, 12, ''], ['Drag: most options', 'dragMax', 2, 12, ''], ['Alt: most options', 'hintMax', 2, 9, ''],
 ];
-const DEFAULTS = {...FAST};
+const DEFAULTS = {...FAST}, TH_DEFAULTS = {band: TH.band};
+const OF = key => (key in TH_DEFAULTS ? TH : FAST); // the swipe cone lives in the recogniser's TH, the rest in FAST
 const LAB_CSS = `
 .lab{display:flex;flex-wrap:wrap;gap:var(--x3-space-4);align-items:flex-start}
 .lab>.phone{flex:3 1 12rem;min-inline-size:0;position:sticky;inset-block-start:0}
@@ -59,14 +61,14 @@ export default driver => {
       name.textContent = label;
       name.htmlFor = r.id = `knob-${key}`; // the name is the slider's (a label around an <output> would name the output)
       out.htmlFor = r.id;
-      Object.assign(r, {type: 'range', min, max, step: scale ?? 1, value: FAST[key]});
-      const paint = () => { out.textContent = text(FAST[key], unit, scale); r.setAttribute('aria-valuetext', out.textContent); };
-      r.addEventListener('input', () => { FAST[key] = Number(r.value); paint(); }, {signal});
+      Object.assign(r, {type: 'range', min, max, step: scale ?? 1, value: OF(key)[key]});
+      const paint = () => { out.textContent = text(OF(key)[key], unit, scale); r.setAttribute('aria-valuetext', out.textContent); };
+      r.addEventListener('input', () => { OF(key)[key] = Number(r.value); paint(); }, {signal});
       paint();
       l.className = 'knob';
       l.append(name, out, r);
       knobs.append(l);
-      return () => { r.value = String(FAST[key]); paint(); };
+      return () => { r.value = String(OF(key)[key]); paint(); };
     });
     const toggles = outer.createElement('div');
     toggles.className = 'row';
@@ -75,13 +77,14 @@ export default driver => {
     check('Gesture trace', true, on => { trace(on); });
     const reset = outer.createElement('button');
     reset.type = 'button'; reset.className = 'x3-secondary'; reset.textContent = 'Reset knobs'; reset.style.minBlockSize = '2.75rem';
-    reset.addEventListener('click', () => { Object.assign(FAST, DEFAULTS); rows.forEach(f => f()); arc.checked = FAST.layout === 'arc'; }, {signal});
+    reset.addEventListener('click', () => { Object.assign(FAST, DEFAULTS); Object.assign(TH, TH_DEFAULTS); rows.forEach(f => f()); arc.checked = FAST.layout === 'arc'; }, {signal});
     toggles.append(reset);
     knobs.append(toggles);
     const {steps, narrate} = explain(container);
     container.append(steps(
-      '<b>Swipe sideways</b> from the nook, stop on Speed and <b>let go</b>: its options replace the strip. Tap one.',
-      '<b>Swipe to Speed, rest, then slide up</b>: the options appear above and beside your finger. Keep sliding up to move through them; let go to pick, or slide back down to cancel.',
+      '<b>Swipe across</b> (horizontally) from the nook for the quick items, stop on Speed and <b>let go</b>: its options replace the strip. Tap one.',
+      '<b>Swipe to Speed, rest, then slide inward</b>: the options appear inward of your finger, across the strip. Keep sliding in to move through them; let go to pick, or slide back down to cancel.',
+      '<b>Swipe down the edge</b> (vertically) for the groups, one chip each; <b>rest on a group, then slide inward</b> and its items open beside it. Let go on one to run it. A <b>diagonal</b> swipe opens the menu. <b>Move nook</b> (hold, then drag) to try every spot.',
       'Do the same on <b>Volume</b> (a value bubble), <b>Sleep timer</b> (several settings: a panel) and <b>Chapter</b> (too many options: a list). Change the knobs and try again.',
       'Desktop: click in the phone, <b>hold Alt</b> and press 1 (Speed) or 2 (Volume, then ← →, let go of Alt).'));
     const say = narrate();
@@ -94,14 +97,14 @@ export default driver => {
     const pct = x => `${x}%`, paint = () => { doc.getElementById('state').textContent = `Speed ${v.speed.getValue()}× · Volume ${v.volume.getValue()}% · Chapter ${v.chapter.getValue()} · Repeat ${v.shuffle.getValue() ? 'on' : 'off'}`; };
     const offs = Object.values(v).map(c => c.onDirty(paint));
     offs.push(commands.register([
-      {name: 'lab.speed', kind: 'choice', label: 'Speed', icon: 'speed', quick: 99, value: v.speed, options: [0.75, 1, 1.25, 1.5, 2].map(x => ({value: x, label: `${x}×`})), run: x => v.speed.setValue(x)},
-      {name: 'lab.volume', kind: 'range', label: 'Volume', icon: 'volume', quick: 98, min: 0, max: 100, step: 5, format: pct, value: v.volume, run: x => v.volume.setValue(x)},
-      {name: 'lab.sleep', label: 'Sleep timer', icon: 'timer', quick: 97, run: x => say(`Sleep timer set: ${x.minutes} min, fade ${x.fade ? 'on' : 'off'}, then ${x.then}. Several settings get a panel, Run on your thumb's side.`), params: [
+      {name: 'lab.speed', group: 'Listening', kind: 'choice', label: 'Speed', icon: 'speed', quick: 99, value: v.speed, options: [0.75, 1, 1.25, 1.5, 2].map(x => ({value: x, label: `${x}×`})), run: x => v.speed.setValue(x)},
+      {name: 'lab.volume', group: 'Listening', kind: 'range', label: 'Volume', icon: 'volume', quick: 98, min: 0, max: 100, step: 5, format: pct, value: v.volume, run: x => v.volume.setValue(x)},
+      {name: 'lab.sleep', group: 'Player', label: 'Sleep timer', icon: 'timer', quick: 97, run: x => say(`Sleep timer set: ${x.minutes} min, fade ${x.fade ? 'on' : 'off'}, then ${x.then}. Several settings get a panel, Run on your thumb's side.`), params: [
         {id: 'minutes', label: 'Minutes', type: 'range', min: 5, max: 90, step: 5, default: 30}, {id: 'fade', label: 'Fade out', type: 'toggle', default: true},
         {id: 'then', label: 'Then', type: 'choice', options: [{value: 'stop', label: 'Stop'}, {value: 'pause', label: 'Pause'}], default: 'stop'}]},
-      {name: 'lab.chapter', kind: 'choice', label: 'Chapter', icon: 'chapters', quick: 96, value: v.chapter, options: Array.from({length: 12}, (_, i) => ({value: i + 1, label: `Chapter ${i + 1}`})), run: x => v.chapter.setValue(x)},
-      {name: 'lab.shuffle', kind: 'toggle', label: 'Repeat', icon: 'refresh', quick: 95, value: v.shuffle, run: x => v.shuffle.setValue(x)},
-      {name: 'lab.note', label: 'Bookmark with a note', icon: 'bookmark', quick: 94, params: [{id: 'text', label: 'Note', type: 'text'}], run: x => say(`Bookmarked: “${x.text}”. Text is typed, so it always asks in the menu's field.`)},
+      {name: 'lab.chapter', group: 'Library', kind: 'choice', label: 'Chapter', icon: 'chapters', quick: 96, value: v.chapter, options: Array.from({length: 12}, (_, i) => ({value: i + 1, label: `Chapter ${i + 1}`})), run: x => v.chapter.setValue(x)},
+      {name: 'lab.shuffle', group: 'Player', kind: 'toggle', label: 'Repeat', icon: 'refresh', quick: 95, value: v.shuffle, run: x => v.shuffle.setValue(x)},
+      {name: 'lab.note', group: 'Library', label: 'Bookmark with a note', icon: 'bookmark', quick: 94, params: [{id: 'text', label: 'Note', type: 'text'}], run: x => say(`Bookmarked: “${x.text}”. Text is typed, so it always asks in the menu's field.`)},
     ]));
     commands.addEventListener('invoke', ({detail: d}) => d.name.startsWith('lab.') && d.name !== 'lab.sleep' && d.name !== 'lab.note' && say(`${commands.get(d.name).label}: ${d.value} (from ${({strip: 'the strip or a drag', nook: 'a tap presentation', hint: 'the Alt row'})[d.source] ?? d.source}).`), {signal});
     // the trace: finger path, where the drag began, its dead zone and one band per option of travel; the readout
@@ -116,6 +119,14 @@ export default driver => {
       if (d.expand) at = {x: d.x, y: d.y};
       cv.width = win.innerWidth; cv.height = win.innerHeight;
       ctx.lineWidth = 2; ctx.strokeStyle = '#e0457b'; ctx.beginPath(); path.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+      // from the press: the cone of the quick items (horizontal) and of the groups (vertical), and the diagonal between them (the menu)
+      const pos = n.frame.position, ix = pos.endsWith('left') || pos.startsWith('left') ? 1 : pos.endsWith('right') || pos.startsWith('right') ? -1 : 0, iy = pos.startsWith('top') ? 1 : pos.startsWith('bottom') ? -1 : 0;
+      if (path.length) {
+        const [px, py] = path[0], a = TH.band * Math.PI / 180;
+        ctx.save(); ctx.lineWidth = 1; ctx.setLineDash([6, 6]); ctx.strokeStyle = '#2b7de9';
+        for (const sx of ix ? [ix] : [1, -1]) for (const sy of iy ? [iy] : [1, -1]) for (const t of [a, Math.PI / 2 - a]) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + sx * 220 * Math.cos(t), py + sy * 220 * Math.sin(t)); ctx.stroke(); }
+        ctx.restore();
+      }
       if (at) {
         ctx.strokeStyle = '#2b7de9'; ctx.beginPath(); ctx.arc(at.x, at.y, FAST.dead, 0, 7); ctx.stroke();
         for (let k = 0; k < 6; k++) { const y = at.y - FAST.dead - k * FAST.travel; ctx.beginPath(); ctx.moveTo(at.x - 30, y); ctx.lineTo(at.x + 30, y); ctx.stroke(); }
@@ -123,8 +134,8 @@ export default driver => {
       const lock = LOCK[n.frame.prefs.sensitivity] ?? LOCK.normal, num = (v, of, unit) => `${v ?? '–'}${unit} of ${of}${unit}`;
       readout.textContent = [
         `phase ${d.phase}${d.mode ? ` · ${d.mode}` : ''} · slot ${d.slot >= 0 ? d.slot + 1 : '–'}${d.expand ? ` · expand → ${d.expand}` : ''}${d.end ? ` · END ${d.end}` : ''}`,
-        `moved ${num(d.dist, lock, ' px')} to lock · angle ${d.angle ?? '–'}° (strip under ${TH.angle}°) · ${d.ms ?? '–'} ms (hold ${TH.hold} ms)`,
-        `lift ${Math.round(d.lift ?? 0)} px (slide up starts at ${FAST.lift} px)${d.armed ? ' · rested: armed' : ` · rest needs ${FAST.dwell} ms`}`,
+        `moved ${num(d.dist, lock, ' px')} to lock · angle ${d.angle ?? '–'}° from horizontal (within ${TH.band}° of horizontal: quick items; of vertical: groups; between: the menu) · ${d.ms ?? '–'} ms (hold ${TH.hold} ms)`,
+        `lift ${Math.round(d.lift ?? 0)} px (slide in starts at ${FAST.lift} px)${d.armed ? ' · rested: armed' : ` · rest needs ${FAST.dwell} ms`}`,
         `${d.target != null ? `target ${d.target} ` : ''}${d.value != null ? `value ${d.value}` : ''}`,
       ].join('\n');
     };
@@ -136,7 +147,7 @@ export default driver => {
     n.frame.setPref({hinted: true}); // the lab skips the first-run hint
     if (!win.matchMedia('(any-pointer:coarse)').matches) offs.push((l => () => l.dispose())(n.frame.use(touch)));
     signal.addEventListener('abort', () => {
-      offs.forEach(f => f()); n.frame.removeEventListener('x3ui-nook-trace', onTrace); Object.assign(FAST, DEFAULTS);
+      offs.forEach(f => f()); n.frame.removeEventListener('x3ui-nook-trace', onTrace); Object.assign(FAST, DEFAULTS); Object.assign(TH, TH_DEFAULTS);
       doc.body.replaceChildren(); n.dispose(); toaster.dispose(); ui.dispose(); container.replaceChildren();
     });
   });

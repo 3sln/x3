@@ -2,15 +2,16 @@
 // fields itself): `provideFast(fl, ui)` gives toggle, choice and range a control for each of
 //
 //   strip  after a tap: the options (or a slider with − and +) replace the quick strip; plain tap targets
-//   drag   the finger is still down: options above it and away from the thumb, a magnified callout of the
-//          one targeted, picked by upward travel from where the drag began (never by what is under the finger)
+//   drag   the finger is still down: options inward of it (above a strip along the bottom, below one along the top) and away from the thumb, a magnified callout of the one targeted,
+//          picked by inward travel from where the drag began (never by what is under the finger)
 //   hint   hold Alt: the options numbered 1..n, or a range readout stepped with the arrows
 //
 // Types that already have one keep theirs, and app overrides (`fl.override`) still win. Number, text and colour
 // have none: the resolver sends them to a step, and a missing control falls back (drag -> strip -> panel -> step).
 //
-// A `drag` control also gets `origin: {x, y}`, `side` (+1 right, -1 left: away from the thumb) and `tick()`, and
-// answers `el.move(x, y)` and `el.end(commit)`. A `hint` control answers `el.key(event)` -> 'done' | 'cancel' |
+// A `drag` control also gets `origin: {x, y}`, `inward: {x, y}` (the unit vector it opens along: up by default,
+// away from the strip's edge), `side` (+1 toward the right of `inward`, -1 the left: away from the thumb) and
+// `tick()`, and answers `el.move(x, y)` and `el.end(commit)`. A `hint` control answers `el.key(event)` -> 'done' | 'cancel' |
 // true (handled) | false, `el.end(commit)` and `el.say` (what a screen reader should hear now).
 import {FAST, dragSpots, dragPick, rangeAt, read, widest} from './schema.js';
 
@@ -35,7 +36,7 @@ export const FAST_CSS = `
 .x3f-drag .x3f-call{transform:translate(-50%,-100%);padding:.4rem 1.1rem;border-radius:var(--x3-radius-3);background:var(--x3-surface-inverse);color:var(--x3-fg-inverse);
   font-size:1.6rem;font-weight:600;text-align:center}
 .x3f-call small{display:block;font-size:var(--x3-text-xs);font-weight:400;color:var(--x3-fg-inverse-muted)}
-.x3f-drag .x3f-g{inline-size:10px;block-size:var(--h);transform:translate(-50%,-100%);border-radius:5px;background:linear-gradient(to top,var(--x3-accent) var(--v),var(--x3-line) 0);
+.x3f-drag .x3f-g{inline-size:10px;block-size:var(--h);transform-origin:0 0;transform:rotate(var(--rot,0deg)) translate(-50%,-100%);border-radius:5px;background:linear-gradient(to top,var(--x3-accent) var(--v),var(--x3-line) 0);
   box-shadow:0 0 0 3px var(--x3-surface-float)}
 .x3f-hint{display:flex;flex-wrap:wrap;align-items:center;gap:var(--x3-space-1) var(--x3-space-2);padding:var(--x3-space-1) var(--x3-space-3);font-size:var(--x3-text-sm);direction:ltr}
 .x3f-hint b{font-weight:600;margin-inline-end:var(--x3-space-2)}
@@ -111,17 +112,32 @@ export function provideFast(fl, ui) {
   };
 
   /* ---- drag: the finger is down; nothing important under it ---- */
-  const callout = (box, x, y, text, sub) => {
-    const c = box.querySelector('.x3f-call') ?? box.appendChild(h('div', 'x3f-call'));
-    c.replaceChildren(text, ...(sub ? [h('small', '', sub)] : []));
-    at(c, x, y - FAST.callout);
+  // The geometry is worked out for "inward is up" (what dragSpots, dragPick and rangeAt know) in a frame whose x
+  // runs across the way in and whose y counts from the far edge of the room, then mapped to the screen: `out` maps a
+  // frame point to the screen, `travel` a screen point to travel from the origin in frame terms (y negative = inward).
+  const frame = (origin, u = {x: 0, y: -1}) => {
+    const r = {x: -u.y, y: u.x}, W = win.innerWidth, H = win.innerHeight;
+    const reach = d => Math.min(d.x > 0 ? (W - origin.x) / d.x : d.x < 0 ? origin.x / -d.x : Infinity, d.y > 0 ? (H - origin.y) / d.y : d.y < 0 ? origin.y / -d.y : Infinity);
+    const a = reach(u), ll = reach({x: -r.x, y: -r.y});
+    return {u, a, ll, w: ll + reach(r), rot: Math.atan2(u.x, -u.y) * 180 / Math.PI,
+      travel: (x, y) => { const dx = x - origin.x, dy = y - origin.y; return [dx * r.x + dy * r.y, -(dx * u.x + dy * u.y)]; },
+      out: p => ({x: origin.x + (p.x - ll) * r.x + (a - p.y) * u.x, y: origin.y + (p.x - ll) * r.y + (a - p.y) * u.y})};
   };
-  const dragList = (f, {cell, set, origin, side = -1, tick}) => {
-    const os = opts(f), cur = read(cell), box = h('div', 'x3f-drag');
+  // the callout sits `callout` px inward of the finger, its near edge (not its middle) there
+  const calloutAt = u => `translate(${u.x > 0 ? 0 : u.x < 0 ? -100 : -50}%,${u.y > 0 ? 0 : u.y < 0 ? -100 : -50}%)`;
+  const callout = (box, x, y, text, sub) => {
+    const c = box.querySelector('.x3f-call') ?? box.appendChild(h('div', 'x3f-call')), u = box.inward;
+    c.replaceChildren(text, ...(sub ? [h('small', '', sub)] : []));
+    c.style.transform = calloutAt(u);
+    at(c, x + u.x * FAST.callout, y + u.y * FAST.callout);
+  };
+  const dragList = (f, {cell, set, origin, inward, side = -1, tick}) => {
+    const os = opts(f), cur = read(cell), box = h('div', 'x3f-drag'), fr = frame(origin, inward);
     box.setAttribute('aria-hidden', 'true');
-    const spots = dragSpots(os.length, {...origin, side, w: win.innerWidth});
+    box.inward = fr.u;
+    const spots = dragSpots(os.length, {x: fr.ll, y: fr.a, side, w: fr.w});
     const els = os.map((o, k) => {
-      const e = at(h('div', 'x3f-o', label(o)), spots[k].x, spots[k].y);
+      const p = fr.out(spots[k]), e = at(h('div', 'x3f-o', label(o)), p.x, p.y);
       e.toggleAttribute('data-cur', same(o.value, cur));
       return e;
     });
@@ -129,7 +145,7 @@ export function provideFast(fl, ui) {
     box.shifted = spots.shifted;
     let k = -2;
     box.move = (x, y) => {
-      const n = dragPick(x - origin.x, y - origin.y, os.length);
+      const n = dragPick(...fr.travel(x, y), os.length);
       if (n !== k) { if (k > -2) tick?.(); k = n; els.forEach((e, j) => e.toggleAttribute('data-hot', j === n)); }
       box.target = n;
       box.value = os[n]?.value;
@@ -139,21 +155,23 @@ export function provideFast(fl, ui) {
     box.move(origin.x, origin.y);
     return box;
   };
-  const dragRange = (f, {cell, set, origin, side = -1, tick}) => {
-    const v0 = num(f, cell), box = h('div', 'x3f-drag'), lo = f.min, hi = f.max;
+  const dragRange = (f, {cell, set, origin, inward, side = -1, tick}) => {
+    const v0 = num(f, cell), box = h('div', 'x3f-drag'), lo = f.min, hi = f.max, fr = frame(origin, inward);
     box.setAttribute('aria-hidden', 'true');
-    const g = h('div', 'x3f-g'), [spot] = dragSpots(1, {...origin, side, w: win.innerWidth}), H = Math.min(180, origin.y - FAST.gap - 16);
-    at(g, spot.x, origin.y - FAST.gap / 2).style.setProperty('--h', `${Math.max(40, H)}px`);
+    box.inward = fr.u;
+    const g = h('div', 'x3f-g'), [spot] = dragSpots(1, {x: fr.ll, y: fr.a, side, w: fr.w}), H = Math.min(180, fr.a - FAST.gap - 16), p = fr.out({x: spot.x, y: fr.a - FAST.gap / 2});
+    at(g, p.x, p.y).style.setProperty('--h', `${Math.max(40, H)}px`);
+    g.style.setProperty('--rot', `${fr.rot}deg`);
     box.append(g);
     let v = v0;
     box.move = (x, y) => {
-      const n = rangeAt(x - origin.x, y - origin.y, {v0, min: lo, max: hi, step: f.step ?? 1});
+      const n = rangeAt(...fr.travel(x, y), {v0, min: lo, max: hi, step: f.step ?? 1});
       if (n !== v && n !== null && v !== null) tick?.();
       v = n;
       box.value = n;
       const show = n ?? v0;
       g.style.setProperty('--v', `${Number.isFinite(lo) && Number.isFinite(hi) ? ((show - lo) / (hi - lo || 1)) * 100 : 50}%`);
-      callout(box, x, y, fmt(f, show), n === null ? T('Let go to cancel') : n === v0 ? T('Slide up or down') : '');
+      callout(box, x, y, fmt(f, show), n === null ? T('Let go to cancel') : n === v0 ? (fr.u.y < 0 ? T('Slide up or down') : T('Slide in or out')) : '');
     };
     box.end = commit => { if (commit && v !== null && v !== v0) set(v); };
     box.move(origin.x, origin.y);
