@@ -35,6 +35,7 @@ import feedbackDemo from '../../../../deck/demos/feedback.js';
 import fieldsDemo from '../../../../deck/demos/fields.js';
 import settingsDemo from '../../../../deck/demos/settings.js';
 import popover from '../../../../deck/demos/popover.js';
+import selectDemo from '../../../../deck/demos/select.js';
 import themePlayground from '../../../../deck/demos/theme-playground.js';
 import tokens from '../../../../deck/demos/tokens.js';
 import toast from '../../../../deck/demos/toast.js';
@@ -42,7 +43,7 @@ import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
 const DEMOS = {commands, 'ui-flags': uiFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, keybinding: keybindingDemo, media, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
-  palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search, fields: fieldsDemo, settings: settingsDemo, feedback: feedbackDemo};
+  palette, pick, popover, 'theme-playground': themePlayground, toast, tokens, tooltip, toolbar, search, fields: fieldsDemo, select: selectDemo, settings: settingsDemo, feedback: feedbackDemo};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });

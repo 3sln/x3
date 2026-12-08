@@ -13,6 +13,7 @@ const palette = tr.scope('palette');
 const commands = tr.scope('commands');
 const settings = tr.scope('settings');
 const feedback = tr.scope('feedback');
+const select = tr.scope('select');
 
 export const source = {
   close: tr('Close'),
@@ -234,6 +235,13 @@ export const source = {
   pickOn: pick('On'),
   pickOff: pick('Off'),
   pickBack: pick('Back from {title}', {title: ''}),
+  selectNone: select('No matches'),
+  selectEmpty: select('No options'),
+  selectLoading: select('Loading…'),
+  selectFailed: select('Could not load options'),
+  selectFilter: select('Filter options'),
+  selectChoose: select('Choose an option'),
+  selectMatches: select('{#} matches', {count: 2}).singular('{#} match'),
   paletteTitle: palette('Command palette'),
   paletteRun: palette('Run a command…'),
   paletteNone: palette('No commands'),

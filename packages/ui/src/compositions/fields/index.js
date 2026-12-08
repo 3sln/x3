@@ -22,9 +22,11 @@ export const FIELDS_CSS = `
 .x3f-switch[aria-checked=true]{background:var(--x3-accent);border-color:var(--x3-accent)}
 .x3f-switch[aria-checked=true]::after{inset-inline-start:calc(100% - 1.45rem);background:var(--x3-accent-ink)}
 .x3f-range{display:inline-flex;align-items:center;gap:var(--x3-space-2)}
+.x3f-c,.x3f-range{inline-size:var(--x3-field-inline-size,auto)}
+.x3f-range input{flex:1;min-inline-size:0}
 .x3f-range output{text-align:end;font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
 .x3f-range output::after{content:attr(data-w);display:block;block-size:0;overflow:hidden;visibility:hidden}
-.x3f-color{inline-size:3rem;block-size:2rem;padding:0;border:1px solid var(--x3-fg-muted);border-radius:var(--x3-radius-2);background:none}
+.x3f-color{inline-size:var(--x3-field-inline-size,3rem);block-size:2rem;padding:0;border:1px solid var(--x3-fg-muted);border-radius:var(--x3-radius-2);background:none}
 [aria-invalid=true]{border-color:var(--x3-danger)}
 .x3f-reason{display:block;flex:1 0 100%;color:var(--x3-danger-text);font-size:var(--x3-text-sm)}
 @media (forced-colors:active){.x3f-switch{border-color:ButtonText}.x3f-switch[aria-checked=true]{background:Highlight}.x3f-switch::after{background:ButtonText}}
@@ -35,6 +37,7 @@ export const install = (ui, options = {}) => single('fields', ui, options, () =>
 
 function createFields(ui) {
   const types = new Map(), overrides = new Map(), rules = [];
+  let lazySelect = null;
   const doc = ui.doc;
   const P = f => ui.i18n.text(doc.body, f, 'x3ui.pick');
   const stack = (list, x) => { list.push(x); return () => { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); }; };
@@ -72,6 +75,7 @@ function createFields(ui) {
   };
   const input = (type, extra = () => ({})) => (f, {cell, set, signal}) => {
     const el = h('input', {type, ...extra(f)});
+    if (type !== 'color') el.classList.add('x3f-c');
     named(el, f, signal);
     const stored = () => String(read(cell) ?? '');
     follow(signal, [cell], () => { if (doc.activeElement !== el || type === 'color') el.value = read(cell) ?? ''; });
@@ -98,16 +102,16 @@ function createFields(ui) {
     b.addEventListener('click', () => set(!read(cell)), {signal});
     return b;
   };
+  // The choice control is <x3ui-select> (@3sln/ui/select), loaded on first use; the element upgrades in place once it is defined.
   const selectControl = (f, {cell, set, signal}) => {
-    const sel = h('select');
+    if (!ui.win.customElements.get('x3ui-select')) (lazySelect ??= import('../select/index.js').then(m => m.install(ui))).catch(() => {});
+    const sel = h('x3ui-select');
     named(sel, f, signal);
-    let opts = [];
     follow(signal, [cell, f.options], () => {
-      opts = read(f.options) ?? [];
-      const v = String(read(cell));
-      sel.replaceChildren(...opts.map((o, i) => h('option', {value: String(i), selected: String(o.value) === v}, String(read(o.label) ?? o.value))));
+      sel.options = (read(f.options) ?? []).map(o => ({...o, label: String(read(o.label) ?? o.value)}));
+      sel.value = read(cell);
     });
-    sel.addEventListener('change', () => { const o = opts[+sel.value]; if (o) set(o.value); }, {signal});
+    sel.addEventListener('change', () => set(sel.value), {signal});
     return sel;
   };
   const rangeControl = (f, {cell, set, signal}) => {

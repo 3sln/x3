@@ -34,7 +34,7 @@ Read [Principles](./?c=%2Fprinciples.md) for how a 3sln screen should feel, then
 
 - **Core** (`@3sln/ui`) is the baseline every app gets: install, tokens, icons, popover, menu, dialog, tooltips, layers, placement, motion, gestures and i18n. Core cards are tagged `core`.
 - **Drivers** for the command spine are opt-in subpaths: `@3sln/ui/ui-flags`, `@3sln/ui/keys`, `@3sln/ui/commands`. Cards are tagged `drivers`.
-- **Compositions** are opt-in subpaths, `@3sln/ui/<name>`: `pick`, `palette`, `search`, `keymap`, `nook`, `toast`, `toolbar`, `media`, `fields`, `settings`, `feedback`, `capture`. Cards are tagged `composition`.
+- **Compositions** are opt-in subpaths, `@3sln/ui/<name>`: `pick`, `palette`, `search`, `keymap`, `nook`, `toast`, `toolbar`, `media`, `fields`, `select`, `settings`, `feedback`, `capture`. Cards are tagged `composition`.
 
 Core never imports a driver or a composition. `install(document)` sets up core only. Every driver and composition has its own `install(ui, options)`, which returns a **driver**: its API, its stylesheets in `css`, and `dispose()`. Importing one has no side effects and adds nothing to `ui`; an app that never imports `@3sln/ui/nook` ships none of its code. Whatever a driver builds on is an option: take the driver you need, never look it up on `ui`.
 
@@ -68,7 +68,7 @@ view.shadowRoot.adoptedStyleSheets = [ui.css.base, n.css.frame];   // sheets for
   | `commands` | `{keys, flags}` |
   | `palette`, `search`, `toolbar`, `media` | `{commands}` |
   | `keymap` | `{keys}` |
-  | `fields` | none |
+  | `fields`, `select` | none |
   | `settings` | `{fields, commands, stores, link, keymap}` |
   | `feedback` | `{commands, toast}` |
   | `nook` | `{commands, settings, toast, keymap, palette, search}` |

@@ -98,6 +98,10 @@
       "development": "./src/compositions/toast/index.js",
       "default": "./src/compositions/toast/index.js"
     },
+    "./select": {
+      "development": "./src/compositions/select/index.js",
+      "default": "./src/compositions/select/index.js"
+    },
     "./toolbar": {
       "development": "./src/compositions/toolbar/index.js",
       "default": "./src/compositions/toolbar/index.js"

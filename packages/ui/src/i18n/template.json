@@ -344,6 +344,18 @@
       "other": null
     }
   },
+  "x3ui.select": {
+    "Choose an option": null,
+    "Could not load options": null,
+    "Filter options": null,
+    "Loading…": null,
+    "No matches": null,
+    "No options": null,
+    "{#} matches": {
+      "one": null,
+      "other": null
+    }
+  },
   "x3ui.settings": {
     "All settings reset": null,
     "All your devices": null,

@@ -24,7 +24,9 @@ const el = fl.control(
 form.append(el);
 ```
 
-Adopt `fl.css.fields` in the document or shadow root that shows the controls.
+Adopt `fl.css.fields` in the document or shadow root that shows the controls. The choice control is `<x3ui-select>`: the fields driver loads `@3sln/ui/select` the first time one is made (the element upgrades in place when it arrives), so an app that never shows a choice never loads it.
+
+Every inline control (text, number, choice, range, colour) takes its inline size from `--x3-field-inline-size` when a surface sets it, so controls in a panel or a settings row line up; without it they keep their natural widths.
 
 ## The schema
 
@@ -37,7 +39,7 @@ Adopt `fl.css.fields` in the document or shadow root that shows the controls.
 | `id` | identity (a setting's id, a parameter's name) |
 | `label`, `description` | text, or a cell of text |
 | `type` | `toggle`, `choice`, `range`, `number`, `text`, `color`, or a type you added |
-| `options` | for a choice: `[{value, label}]`, or a cell of them |
+| `options` | for a choice: `[{value, label, icon?, detail?, disabled?, why?, group?}]`, or a cell of them (see [Select](./?c=%2Fselect.md)) |
 | `min`, `max`, `step` | for a range (required) or a number |
 | `maxLength` | for text |
 | `format(value)` | how the value reads, such as `v => v + '×'` |
@@ -46,7 +48,7 @@ Adopt `fl.css.fields` in the document or shadow root that shows the controls.
 | Type | Value | Built-in control |
 |---|---|---|
 | `toggle` | `true` / `false` | a switch (`role="switch"`) |
-| `choice` | an option's `value` | a select; in a quick pick, the options as rows |
+| `choice` | an option's `value` | a [select](./?c=%2Fselect.md) (filterable when the list is long, with icons and details if the options carry them); in a quick pick, the options as rows |
 | `range` | a number from `min` to `max` | a slider with a readout; in a quick pick, steps and "Set to" |
 | `number` | a number (within `min`/`max` if given) | a number field; in a quick pick, type a value |
 | `text` | a string | a text field; in a quick pick, type a value |
