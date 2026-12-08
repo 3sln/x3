@@ -74,10 +74,9 @@ export function createLayers(doc) {
     // without relying on dialog `toggle` events; popovers have no attribute, so use `toggle`.
     const mo = new win.MutationObserver(refresh);
     mo.observe(root, {subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'popover']});
-    const ev = () => refresh();
-    root.addEventListener('toggle', ev, true);
-    root.addEventListener('close', ev, true);
-    const stop = () => { mo.disconnect(); root.removeEventListener('toggle', ev, true); root.removeEventListener('close', ev, true); };
+    root.addEventListener('toggle', refresh, true);
+    root.addEventListener('close', refresh, true);
+    const stop = () => { mo.disconnect(); root.removeEventListener('toggle', refresh, true); root.removeEventListener('close', refresh, true); };
     cleanups.push(stop);
     return stop;
   }
@@ -96,6 +95,11 @@ export function createLayers(doc) {
     /** Any open layer that should pause app keys: every modal and every non-passive popover or menu. */
     blocking: {get: () => compute().some(e => e.modal || !e.passive)},
     contains: {value: node => compute().some(e => inside(e, node))},
+    /** Whether `node` sits in a dialog or popover that is not open: its layer is closed. */
+    inClosed: {value(node) {
+      for (let n = node; n; n = n.parentNode || n.host) if (n.matches?.('dialog:not([open]),[popover]:not(:popover-open)') && !n.matches(NOT_A_LAYER)) return true;
+      return false;
+    }},
     /** A command surface (palette, search, nook menu): focus inside it does not count as app focus. */
     isSurface: {value: node => pushed.some(p => p.surface && inside(p, node))},
     /**

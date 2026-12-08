@@ -313,7 +313,7 @@ test('asSource lists only listed commands with labels and memoises per change', 
   assert.deepEqual(src.documents().map(d => d.id), ['a', 'd']);
 });
 
-test('a layer rule: under a modal, only commands of that layer (or inLayer) are available', () => {
+test('a layer rule: under a modal, only commands of that layer (or overLayers) are available', () => {
   const dialog = {contains: () => false}, other = {contains: () => false};
   const layers = Object.assign(new EventTarget(), {
     topModal: {el: dialog, container: dialog, modal: true},
@@ -324,10 +324,31 @@ test('a layer rule: under a modal, only commands of that layer (or inLayer) are 
   c.register({name: 'app'});
   c.register({name: 'mine'}, {layer: dialog});
   c.register({name: 'elsewhere'}, {layer: other});
-  c.register({name: 'always', inLayer: true});
+  c.register({name: 'always', overLayers: true});
   assert.deepEqual(['app', 'mine', 'elsewhere', 'always'].map(n => c.get(n).enabled), [false, true, false, true]);
   assert.equal(c.get('app').suspended, true);
   assert.deepEqual(c.list().map(s => s.name), ['mine', 'always']);
+});
+
+test('an element-defined command inside a dialog (through a shadow host) follows that dialog', () => {
+  const dialog = {contains: () => false};
+  const el = {parentNode: null, host: {parentNode: dialog}};
+  let open = false;
+  const layers = Object.defineProperties(new EventTarget(), {
+    topModal: {get: () => (open ? {el: dialog, container: dialog, modal: true} : null)},
+    all: {get: () => (open ? [{el: dialog, container: dialog, modal: true}] : [])},
+    isSurface: {value: () => false},
+    inClosed: {value: n => { for (; n; n = n.parentNode || n.host) if (n === dialog) return !open; return false; }},
+  });
+  const {c} = make({layers});
+  c.register({name: 'app'});
+  c.register({name: 'in'}, {element: el});
+  assert.equal(c.get('in').enabled, false);
+  assert.equal(c.get('in').unavailable, 'its dialog is closed');
+  open = true;
+  assert.equal(c.get('in').enabled, true);
+  assert.equal(c.get('app').enabled, false);
+  assert.equal(c.get('app').unavailable, 'not while a dialog is open');
 });
 
 test('a command registered for a layer is unavailable (with a reason) while that layer is closed', () => {

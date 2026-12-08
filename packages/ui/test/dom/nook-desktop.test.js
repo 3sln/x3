@@ -355,7 +355,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(runs[0][0]).to.equal('r.close');
     });
 
-    it('in a modal with a nook scope, holding Alt shows that scope\'s quick items (keymap holdUnderModal opt-in); a plain modal still shows nothing', async () => {
+    it('in a modal with a nook scope, holding Alt shows that scope\'s quick items (keymap holdOverLayers opt-in); a plain modal still shows nothing', async () => {
       const r = await rig({mac, cmds: three(), body: '<dialog id="rd"><p>Reader</p></dialog>'});
       const dlg = r.doc.getElementById('rd');
       const off = r.nook.scope('reader', [item('r.size', 2), item('r.close', 1)], {layer: dlg});

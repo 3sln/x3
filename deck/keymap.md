@@ -50,7 +50,7 @@ The user's changes are a **layer** over the app's [binding records](./?c=%2Fkeys
 | `edit(command?)` | Opens the editor in a dialog, at `command` (its Add button focused). Resolves when it closes |
 | `validate(id, keys, {when}?)` | the keys driver's `validate` plus the editor's refusals (below) |
 | `reserve(chord, reason)` | Makes the editor refuse a chord, showing your reason. Returns an undo function |
-| `configure({holdHints, holdMod, holdDelay, seqDelay, holdUnderModal})` | Settings (below). Returns the current values |
+| `configure({holdHints, holdMod, holdDelay, seqDelay, holdOverLayers})` | Settings (below). Returns the current values |
 | `start()` | Starts hold and sequence hints without an element. Counted; returns a stop function |
 | `pause()` | Suspends hints while something else owns the keyboard. Returns a release function |
 | `css.hints` | The hints element's stylesheet (it adopts it itself) |
@@ -58,7 +58,7 @@ The user's changes are a **layer** over the app's [binding records](./?c=%2Fkeys
 
 A condition (`when`) the user picks is data: a flag id, `{not}`, `{all: […]}` or `{any: […]}` over the flags driver's flags (`toData()` in [UI flags](./?c=%2Fui-flags.md)). `change` and `add` take that data or a cell built from flags with `all`/`any`/`not`; an app cell cannot be saved.
 
-`holdUnderModal(topModal) → boolean` lets hold hints show under a modal that has its own shortcuts (the nook uses this).
+`holdOverLayers(topModal) → boolean` lets hold hints show over a modal that has its own shortcuts (the nook uses this).
 
 Events on the driver: `change` (the layer changed, in this tab or another), `keyboard` (a hardware key was used), `hold` (`{fam, candidates}` or `null`) and `sequence` (`{prefix, candidates}`, `{deadEnd, prefix}` or `null`). Listen to these to build your own hint display.
 

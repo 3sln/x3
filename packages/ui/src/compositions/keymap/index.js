@@ -43,7 +43,7 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
   const emit = (type, detail) => t.dispatchEvent(new win.CustomEvent(type, {detail}));
   const tm = timers ?? {setTimeout: (f, ms) => win.setTimeout(f, ms), clearTimeout: id => win.clearTimeout(id)};
   const store = () => (storage === undefined ? webStorage(win) : storage);
-  const cfg = {holdHints: true, holdMod: undefined, holdDelay: {Alt: 450, Mod: 900}, seqDelay: 300, holdUnderModal: null};
+  const cfg = {holdHints: true, holdMod: undefined, holdDelay: {Alt: 450, Mod: 900}, seqDelay: 300, holdOverLayers: null};
   const extra = new Map(); // normalized chord -> reason
   let app = null, layer = empty(), users = 0, hold = null, view = null, seqTimer = 0, deadTimer = 0, paused = 0, n = 0;
   const added = new Map(); // user record id -> unbind
@@ -213,7 +213,7 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
     if (!users++) {
       hold = createHold({
         win, keys, timers: tm, paused: () => paused > 0,
-        blocked: () => !!ui.layers.blocking && !cfg.holdUnderModal?.(ui.layers.topModal),
+        blocked: () => !!ui.layers.blocking && !cfg.holdOverLayers?.(ui.layers.topModal),
         config: () => ({hold: cfg.holdHints, mod: cfg.holdMod ?? !keys.isMac, delay: cfg.holdDelay}),
         onShow: showHold, onHide: hideHold,
       });
@@ -287,16 +287,16 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
       return () => extra.delete(chords[0]);
     },
     /**
-     * configure({holdHints, holdMod, holdDelay: {Alt, Mod}, seqDelay, holdUnderModal}) -> the settings.
-     * `holdUnderModal(topModal) -> boolean` lets the hold arm under a modal that has its own shortcuts
-     * (nook passes "the top modal has a nook scope"); candidates still honour `inLayer`.
+     * configure({holdHints, holdMod, holdDelay: {Alt, Mod}, seqDelay, holdOverLayers}) -> the settings.
+     * `holdOverLayers(topModal) -> boolean` lets the hold arm under a modal that has its own shortcuts
+     * (nook passes "the top modal has a nook scope"); candidates still honour `overLayers`.
      */
     configure(o = {}) {
       if ('holdHints' in o) cfg.holdHints = !!o.holdHints;
       if ('holdMod' in o) cfg.holdMod = o.holdMod == null ? undefined : !!o.holdMod;
       if (o.holdDelay) cfg.holdDelay = {Alt: num(o.holdDelay.Alt, cfg.holdDelay.Alt), Mod: num(o.holdDelay.Mod, cfg.holdDelay.Mod)};
       if ('seqDelay' in o) cfg.seqDelay = num(o.seqDelay, cfg.seqDelay);
-      if ('holdUnderModal' in o) cfg.holdUnderModal = typeof o.holdUnderModal === 'function' ? o.holdUnderModal : null;
+      if ('holdOverLayers' in o) cfg.holdOverLayers = typeof o.holdOverLayers === 'function' ? o.holdOverLayers : null;
       return {...cfg, holdMod: cfg.holdMod ?? !keys.isMac, holdDelay: {...cfg.holdDelay}};
     },
     /** Suspend hints while something (the editor's recorder) owns the keyboard. Returns the release. */

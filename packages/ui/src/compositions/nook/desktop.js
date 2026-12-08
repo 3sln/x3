@@ -81,7 +81,7 @@ export default function attach(nook) {
     getValue: () => off.getValue() || (!slots()[i] && tr('No quick item in this slot')),
     hasValue: () => true,
   });
-  const surface = (name, view, keys, more) => ({name, keys, group, inLayer: true, disabled: off, run: () => nook.open(view), ...more});
+  const surface = (name, view, keys, more) => ({name, keys, group, overLayers: true, disabled: off, run: () => nook.open(view), ...more});
   offs.push(cmds.register([
     surface('nook.menu', 'menu', ['Alt+M'], {label: C('Everything here'), icon: 'nook', listed: false}),
     surface('nook.options', 'options', ['Alt+,'], {label: C('Nook options'), icon: 'settings'}),
@@ -90,7 +90,7 @@ export default function attach(nook) {
     surface('nook.guide', 'guide', ['Alt+G'], {label: C('Guide'), icon: 'info'}),
     surface('nook.keys', 'keys', ['?'], {label: C('Keyboard shortcuts'), icon: 'keyboard'}),
     ...Array.from({length: SLOTS}, (_, i) => ({
-      name: `quick.${i + 1}`, keys: [`Alt+${i + 1}`], group, inLayer: true, listed: false,
+      name: `quick.${i + 1}`, keys: [`Alt+${i + 1}`], group, overLayers: true, listed: false,
       label: C('Quick item {n}', {n: i + 1}),
       disabled: slot(i),
       run: () => quick(i, 'alt-digit'),
@@ -245,8 +245,8 @@ export default function attach(nook) {
   if (km) {
     if (km.app == null) km.load(nook.app);
     // holding Alt inside a modal that has a nook scope shows that scope's quick items
-    km.configure({holdUnderModal: () => !!nook.scoped});
-    offs.push(() => km.configure({holdUnderModal: null}));
+    km.configure({holdOverLayers: () => !!nook.scoped});
+    offs.push(() => km.configure({holdOverLayers: null}));
     km.addEventListener('hold', onHold);
     ready = true; // <x3ui-key-hints> mounts after this listener, so nook answers an Alt hold first
     offs.push(() => km.removeEventListener('hold', onHold));

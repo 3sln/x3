@@ -113,16 +113,16 @@ A toggle, choice or range command is the one-parameter case: the same surfaces t
 - Choices take `options: [{value, label}]`; ranges take `min`, `max`, `step`.
 - A `do` with an `href` and no `run` navigates there; `current` (a boolean cell) says whether it is the page the user is on (read via `get()`).
 - `group` defaults to `General`. `quick` orders the nook strip; `priority` orders within the group and breaks key ties; `listed: false` keeps it out of lists.
-- `allowInEditable`, `repeat` and `overrideControls` pass to the [key binding](./?c=%2Fkeys.md); `inLayer` keeps it available under a modal.
+- `allowInEditable`, `repeat` and `overrideControls` pass to the [key binding](./?c=%2Fkeys.md); `overLayers` keeps it available over a modal it is not in.
 
-`register(def, {layer})` ties a command to a dialog: it is available while that dialog is open and the top modal, and suspended while the dialog is closed ("its dialog is closed"), so the palette, search and keys skip it.
+A command belongs to the dialog or popover it sits in. A `<x3ui-command>` inside a dialog is available while that dialog is open and the top modal, and suspended while it is closed ("its dialog is closed"), so the palette, search and keys skip it. For a command registered from code, `register(def, {layer})` names its dialog the same way.
 
 ## Availability
 
 A command is available when all of these hold:
 
-1. No modal it does not belong to is on top (unless it has `inLayer`, or its `layer` is that modal).
-2. If it has a `layer`, that layer is open.
+1. No modal it does not belong to is on top (unless it has `overLayers`, its `layer` is that modal, or its element sits in it).
+2. If it has a `layer`, or its element sits in a dialog or popover, that layer is open.
 3. Every cell has a value and none throws.
 4. It is not `disabled`.
 5. Its `when` holds.
