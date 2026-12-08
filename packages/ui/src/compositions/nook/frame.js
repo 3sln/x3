@@ -315,8 +315,15 @@ function build(win, ui, D) {
     openMenu({anchor, placement} = {}) { return anchor ? this.open('menu', {anchor, placement}) : Promise.resolve(null); }
     /** Open the menu, or close it if it is open. */
     toggle(view = 'menu') { return this.#surf.get(view)?.isOpen ? this.close() : this.open(view); }
-    /** Close every nook surface. */
-    close() { for (const s of this.#surf.values()) s.close(); }
+    /** Close every nook surface (the menu, options, the keyboard lists). */
+    close() { for (const s of this.#surf.values()) s.close(); for (const l of this.#layers) l.close?.(); }
+    /**
+     * The nook tutorial the app chose with the `tutorial` attribute: `auto` (starts once, by itself), `offer` (a banner beside the
+     * handle offers it) or `off`. It is `off` without a `tutorial` driver option (`@3sln/ui/nook/tutorial`).
+     */
+    get tutorial() { const v = this.getAttribute('tutorial'); return D?.drivers.tutorial && (v === 'auto' || v === 'offer') ? v : 'off'; }
+    /** Show the nook tour (from step `at`, an index or a step id). Resolves how it ended, or `'unavailable'` without a `tutorial` driver option. */
+    tour(at) { return D?.drivers.tutorial?.start(this, at) ?? Promise.resolve('unavailable'); }
     #shut() { for (const s of this.#surf.values()) if (!s.modal) s.close(); }
 
     /** Nook's setting definitions by preference name (the driver's `settingDefs`). */
@@ -341,6 +348,7 @@ function build(win, ui, D) {
         console.warn('x3ui-nook-frame: a second frame in the same tree takes over the nook driver and the nook keys');
       D.frame = this;
       frames.add(this);
+      this.#offs.push(D.drivers.tutorial?.attach(this, ui) ?? (() => {}));
       adopt(this.#root, true);
       this.#prefs = null;
       this.#vp = null;
@@ -457,7 +465,7 @@ function build(win, ui, D) {
       ui.overlayInset(shown && edgeOf(spot) === 'bottom' ? RESERVE : null);
       // first run in this app: one calm hint beside the nook (lazy, never again once shown)
       if (p.hinted) this.#hint = null; // shown (or reset since: then it may show again)
-      else if (this.handle && !this.#hint) this.#hint = import('./hint.js').then(m => this.isConnected && m.hint(this, ui));
+      else if (this.handle && this.tutorial === 'off' && !this.#hint) this.#hint = import('./hint.js').then(m => this.isConnected && m.hint(this, ui));
       if (key === this.#key) return;
       // off, moved or suspended mid-interaction: nothing runs, and surfaces close (nook's own dialogs stay)
       if (this.#key) { this.#abort(); for (const s of this.#surf.values()) if (!s.modal) s.close(); }

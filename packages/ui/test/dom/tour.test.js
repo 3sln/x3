@@ -101,6 +101,21 @@ describe('@3sln/ui/tour: spotlight and blocking', () => {
   });
 });
 
+describe('@3sln/ui/tour: inert spotlight', () => {
+  it('an inert hole shows the target but passes nothing through, and takes it out of the Tab cycle', async () => {
+    const a = at('a', 60, 140);
+    await begin({steps: [{id: 'one', title: 'Look', target: a, inert: true}]});
+    await frames(2);
+    const c = centre(a);
+    expect(topAt(c.x, c.y).getAttribute('part'), 'the hole is covered by its own ring').to.equal('hole');
+    await click(a);
+    expect(a.clicks, 'a press on a spotlit target does nothing').to.equal(0);
+    const r = q('.x3tour-hole').getBoundingClientRect(), ar = a.getBoundingClientRect();
+    expect(r.left <= ar.left && r.right >= ar.right, 'the target is inside the spotlight').to.equal(true);
+    expect(q('.x3tour-dim').style.clipPath, 'the dim still has the hole').to.contain('evenodd');
+  });
+});
+
 describe('@3sln/ui/tour: steps', () => {
   it('waits for its target, then shows; skips a step whose target never appears', async () => {
     const t = tour(ui, {id: fresh(), wait: 300, steps: [

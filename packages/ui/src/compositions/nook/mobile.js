@@ -198,7 +198,7 @@ export default function attach(nook) {
 
   return {
     handle(h) {
-      let G = null, swallow = 0;
+      let G = null, swallow = -Infinity;
       const now = () => win.performance.now();
 
       function end(cancelled) {
@@ -543,7 +543,7 @@ export default function attach(nook) {
       nook.addEventListener('x3ui-nook-change', zoneSync);
       zoneSync();
       // The click after a hold is ours; so is the touch long-press contextmenu (options open on release, not on the timer).
-      const click = e => { if (now() - swallow < 600) { swallow = 0; e.preventDefault(); } };
+      const click = e => { if (now() - swallow < 600) { swallow = -Infinity; e.preventDefault(); } };
       const menu = e => { if (G && G.ptype !== 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); } };
       h.addEventListener('click', click, true);
       h.addEventListener('contextmenu', menu, true);

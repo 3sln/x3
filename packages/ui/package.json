@@ -86,6 +86,10 @@
       "development": "./src/compositions/nook/mobile.js",
       "default": "./src/compositions/nook/mobile.js"
     },
+    "./nook/tutorial": {
+      "development": "./src/compositions/nook/tutorial.js",
+      "default": "./src/compositions/nook/tutorial.js"
+    },
     "./capture": {
       "development": "./src/compositions/capture/index.js",
       "default": "./src/compositions/capture/index.js"

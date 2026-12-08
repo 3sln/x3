@@ -1,6 +1,7 @@
 import {install} from '@3sln/ui';
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
+import {tutorial} from '@3sln/ui/nook/tutorial';
 import touch from '@3sln/ui/nook/touch';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
@@ -73,7 +74,13 @@ export default driver => {
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = install(doc, {app: 'nook-touch-demo'}), {commands, settings} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster});
+    const ui = install(doc, {app: 'nook-touch-demo'}), {commands, settings} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster, tutorial: tutorial({
+      medium: () => 'touch', // the phone is a touch device even when it is a mouse that drives it here
+      steps: [{id: 'speed', target: {command: 'player.speed'}, title: 'Speed lives here', body: 'Listening faster or slower is one tap away. Set it per book, or for everything.'}], // the app's own step
+    })});
+    const replay = Object.assign(container.ownerDocument.createElement('button'), {type: 'button', className: 'x3-secondary', textContent: 'Replay tour'});
+    replay.addEventListener('click', () => n.frame.tour(), {signal});
+    container.append(replay);
     const $ = s => doc.querySelector(s);
     // the player's state is cells: the commands read them, so the strip and the seek bar always agree
     const pos = cell(1520), playing = cell(false), speed = cell(1), dark = cell(false);

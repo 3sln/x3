@@ -1,0 +1,372 @@
+// The nook tour (P5.62b, @3sln/ui/nook/tutorial): opt-in only, how it starts (auto, offer, off), shown once, replay, Skip and Escape,
+// per-medium steps, interactive advance by doing what a step teaches, app steps that point at a command's tile, nothing under a
+// modal, names and focus, keys from the live keymap. Every test runs in its own iframe (own window, ui, nook and storage keys).
+// Chromium: touch steps with real CDP touch; Firefox: a real mouse on the same handle.
+import {expect} from 'chai';
+import {executeServerCommand} from '@web/test-runner-commands';
+import {install} from '../../src/core/install.js';
+import {overlay} from '../../src/internal/overlay.js';
+import {install as installNook} from '../../src/compositions/nook/index.js';
+import {install as installKeymap} from '../../src/compositions/keymap/index.js';
+import attach from '../../src/compositions/nook/mobile.js';
+import {tutorial, medium} from '../../src/compositions/nook/tutorial.js';
+import {spine} from './spine.js';
+
+const TOUCH = !navigator.userAgent.includes('Firefox');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+const until = async (fn, ms = 4000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
+const input = async (type, x, y) => {
+  await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)});
+  await frames(type === 'move' ? 2 : 1);
+};
+
+const iframes = [];
+afterEach(async () => {
+  if (TOUCH) await executeServerCommand('touch', {type: 'cancel', id: 1, x: 0, y: 0}).catch(() => {});
+  else await executeServerCommand('mouse', {type: 'up', x: 1, y: 1}).catch(() => {});
+  for (const r of iframes.splice(0)) {
+    const doc = r.fr.contentDocument;
+    for (const d of doc?.querySelectorAll('dialog[open]') ?? []) d.close();
+    doc?.querySelector('x3ui-nook-frame')?.remove();
+    for (const d of r.drivers) d.dispose();
+    doc && install(doc).dispose();
+    await sleep(20);
+    r.fr.remove();
+  }
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:') || k.startsWith('nook:')) localStorage.removeItem(k);
+});
+
+const ran = [];
+let uid = 0;
+/**
+ * An iframe with a nook frame. `attrs`: attributes of the frame (`tutorial`, `swipe-zone`...); `kind`: the tutorial's medium;
+ * `steps`: the tutorial's `steps` option; `plain`: no tutorial driver at all; `cmds`: commands to register.
+ */
+async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [], touchLayer = false, keep = false} = {}) {
+  const fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:white';
+  fr.srcdoc = '<!doctype html><html><head></head><body></body></html>';
+  const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
+  document.body.append(fr);
+  await loaded;
+  const win = fr.contentWindow, doc = fr.contentDocument;
+  Object.defineProperty(win.navigator, 'platform', {get: () => 'Win32', configurable: true});
+  const app = `tut${uid++}`, ui = install(doc, {app}), sp = spine(ui), keymap = installKeymap(ui, {keys: sp.keys});
+  const tut = plain ? undefined : tutorial({medium: () => kind, steps});
+  const nook = installNook(ui, {commands: sp.commands, settings: sp.settings, keymap, tutorial: tut});
+  const rec = {fr, drivers: [nook, keymap, sp.commands, sp.keys, sp.flags]};
+  iframes.push(rec);
+  sp.commands.register([
+    {name: 't.play', label: 'Play', icon: 'play', group: 'Playback', quick: 90, run: () => ran.push('play')},
+    {name: 't.back', label: 'Back 10 s', icon: 'back', group: 'Playback', quick: 80, run: () => ran.push('back')},
+    {name: 't.sleep', label: 'Sleep timer', icon: 'timer', group: 'Playback', run: () => ran.push('sleep')},
+    {name: 't.dark', label: 'Dark', icon: 'dark', group: 'Display', run: () => ran.push('dark')},
+    ...cmds,
+  ]);
+  const attrText = Object.entries({app, optional: '', hand: 'right', ...attrs}).map(([k, v]) => (v === null ? '' : ` ${k}="${v}"`)).join('');
+  doc.body.innerHTML = `<x3ui-nook-frame${attrText}><main style="block-size:100vh"><button id="app" type="button">App</button></main></x3ui-nook-frame>`;
+  const f = doc.querySelector('x3ui-nook-frame');
+  await until(() => f.handle);
+  if (touchLayer) { const l = f.use(attach); rec.drivers.push({dispose: () => l.dispose()}); await sleep(700); } // the touch layer swallows a click in the first 600 ms of a window's life (its `swallow` starts at 0 and `now()` is the window's clock)
+  const host = () => overlay(ui).element?.querySelector('[data-x3-tour]');
+  const q = s => host()?.shadowRoot?.querySelector(s);
+  return {
+    fr, win, doc, ui, sp, nook, f, keymap, tut, host, q,
+    callout: () => q('.x3tour-callout'),
+    title: () => (q('[part=title]')?.hidden ? '' : q('[part=title]')?.textContent ?? ''),
+    showing: () => !!q('.x3tour-callout') && !q('.x3tour-callout').hidden,
+    banner: () => f.root.querySelector('.tut'),
+    hint: () => f.root.querySelector('.hint'),
+    menu: () => f.root.querySelector('x3ui-popover.menu'),
+    click: part => q(`[part=${part}]`).click(),
+    key: (init, type = 'keydown') => { const e = new win.KeyboardEvent(type, {bubbles: true, cancelable: true, composed: true, ...init}); doc.dispatchEvent(e); return e; },
+    topAt: (x, y) => { let e = doc.elementFromPoint(x, y); while (e?.shadowRoot) { const i = e.shadowRoot.elementFromPoint(x, y); if (!i || i === e) break; e = i; } return e; },
+  };
+}
+const centre = e => { const r = e.getBoundingClientRect(); return {x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2)}; };
+const toured = f => !!f.prefs.toured;
+beforeEach(() => { ran.length = 0; });
+// the first touch tap on a freshly loaded page can be dropped (see nook-mobile.test.js): warm real input up once
+before(async () => {
+  await input('down', 5, 5);
+  await input('up', 5, 5);
+  await sleep(400);
+});
+
+describe('nook tour: optional, and how it starts', function () {
+  this.timeout(30000);
+  it('is nothing without the tutorial option: no tour, no menu item, the plain first-run hint still shows', async () => {
+    const r = await rig({plain: true, attrs: {tutorial: 'auto'}});
+    expect(r.f.tutorial).to.equal('off');
+    expect(await r.f.tour()).to.equal('unavailable');
+    expect(await until(() => r.hint())).to.equal(true, 'the hint shows');
+    r.f.open('options');
+    await until(() => r.f.root.querySelector('x3ui-menu')?.open);
+    expect(r.f.root.querySelector('x3ui-menu').textContent).to.not.include('Show the tour');
+    await sleep(1200);
+    expect(r.showing()).to.equal(false);
+  });
+
+  it('an app that hands it over but sets no attribute never starts it by itself, and replays it from the options and frame.tour()', async () => {
+    const r = await rig();
+    expect(r.f.tutorial).to.equal('off');
+    await sleep(1400);
+    expect(r.showing(), 'nothing starts by itself').to.equal(false);
+    expect(r.banner()).to.equal(null);
+    expect(await until(() => r.hint())).to.equal(true, 'the plain first-run hint is untouched');
+    r.f.open('options');
+    await until(() => r.f.root.querySelector('x3ui-menu')?.open);
+    const item = [...r.f.root.querySelectorAll('x3ui-menu button')].find(b => b.textContent.includes('Show the tour'));
+    expect(item, 'nook options offers the tour').to.not.equal(undefined);
+    item.click();
+    expect(await until(r.showing)).to.equal(true);
+    expect(r.title()).to.equal('Open the menu');
+    r.click('skip');
+    expect(await until(() => !r.showing())).to.equal(true);
+    const again = r.f.tour();
+    expect(await until(r.showing), 'frame.tour() replays it after it was seen').to.equal(true);
+    r.click('skip');
+    expect(await again).to.equal('skipped');
+  });
+
+  it('auto starts by itself once the app is settled, and is shown once per app (Skip counts)', async () => {
+    const r = await rig({attrs: {tutorial: 'auto'}});
+    expect(r.f.tutorial).to.equal('auto');
+    expect(r.hint(), 'it replaces the plain hint').to.equal(null);
+    expect(await until(r.showing, 6000), 'starts by itself').to.equal(true);
+    expect(r.title()).to.equal('Open the menu');
+    expect(r.callout().getAttribute('role')).to.equal('dialog');
+    r.click('skip');
+    expect(await until(() => !r.showing())).to.equal(true);
+    expect(toured(r.f)).to.equal(true, 'remembered for this app');
+    expect(r.f.prefs.hinted, 'the plain hint is not owed afterwards').to.equal(true);
+    r.f.remove();
+    r.doc.body.append(r.f);
+    await until(() => r.f.handle);
+    await sleep(1500);
+    expect(r.showing(), 'not again').to.equal(false);
+    await r.f.reset();
+    expect(toured(r.f), 'Reset nook for this app brings it back').to.equal(false);
+    expect(await until(r.showing, 6000)).to.equal(true);
+  });
+
+  it('offer shows a banner beside the handle; "Not now" counts as seen, "Show me" starts the tour', async () => {
+    const r = await rig({attrs: {tutorial: 'offer'}});
+    expect(await until(r.banner, 6000)).to.equal(true);
+    expect(r.hint()).to.equal(null);
+    const b = r.banner().getBoundingClientRect(), vw = r.win.innerWidth, vh = r.win.innerHeight;
+    expect(b.left >= 0 && b.right <= vw && b.top >= 0 && b.bottom <= vh, 'inside the viewport').to.equal(true);
+    const [no, yes] = r.banner().querySelectorAll('button');
+    expect([no.textContent, yes.textContent]).to.deep.equal(['Not now', 'Show me']);
+    no.click();
+    expect(r.banner()).to.equal(null);
+    expect(toured(r.f)).to.equal(true);
+    expect(r.showing()).to.equal(false);
+
+    const s = await rig({attrs: {tutorial: 'offer'}});
+    expect(await until(s.banner, 6000)).to.equal(true);
+    s.banner().querySelectorAll('button')[1].click();
+    expect(await until(s.showing)).to.equal(true);
+    expect(s.banner()).to.equal(null);
+  });
+
+  it('does not start under a modal, and starts when it closes', async () => {
+    const r = await rig({attrs: {tutorial: 'auto'}});
+    r.f.remove(); // start again with a modal in place
+    const d = r.doc.createElement('dialog');
+    d.innerHTML = '<p>An app dialog</p><button>OK</button>';
+    r.doc.body.append(d);
+    d.showModal();
+    r.doc.body.append(r.f);
+    await sleep(2200);
+    expect(r.showing(), 'nothing under a modal').to.equal(false);
+    d.close();
+    expect(await until(r.showing, 8000)).to.equal(true);
+  });
+});
+
+describe('nook tour: the steps', function () {
+  this.timeout(30000);
+  it('desktop: the shortcuts come from the live keymap, and doing what a step teaches advances it', async () => {
+    const r = await rig();
+    r.keymap.remap('nook.menu', 'Alt+J');
+    r.f.tour();
+    expect(await until(r.showing)).to.equal(true);
+    const body = () => r.q('[part=body]').textContent;
+    expect(body(), 'the text follows the remap').to.match(/Alt\+J/);
+    r.click('skip');
+    await until(() => !r.showing());
+    r.keymap.remap('nook.menu', 'Alt+M');
+    r.f.tour();
+    expect(await until(r.showing)).to.equal(true);
+    expect(body()).to.match(/Alt\+M/);
+    // a click on the handle, through the hole, opens the menu and the step moves on
+    const c = centre(r.f.handle.firstElementChild);
+    expect(r.topAt(c.x, c.y).getRootNode(), 'the handle is in a hole: the press lands on the nook, not the tour').to.not.equal(r.host().shadowRoot);
+    r.f.handle.click();
+    expect(await until(() => r.title() === 'Around the menu')).to.equal(true);
+    expect(r.menu().open, 'the menu stays open for it').to.equal(true);
+    r.click('next');
+    expect(await until(() => r.title() === 'Quick items')).to.equal(true);
+    expect(r.menu().open, 'closed for a step that is not about it').to.equal(false);
+    // only the keys the step teaches reach the app
+    const stray = r.key({key: 'm', code: 'KeyM', altKey: false});
+    expect(stray.defaultPrevented, 'other keys are held back').to.equal(true);
+    r.key({key: 'ArrowRight', code: 'ArrowRight', altKey: true});
+    expect(await until(() => r.title() === 'Groups'), 'Alt+Arrow opened the list and the step moved on').to.equal(true);
+    r.key({key: 'ArrowUp', code: 'ArrowUp', altKey: true});
+    expect(await until(() => r.title() === 'Numbered quick items')).to.equal(true);
+    expect(r.f.root.querySelector('.kn'), 'the lists are closed when the step moves on').to.equal(null);
+    r.click('next');
+    expect(await until(() => r.title() === 'Find anything')).to.equal(true);
+    r.click('next');
+    expect(await until(() => r.title() === 'Move the nook')).to.equal(true);
+    expect(r.q('[part=next]').textContent).to.equal('Done');
+    r.click('next');
+    expect(await until(() => !r.showing())).to.equal(true);
+    expect(toured(r.f)).to.equal(true);
+  });
+
+  it('Escape skips: it is remembered, and the nook\'s surfaces close', async () => {
+    const r = await rig();
+    const done = r.f.tour();
+    await until(r.showing);
+    r.f.handle.click();
+    await until(() => r.title() === 'Around the menu');
+    r.key({key: 'Escape', code: 'Escape'});
+    expect(await done).to.equal('skipped');
+    expect(toured(r.f)).to.equal(true);
+    expect(await until(() => !r.menu()?.open)).to.equal(true);
+  });
+
+  it('the last step waits for the nook to be moved, and finishes the tour when it is', async () => {
+    const r = await rig();
+    const done = r.f.tour('move');
+    await until(r.showing);
+    expect(r.title()).to.equal('Move the nook');
+    await r.f.setPosition(r.f.spots.find(s => s !== r.f.position));
+    expect(await done).to.equal('done');
+    expect(toured(r.f)).to.equal(true);
+  });
+
+  it('each step is a labelled dialog and focus is in it', async () => {
+    const r = await rig();
+    r.f.tour();
+    await until(r.showing);
+    const c = r.callout(), t = r.q('[part=title]');
+    expect(c.getAttribute('aria-labelledby')).to.equal(t.id);
+    expect(t.textContent).to.equal('Open the menu');
+    expect(c.getRootNode().activeElement, 'focus is in the callout').to.equal(c);
+    expect(r.q('[part=count]').textContent).to.match(/Step 1 of 7/);
+    expect(c.getAttribute('aria-describedby')).to.include(r.q('[part=body]').id);
+  });
+
+  it('the medium decides the steps, by input capability: touch gets the swipes, desktop the shortcuts', async () => {
+    const t = await rig({kind: 'touch'});
+    expect(t.nook.drivers.tutorial.steps(t.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'down', 'diagonal', 'move']);
+    const d = await rig({kind: 'desktop'});
+    expect(d.nook.drivers.tutorial.steps(d.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'down', 'digits', 'find', 'move']);
+    expect(medium({env: () => ({touch: true})}), 'one function chooses').to.equal('touch');
+    expect(medium({env: () => ({touch: false})})).to.equal('desktop');
+    t.f.tour();
+    await until(t.showing);
+    expect(t.title()).to.equal('Tap the nook');
+    expect(t.q('[part=count]').textContent).to.match(/Step 1 of 6/);
+  });
+
+  it('touch: doing the gesture advances the step (tap, then a swipe across), with Next always there', async () => {
+    const r = await rig({kind: 'touch', touchLayer: true});
+    await r.f.setPref({hinted: true});
+    r.f.tour();
+    await until(r.showing);
+    expect(r.title()).to.equal('Tap the nook');
+    expect(r.q('[part=next]').hidden, 'Next is available').to.equal(false);
+    expect(r.q('.x3tour-finger'), 'a finger shows only on a gesture step').to.equal(null);
+    const m = centre(r.f.handle.firstElementChild);
+    await input('down', m.x, m.y);
+    await input('up', m.x, m.y);
+    expect(await until(() => r.title() === 'The menu'), 'a tap opened the menu and the step moved on ').to.equal(true);
+    r.click('next');
+    expect(await until(() => r.title() === 'Swipe across')).to.equal(true);
+    expect(r.menu().open).to.equal(false);
+    await until(() => r.q('.x3tour-finger'));
+    expect(r.q('.x3tour-finger'), 'the finger path loops').to.not.equal(null);
+    // swipe across for real: from the handle's mark toward the middle, along the edge, then let go
+    const p = centre(r.f.handle.firstElementChild);
+    const btn = r.doc.getElementById('app');
+    btn.style.cssText = 'position:fixed;left:20px;top:20px;width:80px;height:40px';
+    let clicks = 0;
+    btn.addEventListener('click', () => clicks++);
+    await executeServerCommand('mouse', {type: 'click', x: 60, y: 40});
+    expect(clicks, 'the tour blocks the app outside the hole').to.equal(0);
+    await input('down', p.x, p.y);
+    for (let i = 1; i <= 8; i++) await input('move', p.x - i * 14, p.y);
+    expect(r.f.trace, 'the nook is asked for its swipe trace while the step waits').to.equal(true);
+    await input('up', p.x - 8 * 14, p.y);
+    expect(await until(() => r.title() === 'Swipe up or down'), 'the swipe advanced it').to.equal(true);
+    // straight up, toward the middle: the groups
+    await sleep(300);
+    await input('down', p.x, p.y);
+    for (let i = 1; i <= 8; i++) await input('move', p.x, p.y - i * 14);
+    await input('up', p.x, p.y - 8 * 14);
+    expect(await until(() => r.title() === 'Swipe diagonally'), 'the vertical swipe advanced it').to.equal(true);
+    await sleep(400);
+    expect(r.title(), 'the menu a release on a group opened does not advance the diagonal step').to.equal('Swipe diagonally');
+    expect(r.menu()?.open ?? false, 'and it is shut again').to.equal(false);
+    await input('down', p.x, p.y);
+    for (let i = 1; i <= 8; i++) await input('move', p.x - i * 12, p.y - i * 12);
+    await input('up', p.x - 8 * 12, p.y - 8 * 12);
+    expect(await until(() => r.title() === 'Move the nook'), 'the diagonal swipe advanced it').to.equal(true);
+    expect(r.f.trace, 'the trace is switched off again when the swipe steps are left').to.equal(undefined);
+  });
+});
+
+describe('nook tour: app steps', function () {
+  this.timeout(30000);
+  const sleepStep = {id: 'sleep', target: {command: 't.sleep'}, title: 'Sleep timer lives here', body: 'Set it once and forget it.'};
+
+  it('a step can point at a command\'s tile: the menu opens, the tile is spotlit, and pressing it does nothing', async () => {
+    const r = await rig({steps: (defs) => [sleepStep, ...defs]});
+    expect(r.nook.drivers.tutorial.steps(r.f).map(s => s.id)[0]).to.equal('sleep');
+    r.f.tour('sleep');
+    expect(await until(r.showing)).to.equal(true);
+    expect(r.title()).to.equal('Sleep timer lives here');
+    expect(r.menu().open, 'the tour opened the menu').to.equal(true);
+    const tile = r.menu().querySelector('.tile[data-name="t.sleep"]'), c = centre(tile);
+    await frames(3);
+    const top = r.topAt(c.x, c.y);
+    expect(top.getAttribute?.('part'), 'the tile is in a spotlight').to.equal('hole');
+    const ring = r.q('.x3tour-hole').getBoundingClientRect(), tr = tile.getBoundingClientRect();
+    expect(ring.left <= tr.left && ring.right >= tr.right && ring.top <= tr.top && ring.bottom >= tr.bottom, 'the hole holds the tile').to.equal(true);
+    await executeServerCommand('mouse', {type: 'click', ...c});
+    expect(ran, 'looking, not pressing').to.not.include('sleep');
+    expect(r.menu().open, 'the menu stays open under the tour').to.equal(true);
+    r.click('next');
+    expect(await until(() => r.title() === 'Open the menu')).to.equal(true);
+  });
+
+  it('app steps are appended after the built-in ones, added with add(), and may point at a group or a quick slot', async () => {
+    const r = await rig({steps: [{id: 'grp', target: {group: 'Display'}, title: 'Display', body: 'Looks.'}, {id: 'q1', target: {quick: 1}, title: 'First quick', body: 'Play.'}]});
+    const ids = () => r.nook.drivers.tutorial.steps(r.f).map(s => s.id);
+    expect(ids().slice(-2)).to.deep.equal(['grp', 'q1']);
+    const off = r.nook.drivers.tutorial.add({id: 'extra', title: 'Extra', body: 'More.', target: {handle: true}}, {after: 'tap'});
+    expect(ids().slice(0, 3)).to.deep.equal(['tap', 'extra', 'menu']);
+    off();
+    expect(ids()).to.not.include('extra');
+    r.f.tour('grp');
+    await until(r.showing);
+    expect(r.title()).to.equal('Display');
+    const sec = [...r.menu().querySelectorAll('.groups .gs')].find(s => s.firstChild.textContent === 'Display');
+    const near = () => { const hole = r.q('.x3tour-hole').getBoundingClientRect(), sr = sec.getBoundingClientRect(); return Math.abs(hole.top - sr.top) < 12 && Math.abs(hole.left - sr.left) < 12; };
+    expect(await until(near), 'the group is the spotlight').to.equal(true);
+    r.click('next');
+    await until(() => r.title() === 'First quick');
+    expect(r.q('.x3tour-hole').getBoundingClientRect().width).to.be.greaterThan(20);
+  });
+
+  it('steps for the other medium are left out', async () => {
+    const r = await rig({kind: 'desktop', steps: (defs) => [...defs.slice(0, 1), {id: 'only-touch', medium: 'touch', target: {handle: true}, title: 'x'}, {id: 'only-desktop', medium: 'desktop', target: {handle: true}, title: 'y'}]});
+    expect(r.nook.drivers.tutorial.steps(r.f).map(s => s.id)).to.deep.equal(['tap', 'only-desktop']);
+  });
+});

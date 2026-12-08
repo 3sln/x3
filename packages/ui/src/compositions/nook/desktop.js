@@ -286,6 +286,7 @@ export default function attach(nook) {
   offs.push(() => keys?.removeEventListener('change', relabel));
 
   return {
+    close() { lsts?.close(); },
     handle(h) {
       const ac = new ui.win.AbortController(), o = {signal: ac.signal};
       wired.add(h);

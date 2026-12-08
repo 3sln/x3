@@ -157,9 +157,55 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 
 ### Nook options
 
-Keyboard shortcuts (when nook has the [keymap](./?c=%2Fkeymap.md) driver and there is a keyboard-class pointer); Quick items; Show labels; Move nook (not offered when the app blocked every spot); Swipe sensitivity and Vibration (touch); Hints while holding a key (keyboard); Turn the nook off (only when the frame is `optional`); Reset nook for this app. The two spots (portrait and landscape) are also settings, in the app's settings screen.
+Keyboard shortcuts (when nook has the [keymap](./?c=%2Fkeymap.md) driver and there is a keyboard-class pointer); Quick items; Show labels; Show the tour (when the app handed over the tour); Move nook (not offered when the app blocked every spot); Swipe sensitivity and Vibration (touch); Hints while holding a key (keyboard); Turn the nook off (only when the frame is `optional`); Reset nook for this app. The two spots (portrait and landscape) are also settings, in the app's settings screen.
 
 **Quick items** lets the person choose which commands fill the quick slots in the current context and in what order: move up, move down, remove, add any listed command with an icon, or go back to **Automatic** (the app's `quick` order). The same editor appears in the app's settings screen; a long-press on a tile in the menu pins or unpins it too.
+
+### The nook tour
+
+An app can opt into a guided tour of the nook: a dimmed overlay, built on [guided tours](./?c=%2Ftour.md), that points at the nook and its menu, one short step at a time, above everything (the nook's own popups, menus and modals). It is optional and costs nothing when it is not used: it is its own import, `@3sln/ui/nook/tutorial`, which the nook never loads, so an app that does not import it ships none of it.
+
+What a person sees depends on the input they have, not the device's name (the primary pointer is coarse: touch; otherwise desktop):
+
+- **On touch:** tap the nook for the menu; the menu itself; swipe across for the quick items; swipe up or down for the groups; swipe at an angle for the menu; hold, then drag to move the nook. Each swipe step shows a looping fingertip along the path, and doing the gesture moves the tour on (the real nook responds as usual; Next is always there).
+- **On a desktop:** click the nook or press the menu shortcut; moving around the menu with the arrow keys and typing; the quick-items and groups lists on the arrow shortcuts; holding the Alt key for numbered quick items; search; moving the nook. The shortcuts shown come from the live [keymap](./?c=%2Fkeymap.md), so a remap and the platform's key names show. Pressing a shortcut a step teaches moves the tour on; other keys are held back while the tour runs.
+
+Skip tour or Escape ends it. It is remembered per app once finished or skipped, and **Reset nook for this app** brings it back. It never starts under a modal, with the tab hidden or mid-press, and waits until the nook has been on screen and idle for a moment.
+
+```js
+import {tutorial} from '@3sln/ui/nook/tutorial';
+
+// hand it to the nook; the frame's `tutorial` attribute chooses how it starts
+const n = nook.install(ui, {commands: cmd, settings: prefs, tutorial: tutorial({
+  steps: [ // after the built-in steps: an audiobook app points at its sleep timer
+    {id: 'sleep', title: 'Sleep timer lives here', body: 'Set it once and the book stops by itself.', target: {command: 'player.sleep'}},
+  ],
+})});
+```
+```html
+<x3ui-nook-frame app="tomo" tutorial="offer">…</x3ui-nook-frame>
+```
+
+| `tutorial` attribute | The tour |
+|---|---|
+| `auto` | Starts by itself, once, when the app is first on screen and settled |
+| `offer` | A banner beside the nook, "Want a quick tour of the nook?", with **Show me** and **Not now** (both count as seen); it replaces the plain first-run hint |
+| absent or `off` | Never starts by itself |
+
+With the option given the tour can always be replayed: **Show the tour** in the nook options, or `frame.tour()` (resolves `'done'`, `'skipped'`, `'stopped'`, `'missing'`, or `'unavailable'` without the option; `frame.tour('sleep')` starts at a step).
+
+**Steps.** `steps` is a list appended after the built-in ones, or a function `(defaults, {frame, medium}) => steps` that returns the whole list to reorder, drop or insert (`tutorial.steps(frame)` returns the current list; `tutorial.add(step, {after: 'tap'})` adds one and returns a function that takes it out). A step is a [tour step](./?c=%2Ftour.md) (`title`, `body`, `placement`, `annotations`, `when`, `before`, `after`, `advance`...) whose `target` can also name the nook:
+
+| `target` | Points at |
+|---|---|
+| `{command: 'player.sleep'}` | the command's tile in the menu; the tour opens the menu |
+| `{group: 'Playback'}` | a group's heading and tiles |
+| `{quick: 2}` | the second quick item |
+| `{menu: true}`, `{search: true}`, `{options: true}` | the menu, its search button, its options button |
+| `{handle: true}` | the nook's handle |
+| an element, a selector, a function | anything else, as in a tour |
+
+A step that points into the menu is a spotlight to look at, not to press (`inert`; pass `inert: false` to let the tile work). `medium: 'touch'` or `'desktop'` limits a step to one medium. Built-in text is translated; write your own with the app's i18n. The built-in step ids are `tap`, `menu`, `across`, `down`, `diagonal`, `move` (touch) and `tap`, `menu`, `across`, `down`, `digits`, `find`, `move` (desktop). `tutorial({medium: ui => 'touch'})` replaces the choice of medium.
 
 ## Adding the nook to an app
 
@@ -218,6 +264,7 @@ more.addEventListener('click', () => n.openMenu({anchor: more}));
 | `keymap` | The hold strip, sequence hints beside the nook, the shortcuts editor, the user's saved remaps | Nook's keys still work; no hints or editor |
 | `search` | The menu's search is this search (commands, settings and the app's sources); Find opens it | The menu searches its commands only |
 | `palette` | Find (without search) opens it | Find opens the menu with its search focused |
+| `tutorial` | The nook tour (see The nook tour), from `@3sln/ui/nook/tutorial` | No tour, and none of its code |
 
 Nook items are commands, so they share state and availability with toolbar buttons, palette rows and shortcuts. Put the app's actions and destinations in the nook, not its settings pages or panels.
 
@@ -232,6 +279,7 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | `default` | `off` (with `optional`) makes the nook start off for people who haven't chosen. Otherwise the nook starts on |
 | `hand` | The side of the default spot, the bottom corner: `right` (default) or `left`, until the person places the nook |
 | `swipe-zone` | Lets a swipe start near the handle instead of on it (see On touch). The value is the radius in px, 72 by default. Without the attribute only the handle itself takes swipes |
+| `tutorial` | How the nook tour (see The nook tour) starts: `auto`, `offer`, or absent for never by itself. Needs the `tutorial` option |
 
 **States** for the app's CSS: `:state(on)` or `:state(off)`. **Custom properties** the frame sets on itself, so the app's content inherits them: one per spot, `--x3-nook-inset-bottom-right`, `--x3-nook-inset-bottom-left`, `--x3-nook-inset-top-left`, `--x3-nook-inset-top-right`, `--x3-nook-inset-left-center`, `--x3-nook-inset-right-center`, `--x3-nook-inset-top-center` and `--x3-nook-inset-bottom-center`. A property is the handle's footprint (half its size plus 8 px) while the nook is at that spot and on, and `0px` otherwise, so a bar pads itself with `padding-right: var(--x3-nook-inset-bottom-right, 0px)` and nothing in it is covered, wherever the person puts the nook.
 
@@ -403,9 +451,11 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 | `quick()` | the current quick slots |
 | `runQuick(i, {source, signal})` | pick quick slot `i`; returns `{ok, why}`, or `{expand: state}` for an item that asks (the caller presents it) |
 | `trace` | set to `true` to get an `x3ui-nook-trace` event per touch step (`detail`: position, phase, slot, lift, distance, angle, time, target, value, how it ended) |
+| `tutorial` | `auto`, `offer` or `off`: how the nook tour starts |
+| `tour(at)` | show the nook tour (see The nook tour); resolves how it ended |
 | `open(view, {at})` | open `menu`, `options`, `quick-items`, `find`, `palette`, `keys` or `move`. `find` opens the search driver, else the palette driver, else the menu's field |
-| `close()`, `toggle(view)` | close, or toggle a view |
-| `setPref(patch)` | set nook settings by name: `{enabled, portrait, landscape, quick, sensitivity, haptics, holdHints, hinted}` |
+| `close()`, `toggle(view)` | close every surface (the menu, options, the keyboard lists), or toggle a view |
+| `setPref(patch)` | set nook settings by name: `{enabled, portrait, landscape, quick, sensitivity, haptics, holdHints, hinted, toured}` |
 | `reset()` | every nook setting back to its default |
 | `settings` | the settings driver |
 | `scope(…)` | same as the driver's `scope` |
@@ -417,7 +467,7 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 
 ### Module exports
 
-From `@3sln/ui/nook`: `install`, `DEFAULTS` (each preference's default), the DOM-free model `quickSlots`, `menuGroups`, `capFor`, `isQuick`, and the DOM-free position rules `SPOTS`, `orientationOf`, `resolveSpot`. `@3sln/ui/nook/touch` exports the touch layer factory.
+From `@3sln/ui/nook`: `install`, `DEFAULTS` (each preference's default), the DOM-free model `quickSlots`, `menuGroups`, `capFor`, `isQuick`, and the DOM-free position rules `SPOTS`, `orientationOf`, `resolveSpot`. `@3sln/ui/nook/touch` exports the touch layer factory. `@3sln/ui/nook/tutorial` exports `tutorial(options)`, `medium(ui)` and `TUTORIAL_CSS`.
 
 ### Anchors
 
