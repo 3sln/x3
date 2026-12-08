@@ -394,9 +394,9 @@ for (const mode of MODES) {
       m.$('#notes li button').click();
       expect(titles(), 'deleted at once').to.deep.equal(before.slice(1));
       const region = () => installToast(ui).region; // the demo's toaster: one per package
-      expect(await until(() => region()?.shadowRoot.querySelector('.t')), 'the toast renders').to.be.ok;
+      expect(await until(() => region()?.shadowRoot.querySelector('.t:not(.out)')), 'the toast renders').to.be.ok; // not one still leaving from an earlier demo (the feedback demo's)
       await frames(4);
-      const t = region().shadowRoot.querySelector('.t');
+      const t = region().shadowRoot.querySelector('.t:not(.out)');
       expect(inViewport(t.getBoundingClientRect())).to.equal(true);
       expect(region().dataset.anchoredBy).to.equal('viewport');
       const cx = region().getBoundingClientRect();

@@ -34,10 +34,16 @@
     "Attachment": null,
     "Attachment limit reached ({n}). Remove a screenshot in the previews, or press Done.": null,
     "Attachment limit reached ({n}). Remove one to capture more.": null,
+    "Back to your report, {#} screenshots attached.": {
+      "one": null,
+      "other": null
+    },
+    "Back to your report.": null,
     "Bug report": null,
     "Capture": null,
     "Capture app view": null,
     "Capture failed. Try again, or press Done.": null,
+    "Capturing: use the app, then press Capture.": null,
     "Capturing…": null,
     "Could not attach those files.": null,
     "Could not send feedback. Your draft is still here.": null,
@@ -78,6 +84,14 @@
     "What kind of feedback?": null,
     "Your feedback has been sent.": null,
     "Your message is sent with this page’s address and title, your language, the window size and the time. Screenshots and files are sent only when you press Send.": null,
+    "{#} attachments kept for your next report.": {
+      "one": null,
+      "other": null
+    },
+    "{#} screenshots kept for your next report.": {
+      "one": null,
+      "other": null
+    },
     "{#} snapshots": {
       "one": null,
       "other": null

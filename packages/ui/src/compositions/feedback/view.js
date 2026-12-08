@@ -7,16 +7,18 @@ import {ariaKeys, showKeys} from '../../core/keys-display.js';
 import {createDraftStore} from './draft.js';
 
 export const FEEDBACK_CSS = `
-dialog.x3fb{inline-size:min(34rem,calc(100vw - 2rem))}
+dialog.x3fb{inline-size:min(34rem,calc(100vw - 2rem));max-block-size:min(calc(100dvh - 1rem),calc(100dvh - var(--x3-keyboard-inset) - 1rem),calc(var(--x3-vv-height,100dvh) - 1rem))}
+dialog.x3fb>.x3-grip{min-block-size:44px}
+dialog.x3fb:not([data-presentation=sheet]){inset-block-end:var(--x3-keyboard-inset)}
 dialog.x3fb[data-presentation=sheet]{inline-size:100%;max-block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - 1rem),calc(var(--x3-vv-height,100dvh) - 1rem))}
-dialog.x3fb[open]{display:flex;flex-direction:column;overflow:hidden}
+dialog.x3fb[open]{display:flex;flex-direction:column;overflow:auto}
 .x3fb form{display:flex;flex-direction:column;gap:var(--x3-space-4);min-inline-size:0;min-block-size:0;flex:1 1 auto}
 .x3fb-body,.x3fb fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-4);min-inline-size:0}
-.x3fb-body{flex:1 1 auto;min-block-size:0;overflow:auto;overflow-x:hidden;overscroll-behavior:contain}
+.x3fb-body{flex:1 1 auto;min-block-size:72px;overflow:auto;overflow-x:hidden;overscroll-behavior:contain;container-type:inline-size}
 .x3fb fieldset{border:0;padding:0;margin:0}
-.x3fb-tail{display:grid;gap:var(--x3-space-3);flex:none}
+.x3fb-tail{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-3);flex:none}
 .x3fb-ok{overflow:auto}
-.x3fb :is(button,legend,label),.x3fb-type span{white-space:normal;overflow-wrap:anywhere;max-inline-size:100%}
+.x3fb :is(button,legend,label),.x3fb-bar button,.x3fb-type span{white-space:normal;overflow-wrap:break-word;max-inline-size:100%}
 .x3fb-head{display:flex;align-items:center;justify-content:space-between;gap:var(--x3-space-3);flex:none}
 .x3fb h2{font-size:var(--x3-text-lg);font-weight:var(--x3-weight-strong)}
 .x3fb h2:focus{outline:none}
@@ -29,18 +31,21 @@ dialog.x3fb[open]{display:flex;flex-direction:column;overflow:hidden}
   border:1px solid var(--x3-line-strong);border-radius:var(--x3-radius-full);font-size:var(--x3-control-text);background:var(--x3-surface-1);color:var(--x3-fg)}
 .x3fb-type input:checked+span{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);border-color:var(--x3-accent);font-weight:var(--x3-weight-strong)}
 .x3fb-type input:focus-visible+span{outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
-.x3fb-field{display:grid;gap:var(--x3-space-2)}
+.x3fb-field{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2)}
 .x3fb textarea{inline-size:100%;min-block-size:7rem}
 .x3fb [aria-invalid=true]{border-color:var(--x3-danger)}
 .x3fb-err{color:var(--x3-danger-text);font-size:var(--x3-text-sm);overflow-wrap:anywhere}
 .x3fb-err:empty,.x3fb-hint:empty{display:none}
 .x3fb-err:focus{outline:none}
-.x3fb-add{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--x3-space-3) var(--x3-space-4)}
-.x3fb-opt{display:grid;gap:var(--x3-space-1);justify-items:start;min-inline-size:0;max-inline-size:100%}
+.x3fb-add{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:var(--x3-space-3) var(--x3-space-4)}
+@container (min-width:28rem){.x3fb-add{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
+.x3fb-opt{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-1);justify-items:stretch;min-inline-size:0;max-inline-size:100%}
+.x3fb-opt>button{inline-size:100%}
+.x3fb-opt>.x3fb-hint{justify-self:start}
 .x3fb-opt[hidden]{display:none}
 .x3fb-help{color:var(--x3-fg);font-size:var(--x3-text-sm)}
 .x3fb kbd{margin-inline-start:var(--x3-space-2)}
-@media (hover:none),(pointer:coarse){.x3fb kbd{display:none}}
+@media (hover:none),(pointer:coarse),(max-width:40rem){.x3fb kbd{display:none}}
 .x3fb-hint,.x3fb-note,.x3fb-size{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .x3fb-files{display:grid;gap:var(--x3-space-2)}
 .x3fb-files:empty{display:none}
@@ -50,35 +55,52 @@ dialog.x3fb[open]{display:flex;flex-direction:column;overflow:hidden}
 .x3fb-name{display:grid;min-inline-size:0;font-size:var(--x3-text-sm)}
 .x3fb-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--x3-weight-regular)}
 .x3fb-foot{display:flex;flex-wrap:wrap;gap:var(--x3-space-2);justify-content:flex-end}
+.x3fb-foot>*{flex:0 1 max-content}
 .x3fb-discard{justify-self:start}
-dialog[data-presentation=sheet] .x3fb-foot>*{flex:1}
+dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
+@media (max-height:32rem){
+  dialog.x3fb,dialog.x3fb[data-presentation=sheet]{padding:var(--x3-space-2) var(--x3-space-3);max-block-size:min(calc(100dvh - var(--x3-keyboard-inset) - .5rem),calc(var(--x3-vv-height,100dvh) - .5rem))}
+  dialog.x3fb>.x3-grip{min-block-size:16px;margin-block-end:0}
+  .x3fb form,.x3fb-tail{gap:var(--x3-space-1)}
+  .x3fb-body{min-block-size:48px}
+  .x3fb textarea{min-block-size:3.5rem}
+}
 .x3fb-ok{display:grid;gap:var(--x3-space-3)}
 .x3fb-ok p{color:var(--x3-fg-muted)}
 .x3fb [aria-disabled=true],.x3fb-bar [aria-disabled=true]{opacity:.6;cursor:default}
 .x3fb form[aria-busy=true] [aria-disabled=true]{cursor:progress}
 
 .x3fb-bar{position:fixed;inset-block:auto calc(var(--x3-space-4) + var(--x3-reserve-bottom) + var(--x3-keyboard-inset));inset-inline:auto var(--x3-space-4);margin:0;
-  inline-size:max-content;max-inline-size:calc(100vw - 2rem);padding:var(--x3-space-2);border:0;overflow:visible;
+  inline-size:max-content;max-inline-size:calc(100vw - 2 * var(--x3-space-4));max-block-size:calc(var(--x3-vv-height,100dvh) - 2 * var(--x3-space-4) - var(--x3-reserve-bottom));
+  padding:var(--x3-space-2);border:0;overflow:visible;
   color:var(--x3-fg);background:var(--x3-surface-float);border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);
   display:none;gap:var(--x3-space-2);flex-direction:column;font-size:var(--x3-text-sm)}
 .x3fb-bar:popover-open{display:flex}
-@media (max-width:40rem){.x3fb-bar{inset-inline:0;margin:0 auto}}
-.x3fb-bar [role=toolbar]{display:flex;align-items:center;gap:var(--x3-space-2)}
+.x3fb-bar>*{flex:none;min-inline-size:0}
+@media (max-width:40rem){.x3fb-bar{inset-inline:var(--x3-space-2);inline-size:auto;max-inline-size:none}}
+.x3fb-bar [role=toolbar]{display:flex;flex-wrap:wrap;align-items:center;gap:var(--x3-space-2)}
 .x3fb-bar .x3fb-count{font-variant-numeric:tabular-nums}
-.x3fb-bar .x3fb-gal{display:grid;gap:var(--x3-space-2);inline-size:max-content;min-inline-size:min(16rem,100%);max-inline-size:min(34rem,calc(100vw - 3rem))}
+.x3fb-bar .x3fb-gal{display:flex;flex-direction:column;gap:var(--x3-space-2);flex:0 1 auto;min-block-size:0;inline-size:min(26rem,calc(100vw - 4 * var(--x3-space-4)))}
+.x3fb-bar .x3fb-gal[hidden]{display:none}
+@media (max-width:40rem){.x3fb-bar .x3fb-gal{inline-size:100%}}
+.x3fb-gal>button{flex:none;align-self:flex-start}
+.x3fb-pv{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);flex:1 1 auto;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:2px}
 .x3fb-gal img.x3fb-big{max-block-size:min(40vh,24rem);inline-size:0;min-inline-size:100%;object-fit:contain;background:var(--x3-surface-2);border-radius:var(--x3-radius-2)}
-.x3fb-tiles{display:flex;gap:var(--x3-space-2);overflow-x:auto;padding-block-end:2px}
-.x3fb-tile{display:grid;gap:2px;justify-items:center;flex:none}
+.x3fb-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr));gap:var(--x3-space-2)}
+.x3fb-tile{position:relative;display:grid;min-inline-size:0}
 .x3fb-tile>button:first-child{display:grid;gap:2px;justify-items:center;padding:2px;border:2px solid transparent;border-radius:var(--x3-radius-2);font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .x3fb-tile>button[aria-pressed=true]{border-color:var(--x3-accent);color:var(--x3-fg)}
-.x3fb-tile img{inline-size:4rem;block-size:3rem;object-fit:cover;border-radius:var(--x3-radius-1)}
-.x3fb-bar :is(.x3fb-err,.x3fb-note){max-inline-size:22rem;padding-inline:var(--x3-space-1);margin:0}
+.x3fb-tile img{inline-size:100%;block-size:auto;aspect-ratio:4/3;object-fit:cover;border-radius:var(--x3-radius-1)}
+.x3fb-tile>.x3fb-rm{position:absolute;inset-block-start:2px;inset-inline-end:2px;inline-size:max(2.5rem,var(--x3-hit));block-size:max(2.5rem,var(--x3-hit));padding:0;
+  border-radius:var(--x3-radius-full);background:var(--x3-surface-float);color:var(--x3-fg);box-shadow:0 0 0 1px var(--x3-line)}
+.x3fb-bar :is(.x3fb-err,.x3fb-note){max-inline-size:min(22rem,100%);padding-inline:var(--x3-space-1);margin:0;overflow-wrap:break-word}
 .x3fb-bar :is(.x3fb-err,.x3fb-note):empty{display:none}
 :root[data-x3fb-shot] :is(.x3fb-bar,dialog.x3fb,x3ui-toasts,x3ui-popover,x3ui-menu,x3ui-tooltip,x3ui-nook-dock){visibility:hidden!important}
 @media (forced-colors:active){
   .x3fb-type input:checked+span{background:Highlight;color:HighlightText;border-color:Highlight;forced-color-adjust:none}
   .x3fb-bar{border:1px solid CanvasText;background:Canvas}
   .x3fb-tile>button[aria-pressed=true]{border-color:Highlight}
+  .x3fb .x3-primary,.x3fb-bar .x3-primary{background:Highlight;color:HighlightText;border:2px solid ButtonText;forced-color-adjust:none}
 }
 `;
 
@@ -151,8 +173,9 @@ export function mount(ui, o, api) {
     h('div', {className: 'x3fb-tail'}, formErr, h('div', {className: 'x3fb-foot'}, cancel, send)));
   const okTitle = L(h('h2', {id: `${id}-ok`, tabIndex: -1}), t => t('Thank you for the feedback.')), okText = L(h('p'), t => t('Your feedback has been sent.'));
   if (o.successMessage) okText.textContent = String(typeof o.successMessage === 'function' ? o.successMessage(doc.body) : o.successMessage);
+  const kept = h('p', {className: 'x3fb-note', hidden: true});
   const again = L(btn('x3-secondary'), t => t('Send another')), done = L(btn('x3-primary'), t => t('Done')); done.dataset.close = 'done';
-  const ok = h('div', {className: 'x3fb-ok', hidden: true}, okTitle, okText, h('div', {className: 'x3fb-foot'}, again, done));
+  const ok = h('div', {className: 'x3fb-ok', hidden: true}, okTitle, okText, kept, h('div', {className: 'x3fb-foot'}, again, done));
   const dlgLive = h('p', {className: 'x3-sr-only', role: 'status'});
   dlg.append(form, ok, dlgLive);
   const handle = () => ui.dialog(dlg);
@@ -160,7 +183,7 @@ export function mount(ui, o, api) {
   attachments.hidden = !hasPickers && captureOff;
   optShot.hidden = optFiles.hidden = !hasPickers;
   labels.push(() => { sendKeys.textContent = showKeys('Mod+Enter', dlg); });
-  const showForm = () => { ok.hidden = true; form.hidden = false; dlg.setAttribute('aria-labelledby', title.id); };
+  const showForm = () => { ok.hidden = true; kept.hidden = true; form.hidden = false; dlg.setAttribute('aria-labelledby', title.id); };
   const showOk = () => { form.hidden = true; ok.hidden = false; dlg.setAttribute('aria-labelledby', okTitle.id); };
 
   // ---- state
@@ -169,8 +192,8 @@ export function mount(ui, o, api) {
   const labelsRun = () => labels.forEach(f => f());
   const offI18n = ui.i18n.watch(dlg, labelsRun);
   /** A polite announcement: in the toolbar while it is up, else in the open form, else on the page. */
-  const say = f => {
-    const el = hold && live ? live : dlg.open ? dlgLive : (docLive ??= doc.body.appendChild(h('p', {className: 'x3-sr-only', role: 'status'})));
+  const say = (f, page) => {
+    const el = !page && hold && live ? live : !page && dlg.open ? dlgLive : (docLive ??= doc.body.appendChild(h('p', {className: 'x3-sr-only', role: 'status'})));
     el.textContent = ''; el.textContent = T(f);
   };
   const setErr = (el, f) => { el.textContent = f ? (typeof f === 'string' ? f : T(f)) : ''; };
@@ -196,6 +219,7 @@ export function mount(ui, o, api) {
     revoke(e); e.li.remove();
     if (selected === e) selected = null;
     setErr(attErr, '');
+    say(t => t('{name} removed.', {name: e.name}));
     changed(true);
     if (byUser && !hold) (next.isConnected ? next : bShot).focus();
     barUpdate();
@@ -288,6 +312,18 @@ export function mount(ui, o, api) {
     win.clearTimeout(timer);
     if (now) flush(); else timer = win.setTimeout(flush, 400);
   }
+  /** A send went through: clear what it carried; files added meanwhile stay in the (persisted) draft. Returns how many stayed. */
+  function settle(sent) {
+    const left = entries.filter(e => !sent.includes(e));
+    if (!left.length) { reset(); return 0; }
+    win.clearTimeout(timer);
+    for (const e of sent) { entries.splice(entries.indexOf(e), 1); revoke(e); e.li.remove(); }
+    text.value = ''; radios[0].firstChild.checked = true;
+    for (const el of [textErr, capErr, attErr, formErr]) setErr(el, '');
+    describe(false); selected = null;
+    changed(true); barUpdate();
+    return left.length;
+  }
   const reset = () => { win.clearTimeout(timer); timer = 0; dirty = false; clearUi(); seen = null; discard.hidden = true; return store.clear(); };
   /** Show the stored draft if it is not the one this form shows (another tab, or the first load). */
   async function sync() {
@@ -337,14 +373,19 @@ export function mount(ui, o, api) {
     busy = true; paint();
     say(t => t('Sending…'));
     changed(true); // the draft is on disk before the attempt
+    const sent = entries.slice();
     try {
-      await o.submit({type: wantType(), message, attachments: entries.map(x => ({kind: x.kind, file: x.file})), context: context()}, {signal: c.signal});
+      await o.submit({type: wantType(), message, attachments: sent.map(x => ({kind: x.kind, file: x.file})), context: context()}, {signal: c.signal});
       if (c.signal.aborted) return;
-      busy = false; reset(); paint();
+      busy = false;
+      const n = settle(sent), onlyShots = n && entries.every(x => x.kind === 'screenshot');
+      const keptText = n ? T(onlyShots ? t => t('{#} screenshots kept for your next report.', {count: n}).singular('{#} screenshot kept for your next report.') : t => t('{#} attachments kept for your next report.', {count: n}).singular('{#} attachment kept for your next report.')) : '';
+      paint();
       if (o.toast) {
         if (dlg.open) dlg.close('sent');
-        o.toast.show(T(t => t('Thanks, your feedback was sent.')), {kind: 'success'});
+        o.toast.show(`${T(t => t('Thanks, your feedback was sent.'))}${keptText && ` ${keptText}`}`, {kind: 'success'});
       } else {
+        kept.textContent = keptText; kept.hidden = !n;
         showOk(); // closed meanwhile (Escape, Cancel): the result still arrives, in the form
         dlg.open ? okTitle.focus() : show(okTitle);
       }
@@ -378,13 +419,14 @@ export function mount(ui, o, api) {
     labels.push(() => tb.setAttribute('aria-label', T(t => t('Screenshot session'))));
     big = h('img', {className: 'x3fb-big', alt: ''}); tiles = h('div', {className: 'x3fb-tiles'});
     const hide = textBtn('x3-secondary', 'chevron-down', t => t('Hide previews'));
-    gallery = h('div', {className: 'x3fb-gal', hidden: true, id: `${id}-g`}, hide, big, tiles);
+    gallery = h('div', {className: 'x3fb-gal', hidden: true, id: `${id}-g`}, hide, h('div', {className: 'x3fb-pv'}, big, tiles));
     hide.addEventListener('click', () => collapse());
     review.setAttribute('aria-controls', gallery.id);
     live = h('p', {className: 'x3-sr-only', role: 'status'});
     barErr = h('p', {className: 'x3fb-err', role: 'alert'});
     limit = h('p', {className: 'x3fb-note'});
     intro = L(h('p', {className: 'x3fb-note'}), t => t('Use the app, then press Capture. Done returns to your report.'));
+    intro.id = `${id}-in`; tb.setAttribute('aria-describedby', intro.id);
     bar = h('div', {className: 'x3fb-bar', popover: 'manual'}, gallery, barErr, limit, intro, tb, live);
     bar.dataset.x3Layer = 'none';
     const parts = [shutter, review, endBtn];
@@ -433,11 +475,11 @@ export function mount(ui, o, api) {
         const name = e.name, view = h('button', {type: 'button'}, h('img', {src: e.url ?? '', alt: ''}), h('span', {textContent: name}));
         view.setAttribute('aria-label', T(t => t('View {name}', {name}))); view.setAttribute('aria-pressed', String(e === selected));
         view.addEventListener('click', () => { selected = e; barUpdate(); e.tile?.view.focus(); });
-        const rm = h('button', {type: 'button', className: 'x3-quiet', disabled: shooting}, icon('close'));
+        const rm = h('button', {type: 'button', className: 'x3fb-rm', disabled: shooting}, icon('close'));
         rm.setAttribute('aria-label', T(t => t('Remove {name}', {name})));
         rm.addEventListener('click', () => {
           const at = shots().indexOf(e);
-          drop(e, false); say(t => t('{name} removed.', {name}));
+          drop(e, false);
           const rest = shots();
           if (rest.length) rest[Math.min(at, rest.length - 1)].tile?.view.focus(); else fit().focus();
         });
@@ -505,6 +547,7 @@ export function mount(ui, o, api) {
     barErr.textContent = ''; live.textContent = ''; wasFull = full();
     barUpdate();
     shutter.focus();
+    say(t => t('Capturing: use the app, then press Capture.'), true);
   }
   function endSession(restore = true) {
     if (!hold) return;
@@ -515,7 +558,11 @@ export function mount(ui, o, api) {
     if (bar?.matches(':popover-open')) bar.hidePopover();
     bar?.remove();
     doc.documentElement.removeAttribute('data-x3fb-shot');
-    if (restore) reopen(bCapture.hidden ? bShot : bCapture);
+    if (restore) {
+      reopen(bCapture.hidden ? bShot : bCapture);
+      const n = entries.filter(e => e.kind === 'screenshot').length;
+      say(n ? t => t('Back to your report, {#} screenshots attached.', {count: n}).singular('Back to your report, {#} screenshot attached.') : t => t('Back to your report.'));
+    }
   }
   function reopen(focus) {
     if (life.aborted) return;
