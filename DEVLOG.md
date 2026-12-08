@@ -3817,10 +3817,10 @@ core patches.
   - **Presentation (D8):** a mouse `pointerdown` open under `auto` forwards `presentation=popover`; touch gives the sheet, keyboard and programmatic opens keep the popup's own rule (compact window gives the sheet).
   - **Press (D9):** `mousedown` on the trigger is cancelled and the trigger focused with `preventScroll`, so a focus scroll never moves the trigger between press and release; the open places the popup. The test presses a real mouse on a trigger 3 px under the fold.
   - **Feedback leftovers:** in the compact (max-height) layout Remove is `inline-size:40px`, `align-self:stretch`, `block-size:auto` (never the scaled `--x3-hit`, which was 88 px at 200% text on a coarse pointer, now emulated in the test by setting `--x3-hit:2.75rem`); at 300 to 320 wide Capture and Done share a row (order: Capture, Done, count) and the toolbar's arrow keys follow the computed `order`, so the screen order is the arrow order; the sheet grip's inline margin matches the compact padding (`--x3-space-3`), which removes the 8 px horizontal overflow at 320 x 350 (the keyboard-up resize).
-  - **Decision (D-pending):** a mouse open of a select is always a popover, even in a narrow frame. **Why:** a narrow pane with a fine pointer is not a phone; the sheet dims the page (D8). **Alternatives:** make the demo's selects `presentation=popover` (would hide the same bug for every app), or key the rule on `pointer:coarse` media (a hybrid device's mouse would still get a sheet).
-  - **Decision (D-pending):** the press keeps `click` as the opener and removes the focus scroll (`mousedown` default prevented, `focus({preventScroll:true})`), rather than opening on `pointerdown` like a native select. **Why:** an auto popover opened on `pointerdown` is light-dismissed by the matching `pointerup` outside it; this needs no extra state. **Alternatives:** open on `pointerdown` with a click-suppression flag.
-  - **Decision (D-pending):** the settings demo drops the escape hack entirely instead of keeping it for touch. **Why:** the select's own sheet rule decides and a frame that fits the window leaves the sheet whole; the search sheet and the Reset-all dialog also live inside the bounded frame. **Alternatives:** keep the hack for touch only (the first-tap loss came from it).
-  - **Decision (D-pending):** budgets `@3sln/ui/select` 7.4 to 7.9 KB (measured 7.85) and `@3sln/ui/feedback: form and capture toolbar` 10.6 to 10.7 KB (measured 10.67). **Why:** the eight select fixes are CSS plus a few lines of logic (the description de-duplication, the kept height); the feedback fixes are CSS and the order-aware arrow keys. **Alternatives:** none cheap.
+  - **Decision (D294):**  a mouse open of a select is always a popover, even in a narrow frame. **Why:** a narrow pane with a fine pointer is not a phone; the sheet dims the page (D8). **Alternatives:** make the demo's selects `presentation=popover` (would hide the same bug for every app), or key the rule on `pointer:coarse` media (a hybrid device's mouse would still get a sheet).
+  - **Decision (D295):**  the press keeps `click` as the opener and removes the focus scroll (`mousedown` default prevented, `focus({preventScroll:true})`), rather than opening on `pointerdown` like a native select. **Why:** an auto popover opened on `pointerdown` is light-dismissed by the matching `pointerup` outside it; this needs no extra state. **Alternatives:** open on `pointerdown` with a click-suppression flag.
+  - **Decision (D296):**  the settings demo drops the escape hack entirely instead of keeping it for touch. **Why:** the select's own sheet rule decides and a frame that fits the window leaves the sheet whole; the search sheet and the Reset-all dialog also live inside the bounded frame. **Alternatives:** keep the hack for touch only (the first-tap loss came from it).
+  - **Decision (D297):**  budgets `@3sln/ui/select` 7.4 to 7.9 KB (measured 7.85) and `@3sln/ui/feedback: form and capture toolbar` 10.6 to 10.7 KB (measured 10.67). **Why:** the eight select fixes are CSS plus a few lines of logic (the description de-duplication, the kept height); the feedback fixes are CSS and the order-aware arrow keys. **Alternatives:** none cheap.
   - Tests (Chromium and Firefox): `select.test.js` "trial round 2" (trigger label priority at 100% and 200%, the sheet's kept height, the forced-colours error line and the failed-submit message, wrapping rows, one description, a real mouse press under the fold, a mouse open in a narrow window, the toolbar demo slider fold, the settings demo frame bound and no enlargement); `feedback.test.js` "verify leftovers" (Remove in a compact coarse row, Capture and Done on one row with the arrow order, the grip at 320 x 350).
   - The shadow-root/RTL harness's toolbar step now sets the slider to 35 (the old minimum), since the new minimum folds every button, leaving none to arrow along.
   - Not verified: real touch on the settings demo (a synthetic `pointerdown` stands in); the 390 x 844 first-tap loss itself (the cause, a focus scroll, is removed and tested on a desktop page with a real mouse); WebKit; a real tab capture against the nook handle.
@@ -5359,6 +5359,26 @@ page flow; accent overuse broke "one accent per screen".
 ### D293 — P5.50: budget `@3sln/ui/select` 6.8 to 7.4 KB (measured 7.37, was about …
 **Decision**: budget `@3sln/ui/select` 6.8 to 7.4 KB (measured 7.37, was about 6.7). **Why:** the twelve fixes above; the new code is logic (settling, invalid state, touch, name walk), not data. **Alternatives:** none cheap; the fixes are each asked for.
 (Recorded in the P5.50 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D294 — P5.53: a mouse open of a select is always a popover, even in a narrow …
+**Decision**: a mouse open of a select is always a popover, even in a narrow frame. **Why:** a narrow pane with a fine pointer is not a phone; the sheet dims the page (D8). **Alternatives:** make the demo's selects `presentation=popover` (would hide the same bug for every app), or key the rule on `pointer:coarse` media (a hybrid device's mouse would still get a sheet).
+(Recorded in the P5.53 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D295 — P5.53: the press keeps `click` as the opener and removes the focus scroll (`mousedown` default …
+**Decision**: the press keeps `click` as the opener and removes the focus scroll (`mousedown` default prevented, `focus({preventScroll:true})`), rather than opening on `pointerdown` like a native select. **Why:** an auto popover opened on `pointerdown` is light-dismissed by the matching `pointerup` outside it; this needs no extra state. **Alternatives:** open on `pointerdown` with a click-suppression flag.
+(Recorded in the P5.53 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D296 — P5.53: the settings demo drops the escape hack entirely instead of keeping it for …
+**Decision**: the settings demo drops the escape hack entirely instead of keeping it for touch. **Why:** the select's own sheet rule decides and a frame that fits the window leaves the sheet whole; the search sheet and the Reset-all dialog also live inside the bounded frame. **Alternatives:** keep the hack for touch only (the first-tap loss came from it).
+(Recorded in the P5.53 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D297 — P5.53: budgets `@3sln/ui/select` 7.4 to 7.9 KB (measured 7.85) and `@3sln/ui/feedback: form and …
+**Decision**: budgets `@3sln/ui/select` 7.4 to 7.9 KB (measured 7.85) and `@3sln/ui/feedback: form and capture toolbar` 10.6 to 10.7 KB (measured 10.67). **Why:** the eight select fixes are CSS plus a few lines of logic (the description de-duplication, the kept height); the feedback fixes are CSS and the order-aware arrow keys. **Alternatives:** none cheap.
+(Recorded in the P5.53 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
