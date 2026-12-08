@@ -4003,14 +4003,14 @@ go-ahead.
   - **Changes outside the new file:** tour `inert: true` (holes are a spotlight only: the hole ring takes the presses and the target leaves the Tab cycle; +~10 B); `frame.close()` also closes the layers' own surfaces (desktop's keyboard lists), via an optional `close()` on a layer; `frame.tutorial`, `frame.tour()`; the nook driver passes `tutorial` through `drivers`. Core did not change.
   - **Tests (Chromium and Firefox):** `test/dom/nook-tutorial.test.js` (14, each in its own iframe): nothing without the option (plain hint stays, no menu item), no attribute means no start but replay from options and `frame.tour()`, auto once per app with Skip remembered and re-armed by reset, offer (banner inside the viewport, hint replaced, Not now, Show me), nothing under a modal, remap shows in the text, interactive advance on the menu, a list and a held key, only taught keys reach the app, Escape skips and closes the menu, the last step finishes on a move, labelled dialog and focus, medium by capability, touch (real CDP touch on Chromium, real mouse on Firefox: tap, swipe across, up, diagonal advance their steps; the app is blocked outside the hole), an app step pointing at a command's tile (menu opened, tile in the spotlight, a press does nothing), group and quick targets, `add()`, per-medium steps. `tour.test.js` gained the inert spotlight test. `test/node/nook-tutorial.test.mjs` (Node and Bun) bundles the nook entry (with its lazy chunks) and the tutorial entry: the nook one holds no tour or tutorial code, the tutorial one holds both. The two nook demos opt in with an app step and a "Replay tour" button.
   - **Sizes:** `@3sln/ui/nook/tutorial` 4.25 KB gz (budget 4.3; the tour module and nook are their own entries); `@3sln/ui/nook` 9.67 KB (budget 10); `nook: options` 1.65, `nook: desktop` 6.02, `tour` 7.63 KB (budget 7.7); core unchanged at 27.08 KB.
-  - **Decision (D-pending):** the tutorial is an explicit import handed to the nook (`install(ui, {tutorial})`), not a dynamic import the frame does when an attribute is set. **Why:** it tree-shakes by construction (the nook's bundle holds no tutorial byte, tested) and the app sees the dependency. **Alternatives:** the frame `import()`s it when `tutorial` is set (a lazy chunk, but every nook build then knows the path and bundlers split it in).
-  - **Decision (D-pending):** the tutorial is a driver the app builds with `tutorial(options)` and passes as a nook option; starting is the frame's `tutorial` attribute. **Why:** the attribute is the per-page choice the brief asks for, the option is the per-app code (steps, medium). **Alternatives:** one `frame.tutorial = {...}` property (no home for the module reference).
-  - **Decision (D-pending):** the interactive advance is built in each step's `before` hook with the nook's own events (`x3ui-nook-open`, `x3ui-nook-change`, the touch trace), not the tour's `advance`. **Why:** `advance` hides Next, and the brief wants Next always available; a swipe step also must wait for the swipe to end (a release on an item runs it or opens the menu). **Alternatives:** a tour option to keep Next with `advance`.
-  - **Decision (D-pending):** the touch swipe is detected through `nook.trace` (the lab's `x3ui-nook-trace`) that the step switches on and restores. **Why:** it needs no code in the touch layer, which is at its budget. **Alternatives:** an event from `mobile.js` (more bytes in a full entry).
-  - **Decision (D-pending):** tour `inert` (spotlight only) and menu steps are inert by default. **Why:** pointing at a command's tile must not run it in a tutorial. **Alternatives:** a ring annotation under a full backdrop (the target would stay dimmed).
-  - **Decision (D-pending):** `toured` is a nook preference (`DEFAULTS.toured`), so "Reset nook for this app" clears it with no code of its own. **Alternatives:** the tour's own localStorage key (not cleared by reset).
-  - **Decision (D-pending):** with `tutorial` set to `auto` or `offer` the plain first-run hint is not shown at all; ending the tour (or answering the banner) marks `hinted`. **Alternatives:** show both (two things at once).
-  - **Decision (D-pending):** raise `@3sln/ui/nook/tutorial` to 4.3 KB (new entry); the other nook entries stay inside their budgets (options 1.65 of 2, desktop 6.02 of 6.1, nook 9.67 of 10).
+  - **Decision (D359):**  the tutorial is an explicit import handed to the nook (`install(ui, {tutorial})`), not a dynamic import the frame does when an attribute is set. **Why:** it tree-shakes by construction (the nook's bundle holds no tutorial byte, tested) and the app sees the dependency. **Alternatives:** the frame `import()`s it when `tutorial` is set (a lazy chunk, but every nook build then knows the path and bundlers split it in).
+  - **Decision (D360):**  the tutorial is a driver the app builds with `tutorial(options)` and passes as a nook option; starting is the frame's `tutorial` attribute. **Why:** the attribute is the per-page choice the brief asks for, the option is the per-app code (steps, medium). **Alternatives:** one `frame.tutorial = {...}` property (no home for the module reference).
+  - **Decision (D361):**  the interactive advance is built in each step's `before` hook with the nook's own events (`x3ui-nook-open`, `x3ui-nook-change`, the touch trace), not the tour's `advance`. **Why:** `advance` hides Next, and the brief wants Next always available; a swipe step also must wait for the swipe to end (a release on an item runs it or opens the menu). **Alternatives:** a tour option to keep Next with `advance`.
+  - **Decision (D362):**  the touch swipe is detected through `nook.trace` (the lab's `x3ui-nook-trace`) that the step switches on and restores. **Why:** it needs no code in the touch layer, which is at its budget. **Alternatives:** an event from `mobile.js` (more bytes in a full entry).
+  - **Decision (D363):**  tour `inert` (spotlight only) and menu steps are inert by default. **Why:** pointing at a command's tile must not run it in a tutorial. **Alternatives:** a ring annotation under a full backdrop (the target would stay dimmed).
+  - **Decision (D364):**  `toured` is a nook preference (`DEFAULTS.toured`), so "Reset nook for this app" clears it with no code of its own. **Alternatives:** the tour's own localStorage key (not cleared by reset).
+  - **Decision (D365):**  with `tutorial` set to `auto` or `offer` the plain first-run hint is not shown at all; ending the tour (or answering the banner) marks `hinted`. **Alternatives:** show both (two things at once).
+  - **Decision (D366):**  raise `@3sln/ui/nook/tutorial` to 4.3 KB (new entry); the other nook entries stay inside their budgets (options 1.65 of 2, desktop 6.02 of 6.1, nook 9.67 of 10).
   - **Found upstream (in this repo):** the touch layer's `swallow` starts at 0 and is compared with the window's clock (`now() - swallow < 600`), so a click in the first 600 ms of a window's life is swallowed (a tap on the handle in a fresh iframe did nothing); the tests wait it out. A fix is one byte-neutral initialiser (`-Infinity`) in `mobile.js`, left for its owner.
   - **Not done / not checked:** WebKit; a real phone (CDP touch only); the callout's place against the open menu on narrow screens was not reviewed by eye (the callout uses the tour's `place.solve`, which flips and shifts); the shortcut steps for a non-US layout are text only; hold-then-drag to move has no gesture-specific detection beyond the spot changing (and Next); `Mod+K`'s step is not interactive (the search or palette it opens would sit under the tour).
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
@@ -5861,6 +5861,46 @@ page flow; accent overuse broke "one accent per screen".
 ### D358 — P5.64: the nook lab is a dev page (`deck/dev/nook-lab.html` + `nook-lab.js`, a local driver shim …
 **Decision**: the nook lab is a dev page (`deck/dev/nook-lab.html` + `nook-lab.js`, a local driver shim providing `panel` and `property`), not a card. **Why:** a card is indexed and searchable in the dev deck too, and `.html` files under the deck root are cards unless excluded; `dev/**` is excluded from the deck's card list in dev and in build, while Vite still serves the page at `/dev/nook-lab.html`. The build also excludes `demos/nook-lab.js`. **Alternatives:** a card excluded only from the build (still a search hit in dev); a card with a hidden tag.
 (Recorded in the P5.64 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D359 — P5.62: the tutorial is an explicit import handed to the nook (`install(ui, {tutorial})`), not a …
+**Decision**: the tutorial is an explicit import handed to the nook (`install(ui, {tutorial})`), not a dynamic import the frame does when an attribute is set. **Why:** it tree-shakes by construction (the nook's bundle holds no tutorial byte, tested) and the app sees the dependency. **Alternatives:** the frame `import()`s it when `tutorial` is set (a lazy chunk, but every nook build then knows the path and bundlers split it in).
+(Recorded in the P5.62 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D360 — P5.62: the tutorial is a driver the app builds with `tutorial(options)` and passes as a nook …
+**Decision**: the tutorial is a driver the app builds with `tutorial(options)` and passes as a nook option; starting is the frame's `tutorial` attribute. **Why:** the attribute is the per-page choice the brief asks for, the option is the per-app code (steps, medium). **Alternatives:** one `frame.tutorial = {...}` property (no home for the module reference).
+(Recorded in the P5.62 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D361 — P5.62: the interactive advance is built in each step's `before` hook with the nook's own events …
+**Decision**: the interactive advance is built in each step's `before` hook with the nook's own events (`x3ui-nook-open`, `x3ui-nook-change`, the touch trace), not the tour's `advance`. **Why:** `advance` hides Next, and the brief wants Next always available; a swipe step also must wait for the swipe to end (a release on an item runs it or opens the menu). **Alternatives:** a tour option to keep Next with `advance`.
+(Recorded in the P5.62 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D362 — P5.62: the touch swipe is detected through `nook.trace` (the lab's `x3ui-nook-trace`) that the …
+**Decision**: the touch swipe is detected through `nook.trace` (the lab's `x3ui-nook-trace`) that the step switches on and restores. **Why:** it needs no code in the touch layer, which is at its budget. **Alternatives:** an event from `mobile.js` (more bytes in a full entry).
+(Recorded in the P5.62 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D363 — P5.62: tour `inert` (spotlight only) and menu steps are inert by …
+**Decision**: tour `inert` (spotlight only) and menu steps are inert by default. **Why:** pointing at a command's tile must not run it in a tutorial. **Alternatives:** a ring annotation under a full backdrop (the target would stay dimmed).
+(Recorded in the P5.62 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D364 — P5.62: `toured` is a nook preference (`DEFAULTS.toured`), so "Reset nook for this app" clears it …
+**Decision**: `toured` is a nook preference (`DEFAULTS.toured`), so "Reset nook for this app" clears it with no code of its own. **Alternatives:** the tour's own localStorage key (not cleared by reset).
+(Recorded in the P5.62 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D365 — P5.62: with `tutorial` set to `auto` or `offer` the plain first-run hint is not shown at all …
+**Decision**: with `tutorial` set to `auto` or `offer` the plain first-run hint is not shown at all; ending the tour (or answering the banner) marks `hinted`. **Alternatives:** show both (two things at once).
+(Recorded in the P5.62 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D366 — P5.62: raise `@3sln/ui/nook/tutorial` to 4.3 KB (new entry); the other nook entries stay inside …
+**Decision**: raise `@3sln/ui/nook/tutorial` to 4.3 KB (new entry); the other nook entries stay inside their budgets (options 1.65 of 2, desktop 6.02 of 6.1, nook 9.67 of 10).
+(Recorded in the P5.62 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
