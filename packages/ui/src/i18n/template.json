@@ -44,7 +44,6 @@
     "Capture app view": null,
     "Capture failed. Try again, or press Done.": null,
     "Capturing: use the app, then press Capture.": null,
-    "Capturing…": null,
     "Could not attach those files.": null,
     "Could not send feedback. Your draft is still here.": null,
     "Could not send feedback: {reason}. Your draft is still here.": null,
@@ -61,6 +60,10 @@
       "other": null
     },
     "Other": null,
+    "Over the {#}-file limit: {names}.": {
+      "one": null,
+      "other": null
+    },
     "Please describe your feedback.": null,
     "Preview unavailable for this attachment.": null,
     "Remove {name}": null,
@@ -77,6 +80,7 @@
     "Thank you for the feedback.": null,
     "Thanks, your feedback was sent.": null,
     "The message and attachments are deleted from this device.": null,
+    "Too large: {names}.": null,
     "UI / usability": null,
     "Use the app, then press Capture. Done returns to your report.": null,
     "View {name}": null,

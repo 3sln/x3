@@ -4,19 +4,24 @@
 import {sheet} from '../../internal/driver.js';
 import {createTabCaptureSession, supported} from '../capture/index.js';
 import {ariaKeys, showKeys} from '../../core/keys-display.js';
+import {deepActive, restoreFocus} from '../../core/popover.js';
 import {createDraftStore} from './draft.js';
 
 export const FEEDBACK_CSS = `
 dialog.x3fb{inline-size:min(34rem,calc(100vw - 2rem));max-block-size:min(calc(100dvh - 1rem),calc(100dvh - var(--x3-keyboard-inset) - 1rem),calc(var(--x3-vv-height,100dvh) - 1rem))}
 dialog.x3fb>.x3-grip{min-block-size:44px}
 dialog.x3fb:not([data-presentation=sheet]){inset-block-end:var(--x3-keyboard-inset)}
-dialog.x3fb[data-presentation=sheet]{inline-size:100%;max-block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - 1rem),calc(var(--x3-vv-height,100dvh) - 1rem))}
-dialog.x3fb[open]{display:flex;flex-direction:column;overflow:auto}
-.x3fb form{display:flex;flex-direction:column;gap:var(--x3-space-4);min-inline-size:0;min-block-size:0;flex:1 1 auto}
+dialog.x3fb[data-presentation=sheet]{inline-size:100%}
+dialog.x3fb{--x3fb-pt:var(--x3-space-5)}
+dialog.x3fb[data-presentation=sheet]{--x3fb-pt:var(--x3-space-4)}
+dialog.x3fb[open]{display:flex;flex-direction:column;overflow:auto;padding-block:var(--x3fb-pt) 0}
+.x3fb form{display:flex;flex-direction:column;gap:var(--x3-space-4);min-inline-size:0;flex:none}
 .x3fb-body,.x3fb fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-4);min-inline-size:0}
-.x3fb-body{flex:1 1 auto;min-block-size:72px;overflow:auto;overflow-x:hidden;overscroll-behavior:contain;container-type:inline-size}
+.x3fb-body{flex:none;overflow-x:clip;container-type:inline-size}
 .x3fb fieldset{border:0;padding:0;margin:0}
-.x3fb-tail{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-3);flex:none}
+.x3fb-tail{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-3);flex:none;position:sticky;inset-block-end:0;z-index:2;background:var(--x3-surface-float);
+  padding-block:var(--x3-space-2) var(--x3-space-5)}
+dialog.x3fb[data-presentation=sheet] .x3fb-tail{padding-block-end:calc(var(--x3-space-4) + var(--x3-inset-bottom))}
 .x3fb-ok{overflow:auto}
 .x3fb :is(button,legend,label),.x3fb-bar button,.x3fb-type span{white-space:normal;overflow-wrap:break-word;max-inline-size:100%}
 .x3fb-head{display:flex;align-items:center;justify-content:space-between;gap:var(--x3-space-3);flex:none}
@@ -31,8 +36,10 @@ dialog.x3fb[open]{display:flex;flex-direction:column;overflow:auto}
   border:1px solid var(--x3-line-strong);border-radius:var(--x3-radius-full);font-size:var(--x3-control-text);background:var(--x3-surface-1);color:var(--x3-fg)}
 .x3fb-type input:checked+span{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);border-color:var(--x3-accent);font-weight:var(--x3-weight-strong)}
 .x3fb-type input:focus-visible+span{outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
-.x3fb-field{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2)}
-.x3fb textarea{inline-size:100%;min-block-size:7rem}
+.x3fb-field{display:flex;flex-direction:column;gap:var(--x3-space-2)}
+.x3fb-field>*{min-inline-size:0}
+.x3fb-field>label.x3fb-lab{position:sticky;inset-block-start:calc(-1 * var(--x3fb-pt));z-index:1;background:var(--x3-surface-float)}
+.x3fb textarea{inline-size:100%;block-size:min(calc(5lh + 1em),calc(var(--x3-vv-height,100dvh) * .3));min-block-size:calc(2lh + 1em)}
 .x3fb [aria-invalid=true]{border-color:var(--x3-danger)}
 .x3fb-err{color:var(--x3-danger-text);font-size:var(--x3-text-sm);overflow-wrap:anywhere}
 .x3fb-err:empty,.x3fb-hint:empty{display:none}
@@ -59,11 +66,10 @@ dialog.x3fb[open]{display:flex;flex-direction:column;overflow:auto}
 .x3fb-discard{justify-self:start}
 dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
 @media (max-height:32rem){
-  dialog.x3fb,dialog.x3fb[data-presentation=sheet]{padding:var(--x3-space-2) var(--x3-space-3);max-block-size:min(calc(100dvh - var(--x3-keyboard-inset) - .5rem),calc(var(--x3-vv-height,100dvh) - .5rem))}
+  dialog.x3fb,dialog.x3fb[data-presentation=sheet]{--x3fb-pt:var(--x3-space-2);padding:var(--x3fb-pt) var(--x3-space-3) 0;max-block-size:min(calc(100dvh - var(--x3-keyboard-inset) - .5rem),calc(var(--x3-vv-height,100dvh) - .5rem))}
   dialog.x3fb>.x3-grip{min-block-size:16px;margin-block-end:0}
   .x3fb form,.x3fb-tail{gap:var(--x3-space-1)}
-  .x3fb-body{min-block-size:48px}
-  .x3fb textarea{min-block-size:3.5rem}
+  dialog.x3fb .x3fb-tail,dialog.x3fb[data-presentation=sheet] .x3fb-tail{padding-block-end:var(--x3-space-2)}
 }
 .x3fb-ok{display:grid;gap:var(--x3-space-3)}
 .x3fb-ok p{color:var(--x3-fg-muted)}
@@ -82,7 +88,17 @@ dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
 .x3fb-bar .x3fb-count{font-variant-numeric:tabular-nums}
 .x3fb-bar .x3fb-gal{display:flex;flex-direction:column;gap:var(--x3-space-2);flex:0 1 auto;min-block-size:0;inline-size:min(26rem,calc(100vw - 4 * var(--x3-space-4)))}
 .x3fb-bar .x3fb-gal[hidden]{display:none}
-@media (max-width:40rem){.x3fb-bar .x3fb-gal{inline-size:100%}}
+@media (max-width:40rem){.x3fb-bar .x3fb-gal{inline-size:100%}.x3fb-bar [role=toolbar]>button{flex:1 1 auto}}
+@media (max-height:32rem){
+  .x3fb-bar{padding:var(--x3-space-1);gap:var(--x3-space-1)}
+  .x3fb-bar img.x3fb-big{display:none}
+  .x3fb-bar :is([role=toolbar],.x3fb-gal)>button{min-block-size:max(44px,var(--x3-hit,0px));padding-block:0}
+  .x3fb-tiles{grid-template-columns:repeat(auto-fill,minmax(min(100%,12rem),1fr))}
+  .x3fb-tile{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--x3-space-1)}
+  .x3fb-tile>button:first-child{grid-auto-flow:column;grid-template-columns:40px minmax(0,1fr);justify-items:start;align-items:center;gap:var(--x3-space-2);text-align:start}
+  .x3fb-tile img{inline-size:40px;aspect-ratio:1}
+  .x3fb-tile>.x3fb-rm{position:static}
+}
 .x3fb-gal>button{flex:none;align-self:flex-start}
 .x3fb-pv{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);flex:1 1 auto;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:2px}
 .x3fb-gal img.x3fb-big{max-block-size:min(40vh,24rem);inline-size:0;min-inline-size:100%;object-fit:contain;background:var(--x3-surface-2);border-radius:var(--x3-radius-2)}
@@ -91,7 +107,7 @@ dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
 .x3fb-tile>button:first-child{display:grid;gap:2px;justify-items:center;padding:2px;border:2px solid transparent;border-radius:var(--x3-radius-2);font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .x3fb-tile>button[aria-pressed=true]{border-color:var(--x3-accent);color:var(--x3-fg)}
 .x3fb-tile img{inline-size:100%;block-size:auto;aspect-ratio:4/3;object-fit:cover;border-radius:var(--x3-radius-1)}
-.x3fb-tile>.x3fb-rm{position:absolute;inset-block-start:2px;inset-inline-end:2px;inline-size:max(2.5rem,var(--x3-hit));block-size:max(2.5rem,var(--x3-hit));padding:0;
+.x3fb-tile>.x3fb-rm{position:absolute;inset-block-start:2px;inset-inline-end:2px;inline-size:max(40px,var(--x3-hit));block-size:max(40px,var(--x3-hit));padding:0;
   border-radius:var(--x3-radius-full);background:var(--x3-surface-float);color:var(--x3-fg);box-shadow:0 0 0 1px var(--x3-line)}
 .x3fb-bar :is(.x3fb-err,.x3fb-note){max-inline-size:min(22rem,100%);padding-inline:var(--x3-space-1);margin:0;overflow-wrap:break-word}
 .x3fb-bar :is(.x3fb-err,.x3fb-note):empty{display:none}
@@ -162,7 +178,7 @@ export function mount(ui, o, api) {
   const attachments = h('div', {className: 'x3fb-field'}, L(h('span', {className: 'x3fb-lab'}), t => t('Screenshots and files')),
     h('div', {className: 'x3fb-add'}, optCapture, optShot, optFiles, general, images), capErr, attErr, list);
   const note = L(h('p', {className: 'x3fb-note'}), t => t('Your message is sent with this page’s address and title, your language, the window size and the time. Screenshots and files are sent only when you press Send.'));
-  const discard = L(btn('x3-quiet x3fb-discard'), t => t('Discard draft')); discard.hidden = true;
+  const discard = L(btn('x3-secondary x3fb-discard'), t => t('Discard draft')); discard.hidden = true;
   const set = h('fieldset', {}, kinds, field, attachments, note, discard);
   const formErr = h('p', {className: 'x3fb-err', role: 'alert', tabIndex: -1});
   const send = textBtn('x3-primary', null, t => t('Send feedback')); send.type = 'submit';
@@ -179,6 +195,14 @@ export function mount(ui, o, api) {
   const dlgLive = h('p', {className: 'x3-sr-only', role: 'status'});
   dlg.append(form, ok, dlgLive);
   const handle = () => ui.dialog(dlg);
+  const tail = form.querySelector('.x3fb-tail'), msgLabel = field.firstChild;
+  // the sticky footer and message label cover the scroller's edges: scrolling to the caret or a field keeps clear of them
+  const pad = () => {
+    dlg.style.setProperty('scroll-padding-block-end', `${tail.offsetHeight}px`);
+    dlg.style.setProperty('scroll-padding-block-start', `${msgLabel.offsetHeight}px`);
+  };
+  const ro = win.ResizeObserver ? new win.ResizeObserver(pad) : null;
+  ro?.observe(tail); ro?.observe(msgLabel);
   const hasPickers = o.attachments !== false;
   attachments.hidden = !hasPickers && captureOff;
   optShot.hidden = optFiles.hidden = !hasPickers;
@@ -188,7 +212,7 @@ export function mount(ui, o, api) {
 
   // ---- state
   const entries = []; // {file, kind, src: 'capture' | 'pick', url, li}
-  let busy = false, finished = false, hold = null, shooting = false, selected = null, op = null, shotSeq = 0, wasFull = false, docLive = null;
+  let opener = null, round = false, unsaid = null, busy = false, finished = false, hold = null, shooting = false, selected = null, op = null, shotSeq = 0, wasFull = false, docLive = null;
   const labelsRun = () => labels.forEach(f => f());
   const offI18n = ui.i18n.watch(dlg, labelsRun);
   /** A polite announcement: in the toolbar while it is up, else in the open form, else on the page. */
@@ -224,9 +248,9 @@ export function mount(ui, o, api) {
     if (byUser && !hold) (next.isConnected ? next : bShot).focus();
     barUpdate();
   }
-  function addEntry(file, src, label) {
+  function addEntry(file, src, label, id) {
     const name = label || file.name || T(t => t(src === 'capture' ? 'App screenshot' : 'Attachment'));
-    const e = {file, kind: src === 'file' ? 'file' : 'screenshot', src, name, url: null};
+    const e = {id: id ?? win.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, file, kind: src === 'file' ? 'file' : 'screenshot', src, name, url: null};
     const preview = file instanceof win.Blob && file.type.startsWith('image/') ? (e.url = win.URL.createObjectURL(file)) : null;
     const rm = h('button', {type: 'button', className: 'x3-quiet'}, icon('close'));
     rm.setAttribute('aria-label', T(t => t('Remove {name}', {name})));
@@ -240,18 +264,19 @@ export function mount(ui, o, api) {
   /** Add what fits (the first files; the rest are named), say the first problem, keep the draft. `label` names a capture. */
   function stage(files, src, label) {
     let problem = null, rejected = 0;
-    const over = [], added = [];
+    const over = [], big = [], added = [];
     for (const file of files) {
       if (!file) continue;
       if (src === 'shot' && !isImage(file)) { rejected++; problem ??= t => t('{name} is not an image. Use Attach files for other files.', {name: file.name || ''}); continue; }
+      if (file.size > maxBytes) { rejected++; big.push(file.name || T(t => t('Attachment'))); continue; }
       if (full()) { rejected++; over.push(file.name || T(t => t('Attachment'))); continue; }
-      if (file.size > maxBytes) { rejected++; problem ??= t => t('{name} is too large (the limit is {size}).', {name: file.name || '', size: sizeText(maxBytes)}); continue; }
       added.push(addEntry(file, src, label).name);
     }
-    if (over.length) {
-      const names = over.slice(0, 3).join(', ') + (over.length > 3 ? ` +${num(over.length - 3)}` : '');
-      problem = t => t('Not added: {names}, over the limit of {#} files.', {names, count: maxFiles}).singular('Not added: {names}, over the limit of {#} file.');
-    }
+    const names = a => a.slice(0, 3).join(', ') + (a.length > 3 ? ` +${num(a.length - 3)}` : '');
+    if (big.length && (over.length || big.length > 1)) { // every reason for this pick, grouped, in one message
+      problem = t => `${t('Too large: {names}.', {names: names(big)})}${over.length ? ` ${t('Over the {#}-file limit: {names}.', {names: names(over), count: maxFiles})}` : ''}`;
+    } else if (big.length) problem = t => t('{name} is too large (the limit is {size}).', {name: big[0], size: sizeText(maxBytes)});
+    else if (over.length) problem = t => t('Not added: {names}, over the limit of {#} files.', {names: names(over), count: maxFiles}).singular('Not added: {names}, over the limit of {#} file.');
     setErr(attErr, problem);
     barUpdate();
     if (added.length) changed(true);
@@ -295,7 +320,7 @@ export function mount(ui, o, api) {
   const store = createDraftStore(win, `x3ui:v1:app:${ui.app}:feedback`);
   let seen = null, timer = 0, dirty = false; // `seen`: the `updated` of the draft this form shows
   const hasContent = () => !!(text.value.trim() || entries.length);
-  const snapshot = () => ({type: wantType(), message: text.value, attachments: entries.map(e => ({kind: e.kind, file: e.file, name: e.name, src: e.src})), updated: Date.now()});
+  const snapshot = () => ({type: wantType(), message: text.value, attachments: entries.map(e => ({id: e.id, kind: e.kind, file: e.file, name: e.name, src: e.src})), updated: Date.now()});
   function flush() {
     win.clearTimeout(timer); timer = 0;
     if (!dirty) return Promise.resolve();
@@ -312,34 +337,35 @@ export function mount(ui, o, api) {
     win.clearTimeout(timer);
     if (now) flush(); else timer = win.setTimeout(flush, 400);
   }
-  /** A send went through: clear what it carried; files added meanwhile stay in the (persisted) draft. Returns how many stayed. */
-  function settle(sent) {
-    const left = entries.filter(e => !sent.includes(e));
-    if (!left.length) { reset(); return 0; }
-    win.clearTimeout(timer);
-    for (const e of sent) { entries.splice(entries.indexOf(e), 1); revoke(e); e.li.remove(); }
-    text.value = ''; radios[0].firstChild.checked = true;
-    for (const el of [textErr, capErr, attErr, formErr]) setErr(el, '');
-    describe(false); selected = null;
-    changed(true); barUpdate();
-    return left.length;
+  /**
+   * A send went through: the stored draft (another tab may have changed it) loses what the report carried and nothing else,
+   * and the form shows what is left. Returns how many attachments stayed.
+   */
+  async function settle(sent, sentText) {
+    win.clearTimeout(timer); timer = 0; dirty = false;
+    const d = await store.reconcile(sent.map(e => e.id), sentText, types[0]?.value);
+    applyDraft(d);
+    return d?.attachments?.length ?? 0;
   }
   const reset = () => { win.clearTimeout(timer); timer = 0; dirty = false; clearUi(); seen = null; discard.hidden = true; return store.clear(); };
-  /** Show the stored draft if it is not the one this form shows (another tab, or the first load). */
-  async function sync() {
-    await flush();
-    const d = await store.load();
-    if ((d?.updated ?? null) === seen) return;
-    if (busy) return;
+  /** Make the form show draft `d` (null: an empty form). */
+  function applyDraft(d) {
     clearUi();
     seen = d?.updated ?? null;
     if (d) {
       const r = radios.find(x => x.firstChild.value === d.type); if (r) r.firstChild.checked = true;
       text.value = d.message ?? '';
-      for (const a of d.attachments ?? []) if (a?.file) addEntry(a.file, a.src ?? (a.kind === 'file' ? 'file' : 'shot'), a.name);
+      for (const a of d.attachments ?? []) if (a?.file) addEntry(a.file, a.src ?? (a.kind === 'file' ? 'file' : 'shot'), a.name, a.id);
     }
     discard.hidden = !hasContent();
     barUpdate();
+  }
+  /** Show the stored draft if it is not the one this form shows (another tab, or the first load). */
+  async function sync() {
+    await flush();
+    const d = await store.load();
+    if ((d?.updated ?? null) === seen || busy) return;
+    applyDraft(d);
   }
   const ready = sync();
   const onFocus = () => { if (!hold && !shooting) sync(); };
@@ -373,17 +399,19 @@ export function mount(ui, o, api) {
     busy = true; paint();
     say(t => t('Sending…'));
     changed(true); // the draft is on disk before the attempt
-    const sent = entries.slice();
+    const sent = entries.slice(), sentText = text.value;
     try {
       await o.submit({type: wantType(), message, attachments: sent.map(x => ({kind: x.kind, file: x.file})), context: context()}, {signal: c.signal});
       if (c.signal.aborted) return;
+      const n = await settle(sent, sentText);
+      if (c.signal.aborted) return;
       busy = false;
-      const n = settle(sent), onlyShots = n && entries.every(x => x.kind === 'screenshot');
+      const onlyShots = n && entries.every(x => x.kind === 'screenshot');
       const keptText = n ? T(onlyShots ? t => t('{#} screenshots kept for your next report.', {count: n}).singular('{#} screenshot kept for your next report.') : t => t('{#} attachments kept for your next report.', {count: n}).singular('{#} attachment kept for your next report.')) : '';
       paint();
       if (o.toast) {
         if (dlg.open) dlg.close('sent');
-        o.toast.show(`${T(t => t('Thanks, your feedback was sent.'))}${keptText && ` ${keptText}`}`, {kind: 'success'});
+        unsay(); o.toast.show(`${T(t => t('Thanks, your feedback was sent.'))}${keptText && ` ${keptText}`}`, {kind: 'success'});
       } else {
         kept.textContent = keptText; kept.hidden = !n;
         showOk(); // closed meanwhile (Escape, Cancel): the result still arrives, in the form
@@ -401,10 +429,17 @@ export function mount(ui, o, api) {
   text.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
   text.addEventListener('input', () => { changed(false); if (textErr.textContent) { setErr(textErr, ''); describe(false); } });
   again.addEventListener('click', () => { showForm(); text.focus(); });
+  const unsay = () => { const f = unsaid; unsaid = null; typeof f === 'function' && f(); };
+  /** The form is really closed: focus goes back to what opened it, even when a capture session came between. */
+  function giveBack() {
+    const back = opener; opener = null; round = false;
+    if (back) restoreFocus(doc, back, n => n === doc.body || dlg.contains(n));
+  }
   dlg.addEventListener('close', () => { // closing with something in the draft says it was kept (Cancel is not Discard)
     if (!hold) finished = false;
+    if (dlg.returnValue !== 'capture') giveBack();
     if (life.aborted || busy || hold || ['capture', 'sent', 'done'].includes(dlg.returnValue) || !hasContent()) return;
-    o.toast ? o.toast.show(T(t => t('Draft saved.'))) : say(t => t('Draft saved.'));
+    o.toast ? (unsaid = o.toast.show(T(t => t('Draft saved.')))) : say(t => t('Draft saved.'));
   });
 
   // ---- the capture session
@@ -413,7 +448,7 @@ export function mount(ui, o, api) {
     shutter = textBtn('x3-primary', 'cast', t => t('Capture'));
     const count = h('span', {className: 'x3fb-count'});
     review = btn('x3-secondary', icon('image'), count); review.setAttribute('aria-expanded', 'false');
-    endBtn = textBtn('x3-quiet', null, t => t('Done'));
+    endBtn = textBtn('x3-secondary', null, t => t('Done'));
     const tb = h('div', {role: 'toolbar'}, shutter, review, endBtn);
     tb.setAttribute('aria-label', T(t => t('Screenshot session')));
     labels.push(() => tb.setAttribute('aria-label', T(t => t('Screenshot session'))));
@@ -496,7 +531,7 @@ export function mount(ui, o, api) {
   async function shoot() {
     if (!hold || shooting || full()) return;
     const mine = hold, within = bar.contains(doc.activeElement);
-    shooting = true; barErr.textContent = ''; barUpdate(); say(t => t('Capturing…'));
+    shooting = true; barErr.textContent = ''; barUpdate();
     doc.documentElement.setAttribute('data-x3fb-shot', '');
     try {
       await frames(2);
@@ -541,6 +576,7 @@ export function mount(ui, o, api) {
     }
     if (mine.signal.aborted || hold !== mine) return;
     if (!bar) buildBar();
+    round = true;
     dlg.close('capture');
     (ui.layers.topModal?.container ?? doc.body).append(bar);
     bar.showPopover();
@@ -573,11 +609,16 @@ export function mount(ui, o, api) {
   /** Open the form; focus goes to `focus` (default: the message, or the thanks when it is showing). */
   function show(focus) {
     if (dlg.open) return;
+    unsay(); // a lingering "Draft saved." would sit over the footer
+    const ae = deepActive(doc);
+    if (ae && ae !== doc.body && !bar?.contains(ae) && !dlg.contains(ae)) opener = ae; // kept across a capture session, which removes the toolbar button
+    else if (!round) opener = null;
     const host = ui.layers.topModal?.container ?? doc.body;
     if (dlg.parentNode !== host) host.append(dlg);
     dlg.returnValue = '';
     text.autofocus = !focus && !form.hidden;
     handle().show({presentation: 'auto'});
+    pad();
     (focus ?? (form.hidden ? okTitle : text)).focus();
   }
   paint();
@@ -601,13 +642,14 @@ export function mount(ui, o, api) {
       if (!hold) {
         if (!ok.hidden) showForm();
         show(title); // the top of the form, not the keyboard; the new attachment is scrolled into view
+        pad();
         list.lastElementChild?.scrollIntoView({block: 'nearest'});
       }
       return {added: r.added, rejected: r.rejected};
     },
     /** Whether the draft is kept in IndexedDB (false: in memory until the page closes). */
     get persistent() { return store.persistent; },
-    close() { if (hold) endSession(false); if (dlg.open) dlg.close(''); },
+    close() { if (hold) { endSession(false); giveBack(); } if (dlg.open) dlg.close(''); },
     get isOpen() { return dlg.open || !!hold; },
     get dialog() { return dlg; },
     get capturing() { return !!hold; },
@@ -617,7 +659,7 @@ export function mount(ui, o, api) {
       win.removeEventListener('focus', onFocus);
       hold && endSession(false);
       session?.stop?.();
-      offI18n();
+      offI18n(); ro?.disconnect();
       for (const e of entries.splice(0)) revoke(e);
       try { handle().dispose(); } catch { /* gone */ }
       dlg.remove(); bar?.remove(); docLive?.remove();

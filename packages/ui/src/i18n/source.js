@@ -316,7 +316,6 @@ export const source = {
   feedback30: feedback("View {name}", {name: ''}),
   feedback31: feedback("{name} is not an image. Use Attach files for other files.", {name: ''}),
   feedback32: feedback("Hide previews"),
-  feedback33: feedback("Capturing…"),
   feedback34: feedback("{name} added.", {name: ''}),
   feedback35: feedback("{name} removed.", {name: ''}),
   feedback36: feedback("Attachment limit reached ({n}). Remove a screenshot in the previews, or press Done.", {n: ''}),
@@ -341,4 +340,6 @@ export const source = {
   feedback55: feedback("Back to your report."),
   feedback56: feedback("{#} screenshots kept for your next report.", {count: 2}).singular('{#} screenshot kept for your next report.'),
   feedback57: feedback("{#} attachments kept for your next report.", {count: 2}).singular('{#} attachment kept for your next report.'),
+  feedback58: feedback("Too large: {names}.", {names: ''}),
+  feedback59: feedback("Over the {#}-file limit: {names}.", {count: 2, names: ''}),
 };
