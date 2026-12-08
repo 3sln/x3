@@ -1,31 +1,45 @@
 // Nook's model: which commands become quick slots and how the full menu groups them. DOM-free: it
 // works on `commands.list()` states, so the rules run under Node.
 //
-// Items ARE commands. The quick strip is explicit: a command with `quick: number | true` and an icon
-// is a candidate; a higher number comes first, `true` counts as 0, ties keep registration order.
-// Slots are computed from what is registered, never from what is available, so slot N keeps its
-// meaning while a `when` flips (an unavailable item stays in place, dimmed, with its reason). Nook's
-// own commands (`nook.*`, `quick.*`) are never quick items.
+// Items ARE commands. A command with `quick: rank | true | {rank, when}` and an icon is a candidate; a higher
+// rank comes first, `true` counts as 0, ties keep registration order. `when` (a cell over the app's context
+// flags) makes it a candidate only while it holds: that is the CONTEXT. Inside one context the slots are a
+// pure function of what is registered and which `when`s hold, so they never reshuffle while it lasts; an
+// item that is unavailable (its own `when`, disabled) stays in place, dimmed, with its reason. Nook's own
+// commands (`nook.*`, `quick.*`) are never quick items.
 const OWN = /^(nook|quick)\./;
-const rank = q => (q === true ? 0 : Number(q) || 0);
+
+const rank = s => s.quickRank ?? (s.quick === true ? 0 : s.quick?.rank ?? (Number(s.quick) || 0));
 
 export const isOwn = s => OWN.test(s.name);
-export const isQuick = s => s.quick != null && s.quick !== false && !!s.icon && !isOwn(s);
+export const isQuick = s => !!s.quick && !!s.icon && !isOwn(s);
+
+/** The context's key: the names of the context-bound quick items that hold now (`''` when none do). */
+export const quickContext = (list, {only = null} = {}) => list.filter(s => isQuick(s) && s.quickCtx && s.quickOn && (!only || only.has(s.name))).map(s => s.name).sort().join(',');
+
+/** The person's order for a context: `order` is a list (every context) or `{[context]: list, '*': list}`; null when they have none. */
+export const orderFor = (order, context) => (Array.isArray(order) ? order : order?.[context] ?? order?.['*'] ?? null);
 
 /**
  * Ordered quick slots. `only` (a Set of names) narrows to a scope: a modal's or a takeover's. `order` (the person's
- * quick-items setting: command names) replaces the app's `quick` ranking with those commands, in that order
- * (any listed command with an icon; names not registered are skipped).
+ * quick-items setting, see `orderFor`) replaces the app's ranking in the current context with those commands, in that
+ * order (any listed command with an icon; names not registered are skipped).
  */
 export function quickSlots(list, {cap = 9, only = null, order = null} = {}) {
-  const fits = s => s && (!only || only.has(s.name));
-  if (order) {
+  const fits = s => s && (!only || only.has(s.name)), mine = orderFor(order, quickContext(list, {only}));
+  if (mine) {
     const by = new Map(list.map(s => [s.name, s]));
-    return order.map(n => by.get(n)).filter(s => fits(s) && s.icon && !isOwn(s)).slice(0, cap);
+    return mine.map(n => by.get(n)).filter(s => fits(s) && s.icon && !isOwn(s)).slice(0, cap);
   }
-  return list.filter(s => isQuick(s) && fits(s))
-    .sort((a, b) => rank(b.quick) - rank(a.quick) || a.order - b.order)
+  return list.filter(s => isQuick(s) && s.quickOn !== false && fits(s))
+    .sort((a, b) => rank(b) - rank(a) || a.order - b.order)
     .slice(0, cap);
+}
+
+/** The person's `order` after pinning (`on`) or unpinning `name` in the current context, starting from the `slots` shown now. */
+export function pinned(order, context, slots, name, on) {
+  const names = slots.map(s => s.name).filter(n => n !== name), next = on ? [...names, name] : names;
+  return {...(Array.isArray(order) ? {'*': order} : order), [context]: next};
 }
 
 /** How many slots fit: by room on touch (4 at 320 px, 5 at 390, 6 at 430), 9 with a keyboard (Alt+1..9). */
@@ -41,7 +55,7 @@ export function menuGroups(list, {only = null} = {}) {
   const groups = new Map();
   for (const s of list) {
     if (!s.listed || !s.label || s.name.startsWith('quick.') || (only && !only.has(s.name) && !isOwn(s))) continue;
-    const g = groups.get(s.group) ?? groups.set(s.group, {label: s.group, here: false, own: true, at: s.order, items: []}).get(s.group);
+    const g = groups.get(s.group) ?? groups.set(s.group, {label: s.group, icon: s.groupIcon, here: false, own: true, at: s.order, items: []}).get(s.group);
     g.here ||= s.enabled && !!s.when;
     g.own &&= isOwn(s);
     g.items.push(s);

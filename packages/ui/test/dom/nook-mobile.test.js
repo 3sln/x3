@@ -498,6 +498,7 @@ describe('nook mobile: ownership and guards', () => {
     const f = await ready(mount());
     await swipe(f, [[-15, -15], [-45, -45], [-75, -75]]);
     expect(await until(() => menuOpen(f))).to.equal(true);
+    f.root.querySelector('x3ui-popover.menu .find').dispatchEvent(new MouseEvent('click', {bubbles: true})); // the search field is there once the search icon is pressed
     const field = () => f.root.querySelector('x3ui-popover.menu .pk > div')?.shadowRoot?.querySelector('input');
     expect(await until(() => !!field())).to.equal(true);
     const inp = field();
@@ -715,7 +716,7 @@ describe('nook mobile: touch trial round 1', () => {
     expect(open(), 'after').to.equal(false);
   });
 
-  it('the quick row exposes an unavailable command as aria-disabled with its reason; a sheet has a named close control', async () => {
+  it('the quick row exposes an unavailable command as aria-disabled with its reason; a sheet has no close icon (its grip closes it)', async () => {
     const off = sp.commands.register([{name: 't.off', label: 'Sync', icon: 'refresh', quick: 50, disabled: 'You are offline', run() {}}]);
     try {
       const f = await ready(mount());
@@ -729,11 +730,8 @@ describe('nook mobile: touch trial round 1', () => {
       m.setAttribute('presentation', 'sheet');
       await f.open('menu');
       expect(await until(() => m.matches(':state(sheet)'))).to.equal(true);
-      const cl = m.querySelector('.cl');
-      expect(cl.getAttribute('aria-label')).to.equal('Close');
-      expect(cl.getBoundingClientRect().width, 'shown on a sheet, 44 px').to.be.at.least(44);
-      cl.click();
-      expect(await until(() => !menuOpen(f))).to.equal(true);
+      expect(m.querySelector('.cl').checkVisibility(), 'no ✕ on a phone sheet').to.equal(false);
+      expect(m.querySelector('.find').getBoundingClientRect().width, 'the header icons are 44 px').to.be.at.least(44);
     } finally { off(); }
   });
 
@@ -946,12 +944,12 @@ describe('nook mobile: touch trial round 3 (P5.37)', () => {
     expect(await until(() => !pop.open)).to.equal(true);
   });
 
-  it('a menu on a screen with a keyboard and mouse has no Close of its own in the popover', async () => {
+  it('a menu on a screen with a keyboard and mouse has a close icon in its header', async () => {
     const r = await phoneRig({width: 820, height: 900, touch: false}), f = r.f;
     await f.open('menu');
     const pop = f.root.querySelector('x3ui-popover.menu');
     expect(await until(() => pop.open)).to.equal(true);
-    expect(pop.querySelector('.cl').checkVisibility()).to.equal(false);
+    expect(pop.querySelector('.cl').checkVisibility()).to.equal(true);
   });
 });
 

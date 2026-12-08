@@ -19,14 +19,20 @@ The nook has three depths, the same in every app:
 
 | Depth | Touch | Mouse | Keyboard | Holds |
 |---|---|---|---|---|
-| Quick | swipe horizontally | click the nook, then the menu's top row | hold Alt (⌥), then a digit, or Alt+digit | the few things done most here, as icons in fixed places |
-| Groups, then their items | swipe vertically; rest on a group, then slide inward | click the nook, then the menu's groups | the menu's groups (Alt+M) | the command groups, then the items of one |
-| Everything | tap, or swipe diagonally | click the nook | Alt+M | every command, grouped; unavailable ones dimmed with the reason |
-| Find | the field at the top of the menu | the field at the top of the menu | Mod+K | [search](./?c=%2Fsearch.md), or the [palette](./?c=%2Fpalette.md), when nook is given one |
+| Quick | swipe horizontally | click the nook, then the menu's Quick items | hold Alt (⌥), then a digit, or Alt+digit | the few things done most here, as icons in fixed places |
+| Groups, then their items | swipe vertically; rest on a group, then slide inward | click the nook, then a group's tiles | the menu's grid (Alt+M) | the command groups, then the items of one |
+| Everything | tap, or swipe diagonally | click the nook | Alt+M | a grid of tiles by command group; unavailable ones dimmed with the reason |
+| Find | the search icon, or just type | the search icon, or just type | Mod+K | the app's [search](./?c=%2Fsearch.md) inside the menu (a filter over the commands when nook has no search driver) |
 
 **Nook options** is the nook's own menu: the guide, **Move nook** and the nook's preferences for this app. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it. Swipe sensitivity is a group of radio items, one checked; Vibration and Hints while holding a key are checkbox items. Escape or ← in a submenu closes just that list, with focus back on its row; a second Escape closes the menu and returns focus to the nook. On a tablet the touch popover has a Close button, as the phone sheet does; a menu opened with a finger or the mouse shows no focus ring until a key is pressed.
 
-**The menu's top row** repeats the quick items as buttons, slot 1 nearest the thumb on touch and leftmost with a pointer. The buttons shrink to fit (down to 44 px) and wrap to a second row if they must, so every quick item is there and none is cut off. Closing the menu, by Escape or by picking a row, puts focus back where it was: on the nook if that had it, otherwise on the element it left.
+**The menu** is a grid. The header holds a search icon, the nook's options and (on desktop) a close icon. Below it come the **quick items**, then one section per command group (with the group's icon, if it has one). Every command is a tile of at least 44 px: its icon, and for a toggle its on/off state (pressed), for a choice or range its current value. Tiles show only the icon by default: on desktop a tooltip names the item and its shortcut on hover and focus; on touch a long-press names it (see below). Turn on **Show labels** (`nook.labels`) to name every tile, and a command without an icon always shows its label. Unavailable tiles are dimmed in place; picking one shows its reason under the header.
+
+Arrow keys move through the grid as it is drawn (Left and Right along a row, Up and Down to the nearest tile in the next row, in either text direction), Home and End go to the ends of the row (with Ctrl, of the grid), and the grid is one Tab stop. Typing a character jumps to the search with it. Enter or Space runs a tile, Escape closes. Closing the menu puts focus back where it was: on the nook if that had it, otherwise on the element it left. On touch the quick items run from slot 1 nearest the thumb; with a pointer slot 1 is leftmost.
+
+**Search** is the app's own [search](./?c=%2Fsearch.md), embedded: commands, settings and the app's sources. While the field holds a query the grid gives way to detailed results: each row has its icon, its name and details (group or source, description or match context, shortcut). A setting shows its live control in the row (a switch, a choice, a slider), so a value changes right in the results. A plain command closes the menu and runs; a choice or range asks in the same field. Mod+K, or the search icon, focuses the field while the menu is open. Escape clears the query, then leaves the search for the grid, then closes the menu; Android Back steps the same way.
+
+**A long-press on a tile** (touch), or right-click, Shift+F10 or the menu key, opens a small menu naming the tile with its description and: **Add to quick items** or **Remove from quick items**, and **Change shortcut** when the nook has the [keymap](./?c=%2Fkeymap.md) driver. It never runs the tile.
 
 **Quick items keep their places.** Slot 3 is always the same item, even when that item can't run right now. It stays in place, dimmed, and says why when picked. Touch screens show 4 to 6 slots depending on width (4 at 320 px, 5 at 390 px, 6 at 430 px and on tablets, which never show more than 6); with a keyboard there are up to 9. A strip only shows the slots that fit between the nook and the far edge of the screen at 44 px each; the rest are in the menu.
 
@@ -111,15 +117,15 @@ Every nook surface has a shortcut, and the person can remap any of them in the s
 | Keyboard shortcuts (the editor) | `nook.keys` | ? |
 | Guide | `nook.guide` | Alt+G (⌥G) |
 
-Mod+K goes to a mounted `<x3ui-search>` or an installed palette first (the palette also keeps Mod+Shift+P); without either, it opens the menu's find field.
+Mod+K goes to a mounted `<x3ui-search>` or an installed palette first (the palette also keeps Mod+Shift+P); without either, it opens the menu with its search focused. While the menu is open Mod+K focuses its own search.
 
 These keys follow the [keys](./?c=%2Fkeys.md) rules: digits match by key position (so AZERTY and ⌥ work), letters match by what the key types, and none fire while typing in a field (Mod+K is the exception) or while the nook is off or a dialog is open.
 
 On Linux and ChromeOS the browser may take Alt+1 … 9 to switch tabs. The shortcut editor there won't assign Alt+digit to app commands, but always lets the person record Alt+N back onto `quick.1` … `quick.9`.
 
-The nook's hover tooltip names it and shows the shortcut, beside it toward the page. A message about why a quick item is unavailable appears beside the nook; picking a dimmed item in the open menu shows the reason under the quick row instead.
+The nook's hover tooltip names it and shows the shortcut, beside it toward the page. A message about why a quick item is unavailable appears beside the nook; picking a dimmed tile in the open menu shows the reason under the header instead.
 
-The demo below is a flashcard app with the nook over its status bar, in a 704 px wide window (scaled down in a narrower pane, so the desktop menus show). Click inside it first: it is its own page. Mouse users can do everything with clicks: the nook's menu has the quick items in its top row, and a study session has a **Show answer** button.
+The demo below is a flashcard app with the nook over its status bar, in a 704 px wide window (scaled down in a narrower pane, so the desktop menus show). Click inside it first: it is its own page. Mouse users can do everything with clicks: the nook's menu is a grid with the quick items first, and a study session has a **Show answer** button.
 
 <deck-demo id="x3ui-nook-desktop" src="/demos/nook-desktop.js"></deck-demo>
 
@@ -127,13 +133,13 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 
 **The first time the nook appears in an app**, a one-line hint shows beside it with **Show me** and **Got it**. On touch it reads "This is the nook: tap it for everything here, or swipe along the edge for your quick items. Hold, then drag, to move it" and a one-tap **Left-handed?** (or **Right-handed?**) switch that moves the nook to the mirrored spot (not offered on a top or bottom middle, which is its own mirror); with a mouse and keyboard it reads "This is the nook: click it for everything here, or hold Alt for your quick items." The hint goes away when a button is pressed, the nook is touched, or any nook surface opens. It is remembered as shown once it has been seen (dismissed, or on screen for two seconds: a page scrolled out of view or a hidden tab has not shown it), so a page that goes away at once shows it again, and it does not come back unless the person resets the nook for that app.
 
-**The guide** (nook options, Alt+G, or **Show me**) is short and hands-on, with separate versions for touch and keyboard. It opens at its heading. The keyboard version says that with a mouse clicking is enough: the steps that need a key are optional, and clicking an item in the menu's top row ticks a step of its own. The guide's title is a heading, and its text keeps clear of the practice nook, which sits at the same spot. The steps scroll inside the dialog while the practice nook stays put. A practice nook with three items (Star, Bell, Speed) runs inside it, and each step ticks off as the person does it. Shortcuts shown in the keyboard guide come from the live keymap, so they match the platform and any remaps.
+**The guide** (nook options, Alt+G, or **Show me**) is short and hands-on, with separate versions for touch and keyboard. It opens at its heading. The keyboard version says that with a mouse clicking is enough: the steps that need a key are optional, and clicking a quick item in the menu ticks a step of its own. The guide's title is a heading, and its text keeps clear of the practice nook, which sits at the same spot. The steps scroll inside the dialog while the practice nook stays put. A practice nook with three items (Star, Bell, Speed) runs inside it, and each step ticks off as the person does it. Shortcuts shown in the keyboard guide come from the live keymap, so they match the platform and any remaps.
 
 ### Nook options
 
 Guide; Keyboard shortcuts (when nook has the [keymap](./?c=%2Fkeymap.md) driver and there is a keyboard-class pointer); Quick items; Move nook; Swipe sensitivity and Vibration (touch); Hints while holding a key (keyboard); Turn the nook off; Reset nook for this app. The two spots (portrait and landscape) are also settings, in the app's settings screen.
 
-**Quick items** lets the person choose which commands fill the quick slots and in what order: move up, move down, remove, add any listed command with an icon, or go back to **Automatic** (the app's `quick` order). The same editor appears in the app's settings screen.
+**Quick items** lets the person choose which commands fill the quick slots in the current context and in what order: move up, move down, remove, add any listed command with an icon, or go back to **Automatic** (the app's `quick` order). The same editor appears in the app's settings screen; a long-press on a tile in the menu pins or unpins it too.
 
 ## Adding the nook to an app
 
@@ -190,8 +196,8 @@ more.addEventListener('click', () => n.openMenu({anchor: more}));
 | `settings` | Nook's options, stored per app; install it with the same `commands` so `nook.enabled` and `nook.sensitivity` are commands | Required |
 | `toast` | Messages beside the nook: why a slot is unavailable, Undo after a range committed from the strip | No message |
 | `keymap` | The hold strip, sequence hints beside the nook, the shortcuts editor, the user's saved remaps | Nook's keys still work; no hints or editor |
-| `search` | Find opens it | Find opens the palette, else the menu's field |
-| `palette` | Find (without search) opens it | Find opens the menu's field |
+| `search` | The menu's search is this search (commands, settings and the app's sources); Find opens it | The menu searches its commands only |
+| `palette` | Find (without search) opens it | Find opens the menu with its search focused |
 
 Nook items are commands, so they share state and availability with toolbar buttons, palette rows and shortcuts. Put the app's actions and destinations in the nook, not its settings pages or panels.
 
@@ -229,15 +235,31 @@ Frames in one document share one command registry, and the most recently connect
 
 ### `openMenu({anchor})`
 
-Opens the nook's menu against an element of the app, such as a "More" tab: `frame.openMenu({anchor, placement})` or `n.openMenu({anchor, placement})` on the driver. It is the same menu the handle opens (quick row, find field, every command), not the nook: it works while the nook is off, and refuses only under an app modal. `placement` is a [place](./?c=%2Fplace-layers.md) placement; by default it opens toward the larger side of the screen. Focus returns to `anchor` when it closes, and `anchor` carries `aria-expanded` meanwhile.
+Opens the nook's menu against an element of the app, such as a "More" tab: `frame.openMenu({anchor, placement})` or `n.openMenu({anchor, placement})` on the driver. It is the same menu the handle opens (quick items, search, every command), not the nook: it works while the nook is off, and refuses only under an app modal. `placement` is a [place](./?c=%2Fplace-layers.md) placement; by default it opens toward the larger side of the screen. Focus returns to `anchor` when it closes, and `anchor` carries `aria-expanded` meanwhile.
 
 ### Quick items
 
-A command is a quick item when it has an `icon` and sets `quick`: a number (higher comes first) or `true` (counts as 0). Ties keep registration order. A command without an icon is never a quick item.
+A command is a quick item when it has an `icon` and sets `quick`: `true` (rank 0), a number (the rank), or `{rank, when}`. A higher rank comes first; ties keep registration order. A command without an icon is never a quick item.
 
-Slots are worked out from what is registered, not from what is currently available. Use `when` for context: an item whose `when` does not hold keeps its slot, dimmed, with its reason.
+`when` is a cell over the app's context flags, like a command's own `when`. The item is a candidate only while it holds, so each context has its own quick items. Inside one context the slots are the top-ranked candidates and never reshuffle; an item that can't run right now (its own `when`, a disabled state) stays in its slot, dimmed, with its reason.
 
-For an action whose label follows state, like Play/Pause, use a plain action (`do`) with a function label. Toggles keep a fixed label.
+```js
+// an audiobook app: playing, the transport extras; in the library, search and sort
+const playing = flags.cell('player.playing'), library = flags.cell('view.library');
+commands.register([
+  {name: 'player.speed', icon: 'gauge', group: 'Playback', quick: {rank: 90, when: playing}, /* … */},
+  {name: 'player.sleep', icon: 'moon', group: 'Playback', quick: {rank: 80, when: playing}, /* … */},
+  {name: 'player.bookmark', icon: 'bookmark', group: 'Playback', quick: {rank: 70, when: playing}, /* … */},
+  {name: 'library.search', icon: 'search', group: 'Library', quick: {rank: 90, when: library}, /* … */},
+  {name: 'library.sort', icon: 'sort', group: 'Library', quick: {rank: 80, when: library}, /* … */},
+  {name: 'app.theme', icon: 'palette', group: 'App', quick: 10, run: toggleTheme}, // in every context
+]);
+commands.group('Playback', {icon: 'play'}); // shown on the groups strip, grid headers and in search results
+```
+
+While a book plays the slots are speed, sleep timer, bookmark, theme; in the library they are search, sort, theme. The person's choice beats the app's ranks: pin or unpin an item from its long-press menu, or reorder in **Quick items**. It is stored per app (`nook.quick`) and per context (the names of the context-bound items that hold), so what someone arranges while listening doesn't change the library. `frame.quick()` reads the slots; `frame.pinQuick(name, on)` pins one in the current context.
+
+Use a plain action (`do`) with a function label for an action whose label follows state, like Play/Pause. Toggles keep a fixed label.
 
 ### Dialogs and scopes
 
@@ -298,7 +320,8 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 | `nook.enabled` | on or off; the frame's `default` until the person chooses |
 | `nook.portrait` | the spot while the screen is taller than wide: `bottom-right`, `bottom-left`, `top-left`, `top-right`, `left-center` or `right-center`; `auto` (default) carries the other orientation's corner over |
 | `nook.landscape` | the spot while the screen is wider than tall: the four corners, `top-center` or `bottom-center`; `auto` by default |
-| `nook.quick` | the person's quick items in order, or `null` for the app's order |
+| `nook.quick` | the person's quick items: a list (every context), or `{[context]: list}` (a context is the names of the context-bound quick items that hold, comma-joined; `''` when none), or `null` for the app's order |
+| `nook.labels` | name every tile in the menu, not only on hover (default off) |
 | `nook.sensitivity` | swipe sensitivity: `gentle`, `normal` (default) or `quick`; touch only |
 | `nook.haptics` | vibration on touch (default on); touch only |
 | `nook.holdHints` | hints while holding a key; with the keymap driver and a keyboard |
@@ -309,12 +332,12 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 ## Accessibility
 
 - Nothing needs a gesture or a held key. Tap or Enter opens the menu, which lists every command with its state and reason. The strips and gestures are shortcuts to the same commands. The touch layer and hold row are `aria-hidden` and never take focus.
-- The button is named "Nook", with `aria-haspopup` and `aria-expanded` (`false` from the start, `true` while the menu is open). The quick row is a labelled toolbar of buttons, with `aria-pressed` on toggles. Menu groups are labelled groups. Shortcuts go in `aria-keyshortcuts`. Moving it by keyboard says the spot it is on, and the move is a status message, not a focus trap.
-- The quick row is one Tab stop; arrow keys, Home and End move along it as drawn. On touch slot 1 is nearest the thumb; with a keyboard slot 1 is leftmost.
+- The button is named "Nook", with `aria-haspopup` and `aria-expanded` (`false` from the start, `true` while the menu is open). Every tile is a button named by its command, with `aria-pressed` on toggles and its reason as the description when unavailable; the quick items and each command group are labelled groups. Shortcuts go in `aria-keyshortcuts`. Moving it by keyboard says the spot it is on, and the move is a status message, not a focus trap.
+- The grid is one Tab stop; arrow keys move through it as drawn, Home and End go to the ends of the row (Ctrl: of the grid), typing jumps to the search. On touch slot 1 is nearest the thumb; with a keyboard slot 1 is leftmost.
 - The guide announces each step as it's done.
-- **During a touch gesture** a polite status message says what letting go would do: the slot under the finger (and "Unavailable: reason"), the option or value while sliding up (settled for a moment first, so sweeping is not a stream), "Let go to cancel", "Let go to open the menu", and "Let go for nook options" when the hold ring is full. Everything a gesture can do is also in the menu, whose quick row marks an unavailable command `aria-disabled` with its reason as the description, and the menu sheet has a Close button. Quick items and Nook options (both in the menu) reach the same commands and settings without a gesture.
+- **During a touch gesture** a polite status message says what letting go would do: the slot under the finger (and "Unavailable: reason"), the option or value while sliding up (settled for a moment first, so sweeping is not a stream), "Let go to cancel", "Let go to open the menu", and "Let go for nook options" when the hold ring is full. Everything a gesture can do is also in the menu, whose tiles mark an unavailable command `aria-disabled` with its reason as the description. On a phone the sheet's grip is the Close button; a tablet's popover has a close icon. Quick items and Nook options (both in the menu) reach the same commands and settings without a gesture.
 - Forced colours keep the strip's boundary and selection (Highlight) and the range track; reduced motion drops the slot and option scale; the hold ring stays at 3:1 contrast while it grows; options and panel controls are at least 44 px.
-- Every fast path has a plain one: an item that asks opens its options as buttons, a panel of labelled fields, or the menu's field, from a tap, Enter or a click. The hold-Alt row announces its options or value through a status message, and the panel and option strips take focus (arrows move between options, Tab between fields, Enter picks or runs, Escape closes).
+- Every fast path has a plain one: an item that asks opens its options as buttons, a panel of labelled fields, or the menu's search field, from a tap, Enter or a click. The hold-Alt row announces its options or value through a status message, and the panel and option strips take focus (arrows move between options, Tab between fields, Enter picks or runs, Escape closes).
 
 ## Customising
 
@@ -346,6 +369,9 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 | `orientation` | `portrait` or `landscape` |
 | `spots` | the spots on offer in this orientation |
 | `placement` | the [place](./?c=%2Fplace-layers.md) placement that opens inward from the handle |
+| `quick()` | the quick slots now, in order: states of the commands, for the current context |
+| `quickContext()` | the current quick context: the names of the context-bound quick items that hold, comma-joined |
+| `pinQuick(name, on = true)` | pin or unpin a command in the current context (the person's choice beats the app's ranks); resolves once stored |
 | `setPosition(spot)` | move to a spot, stored for this orientation |
 | `openMenu({anchor, placement})` | open the menu at an app element |
 | `suspended` | true under an app modal |

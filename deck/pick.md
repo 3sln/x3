@@ -48,7 +48,7 @@ pick.open();            // modal dialog, or a bottom sheet on a narrow screen
 | `container` | Where the pick mounts (default `document.body`). Use it with `inline` |
 | `recents` | `{key, max = 8, store?}`: remembered picks, see below |
 | `limit` (50), `settle` (250), `announce` (350) | Rows per section before "Show N more"; ms before painted rows stop moving; ms before the live region speaks |
-| `onClose`, `onEscape`, `onPaint` | Hooks. `onEscape` is for `inline` |
+| `onClose`, `onEscape`, `onPaint`, `onDone` | Hooks. `onEscape` and `onDone(row, {…meta, step})` (a row or a step's answer was accepted and the field reset) are for `inline` |
 | `flags` | A [UI flags](./?c=%2Fui-flags.md) driver to freeze while the dialog or sheet is open (the palette, search and nook menu pass their commands driver's flags) |
 
 The handle has `open(text)`, `close()`, `refresh()`, `requery()`, `track(target, {state = 'change', registry = 'registry'})` (calls `refresh()` and `requery()` on those events; returns an off function), `ask(step)`, `back()`, `hint(text, scope)`, `dispose()`, and `input`, `list`, `status`, `dialog`, `host`, `isOpen`.
@@ -70,9 +70,11 @@ A source supplies rows: a synchronous filter, a fetch or a stream.
 }
 ```
 
-A row is `{id, title, subtitle, icon, chips, kbd, value, state: 'on' | 'off', disabled, why, matches, section}`.
+A row is `{id, title, subtitle, icon, chips, kbd, value, state: 'on' | 'off', disabled, why, matches, section, group, gicon, act, ctl}`.
 
 - `matches` is a list of `[from, to]` ranges in `title` to highlight.
+- `group` (with `gicon`, an icon key) names where a result comes from, ahead of its `subtitle`.
+- `ctl` (`{key, make(signal) -> Element, css?}`) puts a live control (a switch, a slider) beside the row, made once per `key`; it replaces the row's `state` and `value` display. Like `act`, it sits beside the option, never inside it, and is reachable with Tab.
 - `section` (`{id, label, order, limit}`) lets one source fill several groups, for example commands grouped by their group.
 - A streaming source yields rows, or parts `{rows, replace, note, final}`. Yielding a row `id` again updates that row in place.
 
@@ -126,7 +128,7 @@ With `recents: {key: 'palette'}`, picks that close the surface are remembered an
 
 ## Presentation
 
-- Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (after stepping back), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip and a title (the `label`); on a short screen (under 32rem tall, a phone in landscape) the sheet drops the grip and title so the list keeps room above the keyboard. The dialog presentation fits the visual viewport too: with the on-screen keyboard up (a phone in landscape), it anchors to the top, is capped to the space above the keyboard, and its list scrolls.
+- Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (after stepping back), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip and no title (the field's icon and placeholder say what it is); on a short screen (under 32rem tall, a phone in landscape) the sheet drops the grip so the list keeps room above the keyboard. The dialog presentation fits the visual viewport too: with the on-screen keyboard up (a phone in landscape), it anchors to the top, is capped to the space above the keyboard, and its list scrolls.
 - While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and freezes its `flags` option, so focusing the field does not turn off flags such as `table.focused`. Commands stay listed; only their shortcuts pause.
 - `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3ui-popover>`). Escape clears the field, then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
 

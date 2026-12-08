@@ -387,3 +387,29 @@ test('without keys: no shortcuts; without flags: `when` still works (it is a cel
   assert.equal(s.enabled, true);
   assert.equal((await c.invoke('a')).ok, true);
 });
+
+test('quick: true, a rank or {rank, when}: the state says the rank and whether its context holds, and follows the cell', async () => {
+  const c = createCommands({i18n: null}), playing = cell(false);
+  c.register([{name: 'a', quick: true}, {name: 'b', quick: 70}, {name: 'c', quick: {rank: 90, when: playing}}, {name: 'd'}]);
+  const q = n => { const s = c.get(n); return [s.quickRank, s.quickOn, s.quickCtx]; };
+  assert.deepEqual([q('a'), q('b'), q('c'), q('d')], [[0, true, false], [70, true, false], [90, false, true], [0, true, false]]);
+  assert.equal(c.get('d').quick, false);
+  let n = 0;
+  c.addEventListener('change', () => n++);
+  playing.setValue(true);
+  await tick();
+  assert.equal(c.get('c').quickOn, true);
+  assert.equal(n, 1, 'a context flip is a change');
+});
+
+test('groups: group(name, {icon}) is read back on every command of the group, and its disposer removes it', async () => {
+  const c = createCommands({i18n: null});
+  c.register([{name: 'a', group: 'Playback'}, {name: 'b'}]);
+  assert.equal(c.get('a').groupIcon, undefined);
+  const off = c.group('Playback', {icon: 'play'});
+  assert.equal(c.get('a').groupIcon, 'play');
+  assert.equal(c.get('b').groupIcon, undefined);
+  assert.deepEqual(c.groupInfo('Playback'), {icon: 'play'});
+  off();
+  assert.equal(c.get('a').groupIcon, undefined);
+});

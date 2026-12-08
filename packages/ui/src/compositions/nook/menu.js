@@ -1,38 +1,57 @@
-// Nook's full menu (lazy: loaded on first open). An <x3ui-popover surface> above the handle (a bottom
-// sheet on compact screens) holding a header, the quick row (the strip as buttons, same order and
-// count) and a pick inline over every listed command, grouped. Unavailable commands stay listed,
-// dimmed, with their reason: the menu is the annotated "everything", unlike the palette.
+// Nook's full menu (lazy: loaded on first open). An <x3ui-popover surface> above the handle (a bottom sheet
+// on compact screens): a header (search, nook options, close), the quick items and one grid of tiles per command
+// group. Search is the app's own search embedded (the search driver, else a filter over the commands): while a
+// query is active the grid gives way to its detailed results. Unavailable commands stay in the grid, dimmed, with their reason.
 import {sheet} from '../../internal/driver.js';
 import {restoreFocus} from '../../core/popover.js';
+import {fillMenu} from '../../core/menu.js';
+import {aria} from '../../core/keys-identity.js';
 import {fold, install as picker} from '../pick/index.js';
 import {commandRow, runCommand} from '../pick/commands.js';
 import {menuGroups} from './model.js';
 
 export const MENU_CSS = `
-.menu:not(:state(sheet)){inline-size:min(26rem,calc(100vw - 16px));--x3ui-popover-max-inline-size:26rem}
-.menu::part(surface){padding:0;display:flex;flex-direction:column;max-block-size:min(34rem,80dvh);overflow:hidden}
+.menu:not(:state(sheet)){inline-size:min(28rem,calc(100vw - 16px));--x3ui-popover-max-inline-size:28rem}
+.menu::part(surface){padding:0;display:flex;flex-direction:column;max-block-size:min(36rem,80dvh);overflow:hidden}
 .menu:state(sheet)::part(surface){max-block-size:none;padding-block-end:var(--x3-inset-bottom)}
+.menu[data-q]::part(surface){block-size:min(36rem,80dvh)}
 .menu::part(head){display:none}
-.mhd,.qr{flex:none}
-.mhd{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-1) var(--x3-space-1) var(--x3-space-1) var(--x3-space-4);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
+.mhd{flex:none;display:flex;align-items:center;gap:var(--x3-space-1);padding:var(--x3-space-1) var(--x3-space-1) var(--x3-space-1) var(--x3-space-4);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
 .mhd span{flex:1}
 .mhd button{display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg-muted);cursor:pointer}
-.qr{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--x3-space-1);padding:0 var(--x3-space-2) var(--x3-space-2)}
-.qr button{flex:1 1 2.75rem;min-inline-size:2.75rem;max-inline-size:4.5rem;display:grid;justify-items:center;align-content:start;gap:.2rem;padding:var(--x3-space-2) 2px;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg);font-size:var(--x3-text-xs);cursor:pointer;--x3-icon-size:1.35rem}
-.qr span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;text-align:center;color:var(--x3-fg-muted)}
-.menu:not(:state(sheet),[data-touch]) .cl{display:none}
+.mhd button:hover,.tile:hover{background:var(--x3-surface-3)}
+.mhd button[aria-pressed=true]{background:var(--x3-surface-3);color:var(--x3-fg)}
+.menu:state(sheet) .cl{display:none}
+.body{flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:0 var(--x3-space-3) var(--x3-space-3)}
+.menu[data-q] .body,.pk[hidden]{display:none}
 .why{flex:none;padding:0 var(--x3-space-4) var(--x3-space-2);font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .why:empty{display:none}
-.mhd button:hover,.qr button:hover{background:var(--x3-state-hover)}
-.qr button[aria-disabled=true]{opacity:.4}
-.qr button[aria-pressed=true]{background:var(--x3-surface-3)}
+.gs{margin-block-start:var(--x3-space-3)}
+.gs:first-child{margin-block-start:0}
+.gh{display:flex;align-items:center;gap:var(--x3-space-2);margin:0 0 var(--x3-space-1);padding-inline:var(--x3-space-1);font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);text-transform:uppercase;letter-spacing:.04em;--x3-icon-size:1rem}
+.gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(4.25rem,1fr));gap:var(--x3-space-1)}
+.menu[data-labels] .gg{grid-template-columns:repeat(auto-fill,minmax(5.25rem,1fr))}
+.tile{position:relative;display:grid;justify-items:center;align-content:center;gap:.15rem;min-block-size:max(3.5rem,var(--x3-hit,0px));min-inline-size:0;padding:var(--x3-space-2) var(--x3-space-1);border:0;border-radius:var(--x3-radius-3);background:var(--x3-surface-2);color:var(--x3-fg);font-size:var(--x3-text-xs);cursor:pointer;--x3-icon-size:1.5rem;transition:background-color var(--x3-duration-2) var(--x3-ease-standard)}
+.l,.v{max-inline-size:100%;line-height:1.25;text-align:center;unicode-bidi:plaintext}
+.l{display:none;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:inherit}
+.menu[data-labels] .l,.tile[data-bare] .l{display:-webkit-box}
+.v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
+.tile[aria-pressed=true]{background:var(--x3-accent);color:var(--x3-accent-ink)}
+.tile[aria-pressed=true] .v{color:inherit}
+.tile[aria-disabled=true]{opacity:.45}
+.tile.x3-pressing{background:var(--x3-surface-3)}
+.qr{direction:ltr}
+.qr[data-rev]{direction:rtl}
+.qr .tile{direction:ltr}
 .qr[hidden]{display:none}
-.qr[data-rev]{flex-direction:row-reverse}
 .pk{display:flex;flex-direction:column;min-block-size:0;flex:1;border-block-start:1px solid var(--x3-line)}
+.menu:not([data-q]) .pk{flex:none}
+@media (prefers-reduced-motion:reduce){.tile{transition:none}}
+@media (forced-colors:active){.tile{border:1px solid ButtonText}.tile[aria-pressed=true]{background:Highlight;color:HighlightText;border-color:Highlight}.tile[aria-pressed=true] .v{color:inherit}.mhd button[aria-pressed=true]{outline:1px solid Highlight}}
 `;
-// the embedded pick is part of this one surface, not a card inside it
+// the embedded search is part of this one surface, not a card inside it; the results give way to the grid while the field is empty
 // (forced colours: a shortcut chip keeps a light ground in the highlighted row, so it gets its own text colour)
-const FLAT = '.inline .shell{background:none;border-radius:0;box-shadow:none}@media (forced-colors:active){.row[aria-selected=true] kbd{color:CanvasText;background:Canvas}}';
+const FLAT = ':host([data-e]) .list{display:none}.inline .shell{background:none;border-radius:0;box-shadow:none}@media (forced-colors:active){.row[aria-selected=true] kbd{color:CanvasText;background:Canvas}}';
 
 const menus = new WeakMap(); // frame -> controller
 
@@ -43,17 +62,18 @@ export function open(nook, view, {ui, from, anchor, placement}) {
 }
 
 function build(nook, ui) {
-  const doc = ui.doc, root = nook.root, T = s => nook.t(s), cmds = nook.commands;
+  const doc = ui.doc, root = nook.root, T = s => nook.t(s), cmds = nook.commands, win = ui.win;
   const css = sheet(ui, MENU_CSS);
   if (!root.adoptedStyleSheets.includes(css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, css];
   const pop = doc.createElement('x3ui-popover');
   pop.className = 'menu';
   pop.setAttribute('surface', '');
-  pop.innerHTML = '<div class="mhd"><x3ui-icon key="nook"></x3ui-icon><span></span><button type="button" class="find" hidden><x3ui-icon key="search"></x3ui-icon></button><button type="button" class="opt"><x3ui-icon key="settings"></x3ui-icon></button><button type="button" class="cl"><x3ui-icon key="close"></x3ui-icon></button></div><div class="qr" role="toolbar"></div><div class="why" role="status"></div><div class="pk"></div>';
+  pop.innerHTML = '<div class="mhd"><x3ui-icon key="nook"></x3ui-icon><span></span><button type="button" class="find" aria-pressed="false"><x3ui-icon key="search"></x3ui-icon></button><button type="button" class="opt"><x3ui-icon key="settings"></x3ui-icon></button><button type="button" class="cl"><x3ui-icon key="close"></x3ui-icon></button></div><div class="why" role="status"></div><div class="pk" hidden></div><div class="body"><div class="gs qs" hidden><h3 class="gh"></h3><div class="gg qr" role="group"></div></div><div class="groups"></div></div>';
   root.append(pop);
-  const $ = s => pop.querySelector(s), qr = $('.qr'), find = $('.find'), why = $('.why');
-  let after = null, offs = [], anchor = null, back = null;
+  const $ = s => pop.querySelector(s), qr = $('.qr'), qs = $('.qs'), find = $('.find'), why = $('.why'), groupsEl = $('.groups'), pk = $('.pk'), body = $('.body');
+  let after = null, offs = [], anchor = null, back = null, pick = null, finding = false, watcher = null, at = null; // at: the tile that is the grid's one Tab stop
 
+  /* ---- search: the app's own, embedded; else a filter over the commands ---- */
   const source = {
     id: 'nook',
     run(text) {
@@ -68,81 +88,202 @@ function build(nook, ui) {
     },
   };
   const close = () => pop.hide();
-  const pick = picker(ui).create({
-    sources: [source], presentation: 'inline', container: $('.pk'),
-    label: () => T('Nook'), placeholder: () => T('Find an action'),
-    live: row => { if (pick.step) return null; const s = cmds.get(row.id); return s ? commandRow(cmds, s) : {disabled: true, why: ''}; }, // a step's rows are not commands
-    onAccept: async row => {
-      const r = await runCommand(ui, cmds, row.id, {source: 'nook', defer: n => { after = n; }});
-      if (r === 'close') close();
-      return r === 'close' ? 'stay' : r;
-    },
-    onEscape: close,
-  });
-  const pr = pick.host.shadowRoot;
-  pr.adoptedStyleSheets = [...pr.adoptedStyleSheets, sheet(ui, FLAT)];
+  const empty = () => { pick?.host.toggleAttribute('data-e', !pick.input.value && !pick.step); pop.toggleAttribute('data-q', !!pick && finding && (!!pick.input.value || !!pick.step)); };
+  function makePick() {
+    const search = nook.drivers.search, shared = {
+      presentation: 'inline', container: pk, label: () => T('Search'), placeholder: () => T('Search'),
+      // a plain command runs once the menu is closed (focus and flags back where they were); a step's answer returns to the grid
+      onDone: (row, meta) => (meta.step ? leave() : close()),
+      onEscape: () => leave(),
+      onPaint: empty, // a query or a step ended without an input event (Escape, Back): the grid returns
+    };
+    const p = search
+      ? search.pick({...shared, commands: true, defer: n => { after = n; }})
+      : picker(ui).create({
+        ...shared, sources: [source],
+        live: row => { if (p.step) return null; const s = cmds.get(row.id); return s ? commandRow(cmds, s) : {disabled: true, why: ''}; }, // a step's rows are not commands
+        onAccept: async row => (await runCommand(ui, cmds, row.id, {source: 'nook', defer: n => { after = n; }})),
+      });
+    if (!search) offs.push(p.track(cmds));
+    const pr = p.host.shadowRoot;
+    pr.adoptedStyleSheets = [...pr.adoptedStyleSheets, sheet(ui, FLAT)];
+    p.input.addEventListener('input', empty);
+    return p;
+  }
+  /** Search mode: the field above the grid; the grid gives way while it holds a query (or a step). */
+  function enter(text = '') {
+    if (finding && !text) { pick.input.focus(); return; }
+    pick ??= makePick();
+    finding = true;
+    pk.hidden = false;
+    find.setAttribute('aria-pressed', 'true');
+    pick.open(text);
+    empty();
+    // one Back (Android) or Escape step: search -> grid -> closed
+    if (!watcher && win.CloseWatcher) { try { watcher = new win.CloseWatcher(); watcher.onclose = () => { watcher = null; leave(); }; } catch { /* needs a user gesture in some engines */ } }
+  }
+  function leave() {
+    if (!finding) return;
+    finding = false;
+    watcher?.destroy();
+    watcher = null;
+    pk.hidden = true;
+    find.setAttribute('aria-pressed', 'false');
+    pick.input.value = '';
+    pop.removeAttribute('data-q');
+    (at?.isConnected ? at : tiles()[0] ?? find).focus();
+  }
+  /** Ask `step` (a pick step) in the menu's search field. */
+  function ask(step) {
+    enter();
+    pick.ask(step);
+    empty();
+  }
 
-  /* the quick row: diff-painted, so keyboard focus survives state ticks (review bug 7) */
-  async function quick(i) {
-    const s = nook.quick()[i], r = await nook.runQuick(i, {source: 'menu', say: false});
-    why.textContent = s && !s.enabled ? `${s.label}: ${s.unavailable}` : ''; // the reason sits in the menu, not over it
-    if (r.expand) {
-      const a = await runCommand(ui, cmds, s.name, {source: 'nook'});
-      if (a?.ask) { pick.input.focus(); pick.ask(a.ask); }
-    } else if (r.ok && s.kind === 'do') close();
+  /* ---- the grid ---- */
+  const tiles = () => [...pop.querySelectorAll('.tile')];
+  const key = s => `${s.name}|${s.icon}|${s.kind}`;
+  let sig = '';
+  function tile(s) {
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'tile';
+    b.dataset.name = s.name;
+    b.append(doc.createElement('x3ui-icon'), doc.createElement('span'), doc.createElement('span'));
+    b.children[1].className = 'l';
+    b.children[2].className = 'v';
+    return b;
   }
-  let at = 0;
-  const rove = b => { [...qr.children].forEach((x, i) => { x.tabIndex = x === b ? 0 : -1; if (x === b) at = i; }); };
-  qr.addEventListener('focusin', e => e.target.parentNode === qr && rove(e.target));
+  const touch = () => ui.env().touch;
+  function fill(b, s) {
+    const v = s.kind === 'choice' ? s.options.find(o => String(o.value) === String(s.value))?.label : s.kind === 'range' && s.value != null ? (s.format ? s.format(s.value) : String(s.value)) : null;
+    const name = v ? `${s.label}: ${v}` : s.label, ic = b.firstChild;
+    b.children[1].textContent = s.label;
+    b.children[2].textContent = v ?? '';
+    b.children[2].hidden = v == null;
+    b.toggleAttribute('data-bare', !s.icon);
+    if (s.icon) { if (ic.getAttribute('key') !== s.icon) ic.setAttribute('key', s.icon); ic.hidden = false; } else ic.hidden = true;
+    b.setAttribute('aria-label', name);
+    // desktop: the tooltip names it (and its shortcut) while labels are off; a touch long-press opens the tile's menu instead
+    if (s.icon && !touch() && !nook.prefs.labels) b.dataset.tip = name; else delete b.dataset.tip;
+    const ks = s.keys.map(k => { try { return aria(k); } catch { return ''; } }).filter(Boolean).join(' ');
+    ks ? b.setAttribute('aria-keyshortcuts', ks) : b.removeAttribute('aria-keyshortcuts');
+    // unavailable: exposed as such (aria-disabled="true"), with its reason as the description
+    if (s.enabled) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
+    const d = s.enabled ? s.description : s.unavailable;
+    d ? b.setAttribute('aria-description', d) : b.removeAttribute('aria-description');
+    if (s.kind === 'toggle') b.setAttribute('aria-pressed', String(!!s.checked)); else b.removeAttribute('aria-pressed');
+  }
   function paint() {
-    const q = nook.quick(), bs = [...qr.children];
-    if (bs.length !== q.length || bs.some((b, i) => b.dataset.name !== q[i].name)) {
-      qr.replaceChildren(...q.map((s, i) => {
-        const b = doc.createElement('button');
-        b.type = 'button';
-        b.dataset.name = s.name;
-        b.append(doc.createElement('x3ui-icon'), doc.createElement('span'));
-        b.addEventListener('click', () => quick(i));
-        return b;
+    const q = nook.quick(), gs = menuGroups(cmds.list(), {only: nook.scopeNames()});
+    const next = JSON.stringify([q.map(key), gs.map(g => [g.label, g.icon, g.items.map(key)])]);
+    if (next !== sig) {
+      const on = root.activeElement, held = on?.classList?.contains('tile') && pop.contains(on) ? [on.dataset.name, qr.contains(on)] : null; // a rebuild keeps keyboard focus on the same tile
+      sig = next;
+      qr.replaceChildren(...q.map(s => tile(s)));
+      groupsEl.replaceChildren(...gs.map((g, gi) => {
+        const sec = doc.createElement('section'), h = doc.createElement('h3'), grid = doc.createElement('div'), id = `x3nkg-${gi}`;
+        sec.className = 'gs';
+        h.className = 'gh';
+        h.id = id;
+        if (g.icon) { const i = doc.createElement('x3ui-icon'); i.setAttribute('key', g.icon); h.append(i); }
+        h.append(g.label);
+        grid.className = 'gg';
+        grid.setAttribute('role', 'group');
+        grid.setAttribute('aria-labelledby', id);
+        grid.append(...g.items.map(s => tile(s)));
+        sec.append(h, grid);
+        return sec;
       }));
+      at = null;
+      if (held) tiles().find(t => t.dataset.name === held[0] && qr.contains(t) === held[1])?.focus();
     }
-    q.forEach((s, i) => {
-      const b = qr.children[i];
-      b.lastChild.textContent = s.label;
-      b.title = s.enabled ? '' : `${s.label}: ${s.unavailable}`;
-      // unavailable: exposed as such (aria-disabled="true", not an empty attribute), with its reason as the description
-      if (s.enabled) { b.removeAttribute('aria-disabled'); b.removeAttribute('aria-description'); } else { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-description', s.unavailable); }
-      if (s.kind === 'toggle') b.setAttribute('aria-pressed', String(!!s.checked)); else b.removeAttribute('aria-pressed');
-      if (b.firstChild.getAttribute('key') !== s.icon) b.firstChild.setAttribute('key', s.icon);
-    });
-    qr.hidden = !q.length;
-    rove(qr.children[Math.min(at, q.length - 1)]); // one Tab stop for the row
+    q.forEach((s, i) => fill(qr.children[i], s));
+    for (const t of groupsEl.querySelectorAll('.tile')) { const s = cmds.get(t.dataset.name); if (s) fill(t, s); }
+    qs.hidden = !q.length;
+    qs.firstChild.textContent = T('Quick items');
+    qr.setAttribute('aria-label', T('Quick items'));
+    pop.toggleAttribute('data-labels', !!nook.prefs.labels);
+    rove(at?.isConnected ? at : tiles()[0]);
   }
+  const rove = b => { at = b ?? null; tiles().forEach(t => { t.tabIndex = t === b ? 0 : -1; }); };
+  pop.addEventListener('focusin', e => e.target.classList?.contains('tile') && rove(e.target));
+
+  // arrows move through the grid as it is drawn (physical: Left is left in either direction), Up and Down to the nearest row
+  body.addEventListener('keydown', e => {
+    const r = x => x.getBoundingClientRect(), all = tiles().sort((a, b) => r(a).top - r(b).top || r(a).left - r(b).left), i = all.indexOf(e.target);
+    if (i < 0) return;
+    const me = r(e.target), cx = me.left + me.width / 2;
+    const row = dir => { // the nearest row above or below, then the tile whose centre is closest to ours
+      const there = all.filter(t => (dir < 0 ? r(t).bottom <= me.top + 1 : r(t).top >= me.bottom - 1));
+      if (!there.length) return null;
+      const edge = dir < 0 ? Math.max(...there.map(t => r(t).top)) : Math.min(...there.map(t => r(t).top));
+      return there.filter(t => Math.abs(r(t).top - edge) < 2).sort((a, b) => Math.abs(r(a).left + r(a).width / 2 - cx) - Math.abs(r(b).left + r(b).width / 2 - cx))[0];
+    };
+    const line = all.filter(t => Math.abs(r(t).top - me.top) < 2), whole = e.ctrlKey; // Home and End: this row's ends (the whole grid's with Ctrl)
+    const to = {ArrowLeft: all[i - 1], ArrowRight: all[i + 1], ArrowUp: row(-1), ArrowDown: row(1), Home: whole ? all[0] : line[0], End: whole ? all.at(-1) : line.at(-1)}[e.key];
+    if (e.key in {ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, Home: 1, End: 1} && !e.altKey && !e.metaKey && (!e.ctrlKey || e.key === 'Home' || e.key === 'End')) {
+      e.preventDefault();
+      to?.focus();
+      return;
+    }
+    // typing jumps to the search
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== ' ' && !e.isComposing) { e.preventDefault(); enter(e.key); }
+  });
+
   const label = () => {
     $('.mhd span').textContent = T('Everything here');
     $('.opt').setAttribute('aria-label', T('Nook options'));
     $('.cl').setAttribute('aria-label', ui.i18n.text(pop, tr => tr('Close'), 'x3ui'));
     find.setAttribute('aria-label', T('Search'));
-    qr.setAttribute('aria-label', T('Quick items'));
     pop.setAttribute('label', T('Nook'));
   };
-  // arrows move along the row as it is drawn (1 nearest the thumb on touch, 1 leftmost with a keyboard)
-  qr.dir = 'ltr';
-  qr.addEventListener('keydown', e => {
-    const at = b => b.getBoundingClientRect(), bs = [...qr.children].sort((a, b) => at(a).top - at(b).top || at(a).left - at(b).left), i = bs.indexOf(e.target);
-    const to = {ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: bs.length - 1}[e.key];
-    if (i < 0 || to == null || !bs[to]) return;
-    e.preventDefault();
-    bs[to].focus();
-  });
+
+  async function run(b) {
+    const s = cmds.get(b.dataset.name);
+    if (!s) return;
+    why.textContent = '';
+    if (!s.enabled) { why.textContent = `${s.label}: ${s.unavailable}`; return; }
+    // a plain command runs once the menu has closed (focus is back where it was), as from the search
+    if (s.kind === 'do' && !s.params?.length) { after = s.name; close(); return; }
+    const r = await nook.runState(s, {source: 'menu', say: false});
+    if (r.expand || s.params?.length) { const a = await runCommand(ui, cmds, s.name, {source: 'nook'}); if (a?.ask) ask(a.ask); }
+    else if (!r.ok && r.why) why.textContent = `${s.label}: ${r.why}`;
+  }
+  body.addEventListener('click', e => { const b = e.target.closest?.('.tile'); if (b) run(b); });
+
+  // a long-press (touch), right-click or the menu key on a tile: what it is, and what can be done with it (it never runs the tile)
+  const off = ui.contextMenu(body, ctx => {
+    const s = cmds.get(ctx.item.dataset.name), km = nook.drivers.keymap;
+    if (!s) return null;
+    const mine = nook.quick().some(x => x.name === s.name);
+    const el = doc.createElement('x3ui-menu');
+    pop.append(el); // inside the nook's popover: opening it does not light-dismiss the menu
+    fillMenu(el, [
+      {group: s.label},
+      s.description && {group: s.description},
+      s.icon && nook.pinnable && {label: T(mine ? 'Remove from quick items' : 'Add to quick items'), icon: mine ? 'close' : 'star', run: () => nook.pinQuick(s.name, !mine)},
+      km?.edit && {label: T('Change shortcut'), icon: 'keyboard', run: () => { close(); setTimeout(() => km.edit(s.name), 0); }},
+    ].filter(Boolean));
+    el.addEventListener('toggle', ev => { if (ev.newState === 'closed') el.remove(); });
+    return el;
+  }, {for: '.tile', placement: 'bottom-start', label: ctx => ctx.item.getAttribute('aria-label')});
+
+  pop.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing) { e.preventDefault(); e.stopPropagation(); close(); } }); // the pick's own Escape (clear, step back, leave search) never gets here
   $('.opt').addEventListener('click', () => nook.open('options'));
   $('.cl').addEventListener('click', close);
-  find.addEventListener('click', () => { const text = pick.input.value; close(); nook.drivers.search?.open(text); });
+  find.addEventListener('click', () => (finding ? leave() : enter()));
 
   // closing returns focus to where it was (the field inside is in another shadow tree, which the popover's own restore does not see through)
   const within = n => { for (; n; n = n.parentNode ?? n.host) if (n === pop) return true; return false; };
-  pop.addEventListener('x3ui-close', () => {
+  pop.addEventListener('x3ui-close', e => {
+    if (e.target !== pop) return; // a tile's own menu closing is not this one
     offs.splice(0).forEach(f => f());
+    watcher?.destroy();
+    watcher = finding = null;
+    pk.hidden = true;
+    find.setAttribute('aria-pressed', 'false');
+    pop.removeAttribute('data-q');
     anchor?.setAttribute('aria-expanded', 'false');
     restoreFocus(doc, back ?? anchor, within);
     const name = after;
@@ -152,33 +293,40 @@ function build(nook, ui) {
 
   return {
     get isOpen() { return pop.open; },
-    el: pop, pick,
+    el: pop,
+    get pick() { return pick; },
+    ask,
     show(from, external, place) {
       if (pop.open) return;
       anchor = from;
       label();
-      find.hidden = !nook.drivers.search;
-      const r = from.getBoundingClientRect(), right = r.left + r.width / 2 > ui.win.innerWidth / 2; // the handle's physical side
+      const r = from.getBoundingClientRect(), right = r.left + r.width / 2 > win.innerWidth / 2; // the handle's physical side
       // inward from the handle's edge; at an app's own control, toward the larger side of the screen
-      pop.setAttribute('placement', place ?? (external ? (r.top + r.height / 2 > ui.win.innerHeight / 2 ? 'top' : 'bottom') : nook.placement));
+      pop.setAttribute('placement', place ?? (external ? (r.top + r.height / 2 > win.innerHeight / 2 ? 'top' : 'bottom') : nook.placement));
       qr.toggleAttribute('data-rev', right && ui.env().touch); // mirrors the strip: slot 1 nearest the thumb
       why.textContent = '';
-      pop.toggleAttribute('data-touch', ui.env().touch); // a touch popover has a Close, as the sheet does
+      sig = '';
+      finding = false;
+      pop.toggleAttribute('data-touch', ui.env().touch);
       paint();
       const on = (type, fn) => { cmds.addEventListener(type, fn); offs.push(() => cmds.removeEventListener(type, fn)); };
       on('change', paint);
       on('registry', paint);
-      offs.push(pick.track(cmds));
+      const lab = () => paint();
+      nook.addEventListener('x3ui-nook-change', lab);
+      offs.push(() => nook.removeEventListener('x3ui-nook-change', lab));
+      // Mod+K reaches the menu's own search while it is open
+      offs.push(cmds.register({name: 'nook.find', label: T('Search'), icon: 'search', group: T('Nook'), keys: ['Mod+K'], allowInEditable: true, overLayers: true, listed: false, priority: 100, run: () => enter()}));
       const thaw = cmds.flags?.freeze();
       if (thaw) offs.push(thaw);
       pop.show(from);
       back = pop.invoker; // the focus to come back to: the nook itself when it was clicked, else whatever had it
       from.setAttribute('aria-expanded', 'true');
-      pick.input.value = '';
-      // touch: list first, no keyboard popping up; with a keyboard, focus the field
-      if (ui.env().touch) { pick.query(); if (pop.presentation !== 'sheet') { pop.tabIndex = -1; pop.focus({preventScroll: true}); } } else pick.open('');
+      if (pick) { pick.input.value = ''; pick.host.setAttribute('data-e', ''); }
+      // a keyboard: focus the grid; touch: no keyboard popping up
+      if (!ui.env().touch) at?.focus(); else if (pop.presentation !== 'sheet') { pop.tabIndex = -1; pop.focus({preventScroll: true}); }
     },
     close,
-    dispose() { close(); pick.dispose(); pop.remove(); menus.delete(nook); },
+    dispose() { offs.splice(0).forEach(f => f()); close(); off(); pick?.dispose(); pop.remove(); menus.delete(nook); }, // listeners first: nothing paints into a window that is going away
   };
 }

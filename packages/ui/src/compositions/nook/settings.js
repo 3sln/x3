@@ -1,11 +1,11 @@
 // Nook's own options as settings, in the settings driver nook is installed with (group "Nook", ids `nook.*`),
 // and the `nook.slots` field type: which commands fill the quick slots, in what order (null: the app's `quick`).
 import {derive} from '../../internal/cells.js';
-import {quickSlots, isOwn} from './model.js';
+import {quickSlots, isOwn, quickContext, orderFor} from './model.js';
 import {SPOTS, NAMES} from './position.js';
 
 /** Every nook preference and what it is until the person (or the frame's attributes) say otherwise. */
-export const DEFAULTS = {enabled: false, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, quick: null};
+export const DEFAULTS = {enabled: false, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, quick: null, labels: false};
 
 /**
  * Define nook's settings for the nook driver: returns `{defs: {key: def}, dispose()}`. Touch-only options
@@ -24,6 +24,7 @@ export function nookSettings(ui, {settings, commands, keymap}) {
     {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), command: {icon: 'nook', overLayers: true}},
     {id: 'portrait', type: 'choice', label: C('Position, portrait'), description: C('Where the nook sits while the screen is taller than wide'), options: spots('portrait')},
     {id: 'landscape', type: 'choice', label: C('Position, landscape'), description: C('Where the nook sits while the screen is wider than tall'), options: spots('landscape')},
+    {id: 'labels', type: 'toggle', label: C('Show labels'), description: C('Name every action in the nook menu, not only on hover')},
     {id: 'quick', type: 'nook.slots', label: C('Quick items')},
     {id: 'sensitivity', touch: true, type: 'choice', label: C('Swipe sensitivity'), description: C('How far a swipe travels before it counts'),
       options: opts([['gentle', 'Gentle'], ['normal', 'Normal'], ['quick', 'Quick']]), command: {overLayers: true}},
@@ -41,7 +42,9 @@ export function nookSettings(ui, {settings, commands, keymap}) {
   return {defs, dispose() { off(); offType(); }};
 }
 
-/** The quick-items type: a list editor (move up, move down, remove, add, back to automatic). */
+const list = v => Array.isArray(v) && v.every(n => typeof n === 'string');
+
+/** The quick-items type (the lists are per context: see model.js): a list editor (move up, move down, remove, add, back to automatic). */
 function slotsType(ui, commands) {
   const control = (f, {cell, set, signal}) => {
     const doc = ui.doc, box = doc.createElement('div'), T = (s, v) => ui.i18n.text(box, t => t(s, v), 'x3ui.nook');
@@ -51,8 +54,14 @@ function slotsType(ui, commands) {
     let again = null; // [name, action]: focus returns to that button after the repaint
     const paint = () => {
       const all = commands.list({all: true}), by = new Map(all.map(s => [s.name, s])), cur = cell.getValue();
-      const names = (cur ?? quickSlots(all).map(s => s.name)).filter(n => by.has(n));
-      const save = (next, focus) => { again = focus; set(next); };
+      const ctx = quickContext(all), mine = orderFor(cur, ctx);
+      const names = (mine ?? quickSlots(all).map(s => s.name)).filter(n => by.has(n));
+      const save = (next, focus) => {
+        again = focus;
+        const o = {...(Array.isArray(cur) ? {'*': cur} : cur)};
+        if (next) o[ctx] = next; else delete o[ctx];
+        set(Object.keys(o).length ? o : null);
+      };
       const btn = (key, label, run, name, act) => {
         const b = h('button', {type: 'button', className: 'x3-quiet', title: label}, h('x3ui-icon'));
         b.firstChild.setAttribute('key', key);
@@ -76,8 +85,8 @@ function slotsType(ui, commands) {
       add.addEventListener('change', () => add.value && save([...names, add.value], ['', 'add']));
       box.setAttribute('aria-label', String(f.label?.getValue?.() ?? f.label));
       const at = box.getRootNode().activeElement, held = box.contains(at) ? (at.dataset.f?.split('|') ?? ['', 'add']) : null;
-      box.replaceChildren(h('p', {}, T(cur ? 'Your order' : 'Automatic: the app’s choice')), h('ol', {}, ...items), free.length ? add : '',
-        cur ? h('button', {type: 'button', className: 'x3-secondary', onclick: () => save(null, ['', 'auto'])}, T('Automatic')) : '');
+      box.replaceChildren(h('p', {}, T(mine ? 'Your order' : 'Automatic: the app’s choice')), h('ol', {}, ...items), free.length ? add : '',
+        mine ? h('button', {type: 'button', className: 'x3-secondary', onclick: () => save(null, ['', 'auto'])}, T('Automatic')) : '');
       if (again ?? held) { // a repaint keeps keyboard focus on the same item
         const [n, act] = again ?? held;
         again = null;
@@ -91,8 +100,8 @@ function slotsType(ui, commands) {
     return box;
   };
   return {
-    validate: v => (v === null || (Array.isArray(v) && v.every(n => typeof n === 'string')) ? null : 'a list of command names'),
-    format: v => (v ? v.join(', ') : ''),
+    validate: v => (v === null || list(v) || (v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every(list)) ? null : 'a list of command names, or one list per context'),
+    format: v => (v ? [].concat(Array.isArray(v) ? [v] : Object.values(v)).map(l => l.join(', ')).join(' | ') : ''),
     controls: {panel: control, inline: control},
   };
 }

@@ -350,7 +350,11 @@ describe('settings in search', () => {
     await until(() => rowsOf(p).length);
     const rows = rowsOf(p);
     expect(rows.map(r => r.querySelector('.t').textContent)).to.deep.equal(['Text size']);
-    expect(rows[0].querySelector('.end').textContent).to.contain('Medium');
+    const sel = rows[0].closest('.line').querySelector('.ctl x3ui-select'); // the live control sits beside the option
+    expect(sel, 'the setting is changed right in the results').to.be.ok;
+    await until(() => sel.shadowRoot);
+    expect(sel.selectedOption?.label ?? sel.textContent).to.contain('Medium');
+    expect(rows[0].querySelector('.end').textContent).to.not.contain('Medium', 'the value is the control\'s, not repeated');
     key(p, 'Enter');
     await until(() => !p.list.textContent.includes('Text size') || rowsOf(p).some(r => r.textContent.includes('Large')));
     expect(rowsOf(p).map(r => r.querySelector('.t').textContent)).to.deep.equal(['Small', 'Medium', 'Large'], 'asked in the same field');

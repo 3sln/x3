@@ -80,6 +80,12 @@ search.configure({engine: hybrid([lexical(), semantic({embed})])});
 | `semantic({embed, threshold, text})` | You supply `embed(text, {signal}) -> number[]`; a document may carry a precomputed `vector`. Ranks by cosine similarity |
 | `hybrid([engines], {k})` | Reciprocal-rank fusion. The first engine's hits show as soon as they exist, then the fused list replaces them. An engine that throws, rejects or fails to index is dropped, and the section still finishes with the others' rows plus a note ("Semantic unavailable"). If every engine fails, the source shows "unavailable" |
 
+## Results
+
+Each row shows its icon, its name and its details: for a command, its group (with the group's icon, from `commands.group(name, {icon})`) and description, and its shortcut; for a document, the source's `subtitle`. A setting shows its **live control** in the row (a switch, a choice, a slider: the [fields](./?c=%2Ffields.md) `row` control), so a value changes right in the results; the row's text still toggles it or asks in the same field. The same search appears wherever it is used: the dialog, `<x3ui-search>`, the palette's Find and the [nook](./?c=%2Fnook.md)'s menu, which embeds `search.pick({presentation: 'inline', container, commands: true})`.
+
+On a phone the sheet has no title (the field says what it is), the field is the same one the [select](./?c=%2Fselect.md) and the palette use: a search icon and a placeholder.
+
 ## Commands and the top hit
 
 With `commands` (an attribute, or an option to `search.pick`), the commands driver's registry becomes a section, and:
@@ -102,7 +108,7 @@ By default the element is **inline**: a visible field that shows nothing else un
 
 For a header with a search icon instead of a field, use `presentation="dialog"`.
 
-`search.open(text, options)` opens a shared dialog that includes commands and remembers recents. `search.pick(options)` returns the same thing as a handle, taking `sources`, `commands`, `onPick` and every [pick](./?c=%2Fpick.md) option.
+`search.open(text, options)` opens a shared dialog that includes commands and remembers recents. `search.pick(options)` returns the same thing as a handle, taking `sources`, `commands`, `onPick`, `defer(name)` (a plain command's name, to run once the host surface has closed; without it commands run at once), `onDone(row, {step})` (an inline pick accepted a row) and every [pick](./?c=%2Fpick.md) option.
 
 ## Mod+K
 

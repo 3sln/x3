@@ -9,7 +9,7 @@
 import {DEV} from '#dev';
 import {anchors} from '../../internal/anchors.js';
 import {DEFAULTS} from './settings.js';
-import {quickSlots, menuGroups, capFor} from './model.js';
+import {quickSlots, menuGroups, capFor, quickContext, pinned} from './model.js';
 import {SPOTS, ALL, orientationOf, resolveSpot, edgeOf, placementOf} from './position.js';
 import {cell, derive} from '../../internal/cells.js';
 
@@ -182,13 +182,19 @@ function build(win, ui, D) {
         order: this.#scoped || take ? null : this.#prefs?.quick, // the person's quick items; a scope shows its own
       });
     }
+    /** Whether the person's quick-items choice applies now (not inside a scoped modal or a takeover scope). */
+    get pinnable() { return !this.#scoped && !S.scopes.some(s => s.takeover && !s.layer); }
+    /** The quick items' current context (see `quickContext` in model.js): `''` when no context-bound item applies. */
+    quickContext() { return this.commands ? quickContext(this.commands.list(), {only: this.scopeNames()}) : ''; }
+    /** Pin (`on`) or unpin command `name` in the current context: the person's choice beats the app's ranks. Resolves once stored. */
+    pinQuick(name, on = true) { return this.setPref({quick: pinned(this.#prefs?.quick, this.quickContext(), this.quick(), name, on)}); }
     /**
      * The command groups for the touch layer's groups strip, in the menu's order, without nook's own: `{kind: 'group', name, label,
-     * icon, enabled, items}` (a group has no icon today).
+     * icon, enabled, items}` (`icon` is the one given to `commands.group(name, {icon})`, if any).
      */
     groups() {
       if (!this.commands) return [];
-      return menuGroups(this.commands.list(), {only: this.scopeNames()}).filter(g => !g.own).map(g => ({kind: 'group', name: `group:${g.label}`, label: g.label, icon: undefined, enabled: true, items: g.items}));
+      return menuGroups(this.commands.list(), {only: this.scopeNames()}).filter(g => !g.own).map(g => ({kind: 'group', name: `group:${g.label}`, label: g.label, icon: g.icon, enabled: true, items: g.items}));
     }
     /**
      * Names the menu is narrowed to, or null for everything: a scoped modal's own items while it is on top;

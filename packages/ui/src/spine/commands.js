@@ -59,12 +59,13 @@ export function createCommands({flags = null, keys = null, fields = null, layers
 
   const tx = w => String(i18n?.for?.((doc ?? globalThis.document)?.documentElement, 'x3ui.commands')?.(w) ?? w);
   const live = name => stacks.get(name)?.at(-1);
+  const groups = new Map(); // group name -> {icon}
 
   /** Subscribe to a registration's cells (and its when-clause) until it leaves the registry. */
   const watch = rec => {
     unwatch(rec);
     const d = rec.def;
-    rec.offs = [...STATE.map(k => d[k]), d.when].filter(isCell).map(c => c.onDirty(changed));
+    rec.offs = [...STATE.map(k => d[k]), d.when, d.quick?.when].filter(isCell).map(c => c.onDirty(changed));
   };
   const unwatch = rec => { rec.offs?.forEach(f => f()); rec.offs = null; };
 
@@ -132,7 +133,8 @@ export function createCommands({flags = null, keys = null, fields = null, layers
       options: d.kind === 'choice' ? s.options ?? [] : undefined,
       min: s.min, max: s.max, step: d.step, bigStep: d.bigStep, format: d.format,
       href: s.href, current: !!s.current,
-      quick: d.quick ?? false, listed: d.listed !== false, params: d.params,
+      // `quick`: true | rank | {rank, when}: `quickOn` is whether its context holds now (no `when`: always)
+      quick: d.quick ?? false, quickRank: d.quick === true ? 0 : d.quick?.rank ?? (Number(d.quick) || 0), quickCtx: !!d.quick?.when, quickOn: !d.quick?.when || holds(d.quick.when), groupIcon: groups.get(s.group ?? 'General')?.icon, listed: d.listed !== false, params: d.params,
       keys: ks, display: displayOf(ks),
       when: d.when, whenLabel: s.whenLabel, whenLabels: labelsOf(d, s).map(c => c.label),
       aliases: list(d.aliases), element: rec.element ?? null, depth: stacks.get(name).length,
@@ -179,6 +181,7 @@ export function createCommands({flags = null, keys = null, fields = null, layers
   const normalize = def => {
     if (DEV && !def?.name) throw new TypeError('commands.register: name required');
     if (DEV) for (const k of STATE) if (typeof def[k] === 'function') throw new TypeError(`commands.register(${def.name}): \`${k}\` takes a cell or a constant, not a function`);
+    if (DEV && def.quick?.when != null && !isCell(def.quick.when)) throw new TypeError(`commands.register(${def.name}): \`quick.when\` takes a Cell<boolean>`);
     if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`commands.register(${def.name}): \`when\` takes a Cell<boolean> (flags.cell('x'), all/any/not from @3sln/ui/ui-flags)`);
     const d = {kind: 'do', ...def};
     if (d.kind === 'go') d.kind = 'do';
@@ -363,6 +366,14 @@ export function createCommands({flags = null, keys = null, fields = null, layers
     /** The flags driver (surfaces freeze it; `<x3ui-command when>` reads its flags), or null. */
     flags: {get: () => flags},
     register: {value: register},
+    /** Describe a command group: `group(name, {icon})`. Returns a disposer. */
+    group: {value(name, meta) {
+      groups.set(name, meta);
+      regChanged();
+      return () => { if (groups.get(name) === meta) { groups.delete(name); regChanged(); } };
+    }},
+    /** What `group()` said about a group, or undefined. */
+    groupInfo: {value: name => groups.get(name)},
     invoke: {value: invoke},
     bind: {value: bind},
     bindAll: {value: bindAll},
