@@ -3881,10 +3881,10 @@ core patches.
   - **Open full size:** the stage's content box turns into a `position:fixed` window-sized overlay (z-index 2147483000, scrolls when the device is bigger than the window, `overscroll-behavior: contain`) with the device at 1:1 centred in it and a Close (Esc) button; Escape closes (on the outer window and on the page inside; ignored when the page already handled the key). The iframe is never reparented, so its document and state survive both ways. No ancestor of a deck panel has a transform or `contain`, so fixed positioning is relative to the window.
   - **Converted:** nook-touch, nook-lab (the knobs stay beside the device: `beside`), nook (the reading app) and settings. Their own sizing is gone (settings no longer fits its content height, nook had `27rem`). Cards nook, nook-lab and settings give their `<deck-demo>` `style="height: min(58rem, 92dvh); max-height: none"`. deck/contributing.md has the paragraph. nook-desktop is P5.52's and untouched.
   - **Not converted (nothing to convert):** complex-views' "Phone width" is a property that narrows the app in the same document (`data-phone`, 22rem), not a frame; feedback, media, dialog, menu, popover, pick show no phone frame (a narrow window or the browser's device toolbar makes their sheets).
-  - **Decision (D-pending):** the helper replaces `phone.js` and keeps its role (a demo-local helper, not library API); `deviceFrame` returns `{frame, stage, bar}` like the old `{phone, stage, pick}`. **Why:** one helper, no second code path. **Alternatives:** keep `phone.js` and add a second helper (two ways to frame a phone).
-  - **Decision (D-pending):** full size is an in-place fixed overlay, not the Fullscreen API, a `<dialog>` or a popover in the top layer. **Why:** moving an iframe reloads it (a dialog or popover would need a second copy of the demo), the Fullscreen API needs a gesture and an `allowfullscreen` chain and is flaky under test, and a deck panel has no transformed ancestor to break `position:fixed`. **Alternatives:** the top layer (clip-free, but needs a wrapper that is `display:none` when closed, so the device would have to move into it).
-  - **Decision (D-pending):** the card, not the demo or the deck, gives the height (`style` on `<deck-demo>`), and the helper reads the pane's height to scale. **Why:** the deck is read-only and a style on the element beats its `:host` cap. The helper subtracts the stacked siblings from the pane height so the whole device and its controls fit without scrolling where the pane allows. **Alternatives:** a fixed scale.
-  - **Decision (D-pending):** the size presets are the three portrait sizes labelled by width ("320", "390", "430", with the full size as title), and Rotate is its own control, rather than six width x orientation buttons. **Why:** the nook-touch slot cases (4, 5, 6) are the point of the presets; rotation is orthogonal. **Alternatives:** a select of named devices.
+  - **Decision (D316):**  the helper replaces `phone.js` and keeps its role (a demo-local helper, not library API); `deviceFrame` returns `{frame, stage, bar}` like the old `{phone, stage, pick}`. **Why:** one helper, no second code path. **Alternatives:** keep `phone.js` and add a second helper (two ways to frame a phone).
+  - **Decision (D317):**  full size is an in-place fixed overlay, not the Fullscreen API, a `<dialog>` or a popover in the top layer. **Why:** moving an iframe reloads it (a dialog or popover would need a second copy of the demo), the Fullscreen API needs a gesture and an `allowfullscreen` chain and is flaky under test, and a deck panel has no transformed ancestor to break `position:fixed`. **Alternatives:** the top layer (clip-free, but needs a wrapper that is `display:none` when closed, so the device would have to move into it).
+  - **Decision (D318):**  the card, not the demo or the deck, gives the height (`style` on `<deck-demo>`), and the helper reads the pane's height to scale. **Why:** the deck is read-only and a style on the element beats its `:host` cap. The helper subtracts the stacked siblings from the pane height so the whole device and its controls fit without scrolling where the pane allows. **Alternatives:** a fixed scale.
+  - **Decision (D319):**  the size presets are the three portrait sizes labelled by width ("320", "390", "430", with the full size as title), and Rotate is its own control, rather than six width x orientation buttons. **Why:** the nook-touch slot cases (4, 5, 6) are the point of the presets; rotation is orthogonal. **Alternatives:** a select of named devices.
   - Tests: `test/dom/device.test.js` (Chromium and Firefox): real size, aspect kept and nothing cropped when the pane is narrow, hit-testing through the scale, presets and rotate without reloading the page, full size at 1:1 over the window and Escape/Close back. The harness tests that measure inside the phone (nook, nook-touch, nook-lab, settings' "under the fold") now divide by the frame's scale; the lab test checks the scale note and Open full size instead of Actual size.
   - Not verified: real touch on a physical phone through the scale (CDP touch tests pass; they hit the scaled frame); WebKit; a deck build in a browser at the real card sizes (the build runs, the layout was checked in the test pane only); complex-views is unchanged.
 
@@ -5532,6 +5532,26 @@ page flow; accent overuse broke "one accent per screen".
 ### D315 — P5.56: budget `@3sln/ui/keymap: editor view (lazy)` 7.88 to 7.96 KB (measured 7.95 …
 **Decision**: budget `@3sln/ui/keymap: editor view (lazy)` 7.88 to 7.96 KB (measured 7.95 KB). **Why:** the slot row and the SR-only description.
 (Recorded in the P5.56 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D316 — P5.54: the helper replaces `phone.js` and keeps its role (a demo-local helper, not library API) …
+**Decision**: the helper replaces `phone.js` and keeps its role (a demo-local helper, not library API); `deviceFrame` returns `{frame, stage, bar}` like the old `{phone, stage, pick}`. **Why:** one helper, no second code path. **Alternatives:** keep `phone.js` and add a second helper (two ways to frame a phone).
+(Recorded in the P5.54 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D317 — P5.54: full size is an in-place fixed overlay, not the Fullscreen API, a `<dialog>` or a popover …
+**Decision**: full size is an in-place fixed overlay, not the Fullscreen API, a `<dialog>` or a popover in the top layer. **Why:** moving an iframe reloads it (a dialog or popover would need a second copy of the demo), the Fullscreen API needs a gesture and an `allowfullscreen` chain and is flaky under test, and a deck panel has no transformed ancestor to break `position:fixed`. **Alternatives:** the top layer (clip-free, but needs a wrapper that is `display:none` when closed, so the device would have to move into it).
+(Recorded in the P5.54 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D318 — P5.54: the card, not the demo or the deck, gives the height (`style` on `<deck-demo>`), and the …
+**Decision**: the card, not the demo or the deck, gives the height (`style` on `<deck-demo>`), and the helper reads the pane's height to scale. **Why:** the deck is read-only and a style on the element beats its `:host` cap. The helper subtracts the stacked siblings from the pane height so the whole device and its controls fit without scrolling where the pane allows. **Alternatives:** a fixed scale.
+(Recorded in the P5.54 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D319 — P5.54: the size presets are the three portrait sizes labelled by width ("320", "390", "430" …
+**Decision**: the size presets are the three portrait sizes labelled by width ("320", "390", "430", with the full size as title), and Rotate is its own control, rather than six width x orientation buttons. **Why:** the nook-touch slot cases (4, 5, 6) are the point of the presets; rotation is orthogonal. **Alternatives:** a select of named devices.
+(Recorded in the P5.54 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
