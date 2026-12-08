@@ -97,14 +97,60 @@ Prefixes and naming are in [Conventions](deck/conventions.md). Also:
 
 ## Nook lab
 
-The nook lab is a bench for the nook's fast paths: one quick item of each shape, every threshold as a knob, and a trace of what the gesture recogniser decided. It is a maintainer tool, so it is not in the published deck. Its card is `deck/dev/nook-lab.md` and its demo `deck/demos/nook-lab.js`. The deck config excludes `dev/**` and the lab demo from `bun run build`; the dev server still serves it.
+The nook lab is a bench for the nook's fast paths: a phone with one quick item of each shape, every threshold as a knob beside it (each shows its value; they edit `FAST` live), and a trace of what the gesture recogniser decided. The phone is shown whole at a real size (390 by 844 to start); the width presets (320, 390, 430) and **Rotate** change it, and **Open full size** shows it at 1:1 (Escape closes).
+
+It is a maintainer tool, not a deck card: it is a plain page, `deck/dev/nook-lab.html`, which mounts `deck/demos/nook-lab.js` through a small stand-in for the deck-demo driver (`deck/dev/nook-lab.js`). The deck config leaves `dev/**` and the demo out of both the card list and `bun run build`.
 
 ```sh
-bun run dev            # then open http://localhost:5173/?c=%2Fnook-lab.md
-bun run dev -- --host  # reachable from a phone on your network
+bun run dev            # then open http://localhost:5173/dev/nook-lab.html
+bun run dev -- --host  # reachable from a phone on your network: open http://<printed address>/dev/nook-lab.html
 ```
 
-The card lists the quick items and knobs and explains the trace.
+Knob changes last until you reload; **Reset knobs** restores the defaults.
+
+### The quick items
+
+| Item | Shape | Release on it | Rest, then slide in | Hold Alt + digit |
+|---|---|---|---|---|
+| Speed | choice, 5 options | options replace the strip | options inward of the finger | options numbered 1–5 |
+| Volume | range, 0–100 by 5 | − and + around a slider | value bubble; up is more | value; ← → (Shift ×10), let go of Alt to set |
+| Sleep timer | three parameters | panel, Run at your thumb | "Let go to choose", then the panel | panel at the nook |
+| Chapter | choice, 12 options | the menu asks | "Let go to choose", then the menu | the menu asks |
+| Repeat | toggle | flips | flips on release | flips |
+| Bookmark with a note | text | the menu asks | "Let go to choose", then the menu | the menu asks |
+
+Phones show four to six quick items by width; on a narrow phone the last ones (Repeat, Bookmark) are in the menu instead.
+
+### The knobs
+
+Each knob is a key of `FAST` from `@3sln/ui/fields`, except the swipe cone, which is in `TH` from `@3sln/ui/nook/touch`. The values are read on every gesture, so an app tunes them by setting the object.
+
+| Knob | `FAST` key | Default | What it changes |
+|---|---|---|---|
+| Rest before slide in | `dwell` | 150 ms | how long the finger rests on a slot before sliding up counts, so sweeping past never opens it |
+| Slide in to start | `lift` | 60 px | how far inward of the strip's line the finger goes before the options appear |
+| Strip cone | `TH.band` | 30° | how close to horizontal (quick items) or to vertical (groups) a swipe is for that strip; the angles between are the menu. The lab draws the cones from the press as dashed lines |
+| Dead zone | `dead` | 14 px | travel from where the options appeared that still picks nothing; letting go there cancels |
+| Travel per option | `travel` | 36 px | upward travel from one option to the next |
+| Drag off sideways | `off` | 140 px | sideways travel that cancels |
+| Options inward of finger | `gap` | 72 px | how far inward of the fingertip the nearest option sits |
+| Offset from thumb | `offset` | 56 px | how far to the side, away from the thumb (the nook's side), the options sit |
+| Arc layout, Arc radius | `layout`, `radius` | column, 128 px | stack the options in a column, or fan them on an arc |
+| Callout inward of finger | `callout` | 76 px | where the magnified option or value sits |
+| Range span | `span` | 240 px | travel across the whole range when it has few steps |
+| Least px per step | `stepPx` | 5 px | the least travel per step for a range with many steps |
+| Acceleration | `accel` | 1.15 | above 1, far travel moves a range faster |
+| Tap: most options in the strip | `stripMax` | 5 | more options open the menu instead |
+| Drag: most options | `dragMax` | 6 | more options open the menu on release |
+| Alt: most options | `hintMax` | 9 | more options open the menu |
+
+`FAST.big` (10) is what Shift multiplies a range step by in the hold-Alt row.
+
+### Reading the trace
+
+With **Gesture trace** on, the lab draws the finger's path in pink and, once options appear, where they appeared (a blue circle the size of the dead zone) and one blue line per option of travel. The readout under the phone prints each step: the phase (`pressed`, `strip`, `menu`), the mode (`drag` once options appear), the slot under the finger (1 is nearest your thumb, as in the nook's own strip), which presentation it expanded to and how the gesture ended (`run`, `open`, `commit`, `cancel`, `menu`); then the measured values against the threshold that decides them: distance moved against the direction-lock distance, the angle from horizontal against the cone, elapsed time against the hold time, the lift above the strip's line against the slide-up distance, and whether the slot has rested long enough to be armed; then the option or value targeted. The trace detail carries the same numbers (`dist`, `angle`, `ms`, `lift`); its `slot` counts from 0.
+
+Any app can watch the same steps: set `frame.trace = true` and listen for `x3ui-nook-trace` on the frame.
 
 ## Try it on a phone
 
