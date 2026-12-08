@@ -3812,6 +3812,7 @@ core patches.
 No back-compat: re-baseline (the per-app migration sketches are in version control: `concepts/design-system/CONCEPT.md` §9, before P1.15). Each needs the maintainer's
 go-ahead.
 
+  - **Found (core, queued until core has bytes):** `place()` clears `--x3-place-max-block` to measure the natural size on every re-place, and re-places on any scroll from the anchor's shadow root, so a scroller in that root jumps back to the top. Fix: measure without clearing the cap, or ignore scrolls inside the placed element. The select bounds its own list meanwhile.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
 - [!] **P6.3 — donki** (desktop, grading takeover). Needs maintainer.
