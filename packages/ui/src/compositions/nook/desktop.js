@@ -270,6 +270,7 @@ export default function attach(nook) {
       // the tooltip goes beside a floating handle, toward the page, so the strip above it stays clear
       const side = () => { if (h.classList.contains('handle')) h.dataset.tipPlacement = nook.prefs.hand === 'left' ? 'right' : 'left'; };
       h.addEventListener('pointerenter', side, o);
+      h.addEventListener('pointerover', () => { if (shown) ui.tooltips?.hide(); }, o); // the strip or row is already beside it: a hover cancels the tooltip's timer
       // after this task: focus can come back while a popover is still closing, and none may open during that
       h.addEventListener('focus', () => { side(); queueMicrotask(() => { if (h.matches(':focus-visible') && !hinting) show('focus'); }); }, o);
       h.addEventListener('blur', () => { if (shown === 'focus') hide(); }, o);
