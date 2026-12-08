@@ -3702,9 +3702,9 @@ core patches.
   - Not verified (needs a real Android device): that Chrome lists the installed app in the share sheet and POSTs the screenshot to the worker; whether the 303 reaches the existing window or a new one under the manifest's `launch_handler` modes (`focus-existing` is the `launchQueue` path); the file's real name and type from the screenshot preview; a service worker that does not yet control the page on first install.
 - [x] **P5.42 overLayers and layer containment.** The `inLayer` option is now `overLayers` ("keeps working over open layers even though it lives outside them"), the keymap's `holdUnderModal` config is `holdOverLayers`, and a command or key that sits inside a dialog or popover follows that layer: on while it is open and on top, off while it is closed. Page-level commands and keys still pause while a blocking layer is open. Commit: see branch.
   - **Shape:** `ui.layers.inClosed(node)` (walks parents and shadow hosts; true inside a dialog or popover that is not open, tooltips and `data-x3-layer=none` excepted). Commands: an element-defined command (`<x3ui-command>`) is available under the top layer when it sits in it, and unavailable ("its dialog is closed") when it sits in a closed layer; `within` sees through shadow roots. Keys: a binding with a `target` is off in a closed layer, and its `overLayers` defaults to true when the target sits in the layer held open (the topmost blocking layer and anything above it), else to `!!command` as before.
-  - **Decision (D-pending):** `inLayer` is renamed `overLayers` and `holdUnderModal` `holdOverLayers`, a straight rename with no alias. **Why:** the old name read as "lives in a layer", the opposite of what it did (keeps working over layers it is not in). No back-compat is wanted. **Alternatives:** keeping both names.
-  - **Decision (D-pending):** DOM containment is the default: a command or key inside a dialog/popover follows that layer, with no option. **Why:** it is what the markup says, `<x3ui-command>` in a `<dialog>` needs no extra wiring, and `overLayers` stays the single opt-out for things that live outside a layer but must work over it. **Alternatives:** an explicit `layer:` per command (still supported for programmatic registration).
-  - **Decision (D-pending):** budgets: core 26.6 to 26.7 KB (26,657 B: `inClosed` could not be trimmed away; a dedup of the listeners and a one-selector form were tried and saved 2 B or cost more) and `@3sln/ui/keys` 5.2 to 5.35 KB (5,323 B). **Why:** both pieces are needed in the driver and the layer registry. **Alternatives:** `layers.contains` for the held test (cheaper, but a binding in a lower layer would run under a higher blocking one).
+  - **Decision (D256):**  `inLayer` is renamed `overLayers` and `holdUnderModal` `holdOverLayers`, a straight rename with no alias. **Why:** the old name read as "lives in a layer", the opposite of what it did (keeps working over layers it is not in). No back-compat is wanted. **Alternatives:** keeping both names.
+  - **Decision (D257):**  DOM containment is the default: a command or key inside a dialog/popover follows that layer, with no option. **Why:** it is what the markup says, `<x3ui-command>` in a `<dialog>` needs no extra wiring, and `overLayers` stays the single opt-out for things that live outside a layer but must work over it. **Alternatives:** an explicit `layer:` per command (still supported for programmatic registration).
+  - **Decision (D258):**  budgets: core 26.6 to 26.7 KB (26,657 B: `inClosed` could not be trimmed away; a dedup of the listeners and a one-selector form were tried and saved 2 B or cost more) and `@3sln/ui/keys` 5.2 to 5.35 KB (5,323 B). **Why:** both pieces are needed in the driver and the layer registry. **Alternatives:** `layers.contains` for the held test (cheaper, but a binding in a lower layer would run under a higher blocking one).
   - Tests: node keys (closed/open containment with duck-typed layers) and commands (element through a shadow host); DOM commands (real `<dialog>` and a shadow root inside one, via `createLayers`).
 
 ## Phase 6 — App migrations
@@ -5050,6 +5050,21 @@ page flow; accent overuse broke "one accent per screen".
 ### D255 — P5.41: budgets: `@3sln/ui/feedback` 1 KB to 1.5 KB (1.49: the page side lives in the eager …
 **Decision**: budgets: `@3sln/ui/feedback` 1 KB to 1.5 KB (1.49: the page side lives in the eager driver so no form code loads without a share), new `@3sln/ui/feedback/share (service worker)` 0.75 KB (0.69), the lazy form entry 7.7 to 7.75 KB because it measures 7.71 in this worktree with `view.js` unchanged (the P5.40 figure 7.69 does not reproduce here). Core is unchanged (26.6). **Alternatives:** moving the drain into `view.js` (pushes the form over its budget and loads the form for every share-less page load).
 (Recorded in the P5.41 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D256 — P5.42: `inLayer` is renamed `overLayers` and `holdUnderModal` `holdOverLayers`, a straight …
+**Decision**: `inLayer` is renamed `overLayers` and `holdUnderModal` `holdOverLayers`, a straight rename with no alias. **Why:** the old name read as "lives in a layer", the opposite of what it did (keeps working over layers it is not in). No back-compat is wanted. **Alternatives:** keeping both names.
+(Recorded in the P5.42 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D257 — P5.42: DOM containment is the default: a command or key inside a dialog/popover follows that …
+**Decision**: DOM containment is the default: a command or key inside a dialog/popover follows that layer, with no option. **Why:** it is what the markup says, `<x3ui-command>` in a `<dialog>` needs no extra wiring, and `overLayers` stays the single opt-out for things that live outside a layer but must work over it. **Alternatives:** an explicit `layer:` per command (still supported for programmatic registration).
+(Recorded in the P5.42 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D258 — P5.42: budgets: core 26.6 to 26.7 KB (26,657 B: `inClosed` could not be trimmed away; a dedup of …
+**Decision**: budgets: core 26.6 to 26.7 KB (26,657 B: `inClosed` could not be trimmed away; a dedup of the listeners and a one-selector form were tried and saved 2 B or cost more) and `@3sln/ui/keys` 5.2 to 5.35 KB (5,323 B). **Why:** both pieces are needed in the driver and the layer registry. **Alternatives:** `layers.contains` for the held test (cheaper, but a binding in a lower layer would run under a higher blocking one).
+(Recorded in the P5.42 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
