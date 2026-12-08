@@ -2878,9 +2878,8 @@ core patches.
   - **Decision (D196):**  merge on "cannot both get a target" instead of "tiny". **Why:** it is the only rule under which
     hit areas cannot overlap at any zoom or width (the round-2 finding); at 320 px Narration shows two merged marks. **Alternatives:**
     clamp zoom-out on touch; shrink targets.
-  - **Found upstream:** the deck goes Back on an Escape that nothing consumed (a window keydown listener), also from inside a
-    `<deck-demo>`; it should ignore an Escape whose path passes through a demo or that is `defaultPrevented`. The demo now consumes
-    Escape only when it clears a selection or closes its detail.
+  - The deck goes Back on an Escape that nothing consumed, also from inside a `<deck-demo>`. The maintainer confirmed (2026-12-08) that
+    this is intended: Escape closes the open card. So the demo consumes Escape only when it clears a selection or closes its detail.
   - Tests: `test/dom/complex-views.test.js` (32 tests, Chromium + Firefox): no overlapping hit areas at 390 and 320 incl. after
     Split, merged names, sheet clear of its clip (timeline low in the page) and modal, popover at 1100 wide, focus and Undo after
     Delete from key/toolbar/menu/bar, Escape, selection-mode drag, bar below lanes, command keys from the toolbar, wheel, slider,
@@ -3306,10 +3305,9 @@ core patches.
   - **Reset:** `prefs.changed(id)`; a changed row shows "Changed" (dot + text) and "Reset <label>" (`--x3-hit` high on touch); focus goes
     to the row's control. "Reset all" at the foot: `ui.confirm` naming the count, then Undo: a toast when the app passes `toast` to
     `settings.install` (as the keymap does), else inline until the next edit. Focus: Undo, or the first control with a toast.
-    The row's `reset` and `go` buttons stop propagation: dodo reuses the removed Reset node in the microtask re-render, so the row's
-    own click handler no longer recognised it (found by driving the demo; it flipped the switch back).
-    **Upstream (dodo, read-only here):** a node removed by a click handler is reused in the microtask re-render, so a click that
-    bubbles after the removal lands on the reused node. Report to dodo; worked around with stopPropagation.
+    The row's `reset` and `go` buttons stop propagation: the microtask re-render removes Reset, and dodo strips a removed element's
+    classes and attributes, so the row's own click handler no longer recognised it (found by driving the demo; it flipped the switch
+    back). **Upstream:** filed as 3sln/dodo#8 with a repro; worked around with stopPropagation.
   - **Grid:** `.rows` is a grid (text | control | link) and each row a subgrid, so controls and icons line up at every width; under
     30rem of the screen's width the control moves under the label with the icon beside it. dodo writes an inline `display:contents`
     on `udom-special`, so the grid override is `!important`. The view now adopts `ui.css.norm` (buttons inherit the theme font).
