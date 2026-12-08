@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {sendKeys} from '@web/test-runner-commands';
+import {sendKeys, setViewport, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installFeedback} from '../../src/compositions/feedback/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
@@ -902,7 +902,7 @@ describe('@3sln/ui/feedback trial round 1', () => {
   });
 
   describe('the attach row', () => {
-    it('is one wrapping row; the hints belong to Add screenshot and Attach files, and Discard is not in the footer', async () => {
+    it('is one row of cells; the hints belong to Add screenshot and Attach files, and Discard is not in the footer', async () => {
       const {d} = await make({capture: session()});
       await pickInto(inputs(d)[0], file('a.log'));
       const row = $(d, '.x3fb-add');
@@ -912,7 +912,7 @@ describe('@3sln/ui/feedback trial round 1', () => {
       expect(opts[1].querySelector('.x3fb-hint').textContent).to.equal('Take a screenshot first, then add it here.');
       expect(opts[2].querySelector('.x3fb-hint').textContent).to.equal('Logs or other files.');
       expect(ids(btn(d, 'Attach files'))[0].textContent).to.equal('Logs or other files.');
-      expect(getComputedStyle(row).flexWrap).to.equal('wrap');
+      expect(getComputedStyle(row).display).to.equal('grid');
       expect($(d, '.x3fb-foot').contains(btn(d, 'Discard draft'))).to.equal(false);
       const order = [...d.querySelectorAll('button')].filter(b => !b.hidden);
       expect(order.indexOf(btn(d, 'Discard draft'))).to.be.lessThan(order.indexOf(btn(d, 'Cancel')));
@@ -1077,6 +1077,263 @@ describe('@3sln/ui/feedback trial round 1', () => {
           expect(e.right, el.className || el.textContent).to.be.at.most(r.right + 1);
         }
       } finally { root.style.fontSize = ''; }
+    });
+  });
+});
+
+describe('@3sln/ui/feedback trial round 2', () => {
+  const root = document.documentElement;
+  const status = () => [...document.querySelectorAll('[role=status]')].map(e => e.textContent);
+  // A phone: viewport size, text size and the keyboard (the inset and the visible height, as the viewport tracker writes them).
+  async function phone(w, h, {text = '', inset = 0} = {}) {
+    await setViewport({width: w, height: h});
+    await sleep(150);
+    root.style.fontSize = text;
+    root.style.setProperty('--x3-keyboard-inset', `${inset}px`);
+    root.style.setProperty('--x3-vv-height', `${h - inset}px`);
+    return {w, h, vh: h - inset};
+  }
+  async function restore() {
+    root.style.fontSize = '';
+    root.style.removeProperty('--x3-keyboard-inset');
+    root.style.removeProperty('--x3-vv-height');
+    await setViewport({width: 800, height: 600});
+    await sleep(100);
+  }
+  const settled = async d => { await Promise.all(d.getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); await sleep(30); };
+  const inside = (el, v, what, pad = 1) => {
+    const r = el.getBoundingClientRect();
+    expect(r.left, `${what} left`).to.be.at.least(-pad);
+    expect(r.right, `${what} right`).to.be.at.most(v.w + pad);
+    expect(r.top, `${what} top`).to.be.at.least(-pad);
+    expect(r.bottom, `${what} bottom`).to.be.at.most(v.vh + pad);
+  };
+  const within = (el, box, what) => {
+    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    expect(r.left, `${what} left`).to.be.at.least(b.left - 1);
+    expect(r.right, `${what} right`).to.be.at.most(b.right + 1);
+  };
+  const words = el => {
+    const out = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.parentElement.getClientRects().length) for (const m of n.data.matchAll(/\S+/g)) {
+      const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+      out.push([m[0], new Set([...r.getClientRects()].map(x => Math.round(x.top / 3))).size]);
+    }
+    return out;
+  };
+
+  describe('large text, narrow and landscape phones', () => {
+    const cases = [
+      ['320 wide, 200% text, keyboard', 320, 640, '200%', 200],
+      ['390 wide, 200% text, keyboard', 390, 844, '200%', 300],
+      ['landscape 844x390, 200% text', 844, 390, '200%', 0],
+      ['landscape 844x390, keyboard', 844, 390, '', 200],
+      ['landscape 844x390, 200% text, keyboard', 844, 390, '200%', 150],
+    ];
+    for (const [name, w, h, text, inset] of cases) {
+      it(`the form fits the visible viewport and Send stays reachable: ${name}`, async () => {
+        try {
+          const v = await phone(w, h, {text, inset});
+          const {d} = await make({types: [{value: 'a', label: 'An exceptionally long kind of feedback that needs wrapping'}, {value: 'b', label: 'Other'}]});
+          await pickInto(inputs(d)[0], file('a-very-long-file-name-that-would-push-the-sheet-sideways-if-it-could.log'));
+          await settled(d);
+          const body = $(d, '.x3fb-body'), sendBtn = d.querySelector('button[type=submit]');
+          inside(d, v, 'the dialog');
+          expect(d.scrollWidth, 'no sideways scroll').to.be.at.most(d.clientWidth);
+          expect(body.scrollWidth).to.be.at.most(body.clientWidth);
+          for (const b of d.querySelectorAll('button')) if (b.offsetParent) within(b, d, b.textContent.trim() || 'a button');
+          // the message is reachable: scrolled into view, some of it is inside the visible part of the body
+          const t = $(d, 'textarea');
+          t.scrollIntoView({block: 'nearest'});
+          const tr = t.getBoundingClientRect(), br = body.getBoundingClientRect();
+          expect(Math.min(tr.bottom, br.bottom, v.vh) - Math.max(tr.top, br.top, 0), 'visible part of the message').to.be.at.least(24);
+          // Send and Close: on screen (the dialog itself scrolls only when it cannot fit them with a usable body)
+          sendBtn.scrollIntoView({block: 'nearest'});
+          inside(sendBtn, v, 'Send');
+          $(d, '[data-close=""]').scrollIntoView({block: 'nearest'});
+          inside($(d, '[data-close=""]'), v, 'Close');
+          if (!text) { // default text: nothing needs scrolling to reach Send, and the body keeps a usable height
+            d.scrollTop = 0;
+            expect(sendBtn.getBoundingClientRect().bottom).to.be.at.most(d.getBoundingClientRect().bottom + 1);
+            expect(body.clientHeight, 'the body keeps some height').to.be.at.least(48);
+          }
+        } finally { await restore(); }
+      });
+    }
+
+    it('footer labels never break inside a word: the buttons stack first', async () => {
+      try {
+        for (const [w, h] of [[320, 640], [390, 844]]) {
+          const v = await phone(w, h, {text: '200%'});
+          const {d} = await make();
+          await settled(d);
+          const measured = [...d.querySelectorAll('.x3fb-foot button')].filter(x => x.offsetParent).flatMap(words);
+          expect(measured.map(x => x[0]), 'the footer labels were measured').to.include.members(['Cancel', 'Send', 'feedback']);
+          for (const [word, lines] of measured) expect(lines, `"${word}" at ${w}`).to.equal(1);
+          inside(btn(d, 'Send feedback'), v, 'Send'); inside(btn(d, 'Cancel'), v, 'Cancel');
+          drivers.pop().dispose();
+        }
+      } finally { await restore(); }
+    });
+
+    for (const [name, w, h, text, inset] of cases) {
+      it(`the toolbar and the previews fit the visible viewport and Done and Hide previews stay reachable: ${name}`, async () => {
+        try {
+          const v = await phone(w, h, {text, inset});
+          const {d} = await make({capture: session()});
+          btn(d, 'Capture app view').click();
+          const b = bar(), shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
+          for (const n of ['1', '2', '3']) { shutter.click(); expect(await until(() => review.textContent.trim() === n, 3000), `shot ${n}`).to.equal(true); }
+          await sleep(60);
+          inside(b, v, 'the toolbar');
+          for (const x of b.querySelectorAll('[role=toolbar] button')) { inside(x, v, x.textContent.trim() || 'the count'); within(x, b, x.textContent.trim() || 'the count'); }
+          review.click(); await sleep(60);
+          const hide = btn(b, 'Hide previews');
+          inside(b, v, 'the previews panel');
+          inside(hide, v, 'Hide previews'); within(hide, b, 'Hide previews');
+          inside(btn(b, 'Done'), v, 'Done');
+          const pv = $(b, '.x3fb-pv');
+          expect(pv.scrollWidth).to.be.at.most(pv.clientWidth + 1);
+          for (const x of b.querySelectorAll('.x3fb-tile button, img.x3fb-big')) if (x.offsetParent) within(x, pv, 'a tile');
+          hide.click();
+        } finally { await restore(); }
+      });
+    }
+  });
+
+  describe('the attach row', () => {
+    for (const [w, h] of [[1280, 800], [1024, 768], [390, 844], [320, 640]]) {
+      it(`${w} wide: three across, or one under another, never two and one; each hint sits under its button`, async () => {
+        try {
+          await phone(w, h);
+          const {d} = await make({capture: session()});
+          const cells = [...d.querySelectorAll('.x3fb-opt')].filter(c => c.offsetParent);
+          expect(cells).to.have.length(3);
+          const rows = new Set(cells.map(c => Math.round(c.getBoundingClientRect().top / 4)));
+          expect(rows.size, `rows at ${w}`).to.equal(w >= 900 ? 1 : 3);
+          for (const c of cells) {
+            const [bt, hint] = [c.querySelector('button').getBoundingClientRect(), c.querySelector('.x3fb-hint')?.getBoundingClientRect()];
+            if (hint) { expect(hint.top).to.be.at.least(bt.bottom - 1); expect(Math.abs(hint.left - bt.left)).to.be.at.most(2); }
+          }
+        } finally { await restore(); }
+      });
+    }
+  });
+
+  describe('files that arrive while a send is in flight', () => {
+    it('stay in the persisted draft when the send succeeds, and the thanks says so', async () => {
+      let release; const sent = [];
+      const {fb, d} = await make({submit: r => new Promise(res => { sent.push(r); release = res; })});
+      $(d, 'textarea').value = 'It breaks';
+      await pickInto(inputs(d)[0], file('log.txt'));
+      await send(d);
+      fb.close();
+      const r = await fb.addToDraft([await png('shared.png')]);
+      expect(r.added).to.equal(1);
+      expect(sent[0].attachments.map(a => a.file.name)).to.deep.equal(['log.txt']);
+      release(); await sleep(80);
+      const left = await stored();
+      expect(left.message).to.equal('');
+      expect(left.attachments.map(a => a.name)).to.deep.equal(['shared.png']);
+      expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['shared.png']);
+      expect($(d, '.x3fb-ok').hidden).to.equal(false);
+      expect($(d, '.x3fb-ok .x3fb-note').textContent).to.equal('1 screenshot kept for your next report.');
+      btn(d, 'Send another').click();
+      expect($(d, 'textarea').value).to.equal('');
+      expect($(d, '.x3fb-ok').hidden).to.equal(true);
+    });
+
+    it('with a toast driver the toast says what was kept', async () => {
+      const toasts = []; let release;
+      const {fb, d} = await make({toast: {show: m => toasts.push(m)}, submit: () => new Promise(r => { release = r; })});
+      $(d, 'textarea').value = 'hi';
+      await send(d);
+      await fb.addToDraft([file('a.log'), file('b.log')], {kind: 'file'});
+      release(); await sleep(80);
+      expect(toasts).to.deep.equal(['Thanks, your feedback was sent. 2 attachments kept for your next report.']);
+      expect((await stored()).attachments).to.have.length(2);
+    });
+  });
+
+  describe('announcements and names', () => {
+    it('starting a session is announced and the toolbar is described by its instruction; Done says how many screenshots came back', async () => {
+      const {d} = await make({capture: session()});
+      btn(d, 'Capture app view').click();
+      const b = bar(), tb = b.querySelector('[role=toolbar]');
+      expect(status()).to.include('Capturing: use the app, then press Capture.');
+      expect(document.getElementById(tb.getAttribute('aria-describedby')).textContent).to.equal('Use the app, then press Capture. Done returns to your report.');
+      const shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
+      for (const n of ['1', '2']) { shutter.click(); expect(await until(() => review.textContent.trim() === n)).to.equal(true); }
+      btn(b, 'Done').click();
+      await sleep(30);
+      expect($(d, '[role=status]').textContent).to.equal('Back to your report, 2 screenshots attached.');
+    });
+
+    it('Done with nothing taken says only that the report is back', async () => {
+      const {d} = await make({capture: session()});
+      btn(d, 'Capture app view').click();
+      btn(bar(), 'Done').click();
+      await sleep(30);
+      expect($(d, '[role=status]').textContent).to.equal('Back to your report.');
+    });
+
+    it('removing an attachment from the form is announced by name', async () => {
+      const {d} = await make();
+      await pickInto(inputs(d)[0], file('a.log'), file('b.log'));
+      d.querySelector('button[aria-label="Remove a.log"]').click();
+      expect($(d, '[role=status]').textContent).to.equal('a.log removed.');
+      expect($(d, '.x3fb-files').children).to.have.length(1);
+    });
+  });
+
+  describe('previews', () => {
+    it('each tile carries its own Remove on a corner, at least 40px (44px with a coarse pointer), named for the screenshot', async () => {
+      const {d} = await make({capture: session()});
+      btn(d, 'Capture app view').click();
+      const b = bar(), shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
+      for (const n of ['1', '2']) { shutter.click(); expect(await until(() => review.textContent.trim() === n)).to.equal(true); }
+      review.click(); await sleep(40);
+      const tiles = [...b.querySelectorAll('.x3fb-tile')];
+      expect(tiles).to.have.length(2);
+      for (const [i, tile] of tiles.entries()) {
+        const rm = tile.querySelector('button[aria-label^="Remove"]'), t = tile.getBoundingClientRect(), r = rm.getBoundingClientRect();
+        expect(rm.getAttribute('aria-label')).to.equal(`Remove Screenshot ${i + 1}`);
+        expect(r.width).to.be.at.least(39.5); expect(r.height).to.be.at.least(39.5);
+        expect(r.right).to.be.at.most(t.right + 1); expect(r.top).to.be.at.least(t.top - 1);
+        expect(r.left, 'in the corner, not beside the tile').to.be.at.least(t.left + t.width / 3);
+      }
+      root.style.setProperty('--x3-hit', '2.75rem');
+      try { await sleep(30); expect(tiles[0].querySelector('button[aria-label^="Remove"]').getBoundingClientRect().height).to.be.at.least(43.5); } finally { root.style.removeProperty('--x3-hit'); }
+    });
+
+    it('on a phone the gallery fills its panel', async () => {
+      try {
+        const v = await phone(390, 844);
+        const {d} = await make({capture: session()});
+        btn(d, 'Capture app view').click();
+        const b = bar(), review = b.querySelector('[aria-controls]');
+        btn(b, 'Capture').click(); expect(await until(() => review.textContent.trim() === '1')).to.equal(true);
+        review.click(); await sleep(40);
+        const g = $(b, '.x3fb-gal').getBoundingClientRect(), br = b.getBoundingClientRect();
+        expect(g.width).to.be.at.least(br.width - 2 * 24);
+        expect(br.width).to.be.at.least(v.w - 48);
+      } finally { await restore(); }
+    });
+  });
+
+  describe('forced colours', () => {
+    it('Send and Capture stay distinguishable from the secondary buttons', async () => {
+      try {
+        await executeServerCommand('media', {forcedColors: 'active'});
+        await sleep(50);
+        const {d} = await make({capture: session()});
+        const cancel = getComputedStyle(btn(d, 'Cancel')), primary = getComputedStyle(btn(d, 'Send feedback'));
+        expect(primary.backgroundColor).to.not.equal(cancel.backgroundColor);
+        expect(parseFloat(primary.borderTopWidth)).to.be.at.least(2);
+        btn(d, 'Capture app view').click();
+        const shutter = getComputedStyle(btn(bar(), 'Capture')), review = getComputedStyle(bar().querySelector('[aria-controls]'));
+        expect(shutter.backgroundColor).to.not.equal(review.backgroundColor);
+      } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
     });
   });
 });

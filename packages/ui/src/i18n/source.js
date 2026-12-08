@@ -328,4 +328,9 @@ export const source = {
   feedback50: feedback("Use the app, then press Capture. Done returns to your report."),
   feedback51: feedback("Attachment limit reached ({n}). Remove one to capture more.", {n: ''}),
   feedback52: feedback("Draft saved."),
+  feedback53: feedback("Capturing: use the app, then press Capture."),
+  feedback54: feedback("Back to your report, {#} screenshots attached.", {count: 2}).singular('Back to your report, {#} screenshot attached.'),
+  feedback55: feedback("Back to your report."),
+  feedback56: feedback("{#} screenshots kept for your next report.", {count: 2}).singular('{#} screenshot kept for your next report.'),
+  feedback57: feedback("{#} attachments kept for your next report.", {count: 2}).singular('{#} attachment kept for your next report.'),
 };

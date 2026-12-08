@@ -2,6 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {spine} from './spine.js';
 import * as feedback from '@3sln/ui/feedback';
+import * as toastDrv from '@3sln/ui/toast';
 import {storeShared, inboxName} from '@3sln/ui/feedback/share';
 
 // A small notes app with "Report a problem": the form's submit hook receives the report and the demo prints it.
@@ -36,8 +37,9 @@ export default driver => {
     container.append(app);
     const say = narrate(), $ = s => app.querySelector(s);
     const show = r => JSON.stringify(r, (k, v) => (v instanceof Blob ? {name: v.name, type: v.type, size: v.size} : v), 2);
+    const toast = toastDrv.install(ui);
     const fb = feedback.install(ui, {
-      commands,
+      commands, toast,
       submit: async (report, {signal: s}) => {
         await new Promise(r => setTimeout(r, 600));
         if (s.aborted) return;
@@ -56,6 +58,6 @@ export default driver => {
       const r = await fb.drainShared(); // what the page does when it opens with ?x3ui-feedback=shared
       say(`Simulated share: ${r.added} picture added to the draft.`);
     }, {signal});
-    signal.addEventListener('abort', () => { fb.dispose(); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { fb.dispose(); toast.clear(); container.replaceChildren(); });
   });
 };
