@@ -7,7 +7,7 @@ import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"]+)\1/g;
-const COMPOSITION = /^@3sln\/ui\/(pick|palette|search|keymap|nook|toast|toolbar|media|audiobook|fields|settings)(\/|$)/;
+const COMPOSITION = /^@3sln\/ui\/(pick|palette|search|keymap|nook|toast|toolbar|media|audiobook|fields|settings|capture|feedback)(\/|$)/;
 const SPINE = /^@3sln\/ui\/(ui-flags|keys|commands)(\/|$)/;
 const DODO = /^@3sln\/dodo(\/|$)/;
 const NOWHERE = '\0'; // a bare-specifier-only rule: no relative path matches it

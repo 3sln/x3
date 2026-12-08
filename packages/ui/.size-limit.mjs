@@ -27,7 +27,8 @@ const coreExternal = {
       const cells = /\/src\/internal\/cells\.js$/.test(file); // the internal cell helpers the drivers share: their own entry
       const fast = /\/fields\/fast\.js$/.test(file); // the fast-path controls nook's layers share: their own entry
       const dodo = /\/src\/internal\/dodo\.js$/.test(file); // the dodo seam (settings, keymap): its own entry
-      return shared || pick || commands || shell || driver || spine || cells || fast || dodo ? {path: file, external: true} : undefined;
+      const capture = /\/compositions\/capture\/index\.js$/.test(file) && !/\/compositions\/capture\//.test(from); // the capture session: its own entry
+      return capture || shared || pick || commands || shell || driver || spine || cells || fast || dodo ? {path: file, external: true} : undefined;
     });
   },
 };
@@ -68,6 +69,9 @@ export default [
   entry('@3sln/ui/nook: touch (lazy)', 'src/compositions/nook/mobile.js', 6.8), // 6.68 after P5.35 (edge-aware cancel); 6.63 after P5.32 (live status, viewport clamping, forced-colours/reduced-motion CSS); 5.4 before: the gesture engine + its own sheet; coarse-pointer devices only (D-pending in P3.2)
   entry('@3sln/ui/nook: tap presentations (lazy)', 'src/compositions/nook/present.js', 3), // 2.88 after P5.32 (wrapping strip, thumb-side Back, viewport clamp, menu fallback); 2.48 before: strip, panel and step for an item that asks (P5.11)
   entry('@3sln/ui/nook: desktop (lazy)', 'src/compositions/nook/desktop.js', 5.5), // 5.41: + no tooltip on a hover over the strip (P5.38, D-pending; was 5.4); 5.40 after P5.37 (the hold row's remapped key, no tooltip over the strip, one border on the hints card; was 5.27 at 5.4 limit); 5.27: + the hint mode (keys owned until Alt lifts), the status region, paramsOf (P5.11; was 4.5; own code + internal anchors ~1.2 counted again, D075)
+  entry('@3sln/ui/capture', 'src/compositions/capture/index.js', 1), // 0.97: the tab capture session and supported() (P5.40)
+  entry('@3sln/ui/feedback', 'src/compositions/feedback/index.js', 1), // 0.96: the driver, addToDraft and the feedback.open command (P5.40)
+  entry('@3sln/ui/feedback: form and capture toolbar (lazy)', 'src/compositions/feedback/view.js', 7.7), // 7.69: the form, attachments, the capture toolbar, the persisted draft (IndexedDB with a memory fallback), its CSS and the i18n calls (P5.40)
   entry('@3sln/ui/toast', 'src/compositions/toast/index.js', 3.2), // toast ~2 + internal anchors ~1.2 (nook's own budget counts anchors again)
   entry('@3sln/ui/toolbar', 'src/compositions/toolbar/index.js', 5), // 4.92: a select folds into More as a submenu, value-fit floors, parked fields, menu typeahead (P5.19); 4.25: roving, commands mirror, RTL, coarse targets; the element resolves its driver (P5.3a); measure-once folding, focus handoff, menu hints and reasons (P5.17)
   entry('@3sln/ui/media', 'src/compositions/media/index.js', 6), // 5.90: + knob gap via masks, preview ARIA, bubble pinned, aria-hidden (P5.24; was 5.9); 5.81: time tip popover + hover, commit on cancel, Escape, throttled ARIA, scoped keys, big-step verbs, radios (P5.22; was 4.5); 4.46: the transport is cells; verbs derive from them (P5.8; was 4.3)
