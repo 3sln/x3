@@ -49,6 +49,7 @@ export default {
     'Could not load options': 'No se pudieron cargar las opciones',
     'Filter options': 'Filtrar opciones',
     'Choose an option': 'Elige una opción',
+    'Search options': 'Buscar opciones',
     '{#} matches': {one: '{#} coincidencia', other: '{#} coincidencias'},
   },
   'x3ui.palette': {

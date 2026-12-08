@@ -6,6 +6,8 @@ import {install as installToolbar} from '../../src/compositions/toolbar/index.js
 import {spine} from './spine.js';
 import {cell} from '../../src/internal/cells.js';
 import selectDemo from '../../../../deck/demos/select.js';
+import settingsDemo from '../../../../deck/demos/settings.js';
+import toolbarDemo from '../../../../deck/demos/toolbar.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -21,7 +23,7 @@ afterEach(async () => {
   made.splice(0).forEach(e => e.remove());
   document.documentElement.removeAttribute('dir');
   document.activeElement?.blur?.();
-  await executeServerCommand('media', {forcedColors: 'none'});
+  await executeServerCommand('media', {forcedColors: 'none', colorScheme: null});
 });
 
 const FRUIT = ['Apple', 'Banana', 'Cherry', 'Date'].map(v => ({value: v.toLowerCase(), label: v}));
@@ -239,6 +241,7 @@ describe('select: keyboard', () => {
     expect(c.getAttribute('aria-disabled')).to.equal('true');
     expect(c.getAttribute('aria-description')).to.equal('Needs a plan');
     expect(c.querySelector('.d').textContent, 'the reason is shown').to.equal('Needs a plan');
+    expect(c.querySelector('.d').getAttribute('aria-hidden'), 'and read once: as the description, not also in the name').to.equal('true');
     await press('Enter');
     expect(el.open, 'a disabled row does not choose').to.equal(true);
     expect(ev).to.deep.equal([]);
@@ -340,7 +343,7 @@ describe('select: touch', () => {
     await Promise.all(popup(el).getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); // the sheet slides in: measure where it ends up
     await frames(2);
     expect(popup(el).presentation).to.equal('sheet');
-    const surface = popup(el).shadowRoot.querySelector('.surface');
+    const surface = root(el).querySelector('.list');
     if (TOUCH) {
       const r = surface.getBoundingClientRect(), x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height * 0.7);
       await executeServerCommand('touch', {type: 'down', id: 1, x, y});
@@ -408,7 +411,7 @@ describe('select: adaptive search', () => {
     expect(await until(() => rows(el).length === 10)).to.equal(true);
     expect(root(el).querySelector('.msg').textContent).to.equal('');
     expect(label(activeRow(el)), 'the current option is active again').to.equal('Item 5');
-    const surface = popup(el).shadowRoot.querySelector('.surface'), a = activeRow(el).getBoundingClientRect(), s = surface.getBoundingClientRect();
+    const surface = root(el).querySelector('.list'), a = activeRow(el).getBoundingClientRect(), s = surface.getBoundingClientRect();
     expect(a.top >= s.top - 1 && a.bottom <= s.bottom + 1, 'and in view').to.equal(true);
   });
 
@@ -764,6 +767,273 @@ describe('select: in a toolbar and in fields', () => {
     await frames(3);
     const want = 11 * parseFloat(getComputedStyle(document.documentElement).fontSize);
     for (const e of els) expect(e.getBoundingClientRect().width, e.localName + (e.type ?? '')).to.be.closeTo(want, 1);
+  });
+});
+
+const rgb = c => { const x = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); x.clearRect(0, 0, 1, 1); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+const contrast = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const inView = (el, row) => { const l = root(el).querySelector('.list').getBoundingClientRect(), r = row.getBoundingClientRect(); return r.top >= l.top - 1 && r.bottom <= l.bottom + 1; };
+
+describe('select: trial round 1 fixes', () => {
+  it('a select in a wrapping <label> is named by the label text alone, not by its options; the listbox agrees', async () => {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = '<label>Priority <x3ui-select><option>Low</option><option>Normal</option><option>High</option></x3ui-select></label><span id="n">Size <x3ui-select id="in"><option>S</option><option>L</option></x3ui-select></span><x3ui-select id="lb" aria-labelledby="n"></x3ui-select>';
+    document.body.append(wrap);
+    made.push(wrap);
+    const [a] = wrap.querySelectorAll('x3ui-select'), lb = wrap.querySelector('#lb');
+    lb.options = FRUIT;
+    await frames(2);
+    a.focus();
+    expect(trigger(a).getAttribute('aria-label')).to.equal('Priority');
+    expect(root(a).querySelector('[role=listbox]').getAttribute('aria-label')).to.equal('Priority');
+    lb.focus();
+    expect(trigger(lb).getAttribute('aria-label'), 'aria-labelledby over a container of another select').to.equal('Size');
+  });
+
+  it('opening scrolls the current option into view once the popup is placed; clearing the filter does it again', async () => {
+    const el = mk(many(40), {props: {value: 'v30'}, attrs: {'aria-label': 'Long'}});
+    el.focus();
+    await open(el);
+    expect(await until(() => activeRow(el) && inView(el, activeRow(el)), 1500), 'the current option is in view').to.equal(true);
+    expect(label(activeRow(el))).to.equal('Item 30');
+    expect(root(el).querySelector('.list').scrollTop, 'the list scrolled').to.be.greaterThan(0);
+    await sendKeys({type: 'item 1'});
+    await until(() => rows(el).length < 40);
+    for (let i = 0; i < 6; i++) await press('Backspace');
+    expect(await until(() => rows(el).length === 40)).to.equal(true);
+    expect(await until(() => label(activeRow(el)) === 'Item 30' && inView(el, activeRow(el)), 1500), 'in view again').to.equal(true);
+  });
+
+  it('a long value truncates inside the trigger: the control shrinks to its cell and the chevron and icon stay visible', async () => {
+    const long = 'Portuguese (Brazil) - Community translation with regional terminology and more';
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:grid;inline-size:200px;--x3-field-inline-size:100%';
+    document.body.append(grid);
+    made.push(grid);
+    const flex = document.createElement('div');
+    flex.style.cssText = 'display:flex;inline-size:200px;gap:4px';
+    document.body.append(flex);
+    made.push(flex);
+    const mkIn = (parent, icon) => mk([{value: 'a', label: 'Short', ...(icon && {icon: 'search'})}, {value: 'l', label: long, ...(icon && {icon: 'search'})}], {props: {value: 'l'}, parent});
+    const els = [mkIn(grid), mkIn(grid, true), mkIn(flex)];
+    await frames(3);
+    for (const [i, el] of els.entries()) {
+      const h = el.getBoundingClientRect(), c = root(el).querySelector('.chev').getBoundingClientRect(), v = root(el).querySelector('.value');
+      expect(h.width, `#${i} fits its cell`).to.be.at.most(201);
+      expect(c.right <= h.right + 1 && c.left >= h.left - 1 && c.width > 0, `#${i} the chevron is inside the control`).to.equal(true);
+      const tt = v.querySelector('.t');
+      expect(tt.scrollWidth > tt.clientWidth, `#${i} the value is truncated`).to.equal(true);
+    }
+    const ic = root(els[1]).querySelector('.value .ic').getBoundingClientRect(), t = els[1].getBoundingClientRect();
+    expect(ic.width > 0 && ic.left >= t.left && ic.right <= t.right, 'the icon stays visible').to.equal(true);
+    document.documentElement.style.fontSize = '200%';
+    await frames(3);
+    const w = els[0].getBoundingClientRect().width;
+    document.documentElement.style.fontSize = '';
+    expect(w, 'also at 200% text').to.be.at.most(201);
+  });
+
+  it('a touch-initiated open gives the sheet and leaves search unfocused; a mouse open is a popover with focus in the filter', async () => {
+    const el = mk(many(30), {attrs: {'aria-label': 'Items'}});
+    const down = type => trigger(el).dispatchEvent(new PointerEvent('pointerdown', {pointerType: type, bubbles: true, composed: true}));
+    down('touch');
+    trigger(el).click();
+    expect(await until(() => el.open)).to.equal(true);
+    await frames(3);
+    expect(popup(el).presentation, 'a sheet').to.equal('sheet');
+    expect(deep(), 'the filter is not focused').to.not.equal(filter(el));
+    expect(root(el).querySelector('.filter').hidden, 'the filter is there to tap').to.equal(false);
+    el.hide();
+    await until(() => !el.open);
+    down('mouse');
+    trigger(el).click();
+    expect(await until(() => el.open)).to.equal(true);
+    await frames(3);
+    expect(popup(el).presentation, 'a popover').to.equal('popover');
+    expect(deep(), 'focus in the filter').to.equal(filter(el));
+    el.hide();
+    await until(() => !el.open);
+    await frames(3);
+    down('touch');
+    el.focus();
+    await press('ArrowDown');
+    expect(await until(() => el.open)).to.equal(true);
+    await frames(3);
+    expect(popup(el).presentation, 'a stale touch does not decide a keyboard open').to.equal('popover');
+  });
+
+  it('the filter shows a search icon and a placeholder', async () => {
+    const el = mk(many(12));
+    await open(el);
+    expect(filter(el).placeholder).to.equal('Search options');
+    const ic = root(el).querySelector('.filter .si x3ui-icon');
+    expect(ic.getAttribute('key')).to.equal('search');
+    const i = ic.getBoundingClientRect(), f = filter(el).getBoundingClientRect();
+    expect(i.width > 0 && i.left >= f.left && i.right <= f.right, 'inside the field').to.equal(true);
+    expect(getComputedStyle(filter(el)).paddingInlineStart, 'the text clears the icon').to.not.equal('0px');
+  });
+
+  it('a sheet keeps its grip, title and filter fixed; only the options scroll', async () => {
+    const el = mk(many(60), {attrs: {presentation: 'sheet', 'aria-label': 'Items'}});
+    await open(el);
+    await Promise.all(popup(el).getAnimations({subtree: true}).map(a => a.finished.catch(() => {})));
+    await frames(2);
+    const list = root(el).querySelector('.list'), surface = popup(el).shadowRoot.querySelector('.surface'), box = root(el).querySelector('.filter'), grip = popup(el).shadowRoot.querySelector('.grip');
+    const before = [box.getBoundingClientRect().top, grip.getBoundingClientRect().top];
+    list.scrollTop = 400;
+    await frames(2);
+    expect(list.scrollTop).to.be.greaterThan(100);
+    expect(surface.scrollTop, 'the sheet itself does not scroll').to.equal(0);
+    expect([box.getBoundingClientRect().top, grip.getBoundingClientRect().top], 'filter and grip stay put').to.deep.equal(before);
+  });
+
+  it('after a failed submit the trigger is marked invalid and described by the reason, until the value is valid; reset clears it', async () => {
+    const f = document.createElement('form');
+    f.innerHTML = '<x3ui-select name="s" required placeholder="Choose" aria-label="S"></x3ui-select>';
+    document.body.append(f);
+    made.push(f);
+    const s = f.querySelector('x3ui-select');
+    s.options = FRUIT;
+    expect(trigger(s).hasAttribute('aria-invalid'), 'not before the user tries').to.equal(false);
+    const base = getComputedStyle(trigger(s)).borderTopColor;
+    f.requestSubmit();
+    expect(await until(() => trigger(s).getAttribute('aria-invalid') === 'true')).to.equal(true);
+    expect(trigger(s).getAttribute('aria-description')).to.include('Choose an option');
+    expect(getComputedStyle(trigger(s)).borderTopColor, 'error styling').to.not.equal(base);
+    s.choose('apple');
+    expect(trigger(s).hasAttribute('aria-invalid'), 'valid again').to.equal(false);
+    expect(trigger(s).hasAttribute('aria-description')).to.equal(false);
+    s.value = '';
+    f.requestSubmit();
+    await until(() => trigger(s).hasAttribute('aria-invalid'));
+    f.reset();
+    expect(trigger(s).hasAttribute('aria-invalid'), 'reset clears it').to.equal(false);
+    const app = mk(FRUIT, {attrs: {'aria-invalid': 'true', 'aria-errormessage': 'e', 'aria-label': 'A'}});
+    expect(trigger(app).getAttribute('aria-invalid'), 'apps can still set it').to.equal('true');
+  });
+
+  it('one Tab from the filter closes the list and moves focus to the next control; Shift+Tab to the previous', async () => {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = '<button id="before">before</button><x3ui-select aria-label="L"></x3ui-select><button id="after">after</button>';
+    document.body.append(wrap);
+    made.push(wrap);
+    const el = wrap.querySelector('x3ui-select');
+    el.options = many(12);
+    await frames(2);
+    el.focus();
+    await press('ArrowDown');
+    await until(() => el.open); await frames(3);
+    expect(deep()).to.equal(filter(el));
+    await press('Tab');
+    expect(await until(() => !el.open)).to.equal(true);
+    await frames(3);
+    expect(deep(), 'one Tab reaches the next control').to.equal(wrap.querySelector('#after'));
+    el.focus();
+    await press('ArrowDown');
+    await until(() => el.open); await frames(3);
+    await sendKeys({down: 'Shift'}); await press('Tab'); await sendKeys({up: 'Shift'});
+    expect(await until(() => !el.open)).to.equal(true);
+    await frames(3);
+    expect(deep(), 'Shift+Tab reaches the previous control').to.equal(wrap.querySelector('#before'));
+  });
+
+  it('forced colours: the selected row and the active row look different, and detail text follows its row', async () => {
+    await executeServerCommand('media', {forcedColors: 'active'});
+    const el = mk([{value: 'p', label: 'Python', detail: '1991'}, {value: 'r', label: 'Rust', detail: '2010'}, {value: 'g', label: 'Go', detail: '2009'}], {props: {value: 'p'}});
+    el.focus();
+    await open(el);
+    await press('ArrowDown');
+    await frames(3);
+    const [sel, act] = [rows(el)[0], rows(el)[1]];
+    expect(sel.hasAttribute('data-active')).to.equal(false);
+    expect(act.hasAttribute('data-active')).to.equal(true);
+    const a = getComputedStyle(act), s = getComputedStyle(sel);
+    expect(s.backgroundColor, 'the selected row is not drawn as active').to.not.equal(a.backgroundColor);
+    expect(getComputedStyle(act.querySelector('.d')).color, 'detail on Highlight is its text colour').to.equal(a.color);
+    expect(getComputedStyle(sel.querySelector('.d')).color, 'detail on the selected row is its text colour').to.equal(s.color);
+    expect(s.outlineStyle, 'the selected row is outlined').to.not.equal('none');
+  });
+
+  it('a disabled option keeps its reason at 4.5:1 (light and dark), dims only the label, and announces the reason once', async () => {
+    for (const scheme of ['light', 'dark']) {
+      await executeServerCommand('media', {colorScheme: scheme});
+      const el = mk([{value: 'a', label: 'Alpha'}, {value: 'h', label: 'Haskell', disabled: true, why: 'Not supported yet'}]);
+      await open(el);
+      await Promise.all(popup(el).getAnimations({subtree: true}).map(a => a.finished.catch(() => {})));
+      await frames(2);
+      const row = rows(el)[1], why = row.querySelector('.d');
+      for (let n = why; n && n !== document; n = n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentNode) if (n.nodeType === 1) expect(getComputedStyle(n).opacity, `${scheme}: no opacity on ${n.localName}`).to.equal('1');
+      const bg = getComputedStyle(popup(el).shadowRoot.querySelector('.surface')).backgroundColor;
+      expect(contrast(getComputedStyle(why).color, bg), `${scheme}: the reason`).to.be.at.least(4.5);
+      expect(getComputedStyle(row.querySelector('.t')).color, 'the label is dimmed').to.not.equal(getComputedStyle(rows(el)[0].querySelector('.t')).color);
+      expect(row.getAttribute('aria-description')).to.equal('Not supported yet');
+      expect(why.getAttribute('aria-hidden'), 'hidden from the name').to.equal('true');
+      el.hide();
+      await until(() => !el.open);
+    }
+  });
+
+  it('an ungrouped option after a group is set apart by a separator; options before any group are not', async () => {
+    const el = mk([{value: 'n', label: 'None'}, {value: 'a', label: 'JavaScript', group: 'Compiled'}, {value: 'b', label: 'Rust', group: 'Compiled'}, {value: 'c', label: 'Haskell'}]);
+    await open(el);
+    const kids = [...root(el).querySelector('[role=listbox]').children];
+    expect(kids.map(k => k.classList.contains('sep') ? 'sep' : k.getAttribute('role'))).to.deep.equal(['option', 'group', 'sep', 'option']);
+    expect(kids[2].getAttribute('aria-hidden')).to.equal('true');
+    expect(rows(el).length, 'separators are not rows').to.equal(4);
+  });
+
+  it('when any option has an icon, rows without one reserve the icon column so labels align', async () => {
+    const el = mk([{value: 'a', label: 'Alpha', icon: 'search'}, {value: 'b', label: 'None'}]);
+    await open(el);
+    const [a, b] = rows(el).map(r => r.querySelector('.t').getBoundingClientRect().left);
+    expect(Math.abs(a - b)).to.be.lessThan(1);
+    const plain = mk(FRUIT);
+    await open(plain);
+    expect(root(plain).querySelector('.ic.gap'), 'no icons, no column').to.equal(null);
+  });
+});
+
+describe('select: where the cards claim it', () => {
+  const mount = demo => {
+    const ps = [], host = document.body.appendChild(document.createElement('div')), ac = new AbortController();
+    made.push(host);
+    demo({property: () => ({subscribe: fn => { fn(undefined); return {unsubscribe() {}}; }}), panel: (n, fn) => ps.push(fn)});
+    const c = host.appendChild(document.createElement('div'));
+    ps[0](c, ac.signal);
+    return {c, ac};
+  };
+  afterEach(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui-demo:')) localStorage.removeItem(k); });
+
+  it('the settings demo renders its choice settings as x3ui-select and the whole list opens inside its frame', async () => {
+    const {c, ac} = mount(settingsDemo), f = c.querySelector('iframe');
+    await until(() => f.contentDocument.querySelector('x3ui-settings')?.shadowRoot?.querySelector('.grp'), 4000);
+    const el = f.contentDocument.querySelector('x3ui-settings');
+    el.group = 'Reading';
+    await until(() => el.shadowRoot.querySelector('.row[data-id=size] x3ui-select')?.shadowRoot);
+    const sel = el.shadowRoot.querySelector('.row[data-id=size] x3ui-select');
+    expect(sel, 'a select, not a native one').to.be.ok;
+    await frames(3);
+    sel.focus();
+    sel.show();
+    expect(await until(() => sel.open)).to.equal(true);
+    await frames(6);
+    const view = f.contentWindow.innerHeight;
+    for (const r of sel.shadowRoot.querySelectorAll('.o')) {
+      const b = r.getBoundingClientRect();
+      expect(b.bottom <= view + 1 && b.top >= -1, `${r.textContent} is inside the frame (${b.top}..${b.bottom} of ${view})`).to.equal(true);
+    }
+    const list = sel.shadowRoot.querySelector('.list');
+    expect(list.scrollHeight - list.clientHeight, 'nothing needs scrolling').to.be.at.most(1);
+    ac.abort();
+  });
+
+  it('the toolbar demo uses an x3ui-select, not a native select', async () => {
+    const {c, ac} = mount(toolbarDemo);
+    await frames(3);
+    expect(c.querySelector('x3ui-toolbar x3ui-select'), 'an x3ui-select in the bar').to.be.ok;
+    expect(c.querySelector('x3ui-toolbar select'), 'no native select').to.equal(null);
+    ac.abort();
   });
 });
 
