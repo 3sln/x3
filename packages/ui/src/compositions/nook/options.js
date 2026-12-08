@@ -37,6 +37,7 @@ export function open(nook, view, {ui, at, from}) {
     touch && {label: T('Swipe sensitivity'), items: pick('sensitivity', [['gentle', T('Gentle')], ['normal', T('Normal')], ['quick', T('Quick')]])},
     touch && 'vibrate' in ui.win.navigator && flip('haptics', 'Vibration', p.haptics),
     km && !touchOnly && flip('holdHints', 'Hints while holding a key', p.holdHints ?? km.configure().holdHints),
+    nook.drivers.tutorial && {label: T('Show the tour'), icon: 'help', run: () => nook.tour()},
     nook.optional && {label: T('Turn the nook off'), run: () => nook.setPref({enabled: false})},
     '-',
     {label: T('Reset nook for this app'), async run() {

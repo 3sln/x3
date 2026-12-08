@@ -246,7 +246,7 @@ export function tour(ui, options = {}) {
       holes.push({...r, radius});
       if (m.el) els.push(m.el);
     }
-    L.holeEls = els;
+    L.holeEls = s.inert ? [] : els; // `inert`: a spotlight only, the holes show the page but pass nothing through
     // the backdrop: one clipped element, or four panes around a single rectangular hole
     if (!v.panes) css(v.dims[0], {clipPath: `path(evenodd, "${holePath(vw, vh, holes)}")`});
     else {
@@ -255,7 +255,7 @@ export function tour(ui, options = {}) {
       v.dims.forEach((d, i) => { d.hidden = !R[i]; if (R[i]) box(d, {left: R[i].left, top: R[i].top, right: Math.max(R[i].left, R[i].right), bottom: Math.max(R[i].top, R[i].bottom)}); });
     }
     while (L.rings.length < holes.length) { const r = v.el('div', 'x3tour-hole', 'hole'); v.hud.append(r); L.rings.push(r); }
-    L.rings.forEach((r, i) => { r.hidden = !holes[i]; if (holes[i]) { box(r, holes[i]); css(r, {borderRadius: px(holes[i].radius)}); } });
+    L.rings.forEach((r, i) => { r.hidden = !holes[i]; if (holes[i]) { box(r, holes[i]); css(r, {borderRadius: px(holes[i].radius), pointerEvents: s.inert ? 'auto' : ''}); } });
     for (const a of L.ann) a.update(vp);
     // the callout: beside the target (or its hole), else centred
     if (v.callout.hidden) return;

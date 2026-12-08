@@ -15,6 +15,7 @@ const settings = tr.scope('settings');
 const feedback = tr.scope('feedback');
 const select = tr.scope('select');
 const tour = tr.scope('tour');
+const tutorial = tr.scope('tutorial');
 
 export const source = {
   tour0: tour('Next'),
@@ -24,6 +25,35 @@ export const source = {
   tour4: tour('Step {current} of {total}'),
   tour5: tour('Guided tour'),
   tour6: tour('Pointing at: {name}'),
+  tutorial0: tutorial("Show the tour"),
+  tutorial1: tutorial("Want a quick tour of the nook?"),
+  tutorial2: tutorial("Not now"),
+  tutorial3: tutorial("Show me"),
+  tutorial4: tutorial("Tap the nook"),
+  tutorial5: tutorial("This is the nook. Tap it to open the menu: everything this app can do."),
+  tutorial6: tutorial("The menu"),
+  tutorial7: tutorial("Your quick items are on top, then everything else in groups. Press and hold a tile to pin it as a quick item."),
+  tutorial8: tutorial("Swipe across"),
+  tutorial9: tutorial("Swipe from the nook toward the middle of the screen, along the edge, for your quick items. Slide to one and let go to run it."),
+  tutorial10: tutorial("Swipe up or down"),
+  tutorial11: tutorial("Swipe straight toward the middle of the screen, up or down, for the groups. Slide inward to open one."),
+  tutorial12: tutorial("Swipe diagonally"),
+  tutorial13: tutorial("Swipe toward the middle at an angle to open the menu."),
+  tutorial14: tutorial("Move the nook"),
+  tutorial15: tutorial("Hold the nook until the ring fills, then drag it to another spot and let go."),
+  tutorial16: tutorial("Open the menu"),
+  tutorial17: tutorial("Click the nook, or press {keys}, to open the menu."),
+  tutorial18: tutorial("Around the menu"),
+  tutorial19: tutorial("The arrow keys move between tiles. Start typing to search, press Backspace to go back and Escape to close."),
+  tutorial20: tutorial("Quick items"),
+  tutorial21: tutorial("Press {keys} to step through your quick items. Type to narrow them down, Enter runs one."),
+  tutorial22: tutorial("Groups"),
+  tutorial23: tutorial("Press {keys} to step through the groups. The arrow toward the middle of the screen opens one, Backspace goes back."),
+  tutorial24: tutorial("Numbered quick items"),
+  tutorial25: tutorial("Hold {alt} to see your quick items numbered. {keys} runs one without opening anything."),
+  tutorial26: tutorial("Find anything"),
+  tutorial27: tutorial("Press {keys} to search every action in the app."),
+  tutorial28: tutorial("Drag the nook to another spot, or choose Move nook in the nook options ({keys})."),
   close: tr('Close'),
   cancel: tr('Cancel'),
   ok: tr('OK'),

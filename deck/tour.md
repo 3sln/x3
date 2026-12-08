@@ -77,6 +77,7 @@ A tour ends with one of `'done'` (Done on the last step), `'skipped'` (Skip tour
 | `target` | What the step is about: an element, a selector, a function returning either, a point `{x, y}` or `{rect}` (a rect, or a function returning one). The callout sits beside it and it is spotlit |
 | `holes` | Targets to spotlight instead of `target`. `holes: []`, or `hole: false`, spotlights nothing |
 | `padding` | Space around a hole, in px. Default 6 |
+| `inert` | `true` makes the holes a spotlight only: the target shows through, presses on it do nothing and it leaves the Tab cycle. Use it to point at something that should not be pressed (a destructive control, an app's tile) |
 | `placement` | Where the callout goes: `side[-align]` like [popovers](./?c=%2Fplace-layers.md). Default `bottom`. It flips and shifts to stay on screen. With no target it is centred |
 | `annotations` | Arrows, rings, labels and a gesture drawn over the page (below) |
 | `advance` | What moves the tour on, see below. Default `'next'` |

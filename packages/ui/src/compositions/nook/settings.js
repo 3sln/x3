@@ -5,7 +5,7 @@ import {quickSlots, isOwn, quickContext, orderFor} from './model.js';
 import {SPOTS, NAMES} from './position.js';
 
 /** Every nook preference and what it is until the person (or the frame's attributes) say otherwise. */
-export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, quick: null, labels: false};
+export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, labels: false};
 
 /**
  * Define nook's settings for the nook driver: returns `{defs: {key: def}, dispose()}`. Touch-only options
@@ -34,6 +34,7 @@ export function nookSettings(ui, {settings, commands, keymap}) {
     {id: 'haptics', touch: true, type: 'toggle', label: C('Vibration')},
     {id: 'holdHints', keys: true, type: 'toggle', label: C('Hints while holding a key'), default: keymap?.configure().holdHints !== false},
     {id: 'hinted', type: 'toggle', label: 'hinted', listed: false},
+    {id: 'toured', type: 'toggle', label: 'toured', listed: false}, // the nook tour was finished, skipped or declined (nook/tutorial.js)
   ];
   const defs = {}, now = [];
   for (const {touch: t, keys: k, ...d} of list) {
