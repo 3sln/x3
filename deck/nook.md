@@ -9,7 +9,7 @@ slug: nook
 
 The nook is a small floating handle at the edge of the screen, like a floating action button tucked into an edge, and the person can move it to wherever is least intrusive. It shows as a quarter circle in a corner or half a circle on the middle of an edge. Everything the app can **do** or **go to** is behind it, and it works the same in every 3sln app, so people learn it once.
 
-The nook is **opt-in**. It is off unless the app turns it on by default, and each person can turn it on or off in each app. It overlays the app's bars instead of lifting above them: a bar pads itself a little where the nook sits.
+The nook is **on** in every app. Whether people can turn it off is the app's decision: by default they cannot (it is essential), and an app that adds `optional` lets each person switch it off in that app. Allow that only if the app has another way to reach everything the nook offers (its commands, settings, search and guide). It overlays the app's bars instead of lifting above them: a bar pads itself a little where the nook sits.
 
 <deck-demo id="x3ui-nook" src="/demos/nook.js"></deck-demo>
 
@@ -19,16 +19,16 @@ The nook has three depths, the same in every app:
 
 | Depth | Touch | Mouse | Keyboard | Holds |
 |---|---|---|---|---|
-| Quick | swipe horizontally | click the nook, then the menu's Quick items | hold Alt (⌥), then a digit, or Alt+digit | the few things done most here, as icons in fixed places |
-| Groups, then their items | swipe vertically; rest on a group, then slide inward | click the nook, then a group's tiles | the menu's grid (Alt+M) | the command groups, then the items of one |
+| Quick | swipe horizontally | click the nook, then the menu's Quick items | Alt+← or Alt+→ (the numbered row), or hold Alt (⌥), then a digit, or Alt+digit | the few things done most here, as icons in fixed places |
+| Groups, then their items | swipe vertically; rest on a group, then slide inward | click the nook, then a group's tiles | Alt+↑ or Alt+↓ (the numbered groups), then the arrow toward the app, or Alt+digit | the command groups, then the items of one |
 | Everything | tap, or swipe diagonally | click the nook | Alt+M | a grid of tiles by command group; unavailable ones dimmed with the reason |
 | Find | the search icon, or just type | the search icon, or just type | Mod+K | the app's [search](./?c=%2Fsearch.md) inside the menu (a filter over the commands when nook has no search driver) |
 
-**Nook options** is the nook's own menu: the guide, **Move nook** and the nook's preferences for this app. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it. Swipe sensitivity is a group of radio items, one checked; Vibration and Hints while holding a key are checkbox items. Escape or ← in a submenu closes just that list, with focus back on its row; a second Escape closes the menu and returns focus to the nook. On a tablet the touch popover has a Close button, as the phone sheet does; a menu opened with a finger or the mouse shows no focus ring until a key is pressed.
+**Nook options** is the nook's own menu: the guide, **Move nook** and the nook's preferences for this app. Open it by holding and letting go on touch, or with right-click, Shift+F10 or Alt+, on desktop. Apps cannot add to it. Swipe sensitivity is a group of radio items, one checked; Vibration and Hints while holding a key are checkbox items. Escape or ← in a submenu closes just that list, with focus back on its row; a second Escape closes the menu and returns focus to the app. On a phone the sheet's grip is the Close button, and on a tablet the popover closes with its scrim, Escape or Back; the options popover and sheet have no ✕. A menu opened with a finger or the mouse shows no focus ring until a key is pressed.
 
 **The menu** is a grid. The header holds a search icon, the nook's options and (on desktop) a close icon. Below it come the **quick items**, then one section per command group (with the group's icon, if it has one). Every command is a tile of at least 44 px: its icon, and for a toggle its on/off state (pressed), for a choice or range its current value. Tiles show only the icon by default: on desktop a tooltip names the item and its shortcut on hover and focus; on touch a long-press names it (see below). Turn on **Show labels** (`nook.labels`) to name every tile, and a command without an icon always shows its label. Unavailable tiles are dimmed in place; picking one shows its reason under the header.
 
-Arrow keys move through the grid as it is drawn (Left and Right along a row, Up and Down to the nearest tile in the next row, in either text direction), Home and End go to the ends of the row (with Ctrl, of the grid), and the grid is one Tab stop. Typing a character jumps to the search with it. Enter or Space runs a tile, Escape closes. Closing the menu puts focus back where it was: on the nook if that had it, otherwise on the element it left. On touch the quick items run from slot 1 nearest the thumb; with a pointer slot 1 is leftmost.
+Arrow keys move through the grid as it is drawn (Left and Right along a row, Up and Down to the nearest tile in the next row, in either text direction), Home and End go to the ends of the row (with Ctrl, of the grid), and the grid is one Tab stop. Typing a character jumps to the search with it. Enter or Space runs a tile, Escape closes. Closing the menu puts focus back on the app element that had it before, never on the nook. On touch the quick items run from slot 1 nearest the thumb; with a pointer slot 1 is leftmost.
 
 **Search** is the app's own [search](./?c=%2Fsearch.md), embedded: commands, settings and the app's sources. While the field holds a query the grid gives way to detailed results: each row has its icon, its name and details (group or source, description or match context, shortcut). A setting shows its live control in the row (a switch, a choice, a slider), so a value changes right in the results. A plain command closes the menu and runs; a choice or range asks in the same field. Mod+K, or the search icon, focuses the field while the menu is open. Escape clears the query, then leaves the search for the grid, then closes the menu; Android Back steps the same way.
 
@@ -46,7 +46,17 @@ There are six spots in each orientation: the four corners, and the middles of th
 
 The nook remembers one spot **per orientation**, for each app. A corner carries over to the other orientation until the person places the nook there. An edge middle maps to its nearest corner (the bottom corner on that side) until then. The default is the bottom corner on the person's side (the frame's `hand`, right unless set).
 
-**Moving it.** On touch, hold the handle until the ring fills, then drag: every spot on offer is outlined and the nearest one lit, a preview shows where it will land while the real handle stays put, and letting go places it. A cancel, a rotation or turning the nook off mid-drag leaves it where it was. With a keyboard or mouse, choose **Move nook** in nook options (or run `nook.move`): arrow keys pick the spot that way, Tab cycles, Enter places it, Escape cancels, and a click on an outline places it. A hold that is let go without moving still opens nook options.
+**Moving it.** With a mouse or pen, press the handle and drag (past 6 px; a plain click still opens the menu): the same outlines and preview appear, letting go places it and Escape cancels. On touch, hold the handle until the ring fills, then drag: every spot on offer is outlined and the nearest one lit, a preview shows where it will land while the real handle stays put, and letting go places it. A cancel, a rotation or turning the nook off mid-drag leaves it where it was. With a keyboard or mouse, choose **Move nook** in nook options (or run `nook.move`): arrow keys pick the spot that way, Tab cycles, Enter places it, Escape cancels, and a click on an outline places it. A hold that is let go without moving still opens nook options.
+
+**Blocking spots.** An app whose own controls would sit under the handle blocks those spots, separately for each orientation: the frame's `blockedPositions` property, `{portrait: [...], landscape: [...]}`, or the attributes `blocked-portrait` and `blocked-landscape` (spot names separated by spaces). A blocked spot is never offered: no outline while moving, no arrow or Tab stop, not accepted by `setPosition`. The default skips it (the nearest allowed spot on the person's side). A remembered spot that is blocked, or no longer exists, is replaced by the nearest allowed spot on the same edge, and that spot is stored for the orientation. Setting the property again re-evaluates at once. If every spot of an orientation is blocked, the nook stays where the rules put it and Move nook is not offered.
+
+```js
+// a player whose transport bar fills the bottom of a landscape screen
+frame.blockedPositions = {landscape: ['bottom-center', 'bottom-left', 'bottom-right']};
+```
+```html
+<x3ui-nook-frame app="player" blocked-landscape="bottom-center bottom-left bottom-right">
+```
 
 Everything opens **inward from the handle's edge**: the menu, options, tap presentations, hints and messages.
 
@@ -99,17 +109,25 @@ Details you can feel:
 
 - **Hold Alt (⌥)** for about half a second. The quick items appear beside the nook in one row, numbered **1 to N from left to right** like the digit row, each with its label. Press a digit while holding to run that item (a quick item you gave another key shows that key in place of its digit). Let go and the row disappears. The app's other Alt shortcuts are listed quietly below.
 - **Alt+digit** runs a quick item without waiting for the hold.
+- **Alt+← / Alt+→** (horizontal, like the touch swipe along the edge) opens the **quick items** as a numbered row; **Alt+↑ / Alt+↓** (vertical) opens the **groups** as a numbered list, each with its icon. Both are menus read by screen readers: each row has its name, its position, whether it is on or unavailable (and why), and a group says how many items it holds. Focus moves into the list and goes back to where it was when it closes.
+  - **Move** with the arrows along the list (← → in the row, ↑ ↓ in the list), Home and End; **Enter** or **Alt+digit** picks. A dimmed item says why instead of running; an item that asks (a choice, a range) asks as it does after Alt+digit.
+  - **Open a group:** the arrow toward the app (← when the nook is at the right, → at the left) or Alt+digit, Enter. Its items are numbered 1 to 9 again. Alt+↑ / ↓ moves a list's selection too, and Alt on the other axis switches between the row and the groups.
+  - **Type** to filter the list showing (the text appears in its header); Backspace edits the filter.
+  - **Backspace** goes back one level (items, groups, closed). The arrows never go back. **Escape** closes. Any other chord (Alt+M, Mod+K) or Tab closes it and does its own thing.
+  - The row's first tile is always at the left, like the digits.
 - A quick tap of Alt does nothing, and Alt doesn't show the row when used for something else: Alt+Shift (switching keyboard layout), Option-click, Alt-drag, VoiceOver's Control+Option, AltGr, typing with Option in a field, or Alt+Tab.
 - On a narrow window the row shows the slots that fit; Alt+digit still runs the rest.
 - **Sequences** such as `g d`: after a short pause, the keys that can follow appear beside the nook. The sequence waits for the next key, Escape, a click or a blur, with no timeout. By convention `g x` goes somewhere and `c x` creates something.
-- **When the nook button has keyboard focus**, the numbered strip shows: a digit picks, ↑ or Enter opens the menu. The button's tooltip stays away while the strip or a value row shows, for a mouse hover too.
-- **A quick item that asks, picked by key** (Alt+digit, or a digit on the focused nook button), answers in the same row. A choice turns the row into its options, numbered 1 to n, the current one marked: press a digit to pick; let go of Alt or press Escape to pick nothing. A range turns it into its value (with an Alt badge in the header only when the row was opened with Alt held): ← → step it (Shift for ×10, Home and End for the ends); let go of Alt (or press Enter) to set it, Escape to leave it as it was. Screen readers hear the options or value. A choice with more than nine options, a typed value or several parameters opens a panel at the nook (Tab between fields, Enter runs, Escape closes) or the menu's field.
+- **The nook button is not a Tab stop** (`tabindex="-1"`, and pressing it never takes focus from the app): the keyboard reaches the nook by its shortcuts. It stays a named button for screen readers and the pointer. Closing any nook surface puts focus back on the app's element that had it, never on the nook; with nothing focused before, nothing is. The tooltip stays away while the strip or a value row shows, for a mouse hover too.
+- **A quick item that asks, picked by key** (Alt+digit, or Enter in one of the arrow lists), answers in the same row. A choice turns the row into its options, numbered 1 to n, the current one marked: press a digit to pick; let go of Alt or press Escape to pick nothing. A range turns it into its value (with an Alt badge in the header only when the row was opened with Alt held): ← → step it (Shift for ×10, Home and End for the ends); let go of Alt (or press Enter) to set it, Escape to leave it as it was. Screen readers hear the options or value. A choice with more than nine options, a typed value or several parameters opens a panel at the nook (Tab between fields, Enter runs, Escape closes) or the menu's field.
 - **Hints while holding a key** (in nook options) turns the hold row and sequence hints off. Alt+digit keeps working.
 
 Every nook surface has a shortcut, and the person can remap any of them in the shortcut editor (`?`):
 
 | Surface | Command | Default |
 |---|---|---|
+| Quick items row | `nook.across` | Alt+← or Alt+→ |
+| Groups list | `nook.down` | Alt+↑ or Alt+↓ |
 | Quick item N | `quick.1` … `quick.9` | Alt+1 … Alt+9 (⌥1 … ⌥9). The editor lists the slots that hold an item |
 | Everything (the menu) | `nook.menu` | Alt+M (⌥M) |
 | Nook options | `nook.options` | Alt+, (⌥,) |
@@ -137,7 +155,7 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 
 ### Nook options
 
-Guide; Keyboard shortcuts (when nook has the [keymap](./?c=%2Fkeymap.md) driver and there is a keyboard-class pointer); Quick items; Move nook; Swipe sensitivity and Vibration (touch); Hints while holding a key (keyboard); Turn the nook off; Reset nook for this app. The two spots (portrait and landscape) are also settings, in the app's settings screen.
+Guide; Keyboard shortcuts (when nook has the [keymap](./?c=%2Fkeymap.md) driver and there is a keyboard-class pointer); Quick items; Show labels; Move nook (not offered when the app blocked every spot); Swipe sensitivity and Vibration (touch); Hints while holding a key (keyboard); Turn the nook off (only when the frame is `optional`); Reset nook for this app. The two spots (portrait and landscape) are also settings, in the app's settings screen.
 
 **Quick items** lets the person choose which commands fill the quick slots in the current context and in what order: move up, move down, remove, add any listed command with an icon, or go back to **Automatic** (the app's `quick` order). The same editor appears in the app's settings screen; a long-press on a tile in the menu pins or unpins it too.
 
@@ -208,7 +226,8 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | Attribute | Meaning |
 |---|---|
 | `app` | The id the nook loads saved shortcuts for. Default: the id given to [`install(document, {app})`](./?c=%2Finstall.md), else `app` |
-| `default` | `on` turns the nook on for people who haven't chosen (the default of `nook.enabled`). Default off |
+| `optional` | Lets people turn the nook off in this app (the "Turn the nook off" item in nook options, the `nook.enabled` setting in the settings screen and search). Without it the nook is always on, there is no off switch anywhere, and a remembered "off" is cleared. Also a property |
+| `default` | `off` (with `optional`) makes the nook start off for people who haven't chosen. Otherwise the nook starts on |
 | `hand` | The side of the default spot, the bottom corner: `right` (default) or `left`, until the person places the nook |
 
 **States** for the app's CSS: `:state(on)` or `:state(off)`. **Custom properties** the frame sets on itself, so the app's content inherits them: one per spot, `--x3-nook-inset-bottom-right`, `--x3-nook-inset-bottom-left`, `--x3-nook-inset-top-left`, `--x3-nook-inset-top-right`, `--x3-nook-inset-left-center`, `--x3-nook-inset-right-center`, `--x3-nook-inset-top-center` and `--x3-nook-inset-bottom-center`. A property is the handle's footprint (half its size plus 8 px) while the nook is at that spot and on, and `0px` otherwise, so a bar pads itself with `padding-right: var(--x3-nook-inset-bottom-right, 0px)` and nothing in it is covered, wherever the person puts the nook.
@@ -317,7 +336,7 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 
 | Setting | Holds |
 |---|---|
-| `nook.enabled` | on or off; the frame's `default` until the person chooses |
+| `nook.enabled` | on or off (only offered when the frame is `optional`); on until the person chooses |
 | `nook.portrait` | the spot while the screen is taller than wide: `bottom-right`, `bottom-left`, `top-left`, `top-right`, `left-center` or `right-center`; `auto` (default) carries the other orientation's corner over |
 | `nook.landscape` | the spot while the screen is wider than tall: the four corners, `top-center` or `bottom-center`; `auto` by default |
 | `nook.quick` | the person's quick items: a list (every context), or `{[context]: list}` (a context is the names of the context-bound quick items that hold, comma-joined; `''` when none), or `null` for the app's order |
@@ -367,7 +386,9 @@ Nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so t
 | `mode` | `on` or `off` |
 | `position` | the spot now: `bottom-right`, `bottom-left`, `top-left`, `top-right`, `left-center`, `right-center`, `top-center` or `bottom-center` |
 | `orientation` | `portrait` or `landscape` |
-| `spots` | the spots on offer in this orientation |
+| `spots` | the spots on offer in this orientation (the app's blocked ones left out) |
+| `blockedPositions` | the spots the app blocks, `{portrait: [...], landscape: [...]}`; settable. See Blocking spots |
+| `movable` | whether any spot is on offer in this orientation |
 | `placement` | the [place](./?c=%2Fplace-layers.md) placement that opens inward from the handle |
 | `quick()` | the quick slots now, in order: states of the commands, for the current context |
 | `quickContext()` | the current quick context: the names of the context-bound quick items that hold, comma-joined |

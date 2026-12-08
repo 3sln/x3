@@ -472,7 +472,7 @@ export default function attach(nook) {
             g.moved = true;
             win.clearTimeout(g.holdT);
             hide();
-            if (g.held) { g.phase = 'move'; startMove(g); } // held, then dragged: move the nook
+            if (g.held && nook.movable) { g.phase = 'move'; startMove(g); } // held, then dragged: move the nook
             else g.held = false; // past the slop before the ring filled: never a hold
           }
           if (g.phase === 'move') return g.mv?.at(g.x, g.y);
@@ -496,7 +496,7 @@ export default function attach(nook) {
           else if (g.phase === 'menu') {
             g.back = d < TH.originR;
             const go = !g.back && away(g) >= TH.menuCommit;
-            g.pill.textContent = g.back ? T('Let go to cancel') : go ? T('Let go to open the menu') : T('Everything here');
+            g.pill.textContent = g.back ? T('Let go to cancel') : go ? T('Let go to open the menu') : T('Let go for the menu');
             g.pill.toggleAttribute('data-go', go);
             const n = g.b.away, py = g.y + n.y * 60;
             keep(at(g.pill, g.x + n.x * 60, n.y < 0 ? Math.max(48, py) : py));
@@ -518,6 +518,7 @@ export default function attach(nook) {
       const menu = e => { if (G && G.ptype !== 'mouse') { e.preventDefault(); e.stopImmediatePropagation(); } };
       h.addEventListener('click', click, true);
       h.addEventListener('contextmenu', menu, true);
+      h.dataset.gestures = ''; // this layer takes every pointer here (the keyboard layer's mouse drag stands aside)
       // a resize or rotation mid-swipe: the nook has moved, so letting go runs nothing
       const resized = () => { if (G) drag.abort(); };
       win.addEventListener('resize', resized);
@@ -526,6 +527,7 @@ export default function attach(nook) {
         win.removeEventListener('resize', resized);
         h.removeEventListener('click', click, true);
         h.removeEventListener('contextmenu', menu, true);
+        delete h.dataset.gestures;
         if (G) end(true);
       };
     },

@@ -29,7 +29,7 @@ const stored = id => JSON.parse(localStorage.getItem(`x3ui:v1:app:grid:settings:
 function mount() {
   const f = document.createElement('x3ui-nook-frame');
   f.setAttribute('app', 'grid');
-  f.setAttribute('default', 'on');
+  f.setAttribute('optional', '');
   f.innerHTML = '<main><input id="field"></main>';
   document.body.append(f);
   made.push(f);
@@ -82,7 +82,7 @@ describe('nook menu: the grid', () => {
     expect(s.map(x => x[0])).to.include.members(['Playback', 'Library', 'App', 'Nook']);
     expect(s.find(x => x[0] === 'Playback')[1]).to.equal('play');
     expect(s.find(x => x[0] === 'Library')[1]).to.equal('library');
-    expect(s.at(-1)[0]).to.equal('Nook');
+    expect(s.slice(-2).map(x => x[0]), 'nook own groups last').to.include('Nook');
   });
 
   it('tiles are at least 44px, the columns are even, and a tile has a name for assistive tech', async () => {

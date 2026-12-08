@@ -18,10 +18,10 @@ export async function phone(w, h, {on = true, app = 'ph', hand} = {}) {
   const nook = installNook(ui, {commands: sp.commands, settings: sp.settings});
   const f = doc.createElement('x3ui-nook-frame');
   f.setAttribute('app', app);
-  if (on) f.setAttribute('default', 'on');
+  if (!on) f.setAttribute('optional', '');
   if (hand) f.setAttribute('hand', hand);
   doc.body.append(f);
-  await f.setPref({hinted: true});
+  await f.setPref({hinted: true, ...(on ? {} : {enabled: false})});
   await frames(2);
   const size = (nw, nh) => { fr.style.inlineSize = `${nw}px`; fr.style.blockSize = `${nh}px`; return frames(3); };
   const dispose = async () => {

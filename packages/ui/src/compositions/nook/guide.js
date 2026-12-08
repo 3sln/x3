@@ -51,9 +51,11 @@ const TOUCH = [
 ];
 const KEYS = [
   ['menu', 'Click the nook: everything here, with a field to find an action.', 'nook.menu'],
-  ['click', 'Click an item in the menu\'s top row to run it.'],
-  ['quick', 'Hold Alt: the quick items appear beside the nook, numbered.', (ui, keys) => (keys?.isMac ? '⌥' : ui.i18n.text(ui.doc.body, tr => tr('Alt'), 'x3ui.keymap'))],
-  ['digit', 'Press a number while you hold it to run that item.', 'quick.1'],
+  ['click', 'Click an item in the menu to run it.'],
+  ['across', 'Press Alt and an arrow, left or right: your quick items, numbered. Press a number to run one.', 'nook.across'],
+  ['down', 'Press Alt and an arrow, up or down: the groups, numbered. Press the arrow toward the app to open one; Backspace goes back.', 'nook.down'],
+  ['quick', 'Or hold Alt: the quick items appear beside the nook, numbered.', (ui, keys) => (keys?.isMac ? '⌥' : ui.i18n.text(ui.doc.body, tr => tr('Alt'), 'x3ui.keymap'))],
+  ['digit', 'Press a number with Alt to run an item without opening anything.', 'quick.1'],
   ['seq', 'Type g, pause, then s: the keys that can follow appear by the nook.', (ui, keys) => keys?.format('G S')],
   ['find', 'Find any action by name.', 'nook.find'],
   ['keys', 'See every shortcut, and change any of them.', 'nook.keys'],
@@ -108,7 +110,7 @@ export function open(nook, view, {ui}) {
     const s = m?.source;
     if (s === 'strip') done(step === 'speed' ? 'speed' : 'strip');
     if (s === 'nook' && step === 'speed') done('speed'); // picked from the options that replace the strip
-    if (s === 'menu' || s === 'nook') done('click'); // from the menu's quick row or its list: the pointer's way
+    if (s === 'menu' || s === 'nook') done('click'); // from the menu's quick items or its tiles: the pointer's way
     if (s === 'alt-digit' || s === 'handle') done('digit');
     if (s === 'key' && step === 'star') done('seq');
   };

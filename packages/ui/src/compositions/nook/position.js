@@ -43,6 +43,21 @@ export function resolveSpot(prefs, orientation, side = 'right') {
   return ALL.includes(theirs) ? cornerOf(theirs, side) : `bottom-${side}`;
 }
 
+/**
+ * `resolveSpot`, with the spots the app blocks left out: `blocked` lists spot names for `orientation`. A spot that is
+ * blocked (or not a spot of this orientation) is replaced by the nearest allowed one by geometry, preferring the same
+ * edge; with every spot blocked the unblocked rule's answer stands.
+ */
+export function allowedSpot(prefs, orientation, side = 'right', blocked = [], width = 1, height = 1) {
+  const spot = resolveSpot(prefs, orientation, side), ok = SPOTS[orientation].filter(s => !blocked.includes(s));
+  if (!ok.length || ok.includes(spot)) return spot;
+  // a remembered spot keeps its edge; the default (nothing valid remembered here) keeps the person's side
+  const placed = SPOTS[orientation].includes(prefs?.[orientation]), side0 = sideOf(spot);
+  const same = ok.filter(s => (placed ? edgeOf(s) === edgeOf(spot) : sideOf(s) === side0));
+  const [x, y] = pointOf(spot, width, height);
+  return nearest(x, y, width, height, same.length ? same : ok);
+}
+
 /** The point a spot anchors to, in a `width` by `height` viewport. */
 export function pointOf(spot, width, height) {
   const e = edgeOf(spot), s = sideOf(spot);

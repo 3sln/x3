@@ -232,11 +232,11 @@ function build(nook, ui) {
   });
 
   const label = () => {
-    $('.mhd span').textContent = T('Everything here');
+    $('.mhd span').textContent = T('Menu');
     $('.opt').setAttribute('aria-label', T('Nook options'));
     $('.cl').setAttribute('aria-label', ui.i18n.text(pop, tr => tr('Close'), 'x3ui'));
     find.setAttribute('aria-label', T('Search'));
-    pop.setAttribute('label', T('Nook'));
+    pop.setAttribute('label', T('Menu'));
   };
 
   async function run(b) {
@@ -285,7 +285,7 @@ function build(nook, ui) {
     find.setAttribute('aria-pressed', 'false');
     pop.removeAttribute('data-q');
     anchor?.setAttribute('aria-expanded', 'false');
-    restoreFocus(doc, back ?? anchor, within);
+    restoreFocus(doc, back ?? (anchor === nook.handle ? null : anchor), within); // never the handle
     const name = after;
     after = null;
     if (name) setTimeout(() => cmds.invoke(name, undefined, {source: 'nook'}), 0); // once focus is back
@@ -316,7 +316,7 @@ function build(nook, ui) {
       nook.addEventListener('x3ui-nook-change', lab);
       offs.push(() => nook.removeEventListener('x3ui-nook-change', lab));
       // Mod+K reaches the menu's own search while it is open
-      offs.push(cmds.register({name: 'nook.find', label: T('Search'), icon: 'search', group: T('Nook'), keys: ['Mod+K'], allowInEditable: true, overLayers: true, listed: false, priority: 100, run: () => enter()}));
+      offs.push(cmds.register({name: 'nook.find', label: T('Search'), icon: 'search', group: undefined, keys: ['Mod+K'], allowInEditable: true, overLayers: true, listed: false, priority: 100, run: () => enter()}));
       const thaw = cmds.flags?.freeze();
       if (thaw) offs.push(thaw);
       pop.show(from);

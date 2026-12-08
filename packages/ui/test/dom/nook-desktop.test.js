@@ -48,7 +48,7 @@ async function rig({mac = false, layout = US, cmds = [], hand, body = ''} = {}) 
   const ui = install(doc), sp = spine(ui), keymap = installKeymap(ui, {keys: sp.keys}), nook = installNook(ui, {commands: sp.commands, settings: sp.settings, keymap});
   drivers.set(fr, [nook, keymap, sp.commands, sp.keys, sp.flags]);
   sp.commands.register(cmds);
-  doc.body.innerHTML = `<x3ui-nook-frame app="d" default="on"${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
+  doc.body.innerHTML = `<x3ui-nook-frame app="d" optional${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
     <input id="field"><div id="host"></div>${body}</main></x3ui-nook-frame>`;
   const f = doc.querySelector('x3ui-nook-frame');
   expect(await until(() => f.root.querySelector('x3ui-key-hints') && sp.commands.get('quick.1')), 'keyboard layer attached').to.equal(true);
@@ -202,20 +202,19 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(vol.getValue()).to.equal(1);
     });
 
-    it('keyboard only: the focused nook button, a digit, then the arrows and Enter (no Alt held)', async () => {
+    it('keyboard only: Alt+arrow opens the row, Enter on a range asks in the row, arrows step it, Enter sets (no Alt held)', async () => {
       const vol = cell(5);
       const r = await rig({mac, cmds: [item('p.vol', 90, {kind: 'range', label: 'Volume', min: 0, max: 10, step: 1, value: vol, run: v => vol.setValue(v)})]});
-      const h = r.handle();
-      h.focus();
-      r.down({key: '1', code: 'Digit1'}, h);
+      r.down({key: 'ArrowRight', code: 'ArrowRight', altKey: true});
+      expect(await until(() => r.f.root.querySelector('.kn [role=menuitem]'))).to.not.equal(null);
+      r.down({key: 'Enter', code: 'Enter'});
       expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
       expect(r.card().querySelector('.hd').textContent).to.include('Enter sets');
-      r.down({key: 'ArrowUp', code: 'ArrowUp'}, h);
+      r.down({key: 'ArrowUp', code: 'ArrowUp'});
       expect(r.menu(), 'the arrow belongs to the readout, not the menu').to.equal(null);
-      r.down({key: 'Enter', code: 'Enter'}, h);
+      r.down({key: 'Enter', code: 'Enter'});
       expect(await until(() => vol.getValue() === 6)).to.equal(true);
       expect(r.f.root.querySelector('.sr').textContent).to.equal('Volume: 6');
-      expect(await until(() => r.card()?.dataset.kind === 'focus' && r.shown()), 'the nook still has focus: its numbered strip stays').to.equal(true);
     });
 
     it('a choice with more options than fit (hintMax) asks in the menu instead', async () => {
@@ -305,23 +304,6 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(await until(() => !r.hints().matches(':popover-open'))).to.equal(true);
     }).timeout(6000);
 
-    it('the handle: keyboard focus shows the badged strip, a digit picks, ArrowUp opens the menu, the tooltip goes beside it', async () => {
-      const r = await rig({mac, cmds: three()});
-      const h = r.handle();
-      r.down({key: 'Tab', code: 'Tab'}, r.doc.body);
-      h.focus({focusVisible: true});
-      expect(h.matches(':focus-visible')).to.equal(true);
-      expect(await until(r.shown)).to.equal(true);
-      expect(r.card().dataset.kind).to.equal('focus');
-      expect(h.dataset.tipPlacement).to.equal('left', 'right hand: the tooltip goes toward the page');
-      expect(r.down({key: '2', code: 'Digit2'}, h).defaultPrevented).to.equal(true);
-      expect(await until(() => runs.length)).to.equal(true);
-      expect(runs[0][0]).to.equal('a.two');
-      r.down({key: 'ArrowUp', code: 'ArrowUp'}, h);
-      expect(await until(() => r.menu()?.open)).to.equal(true);
-      expect(r.shown()).to.equal(false, 'focus moved into the menu');
-    });
-
     it('suspended under an app modal: no nook keys, no hold strip; nook.enabled stays reachable', async () => {
       const r = await rig({mac, cmds: three(), body: '<dialog id="dlg"><button>OK</button></dialog>'});
       r.doc.getElementById('dlg').showModal();
@@ -337,41 +319,9 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(r.sp.commands.get('nook.enabled').enabled).to.equal(true);
     });
 
-    it('in a modal with a nook scope, Alt+digit and the handle\'s strip work inside it', async () => {
-      const r = await rig({mac, cmds: three(), body: '<dialog id="rd"><p>Reader</p></dialog>'});
-      const dlg = r.doc.getElementById('rd');
-      r.nook.scope('reader', [item('r.close', 1, {label: 'Close reader', run: () => { runs.push(['r.close']); }})], {layer: dlg});
-      dlg.showModal();
-      expect(await until(() => r.f.scoped)).to.equal(true);
-      r.down({key: 'Tab', code: 'Tab'}, r.doc.body);
-      r.handle().focus({focusVisible: true});
-      expect(await until(r.shown)).to.equal(true);
-      expect(dlg.contains(r.card().getRootNode().host)).to.equal(true, 'the strip lives in the modal');
-      expect([...r.card().querySelectorAll('.q')].map(q => q.dataset.name)).to.deep.equal(['r.close']);
-      r.handle().blur();
-      const d = digit(1);
-      r.alt(d.code, d.pc, d.mac, r.doc.body);
-      expect(await until(() => runs.length)).to.equal(true);
-      expect(runs[0][0]).to.equal('r.close');
-    });
 
-    it('in a modal with a nook scope, holding Alt shows that scope\'s quick items (keymap holdOverLayers opt-in); a plain modal still shows nothing', async () => {
-      const r = await rig({mac, cmds: three(), body: '<dialog id="rd"><p>Reader</p></dialog>'});
-      const dlg = r.doc.getElementById('rd');
-      const off = r.nook.scope('reader', [item('r.size', 2), item('r.close', 1)], {layer: dlg});
-      dlg.showModal();
-      expect(await until(() => r.f.scoped)).to.equal(true);
-      r.altDown(dlg);
-      expect(await until(r.shown)).to.equal(true);
-      expect([...r.card().querySelectorAll('.q')].map(q => q.dataset.name)).to.deep.equal(['r.size', 'r.close']);
-      r.altUp();
-      off();
-      expect(await until(() => r.f.suspended)).to.equal(true, 'no scope: an ordinary modal');
-      r.altDown(dlg);
-      await sleep(120);
-      expect(r.shown()).to.equal(false);
-      r.altUp();
-    });
+
+
 
     it('the person\'s hold-hints switch (nook options) turns the hold strip off and on', async () => {
       const r = await rig({mac, cmds: three()});
@@ -539,20 +489,6 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       r.doc.querySelector('dialog[open]').close();
     });
 
-    it('ND-06: leaving a range readout (Enter or Escape) keeps the focused nook\'s numbered strip', async () => {
-      const vol = cell(5);
-      const r = await rig({mac, cmds: [item('p.vol', 90, {kind: 'range', label: 'Volume', min: 0, max: 10, step: 1, value: vol, run: v => vol.setValue(v)})]});
-      const h = r.handle();
-      h.focus();
-      r.down({key: '1', code: 'Digit1'}, h);
-      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
-      r.down({key: 'Escape', code: 'Escape'}, h);
-      expect(await until(() => r.card()?.dataset.kind === 'focus' && r.shown()), 'the strip is back after Escape').to.equal(true);
-      expect(vol.getValue()).to.equal(5);
-      h.blur();
-      expect(await until(() => !r.shown()), 'and goes when focus leaves').to.equal(true);
-    });
-
     it('the hold row\'s digits are 12 px in the label colour (not the faintest text)', async () => {
       const r = await rig({mac, cmds: three()});
       r.altDown();
@@ -588,34 +524,6 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       }
     });
 
-    it('ND2-K3: a range opened from the focused nook (no Alt) has no Alt badge; opened with Alt held it has one', async () => {
-      const vol = cell(5);
-      const r = await rig({mac, cmds: [item('p.vol', 90, {kind: 'range', label: 'Volume', min: 0, max: 10, step: 1, value: vol, run: v => vol.setValue(v)})]});
-      const h = r.handle();
-      h.focus();
-      r.down({key: '1', code: 'Digit1'}, h);
-      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
-      expect(r.card().querySelector('.hd kbd'), 'no modifier chip').to.equal(null);
-      r.down({key: 'Escape', code: 'Escape'}, h);
-      await until(() => r.card()?.dataset.kind === 'focus');
-      h.blur();
-      await until(() => !r.shown());
-      const one = digit(1);
-      r.alt(one.code, one.pc, one.mac);
-      expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
-      expect(r.card().querySelector('.hd kbd'), 'the chip is there when Alt is held').to.not.equal(null);
-      r.down({key: 'Escape', code: 'Escape'});
-    });
-
-    it('ND2-K2: the nook\'s tooltip does not show over the focused nook\'s strip', async () => {
-      const r = await rig({mac, cmds: three()});
-      const h = r.handle();
-      h.focus();
-      expect(await until(() => r.card()?.dataset.kind === 'focus' && r.shown())).to.equal(true);
-      await sleep(600); // the tooltip's keyboard-focus delay is 250 ms
-      expect([...r.doc.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open')), 'no tooltip on the strip').to.equal(false);
-      h.blur();
-    });
 
     it('ND2-K1: after quick.1 is remapped the hold row labels slot 1 with its new key, and its digit label returns with the default', async () => {
       const r = await rig({mac, cmds: three()});
@@ -643,25 +551,225 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
  });
 
   describe(`nook desktop trial round 3 (P5.38) on ${name}`, () => {
-    it('ND2-K2: a mouse hover on the focused nook shows no tooltip over its strip', async () => {
-      const r = await rig({mac, cmds: three()});
-      Object.assign(r.win.frameElement.style, {width: '600px', height: '460px'}); // the handle is within the page's viewport
-      await sleep(100);
-      const at = () => { const b = r.handle().firstChild.getBoundingClientRect(), fb = r.win.frameElement.getBoundingClientRect(); return {x: fb.left + b.left + b.width / 2, y: fb.top + b.top + b.height / 2}; };
-      const tip = () => [...r.doc.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open'));
-      await executeServerCommand('mouse', {type: 'move', ...at()});
-      expect(await until(tip), 'control: a hover on the bare nook names it').to.equal(true);
-      await executeServerCommand('mouse', {type: 'move', x: 590, y: 5});
-      expect(await until(() => !tip())).to.equal(true);
-      const h = r.handle();
-      h.focus();
-      expect(await until(() => r.card()?.dataset.kind === 'focus' && r.shown())).to.equal(true);
-      await sleep(0);
-      await executeServerCommand('mouse', {type: 'move', ...at()});
-      await sleep(900); // the tooltip's hover delay is 550 ms
-      expect([...r.doc.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open')), 'no tooltip on the strip').to.equal(false);
-      h.blur();
-      await executeServerCommand('mouse', {type: 'move', x: 890, y: 5});
+
+  });
+}
+
+// P5.52: arrows instead of swipes (nook/lists.js), and the mouse drag that moves the nook.
+const grouped = () => [
+  item('p.play', 90, {label: 'Play', group: 'Playback', icon: 'play'}), item('p.skip', 80, {label: 'Skip', group: 'Playback', icon: 'forward', disabled: 'nothing queued'}),
+  item('p.bell', undefined, {label: 'Bell', group: 'Alerts', icon: 'bell', kind: 'toggle', value: cell(false)}), item('p.loud', undefined, {label: 'Loud', group: 'Alerts', icon: 'bell'}),
+];
+for (const [name, mac] of [['PC', false], ['Mac', true]]) {
+  describe(`nook desktop keys on ${name} (P5.52)`, () => {
+    const key = (r, k, init = {}) => r.down({key: k, code: k.length === 1 ? `Key${k.toUpperCase()}` : k, ...init});
+    const list = r => r.f.root.querySelector('.kn');
+    const rows = r => [...r.f.root.querySelectorAll('.kn [role^=menuitem]')];
+    const open = async (r, k) => { key(r, k, {altKey: true}); expect(await until(() => list(r)?.matches(':popover-open') && rows(r).length), `${k} opens a list`).to.equal(true); };
+    const cur = r => r.f.root.querySelector('.kn [data-cur]')?.textContent;
+    const alt2 = r => key(r, '2', {altKey: true, code: 'Digit2'});
+
+    it('Alt+Right / Alt+Left: the quick row, numbered; arrows move, Enter runs, focus returns', async () => {
+      const r = await rig({mac, cmds: grouped()});
+      await open(r, 'ArrowRight');
+      expect(rows(r).map(x => `${x.getAttribute('aria-posinset')}/${x.getAttribute('aria-setsize')}`)).to.deep.equal(['1/2', '2/2']);
+      expect(r.f.root.querySelector('.kn [role=menu]').getAttribute('aria-label')).to.equal('Quick items');
+      expect(r.f.root.activeElement?.getAttribute('role'), 'the list has focus').to.equal('menu');
+      key(r, 'ArrowRight');
+      expect(cur(r)).to.contain('Skip');
+      key(r, 'ArrowLeft');
+      expect(cur(r)).to.contain('Play');
+      key(r, 'Enter');
+      expect(await until(() => runs.length)).to.equal(true);
+      expect(runs[0][0]).to.equal('p.play');
+      expect(list(r), 'closed').to.equal(null);
+    });
+
+    it('Alt+Down: the groups with icons; Alt+digit opens one, whose items are numbered again; Alt+digit runs an item', async () => {
+      const r = await rig({mac, cmds: grouped()});
+      r.doc.getElementById('btn').focus();
+      await open(r, 'ArrowDown');
+      const labels = () => rows(r).map(x => x.querySelector('span').textContent);
+      expect(labels()).to.deep.equal(['Playback', 'Alerts']);
+      expect(r.f.root.querySelector('.kn x3ui-icon'), 'rows carry icons').to.not.equal(null);
+      expect(r.f.root.activeElement?.getAttribute('role'), 'the list has focus').to.equal('menu');
+      alt2(r);
+      expect(await until(() => labels().join() === 'Bell,Loud')).to.equal(true);
+      expect(rows(r)[0].getAttribute('role')).to.equal('menuitemcheckbox');
+      alt2(r);
+      expect(await until(() => runs.length)).to.equal(true);
+      expect(runs[0][0]).to.equal('p.loud');
+      expect(r.doc.activeElement.id, 'focus is back').to.equal('btn');
+    });
+
+    it('the arrow toward the app expands a group; plain arrows never go back; Backspace goes back, then closes; Escape closes', async () => {
+      const r = await rig({mac, cmds: grouped()});
+      await open(r, 'ArrowUp');
+      key(r, 'ArrowDown');
+      expect(cur(r)).to.contain('Alerts');
+      key(r, 'ArrowLeft', {altKey: true}); // the default spot is bottom-right: inward is left
+      expect(await until(() => rows(r).length && rows(r)[0].textContent.includes('Bell'))).to.equal(true);
+      key(r, 'ArrowUp');
+      key(r, 'ArrowRight');
+      key(r, 'ArrowLeft');
+      expect(rows(r)[0].textContent, 'arrows stay in the items').to.contain('Bell');
+      key(r, 'Backspace');
+      expect(await until(() => rows(r)[0]?.textContent.includes('Playback'))).to.equal(true);
+      expect(cur(r), 'back on the group it came from').to.contain('Alerts');
+      key(r, 'Backspace');
+      expect(await until(() => !list(r))).to.equal(true);
+      await open(r, 'ArrowUp');
+      key(r, 'Escape');
+      expect(await until(() => !list(r))).to.equal(true);
+    });
+
+    it('typing filters the showing list; Backspace edits the filter before it goes back', async () => {
+      const r = await rig({mac, cmds: grouped()});
+      await open(r, 'ArrowDown');
+      key(r, 'a');
+      key(r, 'l');
+      expect(await until(() => rows(r).length === 1 && cur(r).includes('Alerts'))).to.equal(true);
+      key(r, 'z');
+      expect(await until(() => rows(r).length === 0 && /Nothing matches/.test(list(r).textContent))).to.equal(true);
+      key(r, 'Backspace'); key(r, 'Backspace'); key(r, 'Backspace');
+      expect(await until(() => rows(r).length === 2), 'the filter is empty again, still open').to.equal(true);
+      expect(!!list(r)).to.equal(true);
+    });
+
+    it('a dimmed item says why instead of running; Tab closes the list and goes on', async () => {
+      const r = await rig({mac, cmds: grouped()});
+      await open(r, 'ArrowRight');
+      alt2(r);
+      expect(rows(r).length, 'still open').to.equal(2);
+      expect(runs.length).to.equal(0);
+      expect(rows(r)[1].getAttribute('aria-label')).to.contain('nothing queued');
+      key(r, 'Tab');
+      expect(await until(() => !list(r))).to.equal(true);
     });
   });
 }
+
+describe('nook desktop: a mouse drags the nook to move it (P5.52)', () => {
+  const mouse = (type, x, y) => executeServerCommand('mouse', {type, x: Math.round(x), y: Math.round(y)});
+  const at = r => { const b = r.handle().firstChild.getBoundingClientRect(), fb = r.win.frameElement.getBoundingClientRect(); return {x: fb.left + b.left + b.width / 2, y: fb.top + b.top + b.height / 2, fx: fb.left, fy: fb.top}; };
+  const small = async () => { const r = await rig({cmds: grouped()}); Object.assign(r.win.frameElement.style, {width: '600px', height: '460px'}); await sleep(120); return r; };
+
+  it('a press and a drag past a few px outlines the spots, the nearest lights, release places it, and no menu opens', async () => {
+    const r = await small(), p = at(r);
+    await mouse('move', p.x, p.y);
+    await mouse('down', p.x, p.y);
+    await mouse('move', p.x - 20, p.y - 20);
+    await mouse('move', p.fx + 8, p.fy + 8);
+    expect(await until(() => r.f.root.querySelectorAll('.mv .z').length === r.f.spots.length), 'outlines').to.equal(true);
+    expect(r.f.root.querySelector('.mv .z[data-near]').dataset.pos).to.equal('top-left');
+    await mouse('up', p.fx + 8, p.fy + 8);
+    expect(await until(() => r.f.position === 'top-left'), 'moved').to.equal(true);
+    await sleep(80);
+    expect(r.menu(), 'the click after a drag opens nothing').to.equal(null);
+    expect(r.f.root.querySelector('.mv')).to.equal(null);
+  });
+
+  it('a plain click still opens the menu; Escape cancels a drag', async () => {
+    const r = await small(), p = at(r), from = r.f.position;
+    await mouse('click', p.x, p.y);
+    expect(await until(() => r.menu()), 'a click opens the menu').to.not.equal(null);
+    r.f.close();
+    await mouse('move', p.x, p.y);
+    await mouse('down', p.x, p.y);
+    await mouse('move', p.x - 30, p.y - 30);
+    expect(await until(() => r.f.root.querySelector('.mv .z'))).to.not.equal(null);
+    r.down({key: 'Escape', code: 'Escape'});
+    expect(await until(() => !r.f.root.querySelector('.mv'))).to.equal(true);
+    await mouse('up', p.fx + 8, p.fy + 8);
+    await sleep(80);
+    expect(r.f.position, 'unchanged').to.equal(from);
+  });
+});
+
+describe('nook desktop: Escape in the full menu closes it and nothing else opens (P5.52)', () => {
+  const menuOpen = r => !!r.menu()?.matches(':popover-open, [open]');
+  const nothing = r => !r.shown() && !r.f.root.querySelector('.kn');
+  const escape = async r => { r.down({key: 'Escape', code: 'Escape'}, r.f.root.querySelector('x3ui-popover.menu input, x3ui-popover.menu [tabindex="0"], x3ui-popover.menu button') ?? r.doc.activeElement); await sleep(250); };
+  const via = {
+    'a click on the nook': async r => { r.handle().click(); },
+    'Alt+M': async r => { r.alt('KeyM', 'm', 'µ'); },
+    'Alt+M from the groups list': async r => { r.down({key: 'ArrowDown', code: 'ArrowDown', altKey: true}); await until(() => r.f.root.querySelector('.kn')); r.alt('KeyM', 'm', 'µ'); },
+  };
+  for (const [how, open] of Object.entries(via)) {
+    it(`${how}: Escape closes the menu, focus goes back, no quick row or list appears`, async () => {
+      const r = await rig({cmds: grouped()});
+      const btn = r.doc.getElementById('btn');
+      btn.focus();
+      await open(r);
+      expect(await until(() => r.menu() && menuOpen(r)), 'the menu opened').to.equal(true);
+      await sleep(150);
+      await escape(r);
+      expect(await until(() => !menuOpen(r)), 'closed').to.equal(true);
+      await sleep(250);
+      expect(nothing(r), 'no quick row, hint or list').to.equal(true);
+      expect(r.doc.activeElement === btn || r.doc.activeElement === r.f, 'focus is back where it was').to.equal(true);
+    });
+  }
+});
+
+describe('nook desktop: hovering the nook shows the quick items (P5.52)', () => {
+  const mouse = (type, x, y) => executeServerCommand('mouse', {type, x: Math.round(x), y: Math.round(y)});
+  const at = r => { const b = r.handle().firstChild.getBoundingClientRect(), fb = r.win.frameElement.getBoundingClientRect(); return {x: fb.left + b.left + b.width / 2, y: fb.top + b.top + b.height / 2}; };
+  const small = async () => { const r = await rig({cmds: grouped()}); Object.assign(r.win.frameElement.style, {width: '600px', height: '460px'}); await sleep(120); return r; };
+  const hover = r => r.card()?.dataset.kind === 'hover' && r.shown();
+
+  it('a mouse over the handle shows the strip after the intent delay, it is not focused, a click on an item runs it, moving away hides it', async () => {
+    const r = await small(), p = at(r);
+    await mouse('move', 590, 5);
+    await mouse('move', p.x, p.y);
+    expect(hover(r), 'not at once').to.equal(false);
+    expect(await until(() => hover(r), 1500), 'after the delay').to.equal(true);
+    expect(r.f.root.activeElement, 'it takes no focus').to.equal(null);
+    expect(r.card().hasAttribute('inert'), 'clickable').to.equal(false);
+    r.card().querySelector('.q').click();
+    expect(await until(() => runs.length)).to.equal(true);
+    expect(runs[0][0]).to.equal('p.play');
+    expect(await until(() => !r.shown()), 'running an item closes it').to.equal(true);
+    await mouse('move', 590, 5);
+    await mouse('move', p.x, p.y);
+    expect(await until(() => hover(r), 1500)).to.equal(true);
+    await mouse('move', 590, 5);
+    expect(await until(() => !r.shown(), 1500), 'moving away hides it after the grace').to.equal(true);
+  });
+
+  it('touch never shows it; nothing shows on focus', async () => {
+    const r = await small();
+    r.handle().dispatchEvent(new r.win.PointerEvent('pointerenter', {pointerType: 'touch'}));
+    await sleep(500);
+    expect(r.shown()).to.equal(false);
+    r.handle().focus();
+    await sleep(100);
+    expect(r.shown(), 'no focus strip').to.equal(false);
+    expect(r.handle().tabIndex, 'out of the Tab order').to.equal(-1);
+  });
+});
+
+describe('nook desktop: the nook\'s own shortcuts are off while a modal covers it (P5.52)', () => {
+  it('Alt+M, Alt+arrows, Alt+1 and Alt+, do nothing under a modal dialog, and work again after it closes', async () => {
+    const r = await rig({cmds: grouped(), body: '<dialog id="md"><p>Modal</p></dialog>'});
+    const dlg = r.doc.getElementById('md');
+    dlg.showModal();
+    await sleep(80);
+    r.alt('KeyM', 'm', 'µ', dlg);
+    r.down({key: 'ArrowRight', code: 'ArrowRight', altKey: true}, dlg);
+    r.down({key: 'ArrowDown', code: 'ArrowDown', altKey: true}, dlg);
+    r.alt('Digit1', '1', '¡', dlg);
+    r.alt('Comma', ',', '≤', dlg);
+    await sleep(300);
+    expect(r.menu(), 'no menu').to.equal(null);
+    expect(r.f.root.querySelector('.kn'), 'no list').to.equal(null);
+    expect(r.options(), 'no options').to.equal(null);
+    expect(runs.length, 'no quick item ran').to.equal(0);
+    dlg.close();
+    await sleep(80);
+    r.alt('Digit1', '1', '¡');
+    expect(await until(() => runs.length), 'Alt+1 works again').to.equal(true);
+    r.alt('KeyM', 'm', 'µ');
+    expect(await until(() => r.menu()), 'Alt+M works again').to.not.equal(null);
+  });
+});
