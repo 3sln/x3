@@ -208,9 +208,9 @@ describe('fast paths: tap presentations', () => {
     expect([...p.querySelectorAll('label > span:first-child')].map(s => s.textContent)).to.deep.equal(['Minutes', 'Fade out', 'Then']);
     const [cancel, run] = p.querySelectorAll('footer button');
     expect(run.getBoundingClientRect().left, 'right hand: Run on the right').to.be.above(cancel.getBoundingClientRect().left);
-    const sel = p.querySelector('select');
-    sel.value = '1';
-    sel.dispatchEvent(new Event('change', {bubbles: true}));
+    const sel = p.querySelector('x3ui-select');
+    await until(() => sel.shadowRoot);
+    sel.choose(sel.choices[1].value);
     await tap(p.querySelector('[role=switch]'));
     await tap(run);
     expect(await until(() => ran.length)).to.equal(true);
@@ -220,7 +220,7 @@ describe('fast paths: tap presentations', () => {
     await release(f, 2);
     expect(await until(() => !!pop(f))).to.equal(true);
     expect(pop(f).querySelector('[role=switch]').getAttribute('aria-checked')).to.equal('false');
-    expect(pop(f).querySelector('select').value).to.equal('1');
+    expect(pop(f).querySelector('x3ui-select').selectedOption.label).to.equal('Pause');
   });
 
   it('a text param released on: the menu asks in its field; typing and Enter runs it', async () => {

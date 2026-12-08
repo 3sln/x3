@@ -42,6 +42,15 @@ export default {
     Off: 'Desactivado',
     'Back from {title}': 'Volver de {title}',
   },
+  'x3ui.select': {
+    'No matches': 'Sin coincidencias',
+    'No options': 'Sin opciones',
+    'Loading…': 'Cargando…',
+    'Could not load options': 'No se pudieron cargar las opciones',
+    'Filter options': 'Filtrar opciones',
+    'Choose an option': 'Elige una opción',
+    '{#} matches': {one: '{#} coincidencia', other: '{#} coincidencias'},
+  },
   'x3ui.palette': {
     'Command palette': 'Paleta de comandos',
     'Run a command…': 'Ejecuta un comando…',

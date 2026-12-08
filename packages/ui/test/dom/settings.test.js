@@ -56,15 +56,16 @@ describe('fields: built-in controls', () => {
     expect(v.n.v).to.equal(0, 'released');
   });
 
-  it('choice: a select over options (a cell); range: a slider whose readout uses the field\'s format; number marks a bad value', () => {
+  it('choice: an x3ui-select over options (a cell); range: a slider whose readout uses the field\'s format; number marks a bad value', async () => {
     const opts = cell(SIZES), size = cell('m'), set = [];
     const sel = put(fl.control({id: 's', type: 'choice', label: 'Size', options: opts}, {cell: size, set: x => set.push(x), surface: 'row'}));
-    expect([...sel.options].map(o => o.textContent)).to.deep.equal(['Small', 'Medium', 'Large']);
-    expect(sel.options[sel.selectedIndex].textContent).to.equal('Medium');
+    expect(sel.localName).to.equal('x3ui-select');
+    await until(() => sel.shadowRoot);
+    expect(sel.choices.map(o => o.label)).to.deep.equal(['Small', 'Medium', 'Large']);
+    expect(sel.selectedOption.label).to.equal('Medium');
     opts.setValue([...SIZES, {value: 'xl', label: 'Huge'}]);
-    expect(sel.options.length).to.equal(4, 'options follow their cell');
-    sel.selectedIndex = 3;
-    sel.dispatchEvent(new Event('change'));
+    expect(sel.choices.length).to.equal(4, 'options follow their cell');
+    sel.choose('xl');
     expect(set).to.deep.equal(['xl'], 'the option\'s own value, not its text');
     const speed = cell(1.5), out = [];
     const r = put(fl.control({id: 'r', type: 'range', label: 'Speed', min: 0.5, max: 3, step: 0.25, format: v => `${v}×`}, {cell: speed, set: x => out.push(x), surface: 'row'}));
@@ -231,9 +232,9 @@ describe('<x3ui-settings>', () => {
     const v = await view(900, 'group="Reading"');
     expect(shown(v.$('nav')) && shown(v.$('.pane'))).to.equal(true);
     expect(shown(v.$('.back'))).to.equal(false);
-    const sel = v.$('.row[data-id="reader.size"] select');
-    sel.selectedIndex = 2;
-    sel.dispatchEvent(new Event('change'));
+    const sel = v.$('.row[data-id="reader.size"] x3ui-select');
+    await until(() => sel.shadowRoot);
+    sel.choose(sel.choices[2].value);
     expect(prefs.cell('reader.size').getValue()).to.equal('l');
     expect(localStorage.getItem('x3ui:v1:app:app:settings:reader.size')).to.equal('"l"');
     await prefs.set('reader.justify', true);
@@ -277,8 +278,8 @@ describe('<x3ui-settings>', () => {
       await until(() => prefs.cell('reader.justify').getValue() !== before);
       expect(prefs.cell('reader.justify').getValue()).to.equal(!before, `${width}px: the label flips the toggle`);
       await tap(v.$('.row[data-id="reader.size"] .lab'));
-      await until(() => v.el.shadowRoot.activeElement?.localName === 'select');
-      expect(v.el.shadowRoot.activeElement).to.equal(v.$('.row[data-id="reader.size"] select'), `${width}px: the label focuses the select`);
+      await until(() => v.el.shadowRoot.activeElement?.localName === 'x3ui-select');
+      expect(v.el.shadowRoot.activeElement).to.equal(v.$('.row[data-id="reader.size"] x3ui-select'), `${width}px: the label focuses the select`);
       v.el.shadowRoot.activeElement.blur();
       expect(ran, 'nothing on the row navigated').to.deep.equal([]);
       v.el.parentNode.remove();
@@ -302,9 +303,9 @@ describe('<x3ui-settings>', () => {
     const $ = s => el.shadowRoot.querySelector(s);
     expect($('.row[data-id="sync.size"] .where').textContent).to.equal('All your devices');
     expect($('.row[data-id="dev.dense"] .where').textContent).to.equal('This device');
-    const sel = $('.row[data-id="sync.size"] select');
-    sel.selectedIndex = 0;
-    sel.dispatchEvent(new Event('change'));
+    const sel = $('.row[data-id="sync.size"] x3ui-select');
+    await until(() => sel.shadowRoot);
+    sel.choose(sel.choices[0].value);
     await sleep(0);
     const hint = $('.row[data-id="sync.size"] .hint');
     expect(hint.dataset.state).to.equal('pending');
@@ -318,8 +319,7 @@ describe('<x3ui-settings>', () => {
     expect(err.querySelector('x3ui-icon').getAttribute('key')).to.equal('error');
     expect($('.grp[data-g="Reading"] .mark').dataset.state).to.equal('error', 'the group shows its worst state');
     expect(p.cell('sync.size').getValue()).to.equal('m', 'reverted');
-    sel.selectedIndex = 2;
-    sel.dispatchEvent(new Event('change'));
+    sel.choose(sel.choices[2].value);
     resolve();
     await until(() => hint.dataset.state === 'ready');
     expect(p.cell('sync.size').getValue()).to.equal('l');
@@ -633,13 +633,13 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
       expect(a.width && b.width && c.width, `${width}: the control hosts are boxes`).to.be.above(0);
       expect(Math.round(a.right), `${width}: right edges line up`).to.equal(Math.round(b.right));
       expect(Math.round(c.right), `${width}: even without a link`).to.equal(Math.round(b.right));
-      const go = v.row('g.a').querySelector('.go').getBoundingClientRect(), ctl = v.row('g.a').querySelector('select').getBoundingClientRect();
+      const go = v.row('g.a').querySelector('.go').getBoundingClientRect(), ctl = v.row('g.a').querySelector('x3ui-select').getBoundingClientRect();
       expect(Math.abs((go.top + go.height / 2) - (ctl.top + ctl.height / 2)), `${width}: the icon is level with its control`).to.be.below(8);
       expect(go.left).to.be.at.least(ctl.right - 1, `${width}: after the control`);
       v.box.remove();
     }
     const n = await mount(320, 'group="Look"');
-    const lab = n.row('g.a').querySelector('.lab').getBoundingClientRect(), sel = n.row('g.a').querySelector('select').getBoundingClientRect();
+    const lab = n.row('g.a').querySelector('.lab').getBoundingClientRect(), sel = n.row('g.a').querySelector('x3ui-select').getBoundingClientRect();
     expect(sel.top, 'narrow: the control moves below the label').to.be.at.least(lab.bottom - 1);
     const go = n.row('g.a').querySelector('.go').getBoundingClientRect();
     expect(go.bottom, 'narrow: the icon sits at the top end of the row, above the control').to.be.at.most(sel.top + 1);
@@ -655,19 +655,20 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     f.contentDocument.body.innerHTML = '<x3ui-settings group="R"></x3ui-settings>';
     const el = f.contentDocument.querySelector('x3ui-settings');
     await el.ready;
-    const root = el.shadowRoot, $ = s => root.querySelector(s), sel = $('select');
+    const root = el.shadowRoot, $ = s => root.querySelector(s), sel = $('x3ui-select');
+    await until(() => sel.shadowRoot);
     const named = () => sel.getAttribute('aria-describedby').split(' ').map(i => root.getElementById(i)).filter(Boolean);
     expect(named().map(n => n.className), 'description, where it is kept, status, error: all present, even empty').to.deep.equal(['desc', 'where', 'hint', 'err']);
     expect(named()[1].textContent).to.equal('All your devices');
     expect($('.hint').getAttribute('role')).to.equal('status');
     expect($('.err').getAttribute('role')).to.equal('alert');
     expect(f.contentWindow.getComputedStyle($('.hint')).display, 'the live region is not display:none while empty').to.not.equal('none');
-    sel.selectedIndex = 0; sel.dispatchEvent(new Event('change'));
+    sel.choose(sel.choices[0].value);
     await until(() => $('.hint').textContent === 'Saving…');
     fail(new Error('offline'));
     await until(() => $('.err').textContent.includes('offline'));
     expect(sel.getAttribute('aria-invalid')).to.equal('true');
-    sel.selectedIndex = 2; sel.dispatchEvent(new Event('change'));
+    sel.choose(sel.choices[2].value);
     ok();
     await until(() => $('.hint').textContent === 'Saved');
     expect(sel.getAttribute('aria-invalid'), 'cleared with the failure').to.equal(null);
@@ -865,7 +866,7 @@ describe('settings and fields demos', () => {
       a.el.group = g;
       await until(() => a.el.shadowRoot.querySelector('h2')?.textContent === g);
       for (const r of a.el.shadowRoot.querySelectorAll('.row')) {
-        types.add(r.querySelector('input[type=range]') ? 'range' : r.querySelector('input[type=number]') ? 'number' : r.querySelector('input[type=text]') ? 'text' : r.querySelector('input[type=color]') ? 'color' : r.querySelector('[role=switch]') ? 'toggle' : r.querySelector('select') ? 'choice' : '?');
+        types.add(r.querySelector('input[type=range]') ? 'range' : r.querySelector('input[type=number]') ? 'number' : r.querySelector('input[type=text]') ? 'text' : r.querySelector('input[type=color]') ? 'color' : r.querySelector('[role=switch]') ? 'toggle' : r.querySelector('x3ui-select') ? 'choice' : '?');
         expect(r.querySelector('.desc'), `${r.dataset.id} has a description`).to.not.equal(null);
       }
     }
@@ -957,7 +958,7 @@ describe('settings: trial round 2 (P5.34)', () => {
     mixed();
     const v = await mount(272, 'group="Look"');
     for (const id of ['r.name', 'r.margin', 'r.theme', 'r.zoom']) {
-      const row = v.row(id), ctl = row.querySelector('input,select'), go = row.querySelector('.go').getBoundingClientRect(), b = ctl.getBoundingClientRect();
+      const row = v.row(id), ctl = row.querySelector('input,x3ui-select'), go = row.querySelector('.go').getBoundingClientRect(), b = ctl.getBoundingClientRect();
       const apart = go.right <= b.left || go.left >= b.right || go.bottom <= b.top || go.top >= b.bottom;
       expect(apart, `${id}: the link (${go.left}-${go.right}) and the control (${b.left}-${b.right}) do not overlap`).to.equal(true);
       expect(b.right, `${id}: the control stays inside the row`).to.be.at.most(row.getBoundingClientRect().right + 0.5);
@@ -1120,8 +1121,9 @@ describe('settings and fields demos: trial round 2 (P5.34)', () => {
     await until(() => art.style.lineHeight === '2');
     row('justify').querySelector('[role=switch]').click();
     await until(() => art.style.textAlign === 'justify');
-    const size = row('size').querySelector('select');
-    size.selectedIndex = 2; size.dispatchEvent(new Event('change', {bubbles: true}));
+    const size = row('size').querySelector('x3ui-select');
+    await until(() => size.shadowRoot);
+    size.choose(size.choices[2].value);
     await until(() => art.style.fontSize === '1.25rem');
     a.el.group = 'Appearance';
     await until(() => row('tint'));
@@ -1169,14 +1171,15 @@ describe('settings and fields demos: trial round 2 (P5.34)', () => {
     const cellOf = (type, col) => [...root.querySelectorAll('table tr')].find(r => r.cells[0].textContent === type).cells[col].textContent;
     expect(cellOf('range', 3), 'no strip control on this page: panel, said with what was asked').to.equal('panel ← strip');
     expect(cellOf('toggle', 1)).to.equal('inline');
-    expect(root.querySelector('select'), 'a native select by default').to.not.equal(null);
+    await until(() => root.querySelector('x3ui-select')?.shadowRoot);
+    expect(root.querySelector('x3ui-select'), 'an x3ui-select by default').to.not.equal(null);
     const [resolve] = root.querySelectorAll('label input[type=checkbox]');
     resolve.click();
     expect(root.querySelector('[role=group][aria-label="When it stops"] button'), 'the panel presentation draws buttons').to.not.equal(null);
-    expect(root.querySelector('select'), 'the select is gone').to.equal(null);
+    expect(root.querySelector('x3ui-select'), 'the select is gone').to.equal(null);
     expect(cellOf('choice', 1), 'asked for by the rule: no fallback marker').to.equal('panel');
     resolve.click();
-    expect(root.querySelector('select')).to.not.equal(null);
+    expect(root.querySelector('x3ui-select')).to.not.equal(null);
     m.stop();
   });
 
@@ -1305,7 +1308,7 @@ describe('settings and fields demos: trial round 3 (P5.36)', () => {
     elsewhere(a, 'justify', true);
     await until(() => art.style.fontSize === '1.25rem');
     expect(art.style.textAlign).to.equal('justify');
-    expect(row('size').querySelector('select').selectedOptions[0].textContent, 'the row follows').to.equal('Large');
+    expect(row('size').querySelector('x3ui-select').selectedOption.label, 'the row follows').to.equal('Large');
     expect(row('justify').querySelector('[role=switch]').getAttribute('aria-checked')).to.equal('true');
     elsewhere(a, 'size', undefined);
     elsewhere(a, 'justify', undefined);
@@ -1317,8 +1320,8 @@ describe('settings and fields demos: trial round 3 (P5.36)', () => {
   it('the settings demo\'s sample page follows Theme: dark darkens the page and lightens its text, light restores them', async () => {
     const a = await mountSettings(), art = a.doc.querySelector('article'), w = a.f.contentWindow;
     a.el.group = 'Appearance';
-    await until(() => a.el.shadowRoot.querySelector('.row[data-id=theme] select'));
-    const theme = a.el.shadowRoot.querySelector('.row[data-id=theme] select'), pick = label => { theme.selectedIndex = [...theme.options].findIndex(o => o.textContent === label); theme.dispatchEvent(new Event('change', {bubbles: true})); };
+    await until(() => a.el.shadowRoot.querySelector('.row[data-id=theme] x3ui-select')?.shadowRoot);
+    const theme = a.el.shadowRoot.querySelector('.row[data-id=theme] x3ui-select'), pick = label => theme.choose(theme.choices.find(o => o.label === label).value);
     pick('Dark');
     await until(() => w.getComputedStyle(art).color === 'rgb(238, 238, 238)');
     const cx = Object.assign(document.createElement('canvas'), {width: 1, height: 1}).getContext('2d', {willReadFrequently: true});

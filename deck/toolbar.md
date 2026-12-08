@@ -39,8 +39,8 @@ Item widths are measured once and again on `refresh()`, on child changes and whe
 
 ## What folds
 
-- Buttons fold by priority. A `<select>`, range or other field stays visible while it fits. Keep fields few and narrow: if they fill the bar, every button folds, and the fields then shrink so More stays inside the bar. A field never shrinks below its floor: a `<select>`'s floor is its selected text plus padding and chevron (the value stays readable), any other field's is about 4em.
-- A `<select>` that cannot keep its floor moves into More as a submenu named by its `aria-label`: radio rows, the current option checked, and choosing one changes the real select (`input` then `change` fire). The entry shows the current value. Any other field that cannot keep its floor hides (a development build warns once), so give its action another route.
+- Buttons fold by priority. A `<select>`, [`<x3ui-select>`](./?c=%2Fselect.md), range or other field stays visible while it fits. Keep fields few and narrow: if they fill the bar, every button folds, and the fields then shrink so More stays inside the bar. A field never shrinks below its floor: a select's floor is its selected text plus padding and chevron (the value stays readable), any other field's is about 4em.
+- A `<select>` or `<x3ui-select>` that cannot keep its floor moves into More as a submenu named by its `aria-label`: radio rows, the current option checked, and choosing one changes the real select (`input` then `change` fire). The entry shows the current value. Any other field that cannot keep its floor hides (a development build warns once), so give its action another route.
 - The bar keeps its height when only More is left.
 - `data-priority` is a number, default 0; higher stays visible longer. Buttons are kept from the highest priority down, and the first one that does not fit stops the fill, so a small low-priority button never appears while a higher one is folded. Among equal priorities the later button folds first.
 - Visible items stay in DOM order, and the menu lists folded items in DOM order.

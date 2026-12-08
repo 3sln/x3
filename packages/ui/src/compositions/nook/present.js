@@ -117,7 +117,7 @@ export async function present(nook, s, {ui, input = 'touch-tap', at}) {
   const lo = (vv?.offsetLeft ?? 0) + Math.max(m, inset('left')), hi = (vv?.offsetLeft ?? 0) + (vv?.width ?? ui.win.innerWidth) - Math.max(m, inset('right'));
   pop.style.left = `${Math.max(lo, Math.min(hi - r.width, at.x - r.width / 2))}px`;
   pop.style.top = `${Math.max((vv?.offsetTop ?? 0) + Math.max(m, inset('top')), at.y - r.height)}px`;
-  const first = p === 'strip' ? pop.querySelector('[aria-pressed=true]') ?? pop.querySelector('input') : pop.querySelector('label :is(input,select,button,textarea)');
+  const first = p === 'strip' ? pop.querySelector('[aria-pressed=true]') ?? pop.querySelector('input') : pop.querySelector('label :is(input,select,x3ui-select,button,textarea)');
   (first ?? pop.querySelector('button'))?.focus();
   return p;
 }

@@ -23,10 +23,10 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 h2{font-size:var(--x3-text-lg);margin:0 0 var(--x3-space-2)}
 h2:focus{outline:none}
 .back{align-self:start;min-block-size:max(var(--x3-control-h),var(--x3-hit,0px));margin-block-end:var(--x3-space-2)}
-.rows{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:var(--x3-space-3)}
+.rows{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:var(--x3-space-3);--x3-field-inline-size:12rem}
 .row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:var(--x3-space-3) var(--x3-space-2);border-block-end:1px solid var(--x3-line);border-radius:var(--x3-radius-2);cursor:pointer}
 @media (hover:hover){.row:hover{background:var(--x3-state-hover)}}
-.row select,.row button{cursor:pointer}
+.row x3ui-select,.row button{cursor:pointer}
 .row input:not([type=range],[type=color]){cursor:text}
 .row udom-special{display:grid!important;justify-items:end;grid-column:2} /* dodo writes an inline display:contents */
 .go{grid-column:3}
@@ -61,6 +61,7 @@ h2:focus{outline:none}
   .go{grid-column:2;grid-row:1;align-self:start}
   .row udom-special{grid-column:1/-1;grid-row:2;justify-items:start;min-inline-size:0}
   .row udom-special>:not([role=switch],[type=color]){inline-size:100%;box-sizing:border-box}
+  .row udom-special>[type=color]{inline-size:3rem}
   .x3f-range input{flex:1;min-inline-size:0}
 }
 @container x3settings (min-width:40rem){
@@ -75,7 +76,7 @@ const read = v => { try { return isCell(v) ? (ready(v) ? v.getValue() : undefine
 const text = v => String(read(v) ?? '');
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const WORST = {ready: 0, pending: 1, error: 2};
-const OPERABLE = 'button,input,select';
+const OPERABLE = 'button,input,x3ui-select';
 const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null)); // dodo writes every attr it is given
 
 /**

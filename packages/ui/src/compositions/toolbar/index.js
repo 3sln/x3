@@ -43,8 +43,8 @@ export const TOOLBAR_CSS = `
 :host{display:flex;align-items:center;gap:var(--x3-space-1);min-inline-size:max(var(--x3-control-h),var(--x3-hit));max-inline-size:100%;overflow:clip;overflow-clip-margin:4px;contain:inline-size}
 slot{display:contents}
 ::slotted(*){flex:none}
-::slotted(:is(select,textarea,input)){flex:0 1 auto;min-inline-size:0}
-:host(:state(measuring)) ::slotted(:is(select,textarea,input)){flex:none}
+::slotted(:is(select,x3ui-select,textarea,input)){flex:0 1 auto;min-inline-size:0}
+:host(:state(measuring)) ::slotted(:is(select,x3ui-select,textarea,input)){flex:none}
 ::slotted([hidden]),.more[hidden]{display:none!important}
 ::slotted(hr){align-self:stretch!important;block-size:auto!important;inline-size:1px!important;margin:.375rem var(--x3-space-1)!important;border:0!important;border-inline-start:1px solid var(--x3-line)!important}
 .more{flex:none}
@@ -57,10 +57,16 @@ x3ui-menu:has(>[aria-checked])>button:not([aria-checked])::before{content:"";inl
 @media (pointer:coarse){:host{min-block-size:var(--x3-hit)}::slotted(button),.more{min-block-size:var(--x3-hit);min-inline-size:var(--x3-hit)}}
 `;
 
-const FIELD = 'select,textarea,input:not([type=button],[type=checkbox])';
-const STOP = 'button,a[href],[tabindex],[role=button],select,textarea,input';
+const FIELD = 'select,x3ui-select,textarea,input:not([type=button],[type=checkbox])';
+const STOP = 'button,a[href],[tabindex],[role=button],select,x3ui-select,textarea,input';
 const isSep = k => k.localName === 'hr' || k.getAttribute('role') === 'separator';
-const labelOf = b => b.getAttribute('aria-label') || (b.localName === 'select' ? b.labels?.[0]?.textContent ?? '' : b.textContent).trim();
+const labelOf = b => b.getAttribute('aria-label') || (/^(x3ui-)?select$/.test(b.localName) ? b.labels?.[0]?.textContent ?? '' : b.textContent).trim();
+/** A single choice (a native select or an x3ui-select) as rows: `{text, selected, disabled, pick()}`; null for anything else. */
+const choicesOf = (k, win) => {
+  if (k.localName === 'x3ui-select') return k.choices.map(c => ({text: c.label, selected: String(c.value) === String(k.value), disabled: c.disabled, pick: () => k.choose(c.value)}));
+  if (k.localName !== 'select' || k.multiple) return null;
+  return [...k.options].map(o => ({text: o.text, selected: o.selected, disabled: o.disabled, pick: () => { o.selected = true; for (const t of ['input', 'change']) k.dispatchEvent(new win.Event(t, {bubbles: true})); }}));
+};
 const folded = new WeakSet(); // children a toolbar hid (an author's own `hidden` is left alone)
 
 /**
@@ -96,7 +102,7 @@ function define(win) {
         this.#rove();
       });
       this.addEventListener('focusout', e => this.#rove(!this.contains(e.relatedTarget)));
-      this.addEventListener('change', e => { if (e.target.localName === 'select') this.refresh(); }); // the value (and so the floor) changed
+      this.addEventListener('change', e => { if (/^(x3ui-)?select$/.test(e.target.localName)) this.refresh(); }); // the value (and so the floor) changed
     }
     /** The buttons currently folded into the menu. */
     get folded() { return this.#pairs.map(p => p[1]); }
@@ -163,10 +169,11 @@ function define(win) {
       // A field's floor: about four characters; a select's is what its selected text, padding and chevron need.
       const em = 4 * parseFloat(getComputedStyle(this).fontSize), cx = this.ownerDocument.createElement('canvas').getContext('2d');
       this.#fl = new Map(this.#items.filter(k => k.matches(FIELD)).map(k => {
-        if (k.localName !== 'select' || !cx || !k.options.length) return [k, em];
+        const ch = choicesOf(k, win);
+        if (!ch?.length || !cx) return [k, em];
         const c = getComputedStyle(k), w = o => cx.measureText(o.text).width;
         cx.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
-        return [k, Math.ceil(this.#wd.get(k) - Math.max(...[...k.options].map(w)) + w(k.selectedOptions[0] ?? k.options[0]))];
+        return [k, Math.ceil(this.#wd.get(k) - Math.max(...ch.map(w)) + w(ch.find(o => o.selected) ?? ch[0]))];
       }));
       this.#fold(focus);
     }
@@ -222,10 +229,10 @@ function define(win) {
         folded.add(k);
         k.hidden = true;
         if (isSep(k)) { if (entries.length && entries.at(-1) !== '-') entries.push('-'); continue; }
-        if (k.localName === 'select' && !k.multiple) { // a choice in a submenu: radio items, the current one checked
+        const rows = choicesOf(k, win);
+        if (rows) { // a choice in a submenu: radio items, the current one checked
           origs.push(k);
-          const pick = o => { o.selected = true; for (const t of ['input', 'change']) k.dispatchEvent(new win.Event(t, {bubbles: true})); };
-          entries.push({label: labelOf(k), items: [...k.options].map(o => ({label: o.text, checked: o.selected, disabled: o.disabled, run: () => pick(o)}))});
+          entries.push({label: labelOf(k), items: rows.map(o => ({label: o.text, checked: o.selected, disabled: o.disabled, run: o.pick}))});
           continue;
         }
         if (k.localName !== 'button') { // any other field that cannot keep its floor just hides
@@ -285,11 +292,12 @@ function define(win) {
         // a choice button (`<button value>`) is one of a set: menuitemradio; a plain toggle is a checkbox
         if (o.hasAttribute('aria-pressed')) { e.setAttribute('role', o.hasAttribute('value') ? 'menuitemradio' : 'menuitemcheckbox'); e.setAttribute('aria-checked', o.getAttribute('aria-pressed')); }
         e.disabled = o.disabled;
-        if (o.localName === 'select') [...e.nextElementSibling.children].forEach((r, i) => { r.setAttribute('role', 'menuitemradio'); r.setAttribute('aria-checked', String(!!o.options[i]?.selected)); });
+        const rows = choicesOf(o, win);
+        if (rows) [...e.nextElementSibling.children].forEach((r, i) => { r.setAttribute('role', 'menuitemradio'); r.setAttribute('aria-checked', String(!!rows[i]?.selected)); });
         const off = o.getAttribute('aria-disabled') === 'true', why = o.getAttribute('aria-description');
         if (off) e.setAttribute('aria-disabled', 'true'); else e.removeAttribute('aria-disabled');
         if (why) e.setAttribute('aria-description', why); else e.removeAttribute('aria-description');
-        e.querySelector('.why').textContent = o.localName === 'select' ? o.selectedOptions[0]?.text ?? '' : off && why ? why : ''; // a select shows its current value
+        e.querySelector('.why').textContent = rows ? rows.find(r => r.selected)?.text ?? '' : off && why ? why : ''; // a select shows its current value
         const keys = o.getAttribute('aria-keyshortcuts');
         let kbd = e.querySelector('kbd');
         if (!keys) { kbd?.remove(); e.removeAttribute('aria-keyshortcuts'); } else {
@@ -341,9 +349,9 @@ function define(win) {
       const path = e.composedPath(), t = path[0];
       if (path.includes(this.#menu)) return;
       if (t === this.#more && e.key === 'ArrowDown') { e.preventDefault(); this.#menu.show(this.#more); return; }
-      if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key) || (t.matches?.(FIELD) && !t.matches('select:not([multiple])'))) return; // fields keep their own arrows; a select only Up/Down
-      const list = this.#members(), at = list.indexOf(t);
-      if (at < 0) return;
+      if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) return;
+      const list = this.#members(), at = list.findIndex(m => path.includes(m)); // an x3ui-select's focus is inside its shadow root
+      if (at < 0 || (list[at].matches(FIELD) && !list[at].matches('select:not([multiple]),x3ui-select'))) return; // fields keep their own arrows; a select only Up/Down
       const rtl = getComputedStyle(this).direction === 'rtl';
       const step = (e.key === 'ArrowRight') === !rtl ? 1 : -1;
       const to = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (at + step + list.length) % list.length;
