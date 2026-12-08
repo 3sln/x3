@@ -378,5 +378,14 @@
     "Settings you changed: {n}. Every one goes back to its default.": null,
     "Undo reset": null,
     "{keys} opens the highlighted setting where the app keeps it": null
+  },
+  "x3ui.tour": {
+    "Back": null,
+    "Done": null,
+    "Guided tour": null,
+    "Next": null,
+    "Pointing at: {name}": null,
+    "Skip tour": null,
+    "Step {current} of {total}": null
   }
 }

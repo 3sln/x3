@@ -14,8 +14,16 @@ const commands = tr.scope('commands');
 const settings = tr.scope('settings');
 const feedback = tr.scope('feedback');
 const select = tr.scope('select');
+const tour = tr.scope('tour');
 
 export const source = {
+  tour0: tour('Next'),
+  tour1: tour('Back'),
+  tour2: tour('Skip tour'),
+  tour3: tour('Done'),
+  tour4: tour('Step {current} of {total}'),
+  tour5: tour('Guided tour'),
+  tour6: tour('Pointing at: {name}'),
   close: tr('Close'),
   cancel: tr('Cancel'),
   ok: tr('OK'),
