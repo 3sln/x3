@@ -9,21 +9,21 @@ slug: player-controls
 
 `@3sln/x3/player-controls` connects any player (an `<audio>` element, a custom engine) to a scrubber, a speed control and the OS media controls. They talk to a transport and need nothing else. The player's verbs are [commands](./?c=%2Fcommands.md) too, for keys, the palette and the [nook](./?c=%2Fnook.md).
 
-<deck-demo id="x3ui-player-controls" src="/demos/player-controls.js"></deck-demo>
+<deck-demo id="x3-player-controls" src="/demos/player-controls.js"></deck-demo>
 
 ```js
 import * as playerControls from '@3sln/x3/player-controls';
 
 const controls = playerControls.install(ui);
 const transport = playerControls.fromMediaElement(audio);
-scrubber.transport = transport;               // <x3ui-player-scrubber>
+scrubber.transport = transport;               // <x3-player-scrubber>
 const offs = [
   controls.radios(speedGroup, transport),     // the speed as a radio group
   controls.session(transport),                // the OS media controls
 ];
 ```
 
-`install(ui)` defines `<x3ui-player-scrubber>` and returns the driver:
+`install(ui)` defines `<x3-player-scrubber>` and returns the driver:
 
 | Member | |
 |---|---|
@@ -55,12 +55,12 @@ A transport is **loaded** once it has a `title` or a known `duration`. Until the
 
 For a media element, use `fromMediaElement(audioOrVideo, {title})`: its cells follow the element's media events. `title` is a cell or a string (default: the element's `title` attribute). Add anything the element can't know with `Object.assign(fromMediaElement(el), {next, prev})`. Call `transport.dispose()` to detach its listeners.
 
-## `<x3ui-player-scrubber>`
+## `<x3-player-scrubber>`
 
 A seek slider over a transport: set its `transport` property. Its range is 0 to the `duration`, its value the `position`, and a commit calls `transport.seek(seconds)`. Without a transport, or until it is loaded, it is disabled.
 
 ```html
-<x3ui-player-scrubber label="Seek" step="10" big-step="30"></x3ui-player-scrubber>
+<x3-player-scrubber label="Seek" step="10" big-step="30"></x3-player-scrubber>
 ```
 
 | Attribute | Default | |
@@ -70,7 +70,7 @@ A seek slider over a transport: set its `transport` property. Its range is 0 to 
 | `big-step` | `30` | seconds for Shift with an arrow, `PageUp` and `PageDown` |
 
 - It reacts only to a pointer that went down on its track ([gesture ownership](./?c=%2Fgesture.md)). A time bubble shows the value while dragging and while a mouse hovers.
-- While dragging it previews the value and seeks once, on release. A tap seeks where it landed. Escape cancels the drag. The `x3ui-scrub` event (bubbles, composed) reports `{value, previous}` on each commit; `scrubber.value` is the position.
+- While dragging it previews the value and seeks once, on release. A tap seeks where it landed. Escape cancels the drag. The `x3-scrub` event (bubbles, composed) reports `{value, previous}` on each commit; `scrubber.value` is the position.
 - Arrow keys move by `step`, Shift and `PageUp`/`PageDown` by `big-step`, and `Home` and `End` jump to the ends.
 - Time runs left to right in right-to-left pages too: the rail, the knob and the arrow keys are not mirrored (nor are transport icons; keep a transport row left to right). Isolate an "elapsed / total" readout as left to right too (`direction:ltr; unicode-bidi:isolate`).
 - `role="slider"`, with `aria-valuenow` in seconds and an `aria-valuetext` such as "1:05 of 1:00:00". The ARIA value updates on your input, on a jump, on focus, when playback pauses, and otherwise at most every 15 seconds, so a screen reader is not reading the time aloud.
@@ -95,7 +95,7 @@ Connects the transport to the OS media controls (lock screen, headset buttons, n
 
 ## The player commands: `controls.attach(transport, options) -> dispose`
 
-The player verbs are registered in `ui.commands`, so buttons (`bind()` or `data-command`), the command palette, the [nook](./?c=%2Fnook.md) and the keyboard run the same transport. A connected `<x3ui-player-scrubber>` with a transport, `radios()` and `session()` register them with the defaults while attached; `controls.attach(transport, options)` registers them with options instead.
+The player verbs are registered in `ui.commands`, so buttons (`bind()` or `data-command`), the command palette, the [nook](./?c=%2Fnook.md) and the keyboard run the same transport. A connected `<x3-player-scrubber>` with a transport, `radios()` and `session()` register them with the defaults while attached; `controls.attach(transport, options)` registers them with options instead.
 
 ```js
 playerElement.tabIndex = -1;                  // a click on the player's own text puts focus in it
@@ -129,6 +129,6 @@ The commands hold no state: Play/Pause is a label cell, and a verb that takes a 
 | `quick` | none | Nook quick priorities by verb, e.g. `{toggle: 99, seek: 85}` |
 | `keys` | defaults above | `false` for no keys, or per-verb overrides such as `{toggle: ['Space']}` |
 
-Labels are translated under the `x3ui.player-controls` i18n scope, and durations are formatted for the page's locale. Left and right are symmetric: the arrows, `J` and `L` all move 10 seconds, and Shift makes it 30. `Space` and the arrows are also how a page scrolls, so they act on the player only while focus is inside it; `K`, `J`, `L`, `Shift+N`, `Shift+P` and the hardware media keys work wherever the player is the active one. People can remap the keys in the [keymap](./?c=%2Fkeymap.md) editor. The usual [key rules](./?c=%2Fkey-bindings.md) apply: no shortcuts while typing in a field, a focused slider or radio keeps its arrow keys, and keys pause under a dialog.
+Labels are translated under the `x3.player-controls` i18n scope, and durations are formatted for the page's locale. Left and right are symmetric: the arrows, `J` and `L` all move 10 seconds, and Shift makes it 30. `Space` and the arrows are also how a page scrolls, so they act on the player only while focus is inside it; `K`, `J`, `L`, `Shift+N`, `Shift+P` and the hardware media keys work wherever the player is the active one. People can remap the keys in the [keymap](./?c=%2Fkeymap.md) editor. The usual [key rules](./?c=%2Fkey-bindings.md) apply: no shortcuts while typing in a field, a focused slider or radio keeps its arrow keys, and keys pause under a dialog.
 
 See also [Tooltips](./?c=%2Ftooltip.md).

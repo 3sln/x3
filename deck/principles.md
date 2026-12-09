@@ -38,16 +38,16 @@ slug: principles
 
 | Avoid | Do |
 |---|---|
-| Forty-five visible toolbar buttons | `x3ui-toolbar` with priorities |
-| Unicode glyphs (`☰`, `⋯`) as icons | `<x3ui-icon key="more">` |
+| Forty-five visible toolbar buttons | `x3-toolbar` with priorities |
+| Unicode glyphs (`☰`, `⋯`) as icons | `<x3-icon key="more">` |
 | Icon-only buttons with a native `title` (no tooltip on keyboard or touch, slow to show) | `aria-label` (and `aria-keyshortcuts`), which drive the tooltip |
 | A per-component z-index ladder | Overlays in the top layer, stacked in open order |
 | Hand-built modals without focus trap or `aria-modal` | A native `<dialog>` modal: inert background, Escape, focus restore |
-| A `<details>` menu that opens off-screen | `x3ui-menu`, which flips, shifts and caps height to the visual viewport |
+| A `<details>` menu that opens off-screen | `x3-menu`, which flips, shifts and caps height to the visual viewport |
 | Actions that cannot be taken yet | Render them when they can be (ratings appear after the answer is revealed) |
 | A disabled "coming soon" control | Nothing, until the feature exists |
 | A permanent line of small print ("By sending you agree…") | `ui.acknowledge` the first time it matters |
-| Hand-written outside-click, Escape and arrow handling | `popover="auto"` for light dismiss and Escape, `x3ui-menu` for arrow keys |
+| Hand-written outside-click, Escape and arrow handling | `popover="auto"` for light dismiss and Escape, `x3-menu` for arrow keys |
 | A keydown switch per app | [Key bindings](./?c=%2Fkey-bindings.md) driver bindings, which handle editable targets, IME and key repeat |
 
 See also: [Mobile vs desktop](./?c=%2Fmobile-desktop.md) for how each level adapts, [Visual design](./?c=%2Fvisual-design.md) for layout within a view.

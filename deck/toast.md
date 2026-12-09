@@ -7,9 +7,9 @@ slug: toast
 
 # Toasts
 
-A toast is a short message that confirms something happened and, when it can be reversed, offers **Undo**. `install(ui)` returns the **toaster** and defines the `<x3ui-toasts>` element.
+A toast is a short message that confirms something happened and, when it can be reversed, offers **Undo**. `install(ui)` returns the **toaster** and defines the `<x3-toasts>` element.
 
-<deck-demo id="x3ui-toast" src="/demos/toast.js"></deck-demo>
+<deck-demo id="x3-toast" src="/demos/toast.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/x3';
@@ -27,7 +27,7 @@ toaster.show('Could not reach the server', {kind: 'error', timeout: 0});
 
 | Option | Meaning |
 |---|---|
-| `message` | A string, or `tr => tr('…')` translated in the `x3ui` scope |
+| `message` | A string, or `tr => tr('…')` translated in the `x3` scope |
 | `undo` | A function; shorthand for an action labelled with the translated **Undo** |
 | `action` | `{label, run}`; `label` is a string or `tr => message`. Runs once, then the toast closes |
 | `timeout` | Milliseconds. Default 5000, or 10000 with an action. `0` keeps it until dismissed and adds a dismiss button |
@@ -36,7 +36,7 @@ toaster.show('Could not reach the server', {kind: 'error', timeout: 0});
 
 Install option `anchor: () => Element | null`: while it answers an element with a box, toasts sit just below it at its inline end instead of the viewport's bottom (use it to keep them off a view's controls). On a coarse pointer the buttons are at least 44px tall.
 
-`toaster.clear()` dismisses all toasts. `toaster.region` is the `<x3ui-toasts>` element once a toast has been shown. At most four show at once; the oldest makes way. `toaster.css.toast` is the region's stylesheet (it adopts it itself), and `toaster.dispose()` removes the region.
+`toaster.clear()` dismisses all toasts. `toaster.region` is the `<x3-toasts>` element once a toast has been shown. At most four show at once; the oldest makes way. `toaster.css.toast` is the region's stylesheet (it adopts it itself), and `toaster.dispose()` removes the region.
 
 ## Behaviour
 

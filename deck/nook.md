@@ -11,11 +11,11 @@ The nook is an app-wide launcher: a small floating button tucked into a corner o
 
 It is on in every app. By default people cannot turn it off (it is essential); an app that sets `optional` lets each person switch it off, which is only right when the app has another way to reach everything the nook offers. It overlays the app's bars instead of lifting above them, and a bar pads itself a little where the nook sits.
 
-<deck-demo id="x3ui-nook" src="/demos/nook.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
+<deck-demo id="x3-nook" src="/demos/nook.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
 ## Adding the nook to an app
 
-Install the nook, wrap the app in `<x3ui-nook-frame>`, register [commands](./?c=%2Fcommands.md), and have the app's bars pad at least as far as the handle reaches where the nook sits.
+Install the nook, wrap the app in `<x3-nook-frame>`, register [commands](./?c=%2Fcommands.md), and have the app's bars pad at least as far as the handle reaches where the nook sits.
 
 ```js
 import {install} from '@3sln/x3';
@@ -36,10 +36,10 @@ cmd.register([
 ```
 
 ```html
-<x3ui-nook-frame app="tomo">
+<x3-nook-frame app="tomo">
   …the app…
   <nav class="tabbar"><a href="/">Home</a> <a href="/library">Library</a> <button id="more">More</button></nav>
-</x3ui-nook-frame>
+</x3-nook-frame>
 ```
 
 ```css
@@ -52,7 +52,7 @@ cmd.register([
 more.addEventListener('click', () => n.openMenu({anchor: more}));   // a "More" control that opens the menu
 ```
 
-`nook.install(ui, options)` defines `<x3ui-nook-frame>` and returns the nook driver. Each option but `hint` is another driver. It shows and runs `ui.commands`, and keeps its options and the app's preferences that have `quick` in `ui.prefs`.
+`nook.install(ui, options)` defines `<x3-nook-frame>` and returns the nook driver. Each option but `hint` is another driver. It shows and runs `ui.commands`, and keeps its options and the app's preferences that have `quick` in `ui.prefs`.
 
 | Option | What the nook does with it | Without it |
 |---|---|---|
@@ -94,7 +94,7 @@ controls.attach(transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85,
 
 **What picking a quick item does.** A command without params runs. A toggle preference flips and a two-option choice preference switches. Any other preference, and a command with [params](./?c=%2Fcommands.md), asks instead of guessing, in the most direct way for the input: the options in place of the row, options that follow the finger, or a held-key row, for one choice, toggle or range whose options fit; anything else opens the menu, asking there the way the params suit ([how the params are asked](./?c=%2Fcommands.md): in its field, as steps, or as a form). The [adaptive fields](./?c=%2Fadaptive-fields.md) resolver chooses which. A preference starts at its value; a command whose params are one choice or range field starts at the field's `default` (a seek starts at the current position) and runs with the value picked on release.
 
-## `<x3ui-nook-frame>`
+## `<x3-nook-frame>`
 
 Wraps the app (its content is slotted, so the app's elements stay where they are) and provides the nook. Use one per document; while connected it is the driver's `frame`. Frames in one document share one command registry, and the most recently connected owns the nook keys: put each frame in its own iframe if they must be separate.
 
@@ -113,8 +113,8 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 
 | Event (bubbling, composed) | Detail | Fires when |
 |---|---|---|
-| `x3ui-nook-change` | `{mode, suspended, prefs, position, orientation}` | the mode, suspension, spot or any preference changes |
-| `x3ui-nook-open` | `{view}` | a surface opens: `menu`, `options`, `find`, `palette`, `keys`, `quick` when the hold row or a swipe's quick row shows, `groups` and `items` when a swipe opens those levels, `across` and `down` for the keyboard lists, or `tour` when the tour starts |
+| `x3-nook-change` | `{mode, suspended, prefs, position, orientation}` | the mode, suspension, spot or any preference changes |
+| `x3-nook-open` | `{view}` | a surface opens: `menu`, `options`, `find`, `palette`, `keys`, `quick` when the hold row or a swipe's quick row shows, `groups` and `items` when a swipe opens those levels, `across` and `down` for the keyboard lists, or `tour` when the tour starts |
 
 **Commands it registers.** While the frame is `optional`, `nook.toggle` ("Turn the nook off" / "Turn the nook on") flips the `nook.enabled` preference; it stays available under app dialogs, so it can have a shortcut and a button can bind to it. Without `optional` there is no such command. `nook.menu`, `nook.options`, `nook.move`, `nook.across`, `nook.down`, `nook.find`, `nook.keys` and `quick.1` … `quick.9` are the nook's shortcuts (see Using the nook); they are unavailable, with a reason, while the nook is off or suspended.
 
@@ -127,7 +127,7 @@ There are six spots in each orientation: the four corners, and the middles of th
 **Blocking spots.** An app whose own controls would sit under the handle blocks those spots, per orientation, with the `blockedPositions` property (`{portrait: [...], landscape: [...]}`) or the attributes above (spot names separated by spaces). A blocked spot is never offered, accepted by `setPosition` or listed in the preferences screen; a remembered spot that is blocked is replaced by the nearest allowed one on the same edge.
 
 ```html
-<x3ui-nook-frame app="player" blocked-landscape="bottom-center bottom-left bottom-right">
+<x3-nook-frame app="player" blocked-landscape="bottom-center bottom-left bottom-right">
 ```
 
 While the handle is on a bottom spot, the nook reserves 40 px of `--x3-overlay-inset-bottom`, so toasts and mini players sit above it ([Place and layers](./?c=%2Fplace-layers.md)). It answers the `hints` anchor (the keymap's hold overlay sits beside it) and `status` ([toasts](./?c=%2Ftoast.md) appear beside the thumb that just acted). `--x3-app-inset-*` keeps the nook's strips, menus and first-run hint clear of the app's bars (set `--x3-app-inset-bottom` to the height of a player and tab bar, and the hint sits above them).
@@ -178,7 +178,7 @@ const n = nook.install(ui, {tutorial: tutorial({
 ```
 
 ```html
-<x3ui-nook-frame app="tomo" tutorial="offer">…</x3ui-nook-frame>
+<x3-nook-frame app="tomo" tutorial="offer">…</x3-nook-frame>
 ```
 
 | `tutorial` attribute | The tour |
@@ -200,7 +200,7 @@ With the option given, the tour can always be replayed: **Show the tour** in the
 | `{handle: true}` | the nook's handle |
 | an element, a selector, a function | anything else, as in a tour |
 
-A step that points into the menu is a spotlight to look at, not to press (`inert`; pass `inert: false` to let the tile work). `medium: 'touch'` or `'desktop'` limits a step to one medium; `tutorial({medium: ui => 'touch'})` replaces the choice of medium. The built-in step ids are `tap`, `menu`, `across`, `turn`, `hold` (touch) and `tap`, `menu`, `across`, `down`, `digits`, `find`, `move` (desktop). On desktop the quick-items and groups lists stay usable (arrows, typing, Enter, Backspace) while their step shows, and the steps name the arrow that opens a group at the nook's current spot; the move step spotlights the nook options once they open. The callout keeps clear of the spotlight, a swipe's path, any open list and whatever the nook draws during a step (the hold-Alt panel, a strip, the Move nook outlines and caption, a toast), and on a phone sits in the half of the screen away from the nook. Where the menu leaves too little room, the callout takes the largest room left with its line scrolling, and as a last resort covers only the menu's groups, never its grip, header or quick items. Built-in text is translated (`x3ui.tutorial` scope); write your own with the app's i18n.
+A step that points into the menu is a spotlight to look at, not to press (`inert`; pass `inert: false` to let the tile work). `medium: 'touch'` or `'desktop'` limits a step to one medium; `tutorial({medium: ui => 'touch'})` replaces the choice of medium. The built-in step ids are `tap`, `menu`, `across`, `turn`, `hold` (touch) and `tap`, `menu`, `across`, `down`, `digits`, `find`, `move` (desktop). On desktop the quick-items and groups lists stay usable (arrows, typing, Enter, Backspace) while their step shows, and the steps name the arrow that opens a group at the nook's current spot; the move step spotlights the nook options once they open. The callout keeps clear of the spotlight, a swipe's path, any open list and whatever the nook draws during a step (the hold-Alt panel, a strip, the Move nook outlines and caption, a toast), and on a phone sits in the half of the screen away from the nook. Where the menu leaves too little room, the callout takes the largest room left with its line scrolling, and as a last resort covers only the menu's groups, never its grip, header or quick items. Built-in text is translated (`x3.tutorial` scope); write your own with the app's i18n.
 
 ## Using the nook
 
@@ -252,7 +252,7 @@ The switch in the header shows the other layout ("Show as grid", "Show as list")
 
 A gesture starts on the nook, or near it (the swipe zone), and belongs to it until the finger lifts: nothing underneath reacts. Try it in the phone below, an audiobook app with the nook over its tab bar; its width presets show the 4, 5 and 6 slot cases, **Rotate** turns it, and **Open full size** shows it at 1:1 (scaled down to fit a window smaller than the phone), with Close in a row of its own above it.
 
-<deck-demo id="x3ui-nook-touch" src="/demos/nook-touch.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
+<deck-demo id="x3-nook-touch" src="/demos/nook-touch.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
 | Gesture | Does |
 |---|---|
@@ -281,7 +281,7 @@ The same model holds wherever the nook sits; the spot decides which way is inwar
 
 The demo below is a flashcard app with the nook over its status bar, in a 704 px wide window; it defines a few preferences (Card size, Show card count, Cards per session), which the menu's search finds and changes in place. Click inside it first: it is its own page.
 
-<deck-demo id="x3ui-nook-desktop" src="/demos/nook-desktop.js"></deck-demo>
+<deck-demo id="x3-nook-desktop" src="/demos/nook-desktop.js"></deck-demo>
 
 ## Accessibility
 
@@ -292,7 +292,7 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 ## Customising
 
 - Theme with the shared tokens, plus `--x3-nook-size`, `--x3-nook-bg`, `--x3-nook-fg`. `::part(handle)` is the button. For your own mark, define a `nook` icon with `ui.icons.define('nook', …)` before installing the nook.
-- Chrome text is in the `x3ui.nook` i18n scope (English and Spanish ship). Add a catalogue for that scope to translate or reword it.
+- Chrome text is in the `x3.nook` i18n scope (English and Spanish ship). Add a catalogue for that scope to translate or reword it.
 
 ## Reference
 
@@ -300,7 +300,7 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 
 | Member | Description |
 |---|---|
-| `frame` | the connected `<x3ui-nook-frame>` that owns the nook keys, or null |
+| `frame` | the connected `<x3-nook-frame>` that owns the nook keys, or null |
 | `scope(name, commands, {takeover})` | a nook scope; returns a disposer |
 | `openMenu({anchor, placement})` | open the menu at an app element |
 | `drivers` | the drivers it was installed with: `{toast, keymap, palette, search, tutorial}` |
@@ -308,7 +308,7 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 | `css.frame` | the frame's stylesheet (the frame adopts it itself) |
 | `dispose()` | stops every frame; frames connected later stay inert until the nook is installed again |
 
-### `<x3ui-nook-frame>` members
+### `<x3-nook-frame>` members
 
 | Member | Description |
 |---|---|

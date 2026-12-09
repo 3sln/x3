@@ -11,7 +11,7 @@ A quick pick is a text field with grouped results underneath: the user types, se
 
 `install(ui)` returns the **picker**; `picker.create(options)` makes a pick.
 
-<deck-demo id="x3ui-pick" src="/demos/pick.js"></deck-demo>
+<deck-demo id="x3-pick" src="/demos/pick.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/x3';
@@ -130,14 +130,14 @@ onAccept: row => row.id === 'theme' && {ask: choiceStep(ui, {title: 'Theme', val
 With `recents: {key: 'palette'}`, picks that close the surface are remembered and shown first, under "Recent", when the field is empty.
 
 - Only picks that close are recorded, so toggling never inserts a row above the one you are on. When a step finishes, the row that opened it is recorded.
-- Rows are stored as `{source, id, title, subtitle, icon}` in `localStorage` under `x3ui:v1:app:<app>:pick:<key>`, or in your own `store: {get(), set(list)}`.
+- Rows are stored as `{source, id, title, subtitle, icon}` in `localStorage` under `x3:v1:app:<app>:pick:<key>`, or in your own `store: {get(), set(list)}`.
 - A picked recent reaches `onAccept` with its original `id` and `meta.recent: true`. `live` also sees the original `id`, so state stays current.
 
 ## Presentation
 
 - Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (from a step too), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip and no title (the field's icon and placeholder say what it is); on a short screen (under 32rem tall, a phone in landscape) the sheet drops the grip so the list keeps room above the keyboard. The dialog presentation fits the visual viewport too: with the on-screen keyboard up (a phone in landscape), it anchors to the top, is capped to the space above the keyboard, and its list scrolls.
 - While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and a dialog or sheet freezes `ui.flags`, so focusing the field does not turn off flags such as `table.focused`. Commands stay listed; only their shortcuts pause.
-- `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3ui-popover>`). Escape clears the field (and leaves a step), then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
+- `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3-popover>`). Escape clears the field (and leaves a step), then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
 
 **Row actions.** A row with `act: {icon, label, hint}` gets a button beside its option (`onAction(row, {source, section, pick})` runs on click). Rows sit in a presentational line (`role="presentation"`) inside their group, so the listbox owns only groups and options, and an option never contains a control: the button is the option's next sibling, named by `label`, outside the Tab order, with a touch-sized hit area; the option's description is `hint`.
 
@@ -159,4 +159,4 @@ Keys typed in the field do not trigger app shortcuts. Hovering a row highlights 
 
 ## Text
 
-Library text is in the `x3ui.pick` [i18n](./?c=%2Fi18n.md) scope (English and Spanish ship). Labels and row text come from you.
+Library text is in the `x3.pick` [i18n](./?c=%2Fi18n.md) scope (English and Spanish ship). Labels and row text come from you.

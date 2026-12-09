@@ -1,15 +1,15 @@
 ---
 title: Dialog and confirm
-summary: "ui.dialog() and <x3ui-dialog> enhance a native <dialog> with a mobile bottom sheet and a promise result; ui.confirm() asks a yes/no question; ui.acknowledge() asks once for agreement to a notice."
+summary: "ui.dialog() and <x3-dialog> enhance a native <dialog> with a mobile bottom sheet and a promise result; ui.confirm() asks a yes/no question; ui.acknowledge() asks once for agreement to a notice."
 tags: [core]
 slug: dialog
 ---
 
 # Dialog and confirm
 
-Write a native `<dialog>` and enhance it with `ui.dialog()` or `<x3ui-dialog>`, which add a bottom sheet on small screens, drag to dismiss and a promise for the result. `<form method="dialog">`, `autofocus` and `returnValue` keep their native behaviour. For a yes/no question use `ui.confirm()`; for something a person must accept once, `ui.acknowledge()`.
+Write a native `<dialog>` and enhance it with `ui.dialog()` or `<x3-dialog>`, which add a bottom sheet on small screens, drag to dismiss and a promise for the result. `<form method="dialog">`, `autofocus` and `returnValue` keep their native behaviour. For a yes/no question use `ui.confirm()`; for something a person must accept once, `ui.acknowledge()`.
 
-<deck-demo id="x3ui-dialog" src="/demos/dialog.js"></deck-demo>
+<deck-demo id="x3-dialog" src="/demos/dialog.js"></deck-demo>
 
 ```js
 const result = await ui.dialog(dialogEl).show({presentation: 'auto'});   // the returnValue
@@ -17,24 +17,24 @@ ui.dialog(dialogEl).close('saved');
 ```
 
 ```html
-<x3ui-dialog presentation="auto">
+<x3-dialog presentation="auto">
   <dialog aria-labelledby="t"><form method="dialog">
     <h2 id="t">Rename</h2><input autofocus>
     <button type="button" data-close="cancel">Cancel</button><button value="save">Save</button>
   </form></dialog>
-</x3ui-dialog>
+</x3-dialog>
 ```
 
 ## API
 
-`ui.dialog(el)` returns the same handle every time. `<x3ui-dialog>` wraps a `<dialog>` (creating one around its children if needed) and has the same members:
+`ui.dialog(el)` returns the same handle every time. `<x3-dialog>` wraps a `<dialog>` (creating one around its children if needed) and has the same members:
 
 | Member | Meaning |
 |---|---|
 | `show({presentation})` | Opens it as a modal; returns a promise of the `returnValue` |
 | `close(value)` | Closes it with that value |
 | `open` | Whether it is open |
-| `.dialog` | The native `<dialog>` (on `<x3ui-dialog>`) |
+| `.dialog` | The native `<dialog>` (on `<x3-dialog>`) |
 
 `returnValue` is reset on each open, so the result tells a submit button's value, Escape (`''`) and a scrim click apart. A button with `data-close="value"` closes the dialog with that value, unless it submits a `method="dialog"` form (which closes it with its own value).
 
@@ -89,7 +89,7 @@ if (!(await ui.acknowledge('sync.terms', {title: 'Sync', text: 'Your notes are s
 - It is a sheet on a phone and a centred dialog elsewhere. Concurrent calls with one id share one modal.
 - The answer is the preference `ack.<id>` in [`ui.prefs`](./?c=%2Fpreferences.md), `{version, hash}`. It is unlisted: never in the preferences screen or its search. To ask again, remove it from its store (`ui.prefs.stores.local.set('ack.<id>', undefined)` for the built-in one).
 
-Every decision fires `x3ui-acknowledge` on the document (it bubbles and is composed), and `onDecide` and `record` get the same `detail`:
+Every decision fires `x3-acknowledge` on the document (it bubbles and is composed), and `onDecide` and `record` get the same `detail`:
 
 | Field | Meaning |
 |---|---|

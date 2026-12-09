@@ -1,19 +1,19 @@
 ---
 title: Icons
-summary: "<x3ui-icon key> draws an icon by meaning; the --x3-icons property picks which icon sets draw it."
+summary: "<x3-icon key> draws an icon by meaning; the --x3-icons property picks which icon sets draw it."
 tags: [core]
 slug: icons
 ---
 
 # Icons
 
-`<x3ui-icon>` draws an icon by its meaning (`delete`, `play`), not by a vendor's glyph name. The icon sets chosen with the `--x3-icons` property decide which drawing you get. Lucide is the default.
+`<x3-icon>` draws an icon by its meaning (`delete`, `play`), not by a vendor's glyph name. The icon sets chosen with the `--x3-icons` property decide which drawing you get. Lucide is the default.
 
-<deck-demo id="x3ui-icons" src="/demos/icons.js"></deck-demo>
+<deck-demo id="x3-icons" src="/demos/icons.js"></deck-demo>
 
 ```html
-<x3ui-icon key="play"></x3ui-icon>
-<x3ui-icon key="delete" label="Delete" size="lg"></x3ui-icon>
+<x3-icon key="play"></x3-icon>
+<x3-icon key="delete" label="Delete" size="lg"></x3-icon>
 ```
 
 | Attribute | Meaning |
@@ -90,7 +90,7 @@ The chain is read when an icon connects. Browsers fire no event when a custom pr
 
 ## Pins
 
-A pin names one exact vendor glyph: `<x3ui-icon key="material:notifications">`, `<x3ui-icon key="lucide:audio-lines">`.
+A pin names one exact vendor glyph: `<x3-icon key="material:notifications">`, `<x3-icon key="lucide:audio-lines">`.
 
 - A pin ignores `--x3-icons`, `define` overrides and themes.
 - By default you can pin the glyphs behind the semantic keys, by vendor name (`lucide:audio-lines` for `waveform`, `lucide:trash-2` for `delete`), plus a short list of Material extras.
@@ -102,7 +102,7 @@ A pin names one exact vendor glyph: `<x3ui-icon key="material:notifications">`, 
 The 16 most common icons load with the library: close, back, more, more-vertical, the four chevrons, check, add, search, menu, help, error, warning, info. The other keys load on demand in small groups (nav, actions, media, content, status, system), one fetch per group.
 
 - While loading, the icon keeps its size and stays empty. After 100ms it gets `:state(pending)`, so fast loads never flicker.
-- On failure it gets `:state(error)`, fires `x3ui-icon-error` (composed) with `{key, reason}` (`unknown` or `load`), and tries again on the next connect or preload.
+- On failure it gets `:state(error)`, fires `x3-icon-error` (composed) with `{key, reason}` (`unknown` or `load`), and tries again on the next connect or preload.
 
 | API | Does |
 |---|---|

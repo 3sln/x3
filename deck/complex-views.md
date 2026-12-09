@@ -9,7 +9,7 @@ slug: complex-views
 
 Guidance with recipes, not a component. A complex view is one where the content is a structure the person edits: a manuscript editor, a table, an audio timeline, a workbench of panes. These views fail in the same ways: chrome eats the space, every row carries every control, and the phone gets a squeezed desktop. The patterns below fix that, built from the library's own pieces: popover and sheet, menu, toolbar, commands, key bindings.
 
-<deck-demo id="x3ui-complex-views" src="/demos/complex-views.js"></deck-demo>
+<deck-demo id="x3-complex-views" src="/demos/complex-views.js"></deck-demo>
 
 ## Space budget
 
@@ -82,7 +82,7 @@ The main view hints at state; the detail lives one tap or click away. Show what 
 
 - Every hinted state has an icon shape as well as a tint, and its words in the element's accessible name ("Smoke, 0:50 to 0:59, error"). Never colour alone ([Accessibility](./?c=%2Faccessibility.md)).
 - A container shows the worst state of what it holds (a track header, a collapsed group); the mark survives collapse. More than one issue shows a count, hidden when the item is too narrow.
-- Opening the detail is explicit: Enter, an Inspect action, double-click, or a tap on touch; a click only selects. The detail is an anchored [`<x3ui-popover>`](./?c=%2Fpopover.md) with a fine pointer on a wide window, a modal sheet on a phone. It says what is wrong in words and offers the fix as its primary action ("Retry", "Relink").
+- Opening the detail is explicit: Enter, an Inspect action, double-click, or a tap on touch; a click only selects. The detail is an anchored [`<x3-popover>`](./?c=%2Fpopover.md) with a fine pointer on a wide window, a modal sheet on a phone. It says what is wrong in words and offers the fix as its primary action ("Retry", "Relink").
 - Set `aria-expanded` on the opener while the detail is open. Opening moves focus into the detail; Escape (or the grip, or Back on a phone) returns it to the opener.
 - Controls hidden by collapse stay reachable in the header's detail and by key, and their state stays visible as a mark and in the header's accessible name.
 - Offer one place that lists every open issue too (a nook item or a review view). It complements in-place hints.

@@ -9,10 +9,10 @@ slug: tooltip
 
 You do not write tooltips: they come from the accessible labels you already write. An icon-only button with an `aria-label` gets one automatically.
 
-<deck-demo id="x3ui-tooltip" src="/demos/tooltip.js"></deck-demo>
+<deck-demo id="x3-tooltip" src="/demos/tooltip.js"></deck-demo>
 
 ```html
-<button class="x3-quiet" aria-label="Search" aria-keyshortcuts="Control+K Meta+K"><x3ui-icon key="search"></x3ui-icon></button>
+<button class="x3-quiet" aria-label="Search" aria-keyshortcuts="Control+K Meta+K"><x3-icon key="search"></x3-icon></button>
 <span tabindex="0" data-tip="Any text" data-tip-placement="bottom">…</span>
 ```
 

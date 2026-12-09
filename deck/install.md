@@ -1,6 +1,6 @@
 ---
 title: Install and styling
-summary: "Call install(document) to set up @3sln/x3; it returns the stylesheets and services your app uses, and works with shadow roots, iframes and server rendering."
+summary: "Call install(document) to set up x3; it returns the stylesheets and services your app uses, and works with shadow roots, iframes and server rendering."
 tags: [core, guide]
 slug: install
 ---
@@ -23,7 +23,7 @@ install(document, {
   elements: true,   // false: register no custom elements (sheets only)
   tooltips: true,   // the tooltip controller
   norm: true,       // false: do not adopt the normalise sheet (script-tag embeds)
-  nonce: undefined, // CSP nonce for the <style data-x3ui-order> it inserts
+  nonce: undefined, // CSP nonce for the <style data-x3-order> it inserts
   app: 'app',       // the id all saved state is keyed by (give each app its own)
   input: undefined, // 'touch': the document behaves as touch whatever pointer it has (a phone demo, a kiosk)
 });
@@ -31,13 +31,13 @@ install(document, {
 
 There are no theme options: a theme is your own stylesheet ([Theming](./?c=%2Ftheming.md)).
 
-<deck-demo id="x3ui-install" src="/demos/install.js"></deck-demo>
+<deck-demo id="x3-install" src="/demos/install.js"></deck-demo>
 
 ## App id and saved state
 
-`app` becomes `ui.app`. Everything @3sln/x3 saves for your app is keyed by it: [preferences](./?c=%2Fpreferences.md) in the built-in local store (nook's options among them), the [keymap](./?c=%2Fkeymap.md) driver's `load()` (its argument overrides it), the feedback draft and quick pick recents. Give each app its own id. Apps on the same origin with the same id share saved state.
+`app` becomes `ui.app`. Everything x3 saves for your app is keyed by it: [preferences](./?c=%2Fpreferences.md) in the built-in local store (nook's options among them), the [keymap](./?c=%2Fkeymap.md) driver's `load()` (its argument overrides it), the feedback draft and quick pick recents. Give each app its own id. Apps on the same origin with the same id share saved state.
 
-Saved state lives in `localStorage` under `x3ui:v1:app:<app>:<what>`. Every key belongs to one app:
+Saved state lives in `localStorage` under `x3:v1:app:<app>:<what>`. Every key belongs to one app:
 
 | `<what>` | Holds |
 |---|---|
@@ -46,7 +46,7 @@ Saved state lives in `localStorage` under `x3ui:v1:app:<app>:<what>`. Every key 
 | `pick:<key>` | quick pick recents |
 | `scheme` | `light` or `dark`, written by your app and read by `ssr.prepaint(app)` |
 
-The [feedback](./?c=%2Ffeedback.md) draft lives in IndexedDB under `x3ui:v1:app:<app>:feedback`. A record saved under a different version reads as nothing stored.
+The [feedback](./?c=%2Ffeedback.md) draft lives in IndexedDB under `x3:v1:app:<app>:feedback`. A record saved under a different version reads as nothing stored.
 
 ## The `ui` object
 
@@ -78,7 +78,7 @@ The sheets:
 
 ## What install sets up
 
-- Inserts `<style data-x3ui-order>@layer x3.norm, x3.tokens, x3.base;</style>` at the start of `<head>` (unless present).
+- Inserts `<style data-x3-order>@layer x3.norm, x3.tokens, x3.base;</style>` at the start of `<head>` (unless present).
 - Adopts `norm`, the default tokens, `base` and `anim` into the document.
 - Adds the `x3-lock` class to `<html>` while a modal dialog or a bottom sheet is open, so the page behind it does not scroll.
 - Adds your fonts to `document.fonts`. Fonts work at document level only; browsers ignore `@font-face` inside shadow roots.
@@ -154,9 +154,9 @@ import {themeCss} from '@3sln/x3/theme';
  <button class="x3-primary">${ssr.iconSvg('play')} Listen</button>`
 ```
 
-- `ssr.head({nonce, app})` emits the layer order style, then `<style data-x3ui>` with `ssr.styleText()` (norm, default tokens, base, anim). With `app`, it adds a script that applies the app's stored `color-scheme` before first paint. Each tag carries the nonce. `ssr.orderStyle()` and `ssr.prepaint(app)` give you the parts. Pass the same `app` id as `install()`.
-- Your app stores the scheme: write `'light'` or `'dark'` to `localStorage` under `schemeKey(app)` (`x3ui:v1:app:<app>:scheme`, exported from `@3sln/x3/ssr`), or remove the key to follow the system.
-- `install()` keeps the server's `<style data-x3ui>` and theme style and adopts only `anim`, so the page does not flash on hydration.
+- `ssr.head({nonce, app})` emits the layer order style, then `<style data-x3>` with `ssr.styleText()` (norm, default tokens, base, anim). With `app`, it adds a script that applies the app's stored `color-scheme` before first paint. Each tag carries the nonce. `ssr.orderStyle()` and `ssr.prepaint(app)` give you the parts. Pass the same `app` id as `install()`.
+- Your app stores the scheme: write `'light'` or `'dark'` to `localStorage` under `schemeKey(app)` (`x3:v1:app:<app>:scheme`, exported from `@3sln/x3/ssr`), or remove the key to follow the system.
+- `install()` keeps the server's `<style data-x3>` and theme style and adopts only `anim`, so the page does not flash on hydration.
 - Icons on the server: `ssr.iconSvg`, `ssr.iconPreloads` ([Icons](./?c=%2Ficons.md)).
 - **Without JS**, native `<dialog>` and `[popover]` open with `popovertarget` / `commandfor` invokers, with light dismiss and Escape. They are centred; a popover with class `x3-anchored` is anchored to its invoker where CSS anchor positioning is supported (Chromium, Safari 26) and centred elsewhere.
 - Embeds in an iframe can keep `norm`. Script-tag embeds that share a host page should use `install(document, {norm: false})`.

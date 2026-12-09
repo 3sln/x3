@@ -1,13 +1,13 @@
 ---
 title: Overview
-summary: "What @3sln/x3 is, its modules, and where to start."
+summary: "What x3 is, its modules, and where to start."
 tags: [guide]
 slug: overview
 ---
 
 # Overview
 
-`@3sln/x3` is the shared design system for 3sln apps: design rules, a styling runtime, custom elements built on native HTML, and larger opt-in components. One npm package, so everything you import shares a version.
+x3 is the UI framework and design system for 3sln apps: design rules, a styling runtime, custom elements built on native HTML, and larger opt-in components. One npm package, so everything you import shares a version.
 
 - **Design rules:** [Principles](./?c=%2Fprinciples.md), [Mobile vs desktop](./?c=%2Fmobile-desktop.md), [Visual design](./?c=%2Fvisual-design.md), [Accessibility](./?c=%2Faccessibility.md), [Tokens](./?c=%2Ftokens.md) and [Conventions](./?c=%2Fconventions.md).
 - **`install(document)`:** registers the properties, layers, fonts, the icon service and core's custom elements, and returns the `ui` object: constructed stylesheets you can adopt anywhere, shadow roots included, plus core's services. See [Install and styling](./?c=%2Finstall.md).
@@ -48,8 +48,8 @@ Each entry is an import path under `@3sln/x3`. "Options" are what `install(ui, o
 | `/nook/tutorial` | The nook's guided tour ([Nook](./?c=%2Fnook.md)) | passed to `nook` as `tutorial` |
 | `/tour` | Guided tours: `tour(ui, options)` ([card](./?c=%2Ftour.md)) | none |
 | `/toast` | Short status messages with Undo ([card](./?c=%2Ftoast.md)) | `{anchor}` |
-| `/select` | `<x3ui-select>`, a searchable choice control ([card](./?c=%2Fselect.md)) | none |
-| `/toolbar` | `<x3ui-toolbar>`, a row of actions that folds into More ([card](./?c=%2Ftoolbar.md)) | none |
+| `/select` | `<x3-select>`, a searchable choice control ([card](./?c=%2Fselect.md)) | none |
+| `/toolbar` | `<x3-toolbar>`, a row of actions that folds into More ([card](./?c=%2Ftoolbar.md)) | none |
 | `/player-controls` | A seek scrubber and speed radios over a transport, the OS media session, the player commands ([card](./?c=%2Fplayer-controls.md)) | none |
 | `/feedback` | A chat-style feedback composer with attachments and screenshots ([card](./?c=%2Ffeedback.md)) | `{submit, toast, …}` |
 | `/feedback/share` | Android share-target support for a service worker ([Feedback](./?c=%2Ffeedback.md)) | none |
@@ -57,7 +57,7 @@ Each entry is an import path under `@3sln/x3`. "Options" are what `install(ui, o
 
 `@3sln/x3/internal/anchors` is an internal seam the compositions share; it is not API.
 
-There is one driver per module per `ui`: calling `install(ui)` again returns the same driver (a development build warns if the options differ), and elements such as `<x3ui-command>` and `<x3ui-nook-frame>` use the driver installed for their own document. `ui.dispose()` does not dispose drivers; call each driver's `dispose()` when you tear the app down.
+There is one driver per module per `ui`: calling `install(ui)` again returns the same driver (a development build warns if the options differ), and elements such as `<x3-command>` and `<x3-nook-frame>` use the driver installed for their own document. `ui.dispose()` does not dispose drivers; call each driver's `dispose()` when you tear the app down.
 
 ## Wiring it together
 

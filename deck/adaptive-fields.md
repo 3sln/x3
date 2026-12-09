@@ -9,7 +9,7 @@ slug: adaptive-fields
 
 A field describes one value someone can change: its type, label, limits and options. `@3sln/x3/adaptive-fields` turns a field into a control that reads a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md) and writes through a function you give it, and picks the control's shape from where it is shown. [Preferences](./?c=%2Fpreferences.md) use it for their rows, [command parameters](./?c=%2Fcommands.md) ask through it, and the [nook](./?c=%2Fnook.md) uses it for quick adjustments.
 
-<deck-demo id="x3ui-adaptive-fields" src="/demos/adaptive-fields.js"></deck-demo>
+<deck-demo id="x3-adaptive-fields" src="/demos/adaptive-fields.js"></deck-demo>
 
 ```js
 import * as adaptiveFields from '@3sln/x3/adaptive-fields';

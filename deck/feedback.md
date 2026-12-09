@@ -11,7 +11,7 @@ slug: feedback
 
 The demo below sends nothing anywhere: `submit` prints the report it received.
 
-<deck-demo id="x3ui-feedback" src="/demos/feedback.js"></deck-demo>
+<deck-demo id="x3-feedback" src="/demos/feedback.js"></deck-demo>
 
 ```js
 import * as feedback from '@3sln/x3/feedback';
@@ -46,7 +46,7 @@ fb.open({anchor: button});   // placed at the button that opened it
 | `share` | `false` to ignore files shared to the app (see Screenshots shared from Android) | watch for them |
 | `notice` | A notice people agree to once, before their first send: `{text, version?, title?, accept?, decline?, record?, onDecide?}` (see A notice) | none |
 
-Driver members: `open({anchor})` (a promise; the composer loads on first use; `anchor` is the element it opens at on desktop), `close()`, `addToDraft(files, {kind})`, `drainShared()`, `isOpen`, `capturing`, `persistent`, `surface` (the composer's `<x3ui-popover>` once opened) and `dispose()`. Disposing aborts a pending submit or capture, releases the screenshots and removes the composer.
+Driver members: `open({anchor})` (a promise; the composer loads on first use; `anchor` is the element it opens at on desktop), `close()`, `addToDraft(files, {kind})`, `drainShared()`, `isOpen`, `capturing`, `persistent`, `surface` (the composer's `<x3-popover>` once opened) and `dispose()`. Disposing aborts a pending submit or capture, releases the screenshots and removes the composer.
 
 ## The report
 
@@ -87,7 +87,7 @@ feedback.install(ui, {submit, notice: {text: 'Your message goes to our support t
 
 A draft, screenshots and files included, stays on this device until it is sent or discarded. It survives closing the composer, reloading the page and closing the window, and every tab of the app shows the same draft: another tab's change appears when the composer opens or the window regains focus.
 
-- The draft is stored in IndexedDB under the app id (`x3ui:v1:app:<app>:feedback`, the app id from `install(document, {app})`): one draft per app. Typing is saved after a short pause; adding or removing an attachment is saved at once.
+- The draft is stored in IndexedDB under the app id (`x3:v1:app:<app>:feedback`, the app id from `install(document, {app})`): one draft per app. Typing is saved after a short pause; adding or removing an attachment is saved at once.
 - Sending successfully, or **Discard draft**, deletes it. A failed send keeps it. Only what the report carried is deleted, by the id of each attachment, from the draft as it is stored when the send finishes: a file added in this or another tab while the send was in flight stays in the draft (and so does text another tab typed after the submit), and the thank-you (or toast) says "1 screenshot kept for your next report."
 - Where IndexedDB is not available (some private modes), the draft is kept in memory for the page and the composer works the same. `fb.persistent` says which.
 - `fb.addToDraft(files, {kind: 'screenshot' | 'file'})` appends files to the draft and opens the composer with focus in the box and the new attachment in the strip. It resolves to `{added, rejected}`: files over the count or size limit are left out, the first ones that fit are kept, and the strip names those not added. Use it to hand the composer screenshots your app received some other way.
@@ -118,14 +118,14 @@ self.addEventListener('fetch', event => {
 });
 ```
 
-`handleShare` returns `true` when it took the request. It reads the form's files, stores them in an IndexedDB inbox for `app` (the id you pass to `install(document, {app})`; database `x3ui:v1:app:<app>:feedback-inbox`) and answers with a 303 redirect to `redirect` (default: the worker's scope) with `?x3ui-feedback=shared` added. The module has no DOM and imports nothing from ui, so it runs in the worker as is.
+`handleShare` returns `true` when it took the request. It reads the form's files, stores them in an IndexedDB inbox for `app` (the id you pass to `install(document, {app})`; database `x3:v1:app:<app>:feedback-inbox`) and answers with a 303 redirect to `redirect` (default: the worker's scope) with `?x3-feedback=shared` added. The module has no DOM and imports nothing from x3, so it runs in the worker as is.
 
 On the page, the feedback driver does the rest. When the page opens with the marker, or an already open window receives it through `launchQueue` (a manifest with `"launch_handler": {"client_mode": "focus-existing"}`), the driver:
 
 - takes the files out of the inbox (each file is taken once, even with several tabs open);
 - adds them to the persisted draft (see The draft) as screenshots, within the same count and size limits as any attachment, naming the files that do not fit ("Not added: shot.png, over the limit of 5 files.");
 - opens the composer;
-- removes `x3ui-feedback` from the address with `history.replaceState`, keeping the rest of it.
+- removes `x3-feedback` from the address with `history.replaceState`, keeping the rest of it.
 
 `fb.drainShared()` does the same on request and resolves to `{added, rejected}`. Pass `share: false` to `install` if your app uses `launchQueue` itself.
 
@@ -143,7 +143,7 @@ The demo's **Simulate a share** button writes a picture to the inbox and calls `
 - The count opens previews: a large preview and a tile per snapshot, each with a Remove button ("Remove Screenshot 2"). The count or Escape closes them; Escape with no previews ends the session, and so does Android Back, which never leaves the page.
 - When the draft reaches the attachment limit the toolbar says so and how to free a slot; a full draft does not start a session.
 - The toolbar is always the topmost thing on the page: it renders into the shared [top overlay](./?c=%2Fplace-layers.md), is shown again above any popover, menu, sheet or dialog your app opens, and lives inside an open modal dialog. Escape on it never closes your dialog.
-- Each shot hides ui's own surfaces (the toolbar, the composer, toasts, popovers, the nook's button) while it is taken; your app stays in the picture.
+- Each shot hides x3's own surfaces (the toolbar, the composer, toasts, popovers, the nook's button) while it is taken; your app stays in the picture.
 - **Done** brings the composer back, where it was, with the snapshots in the strip, and stops the sharing. If the browser refuses (cancelled, or not allowed), the composer stays with a message in the strip and the draft untouched. If it reports it cannot capture (`NotSupportedError` or `TypeError`), **Capture app view** goes away until the page reloads.
 
 ### @3sln/x3/capture
@@ -167,8 +167,8 @@ To use your own renderer instead, pass `capture: {capture: async ({signal, name}
 - The composer is a `role="dialog"` named "Feedback" (by the thank-you heading once sent), and so is the box; (+), Send, the chips and each × have names; errors are alerts and an empty message marks the box `aria-invalid`. Progress ("Sending…", "Added: a.png.", "Screenshot 2 added.", "Draft saved.") is announced politely from a status outside the busy form.
 - Focus moves into the box when it opens and back to the anchor when it closes; script focus shows a ring only after a key.
 - Focus never lands on the page behind: pickers, the toolbar and the previews keep it on a control that still works.
-- Strings are in the `x3ui.feedback` i18n scope, translated in every [shipped language](./?c=%2Fi18n.md).
-- Controls use the theme, density, coarse-pointer sizes and forced-colours styles of the rest of ui (Send and Capture stay distinguishable as the primary action), and the toolbar sits above the keyboard.
+- Strings are in the `x3.feedback` i18n scope, translated in every [shipped language](./?c=%2Fi18n.md).
+- Controls use the theme, density, coarse-pointer sizes and forced-colours styles of the rest of x3 (Send and Capture stay distinguishable as the primary action), and the toolbar sits above the keyboard.
 
 ## See also
 

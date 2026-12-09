@@ -15,7 +15,7 @@ Run the docs as the [README](README.md) describes.
 ## Adding a component
 
 1. **Choose core or composition.** Prefer native HTML and a role class where they suffice. Decide whether it is a core primitive or a composition (`src/compositions/<name>/`, exported as `@3sln/x3/<name>`). Keep core light: core never imports a composition.
-2. **Write the element** following [Conventions](deck/conventions.md): an `x3ui-` name, native light-DOM parts where possible, hosts position and inner parts paint, composed prefixed events, state as custom states, knobs as `--x3ui-<el>-*`. Extend the window's own `HTMLElement` (`win.HTMLElement`) so it works in iframes. A composition exports `install(ui, options)` returning its driver (`{...api, css, dispose()}`); it defines its elements there, once per window, and its elements find the driver of their own document.
+2. **Write the element** following [Conventions](deck/conventions.md): an `x3-` name, native light-DOM parts where possible, hosts position and inner parts paint, composed prefixed events, state as custom states, knobs as `--x3-<el>-*`. Extend the window's own `HTMLElement` (`win.HTMLElement`) so it works in iframes. A composition exports `install(ui, options)` returning its driver (`{...api, css, dispose()}`); it defines its elements there, once per window, and its elements find the driver of their own document.
 3. **Add its sheet** to the driver's `css`, built in that `ui`'s document and starting with the layer order like core's sheets. Use only semantic tokens. Elements adopt their own sheets into their shadow roots.
 4. **Make it accessible**: name, keyboard, focus ring, forced colours, reduced motion, hit targets ([Accessibility and contrast](deck/accessibility.md)). Test it inside a shadow root as well as the document.
 5. **Write a card and a demo.** Both are required (see below).
@@ -28,7 +28,7 @@ Core, the drivers and leaf controls don't use dodo. A screen that renders a list
 The card is `deck/<name>.md`. The demo is a module in `deck/demos/`, embedded in the card:
 
 ```markdown
-<deck-demo id="x3ui-popover-basic" src="/demos/popover-basic.js"></deck-demo>
+<deck-demo id="x3-popover-basic" src="/demos/popover-basic.js"></deck-demo>
 ```
 
 ```js
@@ -40,7 +40,7 @@ export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container); // the panel is a shadow root: adopt norm, base and anim into it
     const sub = placement$.subscribe(p => {
-      container.innerHTML = `<button class="x3-secondary" popovertarget="p">Open</button><x3ui-popover id="p" placement="${p}">Hello</x3ui-popover>`;
+      container.innerHTML = `<button class="x3-secondary" popovertarget="p">Open</button><x3-popover id="p" placement="${p}">Hello</x3-popover>`;
     });
     signal.addEventListener('abort', () => { sub.unsubscribe(); container.replaceChildren(); });
   });
@@ -77,11 +77,11 @@ Core keeps programmer-error checks (argument validation, console warnings) behin
 
 ## Things a person accepts once
 
-Anything a person must see or accept once (a privacy notice, terms, a first-use explanation) is a one-time acknowledgement through `ui.acknowledge(id, {text, version})`, asked when it first matters (feedback's `notice` asks on the first Send), never a permanent line of UI. A composition that needs one takes the text as an option and passes it through; the decision reaches the app as the `x3ui-acknowledge` event and `record`. A hint that only points the way is not an acceptance: the nook's first-run hint stays a dismissable hint.
+Anything a person must see or accept once (a privacy notice, terms, a first-use explanation) is a one-time acknowledgement through `ui.acknowledge(id, {text, version})`, asked when it first matters (feedback's `notice` asks on the first Send), never a permanent line of UI. A composition that needs one takes the text as an option and passes it through; the decision reaches the app as the `x3-acknowledge` event and `record`. A hint that only points the way is not an acceptance: the nook's first-run hint stays a dismissable hint.
 
 ## Library strings
 
-Every word the library shows (text, `aria-label`, `title`, placeholders, live-region and status text, reasons) goes through `i18n.for(el, 'x3ui…')` or `i18n.text`/`i18n.cell`, never a bare literal. A reason or label that is built in a DOM-free module carries its message id (see `adaptive-fields/schema.js`) and is translated where it is shown.
+Every word the library shows (text, `aria-label`, `title`, placeholders, live-region and status text, reasons) goes through `i18n.for(el, 'x3…')` or `i18n.text`/`i18n.cell`, never a bare literal. A reason or label that is built in a DOM-free module carries its message id (see `adaptive-fields/schema.js`) and is translated where it is shown.
 
 - Add each new string to `src/i18n/source.js` in its scope, then run `bun run i18n` to regenerate `template.json`.
 - A change that adds or rewords a library string adds it to **every** catalogue in `src/i18n/` in the same change, with each language's plural forms. `node test/node/i18n-check.mjs <tag>` (in `packages/x3`) lists what a catalogue lacks; the node suite fails until every catalogue is complete.
@@ -165,7 +165,7 @@ The gesture's own knobs are keys of `TH` from `@3sln/x3/nook/touch`; the control
 
 With **Gesture trace** on, the lab draws the finger's path in pink, the entry cone from the press as dashed blue lines, and a green circle where the last level opened (and, once a control opens, a blue circle the size of its dead zone with one blue line per option of travel). The readout under the phone prints each step: the phase (`pressed`, `level`, `menu`, `dead` once moving back cancelled it), the level (`quick`, `groups`, `items`, `control`), the slot under the finger (1 is nearest where the level began) and how the gesture ended (`run`, `open`, `commit`, `cancel`, `menu`); then the measured values against the threshold that decides them: distance moved against the direction-lock distance, the angle against the entry cone, elapsed time against the hold time, and the travel across the level against the turn distance; then the option or value targeted, and what the zone decided. The trace detail carries the same numbers (`dist`, `angle`, `ms`, `lift`) and `open` when a level opens; its `slot` counts from 0.
 
-Any app can watch the same steps: set `frame.trace = true` and listen for `x3ui-nook-trace` on the frame.
+Any app can watch the same steps: set `frame.trace = true` and listen for `x3-nook-trace` on the frame.
 
 ## Palette lab
 

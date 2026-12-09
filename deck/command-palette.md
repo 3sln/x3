@@ -9,9 +9,9 @@ slug: command-palette
 
 `@3sln/x3/command-palette` lists the app's [commands](./?c=%2Fcommands.md) in a [quick pick](./?c=%2Fpick.md): press Mod+K, type, press Enter. Commands appear grouped as the app grouped them, with their icons and shortcuts.
 
-`install(ui)` returns the palette over `ui.commands` ([commands](./?c=%2Fcommands.md)), registers the `palette.open` command and defines the `<x3ui-command-palette>` element. It lists commands only; [preferences](./?c=%2Fpreferences.md) are found and changed in [app search](./?c=%2Fapp-search.md).
+`install(ui)` returns the palette over `ui.commands` ([commands](./?c=%2Fcommands.md)), registers the `palette.open` command and defines the `<x3-command-palette>` element. It lists commands only; [preferences](./?c=%2Fpreferences.md) are found and changed in [app search](./?c=%2Fapp-search.md).
 
-<deck-demo id="x3ui-command-palette" src="/demos/command-palette.js"></deck-demo>
+<deck-demo id="x3-command-palette" src="/demos/command-palette.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/x3';
@@ -24,7 +24,7 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 
 ```html
 <!-- or declaratively; keys and show-unavailable are optional -->
-<x3ui-command-palette keys="Mod+K, Mod+Shift+P"></x3ui-command-palette>
+<x3-command-palette keys="Mod+K, Mod+Shift+P"></x3-command-palette>
 ```
 
 ## API
@@ -33,7 +33,7 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 |---|---|
 | `install(ui, {keymap, shortcuts, showUnavailable, presentation, placeholder, recents})` | The palette for `ui` over `ui.commands`. `keymap` (the [keymap](./?c=%2Fkeymap.md) driver) adds the **Add shortcut** row action. `shortcuts` are the keys of `palette.open` (`false`: no command). Returns `open(text?)`, `ask(name, {source})` (open at a command's params, then run it), `close()`, `pick` (created on first open), `css` (empty: the pick styles itself), `dispose()` |
 | `palette.open` | Command (`listed: false`, `allowInEditable`) bound to **Mod+K** and **Mod+Shift+P**. Remap with `ui.bindings.remap('palette.open', [...])` (see [key bindings](./?c=%2Fkey-bindings.md)) |
-| `<x3ui-command-palette>` | Hidden element, over `ui.commands`. Attributes `keys` (its shortcuts), `show-unavailable`, `presentation`, `placeholder`; methods `.open()`, `.close()`; property `.palette` |
+| `<x3-command-palette>` | Hidden element, over `ui.commands`. Attributes `keys` (its shortcuts), `show-unavailable`, `presentation`, `placeholder`; methods `.open()`, `.close()`; property `.palette` |
 | `createPalette(ui, {keymap, shortcuts, showUnavailable, presentation, placeholder, recents})` | Another palette. `shortcuts: false` registers no command |
 | `commandsSource(ui, {showUnavailable, label, order})` | A pick source of commands, for a search that includes them |
 
@@ -73,4 +73,4 @@ The palette freezes the [app context flags](./?c=%2Fapp-context-flags.md) (`ui.f
 
 ## Text
 
-Library text is in the `x3ui.command-palette` [i18n](./?c=%2Fi18n.md) scope ("Command palette", "Run a command…", "No commands", "Commands", "Add shortcut"; English and Spanish ship). Command labels, groups and descriptions come from your app.
+Library text is in the `x3.command-palette` [i18n](./?c=%2Fi18n.md) scope ("Command palette", "Run a command…", "No commands", "Commands", "Add shortcut"; English and Spanish ship). Command labels, groups and descriptions come from your app.

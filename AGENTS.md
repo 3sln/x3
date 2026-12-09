@@ -1,6 +1,6 @@
-# Working in @3sln/x3
+# Working in x3
 
-@3sln/x3 is the shared design system, styling runtime and custom elements for
+x3 is the shared design system, styling runtime and custom elements for
 3sln apps. Read `DEVLOG.md` (what is being built, in what order, and the
 decisions) and the deck cards in `deck/` (what the system is) before changing
 anything.
@@ -43,7 +43,7 @@ Rules for every contributor, human or agent:
   (`install(ui, options)`) that read those registries from `ui`; no composition
   takes a registry as an option, and nothing else is mounted on `ui`. Core
   never imports a composition, except that its lazy preferences screen
-  (`core/preferences-view.js`, loaded when the first `<x3ui-preferences>`
+  (`core/preferences-view.js`, loaded when the first `<x3-preferences>`
   connects) renders with the adaptive fields. A heavy, rarely used part of core
   loads lazily (the preferences screen, the reserved-chord tables, touch mode,
   light dismiss's pointer half). Every entry has a size budget; a change that

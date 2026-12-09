@@ -7,16 +7,18 @@ slug: conventions
 
 # Conventions
 
-The rules every @3sln/x3 element follows, and that your app code should follow too.
+The rules every x3 element follows, and that your app code should follow too.
 
 ## Prefixes
 
 | Thing | Prefix | Example |
 |---|---|---|
-| Custom elements and their events | `x3ui-` | `<x3ui-icon>`, `x3ui-select` |
+| Custom elements and their events | `x3-` | `<x3-icon>`, `x3-select` |
 | Design tokens (shared by the library, nook and apps) | `--x3-` | `--x3-accent` |
-| Element-specific knobs | `--x3ui-<element>-` | `--x3ui-popover-max-inline-size` |
+| Element-specific knobs | `--x3-<element>-` | `--x3-popover-max-inline-size` |
 | Role and hook classes | `x3-` | `.x3-primary` |
+
+Elements and classes share the prefix but never a selector: `x3-icon` is the element, `.x3-icon` the class on a server-rendered icon `<svg>`. An element knob never takes the name of a token.
 
 ## Use native HTML
 
@@ -32,7 +34,7 @@ Style with one role class on the native element:
 
 ```html
 <button class="x3-primary">Save</button>
-<button class="x3-quiet" aria-label="Close"><x3ui-icon key="close"></x3ui-icon></button>
+<button class="x3-quiet" aria-label="Close"><x3-icon key="close"></x3-icon></button>
 <a class="x3-link" href="/help">Help</a>
 ```
 
@@ -62,13 +64,13 @@ Avoid `data-variant`, `data-shape`, `data-tone`, `data-x3-scheme`, `data-x3-dens
 
 ## Custom properties and states
 
-- **Settings for a region are custom properties.** They inherit into shadow roots: `--x3-density`, `--x3-contrast`, `--x3-icons`, and element knobs `--x3ui-<el>-*`.
-- **An element's current state is a custom state**, not an attribute. Style it with `:state()`: `x3ui-popover` has `:state(sheet)` and `:state(top)` (plus a `presentation` getter); `x3ui-icon` has `:state(pending)` and `:state(error)`.
+- **Settings for a region are custom properties.** They inherit into shadow roots: `--x3-density`, `--x3-contrast`, `--x3-icons`, and element knobs `--x3-<el>-*`.
+- **An element's current state is a custom state**, not an attribute. Style it with `:state()`: `x3-popover` has `:state(sheet)` and `:state(top)` (plus a `presentation` getter); `x3-icon` has `:state(pending)` and `:state(error)`.
 - Prefer `::part()` and the shared tokens over adding new knobs.
 
 ## Events
 
-Elements fire `CustomEvent`s with the `x3ui-` prefix. They are composed, so they cross shadow roots: `x3ui-open`, `x3ui-close`, `x3ui-select` (`{value, item}`), `x3ui-icon-error`. Elements fire events; they do not take callback properties.
+Elements fire `CustomEvent`s with the `x3-` prefix. They are composed, so they cross shadow roots: `x3-open`, `x3-close`, `x3-select` (`{value, item}`), `x3-icon-error`. Elements fire events; they do not take callback properties.
 
 ## Gesture ownership
 

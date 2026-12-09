@@ -16,9 +16,9 @@
     "vite": "^5.4.20"
   },
   "@3sln/deck": {
-    "title": "3sln UI",
+    "title": "x3",
     "url": "https://ui.3sln.com",
-    "description": "The 3sln design system: principles, tokens, theming and custom elements.",
+    "description": "x3, the UI framework and design system for 3sln apps: principles, tokens, theming and custom elements.",
     "pinned": [
       "/overview.md",
       "/principles.md",

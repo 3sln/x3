@@ -9,19 +9,19 @@ slug: keymap
 
 `@3sln/x3/keymap` lets users see, change and keep their keyboard shortcuts. Holding a modifier or starting a sequence shows what can follow. The editor lists every command and lets users change, remove and add shortcuts, with a value for a command's parameter and a condition for when each works. Shortcuts run commands; [preferences](./?c=%2Fpreferences.md) are not listed (register a command that sets one to give it a shortcut). Changes are saved for the app.
 
-<deck-demo id="x3ui-keymap" src="/demos/keymap.js"></deck-demo>
+<deck-demo id="x3-keymap" src="/demos/keymap.js"></deck-demo>
 
 ## Setup
 
-`install(ui, options)` returns the keymap driver over `ui.commands`, `ui.bindings` and `ui.flags` ([commands](./?c=%2Fcommands.md)). It defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document.
+`install(ui, options)` returns the keymap driver over `ui.commands`, `ui.bindings` and `ui.flags` ([commands](./?c=%2Fcommands.md)). It defines `<x3-key-hints>` and `<x3-keymap-editor>`, which use the driver of their own document.
 
 ```js
 import * as keymap from '@3sln/x3/keymap';
 
 const km = keymap.install(ui);
 km.load();                                         // apply this user's changes for the app id
-document.body.append(document.createElement('x3ui-key-hints'));          // hold Alt, press g...
-preferencesPanel.append(document.createElement('x3ui-keymap-editor'));      // a list the user can change
+document.body.append(document.createElement('x3-key-hints'));          // hold Alt, press g...
+preferencesPanel.append(document.createElement('x3-keymap-editor'));      // a list the user can change
 ```
 
 | Option | |
@@ -59,7 +59,7 @@ Events on the driver: `change` (the layer changed, in this tab or another), `key
 
 ### Saved changes
 
-The layer is stored under `x3ui:v1:app:<app>:keys`:
+The layer is stored under `x3:v1:app:<app>:keys`:
 
 ```json
 {"v": 1,
@@ -87,11 +87,11 @@ Hold **Alt** (Option) to see the Alt shortcuts that would run right now, each wi
 
 The hold overlay appears only when the modifier is pressed alone and held, with no other key, pointer press, open modal or IME composition, and for Alt not inside a text field. Keydowns are never blocked. To wait indefinitely for the next key of a sequence, set `bindings.configure({sequenceTimeout: Infinity})` ([sequences](./?c=%2Fkey-bindings.md)).
 
-### `<x3ui-key-hints>`
+### `<x3-key-hints>`
 
-Add one per page. It takes no pointer events and no focus, and sits at the bottom inline-end corner of the visible viewport (unless a provider such as the nook places it), moving to the top corner when it would cover the focused element. It shows up to 12 rows, then "N more", and announces what can follow in a polite live region. It fires a composed `x3ui-hints` event each time it paints.
+Add one per page. It takes no pointer events and no focus, and sits at the bottom inline-end corner of the visible viewport (unless a provider such as the nook places it), moving to the top corner when it would cover the focused element. It shows up to 12 rows, then "N more", and announces what can follow in a polite live region. It fires a composed `x3-hints` event each time it paints.
 
-## `<x3ui-keymap-editor>`
+## `<x3-keymap-editor>`
 
 Lists every listed command (`listed !== false`), and any other command or binding record that has a shortcut, grouped, with its shortcuts and **condition chips**. Chips of a live binding are highlighted and update as flags change. A filter box matches label, group and chip text.
 
@@ -131,4 +131,4 @@ Tab reaches each shortcut, then the row's Add button. Escape closes a panel (and
 
 ## Text
 
-Text is in the `x3ui.keymap` [i18n](./?c=%2Fi18n.md) scope (English and Spanish ship), including key names (Ctrl, Alt, Shift, Space, "then"). Shortcut text uses the document's language, so tooltips, menus and hints say "Mayús" in Spanish; the elements use their own locale.
+Text is in the `x3.keymap` [i18n](./?c=%2Fi18n.md) scope (English and Spanish ship), including key names (Ctrl, Alt, Shift, Space, "then"). Shortcut text uses the document's language, so tooltips, menus and hints say "Mayús" in Spanish; the elements use their own locale.

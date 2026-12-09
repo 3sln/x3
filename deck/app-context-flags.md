@@ -16,7 +16,7 @@ const flags = install(document).flags;
 
 `install(document)` sets it up ([Install](./?c=%2Finstall.md)); `ui.dispose()` stops its focus listeners and visibility observers.
 
-<deck-demo id="x3ui-app-context-flags" src="/demos/app-context-flags.js"></deck-demo>
+<deck-demo id="x3-app-context-flags" src="/demos/app-context-flags.js"></deck-demo>
 
 ```js
 flags.define('table.editing', {label: 'Editing a cell', not: 'Not editing'}); // chip text

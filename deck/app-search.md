@@ -1,27 +1,27 @@
 ---
 title: App search
-summary: "An app-wide search: parts of your app plug in result sources, an engine ranks documents, and <x3ui-app-search> shows them grouped by source."
+summary: "An app-wide search: parts of your app plug in result sources, an engine ranks documents, and <x3-app-search> shows them grouped by source."
 tags: [composition]
 slug: app-search
 ---
 
 # App search
 
-`@3sln/x3/app-search` is an app-wide search. Parts of your app register result sources, and `<x3ui-app-search>` (or a dialog) shows what they find, one section per source. It is built on the [quick pick](./?c=%2Fpick.md) and follows its rules.
+`@3sln/x3/app-search` is an app-wide search. Parts of your app register result sources, and `<x3-app-search>` (or a dialog) shows what they find, one section per source. It is built on the [quick pick](./?c=%2Fpick.md) and follows its rules.
 
-<deck-demo id="x3ui-app-search" src="/demos/app-search.js"></deck-demo>
+<deck-demo id="x3-app-search" src="/demos/app-search.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/x3';
 import * as appSearch from '@3sln/x3/app-search';
 
 const ui = install(document);
-const search = appSearch.install(ui);   // also defines <x3ui-app-search>
+const search = appSearch.install(ui);   // also defines <x3-app-search>
 search.provide({id: 'catalogue', label: 'Books', search: (text, {signal}) => api.discover(text, {signal})});
 ```
 
 ```html
-<x3ui-app-search commands keys="Mod+K" placeholder="Search"></x3ui-app-search>
+<x3-app-search commands keys="Mod+K" placeholder="Search"></x3-app-search>
 ```
 
 `install(ui, {engine})` returns the search driver: `provide`, `configure`, `sources()`, `refresh`, `open`, `pick`, `engine`, `css` (empty) and `dispose()`. Its commands are `ui.commands` ([commands](./?c=%2Fcommands.md)). The examples below call the driver `search`.
@@ -84,7 +84,7 @@ search.configure({engine: hybrid([lexical(), semantic({embed})])});
 
 ## Results
 
-Each row shows its icon, its name and its details: for a command, its group (with the group's icon, from `commands.group(name, {icon})`) and description, and its shortcut; for a document, the source's `subtitle`. A preference shows its **live control** in the row (a switch, a choice, a slider: the [adaptive fields](./?c=%2Fadaptive-fields.md) `row` control), so a value changes right in the results. Only preference rows have controls: a command row never shows a switch, a select or a slider, because a command holds no value. The same search appears wherever it is used: the dialog, `<x3ui-app-search>` and the [nook](./?c=%2Fnook.md)'s menu, which embeds `search.pick({presentation: 'inline', container, commands: true})`.
+Each row shows its icon, its name and its details: for a command, its group (with the group's icon, from `commands.group(name, {icon})`) and description, and its shortcut; for a document, the source's `subtitle`. A preference shows its **live control** in the row (a switch, a choice, a slider: the [adaptive fields](./?c=%2Fadaptive-fields.md) `row` control), so a value changes right in the results. Only preference rows have controls: a command row never shows a switch, a select or a slider, because a command holds no value. The same search appears wherever it is used: the dialog, `<x3-app-search>` and the [nook](./?c=%2Fnook.md)'s menu, which embeds `search.pick({presentation: 'inline', container, commands: true})`.
 
 ## Commands and the top hit
 
@@ -96,13 +96,13 @@ With `commands` (an attribute, or an option to `search.pick`), `ui.commands` bec
 - A command with parameters asks for them in the same field, as steps with Back, or as a form in place of the results ([how the params are asked](./?c=%2Fcommands.md)), then runs; any other command runs and closes.
 - Commands and preferences are separate sections: "Commands" runs, "Preferences" changes values.
 
-## `<x3ui-app-search>`
+## `<x3-app-search>`
 
 By default the element is **inline**: a visible field that shows results beneath it once it has focus or text. On a touch phone, touching the field opens the same search as a sheet above the keyboard instead.
 
 - Attributes: `commands`, `sources="a,b"` (limit to these ids), `presentation` (`inline`, `dialog` or `sheet`), `keys` (default `Mod+K`: focuses the inline field or opens the dialog), `placeholder`, `label`.
 - Escape clears the field, then leaves it and returns focus to where the shortcut was pressed.
-- Picking a source row fires a bubbling `x3ui-pick` event with `{source, doc, row}`, then calls the source's `open(doc, row)` and follows `row.href` if set. A command row runs its command and fires no event.
+- Picking a source row fires a bubbling `x3-pick` event with `{source, doc, row}`, then calls the source's `open(doc, row)` and follows `row.href` if set. A command row runs its command and fires no event.
 - With `dialog` or `sheet`, picks are remembered under "Recent" as `search:<id>` (`search:element` without an id).
 - Methods: `open(text)`, `close()`; property `pick`.
 
@@ -114,10 +114,10 @@ For a header with a search icon instead of a field, use `presentation="dialog"`.
 
 One owner at a time, by priority. The command palette and the nook link here for who gets the chord:
 
-1. A mounted `<x3ui-app-search>` registers `appSearch.open` (priority 0) and takes Mod+K: it focuses the inline field or opens the dialog. Set `keys` or remap `appSearch.open` ([key bindings](./?c=%2Fkey-bindings.md)) to change this.
+1. A mounted `<x3-app-search>` registers `appSearch.open` (priority 0) and takes Mod+K: it focuses the inline field or opens the dialog. Set `keys` or remap `appSearch.open` ([key bindings](./?c=%2Fkey-bindings.md)) to change this.
 2. The [command palette](./?c=%2Fcommand-palette.md), if installed, binds `palette.open` at priority -10. It gets Mod+K when no search is mounted, and when the inline search is hidden with CSS. It always keeps Mod+Shift+P.
 3. The [nook](./?c=%2Fnook.md)'s `nook.find` (priority -20) gets Mod+K only when neither is installed.
 
 ## Text
 
-Beyond pick's text, app search adds "Top hit" and "Commands" (`x3ui` scope; English and Spanish ship). Source labels and row text are yours.
+Beyond pick's text, app search adds "Top hit" and "Commands" (`x3` scope; English and Spanish ship). Source labels and row text are yours.

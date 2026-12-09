@@ -11,7 +11,7 @@ slug: motion
 
 Built-in names: `fade`, `fade-out`, `rise`, `enter`, `exit`, `pop`, `sheet-up`, `sheet-down`.
 
-<deck-demo id="x3ui-motion" src="/demos/motion.js"></deck-demo>
+<deck-demo id="x3-motion" src="/demos/motion.js"></deck-demo>
 
 ```js
 // Web Animations API

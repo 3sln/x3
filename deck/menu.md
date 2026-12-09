@@ -1,28 +1,28 @@
 ---
 title: Menu and context menu
-summary: "<x3ui-menu> and ui.contextMenu() give you menus with submenus, typeahead, right-click, long-press and keyboard support."
+summary: "<x3-menu> and ui.contextMenu() give you menus with submenus, typeahead, right-click, long-press and keyboard support."
 tags: [core]
 slug: menu
 ---
 
 # Menu and context menu
 
-`<x3ui-menu>` is a list of actions in a [popover](./?c=%2Fpopover.md). Pair it with `ui.contextMenu()` for right-click and long-press menus.
+`<x3-menu>` is a list of actions in a [popover](./?c=%2Fpopover.md). Pair it with `ui.contextMenu()` for right-click and long-press menus.
 
-<deck-demo id="x3ui-menu" src="/demos/menu.js"></deck-demo>
+<deck-demo id="x3-menu" src="/demos/menu.js"></deck-demo>
 
 ```html
 <button popovertarget="m">Actions</button>
-<x3ui-menu id="m">
+<x3-menu id="m">
   <button value="rename">Rename</button>
   <button aria-haspopup="menu" value="move">Move to</button>
-  <x3ui-menu><button value="inbox">Inbox</button></x3ui-menu>   <!-- the submenu: right after its trigger -->
+  <x3-menu><button value="inbox">Inbox</button></x3-menu>   <!-- the submenu: right after its trigger -->
   <hr>
   <button value="delete">Delete</button>
-</x3ui-menu>
+</x3-menu>
 ```
 
-Buttons become `role="menuitem"`, `<hr>` is a separator and a `role="presentation"` element is a group label. Choosing an item fires `x3ui-select` (bubbling, composed) with `detail: {value, item}` and closes the menu and its parents; a `role="menuitemcheckbox"` item toggles `aria-checked` first. Name the menu with `label` (also the title of its phone sheet) or `aria-label` (default: the translated "Menu").
+Buttons become `role="menuitem"`, `<hr>` is a separator and a `role="presentation"` element is a group label. Choosing an item fires `x3-select` (bubbling, composed) with `detail: {value, item}` and closes the menu and its parents; a `role="menuitemcheckbox"` item toggles `aria-checked` first. Name the menu with `label` (also the title of its phone sheet) or `aria-label` (default: the translated "Menu").
 
 Item styles come from the base sheet, so a menu inside a shadow root needs `ui.css.base` adopted there. Items line up in one text column: when any item has an icon, items without one keep the icon space, and a checkbox item shows its check there. A submenu trigger ends in a chevron that points the way the submenu opens (mirrored in RTL, and reversed when the submenu flips to the other side near a screen edge). The keyboard-focused item has a 2px focus ring inside its box; hover and the open submenu's trigger show a fill only. Shortcut hints keep their chord order in RTL, and sit at the end of the row. Delete and other destructive items look like any other item; save red for the confirmation step (see [Dialog](./?c=%2Fdialog.md)).
 
@@ -64,7 +64,7 @@ const off = ui.contextMenu(target, menu, {for: 'li', label: ({item}) => item.dat
 off();   // remove the listeners
 ```
 
-`menu` is an `<x3ui-menu>`, an item list, or a function `({item, x, y, source}) => items | element | null` called at open time. It opens on right-click, on long-press (touch and pen, 480 ms, cancelled by moving 8 px) and on Shift+F10 or the context-menu key, anchored to the pointer or the focused element.
+`menu` is an `<x3-menu>`, an item list, or a function `({item, x, y, source}) => items | element | null` called at open time. It opens on right-click, on long-press (touch and pen, 480 ms, cancelled by moving 8 px) and on Shift+F10 or the context-menu key, anchored to the pointer or the focused element.
 
 - `{for: selector}` opens for matching descendants of `target`, so a long list needs one set of listeners.
 - `label` (a string or `({item, x, y, source}) => string`) names the menu and titles its phone sheet, so the user sees which object the actions are for. It defaults to the item's `aria-label`, else its first line of text.

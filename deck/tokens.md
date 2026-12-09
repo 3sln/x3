@@ -9,7 +9,7 @@ slug: tokens
 
 Tokens are plain CSS custom properties named `--x3-*`. Use them in your app CSS for colour, type, spacing and motion so your screens follow the theme, the colour scheme, density and contrast settings. To change their values, see [Theming](./?c=%2Ftheming.md).
 
-<deck-demo id="x3ui-tokens" src="/demos/tokens.js"></deck-demo>
+<deck-demo id="x3-tokens" src="/demos/tokens.js"></deck-demo>
 
 The demo shows one card at three densities. Scheme and contrast are set once on the outer element and reach all three cards, each inside its own shadow root.
 
@@ -20,7 +20,7 @@ The demo shows one card at three densities. Scheme and contrast are set once on 
 - Numbered scales: `space-1..10`, `radius-1..5`, `duration-1..5`, `shadow-1..4`.
 - Size scales: t-shirt names, `text-xs..5xl`.
 - Aliases name a use: `radius-control`, `elevation-float`.
-- A few elements have their own knobs, named `--x3ui-<element>-*` (for example `--x3ui-popover-max-inline-size`).
+- A few elements have their own knobs, named `--x3-<element>-*` (for example `--x3-popover-max-inline-size`).
 
 Colour ramps (11 steps per hue) are not emitted as CSS by default. Get them from the theme module, or emit them with `themeCss(..., {ramps: true})` ([Theming](./?c=%2Ftheming.md)).
 

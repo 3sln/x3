@@ -11,7 +11,7 @@ slug: key-bindings
 
 For actions that also appear in menus, toolbars or a palette, register a [command](./?c=%2Fcommands.md) with `keys: [...]`: `ui.commands` binds them here for you. Call `bind()` directly for keys that have no command.
 
-<deck-demo id="x3ui-key-bindings" src="/demos/key-bindings.js"></deck-demo>
+<deck-demo id="x3-key-bindings" src="/demos/key-bindings.js"></deck-demo>
 
 ## Setup
 
@@ -93,10 +93,10 @@ Pressing `g` in `g h` waits for the next key. While it waits, `pending` events c
 
 `format('Mod+Shift+P')` is `⇧⌘P` on Mac (Apple order ⌃⌥⇧⌘) and `Ctrl+Shift+P` elsewhere. Sequences join with "then": `G then H`.
 
-Word forms (Ctrl, Alt, Shift, Win, Space, Esc, Tab, then, …) are translated in the [i18n](./?c=%2Fi18n.md) scope `x3ui.keymap` in the document's language, everywhere keys are shown (`Mayús+Espacio` in Spanish). Mac glyphs are never translated. For an element in another locale, pass its translator:
+Word forms (Ctrl, Alt, Shift, Win, Space, Esc, Tab, then, …) are translated in the [i18n](./?c=%2Fi18n.md) scope `x3.keymap` in the document's language, everywhere keys are shown (`Mayús+Espacio` in Spanish). Mac glyphs are never translated. For an element in another locale, pass its translator:
 
 ```js
-kb.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
+kb.format(combo, {t: ui.i18n.for(el, 'x3.keymap')});
 ```
 
 ## Validation and other calls

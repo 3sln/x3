@@ -9,7 +9,7 @@ slug: tour
 
 A tour is a list of steps. Each step spotlights part of the page, says one short line about it in a small callout and moves on when the person does what it says. Use it for onboarding, a "what's new" walk-through or any lesson that points at real UI.
 
-<deck-demo id="x3ui-tour" src="/demos/tour.js"></deck-demo>
+<deck-demo id="x3-tour" src="/demos/tour.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/x3';
@@ -37,7 +37,7 @@ if (!t.seen) t.start();
 |---|---|
 | `id` | Names the tour. Required with `persist` |
 | `steps` | The steps, in order |
-| `persist` | `true` remembers "seen" in `localStorage` (key `x3ui:v1:app:<app>:tour:<id>`, `app` from `install`). Or `{read(): boolean, write(seen: boolean)}` for your own store |
+| `persist` | `true` remembers "seen" in `localStorage` (key `x3:v1:app:<app>:tour:<id>`, `app` from `install`). Or `{read(): boolean, write(seen: boolean)}` for your own store |
 | `onEnd(reason, tour)` | Called once when it ends |
 | `escape` | `'skip'` (default) ends the tour on Escape, `'back'` steps back (and skips on the first step), `false` ignores it |
 | `wait` | Milliseconds a step waits for its targets to appear. Default 3000 |
@@ -161,7 +161,7 @@ The tour renders in a shadow root on `[data-x3-tour]`, so page CSS does not leak
 [data-x3-tour]::part(arrow) { stroke-width: 3; }
 ```
 
-Custom properties on any ancestor: `--x3ui-tour-dim` (backdrop colour), `--x3ui-tour-accent` (holes, rings, arrows, finger) and `--x3ui-tour-width` (callout maximum width). Everything else comes from the theme's tokens.
+Custom properties on any ancestor: `--x3-tour-dim` (backdrop colour), `--x3-tour-accent` (holes, rings, arrows, finger) and `--x3-tour-width` (callout maximum width). Everything else comes from the theme's tokens.
 
 ## See also
 

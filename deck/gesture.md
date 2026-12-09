@@ -14,7 +14,7 @@ Use `ui.gesture.drag` for every custom drag: sheets, scrubbers, handles. It appl
 
 Related: a scrim closes a dialog only if the pointer also went down on the scrim; after a long-press opens a context menu, the following click is ignored; system gestures (edge-back) and native long-press text selection are left alone.
 
-<deck-demo id="x3ui-gesture-basic" src="/demos/gesture.js"></deck-demo>
+<deck-demo id="x3-gesture-basic" src="/demos/gesture.js"></deck-demo>
 
 ## API
 

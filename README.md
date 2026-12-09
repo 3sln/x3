@@ -1,6 +1,6 @@
-# @3sln/x3
+# x3
 
-Shared design system, styling runtime and custom elements for 3sln apps.
+The UI framework for 3sln apps: a design system, a styling runtime, custom elements and opt-in components. The package is `@3sln/x3`.
 
 The documentation lives in the deck cards under [`deck/`](deck/). Read them as Markdown on GitHub (start with [`deck/overview.md`](deck/overview.md)), or run the deck site with search and demos (below).
 

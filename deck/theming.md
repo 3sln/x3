@@ -11,7 +11,7 @@ A theme is a stylesheet that sets `--x3-*` tokens, on `:root` or on any element.
 
 To make a theme, use the generator in `@3sln/x3/theme`. Give it a background and an accent; it returns tokens that meet the contrast floors and a report of anything it had to adjust.
 
-<deck-demo id="x3ui-theme-playground" src="/demos/theme-playground.js"></deck-demo>
+<deck-demo id="x3-theme-playground" src="/demos/theme-playground.js"></deck-demo>
 
 ## Apply a theme
 

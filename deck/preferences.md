@@ -7,13 +7,13 @@ slug: preferences
 
 # Preferences
 
-A preference is a value the person chooses: text size, theme, whether the nook is on, working offline for now. Define it once with an [adaptive field](./?c=%2Fadaptive-fields.md) schema and a default, and read it anywhere as a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md). Its `scope` says where it lives and so how long it lasts: a token naming one of the stores you install (this device, the person's account, this session). The same definitions give you a preferences screen (`<x3ui-preferences>`), [app search](./?c=%2Fapp-search.md) rows that change values in place, and [nook](./?c=%2Fnook.md) items.
+A preference is a value the person chooses: text size, theme, whether the nook is on, working offline for now. Define it once with an [adaptive field](./?c=%2Fadaptive-fields.md) schema and a default, and read it anywhere as a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md). Its `scope` says where it lives and so how long it lasts: a token naming one of the stores you install (this device, the person's account, this session). The same definitions give you a preferences screen (`<x3-preferences>`), [app search](./?c=%2Fapp-search.md) rows that change values in place, and [nook](./?c=%2Fnook.md) items.
 
 A preference is not a [command](./?c=%2Fcommands.md): a command is something the person asks the app to do, and holds no value. For a "Toggle theme" shortcut, register a command that sets the preference.
 
 Preferences belong to one app. Another app on the same origin never sees them.
 
-<deck-demo id="x3ui-preferences" src="/demos/preferences.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
+<deck-demo id="x3-preferences" src="/demos/preferences.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
 ```js
 const prefs = ui.prefs;   // ui = install(document)
@@ -28,12 +28,12 @@ prefs.cell('reader.size').onDirty(() => document.body.dataset.size = prefs.cell(
 ```
 
 ```html
-<x3ui-preferences></x3ui-preferences>
+<x3-preferences></x3-preferences>
 ```
 
 ## Install
 
-`install(document)` sets up the registry as `ui.prefs` (called `prefs` here) and defines `<x3ui-preferences>`. Configure it with `install(document, {prefs: {stores, scope, link}})` or later with `ui.prefs.configure({stores, scope, link})`; preferences already defined follow.
+`install(document)` sets up the registry as `ui.prefs` (called `prefs` here) and defines `<x3-preferences>`. Configure it with `install(document, {prefs: {stores, scope, link}})` or later with `ui.prefs.configure({stores, scope, link})`; preferences already defined follow.
 
 | Option | Gives | Default |
 |---|---|---|
@@ -116,7 +116,7 @@ A store is two functions over cells:
 - **Write pending or failed:** return a promise from `set`, and reject it on failure.
 - Offline queues and retries are the store's own business.
 
-The built-in local store keeps one `localStorage` key per preference, `x3ui:v1:app:<app>:preferences:<id>`, as JSON, and follows other tabs. `localStore({storage, events, prefix})` builds one over any Web Storage. `memoryStore({where})` keeps values in memory for as long as the store lives (a page session). An account store sketch:
+The built-in local store keeps one `localStorage` key per preference, `x3:v1:app:<app>:preferences:<id>`, as JSON, and follows other tabs. `localStore({storage, events, prefix})` builds one over any Web Storage. `memoryStore({where})` keeps values in memory for as long as the store lives (a page session). An account store sketch:
 
 ```js
 const accountStore = {
@@ -128,7 +128,7 @@ const accountStore = {
 
 `prefs.stores` is the map, `prefs.scope` the default token and `prefs.storeOf(id)` the store a preference lives in.
 
-## `<x3ui-preferences>`
+## `<x3-preferences>`
 
 The preferences screen, built from the listed preferences. Give it a width: it lays out by its own width.
 

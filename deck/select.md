@@ -1,38 +1,38 @@
 ---
 title: Select
-summary: "<x3ui-select> from @3sln/x3/select replaces the native <select>: searchable when the list is long, options with icons and details, custom rows, form-associated."
+summary: "<x3-select> from @3sln/x3/select replaces the native <select>: searchable when the list is long, options with icons and details, custom rows, form-associated."
 tags: [composition]
 slug: select
 ---
 
 # Select
 
-`<x3ui-select>` is a choice control: a combobox that opens a listbox in a [popover](./?c=%2Fpopover.md) (a bottom sheet on small screens). It shows a filter field once the list is long, lets options carry an icon and a detail line, and lets you draw rows yourself. It takes part in forms like a native `<select>`: `name`, `value`, `required`, `disabled`, `form.reset()`, `:invalid`. The [adaptive fields](./?c=%2Fadaptive-fields.md) `choice` control is built on it.
+`<x3-select>` is a choice control: a combobox that opens a listbox in a [popover](./?c=%2Fpopover.md) (a bottom sheet on small screens). It shows a filter field once the list is long, lets options carry an icon and a detail line, and lets you draw rows yourself. It takes part in forms like a native `<select>`: `name`, `value`, `required`, `disabled`, `form.reset()`, `:invalid`. The [adaptive fields](./?c=%2Fadaptive-fields.md) `choice` control is built on it.
 
-<deck-demo id="x3ui-select" src="/demos/select.js"></deck-demo>
+<deck-demo id="x3-select" src="/demos/select.js"></deck-demo>
 
 ```js
 import {install} from '@3sln/x3';
 import * as select from '@3sln/x3/select';
 
 const ui = install(document);
-select.install(ui);   // defines <x3ui-select>; returns {css: {select}, dispose()}
+select.install(ui);   // defines <x3-select>; returns {css: {select}, dispose()}
 ```
 
 ```html
 <label for="size">Size</label>
-<x3ui-select id="size" name="size" value="m" required placeholder="Choose a size">
+<x3-select id="size" name="size" value="m" required placeholder="Choose a size">
   <option value="s">Small</option>
   <option value="m">Medium</option>
   <optgroup label="Large">
     <option value="l">Large</option>
     <option value="xl" disabled data-why="Out of stock">Extra large</option>
   </optgroup>
-</x3ui-select>
+</x3-select>
 ```
 
 ```js
-const el = document.querySelector('x3ui-select');
+const el = document.querySelector('x3-select');
 el.options = [
   {value: 'js', label: 'JavaScript', icon: 'code', detail: '1995'},
   {value: 'go', label: 'Go', icon: 'code', detail: '2009', group: 'Compiled'},
@@ -56,7 +56,7 @@ An option is `{value, label, icon?, detail?, disabled?, why?, group?}`. `value` 
 
 | Field | Meaning |
 |---|---|
-| `icon` | a ui icon name, or a node (cloned) |
+| `icon` | an x3 icon name, or a node (cloned) |
 | `detail` | a second line in the row, muted after the label in the trigger |
 | `group` | options with the same consecutive `group` sit under one labelled heading; an ungrouped option after a group is set apart by a separator (Haskell above) |
 | `disabled`, `why` | a disabled row cannot be chosen; its label is dimmed, and with a `why` the reason replaces its detail at full text contrast and is read once, as the row's description; arrow keys still reach it so the reason can be read |
@@ -133,13 +133,13 @@ The trigger is the field look of the [base sheet](./?c=%2Finstall.md) (surface, 
 | `row`, `check`, `group-label`, `match` | rows, the selected check, group headings, marked matches |
 
 ```css
-x3ui-select::part(trigger) { border-radius: var(--x3-radius-full); }
-x3ui-select::part(check) { color: var(--x3-accent); }
+x3-select::part(trigger) { border-radius: var(--x3-radius-full); }
+x3-select::part(check) { color: var(--x3-accent); }
 ```
 
 Colours come from tokens, so themes and the generator's output apply. In forced colours the active row is `Highlight`/`HighlightText` (its detail follows), the selected row is outlined with its check, the trigger uses system colours, and an invalid trigger shows an error icon and its message under the field; rows are at least 44px tall on coarse pointers, and nothing animates under reduced motion beyond the popover's own fade.
 
-In a [toolbar](./?c=%2Ftoolbar.md) an `x3ui-select` is pinned like a native one and folds into More as a submenu of radio rows when it cannot keep its selected text readable.
+In a [toolbar](./?c=%2Ftoolbar.md) an `x3-select` is pinned like a native one and folds into More as a submenu of radio rows when it cannot keep its selected text readable.
 
 ## See also
 
