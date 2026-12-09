@@ -3,10 +3,10 @@
 // travel for options and ranges). Node and Bun.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FAST, FALLBACK, defaultRule, paramsOf, dragSpots, dragPick, rangeAt} from '../../src/compositions/fields/schema.js';
-import {createCommands} from '../../src/spine/commands.js';
-import {createFlags} from '../../src/spine/ui-flags.js';
-import {createKeys} from '../../src/spine/keys.js';
+import {FAST, FALLBACK, defaultRule, paramsOf, dragSpots, dragPick, rangeAt} from '../../src/compositions/adaptive-fields/schema.js';
+import {createCommands} from '../../src/command-system/commands.js';
+import {createFlags} from '../../src/command-system/app-context-flags.js';
+import {createKeys} from '../../src/command-system/key-bindings.js';
 import {cell} from '../../src/internal/cells.js';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -87,7 +87,7 @@ test('paramsOf: a command\'s own params, or the one field a toggle, choice or ra
 function rig() {
   const ctx = createFlags({window: {}});
   const keys = createKeys({platform: false, window: {}});
-  const commands = createCommands({keys, flags: ctx, i18n: null});
+  const commands = createCommands({bindings: keys, flags: ctx, i18n: null});
   return {keys, commands};
 }
 const key = k => ({key: k, code: `Key${k.toUpperCase()}`, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false,

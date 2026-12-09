@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import * as km from '@3sln/ui/keymap';
 import {cell} from '@3sln/dodo/reactive';
 
@@ -10,10 +10,10 @@ import {cell} from '@3sln/dodo/reactive';
 // remove and add them. Changes are saved for this app ("deck-keymap-demo"), so they survive a reload.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), {keys, commands, flags} = spine(ui), keymap = km.install(ui, {commands});
+    const ui = adopt(container), {bindings, commands, flags} = commandSystem(ui), keymap = km.install(ui, {commands});
     const {steps, narrate} = explain(container);
-    const k = c => `<kbd>${keys.format(c)}</kbd>`;
-    const held = fam => (fam === 'Alt' ? (keys.isMac ? '⌥' : 'Alt') : keys.isMac ? '⌘' : 'Ctrl');
+    const k = c => `<kbd>${bindings.format(c)}</kbd>`;
+    const held = fam => (fam === 'Alt' ? (bindings.isMac ? '⌥' : 'Alt') : bindings.isMac ? '⌘' : 'Ctrl');
     container.append(steps(
       `Press ${k('l')} and ${k('j')}: the playhead jumps 10 s either way. Both are shortcuts of one command, <b>Seek</b>, with a different value.`,
       `Under <b>Keyboard shortcuts</b>, <b>Export</b> has none: press <b>Add shortcut</b>, then a chord. It works at once and survives a reload. (Recording needs a keyboard.)`,

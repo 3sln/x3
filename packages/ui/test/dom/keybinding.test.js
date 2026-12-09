@@ -3,18 +3,18 @@ import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
-import {install as installPalette} from '../../src/compositions/palette/index.js';
-import {spine} from './spine.js';
+import {install as installPalette} from '../../src/compositions/command-palette/index.js';
+import {commandSystem} from './command-system.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 const settle = () => sleep(20);
 
 const ui = install(document, {app: 'kb-test'});
-const sp = spine(ui);
+const sp = commandSystem(ui);
 const keymap = installKeymap(ui, {commands: sp.commands, storage: null});
 const palette = installPalette(ui, {commands: sp.commands, keymap});
-const mac = sp.keys.isMac;
+const mac = sp.bindings.isMac;
 let cleanups = [];
 afterEach(() => { while (cleanups.length) cleanups.pop()(); keymap.reset(); });
 const later = f => cleanups.push(f);
@@ -125,6 +125,6 @@ describe('palette: Add shortcut', () => {
     await sendKeys({press: 'Enter'});
     await sendKeys({press: 'Alt+Shift+T'});
     await settle();
-    expect(sp.keys.keysOf('kb.target').map(sp.keys.normalize)).to.deep.equal([sp.keys.normalize('Alt+Shift+T')]);
+    expect(sp.bindings.keysOf('kb.target').map(sp.bindings.normalize)).to.deep.equal([sp.bindings.normalize('Alt+Shift+T')]);
   });
 });

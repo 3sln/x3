@@ -27,15 +27,15 @@ test('dynamic and bare-specifier imports fail', () => {
   assert.equal(lintImports(tree("export * from '@3sln/ui/nook';")).length, 1);
 });
 
-test('core -> spine fails, spine -> composition fails', () => {
-  const root = tree("import '../spine/keys.js';");
-  mkdirSync(join(root, 'spine'));
-  writeFileSync(join(root, 'spine/keys.js'), "import '../compositions/pick/index.js';");
+test('core -> command system fails, command system -> composition fails', () => {
+  const root = tree("import '../command-system/key-bindings.js';");
+  mkdirSync(join(root, 'command-system'));
+  writeFileSync(join(root, 'command-system/key-bindings.js'), "import '../compositions/pick/index.js';");
   assert.equal(lintImports(root).length, 2);
   assert.equal(lintImports(tree("import {install} from '@3sln/ui/commands';")).length, 1);
 });
 
-test('dodo only through the internal seam: core, spine and compositions may not import it', () => {
+test('dodo only through the internal seam: core, the command system and compositions may not import it', () => {
   assert.equal(lintImports(tree("await import('@3sln/dodo');")).length, 1);
   const root = tree('export {};');
   mkdirSync(join(root, 'internal'));

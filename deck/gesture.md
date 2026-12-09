@@ -1,16 +1,18 @@
 ---
 title: Gesture ownership
 summary: "ui.gesture.drag handles drags so a control reacts only to gestures that start on it, and one owner keeps a pointer until it lifts."
-tags: [core, gesture]
+tags: [core]
 slug: gesture
 ---
 
 # Gesture ownership
 
-Use `ui.gesture.drag` for every custom drag: sheets, scrubbers, handles. It applies two rules from [Conventions](./?c=%2Fconventions.md):
+Use `ui.gesture.drag` for every custom drag: sheets, scrubbers, handles. It applies two rules:
 
 - Origin: a control reacts only to a gesture that starts on it (`pointerdown` on the control, then pointer capture). Hovering over it or dragging onto it from elsewhere does nothing.
 - Exclusive claim: until the pointer travels past the threshold, the browser may still scroll. Once a control claims the pointer, it owns it until the pointer lifts: nothing else can claim it, the click after the drag is swallowed, and the page does not scroll.
+
+Related: a scrim closes a dialog only if the pointer also went down on the scrim; after a long-press opens a context menu, the following click is ignored; system gestures (edge-back) and native long-press text selection are left alone.
 
 <deck-demo id="x3ui-gesture-basic" src="/demos/gesture.js"></deck-demo>
 

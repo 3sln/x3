@@ -1,13 +1,13 @@
 ---
 title: Quick pick
-summary: "A field with grouped results underneath: type, see matches, press Enter. The base of the palette, search and the nook's menu."
-tags: [composition, pick, overlay]
+summary: "A field with grouped results underneath: type, see matches, press Enter. The base of the command palette, app search and the nook's menu."
+tags: [composition]
 slug: pick
 ---
 
 # Quick pick
 
-A quick pick is a text field with grouped results underneath: the user types, sees matches and presses Enter. Use it for any "go to", "run" or "find" surface. The [command palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the nook's menu are built on it.
+A quick pick is a text field with grouped results underneath: the user types, sees matches and presses Enter. Use it for any "go to", "run" or "find" surface. The [command palette](./?c=%2Fcommand-palette.md), [app search](./?c=%2Fapp-search.md) and the nook's menu are built on it.
 
 `install(ui)` returns the **picker**; `picker.create(options)` makes a pick.
 
@@ -49,7 +49,7 @@ pick.open();            // modal dialog, or a bottom sheet on a narrow screen
 | `recents` | `{key, max = 8, store?}`: remembered picks, see below |
 | `limit` (50), `settle` (250), `announce` (350) | Rows per section before "Show N more"; ms before painted rows stop moving; ms before the live region speaks |
 | `onClose`, `onEscape`, `onPaint`, `onDone` | Hooks. `onEscape` and `onDone(row, {…meta, step})` (a row or a step's answer was accepted and the field reset) are for `inline` |
-| `flags` | A [UI flags](./?c=%2Fui-flags.md) driver to freeze while the dialog or sheet is open (the palette, search and nook menu pass their commands driver's flags) |
+| `flags` | A [app context flags](./?c=%2Fapp-context-flags.md) driver to freeze while the dialog or sheet is open (the palette, search and nook menu pass their commands driver's flags) |
 
 The handle has `open(text)`, `close()`, `refresh()`, `requery()`, `track(target, {state = 'change', registry = 'registry'})` (calls `refresh()` and `requery()` on those events; returns an off function), `ask(step)`, `back()`, `hint(text, scope)`, `dispose()`, and `input`, `list`, `status`, `dialog`, `host`, `isOpen`.
 

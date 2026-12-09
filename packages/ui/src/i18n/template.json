@@ -22,6 +22,14 @@
       "other": null
     }
   },
+  "x3ui.command-palette": {
+    "Add shortcut": null,
+    "Command palette": null,
+    "Commands": null,
+    "No commands": null,
+    "Run a command…": null,
+    "{keys} adds a shortcut to the highlighted command": null
+  },
   "x3ui.commands": {
     "Loading…": null,
     "Something went wrong": null
@@ -187,32 +195,6 @@
     "{n} more": null,
     "{others} also changed: it held {keys}": null
   },
-  "x3ui.media": {
-    "Back {#} seconds": {
-      "one": null,
-      "other": null
-    },
-    "End of chapter": null,
-    "Forward {#} seconds": {
-      "one": null,
-      "other": null
-    },
-    "Next chapter": null,
-    "Nothing is loaded": null,
-    "Now playing": null,
-    "Off": null,
-    "Pause": null,
-    "Play": null,
-    "Previous chapter": null,
-    "Seek": null,
-    "Sleep timer": null,
-    "Speed": null,
-    "{#} minutes": {
-      "one": null,
-      "other": null
-    },
-    "{current} of {total}": null
-  },
   "x3ui.nook": {
     "Add a quick item…": null,
     "Add to quick items": null,
@@ -303,14 +285,6 @@
     "{n} matches": null,
     "{position}. Arrows move, Enter places, Escape cancels.": null
   },
-  "x3ui.palette": {
-    "Add shortcut": null,
-    "Command palette": null,
-    "Commands": null,
-    "No commands": null,
-    "Run a command…": null,
-    "{keys} adds a shortcut to the highlighted command": null
-  },
   "x3ui.pick": {
     "At maximum": null,
     "At minimum": null,
@@ -341,6 +315,32 @@
       "one": null,
       "other": null
     }
+  },
+  "x3ui.player-controls": {
+    "Back {#} seconds": {
+      "one": null,
+      "other": null
+    },
+    "End of chapter": null,
+    "Forward {#} seconds": {
+      "one": null,
+      "other": null
+    },
+    "Next chapter": null,
+    "Nothing is loaded": null,
+    "Now playing": null,
+    "Off": null,
+    "Pause": null,
+    "Play": null,
+    "Previous chapter": null,
+    "Seek": null,
+    "Sleep timer": null,
+    "Speed": null,
+    "{#} minutes": {
+      "one": null,
+      "other": null
+    },
+    "{current} of {total}": null
   },
   "x3ui.select": {
     "Choose an option": null,

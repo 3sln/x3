@@ -11,16 +11,16 @@ import {anchors} from '../../src/internal/anchors.js';
 
 import commands from '../../../../deck/demos/commands.js';
 import complexViews from '../../../../deck/demos/complex-views.js';
-import uiFlags from '../../../../deck/demos/ui-flags.js';
+import appContextFlags from '../../../../deck/demos/app-context-flags.js';
 import dialog from '../../../../deck/demos/dialog.js';
 import gesture from '../../../../deck/demos/gesture.js';
 import i18nDemo from '../../../../deck/demos/i18n.js';
 import icons from '../../../../deck/demos/icons.js';
 import installDemo from '../../../../deck/demos/install.js';
-import keys from '../../../../deck/demos/keys.js';
+import keyBindings from '../../../../deck/demos/key-bindings.js';
 import keymapDemo from '../../../../deck/demos/keymap.js';
 import keybindingDemo from '../../../../deck/demos/keybinding.js';
-import media from '../../../../deck/demos/media.js';
+import playerControls from '../../../../deck/demos/player-controls.js';
 import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
 import nook from '../../../../deck/demos/nook.js';
@@ -28,11 +28,11 @@ import nookTouch from '../../../../deck/demos/nook-touch.js';
 import nookDesktop from '../../../../deck/demos/nook-desktop.js';
 import nookLab from '../../../../deck/demos/nook-lab.js';
 import placeBasic from '../../../../deck/demos/place-basic.js';
-import palette from '../../../../deck/demos/palette.js';
+import commandPalette from '../../../../deck/demos/command-palette.js';
 import pick from '../../../../deck/demos/pick.js';
-import search from '../../../../deck/demos/search.js';
+import appSearch from '../../../../deck/demos/app-search.js';
 import feedbackDemo from '../../../../deck/demos/feedback.js';
-import fieldsDemo from '../../../../deck/demos/fields.js';
+import adaptiveFields from '../../../../deck/demos/adaptive-fields.js';
 import settingsDemo from '../../../../deck/demos/settings.js';
 import popover from '../../../../deck/demos/popover.js';
 import selectDemo from '../../../../deck/demos/select.js';
@@ -43,8 +43,8 @@ import tourDemo from '../../../../deck/demos/tour.js';
 import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
-const DEMOS = {commands, 'ui-flags': uiFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keys, keymap: keymapDemo, keybinding: keybindingDemo, media, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
-  palette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, search, fields: fieldsDemo, select: selectDemo, settings: settingsDemo, feedback: feedbackDemo};
+const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, 'key-bindings': keyBindings, keymap: keymapDemo, keybinding: keybindingDemo, 'player-controls': playerControls, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
+  'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, settings: settingsDemo, feedback: feedbackDemo};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -196,8 +196,8 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('keys: the mailbox is a named listbox and J/K move aria-activedescendant to the current option', async () => {
-      m = await mount(keys, mode);
+    it('key-bindings: the mailbox is a named listbox and J/K move aria-activedescendant to the current option', async () => {
+      m = await mount(keyBindings, mode);
       const box = m.$('[role=listbox]');
       expect(box.getAttribute('aria-label'), 'keeps its name').to.equal('Mailbox');
       const options = () => [...box.querySelectorAll('[role=option]')];
@@ -302,8 +302,8 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('palette: opens as a centred modal surface with the demo commands, a toggle stays open', async () => {
-      m = await mount(palette, mode);
+    it('command-palette: opens as a centred modal surface with the demo commands, a toggle stays open', async () => {
+      m = await mount(commandPalette, mode);
       m.$('#open').click();
       const find = () => [...document.querySelectorAll('body > div[data-x3-surface]')].find(h => h.shadowRoot.querySelector('dialog[open]'));
       expect(await until(find), 'opens').to.be.ok;
@@ -560,7 +560,7 @@ for (const mode of MODES) {
 
     it('nook-lab: every knob shows its value and unit and edits FAST; the readout prints measured values against thresholds', async () => {
       m = await mount(nookLab, mode);
-      const {FAST} = await import('../../src/compositions/fields/schema.js');
+      const {FAST} = await import('../../src/compositions/adaptive-fields/schema.js');
       const was = {...FAST};
       try {
         const outs = [...m.container.querySelectorAll('.knobs .knob output')];

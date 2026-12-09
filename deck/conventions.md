@@ -1,7 +1,7 @@
 ---
 title: Conventions
 summary: "Naming prefixes, role classes, native HTML first, custom properties and states, events, and gesture rules."
-tags: [core, conventions]
+tags: [design]
 slug: conventions
 ---
 
@@ -72,10 +72,6 @@ Elements fire `CustomEvent`s with the `x3ui-` prefix. They are composed, so they
 
 ## Gesture ownership
 
-**A control reacts only to gestures that start on it.** A pointer pressed elsewhere and released over a control does not activate it. **A claimed gesture is exclusive:** once a component takes a gesture (a sheet drag, a long-press, a swipe), nothing else reacts to it, and the click that follows is suppressed.
-
-- A scrim closes a dialog only if the pointer also went down on the scrim, so a text selection that ends outside does not close it.
-- After a long-press opens a context menu, the following click is ignored.
-- System gestures (edge-back) and native long-press text selection are left alone.
+A control reacts only to gestures that start on it, and a claimed gesture is exclusive. The rules and `ui.gesture.drag` are in [Gesture ownership](./?c=%2Fgesture.md).
 
 See also: [Install and styling](./?c=%2Finstall.md), [Tokens](./?c=%2Ftokens.md).

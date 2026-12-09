@@ -10,7 +10,7 @@ import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import attach from '../../src/compositions/nook/mobile.js';
 import {tutorial, medium} from '../../src/compositions/nook/tutorial.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -52,10 +52,10 @@ async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [
   await loaded;
   const win = fr.contentWindow, doc = fr.contentDocument;
   Object.defineProperty(win.navigator, 'platform', {get: () => 'Win32', configurable: true});
-  const app = `tut${uid++}`, ui = install(doc, {app}), sp = spine(ui), keymap = installKeymap(ui, {keys: sp.keys});
+  const app = `tut${uid++}`, ui = install(doc, {app}), sp = commandSystem(ui), keymap = installKeymap(ui, {bindings: sp.bindings});
   const tut = plain ? undefined : tutorial({medium: () => kind, steps});
   const nook = installNook(ui, {commands: sp.commands, settings: sp.settings, keymap, tutorial: tut});
-  const rec = {fr, drivers: [nook, keymap, sp.commands, sp.keys, sp.flags]};
+  const rec = {fr, drivers: [nook, keymap, sp.commands, sp.bindings, sp.flags]};
   iframes.push(rec);
   sp.commands.register([
     {name: 't.play', label: 'Play', icon: 'play', group: 'Playback', quick: 90, run: () => ran.push('play')},

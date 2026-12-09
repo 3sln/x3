@@ -2,9 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {parseLayer, stringifyLayer, storageKey} from '../../src/compositions/keymap/store.js';
 import {createKeymap} from '../../src/compositions/keymap/index.js';
-import {createKeys} from '../../src/spine/keys.js';
-import {createFlags, all, not} from '../../src/spine/ui-flags.js';
-import {createCommands} from '../../src/spine/commands.js';
+import {createKeys} from '../../src/command-system/key-bindings.js';
+import {createFlags, all, not} from '../../src/command-system/app-context-flags.js';
+import {createCommands} from '../../src/command-system/commands.js';
 import {cell} from '../../src/internal/cells.js';
 import {DEV} from '#dev';
 
@@ -16,8 +16,8 @@ const memory = (init = {}) => {
 const make = (storage, {mac = false, tabDigits = !mac, app, flags = null, commands = false} = {}) => {
   const keys = createKeys({platform: mac, window: {}});
   const ui = {win: globalThis, doc: {}, keys, layers: {blocking: false}, app};
-  const cmds = commands ? createCommands({keys, flags, i18n: null}) : null;
-  return {ui, keys, cmds, km: createKeymap(ui, cmds ? {commands: cmds, storage, tabDigits} : {keys, flags, storage, tabDigits})};
+  const cmds = commands ? createCommands({bindings: keys, flags, i18n: null}) : null;
+  return {ui, keys, cmds, km: createKeymap(ui, cmds ? {commands: cmds, storage, tabDigits} : {bindings: keys, flags, storage, tabDigits})};
 };
 const bind = (keys, id, ks, extra = {}) => keys.bind({id, keys: ks, run() {}, label: id, ...extra});
 // stored text for plain key changes, and the plain key changes of stored text

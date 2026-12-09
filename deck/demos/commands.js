@@ -1,5 +1,5 @@
 import {adopt} from './adopt.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import {explain} from './explain.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 
@@ -10,9 +10,9 @@ import {cell, derive} from '@3sln/dodo/reactive';
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
-    const {commands, flags, keys} = spine(ui);
+    const {commands, flags, bindings} = commandSystem(ui);
     const {steps, narrate} = explain(container);
-    const k = combo => `<kbd>${keys.format(combo)}</kbd>`;
+    const k = combo => `<kbd>${bindings.format(combo)}</kbd>`;
     container.append(steps(
       `Type in the note. <b>Undo</b> lights up: there is now something to undo.`,
       `Press ${k('Mod+B')} while typing. The note turns bold and the <b>B</b> button turns on with it.`,

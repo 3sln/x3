@@ -93,7 +93,7 @@ Prefixes and naming are in [Conventions](deck/conventions.md). Also:
 
 - Icon keys are semantic, never glyph names.
 - No product names in shared tokens (`--x3-overlay-inset-bottom`, not a nook token).
-- The UI flags, keys and commands drivers, `ui.layers`, `ui.place`, `ui.motion`, `ui.icons` and the `--x3-*` tokens are stable API. Announce any rename or removal.
+- The app context flags, key bindings and commands drivers, `ui.layers`, `ui.place`, `ui.motion`, `ui.icons` and the `--x3-*` tokens are stable API. Announce any rename or removal.
 
 ## Nook lab
 
@@ -123,7 +123,7 @@ Phones show four to six quick items by width; on a narrow phone the last ones (R
 
 ### The knobs
 
-Each knob is a key of `FAST` from `@3sln/ui/fields`, except the swipe cone, which is in `TH` from `@3sln/ui/nook/touch`. The values are read on every gesture, so an app tunes them by setting the object.
+Each knob is a key of `FAST` from `@3sln/ui/adaptive-fields`, except the swipe cone, which is in `TH` from `@3sln/ui/nook/touch`. The values are read on every gesture, so an app tunes them by setting the object.
 
 | Knob | `FAST` key | Default | What it changes |
 |---|---|---|---|

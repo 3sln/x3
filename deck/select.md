@@ -1,13 +1,13 @@
 ---
 title: Select
 summary: "<x3ui-select> from @3sln/ui/select replaces the native <select>: searchable when the list is long, options with icons and details, custom rows, form-associated."
-tags: [composition, select, forms]
+tags: [composition]
 slug: select
 ---
 
 # Select
 
-`<x3ui-select>` is a choice control: a combobox that opens a listbox in a [popover](./?c=%2Fpopover.md) (a bottom sheet on small screens). It shows a filter field once the list is long, lets options carry an icon and a detail line, and lets you draw rows yourself. It takes part in forms like a native `<select>`: `name`, `value`, `required`, `disabled`, `form.reset()`, `:invalid`. The [fields](./?c=%2Ffields.md) `choice` control is built on it.
+`<x3ui-select>` is a choice control: a combobox that opens a listbox in a [popover](./?c=%2Fpopover.md) (a bottom sheet on small screens). It shows a filter field once the list is long, lets options carry an icon and a detail line, and lets you draw rows yourself. It takes part in forms like a native `<select>`: `name`, `value`, `required`, `disabled`, `form.reset()`, `:invalid`. The [adaptive fields](./?c=%2Fadaptive-fields.md) `choice` control is built on it.
 
 <deck-demo id="x3ui-select" src="/demos/select.js"></deck-demo>
 
@@ -123,7 +123,7 @@ After a failed submit (the `invalid` event) the trigger carries `aria-invalid="t
 
 ## Styling
 
-The trigger is the field look of the [base sheet](./?c=%2Finstall.md) (surface, line, radius, control height, focus ring), with the chevron padded like the text start. Size it with `inline-size`, or with `--x3-field-inline-size` (also used by every [fields](./?c=%2Ffields.md) control, so a panel can ask for one width); without either, it is wide enough for the longest label, so it never resizes as the value changes. It never grows past its cell: in a narrow grid or flex cell a long value truncates with an ellipsis inside the trigger, and the icon and chevron stay visible. The detail gives way first: it shrinks, then hides, before the label truncates.
+The trigger is the field look of the [base sheet](./?c=%2Finstall.md) (surface, line, radius, control height, focus ring), with the chevron padded like the text start. Size it with `inline-size`, or with `--x3-field-inline-size` (also used by every [adaptive fields](./?c=%2Fadaptive-fields.md) control, so a panel can ask for one width); without either, it is wide enough for the longest label, so it never resizes as the value changes. It never grows past its cell: in a narrow grid or flex cell a long value truncates with an ellipsis inside the trigger, and the icon and chevron stay visible. The detail gives way first: it shrinks, then hides, before the label truncates.
 
 | Part | |
 |---|---|
@@ -143,4 +143,4 @@ In a [toolbar](./?c=%2Ftoolbar.md) an `x3ui-select` is pinned like a native one 
 
 ## See also
 
-[Fields](./?c=%2Ffields.md), [Popover](./?c=%2Fpopover.md), [Toolbar](./?c=%2Ftoolbar.md), [Accessibility](./?c=%2Faccessibility.md).
+[Adaptive fields](./?c=%2Fadaptive-fields.md), [Popover](./?c=%2Fpopover.md), [Toolbar](./?c=%2Ftoolbar.md), [Accessibility](./?c=%2Faccessibility.md).

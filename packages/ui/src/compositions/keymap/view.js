@@ -1,7 +1,7 @@
 // The keymap editor's screen (lazy: loaded when the first <x3ui-keymap-editor> connects), rendered with dodo.
 // Every listed command (and every other binding record), grouped, with its shortcuts and the contexts they apply in
 // (chips; the live ones highlighted). A row holds several shortcuts; an unbound command shows an "Add shortcut"
-// slot. Record a chord or a two-key sequence with the SAME identity rule the matcher uses (keys.identify), see it
+// slot. Record a chord or a two-key sequence with the SAME identity rule the matcher uses (kb.identify), see it
 // refused with a reason (reserved, prefix, invalid) or resolve a clash (use here, swap). A shortcut opens a small
 // panel: change its keys, remove it, its value for a choice or a range, and (Advanced) the condition it works under.
 // Every change is saved at once through the keymap driver. Rows are keyed by command and shortcuts by record and
@@ -10,7 +10,7 @@
 // Recording needs a keyboard: without a fine pointer, and until the session has seen a key (km.keyboard), the recorders are
 // aria-disabled (still focusable) and say why when pressed.
 import {sheet} from '../../internal/driver.js';
-import {chips, toData} from '../../spine/ui-flags.js';
+import {chips, toData} from '../../command-system/app-context-flags.js';
 import {backStep} from '../../internal/back.js';
 import {hover} from '../../core/tokens.js';
 
@@ -78,7 +78,7 @@ const unpick = ({mode, terms}) => ({[mode]: Object.entries(terms).filter(([, v])
  * returns `{render(), reveal(name), dispose()}`. `el.filter` (a `(row) => boolean`) hides rows.
  */
 export function mount(el, ui, km, {dodo: {h, reconcile}}) {
-  const doc = el.ownerDocument, win = doc.defaultView, keys = km.keys;
+  const doc = el.ownerDocument, win = doc.defaultView, kb = km.bindings;
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
   root.adoptedStyleSheets = [ui.css.base, sheet(ui, EDITOR_CSS)];
   const main = doc.createElement('div'), status = doc.createElement('p');
@@ -94,7 +94,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   });
   let open = null; // the panel: {row, rec?, i?, combos?, args?, when?} (no rec: a draft for a new record)
   const tr = (id, params) => String(ui.i18n.for(el, 'x3ui.keymap')(id, params));
-  const fmt = combo => keys.format(combo, {t: w => tr(w)});
+  const fmt = combo => kb.format(combo, {t: w => tr(w)});
   const shown = combos => [].concat(combos).map(fmt).join(', ');
   const btn = (cls, f, kids, click, attrs) => h('button', kids).classes(cls.split(' ')).attrs(defined({type: 'button', 'data-f': f, ...attrs})).on({click});
   const msgId = r => `msg:${r.id}`;
@@ -111,12 +111,12 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   };
   const on = (target, type, fn) => { if (target) { target.addEventListener(type, fn); offs.push(() => target.removeEventListener(type, fn)); } };
   // bindings, the layer, registrations and flags (live chips) all re-render: rows are keyed, so nothing is lost
-  on(keys, 'change', schedule); on(km.commands, 'registry', schedule); on(keys, 'live', schedule);
+  on(kb, 'change', schedule); on(km.commands, 'registry', schedule); on(kb, 'live', schedule);
   on(km, 'change', () => { const u = km.user(); if (undo && (Object.keys(u.change).length || u.add.length)) undo = null; schedule(); }); // the next edit ends Undo
   on(km, 'keyboard', () => { for (const [id, m] of msgs) if (m.kb) msgs.delete(id); schedule(); }); // the reason to connect one is over
   offs.push(ui.i18n.watch(el, () => render()));
   offs.push(km.avoid(prefix => [...root.querySelectorAll(`.k[data-first="${CSS.escape(prefix)}"]`)].map(b => b.getBoundingClientRect())));
-  keys.loadReserved().then(() => { if (el.isConnected) render(); });
+  kb.loadReserved().then(() => { if (el.isConnected) render(); });
   render();
 
   return {
@@ -138,7 +138,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
 
   /** The rows: one per command the user may bind (listed, or with keys), then one per record of no command. */
   function rowsOf() {
-    const cmds = km.commands, all = keys.list(), rows = [];
+    const cmds = km.commands, all = kb.list(), rows = [];
     for (const s of cmds?.list({all: true}) ?? []) {
       const recs = all.filter(e => e.command === s.name);
       if (s.label && (s.listed || recs.some(e => e.keys.length || e.custom))) rows.push({id: s.name, command: s.name, label: String(s.label), group: s.group, s, recs});
@@ -148,7 +148,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   }
 
   function render() {
-    const fq = fold(q), groups = new Map(), list = keys.list();
+    const fq = fold(q), groups = new Map(), list = kb.list();
     let custom = false;
     const live = id => list.find(x => x.id === id)?.live;
     for (const r of rowsOf()) {
@@ -200,7 +200,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       if (!p.rec || p.i >= p.rec.keys.length) p = open = null;
     }
     const custom = r.recs.some(e => e.custom), w = r.s?.when;
-    const chipsOf = r.s ? [...chips(w).map(c => chip(c.label, c.live)), r.s.whenLabel ? chip(r.s.whenLabel, keys.list({command: r.command})[0]?.live) : null]
+    const chipsOf = r.s ? [...chips(w).map(c => chip(c.label, c.live)), r.s.whenLabel ? chip(r.s.whenLabel, kb.list({command: r.command})[0]?.live) : null]
       : r.recs[0].whenLabels.map(l => chip(l, live(r.id)));
     const scs = r.recs.flatMap(e => e.keys.map((combo, i) => {
       const here = p?.rec?.id === e.id && p.i === i;
@@ -209,7 +209,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       return btn('x3-quiet k', `k:${e.id}:${i}`, [keysOf(combo), e.arg != null ? h('span', e.arg).classes('arg') : null,
         r.command && e.own ? e.whenLabels.map(l => chip(l, live(e.id))) : null],
       () => { msgs.delete(r.id); open = here ? null : {row: r.id, rec: e, i}; render(); focus(here ? `k:${e.id}:${i}` : `rec:${e.id}:${i}`); },
-      {'aria-expanded': String(here), 'aria-label': label, 'data-first': /\s/.test(combo.trim()) ? keys.normalize(combo).split(' ')[0] : null}).key(`${e.id}:${i}`);
+      {'aria-expanded': String(here), 'aria-label': label, 'data-first': /\s/.test(combo.trim()) ? kb.normalize(combo).split(' ')[0] : null}).key(`${e.id}:${i}`);
     }));
     const adding = rec?.row === r.id && rec.add;
     return h('li',
@@ -238,12 +238,12 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
    */
   function resetRow(r) {
     const queue = r.recs.filter(e => e.custom).map(e => e.id), seen = new Set(queue), also = [], lost = [];
-    const lap = (a, b) => { const x = keys.normalize(a).split(' '), y = keys.normalize(b).split(' '), n = Math.min(x.length, y.length); return x.slice(0, n).join(' ') === y.slice(0, n).join(' '); };
+    const lap = (a, b) => { const x = kb.normalize(a).split(' '), y = kb.normalize(b).split(' '), n = Math.min(x.length, y.length); return x.slice(0, n).join(' ') === y.slice(0, n).join(' '); };
     queue.forEach(id => km.reset(id));
     while (queue.length) {
-      const id = queue.shift(), ks = keys.list().find(e => e.id === id)?.keys ?? [];
+      const id = queue.shift(), ks = kb.list().find(e => e.id === id)?.keys ?? [];
       for (const o of km.validate(id, ks).problems.filter(x => x.reason === 'duplicate' || x.reason === 'prefix').flatMap(x => x.with)) {
-        const e = keys.list().find(x => x.id === o);
+        const e = kb.list().find(x => x.id === o);
         if (!e?.custom || seen.has(o)) continue;
         seen.add(o);
         if (e.user) km.change(o, {keys: e.keys.filter(k => !ks.some(c => lap(c, k)))});
@@ -344,9 +344,9 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   function message(r, m) {
     const close = () => { msgs.delete(r.id); status.textContent = ''; render(); focus(m.back); };
     if (m.type !== 'dup') return h('div', m.text).classes('msg').attrs(defined({id: msgId(r), 'data-info': m.type === 'info' && ''})).key('msg');
-    const all = keys.list(), other = id => all.find(x => x.id === id);
+    const all = kb.list(), other = id => all.find(x => x.id === id);
     const names = m.with.map(id => other(id)?.label ?? id).join(', ');
-    const same = k => m.combos.some(c => keys.normalize(c) === keys.normalize(k));
+    const same = k => m.combos.some(c => kb.normalize(c) === kb.normalize(k));
     const was = m.target.rec?.keys[m.target.i];
     const apply = swap => {
       for (const id of m.with) {
@@ -402,10 +402,10 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       if (MODS.has(ev.key)) return;
       ev.preventDefault(); ev.stopImmediatePropagation();
       if (ev.repeat) return;
-      const modified = /^(?:.*\+)?(?:Mod|Ctrl|Alt|Meta)\+/.test(keys.identify(ev));
+      const modified = /^(?:.*\+)?(?:Mod|Ctrl|Alt|Meta)\+/.test(kb.identify(ev));
       if (ev.key === 'Escape' && !modified) return finish(null);
       if (ev.key === 'Backspace' && !modified && !chords.length) return finish([]);
-      chords.push(keys.identify(ev));
+      chords.push(kb.identify(ev));
       clearTimeout(r.timer);
       if ((modified && chords.length === 1) || chords.length >= 2) return attempt([chords.join(' ')]);
       r.pending = chords[0]; // a plain key waits for a possible second one: show it, and that it waits
@@ -434,7 +434,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   /** Why `combos` cannot be used (reserved, prefix, invalid), or null. */
   function refused(target, combos) {
     const r = target.row, e = target.rec, v = km.validate(e?.id ?? '\0new', combos, e ? {} : {when: r.s?.when}), text = shown(combos);
-    const label = id => keys.list().find(x => x.id === id)?.label ?? id;
+    const label = id => kb.list().find(x => x.id === id)?.label ?? id;
     const hard = v.problems.find(x => HARD.includes(x.reason));
     if (!hard) return null;
     return hard.reason === 'reserved' ? tr('{keys} cannot be used: {reason}', {keys: text, reason: hard.note ?? tr('the browser or system uses it')})
@@ -448,12 +448,12 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       if (e) { const rest = e.keys.filter((_, j) => j !== target.i); rest.length ? km.change(e.id, {keys: rest}) : km.remove(e.id); open = null; say(tr('Unassigned {label}', {label: r.label})); }
       return back({row: r});
     }
-    await keys.loadReserved();
+    await kb.loadReserved();
     msgs.delete(r.id);
     const text = shown(combos), refusal = refused(target, combos);
     if (refusal) { msgs.set(r.id, {type: 'error', text: refusal}); say(refusal); return back(target); }
     const v = km.validate(e?.id ?? '\0new', combos, e ? {} : {when: r.s?.when});
-    const label = id => keys.list().find(x => x.id === id)?.label ?? id;
+    const label = id => kb.list().find(x => x.id === id)?.label ?? id;
     const dup = v.problems.find(x => x.reason === 'duplicate');
     if (dup) {
       msgs.set(r.id, {type: 'dup', with: dup.with, combos, shown: text, target, back: e ? `rec:${e.id}:${target.i}` : `add:${r.id}`});

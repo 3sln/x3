@@ -8,7 +8,7 @@ import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import attach from '../../src/compositions/nook/mobile.js';
 import {inZone, ZONE} from '../../src/compositions/nook/zone.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -20,7 +20,7 @@ const input = async (type, x, y) => {
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
-const sp = spine(ui);
+const sp = commandSystem(ui);
 installNook(ui, {commands: sp.commands, settings: sp.settings});
 const made = [], offs = [];
 const ran = [];

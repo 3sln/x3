@@ -2,14 +2,14 @@ import {expect} from 'chai';
 import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installToolbar} from '../../src/compositions/toolbar/index.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import {cell, derive} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const ui = install(document);
-const sp = spine(ui);
+const sp = commandSystem(ui);
 const toolbar = installToolbar(ui, {commands: sp.commands});
 
 const made = [], offs = [];

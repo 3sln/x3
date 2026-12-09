@@ -11,30 +11,30 @@
 //            Windows/Firefox do not open the menu bar for the Alt that showed the hint
 //
 // preventDefault is never called on a keydown. The caller supplies what "show" means.
-import {editable, originOf} from '../../spine/keys.js';
+import {editable, originOf} from '../../command-system/key-bindings.js';
 
 const TRAVEL = 8;
 
 /**
  * @param {object} o
  * @param {Window} o.win
- * @param {object} o.keys     the keys driver (isMac, addEventListener)
+ * @param {object} o.bindings the key-bindings driver (isMac, addEventListener)
  * @param {() => boolean} o.blocked   an app modal is open
  * @param {() => {hold: boolean, mod: boolean, delay: {Alt: number, Mod: number}}} o.config  read at each arm
  * @param {{setTimeout: Function, clearTimeout: Function}} o.timers
  * @param {(fam: 'Alt'|'Mod') => boolean} o.onShow  render; false when there is nothing to show
  * @param {() => void} o.onHide
  */
-export function createHold({win, keys, blocked, config, timers, onShow, onHide, paused = () => false}) {
+export function createHold({win, bindings, blocked, config, timers, onShow, onHide, paused = () => false}) {
   const doc = win.document;
   let state = 'idle', fam = null, timer = 0, from = null, last = null, travel = 0, down = false;
   const cleanups = [];
 
-  const famOf = e => (e.key === 'Alt' ? 'Alt' : e.key === (keys.isMac ? 'Meta' : 'Control') ? 'Mod' : null);
+  const famOf = e => (e.key === 'Alt' ? 'Alt' : e.key === (bindings.isMac ? 'Meta' : 'Control') ? 'Mod' : null);
   const alone = (e, f) => {
     if (e.shiftKey || e.getModifierState?.('AltGraph')) return false;
     const held = [e.altKey, e.ctrlKey, e.metaKey];
-    const mine = f === 'Alt' ? 0 : keys.isMac ? 2 : 1;
+    const mine = f === 'Alt' ? 0 : bindings.isMac ? 2 : 1;
     return held.every((v, i) => v === (i === mine));
   };
   function stop() {
@@ -85,8 +85,8 @@ export function createHold({win, keys, blocked, config, timers, onShow, onHide, 
   on(doc, 'visibilitychange', () => { if (doc.hidden) stop(); });
   on(win, 'blur', () => { down = false; stop(); });
   const ran = () => { if (state !== 'idle') stop(); };
-  keys.addEventListener('run', ran);
-  cleanups.push(() => keys.removeEventListener('run', ran));
+  bindings.addEventListener('run', ran);
+  cleanups.push(() => bindings.removeEventListener('run', ran));
 
   return {
     get state() { return state; },

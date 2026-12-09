@@ -7,7 +7,7 @@ import {fillMenu} from '../../core/menu.js';
 export function open(nook, view, {ui, at, from}) {
   const T = s => nook.t(s), mq = ui.mq;
   const touchOnly = mq('(any-pointer:coarse)') && !mq('(any-pointer:fine)');
-  const km = nook.drivers.keymap, keys = km && !touchOnly && km.keys.list().length > 0;
+  const km = nook.drivers.keymap, keys = km && !touchOnly && km.bindings.list().length > 0;
   if (view === 'quick-items') {
     // the quick-items setting's own control: the same one the app's settings screen shows
     const s = nook.settings, f = s.field('nook.quick');

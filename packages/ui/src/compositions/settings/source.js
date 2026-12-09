@@ -53,7 +53,7 @@ export function settingsSource(ui, prefs, {id = 'settings', label, order = 50} =
       const root = p.host.shadowRoot;
       if (!wired.has(p)) {
         wired.add(p);
-        const keys = prefs.commands?.keys?.format('Mod+Enter') ?? 'Mod+Enter';
+        const keys = prefs.commands?.bindings?.format('Mod+Enter') ?? 'Mod+Enter';
         p.hint(t => t('{keys} opens the highlighted setting where the app keeps it', {keys}), 'x3ui.settings');
         root.addEventListener('keydown', e => {
           const r = p.active, i = p.input, end = i.selectionStart === i.value.length && i.selectionEnd === i.value.length;

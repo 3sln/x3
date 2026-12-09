@@ -1,6 +1,6 @@
 import {install} from '@3sln/ui';
 import {explain} from './explain.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 import * as nook from '@3sln/ui/nook';
 import * as km from '@3sln/ui/keymap';
@@ -33,13 +33,13 @@ export default driver => {
     fit();
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
-    const ui = install(doc, {app: 'nook-desktop-demo'}), {commands, keys, settings} = spine(ui), keymap = km.install(ui, {commands}), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, keymap, toast: toaster, tutorial: tutorial({
+    const ui = install(doc, {app: 'nook-desktop-demo'}), {commands, bindings, settings} = commandSystem(ui), keymap = km.install(ui, {commands}), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, keymap, toast: toaster, tutorial: tutorial({
       steps: [{id: 'study', target: {command: 'deck.study'}, title: 'Study starts here', body: 'Pick a deck, then Study now. The quick items become the grading bar.'}], // the app's own step
     })});
     const replay = Object.assign(outer.createElement('button'), {type: 'button', className: 'x3-secondary', textContent: 'Replay tour'});
     replay.addEventListener('click', () => n.frame.tour(), {signal});
     container.append(replay);
-    const k = c => `<kbd>${keys.format(c)}</kbd>`, alt = `<kbd>${keys.isMac ? '⌥' : 'Alt'}</kbd>`;
+    const k = c => `<kbd>${bindings.format(c)}</kbd>`, alt = `<kbd>${bindings.isMac ? '⌥' : 'Alt'}</kbd>`;
     container.insertBefore(steps(
       `Click the nook, the quarter circle in the bottom right corner over the status bar: everything the app can do, with the quick items in the top row. Or click inside the app, then hold ${alt} for half a second: the quick items appear by the nook, numbered. Press <kbd>1</kbd> while holding to study.`,
       `In the session, <b>Show answer</b> (or ${k('Space')}) shows the answer and the quick items (or ${k('Alt+1')} … ${k('Alt+4')}) grade it.`,

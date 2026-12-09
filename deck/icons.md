@@ -1,7 +1,7 @@
 ---
 title: Icons
 summary: "<x3ui-icon key> draws an icon by meaning; the --x3-icons property picks which icon sets draw it."
-tags: [core, icons]
+tags: [core]
 slug: icons
 ---
 

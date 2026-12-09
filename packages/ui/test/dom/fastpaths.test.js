@@ -9,8 +9,8 @@ import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import attach, {TH} from '../../src/compositions/nook/mobile.js';
-import {FAST} from '../../src/compositions/fields/schema.js';
-import {spine} from './spine.js';
+import {FAST} from '../../src/compositions/adaptive-fields/schema.js';
+import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
@@ -24,7 +24,7 @@ const tap = async el => { const r = el.getBoundingClientRect(); await input('dow
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
-const sp = spine(ui);
+const sp = commandSystem(ui);
 const toaster = installToast(ui);
 installNook(ui, {commands: sp.commands, settings: sp.settings, toast: toaster});
 const made = [], offs = [], ran = [];

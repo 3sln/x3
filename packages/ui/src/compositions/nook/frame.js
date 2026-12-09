@@ -2,6 +2,14 @@
 // that the person can move. See deck/nook.md for the contract; the seams for the gesture (mobile.js) and
 // keyboard (desktop.js) layers are described at `use()` below.
 //
+// Internals (not in the card): `frame.use(factory)` attaches a layer: `factory(nook)` returns `{handle(el) -> cleanup,
+// dispose()}`, and `handle` is called for the handle (a layer that handles a click itself calls `preventDefault()`
+// so the frame doesn't also open the menu). Gestures and held keys use `frame.interaction()` -> `{signal, end}`; the
+// signal aborts when the nook changes mode, turns off, suspends or disconnects. `frame.runQuick(i, {source, signal})`
+// picks a quick slot and returns `{ok, why}` or `{expand: state}` for an item that asks (the caller presents it).
+// `frame.trace = true` fires an `x3ui-nook-trace` event per touch step (position, phase, slot, lift, distance, angle,
+// time, target, value, how it ended), which the nook lab (deck/dev) draws.
+//
 // The frame never remounts app content: it wraps it in a <slot>, and the app styles its own chrome with CSS on
 // `:state(on|off)`. The handle and nook's surfaces live in one overlay host (a span with its own shadow
 // root) that normally sits in the frame's shadow root and moves into a modal that registered a nook scope

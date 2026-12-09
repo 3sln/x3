@@ -9,8 +9,8 @@
 // with Undo when nook has a toast driver.
 import {sheet} from '../../internal/driver.js';
 import {cell} from '../../internal/cells.js';
-import {paramsOf, read} from '../fields/schema.js';
-import {provideFast} from '../fields/fast.js';
+import {paramsOf, read} from '../adaptive-fields/schema.js';
+import {provideFast} from '../adaptive-fields/fast.js';
 
 export const PRESENT_CSS = `
 .nf{scroll-padding:var(--x3-inset-top) var(--x3-inset-right) var(--x3-inset-bottom) var(--x3-inset-left);position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;box-shadow:none;border-radius:0;overflow:visible;color:var(--x3-fg);max-inline-size:calc(100vw - 16px - var(--x3-inset-left) - var(--x3-inset-right))}

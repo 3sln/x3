@@ -13,7 +13,7 @@ const stored = id => JSON.parse(localStorage.getItem(K(id)));
 const hinted = () => localStorage.setItem(K('hinted'), 'true');
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -21,7 +21,7 @@ const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestA
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
-const sp = spine(ui);
+const sp = commandSystem(ui);
 const toaster = installToast(ui);
 let nook = installNook(ui, {commands: sp.commands, settings: sp.settings, toast: toaster});
 const A = anchors(ui);
@@ -154,7 +154,7 @@ describe('x3ui-nook-frame: several frames, one app id, events', () => {
     document.body.append(fr);
     await loaded;
     try {
-      const u = install(fr.contentDocument, {app: 'notes'}), n = installNook(u, {commands: spine(u).commands, settings: spine(u).settings});
+      const u = install(fr.contentDocument, {app: 'notes'}), n = installNook(u, {commands: commandSystem(u).commands, settings: commandSystem(u).settings});
       expect(u.app).to.equal('notes');
       expect(ui.app).to.equal('app', 'the default id');
       const f = fr.contentDocument.createElement('x3ui-nook-frame');
@@ -554,7 +554,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
 describe('x3ui-nook-frame: keymap', () => {
   it('offers keyboard shortcuts once nook has a keymap driver and the app has bindings', async () => {
     nook.dispose();
-    nook = installNook(ui, {commands: sp.commands, settings: sp.settings, toast: toaster, keymap: installKeymap(ui, {keys: sp.keys})});
+    nook = installNook(ui, {commands: sp.commands, settings: sp.settings, toast: toaster, keymap: installKeymap(ui, {bindings: sp.bindings})});
     cmds([{name: 'k.save', label: 'Save', group: 'File', keys: ['Mod+Shift+S'], run() {}}]);
     const f = mount({on: true});
     await frames(1);

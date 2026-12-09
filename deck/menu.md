@@ -1,7 +1,7 @@
 ---
 title: Menu and context menu
 summary: "<x3ui-menu> and ui.contextMenu() give you menus with submenus, typeahead, right-click, long-press and keyboard support."
-tags: [core, menu, overlay]
+tags: [core]
 slug: menu
 ---
 

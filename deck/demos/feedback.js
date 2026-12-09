@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import * as feedback from '@3sln/ui/feedback';
 import * as toastDrv from '@3sln/ui/toast';
 import {storeShared, inboxName} from '@3sln/ui/feedback/share';
@@ -9,7 +9,7 @@ import {storeShared, inboxName} from '@3sln/ui/feedback/share';
 // Nothing is sent anywhere.
 export default driver => {
   driver.panel('Notes', (container, signal) => {
-    const ui = adopt(container), {commands} = spine(ui);
+    const ui = adopt(container), {commands} = commandSystem(ui);
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Press <b>Report a problem</b> (or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>), choose a kind and write a message.',

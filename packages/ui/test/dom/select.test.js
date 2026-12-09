@@ -3,7 +3,7 @@ import {sendKeys, executeServerCommand, setViewport} from '@web/test-runner-comm
 import {install} from '../../src/core/install.js';
 import {install as installSelect} from '../../src/compositions/select/index.js';
 import {install as installToolbar} from '../../src/compositions/toolbar/index.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 import selectDemo from '../../../../deck/demos/select.js';
 import settingsDemo from '../../../../deck/demos/settings.js';
@@ -13,7 +13,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const ui = install(document);
-const sp = spine(ui);
+const sp = commandSystem(ui);
 const drv = installSelect(ui);
 installToolbar(ui, {commands: sp.commands});
 

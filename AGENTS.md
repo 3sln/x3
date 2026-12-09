@@ -24,21 +24,21 @@ Rules for every contributor, human or agent:
   Cards just document the thing: what it is, how to use it, what users see.
   No history, decisions, rationale essays, status or budgets (those go in
   DEVLOG.md). See "Writing cards" in `CONTRIBUTING.md`.
-* **State is cells.** Command state, UI flags and `when` clauses are Cells
+* **State is cells.** Command state, app context flags and `when` clauses are Cells
   (`{onDirty, getValue, hasValue?}`, the dodo/ngin protocol); never add a
   function-valued state field or a manual "changed" nudge. Drivers depend on
   the protocol only, never on a cell library: apps, demos and cards make cells
   with dodo's `cell`/`derive`/`constant` (`@3sln/dodo/reactive`); the drivers'
   own cells come from `src/internal/cells.js` (not public).
-* **dodo only where it earns it.** Core, the spine and leaf controls never
+* **dodo only where it earns it.** Core, the command system and leaf controls never
   import dodo. A composition that renders data-driven lists (the settings
   screen, the keymap editor) renders with dodo through `src/internal/dodo.js` (`dodoFor(options.dodo)`:
   the app's instance, else one shared instance imported lazily on first
   render), and takes `dodo` as an install option. Never import `@3sln/dodo`
   anywhere else (the import lint enforces it).
 * **Keep core light.** Core (`@3sln/ui`) never imports a composition
-  (`@3sln/ui/<name>`) or the spine (`@3sln/ui/ui-flags`, `/keys`, `/commands`),
-  and nothing is mounted on `ui` beyond core: UI flags, keys, commands and every
+  (`@3sln/ui/<name>`) or the command system (`@3sln/ui/app-context-flags`, `/key-bindings`, `/commands`),
+  and nothing is mounted on `ui` beyond core: app context flags, key bindings, commands and every
   composition are opt-in drivers (`install(ui, options)`) that take the drivers
   they depend on as options. Every entry has a size budget; a change that
   breaks one is not done.
@@ -62,12 +62,11 @@ Rules for every contributor, human or agent:
 
 ```
 packages/ui/src/core/**             → "@3sln/ui"
-packages/ui/src/spine/<x>.js        → "@3sln/ui/ui-flags" | "/keys" | "/commands" (opt-in drivers)
+packages/ui/src/command-system/<x>.js → "@3sln/ui/app-context-flags" | "/key-bindings" | "/commands" (opt-in drivers)
 packages/ui/src/compositions/<x>/** → "@3sln/ui/<x>"
 packages/ui/src/theme/**            → "@3sln/ui/theme" (DOM-free)
 packages/ui/src/icons/**            → generated icon sets (lucide: lazy shards; "@3sln/ui/icons/material")
 packages/ui/src/internal/**         → not public (cells.js: the drivers' cells; dodo.js: the dodo seam)
-packages/audiobook/**               → "@3sln/audiobook" (DOM-free)
 deck/                               → cards (*.md) and demos (deck/demos/)
 ```
 
@@ -77,6 +76,6 @@ local and gitignored.
 ## Tests
 
 DOM modules: web-test-runner with the Playwright launcher, Chromium and
-Firefox (dodo's convention). DOM-free modules (`theme`, `audiobook`, key
+Firefox (dodo's convention). DOM-free modules (`theme`, key
 identity, i18n chain): `node:test`, run under both Node and Bun (nook's
 convention). Size: `size-limit` per entry. See DEVLOG D043-D044.
