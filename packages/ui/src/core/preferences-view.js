@@ -93,7 +93,7 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   const ac = new win.AbortController();
   const last = new Map(), saved = new Set(), savedIds = new Set(), nums = new Map();
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
-  root.adoptedStyleSheets = [ui.css.norm, ui.css.base, fl.css.fields, sheet(ui, VIEW_CSS)];
+  root.adoptedStyleSheets = [...ui.css.shadow, fl.css.fields, sheet(ui, VIEW_CSS)];
   const T = f => String(ui.i18n.text(el, f, 'x3ui.preferences'));
   // where a value lives, in its store's words (`store.where`, text or a cell), shown when it differs from the default scope's
   const where = d => { const st = p.storeOf(d.id); return st && st !== p.stores[p.scope] && st.where != null ? text(st.where) : ''; };

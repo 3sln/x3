@@ -85,7 +85,7 @@ const unpick = ({mode, terms}) => ({[mode]: Object.entries(terms).filter(([, v])
 export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   const doc = el.ownerDocument, win = doc.defaultView, kb = ui.bindings;
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
-  root.adoptedStyleSheets = [ui.css.base, sheet(ui, EDITOR_CSS)];
+  root.adoptedStyleSheets = [...ui.css.shadow, sheet(ui, EDITOR_CSS)];
   const main = doc.createElement('div'), status = doc.createElement('p');
   status.className = 'x3-sr-only';
   status.setAttribute('role', 'status');

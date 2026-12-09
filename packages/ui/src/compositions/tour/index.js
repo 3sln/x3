@@ -13,7 +13,6 @@ export const TOUR_CSS = `
 .x3tour-dim{position:fixed;inset:0;pointer-events:auto;overscroll-behavior:contain;background:var(--x3ui-tour-dim,var(--x3-scrim))}
 .x3tour-dim[data-pane]{inset:auto}
 .x3tour-hud{position:fixed;inset:0;pointer-events:none;color:var(--x3ui-tour-accent,var(--x3-accent-graphic))}
-.x3tour-hud [hidden],.x3tour-callout[hidden]{display:none}
 .x3tour-hole,.x3tour-ring{position:fixed;box-sizing:border-box;border:2px solid currentColor;pointer-events:none}
 .x3tour-ring{border-style:dashed}
 .x3tour-arrow,.x3tour-trail{position:fixed;inset:0;inline-size:100%;block-size:100%;overflow:visible;pointer-events:none;
@@ -24,30 +23,20 @@ export const TOUR_CSS = `
   font:var(--x3-weight-strong) var(--x3-text-sm)/1.35 var(--x3-font-ui);overflow-wrap:anywhere;pointer-events:none}
 .x3tour-finger{position:fixed;inset:0 auto auto 0;inline-size:2rem;block-size:2rem;margin:-1rem 0 0 -1rem;border-radius:50%;box-sizing:border-box;
   background:var(--x3-accent-soft);border:2px solid currentColor;box-shadow:var(--x3-elevation-float);pointer-events:none}
-.x3tour-callout{position:fixed;box-sizing:border-box;inline-size:max-content;max-inline-size:min(var(--x3ui-tour-width,24rem),calc(100vw - 1rem));max-block-size:calc(100dvh - 1rem);overflow:auto;
-  display:flex;flex-direction:column;gap:var(--x3-space-2);padding:var(--x3-space-4);pointer-events:auto;color:var(--x3-fg);background:var(--x3-surface-float);
-  border:1px solid var(--x3-line);border-radius:var(--x3-radius-dialog);box-shadow:var(--x3-elevation-modal);font:var(--x3-weight-regular) var(--x3-text-sm)/var(--x3-leading-normal) var(--x3-font-ui);
-  animation:x3tour-in var(--x3-duration-3) var(--x3-ease-enter)}
+.x3tour-callout{position:fixed;box-sizing:border-box;display:grid;grid:"l" minmax(0,1fr) "f" auto/minmax(0,1fr);gap:0 var(--x3-space-2);
+  inline-size:max-content;max-inline-size:min(var(--x3ui-tour-width,18rem),calc(100vw - 1rem));max-block-size:calc(100dvh - 1rem);padding:var(--x3-space-1) var(--x3-space-1) var(--x3-space-1) var(--x3-space-3);
+  pointer-events:auto;color:var(--x3-fg);background:var(--x3-surface-float);border-radius:var(--x3-radius-float);filter:drop-shadow(0 1px 2px rgb(0 0 0/.12)) drop-shadow(0 6px 12px rgb(0 0 0/.16));
+  font:var(--x3-weight-regular) var(--x3-text-md)/1.4 var(--x3-font-ui);animation:x3tour-in var(--x3-duration-3) var(--x3-ease-enter)}
 .x3tour-callout:focus{outline:none}
-.x3tour-callout h2{margin:0;font-size:var(--x3-text-lg);font-weight:var(--x3-weight-strong)}
-.x3tour-callout>*{flex:none}
-.x3tour-callout>.x3tour-body{flex:0 1 auto;min-block-size:0;overflow:auto;overflow-wrap:anywhere}
-.x3tour-body>:first-child{margin-block-start:0}.x3tour-body>:last-child{margin-block-end:0}
-.x3tour-foot{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);margin-block-start:var(--x3-space-2)}
-.x3tour-btns{display:flex;flex-wrap:nowrap;align-items:stretch;justify-content:flex-end;gap:var(--x3-space-2)}
-.x3tour-btns button{flex:none;padding-inline:var(--x3-space-3);white-space:nowrap}
-[data-compact]{padding:12px;gap:6px}[data-compact] .x3tour-foot{margin:0}[data-compact] .x3tour-count{display:none}[data-compact=tight] h2,[data-compact=bar] h2{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}[data-compact] .x3tour-btns{gap:6px}[data-compact] .x3tour-btns button{padding-inline:10px;gap:0;min-inline-size:0;min-block-size:44px}
-[data-compact] [part=back],[data-compact] [part=skip]{font-size:0}
-[data-compact] [part=back]::before{content:"\\2190";font-size:var(--x3-text-lg)}[data-compact] [part=back]:dir(rtl)::before{content:"\\2192"}
-[data-compact] [part=skip]::before{content:attr(data-short);font-size:var(--x3-text-sm)}
-.x3tour-btns [part=skip]{margin-inline-end:auto}
-.x3tour-btns [part=more]{display:none}
-[data-compact=bar] .x3tour-btns [part=more]:not([hidden]){display:block;flex:1 1 0;min-inline-size:44px;padding-inline:4px;border:0;overflow:hidden;text-overflow:ellipsis;text-align:start;font-weight:var(--x3-weight-strong)}
-[data-compact=bar] .x3tour-btns [part=more]::after{content:" \\2304"}[data-compact=bar][data-open] .x3tour-btns [part=more]::after{content:" \\2303"}
-[data-compact=bar]{padding:6px 8px}[data-compact=bar][data-nomore] [part=more]{display:none!important}
-[data-compact=bar] .x3tour-body{display:none}[data-compact=bar][data-open] .x3tour-body{display:block}
-.x3tour-count{color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
-.x3tour-btns button[hidden]{display:none}
+.x3tour-line{grid-area:l;overflow:auto;overflow-wrap:anywhere;padding:.3rem var(--x3-space-2) 0 0}
+.x3tour-line b{margin-inline-end:.3em}
+.x3tour-callout button{--x3-control-h:2rem}
+.x3tour-foot{grid-area:f;display:flex;align-items:center;gap:var(--x3-space-2)}
+.x3tour-foot [part=skip]{margin-inline-start:auto}
+.x3tour-dots{display:flex;gap:4px}.x3tour-dots i{inline-size:6px;block-size:6px;border-radius:50%;background:var(--x3-line-strong)}.x3tour-dots [data-on]{background:var(--x3-accent-graphic)}
+[data-compact=bar]{grid:"l f" auto/minmax(0,1fr) auto;align-items:center}[data-compact] [part=skip]{font-size:0}[data-compact] [part=skip]::before{content:attr(data-short);font-size:var(--x3-text-md)}[data-compact] .x3tour-dots{min-inline-size:0;overflow:hidden}[data-compact=bar] .x3tour-dots{display:none}
+[data-compact=bar]:not([data-open]) .x3tour-line{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.x3tour-callout[data-side]::before{content:"";position:absolute;inline-size:12px;block-size:12px;box-sizing:border-box;background:inherit;border:0 solid CanvasText;left:var(--x3-tail);top:0;transform:translate(-50%,-50%) rotate(45deg)}.x3tour-callout[data-side=t]::before{top:100%}
 @keyframes x3tour-in{from{opacity:0;translate:0 calc(var(--x3-motion-scale) * 8px)}}
 @media (prefers-reduced-motion:reduce){.x3tour-callout{animation:none}}
 @media (forced-colors:active){
@@ -56,6 +45,8 @@ export const TOUR_CSS = `
   .x3tour-arrow,.x3tour-trail{filter:none}
   .x3tour-finger{background:Canvas}
   .x3tour-label,.x3tour-callout{background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none}
+  .x3tour-callout{border:1px solid;filter:none}.x3tour-dots{forced-color-adjust:none}.x3tour-dots i{background:GrayText}.x3tour-dots [data-on]{background:Highlight}
+  [data-side=t]::before{border-width:0 1px 1px 0}[data-side=b]::before{border-width:1px 0 0 1px}
 }
 `;
 
@@ -120,7 +111,7 @@ export function tour(ui, options = {}) {
     host.setAttribute('data-x3-keep-open', ''); // the backdrop and callout never close the popovers and menus a step spotlights
     host.style.display = 'contents';
     const shadow = host.attachShadow({mode: 'open'});
-    shadow.adoptedStyleSheets = [ui.css.base, sheet(ui, TOUR_CSS)];
+    shadow.adoptedStyleSheets = [...ui.css.shadow, sheet(ui, TOUR_CSS)];
     lease.root.append(host);
     const el = (tag, cls, part, ns) => {
       const e = ns ? doc.createElementNS(SVG, tag) : doc.createElement(tag);
@@ -138,20 +129,19 @@ export function tour(ui, options = {}) {
     callout.setAttribute('role', 'dialog');
     callout.tabIndex = -1;
     callout.hidden = true;
-    const title = el('h2', '', 'title'), bodyEl = el('div', 'x3tour-body', 'body'), nameEl = el('p', 'x3-sr-only');
-    title.id = `${callout.id}-t`; bodyEl.id = `${callout.id}-b`; nameEl.id = `${callout.id}-n`;
-    const count = el('span', 'x3tour-count', 'count');
+    // one line (a bold title, if any, then the text); under it the progress dots, Skip tour (plain text) and, on a step the person reads, Got it
+    const line = el('div', 'x3tour-line'), title = el('b', '', 'title'), textEl = el('span', '', 'text'), nameEl = el('span', 'x3-sr-only');
+    title.id = `${callout.id}-t`; textEl.id = `${callout.id}-b`; nameEl.id = `${callout.id}-n`;
+    line.append(title, textEl, nameEl);
     const btn = (cls, part) => { const b = el('button', cls, part); b.type = 'button'; return b; };
-    const bMore = btn('x3-quiet', 'more'), bSkip = btn('x3-quiet', 'skip'), bBack = btn('x3-secondary', 'back'), bNext = btn('x3-primary', 'next');
-    const foot = el('div', 'x3tour-foot', 'actions');
-    const btns = el('div', 'x3tour-btns');
-    btns.append(bMore, bSkip, bBack, bNext);
-    foot.append(count, btns);
-    callout.append(title, bodyEl, nameEl, foot);
+    const bSkip = btn('x3-plain', 'skip'), bNext = btn('x3-primary', 'next'), dots = el('span', 'x3tour-dots', 'dots'), foot = el('div', 'x3tour-foot', 'actions');
+    dots.setAttribute('aria-hidden', 'true');
+    foot.append(dots, bSkip, bNext);
+    callout.append(line, foot);
     const status = el('p', 'x3-sr-only');
     status.setAttribute('role', 'status');
     shadow.append(...dims, hud, callout, status);
-    return {lease, dims, hud, callout, title, bodyEl, nameEl, count, btns, bMore, bSkip, bBack, bNext, status, panes, el};
+    return {lease, dims, hud, callout, line, title, textEl, nameEl, dots, foot, bSkip, bNext, status, panes, el};
   }
 
   const last = new WeakMap();
@@ -289,51 +279,46 @@ export function tour(ui, options = {}) {
     if (key === L.placed) return;
     L.placed = key;
     const hit = (r, obs) => obs.some(o => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom);
-    // Skip, Back and Next stay on one row: when they do not fit, Back is an arrow and Skip is short
-    const crowded = () => {
-      const row = [...v.btns.children].filter(b => !b.hidden);
-      return row.reduce((sum, b) => sum + b.offsetWidth, 0) + (row.length - 1) * (parseFloat(win.getComputedStyle(v.btns).columnGap) || 0) > v.btns.clientWidth + 1;
-    };
     // its natural size, then the first spot with nothing covered; `covered` is what the best spot still overlaps
-    const spot = (compact, obs) => {
+    // a foot row too wide for the card says "Skip" (its name stays "Skip tour") and lets the dots give way
+    const shorten = () => v.foot.scrollWidth > v.foot.clientWidth + 1 && v.callout.setAttribute('data-compact', 'short');
+    const spot = obs => {
       css(v.callout, {maxInlineSize: '', maxBlockSize: ''});
-      v.callout.toggleAttribute('data-compact', compact);
+      v.callout.removeAttribute('data-compact');
+      shorten();
       const w = v.callout.offsetWidth, h = v.callout.offsetHeight;
       let x = vp.x + (vp.w - w) / 2, y = vp.y + (vp.h - h) / 2, covered = 0;
       if (anchor) ({x, y} = place.solve({anchor, size: {w, h}, vp, placement: s.placement ?? 'bottom', rtl: L.rtl, offset: 12, margin: 8}));
       if (obs.length && (prefer || hit({left: x, top: y, right: x + w, bottom: y + h}, obs))) ({x, y, covered} = clearSpot({w, h, vp, anchor, obstacles: obs, prefer}));
       return {x, y, w, h, covered};
     };
-    // the room left, with the body scrolling in it (the title is spoken, not drawn, so the body has room)
+    // the room left, with the line scrolling in it
     const fit = (c, obs) => {
       const f = fitSpot({w: c.w, h: c.h, vp, obstacles: obs});
-      if (f) { css(v.callout, {maxInlineSize: px(f.w), maxBlockSize: px(f.h)}); v.callout.setAttribute('data-compact', 'tight'); }
+      if (f) { css(v.callout, {maxInlineSize: px(f.w), maxBlockSize: px(f.h)}); shorten(); }
       return f;
     };
-    // the bar: the title (which opens the body), Skip, Back and Next on one line; where it goes is the largest empty strip, or null
+    // the bar: the line (cut to one row; a press shows all of it), Skip and Got it in a row; where it goes is the largest empty strip, or null
     let b0 = 0;
     const bar = obs => {
       css(v.callout, {maxInlineSize: '', maxBlockSize: ''});
       v.callout.removeAttribute('data-open');
       v.callout.setAttribute('data-compact', 'bar');
-      v.callout.removeAttribute('data-nomore');
-      if (crowded()) v.callout.setAttribute('data-nomore', ''); // a row too narrow for the title's button keeps the three buttons
       const w = v.callout.offsetWidth, h = v.callout.offsetHeight;
       // the tallest the target may be and leave the bar a strip: it now is, less what the strip on its roomier side lacks (hole padding, gap, margins)
       if (anchor) b0 = Math.floor(anchor.bottom - anchor.top - 2 * pad - Math.max(0, h - Math.max(anchor.top - vp.y, vp.y + vp.h - anchor.bottom) + 16) - 2);
       const f = fitSpot({w, h, vp, obstacles: obs, minW: w, minH: h});
       if (!f) return null;
       let y = f.y;
-      if (L.open) { // the body on demand: grows from the edge the bar sits on, and may cover what it covers
+      if (L.open) { // all of the line on demand: grows from the edge the bar sits on, and may cover what it covers
         v.callout.setAttribute('data-open', '');
         css(v.callout, {maxBlockSize: px(vp.h - 16)});
         const oh = v.callout.offsetHeight;
         y = f.y < vp.y + vp.h / 2 ? f.y : Math.max(vp.y + 8, f.y + f.h - oh);
       }
-      return {x: f.x, y, w, h, covered: 0};
+      return {x: f.x, y, w, h, bar: 1};
     };
-    let c = spot(false, obstacles);
-    if (c.covered || crowded()) c = spot(true, obstacles); // short of room: the compact card (an arrow, a short Skip, tight padding)
+    let c = spot(obstacles);
     if (c.covered) {
       const f = fit(c, obstacles);
       if (f && (f.h >= Math.min(c.h, 120) || !least)) c = f;
@@ -343,12 +328,17 @@ export function tour(ui, options = {}) {
         else {
           // no strip is big enough: the step may be asked to shrink (a sheet's height) so one fits; until it has, what the target needs to be read stays clear
           if (s.cap && b0 > 120 && (!L.capped || b0 < L.capped)) { L.capped = b0; call(s.cap, b0); }
-          c = spot(true, least);
+          c = spot(least);
           if (c.covered) c = fit(c, least) ?? c;
         }
       }
     }
     css(v.callout, {left: px(c.x), top: px(c.y)});
+    // the tail: on the edge that faces the target when the card sits just above or below it, at the middle of what they share
+    v.callout.removeAttribute('data-side');
+    if (!anchor || c.bar) return;
+    const k = [anchor.top - c.y - c.h, c.y - anchor.bottom].findIndex(g => g > -2 && g < 24), a0 = Math.max(anchor.left, c.x + 18), a1 = Math.min(anchor.right, c.x + c.w - 18);
+    if (k >= 0 && a0 <= a1) { v.callout.dataset.side = 'tb'[k]; v.callout.style.setProperty('--x3-tail', px((a0 + a1) / 2 - c.x)); }
   }
   const loop = () => {
     if (!live) return;
@@ -362,8 +352,8 @@ export function tour(ui, options = {}) {
     const stops = [...inside, ...L.holeEls.flatMap(h => (h.matches(FOCUSABLE) ? [h] : [...h.querySelectorAll(FOCUSABLE)]))].filter(x => x.checkVisibility?.() !== false && x.tabIndex >= 0); // never a tabindex="-1" (the nook's handle)
     if (!stops.length) return e.preventDefault();
     const act = deepActive(doc), at = stops.indexOf(act), step = e.shiftKey ? -1 : 1;
-    if (at >= 0) { e.preventDefault(); stops[(at + step + stops.length) % stops.length].focus(); }
-    else if (act === L.v.callout || !L.holeEls.some(h => h.contains(act))) { e.preventDefault(); stops[step > 0 ? 0 : stops.length - 1].focus(); } // else a widget inside a hole: its Tab is its own
+    if (at >= 0) { e.preventDefault(); focusTo(stops[(at + step + stops.length) % stops.length]); }
+    else if (act === L.v.callout || !L.holeEls.some(h => h.contains(act))) { e.preventDefault(); focusTo(stops[step > 0 ? 0 : stops.length - 1]); } // else a widget inside a hole: its Tab is its own
   }
   function onKey(e) {
     const L = live, s = L?.step;
@@ -376,8 +366,14 @@ export function tour(ui, options = {}) {
       return;
     }
     if (e.type === 'keydown' && e.key === 'Tab') return trap(e);
-    if (path.includes(L.v.callout) || (L.holeEls ?? []).some(h => path.includes(h))) return;
     const ok = s.keys === true || (Array.isArray(s.keys) ? s.keys.includes(e.key) : typeof s.keys === 'function' && call(s.keys, e));
+    if (path.includes(L.v.callout)) {
+      // on the callout: Enter is Got it (a step the person reads), Backspace or Alt+← goes back (unless the step lets that key through)
+      const go = e.key === 'Enter' && L.mode === 'next' && deepActive(doc) === L.v.callout ? next : !ok && (e.key === 'Backspace' || (e.altKey && e.key === 'ArrowLeft')) ? back : null;
+      if (go) { e.preventDefault(); e.stopImmediatePropagation(); if (e.type === 'keydown') go(); }
+      return;
+    }
+    if ((L.holeEls ?? []).some(h => path.includes(h))) return;
     if (!ok) { e.preventDefault(); e.stopImmediatePropagation(); }
   }
 
@@ -416,55 +412,56 @@ export function tour(ui, options = {}) {
     const first = need.length ? measure(need[0]) : null;
     if (first?.el && s.scroll !== false) first.el.scrollIntoView?.({block: 'nearest', inline: 'nearest'});
     L.waiting = false;
+    // how it moves on: as the step says; else a press on a target the person can use, else Got it
+    const tel = !s.inert && s.target != null && measure(s.target)?.el;
+    L.mode = s.advance ?? (tel && tel.matches(`${FOCUSABLE},[role]`) ? {event: 'click'} : 'next');
     L.ann = (s.annotations ?? []).map(a => annotate(L, a));
-    render(L, s, i);
+    render(L, s);
     L.v.callout.hidden = false;
     sync();
     focusTo(L.v.callout, {preventScroll: true, quiet: true});
-    advance(L, s, token, ac.signal);
+    advance(L, token, ac.signal);
   }
-  function render(L, s, i) {
+  function render(L, s) {
     const {v} = L, label = () => {
       const text = x => (typeof x === 'function' ? call(x) : x);
-      const t = text(s.title), b = text(s.body);
+      const t = text(s.title), b = text(s.text);
       v.title.textContent = t ?? '';
       v.title.hidden = t == null;
-      v.bodyEl.replaceChildren(...(b == null ? [] : [typeof b === 'string' ? doc.createTextNode(b) : b]));
-      v.bodyEl.hidden = b == null;
+      v.textEl.replaceChildren(...(b == null ? [] : [typeof b === 'string' ? doc.createTextNode(b) : b]));
+      v.textEl.hidden = b == null;
       v.callout.removeAttribute('aria-label');
       if (t != null) v.callout.setAttribute('aria-labelledby', v.title.id); else { v.callout.removeAttribute('aria-labelledby'); v.callout.setAttribute('aria-label', T(v.callout, x => x('Guided tour'))); }
       const m = s.target != null && measure(s.target), name = m?.el ? nameOf(m.el) : '';
       v.nameEl.textContent = name ? T(v.callout, x => x('Pointing at: {name}', {name})) : '';
-      v.callout.setAttribute('aria-describedby', [b != null && v.bodyEl.id, name && v.nameEl.id].filter(Boolean).join(' '));
-      const total = steps.length, isLast = pick(L.i + 1, 1) >= total;
-      v.count.textContent = T(v.callout, x => x('Step {current} of {total}', {current: ui.i18n.number(v.callout, L.i + 1), total: ui.i18n.number(v.callout, total)}));
-      v.bMore.textContent = t ?? T(v.callout, x => x('Guided tour'));
-      v.bMore.setAttribute('aria-expanded', 'false');
-      v.bMore.setAttribute('aria-controls', v.bodyEl.id);
-      v.bMore.hidden = b == null;
+      v.callout.setAttribute('aria-describedby', [b != null && v.textEl.id, name && v.nameEl.id].filter(Boolean).join(' '));
+      const total = steps.length, num = k => ui.i18n.number(v.callout, k);
+      v.dots.replaceChildren(...steps.map((_, k) => { const d = doc.createElement('i'); if (k === L.i) d.dataset.on = ''; return d; }));
       v.bSkip.textContent = T(v.callout, x => x('Skip tour'));
-      v.bBack.textContent = T(v.callout, x => x('Back'));
-      v.bBack.setAttribute('aria-label', v.bBack.textContent); // the short forms (an arrow, 'Skip') keep the full names
-      v.bSkip.setAttribute('aria-label', v.bSkip.textContent);
+      v.bSkip.setAttribute('aria-label', v.bSkip.textContent); // the bar shows the short form
       v.bSkip.dataset.short = T(v.callout, x => x('Skip'));
+      v.bNext.textContent = T(v.callout, x => (pick(L.i + 1, 1) >= total ? x('Done') : x('Got it')));
+      v.bNext.hidden = L.mode !== 'next';
       L.placed = null;
-      v.bNext.textContent = T(v.callout, x => isLast ? x('Done') : x('Next'));
-      v.bSkip.hidden = isLast;
-      v.bBack.hidden = L.i === 0 || pick(0, 1) === L.i;
-      v.bNext.hidden = !(s.advance == null || s.advance === 'next');
-      v.status.textContent = `${v.count.textContent}. ${v.title.textContent}`.trim();
+      v.status.textContent = [T(v.callout, x => x('{current} of {total}', {current: num(L.i + 1), total: num(total)})), t ?? (typeof b === 'string' ? b : '')].filter(Boolean).join('. ');
     };
     L.relabel?.();
     L.relabel = ui.i18n.watch(v.callout, label);
     label();
   }
-  function advance(L, s, token, signal) {
-    const a = s.advance;
-    if (!a || a === 'next') return;
+  /** Moves on when the person does what the step asks: a press or another event, a command run from anywhere, a cell turning true or a promise. */
+  function advance(L, token, signal) {
+    const a = L.mode;
+    if (a === 'next') return;
     const go1 = () => win.setTimeout(() => { if (live === L && L.token === token) next(); }, 0); // after the app's own handlers
-    if (typeof a === 'function') { Promise.resolve(call(a, signal)).then(go1, () => {}); return; }
-    win.addEventListener(a.event, e => {
-      const on = measure(a.on ?? s.target)?.el;
+    if (typeof a === 'function') Promise.resolve(call(a, signal)).then(go1, () => {});
+    else if (a.command) ui.commands.addEventListener('invoke', e => e.detail.name === a.command && go1(), {signal});
+    else if (a.when) {
+      const c = a.when, check = () => { try { if (c.hasValue?.() !== false && c.getValue()) go1(); } catch { /* not ready */ } };
+      signal.addEventListener('abort', c.onDirty(() => queueMicrotask(check)));
+      check();
+    } else win.addEventListener(a.event, e => {
+      const on = measure(a.on ?? L.step.target)?.el;
       if (on && e.composedPath().includes(on)) go1();
     }, {capture: true, signal});
   }
@@ -502,9 +499,8 @@ export function tour(ui, options = {}) {
       const v = L.v = open();
       const sig = {signal: L.off.signal, capture: true};
       for (const type of ['keydown', 'keyup', 'keypress']) win.addEventListener(type, onKey, sig);
-      v.bMore.addEventListener('click', () => { L.open = !L.open; v.bMore.setAttribute('aria-expanded', String(L.open)); L.placed = null; }, {signal: L.off.signal});
+      v.line.addEventListener('click', () => { if (v.callout.dataset.compact === 'bar') { L.open = !L.open; L.placed = null; } }, {signal: L.off.signal});
       v.bSkip.addEventListener('click', () => finish('skipped'), {signal: L.off.signal});
-      v.bBack.addEventListener('click', () => back(), {signal: L.off.signal});
       v.bNext.addEventListener('click', () => next(), {signal: L.off.signal});
       L.raf = win.requestAnimationFrame(loop);
       const idx = typeof at === 'number' ? at : Math.max(0, steps.findIndex(s => s.id === at));

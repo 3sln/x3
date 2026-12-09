@@ -34,7 +34,7 @@ export default driver => {
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
     const ui = install(doc, {app: 'nook-desktop-demo'}), {commands, bindings, prefs: preferences} = ui, keymap = km.install(ui), toaster = toast.install(ui), search = appSearch.install(ui), n = nook.install(ui, {keymap, toast: toaster, search, tutorial: tutorial({
-      steps: [{id: 'study', target: {command: 'deck.study'}, title: 'Study starts here', body: 'Pick a deck, then Study now. The quick items become the grading bar.'}], // the app's own step
+      steps: [{id: 'study', target: {command: 'deck.study'}, text: 'Pick a deck, then Study now: the quick items become the grading bar.'}], // the app's own step
     })});
     const replay = Object.assign(outer.createElement('button'), {type: 'button', className: 'x3-secondary', textContent: 'Replay tour'});
     replay.addEventListener('click', () => n.frame.tour(), {signal});

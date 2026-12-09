@@ -43,6 +43,8 @@ const NORM = `@layer x3.norm{
 //  Links: styled in prose and when asked (Q2 default: prose only), not on every <a>.
 //  Styling hooks are CLASSES (x3- prefix, one class per role); attributes only carry behaviour or state.
 //  Buttons: native <button> or <a>, opt in with ONE role class: .x3-primary | .x3-secondary | .x3-quiet | .x3-danger (+ .x3-round). No wrapper element, no base class to forget.
+//  Role classes reset the UA button's border, block padding and font themselves, so they look the same in a shadow root without the norm sheet.
+//  .x3-plain: the lightest role, plain muted text (no ground, no box) that underlines on hover; its ::after keeps the hit area.
 //  Icon-only = labelled + a lone icon. Unlabelled icon buttons stay text-shaped (and fail review).
 //  Fields: styled by default; intrinsic width (forms set their own).
 //  Native dialog, styled directly (x3ui-dialog / ui.dialog only enhance it).
@@ -69,24 +71,25 @@ const BASE = `@layer x3.base{
   :where(.x3-prose a:not([class]),.x3-link){color:var(--x3-accent-text);text-decoration:underline;
     text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:var(--x3-underline);}
 
-  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger){position:relative;display:inline-flex;align-items:center;justify-content:center;
-    gap:var(--x3-control-gap);min-block-size:var(--x3-control-h);padding-inline:var(--x3-control-px);
-    font-size:var(--x3-control-text);font-weight:var(--x3-weight-strong);line-height:1;white-space:nowrap;
+  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain){position:relative;display:inline-flex;align-items:center;justify-content:center;
+    gap:var(--x3-control-gap);min-block-size:var(--x3-control-h);padding:0 var(--x3-control-px);border:0;
+    font-family:inherit;font-size:var(--x3-control-text);font-weight:var(--x3-weight-strong);line-height:1;white-space:nowrap;
     border-radius:var(--x3-radius-control);color:var(--x3-fg);background-color:var(--x3-surface-2);text-decoration:none;
     --x3-icon-size:var(--x3-icon-control);user-select:none;
     transition:background-color var(--x3-duration-2) var(--x3-ease-standard),scale var(--x3-duration-1) var(--x3-ease-standard),color var(--x3-duration-2);}
-  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)::after{content:"";position:absolute;
+  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain)::after{content:"";position:absolute;
     inset:min(0px,calc((var(--x3-control-h) - var(--x3-hit)) / 2));}
   ${hover(':where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):where(:hover:not(:disabled)){background-image:linear-gradient(var(--x3-state-hover),var(--x3-state-hover));}:where(.x3-link):hover{text-decoration-color:currentColor;}')}
   :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):where(:active:not(:disabled)){background-image:linear-gradient(var(--x3-state-press),var(--x3-state-press));scale:calc(1 - .03 * var(--x3-motion-scale));}
   :where(.x3-primary){background-color:var(--x3-accent);color:var(--x3-accent-ink);}
-  :where(.x3-quiet){background-color:transparent;color:var(--x3-fg-muted);}
+  :where(.x3-quiet,.x3-plain){background-color:transparent;color:var(--x3-fg-muted);}
   :where(.x3-danger){background-color:var(--x3-danger);color:var(--x3-danger-ink);}
-  ${hover(':where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}:where(.x3-quiet:hover){color:var(--x3-fg);}')}
+  :where(.x3-plain){padding:0 .25em;font:inherit;}
+  ${hover(':where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}:where(.x3-quiet,.x3-plain):where(:hover){color:var(--x3-fg);}:where(.x3-plain:hover){text-decoration:underline;}')}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-label]:has(>x3ui-icon:only-child,>svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
   :where(.x3-round){border-radius:var(--x3-radius-full);}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-pressed=true]){background-color:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):is(:disabled,[aria-disabled=true])){opacity:.45;cursor:not-allowed;}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain):is(:disabled,[aria-disabled=true])){opacity:.45;cursor:not-allowed;}
   :where(.x3-tone-danger){color:var(--x3-danger-text);}
 
   :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],[type=submit]),select,textarea){
@@ -165,6 +168,7 @@ const BASE = `@layer x3.base{
 
   @media (forced-colors:active){
     :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger){border:1px solid ButtonText;}
+    :where(.x3-plain){color:LinkText;}
     :where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true],[aria-selected=true]){
       forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}
     :where(dialog,[popover]:not(${X3_HOSTS})){border:1px solid CanvasText;}

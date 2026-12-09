@@ -285,6 +285,7 @@ export default function attach(nook) {
         g.lv = {k, s, ax, u, n, grp, slots, els, el: e, c, line, slot: -1, edge: room};
         tick(g, g.lv.k === 'quick' ? 6 : 12);
         trace(g, {open: k});
+        nook.dispatchEvent(new win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: k}})); // 'quick', 'groups' or 'items'
       }
       // A one-field control at the finger, opening along `n` (the turn) and toward the middle of the screen across it.
       function control(g, s, p, n) {

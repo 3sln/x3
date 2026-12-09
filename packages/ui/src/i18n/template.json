@@ -428,42 +428,30 @@
     }
   },
   "x3ui.tour": {
-    "Back": null,
     "Done": null,
+    "Got it": null,
     "Guided tour": null,
-    "Next": null,
     "Pointing at: {name}": null,
     "Skip": null,
     "Skip tour": null,
-    "Step {current} of {total}": null
+    "{current} of {total}": null
   },
   "x3ui.tutorial": {
-    "Around the menu": null,
+    "Arrow keys move, typing searches, Escape closes.": null,
     "Click the nook, or press {keys}, to open the menu.": null,
     "Drag the nook to another spot, or choose Move nook in the nook options ({keys}).": null,
-    "Find anything": null,
-    "Groups": null,
-    "Hold the nook until the ring fills, then drag it to another spot and let go.": null,
+    "Hold the nook for its options. Hold and drag to move it.": null,
     "Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.": null,
-    "Move the nook": null,
     "Not now": null,
-    "Numbered quick items": null,
-    "Open the menu": null,
+    "Press {keys} for the groups. {open} opens one, Escape closes the list.": null,
+    "Press {keys} for your quick items. Enter runs one, Escape closes the list.": null,
     "Press {keys} to search every action in the app.": null,
-    "Press {keys} to step through the groups. {open} opens one, Backspace goes back. The list stays open: try it, then choose Next.": null,
-    "Press {keys} to step through your quick items. Type to narrow them down, Enter runs one. The list stays open: try it, then choose Next.": null,
-    "Quick items": null,
     "Show me": null,
     "Show the tour": null,
-    "Swipe from the nook toward the middle of the screen for your quick items. Slide to one and let go to run it.": null,
-    "Swipe in": null,
-    "Swipe in, then turn toward the middle of the screen for the groups. Slide to one, then inward again for its items.": null,
-    "Tap the nook": null,
-    "The arrow keys move between items. Start typing to search, press Backspace to go back and Escape to close.": null,
-    "The menu": null,
-    "Then turn": null,
-    "This is the nook. Tap it to open the menu: everything this app can do.": null,
+    "Swipe in from the nook for your quick items.": null,
+    "Swipe in, then turn toward the middle for the groups.": null,
+    "Tap the nook to open the menu.": null,
     "Want a quick tour of the nook?": null,
-    "Your quick items are on top, then everything else in groups. Press and hold an item to pin it as a quick item.": null
+    "Your quick items are on top, everything else is in groups.": null
   }
 }

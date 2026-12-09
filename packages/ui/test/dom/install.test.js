@@ -278,6 +278,26 @@ describe('install: base styling hooks', () => {
     expect(cs(doc.getElementById('pa'), 'text-decoration-line')).to.equal('none');
   });
 
+  it('role-classed buttons in a shadow root that adopts only ui.css.base have no UA border, block padding or font', async () => {
+    const {doc, ui} = await mk('<div id=h style="font:16px Georgia,serif"></div>');
+    const root = doc.getElementById('h').attachShadow({mode: 'open'});
+    expect(ui.css.shadow, 'what every library shadow root adopts first').to.deep.equal([ui.css.norm, ui.css.base]);
+    root.adoptedStyleSheets = [ui.css.base];
+    root.innerHTML = ['primary', 'secondary', 'quiet', 'danger', 'plain'].map(r => `<button class="x3-${r}">${r}</button>`).join('');
+    for (const b of root.querySelectorAll('button')) {
+      for (const side of ['top', 'right', 'bottom', 'left']) expect(cs(b, `border-${side}-width`), `${b.className} border-${side}`).to.equal('0px');
+      expect(cs(b, 'padding-top'), `${b.className} padding`).to.equal('0px');
+      expect(cs(b, 'font-family'), `${b.className} font`).to.match(/Georgia|var|ui|sans/i);
+    }
+    const plain = root.querySelector('.x3-plain');
+    expect(cs(plain, 'background-color'), 'plain: no ground').to.equal('rgba(0, 0, 0, 0)');
+    expect(cs(plain, 'font-weight'), 'plain: regular weight').to.equal('400');
+    expect(cs(plain, 'font-size'), 'plain: the current size').to.equal('16px');
+    expect(cs(plain, 'text-decoration-line'), 'plain: no underline at rest').to.equal('none');
+    const hit = plain.ownerDocument.defaultView.getComputedStyle(plain, '::after');
+    expect(hit.content, 'plain keeps the hit area').to.not.equal('none');
+  });
+
   it('links are styled in prose and with .x3-link only', async () => {
     const {doc} = await mk('<div class="x3-prose"><a id=p href="#">p</a></div><a id=l class="x3-link" href="#">l</a><a id=n href="#">n</a>');
     expect(cs(doc.getElementById('p'), 'text-decoration-line')).to.equal('underline');

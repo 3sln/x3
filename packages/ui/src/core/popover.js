@@ -99,7 +99,7 @@ export function makePopover(win) {
       const ui = uiOf(this);
       if (ui && !this.#ready) {
         this.#ready = true;
-        this.shadowRoot.adoptedStyleSheets = [ui.css.base, ...this.sheetNames.map(n => ui.css[n])].filter(Boolean);
+        this.shadowRoot.adoptedStyleSheets = [...ui.css.shadow, ...this.sheetNames.map(n => ui.css[n])].filter(Boolean);
         this.#unwatch = ui.i18n.watch(this, () => this.refreshText());
       }
       this.refreshText();

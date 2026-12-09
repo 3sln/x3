@@ -114,7 +114,7 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | Event (bubbling, composed) | Detail | Fires when |
 |---|---|---|
 | `x3ui-nook-change` | `{mode, suspended, prefs, position, orientation}` | the mode, suspension, spot or any preference changes |
-| `x3ui-nook-open` | `{view}` | a surface opens: `menu`, `options`, `find`, `palette`, `keys`, `quick` when the hold row shows, or `tour` when the tour starts |
+| `x3ui-nook-open` | `{view}` | a surface opens: `menu`, `options`, `find`, `palette`, `keys`, `quick` when the hold row or a swipe's quick row shows, `groups` and `items` when a swipe opens those levels, `across` and `down` for the keyboard lists, or `tour` when the tour starts |
 
 **Commands it registers.** While the frame is `optional`, `nook.toggle` ("Turn the nook off" / "Turn the nook on") flips the `nook.enabled` preference; it stays available under app dialogs, so it can have a shortcut and a button can bind to it. Without `optional` there is no such command. `nook.menu`, `nook.options`, `nook.move`, `nook.across`, `nook.down`, `nook.find`, `nook.keys` and `quick.1` … `quick.9` are the nook's shortcuts (see Using the nook); they are unavailable, with a reason, while the nook is off or suspended.
 
@@ -165,14 +165,14 @@ The nook's options are [preferences](./?c=%2Fpreferences.md) in the group "Nook"
 
 ## The nook tour
 
-An app can opt into a guided tour of the nook, built on [guided tours](./?c=%2Ftour.md): a dimmed overlay that points at the nook and its menu one short step at a time, above everything. It is its own import, `@3sln/ui/nook/tutorial`, which the nook never loads, so an app that does not import it ships none of it. Touch gets steps for tap, menu, swipes and moving; desktop gets click or shortcut, moving around the menu, the quick-items and groups lists, held Alt, search and moving. The shortcuts shown come from the live keymap. Skip or Escape ends it; it is remembered per app, and **Reset nook for this app** brings it back.
+An app can opt into a guided tour of the nook, built on [guided tours](./?c=%2Ftour.md): a dimmed overlay that points at the nook and its menu one short step at a time, above everything. It is its own import, `@3sln/ui/nook/tutorial`, which the nook never loads, so an app that does not import it ships none of it. Each step is one short line and moves on when the person does what it says. Touch: tap the nook (moves on when the menu opens), what the menu holds (**Got it**), swipe in (when the quick row opens), then turn (when the groups open), and hold (when the nook options open, or the nook moves). Desktop: click or press the shortcut (the menu opens), moving around the menu (**Got it**), the quick-items and groups lists (each when it has been opened and closed again), held Alt (the numbered row shows), search (**Got it**) and moving (the nook moves). The shortcuts shown come from the live keymap. Skip tour or Escape ends it; it is remembered per app, and **Reset nook for this app** brings it back.
 
 ```js
 import {tutorial} from '@3sln/ui/nook/tutorial';
 
 const n = nook.install(ui, {tutorial: tutorial({
   steps: [   // after the built-in steps: an audiobook app points at its sleep timer
-    {id: 'sleep', title: 'Sleep timer lives here', body: 'Set it once and the book stops by itself.', target: {command: 'player.sleep'}},
+    {id: 'sleep', text: 'The sleep timer stops the book by itself.', target: {command: 'player.sleep'}},
   ],
 })});
 ```
@@ -200,7 +200,7 @@ With the option given, the tour can always be replayed: **Show the tour** in the
 | `{handle: true}` | the nook's handle |
 | an element, a selector, a function | anything else, as in a tour |
 
-A step that points into the menu is a spotlight to look at, not to press (`inert`; pass `inert: false` to let the tile work). `medium: 'touch'` or `'desktop'` limits a step to one medium; `tutorial({medium: ui => 'touch'})` replaces the choice of medium. The built-in step ids are `tap`, `menu`, `across`, `down`, `diagonal`, `move` (touch) and `tap`, `menu`, `across`, `down`, `digits`, `find`, `move` (desktop). On desktop the quick-items and groups steps keep their list open and usable (arrows, typing, Enter, Backspace) until **Next**, and name the arrow that opens a group at the nook's current spot; the move step spotlights the nook options once they open. The callout keeps clear of the spotlight, a swipe's path, any open list and whatever the nook draws during a step (the hold-Alt panel, a strip, the Move nook outlines and caption, a toast), and on a phone sits in the half of the screen away from the nook. Where the menu leaves too little room, the callout takes the largest room left with its body scrolling and compact controls, and as a last resort covers only the menu's groups, never its grip, header or quick items. Built-in text is translated (`x3ui.tutorial` scope); write your own with the app's i18n.
+A step that points into the menu is a spotlight to look at, not to press (`inert`; pass `inert: false` to let the tile work). `medium: 'touch'` or `'desktop'` limits a step to one medium; `tutorial({medium: ui => 'touch'})` replaces the choice of medium. The built-in step ids are `tap`, `menu`, `across`, `turn`, `hold` (touch) and `tap`, `menu`, `across`, `down`, `digits`, `find`, `move` (desktop). On desktop the quick-items and groups lists stay usable (arrows, typing, Enter, Backspace) while their step shows, and the steps name the arrow that opens a group at the nook's current spot; the move step spotlights the nook options once they open. The callout keeps clear of the spotlight, a swipe's path, any open list and whatever the nook draws during a step (the hold-Alt panel, a strip, the Move nook outlines and caption, a toast), and on a phone sits in the half of the screen away from the nook. Where the menu leaves too little room, the callout takes the largest room left with its line scrolling, and as a last resort covers only the menu's groups, never its grip, header or quick items. Built-in text is translated (`x3ui.tutorial` scope); write your own with the app's i18n.
 
 ## Using the nook
 

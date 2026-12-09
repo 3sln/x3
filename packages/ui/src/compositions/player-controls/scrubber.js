@@ -81,7 +81,7 @@ export function makeScrubber(win) {
       if (!ui) return;
       if (!this.#track) {
         const root = this.attachShadow({mode: 'open'});
-        root.adoptedStyleSheets = [ui.css.norm, ui.css.base, driver?.css.scrubber].filter(Boolean);
+        root.adoptedStyleSheets = [...ui.css.shadow, driver?.css.scrubber].filter(Boolean);
         const mk = (cls, tag = 'span') => Object.assign(win.document.createElement(tag), {className: cls, part: cls});
         const rail = mk('rail'), fill = mk('fill'), knob = mk('knob'), tip = this.#tip = mk('tip');
         tip.setAttribute('popover', 'manual');

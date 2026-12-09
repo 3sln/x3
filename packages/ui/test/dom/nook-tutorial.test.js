@@ -74,6 +74,7 @@ async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [
     fr, win, doc, ui, nook, f, keymap, tut, host, q,
     callout: () => q('.x3tour-callout'),
     title: () => (q('[part=title]')?.hidden ? '' : q('[part=title]')?.textContent ?? ''),
+    text: () => q('[part=text]')?.textContent ?? '',
     showing: () => !!q('.x3tour-callout') && !q('.x3tour-callout').hidden,
     banner: () => f.root.querySelector('.tut'),
     hint: () => f.root.querySelector('.hint'),
@@ -120,7 +121,7 @@ describe('nook tour: optional, and how it starts', function () {
     expect(item, 'nook options offers the tour').to.not.equal(undefined);
     item.click();
     expect(await until(r.showing)).to.equal(true);
-    expect(r.title()).to.equal('Open the menu');
+    expect(r.text()).to.match(/^Click the nook/);
     r.click('skip');
     expect(await until(() => !r.showing())).to.equal(true);
     const again = r.f.tour();
@@ -134,7 +135,7 @@ describe('nook tour: optional, and how it starts', function () {
     expect(r.f.tutorial).to.equal('auto');
     expect(r.hint(), 'it replaces the plain hint').to.equal(null);
     expect(await until(r.showing, 6000), 'starts by itself').to.equal(true);
-    expect(r.title()).to.equal('Open the menu');
+    expect(r.text()).to.match(/^Click the nook/);
     expect(r.callout().getAttribute('role')).to.equal('dialog');
     r.click('skip');
     expect(await until(() => !r.showing())).to.equal(true);
@@ -187,27 +188,29 @@ describe('nook tour: optional, and how it starts', function () {
 
 describe('nook tour: the steps', function () {
   this.timeout(30000);
-  it('desktop: the shortcuts come from the live keymap, and doing what a step teaches advances it', async () => {
+  it('desktop: the shortcuts come from the live keymap, and every step moves on by doing it (Got it on the two that explain)', async () => {
     const r = await rig();
     r.keymap.remap('nook.menu', 'Alt+J');
     r.f.tour();
     expect(await until(r.showing)).to.equal(true);
-    const body = () => r.q('[part=body]').textContent;
-    expect(body(), 'the text follows the remap').to.match(/Alt\+J/);
+    expect(r.text(), 'the text follows the remap').to.match(/Alt\+J/);
     r.click('skip');
     await until(() => !r.showing());
     r.keymap.remap('nook.menu', 'Alt+M');
-    r.f.tour();
+    const done = r.f.tour();
     expect(await until(r.showing)).to.equal(true);
-    expect(body()).to.match(/Alt\+M/);
+    expect(r.text()).to.match(/Alt\+M/);
+    expect(r.title(), 'one line, no title').to.equal('');
+    expect(r.q('[part=next]').hidden, 'a step to do has no Got it').to.equal(true);
     // a click on the handle, through the hole, opens the menu and the step moves on
     const c = centre(r.f.handle.firstElementChild);
     expect(r.topAt(c.x, c.y).getRootNode(), 'the handle is in a hole: the press lands on the nook, not the tour').to.not.equal(r.host().shadowRoot);
     r.f.handle.click();
-    expect(await until(() => r.title() === 'Around the menu')).to.equal(true);
+    expect(await until(() => /^Arrow keys move/.test(r.text()))).to.equal(true);
     expect(r.menu().open, 'the menu stays open for it').to.equal(true);
+    expect(r.q('[part=next]').textContent, 'a step that explains: Got it').to.equal('Got it');
     r.click('next');
-    expect(await until(() => r.title() === 'Quick items')).to.equal(true);
+    expect(await until(() => /for your quick items/.test(r.text()))).to.equal(true);
     expect(r.menu().open, 'closed for a step that is not about it').to.equal(false);
     // only the keys the step teaches reach the app
     const stray = r.key({key: 'm', code: 'KeyM', altKey: false});
@@ -215,27 +218,25 @@ describe('nook tour: the steps', function () {
     r.key({key: 'ArrowRight', code: 'ArrowRight', altKey: true});
     expect(await until(() => r.f.root.querySelector('.kn:popover-open')), 'Alt+Arrow opened the list').to.not.equal(false);
     await sleep(300);
-    expect(r.title(), 'and the step stays: the list is there to try').to.equal('Quick items');
-    expect(r.f.root.querySelector('.kn:popover-open')).to.not.equal(null);
+    expect(r.text(), 'and the step stays while the list is open to try').to.match(/for your quick items/);
     expect(r.key({key: 'ArrowRight', code: 'ArrowRight'}).defaultPrevented, 'its own keys reach it').to.equal(true);
-    r.click('next');
-    expect(await until(() => r.title() === 'Groups')).to.equal(true);
-    expect(r.f.root.querySelector('.kn:popover-open'), 'closed when the step moves on').to.equal(null);
+    r.key({key: 'Escape', code: 'Escape'});
+    expect(await until(() => /for the groups/.test(r.text())), 'closing the list moved it on').to.equal(true);
+    expect(r.showing()).to.equal(true);
     r.key({key: 'ArrowUp', code: 'ArrowUp', altKey: true});
     expect(await until(() => r.f.root.querySelector('.kn:popover-open'))).to.not.equal(null);
     await sleep(300);
-    expect(r.title()).to.equal('Groups');
-    expect(r.q('[part=body]').textContent, 'it names the arrow that opens a group here (the nook is at the bottom right)').to.match(/←/);
+    expect(r.text(), 'it names the arrow that opens a group here (the nook is at the bottom right)').to.match(/←/);
+    r.key({key: 'Escape', code: 'Escape'});
+    expect(await until(() => /^Hold Alt/.test(r.text()))).to.equal(true);
+    r.key({key: 'Alt', code: 'AltLeft', altKey: true});
+    expect(await until(() => /to search every action/.test(r.text()), 5000), 'holding Alt showed the numbered row and moved it on').to.equal(true);
+    r.key({key: 'Alt', code: 'AltLeft', altKey: false}, 'keyup');
     r.click('next');
-    expect(await until(() => r.title() === 'Numbered quick items')).to.equal(true);
-    expect(r.f.root.querySelector('.kn'), 'the lists are closed when the step moves on').to.equal(null);
-    r.click('next');
-    expect(await until(() => r.title() === 'Find anything')).to.equal(true);
-    r.click('next');
-    expect(await until(() => r.title() === 'Move the nook')).to.equal(true);
-    expect(r.q('[part=next]').textContent).to.equal('Done');
-    r.click('next');
-    expect(await until(() => !r.showing())).to.equal(true);
+    expect(await until(() => /^Drag the nook/.test(r.text()))).to.equal(true);
+    expect(r.q('[part=next]').hidden).to.equal(true);
+    await r.f.setPosition(r.f.spots.find(s => s !== r.f.position));
+    expect(await done).to.equal('done');
     expect(toured(r.f)).to.equal(true);
   });
 
@@ -244,7 +245,7 @@ describe('nook tour: the steps', function () {
     const done = r.f.tour();
     await until(r.showing);
     r.f.handle.click();
-    await until(() => r.title() === 'Around the menu');
+    await until(() => /^Arrow keys move/.test(r.text()));
     r.key({key: 'Escape', code: 'Escape'});
     expect(await done).to.equal('skipped');
     expect(toured(r.f)).to.equal(true);
@@ -255,7 +256,7 @@ describe('nook tour: the steps', function () {
     const r = await rig();
     const done = r.f.tour('move');
     await until(r.showing);
-    expect(r.title()).to.equal('Move the nook');
+    expect(r.text()).to.match(/^Drag the nook/);
     await r.f.setPosition(r.f.spots.find(s => s !== r.f.position));
     expect(await done).to.equal('done');
     expect(toured(r.f)).to.equal(true);
@@ -265,45 +266,45 @@ describe('nook tour: the steps', function () {
     const r = await rig();
     r.f.tour();
     await until(r.showing);
-    const c = r.callout(), t = r.q('[part=title]');
-    expect(c.getAttribute('aria-labelledby')).to.equal(t.id);
-    expect(t.textContent).to.equal('Open the menu');
+    const c = r.callout();
+    expect(c.getAttribute('aria-label')).to.equal('Guided tour');
     expect(c.getRootNode().activeElement, 'focus is in the callout').to.equal(c);
-    expect(r.q('[part=count]').textContent).to.match(/Step 1 of 7/);
-    expect(c.getAttribute('aria-describedby')).to.include(r.q('[part=body]').id);
+    expect(r.q('[part=dots]').children.length).to.equal(7);
+    expect(r.q('[role=status]').textContent).to.match(/^1 of 7\. Click the nook/);
+    expect(c.getAttribute('aria-describedby')).to.include(r.q('[part=text]').id);
   });
 
   it('the medium decides the steps, by input capability: touch gets the swipes, desktop the shortcuts', async () => {
     const t = await rig({kind: 'touch'});
-    expect(t.nook.drivers.tutorial.steps(t.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'turn', 'move']);
+    expect(t.nook.drivers.tutorial.steps(t.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'turn', 'hold']);
     const d = await rig({kind: 'desktop'});
     expect(d.nook.drivers.tutorial.steps(d.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'down', 'digits', 'find', 'move']);
     expect(medium({env: () => ({touch: true})}), 'one function chooses').to.equal('touch');
     expect(medium({env: () => ({touch: false})})).to.equal('desktop');
     t.f.tour();
     await until(t.showing);
-    expect(t.title()).to.equal('Tap the nook');
-    expect(t.q('[part=count]').textContent).to.match(/Step 1 of 5/);
+    expect(t.text()).to.match(/^Tap the nook/);
+    expect(t.q('[part=dots]').children.length).to.equal(5);
   });
 
-  it('touch: doing the gesture advances the step (tap, a swipe in, then a turn), with Next always there', async () => {
+  it('touch: every step moves on by doing it: a tap opens the menu, a swipe in opens the quick row, a turn the groups, a hold the options', async () => {
     const r = await rig({kind: 'touch', touchLayer: true});
     await r.f.setPref({hinted: true});
-    r.f.tour();
+    const done = r.f.tour();
     await until(r.showing);
-    expect(r.title()).to.equal('Tap the nook');
-    expect(r.q('[part=next]').hidden, 'Next is available').to.equal(false);
+    expect(r.text()).to.match(/^Tap the nook/);
+    expect(r.q('[part=next]').hidden, 'a step to do has no Got it').to.equal(true);
     expect(r.q('.x3tour-finger'), 'a finger shows only on a gesture step').to.equal(null);
     const m = centre(r.f.handle.firstElementChild);
     await input('down', m.x, m.y);
     await input('up', m.x, m.y);
-    expect(await until(() => r.title() === 'The menu'), 'a tap opened the menu and the step moved on ').to.equal(true);
+    expect(await until(() => /^Your quick items are on top/.test(r.text())), 'a tap opened the menu and the step moved on').to.equal(true);
+    expect(r.q('[part=next]').textContent).to.equal('Got it');
     r.click('next');
-    expect(await until(() => r.title() === 'Swipe in')).to.equal(true);
+    expect(await until(() => /^Swipe in from/.test(r.text()))).to.equal(true);
     expect(r.menu().open).to.equal(false);
     await until(() => r.q('.x3tour-finger'));
     expect(r.q('.x3tour-finger'), 'the finger path loops').to.not.equal(null);
-    // swipe across for real: from the handle's mark toward the middle, along the edge, then let go
     const p = centre(r.f.handle.firstElementChild);
     const btn = r.doc.getElementById('app');
     btn.style.cssText = 'position:fixed;left:20px;top:20px;width:80px;height:40px';
@@ -311,25 +312,31 @@ describe('nook tour: the steps', function () {
     btn.addEventListener('click', () => clicks++);
     await executeServerCommand('mouse', {type: 'click', x: 60, y: 40});
     expect(clicks, 'the tour blocks the app outside the hole').to.equal(0);
+    // swipe in for real: the step moves on as soon as the quick row opens, while the finger is still down
     await input('down', p.x, p.y);
     for (let i = 1; i <= 8; i++) await input('move', p.x - i * 14, p.y);
-    expect(r.f.trace, 'the nook is asked for its swipe trace while the step waits').to.equal(true);
+    expect(await until(() => /^Swipe in, then turn/.test(r.text())), 'the quick row opened and the step moved on').to.equal(true);
     await input('up', p.x - 8 * 14, p.y);
-    expect(await until(() => r.title() === 'Then turn'), 'the swipe advanced it').to.equal(true);
-    // in, then up toward the middle: the groups (letting go on one opens the menu, which the next step shuts)
+    // in, then up toward the middle: the groups open and the step moves on (letting go on one opens the menu, which the next step shuts)
     await sleep(300);
     await input('down', p.x, p.y);
     for (let i = 1; i <= 3; i++) await input('move', p.x - i * 14, p.y);
     for (let i = 1; i <= 6; i++) await input('move', p.x - 42, p.y - i * 14);
+    expect(await until(() => /^Hold the nook/.test(r.text())), 'the groups opened and the step moved on').to.equal(true);
     await input('up', p.x - 42, p.y - 6 * 14);
-    expect(await until(() => r.title() === 'Move the nook'), 'the turn advanced it').to.equal(true);
-    expect(r.f.trace, 'the trace is switched off again when the swipe steps are left').to.equal(undefined);
+    await sleep(400);
+    expect(r.f.trace, 'the tour never needs the gesture trace').to.equal(undefined);
+    // hold the handle until the ring fills, then let go: the nook options open and the tour is done
+    await input('down', m.x, m.y);
+    await sleep(700);
+    await input('up', m.x, m.y);
+    expect(await done).to.equal('done');
   });
 });
 
 describe('nook tour: app steps', function () {
   this.timeout(30000);
-  const sleepStep = {id: 'sleep', target: {command: 't.sleep'}, title: 'Sleep timer lives here', body: 'Set it once and forget it.'};
+  const sleepStep = {id: 'sleep', target: {command: 't.sleep'}, title: 'Sleep timer lives here', text: 'Set it once and forget it.'};
 
   it('a step can point at a command\'s tile: the menu opens, the tile is spotlit, and pressing it does nothing', async () => {
     const r = await rig({steps: (defs) => [sleepStep, ...defs]});
@@ -347,15 +354,16 @@ describe('nook tour: app steps', function () {
     await executeServerCommand('mouse', {type: 'click', ...c});
     expect(ran, 'looking, not pressing').to.not.include('sleep');
     expect(r.menu().open, 'the menu stays open under the tour').to.equal(true);
+    expect(r.q('[part=next]').hidden, 'a spotlight to look at: Got it').to.equal(false);
     r.click('next');
-    expect(await until(() => r.title() === 'Open the menu')).to.equal(true);
+    expect(await until(() => /^Click the nook/.test(r.text()))).to.equal(true);
   });
 
   it('app steps are appended after the built-in ones, added with add(), and may point at a group or a quick slot', async () => {
-    const r = await rig({steps: [{id: 'grp', target: {group: 'Display'}, title: 'Display', body: 'Looks.'}, {id: 'q1', target: {quick: 1}, title: 'First quick', body: 'Play.'}]});
+    const r = await rig({steps: [{id: 'grp', target: {group: 'Display'}, title: 'Display', text: 'Looks.'}, {id: 'q1', target: {quick: 1}, title: 'First quick', text: 'Play.'}]});
     const ids = () => r.nook.drivers.tutorial.steps(r.f).map(s => s.id);
     expect(ids().slice(-2)).to.deep.equal(['grp', 'q1']);
-    const off = r.nook.drivers.tutorial.add({id: 'extra', title: 'Extra', body: 'More.', target: {handle: true}}, {after: 'tap'});
+    const off = r.nook.drivers.tutorial.add({id: 'extra', title: 'Extra', text: 'More.', target: {handle: true}}, {after: 'tap'});
     expect(ids().slice(0, 3)).to.deep.equal(['tap', 'extra', 'menu']);
     off();
     expect(ids()).to.not.include('extra');
@@ -396,28 +404,41 @@ describe('nook tour: trial round 1', function () {
     }
   });
 
-  it('the callout stays out of a swipe\'s path on a phone, and Skip, Back and Next stay on one row at 320 px and at 200% text', async () => {
+  it('the callout stays out of a swipe\'s path on a phone; at 320 px and 200% text its controls sit on one row with nothing cut off', async () => {
     const r = await rig({kind: 'touch'});
     await size(r, 320, 640);
     r.f.tour('across');
     expect(await until(r.showing)).to.equal(true);
-    const rows = () => ['skip', 'back', 'next'].map(p => r.q(`[part=${p}]`).getBoundingClientRect().top);
     await frames(3);
-    const tops = rows();
-    expect(Math.max(...tops) - Math.min(...tops), 'one row').to.be.below(3);
     const m = centre(r.f.handle.firstElementChild);
     expect(r.callout().getBoundingClientRect().bottom, 'clear of the handle and the swipe from it').to.be.below(m.y - 120);
     r.doc.documentElement.style.fontSize = '200%';
-    await frames(4);
-    const t2 = rows();
-    expect(Math.max(...t2) - Math.min(...t2), 'one row at 200%').to.be.below(3);
-    expect(r.q('[part=next]').getBoundingClientRect().right, 'and inside the callout').to.be.at.most(r.callout().getBoundingClientRect().right + 1);
+    for (const id of ['across', 'hold']) {
+      if (id !== 'across') { r.f.tour(id); await until(() => r.showing() && /^Hold/.test(r.text())); }
+      await frames(4);
+      const c = r.callout().getBoundingClientRect(), line = r.q('.x3tour-line'), x = r.q('[part=skip]').getBoundingClientRect(), d = r.q('[part=dots]').getBoundingClientRect();
+      expect(c.left >= -1 && c.right <= 321 && c.top >= -1 && c.bottom <= 641, `${id}: on screen`).to.equal(true);
+      expect(x.left >= c.left - 1 && x.right <= c.right + 1 && x.bottom <= c.bottom + 1, `${id}: Skip tour inside the card`).to.equal(true);
+      expect(Math.abs((x.top + x.bottom) / 2 - (d.top + d.bottom) / 2) < 3, `${id}: Skip tour on the dots' row`).to.equal(true);
+      expect(r.q('[part=skip]').scrollWidth <= r.q('[part=skip]').clientWidth + 1, `${id}: Skip tour whole`).to.equal(true);
+      expect(line.scrollWidth <= line.clientWidth + 1, `${id}: no text cut off sideways`).to.equal(true);
+      if (line.scrollHeight > line.clientHeight + 1) expect(r.win.getComputedStyle(line).overflowY, `${id}: a line too tall scrolls`).to.equal('auto');
+      r.click('skip');
+      await until(() => !r.showing());
+    }
+    r.f.tour('menu');
+    expect(await until(() => r.showing() && !r.q('[part=next]').hidden)).to.equal(true);
+    await frames(6);
+    const c = r.callout().getBoundingClientRect(), btns = ['skip', 'next'].map(p => r.q(`[part=${p}]`));
+    const d = r.q('[part=dots]').getBoundingClientRect(), g = btns[1].getBoundingClientRect();
+    if (d.height) expect(Math.abs((d.top + d.bottom) / 2 - (g.top + g.bottom) / 2), 'the dots and Got it on one row').to.be.below(3);
+    for (const b of btns) { const br = b.getBoundingClientRect(); expect(b.scrollWidth <= b.clientWidth + 1 && br.left >= c.left - 1 && br.right <= c.right + 1, `${b.getAttribute('part')} whole and inside`).to.equal(true); }
     r.click('skip');
   });
 
   it('the handle is never a Tab stop in the tour', async () => {
     const r = await rig();
-    r.f.tour();
+    r.f.tour('find');
     expect(await until(r.showing)).to.equal(true);
     const seen = new Set();
     for (let i = 0; i < 7; i++) { r.key({key: 'Tab', code: 'Tab'}); await frames(1); const a = deep(r.doc); seen.add(a?.classList?.contains('handle') ? 'handle' : a?.getAttribute?.('part') ?? a?.localName); }
@@ -438,7 +459,7 @@ describe('nook tour: trial round 1', function () {
   it('the move step spotlights the nook options once they open, and the callout stays off them; Escape closes an open list before it skips the tour', async () => {
     const r = await rig();
     r.f.tour('move');
-    expect(await until(() => r.showing() && r.title() === 'Move the nook')).to.equal(true);
+    expect(await until(() => r.showing() && /^Drag the nook/.test(r.text()))).to.equal(true);
     r.f.open('options');
     expect(await until(() => r.f.root.querySelector('x3ui-menu')?.open)).to.equal(true);
     const row = [...r.f.root.querySelectorAll('x3ui-menu button')].find(b => b.textContent.includes('Move nook'));
@@ -448,12 +469,13 @@ describe('nook tour: trial round 1', function () {
     await until(() => !r.showing());
     const q = await rig();
     q.f.tour('across');
-    expect(await until(() => q.showing() && q.title() === 'Quick items')).to.equal(true);
+    expect(await until(() => q.showing() && /for your quick items/.test(q.text()))).to.equal(true);
     q.key({key: 'ArrowRight', code: 'ArrowRight', altKey: true});
     expect(await until(() => q.f.root.querySelector('.kn:popover-open'))).to.not.equal(null);
     q.key({key: 'Escape', code: 'Escape'});
     expect(await until(() => !q.f.root.querySelector('.kn:popover-open')), 'the list closed').to.equal(true);
     expect(q.showing(), 'the tour is still up').to.equal(true);
+    expect(await until(() => /for the groups/.test(q.text())), 'and moved on: the list was tried').to.equal(true);
     q.click('skip');
   });
 });
@@ -481,7 +503,7 @@ describe('nook tour: trial round 2', function () {
   };
 
   for (const [kind, w, h, text] of [['touch', 320, 640, ''], ['touch', 320, 640, '200%'], ['touch', 390, 844, ''], ['desktop', 704, 416, ''], ['desktop', 704, 416, '200%']]) {
-    it(`${kind} ${w}x${h}${text ? ` at ${text} text` : ''}: on every step the card is on screen, clear of what it explains, its scrolling body keeps Skip, Back and Next on one row with whole labels`, async () => {
+    it(`${kind} ${w}x${h}${text ? ` at ${text} text` : ''}: on every step the card is on screen, clear of what it explains, its line scrolls in a small room and its buttons are whole`, async () => {
       const r = await rig({kind});
       await size(r, w, h);
       if (text) r.doc.documentElement.style.fontSize = text;
@@ -490,21 +512,19 @@ describe('nook tour: trial round 2', function () {
       expect(ids.length).to.be.above(4);
       for (const id of ids) {
         r.f.tour(id);
-        expect(await until(() => r.showing() && r.q('[part=body]') && !r.callout().hidden), `${id}: shown`).to.equal(true);
+        expect(await until(() => r.showing() && r.q('[part=text]') && !r.callout().hidden), `${id}: shown`).to.equal(true);
         if (id === 'menu') expect(await until(() => r.menu()?.open), `${id}: the menu is open`).to.equal(true);
         await still(r);
         const c = r.callout().getBoundingClientRect(), say = m => `${kind} ${w}x${h} ${text} ${id}: ${m}`;
         expect(c.left >= -1 && c.top >= -1 && c.right <= w + 1 && c.bottom <= h + 1, say(`on screen (${Math.round(c.left)},${Math.round(c.top)} ${Math.round(c.width)}x${Math.round(c.height)})`)).to.equal(true);
         for (const t of targets(r, true)) expect(hit(c, t), say(`clear of ${Math.round(t.left)},${Math.round(t.top)} ${Math.round(t.width)}x${Math.round(t.height)}`)).to.equal(false);
-        const btns = ['skip', 'back', 'next'].map(p => r.q(`[part=${p}]`)).filter(b => !b.hidden);
-        const tops = btns.map(b => b.getBoundingClientRect().top);
-        expect(Math.max(...tops) - Math.min(...tops), say('one row')).to.be.below(3);
+        const btns = ['skip', 'next'].map(p => r.q(`[part=${p}]`)).filter(b => !b.hidden);
         for (const b of btns) {
           const br = b.getBoundingClientRect();
-          expect(b.scrollWidth <= b.clientWidth + 1 && br.right <= c.right + 1 && br.left >= c.left - 1 && br.bottom <= c.bottom + 1, say(`${b.getAttribute('part')} is whole and inside the card`)).to.equal(true);
+          expect(b.scrollWidth <= b.clientWidth + 1 && br.right <= c.right + 1 && br.left >= c.left - 1 && br.bottom <= c.bottom + 1, say(`${b.getAttribute('part')} is whole and inside the card ${JSON.stringify([b.scrollWidth, b.clientWidth, br.left, br.right, br.top, br.bottom, c.left, c.right, c.top, c.bottom, r.callout().getAttribute('data-compact'), r.callout().style.maxBlockSize, r.callout().style.maxInlineSize])}`)).to.equal(true);
           expect(r.win.getComputedStyle(b).whiteSpace, say('labels never break mid-word')).to.equal('nowrap');
         }
-        const body = r.q('[part=body]');
+        const body = r.q('.x3tour-line');
         if (body.scrollHeight > body.clientHeight + 1) expect(r.win.getComputedStyle(body).overflowY, say('a body too tall for its room scrolls')).to.equal('auto');
         r.click('skip');
         await until(() => !r.showing());
@@ -513,7 +533,7 @@ describe('nook tour: trial round 2', function () {
   }
 
   for (const [kind, w, h, text] of [['touch', 320, 640, ''], ['touch', 320, 640, '200%'], ['touch', 390, 844, '200%'], ['desktop', 704, 416, '200%']]) {
-    it(`${kind} ${w}x${h}${text ? ` at ${text} text` : ''}: with no room beside the menu the card is a one-line bar in the free strip, its body on demand, and the sheet is capped only when no strip is big enough`, async () => {
+    it(`${kind} ${w}x${h}${text ? ` at ${text} text` : ''}: with no room beside the menu the card is a one-line bar in the free strip, all of its line on a press, and the sheet is capped only when no strip is big enough`, async () => {
       const r = await rig({kind});
       await size(r, w, h);
       if (text) r.doc.documentElement.style.fontSize = text;
@@ -523,31 +543,24 @@ describe('nook tour: trial round 2', function () {
       await still(r);
       const card = () => r.callout().getBoundingClientRect(), say = m => `${kind} ${w}x${h} ${text}: ${m}`;
       expect(r.callout().getAttribute('data-compact'), say('a bar')).to.equal('bar');
-      const more = r.q('[part=more]'), body = r.q('[part=body]'), room = !!more.offsetWidth; // the title's button gives way when the three buttons leave it no room (320 px at 200%)
-      if (room) expect(more.getBoundingClientRect().width, say('the title is a button')).to.be.above(40);
-      else expect(w <= 320 && text === '200%', say('only the tightest screen drops it')).to.equal(true);
-      expect(more.getAttribute('aria-expanded')).to.equal('false');
-      expect(r.win.getComputedStyle(body).display, say('the body is not drawn')).to.equal('none');
-      expect(r.callout().getAttribute('aria-describedby').split(' '), say('but it describes the card')).to.include(body.id);
-      expect(r.callout().getAttribute('aria-labelledby'), say('the card is still named by its title')).to.equal(r.q('[part=title]').id);
+      expect(r.callout().hasAttribute('data-side'), say('a bar has no tail')).to.equal(false);
+      const line = r.q('.x3tour-line');
+      expect(r.win.getComputedStyle(line).whiteSpace, say('the line is cut to one row')).to.equal('nowrap');
+      expect(r.callout().getAttribute('aria-describedby').split(' '), say('the whole text describes the card')).to.include(r.q('[part=text]').id);
       expect(card().height, say('one line')).to.be.below(90);
-      const strip = [card().top - 0, h - card().bottom];
       expect(hit(card(), surface(r.menu())), say('clear of the menu')).to.equal(false);
-      expect(Math.min(...strip) >= -1 && card().left >= -1 && card().right <= w + 1, say('on screen')).to.equal(true);
-      for (const b of [...r.callout().querySelectorAll('button')].filter(b => !b.hidden && b.offsetWidth)) { const br = b.getBoundingClientRect(); expect(br.left >= card().left - 1 && br.right <= card().right + 1, say(`${b.getAttribute('part')} inside the bar (${[...r.callout().querySelectorAll('button')].filter(b => !b.hidden && b.offsetWidth).map(b => `${b.getAttribute('part')} ${Math.round(b.getBoundingClientRect().left)}..${Math.round(b.getBoundingClientRect().right)}`)}; bar ${Math.round(card().left)}..${Math.round(card().right)})`)).to.equal(true); }
+      expect(card().top >= -1 && card().bottom <= h + 1 && card().left >= -1 && card().right <= w + 1, say('on screen')).to.equal(true);
+      for (const b of [...r.callout().querySelectorAll('button')].filter(b => !b.hidden && b.offsetWidth)) { const br = b.getBoundingClientRect(); expect(br.left >= card().left - 1 && br.right <= card().right + 1, say(`${b.getAttribute('part')} inside the bar`)).to.equal(true); }
       if (kind === 'desktop' || h < 700) expect(r.menu().style.getPropertyValue('--x3nk-cap') !== '' || surface(r.menu()).top > card().bottom || surface(r.menu()).bottom < card().top, say('the menu leaves the bar a strip')).to.equal(true);
-      if (room) {
-        more.click();
-        await frames(4);
-        expect(more.getAttribute('aria-expanded')).to.equal('true');
-        expect(r.win.getComputedStyle(body).display, say('the body on demand')).to.equal('block');
-        expect(card().top >= -1 && card().bottom <= h + 1, say('the open card is on screen')).to.equal(true);
-        more.click();
-        await frames(4);
-        expect(r.win.getComputedStyle(body).display).to.equal('none');
-      }
+      line.click();
+      await frames(4);
+      expect(r.win.getComputedStyle(line).whiteSpace, say('all of the line on a press')).to.equal('normal');
+      expect(card().top >= -1 && card().bottom <= h + 1, say('the open card is on screen')).to.equal(true);
+      line.click();
+      await frames(4);
+      expect(r.win.getComputedStyle(line).whiteSpace).to.equal('nowrap');
       r.click('next');
-      await until(() => r.title() !== 'Around the menu' && r.title() !== 'The menu');
+      await until(() => !/^(Arrow keys move|Your quick items are on top)/.test(r.text()));
       expect(r.menu()?.style.getPropertyValue('--x3nk-cap') ?? '', say('the cap is gone with the step')).to.equal('');
       r.click('skip');
     });
@@ -564,29 +577,11 @@ describe('nook tour: trial round 2', function () {
     r.click('skip');
   });
 
-  it('compact controls keep their names: Back is an arrow with its own label, Skip is short, and they come back when there is room', async () => {
-    const r = await rig({kind: 'touch'});
-    await size(r, 320, 640);
-    r.doc.documentElement.style.fontSize = '200%';
-    r.f.tour('across');
-    expect(await until(r.showing)).to.equal(true);
-    await frames(6);
-    expect(r.callout().hasAttribute('data-compact'), 'compact at 320 px and 200%').to.equal(true);
-    expect(r.q('[part=back]').getAttribute('aria-label')).to.equal('Back');
-    expect(r.q('[part=skip]').getAttribute('aria-label')).to.equal('Skip tour');
-    expect(r.q('[part=skip]').dataset.short).to.equal('Skip');
-    r.doc.documentElement.style.fontSize = '';
-    await size(r, 390, 844);
-    await frames(6);
-    expect(r.callout().hasAttribute('data-compact'), 'whole words when they fit').to.equal(false);
-    r.click('skip');
-  });
-
   it('nook surfaces opened during a step never cover the card: the hold-Alt panel (Numbered quick items) and the Move nook outlines and caption', async () => {
-    const r = await rig({kind: 'desktop'});
+    const r = await rig({kind: 'desktop', steps: defs => defs.map(s => (s.id === 'digits' ? {...s, listen: undefined, advance: 'next'} : s))}); // the step stays while the panel is up
     await size(r, 704, 416);
     r.f.tour('digits');
-    expect(await until(() => r.showing() && r.title() === 'Numbered quick items')).to.equal(true);
+    expect(await until(() => r.showing() && /^Hold Alt/.test(r.text()))).to.equal(true);
     r.key({key: 'Alt', code: 'AltLeft', altKey: true});
     expect(await until(() => r.f.root.querySelector('.qh:popover-open'), 5000), 'the hold panel is up').to.not.equal(null);
     await frames(8);
@@ -601,7 +596,7 @@ describe('nook tour: trial round 2', function () {
     const m = await rig({kind: 'desktop'});
     await size(m, 704, 416);
     m.f.tour('move');
-    expect(await until(() => m.showing() && m.title() === 'Move the nook')).to.equal(true);
+    expect(await until(() => m.showing() && /^Drag the nook/.test(m.text()))).to.equal(true);
     m.f.open('options');
     expect(await until(() => m.f.root.querySelector('x3ui-menu')?.open)).to.equal(true);
     [...m.f.root.querySelectorAll('x3ui-menu button')].find(b => b.textContent.includes('Move nook')).click();

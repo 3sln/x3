@@ -411,7 +411,7 @@ export function defineKeybinding(win) {
       this.#bindings = u?.bindings ?? null;
       if (!this.shadowRoot) {
         const root = this.attachShadow({mode: 'open'});
-        try { const s = new win.CSSStyleSheet(); s.replaceSync(KB_SHEET); root.adoptedStyleSheets = [u?.css.base, s].filter(Boolean); } catch { /* older engines: unstyled */ }
+        try { const s = new win.CSSStyleSheet(); s.replaceSync(KB_SHEET); root.adoptedStyleSheets = [...(u?.css.shadow ?? []), s]; } catch { /* older engines: unstyled */ }
       }
       if (this.#bindings) this.#offs.push(this.#bindings.bindings.onDirty(() => this.#paint()));
       this.#offs.push(defaultI18n.watch(this, () => this.#paint()));

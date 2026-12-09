@@ -37,7 +37,7 @@ export function makeKeyHints(win, of = own) {
       if (!this.#km) return;
       this.setAttribute('popover', 'manual');
       this.dataset.x3Layer = 'none'; // never a layer: it blocks nothing and nothing suspends it
-      if (!this.shadowRoot) this.attachShadow({mode: 'open'}).adoptedStyleSheets = [this.#ui.css.base, this.#km.css?.hints].filter(Boolean);
+      if (!this.shadowRoot) this.attachShadow({mode: 'open'}).adoptedStyleSheets = [...this.#ui.css.shadow, this.#km.css?.hints].filter(Boolean);
       // the live region lives as long as the element (a region inserted with its text is not reliably announced)
       this.#live = h(this.ownerDocument, 'div', 'sr');
       this.#live.setAttribute('role', 'status');

@@ -52,7 +52,7 @@ The [feedback](./?c=%2Ffeedback.md) draft lives in IndexedDB under `x3ui:v1:app:
 
 | Member | What it is |
 |---|---|
-| `ui.css` | Constructed sheets: `norm`, `base`, `anim`, plus one per core component (`icon`, `popover`, `tooltip`). A composition's sheets are on its driver's `css`. Dialog and menu item styles are in `base`. Tokens are adopted for you and not exposed |
+| `ui.css` | Constructed sheets: `norm`, `base`, `anim`, plus one per core component (`icon`, `popover`, `tooltip`). `ui.css.shadow` is `[norm, base]`, what every shadow root adopts first. A composition's sheets are on its driver's `css`. Dialog and menu item styles are in `base`. Tokens are adopted for you and not exposed |
 | `` ui.sheet`...` `` | Tagged template that builds a stylesheet for this document |
 | `ui.app` | The app id |
 | `ui.motion` | Named keyframes, timing and playback ([Motion](./?c=%2Fmotion.md)) |
@@ -71,7 +71,7 @@ The [feedback](./?c=%2Ffeedback.md) draft lives in IndexedDB under `x3ui:v1:app:
 The sheets:
 
 - `norm`: a reset similar to Tailwind's preflight, with Tailwind's font stacks.
-- `base`: styles native elements and the `.x3-*` classes (`.x3-primary`, `.x3-secondary`, `.x3-quiet`, `.x3-danger`, `.x3-round`, `.x3-link`, `.x3-prose`, `.x3-anchored`, `.x3-tone-danger`, `.x3-sr-only`, `.x3-pressing`, `.x3-lock`), and the density sizes on every element and shadow host.
+- `base`: styles native elements and the `.x3-*` classes (`.x3-primary`, `.x3-secondary`, `.x3-quiet`, `.x3-danger`, `.x3-plain`, `.x3-round`, `.x3-link`, `.x3-prose`, `.x3-anchored`, `.x3-tone-danger`, `.x3-sr-only`, `.x3-pressing`, `.x3-lock`), and the density sizes on every element and shadow host.
 - `anim`: the motion keyframes.
 
 `` ui.sheet`...` `` keeps the raw template text, so CSS escapes such as `content: "\201C"` survive. Interpolated values are inserted as plain strings.
@@ -121,7 +121,7 @@ All x3 sheets are in the layers `x3.norm, x3.tokens, x3.base`. Your CSS always w
 List the sheets each shadow root needs:
 
 ```js
-root.adoptedStyleSheets = [ui.css.norm, ui.css.base, viewSheet];
+root.adoptedStyleSheets = [...ui.css.shadow, viewSheet]; // the reset and base, then yours
 ```
 
 - Put x3 sheets first and your sheets after. Each x3 sheet carries the layer order, so any subset orders correctly.

@@ -42,7 +42,7 @@ const define = win => {
     }
     connectedCallback() {
       const root = this.shadowRoot;
-      root.adoptedStyleSheets = [uiOf(this)?.css.base, driverOf('toast', this)?.css.toast].filter(Boolean);
+      root.adoptedStyleSheets = [...(uiOf(this)?.css.shadow ?? []), driverOf('toast', this)?.css.toast].filter(Boolean);
       this.setAttribute('popover', 'manual');
       this.dataset.x3Layer = 'none'; // never a layer: it must not block keys or count as a modal
       const label = () => root.querySelector('.list').setAttribute('aria-label', i18n.text(this, tr => tr('Notifications'), 'x3ui'));

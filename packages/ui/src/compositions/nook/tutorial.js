@@ -95,25 +95,12 @@ export function tutorial(options = {}) {
     // a list the step is about stays usable: its own keys (arrows, typing, Enter, Backspace) pass while it is open
     const allowList = (...names) => { const a = allow(...names); return e => a(e) || (listOpen() && (/^Arrow|^(Enter|Backspace|Home|End| )$/.test(e.key) || (e.key.length === 1 && !e.altKey && !e.ctrlKey && !e.metaKey) || /^Digit[1-9]$/.test(e.code))); };
 
-    /** Advance the step when `test` passes on an event the frame fires (after the app's own handlers: the tour runs next later). */
-    const when = (type, test) => ctx => {
-      const id = ctx.tour.step, go = () => win.setTimeout(() => { if (ctx.tour.step === id) ctx.tour.next(); }, 0);
-      frame.addEventListener(type, e => test(e) && go(), {signal: ctx.signal});
-    };
-    const opened = (...views) => Object.assign(when('x3ui-nook-open', e => views.includes(e.detail?.view)), {menu: views.includes('menu')});
-    /**
-     * A swipe that reached this level (`'quick'` or `'groups'`), finished: the touch layer's own trace says what the recogniser decided.
-     * A swipe that lets go on an item or a group runs it or opens the menu after the step has moved on, which is why the menu is not what
-     * the steps wait for.
-     */
-    const swiped = kind => ctx => {
-      const was = frame.trace;
-      frame.trace = true;
-      ctx.signal.addEventListener('abort', () => { frame.trace = was; });
-      let seen = false;
-      when('x3ui-nook-trace', e => { if (e.detail.level === kind) seen = true; return seen && e.detail.end !== undefined; })(ctx);
-    };
-    const moved = ctx => { const at = frame.position; when('x3ui-nook-change', () => frame.position !== at)(ctx); };
+    /** A step's `advance`: resolves when `test` passes on an event the frame fires (the tour moves on after the app's own handlers). */
+    const on = (type, test) => signal => new Promise(r => frame.addEventListener(type, e => test(e) && r(), {signal}));
+    const opened = (...views) => Object.assign(on('x3ui-nook-open', e => views.includes(e.detail?.view)), {menu: views.includes('menu')});
+    const moved = signal => { const at = frame.position; return on('x3ui-nook-change', () => frame.position !== at)(signal); };
+    /** A keyboard list that was opened and then closed again (Enter ran an item, or Escape). */
+    const tried = view => signal => opened(view)(signal).then(() => new Promise(r => { const f = () => signal.aborted || (listOpen() ? win.requestAnimationFrame(f) : r()); f(); }));
 
     /**
      * What the nook has up that the callout must stay clear of (it is drawn above the tour, so the card moves instead): a strip and its
@@ -132,21 +119,21 @@ export function tutorial(options = {}) {
       return [...out, top].filter(Boolean);
     };
 
-    /** The built-in steps for a medium, as nook steps (see `steps`). */
+    /** The built-in steps for a medium, as nook steps (see `steps`): each moves on when the person does what it says, except the two that only explain. */
     const defaults = m => (m === 'touch' ? [
-      {id: 'tap', target: {handle: true}, far: {handle: true}, title: () => T('Tap the nook'), body: () => T('This is the nook. Tap it to open the menu: everything this app can do.'), listen: opened('menu')},
-      {id: 'menu', target: {menu: true}, far: {handle: true}, placement: 'top', title: () => T('The menu'), body: () => T('Your quick items are on top, then everything else in groups. Press and hold an item to pin it as a quick item.')},
-      {id: 'across', target: reach, gesture: along('in'), far: {handle: true}, avoid: [swipeBox('in')], title: () => T('Swipe in'), body: () => T('Swipe from the nook toward the middle of the screen for your quick items. Slide to one and let go to run it.'), listen: swiped('quick')},
-      {id: 'turn', target: reach, gesture: along('in'), annotations: [{type: 'arrow', from: along('in'), to: along('turn')}], far: {handle: true}, avoid: [swipeBox('turn')], title: () => T('Then turn'), body: () => T('Swipe in, then turn toward the middle of the screen for the groups. Slide to one, then inward again for its items.'), listen: swiped('groups')},
-      {id: 'move', target: reach, gesture: true, far: {handle: true}, title: () => T('Move the nook'), body: () => T('Hold the nook until the ring fills, then drag it to another spot and let go.'), listen: moved},
+      {id: 'tap', target: {handle: true}, far: {handle: true}, text: () => T('Tap the nook to open the menu.'), listen: opened('menu')},
+      {id: 'menu', target: {menu: true}, far: {handle: true}, placement: 'top', text: () => T('Your quick items are on top, everything else is in groups.'), advance: 'next'},
+      {id: 'across', target: reach, gesture: along('in'), far: {handle: true}, avoid: [swipeBox('in')], text: () => T('Swipe in from the nook for your quick items.'), listen: opened('quick')},
+      {id: 'turn', target: reach, gesture: along('in'), annotations: [{type: 'arrow', from: along('in'), to: along('turn')}], far: {handle: true}, avoid: [swipeBox('turn')], text: () => T('Swipe in, then turn toward the middle for the groups.'), listen: opened('groups')},
+      {id: 'hold', target: reach, gesture: true, far: {handle: true}, text: () => T('Hold the nook for its options. Hold and drag to move it.'), listen: sig => Promise.race([opened('options')(sig), moved(sig)])},
     ] : [
-      {id: 'tap', target: {handle: true}, keys: allow('nook.menu'), title: () => T('Open the menu'), body: () => T('Click the nook, or press {keys}, to open the menu.', {keys: show('nook.menu')}), listen: opened('menu')},
-      {id: 'menu', target: {menu: true}, placement: 'left', title: () => T('Around the menu'), body: () => T('The arrow keys move between items. Start typing to search, press Backspace to go back and Escape to close.')},
-      {id: 'across', target: {handle: true}, keys: allowList('nook.across'), passEscape: listOpen, avoid: [() => frame.root.querySelector('.kn:popover-open .card')], title: () => T('Quick items'), body: () => T('Press {keys} to step through your quick items. Type to narrow them down, Enter runs one. The list stays open: try it, then choose Next.', {keys: show('nook.across')})},
-      {id: 'down', target: {handle: true}, keys: allowList('nook.down'), passEscape: listOpen, avoid: [() => frame.root.querySelector('.kn:popover-open .card')], title: () => T('Groups'), body: () => T('Press {keys} to step through the groups. {open} opens one, Backspace goes back. The list stays open: try it, then choose Next.', {keys: show('nook.down'), open: inwardKey()})},
-      {id: 'digits', target: {handle: true}, keys: e => e.key === 'Alt', title: () => T('Numbered quick items'), body: () => T('Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.', {alt: showKeys('Alt', frame), keys: `${show('quick.1')} … ${show('quick.9')}`}), listen: opened('quick')},
-      {id: 'find', target: {handle: true}, title: () => T('Find anything'), body: () => T('Press {keys} to search every action in the app.', {keys: show('nook.find')})},
-      {id: 'move', target: () => optionsMenu() ?? frame.handle, keys: allow('nook.options'), title: () => T('Move the nook'), body: () => T('Drag the nook to another spot, or choose Move nook in the nook options ({keys}).', {keys: show('nook.options')}), listen: moved},
+      {id: 'tap', target: {handle: true}, keys: allow('nook.menu'), text: () => T('Click the nook, or press {keys}, to open the menu.', {keys: show('nook.menu')}), listen: opened('menu')},
+      {id: 'menu', target: {menu: true}, placement: 'left', text: () => T('Arrow keys move, typing searches, Escape closes.'), advance: 'next'},
+      {id: 'across', target: {handle: true}, keys: allowList('nook.across'), passEscape: listOpen, avoid: [() => frame.root.querySelector('.kn:popover-open .card')], text: () => T('Press {keys} for your quick items. Enter runs one, Escape closes the list.', {keys: show('nook.across')}), listen: tried('across')},
+      {id: 'down', target: {handle: true}, keys: allowList('nook.down'), passEscape: listOpen, avoid: [() => frame.root.querySelector('.kn:popover-open .card')], text: () => T('Press {keys} for the groups. {open} opens one, Escape closes the list.', {keys: show('nook.down'), open: inwardKey()}), listen: tried('down')},
+      {id: 'digits', target: {handle: true}, keys: e => e.key === 'Alt', text: () => T('Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.', {alt: showKeys('Alt', frame), keys: `${show('quick.1')} … ${show('quick.9')}`}), listen: opened('quick')},
+      {id: 'find', target: {handle: true}, text: () => T('Press {keys} to search every action in the app.', {keys: show('nook.find')}), advance: 'next'},
+      {id: 'move', target: () => optionsMenu() ?? frame.handle, keys: allow('nook.options'), text: () => T('Drag the nook to another spot, or choose Move nook in the nook options ({keys}).', {keys: show('nook.options')}), listen: moved},
     ]);
     /** The nook steps now: the built-in ones for the medium, then the app's (or what the app's `steps(defaults)` returns). */
     function list() {
@@ -165,7 +152,7 @@ export function tutorial(options = {}) {
       const inMenu = nookTarget(target) && NOOK.some(k => k !== 'handle' && target[k]); // in the menu: a spotlight to look at, not to press
       const ann = [...(rest.annotations ?? []), ...(gesture ? [{type: 'gesture', gesture: {from: mark, to: gesture === true ? undefined : gesture}}] : [])];
       return {...(inMenu ? {inert: true} : {}), ...(nookTarget(target) && target.menu ? {reserve: () => { const m = menu(); return [m?.shadowRoot?.querySelector('[part=grip]'), m?.querySelector('.mhd'), m?.querySelector('.qs:not([hidden])')]; },
-        cap: px => menu()?.style.setProperty('--x3nk-cap', `${Math.round(px)}px`)} : {}), ...rest, avoid: [...(rest.avoid ?? []), surfaces], target: t, ...(far ? {far: aim(far)} : {}), annotations: ann.length ? ann : undefined,
+        cap: px => menu()?.style.setProperty('--x3nk-cap', `${Math.round(px)}px`)} : {}), ...rest, ...(listen ? {advance: listen} : {}), avoid: [...(rest.avoid ?? []), surfaces], target: t, ...(far ? {far: aim(far)} : {}), annotations: ann.length ? ann : undefined,
         async before(ctx) {
           if (inMenu) { if (!menuOpen()) await frame.open('menu'); } else {
             // a step that is not about the menu keeps it shut: a swipe that let go on a group opens it a moment after the step began
@@ -173,7 +160,6 @@ export function tutorial(options = {}) {
             if (!listen?.menu) frame.addEventListener('x3ui-nook-open', e => e.detail?.view === 'menu' && win.setTimeout(() => frame.close()), {signal: ctx.signal});
           }
           ctx.signal.addEventListener('abort', () => menu()?.style.removeProperty('--x3nk-cap')); // the sheet was capped to leave the card's bar a strip
-          listen?.(ctx);
           return rest.before?.(ctx);
         }};
     }
