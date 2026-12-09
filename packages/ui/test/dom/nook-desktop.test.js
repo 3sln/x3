@@ -34,7 +34,7 @@ afterEach(async () => {
 });
 
 /** A spoofed-platform document with a nook frame (on) and `cmds` registered; resolves once the keyboard layer is attached. */
-async function rig({mac = false, layout = US, cmds = [], hand, body = ''} = {}) {
+async function rig({mac = false, layout = US, cmds = [], hand, body = '', optional = true} = {}) {
   const fr = document.createElement('iframe');
   fr.style.cssText = 'position:fixed;left:0;top:0;width:900px;height:700px;border:0;background:white';
   fr.srcdoc = '<!doctype html><html><head></head><body></body></html>';
@@ -48,7 +48,7 @@ async function rig({mac = false, layout = US, cmds = [], hand, body = ''} = {}) 
   const ui = install(doc), sp = commandSystem(ui), keymap = installKeymap(ui, {bindings: sp.bindings}), nook = installNook(ui, {commands: sp.commands, settings: sp.settings, keymap});
   drivers.set(fr, [nook, keymap, sp.commands, sp.bindings, sp.flags]);
   sp.commands.register(cmds);
-  doc.body.innerHTML = `<x3ui-nook-frame app="d" optional${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
+  doc.body.innerHTML = `<x3ui-nook-frame app="d"${optional ? ' optional' : ''}${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
     <input id="field"><div id="host"></div>${body}</main></x3ui-nook-frame>`;
   const f = doc.querySelector('x3ui-nook-frame');
   expect(await until(() => f.root.querySelector('x3ui-key-hints') && sp.commands.get('quick.1')), 'keyboard layer attached').to.equal(true);
@@ -771,5 +771,101 @@ describe('nook desktop: the nook\'s own shortcuts are off while a modal covers i
     expect(await until(() => runs.length), 'Alt+1 works again').to.equal(true);
     r.alt('KeyM', 'm', 'µ');
     expect(await until(() => r.menu()), 'Alt+M works again').to.not.equal(null);
+  });
+});
+
+describe('nook desktop: trial round 1', function () {
+  this.timeout(30000);
+  const deep = doc => { let a = doc.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+  const tabs = r => [...r.menu().querySelectorAll('.tile')];
+
+  it('Mod+K, with no search or palette, opens the menu in search mode with the field focused; Alt+M opens the plain grid', async () => {
+    const r = await rig({cmds: three()});
+    r.down({key: 'k', code: 'KeyK', ctrlKey: true}, r.doc.body);
+    expect(await until(() => r.menu()?.open)).to.equal(true);
+    expect(await until(() => r.menu().querySelector('.pk') && !r.menu().querySelector('.pk').hidden), 'the search field is showing').to.equal(true);
+    expect(await until(() => deep(r.doc)?.localName === 'input'), 'and has focus').to.equal(true);
+    r.f.close();
+    expect(await until(() => !r.menu().open)).to.equal(true);
+    await r.f.open('menu');
+    expect(await until(() => r.menu().open)).to.equal(true);
+    expect(r.menu().querySelector('.pk').hidden, 'the plain grid').to.equal(true);
+    expect(r.f.root.activeElement?.classList.contains('tile')).to.equal(true);
+  });
+
+  it('Tab cycles the header and the grid (one Tab stop) and never leaves; focus that goes elsewhere closes the menu', async () => {
+    const r = await rig({cmds: three()});
+    await r.f.open('menu');
+    expect(await until(() => r.menu().open && r.f.root.activeElement?.classList.contains('tile'))).to.equal(true);
+    expect(tabs(r).filter(t => t.tabIndex === 0), 'one tab stop in the grid').to.have.length(1);
+    const press = shift => r.down({key: 'Tab', code: 'Tab', shiftKey: shift}, r.f.root.activeElement);
+    const seq = [];
+    for (let i = 0; i < 5; i++) { press(false); seq.push(r.f.root.activeElement?.className.split(' ')[0]); }
+    expect(seq, 'forward: find, options, close, the grid, and round again').to.deep.equal(['find', 'opt', 'cl', 'tile', 'find']);
+    press(true);
+    expect(r.f.root.activeElement.classList.contains('tile'), 'Shift+Tab from the first control wraps to the grid').to.equal(true);
+    expect(r.menu().open, 'the menu stayed open throughout').to.equal(true);
+    r.doc.getElementById('btn').focus();
+    expect(await until(() => !r.menu().open), 'focus leaving closes it').to.equal(true);
+  });
+
+  it('no on/off tile where the nook cannot be turned off, no glyph in the header, and the quick row reads in the text direction', async () => {
+    const r = await rig({cmds: three(), optional: false});
+    await r.f.open('menu');
+    expect(await until(() => r.menu().open && tabs(r).length > 0)).to.equal(true);
+    expect(tabs(r).map(t => t.dataset.name), 'no nook.enabled').to.not.include('nook.enabled');
+    expect(tabs(r).filter(t => t.getAttribute('aria-label') === 'Nook options'), 'one Nook options tile').to.have.length(1);
+    expect(r.menu().querySelector('.mhd x3ui-icon[key=nook]'), 'no nook glyph in the header').to.equal(null);
+    const q = () => [...r.menu().querySelectorAll('.qr .tile')].map(t => t.getBoundingClientRect().left);
+    const ltr = q();
+    expect(ltr.length).to.be.above(1);
+    expect([...ltr].sort((a, b) => a - b), 'LTR: slot 1 first, DOM order is drawn order').to.deep.equal(ltr);
+    r.f.close();
+    await until(() => !r.menu().open);
+    r.doc.documentElement.dir = 'rtl';
+    await r.f.open('menu');
+    expect(await until(() => r.menu().open)).to.equal(true);
+    await sleep(100);
+    const rtl = q();
+    expect([...rtl].sort((a, b) => b - a), 'RTL: mirrored like the groups below').to.deep.equal(rtl);
+    const g = [...r.menu().querySelectorAll('.groups .gg')][0].firstElementChild.getBoundingClientRect().left;
+    expect(rtl[0] > rtl.at(-1) && g > r.menu().getBoundingClientRect().left + r.menu().getBoundingClientRect().width / 2 - 1, 'both start at the right').to.equal(true);
+  });
+
+  it('the first-run hint steps aside under a strip (and returns), and goes when a surface opens', async () => {
+    const r = await rig({cmds: three()});
+    const hint = () => r.f.root.querySelector('.hint');
+    expect(await until(hint)).to.not.equal(null);
+    // the strips the nook draws (the hover strip, a touch strip) are manual popovers in its root: the hint waits while one is up
+    const strip = r.doc.createElement('div');
+    strip.className = 'qh';
+    strip.setAttribute('popover', 'manual');
+    r.f.root.append(strip);
+    strip.showPopover();
+    expect(await until(() => hint()?.hasAttribute('data-paused'))).to.equal(true);
+    expect(r.win.getComputedStyle(hint()).visibility).to.equal('hidden');
+    strip.hidePopover();
+    expect(await until(() => !hint().hasAttribute('data-paused'))).to.equal(true);
+    expect(r.win.getComputedStyle(hint()).visibility).to.not.equal('hidden');
+    strip.remove();
+    // its buttons are buttons (a border, kept in forced colours)
+    expect(r.win.getComputedStyle(hint().querySelector('button')).borderTopWidth).to.equal('1px');
+    r.altDown();
+    expect(await until(r.shown)).to.equal(true);
+    expect(await until(() => !hint()), 'the hold strip is a surface: the hint is gone').to.equal(true);
+    r.altUp();
+  });
+
+  it('the hold panel lists each section once, with both keys, and its digits scale with the text', async () => {
+    const r = await rig({cmds: three()});
+    r.doc.documentElement.style.fontSize = '32px';
+    r.altDown();
+    expect(await until(r.shown)).to.equal(true);
+    const rows = [...r.card().querySelectorAll('li span')].map(s => s.textContent);
+    expect(new Set(rows).size, 'no repeated label').to.equal(rows.length);
+    const li = [...r.card().querySelectorAll('li')].find(l => l.textContent.includes('Quick items'));
+    if (li) expect(li.querySelector('kbd').textContent).to.match(/\/.+/);
+    expect(parseFloat(r.win.getComputedStyle(r.card().querySelector('.q i')).fontSize), 'digits follow the root size').to.be.at.least(20);
+    r.altUp();
   });
 });

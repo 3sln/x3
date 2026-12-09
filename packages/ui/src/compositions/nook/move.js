@@ -100,7 +100,9 @@ export function open(nook, view, {ui}) {
   const name = s => T(NAMES[s]);
   const ix = nook.interaction(), ac = new win.AbortController(), on = (type, fn) => win.addEventListener(type, fn, {capture: true, signal: ac.signal});
   let done = null;
-  const ctl = begin(nook, {ui, click: true, caption: s => T('{position}. Arrows move, Enter places, Escape cancels.', {position: name(s)})});
+  // touch (the primary pointer is coarse): the outlines are tapped, there are no arrows to press
+  const touch = ui.env().touch;
+  const ctl = begin(nook, {ui, click: true, caption: s => (touch ? T('Tap a spot to place the nook') : T('{position}. Arrows move, Enter places, Escape cancels.', {position: name(s)}))});
   const finish = place => {
     if (done) return;
     done = true;
@@ -123,7 +125,13 @@ export function open(nook, view, {ui}) {
   // a click on an outline places the nook there; a click anywhere else cancels
   on('pointerdown', e => {
     const z = e.composedPath().find(n => n.classList?.contains('z'));
-    if (z) { ctl.to(z.dataset.pos); e.preventDefault(); e.stopImmediatePropagation(); finish(true); } else finish(false);
+    if (z) {
+      ctl.to(z.dataset.pos); e.preventDefault(); e.stopImmediatePropagation(); finish(true);
+      // the click that follows lands on the nook in its new place: it is the placing tap's, not a request for the menu
+      const eat = c => { c.preventDefault(); c.stopImmediatePropagation(); win.removeEventListener('click', eat, true); };
+      win.addEventListener('click', eat, true);
+      win.setTimeout(() => win.removeEventListener('click', eat, true), 600);
+    } else finish(false);
   });
   on('blur', e => { if (e.target === win) finish(false); }); // the window lost focus (not just a field)
   return {get isOpen() { return !done; }, close: () => finish(false)};

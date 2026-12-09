@@ -6,7 +6,7 @@ import {sheet} from '../../internal/driver.js';
 import {overlay} from '../../internal/overlay.js';
 import {place} from '../../core/place.js';
 import {deepActive} from '../../core/popover.js';
-import {grow, holePath, edgePoint, curve, head} from './geometry.js';
+import {grow, holePath, edgePoint, curve, head, clearSpot} from './geometry.js';
 
 export const TOUR_CSS = `
 .x3tour-dim{position:fixed;inset:0;pointer-events:auto;overscroll-behavior:contain;background:var(--x3ui-tour-dim,var(--x3-scrim))}
@@ -31,9 +31,12 @@ export const TOUR_CSS = `
 .x3tour-callout h2{margin:0;font-size:var(--x3-text-lg);font-weight:var(--x3-weight-strong)}
 .x3tour-body{overflow-wrap:anywhere}
 .x3tour-body>:first-child{margin-block-start:0}.x3tour-body>:last-child{margin-block-end:0}
-.x3tour-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--x3-space-2);margin-block-start:var(--x3-space-2)}
-.x3tour-count{margin-inline-end:auto;color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
-.x3tour-foot button[hidden]{display:none}
+.x3tour-foot{display:grid;gap:var(--x3-space-2);margin-block-start:var(--x3-space-2)}
+.x3tour-btns{display:flex;flex-wrap:nowrap;align-items:stretch;justify-content:flex-end;gap:var(--x3-space-2)}
+.x3tour-btns button{flex:0 1 auto;min-inline-size:0;padding-inline:var(--x3-space-3);white-space:normal;overflow-wrap:anywhere}
+.x3tour-btns [part=skip]{margin-inline-end:auto}
+.x3tour-count{color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
+.x3tour-btns button[hidden]{display:none}
 @keyframes x3tour-in{from{opacity:0;translate:0 calc(var(--x3-motion-scale) * 8px)}}
 @media (prefers-reduced-motion:reduce){.x3tour-callout{animation:none}}
 @media (forced-colors:active){
@@ -130,7 +133,9 @@ export function tour(ui, options = {}) {
     const btn = (cls, part) => { const b = el('button', cls, part); b.type = 'button'; return b; };
     const bSkip = btn('x3-quiet', 'skip'), bBack = btn('x3-secondary', 'back'), bNext = btn('x3-primary', 'next');
     const foot = el('div', 'x3tour-foot', 'actions');
-    foot.append(count, bSkip, bBack, bNext);
+    const btns = el('div', 'x3tour-btns');
+    btns.append(bSkip, bBack, bNext);
+    foot.append(count, btns);
     callout.append(title, bodyEl, nameEl, foot);
     const status = el('p', 'x3-sr-only');
     status.setAttribute('role', 'status');
@@ -264,6 +269,13 @@ export function tour(ui, options = {}) {
     const anchor = t ? grow(t.rect, pad) : holes[0] ?? null;
     let x = vp.x + (vp.w - w) / 2, y = vp.y + (vp.h - h) / 2;
     if (anchor) ({x, y} = place.solve({anchor, size: {w, h}, vp, placement: s.placement ?? 'bottom', rtl: L.rtl, offset: 12, margin: 8}));
+    // clear of what the step shows: its holes, its target and whatever it says to `avoid` (a gesture's path, an open list); a
+    // step with `far` (a target, usually the nook) takes the half of the screen away from it. Else the placement above stands unless it covers one.
+    const obstacles = [...holes, ...(t ? [anchor] : []), ...(s.avoid ?? []).flatMap(a => { const m = measure(a); return m ? [m.rect] : []; })];
+    const fm = s.far != null && measure(s.far);
+    const prefer = fm ? (centre(fm.rect).y > vp.y + vp.h / 2 ? 'top' : 'bottom') : null;
+    const hit = r => obstacles.some(o => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom);
+    if (obstacles.length && (prefer || hit({left: x, top: y, right: x + w, bottom: y + h}))) ({x, y} = clearSpot({w, h, vp, anchor, obstacles, prefer}));
     css(v.callout, {left: px(x), top: px(y)});
   }
   const loop = () => {
@@ -275,7 +287,7 @@ export function tour(ui, options = {}) {
   // ---- keyboard: the callout and the holes get keys; Tab cycles among them; Escape leaves or steps back
   function trap(e) {
     const L = live, inside = [...L.v.callout.querySelectorAll(FOCUSABLE)];
-    const stops = [...inside, ...L.holeEls.flatMap(h => (h.matches(FOCUSABLE) ? [h] : [...h.querySelectorAll(FOCUSABLE)]))].filter(x => x.checkVisibility?.() !== false);
+    const stops = [...inside, ...L.holeEls.flatMap(h => (h.matches(FOCUSABLE) ? [h] : [...h.querySelectorAll(FOCUSABLE)]))].filter(x => x.checkVisibility?.() !== false && x.tabIndex >= 0); // never a tabindex="-1" (the nook's handle)
     if (!stops.length) return e.preventDefault();
     const act = deepActive(doc), at = stops.indexOf(act), step = e.shiftKey ? -1 : 1;
     if (at >= 0) { e.preventDefault(); stops[(at + step + stops.length) % stops.length].focus(); }
@@ -286,6 +298,7 @@ export function tour(ui, options = {}) {
     if (!L || !s) return;
     const path = e.composedPath();
     if (e.type === 'keydown' && e.key === 'Escape') {
+      if (s.passEscape && call(s.passEscape, e)) return; // the step shows something Escape closes first (a list): the app gets the key
       e.preventDefault(); e.stopImmediatePropagation();
       if (escape === 'back' && L.i > 0) back(); else if (escape) finish('skipped');
       return;

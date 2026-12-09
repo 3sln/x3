@@ -308,7 +308,7 @@ function build(win, ui, D) {
       const mod = await (view === 'menu' ? import('./menu.js') : view === 'move' ? import('./move.js') : import('./options.js'));
       if (g !== this.#gen || !ok()) return null;
       this.#shut(); // the menu or options; nook's own dialogs stay (a keyboard-shortcuts dialog stays)
-      const s = mod.open(this, view, {ui, at, from, anchor: !!anchor, placement});
+      const s = mod.open(this, view, {ui, at, from, anchor: !!anchor, placement, find: asked === 'find'});
       if (s) this.#surf.set(view, s);
       if (view === 'menu') this.#anchored = anchor ? s : null;
       return opened(s);

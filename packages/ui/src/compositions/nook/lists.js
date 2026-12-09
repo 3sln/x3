@@ -23,7 +23,7 @@ export const LISTS_CSS = `
 .kn [role=menu]{display:grid;margin:0;padding:0 var(--x3-space-1);max-block-size:min(22rem,60vh);overflow:auto;outline:none}
 .kn [role=menu].row{display:flex;flex-wrap:nowrap;overflow:hidden;padding:0 var(--x3-space-2)}
 .kn .r{display:flex;align-items:center;gap:var(--x3-space-2);min-block-size:2.25rem;padding:0 var(--x3-space-2);border-radius:calc(var(--x3-radius-float) - var(--x3-space-1));cursor:pointer}
-.kn .r i{flex:none;inline-size:1rem;font:var(--x3-weight-regular) 12px/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-muted);text-align:center}
+.kn .r i{flex:none;inline-size:1rem;font:var(--x3-weight-regular) .75rem/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-muted);text-align:center}
 .kn .r span{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kn .r small{flex:none;color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
 .kn .r[aria-disabled=true]{opacity:.5}

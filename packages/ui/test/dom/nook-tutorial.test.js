@@ -214,8 +214,20 @@ describe('nook tour: the steps', function () {
     const stray = r.key({key: 'm', code: 'KeyM', altKey: false});
     expect(stray.defaultPrevented, 'other keys are held back').to.equal(true);
     r.key({key: 'ArrowRight', code: 'ArrowRight', altKey: true});
-    expect(await until(() => r.title() === 'Groups'), 'Alt+Arrow opened the list and the step moved on').to.equal(true);
+    expect(await until(() => r.f.root.querySelector('.kn:popover-open')), 'Alt+Arrow opened the list').to.not.equal(false);
+    await sleep(300);
+    expect(r.title(), 'and the step stays: the list is there to try').to.equal('Quick items');
+    expect(r.f.root.querySelector('.kn:popover-open')).to.not.equal(null);
+    expect(r.key({key: 'ArrowRight', code: 'ArrowRight'}).defaultPrevented, 'its own keys reach it').to.equal(true);
+    r.click('next');
+    expect(await until(() => r.title() === 'Groups')).to.equal(true);
+    expect(r.f.root.querySelector('.kn:popover-open'), 'closed when the step moves on').to.equal(null);
     r.key({key: 'ArrowUp', code: 'ArrowUp', altKey: true});
+    expect(await until(() => r.f.root.querySelector('.kn:popover-open'))).to.not.equal(null);
+    await sleep(300);
+    expect(r.title()).to.equal('Groups');
+    expect(r.q('[part=body]').textContent, 'it names the arrow that opens a group here (the nook is at the bottom right)').to.match(/←/);
+    r.click('next');
     expect(await until(() => r.title() === 'Numbered quick items')).to.equal(true);
     expect(r.f.root.querySelector('.kn'), 'the lists are closed when the step moves on').to.equal(null);
     r.click('next');
@@ -368,5 +380,87 @@ describe('nook tour: app steps', function () {
   it('steps for the other medium are left out', async () => {
     const r = await rig({kind: 'desktop', steps: (defs) => [...defs.slice(0, 1), {id: 'only-touch', medium: 'touch', target: {handle: true}, title: 'x'}, {id: 'only-desktop', medium: 'desktop', target: {handle: true}, title: 'y'}]});
     expect(r.nook.drivers.tutorial.steps(r.f).map(s => s.id)).to.deep.equal(['tap', 'only-desktop']);
+  });
+});
+
+describe('nook tour: trial round 1', function () {
+  this.timeout(40000);
+  const size = async (r, w, h) => { Object.assign(r.fr.style, {inset: 'auto', left: '0', top: '0', width: `${w}px`, height: `${h}px`}); await frames(4); };
+  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const surface = el => (el.shadowRoot?.querySelector('[part=surface]') ?? el).getBoundingClientRect();
+  const deep = doc => { let a = doc.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+
+  it('the callout never covers the menu it explains: beside it on desktop, on the half away from the nook on a phone', async () => {
+    for (const [kind, w, h] of [['desktop', 1024, 700], ['touch', 390, 844]]) {
+      const r = await rig({kind});
+      await size(r, w, h);
+      r.f.tour('menu');
+      expect(await until(() => r.showing() && r.menu()?.open), `${kind}: the menu step`).to.equal(true);
+      expect(await until(() => !hit(r.callout().getBoundingClientRect(), surface(r.menu()))), `${kind}: the callout is clear of the menu`).to.equal(true);
+      if (kind === 'touch') expect(r.callout().getBoundingClientRect().bottom, 'phone: the nook is at the bottom, the card is in the top half').to.be.below(h / 2 + 8);
+      r.click('skip');
+      await until(() => !r.showing());
+    }
+  });
+
+  it('the callout stays out of a swipe\'s path on a phone, and Skip, Back and Next stay on one row at 320 px and at 200% text', async () => {
+    const r = await rig({kind: 'touch'});
+    await size(r, 320, 640);
+    r.f.tour('across');
+    expect(await until(r.showing)).to.equal(true);
+    const rows = () => ['skip', 'back', 'next'].map(p => r.q(`[part=${p}]`).getBoundingClientRect().top);
+    await frames(3);
+    const tops = rows();
+    expect(Math.max(...tops) - Math.min(...tops), 'one row').to.be.below(3);
+    const m = centre(r.f.handle.firstElementChild);
+    expect(r.callout().getBoundingClientRect().bottom, 'clear of the handle and the swipe from it').to.be.below(m.y - 120);
+    r.doc.documentElement.style.fontSize = '200%';
+    await frames(4);
+    const t2 = rows();
+    expect(Math.max(...t2) - Math.min(...t2), 'one row at 200%').to.be.below(3);
+    expect(r.q('[part=next]').getBoundingClientRect().right, 'and inside the callout').to.be.at.most(r.callout().getBoundingClientRect().right + 1);
+    r.click('skip');
+  });
+
+  it('the handle is never a Tab stop in the tour', async () => {
+    const r = await rig();
+    r.f.tour();
+    expect(await until(r.showing)).to.equal(true);
+    const seen = new Set();
+    for (let i = 0; i < 7; i++) { r.key({key: 'Tab', code: 'Tab'}); await frames(1); const a = deep(r.doc); seen.add(a?.classList?.contains('handle') ? 'handle' : a?.getAttribute?.('part') ?? a?.localName); }
+    expect([...seen]).to.not.include('handle');
+    expect(seen.size, 'it did cycle').to.be.above(1);
+    r.click('skip');
+  });
+
+  it('the first-run hint steps aside when the tour starts', async () => {
+    const r = await rig();
+    expect(await until(() => r.hint()), 'the hint shows').to.not.equal(null);
+    r.f.tour();
+    expect(await until(r.showing)).to.equal(true);
+    expect(await until(() => !r.hint()), 'and is gone under the tour').to.equal(true);
+    r.click('skip');
+  });
+
+  it('the move step spotlights the nook options once they open, and the callout stays off them; Escape closes an open list before it skips the tour', async () => {
+    const r = await rig();
+    r.f.tour('move');
+    expect(await until(() => r.showing() && r.title() === 'Move the nook')).to.equal(true);
+    r.f.open('options');
+    expect(await until(() => r.f.root.querySelector('x3ui-menu')?.open)).to.equal(true);
+    const row = [...r.f.root.querySelectorAll('x3ui-menu button')].find(b => b.textContent.includes('Move nook'));
+    expect(await until(() => { const h = r.q('.x3tour-hole')?.getBoundingClientRect(), b = row.getBoundingClientRect(); return h && !r.q('.x3tour-hole').hidden && h.left <= b.left && h.right >= b.right && h.top <= b.top && h.bottom >= b.bottom; }), 'the Move nook row is in the hole').to.equal(true);
+    expect(await until(() => !hit(r.callout().getBoundingClientRect(), row.getBoundingClientRect())), 'the card is not over the row').to.equal(true);
+    r.click('skip');
+    await until(() => !r.showing());
+    const q = await rig();
+    q.f.tour('across');
+    expect(await until(() => q.showing() && q.title() === 'Quick items')).to.equal(true);
+    q.key({key: 'ArrowRight', code: 'ArrowRight', altKey: true});
+    expect(await until(() => q.f.root.querySelector('.kn:popover-open'))).to.not.equal(null);
+    q.key({key: 'Escape', code: 'Escape'});
+    expect(await until(() => !q.f.root.querySelector('.kn:popover-open')), 'the list closed').to.equal(true);
+    expect(q.showing(), 'the tour is still up').to.equal(true);
+    q.click('skip');
   });
 });

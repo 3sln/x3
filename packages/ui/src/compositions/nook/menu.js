@@ -42,9 +42,6 @@ ${hover('.mhd button:hover,.tile:hover{background:var(--x3-surface-3)}')}
 .tile[aria-pressed=true] .v{color:inherit}
 .tile[aria-disabled=true]{opacity:.45}
 .tile.x3-pressing{background:var(--x3-surface-3)}
-.qr{direction:ltr}
-.qr[data-rev]{direction:rtl}
-.qr .tile{direction:ltr}
 .qr[hidden]{display:none}
 .pk{display:flex;flex-direction:column;min-block-size:0;flex:1;border-block-start:1px solid var(--x3-line)}
 .menu:not([data-q]) .pk{flex:none}
@@ -57,9 +54,10 @@ const FLAT = ':host([data-e]) .list{display:none}.inline .shell{background:none;
 
 const menus = new WeakMap(); // frame -> controller
 
-export function open(nook, view, {ui, from, anchor, placement}) {
+export function open(nook, view, {ui, from, anchor, placement, find}) {
   const m = menus.get(nook) ?? menus.set(nook, build(nook, ui)).get(nook);
   m.show(from, anchor, placement);
+  if (find) m.find();
   return m;
 }
 
@@ -70,7 +68,7 @@ function build(nook, ui) {
   const pop = doc.createElement('x3ui-popover');
   pop.className = 'menu';
   pop.setAttribute('surface', '');
-  pop.innerHTML = '<div class="mhd"><x3ui-icon key="nook"></x3ui-icon><span></span><button type="button" class="find" aria-pressed="false"><x3ui-icon key="search"></x3ui-icon></button><button type="button" class="opt"><x3ui-icon key="settings"></x3ui-icon></button><button type="button" class="cl"><x3ui-icon key="close"></x3ui-icon></button></div><div class="why" role="status"></div><div class="pk" hidden></div><div class="body"><div class="gs qs" hidden><h3 class="gh"></h3><div class="gg qr" role="group"></div></div><div class="groups"></div></div>';
+  pop.innerHTML = '<div class="mhd"><span></span><button type="button" class="find" aria-pressed="false"><x3ui-icon key="search"></x3ui-icon></button><button type="button" class="opt"><x3ui-icon key="settings"></x3ui-icon></button><button type="button" class="cl"><x3ui-icon key="close"></x3ui-icon></button></div><div class="why" role="status"></div><div class="pk" hidden></div><div class="body"><div class="gs qs" hidden><h3 class="gh"></h3><div class="gg qr" role="group"></div></div><div class="groups"></div></div>';
   root.append(pop);
   const $ = s => pop.querySelector(s), qr = $('.qr'), qs = $('.qs'), find = $('.find'), why = $('.why'), groupsEl = $('.groups'), pk = $('.pk'), body = $('.body');
   let after = null, offs = [], anchor = null, back = null, pick = null, finding = false, watcher = null, at = null; // at: the tile that is the grid's one Tab stop
@@ -80,7 +78,7 @@ function build(nook, ui) {
     id: 'nook',
     run(text) {
       const words = fold(text).split(/\s+/).filter(Boolean), rows = [];
-      menuGroups(cmds.list(), {only: nook.scopeNames()}).forEach((g, i) => {
+      groups().forEach((g, i) => {
         for (const s of g.items) {
           if (words.every(w => fold([s.label, s.group, s.description, ...s.aliases].join(' ')).includes(w)))
             rows.push({...commandRow(cmds, s), section: {id: `g:${g.label}`, label: g.label, order: -i}});
@@ -90,7 +88,16 @@ function build(nook, ui) {
     },
   };
   const close = () => pop.hide();
-  const empty = () => { pick?.host.toggleAttribute('data-e', !pick.input.value && !pick.step); pop.toggleAttribute('data-q', !!pick && finding && (!!pick.input.value || !!pick.step)); };
+  // nook's own on/off switch is only offered where the app lets people turn the nook off; without that, a tile for it would be a dead control
+  const groups = () => menuGroups(cmds.list(), {only: nook.scopeNames()}).map(g => ({...g, items: g.items.filter(s => s.name !== 'nook.enabled' || nook.optional)})).filter(g => g.items.length);
+  const surface = () => pop.shadowRoot?.querySelector('[part=surface]');
+  // the results replace the grid: a sheet keeps the height it had, so its top edge (and the grip under the thumb) stays put while typing
+  const empty = () => {
+    pick?.host.toggleAttribute('data-e', !pick.input.value && !pick.step);
+    const q = !!pick && finding && (!!pick.input.value || !!pick.step), sf = surface();
+    if (sf) { if (q && !pop.hasAttribute('data-q') && pop.presentation === 'sheet') sf.style.minBlockSize = `${sf.offsetHeight}px`; else if (!q) sf.style.removeProperty('min-block-size'); }
+    pop.toggleAttribute('data-q', q);
+  };
   function makePick() {
     const search = nook.drivers.search, shared = {
       presentation: 'inline', container: pk, label: () => T('Search'), placeholder: () => T('Search'),
@@ -133,6 +140,7 @@ function build(nook, ui) {
     find.setAttribute('aria-pressed', 'false');
     pick.input.value = '';
     pop.removeAttribute('data-q');
+    surface()?.style.removeProperty('min-block-size');
     (at?.isConnected ? at : tiles()[0] ?? find).focus();
   }
   /** Ask `step` (a pick step) in the menu's search field. */
@@ -177,7 +185,7 @@ function build(nook, ui) {
     if (s.kind === 'toggle') b.setAttribute('aria-pressed', String(!!s.checked)); else b.removeAttribute('aria-pressed');
   }
   function paint() {
-    const q = nook.quick(), gs = menuGroups(cmds.list(), {only: nook.scopeNames()});
+    const q = nook.quick(), gs = groups();
     const next = JSON.stringify([q.map(key), gs.map(g => [g.label, g.icon, g.items.map(key)])]);
     if (next !== sig) {
       const on = root.activeElement, held = on?.classList?.contains('tile') && pop.contains(on) ? [on.dataset.name, qr.contains(on)] : null; // a rebuild keeps keyboard focus on the same tile
@@ -271,6 +279,21 @@ function build(nook, ui) {
     return el;
   }, {for: '.tile', placement: 'bottom-start', label: ctx => ctx.item.getAttribute('aria-label')});
 
+  // Tab cycles the header's buttons and the grid (one Tab stop); it never walks out into the page behind the menu
+  pop.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || e.defaultPrevented || finding || e.altKey || e.ctrlKey || e.metaKey) return;
+    const head = [find, $('.opt'), $('.cl')].filter(b => b.checkVisibility?.() !== false), stops = [...head, ...(at?.isConnected ? [at] : [])];
+    const i = stops.indexOf(root.activeElement);
+    if (i < 0) return;
+    const to = stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length];
+    e.preventDefault();
+    to.focus();
+  });
+  // focus that goes elsewhere on its own (a click or a script, not Tab) closes it, like any popover
+  pop.addEventListener('focusout', e => {
+    const to = e.relatedTarget;
+    if (pop.open && to && !within(to) && !to.closest?.('[data-x3-keep-open]')) close();
+  });
   pop.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing) { e.preventDefault(); e.stopPropagation(); close(); } }); // the pick's own Escape (clear, step back, leave search) never gets here
   $('.opt').addEventListener('click', () => nook.open('options'));
   $('.cl').addEventListener('click', close);
@@ -286,6 +309,7 @@ function build(nook, ui) {
     pk.hidden = true;
     find.setAttribute('aria-pressed', 'false');
     pop.removeAttribute('data-q');
+    surface()?.style.removeProperty('min-block-size');
     anchor?.setAttribute('aria-expanded', 'false');
     restoreFocus(doc, back ?? (anchor === nook.handle ? null : anchor), within); // never the handle
     const name = after;
@@ -298,6 +322,8 @@ function build(nook, ui) {
     el: pop,
     get pick() { return pick; },
     ask,
+    /** Search mode with the field focused (Mod+K falling back to the menu). */
+    find() { enter(); },
     show(from, external, place) {
       if (pop.open) return;
       anchor = from;
@@ -305,7 +331,6 @@ function build(nook, ui) {
       const r = from.getBoundingClientRect(), right = r.left + r.width / 2 > win.innerWidth / 2; // the handle's physical side
       // inward from the handle's edge; at an app's own control, toward the larger side of the screen
       pop.setAttribute('placement', place ?? (external ? (r.top + r.height / 2 > win.innerHeight / 2 ? 'top' : 'bottom') : nook.placement));
-      qr.toggleAttribute('data-rev', right && ui.env().touch); // mirrors the strip: slot 1 nearest the thumb
       why.textContent = '';
       sig = '';
       finding = false;
@@ -326,7 +351,8 @@ function build(nook, ui) {
       from.setAttribute('aria-expanded', 'true');
       if (pick) { pick.input.value = ''; pick.host.setAttribute('data-e', ''); }
       // a keyboard: focus the grid; touch: no keyboard popping up
-      if (!ui.env().touch) at?.focus(); else if (pop.presentation !== 'sheet') { pop.tabIndex = -1; pop.focus({preventScroll: true}); }
+      if (!ui.env().touch) { at?.focus(); ui.tooltips?.hide(); win.setTimeout(() => ui.tooltips?.hide(), 0); } // the tile's tooltip would cover the heading above it: keyboard open names nothing until a key moves on
+      else if (pop.presentation !== 'sheet') { pop.tabIndex = -1; pop.focus({preventScroll: true}); }
     },
     close,
     dispose() { offs.splice(0).forEach(f => f()); close(); off(); pick?.dispose(); pop.remove(); menus.delete(nook); }, // listeners first: nothing paints into a window that is going away

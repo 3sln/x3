@@ -34,7 +34,7 @@ export default driver => {
     app.innerHTML = `
       <style>
         html,body{margin:0}body{padding:var(--x3-space-3);background:var(--x3-bg);color:var(--x3-fg);font-size:var(--x3-text-sm)}
-        .rd{display:grid;gap:var(--x3-space-3);max-inline-size:34rem;font-size:var(--x3-text-sm)}
+        .rd{display:grid;align-content:start;gap:var(--x3-space-3);max-inline-size:34rem;font-size:var(--x3-text-sm)}
         .rd ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--x3-space-1)}
         .rd li{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-2);border-radius:var(--x3-radius-2);background:var(--x3-surface-2)}
         .rd li span{flex:1}
@@ -42,10 +42,10 @@ export default driver => {
         body{padding:0;display:grid;grid-template-rows:auto 1fr auto;block-size:100dvh}
         /* the bars pad themselves where the nook overlays them: one property per spot, 0px unless it sits there */
         .appbar{display:flex;align-items:center;min-block-size:3rem;padding:0 var(--x3-space-3);font-weight:600;border-block-end:1px solid var(--x3-line);
-          padding-left:calc(var(--x3-space-3) + var(--x3-nook-inset-top-left,0px));padding-right:calc(var(--x3-space-3) + var(--x3-nook-inset-top-right,0px))}
-        .rd{padding:var(--x3-space-3);overflow:auto}
+          padding-left:calc(var(--x3-space-3) + var(--x3-nook-inset-top-left,0px));padding-right:calc(var(--x3-space-3) + var(--x3-nook-inset-top-right,0px));padding-top:var(--x3-nook-inset-top-center,0px)}
+        .rd{padding:var(--x3-space-3);padding-left:calc(var(--x3-space-3) + var(--x3-nook-inset-left-center,0px));padding-right:calc(var(--x3-space-3) + var(--x3-nook-inset-right-center,0px));overflow:auto}
         .tabbar{display:flex;border-block-start:1px solid var(--x3-line);background:var(--x3-surface-1);
-          padding-left:var(--x3-nook-inset-bottom-left,0px);padding-right:var(--x3-nook-inset-bottom-right,0px)}
+          padding-left:var(--x3-nook-inset-bottom-left,0px);padding-right:var(--x3-nook-inset-bottom-right,0px);padding-bottom:var(--x3-nook-inset-bottom-center,0px)}
         .tabbar > *{flex:1;display:grid;place-items:center;min-block-size:3rem;padding:0;border:0;background:none;font:inherit;text-decoration:none;color:inherit;cursor:pointer}
         .tabbar [aria-current]{color:var(--x3-accent-text);font-weight:600}
       </style>

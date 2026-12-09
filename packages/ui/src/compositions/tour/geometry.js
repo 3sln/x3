@@ -69,3 +69,28 @@ export function head(p, angle, size = 10, spread = 0.5) {
   const wing = a => `${n(p.x - size * Math.cos(angle + a))} ${n(p.y - size * Math.sin(angle + a))}`;
   return `M${wing(spread)}L${n(p.x)} ${n(p.y)}L${wing(-spread)}`;
 }
+
+const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+
+/**
+ * Where a `w`×`h` callout goes so it covers as little as possible of `obstacles` (rects). Candidates: beside `anchor` (above, below, left,
+ * right) and along the viewport `vp` (`{x, y, w, h}`: top and bottom middle, the corners, the side middles). The first candidate with no
+ * overlap wins, tried in the order `prefer` gives (`'top'` or `'bottom'` tries that half of the viewport first); when every candidate
+ * overlaps, the one that covers least. Returns `{x, y, covered}` (`covered`: the overlapped area in px²).
+ */
+export function clearSpot({w, h, vp, anchor = null, obstacles = [], prefer = null, offset = 12, margin = 8}) {
+  const cx = v => Math.max(vp.x + margin, Math.min(vp.x + vp.w - margin - w, v)), cy = v => Math.max(vp.y + margin, Math.min(vp.y + vp.h - margin - h, v));
+  const mid = {x: cx(vp.x + (vp.w - w) / 2), y: cy(vp.y + (vp.h - h) / 2)}, L = vp.x + margin, T = vp.y + margin, R = cx(vp.x + vp.w), B = cy(vp.y + vp.h);
+  const edge = [{x: mid.x, y: T}, {x: mid.x, y: B}, {x: L, y: T}, {x: R, y: T}, {x: L, y: B}, {x: R, y: B}, {x: L, y: mid.y}, {x: R, y: mid.y}];
+  const side = anchor ? [{x: cx((anchor.left + anchor.right - w) / 2), y: cy(anchor.top - offset - h)}, {x: cx((anchor.left + anchor.right - w) / 2), y: cy(anchor.bottom + offset)},
+    {x: cx(anchor.left - offset - w), y: cy((anchor.top + anchor.bottom - h) / 2)}, {x: cx(anchor.right + offset), y: cy((anchor.top + anchor.bottom - h) / 2)}] : [];
+  const half = prefer === 'top' ? edge.filter(p => p.y === T) : prefer === 'bottom' ? edge.filter(p => p.y === B) : [];
+  const all = [...half, ...side, ...edge, mid];
+  let best = null;
+  for (const p of all) {
+    const r = {left: p.x, top: p.y, right: p.x + w, bottom: p.y + h}, covered = obstacles.reduce((n, o) => n + overlap(r, o), 0);
+    if (!best || covered < best.covered) best = {...p, covered};
+    if (!covered) break;
+  }
+  return best;
+}
