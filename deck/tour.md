@@ -7,7 +7,7 @@ slug: tour
 
 # Guided tours
 
-A tour is a list of steps. Each step spotlights part of the page, explains it in a callout and can draw arrows, rings and labels on top. Use it for onboarding, a "what's new" walk-through or any lesson that points at real UI.
+A tour is a list of steps. Each step spotlights part of the page, says one short line about it in a small callout and moves on when the person does what it says. Use it for onboarding, a "what's new" walk-through or any lesson that points at real UI.
 
 <deck-demo id="x3ui-tour" src="/demos/tour.js"></deck-demo>
 
@@ -20,9 +20,9 @@ const t = tour(ui, {
   id: 'welcome',
   persist: true,
   steps: [
-    {id: 'hello', title: 'Welcome', body: 'A quick look around.'},
-    {id: 'new', title: 'Start here', body: 'Create your first note.', target: '#new'},
-    {id: 'search', title: 'Find anything', body: 'Search covers every note.', target: '#search', placement: 'bottom-start'},
+    {id: 'hello', text: 'A quick look around.'},                     // only explains: Got it
+    {id: 'new', text: 'Press New note to start one.', target: '#new'},  // a button: moves on when it is pressed
+    {id: 'find', text: 'Press Ctrl+K to search.', advance: {command: 'app.find'}}, // moves on when the command runs
   ],
 });
 
@@ -55,37 +55,31 @@ if (!t.seen) t.start();
 | `reset()` | Forgets that it was seen |
 | `active`, `step` | Whether it is showing, and the id of the current step |
 
-A tour ends with one of `'done'` (Done on the last step), `'skipped'` (Skip tour or Escape), `'stopped'` (`stop()`) or `'missing'` (`missing: 'end'` and a target that never came). Only `'done'` and `'skipped'` set `seen`. `start()` always runs, whether or not it was seen: you decide when to offer it.
+A tour ends with one of `'done'` (the last step), `'skipped'` (Skip tour or Escape), `'stopped'` (`stop()`) or `'missing'` (`missing: 'end'` and a target that never came). Only `'done'` and `'skipped'` set `seen`. `start()` always runs, whether or not it was seen: you decide when to offer it.
 
 ## Steps
 
 ```js
-{
-  id: 'filter',
-  title: 'Try the filter',
-  body: 'Press Filter. The tour moves on when you do.',
-  target: '#filter',
-  placement: 'bottom-end',
-  advance: {event: 'click'},
-}
+{id: 'filter', text: 'Press Filter to narrow the list.', target: '#filter', placement: 'bottom-end'}
 ```
 
 | Field | Meaning |
 |---|---|
 | `id` | Used by `goTo`, `start(at)` and `tour.step` |
-| `title`, `body` | A string, a function returning one, or (for `body`) a DOM node. Text is never parsed as HTML |
+| `text` | The step's one line: a string, a function returning one, or a DOM node. Text is never parsed as HTML |
+| `title` | Optional. Shown in bold at the start of the line and used as the callout's name |
 | `target` | What the step is about: an element, a selector, a function returning either, a point `{x, y}` or `{rect}` (a rect, or a function returning one). The callout sits beside it and it is spotlit |
 | `holes` | Targets to spotlight instead of `target`. `holes: []`, or `hole: false`, spotlights nothing |
 | `padding` | Space around a hole, in px. Default 6 |
 | `inert` | `true` makes the holes a spotlight only: the target shows through, presses on it do nothing and it leaves the Tab cycle. Use it to point at something that should not be pressed (a destructive control, an app's tile) |
 | `placement` | Where the callout goes: `side[-align]` like [popovers](./?c=%2Fplace-layers.md). Default `bottom`. It flips and shifts to stay on screen. With no target it is centred |
-| `avoid` | Targets (elements, functions, `{rect}`, or functions returning several) the callout stays clear of, besides the step's own target and holes: a gesture's path, an open list. The callout moves to the nearest free spot when its placement would cover one; with none free it takes the largest room left, its body scrolling and its controls compact |
-| `reserve` | What a big target needs left uncovered to be read (its header, say), as `avoid` does. Used only when the room beside the whole target is too small for a card: the callout then becomes a one-line bar (the title, which opens the body, then Skip, Back and Next) in the free strip along the top or bottom edge, so it never covers the target. The body stays the callout's description; the title's button is left out where the three buttons need the whole row |
+| `avoid` | Targets (elements, functions, `{rect}`, or functions returning several) the callout stays clear of, besides the step's own target and holes: a gesture's path, an open list. The callout moves to the nearest free spot when its placement would cover one; with none free it takes the largest room left, its line scrolling |
+| `reserve` | What a big target needs left uncovered to be read (its header, say), as `avoid` does. Used only when the room beside the whole target is too small for a card: the callout then becomes a one-line bar (the line, cut to fit, then Skip and Got it) in the free strip along the top or bottom edge, so it never covers the target. Pressing the line shows all of it |
 | `cap` | `cap(px)`: called with the tallest the target may be when no strip is big enough for the bar, so the step can shrink it (the nook caps its menu's height while its step runs and lifts the cap when the step ends) |
 | `far` | A target to keep away from: the callout takes the half of the screen farthest from it (on a phone, the half away from the thumb) |
 | `passEscape` | `(event) => boolean`: `true` lets Escape through to the page instead of leaving the tour (the step shows something Escape closes first) |
 | `annotations` | Arrows, rings, labels and a gesture drawn over the page (below) |
-| `advance` | What moves the tour on, see below. Default `'next'` |
+| `advance` | What moves the tour on, see below |
 | `when` | `() => boolean`; a step that answers `false` is skipped, forwards or backwards |
 | `before`, `after` | Run on entering and leaving the step, awaited. Use them to open and close menus. They receive `{tour, step, signal}` |
 | `keys` | Keys allowed through to the page outside the holes: `true`, a list of `event.key` values, or `(event) => boolean`. Default none |
@@ -95,9 +89,15 @@ Targets are looked up fresh on every frame. A step waits (backdrop up, no callou
 
 ### Advancing
 
-- `'next'` (default): the person presses Next.
-- `{event, on?}`: waits for that event on `on` (default the step's `target`) or inside it, for example `{event: 'click'}` or `{event: 'my-app:saved', on: '#editor'}`. The app's own handlers run first. The Next button is hidden while the step waits.
-- `(signal) => Promise`: moves on when the promise resolves; `signal` aborts when the step ends.
+A step moves on when the person does what it says. With no `advance`, a step whose `target` is something to use (a button, link, field or an element with a `role`, and not `inert`) moves on when it is pressed; any other step only explains, and shows **Got it** (**Done** on the last step).
+
+| `advance` | Moves on when |
+|---|---|
+| `{event: 'click'}` (the default for a usable target), `{event, on?}` | that event happens on `on` (default the step's `target`) or inside it. The app's own handlers run first |
+| `{command: 'name'}` | that [command](./?c=%2Fcommands.md) runs, from anywhere: a key, the palette, the nook, a button |
+| `{when: cell}` | the [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md) is true (an [app context flag](./?c=%2Fapp-context-flags.md), say) |
+| `(signal) => Promise` | the promise resolves; `signal` aborts when the step ends |
+| `'next'` | the person presses Got it or Enter. Use it for a step that only explains |
 
 ## The spotlight
 
@@ -129,12 +129,16 @@ Each annotation uses the same kinds of target as a step and tracks it live; one 
 
 An arrow runs between the edges of its two targets along a curve that leaves both clear, and its head and `label` follow. In a right-to-left page the curve bends the other way, so it looks mirrored. `from` and `to` can be points, so an arrow can point at a spot with no element.
 
+## What people see
+
+The callout is one short line. Under it are small dots for the progress, **Skip tour** as plain text (`.x3-plain`; "Skip" in the bar) and, on a step that only explains, **Got it**. When it sits just beside its target it points at it with a tail. In a very small room the line scrolls; beside a target too big to leave room it is a one-line bar along the screen's edge.
+
 ## Keyboard, focus and screen readers
 
-- Each step is a `dialog` named by its title and described by its body and the target's name ("Pointing at: Save"). Focus moves to it on every step and returns to where it was when the tour ends. A polite status announces "Step 2 of 5" and the title.
-- Tab cycles through the callout's buttons and the focusable parts of the holes (an element with `tabindex="-1"` is not a stop). Skip, Back and Next stay on one row, with the step count above them, down to 320 px wide and at large text: when they do not fit, Back becomes an arrow and Skip becomes "Skip", and in a very small room the card is compact (tight padding, no count, the title spoken rather than drawn) with its body scrolling. Keys pressed with focus elsewhere are swallowed unless the step's `keys` allows them. Typing into a spotlit field works.
-- Escape follows the `escape` option.
-- Callout text and buttons use the interface language ([i18n](./?c=%2Fi18n.md)); `title` and `body` are yours to translate. In forced colours the dim, rings and arrows use system colours. Reduced motion removes the callout's entrance, the arrow draw-on and the finger's travel. The callout scrolls inside the viewport at large text sizes.
+- Each step is a `dialog`, named by its title (or "Guided tour") and described by its text and the target's name ("Pointing at: Save"). Focus moves to it on every step and returns to where it was when the tour ends. A polite status says the line and the position ("2 of 5"); the dots are hidden from screen readers.
+- On the callout, Enter is Got it, and Backspace or Alt+← goes back a step (there is no Back button). Escape follows the `escape` option.
+- Tab cycles through the callout's buttons and the focusable parts of the holes (an element with `tabindex="-1"` is not a stop). Keys pressed with focus elsewhere are swallowed unless the step's `keys` allows them. Typing into a spotlit field works.
+- Callout text and buttons use the interface language ([i18n](./?c=%2Fi18n.md)); `title` and `text` are yours to translate. In forced colours the dim, rings and arrows use system colours. Reduced motion removes the callout's entrance, the arrow draw-on and the finger's travel.
 
 ## Theming
 
@@ -144,8 +148,8 @@ The tour renders in a shadow root on `[data-x3-tour]`, so page CSS does not leak
 |---|---|
 | `backdrop` | The dim (or each of the four panes) |
 | `hole` | The outline around a hole |
-| `callout`, `title`, `body`, `count`, `actions` | The callout and its pieces |
-| `skip`, `back`, `next` | Its buttons |
+| `callout`, `title`, `text`, `dots`, `actions` | The callout and its pieces |
+| `skip`, `next` | Skip tour and Got it |
 | `arrow`, `label`, `ring`, `finger`, `trail` | Annotations |
 
 ```css

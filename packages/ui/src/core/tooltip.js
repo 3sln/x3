@@ -52,7 +52,7 @@ export function startTooltips(ui) {
   // touch mode: nothing hovers (an over/out inside one shadow root never reaches the window, where touch mode makes every pointer a finger)
   let tip = null, timer = 0, hideTimer = 0, warmUntil = 0, current = null, lastPointer = ui.options.input || 'mouse', viaFocus = false;
   const get = () => {
-    if (!tip) { tip = doc.createElement('x3ui-tooltip'); tip.adopt([ui.css.base, ui.css.tooltip].filter(Boolean)); }
+    if (!tip) { tip = doc.createElement('x3ui-tooltip'); tip.adopt([...ui.css.shadow, ui.css.tooltip].filter(Boolean)); }
     const host = ui.layers.topModal?.container ?? doc.body; // a modal makes everything outside it inert
     if (tip.parentNode !== host) { tip.hide(); host.append(tip); }
     return tip;

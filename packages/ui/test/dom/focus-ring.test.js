@@ -115,7 +115,7 @@ describe('focus rings: only for the keyboard', function () {
     expect(active(), 'the sheet took focus').to.equal(pop);
     expect(ringed(), 'sheet').to.deep.equal([]);
     pop.hide();
-    const t = tour(ui, {id: `ring${Date.now()}`, steps: [{id: 'a', title: 'A', body: 'Step', target: go}]});
+    const t = tour(ui, {id: `ring${Date.now()}`, steps: [{id: 'a', title: 'A', text: 'Step', target: go}]});
     go.onclick = () => t.start();
     await click(...centre(go));
     const callout = () => overlay(ui).element?.querySelector('[data-x3-tour]')?.shadowRoot?.querySelector('.x3tour-callout');

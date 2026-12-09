@@ -112,7 +112,7 @@ export function createPick(ui, options, sheet, live) {
 
   const host = h('div', {'data-x3-surface': '', style: 'display:contents'});
   const root = host.attachShadow({mode: 'open'});
-  root.adoptedStyleSheets = [ui.css.norm, ui.css.base, sheet];
+  root.adoptedStyleSheets = [...ui.css.shadow, sheet];
   const listId = `x3pick-${++uid}`;
   const input = h('input', {type: 'text', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': listId, 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false'});
   const crumb = h('button', {class: 'crumb', type: 'button', hidden: ''});

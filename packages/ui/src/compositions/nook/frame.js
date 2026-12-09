@@ -117,7 +117,7 @@ export function defineNook(ui, driver) {
 function build(win, ui, D) {
   let doc = ui.doc, S = shared(ui);
   const frames = new Set();
-  const adopt = (root, norm) => { root.adoptedStyleSheets = [...(norm ? [ui.css.norm] : []), ui.css.base, D.css.frame]; }; // the overlay's buttons and fields need the reset
+  const adopt = root => { root.adoptedStyleSheets = [...ui.css.shadow, D.css.frame]; };
 
   win.customElements.define('x3ui-nook-frame', class X3NookFrame extends win.HTMLElement {
     static observedAttributes = ['app', 'default', 'optional', 'hand', 'blocked-portrait', 'blocked-landscape', 'swipe-zone', 'hint'];
@@ -379,7 +379,7 @@ function build(win, ui, D) {
       D.frame = this;
       frames.add(this);
       this.#offs.push(D.drivers.tutorial?.attach(this, ui) ?? (() => {}));
-      adopt(this.#root, true);
+      adopt(this.#root);
       this.#prefs = null;
       this.#vp = null;
       const T = s => ui.i18n.cell(this, t => t(s), 'x3ui.nook'), st = this.#state, group = T('Nook');

@@ -47,11 +47,12 @@ function build(doc, options) {
 
   // Sheets. Tokens are adopted internally and never exposed (they inherit through shadow roots).
   const tokens = make(tokensCss());
-  const css = {norm: make(normCss()), base: make(baseCss()), anim: animSheet(doc, {prelude: LAYERS})};
+  // `shadow`: what every library shadow root adopts first, the reset and base
+  const norm = make(normCss()), base = make(baseCss()), css = {norm, base, anim: animSheet(doc, {prelude: LAYERS}), shadow: [norm, base]};
   // If the server sent <style data-x3ui>, it stays (no swap, no flash): adopt only anim, so
   // runtime defineMotion() still reaches the document.
   const served = !!doc.querySelector('style[data-x3ui]');
-  const adopted = served ? [css.anim] : [css.norm, tokens, css.base, css.anim].filter(s => options.norm !== false || s !== css.norm);
+  const adopted = served ? [css.anim] : [norm, tokens, base, css.anim].filter(s => options.norm !== false || s !== norm);
 
   // `input: 'touch'` (a phone demo, a kiosk): the document behaves as touch whatever pointer it really has. The mouse is a finger
   // (every pointer event says `touch`), nothing hovers, and the input queries answer coarse.

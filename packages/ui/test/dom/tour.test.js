@@ -45,7 +45,7 @@ const button = part => q(`[part=${part}]`);
 describe('@3sln/ui/tour: spotlight and blocking', () => {
   it('lets presses into a hole reach the target and blocks everything else', async () => {
     const a = at('a', 60, 140), b = at('b', 60, 320);
-    await begin({steps: [{id: 'one', title: 'The A button', body: 'Press it.', target: a, advance: {event: 'click'}}]});
+    await begin({steps: [{id: 'one', title: 'The A button', text: 'Press it.', target: a, advance: {event: 'click'}}]});
     await frames(2);
     expect(topAt(centre(a).x, centre(a).y), 'a hit test in the hole reaches the target').to.equal(a);
     expect(topAt(centre(b).x, centre(b).y)).to.equal(q('.x3tour-dim'));
@@ -60,7 +60,7 @@ describe('@3sln/ui/tour: spotlight and blocking', () => {
     const pop = mk('<div popover="auto" style="inset:0;margin:0;inline-size:100vw;block-size:100vh;border:0">popover</div>');
     pop.showPopover();
     cleanup.push(() => { try { pop.hidePopover(); } catch { /* closed */ } });
-    const {t} = await begin({steps: [{id: 'one', title: 'Hello', body: 'No target.'}, {id: 'two', target: a}]});
+    const {t} = await begin({steps: [{id: 'one', title: 'Hello', text: 'No target.'}, {id: 'two', target: a}]});
     const next = button('next'), r = next.getBoundingClientRect();
     expect(topAt(r.left + r.width / 2, r.top + r.height / 2)).to.equal(next);
     expect(topAt(centre(a).x, centre(a).y), 'no hole: the page is blocked').to.equal(q('.x3tour-dim'));
@@ -155,25 +155,60 @@ describe('@3sln/ui/tour: steps', () => {
     expect(await until(() => t.step === 'c')).to.equal(true);
     expect(log).to.deep.equal(['before a', 'after a', 'before c']);
     expect(button('next').textContent, 'the last shown step says Done').to.equal('Done');
-    expect(button('back').hidden).to.equal(false);
+    expect(button('back'), 'there is no Back button').to.equal(null);
     await t.back();
     expect(await until(() => t.step === 'a')).to.equal(true);
-    expect(button('back').hidden, 'no Back on the first step').to.equal(true);
     await t.goTo('c');
     expect(await until(() => t.step === 'c')).to.equal(true);
   });
 
-  it('names the callout, announces the step and counts', async () => {
+  it('names the callout by its title (bold, on the line), describes it, shows dots and announces the position', async () => {
     const a = at('a', 60, 140);
     a.setAttribute('aria-label', 'Add item');
-    await begin({steps: [{id: 'one', title: 'Add things', body: 'Use this.', target: a}, {id: 'two', title: 'Then', body: 'More.'}]});
+    await begin({steps: [{id: 'one', title: 'Add things', text: 'Use this.', target: a}, {id: 'two', title: 'Then', text: 'More.'}]});
     const c = callout();
     expect(c.getAttribute('role')).to.equal('dialog');
     expect(sr().getElementById(c.getAttribute('aria-labelledby')).textContent).to.equal('Add things');
+    expect(q('[part=title]').tagName, 'the title is bold text on the line, not a heading').to.equal('B');
+    expect(q('[part=title]').parentElement).to.equal(q('[part=text]').parentElement);
     expect(c.getAttribute('aria-describedby').split(' ').map(i => sr().getElementById(i).textContent).join('|')).to.equal('Use this.|Pointing at: Add item');
-    expect(q('.x3tour-count').textContent).to.equal('Step 1 of 2');
-    expect(q('[role=status]').textContent).to.equal('Step 1 of 2. Add things');
+    const dots = q('[part=dots]');
+    expect(dots.getAttribute('aria-hidden')).to.equal('true');
+    expect(dots.children.length).to.equal(2);
+    expect([...dots.children].map(d => d.hasAttribute('data-on'))).to.deep.equal([true, false]);
+    expect(q('[role=status]').textContent).to.equal('1 of 2. Add things');
+    expect(c.textContent, 'no "Step x of y" text').to.not.match(/Step/);
     expect(active(), 'focus moves to the callout').to.equal(c);
+  });
+
+  it('a step with only text has no heading: one line, named "Guided tour"', async () => {
+    await begin({steps: [{id: 'one', text: 'Just a line.'}, {id: 'two', text: 'Another.'}]});
+    const c = callout();
+    expect(c.querySelector('h1,h2,h3,[role=heading]'), 'no heading').to.equal(null);
+    expect(q('[part=title]').hidden).to.equal(true);
+    expect(c.getAttribute('aria-label')).to.equal('Guided tour');
+    expect(c.hasAttribute('aria-labelledby')).to.equal(false);
+    expect(q('[part=text]').textContent).to.equal('Just a line.');
+    expect(q('[role=status]').textContent).to.equal('1 of 2. Just a line.');
+    const line = q('.x3tour-line').getBoundingClientRect();
+    expect(line.height, 'one line of text').to.be.lessThan(parseFloat(getComputedStyle(q('.x3tour-line')).lineHeight) * 1.6 + 12);
+    expect(c.getBoundingClientRect().width, 'about 18rem at most').to.be.at.most(18 * 16 + 1);
+  });
+
+  it('points at its target with a tail when it sits beside it, and not when it is centred', async () => {
+    const a = at('a', 200, 140);
+    const {t} = await begin({steps: [{id: 'one', text: 'Below.', target: a, placement: 'bottom'}, {id: 'two', text: 'Above.', target: a, placement: 'top'}, {id: 'three', text: 'Nowhere.'}]});
+    await frames(3);
+    const tail = () => { const c = callout(), cs = getComputedStyle(c, '::before'), r = c.getBoundingClientRect(); return {side: c.dataset.side, x: r.left + parseFloat(cs.left), y: r.top + parseFloat(cs.top) - r.top, h: r.height, content: cs.content}; };
+    expect(tail().side, 'below the target: the tail is on the top edge').to.equal('b');
+    expect(tail().content).to.not.equal('none');
+    expect(tail().x, 'at the middle of what they share').to.be.closeTo(centre(a).x, 4);
+    expect(tail().y, 'on the top edge').to.be.closeTo(0, 1);
+    await t.next(); await until(() => t.step === 'two'); await frames(3);
+    expect(tail().side).to.equal('t');
+    expect(tail().y, 'above the target: on the bottom edge').to.be.closeTo(tail().h, 1);
+    await t.next(); await until(() => t.step === 'three'); await frames(3);
+    expect(callout().hasAttribute('data-side'), 'no target: no tail').to.equal(false);
   });
 
   it('places the callout beside its target inside the viewport, and centres it with no target', async () => {
@@ -195,8 +230,8 @@ describe('@3sln/ui/tour: steps', () => {
 describe('@3sln/ui/tour: advance', () => {
   it('waits for a real click on its target, then moves on', async () => {
     const a = at('a', 60, 140);
-    const {t} = await begin({steps: [{id: 'one', title: 'Click it', target: a, advance: {event: 'click'}}, {id: 'two', title: 'Done'}]});
-    expect(button('next').hidden, 'no Next while it waits for the person').to.equal(true);
+    const {t} = await begin({steps: [{id: 'one', title: 'Click it', target: a}, {id: 'two', title: 'Done'}]});
+    expect(button('next').hidden, 'a button target: no Got it, the press moves it on').to.equal(true);
     await click(a);
     expect(a.clicks, 'the app still got its click').to.equal(1);
     expect(await until(() => t.step === 'two')).to.equal(true);
@@ -215,6 +250,90 @@ describe('@3sln/ui/tour: advance', () => {
     expect(await until(() => t.step === 'three')).to.equal(true);
     expect(window.__aborted, 'the step\'s signal aborts when it ends').to.equal(true);
     delete window.__resolveTour; delete window.__aborted;
+  });
+});
+
+describe('@3sln/ui/tour: moving on by doing', () => {
+  it('advances when a command runs, here from its key', async () => {
+    let ran = 0;
+    const off = ui.commands.register({name: 'tt.go', label: 'Go', keys: ['Alt+Shift+Q'], run: () => ran++});
+    cleanup.push(off);
+    const {t} = await begin({steps: [{id: 'one', text: 'Press Alt+Shift+Q.', advance: {command: 'tt.go'}}, {id: 'two', text: 'Done.'}]});
+    expect(button('next').hidden).to.equal(true);
+    await sendKeys({press: 'Alt+Shift+KeyQ'});
+    expect(await until(() => t.step === 'two'), 'the command ran from its key and the tour moved on').to.equal(true);
+    expect(ran).to.equal(1);
+  });
+
+  it('advances when a cell becomes true', async () => {
+    let v = false;
+    const fns = new Set(), flag = {onDirty: f => { fns.add(f); return () => fns.delete(f); }, getValue: () => v};
+    const {t} = await begin({steps: [{id: 'one', text: 'Turn it on.', advance: {when: flag}}, {id: 'two', text: 'Done.'}]});
+    expect(button('next').hidden).to.equal(true);
+    await sleep(50);
+    expect(t.step).to.equal('one');
+    v = true; fns.forEach(f => f());
+    expect(await until(() => t.step === 'two')).to.equal(true);
+    expect(fns.size, 'the step lets go of the cell').to.equal(0);
+  });
+
+  it('an informational step shows Got it (Done on the last); Enter on the callout advances it', async () => {
+    const a = at('a', 60, 140, 200, 60, 'div');
+    const {t, done} = await begin({steps: [{id: 'one', text: 'Look.', target: a}, {id: 'two', text: 'Last.'}]});
+    expect(button('next').hidden, 'a target that is not a control: Got it').to.equal(false);
+    expect(button('next').textContent).to.equal('Got it');
+    expect(active()).to.equal(callout());
+    await sendKeys({press: 'Enter'});
+    expect(await until(() => t.step === 'two')).to.equal(true);
+    expect(button('next').textContent).to.equal('Done');
+    await sendKeys({press: 'Enter'});
+    expect(await done).to.equal('done');
+  });
+
+  it('Enter does not skip an action step; Alt+← and Backspace on the callout go back', async () => {
+    const a = at('a', 60, 140);
+    const {t} = await begin({steps: [{id: 'one', text: 'Read.'}, {id: 'two', text: 'Press A.', target: a}]});
+    await t.next();
+    await until(() => t.step === 'two');
+    await sendKeys({press: 'Enter'});
+    await sleep(50);
+    expect(t.step, 'Enter is Got it only on a step that only explains').to.equal('two');
+    await sendKeys({press: 'Alt+ArrowLeft'});
+    expect(await until(() => t.step === 'one'), 'Alt+← goes back').to.equal(true);
+    await t.next();
+    await until(() => t.step === 'two' && active() === callout());
+    await sendKeys({press: 'Backspace'});
+    expect(await until(() => t.step === 'one'), 'Backspace goes back').to.equal(true);
+  });
+
+  it('Skip tour is a plain text button that ends the tour, and so does Escape; there is no Back button', async () => {
+    const {done} = await begin({steps: [{id: 'one', text: 'A.'}, {id: 'two', text: 'B.'}]});
+    const skip = button('skip');
+    expect(skip.textContent).to.equal('Skip tour');
+    expect(skip.classList.contains('x3-plain')).to.equal(true);
+    const st = getComputedStyle(skip);
+    expect([st.borderTopWidth, st.backgroundColor], 'no border, no ground at rest').to.deep.equal(['0px', 'rgba(0, 0, 0, 0)']);
+    expect(q('[part=back]'), 'no Back button').to.equal(null);
+    skip.click();
+    expect(await done).to.equal('skipped');
+    const {done: d2} = await begin({steps: [{id: 'one', text: 'A.'}]});
+    await sendKeys({press: 'Escape'});
+    expect(await d2).to.equal('skipped');
+  });
+
+  it('stepping through with the mouse shows no focus ring on any button', async () => {
+    const a = at('a', 60, 140);
+    await sendKeys({press: 'Shift'}); // a key pressed earlier in the page
+    const {t, done} = await begin({steps: [{id: 'one', text: 'Read.'}, {id: 'two', text: 'Press A.', target: a}, {id: 'three', text: 'Last.'}]});
+    const ringed = () => qa('button').filter(b => b.matches(':focus-visible'));
+    await click(button('next'));
+    expect(await until(() => t.step === 'two')).to.equal(true);
+    expect(ringed()).to.deep.equal([]);
+    await click(a);
+    expect(await until(() => t.step === 'three')).to.equal(true);
+    expect(ringed()).to.deep.equal([]);
+    await click(button('next'));
+    expect(await done).to.equal('done');
   });
 });
 
@@ -409,7 +528,7 @@ describe('@3sln/ui/tour: layering above ui overlays', () => {
 });
 
 describe('the onboarding demo (mounted in a shadow root)', () => {
-  it('runs end to end: Next, a real click on Filter, a step over the open popover, Done', async () => {
+  it('runs end to end: Got it, a press on New note, Got it, a press on Filter, ticking a box, Done', async () => {
     const {default: demo} = await import('../../../../deck/demos/tour.js');
     localStorage.removeItem('x3ui:v1:app:app:tour:notes-demo');
     const hostEl = mk('<div></div>'), root = hostEl.attachShadow({mode: 'open'}), ac = new AbortController();
@@ -420,25 +539,26 @@ describe('the onboarding demo (mounted in a shadow root)', () => {
     const $ = s => root.querySelector(s);
     $('#start').click();
     expect(await until(shown)).to.equal(true);
-    const step = () => q('[part=title]').textContent;
-    expect(step()).to.equal('Welcome to Notes');
+    const step = () => q('[part=text]').textContent;
+    expect(step()).to.match(/^A short tour/);
     button('next').click();
-    expect(await until(() => step() === 'Start here')).to.equal(true);
-    button('next').click();
-    expect(await until(() => step() === 'Where it goes')).to.equal(true);
+    expect(await until(() => step().startsWith('Press New note'))).to.equal(true);
+    expect(button('next').hidden).to.equal(true);
+    await click($('#new'));
+    expect(await until(() => step().startsWith('Your list'))).to.equal(true);
+    expect($('#preview').textContent, 'the app got its click').to.equal('Untitled note');
     expect(qa('.x3tour-hole').filter(h => !h.hidden).length, 'two holes').to.equal(2);
     expect(q('.x3tour-arrow:not([hidden])'), 'an arrow from the button to the panel').to.not.equal(null);
     button('next').click();
-    expect(await until(() => step() === 'Try the filter')).to.equal(true);
-    expect(button('next').hidden).to.equal(true);
+    expect(await until(() => step().startsWith('narrows'))).to.equal(true);
     await click($('#filter'));
-    expect(await until(() => step() === 'Narrow the list')).to.equal(true);
+    expect(await until(() => step() === 'Tick Pinned only.')).to.equal(true);
     expect($('#fp').open, 'the popover is open under the tour').to.equal(true);
     await frames(3);
     const r = callout().getBoundingClientRect();
     expect(callout().contains(topAt(r.left + r.width / 2, r.top + 4)), 'the callout is above the popover').to.equal(true);
-    button('next').click();
-    expect(await until(() => step() === 'That is it')).to.equal(true);
+    await click($('#pinned'));
+    expect(await until(() => step().startsWith('That is it'))).to.equal(true);
     expect(button('next').textContent).to.equal('Done');
     button('next').click();
     expect(await until(() => !host())).to.equal(true);

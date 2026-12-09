@@ -25,7 +25,7 @@ How to lay out a screen with the [tokens](./?c=%2Ftokens.md). Pick every value f
 - **De-emphasise with colour tokens, never opacity or thin weights.** `opacity: .6` on text bypasses the contrast floors. Use `fg-muted` or `fg-subtle`.
 - **Balance icons and labels.** An icon next to its label is `fg-muted`, the label `fg`. Toolbar icons are `fg-muted` and turn `fg` on hover.
 - **Tag by structure, size by hierarchy.** A settings view's `<h1>` is `text-lg` or `text-xl`, not 32px. Section titles are `text-md` strong, or a `text-xs` uppercase eyebrow in `fg-muted` with `tracking-caps`. Save big type for content: the flashcard prompt, the book title on the player stage.
-- **Actions by hierarchy.** One `.x3-primary` per view, then `.x3-secondary`, then `.x3-quiet`.
+- **Actions by hierarchy.** One `.x3-primary` per view, then `.x3-secondary`, then `.x3-quiet`, then `.x3-plain` (plain text) for a way out that should not compete (Skip tour).
 
 ### Label only when context can't
 

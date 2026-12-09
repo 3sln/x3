@@ -220,7 +220,7 @@ describe('light dismiss: ui owns it', () => {
     const trigger = at('trig', 20, 20);
     const m = mk('<x3ui-menu presentation="popover"><button>One</button><button>Two</button></x3ui-menu>');
     cleanup.push(() => { try { m.hidePopover(); } catch { /* closed */ } });
-    const t = tour(ui, {id: 'ld' + Date.now(), steps: [{id: 's', title: 'Menu', body: 'This menu.', target: m, before: () => m.show(trigger)}]});
+    const t = tour(ui, {id: 'ld' + Date.now(), steps: [{id: 's', title: 'Menu', text: 'This menu.', target: m, before: () => m.show(trigger)}]});
     t.start();
     cleanup.push(() => t.stop());
     const sr = () => overlay(ui).element?.querySelector('[data-x3-tour]')?.shadowRoot;

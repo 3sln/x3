@@ -109,7 +109,7 @@ function define(win) {
       const ui = this.#ui = uiOf(this);
       if (!ui) return;
       const driver = driverOf('toolbar', this), cmds = this.#cmds = ui.commands;
-      this.shadowRoot.adoptedStyleSheets = [ui.css.norm, ui.css.base, driver?.css.toolbar].filter(Boolean);
+      this.shadowRoot.adoptedStyleSheets = [...ui.css.shadow, driver?.css.toolbar].filter(Boolean);
       if (!this.hasAttribute('role')) this.setAttribute('role', 'toolbar');
       const label = () => {
         const text = i18n.text(this, tr => tr('More actions'), 'x3ui');

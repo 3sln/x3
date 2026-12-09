@@ -216,7 +216,7 @@ function define(win) {
       }
       if (ui && !this.#ready) {
         this.#ready = true;
-        this.shadowRoot.adoptedStyleSheets = [ui.css.norm, ui.css.base, driverOf('select', this)?.css.select].filter(Boolean);
+        this.shadowRoot.adoptedStyleSheets = [...ui.css.shadow, driverOf('select', this)?.css.select].filter(Boolean);
         this.#unwatch = i18n.watch(this, () => this.#sync());
       } else if (DEV && !ui) console.warn('x3ui-select: install(document) from @3sln/ui, then @3sln/ui/select, first.');
       if (isCell(this.#src)) this.#off = this.#src.onDirty(() => this.#fromSrc());

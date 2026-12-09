@@ -73,7 +73,7 @@ export default driver => {
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
     const ui = installOnDevice(doc, {app: 'nook-touch-demo'}), {commands, prefs: preferences} = ui, toaster = toast.install(ui), n = nook.install(ui, {toast: toaster, tutorial: tutorial({
-      steps: [{id: 'speed', target: {command: 'player.speed'}, title: 'Speed lives here', body: 'Listening faster or slower is one tap away. Set it per book, or for everything.'}], // the app's own step
+      steps: [{id: 'speed', target: {command: 'player.speed'}, text: 'Speed: listen faster or slower, per book or for everything.'}], // the app's own step
     })});
     const replay = Object.assign(container.ownerDocument.createElement('button'), {type: 'button', className: 'x3-secondary', textContent: 'Replay tour'});
     replay.addEventListener('click', () => n.frame.tour(), {signal});

@@ -1,9 +1,10 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
+import {cell} from '@3sln/dodo/reactive';
 import {tour} from '@3sln/ui/tour';
 
-// A small notes app with a six-step onboarding tour: a welcome, a spotlight, an arrow from a button to the panel
-// it fills, a step that waits for a real click on Filter, a step over the filter popover it opened, and a goodbye.
+// A small notes app with a six-step onboarding tour: a welcome, a press on New note, an arrow from the button to the
+// panel it fills, a press on Filter, a step over the popover it opened that moves on when a box is ticked (a cell), and a goodbye.
 export default driver => {
   driver.panel('Onboarding tour', (container, signal) => {
     const ui = adopt(container);
@@ -31,29 +32,29 @@ export default driver => {
       </div>`;
     const {steps, narrate} = explain(container);
     container.prepend(steps(
-      'Press <b>Take the tour</b>. Next and Back step through it; <kbd>Esc</kbd> skips.',
-      'On the Filter step, press the real <b>Filter</b> button: the tour waits for you.',
+      'Press <b>Take the tour</b>. A step that points at a control moves on when you use it; a step that only explains has <b>Got it</b> (or <kbd>Enter</kbd>). <kbd>Esc</kbd> or <b>Skip tour</b> ends it.',
+      'Press the real <b>New note</b> and <b>Filter</b> buttons, and tick <b>Pinned only</b>: each moves the tour on.',
       'Finish or skip, then press the button again: the tour remembers it was seen (see the line below).'));
     const say = narrate();
     const $ = s => container.querySelector(s);
     const pop = $('#fp');
+    const pinned = cell(false); // "Pinned only" as a cell: the step over the popover moves on when it turns true
+    $('#pinned').addEventListener('change', e => pinned.setValue(e.target.checked), {signal});
 
     const t = tour(ui, {
       id: 'notes-demo',
       persist: true,
       steps: [
-        {id: 'welcome', title: 'Welcome to Notes', body: 'A short tour of the four things you need. Skip it any time with Escape.'},
-        {id: 'new', title: 'Start here', body: 'New note opens an empty note in the preview.', target: () => $('#new'), placement: 'bottom-end'},
-        {id: 'flow', title: 'Where it goes', body: 'Your list is on the left and the open note on the right.',
+        {id: 'welcome', text: 'A short tour of Notes.'},
+        {id: 'new', text: 'Press New note to start one.', target: () => $('#new'), placement: 'bottom-end'},
+        {id: 'flow', text: 'Your list is on the left, the open note on the right.',
           holes: [() => $('#list'), () => $('#preview')], target: () => $('#preview'), placement: 'bottom',
           annotations: [{from: () => $('#new'), to: () => $('#preview'), label: 'Opens here', bend: 0.3}]},
-        {id: 'filter', title: 'Try the filter', body: 'Press Filter to open it. The tour moves on when you do.', target: () => $('#filter'), placement: 'bottom-end',
-          advance: {event: 'click'}},
-        {id: 'menu', title: 'Narrow the list', body: 'Tick a box to filter the list. The popover stays open while the tour explains it.',
-          target: () => pop.querySelector('form'), placement: 'start',
-          before: () => { if (!pop.open) pop.show($('#filter')); },
+        {id: 'filter', title: 'Filter', text: 'narrows the list. Press it.', target: () => $('#filter'), placement: 'bottom-end'},
+        {id: 'menu', text: 'Tick Pinned only.', target: () => pop.querySelector('form'), placement: 'start',
+          before: () => { if (!pop.open) pop.show($('#filter')); }, advance: {when: pinned},
           annotations: [{type: 'ring', target: () => pop.querySelector('#pinned'), padding: 4}], after: () => pop.hide()},
-        {id: 'done', title: 'That is it', body: 'Replay it from the button below the list.'},
+        {id: 'done', text: 'That is it. Replay it from the button below the list.'},
       ],
       onEnd: reason => say(reason === 'done' ? 'Finished: the tour is remembered as seen, so an app would not offer it again.'
         : reason === 'skipped' ? 'Skipped (also remembered as seen).' : 'Stopped (not remembered).'),
