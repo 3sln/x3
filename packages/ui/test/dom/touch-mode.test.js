@@ -137,6 +137,28 @@ describe('touch mode: the document behaves as touch', () => {
     expect(await make()).to.equal('popover');
   });
 
+  it('in touch mode a press on a select sheet\'s scrim closes it and never reaches the page under it', async () => {
+    const p = await page('touch', '<button id="pg" style="position:fixed;left:0;top:0;width:100%;height:120px;margin:0">page</button>');
+    installSelect(p.ui);
+    const seen = [];
+    for (const t of ['pointerdown', 'mousedown', 'click', 'focus']) p.$('#pg').addEventListener(t, () => seen.push(t));
+    const el = p.doc.createElement('x3ui-select');
+    el.setAttribute('aria-label', 'Items');
+    el.options = [{value: 'a', label: 'Apple'}, {value: 'b', label: 'Banana'}];
+    el.style.cssText = 'position:fixed;left:24px;top:200px';
+    p.doc.body.append(el);
+    await frames(2);
+    const c = p.at(el.shadowRoot.querySelector('.trigger'));
+    await mouse('click', c.x, c.y);
+    expect(await until(() => el.open)).to.equal(true);
+    expect(el.shadowRoot.querySelector('x3ui-popover').presentation).to.equal('sheet');
+    await sleep(400);
+    await mouse('click', 190, 30); // the scrim, over the page button
+    expect(await until(() => !el.open), 'the sheet closes').to.equal(true);
+    await sleep(150);
+    expect(seen, 'the page button saw nothing').to.deep.equal([]);
+  });
+
   it('the coarse-pointer rules apply in touch mode too: kbd hidden, dialog checkbox rows and toast buttons take the touch size', async () => {
     const html = '<button id="b" class="x3-secondary">Go <kbd>K</kbd></button><dialog id="d" open><label id="l"><input type="checkbox"> Remember</label></dialog>';
     const t = await page('touch', html), d = await page(undefined, html, 400);

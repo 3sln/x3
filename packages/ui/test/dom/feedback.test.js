@@ -1444,19 +1444,59 @@ describe('@3sln/ui/feedback on a phone', () => {
     expect(offered(d)).to.deep.equal(['Capture app view', 'Screenshot', 'File', '-', 'Discard draft']);
   });
 
-  it('a press on the scrim keeps a sheet holding a draft; an empty one closes', async () => {
+  it('a press on the scrim keeps a sheet holding a draft; an empty one closes; the page under the scrim never sees either', async () => {
     await phone(390, 844);
-    const {fb, d} = await make();
+    const pg = document.body.appendChild(document.createElement('button')), seen = [];
+    pg.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:200px;margin:0';
+    after = () => pg.remove();
+    for (const t of ['pointerdown', 'mousedown', 'click', 'focus']) pg.addEventListener(t, () => seen.push(t));
+    const {d} = await make({capture: session()});
     await settled(d);
+    expect(d.hasAttribute('data-x3-keep-open'), 'empty: presses close it').to.equal(false);
     type(d, 'half a thought');
+    expect(d.hasAttribute('data-x3-keep-open'), 'a draft: presses do not').to.equal(true);
     await executeServerCommand('mouse', {type: 'click', x: 200, y: 40});
     await sleep(250);
     expect(shown(d), 'the draft stays in front of the person').to.equal(true);
+    plus(d).click(); // the (+) menu, a sheet of its own over the composer: its scrim still closes it
+    expect(await until(() => menuOf(d).open)).to.equal(true);
+    await settled(menuOf(d));
+    await executeServerCommand('mouse', {type: 'click', x: 200, y: 40});
+    expect(await until(() => !menuOf(d).open), 'the menu closes').to.equal(true);
+    await sleep(100);
+    expect(shown(d), 'the composer stays').to.equal(true);
     type(d, '');
     await executeServerCommand('mouse', {type: 'click', x: 200, y: 40});
     expect(await until(() => !shown(d))).to.equal(true);
-    void fb;
+    await sleep(100);
+    expect(seen, 'the page under the scrim saw nothing').to.deep.equal([]);
   });
+
+  for (const dir of ['ltr', 'rtl']) {
+    it(`the text starts a short gap after (+), and (+) and Send stay on the last line as the box grows (${dir})`, async () => {
+      await phone(390, 844);
+      root.dir = dir;
+      after = () => root.removeAttribute('dir');
+      const {d} = await make();
+      await settled(d);
+      const glyph = plus(d).querySelector('x3ui-icon').getBoundingClientRect(), t = box(d), tr = t.getBoundingClientRect(), cs = getComputedStyle(t);
+      const start = dir === 'rtl' ? tr.right - parseFloat(cs.paddingRight) : tr.left + parseFloat(cs.paddingLeft);
+      const gap = dir === 'rtl' ? glyph.left - start : start - glyph.right;
+      expect(gap, 'the text starts right after (+)').to.be.within(4, 14);
+      for (const v of ['one', 'one\ntwo\nthree\nfour']) {
+        type(d, v);
+        await sleep(60);
+        const b = t.getBoundingClientRect(), line = parseFloat(cs.lineHeight), pb = parseFloat(cs.paddingBottom);
+        const last = b.bottom - pb - line / 2; // the middle of the last line
+        for (const [what, el] of [['(+)', plus(d)], ['Send', sendBtn(d)]]) {
+          const r = el.getBoundingClientRect();
+          expect(Math.abs((r.top + r.bottom) / 2 - last), `${what} on the last line (${v.split('\n').length} lines)`).to.be.below(2);
+        }
+      }
+      const s = sendBtn(d).getBoundingClientRect(), p = plus(d).getBoundingClientRect();
+      expect(dir === 'rtl' ? p.left > s.left : p.left < s.left, '(+) at the start, Send at the end').to.equal(true);
+    });
+  }
 
   it('touch mode on a wide screen is a sheet too', async () => {
     root.setAttribute('data-x3-input', 'touch');

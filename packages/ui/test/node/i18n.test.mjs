@@ -102,6 +102,23 @@ test('refresh(root) only touches watchers under root', () => {
   assert.equal(i.refresh(a), 1);
 });
 
+test('watch: several watchers per element, each with its own unwatch', () => {
+  const i = createI18n();
+  const a = el(null);
+  const hit = [];
+  const un1 = i.watch(a, () => hit.push(1));
+  const un2 = i.watch(a, () => hit.push(2));
+  assert.equal(i.refresh(), 2);
+  assert.deepEqual(hit, [1, 2]);
+  un1();
+  hit.length = 0;
+  assert.equal(i.refresh(a), 1);
+  assert.deepEqual(hit, [2], 'the second watcher outlives the first one\'s unwatch');
+  un2();
+  un2();
+  assert.equal(i.refresh(), 0);
+});
+
 test('onMissing: once per message, never for source locale, silent while loading', async () => {
   const calls = [];
   const i = createI18n({

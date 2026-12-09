@@ -22,6 +22,8 @@ export function createLayers(doc) {
   let armed = false;
 
   const isPopover = el => el.hasAttribute('popover');
+  /** `n` and its ancestors, through shadow hosts. */
+  const chain = n => { const a = []; for (; n; n = n.parentNode || n.host) a.push(n); return a; };
   const isOpen = el => isPopover(el) ? el.matches(':popover-open') : !!el.open;
   const seqOf = el => { let s = seqs.get(el); if (s == null) seqs.set(el, s = ++counter); return s; };
 
@@ -47,7 +49,7 @@ export function createLayers(doc) {
   const live = p => p.container.isConnected && (!(isPopover(p.container) || p.container.localName === 'dialog') || isOpen(p.container));
   const list = () => [...pushed.filter(live), ...natives()].sort((a, b) => a.seq - b.seq);
   function compute() {
-    return list().map(e => Object.freeze({el: e.el, container: e.container, modal: e.modal, passive: e.passive, surface: e.surface, native: !!e.native}));
+    return list().map(({seq, ...e}) => Object.freeze({...e, native: !!e.native}));
   }
   const signature = now => now.map(e => `${e.seq}${e.modal ? 'm' : ''}${e.passive ? 'p' : ''}${e.surface ? 's' : ''}`).join(',');
   function refresh() {
@@ -62,10 +64,7 @@ export function createLayers(doc) {
     target.dispatchEvent(ev);
   }
 
-  const inside = (entry, node) => {
-    for (let n = node; n; n = n.parentNode || n.host) if (n === entry.container || n === entry.el) return true;
-    return false;
-  };
+  const inside = (entry, node) => chain(node).some(n => n === entry.container || n === entry.el);
 
   /** Watch a root for native overlays: the document is watched from the start; call this for shadow roots. */
   function observe(root) {
@@ -88,9 +87,9 @@ export function createLayers(doc) {
   }
   // ---- light dismiss: a popover is `manual` natively; a press outside the topmost light surface closes it (and what is above
   // the one pressed), unless the press sits in `data-x3-keep-open`. Nesting: a surface holds what is inside it, or anchored to it.
-  const chain = n => { const a = []; for (; n; n = n.parentNode || n.host) a.push(n); return a; };
   const shown = () => lights.filter(e => e.matches(':popover-open'));
-  const near = (path, held) => shown().findLast(e => (path.includes(e) && path[0] !== e) || held?.(e)) ?? null;
+  // a press in a modal (a confirm opened from a surface) holds the surfaces outside it: they were open before it
+  const near = (path, held, m = path.find(n => n.matches?.(':modal'))) => shown().findLast(e => (path.includes(e) && path[0] !== e) || held?.(e) || m && !chain(e).includes(m)) ?? null;
   const hideAbove = (c, only) => { const L = shown(); for (const e of L.slice(L.indexOf(c) + 1).reverse()) if (!only || only.includes(e)) e.hidePopover(); };
   const arm = () => { armed = true; light.then(m => disposed || cleanups.push(m.pointers(doc, near, shown, hideAbove))); };
   const light = import('./light.js'); // the press code is fetched with the page, so even the very first surface finds it loaded
@@ -111,10 +110,7 @@ export function createLayers(doc) {
     blocking: {get: () => compute().some(e => e.modal || !e.passive)},
     contains: {value: node => compute().some(e => inside(e, node))},
     /** Whether `node` sits in a dialog or popover that is not open: its layer is closed. */
-    inClosed: {value(node) {
-      for (let n = node; n; n = n.parentNode || n.host) if (n.matches?.('dialog:not([open]),[popover]:not(:popover-open)') && !n.matches(NOT_A_LAYER)) return true;
-      return false;
-    }},
+    inClosed: {value: node => chain(node).some(n => n.matches?.('dialog:not([open]),[popover]:not(:popover-open)') && !n.matches(NOT_A_LAYER))},
     /** A command surface (palette, search, nook menu): focus inside it does not count as app focus. */
     isSurface: {value: node => pushed.some(p => p.surface && inside(p, node))},
     /**

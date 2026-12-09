@@ -43,6 +43,7 @@ ${P}:state(sheet) .x3fb-head{display:none}
 .x3fb-box:has(textarea:focus){border-color:var(--x3-focus);box-shadow:0 0 0 1px var(--x3-focus)}
 .x3fb-box:has([aria-invalid=true]){border-color:var(--x3-danger)}
 .x3fb-box>button{flex:none}
+.x3fb-box>button:not([hidden])+textarea{padding-inline-start:0;margin-inline-start:calc(-1 * var(--x3-space-1))}
 .x3fb-box{position:sticky;inset-block-end:0;z-index:1}
 .x3fb textarea{flex:1;min-inline-size:0;min-block-size:var(--x3-control-h);max-block-size:calc(min(var(--x3-vv-height,100dvh),100dvh - var(--x3-keyboard-inset)) * .4);
   padding:calc((var(--x3-control-h) - 1lh) / 2) var(--x3-space-1);border:0;outline:0;background:none;resize:none;overflow-y:auto;field-sizing:content}
@@ -175,7 +176,7 @@ export function mount(ui, o, api) {
   const entries = []; // {file, kind, src: 'capture' | 'pick', url, li}
   let opener = null, anchor = null, why = '', round = false, unsaid = null, busy = false, hold = null, shooting = false, selected = null, op = null, shotSeq = 0, wasFull = false, docLive = null, type = null;
   const labelsRun = () => labels.forEach(f => f());
-  const offI18n = ui.i18n.watch(head, labelsRun); // not the popover: it watches for itself
+  const offI18n = ui.i18n.watch(pop, labelsRun);
   /** A polite announcement: in the toolbar while it is up, else in the open composer, else on the page. */
   const say = (f, page) => {
     const el = !page && hold && live ? live : !page && pop.open ? popLive : (docLive ??= doc.body.appendChild(h('p', {className: 'x3-sr-only', role: 'status'})));
@@ -202,6 +203,8 @@ export function mount(ui, o, api) {
     form.setAttribute('aria-busy', String(busy));
     send.toggleAttribute('data-busy', busy);
     send.setAttribute('aria-disabled', String(busy || !text.value.trim()));
+    // a sheet holding a draft stays in front of the person: a press on its scrim does not close it (Escape, Back and the grip do)
+    pop.toggleAttribute('data-x3-keep-open', sheetMode() && hasContent());
     labelsRun();
   };
   /** The box grows with its text where `field-sizing` is missing (it caps itself with its CSS maximum, then scrolls). */
@@ -365,10 +368,7 @@ export function mount(ui, o, api) {
   win.addEventListener('focus', onFocus);
   async function discard() {
     if (busy) return;
-    confirming = true; keep(true); // a press in the confirm is not a press outside the composer
-    try {
-      if (hasContent() && !(await ui.confirm({title: T(t => t('Discard this draft?')), body: T(t => t('The message and attachments are deleted from this device.')), confirm: T(t => t('Discard')), danger: true}))) return;
-    } finally { confirming = false; keep(false); }
+    if (hasContent() && !(await ui.confirm({title: T(t => t('Discard this draft?')), body: T(t => t('The message and attachments are deleted from this device.')), confirm: T(t => t('Discard')), danger: true}))) return;
     reset();
     if (pop.open) focusTo(text);
   }
@@ -431,19 +431,8 @@ export function mount(ui, o, api) {
     if (back) restoreFocus(doc, back, n => n === doc.body || pop.contains(n));
   }
   pop.addEventListener('beforetoggle', e => { if (e.newState === 'closed' && why !== 'capture') giveBack(); });
-  // A sheet holding a draft keeps it in front of the person: a press on the scrim neither closes it (Escape, Back and the grip do)
-  // nor reaches the page behind. `keep` marks the press for light dismiss (data-x3-keep-open on the root, for that press only).
-  let held = false, confirming = false, swallow = false;
-  const keep = on => {
-    const r = doc.documentElement;
-    if (on && !held && !r.hasAttribute('data-x3-keep-open')) { r.setAttribute('data-x3-keep-open', ''); held = true; } else if (!on && held) { r.removeAttribute('data-x3-keep-open'); held = false; }
-  };
-  const outside = e => !e.composedPath().includes(pop);
-  win.addEventListener('pointerdown', e => { if (!confirming) keep(swallow = outside(e) && sheetMode() && hasContent() && !menu.open); }, {capture: true, signal: life});
-  win.addEventListener('click', e => { if (swallow && outside(e)) { e.preventDefault(); e.stopPropagation(); } swallow = false; }, {capture: true, signal: life});
   pop.addEventListener('x3ui-close', e => { // closing with something in the draft says it was kept
     if (e.target !== pop) return;
-    if (!confirming) keep(false);
     if (life.aborted || busy || hold || ['capture', 'sent', 'done'].includes(why) || !hasContent()) return;
     o.toast ? (unsaid = o.toast.show(T(t => t('Draft saved.')))) : say(t => t('Draft saved.'));
   });
@@ -680,7 +669,6 @@ export function mount(ui, o, api) {
       for (const e of entries.splice(0)) revoke(e);
       pop.remove(); bar?.remove(); docLive?.remove();
       doc.documentElement.removeAttribute('data-x3fb-shot');
-      keep(false);
       doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter(s => s !== css);
       store.close();
     },

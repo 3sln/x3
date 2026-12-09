@@ -263,3 +263,106 @@ describe('light dismiss: ui owns it', () => {
     expect(await until(() => !p.open), 'the very first surface closes on the very first press').to.equal(true);
   });
 });
+
+// P5.82: a sheet's scrim takes the press (nothing under it sees it), and a modal opened from a surface holds it.
+describe('light dismiss: sheet scrims and modals', () => {
+  const tap = async pt => { await executeServerCommand('touch', {type: 'down', id: 1, ...pt}); await executeServerCommand('touch', {type: 'up', id: 1, ...pt}); };
+  const press = (how, pt) => (how === 'touch' ? tap(pt) : mouse('click', pt));
+  const TOP = {x: 200, y: 30}; // on the scrim, over the page button below
+  /** A page button under the scrim that records every event a press could give it. */
+  const under = () => {
+    const b = mk('<button style="position:fixed;left:0;top:0;width:100vw;height:40vh;margin:0">page</button>'), seen = [];
+    for (const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'focus']) b.addEventListener(t, () => seen.push(t));
+    return {b, seen};
+  };
+  const sheet = (html = '<button>in</button>', attrs = '', parent) => { const p = pop(html, `presentation="sheet" ${attrs}`, parent); p.setAttribute('presentation', 'sheet'); return p; };
+
+  for (const how of ['mouse', ...(TOUCH ? ['touch'] : [])]) {
+    it(`a press on a sheet's scrim closes it and never reaches the page under it (${how})`, async () => {
+      const {seen} = under(), p = sheet();
+      await open(p);
+      expect(p.presentation).to.equal('sheet');
+      await press(how, TOP);
+      expect(await until(() => !p.open), 'the sheet closes').to.equal(true);
+      await sleep(150);
+      expect(seen, 'the page under the scrim saw nothing').to.deep.equal([]);
+    });
+
+    it(`with data-x3-keep-open a press on the scrim does nothing to the page or the sheet (${how})`, async () => {
+      const {seen} = under(), root = document.documentElement;
+      const p = sheet();
+      await open(p);
+      root.setAttribute('data-x3-keep-open', ''); // a marker in the press's path
+      cleanup.push(() => root.removeAttribute('data-x3-keep-open'));
+      await press(how, TOP);
+      await sleep(200);
+      expect(p.open, 'marked press: the sheet stays').to.equal(true);
+      root.removeAttribute('data-x3-keep-open');
+      p.setAttribute('data-x3-keep-open', ''); // on the sheet itself: presses never close it
+      await press(how, TOP);
+      await sleep(200);
+      expect(p.open, 'a keep-open sheet stays').to.equal(true);
+      expect(seen, 'the page under the scrim saw nothing').to.deep.equal([]);
+      await sendKeys({press: 'Escape'});
+      expect(await until(() => !p.open), 'Escape still closes it').to.equal(true);
+    });
+  }
+
+  it('a sheet that keeps itself open still lets a press close what opened above it, and its own content does not mark presses', async () => {
+    const p = sheet('<button id="in">in</button>', 'data-x3-keep-open');
+    await open(p);
+    const m = sheet('<button id="mi">item</button>', '', p); // nested: a menu of the sheet, a sheet too
+    await open(m, p.querySelector('#in'));
+    await mouse('click', TOP); // the nested sheet's scrim
+    expect(await until(() => !m.open), 'the nested sheet closes').to.equal(true);
+    await sleep(100);
+    expect(p.open, 'the keep-open sheet stays').to.equal(true);
+    const c = pop('<button>child</button>', '', p); // a popover child of the sheet, off to the side
+    await open(c, {x: 300, y: 60});
+    await click(p.querySelector('#in')); // a press in the outer sheet closes its child
+    expect(await until(() => !c.open), 'a press in the parent closes the child').to.equal(true);
+    expect(p.open).to.equal(true);
+  });
+
+  it('presses in a ui.confirm opened from a popover do not close the popover; a popover opened inside the confirm still light-dismisses', async () => {
+    const b = at('opener', 20, 20), p = pop('<button id="ask">ask</button>');
+    await open(p, b);
+    let answer = null;
+    p.querySelector('#ask').focus();
+    ui.confirm({title: 'Discard this draft?', body: 'Gone for good.'}).then(v => { answer = v; });
+    const dlg = () => document.querySelector('dialog[open]');
+    expect(await until(() => dlg())).to.be.ok;
+    await sleep(100);
+    await click(dlg().querySelector('h2'));
+    await click(dlg().querySelector('p'));
+    await sleep(100);
+    expect(p.open, 'presses in the confirm hold the popover it opened from').to.equal(true);
+    const q = pop('<button>q</button>', '', dlg()); // a popover inside the confirm
+    await open(q, dlg().querySelector('h2'));
+    expect(p.open, 'opening a popover inside the confirm keeps the one below').to.equal(true);
+    await click(dlg().querySelector('p'));
+    expect(await until(() => !q.open), 'a press elsewhere in the confirm closes the popover inside it').to.equal(true);
+    expect(p.open).to.equal(true);
+    await click(dlg().querySelector('button[value=cancel]'));
+    expect(await until(() => answer === false)).to.equal(true);
+    await sleep(100);
+    expect(p.open, 'answering the confirm keeps the popover').to.equal(true);
+    await mouse('click', OUT);
+    expect(await until(() => !p.open), 'an outside press closes it as before').to.equal(true);
+  });
+
+  it('a plain showModal() dialog opened from a popover holds it too, its backdrop included', async () => {
+    const p = pop('<button>in</button>');
+    await open(p);
+    const d = mk('<dialog><p id="dp">modal</p><button id="dc">close</button></dialog>');
+    d.showModal();
+    await sleep(100);
+    await click(d.querySelector('#dp'));
+    await mouse('click', {x: 5, y: 5}); // its backdrop
+    await sleep(100);
+    expect(p.open).to.equal(true);
+    d.close();
+    await mouse('click', OUT);
+    expect(await until(() => !p.open)).to.equal(true);
+  });
+});

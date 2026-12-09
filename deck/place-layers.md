@@ -93,7 +93,7 @@ lease.release();
 
 ## Keeping popovers open: `data-x3-keep-open`
 
-ui's popovers and menus close on a press outside them. Put `data-x3-keep-open` on an element (a floating toolbar, a drawer, a tour backdrop) and a press on it, or anything inside it (shadow roots included), never counts as outside, so the popovers and menus that were open stay open. The press still reaches your element as normal. It only affects ui's own light dismiss: native `popover="auto"` elements that your app makes still close on any outside press.
+ui's popovers and menus close on a press outside them. Put `data-x3-keep-open` on an element (a floating toolbar, a drawer, a tour backdrop) and a press on it, or anything inside it (shadow roots included), never counts as outside, so the popovers and menus that were open stay open. The press still reaches your element as normal. Put it on a ui popover itself and no press closes that popover, though what opened above it still closes. A press in a modal dialog opened above the popovers never closes them either. It only affects ui's own light dismiss: native `popover="auto"` elements that your app makes still close on any outside press.
 
 ## Without install
 

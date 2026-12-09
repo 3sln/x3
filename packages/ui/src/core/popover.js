@@ -48,6 +48,7 @@ export const POPOVER_CSS = `
 :host(:state(sheet)){inset:auto 0 var(--x3-keyboard-inset) 0;inline-size:100%;max-inline-size:none;
   max-block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - 3rem));--x3-rise-from:100%;}
 :host(:state(sheet):popover-open){transition-duration:var(--x3-duration-4)}
+:host(:state(sheet))::before{content:"";position:absolute;inset:auto 0 100%;block-size:100dvh}
 :host(:state(sheet)) .surface{min-inline-size:0;border-radius:var(--x3-radius-sheet) var(--x3-radius-sheet) 0 0;
   padding:var(--x3-space-2) var(--x3-space-2) calc(var(--x3-space-3) + var(--x3-inset-bottom));box-shadow:var(--x3-elevation-sheet);}
 :host(:state(sheet))::backdrop{background:var(--x3-scrim);opacity:0;transition:opacity var(--x3-duration-3),overlay var(--x3-duration-3) allow-discrete,display var(--x3-duration-3) allow-discrete;}

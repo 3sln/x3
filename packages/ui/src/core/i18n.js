@@ -67,7 +67,7 @@ export function createI18n({shipped, onMissing, sourceLocale = 'en'} = {}) {
   let seq = 0;
   const loaded = new Map(); // locale tag -> catalogue | 'pending' | undefined (none shipped, or the load failed)
   const translators = new Map();
-  const watchers = new Map(); // el -> fn
+  const watchers = new Set(); // [el, fn]: several per element
   const dirty = new Set(); // listeners of text cells: every refresh
   const reported = new Set();
   let missingHook = onMissing;
@@ -175,10 +175,11 @@ export function createI18n({shipped, onMissing, sourceLocale = 'en'} = {}) {
         }
       return n;
     },
-    /** Register `fn(el)` to run on refresh. Returns an unwatch function; call it on disconnect. */
+    /** Register `fn(el)` to run on refresh (an element may have several). Returns this watcher's unwatch function; call it on disconnect. */
     watch(el, fn) {
-      watchers.set(el, fn);
-      return () => watchers.delete(el);
+      const w = [el, fn];
+      watchers.add(w);
+      return () => watchers.delete(w);
     },
     /** Resolves when every shipped catalogue requested so far has settled. */
     async ready() {
