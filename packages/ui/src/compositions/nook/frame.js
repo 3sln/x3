@@ -317,7 +317,7 @@ function build(win, ui, D) {
      * `{anchor}` opens the menu at an element of the app (see `openMenu`). Resolves the surface, or null when
      * the nook is off, suspended or disconnected (also re-checked after the lazy load).
      */
-    async open(view, {at, anchor, placement} = {}) {
+    async open(view, {at, anchor, placement, back} = {}) {
       if (!view) return this.close();
       const ok = () => this.handle || (anchor && view === 'menu' && this.isConnected && !this.#susp);
       if (!ok()) return null;
@@ -332,7 +332,7 @@ function build(win, ui, D) {
       const mod = await (view === 'menu' ? import('./menu.js') : view === 'move' ? import('./move.js') : import('./options.js'));
       if (g !== this.#gen || !ok()) return null;
       this.#shut(); // the menu or options; nook's own dialogs stay (a keyboard-shortcuts dialog stays)
-      const s = mod.open(this, view, {ui, at, from, anchor: !!anchor, placement, find: asked === 'find'});
+      const s = mod.open(this, view, {ui, at, from, anchor: !!anchor, placement, find: asked === 'find', back});
       if (s) this.#surf.set(view, s);
       if (view === 'menu') this.#anchored = anchor ? s : null;
       return opened(s);

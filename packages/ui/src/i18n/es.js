@@ -61,6 +61,7 @@ export default {
     '{keys} adds a shortcut to the highlighted command': '{keys} añade un atajo al comando resaltado',
   },
   'x3ui.nook': {
+    'Search…': 'Buscar…',
     'Move {name} up': 'Subir {name}',
     'Move {name} down': 'Bajar {name}',
     'Remove {name}': 'Quitar {name}',

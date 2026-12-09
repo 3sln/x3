@@ -482,7 +482,7 @@ describe('nook tour: trial round 2', function () {
     const out = whole ? [...r.host().shadowRoot.querySelectorAll('.x3tour-hole')].filter(h => !h.hidden).map(h => h.getBoundingClientRect()) : [];
     if (r.menu()?.open) { // the whole menu where there is room for the card beside it; else its grip, header and quick items at least
       if (whole) out.push(surface(r.menu()));
-      for (const e of [r.menu().shadowRoot.querySelector('[part=grip]'), r.menu().querySelector('.mhd'), r.menu().querySelector('.qs:not([hidden])')]) { const b = e?.getBoundingClientRect(); if (b?.height) out.push(b); }
+      for (const e of [r.menu().shadowRoot.querySelector('[part=grip]'), r.menu().querySelector('.pk'), r.menu().querySelector('.qs:not([hidden])')]) { const b = e?.getBoundingClientRect(); if (b?.height) out.push(b); }
     }
     return out;
   };

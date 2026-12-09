@@ -265,7 +265,6 @@ describe('x3ui-nook-frame: menu and options', () => {
     const f = mount({on: true});
     await frames(2);
     const m = await f.open('menu');
-    menuOf(f).querySelector('.find').click();
     expect(await until(() => m.pick?.input)).to.be.ok;
     m.pick.input.value = 'clear form';
     m.pick.input.dispatchEvent(new Event('input'));
@@ -739,7 +738,6 @@ describe('x3ui-nook-frame: guide and menu details for a mouse (P5.35)', () => {
     try {
       await executeServerCommand('media', {forcedColors: 'active'});
       const m = await f.open('menu');
-      menuOf(f).querySelector('.find').click(); // the shortcut chip is in the search's results
       await until(() => m.pick);
       m.pick.input.value = 'Alpha';
       m.pick.input.dispatchEvent(new Event('input'));
