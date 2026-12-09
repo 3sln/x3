@@ -18,11 +18,7 @@ export const TOAST_CSS = `
 .t{pointer-events:auto;display:flex;align-items:center;gap:var(--x3-space-2);min-block-size:2.75rem;padding:.5rem .5rem .5rem 1rem;
   max-inline-size:100%;color:var(--x3-fg-inverse);background:var(--x3-surface-inverse);border-radius:var(--x3-radius-3);
   box-shadow:var(--x3-elevation-sheet);font:var(--x3-weight-regular) var(--x3-text-sm)/1.4 var(--x3-font-ui);
-  border-inline-start:.25rem solid var(--k,transparent);
   transition:opacity var(--x3-duration-3) var(--x3-ease-enter),translate var(--x3-duration-3) var(--x3-ease-enter);}
-.t[data-kind=success]{--k:var(--x3-success-text)}
-.t[data-kind=warning]{--k:var(--x3-warning-text)}
-.t[data-kind=error]{--k:var(--x3-danger)}
 @starting-style{.t{opacity:0;translate:0 calc(var(--x3-motion-scale) * 8px)}}
 .t.out{opacity:0;transition-duration:var(--x3-duration-2);transition-timing-function:var(--x3-ease-exit);}
 .msg{flex:1;min-inline-size:0;overflow-wrap:anywhere;padding-inline-end:.5rem}
@@ -154,7 +150,8 @@ function createToasts(ui, {anchor} = {}) {
       return b;
     };
     const act = action ? button('', () => { if (!gone) { dismiss(); action.run?.(); } }) : null;
-    const x = persistent ? button('×', dismiss) : null;
+    const x = persistent ? button('', dismiss) : null;
+    if (x) x.innerHTML = '<x3-icon key="close"></x3-icon>';
     // chrome text is re-rendered when a catalogue arrives late (the shipped ones load on first use)
     const render = () => {
       msg.textContent = t(region, message);

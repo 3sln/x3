@@ -730,7 +730,7 @@ describe('pick: lifecycle', () => {
 describe('pick: calm visuals', () => {
   it('match highlights are token-styled (no UA yellow); the selected row is neutral', async () => {
     const p = mk([src('a', [{id: 'x', title: 'Hello', matches: [[1, 3]]}])], {});
-    p.open();
+    p.open('el');
     await sleep(10);
     const mark = p.list.querySelector('mark');
     expect(mark.textContent).to.equal('el');
@@ -961,20 +961,76 @@ describe('pick: round-1 trial fixes', () => {
     } finally { if (was) root.style.setProperty('--x3-keyboard-inset', was); else root.style.removeProperty('--x3-keyboard-inset'); }
   });
 
-  it('the active row has a bar beside the tint that clears 3:1, in light and dark', async () => {
+  it('the active row is a fill only: no bar, and the fill is a token surface', async () => {
     const p = mk([src('a', items(3))]);
     p.open();
     await until(() => rowsOf(p).length === 3);
-    try {
-      for (const scheme of ['light', 'dark']) {
-        document.documentElement.style.colorScheme = scheme;
-        await sleep(80);
-        const bar = getComputedStyle(selected(p), '::before'), other = getComputedStyle(rowsOf(p)[1], '::before');
-        expect(bar.content, scheme).to.not.equal('none');
-        expect(other.content, 'only the active row').to.equal('none');
-        expect(contrast(bar.backgroundColor, getComputedStyle(selected(p)).backgroundColor), `${scheme} bar on the tint`).to.be.at.least(3);
-      }
-    } finally { document.documentElement.style.colorScheme = ''; }
+    expect(getComputedStyle(selected(p), '::before').content, 'no bar').to.equal('none');
+    expect(getComputedStyle(selected(p)).backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(rowsOf(p)[1]).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(selected(p).getAttribute('aria-selected')).to.equal('true');
+    expect(p.input.getAttribute('aria-activedescendant')).to.equal(selected(p).id);
+  });
+
+  it('fuzzy highlights need a query of two or more characters', async () => {
+    const p = mk([src('a', [{id: 'x', title: 'Cafe Society', matches: [[3, 4]]}])]);
+    p.open('e');
+    await until(() => rowsOf(p).length === 1);
+    expect(p.list.querySelector('mark'), 'one character').to.equal(null);
+    type(p, 'fe');
+    await until(() => p.list.querySelector('mark'));
+    expect(p.list.querySelector('mark').textContent).to.equal('e');
+  });
+
+  it('the group is a subtitle only where a section mixes groups; it stays in the name', async () => {
+    const same = [{id: 'a', title: 'One', group: 'Text'}, {id: 'b', title: 'Two', group: 'Text'}];
+    const mixed = [{id: 'c', title: 'Three', group: 'Text', subtitle: 'desc'}, {id: 'd', title: 'Four', group: 'View'}];
+    const p = mk([src('a', same, {label: 'SAME'}), src('b', mixed.map(r => ({...r, section: {id: 'm', label: 'M'}})), {label: 'MIXED'})]);
+    p.open();
+    await until(() => rowsOf(p).length === 4);
+    const vis = r => [...r.querySelectorAll('.s > *')].some(e => !e.classList.contains('x3-sr-only'));
+    const row = t => rowsOf(p).find(r => r.querySelector('.t').textContent === t);
+    expect(vis(row('One')), 'one group in the section').to.equal(false);
+    expect(row('One').textContent, 'still in its name').to.contain('Text');
+    expect(vis(row('Three'))).to.equal(true);
+    expect(row('Three').querySelector('.s').textContent).to.equal('Text · desc');
+    expect(vis(row('Four'))).to.equal(true);
+  });
+
+  it('key hints are plain text: no chip', async () => {
+    const p = mk([src('a', items(1, 'Item', {kbd: ['⌘K']}))]);
+    p.open();
+    await until(() => rowsOf(p).length === 1);
+    const cs = getComputedStyle(p.list.querySelector('kbd'));
+    expect(cs.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(cs.borderTopWidth).to.equal('0px');
+    expect(cs.boxShadow).to.equal('none');
+  });
+
+  it('one line between the field and the list; none under the field at rest, none with no results', async () => {
+    const p = mk([src('a', items(2))]);
+    p.open();
+    await until(() => rowsOf(p).length === 2);
+    const bar = p.host.shadowRoot.querySelector('.bar');
+    expect(getComputedStyle(bar).boxShadow, 'no underline').to.equal('none');
+    expect(getComputedStyle(p.list).borderTopWidth).to.equal('1px');
+    p.list.replaceChildren();
+    expect(getComputedStyle(p.list).borderTopWidth).to.equal('0px');
+  });
+
+  it('a sheet fits its rows, and keeps its height while there is text', async () => {
+    const p = mk([src('a', items(3))], {presentation: 'sheet'});
+    p.open();
+    await until(() => rowsOf(p).length === 3);
+    await sleep(400);
+    const h0 = p.dialog.offsetHeight;
+    expect(h0, 'fits content').to.be.lessThan(innerHeight * 0.85 - 20);
+    type(p, 'zzzz');
+    await sleep(120);
+    expect(p.dialog.offsetHeight, 'the field does not jump').to.be.at.least(h0 - 1);
+    type(p, '');
+    await sleep(120);
+    expect(p.dialog.style.getPropertyValue('--x3pick-keep')).to.equal('');
   });
 
   it('a sheet has its grip inside it and no title (the field says what it is); key hints hide without a fine pointer', async () => {

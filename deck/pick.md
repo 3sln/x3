@@ -71,8 +71,8 @@ A source supplies rows: a synchronous filter, a fetch or a stream.
 
 A row is `{id, title, subtitle, icon, chips, kbd, value, state: 'on' | 'off', disabled, why, matches, section, group, gicon, act, ctl}`.
 
-- `matches` is a list of `[from, to]` ranges in `title` to highlight.
-- `group` (with `gicon`, an icon key) names where a result comes from, ahead of its `subtitle`.
+- `matches` is a list of `[from, to]` ranges in `title` to highlight (only while the query has two or more characters).
+- `group` (with `gicon`, an icon key) names where a result comes from, ahead of its `subtitle`, shown only where a section holds more than one group (the accessible name always has it).
 - `ctl` (`{key, make(signal) -> Element, css?}`) puts a live control (a switch, a slider) beside the row, made once per `key`; it replaces the row's `state` and `value` display. Like `act`, it sits beside the option, never inside it, and is reachable with Tab.
 - `section` (`{id, label, order, limit}`) lets one source fill several groups, for example commands grouped by their group.
 - A streaming source yields rows, or parts `{rows, replace, note, final}`. Yielding a row `id` again updates that row in place.

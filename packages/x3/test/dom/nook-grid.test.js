@@ -82,10 +82,9 @@ describe('nook menu: the grid', () => {
   it('one section per command group, the group\'s icon on its header, nook\'s own group last', async () => {
     const {f} = await open();
     const s = sections(f);
-    expect(s.map(x => x[0])).to.include.members(['Playback', 'Library', 'App', 'Nook']);
-    expect(s.find(x => x[0] === 'Playback')[1]).to.equal('play');
-    expect(s.find(x => x[0] === 'Library')[1]).to.equal('library');
-    expect(s.slice(-2).map(x => x[0]), 'nook own groups last').to.include('Nook');
+    expect(s.map(x => x[0])).to.include.members(['Playback', 'Library', 'App']);
+    expect(s.map(x => x[0]), 'the nook\'s own group is not browsed (options and search hold it)').to.not.include('Nook');
+    expect(s.every(x => x[1] === null), 'headings are text only').to.equal(true);
     const play = [...menuOf(f).querySelectorAll('.groups .gs')].find(x => x.querySelector('.gh').textContent === 'Playback');
     expect([...play.querySelectorAll('.tile')].map(t => t.dataset.name), 'preferences with `quick` are tiles in their group, beside its commands').to.deep.equal(['p.toggle', 'p.mute', 'p.speed']);
   });
@@ -269,11 +268,12 @@ describe('nook menu: trial round 2', () => {
     expect(seen, 'a tooltip was shown for the keys').to.be.above(1);
   });
 
-  it('the Nook group: no Nook options tile (the header has the button), Move nook has its own glyph', async () => {
+  it('the Nook group is not browsed: no Nook options or Move nook tile (the header button and the options hold them); search finds them', async () => {
     const {f} = await open();
     expect(tile(f, 'nook.options'), 'no tile').to.equal(undefined);
+    expect(tile(f, 'nook.move'), 'no Move nook tile').to.equal(undefined);
     expect(head(f, '.opt'), 'the header button').to.not.equal(null);
-    expect(tile(f, 'nook.move').firstChild.getAttribute('key')).to.equal('move');
+    expect(ui.commands.get('nook.move').listed, 'still listed for search and the palette').to.not.equal(false);
     expect(ui.commands.get('nook.options'), 'still a command (the palette, the keymap)').to.be.ok;
     expect(ui.commands.get('nook.toggle'), 'an optional nook has its on/off command').to.be.ok;
     expect(ui.commands.get('nook.enabled'), 'nook.enabled is a preference only').to.equal(null);

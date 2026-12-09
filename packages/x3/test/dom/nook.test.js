@@ -198,8 +198,8 @@ describe('x3-nook-frame: menu and options', () => {
     const clear = quickRow(f)[2];
     expect(clear.getAttribute('aria-disabled')).to.equal('true', 'unavailable keeps its slot, dimmed');
     expect(clear.getAttribute('aria-description')).to.contain('nothing selected');
-    expect(heads(f)).to.include.members(['Go to', 'Format', 'App', 'Nook']);
-    expect(heads(f).slice(-2)).to.include('Nook');
+    expect(heads(f)).to.include.members(['Go to', 'Format', 'App']);
+    expect(heads(f), 'the nook\'s own group is not browsed').to.not.include('Nook');
     const dim = rows(f).find(r => r.getAttribute('aria-label') === 'Clear formatting');
     expect(dim.getAttribute('aria-disabled')).to.equal('true', 'unavailable rows stay listed, dimmed');
     expect(rows(f).some(r => r.dataset.name.startsWith('quick.'))).to.equal(false);
@@ -373,16 +373,26 @@ describe('x3-nook-frame: first-run hint, preferences (P3.4)', () => {
     await ui.prefs.set('nook.quick', ['go.home', 'fmt.bold']);
     expect(f.quick().map(s => s.name)).to.deep.equal(['go.home', 'fmt.bold']);
     const s = await f.open('quick-items');
-    const box = await until(() => document.querySelector('dialog[open] .x3nk-slots')) && document.querySelector('dialog[open] .x3nk-slots');
-    const finish = [...document.querySelectorAll('dialog[open] form > button')].at(-1);
+    const box = await until(() => document.querySelector('dialog[open] .x3nk-slots li')) && document.querySelector('dialog[open] .x3nk-slots');
+    const finish = document.querySelector('dialog[open] form > header > button');
     expect(finish.textContent, 'live-saving: a quiet Done, not a primary Close').to.equal('Done');
-    expect(finish.className).to.equal('x3-secondary');
-    expect([...box.querySelectorAll('li span')].map(e => e.textContent)).to.deep.equal(['Home', 'Bold']);
+    expect(finish.className).to.equal('x3-quiet');
+    expect(finish.previousElementSibling.localName, 'at the end of the title row').to.equal('h2');
+    expect([...box.querySelectorAll('li > span:not(.dr)')].map(e => e.textContent)).to.deep.equal(['Home', 'Bold']);
+    expect(box.textContent, 'no status line').to.not.match(/Automatic|Your order/);
+    // a row: the handle, the icon, the label and a trailing ✕ (every row the same columns)
+    const cols = [...box.querySelectorAll('li')].map(li => [...li.children].map(c => c.localName + (c.className ? '.' + c.className : '')));
+    expect(cols).to.deep.equal([['span.dr', 'x3-icon', 'span', 'button.x3-quiet'], ['span.dr', 'x3-icon', 'span', 'button.x3-quiet']]);
+    const xs = [...box.querySelectorAll('li button')].map(b => b.getBoundingClientRect().left);
+    expect(Math.abs(xs[0] - xs[1]), 'the ✕ line up').to.be.below(1);
     const order = () => ui.prefs.cell('nook.quick').getValue()[''];
-    box.querySelector('button[aria-label="Move Bold up"]').click();
+    const x = name => box.querySelector(`button[aria-label="Remove ${name}"]`);
+    x('Bold').focus();
+    x('Bold').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true}));
     expect(order()).to.deep.equal(['fmt.bold', 'go.home']);
-    expect(document.activeElement?.getAttribute('aria-label')).to.match(/Move Bold (up|down)/, 'focus stays on the moved item');
-    const add = box.querySelector('select');
+    expect(await until(() => document.activeElement === x('Bold')), 'focus stays on the moved item').to.equal(true);
+    const add = box.querySelector('x3-select');
+    expect(add.getAttribute('placeholder')).to.equal('Add a quick item…');
     add.value = 'go.search';
     add.dispatchEvent(new Event('change'));
     expect(order()).to.deep.equal(['fmt.bold', 'go.home', 'go.search']);
@@ -391,6 +401,43 @@ describe('x3-nook-frame: first-run hint, preferences (P3.4)', () => {
     expect(f.quick().map(x => x.name)).to.deep.equal(['fmt.bold', 'go.home', 'go.search'], 'the strip follows');
     await ui.prefs.reset('nook.quick');
     expect(f.quick()[0].name).to.equal('go.search', 'back to the app\'s order');
+  });
+
+  it('the quick items editor: reorder by dragging a handle or from a row\'s menu; Reset only while customised', async () => {
+    sample();
+    hinted();
+    const f = mount({on: true});
+    await frames(2);
+    await f.open('quick-items');
+    const box = await until(() => document.querySelector('dialog[open] .x3nk-slots li')) && document.querySelector('dialog[open] .x3nk-slots');
+    const names = () => [...box.querySelectorAll('li')].map(li => li.dataset.name);
+    expect(names()).to.deep.equal(['go.search', 'fmt.bold', 'fmt.clear', 'go.home']);
+    expect(box.querySelector('.x3-plain'), 'the app\'s order: nothing to reset').to.equal(null);
+    const order = () => ui.prefs.cell('nook.quick').getValue()?.[''];
+    // drag the first row's handle below the second
+    const h = box.querySelector('li .dr'), r0 = h.getBoundingClientRect(), y = r0.top + r0.height / 2, step = box.querySelector('li').getBoundingClientRect().height;
+    const x = Math.round(r0.left + r0.width / 2), m0 = type => (dy => executeServerCommand('mouse', {type, x, y: Math.round(y + dy)}));
+    await m0('move')(0);
+    await m0('down')(0);
+    for (let dy = 4; dy <= step * 1.2; dy += 6) await m0('move')(dy);
+    await m0('up')(step * 1.2);
+    expect(await until(() => order()?.[0] === 'fmt.bold')).to.equal(true);
+    expect(order()).to.deep.equal(['fmt.bold', 'go.search', 'fmt.clear', 'go.home']);
+    // the row's menu (right-click): Move up, Move down, Remove
+    const row = await until(() => box.querySelector('li[data-name="fmt.clear"]')) && box.querySelector('li[data-name="fmt.clear"]');
+    const c = row.getBoundingClientRect();
+    row.querySelector('span:not(.dr)').dispatchEvent(new MouseEvent('contextmenu', {clientX: c.left + 60, clientY: c.top + 5, bubbles: true, composed: true, cancelable: true}));
+    const m = await until(() => [...document.querySelectorAll('x3-menu')].find(x => x.open)) && [...document.querySelectorAll('x3-menu')].find(x => x.open);
+    expect([...m.querySelectorAll('button')].map(b => b.querySelector('span').textContent)).to.deep.equal(['Move up', 'Move down', 'Remove']);
+    await sleep(400); // past the drag's own trailing-click guard
+    m.querySelector('button').click();
+    expect(await until(() => order()?.[1] === 'fmt.clear'), JSON.stringify(order())).to.equal(true);
+    const reset = await until(() => box.querySelector('.x3-plain')) && box.querySelector('.x3-plain');
+    expect(reset.textContent).to.equal('Reset to the app’s choice');
+    reset.click();
+    expect(await until(() => ui.prefs.cell('nook.quick').getValue() == null)).to.equal(true);
+    expect(await until(() => !box.querySelector('.x3-plain')), 'gone again').to.equal(true);
+    f.close();
   });
 
   it('the menu quick row reads in order on touch too (slot 1 first, like the groups) and arrows move along it as drawn', async () => {
@@ -592,7 +639,53 @@ describe('x3-nook-frame: keymap', () => {
     await f.open('keys');
     const d = document.querySelector('dialog[open]');
     expect(d?.querySelector('x3-keymap-editor')).to.not.equal(null);
+    expect(d.querySelector('x3-keymap-editor').hasAttribute('flat'), 'in a dialog: the flat search field').to.equal(true);
     d.close();
+  });
+
+  it('a tile\'s card offers Change shortcut only with a keyboard (the options menu\'s gate); the options eyebrow is "Nook"', async () => {
+    nook.dispose();
+    nook = installNook(ui, {toast: toaster, keymap: installKeymap(ui)});
+    cmds([{name: 'k.save', label: 'Save', icon: 'download', group: 'File', keys: ['Mod+Shift+S'], run() {}}]);
+    hinted();
+    const f = mount({on: true});
+    await frames(1);
+    await f.open('options');
+    expect(optionsMenu(f).querySelector('[role=presentation]').textContent).to.equal('Nook');
+    f.close();
+    const card = async () => {
+      await f.open('menu');
+      const t = await until(() => rows(f).find(r => r.dataset.name === 'k.save')) && rows(f).find(r => r.dataset.name === 'k.save'), b = t.getBoundingClientRect();
+      t.dispatchEvent(new MouseEvent('contextmenu', {clientX: b.left + 8, clientY: b.top + 8, bubbles: true, composed: true, cancelable: true}));
+      const m = await until(() => menuOf(f).querySelector('x3-menu.cm')?.open) && menuOf(f).querySelector('x3-menu.cm');
+      const items = [...m.querySelectorAll(':scope > [role=menuitem]')].map(b => b.querySelector('span').textContent);
+      f.close();
+      await until(() => !menuOf(f).open);
+      return items;
+    };
+    expect(await card()).to.include('Change shortcut');
+    const mq = ui.mq;
+    ui.mq = q => (/any-pointer:coarse/.test(q) ? true : /any-pointer:fine/.test(q) ? false : mq(q)); // a touch-only phone
+    try { expect(await card(), 'no keyboard: nothing to record with').to.not.include('Change shortcut'); } finally { ui.mq = mq; }
+  });
+
+  it('a dimmed list row is one line: its reason is its description and its tooltip, and shows on a press', async () => {
+    sample();
+    hinted();
+    const f = mount({on: true});
+    await frames(2);
+    await f.open('menu');
+    const t = await until(() => rows(f).find(r => r.dataset.name === 'fmt.clear')) && rows(f).find(r => r.dataset.name === 'fmt.clear');
+    expect(t.getAttribute('aria-disabled')).to.equal('true');
+    expect(t.querySelector('.d').textContent, 'no second line').to.equal('');
+    const why = t.getAttribute('aria-description');
+    expect(why, 'the reason').to.be.ok;
+    expect(t.dataset.tip, 'the desktop tooltip').to.equal(why);
+    t.click();
+    expect(menuOf(f).querySelector('.why').textContent).to.contain(why);
+    const k = [...menuOf(f).querySelectorAll('.groups .tile .k')].find(x => x.textContent);
+    if (k) expect(getComputedStyle(k).backgroundColor, 'a key hint is plain text').to.match(/rgba\(0, 0, 0, 0\)|transparent/);
+    f.close();
   });
 });
 

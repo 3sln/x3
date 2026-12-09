@@ -32,8 +32,7 @@ export default driver => {
           <button class="x3-quiet" data-edit>Keyboard shortcuts…</button>
           <span id="status"></span>
         </div>
-        <h4>Keyboard shortcuts</h4>
-      </div>
+              </div>
       <x3-key-hints></x3-key-hints>`;
     container.append(app);
     app.querySelector('[data-edit]').addEventListener('click', () => keymap.edit());

@@ -970,11 +970,10 @@ describe('the media demo: focus, RTL readout, checked speed', () => {
     expect(at(0), 'elapsed is on the left').to.be.below(at(node.textContent.length - 1));
   });
 
-  it('the checked speed has a cue besides text colour: a fill and an underline bar', async () => {
+  it('the checked speed has a cue besides text colour: one signal: a fill, no underline bar', async () => {
     const c = await mountDemo('ltr');
     const on = c.querySelector('#rates [aria-checked=true]'), off = c.querySelector('#rates [aria-checked=false]');
     expect(getComputedStyle(on).backgroundColor).to.not.equal(getComputedStyle(off).backgroundColor);
-    expect(getComputedStyle(on).boxShadow).to.not.equal('none');
-    expect(getComputedStyle(off).boxShadow).to.equal('none');
+    expect(getComputedStyle(on).boxShadow, 'fill only: no bar').to.equal('none');
   });
 });

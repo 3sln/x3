@@ -325,7 +325,9 @@ describe('<x3-preferences>', () => {
 });
 
 describe('preferences in search', () => {
-  const search = installSearch(ui);
+  let search;
+  before(() => { search = installSearch(ui); });
+  after(() => search.dispose()); // the screen's own filter is hidden while app search is installed
   const rowsOf = p => [...p.list.querySelectorAll('.row')];
   const goOf = row => row.nextElementSibling?.matches('button.act') ? row.nextElementSibling : null; // the link button: the option's next sibling
   const type = (p, text) => { p.input.value = text; p.input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true})); };
@@ -810,7 +812,9 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
     await sendKeys({press: 'ArrowRight'});
     await until(() => r.getAttribute('aria-valuetext') === '1.25×');
     expect(r.getAttribute('aria-valuetext')).to.equal('1.25×');
-    expect(v.row('z.tint').querySelector('.val').textContent).to.equal('#fffdf7');
+    expect(v.row('z.tint').querySelector('.val'), 'no value echoed under the label').to.equal(null);
+    const sw = v.row('z.tint').querySelector('input[type=color]'), ids = sw.getAttribute('aria-describedby').split(' ').map(i => v.el.shadowRoot.getElementById(i)).filter(Boolean);
+    expect(ids.map(e => e.textContent), 'the hex is the swatch\'s description').to.include('#fffdf7');
     expect(getComputedStyle(v.row('z.tint').querySelector('input[type=color]')).borderTopColor).to.not.equal(getComputedStyle(v.$('.row')).borderBottomColor);
   });
 

@@ -133,7 +133,7 @@ const accountStore = {
 The preferences screen, built from the listed preferences. Give it a width: it lays out by its own width.
 
 - **Narrow** (under 40rem): the groups as a list; a group opens as its own view with a Back button. **Wide:** the groups beside the open group.
-- A filter field finds preferences across groups by label, group, description and keywords.
+- A filter field finds preferences across groups by label, group, description and keywords. With [app search](./?c=%2Fapp-search.md) installed the screen has no filter of its own: app search is the finder.
 - Each row shows the label, description, the control and its save state: "Saving…" while a write is pending, "Saved" once an async write settles, "Not saved: reason" on failure. A row whose store is not the default scope's, and has a `where`, shows that text.
 - A preference that differs from its default shows a Reset button; "Reset all" at the foot asks first, then offers Undo (a toast when the [toast](./?c=%2Ftoast.md) composition is installed, else an inline line). When a store refuses a reset, the foot says how many preferences did not reset and why, and Undo restores only what did reset.
 - With the [keymap](./?c=%2Fkeymap.md) composition installed, the list ends with "Keyboard shortcuts", shown with a fine pointer or once the session has used a hardware key.

@@ -20,14 +20,13 @@ export default driver => {
       </style>
       <div class="inbox"><button class="x3-secondary" id="filter" popovertarget="filters"><x3-icon key="filter"></x3-icon><span>Filters</span></button>
         <x3-popover id="filters" label="Filters"><form>
-          <label><input type="checkbox" name="unread"> Unread</label><label><input type="checkbox" name="starred"> Starred</label>
-          <button type="button" class="x3-primary" data-done>Show 4</button></form></x3-popover>
+          <label><input type="checkbox" name="unread"> Unread</label><label><input type="checkbox" name="starred"> Starred</label></form></x3-popover>
         <ul>${MAIL.map(([from, subject, tags]) => `<li class="${tags}"><b>${from}</b><span>${subject}</span></li>`).join('')}</ul>
         <p class="empty" hidden>No messages match.</p></div>`;
     const {steps, narrate} = explain(container);
     container.prepend(steps(
       'Press <b>Filters</b> and tick a box: the list filters while the popover stays open. Click outside or press <kbd>Esc</kbd> to close it.',
-      'Below 40rem wide it opens as a bottom sheet titled “Filters”; the button counts the matches. Drag its top down to dismiss.',
+      'Below 40rem wide it opens as a bottom sheet titled “Filters”; the button counts the matches (a one-step surface applies at once, with no Apply button). Drag its top down to dismiss.',
       'Scroll so the button sits near the bottom of the window, then open it: it flips above the button to fit.',
     ));
     const say = narrate();
@@ -39,12 +38,10 @@ export default driver => {
       for (const li of rows) li.hidden = !want.every(t => li.classList.contains(t));
       const shown = rows.filter(li => !li.hidden).length;
       $('.empty').hidden = shown > 0;
-      btn.querySelector('span').textContent = want.length ? `Filters · ${want.length}` : 'Filters';
-      p.querySelector('[data-done]').textContent = `Show ${shown}`; // feedback on a phone, where the sheet covers the list
+      btn.querySelector('span').textContent = want.length ? `Filters · ${shown}` : 'Filters';
       return `Showing ${shown} of ${rows.length}.`;
     };
     form.addEventListener('change', () => say(apply()), {signal});
-    p.querySelector('[data-done]').addEventListener('click', () => p.hide(), {signal});
     p.addEventListener('x3-open', () => say(p.presentation === 'sheet'
       ? 'Opened as a bottom sheet: the screen is narrower than 40rem (or Presentation is "sheet").'
       : `Opened next to the button${p.matches(':state(top)') && !p.getAttribute('placement').startsWith('top') ? ', flipped above it because there was no room below' : ''}.`), {signal});

@@ -19,8 +19,10 @@ ${P}{--x3-popover-max-inline-size:24rem}${P}:not(:state(sheet)){inline-size:24re
 ${P}:state(free){inset:12dvh 0 auto;margin:0 auto;max-block-size:calc(var(--x3-vv-height,100dvh) - 12dvh - var(--x3-space-4))}
 ${P}:not(:state(sheet))::part(surface){padding:var(--x3-space-2) var(--x3-space-3) var(--x3-space-3)}
 ${P}:state(sheet)::part(surface){padding-inline:var(--x3-space-3)}
-.x3fb-head{display:flex;align-items:center;justify-content:space-between;gap:var(--x3-space-2);min-block-size:var(--x3-control-h)}
-${P}:state(sheet) .x3fb-head{display:none}
+.x3fb-top{display:flex;align-items:flex-start;gap:var(--x3-space-2)}
+.x3fb-top>.x3fb-kinds{flex:1;min-inline-size:0}
+.x3fb-top>button{flex:none;margin-inline-start:auto}
+${P}:state(sheet) .x3fb-top>button{display:none}
 .x3fb h2{font-size:var(--x3-text-md);font-weight:var(--x3-weight-strong);overflow-wrap:anywhere}
 .x3fb :is(h2,.x3fb-err):focus{outline:none}
 .x3fb form,.x3fb-ok{display:flex;flex-direction:column;gap:var(--x3-space-2);min-inline-size:0}
@@ -138,7 +140,7 @@ export function mount(ui, o, api) {
   const title = L(h('h2', {id: `${id}-t`, tabIndex: -1}), t => t('Feedback'));
   const more = btn('x3-quiet', icon('more')); more.setAttribute('aria-haspopup', 'menu');
   labels.push(() => more.setAttribute('aria-label', T(t => t('More actions'), 'x3')));
-  const head = h('div', {className: 'x3fb-head'}, title, more);
+  const head = h('div', {className: 'x3fb-head x3-sr-only'}, title); // the name stays; nobody sees it (the chips and the box say what this is)
   const types = (o.types ?? []).map(k => ({...k, name: typeof k.label === 'function' ? () => T(k.label) : () => String(k.label)}));
   const fallbackType = types.find(k => k.default)?.value ?? null;
   const chips = types.map(k => {
@@ -159,7 +161,7 @@ export function mount(ui, o, api) {
   const attErr = h('p', {className: 'x3fb-err', role: 'alert', id: `${id}-ae`, tabIndex: -1});
   const list = h('ul', {className: 'x3fb-files', role: 'list'});
   const formErr = h('p', {className: 'x3fb-err', role: 'alert', id: `${id}-fe`, tabIndex: -1});
-  const form = h('form', {noValidate: true}, kinds, formErr, list, attErr, h('div', {className: 'x3fb-box'}, addBtn, text, send), textErr, general, images);
+  const form = h('form', {noValidate: true}, h('div', {className: 'x3fb-top'}, kinds, more), formErr, list, attErr, h('div', {className: 'x3fb-box'}, addBtn, text, send), textErr, general, images);
   const okTitle = L(h('h2', {id: `${id}-ok`, tabIndex: -1}), t => t('Thank you for the feedback.')), okText = L(h('p'), t => t('Your feedback has been sent.'));
   if (o.successMessage) okText.textContent = String(typeof o.successMessage === 'function' ? o.successMessage(doc.body) : o.successMessage);
   const kept = h('p', {hidden: true});
@@ -216,8 +218,9 @@ export function mount(ui, o, api) {
   // ---- the (+) choices and the ⋯ menu
   const choices = () => [
     !captureOff && {label: T(t => t('Capture app view')), icon: 'cast', run: startSession},
-    hasPickers && {label: T(t => t('Screenshot')), icon: 'image', run: () => images.click()},
-    hasPickers && {label: T(t => t('File')), icon: 'file', run: () => general.click()},
+    // a phone (the compact viewport, as the sheet) picks a photo; elsewhere an image is just a file
+    hasPickers && ui.env().compact && {label: T(t => t('Photo')), icon: 'image', run: () => images.click()},
+    hasPickers && (!ui.env().compact || o.accept) && {label: T(t => t('File')), icon: 'file', run: () => general.click()},
   ].filter(Boolean);
   const discardItem = () => ({label: T(t => t('Discard draft')), icon: 'delete', run: discard});
   /** Open `items` as a menu from `from`, or run a lone choice at once. A second press closes it. */

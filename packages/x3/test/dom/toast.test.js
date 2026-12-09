@@ -124,8 +124,16 @@ describe('@3sln/x3/toast', () => {
     expect(texts()).to.deep.equal(['Sticky']);
     const x = items()[0].querySelector('button');
     expect(x.getAttribute('aria-label')).to.equal('Dismiss');
+    expect(x.textContent.trim(), 'an icon, not a glyph').to.equal('');
+    expect(x.querySelector('x3-icon').getAttribute('key')).to.equal('close');
     x.click();
     expect(await until(() => items().length === 0)).to.equal(true);
+  });
+
+  it('an error toast has no coloured leading bar', async () => {
+    toaster.show('Could not save', {kind: 'error', timeout: 0});
+    await until(() => items().length === 1);
+    expect(getComputedStyle(items()[0]).borderInlineStartWidth).to.equal('0px');
   });
 
   it('hover and focus pause the timer', async () => {

@@ -125,9 +125,9 @@ If another shortcut already uses the key in the same context, the row offers **U
 
 ### Keyboard and touch
 
-Tab reaches each shortcut, then the row's Add button. Escape closes a panel (and so does Android Back, where the browser has `CloseWatcher`); focus returns to the control that started each action. On a device with no fine pointer, recording is off until the session has seen a hardware key (a chord with Ctrl, Alt or Cmd, Tab, Escape, an arrow, or any key outside a field); changing a value or condition, Remove and Reset still work.
+Tab reaches each shortcut, then the row's Add button. Escape closes a panel (and so does Android Back, where the browser has `CloseWatcher`); focus returns to the control that started each action. On a device with no fine pointer, the editor shows a one-line note at the top and no Add or Change keys buttons (shortcuts show as read-only text) until the session has seen a hardware key (a chord with Ctrl, Alt or Cmd, Tab, Escape, an arrow, or any key outside a field); changing a value or condition, Remove and Reset still work.
 
-`keymap.edit()` opens the editor in a dialog named "Keyboard shortcuts", with a search field and **Done** pinned above the scrolling list (on a phone, above the on-screen keyboard).
+`keymap.edit()` opens the editor in a dialog named "Keyboard shortcuts", with a search field and **Done** pinned above the scrolling list (on a phone, above the on-screen keyboard). Inline on a page the editor is a region named "Keyboard shortcuts" with a boxed search field; in the dialog the field is flat (the editor's `flat` attribute).
 
 ## Text
 

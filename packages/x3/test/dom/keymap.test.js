@@ -325,6 +325,22 @@ describe('Mod-hold defaults', () => {
 });
 
 describe('<x3-key-hints>', () => {
+  it('X1: shortcuts show as plain muted text, not chips', async () => {
+    const r = rig();
+    r.bind('studio.rec', 'Alt+R', {label: 'Record'});
+    const el = r.hints();
+    down('Alt', ALT); r.timers.tick(450);
+    for (const k of el.shadowRoot.querySelectorAll('kbd')) {
+      const cs = getComputedStyle(k);
+      expect(cs.backgroundColor, 'no ground').to.equal('rgba(0, 0, 0, 0)');
+      expect(cs.boxShadow).to.equal('none');
+      expect(cs.paddingLeft).to.equal('0px');
+      expect(cs.fontVariantNumeric).to.include('tabular-nums');
+    }
+    expect(el.shadowRoot.querySelectorAll('li kbd').length).to.be.greaterThan(0);
+    up('Alt', ALT);
+  });
+
   it('is a passive overlay: readable (not hidden or inert), no focus taken, never a layer', async () => {
     const r = rig();
     r.bind('quick.1', 'Alt+1'); r.bind('studio.rec', 'Alt+R', {when: 'recording'});
@@ -1154,6 +1170,54 @@ describe('<x3-keymap-editor>: trial round 1', () => {
     await settle();
   });
 
+  it('K1/X6: a row stays one line from 22rem; below that it stacks; lines only in the wide layout', async () => {
+    const li = () => row(ed, 'player.toggle'), label = () => li().firstElementChild, keys = () => li().querySelector('.keys');
+    ed.style.cssText = 'display:block;inline-size:29rem';
+    await frames(2);
+    expect(keys().getBoundingClientRect().top, 'chips beside the label').to.be.below(label().getBoundingClientRect().bottom);
+    expect(getComputedStyle(li()).borderBlockEndWidth, 'wide: a line').to.equal('1px');
+    ed.style.inlineSize = '20rem';
+    await frames(2);
+    expect(keys().getBoundingClientRect().top, 'narrow: chips under the label').to.be.at.least(label().getBoundingClientRect().bottom - 1);
+    expect(getComputedStyle(li()).borderBlockEndWidth, 'narrow: spacing, no line').to.equal('0px');
+  });
+
+  it('K3: an unbound row shows a muted plain Add shortcut, a bound row the +', async () => {
+    r.bind('x.none', [], {group: 'Playback', label: 'Nothing'});
+    r.commands.register({name: 'x.cmd', label: 'Cmd', group: 'Playback', run() {}});
+    await settle();
+    const b = $(ed, 'add:x.cmd');
+    expect(b.className).to.include('x3-plain');
+    expect(b.textContent).to.equal('Add shortcut');
+    expect(getComputedStyle(b).opacity).to.equal('1');
+    expect(getComputedStyle(b).color, 'muted, not the accent').to.equal(getComputedStyle($(ed, 'add:player.mute')).color);
+    expect($(ed, 'add:player.mute').textContent).to.equal('+');
+    expect($(ed, 'add:player.mute').className).to.include('x3-quiet');
+  });
+
+  it('K4: the chip panel has no lead-in, no tint, is named by its chip and indented', async () => {
+    scBtn(ed, 'player.mute').click();
+    await settle();
+    const pan = row(ed, 'player.mute').querySelector('.pan'), chip = scBtn(ed, 'player.mute');
+    expect(pan.firstElementChild.tagName, 'no "keys for label" line').to.equal('DETAILS');
+    expect(pan.textContent).to.not.include('Mute');
+    expect(pan.getAttribute('aria-labelledby')).to.equal(chip.id);
+    expect(chip.getAttribute('aria-expanded')).to.equal('true');
+    expect(getComputedStyle(pan).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(pan.getBoundingClientRect().left).to.be.above(row(ed, 'player.mute').getBoundingClientRect().left + 8);
+  });
+
+  it('K5: the inline editor is a named region with no visible heading and a boxed field', async () => {
+    const main = ed.shadowRoot.firstElementChild;
+    expect(main.getAttribute('role')).to.equal('region');
+    expect(main.getAttribute('aria-label')).to.equal('Keyboard shortcuts');
+    expect(ed.shadowRoot.querySelector('h1,h2,h4')).to.equal(null);
+    const f = ed.shadowRoot.querySelector('.f');
+    expect(getComputedStyle(f).borderTopWidth).to.equal('1px');
+    expect(getComputedStyle(f).borderTopColor).to.not.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(ed.shadowRoot.querySelector('.ff')).borderBlockEndWidth, 'no rule under it').to.equal('0px');
+  });
+
   it('Reset all asks first (naming the count), Cancel changes nothing, and focus returns to it', async () => {
     rec(ed, 'player.mute', {key: 'u', code: 'KeyU', ctrl: true});
     rec(ed, 'go.home', {key: 'b', code: 'KeyB', ctrl: true, alt: true});
@@ -1349,27 +1413,26 @@ describe('<x3-keymap-editor>: trial round 1', () => {
     afterEach(() => { window.matchMedia = real; });
     const touchOnly = () => { window.matchMedia = q => (/any-pointer/.test(q) ? {matches: false, media: q, addEventListener() {}, removeEventListener() {}} : real.call(window, q)); };
 
-    it('recording is off (aria-disabled, focusable) with a reason, the rest stays usable, and a key press enables it', async () => {
+    it('renders no Add or Change keys, a one-line note at the top, chips as text, Remove kept; a key press brings the controls back', async () => {
       touchOnly();
       const e2 = await r.editor();
       await settle();
-      const addB = $(e2, 'add:player.mute');
-      expect(addB.getAttribute('aria-disabled')).to.equal('true');
-      expect(addB.disabled, 'focusable').to.equal(false);
-      expect(addB.title).to.equal('Connect a keyboard to record');
-      expect(e2.shadowRoot.querySelector('.note').textContent).to.include('needs a keyboard');
-      expect(e2.shadowRoot.querySelector('.note').textContent).to.not.include('Escape');
-      addB.click();
-      expect($(e2, 'add:player.mute').getAttribute('aria-pressed'), 'it did not start').to.equal('false');
+      expect(e2.shadowRoot.querySelectorAll('.add'), 'no + and no Add shortcut').to.have.length(0);
+      expect($(e2, 'add:player.mute')).to.equal(null);
+      const note = e2.shadowRoot.querySelector('.note');
+      expect(note.textContent).to.include('needs a keyboard');
+      expect(note.previousElementSibling.classList.contains('ff'), 'the note sits right under the search row').to.equal(true);
+      expect(note.getClientRects()[0].height, 'one line').to.be.below(40);
+      expect(scBtn(e2, 'player.toggle', 1), 'chips stay').to.not.equal(null);
       scBtn(e2, 'player.toggle', 1).click();
-      expect($(e2, 'rec:player.toggle:1').getAttribute('aria-disabled'), 'Change keys too').to.equal('true');
+      expect($(e2, 'rec:player.toggle:1'), 'no Change keys').to.equal(null);
       $(e2, 'rm:player.toggle:1').click();
       await settle();
       expect(r.keys.keysOf('player.toggle'), 'Remove works').to.deep.equal(['Space']);
       fire('keydown', {key: 'Tab', code: 'Tab'});
       await settle();
-      expect($(e2, 'add:player.mute').hasAttribute('aria-disabled'), 'a keyboard has been seen').to.equal(false);
-      expect(e2.shadowRoot.querySelector('.note'), 'the keyboard note is over: nothing permanent is left').to.equal(null);
+      expect($(e2, 'add:player.mute'), 'a keyboard has been seen').to.not.equal(null);
+      expect(e2.shadowRoot.querySelector('.note'), 'the keyboard note is over').to.equal(null);
     });
 
     it('typing in the filter (a soft keyboard) is not evidence of a keyboard', async () => {
@@ -1378,7 +1441,7 @@ describe('<x3-keymap-editor>: trial round 1', () => {
       const f = e2.shadowRoot.querySelector('input[type=search]');
       f.dispatchEvent(new KeyboardEvent('keydown', {key: 'a', bubbles: true, composed: true}));
       await settle();
-      expect($(e2, 'add:player.mute').getAttribute('aria-disabled')).to.equal('true');
+      expect($(e2, 'add:player.mute')).to.equal(null);
     });
   });
 
@@ -1504,6 +1567,31 @@ describe('keymap.edit(): the search row stays pinned', () => {
     expect(fr.top, 'the field stays at the top').to.be.within(top, top + 60);
     expect(okr.top, 'Done stays inside the visible area').to.be.within(top, top + 60);
     expect(fr.right, 'Done beside the field').to.be.below(okr.left + 1);
+    d.close();
+    await done;
+  });
+
+  it('X3: in the dialog the search field is flat, with a line only while results follow', async () => {
+    longList();
+    const {d, ed, done} = await open();
+    const f = ed.shadowRoot.querySelector('.f'), ff = ed.shadowRoot.querySelector('.ff');
+    expect(ed.hasAttribute('flat')).to.equal(true);
+    expect(getComputedStyle(f).borderTopColor, 'no box').to.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(f).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(ff).borderBlockEndWidth, 'results follow: a line').to.equal('1px');
+    expect(ed.shadowRoot.firstElementChild.hasAttribute('role'), 'the dialog names itself').to.equal(false);
+    f.value = 'zzzzzz'; f.dispatchEvent(new Event('input'));
+    await frames(2);
+    expect(getComputedStyle(ff).borderBlockEndWidth, 'no results: no line').to.equal('0px');
+    d.close();
+    await done;
+  });
+
+  it('K1: the 32rem dialog keeps a row on one line', async () => {
+    longList();
+    const {d, ed, done} = await open();
+    const li = ed.shadowRoot.querySelector('li'), lab = li.firstElementChild.getBoundingClientRect(), keys = li.querySelector('.keys').getBoundingClientRect();
+    expect(keys.top, 'chips beside the label').to.be.below(lab.bottom);
     d.close();
     await done;
   });
@@ -1658,7 +1746,7 @@ describe('<x3-keymap-editor>: trial round 2', () => {
 
     it('a keyboard seen anywhere counts for every editor of the session, Alt+Enter included', async () => {
       expect(km.keyboard).to.equal(false);
-      expect($(ed, 'add:rec.export').getAttribute('aria-disabled')).to.equal('true');
+      expect($(ed, 'add:rec.export')).to.equal(null);
       const input = document.createElement('input'); // the palette's field: typing in it is nothing, Alt+Enter is
       document.body.append(input); later(() => input.remove());
       fire('keydown', {key: 'a', code: 'KeyA'}, input);
@@ -1666,21 +1754,9 @@ describe('<x3-keymap-editor>: trial round 2', () => {
       fire('keydown', {key: 'Enter', code: 'Enter', altKey: true}, input);
       expect(km.keyboard).to.equal(true);
       await settle();
-      expect($(ed, 'add:rec.export').hasAttribute('aria-disabled'), 'the open editor follows').to.equal(false);
+      expect($(ed, 'add:rec.export'), 'the open editor follows').to.not.equal(null);
       const second = await open();
-      expect($(second, 'add:rec.export').hasAttribute('aria-disabled'), 'one opened afterwards starts enabled').to.equal(false);
-    });
-
-    it('the "connect a keyboard" reason goes as soon as a key is seen, and so does its description', async () => {
-      $(ed, 'add:rec.export').click();
-      await settle();
-      const m = row(ed, 'rec.export').querySelector('.msg');
-      expect($(ed, 'add:rec.export').getAttribute('aria-describedby')).to.equal(m.id);
-      fire('keydown', {key: 'Shift', code: 'ShiftLeft', shiftKey: true});
-      await settle();
-      expect(row(ed, 'rec.export').querySelector('.msg'), 'the message is gone').to.equal(null);
-      expect($(ed, 'add:rec.export').getAttribute('aria-describedby')).to.equal('ns:rec.export');
-      expect($(ed, 'add:rec.export').hasAttribute('aria-disabled')).to.equal(false);
+      expect($(second, 'add:rec.export'), 'one opened afterwards starts with it').to.not.equal(null);
     });
 
     it('a refusal is not cleared by a key being seen', async () => {
@@ -1695,10 +1771,10 @@ describe('<x3-keymap-editor>: trial round 2', () => {
       press({key: 'Escape', code: 'Escape'});
     });
 
-    it('reveal(command) focuses its Add button even while recording is off', async () => {
+    it('reveal(command) with no Add button leaves the editor alone', async () => {
       ed.reveal('rec.export');
       await settle();
-      expect(active(ed)).to.equal($(ed, 'add:rec.export'));
+      expect($(ed, 'add:rec.export')).to.equal(null);
     });
 
     it('after Remove and Reset focus stays in the row, never on body', async () => {
@@ -1707,27 +1783,19 @@ describe('<x3-keymap-editor>: trial round 2', () => {
       seekBtn(1).click();
       $(ed, `rm:${seekBtn(1).dataset.f.split(':')[1]}:0`).click();
       await settle();
-      expect(active(ed), 'after Remove').to.equal($(ed, 'add:rec.seek'));
+      expect(active(ed), 'after Remove').to.equal(ed.shadowRoot.querySelector('.f'));
       $(ed, 'reset:rec.mark').focus();
       $(ed, 'reset:rec.mark').click();
       await settle();
-      expect(active(ed), 'after Reset').to.equal($(ed, 'add:rec.mark'));
+      expect(active(ed), 'after Reset').to.equal(ed.shadowRoot.querySelector('.f'));
       expect(document.activeElement).to.equal(ed);
     });
 
-    it('pressing a recorder that is off says why beside it, and describes it', async () => {
-      $(ed, 'add:rec.export').click();
-      await settle();
-      const m = row(ed, 'rec.export').querySelector('.msg');
-      expect(m.textContent).to.equal('Connect a keyboard to record');
-      expect($(ed, 'add:rec.export').getAttribute('aria-describedby')).to.equal(m.id);
-      expect(say(ed)).to.equal('Connect a keyboard to record');
+    it('a shortcut panel offers Remove but no Change keys', async () => {
       seekBtn(0).click();
       await settle();
-      expect(recOf(seekBtn(0)).getAttribute('aria-describedby'), 'in the panel the footer describes it').to.equal('note');
-      recOf(seekBtn(0)).click();
-      await settle();
-      expect(row(ed, 'rec.seek').querySelector('.msg').textContent).to.equal('Connect a keyboard to record');
+      expect(row(ed, 'rec.seek').querySelector('.pan [data-f^="rm:"]')).to.not.equal(null);
+      expect(row(ed, 'rec.seek').querySelector('.pan [data-f^="rec:"]')).to.equal(null);
     });
   });
 

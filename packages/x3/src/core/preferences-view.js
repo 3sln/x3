@@ -32,18 +32,18 @@ h2{font-size:var(--x3-text-lg);margin:0 0 var(--x3-space-2)}
 h2:focus{outline:none}
 .back{align-self:start;min-block-size:max(var(--x3-control-h),var(--x3-hit,0px));margin-block-end:var(--x3-space-2)}
 .rows{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:var(--x3-space-3);--x3-field-inline-size:12rem}
-.row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:var(--x3-space-3) var(--x3-space-2);border-block-end:1px solid var(--x3-line);border-radius:var(--x3-radius-2);cursor:pointer}
+.row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:calc(var(--x3-space-3) + var(--x3-space-2)) var(--x3-space-2);border-radius:var(--x3-radius-2);cursor:pointer}
 ${hover('.row:hover{background:var(--x3-state-hover)}')}
 .row x3-select,.row button{cursor:pointer}
 .row input:not([type=range],[type=color]){cursor:text}
 .row udom-special{display:grid!important;justify-items:end;grid-column:2} /* dodo writes an inline display:contents */
 .empty{grid-column:1/-1}
 .txt{min-inline-size:0;display:grid;gap:2px;justify-items:start;overflow-wrap:break-word}
-.desc,.where,.hint,.err,.crumb,.meta,.val{font-size:var(--x3-text-sm)}
+.top{justify-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:var(--x3-space-2)}
+.desc,.where,.hint,.err,.crumb,.meta{font-size:var(--x3-text-sm)}
 .hint,.err,.meta{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem}
 .hint,.crumb{color:var(--x3-fg-muted)}
-.val{font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
-.meta{min-block-size:1.75rem} /* Reset is always laid out (hidden until the preference changes), so a commit never moves the rows below, wrapped or not */
+.meta{min-block-size:1.75rem;display:flex;align-items:center} /* Reset is always laid out (hidden until the preference changes), so a commit never moves the rows below, wrapped or not */
 .meta:not(.on){visibility:hidden}
 .reset{position:relative;block-size:1.75rem;min-block-size:0;padding-inline:var(--x3-space-2)}
 .reset::after{content:"";position:absolute;inset:min(0px,calc((1.75rem - var(--x3-hit,0px))/2)) 0}
@@ -64,15 +64,16 @@ ${hover('.row:hover{background:var(--x3-state-hover)}')}
 @container x3prefs (max-width:30rem){
   .rows{grid-template-columns:minmax(0,1fr) auto}
   .txt{grid-column:1}
-  .row udom-special{grid-column:1/-1;grid-row:2;justify-items:start;min-inline-size:0}
-  .row udom-special>:not([role=switch],[type=color]){inline-size:100%;box-sizing:border-box}
+  .row:not([data-i]) .txt{grid-column:1/-1}
+  .row:not([data-i]) udom-special{grid-column:1/-1;grid-row:2;justify-items:start;min-inline-size:0} /* a switch or swatch stays trailing on the label row */
+  .row:not([data-i]) udom-special>*{inline-size:100%;box-sizing:border-box}
   .row udom-special>[type=color]{inline-size:3rem}
   .x3f-range input{flex:1;min-inline-size:0}
 }
 @container x3prefs (min-width:40rem){
   .cols{grid-template-columns:minmax(11rem,15rem) 1fr}
   .cols[data-view] nav,.cols[data-view] .pane{display:block}
-  .back{display:none}
+  .back,.chev{display:none}
 }
 `;
 
@@ -111,7 +112,7 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
       const c = fl.control(d, {cell, set: v => { edit(); return p.set(d.id, v); }, surface: 'row', signal: ac.signal});
       host.target = c && (c.matches(OPERABLE) ? c : c.querySelector(OPERABLE));
       // its description, where it is kept, the save state and the error
-      host.target?.setAttribute('aria-describedby', ['d', 'w', 's', 'e'].map(k => `x3set-${k}${num(d.id)}`).join(' '));
+      host.target?.setAttribute('aria-describedby', ['v', 'd', 'w', 's', 'e'].map(k => `x3set-${k}${num(d.id)}`).join(' '));
       if (c) host.replaceChildren(c); else reconcile(host, [watch(cell, v => h('span', fl.format(d, v)).classes('desc'))]);
     },
     detach(host) { host.ac?.abort(); reconcile(host, []); },
@@ -143,7 +144,7 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   offs.push(() => { clearTimeout(countT); saved.forEach(clearTimeout); ac.abort(); });
   narrow = isNarrow();
   if (el.hasAttribute('group')) open(el.getAttribute('group')); else render();
-  fl.reveal($('.filter'), ac.signal);
+  if ($('.filter')) fl.reveal($('.filter'), ac.signal);
   return {
     get group() { return group; },
     open,
@@ -175,24 +176,25 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
     const shown = words.length
       ? all.filter(d => { const s = fold([d.label, d.group, d.description, ...d.keywords].map(text).join(' ')); return words.every(w => s.includes(w)); })
       : all.filter(d => text(d.group) === group);
+    const finder = !driverOf('app-search', el); // app search is the screen's one finder when the app has it
     const title = T(t => t('Preferences')), find = T(t => t('Filter preferences'));
     const changed = all.filter(d => p.changed(d.id));
 
     const item = (label, run, g) => {
       const s = worst.get(g) ?? 'ready', say = s === 'error' ? T(t => t('Not saved')) : s === 'pending' ? T(t => t('Saving…')) : null;
       const current = g != null && g === group && !q && !(narrow && view === 'list');
-      return h('li', h('button', h('span', label).classes('lab'), mark('mark', s, ''), icon('chevron-right')).classes('grp').on({click: run})
+      return h('li', h('button', h('span', label).classes('lab'), mark('mark', s, ''), icon('chevron-right').classes(...(g == null ? [] : ['chev']))).classes('grp').on({click: run})
         .attrs(defined({type: 'button', 'data-g': g, 'aria-current': current ? 'true' : null, 'aria-description': say}))).key(g ?? '');
     };
     const list = groups.map(g => item(g, () => {
-      q = ''; $('.filter').value = ''; open(g);
+      q = ''; clear(); open(g);
       if ($('.back').checkVisibility?.()) focusTo($('h2'), {quiet: true}); // pushed: focus moves to the group's heading
     }, g));
     if (km && (km.keyboard || fine())) list.push(item(T(t => t('Keyboard shortcuts')), () => km.edit()));
 
     reconcile(root, [
-      h('div', h('x3-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
-        h('input').classes('filter').attrs({type: 'search', placeholder: find, 'aria-label': find}).on({input: e => { q = e.target.value.trim(); render(); announce(); }})).classes('flab').key('flab'),
+      finder ? h('div', h('x3-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
+        h('input').classes('filter').attrs({type: 'search', placeholder: find, 'aria-label': find}).on({input: e => { q = e.target.value.trim(); render(); announce(); }})).classes('flab').key('flab') : null,
       h('div',
         h('nav', h('ul', list)).attrs({'aria-label': title}),
         h('section',
@@ -224,9 +226,11 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
     }, 400);
   }
 
+  function clear() { const f = $('.filter'); if (f) f.value = ''; }
+
   function back() {
     const was = group;
-    q = ''; $('.filter').value = ''; view = 'list'; render();
+    q = ''; clear(); view = 'list'; render();
     focusTo([...root.querySelectorAll('.grp')].find(b => b.dataset.g === was));
   }
 
@@ -279,17 +283,16 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
     const reset = e => { e.stopPropagation(); edit(); focusTo(targetOf(d.id)); p.set(d.id, undefined); };
     return h('div',
       h('div',
-        h('span', name).classes('lab'),
-        d.type === 'color' ? h('span', fl.format(d, p.cell(d.id).getValue())).classes('val') : null,
+        h('span', h('span', name).classes('lab'),
+          h('span', btn('reset x3-plain', null, T(t => t('Reset')), reset, {'aria-label': T(t => t('Reset {label}', {label: name}))})).classes(...(p.changed(d.id) ? ['meta', 'on'] : ['meta']))).classes('top'),
+        d.type === 'color' ? h('span', fl.format(d, p.cell(d.id).getValue())).classes('x3-sr-only').attrs({id: id('v')}) : null, // the value, said by the swatch (its description)
         d.description ? h('span', text(d.description)).classes('desc').attrs({id: id('d')}) : null,
         filtering ? h('span', text(d.group)).classes('crumb') : null,
         where(d) ? h('span', where(d)).classes('where').attrs({id: id('w')}) : null, // the store's own word (`where`), only when it is not the default scope's store
         mark('hint', st.state === 'pending' ? 'pending' : 'ready', hint).attrs({id: id('s'), role: 'status'}),
         h('span', st.state === 'error' ? icon('error') : null, err ? h('span', err) : null).classes('err').data({state: err ? 'error' : 'ready'}).attrs({id: id('e'), role: 'alert'}),
-        h('span',
-          btn('reset x3-quiet', null, T(t => t('Reset')), reset, {'aria-label': T(t => t('Reset {label}', {label: name}))})).classes(...(p.changed(d.id) ? ['meta', 'on'] : ['meta'])),
       ).classes('txt'),
       control(d, gen),
-    ).classes('row').data({id: d.id}).key(d.id).on({click});
+    ).classes('row').data({id: d.id}).attrs(defined({'data-i': d.type === 'toggle' || d.type === 'color' ? '' : null})).key(d.id).on({click});
   }
 }

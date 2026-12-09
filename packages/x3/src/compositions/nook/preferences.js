@@ -1,9 +1,8 @@
 // Nook's own options as preferences in `ui.prefs` (group "Nook", ids `nook.*`),
 // and the `nook.slots` field type: which commands fill the quick slots, in what order (null: the app's `quick`).
 import {cell, derive} from '../../internal/cells.js';
-import {quickSlots, isOwn, quickContext, orderFor, prefItems} from './model.js';
+import {prefItems} from './model.js';
 import {SPOTS, NAMES} from './position.js';
-import {focusTo} from '../../core/focus.js';
 
 /** Every nook preference and what it is until the person (or the frame's attributes) say otherwise. */
 export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', handle: 'minimal', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, view: 'list'};
@@ -66,59 +65,14 @@ export function nookPreferences(ui, {fields: fl, keymap, handle = DEFAULTS.handl
 
 const list = v => Array.isArray(v) && v.every(n => typeof n === 'string');
 
-/** The quick-items type (the lists are per context: see model.js): a list editor (move up, move down, remove, add, back to automatic). */
+/** The quick-items type (the lists are per context: see model.js): a reorderable list editor (slots.js, lazy). */
 function slotsType(ui, items, sources) {
   const control = (f, {cell, set, signal}) => {
-    const doc = ui.doc, box = doc.createElement('div'), T = (s, v) => ui.i18n.text(box, t => t(s, v), 'x3.nook');
-    const h = (tag, props = {}, ...kids) => { const el = Object.assign(doc.createElement(tag), props); el.append(...kids); return el; };
+    const box = ui.doc.createElement('div'), T = (s, v) => ui.i18n.text(box, t => t(s, v), 'x3.nook');
     box.className = 'x3nk-slots';
     box.setAttribute('role', 'group');
-    let again = null; // [name, action]: focus returns to that button after the repaint
-    const paint = () => {
-      const all = items(), by = new Map(all.map(s => [s.name, s])), cur = cell.getValue();
-      const ctx = quickContext(all), mine = orderFor(cur, ctx);
-      const names = (mine ?? quickSlots(all).map(s => s.name)).filter(n => by.has(n));
-      const save = (next, focus) => {
-        again = focus;
-        const o = {...(Array.isArray(cur) ? {'*': cur} : cur)};
-        if (next) o[ctx] = next; else delete o[ctx];
-        set(Object.keys(o).length ? o : null);
-      };
-      const btn = (key, label, run, name, act) => {
-        const b = h('button', {type: 'button', className: 'x3-quiet', title: label}, h('x3-icon'));
-        b.firstChild.setAttribute('key', key);
-        b.setAttribute('aria-label', label);
-        b.dataset.f = `${name}|${act}`;
-        b.addEventListener('click', run);
-        return b;
-      };
-      const lis = names.map((n, i) => {
-        const s = by.get(n), move = d => { const x = [...names]; x.splice(i, 1); x.splice(i + d, 0, n); save(x, [n, d < 0 ? 'up' : 'down']); };
-        const icon = h('x3-icon');
-        icon.setAttribute('key', s.icon);
-        return h('li', {}, icon, h('span', {}, s.label),
-          i > 0 ? btn('chevron-up', T('Move {name} up', {name: s.label}), () => move(-1), n, 'up') : '',
-          i < names.length - 1 ? btn('chevron-down', T('Move {name} down', {name: s.label}), () => move(1), n, 'down') : '',
-          btn('close', T('Remove {name}', {name: s.label}), () => save(names.filter(x => x !== n), [names[i + 1] ?? names[i - 1], 'remove']), n, 'remove'));
-      });
-      const free = all.filter(s => s.listed && s.label && s.icon && !isOwn(s) && !names.includes(s.name));
-      const add = h('select', {}, h('option', {value: ''}, T('Add a quick item…')), ...free.map(s => h('option', {value: s.name}, s.label)));
-      add.setAttribute('aria-label', T('Add a quick item…'));
-      add.addEventListener('change', () => add.value && save([...names, add.value], ['', 'add']));
-      box.setAttribute('aria-label', String(f.label?.getValue?.() ?? f.label));
-      const at = box.getRootNode().activeElement, held = box.contains(at) ? (at.dataset.f?.split('|') ?? ['', 'add']) : null;
-      box.replaceChildren(h('p', {}, T(mine ? 'Your order' : 'Automatic: the app’s choice')), h('ol', {}, ...lis), free.length ? add : '',
-        mine ? h('button', {type: 'button', className: 'x3-secondary', onclick: () => save(null, ['', 'auto'])}, T('Automatic')) : '');
-      if (again ?? held) { // a repaint keeps keyboard focus on the same item
-        const [n, act] = again ?? held;
-        again = null;
-        focusTo(box.querySelector(`[data-f="${ui.win.CSS.escape(`${n}|${act}`)}"]`) ?? box.querySelector(act === 'add' ? 'select' : `[data-f^="${ui.win.CSS.escape(`${n}|`)}"]`) ?? box.querySelector('button,select'));
-      }
-    };
-    paint();
-    const off = cell.onDirty(paint);
-    for (const t of sources) t.addEventListener('registry', paint);
-    signal?.addEventListener('abort', () => { off(); for (const t of sources) t.removeEventListener('registry', paint); }, {once: true});
+    box.setAttribute('aria-label', String(f.label?.getValue?.() ?? f.label));
+    import('./slots.js').then(m => { if (!signal?.aborted) { const off = m.slots(ui, box, {cell, set, items, sources, T}); signal?.addEventListener('abort', off, {once: true}); } });
     return box;
   };
   return {

@@ -38,7 +38,7 @@ export default driver => {
         .pl .transport button{flex:0 1 auto;min-inline-size:2.75rem;padding-inline:0}
         .pl #rates{flex-wrap:nowrap;gap:0}
         .pl #rates button{flex:1 1 0;min-inline-size:0;padding-inline:.25rem}
-        .pl #rates [aria-checked=true]{background-color:var(--x3-surface-2);box-shadow:inset 0 -.15rem 0 currentColor}
+        .pl #rates [aria-checked=true]{background-color:var(--x3-surface-2)}
         .pl #ratebtn{display:none}
         @media (pointer:coarse) and (not (pointer:fine)){.pl #rates{display:none}.pl #ratebtn{display:inline-flex;justify-self:center}}
         .pl .now{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--x3-space-2);font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)} .pl .now b{color:var(--x3-fg)}

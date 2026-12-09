@@ -830,10 +830,10 @@ describe('nook desktop: trial round 1', function () {
     expect(await until(() => r.menu().open && r.f.root.activeElement?.classList.contains('tile'))).to.equal(true);
     expect(tabs(r).filter(t => t.tabIndex === 0), 'one tab stop in the grid').to.have.length(1);
     const press = shift => r.down({key: 'Tab', code: 'Tab', shiftKey: shift}, deep(r.doc));
-    const name = e => (e.localName === 'input' ? 'field' : ['vw', 'opt', 'cl', 'tile'].find(c => e.classList.contains(c)));
+    const name = e => (e.localName === 'input' ? 'field' : ['opt', 'tile'].find(c => e.classList.contains(c)));
     const seq = [];
-    for (let i = 0; i < 6; i++) { press(false); seq.push(name(deep(r.doc))); }
-    expect(seq, 'forward: the search field, list or grid, options, close, the items, and round again').to.deep.equal(['field', 'vw', 'opt', 'cl', 'tile', 'field']);
+    for (let i = 0; i < 4; i++) { press(false); seq.push(name(deep(r.doc))); }
+    expect(seq, 'forward: the search field, options, the items, and round again').to.deep.equal(['field', 'opt', 'tile', 'field']);
     press(true);
     expect(r.f.root.activeElement.classList.contains('tile'), 'Shift+Tab from the first control wraps to the grid').to.equal(true);
     expect(r.menu().open, 'the menu stayed open throughout').to.equal(true);
@@ -848,7 +848,7 @@ describe('nook desktop: trial round 1', function () {
     expect(await until(() => r.menu().open && tabs(r).length > 0)).to.equal(true);
     expect(tabs(r).map(t => t.dataset.name), 'no nook.enabled').to.not.include('nook.enabled');
     expect(tabs(r).filter(t => t.dataset.name === 'nook.options'), 'no Nook options tile: the header has the button').to.have.length(0);
-    expect(tabs(r).find(t => t.dataset.name === 'nook.move').firstChild.getAttribute('key'), 'Move nook has its own glyph').to.equal('move');
+    expect(tabs(r).filter(t => t.dataset.name === 'nook.move'), 'no Move nook tile: the nook\'s own group is not browsed').to.have.length(0);
     const head = r.menu().querySelector('.pk > div').shadowRoot;
     expect(head.querySelector('.opt'), 'the header button opens them').to.not.equal(null);
     expect(head.querySelector('x3-icon[key=nook]'), 'no nook glyph in the header').to.equal(null);

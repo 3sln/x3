@@ -18,14 +18,14 @@ let uid = 0;
 export const PICK_CSS = `
 :host{display:contents}
 dialog:not([data-presentation=sheet]){position:fixed;inset:max(8vh,1rem) 0 auto;margin:0 auto;padding:0;inline-size:min(40rem,calc(100vw - 2rem));max-block-size:min(34rem,calc(100dvh - var(--x3-keyboard-inset) - max(8vh,1rem) - 1rem))}
-dialog[data-presentation=sheet]{padding:0;block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - 3rem))}
+dialog[data-presentation=sheet]{padding:0;max-block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - 3rem));min-block-size:min(var(--x3pick-keep,0px),calc(100dvh - var(--x3-keyboard-inset) - 3rem))}
 dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 dialog>.x3-grip{margin:0 0 -1.25rem}
-@media (max-height:32rem){dialog[data-presentation=sheet]{block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - .5rem))}dialog[data-presentation=sheet] .x3-grip{display:none}}
+@media (max-height:32rem){dialog[data-presentation=sheet]{max-block-size:min(85dvh,calc(100dvh - var(--x3-keyboard-inset) - .5rem))}dialog[data-presentation=sheet] .x3-grip{display:none}}
 .shell{display:flex;flex-direction:column;min-block-size:0;flex:1}
-.inline .shell{background:var(--x3-surface-float);border-radius:var(--x3-radius-float);box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);overflow:hidden}
+.inline .shell{background:var(--x3-surface-float);border-radius:var(--x3-radius-float);box-shadow:0 0 0 1px var(--x3-line);overflow:hidden}
+.inline .shell:has(input:focus-visible){outline:var(--x3-focus-width) solid var(--x3-focus)}
 .bar{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3);min-block-size:3.25rem}
-.bar:focus-within{box-shadow:inset 0 -2px 0 var(--x3-line-strong)}
 .inline[data-c]:not(:focus-within) .list{display:none}
 .why{margin:0 var(--x3-space-4) var(--x3-space-2);color:var(--x3-danger-text);font-size:var(--x3-text-sm)}
 .bar x3-icon{color:var(--x3-fg-muted)}
@@ -34,7 +34,8 @@ dialog>.x3-grip{margin:0 0 -1.25rem}
 .crumb span{overflow:hidden;text-overflow:ellipsis}
 :dir(rtl) :is(.crumb x3-icon,.act x3-icon[key=go-to]){scale:-1 1}
 input{flex:1;min-inline-size:8em;padding:.6rem 0;border:0;background:none;outline:none;box-shadow:none;font-size:max(var(--x3-text-lg),var(--x3-field-min-text,0px))}
-.list{border-block-start:1px solid var(--x3-line);flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-1) 0 var(--x3-space-2)}
+.list:not(:empty){border-block-start:1px solid var(--x3-line)}
+.list{flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-1) 0 var(--x3-space-2)}
 .hd{display:flex;align-items:center;gap:.5rem;padding:var(--x3-space-3) var(--x3-space-4) var(--x3-space-1);font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);text-transform:uppercase;letter-spacing:.04em}
 .slow{font-weight:var(--x3-weight-regular);text-transform:none;letter-spacing:0}
 .spin{inline-size:.7rem;block-size:.7rem;border-radius:50%;border:2px solid var(--x3-line-strong);border-block-start-color:var(--x3-fg-muted);animation:x3pick-spin .8s linear infinite}
@@ -42,7 +43,6 @@ input{flex:1;min-inline-size:8em;padding:.6rem 0;border:0;background:none;outlin
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 .row{position:relative;display:flex;align-items:center;gap:var(--x3-space-3);margin:0 var(--x3-space-2);padding:.45rem var(--x3-space-4);min-block-size:max(2.75rem,var(--x3-hit,0px));border-radius:var(--x3-radius-2);cursor:pointer}
 .row[aria-selected=true]{background:var(--x3-surface-3)}
-.row[aria-selected=true]::before{content:"";position:absolute;inset-block:.4rem;inset-inline-start:.15rem;inline-size:3px;border-radius:2px;background:var(--x3-fg)}
 .line{position:relative}
 .act{position:absolute;inset-block:0;inset-inline-end:var(--x3-space-3);margin-block:auto;block-size:fit-content}
 .line .row{padding-inline-end:calc(var(--x3-space-3) + max(2.25rem,var(--x3-hit,0px)))}
@@ -58,6 +58,7 @@ mark{background:none;color:inherit;font-weight:var(--x3-weight-strong)}
 .s x3-icon{--x3-icon-size:1em;vertical-align:-.15em;margin-inline-end:.3em}
 .end{display:flex;gap:.25rem;align-items:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .chip{padding:.1rem .45rem;border-radius:999px;background:var(--x3-surface-2);font-size:var(--x3-text-xs);white-space:nowrap}
+kbd{min-inline-size:0;padding:0;background:none;box-shadow:none;font-size:var(--x3-text-xs);color:var(--x3-fg-subtle);font-variant-numeric:tabular-nums}
 @media not (any-pointer:fine){.end kbd{display:none}}
 .sw{inline-size:1.6rem;block-size:.9rem;border:1px solid;color:var(--x3-line-strong);border-radius:999px;background:currentcolor;position:relative}
 .sw::after{content:"";position:absolute;inset:.05rem auto .05rem .05rem;aspect-ratio:1;border-radius:50%;background:var(--x3-surface-float)}
@@ -69,7 +70,6 @@ mark{background:none;color:inherit;font-weight:var(--x3-weight-strong)}
 @media (forced-colors:active){
 .row[aria-selected=true]{background:Highlight;color:HighlightText}
 .row[aria-selected=true] *{color:inherit}
-.row[aria-selected=true]::before{background:HighlightText}
 mark{text-decoration:underline}
 .bar:focus-within{outline:2px solid Highlight;outline-offset:-2px}
 .crumb{border:1px solid ButtonText}
@@ -140,9 +140,9 @@ export function createPick(ui, options, sheet, live) {
   };
 
   // ---- rows ----
-  const sigOf = r => JSON.stringify([r.title, r.subtitle, r.icon, r.state, r.value, r.chips, r.kbd, r.disabled, r.why, r.matches, r.aria, r.act, r.ctl?.key, r.group, r.gicon]);
+  const sigOf = (r, q) => JSON.stringify([q, r.gshow, r.title, r.subtitle, r.icon, r.state, r.value, r.chips, r.kbd, r.disabled, r.why, r.matches, r.aria, r.act, r.ctl?.key, r.group, r.gicon]);
   function fill(el, r) {
-    const sig = sigOf(r);
+    const q = qtext.replace(/^\s*>/, '').trim().length > 1, sig = sigOf(r, q); // fuzzy highlights need two characters: one letter marks a scattered letter in every title
     if (el.sig === sig) return; // untouched rows are not mutated: nothing to re-announce, no flicker
     el.sig = sig;
     const set = (n, v) => (v == null ? el.removeAttribute(n) : el.setAttribute(n, v));
@@ -152,15 +152,15 @@ export function createPick(ui, options, sheet, live) {
     set('aria-description', r.act?.hint);
     const title = h('span', {class: 't'});
     let i = 0;
-    if (r.matches?.length && typeof r.title === 'string') {
+    if (q && r.matches?.length && typeof r.title === 'string') {
       for (const [a, b] of [...r.matches].sort((x, y) => x[0] - y[0])) if (a >= i) { title.append(r.title.slice(i, a), h('mark', {}, r.title.slice(a, b))); i = b; }
     }
     title.append(String(r.title ?? '').slice(i));
     const end = h('span', {class: 'end'}, ...(r.chips ?? []).map(c => h('span', {class: 'chip'}, c)),
       !r.ctl && r.state && h('span', {class: `sw${r.state === 'on' ? ' on' : ''}`, 'aria-hidden': 'true'}), r.state && h('span', {class: 'x3-sr-only'}, C(tr => tr(r.state === 'on' ? 'On' : 'Off'))),
       !r.ctl && r.value != null && h('span', {}, r.value), ...(r.kbd ?? []).map(k => h('kbd', {'aria-hidden': 'true'}, k)));
-    const sub = r.disabled && r.why ? r.why : r.subtitle, from = r.group && (r.gicon ? [icon(r.gicon), r.group] : [r.group]); // a result's details: its group (with the group's icon), then the description
-    el.replaceChildren(icon(r.icon), h('span', {class: 'txt'}, title, (sub || from) && h('span', {class: 's'}, ...(from ?? []), sub && `${from ? ' · ' : ''}${sub}`)), end);
+    const sub = r.disabled && r.why ? r.why : r.subtitle, from = r.group && h('span', {class: r.gshow ? null : 'x3-sr-only'}, ...(r.gicon ? [icon(r.gicon)] : []), sub ? `${r.group} · ` : r.group); // a result's details: its group (with the group's icon), then the description; the group shows only where a section mixes groups, and stays in the name
+    el.replaceChildren(icon(r.icon), h('span', {class: 'txt'}, title, (sub || from) && h('span', {class: 's'}, from, sub)), end);
   }
   const rowEl = key => {
     const el = h('div', {class: 'row', role: 'option', id: `${listId}-${++uid}`, 'aria-selected': 'false'});
@@ -238,6 +238,9 @@ export function createPick(ui, options, sheet, live) {
       }
       if (sec.rows.size > lim) want.set(`${sec.id}\0more`, {sec, row: {more: sec.id, title: C(tr => tr('Show {#} more', {count: Math.min(sec.limit, sec.rows.size - lim)})), icon: 'more'}});
     }
+    const gs = new Map();
+    for (const {sec, row} of want.values()) if (!row.more) gs.set(sec, gs.has(sec) && gs.get(sec) !== row.group ? 1 : row.group);
+    for (const {sec, row} of want.values()) row.gshow = gs.get(sec) === 1;
     // 2. where: before the first interaction or settle everything may sort; after, nothing moves
     if (!frozen) segs = [...secs.values()].sort((a, b) => b.order - a.order).map(sec => ({sec}));
     for (const g of segs) g.keys = frozen ? g.keys.filter(k => want.has(k) && !(growing.has(g.sec.id) && want.get(k).row.more)) : []; // a growing section's "Show more" moves to its new end
@@ -375,6 +378,7 @@ export function createPick(ui, options, sheet, live) {
     ac = new AbortController();
     const mine = ++token;
     qtext = input.value;
+    if (dlg) qtext ? dlg.style.getPropertyValue('--x3pick-keep') || dlg.style.setProperty('--x3pick-keep', `${dlg.offsetHeight}px`) : dlg.style.removeProperty('--x3pick-keep'); // a sheet fits its rows; with text it keeps the height it had, so the field stays put
     const sticky = keep && want.has(active) ? active : null;
     clearTimeout(settleT);
     frozen = settling = queued = done = false;
@@ -566,7 +570,7 @@ export function createPick(ui, options, sheet, live) {
   if (dlg) {
     dlg.addEventListener('close', () => {
       if (dlg.open) return; // closed and reopened in the same turn: this event belongs to the earlier open
-      release?.(); release = null;
+      release?.(); release = null; dlg.style.removeProperty('--x3pick-keep');
       ac?.abort(); token++;
       clearTimeout(settleT); clearTimeout(annT);
       reset();

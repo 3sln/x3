@@ -372,6 +372,18 @@ describe('select: adaptive search', () => {
     expect(await vis(e), 'threshold 4, 5 options').to.equal(true);
   });
 
+  it('the filter is the flat field: no box, and a 1px line under it only while results follow', async () => {
+    const el = mk(many(30));
+    await open(el);
+    const f = filter(el), box = root(el).querySelector('.filter');
+    expect(getComputedStyle(f).borderTopWidth, 'no box').to.equal('0px');
+    expect(getComputedStyle(f).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(box).borderBottomWidth, 'results follow').to.equal('1px');
+    f.value = 'zzzz'; f.dispatchEvent(new Event('input', {bubbles: true}));
+    await until(() => root(el).querySelector('.list').childElementCount === 0);
+    expect(getComputedStyle(box).borderBottomWidth, 'no results: no line').to.equal('0px');
+  });
+
   it('the filter owns focus (aria-activedescendant into the listbox); typing filters on label and detail with highlighted matches', async () => {
     const el = mk([
       {value: 'a', label: 'Alpha', detail: 'first'}, {value: 'b', label: 'Beta'}, {value: 'c', label: 'Gamma', detail: 'third beta'}, {value: 'd', label: 'Épsilon'},
@@ -710,6 +722,22 @@ describe('select: in a toolbar and in fields', () => {
     radios[2].click();
     expect(sel.value).to.equal('Heading one');
     expect(ev).to.deep.equal(['input', 'change']);
+  });
+
+  it('a select in a toolbar is quiet: no border or fill at rest, the state layer on hover, still a combobox', async () => {
+    const wrap = document.createElement('div');
+    wrap.style.inlineSize = '600px';
+    wrap.innerHTML = '<x3-toolbar aria-label="T"><button type="button" aria-label="A" data-priority="1">A</button><x3-select aria-label="Text size"></x3-select></x3-toolbar>';
+    document.body.append(wrap); made.push(wrap);
+    const sel = wrap.querySelector('x3-select');
+    sel.options = FRUIT;
+    await frames(4);
+    const t = trigger(sel), alone = mk(FRUIT);
+    expect(t.getAttribute('role')).to.equal('combobox');
+    expect(getComputedStyle(t).borderTopColor, 'no border at rest').to.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(t).backgroundColor, 'no fill at rest').to.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(trigger(alone)).borderTopColor, 'a select outside a toolbar keeps its field').to.not.equal('rgba(0, 0, 0, 0)');
+    expect(t.querySelector('.chev'), 'the chevron stays').to.be.ok;
   });
 
   it('a toolbar keeps an x3-select in the arrow-key order, with Up and Down left to the select', async () => {

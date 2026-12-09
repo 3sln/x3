@@ -65,7 +65,7 @@ const shown = d => d.matches(':popover-open');
 const box = d => $(d, 'textarea');
 const plus = d => $(d, '.x3fb-box > button:first-child');
 const sendBtn = d => $(d, '.x3fb-send');
-const more = d => $(d, '.x3fb-head button');
+const more = d => $(d, '.x3fb-top > button');
 const menuOf = d => $(d, 'x3-menu');
 const attErr = d => $(d, '[id$="-ae"]');
 const formErr = d => $(d, '[id$="-fe"]');
@@ -346,10 +346,11 @@ describe('@3sln/x3/feedback', () => {
     it('the rest of the composer does not move while it grows: the header and the chips keep their place', async () => {
       const {d} = await make({types: [{value: 'bug', label: 'Bug'}]});
       await Promise.all(d.getAnimations().map(a => a.finished.catch(() => {})));
-      const before = [more(d).parentNode, $(d, '.x3fb-kinds')].map(e => e.getBoundingClientRect().top);
+      type(d, 'x');
+      const before = [more(d), $(d, '.x3fb-kinds')].map(e => e.getBoundingClientRect().top);
       type(d, lines(4));
       await sleep(80);
-      const after = [more(d).parentNode, $(d, '.x3fb-kinds')].map(e => e.getBoundingClientRect().top);
+      const after = [more(d), $(d, '.x3fb-kinds')].map(e => e.getBoundingClientRect().top);
       expect(after).to.deep.equal(before);
     });
   });
@@ -357,18 +358,22 @@ describe('@3sln/x3/feedback', () => {
   describe('(+)', () => {
     it('offers exactly the supported choices, each with an icon and a label', async () => {
       const {d} = await make({capture: session()});
-      expect(offered(d)).to.deep.equal(['Capture app view', 'Screenshot', 'File']);
+      expect(offered(d)).to.deep.equal(['Capture app view', 'File']);
       plus(d).click();
       const items = [...menuOf(d).querySelectorAll(':scope > button')];
-      expect(items.map(b => b.querySelector('x3-icon')?.getAttribute('key'))).to.deep.equal(['cast', 'image', 'file']);
+      expect(items.map(b => b.querySelector('x3-icon')?.getAttribute('key'))).to.deep.equal(['cast', 'file']);
       expect(plus(d).getAttribute('aria-expanded')).to.equal('true');
       menuOf(d).hide();
       expect(await until(() => plus(d).getAttribute('aria-expanded') === 'false')).to.equal(true);
     });
 
-    it('without screen capture it offers Screenshot and File', async () => {
+    it('without screen capture the lone File choice runs directly (an image is just a file on a desktop)', async () => {
       const {d} = await make();
-      expect(offered(d)).to.deep.equal(['Screenshot', 'File']);
+      expect(offered(d)).to.equal(null);
+      const opened = [];
+      inputs(d).forEach((i, n) => { i.click = () => opened.push(n ? 'images' : 'files'); });
+      plus(d).click();
+      expect(opened).to.deep.equal(['files']);
     });
 
     it('a lone choice runs directly: with attachments off, (+) starts the capture session', async () => {
@@ -383,14 +388,23 @@ describe('@3sln/x3/feedback', () => {
       expect(plus(d).hidden).to.equal(true);
     });
 
-    it('Screenshot opens the image picker, File the file picker', async () => {
-      const {d} = await make();
+    it('File opens the file picker; there is no Screenshot choice on a desktop', async () => {
+      const {d} = await make({capture: session()});
       const opened = [];
       inputs(d).forEach((i, n) => { i.click = () => opened.push(n ? 'images' : 'files'); });
-      choose(d, 'Screenshot');
       choose(d, 'File');
-      expect(opened).to.deep.equal(['images', 'files']);
+      expect(opened).to.deep.equal(['files']);
+      expect(offered(d)).to.not.include('Screenshot');
       expect(inputs(d)[1].accept).to.equal('image/*');
+    });
+
+    it('capture is offered by feature detection: no getDisplayMedia, no Capture app view', async () => {
+      const had = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+      Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {}});
+      try {
+        const {d} = await make({capture: undefined, types: []});
+        expect(offered(d), 'only File is left: it runs directly').to.equal(null);
+      } finally { had ? Object.defineProperty(navigator, 'mediaDevices', had) : delete navigator.mediaDevices; }
     });
   });
 
@@ -704,7 +718,7 @@ describe('@3sln/x3/feedback', () => {
         choose(d, 'Capture app view');
         btn(bar(), 'Capture').click();
         expect(await until(() => shown(d))).to.equal(true);
-        expect(offered(d)).to.deep.equal(['Screenshot', 'File']);
+        expect(offered(d), 'only File is left: it runs directly').to.equal(null);
         expect(attErr(d).textContent).to.match(/not available in this browser/);
         fb.dispose(); drivers.pop();
       }
@@ -721,7 +735,7 @@ describe('@3sln/x3/feedback', () => {
       Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {getDisplayMedia: async o => { calls++; asked = o; return canvas.captureStream(30); }}});
       try {
         const {d, reports} = await make({capture: undefined});
-        expect(offered(d)).to.deep.equal(['Capture app view', 'Screenshot', 'File']);
+        expect(offered(d)).to.deep.equal(['Capture app view', 'File']);
         choose(d, 'Capture app view');
         expect(await until(() => bar()?.isConnected)).to.equal(true);
         expect(calls).to.equal(1); // the chooser opened from the press itself
@@ -1356,12 +1370,22 @@ describe('@3sln/x3/feedback placement', () => {
   const anchorAt = css => { const b = document.body.appendChild(document.createElement('button')); b.textContent = 'Feedback'; b.style.cssText = `position:fixed;${css}`; return b; };
   const placed = async d => { await until(() => d.style.top); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return d.getBoundingClientRect(); };
 
-  it('is a popover on desktop (no sheet), about 24rem wide, with a header and no grip', async () => {
+  it('is a popover on desktop (no sheet), about 24rem wide, with no visible title and no grip', async () => {
     const {d} = await make();
     expect(d.presentation).to.equal('popover');
     expect(d.getBoundingClientRect().width).to.be.within(22 * 16, 26 * 16);
-    expect($(d, '.x3fb-head').getBoundingClientRect().height).to.be.greaterThan(0);
+    const head = $(d, '.x3fb-head').getBoundingClientRect();
+    expect(head.height, 'the title is visually hidden').to.be.at.most(1);
+    expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent, 'and still names the composer').to.equal('Feedback');
     expect(d.shadowRoot.querySelector('.grip').getBoundingClientRect().height).to.equal(0);
+  });
+
+  it('the ⋯ sits at the end of the chip row', async () => {
+    const {d} = await make({types: [{value: 'bug', label: 'Bug'}, {value: 'idea', label: 'Idea'}]});
+    type(d, 'draft');
+    const m = more(d).getBoundingClientRect(), chips = [...$(d, '.x3fb-kinds').children].map(c => c.getBoundingClientRect());
+    expect(m.width).to.be.greaterThan(0);
+    for (const c of chips) { expect(Math.abs(c.top + c.height / 2 - (m.top + m.height / 2)), 'one row').to.be.below(c.height); expect(m.left, 'after the chips').to.be.at.least(c.right - 1); }
   });
 
   it('opens under a button near the top of the screen, lined up with its start edge', async () => {
@@ -1475,7 +1499,8 @@ describe('@3sln/x3/feedback on a phone', () => {
       expect(Math.abs(r.bottom - v.vh), 'docked on the keyboard').to.be.below(2);
       expect(r.left).to.equal(0); expect(r.right).to.equal(v.w);
       expect(r.height, 'only as tall as its content').to.be.below(260);
-      expect($(d, '.x3fb-head').getBoundingClientRect().height, 'no header').to.equal(0);
+      expect($(d, '.x3fb-head').getBoundingClientRect().height, 'no visible header').to.be.at.most(1);
+      expect(getComputedStyle(more(d)).display, 'no ⋯ in the sheet (Discard is in the (+) menu)').to.equal('none');
       expect(d.shadowRoot.querySelector('.grip').getBoundingClientRect().height).to.be.at.least(44);
       expect(d.shadowRoot.querySelector('.head').textContent, 'no sheet title').to.equal('');
       expect(document.activeElement, 'opening focuses the box').to.equal(box(d));
@@ -1490,9 +1515,13 @@ describe('@3sln/x3/feedback on a phone', () => {
   it('Discard draft is the last item of the (+) menu while there is a draft', async () => {
     await phone(390, 844);
     const {d} = await make({capture: session()});
-    expect(offered(d)).to.deep.equal(['Capture app view', 'Screenshot', 'File']);
+    expect(offered(d), 'a phone: capture and the image picker').to.deep.equal(['Capture app view', 'Photo']);
     type(d, 'draft');
-    expect(offered(d)).to.deep.equal(['Capture app view', 'Screenshot', 'File', '-', 'Discard draft']);
+    expect(offered(d)).to.deep.equal(['Capture app view', 'Photo', '-', 'Discard draft']);
+    const opened = [];
+    inputs(d).forEach((i, n) => { i.click = () => opened.push(n ? 'images' : 'files'); });
+    choose(d, 'Photo');
+    expect(opened).to.deep.equal(['images']);
   });
 
   it('a press on the scrim keeps a sheet holding a draft; an empty one closes; the page under the scrim never sees either', async () => {

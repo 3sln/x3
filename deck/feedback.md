@@ -39,7 +39,7 @@ fb.open({anchor: button});   // placed at the button that opened it
 | `maxFiles`, `maxFileBytes` | Attachment limits | 5, 10 MiB |
 | `types` | The kinds, `[{value, label, placeholder?, default?}]`: `label` and `placeholder` are strings or `tr => message`; `default: true` chooses that kind at first | no kinds |
 | `context` | An object, or a function returning one, for `report.context` | page address, title, language, window size, time |
-| `attachments` | `false` removes **Screenshot** and **File** | on |
+| `attachments` | `false` removes **File** and **Photo** | on |
 | `successMessage` | The thanks text in the composer | "Your feedback has been sent." |
 | `toast` | The [toast](./?c=%2Ftoast.md) driver: success is a toast and the composer closes | success shows in the composer |
 | `shortcuts` | Keys for `feedback.open`; `false` for none | `['Alt+Shift+F']` |
@@ -61,16 +61,16 @@ Driver members: `open({anchor})` (a promise; the composer loads on first use; `a
 
 Once a `notice` has been accepted, `context` also has `notice: {id: 'feedback.notice', version, hash}`.
 
-`kind` is `screenshot` for images from a capture or **Screenshot**, and `file` for **File**. `type` is null when the app defines no kinds or none is chosen: a kind is optional.
+`kind` is `screenshot` for images from a capture or **Photo**, and `file` for **File**. `type` is null when the app defines no kinds or none is chosen: a kind is optional.
 
 ## What people see
 
 - **One box.** A borderless box that grows with each line up to about 40% of the visible height above the keyboard, then scrolls. Its placeholder is the chosen kind's `placeholder`, else "Write your feedback…". **Enter** starts a new line; **Ctrl+Enter** (**⌘+Enter** on a Mac) sends.
-- **(+)** at the start of the box ("Add attachment") offers **Capture app view** (where the browser can capture the screen), **Screenshot** (images only) and **File**, each with an icon, as a menu (a sheet on a phone). With only one of them, (+) runs it at once.
+- **(+)** at the start of the box ("Add attachment") offers **Capture app view** (where the browser offers screen capture) and, on a phone (a compact viewport), **Photo** (the image picker; the app's `accept` adds **File** there too), elsewhere **File**, each with an icon, as a menu (a sheet on a phone). With only one of them, (+) runs it at once.
 - **Send** at the end of the box: an arrow ("Send feedback"), mirrored in right-to-left languages. It is enabled once there is a message; while sending it shows progress and ignores presses. A failure shows above the box and keeps the message and attachments. An empty message shows "Please describe your feedback." under the box and focuses it.
 - **Attachments** are a strip above the box: a thumbnail for an image, an icon and the name for a file, each with a × ("Remove shot.png"). The strip scrolls sideways when full. Going over the count or size limit adds what fits and names what did not, in the strip.
 - **Kinds**, when you pass `types`: a row of chips above the strip. Pressing a chip chooses it; pressing it again clears it. None is chosen unless one has `default: true`.
-- **On desktop** it is a popover about 24rem wide at the element that opened it (`open({anchor})`, or the command's invoker), placed toward the larger side of the screen and kept inside it, like a menu. Opened by a key with no visible invoker, it sits at the top centre of the window. A one-line header names it ("Feedback") and has a ⋯ with **Discard draft** while there is a draft.
+- **On desktop** it is a popover about 24rem wide at the element that opened it (`open({anchor})`, or the command's invoker), placed toward the larger side of the screen and kept inside it, like a menu. Opened by a key with no visible invoker, it sits at the top centre of the window. "Feedback" names it but is visually hidden; a ⋯ at the end of the chip row has **Discard draft** while there is a draft.
 - **On a phone** (and in touch mode) it is a bottom sheet with only the grip, the chips, the strip and the box, right above the keyboard and only as tall as its content. Opening it focuses the box, which brings up the keyboard. **Discard draft** is the last item of the (+) menu while there is a draft.
 - **Closing.** Escape, Android Back, a click outside and, on a phone, the grip close it and keep the draft; on a phone a press outside closes it only while it is empty. Focus returns to the anchor. Closing with a draft says "Draft saved." (a toast with the `toast` driver; else a screen-reader announcement, so pass `toast`). **Discard draft** asks first, then clears the composer.
 - Success shows a thank-you with **Done**, or a toast when you pass `toast`. If the composer is closed while a send is in flight, the result still arrives: a toast, else the composer reopens on the thank-you or the error.

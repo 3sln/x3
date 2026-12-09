@@ -2,7 +2,7 @@
 // selection mode, actions that change state, focus into the detail and back, anchored zoom,
 // aggregation at low zoom and touch target sizes.
 import {expect} from 'chai';
-import {sendKeys, setViewport} from '@web/test-runner-commands';
+import {sendKeys, sendMouse, setViewport} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import complexViews from '../../../../deck/demos/complex-views.js';
 
@@ -109,7 +109,8 @@ describe('complex-views demo', () => {
     m = await mount();
     const del = m.$('.cv-actions [data-command="timeline.delete"]');
     await frames(2);
-    expect(del.getAttribute('aria-disabled'), 'no selection: Delete unavailable').to.equal('true');
+    expect(del.checkVisibility(), 'no selection: the selection actions are not shown').to.equal(false);
+    expect(m.$('#sel').textContent, 'and there is no "Nothing selected"').to.equal('');
     click(m.cell('c2'));
     expect(m.cell('c2').getAttribute('aria-selected')).to.equal('true');
     expect(m.isOpen(), 'selected, not opened').to.equal(false);
@@ -121,6 +122,7 @@ describe('complex-views demo', () => {
     expect(m.cell('c3').getAttribute('aria-selected')).to.equal('false');
     expect(m.$('#sel').textContent).to.equal('3 selected');
     await frames(2);
+    expect(del.checkVisibility(), 'selection: Delete is there').to.equal(true);
     expect(del.getAttribute('aria-disabled'), 'selection: Delete available').to.not.equal('true');
     click(m.cell('c9'));
     expect(m.grid.querySelectorAll('[aria-selected=true]').length, 'a plain click replaces the selection').to.equal(1);
@@ -305,7 +307,10 @@ describe('complex-views demo', () => {
     expect(cells.length).to.be.greaterThan(10);
     expect(cells.filter(c => small(c.getBoundingClientRect())).map(c => c.dataset.key), 'every clip, mark and header').to.deep.equal([]);
     expect(small(m.$('#zoom').getBoundingClientRect()), 'zoom slider').to.equal(false);
-    const tools = [...m.grid.querySelectorAll('.cv-tools button')];
+    const row = m.$('.cv-row[data-track=t1] .cv-head').getBoundingClientRect();
+    await sendMouse({type: 'move', position: [Math.round(row.left + 20), Math.round(row.top + 20)]});
+    await frames(3);
+    const tools = [...m.$('.cv-row[data-track=t1] .cv-tools').querySelectorAll('button')];
     expect(tools.length).to.be.greaterThan(0);
     expect(tools.filter(b => small(b.getBoundingClientRect())).length, 'Mute and Solo').to.equal(0);
   });
@@ -636,6 +641,50 @@ describe('complex-views demo, round 2', () => {
     const t0 = mid();
     await zoomTo(m, 0.6);
     expect(Math.abs(mid() - t0), 'the middle moment stayed').to.be.lessThan(1.5);
+  });
+
+  it('with nothing selected the toolbar holds Undo alone; selecting brings the clip actions', async () => {
+    m = await mount();
+    const bar = m.$('.cv-actions x3-toolbar');
+    const shown = () => [...bar.children].filter(b => b.matches('button') && b.checkVisibility()).map(b => b.dataset.command);
+    expect(shown()).to.deep.equal(['timeline.undo']);
+    expect(m.$('.cv-actions').textContent).to.not.contain('Nothing selected');
+    click(m.cell('c2'));
+    await frames(3);
+    expect(shown()).to.include.members(['timeline.split', 'timeline.delete', 'timeline.undo']);
+  });
+
+  it('the ruler has no "Track" column header', async () => {
+    m = await mount();
+    expect(m.$('#ruler .cv-head').textContent.trim()).to.equal('');
+  });
+
+  it('Mute and Solo show on the pointer or on focus, stay filled while engaged, and keep their place for touch', async () => {
+    m = await mount();
+    const tools = r => [...m.$(`.cv-row[data-track=${r}] .cv-tools`).querySelectorAll('button')];
+    const hovers = matchMedia('(hover:hover)').matches;
+    if (!hovers) return expect(tools('t1').every(b => b.checkVisibility()), 'without hover they are always there').to.equal(true);
+    await sendMouse({type: 'move', position: [900, 700]});
+    await frames(3);
+    expect(tools('t1').some(b => b.checkVisibility()), 'at rest: hidden').to.equal(false);
+    const h = m.$('.cv-row[data-track=t1] .cv-head').getBoundingClientRect();
+    await sendMouse({type: 'move', position: [Math.round(h.left + 20), Math.round(h.top + 20)]});
+    await frames(3);
+    expect(tools('t1').every(b => b.checkVisibility()), 'hover on the row shows both').to.equal(true);
+    expect(tools('t2').some(b => b.checkVisibility()), 'only that row').to.equal(false);
+    await sendMouse({type: 'move', position: [900, 700]});
+    m.cell('h:t3').focus();
+    await sendKeys({press: 'Shift'});
+    await frames(3);
+    expect(tools('t3').every(b => b.checkVisibility()), 'focus on the header shows them').to.equal(true);
+    m.cell('h:t3').blur();
+    m.$('.cv-row[data-track=t2] [data-tool=mute]').dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    await frames(3);
+    const on = m.$('.cv-row[data-track=t2] [data-tool=mute]');
+    expect(on.getAttribute('aria-pressed')).to.equal('true');
+    expect(on.checkVisibility(), 'engaged: stays').to.equal(true);
+    expect(tools('t2')[1].checkVisibility(), 'the other one is still hidden').to.equal(false);
+    expect(on.tabIndex, 'not a tab stop of its own: the grid is one stop, M and O do the same').to.equal(-1);
   });
 
   it('gives Mute and Solo in the header and truncated clips a name on hover; the Solo button is an icon, not an S', async () => {
