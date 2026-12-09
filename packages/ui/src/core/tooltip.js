@@ -47,7 +47,8 @@ export function makeTooltip(win) {
 
 /** Start tooltips for a package. Returns `{dispose, hide, enabled}`. */
 export function startTooltips(ui) {
-  const doc = ui.doc;
+  // timers run on the document's own window, so they end with it (an iframe removed while a tooltip is pending): never this module's realm
+  const doc = ui.doc, W = ui.win;
   // touch mode: nothing hovers (an over/out inside one shadow root never reaches the window, where touch mode makes every pointer a finger)
   let tip = null, timer = 0, hideTimer = 0, warmUntil = 0, current = null, lastPointer = ui.options.input || 'mouse', viaFocus = false;
   const get = () => {
@@ -60,15 +61,15 @@ export function startTooltips(ui) {
   const findTarget = path => {
     for (const n of path) if (n.nodeType === 1 && (n.hasAttribute('data-tip') || n.matches('button[aria-label],a[aria-label],[role=button][aria-label]') && !n.textContent.trim())) return n;
   };
-  const keep = () => hideTimer = clearTimeout(hideTimer), stop = () => { clearTimeout(timer); keep(); };
+  const keep = () => hideTimer = W.clearTimeout(hideTimer), stop = () => { W.clearTimeout(timer); keep(); };
   const show = (el, delay, focus) => {
     stop();
     viaFocus = focus;
-    timer = setTimeout(() => {
-      if (!el.isConnected || !labelOf(el)) return;
+    timer = W.setTimeout(() => { // a target gone since names nothing
+      const l = el.isConnected && labelOf(el), ks = el.getAttribute('aria-keyshortcuts');
+      if (!l) return;
       current = el;
-      const ks = el.getAttribute('aria-keyshortcuts');
-      get().showFor(el, labelOf(el), ks ? showAria(ks, el) : '');
+      get().showFor(el, l, ks ? showAria(ks, el) : '');
     }, current || performance.now() < warmUntil ? 0 : delay);
   };
   const hide = () => {
@@ -83,7 +84,7 @@ export function startTooltips(ui) {
     // hoverable: a pointer over the tooltip's box (its margin bridges the gap to the target), or back on the target, keeps it
     if (b && e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom || t && t === current) keep();
     else if (t) show(t, 550);
-    else if (!viaFocus) { clearTimeout(timer); if (current) hideTimer ||= setTimeout(hide, 150); } // left the trigger and the tooltip: the pointer must not keep it open
+    else if (!viaFocus) { W.clearTimeout(timer); if (current) hideTimer ||= W.setTimeout(hide, 150); } // left the trigger and the tooltip: the pointer must not keep it open
   };
   // one capture delegation, into shadow roots too: an over/focus move or a scroll inside a root never reaches the document
   const off = delegate(doc, {

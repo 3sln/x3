@@ -23,7 +23,7 @@ async function page() {
   made.push(() => { ui.dispose(); fr.remove(); });
   const tip = () => [...doc.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open'));
   const hover = async () => { await mouse('move', 100, 100); await mouse('move', 290, 230); return until(tip); };
-  return {doc, ui, tip, hover, b: doc.getElementById('b')};
+  return {fr, doc, ui, tip, hover, b: doc.getElementById('b')};
 }
 
 describe('tooltip: it goes when the pointer does', function () {
@@ -51,5 +51,30 @@ describe('tooltip: it goes when the pointer does', function () {
     expect(await p.hover()).to.equal(true);
     p.b.dispatchEvent(new PointerEvent('gotpointercapture', {bubbles: true, composed: true, pointerType: 'mouse'}));
     expect(p.tip(), 'captured').to.equal(false);
+  });
+
+  it('an iframe removed while its tooltip is pending: nothing fires, no error', async () => {
+    const p = await page(), errors = [];
+    const onError = e => errors.push(e.message ?? String(e));
+    addEventListener('error', onError);
+    try {
+      await mouse('move', 100, 100);
+      await mouse('move', 290, 230); // the hover timer (550 ms) is pending
+      await sleep(100);
+      p.fr.remove(); // not disposed: the page is simply gone
+      await sleep(900);
+      expect(errors, 'no error from the pending show').to.deep.equal([]);
+      expect(p.doc.querySelector('x3ui-tooltip'), 'nothing was made').to.equal(null);
+    } finally { removeEventListener('error', onError); }
+  });
+
+  it('a target removed while its tooltip is pending names nothing', async () => {
+    const p = await page();
+    await mouse('move', 100, 100);
+    await mouse('move', 290, 230);
+    await sleep(100);
+    p.b.remove();
+    await sleep(900);
+    expect(p.tip()).to.equal(false);
   });
 });
