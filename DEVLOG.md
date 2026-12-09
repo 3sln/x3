@@ -4150,10 +4150,10 @@ go-ahead.
   - **Machine-translated, pending native review:** every catalogue (all 24, including the reworked `es`) was machine-translated by agents following one brief (platform terms of iOS/Android/Windows, a glossary per catalogue in its header comment, key names as the platform shows them, placeholders untouched, RTL punctuation for ar and fa). None has had a native speaker's review. Choices worth a reviewer's eye: Undo and Cancel are both "Annuler" in fr (platform usage); the platforms' "Settings" word renders Preferences in most catalogues (de, nl, sv, pl, pt, pt-PT, ru, uk, ja, ko, zh, id, hi, bn, th, vi, tr, fa); es, fr, it, ar and he keep a "Preferences" word; "nook" kept in Latin script and lowercase everywhere (German headings such as "nook verschieben" start lowercase); macOS's localised "Force Quit" name is unverified in nl, pl, ar, he, fa, tr, id.
   - **es reworked:** the 41 missing ids, the `many` forms, the glossary, and consistency fixes (Done is "Listo" throughout, "accesos rápidos", "app", "comando", Esc in sentences, «{q}», number-neutral `{n}` lines).
   - **Docs:** `deck/i18n.md` lists the shipped languages and what each serves, the matching rule and the plural forms; `createI18n`'s `shipped` is described as a loader. `deck/feedback.md` no longer says "Spanish shipped". The i18n demo offers 日本語 and العربية (RTL) and uses Finnish for the untranslated case. CONTRIBUTING.md: "Library strings" (every library string through i18n, added to every catalogue in the same change, the checker, the glossary).
-  - **Decision (D-pending):** `createI18n({shipped})` is a loader function keyed by the full locale tag, and the window's loader is one dynamic import of the locale index. **Why:** the brief's single lazy indirection; core shrank (27,529 → 27,520 B on main after P5.70); region and script tags (zh-TW vs zh-CN) need the full tag. **Alternatives:** keep a map and walk tags in core (grows core per language); key by language only (cannot tell zh-Hant from zh-Hans).
-  - **Decision (D-pending):** a built-in field reason is a `String` object carrying `{id, p, one}`; `fields.validate` returns it (truthy, prints as the English text). **Why:** `schema.js` is DOM-free and has no i18n; the reason must still be translatable where shown. **Alternatives:** a reason table in the fields driver (duplicates every rule), return `[id, params]` (breaks every caller that prints a reason).
-  - **Decision (D-pending):** one shared size limit for the catalogues (10.2 KB), not one per language. **Why:** the brief allows either; a new language then needs only its index line. **Alternatives:** 24 hand-set entries.
-  - **Decision (D-pending):** budgets, measured: raised `@3sln/ui/commands` 6.07 -> 6.1 KB (6,090 B), `adaptive-fields` 5.24 -> 5.36 (5,352); new `i18n: locale index` 0.8 (779) and 24 catalogue entries at 10.2; `app-search` within its 4.1 (4,092 -> 4,094); core 27,529 -> 27,520 B.
+  - **Decision (D417):**  `createI18n({shipped})` is a loader function keyed by the full locale tag, and the window's loader is one dynamic import of the locale index. **Why:** the brief's single lazy indirection; core shrank (27,529 → 27,520 B on main after P5.70); region and script tags (zh-TW vs zh-CN) need the full tag. **Alternatives:** keep a map and walk tags in core (grows core per language); key by language only (cannot tell zh-Hant from zh-Hans).
+  - **Decision (D418):**  a built-in field reason is a `String` object carrying `{id, p, one}`; `fields.validate` returns it (truthy, prints as the English text). **Why:** `schema.js` is DOM-free and has no i18n; the reason must still be translatable where shown. **Alternatives:** a reason table in the fields driver (duplicates every rule), return `[id, params]` (breaks every caller that prints a reason).
+  - **Decision (D419):**  one shared size limit for the catalogues (10.2 KB), not one per language. **Why:** the brief allows either; a new language then needs only its index line. **Alternatives:** 24 hand-set entries.
+  - **Decision (D420):**  budgets, measured: raised `@3sln/ui/commands` 6.07 -> 6.1 KB (6,090 B), `adaptive-fields` 5.24 -> 5.36 (5,352); new `i18n: locale index` 0.8 (779) and 24 catalogue entries at 10.2; `app-search` within its 4.1 (4,092 -> 4,094); core 27,529 -> 27,520 B.
   - **Tests (after rebasing onto f52ee9e, P5.70 merged):** node 331 passed, Bun 331 passed; DOM Chromium 1731 passed, Firefox 1705 passed and 25 skipped (WebKit unavailable locally). The one Chromium failure before the rebase (app-search "accepting a command runs it") is the flake P5.70 fixed at the root (074948a). New tests (new: catalogue coverage for all 24 tags, index/file parity, locale matching, the chain through the index with ru and ar plurals, the translator-literal scan, English never loads, per-tag loading; the nook bundle test now leaves out every catalogue chunk, found by content because pt-PT's shared chunk has no tag in its name). DOM, new `i18n-languages.test.js`: an `x3ui-select` in `ar` (RTL: computed direction, Arabic placeholder, the `few` form), `ja` (one form), `ru` (one, few and many by count) and `zh-TW`/`zh-CN` (Traditional vs Simplified).
   - **Not done:** native review of every catalogue; WebKit and real devices.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
@@ -6294,6 +6294,26 @@ page flow; accent overuse broke "one accent per screen".
 ### D416 — P5.70: budgets, measured against origin/main: core 27.4 -> 27.53 KB (27,529 B, +133), `nook: …
 **Decision**: budgets, measured against origin/main: core 27.4 -> 27.53 KB (27,529 B, +133), `nook: menu` 6.12 -> 6.63 (6,621, +502), `nook: keyboard lists` 4.32 -> 4.52 (4,516, +199), `select` 7.91 -> 7.93 (7,927), `preferences: view` 5.26 -> 5.28 (5,273), `app-search` 4.08 -> 4.1 (4,092), `keymap: editor view` 8.11 -> 8.12 (8,114), `nook: tap presentations` 2.95 -> 2.97 (2,964), `tour` 9.85 -> 9.87 (9,867); within budget: `nook: options` +305 (1,952), `overlay` +143 (1,212), `pick` +22, `feedback: form` +30, `toolbar` +17, `nook` -67. **Why:** the fixes above. **Alternatives:** none cheaper without dropping a requested behaviour.
 (Recorded in the P5.70 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D417 — P5.73: `createI18n({shipped})` is a loader function keyed by the full locale tag, and the …
+**Decision**: `createI18n({shipped})` is a loader function keyed by the full locale tag, and the window's loader is one dynamic import of the locale index. **Why:** the brief's single lazy indirection; core shrank (27,529 → 27,520 B on main after P5.70); region and script tags (zh-TW vs zh-CN) need the full tag. **Alternatives:** keep a map and walk tags in core (grows core per language); key by language only (cannot tell zh-Hant from zh-Hans).
+(Recorded in the P5.73 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D418 — P5.73: a built-in field reason is a `String` object carrying `{id, p, one}`; `fields.validate` …
+**Decision**: a built-in field reason is a `String` object carrying `{id, p, one}`; `fields.validate` returns it (truthy, prints as the English text). **Why:** `schema.js` is DOM-free and has no i18n; the reason must still be translatable where shown. **Alternatives:** a reason table in the fields driver (duplicates every rule), return `[id, params]` (breaks every caller that prints a reason).
+(Recorded in the P5.73 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D419 — P5.73: one shared size limit for the catalogues (10.2 KB), not one per …
+**Decision**: one shared size limit for the catalogues (10.2 KB), not one per language. **Why:** the brief allows either; a new language then needs only its index line. **Alternatives:** 24 hand-set entries.
+(Recorded in the P5.73 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D420 — P5.73: budgets, measured: raised `@3sln/ui/commands` 6.07 -> 6.1 KB (6,090 B), `adaptive-fields` …
+**Decision**: budgets, measured: raised `@3sln/ui/commands` 6.07 -> 6.1 KB (6,090 B), `adaptive-fields` 5.24 -> 5.36 (5,352); new `i18n: locale index` 0.8 (779) and 24 catalogue entries at 10.2; `app-search` within its 4.1 (4,092 -> 4,094); core 27,529 -> 27,520 B.
+(Recorded in the P5.73 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
