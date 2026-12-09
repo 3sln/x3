@@ -41,7 +41,7 @@ export const POPOVER_CSS = `
 :host(:popover-open){display:flex;flex-direction:column;opacity:1;translate:0 0;transition-duration:var(--x3-duration-3);transition-timing-function:var(--x3-ease-enter);}
 @starting-style{:host(:popover-open){opacity:0;translate:0 calc(var(--x3-motion-scale) * var(--x3-rise-from,6px))}}
 :host(:state(top)){--x3-rise-from:-6px}
-:host(:state(free)){inset:0;margin:auto;inline-size:fit-content;block-size:fit-content}
+:host(:state(free)){inset:0;margin:auto!important;inline-size:fit-content;block-size:fit-content}
 .surface{flex:1 1 auto;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-1);min-inline-size:min(12rem,100%);
   background:var(--x3-surface-float);border-radius:var(--x3-radius-float);
   box-shadow:var(--x3-elevation-float),inset 0 1px 0 var(--x3-edge-light),0 0 0 1px var(--x3-line);}
@@ -150,6 +150,9 @@ export function makePopover(win) {
         this.anchor = e.source ?? (id && root.getElementById?.(id)) ?? (this.id && root.querySelector?.(`[popovertarget="${this.id}"]`)) ?? null;
       }
       this.#pres = this.#wanted;
+      // the last place stays on through the exit transition (P5.80); a sheet or a centred one starts clean (the inline
+      // position:fixed and margin:0 the placing leaves match :host, and free's margin:auto is !important), an anchored one is re-placed
+      if (this.#pres === 'sheet' || !this.anchor) for (const p of ['left', 'top', 'inset', '--x3-place-max-inline', '--x3-place-max-block']) this.style.removeProperty(p);
       setState(this.#int, 'sheet', this.#pres === 'sheet');
       setState(this.#int, 'free', this.#pres !== 'sheet' && !this.anchor);
       this.refreshText();
@@ -191,7 +194,6 @@ export function makePopover(win) {
       this.#gen++; this.#drag?.(); this.#drag = null;
       uiOf(this)?.layers.remove(this);
       this.ownerDocument.removeEventListener('keydown', this.#esc, true);
-      for (const p of ['left', 'top', 'inset', 'position', 'margin', '--x3-place-max-inline', '--x3-place-max-block']) this.style.removeProperty(p);
       const id = this.getAttribute('anchor');
       this.anchor = id ? this.getRootNode().getElementById?.(id) ?? null : null;
     }
