@@ -46,7 +46,7 @@ export const DESKTOP_CSS = `
   border-block-start:1px solid var(--x3-line);font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .qh li{display:flex;align-items:center;gap:var(--x3-space-2);padding:var(--x3-space-1) 0}
 .qh li span{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qh li kbd{font-size:var(--x3-text-xs)}
+.qh kbd{padding:0;background:none;box-shadow:none;font-size:var(--x3-text-xs);color:var(--x3-fg-subtle);font-variant-numeric:tabular-nums}
 .qh[data-kind=hover]{pointer-events:auto}
 .qh[data-kind=hover] .q{cursor:pointer}
 .qh[data-kind=hover] .q:hover{background:var(--x3-surface-3)}

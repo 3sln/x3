@@ -36,6 +36,7 @@ function sample() {
     {name: 'l.offline', label: LONG, icon: 'download', group: 'Library', description: 'Keeps a copy on this device', run() {}},
     ...many,
     {name: 'a.about', label: 'About this app', group: 'App', run() {}},
+    ...Array.from({length: 6}, (_, i) => ({name: `a.help${i}`, label: `Help ${i + 1}`, icon: 'help', group: 'App', run() {}})), // room below the library, so a switch can keep it in place
   ]));
   offs.push(ui.commands.group('Playback', {icon: 'play'}), ui.commands.group('Library', {icon: 'library'}));
 }
@@ -95,7 +96,7 @@ describe('nook menu: list or grid', () => {
   it('both layouts render every section, in the same order, with the same items', async () => {
     const f = await open();
     const list = sections(f);
-    expect(list.map(s => s[0])).to.include.members(['Quick items', 'Playback', 'Library', 'App', 'Nook']);
+    expect(list.map(s => s[0])).to.include.members(['Quick items', 'Playback', 'Library', 'App']);
     await f.setPref({view: 'grid'});
     expect(await until(() => !isList(f))).to.equal(true);
     expect(sections(f), 'the grid has the same sections and items').to.deep.equal(list);
@@ -104,25 +105,20 @@ describe('nook menu: list or grid', () => {
     expect(tile(f, 'p.toggle').dataset.tip, 'named by a tooltip').to.equal('Play');
   });
 
-  it('the header switch shows the other layout, is named for it, and switches and persists through the preference', async () => {
+  it('the header is the search and nook options only: the layout is chosen in the options, and the menu follows the preference', async () => {
     const f = await open();
-    const vw = head(f, '.vw'), opt = head(f, '.opt');
-    expect(vw, 'beside the options button').to.equal(opt.previousElementSibling);
-    expect(vw.getAttribute('aria-label')).to.equal('Show as grid');
-    expect(vw.firstChild.getAttribute('key')).to.equal('grid');
-    vw.click();
+    const bar = head(f, '.bar');
+    expect([...bar.querySelectorAll('button:not([hidden])')].map(b => b.getAttribute('aria-label')), 'no layout switch, no ✕').to.deep.equal(['Nook options']);
+    await ui.prefs.set('nook.view', 'grid');
     expect(await until(() => !isList(f))).to.equal(true);
-    expect(view()).to.equal('grid');
     expect(stored(), 'saved').to.equal('grid');
-    expect(vw.getAttribute('aria-label')).to.equal('Show as list');
-    expect(vw.firstChild.getAttribute('key')).to.equal('list');
     expect(menuOf(f).open, 'the menu stays open').to.equal(true);
     f.close();
     await until(() => !menuOf(f).open);
     await f.open('menu');
     expect(await until(() => menuOf(f).open)).to.equal(true);
     expect(isList(f), 'opens as it was left').to.equal(false);
-    head(f, '.vw').click();
+    await ui.prefs.set('nook.view', 'list');
     expect(await until(() => isList(f) && view() === 'list')).to.equal(true);
   });
 

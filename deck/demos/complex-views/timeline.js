@@ -75,11 +75,12 @@ export function createApp({ui, say, cv, signal, toast, keyHints = {}}) {
       } else c.setAttribute('aria-expanded', String(!!open && !open.clip && c.dataset.key === `h:${open.track}`));
     }
     const n = sel.size;
-    $('#sel').innerHTML = n ? `<b>${n}</b><span class="cv-w"> selected</span>` : 'Nothing selected';
+    $('#sel').innerHTML = n ? `<b>${n}</b><span class="cv-w"> selected</span>` : '';
     const was = $('#actions').hasAttribute('data-on');
     // closing the bar (Done, Escape) while focus is in it: focus goes back to the last focused clip, never to <body>
     const inBar = !n && was && within($('#actions'), deep());
     $('#actions').toggleAttribute('data-on', n > 0);
+    if (was !== n > 0) $('#actions x3-toolbar').refresh?.(); // the selection's actions came or went: fold again
     if (inBar) app.refocus();
     // the bar docks below the lanes: when it first appears, bring it into view without moving the timeline more than needed
     if (n > 0 && !was && cv.hasAttribute('data-compact')) {

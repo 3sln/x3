@@ -17,6 +17,7 @@ export function open(nook, view, {ui, at, from, back}) {
   if (view === 'keys') return keys ? dialog(ui, T, T('Keyboard shortcuts'), p => {
     // quick.N rows only for the slots that hold an item (an empty slot's Alt+N does nothing); counted now: the editor's own dialog suspends the nook
     const ed = ui.doc.createElement('x3-keymap-editor'), n = /^quick\.(\d)$/, held = nook.quick().length;
+    ed.setAttribute('flat', ''); // inside a dialog: the flat search field
     ed.filter = e => !n.test(e.id) || +n.exec(e.id)[1] <= held;
     p.replaceWith(ed);
   }) : null;
@@ -29,7 +30,7 @@ export function open(nook, view, {ui, at, from, back}) {
   menu.setAttribute('aria-label', T('Nook options'));
   nook.root.append(menu);
   fillMenu(menu, [
-    {group: T('Nook · for this app')},
+    {group: T('Nook')},
     keys && {label: T('Keyboard shortcuts'), icon: 'keyboard', run: () => nook.open('keys')},
     {label: T('Quick items'), icon: 'star', run: () => nook.open('quick-items')},
     {label: T('Menu layout'), icon: 'list', items: pick('view', [['list', T('List')], ['grid', T('Grid')]])},
@@ -79,18 +80,21 @@ export function open(nook, view, {ui, at, from, back}) {
   return {get isOpen() { return menu.open; }, close: () => menu.hide()};
 }
 
-/** A small labelled dialog (inside the top modal if one is open) with a body and a quiet Done: its content saves as it changes. */
+/** A small labelled dialog (inside the top modal if one is open): a title with a quiet Done at its end, and a body that saves as it changes. */
 function dialog(ui, T, title, fill) {
-  const doc = ui.doc, d = doc.createElement('dialog'), h = doc.createElement('h2'), p = doc.createElement('p'), f = doc.createElement('form');
+  const doc = ui.doc, d = doc.createElement('dialog'), h = doc.createElement('h2'), p = doc.createElement('p'), f = doc.createElement('form'), hd = doc.createElement('header');
   h.id = `x3nook-${Math.random().toString(36).slice(2)}`;
   h.textContent = title;
+  h.style.cssText = 'flex:1;margin:0';
   d.setAttribute('aria-labelledby', h.id);
   f.method = 'dialog';
   f.style.cssText = 'display:grid;gap:var(--x3-space-3);max-inline-size:40rem';
+  hd.style.cssText = 'display:flex;align-items:center;gap:var(--x3-space-3);margin-block-start:-.5rem';
   const ok = doc.createElement('button');
-  ok.className = 'x3-secondary';
+  ok.className = 'x3-quiet';
   ok.textContent = T('Done');
-  f.append(h, p, ok);
+  hd.append(h, ok);
+  f.append(hd, p);
   d.append(f);
   (ui.layers.topModal?.container ?? doc.body).append(d);
   const ac = new ui.win.AbortController();

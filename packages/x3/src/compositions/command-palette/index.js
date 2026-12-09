@@ -74,7 +74,7 @@ export function createPalette(ui, {keymap = null, shortcuts = KEYS, showUnavaila
       live: row => {
         if (pick.step) return null;
         const s = commands.get(row.id), f = s ? commandRow(s, {cmd: true}) : row.cmd ? {disabled: true, why: ''} : null;
-        return keymap && commands.get(nameOf(row)) ? {...f, act: {icon: 'keyboard', label: P(t => t('Add shortcut')), hint: keyHint()}} : f;
+        return keymap && commands.get(nameOf(row)) && !f?.kbd?.length ? {...f, act: {icon: 'keyboard', label: P(t => t('Add shortcut')), hint: keyHint()}} : f;
       },
       onAction: row => addShortcut(nameOf(row)),
       onClose: () => { const name = after; after = null; if (name) setTimeout(() => commands.invoke(name, undefined, {source: 'palette'}), 0); },

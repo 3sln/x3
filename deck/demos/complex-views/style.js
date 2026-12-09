@@ -19,6 +19,7 @@ export const STYLE = `
 .cv[data-compact] .cv-actions:not([data-on]){display:none}
 .cv[data-compact] .cv-sel,.cv[data-compact] .cv-done{display:block}
 .cv-sel b{font-weight:inherit}
+.cv-sel:empty,.cv-actions:not([data-on]) .cv-needs{display:none!important}
 /* a narrow bar keeps Play: the count shrinks to its number (still read in full) */
 @container cv (width < 24rem){.cv-sel .cv-w{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.cv-done{padding-inline:var(--x3-space-2)}}
 .cv:not([data-compact]) .cv-play{display:none}
@@ -43,6 +44,9 @@ export const STYLE = `
 .cv-rowhead:focus-visible{outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:-3px}
 .cv-name{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cv-ini{display:none}
 .cv-marks{display:inline-flex;align-items:center;gap:2px;flex:none}
+/* Mute and Solo appear with the pointer on the row or focus on its header, and stay (filled) while engaged; without hover they are always there */
+@media (hover:hover){.cv-tools button:not([aria-pressed=true]){display:none}
+  .cv-row:hover .cv-tools button,.cv-head:has(:focus-visible) .cv-tools button{display:inline-grid}}
 .cv-tools{display:inline-flex;gap:2px;align-items:center;padding-inline-end:var(--x3-space-1)}
 .cv-tools button{min-inline-size:var(--x3-hit);block-size:var(--x3-hit);padding:0}
 .cv-tools [aria-pressed=true],.cv-sheet-tools [aria-pressed=true]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);box-shadow:inset 0 0 0 1px currentColor}

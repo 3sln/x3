@@ -19,6 +19,7 @@ export const HINTS_CSS = `
 .card{min-inline-size:14rem;padding:var(--x3-space-2) 0;border-radius:var(--x3-radius-float);background:var(--x3-surface-float);
   box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);font:var(--x3-weight-regular) var(--x3-text-sm)/1.4 var(--x3-font-ui)}
 .hd{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3) var(--x3-space-2);color:var(--x3-fg-muted)}
+kbd{display:inline;min-inline-size:0;padding:0;border-radius:0;background:none;box-shadow:none;font:inherit;font-size:var(--x3-text-xs);font-variant-numeric:tabular-nums;color:var(--x3-fg-subtle)}
 ul{list-style:none;margin:0;padding:0}
 li{display:flex;align-items:center;gap:var(--x3-space-2);padding:.25rem var(--x3-space-3)}
 .l{flex:1;min-inline-size:0}

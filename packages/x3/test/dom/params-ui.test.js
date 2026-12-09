@@ -404,7 +404,7 @@ describe('params UI: a remote option set, the form in RTL and at 200% text, touc
 
   it('touch: on a phone a tap on a tile asks in the sheet, and a tap on an option runs', async () => {
     const TOUCH = !navigator.userAgent.includes('Firefox');
-    const r = await phone(390, 760, {app: 'pt'});
+    const r = await phone(390, Math.min(760, innerHeight), {app: 'pt'}); // the whole phone on screen: a real tap lands only there;
     const ran = [];
     offs.push(() => r.dispose());
     offs.push(r.ui.commands.register({name: 'pt.five', label: 'Pick five', icon: 'check', group: 'Params', run: v => ran.push(v), params: [{id: 'v', label: 'Letter', type: 'choice', default: 'c', options: ['a', 'b', 'c', 'd', 'e'].map(v => ({value: v, label: v.toUpperCase()}))}]}));

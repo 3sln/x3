@@ -24,12 +24,14 @@ export const EDITOR_CSS = `
 .ff{position:var(--x3km-sticky,relative);inset-block-start:var(--x3km-pin,0px);z-index:1;display:flex;gap:var(--x3-space-2);align-items:center;background:var(--x3km-bg,transparent);padding-block:var(--x3km-pad,0px) var(--x3-space-2);margin-block-end:var(--x3-space-2)}
 .fw{position:relative;flex:1;min-inline-size:0}
 .f{inline-size:100%;box-sizing:border-box;padding-inline-start:2.1rem;min-block-size:max(2rem,var(--x3-hit))}
+:host([flat]) .f{border-color:transparent;background:transparent}
+:host([flat]) .ff[data-rows]{border-block-end:1px solid var(--x3-line)}
 .si{position:absolute;inset-inline-start:.65rem;inset-block-start:50%;translate:0 -50%;pointer-events:none;color:var(--x3-fg-muted);--x3-icon-size:1.1rem;display:inline-grid}
 h3{margin:var(--x3-space-4) 0 var(--x3-space-1);font-size:var(--x3-text-sm);color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong)}
 ul{list-style:none;margin:0;padding:0}
-li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--x3-space-1) var(--x3-space-2);align-items:center;min-block-size:2.75rem;padding:var(--x3-space-1) 0;border-block-end:1px solid var(--x3-line)}
-@container (max-width:30rem){li{grid-template-columns:minmax(0,1fr) auto}.keys{grid-column:1;justify-content:flex-start}}
-.keys{display:flex;flex-wrap:wrap;gap:.25rem;justify-content:flex-end;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--x3-space-1) var(--x3-space-2);align-items:center;min-block-size:2.75rem;padding:var(--x3-space-2) 0}
+.keys{grid-column:1;display:flex;flex-wrap:wrap;gap:.25rem;justify-content:flex-start;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+@container (min-width:22rem){li{grid-template-columns:minmax(0,1fr) auto auto;padding-block:var(--x3-space-1);border-block-end:1px solid var(--x3-line)}.keys{grid-column:auto;justify-content:flex-end}}
 button{border:0}
 button kbd{display:inline-flex}
 .seq{display:inline-flex;gap:.3rem;align-items:center;direction:ltr;unicode-bidi:isolate}
@@ -40,15 +42,14 @@ kbd{padding:0 .5em;border:1px solid var(--x3-line-strong);border-block-end-width
 .acts{display:flex;gap:.25rem;grid-column:-2/-1;justify-self:end}
 .acts button{min-block-size:max(2rem,var(--x3-hit));min-inline-size:max(2rem,var(--x3-hit));padding:0 .5rem;font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
 .acts button[aria-disabled=true]{opacity:.5}
-.add[data-slot]{color:var(--x3-accent-text)}
 ${hover('li:not(:hover,:focus-within) .add:not([data-slot]){opacity:0}')}
 .ctx{display:inline-block;margin-inline-start:.4rem;padding:.05rem .45rem;border-radius:999px;background:var(--x3-surface-2);color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
 .ctx[data-live]{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
 .mine{margin-inline-start:.4rem;color:var(--x3-accent-text);font-size:var(--x3-text-xs)}
 .msg,.pan{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--x3-space-2);align-items:center;padding:.4rem .6rem;border-radius:var(--x3-radius-2);font-size:var(--x3-text-sm)}
+.pan{padding-inline:0;margin-inline-start:var(--x3-space-4)}
 .msg{background:var(--x3-warning-soft);color:var(--x3-warning-text)}
 .msg[data-info]{background:var(--x3-surface-2);color:var(--x3-fg-muted)}
-.pan{background:var(--x3-surface-2)}
 .pan label{display:inline-flex;gap:.4rem;align-items:center;min-block-size:max(2rem,var(--x3-hit))}
 .pan button,.pan select,.pan input:not([type=radio]){min-block-size:max(2rem,var(--x3-hit))}
 summary{display:flex;align-items:center;min-block-size:max(2rem,var(--x3-hit));cursor:pointer}
@@ -56,10 +57,10 @@ summary{display:flex;align-items:center;min-block-size:max(2rem,var(--x3-hit));c
 details{flex-basis:100%}
 details>div{display:grid;gap:var(--x3-space-2);padding-block:var(--x3-space-2)}
 fieldset{display:grid;gap:.35rem;margin:0;padding:0;border:0}
-.note,.empty{margin-block:var(--x3-space-3);color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+.note,.empty{margin-block:var(--x3-space-2);color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .foot{display:flex;flex-wrap:wrap;gap:var(--x3-space-2);align-items:center;justify-content:flex-end}
 .undo{margin:0;display:flex;gap:var(--x3-space-2);align-items:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
-@media (forced-colors:active){.si{color:CanvasText}button{border:1px solid ButtonText}.ctx[data-live]{border:1px solid Highlight}.msg,.pan{border:1px solid CanvasText}kbd{border-color:CanvasText}}
+@media (forced-colors:active){.si{color:CanvasText}button{border:1px solid ButtonText}.ctx[data-live]{border:1px solid Highlight}.msg{border:1px solid CanvasText}kbd{border-color:CanvasText}}
 `;
 
 const MODS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'OS', 'Fn', 'FnLock']);
@@ -99,12 +100,13 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   });
   let open = null; // the panel: {row, rec?, i?, combos?, args?, when?} (no rec: a draft for a new record)
   const tr = (id, params) => String(ui.i18n.for(el, 'x3.keymap')(id, params));
+  if (!el.hasAttribute('flat')) { main.setAttribute('role', 'region'); main.setAttribute('aria-label', tr('Keyboard shortcuts')); } // inline: the page's region (the dialog names itself)
   const fmt = combo => kb.format(combo, {t: w => tr(w)});
   const shown = combos => [].concat(combos).map(fmt).join(', ');
   const btn = (cls, f, kids, click, attrs) => h('button', kids).classes(cls.split(' ')).attrs(defined({type: 'button', 'data-f': f, ...attrs})).on({click});
   const msgId = r => `msg:${r.id}`;
   // what describes a recorder: the row's message (a refusal, a clash, why it is off), else the footer's reason
-  const aria = r => ({'aria-describedby': msgs.has(r.id) ? msgId(r) : canRecord() ? (r.recs.some(e => e.keys.length) ? null : `ns:${r.id}`) : 'note', 'aria-disabled': canRecord() ? null : 'true', title: canRecord() ? null : tr('Connect a keyboard to record')});
+  const aria = r => ({'aria-describedby': msgs.has(r.id) ? msgId(r) : r.recs.some(e => e.keys.length) ? null : `ns:${r.id}`});
   const say = text => { status.textContent = ''; status.textContent = text; };
   const focus = f => focusTo(root.querySelector(`[data-f="${CSS.escape(f)}"]`) ?? root.querySelector('.f'));
   // recording needs a keyboard: a fine pointer (a desktop), or a hardware key seen this session
@@ -118,7 +120,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   // bindings, the layer, registrations and flags (live chips) all re-render: rows are keyed, so nothing is lost
   on(kb, 'change', schedule); on(ui.commands, 'registry', schedule); on(kb, 'live', schedule);
   on(km, 'change', () => { const u = km.user(); if (undo && (Object.keys(u.change).length || u.add.length)) undo = null; schedule(); }); // the next edit ends Undo
-  on(km, 'keyboard', () => { for (const [id, m] of msgs) if (m.kb) msgs.delete(id); schedule(); }); // the reason to connect one is over
+  on(km, 'keyboard', schedule); // a key seen: the recorders appear
   offs.push(ui.i18n.watch(el, () => render()));
   offs.push(km.avoid(prefix => [...root.querySelectorAll(`.k[data-first="${CSS.escape(prefix)}"]`)].map(b => b.getBoundingClientRect())));
   kb.loadReserved().then(() => { if (el.isConnected) render(); });
@@ -163,16 +165,17 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       if (fq && !fold([r.label, r.group, ...r.recs.flatMap(e => e.whenLabels), ...(r.s?.whenLabels ?? [])].join(' ')).includes(fq)) continue;
       (groups.get(r.group) ?? groups.set(r.group, []).get(r.group)).push(r);
     }
-    const find = tr('Search keyboard shortcuts');
+    const find = tr('Search keyboard shortcuts'), keyed = canRecord();
     reconcile(main, [
       h('div', h('div', h('x3-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
         h('input').classes('f').attrs({type: 'search', placeholder: find, 'aria-label': find}).props({value: q})
           .on({input: e => { q = e.target.value; render(); }, keydown: e => { if (e.key === 'Escape' && q) { e.preventDefault(); e.stopPropagation(); q = ''; render(); } }})).classes('fw'),
-        h('slot').attrs({name: 'end'})).classes('ff').key('ff'),
+        h('slot').attrs({name: 'end'})).classes('ff').attrs(defined({'data-rows': groups.size ? '' : null})).key('ff'),
+      keyed ? null : h('p', tr('Recording a shortcut needs a keyboard: connect one to add or change shortcuts.')).classes('note').key('note'),
       [...groups].map(([group, rows]) => h('section', h('h3', group), h('ul', rows.map(r => row(r, live)))).attrs(defined({'aria-label': group})).key(`g:${group}`)),
       groups.size ? null : h('p', tr('No shortcuts found')).classes('empty'),
       // only what the moment needs: why recording is off, or how to finish a recording in progress
-      canRecord() && !rec ? null : h('p', canRecord() ? tr('Recording. Press the shortcut. Escape cancels and Backspace unassigns.') : tr('Recording a shortcut needs a keyboard: connect one to add or change shortcuts.')).classes('note').attrs({id: 'note'}),
+      rec ? h('p', tr('Recording. Press the shortcut. Escape cancels and Backspace unassigns.')).classes('note').attrs({id: 'note'}) : null,
       h('div',
         undo ? h('p', tr('All shortcuts reset'), btn('x3-quiet', 'undo', tr('Undo reset'), () => { km.restore(undo.layer); undo = null; say(tr('Shortcuts restored')); render(); focus('all'); })).classes('undo').key('undo') : null,
         custom ? btn('x3-quiet', 'all', tr('Reset all'), resetAll).key('all') : null).classes('foot'),
@@ -214,7 +217,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       return btn('x3-quiet k', `k:${e.id}:${i}`, [keysOf(combo), e.arg != null ? h('span', e.arg).classes('arg') : null,
         r.command && e.own ? e.whenLabels.map(l => chip(l, live(e.id))) : null],
       () => { msgs.delete(r.id); open = here ? null : {row: r.id, rec: e, i}; render(); focus(here ? `k:${e.id}:${i}` : `rec:${e.id}:${i}`); },
-      {'aria-expanded': String(here), 'aria-label': label, 'data-first': /\s/.test(combo.trim()) ? kb.normalize(combo).split(' ')[0] : null}).key(`${e.id}:${i}`);
+      {id: `k:${e.id}:${i}`, 'aria-expanded': String(here), 'aria-label': label, 'data-first': /\s/.test(combo.trim()) ? kb.normalize(combo).split(' ')[0] : null}).key(`${e.id}:${i}`);
     }));
     const adding = rec?.row === r.id && rec.add;
     return h('li',
@@ -222,8 +225,8 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
         scs.length ? null : h('span', tr('No shortcut')).classes('x3-sr-only').attrs({id: `ns:${r.id}`}).key('ns')),
       scs.length || adding ? h('span', scs).classes('keys') : null,
       h('span',
-        btn('x3-quiet add', `add:${r.id}`, adding ? recLabel() : scs.length ? '+' : tr('Add shortcut'), ev => record({row: r}, ev.currentTarget),
-          {'data-slot': !scs.length && '', 'aria-pressed': String(!!adding), 'aria-label': adding ? null : tr(scs.length ? 'Add a shortcut for {label}' : 'Add shortcut for {label}', {label: r.label}), ...aria(r)}),
+        canRecord() ? btn(scs.length ? 'x3-quiet add' : 'x3-plain add', `add:${r.id}`, adding ? recLabel() : scs.length ? '+' : tr('Add shortcut'), ev => record({row: r}, ev.currentTarget),
+          {'data-slot': !scs.length && '', 'aria-pressed': String(!!adding), 'aria-label': adding ? null : tr(scs.length ? 'Add a shortcut for {label}' : 'Add shortcut for {label}', {label: r.label}), ...aria(r)}) : null,
         custom ? btn('x3-quiet', `reset:${r.id}`, tr('Reset'), () => {
           msgs.delete(r.id); open = null;
           const also = resetRow(r);
@@ -274,7 +277,6 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       close(`add:${r.id}`);
     };
     return h('div',
-      h('span', title),
       // the value its one parameter runs with (only records that carry one, or a draft for such a command); none: asked when pressed
       (draft || e.args !== undefined) && f ? argField(p, f, draft && save) : null,
       condition(r, p),
@@ -282,8 +284,8 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
         btn('x3-secondary', `save:${r.id}`, tr('Save'), save).key('save'),
         btn('x3-quiet', null, tr('Cancel'), () => close(`add:${r.id}`)).key('cancel'),
       ] : [
-        btn('x3-secondary', `rec:${e.id}:${p.i}`, recording ? recLabel() : tr('Change keys'), ev => record({row: r, rec: e, i: p.i}, ev.currentTarget),
-          {'aria-pressed': String(recording), ...aria(r)}).key('rec'),
+        canRecord() ? btn('x3-secondary', `rec:${e.id}:${p.i}`, recording ? recLabel() : tr('Change keys'), ev => record({row: r, rec: e, i: p.i}, ev.currentTarget),
+          {'aria-pressed': String(recording), ...aria(r)}).key('rec') : null,
         btn('x3-quiet', `rm:${e.id}:${p.i}`, tr('Remove'), () => {
           const rest = e.keys.filter((_, j) => j !== p.i);
           rest.length ? km.change(e.id, {keys: rest}) : km.remove(e.id);
@@ -291,7 +293,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
           close(`add:${r.id}`);
         }).key('rm'),
       ],
-    ).classes('pan').attrs({role: 'group', 'aria-label': title}).key('pan')
+    ).classes('pan').attrs({role: 'group', ...(draft ? {'aria-label': title} : {'aria-labelledby': `k:${e.id}:${p.i}`})}).key('pan')
       .on({keydown: ev => { if (ev.key === 'Escape' && !rec) { ev.preventDefault(); ev.stopPropagation(); close(draft ? `add:${r.id}` : `k:${e.id}:${p.i}`); } }});
   }
 
@@ -388,11 +390,6 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   function record(target, b) {
     if (rec && rec.f === b.dataset.f) { endRec(); msgs.delete(target.row.id); return back(target); }
     endRec();
-    if (!canRecord()) { // aria-disabled: say why here, once, not only in the footer
-      const text = tr('Connect a keyboard to record');
-      msgs.set(target.row.id, {type: 'info', text, kb: 1}); say(text);
-      return back(target);
-    }
     const chords = [];
     const r = rec = {row: target.row.id, add: !target.rec, rec: target.rec?.id, i: target.i, f: b.dataset.f, pending: null, timer: 0, release: km.pause(), off: () => {}, offUp: () => {}};
     msgs.delete(target.row.id);

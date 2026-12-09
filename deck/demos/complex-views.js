@@ -12,6 +12,7 @@ import {installCommands} from './complex-views/commands.js';
 // tracks and clips; selection with Shift/Mod (or long-press on touch); actions that change state
 // from the toolbar, the clip menu and the keyboard; detail on demand; zoom that keeps its anchor
 // and merges tiny clips. Its pieces are the library's: popover/sheet, menu, toolbar, commands, keys.
+const need = ' cv-needs'; // shown only while something is selected
 const btn = (cmd, icon, p, extra = '') => `<button class="x3-quiet${extra}" data-command="timeline.${cmd}" data-priority="${p}"><x3-icon key="${icon}"></x3-icon></button>`;
 
 export default driver => {
@@ -28,11 +29,11 @@ export default driver => {
         <div class="cv-bars"><x3-toolbar aria-label="Transport and zoom">${btn('play', 'play', 9)}${btn('zoom-out', 'remove', 5)}
           <input type="range" id="zoom" aria-label="Zoom" min="0" max="1" step="0.01" value="0">${btn('zoom-in', 'add', 5)}${btn('fit', 'expand', 4)}</x3-toolbar></div>
         <div class="cv-actions" id="actions"><span class="cv-sel" id="sel" aria-live="polite"></span>
-          <x3-toolbar aria-label="Clip actions">${btn('play', 'play', 9, ' cv-play')}${btn('split', 'chapters', 8)}${btn('inspect', 'inspector', 7)}${btn('mute', 'mute', 6)}${btn('solo', 'headphones', 5)}${btn('retry', 'refresh', 4)}${btn('delete', 'delete', 3)}<hr>${btn('undo', 'undo', 2)}</x3-toolbar>
+          <x3-toolbar aria-label="Clip actions">${btn('play', 'play', 9, ' cv-play')}${btn('split', 'chapters', 8, need)}${btn('inspect', 'inspector', 7, need)}${btn('mute', 'mute', 6, need)}${btn('solo', 'headphones', 5, need)}${btn('retry', 'refresh', 4, need)}${btn('delete', 'delete', 3, need)}<hr class="cv-needs">${btn('undo', 'undo', 2)}</x3-toolbar>
           <button class="x3-quiet cv-done" id="done">Done</button></div>
         <div class="cv-scroll" id="scroll"><div class="cv-body">
           <i class="cv-probe" id="probe-head" style="inline-size:var(--head)"></i><i class="cv-probe" id="probe-min" style="inline-size:var(--head-min)"></i>
-          <div class="cv-row cv-ruler" id="ruler" aria-hidden="true"><div class="cv-head">Track</div><div class="cv-lane"></div></div>
+          <div class="cv-row cv-ruler" id="ruler" aria-hidden="true"><div class="cv-head"></div><div class="cv-lane"></div></div>
           <div class="cv-grid" id="grid" role="grid" aria-label="Timeline" aria-roledescription="timeline" aria-multiselectable="true"></div>
           <div class="cv-playhead" aria-hidden="true"></div><div class="cv-guide" id="guide" aria-hidden="true" hidden></div></div></div>
         <div class="cv-status" id="status" aria-hidden="true"></div>

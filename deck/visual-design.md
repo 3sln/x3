@@ -40,12 +40,29 @@ For data on display (not form inputs), let the value speak:
 
 Where labels must stay (stats panel, inspector), make labels quiet (`text-xs`, `fg-muted`) and values strong. In a settings list, where people scan for the label, do the reverse. **Form inputs always have a real `<label>`**; hide it with `.x3-sr-only` only when the field is self-explanatory (a search box with a search icon and placeholder).
 
+## One look per job
+
+The same job looks the same in every component:
+
+| Job | Look |
+|---|---|
+| A shortcut in a list, menu or tooltip | Plain `text-xs` `fg-subtle` text with tabular numbers, no chip. Keycaps (a bordered key) only in the keymap editor, where a key is something you press to edit |
+| A search field inside a surface (palette, select, nook menu, keymap dialog) | Flat: an icon and the text, no box; a 1px `--x3-line` under it only when results follow |
+| A search field on a page (the keymap view, the preferences screen) | The boxed field |
+| The top of a draggable sheet | The handle, then the title as a `text-sm` strong `fg-muted` line |
+| The selected row | A `surface-3` fill only, no bar beside it |
+| An unavailable item | Dimmed, on one line; its reason in `aria-description` and the tooltip, shown on a press on touch |
+| A setting | One home: where it lives in options, the surface it changes has no button for it too |
+
+Without a keyboard, hide what needs one (recording a shortcut, Change shortcut); dim only what the current state forbids. Status text earns its place only when it changes what the person does next: no "Nothing selected", no "Automatic: the app's choice".
+
 ## Spacing and grouping
 
 - **Start with too much space** (`--x3-pad-panel`, `space-6` and up between blocks), then remove some. Opt into density with `--x3-density`.
 - **Smaller gaps inside groups than between them.** Label to field `space-2`, field to field `space-5`, section to section `space-7`.
 - **Headings attach to what follows.** `space-7` above a section heading, `space-3` below.
 - **Separate items more than lines.** In lists of wrapping text, the gap between items is bigger than the line gap inside one. In a row of controls, the gap between controls is bigger than the gap between an icon and its own count.
+- **Lines last.** A list row gets a divider only when its rows hold controls aligned in columns; otherwise spacing separates them.
 - **Separate with space first**, then a surface step, then `--x3-line`, then a shadow. If two regions already differ by surface, drop the line. Never border every row *and* the section *and* the card.
 
 ## Width and layout

@@ -44,7 +44,7 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 - A command with a `when` shows the contexts that make it available ("Select next row · Table is focused"). Negated flags are not shown.
 - Unavailable commands are hidden: disabled ones, ones whose `when` does not hold, ones whose cells are still loading or failing, and ones belonging outside the open dialog. Set `show-unavailable` (or `showUnavailable: true`) to list them dimmed with the reason, for a help view. `listed: false` commands never appear.
 - When a label, icon or availability cell fires, rows update in place; rows and the highlight do not move.
-- Filtering matches label, group, description and aliases, ignoring case and accents, with the same matcher as [app search](./?c=%2Fapp-search.md): word starts, abbreviations ("txt sz" finds Text size) and one transposition ("srot" finds Sort notes). Every word must match somewhere; label matches rank first and are highlighted. A leading `>` is ignored, so the same text works in an [app search](./?c=%2Fapp-search.md) that includes commands.
+- Filtering matches label, group, description and aliases, ignoring case and accents, with the same matcher as [app search](./?c=%2Fapp-search.md): word starts, abbreviations ("txt sz" finds Text size) and one transposition ("srot" finds Sort notes). Every word must match somewhere; label matches rank first and are highlighted (from a two-character query). A leading `>` is ignored, so the same text works in an [app search](./?c=%2Fapp-search.md) that includes commands.
 
 ## What Enter does
 
@@ -54,7 +54,7 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 | with `params` | Asks for them the way their shape suits ([how the params are asked](./?c=%2Fcommands.md)): one param in the same field, a few choices as steps, anything else as a form in place of the list; each starts from the value it last ran with, then it runs with them all |
 | unavailable (shown dimmed) | Nothing; the palette stays open |
 
-**Add shortcut.** With a `keymap`, the highlighted (or hovered) row shows a keyboard button beside it (a sibling of the option, labelled "Add shortcut", not inside it), and **Alt+Enter** (⌥↩ on Mac) does the same from the field: the palette closes and the [shortcut editor](./?c=%2Fkeymap.md) opens in a dialog at that command, its Add button focused, so Enter and a chord bind it. The field's description tells screen-reader users about Alt+Enter; it is dropped inside a step and on touch-only devices, where the button is not shown either.
+**Add shortcut.** With a `keymap`, the highlighted (or hovered) row that has no shortcut shows a keyboard button beside it (a sibling of the option, labelled "Add shortcut", not inside it), and **Alt+Enter** (⌥↩ on Mac) does the same from the field, for any row: the palette closes and the [shortcut editor](./?c=%2Fkeymap.md) opens in a dialog at that command, its Add button focused, so Enter and a chord bind it. The field's description tells screen-reader users about Alt+Enter; it is dropped inside a step and on touch-only devices, where the button is not shown either.
 
 A step shows a Back button with the command's name, and the field's placeholder names what it asks. Back and Backspace on an empty field each go back one step (to the previous parameter, then to the command list with the text you had typed and the command that opened the step highlighted). Escape closes the palette, from a step too. Options in a step are enabled; only commands that are unavailable are dimmed.
 

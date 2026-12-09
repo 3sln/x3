@@ -431,6 +431,21 @@ describe('palette: the Add shortcut action', () => {
   });
 });
 
+describe('palette: the Add shortcut action by shortcut', () => {
+  it('only a row with no shortcut has the button; Alt+Enter still works on every row', async () => {
+    const km = await import('../../src/compositions/keymap/index.js');
+    const k = km.install(ui);
+    reg({name: 't.bound', label: 'Bound one', keys: ['Alt+Shift+Q'], run() {}});
+    reg({name: 't.free', label: 'Free one', run() {}});
+    await open('one', {keymap: k});
+    await until(() => rows().length === 2);
+    const act = t => row(t).closest('.line')?.querySelector('.act') ?? null;
+    expect(act('Bound one'), 'bound row').to.equal(null);
+    expect(act('Free one'), 'free row').to.not.equal(null);
+    expect(p.pick.input.getAttribute('aria-description') ?? '').to.contain('adds a shortcut');
+  });
+});
+
 describe('palette: round-2 trial fixes', () => {
   it('a palette opened from a control inside a shadow root restores focus to it on close', async () => {
     const host = document.body.appendChild(document.createElement('div'));

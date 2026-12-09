@@ -773,7 +773,7 @@ describe('nook mobile: touch trial round 1', () => {
       m.setAttribute('presentation', 'sheet');
       await f.open('menu');
       expect(await until(() => m.matches(':state(sheet)'))).to.equal(true);
-      expect(hd(m, '.cl').checkVisibility(), 'no ✕ on a phone sheet').to.equal(false);
+      expect(hd(m, '.cl'), 'no ✕ on a phone sheet').to.equal(null);
       expect(hd(m, '.opt').getBoundingClientRect().width, 'the header icons are 44 px').to.be.at.least(44);
     } finally { off(); }
   });
@@ -970,26 +970,15 @@ describe('nook mobile: touch trial round 3 (P5.37)', () => {
     await input('up', c.x, c.y);
   });
 
-  it('nt3-a11y-4: the touch popover on a wide screen has a named Close that closes it and puts focus back', async () => {
-    const r = await phoneRig({width: 820, height: 900}), f = r.f;
+  for (const touch of [true, false]) it(`a popover menu (${touch ? 'touch' : 'keyboard and mouse'}) has no ✕, like every popover: Escape closes it`, async () => {
+    const r = await phoneRig({width: 820, height: 900, touch}), f = r.f;
     await f.open('menu');
     const pop = f.root.querySelector('x3-popover.menu');
     expect(await until(() => pop.open)).to.equal(true);
     expect(pop.presentation).to.equal('popover');
-    const close = hd(pop, '.cl');
-    expect(close.checkVisibility(), 'shown on touch').to.equal(true);
-    expect(close.getAttribute('aria-label')).to.equal('Close');
-    expect(close.getBoundingClientRect().height).to.be.at.least(44);
-    close.click();
+    expect(hd(pop, '.cl'), 'no close control').to.equal(null);
+    pop.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true, cancelable: true}));
     expect(await until(() => !pop.open)).to.equal(true);
-  });
-
-  it('a menu on a screen with a keyboard and mouse has a close icon in its header', async () => {
-    const r = await phoneRig({width: 820, height: 900, touch: false}), f = r.f;
-    await f.open('menu');
-    const pop = f.root.querySelector('x3-popover.menu');
-    expect(await until(() => pop.open)).to.equal(true);
-    expect(hd(pop, '.cl').checkVisibility()).to.equal(true);
   });
 });
 

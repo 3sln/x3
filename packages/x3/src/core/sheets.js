@@ -49,7 +49,7 @@ const NORM = `@layer x3.norm{
 //  Fields: styled by default; intrinsic width (forms set their own).
 //  Native dialog, styled directly (x3-dialog / ui.dialog only enhance it).
 //  Open/close are CSS transitions (+ @starting-style), not keyframes: no keyframes sheet to share.
-//  Sheet grip (ui.dialog adds it); a plain div, decorative.
+//  Sheet grip (ui.dialog adds it); the sheet's title (its first heading) in the popover sheet's head style.
 //  Native popovers (SSR / no-JS menus): a float surface; anchored with CSS where supported.
 //  Prose recipe: descriptions, markdown cards, manuscript. Not a utility class.
 //  SSR icons: same look as <x3-icon> without JS.
@@ -63,7 +63,7 @@ const BASE = `@layer x3.base{
     font:var(--x3-weight-regular) .8em/1.6 var(--x3-font-sans);color:var(--x3-fg-muted);background:var(--x3-surface-2);
     border-radius:var(--x3-radius-1);box-shadow:inset 0 -1px 0 var(--x3-line);direction:ltr;}
   :where(hr){border-color:var(--x3-line);}
-  :where([role^=menuitem]) kbd{margin-inline-start:auto;}
+  :where([role^=menuitem]) kbd{margin-inline-start:auto;padding:0;background:none;box-shadow:none;font-size:var(--x3-text-xs);color:var(--x3-fg-subtle);font-variant-numeric:tabular-nums}
   ${touch(':where(button,[role=menuitem]) kbd{display:none}', 'not (any-pointer:fine)')}
   :is([role^=menuitem],.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):dir(rtl)>kbd{margin-inline:0 auto;}
   :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:var(--x3-tint);color:inherit;box-shadow:none;opacity:.8}
@@ -118,6 +118,7 @@ const BASE = `@layer x3.base{
 
   :where(.x3-grip){display:none;min-block-size:2.75rem;margin:-1rem -1rem -1.25rem;touch-action:none;cursor:grab;inline-size:calc(100% + 2rem);padding:0 0 1.25rem;border:0;background:none;}
   :where(dialog[data-presentation=sheet]>.x3-grip){display:block;}
+  :where(dialog[data-presentation=sheet]>.x3-grip+*) :where(h1,h2):first-child,:where(dialog[data-presentation=sheet]>.x3-grip+:is(h1,h2)){margin:0;font-size:var(--x3-text-sm);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);}
   :where(button,${X3_HOSTS}){-webkit-tap-highlight-color:transparent;}
   :where(.x3-grip)::before{content:"";display:block;inline-size:2.25rem;block-size:4px;border-radius:2px;background:var(--x3-line-strong);margin:0 auto;position:relative;inset-block-start:-.25rem;}
 

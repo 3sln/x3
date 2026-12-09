@@ -154,7 +154,8 @@ describe('the removed controls are gone', () => {
     try {
       await fb.open();
       const d = fb.surface;
-      expect([...d.querySelectorAll('.x3fb-head button')].map(b => b.getAttribute('aria-label')), 'only ⋯ in the header').to.deep.equal(['More actions']);
+      expect([...d.querySelectorAll('.x3fb-head button')], 'no buttons by the hidden title').to.have.length(0);
+      expect([...d.querySelectorAll('.x3fb-top > button')].map(b => b.getAttribute('aria-label')), 'only ⋯, at the end of the chip row').to.deep.equal(['More actions']);
       expect(d.querySelector('label'), 'no field label').to.equal(null);
       expect(d.querySelector('textarea').placeholder).to.equal('Write your feedback…');
       expect(d.textContent).to.not.include('Tell us more');

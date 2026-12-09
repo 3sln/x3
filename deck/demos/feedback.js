@@ -12,7 +12,7 @@ export default driver => {
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Press <b>Report a problem</b>: the composer opens under the button (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> opens it at the top of the window). Pick a kind if you like and write a message; <kbd>Enter</kbd> starts a new line.',
-      'Press <b>+</b> for <b>Capture app view</b> (desktop Chrome or Edge: choose <i>this tab</i> in the browser’s chooser), <b>Screenshot</b> or <b>File</b>. During a capture the composer steps aside and a small toolbar stays over the app: press <b>Capture</b> for each shot, open the count to review or remove, then <b>Done</b>.',
+      'Press <b>+</b> for <b>Capture app view</b> (desktop Chrome or Edge: choose <i>this tab</i> in the browser’s chooser), <b>File</b> (on a phone, <b>Photo</b>). During a capture the composer steps aside and a small toolbar stays over the app: press <b>Capture</b> for each shot, open the count to review or remove, then <b>Done</b>.',
       'Send with the arrow, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. The first time, the app\'s notice asks you to agree; after that it never asks again. The report appears below, with the notice you agreed to in its context. <b>Forget the notice</b> asks again on the next send.',
       'Press <b>Simulate a share</b>: it puts a picture in the app\'s share inbox, as the service worker does when someone shares a screenshot to an installed app on Android, then the composer opens with the picture attached to your draft. This is a simulation: nothing was shared from a phone.',
       'Tick <b>Pretend the network is down</b> and send: the error appears above the box and your draft stays.'));

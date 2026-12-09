@@ -14,11 +14,12 @@ export default driver => {
         #d[data-presentation=sheet] .acts>*{flex:1}
         #d form{display:grid;gap:var(--x3-space-3)}#d label{display:grid;gap:var(--x3-space-1);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
         #d input,#d textarea{inline-size:100%}
+        #d[data-presentation=dialog] h2{font-size:var(--x3-text-lg)}
       </style>
       <article class="note"><h3 id="title">Quarterly notes</h3><p id="body">Revenue up 4%. Follow up with the design team about the launch date.</p>
         <div class="acts"><button class="x3-secondary" id="edit">Edit</button><button class="x3-quiet" id="delete">Delete</button></div></article>
       <dialog id="d" aria-labelledby="dt"><form method="dialog">
-        <h2 id="dt" style="font-size:var(--x3-text-lg)">Edit note</h2>
+        <h2 id="dt">Edit note</h2>
         <label>Title <input name="t" autofocus required></label>
         <label>Note <textarea name="b" rows="3"></textarea></label>
         <div class="acts"><button type="button" class="x3-secondary" data-close="cancel">Cancel</button><button class="x3-primary" value="save">Save</button></div>

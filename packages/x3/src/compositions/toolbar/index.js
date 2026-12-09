@@ -19,7 +19,8 @@
 // auto-width parent, a flex item with `flex:1`), never from its items. Item widths are measured once (and on
 // `refresh()`, slotchange, or an item turning visible by CSS); a resize folds arithmetically against the
 // available width, so the fold is stable and never oscillates. A folded button's disabled reason shows in the
-// tooltip and under its row in the menu; its shortcut shows as the row's hint.
+// tooltip; its menu row stays on one line and carries the reason as its description and tooltip, and pressing it shows
+// the reason in the menu's status line. Its shortcut shows as the row's hint.
 //
 // Roving tabindex: one tab stop; arrows (RTL-aware), Home and End move across visible controls and the
 // "more" button; ArrowDown on it opens the menu. Fields keep their own arrows (a `select` keeps only Up and
@@ -48,11 +49,14 @@ slot{display:contents}
 ::slotted(:is(select,x3-select,textarea,input)){flex:0 1 auto;min-inline-size:0}
 :host(:state(measuring)) ::slotted(:is(select,x3-select,textarea,input)){flex:none}
 ::slotted([hidden]),.more[hidden]{display:none!important}
-::slotted(hr){align-self:stretch!important;block-size:auto!important;inline-size:1px!important;margin:.375rem var(--x3-space-1)!important;border:0!important;border-inline-start:1px solid var(--x3-line)!important}
+::slotted(hr){align-self:stretch!important;block-size:auto!important;inline-size:calc(var(--x3-space-3) - 2 * var(--x3-space-1))!important;margin:0!important;border:0!important;background:none!important}
+::slotted(x3-select){--x3sel-line:transparent;--x3sel-bg:transparent;--x3sel-hover:linear-gradient(var(--x3-state-hover),var(--x3-state-hover))}
 .more{flex:none}
 ::slotted(.x3-quiet[aria-disabled=true]){opacity:1!important;color:var(--x3-fg-disabled)!important}
 x3-menu>:is(:disabled,[aria-disabled=true]){cursor:default}
 x3-menu>:is(:disabled,[aria-disabled=true]) :is(.t>:first-child,x3-icon){opacity:.5}
+x3-menu>.status{padding:var(--x3-space-2) var(--x3-space-3);font-size:var(--x3-text-xs);color:var(--x3-fg-muted);text-transform:none}
+x3-menu>.status:empty{display:none}
 x3-menu:has(>[aria-checked])>button:not([aria-checked])::before{content:"";inline-size:var(--x3-icon-size);flex:none}
 .t{display:flex;flex-direction:column;min-inline-size:0;text-align:start}
 .why{font-size:var(--x3-text-xs);color:var(--x3-fg-muted);white-space:normal}
@@ -91,10 +95,14 @@ function define(win) {
       this.#more.addEventListener('click', () => this.#menu.toggle(this.#more));
       this.#menu.addEventListener('toggle', e => {
         this.#more.setAttribute('aria-expanded', String(e.newState === 'open'));
-        if (e.newState === 'open') this.#sync();
+        if (e.newState === 'open') { this.#sync(); this.#menu.lastChild.textContent = ''; }
       });
       this.addEventListener('keydown', e => this.#key(e));
       this.#menu.addEventListener('keydown', e => this.#menuKey(e), true);
+      this.#menu.addEventListener('click', e => { // pressing an unavailable row says why (the only route on touch)
+        const row = e.target.closest?.('x3-menu>[aria-disabled=true]');
+        this.#menu.lastChild.textContent = row ? row.getAttribute('aria-description') ?? '' : '';
+      });
       this.addEventListener('focusin', e => {
         const t = e.composedPath()[0];
         if (this.#stops().includes(t)) { this.#active = t; this.#mem = true; }
@@ -250,6 +258,7 @@ function define(win) {
       if (sig !== this.#sig) {
         this.#sig = sig;
         fillMenu(this.#menu, entries);
+        this.#menu.append(Object.assign(this.#menu.ownerDocument.createElement('div'), {className: 'status'}));
         for (const b of this.#menu.querySelectorAll(':scope > button')) { // label and reason share one text column
           const t = b.ownerDocument.createElement('span'), l = b.querySelector('span');
           t.className = 't';
@@ -296,7 +305,8 @@ function define(win) {
         const off = o.getAttribute('aria-disabled') === 'true', why = o.getAttribute('aria-description');
         if (off) e.setAttribute('aria-disabled', 'true'); else e.removeAttribute('aria-disabled');
         if (why) e.setAttribute('aria-description', why); else e.removeAttribute('aria-description');
-        e.querySelector('.why').textContent = rows ? rows.find(r => r.selected)?.text ?? '' : off && why ? why : ''; // a select shows its current value
+        e.querySelector('.why').textContent = rows ? rows.find(r => r.selected)?.text ?? '' : ''; // a select shows its current value
+        if (off && why) e.setAttribute('data-tip', why); else e.removeAttribute('data-tip'); // the reason is not a second line
         const keys = o.getAttribute('aria-keyshortcuts');
         let kbd = e.querySelector('kbd');
         if (!keys) { kbd?.remove(); e.removeAttribute('aria-keyshortcuts'); } else {

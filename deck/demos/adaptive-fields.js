@@ -12,7 +12,7 @@ export default driver => {
     const ui = adopt(container), fl = installFields(ui);
     const {steps, narrate} = explain(container);
     container.append(steps(
-      'Press <b>−5</b> or <b>+5</b>, or type <code>45:00</code> in <b>Stop after</b>: the app’s own <code>duration</code> type parses and checks it.',
+      'Press the <b>−</b> or <b>+</b> beside <b>Stop after</b> (five minutes each), or type <code>45:00</code> in <b>Stop after</b>: the app’s own <code>duration</code> type parses and checks it.',
       'Type <code>abc</code> there, or <code>12</code> in <b>Retries</b>: the field is marked invalid, says why, and the timer keeps its value. <kbd>Esc</kbd> drops the draft.',
       'Change <b>Speed</b>, <b>Title</b>, <b>Tint</b> or <b>When it stops</b>: each control reads a cell and writes through <code>set</code>.',
       'Tick the two boxes under the table: a resolver rule and an override change the table at once, and the controls above are made again: <b>When it stops</b> becomes a row of buttons, and <b>Fade out</b> a checkbox.',
@@ -20,7 +20,7 @@ export default driver => {
     const root = container.getRootNode();
     if (root instanceof ShadowRoot && !root.adoptedStyleSheets.includes(fl.css.fields)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, fl.css.fields];
 
-    // The app's type: seconds, shown as m:ss, edited as text with ±5 minute buttons.
+    // The app's type: seconds, shown as m:ss, edited as text with quiet ± five minute buttons beside it.
     const mmss = v => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
     const off = fl.type('duration', {
       validate: v => (Number.isInteger(v) && v > 0 && v <= 4 * 3600 ? null : 'not a time up to 4 hours'),
@@ -28,11 +28,11 @@ export default driver => {
       parse: t => { const m = /^(\d+)(?::(\d\d))?$/.exec(t.trim()); return m ? +m[1] * 60 + +(m[2] ?? 0) : NaN; }, // text that is no time is a value validate() refuses, with its reason
       controls: {inline: (f, {cell: c, set, signal: s}) => {
         const box = document.createElement('span'), text = document.createElement('input');
-        box.style.cssText = 'display:inline-flex;gap:4px;align-items:center';
+        box.className = 'af-duration';
         text.setAttribute('aria-label', f.label);
         text.size = 6;
-        const step = d => { const b = document.createElement('button'); b.type = 'button'; b.className = 'x3-secondary'; b.textContent = d > 0 ? '+5' : '−5';
-          b.setAttribute('aria-label', `${d > 0 ? 'Add' : 'Take'} 5 minutes`); b.onclick = () => set(Math.max(300, c.getValue() + d * 300)); return b; };
+        const step = d => { const b = document.createElement('button'), i = document.createElement('x3-icon'); i.setAttribute('key', d > 0 ? 'add' : 'remove'); b.type = 'button'; b.className = 'x3-quiet x3-round'; b.append(i);
+          b.setAttribute('aria-label', `5 minutes ${d > 0 ? 'more' : 'less'}`); b.onclick = () => set(Math.max(300, c.getValue() + d * 300)); return b; };
         const show = () => { text.value = mmss(c.getValue()); fl.invalid(text, null, box); text.removeAttribute('aria-invalid'); };
         text.addEventListener('change', () => { const why = fl.reason(f, text.value); fl.invalid(text, why, box); if (!why) set(fl.parse(f, text.value)); });
         text.addEventListener('keydown', e => { if (e.key === 'Escape' && (text.value !== mmss(c.getValue()) || text.getAttribute('aria-invalid') === 'true')) { e.preventDefault(); e.stopPropagation(); show(); } });
@@ -54,7 +54,19 @@ export default driver => {
       {id: 'tint', label: 'Tint', type: 'color'},
     ];
     const panel = document.createElement('div'), table = document.createElement('table'), opts = document.createElement('div'), scroll = document.createElement('div'), legend = document.createElement('p');
-    panel.style.cssText = 'display:grid;gap:var(--x3-space-3);max-inline-size:30rem';
+    // one control column (--x3-field-inline-size) for every row; the rows stack together, or not at all
+    const css = document.createElement('style');
+    css.textContent = `.af-panel{container-type:inline-size;max-inline-size:30rem;--x3-field-inline-size:14rem}
+.af-grid{display:grid;gap:var(--x3-space-3)}
+.af-row{display:grid;grid-template-columns:minmax(0,1fr) var(--x3-field-inline-size);align-items:center;gap:var(--x3-space-1) var(--x3-space-3)}
+.af-row>span:first-child{overflow-wrap:normal}.af-row>:not(span:first-child){justify-self:start}
+.af-duration{display:flex;align-items:center;gap:2px;inline-size:var(--x3-field-inline-size)}.af-duration input{flex:1;min-inline-size:0;text-align:center}
+.af-duration .x3-quiet{--x3-icon-size:1rem}
+@container (max-inline-size:26rem){.af-row{grid-template-columns:minmax(0,1fr)}}`;
+    const wrap = document.createElement('div');
+    wrap.className = 'af-panel';
+    wrap.append(css, panel);
+    panel.className = 'af-grid';
     // scrolls sideways when it must: the edges fade while there is more to see, and the box is a named, focusable region
     scroll.style.cssText = 'overflow-x:auto;max-inline-size:100%;background:linear-gradient(to right,var(--x3-bg) 30%,transparent) left/2rem 100% no-repeat local,linear-gradient(to left,var(--x3-bg) 30%,transparent) right/2rem 100% no-repeat local,radial-gradient(farthest-side at 0 50%,var(--x3-line-strong),transparent) left/.6rem 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,var(--x3-line-strong),transparent) right/.6rem 100% no-repeat scroll';
     scroll.tabIndex = 0;
@@ -73,8 +85,7 @@ export default driver => {
       panel.replaceChildren();
       for (const f of schema) {
         const fld = document.createElement('div'), label = document.createElement('span');
-        fld.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:var(--x3-space-1) var(--x3-space-3)';
-        label.style.cssText = 'flex:1 0 max-content;overflow-wrap:normal';
+        fld.className = 'af-row';
         label.textContent = f.label;
         const set = v => { timer[f.id].setValue(v); say(`${f.label}: ${fl.format(f, v)}. The control wrote through set(); the app's cell holds the value.`); };
         const c = fl.control(f, {cell: timer[f.id], set, surface: 'row', signal: ac.signal});
@@ -139,7 +150,7 @@ export default driver => {
     );
     draw();
     build();
-    container.insertBefore(panel, container.lastChild);
+    container.insertBefore(wrap, container.lastChild);
     container.insertBefore(scroll, container.lastChild);
     container.insertBefore(legend, container.lastChild);
     container.insertBefore(opts, container.lastChild);

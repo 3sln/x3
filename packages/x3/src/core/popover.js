@@ -54,6 +54,7 @@ export const POPOVER_CSS = `
 :host(:state(sheet))::backdrop{background:var(--x3-scrim);opacity:0;transition:opacity var(--x3-duration-3),overlay var(--x3-duration-3) allow-discrete,display var(--x3-duration-3) allow-discrete;}
 :host(:state(sheet):popover-open)::backdrop{opacity:1}
 @starting-style{:host(:state(sheet):popover-open)::backdrop{opacity:0}}
+:host(:state(sheet)) .grip::before{inset-block-start:0;margin-block-start:6px}
 :host(:state(sheet)) .grip{display:block;inline-size:calc(100% + 2 * var(--x3-space-2));margin:calc(-1 * var(--x3-space-2)) calc(-1 * var(--x3-space-2)) -1.25rem;padding:0 0 1.25rem;background:none;text-align:start;}
 .head{display:none}
 :host(:state(sheet)) .head:not(:empty){display:block;margin-block-end:var(--x3-space-2);padding:var(--x3-space-2) var(--x3-space-4);

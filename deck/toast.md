@@ -32,7 +32,7 @@ toaster.show('Could not reach the server', {kind: 'error', timeout: 0});
 | `action` | `{label, run}`; `label` is a string or `tr => message`. Runs once, then the toast closes |
 | `timeout` | Milliseconds. Default 5000, or 10000 with an action. `0` keeps it until dismissed and adds a dismiss button |
 | `onClose` | Called once when the toast goes, by timeout, dismissal or its action |
-| `kind` | `info` (default), `success`, `warning` or `error`. Adds a coloured leading edge; say the meaning in the words too |
+| `kind` | `info` (default), `success`, `warning` or `error`. Sets `data-kind` on the toast; the look is the same for every kind, so say the meaning in the words |
 
 Install option `anchor: () => Element | null`: while it answers an element with a box, toasts sit just below it at its inline end instead of the viewport's bottom (use it to keep them off a view's controls). On a coarse pointer the buttons are at least 44px tall.
 

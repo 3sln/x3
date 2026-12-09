@@ -37,7 +37,7 @@ function mount(inner, {width = 600, dir, shadow = false} = {}) {
 const visible = bar => [...bar.children].filter(c => !c.hidden).map(c => c.getAttribute('aria-label') ?? c.localName);
 const moreOf = bar => bar.shadowRoot.querySelector('.more');
 const menuOf = bar => bar.shadowRoot.querySelector('x3-menu');
-const entries = bar => [...menuOf(bar).children].map(c => (c.localName === 'hr' ? '-' : c.textContent.trim()));
+const entries = bar => [...menuOf(bar).children].filter(c => c.className !== 'status').map(c => (c.localName === 'hr' ? '-' : c.textContent.trim()));
 const FIVE = BTN('A', 'data-priority="1"') + BTN('B', 'data-priority="5"') + BTN('C', 'data-priority="3"') + BTN('D', 'data-priority="3"') + BTN('E', 'data-priority="4"');
 const active = root => (root.activeElement ?? document.activeElement);
 
@@ -115,7 +115,7 @@ describe('@3sln/x3/toolbar: priority overflow', () => {
     const m = mount(html, {width: 600});
     await frames(3);
     expect([...m.bar.children].filter(c => !c.hidden).map(c => c.localName)).to.deep.equal(['button', 'hr', 'button', 'hr', 'button']);
-    await m.resize(150); // A, sep, C and more fit; B does not
+    for (let w = 220; w >= 80 && !m.bar.folded.length; w -= 5) await m.resize(w); // the widest bar where B folds: A, sep, C and more fit
     expect(await until(() => m.bar.folded.length === 1)).to.equal(true);
     const vis = [...m.bar.children].filter(c => !c.hidden).map(c => c.getAttribute('aria-label') ?? c.localName);
     expect(vis, 'one separator remains between A and C').to.deep.equal(['A', 'hr', 'C']);
@@ -437,7 +437,8 @@ describe('@3sln/x3/toolbar: CSS-hidden children, disabled entries, event', () =>
     const e = [...menuOf(m.bar).children].find(c => c.textContent.includes('B'));
     expect(e, 'folded entry').to.be.ok;
     expect(e.getAttribute('aria-description')).to.equal('Nope');
-    expect(e.querySelector('.why').textContent, 'the reason is visible as secondary text').to.equal('Nope');
+    expect(e.querySelector('.why').textContent, 'the reason is not a second line').to.equal('');
+    expect(e.getAttribute('data-tip'), 'it is the desktop tooltip').to.equal('Nope');
     expect(getComputedStyle(e.querySelector('.t > :first-child')).opacity, 'the label is dimmed').to.equal('0.5');
   });
 });
@@ -566,9 +567,8 @@ describe('@3sln/x3/toolbar: round 2', () => {
     await sendKeys({press: 'ArrowDown'});
     expect(await until(() => menuOf(m.bar).open)).to.equal(true);
     const row = rows(m.bar)[0];
-    expect(row.querySelector('.why').textContent).to.equal('Nothing to undo');
+    expect(row.getAttribute('aria-description')).to.equal('Nothing to undo');
     expect(getComputedStyle(row).opacity).to.equal('1');
-    expect(getComputedStyle(row.querySelector('.why')).opacity).to.equal('1');
     expect(getComputedStyle(row.querySelector('.t > :first-child')).opacity).to.equal('0.5');
   });
 
@@ -578,6 +578,34 @@ describe('@3sln/x3/toolbar: round 2', () => {
     const row = rows(m.bar)[0];
     expect(row.querySelector('.why').getAttribute('aria-hidden')).to.equal('true');
     expect(row.getAttribute('aria-description')).to.equal('Nothing to undo');
+  });
+
+  it('an unavailable row is one line; pressing it shows the reason in the menu status line and it keeps its place', async () => {
+    const m = mount(BTN('Undo', 'aria-disabled="true" aria-description="Nothing to undo" data-priority="1"') + BTN('Redo', 'data-priority="2"') + BTN('Keep', 'data-priority="9"'), {width: 60});
+    await frames(4);
+    moreOf(m.bar).focus();
+    await sendKeys({press: 'ArrowDown'});
+    expect(await until(() => menuOf(m.bar).open)).to.equal(true);
+    const [row, next] = rows(m.bar);
+    expect(row.textContent.trim(), 'one line: the label only').to.equal('Undo');
+    expect(row.getBoundingClientRect().height, 'same height as an available row').to.be.closeTo(next.getBoundingClientRect().height, 1);
+    const st = menuOf(m.bar).querySelector('.status');
+    expect(st.textContent).to.equal('');
+    row.click();
+    expect(st.textContent).to.equal('Nothing to undo');
+    expect(menuOf(m.bar).open, 'pressing a dimmed row keeps the menu open').to.equal(true);
+    next.focus(); next.click();
+    expect(await until(() => !menuOf(m.bar).open)).to.equal(true);
+  });
+
+  it('a group separator paints a gap, not a rule; the hr keeps its element and orientation', async () => {
+    const m = mount(BTN('A') + '<hr>' + BTN('B'), {width: 600});
+    await frames(3);
+    const hr = m.bar.querySelector('hr'), cs = getComputedStyle(hr), [a, b] = m.bar.querySelectorAll('button');
+    expect(cs.borderInlineStartWidth).to.equal('0px');
+    expect(hr.getAttribute('aria-orientation')).to.equal('vertical');
+    const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    expect(b.getBoundingClientRect().left - a.getBoundingClientRect().right, 'the gap is space-3').to.be.closeTo(.75 * root, 1.5);
   });
 
   it('a bar in a flex row without flex: 1 keeps More visible and warns once in development', async () => {

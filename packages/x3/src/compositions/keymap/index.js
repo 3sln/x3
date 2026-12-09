@@ -257,6 +257,7 @@ export function createKeymap(ui, {storage, timers, tabDigits, dodo = null, toast
       ok.slot = 'end'; // beside the search field, pinned with it
       ok.textContent = tr('Done');
       (ui.layers.topModal?.container ?? doc.body).append(d);
+      ed.setAttribute('flat', ''); // inside a surface: the flat search field
       if (command) ed.setAttribute('command', command);
       ed.append(ok);
       f.append(ed);

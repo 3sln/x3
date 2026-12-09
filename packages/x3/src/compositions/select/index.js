@@ -14,15 +14,17 @@ import {isCell} from '../../internal/cells.js';
 import {i18n} from '../../core/i18n.js';
 import {focusTo} from '../../core/focus.js';
 import {fold} from '../pick/sources.js';
+import {hover} from '../../core/tokens.js';
 
 export const SELECT_CSS = `
 :host{display:inline-block;vertical-align:middle;max-inline-size:100%;min-inline-size:0;contain:inline-size; /* a long value never widens the control: it shrinks into a grid or flex cell and the value truncates */
   inline-size:var(--x3-field-inline-size,calc(var(--x3-select-ch,8) * 1ch + var(--x3-control-px) * 1.5 + var(--x3-space-2) + 1.25rem + 2px))} /* the shared field width, else room for the longest label, so the control never resizes as the value changes */
 :host([hidden]){display:none}
 .trigger{box-sizing:border-box;display:flex;min-inline-size:0;align-items:center;gap:var(--x3-space-2);inline-size:100%;min-block-size:var(--x3-control-h);
-  padding:0 calc(var(--x3-control-px) * .75);border:1px solid var(--x3-line-strong);border-radius:var(--x3-radius-control);
-  background:var(--x3-surface-1);color:var(--x3-fg);font-size:max(var(--x3-control-text),var(--x3-field-min-text,0px));text-align:start;cursor:pointer;user-select:none}
+  padding:0 calc(var(--x3-control-px) * .75);border:1px solid var(--x3sel-line,var(--x3-line-strong));border-radius:var(--x3-radius-control);
+  background:var(--x3sel-bg,var(--x3-surface-1));color:var(--x3-fg);font-size:max(var(--x3-control-text),var(--x3-field-min-text,0px));text-align:start;cursor:pointer;user-select:none}
 .trigger:focus-visible,.trigger[aria-expanded=true]{border-color:var(--x3-focus)}
+${hover('.trigger:hover{background-image:var(--x3sel-hover,none)}')}
 .trigger:focus-visible{outline-offset:0}
 .trigger[aria-invalid=true]{border-color:var(--x3-danger)}
 .trigger[aria-disabled=true]{opacity:.45;cursor:not-allowed}
@@ -39,10 +41,11 @@ export const SELECT_CSS = `
 x3-popover::part(surface){display:flex;flex-direction:column;overflow:hidden}
 x3-popover:not(:state(sheet))::part(surface){padding:0}
 x3-popover:state(sheet){min-block-size:min(var(--x3sel-keep,0px),calc(100dvh - var(--x3-keyboard-inset,0px) - 3rem))} /* while the filter has text the sheet keeps the height it had, so the field stays put */
-.filter{position:relative;flex:none;padding:var(--x3-space-1)}
+.filter{position:relative;flex:none;padding:0 var(--x3-space-1)}
+.filter:has(~.list:not(:empty)){border-block-end:1px solid var(--x3-line)}
 .filter[hidden]{display:none}
-.filter input{inline-size:100%;box-sizing:border-box;padding-inline-start:2.1rem}
-.si{position:absolute;inset-inline-start:calc(var(--x3-space-1) + .65rem);inset-block-start:50%;translate:0 -50%;pointer-events:none;color:var(--x3-fg-muted);--x3-icon-size:1.1rem;display:inline-grid}
+.filter input{inline-size:100%;box-sizing:border-box;padding-inline-start:2.25rem;border:0;border-radius:0;background:none;box-shadow:none;outline-offset:-2px}
+.si{position:absolute;inset-inline-start:calc(var(--x3-space-1) + var(--x3-space-3));inset-block-start:50%;translate:0 -50%;pointer-events:none;color:var(--x3-fg-muted);--x3-icon-size:1.1rem;display:inline-grid}
 .list{flex:1 1 auto;min-block-size:0;max-block-size:min(24rem,70dvh);overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-1)}
 .list:focus-visible{outline-offset:-2px}
 .list:empty{display:none}

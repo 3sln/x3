@@ -48,7 +48,7 @@ Item widths are measured once and again on `refresh()`, on child changes and whe
 - The bar keeps its height when only More is left.
 - `data-priority` is a number, default 0; higher stays visible longer. Buttons are kept from the highest priority down, and the first one that does not fit stops the fill, so a small low-priority button never appears while a higher one is folded. Among equal priorities the later button folds first.
 - Visible items stay in DOM order, and the menu lists folded items in DOM order.
-- An `<hr>` (or `role="separator"`) shows only between two visible items; the toolbar marks it `aria-orientation="vertical"`. In the menu it becomes a separator between the entries it divided.
+- An `<hr>` (or `role="separator"`) shows only between two visible items, as a gap between groups (no rule); the toolbar marks it `aria-orientation="vertical"`. In the menu it becomes a separator between the entries it divided.
 - The toolbar never unhides an item you hid. Items hidden by CSS (a media query, a `:state()` rule) neither show nor appear in the menu.
 
 Adding or removing children lays the bar out again. Call `refresh()` after changes it cannot see, such as a label or font that changes widths, or a new `data-priority`.
@@ -71,7 +71,7 @@ With [commands](./?c=%2Fcommands.md), wire the command and nothing else:
 - The toolbar binds every button with `data-command="name"` (`ui.commands.bind`): its label (when the button has none), its shortcut and a disabled reason. A `<button value>` passes its value as the command's one param. Pressed state (`aria-pressed`) is the app's own, set from its own cell.
 - The button and its menu entry update together when the command changes, from a key press, another surface or code. Either one runs the command once.
 - A [preference](./?c=%2Fpreferences.md) in the bar is a field: its control from the adaptive fields driver (`fl.control(prefs.field(id), {cell: prefs.cell(id), set: v => prefs.set(id, v), surface: 'row'})`) edits the preference and folds like any other field.
-- A quiet button that is unavailable dims its icon and label, never its focus ring. A command that is unavailable shows its reason (`aria-description`) wherever the control is: the tooltip reads "Undo — Nothing to undo" (hover and keyboard focus), and the entry in More shows the reason under its label. The entry stays reachable with the arrow keys and cannot be activated.
+- A quiet button that is unavailable dims its icon and label, never its focus ring. A command that is unavailable shows its reason (`aria-description`) wherever the control is: the tooltip reads "Undo — Nothing to undo" (hover and keyboard focus), and the entry in More stays on one line, with the reason as its description and tooltip; pressing it shows the reason in a status line at the foot of the menu. The entry stays reachable with the arrow keys and cannot be activated.
 - Buttons you bind yourself (`cmd.bind(button, name)` or `bindAll`) work the same. Buttons without a command are mirrored too; their state is read when the menu opens.
 
 ## Keyboard and focus
