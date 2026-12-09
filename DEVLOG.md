@@ -4032,9 +4032,9 @@ go-ahead.
   - **Hover fallback:** `SQ` probes once at module load whether `@container style()` parses (`new CSSStyleSheet().insertRule` throws if not; no `CSSStyleSheet` at all, i.e. SSR, counts as supported). `hover()` and `touch()` take a `sq` argument (default the probe) and drop the style-query guard when unsupported, so those browsers keep hover (and lose only the touch-mode guard).
   - **Tests:** `test/node/css-debt.test.mjs` (3), `test/dom/touch-mode.test.js` +2 (kbd, dialog rows, toast button, wide-frame select sheet, toolbar, the tokens resolve).
   - **Sizes:** core 27.26 -> 27.4 KB (27,392 B; +134 B after trimming the unrequested touch-mode field-text rule; the probe is ~46 B), select 7.9 -> 7.91 KB (7,902 B).
-  - **Decision (D-pending):** the hover fallback is a load-time probe, not an unguarded copy or `@supports`. **Why:** no `@supports` condition detects style queries across browsers, and an unguarded copy cannot be undone in touch mode (the hover rules' properties are not known to an override). **Alternatives:** unguarded `@media (hover:hover)` copy overridden in touch mode (needs every hover rule's inverse); `@supports at-rule()` (not in Safari/Firefox).
-  - **Decision (D-pending):** the four mixes are static tokens in core, not generator output. **Why:** they mix `currentColor` or an existing token, so they follow whatever theme is installed with no solver check. **Alternatives:** generator tokens with contrast checks (nothing to guarantee: they are decoration).
-  - **Decision (D-pending):** raise core 27.27 to 27.4 KB (27,392 B) and select 7.9 to 7.91 KB (7,902 B). **Why:** see Sizes. **Alternatives:** drop the probe (-46 B; hover lost on old browsers).
+  - **Decision (D372):**  the hover fallback is a load-time probe, not an unguarded copy or `@supports`. **Why:** no `@supports` condition detects style queries across browsers, and an unguarded copy cannot be undone in touch mode (the hover rules' properties are not known to an override). **Alternatives:** unguarded `@media (hover:hover)` copy overridden in touch mode (needs every hover rule's inverse); `@supports at-rule()` (not in Safari/Firefox).
+  - **Decision (D373):**  the four mixes are static tokens in core, not generator output. **Why:** they mix `currentColor` or an existing token, so they follow whatever theme is installed with no solver check. **Alternatives:** generator tokens with contrast checks (nothing to guarantee: they are decoration).
+  - **Decision (D374):**  raise core 27.27 to 27.4 KB (27,392 B) and select 7.9 to 7.91 KB (7,902 B). **Why:** see Sizes. **Alternatives:** drop the probe (-46 B; hover lost on old browsers).
   - **Not done:** pick's `.end kbd`, palette's `.act`, feedback's `kbd` hiding use their own coarse media queries (pick/palette/feedback files not in this item); the `--x3-field-min-text` 16 px rule stays coarse-only (touch mode does not need the iOS zoom guard); `:root` itself cannot be matched by a style query, so root-level touch rules stay on the `data-x3-input` attribute.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -5949,6 +5949,21 @@ page flow; accent overuse broke "one accent per screen".
 ### D371 — P5.60: light.js is requested when the layers registry is created (install), not at idle and not …
 **Decision**: light.js is requested when the layers registry is created (install), not at idle and not at the first surface. **Why:** one promise serves the preload and `arm()`, which is smaller than an idle callback, and the file is 313 B. **Alternatives:** `requestIdleCallback` (an idle that never comes before the first open); core buffering a press until the module arrives (+bytes).
 (Recorded in the P5.60 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D372 — P5.65: the hover fallback is a load-time probe, not an unguarded copy or …
+**Decision**: the hover fallback is a load-time probe, not an unguarded copy or `@supports`. **Why:** no `@supports` condition detects style queries across browsers, and an unguarded copy cannot be undone in touch mode (the hover rules' properties are not known to an override). **Alternatives:** unguarded `@media (hover:hover)` copy overridden in touch mode (needs every hover rule's inverse); `@supports at-rule()` (not in Safari/Firefox).
+(Recorded in the P5.65 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D373 — P5.65: the four mixes are static tokens in core, not generator …
+**Decision**: the four mixes are static tokens in core, not generator output. **Why:** they mix `currentColor` or an existing token, so they follow whatever theme is installed with no solver check. **Alternatives:** generator tokens with contrast checks (nothing to guarantee: they are decoration).
+(Recorded in the P5.65 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D374 — P5.65: raise core 27.27 to 27.4 KB (27,392 B) and select 7.9 to 7.91 KB (7,902 …
+**Decision**: raise core 27.27 to 27.4 KB (27,392 B) and select 7.9 to 7.91 KB (7,902 B). **Why:** see Sizes. **Alternatives:** drop the probe (-46 B; hover lost on old browsers).
+(Recorded in the P5.65 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
