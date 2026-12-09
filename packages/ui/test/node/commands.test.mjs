@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createCommands} from '../../src/spine/commands.js';
-import {createFlags, all, not} from '../../src/spine/ui-flags.js';
+import {createCommands} from '../../src/command-system/commands.js';
+import {createFlags, all, not} from '../../src/command-system/app-context-flags.js';
 import {cell, derive} from '../../src/internal/cells.js';
-import {createKeys} from '../../src/spine/keys.js';
+import {createKeys} from '../../src/command-system/key-bindings.js';
 import {DEV} from '#dev';
 
 // No DOM: the registry runs against a fresh flags and a recording stand-in for ui.keys
@@ -19,7 +19,7 @@ function make(extra = {}) {
     format: k => k,
     provide(p) { this.src = p; return () => {}; }, // the command source records read labels and availability from
   });
-  const c = createCommands({flags, keys, i18n: null, ...extra});
+  const c = createCommands({flags, bindings: keys, i18n: null, ...extra});
   return {c, flags, keys, bound};
 }
 const count = (c, type) => { const n = {n: 0}; c.addEventListener(type, () => n.n++); return n; };
@@ -28,7 +28,7 @@ test('the real ui.keys accepts the bindings (default keys, remappable)', () => {
   const flags = createFlags({window: {}});
   const doc = {addEventListener() {}, removeEventListener() {}};
   const keys = createKeys({platform: false, window: {document: doc, addEventListener() {}, removeEventListener() {}, navigator: {}}});
-  const c = createCommands({flags, keys, i18n: null});
+  const c = createCommands({flags, bindings: keys, i18n: null});
   c.register({name: 'a', keys: ['Mod+B']});
   assert.deepEqual(keys.keysOf('a'), ['Mod+B']);
   keys.remap('a', ['Mod+J']);
@@ -373,14 +373,14 @@ test('a command registered for a layer is unavailable (with a reason) while that
   assert.deepEqual(c.list().map(s => s.name), ['mine']);
 });
 
-test('without keys: no shortcuts; without flags: `when` still works (it is a cell)', async () => {
+test('without bindings: no shortcuts; without flags: `when` still works (it is a cell)', async () => {
   const c = createCommands({i18n: null});
   const ok = cell(false);
   c.register({name: 'a', keys: ['Mod+B'], when: ok, whenLabel: 'Editor ready'});
   let s = c.get('a');
   assert.equal(s.enabled, false);
   assert.deepEqual([s.keys, s.display, s.whenLabels], [[], [], ['Editor ready']]);
-  assert.equal(c.keys, null);
+  assert.equal(c.bindings, null);
   assert.equal(c.flags, null);
   ok.setValue(true);
   s = c.get('a');

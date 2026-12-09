@@ -1,13 +1,13 @@
 ---
 title: Commands
-summary: "The commands driver registers what your app can do, once, so buttons, menus, the palette and keyboard shortcuts share the same label, state and availability."
-tags: [commands, keys, drivers]
+summary: "Register what your app can do once, so buttons, menus, the command palette and keyboard shortcuts share the same label, state and availability."
+tags: [command-system]
 slug: commands
 ---
 
 # Commands
 
-A command is something your app can do: a name, a label, a kind, optional state and a handler. Register it once and every way of triggering it (a button, a menu, the palette, a [keyboard shortcut](./?c=%2Fkeys.md)) shows the same label, state and availability. Its state (label, value, availability, …) comes from [cells](https://github.com/3sln/dodo/blob/main/deck/reactive.md), so every surface repaints when the state changes. A `when` cell, usually built from [UI flags](./?c=%2Fui-flags.md), says where it applies. Every surface runs it through `cmd.invoke`.
+A command is something your app can do: a name, a label, a kind, optional state and a handler. Register it once and every way of triggering it (a button, a menu, the palette, a [keyboard shortcut](./?c=%2Fkey-bindings.md)) shows the same label, state and availability. Its state (label, value, availability, …) comes from [cells](https://github.com/3sln/dodo/blob/main/deck/reactive.md), so every surface repaints when the state changes. A `when` cell, usually built from [app context flags](./?c=%2Fapp-context-flags.md), says where it applies. Every surface runs it through `cmd.invoke`.
 
 ## Install
 
@@ -15,23 +15,25 @@ The commands driver is opt-in. Install it once per document, after the drivers i
 
 ```js
 import {install} from '@3sln/ui';
-import * as uiFlags from '@3sln/ui/ui-flags';
-import * as keys from '@3sln/ui/keys';
+import * as appContextFlags from '@3sln/ui/app-context-flags';
+import * as keyBindings from '@3sln/ui/key-bindings';
+import * as adaptiveFields from '@3sln/ui/adaptive-fields';
 import * as commands from '@3sln/ui/commands';
+
 const ui = install(document);
-const flags = uiFlags.install(ui);
-const kb  = keys.install(ui);
-const fl  = fields.install(ui);          // import * as fields from '@3sln/ui/fields'
-const cmd = commands.install(ui, {keys: kb, flags, fields: fl});
+const flags = appContextFlags.install(ui);
+const kb = keyBindings.install(ui);
+const fl = adaptiveFields.install(ui);
+const cmd = commands.install(ui, {bindings: kb, flags, fields: fl});
 ```
 
 | Option | Gives | Without it |
 |---|---|---|
-| `keys` | default keys, remappable shortcuts, `aria-keyshortcuts` on bound controls | commands have no shortcuts |
+| `bindings` | the key-bindings driver: default keys, remappable shortcuts, `aria-keyshortcuts` on bound controls | commands have no shortcuts |
 | `flags` | surfaces freeze it while open; `<x3ui-command when>` reads its flags | the `when` attribute is ignored |
-| `fields` | `params` are checked in development, and the palette, search and nook ask for them | a command with `params` runs with their defaults |
+| `fields` | `params` are checked in development, and the command palette, app search and nook ask for them | a command with `params` runs with their defaults |
 
-`commands.install(ui)` returns the same driver for that `ui` on every call and defines `<x3ui-command>` and `<x3ui-command-keybinding>`. `cmd.keys`, `cmd.flags` and `cmd.fields` are the drivers it was given (or `null`); the [palette](./?c=%2Fpalette.md), [search](./?c=%2Fsearch.md) and the [nook](./?c=%2Fnook.md) take `cmd` and reach keys and flags through it. `cmd.dispose()` removes every registration and its key bindings.
+`commands.install(ui)` returns the same driver for that `ui` on every call and defines `<x3ui-command>` and `<x3ui-command-keybinding>`. `cmd.bindings`, `cmd.flags` and `cmd.fields` are the drivers it was given (or `null`); the [command palette](./?c=%2Fcommand-palette.md), [app search](./?c=%2Fapp-search.md) and the [nook](./?c=%2Fnook.md) take `cmd` and reach bindings and flags through it. `cmd.dispose()` removes every registration and its key bindings.
 
 <deck-demo id="x3ui-commands" src="/demos/commands.js"></deck-demo>
 
@@ -39,10 +41,10 @@ const cmd = commands.install(ui, {keys: kb, flags, fields: fl});
 
 ```js
 import {cell, derive} from '@3sln/dodo/reactive';
-import {all, not} from '@3sln/ui/ui-flags';
+import {all, not} from '@3sln/ui/app-context-flags';
 const playing = cell(false), book = cell(null);
 const off = cmd.register({
-  name: 'player.toggle',                 // identity, and the keys driver binding id
+  name: 'player.toggle',                 // identity, and the key-binding id
   kind: 'toggle',                        // 'do' (default) | 'toggle' | 'choice' | 'range'
   label: ui.i18n.cell(document.documentElement, t => t('Play'), 'app'), // a cell or a constant
   icon: derive([playing], p => (p ? 'pause' : 'play')), description, group, aliases: ['resume'],
@@ -73,11 +75,11 @@ For a label in the user's language, use `ui.i18n.cell(el, t => t('Bold'), scope)
 
 ### When
 
-`when` is a `Cell<boolean>`. Build it from UI flags with `all`, `any` and `not` from `@3sln/ui/ui-flags`, so the palette and keymap editor can show its chips and the keys driver can rank it; or pass any app cell, and name it with `whenLabel` (shown as its chip and in the reason).
+`when` is a `Cell<boolean>`. Build it from app context flags with `all`, `any` and `not` from `@3sln/ui/app-context-flags`, so the palette and keymap editor can show its chips and the key-bindings driver can rank it; or pass any app cell, and name it with `whenLabel` (shown as its chip and in the reason).
 
 ### Shortcuts
 
-`keys` are the command's default [binding records](./?c=%2Fkeys.md): its plain keys share the command's `when`. An entry `{keys, args?, when?}` is a record of its own, so one command can have several shortcuts that do different things:
+`keys` is the command's list of default [binding records](./?c=%2Fkey-bindings.md): its plain keys share the command's `when`. An entry `{keys, args?, when?}` is a record of its own, so one command can have several shortcuts that do different things:
 
 ```js
 cmd.register({
@@ -91,7 +93,7 @@ cmd.register({
 
 ### Parameters
 
-A `do` command that needs values before it runs lists them as `params`: [fields](./?c=%2Ffields.md), the same schema settings use. `run` gets one value per field, by id; a value nobody gave is the field's `default`.
+A `do` command that needs values before it runs lists them as `params`: [adaptive fields](./?c=%2Fadaptive-fields.md), the same schema settings use. `run` gets one value per field, by id; a value nobody gave is the field's `default`.
 
 ```js
 cmd.register({
@@ -113,9 +115,9 @@ A toggle, choice or range command is the one-parameter case: the same surfaces t
 - Choices take `options: [{value, label}]`; ranges take `min`, `max`, `step`.
 - A `do` with an `href` and no `run` navigates there; `current` (a boolean cell) says whether it is the page the user is on (read via `get()`).
 - `group` defaults to `General`. `quick` orders the nook strip: `true`, a rank, or `{rank, when}` (a cell: the item is a quick item only while it holds; see the [nook](./?c=%2Fnook.md)); `priority` orders within the group and breaks key ties; `listed: false` keeps it out of lists.
-- `allowInEditable`, `repeat` and `overrideControls` pass to the [key binding](./?c=%2Fkeys.md); `overLayers` keeps it available over a modal it is not in.
+- `allowInEditable`, `repeat` and `overrideControls` pass to the [key binding](./?c=%2Fkey-bindings.md); `overLayers` keeps it available over a modal it is not in.
 
-A command belongs to the dialog or popover it sits in. A `<x3ui-command>` inside a dialog is available while that dialog is open and the top modal, and suspended while it is closed ("its dialog is closed"), so the palette, search and keys skip it. For a command registered from code, `register(def, {layer})` names its dialog the same way.
+A command belongs to the dialog or popover it sits in. A `<x3ui-command>` inside a dialog is available while that dialog is open and the top modal, and suspended while it is closed ("its dialog is closed"), so the palette, app search and key bindings skip it. For a command registered from code, `register(def, {layer})` names its dialog the same way.
 
 ## Availability
 
@@ -129,7 +131,7 @@ A command is available when all of these hold:
 
 Otherwise it reports the first failed reason: "not while a dialog is open", "its dialog is closed", "Loading…", "Something went wrong", the `disabled` text, or `unavailable` (default: "needs: " and the missing `when` labels). A truthy `unavailable` wins over `disabled` text.
 
-A palette, search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a surface does not block commands: they stay available to pick from it. Only their keys pause, except `allowInEditable` ones such as `palette.open`.
+A palette, app search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a surface does not block commands: they stay available to pick from it. Only their keys pause, except `allowInEditable` ones such as `palette.open`.
 
 ## Invoke and read
 
@@ -170,7 +172,7 @@ The command is registered with the commands driver of the element's document whi
 
 Attributes: `name` (or `id`), `label`, `description`, `icon`, `group`, `aliases`, `when`, `quick`, `kind` (`do`, `toggle`, `choice`), `checked` or `value` for state, `unlisted` (registered, not listed), `disabled` (its text is the reason), and `keys`, comma separated (`Comma` is the comma key).
 
-`when` is the one text form: flag ids separated by spaces, all of which must hold, with `!` to negate (`when="editor.focused !editor.readonly"`). It reads the commands driver's `flags`. For anything richer, set a cell from JS: `el.when = any(flags.cell('a'), flags.cell('b'))`.
+`when` is the one text form: [flag](./?c=%2Fapp-context-flags.md) ids separated by spaces, all of which must hold, with `!` to negate (`when="editor.focused !editor.readonly"`). It reads the commands driver's `flags`. For anything richer, set a cell from JS: `el.when = any(flags.cell('a'), flags.cell('b'))`.
 
 Use a JS registration for ranges and dynamic labels. A choice reads its `<option>` children when needed; call `el.refresh()` after changing them. Changing `checked`, `value`, `label` or `keys` updates the command in place without moving it in the stack.
 
@@ -189,7 +191,7 @@ Native `commandfor` invokers are not supported.
 Shows a command's shortcut in text: in prose, menus, empty states and onboarding.
 
 ```html
-<p>Press <x3ui-command-keybinding command="search.open"></x3ui-command-keybinding> to search.</p>
+<p>Press <x3ui-command-keybinding command="appSearch.open"></x3ui-command-keybinding> to search.</p>
 ```
 
 <deck-demo id="x3ui-command-keybinding" src="/demos/keybinding.js"></deck-demo>
@@ -229,7 +231,7 @@ Binding a control again replaces its earlier binding.
 
 | Event | Meaning |
 |---|---|
-| `change` | state changed (a cell fired, or keys, layers or i18n changed): repaint in place and keep the highlight |
+| `change` | state changed (a cell fired, or bindings, layers or i18n changed): repaint in place and keep the highlight |
 | `registry` | commands were added, removed or replaced: re-query lists |
 | `invoke`, `refused` | what happened when a command was triggered |
 | `error` | `run` threw, or one of the command's cells did |
@@ -238,4 +240,4 @@ Binding a control again replaces its earlier binding.
 
 ## Separate registries
 
-There is one commands driver per `ui`, so an iframe's document has its own. For tests, `createCommands({keys, flags, layers, i18n})` builds an independent registry and `defineCommand({commands, window})` defines the element against it.
+There is one commands driver per `ui`, so an iframe's document has its own. For tests, `createCommands({bindings, flags, layers, i18n})` builds an independent registry and `defineCommand({commands, window})` defines the element against it.

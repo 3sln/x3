@@ -52,7 +52,7 @@ export default {
     'Search options': 'Buscar opciones',
     '{#} matches': {one: '{#} coincidencia', other: '{#} coincidencias'},
   },
-  'x3ui.palette': {
+  'x3ui.command-palette': {
     'Command palette': 'Paleta de comandos',
     'Run a command…': 'Ejecuta un comando…',
     'No commands': 'Sin comandos',
@@ -362,7 +362,7 @@ export default {
     'Guided tour': 'Recorrido guiado',
     'Pointing at: {name}': 'Señalando: {name}',
   },
-  'x3ui.media': {
+  'x3ui.player-controls': {
     Play: 'Reproducir',
     Pause: 'Pausar',
     Seek: 'Posición',

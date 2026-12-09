@@ -1,0 +1,63 @@
+import {adopt} from './adopt.js';
+import {explain} from './explain.js';
+import {commandSystem} from './command-system.js';
+import * as appSearch from '@3sln/ui/app-search';
+import {cell} from '@3sln/dodo/reactive';
+
+// An audiobook app's header search. Two parts of the app provide results: the library (documents the
+// search engine ranks locally) and the store (a server call that answers later, or fails while the
+// app works offline). With `commands`, the app's commands are searchable too.
+const LIBRARY = [
+  {id: 'cafe', title: 'Café Society', subtitle: 'Lena Park', keywords: 'coffee novel'},
+  {id: 'tides', title: 'The Long Tides', subtitle: 'Owen Hart', keywords: 'sea sailing'},
+  {id: 'garden', title: 'A Year in the Garden', subtitle: 'Mira Sol', keywords: 'plants'},
+];
+const STORE = ['Coffee and Cardamom', 'The Tide Clock', 'Garden of Small Things', 'Night Café'];
+
+export default driver => {
+  driver.panel('Demo', (container, signal) => {
+    const ui = adopt(container), {commands} = commandSystem(ui), search = appSearch.install(ui, {commands});
+    const {steps, narrate} = explain(container);
+    container.append(steps(
+      'Type <code>cafe</code>. Your library answers at once (accents don’t matter); the store’s results arrive a moment later in their own section, and nothing already shown moves.',
+      'Turn on <b>Work offline</b> and search again: the store says it is unavailable, while the library still answers.',
+      'Type <code>&gt;</code> to search commands instead. Pick a book to play it.',
+    ));
+    const app = document.createElement('div');
+    app.innerHTML = `<style>
+        .books{display:grid;gap:var(--x3-space-2);max-inline-size:36rem}
+        .books header{display:flex;gap:var(--x3-space-2);align-items:start;flex-wrap:wrap}
+        .books x3ui-app-search{flex:1 1 14rem}
+        .books p{margin:0;color:var(--x3-fg-muted)}
+      </style>
+      <div class="books">
+        <header><x3ui-app-search commands placeholder="Search books and commands"></x3ui-app-search>
+          <button class="x3-secondary" data-command="books.offline">Work offline</button></header>
+        <p id="now">Nothing playing</p>
+      </div>`;
+    container.append(app);
+    const say = narrate();
+    const offline = cell(false);
+    const play = title => { app.querySelector('#now').textContent = `Playing: ${title}`; };
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const has = (title, q) => title.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(q.toLowerCase());
+
+    const offs = [
+      search.provide({id: 'library', label: 'Your library', order: 9, documents: () => LIBRARY,
+        open: doc => { play(doc.title); say(`“${doc.title}” is in your library, so it plays straight away.`); }}),
+      search.provide({id: 'store', label: 'Store', order: 5, minQuery: 2, slowAfter: 1200,
+        search: async (text, {signal: stop}) => {
+          await sleep(700);
+          if (stop.aborted) return [];
+          if (offline.getValue()) throw new Error('offline');
+          return STORE.filter(t => has(t, text)).map(t => ({id: t, title: t, subtitle: 'In the store'}));
+        },
+        open: doc => say(`“${doc.title}” is in the store: the app would open its store page.`)}),
+      commands.register({name: 'books.offline', label: 'Work offline', kind: 'toggle', group: 'Library', icon: 'offline', value: offline,
+        run: on => { offline.setValue(on); say(on ? 'Offline: the store can’t answer now, and the search shows that instead of “No results”.' : 'Back online: the store answers again.'); }}),
+    ];
+    const unbind = commands.bindAll(app);
+
+    signal.addEventListener('abort', () => { offs.forEach(f => f()); unbind(); container.replaceChildren(); });
+  });
+};

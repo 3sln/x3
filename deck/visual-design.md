@@ -1,7 +1,7 @@
 ---
 title: Visual design
 summary: "Rules of thumb for hierarchy, labels, spacing, width, type, colour, depth, images and empty states, using the --x3-* tokens."
-tags: [core, design, hierarchy, layout, typography]
+tags: [design]
 slug: visual-design
 ---
 

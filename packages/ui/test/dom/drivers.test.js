@@ -4,31 +4,31 @@
 import {expect} from 'chai';
 import {install} from '../../src/core/install.js';
 import * as pick from '../../src/compositions/pick/index.js';
-import * as palette from '../../src/compositions/palette/index.js';
-import * as search from '../../src/compositions/search/index.js';
+import * as palette from '../../src/compositions/command-palette/index.js';
+import * as search from '../../src/compositions/app-search/index.js';
 import * as keymap from '../../src/compositions/keymap/index.js';
 import * as toast from '../../src/compositions/toast/index.js';
 import * as toolbar from '../../src/compositions/toolbar/index.js';
-import * as media from '../../src/compositions/media/index.js';
+import * as media from '../../src/compositions/player-controls/index.js';
 import * as nook from '../../src/compositions/nook/index.js';
-import * as fields from '../../src/compositions/fields/index.js';
+import * as fields from '../../src/compositions/adaptive-fields/index.js';
 import * as settings from '../../src/compositions/settings/index.js';
-import * as flagsMod from '../../src/spine/ui-flags.js';
-import * as keysMod from '../../src/spine/keys.js';
-import * as commandsMod from '../../src/spine/commands.js';
-import {spine} from './spine.js';
+import * as flagsMod from '../../src/command-system/app-context-flags.js';
+import * as keysMod from '../../src/command-system/key-bindings.js';
+import * as commandsMod from '../../src/command-system/commands.js';
+import {commandSystem} from './command-system.js';
 
-const TAGS = ['x3ui-command-palette', 'x3ui-search', 'x3ui-key-hints', 'x3ui-keymap-editor', 'x3ui-toasts', 'x3ui-toolbar', 'x3ui-media-scrubber', 'x3ui-nook-frame', 'x3ui-settings'];
-const ALL = {pick, palette, search, keymap, toast, toolbar, media, fields, settings, nook};
-// each composition's driver options: the spine drivers it takes
-const OPTS = d => ({palette: {commands: d.commands}, search: {commands: d.commands}, keymap: {keys: d.keys}, toolbar: {commands: d.commands}, media: {commands: d.commands}, settings: {fields: d.fields, commands: d.commands}, nook: {commands: d.commands, settings: d.settings}});
+const TAGS = ['x3ui-command-palette', 'x3ui-app-search', 'x3ui-key-hints', 'x3ui-keymap-editor', 'x3ui-toasts', 'x3ui-toolbar', 'x3ui-player-scrubber', 'x3ui-nook-frame', 'x3ui-settings'];
+const ALL = {pick, 'command-palette': palette, 'app-search': search, keymap, toast, toolbar, 'player-controls': media, 'adaptive-fields': fields, settings, nook};
+// each composition's driver options: the command-system drivers it takes
+const OPTS = d => ({'command-palette': {commands: d.commands}, 'app-search': {commands: d.commands}, keymap: {bindings: d.bindings}, toolbar: {commands: d.commands}, 'player-controls': {commands: d.commands}, settings: {fields: d.fields, commands: d.commands}, nook: {commands: d.commands, settings: d.settings}});
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = [];
 afterEach(() => { for (const f of frames.splice(0)) f.remove(); });
 const frame = () => { const f = document.body.appendChild(document.createElement('iframe')); frames.push(f); return f; };
 
 describe('composition drivers', () => {
-  it('importing a composition or the spine defines no element and adds no sheet', () => {
+  it('importing a composition or the command system defines no element and adds no sheet', () => {
     const ui = install(document);
     for (const t of [...TAGS, 'x3ui-command']) expect(customElements.get(t), t).to.equal(undefined);
     const keys = Object.keys(ui.css).sort();
@@ -37,7 +37,7 @@ describe('composition drivers', () => {
 
   it('install(ui) returns one driver per package with css and dispose; ui gains nothing', () => {
     const ui = install(document), before = Object.keys(ui).sort(), css = Object.keys(ui.css).sort();
-    const sp = spine(ui), opts = OPTS(sp);
+    const sp = commandSystem(ui), opts = OPTS(sp);
     for (const [name, mod] of Object.entries(ALL)) {
       const d = mod.install(ui, opts[name]);
       expect(mod.install(ui, opts[name]) === d, `${name}: the same driver`).to.equal(true);
@@ -54,11 +54,11 @@ describe('composition drivers', () => {
     const ui = install(frame().contentDocument), warn = console.warn, seen = [];
     console.warn = (...a) => seen.push(a.join(' '));
     try {
-      const t = toast.install(ui), {keys, commands, settings} = spine(ui);
-      const k = keymap.install(ui, {keys, tabDigits: true});
-      expect(keymap.install(ui, {keys, tabDigits: true})).to.equal(k);
+      const t = toast.install(ui), {bindings: keys, commands, settings} = commandSystem(ui);
+      const k = keymap.install(ui, {bindings: keys, tabDigits: true});
+      expect(keymap.install(ui, {bindings: keys, tabDigits: true})).to.equal(k);
       expect(seen).to.deep.equal([]);
-      expect(keymap.install(ui, {keys, tabDigits: false})).to.equal(k);
+      expect(keymap.install(ui, {bindings: keys, tabDigits: false})).to.equal(k);
       expect(nook.install(ui, {commands, settings, toast: t})).to.equal(nook.install(ui, {commands, settings, toast: t}));
       expect(seen.length).to.equal(1);
       expect(seen[0]).to.include('@3sln/ui/keymap');
@@ -66,7 +66,7 @@ describe('composition drivers', () => {
   });
 
   it('elements use the driver of their own document (an iframe has its own)', async () => {
-    const top = toolbar.install(install(document), {commands: spine(install(document)).commands});
+    const top = toolbar.install(install(document), {commands: commandSystem(install(document)).commands});
     const f = frame(), doc = f.contentDocument, inner = toolbar.install(install(doc));
     expect(inner).to.not.equal(top);
     doc.body.innerHTML = '<x3ui-toolbar aria-label="T"><button>a</button></x3ui-toolbar>';
@@ -78,15 +78,15 @@ describe('composition drivers', () => {
 
   it('elements already in the page upgrade with the driver on install', () => {
     const f = frame(), doc = f.contentDocument;
-    doc.body.innerHTML = '<x3ui-search></x3ui-search>';
+    doc.body.innerHTML = '<x3ui-app-search></x3ui-app-search>';
     const s = search.install(install(doc));
-    const el = doc.querySelector('x3ui-search');
+    const el = doc.querySelector('x3ui-app-search');
     expect(el.pick, 'the element found its driver at upgrade').to.be.ok;
     expect(s.sources()).to.deep.equal([]);
   });
 
   it('dispose() forgets the driver: the next install makes a new one, and new elements use it', async () => {
-    const f = frame(), doc = f.contentDocument, ui = install(doc), {commands, settings} = spine(ui);
+    const f = frame(), doc = f.contentDocument, ui = install(doc), {commands, settings} = commandSystem(ui);
     const a = nook.install(ui, {commands, settings});
     doc.body.innerHTML = '<x3ui-nook-frame app="drv"></x3ui-nook-frame>';
     const el = doc.querySelector('x3ui-nook-frame');
@@ -107,14 +107,14 @@ describe('composition drivers', () => {
 
   it('context, keys and commands are drivers too: one per ui, dispose forgets them; no css when they have no sheets', () => {
     const ui = install(frame().contentDocument);
-    const c = flagsMod.install(ui), k = keysMod.install(ui), m = commandsMod.install(ui, {keys: k, flags: c});
-    for (const [mod, d, o] of [[flagsMod, c, {}], [keysMod, k, {}], [commandsMod, m, {keys: k, flags: c}]]) {
+    const c = flagsMod.install(ui), k = keysMod.install(ui), m = commandsMod.install(ui, {bindings: k, flags: c});
+    for (const [mod, d, o] of [[flagsMod, c, {}], [keysMod, k, {}], [commandsMod, m, {bindings: k, flags: c}]]) {
       expect(mod.install(ui, o)).to.equal(d);
       expect(typeof d.dispose).to.equal('function');
     }
     for (const n of ['context', 'keys', 'commands']) expect(ui[n], n).to.equal(undefined);
     m.dispose();
-    expect(commandsMod.install(ui, {keys: k, flags: c})).to.not.equal(m);
+    expect(commandsMod.install(ui, {bindings: k, flags: c})).to.not.equal(m);
   });
 
   it('ui.dispose() leaves drivers to their owner', () => {

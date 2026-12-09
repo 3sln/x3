@@ -1,7 +1,7 @@
 ---
 title: Popover
 summary: "<x3ui-popover> is a surface anchored to an element or a point that becomes a bottom sheet on small screens."
-tags: [core, popover, overlay]
+tags: [core]
 slug: popover
 ---
 

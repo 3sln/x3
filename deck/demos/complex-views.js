@@ -2,7 +2,7 @@ import * as toolbar from '@3sln/ui/toolbar';
 import * as toastDrv from '@3sln/ui/toast';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import {STYLE} from './complex-views/style.js';
 import {createApp} from './complex-views/timeline.js';
 import {installGrid} from './complex-views/grid.js';
@@ -19,10 +19,10 @@ export default driver => {
   const phone$ = driver.property('Phone width', {type: 'boolean', defaultValue: false});
   const density$ = driver.property('Density (-1, 0, 1; blank follows the pointer)', {type: 'text', defaultValue: ''});
   driver.panel('Timeline', (container, signal) => {
-    const ui = adopt(container), {commands, flags, keys} = spine(ui);
+    const ui = adopt(container), {commands, flags, bindings} = commandSystem(ui);
     toolbar.install(ui, {commands});
     const {steps, narrate} = explain(container);
-    const k = c => `<kbd>${keys.format(c)}</kbd>`;
+    const k = c => `<kbd>${bindings.format(c)}</kbd>`;
     container.innerHTML = `<style>${STYLE}</style>
       <div class="cv" id="cv">
         <div class="cv-top"><h3>The Burning, chapter 1</h3><span class="cv-clock" id="clock" aria-label="Playhead"></span></div>
@@ -51,7 +51,7 @@ export default driver => {
     // toaster per page, so take a fresh one that knows this anchor.
     toastDrv.install(ui).dispose();
     const toaster = toastDrv.install(ui, {anchor: () => scroll});
-    const app = createApp({ui, cmd: commands, flags, say, cv, signal, toast: toaster, keyHints: {mute: keys.format('M'), solo: keys.format('O')}});
+    const app = createApp({ui, cmd: commands, flags, say, cv, signal, toast: toaster, keyHints: {mute: bindings.format('M'), solo: bindings.format('O')}});
     flags.track(cv, 'timeline');
     flags.track(app.grid, 'timeline-grid');
     installDetail(app);

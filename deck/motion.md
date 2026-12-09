@@ -1,7 +1,7 @@
 ---
 title: Motion
 summary: "Named enter and exit animations you can play from JS or use as CSS keyframes, with reduced motion handled for you."
-tags: [core, motion]
+tags: [core]
 slug: motion
 ---
 

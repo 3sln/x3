@@ -7,7 +7,7 @@ import {install} from '../../src/core/install.js';
 import {backStep} from '../../src/internal/back.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {install as installFeedback} from '../../src/compositions/feedback/index.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -17,7 +17,7 @@ const click = async (x, y) => { await mouse('move', x, y); await mouse('down', x
 const HAS_CLOSE_WATCHER = 'CloseWatcher' in window;
 
 const ui = install(document);
-const sp = spine(ui);
+const sp = commandSystem(ui);
 const made = [];
 const mk = html => {
   const t = document.createElement('template');
@@ -170,8 +170,8 @@ describe('the removed controls are gone', () => {
   });
 
   it('keymap editor: Done (secondary) in the header; the panel has no Done; the filter has the search icon', async () => {
-    const km = installKeymap(ui, {keys: sp.keys});
-    const off = sp.keys.bind({id: 'less.a', keys: 'Alt+Shift+9', label: 'Less A', group: 'Less', run() {}});
+    const km = installKeymap(ui, {bindings: sp.bindings});
+    const off = sp.bindings.bind({id: 'less.a', keys: 'Alt+Shift+9', label: 'Less A', group: 'Less', run() {}});
     try {
       const done = km.edit();
       await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
@@ -193,9 +193,9 @@ describe('the removed controls are gone', () => {
   });
 
   it('keymap editor on a phone sheet: the grip is visible above the pinned search row', async () => {
-    const km = installKeymap(ui, {keys: sp.keys});
+    const km = installKeymap(ui, {bindings: sp.bindings});
     const offs = [];
-    for (let i = 0; i < 30; i++) offs.push(sp.keys.bind({id: `grip.${i}`, keys: `Alt+Shift+${i % 10}`, label: `Row ${i}`, group: 'Grip', run() {}}));
+    for (let i = 0; i < 30; i++) offs.push(sp.bindings.bind({id: `grip.${i}`, keys: `Alt+Shift+${i % 10}`, label: `Row ${i}`, group: 'Grip', run() {}}));
     try {
       const done = km.edit();
       await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
@@ -215,8 +215,8 @@ describe('the removed controls are gone', () => {
 
 describe('Escape steps back inside a surface before it closes the surface', () => {
   it('keymap: Escape closes an open panel first, then the dialog', async () => {
-    const km = installKeymap(ui, {keys: sp.keys});
-    const off = sp.keys.bind({id: 'esc.a', keys: 'Alt+Shift+8', label: 'Esc A', group: 'Esc', run() {}});
+    const km = installKeymap(ui, {bindings: sp.bindings});
+    const off = sp.bindings.bind({id: 'esc.a', keys: 'Alt+Shift+8', label: 'Esc A', group: 'Esc', run() {}});
     try {
       const done = km.edit();
       await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
@@ -263,8 +263,8 @@ describe('Back (CloseWatcher) steps back inside a surface', function () {
   });
 
   it('keymap: a close request closes the open panel, not the dialog; the next one closes the dialog', async () => {
-    const km = installKeymap(ui, {keys: sp.keys});
-    const off = sp.keys.bind({id: 'back.a', keys: 'Alt+Shift+7', label: 'Back A', group: 'Back', run() {}});
+    const km = installKeymap(ui, {bindings: sp.bindings});
+    const off = sp.bindings.bind({id: 'back.a', keys: 'Alt+Shift+7', label: 'Back A', group: 'Back', run() {}});
     const w = watchers();
     try {
       const done = km.edit();

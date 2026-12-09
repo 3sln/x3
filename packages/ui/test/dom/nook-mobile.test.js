@@ -10,8 +10,8 @@ import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import attach, {swipeAt, perpLift, slotAt, TH, LOCK} from '../../src/compositions/nook/mobile.js';
 import {basisOf} from '../../src/compositions/nook/position.js';
-import {FAST} from '../../src/compositions/fields/schema.js';
-import {spine} from './spine.js';
+import {FAST} from '../../src/compositions/adaptive-fields/schema.js';
+import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
@@ -25,7 +25,7 @@ const input = async (type, x, y) => {
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
-const sp = spine(ui);
+const sp = commandSystem(ui);
 const toaster = installToast(ui);
 installNook(ui, {commands: sp.commands, settings: sp.settings, toast: toaster});
 const made = [], offs = [];
@@ -803,7 +803,7 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
   const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
   document.body.append(fr);
   await loaded;
-  const doc = fr.contentDocument, u = install(doc), s = spine(u), t = installToast(u), n = installNook(u, {commands: s.commands, settings: s.settings, toast: t});
+  const doc = fr.contentDocument, u = install(doc), s = commandSystem(u), t = installToast(u), n = installNook(u, {commands: s.commands, settings: s.settings, toast: t});
   if (touch) { const env = u.env; u.env = () => ({...env(), touch: true}); } // the quick slots by room, as on a phone
   const log = [], seekV = cell(600), speedV = cell(1), darkV = cell(false);
   s.commands.register([
@@ -823,7 +823,7 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
   const rig = {fr, win: fr.contentWindow, doc, f, ui: u, log, sp: s, tidy() {
     t.clear(); // a toast still showing would time out after its window is gone
     layer.dispose(); f.remove();
-    for (const d of [n, t, s.commands, s.keys, s.flags]) d.dispose();
+    for (const d of [n, t, s.commands, s.bindings, s.flags]) d.dispose();
     install(doc).dispose();
     fr.remove();
   }};

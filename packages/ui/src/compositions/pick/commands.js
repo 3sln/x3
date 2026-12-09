@@ -1,7 +1,7 @@
 // The commands view of a pick, shared by palette and search so the two cannot drift: how a command's
 // state becomes a row, and what accepting that row does per kind.
 import {choiceStep, rangeStep} from './index.js';
-import {chips} from '../../spine/ui-flags.js';
+import {chips} from '../../command-system/app-context-flags.js';
 
 /** A command's state as a pick row (the same fields feed `live`, so ticks repaint in place). `commands` is the commands driver. */
 export function commandRow(commands, s, extra) {

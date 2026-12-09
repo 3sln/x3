@@ -1,7 +1,7 @@
 ---
 title: Toolbar
 summary: "<x3ui-toolbar> from @3sln/ui/toolbar is a row of actions that folds its lowest-priority buttons into a More menu when space runs out."
-tags: [composition, toolbar, commands]
+tags: [composition]
 slug: toolbar
 ---
 
@@ -24,10 +24,11 @@ A toolbar is a row of actions that never wraps or overflows. When space runs out
 ```js
 import {install} from '@3sln/ui';
 import * as toolbar from '@3sln/ui/toolbar';
+import {cell} from '@3sln/dodo/reactive';
 
 const ui = install(document);
-toolbar.install(ui, {commands: cmd});   // cmd: the commands driver
-const bold = cell(false); // import {cell} from '@3sln/dodo/reactive'
+toolbar.install(ui, {commands: cmd});   // cmd: the commands driver (see Install)
+const bold = cell(false);
 cmd.register({name: 'doc.bold', label: 'Bold', kind: 'toggle', value: bold, run: v => bold.setValue(v)});
 ```
 

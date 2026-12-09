@@ -1,7 +1,7 @@
 ---
 title: Dialog and confirm
 summary: "ui.dialog() and <x3ui-dialog> enhance a native <dialog> with a mobile bottom sheet and a promise result; ui.confirm() asks a yes/no question."
-tags: [core, dialog, overlay]
+tags: [core]
 slug: dialog
 ---
 

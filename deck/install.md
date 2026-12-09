@@ -1,24 +1,30 @@
 ---
 title: Install and styling
 summary: "Call install(document) to set up @3sln/ui; it returns the stylesheets and services your app uses, and works with shadow roots, iframes and server rendering."
-tags: [core, install, css]
+tags: [core, guide]
 slug: install
 ---
 
 # Install and styling
 
-`@3sln/ui` ships no CSS files. Call `install(document)` once at startup. It styles the document, defines core's custom elements, starts core's services, and returns a **package** (`ui`) with the stylesheets and services your app uses.
+`@3sln/ui` ships no CSS files. Call `install(document)` once at startup. It styles the document, defines core's custom elements, starts core's services, and returns the **`ui` object** with the stylesheets and services your app uses.
 
 ```js
 import {install} from '@3sln/ui';
 
-const ui = install(document, {
+const ui = install(document, {app: 'notes'});   // the usual call; every option below is optional
+```
+
+The options with their defaults:
+
+```js
+install(document, {
   fonts: [],        // [{family, src, descriptors}] -> FontFace, added to document.fonts
   elements: true,   // false: register no custom elements (sheets only)
   tooltips: true,   // the tooltip controller
   norm: true,       // false: do not adopt the normalise sheet (script-tag embeds)
   nonce: undefined, // CSP nonce for the <style data-x3ui-order> it inserts
-  app: 'app',       // the id all saved state is keyed by
+  app: 'app',       // the id all saved state is keyed by (give each app its own)
   input: undefined, // 'touch': the document behaves as touch whatever pointer it has (a phone demo, a kiosk)
 });
 ```
@@ -29,20 +35,20 @@ There are no theme options: a theme is your own stylesheet ([Theming](./?c=%2Fth
 
 ## App id and saved state
 
-`app` becomes `ui.app`. Everything @3sln/ui saves for your app is keyed by it: local [settings](./?c=%2Fsettings.md) (nook's preferences among them), the keymap driver's `load()` (its argument overrides it) and quick pick recents. Give each app its own id. Apps on the same origin with the same id share saved state.
+`app` becomes `ui.app`. Everything @3sln/ui saves for your app is keyed by it: local [settings](./?c=%2Fsettings.md) (nook's preferences among them), the [keymap](./?c=%2Fkeymap.md) driver's `load()` (its argument overrides it), the feedback draft and quick pick recents. Give each app its own id. Apps on the same origin with the same id share saved state.
 
 Saved state lives in `localStorage` under `x3ui:v1:app:<app>:<what>`. Every key belongs to one app:
 
 | `<what>` | Holds |
 |---|---|
 | `settings:<id>` | one local setting, as JSON (nook's preferences are `settings:nook.*`) |
-| `keys` | shortcut remaps |
+| `keys` | shortcut remaps (the keymap's saved layer) |
 | `pick:<key>` | quick pick recents |
 | `scheme` | `light` or `dark`, written by your app and read by `ssr.prepaint(app)` |
 
-A record saved under a different version reads as nothing stored.
+The [feedback](./?c=%2Ffeedback.md) draft lives in IndexedDB under `x3ui:v1:app:<app>:feedback`. A record saved under a different version reads as nothing stored.
 
-## The package
+## The `ui` object
 
 | Member | What it is |
 |---|---|
@@ -77,31 +83,36 @@ The sheets:
 - Adds the `x3-lock` class to `<html>` while a modal dialog or a bottom sheet is open, so the page behind it does not scroll.
 - Adds your fonts to `document.fonts`. Fonts work at document level only; browsers ignore `@font-face` inside shadow roots.
 - Writes `--x3-keyboard-inset` and `--x3-vv-height` as the viewport changes.
-- Starts icons, layers, motion and (unless turned off) tooltips. Tooltips show `aria-keyshortcuts` formatted for the platform without any keys driver.
+- Starts icons, layers, motion and (unless turned off) tooltips. Tooltips show `aria-keyshortcuts` formatted for the platform without any key-bindings driver.
 - Defines the custom elements from this window's `HTMLElement`, skipping names already defined.
 
 ### One instance per window
 
-`install(document)` is idempotent: calling it again for the same document returns the same package, and the first call's options apply. If an app and a library each load a copy of `@3sln/ui`, the second copy uses the first: one set of sheets and one package per document. Libraries should depend on `@3sln/ui` and call `install(document)`, not bundle their own copy.
+`install(document)` is idempotent: calling it again for the same document returns the same `ui` object, and the first call's options apply. If an app and a library each load a copy of `@3sln/ui`, the second copy uses the first: one set of sheets and one `ui` object per document. Libraries should depend on `@3sln/ui` and call `install(document)`, not bundle their own copy.
 
 ### Iframes
 
-A constructed sheet only works in the document that built it, and elements must extend that window's `HTMLElement`. Call `install(iframe.contentDocument)`; each document gets its own package.
+A constructed sheet only works in the document that built it, and elements must extend that window's `HTMLElement`. Call `install(iframe.contentDocument)`; each document gets its own `ui` object.
 
-### Drivers and compositions
+### The command system and compositions
 
-`install()` sets up core only. UI flags, keys and commands are opt-in drivers; install them once, passing each the drivers it uses:
+`install()` sets up core only. The [app context flags](./?c=%2Fapp-context-flags.md), [key bindings](./?c=%2Fkey-bindings.md) and [commands](./?c=%2Fcommands.md) drivers are opt-in; install each once, passing it the drivers it uses. This is the one place the whole setup is shown; other cards link here.
 
 ```js
-import * as uiFlags from '@3sln/ui/ui-flags';
-import * as keys from '@3sln/ui/keys';
+import {install} from '@3sln/ui';
+import * as appContextFlags from '@3sln/ui/app-context-flags';
+import * as keyBindings from '@3sln/ui/key-bindings';
 import * as commands from '@3sln/ui/commands';
-const flags = uiFlags.install(ui);
-const kb  = keys.install(ui);
-const cmd = commands.install(ui, {keys: kb, flags});
+
+const ui = install(document);
+const flags = appContextFlags.install(ui);
+const kb = keyBindings.install(ui);
+const cmd = commands.install(ui, {bindings: kb, flags});   // add `fields` (adaptive fields) for commands with params
 ```
 
-Each composition (`@3sln/ui/toast`, `@3sln/ui/nook`, …) has its own `install(ui, options)` the same way, and takes the drivers it builds on as options (`palette.install(ui, {commands: cmd})`). Every install returns a driver with its API, its sheets in `css` and `dispose()`; nothing is added to `ui` ([Overview](./?c=%2Foverview.md)). A driver's install defines its own elements even with `elements: false`.
+A command's own `keys: [...]` is its list of shortcuts; `bindings` is the key-bindings driver that binds them.
+
+Each composition (`@3sln/ui/toast`, `@3sln/ui/nook`, …) has its own `install(ui, options)` the same way, and takes the drivers it builds on as options (`commandPalette.install(ui, {commands: cmd})`). Every install returns a driver with its API, its sheets in `css` and `dispose()`; nothing is added to `ui`. The [Overview](./?c=%2Foverview.md) lists each module and the drivers it takes. A driver's install defines its own elements even with `elements: false`.
 
 ## Cascade layers
 

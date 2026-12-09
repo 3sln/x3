@@ -1,15 +1,15 @@
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
-import {createCommands, defineCommand} from '../../src/spine/commands.js';
-import {createFlags} from '../../src/spine/ui-flags.js';
+import {createCommands, defineCommand} from '../../src/command-system/commands.js';
+import {createFlags} from '../../src/command-system/app-context-flags.js';
 import {cell} from '../../src/internal/cells.js';
-import {createKeys} from '../../src/spine/keys.js';
+import {createKeys} from '../../src/command-system/key-bindings.js';
 import {createLayers} from '../../src/core/layers.js';
 
 const tick = () => new Promise(r => setTimeout(r, 30));
 const flags = createFlags();
 const keys = createKeys({platform: false});
-const reg = createCommands({flags, keys, i18n: null});
+const reg = createCommands({flags, bindings: keys, i18n: null});
 defineCommand({commands: reg});
 
 let hosts, offs;
@@ -232,7 +232,7 @@ describe('keys: default bindings, remappable', () => {
     expect(seen).to.deep.equal(['B', 'A']);
   });
 
-  it('remapping through the keys driver moves the binding; a disabled command ignores its key', async () => {
+  it('remapping through the key-bindings driver moves the binding; a disabled command ignores its key', async () => {
     const seen = [];
     const l = e => seen.push(e.detail.source);
     document.addEventListener('x3ui-invoke', l);
@@ -402,18 +402,18 @@ describe('install(): the flags, keys and commands drivers, and the element', () 
 
   it('yields working drivers per document and defines <x3ui-command>, which uses its own document\'s driver', async () => {
     const {install} = await import('../../src/core/install.js');
-    const {spine} = await import('./spine.js');
+    const {commandSystem} = await import('./command-system.js');
     const {doc, win} = await iframe();
     const ui = install(doc);
     expect(win.customElements.get('x3ui-command'), 'not before the commands driver').to.equal(undefined);
-    const d = spine(ui);
-    expect(typeof d.keys.bind).to.equal('function');
+    const d = commandSystem(ui);
+    expect(typeof d.bindings.bind).to.equal('function');
     expect(typeof d.commands.register).to.equal('function');
-    expect(d.keys === keys).to.equal(false);
-    expect(d.commands.keys === d.keys && d.commands.flags === d.flags && !('context' in d.keys)).to.equal(true);
+    expect(d.bindings === keys).to.equal(false);
+    expect(d.commands.bindings === d.bindings && d.commands.flags === d.flags && !('context' in d.bindings)).to.equal(true);
     expect(win.customElements.get('x3ui-command')).to.be.a('function');
     // a second document gets its own drivers; its element registers there, not here
-    const other = await iframe(), ui2 = install(other.doc), d2 = spine(ui2);
+    const other = await iframe(), ui2 = install(other.doc), d2 = commandSystem(ui2);
     other.doc.body.innerHTML = '<x3ui-command name="i.other" label="Other"></x3ui-command>';
     doc.body.innerHTML = '<x3ui-command name="i.a" label="Installed" keys="Alt+Shift+Q"></x3ui-command><button data-command="i.a">x</button>';
     expect(d.commands.get('i.a').label).to.equal('Installed');
@@ -429,16 +429,16 @@ describe('install(): the flags, keys and commands drivers, and the element', () 
     doc.querySelector('button').click();
     await tick();
     expect(fired).to.equal(2);
-    d.commands.dispose(); d.keys.dispose(); d.flags.dispose();
+    d.commands.dispose(); d.bindings.dispose(); d.flags.dispose();
     expect(d.commands.has('i.a')).to.equal(false);
-    for (const x of [d2.commands, d2.keys, d2.flags]) x.dispose();
+    for (const x of [d2.commands, d2.bindings, d2.flags]) x.dispose();
   });
 
   it('one driver per ui: a repeat install returns it, a development build warns on different options; dispose forgets it', async () => {
     const {install} = await import('../../src/core/install.js');
-    const ctxMod = await import('../../src/spine/ui-flags.js');
-    const keysMod = await import('../../src/spine/keys.js');
-    const cmdMod = await import('../../src/spine/commands.js');
+    const ctxMod = await import('../../src/command-system/app-context-flags.js');
+    const keysMod = await import('../../src/command-system/key-bindings.js');
+    const cmdMod = await import('../../src/command-system/commands.js');
     const {doc} = await iframe();
     const ui = install(doc);
     const c = ctxMod.install(ui), k = keysMod.install(ui), m = cmdMod.install(ui, {keys: k, flags: c});
@@ -460,8 +460,8 @@ describe('install(): the flags, keys and commands drivers, and the element', () 
 
   it('keys and commands take a when cell without any flags; commands without keys have no shortcuts', async () => {
     const {install} = await import('../../src/core/install.js');
-    const keysMod = await import('../../src/spine/keys.js');
-    const cmdMod = await import('../../src/spine/commands.js');
+    const keysMod = await import('../../src/command-system/key-bindings.js');
+    const cmdMod = await import('../../src/command-system/commands.js');
     const {doc, win} = await iframe();
     const ui = install(doc), k = keysMod.install(ui), m = cmdMod.install(ui);
     let ran = 0;
@@ -478,10 +478,10 @@ describe('install(): the flags, keys and commands drivers, and the element', () 
 
   it('a command registered for a modal layer is unlisted and its key does nothing while the modal is closed', async () => {
     const {install} = await import('../../src/core/install.js');
-    const {spine} = await import('./spine.js');
-    const palette = await import('../../src/compositions/palette/index.js');
+    const {commandSystem} = await import('./command-system.js');
+    const palette = await import('../../src/compositions/command-palette/index.js');
     const {doc, win} = await iframe();
-    const ui = install(doc), d = spine(ui);
+    const ui = install(doc), d = commandSystem(ui);
     const src = palette.commandsSource(ui, d.commands);
     const dlg = doc.createElement('dialog');
     dlg.innerHTML = '<button>in</button>';
@@ -505,7 +505,7 @@ describe('install(): the flags, keys and commands drivers, and the element', () 
     press();
     expect(ran).to.equal(1);
     expect(titles()).to.deep.equal(['Home']);
-    for (const x of [d.commands, d.keys, d.flags]) x.dispose();
+    for (const x of [d.commands, d.bindings, d.flags]) x.dispose();
   });
 });
 

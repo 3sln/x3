@@ -1,7 +1,7 @@
 ---
 title: Tooltips
 summary: "Tooltips appear automatically from aria-label and aria-keyshortcuts on hover, keyboard focus or a touch long-press."
-tags: [core, tooltip, overlay]
+tags: [core]
 slug: tooltip
 ---
 

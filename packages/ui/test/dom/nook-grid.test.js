@@ -3,8 +3,8 @@
 import {expect} from 'chai';
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
-import {install as installSearch} from '../../src/compositions/search/index.js';
-import {spine} from './spine.js';
+import {install as installSearch} from '../../src/compositions/app-search/index.js';
+import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -12,7 +12,7 @@ const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestA
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document, {app: 'grid'});
-const sp = spine(ui);
+const sp = commandSystem(ui);
 const search = installSearch(ui, {commands: sp.commands});
 const nook = installNook(ui, {commands: sp.commands, settings: sp.settings, search});
 const made = [], offs = [];

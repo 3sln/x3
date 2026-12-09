@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import * as toolbar from '@3sln/ui/toolbar';
 import * as select from '@3sln/ui/select';
 import {cell, derive} from '@3sln/dodo/reactive';
@@ -9,14 +9,14 @@ import {cell, derive} from '@3sln/dodo/reactive';
 // entry in More share one state. The pane width stands in for a window being resized.
 export default driver => {
   driver.panel('Editor', (container, signal) => {
-    const ui = adopt(container), {commands, keys} = spine(ui);
+    const ui = adopt(container), {commands, bindings} = commandSystem(ui);
     toolbar.install(ui, {commands});
     select.install(ui);
     const {steps, narrate} = explain(container);
-    const mod = keys.format('Mod+B');
+    const mod = bindings.format('Mod+B');
     container.append(steps(
       'Drag <b>Pane width</b> down: the least important buttons fold into <b>More</b> (⋯), always in the same order. The text size select goes last, into a Text size submenu of <b>More</b>.',
-      `<span class="fine">Click in the note and press <kbd>${mod}</kbd>: Bold turns on, and the B button (or its entry in More) shows it. Then press <kbd>${keys.format('Mod+Z')}</kbd> to undo it.</span><span class="touch">Tap <b>Bold</b>: the note turns bold and the button shows it. Tap <b>⋯</b> for the folded buttons: tapping one runs it.</span>`,
+      `<span class="fine">Click in the note and press <kbd>${mod}</kbd>: Bold turns on, and the B button (or its entry in More) shows it. Then press <kbd>${bindings.format('Mod+Z')}</kbd> to undo it.</span><span class="touch">Tap <b>Bold</b>: the note turns bold and the button shows it. Tap <b>⋯</b> for the folded buttons: tapping one runs it.</span>`,
       '<span class="fine">Hover a dimmed button to read why it is unavailable, and press <kbd>Tab</kbd> into the toolbar to move along it with the arrow keys.</span><span class="touch">Undo and Redo are dimmed until there is something to undo or redo. Open <b>⋯</b> to read the reason under each one, or press and hold a dimmed button on the bar; hold any button to read its name.</span>'));
     const app = document.createElement('div');
     app.innerHTML = `

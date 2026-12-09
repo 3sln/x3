@@ -1,7 +1,7 @@
 ---
 title: Toasts
 summary: "@3sln/ui/toast shows a short status message, with an optional Undo or action."
-tags: [composition, toast, overlay]
+tags: [composition]
 slug: toast
 ---
 

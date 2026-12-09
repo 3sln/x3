@@ -26,8 +26,8 @@ import {sheet as built} from '../../internal/driver.js';
 import {aria} from '../../core/keys-identity.js';
 import {anchors} from '../../internal/anchors.js';
 import {derive} from '../../internal/cells.js';
-import {paramsOf, read} from '../fields/schema.js';
-import {provideFast, FAST_CSS} from '../fields/fast.js';
+import {paramsOf, read} from '../adaptive-fields/schema.js';
+import {provideFast, FAST_CSS} from '../adaptive-fields/fast.js';
 import {dockPoint, sideOf, NAMES} from './position.js';
 
 export const DESKTOP_CSS = `
@@ -65,7 +65,7 @@ export default function attach(nook) {
   const doc = nook.ownerDocument, ui = install(doc), root = nook.root;
   const tr = (s, p) => String(ui.i18n.for(nook, 'x3ui.nook')(s, p));
   const el = (tag, cls, ...kids) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
-  const sheet = built(ui, DESKTOP_CSS), km = nook.drivers.keymap, cmds = nook.commands, keys = cmds.keys;
+  const sheet = built(ui, DESKTOP_CSS), km = nook.drivers.keymap, cmds = nook.commands, bindings = cmds.bindings;
   if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
   const fast = [built(ui, FAST_CSS)];
 
@@ -95,7 +95,7 @@ export default function attach(nook) {
     {name: 'nook.across', keys: ['Alt+ArrowLeft', 'Alt+ArrowRight'], group, overLayers: false, listed: false, label: C('Quick items'), disabled: off, run: () => list('quick')},
     {name: 'nook.down', keys: ['Alt+ArrowUp', 'Alt+ArrowDown'], group, overLayers: false, listed: false, label: C('Groups'), disabled: off, run: () => list('groups')},
     surface('nook.options', 'options', ['Alt+,'], {label: C('Nook options'), icon: 'settings'}),
-    // below <x3ui-search> (0) and the palette (-10): with either loaded, Mod+K opens it; without, the menu's field
+    // below <x3ui-app-search> (0) and the palette (-10): with either loaded, Mod+K opens it; without, the menu's field
     surface('nook.find', 'find', ['Mod+K'], {label: C('Find an action'), icon: 'search', group: undefined, overLayers: true, listed: false, allowInEditable: true, priority: -20}),
     surface('nook.keys', 'keys', ['?'], {label: C('Keyboard shortcuts'), icon: 'keyboard', group: undefined}),
     ...Array.from({length: SLOTS}, (_, i) => ({
@@ -164,7 +164,7 @@ export default function attach(nook) {
       hide();
     };
     x.signal.addEventListener('abort', () => finish(false));
-    // this layer owns the keyboard until it finishes: nothing reaches the keys driver or the hold controller
+    // this layer owns the keyboard until it finishes: nothing reaches the key-bindings driver or the hold controller
     on(ui.win, 'keydown', e => {
       if (/^(Alt|Shift|Control|Meta)$/.test(e.key)) { if (e.key === 'Alt') e.stopImmediatePropagation(); return; }
       const res = ctl.key(e);
@@ -182,7 +182,7 @@ export default function attach(nook) {
   /* ---- the badged strip: passive, beside the nook ---- */
   // what runs slot i while Alt is held: its digit, or (once remapped) the key it now has, so the label never promises a dead digit
   const held = i => {
-    const name = `quick.${i + 1}`, ks = keys?.keysOf(name);
+    const name = `quick.${i + 1}`, ks = bindings?.keysOf(name);
     return !ks || ks.includes(`Alt+${i + 1}`) ? String(i + 1) : String(cmds.get(name)?.display[0] ?? '');
   };
   function show(kind, rest = [], ctl = null, help = '', badge = kind === 'hold') {
@@ -217,7 +217,7 @@ export default function attach(nook) {
       if (kind === 'hover') b.addEventListener('click', () => { hide(); quick(i, 'hover'); });
       row.append(b);
     });
-    const mac = !!keys?.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
+    const mac = !!bindings?.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
     const hd = el('div', 'hd', ...(badge ? [el('kbd', '', alt)] : []), help || tr('Quick items'));
     const list = rest.length ? el('ul', '', ...rest.slice(0, MAX_REST).map(c => el('li', '', el('span', '', String(c.label ?? '')), el('kbd', '', c.keys)))) : '';
     card.replaceChildren(el('div', 'card', hd, ctl ?? row, ctl ? '' : list));
@@ -254,12 +254,12 @@ export default function attach(nook) {
     if (km && typeof hh === 'boolean' && hh !== km.configure().holdHints) km.configure({holdHints: hh}); // the person's switch
     const want = ready && nook.isConnected && nook.mode !== 'off' && km.configure().holdHints; // it turns the sequence hints off too
     if (want && !hints) {
-      seq = km.keys.configure().sequenceTimeout;
-      km.keys.configure({sequenceTimeout: Infinity});
+      seq = km.bindings.configure().sequenceTimeout;
+      km.bindings.configure({sequenceTimeout: Infinity});
       root.append(hints = doc.createElement('x3ui-key-hints'));
     } else if (!want && hints) {
       hints.remove(); hints = null;
-      km.keys.configure({sequenceTimeout: seq});
+      km.bindings.configure({sequenceTimeout: seq});
     }
     if (!nook.handle) hide();
   }
@@ -278,12 +278,12 @@ export default function attach(nook) {
 
   /* ---- each handle element: shortcuts named, the tooltip beside it, a mouse drag moves it ---- */
   const label = h => {
-    const v = (keys?.keysOf('nook.menu') ?? []).filter(k => !/\s/.test(k.trim())).map(k => { try { return aria(k, {mac: keys.isMac}); } catch { return ''; } }).filter(Boolean);
+    const v = (bindings?.keysOf('nook.menu') ?? []).filter(k => !/\s/.test(k.trim())).map(k => { try { return aria(k, {mac: bindings.isMac}); } catch { return ''; } }).filter(Boolean);
     v.length ? h.setAttribute('aria-keyshortcuts', v.join(' ')) : h.removeAttribute('aria-keyshortcuts');
   };
   const relabel = () => wired.forEach(label);
-  keys?.addEventListener('change', relabel);
-  offs.push(() => keys?.removeEventListener('change', relabel));
+  bindings?.addEventListener('change', relabel);
+  offs.push(() => bindings?.removeEventListener('change', relabel));
 
   return {
     close() { lsts?.close(); },
@@ -353,7 +353,7 @@ export default function attach(nook) {
       sr?.remove();
       hide();
       card?.remove();
-      if (hints) { hints.remove(); hints = null; km.keys.configure({sequenceTimeout: seq}); }
+      if (hints) { hints.remove(); hints = null; km.bindings.configure({sequenceTimeout: seq}); }
       offs.splice(0).forEach(f => f());
     },
   };

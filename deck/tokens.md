@@ -1,7 +1,7 @@
 ---
 title: Tokens
 summary: "The --x3-* CSS custom properties for colour, type, spacing, radius, elevation, motion, density and contrast."
-tags: [core, tokens, design]
+tags: [core, design]
 slug: tokens
 ---
 

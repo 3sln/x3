@@ -46,8 +46,8 @@ export function tutorial(options = {}) {
   function api(frame, ui) {
     const {doc, win} = ui;
     const T = (s, p) => String(ui.i18n.for(frame, 'x3ui.tutorial')(s, p));
-    const cmds = frame.commands, keys = cmds?.keys, env = {mac: !!keys?.isMac};
-    const combos = name => { const k = keys?.keysOf(name) ?? []; return (k.length ? k : KEYS[name] ?? []).filter(c => !/\s/.test(String(c).trim())); };
+    const cmds = frame.commands, bindings = cmds?.bindings, env = {mac: !!bindings?.isMac};
+    const combos = name => { const k = bindings?.keysOf(name) ?? []; return (k.length ? k : KEYS[name] ?? []).filter(c => !/\s/.test(String(c).trim())); };
     const show = (...names) => names.flatMap(combos).map(c => showKeys(c, frame)).join(' / ');
     const allow = (...names) => { const list = names.flatMap(combos); return e => MODIFIER.test(e.key) || list.some(c => { try { return matches(c, e, env); } catch { return false; } }); };
     const menu = () => frame.root.querySelector('x3ui-popover.menu');

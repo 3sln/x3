@@ -3,16 +3,16 @@
 // links, the shortcuts entry); settings as a search source (change in place, the link action). Chromium, Firefox.
 import {expect} from 'chai';
 import {install} from '../../src/core/install.js';
-import * as fieldsDrv from '../../src/compositions/fields/index.js';
+import * as fieldsDrv from '../../src/compositions/adaptive-fields/index.js';
 import * as settingsDrv from '../../src/compositions/settings/index.js';
-import {install as installSearch} from '../../src/compositions/search/index.js';
-import {spine} from './spine.js';
+import {install as installSearch} from '../../src/compositions/app-search/index.js';
+import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {dodoFor, defaultLoads} from '../../src/internal/dodo.js';
 import {dodo as makeDodo} from '@3sln/dodo';
 import settingsDemo from '../../../../deck/demos/settings.js';
-import fieldsDemo from '../../../../deck/demos/fields.js';
+import fieldsDemo from '../../../../deck/demos/adaptive-fields.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // real input: a touch tap in Chromium (CDP), a real mouse click in Firefox (Playwright has no touch injection there)
@@ -24,7 +24,7 @@ const tap = async el => {
 };
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 const ui = install(document);
-const sp = spine(ui), fl = sp.fields, prefs = sp.settings;
+const sp = commandSystem(ui), fl = sp.fields, prefs = sp.settings;
 const offs = [], els = [];
 afterEach(() => {
   offs.splice(0).forEach(f => f());
@@ -466,7 +466,7 @@ describe('settings: round-1 trial fixes', () => {
   it('a "#…" link-out navigates inside an iframe document instead of loading the embedding page', async () => {
     const f = document.body.appendChild(document.createElement('iframe'));
     els.push(f);
-    const u = install(f.contentDocument), s = spine(u);
+    const u = install(f.contentDocument), s = commandSystem(u);
     s.settings.define([{id: 'x.size', label: 'Size', group: 'G', type: 'text', default: 'a', link: '#settings/size'}]);
     expect(f.contentWindow.location.href).to.equal('about:blank');
     expect(s.settings.open('x.size')).to.equal(true);
@@ -528,7 +528,7 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
   it('a followed link never navigates the frame: prefs.open, in a document with a <base>', async () => {
     const f = await pageOf();
     f.contentDocument.head.innerHTML = '<base href="http://localhost:9/elsewhere/">';
-    const u = install(f.contentDocument), s = spine(u);
+    const u = install(f.contentDocument), s = commandSystem(u);
     s.settings.define([{id: 'l.size', label: 'Size', group: 'G', type: 'toggle', default: false, link: '#settings/size'}]);
     f.contentDocument.body.innerHTML = '<x3ui-settings group="G"></x3ui-settings>';
     const el = f.contentDocument.querySelector('x3ui-settings');

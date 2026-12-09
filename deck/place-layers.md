@@ -1,7 +1,7 @@
 ---
 title: Place and layers
 summary: "ui.place positions a floating element next to an anchor inside the visible viewport; ui.layers tells you what is open on top of the page."
-tags: [core, place, layers]
+tags: [core]
 slug: place-layers
 ---
 
@@ -72,7 +72,8 @@ These custom properties are kept on the root element:
 | `--x3-keyboard-inset` | Height of the on-screen keyboard. Held at its last value while the page is pinch-zoomed, so sheets and toasts do not jump. |
 | `--x3-vv-height` | Height of the visible viewport. |
 | `--x3-overlay-inset-bottom` | Space taken by floating bottom chrome such as nook's strip. Set it with `ui.overlayInset(px)`. |
-| `--x3-app-inset-bottom` | Space taken by the app's own dock. Set by the app. |
+| `--x3-app-inset-bottom` | Space taken by the app's own dock (a mini-player). Set by the app. |
+| `--x3-reserve-bottom` | Their sum plus the safe area; toasts and sheets use it. |
 
 ## Top overlay
 

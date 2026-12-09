@@ -3,7 +3,7 @@ import {sendKeys, setViewport, executeServerCommand} from '@web/test-runner-comm
 import {install} from '../../src/core/install.js';
 import {install as installFeedback} from '../../src/compositions/feedback/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import {handleShare} from '../../src/compositions/feedback/share.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -719,7 +719,7 @@ describe('@3sln/ui/feedback', () => {
 
   describe('command', () => {
     it('registers feedback.open with Alt+Shift+F and opens the form; disposing removes it', async () => {
-      const sp = spine(ui);
+      const sp = commandSystem(ui);
       const fb = installFeedback(ui, {submit: async () => {}, capture: false, commands: sp.commands});
       drivers.push(fb);
       const s = sp.commands.get('feedback.open');

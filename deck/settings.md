@@ -1,30 +1,32 @@
 ---
 title: Settings
 summary: "Persistent preferences for one app: define them once, read each as a cell, and get a settings screen, search results and commands from the same definitions."
-tags: [composition, settings, fields, drivers]
+tags: [composition]
 slug: settings
 ---
 
 # Settings
 
-A setting is a preference the person keeps: text size, theme, whether the nook is on. Define it once with a [field](./?c=%2Ffields.md) schema and a default. Read it anywhere as a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md); the value is stored on this device or synced to the person's other devices, as you choose per setting. The same definitions give you a settings screen (`<x3ui-settings>`), [search](./?c=%2Fsearch.md) results that change values in place, and, with the commands driver, [commands](./?c=%2Fcommands.md) for the palette, shortcuts and the nook.
+A setting is a preference the person keeps: text size, theme, whether the nook is on. Define it once with an [adaptive field](./?c=%2Fadaptive-fields.md) schema and a default. Read it anywhere as a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md); the value is stored on this device or synced to the person's other devices, as you choose per setting. The same definitions give you a settings screen (`<x3ui-settings>`), [app search](./?c=%2Fapp-search.md) results that change values in place, and, with the commands driver, [commands](./?c=%2Fcommands.md) for the command palette, shortcuts and the nook.
 
 Settings belong to one app. Another app on the same origin never sees them.
 
 <deck-demo id="x3ui-settings" src="/demos/settings.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
 ```js
-import * as fields from '@3sln/ui/fields';
+import * as adaptiveFields from '@3sln/ui/adaptive-fields';
 import * as settings from '@3sln/ui/settings';
 
-const fl = fields.install(ui);
-const prefs = settings.install(ui, {fields: fl, commands: cmd, stores: {synced}, link: d => `/settings#${d.id}`});
+const fl = adaptiveFields.install(ui);
+const prefs = settings.install(ui, {fields: fl, commands: cmd});   // cmd: the commands driver (optional)
 prefs.define([
-  {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', persist: 'synced', keywords: ['font'],
+  {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', keywords: ['font'],
     options: [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}]},
-  {id: 'look.theme', label: 'Theme', group: 'Appearance', type: 'choice', default: 'system', options: THEMES},
+  {id: 'look.theme', label: 'Theme', group: 'Appearance', type: 'choice', default: 'system',
+    options: [{value: 'system', label: 'System'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]},
 ]);
-prefs.cell('reader.size').onDirty(applySize);   // or hand the cell to dodo, ngin, a command, a UI flag
+prefs.cell('reader.size').onDirty(() => document.body.dataset.size = prefs.cell('reader.size').getValue());
+// or hand the cell to dodo, ngin, a command, a UI flag
 ```
 
 ```html
@@ -37,10 +39,10 @@ prefs.cell('reader.size').onDirty(applySize);   // or hand the cell to dodo, ngi
 
 | Option | Gives | Default |
 |---|---|---|
-| `fields` | the [fields](./?c=%2Ffields.md) driver: types, validation, controls | required |
+| `fields` | the [adaptive fields](./?c=%2Fadaptive-fields.md) driver: types, validation, controls | required |
 | `commands` | toggle, choice and range settings become commands | no commands |
-| `stores` | `{local?, synced?}`: where values live | `local` is this device's `localStorage` |
-| `link(def)` | where a setting lives in your app's own settings UI | no links |
+| `stores` | `{local?, synced?}`: where values live (see Stores) | `local` is this device's `localStorage` |
+| `link(def)` | where a setting lives in your app's own settings UI, e.g. `d => '/settings#' + d.id` | no links |
 | `keymap` | the screen lists "Keyboard shortcuts", opening the [keymap](./?c=%2Fkeymap.md) editor | no entry |
 | `app` | the id the local store keys by | `ui.app` |
 | `toast` | the [toast](./?c=%2Ftoast.md) driver: "Reset all" offers Undo there | an inline Undo until the next edit |
@@ -53,7 +55,7 @@ const off = prefs.define({id, label, type, default, group, description, keywords
                           persist, link, when, listed, command, control});
 ```
 
-Every [field](./?c=%2Ffields.md) key applies. Besides those:
+Every [adaptive field](./?c=%2Fadaptive-fields.md) key applies. Besides those:
 
 | Key | Meaning | Default |
 |---|---|---|
@@ -113,23 +115,16 @@ const synced = {
 
 ## `<x3ui-settings>`
 
-The settings screen, built from the listed settings:
+The settings screen, built from the listed settings. Give it a width: it lays out by its own width.
 
-- **Narrow** (under 40rem of its own width): the groups as a list; a group opens as its own view with a Back button, and focus moves to its heading.
-- **Wide:** the groups beside the open group.
-- A filter field (a search icon and the placeholder "Filter settings", which is also its name, like the select's and the keymap's) finds settings across groups by label, group, description and keywords.
-- Each row shows the label, description, the control and its save state: a spinner and "Saving…" while pending, "Saved" once an async write settles, the error icon and "Not saved: reason" on failure (announced as an alert; the control is marked invalid). The description, "All your devices" (where shown) and the state are the control's accessible description. A group's entry shows the worst state of its settings.
-- A setting whose value differs from its default shows a Reset button (labelled "Reset <label>"); focus moves to its control. The line is always laid out (hidden until the setting changes), so a change never moves the rows below. "Reset all" at the foot asks first, naming how many settings changed; focus then goes straight to Undo (a toast when the app passes one, else an inline line until the next edit, including one made while the reset is still saving). When a store refuses a reset (offline), the announcement and the foot say how many settings did not reset and why, those rows stay marked Changed, and Undo restores only what did reset.
-- Filtering says how many settings were found (or that none match), and each result shows its group. A colour setting shows its hex value.
-- With a synced store, a row whose setting is `persist: 'synced'` says "All your devices"; a row that stays on this device (the default) says nothing.
-- A click or tap anywhere on a row operates its setting: a toggle flips and takes focus, and a choice, range or text control takes focus. Rows highlight on hover. A focused field scrolls above the on-screen keyboard.
-- The screen has no link icon on its rows: the row is the setting. A `#…` link changes the hash of the document the screen lives in when search or the palette follow it (`prefs.open(id)`).
-- On a narrow row the control sits full width under the label; on wide ones controls line up in one column across rows. A tap anywhere inside a control operates it.
-- With `keymap`, the list ends with "Keyboard shortcuts", shown with a fine pointer or once the session has used a hardware key (the keymap's `keyboard` rule), since the editor records keys.
-- On a narrow screen a group opens as a pushed view whose back button reads "Settings" (named "Back to Settings"). Android Back (and the platform's close request) steps back to the list before it leaves the screen, where the browser has `CloseWatcher`.
-- Settings added, removed or reordered while the screen is open, and changed values, update the rows in place: the control in use keeps focus and the list keeps its scroll position.
+- **Narrow** (under 40rem): the groups as a list; a group opens as its own view with a Back button. **Wide:** the groups beside the open group.
+- A filter field finds settings across groups by label, group, description and keywords.
+- Each row shows the label, description, the control and its save state: "Saving…" while a write is pending, "Saved" once an async write settles, "Not saved: reason" on failure. With a synced store, a `persist: 'synced'` row says "All your devices".
+- A setting that differs from its default shows a Reset button; "Reset all" at the foot asks first, then offers Undo (a toast when the app passes a `toast` driver, else an inline line). When a store refuses a reset, the foot says how many settings did not reset and why, and Undo restores only what did reset.
+- With `keymap`, the list ends with "Keyboard shortcuts", shown with a fine pointer or once the session has used a hardware key.
+- Added, removed, reordered and changed settings update the rows in place: the control in use keeps focus and the list keeps its scroll position.
 
-Attribute and property `group` opens a group by its label. `el.ready` resolves once the screen has rendered.
+Attribute and property `group` opens a group by its label. `el.ready` resolves once the screen has rendered. A `#…` link from search or the command palette changes the hash of the document the screen lives in (`prefs.open(id)`).
 
 ## Search
 
@@ -139,7 +134,7 @@ search.provide(prefs.source({label, order}));   // id 'settings'
 
 Search finds settings by label, group, description and keywords, and shows each with its value (a toggle with its switch). Picking a toggle flips it and leaves the search open; any other setting asks for the new value in the same field: the field names the current value, and the empty list says the format. A setting that is also a command shows only here, not again under Commands.
 
-A linked setting also gets an "Open <label> in Settings" button beside its row, visible to assistive technology (the option's description says "Has a settings page"). It opens the setting where your app keeps it, and so do Mod+Enter and → at the end of the typed text; the button is not in the Tab order. Nothing else on the row navigates.
+A linked setting also gets an "Open <label> in Settings" button beside its row. It opens the setting where your app keeps it (`link`), and so do Mod+Enter and → at the end of the typed text; the button is not in the Tab order, and the row itself never navigates.
 
 ## Commands
 
@@ -147,4 +142,4 @@ With `commands`, each listed toggle, choice and range setting is also a command 
 
 ## See also
 
-[Fields](./?c=%2Ffields.md), [Cells](https://github.com/3sln/dodo/blob/main/deck/reactive.md), [Nook](./?c=%2Fnook.md) (its options are settings).
+[Adaptive fields](./?c=%2Fadaptive-fields.md), [Cells](https://github.com/3sln/dodo/blob/main/deck/reactive.md), [Nook](./?c=%2Fnook.md) (its options are settings).

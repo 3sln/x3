@@ -20,7 +20,9 @@
     "url": "https://ui.3sln.com",
     "description": "The 3sln design system: principles, tokens, theming and custom elements.",
     "pinned": [
-      "/overview.md"
+      "/overview.md",
+      "/principles.md",
+      "/install.md"
     ],
     "build": {
       "exclude": [

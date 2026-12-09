@@ -1,7 +1,7 @@
 ---
 title: Mobile vs desktop
 summary: "Which signal decides layout, affordances and insets, and how each concern differs on phone and desktop."
-tags: [core, design, responsive, mobile]
+tags: [design]
 slug: mobile-desktop
 ---
 
@@ -15,7 +15,7 @@ Three separate signals decide behaviour. Never use the user agent.
 | **Input** | Hit size, default density, key hints, tooltips, long-press | `pointer: coarse` sets hit size and default density. `any-pointer: fine` keeps key hints (an iPad with a keyboard). Each event's `pointerType` decides tooltips and long-press |
 | **Visual viewport** | Insets | `install()` keeps `--x3-keyboard-inset` and `--x3-vv-height` up to date. Safe areas are `--x3-inset-top/right/bottom/left` (wrapping `env()`); pages need `viewport-fit=cover` |
 
-**Bottom insets.** Two properties reserve bottom space without overwriting each other: `--x3-app-inset-bottom` for the app's own dock (a mini-player) and `--x3-overlay-inset-bottom` for floating chrome (nook's strip). `--x3-reserve-bottom` is their sum plus the safe area; toasts and sheets use it. `--x3-keyboard-inset` only updates at a zoom scale of about 1, so pinch zoom doesn't move it.
+**Bottom insets.** The app's own dock and floating chrome reserve bottom space in separate properties, and toasts and sheets use their sum plus the safe area: see [Place and layers](./?c=%2Fplace-layers.md).
 
 ## Phone and desktop
 

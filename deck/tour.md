@@ -1,7 +1,7 @@
 ---
 title: Guided tours
 summary: "@3sln/ui/tour walks people through your UI with a spotlight, a callout and arrows between elements."
-tags: [composition, tour, overlay]
+tags: [composition]
 slug: tour
 ---
 

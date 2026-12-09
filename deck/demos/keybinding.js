@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import * as km from '@3sln/ui/keymap';
 
 // A notes app's empty state and help tip, written as prose. The shortcuts in the text are
@@ -8,7 +8,7 @@ import * as km from '@3sln/ui/keymap';
 // changes at once, and render nothing when a command has no shortcut, so the tip around it can hide.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), {commands} = spine(ui), keymap = km.install(ui, {commands});
+    const ui = adopt(container), {commands} = commandSystem(ui), keymap = km.install(ui, {commands});
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Read the text: the shortcuts are written for your platform (⌘ on a Mac, Ctrl elsewhere).',

@@ -1,4 +1,4 @@
-// @3sln/ui/keymap: the UI over the keys driver. `install(ui, {commands, dodo?} | {keys, flags?, dodo?})` returns the driver
+// @3sln/ui/keymap: the UI over the key-bindings driver. `install(ui, {commands, dodo?} | {bindings, flags?, dodo?})` returns the driver
 // and defines the elements:
 //
 //   keymap               the user's layer over the binding records (add, change, remove, reset; saved per app),
@@ -10,9 +10,9 @@
 // only watches for a first hardware key (`keyboard`).
 import {single, sheet} from '../../internal/driver.js';
 import {DEV} from '#dev';
-import {editable} from '../../spine/keys.js';
+import {editable} from '../../command-system/key-bindings.js';
 import {isCell} from '../../internal/cells.js';
-import {toData} from '../../spine/ui-flags.js';
+import {toData} from '../../command-system/app-context-flags.js';
 import {storageKey, parseLayer, stringifyLayer, webStorage, empty} from './store.js';
 import {createHold} from './hold.js';
 import {HINTS_CSS, makeKeyHints} from './hints.js';
@@ -28,16 +28,16 @@ const num = (v, d) => (typeof v === 'number' && v >= 0 && !Number.isNaN(v) ? v :
 
 /**
  * @param {object} ui  the install() package (ui.layers, ui.win)
- * @param {{commands?: object, keys?: object, flags?: object, storage?: {getItem, setItem, removeItem}|null, timers?: object, tabDigits?: boolean, dodo?: object}} options
- *   `commands`: the commands driver (the editor lists every listed command; its `keys` and `flags` are used).
- *   `keys`: the keys driver, when there is no commands driver. `flags`: the flags driver user conditions are
+ * @param {{commands?: object, bindings?: object, flags?: object, storage?: {getItem, setItem, removeItem}|null, timers?: object, tabDigits?: boolean, dodo?: object}} options
+ *   `commands`: the commands driver (the editor lists every listed command; its `bindings` and `flags` are used).
+ *   `bindings`: the key-bindings driver, when there is no commands driver. `flags`: the flags driver user conditions are
  *   built from (default `commands.flags`); without one, saved conditions are dropped.
  *   `tabDigits`: does the browser take Alt+digit here (default: Linux and ChromeOS, never Mac)?
  *   `dodo`: the dodo instance the editor renders with (default: one shared instance, loaded when the first editor renders).
  *   `toast`: the toast driver; "Reset all" offers Undo there (without one, the editor shows Undo inline).
  */
-export function createKeymap(ui, {commands = null, keys = commands?.keys, flags = commands?.flags ?? null, storage, timers, tabDigits, dodo = null, toast = null} = {}) {
-  if (DEV && !keys?.bind) throw new TypeError('@3sln/ui/keymap: install(ui, {commands} or {keys}) needs the keys driver');
+export function createKeymap(ui, {commands = null, bindings = commands?.bindings, flags = commands?.flags ?? null, storage, timers, tabDigits, dodo = null, toast = null} = {}) {
+  if (DEV && !bindings?.bind) throw new TypeError('@3sln/ui/keymap: install(ui, {commands} or {bindings}) needs the key-bindings driver');
   const win = ui.win, doc = ui.doc;
   const t = new win.EventTarget();
   const emit = (type, detail) => t.dispatchEvent(new win.CustomEvent(type, {detail}));
@@ -50,14 +50,14 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
   const cleanups = [];
 
   /* ---- reserved keys: the registry's tables plus the editor's own policy ---- */
-  const chordsOf = combo => { try { return keys.normalize(combo).split(' '); } catch { return null; } };
+  const chordsOf = combo => { try { return bindings.normalize(combo).split(' '); } catch { return null; } };
   const ua = String(win.navigator?.userAgent ?? '');
   const tabs = tabDigits ?? (/Linux|X11|CrOS/.test(ua) && !/Android/.test(ua));
   // Alt+digit is refused only where the browser takes it, and never for the nook's quick slots (their default)
   const policy = (chord, id) => extra.get(chord)
-    ?? (keys.isMac ? (DEAD.test(chord) ? 'starts an accent on Mac' : null) : (tabs && TAB_DIGIT.test(chord) && !QUICK.test(id) ? 'switches browser tabs on Linux' : null));
+    ?? (bindings.isMac ? (DEAD.test(chord) ? 'starts an accent on Mac' : null) : (tabs && TAB_DIGIT.test(chord) && !QUICK.test(id) ? 'switches browser tabs on Linux' : null));
   function validate(id, combos, opts) {
-    const v = keys.validate(id, combos, opts);
+    const v = bindings.validate(id, combos, opts);
     for (const combo of [].concat(combos)) {
       const note = chordsOf(combo)?.map(c => policy(c, id)).find(Boolean);
       if (note && !v.problems.some(p => p.combo === combo && p.reason === 'reserved')) v.problems.push({combo, reason: 'reserved', note, with: []});
@@ -77,20 +77,20 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
     return d;
   };
   const user = id => layer.add.find(r => r.id === id);
-  // put the layer into the keys driver; returns what it could not apply
+  // put the layer into the key-bindings driver; returns what it could not apply
   function sync(next) {
     const dropped = [];
-    for (const id of Object.keys(layer.change)) if (!(id in next.change)) keys.remap(id, null);
+    for (const id of Object.keys(layer.change)) if (!(id in next.change)) bindings.remap(id, null);
     for (const [id, p] of Object.entries(next.change)) {
       const when = cond(p.when);
-      if (when === null) { dropped.push({id, reason: 'condition'}); delete next.change[id]; keys.remap(id, null); continue; }
-      keys.remap(id, {keys: p.keys, when, args: p.args});
+      if (when === null) { dropped.push({id, reason: 'condition'}); delete next.change[id]; bindings.remap(id, null); continue; }
+      bindings.remap(id, {keys: p.keys, when, args: p.args});
     }
     added.forEach(off => off()); added.clear();
     next.add = next.add.filter(r => {
       const when = cond(r.when);
       if (when === null) { dropped.push({id: r.id, reason: 'condition'}); return false; }
-      added.set(r.id, keys.bind({id: r.id, command: r.command, keys: r.keys, args: r.args, when, user: true}));
+      added.set(r.id, bindings.bind({id: r.id, command: r.command, keys: r.keys, args: r.args, when, user: true}));
       return true;
     });
     layer = next;
@@ -163,10 +163,10 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
   }
 
   /* ---- candidates for the overlay ---- */
-  const labelsOf = () => new Map(keys.list().map(e => [e.id, e]));
+  const labelsOf = () => new Map(bindings.list().map(e => [e.id, e]));
   function candidates(o) {
     const meta = labelsOf();
-    return keys.candidates(o).map(c => ({...c, whenLabels: meta.get(c.id)?.whenLabels ?? []}));
+    return bindings.candidates(o).map(c => ({...c, whenLabels: meta.get(c.id)?.whenLabels ?? []}));
   }
   const avoiders = new Set(); // the editors' shortcut buttons, by the first chord of their sequences
   const active = () => { let a = doc.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
@@ -181,8 +181,8 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
 
   /* ---- sequence hints ---- */
   function sequenceDetail(prefix) {
-    const list = candidates({prefix}).map(c => ({...c, keys: keys.format(c.next)}));
-    return {prefix: keys.format(prefix), raw: prefix, candidates: list};
+    const list = candidates({prefix}).map(c => ({...c, keys: bindings.format(c.next)}));
+    return {prefix: bindings.format(prefix), raw: prefix, candidates: list};
   }
   function onPending(e) {
     tm.clearTimeout(seqTimer); tm.clearTimeout(deadTimer);
@@ -190,12 +190,12 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
     if (!d || paused) { if (view?.kind === 'sequence') { view = null; emit('sequence', null); } return; }
     if (d.deadEnd) {
       view = {kind: 'sequence', dead: true};
-      emit('sequence', {deadEnd: true, prefix: keys.format(d.prefix)});
+      emit('sequence', {deadEnd: true, prefix: bindings.format(d.prefix)});
       deadTimer = tm.setTimeout(() => { if (view?.dead) { view = null; emit('sequence', null); } }, 1400);
       return;
     }
     seqTimer = tm.setTimeout(() => {
-      if (!keys.pending) return;
+      if (!bindings.pending) return;
       view = {kind: 'sequence', prefix: d.prefix};
       emit('sequence', sequenceDetail(d.prefix));
     }, cfg.seqDelay);
@@ -205,27 +205,27 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
     if (view?.kind === 'hold') {
       const list = candidates({mods: [view.fam], inField: editable(active())});
       list.length ? emit('hold', {fam: view.fam, candidates: list}) : (emit('hold', null), view = null);
-    } else if (view?.prefix != null && keys.pending) emit('sequence', sequenceDetail(view.prefix));
+    } else if (view?.prefix != null && bindings.pending) emit('sequence', sequenceDetail(view.prefix));
   }
 
   /** Start listening (hold controller, sequence hints). Returns a function that stops; calls are counted. */
   function start() {
     if (!users++) {
       hold = createHold({
-        win, keys, timers: tm, paused: () => paused > 0,
+        win, bindings, timers: tm, paused: () => paused > 0,
         blocked: () => !!ui.layers.blocking && !cfg.holdOverLayers?.(ui.layers.topModal),
-        config: () => ({hold: cfg.holdHints, mod: cfg.holdMod ?? !keys.isMac, delay: cfg.holdDelay}),
+        config: () => ({hold: cfg.holdHints, mod: cfg.holdMod ?? !bindings.isMac, delay: cfg.holdDelay}),
         onShow: showHold, onHide: hideHold,
       });
-      keys.addEventListener('pending', onPending);
-      keys.addEventListener('live', onLive);
+      bindings.addEventListener('pending', onPending);
+      bindings.addEventListener('live', onLive);
     }
     let on = true;
     return () => { if (on) { on = false; if (!--users) teardown(); } };
   }
   function teardown() {
     hold?.dispose(); hold = null;
-    keys.removeEventListener('pending', onPending); keys.removeEventListener('live', onLive);
+    bindings.removeEventListener('pending', onPending); bindings.removeEventListener('live', onLive);
     tm.clearTimeout(seqTimer); tm.clearTimeout(deadTimer);
     view = null;
   }
@@ -238,7 +238,7 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
   });
   return Object.assign(t, {
     /** The drivers this keymap works on (commands and flags may be null), and the dodo the editor renders with. */
-    keys, commands, flags, dodo, toast,
+    bindings, commands, flags, dodo, toast,
     load, change, add, remove, reset, restore, validate, candidates, start,
     /** Sets record `id`'s keys (`null` resets it): `change(id, {keys})`. */
     remap: (id, combos) => (combos == null ? reset(id) : change(id, {keys: combos})),
@@ -299,11 +299,11 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
       if (o.holdDelay) cfg.holdDelay = {Alt: num(o.holdDelay.Alt, cfg.holdDelay.Alt), Mod: num(o.holdDelay.Mod, cfg.holdDelay.Mod)};
       if ('seqDelay' in o) cfg.seqDelay = num(o.seqDelay, cfg.seqDelay);
       if ('holdOverLayers' in o) cfg.holdOverLayers = typeof o.holdOverLayers === 'function' ? o.holdOverLayers : null;
-      return {...cfg, holdMod: cfg.holdMod ?? !keys.isMac, holdDelay: {...cfg.holdDelay}};
+      return {...cfg, holdMod: cfg.holdMod ?? !bindings.isMac, holdDelay: {...cfg.holdDelay}};
     },
     /** Suspend hints while something (the editor's recorder) owns the keyboard. Returns the release. */
     pause() {
-      paused++; hold?.cancel(); keys.cancel();
+      paused++; hold?.cancel(); bindings.cancel();
       let on = true;
       return () => { if (on) { on = false; paused--; } };
     },
@@ -313,7 +313,7 @@ export function createKeymap(ui, {commands = null, keys = commands?.keys, flags 
 
 /**
  * The keymap for `ui`: `createKeymap`'s API plus `css: {hints}`; defines `<x3ui-key-hints>` and
- * `<x3ui-keymap-editor>`, which use it. Options as `createKeymap` (`keys`, the keys driver, is required).
+ * `<x3ui-keymap-editor>`, which use it. Options as `createKeymap` (`bindings`, the key-bindings driver, is required).
  */
 export function install(ui, options = {}) {
   return single('keymap', ui, options, () => Object.assign(createKeymap(ui, options), {css: {hints: sheet(ui, HINTS_CSS)}}), win => {

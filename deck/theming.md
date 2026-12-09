@@ -1,7 +1,7 @@
 ---
 title: Theming
 summary: "A theme is a stylesheet that sets --x3-* tokens; @3sln/ui/theme generates contrast-checked ones from a background and an accent."
-tags: [core, theming, tokens]
+tags: [core]
 slug: theming
 ---
 

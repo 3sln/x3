@@ -1,10 +1,10 @@
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import {TH, LOCK} from '@3sln/ui/nook/touch';
-import {FAST} from '@3sln/ui/fields';
+import {FAST} from '@3sln/ui/adaptive-fields';
 import {cell} from '@3sln/dodo/reactive';
 import {explain} from './explain.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import {deviceFrame, installOnDevice} from './device.js';
 
 // The nook lab: a podcast player on a phone (an iframe, so the nook's layers stay inside it) with one quick
@@ -104,7 +104,7 @@ export default driver => {
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = installOnDevice(doc, {app: 'nook-lab'}), {commands, settings} = spine(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster});
+    const ui = installOnDevice(doc, {app: 'nook-lab'}), {commands, settings} = commandSystem(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster});
     const v = {shuffle: cell(false), speed: cell(1), chapter: cell(3), volume: cell(60)};
     const pct = x => `${x}%`, paint = () => { doc.getElementById('state').textContent = `Speed ${v.speed.getValue()}× · Volume ${v.volume.getValue()}% · Chapter ${v.chapter.getValue()} · Repeat ${v.shuffle.getValue() ? 'on' : 'off'}`; };
     const offs = Object.values(v).map(c => c.onDirty(paint));

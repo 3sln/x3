@@ -1,14 +1,14 @@
-// Import lint (D044): core must never import a composition or the spine (ui-flags, keys, commands: opt-in
-// drivers); the spine must never import a composition; the internal cells import nothing of ours; core and the
-// spine never import dodo, and only the internal dodo seam (src/internal/dodo.js) loads it.
+// Import lint (D044): core must never import a composition or the command system (app-context-flags, key-bindings, commands: opt-in
+// drivers); the command system must never import a composition; the internal cells import nothing of ours; core and the
+// command system never import dodo, and only the internal dodo seam (src/internal/dodo.js) loads it.
 // Usage: node scripts/lint-imports.mjs [srcDir]
 import {readdirSync, readFileSync, statSync} from 'node:fs';
 import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"]+)\1/g;
-const COMPOSITION = /^@3sln\/ui\/(pick|palette|search|keymap|nook|toast|toolbar|media|audiobook|fields|settings|capture|feedback|tour)(\/|$)/;
-const SPINE = /^@3sln\/ui\/(ui-flags|keys|commands)(\/|$)/;
+const COMPOSITION = /^@3sln\/ui\/(pick|command-palette|app-search|keymap|nook|toast|toolbar|player-controls|adaptive-fields|settings|capture|feedback|tour|select)(\/|$)/;
+const COMMAND_SYSTEM = /^@3sln\/ui\/(app-context-flags|key-bindings|commands)(\/|$)/;
 const DODO = /^@3sln\/dodo(\/|$)/;
 const NOWHERE = '\0'; // a bare-specifier-only rule: no relative path matches it
 
@@ -21,7 +21,7 @@ function* walk(dir) {
 }
 
 export function lintImports(src) {
-  const compositions = resolve(src, 'compositions'), spine = resolve(src, 'spine');
+  const compositions = resolve(src, 'compositions'), commandSystem = resolve(src, 'command-system');
   const errors = [];
   const check = (dir, label, banned) => {
     let files;
@@ -38,11 +38,11 @@ export function lintImports(src) {
     }
   };
   const dodo = ['dodo', NOWHERE, DODO];
-  check('core', 'core', [['composition', compositions, COMPOSITION], ['spine', spine, SPINE], dodo]);
-  check('spine', 'spine', [['composition', compositions, COMPOSITION], dodo]);
+  check('core', 'core', [['composition', compositions, COMPOSITION], ['command-system', commandSystem, COMMAND_SYSTEM], dodo]);
+  check('command-system', 'command-system', [['composition', compositions, COMPOSITION], dodo]);
   check('compositions', 'a composition', [dodo]); // through internal/dodo.js (the shared, lazy instance or the app's)
   // the internal cells are the protocol helpers alone: DOM-free and dependent on nothing
-  check('internal/cells.js', 'internal/cells.js', [['composition', compositions, COMPOSITION], ['spine', spine, SPINE], ['core', resolve(src, 'core'), /^@3sln\/ui$/], dodo]);
+  check('internal/cells.js', 'internal/cells.js', [['composition', compositions, COMPOSITION], ['command-system', commandSystem, COMMAND_SYSTEM], ['core', resolve(src, 'core'), /^@3sln\/ui$/], dodo]);
   return errors;
 }
 

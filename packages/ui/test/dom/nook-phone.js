@@ -3,7 +3,7 @@
 // landscape on demand), safe-area insets and focus.
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 
@@ -14,7 +14,7 @@ export async function phone(w, h, {on = true, app = 'ph', hand, input} = {}) {
   const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
   document.body.append(fr);
   await loaded;
-  const doc = fr.contentDocument, win = fr.contentWindow, ui = install(doc, {app, input}), sp = spine(ui);
+  const doc = fr.contentDocument, win = fr.contentWindow, ui = install(doc, {app, input}), sp = commandSystem(ui);
   const nook = installNook(ui, {commands: sp.commands, settings: sp.settings});
   const f = doc.createElement('x3ui-nook-frame');
   f.setAttribute('app', app);

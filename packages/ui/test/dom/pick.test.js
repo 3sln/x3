@@ -1,10 +1,10 @@
 import {expect} from 'chai';
 import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import {createFlags} from '../../src/spine/ui-flags.js';
-import {createCommands} from '../../src/spine/commands.js';
+import {createFlags} from '../../src/command-system/app-context-flags.js';
+import {createCommands} from '../../src/command-system/commands.js';
 import {choiceStep, rangeStep, install as installPick} from '../../src/compositions/pick/index.js';
-import {spine} from './spine.js';
+import {commandSystem} from './command-system.js';
 import {cell, derive} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -12,7 +12,7 @@ const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestA
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 
 const ui = install(document);
-const sp = spine(ui);
+const sp = commandSystem(ui);
 const picker = installPick(ui);
 const made = [];
 afterEach(() => {
@@ -395,7 +395,7 @@ describe('pick: state ticks vs registry changes (components review bug 5)', () =
 
   it('works against the real commands registry: a command tick repaints, a registration re-queries', async () => {
     const flags = createFlags();
-    const reg = createCommands({flags, keys: {bind: () => () => {}, keysOf: () => [], format: k => k}, i18n: null});
+    const reg = createCommands({flags, bindings: {bind: () => () => {}, keysOf: () => [], format: k => k}, i18n: null});
     const playing = cell(false);
     let runs = 0;
     const offA = reg.register({name: 't.play', label: derive([playing], p => (p ? 'Pause' : 'Play')), run: () => {}});
@@ -1041,7 +1041,7 @@ describe('pick: round-2 trial fixes', () => {
   });
 
   it('a typed value step names the current value in its field and the format in its empty panel', async () => {
-    const {install: fieldsInstall} = await import('../../src/compositions/fields/index.js');
+    const {install: fieldsInstall} = await import('../../src/compositions/adaptive-fields/index.js');
     const fl = fieldsInstall(ui);
     const st = fl.control({id: 'tint', label: 'Page tint', type: 'color'}, {presentation: 'step', cell: cell('#fffdf7'), set() {}});
     const p = withStep(st);

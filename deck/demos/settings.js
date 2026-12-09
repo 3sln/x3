@@ -1,7 +1,7 @@
 import {explain} from './explain.js';
 import {deviceFrame, installOnDevice} from './device.js';
-import {spine} from './spine.js';
-import * as appSearch from '@3sln/ui/search';
+import {commandSystem} from './command-system.js';
+import * as appSearch from '@3sln/ui/app-search';
 import {cell} from '@3sln/dodo/reactive';
 
 // A reader app's settings, as its own page (an iframe) so its stores are its own. Text size follows the person to
@@ -40,17 +40,17 @@ export default driver => {
     const stored = e => { for (const id of e.key == null ? [...cells.keys()] : e.key.startsWith(KEY) ? [e.key.slice(KEY.length)] : []) cells.get(id)?.setValue(kept(id)); };
     page.contentWindow.addEventListener('storage', stored);
     const ui = installOnDevice(doc, {app: 'reader-demo'});
-    const {commands, settings} = spine(ui, {stores: {synced}, link: d => `#settings/${d.id}`});
+    const {commands, settings} = commandSystem(ui, {stores: {synced}, link: d => `#settings/${d.id}`});
     const search = appSearch.install(ui, {commands});
     doc.body.innerHTML = `<style>
         body{margin:0;padding:16px;background:var(--x3-bg);color:var(--x3-fg)}
         header{display:flex;gap:8px;flex-wrap:wrap;align-items:start;margin-block-end:12px}
         header label{display:flex;gap:8px;align-items:center;min-block-size:max(2.75rem,var(--x3-hit,0px))}
         header input{inline-size:1.5rem;block-size:1.5rem;margin:0}
-        x3ui-search{flex:1 1 14rem}
+        x3ui-app-search{flex:1 1 14rem}
         article{margin-block-start:12px;padding:12px;border-radius:var(--x3-radius-3)}
       </style>
-      <header><x3ui-search placeholder="Search settings"></x3ui-search><label><input type="checkbox" class="off"> Work offline</label></header>
+      <header><x3ui-app-search placeholder="Search settings"></x3ui-app-search><label><input type="checkbox" class="off"> Work offline</label></header>
       <x3ui-settings></x3ui-settings>
       <article>It was the best of times, it was the worst of times… <small class="by"></small></article>`;
     const SIZES = [['s', 'Small', '.9rem'], ['m', 'Medium', '1rem'], ['l', 'Large', '1.25rem']];

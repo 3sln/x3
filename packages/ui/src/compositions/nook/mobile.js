@@ -29,13 +29,33 @@
 // "Slide up" is measured perpendicular to the swipe's own line (fixed when it locks), so a thumb's rising
 // arc never counts (review M1). Everything renders into `nook.root`, in a manual popover (top layer).
 // With `nook.trace = true`, each step fires `x3ui-nook-trace` on the frame (what the recogniser decided).
+//
+// Feel details (the card only says what a person does):
+//  - Which strip, or the menu, is decided once the finger has moved LOCK[sensitivity] px (16 normal, 26 gentle,
+//    10 quick), by angle: within TH.band (30deg) of horizontal is the quick items, of vertical the groups, and the
+//    rest the menu.
+//  - A slot depends only on distance from the nook (TH.slotW 56 px slots, shrinking to TH.minSlotW 44 to fit), so a
+//    blind flick picks the same slot as a slow drag.
+//  - The strip sits TH.above (92 px) from the finger, away from the edge and along it, follows the finger so the gap
+//    stays, and is clamped inside the screen and its safe areas.
+//  - A drag past TH.slop (10 px) that never becomes a swipe does nothing; only a tap opens the menu. A small drift
+//    away from the edge that then clearly runs along it before TH.menuCommit (80 px) becomes the strip.
+//  - Past the end of the strip, "Let go to cancel" follows the finger and the strip dims: more than half a slot
+//    beyond the strip's own end cancels.
+//  - Sliding in from a slot: rest FAST.dwell (150 ms) first (a caret lights when armed), then slide FAST.lift (60 px)
+//    inward. The options sit inward of the fingertip and to the side, FAST.travel (36 px) apart; what is picked
+//    depends only on the travel since they appeared. Back to where they appeared, or far off to the side, cancels.
+//    Items without a drag form (several parameters, typed values) say "Let go to choose" and open their tap form.
+//  - No quick items for a horizontal swipe, or no groups for a vertical one: the menu opens on release.
+//  - Vibration (Android): slot and option changes, a full hold ring and a slide in give a short tick unless
+//    nook.haptics is off. Interrupted gestures (turned off, moved, rotated, a dialog) run nothing.
 import {sheet} from '../../internal/driver.js';
-import {FAST, paramsOf, read} from '../fields/schema.js';
-import {provideFast} from '../fields/fast.js';
+import {FAST, paramsOf, read} from '../adaptive-fields/schema.js';
+import {provideFast} from '../adaptive-fields/fast.js';
 import {basisOf, touchBasis, inwardOf, NAMES} from './position.js';
 
 /**
- * Recogniser thresholds in CSS px / ms (concept §4.2). The fast paths' own are `FAST` in @3sln/ui/fields. `band` is
+ * Recogniser thresholds in CSS px / ms (concept §4.2). The fast paths' own are `FAST` in @3sln/ui/adaptive-fields. `band` is
  * the cone around the horizontal swipe (quick items) and around the vertical one (groups); the rest, between
  * them, is the diagonal: the menu.
  */

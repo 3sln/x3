@@ -34,25 +34,25 @@
     },
     "./icons/material": {"development": "./src/icons/material/index.js", "default": "./src/icons/material/index.js"},
     "./icons/lucide/all": {"development": "./src/icons/lucide/all.js", "default": "./src/icons/lucide/all.js"},
-    "./ui-flags": {
-      "development": "./src/spine/ui-flags.js",
-      "default": "./src/spine/ui-flags.js"
+    "./app-context-flags": {
+      "development": "./src/command-system/app-context-flags.js",
+      "default": "./src/command-system/app-context-flags.js"
     },
-    "./keys": {
-      "development": "./src/spine/keys.js",
-      "default": "./src/spine/keys.js"
+    "./key-bindings": {
+      "development": "./src/command-system/key-bindings.js",
+      "default": "./src/command-system/key-bindings.js"
     },
     "./commands": {
-      "development": "./src/spine/commands.js",
-      "default": "./src/spine/commands.js"
+      "development": "./src/command-system/commands.js",
+      "default": "./src/command-system/commands.js"
     },
-    "./fields": {
-      "development": "./src/compositions/fields/index.js",
-      "default": "./src/compositions/fields/index.js"
+    "./adaptive-fields": {
+      "development": "./src/compositions/adaptive-fields/index.js",
+      "default": "./src/compositions/adaptive-fields/index.js"
     },
-    "./fields/fast": {
-      "development": "./src/compositions/fields/fast.js",
-      "default": "./src/compositions/fields/fast.js"
+    "./adaptive-fields/fast": {
+      "development": "./src/compositions/adaptive-fields/fast.js",
+      "default": "./src/compositions/adaptive-fields/fast.js"
     },
     "./settings": {
       "development": "./src/compositions/settings/index.js",
@@ -62,17 +62,17 @@
       "development": "./src/compositions/pick/index.js",
       "default": "./src/compositions/pick/index.js"
     },
-    "./palette": {
-      "development": "./src/compositions/palette/index.js",
-      "default": "./src/compositions/palette/index.js"
+    "./command-palette": {
+      "development": "./src/compositions/command-palette/index.js",
+      "default": "./src/compositions/command-palette/index.js"
     },
-    "./search": {
-      "development": "./src/compositions/search/index.js",
-      "default": "./src/compositions/search/index.js"
+    "./app-search": {
+      "development": "./src/compositions/app-search/index.js",
+      "default": "./src/compositions/app-search/index.js"
     },
-    "./search/engines": {
-      "development": "./src/compositions/search/engines.js",
-      "default": "./src/compositions/search/engines.js"
+    "./app-search/engines": {
+      "development": "./src/compositions/app-search/engines.js",
+      "default": "./src/compositions/app-search/engines.js"
     },
     "./keymap": {
       "development": "./src/compositions/keymap/index.js",
@@ -118,13 +118,9 @@
       "development": "./src/compositions/toolbar/index.js",
       "default": "./src/compositions/toolbar/index.js"
     },
-    "./media": {
-      "development": "./src/compositions/media/index.js",
-      "default": "./src/compositions/media/index.js"
-    },
-    "./audiobook": {
-      "development": "./src/compositions/audiobook/index.js",
-      "default": "./src/compositions/audiobook/index.js"
+    "./player-controls": {
+      "development": "./src/compositions/player-controls/index.js",
+      "default": "./src/compositions/player-controls/index.js"
     },
     "./package.json": "./package.json"
   },
