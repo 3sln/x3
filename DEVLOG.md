@@ -4129,15 +4129,15 @@ go-ahead.
   - **Tooltip after its page is gone (9):** the show and hide timers were this module's realm's (`setTimeout` of the window that loaded core), so a hover's pending show still ran after its iframe was removed and made an un-upgraded `x3ui-tooltip` in the dead document (`tip.adopt is not a function`, the P5.69 "Found" note). The timers now run on the document's own window (`ui.win`), so they end with it; `ui.dispose()` clears them as before; a target that disconnected meanwhile names nothing. Paid for in tooltip.js (the label is read once): core unchanged by it (27,529 B). Test: tooltip-leave (an iframe removed with a show pending: no error and nothing made, fails before the fix in both engines; a target removed meanwhile).
   - **Flaky test, fixed at the root:** `app-search` "accepting a command runs it…" failed about one run in five on Chromium (also on main). A search closed and opened again before the dialog's queued `close` event: `ui.dialog().show()` settles the earlier open's promise there, and that settle removed the layers entry the search had just pushed for the new open, so its commands were read as under a plain modal and nothing matched. Settling for a reopen now leaves the layer alone. Test: app-search (close and open again in the same turn, four times; failed in Chromium and Firefox before the fix).
   - **Rebased** onto P5.69 (origin/main f623997) after items 1, 6 and 7; the rest uses the preferences names.
-  - **Decision (D-pending):** the modality behind `focusTo` lives in core (a capture keydown/pointerdown listener per window, from install) and passes `focusVisible` both ways: false after a press, true after a key. **Why:** one helper for core's own menus, popovers and dialogs and every composition; the browser's carry-over rule is what rang. **Alternatives:** per-component CSS (`data-kb`, what nook had: the element still matched `:focus-visible`), a helper outside core (core's menu and dialog need it too).
-  - **Decision (D-pending):** a dialog whose `showModal()` focus would ring after a press is blurred and focused again through `focusTo`. **Why:** `showModal` focuses before script can choose; focusing the focused element again changes nothing. **Alternatives:** an `autofocus` convention (apps would have to follow it).
-  - **Decision (D-pending):** no tooltip on touch at all: the 480 ms long-press naming is removed, in touch mode nothing opens on hover. **Why:** the brief ("never on touch, or on a press without hover"); it also paid for part of the focus helper. **Alternatives:** keep long-press naming outside touch mode only.
-  - **Decision (D-pending):** in the nook menu Escape closes from every level (the field and the tile card included); Back, Backspace and Android Back are the way back. **Why:** one model: Escape leaves, Back steps; Escape in the field used to clear, then step back, then close. **Alternatives:** keep Escape stepping inside search.
-  - **Decision (D-pending):** the nook options have Back only when opened from the menu's header (Back, Backspace and Android Back reopen the menu); opened from the handle (right-click, hold, the context key) they are a top level with none. **Why:** Back goes where you came from. **Alternatives:** always reopen the menu.
-  - **Decision (D-pending):** in the tile card and the options, Back is the menu's first item (reachable with the arrows), and the first action takes focus when it opens. **Why:** a button that is not a menu item does not belong in `role=menu`. **Alternatives:** a plain button in the header (unreachable by keys inside a menu).
-  - **Decision (D-pending):** the menu header is the pick's own bar, with nook's buttons placed in it (styled by nook's sheet in the pick's shadow root). **Why:** the field must be the header and its results must stay under it; no pick API change. **Alternatives:** a pick option for extra bar controls.
-  - **Decision (D-pending):** `--x3-nook-inset-<spot>` keeps its value (half the handle plus 8 px) and becomes a documented minimum clearance. **Why:** measured above. **Alternatives:** the 48 px hit square (more lopsided), the bare 32 px radius (a control flush against the circle).
-  - **Decision (D-pending):** budgets, measured against origin/main: core 27.4 -> 27.53 KB (27,529 B, +133), `nook: menu` 6.12 -> 6.63 (6,621, +502), `nook: keyboard lists` 4.32 -> 4.52 (4,516, +199), `select` 7.91 -> 7.93 (7,927), `preferences: view` 5.26 -> 5.28 (5,273), `app-search` 4.08 -> 4.1 (4,092), `keymap: editor view` 8.11 -> 8.12 (8,114), `nook: tap presentations` 2.95 -> 2.97 (2,964), `tour` 9.85 -> 9.87 (9,867); within budget: `nook: options` +305 (1,952), `overlay` +143 (1,212), `pick` +22, `feedback: form` +30, `toolbar` +17, `nook` -67. **Why:** the fixes above. **Alternatives:** none cheaper without dropping a requested behaviour.
+  - **Decision (D408):**  the modality behind `focusTo` lives in core (a capture keydown/pointerdown listener per window, from install) and passes `focusVisible` both ways: false after a press, true after a key. **Why:** one helper for core's own menus, popovers and dialogs and every composition; the browser's carry-over rule is what rang. **Alternatives:** per-component CSS (`data-kb`, what nook had: the element still matched `:focus-visible`), a helper outside core (core's menu and dialog need it too).
+  - **Decision (D409):**  a dialog whose `showModal()` focus would ring after a press is blurred and focused again through `focusTo`. **Why:** `showModal` focuses before script can choose; focusing the focused element again changes nothing. **Alternatives:** an `autofocus` convention (apps would have to follow it).
+  - **Decision (D410):**  no tooltip on touch at all: the 480 ms long-press naming is removed, in touch mode nothing opens on hover. **Why:** the brief ("never on touch, or on a press without hover"); it also paid for part of the focus helper. **Alternatives:** keep long-press naming outside touch mode only.
+  - **Decision (D411):**  in the nook menu Escape closes from every level (the field and the tile card included); Back, Backspace and Android Back are the way back. **Why:** one model: Escape leaves, Back steps; Escape in the field used to clear, then step back, then close. **Alternatives:** keep Escape stepping inside search.
+  - **Decision (D412):**  the nook options have Back only when opened from the menu's header (Back, Backspace and Android Back reopen the menu); opened from the handle (right-click, hold, the context key) they are a top level with none. **Why:** Back goes where you came from. **Alternatives:** always reopen the menu.
+  - **Decision (D413):**  in the tile card and the options, Back is the menu's first item (reachable with the arrows), and the first action takes focus when it opens. **Why:** a button that is not a menu item does not belong in `role=menu`. **Alternatives:** a plain button in the header (unreachable by keys inside a menu).
+  - **Decision (D414):**  the menu header is the pick's own bar, with nook's buttons placed in it (styled by nook's sheet in the pick's shadow root). **Why:** the field must be the header and its results must stay under it; no pick API change. **Alternatives:** a pick option for extra bar controls.
+  - **Decision (D415):**  `--x3-nook-inset-<spot>` keeps its value (half the handle plus 8 px) and becomes a documented minimum clearance. **Why:** measured above. **Alternatives:** the 48 px hit square (more lopsided), the bare 32 px radius (a control flush against the circle).
+  - **Decision (D416):**  budgets, measured against origin/main: core 27.4 -> 27.53 KB (27,529 B, +133), `nook: menu` 6.12 -> 6.63 (6,621, +502), `nook: keyboard lists` 4.32 -> 4.52 (4,516, +199), `select` 7.91 -> 7.93 (7,927), `preferences: view` 5.26 -> 5.28 (5,273), `app-search` 4.08 -> 4.1 (4,092), `keymap: editor view` 8.11 -> 8.12 (8,114), `nook: tap presentations` 2.95 -> 2.97 (2,964), `tour` 9.85 -> 9.87 (9,867); within budget: `nook: options` +305 (1,952), `overlay` +143 (1,212), `pick` +22, `feedback: form` +30, `toolbar` +17, `nook` -67. **Why:** the fixes above. **Alternatives:** none cheaper without dropping a requested behaviour.
   - **Not done:** WebKit and a real device (Android Back is tested only through the code path, not a real CloseWatcher gesture). Touch strips and expanded touch groups have no Back control (they are gestures, not panels). The `overlay` entry grew by 143 B for a single external import; not investigated further.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -6232,6 +6232,51 @@ page flow; accent overuse broke "one accent per screen".
 ### D407 — P5.69: budgets, measured: lowered `@3sln/ui/commands` 6.35 -> 6.07 KB (6,065 B), `pick/commands` …
 **Decision**: budgets, measured: lowered `@3sln/ui/commands` 6.35 -> 6.07 KB (6,065 B), `pick/commands` 1 -> 0.67 (668), `adaptive-fields` 5.35 -> 5.24 (5,240), `app-search` 6 -> 4.08 (4,078), `nook: touch` 8.96 -> 8.86 (8,854), `nook: tap presentations` 3 -> 2.95 (2,944), `nook: desktop` 6.1 -> 5.96 (5,958); raised `preferences: view` 5.25 -> 5.26 (5,253), `keymap: editor view` 7.97 -> 8.11 (8,101), `nook` 10 -> 10.35 (10,345), `nook: menu` 5.98 -> 6.12 (6,119), `nook: keyboard lists` 4.3 -> 4.32 (4,317), `player-controls` 6 -> 6.12 (6,115); new `adaptive-fields/json-schema` 0.84 (838). Within budget and grown: `preferences` 4,169 -> 4,347 B, `command-palette` 2,997 -> 3,056 B. Core unchanged. **Why:** the items above, each measured against main a82f7b7. **Alternatives:** none cheaper without dropping a brief item.
 (Recorded in the P5.69 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D408 — P5.70: the modality behind `focusTo` lives in core (a capture keydown/pointerdown listener per …
+**Decision**: the modality behind `focusTo` lives in core (a capture keydown/pointerdown listener per window, from install) and passes `focusVisible` both ways: false after a press, true after a key. **Why:** one helper for core's own menus, popovers and dialogs and every composition; the browser's carry-over rule is what rang. **Alternatives:** per-component CSS (`data-kb`, what nook had: the element still matched `:focus-visible`), a helper outside core (core's menu and dialog need it too).
+(Recorded in the P5.70 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D409 — P5.70: a dialog whose `showModal()` focus would ring after a press is blurred and focused again …
+**Decision**: a dialog whose `showModal()` focus would ring after a press is blurred and focused again through `focusTo`. **Why:** `showModal` focuses before script can choose; focusing the focused element again changes nothing. **Alternatives:** an `autofocus` convention (apps would have to follow it).
+(Recorded in the P5.70 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D410 — P5.70: no tooltip on touch at all: the 480 ms long-press naming is removed, in touch mode …
+**Decision**: no tooltip on touch at all: the 480 ms long-press naming is removed, in touch mode nothing opens on hover. **Why:** the brief ("never on touch, or on a press without hover"); it also paid for part of the focus helper. **Alternatives:** keep long-press naming outside touch mode only.
+(Recorded in the P5.70 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D411 — P5.70: in the nook menu Escape closes from every level (the field and the tile card included) …
+**Decision**: in the nook menu Escape closes from every level (the field and the tile card included); Back, Backspace and Android Back are the way back. **Why:** one model: Escape leaves, Back steps; Escape in the field used to clear, then step back, then close. **Alternatives:** keep Escape stepping inside search.
+(Recorded in the P5.70 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D412 — P5.70: the nook options have Back only when opened from the menu's header (Back, Backspace and …
+**Decision**: the nook options have Back only when opened from the menu's header (Back, Backspace and Android Back reopen the menu); opened from the handle (right-click, hold, the context key) they are a top level with none. **Why:** Back goes where you came from. **Alternatives:** always reopen the menu.
+(Recorded in the P5.70 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D413 — P5.70: in the tile card and the options, Back is the menu's first item (reachable with the …
+**Decision**: in the tile card and the options, Back is the menu's first item (reachable with the arrows), and the first action takes focus when it opens. **Why:** a button that is not a menu item does not belong in `role=menu`. **Alternatives:** a plain button in the header (unreachable by keys inside a menu).
+(Recorded in the P5.70 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D414 — P5.70: the menu header is the pick's own bar, with nook's buttons placed in it (styled by nook's …
+**Decision**: the menu header is the pick's own bar, with nook's buttons placed in it (styled by nook's sheet in the pick's shadow root). **Why:** the field must be the header and its results must stay under it; no pick API change. **Alternatives:** a pick option for extra bar controls.
+(Recorded in the P5.70 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D415 — P5.70: `--x3-nook-inset-<spot>` keeps its value (half the handle plus 8 px) and becomes a …
+**Decision**: `--x3-nook-inset-<spot>` keeps its value (half the handle plus 8 px) and becomes a documented minimum clearance. **Why:** measured above. **Alternatives:** the 48 px hit square (more lopsided), the bare 32 px radius (a control flush against the circle).
+(Recorded in the P5.70 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D416 — P5.70: budgets, measured against origin/main: core 27.4 -> 27.53 KB (27,529 B, +133), `nook: …
+**Decision**: budgets, measured against origin/main: core 27.4 -> 27.53 KB (27,529 B, +133), `nook: menu` 6.12 -> 6.63 (6,621, +502), `nook: keyboard lists` 4.32 -> 4.52 (4,516, +199), `select` 7.91 -> 7.93 (7,927), `preferences: view` 5.26 -> 5.28 (5,273), `app-search` 4.08 -> 4.1 (4,092), `keymap: editor view` 8.11 -> 8.12 (8,114), `nook: tap presentations` 2.95 -> 2.97 (2,964), `tour` 9.85 -> 9.87 (9,867); within budget: `nook: options` +305 (1,952), `overlay` +143 (1,212), `pick` +22, `feedback: form` +30, `toolbar` +17, `nook` -67. **Why:** the fixes above. **Alternatives:** none cheaper without dropping a requested behaviour.
+(Recorded in the P5.70 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
