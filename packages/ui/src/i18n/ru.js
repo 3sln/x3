@@ -417,13 +417,12 @@ export default {
     '{#} matches': {one: '{#} совпадение', few: '{#} совпадения', many: '{#} совпадений', other: '{#} совпадения'},
   },
   'x3ui.tour': {
+    "End tour": "Завершить обзор",
     Done: 'Готово',
     'Guided tour': 'Пошаговый обзор',
     'Pointing at: {name}': 'Указывает на: {name}',
     "Got it": "Понятно",
     "{current} of {total}": "{current} из {total}",
-    Skip: 'Пропустить',
-    'Skip tour': 'Пропустить обзор',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Чтобы открыть меню, нажмите на nook или нажмите {keys}.',

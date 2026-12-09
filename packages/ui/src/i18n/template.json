@@ -431,11 +431,10 @@
   },
   "x3ui.tour": {
     "Done": null,
+    "End tour": null,
     "Got it": null,
     "Guided tour": null,
     "Pointing at: {name}": null,
-    "Skip": null,
-    "Skip tour": null,
     "{current} of {total}": null
   },
   "x3ui.tutorial": {

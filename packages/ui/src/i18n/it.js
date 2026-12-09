@@ -417,13 +417,12 @@ export default {
     '{#} matches': {one: '{#} corrispondenza', many: '{#} di corrispondenze', other: '{#} corrispondenze'},
   },
   'x3ui.tour': {
+    "End tour": "Termina il tour",
     Done: 'Fatto',
     'Guided tour': 'Tour guidato',
     'Pointing at: {name}': 'Indica: {name}',
     "Got it": "Ho capito",
     "{current} of {total}": "{current} di {total}",
-    Skip: 'Salta',
-    'Skip tour': 'Salta il tour',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Fai clic sul nook o premi {keys} per aprire il menu.',

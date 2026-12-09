@@ -392,13 +392,12 @@ export default {
     '{#} matches': {other: '{#} 个匹配项'},
   },
   'x3ui.tour': {
+    "End tour": "结束导览",
     Done: '完成',
     'Guided tour': '导览',
     'Pointing at: {name}': '当前指向：{name}',
     "Got it": "知道了",
     "{current} of {total}": "{current}/{total}",
-    Skip: '跳过',
-    'Skip tour': '跳过导览',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': '点按 nook 或按 {keys} 打开菜单。',

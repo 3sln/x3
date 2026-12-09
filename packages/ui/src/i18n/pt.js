@@ -394,13 +394,12 @@ export default {
     '{#} matches': {one: '{#} correspondência', many: '{#} de correspondências', other: '{#} correspondências'},
   },
   'x3ui.tour': {
+    "End tour": "Encerrar tour",
     Done: 'Concluído',
     'Guided tour': 'Tour guiado',
     'Pointing at: {name}': 'Apontando para: {name}',
     "Got it": "Entendi",
     "{current} of {total}": "{current} de {total}",
-    Skip: 'Pular',
-    'Skip tour': 'Pular tour',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Clique no nook ou pressione {keys} para abrir o menu.',

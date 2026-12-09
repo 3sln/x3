@@ -439,13 +439,12 @@ export default {
     '{#} matches': {one: '{#} dopasowanie', few: '{#} dopasowania', many: '{#} dopasowań', other: '{#} dopasowania'},
   },
   'x3ui.tour': {
+    "End tour": "Zakończ przewodnik",
     Done: 'Gotowe',
     'Guided tour': 'Przewodnik',
     'Pointing at: {name}': 'Wskazuje: {name}',
     "Got it": "Rozumiem",
     "{current} of {total}": "{current} z {total}",
-    Skip: 'Pomiń',
-    'Skip tour': 'Pomiń przewodnik',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Kliknij nook lub naciśnij {keys}, aby otworzyć menu.',

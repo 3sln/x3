@@ -393,13 +393,12 @@ export default {
     '{#} matches': {other: '{#} cocok'},
   },
   'x3ui.tour': {
+    "End tour": "Akhiri tur",
     Done: 'Selesai',
     'Guided tour': 'Tur terpandu',
     'Pointing at: {name}': 'Menunjuk ke: {name}',
     "Got it": "Mengerti",
     "{current} of {total}": "{current} dari {total}",
-    Skip: 'Lewati',
-    'Skip tour': 'Lewati tur',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Klik nook, atau tekan {keys}, untuk membuka menu.',

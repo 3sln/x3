@@ -394,13 +394,12 @@ export default {
     '{#} matches': {one: '{#} overeenkomst', other: '{#} overeenkomsten'},
   },
   'x3ui.tour': {
+    "End tour": "Rondleiding beëindigen",
     Done: 'Klaar',
     'Guided tour': 'Rondleiding',
     'Pointing at: {name}': 'Wijst naar: {name}',
     "Got it": "Begrepen",
     "{current} of {total}": "{current} van {total}",
-    Skip: 'Overslaan',
-    'Skip tour': 'Rondleiding overslaan',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Klik op de nook of druk op {keys} om het menu te openen.',

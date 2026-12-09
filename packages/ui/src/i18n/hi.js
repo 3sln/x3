@@ -393,13 +393,12 @@ export default {
     '{#} matches': {one: '{#} विकल्प मेल खाता है', other: '{#} विकल्प मेल खाते हैं'},
   },
   'x3ui.tour': {
+    "End tour": "टूर समाप्त करें",
     Done: 'हो गया',
     'Guided tour': 'गाइडेड टूर',
     'Pointing at: {name}': 'इस पर इशारा: {name}',
     "Got it": "ठीक है",
     "{current} of {total}": "{total} में से {current}",
-    Skip: 'छोड़ें',
-    'Skip tour': 'टूर छोड़ें',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'मेन्यू खोलने के लिए nook पर क्लिक करें या {keys} दबाएं।',

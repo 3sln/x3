@@ -162,7 +162,7 @@ describe('@3sln/ui/tour: steps', () => {
     expect(await until(() => t.step === 'c')).to.equal(true);
   });
 
-  it('names the callout by its title (bold, on the line), describes it, shows dots and announces the position', async () => {
+  it('names the callout by its title (bold, on the line), describes it and announces the position; there are no dots', async () => {
     const a = at('a', 60, 140);
     a.setAttribute('aria-label', 'Add item');
     await begin({steps: [{id: 'one', title: 'Add things', text: 'Use this.', target: a}, {id: 'two', title: 'Then', text: 'More.'}]});
@@ -172,10 +172,8 @@ describe('@3sln/ui/tour: steps', () => {
     expect(q('[part=title]').tagName, 'the title is bold text on the line, not a heading').to.equal('B');
     expect(q('[part=title]').parentElement).to.equal(q('[part=text]').parentElement);
     expect(c.getAttribute('aria-describedby').split(' ').map(i => sr().getElementById(i).textContent).join('|')).to.equal('Use this.|Pointing at: Add item');
-    const dots = q('[part=dots]');
-    expect(dots.getAttribute('aria-hidden')).to.equal('true');
-    expect(dots.children.length).to.equal(2);
-    expect([...dots.children].map(d => d.hasAttribute('data-on'))).to.deep.equal([true, false]);
+    expect(q('[part=dots]'), 'no progress dots').to.equal(null);
+    expect(c.querySelector('i'), 'nothing dot-like in the callout').to.equal(null);
     expect(q('[role=status]').textContent).to.equal('1 of 2. Add things');
     expect(c.textContent, 'no "Step x of y" text').to.not.match(/Step/);
     expect(active(), 'focus moves to the callout').to.equal(c);
@@ -195,20 +193,46 @@ describe('@3sln/ui/tour: steps', () => {
     expect(c.getBoundingClientRect().width, 'about 18rem at most').to.be.at.most(18 * 16 + 1);
   });
 
-  it('points at its target with a tail when it sits beside it, and not when it is centred', async () => {
-    const a = at('a', 200, 140);
-    const {t} = await begin({steps: [{id: 'one', text: 'Below.', target: a, placement: 'bottom'}, {id: 'two', text: 'Above.', target: a, placement: 'top'}, {id: 'three', text: 'Nowhere.'}]});
-    await frames(3);
-    const tail = () => { const c = callout(), cs = getComputedStyle(c, '::before'), r = c.getBoundingClientRect(); return {side: c.dataset.side, x: r.left + parseFloat(cs.left), y: r.top + parseFloat(cs.top) - r.top, h: r.height, content: cs.content}; };
-    expect(tail().side, 'below the target: the tail is on the top edge').to.equal('b');
-    expect(tail().content).to.not.equal('none');
-    expect(tail().x, 'at the middle of what they share').to.be.closeTo(centre(a).x, 4);
-    expect(tail().y, 'on the top edge').to.be.closeTo(0, 1);
-    await t.next(); await until(() => t.step === 'two'); await frames(3);
-    expect(tail().side).to.equal('t');
-    expect(tail().y, 'above the target: on the bottom edge').to.be.closeTo(tail().h, 1);
-    await t.next(); await until(() => t.step === 'three'); await frames(3);
+  it('points at its target with a tail on whichever side faces it (below, above, left, right), and not when it is centred', async () => {
+    const a = at('a', 360, 220);
+    const {t} = await begin({steps: [{id: 'b', text: 'Below.', target: a, placement: 'bottom'}, {id: 't', text: 'Above.', target: a, placement: 'top'},
+      {id: 'l', text: 'Left.', target: a, placement: 'left'}, {id: 'r', text: 'Right.', target: a, placement: 'right'}, {id: 'none', text: 'Nowhere.'}]});
+    // the tail's centre (a square turned 45°): on the callout's edge facing the target, at the target's middle along that edge
+    const tail = () => { const c = callout(), cs = getComputedStyle(c, '::before'), r = c.getBoundingClientRect(); return {side: c.dataset.side, x: r.left + parseFloat(cs.left), y: r.top + parseFloat(cs.top), r, content: cs.content}; };
+    const ar = a.getBoundingClientRect(), mid = centre(a);
+    for (const [id, side] of [['b', 'b'], ['t', 't'], ['l', 'l'], ['r', 'r']]) {
+      if (t.step !== id) { await t.goTo(id); await until(() => t.step === id); }
+      await frames(3);
+      const k = tail();
+      expect(k.side, `${id}: the tail's side`).to.equal(side);
+      expect(k.content, `${id}: drawn`).to.not.equal('none');
+      if (side === 'b' || side === 't') {
+        expect(k.y, `${id}: on the edge facing the target`).to.be.closeTo(side === 'b' ? k.r.top : k.r.bottom, 1);
+        expect(k.x, `${id}: at the target's middle`).to.be.closeTo(mid.x, 4);
+        expect(side === 'b' ? k.r.top - ar.bottom : ar.top - k.r.bottom, `${id}: just beside the target`).to.be.within(0, 24);
+      } else {
+        expect(k.x, `${id}: on the edge facing the target`).to.be.closeTo(side === 'l' ? k.r.right : k.r.left, 1);
+        expect(k.y, `${id}: at the target's middle`).to.be.closeTo(mid.y, 4);
+        expect(side === 'l' ? ar.left - k.r.right : k.r.left - ar.right, `${id}: just beside the target`).to.be.within(0, 24);
+      }
+    }
+    await t.goTo('none'); await until(() => t.step === 'none'); await frames(3);
     expect(callout().hasAttribute('data-side'), 'no target: no tail').to.equal(false);
+  });
+
+  it('keeps the tail at the target as the text wraps and the callout grows', async () => {
+    const a = at('a', 300, 160);
+    const text = {v: 'Short.'};
+    await begin({steps: [{id: 'one', text: () => text.v, target: a, placement: 'top'}]});
+    await frames(3);
+    q('[part=text]').textContent = 'A much longer line that wraps onto two or three rows inside the callout, so it grows.';
+    await frames(4);
+    const c = callout(), cs = getComputedStyle(c, '::before'), r = c.getBoundingClientRect();
+    expect(r.height, 'wrapped').to.be.above(50);
+    expect(c.dataset.side).to.equal('t');
+    expect(r.top + parseFloat(cs.top), 'the tail is on the bottom edge of the grown box').to.be.closeTo(r.bottom, 1);
+    expect(a.getBoundingClientRect().top - r.bottom, 'and the box still sits just above the target').to.be.within(0, 24);
+    expect(r.left + parseFloat(cs.left)).to.be.closeTo(centre(a).x, 4);
   });
 
   it('places the callout beside its target inside the viewport, and centres it with no target', async () => {
@@ -306,19 +330,84 @@ describe('@3sln/ui/tour: moving on by doing', () => {
     expect(await until(() => t.step === 'one'), 'Backspace goes back').to.equal(true);
   });
 
-  it('Skip tour is a plain text button that ends the tour, and so does Escape; there is no Back button', async () => {
-    const {done} = await begin({steps: [{id: 'one', text: 'A.'}, {id: 'two', text: 'B.'}]});
-    const skip = button('skip');
-    expect(skip.textContent).to.equal('Skip tour');
-    expect(skip.classList.contains('x3-plain')).to.equal(true);
-    const st = getComputedStyle(skip);
-    expect([st.borderTopWidth, st.backgroundColor], 'no border, no ground at rest').to.deep.equal(['0px', 'rgba(0, 0, 0, 0)']);
+  it('the callout holds only its line (and Got it on a step that explains); there is no Skip and no Back button', async () => {
+    const a = at('a', 60, 140);
+    const {t} = await begin({steps: [{id: 'one', text: 'Read.'}, {id: 'two', text: 'Press A.', target: a}]});
+    expect([...callout().querySelectorAll('button')].filter(b => !b.hidden && b.offsetWidth).map(b => b.textContent)).to.deep.equal(['Got it']);
+    expect(q('[part=skip]'), 'no Skip').to.equal(null);
     expect(q('[part=back]'), 'no Back button').to.equal(null);
-    skip.click();
+    await t.next(); await until(() => t.step === 'two'); await frames(2);
+    expect([...callout().querySelectorAll('button')].filter(b => !b.hidden && b.offsetWidth), 'a step to do: just the text').to.deep.equal([]);
+    expect(q('[part=actions]').hidden).to.equal(true);
+  });
+
+  it('the ✕ (End tour) is on the overlay, not the callout, and ends the tour as Escape does', async () => {
+    const ends = [];
+    const {done} = await begin({steps: [{id: 'one', text: 'A.'}, {id: 'two', text: 'B.'}], onEnd: r => ends.push(r)});
+    const x = button('end');
+    expect(x.getAttribute('aria-label')).to.equal('End tour');
+    expect(callout().contains(x), 'not in the callout').to.equal(false);
+    expect(x.getRootNode(), 'in the tour\'s overlay').to.equal(sr());
+    const r = x.getBoundingClientRect();
+    expect(r.width >= 44 && r.height >= 44, 'a 44 px hit area').to.equal(true);
+    expect(sr().elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[part=end]'), 'it takes presses over the backdrop').to.equal(x);
+    await click(x);
     expect(await done).to.equal('skipped');
-    const {done: d2} = await begin({steps: [{id: 'one', text: 'A.'}]});
+    const ends2 = [];
+    const {done: d2} = await begin({steps: [{id: 'one', text: 'A.'}], onEnd: r => ends2.push(r)});
     await sendKeys({press: 'Escape'});
     expect(await d2).to.equal('skipped');
+    expect([ends, ends2], 'the same reason both ways').to.deep.equal([['skipped'], ['skipped']]);
+  });
+
+  it('the ✕ sits in the top-end corner inside the app insets, mirrors in RTL, and moves off a target or hole: other top corner, then the bottom', async () => {
+    const x = () => button('end').getBoundingClientRect();
+    const corner = () => { const r = x(); return `${r.top < innerHeight / 2 ? 'top' : 'bottom'}-${r.left < innerWidth / 2 ? 'left' : 'right'}`; };
+    let run = await begin({steps: [{id: 'one', text: 'A.'}]});
+    await frames(3);
+    expect(corner()).to.equal('top-right');
+    expect(innerWidth - x().right, 'at the edge').to.be.closeTo(4, 2);
+    expect(x().top).to.be.closeTo(4, 2);
+    document.documentElement.style.setProperty('--x3-app-inset-top', '50px');
+    document.documentElement.style.setProperty('--x3-app-inset-right', '30px');
+    cleanup.push(() => { document.documentElement.style.removeProperty('--x3-app-inset-top'); document.documentElement.style.removeProperty('--x3-app-inset-right'); });
+    await frames(3);
+    expect(x().top, 'below the app\'s top bar').to.be.closeTo(54, 2);
+    expect(innerWidth - x().right, 'inside the app\'s side bar').to.be.closeTo(34, 2);
+    await run.t.stop();
+    document.documentElement.style.removeProperty('--x3-app-inset-top'); document.documentElement.style.removeProperty('--x3-app-inset-right');
+    document.documentElement.setAttribute('dir', 'rtl');
+    run = await begin({steps: [{id: 'one', text: 'A.'}]});
+    await frames(3);
+    expect(corner(), 'RTL: the top-end corner is on the left').to.equal('top-left');
+    await run.t.stop();
+    document.documentElement.removeAttribute('dir');
+    const tr = at('tr', innerWidth - 80, 4, 76, 40);
+    run = await begin({steps: [{id: 'one', text: 'A.', target: tr}]});
+    await frames(3);
+    expect(corner(), 'a target in the top-end corner: the other top corner').to.equal('top-left');
+    const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    expect(hit(x(), q('.x3tour-hole').getBoundingClientRect()), 'clear of the hole').to.equal(false);
+    await run.t.stop();
+    const tl = at('tl', 4, 4, 76, 40);
+    run = await begin({steps: [{id: 'one', text: 'A.', target: tr, holes: [tr, tl]}]});
+    await frames(3);
+    expect(corner(), 'both top corners taken: the bottom-end corner').to.equal('bottom-right');
+    for (const h of qa('.x3tour-hole').filter(h => !h.hidden)) expect(hit(x(), h.getBoundingClientRect())).to.equal(false);
+    expect(hit(x(), callout().getBoundingClientRect()), 'and the callout keeps off it').to.equal(false);
+  });
+
+  it('the ✕ is in the Tab cycle after the callout\'s own controls, and Enter on it ends the tour', async () => {
+    const inside = at('inside', 60, 140, 200, 36, 'input');
+    const {done} = await begin({steps: [{id: 'one', text: 'Read this.', target: inside, advance: 'next'}]});
+    expect(active()).to.equal(callout());
+    const order = [];
+    for (let i = 0; i < 3; i++) { await sendKeys({press: 'Tab'}); order.push(active()); }
+    expect(order.map(e => e.getAttribute('part') ?? e.id)).to.deep.equal(['next', 'end', 'inside']);
+    await sendKeys({press: 'Shift+Tab'});
+    expect(active()).to.equal(button('end'));
+    await sendKeys({press: 'Enter'});
+    expect(await done).to.equal('skipped');
   });
 
   it('stepping through with the mouse shows no focus ring on any button', async () => {
@@ -350,13 +439,12 @@ describe('@3sln/ui/tour: keys and focus', () => {
     inside.focus();
     await sendKeys({type: 'hi'});
     expect(inside.value, 'a hole takes keys').to.equal('hi');
-    // Tab goes around: hole widget, then the callout's buttons, then back
+    // Tab goes around: hole widget, then the ✕ (this step has no Got it), then back
     const order = [];
     inside.focus();
     for (let i = 0; i < 6; i++) { await sendKeys({press: 'Tab'}); order.push(active()); }
-    const inCallout = order.filter(e => callout().contains(e));
-    expect(inCallout.length, 'Tab reaches the callout buttons').to.be.greaterThan(1);
-    expect(order.every(e => callout().contains(e) || e === inside), 'and never leaves the callout and the hole').to.equal(true);
+    expect(order.includes(button('end')), 'Tab reaches the ✕').to.equal(true);
+    expect(order.every(e => e === button('end') || e === inside), 'and never leaves the tour and the hole').to.equal(true);
     await t.stop();
   });
 
@@ -437,9 +525,9 @@ describe('@3sln/ui/tour: persistence', () => {
 describe('@3sln/ui/tour: annotations', () => {
   const pathBox = d => { const nums = d.match(/-?\d+(\.\d+)?/g).map(Number); return {from: {x: nums[0], y: nums[1]}, c: {x: nums[2], y: nums[3]}, to: {x: nums[4], y: nums[5]}}; };
 
-  it('draws an arrow between two elements that stays on them as they move, with a label', async () => {
+  it('draws an arrow between two elements that stays on them as they move', async () => {
     const a = at('a', 60, 400), b = at('b', 400, 140);
-    await begin({steps: [{id: 'one', title: 'Arrow', annotations: [{from: a, to: b, label: 'Goes here', draw: false}]}]});
+    await begin({steps: [{id: 'one', title: 'Arrow', annotations: [{from: a, to: b, draw: false}]}]});
     const line = () => q('.x3tour-arrow path:first-child');
     await until(() => line().getAttribute('d'));
     const p = pathBox(line().getAttribute('d'));
@@ -447,12 +535,45 @@ describe('@3sln/ui/tour: annotations', () => {
     const onEdge = (pt, r) => pt.x >= r.left - 9 && pt.x <= r.right + 9 && pt.y >= r.top - 9 && pt.y <= r.bottom + 9;
     expect(onEdge(p.from, ra) && onEdge(p.to, rb), 'both ends sit just outside their elements').to.equal(true);
     expect(p.from.x > ra.left && p.from.x < ra.right + 9 || p.from.y < ra.top).to.equal(true);
-    expect(q('.x3tour-label').textContent).to.equal('Goes here');
     b.style.left = '200px'; b.style.top = '40px';
     await until(() => pathBox(line().getAttribute('d')).to.x < p.to.x - 50);
     const p2 = pathBox(line().getAttribute('d')), rb2 = b.getBoundingClientRect();
     expect(onEdge(p2.to, rb2), 'the end follows the moved target').to.equal(true);
     expect(q('.x3tour-arrow path:last-child').getAttribute('d'), 'the head is drawn').to.match(/^M/);
+  });
+
+  it('a label with an arrow: the arrow starts on the label\'s edge and ends just outside the target\'s hole outline, also after a resize', async () => {
+    const b = at('b', 300, 120, 200, 80, 'div');
+    await begin({steps: [{id: 'one', text: 'Look.', holes: [b], annotations: [{text: 'Opens here', target: b, placement: 'bottom', arrow: true, draw: false}]}]});
+    const line = () => q('.x3tour-arrow path:first-child');
+    // the distance from a point to a rect's outline (0 on it)
+    const off = (p, r) => { const dx = Math.max(r.left - p.x, 0, p.x - r.right), dy = Math.max(r.top - p.y, 0, p.y - r.bottom); return dx || dy ? Math.hypot(dx, dy) : Math.min(p.x - r.left, r.right - p.x, p.y - r.top, r.bottom - p.y); };
+    const check = async say => {
+      await frames(3);
+      const p = pathBox(line().getAttribute('d')), lab = q('.x3tour-label').getBoundingClientRect(), hole = q('.x3tour-hole').getBoundingClientRect();
+      expect(q('.x3tour-arrow').hidden, say).to.equal(false);
+      expect(off(p.from, lab), `${say}: starts on the label's edge`).to.be.below(3);
+      expect(off(p.to, hole), `${say}: ends just outside the hole's outline`).to.be.within(2, 6);
+      expect(p.to.y > hole.bottom, `${say}: outside, not on or inside the stroke`).to.equal(true);
+      expect(Math.hypot(p.to.x - p.from.x, p.to.y - p.from.y), `${say}: a real arrow, not a stub`).to.be.at.least(24);
+      const tip = pathBox(q('.x3tour-arrow path:last-child').getAttribute('d'));
+      expect(Math.hypot(tip.c.x - p.to.x, tip.c.y - p.to.y), `${say}: the head's point is the end`).to.be.below(1);
+      const hit = (a, c) => a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom;
+      expect(hit(lab, callout().getBoundingClientRect()), `${say}: the callout keeps off the label`).to.equal(false);
+    };
+    await check('first');
+    b.style.width = '320px'; b.style.height = '140px';
+    await check('after the target grows');
+    b.style.top = '60px';
+    await check('after it moves');
+  });
+
+  it('draws no arrow when the label has no room to stand off its target', async () => {
+    const b = at('b', 20, innerHeight - 60, 200, 56, 'div');
+    await begin({steps: [{id: 'one', text: 'Look.', holes: [b], annotations: [{text: 'Here', target: b, placement: 'bottom', arrow: true, draw: false}]}]});
+    await frames(3);
+    expect(q('.x3tour-label').hidden, 'the label stays').to.equal(false);
+    expect(q('.x3tour-arrow').hidden, 'no stub').to.equal(true);
   });
 
   it('mirrors the curve in a right-to-left page: the same bulge side on screen when the layout flips', async () => {
@@ -548,7 +669,9 @@ describe('the onboarding demo (mounted in a shadow root)', () => {
     expect(await until(() => step().startsWith('Your list'))).to.equal(true);
     expect($('#preview').textContent, 'the app got its click').to.equal('Untitled note');
     expect(qa('.x3tour-hole').filter(h => !h.hidden).length, 'two holes').to.equal(2);
-    expect(q('.x3tour-arrow:not([hidden])'), 'an arrow from the button to the panel').to.not.equal(null);
+    expect(q('.x3tour-arrow:not([hidden])'), 'an arrow from its label to the panel').to.not.equal(null);
+    await click($('#list button'));
+    expect($('#preview').textContent, 'a note in the spotlit list opens on a press').to.equal('Trip plan');
     button('next').click();
     expect(await until(() => step().startsWith('narrows'))).to.equal(true);
     await click($('#filter'));
@@ -565,5 +688,25 @@ describe('the onboarding demo (mounted in a shadow root)', () => {
     expect($('#forget').disabled, 'remembered as seen').to.equal(false);
     $('#forget').click();
     expect($('#forget').disabled).to.equal(true);
+    const rows = [...root.querySelectorAll('#list button')];
+    await click(rows[1]);
+    expect($('#preview').textContent, 'after the tour every note opens').to.equal('Reading list');
+    expect(rows[1].hasAttribute('aria-current')).to.equal(true);
+  });
+
+  it('every note row and filter option takes a real press before the tour', async () => {
+    const {default: demo} = await import('../../../../deck/demos/tour.js');
+    const hostEl = mk('<div></div>'), root = hostEl.attachShadow({mode: 'open'}), ac = new AbortController();
+    let panel;
+    demo({panel: (name, f) => { panel = f; }});
+    panel(root, ac.signal);
+    cleanup.push(() => { ac.abort(); });
+    const $ = s => root.querySelector(s);
+    for (const row of root.querySelectorAll('#list button')) { await click(row); expect($('#preview').textContent).to.equal(row.textContent); }
+    await click($('#filter'));
+    expect(await until(() => $('#fp').open)).to.equal(true);
+    await frames(2);
+    await click($('#pinned'));
+    expect($('#pinned').checked, 'a filter option ticks').to.equal(true);
   });
 });

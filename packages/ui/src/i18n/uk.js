@@ -417,13 +417,12 @@ export default {
     '{#} matches': {one: '{#} збіг', few: '{#} збіги', many: '{#} збігів', other: '{#} збігу'},
   },
   'x3ui.tour': {
+    "End tour": "Завершити огляд",
     Done: 'Готово',
     'Guided tour': 'Покроковий огляд',
     'Pointing at: {name}': 'Вказує на: {name}',
     "Got it": "Зрозуміло",
     "{current} of {total}": "{current} з {total}",
-    Skip: 'Пропустити',
-    'Skip tour': 'Пропустити огляд',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Щоб відкрити меню, натисніть на nook або натисніть {keys}.',

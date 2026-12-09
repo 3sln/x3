@@ -463,13 +463,12 @@ export default {
     },
   },
   'x3ui.tour': {
+    "End tour": "إنهاء الجولة",
     "Done": "تم",
     "Guided tour": "جولة إرشادية",
     "Pointing at: {name}": "يشير إلى: {name}",
     "Got it": "فهمت",
     "{current} of {total}": "{current} من {total}",
-    "Skip": "تخطٍّ",
-    "Skip tour": "تخطي الجولة",
   },
   'x3ui.tutorial': {
     "Click the nook, or press {keys}, to open the menu.": "انقر على nook، أو اضغط {keys}، لفتح القائمة.",
