@@ -4451,15 +4451,15 @@ go-ahead.
   - **B1** the (+) menu: Capture app view and File on desktop, Capture app view and Photo (the image picker) on a compact screen, plus File there only when the app sets `accept`; Screenshot is gone. Capture detection (`getDisplayMedia` present) was already right; headless Chromium has it but refuses the call, which the existing catch handles. **B2** the desktop composer's "Feedback" title is `x3-sr-only` (still its name); the ⋯ sits at the end of the chip row (hidden in the sheet, where Discard is in the (+) menu).
   - **C1 and "Nothing selected"** (the timeline demo): the selection actions show only with a selection (Undo stays); "Nothing selected" and the "Track" column header are gone; mute and solo show on row hover or header focus where hover exists, persistently when engaged, always without hover. **Conflict with the review, kept:** mute and solo stay `tabindex=-1` inside the track header (the grid is one Tab stop and M, O and the track sheet are their keys), not separate Tab stops as the review's "Preserved" line says; no DEVLOG decision is involved.
   - **Smaller:** the popover demo applies filters live (no "Show 4"; the trigger reads "Filters · N"); the player demo's rate is fill only; the tour findings were settled by P5.81/P5.84 (no outlined Skip, no dots or counter on screen, no Back button): nothing to do.
-  - **Decision (D-pending):** the quick-items editor moved out of nook's eager entry into a lazy `slots.js` with its own budget. **Why:** the rebuilt editor is larger and shows only in a dialog or the preferences screen; the eager entry shrinks by 795 B. **Alternatives:** keep it eager (about +300 B over the old editor in the eager budget).
-  - **Decision (D-pending):** a quick-items row's drag starts on its handle at once on every pointer (the handle has `touch-action:none`), not after a long-press. **Why:** the handle is a dedicated target, so a press on it cannot be a scroll, and the long-press is the row's menu (Move up/down, Remove). **Alternatives:** long-press then drag on touch (the review's wording); it would clash with the row menu's long-press.
-  - **Decision (D-pending):** the sheet title style applies to a dialog sheet's first heading by position (right after the grip, or first in the dialog's first block), in core's base sheet. **Why:** one look for every sheet without a class to remember. **Alternatives:** a `.x3-sheet-title` class; styling each dialog by hand.
-  - **Decision (D-pending):** the keymap editor's `flat` attribute switches the in-surface field and the inline region. **Why:** a CSS variable cannot switch the region role. **Alternatives:** a custom property.
-  - **Decision (D-pending):** the preferences screen hides its filter when app search is installed for the document (no `filter="off"` attribute). **Why:** no per-app wiring; app search already lists the preferences (D449). **Alternatives:** the attribute. Note: an app that installs app search but shows no `<x3-app-search>` has no finder on the screen.
-  - **Decision (D-pending):** search highlights need a query of two or more characters, decided in the pick shell for every source. **Alternatives:** word-prefix and contiguous runs per source.
-  - **Decision (D-pending):** the quiet toolbar select is drawn through `--x3sel-*` custom properties the toolbar sets on its slotted select. **Alternatives:** a `quiet` attribute on the select.
-  - **Decision (D-pending):** no status icon on an error toast. **Alternatives:** a 16 px icon in the status text colour.
-  - **Decision (D-pending):** the feedback (+) menu's phone form is `ui.env().compact` (the sheet's own signal), and File stays on a phone when the app sets `accept`. **Alternatives:** `env().touch`; Photo only.
+  - **Decision (D505):**  the quick-items editor moved out of nook's eager entry into a lazy `slots.js` with its own budget. **Why:** the rebuilt editor is larger and shows only in a dialog or the preferences screen; the eager entry shrinks by 795 B. **Alternatives:** keep it eager (about +300 B over the old editor in the eager budget).
+  - **Decision (D506):**  a quick-items row's drag starts on its handle at once on every pointer (the handle has `touch-action:none`), not after a long-press. **Why:** the handle is a dedicated target, so a press on it cannot be a scroll, and the long-press is the row's menu (Move up/down, Remove). **Alternatives:** long-press then drag on touch (the review's wording); it would clash with the row menu's long-press.
+  - **Decision (D507):**  the sheet title style applies to a dialog sheet's first heading by position (right after the grip, or first in the dialog's first block), in core's base sheet. **Why:** one look for every sheet without a class to remember. **Alternatives:** a `.x3-sheet-title` class; styling each dialog by hand.
+  - **Decision (D508):**  the keymap editor's `flat` attribute switches the in-surface field and the inline region. **Why:** a CSS variable cannot switch the region role. **Alternatives:** a custom property.
+  - **Decision (D509):**  the preferences screen hides its filter when app search is installed for the document (no `filter="off"` attribute). **Why:** no per-app wiring; app search already lists the preferences (D449). **Alternatives:** the attribute. Note: an app that installs app search but shows no `<x3-app-search>` has no finder on the screen.
+  - **Decision (D510):**  search highlights need a query of two or more characters, decided in the pick shell for every source. **Alternatives:** word-prefix and contiguous runs per source.
+  - **Decision (D511):**  the quiet toolbar select is drawn through `--x3sel-*` custom properties the toolbar sets on its slotted select. **Alternatives:** a `quiet` attribute on the select.
+  - **Decision (D512):**  no status icon on an error toast. **Alternatives:** a 16 px icon in the status text colour.
+  - **Decision (D513):**  the feedback (+) menu's phone form is `ui.env().compact` (the sheet's own signal), and File stays on a phone when the app sets `accept`. **Alternatives:** `env().touch`; Photo only.
   - **Strings:** `x3.nook` new "Move up", "Move down", "Remove", "Reset to the app’s choice"; dropped "Show as grid", "Show as list", "Nook · for this app", "Your order", "Automatic: the app’s choice", "Move {name} up", "Move {name} down". `x3.feedback` new "Photo", dropped "Screenshot". `x3.keymap` dropped "Connect a keyboard to record". All 24 catalogues (pt-PT overrides "Reset to the app’s choice" and "Photo"); `source.js` and `template.json` regenerated; `node test/node/i18n-check.mjs <tag>` complete for each tag. Machine-translated, native review welcome.
   - **Size (measured, budgets set to match; D-pending):** core 43,478 -> 43,572 B (limit 43.48 -> 43.58: the menu shortcut rule, the sheet handle inside the surface, the dialog sheet title rule); pick 9,589 -> 9,764 (9.6 -> 9.77); select 7,918 -> 8,023 (7.93 -> 8.03); command palette 2,994 -> 3,005 (3 -> 3.01); preferences screen 5,359 -> 5,502 (5.37 -> 5.51); keymap 7,794 -> 7,862 (7.8 -> 7.87); keymap editor view 8,105 -> 8,139 (8.11 -> 8.14); toolbar 4,937 -> 5,093 (4.95 -> 5.1); nook options 2,006 -> 2,073 (2.01 -> 2.08); nook desktop 5,912 -> 5,940 (5.92 -> 5.94); new nook quick-items editor 2,965 (2.97). Lowered: nook 10,674 -> 9,879 (10.68 -> 9.88); nook menu 7,261 -> 6,992 (7.27 -> 7); toast 3,119 -> 3,073 (3.2 -> 3.08). Feedback form 10,660 -> 10,700 within its 10.7.
   - [ ] **Signed off** (@raystubbs) (the budget raises above, core +94 B)
@@ -7037,6 +7037,51 @@ page flow; accent overuse broke "one accent per screen".
 ### D504 — P5.87: `nook.handle` is always the person's to choose …
 **Decision**: the app's `handle` option is only the default; a person who needs a bigger target can always pick the round button. **Alternatives:** an app-side lock.
 (Recorded in the P5.87 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D505 — P5.86: the quick-items editor moved out of nook's eager entry into a lazy `slots.js` with its …
+**Decision**: the quick-items editor moved out of nook's eager entry into a lazy `slots.js` with its own budget. **Why:** the rebuilt editor is larger and shows only in a dialog or the preferences screen; the eager entry shrinks by 795 B. **Alternatives:** keep it eager (about +300 B over the old editor in the eager budget).
+(Recorded in the P5.86 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D506 — P5.86: a quick-items row's drag starts on its handle at once on every pointer (the handle has …
+**Decision**: a quick-items row's drag starts on its handle at once on every pointer (the handle has `touch-action:none`), not after a long-press. **Why:** the handle is a dedicated target, so a press on it cannot be a scroll, and the long-press is the row's menu (Move up/down, Remove). **Alternatives:** long-press then drag on touch (the review's wording); it would clash with the row menu's long-press.
+(Recorded in the P5.86 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D507 — P5.86: the sheet title style applies to a dialog sheet's first heading by position (right after …
+**Decision**: the sheet title style applies to a dialog sheet's first heading by position (right after the grip, or first in the dialog's first block), in core's base sheet. **Why:** one look for every sheet without a class to remember. **Alternatives:** a `.x3-sheet-title` class; styling each dialog by hand.
+(Recorded in the P5.86 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D508 — P5.86: the keymap editor's `flat` attribute switches the in-surface field and the inline …
+**Decision**: the keymap editor's `flat` attribute switches the in-surface field and the inline region. **Why:** a CSS variable cannot switch the region role. **Alternatives:** a custom property.
+(Recorded in the P5.86 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D509 — P5.86: the preferences screen hides its filter when app search is installed for the document (no …
+**Decision**: the preferences screen hides its filter when app search is installed for the document (no `filter="off"` attribute). **Why:** no per-app wiring; app search already lists the preferences (D449). **Alternatives:** the attribute. Note: an app that installs app search but shows no `<x3-app-search>` has no finder on the screen.
+(Recorded in the P5.86 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D510 — P5.86: search highlights need a query of two or more characters, decided in the pick shell for …
+**Decision**: search highlights need a query of two or more characters, decided in the pick shell for every source. **Alternatives:** word-prefix and contiguous runs per source.
+(Recorded in the P5.86 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D511 — P5.86: the quiet toolbar select is drawn through `--x3sel-*` custom properties the toolbar sets …
+**Decision**: the quiet toolbar select is drawn through `--x3sel-*` custom properties the toolbar sets on its slotted select. **Alternatives:** a `quiet` attribute on the select.
+(Recorded in the P5.86 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D512 — P5.86: no status icon on an error toast. **Alternatives:** a 16 px icon in the status text …
+**Decision**: no status icon on an error toast. **Alternatives:** a 16 px icon in the status text colour.
+(Recorded in the P5.86 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D513 — P5.86: the feedback (+) menu's phone form is `ui.env().compact` (the sheet's own signal), and …
+**Decision**: the feedback (+) menu's phone form is `ui.env().compact` (the sheet's own signal), and File stays on a phone when the app sets `accept`. **Alternatives:** `env().touch`; Photo only.
+(Recorded in the P5.86 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
