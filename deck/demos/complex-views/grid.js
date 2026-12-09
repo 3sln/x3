@@ -206,7 +206,7 @@ export function installGrid(app) {
     if (source === 'long-press' || (source === 'pointer' && last !== 'mouse')) return null;
     if (item.matches('[role=gridcell]') && !app.ids(item).every(i => app.sel.getValue().includes(i))) app.setSel(app.ids(item));
     app.setActive(item, {focus: false});
-    const cmd = app.cmd;
+    const cmd = app.ui.commands;
     return NAMES.map(n => {
       if (n === '-') return '-';
       const s = cmd.get(`timeline.${n}`);

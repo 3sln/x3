@@ -1,7 +1,6 @@
 import {explain} from './explain.js';
 import {deviceFrame, installOnDevice} from './device.js';
 import {cell, derive} from '@3sln/dodo/reactive';
-import {commandSystem} from './command-system.js';
 import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import * as km from '@3sln/ui/keymap';
@@ -21,9 +20,9 @@ export default driver => {
     stage.layout();
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
-    const ui = installOnDevice(doc, {app: 'nook-reading-demo'}), {commands, preferences} = commandSystem(ui), toaster = toast.install(ui), keymap = km.install(ui, {commands});
-    const search = appSearch.install(ui, {commands});
-    const n = nook.install(ui, {commands, preferences, toast: toaster, keymap, search});
+    const ui = installOnDevice(doc, {app: 'nook-reading-demo'}), {commands, prefs: preferences} = ui, toaster = toast.install(ui), keymap = km.install(ui);
+    const search = appSearch.install(ui);
+    const n = nook.install(ui, {toast: toaster, keymap, search});
     container.insertBefore(steps(
       'Press <b>Use the nook</b>: a small handle tucks into the bottom corner, over the tab bar. The bar has a little padding there, so nothing in it is covered.',
       'Click the handle: everything the app can do is a grid of tiles by group. Hover a tile for its name; right-click one (a long-press on touch) to see what it is and pin it to the quick items at the top. Type to search the app\'s commands and preferences: a preference changes right in its row.',
@@ -101,7 +100,7 @@ export default driver => {
       {id: 'reading.size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', keywords: ['font'], options: [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}]},
       {id: 'reading.spacing', label: 'Line spacing', group: 'Reading', type: 'range', min: 1, max: 2, step: 0.1, default: 1.4, format: v => `${v}×`},
       {id: 'reading.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false},
-    ]), search.provide(preferences.source()));
+    ]));
     const look = () => { $('.rd').classList.toggle('dark', !!preferences.cell('shelf.dark').getValue()); const r = $('.rd').style; r.fontSize = {s: '.9rem', m: '', l: '1.2rem'}[preferences.cell('reading.size').getValue()]; r.lineHeight = preferences.cell('reading.spacing').getValue(); r.textAlign = preferences.cell('reading.justify').getValue() ? 'justify' : ''; };
     // the app's own button shows whether the nook is on (the nook.enabled preference); nook.toggle flips it
     const use = () => $('[data-command="nook.toggle"]').setAttribute('aria-pressed', String(preferences.cell('nook.enabled').getValue() !== false));

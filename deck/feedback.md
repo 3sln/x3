@@ -17,7 +17,7 @@ The demo below sends nothing anywhere: `submit` prints the report it received.
 import * as feedback from '@3sln/ui/feedback';
 
 const fb = feedback.install(ui, {
-  commands, toast,
+  toast,
   submit: async (report, {signal}) => {
     const res = await fetch('/feedback', {method: 'POST', body: toFormData(report), signal});
     if (!res.ok) throw new Error('The server said no');   // the draft stays and the message is shown
@@ -28,7 +28,7 @@ fb.open();
 
 ## Install
 
-`feedback.install(ui, options)` returns the driver and, when you pass `commands`, registers the `feedback.open` command (default key `Alt+Shift+F`), so it shows in the [command palette](./?c=%2Fcommand-palette.md) and the [nook](./?c=%2Fnook.md).
+`feedback.install(ui, options)` returns the driver and registers the `feedback.open` command (default key `Alt+Shift+F`), so it shows in the [command palette](./?c=%2Fcommand-palette.md) and the [nook](./?c=%2Fnook.md).
 
 | Option | Meaning | Default |
 |---|---|---|
@@ -41,7 +41,6 @@ fb.open();
 | `context` | An object, or a function returning one, for `report.context` | page address, title, language, window size, time |
 | `attachments` | `false` removes the file and screenshot controls | on |
 | `successMessage` | The in-form thanks text | "Your feedback has been sent." |
-| `commands` | The [commands](./?c=%2Fcommands.md) driver | no command |
 | `toast` | The [toast](./?c=%2Ftoast.md) driver: success is a toast and the form closes | success shows in the form |
 | `shortcuts` | Keys for `feedback.open`; `false` for none | `['Alt+Shift+F']` |
 | `share` | `false` to ignore files shared to the app (see Screenshots shared from Android) | watch for them |

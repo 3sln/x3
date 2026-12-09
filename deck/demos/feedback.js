@@ -1,6 +1,5 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {commandSystem} from './command-system.js';
 import * as feedback from '@3sln/ui/feedback';
 import * as toastDrv from '@3sln/ui/toast';
 import {storeShared, inboxName} from '@3sln/ui/feedback/share';
@@ -9,7 +8,7 @@ import {storeShared, inboxName} from '@3sln/ui/feedback/share';
 // Nothing is sent anywhere.
 export default driver => {
   driver.panel('Notes', (container, signal) => {
-    const ui = adopt(container), {commands} = commandSystem(ui);
+    const ui = adopt(container);
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Press <b>Report a problem</b> (or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>), choose a kind and write a message.',
@@ -39,7 +38,7 @@ export default driver => {
     const show = r => JSON.stringify(r, (k, v) => (v instanceof Blob ? {name: v.name, type: v.type, size: v.size} : v), 2);
     const toast = toastDrv.install(ui);
     const fb = feedback.install(ui, {
-      commands, toast,
+      toast,
       submit: async (report, {signal: s}) => {
         await new Promise(r => setTimeout(r, 600));
         if (s.aborted) return;

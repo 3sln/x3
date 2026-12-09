@@ -4,7 +4,7 @@ import {TH, LOCK} from '@3sln/ui/nook/touch';
 import {FAST} from '@3sln/ui/adaptive-fields';
 import {cell} from '@3sln/dodo/reactive';
 import {explain} from './explain.js';
-import {commandSystem} from './command-system.js';
+import {sessionScope} from './adopt.js';
 import {deviceFrame, installOnDevice} from './device.js';
 
 // The nook lab: a podcast player on a phone (an iframe, so the nook's layers stay inside it) with one quick
@@ -110,7 +110,7 @@ export default driver => {
     zonePaint();
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = installOnDevice(doc, {app: 'nook-lab'}), {commands, preferences} = commandSystem(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, preferences, toast: toaster});
+    const ui = installOnDevice(doc, {app: 'nook-lab'}), {commands} = ui, preferences = sessionScope(ui), toaster = toast.install(ui), n = nook.install(ui, {toast: toaster});
     // Speed, Volume and Repeat are preferences (values the person chooses; `quick` puts them in the nook), kept for this
     // session only; Chapter, Sleep timer and Bookmark are commands whose params the nook asks for
     const pct = x => `${x}%`, chapter = cell(3);

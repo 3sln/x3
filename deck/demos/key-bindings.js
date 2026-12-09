@@ -1,5 +1,4 @@
 import {adopt} from './adopt.js';
-import {commandSystem} from './command-system.js';
 import {explain} from './explain.js';
 
 // A mailbox you drive from the keyboard: J/K move, the sequences G I and G S switch folders, ? shows
@@ -12,7 +11,7 @@ const MAIL = {
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
-    const {bindings, flags} = commandSystem(ui);
+    const {bindings, flags} = ui;
     const {steps, narrate} = explain(container);
     const k = c => `<kbd>${bindings.format(c)}</kbd>`;
     container.append(steps(

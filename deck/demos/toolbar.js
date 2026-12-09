@@ -1,6 +1,5 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {commandSystem} from './command-system.js';
 import * as toolbar from '@3sln/ui/toolbar';
 import * as select from '@3sln/ui/select';
 import {cell, derive} from '@3sln/dodo/reactive';
@@ -9,8 +8,8 @@ import {cell, derive} from '@3sln/dodo/reactive';
 // entry in More share one state. The pane width stands in for a window being resized.
 export default driver => {
   driver.panel('Editor', (container, signal) => {
-    const ui = adopt(container), {commands, bindings} = commandSystem(ui);
-    toolbar.install(ui, {commands});
+    const ui = adopt(container), {commands, bindings} = ui;
+    toolbar.install(ui);
     select.install(ui);
     const {steps, narrate} = explain(container);
     const mod = bindings.format('Mod+B');

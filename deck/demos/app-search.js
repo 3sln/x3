@@ -1,6 +1,5 @@
-import {adopt} from './adopt.js';
+import {adopt, sessionScope} from './adopt.js';
 import {explain} from './explain.js';
-import {commandSystem} from './command-system.js';
 import * as appSearch from '@3sln/ui/app-search';
 
 // An audiobook app's header search. Two parts of the app provide results: the library (documents the
@@ -17,7 +16,7 @@ const STORE = ['Coffee and Cardamom', 'The Tide Clock', 'Garden of Small Things'
 
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), {commands, preferences} = commandSystem(ui), search = appSearch.install(ui, {commands});
+    const ui = adopt(container), {commands} = ui, preferences = sessionScope(ui), search = appSearch.install(ui);
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Type <code>cafe</code>. Your library answers at once (accents don’t matter); the store’s results arrive a moment later in their own section, and nothing already shown moves.',
@@ -47,7 +46,6 @@ export default driver => {
     const has = (title, q) => title.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(q.toLowerCase());
 
     offs.push(
-      search.provide(preferences.source()),
       search.provide({id: 'library', label: 'Your library', order: 9, documents: () => LIBRARY,
         open: doc => { play(doc.title); say(`“${doc.title}” is in your library, so it plays straight away.`); }}),
       search.provide({id: 'store', label: 'Store', order: 5, minQuery: 2, slowAfter: 1200,

@@ -1,33 +1,34 @@
 ---
 title: Key bindings
 summary: "Bind keyboard shortcuts and sequences, pick the right binding for the current context, and format keys for display on every platform and layout."
-tags: [command-system]
+tags: [core]
 slug: key-bindings
 ---
 
 # Key bindings
 
-`@3sln/ui/key-bindings` is the keyboard shortcut registry. Bind an action to a chord like `Mod+K`, a key like `?`, or a sequence like `g h`. The registry decides which binding fires, and ignores keys that belong to a text field, an IME, a focused button or an open dialog. The same bindings feed tooltips (`aria-keyshortcuts`), help sheets and key-hint overlays.
+`ui.bindings` is the keyboard shortcut registry. Bind an action to a chord like `Mod+K`, a key like `?`, or a sequence like `g h`. The registry decides which binding fires, and ignores keys that belong to a text field, an IME, a focused button or an open dialog. The same bindings feed tooltips (`aria-keyshortcuts`), help sheets and key-hint overlays.
 
-For actions that also appear in menus, toolbars or a palette, register a [command](./?c=%2Fcommands.md) with `keys: [...]` and pass this driver to the commands driver as `bindings`: it binds them here for you. Call `bind()` directly for keys that have no command.
+For actions that also appear in menus, toolbars or a palette, register a [command](./?c=%2Fcommands.md) with `keys: [...]`: `ui.commands` binds them here for you. Call `bind()` directly for keys that have no command.
 
 <deck-demo id="x3ui-key-bindings" src="/demos/key-bindings.js"></deck-demo>
 
 ## Setup
 
 ```js
-import * as keyBindings from '@3sln/ui/key-bindings';
-const kb = keyBindings.install(ui);
+import {install} from '@3sln/ui';
+const ui = install(document, {bindings: {platform, layout}});   // `bindings` is optional
+const kb = ui.bindings;
 ```
 
-| Option | Gives |
+| `bindings` option | Gives |
 |---|---|
 | `platform` | a boolean (is Mac) or a platform string; default `navigator.platform` |
 | `layout` | any `{get(code)}`, standing in for `navigator.keyboard.getLayoutMap()` |
 
-`keyBindings.install(ui)` returns the same driver for that `ui` on every call (a development build warns when the options differ). Open [layers](./?c=%2Fplace-layers.md) of that `ui` pause its bindings. The commands driver, the keymap and the nook take this driver as their `bindings` option ([Install](./?c=%2Finstall.md)).
+Open [layers](./?c=%2Fplace-layers.md) of that `ui` pause its bindings. The keymap and the nook use `ui.bindings` themselves ([Install](./?c=%2Finstall.md)).
 
-Core needs no key-bindings driver to show shortcuts: tooltips format `aria-keyshortcuts`, and [menu](./?c=%2Fmenu.md) items format their `keys`, for the platform and locale.
+Core needs no binding to show shortcuts: tooltips format `aria-keyshortcuts`, and [menu](./?c=%2Fmenu.md) items format their `keys`, for the platform and locale.
 
 ```js
 const off = kb.bind({
@@ -52,7 +53,7 @@ kb.bind({command: 'player.rate', keys: 'Shift+R'});                    // asks f
 kb.bind({command: 'player.toggle', keys: 'k', when: null});   // anywhere, even where the command's own `when` does not hold
 ```
 
-A record with `command` runs that command through the [commands driver](./?c=%2Fcommands.md), and takes its label, group and availability from the command. Without its own `when` it follows the command's; `when: null` means "always". `args` is the payload for the command's params, by field id (`{rate: 2}`); records list with the values as their fields show them ("Speed: 2×"). A record without `args` for a command with params leaves them to be asked: the [command palette](./?c=%2Fcommand-palette.md), when installed, opens at them; otherwise the params' defaults are used.
+A record with `command` runs that command through [`ui.commands`](./?c=%2Fcommands.md), and takes its label, group and availability from the command. Without its own `when` it follows the command's; `when: null` means "always". `args` is the payload for the command's params, by field id (`{rate: 2}`); records list with the values as their fields show them ("Speed: 2×"). A record without `args` for a command with params leaves them to be asked: the [command palette](./?c=%2Fcommand-palette.md), when installed, opens at them; otherwise the params' defaults are used.
 
 A command's own `keys` list becomes its **default records**: its plain keys are one record whose id is the command's name, and each `{keys, args?, when?}` entry is a record of its own (`player.seek#1`, …). The [keymap](./?c=%2Fkeymap.md) saves the user's changes to these records and the records users create.
 
@@ -110,7 +111,7 @@ kb.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
 | `list({command}?)` | every record, or one command's: `[{id, command, args, arg, label, group, priority, keys, display, when, own, whenLabels, live, user, custom}]`. `own` is `'record'` or `'user'` when the record has its own condition |
 | `bindings` | `list()` as a Cell: dirty when a record, a remap, a `when` or a command's state changes |
 | `remap(id, keys \| {keys?, when?, args?})` | a user override of a record (keys, condition, value), in memory only (`null` clears); the keymap saves them |
-| `provide(source)` | the command source `command` records use; the commands driver provides itself |
+| `provide(source)` | the command source `command` records use; `ui.commands` provides itself |
 | `cancel()`, `pending` | end a waiting sequence; whether one is waiting |
 | `formatAria(value)` | an `aria-keyshortcuts` value as display text (`Control+K` is `⌃K` on Mac) |
 | `handle(event)` | the keydown handler, for another document or event source |
@@ -129,12 +130,12 @@ A binding is skipped when:
 - a blocking layer is open and the binding is not in it (unless `overLayers`). A modal dialog, a non-passive popover or a menu pauses app keys; a passive hint does not. A binding whose `target` is inside the top blocking layer still runs, and a command binding follows its command's [availability](./?c=%2Fcommands.md);
 - its `target` sits in a dialog or popover that is not open.
 
-The driver reads `ui.layers` (see [layers](./?c=%2Fplace-layers.md)). For your own registry, pass a layers instance (its `blocking`, `all` and `inClosed` are read) or a `() => boolean` as `createKeys({layers})` or `configure({layers})`.
+The driver reads `ui.layers` (see [layers](./?c=%2Fplace-layers.md)). To change it, pass a layers instance (its `blocking`, `all` and `inClosed` are read) or a `() => boolean` as `configure({layers})`.
 
 Bindings run in the bubble phase, so calling `preventDefault()` in an earlier handler stops them.
 
 ## Separate registries and testing
 
-There is one key-bindings driver per `ui`, so an iframe's document has its own. `createKeys({window, platform, layers, layout})` makes an independent registry, for tests.
+There is one `ui.bindings` per `ui`, so an iframe's document has its own.
 
 To test both platforms, pass `platform` or set `navigator.platform` before creating the registry, and assert `isMac`. The platform is read when first needed.

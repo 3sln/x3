@@ -1,13 +1,13 @@
 ---
 title: Player controls
-summary: "A seek scrubber, speed radios and the OS media session over a transport, for any audio or video player, and optionally the player verbs as commands."
+summary: "A seek scrubber, speed radios and the OS media session over a transport, for any audio or video player, and the player verbs as commands."
 tags: [composition]
 slug: player-controls
 ---
 
 # Player controls
 
-`@3sln/ui/player-controls` connects any player (an `<audio>` element, a custom engine) to a scrubber, a speed control and the OS media controls. They talk to a transport and need nothing else. With the [command system](./?c=%2Fcommands.md), `@3sln/ui/player-controls/commands` adds the player's verbs as commands, for keys, the palette and the [nook](./?c=%2Fnook.md).
+`@3sln/ui/player-controls` connects any player (an `<audio>` element, a custom engine) to a scrubber, a speed control and the OS media controls. They talk to a transport and need nothing else. The player's verbs are [commands](./?c=%2Fcommands.md) too, for keys, the palette and the [nook](./?c=%2Fnook.md).
 
 <deck-demo id="x3ui-player-controls" src="/demos/player-controls.js"></deck-demo>
 
@@ -27,12 +27,13 @@ const offs = [
 
 | Member | |
 |---|---|
+| `attach(transport, options)` | register the player commands for the transport with options (below); returns a disposer |
 | `radios(group, transport, options)` | the transport's speed as a radio group; returns a disposer |
 | `session(transport, options)` | connect the OS media session; returns a disposer |
 | `css.scrubber` | the scrubber's stylesheet (it adopts it itself) |
 | `dispose()` | |
 
-`mediaSession(ui, transport, options)` is `session` unbound, for use without `install()`. `RATES` is the default list of speeds, `[0.8, 1, 1.25, 1.5, 2]`.
+`mediaSession(ui, transport, options)` is `session` unbound, for use without `install()`. `RATES` is the default list of speeds, `[0.8, 1, 1.25, 1.5, 2]`. `KEYS` and `SCOPED_KEYS` are the commands' default keys.
 
 ## Transport
 
@@ -92,16 +93,15 @@ Connects the transport to the OS media controls (lock screen, headset buttons, n
 - `metadata: snapshot => ({title, artist, album, artwork})` (default: the title) is sent with playback state on every change. Position is sent when it jumps or when the rate, duration or play state changes, and never while the duration is unknown.
 - Disposing clears every handler, the metadata, the position and the playback state.
 
-## With the command system: `playerCommands(ui, transport, options) -> dispose`
+## The player commands: `controls.attach(transport, options) -> dispose`
 
-`@3sln/ui/player-controls/commands` registers the player verbs with a [commands](./?c=%2Fcommands.md) driver, so buttons (`bind()` or `data-command`), the command palette, the [nook](./?c=%2Fnook.md) and the keyboard run the same transport. The scrubber, the radios and the session don't need it.
+The player verbs are registered in `ui.commands`, so buttons (`bind()` or `data-command`), the command palette, the [nook](./?c=%2Fnook.md) and the keyboard run the same transport. A connected `<x3ui-player-scrubber>` with a transport, `radios()` and `session()` register them with the defaults while attached; `controls.attach(transport, options)` registers them with options instead.
 
 ```js
-import {playerCommands} from '@3sln/ui/player-controls/commands';
-
 playerElement.tabIndex = -1;                  // a click on the player's own text puts focus in it
+const {flags} = ui;
 flags.track(playerElement, 'player');         // player.focused: focus is inside the player
-offs.push(playerCommands(ui, transport, {commands: cmd, quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}));
+offs.push(controls.attach(transport, {quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}));
 ```
 
 The commands hold no state: Play/Pause is a label cell, and a verb that takes a value has one [param](./?c=%2Fcommands.md) whose `default` is the transport's current value, so the palette or the nook's strip starts there. Every verb is disabled with the reason "Nothing is loaded" until the transport is loaded; your own `when` cell is checked separately, so its reasons show too. It doesn't touch the OS media session.
@@ -117,11 +117,10 @@ The commands hold no state: Play/Pause is a label cell, and a verb that takes a 
 | `player.sleep` | `sleep`: a choice of `off`, `15`, `30`, `chapter`, default the current timer; only if the transport has `setSleep` | none |
 | `player.next`, `player.prev` | none; only if the transport has them | `MediaTrackNext`, `Shift+N`; `MediaTrackPrevious`, `Shift+P` |
 
-`cmd.invoke('player.seek', {time: 90})` seeks to 1:30; a shortcut can carry the same payload (`{keys: 'Shift+1', args: {rate: 1}}`). The rate is the transport's: to keep a speed across sessions, define a [preference](./?c=%2Fpreferences.md) and set the transport from it.
+`ui.commands.invoke('player.seek', {time: 90})` seeks to 1:30; a shortcut can carry the same payload (`{keys: 'Shift+1', args: {rate: 1}}`). The rate is the transport's: to keep a speed across sessions, define a [preference](./?c=%2Fpreferences.md) and set the transport from it.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `commands` | required | The commands driver |
 | `prefix` | `player` | Command name prefix |
 | `when` | none | A `Cell<boolean>` every verb needs, in addition to a loaded transport (e.g. `flags.cell('player.visible')`) |
 | `focused` | none | A `Cell<boolean>`, true while focus is inside the player (`flags.track(el, 'player')`, then `flags.cell('player.focused')`). `Space`, the arrows and their Shift forms work only then; without it they stay unbound, so the page keeps them |

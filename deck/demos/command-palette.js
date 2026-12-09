@@ -1,6 +1,5 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {commandSystem} from './command-system.js';
 import {install} from '@3sln/ui/command-palette';
 import * as km from '@3sln/ui/keymap';
 import {cell, derive} from '@3sln/dodo/reactive';
@@ -10,7 +9,7 @@ import {cell, derive} from '@3sln/dodo/reactive';
 // with params asks each one in the same field, then runs with the values.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), {commands, flags, bindings} = commandSystem(ui), palette = install(ui, {commands, keymap: km.install(ui, {commands})});
+    const ui = adopt(container), {commands, flags, bindings} = ui, palette = install(ui, {keymap: km.install(ui)});
     const {steps, narrate} = explain(container);
     container.append(steps(
       `Press <kbd>${bindings.format('Mod+K')}</kbd> (or click <b>Commands</b>) and type <code>prev</code>. Pick <b>Show previews</b>: it runs, and its name now reads <b>Hide previews</b>.`,

@@ -4,12 +4,12 @@ import {laneHtml, headHtml, toolsHtml, headLabel, rulerHtml, morph} from './view
 
 // The timeline's state and geometry: the model (tracks and clips, with undo), the selection, the
 // playhead, and zoom that stays anchored on a point. Other modules add the grid, detail and commands.
-export function createApp({ui, cmd, flags, say, cv, signal, toast, keyHints = {}}) {
+export function createApp({ui, say, cv, signal, toast, keyHints = {}}) {
   const $ = s => cv.querySelector(s);
   const scroll = $('#scroll'), grid = $('#grid'), ruler = $('#ruler'), clock = $('#clock');
   const probe = n => $(`#probe-${n}`);
   const app = {
-    ui, cmd, flags, say, cv, scroll, grid, signal, toast, keyHints,
+    ui, say, cv, scroll, grid, signal, toast, keyHints,
     doc: cell(makeTracks()), sel: cell([]), history: cell([]), playing: cell(false), sec: cell(14), cursorTrack: cell('t1'), zoomRatio: cell(1),
     px: 8, fit: 8, max: 48, fitMode: true, active: null, anchor: null, ph: 14, mode: false, timers: new Set(), target: null,
   };

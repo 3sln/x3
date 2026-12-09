@@ -5,7 +5,7 @@ import {stateOf} from './data.js';
 // the keyboard all read it, so they always agree on the label and what is available. Whether the target
 // tracks are muted or soloed is the view's own state (`app.muted`, `app.soloed`): it presses its own buttons.
 export function installCommands(app) {
-  const {cmd, flags, doc, sel, playing, history, sec, cursorTrack, zoomRatio} = app;
+  const {ui: {commands: cmd, flags}, doc, sel, playing, history, sec, cursorTrack, zoomRatio} = app;
   // keys work wherever focus is in the view (grid, toolbars); Space stays the grid's, since on a toolbar button it presses the button
   const inView = flags.cell('timeline.focused'), inGrid = flags.cell('timeline-grid.focused');
   const key = (keys, when = inView) => ({keys, when});

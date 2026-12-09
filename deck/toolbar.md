@@ -7,7 +7,7 @@ slug: toolbar
 
 # Toolbar
 
-A toolbar is a row of actions that never wraps or overflows. When space runs out, the lowest-priority buttons fold into a **More** menu. `install(ui, {commands})` from `@3sln/ui/toolbar` defines `<x3ui-toolbar>` and returns its driver (`commands`, the [commands](./?c=%2Fcommands.md) driver its `data-command` buttons bind to; `css.toolbar`, the bar's stylesheet, which it adopts itself; `dispose()`).
+A toolbar is a row of actions that never wraps or overflows. When space runs out, the lowest-priority buttons fold into a **More** menu. `install(ui)` from `@3sln/ui/toolbar` defines `<x3ui-toolbar>` and returns its driver (`css.toolbar`, the bar's stylesheet, which it adopts itself; `dispose()`). Its `data-command` buttons bind to `ui.commands` ([commands](./?c=%2Fcommands.md)).
 
 <deck-demo id="x3ui-toolbar" src="/demos/toolbar.js"></deck-demo>
 
@@ -27,7 +27,8 @@ import * as toolbar from '@3sln/ui/toolbar';
 import {cell} from '@3sln/dodo/reactive';
 
 const ui = install(document);
-toolbar.install(ui, {commands: cmd});   // cmd: the commands driver (see Install)
+toolbar.install(ui);
+const cmd = ui.commands;
 const bold = cell(false);                // the app's own state
 cmd.register({name: 'doc.bold', label: 'Bold', icon: 'bold', run: () => bold.setValue(!bold.getValue())});
 const boldBtn = document.querySelector('[data-command="doc.bold"]');
@@ -59,7 +60,7 @@ Adding or removing children lays the bar out again. Call `refresh()` after chang
 Folded buttons appear as entries in an [`<x3ui-menu>`](./?c=%2Fmenu.md):
 
 - The label comes from the button's `aria-label` or text, and the icon is kept. Plain and checkable entries share one text column.
-- A button's shortcut (its `aria-keyshortcuts`, which the commands driver sets from the command's keys) shows as the entry's platform-formatted hint and `aria-keyshortcuts`, as in any [menu](./?c=%2Fmenu.md).
+- A button's shortcut (its `aria-keyshortcuts`, which `ui.commands` sets from the command's keys) shows as the entry's platform-formatted hint and `aria-keyshortcuts`, as in any [menu](./?c=%2Fmenu.md).
 - On a phone the menu is a bottom sheet titled with the toolbar's `aria-label`.
 - A toggle button (`aria-pressed`) becomes a `menuitemcheckbox`.
 - A pressed button with a `value` (`<button value="left" data-command="doc.align" aria-pressed="true">`, one per option of a command whose param is a choice; the app sets `aria-pressed` on the current one) becomes a `menuitemradio`, checked on the pressed one.
@@ -67,7 +68,7 @@ Folded buttons appear as entries in an [`<x3ui-menu>`](./?c=%2Fmenu.md):
 
 With [commands](./?c=%2Fcommands.md), wire the command and nothing else:
 
-- The toolbar binds every button with `data-command="name"` (`cmd.bind`, on the commands driver the toolbar was installed with): its label (when the button has none), its shortcut and a disabled reason. A `<button value>` passes its value as the command's one param. Pressed state (`aria-pressed`) is the app's own, set from its own cell.
+- The toolbar binds every button with `data-command="name"` (`ui.commands.bind`): its label (when the button has none), its shortcut and a disabled reason. A `<button value>` passes its value as the command's one param. Pressed state (`aria-pressed`) is the app's own, set from its own cell.
 - The button and its menu entry update together when the command changes, from a key press, another surface or code. Either one runs the command once.
 - A [preference](./?c=%2Fpreferences.md) in the bar is a field: its control from the adaptive fields driver (`fl.control(prefs.field(id), {cell: prefs.cell(id), set: v => prefs.set(id, v), surface: 'row'})`) edits the preference and folds like any other field.
 - A quiet button that is unavailable dims its icon and label, never its focus ring. A command that is unavailable shows its reason (`aria-description`) wherever the control is: the tooltip reads "Undo — Nothing to undo" (hover and keyboard focus), and the entry in More shows the reason under its label. The entry stays reachable with the arrow keys and cannot be activated.

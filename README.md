@@ -4,7 +4,7 @@ Shared design system, styling runtime and custom elements for 3sln apps.
 
 The documentation lives in the deck cards under [`deck/`](deck/). Read them as Markdown on GitHub (start with [`deck/overview.md`](deck/overview.md)), or run the deck site with search and demos (below).
 
-Status: core, the theme generator, the command system and the compositions (quick pick, command palette, app search, keymap, toolbar, toasts, select, preferences, player controls, nook, tours, feedback) are built. The package is private and unpublished.
+Status: core (with the commands, key bindings, app context flags and preferences registries), the theme generator and the compositions (quick pick, command palette, app search, keymap, toolbar, toasts, select, player controls, nook, tours, feedback) are built. The package is private and unpublished.
 
 ## Run the docs
 

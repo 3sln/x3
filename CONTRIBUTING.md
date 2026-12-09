@@ -21,7 +21,7 @@ Run the docs as the [README](README.md) describes.
 5. **Write a card and a demo.** Both are required (see below).
 6. **Run the checks** (below).
 
-Core, the drivers and leaf controls don't use dodo. A composition that renders a list which changes while someone works in it (the preferences screen, the keymap editor) renders with dodo through `src/internal/dodo.js`: `dodoFor(options.dodo)` gives the app's instance, else one shared instance loaded on first render. Take `dodo` as an install option. Apps built on dodo use these elements and sheets unchanged.
+Core, the drivers and leaf controls don't use dodo. A screen that renders a list which changes while someone works in it (the preferences screen, which core loads lazily, and the keymap editor) renders with dodo through `src/internal/dodo.js`: `dodoFor(options.dodo)` gives the app's instance, else one shared instance loaded on first render. Take `dodo` as an install option (for the preferences screen, `install(document, {dodo})`). Apps built on dodo use these elements and sheets unchanged.
 
 ## Card and demo
 
@@ -102,7 +102,7 @@ Prefixes and naming are in [Conventions](deck/conventions.md). Also:
 
 - Icon keys are semantic, never glyph names.
 - No product names in shared tokens (`--x3-overlay-inset-bottom`, not a nook token).
-- The app context flags, key bindings and commands drivers, `ui.layers`, `ui.place`, `ui.motion`, `ui.icons` and the `--x3-*` tokens are stable API. Announce any rename or removal.
+- `ui.flags`, `ui.bindings`, `ui.commands`, `ui.prefs`, `ui.layers`, `ui.place`, `ui.motion`, `ui.icons` and the `--x3-*` tokens are stable API. Announce any rename or removal.
 
 ## Nook lab
 

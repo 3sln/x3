@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {install, memoryStore} from '@3sln/ui';
 
 // Demo-local helper (not library API). The deck mounts every demo panel in a shadow root, which
 // does not inherit the document's x3 sheets, so each demo adopts what it uses explicitly:
@@ -12,4 +12,11 @@ export function adopt(container, ...names) {
   const want = [ui.css.norm, ui.css.base, ui.css.anim, ...names.map(n => ui.css[n])].filter(Boolean);
   root.adoptedStyleSheets = [...want, ...root.adoptedStyleSheets.filter(s => !want.includes(s))];
   return ui;
+}
+
+// Demo-local helper (not library API): a `session` preference scope (in memory: gone on reload) next to
+// `local`, the default. Several demos share a page, so an existing session store is kept.
+export function sessionScope(ui) {
+  if (!ui.prefs.stores.session) ui.prefs.configure({stores: local => ({...ui.prefs.stores, local, session: memoryStore()}), scope: 'local'});
+  return ui.prefs;
 }

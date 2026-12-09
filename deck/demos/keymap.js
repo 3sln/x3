@@ -1,6 +1,5 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {commandSystem} from './command-system.js';
 import * as km from '@3sln/ui/keymap';
 import {cell} from '@3sln/dodo/reactive';
 
@@ -10,7 +9,7 @@ import {cell} from '@3sln/dodo/reactive';
 // remove and add them. Changes are saved for this app ("deck-keymap-demo"), so they survive a reload.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), {bindings, commands, flags} = commandSystem(ui), keymap = km.install(ui, {commands});
+    const ui = adopt(container), {bindings, commands, flags} = ui, keymap = km.install(ui);
     const {steps, narrate} = explain(container);
     const k = c => `<kbd>${bindings.format(c)}</kbd>`;
     const held = fam => (fam === 'Alt' ? (bindings.isMac ? '⌥' : 'Alt') : bindings.isMac ? '⌘' : 'Ctrl');

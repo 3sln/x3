@@ -1,14 +1,12 @@
 import {fillMenu} from '@3sln/ui';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {commandSystem} from './command-system.js';
 import {fromMediaElement, snapshot, install, RATES} from '@3sln/ui/player-controls';
-import {playerCommands} from '@3sln/ui/player-controls/commands';
 import {derive} from '@3sln/dodo/reactive';
 
 // A small audiobook player: one <audio> element (a generated 90 s tone in three 30 s chapters, no files)
 // wrapped in a transport. The scrubber, the speed control and the OS media controls talk to that transport
-// directly; the buttons and keys are player commands (the optional command-system layer) over the same transport.
+// directly; the buttons and keys are the player commands attached to the same transport.
 const wav = seconds => {
   const rate = 8000, n = seconds * rate, b = new DataView(new ArrayBuffer(44 + n));
   const put = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
@@ -22,7 +20,7 @@ const FROM = {key: 'from the keyboard', control: 'from a button'};
 
 export default driver => {
   driver.panel('Player', (container, signal) => {
-    const ui = adopt(container), {commands, flags} = commandSystem(ui), media = install(ui);
+    const ui = adopt(container), {commands, flags} = ui, media = install(ui);
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Press <b>Play</b>. The time, the scrubber and your system\'s media controls (lock screen, headset, media keys) all follow.',
@@ -67,8 +65,8 @@ export default driver => {
     // the plain controls: they need only the transport
     q('x3ui-player-scrubber').transport = tr;
     const offs = [() => base.dispose(), media.session(tr, {policy: 'chapter'}), media.radios(q('#rates'), tr)];
-    // the optional command layer: buttons, keys, the palette and the nook run the same transport's verbs
-    offs.push(playerCommands(ui, tr, {commands, quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}), commands.bindAll(app), flags.track(app, 'player'));
+    // the player commands: buttons, keys, the palette and the nook run the same transport's verbs
+    offs.push(media.attach(tr, {quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}), commands.bindAll(app), flags.track(app, 'player'));
     // a phone: the speed is one button (the current rate) that opens the choices as a sheet, not a row of five
     const menu = q('#ratemenu'), rateBtn = q('#ratebtn'), x = r => `${ui.i18n.number(container, r)}×`;
     const paintRate = () => {

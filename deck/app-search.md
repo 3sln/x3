@@ -16,7 +16,7 @@ import {install} from '@3sln/ui';
 import * as appSearch from '@3sln/ui/app-search';
 
 const ui = install(document);
-const search = appSearch.install(ui, {commands: cmd});   // cmd: the commands driver; also defines <x3ui-app-search>
+const search = appSearch.install(ui);   // also defines <x3ui-app-search>
 search.provide({id: 'catalogue', label: 'Books', search: (text, {signal}) => api.discover(text, {signal})});
 ```
 
@@ -24,7 +24,7 @@ search.provide({id: 'catalogue', label: 'Books', search: (text, {signal}) => api
 <x3ui-app-search commands keys="Mod+K" placeholder="Search"></x3ui-app-search>
 ```
 
-`install(ui, {commands, engine})` returns the search driver: `provide`, `configure`, `sources()`, `refresh`, `open`, `pick`, `engine`, `commands`, `css` (empty) and `dispose()`. `commands` is the [commands](./?c=%2Fcommands.md) driver; without it the search shows no commands and `<x3ui-app-search keys>` registers no shortcut. The examples below call the driver `search`.
+`install(ui, {engine})` returns the search driver: `provide`, `configure`, `sources()`, `refresh`, `open`, `pick`, `engine`, `css` (empty) and `dispose()`. Its commands are `ui.commands` ([commands](./?c=%2Fcommands.md)). The examples below call the driver `search`.
 
 ## Sources
 
@@ -47,7 +47,7 @@ search.provide({id: 'chapters', label: 'Chapters',
 A source's query function is `search(text, {signal})`, not `run`: a [quick pick](./?c=%2Fpick.md) source uses `run`, and the search wraps its sources into pick sources for you. `open(doc, row)` runs when a row is picked (`doc` is the indexed document, or the row for a retrieving source).
 
 - `provide()` returns a disposer. Providing the same `id` again **stacks**: the newest is used, and disposing it restores the one beneath.
-- [Preferences](./?c=%2Fpreferences.md) provide a source of their own: `search.provide(prefs.source())`, the "Preferences" section. Its rows keep their live control and change a preference in place, and a linked preference gets an "Open in Preferences" button (see [Preferences](./?c=%2Fpreferences.md)).
+- [Preferences](./?c=%2Fpreferences.md) are a source from the start (id `preferences`), the "Preferences" section. Its rows keep their live control and change a preference in place, and a linked preference gets an "Open in Preferences" button (see [Preferences](./?c=%2Fpreferences.md)).
 - Pick source options also work: `minQuery` (default 1), `debounce`, `timeout`, `slowAfter`, `limit`.
 - A document source is indexed on its first query, and again after `search.refresh(id)`. If indexing fails, the next query retries it.
 
@@ -88,7 +88,7 @@ Each row shows its icon, its name and its details: for a command, its group (wit
 
 ## Commands and the top hit
 
-With `commands` (an attribute, or an option to `search.pick`), the commands driver's registry becomes a section, and:
+With `commands` (an attribute, or an option to `search.pick`), `ui.commands` becomes a section, and:
 
 - A top hit shows one available command, decided with the first paint so it never appears late.
 - Typing `>` narrows to commands; `>` alone suggests some.

@@ -1,8 +1,7 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {commandSystem} from './command-system.js';
 import {cell} from '@3sln/dodo/reactive';
-import {defaultRule} from '@3sln/ui/adaptive-fields';
+import {install as installFields, defaultRule} from '@3sln/ui/adaptive-fields';
 
 // A podcast app's sleep-timer panel, built from field schemas. Fields of every built-in type, plus "Stop after":
 // a `duration` type the app adds once (format, parse, validate and its own control), and from then on every
@@ -10,7 +9,7 @@ import {defaultRule} from '@3sln/ui/adaptive-fields';
 // surface, with an override and a resolver rule to switch on.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const ui = adopt(container), {fields: fl} = commandSystem(ui);
+    const ui = adopt(container), fl = installFields(ui);
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Press <b>−5</b> or <b>+5</b>, or type <code>45:00</code> in <b>Stop after</b>: the app’s own <code>duration</code> type parses and checks it.',

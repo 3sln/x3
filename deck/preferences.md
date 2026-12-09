@@ -16,11 +16,7 @@ Preferences belong to one app. Another app on the same origin never sees them.
 <deck-demo id="x3ui-preferences" src="/demos/preferences.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
 ```js
-import * as adaptiveFields from '@3sln/ui/adaptive-fields';
-import * as preferences from '@3sln/ui/preferences';
-
-const fl = adaptiveFields.install(ui);
-const prefs = preferences.install(ui, {fields: fl});
+const prefs = ui.prefs;   // ui = install(document)
 prefs.define([
   {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', keywords: ['font'],
     options: [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}]},
@@ -37,19 +33,13 @@ prefs.cell('reader.size').onDirty(() => document.body.dataset.size = prefs.cell(
 
 ## Install
 
-`preferences.install(ui, options)` returns the preferences driver (called `prefs` here) and defines `<x3ui-preferences>`.
+`install(document)` sets up the registry as `ui.prefs` (called `prefs` here) and defines `<x3ui-preferences>`. Configure it with `install(document, {prefs: {stores, scope, link}})` or later with `ui.prefs.configure({stores, scope, link})`; preferences already defined follow.
 
 | Option | Gives | Default |
 |---|---|---|
-| `fields` | the [adaptive fields](./?c=%2Fadaptive-fields.md) driver: types, validation, controls | required |
 | `stores` | `{[scope]: store}`: where values live, by scope token (see Scopes and stores); or `local => ({…})`, given the built-in `localStorage` store | `{local}`: this device's `localStorage` |
 | `scope` | the scope a preference without one uses | the only store, when there is exactly one |
-| `commands` | the [commands](./?c=%2Fcommands.md) driver a `{command, args}` link runs through; search shows its keys for Mod+Enter | links are hrefs only |
 | `link(def)` | where a preference lives in your app's own preferences UI, e.g. `d => '/preferences#' + d.id` | no links |
-| `keymap` | the screen lists "Keyboard shortcuts", opening the [keymap](./?c=%2Fkeymap.md) editor | no entry |
-| `app` | the id the local store keys by | `ui.app` |
-| `toast` | the [toast](./?c=%2Ftoast.md) driver: "Reset all" offers Undo there | an inline Undo until the next edit |
-| `dodo` | the [dodo](https://github.com/3sln/dodo) instance `<x3ui-preferences>` renders with | one instance shared by every @3sln/ui screen, loaded when the first screen renders |
 
 ## Define
 
@@ -95,10 +85,9 @@ Events: `change` (any value, status or `when` moved; once per microtask), `regis
 A scope is a token you choose; the library reads nothing into it. `stores` maps each token to a store, and a preference's `scope` names one:
 
 ```js
-import {memoryStore} from '@3sln/ui/preferences';
+import {memoryStore} from '@3sln/ui';
 
-const prefs = preferences.install(ui, {
-  fields: fl,
+prefs.configure({
   stores: local => ({device: local, account: accountStore, session: memoryStore()}),
   scope: 'device',                                   // a preference without a scope
 });
@@ -146,19 +135,15 @@ The preferences screen, built from the listed preferences. Give it a width: it l
 - **Narrow** (under 40rem): the groups as a list; a group opens as its own view with a Back button. **Wide:** the groups beside the open group.
 - A filter field finds preferences across groups by label, group, description and keywords.
 - Each row shows the label, description, the control and its save state: "Saving…" while a write is pending, "Saved" once an async write settles, "Not saved: reason" on failure. A row whose store is not the default scope's, and has a `where`, shows that text.
-- A preference that differs from its default shows a Reset button; "Reset all" at the foot asks first, then offers Undo (a toast when the app passes a `toast` driver, else an inline line). When a store refuses a reset, the foot says how many preferences did not reset and why, and Undo restores only what did reset.
-- With `keymap`, the list ends with "Keyboard shortcuts", shown with a fine pointer or once the session has used a hardware key.
+- A preference that differs from its default shows a Reset button; "Reset all" at the foot asks first, then offers Undo (a toast when the [toast](./?c=%2Ftoast.md) composition is installed, else an inline line). When a store refuses a reset, the foot says how many preferences did not reset and why, and Undo restores only what did reset.
+- With the [keymap](./?c=%2Fkeymap.md) composition installed, the list ends with "Keyboard shortcuts", shown with a fine pointer or once the session has used a hardware key.
 - Added, removed, reordered and changed preferences update the rows in place: the control in use keeps focus and the list keeps its scroll position.
 
 Attribute and property `group` opens a group by its label. `el.ready` resolves once the screen has rendered. A `#…` link from search or the command palette changes the hash of the document the screen lives in (`prefs.open(id)`).
 
 ## Search
 
-```js
-search.provide(prefs.source({label, order}));   // id 'preferences'
-```
-
-Search finds preferences by label, group, description and keywords, and shows each with its value (a toggle with its switch). Each row keeps its live control (a switch, a select, a slider) beside it. Picking a toggle flips it and leaves the search open; any other preference asks for the new value in the same field: the field names the current value, and the empty list says the format.
+[App search](./?c=%2Fapp-search.md) has the preferences as a source of its own (id `preferences`). Search finds preferences by label, group, description and keywords, and shows each with its value (a toggle with its switch). Each row keeps its live control (a switch, a select, a slider) beside it. Picking a toggle flips it and leaves the search open; any other preference asks for the new value in the same field: the field names the current value, and the empty list says the format.
 
 A linked preference also gets an "Open <label> in Preferences" button beside its row. It opens the preference where your app keeps it (`link`), and so do Mod+Enter and → at the end of the typed text; the button is not in the Tab order, and the row itself never navigates.
 

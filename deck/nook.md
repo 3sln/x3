@@ -19,11 +19,6 @@ Install the nook, wrap the app in `<x3ui-nook-frame>`, register [commands](./?c=
 
 ```js
 import {install} from '@3sln/ui';
-import * as appContextFlags from '@3sln/ui/app-context-flags';
-import * as keyBindings from '@3sln/ui/key-bindings';
-import * as adaptiveFields from '@3sln/ui/adaptive-fields';
-import * as commands from '@3sln/ui/commands';
-import * as preferences from '@3sln/ui/preferences';
 import * as toast from '@3sln/ui/toast';
 import * as keymap from '@3sln/ui/keymap';
 import * as appSearch from '@3sln/ui/app-search';
@@ -32,13 +27,8 @@ import {cell, derive} from '@3sln/dodo/reactive';
 
 const ui = install(document);
 const playing = cell(false);                          // the app's own state
-const kb = keyBindings.install(ui);
-const cmd = commands.install(ui, {bindings: kb, flags: appContextFlags.install(ui)});
-const prefs = preferences.install(ui, {fields: adaptiveFields.install(ui)});
-const n = nook.install(ui, {
-  commands: cmd, preferences: prefs, toast: toast.install(ui),
-  keymap: keymap.install(ui, {commands: cmd}), search: appSearch.install(ui, {commands: cmd}),
-});
+const {commands: cmd, prefs, flags} = ui;
+const n = nook.install(ui, {toast: toast.install(ui), keymap: keymap.install(ui), search: appSearch.install(ui)});
 cmd.register([
   {name: 'go.library', label: 'Library', icon: 'book', group: 'Go to', quick: 20, run: showLibrary},
   {name: 'player.toggle', label: derive([playing], p => (p ? 'Pause' : 'Play')), icon: derive([playing], p => (p ? 'pause' : 'play')), quick: 90, run: toggle},
@@ -62,12 +52,10 @@ cmd.register([
 more.addEventListener('click', () => n.openMenu({anchor: more}));   // a "More" control that opens the menu
 ```
 
-`nook.install(ui, options)` defines `<x3ui-nook-frame>` and returns the nook driver. Each option but `hint` is another driver; `commands` and `preferences` are required.
+`nook.install(ui, options)` defines `<x3ui-nook-frame>` and returns the nook driver. Each option but `hint` is another driver. It shows and runs `ui.commands`, and keeps its options and the app's preferences that have `quick` in `ui.prefs`.
 
 | Option | What the nook does with it | Without it |
 |---|---|---|
-| `commands` | the commands it shows and runs | required |
-| `preferences` | its options, stored per app, and the app's preferences that have `quick` | required |
 | `toast` | messages beside the nook: why a slot is unavailable, Undo after a range committed from a touch gesture | no message |
 | `keymap` | hold strip, sequence hints beside the nook, the shortcuts editor, the user's saved remaps | the keys still work; no hints or editor |
 | `search` | the menu's search is this [app search](./?c=%2Fapp-search.md) (commands, preferences and the app's sources); Find opens it | the menu filters its commands only |
@@ -101,7 +89,7 @@ While a book plays the slots are speed, sleep timer, theme; in the library they 
 For an action whose label follows the app's state, like Play/Pause, give the command a label cell. The [player commands](./?c=%2Fplayer-controls.md) register player verbs with quick priorities:
 
 ```js
-playerCommands(ui, transport, {commands: cmd, quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: flags.cell('player.visible')});
+controls.attach(transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: flags.cell('player.visible')}); // controls: the player-controls driver
 ```
 
 **What picking a quick item does.** A command without params runs. A toggle preference flips and a two-option choice preference switches. Any other preference, and a command with [params](./?c=%2Fcommands.md), asks instead of guessing, in the most direct way for the input: the options in place of the row, options that follow the finger, a held-key row, a small panel, or the menu's field. The [adaptive fields](./?c=%2Fadaptive-fields.md) resolver chooses which. A preference starts at its value; a command whose params are one choice or range field starts at the field's `default` (a seek starts at the current position) and runs with the value picked on release.
@@ -160,7 +148,7 @@ Register when the mode starts and dispose when it ends. The frame's `scope(…)`
 
 ## Preferences
 
-The nook's options are [preferences](./?c=%2Fpreferences.md) in the group "Nook", so they appear in the app's preferences screen and search and follow other tabs. They are stored under the id the preferences driver was given; two apps on one origin need different ids.
+The nook's options are [preferences](./?c=%2Fpreferences.md) in the group "Nook", so they appear in the app's preferences screen and search and follow other tabs. They are stored under the app id (`install(document, {app})`); two apps on one origin need different ids.
 
 | Preference | Holds |
 |---|---|
@@ -182,7 +170,7 @@ An app can opt into a guided tour of the nook, built on [guided tours](./?c=%2Ft
 ```js
 import {tutorial} from '@3sln/ui/nook/tutorial';
 
-const n = nook.install(ui, {commands: cmd, preferences: prefs, tutorial: tutorial({
+const n = nook.install(ui, {tutorial: tutorial({
   steps: [   // after the built-in steps: an audiobook app points at its sleep timer
     {id: 'sleep', title: 'Sleep timer lives here', body: 'Set it once and the book stops by itself.', target: {command: 'player.sleep'}},
   ],
@@ -315,7 +303,7 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 | `frame` | the connected `<x3ui-nook-frame>` that owns the nook keys, or null |
 | `scope(name, commands, {takeover})` | a nook scope; returns a disposer |
 | `openMenu({anchor, placement})` | open the menu at an app element |
-| `drivers` | the drivers it was installed with: `{commands, preferences, toast, keymap, palette, search}` |
+| `drivers` | the drivers it was installed with: `{toast, keymap, palette, search, tutorial}` |
 | `preferenceDefs` | the nook's preference definitions by preference name |
 | `css.frame` | the frame's stylesheet (the frame adopts it itself) |
 | `dispose()` | stops every frame; frames connected later stay inert until the nook is installed again |
@@ -339,7 +327,7 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 | `state` | a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md) of `{mode, suspended, handle, prefs, position}`; commands that depend on the nook follow it |
 | `prefs`, `setPref(patch)`, `reset()` | the resolved preferences; set some by name; every nook preference back to its default |
 | `tutorial`, `tour(at)` | how the tour starts (`auto`, `offer` or `off`); show the tour |
-| `scope(…)`, `drivers`, `preferences` | the driver's `scope` and `drivers`, and the preferences driver |
+| `scope(…)`, `drivers`, `fields` | the driver's `scope` and `drivers`, and the adaptive fields driver |
 | `say(message, options)`, `t(text)` | show a toast through the toast driver (nothing without one); translate nook chrome text |
 
 Removing the frame removes its commands, anchors, inset, spot properties and listeners, and the driver's `frame` becomes null.

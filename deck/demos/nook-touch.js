@@ -2,7 +2,6 @@ import * as nook from '@3sln/ui/nook';
 import * as toast from '@3sln/ui/toast';
 import {tutorial} from '@3sln/ui/nook/tutorial';
 import {explain} from './explain.js';
-import {commandSystem} from './command-system.js';
 import {deviceFrame, installOnDevice} from './device.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 
@@ -73,7 +72,7 @@ export default driver => {
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = installOnDevice(doc, {app: 'nook-touch-demo'}), {commands, preferences} = commandSystem(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, preferences, toast: toaster, tutorial: tutorial({
+    const ui = installOnDevice(doc, {app: 'nook-touch-demo'}), {commands, prefs: preferences} = ui, toaster = toast.install(ui), n = nook.install(ui, {toast: toaster, tutorial: tutorial({
       steps: [{id: 'speed', target: {command: 'player.speed'}, title: 'Speed lives here', body: 'Listening faster or slower is one tap away. Set it per book, or for everything.'}], // the app's own step
     })});
     const replay = Object.assign(container.ownerDocument.createElement('button'), {type: 'button', className: 'x3-secondary', textContent: 'Replay tour'});

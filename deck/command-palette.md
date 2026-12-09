@@ -9,7 +9,7 @@ slug: command-palette
 
 `@3sln/ui/command-palette` lists the app's [commands](./?c=%2Fcommands.md) in a [quick pick](./?c=%2Fpick.md): press Mod+K, type, press Enter. Commands appear grouped as the app grouped them, with their icons and shortcuts.
 
-`install(ui, {commands})` returns the palette over a [commands](./?c=%2Fcommands.md) driver, registers the `palette.open` command and defines the `<x3ui-command-palette>` element. It lists commands only; [preferences](./?c=%2Fpreferences.md) are found and changed in [app search](./?c=%2Fapp-search.md).
+`install(ui)` returns the palette over `ui.commands` ([commands](./?c=%2Fcommands.md)), registers the `palette.open` command and defines the `<x3ui-command-palette>` element. It lists commands only; [preferences](./?c=%2Fpreferences.md) are found and changed in [app search](./?c=%2Fapp-search.md).
 
 <deck-demo id="x3ui-command-palette" src="/demos/command-palette.js"></deck-demo>
 
@@ -18,7 +18,7 @@ import {install} from '@3sln/ui';
 import * as commandPalette from '@3sln/ui/command-palette';
 
 const ui = install(document, {app: 'docs'});
-const palette = commandPalette.install(ui, {commands: cmd});   // the commands driver
+const palette = commandPalette.install(ui);
 palette.open();              // or press Mod+K / Mod+Shift+P
 ```
 
@@ -31,11 +31,11 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 
 | | |
 |---|---|
-| `install(ui, {commands, keymap, shortcuts, showUnavailable, presentation, placeholder, recents})` | The palette for `ui` over the [commands](./?c=%2Fcommands.md) driver `commands` (required). `keymap` (the [keymap](./?c=%2Fkeymap.md) driver) adds the **Add shortcut** row action. `shortcuts` are the keys of `palette.open` (`false`: no command). Returns `open(text?)`, `ask(name, {source})` (open at a command's params, then run it), `close()`, `pick` (created on first open), `css` (empty: the pick styles itself), `dispose()` |
-| `palette.open` | Command (`listed: false`, `allowInEditable`) bound to **Mod+K** and **Mod+Shift+P**. Remap with the key-bindings driver's `remap('palette.open', [...])` (see [key bindings](./?c=%2Fkey-bindings.md)) |
-| `<x3ui-command-palette>` | Hidden element, over the palette driver's commands. Attributes `keys` (its shortcuts), `show-unavailable`, `presentation`, `placeholder`; methods `.open()`, `.close()`; property `.palette` |
-| `createPalette(ui, {commands, shortcuts, showUnavailable, presentation, placeholder, recents})` | Another palette. `shortcuts: false` registers no command |
-| `commandsSource(ui, commands, {showUnavailable, label, order})` | A pick source of commands, for a search that includes them |
+| `install(ui, {keymap, shortcuts, showUnavailable, presentation, placeholder, recents})` | The palette for `ui` over `ui.commands`. `keymap` (the [keymap](./?c=%2Fkeymap.md) driver) adds the **Add shortcut** row action. `shortcuts` are the keys of `palette.open` (`false`: no command). Returns `open(text?)`, `ask(name, {source})` (open at a command's params, then run it), `close()`, `pick` (created on first open), `css` (empty: the pick styles itself), `dispose()` |
+| `palette.open` | Command (`listed: false`, `allowInEditable`) bound to **Mod+K** and **Mod+Shift+P**. Remap with `ui.bindings.remap('palette.open', [...])` (see [key bindings](./?c=%2Fkey-bindings.md)) |
+| `<x3ui-command-palette>` | Hidden element, over `ui.commands`. Attributes `keys` (its shortcuts), `show-unavailable`, `presentation`, `placeholder`; methods `.open()`, `.close()`; property `.palette` |
+| `createPalette(ui, {keymap, shortcuts, showUnavailable, presentation, placeholder, recents})` | Another palette. `shortcuts: false` registers no command |
+| `commandsSource(ui, {showUnavailable, label, order})` | A pick source of commands, for a search that includes them |
 
 ## What it shows
 
@@ -58,9 +58,9 @@ palette.open();              // or press Mod+K / Mod+Shift+P
 
 A step shows a Back button with the command's name, and the field's placeholder names what it asks. Back, Escape and Backspace on an empty field each go back one step (to the previous parameter, then to the command list with the text you had typed and the command that opened the step highlighted), and Escape at the list closes the palette. Options in a step are enabled; only commands that are unavailable are dimmed.
 
-Every run goes through the commands driver's `invoke(name, payload, {source: 'palette'})`, like a button or a key. Commands that closed the palette appear first next time, under "Recent" ([pick recents](./?c=%2Fpick.md) stored as `palette`).
+Every run goes through `ui.commands.invoke(name, payload, {source: 'palette'})`, like a button or a key. Commands that closed the palette appear first next time, under "Recent" ([pick recents](./?c=%2Fpick.md) stored as `palette`).
 
-The palette freezes the [app context flags](./?c=%2Fapp-context-flags.md) driver of its commands driver while open, so it keeps the context it was opened from: a command that needs `table.focused` is still listed when the palette was opened from a table. The list updates when commands are added or removed or when their availability changes.
+The palette freezes the [app context flags](./?c=%2Fapp-context-flags.md) (`ui.flags`) while open, so it keeps the context it was opened from: a command that needs `table.focused` is still listed when the palette was opened from a table. The list updates when commands are added or removed or when their availability changes.
 
 ## Shortcuts
 

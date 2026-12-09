@@ -13,12 +13,12 @@ slug: keymap
 
 ## Setup
 
-`install(ui, {commands})` takes the [commands](./?c=%2Fcommands.md) driver (and uses its key-bindings and flags drivers) and returns the keymap driver. It defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document.
+`install(ui, options)` returns the keymap driver over `ui.commands`, `ui.bindings` and `ui.flags` ([commands](./?c=%2Fcommands.md)). It defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document.
 
 ```js
 import * as keymap from '@3sln/ui/keymap';
 
-const km = keymap.install(ui, {commands: cmd});   // cmd: the commands driver (see Install)
+const km = keymap.install(ui);
 km.load();                                         // apply this user's changes for the app id
 document.body.append(document.createElement('x3ui-key-hints'));          // hold Alt, press g...
 preferencesPanel.append(document.createElement('x3ui-keymap-editor'));      // a list the user can change
@@ -26,8 +26,6 @@ preferencesPanel.append(document.createElement('x3ui-keymap-editor'));      // a
 
 | Option | |
 |---|---|
-| `commands` | the commands driver (`km.commands`; its `bindings` and `flags` are `km.bindings` and `km.flags`) |
-| `bindings`, `flags` | without `commands`: the [key-bindings](./?c=%2Fkey-bindings.md) driver (and its flags). The editor then lists the driver's records only: a command with no shortcut cannot be given one |
 | `storage` | replaces `localStorage`; `null` keeps changes for this session only |
 | `tabDigits` | whether the browser takes Alt+digit (default: Linux and ChromeOS) |
 | `dodo` | the [dodo](https://github.com/3sln/dodo) instance the editor renders with (default: one shared instance, loaded when the first editor renders) |
@@ -72,7 +70,7 @@ The layer is stored under `x3ui:v1:app:<app>:keys`:
 - Until you call `load()`, changes are kept in memory only.
 - Reading never throws: blocked storage or bad data means "no changes". If saving fails, the change still holds for the session.
 - A change for a record that isn't registered yet is kept and applies when it appears.
-- A saved combo that no longer parses, or is now reserved, is skipped and listed in `load()`'s `dropped`; so is a saved condition when there is no flags driver.
+- A saved combo that no longer parses, or is now reserved, is skipped and listed in `load()`'s `dropped`.
 - Changes from another tab apply live.
 
 ## Hints

@@ -94,25 +94,23 @@ The sheets:
 
 A constructed sheet only works in the document that built it, and elements must extend that window's `HTMLElement`. Call `install(iframe.contentDocument)`; each document gets its own `ui` object.
 
-### The command system and compositions
+### The registries and compositions
 
-`install()` sets up core only. The [app context flags](./?c=%2Fapp-context-flags.md), [key bindings](./?c=%2Fkey-bindings.md) and [commands](./?c=%2Fcommands.md) drivers are opt-in; install each once, passing it the drivers it uses. This is the one place the whole setup is shown; other cards link here.
+`install()` also sets up the registries: `ui.flags` ([app context flags](./?c=%2Fapp-context-flags.md)), `ui.bindings` ([key bindings](./?c=%2Fkey-bindings.md)), `ui.commands` ([commands](./?c=%2Fcommands.md)) and `ui.prefs` ([preferences](./?c=%2Fpreferences.md)).
 
 ```js
-import {install} from '@3sln/ui';
-import * as appContextFlags from '@3sln/ui/app-context-flags';
-import * as keyBindings from '@3sln/ui/key-bindings';
-import * as commands from '@3sln/ui/commands';
+import {install, memoryStore} from '@3sln/ui';
 
-const ui = install(document);
-const flags = appContextFlags.install(ui);
-const kb = keyBindings.install(ui);
-const cmd = commands.install(ui, {bindings: kb, flags});   // add `fields` (adaptive fields) for commands with params
+const ui = install(document, {
+  bindings: {platform, layout},                                   // optional: the keyboard
+  prefs: {stores: local => ({local, session: memoryStore()}), scope: 'local'},   // optional: more preference stores
+});
+ui.commands.register({name: 'doc.save', label: 'Save', keys: ['Mod+S'], run: save});
 ```
 
-A command's own `keys: [...]` is its list of shortcuts; `bindings` is the key-bindings driver that binds them.
+`ui.prefs.configure({stores, scope, link})` changes the stores later.
 
-Each composition (`@3sln/ui/toast`, `@3sln/ui/nook`, …) has its own `install(ui, options)` the same way, and takes the drivers it builds on as options (`commandPalette.install(ui, {commands: cmd})`). Every install returns a driver with its API, its sheets in `css` and `dispose()`; nothing is added to `ui`. The [Overview](./?c=%2Foverview.md) lists each module and the drivers it takes. A driver's install defines its own elements even with `elements: false`.
+Each composition (`@3sln/ui/toast`, `@3sln/ui/nook`, …) has its own `install(ui, options)` and uses `ui.commands`, `ui.bindings`, `ui.flags` and `ui.prefs` itself (`commandPalette.install(ui)`). Every install returns a driver with its API, its sheets in `css` and `dispose()`. The [Overview](./?c=%2Foverview.md) lists each module and its options. A driver's install defines its own elements even with `elements: false`.
 
 ## Cascade layers
 

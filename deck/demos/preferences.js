@@ -1,6 +1,5 @@
 import {explain} from './explain.js';
 import {deviceFrame, installOnDevice} from './device.js';
-import {commandSystem} from './command-system.js';
 import * as appSearch from '@3sln/ui/app-search';
 import {cell} from '@3sln/dodo/reactive';
 
@@ -40,9 +39,9 @@ export default driver => {
     // another tab's write arrives as a storage event: the cell follows, like any change from elsewhere (a removed key too)
     const stored = e => { for (const id of e.key == null ? [...cells.keys()] : e.key.startsWith(KEY) ? [e.key.slice(KEY.length)] : []) cells.get(id)?.setValue(kept(id)); };
     page.contentWindow.addEventListener('storage', stored);
-    const ui = installOnDevice(doc, {app: 'reader-demo'});
-    const {commands, preferences} = commandSystem(ui, {stores: device => ({device, account: synced}), scope: 'device', link: d => `#preferences/${d.id}`});
-    const search = appSearch.install(ui, {commands});
+    const ui = installOnDevice(doc, {app: 'reader-demo', prefs: {stores: device => ({device, account: synced}), scope: 'device', link: d => `#preferences/${d.id}`}});
+    const preferences = ui.prefs;
+    appSearch.install(ui);
     doc.body.innerHTML = `<style>
         body{margin:0;padding:16px;background:var(--x3-bg);color:var(--x3-fg)}
         header{display:flex;gap:8px;flex-wrap:wrap;align-items:start;margin-block-end:12px}
@@ -64,7 +63,6 @@ export default driver => {
       {id: 'theme', label: 'Theme', group: 'Appearance', type: 'choice', default: 'system', description: 'Light, dark, or whatever the device uses.', options: [{value: 'system', label: 'Match the system'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]},
       {id: 'tint', label: 'Page tint', group: 'Appearance', type: 'color', default: '#ffffff', link: null, description: 'The page behind the text.'},
     ]);
-    search.provide(preferences.source());
 
     // The page follows the preferences' cells: no repaint calls.
     const article = doc.querySelector('article'), by = doc.querySelector('.by'), v = id => preferences.cell(id).getValue();
@@ -76,18 +74,18 @@ export default driver => {
       Object.assign(article.style, {lineHeight: v('zoom'), padding: `${v('margin')}rem`, fontSize: SIZES.find(s => s[0] === v('size'))[2], textAlign: v('justify') ? 'justify' : 'start',
         color: 'var(--x3-fg)', background: dark() ? `color-mix(in oklab, ${v('tint')} 14%, var(--x3-bg))` : v('tint')});
     };
-    system.addEventListener('change', paint);
+    system.addEventListener('change', paint, {signal});
     const scheme = () => { doc.documentElement.style.colorScheme = v('theme') === 'system' ? 'light dark' : v('theme'); };
-    for (const id of ['size', 'justify', 'tint', 'zoom', 'margin', 'name', 'theme']) preferences.cell(id).onDirty(paint);
-    preferences.cell('theme').onDirty(scheme);
-    preferences.cell('justify').onDirty(() => say(`Justify text is ${v('justify') ? 'on' : 'off'}: the whole row operates the preference; only its arrow icon leaves for the preferences page.`));
+    const offs = ['size', 'justify', 'tint', 'zoom', 'margin', 'name', 'theme'].map(id => preferences.cell(id).onDirty(paint));
+    offs.push(preferences.cell('theme').onDirty(scheme));
+    offs.push(preferences.cell('justify').onDirty(() => say(`Justify text is ${v('justify') ? 'on' : 'off'}: the whole row operates the preference; only its arrow icon leaves for the preferences page.`)));
     paint(); scheme();
-    preferences.status('size').onDirty(() => {
+    offs.push(preferences.status('size').onDirty(() => {
       const s = preferences.status('size').getValue();
       say(s.state === 'pending' ? 'Shown at once; the synced store has not answered, so the row says “Saving…”.'
         : s.state === 'error' ? `The write failed (${s.reason}): the size went back to what the server has, and the row says why.`
           : 'Saved: every device that reads this store now gets the new size.');
-    });
+    }));
     // the app answers its own link: open the preference's group, bring the row into view and flash it
     const screen = doc.querySelector('x3ui-preferences');
     page.contentWindow.addEventListener('hashchange', async () => {
@@ -102,6 +100,6 @@ export default driver => {
     });
     // once a list or sheet has opened, the frame is brought into view so the popup is whole on screen
     doc.addEventListener('x3ui-open', () => page.scrollIntoView({block: 'nearest'}));
-    signal.addEventListener('abort', () => { ui.dispose(); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { offs.forEach(o => o()); ui.dispose(); container.replaceChildren(); });
   });
 };

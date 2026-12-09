@@ -1,7 +1,6 @@
 import {adopt} from './adopt.js';
-import {commandSystem} from './command-system.js';
 import {explain} from './explain.js';
-import {not, holds, compare, chips} from '@3sln/ui/app-context-flags';
+import {not, holds, compare, chips} from '@3sln/ui';
 
 // A vocabulary study screen where Space means three things: show the answer (while it is hidden),
 // play the pronunciation (while the player is on screen) and move down the word list (while it has
@@ -10,7 +9,7 @@ const WORDS = [['la manzana', 'the apple'], ['el pan', 'the bread'], ['la leche'
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
-    const {bindings: kb, flags} = commandSystem(ui);
+    const {bindings: kb, flags} = ui;
     const {steps, narrate} = explain(container);
     const space = `<kbd>${kb.format('Space')}</kbd>`;
     container.append(steps(

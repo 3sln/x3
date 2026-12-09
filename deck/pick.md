@@ -49,7 +49,6 @@ pick.open();            // modal dialog, or a bottom sheet on a narrow screen
 | `recents` | `{key, max = 8, store?}`: remembered picks, see below |
 | `limit` (50), `settle` (250), `announce` (350) | Rows per section before "Show N more"; ms before painted rows stop moving; ms before the live region speaks |
 | `onClose`, `onEscape`, `onPaint`, `onDone` | Hooks. `onEscape` and `onDone(row, {…meta, step})` (a row or a step's answer was accepted and the field reset) are for `inline` |
-| `flags` | A [app context flags](./?c=%2Fapp-context-flags.md) driver to freeze while the dialog or sheet is open (the palette, search and nook menu pass their commands driver's flags) |
 
 The handle has `open(text)`, `close()`, `refresh()`, `requery()`, `track(target, {state = 'change', registry = 'registry'})` (calls `refresh()` and `requery()` on those events; returns an off function), `ask(step)`, `back()`, `hint(text, scope)`, `dispose()`, and `input`, `list`, `status`, `dialog`, `host`, `isOpen`.
 
@@ -129,7 +128,7 @@ With `recents: {key: 'palette'}`, picks that close the surface are remembered an
 ## Presentation
 
 - Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (after stepping back), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip and no title (the field's icon and placeholder say what it is); on a short screen (under 32rem tall, a phone in landscape) the sheet drops the grip so the list keeps room above the keyboard. The dialog presentation fits the visual viewport too: with the on-screen keyboard up (a phone in landscape), it anchors to the top, is capped to the space above the keyboard, and its list scrolls.
-- While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and freezes its `flags` option, so focusing the field does not turn off flags such as `table.focused`. Commands stay listed; only their shortcuts pause.
+- While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and a dialog or sheet freezes `ui.flags`, so focusing the field does not turn off flags such as `table.focused`. Commands stay listed; only their shortcuts pause.
 - `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3ui-popover>`). Escape clears the field, then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
 
 **Row actions.** A row with `act: {icon, label, hint}` gets a button beside its option (`onAction(row, {source, section, pick})` runs on click). Rows sit in a presentational line (`role="presentation"`) inside their group, so the listbox owns only groups and options, and an option never contains a control: the button is the option's next sibling, named by `label`, outside the Tab order, with a touch-sized hit area; the option's description is `hint`.

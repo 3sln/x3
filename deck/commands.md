@@ -1,7 +1,7 @@
 ---
 title: Commands
 summary: "Register what your app can do once, so buttons, menus, the command palette and keyboard shortcuts share the same label, availability and parameters."
-tags: [command-system]
+tags: [core]
 slug: commands
 ---
 
@@ -13,29 +13,16 @@ Register a command once and every way of triggering it (a button, a menu, the pa
 
 ## Install
 
-The commands driver is opt-in. Install it once per document, after the drivers it uses:
+`install(document)` sets up the registry as `ui.commands`, with `ui.bindings` for its shortcuts and `ui.flags` for its `when`:
 
 ```js
 import {install} from '@3sln/ui';
-import * as appContextFlags from '@3sln/ui/app-context-flags';
-import * as keyBindings from '@3sln/ui/key-bindings';
-import * as adaptiveFields from '@3sln/ui/adaptive-fields';
-import * as commands from '@3sln/ui/commands';
 
 const ui = install(document);
-const flags = appContextFlags.install(ui);
-const kb = keyBindings.install(ui);
-const fl = adaptiveFields.install(ui);
-const cmd = commands.install(ui, {bindings: kb, flags, fields: fl});
+const cmd = ui.commands, flags = ui.flags;
 ```
 
-| Option | Gives | Without it |
-|---|---|---|
-| `bindings` | the key-bindings driver: default keys, remappable shortcuts, `aria-keyshortcuts` on bound controls | commands have no shortcuts |
-| `flags` | surfaces freeze it while open; `<x3ui-command when>` reads its flags | the `when` attribute is ignored |
-| `fields` | `params` are checked in development, a bound control's text is parsed into a param, and shortcut values read as their field shows them | a command with `params` still runs; the palette, search and nook need the fields driver to ask for them |
-
-`commands.install(ui)` returns the same driver for that `ui` on every call and defines `<x3ui-command>` and `<x3ui-command-keybinding>`. `cmd.bindings`, `cmd.flags` and `cmd.fields` are the drivers it was given (or `null`); the [command palette](./?c=%2Fcommand-palette.md), [app search](./?c=%2Fapp-search.md) and the [nook](./?c=%2Fnook.md) take `cmd` and reach bindings and flags through it. `cmd.dispose()` removes every registration and its key bindings.
+`install(document)` also defines `<x3ui-command>` and `<x3ui-command-keybinding>`. The [command palette](./?c=%2Fcommand-palette.md), [app search](./?c=%2Fapp-search.md), the [nook](./?c=%2Fnook.md) and the toolbar use `ui.commands` themselves. A command's `params` are checked in development, and the palette, search and nook load the [adaptive fields](./?c=%2Fadaptive-fields.md) to ask for them. `cmd.dispose()` removes every registration and its key bindings.
 
 <deck-demo id="x3ui-commands" src="/demos/commands.js"></deck-demo>
 
@@ -43,7 +30,7 @@ const cmd = commands.install(ui, {bindings: kb, flags, fields: fl});
 
 ```js
 import {cell, derive} from '@3sln/dodo/reactive';
-import {all, not} from '@3sln/ui/app-context-flags';
+import {all, not} from '@3sln/ui';
 const playing = cell(false), book = cell(null);
 const off = cmd.register({
   name: 'player.toggle',                 // identity, and the key-binding id
@@ -75,7 +62,7 @@ For a label in the user's language, use `ui.i18n.cell(el, t => t('Bold'), scope)
 
 ### When
 
-`when` is a `Cell<boolean>`. Build it from app context flags with `all`, `any` and `not` from `@3sln/ui/app-context-flags`, so the palette and keymap editor can show its chips and the key-bindings driver can rank it; or pass any app cell, and name it with `whenLabel` (shown as its chip and in the reason).
+`when` is a `Cell<boolean>`. Build it from app context flags with `all`, `any` and `not` from `@3sln/ui`, so the palette and keymap editor can show its chips and the key-bindings driver can rank it; or pass any app cell, and name it with `whenLabel` (shown as its chip and in the reason).
 
 ### Shortcuts
 
@@ -162,7 +149,6 @@ A palette, app search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a
 | `depth(name)` | how many registrations are stacked |
 | `group(name, {icon})` | describe a command group: its `icon` shows on the nook's groups strip and grid headers and in search results. Returns a disposer |
 | `groupInfo(name)` | what `group()` said, or `undefined` |
-| `asSource()` | the registry as search documents, for a palette |
 
 ## Registering the same name again
 
@@ -177,11 +163,11 @@ Declare a command in HTML:
 <x3ui-command name="edit.undo" label="Undo" keys="Mod+Z" when="editor.focused history.undo"></x3ui-command>
 ```
 
-The command is registered with the commands driver of the element's document while the element is in the DOM; without one installed it registers nothing. The element renders nothing, so `hidden` on it means what your app wants.
+The command is registered with `ui.commands` of the element's document while the element is in the DOM. The element renders nothing, so `hidden` on it means what your app wants.
 
 Attributes: `name` (or `id`), `label`, `description`, `icon`, `group`, `aliases`, `when`, `quick`, `unlisted` (registered, not listed), `disabled` (its text is the reason), and `keys`, comma separated (`Comma` is the comma key).
 
-`when` is the one text form: [flag](./?c=%2Fapp-context-flags.md) ids separated by spaces, all of which must hold, with `!` to negate (`when="editor.focused !editor.readonly"`). It reads the commands driver's `flags`. For anything richer, set a cell from JS: `el.when = any(flags.cell('a'), flags.cell('b'))`.
+`when` is the one text form: [flag](./?c=%2Fapp-context-flags.md) ids separated by spaces, all of which must hold, with `!` to negate (`when="editor.focused !editor.readonly"`). It reads `ui.flags`. For anything richer, set a cell from JS: `el.when = any(flags.cell('a'), flags.cell('b'))`.
 
 Use a JS registration for params and dynamic labels. Changing an attribute updates the command in place without moving it in the stack.
 
@@ -248,4 +234,4 @@ Binding a control again replaces its earlier binding. Pressed state is yours: se
 
 ## Separate registries
 
-There is one commands driver per `ui`, so an iframe's document has its own. For tests, `createCommands({bindings, flags, layers, i18n})` builds an independent registry and `defineCommand({commands, window})` defines the element against it.
+There is one `ui.commands` per `ui`, so an iframe's document has its own.

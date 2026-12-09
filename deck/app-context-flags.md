@@ -1,20 +1,20 @@
 ---
 title: App context flags
 summary: "Named, app-wide facts about the UI, such as which table has focus, each a cell that key bindings and commands use as their when."
-tags: [command-system]
+tags: [core]
 slug: app-context-flags
 ---
 
 # App context flags
 
-`@3sln/ui/app-context-flags` holds named facts about the app's current context, so one key can mean different things in different places. Flag names look like `table.focused` or `player.visible`. Every flag is a cell of booleans. [Key bindings](./?c=%2Fkey-bindings.md) and [commands](./?c=%2Fcommands.md) take a `when` built from those cells, and when several bindings apply, the most specific one wins.
+`ui.flags` holds named facts about the app's current context, so one key can mean different things in different places. Flag names look like `table.focused` or `player.visible`. Every flag is a cell of booleans. [Key bindings](./?c=%2Fkey-bindings.md) and [commands](./?c=%2Fcommands.md) take a `when` built from those cells, and when several bindings apply, the most specific one wins.
 
 ```js
-import * as appContextFlags from '@3sln/ui/app-context-flags';
-const flags = appContextFlags.install(ui);   // takes no options; the same driver on every call for that `ui`
+import {install} from '@3sln/ui';
+const flags = install(document).flags;
 ```
 
-`flags.dispose()` stops its focus listeners and visibility observers. [Install](./?c=%2Finstall.md) shows how the command system's drivers are installed together.
+`install(document)` sets it up ([Install](./?c=%2Finstall.md)); `ui.dispose()` stops its focus listeners and visibility observers.
 
 <deck-demo id="x3ui-app-context-flags" src="/demos/app-context-flags.js"></deck-demo>
 
@@ -63,7 +63,7 @@ A development build warns, one turn after `flags.cell(id)`, about an id that not
 A `when` is a `Cell<boolean>`. Build one from flag cells:
 
 ```js
-import {all, any, not} from '@3sln/ui/app-context-flags';
+import {all, any, not} from '@3sln/ui';
 when: flags.cell('table.focused')
 when: all(flags.cell('table.focused'), not(flags.cell('table.editing')))
 when: any(flags.cell('player.visible'), flags.cell('mini.visible'))
@@ -94,7 +94,7 @@ Equal weights are broken by the consumer: the key-bindings driver uses `priority
 
 ## Freezing focus for command surfaces
 
-A palette, search box or menu takes focus, which would change the flags its command runs with. Call `flags.freeze()` when the surface opens and call the function it returns when it closes. While frozen, focus flags keep their values; on release they re-read the real focus. Freezes nest. Focus inside any element with `data-x3-surface` has the same effect. Manual and visibility flags keep updating while frozen, so a command that sets a flag takes effect at once. The palette, search and the nook menu freeze the flags driver of the commands driver they were given.
+A palette, search box or menu takes focus, which would change the flags its command runs with. Call `flags.freeze()` when the surface opens and call the function it returns when it closes. While frozen, focus flags keep their values; on release they re-read the real focus. Freezes nest. Focus inside any element with `data-x3-surface` has the same effect. Manual and visibility flags keep updating while frozen, so a command that sets a flag takes effect at once. The palette, search and the nook menu freeze `ui.flags`.
 
 ## API
 
@@ -116,15 +116,14 @@ A palette, search box or menu takes focus, which would change the flags its comm
 | `target(name)` | the tracked element holding focus for `name`, or `null` |
 | `dispose()` | stops focus listeners, visibility observers and followed cells |
 
-`@3sln/ui/app-context-flags` also exports, for any `when`:
+`@3sln/ui` also exports, for any `when`:
 
 | Export | Returns |
 |---|---|
 | `all(...cells)`, `any(...cells)`, `not(cell)` | a `Cell<boolean>` that carries its structure |
 | `holds(when)` | whether it holds now (no `when` holds; no value or an error does not) |
-| `specificity(when)`, `compare(a, b)` | the weight; a comparator, most specific first |
+| `compare(a, b)` | a comparator, most specific first |
 | `chips(when)` | `[{id, negated, label, live}]` for keymap editors and palettes |
-| `terms(when)` | `['a', '!b']` for a plain `all` of flags, else `null` |
 | `toData(when, flags?)` | the `when` as JSON-safe data (`'a'`, `{not: d}`, `{all: [d…]}`, `{any: [d…]}`), or `null` when it holds an app cell (or, with `flags`, another driver's flag). Saved user conditions use it |
 
 To rank your own bindings the way the key-bindings driver does:
@@ -136,4 +135,4 @@ live.sort((a, b) => compare(a.when, b.when) || b.priority - a.priority || b.orde
 
 Re-rank when one of their `when` cells fires (`b.when.onDirty(rerank)`).
 
-There is one flags driver per `ui`, so an iframe's document has its own. `createFlags({window})` makes an independent one, for tests.
+There is one `ui.flags` per `ui`, so an iframe's document has its own.
