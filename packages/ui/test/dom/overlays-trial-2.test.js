@@ -160,8 +160,8 @@ describe('trial r2: confirm never drops focus to the body (D9)', () => {
   });
 });
 
-describe('trial r2: a touch tooltip names the control only (phone-touch-tooltip-shows-shortcut)', () => {
-  it('hover shows the shortcut; a touch long-press on the same button does not', async function () {
+describe('trial r2: touch opens no tooltip (phone-touch-tooltip-shows-shortcut)', () => {
+  it('hover shows the shortcut; a touch long-press on the same button shows nothing', async function () {
     if (FIREFOX) this.skip(); // no touch injection in Firefox
     const [b, i] = bar();
     const [x, y] = mid(b);
@@ -172,9 +172,8 @@ describe('trial r2: a touch tooltip names the control only (phone-touch-tooltip-
     await mouse('move', 5, 5);
     await until(() => !visible());
     await touch('down', x, y);
-    await until(visible, 1200);
-    expect(tip().shadowRoot.querySelector('.l').textContent).to.equal('Bold');
-    expect(tip().shadowRoot.querySelector('.k').textContent, 'touch: the label only').to.equal('');
+    await sleep(900);
+    expect(visible(), 'touch: nothing').to.equal(false);
     await touch('up', x, y);
     void i;
   });

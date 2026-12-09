@@ -29,7 +29,7 @@ Three separate signals decide behaviour. Never use the user agent.
 | Text | Long-press selects text: never take it over, and don't attach a context menu to prose under touch | A right-click paragraph menu is fine |
 | Details (L4) | Sheet up to 85dvh, or a pushed view for a form | Inspector panel or popover. Move the content node, don't duplicate it |
 | Dialogs | Bottom sheet with a grip button, Cancel first (see Closing) | Centred, at most 32rem wide, no ✕ |
-| Tooltips | Press and hold an icon button to see its name (the hold does not activate it); none from a tap, so labels must be visible or obvious | Hover 550ms (instant while one shows or for 400ms after one closes), keyboard focus 250ms; shows this platform's shortcut; you can hover the tooltip |
+| Tooltips | None: no tap, press or hold shows one, so labels must be visible or obvious | Hover 550ms (instant while one shows or for 400ms after one closes), keyboard focus 250ms; shows this platform's shortcut; you can hover the tooltip |
 | Hit targets | At least 44px (`--x3-hit`) | At least 24px; visual size 32 to 40px |
 | Density | Touch (48px controls) | Comfortable (40px), or compact (32px) where opted in |
 | Text size | Body and inputs at least 16px (iOS zooms into smaller fields) | 14px allowed in compact |

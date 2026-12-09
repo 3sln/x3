@@ -1,6 +1,6 @@
 ---
 title: Tooltips
-summary: "Tooltips appear automatically from aria-label and aria-keyshortcuts on hover, keyboard focus or a touch long-press."
+summary: "Tooltips appear automatically from aria-label and aria-keyshortcuts on hover or keyboard focus."
 tags: [core]
 slug: tooltip
 ---
@@ -27,14 +27,10 @@ The tooltip shows the label plus the shortcut from `aria-keyshortcuts`, written 
 
 - Mouse and pen: after 550 ms of hover; at once while another tooltip is showing or within 400 ms of one closing, so sliding along a toolbar shows each label straight away.
 - Keyboard: on `:focus-visible`, after 250 ms.
-- Touch: a tap shows nothing. Press and hold for 480 ms to show the name.
-  - The name opens above the control (below only when there is no room above), whatever `data-tip-placement` says, so your finger never covers it.
-  - It stays about 1.5 s after you lift your finger; a touch on anything dismisses it.
-  - It shows the label only: a shortcut is shown for hover and keyboard focus, never for touch.
-  - The hold does not activate the control. Inside a `ui.contextMenu` target it opens the context menu instead.
-  - This is checked per event, so an iPad with a trackpad gets hover tooltips.
+- Touch: never. A tap, a press or a long-press shows nothing, and neither does anything in touch mode (`install(document, {input: 'touch'})`), where no pointer hovers. This is checked per event, so an iPad with a trackpad gets hover tooltips.
+- Focus a script moves after a press is not keyboard focus, so it shows nothing.
 
-It closes on Escape, scroll, a press, or leaving the target. Escape closes only the tooltip: focus stays on the control and the app never sees that key; the next Escape goes to the surrounding dialog, menu or page. The shortcut reads left to right in RTL pages. You can move the pointer onto a tooltip to read it, however slowly (WCAG 1.4.13), and it closes when the pointer leaves the tooltip; a press on it goes to the control underneath and closes it.
+It closes on Escape, scroll, a press, a drag (pointer capture), leaving the target, or the pointer leaving the window. Escape closes only the tooltip: focus stays on the control and the app never sees that key; the next Escape goes to the surrounding dialog, menu or page. The shortcut reads left to right in RTL pages. You can move the pointer onto a tooltip to read it, however slowly (WCAG 1.4.13), and it closes when the pointer leaves the tooltip; a press on it goes to the control underneath and closes it.
 
 ## Behaviour
 
