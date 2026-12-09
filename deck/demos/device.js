@@ -48,10 +48,10 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
   stage.append(veil);
 
   const bar = el('div', 'display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;align-items:center;margin-block-end:8px;font-size:var(--x3-text-sm);color:var(--x3-fg-muted)');
-  const group = el('div', 'display:flex;gap:6px;align-items:center');
+  const group = el('div', 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;max-inline-size:100%');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', 'Device size');
-  group.style.flex = 'none'; // the label and the presets wrap as one
+  group.style.flex = '0 1 auto'; // the label and the presets move together; a row too narrow for them wraps the presets, nothing is clipped
   group.append(Object.assign(el('span', 'white-space:nowrap'), {textContent: 'Width'}));
   const tool = (text, onclick, props) => {
     const b = el('button', 'min-block-size:2.75rem', {type: 'button', className: 'x3-secondary', textContent: text, ...props});

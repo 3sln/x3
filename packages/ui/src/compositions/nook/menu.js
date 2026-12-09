@@ -13,8 +13,8 @@ import {menuGroups} from './model.js';
 
 export const MENU_CSS = `
 .menu:not(:state(sheet)){inline-size:min(28rem,calc(100vw - 16px));--x3ui-popover-max-inline-size:28rem}
-.menu::part(surface){padding:0;display:flex;flex-direction:column;max-block-size:min(36rem,80dvh);overflow:hidden}
-.menu:state(sheet)::part(surface){max-block-size:none;padding-block-end:var(--x3-inset-bottom)}
+.menu::part(surface){padding:0;display:flex;flex-direction:column;max-block-size:min(36rem,80dvh,var(--x3nk-cap,100dvh));overflow:hidden}
+.menu:state(sheet)::part(surface){max-block-size:var(--x3nk-cap,none);padding-block-end:var(--x3-inset-bottom)}
 .menu[data-q]::part(surface){block-size:min(36rem,80dvh)}
 .menu::part(head){display:none}
 .menu::part(grip){margin-block:0 -1.25rem;padding-block-end:1.25rem}
@@ -220,6 +220,9 @@ function build(nook, ui) {
   }
   const rove = b => { at = b ?? null; tiles().forEach(t => { t.tabIndex = t === b ? 0 : -1; }); };
   pop.addEventListener('focusin', e => { if (e.target.classList?.contains('tile')) rove(e.target); if (calm) ui.tooltips?.hide(); });
+  // a tile's tooltip goes below it, or beside it on its section's last row (the next section's heading is there); never above, where the heading is
+  const aim = e => { const t = e.target.closest?.('.tile'), r = t?.getBoundingClientRect(); if (t) t.dataset.tipPlacement = [...t.parentNode.children].some(x => x.getBoundingClientRect().top > r.top + 2) ? 'bottom-center' : 'end'; };
+  for (const type of ['focusin', 'pointerover']) pop.addEventListener(type, aim);
   // a tile that takes focus on its own (the menu opening, search clearing) names nothing: its tooltip would cover the heading above it; a key or a press ends that
   let calm = false;
   for (const t of ['keydown', 'pointerdown']) pop.addEventListener(t, () => { calm = false; }, true);

@@ -232,6 +232,26 @@ describe('nook menu: trial round 2', () => {
     expect(tipUp(), 'clearing the search names nothing either').to.equal(false);
   });
 
+  it('after the arrow keys move between tiles the tooltip sits below the tile (beside it on a section\'s last row) and never covers a section heading', async () => {
+    const {f} = await open();
+    await sleep(500);
+    const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+    const tip = () => [...document.querySelectorAll('x3ui-tooltip')].find(t => t.matches(':popover-open'));
+    let seen = 0;
+    for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowLeft']) {
+      key(deep() ?? f.root.activeElement, k);
+      await until(() => tip(), 1500);
+      const t = tip(), on = f.root.activeElement;
+      if (!t || !on?.classList.contains('tile')) continue;
+      seen++;
+      const r = t.getBoundingClientRect(), tr = on.getBoundingClientRect();
+      expect(r.top >= tr.bottom - 1 || r.left >= tr.right - 1 || r.right <= tr.left + 1, `${k}: below or beside its tile, never above`).to.equal(true);
+      for (const h of menuOf(f).querySelectorAll('.gh')) if (h.getBoundingClientRect().height) expect(hit(r, h.getBoundingClientRect()), `${k}: clear of the "${h.textContent}" heading`).to.equal(false);
+      await sleep(250);
+    }
+    expect(seen, 'a tooltip was shown for the keys').to.be.above(1);
+  });
+
   it('the Nook group: no Nook options tile (the header has the button), Move nook has its own glyph', async () => {
     const {f} = await open();
     expect(tile(f, 'nook.options'), 'no tile').to.equal(undefined);

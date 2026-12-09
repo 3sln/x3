@@ -179,6 +179,27 @@ describe('nook mobile: tap, hold and the menu swipe', () => {
     expect(menuOpen(f), 'the click after the hold is swallowed').to.equal(false);
   });
 
+  it('the panel a hold opens has the grid\'s glyphs: Move nook is `move`, Swipe sensitivity is `speed` (real touch in Chromium, a real mouse in Firefox)', async () => {
+    const real = window.matchMedia;
+    window.matchMedia = q => (/any-pointer:\s*coarse/.test(q) ? {matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}} : real.call(window, q));
+    try {
+      const f = await ready(mount());
+      const c = centre(f);
+      await input('down', c.x, c.y);
+      await sleep(TH.hold);
+      expect(await until(() => !!f.root.querySelector('.ml .rg[data-held]')), 'the ring is full').to.equal(true);
+      await input('up', c.x, c.y);
+      expect(await until(() => optionsOpen(f)), 'the hold opened the options').to.equal(true);
+      const m = f.root.querySelector('x3ui-menu'), glyph = el => el.querySelector(':scope > x3ui-icon, :scope > button > x3ui-icon')?.getAttribute('key');
+      const moveRow = [...m.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Move nook'));
+      const speedRow = [...m.querySelectorAll('x3ui-menu')].find(x => x.getAttribute('label') === 'Swipe sensitivity');
+      expect(moveRow?.querySelector('x3ui-icon')?.getAttribute('key'), 'Move nook').to.equal('move');
+      expect(speedRow, 'Swipe sensitivity is offered on touch').to.not.equal(undefined);
+      const trigger = [...m.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Swipe sensitivity'));
+      expect((trigger ?? speedRow).querySelector('x3ui-icon')?.getAttribute('key'), 'Swipe sensitivity').to.equal('speed');
+    } finally { window.matchMedia = real; }
+  });
+
   it('hold, then drag: every spot is outlined, the nearest lit, a preview shows the destination and the live handle stays; release places it', async () => {
     const f = await ready(mount());
     const c = centre(f), before = f.handle.getBoundingClientRect().top, zones = () => [...f.root.querySelectorAll('.mv .z')];

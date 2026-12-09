@@ -502,7 +502,7 @@ describe('nook tour: trial round 2', function () {
         await still(r);
         const c = r.callout().getBoundingClientRect(), say = m => `${kind} ${w}x${h} ${text} ${id}: ${m}`;
         expect(c.left >= -1 && c.top >= -1 && c.right <= w + 1 && c.bottom <= h + 1, say(`on screen (${Math.round(c.left)},${Math.round(c.top)} ${Math.round(c.width)}x${Math.round(c.height)})`)).to.equal(true);
-        for (const t of targets(r, id !== 'menu' || (w >= 390 && !text) || (kind === 'desktop' && !text))) expect(hit(c, t), say(`clear of ${Math.round(t.left)},${Math.round(t.top)} ${Math.round(t.width)}x${Math.round(t.height)}`)).to.equal(false);
+        for (const t of targets(r, true)) expect(hit(c, t), say(`clear of ${Math.round(t.left)},${Math.round(t.top)} ${Math.round(t.width)}x${Math.round(t.height)}`)).to.equal(false);
         const btns = ['skip', 'back', 'next'].map(p => r.q(`[part=${p}]`)).filter(b => !b.hidden);
         const tops = btns.map(b => b.getBoundingClientRect().top);
         expect(Math.max(...tops) - Math.min(...tops), say('one row')).to.be.below(3);
@@ -518,6 +518,58 @@ describe('nook tour: trial round 2', function () {
       }
     });
   }
+
+  for (const [kind, w, h, text] of [['touch', 320, 640, ''], ['touch', 320, 640, '200%'], ['touch', 390, 844, '200%'], ['desktop', 704, 416, '200%']]) {
+    it(`${kind} ${w}x${h}${text ? ` at ${text} text` : ''}: with no room beside the menu the card is a one-line bar in the free strip, its body on demand, and the sheet is capped only when no strip is big enough`, async () => {
+      const r = await rig({kind});
+      await size(r, w, h);
+      if (text) r.doc.documentElement.style.fontSize = text;
+      await frames(3);
+      r.f.tour('menu');
+      expect(await until(() => r.showing() && r.menu()?.open)).to.equal(true);
+      await still(r);
+      const card = () => r.callout().getBoundingClientRect(), say = m => `${kind} ${w}x${h} ${text}: ${m}`;
+      expect(r.callout().getAttribute('data-compact'), say('a bar')).to.equal('bar');
+      const more = r.q('[part=more]'), body = r.q('[part=body]'), room = !!more.offsetWidth; // the title's button gives way when the three buttons leave it no room (320 px at 200%)
+      if (room) expect(more.getBoundingClientRect().width, say('the title is a button')).to.be.above(40);
+      else expect(w <= 320 && text === '200%', say('only the tightest screen drops it')).to.equal(true);
+      expect(more.getAttribute('aria-expanded')).to.equal('false');
+      expect(r.win.getComputedStyle(body).display, say('the body is not drawn')).to.equal('none');
+      expect(r.callout().getAttribute('aria-describedby').split(' '), say('but it describes the card')).to.include(body.id);
+      expect(r.callout().getAttribute('aria-labelledby'), say('the card is still named by its title')).to.equal(r.q('[part=title]').id);
+      expect(card().height, say('one line')).to.be.below(90);
+      const strip = [card().top - 0, h - card().bottom];
+      expect(hit(card(), surface(r.menu())), say('clear of the menu')).to.equal(false);
+      expect(Math.min(...strip) >= -1 && card().left >= -1 && card().right <= w + 1, say('on screen')).to.equal(true);
+      for (const b of [...r.callout().querySelectorAll('button')].filter(b => !b.hidden && b.offsetWidth)) { const br = b.getBoundingClientRect(); expect(br.left >= card().left - 1 && br.right <= card().right + 1, say(`${b.getAttribute('part')} inside the bar (${[...r.callout().querySelectorAll('button')].filter(b => !b.hidden && b.offsetWidth).map(b => `${b.getAttribute('part')} ${Math.round(b.getBoundingClientRect().left)}..${Math.round(b.getBoundingClientRect().right)}`)}; bar ${Math.round(card().left)}..${Math.round(card().right)})`)).to.equal(true); }
+      if (kind === 'desktop' || h < 700) expect(r.menu().style.getPropertyValue('--x3nk-cap') !== '' || surface(r.menu()).top > card().bottom || surface(r.menu()).bottom < card().top, say('the menu leaves the bar a strip')).to.equal(true);
+      if (room) {
+        more.click();
+        await frames(4);
+        expect(more.getAttribute('aria-expanded')).to.equal('true');
+        expect(r.win.getComputedStyle(body).display, say('the body on demand')).to.equal('block');
+        expect(card().top >= -1 && card().bottom <= h + 1, say('the open card is on screen')).to.equal(true);
+        more.click();
+        await frames(4);
+        expect(r.win.getComputedStyle(body).display).to.equal('none');
+      }
+      r.click('next');
+      await until(() => r.title() !== 'Around the menu' && r.title() !== 'The menu');
+      expect(r.menu()?.style.getPropertyValue('--x3nk-cap') ?? '', say('the cap is gone with the step')).to.equal('');
+      r.click('skip');
+    });
+  }
+
+  it('a card with room beside the menu stays a card: no bar, no cap', async () => {
+    const r = await rig({kind: 'desktop'});
+    await size(r, 1024, 700);
+    r.f.tour('menu');
+    expect(await until(() => r.showing() && r.menu()?.open)).to.equal(true);
+    await still(r);
+    expect(r.callout().getAttribute('data-compact')).to.not.equal('bar');
+    expect(r.menu().style.getPropertyValue('--x3nk-cap')).to.equal('');
+    r.click('skip');
+  });
 
   it('compact controls keep their names: Back is an arrow with its own label, Skip is short, and they come back when there is room', async () => {
     const r = await rig({kind: 'touch'});

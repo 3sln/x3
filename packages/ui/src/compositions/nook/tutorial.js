@@ -165,13 +165,15 @@ export function tutorial(options = {}) {
       const {listen, gesture, target, far, medium: _m, ...rest} = s, t = aim(target);
       const inMenu = nookTarget(target) && NOOK.some(k => k !== 'handle' && target[k]); // in the menu: a spotlight to look at, not to press
       const ann = [...(rest.annotations ?? []), ...(gesture ? [{type: 'gesture', gesture: {from: mark, to: gesture === true ? undefined : gesture}}] : [])];
-      return {...(inMenu ? {inert: true} : {}), ...(nookTarget(target) && target.menu ? {reserve: () => { const m = menu(); return [m?.shadowRoot?.querySelector('[part=grip]'), m?.querySelector('.mhd'), m?.querySelector('.qs:not([hidden])')]; }} : {}), ...rest, avoid: [...(rest.avoid ?? []), surfaces], target: t, ...(far ? {far: aim(far)} : {}), annotations: ann.length ? ann : undefined,
+      return {...(inMenu ? {inert: true} : {}), ...(nookTarget(target) && target.menu ? {reserve: () => { const m = menu(); return [m?.shadowRoot?.querySelector('[part=grip]'), m?.querySelector('.mhd'), m?.querySelector('.qs:not([hidden])')]; },
+        cap: px => menu()?.style.setProperty('--x3nk-cap', `${Math.round(px)}px`)} : {}), ...rest, avoid: [...(rest.avoid ?? []), surfaces], target: t, ...(far ? {far: aim(far)} : {}), annotations: ann.length ? ann : undefined,
         async before(ctx) {
           if (inMenu) { if (!menuOpen()) await frame.open('menu'); } else {
             // a step that is not about the menu keeps it shut: a swipe that let go on a group opens it a moment after the step began
             frame.close();
             if (!listen?.menu) frame.addEventListener('x3ui-nook-open', e => e.detail?.view === 'menu' && win.setTimeout(() => frame.close()), {signal: ctx.signal});
           }
+          ctx.signal.addEventListener('abort', () => menu()?.style.removeProperty('--x3nk-cap')); // the sheet was capped to leave the card's bar a strip
           listen?.(ctx);
           return rest.before?.(ctx);
         }};
