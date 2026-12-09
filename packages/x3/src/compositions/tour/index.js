@@ -10,9 +10,9 @@ import {focusTo} from '../../core/focus.js';
 import {grow, holePath, edgePoint, curve, head, clearSpot, fitSpot} from './geometry.js';
 
 export const TOUR_CSS = `
-.x3tour-dim{position:fixed;inset:0;pointer-events:auto;overscroll-behavior:contain;background:var(--x3ui-tour-dim,var(--x3-scrim))}
+.x3tour-dim{position:fixed;inset:0;pointer-events:auto;overscroll-behavior:contain;background:var(--x3-tour-dim,var(--x3-scrim))}
 .x3tour-dim[data-pane]{inset:auto}
-.x3tour-hud{position:fixed;inset:0;pointer-events:none;color:var(--x3ui-tour-accent,var(--x3-accent-graphic))}
+.x3tour-hud{position:fixed;inset:0;pointer-events:none;color:var(--x3-tour-accent,var(--x3-accent-graphic))}
 .x3tour-hole,.x3tour-ring{position:fixed;box-sizing:border-box;border:2px solid currentColor;pointer-events:none}
 .x3tour-ring{border-style:dashed}
 .x3tour-arrow,.x3tour-trail{position:fixed;inset:0;inline-size:100%;block-size:100%;overflow:visible;pointer-events:none;
@@ -24,7 +24,7 @@ export const TOUR_CSS = `
 .x3tour-finger{position:fixed;inset:0 auto auto 0;inline-size:2rem;block-size:2rem;margin:-1rem 0 0 -1rem;border-radius:50%;box-sizing:border-box;
   background:var(--x3-accent-soft);border:2px solid currentColor;box-shadow:var(--x3-elevation-float);pointer-events:none}
 .x3tour-callout{position:fixed;box-sizing:border-box;display:grid;grid:"l" minmax(0,1fr) "f" auto/minmax(0,1fr);gap:var(--x3-space-2);
-  inline-size:max-content;max-inline-size:min(var(--x3ui-tour-width,18rem),calc(100vw - 1rem));max-block-size:calc(100dvh - 1rem);padding:var(--x3-space-2) var(--x3-space-3);
+  inline-size:max-content;max-inline-size:min(var(--x3-tour-width,18rem),calc(100vw - 1rem));max-block-size:calc(100dvh - 1rem);padding:var(--x3-space-2) var(--x3-space-3);
   pointer-events:auto;color:var(--x3-fg);background:var(--x3-surface-float);border-radius:var(--x3-radius-float);filter:drop-shadow(0 1px 2px rgb(0 0 0/.12)) drop-shadow(0 6px 12px rgb(0 0 0/.16));
   font:var(--x3-weight-regular) var(--x3-text-md)/1.4 var(--x3-font-ui);animation:x3tour-in var(--x3-duration-3) var(--x3-ease-enter)}
 .x3tour-callout:focus{outline:none}
@@ -65,14 +65,14 @@ let uid = 0;
 export function tour(ui, options = {}) {
   const {doc, win} = ui;
   const {id = '', steps = [], persist = false, onEnd, escape = 'skip', wait = 3000, missing = 'skip', backdrop = 'auto'} = options;
-  const key = `x3ui:v1:app:${ui.app}:tour:${id}`;
+  const key = `x3:v1:app:${ui.app}:tour:${id}`;
   const store = persist && typeof persist === 'object' ? persist : {
     read() { try { return win.localStorage.getItem(key) === '1'; } catch { return false; } },
     write(v) { try { v ? win.localStorage.setItem(key, '1') : win.localStorage.removeItem(key); } catch { /* blocked: seen lasts for the page */ } },
   };
   let seen = false, live = null;
-  const T = (el, f) => String(ui.i18n.text(el, f, 'x3ui.tour'));
-  const call = (fn, ...args) => { try { return fn?.(...args); } catch (e) { console.error('x3ui tour:', e); } };
+  const T = (el, f) => String(ui.i18n.text(el, f, 'x3.tour'));
+  const call = (fn, ...args) => { try { return fn?.(...args); } catch (e) { console.error('x3 tour:', e); } };
 
   // ---- targets: an element, a selector, a function answering either, `{rect}` or a point `{x, y}`
   const toRect = r => ({left: r.left, top: r.top, right: r.right ?? r.left + r.width, bottom: r.bottom ?? r.top + r.height});
@@ -140,7 +140,7 @@ export function tour(ui, options = {}) {
     foot.append(bNext);
     callout.append(line, foot);
     // End tour: an ✕ on the overlay, not in the callout (placed in a corner of the screen by sync)
-    const x = btn('x3tour-x', 'end'), icon = el('x3ui-icon');
+    const x = btn('x3tour-x', 'end'), icon = el('x3-icon');
     icon.setAttribute('key', 'close');
     x.append(icon);
     const status = el('p', 'x3-sr-only');

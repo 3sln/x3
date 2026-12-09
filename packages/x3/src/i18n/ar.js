@@ -1,4 +1,4 @@
-// Arabic (ar) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Arabic (ar) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = التفضيلات; Search = بحث; Back = رجوع; Undo = تراجع;
 // Skip = تخطٍّ; Next = التالي; Done = تم; Cancel = إلغاء; Close = إغلاق; Reset = إعادة تعيين; On/Off = تشغيل/إيقاف;
 // Run = تنفيذ; Remove = إزالة; Discard = تجاهل; shortcut = اختصار; quick item = عنصر سريع; menu = القائمة;
@@ -7,7 +7,7 @@
 // Address: masculine singular imperative (as Windows, Android and iOS use).
 // Keys: Ctrl, Alt, Shift, Win, Esc, Tab, Enter, Backspace, Delete, Home, End, Page Up, Page Down in Latin; Space = مسافة.
 export default {
-  x3ui: {
+  x3: {
     "App": "التطبيق",
     "Cancel": "إلغاء",
     "Close": "إغلاق",
@@ -28,7 +28,7 @@ export default {
     "{#} items": {zero: "{#} عنصر", one: "عنصر واحد", two: "عنصران", few: "{#} عناصر", many: "{#} عنصرًا", other: "{#} عنصر"},
     "{#} selected": {zero: "{#} عنصر محدد", one: "عنصر واحد محدد", two: "عنصران محددان", few: "{#} عناصر محددة", many: "{#} عنصرًا محددًا", other: "{#} عنصر محدد"},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     "Add shortcut": "إضافة اختصار",
     "Command palette": "لوحة الأوامر",
     "Commands": "الأوامر",
@@ -36,7 +36,7 @@ export default {
     "Run a command…": "نفّذ أمرًا…",
     "{keys} adds a shortcut to the highlighted command": "يضيف {keys} اختصارًا إلى الأمر المميَّز",
   },
-  'x3ui.commands': {
+  'x3.commands': {
     "Loading…": "جارٍ التحميل…",
     "Something went wrong": "حدث خطأ ما",
     "a command surface is open": "إحدى واجهات الأوامر مفتوحة",
@@ -47,7 +47,7 @@ export default {
     "unavailable": "غير متاح",
     "unknown command": "أمر غير معروف",
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     "Add attachment": "إضافة مرفق",
     "Added: {names}.": "تمت الإضافة: {names}.",
     "App screenshot": "لقطة شاشة للتطبيق",
@@ -133,7 +133,7 @@ export default {
     "{name} is too large (the limit is {size}).": "{name} كبير جدًا (الحد الأقصى {size}).",
     "{name} removed.": "تمت إزالة {name}.",
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     "Add a shortcut for {label}": "إضافة اختصار إلى {label}",
     "Add shortcut": "إضافة اختصار",
     "Add shortcut for {label}": "إضافة اختصار إلى {label}",
@@ -247,7 +247,7 @@ export default {
     "{n} more": "المزيد: {n}",
     "{others} also changed: it held {keys}": "تغيّر {others} أيضًا: كان يستخدم {keys}",
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "نقل إلى الجانب الأيمن",
     "Move to left side": "نقل إلى الجانب الأيسر",
     "Click for the menu and search. Hold Alt for shortcuts.": "انقر لفتح القائمة والبحث. اضغط مع الاستمرار على Alt للاختصارات.",
@@ -340,7 +340,7 @@ export default {
     "{n} matches": "المطابقات: {n}",
     "{position}. Arrows move, Enter places, Escape cancels.": "{position}. مفاتيح الأسهم للتحريك، وEnter للوضع، وEsc للإلغاء.",
   },
-  'x3ui.pick': {
+  'x3.pick': {
     "At maximum": "عند الحد الأقصى",
     "At minimum": "عند الحد الأدنى",
     "Back from {title}": "رجوع من {title}",
@@ -390,7 +390,7 @@ export default {
     },
     "{#} results": {zero: "{#} نتيجة", one: "نتيجة واحدة", two: "نتيجتان", few: "{#} نتائج", many: "{#} نتيجةً", other: "{#} نتيجة"},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     "Back {#} seconds": {
       zero: "رجوع {#} ثانية",
       one: "رجوع ثانية واحدة",
@@ -421,7 +421,7 @@ export default {
     "{#} minutes": {zero: "{#} دقيقة", one: "دقيقة واحدة", two: "دقيقتان", few: "{#} دقائق", many: "{#} دقيقةً", other: "{#} دقيقة"},
     "{current} of {total}": "{current} من {total}",
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     "All preferences reset": "تمت إعادة تعيين كل التفضيلات",
     "Back to Preferences": "رجوع إلى التفضيلات",
     "Filter preferences": "تصفية التفضيلات",
@@ -445,7 +445,7 @@ export default {
     "Undo reset": "التراجع عن إعادة التعيين",
     "{keys} opens the highlighted preference where the app keeps it": "يفتح {keys} التفضيل المميَّز في موضعه داخل التطبيق",
   },
-  'x3ui.select': {
+  'x3.select': {
     "Choose an option": "اختر خيارًا",
     "Could not load options": "تعذّر تحميل الخيارات",
     "Filter options": "تصفية الخيارات",
@@ -462,7 +462,7 @@ export default {
       other: "{#} نتيجة مطابقة",
     },
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "إنهاء الجولة",
     "Done": "تم",
     "Guided tour": "جولة إرشادية",
@@ -470,7 +470,7 @@ export default {
     "Got it": "فهمت",
     "{current} of {total}": "{current} من {total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     "Click the nook, or press {keys}, to open the menu.": "انقر على nook، أو اضغط {keys}، لفتح القائمة.",
     "Drag the nook to another spot, or choose Move nook in the nook options ({keys}).": "اسحب nook إلى موضع آخر، أو اختر «نقل nook» في خيارات nook ({keys}).",
     "Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.": "اضغط مع الاستمرار على {alt} لعرض عناصرك السريعة مرقّمة. ينفّذ {keys} أحدها دون فتح أي شيء.",

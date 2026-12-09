@@ -21,7 +21,7 @@ async function page() {
   await loaded;
   const doc = fr.contentDocument, ui = install(doc, {app: 'tl'});
   made.push(() => { ui.dispose(); fr.remove(); });
-  const tip = () => [...doc.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open'));
+  const tip = () => [...doc.querySelectorAll('x3-tooltip')].some(t => t.matches(':popover-open'));
   const hover = async () => { await mouse('move', 100, 100); await mouse('move', 290, 230); return until(tip); };
   return {fr, doc, ui, tip, hover, b: doc.getElementById('b')};
 }
@@ -64,7 +64,7 @@ describe('tooltip: it goes when the pointer does', function () {
       p.fr.remove(); // not disposed: the page is simply gone
       await sleep(900);
       expect(errors, 'no error from the pending show').to.deep.equal([]);
-      expect(p.doc.querySelector('x3ui-tooltip'), 'nothing was made').to.equal(null);
+      expect(p.doc.querySelector('x3-tooltip'), 'nothing was made').to.equal(null);
     } finally { removeEventListener('error', onError); }
   });
 

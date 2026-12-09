@@ -450,7 +450,7 @@ test('pending binding cancelled when its sequence is unbound or remapped', () =>
 
 test('format translates key names in the document language by default; a given t wins', async () => {
   const {i18n} = await import('../../src/core/i18n.js');
-  const off = i18n.add('es', {'x3ui.keymap': {Shift: 'Mayús', Space: 'Espacio', then: 'luego'}});
+  const off = i18n.add('es', {'x3.keymap': {Shift: 'Mayús', Space: 'Espacio', then: 'luego'}});
   try {
     const doc = {documentElement: {getAttribute: n => (n === 'lang' ? 'es' : null)}, addEventListener() {}, removeEventListener() {}};
     const k = createKeys({platform: false, window: {document: doc, addEventListener() {}, removeEventListener() {}}});

@@ -27,11 +27,11 @@ export default driver => {
     app.innerHTML = `<style>
         .books{display:grid;gap:var(--x3-space-2);max-inline-size:36rem}
         .books header{display:flex;gap:var(--x3-space-2);align-items:start;flex-wrap:wrap}
-        .books x3ui-app-search{flex:1 1 14rem}
+        .books x3-app-search{flex:1 1 14rem}
         .books p{margin:0;color:var(--x3-fg-muted)}
       </style>
       <div class="books">
-        <header><x3ui-app-search commands placeholder="Search books, preferences and commands"></x3ui-app-search>
+        <header><x3-app-search commands placeholder="Search books, preferences and commands"></x3-app-search>
           <button class="x3-secondary" data-command="books.next">Play the next book</button></header>
         <p id="now">Nothing playing</p>
       </div>`;

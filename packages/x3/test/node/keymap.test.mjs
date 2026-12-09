@@ -25,7 +25,7 @@ const remaps = map => stringifyLayer({change: Object.fromEntries(Object.entries(
 const keysIn = text => Object.fromEntries(Object.entries(parseLayer(text).layer.change).map(([id, p]) => [id, p.keys]));
 
 test('storage key is per app and versioned', () => {
-  assert.equal(storageKey('studio'), 'x3ui:v1:app:studio:keys');
+  assert.equal(storageKey('studio'), 'x3:v1:app:studio:keys');
 });
 
 test('parse: garbage, other versions and wrong shapes are "nothing changed", never an exception', () => {

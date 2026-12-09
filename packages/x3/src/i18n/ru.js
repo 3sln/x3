@@ -1,4 +1,4 @@
-// Russian (ru) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Russian (ru) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = Настройки; Search = Поиск; Back = Назад; Undo = Отменить;
 // Cancel = Отмена; Close = Закрыть; Done = Готово; Next = Далее; Skip = Пропустить; Reset = Сбросить;
 // On/Off = Вкл./Выкл.; Dismiss = Скрыть; shortcut = сочетание клавиш; quick item = быстрое действие;
@@ -6,7 +6,7 @@
 // attachment = вложение; feedback = отзыв; tour = обзор; current = выбрано; nook = nook.
 // Address: вы.  Keys: Ctrl, Alt, Shift, Win, Пробел, Esc, Tab, Enter, Backspace, Delete, Home, End, Page Up, Page Down.
 export default {
-  x3ui: {
+  x3: {
     App: 'Приложение',
     Cancel: 'Отмена',
     Close: 'Закрыть',
@@ -27,7 +27,7 @@ export default {
     '{#} items': {one: '{#} элемент', few: '{#} элемента', many: '{#} элементов', other: '{#} элемента'},
     '{#} selected': {one: 'Выбран {#} элемент', few: 'Выбрано {#} элемента', many: 'Выбрано {#} элементов', other: 'Выбрано {#} элемента'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'Добавить сочетание клавиш',
     'Command palette': 'Палитра команд',
     Commands: 'Команды',
@@ -35,7 +35,7 @@ export default {
     'Run a command…': 'Выполнить команду…',
     '{keys} adds a shortcut to the highlighted command': '{keys} — добавить сочетание клавиш для выделенной команды',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'Загрузка…',
     'Something went wrong': 'Что-то пошло не так',
     'a command surface is open': 'открыта панель команд',
@@ -46,7 +46,7 @@ export default {
     unavailable: 'недоступна',
     'unknown command': 'неизвестная команда',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'Добавить вложение',
     'Added: {names}.': 'Добавлено: {names}.',
     'App screenshot': 'Снимок экрана приложения',
@@ -122,7 +122,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name}: слишком большой размер (максимум {size}).',
     '{name} removed.': '{name}: удалено.',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': 'Добавить сочетание клавиш для {label}',
     'Add shortcut': 'Добавить сочетание клавиш',
     'Add shortcut for {label}': 'Добавить сочетание клавиш для {label}',
@@ -236,7 +236,7 @@ export default {
     '{n} more': 'еще {n}',
     '{others} also changed: it held {keys}': '{others} тоже изменено: там было {keys}',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "Переместить вправо",
     "Move to left side": "Переместить влево",
     "Click for the menu and search. Hold Alt for shortcuts.": "Нажмите, чтобы открыть меню и поиск. Удерживайте Alt, чтобы увидеть быстрые команды.",
@@ -329,7 +329,7 @@ export default {
     '{n} matches': 'Совпадений: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}. Стрелки — переместить, Enter — поставить, Esc — отмена.',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'Максимум',
     'At minimum': 'Минимум',
     'Back from {title}': 'Назад из раздела {title}',
@@ -365,7 +365,7 @@ export default {
     'use at most {#} characters': {one: 'не более {#} символа', few: 'не более {#} символов', many: 'не более {#} символов', other: 'не более {#} символа'},
     '{#} results': {one: '{#} результат', few: '{#} результата', many: '{#} результатов', other: '{#} результата'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {one: 'Назад на {#} секунду', few: 'Назад на {#} секунды', many: 'Назад на {#} секунд', other: 'Назад на {#} секунды'},
     'End of chapter': 'Конец главы',
     'Forward {#} seconds': {one: 'Вперед на {#} секунду', few: 'Вперед на {#} секунды', many: 'Вперед на {#} секунд', other: 'Вперед на {#} секунды'},
@@ -382,7 +382,7 @@ export default {
     '{#} minutes': {one: '{#} минута', few: '{#} минуты', many: '{#} минут', other: '{#} минуты'},
     '{current} of {total}': '{current} из {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'Все настройки сброшены',
     'Back to Preferences': 'Назад к настройкам',
     'Filter preferences': 'Фильтр настроек',
@@ -406,7 +406,7 @@ export default {
     'Undo reset': 'Отменить сброс',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} открывает выделенную настройку там, где она находится в приложении',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'Выберите вариант',
     'Could not load options': 'Не удалось загрузить варианты',
     'Filter options': 'Фильтр вариантов',
@@ -416,7 +416,7 @@ export default {
     'Search options': 'Поиск вариантов',
     '{#} matches': {one: '{#} совпадение', few: '{#} совпадения', many: '{#} совпадений', other: '{#} совпадения'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "Завершить обзор",
     Done: 'Готово',
     'Guided tour': 'Пошаговый обзор',
@@ -424,7 +424,7 @@ export default {
     "Got it": "Понятно",
     "{current} of {total}": "{current} из {total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Чтобы открыть меню, нажмите на nook или нажмите {keys}.',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'Перетащите nook в другое место или выберите «Переместить nook» в параметрах nook ({keys}).',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Удерживайте {alt}, чтобы увидеть номера быстрых действий. {keys} выполняет действие, ничего не открывая.',

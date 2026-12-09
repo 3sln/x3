@@ -34,13 +34,13 @@ const LAB_CSS = `
 `;
 const PAGE = `<style>
   html,body{margin:0;block-size:100%}body{font:15px/1.4 system-ui,sans-serif;background:var(--x3-bg);color:var(--x3-fg);overflow:hidden}
-  x3ui-nook-frame{display:block;block-size:100%}main{padding:max(16px, var(--x3-nook-inset-top-center,0px)) max(16px, var(--x3-nook-inset-top-right,0px), var(--x3-nook-inset-right-center,0px)) 16px max(16px, var(--x3-nook-inset-top-left,0px), var(--x3-nook-inset-left-center,0px));display:grid;gap:8px}main h1{font-size:18px;margin:0}
+  x3-nook-frame{display:block;block-size:100%}main{padding:max(16px, var(--x3-nook-inset-top-center,0px)) max(16px, var(--x3-nook-inset-top-right,0px), var(--x3-nook-inset-right-center,0px)) 16px max(16px, var(--x3-nook-inset-top-left,0px), var(--x3-nook-inset-left-center,0px));display:grid;gap:8px}main h1{font-size:18px;margin:0}
   main p{margin:0;color:var(--x3-fg-muted);font-variant-numeric:tabular-nums}
   #feed{block-size:34dvh;overflow:auto;border:1px solid var(--x3-line);border-radius:8px;padding:0 12px;font-size:13px}#feed p{margin:10px 0}
   #row,#carousel{display:flex;gap:8px;block-size:64px;padding:4px;border:1px solid var(--x3-line);border-radius:8px;font-size:13px}#row{overflow-x:auto}#carousel{touch-action:pan-y;overflow:hidden}
   #row span,#carousel span{flex:none;inline-size:96px;display:grid;place-items:center;border-radius:6px;background:var(--x3-surface-2)}
   canvas{position:fixed;inset:0;inline-size:100%;block-size:100%;pointer-events:none;z-index:2147483647}
-</style><x3ui-nook-frame app="nook-lab" default="on"><main><h1>Episode 12: Tide tables</h1><p id="state"></p><div id="feed" tabindex="0" aria-label="A scrolling list under the nook's zone"></div><div id="row" tabindex="0" aria-label="A row that scrolls sideways"></div><div id="carousel" aria-label="A carousel that handles sideways swipes itself"></div></main></x3ui-nook-frame>`;
+</style><x3-nook-frame app="nook-lab" default="on"><main><h1>Episode 12: Tide tables</h1><p id="state"></p><div id="feed" tabindex="0" aria-label="A scrolling list under the nook's zone"></div><div id="row" tabindex="0" aria-label="A row that scrolls sideways"></div><div id="carousel" aria-label="A carousel that handles sideways swipes itself"></div></main></x3-nook-frame>`;
 
 export default driver => {
   driver.panel('Lab', (container, signal) => {
@@ -174,7 +174,7 @@ export default driver => {
     };
     const redraw = () => { if (n.frame.trace) draw({phase: 'idle'}); };
     const onTrace = e => draw(e.detail);
-    n.frame.addEventListener('x3ui-nook-trace', onTrace);
+    n.frame.addEventListener('x3-nook-trace', onTrace);
     const trace = on => { n.frame.trace = !!on; on ? doc.body.append(cv) : cv.remove(); readout.hidden = !on; };
     trace(true);
     paint();
@@ -184,7 +184,7 @@ export default driver => {
     win.setTimeout(redraw, 300); // the zone's ring, once the handle is laid out
     n.frame.setPref({hinted: true}); // the lab skips the first-run hint
     signal.addEventListener('abort', () => {
-      offs.forEach(f => f()); n.frame.removeEventListener('x3ui-nook-trace', onTrace); Object.assign(FAST, DEFAULTS); Object.assign(TH, TH_DEFAULTS);
+      offs.forEach(f => f()); n.frame.removeEventListener('x3-nook-trace', onTrace); Object.assign(FAST, DEFAULTS); Object.assign(TH, TH_DEFAULTS);
       doc.body.replaceChildren(); n.dispose(); toaster.dispose(); ui.dispose(); container.replaceChildren();
     });
   });

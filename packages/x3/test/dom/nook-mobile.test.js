@@ -34,7 +34,7 @@ const cells = {seek: cell(600), speed: cell(1), sub: cell('off')};
 const put = (k, v) => { ({seek: () => { seek = v; }, speed: () => { speed = v; }, sub: () => { sub = v; }})[k](); cells[k].setValue(v); };
 
 function mount({hand = 'right', quick = true} = {}) {
-  const f = document.createElement('x3ui-nook-frame');
+  const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'm');
   f.setAttribute('optional', '');
   f.setAttribute('hand', hand);
@@ -71,8 +71,8 @@ const centre = f => { const r = f.handle.firstChild.getBoundingClientRect(); ret
 const strip = f => f.root.querySelector('.ml .s');
 const slots = f => [...(strip(f)?.children ?? [])];
 const hot = f => slots(f).findIndex(e => e.hasAttribute('data-hot'));
-const menuOpen = f => !!f.root.querySelector('x3ui-popover.menu')?.matches(':popover-open');
-const optionsOpen = f => !!f.root.querySelector('x3ui-menu')?.open;
+const menuOpen = f => !!f.root.querySelector('x3-popover.menu')?.matches(':popover-open');
+const optionsOpen = f => !!f.root.querySelector('x3-menu')?.open;
 /** The centre x of slot i: inward from the handle centre (geometry the layer uses). */
 const slotX = (f, i, c = centre(f)) => { const s = slots(f)[i]?.getBoundingClientRect(); return s ? s.left + s.width / 2 : c.x + (c.x > innerWidth / 2 ? -1 : 1) * (TH.originR + TH.slotW * (i + 0.5)); };
 
@@ -94,7 +94,7 @@ afterEach(async () => {
   for (const f of made) f.root?.querySelectorAll(':popover-open').forEach(p => p.hidePopover());
   offs.splice(0).forEach(f => f());
   for (const el of made.splice(0)) el.remove();
-  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3:v1:')) localStorage.removeItem(k);
   toaster.clear();
   ran.length = 0; put('seek', 600); put('speed', 1); put('sub', 'off'); bold = false;
   await sleep(30);
@@ -193,13 +193,13 @@ describe('nook mobile: tap, hold and the menu swipe', () => {
       expect(await until(() => !!f.root.querySelector('.ml .rg[data-held]')), 'the ring is full').to.equal(true);
       await input('up', c.x, c.y);
       expect(await until(() => optionsOpen(f)), 'the hold opened the options').to.equal(true);
-      const m = f.root.querySelector('x3ui-menu'), glyph = el => el.querySelector(':scope > x3ui-icon, :scope > button > x3ui-icon')?.getAttribute('key');
+      const m = f.root.querySelector('x3-menu'), glyph = el => el.querySelector(':scope > x3-icon, :scope > button > x3-icon')?.getAttribute('key');
       const moveRow = [...m.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Move nook'));
-      const speedRow = [...m.querySelectorAll('x3ui-menu')].find(x => x.getAttribute('label') === 'Swipe sensitivity');
-      expect(moveRow?.querySelector('x3ui-icon')?.getAttribute('key'), 'Move nook').to.equal('move');
+      const speedRow = [...m.querySelectorAll('x3-menu')].find(x => x.getAttribute('label') === 'Swipe sensitivity');
+      expect(moveRow?.querySelector('x3-icon')?.getAttribute('key'), 'Move nook').to.equal('move');
       expect(speedRow, 'Swipe sensitivity is offered on touch').to.not.equal(undefined);
       const trigger = [...m.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Swipe sensitivity'));
-      expect((trigger ?? speedRow).querySelector('x3ui-icon')?.getAttribute('key'), 'Swipe sensitivity').to.equal('speed');
+      expect((trigger ?? speedRow).querySelector('x3-icon')?.getAttribute('key'), 'Swipe sensitivity').to.equal('speed');
     } finally { window.matchMedia = real; }
   });
 
@@ -224,7 +224,7 @@ describe('nook mobile: tap, hold and the menu swipe', () => {
     expect(f.root.querySelector('.mv')).to.equal(null);
     expect(await until(() => f.handle.getBoundingClientRect().top < 0), 'the circle is now clipped at the top edge').to.equal(true);
     expect(optionsOpen(f) || menuOpen(f), 'neither options nor the menu').to.equal(false);
-    expect(JSON.parse(localStorage.getItem(`x3ui:v1:app:app:preferences:nook.${f.orientation}`))).to.equal('top-right');
+    expect(JSON.parse(localStorage.getItem(`x3:v1:app:app:preferences:nook.${f.orientation}`))).to.equal('top-right');
   });
 
   it('hold, then drag, then cancel (a touch cancel): the nook stays where it was and nothing opens', async () => {
@@ -411,7 +411,7 @@ describe('nook mobile: the quick strip', () => {
     await input('move', slotX(f, 0), c.y);
     expect(f.root.querySelector('.ml .c').textContent).to.contain('offline');
     await input('up', slotX(f, 0), c.y);
-    expect(await until(() => !!document.querySelector('x3ui-toasts')?.shadowRoot?.textContent.includes('offline'))).to.equal(true);
+    expect(await until(() => !!document.querySelector('x3-toasts')?.shadowRoot?.textContent.includes('offline'))).to.equal(true);
     expect(ran).to.deep.equal([]);
   });
 
@@ -469,7 +469,7 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
     expect(ran[0][0]).to.equal('seek');
     expect(seek, 'up = more, from the default (the position)').to.be.above(600);
     await sleep(120);
-    const toasts = document.querySelector('x3ui-toasts')?.shadowRoot;
+    const toasts = document.querySelector('x3-toasts')?.shadowRoot;
     expect([...(toasts?.querySelectorAll('button') ?? [])].some(b => b.textContent === 'Undo')).to.equal(false);
   });
 
@@ -491,7 +491,7 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
     await input('up', x, y0 - 60);
     expect(await until(() => vol() > 40)).to.equal(true); // up = more
     expect(ran, 'no command ran').to.deep.equal([]);
-    const toasts = () => document.querySelector('x3ui-toasts')?.shadowRoot;
+    const toasts = () => document.querySelector('x3-toasts')?.shadowRoot;
     expect(await until(() => !!toasts()?.textContent.includes('Volume'))).to.equal(true);
     await Promise.all(toasts().getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); // measure after the enter motion
     await frames(2);
@@ -541,7 +541,7 @@ describe('nook mobile: ownership and guards', () => {
     expect(ui.prefs.cell('nook.sensitivity').getValue()).to.equal('normal');
     expect(ui.commands.get('nook.sensitivity')).to.equal(null);
     await ui.prefs.set('nook.sensitivity', 'gentle');
-    expect(localStorage.getItem('x3ui:v1:app:app:preferences:nook.sensitivity')).to.equal('"gentle"', 'a preference of this app');
+    expect(localStorage.getItem('x3:v1:app:app:preferences:nook.sensitivity')).to.equal('"gentle"', 'a preference of this app');
     const c = await swipe(f, [[-10, 0], [-20, 0]], {release: false});
     expect(strip(f), '20 px: not yet').to.equal(null);
     await input('move', c.x - 30, c.y);
@@ -554,7 +554,7 @@ describe('nook mobile: ownership and guards', () => {
     const f = await ready(mount());
     await swipe(f, [[-15, -15], [-45, -45], [-75, -75]]);
     expect(await until(() => menuOpen(f))).to.equal(true);
-    const field = () => f.root.querySelector('x3ui-popover.menu .pk > div')?.shadowRoot?.querySelector('input');
+    const field = () => f.root.querySelector('x3-popover.menu .pk > div')?.shadowRoot?.querySelector('input');
     expect(await until(() => !!field())).to.equal(true);
     const inp = field();
     inp.focus();
@@ -682,7 +682,7 @@ describe('nook mobile: touch trial round 1', () => {
     const f = await ready(mount());
     f.trace = true;
     const ends = [];
-    f.addEventListener('x3ui-nook-trace', e => e.detail.end && ends.push(e.detail.end));
+    f.addEventListener('x3-nook-trace', e => e.detail.end && ends.push(e.detail.end));
     const c = await swipe(f, left(3), {release: false});
     await input('move', slotX(f, 1), c.y);
     window.dispatchEvent(new Event('resize'));
@@ -752,7 +752,7 @@ describe('nook mobile: touch trial round 1', () => {
     const f = await ready(mount());
     const c = await swipe(f, left(3), {release: false});
     await sleep(900);
-    const open = () => [...document.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open'));
+    const open = () => [...document.querySelectorAll('x3-tooltip')].some(t => t.matches(':popover-open'));
     expect(open(), 'during').to.equal(false);
     await input('up', c.x - 36, c.y);
     await sleep(200);
@@ -764,7 +764,7 @@ describe('nook mobile: touch trial round 1', () => {
     try {
       const f = await ready(mount());
       await f.open('menu');
-      const m = f.root.querySelector('x3ui-popover.menu'), b = m.querySelector('.qr [data-name="t.off"]');
+      const m = f.root.querySelector('x3-popover.menu'), b = m.querySelector('.qr [data-name="t.off"]');
       expect(b.getAttribute('aria-disabled')).to.equal('true');
       expect(b.getAttribute('aria-description')).to.equal('You are offline');
       expect(m.querySelector('.qr [data-name="t.back"]').hasAttribute('aria-disabled')).to.equal(false);
@@ -783,7 +783,7 @@ describe('nook mobile: touch trial round 1', () => {
     await f.setPref({haptics: true});
     await frames(2);
     await f.open('options');
-    const m = f.root.querySelector('x3ui-menu'), items = [...m.querySelectorAll('[role^=menuitem]')];
+    const m = f.root.querySelector('x3-menu'), items = [...m.querySelectorAll('[role^=menuitem]')];
     const cs = getComputedStyle(items.find(b => b.textContent.includes('Quick items')));
     expect(cs.borderTopWidth, 'no UA button border').to.equal('0px');
     expect(cs.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
@@ -831,9 +831,9 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
   u.prefs.define([{id: 'r.dark', type: 'toggle', label: 'Dark reading', icon: 'dark', quick: 40, ...(groups && {group: 'Display'}), default: false}]);
   const dc = u.prefs.cell('r.dark');
   dc.onDirty(() => { const v = dc.getValue(); if (v !== darkV.getValue()) { darkV.setValue(v); log.push(['dark', v]); } });
-  localStorage.setItem('x3ui:v1:app:app:preferences:nook.hinted', 'true');
-  doc.body.innerHTML = `<x3ui-nook-frame app="p" optional hand="${hand}"><main style="block-size:100vh"></main></x3ui-nook-frame>`;
-  const f = doc.querySelector('x3ui-nook-frame');
+  localStorage.setItem('x3:v1:app:app:preferences:nook.hinted', 'true');
+  doc.body.innerHTML = `<x3-nook-frame app="p" optional hand="${hand}"><main style="block-size:100vh"></main></x3-nook-frame>`;
+  const f = doc.querySelector('x3-nook-frame');
   expect(await until(() => !!f.handle), 'the nook is up').to.equal(true);
   const layer = f.use(attach);
   await frames(2);
@@ -904,8 +904,8 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
       const r = await phoneRig({width, hand, height: width > 600 ? 900 : 800, six: true}), f = r.f;
       await f.setPref({view: 'grid'}); // the quick row as drawn in the grid
       await f.open('menu');
-      const q = f.root.querySelector('x3ui-popover.menu .qr');
-      expect(await until(() => q.getBoundingClientRect().width > 0 && f.root.querySelector('x3ui-popover.menu').open)).to.equal(true);
+      const q = f.root.querySelector('x3-popover.menu .qr');
+      expect(await until(() => q.getBoundingClientRect().width > 0 && f.root.querySelector('x3-popover.menu').open)).to.equal(true);
       await sleep(250);
       const box = q.getBoundingClientRect(), bs = [...q.children], rects = bs.map(b => b.getBoundingClientRect());
       expect(bs.length, `${width}: six items`).to.equal(6);
@@ -924,7 +924,7 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
   it('nt2-a11y-2: on a wide screen tapping the nook opens the popover with focus in it (the sheet already took it)', async () => {
     const r = await phoneRig({width: 820, height: 900}), f = r.f;
     await f.open('menu');
-    const pop = f.root.querySelector('x3ui-popover.menu');
+    const pop = f.root.querySelector('x3-popover.menu');
     expect(await until(() => pop.open)).to.equal(true);
     expect(pop.presentation).to.equal('popover');
     expect(await until(() => f.root.activeElement === pop), 'focus is in the menu, not left on the nook').to.equal(true);
@@ -946,12 +946,12 @@ describe('nook mobile: touch trial round 3 (P5.37)', () => {
     r.win.matchMedia = q => ({matches: /any-pointer:\s*coarse/.test(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}});
     Object.defineProperty(r.win.navigator, 'vibrate', {value: () => true, configurable: true});
     await f.open('options');
-    const m = f.root.querySelector('x3ui-menu');
+    const m = f.root.querySelector('x3-menu');
     expect(await until(() => m.open)).to.equal(true);
     const top = [...m.querySelectorAll(':scope > button')], vib = top.find(b => b.textContent.includes('Vibration'));
     expect(vib.getAttribute('role'), 'an on/off option').to.equal('menuitemcheckbox');
     expect(vib.getAttribute('aria-checked')).to.equal('true');
-    const groups = [...m.querySelectorAll(':scope > x3ui-menu')].filter(sub => sub.querySelector(':scope > [aria-checked]'));
+    const groups = [...m.querySelectorAll(':scope > x3-menu')].filter(sub => sub.querySelector(':scope > [aria-checked]'));
     expect(groups.map(g => g.getAttribute('label')).sort()).to.deep.equal(['Menu layout', 'Swipe sensitivity']);
     for (const g of groups) for (const b of g.querySelectorAll(':scope > [aria-checked]')) expect(b.getAttribute('role'), `${g.getAttribute('label')}: ${b.textContent}`).to.equal('menuitemradio');
     vib.click();
@@ -973,7 +973,7 @@ describe('nook mobile: touch trial round 3 (P5.37)', () => {
   it('nt3-a11y-4: the touch popover on a wide screen has a named Close that closes it and puts focus back', async () => {
     const r = await phoneRig({width: 820, height: 900}), f = r.f;
     await f.open('menu');
-    const pop = f.root.querySelector('x3ui-popover.menu');
+    const pop = f.root.querySelector('x3-popover.menu');
     expect(await until(() => pop.open)).to.equal(true);
     expect(pop.presentation).to.equal('popover');
     const close = hd(pop, '.cl');
@@ -987,7 +987,7 @@ describe('nook mobile: touch trial round 3 (P5.37)', () => {
   it('a menu on a screen with a keyboard and mouse has a close icon in its header', async () => {
     const r = await phoneRig({width: 820, height: 900, touch: false}), f = r.f;
     await f.open('menu');
-    const pop = f.root.querySelector('x3ui-popover.menu');
+    const pop = f.root.querySelector('x3-popover.menu');
     expect(await until(() => pop.open)).to.equal(true);
     expect(hd(pop, '.cl').checkVisibility()).to.equal(true);
   });
@@ -1009,7 +1009,7 @@ describe('nook mobile: hold then drag in a demo-like page of its own (P5.52)', (
       expect(await until(() => p.f.root.querySelectorAll('.mv .z').length === p.f.spots.length), 'every allowed spot is outlined').to.equal(true);
       await input('up', 8, 8);
       expect(await until(() => p.f.position === 'top-left'), 'placed').to.equal(true);
-      expect(p.f.root.querySelector('x3ui-popover.menu'), 'no menu').to.equal(null);
+      expect(p.f.root.querySelector('x3-popover.menu'), 'no menu').to.equal(null);
     } finally { await p.dispose(); }
   });
 });
@@ -1030,7 +1030,7 @@ describe('nook mobile: touch trial round 1', function () {
     await input('up', z.x + 3, z.y + 3);
     expect(await until(() => f.position === 'top-left')).to.equal(true);
     await sleep(500);
-    expect(f.root.querySelector('x3ui-popover.menu')?.matches(':popover-open'), 'the menu did not open on the placing tap').to.not.equal(true);
+    expect(f.root.querySelector('x3-popover.menu')?.matches(':popover-open'), 'the menu did not open on the placing tap').to.not.equal(true);
     expect(f.root.querySelector('.mv'), 'and the move is over').to.equal(null);
   });
 
@@ -1058,7 +1058,7 @@ describe('nook mobile: touch trial round 1', function () {
   it('the menu sheet keeps its top edge while a search narrows the results', async () => {
     const r = await phoneRig({groups: true}), f = r.f;
     await f.open('menu');
-    const pop = f.root.querySelector('x3ui-popover.menu');
+    const pop = f.root.querySelector('x3-popover.menu');
     expect(await until(() => pop.open && pop.presentation === 'sheet'), 'a sheet on a phone').to.equal(true);
     await sleep(300);
     const surface = () => pop.shadowRoot.querySelector('[part=surface]');

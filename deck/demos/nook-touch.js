@@ -16,7 +16,7 @@ const PAGE = `
 <style>
   html,body{margin:0;block-size:100%}
   body{font:14px/1.4 system-ui,sans-serif;background:var(--x3-bg);color:var(--x3-fg);overflow:hidden}
-  x3ui-nook-frame{display:block;block-size:100%}
+  x3-nook-frame{display:block;block-size:100%}
   .app{display:grid;grid-template-rows:auto 1fr auto auto;block-size:100dvh}
   /* every spot pads what it would cover: the header's ends and top, the sides, the bar's ends and bottom */
   header{padding:max(12px, var(--x3-nook-inset-top-center,0px)) max(16px, var(--x3-nook-inset-top-right,0px)) 6px max(16px, var(--x3-nook-inset-top-left,0px));font-weight:600;font-size:18px}
@@ -40,7 +40,7 @@ const PAGE = `
   .find[hidden]{display:none}
   .empty{color:var(--x3-fg-muted);padding:8px 4px}
 </style>
-<x3ui-nook-frame app="nook-touch-demo" default="on">
+<x3-nook-frame app="nook-touch-demo" default="on">
   <div class="app">
     <header>Library</header>
     <div class="list"><input class="find" type="search" placeholder="Search your books" aria-label="Search your books" hidden><div class="books" style="display:grid;gap:10px"></div></div>
@@ -53,7 +53,7 @@ const PAGE = `
       <button type="button" id="more" aria-haspopup="dialog">More</button>
     </nav>
   </div>
-</x3ui-nook-frame>`;
+</x3-nook-frame>`;
 
 export default driver => {
   driver.panel('Phone', (container, signal) => {
@@ -144,8 +144,8 @@ export default driver => {
       ? 'The seek bar never moved: a swipe that starts on the nook belongs to the nook until you lift your finger.' : 'Letting go runs what is under your finger.'}`));
     const more = $('#more');
     more.addEventListener('click', () => n.openMenu({anchor: more}), {signal});
-    on(n.frame, 'x3ui-nook-change', () => { if (n.frame.position !== spot) { spot = n.frame.position; say(`Moved to the ${spot.replace('-center', ' edge').replace('-', ' ')}. Swipes now go in from there, and the menu opens away from it.`); } });
-    on(n.frame, 'x3ui-nook-open', ({detail: {view}}) => view === 'menu' ? say('The menu: everything the app can do, grouped. A tap opens it, and so does letting go on a group.')
+    on(n.frame, 'x3-nook-change', () => { if (n.frame.position !== spot) { spot = n.frame.position; say(`Moved to the ${spot.replace('-center', ' edge').replace('-', ' ')}. Swipes now go in from there, and the menu opens away from it.`); } });
+    on(n.frame, 'x3-nook-open', ({detail: {view}}) => view === 'menu' ? say('The menu: everything the app can do, grouped. A tap opens it, and so does letting go on a group.')
       : view === 'options' && say('Nook options: your own preferences for the nook (side, sensitivity, vibration). Apps can\'t add to it.'));
     let spot = n.frame?.position;
     paint();

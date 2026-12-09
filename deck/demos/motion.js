@@ -21,7 +21,7 @@ export default driver => {
         .news li span{flex:1}.news ul:empty::after{content:'All caught up.';color:var(--x3-fg-muted)}
       </style>
       <section class="news"><header><strong>Notifications</strong><span class="badge">1</span>
-        <button class="x3-secondary" id="add"><x3ui-icon key="add"></x3ui-icon>Simulate one</button></header>
+        <button class="x3-secondary" id="add"><x3-icon key="add"></x3-icon>Simulate one</button></header>
         <ul></ul></section>`;
     const {steps, narrate} = explain(container);
     container.prepend(steps(
@@ -33,7 +33,7 @@ export default driver => {
     const $ = s => container.querySelector(s);
     const news = $('.news'), list = news.querySelector('ul'), badge = $('.badge');
     let n = 0;
-    const row = text => Object.assign(document.createElement('li'), {innerHTML: `<span>${text}</span><button class="x3-quiet" aria-label="Dismiss"><x3ui-icon key="close"></x3ui-icon></button>`});
+    const row = text => Object.assign(document.createElement('li'), {innerHTML: `<span>${text}</span><button class="x3-quiet" aria-label="Dismiss"><x3-icon key="close"></x3-icon></button>`});
     list.append(row(NEWS[n++]));
     const count = () => {
       badge.textContent = list.children.length;

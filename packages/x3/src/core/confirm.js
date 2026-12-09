@@ -25,11 +25,11 @@ async function ask(ui, dialog, {title, body, confirm: ok, cancel, danger = false
   const doc = ui.doc, from = deepActive(doc), up = [];
   for (let n = from; n; n = n.nodeType === 11 ? n.host : n.parentNode) up.push(n); // kept in case the answer removes the opener
   const host = ui.layers.topModal?.container ?? doc.body; // inside an open modal, or it would be inert
-  const t = l => i18n.text(host, l, 'x3ui');
+  const t = l => i18n.text(host, l, 'x3');
   t(tr => tr('OK')); // asks for the shipped catalogue, so what is shown (and recorded) is already translated
   await i18n.ready();
   const el = doc.createElement('dialog');
-  const id = `x3ui-confirm-${++ids}`;
+  const id = `x3-confirm-${++ids}`;
   const mk = (tag, sub, text, css) => { const n = doc.createElement(tag); n.id = `${id}-${sub}`; n.textContent = text; n.style.cssText = css; return n; };
   const shown = {title: title != null ? t(title) : null, text: body != null ? t(body) : null, locale: i18n.locale(host)};
   const form = doc.createElement('form');
@@ -90,7 +90,7 @@ function refocus(doc, from, up) {
 
 // ---- ui.acknowledge
 
-const TYPE = 'x3ui.ack'; // the stored value: {version, hash}
+const TYPE = 'x3.ack'; // the stored value: {version, hash}
 const asking = new WeakMap(); // ui -> Map(id -> the open prompt's promise)
 
 /** SHA-256 of `text` as hex, or null where the window has no `crypto.subtle` (an insecure origin). */
@@ -112,7 +112,7 @@ const settled = c => new Promise(r => {
  * Resolves true once the person has accepted `text` (at this `version`): the first time it asks in a modal, afterwards at
  * once. The answer is the unlisted preference `ack.<id>` (`{version, hash}`) in `scope` (default: the default scope).
  * Declining or dismissing resolves false and asks again next time. Concurrent calls for one id share one prompt.
- * Every decision fires `x3ui-acknowledge` on the document and calls `onDecide` with the record; `record(detail)` is
+ * Every decision fires `x3-acknowledge` on the document and calls `onDecide` with the record; `record(detail)` is
  * awaited before an acceptance is stored, and if it throws the prompt says so and stays open.
  */
 export function acknowledge(ui, dialog, id, o = {}) {
@@ -137,7 +137,7 @@ async function once(ui, dialog, id, {title, text, accept, decline, version = 1, 
   });
   if (ok) await prefs.set(pid, {version, hash: detail.hash});
   else detail = await make(false, shown);
-  doc.dispatchEvent(new win.CustomEvent('x3ui-acknowledge', {bubbles: true, composed: true, detail}));
+  doc.dispatchEvent(new win.CustomEvent('x3-acknowledge', {bubbles: true, composed: true, detail}));
   onDecide?.(detail);
   return ok;
 }

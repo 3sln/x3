@@ -1,4 +1,4 @@
-// Korean (ko) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Korean (ko) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = 설정; Search = 검색; Back = 뒤로; Undo = 실행 취소;
 // Skip = 건너뛰기; Next = 다음; Done = 완료; Cancel = 취소; Close/Dismiss = 닫기; Reset = 재설정; On/Off = 켬/끔;
 // Shortcut = 단축키; Keyboard shortcuts = 키보드 단축키; Quick item = 빠른 항목; Command = 명령; Group = 그룹;
@@ -7,7 +7,7 @@
 // Address: 합니다/하세요 in sentences, noun forms on buttons and labels.
 // Keys: Ctrl, Alt, Shift, Win, 스페이스, Esc, Tab, Enter, Backspace, Delete, Home, End, Page Up, Page Down; 화살표 키.
 export default {
-  x3ui: {
+  x3: {
     App: '앱',
     Cancel: '취소',
     Close: '닫기',
@@ -28,7 +28,7 @@ export default {
     '{#} items': {other: '항목 {#}개'},
     '{#} selected': {other: '{#}개 선택됨'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': '단축키 추가',
     'Command palette': '명령 팔레트',
     Commands: '명령',
@@ -36,7 +36,7 @@ export default {
     'Run a command…': '명령 실행…',
     '{keys} adds a shortcut to the highlighted command': '{keys}: 선택한 명령에 단축키 추가',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': '불러오는 중…',
     'Something went wrong': '문제가 발생했습니다',
     'a command surface is open': '명령 화면이 열려 있음',
@@ -47,7 +47,7 @@ export default {
     unavailable: '사용할 수 없음',
     'unknown command': '알 수 없는 명령',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': '첨부 파일 추가',
     'Added: {names}.': '추가됨: {names}.',
     'App screenshot': '앱 스크린샷',
@@ -98,7 +98,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name}: 크기가 너무 큽니다(한도: {size}).',
     '{name} removed.': '{name} 제거됨.',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': '{label}에 단축키 추가',
     'Add shortcut': '단축키 추가',
     'Add shortcut for {label}': '{label} 단축키 추가',
@@ -212,7 +212,7 @@ export default {
     '{n} more': '{n}개 더',
     '{others} also changed: it held {keys}': '{others}도 변경되었습니다({keys} 키가 할당되어 있었음)',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "오른쪽으로 이동",
     "Move to left side": "왼쪽으로 이동",
     "Click for the menu and search. Hold Alt for shortcuts.": "클릭하면 메뉴와 검색, Alt를 누르고 있으면 바로가기가 표시됩니다.",
@@ -305,7 +305,7 @@ export default {
     '{n} matches': '일치 {n}개',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}. 화살표 키로 이동하고 Enter로 배치하며 Esc로 취소합니다.',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': '최댓값입니다',
     'At minimum': '최솟값입니다',
     'Back from {title}': '{title}에서 뒤로',
@@ -341,7 +341,7 @@ export default {
     'use at most {#} characters': {other: '{#}자 이하로 입력하세요'},
     '{#} results': {other: '결과 {#}개'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {other: '{#}초 뒤로'},
     'End of chapter': '챕터 끝',
     'Forward {#} seconds': {other: '{#}초 앞으로'},
@@ -358,7 +358,7 @@ export default {
     '{#} minutes': {other: '{#}분'},
     '{current} of {total}': '{current} / {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': '모든 설정을 재설정했습니다',
     'Back to Preferences': '설정으로 돌아가기',
     'Filter preferences': '설정 필터',
@@ -382,7 +382,7 @@ export default {
     'Undo reset': '재설정 실행 취소',
     '{keys} opens the highlighted preference where the app keeps it': '{keys}: 선택한 설정을 앱 내 해당 위치에서 열기',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': '옵션 선택',
     'Could not load options': '옵션을 불러올 수 없습니다',
     'Filter options': '옵션 필터',
@@ -392,7 +392,7 @@ export default {
     'Search options': '옵션 검색',
     '{#} matches': {other: '일치 항목 {#}개'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "둘러보기 끝내기",
     Done: '완료',
     'Guided tour': '둘러보기',
@@ -400,7 +400,7 @@ export default {
     "Got it": "확인",
     "{current} of {total}": "{current}/{total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'nook을 클릭하거나 {keys}을(를) 누르면 메뉴가 열립니다.',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'nook을 다른 위치로 드래그하거나 nook 옵션({keys})에서 nook 이동을 선택하세요.',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': '{alt}을(를) 누르고 있으면 빠른 항목에 번호가 표시됩니다. {keys}을(를) 누르면 아무것도 열지 않고 해당 항목이 실행됩니다.',

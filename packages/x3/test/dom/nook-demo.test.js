@@ -15,7 +15,7 @@ install(document);
 
 /** Mount a demo's first panel in a full-window host; `at(el)` is an element's centre on the page (the device is scaled). */
 async function mount(demo) {
-  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3:')) localStorage.removeItem(k);
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;inset:0;overflow:auto;background:Canvas';
   document.body.append(host);
@@ -77,7 +77,7 @@ describe('nook demo: the bars pad at least as far as the handle reaches', functi
 
   it('the inset is the visible radius plus 8 px of air; a roomy bar keeps its padding, a tight one clears the handle', async () => {
     m = await mount(nookTouch);
-    const f = m.$('x3ui-nook-frame');
+    const f = m.$('x3-nook-frame');
     expect(await until(() => f.handle)).to.equal(true);
     const header = m.$('header'), list = m.$('.list');
     for (const spot of ['top-right', 'right-center', 'top-left']) {

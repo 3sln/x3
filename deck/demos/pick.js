@@ -25,7 +25,7 @@ export default driver => {
           padding:var(--x3-space-2) var(--x3-space-3);border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)}
         .file .name{flex:1 1 10rem} .file small{display:block;color:var(--x3-fg-muted)}
       </style>
-      <div class="file"><x3ui-icon key="file"></x3ui-icon><span class="name">Budget 2027.xlsx<small></small></span>
+      <div class="file"><x3-icon key="file"></x3-icon><span class="name">Budget 2027.xlsx<small></small></span>
         <button class="x3-secondary" id="open">Move to…</button></div>`;
     container.append(app);
     const say = narrate();

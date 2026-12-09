@@ -9,14 +9,14 @@ export function sheetDrag(ui, grip, target, dismiss, slop = 4) {
   let t0 = 0, dy = 0;
   // the grip is a button (the dialog's own, or the one in a popover's shadow root): a tap or Enter closes
   const btn = grip.localName === 'button' ? grip : grip.shadowRoot?.querySelector('.grip');
-  if (btn) { btn.ariaLabel = i18n.text(target, tr => tr('Close'), 'x3ui'); btn.addEventListener('click', dismiss); }
+  if (btn) { btn.ariaLabel = i18n.text(target, tr => tr('Close'), 'x3'); btn.addEventListener('click', dismiss); }
   const move = el => { el.style.translate = `0 ${dy}px`; };
   const stop = gesture.drag(grip, {
     axis: 'y', threshold: slop, capture: grip !== target, // a menu sheet drags from itself: taps on its items stay taps
     onDown: () => { t0 = performance.now(); dy = 0; },
     onStart: e => {
       // a menu's whole sheet is the drag source: a press inside an open submenu's sheet belongs to that sheet
-      if (grip === target && e.composedPath().find(n => n.localName === 'x3ui-menu') !== target) return false;
+      if (grip === target && e.composedPath().find(n => n.localName === 'x3-menu') !== target) return false;
       target.style.transition = 'none';
     },
     onMove: (e, g) => { dy = Math.max(0, e.clientY - g.y); move(target); },

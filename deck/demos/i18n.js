@@ -36,7 +36,7 @@ export default driver => {
     const off = i18n.add('es', APP.es); // the app's own catalogue; off() removes it
 
     const fill = () => {
-      const tr = i18n.for(pods, 'demo.podcasts'), lib = i18n.for(pods, 'x3ui');
+      const tr = i18n.for(pods, 'demo.podcasts'), lib = i18n.for(pods, 'x3');
       $('h4').textContent = tr('Downloads');
       $('label span').textContent = tr('Language');
       $('ul').replaceChildren(...EPISODES.map(e => {
@@ -48,8 +48,8 @@ export default driver => {
       }));
       $('footer > span').textContent = String(lib('{#} items', {count: EPISODES.length}));
       const [cancel, close] = $('footer > span:last-child').children;
-      cancel.textContent = i18n.text(cancel, t => t('Cancel'), 'x3ui');
-      close.textContent = i18n.text(close, t => t('Close'), 'x3ui');
+      cancel.textContent = i18n.text(cancel, t => t('Cancel'), 'x3');
+      close.textContent = i18n.text(close, t => t('Close'), 'x3');
     };
     const stop = i18n.watch(pods, fill); // re-runs fill on refresh, and when a shipped catalogue arrives
     $('select').addEventListener('change', async e => {

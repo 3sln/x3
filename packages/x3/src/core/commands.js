@@ -1,7 +1,7 @@
 // `ui.commands`: the one registry of what an app can do. A command is a dispatch: WHAT (name, label, params,
 // run); it holds no value (preferences are their own registry). Keys are HOW (`ui.bindings`, remappable); `when` is WHEN (a Cell<boolean>, usually UI flags);
 // surfaces (buttons, palette, strip) are WHERE. Every surface calls `invoke`.
-// `install(document)` makes one per document over `ui.bindings` and `ui.flags`, and defines <x3ui-command>.
+// `install(document)` makes one per document over `ui.bindings` and `ui.flags`, and defines <x3-command>.
 //
 // Registrations STACK per name: the newest is live, and disposing it (or any other) leaves
 // the rest intact, so a route mount, a lazy panel or an HMR reload cannot orphan a survivor.
@@ -31,7 +31,7 @@ const isNative = el => el.matches?.('button,a[href],input,select,summary,textare
 
 /**
  * Options (all optional): `bindings` (the key bindings: without them commands have no shortcuts), `flags`
- * (`<x3ui-command when>` reads them, `invoke` reports the live ones), `fields` (the field schema `params` are checked,
+ * (`<x3-command when>` reads them, `invoke` reports the live ones), `fields` (the field schema `params` are checked,
  * formatted and parsed with), `layers` (a ui.layers instance, or set it later with `configure({layers})`), `i18n`
  * (translates the registry's own reasons; its refresh repaints).
  */
@@ -63,7 +63,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
   const hookLayers = l => { if (l?.addEventListener) { l.addEventListener('change', changed); return () => l.removeEventListener('change', changed); } };
   let unlayers = hookLayers(layers);
 
-  const tx = (w, p) => String(i18n?.for?.((doc ?? globalThis.document)?.documentElement, 'x3ui.commands')?.(w, p) ?? w.replace('{list}', p?.list)); // no i18n: the English text
+  const tx = (w, p) => String(i18n?.for?.((doc ?? globalThis.document)?.documentElement, 'x3.commands')?.(w, p) ?? w.replace('{list}', p?.list)); // no i18n: the English text
   const live = name => stacks.get(name)?.at(-1);
   const groups = new Map(); // group name -> {icon}
 
@@ -123,7 +123,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
 
   // the when-chips: the clause's own, plus `whenLabel` for an app cell (live when the clause holds)
   const labelsOf = (d, s) => [...chips(d.when), ...(s.whenLabel ? [{label: s.whenLabel, live: holds(d.when)}] : [])];
-  const displayOf = ks => ks.map(k => { try { return bindings.format(k, {t: w => String(i18n?.for?.(null, 'x3ui.keymap')?.(w) ?? w)}); } catch { return k; } });
+  const displayOf = ks => ks.map(k => { try { return bindings.format(k, {t: w => String(i18n?.for?.(null, 'x3.keymap')?.(w) ?? w)}); } catch { return k; } });
 
   /** The resolved, localised state of the live registration, or null. */
   function stateOf(name) {
@@ -266,7 +266,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
     let result;
     if (rec.element) {
       // Element style: the event IS the handler.
-      rec.element.dispatchEvent(new CustomEvent('x3ui-invoke', {bubbles: true, composed: true, detail}));
+      rec.element.dispatchEvent(new CustomEvent('x3-invoke', {bubbles: true, composed: true, detail}));
     } else {
       try { result = await d.run?.(payload, {...meta, flags}); }
       catch (error) {
@@ -285,7 +285,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
   function reflect(control, s, authoredLabel, own) {
     if (own) { // an empty control shows its command's icon (never replaces author content)
       let i = own.icon;
-      if (s.icon && !i) { i = own.icon = control.ownerDocument.createElement('x3ui-icon'); control.append(i); }
+      if (s.icon && !i) { i = own.icon = control.ownerDocument.createElement('x3-icon'); control.append(i); }
       if (i) { if (s.icon) i.setAttribute('key', String(s.icon)); else { i.remove(); own.icon = null; } }
     }
     if (s.enabled) control.removeAttribute('aria-disabled'); else control.setAttribute('aria-disabled', 'true');
@@ -302,7 +302,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
 
   /**
    * bind(control, name) -> unbind. Any button, link, range or role=button element, in any shadow root:
-   * reflects availability (an empty control also gets the command's `<x3ui-icon>`; aria-disabled + reason, aria-keyshortcuts, `.x3-unavailable`) and runs the
+   * reflects availability (an empty control also gets the command's `<x3-icon>`; aria-disabled + reason, aria-keyshortcuts, `.x3-unavailable`) and runs the
    * command on click. For a command with one field in `params`, a `<button value>` or a range input's value is that field's
    * value. Pressed state (Bold, Play) is the app's own: it sets `aria-pressed` from its own cell. Binding a control again
    * replaces the earlier binding (never a double invoke).
@@ -396,14 +396,14 @@ export function createCommands({flags = null, bindings = null, fields = createSc
 
 const KB_SHEET = ':host{display:inline}';
 /**
- * `<x3ui-command-keybinding command="note.bold" show="first|all|live" separator=" or ">`: the shortcut(s) that run a
+ * `<x3-command-keybinding command="note.bold" show="first|all|live" separator=" or ">`: the shortcut(s) that run a
  * command as it is, as text for the platform and the element's language (⌘B / Ctrl+B, "G then H"), one `<kbd part="key">`
  * per chord. Follows remaps, added and removed records and (with `show="live"`) each record's `when`. Unbound, it
  * renders nothing and matches `:state(unbound)`. `install()` defines it; it reads its document's `ui.bindings`.
  */
 export function defineKeybinding(win) {
-  if (win.customElements.get('x3ui-command-keybinding')) return;
-  win.customElements.define('x3ui-command-keybinding', class extends win.HTMLElement {
+  if (win.customElements.get('x3-command-keybinding')) return;
+  win.customElements.define('x3-command-keybinding', class extends win.HTMLElement {
     static observedAttributes = ['command', 'show', 'separator'];
     #in = this.attachInternals?.(); #offs = []; #bindings = null; #sig = null;
     connectedCallback() {
@@ -421,7 +421,7 @@ export function defineKeybinding(win) {
     attributeChangedCallback() { if (this.shadowRoot) this.#paint(); }
     #paint() {
       const k = this.#bindings, name = this.getAttribute('command'), show = this.getAttribute('show') || 'first';
-      const tr = defaultI18n.for(this, 'x3ui.keymap'), t = w => String(tr(w)), doc = this.ownerDocument;
+      const tr = defaultI18n.for(this, 'x3.keymap'), t = w => String(tr(w)), doc = this.ownerDocument;
       let combos = k && name ? k.list({command: name}).filter(e => e.args === undefined && (show !== 'live' || e.live)).flatMap(e => e.keys) : [];
       if (show !== 'all' && show !== 'live') combos = combos.slice(0, 1);
       const sig = [t('or'), this.getAttribute('separator'), ...combos.map(c => { try { return k.format(c, {t}); } catch { return c; } })].join('\0');
@@ -448,17 +448,17 @@ const SHEET = ':host{display:none !important}';
 const attrList = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
 
 /**
- * Define `<x3ui-command>` on a window. `install()` calls it; each element registers with its own document's
+ * Define `<x3-command>` on a window. `install()` calls it; each element registers with its own document's
  * `ui.commands` (or with `commands`, a fixed registry, when given).
  * Returns the element class (the existing one when the tag is already defined).
  *
  * The element registers by being in the DOM (its own connected/disconnected callbacks, no observers)
- * and fires a composed `x3ui-invoke` ({name, payload, source, invoker, flags}) when triggered: the event is the handler.
+ * and fires a composed `x3-invoke` ({name, payload, source, invoker, flags}) when triggered: the event is the handler.
  * Attributes: name|id, label, description, icon, keys, when, group, quick, unlisted, aliases, and `disabled`
  * (its text is the reason). `when="a !b"` is space-separated flag ids that must all hold (`!` negates), nothing
  * more; set `el.when = cell` from JS for anything richer.
  */
-export function defineCommand({commands: fixed = null, window: win = globalThis, tag = 'x3ui-command'} = {}) {
+export function defineCommand({commands: fixed = null, window: win = globalThis, tag = 'x3-command'} = {}) {
   const existing = win.customElements.get(tag);
   if (existing) return existing;
   class X3UICommand extends win.HTMLElement {

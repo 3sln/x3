@@ -169,7 +169,7 @@ export function resolve(key, chain = [DEFAULT_SET]) {
   if (over) return {kind: 'ready', set: null, glyph: over.glyph, metrics: over.metrics};
   for (const name of chain) {
     const set = SETS.get(name);
-    if (!set) { if (DEV) warnOnce('set:' + name, `x3ui-icon: unknown icon set "${name}" in --x3-icons (skipped).`); continue; }
+    if (!set) { if (DEV) warnOnce('set:' + name, `x3-icon: unknown icon set "${name}" in --x3-icons (skipped).`); continue; }
     if (key in set.glyphs) return {kind: 'ready', set, glyph: set.glyphs[key], metrics: set.metrics};
     const id = set.manifest[key];
     if (id) return {kind: set.shards[id].status === 'error' ? 'error' : 'pending', set, id: `${set.name}/${id}`, run: () => loadShard(set, id), metrics: set.metrics};

@@ -17,7 +17,7 @@ const withDoc = (lang, node) => {
 };
 
 test('scopeWalk and localeWalk', () => {
-  assert.deepEqual(scopeWalk('x3ui.nook'), ['x3ui.nook', 'x3ui', '']);
+  assert.deepEqual(scopeWalk('x3.nook'), ['x3.nook', 'x3', '']);
   assert.deepEqual(scopeWalk(''), ['']);
   assert.deepEqual(localeWalk('es-MX'), ['es-MX', 'es']);
 });
@@ -33,9 +33,9 @@ test('locale: nearest [lang], through shadow hosts, else html lang', () => {
 
 test('chain order: app over shipped over source', async () => {
   const i = createI18n({shipped: only('es', async () => ({default: es}))});
-  i.add('es', {x3ui: {Close: 'Clausurar'}});
+  i.add('es', {x3: {Close: 'Clausurar'}});
   const node = withDoc('es', el(null));
-  const tr = i.for(node, 'x3ui');
+  const tr = i.for(node, 'x3');
   tr('Close'); // first lookup starts the lazy load
   await i.ready();
   assert.equal(String(tr('Close')), 'Clausurar'); // app wins
@@ -45,11 +45,11 @@ test('chain order: app over shipped over source', async () => {
 
 test('scope walk: nearest scope wins, parents are the fallback', async () => {
   const i = createI18n();
-  i.add('es', {x3ui: {Menu: 'Menú general', Close: 'Cerrar'}, 'x3ui.nook': {Menu: 'Menú nook'}, '': {Close: 'X'}});
+  i.add('es', {x3: {Menu: 'Menú general', Close: 'Cerrar'}, 'x3.nook': {Menu: 'Menú nook'}, '': {Close: 'X'}});
   const node = withDoc('es', el(null));
-  const nook = i.for(node, 'x3ui.nook');
+  const nook = i.for(node, 'x3.nook');
   assert.equal(String(nook('Menu')), 'Menú nook');
-  assert.equal(String(nook('Close')), 'Cerrar'); // x3ui beats ''
+  assert.equal(String(nook('Close')), 'Cerrar'); // x3 beats ''
   assert.equal(String(i.for(node)('Close')), 'X');
 });
 
@@ -67,15 +67,15 @@ test('lazy shipped catalogue arrives and refreshes watchers', async () => {
   const i = createI18n({shipped: only('es', () => gate.then(() => ({default: es})))});
   const node = withDoc('es', el(null));
   const seen = [];
-  i.watch(node, () => seen.push(String(i.for(node, 'x3ui')('Close'))));
-  assert.equal(String(i.for(node, 'x3ui')('Close')), 'Close'); // not loaded yet: source text
+  i.watch(node, () => seen.push(String(i.for(node, 'x3')('Close'))));
+  assert.equal(String(i.for(node, 'x3')('Close')), 'Close'); // not loaded yet: source text
   release();
   await i.ready();
   await new Promise(r => setTimeout(r, 0));
   assert.deepEqual(seen, ['Cerrar']);
   // plural from the shipped catalogue
-  assert.equal(String(i.for(node, 'x3ui')('{#} items', {count: 1}).singular('{#} item')), '1 elemento');
-  assert.equal(String(i.for(node, 'x3ui')('{#} items', {count: 3})), '3 elementos');
+  assert.equal(String(i.for(node, 'x3')('{#} items', {count: 1}).singular('{#} item')), '1 elemento');
+  assert.equal(String(i.for(node, 'x3')('{#} items', {count: 3})), '3 elementos');
 });
 
 test('failed shipped load degrades to source and does not throw', async () => {
@@ -128,20 +128,20 @@ test('onMissing: once per message, never for source locale, silent while loading
   const en = withDoc('en', el(null));
   const esn = withDoc('es', el(null));
   i.for(en)('Nope');
-  i.for(esn, 'x3ui')('Close'); // loading: silent
+  i.for(esn, 'x3')('Close'); // loading: silent
   await i.ready();
-  i.for(esn, 'x3ui')('Close'); // translated: silent
-  i.for(esn, 'x3ui')('Missing one');
-  i.for(esn, 'x3ui')('Missing one');
-  assert.deepEqual(calls, [['x3ui', 'Missing one', 'es']]);
+  i.for(esn, 'x3')('Close'); // translated: silent
+  i.for(esn, 'x3')('Missing one');
+  i.for(esn, 'x3')('Missing one');
+  assert.deepEqual(calls, [['x3', 'Missing one', 'es']]);
 });
 
 test('labels may be functions of the scoped translator', () => {
   const i = createI18n();
-  i.add('es', {x3ui: {Close: 'Cerrar'}});
+  i.add('es', {x3: {Close: 'Cerrar'}});
   const node = withDoc('es', el(null));
   assert.equal(i.text(node, 'Plain'), 'Plain');
-  assert.equal(i.text(node, tr => tr('Close'), 'x3ui'), 'Cerrar');
+  assert.equal(i.text(node, tr => tr('Close'), 'x3'), 'Cerrar');
 });
 
 test('Intl helpers', () => {
@@ -198,19 +198,19 @@ test('add returns a disposer and refreshes watchers on add and remove', () => {
 test('English is the source: nothing loads for it', async () => {
   const asked = [];
   const i = createI18n({shipped: tag => (asked.push(tag), undefined)});
-  i.for(withDoc('en-GB', el(null)), 'x3ui')('Close');
-  i.for(withDoc('en', el(null)), 'x3ui')('Close');
+  i.for(withDoc('en-GB', el(null)), 'x3')('Close');
+  i.for(withDoc('en', el(null)), 'x3')('Close');
   await i.ready();
   assert.deepEqual(asked, []);
-  i.for(withDoc('es-MX', el(null)), 'x3ui')('Close');
+  i.for(withDoc('es-MX', el(null)), 'x3')('Close');
   await i.ready();
   assert.deepEqual(asked, ['es-MX']); // the loader is asked for the full tag; it picks the catalogue
 });
 
 test('each locale tag gets the catalogue its loader picks', async () => {
-  const cats = {hans: {x3ui: {Close: '关闭'}}, hant: {x3ui: {Close: '關閉'}}};
+  const cats = {hans: {x3: {Close: '关闭'}}, hant: {x3: {Close: '關閉'}}};
   const i = createI18n({shipped: async tag => (/^zh-(TW|HK|MO)$/.test(tag) ? {default: cats.hant} : /^zh/.test(tag) ? {default: cats.hans} : undefined)});
-  const close = tag => String(i.for(withDoc(tag, el(null)), 'x3ui')('Close'));
+  const close = tag => String(i.for(withDoc(tag, el(null)), 'x3')('Close'));
   for (const t of ['zh-TW', 'zh-CN', 'zh', 'fi']) close(t);
   await i.ready();
   assert.deepEqual(['zh-TW', 'zh-CN', 'zh', 'fi'].map(close), ['關閉', '关闭', '关闭', 'Close']);

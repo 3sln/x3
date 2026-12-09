@@ -34,7 +34,7 @@ export default driver => {
         </div>
         <h4>Keyboard shortcuts</h4>
       </div>
-      <x3ui-key-hints></x3ui-key-hints>`;
+      <x3-key-hints></x3-key-hints>`;
     container.append(app);
     app.querySelector('[data-edit]').addEventListener('click', () => keymap.edit());
     const say = narrate();
@@ -58,7 +58,7 @@ export default driver => {
       {name: 'rec.go.library', label: 'Go to Library', group: 'Navigate', keys: ['g l'], run: () => say('Library.')},
     ]);
     const unbind = commands.bindAll(app);
-    const editor = document.createElement('x3ui-keymap-editor');
+    const editor = document.createElement('x3-keymap-editor');
     editor.filter = row => row.id.startsWith('rec.');
     app.querySelector('.rec').append(editor);
     paint();

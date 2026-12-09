@@ -65,11 +65,11 @@ test('handleShare stores the files for the app and redirects with the marker', a
   assert.equal(handleShare(e, {action: '/share', app: 'notes', redirect: '/home?x=1', indexedDB: idb}), true);
   const res = await e.responded;
   assert.equal(res.status, 303);
-  assert.equal(res.headers.get('location'), 'https://app.test/home?x=1&x3ui-feedback=shared');
+  assert.equal(res.headers.get('location'), 'https://app.test/home?x=1&x3-feedback=shared');
   const files = await takeShared(idb, inboxName('notes'));
   assert.deepEqual(files.map(f => f.name), ['one.png', 'two.png']);
   assert.deepEqual(await takeShared(idb, inboxName('notes')), []); // taken once
-  assert.equal(inboxName('notes'), 'x3ui:v1:app:notes:feedback-inbox');
+  assert.equal(inboxName('notes'), 'x3:v1:app:notes:feedback-inbox');
 });
 
 test('a second taker gets nothing of what the first took', async () => {

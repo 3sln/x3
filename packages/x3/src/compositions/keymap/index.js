@@ -2,10 +2,10 @@
 //
 //   keymap               the user's layer over the binding records (add, change, remove, reset; saved per app),
 //                        reserved-key policy, hold + sequence hints
-//   <x3ui-key-hints>    one passive overlay for held modifiers and pending sequences
-//   <x3ui-keymap-editor> list, record, add, refuse, swap, conditions, reset (its screen and dodo load on first connect)
+//   <x3-key-hints>    one passive overlay for held modifiers and pending sequences
+//   <x3-keymap-editor> list, record, add, refuse, swap, conditions, reset (its screen and dodo load on first connect)
 //
-// The hint handlers do not listen until a <x3ui-key-hints> is connected (or start() is called); the driver itself
+// The hint handlers do not listen until a <x3-key-hints> is connected (or start() is called); the driver itself
 // only watches for a first hardware key (`keyboard`).
 import {single, sheet} from '../../internal/driver.js';
 import {DEV} from '#dev';
@@ -246,8 +246,8 @@ export function createKeymap(ui, {storage, timers, tabDigits, dodo = null, toast
      * focus). Resolves when the dialog closes.
      */
     edit(command) {
-      const d = doc.createElement('dialog'), ed = doc.createElement('x3ui-keymap-editor'), f = doc.createElement('form'), ok = doc.createElement('button');
-      const tr = w => String(ui.i18n.for(d, 'x3ui.keymap')(w));
+      const d = doc.createElement('dialog'), ed = doc.createElement('x3-keymap-editor'), f = doc.createElement('form'), ok = doc.createElement('button');
+      const tr = w => String(ui.i18n.for(d, 'x3.keymap')(w));
       d.setAttribute('aria-label', tr('Keyboard shortcuts')); // no visible title: the search field's placeholder says what this is
       f.method = 'dialog';
       f.style.cssText = 'display:grid;inline-size:min(40rem,100%);--x3km-sticky:sticky;--x3km-bg:var(--x3-surface-float);--x3km-pin:0px;--x3km-pad:var(--x3-space-4)';
@@ -309,13 +309,13 @@ export function createKeymap(ui, {storage, timers, tabDigits, dodo = null, toast
 }
 
 /**
- * The keymap for `ui`: `createKeymap`'s API plus `css: {hints}`; defines `<x3ui-key-hints>` and
- * `<x3ui-keymap-editor>`, which use it. Options as `createKeymap`.
+ * The keymap for `ui`: `createKeymap`'s API plus `css: {hints}`; defines `<x3-key-hints>` and
+ * `<x3-keymap-editor>`, which use it. Options as `createKeymap`.
  */
 export function install(ui, options = {}) {
   return single('keymap', ui, options, () => Object.assign(createKeymap(ui, options), {css: {hints: sheet(ui, HINTS_CSS)}}), win => {
-    if (win.customElements.get('x3ui-key-hints')) return;
-    win.customElements.define('x3ui-key-hints', makeKeyHints(win));
-    win.customElements.define('x3ui-keymap-editor', makeEditor(win));
+    if (win.customElements.get('x3-key-hints')) return;
+    win.customElements.define('x3-key-hints', makeKeyHints(win));
+    win.customElements.define('x3-keymap-editor', makeEditor(win));
   });
 }

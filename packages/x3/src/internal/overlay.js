@@ -49,7 +49,7 @@ export function overlay(ui) {
     const now = win.performance.now();
     while (stamps.length && now - stamps[0] > 1000) stamps.shift();
     if (stamps.length >= RAISES) {
-      if (DEV && !warned) { warned = true; console.warn('x3ui overlay: stopped re-raising (something else keeps taking the top layer).'); }
+      if (DEV && !warned) { warned = true; console.warn('x3 overlay: stopped re-raising (something else keeps taking the top layer).'); }
       return;
     }
     stamps.push(now);

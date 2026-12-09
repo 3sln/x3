@@ -1,6 +1,6 @@
 // The registries every install has: `ui.flags` (app context flags), `ui.bindings` (key bindings), `ui.commands` and
-// `ui.prefs` (preferences over stores), and the elements over them: <x3ui-command>, <x3ui-command-keybinding> and
-// <x3ui-preferences> (its screen, dodo and the adaptive fields load when the first one connects).
+// `ui.prefs` (preferences over stores), and the elements over them: <x3-command>, <x3-command-keybinding> and
+// <x3-preferences> (its screen, dodo and the adaptive fields load when the first one connects).
 import {createFlags} from './flags.js';
 import {createKeys} from './bindings.js';
 import {createCommands, defineCommand, defineKeybinding} from './commands.js';
@@ -10,7 +10,7 @@ import {schemaOf} from './fields.js';
 import {uiOf} from './popover.js';
 
 /** The localStorage key prefix of `app`'s preferences. */
-export const prefsPrefix = app => `x3ui:v1:app:${app}:preferences:`;
+export const prefsPrefix = app => `x3:v1:app:${app}:preferences:`;
 
 /**
  * Mount the registries on `ui`. Options: `bindings: {platform, layout}` (the keyboard), `prefs: {stores, scope, link}`
@@ -25,7 +25,7 @@ export function registries(ui, {bindings, prefs} = {}) {
   try { storage = win.localStorage; } catch { /* blocked: values last for the page */ }
   // a link is an href ('#…' stays in this document, whatever its base) or a command `{command, args}`
   const go = l => (typeof l === 'string' ? (l[0] === '#' ? win.location.hash = l : win.location.assign(l)) : commands.invoke(l.command, l.args, {source: 'preferences'}));
-  ui.prefs = createPrefs({fields, local: localStore({storage, events: win, prefix: prefsPrefix(ui.app)}), go, group: ui.i18n.cell(doc.documentElement, t => t('General'), 'x3ui')});
+  ui.prefs = createPrefs({fields, local: localStore({storage, events: win, prefix: prefsPrefix(ui.app)}), go, group: ui.i18n.cell(doc.documentElement, t => t('General'), 'x3')});
   if (prefs) ui.prefs.configure(prefs);
   return () => { ui.prefs.dispose(); commands.dispose(); keys.dispose(); flags.dispose(); };
 }
@@ -34,9 +34,9 @@ export function registries(ui, {bindings, prefs} = {}) {
 export function defineRegistryElements(win) {
   defineCommand({window: win});
   defineKeybinding(win);
-  if (win.customElements.get('x3ui-preferences')) return;
-  // <x3ui-preferences [group]>: the screen
-  win.customElements.define('x3ui-preferences', class extends win.HTMLElement {
+  if (win.customElements.get('x3-preferences')) return;
+  // <x3-preferences [group]>: the screen
+  win.customElements.define('x3-preferences', class extends win.HTMLElement {
     static observedAttributes = ['group'];
     #v = null; #gen = 0; #ready = Promise.resolve();
     /** The open group's label. Setting it opens that group. */

@@ -1,4 +1,4 @@
-// Thai (th) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Thai (th) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = การตั้งค่า; Search = ค้นหา; Back = ย้อนกลับ; Undo = เลิกทำ;
 // Skip = ข้าม; Next = ถัดไป; Done = เสร็จสิ้น; Cancel = ยกเลิก; Close = ปิด; Dismiss = ซ่อน; Discard = ทิ้ง; Reset = รีเซ็ต;
 // On/Off = เปิด/ปิด; Remove = นำออก; shortcut = ปุ่มลัด; quick item = รายการด่วน; command = คำสั่ง; group = กลุ่ม;
@@ -6,7 +6,7 @@
 // draft = ฉบับร่าง; tour = ทัวร์แนะนำ; tile = ไทล์; Let go = ปล่อยนิ้ว.
 // Address: คุณ (only where needed).  Keys: Ctrl, Alt, Shift, Win, Space, Esc, Tab, Enter, Backspace, Delete, Home, End, Page Up, Page Down.
 export default {
-  x3ui: {
+  x3: {
     App: 'แอป',
     Cancel: 'ยกเลิก',
     Close: 'ปิด',
@@ -27,7 +27,7 @@ export default {
     '{#} items': {other: '{#} รายการ'},
     '{#} selected': {other: 'เลือกแล้ว {#} รายการ'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'เพิ่มปุ่มลัด',
     'Command palette': 'ชุดคำสั่ง',
     Commands: 'คำสั่ง',
@@ -35,7 +35,7 @@ export default {
     'Run a command…': 'เรียกใช้คำสั่ง…',
     '{keys} adds a shortcut to the highlighted command': '{keys} เพิ่มปุ่มลัดให้คำสั่งที่ไฮไลต์อยู่',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'กำลังโหลด…',
     'Something went wrong': 'เกิดข้อผิดพลาด',
     'a command surface is open': 'มีหน้าต่างคำสั่งเปิดอยู่',
@@ -46,7 +46,7 @@ export default {
     unavailable: 'ไม่พร้อมใช้งาน',
     'unknown command': 'ไม่รู้จักคำสั่งนี้',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'เพิ่มไฟล์แนบ',
     'Added: {names}.': 'เพิ่มแล้ว: {names}',
     'App screenshot': 'ภาพหน้าจอแอป',
@@ -97,7 +97,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name} ใหญ่เกินไป (ขีดจำกัดคือ {size})',
     '{name} removed.': 'นำ {name} ออกแล้ว',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': 'เพิ่มปุ่มลัดให้ {label}',
     'Add shortcut': 'เพิ่มปุ่มลัด',
     'Add shortcut for {label}': 'เพิ่มปุ่มลัดให้ {label}',
@@ -211,7 +211,7 @@ export default {
     '{n} more': 'อีก {n}',
     '{others} also changed: it held {keys}': '{others} เปลี่ยนด้วย: เดิมใช้ {keys}',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "ย้ายไปด้านขวา",
     "Move to left side": "ย้ายไปด้านซ้าย",
     "Click for the menu and search. Hold Alt for shortcuts.": "คลิกเพื่อเปิดเมนูและการค้นหา กด Alt ค้างไว้เพื่อดูทางลัด",
@@ -304,7 +304,7 @@ export default {
     '{n} matches': 'ที่ตรงกัน: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position} ปุ่มลูกศรเพื่อย้าย Enter เพื่อวาง Esc เพื่อยกเลิก',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'อยู่ที่ค่าสูงสุดแล้ว',
     'At minimum': 'อยู่ที่ค่าต่ำสุดแล้ว',
     'Back from {title}': 'ย้อนกลับจาก {title}',
@@ -340,7 +340,7 @@ export default {
     'use at most {#} characters': {other: 'ใช้ได้ไม่เกิน {#} อักขระ'},
     '{#} results': {other: '{#} ผลลัพธ์'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {other: 'ย้อนกลับ {#} วินาที'},
     'End of chapter': 'จบบท',
     'Forward {#} seconds': {other: 'ข้ามไปข้างหน้า {#} วินาที'},
@@ -357,7 +357,7 @@ export default {
     '{#} minutes': {other: '{#} นาที'},
     '{current} of {total}': '{current} จาก {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'รีเซ็ตการตั้งค่าทั้งหมดแล้ว',
     'Back to Preferences': 'กลับไปที่การตั้งค่า',
     'Filter preferences': 'กรองการตั้งค่า',
@@ -381,7 +381,7 @@ export default {
     'Undo reset': 'เลิกทำการรีเซ็ต',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} เปิดการตั้งค่าที่ไฮไลต์อยู่ในตำแหน่งที่แอปเก็บไว้',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'เลือกตัวเลือก',
     'Could not load options': 'โหลดตัวเลือกไม่ได้',
     'Filter options': 'กรองตัวเลือก',
@@ -391,7 +391,7 @@ export default {
     'Search options': 'ค้นหาตัวเลือก',
     '{#} matches': {other: 'ตรงกัน {#} รายการ'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "จบทัวร์แนะนำ",
     Done: 'เสร็จสิ้น',
     'Guided tour': 'ทัวร์แนะนำ',
@@ -399,7 +399,7 @@ export default {
     "Got it": "เข้าใจแล้ว",
     "{current} of {total}": "{current} จาก {total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'คลิก nook หรือกด {keys} เพื่อเปิดเมนู',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'ลาก nook ไปยังตำแหน่งอื่น หรือเลือกย้าย nook ในตัวเลือก nook ({keys})',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'กด {alt} ค้างไว้เพื่อดูรายการด่วนพร้อมหมายเลข {keys} เรียกใช้รายการหนึ่งได้โดยไม่ต้องเปิดอะไร',

@@ -97,13 +97,13 @@ const SURFACES = {
     };
   },
   'nook menu (desktop)': async () => {
-    const f = document.createElement('x3ui-nook-frame');
+    const f = document.createElement('x3-nook-frame');
     f.setAttribute('app', 'pu');
     f.setAttribute('default', 'on');
     document.body.append(f);
     await f.setPref({hinted: true});
     await frames(2);
-    const menu = () => f.root.querySelector('x3ui-popover.menu');
+    const menu = () => f.root.querySelector('x3-popover.menu');
     return {
       ui, root: () => menu()?.querySelector('.pk > div')?.shadowRoot,
       async ask(name) {
@@ -117,7 +117,7 @@ const SURFACES = {
   },
   'nook menu (phone sheet)': async () => {
     const r = await phone(390, 760, {app: 'pp'});
-    const menu = () => r.f.root.querySelector('x3ui-popover.menu');
+    const menu = () => r.f.root.querySelector('x3-popover.menu');
     return {
       ui: r.ui, phone: r, root: () => menu()?.querySelector('.pk > div')?.shadowRoot,
       async ask(name) {
@@ -317,7 +317,7 @@ for (const [surface, make] of Object.entries(SURFACES)) {
     it('the ask override: `form` asks one choice as a form; `steps` asks mixed fields as steps', async () => {
       let root = await go('askform', 'Pick theme');
       expect(await until(() => !!formOf(root))).to.equal(true);
-      expect(formOf(root).querySelector('x3ui-select')).to.not.equal(null);
+      expect(formOf(root).querySelector('x3-select')).to.not.equal(null);
       formOf(root).querySelector('footer button').click();
       expect(await until(() => asked('askform').length)).to.equal(true);
       expect(asked('askform')).to.deep.equal([{t: 'dark'}]);
@@ -409,7 +409,7 @@ describe('params UI: a remote option set, the form in RTL and at 200% text, touc
     offs.push(() => r.dispose());
     offs.push(r.ui.commands.register({name: 'pt.five', label: 'Pick five', icon: 'check', group: 'Params', run: v => ran.push(v), params: [{id: 'v', label: 'Letter', type: 'choice', default: 'c', options: ['a', 'b', 'c', 'd', 'e'].map(v => ({value: v, label: v.toUpperCase()}))}]}));
     await r.f.open('menu');
-    const menu = () => r.f.root.querySelector('x3ui-popover.menu');
+    const menu = () => r.f.root.querySelector('x3-popover.menu');
     expect(await until(() => menu()?.open && menu().querySelector('.tile[data-name="pt.five"]'))).to.equal(true);
     await sleep(300); // the sheet's entrance
     const tap = async el => {

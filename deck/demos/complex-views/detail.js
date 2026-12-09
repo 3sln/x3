@@ -1,7 +1,7 @@
 import {detailHtml} from './view.js';
 import {stateOf} from './data.js';
 
-// The detail of a clip or track: an anchored <x3ui-popover> on a wide window with a fine pointer, a modal
+// The detail of a clip or track: an anchored <x3-popover> on a wide window with a fine pointer, a modal
 // <dialog> bottom sheet otherwise (the browser makes the whole page behind it inert). Opening it moves focus
 // inside; Tab stays in it; Escape or its Close button closes it and focus returns to the clip that opened it.
 export function installDetail(app) {
@@ -86,8 +86,8 @@ export function installDetail(app) {
     app.paint();
     if (pending) { const t = pending; pending = null; queueMicrotask(() => app.openDetail(t)); }
   };
-  detail.addEventListener('x3ui-open', opened, {signal});
-  detail.addEventListener('x3ui-close', closed, {signal});
+  detail.addEventListener('x3-open', opened, {signal});
+  detail.addEventListener('x3-close', closed, {signal});
   sheet.addEventListener('close', closed, {signal});
 
   body.addEventListener('keydown', e => {

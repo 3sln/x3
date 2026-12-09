@@ -1,10 +1,10 @@
 /**
  * i18n on the @3sln/bab contract. One chain per window, owned here:
  *
- *   app catalogues -> shipped @3sln/x3 catalogue (lazy, matched by i18n/index.js) -> source text
+ *   app catalogues -> shipped x3 catalogue (lazy, matched by i18n/index.js) -> source text
  *
- * Scopes are hierarchical: `x3ui.nook` is looked up as `x3ui.nook`, then
- * `x3ui`, then `''`, within each catalogue in turn. The locale comes from the
+ * Scopes are hierarchical: `x3.nook` is looked up as `x3.nook`, then
+ * `x3`, then `''`, within each catalogue in turn. The locale comes from the
  * nearest `[lang]` ancestor (through shadow hosts), else `<html lang>`.
  * Nothing observes the DOM: call `refresh(root?)` after a locale or catalogue
  * change, and elements that `watch()` themselves re-render.
@@ -13,7 +13,7 @@
  */
 import {createTranslator} from '@3sln/bab';
 
-/** Scopes to try for `x3ui.nook`: ['x3ui.nook', 'x3ui', '']. */
+/** Scopes to try for `x3.nook`: ['x3.nook', 'x3', '']. */
 export const scopeWalk = scope => {
   const out = [];
   for (let s = scope || ''; s; s = s.slice(0, Math.max(0, s.lastIndexOf('.')))) out.push(s);
@@ -121,7 +121,7 @@ export function createI18n({shipped, onMissing, sourceLocale = 'en'} = {}) {
   const api = {
     /** The locale in force at `el`. */
     locale: el => localeOf(el),
-    /** A translator for `el`'s locale, optionally scoped (`'x3ui.nook'`). */
+    /** A translator for `el`'s locale, optionally scoped (`'x3.nook'`). */
     for(el, scope = '') {
       const tr = translator(localeOf(el));
       return scope ? tr.scope(scope) : tr;

@@ -1,4 +1,4 @@
-// ui.dialog(el), <x3ui-dialog>, ui.confirm() and ui.acknowledge().
+// ui.dialog(el), <x3-dialog>, ui.confirm() and ui.acknowledge().
 //
 // Dialogs are the native light-DOM <dialog>, styled by the base sheet; this module only
 // enhances one: `data-presentation` (a native element cannot carry custom states) resolved at

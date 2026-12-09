@@ -68,18 +68,18 @@ describe('delegate', () => {
     r.innerHTML = '<button aria-label="One"></button><button aria-label="Two"></button>';
     const [one, two] = r.querySelectorAll('button');
     const over = (el, rel = null) => el.dispatchEvent(new f.contentWindow.PointerEvent('pointerover', {bubbles: true, composed: true, pointerType: 'mouse', relatedTarget: rel}));
-    const open = () => d.querySelector('x3ui-tooltip')?.matches(':popover-open') ?? false;
+    const open = () => d.querySelector('x3-tooltip')?.matches(':popover-open') ?? false;
     over(one);
     for (let i = 0; i < 60 && !open(); i++) await sleep(15);
     expect(open(), 'learnt and shown').to.equal(true);
-    const label = () => d.querySelector('x3ui-tooltip')?.shadowRoot.querySelector('.l').textContent;
+    const label = () => d.querySelector('x3-tooltip')?.shadowRoot.querySelector('.l').textContent;
     over(two, one); // stays inside the root
     for (let i = 0; i < 60 && label() !== 'Two'; i++) await sleep(15);
     expect(label()).to.equal('Two');
     u.dispose();
     over(one, two);
     await sleep(700);
-    expect(d.querySelector('x3ui-tooltip'), 'nothing handles the event after dispose').to.equal(null);
+    expect(d.querySelector('x3-tooltip'), 'nothing handles the event after dispose').to.equal(null);
     f.remove();
   });
 });

@@ -71,7 +71,7 @@ export function installGrid(app) {
   // Escape clears the selection, wherever focus is in the view (grid or toolbar). It is consumed only then:
   // with nothing selected (and nothing open: an open detail takes its own Escape first) it is the page's.
   cv.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !app.sel.getValue().length || e.target.closest?.('x3ui-popover,x3ui-menu,dialog')) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !app.sel.getValue().length || e.target.closest?.('x3-popover,x3-menu,dialog')) return;
     e.preventDefault();
     e.stopPropagation();
     app.setSel([]);

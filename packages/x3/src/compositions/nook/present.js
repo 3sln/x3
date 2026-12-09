@@ -57,7 +57,7 @@ export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'})
   let changed = null;
 
   const f = fs[0], v0 = start(f);
-  const back = h('button', 'x3f-back', h('x3ui-icon'));
+  const back = h('button', 'x3f-back', h('x3-icon'));
   back.type = 'button';
   back.firstChild.setAttribute('key', 'back');
   back.setAttribute('aria-label', T('Back'));

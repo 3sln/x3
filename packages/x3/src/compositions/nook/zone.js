@@ -51,7 +51,7 @@ export function zone(nook, {win, h, origin, busy, cb, classify}) {
   const doc = win.document;
   let Z = null, probe = null;
   const radius = () => { const v = parseFloat(nook.getAttribute('swipe-zone')); return v > 0 ? v : radiusFor(viewport()); };
-  const trace = (what, d) => { if (nook.trace) nook.dispatchEvent(new win.CustomEvent('x3ui-nook-trace', {detail: {phase: 'zone', zone: what, x: Z?.x, y: Z?.y, x0: Z?.x0, y0: Z?.y0, blocked: !!Z?.blocked, r: radius(), c: origin(), ...d}})); };
+  const trace = (what, d) => { if (nook.trace) nook.dispatchEvent(new win.CustomEvent('x3-nook-trace', {detail: {phase: 'zone', zone: what, x: Z?.x, y: Z?.y, x0: Z?.x0, y0: Z?.y0, blocked: !!Z?.blocked, r: radius(), c: origin(), ...d}})); };
   // the left and right safe-area insets the platform reports (nothing is excluded where it reports none)
   const insets = () => {
     if (!win.CSS?.supports?.('padding-left', 'env(safe-area-inset-left)')) return [0, 0];

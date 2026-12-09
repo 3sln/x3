@@ -2,7 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import * as select from '@3sln/x3/select';
 
-// An "Add a task" form built from <x3ui-select>: a short list (no search), a long list with icons and details (search
+// An "Add a task" form built from <x3-select>: a short list (no search), a long list with icons and details (search
 // appears), async options, options drawn by the app (colour swatches), and a required field with Reset. The toggle
 // flips the whole form to right-to-left.
 const YEARS = {JavaScript: 1995, TypeScript: 2012, Python: 1991, Rust: 2010, Go: 2009, Kotlin: 2011, Swift: 2014, Ruby: 1995, Elixir: 2012, Haskell: 1990, OCaml: 1996, Zig: 2016};
@@ -23,13 +23,13 @@ export default driver => {
     form.style.cssText = 'display:grid;gap:var(--x3-space-3);max-inline-size:26rem;--x3-field-inline-size:100%';
     form.innerHTML = `
       <label style="display:grid;gap:4px">Priority
-        <x3ui-select name="priority" value="normal"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></x3ui-select></label>
+        <x3-select name="priority" value="normal"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></x3-select></label>
       <label style="display:grid;gap:4px">Language
-        <x3ui-select name="language" required placeholder="Choose a language"></x3ui-select></label>
+        <x3-select name="language" required placeholder="Choose a language"></x3-select></label>
       <label style="display:grid;gap:4px">Assignee
-        <x3ui-select name="assignee" placeholder="Search people"></x3ui-select></label>
+        <x3-select name="assignee" placeholder="Search people"></x3-select></label>
       <label style="display:grid;gap:4px">Label colour
-        <x3ui-select name="colour" value="sea"></x3ui-select></label>
+        <x3-select name="colour" value="sea"></x3-select></label>
       <div style="display:flex;gap:var(--x3-space-2);align-items:center;flex-wrap:wrap">
         <button type="submit" class="x3-primary">Add task</button><button type="reset" class="x3-secondary">Reset</button>
         <label style="display:flex;gap:var(--x3-space-2);align-items:center;margin-inline-start:auto"><input type="checkbox" id="rtl"> Right to left</label>
@@ -52,7 +52,7 @@ export default driver => {
       return row;
     };
     colour.renderValue = o => { const r = document.createElement('span'); r.style.cssText = 'display:flex;align-items:center;gap:var(--x3-space-2)'; r.append(swatch(o.hex), o.label); return r; };
-    for (const s of form.querySelectorAll('x3ui-select')) s.addEventListener('change', () => say(`${s.name} is now ${JSON.stringify(s.value)}; the form would submit ${s.name}=${s.value}.`));
+    for (const s of form.querySelectorAll('x3-select')) s.addEventListener('change', () => say(`${s.name} is now ${JSON.stringify(s.value)}; the form would submit ${s.name}=${s.value}.`));
     form.addEventListener('submit', e => {
       e.preventDefault();
       say(`Submitted ${new URLSearchParams([...new FormData(form)].filter(([, v]) => typeof v === 'string')).toString()}`);

@@ -16,7 +16,7 @@ export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', sen
  */
 export function nookPreferences(ui, {fields: fl, keymap}) {
   const {win, mq, prefs: preferences, commands} = ui;
-  const C = s => ui.i18n.cell(ui.doc.documentElement, t => t(s), 'x3ui.nook');
+  const C = s => ui.i18n.cell(ui.doc.documentElement, t => t(s), 'x3.nook');
   const touch = mq('(any-pointer:coarse)'), touchOnly = touch && !mq('(any-pointer:fine)');
   const opts = list => derive(list.map(([, l]) => C(l)), (...labels) => list.map(([value], i) => ({value, label: labels[i]})));
   const blocked = {portrait: cell(''), landscape: cell('')}; // the spots the app blocks, space separated (the frame sets them)
@@ -67,7 +67,7 @@ const list = v => Array.isArray(v) && v.every(n => typeof n === 'string');
 /** The quick-items type (the lists are per context: see model.js): a list editor (move up, move down, remove, add, back to automatic). */
 function slotsType(ui, items, sources) {
   const control = (f, {cell, set, signal}) => {
-    const doc = ui.doc, box = doc.createElement('div'), T = (s, v) => ui.i18n.text(box, t => t(s, v), 'x3ui.nook');
+    const doc = ui.doc, box = doc.createElement('div'), T = (s, v) => ui.i18n.text(box, t => t(s, v), 'x3.nook');
     const h = (tag, props = {}, ...kids) => { const el = Object.assign(doc.createElement(tag), props); el.append(...kids); return el; };
     box.className = 'x3nk-slots';
     box.setAttribute('role', 'group');
@@ -83,7 +83,7 @@ function slotsType(ui, items, sources) {
         set(Object.keys(o).length ? o : null);
       };
       const btn = (key, label, run, name, act) => {
-        const b = h('button', {type: 'button', className: 'x3-quiet', title: label}, h('x3ui-icon'));
+        const b = h('button', {type: 'button', className: 'x3-quiet', title: label}, h('x3-icon'));
         b.firstChild.setAttribute('key', key);
         b.setAttribute('aria-label', label);
         b.dataset.f = `${name}|${act}`;
@@ -92,7 +92,7 @@ function slotsType(ui, items, sources) {
       };
       const lis = names.map((n, i) => {
         const s = by.get(n), move = d => { const x = [...names]; x.splice(i, 1); x.splice(i + d, 0, n); save(x, [n, d < 0 ? 'up' : 'down']); };
-        const icon = h('x3ui-icon');
+        const icon = h('x3-icon');
         icon.setAttribute('key', s.icon);
         return h('li', {}, icon, h('span', {}, s.label),
           i > 0 ? btn('chevron-up', T('Move {name} up', {name: s.label}), () => move(-1), n, 'up') : '',

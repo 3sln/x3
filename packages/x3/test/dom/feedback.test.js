@@ -22,7 +22,7 @@ const make = async (o = {}, at) => {
 function installFeedbackOnce(o, reports) {
   return installFeedback(ui, {submit: async r => { reports.push(r); }, capture: false, ...o});
 }
-const DB = `x3ui:v1:app:${ui.app}:feedback`;
+const DB = `x3:v1:app:${ui.app}:feedback`;
 const wipe = () => new Promise(r => { const q = indexedDB.deleteDatabase(DB); q.onsuccess = q.onerror = () => r(); setTimeout(r, 1500); });
 const rawDraft = (draft) => new Promise((resolve, reject) => {
   const r = indexedDB.open(DB, 1);
@@ -66,7 +66,7 @@ const box = d => $(d, 'textarea');
 const plus = d => $(d, '.x3fb-box > button:first-child');
 const sendBtn = d => $(d, '.x3fb-send');
 const more = d => $(d, '.x3fb-head button');
-const menuOf = d => $(d, 'x3ui-menu');
+const menuOf = d => $(d, 'x3-menu');
 const attErr = d => $(d, '[id$="-ae"]');
 const formErr = d => $(d, '[id$="-fe"]');
 const names = d => [...$(d, '.x3fb-files').children].map(li => li.title);
@@ -111,7 +111,7 @@ describe('@3sln/x3/feedback', () => {
   it('opens a composer named "Feedback": one box with a neutral placeholder, (+) and Send, focus in the box; no Cancel and no title paragraph', async () => {
     const {d} = await make();
     expect(shown(d)).to.equal(true);
-    expect(d.localName).to.equal('x3ui-popover');
+    expect(d.localName).to.equal('x3-popover');
     expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent).to.equal('Feedback');
     expect(box(d).placeholder).to.equal('Write your feedback…');
     expect(document.getElementById(box(d).getAttribute('aria-labelledby')).textContent, 'the box is named by the header').to.equal('Feedback');
@@ -160,7 +160,7 @@ describe('@3sln/x3/feedback', () => {
   });
 
   describe('a notice', () => {
-    const ACK = `x3ui:v1:app:${ui.app}:preferences:ack.feedback.notice`;
+    const ACK = `x3:v1:app:${ui.app}:preferences:ack.feedback.notice`;
     const ask = () => document.querySelector('dialog[open]');
     beforeEach(() => localStorage.removeItem(ACK));
     afterEach(() => localStorage.removeItem(ACK));
@@ -360,7 +360,7 @@ describe('@3sln/x3/feedback', () => {
       expect(offered(d)).to.deep.equal(['Capture app view', 'Screenshot', 'File']);
       plus(d).click();
       const items = [...menuOf(d).querySelectorAll(':scope > button')];
-      expect(items.map(b => b.querySelector('x3ui-icon')?.getAttribute('key'))).to.deep.equal(['cast', 'image', 'file']);
+      expect(items.map(b => b.querySelector('x3-icon')?.getAttribute('key'))).to.deep.equal(['cast', 'image', 'file']);
       expect(plus(d).getAttribute('aria-expanded')).to.equal('true');
       menuOf(d).hide();
       expect(await until(() => plus(d).getAttribute('aria-expanded') === 'false')).to.equal(true);
@@ -408,7 +408,7 @@ describe('@3sln/x3/feedback', () => {
         expect(items[0].querySelector('img').src).to.match(/^blob:/);
         expect(items[0].querySelector('img').alt).to.equal('shot.png');
         expect(items[1].querySelector('img')).to.equal(null);
-        expect(items[1].querySelector('x3ui-icon').getAttribute('key')).to.equal('file');
+        expect(items[1].querySelector('x3-icon').getAttribute('key')).to.equal('file');
         expect(items[1].textContent).to.equal('notes.txt');
         const rm = items[0].querySelector('button');
         expect(rm.getAttribute('aria-label')).to.equal('Remove shot.png');
@@ -1068,7 +1068,7 @@ describe('@3sln/x3/feedback', () => {
   });
 
   describe('shared screenshots', () => {
-    const INBOX = `x3ui:v1:app:${ui.app}:feedback-inbox`;
+    const INBOX = `x3:v1:app:${ui.app}:feedback-inbox`;
     const wipeInbox = () => new Promise(r => { const q = indexedDB.deleteDatabase(INBOX); q.onsuccess = q.onerror = () => r(); setTimeout(r, 1500); });
     const url0 = location.href;
     beforeEach(wipeInbox);
@@ -1086,7 +1086,7 @@ describe('@3sln/x3/feedback', () => {
     it('the service worker answers with a 303 to the app carrying the marker', async () => {
       const res = await share(await png('s.png'));
       expect(res.status).to.equal(303);
-      expect(new URL(res.headers.get('location')).searchParams.get('x3ui-feedback')).to.equal('shared');
+      expect(new URL(res.headers.get('location')).searchParams.get('x3-feedback')).to.equal('shared');
     });
 
     it('drainShared adds the files to the draft already started and opens the composer', async () => {
@@ -1122,12 +1122,12 @@ describe('@3sln/x3/feedback', () => {
 
     it('opens by itself when the page was opened by a share, then removes the marker and keeps the rest of the address', async () => {
       await share(await png('launch.png'));
-      history.replaceState(null, '', `${location.pathname}?keep=1&x3ui-feedback=shared`);
+      history.replaceState(null, '', `${location.pathname}?keep=1&x3-feedback=shared`);
       const fb = installFeedbackOnce({}, []);
       drivers.push(fb);
       expect(await until(() => fb.surface && shown(fb.surface))).to.equal(true);
       expect(names(fb.surface)).to.deep.equal(['launch.png']);
-      expect(await until(() => !location.search.includes('x3ui-feedback'))).to.equal(true);
+      expect(await until(() => !location.search.includes('x3-feedback'))).to.equal(true);
       expect(new URL(location.href).searchParams.get('keep')).to.equal('1');
     });
 
@@ -1138,12 +1138,12 @@ describe('@3sln/x3/feedback', () => {
       await sleep(80);
       expect(fb.isOpen).to.equal(false);
       fb.dispose();
-      history.replaceState(null, '', `${location.pathname}?x3ui-feedback=shared`);
+      history.replaceState(null, '', `${location.pathname}?x3-feedback=shared`);
       const off = installFeedbackOnce({share: false}, []);
       drivers.push(off);
       await sleep(80);
       expect(off.isOpen).to.equal(false);
-      expect(location.search).to.include('x3ui-feedback');
+      expect(location.search).to.include('x3-feedback');
     });
 
     it('a window kept by launch_handler gets the share through launchQueue', async () => {
@@ -1152,14 +1152,14 @@ describe('@3sln/x3/feedback', () => {
       const fb = installFeedbackOnce({}, []);
       drivers.push(fb);
       await share(await png('queued.png'));
-      consumer({targetURL: `${location.origin}${location.pathname}?x3ui-feedback=shared`});
+      consumer({targetURL: `${location.origin}${location.pathname}?x3-feedback=shared`});
       expect(await until(() => fb.surface && shown(fb.surface))).to.equal(true);
       expect(names(fb.surface)).to.deep.equal(['queued.png']);
       fb.dispose(); // the consumer is released
       await share(await png('late.png'));
-      consumer({targetURL: `${location.origin}${location.pathname}?x3ui-feedback=shared`});
+      consumer({targetURL: `${location.origin}${location.pathname}?x3-feedback=shared`});
       await sleep(60);
-      expect(document.querySelector('x3ui-popover.x3fb')).to.equal(null);
+      expect(document.querySelector('x3-popover.x3fb')).to.equal(null);
     });
 
     it('where IndexedDB cannot be opened nothing is added and nothing breaks', async () => {
@@ -1424,7 +1424,7 @@ describe('@3sln/x3/feedback placement', () => {
       const {d} = await make({}, a);
       const r = await placed(d), ar = a.getBoundingClientRect();
       expect(Math.abs(r.right - ar.right)).to.be.below(2);
-      expect(getComputedStyle(sendBtn(d).querySelector('x3ui-icon')).scale).to.equal('-1 1');
+      expect(getComputedStyle(sendBtn(d).querySelector('x3-icon')).scale).to.equal('-1 1');
       const plusR = plus(d).getBoundingClientRect(), sendR = sendBtn(d).getBoundingClientRect();
       expect(plusR.left, '(+) at the start (right) of the box').to.be.greaterThan(sendR.left);
     } finally { a.remove(); root.dir = ''; }
@@ -1530,7 +1530,7 @@ describe('@3sln/x3/feedback on a phone', () => {
       after = () => root.removeAttribute('dir');
       const {d} = await make();
       await settled(d);
-      const glyph = plus(d).querySelector('x3ui-icon').getBoundingClientRect(), t = box(d), tr = t.getBoundingClientRect(), cs = getComputedStyle(t);
+      const glyph = plus(d).querySelector('x3-icon').getBoundingClientRect(), t = box(d), tr = t.getBoundingClientRect(), cs = getComputedStyle(t);
       const start = dir === 'rtl' ? tr.right - parseFloat(cs.paddingRight) : tr.left + parseFloat(cs.paddingLeft);
       const gap = dir === 'rtl' ? glyph.left - start : start - glyph.right;
       expect(gap, 'the text starts right after (+)').to.be.within(4, 14);
@@ -1579,7 +1579,7 @@ describe('@3sln/x3/feedback on a phone', () => {
       expect(r.top).to.be.at.least(-1);
       const s = d.shadowRoot.querySelector('.surface');
       expect(s.scrollWidth, 'no sideways scroll').to.be.at.most(s.clientWidth + 1);
-      for (const b of d.querySelectorAll('button')) if (b.offsetParent && !b.closest('.x3fb-files') && !b.closest('x3ui-menu')) expect(b.getBoundingClientRect().right, b.textContent || b.getAttribute('aria-label')).to.be.at.most(v.w + 1);
+      for (const b of d.querySelectorAll('button')) if (b.offsetParent && !b.closest('.x3fb-files') && !b.closest('x3-menu')) expect(b.getBoundingClientRect().right, b.textContent || b.getAttribute('aria-label')).to.be.at.most(v.w + 1);
       const sr = sendBtn(d).getBoundingClientRect();
       expect(sr.bottom, 'Send on screen').to.be.at.most(v.vh + 1);
       expect(sr.top).to.be.at.least(0);

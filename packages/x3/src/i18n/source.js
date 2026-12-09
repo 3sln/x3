@@ -1,10 +1,10 @@
-// The source strings @3sln/x3 itself renders. This module exists so that
+// The source strings x3 itself renders. This module exists so that
 // `bun run i18n` (bab-extract) can see them: components call the same literals
-// through `i18n.for(el, 'x3ui')`. Keep the two in step; a test checks the
+// through `i18n.for(el, 'x3')`. Keep the two in step; a test checks the
 // shipped catalogues against the extracted template.
 import {createTranslator} from '@3sln/bab';
 
-const tr = createTranslator().scope('x3ui');
+const tr = createTranslator().scope('x3');
 const nook = tr.scope('nook');
 const keymap = tr.scope('keymap');
 const media = tr.scope('player-controls');

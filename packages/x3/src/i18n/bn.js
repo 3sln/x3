@@ -1,4 +1,4 @@
-// Bengali (bn) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Bengali (bn) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = সেটিংস; Search = সার্চ করুন; Back = ফিরে যান;
 // Undo = আগের অবস্থায় ফেরান; Skip = এড়িয়ে যান; Next = পরবর্তী; Done = হয়ে গেছে; Cancel = বাতিল করুন;
 // Close = বন্ধ করুন; Reset = রিসেট করুন; On/Off = চালু/বন্ধ; Save = সেভ করুন; Remove = সরান;
@@ -8,7 +8,7 @@
 // Swipe = সোয়াইপ করুন.
 // Address: আপনি.  Keys: Ctrl, Alt, Shift, Win, স্পেস, Esc, Tab, Enter, Backspace, Delete, Home, End, Page Up, Page Down.
 export default {
-  x3ui: {
+  x3: {
     App: 'অ্যাপ',
     Cancel: 'বাতিল করুন',
     Close: 'বন্ধ করুন',
@@ -29,7 +29,7 @@ export default {
     '{#} items': {one: '{#}টি আইটেম', other: '{#}টি আইটেম'},
     '{#} selected': {one: '{#}টি বেছে নেওয়া হয়েছে', other: '{#}টি বেছে নেওয়া হয়েছে'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'শর্টকাট যোগ করুন',
     'Command palette': 'কমান্ড প্যালেট',
     Commands: 'কমান্ড',
@@ -37,7 +37,7 @@ export default {
     'Run a command…': 'একটি কমান্ড চালান…',
     '{keys} adds a shortcut to the highlighted command': '{keys} হাইলাইট করা কমান্ডে শর্টকাট যোগ করে',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'লোড হচ্ছে…',
     'Something went wrong': 'কোনও সমস্যা হয়েছে',
     'a command surface is open': 'একটি কমান্ড প্যানেল খোলা আছে',
@@ -48,7 +48,7 @@ export default {
     unavailable: 'উপলভ্য নয়',
     'unknown command': 'অজানা কমান্ড',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'অ্যাটাচমেন্ট যোগ করুন',
     'Added: {names}.': 'যোগ করা হয়েছে: {names}।',
     'App screenshot': 'অ্যাপের স্ক্রিনশট',
@@ -99,7 +99,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name} খুব বড় (সীমা {size})।',
     '{name} removed.': '{name} সরানো হয়েছে।',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': '{label}-এর জন্য শর্টকাট যোগ করুন',
     'Add shortcut': 'শর্টকাট যোগ করুন',
     'Add shortcut for {label}': '{label}-এর জন্য শর্টকাট যোগ করুন',
@@ -213,7 +213,7 @@ export default {
     '{n} more': 'আরও {n}',
     '{others} also changed: it held {keys}': '{others}-ও পরিবর্তন হয়েছে: এর শর্টকাট ছিল {keys}',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "ডান দিকে সরান",
     "Move to left side": "বাঁ দিকে সরান",
     "Click for the menu and search. Hold Alt for shortcuts.": "মেনু ও সার্চের জন্য ক্লিক করুন। শর্টকাটের জন্য Alt ধরে রাখুন।",
@@ -306,7 +306,7 @@ export default {
     '{n} matches': 'মিলেছে: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}। অ্যারো কী দিয়ে সরান, Enter টিপে রাখুন, Esc টিপে বাতিল করুন।',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'সর্বোচ্চে আছে',
     'At minimum': 'সর্বনিম্নে আছে',
     'Back from {title}': '{title} থেকে ফিরে যান',
@@ -342,7 +342,7 @@ export default {
     'use at most {#} characters': {one: 'সর্বাধিক {#}টি অক্ষর ব্যবহার করুন', other: 'সর্বাধিক {#}টি অক্ষর ব্যবহার করুন'},
     '{#} results': {one: '{#}টি ফলাফল', other: '{#}টি ফলাফল'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {one: '{#} সেকেন্ড পিছিয়ে যান', other: '{#} সেকেন্ড পিছিয়ে যান'},
     'End of chapter': 'চ্যাপ্টার শেষ হলে',
     'Forward {#} seconds': {one: '{#} সেকেন্ড এগিয়ে যান', other: '{#} সেকেন্ড এগিয়ে যান'},
@@ -359,7 +359,7 @@ export default {
     '{#} minutes': {one: '{#} মিনিট', other: '{#} মিনিট'},
     '{current} of {total}': '{total}-এর মধ্যে {current}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'সব সেটিংস রিসেট করা হয়েছে',
     'Back to Preferences': 'সেটিংসে ফিরে যান',
     'Filter preferences': 'সেটিংস ফিল্টার করুন',
@@ -383,7 +383,7 @@ export default {
     'Undo reset': 'রিসেট আগের অবস্থায় ফেরান',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} হাইলাইট করা সেটিংটি অ্যাপের যেখানে রাখা আছে, সেখানে খোলে',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'একটি বিকল্প বেছে নিন',
     'Could not load options': 'বিকল্পগুলি লোড করা যায়নি',
     'Filter options': 'বিকল্প ফিল্টার করুন',
@@ -393,7 +393,7 @@ export default {
     'Search options': 'বিকল্প সার্চ করুন',
     '{#} matches': {one: '{#}টি বিকল্প মিলেছে', other: '{#}টি বিকল্প মিলেছে'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "ট্যুর শেষ করুন",
     Done: 'হয়ে গেছে',
     'Guided tour': 'গাইডেড ট্যুর',
@@ -401,7 +401,7 @@ export default {
     "Got it": "বুঝেছি",
     "{current} of {total}": "{total}-এর মধ্যে {current}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'মেনু খুলতে nook-এ ক্লিক করুন বা {keys} টিপুন।',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'nook অন্য জায়গায় টেনে আনুন বা nook-এর বিকল্পে ({keys}) ‘nook সরান’ বেছে নিন।',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'আপনার কুইক আইটেমগুলি নম্বর সহ দেখতে {alt} টিপে ধরে রাখুন। {keys} কিছু না খুলেই একটি আইটেম চালায়।',

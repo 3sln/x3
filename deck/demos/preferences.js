@@ -24,7 +24,7 @@ export default driver => {
 
     // The account store: the Cell protocol over a pretend server (700 ms per write; refuses while offline). The
     // server's memory is localStorage under its own key, so a synced value survives a reload like a real one would.
-    const cells = new Map(), offline = () => doc.querySelector('.off')?.checked, KEY = 'x3ui-demo:pretend-server:';
+    const cells = new Map(), offline = () => doc.querySelector('.off')?.checked, KEY = 'x3-demo:pretend-server:';
     const store = page.contentWindow.localStorage;
     const kept = id => { try { const raw = store.getItem(KEY + id); return raw == null ? undefined : JSON.parse(raw); } catch { return undefined; } };
     const synced = {
@@ -47,11 +47,11 @@ export default driver => {
         header{display:flex;gap:8px;flex-wrap:wrap;align-items:start;margin-block-end:12px}
         header label{display:flex;gap:8px;align-items:center;min-block-size:max(2.75rem,var(--x3-hit,0px))}
         header input{inline-size:1.5rem;block-size:1.5rem;margin:0}
-        x3ui-app-search{flex:1 1 14rem}
+        x3-app-search{flex:1 1 14rem}
         article{margin-block-start:12px;padding:12px;border-radius:var(--x3-radius-3)}
       </style>
-      <header><x3ui-app-search placeholder="Search preferences"></x3ui-app-search><label><input type="checkbox" class="off"> Work offline</label></header>
-      <x3ui-preferences></x3ui-preferences>
+      <header><x3-app-search placeholder="Search preferences"></x3-app-search><label><input type="checkbox" class="off"> Work offline</label></header>
+      <x3-preferences></x3-preferences>
       <article>It was the best of times, it was the worst of times… <small class="by"></small></article>`;
     const SIZES = [['s', 'Small', '.9rem'], ['m', 'Medium', '1rem'], ['l', 'Large', '1.25rem']];
     preferences.define([
@@ -87,7 +87,7 @@ export default driver => {
           : 'Saved: every device that reads this store now gets the new size.');
     }));
     // the app answers its own link: open the preference's group, bring the row into view and flash it
-    const screen = doc.querySelector('x3ui-preferences');
+    const screen = doc.querySelector('x3-preferences');
     page.contentWindow.addEventListener('hashchange', async () => {
       const hash = page.contentWindow.location.hash, def = preferences.field(hash.replace('#preferences/', ''));
       say(`The link went to ${hash}: the app’s own preferences page would open there; here the demo opens the preference and flashes its row.`);
@@ -99,7 +99,7 @@ export default driver => {
       row?.animate([{outline: '3px solid var(--x3-focus)', outlineOffset: '-3px'}, {outline: '3px solid transparent', outlineOffset: '-3px'}], {duration: 1600, easing: 'ease-out'});
     });
     // once a list or sheet has opened, the frame is brought into view so the popup is whole on screen
-    doc.addEventListener('x3ui-open', () => page.scrollIntoView({block: 'nearest'}));
+    doc.addEventListener('x3-open', () => page.scrollIntoView({block: 'nearest'}));
     signal.addEventListener('abort', () => { offs.forEach(o => o()); ui.dispose(); container.replaceChildren(); });
   });
 };

@@ -30,17 +30,17 @@ export default driver => {
       <div class="ed">
         <label>Pane width <input type="range" id="w" min="15" max="100" value="100"></label>
         <div class="pane">
-          <x3ui-toolbar aria-label="Format">
-            <button class="x3-quiet" data-command="note.undo" data-priority="4"><x3ui-icon key="undo"></x3ui-icon></button>
-            <button class="x3-quiet" data-command="note.redo" data-priority="3"><x3ui-icon key="redo"></x3ui-icon></button>
+          <x3-toolbar aria-label="Format">
+            <button class="x3-quiet" data-command="note.undo" data-priority="4"><x3-icon key="undo"></x3-icon></button>
+            <button class="x3-quiet" data-command="note.redo" data-priority="3"><x3-icon key="redo"></x3-icon></button>
             <hr>
-            <button class="x3-quiet" data-command="note.bold" data-priority="6"><x3ui-icon key="bold"></x3ui-icon></button>
-            <button class="x3-quiet" data-command="note.italic" data-priority="5"><x3ui-icon key="italic"></x3ui-icon></button>
-            <button class="x3-quiet" data-command="note.code" data-priority="2"><x3ui-icon key="code"></x3ui-icon></button>
+            <button class="x3-quiet" data-command="note.bold" data-priority="6"><x3-icon key="bold"></x3-icon></button>
+            <button class="x3-quiet" data-command="note.italic" data-priority="5"><x3-icon key="italic"></x3-icon></button>
+            <button class="x3-quiet" data-command="note.code" data-priority="2"><x3-icon key="code"></x3-icon></button>
             <hr>
-            <button class="x3-quiet" data-command="note.quote" data-priority="1"><x3ui-icon key="quote"></x3ui-icon></button>
-            <x3ui-select aria-label="Text size"><option>Body</option><option>Large</option></x3ui-select>
-          </x3ui-toolbar>
+            <button class="x3-quiet" data-command="note.quote" data-priority="1"><x3-icon key="quote"></x3-icon></button>
+            <x3-select aria-label="Text size"><option>Body</option><option>Large</option></x3-select>
+          </x3-toolbar>
           <textarea rows="3" aria-label="Note">Meeting notes: ship the beta on Friday, then plan the docs sprint.</textarea>
         </div>
       </div>`;
@@ -70,9 +70,9 @@ export default driver => {
         run: () => doc.update(d => ({fmt: d.future.at(-1), future: d.future.slice(0, -1), past: [...d.past, d.fmt]}))},
       toggle('bold', 'Bold', ['Mod+B']), toggle('italic', 'Italic', ['Mod+I']), toggle('code', 'Code', ['Mod+E']), toggle('quote', 'Quote', ['Mod+>']),
     ])];
-    const bar = $('x3ui-toolbar');
+    const bar = $('x3-toolbar');
     $('#w').addEventListener('input', e => { $('.pane').style.inlineSize = `${e.target.value}%`; }, {signal});
-    bar.addEventListener('x3ui-overflow', e => {
+    bar.addEventListener('x3-overflow', e => {
       const n = e.detail.folded.length;
       say(n ? `${n} button${n > 1 ? 's' : ''} folded into More: the lowest data-priority goes first. A fold never leaves a gap, and More lists them in toolbar order.`
         : 'Everything fits again, so More is gone.');

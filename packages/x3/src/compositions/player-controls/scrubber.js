@@ -1,4 +1,4 @@
-// <x3ui-player-scrubber>: a seek slider over a transport (`scrubber.transport = tr`, see transport.js).
+// <x3-player-scrubber>: a seek slider over a transport (`scrubber.transport = tr`, see transport.js).
 //
 // Gesture ownership: it reacts only to a pointer that went down on its own track (never a drag that began
 // elsewhere), through the package's gesture.drag. Horizontal travel of 4 px claims the pointer; before that the
@@ -11,7 +11,7 @@
 // Keyboard: Arrow keys step, Shift+Arrow and PageUp/PageDown take the big step, Home/End jump; each commits.
 // Time runs left to right in every direction. The visual position follows every tick, but the ARIA value only
 // follows the user, jumps, focus and pauses, and otherwise moves at most every 15 s (a screen reader would speak
-// each change). Events: `x3ui-scrub` (bubbles, composed) with {value, previous} on each commit.
+// each change). Events: `x3-scrub` (bubbles, composed) with {value, previous} on each commit.
 // The range is 0 to the duration, the value the position; it is disabled until the transport is loaded. While it is
 // connected with a transport, the player's verbs are commands (the driver's `attach`).
 // Attributes: label, step (10), big-step (30). Custom states: :state(dragging), :state(disabled).
@@ -22,7 +22,7 @@ import {uiOf, driverOf} from '../../internal/driver.js';
 import {snapshot, loaded} from './transport.js';
 
 /** Media-scope chrome text for the scrubber's own labels. */
-const text = (ui, f) => ui.i18n.text(ui.doc.documentElement, f, 'x3ui.player-controls');
+const text = (ui, f) => ui.i18n.text(ui.doc.documentElement, f, 'x3.player-controls');
 
 export const SCRUBBER_CSS = `
 :host{display:block;padding-inline:.5rem}
@@ -169,7 +169,7 @@ export function makeScrubber(win) {
       if (v == null || !s?.enabled) return;
       this.#force = true;
       this.#tr.seek(v);
-      this.dispatchEvent(new win.CustomEvent('x3ui-scrub', {bubbles: true, composed: true, detail: {value: v, previous: s.value}}));
+      this.dispatchEvent(new win.CustomEvent('x3-scrub', {bubbles: true, composed: true, detail: {value: v, previous: s.value}}));
     }
     #key(e) {
       const s = this.#state();

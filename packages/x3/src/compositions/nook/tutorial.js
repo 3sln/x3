@@ -1,6 +1,6 @@
 // @3sln/x3/nook/tutorial: the nook's guided tour, built on @3sln/x3/tour. Optional: the nook never imports this file. An app that
 // wants the tour imports it and hands it to the nook (`install(ui, {tutorial: tutorial(options)})`), so an app that does not
-// carries none of it. The `tutorial` attribute on <x3ui-nook-frame> says how it starts: `auto`, `offer` or (absent) never by itself.
+// carries none of it. The `tutorial` attribute on <x3-nook-frame> says how it starts: `auto`, `offer` or (absent) never by itself.
 // See deck/nook.md.
 import {tour} from '../tour/index.js';
 import {sheet} from '../../internal/driver.js';
@@ -45,12 +45,12 @@ export function tutorial(options = {}) {
 
   function api(frame, ui) {
     const {doc, win} = ui;
-    const T = (s, p) => String(ui.i18n.for(frame, 'x3ui.tutorial')(s, p));
+    const T = (s, p) => String(ui.i18n.for(frame, 'x3.tutorial')(s, p));
     const bindings = ui.bindings, env = {mac: bindings.isMac};
     const combos = name => { const k = bindings?.keysOf(name) ?? []; return (k.length ? k : KEYS[name] ?? []).filter(c => !/\s/.test(String(c).trim())); };
     const show = (...names) => names.flatMap(combos).map(c => showKeys(c, frame)).join(' / ');
     const allow = (...names) => { const list = names.flatMap(combos); return e => MODIFIER.test(e.key) || list.some(c => { try { return matches(c, e, env); } catch { return false; } }); };
-    const menu = () => frame.root.querySelector('x3ui-popover.menu');
+    const menu = () => frame.root.querySelector('x3-popover.menu');
     const menuOpen = () => !!menu()?.open;
     const mark = () => { const h = frame.handle, r = (h?.firstElementChild ?? h)?.getBoundingClientRect(); return r && {x: r.left + r.width / 2, y: r.top + r.height / 2}; };
     const part = el => el?.shadowRoot?.querySelector('[part=surface]') ?? el;
@@ -89,7 +89,7 @@ export function tutorial(options = {}) {
       return c && e && {rect: {left: Math.min(c.x, e.x) - 120, top: Math.min(c.y, e.y) - 120, right: Math.max(c.x, e.x) + 120, bottom: Math.max(c.y, e.y) + 120}};
     };
     const listOpen = () => !!frame.root.querySelector('.kn:popover-open');
-    const optionsMenu = () => { const m = [...frame.root.querySelectorAll('x3ui-menu')].find(x => x.open); return m && (m.shadowRoot?.querySelector('[part=surface], .surface') ?? m); };
+    const optionsMenu = () => { const m = [...frame.root.querySelectorAll('x3-menu')].find(x => x.open); return m && (m.shadowRoot?.querySelector('[part=surface], .surface') ?? m); };
     /** The arrow toward the app along the edge, as the lists read it (so the tour names the key that works at this spot). */
     const inwardKey = () => { const x = inwardOf(frame.position).x; return showKeys((x ? x > 0 : !frame.matches(':dir(rtl)')) ? 'ArrowRight' : 'ArrowLeft', frame); };
     // a list the step is about stays usable: its own keys (arrows, typing, Enter, Backspace) pass while it is open
@@ -97,8 +97,8 @@ export function tutorial(options = {}) {
 
     /** A step's `advance`: resolves when `test` passes on an event the frame fires (the tour moves on after the app's own handlers). */
     const on = (type, test) => signal => new Promise(r => frame.addEventListener(type, e => test(e) && r(), {signal}));
-    const opened = (...views) => Object.assign(on('x3ui-nook-open', e => views.includes(e.detail?.view)), {menu: views.includes('menu')});
-    const moved = signal => { const at = frame.position; return on('x3ui-nook-change', () => frame.position !== at)(signal); };
+    const opened = (...views) => Object.assign(on('x3-nook-open', e => views.includes(e.detail?.view)), {menu: views.includes('menu')});
+    const moved = signal => { const at = frame.position; return on('x3-nook-change', () => frame.position !== at)(signal); };
     /** A keyboard list that was opened and then closed again (Enter ran an item, or Escape). */
     const tried = view => signal => opened(view)(signal).then(() => new Promise(r => { const f = () => signal.aborted || (listOpen() ? win.requestAnimationFrame(f) : r()); f(); }));
 
@@ -107,13 +107,13 @@ export function tutorial(options = {}) {
      * caption, the hold panel, a list, the move outlines and their caption, an options panel, the menu's grip, a toast.
      */
     const surfaces = () => {
-      const out = [], top = doc.querySelector('x3ui-toasts:popover-open');
+      const out = [], top = doc.querySelector('x3-toasts:popover-open');
       for (const p of frame.root.querySelectorAll(':popover-open')) {
         if (p.matches('.tut,.hint')) continue;
         if (p.matches('.ml')) out.push(...p.children);
         else if (p.matches('.mv')) out.push(...p.querySelectorAll('.cp,.sp'));
-        else if (p.matches('x3ui-popover.menu')) out.push(p.shadowRoot?.querySelector('[part=grip]')); // the menu itself is the step's target, or not on screen
-        else if (p.matches('x3ui-popover,x3ui-menu')) out.push(part(p));
+        else if (p.matches('x3-popover.menu')) out.push(p.shadowRoot?.querySelector('[part=grip]')); // the menu itself is the step's target, or not on screen
+        else if (p.matches('x3-popover,x3-menu')) out.push(part(p));
         else out.push(p);
       }
       return [...out, top].filter(Boolean);
@@ -157,7 +157,7 @@ export function tutorial(options = {}) {
           if (inMenu) { if (!menuOpen()) await frame.open('menu'); } else {
             // a step that is not about the menu keeps it shut: a swipe that let go on a group opens it a moment after the step began
             frame.close();
-            if (!listen?.menu) frame.addEventListener('x3ui-nook-open', e => e.detail?.view === 'menu' && win.setTimeout(() => frame.close()), {signal: ctx.signal});
+            if (!listen?.menu) frame.addEventListener('x3-nook-open', e => e.detail?.view === 'menu' && win.setTimeout(() => frame.close()), {signal: ctx.signal});
           }
           ctx.signal.addEventListener('abort', () => menu()?.style.removeProperty('--x3nk-cap')); // the sheet was capped to leave the card's bar a strip
           return rest.before?.(ctx);
@@ -184,7 +184,7 @@ export function tutorial(options = {}) {
       const id = typeof at === 'string' ? Math.max(0, a.list().findIndex(s => s.id === at)) : at;
       const instance = tour(ui, {id: 'nook', steps, persist: {read: () => !!frame.prefs.toured, write: v => frame.setPref({toured: v})}, wait: options.wait,
         onEnd: () => { frame.close(); frame.setPref({hinted: true}); }});
-      frame.dispatchEvent(new ui.win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: 'tour'}})); // the first-run hint and the offer step aside
+      frame.dispatchEvent(new ui.win.CustomEvent('x3-nook-open', {bubbles: true, composed: true, detail: {view: 'tour'}})); // the first-run hint and the offer step aside
       const run = instance.start(id);
       tours.set(frame, t = {get active() { return instance.active; }, run});
       return run;
@@ -230,19 +230,19 @@ export function tutorial(options = {}) {
         btn(T('Show me'), () => { close(); driver.start(frame); });
         pop.append(p, row);
         const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
-        on(frame, 'x3ui-nook-open', () => close()); // the person found the nook on their own
+        on(frame, 'x3-nook-open', () => close()); // the person found the nook on their own
         on(h, 'pointerdown', () => close());
         const vis = v => () => { pop.style.visibility = v; };
         let stop = null;
         const follow = () => { stop?.(); stop = frame.handle ? ui.place.track(pop, frame.handle, {placement: frame.placement, offset: 12, onClose: vis('hidden'), onPlace: vis('')}) : (close(false), null); };
         offs.push(() => stop?.());
-        on(frame, 'x3ui-nook-change', follow);
+        on(frame, 'x3-nook-change', follow);
         root.append(pop);
         banner = pop;
         pop.showPopover();
         follow();
       };
-      frame.addEventListener('x3ui-nook-change', check);
+      frame.addEventListener('x3-nook-change', check);
       doc.addEventListener('visibilitychange', check);
       win.addEventListener('load', check);
       check();
@@ -250,7 +250,7 @@ export function tutorial(options = {}) {
         off = true;
         win.clearTimeout(timer);
         for (const t of ['pointerdown', 'pointerup', 'pointercancel']) win.removeEventListener(t, press, {capture: true});
-        frame.removeEventListener('x3ui-nook-change', check);
+        frame.removeEventListener('x3-nook-change', check);
         doc.removeEventListener('visibilitychange', check);
         win.removeEventListener('load', check);
         banner?.remove();

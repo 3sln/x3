@@ -43,10 +43,10 @@ function box(left, top, w = 60, h = 40) {
 const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 
 describe('@3sln/x3/toast', () => {
-  it('install(ui) returns one toaster per package, defines x3ui-toasts, and adds nothing to ui', () => {
+  it('install(ui) returns one toaster per package, defines x3-toasts, and adds nothing to ui', () => {
     expect(toaster.show).to.be.a('function');
     expect(installToast(ui)).to.equal(toaster);
-    expect(customElements.get('x3ui-toasts')).to.be.a('function');
+    expect(customElements.get('x3-toasts')).to.be.a('function');
     expect(toaster.css.toast).to.be.instanceOf(CSSStyleSheet);
     expect(toaster.css.toast.cssRules[0].cssText).to.match(/^@layer x3\.norm/);
     expect('toast' in ui).to.equal(false);
@@ -106,7 +106,7 @@ describe('@3sln/x3/toast', () => {
     expect(toaster.region.matches(':popover-open')).to.equal(false);
   });
 
-  it('a custom action and tr-function messages are translated through the x3ui scope', async () => {
+  it('a custom action and tr-function messages are translated through the x3 scope', async () => {
     document.documentElement.lang = 'es';
     toaster.show(tr => tr('Undo'), {action: {label: tr => tr('Dismiss'), run() {}}});
     await until(() => texts().length === 1);

@@ -12,7 +12,7 @@ import {DEV} from '#dev';
 import {runSources, fold} from './sources.js';
 import {focusTo} from '../../core/focus.js';
 
-const SCOPE = 'x3ui.pick';
+const SCOPE = 'x3.pick';
 let uid = 0;
 
 export const PICK_CSS = `
@@ -28,11 +28,11 @@ dialog>.x3-grip{margin:0 0 -1.25rem}
 .bar:focus-within{box-shadow:inset 0 -2px 0 var(--x3-line-strong)}
 .inline[data-c]:not(:focus-within) .list{display:none}
 .why{margin:0 var(--x3-space-4) var(--x3-space-2);color:var(--x3-danger-text);font-size:var(--x3-text-sm)}
-.bar x3ui-icon{color:var(--x3-fg-muted)}
+.bar x3-icon{color:var(--x3-fg-muted)}
 .crumb{display:inline-flex;align-items:center;gap:.25rem;min-inline-size:0;max-inline-size:50%;margin:0;border:0;color:inherit;font:inherit;font-size:var(--x3-text-sm);min-block-size:max(1.75rem,var(--x3-hit,0px));padding:.15rem .6rem .15rem .35rem;border-radius:var(--x3-radius-2);background:var(--x3-surface-3);white-space:nowrap;cursor:pointer}
 .crumb[hidden]{display:none}
 .crumb span{overflow:hidden;text-overflow:ellipsis}
-:dir(rtl) :is(.crumb x3ui-icon,.act x3ui-icon[key=go-to]){scale:-1 1}
+:dir(rtl) :is(.crumb x3-icon,.act x3-icon[key=go-to]){scale:-1 1}
 input{flex:1;min-inline-size:8em;padding:.6rem 0;border:0;background:none;outline:none;box-shadow:none;font-size:max(var(--x3-text-lg),var(--x3-field-min-text,0px))}
 .list{border-block-start:1px solid var(--x3-line);flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-1) 0 var(--x3-space-2)}
 .hd{display:flex;align-items:center;gap:.5rem;padding:var(--x3-space-3) var(--x3-space-4) var(--x3-space-1);font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);text-transform:uppercase;letter-spacing:.04em}
@@ -55,7 +55,7 @@ mark{background:none;color:inherit;font-weight:var(--x3-weight-strong)}
 .txt{flex:1;min-inline-size:0;display:grid}
 .t,.s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .s{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
-.s x3ui-icon{--x3-icon-size:1em;vertical-align:-.15em;margin-inline-end:.3em}
+.s x3-icon{--x3-icon-size:1em;vertical-align:-.15em;margin-inline-end:.3em}
 .end{display:flex;gap:.25rem;align-items:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .chip{padding:.1rem .45rem;border-radius:999px;background:var(--x3-surface-2);font-size:var(--x3-text-xs);white-space:nowrap}
 @media not (any-pointer:fine){.end kbd{display:none}}
@@ -100,7 +100,7 @@ export function createPick(ui, options, sheet, live) {
   const o = {limit: 50, settle: 250, announce: 350, presentation: 'auto', ...options};
   const doc = ui.doc;
   const inline = o.presentation === 'inline';
-  const T = (f, scope = 'x3ui') => ui.i18n.text(host, f, scope);
+  const T = (f, scope = 'x3') => ui.i18n.text(host, f, scope);
   const C = f => T(f, SCOPE); // library chrome
   const h = (tag, props, ...kids) => {
     const el = doc.createElement(tag);
@@ -108,7 +108,7 @@ export function createPick(ui, options, sheet, live) {
     el.append(...kids.filter(Boolean));
     return el;
   };
-  const icon = key => h('x3ui-icon', {key});
+  const icon = key => h('x3-icon', {key});
 
   const host = h('div', {'data-x3-surface': '', style: 'display:contents'});
   const root = host.attachShadow({mode: 'open'});
@@ -134,7 +134,7 @@ export function createPick(ui, options, sheet, live) {
   const expanded = new Map(); // section id -> rows shown past its limit (a page per "Show more")
   const offs = [];
   const recents = o.recents && {
-    key: `x3ui:v1:app:${ui.app}:pick:${o.recents.key}`,
+    key: `x3:v1:app:${ui.app}:pick:${o.recents.key}`,
     get() { try { return o.recents.store ? o.recents.store.get() : JSON.parse(ui.win.localStorage.getItem(this.key)) ?? []; } catch { return []; } },
     set(l) { try { o.recents.store ? o.recents.store.set(l) : ui.win.localStorage.setItem(this.key, JSON.stringify(l)); } catch { /* storage unavailable */ } },
   };

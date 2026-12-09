@@ -9,7 +9,7 @@ const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestA
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return fn(); };
 
 const ui = install(document);
-const KEY = id => `x3ui:v1:app:${ui.app}:preferences:ack.${id}`;
+const KEY = id => `x3:v1:app:${ui.app}:preferences:ack.${id}`;
 const stored = id => JSON.parse(localStorage.getItem(KEY(id)) ?? 'null');
 const open = () => document.querySelector('dialog[open]');
 const prompt = async () => { await until(open); await frames(); return open(); };
@@ -21,9 +21,9 @@ const events = [];
 const onAck = e => events.push(e);
 const ABC = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'; // SHA-256 of "abc"
 
-beforeEach(() => { events.length = 0; document.addEventListener('x3ui-acknowledge', onAck); });
+beforeEach(() => { events.length = 0; document.addEventListener('x3-acknowledge', onAck); });
 afterEach(async () => {
-  document.removeEventListener('x3ui-acknowledge', onAck);
+  document.removeEventListener('x3-acknowledge', onAck);
   while (open()) { open().close(''); await sleep(10); }
   document.documentElement.removeAttribute('lang');
   for (const k of Object.keys(localStorage)) if (k.includes(':preferences:ack.test.')) localStorage.removeItem(k);

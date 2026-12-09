@@ -41,7 +41,7 @@ afterEach(async () => {
 
 describe('trial r3: aria-keyshortcuts names real keys (design-r3-aria-keyshortcuts-mod)', () => {
   it('a Mod combo is announced as both platforms\' chords, never "Mod"', async () => {
-    const m = mk('<x3ui-menu></x3ui-menu>');
+    const m = mk('<x3-menu></x3-menu>');
     fillMenu(m, [{label: 'Delete', keys: 'Mod+Backspace'}, {label: 'Save', keys: 'Mod+Shift+S'}, {label: 'Open', keys: 'Meta+O'}]);
     const [del, save, open] = [...m.querySelectorAll(':scope > button')].map(b => b.getAttribute('aria-keyshortcuts'));
     expect(del).to.equal('Control+Backspace Meta+Backspace');
@@ -54,7 +54,7 @@ describe('trial r3: aria-keyshortcuts names real keys (design-r3-aria-keyshortcu
 describe('trial r3: forced colours tell the expanded parent from the focused item (design-r3-fc-expanded-trigger-ring)', () => {
   it('the expanded trigger is dashed CanvasText; the focused item keeps the solid ring', async function () {
     if (FIREFOX) this.skip();
-    const m = mk('<x3ui-menu></x3ui-menu>');
+    const m = mk('<x3-menu></x3-menu>');
     fillMenu(m, ITEMS());
     m.show({x: 60, y: 60});
     await frames();
@@ -62,7 +62,7 @@ describe('trial r3: forced colours tell the expanded parent from the focused ite
     try {
       await sendKeys({press: 'ArrowDown'});
       await sendKeys({press: 'ArrowRight'});
-      const sub = m.querySelector('x3ui-menu'), parent = m.querySelectorAll(':scope > button')[1];
+      const sub = m.querySelector('x3-menu'), parent = m.querySelectorAll(':scope > button')[1];
       await until(() => sub.open && document.activeElement?.parentNode === sub);
       await frames();
       const expanded = getComputedStyle(parent), focused = getComputedStyle(document.activeElement);
@@ -76,9 +76,9 @@ describe('trial r3: forced colours tell the expanded parent from the focused ite
 
 describe('trial r3: a menu sheet drags from its whole top and from its items (phone-menu-header-bottom-band-dead)', () => {
   const sheet = async (onSelect, items = ITEMS()) => {
-    const m = mk('<x3ui-menu presentation="sheet" label="Quarterly notes"></x3ui-menu>');
+    const m = mk('<x3-menu presentation="sheet" label="Quarterly notes"></x3-menu>');
     fillMenu(m, items);
-    if (onSelect) m.addEventListener('x3ui-select', onSelect);
+    if (onSelect) m.addEventListener('x3-select', onSelect);
     m.show({x: 0, y: 0});
     expect(await until(() => m.style.touchAction === 'pan-x')).to.equal(true); // the drag code loads on the first sheet
     await settle(m);
@@ -138,7 +138,7 @@ describe('trial r3: a menu sheet drags from its whole top and from its items (ph
 
   it('a submenu sheet drags back to its parent from an item', async () => {
     const m = await sheet(null, [{label: 'Open'}, {label: 'Move to', items: ['Inbox', 'Archive', 'Shared', 'Work', 'Home'].map(label => ({label}))}]);
-    const sub = m.querySelector('x3ui-menu');
+    const sub = m.querySelector('x3-menu');
     sub.setAttribute('presentation', 'sheet');
     sub.show(m.querySelectorAll(':scope > button')[1]);
     expect(await until(() => sub.style.touchAction === 'pan-x')).to.equal(true);
@@ -151,7 +151,7 @@ describe('trial r3: a menu sheet drags from its whole top and from its items (ph
   });
 
   it('a long sheet menu still scrolls from an item (touch-action stays pan-y)', async () => {
-    const m = mk('<x3ui-menu presentation="sheet" label="Long"></x3ui-menu>');
+    const m = mk('<x3-menu presentation="sheet" label="Long"></x3-menu>');
     fillMenu(m, Array.from({length: 40}, (_, i) => ({label: 'Item ' + i})));
     m.show({x: 0, y: 0});
     await sleep(450);
@@ -160,9 +160,9 @@ describe('trial r3: a menu sheet drags from its whole top and from its items (ph
 
   it('a popover-presented menu is not draggable by its items (mouse click with jitter selects)', async () => {
     const picked = [];
-    const m = mk('<x3ui-menu presentation="popover"></x3ui-menu>');
+    const m = mk('<x3-menu presentation="popover"></x3-menu>');
     fillMenu(m, ITEMS());
-    m.addEventListener('x3ui-select', e => picked.push(e.detail.value));
+    m.addEventListener('x3-select', e => picked.push(e.detail.value));
     m.show({x: 60, y: 60});
     await frames();
     const [x, y] = mid(m.querySelector(':scope > button'));

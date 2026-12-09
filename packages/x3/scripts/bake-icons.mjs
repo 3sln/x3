@@ -132,14 +132,14 @@ export default {
   const lic = rel => join(root, 'LICENSES', rel);
   out[lic('lucide-ISC.txt')] = read('lucide-static', 'LICENSE');
   out[lic('material-symbols-Apache-2.0.txt')] = read('@material-symbols/svg-400', 'LICENSE');
-  out[lic('NOTICE.txt')] = `@3sln/x3 bundles icon data from third-party sets. Their licence texts are alongside this file.
+  out[lic('NOTICE.txt')] = `x3 bundles icon data from third-party sets. Their licence texts are alongside this file.
 
 Lucide (lucide-static ${luc.version}), ISC licence, see lucide-ISC.txt. https://lucide.dev
   Some Lucide icons derive from the Feather project (MIT); that notice is part of lucide-ISC.txt.
 Material Symbols (@material-symbols/svg-400 ${mat.version}), Apache License 2.0, see material-symbols-Apache-2.0.txt.
   https://fonts.google.com/icons
 
-Changes made by @3sln/x3 (Apache-2.0 section 4(b) notice; the same list applies to Lucide):
+Changes made by x3 (Apache-2.0 section 4(b) notice; the same list applies to Lucide):
   - Glyphs are renamed to semantic keys (for example Lucide trash-2 and Material delete are both "delete").
   - Each SVG file is reduced to its shape data: the wrapper element and presentation attributes are dropped and
     the paint (stroke or fill), size and weight are applied by CSS custom properties at render time.

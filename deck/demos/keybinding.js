@@ -3,7 +3,7 @@ import {explain} from './explain.js';
 import * as km from '@3sln/x3/keymap';
 
 // A notes app's empty state and help tip, written as prose. The shortcuts in the text are
-// <x3ui-command-keybinding> elements: they show the user's current keys for this platform, follow
+// <x3-command-keybinding> elements: they show the user's current keys for this platform, follow
 // changes at once, and render nothing when a command has no shortcut, so the tip around it can hide.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
@@ -18,14 +18,14 @@ export default driver => {
     app.innerHTML = `<style>
         .empty{max-inline-size:32rem;display:grid;gap:var(--x3-space-2)}
         .empty p{margin:0}
-        .tip:has(x3ui-command-keybinding:state(unbound)){display:none}
-        x3ui-command-keybinding::part(key){font-size:.9em}
+        .tip:has(x3-command-keybinding:state(unbound)){display:none}
+        x3-command-keybinding::part(key){font-size:.9em}
         .bar{display:flex;flex-wrap:wrap;gap:var(--x3-space-2)}
       </style>
       <div class="empty">
-        <p><b>No notes yet.</b> Press <x3ui-command-keybinding command="kb.new"></x3ui-command-keybinding> to write your first one.</p>
-        <p>Looking for something? <x3ui-command-keybinding command="kb.search" show="all"></x3ui-command-keybinding> searches every notebook.</p>
-        <p class="tip">Tip: <x3ui-command-keybinding command="kb.archive"></x3ui-command-keybinding> archives the open note.</p>
+        <p><b>No notes yet.</b> Press <x3-command-keybinding command="kb.new"></x3-command-keybinding> to write your first one.</p>
+        <p>Looking for something? <x3-command-keybinding command="kb.search" show="all"></x3-command-keybinding> searches every notebook.</p>
+        <p class="tip">Tip: <x3-command-keybinding command="kb.archive"></x3-command-keybinding> archives the open note.</p>
         <div class="bar">
           <button class="x3-secondary" id="search">Change search shortcut</button>
           <button class="x3-secondary" id="archive">Remove archive shortcut</button>

@@ -1,5 +1,5 @@
 {
-  "x3ui": {
+  "x3": {
     "Agree": null,
     "App": null,
     "Cancel": null,
@@ -26,7 +26,7 @@
       "other": null
     }
   },
-  "x3ui.command-palette": {
+  "x3.command-palette": {
     "Add shortcut": null,
     "Command palette": null,
     "Commands": null,
@@ -34,7 +34,7 @@
     "Run a command…": null,
     "{keys} adds a shortcut to the highlighted command": null
   },
-  "x3ui.commands": {
+  "x3.commands": {
     "Loading…": null,
     "Something went wrong": null,
     "a command surface is open": null,
@@ -45,7 +45,7 @@
     "unavailable": null,
     "unknown command": null
   },
-  "x3ui.feedback": {
+  "x3.feedback": {
     "Add attachment": null,
     "Added: {names}.": null,
     "App screenshot": null,
@@ -114,7 +114,7 @@
     "{name} is too large (the limit is {size}).": null,
     "{name} removed.": null
   },
-  "x3ui.keymap": {
+  "x3.keymap": {
     "Add a shortcut for {label}": null,
     "Add shortcut": null,
     "Add shortcut for {label}": null,
@@ -228,7 +228,7 @@
     "{n} more": null,
     "{others} also changed: it held {keys}": null
   },
-  "x3ui.nook": {
+  "x3.nook": {
     "Add a quick item…": null,
     "Add to quick items": null,
     "Automatic": null,
@@ -321,7 +321,7 @@
     "{n} matches": null,
     "{position}. Arrows move, Enter places, Escape cancels.": null
   },
-  "x3ui.pick": {
+  "x3.pick": {
     "At maximum": null,
     "At minimum": null,
     "Back from {title}": null,
@@ -366,7 +366,7 @@
       "other": null
     }
   },
-  "x3ui.player-controls": {
+  "x3.player-controls": {
     "Back {#} seconds": {
       "one": null,
       "other": null
@@ -392,7 +392,7 @@
     },
     "{current} of {total}": null
   },
-  "x3ui.preferences": {
+  "x3.preferences": {
     "All preferences reset": null,
     "Back to Preferences": null,
     "Filter preferences": null,
@@ -416,7 +416,7 @@
     "Undo reset": null,
     "{keys} opens the highlighted preference where the app keeps it": null
   },
-  "x3ui.select": {
+  "x3.select": {
     "Choose an option": null,
     "Could not load options": null,
     "Filter options": null,
@@ -429,7 +429,7 @@
       "other": null
     }
   },
-  "x3ui.tour": {
+  "x3.tour": {
     "Done": null,
     "End tour": null,
     "Got it": null,
@@ -437,7 +437,7 @@
     "Pointing at: {name}": null,
     "{current} of {total}": null
   },
-  "x3ui.tutorial": {
+  "x3.tutorial": {
     "Arrow keys move, typing searches, Escape closes.": null,
     "Click the nook, or press {keys}, to open the menu.": null,
     "Drag the nook to another spot, or choose Move nook in the nook options ({keys}).": null,

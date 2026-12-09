@@ -104,7 +104,7 @@ const NAME = {' ': 'Space', Escape: 'Esc'};
 /**
  * Display text for a combo. Apple glyphs (⌃⌥⇧⌘, in that order) on Mac and never translated;
  * words elsewhere ('Ctrl+Shift+P'). `t` translates only the WORD forms (Ctrl, Alt, Shift, Win,
- * Space, Esc, Tab, then…), so composites pass `w => ui.i18n.t(w, 'x3ui.keymap')`.
+ * Space, Esc, Tab, then…), so composites pass `w => ui.i18n.t(w, 'x3.keymap')`.
  */
 export function format(combo, env = {}, {t = w => w} = {}) {
   const tw = w => String(t(w));

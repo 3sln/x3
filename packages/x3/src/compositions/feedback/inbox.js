@@ -1,9 +1,9 @@
 // The share inbox: files a service worker received from the system share sheet, waiting for the page to move them into
-// the feedback draft. One IndexedDB database per app (`x3ui:v1:app:<app>:feedback-inbox`). Runs in a window and in a
+// the feedback draft. One IndexedDB database per app (`x3:v1:app:<app>:feedback-inbox`). Runs in a window and in a
 // service worker: no DOM, no ui. `idb` is the IDBFactory.
 
-export const MARKER = 'x3ui-feedback';
-export const inboxName = app => `x3ui:v1:app:${app}:feedback-inbox`;
+export const MARKER = 'x3-feedback';
+export const inboxName = app => `x3:v1:app:${app}:feedback-inbox`;
 
 function run(idb, name, mode, job) {
   return new Promise((resolve, reject) => {

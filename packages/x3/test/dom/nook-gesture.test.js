@@ -48,7 +48,7 @@ async function rig({w = 390, h = H, spot = 'bottom-right', dir = 'ltr', big = fa
   p.f.zoneMouse = true; // Firefox drives the zone with the mouse
   p.f.trace = true;
   p.traces = [];
-  p.f.addEventListener('x3ui-nook-trace', e => p.traces.push(e.detail));
+  p.f.addEventListener('x3-nook-trace', e => p.traces.push(e.detail));
   await p.f.setPosition(spot);
   expect(await until(() => p.f.position === spot && !!p.f.handle?.hasAttribute('data-gestures')), 'the touch layer is on').to.equal(true);
   await sleep(150); // the lazy zone module
@@ -59,7 +59,7 @@ const inward = spot => ({x: spot.includes('left') ? 1 : spot.includes('right') ?
 const lv = (p, k) => p.f.root.querySelector(`.ml .s[data-k=${k}]:not([data-out])`);
 const shown = p => [...p.f.root.querySelectorAll('.ml .s:not([data-out])')].map(e => e.dataset.k);
 const line = (e, X) => { const r = e.getBoundingClientRect(); return X ? r.top + r.height / 2 : r.left + r.width / 2; };
-const menuOpen = p => !!p.f.root.querySelector('x3ui-popover.menu')?.matches(':popover-open');
+const menuOpen = p => !!p.f.root.querySelector('x3-popover.menu')?.matches(':popover-open');
 /** Move from `a` by `n` steps of `d` ({x, y}), returning where the finger is. */
 async function slide(a, d, n) { let q = a; for (let i = 1; i <= n; i++) { q = {x: a.x + d.x * i, y: a.y + d.y * i}; await input('move', q.x, q.y); } return q; }
 /** A start point in the zone: inward of the mark by `k` px on each axis it has an inward for. */
@@ -167,7 +167,7 @@ describe('nook gesture: levels at the finger', () => {
       const names = p.f.groups().map(g => g.label);
       expect(names.slice(0, 5)).to.deep.equal(['Filler group 1', 'Filler group 2', 'Filler group 3', 'Filler group 4', 'Big']);
       const seen = name => { // the tile is on screen inside the menu, not under its header
-        const t = [...p.f.root.querySelectorAll('x3ui-popover.menu .tile')].findLast(e => e.dataset.name === name);
+        const t = [...p.f.root.querySelectorAll('x3-popover.menu .tile')].findLast(e => e.dataset.name === name);
         if (!t) return false;
         const r = t.getBoundingClientRect(), hit = p.f.root.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return r.top >= 0 && r.bottom <= p.win.innerHeight && !!hit && t.contains(hit);

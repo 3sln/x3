@@ -1,4 +1,4 @@
-// Turkish (tr) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Turkish (tr) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = Ayarlar; Search = Ara; Back = Geri; Undo = Geri al;
 // Cancel = İptal; Close = Kapat; OK = Tamam; Done = Bitti; Next = İleri; Skip = Atla; Reset = Sıfırla;
 // On/Off = Açık/Kapalı; Remove = Kaldır; Discard = Sil; Shortcut = kısayol; Quick item = hızlı öğe; Command = komut;
@@ -8,7 +8,7 @@
 // Address: siz (-in/-ın imperatives).  Keys: Ctrl, Alt, Shift, Win, Boşluk, Esc, Tab, Enter, Backspace, Delete, Home,
 // End, Page Up, Page Down; arrow keys = ok tuşları
 export default {
-  x3ui: {
+  x3: {
     App: 'Uygulama',
     Cancel: 'İptal',
     Close: 'Kapat',
@@ -29,7 +29,7 @@ export default {
     '{#} items': {one: '{#} öğe', other: '{#} öğe'},
     '{#} selected': {one: '{#} seçili', other: '{#} seçili'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'Kısayol ekle',
     'Command palette': 'Komut paleti',
     Commands: 'Komutlar',
@@ -37,7 +37,7 @@ export default {
     'Run a command…': 'Bir komut çalıştırın…',
     '{keys} adds a shortcut to the highlighted command': '{keys}, vurgulanan komuta kısayol ekler',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'Yükleniyor…',
     'Something went wrong': 'Bir sorun oluştu',
     'a command surface is open': 'bir komut paneli açık',
@@ -48,7 +48,7 @@ export default {
     unavailable: 'kullanılamıyor',
     'unknown command': 'bilinmeyen komut',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'Ek ekle',
     'Added: {names}.': 'Eklendi: {names}.',
     'App screenshot': 'Uygulama ekran görüntüsü',
@@ -99,7 +99,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name} çok büyük (sınır: {size}).',
     '{name} removed.': '{name} kaldırıldı.',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': '{label} için kısayol ekle',
     'Add shortcut': 'Kısayol ekle',
     'Add shortcut for {label}': '{label} için kısayol ekle',
@@ -213,7 +213,7 @@ export default {
     '{n} more': '{n} tane daha',
     '{others} also changed: it held {keys}': '{others} komutu da değişti: {keys} kısayolu onundu',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "Sağa taşı",
     "Move to left side": "Sola taşı",
     "Click for the menu and search. Hold Alt for shortcuts.": "Menü ve arama için tıklayın. Kısayollar için Alt tuşunu basılı tutun.",
@@ -306,7 +306,7 @@ export default {
     '{n} matches': 'Eşleşme: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}. Ok tuşları taşır, Enter yerleştirir, Esc iptal eder.',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'En yüksek değerde',
     'At minimum': 'En düşük değerde',
     'Back from {title}': 'Geri: {title}',
@@ -342,7 +342,7 @@ export default {
     'use at most {#} characters': {one: 'en fazla {#} karakter kullanın', other: 'en fazla {#} karakter kullanın'},
     '{#} results': {one: '{#} sonuç', other: '{#} sonuç'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {one: '{#} saniye geri', other: '{#} saniye geri'},
     'End of chapter': 'Bölüm sonu',
     'Forward {#} seconds': {one: '{#} saniye ileri', other: '{#} saniye ileri'},
@@ -359,7 +359,7 @@ export default {
     '{#} minutes': {one: '{#} dakika', other: '{#} dakika'},
     '{current} of {total}': '{current} / {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'Tüm ayarlar sıfırlandı',
     'Back to Preferences': 'Ayarlar’a dön',
     'Filter preferences': 'Ayarları filtrele',
@@ -383,7 +383,7 @@ export default {
     'Undo reset': 'Sıfırlamayı geri al',
     '{keys} opens the highlighted preference where the app keeps it': '{keys}, vurgulanan ayarı uygulamanın onu tuttuğu yerde açar',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'Bir seçenek belirleyin',
     'Could not load options': 'Seçenekler yüklenemedi',
     'Filter options': 'Seçenekleri filtrele',
@@ -393,7 +393,7 @@ export default {
     'Search options': 'Seçeneklerde ara',
     '{#} matches': {one: '{#} eşleşme', other: '{#} eşleşme'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "Turu bitir",
     Done: 'Bitti',
     'Guided tour': 'Rehberli tur',
@@ -401,7 +401,7 @@ export default {
     "Got it": "Anladım",
     "{current} of {total}": "{current}/{total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Menüyü açmak için nook’a tıklayın veya {keys} tuşlarına basın.',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'nook’u başka bir yere sürükleyin veya nook seçeneklerinde ({keys}) “nook’u taşı”yı seçin.',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Hızlı öğelerinizi numaralı görmek için {alt} tuşunu basılı tutun. {keys} hiçbir şey açmadan birini çalıştırır.',

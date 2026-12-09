@@ -1,4 +1,4 @@
-// Dutch (nl) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Dutch (nl) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = Instellingen; Search = Zoeken; Back = Terug; Done = Klaar;
 // Cancel = Annuleren; Close = Sluiten; Reset = Opnieuw instellen; Undo = Ongedaan maken; Skip = Overslaan;
 // Next = Volgende; On/Off = Aan/Uit; shortcut = sneltoets; quick item = snelle actie; command = opdracht;
@@ -8,7 +8,7 @@
 // Address: je.  Keys: Ctrl, Alt, Shift, Win, Spatie, Esc, Tab, Enter, Backspace, Delete, Home, End, Page Up,
 // Page Down, pijltoetsen.
 export default {
-  x3ui: {
+  x3: {
     App: 'App',
     Cancel: 'Annuleren',
     Close: 'Sluiten',
@@ -29,7 +29,7 @@ export default {
     '{#} items': {one: '{#} item', other: '{#} items'},
     '{#} selected': {one: '{#} geselecteerd', other: '{#} geselecteerd'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'Sneltoets toevoegen',
     'Command palette': 'Opdrachtenpalet',
     Commands: 'Opdrachten',
@@ -37,7 +37,7 @@ export default {
     'Run a command…': 'Voer een opdracht uit…',
     '{keys} adds a shortcut to the highlighted command': '{keys} voegt een sneltoets toe aan de gemarkeerde opdracht',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'Laden…',
     'Something went wrong': 'Er is iets misgegaan',
     'a command surface is open': 'er is een opdrachtvenster open',
@@ -48,7 +48,7 @@ export default {
     unavailable: 'niet beschikbaar',
     'unknown command': 'onbekende opdracht',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'Bijlage toevoegen',
     'Added: {names}.': 'Toegevoegd: {names}.',
     'App screenshot': 'Screenshot van de app',
@@ -99,7 +99,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name} is te groot (de limiet is {size}).',
     '{name} removed.': '{name} verwijderd.',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': 'Een sneltoets voor {label} toevoegen',
     'Add shortcut': 'Sneltoets toevoegen',
     'Add shortcut for {label}': 'Sneltoets voor {label} toevoegen',
@@ -213,7 +213,7 @@ export default {
     '{n} more': 'nog {n}',
     '{others} also changed: it held {keys}': '{others} is ook gewijzigd: het had {keys}',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "Naar rechts verplaatsen",
     "Move to left side": "Naar links verplaatsen",
     "Click for the menu and search. Hold Alt for shortcuts.": "Klik voor het menu en zoeken. Houd Alt ingedrukt voor sneltoetsen.",
@@ -306,7 +306,7 @@ export default {
     '{n} matches': 'Overeenkomsten: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}. Pijltoetsen verplaatsen, Enter plaatst, Esc annuleert.',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'Op het maximum',
     'At minimum': 'Op het minimum',
     'Back from {title}': 'Terug van {title}',
@@ -342,7 +342,7 @@ export default {
     'use at most {#} characters': {one: 'gebruik maximaal {#} teken', other: 'gebruik maximaal {#} tekens'},
     '{#} results': {one: '{#} resultaat', other: '{#} resultaten'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {one: '{#} seconde terug', other: '{#} seconden terug'},
     'End of chapter': 'Einde van hoofdstuk',
     'Forward {#} seconds': {one: '{#} seconde vooruit', other: '{#} seconden vooruit'},
@@ -359,7 +359,7 @@ export default {
     '{#} minutes': {one: '{#} minuut', other: '{#} minuten'},
     '{current} of {total}': '{current} van {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'Alle instellingen opnieuw ingesteld',
     'Back to Preferences': 'Terug naar Instellingen',
     'Filter preferences': 'Instellingen filteren',
@@ -383,7 +383,7 @@ export default {
     'Undo reset': 'Opnieuw instellen ongedaan maken',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} opent de gemarkeerde instelling op de plek waar de app die bewaart',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'Kies een optie',
     'Could not load options': 'Kan opties niet laden',
     'Filter options': 'Opties filteren',
@@ -393,7 +393,7 @@ export default {
     'Search options': 'Opties zoeken',
     '{#} matches': {one: '{#} overeenkomst', other: '{#} overeenkomsten'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "Rondleiding beëindigen",
     Done: 'Klaar',
     'Guided tour': 'Rondleiding',
@@ -401,7 +401,7 @@ export default {
     "Got it": "Begrepen",
     "{current} of {total}": "{current} van {total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Klik op de nook of druk op {keys} om het menu te openen.',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'Sleep de nook naar een andere plek of kies ‘nook verplaatsen’ in de nook-opties ({keys}).',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Houd {alt} ingedrukt om je snelle acties genummerd te zien. {keys} voert er een uit zonder iets te openen.',

@@ -31,7 +31,7 @@ input.ring{outline-offset:0;border-color:var(--x3-focus)}
 .nook{position:relative;block-size:72px;overflow:hidden;border:1px dashed var(--x3-line);border-radius:8px;background:var(--x3-surface-1)}
 .nook b{position:absolute;inset-inline-end:-32px;inset-block-end:-32px;inline-size:64px;block-size:64px;border-radius:50%;background:var(--x3-surface-float);
   box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line);color:var(--x3-fg);display:grid;place-items:center}
-.nook b x3ui-icon{translate:-16px -16px;--x3-icon-size:1.25rem}
+.nook b x3-icon{translate:-16px -16px;--x3-icon-size:1.25rem}
 .nook small{position:absolute;inset:8px auto auto 12px;color:var(--x3-fg-muted)}
 .meta{font-size:var(--x3-text-xs);color:var(--x3-fg-muted);line-height:1.5}
 .brand{display:flex;gap:12px;align-items:center;margin-block-end:16px;color:var(--x3-fg-muted)}
@@ -48,8 +48,8 @@ const SPECIMEN = `
 <div class="bar" role="progressbar" aria-valuenow="62" aria-label="Played"><i></i></div>
 <div class="toasts"></div>
 <div class="err"><label>Email <input value="ray@" aria-invalid="true"></label><p>Enter a whole address, like name@example.com.</p></div>
-<div class="nook"><small>nook handle</small><b><x3ui-icon key="nook"></x3ui-icon></b></div>
-<x3ui-select value="sea" aria-label="Label colour"><option value="ink">Ink</option><option value="sea">Sea</option><option value="moss">Moss</option></x3ui-select>
+<div class="nook"><small>nook handle</small><b><x3-icon key="nook"></x3-icon></b></div>
+<x3-select value="sea" aria-label="Label colour"><option value="ink">Ink</option><option value="sea">Sea</option><option value="moss">Moss</option></x3-select>
 <p style="margin:0">Episode 12 is about designing for thumbs. Read the <a class="x3-link" href="#">show notes</a> for links.</p>`;
 
 const TOASTS = [['info', 'Saved to your library'], ['success', 'Uploaded 3 files'], ['warning', 'You are offline'], ['error', 'Could not send']];

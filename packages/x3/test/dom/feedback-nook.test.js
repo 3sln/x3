@@ -17,13 +17,13 @@ afterEach(async () => {
   fb?.dispose(); fb = null;
   for (const p of document.querySelectorAll(':popover-open')) { try { p.hidePopover(); } catch { /* gone */ } }
   for (const el of made.splice(0)) el.remove();
-  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3:v1:')) localStorage.removeItem(k);
   await frames(2);
 });
 function mount() {
-  localStorage.setItem('x3ui:v1:app:fbnook:preferences:nook.hinted', 'true');
-  localStorage.setItem('x3ui:v1:app:fbnook:preferences:nook.view', '"grid"');
-  const f = document.createElement('x3ui-nook-frame');
+  localStorage.setItem('x3:v1:app:fbnook:preferences:nook.hinted', 'true');
+  localStorage.setItem('x3:v1:app:fbnook:preferences:nook.view', '"grid"');
+  const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'fbnook');
   f.innerHTML = '<main><p>app</p></main>';
   document.body.append(f);
@@ -60,7 +60,7 @@ describe('@3sln/x3/feedback from the nook', () => {
     const f = mount();
     await frames(2);
     await f.open('menu');
-    const tile = () => f.root.querySelector('x3ui-popover.menu .groups .tile[data-name="feedback.open"]');
+    const tile = () => f.root.querySelector('x3-popover.menu .groups .tile[data-name="feedback.open"]');
     expect(await until(() => tile())).to.equal(true);
     tile().click();
     expect(await until(() => fb.surface?.matches(':popover-open'))).to.equal(true);

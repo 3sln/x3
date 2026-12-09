@@ -1,4 +1,4 @@
-// <x3ui-keymap-editor [command]>: the shortcut editor. The screen (./view.js) and dodo load on demand when the
+// <x3-keymap-editor [command]>: the shortcut editor. The screen (./view.js) and dodo load on demand when the
 // first one connects; `ready` resolves once it has rendered.
 import {own} from './hints.js';
 import {dodoFor} from '../../internal/dodo.js';

@@ -10,7 +10,7 @@
 //     the nook answers it with the quick items, badged 1..N left to right like the digit row, plus the
 //     app's other live Alt chords. Passive: aria-hidden, inert, never focused. Alt+digit runs the item
 //     (the controller hides on the chord); release hides;
-//   - a pending sequence: the keymap's `<x3ui-key-hints>`, mounted in the nook's root and placed by the
+//   - a pending sequence: the keymap's `<x3-key-hints>`, mounted in the nook's root and placed by the
 //     `hints` anchor the frame provides, so candidates surface beside the nook; while it is mounted the
 //     sequence waits for the next key, Escape, a click or blur (no timeout: review D9);
 //   - the arrow lists (lists.js, lazy): Alt+Left/Right the quick items, Alt+Up/Down the groups, numbered, with type-to-filter;
@@ -51,7 +51,7 @@ export const DESKTOP_CSS = `
 .qh[data-kind=hover] .q{cursor:pointer}
 .qh[data-kind=hover] .q:hover{background:var(--x3-surface-3)}
 .sr{position:fixed;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-x3ui-key-hints{padding:0;background:none;border-radius:0;box-shadow:none}
+x3-key-hints{padding:0;background:none;border-radius:0;box-shadow:none}
 @media (forced-colors:active){.qh .card{border:1px solid CanvasText;box-shadow:none}.qh .q[data-on]{outline:1px solid CanvasText}}
 `;
 
@@ -63,7 +63,7 @@ const ITEM = 72, PAD = 16; // a strip item and the card's inline padding, in px:
 
 export default function attach(nook) {
   const doc = nook.ownerDocument, ui = install(doc), root = nook.root;
-  const tr = (s, p) => String(ui.i18n.for(nook, 'x3ui.nook')(s, p));
+  const tr = (s, p) => String(ui.i18n.for(nook, 'x3.nook')(s, p));
   const el = (tag, cls, ...kids) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
   const sheet = built(ui, DESKTOP_CSS), km = nook.drivers.keymap, cmds = ui.commands, bindings = ui.bindings;
   if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
@@ -75,7 +75,7 @@ export default function attach(nook) {
   let drag = null, dead = false, ready = false, card = null, shown = null, ix = null, hints = null, seq = null;
 
   /* ---- the nook's own keys: one registration per surface, remappable by id ---- */
-  const C = (s, p) => ui.i18n.cell(nook, t => t(s, p), 'x3ui.nook');
+  const C = (s, p) => ui.i18n.cell(nook, t => t(s, p), 'x3.nook');
   const off = derive([nook.state, C('Nook is off'), C('Not while a dialog is open')], (s, no, modal) => (s.mode === 'off' ? no : !s.handle ? modal : false));
   const group = C('Nook');
   // a slot's occupant follows the nook and the registry's names (never command state: that would loop through `change`)
@@ -94,7 +94,7 @@ export default function attach(nook) {
     {name: 'nook.across', keys: ['Alt+ArrowLeft', 'Alt+ArrowRight'], group, overLayers: false, listed: false, label: C('Quick items'), disabled: off, run: () => list('quick')},
     {name: 'nook.down', keys: ['Alt+ArrowUp', 'Alt+ArrowDown'], group, overLayers: false, listed: false, label: C('Groups'), disabled: off, run: () => list('groups')},
     surface('nook.options', 'options', ['Alt+,'], {label: C('Nook options'), icon: 'settings'}),
-    // below <x3ui-app-search> (0) and the palette (-10): with either loaded, Mod+K opens it; without, the menu's field
+    // below <x3-app-search> (0) and the palette (-10): with either loaded, Mod+K opens it; without, the menu's field
     surface('nook.find', 'find', ['Mod+K'], {label: C('Find an action'), icon: 'search', group: undefined, overLayers: true, listed: false, allowInEditable: true, priority: -20}),
     surface('nook.keys', 'keys', ['?'], {label: C('Keyboard shortcuts'), icon: 'keyboard', group: undefined}),
     ...Array.from({length: SLOTS}, (_, i) => ({
@@ -139,7 +139,7 @@ export default function attach(nook) {
     if (!nook.handle || dead) return;
     lst ??= import('./lists.js').then(m => m.lists(nook, {ui, quick, ask, speak, hide}));
     const l = lsts = await lst;
-    if (!dead && l.open(kind)) nook.dispatchEvent(new ui.win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: kind === 'quick' ? 'across' : 'down'}}));
+    if (!dead && l.open(kind)) nook.dispatchEvent(new ui.win.CustomEvent('x3-nook-open', {bubbles: true, composed: true, detail: {view: kind === 'quick' ? 'across' : 'down'}}));
   }
 
   /* ---- hint: a slot that asks, answered in the row beside the nook (Alt still held) ---- */
@@ -206,7 +206,7 @@ export default function attach(nook) {
     // one row, never wrapped: the slots that fit (Alt+N still runs the rest); the digit sits quietly under the icon
     const fit = Math.max(1, Math.floor((Math.min(672, ui.win.innerWidth - 16) - PAD) / ITEM));
     q.slice(0, fit).forEach((s, i) => {
-      const icon = el('x3ui-icon');
+      const icon = el('x3-icon');
       icon.setAttribute('key', s.icon);
       const b = el('div', 'q', icon, el('i', '', kind === 'hold' ? held(i) : String(i + 1)), el('span', '', String(s.label ?? '')));
       b.dataset.name = s.name;
@@ -215,7 +215,7 @@ export default function attach(nook) {
       if (kind === 'hover') b.addEventListener('click', () => { hide(); quick(i, 'hover'); });
       row.append(b);
     });
-    const mac = !!bindings.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
+    const mac = !!bindings.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3.keymap')('Alt'));
     const hd = el('div', 'hd', ...(badge ? [el('kbd', '', alt)] : []), help || tr('Quick items'));
     const once = []; // one row per command, with all its keys (Alt+Left and Alt+Right are one "Quick items")
     for (const c of rest) { const m = once.find(o => o.id === c.id && o.label === c.label); if (m) m.keys = `${m.keys} / ${c.keys}`; else once.push({...c}); }
@@ -240,14 +240,14 @@ export default function attach(nook) {
     if (!d) { if (shown === 'hold') hide(); return; }
     if (d.fam !== 'Alt' || !show('hold', d.candidates.filter(c => !/^quick\./.test(c.id)))) return;
     e.stopImmediatePropagation();
-    if (!ix) nook.dispatchEvent(new ui.win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: 'quick'}}));
+    if (!ix) nook.dispatchEvent(new ui.win.CustomEvent('x3-nook-open', {bubbles: true, composed: true, detail: {view: 'quick'}}));
     if (!ix) {
       ix = nook.interaction();
       ix.signal.addEventListener('abort', () => { ix = null; hide(); km?.pause()(); }); // off or suspended mid-hold
     }
   };
 
-  /* ---- the sequence overlay and the hold controller come with <x3ui-key-hints> in the nook's root ---- */
+  /* ---- the sequence overlay and the hold controller come with <x3-key-hints> in the nook's root ---- */
   function sync() {
     if (dead) return;
     const hh = nook.prefs.holdHints;
@@ -256,22 +256,22 @@ export default function attach(nook) {
     if (want && !hints) {
       seq = bindings.configure().sequenceTimeout;
       bindings.configure({sequenceTimeout: Infinity});
-      root.append(hints = doc.createElement('x3ui-key-hints'));
+      root.append(hints = doc.createElement('x3-key-hints'));
     } else if (!want && hints) {
       hints.remove(); hints = null;
       bindings.configure({sequenceTimeout: seq});
     }
     if (!nook.handle) hide();
   }
-  nook.addEventListener('x3ui-nook-change', sync);
-  offs.push(() => nook.removeEventListener('x3ui-nook-change', sync));
+  nook.addEventListener('x3-nook-change', sync);
+  offs.push(() => nook.removeEventListener('x3-nook-change', sync));
   if (km) {
     if (km.app == null) km.load(nook.app);
     // holding Alt inside a modal that has a nook scope shows that scope's quick items
     
     offs.push(() => km.configure({holdOverLayers: null}));
     km.addEventListener('hold', onHold);
-    ready = true; // <x3ui-key-hints> mounts after this listener, so nook answers an Alt hold first
+    ready = true; // <x3-key-hints> mounts after this listener, so nook answers an Alt hold first
     offs.push(() => km.removeEventListener('hold', onHold));
     sync();
   }
@@ -294,7 +294,7 @@ export default function attach(nook) {
       // the tooltip goes beside the handle, toward the page along its edge, so the strip inward of it stays clear
       const side = () => { h.dataset.tipPlacement = sideOf(nook.position) === 'right' ? 'left' : 'right'; };
       side();
-      nook.addEventListener('x3ui-nook-change', side, o); // it moves
+      nook.addEventListener('x3-nook-change', side, o); // it moves
       h.addEventListener('pointerenter', side, o);
       // hovering with a mouse or pen (a pointer that can hover) shows the quick items after a short intent delay; leaving
       // the handle and the strip hides it after a short grace. Never on touch, never on focus.
@@ -302,12 +302,12 @@ export default function attach(nook) {
       h.addEventListener('pointerenter', e => {
         stop();
         if (e.pointerType === 'touch' || !ui.mq('(hover:hover)')) return;
-        inT = win.setTimeout(() => { if (!shown && !drag && !lsts?.isOpen && nook.handle === h && !nook.root.querySelector('x3ui-popover:popover-open, x3ui-menu[open]')) show('hover'); }, HOVER_IN);
+        inT = win.setTimeout(() => { if (!shown && !drag && !lsts?.isOpen && nook.handle === h && !nook.root.querySelector('x3-popover:popover-open, x3-menu[open]')) show('hover'); }, HOVER_IN);
       }, o);
       h.addEventListener('pointerleave', () => { win.clearTimeout(inT); if (shown === 'hover') away(); }, o);
       h.addEventListener('pointermove', () => { if (shown === 'hover') ui.tooltips?.hide(); }, o); // the strip says enough: no tooltip beside it
       h.addEventListener('pointerdown', () => { stop(); if (shown === 'hover') hide(); }, o);
-      nook.addEventListener('x3ui-nook-open', () => { stop(); if (shown === 'hover') hide(); }, o);
+      nook.addEventListener('x3-nook-open', () => { stop(); if (shown === 'hover') hide(); }, o);
       h.addEventListener('pointerover', () => { if (shown) ui.tooltips?.hide(); }, o); // the strip or row is already beside it: a hover cancels the tooltip's timer
       // a mouse or pen drags the nook to move it: past DRAG px a press-and-move starts the move (no hold; a plain click
       // still opens the menu). When the touch layer (mobile.js) is attached it takes every pointer, mouse included, so this stands aside.

@@ -23,13 +23,13 @@ async function page({w = 390, h = 560, hint, attr, dir = 'ltr', touch = false, a
   await loaded;
   const doc = fr.contentDocument, win = fr.contentWindow, ui = install(doc, {app, ...(touch ? {input: 'touch'} : {})});
   const nook = installNook(ui, {...(hint !== undefined ? {hint} : {})});
-  const f = doc.createElement('x3ui-nook-frame');
+  const f = doc.createElement('x3-nook-frame');
   f.setAttribute('app', app);
   if (attr) f.setAttribute('hint', attr);
   doc.body.append(f);
   made.push(async () => {
     f.remove(); nook.dispose(); fr.remove();
-    for (const k of Object.keys(localStorage)) if (k.startsWith(`x3ui:v1:app:${app}:`)) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith(`x3:v1:app:${app}:`)) localStorage.removeItem(k);
     await frames(2);
   });
   await frames(3);

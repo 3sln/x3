@@ -16,7 +16,7 @@ export function open(nook, view, {ui, at, from, back}) {
   }
   if (view === 'keys') return keys ? dialog(ui, T, T('Keyboard shortcuts'), p => {
     // quick.N rows only for the slots that hold an item (an empty slot's Alt+N does nothing); counted now: the editor's own dialog suspends the nook
-    const ed = ui.doc.createElement('x3ui-keymap-editor'), n = /^quick\.(\d)$/, held = nook.quick().length;
+    const ed = ui.doc.createElement('x3-keymap-editor'), n = /^quick\.(\d)$/, held = nook.quick().length;
     ed.filter = e => !n.test(e.id) || +n.exec(e.id)[1] <= held;
     p.replaceWith(ed);
   }) : null;
@@ -25,7 +25,7 @@ export function open(nook, view, {ui, at, from, back}) {
   const pick = (key, list) => list.filter(Boolean).map(([v, label]) => ({label, checked: p[key] === v, run: () => nook.setPref({[key]: v})}));
   const flip = (key, label, on) => ({label: T(label), checked: on, run: () => nook.setPref({[key]: !on})});
   const touch = mq('(any-pointer:coarse)');
-  const menu = ui.doc.createElement('x3ui-menu');
+  const menu = ui.doc.createElement('x3-menu');
   menu.setAttribute('aria-label', T('Nook options'));
   nook.root.append(menu);
   fillMenu(menu, [
@@ -45,17 +45,17 @@ export function open(nook, view, {ui, at, from, back}) {
       if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Every nook preference for this app goes back to its default.'), confirm: T('Reset'), danger: true})) nook.reset();
     }},
   ].filter(Boolean));
-  for (const b of menu.querySelectorAll(':scope x3ui-menu>[aria-checked]')) b.setAttribute('role', 'menuitemradio'); // Menu layout, Swipe sensitivity: one of several (Vibration and Hints stay checkboxes)
+  for (const b of menu.querySelectorAll(':scope x3-menu>[aria-checked]')) b.setAttribute('role', 'menuitemradio'); // Menu layout, Swipe sensitivity: one of several (Vibration and Hints stay checkboxes)
   // a sheet covers the rows under it: its sub-sheets open on a press only, never as the pointer travels down the list
   for (const type of ['pointerover', 'pointermove']) menu.addEventListener(type, e => { if (menu.presentation === 'sheet' && e.pointerType !== 'touch' && !e.buttons) e.stopImmediatePropagation(); }, true);
-  menu.addEventListener('x3ui-close', e => { if (e.target === menu) menu.remove(); }); // not a Side/Button submenu's close, which bubbles here
+  menu.addEventListener('x3-close', e => { if (e.target === menu) menu.remove(); }); // not a Side/Button submenu's close, which bubbles here
   if (back) { // opened from the nook's menu: a subpanel, with Back (and Backspace, Android Back) to the menu
     let w = null;
     const up = () => { menu.hide(); nook.open('menu'); }, b = ui.doc.createElement('button');
     b.type = 'button';
     b.className = 'bk';
     b.setAttribute('aria-label', T('Back'));
-    b.innerHTML = '<x3ui-icon key="back"></x3ui-icon>';
+    b.innerHTML = '<x3-icon key="back"></x3-icon>';
     b.addEventListener('click', up);
     menu.prepend(b);
     menu.classList.add('sub');
@@ -63,10 +63,10 @@ export function open(nook, view, {ui, at, from, back}) {
     menu.addEventListener('keydown', e => {
       if (e.key !== 'Backspace') return;
       e.preventDefault();
-      const m = e.composedPath().find(n => n.localName === 'x3ui-menu');
+      const m = e.composedPath().find(n => n.localName === 'x3-menu');
       m === menu ? up() : m?.hide(); // in a submenu: back to its parent
     });
-    menu.addEventListener('x3ui-close', e => { if (e.target === menu) w?.destroy(); });
+    menu.addEventListener('x3-close', e => { if (e.target === menu) w?.destroy(); });
     menu.addEventListener('toggle', e => {
       if (e.newState !== 'open') return;
       focusTo(menu.items[1], {preventScroll: true});

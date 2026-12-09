@@ -1,4 +1,4 @@
-// Polish (pl) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Polish (pl) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = Ustawienia; Search = Szukaj; Back = Wstecz;
 // Undo = Cofnij; Skip = Pomiń; Next = Dalej; Done = Gotowe; Cancel = Anuluj; Close = Zamknij; Reset = Resetuj;
 // On/Off = Włączone/Wyłączone; Remove = Usuń; Discard = Odrzuć; Screenshot = zrzut ekranu; Capture = Zrób zrzut;
@@ -8,7 +8,7 @@
 // Address: ty (informal imperative).  Keys: Ctrl, Alt, Shift, Win, Spacja, Esc, Tab, Enter, Backspace, Delete,
 // Home, End, Page Up, Page Down.
 export default {
-  x3ui: {
+  x3: {
     App: 'Aplikacja',
     Cancel: 'Anuluj',
     Close: 'Zamknij',
@@ -34,7 +34,7 @@ export default {
       other: 'Zaznaczono {#} elementu',
     },
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'Dodaj skrót',
     'Command palette': 'Paleta poleceń',
     Commands: 'Polecenia',
@@ -42,7 +42,7 @@ export default {
     'Run a command…': 'Uruchom polecenie…',
     '{keys} adds a shortcut to the highlighted command': '{keys} dodaje skrót do wyróżnionego polecenia',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'Ładowanie…',
     'Something went wrong': 'Coś poszło nie tak',
     'a command surface is open': 'otwarty jest panel poleceń',
@@ -53,7 +53,7 @@ export default {
     unavailable: 'niedostępne',
     'unknown command': 'nieznane polecenie',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'Dodaj załącznik',
     'Added: {names}.': 'Dodano: {names}.',
     'App screenshot': 'Zrzut ekranu aplikacji',
@@ -129,7 +129,7 @@ export default {
     '{name} is too large (the limit is {size}).': 'Plik {name} jest za duży (limit: {size}).',
     '{name} removed.': 'Usunięto: {name}.',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': 'Dodaj skrót dla polecenia {label}',
     'Add shortcut': 'Dodaj skrót',
     'Add shortcut for {label}': 'Dodaj skrót: {label}',
@@ -243,7 +243,7 @@ export default {
     '{n} more': 'jeszcze {n}',
     '{others} also changed: it held {keys}': 'Zmieniono też: {others} (miało skrót {keys})',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "Przenieś na prawą stronę",
     "Move to left side": "Przenieś na lewą stronę",
     "Click for the menu and search. Hold Alt for shortcuts.": "Kliknij, aby otworzyć menu i wyszukiwanie. Przytrzymaj Alt, aby zobaczyć skróty.",
@@ -336,7 +336,7 @@ export default {
     '{n} matches': 'Dopasowania: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}. Strzałki przesuwają, Enter umieszcza, Esc anuluje.',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'Wartość maksymalna',
     'At minimum': 'Wartość minimalna',
     'Back from {title}': 'Wstecz z: {title}',
@@ -377,7 +377,7 @@ export default {
     },
     '{#} results': {one: '{#} wynik', few: '{#} wyniki', many: '{#} wyników', other: '{#} wyniku'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {
       one: 'Przewiń do tyłu o {#} sekundę',
       few: 'Przewiń do tyłu o {#} sekundy',
@@ -404,7 +404,7 @@ export default {
     '{#} minutes': {one: '{#} minuta', few: '{#} minuty', many: '{#} minut', other: '{#} minuty'},
     '{current} of {total}': '{current} z {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'Zresetowano wszystkie ustawienia',
     'Back to Preferences': 'Wróć do ustawień',
     'Filter preferences': 'Filtruj ustawienia',
@@ -428,7 +428,7 @@ export default {
     'Undo reset': 'Cofnij resetowanie',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} otwiera wyróżnione ustawienie tam, gdzie aplikacja je przechowuje',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'Wybierz opcję',
     'Could not load options': 'Nie udało się załadować opcji',
     'Filter options': 'Filtruj opcje',
@@ -438,7 +438,7 @@ export default {
     'Search options': 'Szukaj opcji',
     '{#} matches': {one: '{#} dopasowanie', few: '{#} dopasowania', many: '{#} dopasowań', other: '{#} dopasowania'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "Zakończ przewodnik",
     Done: 'Gotowe',
     'Guided tour': 'Przewodnik',
@@ -446,7 +446,7 @@ export default {
     "Got it": "Rozumiem",
     "{current} of {total}": "{current} z {total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Kliknij nook lub naciśnij {keys}, aby otworzyć menu.',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'Przeciągnij nook w inne miejsce lub wybierz Przenieś nook w opcjach nooka ({keys}).',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Przytrzymaj {alt}, aby zobaczyć ponumerowane szybkie elementy. {keys} uruchamia jeden z nich bez otwierania czegokolwiek.',

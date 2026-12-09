@@ -23,7 +23,7 @@ export const LISTS_CSS = `
 .kn .hd u{margin-inline-start:auto;text-decoration:none;font-family:var(--x3-font-mono);color:var(--x3-fg)}
 .kn .hd u:empty{display:none}
 .kn .bk{display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;margin-block:calc(-1 * var(--x3-space-2));margin-inline-start:calc(-1 * var(--x3-space-2));padding:0;border:0;border-radius:var(--x3-radius-2);background:none;color:inherit;cursor:pointer}
-.kn .bk[hidden]{display:none}:dir(rtl) .kn .bk x3ui-icon{scale:-1 1}
+.kn .bk[hidden]{display:none}:dir(rtl) .kn .bk x3-icon{scale:-1 1}
 .kn [role=menu]{display:grid;margin:0;padding:0 var(--x3-space-1);max-block-size:min(22rem,60vh);overflow:auto;outline:none}
 .kn [role=menu].row{display:flex;flex-wrap:nowrap;overflow:hidden;padding:0 var(--x3-space-2)}
 .kn .r{display:flex;align-items:center;gap:var(--x3-space-2);min-block-size:2.25rem;padding:0 var(--x3-space-2);border-radius:calc(var(--x3-radius-float) - var(--x3-space-1));cursor:pointer}
@@ -85,7 +85,7 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
     const n = shownRows.length;
     menu.replaceChildren(...shownRows.map((r, i) => {
       const s = r.s ?? r.g, g = !!r.g, v = !g && valueOf(s);
-      const icon = el('x3ui-icon');
+      const icon = el('x3-icon');
       if (s.icon) icon.setAttribute('key', s.icon);
       const b = el('div', 'r', ...(row ? [icon, el('i', '', i < fit && i < 9 ? String(i + 1) : ''), el('span', '', String(s.label ?? ''))]
         : [el('i', '', i < 9 ? String(i + 1) : ''), icon, el('span', '', String(s.label ?? '')), ...(v ? [el('small', '', v)] : []), ...(g ? [el('small', '', '›')] : [])]));
@@ -138,7 +138,7 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
       title = el('b');
       typed = el('u');
       typed.setAttribute('aria-hidden', 'true');
-      bk = el('button', 'bk', el('x3ui-icon')); // a group's items: Back to the groups (Backspace does the same)
+      bk = el('button', 'bk', el('x3-icon')); // a group's items: Back to the groups (Backspace does the same)
       bk.type = 'button';
       bk.firstChild.setAttribute('key', 'back');
       bk.tabIndex = -1; // the list keeps the keyboard

@@ -27,13 +27,13 @@ afterEach(async () => {
   for (const r of iframes.splice(0)) {
     const doc = r.fr.contentDocument;
     for (const d of doc?.querySelectorAll('dialog[open]') ?? []) d.close();
-    doc?.querySelector('x3ui-nook-frame')?.remove();
+    doc?.querySelector('x3-nook-frame')?.remove();
     for (const d of r.drivers) d.dispose();
     doc && install(doc).dispose();
     await sleep(20);
     r.fr.remove();
   }
-  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:') || k.startsWith('nook:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3:') || k.startsWith('nook:')) localStorage.removeItem(k);
 });
 
 const ran = [];
@@ -64,8 +64,8 @@ async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [
     ...cmds,
   ]);
   const attrText = Object.entries({app, optional: '', hand: 'right', ...attrs}).map(([k, v]) => (v === null ? '' : ` ${k}="${v}"`)).join('');
-  doc.body.innerHTML = `<x3ui-nook-frame${attrText}><main style="block-size:100vh"><button id="app" type="button">App</button></main></x3ui-nook-frame>`;
-  const f = doc.querySelector('x3ui-nook-frame');
+  doc.body.innerHTML = `<x3-nook-frame${attrText}><main style="block-size:100vh"><button id="app" type="button">App</button></main></x3-nook-frame>`;
+  const f = doc.querySelector('x3-nook-frame');
   await until(() => f.handle);
   if (touchLayer) { const l = f.use(attach); rec.drivers.push({dispose: () => l.dispose()}); await sleep(700); } // the touch layer swallows a click in the first 600 ms of a window's life (its `swallow` starts at 0 and `now()` is the window's clock)
   const host = () => overlay(ui).element?.querySelector('[data-x3-tour]');
@@ -78,7 +78,7 @@ async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [
     showing: () => !!q('.x3tour-callout') && !q('.x3tour-callout').hidden,
     banner: () => f.root.querySelector('.tut'),
     hint: () => f.root.querySelector('.hint'),
-    menu: () => f.root.querySelector('x3ui-popover.menu'),
+    menu: () => f.root.querySelector('x3-popover.menu'),
     click: part => q(`[part=${part}]`).click(),
     key: (init, type = 'keydown') => { const e = new win.KeyboardEvent(type, {bubbles: true, cancelable: true, composed: true, ...init}); doc.dispatchEvent(e); return e; },
     topAt: (x, y) => { let e = doc.elementFromPoint(x, y); while (e?.shadowRoot) { const i = e.shadowRoot.elementFromPoint(x, y); if (!i || i === e) break; e = i; } return e; },
@@ -102,8 +102,8 @@ describe('nook tour: optional, and how it starts', function () {
     expect(await r.f.tour()).to.equal('unavailable');
     expect(await until(() => r.hint())).to.equal(true, 'the hint shows');
     r.f.open('options');
-    await until(() => r.f.root.querySelector('x3ui-menu')?.open);
-    expect(r.f.root.querySelector('x3ui-menu').textContent).to.not.include('Show the tour');
+    await until(() => r.f.root.querySelector('x3-menu')?.open);
+    expect(r.f.root.querySelector('x3-menu').textContent).to.not.include('Show the tour');
     await sleep(1200);
     expect(r.showing()).to.equal(false);
   });
@@ -116,8 +116,8 @@ describe('nook tour: optional, and how it starts', function () {
     expect(r.banner()).to.equal(null);
     expect(await until(() => r.hint())).to.equal(true, 'the plain first-run hint is untouched');
     r.f.open('options');
-    await until(() => r.f.root.querySelector('x3ui-menu')?.open);
-    const item = [...r.f.root.querySelectorAll('x3ui-menu button')].find(b => b.textContent.includes('Show the tour'));
+    await until(() => r.f.root.querySelector('x3-menu')?.open);
+    const item = [...r.f.root.querySelectorAll('x3-menu button')].find(b => b.textContent.includes('Show the tour'));
     expect(item, 'nook options offers the tour').to.not.equal(undefined);
     item.click();
     expect(await until(r.showing)).to.equal(true);
@@ -475,8 +475,8 @@ describe('nook tour: trial round 1', function () {
     r.f.tour('move');
     expect(await until(() => r.showing() && /^Drag the nook/.test(r.text()))).to.equal(true);
     r.f.open('options');
-    expect(await until(() => r.f.root.querySelector('x3ui-menu')?.open)).to.equal(true);
-    const row = [...r.f.root.querySelectorAll('x3ui-menu button')].find(b => b.textContent.includes('Move nook'));
+    expect(await until(() => r.f.root.querySelector('x3-menu')?.open)).to.equal(true);
+    const row = [...r.f.root.querySelectorAll('x3-menu button')].find(b => b.textContent.includes('Move nook'));
     expect(await until(() => { const h = r.q('.x3tour-hole')?.getBoundingClientRect(), b = row.getBoundingClientRect(); return h && !r.q('.x3tour-hole').hidden && h.left <= b.left && h.right >= b.right && h.top <= b.top && h.bottom >= b.bottom; }), 'the Move nook row is in the hole').to.equal(true);
     expect(await until(() => !hit(r.callout().getBoundingClientRect(), row.getBoundingClientRect())), 'the card is not over the row').to.equal(true);
     r.click('end');
@@ -616,8 +616,8 @@ describe('nook tour: trial round 2', function () {
     m.f.tour('move');
     expect(await until(() => m.showing() && /^Drag the nook/.test(m.text()))).to.equal(true);
     m.f.open('options');
-    expect(await until(() => m.f.root.querySelector('x3ui-menu')?.open)).to.equal(true);
-    [...m.f.root.querySelectorAll('x3ui-menu button')].find(b => b.textContent.includes('Move nook')).click();
+    expect(await until(() => m.f.root.querySelector('x3-menu')?.open)).to.equal(true);
+    [...m.f.root.querySelectorAll('x3-menu button')].find(b => b.textContent.includes('Move nook')).click();
     expect(await until(() => m.f.root.querySelector('.mv:popover-open .cp'), 4000), 'the move caption is up').to.not.equal(null);
     await frames(8);
     const cp = m.f.root.querySelector('.mv .cp').getBoundingClientRect(), c = m.callout().getBoundingClientRect();

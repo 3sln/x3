@@ -45,7 +45,7 @@ const need = name => {
 };
 const toMs = v => (typeof v === 'number' ? v : String(v).endsWith('ms') ? parseFloat(v) : parseFloat(v) * 1000);
 
-/** The anim sheet text for every registered motion (SSR: emit it in `<style data-x3ui-anim>`). */
+/** The anim sheet text for every registered motion (SSR: emit it in `<style data-x3-anim>`). */
 export function animCss(options) {
   return compileAnim([...registry], options);
 }

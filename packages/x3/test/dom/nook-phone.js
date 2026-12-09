@@ -15,7 +15,7 @@ export async function phone(w, h, {on = true, app = 'ph', hand, input} = {}) {
   await loaded;
   const doc = fr.contentDocument, win = fr.contentWindow, ui = install(doc, {app, input});
   const nook = installNook(ui);
-  const f = doc.createElement('x3ui-nook-frame');
+  const f = doc.createElement('x3-nook-frame');
   f.setAttribute('app', app);
   if (!on) f.setAttribute('optional', '');
   if (hand) f.setAttribute('hand', hand);
@@ -27,7 +27,7 @@ export async function phone(w, h, {on = true, app = 'ph', hand, input} = {}) {
     f.remove();
     nook.dispose();
     fr.remove();
-    for (const k of Object.keys(localStorage)) if (k.startsWith(`x3ui:v1:app:${app}:`)) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith(`x3:v1:app:${app}:`)) localStorage.removeItem(k);
     await frames(2);
   };
   return {fr, doc, win, ui, nook, f, size, dispose, handle: () => f.root.querySelector('.handle'), key: (key, init = {}) => win.dispatchEvent(new win.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, composed: true, ...init}))};

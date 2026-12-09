@@ -28,7 +28,7 @@ function mount(inner, {width = 600, dir, shadow = false} = {}) {
   made.push(wrap);
   let root = wrap;
   if (shadow) { root = wrap.attachShadow({mode: 'open'}); root.adoptedStyleSheets = [ui.css.norm, ui.css.base]; }
-  const bar = document.createElement('x3ui-toolbar');
+  const bar = document.createElement('x3-toolbar');
   bar.setAttribute('aria-label', 'Test');
   bar.innerHTML = inner;
   root.append(bar);
@@ -36,14 +36,14 @@ function mount(inner, {width = 600, dir, shadow = false} = {}) {
 }
 const visible = bar => [...bar.children].filter(c => !c.hidden).map(c => c.getAttribute('aria-label') ?? c.localName);
 const moreOf = bar => bar.shadowRoot.querySelector('.more');
-const menuOf = bar => bar.shadowRoot.querySelector('x3ui-menu');
+const menuOf = bar => bar.shadowRoot.querySelector('x3-menu');
 const entries = bar => [...menuOf(bar).children].map(c => (c.localName === 'hr' ? '-' : c.textContent.trim()));
 const FIVE = BTN('A', 'data-priority="1"') + BTN('B', 'data-priority="5"') + BTN('C', 'data-priority="3"') + BTN('D', 'data-priority="3"') + BTN('E', 'data-priority="4"');
 const active = root => (root.activeElement ?? document.activeElement);
 
 describe('@3sln/x3/toolbar: registration', () => {
   it('install(ui) defines the element and returns its sheet; the bar adopts it and is a labelled toolbar', async () => {
-    expect(customElements.get('x3ui-toolbar')).to.be.a('function');
+    expect(customElements.get('x3-toolbar')).to.be.a('function');
     expect(toolbar.css.toolbar).to.be.instanceOf(CSSStyleSheet);
     expect(installToolbar(ui)).to.equal(toolbar);
     expect('toolbar' in ui.css).to.equal(false);
@@ -156,7 +156,7 @@ describe('@3sln/x3/toolbar: priority overflow', () => {
 
 describe('@3sln/x3/toolbar: the overflow menu', () => {
   it('mirrors folded buttons in DOM order with their label and icon, and a click runs the original', async () => {
-    const html = '<button type="button" aria-label="Alpha" data-priority="1" style="inline-size:60px;padding:0"><x3ui-icon key="bold"></x3ui-icon></button>'
+    const html = '<button type="button" aria-label="Alpha" data-priority="1" style="inline-size:60px;padding:0"><x3-icon key="bold"></x3-icon></button>'
       + BTN('Beta', 'data-priority="1"') + BTN('Gamma', 'data-priority="9"');
     const m = mount(html, {width: 600});
     let ran = 0;
@@ -165,7 +165,7 @@ describe('@3sln/x3/toolbar: the overflow menu', () => {
     expect(visible(m.bar)).to.deep.equal(['Gamma']);
     expect(entries(m.bar)).to.deep.equal(['Alpha', 'Beta']);
     const first = menuOf(m.bar).querySelector('button');
-    expect(first.querySelector('x3ui-icon').getAttribute('key')).to.equal('bold');
+    expect(first.querySelector('x3-icon').getAttribute('key')).to.equal('bold');
     expect(moreOf(m.bar).getAttribute('aria-label')).to.equal('More actions');
     expect(menuOf(m.bar).getAttribute('aria-label'), 'the menu (and its sheet) carries the toolbar name').to.equal('Test');
     moreOf(m.bar).click();
@@ -219,8 +219,8 @@ describe('@3sln/x3/toolbar: the overflow menu', () => {
 
 describe('@3sln/x3/toolbar: shared commands', () => {
   const N = n => `tbt.${n}`;
-  const HTML = `<button type="button" data-command="${N('bold')}" data-priority="1" style="inline-size:60px;padding:0"><x3ui-icon key="bold"></x3ui-icon></button>`
-    + `<button type="button" data-command="${N('save')}" data-priority="9" style="inline-size:40px;padding:0"><x3ui-icon key="download"></x3ui-icon></button>`;
+  const HTML = `<button type="button" data-command="${N('bold')}" data-priority="1" style="inline-size:60px;padding:0"><x3-icon key="bold"></x3-icon></button>`
+    + `<button type="button" data-command="${N('save')}" data-priority="9" style="inline-size:40px;padding:0"><x3-icon key="download"></x3-icon></button>`;
   function setup() {
     const state = {bold: cell(false), runs: 0, locked: cell(false), label: cell('Bold')};
     offs.push(ui.commands.register([
@@ -386,18 +386,18 @@ describe('@3sln/x3/toolbar: dev guidance', () => {
       await frames(3);
       m.bar.refresh();
       expect(visible(m.bar)).to.have.length(9);
-      expect(warned.filter(w => w.includes('x3ui-toolbar'))).to.have.length(1);
+      expect(warned.filter(w => w.includes('x3-toolbar'))).to.have.length(1);
     } finally { console.warn = was; }
   });
 });
 
 describe('@3sln/x3/toolbar: CSS-hidden children, disabled entries, event', () => {
-  it('skips children hidden by CSS and bubbles x3ui-overflow composed', async () => {
+  it('skips children hidden by CSS and bubbles x3-overflow composed', async () => {
     const st = document.createElement('style');
     st.textContent = '.gone{display:none!important}';
     document.head.append(st);
     try {
-      let ev; document.addEventListener('x3ui-overflow', e => { ev ??= e; }, {once: true});
+      let ev; document.addEventListener('x3-overflow', e => { ev ??= e; }, {once: true});
       const m = mount(BTN('A') + BTN('B', 'class="gone"') + BTN('C') + BTN('D') + BTN('E'), {width: 150});
       await frames(4);
       expect(m.bar.folded.some(b => b.classList.contains('gone'))).to.equal(false);
@@ -446,7 +446,7 @@ describe('@3sln/x3/toolbar: CSS-hidden children, disabled entries, event', () =>
 // --- trial round 1 ---------------------------------------------------------------------------------------------
 const SIX = ['U', 'R', 'B', 'I', 'C', 'Q', 'L', 'M'].map((l, i) => BTN(l, `data-priority="${6 - i}"`)).join('') + '<select aria-label="Size" style="inline-size:96px"><option>Body</option></select>';
 const foldedOf = bar => bar.folded.map(b => b.getAttribute('aria-label'));
-const overflows = bar => { const log = []; bar.addEventListener('x3ui-overflow', () => log.push(performance.now())); return log; };
+const overflows = bar => { const log = []; bar.addEventListener('x3-overflow', () => log.push(performance.now())); return log; };
 const rectIn = (inner, outer) => { const a = inner.getBoundingClientRect(), b = outer.getBoundingClientRect(); return a.left >= b.left - 0.5 && a.right <= b.right + 0.5; };
 
 describe('@3sln/x3/toolbar: folds in real layouts', () => {
@@ -460,10 +460,10 @@ describe('@3sln/x3/toolbar: folds in real layouts', () => {
       it(`${name} at ${w}px: the bar stays inside its container, folds, and More is inside the bar`, async () => {
         const host = document.createElement('div');
         host.style.cssText = `inline-size:${w}px;${outerCss}`;
-        host.innerHTML = `<div class="pane" style="${paneCss}"><x3ui-toolbar aria-label="T">${SIX}</x3ui-toolbar></div>`;
+        host.innerHTML = `<div class="pane" style="${paneCss}"><x3-toolbar aria-label="T">${SIX}</x3-toolbar></div>`;
         document.body.append(host);
         made.push(host);
-        const bar = host.querySelector('x3ui-toolbar');
+        const bar = host.querySelector('x3-toolbar');
         await frames(4);
         expect(bar.getBoundingClientRect().width, 'bar no wider than the container').to.be.at.most(w + 0.5);
         expect(host.scrollWidth, 'the page does not scroll sideways').to.be.at.most(w);
@@ -482,14 +482,14 @@ describe('@3sln/x3/toolbar: folds in real layouts', () => {
     for (const w of [430, 440, 446, 448, 450, 456]) {
       const host = document.createElement('div');
       host.style.cssText = `inline-size:${w}px;display:grid`;
-      host.innerHTML = `<div><x3ui-toolbar aria-label="T">${SIX}</x3ui-toolbar></div>`;
+      host.innerHTML = `<div><x3-toolbar aria-label="T">${SIX}</x3-toolbar></div>`;
       document.body.append(host);
       made.push(host);
-      const bar = host.querySelector('x3ui-toolbar'), log = overflows(bar);
+      const bar = host.querySelector('x3-toolbar'), log = overflows(bar);
       await frames(6);
       const settled = log.length, n = foldedOf(bar).join();
       await sleep(500);
-      expect(log.length, `no x3ui-overflow while at rest at ${w}px`).to.equal(settled);
+      expect(log.length, `no x3-overflow while at rest at ${w}px`).to.equal(settled);
       expect(foldedOf(bar).join()).to.equal(n);
     }
   });
@@ -586,10 +586,10 @@ describe('@3sln/x3/toolbar: round 2', () => {
     try {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'display:flex;inline-size:600px';
-      wrap.innerHTML = '<span>Label</span><x3ui-toolbar aria-label="Flex">' + FIVE + '</x3ui-toolbar>';
+      wrap.innerHTML = '<span>Label</span><x3-toolbar aria-label="Flex">' + FIVE + '</x3-toolbar>';
       document.body.append(wrap);
       made.push(wrap);
-      const bar = wrap.querySelector('x3ui-toolbar');
+      const bar = wrap.querySelector('x3-toolbar');
       await frames(5);
       expect(bar.getBoundingClientRect().width, 'never below More').to.be.greaterThan(30);
       expect(moreOf(bar).hidden).to.equal(false);

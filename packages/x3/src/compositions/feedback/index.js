@@ -58,7 +58,7 @@ function create(ui, options) {
     /** Whether the draft is kept in IndexedDB (false: in memory). */
     get persistent() { return view?.persistent ?? null; },
     get isOpen() { return !!view?.isOpen; },
-    /** The composer's `<x3ui-popover>` once it has opened. */
+    /** The composer's `<x3-popover>` once it has opened. */
     get surface() { return view?.surface ?? null; },
     get capturing() { return !!view?.capturing; },
     css: {},
@@ -75,7 +75,7 @@ function create(ui, options) {
     win.launchQueue?.setConsumer?.(p => { if (p?.targetURL && marked(p.targetURL)) drain(); });
   }
   const off = shortcuts === false ? () => {} : ui.commands.register({
-    name: 'feedback.open', label: i18n.cell(ui.doc.body, t => t('Send feedback'), 'x3ui.feedback'), icon: 'flag', group: i18n.cell(ui.doc.body, t => t('App'), 'x3ui'), keys: shortcuts,
+    name: 'feedback.open', label: i18n.cell(ui.doc.body, t => t('Send feedback'), 'x3.feedback'), icon: 'flag', group: i18n.cell(ui.doc.body, t => t('App'), 'x3'), keys: shortcuts,
     allowInEditable: true, run: (p, meta) => api.open({anchor: meta?.invoker}),
   });
   return api;

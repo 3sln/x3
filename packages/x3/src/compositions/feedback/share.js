@@ -18,7 +18,7 @@ export function shareTarget({action = '/share', name = 'media', accept = ['image
 /**
  * For the service worker's `fetch` event: `if (handleShare(event, {action: '/share', app: 'notes'})) return;`.
  * When the request is a POST to `action`, the files in its form data are stored for `app` and the response is a 303
- * redirect to `redirect` (default: the service worker's scope) carrying `?x3ui-feedback=shared`. Returns true when it
+ * redirect to `redirect` (default: the service worker's scope) carrying `?x3-feedback=shared`. Returns true when it
  * took the event. Without IndexedDB, or when storing fails, the files are dropped and the redirect has no marker.
  * Options: `action`, `app`, `redirect`, `indexedDB` (default: the worker's own).
  */

@@ -19,13 +19,13 @@ async function mk(lang, dir) {
   const box = document.createElement('div');
   box.lang = lang;
   if (dir) box.dir = dir;
-  const el = document.createElement('x3ui-select');
+  const el = document.createElement('x3-select');
   el.setAttribute('aria-label', 'Things');
   el.options = many(14);
   box.append(el);
   document.body.append(box);
   made.push(box);
-  i18n.for(box, 'x3ui')('Close'); // the first lookup starts the catalogue load
+  i18n.for(box, 'x3')('Close'); // the first lookup starts the catalogue load
   await i18n.ready();
   el.show();
   await until(() => el.open);
@@ -39,7 +39,7 @@ const type = async (el, q) => {
   await until(() => count(el) !== '' || q === '');
   return count(el);
 };
-const catalogue = async tag => (await shipped[tag]()).default['x3ui.select'];
+const catalogue = async tag => (await shipped[tag]()).default['x3.select'];
 const plural = (lang, form, n) => form.replace('{#}', new Intl.NumberFormat(lang).format(n));
 
 describe('i18n: components in the shipped languages', () => {

@@ -133,8 +133,8 @@ describe('complex-views demo', () => {
     m = await mount();
     const c = m.cell('c5');
     c.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, composed: true, cancelable: true, clientX: 300, clientY: 200}));
-    expect(await until(() => document.querySelector('x3ui-menu[open], x3ui-menu:popover-open'))).to.be.ok;
-    const menu = document.querySelector('x3ui-menu:popover-open');
+    expect(await until(() => document.querySelector('x3-menu[open], x3-menu:popover-open'))).to.be.ok;
+    const menu = document.querySelector('x3-menu:popover-open');
     await frames(3);
     const labels = [...menu.querySelectorAll('button')].map(b => b.textContent.replace(/\s+/g, ' ').trim());
     expect(labels.some(l => l.startsWith('Retry')), labels.join('|')).to.equal(true);
@@ -144,8 +144,8 @@ describe('complex-views demo', () => {
     await frames(2);
     m.cell('c5').focus();
     await sendKeys({press: 'Shift+F10'});
-    expect(await until(() => document.querySelector('x3ui-menu:popover-open'))).to.be.ok;
-    document.querySelector('x3ui-menu:popover-open').hidePopover();
+    expect(await until(() => document.querySelector('x3-menu:popover-open'))).to.be.ok;
+    document.querySelector('x3-menu:popover-open').hidePopover();
   });
 
   it('long-press starts selection mode; taps then toggle; the bar shows the count and Done', async () => {
@@ -189,7 +189,7 @@ describe('complex-views demo', () => {
     await zoomTo(m, 1);
     m.scroll.scrollLeft = 4000;
     await until(() => m.$('.cv-row[data-track=t1] .cv-head').getBoundingClientRect().width < 60);
-    const mark = m.$('.cv-row[data-track=t1] .cv-marks x3ui-icon[key=mute]'), head = m.$('.cv-row[data-track=t1] .cv-head').getBoundingClientRect();
+    const mark = m.$('.cv-row[data-track=t1] .cv-marks x3-icon[key=mute]'), head = m.$('.cv-row[data-track=t1] .cv-head').getBoundingClientRect();
     const mr = mark.getBoundingClientRect();
     expect(mr.width, 'mute mark has a size').to.be.greaterThan(0);
     expect(mr.left >= head.left - 1 && mr.right <= head.right + 1, 'and sits inside the collapsed header').to.equal(true);
@@ -282,14 +282,14 @@ describe('complex-views demo', () => {
     const n = agg.dataset.ids.split(' ').length;
     expect(n).to.be.greaterThan(1);
     expect(agg.querySelector('.cv-n').textContent).to.equal(String(n));
-    expect(agg.querySelector('x3ui-icon').getAttribute('key'), 'a warning icon, not only a tint').to.equal('warning');
+    expect(agg.querySelector('x3-icon').getAttribute('key'), 'a warning icon, not only a tint').to.equal('warning');
     expect(agg.dataset.state).to.equal('warning');
     expect(agg.getAttribute('data-tip'), 'it has a name on hover').to.equal(agg.getAttribute('aria-label'));
     agg.focus();
     await sendKeys({press: 'Enter'});
     await frames(2);
     expect(m.cell('c10'), 'zoomed in: the group split apart').to.be.ok;
-    expect(m.cell('c10').querySelector('x3ui-icon').getAttribute('key')).to.equal('warning');
+    expect(m.cell('c10').querySelector('x3-icon').getAttribute('key')).to.equal('warning');
     await zoomTo(m, 0);
     expect(m.$('.cv-agg')).to.be.ok;
   });
@@ -338,8 +338,8 @@ describe('complex-views demo', () => {
 // ---- round 2: hit geometry, the sheet, Delete and its Undo, Escape, drag, the bar, command keys, names ----
 // The demo owns its toaster (anchored below the lanes) and disposes it on stop, so the tests read the toasts from the DOM.
 const toaster = {
-  get region() { return document.querySelector('x3ui-toasts'); },
-  clear() { document.querySelectorAll('x3ui-toasts').forEach(r => r.shadowRoot.querySelectorAll('.t').forEach(t => t.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})))); },
+  get region() { return document.querySelector('x3-toasts'); },
+  clear() { document.querySelectorAll('x3-toasts').forEach(r => r.shadowRoot.querySelectorAll('.t').forEach(t => t.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})))); },
 };
 const toastsNow = () => [...(toaster.region?.shadowRoot.querySelectorAll('.t:not(.out)') ?? [])];
 const tapOn = el => { ptr(el, 'pointerdown', 'touch'); ptr(el, 'pointerup', 'touch'); click(el); };
@@ -496,9 +496,9 @@ describe('complex-views demo, round 2', () => {
     it('from the context menu, then Mod+Z undoes', async () => {
       m = await mount({width: 760});
       m.cell('c3').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, composed: true, cancelable: true, clientX: 300, clientY: 200}));
-      expect(await until(() => document.querySelector('x3ui-menu:popover-open'))).to.be.ok;
+      expect(await until(() => document.querySelector('x3-menu:popover-open'))).to.be.ok;
       await frames(3);
-      const del = [...document.querySelector('x3ui-menu:popover-open').querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Delete'));
+      const del = [...document.querySelector('x3-menu:popover-open').querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Delete'));
       del.click();
       await settled(m, 'c4');
       await sendKeys({press: `${MOD}+z`});
@@ -509,12 +509,12 @@ describe('complex-views demo, round 2', () => {
       m = await mount({phone: true, width: 360});
       await hold(m.cell('c2'));
       await frames(4);
-      const tb = m.$('.cv-actions x3ui-toolbar'), del = m.$('.cv-actions [data-command="timeline.delete"]');
+      const tb = m.$('.cv-actions x3-toolbar'), del = m.$('.cv-actions [data-command="timeline.delete"]');
       if (!del.hidden) del.click();
       else {
         tb.shadowRoot.querySelector('.more').click();
         await frames(4);
-        [...tb.shadowRoot.querySelectorAll('x3ui-menu button')].find(b => b.textContent.includes('Delete')).click();
+        [...tb.shadowRoot.querySelectorAll('x3-menu button')].find(b => b.textContent.includes('Delete')).click();
       }
       await settled(m, 'c3');
       undoButton().click();
@@ -611,7 +611,7 @@ describe('complex-views demo, round 2', () => {
     m = await mount({width: 900});
     click(m.cell('c2'));
     await frames(3);
-    const tb = m.$('.cv-actions x3ui-toolbar');
+    const tb = m.$('.cv-actions x3-toolbar');
     expect([...tb.children].filter(c => c.getAttribute('tabindex') === '0' && c.checkVisibility()).length, 'one rendered tab stop').to.equal(1);
   });
 
@@ -726,7 +726,7 @@ describe('complex-views demo, round 3', () => {
     expect(apart(t, lanes), 'nor the lanes').to.equal(true);
     expect(apart(t, rect(m.$('#sel'))), 'nor the selection count').to.equal(true);
     expect(t.bottom, 'inside the viewport').to.be.at.most(innerHeight + 0.5);
-    for (const control of ['.cv-play', '#done']) expect(document.elementFromPoint(rect(m.$(control)).left + 4, rect(m.$(control)).top + 4)?.closest('x3ui-toasts'), `${control} is not under the toast`).to.equal(null);
+    for (const control of ['.cv-play', '#done']) expect(document.elementFromPoint(rect(m.$(control)).left + 4, rect(m.$(control)).top + 4)?.closest('x3-toasts'), `${control} is not under the toast`).to.equal(null);
   });
 
   it('clicking the state icon of a clip only selects it, and Enter opens its detail without pressing Retry', async () => {

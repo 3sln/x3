@@ -52,14 +52,14 @@ describe('trial: Escape is consumed by the layer it closes (D1)', () => {
 
   it('a popovertarget menu, then its submenu: one Escape closes one level and never reaches the app', async () => {
     const b = mk('<button popovertarget="em" style="position:absolute;left:40px;top:40px">more</button>');
-    const m = mk('<x3ui-menu id="em"></x3ui-menu>');
+    const m = mk('<x3-menu id="em"></x3-menu>');
     fillMenu(m, ITEMS());
     b.focus();
     await sendKeys({press: 'Enter'});
     await until(() => m.open && document.activeElement?.parentNode === m);
     await sendKeys({press: 'ArrowDown'});
     await sendKeys({press: 'ArrowRight'});
-    const sub = m.querySelector('x3ui-menu');
+    const sub = m.querySelector('x3-menu');
     await until(() => sub.open);
     await sendKeys({press: 'Escape'});
     await frames();
@@ -73,9 +73,9 @@ describe('trial: Escape is consumed by the layer it closes (D1)', () => {
     expect(document.activeElement).to.equal(b);
   });
 
-  it('an <x3ui-popover> with focus left on its trigger', async () => {
+  it('an <x3-popover> with focus left on its trigger', async () => {
     const b = mk('<button popovertarget="ep" style="position:absolute;left:40px;top:40px">filters</button>');
-    const p = mk('<x3ui-popover id="ep" label="Filters"><label><input type="checkbox"> Unread</label></x3ui-popover>');
+    const p = mk('<x3-popover id="ep" label="Filters"><label><input type="checkbox"> Unread</label></x3-popover>');
     b.focus();
     await sendKeys({press: 'Enter'});
     await until(() => p.open);
@@ -100,14 +100,14 @@ describe('trial: Escape is consumed by the layer it closes (D1)', () => {
 
 describe('trial: menu items are styled in any host (D2, design-menu-slotted-styles-lost)', () => {
   const check = async (root, where) => {
-    const m = root.querySelector('x3ui-menu');
+    const m = root.querySelector('x3-menu');
     fillMenu(m, ITEMS());
     m.show({x: 60, y: 60});
     await frames();
     const [open] = m.querySelectorAll(':scope > button');
     const cs = getComputedStyle(open);
     expect(parseFloat(cs.paddingInlineStart), `${where}: inline padding`).to.be.above(4);
-    const sub = m.querySelector('x3ui-menu');
+    const sub = m.querySelector('x3-menu');
     sub.show(m.children[1]);
     await frames();
     const [inbox, archive] = sub.querySelectorAll('button');
@@ -121,7 +121,7 @@ describe('trial: menu items are styled in any host (D2, design-menu-slotted-styl
   };
 
   it('light DOM with the base sheet', async () => {
-    mk('<div><x3ui-menu></x3ui-menu></div>');
+    mk('<div><x3-menu></x3-menu></div>');
     await check(host.lastElementChild, 'light');
   });
 
@@ -129,12 +129,12 @@ describe('trial: menu items are styled in any host (D2, design-menu-slotted-styl
     const sh = mk('<div></div>');
     const root = sh.attachShadow({mode: 'open'});
     root.adoptedStyleSheets = [ui.css.norm, ui.css.base];
-    root.innerHTML = '<x3ui-menu></x3ui-menu>';
+    root.innerHTML = '<x3-menu></x3-menu>';
     await check(root, 'shadow');
   });
 
   it('a danger item is not red outside its confirmation; checkbox items reserve the icon column', async () => {
-    const m = mk('<x3ui-menu></x3ui-menu>');
+    const m = mk('<x3-menu></x3-menu>');
     fillMenu(m, ITEMS());
     m.show({x: 60, y: 60});
     await frames();
@@ -147,7 +147,7 @@ describe('trial: menu items are styled in any host (D2, design-menu-slotted-styl
 
 describe('trial: accessible names and RTL (design-menu-names-include-glyphs, design-rtl-submenu-chevron)', () => {
   it('the shortcut <kbd> is aria-hidden; the chevron has empty alt text where supported; it mirrors by bidi', async () => {
-    const m = mk('<x3ui-menu></x3ui-menu>');
+    const m = mk('<x3-menu></x3-menu>');
     fillMenu(m, ITEMS());
     m.show({x: 60, y: 60});
     await frames();
@@ -164,7 +164,7 @@ describe('trial: accessible names and RTL (design-menu-names-include-glyphs, des
 
 describe('trial: hover is the active item (D3) and aims at a submenu (D5)', () => {
   it('hovering an item focuses it, so the next arrow continues from there', async () => {
-    const m = mk('<x3ui-menu></x3ui-menu>');
+    const m = mk('<x3-menu></x3-menu>');
     fillMenu(m, ITEMS());
     m.show({x: 60, y: 60});
     await frames();
@@ -182,12 +182,12 @@ describe('trial: hover is the active item (D3) and aims at a submenu (D5)', () =
     // browser or a loaded machine cannot change the verdict. Each step is confirmed delivered, and the
     // pointer rests on the sibling for over its 200 ms hover delay (real time), so its timer does fire.
     this.timeout(15000);
-    const m = mk('<x3ui-menu></x3ui-menu>');
+    const m = mk('<x3-menu></x3-menu>');
     fillMenu(m, [{label: 'Move to', items: [{label: 'A'}, {label: 'B'}, {label: 'C'}, {label: 'D'}, {label: 'E'}]}, {label: 'Star'}, {label: 'Open'}]);
     m.show({x: 60, y: 60});
     await frames();
     const [moveTo, star] = m.querySelectorAll(':scope > button');
-    const sub = m.querySelector('x3ui-menu');
+    const sub = m.querySelector('x3-menu');
     const [x0, y0] = mid(moveTo);
     await mouse('move', x0, y0);
     expect(await until(() => sub.open, 1500), 'hover opens the submenu').to.equal(true);
@@ -224,7 +224,7 @@ describe('trial: one press switches between invokers of a shared menu (D8)', () 
   it('a click on another popovertarget invoker reopens the menu there', async () => {
     const a = mk('<button popovertarget="sm" style="position:absolute;left:40px;top:40px">one</button>');
     const b = mk('<button popovertarget="sm" style="position:absolute;left:40px;top:240px">two</button>');
-    const m = mk('<x3ui-menu id="sm"><button>x</button></x3ui-menu>');
+    const m = mk('<x3-menu id="sm"><button>x</button></x3-menu>');
     await mouse('move', ...mid(a)); await mouse('down', ...mid(a)); await mouse('up', ...mid(a));
     await until(() => m.open);
     await mouse('move', ...mid(b)); await mouse('down', ...mid(b)); await mouse('up', ...mid(b));
@@ -240,7 +240,7 @@ describe('trial: phone sheets (direction 3 and 4)', () => {
   it('the popover sheet: titled, named, focused, and dragged from its whole top', async function () {
     this.retries(2);
     const a = mk('<button style="position:absolute;left:40px;top:40px">f</button>');
-    const p = mk('<x3ui-popover presentation="sheet" label="Filters"><label><input type="checkbox"> Unread</label></x3ui-popover>');
+    const p = mk('<x3-popover presentation="sheet" label="Filters"><label><input type="checkbox"> Unread</label></x3-popover>');
     p.show(a);
     await sleep(450);
     expect(p.getAttribute('role')).to.equal('dialog');
@@ -277,10 +277,10 @@ describe('trial: phone sheets (direction 3 and 4)', () => {
     const off = ui.contextMenu(list, () => ITEMS(), {for: 'li'});
     list.querySelector('li').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 60, clientY: 50}));
     await frames();
-    const m = document.querySelector('body > x3ui-menu');
+    const m = document.querySelector('body > x3-menu');
     expect(m.getAttribute('aria-label')).to.equal('Quarterly notes');
     expect(list.querySelector('li').classList.contains('x3-pressing'), 'the row shows which object').to.equal(true);
-    const sub = m.querySelector('x3ui-menu');
+    const sub = m.querySelector('x3-menu');
     expect(sub.getAttribute('aria-label')).to.equal('Move to');
     sub.setAttribute('presentation', 'sheet');
     sub.show(m.children[1]);
@@ -305,13 +305,13 @@ describe('trial: phone sheets (direction 3 and 4)', () => {
   });
 
   it('a press on the parent sheet under a submenu sheet only goes back', async () => {
-    const m = mk('<x3ui-menu presentation="sheet"></x3ui-menu>');
+    const m = mk('<x3-menu presentation="sheet"></x3-menu>');
     const picks = [];
     fillMenu(m, [{label: 'Open', run: () => picks.push('open')}, 'Copy', 'Rename', 'Share', {label: 'Move to', items: [{label: 'Inbox'}]}].map(i => (typeof i === 'string' ? {label: i} : i)));
-    m.querySelector('x3ui-menu').setAttribute('presentation', 'sheet');
+    m.querySelector('x3-menu').setAttribute('presentation', 'sheet');
     m.show({x: 0, y: 0});
     await sleep(450);
-    const sub = m.querySelector('x3ui-menu');
+    const sub = m.querySelector('x3-menu');
     m.querySelector('[aria-haspopup]').click();
     await sleep(450);
     expect(sub.open).to.equal(true);
@@ -337,13 +337,13 @@ describe('trial: scroll lock (phone-scroll-behind-scrim)', () => {
     h.close('x');
     await until(() => !document.documentElement.classList.contains('x3-lock'));
     expect(getComputedStyle(document.documentElement).overflowY).to.not.equal('hidden');
-    const p = mk('<x3ui-popover presentation="sheet"><p>x</p></x3ui-popover>');
+    const p = mk('<x3-popover presentation="sheet"><p>x</p></x3-popover>');
     p.show({x: 0, y: 0});
     await until(() => document.documentElement.classList.contains('x3-lock'));
     expect(document.documentElement.classList.contains('x3-lock')).to.equal(true);
     p.hide();
     await until(() => !document.documentElement.classList.contains('x3-lock'));
-    const q = mk('<x3ui-popover presentation="popover"><p>x</p></x3ui-popover>');
+    const q = mk('<x3-popover presentation="popover"><p>x</p></x3-popover>');
     q.show({x: 0, y: 0});
     await frames();
     expect(document.documentElement.classList.contains('x3-lock'), 'an anchored popover does not lock').to.equal(false);
@@ -410,7 +410,7 @@ describe('trial: dialogs and confirm (D4, D9, phone-dialog-actions-not-thumb, de
 });
 
 describe('trial: tooltips (D6, D7, D10, phone-icon-longpress-activates)', () => {
-  const tip = () => document.querySelector('x3ui-tooltip');
+  const tip = () => document.querySelector('x3-tooltip');
   const visible = () => tip()?.matches(':popover-open') ?? false;
   const label = () => tip()?.shadowRoot.querySelector('.l').textContent;
   const bar = () => {
@@ -462,7 +462,7 @@ describe('P5.35: a menu under a resting pointer, and a check in a menu of icons'
   const MENU = () => [{label: 'Open', icon: 'external'}, {label: 'Move to', items: [{label: 'Inbox'}, {label: 'Archive'}]}, {label: 'Star', checked: true}, {label: 'Mute', checked: false}];
 
   it('a menu that opens under a stationary pointer does not hover: no submenu opens by itself, the keys work; the first real move starts hover', async () => {
-    const m = mk('<x3ui-menu></x3ui-menu>');
+    const m = mk('<x3-menu></x3-menu>');
     fillMenu(m, MENU());
     m.show({x: 60, y: 60});
     await frames();
@@ -473,7 +473,7 @@ describe('P5.35: a menu under a resting pointer, and a check in a menu of icons'
     await mouse('move', x, y);
     m.show({x: 60, y: 60});
     await frames();
-    const items = [...m.querySelectorAll(':scope > button')], sub = m.querySelector('x3ui-menu');
+    const items = [...m.querySelectorAll(':scope > button')], sub = m.querySelector('x3-menu');
     // what a browser sends when content appears under a still pointer: a pointerover with no motion (Chromium sends one itself)
     items[1].dispatchEvent(new PointerEvent('pointerover', {bubbles: true, composed: true, pointerType: 'mouse'}));
     await sleep(500);
@@ -487,7 +487,7 @@ describe('P5.35: a menu under a resting pointer, and a check in a menu of icons'
   });
 
   it('a checked row shows its check in a menu whose rows have icons (the gutter rule no longer outranks it)', async () => {
-    const m = mk('<x3ui-menu></x3ui-menu>');
+    const m = mk('<x3-menu></x3-menu>');
     fillMenu(m, MENU());
     m.show({x: 60, y: 60});
     await frames();
@@ -499,7 +499,7 @@ describe('P5.35: a menu under a resting pointer, and a check in a menu of icons'
   });
 
   it('a menu item with aria-checked and role menuitemradio gets the same gutter and check', async () => {
-    const m = mk('<x3ui-menu><button role="menuitemradio" aria-checked="true">Left</button><button role="menuitemradio" aria-checked="false">Right</button></x3ui-menu>');
+    const m = mk('<x3-menu><button role="menuitemradio" aria-checked="true">Left</button><button role="menuitemradio" aria-checked="false">Right</button></x3-menu>');
     m.show({x: 60, y: 60});
     await frames();
     const [a, b] = m.querySelectorAll(':scope > button');

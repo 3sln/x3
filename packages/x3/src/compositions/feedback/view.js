@@ -1,5 +1,5 @@
 // The feedback composer (lazy: loaded when it first opens): one growing message box with (+) for attachments and Send,
-// an attachment strip above it and, where the app defines kinds, a chip row. It is an <x3ui-popover>: anchored to what opened
+// an attachment strip above it and, where the app defines kinds, a chip row. It is an <x3-popover>: anchored to what opened
 // it on desktop, a bottom sheet over the keyboard on a phone. During a capture session it steps aside (its draft stays in the
 // DOM) and a compact toolbar floats over the app. See deck/feedback.md.
 import {sheet} from '../../internal/driver.js';
@@ -12,10 +12,10 @@ import {createDraftStore} from './draft.js';
 import {backStep} from '../../internal/back.js';
 import {overlay} from '../../internal/overlay.js';
 
-const P = 'x3ui-popover.x3fb';
+const P = 'x3-popover.x3fb';
 const NOTICE = 'feedback.notice'; // the acknowledgement id of the app's notice
 export const FEEDBACK_CSS = `
-${P}{--x3ui-popover-max-inline-size:24rem}${P}:not(:state(sheet)){inline-size:24rem}
+${P}{--x3-popover-max-inline-size:24rem}${P}:not(:state(sheet)){inline-size:24rem}
 ${P}:state(free){inset:12dvh 0 auto;margin:0 auto;max-block-size:calc(var(--x3-vv-height,100dvh) - 12dvh - var(--x3-space-4))}
 ${P}:not(:state(sheet))::part(surface){padding:var(--x3-space-2) var(--x3-space-3) var(--x3-space-3)}
 ${P}:state(sheet)::part(surface){padding-inline:var(--x3-space-3)}
@@ -33,7 +33,7 @@ ${P}:state(sheet) .x3fb-head{display:none}
 .x3fb-file img{inline-size:3.5rem;block-size:100%;object-fit:cover;border-radius:inherit}
 .x3fb-file>span{display:flex;align-items:center;gap:var(--x3-space-2);min-inline-size:0;padding-inline:var(--x3-space-2) var(--x3-space-6);font-size:var(--x3-text-sm)}
 .x3fb-file>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.x3fb-file x3ui-icon{flex:none;color:var(--x3-fg-muted)}
+.x3fb-file x3-icon{flex:none;color:var(--x3-fg-muted)}
 .x3fb-x{position:absolute;inset-block-start:2px;inset-inline-end:2px;display:grid;place-items:center;inline-size:1.5rem;block-size:1.5rem;padding:0;border:0;border-radius:var(--x3-radius-full);
   background:var(--x3-surface-float);color:var(--x3-fg);box-shadow:0 0 0 1px var(--x3-line-strong);--x3-icon-size:1rem}
 .x3fb-x::after{content:"";position:absolute;inset:-10px}
@@ -49,11 +49,11 @@ ${P}:state(sheet) .x3fb-head{display:none}
 .x3fb textarea{flex:1;min-inline-size:0;min-block-size:var(--x3-control-h);max-block-size:calc(min(var(--x3-vv-height,100dvh),100dvh - var(--x3-keyboard-inset)) * .4);
   padding:calc((var(--x3-control-h) - 1lh) / 2) var(--x3-space-1);border:0;outline:0;background:none;resize:none;overflow-y:auto;field-sizing:content}
 .x3fb-send[data-busy]{opacity:1;cursor:progress}
-.x3fb-send[data-busy]>x3ui-icon{opacity:0}
+.x3fb-send[data-busy]>x3-icon{opacity:0}
 .x3fb-send[data-busy]::before{content:"";position:absolute;inset:30%;border:2px solid;border-inline-end-color:transparent;border-radius:50%;animation:x3fb-spin 1s linear infinite}
 @keyframes x3fb-spin{to{rotate:1turn}}
 @media (prefers-reduced-motion:reduce){.x3fb-send::before{animation:none}}
-:dir(rtl) .x3fb-send x3ui-icon{scale:-1 1}
+:dir(rtl) .x3fb-send x3-icon{scale:-1 1}
 .x3fb-ok p{color:var(--x3-fg-muted)}
 .x3fb-ok button{align-self:flex-end}
 .x3fb-note{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
@@ -94,8 +94,8 @@ ${P}:state(sheet) .x3fb-head{display:none}
 @media (max-height:32rem){.x3fb-tile>.x3fb-rm{align-self:stretch;inline-size:40px;block-size:auto;min-block-size:40px}} /* in a compact row Remove is never taller than the row, even where --x3-hit is scaled by large text */
 .x3fb-bar :is(.x3fb-err,.x3fb-note){max-inline-size:min(22rem,100%);padding-inline:var(--x3-space-1);margin:0;overflow-wrap:break-word}
 .x3fb-bar :is(.x3fb-err,.x3fb-note):empty{display:none}
-:root[data-x3fb-shot] :is(.x3fb-bar,x3ui-toasts,x3ui-popover,x3ui-menu,x3ui-tooltip){visibility:hidden!important}
-:root[data-x3fb-shot] x3ui-nook-frame::part(handle){visibility:hidden!important}
+:root[data-x3fb-shot] :is(.x3fb-bar,x3-toasts,x3-popover,x3-menu,x3-tooltip){visibility:hidden!important}
+:root[data-x3fb-shot] x3-nook-frame::part(handle){visibility:hidden!important}
 @media (forced-colors:active){
   .x3fb-box:has(textarea:focus){outline:2px solid Highlight}
   .x3fb-kinds [aria-pressed=true]{background:Highlight;color:HighlightText;forced-color-adjust:none}
@@ -117,7 +117,7 @@ export function mount(ui, o, api) {
   const session = o.capture === false ? null : o.capture ?? (supported(win) ? createTabCaptureSession({window: win}) : null);
   let captureOff = !session; // set for good when the browser reports it has no capture
   const labels = [];
-  const T = (f, scope = 'x3ui.feedback') => String(ui.i18n.text(doc.body, f, scope));
+  const T = (f, scope = 'x3.feedback') => String(ui.i18n.text(doc.body, f, scope));
   /** Set `el`'s text (or an attribute) from a translation, kept current when a catalogue arrives. */
   const L = (el, f, attr) => { labels.push(() => { const v = T(f); attr ? el.setAttribute(attr, v) : (el.textContent = v); }); labels.at(-1)(); return el; };
   const h = (tag, props = {}, ...kids) => {
@@ -126,7 +126,7 @@ export function mount(ui, o, api) {
     el.append(...kids);
     return el;
   };
-  const icon = key => h('x3ui-icon', {key});
+  const icon = key => h('x3-icon', {key});
   const btn = (cls, ...kids) => h('button', {type: 'button', className: cls}, ...kids);
   const iconBtn = (cls, key, f) => L(btn(cls, icon(key)), f, 'aria-label');
   const textBtn = (cls, key, f) => { const s = h('span'); L(s, f); return btn(cls, ...(key ? [icon(key)] : []), s); };
@@ -134,10 +134,10 @@ export function mount(ui, o, api) {
   const sizeText = n => (n >= 1048576 ? `${num(Math.round(n / 104857.6) / 10)} MB` : n >= 1024 ? `${num(Math.round(n / 1024))} KB` : `${num(n)} B`);
 
   // ---- the composer
-  const pop = h('x3ui-popover', {className: 'x3fb', id});
+  const pop = h('x3-popover', {className: 'x3fb', id});
   const title = L(h('h2', {id: `${id}-t`, tabIndex: -1}), t => t('Feedback'));
   const more = btn('x3-quiet', icon('more')); more.setAttribute('aria-haspopup', 'menu');
-  labels.push(() => more.setAttribute('aria-label', T(t => t('More actions'), 'x3ui')));
+  labels.push(() => more.setAttribute('aria-label', T(t => t('More actions'), 'x3')));
   const head = h('div', {className: 'x3fb-head'}, title, more);
   const types = (o.types ?? []).map(k => ({...k, name: typeof k.label === 'function' ? () => T(k.label) : () => String(k.label)}));
   const fallbackType = types.find(k => k.default)?.value ?? null;
@@ -166,7 +166,7 @@ export function mount(ui, o, api) {
   const done = L(btn('x3-primary'), t => t('Done'));
   const ok = h('div', {className: 'x3fb-ok', hidden: true}, okTitle, okText, kept, done);
   const popLive = h('p', {className: 'x3-sr-only', role: 'status'});
-  const menu = h('x3ui-menu');
+  const menu = h('x3-menu');
   pop.append(head, form, ok, popLive, menu);
   const hasPickers = o.attachments !== false;
   const showForm = () => { ok.hidden = true; kept.hidden = true; form.hidden = false; pop.setAttribute('aria-labelledby', title.id); };
@@ -228,7 +228,7 @@ export function mount(ui, o, api) {
     fillMenu(menu, items);
     menu.setAttribute('label', from.getAttribute('aria-label'));
     from.setAttribute('aria-expanded', 'true');
-    menu.addEventListener('x3ui-close', () => from.setAttribute('aria-expanded', 'false'), {once: true});
+    menu.addEventListener('x3-close', () => from.setAttribute('aria-expanded', 'false'), {once: true});
     menu.show(from);
   }
   addBtn.addEventListener('click', () => openMenu(addBtn, [...choices(), ...(sheetMode() && hasContent() ? ['-', discardItem()] : [])]));
@@ -314,7 +314,7 @@ export function mount(ui, o, api) {
     barUpdate();
   };
   // ---- the draft: kept on this device (IndexedDB, else memory) until it is sent or discarded
-  const store = createDraftStore(win, `x3ui:v1:app:${ui.app}:feedback`);
+  const store = createDraftStore(win, `x3:v1:app:${ui.app}:feedback`);
   let seen = null, timer = 0, dirty = false; // `seen`: the `updated` of the draft this form shows
   const hasContent = () => !!(text.value.trim() || entries.length);
   const snapshot = () => ({type, message: text.value, attachments: entries.map(e => ({id: e.id, kind: e.kind, file: e.file, name: e.name, src: e.src})), updated: Date.now()});
@@ -440,7 +440,7 @@ export function mount(ui, o, api) {
     if (back) restoreFocus(doc, back, n => n === doc.body || pop.contains(n));
   }
   pop.addEventListener('beforetoggle', e => { if (e.newState === 'closed' && why !== 'capture') giveBack(); });
-  pop.addEventListener('x3ui-close', e => { // closing with something in the draft says it was kept
+  pop.addEventListener('x3-close', e => { // closing with something in the draft says it was kept
     if (e.target !== pop) return;
     if (life.aborted || busy || hold || ['capture', 'sent', 'done'].includes(why) || !hasContent()) return;
     o.toast ? (unsaid = o.toast.show(T(t => t('Draft saved.')))) : say(t => t('Draft saved.'));

@@ -24,7 +24,7 @@ const made = [], offs = [];
 const ran = [];
 
 function mount({zone = '', quick = true} = {}) {
-  const f = document.createElement('x3ui-nook-frame');
+  const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'z');
   f.setAttribute('optional', '');
   f.setAttribute('hand', 'right');
@@ -53,7 +53,7 @@ async function ready(f) {
 }
 const centre = f => { const r = f.handle.firstChild.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; };
 const strip = f => f.root.querySelector('.ml .s');
-const menuOpen = f => !!f.root.querySelector('x3ui-popover.menu')?.matches(':popover-open');
+const menuOpen = f => !!f.root.querySelector('x3-popover.menu')?.matches(':popover-open');
 /** The app's button, centred `dx`, `dy` from the handle's mark. */
 const button = (f, dx, dy) => {
   const c = centre(f), b = document.getElementById('app') ?? f.querySelector('#app');
@@ -78,7 +78,7 @@ afterEach(async () => {
   offs.splice(0).forEach(f => f());
   for (const el of made.splice(0)) el.remove();
   document.querySelectorAll('.zz').forEach(e => e.remove());
-  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3:v1:')) localStorage.removeItem(k);
   ran.length = 0;
   await sleep(30);
   expect(ui.gesture.active, 'no claim left behind').to.have.length(0);
@@ -266,7 +266,7 @@ describe('nook swipe zone: taps, swipes and the handle', () => {
     const f = await ready(mount());
     await f.open('menu');
     await until(() => menuOpen(f));
-    const m = f.root.querySelector('x3ui-popover.menu').getBoundingClientRect();
+    const m = f.root.querySelector('x3-popover.menu').getBoundingClientRect();
     await swipe(m.left + 20, m.top + 40, left(8), {release: false});
     await sleep(60);
     expect(strip(f)).to.equal(null);

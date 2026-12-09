@@ -9,7 +9,7 @@ import {cell} from '../internal/cells.js';
 
 /**
  * A store over `storage` (a Web Storage), dirtied by its own writes and by `storage` events on `events`
- * (the window) for its keys. `prefix` is the key prefix, e.g. `x3ui:v1:app:<app>:preferences:`.
+ * (the window) for its keys. `prefix` is the key prefix, e.g. `x3:v1:app:<app>:preferences:`.
  */
 export function localStore({storage, events = null, prefix = ''} = {}) {
   const cells = new Map(); // id -> {fns: Set, raw, v}

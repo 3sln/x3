@@ -1,4 +1,4 @@
-// <x3ui-popover>: a top-layer surface anchored to an element or a point.
+// <x3-popover>: a top-layer surface anchored to an element or a point.
 //
 // Native Popover API for the top layer (always `popover=manual`: ui owns light dismiss, in layers.js, so a press can opt out with
 // `data-x3-keep-open`), Escape and Back; `place.track` for position
@@ -6,7 +6,7 @@
 // compact breakpoint. The host carries only positioning; the visible surface is a shadow part.
 //
 //   <button popovertarget="p">Open</button>
-//   <x3ui-popover id="p" placement="bottom-start" label="Filters">...</x3ui-popover>
+//   <x3-popover id="p" placement="bottom-start" label="Filters">...</x3-popover>
 //
 // Attributes: placement (`side[-align]`, default bottom-start), presentation (auto|popover|sheet),
 // anchor (id of the anchor, same tree), label (sheet title), popover (auto: light dismiss by ui, the default|manual), surface.
@@ -34,7 +34,7 @@ export function restoreFocus(doc, el, within) {
 export const POPOVER_CSS = `
 :host{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--x3-fg);
   font-size:var(--x3-control-text);
-  max-inline-size:min(var(--x3ui-popover-max-inline-size,22rem),var(--x3-place-max-inline,100vw));
+  max-inline-size:min(var(--x3-popover-max-inline-size,22rem),var(--x3-place-max-inline,100vw));
   max-block-size:var(--x3-place-max-block,none);}
 :host{opacity:0;translate:0 calc(var(--x3-motion-scale) * var(--x3-rise-from,6px));
   transition:opacity var(--x3-duration-2) var(--x3-ease-exit),translate var(--x3-duration-2) var(--x3-ease-exit),overlay var(--x3-duration-2) allow-discrete,display var(--x3-duration-2) allow-discrete;}
@@ -178,13 +178,13 @@ export function makePopover(win) {
           const g = ++this.#gen;
           import('./sheet-drag.js').then(m => { if (g === this.#gen && this.open) this.#drag = m.sheetDrag(ui, this.dragArea, this, () => this.hidePopover(), this.dragSlop); });
         }
-        this.dispatchEvent(new win.CustomEvent('x3ui-open', {bubbles: true, composed: true}));
+        this.dispatchEvent(new win.CustomEvent('x3-open', {bubbles: true, composed: true}));
         this.opened();
       } else {
         this.#close();
         const keep = this.#restore; this.#restore = null;
         restoreFocus(this.ownerDocument, keep, n => this.contains(n) || this.shadowRoot.contains(n));
-        this.dispatchEvent(new win.CustomEvent('x3ui-close', {bubbles: true, composed: true}));
+        this.dispatchEvent(new win.CustomEvent('x3-close', {bubbles: true, composed: true}));
         if (this.#swap) { this.show(this.#swap); this.#swap = null; }
       }
     }

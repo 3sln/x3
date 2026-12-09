@@ -499,7 +499,7 @@ describe('@3sln/x3/tour: persistence', () => {
     expect(await done).to.equal('done');
     expect(t.seen).to.equal(true);
     expect(make().seen, 'another instance of the same tour sees it').to.equal(true);
-    expect(localStorage.getItem(`x3ui:v1:app:tour-test:tour:${id}`)).to.equal('1');
+    expect(localStorage.getItem(`x3:v1:app:tour-test:tour:${id}`)).to.equal('1');
     expect(tour(ui, {id: fresh(), persist: true, steps: []}).seen, 'other tours are unaffected').to.equal(false);
     t.reset();
     expect(make().seen).to.equal(false);
@@ -632,7 +632,7 @@ describe('@3sln/x3/tour: annotations', () => {
 describe('@3sln/x3/tour: layering above ui overlays', () => {
   it('spotlights a ui popover that is open and stays above it', async () => {
     const trigger = mk('<button id="open" popovertarget="pp" style="position:fixed;left:60px;top:100px">Open</button>');
-    const pp = mk('<x3ui-popover id="pp" label="Panel"><div style="padding:1rem"><button id="in">Inside</button></div></x3ui-popover>');
+    const pp = mk('<x3-popover id="pp" label="Panel"><div style="padding:1rem"><button id="in">Inside</button></div></x3-popover>');
     pp.show(trigger);
     await until(() => pp.open);
     const inner = pp.querySelector('#in');
@@ -651,7 +651,7 @@ describe('@3sln/x3/tour: layering above ui overlays', () => {
 describe('the onboarding demo (mounted in a shadow root)', () => {
   it('runs end to end: Got it, a press on New note, Got it, a press on Filter, ticking a box, Done', async () => {
     const {default: demo} = await import('../../../../deck/demos/tour.js');
-    localStorage.removeItem('x3ui:v1:app:app:tour:notes-demo');
+    localStorage.removeItem('x3:v1:app:app:tour:notes-demo');
     const hostEl = mk('<div></div>'), root = hostEl.attachShadow({mode: 'open'}), ac = new AbortController();
     let panel;
     demo({panel: (name, f) => { panel = f; }});

@@ -12,7 +12,7 @@ import {installCommands} from './complex-views/commands.js';
 // tracks and clips; selection with Shift/Mod (or long-press on touch); actions that change state
 // from the toolbar, the clip menu and the keyboard; detail on demand; zoom that keeps its anchor
 // and merges tiny clips. Its pieces are the library's: popover/sheet, menu, toolbar, commands, keys.
-const btn = (cmd, icon, p, extra = '') => `<button class="x3-quiet${extra}" data-command="timeline.${cmd}" data-priority="${p}"><x3ui-icon key="${icon}"></x3ui-icon></button>`;
+const btn = (cmd, icon, p, extra = '') => `<button class="x3-quiet${extra}" data-command="timeline.${cmd}" data-priority="${p}"><x3-icon key="${icon}"></x3-icon></button>`;
 
 export default driver => {
   const phone$ = driver.property('Phone width', {type: 'boolean', defaultValue: false});
@@ -25,10 +25,10 @@ export default driver => {
     container.innerHTML = `<style>${STYLE}</style>
       <div class="cv" id="cv">
         <div class="cv-top"><h3>The Burning, chapter 1</h3><span class="cv-clock" id="clock" aria-label="Playhead"></span></div>
-        <div class="cv-bars"><x3ui-toolbar aria-label="Transport and zoom">${btn('play', 'play', 9)}${btn('zoom-out', 'remove', 5)}
-          <input type="range" id="zoom" aria-label="Zoom" min="0" max="1" step="0.01" value="0">${btn('zoom-in', 'add', 5)}${btn('fit', 'expand', 4)}</x3ui-toolbar></div>
+        <div class="cv-bars"><x3-toolbar aria-label="Transport and zoom">${btn('play', 'play', 9)}${btn('zoom-out', 'remove', 5)}
+          <input type="range" id="zoom" aria-label="Zoom" min="0" max="1" step="0.01" value="0">${btn('zoom-in', 'add', 5)}${btn('fit', 'expand', 4)}</x3-toolbar></div>
         <div class="cv-actions" id="actions"><span class="cv-sel" id="sel" aria-live="polite"></span>
-          <x3ui-toolbar aria-label="Clip actions">${btn('play', 'play', 9, ' cv-play')}${btn('split', 'chapters', 8)}${btn('inspect', 'inspector', 7)}${btn('mute', 'mute', 6)}${btn('solo', 'headphones', 5)}${btn('retry', 'refresh', 4)}${btn('delete', 'delete', 3)}<hr>${btn('undo', 'undo', 2)}</x3ui-toolbar>
+          <x3-toolbar aria-label="Clip actions">${btn('play', 'play', 9, ' cv-play')}${btn('split', 'chapters', 8)}${btn('inspect', 'inspector', 7)}${btn('mute', 'mute', 6)}${btn('solo', 'headphones', 5)}${btn('retry', 'refresh', 4)}${btn('delete', 'delete', 3)}<hr>${btn('undo', 'undo', 2)}</x3-toolbar>
           <button class="x3-quiet cv-done" id="done">Done</button></div>
         <div class="cv-scroll" id="scroll"><div class="cv-body">
           <i class="cv-probe" id="probe-head" style="inline-size:var(--head)"></i><i class="cv-probe" id="probe-min" style="inline-size:var(--head-min)"></i>
@@ -36,7 +36,7 @@ export default driver => {
           <div class="cv-grid" id="grid" role="grid" aria-label="Timeline" aria-roledescription="timeline" aria-multiselectable="true"></div>
           <div class="cv-playhead" aria-hidden="true"></div><div class="cv-guide" id="guide" aria-hidden="true" hidden></div></div></div>
         <div class="cv-status" id="status" aria-hidden="true"></div>
-        <x3ui-popover id="detail"><div class="cv-detail" id="body"></div></x3ui-popover>
+        <x3-popover id="detail"><div class="cv-detail" id="body"></div></x3-popover>
         <dialog id="sheet" class="cv-sheet"></dialog>
       </div>`;
     container.prepend(steps(
@@ -60,7 +60,7 @@ export default driver => {
     const press = () => { for (const [n, c] of [['mute', app.muted], ['solo', app.soloed]]) cv.querySelectorAll(`[data-command="timeline.${n}"]`).forEach(b => b.setAttribute('aria-pressed', String(c.getValue()))); };
     const offPress = [app.muted.onDirty(press), app.soloed.onDirty(press)];
     press();
-    const playIcon = app.playing.onDirty(() => cv.querySelectorAll('.cv-bars [data-command="timeline.play"] x3ui-icon, .cv-play x3ui-icon').forEach(i => i.setAttribute('key', app.playing.getValue() ? 'pause' : 'play')));
+    const playIcon = app.playing.onDirty(() => cv.querySelectorAll('.cv-bars [data-command="timeline.play"] x3-icon, .cv-play x3-icon').forEach(i => i.setAttribute('key', app.playing.getValue() ? 'pause' : 'play')));
 
     container.querySelector('#zoom').addEventListener('input', e => {
       app.zoom(app.fit * (app.max / app.fit) ** +e.target.value, app.anchorXs(true));
@@ -80,7 +80,7 @@ export default driver => {
       if (collapsed && !x && !(collapsed = false)) say('Back at the start, so the headers are full width again.');
     }); }, {passive: true, signal});
 
-    const ro = new ResizeObserver(() => { app.resize(); cv.querySelectorAll('x3ui-toolbar').forEach(t => t.refresh?.()); });
+    const ro = new ResizeObserver(() => { app.resize(); cv.querySelectorAll('x3-toolbar').forEach(t => t.refresh?.()); });
     ro.observe(cv);
     app.resize();
     const subs = [phone$.subscribe(v => { cv.toggleAttribute('data-phone', !!v); app.hideDetail(); app.resize(); }),

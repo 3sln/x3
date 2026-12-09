@@ -33,7 +33,7 @@ const made = [], offs = [], ran = [];
 const speed = cell(1), vol = {getValue: () => ui.prefs.cell('f.vol').getValue()};
 
 function mount() {
-  const f = document.createElement('x3ui-nook-frame');
+  const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'fp');
   f.setAttribute('default', 'on');
   f.innerHTML = '<main style="block-size:100vh"></main>';
@@ -79,7 +79,7 @@ async function arm(f, i, lift = TH.turn + 10) {
   return {x, y0: c.y - lift};
 }
 const pop = f => f.root.querySelector('.nf:popover-open');
-const menuPick = f => f.root.querySelector('x3ui-popover.menu .pk > div')?.shadowRoot; // the menu's search field and what it asks
+const menuPick = f => f.root.querySelector('x3-popover.menu .pk > div')?.shadowRoot; // the menu's search field and what it asks
 const menuForm = f => menuPick(f)?.querySelector('.form form');
 
 afterEach(async () => {
@@ -89,7 +89,7 @@ afterEach(async () => {
   for (const p of document.querySelectorAll(':popover-open')) { try { p.hidePopover(); } catch { /* gone */ } }
   offs.splice(0).forEach(f => f());
   for (const el of made.splice(0)) el.remove();
-  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3:v1:')) localStorage.removeItem(k);
   toaster.clear();
   ran.length = 0; speed.setValue(1);
   await sleep(30);
@@ -163,13 +163,13 @@ describe('fast paths: the drag presentation (touch)', () => {
     expect(seen.at(-1)).to.deep.equal(['end', true]);
   });
 
-  it('with `trace` set, each step fires x3ui-nook-trace: the phase, the slot, and how it ended', async () => {
+  it('with `trace` set, each step fires x3-nook-trace: the phase, the slot, and how it ended', async () => {
     const f = await ready(mount());
     const log = [];
     f.trace = true;
     const on = e => log.push(e.detail);
-    f.addEventListener('x3ui-nook-trace', on);
-    offs.push(() => { f.removeEventListener('x3ui-nook-trace', on); f.trace = false; });
+    f.addEventListener('x3-nook-trace', on);
+    offs.push(() => { f.removeEventListener('x3-nook-trace', on); f.trace = false; });
     const {x, y0} = await arm(f, 0);
     await input('move', x, y0 + (FAST.dead + 4)); // a row down from the current option (1×, level with the finger): 0.75×
     await input('up', x, y0 + (FAST.dead + 4));
@@ -199,7 +199,7 @@ describe('fast paths: tap presentations', () => {
     expect(await until(() => vol.getValue() === 50)).to.equal(true);
     await tap(back);
     expect(await until(() => !pop(f))).to.equal(true);
-    const toasts = () => document.querySelector('x3ui-toasts')?.shadowRoot;
+    const toasts = () => document.querySelector('x3-toasts')?.shadowRoot;
     expect(await until(() => !!toasts()?.textContent.includes('Volume: 50'))).to.equal(true);
   });
 
@@ -213,7 +213,7 @@ describe('fast paths: tap presentations', () => {
     expect([...form.querySelectorAll('label > span:first-child')].map(s => s.textContent)).to.deep.equal(['Minutes', 'Fade out', 'Then']);
     const run = form.querySelector('footer button');
     expect(run.textContent).to.equal('Sleep timer');
-    const sel = form.querySelector('x3ui-select');
+    const sel = form.querySelector('x3-select');
     await until(() => sel.shadowRoot);
     sel.choose(sel.choices[1].value);
     await tap(form.querySelector('[role=switch]'));
@@ -222,12 +222,12 @@ describe('fast paths: tap presentations', () => {
     expect(ran).to.deep.equal([['sleep', {minutes: 30, fade: false, then: 'pause'}]]);
     expect(await until(() => !menuForm(f))).to.equal(true);
     // again: it starts from what it last ran with
-    f.root.querySelector('x3ui-popover.menu')?.hide();
+    f.root.querySelector('x3-popover.menu')?.hide();
     await sleep(60);
     await release(f, 2);
     expect(await until(() => !!menuForm(f))).to.equal(true);
     expect(menuForm(f).querySelector('[role=switch]').getAttribute('aria-checked')).to.equal('false');
-    const sel2 = menuForm(f).querySelector('x3ui-select');
+    const sel2 = menuForm(f).querySelector('x3-select');
     await until(() => sel2.selectedOption);
     expect(sel2.selectedOption.label).to.equal('Pause');
   });
@@ -267,13 +267,13 @@ describe('fast paths: keyboard (accessibility)', () => {
     expect(await until(() => ran.length)).to.equal(true);
     expect(ran[0][1]).to.include({minutes: 35, fade: !fade});
     expect(await until(() => !menuForm(f))).to.equal(true);
-    f.root.querySelector('x3ui-popover.menu')?.hide();
+    f.root.querySelector('x3-popover.menu')?.hide();
     await sleep(60);
     ui.commands.invoke('quick.3');
     expect(await until(() => !!menuForm(f))).to.equal(true);
     await until(() => menuPick(f).activeElement);
     await sendKeys({press: 'Escape'});
-    expect(await until(() => !f.root.querySelector('x3ui-popover.menu')?.open), 'Escape closes the menu').to.equal(true);
+    expect(await until(() => !f.root.querySelector('x3-popover.menu')?.open), 'Escape closes the menu').to.equal(true);
     expect(ran.length).to.equal(1);
   });
 
@@ -297,7 +297,7 @@ describe('fast paths: tuning is data', () => {
     FAST.stripMax = 3;
     try {
       await release(f, 0);
-      expect(await until(() => !!f.root.querySelector('x3ui-popover.menu')?.open)).to.equal(true);
+      expect(await until(() => !!f.root.querySelector('x3-popover.menu')?.open)).to.equal(true);
       expect(pop(f)).to.equal(null);
     } finally { FAST.stripMax = was; }
   });

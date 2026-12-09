@@ -4,7 +4,7 @@ import {explain} from './explain.js';
 
 // A podcast player's controls. The markup names meanings (play, heart, bell-dot), never glyphs;
 // the --x3-icons chain on the player picks the drawings, so switching sets is one property.
-const btn = (key, label, extra = '', cls = '') => `<button class="x3-quiet${cls}" aria-label="${label}"${extra}><x3ui-icon key="${key}"></x3ui-icon></button>`;
+const btn = (key, label, extra = '', cls = '') => `<button class="x3-quiet${cls}" aria-label="${label}"${extra}><x3-icon key="${key}"></x3-icon></button>`;
 
 export default driver => {
   const set$ = driver.property('Icon set (lucide or material)', {type: 'text', defaultValue: 'lucide'});
@@ -19,11 +19,11 @@ export default driver => {
         .pl .ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--x3-space-1)}
         .pl .bell{--x3-icon-color-2:var(--x3-danger-text);--x3-icon-fill-2:var(--x3-danger-text)}
       </style>
-      <div class="pl"><div class="top"><span class="art"><x3ui-icon key="headphones"></x3ui-icon></span>
-          <div><strong>Designing for thumbs</strong><div class="meta"><x3ui-icon key="clock"></x3ui-icon> 38 min · Episode 12</div></div>
+      <div class="pl"><div class="top"><span class="art"><x3-icon key="headphones"></x3-icon></span>
+          <div><strong>Designing for thumbs</strong><div class="meta"><x3-icon key="clock"></x3-icon> 38 min · Episode 12</div></div>
           ${btn('bell-dot', 'Notifications, 2 new', '', ' bell')}</div>
         <div class="ctl">${btn('heart', 'Favourite', ' aria-pressed="false" data-toggle')}${btn('skip-back', 'Back 15 seconds')}
-          <button class="x3-primary x3-round" aria-label="Play" id="play"><x3ui-icon key="play"></x3ui-icon></button>
+          <button class="x3-primary x3-round" aria-label="Play" id="play"><x3-icon key="play"></x3-icon></button>
           ${btn('skip-forward', 'Forward 30 seconds')}${btn('download', 'Download')}${btn('share', 'Share')}</div></div>`;
     const {steps, narrate} = explain(container);
     container.prepend(steps(
@@ -38,7 +38,7 @@ export default driver => {
       if (b?.id === 'play') {
         const playing = b.getAttribute('aria-label') === 'Play';
         b.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-        b.querySelector('x3ui-icon').setAttribute('key', playing ? 'pause' : 'play');
+        b.querySelector('x3-icon').setAttribute('key', playing ? 'pause' : 'play');
         say(`Swapped key="${playing ? 'pause' : 'play'}" and the aria-label with it: the label, not the icon, is what a screen reader announces.`);
       } else if (b?.hasAttribute('data-toggle')) {
         const on = b.getAttribute('aria-pressed') !== 'true';

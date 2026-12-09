@@ -18,7 +18,7 @@ import {registerIcons} from './icons.js';
 import {trackKeys} from './focus.js';
 import {registries, defineRegistryElements} from './registries.js';
 
-registerIcons(); // sheet + ui.icons + <x3ui-icon>, through the same seams as the overlays
+registerIcons(); // sheet + ui.icons + <x3-icon>, through the same seams as the overlays
 
 export const KEY = Symbol.for('@3sln/x3');
 export const VERSION = '0.0.0';
@@ -26,9 +26,9 @@ export const BREAKPOINTS = Object.freeze({compact: 640, expanded: 1024});
 
 /** Pin the layer order first in <head>, so layered app CSS declared later always ranks above x3. */
 function ensureOrder(doc, nonce) {
-  if (doc.querySelector('style[data-x3ui-order]')) return;
+  if (doc.querySelector('style[data-x3-order]')) return;
   const style = doc.createElement('style');
-  style.setAttribute('data-x3ui-order', '');
+  style.setAttribute('data-x3-order', '');
   if (nonce) style.nonce = nonce;
   style.textContent = LAYERS;
   (doc.head || doc.documentElement).prepend(style);
@@ -49,9 +49,9 @@ function build(doc, options) {
   const tokens = make(tokensCss());
   // `shadow`: what every library shadow root adopts first, the reset and base
   const norm = make(normCss()), base = make(baseCss()), css = {norm, base, anim: animSheet(doc, {prelude: LAYERS}), shadow: [norm, base]};
-  // If the server sent <style data-x3ui>, it stays (no swap, no flash): adopt only anim, so
+  // If the server sent <style data-x3>, it stays (no swap, no flash): adopt only anim, so
   // runtime defineMotion() still reaches the document.
-  const served = !!doc.querySelector('style[data-x3ui]');
+  const served = !!doc.querySelector('style[data-x3]');
   const adopted = served ? [css.anim] : [norm, tokens, base, css.anim].filter(s => options.norm !== false || s !== norm);
 
   // `input: 'touch'` (a phone demo, a kiosk): the document behaves as touch whatever pointer it really has. The mouse is a finger
@@ -61,7 +61,7 @@ function build(doc, options) {
 
   const ui = {
     version: VERSION, doc, win, options, css, disposed: false,
-    /** The app id saved state is keyed by (`x3ui:v1:app:<app>:…`): nook preferences, keymap remaps, pick recents. */
+    /** The app id saved state is keyed by (`x3:v1:app:<app>:…`): nook preferences, keymap remaps, pick recents. */
     app: String(options.app ?? 'app'),
     /** Tagged template (or plain string): a sheet built in THIS document's realm. Raw text, so CSS escapes survive. */
     sheet: (strings, ...values) => make(typeof strings === 'string' ? strings : String.raw(strings, ...values)),

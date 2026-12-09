@@ -18,7 +18,7 @@ export default driver => {
         .ed textarea.b{font-weight:var(--x3-weight-strong)}.ed textarea.i{font-style:italic}
       </style>
       <div class="ed"><div role="toolbar" aria-label="Format">
-        ${TOOLS.map(t => (t ? `<button class="x3-quiet" data-tool="${t[0]}" aria-label="${t[1]}" aria-keyshortcuts="${t[2]}"${t[0] === 'bold' || t[0] === 'italic' ? ' aria-pressed="false"' : ''}><x3ui-icon key="${t[0]}"></x3ui-icon></button>` : '<span class="sep"></span>')).join('')}
+        ${TOOLS.map(t => (t ? `<button class="x3-quiet" data-tool="${t[0]}" aria-label="${t[1]}" aria-keyshortcuts="${t[2]}"${t[0] === 'bold' || t[0] === 'italic' ? ' aria-pressed="false"' : ''}><x3-icon key="${t[0]}"></x3-icon></button>` : '<span class="sep"></span>')).join('')}
         <span class="count" tabindex="0" data-tip="About 1 minute to read" data-tip-placement="bottom">19 words</span>
       </div><textarea rows="4" aria-label="Note">Follow up with the design team about the launch date. Bring the revenue numbers and the draft press release.</textarea></div>`;
     const {steps, narrate} = explain(container);

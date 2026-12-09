@@ -9,7 +9,7 @@ import mediaDemo from '../../../../deck/demos/player-controls.js';
 const ui = install(document);
 const media = installMedia(ui);
 /** The scrubbers under `root` seek `t`. */
-const wire = (root, t = tr) => root.querySelectorAll('x3ui-player-scrubber').forEach(s => { s.transport = t; });
+const wire = (root, t = tr) => root.querySelectorAll('x3-player-scrubber').forEach(s => { s.transport = t; });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(20); return !!fn(); };
 const mouse = (type, x, y) => executeServerCommand('mouse', {type, x, y});
@@ -133,7 +133,7 @@ describe('player commands register themselves while a transport is attached', ()
   const has = () => ui.commands.has('player.toggle');
   const scrubberFor = t => {
     host ??= document.body.appendChild(document.createElement('div'));
-    const s = host.appendChild(document.createElement('x3ui-player-scrubber'));
+    const s = host.appendChild(document.createElement('x3-player-scrubber'));
     s.transport = t;
     return s;
   };
@@ -154,7 +154,7 @@ describe('player commands register themselves while a transport is attached', ()
 
   it('a scrubber without a transport registers nothing; setting one later attaches it, clearing it releases', async () => {
     host = document.body.appendChild(document.createElement('div'));
-    const s = host.appendChild(document.createElement('x3ui-player-scrubber'));
+    const s = host.appendChild(document.createElement('x3-player-scrubber'));
     await sleep(20);
     expect(has()).to.equal(false);
     s.transport = fake();
@@ -211,15 +211,15 @@ describe('player commands register themselves while a transport is attached', ()
   });
 });
 
-describe('<x3ui-player-scrubber>', () => {
-  const mount = async (html = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>', opts = {}) => {
+describe('<x3-player-scrubber>', () => {
+  const mount = async (html = '<x3-player-scrubber style="width:400px"></x3-player-scrubber>', opts = {}) => {
     await setup(opts);
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:100px;width:400px';
     host.innerHTML = html;
     document.body.append(host); wire(host);
     await sleep(40);
-    const s = host.querySelector('x3ui-player-scrubber'), track = s.shadowRoot.querySelector('.track');
+    const s = host.querySelector('x3-player-scrubber'), track = s.shadowRoot.querySelector('.track');
     return {s, track, r: track.getBoundingClientRect()};
   };
 
@@ -246,7 +246,7 @@ describe('<x3ui-player-scrubber>', () => {
   it('a tap commits where it landed, once', async () => {
     const {s, r} = await mount();
     const seen = [];
-    s.addEventListener('x3ui-scrub', e => seen.push(e.detail.value));
+    s.addEventListener('x3-scrub', e => seen.push(e.detail.value));
     await mouse('down', r.left + r.width / 2, r.top + r.height / 2);
     await mouse('up', r.left + r.width / 2, r.top + r.height / 2);
     await sleep(60);
@@ -259,7 +259,7 @@ describe('<x3ui-player-scrubber>', () => {
     const {s, track, r} = await mount();
     const y = r.top + r.height / 2;
     const seen = [];
-    s.addEventListener('x3ui-scrub', e => seen.push(e.detail.value));
+    s.addEventListener('x3-scrub', e => seen.push(e.detail.value));
     await mouse('down', r.left + 10, y);
     await mouse('move', r.left + 100, y);
     await mouse('move', r.left + 300, y);
@@ -277,9 +277,9 @@ describe('<x3ui-player-scrubber>', () => {
   });
 
   it('gesture ownership: a drag that starts elsewhere and sweeps across it does nothing', async () => {
-    const {s, r} = await mount('<div id="elsewhere" style="height:40px;background:#ccc"></div><x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>');
+    const {s, r} = await mount('<div id="elsewhere" style="height:40px;background:#ccc"></div><x3-player-scrubber style="width:400px"></x3-player-scrubber>');
     const seen = [];
-    s.addEventListener('x3ui-scrub', e => seen.push(e.detail.value));
+    s.addEventListener('x3-scrub', e => seen.push(e.detail.value));
     const from = host.querySelector('#elsewhere').getBoundingClientRect();
     await mouse('down', from.left + 20, from.top + 10);
     await mouse('move', r.left + 100, r.top + r.height / 2);
@@ -318,7 +318,7 @@ describe('<x3ui-player-scrubber>', () => {
     expect(await until(() => track.getAttribute('aria-disabled') === 'true')).to.equal(true);
     expect(s.matches(':state(disabled)')).to.equal(true);
     const seen = [];
-    s.addEventListener('x3ui-scrub', e => seen.push(e));
+    s.addEventListener('x3-scrub', e => seen.push(e));
     await mouse('down', r.left + 100, r.top + 10);
     await mouse('up', r.left + 100, r.top + 10);
     await sleep(40);
@@ -326,7 +326,7 @@ describe('<x3ui-player-scrubber>', () => {
   });
 
   it('rtl: time still runs left to right (rail, taps, knob and keys are not mirrored)', async () => {
-    const {s} = await mount('<div dir="rtl"><x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber></div>');
+    const {s} = await mount('<div dir="rtl"><x3-player-scrubber style="width:400px"></x3-player-scrubber></div>');
     const track = s.shadowRoot.querySelector('.track'), rr = track.getBoundingClientRect();
     await mouse('down', rr.left + rr.width * 0.25, rr.top + rr.height / 2);
     await mouse('up', rr.left + rr.width * 0.25, rr.top + rr.height / 2);
@@ -348,9 +348,9 @@ describe('<x3ui-player-scrubber>', () => {
     host = document.createElement('div');
     document.body.append(host);
     const root = host.attachShadow({mode: 'open'});
-    root.innerHTML = '<x3ui-player-scrubber style="display:block;width:400px"></x3ui-player-scrubber>'; wire(root);
+    root.innerHTML = '<x3-player-scrubber style="display:block;width:400px"></x3-player-scrubber>'; wire(root);
     await sleep(40);
-    const s = root.querySelector('x3ui-player-scrubber'), track = s.shadowRoot.querySelector('.track');
+    const s = root.querySelector('x3-player-scrubber'), track = s.shadowRoot.querySelector('.track');
     expect(track.getAttribute('aria-valuemax')).to.equal('20');
     const r = track.getBoundingClientRect();
     await mouse('down', r.left + r.width / 2, r.top + 10);
@@ -365,15 +365,15 @@ describe('<x3ui-player-scrubber>', () => {
   });
 });
 
-describe('<x3ui-player-scrubber>: the time bubble, drift, Escape', () => {
+describe('<x3-player-scrubber>: the time bubble, drift, Escape', () => {
   const mount = async () => {
     await setup();
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
-    host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>';
+    host.innerHTML = '<x3-player-scrubber style="width:400px"></x3-player-scrubber>';
     document.body.append(host); wire(host);
     await sleep(40);
-    const s = host.querySelector('x3ui-player-scrubber'), track = s.shadowRoot.querySelector('.track');
+    const s = host.querySelector('x3-player-scrubber'), track = s.shadowRoot.querySelector('.track');
     return {s, track, tip: s.shadowRoot.querySelector('.tip'), knob: s.shadowRoot.querySelector('.knob'), r: track.getBoundingClientRect()};
   };
   const open = tip => tip.matches(':popover-open');
@@ -436,10 +436,10 @@ describe('<x3ui-player-scrubber>: the time bubble, drift, Escape', () => {
     await setup();
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:0;width:400px';
-    host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>';
+    host.innerHTML = '<x3-player-scrubber style="width:400px"></x3-player-scrubber>';
     document.body.append(host); wire(host);
     await sleep(40);
-    const track = host.querySelector('x3ui-player-scrubber').shadowRoot.querySelector('.track'), tip = host.querySelector('x3ui-player-scrubber').shadowRoot.querySelector('.tip');
+    const track = host.querySelector('x3-player-scrubber').shadowRoot.querySelector('.track'), tip = host.querySelector('x3-player-scrubber').shadowRoot.querySelector('.tip');
     const r = track.getBoundingClientRect(), y = r.top + r.height / 2;
     await mouse('down', r.left + 10, y);
     await mouse('move', r.left + 100, y);
@@ -456,10 +456,10 @@ describe('<x3ui-player-scrubber>: the time bubble, drift, Escape', () => {
     await setup();
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px;height:60px;overflow:hidden';
-    host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>';
+    host.innerHTML = '<x3-player-scrubber style="width:400px"></x3-player-scrubber>';
     document.body.append(host); wire(host);
     await sleep(40);
-    const s = host.querySelector('x3ui-player-scrubber'), r = s.shadowRoot.querySelector('.track').getBoundingClientRect();
+    const s = host.querySelector('x3-player-scrubber'), r = s.shadowRoot.querySelector('.track').getBoundingClientRect();
     await mouse('down', r.left + 10, r.top + 20);
     await mouse('move', r.left + 200, r.top + 20);
     const tip = s.shadowRoot.querySelector('.tip');
@@ -472,7 +472,7 @@ describe('<x3ui-player-scrubber>: the time bubble, drift, Escape', () => {
   it('a drag released far above or below the rail still commits what it previewed', async () => {
     const {s, r} = await mount();
     const seen = [];
-    s.addEventListener('x3ui-scrub', e => seen.push(e.detail.value));
+    s.addEventListener('x3-scrub', e => seen.push(e.detail.value));
     const y = r.top + r.height / 2;
     await mouse('down', r.left + 10, y);
     await mouse('move', r.left + 150, y);
@@ -486,7 +486,7 @@ describe('<x3ui-player-scrubber>: the time bubble, drift, Escape', () => {
   it('the browser taking the touch for scrolling (pointercancel) mid-drag commits the shown preview', async () => {
     const {s, track, tip, r} = await mount();
     const seen = [];
-    s.addEventListener('x3ui-scrub', e => seen.push(e.detail.value));
+    s.addEventListener('x3-scrub', e => seen.push(e.detail.value));
     const y = r.top + r.height / 2;
     await mouse('down', r.left + 10, y);
     await mouse('move', r.left + 120, y);
@@ -508,7 +508,7 @@ describe('<x3ui-player-scrubber>: the time bubble, drift, Escape', () => {
   it('a cancel with no preview (the browser took a vertical swipe before any horizontal travel) commits nothing', async () => {
     const {s, track, r} = await mount();
     const seen = [];
-    s.addEventListener('x3ui-scrub', e => seen.push(e.detail.value));
+    s.addEventListener('x3-scrub', e => seen.push(e.detail.value));
     const y = r.top + r.height / 2;
     let id = 1;
     track.addEventListener('pointerdown', e => { id = e.pointerId; }, {once: true});
@@ -531,7 +531,7 @@ describe('<x3ui-player-scrubber>: the time bubble, drift, Escape', () => {
     try {
       const {s, tip, r} = await mount();
       const seen = [];
-      s.addEventListener('x3ui-scrub', e => seen.push(e.detail.value));
+      s.addEventListener('x3-scrub', e => seen.push(e.detail.value));
       const y = r.top + r.height / 2;
       for (let i = 0; i < 2; i++) { // twice: a second drag still works, and still leaves nothing
         await mouse('down', r.left + 10, y);
@@ -568,7 +568,7 @@ describe('<x3ui-player-scrubber>: the time bubble, drift, Escape', () => {
   });
 });
 
-describe('<x3ui-player-scrubber>: ARIA value updates', () => {
+describe('<x3-player-scrubber>: ARIA value updates', () => {
   let tr2, pos, scrubber, track, muts;
   const mk = async () => {
     const st = {playing: cell(false), position: cell(30), duration: cell(600), rate: cell(1), title: cell('Book')};
@@ -577,10 +577,10 @@ describe('<x3ui-player-scrubber>: ARIA value updates', () => {
     offs = [media.attach(tr2)];
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
-    host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>';
+    host.innerHTML = '<x3-player-scrubber style="width:400px"></x3-player-scrubber>';
     document.body.append(host); wire(host, tr2);
     await sleep(40);
-    scrubber = host.querySelector('x3ui-player-scrubber'); track = scrubber.shadowRoot.querySelector('.track');
+    scrubber = host.querySelector('x3-player-scrubber'); track = scrubber.shadowRoot.querySelector('.track');
     muts = [];
     const mo = new MutationObserver(list => list.forEach(m => muts.push(m.attributeName)));
     mo.observe(track, {attributes: true, attributeFilter: ['aria-valuenow', 'aria-valuetext', 'aria-label', 'aria-valuemin', 'aria-valuemax', 'aria-disabled']});
@@ -735,12 +735,12 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
     await setup();
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
-    host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber><button class="x3-quiet" id="b" data-tip-placement="bottom" data-command="player.toggle"></button><button class="x3-quiet" id="c" data-command="player.forward"></button>';
+    host.innerHTML = '<x3-player-scrubber style="width:400px"></x3-player-scrubber><button class="x3-quiet" id="b" data-tip-placement="bottom" data-command="player.toggle"></button><button class="x3-quiet" id="c" data-command="player.forward"></button>';
     document.body.append(host); wire(host);
     ui.commands.bindAll(host);
     await sleep(60);
-    const scrub = host.querySelector('x3ui-player-scrubber').getBoundingClientRect();
-    const tipEl = () => document.querySelector('x3ui-tooltip');
+    const scrub = host.querySelector('x3-player-scrubber').getBoundingClientRect();
+    const tipEl = () => document.querySelector('x3-tooltip');
     const b = host.querySelector('#b').getBoundingClientRect();
     await mouse('move', b.left + b.width / 2, b.top + b.height / 2);
     expect(await until(() => tipEl()?.matches(':popover-open'), 4000)).to.equal(true);
@@ -832,10 +832,10 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
       await setup();
       host = document.createElement('div');
       host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
-      host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>';
+      host.innerHTML = '<x3-player-scrubber style="width:400px"></x3-player-scrubber>';
       document.body.append(host); wire(host);
       await sleep(40);
-      const s = host.querySelector('x3ui-player-scrubber');
+      const s = host.querySelector('x3-player-scrubber');
       return {s, knob: s.shadowRoot.querySelector('.knob'), rail: s.shadowRoot.querySelector('.rail'), fill: s.shadowRoot.querySelector('.fill')};
     };
     afterEach(() => executeServerCommand('media', {reducedMotion: 'no-preference'}));
@@ -916,11 +916,11 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
       const x = n => container.querySelector(`[data-command="player.${n}"]`).getBoundingClientRect().left;
       expect(x('prev') < x('back') && x('back') < x('toggle') && x('toggle') < x('forward') && x('forward') < x('next'), 'previous ... next, left to right').to.equal(true);
       for (const n of ['prev', 'back', 'forward', 'next']) {
-        const icon = container.querySelector(`[data-command="player.${n}"] x3ui-icon`);
+        const icon = container.querySelector(`[data-command="player.${n}"] x3-icon`);
         expect(icon, `${n} has an icon`).to.not.equal(null);
         expect(getComputedStyle(icon).transform, `${n} is not flipped`).to.be.oneOf(['none', 'matrix(1, 0, 0, 1, 0, 0)']);
       }
-      const scrub = container.querySelector('x3ui-player-scrubber').shadowRoot.querySelector('.track');
+      const scrub = container.querySelector('x3-player-scrubber').shadowRoot.querySelector('.track');
       expect(getComputedStyle(scrub).direction, 'time runs left to right').to.equal('ltr');
       const speed = container.querySelector('#rates');
       expect(speed.getBoundingClientRect().right - speed.firstElementChild.getBoundingClientRect().right, 'the speed row beside it does mirror (starts at the right)').to.be.below(4);

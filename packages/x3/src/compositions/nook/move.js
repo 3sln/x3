@@ -49,7 +49,7 @@ export function begin(nook, {ui, caption, click = false, onTarget}) {
   say.setAttribute('role', 'status');
   const zones = new Map(spots.map(s => [s, el('sp z', vis, s)]));
   const pv = el('sp pv', vis, from);
-  pv.append(doc.createElement('x3ui-icon'));
+  pv.append(doc.createElement('x3-icon'));
   pv.firstChild.setAttribute('key', 'nook');
   root.append(layer);
   layer.showPopover();

@@ -2,7 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 
 // A task list with a hand-built "due date" picker: a plain [popover] positioned with
-// ui.place.track. This is what <x3ui-popover> does for you; build on place directly only for a
+// ui.place.track. This is what <x3-popover> does for you; build on place directly only for a
 // floating element of your own.
 const TASKS = ['Send the quarterly report', 'Book the venue', 'Review the icon set'];
 const DAYS = ['Today', 'Tomorrow', 'Next week', 'No date'];

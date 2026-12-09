@@ -6,10 +6,10 @@ import {animCss} from './motion.js';
 
 // Custom-element hosts position only; their surfaces live on an inner part. The native-overlay
 // rules below must not reach them (components style themselves).
-const X3_HOSTS = 'x3ui-popover,x3ui-menu,x3ui-tooltip,x3ui-toasts';
+const X3_HOSTS = 'x3-popover,x3-menu,x3-tooltip,x3-toasts';
 // Menu items are light-DOM children: their rules live here, not in a ::slotted() rule that any outer
 // author rule (the norm button reset included) would beat across the shadow boundary.
-const M = ':where(x3ui-menu)', I = ':is(button,[role^=menuitem])';
+const M = ':where(x3-menu)', I = ':is(button,[role^=menuitem])';
 
 // CSS comments, kept out of the shipped string:
 //  Safari drops list semantics: add role=list where it matters (or use .x3-prose)
@@ -47,12 +47,12 @@ const NORM = `@layer x3.norm{
 //  .x3-plain: the lightest role, plain muted text (no ground, no box) that underlines on hover; its ::after keeps the hit area.
 //  Icon-only = labelled + a lone icon. Unlabelled icon buttons stay text-shaped (and fail review).
 //  Fields: styled by default; intrinsic width (forms set their own).
-//  Native dialog, styled directly (x3ui-dialog / ui.dialog only enhance it).
+//  Native dialog, styled directly (x3-dialog / ui.dialog only enhance it).
 //  Open/close are CSS transitions (+ @starting-style), not keyframes: no keyframes sheet to share.
 //  Sheet grip (ui.dialog adds it); a plain div, decorative.
 //  Native popovers (SSR / no-JS menus): a float surface; anchored with CSS where supported.
 //  Prose recipe: descriptions, markdown cards, manuscript. Not a utility class.
-//  SSR icons: same look as <x3ui-icon> without JS.
+//  SSR icons: same look as <x3-icon> without JS.
 //  Forced colors: boundaries and states that were drawn with shadow or tint.
 const BASE = `@layer x3.base{
   ${densityCss()}
@@ -86,7 +86,7 @@ const BASE = `@layer x3.base{
   :where(.x3-danger){background-color:var(--x3-danger);color:var(--x3-danger-ink);}
   :where(.x3-plain){padding:0 .25em;font:inherit;}
   ${hover(':where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}:where(.x3-quiet,.x3-plain):where(:hover){color:var(--x3-fg);}:where(.x3-plain:hover){text-decoration:underline;}')}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-label]:has(>x3ui-icon:only-child,>svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-label]:has(>x3-icon:only-child,>svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
   :where(.x3-round){border-radius:var(--x3-radius-full);}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-pressed=true]){background-color:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain):is(:disabled,[aria-disabled=true])){opacity:.45;cursor:not-allowed;}
@@ -157,14 +157,14 @@ const BASE = `@layer x3.base{
   ${M}>${I}:is(:focus-visible,[aria-expanded=true]){background:var(--x3-state-hover);outline-offset:-2px;}
   ${hover(`${M}>${I}:hover{background:var(--x3-state-hover);outline-style:none;}`)}
   ${M}>:is(:disabled,[aria-disabled=true]){color:var(--x3-fg-subtle);--x3-icon-color:currentColor;cursor:default;}
-  ${M}>[aria-checked]::before,:where(x3ui-menu:has(x3ui-icon)>${I}:not(:has(x3ui-icon)))::before{content:"";inline-size:var(--x3-icon-size);flex:none;text-align:center;}
+  ${M}>[aria-checked]::before,:where(x3-menu:has(x3-icon)>${I}:not(:has(x3-icon)))::before{content:"";inline-size:var(--x3-icon-size);flex:none;text-align:center;}
   ${M}>[aria-checked=true]::before{content:"\\2713";content:"\\2713"/"";}
   ${M}>[aria-haspopup=menu]::after{content:"\\203A";content:"\\203A"/"";margin-inline-start:auto;}
-  ${M}>[aria-haspopup=menu]:has(+x3ui-menu:state(flip))::after{content:"\\2039"/"";}
+  ${M}>[aria-haspopup=menu]:has(+x3-menu:state(flip))::after{content:"\\2039"/"";}
   ${M}>hr{margin:var(--x3-space-1) var(--x3-space-3);}
   ${M}>[role=presentation]{padding:var(--x3-space-2) var(--x3-space-3) var(--x3-space-1);font-size:var(--x3-text-xs);
     color:var(--x3-fg-muted);font-weight:var(--x3-weight-strong);letter-spacing:var(--x3-tracking-caps);text-transform:uppercase;}
-  :where(x3ui-menu:state(sheet))>${I}{min-block-size:3rem;padding-inline:var(--x3-space-4);font-size:var(--x3-text-md);}
+  :where(x3-menu:state(sheet))>${I}{min-block-size:3rem;padding-inline:var(--x3-space-4);font-size:var(--x3-text-md);}
 
   @media (forced-colors:active){
     :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger){border:1px solid ButtonText;}

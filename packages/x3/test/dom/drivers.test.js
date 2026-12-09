@@ -17,7 +17,7 @@ import * as fields from '../../src/compositions/adaptive-fields/index.js';
 import * as select from '../../src/compositions/select/index.js';
 import * as feedback from '../../src/compositions/feedback/index.js';
 
-const TAGS = ['x3ui-command-palette', 'x3ui-app-search', 'x3ui-key-hints', 'x3ui-keymap-editor', 'x3ui-toasts', 'x3ui-toolbar', 'x3ui-player-scrubber', 'x3ui-nook-frame'];
+const TAGS = ['x3-command-palette', 'x3-app-search', 'x3-key-hints', 'x3-keymap-editor', 'x3-toasts', 'x3-toolbar', 'x3-player-scrubber', 'x3-nook-frame'];
 const ALL = {pick, 'command-palette': palette, 'app-search': search, keymap, toast, toolbar, 'player-controls': media, 'adaptive-fields': fields, nook};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = [];
@@ -68,18 +68,18 @@ describe('composition drivers', () => {
     const top = toolbar.install(install(document));
     const f = frame(), doc = f.contentDocument, inner = toolbar.install(install(doc));
     expect(inner).to.not.equal(top);
-    doc.body.innerHTML = '<x3ui-toolbar aria-label="T"><button>a</button></x3ui-toolbar>';
-    const bar = doc.querySelector('x3ui-toolbar');
-    expect(bar instanceof f.contentWindow.customElements.get('x3ui-toolbar')).to.equal(true);
+    doc.body.innerHTML = '<x3-toolbar aria-label="T"><button>a</button></x3-toolbar>';
+    const bar = doc.querySelector('x3-toolbar');
+    expect(bar instanceof f.contentWindow.customElements.get('x3-toolbar')).to.equal(true);
     expect(bar.shadowRoot.adoptedStyleSheets.includes(inner.css.toolbar)).to.equal(true);
     expect(bar.shadowRoot.adoptedStyleSheets.includes(top.css.toolbar)).to.equal(false);
   });
 
   it('elements already in the page upgrade with the driver on install', () => {
     const f = frame(), doc = f.contentDocument;
-    doc.body.innerHTML = '<x3ui-app-search></x3ui-app-search>';
+    doc.body.innerHTML = '<x3-app-search></x3-app-search>';
     const s = search.install(install(doc));
-    const el = doc.querySelector('x3ui-app-search');
+    const el = doc.querySelector('x3-app-search');
     expect(el.pick, 'the element found its driver at upgrade').to.be.ok;
     expect(s.sources().map(x => x.id), 'the preferences are a source from the start').to.deep.equal(['preferences']);
   });
@@ -87,8 +87,8 @@ describe('composition drivers', () => {
   it('dispose() forgets the driver: the next install makes a new one, and new elements use it', async () => {
     const f = frame(), doc = f.contentDocument, ui = install(doc), {commands} = ui;
     const a = nook.install(ui);
-    doc.body.innerHTML = '<x3ui-nook-frame app="drv"></x3ui-nook-frame>';
-    const el = doc.querySelector('x3ui-nook-frame');
+    doc.body.innerHTML = '<x3-nook-frame app="drv"></x3-nook-frame>';
+    const el = doc.querySelector('x3-nook-frame');
     expect(a.frame).to.equal(el);
     expect(commands.has('nook.options')).to.equal(true);
     expect(commands.has('nook.toggle'), 'no on/off command where the nook cannot be turned off').to.equal(false);
@@ -137,8 +137,8 @@ describe('the registries are core', () => {
     expect(ui.prefs.cell('t.size').getValue()).to.equal(3);
     await ui.prefs.set('t.size', 5);
     expect(ui.prefs.cell('t.size').getValue()).to.equal(5);
-    expect(f.contentWindow.localStorage.getItem('x3ui:v1:app:app:preferences:t.size')).to.equal('5');
-    f.contentWindow.localStorage.removeItem('x3ui:v1:app:app:preferences:t.size');
+    expect(f.contentWindow.localStorage.getItem('x3:v1:app:app:preferences:t.size')).to.equal('5');
+    f.contentWindow.localStorage.removeItem('x3:v1:app:app:preferences:t.size');
   });
 
   it('every composition works with no options', async () => {
@@ -158,7 +158,7 @@ describe('the registries are core', () => {
     k.change('bare.hello', {keys: ['Alt+H']});
     expect(ui.bindings.keysOf('bare.hello')).to.deep.equal(['Alt+H']);
     // the toolbar binds data-command children to ui.commands
-    doc.body.innerHTML = '<x3ui-toolbar aria-label="T"><button data-command="bare.hello">Hi</button></x3ui-toolbar><x3ui-nook-frame app="bare"></x3ui-nook-frame>';
+    doc.body.innerHTML = '<x3-toolbar aria-label="T"><button data-command="bare.hello">Hi</button></x3-toolbar><x3-nook-frame app="bare"></x3-nook-frame>';
     await sleep(0);
     expect(doc.querySelector('[data-command]').getAttribute('aria-keyshortcuts')).to.equal('Alt+H');
     // the nook shows ui.commands and keeps its options in ui.prefs

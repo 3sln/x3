@@ -56,7 +56,7 @@ export function parseColor(input) {
   }
   m = s.match(/^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)/i);
   if (m) return {l: m[2] ? m[1] / 100 : +m[1], c: +m[3], h: +m[4]};
-  throw new Error(`x3ui: unsupported colour "${input}" (use #hex or oklch())`);
+  throw new Error(`x3: unsupported colour "${input}" (use #hex or oklch())`);
 }
 export function luminance(col) {
   const [r, g, b] = oklchToLin(gamut(col)).map(v => clamp(v, 0, 1));

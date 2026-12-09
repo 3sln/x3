@@ -44,7 +44,7 @@ describe('palette: the commands view', () => {
     expect(palette.open).to.be.a('function');
     expect(installPalette(ui)).to.equal(palette);
     expect('palette' in ui).to.equal(false);
-    expect(customElements.get('x3ui-command-palette')).to.be.a('function');
+    expect(customElements.get('x3-command-palette')).to.be.a('function');
     expect(cmds.has('palette.open')).to.equal(true);
     expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Mod+K', 'Mod+Shift+P']);
     ui.bindings.remap('palette.open', ['Alt+Shift+J']);
@@ -266,7 +266,7 @@ describe('palette: the commands view', () => {
   });
 });
 
-describe('palette: <x3ui-command-palette>', () => {
+describe('palette: <x3-command-palette>', () => {
   const mount = html => {
     const t = document.createElement('div');
     t.innerHTML = html;
@@ -277,7 +277,7 @@ describe('palette: <x3ui-command-palette>', () => {
   };
 
   it('is hidden, registers palette.open from its keys and opens', async () => {
-    const el = mount('<x3ui-command-palette keys="Alt+Shift+J"></x3ui-command-palette>');
+    const el = mount('<x3-command-palette keys="Alt+Shift+J"></x3-command-palette>');
     expect(getComputedStyle(el).display).to.equal('none');
     expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+J']);
     reg({name: 't.el', label: 'From element', run() {}});
@@ -290,8 +290,8 @@ describe('palette: <x3ui-command-palette>', () => {
   });
 
   it('review bug 1: removing a second palette element leaves palette.open working', async () => {
-    const a = mount('<x3ui-command-palette keys="Alt+Shift+J"></x3ui-command-palette>');
-    const b = mount('<x3ui-command-palette keys="Alt+Shift+K"></x3ui-command-palette>');
+    const a = mount('<x3-command-palette keys="Alt+Shift+J"></x3-command-palette>');
+    const b = mount('<x3-command-palette keys="Alt+Shift+K"></x3-command-palette>');
     expect(cmds.depth('palette.open')).to.equal(3); // the service's, a's and b's
     expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+K']);
     b.remove();
@@ -304,7 +304,7 @@ describe('palette: <x3ui-command-palette>', () => {
   });
 
   it('show-unavailable lists unavailable commands dimmed', async () => {
-    const el = mount('<x3ui-command-palette show-unavailable></x3ui-command-palette>');
+    const el = mount('<x3-command-palette show-unavailable></x3-command-palette>');
     reg({name: 't.dis', label: 'Disabled one', disabled: 'no way', run() {}});
     p = el.palette;
     p.open();

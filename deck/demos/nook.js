@@ -48,7 +48,7 @@ export default driver => {
         .tabbar > *{flex:1;display:grid;place-items:center;min-block-size:3rem;padding:0;border:0;background:none;font:inherit;text-decoration:none;color:inherit;cursor:pointer}
         .tabbar [aria-current]{color:var(--x3-accent-text);font-weight:600}
       </style>
-      <x3ui-nook-frame app="nook-reading-demo" optional default="off" style="display:contents">
+      <x3-nook-frame app="nook-reading-demo" optional default="off" style="display:contents">
         <div class="appbar">Reading</div>
         <div class="rd">
           <div style="display:flex;gap:var(--x3-space-2);flex-wrap:wrap">
@@ -61,7 +61,7 @@ export default driver => {
         <dialog aria-label="Reader"><div style="display:grid;gap:var(--x3-space-3);max-inline-size:24rem;padding-block-end:4rem">
           <h2 style="margin:0;font-size:var(--x3-text-lg)"></h2>
           <p style="margin:0">It was late when the last train left. The nook is still in its corner, under the scrim, until you close the reader.</p></div></dialog>
-      </x3ui-nook-frame>`;
+      </x3-nook-frame>`;
     // the tabs are this page's own: they mark the current section and never navigate the deck
     app.addEventListener('click', e => {
       const a = e.target.closest?.('.tabbar a');
@@ -70,7 +70,7 @@ export default driver => {
       goTo(a.hash.slice(1));
     }, {signal});
     const say = narrate();
-    const $ = s => doc.querySelector(s), frame = $('x3ui-nook-frame'), reader = $('dialog');
+    const $ = s => doc.querySelector(s), frame = $('x3-nook-frame'), reader = $('dialog');
     const books = ['The Long Road', 'Quiet Rivers', 'Paper Moons'];
     const last = cell(books[0]), size = cell('M'), section = cell('library');
     const inLibrary = derive([section], v => v === 'library'), inSearch = derive([section], v => v === 'search');
@@ -114,7 +114,7 @@ export default driver => {
       'left-center': 'the middle of the left edge', 'right-center': 'the middle of the right edge', 'top-center': 'the middle of the top edge', 'bottom-center': 'the middle of the bottom edge'};
     const state = () => frame.mode;
     let was = state(), at = frame.position;
-    frame.addEventListener('x3ui-nook-change', () => {
+    frame.addEventListener('x3-nook-change', () => {
       const now = state(), moved = frame.position !== at;
       at = frame.position;
       if (now === was && moved && now === 'on') return say(`The nook is in ${names[at]}. The bars pad themselves there with --x3-nook-inset-${at}, so nothing in them is covered.`);

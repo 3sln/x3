@@ -128,10 +128,10 @@ describe('@3sln/x3/overlay: the shared top overlay', () => {
       expect(b.clicks).to.equal(1);
     };
     // the lease button sits bottom-left; the surfaces are anchored to cover that spot
-    const over = el => { el.style.cssText += ';--x3ui-popover-max-inline-size:100vw;max-inline-size:100vw;max-block-size:100vh;inline-size:100vw;block-size:100vh'; return el; };
+    const over = el => { el.style.cssText += ';--x3-popover-max-inline-size:100vw;max-inline-size:100vw;max-block-size:100vh;inline-size:100vw;block-size:100vh'; return el; };
 
     for (const where of ['light', 'shadow']) {
-      for (const tag of ['x3ui-popover', 'x3ui-menu']) {
+      for (const tag of ['x3-popover', 'x3-menu']) {
         it(`${tag} opened in ${where === 'light' ? 'the page' : 'a shadow root'} stays under the toolbar`, async () => {
           const {b} = lease();
           const host = where === 'light' ? document.body : shadowHost();
@@ -149,13 +149,13 @@ describe('@3sln/x3/overlay: the shared top overlay', () => {
     it('the select popup (in the select\'s shadow root) stays under the toolbar', async () => {
       const {b} = lease();
       b.style.cssText = 'position:fixed;inset:5rem auto auto 1rem;inline-size:12rem;block-size:3rem'; // right under the select: its popup opens over it
-      const sel = document.createElement('x3ui-select');
+      const sel = document.createElement('x3-select');
       sel.options = [{value: 'a', label: 'Apple'}, {value: 'b', label: 'Banana'}];
       sel.style.cssText = 'position:fixed;inset:1rem auto auto 1rem;inline-size:12rem';
       document.body.append(sel); cleanup.push(() => sel.remove());
       await frames(2);
       await check(b, () => sel.show());
-      const pop = sel.shadowRoot.querySelector('x3ui-popover');
+      const pop = sel.shadowRoot.querySelector('x3-popover');
       expect(pop.matches(':popover-open')).to.equal(true);
     });
 
@@ -164,7 +164,7 @@ describe('@3sln/x3/overlay: the shared top overlay', () => {
       b.style.cssText = 'position:fixed;inset:2rem auto auto 1rem;inline-size:12rem;block-size:6rem'; // its bottom edge is where the tooltip above the target sits
       const t = mk('<button data-tip="Tip text" style="position:fixed;inset:8rem auto auto 1rem;inline-size:12rem;block-size:2rem">target</button>');
       t.dispatchEvent(new PointerEvent('pointerover', {bubbles: true, composed: true, pointerType: 'mouse'}));
-      expect(await until(() => document.querySelector('x3ui-tooltip:popover-open'), 3000)).to.be.ok;
+      expect(await until(() => document.querySelector('x3-tooltip:popover-open'), 3000)).to.be.ok;
       const low = () => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.bottom - 6) === b; };
       expect(await until(low)).to.equal(true);
       b.click();
@@ -174,7 +174,7 @@ describe('@3sln/x3/overlay: the shared top overlay', () => {
     it('a layer inside the overlay\'s own content does not make it re-raise', async () => {
       const {b} = lease();
       await frames(3); // the lease's own open toggle has been delivered
-      const el = document.createElement('x3ui-popover');
+      const el = document.createElement('x3-popover');
       el.setAttribute('presentation', 'popover');
       el.innerHTML = '<p>inside</p>';
       overlay(ui).element.append(el);
@@ -192,7 +192,7 @@ describe('@3sln/x3/overlay: the shared top overlay', () => {
       lease();
       const root = shadowHost();
       const els = [];
-      for (let i = 0; i < 30; i++) { const e = document.createElement('x3ui-popover'); e.setAttribute('presentation', 'popover'); e.innerHTML = 'p'; root.append(e); els.push(e); }
+      for (let i = 0; i < 30; i++) { const e = document.createElement('x3-popover'); e.setAttribute('presentation', 'popover'); e.innerHTML = 'p'; root.append(e); els.push(e); }
       let toggles = 0;
       const ac = new AbortController(); cleanup.push(() => ac.abort());
       document.addEventListener('toggle', () => toggles++, {capture: true, signal: ac.signal});

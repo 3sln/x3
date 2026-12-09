@@ -1,4 +1,4 @@
-// Vietnamese (vi) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Vietnamese (vi) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = Cài đặt; Search = Tìm kiếm; Back = Quay lại; Undo = Hoàn tác;
 // Skip = Bỏ qua; Next = Tiếp; Done = Xong; Cancel = Hủy; Close = Đóng; Dismiss = Ẩn; Discard = Bỏ; Reset = Đặt lại;
 // On/Off = Bật/Tắt; Remove = Xóa; shortcut = phím tắt; quick item = mục nhanh; command = lệnh; group = nhóm;
@@ -6,7 +6,7 @@
 // draft = bản nháp; tour = hướng dẫn; tile = ô; Let go = Thả tay.
 // Address: bạn.  Keys: Ctrl, Alt, Shift, Win, Phím cách, Esc, Tab, Enter, Backspace, Delete, Home, End, Page Up, Page Down.
 export default {
-  x3ui: {
+  x3: {
     App: 'Ứng dụng',
     Cancel: 'Hủy',
     Close: 'Đóng',
@@ -27,7 +27,7 @@ export default {
     '{#} items': {other: '{#} mục'},
     '{#} selected': {other: 'Đã chọn {#}'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'Thêm phím tắt',
     'Command palette': 'Bảng lệnh',
     Commands: 'Lệnh',
@@ -35,7 +35,7 @@ export default {
     'Run a command…': 'Chạy một lệnh…',
     '{keys} adds a shortcut to the highlighted command': '{keys} thêm phím tắt cho lệnh đang được tô sáng',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'Đang tải…',
     'Something went wrong': 'Đã xảy ra lỗi',
     'a command surface is open': 'đang mở một bảng lệnh',
@@ -46,7 +46,7 @@ export default {
     unavailable: 'không khả dụng',
     'unknown command': 'lệnh không xác định',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'Thêm tệp đính kèm',
     'Added: {names}.': 'Đã thêm: {names}.',
     'App screenshot': 'Ảnh chụp ứng dụng',
@@ -97,7 +97,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name} quá lớn (giới hạn là {size}).',
     '{name} removed.': 'Đã xóa {name}.',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': 'Thêm phím tắt cho {label}',
     'Add shortcut': 'Thêm phím tắt',
     'Add shortcut for {label}': 'Thêm phím tắt cho {label}',
@@ -211,7 +211,7 @@ export default {
     '{n} more': 'Còn {n}',
     '{others} also changed: it held {keys}': '{others} cũng đã thay đổi: trước đó dùng {keys}',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "Chuyển sang phải",
     "Move to left side": "Chuyển sang trái",
     "Click for the menu and search. Hold Alt for shortcuts.": "Nhấp để mở menu và tìm kiếm. Giữ Alt để xem phím tắt.",
@@ -304,7 +304,7 @@ export default {
     '{n} matches': 'Số kết quả khớp: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}. Phím mũi tên để di chuyển, Enter để đặt, Esc để hủy.',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'Đã ở mức tối đa',
     'At minimum': 'Đã ở mức tối thiểu',
     'Back from {title}': 'Quay lại từ {title}',
@@ -340,7 +340,7 @@ export default {
     'use at most {#} characters': {other: 'dùng tối đa {#} ký tự'},
     '{#} results': {other: '{#} kết quả'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {other: 'Lùi {#} giây'},
     'End of chapter': 'Hết chương',
     'Forward {#} seconds': {other: 'Tiến {#} giây'},
@@ -357,7 +357,7 @@ export default {
     '{#} minutes': {other: '{#} phút'},
     '{current} of {total}': '{current} / {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'Đã đặt lại tất cả cài đặt',
     'Back to Preferences': 'Quay lại Cài đặt',
     'Filter preferences': 'Lọc cài đặt',
@@ -381,7 +381,7 @@ export default {
     'Undo reset': 'Hoàn tác đặt lại',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} mở cài đặt đang được tô sáng tại nơi ứng dụng lưu cài đặt đó',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'Chọn một tùy chọn',
     'Could not load options': 'Không thể tải các tùy chọn',
     'Filter options': 'Lọc tùy chọn',
@@ -391,7 +391,7 @@ export default {
     'Search options': 'Tìm kiếm tùy chọn',
     '{#} matches': {other: '{#} kết quả khớp'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "Kết thúc hướng dẫn",
     Done: 'Xong',
     'Guided tour': 'Hướng dẫn',
@@ -399,7 +399,7 @@ export default {
     "Got it": "Đã hiểu",
     "{current} of {total}": "{current}/{total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Nhấp vào nook hoặc nhấn {keys} để mở menu.',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'Kéo nook đến vị trí khác, hoặc chọn Di chuyển nook trong tùy chọn nook ({keys}).',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Giữ {alt} để xem mục nhanh được đánh số. {keys} chạy một mục mà không cần mở gì.',

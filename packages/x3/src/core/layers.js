@@ -8,7 +8,7 @@
 //
 // Wiring in install(): `ui.layers = createLayers(document)`, one per window.
 
-const NOT_A_LAYER = 'x3ui-tooltip,x3ui-toasts,[data-x3-layer=none]';
+const NOT_A_LAYER = 'x3-tooltip,x3-toasts,[data-x3-layer=none]';
 
 export function createLayers(doc) {
   const win = doc.defaultView;

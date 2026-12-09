@@ -106,8 +106,8 @@ describe('nook position: orientation and the remembered spot', () => {
     await p.size(800, 390);
     expect(p.f.position, 'a corner carries over').to.equal('top-left');
     await p.f.setPosition('top-center');
-    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:ph:preferences:nook.landscape'))).to.equal('top-center');
-    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:ph:preferences:nook.portrait'))).to.equal('top-left');
+    expect(JSON.parse(localStorage.getItem('x3:v1:app:ph:preferences:nook.landscape'))).to.equal('top-center');
+    expect(JSON.parse(localStorage.getItem('x3:v1:app:ph:preferences:nook.portrait'))).to.equal('top-left');
     await p.size(390, 800);
     expect(p.f.position, 'portrait kept its own').to.equal('top-left');
     await p.f.setPosition('left-center');
@@ -175,7 +175,7 @@ describe('nook position: moving it by keyboard and mouse', () => {
   it('Move nook is an item of nook options, and the command is listed', async () => {
     p = await phone(390, 800);
     await p.f.open('options');
-    const m = p.f.root.querySelector('x3ui-menu');
+    const m = p.f.root.querySelector('x3-menu');
     await until(() => m.open);
     [...m.querySelectorAll(':scope > button')].find(b => b.textContent.trim() === 'Move nook').click();
     expect(await until(() => p.f.root.querySelector('.mv .z'))).to.not.equal(null);
@@ -206,7 +206,7 @@ describe('nook position: openMenu({anchor}) reuses the menu from an app\'s own c
     expect(p.doc.activeElement, 'the control has focus').to.equal(more);
     const m = await p.f.openMenu({anchor: more});
     expect(m, 'the menu, though the handle is off').to.not.equal(null);
-    const pop = p.f.root.querySelector('x3ui-popover.menu');
+    const pop = p.f.root.querySelector('x3-popover.menu');
     expect(await until(() => pop.open)).to.equal(true);
     expect(pop.getAttribute('placement'), 'toward the room: above a control at the bottom').to.equal('top');
     expect(more.getAttribute('aria-expanded')).to.equal('true');
@@ -251,7 +251,7 @@ describe('nook position: the keyboard layer follows the edge', () => {
 });
 
 describe('nook position: spots the app blocks (P5.52)', () => {
-  const stored = o => JSON.parse(localStorage.getItem(`x3ui:v1:app:ph:preferences:nook.${o}`));
+  const stored = o => JSON.parse(localStorage.getItem(`x3:v1:app:ph:preferences:nook.${o}`));
   const zones = () => [...p.f.root.querySelectorAll('.mv .z')].map(z => z.dataset.pos);
 
   it('a blocked spot is never offered: not in `spots`, not outlined by Move nook, not reached by its arrows; each orientation has its own list', async () => {
@@ -290,7 +290,7 @@ describe('nook position: spots the app blocks (P5.52)', () => {
   });
 
   it('an unknown stored value (an older version) is treated the same way', async () => {
-    localStorage.setItem('x3ui:v1:app:ph:preferences:nook.landscape', JSON.stringify('top-center-ish'));
+    localStorage.setItem('x3:v1:app:ph:preferences:nook.landscape', JSON.stringify('top-center-ish'));
     p = await phone(800, 390);
     expect(SPOTS.landscape.includes(p.f.position), 'a real spot').to.equal(true);
     expect(['auto', ...SPOTS.landscape], 'the preferences layer drops a value that is not an option').to.include(p.f.prefs.landscape);
@@ -308,8 +308,8 @@ describe('nook position: spots the app blocks (P5.52)', () => {
 });
 
 describe('nook: on by default, and the app decides whether it can be turned off (P5.52)', () => {
-  const key = 'x3ui:v1:app:ph:preferences:nook.enabled';
-  const optionsText = async () => { await p.f.open('options'); await until(() => p.f.root.querySelector('x3ui-menu')); return p.f.root.querySelector('x3ui-menu').textContent; };
+  const key = 'x3:v1:app:ph:preferences:nook.enabled';
+  const optionsText = async () => { await p.f.open('options'); await until(() => p.f.root.querySelector('x3-menu')); return p.f.root.querySelector('x3-menu').textContent; };
 
   it('on by default, with no attribute at all, and not optional', async () => {
     p = await phone(390, 800);

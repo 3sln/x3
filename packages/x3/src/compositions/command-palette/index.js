@@ -1,4 +1,4 @@
-// @3sln/x3/command-palette: the view of `ui.commands` over a pick. `install(ui).open()`, `<x3ui-command-palette>`
+// @3sln/x3/command-palette: the view of `ui.commands` over a pick. `install(ui).open()`, `<x3-command-palette>`
 // and the `palette.open` command (Mod+K, Mod+Shift+P, remappable) all open the same surface.
 //
 // Sections are command groups (groups that hold something live because of the current flags come first,
@@ -22,7 +22,7 @@ const ADD_CSS = `${hover('.line:not(:hover) .row[aria-selected=false]+.act{visib
 
 /** The commands source for a pick: `run(text)` lists or filters `ui.commands`. */
 export function commandsSource(ui, {showUnavailable = false, label, order = 5} = {}) {
-  const commands = ui.commands, P = f => ui.i18n.text(ui.doc.body, f, 'x3ui.command-palette');
+  const commands = ui.commands, P = f => ui.i18n.text(ui.doc.body, f, 'x3.command-palette');
   const list = () => commands.list().filter(s => s.listed && s.label && (s.enabled || showUnavailable));
   const api = {
     id: 'commands', order, label: label ?? (() => P(t => t('Commands'))), list,
@@ -50,7 +50,7 @@ export function commandsSource(ui, {showUnavailable = false, label, order = 5} =
 
 /**
  * The palette for `ui`: `{open(text), close(), pick, css, dispose()}`. Registers `palette.open` (+ shortcuts) and
- * defines `<x3ui-command-palette>`. Options: {keymap (the keymap driver: rows get "Add shortcut"), shortcuts,
+ * defines `<x3-command-palette>`. Options: {keymap (the keymap driver: rows get "Add shortcut"), shortcuts,
  * showUnavailable, presentation, placeholder, recents}.
  */
 export function install(ui, options = {}) {
@@ -58,7 +58,7 @@ export function install(ui, options = {}) {
 }
 
 export function createPalette(ui, {keymap = null, shortcuts = KEYS, showUnavailable = false, presentation = 'auto', placeholder, recents = 'palette'} = {}) {
-  const {commands, bindings} = ui, P = f => ui.i18n.text(ui.doc.body, f, 'x3ui.command-palette');
+  const {commands, bindings} = ui, P = f => ui.i18n.text(ui.doc.body, f, 'x3.command-palette');
   const src = commandsSource(ui, {showUnavailable});
   const offs = [];
   let pick = null, after = null, shown = '';
@@ -83,7 +83,7 @@ export function createPalette(ui, {keymap = null, shortcuts = KEYS, showUnavaila
     if (keymap) {
       const root = pick.host.shadowRoot;
       root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet(ui, ADD_CSS)];
-      pick.hint(t => t('{keys} adds a shortcut to the highlighted command', {keys: bindings.format('Alt+Enter')}), 'x3ui.command-palette');
+      pick.hint(t => t('{keys} adds a shortcut to the highlighted command', {keys: bindings.format('Alt+Enter')}), 'x3.command-palette');
       // capture at the root, so the field's own Enter never sees it
       root.addEventListener('keydown', e => {
         const name = pick.active?.id;
@@ -124,18 +124,18 @@ export function createPalette(ui, {keymap = null, shortcuts = KEYS, showUnavaila
   };
   offs.push(commands.configure({ask: name => api.ask(name)}));
   const off = shortcuts === false ? () => {} : commands.register({
-    name: 'palette.open', label: ui.i18n.cell(ui.doc.body, t => t('Command palette'), 'x3ui.command-palette'), icon: 'command', group: ui.i18n.cell(ui.doc.body, t => t('App'), 'x3ui'), keys: shortcuts,
+    name: 'palette.open', label: ui.i18n.cell(ui.doc.body, t => t('Command palette'), 'x3.command-palette'), icon: 'command', group: ui.i18n.cell(ui.doc.body, t => t('App'), 'x3'), keys: shortcuts,
     allowInEditable: true, listed: false, run: () => api.open(),
-    priority: -10, // below <x3ui-app-search>'s Mod+K (priority 0): with both loaded Mod+K opens search; palette keeps Mod+Shift+P
+    priority: -10, // below <x3-app-search>'s Mod+K (priority 0): with both loaded Mod+K opens search; palette keeps Mod+Shift+P
   });
   return api;
 }
 
 function define(win) {
-  if (win.customElements.get('x3ui-command-palette')) return;
-  // <x3ui-command-palette keys="Mod+K, Mod+Shift+P" show-unavailable presentation="dialog">: its own palette, so
+  if (win.customElements.get('x3-command-palette')) return;
+  // <x3-command-palette keys="Mod+K, Mod+Shift+P" show-unavailable presentation="dialog">: its own palette, so
   // removing a second element leaves the first (and `palette.open`) intact: command registrations stack.
-  win.customElements.define('x3ui-command-palette', class extends win.HTMLElement {
+  win.customElements.define('x3-command-palette', class extends win.HTMLElement {
     #p = null;
     get palette() { return this.#p; }
     open(text) { this.#p?.open(text); }

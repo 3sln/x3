@@ -31,7 +31,7 @@ export const SCOPED_KEYS = {
 const SLEEP = ['off', '15', '30', 'chapter'];
 
 /** `text(tr => tr('Play'))` in the media scope as a cell: re-read after every i18n refresh. */
-const playerText = ui => f => ui.i18n.cell(ui.doc.documentElement, f, 'x3ui.player-controls');
+const playerText = ui => f => ui.i18n.cell(ui.doc.documentElement, f, 'x3.player-controls');
 
 export function playerCommands(ui, tr, {prefix = 'player', when, focused, skip = [10, 30], rates = RATES, quick, keys = {}} = {}) {
   const T = playerText(ui), root = ui.doc.documentElement;
@@ -63,7 +63,7 @@ export function playerCommands(ui, tr, {prefix = 'player', when, focused, skip =
         options: local(() => rates.map(r => ({value: r, label: `${ui.i18n.number(root, r)}×`})))}]},
   ];
   if (tr.setSleep) {
-    const label = v => ui.i18n.text(root, t => (v === 'off' ? t('Off') : v === 'chapter' ? t('End of chapter') : t('{#} minutes', {count: +v}).singular('{#} minute')), 'x3ui.player-controls');
+    const label = v => ui.i18n.text(root, t => (v === 'off' ? t('Off') : v === 'chapter' ? t('End of chapter') : t('{#} minutes', {count: +v}).singular('{#} minute')), 'x3.player-controls');
     defs.push({verb: 'sleep', priority: 61, label: T(t => t('Sleep timer')), icon: 'timer', run: p => tr.setSleep(p.sleep),
       params: [{id: 'sleep', type: 'choice', label: T(t => t('Sleep timer')), default: derive([tr.sleep], s => s ?? 'off'),
         options: local(() => SLEEP.map(value => ({value, label: label(value)})))}]});

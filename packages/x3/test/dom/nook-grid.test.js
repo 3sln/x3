@@ -15,10 +15,10 @@ const ui = install(document, {app: 'grid'});
 const search = installSearch(ui);
 const nook = installNook(ui, {search});
 const made = [], offs = [];
-const menuOf = f => f.root.querySelector('x3ui-popover.menu');
+const menuOf = f => f.root.querySelector('x3-popover.menu');
 const tiles = f => [...menuOf(f).querySelectorAll('.tile')];
 const tile = (f, name, quick = false) => [...menuOf(f).querySelectorAll(quick ? '.qr .tile' : '.groups .tile')].find(t => t.dataset.name === name);
-const sections = f => [...menuOf(f).querySelectorAll('.groups .gs')].map(s => [s.querySelector('.gh').textContent, s.querySelector('.gh x3ui-icon')?.getAttribute('key') ?? null]);
+const sections = f => [...menuOf(f).querySelectorAll('.groups .gs')].map(s => [s.querySelector('.gh').textContent, s.querySelector('.gh x3-icon')?.getAttribute('key') ?? null]);
 const head = (f, sel) => menuOf(f)?.querySelector('.pk > div')?.shadowRoot?.querySelector(sel); // the header: the search field's row
 const found = f => [...(menuOf(f)?.querySelector('.pk > div')?.shadowRoot.querySelectorAll('.row') ?? [])];
 const key = (el, k, init = {}) => el.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true, ...init}));
@@ -26,7 +26,7 @@ const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activ
 const preference = id => ui.prefs.cell(id).getValue();
 
 function mount() {
-  const f = document.createElement('x3ui-nook-frame');
+  const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'grid');
   f.setAttribute('optional', '');
   f.innerHTML = '<main><input id="field"></main>';
@@ -60,15 +60,15 @@ afterEach(async () => {
   for (const f of made) f.root?.querySelectorAll(':popover-open').forEach(p => p.hidePopover());
   offs.splice(0).forEach(f => f());
   for (const el of made.splice(0)) el.remove();
-  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3:v1:')) localStorage.removeItem(k);
   playing.setValue(false);
   ran.length = 0;
   await frames(2);
 });
 
 const open = async () => {
-  localStorage.setItem('x3ui:v1:app:grid:preferences:nook.hinted', 'true');
-  localStorage.setItem('x3ui:v1:app:grid:preferences:nook.view', '"grid"'); // this file is the grid layout (nook-view.test.js: the list)
+  localStorage.setItem('x3:v1:app:grid:preferences:nook.hinted', 'true');
+  localStorage.setItem('x3:v1:app:grid:preferences:nook.view', '"grid"'); // this file is the grid layout (nook-view.test.js: the list)
   sample();
   const f = mount();
   await frames(2);
@@ -232,7 +232,7 @@ describe('nook menu: the keyboard', () => {
 });
 
 describe('nook menu: trial round 2', () => {
-  const tipUp = () => [...document.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open'));
+  const tipUp = () => [...document.querySelectorAll('x3-tooltip')].some(t => t.matches(':popover-open'));
 
   it('a tile that takes focus on its own (the menu opening, search clearing) shows no tooltip over the heading above it', async () => {
     const {f} = await open();
@@ -253,7 +253,7 @@ describe('nook menu: trial round 2', () => {
     const {f} = await open();
     await sleep(500);
     const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
-    const tip = () => [...document.querySelectorAll('x3ui-tooltip')].find(t => t.matches(':popover-open'));
+    const tip = () => [...document.querySelectorAll('x3-tooltip')].find(t => t.matches(':popover-open'));
     let seen = 0;
     for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowLeft']) {
       await sendKeys({press: k}); // real keys: focus a key moved rings (a synthetic one is not a key to the browser)
@@ -294,12 +294,12 @@ describe('nook menu: the app\'s search inside it', () => {
     expect(await until(() => found(f).some(r => r.textContent.includes('Find a book')))).to.equal(true);
     const row = found(f).find(r => r.querySelector('.t').textContent.includes('Find a book'));
     expect(row.querySelector('.s').textContent, 'group, then description').to.equal('Library · Search the library by title');
-    expect(row.querySelector('.s x3ui-icon').getAttribute('key'), 'the group\'s icon').to.equal('library');
+    expect(row.querySelector('.s x3-icon').getAttribute('key'), 'the group\'s icon').to.equal('library');
     type('font');
     expect(await until(() => found(f).length === 1)).to.equal(true);
     const line = found(f)[0].closest('.line');
     expect(line.classList.contains('c')).to.equal(true);
-    const sel = line.querySelector('.ctl x3ui-select');
+    const sel = line.querySelector('.ctl x3-select');
     expect(sel, 'a live control beside the option').to.be.ok;
     expect(line.querySelector('.ctl').contains(found(f)[0]), 'never inside the option').to.equal(false);
     await until(() => sel.shadowRoot);
@@ -321,7 +321,7 @@ describe('nook menu: the app\'s search inside it', () => {
 
 describe('nook menu: a tile\'s own menu', () => {
   const context = t => t.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, composed: true, clientX: 10, clientY: 10}));
-  const tileMenu = f => menuOf(f).querySelector('x3ui-menu');
+  const tileMenu = f => menuOf(f).querySelector('x3-menu');
   const items = f => [...(tileMenu(f)?.querySelectorAll('[role^=menuitem]:not(.bk)') ?? [])].map(b => b.textContent.trim());
 
   it('the card: Back, then the name once as its only heading, then the description, smaller and quieter, then the actions', async () => {
@@ -362,7 +362,7 @@ describe('nook menu: a tile\'s own menu', () => {
     expect(await until(() => !tileMenu(f)), 'Back closes the card').to.equal(true);
     expect(menuOf(f).open).to.equal(true);
     context(t);
-    expect(await until(() => tileMenu(f)?.open && f.root.activeElement?.closest?.('x3ui-menu'))).to.be.ok;
+    expect(await until(() => tileMenu(f)?.open && f.root.activeElement?.closest?.('x3-menu'))).to.be.ok;
     key(f.root.activeElement, 'Escape');
     expect(await until(() => !menuOf(f).open), 'Escape closes the whole menu').to.equal(true);
   });
@@ -370,7 +370,7 @@ describe('nook menu: a tile\'s own menu', () => {
   it('the options from the menu\'s header: Back and Backspace return to the menu; opened by themselves they have no Back', async () => {
     const {f} = await open();
     head(f, '.opt').click();
-    const opts = () => [...f.root.children].find(e => e.localName === 'x3ui-menu');
+    const opts = () => [...f.root.children].find(e => e.localName === 'x3-menu');
     expect(await until(() => opts()?.open)).to.equal(true);
     expect(menuOf(f).open, 'the menu gave way').to.equal(false);
     const bk = opts().querySelector(':scope > .bk');
@@ -397,9 +397,9 @@ describe('nook menu: a tile\'s own menu', () => {
     expect(bk.hidden).to.equal(false);
     expect(head(f, '.crumb').checkVisibility(), 'one Back: the field\'s own crumb is not shown').to.equal(false);
     expect(head(f, 'input').placeholder, 'the field names the question').to.not.equal('Search…');
-    expect(getComputedStyle(bk.querySelector('x3ui-icon')).scale, 'not mirrored in LTR').to.be.oneOf(['none', '1']);
+    expect(getComputedStyle(bk.querySelector('x3-icon')).scale, 'not mirrored in LTR').to.be.oneOf(['none', '1']);
     document.documentElement.dir = 'rtl';
-    try { expect(getComputedStyle(bk.querySelector('x3ui-icon')).scale, 'mirrored in RTL').to.equal('-1 1'); } finally { document.documentElement.dir = ''; }
+    try { expect(getComputedStyle(bk.querySelector('x3-icon')).scale, 'mirrored in RTL').to.equal('-1 1'); } finally { document.documentElement.dir = ''; }
     bk.click();
     expect(await until(() => !menuOf(f).hasAttribute('data-q')), 'back to the grid').to.equal(true);
     expect(menuOf(f).open).to.equal(true);

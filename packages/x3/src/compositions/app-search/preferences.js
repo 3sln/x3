@@ -10,7 +10,7 @@ const text = v => String(read(v) ?? '');
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export function preferencesSource(ui, {id = 'preferences', label, order = 50} = {}) {
-  const prefs = ui.prefs, fl = adaptiveFields(ui), S = f => ui.i18n.text(ui.doc.body, f, 'x3ui.preferences'), wired = new WeakSet();
+  const prefs = ui.prefs, fl = adaptiveFields(ui), S = f => ui.i18n.text(ui.doc.body, f, 'x3.preferences'), wired = new WeakSet();
   const toRow = d => {
     const v = prefs.cell(d.id).getValue(), st = prefs.status(d.id).getValue();
     const hint = st.state === 'pending' ? S(t => t('Saving…')) : st.state === 'error' ? S(t => t('Not saved: {reason}', {reason: st.reason})) : '';
@@ -52,7 +52,7 @@ export function preferencesSource(ui, {id = 'preferences', label, order = 50} = 
       if (!wired.has(p)) {
         wired.add(p);
         const keys = ui.bindings.format('Mod+Enter');
-        p.hint(t => t('{keys} opens the highlighted preference where the app keeps it', {keys}), 'x3ui.preferences');
+        p.hint(t => t('{keys} opens the highlighted preference where the app keeps it', {keys}), 'x3.preferences');
         root.addEventListener('keydown', e => {
           const r = p.active, i = p.input, end = i.selectionStart === i.value.length && i.selectionEnd === i.value.length;
           const want = (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) || (e.key === 'ArrowRight' && end && !e.shiftKey);

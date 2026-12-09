@@ -1,4 +1,4 @@
-// Simplified Chinese (zh-Hans) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Simplified Chinese (zh-Hans) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = 设置; Search = 搜索; Back = 返回; Undo = 撤销; Skip = 跳过;
 // Next = 下一步; Done = 完成; Cancel = 取消; Close = 关闭; Reset = 重置; On/Off = 开启/关闭; Shortcut = 快捷键;
 // Quick item = 常用项; Command = 命令; Command palette = 命令面板; Group = 分组; Menu = 菜单; Run = 运行;
@@ -6,7 +6,7 @@
 // Tour = 导览; Let go = 松手; Tap = 轻点; Swipe/Slide = 滑动; nook = nook.
 // Address: 你.  Keys: Ctrl, Alt, Shift, Win, 空格, Esc, Tab, Enter, Backspace, Delete, Home, End, Page Up, Page Down, 方向键.
 export default {
-  x3ui: {
+  x3: {
     App: '应用',
     Cancel: '取消',
     Close: '关闭',
@@ -27,7 +27,7 @@ export default {
     '{#} items': {other: '{#} 项'},
     '{#} selected': {other: '已选择 {#} 项'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': '添加快捷键',
     'Command palette': '命令面板',
     Commands: '命令',
@@ -35,7 +35,7 @@ export default {
     'Run a command…': '运行命令…',
     '{keys} adds a shortcut to the highlighted command': '按 {keys} 为突出显示的命令添加快捷键',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': '正在加载…',
     'Something went wrong': '出了点问题',
     'a command surface is open': '命令界面已打开',
@@ -46,7 +46,7 @@ export default {
     unavailable: '不可用',
     'unknown command': '未知命令',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': '添加附件',
     'Added: {names}.': '已添加：{names}。',
     'App screenshot': '应用截图',
@@ -97,7 +97,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name} 过大（上限为 {size}）。',
     '{name} removed.': '已移除 {name}。',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': '为 {label} 添加快捷键',
     'Add shortcut': '添加快捷键',
     'Add shortcut for {label}': '为 {label} 添加快捷键',
@@ -211,7 +211,7 @@ export default {
     '{n} more': '另外 {n} 个',
     '{others} also changed: it held {keys}': '{others} 也已更改：它原先使用 {keys}',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "移到右侧",
     "Move to left side": "移到左侧",
     "Click for the menu and search. Hold Alt for shortcuts.": "点击打开菜单和搜索，按住 Alt 查看快捷方式。",
@@ -304,7 +304,7 @@ export default {
     '{n} matches': '匹配项：{n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}。方向键移动，Enter 放置，Esc 取消。',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': '已达最大值',
     'At minimum': '已达最小值',
     'Back from {title}': '从 {title} 返回',
@@ -340,7 +340,7 @@ export default {
     'use at most {#} characters': {other: '最多 {#} 个字符'},
     '{#} results': {other: '{#} 个结果'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {other: '后退 {#} 秒'},
     'End of chapter': '本章结束时',
     'Forward {#} seconds': {other: '前进 {#} 秒'},
@@ -357,7 +357,7 @@ export default {
     '{#} minutes': {other: '{#} 分钟'},
     '{current} of {total}': '{current} / {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': '已重置所有设置',
     'Back to Preferences': '返回设置',
     'Filter preferences': '筛选设置',
@@ -381,7 +381,7 @@ export default {
     'Undo reset': '撤销重置',
     '{keys} opens the highlighted preference where the app keeps it': '按 {keys} 可在应用存放该设置的位置打开突出显示的设置',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': '选择一个选项',
     'Could not load options': '无法加载选项',
     'Filter options': '筛选选项',
@@ -391,7 +391,7 @@ export default {
     'Search options': '搜索选项',
     '{#} matches': {other: '{#} 个匹配项'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "结束导览",
     Done: '完成',
     'Guided tour': '导览',
@@ -399,7 +399,7 @@ export default {
     "Got it": "知道了",
     "{current} of {total}": "{current}/{total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': '点按 nook 或按 {keys} 打开菜单。',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': '将 nook 拖到其他位置，或在 nook 选项（{keys}）中选择“移动 nook”。',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': '按住 {alt} 可查看带编号的常用项。按 {keys} 可直接运行其中一项，无需打开任何内容。',

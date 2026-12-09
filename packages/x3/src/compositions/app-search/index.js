@@ -1,10 +1,10 @@
-// @3sln/x3/app-search: a registry apps plug result sources into, and `<x3ui-app-search>` over a pick.
+// @3sln/x3/app-search: a registry apps plug result sources into, and `<x3-app-search>` over a pick.
 // `const search = install(ui, {engine})` returns the driver and defines the element:
 //
 //   search.provide({id, label, search(text, {signal}) {...}})        a retrieving source (may stream)
 //   search.provide({id, label, documents: () => docs, open(doc)})    a source of documents an engine indexes
 //   search.configure({engine})                                       lexical() by default; the APP decides
-//   search.open(text)  /  <x3ui-app-search commands>                      the dialog / the inline field
+//   search.open(text)  /  <x3-app-search commands>                      the dialog / the inline field
 //
 // `ui.commands` are results (`>`, the top hit) and `ui.prefs` a section of their own, with their live controls.
 // Sources are sections: scores are never compared across them. Failure, timeout and "still searching"
@@ -75,7 +75,7 @@ function createSearch(ui) {
       for await (const p of out) {
         const part = p.hits ? p : {hits: p};
         const names = part.failed?.join(', ');
-        yield {rows: rowsOf(part.hits), replace: part.replace, note: names && `${names} ${ui.i18n.text(ui.doc.body, tr => tr('unavailable'), 'x3ui.pick')}`};
+        yield {rows: rowsOf(part.hits), replace: part.replace, note: names && `${names} ${ui.i18n.text(ui.doc.body, tr => tr('unavailable'), 'x3.pick')}`};
       }
     };
   }
@@ -229,11 +229,11 @@ function createSearch(ui) {
   return api;
 }
 
-// <x3ui-app-search [commands] [sources="a,b"] [presentation="inline|dialog|sheet"] [keys="Mod+K"] [placeholder] [label]>
+// <x3-app-search [commands] [sources="a,b"] [presentation="inline|dialog|sheet"] [keys="Mod+K"] [placeholder] [label]>
 // Inline by default: a visible field with its results beneath, and Tab leaves it (no scope chips, so no trap).
 function define(win) {
-  if (win.customElements.get('x3ui-app-search')) return;
-  win.customElements.define('x3ui-app-search', class X3Search extends win.HTMLElement {
+  if (win.customElements.get('x3-app-search')) return;
+  win.customElements.define('x3-app-search', class X3Search extends win.HTMLElement {
     connectedCallback() {
       const g = n => this.getAttribute(n) ?? undefined;
       const presentation = g('presentation') ?? 'inline', inline = presentation === 'inline';
@@ -243,7 +243,7 @@ function define(win) {
       const opts = {
         container: this, commands: this.hasAttribute('commands'), placeholder: g('placeholder'), label: g('label') ?? undefined,
         sources: g('sources')?.split(',').map(s => s.trim()),
-        onPick: (row, meta) => this.dispatchEvent(new CustomEvent('x3ui-pick', {bubbles: true, composed: true, detail: {...meta, row}})),
+        onPick: (row, meta) => this.dispatchEvent(new CustomEvent('x3-pick', {bubbles: true, composed: true, detail: {...meta, row}})),
       };
       const p = this.pick = search.pick({
         ...opts, presentation, collapsible: inline,
@@ -263,7 +263,7 @@ function define(win) {
       const keys = (g('keys') ?? 'Mod+K').split(',').map(k => k.trim()).filter(Boolean);
       const cmds = ui.commands;
       this.off = keys.length ? cmds.register({
-        name: `appSearch.open${this.id ? `.${this.id}` : ''}`, label: ui.i18n.cell(this, tr => tr('Search'), 'x3ui'), icon: 'search', group: ui.i18n.cell(this, tr => tr('App'), 'x3ui'),
+        name: `appSearch.open${this.id ? `.${this.id}` : ''}`, label: ui.i18n.cell(this, tr => tr('Search'), 'x3'), icon: 'search', group: ui.i18n.cell(this, tr => tr('App'), 'x3'),
         keys, allowInEditable: true, listed: false, run: () => {
           if (!inline) return p.open();
           // An inline field the page hides (a phone layout) cannot take focus: the palette, if loaded, answers.

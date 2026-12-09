@@ -1,4 +1,4 @@
-// <x3ui-command-keybinding> (defined by commands.install) and the palette's "Add shortcut" row action.
+// <x3-command-keybinding> (defined by commands.install) and the palette's "Add shortcut" row action.
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
@@ -26,11 +26,11 @@ const mount = html => {
 const keysOf = el => [...el.shadowRoot.querySelectorAll('kbd')].map(k => k.textContent);
 const text = el => el.shadowRoot.textContent;
 
-describe('<x3ui-command-keybinding>', () => {
+describe('<x3-command-keybinding>', () => {
   it('is defined by commands.install and shows the first shortcut for the platform in <kbd part="key">', async () => {
-    expect(customElements.get('x3ui-command-keybinding')).to.be.a('function');
+    expect(customElements.get('x3-command-keybinding')).to.be.a('function');
     later(ui.commands.register({name: 'kb.bold', label: 'Bold', keys: ['Mod+B', 'Mod+Shift+B'], run() {}}));
-    const el = mount('Press <x3ui-command-keybinding command="kb.bold"></x3ui-command-keybinding> to bold.');
+    const el = mount('Press <x3-command-keybinding command="kb.bold"></x3-command-keybinding> to bold.');
     expect(keysOf(el)).to.deep.equal([mac ? '⌘B' : 'Ctrl+B']);
     expect(el.shadowRoot.querySelector('kbd').getAttribute('part')).to.equal('key');
     expect(el.hasAttribute('aria-hidden')).to.equal(false);
@@ -39,7 +39,7 @@ describe('<x3ui-command-keybinding>', () => {
 
   it('show="all" lists every plain shortcut with a separator; a sequence reads "G then H"', async () => {
     later(ui.commands.register({name: 'kb.home', label: 'Go home', keys: ['g h', 'Alt+H'], run() {}}));
-    const el = mount('<x3ui-command-keybinding command="kb.home" show="all"></x3ui-command-keybinding>');
+    const el = mount('<x3-command-keybinding command="kb.home" show="all"></x3-command-keybinding>');
     expect(text(el)).to.equal(`G then H or ${mac ? '⌥H' : 'Alt+H'}`);
     el.setAttribute('separator', ' / ');
     expect(text(el)).to.equal(`G then H / ${mac ? '⌥H' : 'Alt+H'}`);
@@ -47,7 +47,7 @@ describe('<x3ui-command-keybinding>', () => {
 
   it('follows remaps, added and removed bindings; unbound it renders nothing and matches :state(unbound)', async () => {
     later(ui.commands.register({name: 'kb.archive', label: 'Archive', run() {}}));
-    const el = mount('<x3ui-command-keybinding command="kb.archive" show="all"></x3ui-command-keybinding>');
+    const el = mount('<x3-command-keybinding command="kb.archive" show="all"></x3-command-keybinding>');
     expect(text(el)).to.equal('');
     expect(el.matches(':state(unbound)')).to.equal(true);
     const id = keymap.add({command: 'kb.archive', keys: 'Alt+A'});
@@ -64,7 +64,7 @@ describe('<x3ui-command-keybinding>', () => {
     ui.flags.define('kb.reading', {label: 'Reading'});
     later(() => ui.flags.set('kb.reading', false));
     later(ui.commands.register({name: 'kb.next', label: 'Next', keys: ['n', {keys: 'Space', when: ui.flags.cell('kb.reading')}], run() {}}));
-    const el = mount('<x3ui-command-keybinding command="kb.next" show="live"></x3ui-command-keybinding>');
+    const el = mount('<x3-command-keybinding command="kb.next" show="live"></x3-command-keybinding>');
     expect(keysOf(el)).to.deep.equal(['N'], 'records with args or a condition elsewhere are not the command as it is… N only');
     ui.flags.set('kb.reading', true);
     await settle();
@@ -73,7 +73,7 @@ describe('<x3ui-command-keybinding>', () => {
 
   it('speaks the element\'s language', async () => {
     later(ui.commands.register({name: 'kb.big', label: 'Bigger', keys: ['Shift+Space'], run() {}}));
-    const el = mount('<x3ui-command-keybinding lang="es" command="kb.big"></x3ui-command-keybinding>');
+    const el = mount('<x3-command-keybinding lang="es" command="kb.big"></x3-command-keybinding>');
     await until(() => text(el).includes('Espacio')); // the Spanish catalogue loads on demand
     expect(text(el)).to.include(mac ? '⇧' : 'Mayús').and.include('Espacio');
   });
@@ -86,7 +86,7 @@ describe('palette: Add shortcut', () => {
   };
   afterEach(async () => {
     palette.close();
-    for (const d of document.querySelectorAll('dialog')) if (d.querySelector('x3ui-keymap-editor')) d.close();
+    for (const d of document.querySelectorAll('dialog')) if (d.querySelector('x3-keymap-editor')) d.close();
     await settle();
   });
 
@@ -101,8 +101,8 @@ describe('palette: Add shortcut', () => {
     expect(sel.getAttribute('aria-description')).to.include('adds a shortcut');
     expect(palette.pick.input.getAttribute('aria-description')).to.include('shortcut');
     b.click();
-    await until(() => !palette.pick.isOpen && document.querySelector('dialog[open] x3ui-keymap-editor'));
-    const ed = document.querySelector('dialog[open] x3ui-keymap-editor');
+    await until(() => !palette.pick.isOpen && document.querySelector('dialog[open] x3-keymap-editor'));
+    const ed = document.querySelector('dialog[open] x3-keymap-editor');
     expect(ed, 'the editor opens in a dialog').to.not.equal(null);
     await ed.ready;
     expect(ed.shadowRoot.activeElement?.dataset.f).to.equal('add:kb.target');
@@ -113,10 +113,10 @@ describe('palette: Add shortcut', () => {
     later(ui.commands.register({name: 'kb.target', label: 'kb.target thing', run: () => ran++}));
     await open();
     palette.pick.input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', altKey: true, bubbles: true, composed: true, cancelable: true}));
-    await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
+    await until(() => document.querySelector('dialog[open] x3-keymap-editor'));
     await settle();
     expect(ran).to.equal(0);
-    const ed = document.querySelector('dialog[open] x3ui-keymap-editor');
+    const ed = document.querySelector('dialog[open] x3-keymap-editor');
     await ed.ready;
     expect(ed.shadowRoot.activeElement?.dataset.f).to.equal('add:kb.target');
     // the user can record straight away

@@ -1,8 +1,8 @@
-// @3sln/x3/select: <x3ui-select>, a choice control that replaces the native <select>: a combobox trigger, a listbox in a
+// @3sln/x3/select: <x3-select>, a choice control that replaces the native <select>: a combobox trigger, a listbox in a
 // popover (a bottom sheet on small screens), a filter that appears when the list is long, option icons and details, and
 // custom rendering. Form-associated: name, value, required, disabled, reset and restore, :invalid.
 //
-//   <x3ui-select name="size" placeholder="Size"><option>Small</option><option selected>Large</option></x3ui-select>
+//   <x3-select name="size" placeholder="Size"><option>Small</option><option selected>Large</option></x3-select>
 //   el.options = [{value, label, icon?, detail?, disabled?, why?, group?}] | cell of those | (query, {signal}) => options
 //
 // The trigger is `role=combobox` (select-only pattern); focus stays on it while the popup is open, with
@@ -36,9 +36,9 @@ export const SELECT_CSS = `
 @container (max-inline-size:9ch){.value>.ic{display:none}} /* then the option icon goes before the label truncates */
 .chev{flex:none;color:var(--x3-fg-muted);--x3-icon-size:1.25rem}
 .ic{flex:none;display:inline-grid;place-items:center;--x3-icon-size:1.25rem}
-x3ui-popover::part(surface){display:flex;flex-direction:column;overflow:hidden}
-x3ui-popover:not(:state(sheet))::part(surface){padding:0}
-x3ui-popover:state(sheet){min-block-size:min(var(--x3sel-keep,0px),calc(100dvh - var(--x3-keyboard-inset,0px) - 3rem))} /* while the filter has text the sheet keeps the height it had, so the field stays put */
+x3-popover::part(surface){display:flex;flex-direction:column;overflow:hidden}
+x3-popover:not(:state(sheet))::part(surface){padding:0}
+x3-popover:state(sheet){min-block-size:min(var(--x3sel-keep,0px),calc(100dvh - var(--x3-keyboard-inset,0px) - 3rem))} /* while the filter has text the sheet keeps the height it had, so the field stays put */
 .filter{position:relative;flex:none;padding:var(--x3-space-1)}
 .filter[hidden]{display:none}
 .filter input{inline-size:100%;box-sizing:border-box;padding-inline-start:2.1rem}
@@ -63,7 +63,7 @@ mark{background:none;color:inherit;font-weight:var(--x3-weight-strong);text-deco
 .msg{flex:none;padding:var(--x3-space-4);text-align:center;color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .msg:empty{display:none}
 .err{display:none;align-items:center;gap:var(--x3-space-1);padding-block-start:var(--x3-space-1);font-size:var(--x3-text-sm);overflow-wrap:anywhere;--x3-icon-size:1rem}
-.err x3ui-icon{flex:none}
+.err x3-icon{flex:none}
 @media (forced-colors:active){
 .trigger[aria-invalid=true]~.err{display:flex;color:CanvasText}
 .trigger[aria-invalid=true]{border-width:2px}
@@ -72,7 +72,7 @@ mark{background:none;color:inherit;font-weight:var(--x3-weight-strong);text-deco
 .o{forced-color-adjust:none}
 @layer x3.base{.o[aria-selected=true]:not([data-active]){background:Canvas!important;color:CanvasText!important;outline:2px solid Highlight;outline-offset:-2px}} /* the base sheet forces every selected thing to Highlight, !important in its layer: this must be in that layer, more specific */
 .o[data-active]{background:Highlight;color:HighlightText}
-.o :is(.d,.t,.ic,.ck),.o :is(.d,.t,.ic,.ck) x3ui-icon{color:inherit}
+.o :is(.d,.t,.ic,.ck),.o :is(.d,.t,.ic,.ck) x3-icon{color:inherit}
 .o[aria-disabled=true]{color:GrayText}
 .o[aria-disabled=true][data-active]{color:HighlightText}
 .sep{border-color:CanvasText}
@@ -80,10 +80,10 @@ mark{background:none;color:inherit;font-weight:var(--x3-weight-strong);text-deco
 }
 `;
 
-const SCOPE = 'x3ui.select';
+const SCOPE = 'x3.select';
 let uid = 0;
 
-/** The select driver for `ui`: defines `<x3ui-select>`; `{css: {select}, dispose()}`. */
+/** The select driver for `ui`: defines `<x3-select>`; `{css: {select}, dispose()}`. */
 export function install(ui, options = {}) {
   return single('select', ui, options, () => ({css: {select: sheet(ui, SELECT_CSS)}, dispose() {}}), define);
 }
@@ -100,7 +100,7 @@ const rec = o => {
 };
 
 function define(win) {
-  if (win.customElements.get('x3ui-select')) return;
+  if (win.customElements.get('x3-select')) return;
   const doc = win.document;
   const h = (tag, attrs = {}, ...kids) => {
     const el = doc.createElement(tag);
@@ -111,7 +111,7 @@ function define(win) {
   const iconEl = (icon, cls = 'ic') => {
     if (icon == null || icon === '') return null;
     const el = h('span', {class: cls, part: 'icon', 'aria-hidden': 'true'});
-    el.append(typeof icon === 'string' ? h('x3ui-icon', {key: icon}) : icon.cloneNode(true));
+    el.append(typeof icon === 'string' ? h('x3-icon', {key: icon}) : icon.cloneNode(true));
     return el;
   };
   const mark = (text, q) => {
@@ -119,7 +119,7 @@ function define(win) {
     return i < 0 ? text : [text.slice(0, i), h('mark', {part: 'match'}, text.slice(i, i + q.length)), text.slice(i + q.length)];
   };
 
-  win.customElements.define('x3ui-select', class X3Select extends win.HTMLElement {
+  win.customElements.define('x3-select', class X3Select extends win.HTMLElement {
     static formAssociated = true;
     static get observedAttributes() { return ['value', 'disabled', 'required', 'placeholder', 'aria-label', 'aria-description', 'aria-describedby', 'aria-labelledby', 'aria-invalid', 'aria-errormessage']; }
 
@@ -139,14 +139,14 @@ function define(win) {
       const id = this.#id;
       this.#valueEl = h('span', {class: 'value', part: 'value'});
       this.#trigger = h('div', {class: 'trigger', part: 'trigger', role: 'combobox', tabindex: '0', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-controls': `${id}-l`},
-        this.#valueEl, h('span', {class: 'chev', part: 'chevron', 'aria-hidden': 'true'}, h('x3ui-icon', {key: 'chevron-down'})));
+        this.#valueEl, h('span', {class: 'chev', part: 'chevron', 'aria-hidden': 'true'}, h('x3-icon', {key: 'chevron-down'})));
       this.#filter = h('input', {part: 'filter', type: 'text', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': `${id}-l`, 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false'});
-      this.#filterBox = h('div', {class: 'filter', part: 'filter-box', hidden: ''}, h('span', {class: 'si', 'aria-hidden': 'true'}, h('x3ui-icon', {key: 'search'})), this.#filter);
+      this.#filterBox = h('div', {class: 'filter', part: 'filter-box', hidden: ''}, h('span', {class: 'si', 'aria-hidden': 'true'}, h('x3-icon', {key: 'search'})), this.#filter);
       this.#list = h('div', {class: 'list', part: 'list', role: 'listbox', id: `${id}-l`});
       this.#msg = h('div', {class: 'msg', part: 'message', role: 'status'});
       this.#count = h('div', {class: 'x3-sr-only', role: 'status', 'aria-live': 'polite'});
-      this.#err = h('div', {class: 'err', part: 'error', 'aria-hidden': 'true'}, h('x3ui-icon', {key: 'error'}), this.#errText = h('span'));
-      this.#pop = h('x3ui-popover', {part: 'popup', exportparts: 'surface:popup-surface', role: 'none', placement: 'bottom-start'}, this.#filterBox, this.#list, this.#msg, this.#count);
+      this.#err = h('div', {class: 'err', part: 'error', 'aria-hidden': 'true'}, h('x3-icon', {key: 'error'}), this.#errText = h('span'));
+      this.#pop = h('x3-popover', {part: 'popup', exportparts: 'surface:popup-surface', role: 'none', placement: 'bottom-start'}, this.#filterBox, this.#list, this.#msg, this.#count);
       root.append(this.#trigger, this.#err, this.#pop);
       this.#pop.opened = () => this.#opened();
       this.#pop.addEventListener('toggle', e => this.#toggled(e.newState === 'open'));
@@ -218,7 +218,7 @@ function define(win) {
         this.#ready = true;
         this.shadowRoot.adoptedStyleSheets = [...ui.css.shadow, driverOf('select', this)?.css.select].filter(Boolean);
         this.#unwatch = i18n.watch(this, () => this.#sync());
-      } else if (DEV && !ui) console.warn('x3ui-select: install(document) from @3sln/x3, then @3sln/x3/select, first.');
+      } else if (DEV && !ui) console.warn('x3-select: install(document) from @3sln/x3, then @3sln/x3/select, first.');
       if (isCell(this.#src)) this.#off = this.#src.onDirty(() => this.#fromSrc());
       this.#mo = new win.MutationObserver(() => { if (!this.#src) this.#fromKids(); });
       this.#mo.observe(this, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['value', 'label', 'disabled', 'selected', 'data-detail', 'data-icon', 'data-why']});
@@ -298,7 +298,7 @@ function define(win) {
     #name() {
       const t = this.#trigger;
       if (!t) return;
-      const root = this.getRootNode(), words = n => { let out = ''; const walk = x => { if (x === this || x.localName === 'x3ui-select') return; if (x.nodeType === 3) out += x.data; else for (const c of x.childNodes) walk(c); }; walk(n); return out.replace(/\s+/g, ' ').trim(); }; // a wrapping label's text without this select's own options
+      const root = this.getRootNode(), words = n => { let out = ''; const walk = x => { if (x === this || x.localName === 'x3-select') return; if (x.nodeType === 3) out += x.data; else for (const c of x.childNodes) walk(c); }; walk(n); return out.replace(/\s+/g, ' ').trim(); }; // a wrapping label's text without this select's own options
       const texts = ids => ids?.split(/\s+/).map(i => { const e = root.getElementById?.(i); return e ? words(e) : ''; }).filter(Boolean) ?? [];
       const text = ids => texts(ids).join(' ');
       const name = (this.getAttribute('aria-label') ?? (this.hasAttribute('aria-labelledby') ? text(this.getAttribute('aria-labelledby')) : [...this.labels].map(words).join(' '))).trim();
@@ -329,7 +329,7 @@ function define(win) {
       pres && (pres !== 'auto' || !this.#touch) ? this.#pop.setAttribute('presentation', pres) : this.#touch ? this.#pop.setAttribute('presentation', 'sheet') : mouse ? this.#pop.setAttribute('presentation', 'popover') : this.#pop.removeAttribute('presentation'); // a mouse open is a popover even in a narrow frame
       this.#filter.placeholder = String(i18n.text(this, tr => tr('Search options'), SCOPE));
       this.#pop.style.minInlineSize = `${this.#trigger.offsetWidth}px`;
-      this.#pop.style.setProperty('--x3ui-popover-max-inline-size', `max(22rem,${this.#trigger.offsetWidth}px)`);
+      this.#pop.style.setProperty('--x3-popover-max-inline-size', `max(22rem,${this.#trigger.offsetWidth}px)`);
       this.#filter.setAttribute('aria-label', String(i18n.text(this, tr => tr('Filter options'), SCOPE)));
       if (this.#fn) this.#load(''); else { this.#state = 'ready'; this.#render(); }
     }
@@ -403,7 +403,7 @@ function define(win) {
         const reason = r.disabled && r.why;
         el.append(iconEl(r.icon) ?? (this.#iconCol ? h('span', {class: 'ic gap', 'aria-hidden': 'true'}) : ''), h('span', {class: 'txt'}, h('span', {class: 't', part: 'label'}, ...[].concat(mark(r.label, q))), sub && h('span', {class: 'd', part: 'detail', 'aria-hidden': reason ? 'true' : null}, ...[].concat(r.disabled ? sub : mark(sub, q)))));
       }
-      el.append(h('span', {class: 'ck', part: 'check', 'aria-hidden': 'true'}, h('x3ui-icon', {key: 'check'})));
+      el.append(h('span', {class: 'ck', part: 'check', 'aria-hidden': 'true'}, h('x3-icon', {key: 'check'})));
       return el;
     }
     #rowAt(e) { const o = e.target.closest?.('.o'); return o ? this.#rows.indexOf(o) : -1; }

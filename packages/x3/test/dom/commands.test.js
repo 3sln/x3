@@ -24,9 +24,9 @@ const mount = html => {
 };
 const count = type => { const n = {n: 0}; const f = () => n.n++; reg.addEventListener(type, f); offs.push(() => reg.removeEventListener(type, f)); return n; };
 
-describe('<x3ui-command>: lifecycle', () => {
+describe('<x3-command>: lifecycle', () => {
   it('registers by being in the DOM and unregisters when removed (no observers)', () => {
-    const h = mount('<x3ui-command name="t.a" label="Alpha" group="Test" icon="star" description="d" aliases="first, one"></x3ui-command>');
+    const h = mount('<x3-command name="t.a" label="Alpha" group="Test" icon="star" description="d" aliases="first, one"></x3-command>');
     const s = reg.get('t.a');
     expect(s).to.include({label: 'Alpha', group: 'Test', icon: 'star', description: 'd', listed: true});
     expect('kind' in s || 'value' in s || 'checked' in s).to.equal(false);
@@ -39,7 +39,7 @@ describe('<x3ui-command>: lifecycle', () => {
   });
 
   it('id works like name, and a late name attribute registers', () => {
-    const h = mount('<x3ui-command id="t.id" label="By id"></x3ui-command><x3ui-command label="Late"></x3ui-command>');
+    const h = mount('<x3-command id="t.id" label="By id"></x3-command><x3-command label="Late"></x3-command>');
     expect(reg.get('t.id').label).to.equal('By id');
     h.lastElementChild.setAttribute('name', 't.late');
     expect(reg.get('t.late').label).to.equal('Late');
@@ -49,8 +49,8 @@ describe('<x3ui-command>: lifecycle', () => {
   });
 
   it('review bug 1: duplicates stack, and removing the newest pops back to the survivor', () => {
-    const a = mount('<x3ui-command name="t.dup" label="A"></x3ui-command>');
-    const b = mount('<x3ui-command name="t.dup" label="B"></x3ui-command>');
+    const a = mount('<x3-command name="t.dup" label="A"></x3-command>');
+    const b = mount('<x3-command name="t.dup" label="B"></x3-command>');
     expect(reg.get('t.dup').label).to.equal('B');
     b.remove();
     expect(reg.has('t.dup')).to.equal(true);
@@ -60,8 +60,8 @@ describe('<x3ui-command>: lifecycle', () => {
   });
 
   it('review bug 1: removing the older duplicate keeps the newest live', () => {
-    const a = mount('<x3ui-command name="t.dup2" label="A"></x3ui-command>');
-    mount('<x3ui-command name="t.dup2" label="B"></x3ui-command>');
+    const a = mount('<x3-command name="t.dup2" label="A"></x3-command>');
+    mount('<x3-command name="t.dup2" label="B"></x3-command>');
     a.remove();
     expect(reg.get('t.dup2').label).to.equal('B');
     expect(reg.depth('t.dup2')).to.equal(1);
@@ -70,15 +70,15 @@ describe('<x3ui-command>: lifecycle', () => {
   it('review bug 1: a JS registration and an element stack together', () => {
     const off = reg.register({name: 't.mix', label: 'JS', run: () => {}});
     offs.push(off);
-    const h = mount('<x3ui-command name="t.mix" label="El"></x3ui-command>');
+    const h = mount('<x3-command name="t.mix" label="El"></x3-command>');
     expect(reg.get('t.mix').label).to.equal('El');
     h.remove();
     expect(reg.get('t.mix').label).to.equal('JS');
   });
 
   it('review bug 6: a state attribute (disabled) is a patch, not a re-registration', async () => {
-    const lower = mount('<x3ui-command name="t.tog" label="Lower"></x3ui-command>');
-    const h = mount('<x3ui-command name="t.tog" label="Top"></x3ui-command>');
+    const lower = mount('<x3-command name="t.tog" label="Lower"></x3-command>');
+    const h = mount('<x3-command name="t.tog" label="Top"></x3-command>');
     await tick();
     const registry = count('registry'), change = count('change');
     const rec = reg.get('t.tog');
@@ -96,8 +96,8 @@ describe('<x3ui-command>: lifecycle', () => {
   });
 
   it('a label or keys attribute patches in place and keeps its stack position', async () => {
-    const lower = mount('<x3ui-command name="t.pos" label="Lower" keys="Alt+Shift+Y"></x3ui-command>');
-    mount('<x3ui-command name="t.pos" label="Top"></x3ui-command>');
+    const lower = mount('<x3-command name="t.pos" label="Lower" keys="Alt+Shift+Y"></x3-command>');
+    mount('<x3-command name="t.pos" label="Top"></x3-command>');
     await tick();
     const registry = count('registry');
     lower.firstElementChild.setAttribute('label', 'Changed');
@@ -111,7 +111,7 @@ describe('<x3ui-command>: lifecycle', () => {
   });
 
   it('review bug 2: `hidden` keeps the app meaning; `unlisted` is what hides it from lists', () => {
-    const h = mount('<x3ui-command name="t.hid" label="Hidden attr" hidden></x3ui-command><x3ui-command name="t.unl" label="Unlisted" unlisted></x3ui-command>');
+    const h = mount('<x3-command name="t.hid" label="Hidden attr" hidden></x3-command><x3-command name="t.unl" label="Unlisted" unlisted></x3-command>');
     expect(reg.get('t.hid').listed).to.equal(true);
     expect(reg.get('t.unl').listed).to.equal(false);
     expect(reg.list().filter(s => s.listed).map(s => s.name)).to.include('t.hid').and.not.include('t.unl');
@@ -123,7 +123,7 @@ describe('<x3ui-command>: lifecycle', () => {
   });
 
   it('quick, disabled (its text is the reason), keys with Comma', () => {
-    mount('<x3ui-command name="t.q1" quick></x3ui-command><x3ui-command name="t.q2" quick="90" disabled="Start a book first" keys="Mod+Comma, F9"></x3ui-command>');
+    mount('<x3-command name="t.q1" quick></x3-command><x3-command name="t.q2" quick="90" disabled="Start a book first" keys="Mod+Comma, F9"></x3-command>');
     expect(reg.get('t.q1').quick).to.equal(true);
     expect(reg.get('t.q2').quick).to.equal(90);
     expect(reg.get('t.q2')).to.include({enabled: false, unavailable: 'Start a book first'});
@@ -131,14 +131,14 @@ describe('<x3ui-command>: lifecycle', () => {
   });
 });
 
-describe('<x3ui-command>: x3ui-invoke', () => {
+describe('<x3-command>: x3-invoke', () => {
   it('fires a composed, bubbling event with the detail, from inside a shadow root too', async () => {
     const host = mount('<div></div>').firstElementChild;
     const root = host.attachShadow({mode: 'open'});
-    root.innerHTML = '<x3ui-command name="t.sh" label="In shadow"></x3ui-command>';
+    root.innerHTML = '<x3-command name="t.sh" label="In shadow"></x3-command>';
     const seen = [];
     let first = null;
-    document.addEventListener('x3ui-invoke', e => { seen.push(e); first = e.composedPath()[0]; }, {once: true});
+    document.addEventListener('x3-invoke', e => { seen.push(e); first = e.composedPath()[0]; }, {once: true});
     const r = await reg.invoke('t.sh', 'hello', {source: 'test'});
     expect(r.ok).to.equal(true);
     const e = seen[0];
@@ -150,18 +150,18 @@ describe('<x3ui-command>: x3ui-invoke', () => {
   });
 
   it('manual trigger with a payload goes through the same path', async () => {
-    const el = mount('<x3ui-command name="t.man" label="Manual"></x3ui-command>').firstElementChild;
+    const el = mount('<x3-command name="t.man" label="Manual"></x3-command>').firstElementChild;
     let detail;
-    el.addEventListener('x3ui-invoke', e => { detail = e.detail; });
+    el.addEventListener('x3-invoke', e => { detail = e.detail; });
     await el.invoke({id: 7});
     expect(detail).to.include({name: 't.man', source: 'api'});
     expect(detail.payload).to.deep.equal({id: 7});
   });
 
   it('a dispatch: the element holds no state; kind, checked, value and <option> children mean nothing to it', async () => {
-    const h = mount('<x3ui-command name="t.d1" label="Theme" kind="toggle" checked value="a"><option value="a">A</option></x3ui-command>');
+    const h = mount('<x3-command name="t.d1" label="Theme" kind="toggle" checked value="a"><option value="a">A</option></x3-command>');
     const el = h.firstElementChild, got = [];
-    el.addEventListener('x3ui-invoke', e => got.push(e.detail));
+    el.addEventListener('x3-invoke', e => got.push(e.detail));
     const s = reg.get('t.d1');
     for (const k of ['kind', 'checked', 'value', 'options']) expect(k in s, k).to.equal(false);
     await reg.invoke('t.d1', {theme: 'dark'});
@@ -171,9 +171,9 @@ describe('<x3ui-command>: x3ui-invoke', () => {
   });
 
   it('a disabled or flag-gated element is refused and never fires', async () => {
-    const el = mount('<x3ui-command name="t.off" disabled="Not yet"></x3ui-command>').firstElementChild;
+    const el = mount('<x3-command name="t.off" disabled="Not yet"></x3-command>').firstElementChild;
     let fired = 0;
-    el.addEventListener('x3ui-invoke', () => fired++);
+    el.addEventListener('x3-invoke', () => fired++);
     const refused = [];
     reg.addEventListener('refused', e => refused.push(e.detail.why));
     expect((await reg.invoke('t.off')).ok).to.equal(false);
@@ -187,7 +187,7 @@ describe('<x3ui-command>: x3ui-invoke', () => {
   it('when reads flags; JS registrations use run, not the event', async () => {
     flags.define('t.flag', {label: 'Flag is up'});
     // the `when` attribute reads the document's ui.flags (see install() below); this registry's flags come in as a cell
-    mount('<x3ui-command name="t.when" label="Gated"></x3ui-command>').firstElementChild.when = flags.cell('t.flag');
+    mount('<x3-command name="t.when" label="Gated"></x3-command>').firstElementChild.when = flags.cell('t.flag');
     expect(reg.get('t.when')).to.include({enabled: false, unavailable: 'needs: Flag is up'});
     flags.set('t.flag');
     offs.push(() => flags.set('t.flag', false));
@@ -195,8 +195,8 @@ describe('<x3ui-command>: x3ui-invoke', () => {
     let ran = 0, evs = 0;
     offs.push(reg.register({name: 't.js', run: () => ran++}));
     const l = () => evs++;
-    document.addEventListener('x3ui-invoke', l);
-    offs.push(() => document.removeEventListener('x3ui-invoke', l));
+    document.addEventListener('x3-invoke', l);
+    offs.push(() => document.removeEventListener('x3-invoke', l));
     await reg.invoke('t.js');
     expect([ran, evs]).to.deep.equal([1, 0]);
   });
@@ -206,10 +206,10 @@ describe('keys: default bindings, remappable', () => {
   it('a keys attribute runs the command; the survivor takes the key back after a duplicate leaves', async () => {
     const seen = [];
     const l = e => seen.push(e.target.getAttribute('label'));
-    document.addEventListener('x3ui-invoke', l);
-    offs.push(() => document.removeEventListener('x3ui-invoke', l));
-    mount('<x3ui-command name="t.key" label="A" keys="Alt+Shift+K"></x3ui-command>');
-    const b = mount('<x3ui-command name="t.key" label="B" keys="Alt+Shift+K"></x3ui-command>');
+    document.addEventListener('x3-invoke', l);
+    offs.push(() => document.removeEventListener('x3-invoke', l));
+    mount('<x3-command name="t.key" label="A" keys="Alt+Shift+K"></x3-command>');
+    const b = mount('<x3-command name="t.key" label="B" keys="Alt+Shift+K"></x3-command>');
     document.body.focus();
     await sendKeys({press: 'Alt+Shift+K'});
     b.remove();
@@ -220,9 +220,9 @@ describe('keys: default bindings, remappable', () => {
   it('remapping through the key-bindings driver moves the binding; a disabled command ignores its key', async () => {
     const seen = [];
     const l = e => seen.push(e.detail.source);
-    document.addEventListener('x3ui-invoke', l);
-    offs.push(() => document.removeEventListener('x3ui-invoke', l));
-    const el = mount('<x3ui-command name="t.remap" keys="Alt+Shift+J"></x3ui-command>').firstElementChild;
+    document.addEventListener('x3-invoke', l);
+    offs.push(() => document.removeEventListener('x3-invoke', l));
+    const el = mount('<x3-command name="t.remap" keys="Alt+Shift+J"></x3-command>').firstElementChild;
     keys.remap('t.remap', ['Alt+Shift+H']);
     offs.push(() => keys.remap('t.remap', null));
     await sendKeys({press: 'Alt+Shift+J'});
@@ -246,8 +246,8 @@ describe('keys: default bindings, remappable', () => {
     expect(reg.get('t.js.key').label).to.equal('Other');
   });
 
-  it('<x3ui-command>: el.when takes a cell from JS', async () => {
-    const el = mount('<x3ui-command name="t.cw" label="Wrap"></x3ui-command>').firstElementChild;
+  it('<x3-command>: el.when takes a cell from JS', async () => {
+    const el = mount('<x3-command name="t.cw" label="Wrap"></x3-command>').firstElementChild;
     const ok = cell(false);
     el.when = ok;
     expect(reg.get('t.cw').enabled).to.equal(false);
@@ -396,7 +396,7 @@ describe('install(): ui.flags, ui.bindings and ui.commands, and the element', ()
     return {doc: f.contentDocument, win: f.contentWindow};
   };
 
-  it('each document has its own registries and <x3ui-command>, which uses its own document\'s; ui.dispose() disposes them', async () => {
+  it('each document has its own registries and <x3-command>, which uses its own document\'s; ui.dispose() disposes them', async () => {
     const {install} = await import('../../src/core/install.js');
     const {doc, win} = await iframe();
     const ui = install(doc);
@@ -406,18 +406,18 @@ describe('install(): ui.flags, ui.bindings and ui.commands, and the element', ()
     expect(ui.bindings === keys).to.equal(false);
     expect(!('bindings' in ui.commands) && !('flags' in ui.commands) && !('context' in ui.bindings)).to.equal(true);
     expect(install(doc) === ui, 'one ui, so one set of registries, per document').to.equal(true);
-    expect(win.customElements.get('x3ui-command')).to.be.a('function');
+    expect(win.customElements.get('x3-command')).to.be.a('function');
     // a second document gets its own registries; its element registers there, not here
     const other = await iframe(), ui2 = install(other.doc);
     expect(ui2.commands === ui.commands).to.equal(false);
-    other.doc.body.innerHTML = '<x3ui-command name="i.other" label="Other"></x3ui-command>';
-    doc.body.innerHTML = '<x3ui-command name="i.a" label="Installed" keys="Alt+Shift+Q"></x3ui-command><button data-command="i.a">x</button>';
+    other.doc.body.innerHTML = '<x3-command name="i.other" label="Other"></x3-command>';
+    doc.body.innerHTML = '<x3-command name="i.a" label="Installed" keys="Alt+Shift+Q"></x3-command><button data-command="i.a">x</button>';
     expect(ui.commands.get('i.a').label).to.equal('Installed');
     expect(ui.commands.get('i.a').element.ownerDocument === doc).to.equal(true);
     expect(ui.commands.has('i.other')).to.equal(false);
     expect(ui2.commands.has('i.other')).to.equal(true);
     let fired = 0;
-    doc.addEventListener('x3ui-invoke', () => fired++);
+    doc.addEventListener('x3-invoke', () => fired++);
     doc.dispatchEvent(new win.KeyboardEvent('keydown', {key: 'Q', code: 'KeyQ', altKey: true, shiftKey: true, bubbles: true, cancelable: true}));
     await tick();
     expect(fired).to.equal(1);
@@ -435,12 +435,12 @@ describe('install(): ui.flags, ui.bindings and ui.commands, and the element', ()
     again.dispose(); ui2.dispose();
   });
 
-  it('<x3ui-command when> reads its document\'s ui.flags', async () => {
+  it('<x3-command when> reads its document\'s ui.flags', async () => {
     const {install} = await import('../../src/core/install.js');
     const {doc} = await iframe();
     const ui = install(doc);
     ui.flags.define('i.flag', {label: 'Flag is up'});
-    doc.body.innerHTML = '<x3ui-command name="i.when" when="i.flag" label="Gated"></x3ui-command>';
+    doc.body.innerHTML = '<x3-command name="i.when" when="i.flag" label="Gated"></x3-command>';
     expect(ui.commands.get('i.when')).to.include({enabled: false, unavailable: 'needs: Flag is up'});
     ui.flags.set('i.flag');
     expect(ui.commands.get('i.when').enabled).to.equal(true);
@@ -506,13 +506,13 @@ describe('commands.bind: icon rendering', () => {
     const h = mount('<button id="e"></button><button id="t">Text</button><button id="l" aria-label="Own"></button>');
     for (const b of h.querySelectorAll('button')) offs.push(reg.bind(b, 'ic.toggle'));
     const e = h.querySelector('#e');
-    expect(e.querySelector('x3ui-icon').getAttribute('key')).to.equal('play');
+    expect(e.querySelector('x3-icon').getAttribute('key')).to.equal('play');
     playing.setValue(true); await tick();
-    expect(e.querySelector('x3ui-icon').getAttribute('key')).to.equal('pause');
+    expect(e.querySelector('x3-icon').getAttribute('key')).to.equal('pause');
     expect(h.querySelector('#t').children.length).to.equal(0);
-    expect(h.querySelector('#l').querySelector('x3ui-icon')).to.be.ok; // an aria-label alone is not content
+    expect(h.querySelector('#l').querySelector('x3-icon')).to.be.ok; // an aria-label alone is not content
     const off = reg.bind(e, 'ic.toggle'); off();
-    expect(e.querySelector('x3ui-icon')).to.equal(null);
+    expect(e.querySelector('x3-icon')).to.equal(null);
   });
 });
 
@@ -521,8 +521,8 @@ describe('commands follow the layer they sit in', () => {
   beforeEach(() => { layers = createLayers(document); reg.configure({layers}); });
   afterEach(() => { layers.dispose(); reg.configure({layers: null}); });
 
-  it('an <x3ui-command> in a <dialog> works while it is open, and is off while closed', () => {
-    const h = mount('<dialog id="d"><x3ui-command name="lay.in" label="In"></x3ui-command></dialog><x3ui-command name="lay.page" label="Page"></x3ui-command>');
+  it('an <x3-command> in a <dialog> works while it is open, and is off while closed', () => {
+    const h = mount('<dialog id="d"><x3-command name="lay.in" label="In"></x3-command></dialog><x3-command name="lay.page" label="Page"></x3-command>');
     const d = h.querySelector('dialog');
     expect(reg.get('lay.in').enabled).to.equal(false);
     expect(reg.get('lay.in').unavailable).to.equal('its dialog is closed');
@@ -535,10 +535,10 @@ describe('commands follow the layer they sit in', () => {
     expect(reg.get('lay.page').enabled).to.equal(true);
   });
 
-  it('an <x3ui-command> in an open shadow root inside the dialog follows the dialog', () => {
+  it('an <x3-command> in an open shadow root inside the dialog follows the dialog', () => {
     const h = mount('<dialog id="d"><div id="host"></div></dialog>');
     const d = h.querySelector('dialog'), root = h.querySelector('#host').attachShadow({mode: 'open'});
-    root.innerHTML = '<x3ui-command name="lay.shadow" label="Shadow"></x3ui-command>';
+    root.innerHTML = '<x3-command name="lay.shadow" label="Shadow"></x3-command>';
     expect(reg.get('lay.shadow').enabled).to.equal(false);
     d.showModal();
     expect(reg.get('lay.shadow').enabled).to.equal(true);

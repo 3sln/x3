@@ -42,7 +42,7 @@ function createFields(ui) {
   const schema = schemaOf(ui), types = schema.types, overrides = new Map(), rules = []; // the types are core's: ui.prefs and ui.commands validate with them
   let lazySelect = null;
   const doc = ui.doc;
-  const P = f => ui.i18n.text(doc.body, f, 'x3ui.pick');
+  const P = f => ui.i18n.text(doc.body, f, 'x3.pick');
   const stack = (list, x) => { list.push(x); return () => { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); }; };
 
   /** Paint now and whenever one of `cells` fires, until `signal` aborts. */
@@ -105,10 +105,10 @@ function createFields(ui) {
     b.addEventListener('click', () => set(!read(cell)), {signal});
     return b;
   };
-  // The choice control is <x3ui-select> (@3sln/x3/select), loaded on first use; the element upgrades in place once it is defined.
+  // The choice control is <x3-select> (@3sln/x3/select), loaded on first use; the element upgrades in place once it is defined.
   const selectControl = (f, {cell, set, signal}) => {
-    if (!ui.win.customElements.get('x3ui-select')) (lazySelect ??= import('../select/index.js').then(m => m.install(ui))).catch(() => {});
-    const sel = h('x3ui-select');
+    if (!ui.win.customElements.get('x3-select')) (lazySelect ??= import('../select/index.js').then(m => m.install(ui))).catch(() => {});
+    const sel = h('x3-select');
     named(sel, f, signal);
     follow(signal, [cell, f.options], () => {
       sel.options = (read(f.options) ?? []).map(o => ({...o, label: String(read(o.label) ?? o.value)}));

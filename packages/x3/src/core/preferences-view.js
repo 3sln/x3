@@ -1,10 +1,10 @@
-// <x3ui-preferences [group]> (lazy: loaded when the first one connects): the preferences screen, built from the definitions. Narrow (phone): a grouped list, and a
+// <x3-preferences [group]> (lazy: loaded when the first one connects): the preferences screen, built from the definitions. Narrow (phone): a grouped list, and a
 // group opens as a pushed view with Back. Wide (40rem of its own width): two panes, groups beside the open group.
 // A filter field finds preferences across groups. Each row shows its control and its save state (pending, error); Reset
 // shows once the preference changed. A click anywhere else on the row
 // operates the control (a switch flips, other controls take focus). Rendered with dodo, keyed by preference id: adding,
 // removing or reordering preferences, and value changes, keep the rows, their controls, focus and scroll.
-// Core loads this module, with dodo and the adaptive fields, when the first <x3ui-preferences> connects; it shows
+// Core loads this module, with dodo and the adaptive fields, when the first <x3-preferences> connects; it shows
 // `ui.prefs`. It links to the shortcuts editor when the keymap is installed, and offers Undo in a toast when toasts are.
 import {sheet, driverOf} from '../internal/driver.js';
 import {isCell, ready} from '../internal/cells.js';
@@ -26,15 +26,15 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 ${hover('.grp:hover{background:var(--x3-state-hover)}')}
 .grp[aria-current=true]{background:var(--x3-surface-3);font-weight:var(--x3-weight-strong)}
 .grp .lab{flex:1}
-:dir(rtl) :is(.grp,.back)>x3ui-icon{scale:-1 1}
-.grp>x3ui-icon:last-child,.desc,.where,.empty{color:var(--x3-fg-muted)}
+:dir(rtl) :is(.grp,.back)>x3-icon{scale:-1 1}
+.grp>x3-icon:last-child,.desc,.where,.empty{color:var(--x3-fg-muted)}
 h2{font-size:var(--x3-text-lg);margin:0 0 var(--x3-space-2)}
 h2:focus{outline:none}
 .back{align-self:start;min-block-size:max(var(--x3-control-h),var(--x3-hit,0px));margin-block-end:var(--x3-space-2)}
 .rows{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:var(--x3-space-3);--x3-field-inline-size:12rem}
 .row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:var(--x3-space-3) var(--x3-space-2);border-block-end:1px solid var(--x3-line);border-radius:var(--x3-radius-2);cursor:pointer}
 ${hover('.row:hover{background:var(--x3-state-hover)}')}
-.row x3ui-select,.row button{cursor:pointer}
+.row x3-select,.row button{cursor:pointer}
 .row input:not([type=range],[type=color]){cursor:text}
 .row udom-special{display:grid!important;justify-items:end;grid-column:2} /* dodo writes an inline display:contents */
 .empty{grid-column:1/-1}
@@ -54,9 +54,9 @@ ${hover('.row:hover{background:var(--x3-state-hover)}')}
 .mark{--x3-icon-size:1rem}
 .spin{display:inline-block;inline-size:.8rem;block-size:.8rem;border-radius:50%;border:2px solid var(--x3-line-strong);border-block-start-color:var(--x3-fg-muted);animation:x3set-spin .8s linear infinite}
 @media (forced-colors:active){
-  .si,.grp>x3ui-icon:last-child{color:CanvasText}
+  .si,.grp>x3-icon:last-child{color:CanvasText}
   .grp[aria-current=true]{background:Highlight;color:HighlightText}
-  .grp[aria-current=true]>x3ui-icon:last-child{color:HighlightText}
+  .grp[aria-current=true]>x3-icon:last-child{color:HighlightText}
 }
 @keyframes x3set-spin{to{rotate:1turn}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
@@ -81,7 +81,7 @@ const read = v => { try { return isCell(v) ? (ready(v) ? v.getValue() : undefine
 const text = v => String(read(v) ?? '');
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const WORST = {ready: 0, pending: 1, error: 2};
-const OPERABLE = 'button,input,x3ui-select';
+const OPERABLE = 'button,input,x3-select';
 const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null)); // dodo writes every attr it is given
 
 /** Render the preferences screen into `el` with dodo (the app's `install(document, {dodo})`, else the shared one): resolves `{group, open(group), dispose()}`, or null once `live()` says the element left. */
@@ -94,11 +94,11 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   const last = new Map(), saved = new Set(), savedIds = new Set(), nums = new Map();
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
   root.adoptedStyleSheets = [...ui.css.shadow, fl.css.fields, sheet(ui, VIEW_CSS)];
-  const T = f => String(ui.i18n.text(el, f, 'x3ui.preferences'));
+  const T = f => String(ui.i18n.text(el, f, 'x3.preferences'));
   // where a value lives, in its store's words (`store.where`, text or a cell), shown when it differs from the default scope's
   const where = d => { const st = p.storeOf(d.id); return st && st !== p.stores[p.scope] && st.where != null ? text(st.where) : ''; };
   const $ = s => root.querySelector(s);
-  const icon = key => h('x3ui-icon').attrs({key});
+  const icon = key => h('x3-icon').attrs({key});
   const num = id => nums.get(id) ?? nums.set(id, nums.size).get(id);
   const say = text => { const s = $('.live'); if (s) { s.textContent = ''; s.textContent = text; } };
   const targetOf = id => [...root.querySelectorAll('.row')].find(r => r.dataset.id === id)?.querySelector('udom-special')?.target;
@@ -191,7 +191,7 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
     if (km && (km.keyboard || fine())) list.push(item(T(t => t('Keyboard shortcuts')), () => km.edit()));
 
     reconcile(root, [
-      h('div', h('x3ui-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
+      h('div', h('x3-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
         h('input').classes('filter').attrs({type: 'search', placeholder: find, 'aria-label': find}).on({input: e => { q = e.target.value.trim(); render(); announce(); }})).classes('flab').key('flab'),
       h('div',
         h('nav', h('ul', list)).attrs({'aria-label': title}),

@@ -45,7 +45,7 @@ afterEach(async () => {
   await frames(2);
 });
 
-const tip = () => document.querySelector('x3ui-tooltip');
+const tip = () => document.querySelector('x3-tooltip');
 const visible = () => tip()?.matches(':popover-open') ?? false;
 const bar = () => {
   const t = mk('<div style="position:absolute;left:200px;top:200px;display:flex;gap:4px"></div>');
@@ -81,15 +81,15 @@ describe('trial r2: Tab leaves a menu stack from the invoker (desktop-r2-menu-ta
   const setup = async () => {
     const root = mk('<div></div>').attachShadow({mode: 'open'}); // the deck's demos live in shadow roots
     root.adoptedStyleSheets = [ui.css.norm, ui.css.base];
-    root.innerHTML = '<ul style="list-style:none"><li tabindex="0" id="r1"><button id="b1" popovertarget="tm">more</button></li><li tabindex="0" id="r2"><button id="b2" popovertarget="tm">more</button></li></ul><x3ui-menu id="tm"></x3ui-menu><pre tabindex="0" id="code">code</pre>';
-    const [b1, b2] = root.querySelectorAll('button'), [r1, r2] = root.querySelectorAll('li'), m = root.querySelector('x3ui-menu'), code = root.querySelector('#code');
+    root.innerHTML = '<ul style="list-style:none"><li tabindex="0" id="r1"><button id="b1" popovertarget="tm">more</button></li><li tabindex="0" id="r2"><button id="b2" popovertarget="tm">more</button></li></ul><x3-menu id="tm"></x3-menu><pre tabindex="0" id="code">code</pre>';
+    const [b1, b2] = root.querySelectorAll('button'), [r1, r2] = root.querySelectorAll('li'), m = root.querySelector('x3-menu'), code = root.querySelector('#code');
     root.addEventListener('click', e => { if (e.target.closest('[popovertarget]')) fillMenu(m, ITEMS()); });
     b1.focus();
     await sendKeys({press: 'Enter'});
     await until(() => m.open && root.activeElement?.parentNode === m);
     await sendKeys({press: 'ArrowDown'});
     await sendKeys({press: 'ArrowRight'});
-    const sub = m.querySelector('x3ui-menu');
+    const sub = m.querySelector('x3-menu');
     await until(() => sub.open && root.activeElement?.parentNode === sub);
     return {b1, b2, r1, r2, code, m, sub, root};
   };
@@ -181,7 +181,7 @@ describe('trial r2: touch opens no tooltip (phone-touch-tooltip-shows-shortcut)'
 
 describe('trial r2: shortcuts keep their chord order in RTL (desktop-r2-rtl-shortcut-order)', () => {
   it('a kbd is left-to-right; in an RTL menu it still sits at the inline end', async () => {
-    const wrap = mk('<div dir="rtl"><x3ui-menu></x3ui-menu></div>');
+    const wrap = mk('<div dir="rtl"><x3-menu></x3-menu></div>');
     const m = wrap.firstElementChild;
     fillMenu(m, ITEMS());
     m.show({x: 300, y: 100});
@@ -206,7 +206,7 @@ describe('trial r2: shortcuts keep their chord order in RTL (desktop-r2-rtl-shor
 describe('trial r2: keyboard focus in a menu has a ring (desktop-r2-menu-focus-ring, design-r2-menu-focus-low-contrast)', () => {
   const open = async () => {
     const b = mk('<button popovertarget="fm">more</button>');
-    const m = mk('<x3ui-menu id="fm"></x3ui-menu>');
+    const m = mk('<x3-menu id="fm"></x3-menu>');
     fillMenu(m, ITEMS());
     b.focus();
     await sendKeys({press: 'Enter'});
@@ -226,7 +226,7 @@ describe('trial r2: keyboard focus in a menu has a ring (desktop-r2-menu-focus-r
     expect(cs.outlineColor).to.equal(probe());
     await sendKeys({press: 'ArrowDown'});
     await sendKeys({press: 'ArrowRight'});
-    const sub = m.querySelector('x3ui-menu');
+    const sub = m.querySelector('x3-menu');
     await until(() => sub.open && document.activeElement?.parentNode === sub);
     expect(getComputedStyle(parent).outlineStyle, 'the expanded parent is not the focus').to.equal('none');
     expect(getComputedStyle(parent).backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
@@ -247,12 +247,12 @@ describe('trial r2: keyboard focus in a menu has a ring (desktop-r2-menu-focus-r
 
 describe('trial r2: the chevron follows the resolved side (desktop-r2-chevron-after-flip)', () => {
   const chevron = async (dir, x) => {
-    const wrap = mk(`<div dir="${dir}"><x3ui-menu></x3ui-menu></div>`);
+    const wrap = mk(`<div dir="${dir}"><x3-menu></x3-menu></div>`);
     const m = wrap.firstElementChild;
     fillMenu(m, ITEMS());
     m.show({x, y: 100});
     await frames();
-    const sub = m.querySelector('x3ui-menu');
+    const sub = m.querySelector('x3-menu');
     sub.show(m.children[1]);
     await until(() => sub.open);
     await frames(4);
@@ -285,7 +285,7 @@ describe('trial r2: the chevron follows the resolved side (desktop-r2-chevron-af
 
 describe('trial r2: a sheet menu\'s head is not content of the menu (design-r2-sheet-title-inside-menu, phone-menu-header-bottom-band-dead)', () => {
   const sheet = async () => {
-    const m = mk('<x3ui-menu presentation="sheet" label="Quarterly notes"></x3ui-menu>');
+    const m = mk('<x3-menu presentation="sheet" label="Quarterly notes"></x3-menu>');
     fillMenu(m, ITEMS());
     m.show({x: 0, y: 0});
     await sleep(450);

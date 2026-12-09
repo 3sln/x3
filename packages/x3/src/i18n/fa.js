@@ -1,4 +1,4 @@
-// Persian (fa) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Persian (fa) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = تنظیمات؛ Search = جستجو؛ Back = بازگشت؛ Undo = واگرد؛
 // Cancel = لغو؛ Close = بستن؛ OK = تأیید؛ Done = انجام شد؛ Next = بعدی؛ Skip = رد شدن؛ Reset = بازنشانی؛
 // On/Off = روشن/خاموش؛ Remove = حذف؛ Shortcut = میان‌بر؛ Quick item = مورد سریع؛ Command = فرمان؛ Action = کنش؛
@@ -7,7 +7,7 @@
 // Address: شما (formal imperative, ‑ید).  Keys: Ctrl, Alt, Shift, Win, فاصله, Esc, Tab, Enter, Backspace, Delete,
 // Home, End, Page Up, Page Down; arrow keys = کلیدهای جهت‌نما
 export default {
-  x3ui: {
+  x3: {
     App: 'برنامه',
     Cancel: 'لغو',
     Close: 'بستن',
@@ -28,7 +28,7 @@ export default {
     '{#} items': {one: '{#} مورد', other: '{#} مورد'},
     '{#} selected': {one: '{#} مورد انتخاب شد', other: '{#} مورد انتخاب شد'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'افزودن میان‌بر',
     'Command palette': 'پالت فرمان',
     Commands: 'فرمان‌ها',
@@ -36,7 +36,7 @@ export default {
     'Run a command…': 'اجرای یک فرمان…',
     '{keys} adds a shortcut to the highlighted command': '{keys} برای فرمان برجسته‌شده میان‌بر اضافه می‌کند',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'در حال بارگیری…',
     'Something went wrong': 'مشکلی پیش آمد',
     'a command surface is open': 'پنجرهٔ فرمان‌ها باز است',
@@ -47,7 +47,7 @@ export default {
     unavailable: 'در دسترس نیست',
     'unknown command': 'فرمان ناشناخته',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'افزودن پیوست',
     'Added: {names}.': 'اضافه شد: {names}.',
     'App screenshot': 'نماگرفت برنامه',
@@ -98,7 +98,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name} بیش از حد بزرگ است (حد مجاز: {size}).',
     '{name} removed.': '{name} حذف شد.',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': 'افزودن میان‌بر برای {label}',
     'Add shortcut': 'افزودن میان‌بر',
     'Add shortcut for {label}': 'افزودن میان‌بر برای {label}',
@@ -212,7 +212,7 @@ export default {
     '{n} more': '{n} مورد دیگر',
     '{others} also changed: it held {keys}': '{others} هم تغییر کرد: {keys} را داشت',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "انتقال به سمت راست",
     "Move to left side": "انتقال به سمت چپ",
     "Click for the menu and search. Hold Alt for shortcuts.": "برای منو و جستجو کلیک کنید. برای میان‌برها Alt را نگه دارید.",
@@ -305,7 +305,7 @@ export default {
     '{n} matches': 'موارد مطابق: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}. کلیدهای جهت‌نما جابه‌جا می‌کنند، Enter قرار می‌دهد، Esc لغو می‌کند.',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'در حداکثر',
     'At minimum': 'در حداقل',
     'Back from {title}': 'بازگشت از {title}',
@@ -341,7 +341,7 @@ export default {
     'use at most {#} characters': {one: 'حداکثر {#} نویسه وارد کنید', other: 'حداکثر {#} نویسه وارد کنید'},
     '{#} results': {one: '{#} نتیجه', other: '{#} نتیجه'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {one: '{#} ثانیه عقب', other: '{#} ثانیه عقب'},
     'End of chapter': 'پایان فصل',
     'Forward {#} seconds': {one: '{#} ثانیه جلو', other: '{#} ثانیه جلو'},
@@ -358,7 +358,7 @@ export default {
     '{#} minutes': {one: '{#} دقیقه', other: '{#} دقیقه'},
     '{current} of {total}': '{current} از {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'همهٔ تنظیمات بازنشانی شدند',
     'Back to Preferences': 'بازگشت به تنظیمات',
     'Filter preferences': 'فیلتر کردن تنظیمات',
@@ -382,7 +382,7 @@ export default {
     'Undo reset': 'واگرد بازنشانی',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} تنظیم برجسته‌شده را در جایی که برنامه نگهش می‌دارد باز می‌کند',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'یک گزینه انتخاب کنید',
     'Could not load options': 'بارگیری گزینه‌ها ممکن نشد',
     'Filter options': 'فیلتر کردن گزینه‌ها',
@@ -392,7 +392,7 @@ export default {
     'Search options': 'جستجوی گزینه‌ها',
     '{#} matches': {one: '{#} مورد مطابق', other: '{#} مورد مطابق'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "پایان راهنما",
     Done: 'انجام شد',
     'Guided tour': 'راهنمای گام‌به‌گام',
@@ -400,7 +400,7 @@ export default {
     "Got it": "متوجه شدم",
     "{current} of {total}": "{current} از {total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'برای باز کردن منو، روی nook کلیک کنید یا {keys} را فشار دهید.',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'nook را به جای دیگری بکشید، یا در گزینه‌های nook ({keys}) «جابه‌جایی nook» را انتخاب کنید.',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': '{alt} را نگه دارید تا موارد سریع شما شماره‌دار شوند. {keys} یکی را بدون باز کردن چیزی اجرا می‌کند.',

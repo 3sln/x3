@@ -52,7 +52,7 @@ export default driver => {
       <style>
         html,body{block-size:100%;margin:0}
         body{background:var(--x3-bg);color:var(--x3-fg);font-size:var(--x3-text-sm)}
-        x3ui-nook-frame{display:block;block-size:100%}
+        x3-nook-frame{display:block;block-size:100%}
         .dk{display:grid;grid-template-rows:auto 1fr auto;gap:12px;block-size:100%;box-sizing:border-box;padding:max(16px, var(--x3-nook-inset-top-center,0px)) max(16px, var(--x3-nook-inset-right-center,0px)) 0 max(16px, var(--x3-nook-inset-left-center,0px))}
         .dk .row{display:flex;gap:8px;flex-wrap:wrap;padding-left:var(--x3-nook-inset-top-left,0px);padding-right:var(--x3-nook-inset-top-right,0px)}
         .dk .card{display:grid;place-content:center;text-align:center;gap:6px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);font-size:1.4rem}
@@ -61,14 +61,14 @@ export default driver => {
         .dk footer{display:flex;align-items:center;justify-content:space-between;border-block-start:1px solid var(--x3-line);min-block-size:3rem;color:var(--x3-fg-muted);
           padding-left:var(--x3-nook-inset-bottom-left,0px);padding-right:var(--x3-nook-inset-bottom-right,0px);padding-bottom:var(--x3-nook-inset-bottom-center,0px)}
       </style>
-      <x3ui-nook-frame app="nook-desktop-demo" default="on">
+      <x3-nook-frame app="nook-desktop-demo" default="on">
         <div class="dk">
           <div class="row" id="decks" role="group" aria-label="Decks"></div>
           <div class="card" aria-live="polite"><span></span><small></small><button type="button" class="x3-primary" id="reveal" hidden>Show answer</button></div>
           <footer><span id="status"></span></footer>
         </div>
-      </x3ui-nook-frame>`;
-    const $ = s => doc.querySelector(s), f = $('x3ui-nook-frame');
+      </x3-nook-frame>`;
+    const $ = s => doc.querySelector(s), f = $('x3-nook-frame');
     const decks = [
       {id: 'verbs', name: 'Spanish verbs', cards: [['comer', 'to eat'], ['vivir', 'to live'], ['hablar', 'to speak']]},
       {id: 'kanji', name: 'Kanji N5', cards: [['食べる', 'taberu: to eat'], ['水', 'mizu: water']]},
@@ -114,9 +114,9 @@ export default driver => {
       ...decks.map((d, j) => ({name: `go.deck.${d.id}`, label: d.name, icon: 'book', group: 'Go to', keys: [`G ${j + 1}`], current: when(s => s.deck === d), run: () => goTo(d)})),
     ])];
     const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
-    on(f, 'x3ui-nook-open', e => e.detail.view === 'quick' && say('Holding Alt shows the quick items, numbered from the left like your digit row. Press a digit while holding, or Alt+digit any time.'));
+    on(f, 'x3-nook-open', e => e.detail.view === 'quick' && say('Holding Alt shows the quick items, numbered from the left like your digit row. Press a digit while holding, or Alt+digit any time.'));
     on(keymap, 'sequence', e => e.detail?.candidates && say(`${e.detail.prefix} is waiting for the next key, with no time limit; Escape cancels. The hints beside the nook list what can follow.`));
-    on(keymap, 'change', () => doc.querySelector('x3ui-keymap-editor') && say('Your new shortcut works now, shows in every hint, and is saved for this app.')); // only while the editor is open: loading saved keys says nothing
+    on(keymap, 'change', () => doc.querySelector('x3-keymap-editor') && say('Your new shortcut works now, shows in every hint, and is saved for this app.')); // only while the editor is open: loading saved keys says nothing
     // the app's preferences: the menu's search finds them and changes them in place (type "card size" or "count")
     offs.push(preferences.define([
       {id: 'cards.size', label: 'Card size', group: 'Cards', type: 'choice', default: 'm', keywords: ['font', 'text'], options: [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}]},

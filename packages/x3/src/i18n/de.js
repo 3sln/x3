@@ -1,4 +1,4 @@
-// German (de) catalogue for @3sln/x3's own strings. Loaded lazily.
+// German (de) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = Einstellungen; Search = Suchen; Back = Zurück;
 // Done = Fertig; Cancel = Abbrechen; Close = Schließen; Reset = Zurücksetzen; Undo = Rückgängig; Skip = Überspringen;
 // Next = Weiter; On/Off = Ein/Aus; shortcut = Tastenkürzel; quick item = Schnellzugriff; command = Befehl;
@@ -7,7 +7,7 @@
 // Address: du.  Keys: Strg, Alt, Umschalt, Win, Leertaste, Esc, Tab, Eingabe, Rücktaste, Entf, Pos1, Ende,
 // Bild auf, Bild ab, Pfeiltasten.
 export default {
-  x3ui: {
+  x3: {
     App: 'App',
     Cancel: 'Abbrechen',
     Close: 'Schließen',
@@ -28,7 +28,7 @@ export default {
     '{#} items': {one: '{#} Element', other: '{#} Elemente'},
     '{#} selected': {one: '{#} ausgewählt', other: '{#} ausgewählt'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'Tastenkürzel hinzufügen',
     'Command palette': 'Befehlspalette',
     Commands: 'Befehle',
@@ -36,7 +36,7 @@ export default {
     'Run a command…': 'Befehl ausführen…',
     '{keys} adds a shortcut to the highlighted command': '{keys} fügt dem markierten Befehl ein Tastenkürzel hinzu',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'Wird geladen…',
     'Something went wrong': 'Etwas ist schiefgelaufen',
     'a command surface is open': 'eine Befehlsoberfläche ist geöffnet',
@@ -47,7 +47,7 @@ export default {
     unavailable: 'nicht verfügbar',
     'unknown command': 'unbekannter Befehl',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'Anhang hinzufügen',
     'Added: {names}.': 'Hinzugefügt: {names}.',
     'App screenshot': 'Screenshot der App',
@@ -98,7 +98,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name} ist zu groß (das Limit liegt bei {size}).',
     '{name} removed.': '{name} entfernt.',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': 'Tastenkürzel für {label} hinzufügen',
     'Add shortcut': 'Tastenkürzel hinzufügen',
     'Add shortcut for {label}': 'Tastenkürzel für {label} hinzufügen',
@@ -212,7 +212,7 @@ export default {
     '{n} more': '{n} weitere',
     '{others} also changed: it held {keys}': '{others} wurde ebenfalls geändert: Es hatte {keys}',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "Nach rechts verschieben",
     "Move to left side": "Nach links verschieben",
     "Click for the menu and search. Hold Alt for shortcuts.": "Klicke für Menü und Suche. Halte Alt für Kurzbefehle.",
@@ -305,7 +305,7 @@ export default {
     '{n} matches': 'Treffer: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}. Pfeiltasten verschieben, Eingabe legt ab, Esc bricht ab.',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'Am Maximum',
     'At minimum': 'Am Minimum',
     'Back from {title}': 'Zurück von {title}',
@@ -341,7 +341,7 @@ export default {
     'use at most {#} characters': {one: 'verwende höchstens {#} Zeichen', other: 'verwende höchstens {#} Zeichen'},
     '{#} results': {one: '{#} Ergebnis', other: '{#} Ergebnisse'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {one: '{#} Sekunde zurück', other: '{#} Sekunden zurück'},
     'End of chapter': 'Ende des Kapitels',
     'Forward {#} seconds': {one: '{#} Sekunde vor', other: '{#} Sekunden vor'},
@@ -358,7 +358,7 @@ export default {
     '{#} minutes': {one: '{#} Minute', other: '{#} Minuten'},
     '{current} of {total}': '{current} von {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'Alle Einstellungen zurückgesetzt',
     'Back to Preferences': 'Zurück zu den Einstellungen',
     'Filter preferences': 'Einstellungen filtern',
@@ -382,7 +382,7 @@ export default {
     'Undo reset': 'Zurücksetzen rückgängig machen',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} öffnet die markierte Einstellung dort, wo die App sie verwaltet',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'Option auswählen',
     'Could not load options': 'Optionen konnten nicht geladen werden',
     'Filter options': 'Optionen filtern',
@@ -392,7 +392,7 @@ export default {
     'Search options': 'Optionen durchsuchen',
     '{#} matches': {one: '{#} Treffer', other: '{#} Treffer'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "Tour beenden",
     Done: 'Fertig',
     'Guided tour': 'Geführte Tour',
@@ -400,7 +400,7 @@ export default {
     "Got it": "Verstanden",
     "{current} of {total}": "{current} von {total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Klicke auf den nook oder drücke {keys}, um das Menü zu öffnen.',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'Ziehe den nook an einen anderen Platz oder wähle „nook verschieben“ in den Optionen des nook ({keys}).',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Halte {alt} gedrückt, um deine Schnellzugriffe nummeriert zu sehen. {keys} führt einen aus, ohne etwas zu öffnen.',

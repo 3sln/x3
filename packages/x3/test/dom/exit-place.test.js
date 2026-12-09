@@ -58,7 +58,7 @@ function files() {
       .fl li:not(:hover,:focus-within) button{opacity:0}
     </style>
     <ul class="fl">${['a', 'b', 'c'].map(n => `<li tabindex="0"><span style="flex:1">${n}</span><button aria-label="More" popovertarget="em">⋯</button></li>`).join('')}</ul>
-    <x3ui-menu id="em" placement="bottom-end" presentation="popover"></x3ui-menu>
+    <x3-menu id="em" placement="bottom-end" presentation="popover"></x3-menu>
     <p id="away" style="margin-top:220px">away</p>`;
   const menu = host.querySelector('#em');
   fillMenu(menu, [{label: 'Open'}, {label: 'Rename'}, {label: 'Delete'}]);
@@ -108,7 +108,7 @@ describe('anchored surfaces keep their place while closing', () => {
 
   describe('a popover on an ordinary button', () => {
     const pop = () => {
-      host.innerHTML = '<button id="pb" popovertarget="ep" style="margin-left:120px">Filters</button><x3ui-popover id="ep" presentation="popover"><button>Inside</button></x3ui-popover><p id="away" style="margin-top:220px">away</p>';
+      host.innerHTML = '<button id="pb" popovertarget="ep" style="margin-left:120px">Filters</button><x3-popover id="ep" presentation="popover"><button>Inside</button></x3-popover><p id="away" style="margin-top:220px">away</p>';
       return {p: host.querySelector('#ep'), btn: host.querySelector('#pb'), away: host.querySelector('#away')};
     };
     const open = async (p, btn) => {

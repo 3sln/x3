@@ -19,7 +19,7 @@ export default driver => {
       </style>
       <div class="player"><strong>Episode 12: Designing for thumbs</strong>
         <div class="row"><span id="at">0:00</span><div class="bar" id="seek" role="slider" aria-label="Seek" tabindex="0"><i></i><b></b></div><span>${time(LENGTH)}</span></div>
-        <div class="row"><x3ui-icon key="volume"></x3ui-icon><div class="bar" id="vol" role="slider" aria-label="Volume" tabindex="0" style="flex:0 1 10rem"><i></i><b></b></div></div></div>`;
+        <div class="row"><x3-icon key="volume"></x3-icon><div class="bar" id="vol" role="slider" aria-label="Volume" tabindex="0" style="flex:0 1 10rem"><i></i><b></b></div></div></div>`;
     const {steps, narrate} = explain(container);
     container.prepend(steps(
       'Drag the seek bar, then wander off it (even across the volume bar) before letting go: it keeps following, and volume never moves.',

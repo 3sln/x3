@@ -32,7 +32,7 @@ describe('install: one instance', () => {
     expect(a.options.norm).to.equal(false);
     expect(win[REGISTRY_KEY].packages.get(doc)).to.equal(a);
     expect(win[Symbol.for('@3sln/x3')]).to.equal(win[REGISTRY_KEY]);
-    expect(doc.querySelectorAll('style[data-x3ui-order]').length).to.equal(1);
+    expect(doc.querySelectorAll('style[data-x3-order]').length).to.equal(1);
   });
 
   it('a second copy of the module delegates to the first', async () => {
@@ -79,7 +79,7 @@ describe('install: layer order and sheets', () => {
     const {doc} = await frame({head: '<meta charset=utf-8><title>t</title>'});
     install(doc, {nonce: 'abc'});
     const first = doc.head.firstElementChild;
-    expect(first.matches('style[data-x3ui-order]')).to.equal(true);
+    expect(first.matches('style[data-x3-order]')).to.equal(true);
     expect(first.textContent).to.equal(LAYERS);
     expect(first.nonce || first.getAttribute('nonce')).to.equal('abc');
   });
@@ -87,7 +87,7 @@ describe('install: layer order and sheets', () => {
   it('leaves a server-sent order style alone', async () => {
     const {doc} = await frame({head: ssr.orderStyle()});
     install(doc);
-    expect(doc.querySelectorAll('style[data-x3ui-order]').length).to.equal(1);
+    expect(doc.querySelectorAll('style[data-x3-order]').length).to.equal(1);
   });
 
   it('exposes norm, base, anim (not tokens), each opening with the full layer statement', async () => {
@@ -202,7 +202,7 @@ describe('install: wiring of the merged modules', () => {
     expect(ui.bindings.bind).to.be.a('function');
     expect(ui.commands.register).to.be.a('function');
     expect(ui.prefs.define).to.be.a('function');
-    for (const t of ['x3ui-command', 'x3ui-command-keybinding', 'x3ui-preferences']) expect(win.customElements.get(t), t).to.be.a('function');
+    for (const t of ['x3-command', 'x3-command-keybinding', 'x3-preferences']) expect(win.customElements.get(t), t).to.be.a('function');
     expect(ui.i18n.t || ui.i18n.translator || ui.i18n).to.exist;
     expect(ui.gesture.drag).to.be.a('function');
     expect(ui.breakpoints).to.deep.equal({compact: 640, expanded: 1024});
@@ -343,7 +343,7 @@ describe('ssr hydration', () => {
     expect(doc.adoptedStyleSheets.length).to.equal(0);
     const ui = install(doc);
     expect(doc.adoptedStyleSheets).to.deep.equal([ui.css.anim]);
-    expect(doc.querySelectorAll('style[data-x3ui]').length).to.equal(1);
+    expect(doc.querySelectorAll('style[data-x3]').length).to.equal(1);
     expect([...read(doc), root(doc)]).to.deep.equal(before);
   });
 
@@ -373,7 +373,7 @@ describe('ssr hydration', () => {
   it('the prepaint script applies a stored scheme before first paint', async () => {
     const f = document.createElement('iframe');
     frames.push(f);
-    f.srcdoc = `<!doctype html><head><script>localStorage.setItem('x3ui:v1:app:k:scheme','dark')</script>${ssr.head({app: 'k'})}</head><body></body>`;
+    f.srcdoc = `<!doctype html><head><script>localStorage.setItem('x3:v1:app:k:scheme','dark')</script>${ssr.head({app: 'k'})}</head><body></body>`;
     const loaded = new Promise(r => f.addEventListener('load', r, {once: true}));
     document.body.append(f);
     await loaded;

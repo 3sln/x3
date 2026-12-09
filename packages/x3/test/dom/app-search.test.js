@@ -46,11 +46,11 @@ const books = [
 ];
 
 describe('search: the registry', () => {
-  it('install(ui) returns the search driver and defines <x3ui-app-search>; ui gains nothing', () => {
+  it('install(ui) returns the search driver and defines <x3-app-search>; ui gains nothing', () => {
     expect(search.provide).to.be.a('function');
     expect(installSearch(ui)).to.equal(search);
     expect('search' in ui).to.equal(false);
-    expect(customElements.get('x3ui-app-search')).to.be.a('function');
+    expect(customElements.get('x3-app-search')).to.be.a('function');
   });
 
   it('ui.prefs is a source from the start: preferences are searchable with no provide()', async () => {
@@ -307,8 +307,8 @@ describe('search: commands, top hit and ">"', () => {
 
 });
 
-describe('app search: <x3ui-app-search> and search.open()', () => {
-  const mount = (html = '<x3ui-app-search commands keys=""></x3ui-app-search>') => {
+describe('app search: <x3-app-search> and search.open()', () => {
+  const mount = (html = '<x3-app-search commands keys=""></x3-app-search>') => {
     const host = document.createElement('div');
     host.innerHTML = `<button id="before">before</button>${html}<button id="after">after</button>`;
     document.body.append(host);
@@ -319,7 +319,7 @@ describe('app search: <x3ui-app-search> and search.open()', () => {
   it('is inline: the field and its results are visible, no dialog, no Tab trap', async () => {
     provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}, {id: 2, title: 'two'}]});
     const host = mount();
-    const el = host.querySelector('x3ui-app-search');
+    const el = host.querySelector('x3-app-search');
     const p = el.pick;
     expect(p.dialog, 'inline has no dialog').to.equal(null);
     expect(p.input.getRootNode().host.parentElement).to.equal(el);
@@ -340,7 +340,7 @@ describe('app search: <x3ui-app-search> and search.open()', () => {
   it('inline is collapsed until focus or typing; Escape and blur collapse; Tab is still free', async () => {
     provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0});
     const host = mount();
-    const p = host.querySelector('x3ui-app-search').pick, shown = () => p.list.getBoundingClientRect().height > 0;
+    const p = host.querySelector('x3-app-search').pick, shown = () => p.list.getBoundingClientRect().height > 0;
     expect(shown(), 'nothing in page flow on connect').to.equal(false);
     p.input.focus();
     await sleep(30);
@@ -358,7 +358,7 @@ describe('app search: <x3ui-app-search> and search.open()', () => {
   });
 
   it('a hidden inline field hands its key to the palette command when one is loaded', async () => {
-    const host = mount('<x3ui-app-search style="display:none" keys="Mod+Alt+F7"></x3ui-app-search>');
+    const host = mount('<x3-app-search style="display:none" keys="Mod+Alt+F7"></x3-app-search>');
     let opened = 0;
     command('palette.open', {label: 'Palette', run() { opened++; }});
     await ui.commands.invoke('appSearch.open');
@@ -366,12 +366,12 @@ describe('app search: <x3ui-app-search> and search.open()', () => {
     host.remove();
   });
 
-  it('picking a row fires x3ui-pick from the element and clears the inline field', async () => {
+  it('picking a row fires x3-pick from the element and clears the inline field', async () => {
     provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}]});
-    const host = mount('<x3ui-app-search keys=""></x3ui-app-search>');
-    const el = host.querySelector('x3ui-app-search');
+    const host = mount('<x3-app-search keys=""></x3-app-search>');
+    const el = host.querySelector('x3-app-search');
     const picked = [];
-    el.addEventListener('x3ui-pick', e => picked.push(e.detail));
+    el.addEventListener('x3-pick', e => picked.push(e.detail));
     type(el.pick, 'o');
     await sleep(20);
     key(el.pick, 'Enter');
@@ -381,8 +381,8 @@ describe('app search: <x3ui-app-search> and search.open()', () => {
   });
 
   it('`keys` registers a command that focuses the field; removing the element unregisters it', async () => {
-    const host = mount('<x3ui-app-search keys="Mod+Alt+F9" id="finder"></x3ui-app-search>');
-    const el = host.querySelector('x3ui-app-search');
+    const host = mount('<x3-app-search keys="Mod+Alt+F9" id="finder"></x3-app-search>');
+    const el = host.querySelector('x3-app-search');
     expect(ui.commands.has('appSearch.open.finder')).to.equal(true);
     await ui.commands.invoke('appSearch.open.finder');
     expect(el.pick.input.getRootNode().activeElement).to.equal(el.pick.input);
@@ -392,8 +392,8 @@ describe('app search: <x3ui-app-search> and search.open()', () => {
   });
 
   it('two elements with the same name stack: removing the second does not orphan the first', async () => {
-    const a = mount('<x3ui-app-search keys="Mod+Alt+F8"></x3ui-app-search>');
-    const b = mount('<x3ui-app-search keys="Mod+Alt+F8"></x3ui-app-search>');
+    const a = mount('<x3-app-search keys="Mod+Alt+F8"></x3-app-search>');
+    const b = mount('<x3-app-search keys="Mod+Alt+F8"></x3-app-search>');
     expect(ui.commands.depth('appSearch.open')).to.equal(2);
     b.remove();
     expect(ui.commands.has('appSearch.open'), 'the first is still live').to.equal(true);
@@ -403,8 +403,8 @@ describe('app search: <x3ui-app-search> and search.open()', () => {
 
   it('presentation="dialog" opens a modal from open(); Escape closes', async () => {
     provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}]});
-    const host = mount('<x3ui-app-search presentation="dialog" keys=""></x3ui-app-search>');
-    const el = host.querySelector('x3ui-app-search');
+    const host = mount('<x3-app-search presentation="dialog" keys=""></x3-app-search>');
+    const el = host.querySelector('x3-app-search');
     el.open('o');
     expect(el.pick.isOpen).to.equal(true);
     await sleep(20);
@@ -482,8 +482,8 @@ describe('search: round-1 trial fixes', () => {
 
   it('the inline field reports aria-expanded and its active option only while it is open', async () => {
     provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0});
-    const host = mount('<x3ui-app-search keys=""></x3ui-app-search>');
-    const p = host.querySelector('x3ui-app-search').pick;
+    const host = mount('<x3-app-search keys=""></x3-app-search>');
+    const p = host.querySelector('x3-app-search').pick;
     expect(p.input.getAttribute('aria-expanded')).to.equal('false');
     p.input.focus();
     type(p, 'o');
@@ -497,8 +497,8 @@ describe('search: round-1 trial fixes', () => {
 
   it('Mod+K from a control, then Escape out of the field, returns focus to that control', async () => {
     provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0});
-    const host = mount('<x3ui-app-search keys="Mod+Alt+F8"></x3ui-app-search><button id="from">from</button>');
-    const el = host.querySelector('x3ui-app-search');
+    const host = mount('<x3-app-search keys="Mod+Alt+F8"></x3-app-search><button id="from">from</button>');
+    const el = host.querySelector('x3-app-search');
     host.querySelector('#from').focus();
     await ui.commands.invoke('appSearch.open');
     expect(el.pick.input.getRootNode().activeElement).to.equal(el.pick.input);
@@ -517,8 +517,8 @@ describe('search: round-1 trial fixes', () => {
     const u = install(f.contentDocument), srch = installSearch(u);
     f.contentWindow.matchMedia = q => ({matches: /coarse/.test(q), addEventListener() {}, removeEventListener() {}});
     cleanup.push(srch.provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0}));
-    f.contentDocument.body.innerHTML = '<x3ui-app-search keys=""></x3ui-app-search>';
-    const el = f.contentDocument.querySelector('x3ui-app-search');
+    f.contentDocument.body.innerHTML = '<x3-app-search keys=""></x3-app-search>';
+    const el = f.contentDocument.querySelector('x3-app-search');
     expect(el.pick.dialog, 'inline by default').to.equal(null);
     const down = new f.contentWindow.MouseEvent('mousedown', {bubbles: true, cancelable: true});
     el.pick.input.dispatchEvent(down);
@@ -559,7 +559,7 @@ describe('search: round-2 trial fixes', () => {
 
   it('Mod+K from a control inside a shadow root, then Escape, Escape, returns focus to that control', async () => {
     provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0});
-    const el = mount('<x3ui-app-search keys="Mod+Alt+F8"></x3ui-app-search>').querySelector('x3ui-app-search');
+    const el = mount('<x3-app-search keys="Mod+Alt+F8"></x3-app-search>').querySelector('x3-app-search');
     const btn = shadowOpener();
     btn.focus();
     await ui.commands.invoke('appSearch.open');
@@ -574,7 +574,7 @@ describe('search: round-2 trial fixes', () => {
 
   it('the first Escape on an empty inline field closes it, whether or not Mod+K came from a control', async () => {
     provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0});
-    const el = mount('<x3ui-app-search keys=""></x3ui-app-search>').querySelector('x3ui-app-search');
+    const el = mount('<x3-app-search keys=""></x3-app-search>').querySelector('x3-app-search');
     el.pick.input.focus();
     expect(el.pick.input.value).to.equal('');
     key(el.pick, 'Escape');
@@ -600,8 +600,8 @@ describe('search: round-2 trial fixes', () => {
     const u = install(f.contentDocument), srch = installSearch(u);
     f.contentWindow.matchMedia = q => ({matches: /coarse/.test(q), addEventListener() {}, removeEventListener() {}});
     cleanup.push(srch.provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0}));
-    f.contentDocument.body.innerHTML = '<x3ui-app-search keys=""></x3ui-app-search>';
-    const el = f.contentDocument.querySelector('x3ui-app-search');
+    f.contentDocument.body.innerHTML = '<x3-app-search keys=""></x3-app-search>';
+    const el = f.contentDocument.querySelector('x3-app-search');
     expect(u.env().compact, 'wide, so not the compact breakpoint').to.equal(false);
     const down = new f.contentWindow.MouseEvent('mousedown', {bubbles: true, cancelable: true});
     el.pick.input.dispatchEvent(down);

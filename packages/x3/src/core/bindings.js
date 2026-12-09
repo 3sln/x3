@@ -50,7 +50,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     layout,
   };
   // key names (Shift, Space, then…) in the document's language unless the caller passes its own `t`
-  const tw = {t: w => i18n.for(win.document?.documentElement, 'x3ui.keymap')(w)};
+  const tw = {t: w => i18n.for(win.document?.documentElement, 'x3.keymap')(w)};
   const fmt = (combo, o) => format(combo, env, {...tw, ...o});
   const fire = (type, detail) => {
     t.dispatchEvent(new CustomEvent(type, {detail}));
@@ -319,7 +319,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     normalize: {value: combo => normalize(combo, env)},
     /**
      * format(combo, {t}): ⇧⌘P on Mac, 'Ctrl+Shift+P' elsewhere. Word forms (Shift, Space, then…) are
-     * translated in the document's language (scope `x3ui.keymap`); pass `t` for an element's own locale.
+     * translated in the document's language (scope `x3.keymap`); pass `t` for an element's own locale.
      */
     format: {value: fmt},
     formatAria: {value: (v, opts) => formatAria(v, env, {...tw, ...opts})},

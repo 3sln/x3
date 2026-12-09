@@ -21,7 +21,7 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
 const same = (a, b) => Object.is(a, b) || String(a) === String(b);
 const optionsOf = f => read(f.options) ?? [];
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-// A built-in reason: the English text, carrying its message id (scope x3ui.pick), params and singular form, so the
+// A built-in reason: the English text, carrying its message id (scope x3.pick), params and singular form, so the
 // adaptive fields show it translated.
 const why = (id, p, one) => Object.assign(new String(p ? (p.count === 1 ? one : id).replace(/\{#?(\w*)\}/g, (_, k) => p[k || 'count']) : id), {id, p, one});
 const within = (v, f) => !(v < f.min) && !(v > f.max);

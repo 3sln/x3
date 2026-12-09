@@ -77,8 +77,8 @@ export function hint(nook, ui, own) {
       onClose: () => { pop.style.visibility = 'hidden'; }, onPlace: r => { pop.style.visibility = ''; keep(); aim(r.side); }});
   };
   offs.push(() => stop?.());
-  on(nook, 'x3ui-nook-open', close);
-  on(nook, 'x3ui-nook-change', end);
+  on(nook, 'x3-nook-open', close);
+  on(nook, 'x3-nook-change', end);
   on(h, 'pointerdown', close);
   // a strip, the move outlines or an options panel drawn by the nook: the hint waits (hidden) instead of sitting under or behind it
   const busy = () => { pop.toggleAttribute('data-paused', !!root.querySelector('.ml:popover-open, .qh:popover-open, .mv:popover-open, .nf:popover-open, .kn:popover-open')); };

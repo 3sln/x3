@@ -12,12 +12,12 @@ registerSheet('popover', POPOVER_CSS);
 registerSheet('tooltip', TOOLTIP_CSS);
 
 registerElements((ui, win) => {
-  if (win.customElements.get('x3ui-popover')) return; // one definition per window
+  if (win.customElements.get('x3-popover')) return; // one definition per window
   const Popover = makePopover(win);
-  win.customElements.define('x3ui-popover', Popover);
-  win.customElements.define('x3ui-menu', makeMenu(win, Popover));
-  win.customElements.define('x3ui-dialog', makeDialog(win));
-  win.customElements.define('x3ui-tooltip', makeTooltip(win));
+  win.customElements.define('x3-popover', Popover);
+  win.customElements.define('x3-menu', makeMenu(win, Popover));
+  win.customElements.define('x3-dialog', makeDialog(win));
+  win.customElements.define('x3-tooltip', makeTooltip(win));
 });
 
 const dialogs = new WeakMap(); // ui -> {dialog, confirm, acknowledge}

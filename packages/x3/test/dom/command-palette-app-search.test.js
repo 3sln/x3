@@ -15,7 +15,7 @@ const cleanup = [];
 afterEach(() => { cleanup.splice(0).forEach(f => f()); localStorage.clear(); });
 
 function mountSearch() {
-  const el = document.createElement('x3ui-app-search');
+  const el = document.createElement('x3-app-search');
   el.setAttribute('presentation', 'dialog');
   document.body.append(el);
   cleanup.push(() => { el.pick?.close(); el.remove(); });
@@ -83,7 +83,7 @@ describe('search: commands and preferences are separate sections', () => {
     expect(await until(() => row('Text size') && row('Make text bigger'))).to.equal(true);
     expect(heads()).to.include.members(['Commands', 'Preferences']);
     const pref = lineOf(row('Text size')), cmd = lineOf(row('Make text bigger')), withParams = lineOf(row('Set text size for this page'));
-    expect(await until(() => pref.querySelector('.ctl x3ui-select, .ctl select'))).to.equal(true, 'the preference row carries its control');
+    expect(await until(() => pref.querySelector('.ctl x3-select, .ctl select'))).to.equal(true, 'the preference row carries its control');
     for (const l of [cmd, withParams]) {
       expect(l.querySelector('.ctl'), 'no control on a command row').to.equal(null);
       expect(l.querySelector('.sw'), 'no switch on a command row').to.equal(null);

@@ -22,7 +22,7 @@
 // A turn is measured perpendicular to the level's own line (the quick row's is the swipe's direction when it locked), so
 // a thumb's rising arc along the row is not a turn. Slots depend only on distance, so a blind flick picks what a slow
 // drag does. Everything renders into `nook.root`, in a manual popover (top layer). With `nook.trace = true`, each step
-// fires `x3ui-nook-trace` on the frame (what the recogniser decided).
+// fires `x3-nook-trace` on the frame (what the recogniser decided).
 import {sheet} from '../../internal/driver.js';
 import {paramsOf, read} from '../adaptive-fields/schema.js';
 import {provideFast} from '../adaptive-fields/fast.js';
@@ -127,7 +127,7 @@ export default function attach(nook) {
   const own = sheets.get(doc) ?? (() => { const s = new win.CSSStyleSheet(); s.replaceSync(CSS); sheets.set(doc, s); return s; })();
   const css = [own, sheet(ui, provideFast(fl, ui))]; // the drag controls draw into the same layer
   const el = (tag, cls, parent) => { const e = doc.createElement(tag); if (cls) e.className = cls; parent?.append(e); return e; };
-  const icon = (key, parent) => { const i = el('x3ui-icon', '', parent); i.setAttribute('key', key); return i; };
+  const icon = (key, parent) => { const i = el('x3-icon', '', parent); i.setAttribute('key', key); return i; };
   const at = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; return e; };
   const adopt = (root = nook.root) => { const a = root.adoptedStyleSheets; if (!css.every(s => a.includes(s))) root.adoptedStyleSheets = [...a.filter(s => !css.includes(s)), ...css]; };
   adopt();
@@ -183,12 +183,12 @@ export default function attach(nook) {
   const invoke = (s, v, sig) => (live(sig) ? nook.apply(s, v, {source: 'strip'}) : null);
   const fmt = (s, v) => { const f = paramsOf(s)[0]; try { return f ? fl.format(f, v) : String(v); } catch { return String(v); } };
   // the lab's gesture trace: what the recogniser decided, as events on the frame (only while `nook.trace` is set)
-  const trace = (g, d) => { if (nook.trace) nook.dispatchEvent(new win.CustomEvent('x3ui-nook-trace', {detail: {x: g.x, y: g.y, x0: g.x0, y0: g.y0, phase: g.phase, level: g.lv?.k, slot: g.lv?.slot, ...d}})); };
+  const trace = (g, d) => { if (nook.trace) nook.dispatchEvent(new win.CustomEvent('x3-nook-trace', {detail: {x: g.x, y: g.y, x0: g.x0, y0: g.y0, phase: g.phase, level: g.lv?.k, slot: g.lv?.slot, ...d}})); };
   const present = (s, at, dir) => import('./present.js').then(m => m.present(nook, s, {ui, input: 'touch-tap', at, dir}));
   // the menu, scrolled to a group's first item that the gesture did not show (`k`)
   const menuAt = (grp, k) => nook.open('menu').then(m => {
     const name = grp?.items[k]?.name;
-    if (m && name) win.requestAnimationFrame(() => [...nook.root.querySelectorAll('x3ui-popover.menu .tile')].findLast(t => t.dataset.name === name)?.scrollIntoView({block: 'nearest'}));
+    if (m && name) win.requestAnimationFrame(() => [...nook.root.querySelectorAll('x3-popover.menu .tile')].findLast(t => t.dataset.name === name)?.scrollIntoView({block: 'nearest'}));
   });
 
   // The on-screen keyboard is up (the visual viewport lost more than a keyboard's worth at page scale 1):
@@ -285,7 +285,7 @@ export default function attach(nook) {
         g.lv = {k, s, ax, u, n, grp, slots, els, el: e, c, line, slot: -1, edge: room};
         tick(g, g.lv.k === 'quick' ? 6 : 12);
         trace(g, {open: k});
-        nook.dispatchEvent(new win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: k}})); // 'quick', 'groups' or 'items'
+        nook.dispatchEvent(new win.CustomEvent('x3-nook-open', {bubbles: true, composed: true, detail: {view: k}})); // 'quick', 'groups' or 'items'
       }
       // A one-field control at the finger, opening along `n` (the turn) and toward the middle of the screen across it.
       function control(g, s, p, n) {
@@ -475,7 +475,7 @@ export default function attach(nook) {
           });
         }
       };
-      nook.addEventListener('x3ui-nook-change', zoneSync);
+      nook.addEventListener('x3-nook-change', zoneSync);
       zoneSync();
       // The click after a hold is ours; so is the touch long-press contextmenu (options open on release, not on the timer).
       const click = e => { if (now() - swallow < 600) { swallow = -Infinity; e.preventDefault(); } };
@@ -488,7 +488,7 @@ export default function attach(nook) {
       win.addEventListener('resize', resized);
       return () => {
         off = true;
-        nook.removeEventListener('x3ui-nook-change', zoneSync);
+        nook.removeEventListener('x3-nook-change', zoneSync);
         zn?.dispose(); zn = null;
         h.removeAttribute('data-zone');
         drag();

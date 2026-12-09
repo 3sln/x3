@@ -45,12 +45,12 @@ export default driver => {
       </style>
       <div class="pl" tabindex="-1">
         <div class="now"><span><b>Three Tones</b> · <span id="chapter"></span></span><span id="time" style="white-space:nowrap;direction:ltr;unicode-bidi:isolate"></span></div>
-        <x3ui-player-scrubber></x3ui-player-scrubber>
+        <x3-player-scrubber></x3-player-scrubber>
         <div class="row transport"><button class="x3-quiet" data-command="player.prev"></button><button class="x3-quiet" data-command="player.back"></button>
           <button class="x3-primary" data-command="player.toggle"></button>
           <button class="x3-quiet" data-command="player.forward"></button><button class="x3-quiet" data-command="player.next"></button></div>
         <div class="row" id="rates"></div>
-        <button class="x3-secondary" id="ratebtn" popovertarget="ratemenu"></button><x3ui-menu id="ratemenu" label="Speed" placement="top"></x3ui-menu>
+        <button class="x3-secondary" id="ratebtn" popovertarget="ratemenu"></button><x3-menu id="ratemenu" label="Speed" placement="top"></x3-menu>
       </div>`;
     container.append(app);
     const say = narrate(), q = s => app.querySelector(s);
@@ -63,7 +63,7 @@ export default driver => {
       prev() { base.seek(chapters.findLast(x => x < audio.currentTime - 3) ?? 0); },
     });
     // the plain controls: they need only the transport
-    q('x3ui-player-scrubber').transport = tr;
+    q('x3-player-scrubber').transport = tr;
     const offs = [() => base.dispose(), media.session(tr, {policy: 'chapter'}), media.radios(q('#rates'), tr)];
     // the player commands: buttons, keys, the palette and the nook run the same transport's verbs
     offs.push(media.attach(tr, {quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}), commands.bindAll(app), flags.track(app, 'player'));
@@ -85,7 +85,7 @@ export default driver => {
     };
     commands.addEventListener('invoke', onInvoke);
     // the scrubber is not a command: it seeks the transport itself
-    app.addEventListener('x3ui-scrub', () => { lastRun = performance.now(); say('A seek ran from the scrubber. Every surface changed with it, because they all read one transport.'); }, {signal});
+    app.addEventListener('x3-scrub', () => { lastRun = performance.now(); say('A seek ran from the scrubber. Every surface changed with it, because they all read one transport.'); }, {signal});
     // the transport is cells: the time line follows them like every command does
     const now = derive([tr.playing, tr.position, tr.duration], () => snapshot(tr));
     const paint = () => {

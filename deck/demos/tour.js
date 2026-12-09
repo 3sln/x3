@@ -24,8 +24,8 @@ export default driver => {
         <header><strong>Notes</strong>
           <button class="x3-secondary" id="filter" popovertarget="fp">Filter</button>
           <button class="x3-primary" id="new">New note</button></header>
-        <x3ui-popover id="fp" label="Filter" placement="bottom-end"><form>
-          <label><input type="checkbox" id="pinned"> Pinned only</label><label><input type="checkbox"> This week</label></form></x3ui-popover>
+        <x3-popover id="fp" label="Filter" placement="bottom-end"><form>
+          <label><input type="checkbox" id="pinned"> Pinned only</label><label><input type="checkbox"> This week</label></form></x3-popover>
         <main><ul id="list"><li><button class="x3-quiet">Trip plan</button></li><li><button class="x3-quiet">Reading list</button></li><li><button class="x3-quiet">Quarterly notes</button></li></ul>
           <section id="preview" aria-label="Preview">Select or create a note to see it here.</section></main>
         <div class="row"><button class="x3-secondary" id="start">Take the tour</button>

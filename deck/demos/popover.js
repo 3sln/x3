@@ -18,10 +18,10 @@ export default driver => {
         .inbox .empty{color:var(--x3-fg-muted);padding:var(--x3-space-2) 0}
         #filters form{display:grid;gap:var(--x3-space-2);padding:var(--x3-space-2);min-inline-size:13rem}
       </style>
-      <div class="inbox"><button class="x3-secondary" id="filter" popovertarget="filters"><x3ui-icon key="filter"></x3ui-icon><span>Filters</span></button>
-        <x3ui-popover id="filters" label="Filters"><form>
+      <div class="inbox"><button class="x3-secondary" id="filter" popovertarget="filters"><x3-icon key="filter"></x3-icon><span>Filters</span></button>
+        <x3-popover id="filters" label="Filters"><form>
           <label><input type="checkbox" name="unread"> Unread</label><label><input type="checkbox" name="starred"> Starred</label>
-          <button type="button" class="x3-primary" data-done>Show 4</button></form></x3ui-popover>
+          <button type="button" class="x3-primary" data-done>Show 4</button></form></x3-popover>
         <ul>${MAIL.map(([from, subject, tags]) => `<li class="${tags}"><b>${from}</b><span>${subject}</span></li>`).join('')}</ul>
         <p class="empty" hidden>No messages match.</p></div>`;
     const {steps, narrate} = explain(container);
@@ -45,10 +45,10 @@ export default driver => {
     };
     form.addEventListener('change', () => say(apply()), {signal});
     p.querySelector('[data-done]').addEventListener('click', () => p.hide(), {signal});
-    p.addEventListener('x3ui-open', () => say(p.presentation === 'sheet'
+    p.addEventListener('x3-open', () => say(p.presentation === 'sheet'
       ? 'Opened as a bottom sheet: the screen is narrower than 40rem (or Presentation is "sheet").'
       : `Opened next to the button${p.matches(':state(top)') && !p.getAttribute('placement').startsWith('top') ? ', flipped above it because there was no room below' : ''}.`), {signal});
-    p.addEventListener('x3ui-close', () => say(`Closed. ${apply()} Focus went back to the Filters button.`), {signal});
+    p.addEventListener('x3-close', () => say(`Closed. ${apply()} Focus went back to the Filters button.`), {signal});
     const subs = [
       placement$.subscribe(v => p.setAttribute('placement', v || 'bottom-start')),
       presentation$.subscribe(v => p.setAttribute('presentation', v || 'auto')),

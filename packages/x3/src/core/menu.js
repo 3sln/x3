@@ -1,7 +1,7 @@
-// <x3ui-menu> and ui.contextMenu().
+// <x3-menu> and ui.contextMenu().
 //
 // A menu is a popover whose children are buttons (role=menuitem), `hr` separators, group
-// labels (`role=presentation`) and, for a submenu, a nested <x3ui-menu> placed right after
+// labels (`role=presentation`) and, for a submenu, a nested <x3-menu> placed right after
 // its trigger button (`aria-haspopup="menu"`). Roving focus uses the menu's own root's
 // `activeElement`, so it works inside shadow roots. `fillMenu` builds the children from a
 // plain item list; contextMenu() wires right-click, long-press and the context-menu key.
@@ -15,7 +15,7 @@ import {focusTo} from './focus.js';
 
 const ENABLED = ':is(button,[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio]):not(:disabled,[aria-disabled=true],[hidden])';
 const ITEM = ':scope > ' + ENABLED;
-const isMenu = n => n.localName === 'x3ui-menu';
+const isMenu = n => n.localName === 'x3-menu';
 
 /**
  * Build menu children from items: `'-'` (separator), `{group}`, or
@@ -24,7 +24,7 @@ const isMenu = n => n.localName === 'x3ui-menu';
  */
 export function fillMenu(menu, items) {
   const doc = menu.ownerDocument, ui = uiOf(menu);
-  const text = l => i18n.text(menu, l, 'x3ui');
+  const text = l => i18n.text(menu, l, 'x3');
   const out = [];
   for (const it of items) {
     if (it === '-') { out.push(doc.createElement('hr')); continue; }
@@ -38,7 +38,7 @@ export function fillMenu(menu, items) {
     const b = doc.createElement('button');
     b.type = 'button';
     b.value = it.value ?? '';
-    if (it.icon) { const i = doc.createElement('x3ui-icon'); i.setAttribute('key', it.icon); b.append(i); }
+    if (it.icon) { const i = doc.createElement('x3-icon'); i.setAttribute('key', it.icon); b.append(i); }
     const label = doc.createElement('span');
     label.textContent = text(it.label);
     b.append(label);
@@ -57,7 +57,7 @@ export function fillMenu(menu, items) {
     if (it.items) {
       b.setAttribute('aria-haspopup', 'menu');
       b.setAttribute('aria-expanded', 'false');
-      const sub = doc.createElement('x3ui-menu');
+      const sub = doc.createElement('x3-menu');
       sub.setAttribute('label', label.textContent); // its name, and its sheet's title
       fillMenu(sub, it.items);
       out.push(sub);
@@ -81,18 +81,18 @@ export function makeMenu(win, Popover) {
       this.addEventListener('pointerover', e => this.#over(e));
       this.addEventListener('pointermove', e => this.#move(e));
       // a press on this sheet while its submenu sheet is open only goes back (the press closes the submenu)
-      this.addEventListener('pointerdown', e => { this.#back = this.#owns(e) && this.presentation === 'sheet' && !!this.querySelector(':scope > x3ui-menu:popover-open'); });
+      this.addEventListener('pointerdown', e => { this.#back = this.#owns(e) && this.presentation === 'sheet' && !!this.querySelector(':scope > x3-menu:popover-open'); });
       this.addEventListener('click', e => { // the item is found before any handler of its own runs (one that disables itself still closes the menu)
         this.#hit = this.#owns(e) ? e.composedPath().find(n => n.parentNode === this && n.matches?.(ENABLED)) : null;
         if (this.#back) { this.#back = false; e.stopPropagation(); }
       }, true);
     }
-    get placement() { return this.getAttribute('placement') || (this.parentElement?.closest('x3ui-menu') ? 'end-start' : 'bottom-start'); }
+    get placement() { return this.getAttribute('placement') || (this.parentElement?.closest('x3-menu') ? 'end-start' : 'bottom-start'); }
     refreshText() {
       super.refreshText();
       if (!this.hasAttribute('label') && (!this.hasAttribute('aria-label') || this.#autoLabel)) {
         this.#autoLabel = true;
-        this.setAttribute('aria-label', i18n.text(this, tr => tr('Menu'), 'x3ui'));
+        this.setAttribute('aria-label', i18n.text(this, tr => tr('Menu'), 'x3'));
       }
     }
     connectedCallback() { super.connectedCallback(); this.setAttribute('role', 'menu'); }
@@ -128,7 +128,7 @@ export function makeMenu(win, Popover) {
       sub.show(item);
       return true;
     }
-    #root() { let m = this; for (let p; (p = m.parentElement?.closest('x3ui-menu')); ) m = p; return m; }
+    #root() { let m = this; for (let p; (p = m.parentElement?.closest('x3-menu')); ) m = p; return m; }
 
     #click(e) {
       const item = this.#hit;
@@ -136,7 +136,7 @@ export function makeMenu(win, Popover) {
       if (this.#openSub(item, true)) return;
       const checked = item.getAttribute('role') === 'menuitemcheckbox';
       if (checked) item.setAttribute('aria-checked', String(item.getAttribute('aria-checked') !== 'true'));
-      this.dispatchEvent(new win.CustomEvent('x3ui-select', {bubbles: true, composed: true,
+      this.dispatchEvent(new win.CustomEvent('x3-select', {bubbles: true, composed: true,
         detail: {value: item.value || item.textContent.trim(), item}}));
       this.#root().hide();
     }
@@ -151,14 +151,14 @@ export function makeMenu(win, Popover) {
       if (item.matches(ENABLED)) focusTo(item, {preventScroll: true, quiet: true}); // hover: never a ring
       const run = () => {
         if (performance.now() - this.#aim < 250) return void (this.#hover = setTimeout(run, 100));
-        for (const s of this.querySelectorAll(':scope > x3ui-menu')) if (s !== this.#sub(item)) s.hide();
+        for (const s of this.querySelectorAll(':scope > x3-menu')) if (s !== this.#sub(item)) s.hide();
         if (this.#sub(item)?.open === false) this.#openSub(item, false);
       };
       this.#hover = setTimeout(run, 200);
     }
     // Is the pointer moving towards this menu's open submenu (a ray through the last two points hits its near edge)?
     #move(e) {
-      const p = this.#pt, s = this.querySelector(':scope > x3ui-menu:popover-open');
+      const p = this.#pt, s = this.querySelector(':scope > x3-menu:popover-open');
       this.#pt = e;
       if (!this.#live && (this.#live = e.movementX !== 0 || e.movementY !== 0)) this.#over(e); // the first real move: a fake one after layout has none
       if (!s || !p || e.pointerType === 'touch') return;
@@ -180,7 +180,7 @@ export function makeMenu(win, Popover) {
       else if (e.key === 'Home') go(0);
       else if (e.key === 'End') go(-1);
       else if (e.key === forward && this.#sub(at)) { e.preventDefault(); this.#openSub(at, true); }
-      else if (e.key === back && this.parentElement?.closest('x3ui-menu')) { e.preventDefault(); this.hide(); }
+      else if (e.key === back && this.parentElement?.closest('x3-menu')) { e.preventDefault(); this.hide(); }
       else if ((e.key === 'Enter' || e.key === ' ') && at && this.#sub(at)) { e.preventDefault(); this.#openSub(at, true); }
       else if (e.key === 'Tab') { // leave the whole stack and carry on from the invoker (no preventDefault: the browser tabs from it)
         const root = this.#root(), from = root.invoker;
@@ -202,7 +202,7 @@ export const LONG_PRESS = 480;
 
 /**
  * Right-click, long-press (touch and pen, 480 ms) and Shift+F10 / the context-menu key.
- * `menu` is an `<x3ui-menu>`, an item list, or `(ctx) => items | element | null` evaluated at
+ * `menu` is an `<x3-menu>`, an item list, or `(ctx) => items | element | null` evaluated at
  * open time (`ctx = {item, x, y, source}`). `{for: selector}` delegates to matching descendants,
  * so a list of rows needs one set of listeners. `label` (string or `(ctx) => string`) names the
  * menu and titles its sheet; it defaults to the item's aria-label or first line of text. The item
@@ -223,7 +223,7 @@ export function contextMenu(ui, target, menu, {onOpen, for: selector, placement 
     if (!made || (Array.isArray(made) && !made.length)) return press(null);
     let el = made;
     if (Array.isArray(made)) {
-      el = doc.createElement('x3ui-menu');
+      el = doc.createElement('x3-menu');
       (ui.layers.topModal?.container ?? doc.body).append(el); // inside an open modal, or it would be inert
       fillMenu(el, made);
       el.addEventListener('toggle', e => { if (e.newState === 'closed') el.remove(); });
@@ -234,7 +234,7 @@ export function contextMenu(ui, target, menu, {onOpen, for: selector, placement 
     const name = typeof label === 'function' ? label(ctx) : label ?? (item.getAttribute('aria-label') || item.innerText?.trim().split('\n')[0]);
     if (name) el.setAttribute('label', name);
     press(item);
-    el.addEventListener('x3ui-close', () => held === item && press(null), {once: true});
+    el.addEventListener('x3-close', () => held === item && press(null), {once: true});
     el.show(pt);
     return el;
   };

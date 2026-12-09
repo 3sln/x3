@@ -1,5 +1,5 @@
 // @3sln/x3/toast: `install(ui)` returns the toaster (`show(message, {action, undo, timeout, kind})`) and
-// defines the `<x3ui-toasts>` region. The region is one `popover=manual` element holding a
+// defines the `<x3-toasts>` region. The region is one `popover=manual` element holding a
 // polite live region. It mounts inside the topmost modal while one is open (anything outside a modal is
 // inert, so an Undo there would not be clickable), moves back to <body> when the modal closes, and is
 // placed through the internal anchors seam by purpose `status`: bottom-centre of the visible viewport by
@@ -34,8 +34,8 @@ ${touch('button{min-block-size:2.75rem;min-inline-size:2.75rem}')}
 `;
 
 const define = win => {
-  if (win.customElements.get('x3ui-toasts')) return;
-  win.customElements.define('x3ui-toasts', class X3Toasts extends win.HTMLElement {
+  if (win.customElements.get('x3-toasts')) return;
+  win.customElements.define('x3-toasts', class X3Toasts extends win.HTMLElement {
     constructor() {
       super();
       this.attachShadow({mode: 'open'}).innerHTML = '<div class="list" role="status" aria-live="polite" part="list"></div>';
@@ -45,7 +45,7 @@ const define = win => {
       root.adoptedStyleSheets = [...(uiOf(this)?.css.shadow ?? []), driverOf('toast', this)?.css.toast].filter(Boolean);
       this.setAttribute('popover', 'manual');
       this.dataset.x3Layer = 'none'; // never a layer: it must not block keys or count as a modal
-      const label = () => root.querySelector('.list').setAttribute('aria-label', i18n.text(this, tr => tr('Notifications'), 'x3ui'));
+      const label = () => root.querySelector('.list').setAttribute('aria-label', i18n.text(this, tr => tr('Notifications'), 'x3'));
       label();
       this.unwatch = i18n.watch(this, label);
     }
@@ -58,7 +58,7 @@ const EXIT_MS = 160;
 
 /**
  * The toaster for one package: `show(message, options)` returns a dismiss function.
- * `message` and `action.label` are strings or `tr => message` (translated in the `x3ui` scope).
+ * `message` and `action.label` are strings or `tr => message` (translated in the `x3` scope).
  * Options: `action: {label, run}`, `undo: fn` (sugar for a translated Undo action), `timeout` in ms
  * (default 5000, 10000 with an action; 0 keeps it until dismissed), `kind: info|success|warning|error`,
  * `onClose` (called once when the toast goes, by any route).
@@ -75,7 +75,7 @@ function createToasts(ui, {anchor} = {}) {
   if (anchor) A.provide('status', {id: 'toast-anchor', priority: 1, element: anchor, placement: 'bottom-end', offset: 0});
   let region = null, stopTracking = null;
   const items = new Set();
-  const t = (el, l) => i18n.text(el, l, 'x3ui');
+  const t = (el, l) => i18n.text(el, l, 'x3');
 
   const host = () => ui.layers.topModal?.container ?? doc.body;
   const open = () => region?.matches(':popover-open');
@@ -105,7 +105,7 @@ function createToasts(ui, {anchor} = {}) {
   }
 
   function show() {
-    region ??= doc.createElement('x3ui-toasts');
+    region ??= doc.createElement('x3-toasts');
     const h = host();
     if (region.parentNode !== h) { hide(); h.append(region); }
     if (!open()) { region.showPopover(); stopTracking = track(); }
@@ -181,7 +181,7 @@ function createToasts(ui, {anchor} = {}) {
     show: toast,
     /** Dismiss every toast. */
     clear() { for (const d of [...items]) d(); },
-    /** The `<x3ui-toasts>` element, once the first toast has been shown. */
+    /** The `<x3-toasts>` element, once the first toast has been shown. */
     get region() { return region; },
     css: {toast: sheet(ui, TOAST_CSS)},
     dispose() {

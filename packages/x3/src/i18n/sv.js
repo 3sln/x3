@@ -1,4 +1,4 @@
-// Swedish (sv) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Swedish (sv) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = Inställningar; Search = Sök; Back = Tillbaka;
 // Undo = Ångra; Skip = Hoppa över; Next = Nästa; Done = Klar; Cancel = Avbryt; Close = Stäng; Reset = Återställ;
 // On/Off = På/Av; Remove = Ta bort; Discard = Radera; Screenshot = skärmbild; Capture = Ta skärmbild;
@@ -8,7 +8,7 @@
 // Address: du.  Keys: Ctrl, Alt, Skift, Win, Blanksteg, Esc, Tabb, Retur, Backsteg, Delete, Home, End,
 // Page Up, Page Down.
 export default {
-  x3ui: {
+  x3: {
     App: 'App',
     Cancel: 'Avbryt',
     Close: 'Stäng',
@@ -29,7 +29,7 @@ export default {
     '{#} items': {one: '{#} objekt', other: '{#} objekt'},
     '{#} selected': {one: '{#} markerad', other: '{#} markerade'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'Lägg till kortkommando',
     'Command palette': 'Kommandopalett',
     Commands: 'Kommandon',
@@ -37,7 +37,7 @@ export default {
     'Run a command…': 'Kör ett kommando…',
     '{keys} adds a shortcut to the highlighted command': '{keys} lägger till ett kortkommando för det markerade kommandot',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'Läser in…',
     'Something went wrong': 'Något gick fel',
     'a command surface is open': 'en kommandoyta är öppen',
@@ -48,7 +48,7 @@ export default {
     unavailable: 'inte tillgängligt',
     'unknown command': 'okänt kommando',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'Lägg till bilaga',
     'Added: {names}.': 'Har lagts till: {names}.',
     'App screenshot': 'Skärmbild av appen',
@@ -114,7 +114,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name} är för stor (gränsen är {size}).',
     '{name} removed.': '{name} har tagits bort.',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': 'Lägg till ett kortkommando för {label}',
     'Add shortcut': 'Lägg till kortkommando',
     'Add shortcut for {label}': 'Lägg till kortkommando för {label}',
@@ -228,7 +228,7 @@ export default {
     '{n} more': '{n} till',
     '{others} also changed: it held {keys}': '{others} ändrades också: det hade {keys}',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "Flytta till höger",
     "Move to left side": "Flytta till vänster",
     "Click for the menu and search. Hold Alt for shortcuts.": "Klicka för menyn och sökning. Håll ned Alt för genvägar.",
@@ -321,7 +321,7 @@ export default {
     '{n} matches': 'Träffar: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}. Piltangenterna flyttar, Retur placerar, Esc avbryter.',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'Högsta värdet',
     'At minimum': 'Lägsta värdet',
     'Back from {title}': 'Tillbaka från {title}',
@@ -357,7 +357,7 @@ export default {
     'use at most {#} characters': {one: 'använd högst {#} tecken', other: 'använd högst {#} tecken'},
     '{#} results': {one: '{#} resultat', other: '{#} resultat'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {one: 'Bakåt {#} sekund', other: 'Bakåt {#} sekunder'},
     'End of chapter': 'Kapitlets slut',
     'Forward {#} seconds': {one: 'Framåt {#} sekund', other: 'Framåt {#} sekunder'},
@@ -374,7 +374,7 @@ export default {
     '{#} minutes': {one: '{#} minut', other: '{#} minuter'},
     '{current} of {total}': '{current} av {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'Alla inställningar har återställts',
     'Back to Preferences': 'Tillbaka till Inställningar',
     'Filter preferences': 'Filtrera inställningar',
@@ -398,7 +398,7 @@ export default {
     'Undo reset': 'Ångra återställning',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} öppnar den markerade inställningen där appen har den',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'Välj ett alternativ',
     'Could not load options': 'Det gick inte att läsa in alternativen',
     'Filter options': 'Filtrera alternativ',
@@ -408,7 +408,7 @@ export default {
     'Search options': 'Sök bland alternativ',
     '{#} matches': {one: '{#} träff', other: '{#} träffar'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "Avsluta rundturen",
     Done: 'Klar',
     'Guided tour': 'Guidad rundtur',
@@ -416,7 +416,7 @@ export default {
     "Got it": "Uppfattat",
     "{current} of {total}": "{current} av {total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Klicka på nooken eller tryck på {keys} för att öppna menyn.',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'Dra nooken till en annan plats eller välj Flytta nooken under Alternativ för nooken ({keys}).',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Håll ned {alt} för att se dina snabbval numrerade. {keys} kör ett utan att öppna något.',

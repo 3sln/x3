@@ -5,7 +5,7 @@ const RANK = ['', 'modified', 'working', 'warning', 'error'];
 export const stateOf = c => (c.working ? 'working' : c.state || '');
 export const worst = states => RANK[Math.max(0, ...states.map(s => RANK.indexOf(s)))];
 export const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
-export const glyph = (st, cls = 'cv-glyph') => (st ? `<x3ui-icon class="${cls}" data-state="${st}" key="${ICON[st]}"></x3ui-icon>` : '');
+export const glyph = (st, cls = 'cv-glyph') => (st ? `<x3-icon class="${cls}" data-state="${st}" key="${ICON[st]}"></x3-icon>` : '');
 export const WORDS = {error: 'error', warning: 'warning', modified: 'edited', working: 'working'};
 
 export function makeTracks() {

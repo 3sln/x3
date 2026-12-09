@@ -1,4 +1,4 @@
-// Indonesian (id) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Indonesian (id) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = Pengaturan; Search = Cari; Back = Kembali;
 // Undo = Urungkan; Skip = Lewati; Next = Berikutnya; Done = Selesai; Cancel = Batal; Close = Tutup;
 // Reset = Atur ulang; On/Off = Aktif/Nonaktif; Shortcut = Pintasan; Quick item = Item cepat; Command = Perintah;
@@ -7,7 +7,7 @@
 // Address: Anda (mostly plain imperatives).  Keys: Ctrl, Alt, Shift, Win, Spasi, Esc, Tab, Enter, Backspace,
 // Delete, Home, End, Page Up, Page Down.
 export default {
-  x3ui: {
+  x3: {
     App: 'Aplikasi',
     Cancel: 'Batal',
     Close: 'Tutup',
@@ -28,7 +28,7 @@ export default {
     '{#} items': {other: '{#} item'},
     '{#} selected': {other: '{#} dipilih'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'Tambahkan pintasan',
     'Command palette': 'Palet perintah',
     Commands: 'Perintah',
@@ -36,7 +36,7 @@ export default {
     'Run a command…': 'Jalankan perintah…',
     '{keys} adds a shortcut to the highlighted command': '{keys} menambahkan pintasan ke perintah yang disorot',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'Memuat…',
     'Something went wrong': 'Terjadi kesalahan',
     'a command surface is open': 'ada panel perintah yang terbuka',
@@ -47,7 +47,7 @@ export default {
     unavailable: 'tidak tersedia',
     'unknown command': 'perintah tidak dikenal',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'Tambahkan lampiran',
     'Added: {names}.': 'Ditambahkan: {names}.',
     'App screenshot': 'Tangkapan layar aplikasi',
@@ -98,7 +98,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name} terlalu besar (batasnya {size}).',
     '{name} removed.': '{name} dihapus.',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': 'Tambahkan pintasan untuk {label}',
     'Add shortcut': 'Tambahkan pintasan',
     'Add shortcut for {label}': 'Tambahkan pintasan untuk {label}',
@@ -212,7 +212,7 @@ export default {
     '{n} more': '{n} lainnya',
     '{others} also changed: it held {keys}': '{others} juga berubah: sebelumnya memakai {keys}',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "Pindahkan ke kanan",
     "Move to left side": "Pindahkan ke kiri",
     "Click for the menu and search. Hold Alt for shortcuts.": "Klik untuk menu dan pencarian. Tahan Alt untuk pintasan.",
@@ -305,7 +305,7 @@ export default {
     '{n} matches': 'Cocok: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}. Tombol panah untuk memindahkan, Enter untuk menempatkan, Esc untuk membatalkan.',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'Sudah maksimum',
     'At minimum': 'Sudah minimum',
     'Back from {title}': 'Kembali dari {title}',
@@ -341,7 +341,7 @@ export default {
     'use at most {#} characters': {other: 'gunakan paling banyak {#} karakter'},
     '{#} results': {other: '{#} hasil'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {other: 'Mundur {#} detik'},
     'End of chapter': 'Akhir bab',
     'Forward {#} seconds': {other: 'Maju {#} detik'},
@@ -358,7 +358,7 @@ export default {
     '{#} minutes': {other: '{#} menit'},
     '{current} of {total}': '{current} dari {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'Semua pengaturan diatur ulang',
     'Back to Preferences': 'Kembali ke Pengaturan',
     'Filter preferences': 'Filter pengaturan',
@@ -382,7 +382,7 @@ export default {
     'Undo reset': 'Urungkan atur ulang',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} membuka pengaturan yang disorot di tempat aplikasi menyimpannya',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'Pilih opsi',
     'Could not load options': 'Tidak dapat memuat opsi',
     'Filter options': 'Filter opsi',
@@ -392,7 +392,7 @@ export default {
     'Search options': 'Cari opsi',
     '{#} matches': {other: '{#} cocok'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "Akhiri tur",
     Done: 'Selesai',
     'Guided tour': 'Tur terpandu',
@@ -400,7 +400,7 @@ export default {
     "Got it": "Mengerti",
     "{current} of {total}": "{current} dari {total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Klik nook, atau tekan {keys}, untuk membuka menu.',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'Seret nook ke posisi lain, atau pilih Pindahkan nook di opsi nook ({keys}).',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Tahan {alt} untuk melihat item cepat Anda bernomor. {keys} menjalankan salah satunya tanpa membuka apa pun.',

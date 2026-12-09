@@ -1,4 +1,4 @@
-// <x3ui-icon>, the per-document `ui.icons` service and the icon sheet (D014, D038). Plugs into
+// <x3-icon>, the per-document `ui.icons` service and the icon sheet (D014, D038). Plugs into
 // install() through core's registry seams (registerSheet / registerService / registerElements). Sets, resolution and loading are in icons-registry.js.
 import {DEV} from '#dev';
 import {setState} from './popover.js';
@@ -34,7 +34,7 @@ function inside(node, root) {
 /** The `ui.icons` service for one document. */
 function createService(ui) {
   const {doc, win} = ui;
-  const live = new Set(); // connected <x3ui-icon>s: refresh() filters this, no DOM walk and no observer
+  const live = new Set(); // connected <x3-icon>s: refresh() filters this, no DOM walk and no observer
   const queue = new Map();
   const templates = new WeakMap(); // glyph -> parsed <svg> (per document realm), cloned per icon
   let raf = 0, disposed = false;
@@ -97,7 +97,7 @@ function createService(ui) {
 }
 
 function defineElement(ui, win) {
-  if (win.customElements.get('x3ui-icon')) return;
+  if (win.customElements.get('x3-icon')) return;
   const icons = ui.icons;
 
   class X3Icon extends win.HTMLElement {
@@ -152,10 +152,10 @@ function defineElement(ui, win) {
       this.#state('pending', false);
       this.#state('error', true);
       this.#failed = reason === 'load';
-      if (DEV) warnOnce(reason + ':' + key, reason === 'load' ? `x3ui-icon: the icon shard for "${key}" failed to load; it is retried on the next connect, refresh or preload.`
-        : reason === 'unknown-set' ? `x3ui-icon: "${key}" pins an unregistered icon set.`
-          : `x3ui-icon: unknown key "${key}". Propose a semantic key, or add it with ui.icons.define() or a set.`);
-      this.dispatchEvent(new win.CustomEvent('x3ui-icon-error', {bubbles: true, composed: true, detail: {key, reason}}));
+      if (DEV) warnOnce(reason + ':' + key, reason === 'load' ? `x3-icon: the icon shard for "${key}" failed to load; it is retried on the next connect, refresh or preload.`
+        : reason === 'unknown-set' ? `x3-icon: "${key}" pins an unregistered icon set.`
+          : `x3-icon: unknown key "${key}". Propose a semantic key, or add it with ui.icons.define() or a set.`);
+      this.dispatchEvent(new win.CustomEvent('x3-icon-error', {bubbles: true, composed: true, detail: {key, reason}}));
     }
     /** @private Called by the per-frame flush with this element's computed --x3-icons. */
     _resolve(chainValue, force) {
@@ -185,7 +185,7 @@ function defineElement(ui, win) {
       }
     }
   }
-  win.customElements.define('x3ui-icon', X3Icon);
+  win.customElements.define('x3-icon', X3Icon);
 }
 
 let registered = false;

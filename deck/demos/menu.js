@@ -3,7 +3,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 
 // A file list. Each row has one menu, reached two ways: right-click or long-press the row
-// (ui.contextMenu), or press its ⋯ button (an <x3ui-menu> opened by popovertarget). Both read
+// (ui.contextMenu), or press its ⋯ button (an <x3-menu> opened by popovertarget). Both read
 // the same item list, so they always offer the same actions.
 const FILES = [['Quarterly notes', 'Inbox'], ['Reading list', 'Inbox'], ['Trip plan', 'Archive']];
 const FOLDERS = ['Inbox', 'Archive', 'Shared'];
@@ -20,9 +20,9 @@ export default driver => {
         .files [data-starred=true] .name::after{content:' ★';color:var(--x3-fg-muted)}
       </style>
       <ul class="files" id="list">${FILES.map(([name, folder]) => `<li tabindex="0" data-folder="${folder}">
-        <x3ui-icon key="file"></x3ui-icon><span class="name">${name}</span><span class="meta">${folder}</span>
-        <button class="x3-quiet" aria-label="More actions" popovertarget="m"><x3ui-icon key="more"></x3ui-icon></button></li>`).join('')}</ul>
-      <x3ui-menu id="m" placement="bottom-end"></x3ui-menu>`;
+        <x3-icon key="file"></x3-icon><span class="name">${name}</span><span class="meta">${folder}</span>
+        <button class="x3-quiet" aria-label="More actions" popovertarget="m"><x3-icon key="more"></x3-icon></button></li>`).join('')}</ul>
+      <x3-menu id="m" placement="bottom-end"></x3-menu>`;
     const {steps, narrate} = explain(container);
     container.prepend(steps(
       'Right-click or hold a file.',

@@ -1,4 +1,4 @@
-// <x3ui-nook-frame> (P3.1, P5.47): opt-in states without remounting, the handle at the edge, the
+// <x3-nook-frame> (P3.1, P5.47): opt-in states without remounting, the handle at the edge, the
 // handle's geometry, the lazy menu and options, suspension under app modals and modal scopes,
 // anchors, the interaction guard, and a clean disconnect. Chromium and Firefox.
 import {expect} from 'chai';
@@ -8,7 +8,7 @@ import {anchors} from '../../src/internal/anchors.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 
 // nook's options are preferences: one localStorage key per preference, under ui.prefs' app ('app' here)
-const K = (id, app = 'app') => `x3ui:v1:app:${app}:preferences:nook.${id}`;
+const K = (id, app = 'app') => `x3:v1:app:${app}:preferences:nook.${id}`;
 const stored = id => JSON.parse(localStorage.getItem(K(id)));
 const hinted = () => localStorage.setItem(K('hinted'), 'true');
 import {install as installToast} from '../../src/compositions/toast/index.js';
@@ -28,15 +28,15 @@ const state = (el, s) => el.matches(`:state(${s})`);
 const states = el => ['on', 'off'].filter(s => state(el, s));
 const inset = () => document.documentElement.style.getPropertyValue('--x3-overlay-inset-bottom');
 const handleOf = f => f.root.querySelector('.handle');
-const menuOf = f => f.root.querySelector('x3ui-popover.menu');
+const menuOf = f => f.root.querySelector('x3-popover.menu');
 const rows = f => [...(menuOf(f)?.querySelectorAll('.groups .tile') ?? [])]; // the grid's tiles, one per command, by group
 const heads = f => [...(menuOf(f)?.querySelectorAll('.groups .gh') ?? [])].map(e => e.textContent);
 const quickRow = f => [...(menuOf(f)?.querySelectorAll('.qr .tile') ?? [])];
 const found = f => [...(menuOf(f)?.querySelector('.pk > div')?.shadowRoot.querySelectorAll('.row') ?? [])]; // the embedded search's results
-const optionsMenu = f => f.root.querySelector('x3ui-menu');
+const optionsMenu = f => f.root.querySelector('x3-menu');
 
 function mount({app = 't', on = false, hand, hint} = {}) {
-  const f = document.createElement('x3ui-nook-frame');
+  const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', app);
   if (hint) f.setAttribute('hint', hint);
   f.setAttribute('optional', ''); // these tests turn the nook on and off
@@ -68,12 +68,12 @@ afterEach(async () => {
   for (const f of made) f.root?.querySelectorAll(':popover-open').forEach(p => p.hidePopover());
   offs.splice(0).forEach(f => f());
   for (const el of made.splice(0)) el.remove();
-  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3:v1:')) localStorage.removeItem(k);
   toaster.clear();
   await frames(2);
 });
 
-describe('x3ui-nook-frame: opt-in and states', () => {
+describe('x3-nook-frame: opt-in and states', () => {
   it('is off by default: :state(off), no handle, nook.enabled a preference and off, nook.toggle offered, no inset', async () => {
     const f = mount();
     await frames(2);
@@ -89,13 +89,13 @@ describe('x3ui-nook-frame: opt-in and states', () => {
     expect(inset()).to.equal('');
   });
 
-  it('nook.toggle turns it on without remounting app content, stores per app and fires x3ui-nook-change', async () => {
+  it('nook.toggle turns it on without remounting app content, stores per app and fires x3-nook-change', async () => {
     const f = mount();
     const main = f.querySelector('main'), field = f.querySelector('#field');
     field.value = 'typed';
     field.focus();
     const seen = [];
-    f.addEventListener('x3ui-nook-change', e => seen.push(e.detail.mode));
+    f.addEventListener('x3-nook-change', e => seen.push(e.detail.mode));
     await ui.commands.invoke('nook.toggle');
     await frames(2);
     expect(states(f)).to.deep.equal(['on']);
@@ -126,7 +126,7 @@ describe('x3ui-nook-frame: opt-in and states', () => {
     expect(state(g, 'off')).to.equal(true);
     expect(stored('enabled')).to.equal(false, 'the stored preference wins over default="on"');
     expect(JSON.parse(localStorage.getItem(K('enabled', 'other')))).to.equal(true, 'the other app is untouched');
-    expect(Object.keys(localStorage).filter(k => k.startsWith('x3ui:v1:') && !k.startsWith('x3ui:v1:app:'))).to.deep.equal([], 'no key outside an app');
+    expect(Object.keys(localStorage).filter(k => k.startsWith('x3:v1:') && !k.startsWith('x3:v1:app:'))).to.deep.equal([], 'no key outside an app');
   });
 
   it('syncs when another tab changes the stored preference (storage event)', async () => {
@@ -138,14 +138,14 @@ describe('x3ui-nook-frame: opt-in and states', () => {
   });
 });
 
-describe('x3ui-nook-frame: several frames, one app id, events', () => {
-  it('x3ui-nook-open bubbles and is composed, like x3ui-nook-change', async () => {
+describe('x3-nook-frame: several frames, one app id, events', () => {
+  it('x3-nook-open bubbles and is composed, like x3-nook-change', async () => {
     const f = mount({on: true});
     await frames(2);
     const seen = [], on = e => seen.push([e.detail.view, e.bubbles, e.composed]);
-    document.addEventListener('x3ui-nook-open', on);
+    document.addEventListener('x3-nook-open', on);
     await f.open('menu');
-    document.removeEventListener('x3ui-nook-open', on);
+    document.removeEventListener('x3-nook-open', on);
     expect(seen).to.deep.equal([['menu', true, true]]);
   });
 
@@ -159,7 +159,7 @@ describe('x3ui-nook-frame: several frames, one app id, events', () => {
       const u = install(fr.contentDocument, {app: 'notes'}), n = installNook(u);
       expect(u.app).to.equal('notes');
       expect(ui.app).to.equal('app', 'the default id');
-      const f = fr.contentDocument.createElement('x3ui-nook-frame');
+      const f = fr.contentDocument.createElement('x3-nook-frame');
       fr.contentDocument.body.append(f);
       expect(f.app).to.equal('notes');
       f.setAttribute('app', 'other');
@@ -173,7 +173,7 @@ describe('x3ui-nook-frame: several frames, one app id, events', () => {
   });
 });
 
-describe('x3ui-nook-frame: the handle', () => {
+describe('x3-nook-frame: the handle', () => {
   it('fades while a mouse is far away and comes back near it', async () => {
     const f = mount({on: true});
     await frames(2);
@@ -185,7 +185,7 @@ describe('x3ui-nook-frame: the handle', () => {
   });
 });
 
-describe('x3ui-nook-frame: menu and options', () => {
+describe('x3-nook-frame: menu and options', () => {
   it('a click opens the menu: a surface popover with the quick row in slot order and every command grouped', async () => {
     sample();
     const f = mount({on: true});
@@ -312,7 +312,7 @@ const withTouch = async fn => { // ui.env().touch as on a phone (the media queri
   try { return await fn(); } finally { ui.env = env; }
 };
 
-describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
+describe('x3-nook-frame: first-run hint, preferences (P3.4)', () => {
   it('the first time the nook appears in an app: one calm hint beside it, stored as shown, gone on Got it, never again', async () => {
     const f = mount({on: true});
     expect(await until(() => hintOf(f)?.matches(':popover-open'), 300), 'off by default').to.equal(false);
@@ -358,7 +358,7 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
     const f = mount({on: true});
     await frames(2);
     const seen = [];
-    f.addEventListener('x3ui-nook-change', e => seen.push(e.detail.prefs));
+    f.addEventListener('x3-nook-change', e => seen.push(e.detail.prefs));
     await f.setPref({portrait: 'top-left', landscape: 'bottom-center', quick: ['go.home']});
     expect(seen.at(-1)).to.deep.include({portrait: 'top-left', landscape: 'bottom-center'});
     expect([stored('portrait'), stored('landscape'), stored('quick'), stored('hinted')]).to.deep.equal(['top-left', 'bottom-center', ['go.home'], true]);
@@ -427,7 +427,7 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
   });
 });
 
-describe('x3ui-nook-frame: modals, scopes, interactions', () => {
+describe('x3-nook-frame: modals, scopes, interactions', () => {
   it('under a plain dialog.showModal() the nook sits under the scrim, inert, in its own spot: menu closed, anchors skip it, commands refused', async () => {
     sample();
     const f = mount({on: true});
@@ -469,7 +469,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     expect(handleOf(f).hidden).to.equal(false);
   });
 
-  it('a sheet (a modal x3ui dialog) and a popover: the sheet puts the nook under its scrim, a popover or toast leaves it live', async () => {
+  it('a sheet (a modal x3 dialog) and a popover: the sheet puts the nook under its scrim, a popover or toast leaves it live', async () => {
     const f = mount({on: true});
     await frames(2);
     const p = document.createElement('div');
@@ -500,7 +500,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     document.body.append(host);
     made.push(host);
     const sr = host.attachShadow({mode: 'open'});
-    const f = document.createElement('x3ui-nook-frame');
+    const f = document.createElement('x3-nook-frame');
     f.setAttribute('app', 't');
     f.setAttribute('optional', '');
     f.innerHTML = '<main>app</main><dialog><button>in</button></dialog>';
@@ -583,7 +583,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
   });
 });
 
-describe('x3ui-nook-frame: keymap', () => {
+describe('x3-nook-frame: keymap', () => {
   it('offers keyboard shortcuts once nook has a keymap driver and the app has bindings', async () => {
     nook.dispose();
     nook = installNook(ui, {toast: toaster, keymap: installKeymap(ui)});
@@ -596,12 +596,12 @@ describe('x3ui-nook-frame: keymap', () => {
     f.close();
     await f.open('keys');
     const d = document.querySelector('dialog[open]');
-    expect(d?.querySelector('x3ui-keymap-editor')).to.not.equal(null);
+    expect(d?.querySelector('x3-keymap-editor')).to.not.equal(null);
     d.close();
   });
 });
 
-describe('x3ui-nook-frame: anchors and disconnect', () => {
+describe('x3-nook-frame: anchors and disconnect', () => {
   it('provides hints beside the handle and status only on narrow screens', async () => {
     const f = mount({on: true});
     await frames(2);
@@ -638,7 +638,7 @@ describe('x3ui-nook-frame: anchors and disconnect', () => {
   });
 });
 
-describe('x3ui-nook-frame: desktop trial round 1 (P5.35)', () => {
+describe('x3-nook-frame: desktop trial round 1 (P5.35)', () => {
   const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
   const press = key => (deep() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {key, code: key, bubbles: true, cancelable: true, composed: true}));
 
@@ -689,8 +689,8 @@ describe('x3ui-nook-frame: desktop trial round 1 (P5.35)', () => {
     const i = f.quick().findIndex(s => s.name === 'fmt.clear');
     await f.runQuick(i, {source: 'menu'});
     expect(A.resolve('status').id, 'while the reason shows').to.equal('nook');
-    expect(await until(() => [...document.querySelectorAll('x3ui-toasts')].some(t => t.matches(':popover-open')))).to.equal(true);
-    const t = [...document.querySelectorAll('x3ui-toasts')].find(x => x.matches(':popover-open')), h = handleOf(f).getBoundingClientRect();
+    expect(await until(() => [...document.querySelectorAll('x3-toasts')].some(t => t.matches(':popover-open')))).to.equal(true);
+    const t = [...document.querySelectorAll('x3-toasts')].find(x => x.matches(':popover-open')), h = handleOf(f).getBoundingClientRect();
     await frames(3);
     const r = t.getBoundingClientRect();
     expect(r.bottom <= h.top + 4 && r.right <= innerWidth && r.left > innerWidth / 2, `above the nook: toast ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}, nook ${Math.round(h.left)},${Math.round(h.top)}`).to.equal(true);
@@ -723,7 +723,7 @@ describe('x3ui-nook-frame: desktop trial round 1 (P5.35)', () => {
   });
 });
 
-describe('x3ui-nook-frame: guide and menu details for a mouse (P5.35)', () => {
+describe('x3-nook-frame: guide and menu details for a mouse (P5.35)', () => {
   const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
   const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const rgb = s => s.match(/[\d.]+/g).slice(0, 3).map(Number);
@@ -746,7 +746,7 @@ describe('x3ui-nook-frame: guide and menu details for a mouse (P5.35)', () => {
   });
 });
 
-describe('x3ui-nook-frame: touch round 3 + desktop round 2 (P5.37)', () => {
+describe('x3-nook-frame: touch round 3 + desktop round 2 (P5.37)', () => {
   const css = text => { const s = document.createElement('style'); s.textContent = text; document.head.append(s); return () => s.remove(); };
 
   it('ND2-P3: picking an unavailable item in the open menu shows its reason inside the menu, not in a message over it', async () => {
@@ -760,7 +760,7 @@ describe('x3ui-nook-frame: touch round 3 + desktop round 2 (P5.37)', () => {
     b.click();
     const why = menuOf(f).querySelector('.why');
     expect(await until(() => why.textContent.startsWith('Clear formatting: ')), 'the reason under the quick row').to.equal(true);
-    expect([...document.querySelectorAll('x3ui-toasts')].some(t => t.matches(':popover-open')), 'no message over the menu').to.equal(false);
+    expect([...document.querySelectorAll('x3-toasts')].some(t => t.matches(':popover-open')), 'no message over the menu').to.equal(false);
     f.close();
   });
 
@@ -792,7 +792,7 @@ describe('x3ui-nook-frame: touch round 3 + desktop round 2 (P5.37)', () => {
     const {default: attach} = await import('../../src/compositions/nook/desktop.js'); // its sheet carries the rule
     const l = f.use(attach);
     try {
-      const h = document.createElement('x3ui-key-hints');
+      const h = document.createElement('x3-key-hints');
       f.root.append(h);
       const cs = getComputedStyle(h);
       expect(cs.boxShadow, 'no shadow on the host').to.equal('none');
@@ -802,10 +802,10 @@ describe('x3ui-nook-frame: touch round 3 + desktop round 2 (P5.37)', () => {
   });
 });
 
-describe('x3ui-nook-frame: desktop trial round 3 (P5.38)', () => {
+describe('x3-nook-frame: desktop trial round 3 (P5.38)', () => {
   const mouse = (type, x, y) => executeServerCommand('mouse', {type, x, y});
   const centre = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-  const subOf = (m, label) => [...m.querySelectorAll(':scope > x3ui-menu')].find(x => x.getAttribute('label') === label);
+  const subOf = (m, label) => [...m.querySelectorAll(':scope > x3-menu')].find(x => x.getAttribute('label') === label);
   const rowOf = (m, label) => [...m.querySelectorAll(':scope > button')].find(b => b.textContent.trim() === label);
   const onRow = f => f.root.activeElement?.textContent.trim();
 

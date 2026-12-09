@@ -34,17 +34,17 @@ test('locale matching: region, script and legacy tags find their catalogue', () 
 test('the window chain translates through the index: zh-TW is Traditional, zh-CN Simplified, ru plurals', async () => {
   const i = createI18n({shipped: load});
   const node = lang => ({parentNode: null, getAttribute: n => (n === 'lang' ? lang : null)});
-  const say = (lang, id, p) => String(i.for(node(lang), 'x3ui')(id, p));
+  const say = (lang, id, p) => String(i.for(node(lang), 'x3')(id, p));
   for (const l of ['zh-TW', 'zh-CN', 'ru', 'pt-PT', 'ar']) say(l, 'Close');
   await i.ready();
   const [hant, hans] = await Promise.all([shipped['zh-Hant'](), shipped['zh-Hans']()]);
-  assert.equal(say('zh-TW', 'Close'), hant.default.x3ui.Close);
-  assert.equal(say('zh-CN', 'Close'), hans.default.x3ui.Close);
+  assert.equal(say('zh-TW', 'Close'), hant.default.x3.Close);
+  assert.equal(say('zh-CN', 'Close'), hans.default.x3.Close);
   assert.notEqual(say('zh-TW', 'Search'), say('zh-CN', 'Search'));
-  const ru = (await shipped.ru()).default.x3ui['{#} items'];
+  const ru = (await shipped.ru()).default.x3['{#} items'];
   const n = (count, form) => ru[form].replace('{#}', new Intl.NumberFormat('ru').format(count));
   assert.deepEqual([1, 3, 5, 1.5].map(count => say('ru', '{#} items', {count})), [n(1, 'one'), n(3, 'few'), n(5, 'many'), n(1.5, 'other')]);
-  const ar = (await shipped.ar()).default.x3ui['{#} items'];
+  const ar = (await shipped.ar()).default.x3['{#} items'];
   for (const [count, form] of [[0, 'zero'], [1, 'one'], [2, 'two'], [3, 'few'], [11, 'many'], [100, 'other']])
     assert.equal(say('ar', '{#} items', {count}), ar[form].replace('{#}', new Intl.NumberFormat('ar').format(count)), `ar ${count}`);
 });

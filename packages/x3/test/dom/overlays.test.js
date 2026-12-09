@@ -51,7 +51,7 @@ afterEach(async () => {
 describe('install wiring', () => {
   it('registers the sheets, the elements and the services', () => {
     for (const n of ['popover', 'tooltip']) expect(ui.css[n], n).to.be.instanceOf(CSSStyleSheet);
-    for (const n of ['x3ui-popover', 'x3ui-menu', 'x3ui-dialog', 'x3ui-tooltip']) expect(customElements.get(n), n).to.be.a('function');
+    for (const n of ['x3-popover', 'x3-menu', 'x3-dialog', 'x3-tooltip']) expect(customElements.get(n), n).to.be.a('function');
     expect(ui.dialog).to.be.a('function');
     expect(ui.confirm).to.be.a('function');
     expect(ui.contextMenu).to.be.a('function');
@@ -63,7 +63,7 @@ describe('install wiring', () => {
     document.body.append(f);
     const w = f.contentWindow;
     const u = install(f.contentDocument, {elements: false});
-    expect(w.customElements.get('x3ui-popover')).to.equal(undefined);
+    expect(w.customElements.get('x3-popover')).to.equal(undefined);
     expect(u.tooltips).to.equal(undefined);
     expect(u.dialog).to.be.a('function'); // services that need no elements still exist
     const copy = await import('../../src/core/install.js?copy=overlays');
@@ -71,7 +71,7 @@ describe('install wiring', () => {
     document.body.append(f2);
     const u2 = copy.install(f2.contentDocument);
     install(f2.contentDocument);
-    expect(f2.contentWindow.customElements.get('x3ui-menu')).to.be.a('function');
+    expect(f2.contentWindow.customElements.get('x3-menu')).to.be.a('function');
     expect(() => copy.install(f2.contentDocument)).to.not.throw();
     expect(u2.css.popover).to.be.instanceOf(f2.contentWindow.CSSStyleSheet);
     f.remove(); f2.remove();
@@ -92,10 +92,10 @@ describe('install wiring', () => {
   });
 });
 
-describe('x3ui-popover', () => {
+describe('x3-popover', () => {
   const setup = (extra = '') => {
     const a = mk('<button id="a" style="position:absolute;left:300px;top:100px">anchor</button>');
-    const p = mk(`<x3ui-popover id="p" ${extra}><div style="width:200px;height:80px">content</div></x3ui-popover>`);
+    const p = mk(`<x3-popover id="p" ${extra}><div style="width:200px;height:80px">content</div></x3-popover>`);
     return {a, p};
   };
 
@@ -118,7 +118,7 @@ describe('x3ui-popover', () => {
 
   it('flips above the anchor when there is no room below', async () => {
     const a = mk(`<button style="position:fixed;left:300px;top:${innerHeight - 40}px">anchor</button>`);
-    const p = mk('<x3ui-popover><div style="width:200px;height:120px">c</div></x3ui-popover>');
+    const p = mk('<x3-popover><div style="width:200px;height:120px">c</div></x3-popover>');
     p.show(a);
     await frames();
     expect(p.getBoundingClientRect().bottom).to.be.at.most(a.getBoundingClientRect().top);
@@ -127,13 +127,13 @@ describe('x3ui-popover', () => {
 
   it('resolves its anchor from popovertarget and the anchor attribute, in the same tree', async () => {
     const a = mk('<button popovertarget="p2" style="position:absolute;left:100px;top:50px">t</button>');
-    const p = mk('<x3ui-popover id="p2"><div style="height:40px">c</div></x3ui-popover>');
+    const p = mk('<x3-popover id="p2"><div style="height:40px">c</div></x3-popover>');
     a.click();
     await frames();
     expect(p.anchor).to.equal(a);
     expect(p.getBoundingClientRect().top).to.be.above(a.getBoundingClientRect().bottom - 1);
     const b = mk('<button id="b" style="position:absolute;left:400px;top:50px">b</button>');
-    const q = mk('<x3ui-popover anchor="b"><div style="height:40px">c</div></x3ui-popover>');
+    const q = mk('<x3-popover anchor="b"><div style="height:40px">c</div></x3-popover>');
     q.show();
     expect(q.anchor).to.equal(b);
   });
@@ -141,7 +141,7 @@ describe('x3ui-popover', () => {
   it('closes when the anchor scrolls out of its clip (B7), also inside a shadow root', async () => {
     const box = mk('<div style="position:absolute;left:100px;top:100px;width:300px;height:100px;overflow:auto"><div style="height:600px;position:relative"><button style="position:absolute;top:20px">a</button></div></div>');
     const a = box.querySelector('button');
-    const p = mk('<x3ui-popover><div style="height:40px">c</div></x3ui-popover>');
+    const p = mk('<x3-popover><div style="height:40px">c</div></x3-popover>');
     p.show(a);
     await frames();
     expect(p.open).to.equal(true);
@@ -151,8 +151,8 @@ describe('x3ui-popover', () => {
 
     const sh = mk('<div style="position:absolute;left:100px;top:300px"></div>');
     const root = sh.attachShadow({mode: 'open'});
-    root.innerHTML = '<div id="clip" style="width:300px;height:100px;overflow:auto"><div style="height:600px;position:relative"><button style="position:absolute;top:20px">a</button></div></div><x3ui-popover><div style="height:40px">c</div></x3ui-popover>';
-    const sa = root.querySelector('button'), sp = root.querySelector('x3ui-popover');
+    root.innerHTML = '<div id="clip" style="width:300px;height:100px;overflow:auto"><div style="height:600px;position:relative"><button style="position:absolute;top:20px">a</button></div></div><x3-popover><div style="height:40px">c</div></x3-popover>';
+    const sa = root.querySelector('button'), sp = root.querySelector('x3-popover');
     sp.show(sa);
     await frames();
     expect(sp.open, 'works inside a shadow root').to.equal(true);
@@ -179,11 +179,11 @@ describe('x3ui-popover', () => {
     expect(errors).to.deep.equal([]);
   });
 
-  it('returns focus to the invoker and emits x3ui-open / x3ui-close', async () => {
+  it('returns focus to the invoker and emits x3-open / x3-close', async () => {
     const {a, p} = setup();
     const seen = [];
-    p.addEventListener('x3ui-open', () => seen.push('open'));
-    p.addEventListener('x3ui-close', () => seen.push('close'));
+    p.addEventListener('x3-open', () => seen.push('open'));
+    p.addEventListener('x3-close', () => seen.push('close'));
     a.focus();
     p.show(a);
     await frames();
@@ -197,8 +197,8 @@ describe('x3ui-popover', () => {
   it('restores focus to a trigger inside a shadow root', async () => {
     const sh = mk('<div style="position:absolute;left:100px;top:100px"></div>');
     const root = sh.attachShadow({mode: 'open'});
-    root.innerHTML = '<button id="t">t</button><x3ui-popover><button id="i">i</button></x3ui-popover>';
-    const t = root.querySelector('#t'), p = root.querySelector('x3ui-popover');
+    root.innerHTML = '<button id="t">t</button><x3-popover><button id="i">i</button></x3-popover>';
+    const t = root.querySelector('#t'), p = root.querySelector('x3-popover');
     t.focus();
     p.show(t);
     await frames();
@@ -260,10 +260,10 @@ describe('x3ui-popover', () => {
   });
 });
 
-describe('x3ui-menu', () => {
-  const menuHtml = `<x3ui-menu id="m" label="Actions">
+describe('x3-menu', () => {
+  const menuHtml = `<x3-menu id="m" label="Actions">
     <button value="a">Alpha</button><button value="b">Beta</button><button value="c" disabled>Gamma</button><button value="d">Delta</button>
-  </x3ui-menu>`;
+  </x3-menu>`;
   const key = (el, k, init = {}) => el.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true, ...init}));
 
   it('opens with the first item focused; arrows, Home, End and typeahead rove (skipping disabled)', async () => {
@@ -298,7 +298,7 @@ describe('x3ui-menu', () => {
     const sh = mk('<div style="position:absolute;left:100px;top:100px"></div>');
     const root = sh.attachShadow({mode: 'open'});
     root.innerHTML = '<button id="t">more</button>' + menuHtml;
-    const m = root.querySelector('x3ui-menu'), t = root.querySelector('#t');
+    const m = root.querySelector('x3-menu'), t = root.querySelector('#t');
     m.show(t);
     await frames();
     const [alpha, beta, , delta] = m.querySelectorAll('button');
@@ -308,14 +308,14 @@ describe('x3ui-menu', () => {
     expect(alpha && beta && delta).to.be.ok;
   });
 
-  it('selecting an item dispatches x3ui-select, toggles checkboxes and returns focus', async () => {
+  it('selecting an item dispatches x3-select, toggles checkboxes and returns focus', async () => {
     const a = mk('<button style="position:absolute;left:100px;top:100px">m</button>');
-    const m = mk('<x3ui-menu><button value="x">One</button><button role="menuitemcheckbox" aria-checked="false" value="y">Two</button></x3ui-menu>');
+    const m = mk('<x3-menu><button value="x">One</button><button role="menuitemcheckbox" aria-checked="false" value="y">Two</button></x3-menu>');
     a.focus();
     m.show(a);
     await frames();
     const picks = [];
-    m.addEventListener('x3ui-select', e => picks.push(e.detail.value));
+    m.addEventListener('x3-select', e => picks.push(e.detail.value));
     m.querySelectorAll('button')[1].click();
     expect(picks).to.deep.equal(['y']);
     expect(m.querySelectorAll('button')[1].getAttribute('aria-checked')).to.equal('true');
@@ -325,12 +325,12 @@ describe('x3ui-menu', () => {
 
   it('submenus open with ArrowRight, close with ArrowLeft and return focus to the trigger', async () => {
     const a = mk('<button style="position:absolute;left:100px;top:100px">m</button>');
-    const m = mk(`<x3ui-menu><button value="1">One</button><button aria-haspopup="menu" value="more">More</button>
-      <x3ui-menu><button value="s1">Sub one</button><button value="s2">Sub two</button></x3ui-menu></x3ui-menu>`);
+    const m = mk(`<x3-menu><button value="1">One</button><button aria-haspopup="menu" value="more">More</button>
+      <x3-menu><button value="s1">Sub one</button><button value="s2">Sub two</button></x3-menu></x3-menu>`);
     m.show(a);
     await frames();
     const [one, more] = m.querySelectorAll(':scope > button');
-    const sub = m.querySelector('x3ui-menu');
+    const sub = m.querySelector('x3-menu');
     key(one, 'ArrowDown');
     expect(document.activeElement).to.equal(more);
     key(more, 'ArrowRight');
@@ -351,7 +351,7 @@ describe('x3ui-menu', () => {
     key(more, 'Enter');
     await until(() => sub.open);
     const picks = [];
-    m.addEventListener('x3ui-select', e => picks.push(e.detail.value));
+    m.addEventListener('x3-select', e => picks.push(e.detail.value));
     sub.querySelector('button').click();
     expect(picks).to.deep.equal(['s1']);
     expect(m.open && sub.open, 'selecting closes the whole chain').to.equal(false);
@@ -360,7 +360,7 @@ describe('x3ui-menu', () => {
   it('is a layer: blocking while open, passive popovers are not', async () => {
     const a = mk('<button style="position:absolute;left:100px;top:100px">m</button>');
     const m = mk(menuHtml);
-    const manual = mk('<x3ui-popover popover="manual" surface><span>x</span></x3ui-popover>');
+    const manual = mk('<x3-popover popover="manual" surface><span>x</span></x3-popover>');
     m.show(a);
     manual.show({x: 300, y: 300});
     await frames();
@@ -376,7 +376,7 @@ describe('x3ui-menu', () => {
   it('chrome text is translated (menu name)', async () => {
     document.documentElement.lang = 'es';
     const a = mk('<button>m</button>');
-    const m = mk('<x3ui-menu><button>One</button></x3ui-menu>');
+    const m = mk('<x3-menu><button>One</button></x3-menu>');
     await i18n.ready();
     m.show(a);
     await until(() => m.getAttribute('aria-label') === 'Menú');
@@ -394,7 +394,7 @@ describe('ui.contextMenu', () => {
     const ev = fire(t, 120, 90);
     expect(ev, 'default prevented').to.equal(false);
     await frames();
-    const m = document.querySelector('x3ui-menu');
+    const m = document.querySelector('x3-menu');
     expect(m.open).to.equal(true);
     expect(document.activeElement.textContent).to.include('Copy');
     const r = m.getBoundingClientRect();
@@ -405,8 +405,8 @@ describe('ui.contextMenu', () => {
     expect(m.querySelectorAll('button')[1].getAttribute('aria-keyshortcuts')).to.equal('Control+Backspace Meta+Backspace');
     document.activeElement.click();
     expect(picks).to.deep.equal(['copy']);
-    await until(() => !document.querySelector('x3ui-menu'));
-    expect(document.querySelector('x3ui-menu'), 'generated menus are removed on close').to.equal(null);
+    await until(() => !document.querySelector('x3-menu'));
+    expect(document.querySelector('x3-menu'), 'generated menus are removed on close').to.equal(null);
     off();
     expect(t.classList.contains('x3-context')).to.equal(false);
     expect(fire(t, 10, 10), 'after dispose the browser menu is left alone').to.equal(true);
@@ -419,8 +419,8 @@ describe('ui.contextMenu', () => {
     fire(list.querySelectorAll('.row')[1], 60, 90);
     await frames();
     expect(seen).to.deep.equal(['2']);
-    expect(document.querySelector('x3ui-menu button').textContent).to.include('Open 2');
-    document.querySelector('x3ui-menu').hide();
+    expect(document.querySelector('x3-menu button').textContent).to.include('Open 2');
+    document.querySelector('x3-menu').hide();
     expect(fire(list.querySelector('.x'), 60, 150), 'non-matching descendants keep the browser menu').to.equal(true);
   });
 
@@ -430,12 +430,12 @@ describe('ui.contextMenu', () => {
     t.focus();
     t.dispatchEvent(new KeyboardEvent('keydown', {key: 'F10', shiftKey: true, bubbles: true, cancelable: true}));
     await frames();
-    expect(document.querySelector('x3ui-menu')?.open).to.equal(true);
-    document.querySelector('x3ui-menu').hide();
+    expect(document.querySelector('x3-menu')?.open).to.equal(true);
+    document.querySelector('x3-menu').hide();
     await frames();
     t.dispatchEvent(new KeyboardEvent('keydown', {key: 'ContextMenu', bubbles: true, cancelable: true}));
     await frames();
-    expect(document.querySelector('x3ui-menu')?.open).to.equal(true);
+    expect(document.querySelector('x3-menu')?.open).to.equal(true);
   });
 
   it('opens inside an open modal so it is not inert (B4)', async () => {
@@ -446,9 +446,9 @@ describe('ui.contextMenu', () => {
     const picks = [];
     fire(d.querySelector('#tg'), 100, 100);
     await frames();
-    const m = document.querySelector('x3ui-menu');
+    const m = document.querySelector('x3-menu');
     expect(m.parentNode).to.equal(d);
-    m.addEventListener('x3ui-select', e => picks.push(e.detail.value));
+    m.addEventListener('x3-select', e => picks.push(e.detail.value));
     const r = m.querySelector('button').getBoundingClientRect();
     expect(document.elementFromPoint(r.left + 5, r.top + 5), 'hit-testable, so clickable').to.equal(m.querySelector('button'));
     await mouse('move', r.left + 5, r.top + 5);
@@ -464,9 +464,9 @@ describe('ui.contextMenu', () => {
     ui.contextMenu(t, [{label: 'Copy'}]);
     await touch('down', 100, 100);
     await sleep(250);
-    expect(document.querySelector('x3ui-menu')?.open ?? false, 'not before 480 ms').to.equal(false);
+    expect(document.querySelector('x3-menu')?.open ?? false, 'not before 480 ms').to.equal(false);
     await sleep(400);
-    const m = document.querySelector('x3ui-menu');
+    const m = document.querySelector('x3-menu');
     expect(m?.open, 'opens at 480 ms').to.equal(true);
     await touch('up', 100, 100);
     await sleep(120);
@@ -479,7 +479,7 @@ describe('ui.contextMenu', () => {
     ui.contextMenu(t, [{label: 'Copy'}]);
     await touch('down', 100, 100);
     await sleep(650);
-    const m = document.querySelector('x3ui-menu');
+    const m = document.querySelector('x3-menu');
     expect(m?.open).to.equal(true);
     await touch('up', 100, 100);
     await sleep(150);
@@ -497,11 +497,11 @@ describe('ui.contextMenu', () => {
     await touch('move', 130, 100);
     await sleep(700);
     await touch('up', 130, 100);
-    expect(document.querySelector('x3ui-menu')).to.equal(null);
+    expect(document.querySelector('x3-menu')).to.equal(null);
   });
 });
 
-describe('ui.dialog and x3ui-dialog', () => {
+describe('ui.dialog and x3-dialog', () => {
   it('enhances a native dialog: promise with returnValue, form method=dialog closes it (B3), layer is modal', async () => {
     const d = mk('<dialog><form method="dialog"><p>hi</p><button value="yes" id="y">Yes</button><button value="no">No</button></form></dialog>');
     const h = ui.dialog(d);
@@ -606,15 +606,15 @@ describe('ui.dialog and x3ui-dialog', () => {
     expect(closed).to.equal(true);
   });
 
-  it('<x3ui-dialog> wraps a light-DOM dialog; .dialog is lazy and form method=dialog works', async () => {
-    const x = mk('<x3ui-dialog><dialog><form method="dialog"><button value="ok">ok</button></form></dialog></x3ui-dialog>');
+  it('<x3-dialog> wraps a light-DOM dialog; .dialog is lazy and form method=dialog works', async () => {
+    const x = mk('<x3-dialog><dialog><form method="dialog"><button value="ok">ok</button></form></dialog></x3-dialog>');
     expect(x.dialog).to.equal(x.querySelector('dialog'));
     const p = x.show();
     await frames();
     expect(x.open).to.equal(true);
     x.querySelector('button').click();
     expect(await p).to.equal('ok');
-    const y = mk('<x3ui-dialog><p>bare</p></x3ui-dialog>');
+    const y = mk('<x3-dialog><p>bare</p></x3-dialog>');
     expect(y.dialog.localName).to.equal('dialog');
     expect(y.dialog.textContent).to.equal('bare');
     y.show();
@@ -691,7 +691,7 @@ describe('tooltips', () => {
     const b = mk('<button aria-label="Save" aria-keyshortcuts="Control+S" style="position:absolute;left:200px;top:200px;width:40px;height:40px"><i aria-hidden="true"></i></button>');
     return {b, r: b.getBoundingClientRect()};
   };
-  const tip = () => document.querySelector('x3ui-tooltip');
+  const tip = () => document.querySelector('x3-tooltip');
   const visible = () => tip()?.matches(':popover-open') ?? false;
 
   it('shows the label and formatted shortcut on mouse hover (after a delay), above the button', async () => {
@@ -748,7 +748,7 @@ describe('tooltips', () => {
     const sh = mk('<div style="position:absolute;left:300px;top:300px"></div>');
     const root = sh.attachShadow({mode: 'open'});
     root.innerHTML = '<button aria-label="Inner" style="width:40px;height:40px"></button>';
-    const m = mk('<x3ui-menu><button>One</button></x3ui-menu>');
+    const m = mk('<x3-menu><button>One</button></x3-menu>');
     m.show({x: 20, y: 20});
     await frames();
     const r = root.querySelector('button').getBoundingClientRect();
@@ -897,10 +897,10 @@ describe('tooltips', () => {
   });
 });
 
-describe('x3ui-menu: toolbar trial round 3', () => {
+describe('x3-menu: toolbar trial round 3', () => {
   it('rows built by fillMenu while the menu is open have a role (not only rows present at open)', async () => {
     const a = mk('<button style="position:absolute;left:100px;top:100px">m</button>');
-    const m = mk('<x3ui-menu label="M"></x3ui-menu>');
+    const m = mk('<x3-menu label="M"></x3-menu>');
     fillMenu(m, [{label: 'One'}, {label: 'Two', checked: false}]);
     m.show(a);
     await frames();
@@ -910,9 +910,9 @@ describe('x3ui-menu: toolbar trial round 3', () => {
 
   it('an item that disables itself when it runs still selects and closes the menu', async () => {
     const a = mk('<button style="position:absolute;left:100px;top:100px">m</button>');
-    const m = mk('<x3ui-menu label="M"></x3ui-menu>');
+    const m = mk('<x3-menu label="M"></x3-menu>');
     let selected = 0;
-    m.addEventListener('x3ui-select', () => selected++);
+    m.addEventListener('x3-select', () => selected++);
     fillMenu(m, [{label: 'Undo', run: (e) => { e.currentTarget.setAttribute('aria-disabled', 'true'); }}, {label: 'Other'}]);
     m.show(a);
     await frames();

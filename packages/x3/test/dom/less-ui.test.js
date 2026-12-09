@@ -64,7 +64,7 @@ describe('the grip is a real button', () => {
 
   it('a popover sheet and a menu sheet: the grip in the shadow root is a button named Close that closes', async function () {
     this.retries(2);
-    const pop = mk('<x3ui-popover presentation="sheet" label="Pick one"><p style="padding:1rem">content</p></x3ui-popover>');
+    const pop = mk('<x3-popover presentation="sheet" label="Pick one"><p style="padding:1rem">content</p></x3-popover>');
     pop.show();
     await frames(8);
     const g = pop.shadowRoot.querySelector('.grip');
@@ -75,7 +75,7 @@ describe('the grip is a real button', () => {
     expect(pop.shadowRoot.activeElement).to.equal(g);
     await sendKeys({press: 'Enter'});
     expect(await until(() => !pop.open)).to.equal(true);
-    const menu = mk('<x3ui-menu presentation="sheet" label="Actions"><button>One</button></x3ui-menu>');
+    const menu = mk('<x3-menu presentation="sheet" label="Actions"><button>One</button></x3-menu>');
     menu.show();
     await frames(8);
     menu.shadowRoot.querySelector('.grip').click();
@@ -83,7 +83,7 @@ describe('the grip is a real button', () => {
   });
 
   it('a popover with no sheet has no grip to reach (display none: out of the tab order)', async () => {
-    const pop = mk('<x3ui-popover presentation="popover" label="x"><p>content</p></x3ui-popover>');
+    const pop = mk('<x3-popover presentation="popover" label="x"><p>content</p></x3-popover>');
     pop.show({x: 100, y: 100});
     await frames(4);
     expect(getComputedStyle(pop.shadowRoot.querySelector('.grip')).display).to.equal('none');
@@ -168,8 +168,8 @@ describe('the removed controls are gone', () => {
     const off = ui.bindings.bind({id: 'less.a', keys: 'Alt+Shift+9', label: 'Less A', group: 'Less', run() {}});
     try {
       const done = km.edit();
-      await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
-      const d = document.querySelector('dialog[open]'), ed = d.querySelector('x3ui-keymap-editor');
+      await until(() => document.querySelector('dialog[open] x3-keymap-editor'));
+      const d = document.querySelector('dialog[open]'), ed = d.querySelector('x3-keymap-editor');
       await ed.ready; await frames(4);
       const head = find(d, 'Done');
       expect(head, 'the header button').to.be.ok;
@@ -192,11 +192,11 @@ describe('the removed controls are gone', () => {
     for (let i = 0; i < 30; i++) offs.push(ui.bindings.bind({id: `grip.${i}`, keys: `Alt+Shift+${i % 10}`, label: `Row ${i}`, group: 'Grip', run() {}}));
     try {
       const done = km.edit();
-      await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
+      await until(() => document.querySelector('dialog[open] x3-keymap-editor'));
       const d = document.querySelector('dialog[open]');
-      await d.querySelector('x3ui-keymap-editor').ready; await frames(4);
+      await d.querySelector('x3-keymap-editor').ready; await frames(4);
       if (d.dataset.presentation === 'sheet') { // the sheet only on a compact screen; the desktop run has no grip to place
-        const g = d.querySelector('.x3-grip'), title = d.querySelector('x3ui-keymap-editor').shadowRoot.querySelector('.ff');
+        const g = d.querySelector('.x3-grip'), title = d.querySelector('x3-keymap-editor').shadowRoot.querySelector('.ff');
         d.scrollTop = 200; await frames(3);
         expect(g.getBoundingClientRect().bottom, 'the grip stays above the search row').to.be.at.most(title.getBoundingClientRect().top + 1);
         expect(g.getBoundingClientRect().top).to.be.at.least(d.getBoundingClientRect().top - 1);
@@ -213,8 +213,8 @@ describe('Escape steps back inside a surface before it closes the surface', () =
     const off = ui.bindings.bind({id: 'esc.a', keys: 'Alt+Shift+8', label: 'Esc A', group: 'Esc', run() {}});
     try {
       const done = km.edit();
-      await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
-      const d = document.querySelector('dialog[open]'), ed = d.querySelector('x3ui-keymap-editor');
+      await until(() => document.querySelector('dialog[open] x3-keymap-editor'));
+      const d = document.querySelector('dialog[open]'), ed = d.querySelector('x3-keymap-editor');
       await ed.ready; await frames(4);
       ed.shadowRoot.querySelector('.k').click();
       await until(() => ed.shadowRoot.querySelector('.pan'));
@@ -262,8 +262,8 @@ describe('Back (CloseWatcher) steps back inside a surface', function () {
     const w = watchers();
     try {
       const done = km.edit();
-      await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
-      const d = document.querySelector('dialog[open]'), ed = d.querySelector('x3ui-keymap-editor');
+      await until(() => document.querySelector('dialog[open] x3-keymap-editor'));
+      const d = document.querySelector('dialog[open]'), ed = d.querySelector('x3-keymap-editor');
       await ed.ready; await frames(4);
       const before = w.length;
       ed.shadowRoot.querySelector('.k').click();
@@ -282,7 +282,7 @@ describe('Back (CloseWatcher) steps back inside a surface', function () {
       {id: 'bk.a', label: 'Alpha', group: 'One', type: 'toggle', default: false},
       {id: 'bk.b', label: 'Beta', group: 'Two', type: 'toggle', default: false},
     ]);
-    const host = mk('<div style="inline-size:320px"><x3ui-preferences></x3ui-preferences></div>');
+    const host = mk('<div style="inline-size:320px"><x3-preferences></x3-preferences></div>');
     const el = host.firstChild;
     const w = watchers();
     try {
@@ -307,7 +307,7 @@ describe('Back (CloseWatcher) steps back inside a surface', function () {
       await fb.open();
       const d = fb.surface;
       d.querySelector('.x3fb-box > button').click();
-      [...d.querySelectorAll('x3ui-menu > button')].find(b => b.textContent.trim() === 'Capture app view').click();
+      [...d.querySelectorAll('x3-menu > button')].find(b => b.textContent.trim() === 'Capture app view').click();
       const bar = await until(() => document.querySelector('[data-x3-top]:popover-open .x3fb-bar')) && document.querySelector('.x3fb-bar');
       const review = bar.querySelector('[aria-controls]'), shutter = [...bar.querySelectorAll('button')].find(b => b.textContent.trim() === 'Capture');
       shutter.click();
@@ -330,7 +330,7 @@ describe('preferences: less on the screen', () => {
   const real = window.matchMedia;
   afterEach(() => { window.matchMedia = real; });
   const view = async (width, attrs = '') => {
-    const host = mk(`<div style="inline-size:${width}px"><x3ui-preferences ${attrs}></x3ui-preferences></div>`);
+    const host = mk(`<div style="inline-size:${width}px"><x3-preferences ${attrs}></x3-preferences></div>`);
     const el = host.firstChild;
     await el.ready; await frames(3);
     return {el, $: s => el.shadowRoot.querySelector(s), $$: s => [...el.shadowRoot.querySelectorAll(s)]};
@@ -351,7 +351,7 @@ describe('preferences: less on the screen', () => {
       const f = v.$('.filter');
       expect(f.getAttribute('placeholder')).to.equal('Filter preferences');
       expect(f.getAttribute('aria-label')).to.equal('Filter preferences');
-      expect(v.$('.flab x3ui-icon.si[key=search]'), 'the select\'s filter style').to.be.ok;
+      expect(v.$('.flab x3-icon.si[key=search]'), 'the select\'s filter style').to.be.ok;
       expect(v.$('.flab > span'), 'no visible label').to.equal(null);
     } finally { offDef(); }
   });
@@ -388,7 +388,7 @@ describe('the base sheet', () => {
     document.body.append(f);
     made.push(f);
     install(f.contentDocument, {norm: false});
-    f.contentDocument.body.innerHTML = '<button class="x3-quiet" id="b">x</button><x3ui-menu id="m"></x3ui-menu>';
+    f.contentDocument.body.innerHTML = '<button class="x3-quiet" id="b">x</button><x3-menu id="m"></x3-menu>';
     await frames(2);
     const css = n => getComputedStyle(f.contentDocument.getElementById(n)).getPropertyValue('-webkit-tap-highlight-color');
     const probe = f.contentDocument.createElement('i');

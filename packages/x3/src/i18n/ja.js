@@ -1,4 +1,4 @@
-// Japanese (ja) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Japanese (ja) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = 設定; Search = 検索; Back = 戻る; Undo = 取り消す;
 // Skip = スキップ; Next = 次へ; Done = 完了; Cancel = キャンセル; Close/Dismiss = 閉じる; Reset = リセット;
 // On/Off = オン/オフ; Shortcut = ショートカット; Keyboard shortcuts = キーボードショートカット;
@@ -8,7 +8,7 @@
 // Address: polite です/ます in sentences, noun forms on buttons and labels.
 // Keys: Ctrl, Alt, Shift, Win, スペース, Esc, Tab, Enter, Backspace, Delete, Home, End, Page Up, Page Down; 矢印キー.
 export default {
-  x3ui: {
+  x3: {
     App: 'アプリ',
     Cancel: 'キャンセル',
     Close: '閉じる',
@@ -29,7 +29,7 @@ export default {
     '{#} items': {other: '{#} 項目'},
     '{#} selected': {other: '{#} 件選択'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'ショートカットを追加',
     'Command palette': 'コマンドパレット',
     Commands: 'コマンド',
@@ -37,7 +37,7 @@ export default {
     'Run a command…': 'コマンドを実行…',
     '{keys} adds a shortcut to the highlighted command': '{keys} で選択中のコマンドにショートカットを追加します',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': '読み込み中…',
     'Something went wrong': '問題が発生しました',
     'a command surface is open': 'コマンド画面が開いています',
@@ -48,7 +48,7 @@ export default {
     unavailable: '使用できません',
     'unknown command': '不明なコマンド',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': '添付ファイルを追加',
     'Added: {names}.': '追加しました：{names}。',
     'App screenshot': 'アプリのスクリーンショット',
@@ -99,7 +99,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name} はサイズが大きすぎます（上限は {size}）。',
     '{name} removed.': '{name} を削除しました。',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': '{label} のショートカットを追加',
     'Add shortcut': 'ショートカットを追加',
     'Add shortcut for {label}': '{label} にショートカットを追加',
@@ -213,7 +213,7 @@ export default {
     '{n} more': 'ほか {n} 件',
     '{others} also changed: it held {keys}': '{others} も変更されました（{keys} が割り当てられていました）',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "右側に移動",
     "Move to left side": "左側に移動",
     "Click for the menu and search. Hold Alt for shortcuts.": "クリックでメニューと検索。Alt を押し続けるとショートカット。",
@@ -306,7 +306,7 @@ export default {
     '{n} matches': '一致：{n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}。矢印キーで移動、Enter で配置、Esc でキャンセルします。',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': '最大値です',
     'At minimum': '最小値です',
     'Back from {title}': '{title} から戻る',
@@ -342,7 +342,7 @@ export default {
     'use at most {#} characters': {other: '{#} 文字以内で入力してください'},
     '{#} results': {other: '{#} 件の結果'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {other: '{#} 秒戻る'},
     'End of chapter': 'チャプターの終わり',
     'Forward {#} seconds': {other: '{#} 秒進む'},
@@ -359,7 +359,7 @@ export default {
     '{#} minutes': {other: '{#} 分'},
     '{current} of {total}': '{current} / {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'すべての設定をリセットしました',
     'Back to Preferences': '設定に戻る',
     'Filter preferences': '設定を絞り込む',
@@ -383,7 +383,7 @@ export default {
     'Undo reset': 'リセットを取り消す',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} で選択中の設定をアプリ内の該当箇所で開きます',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'オプションを選択',
     'Could not load options': 'オプションを読み込めませんでした',
     'Filter options': 'オプションを絞り込む',
@@ -393,7 +393,7 @@ export default {
     'Search options': 'オプションを検索',
     '{#} matches': {other: '{#} 件一致'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "ツアーを終了",
     Done: '完了',
     'Guided tour': 'ガイドツアー',
@@ -401,7 +401,7 @@ export default {
     "Got it": "OK",
     "{current} of {total}": "{current}/{total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'nook をクリックするか {keys} を押すと、メニューが開きます。',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'nook を別の位置にドラッグするか、nook のオプション（{keys}）で「nook を移動」を選択してください。',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': '{alt} を押し続けると、クイック項目に番号が表示されます。{keys} で、何も開かずにその項目を実行できます。',

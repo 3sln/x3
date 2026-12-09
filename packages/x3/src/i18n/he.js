@@ -1,4 +1,4 @@
-// Hebrew (he) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Hebrew (he) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = העדפות; Search = חיפוש; Back = חזרה; Undo = ביטול פעולה;
 // Skip = דילוג; Next = הבא; Done = סיום; Cancel = ביטול; Close = סגירה; Reset = איפוס; On/Off = פועל/כבוי;
 // Run = הרצה; Play = ניגון; Remove = הסרה; Discard = מחיקה; shortcut = קיצור (keyboard shortcuts = קיצורי מקשים);
@@ -8,7 +8,7 @@
 // Address: gender-neutral; buttons as action nouns, instructions as infinitive or "יש ל…".
 // Keys: Ctrl, Alt, Shift, Win, Esc, Tab, Enter, Backspace, Delete, Home, End, Page Up, Page Down in Latin; Space = רווח.
 export default {
-  x3ui: {
+  x3: {
     "App": "אפליקציה",
     "Cancel": "ביטול",
     "Close": "סגירה",
@@ -29,7 +29,7 @@ export default {
     "{#} items": {one: "פריט אחד", two: "{#} פריטים", other: "{#} פריטים"},
     "{#} selected": {one: "פריט אחד נבחר", two: "{#} פריטים נבחרו", other: "{#} פריטים נבחרו"},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     "Add shortcut": "הוספת קיצור",
     "Command palette": "לוח הפקודות",
     "Commands": "פקודות",
@@ -37,7 +37,7 @@ export default {
     "Run a command…": "הרצת פקודה…",
     "{keys} adds a shortcut to the highlighted command": "{keys} מוסיף קיצור לפקודה המסומנת",
   },
-  'x3ui.commands': {
+  'x3.commands': {
     "Loading…": "בטעינה…",
     "Something went wrong": "משהו השתבש",
     "a command surface is open": "חלון פקודות פתוח",
@@ -48,7 +48,7 @@ export default {
     "unavailable": "לא זמין",
     "unknown command": "פקודה לא מוכרת",
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     "Add attachment": "הוספת קובץ מצורף",
     "Added: {names}.": "נוספו: {names}.",
     "App screenshot": "צילום מסך של האפליקציה",
@@ -119,7 +119,7 @@ export default {
     "{name} is too large (the limit is {size}).": "{name} גדול מדי (המגבלה היא {size}).",
     "{name} removed.": "{name} הוסר.",
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     "Add a shortcut for {label}": "הוספת קיצור ל-{label}",
     "Add shortcut": "הוספת קיצור",
     "Add shortcut for {label}": "הוספת קיצור ל-{label}",
@@ -233,7 +233,7 @@ export default {
     "{n} more": "עוד {n}",
     "{others} also changed: it held {keys}": "גם {others} השתנה: {keys} היה שייך לו",
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "העברה לצד ימין",
     "Move to left side": "העברה לצד שמאל",
     "Click for the menu and search. Hold Alt for shortcuts.": "לחיצה פותחת את התפריט והחיפוש. החזקת Alt מציגה קיצורים.",
@@ -326,7 +326,7 @@ export default {
     "{n} matches": "התאמות: {n}",
     "{position}. Arrows move, Enter places, Escape cancels.": "{position}. החצים מזיזים, Enter ממקם, Esc מבטל.",
   },
-  'x3ui.pick': {
+  'x3.pick': {
     "At maximum": "במקסימום",
     "At minimum": "במינימום",
     "Back from {title}": "חזרה מ-{title}",
@@ -362,7 +362,7 @@ export default {
     "use at most {#} characters": {one: "יש להשתמש בתו אחד לכל היותר", two: "יש להשתמש ב-{#} תווים לכל היותר", other: "יש להשתמש ב-{#} תווים לכל היותר"},
     "{#} results": {one: "תוצאה אחת", two: "{#} תוצאות", other: "{#} תוצאות"},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     "Back {#} seconds": {one: "שנייה אחת אחורה", two: "{#} שניות אחורה", other: "{#} שניות אחורה"},
     "End of chapter": "סוף הפרק",
     "Forward {#} seconds": {one: "שנייה אחת קדימה", two: "{#} שניות קדימה", other: "{#} שניות קדימה"},
@@ -379,7 +379,7 @@ export default {
     "{#} minutes": {one: "דקה אחת", two: "{#} דקות", other: "{#} דקות"},
     "{current} of {total}": "{current} מתוך {total}",
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     "All preferences reset": "כל ההעדפות אופסו",
     "Back to Preferences": "חזרה להעדפות",
     "Filter preferences": "סינון העדפות",
@@ -403,7 +403,7 @@ export default {
     "Undo reset": "ביטול האיפוס",
     "{keys} opens the highlighted preference where the app keeps it": "{keys} פותח את ההעדפה המסומנת במקום שבו האפליקציה שומרת אותה",
   },
-  'x3ui.select': {
+  'x3.select': {
     "Choose an option": "בחירת אפשרות",
     "Could not load options": "לא ניתן לטעון את האפשרויות",
     "Filter options": "סינון אפשרויות",
@@ -413,7 +413,7 @@ export default {
     "Search options": "חיפוש אפשרויות",
     "{#} matches": {one: "התאמה אחת", two: "{#} התאמות", other: "{#} התאמות"},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "סיום הסיור",
     "Done": "סיום",
     "Guided tour": "סיור מודרך",
@@ -421,7 +421,7 @@ export default {
     "Got it": "הבנתי",
     "{current} of {total}": "{current} מתוך {total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     "Click the nook, or press {keys}, to open the menu.": "כדי לפתוח את התפריט, יש ללחוץ על ה-nook או על {keys}.",
     "Drag the nook to another spot, or choose Move nook in the nook options ({keys}).": "אפשר לגרור את ה-nook למקום אחר, או לבחור “הזזת ה-nook” באפשרויות ה-nook ({keys}).",
     "Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.": "יש להחזיק את {alt} כדי לראות את הפריטים המהירים ממוספרים. {keys} מריץ אחד מהם בלי לפתוח שום דבר.",

@@ -49,7 +49,7 @@ function make({flags, ...opts} = {}) {
   const k = createKeys(opts);
   later(() => k.dispose());
   const ran = [];
-  // 'a !b' here is shorthand for the context's flag cells (all/not), the `<x3ui-command when>` grammar
+  // 'a !b' here is shorthand for the context's flag cells (all/not), the `<x3-command when>` grammar
   const when = w => (typeof w === 'string' ? fromAttribute(flags, w) : w);
   const bind = (id, keysDef, extra = {}) => k.bind({id, keys: keysDef, run: () => ran.push(id), ...extra, when: when(extra.when)});
   return {k, ran, bind};

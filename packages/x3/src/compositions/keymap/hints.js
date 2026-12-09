@@ -1,4 +1,4 @@
-// <x3ui-key-hints>: one passive overlay for held-modifier chords and pending sequences.
+// <x3-key-hints>: one passive overlay for held-modifier chords and pending sequences.
 // pointer-events none and never focused, but readable: its list is in the accessibility tree and a polite live
 // region announces what can follow once per prefix. It lists only chords that would run now, each with the
 // condition that made it live. Placement goes through the internal anchors seam by purpose "hints" (the default
@@ -55,7 +55,7 @@ export function makeKeyHints(win, of = own) {
       this.#stop?.(); this.#stop = null;
       this.hide();
     }
-    get #tr() { return this.#ui.i18n.for(this, 'x3ui.keymap'); }
+    get #tr() { return this.#ui.i18n.for(this, 'x3.keymap'); }
     #fmt = combo => this.#ui.bindings.format(combo, {t: w => String(this.#tr(w))});
     #onHold = e => {
       const d = e.detail, tr = this.#tr;
@@ -101,7 +101,7 @@ export function makeKeyHints(win, of = own) {
       this.shadowRoot.replaceChildren(this.#live, card);
       if (!this.matches(':popover-open')) this.showPopover();
       this.#place('column', prefix);
-      this.dispatchEvent(new win.CustomEvent('x3ui-hints', {bubbles: true, composed: true, detail: {kind}}));
+      this.dispatchEvent(new win.CustomEvent('x3-hints', {bubbles: true, composed: true, detail: {kind}}));
     }
     #place(shape, prefix) {
       const ui = this.#ui;

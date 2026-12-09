@@ -99,29 +99,29 @@ test('fields: the default rule and the fallbacks', () => {
 
 test('local store: one key per preference, JSON; own writes and storage events for its keys dirty the cell', () => {
   const storage = memory(), events = new EventTarget();
-  const s = localStore({storage, events, prefix: 'x3ui:v1:app:a:preferences:'});
+  const s = localStore({storage, events, prefix: 'x3:v1:app:a:preferences:'});
   const c = s.cell('size');
   let n = 0;
   const off = c.onDirty(() => n++);
   assert.equal(c.getValue(), undefined);
   s.set('size', 'l');
-  assert.equal(storage.getItem('x3ui:v1:app:a:preferences:size'), '"l"');
+  assert.equal(storage.getItem('x3:v1:app:a:preferences:size'), '"l"');
   assert.equal(c.getValue(), 'l');
   assert.equal(n, 1);
-  storage.setItem('x3ui:v1:app:a:preferences:size', '"s"');
-  events.dispatchEvent(Object.assign(new Event('storage'), {key: 'x3ui:v1:app:a:preferences:size'}));
+  storage.setItem('x3:v1:app:a:preferences:size', '"s"');
+  events.dispatchEvent(Object.assign(new Event('storage'), {key: 'x3:v1:app:a:preferences:size'}));
   assert.equal(n, 2, 'another tab wrote it');
   assert.equal(c.getValue(), 's');
-  events.dispatchEvent(Object.assign(new Event('storage'), {key: 'x3ui:v1:app:b:preferences:size'}));
+  events.dispatchEvent(Object.assign(new Event('storage'), {key: 'x3:v1:app:b:preferences:size'}));
   assert.equal(n, 2, 'another app\'s key is not ours');
   events.dispatchEvent(Object.assign(new Event('storage'), {key: null}));
   assert.equal(n, 3, 'storage cleared');
   s.set('size', undefined);
   assert.equal(storage.m.size, 0, 'undefined removes the key');
-  storage.setItem('x3ui:v1:app:a:preferences:list', '[1,2]');
+  storage.setItem('x3:v1:app:a:preferences:list', '[1,2]');
   const l = s.cell('list');
   assert.equal(l.getValue(), l.getValue(), 'an object value is the same object until the text changes');
-  storage.setItem('x3ui:v1:app:a:preferences:list', '{bad');
+  storage.setItem('x3:v1:app:a:preferences:list', '{bad');
   assert.equal(l.getValue(), undefined, 'bad JSON reads as nothing stored');
   off(); off();
   events.dispatchEvent(Object.assign(new Event('storage'), {key: null}));

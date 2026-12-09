@@ -1,4 +1,4 @@
-// Nook's full menu (lazy: loaded on first open). An <x3ui-popover surface> above the handle (a bottom sheet
+// Nook's full menu (lazy: loaded on first open). An <x3-popover surface> above the handle (a bottom sheet
 // on compact screens): a header that is the search field itself (with Back while it holds a query or a step, the list/grid
 // switch, nook options and close), the quick items and one section per command group, as a list (a row per item: icon, label,
 // description, value or shortcut) or a grid of tiles (`nook.view`): the same elements, laid out by CSS. Search is the app's own
@@ -17,7 +17,7 @@ import {commandRow, runCommand} from '../pick/commands.js';
 import {menuGroups, valueText} from './model.js';
 
 export const MENU_CSS = `
-.menu:not(:state(sheet)){inline-size:min(28rem,calc(100vw - 16px));--x3ui-popover-max-inline-size:28rem}
+.menu:not(:state(sheet)){inline-size:min(28rem,calc(100vw - 16px));--x3-popover-max-inline-size:28rem}
 .menu::part(surface){padding:0;display:flex;flex-direction:column;max-block-size:min(36rem,80dvh,var(--x3nk-cap,100dvh));overflow:hidden}
 .menu:state(sheet)::part(surface){max-block-size:var(--x3nk-cap,none);padding-block-end:var(--x3-inset-bottom)}
 .menu[data-q]::part(surface){block-size:min(36rem,80dvh)}
@@ -51,13 +51,13 @@ ${hover('.tile:hover{background:var(--x3-surface-3)}')}
 .sub::part(grip),.sub>*{grid-column:1/-1}
 .sub>.bk{grid-column:1;inline-size:2.75rem;min-block-size:2.75rem;padding:0;justify-content:center}
 .sub>.bk+[role=presentation]{grid-column:2;padding-inline-start:0}
-:dir(rtl) .bk x3ui-icon{scale:-1 1}
+:dir(rtl) .bk x3-icon{scale:-1 1}
 .cm>.ct{padding-block:var(--x3-space-2);font-size:var(--x3-text-md);font-weight:var(--x3-weight-strong);color:var(--x3-fg);letter-spacing:normal;text-transform:none}
 .cm>.cd{padding:0 var(--x3-space-3) var(--x3-space-2);font-size:var(--x3-text-sm);font-weight:var(--x3-weight-regular);color:var(--x3-fg-muted);letter-spacing:normal;text-transform:none}
 .ls .gg{display:flex;flex-direction:column;gap:var(--x3-space-1);container-type:inline-size}
 .ls .tile{grid-template:"i l e" "i d e"/auto 1fr auto;min-block-size:max(2.75rem,var(--x3-hit,0px));justify-items:start;align-items:center;column-gap:var(--x3-space-3);row-gap:0;padding:var(--x3-space-2) var(--x3-space-3);font-size:var(--x3-text-sm);text-align:start}
 .ls .tile,.ls .tile[aria-pressed=true]{background:none;color:inherit}
-.ls x3ui-icon{grid-area:i}
+.ls x3-icon{grid-area:i}
 .ls .l{grid-area:l;display:block;overflow-wrap:anywhere;text-align:start}
 .ls .d{grid-area:d;display:block;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .ls .e{grid-area:e;display:flex;align-items:center;gap:var(--x3-space-2)}
@@ -79,9 +79,9 @@ const GRID = 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z';
 // would be a second one), nook options and close sit in its row
 const FLAT = `:host([data-e]) .list{display:none}.inline .shell{background:none;border-radius:0;box-shadow:none}
 .bar{padding-inline:var(--x3-space-2)}.bar:focus-within{box-shadow:none}.bar:has(input:focus-visible){box-shadow:inset 0 -2px 0 var(--x3-line-strong)}
-:host([data-sub]) .bar>x3ui-icon,:host([data-sub]) .vw,.nb[hidden],.crumb{display:none}
+:host([data-sub]) .bar>x3-icon,:host([data-sub]) .vw,.nb[hidden],.crumb{display:none}
 .nb{flex:none;display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg-muted);cursor:pointer}
-${hover('.nb:hover{background:var(--x3-surface-3)}')}:dir(rtl) .bk x3ui-icon{scale:-1 1}
+${hover('.nb:hover{background:var(--x3-surface-3)}')}:dir(rtl) .bk x3-icon{scale:-1 1}
 @media (forced-colors:active){.row[aria-selected=true] kbd{color:CanvasText;background:Canvas}}`;
 
 const menus = new WeakMap(); // frame -> controller
@@ -98,7 +98,7 @@ function build(nook, ui) {
   const doc = ui.doc, root = nook.root, T = s => nook.t(s), cmds = ui.commands, win = ui.win;
   const css = sheet(ui, MENU_CSS);
   if (!root.adoptedStyleSheets.includes(css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, css];
-  const pop = doc.createElement('x3ui-popover');
+  const pop = doc.createElement('x3-popover');
   pop.className = 'menu';
   pop.setAttribute('surface', '');
   pop.innerHTML = '<div class="pk"></div><div class="why" role="status"></div><div class="body"><div class="gs qs" hidden><h3 class="gh"></h3><div class="gg qr" role="group"></div></div><div class="groups"></div></div>';
@@ -122,7 +122,7 @@ function build(nook, ui) {
     },
   };
   const close = () => pop.hide();
-  const btn = (cls, icon, fn) => { const b = doc.createElement('button'); b.type = 'button'; b.className = cls; b.innerHTML = `<x3ui-icon key="${icon}"></x3ui-icon>`; b.addEventListener('click', fn); return b; };
+  const btn = (cls, icon, fn) => { const b = doc.createElement('button'); b.type = 'button'; b.className = cls; b.innerHTML = `<x3-icon key="${icon}"></x3-icon>`; b.addEventListener('click', fn); return b; };
   // nook's own on/off switch is only offered where the app lets people turn the nook off; without that, a tile for it would be a dead control
   // the grid leaves out Nook options (the header has its button); search still finds it
   const groups = all => menuGroups(nook.items(), {only: nook.scopeNames()}).map(g => ({...g, items: all ? g.items : g.items.filter(s => s.name !== 'nook.options')})).filter(g => g.items.length);
@@ -202,7 +202,7 @@ function build(nook, ui) {
     // icon, label, description (list), then the end: value, shortcut (list) and switch (list, a toggle)
     const span = c => Object.assign(doc.createElement('span'), {className: c}), e = span('e');
     e.append(span('v'), span('k'), span('sw'));
-    b.append(doc.createElement('x3ui-icon'), span('l'), span('d'), e);
+    b.append(doc.createElement('x3-icon'), span('l'), span('d'), e);
     return b;
   }
   const touch = () => ui.env().touch;
@@ -239,7 +239,7 @@ function build(nook, ui) {
         sec.className = 'gs';
         h.className = 'gh';
         h.id = id;
-        if (g.icon) { const i = doc.createElement('x3ui-icon'); i.setAttribute('key', g.icon); h.append(i); }
+        if (g.icon) { const i = doc.createElement('x3-icon'); i.setAttribute('key', g.icon); h.append(i); }
         h.append(g.label);
         grid.className = 'gg';
         grid.setAttribute('role', 'group');
@@ -308,7 +308,7 @@ function build(nook, ui) {
   const label = () => {
     bk.setAttribute('aria-label', T('Back'));
     opt.setAttribute('aria-label', T('Nook options'));
-    cl.setAttribute('aria-label', ui.i18n.text(pop, tr => tr('Close'), 'x3ui'));
+    cl.setAttribute('aria-label', ui.i18n.text(pop, tr => tr('Close'), 'x3'));
     pop.setAttribute('label', T('Menu'));
   };
 
@@ -331,7 +331,7 @@ function build(nook, ui) {
     const s = nook.item(ctx.item.dataset.name), km = nook.drivers.keymap;
     if (!s) return null;
     const mine = nook.quick().some(x => x.name === s.name);
-    const el = doc.createElement('x3ui-menu');
+    const el = doc.createElement('x3-menu');
     el.className = 'sub cm';
     pop.append(el); // inside the nook's popover: opening it does not light-dismiss the menu
     // Back, the item's name (the one heading), its description (quieter), then what can be done with it
@@ -385,7 +385,7 @@ function build(nook, ui) {
 
   // closing returns focus to where it was (the field inside is in another shadow tree, which the popover's own restore does not see through)
   const within = n => { for (; n; n = n.parentNode ?? n.host) if (n === pop) return true; return false; };
-  pop.addEventListener('x3ui-close', e => {
+  pop.addEventListener('x3-close', e => {
     if (e.target !== pop) return; // a tile's own menu closing is not this one
     offs.splice(0).forEach(f => f());
     pop.style.removeProperty('--x3nk-hold');
@@ -422,8 +422,8 @@ function build(nook, ui) {
       on('change', paint);
       on('registry', paint);
       const lab = () => paint();
-      nook.addEventListener('x3ui-nook-change', lab);
-      offs.push(() => nook.removeEventListener('x3ui-nook-change', lab));
+      nook.addEventListener('x3-nook-change', lab);
+      offs.push(() => nook.removeEventListener('x3-nook-change', lab));
       // Mod+K reaches the menu's own search while it is open
       offs.push(cmds.register({name: 'nook.find', label: T('Search'), icon: 'search', group: undefined, keys: ['Mod+K'], allowInEditable: true, overLayers: true, listed: false, priority: 100, run: () => enter()}));
       const thaw = ui.flags.freeze();

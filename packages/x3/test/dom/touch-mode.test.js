@@ -41,7 +41,7 @@ async function page(input, html = '', left = 0) {
   const at = e => { const r = e.getBoundingClientRect(), o = fr.getBoundingClientRect(); return {x: o.left + r.left + r.width / 2, y: o.top + r.top + r.height / 2}; }; // an element's centre on the page
   return {fr, doc, win, ui, at, $: s => doc.querySelector(s)};
 }
-const tipOpen = doc => [...doc.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open'));
+const tipOpen = doc => [...doc.querySelectorAll('x3-tooltip')].some(t => t.matches(':popover-open'));
 const ICON = '<button id="b" class="x3-secondary" aria-label="Save" style="width:60px;height:44px"></button>';
 
 describe('touch mode: the document behaves as touch', () => {
@@ -122,7 +122,7 @@ describe('touch mode: the document behaves as touch', () => {
     const make = async input => {
       const p = await page(input);
       installSelect(p.ui);
-      const el = p.doc.createElement('x3ui-select');
+      const el = p.doc.createElement('x3-select');
       el.setAttribute('aria-label', 'Items');
       el.options = [{value: 'a', label: 'Apple'}, {value: 'b', label: 'Banana'}];
       p.doc.body.append(el);
@@ -131,7 +131,7 @@ describe('touch mode: the document behaves as touch', () => {
       await mouse('click', c.x, c.y);
       expect(await until(() => el.open)).to.equal(true);
       await frames(3);
-      return el.shadowRoot.querySelector('x3ui-popover').presentation;
+      return el.shadowRoot.querySelector('x3-popover').presentation;
     };
     expect(await make('touch')).to.equal('sheet');
     expect(await make()).to.equal('popover');
@@ -142,7 +142,7 @@ describe('touch mode: the document behaves as touch', () => {
     installSelect(p.ui);
     const seen = [];
     for (const t of ['pointerdown', 'mousedown', 'click', 'focus']) p.$('#pg').addEventListener(t, () => seen.push(t));
-    const el = p.doc.createElement('x3ui-select');
+    const el = p.doc.createElement('x3-select');
     el.setAttribute('aria-label', 'Items');
     el.options = [{value: 'a', label: 'Apple'}, {value: 'b', label: 'Banana'}];
     el.style.cssText = 'position:fixed;left:24px;top:200px';
@@ -151,7 +151,7 @@ describe('touch mode: the document behaves as touch', () => {
     const c = p.at(el.shadowRoot.querySelector('.trigger'));
     await mouse('click', c.x, c.y);
     expect(await until(() => el.open)).to.equal(true);
-    expect(el.shadowRoot.querySelector('x3ui-popover').presentation).to.equal('sheet');
+    expect(el.shadowRoot.querySelector('x3-popover').presentation).to.equal('sheet');
     await sleep(400);
     await mouse('click', 190, 30); // the scrim, over the page button
     expect(await until(() => !el.open), 'the sheet closes').to.equal(true);
@@ -172,8 +172,8 @@ describe('touch mode: the document behaves as touch', () => {
       const toasts = installToast(p.ui);
       made.push(() => { toasts.clear(); toasts.dispose(); });
       toasts.show('Saved', {action: {label: 'Undo', run() {}}});
-      await until(() => p.doc.querySelector('x3ui-toasts')?.shadowRoot?.querySelector('.t button'));
-      mins.push(parseFloat(p.win.getComputedStyle(p.doc.querySelector('x3ui-toasts').shadowRoot.querySelector('.t button')).minBlockSize) || 0);
+      await until(() => p.doc.querySelector('x3-toasts')?.shadowRoot?.querySelector('.t button'));
+      mins.push(parseFloat(p.win.getComputedStyle(p.doc.querySelector('x3-toasts').shadowRoot.querySelector('.t button')).minBlockSize) || 0);
     }
     expect(mins[0], 'a toast button in touch mode').to.be.at.least(44);
     expect(mins[1]).to.be.below(44);
@@ -185,7 +185,7 @@ describe('touch mode: the document behaves as touch', () => {
     const res = [];
     for (const p of [t, d]) {
       installSelect(p.ui);
-      const el = p.doc.createElement('x3ui-select');
+      const el = p.doc.createElement('x3-select');
       el.setAttribute('aria-label', 'Items');
       el.options = [{value: 'a', label: 'Apple'}, {value: 'b', label: 'Banana'}];
       p.doc.body.append(el);
@@ -195,14 +195,14 @@ describe('touch mode: the document behaves as touch', () => {
       trig.dispatchEvent(new p.win.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, composed: true}));
       expect(await until(() => el.open)).to.equal(true);
       await frames(3);
-      res.push(el.shadowRoot.querySelector('x3ui-popover').presentation);
+      res.push(el.shadowRoot.querySelector('x3-popover').presentation);
     }
     expect(res[0], 'touch mode').to.equal('sheet');
     expect(res[1], 'a wide desktop document').to.equal('popover');
     const tb = [];
     for (const p of [t, d]) {
       installToolbar(p.ui);
-      const bar = p.doc.createElement('x3ui-toolbar');
+      const bar = p.doc.createElement('x3-toolbar');
       bar.innerHTML = '<button class="x3-quiet" aria-label="A">A</button>';
       p.doc.body.append(bar);
       await frames(2);
@@ -226,8 +226,8 @@ describe('touch mode: the document behaves as touch', () => {
       const toasts = installToast(p.ui);
       made.push(() => { toasts.clear(); toasts.dispose(); });
       toasts.show('Saved', {timeout: 1200});
-      await until(() => p.doc.querySelector('x3ui-toasts')?.shadowRoot?.querySelector('.t') ?? p.doc.querySelector('.t'));
-      const t = p.doc.querySelector('x3ui-toasts').shadowRoot.querySelector('.t');
+      await until(() => p.doc.querySelector('x3-toasts')?.shadowRoot?.querySelector('.t') ?? p.doc.querySelector('.t'));
+      const t = p.doc.querySelector('x3-toasts').shadowRoot.querySelector('.t');
       const c = p.at(t);
       await mouse('move', c.x, c.y);
       await sleep(1800);
@@ -282,7 +282,7 @@ describe('hover only means hover: a real touch tap', () => {
 
   it('a tap on a menu item opens no submenu by hover', async function () {
     if (!TOUCH) this.skip();
-    const p = await page(undefined, '<x3ui-menu id="m"><button>Plain</button><x3ui-menu><button slot="trigger">More</button><button>Inner</button></x3ui-menu></x3ui-menu>');
+    const p = await page(undefined, '<x3-menu id="m"><button>Plain</button><x3-menu><button slot="trigger">More</button><button>Inner</button></x3-menu></x3-menu>');
     const m = p.$('#m');
     m.show({x: 100, y: 100});
     await until(() => m.open);
@@ -291,6 +291,6 @@ describe('hover only means hover: a real touch tap', () => {
     await touch('down', c.x, c.y);
     await touch('up', c.x, c.y);
     await sleep(600);
-    expect(m.querySelector('x3ui-menu')?.open ?? false).to.equal(false);
+    expect(m.querySelector('x3-menu')?.open ?? false).to.equal(false);
   });
 });

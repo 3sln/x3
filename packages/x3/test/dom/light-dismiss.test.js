@@ -1,4 +1,4 @@
-// ui owns light dismiss (P5.63): x3ui-popover and x3ui-menu are native `manual` popovers that ui closes itself, so a press
+// ui owns light dismiss (P5.63): x3-popover and x3-menu are native `manual` popovers that ui closes itself, so a press
 // can opt out with `data-x3-keep-open`.
 import {expect} from 'chai';
 import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
@@ -22,7 +22,7 @@ const mouse = (type, p) => executeServerCommand('mouse', {type, ...p});
 const click = e => mouse('click', centre(e));
 const OUT = {x: 5, y: innerHeight - 5}; // empty page, away from everything
 const pop = (html = '<button>in</button>', attrs = '', parent = document.body) => {
-  const p = mk(`<x3ui-popover presentation="popover" ${attrs} style="--x3ui-popover-max-inline-size:12rem">${html}</x3ui-popover>`, parent);
+  const p = mk(`<x3-popover presentation="popover" ${attrs} style="--x3-popover-max-inline-size:12rem">${html}</x3-popover>`, parent);
   cleanup.push(() => { try { p.hidePopover(); } catch { /* closed */ } });
   return p;
 };
@@ -103,10 +103,10 @@ describe('light dismiss: ui owns it', () => {
   });
 
   it('opening a sibling closes the other (a menu stays when its submenu opens)', async () => {
-    const m = mk('<x3ui-menu presentation="popover"><button>One</button><button aria-haspopup="menu">More</button><x3ui-menu presentation="popover"><button>Deep</button></x3ui-menu></x3ui-menu>');
+    const m = mk('<x3-menu presentation="popover"><button>One</button><button aria-haspopup="menu">More</button><x3-menu presentation="popover"><button>Deep</button></x3-menu></x3-menu>');
     cleanup.push(() => { try { m.hidePopover(); } catch { /* closed */ } });
     await open(m);
-    const sub = m.querySelector('x3ui-menu');
+    const sub = m.querySelector('x3-menu');
     await open(sub, m.querySelector('[aria-haspopup]'));
     expect(m.open && sub.open, 'a submenu leaves its menu open').to.equal(true);
     const other = pop();
@@ -206,7 +206,7 @@ describe('light dismiss: ui owns it', () => {
     await fb.open();
     const d = fb.surface;
     d.querySelector('.x3fb-box > button').click();
-    [...d.querySelectorAll('x3ui-menu > button')].find(b => b.textContent.trim() === 'Capture app view').click();
+    [...d.querySelectorAll('x3-menu > button')].find(b => b.textContent.trim() === 'Capture app view').click();
     const bar = () => document.querySelector('.x3fb-bar');
     expect(await until(() => bar())).to.be.ok;
     const p = pop(); await open(p, {x: 300, y: 300});
@@ -218,7 +218,7 @@ describe('light dismiss: ui owns it', () => {
 
   it('a tour step spotlighting an open menu survives presses on the backdrop and the callout', async () => {
     const trigger = at('trig', 20, 20);
-    const m = mk('<x3ui-menu presentation="popover"><button>One</button><button>Two</button></x3ui-menu>');
+    const m = mk('<x3-menu presentation="popover"><button>One</button><button>Two</button></x3-menu>');
     cleanup.push(() => { try { m.hidePopover(); } catch { /* closed */ } });
     const t = tour(ui, {id: 'ld' + Date.now(), steps: [{id: 's', title: 'Menu', text: 'This menu.', target: m, before: () => m.show(trigger)}]});
     t.start();
@@ -254,7 +254,7 @@ describe('light dismiss: ui owns it', () => {
     const doc = fr.contentDocument, fui = install(doc, {app: 'ld-first'});
     cleanup.push(() => fui.dispose());
     expect(lightLoaded, 'requested at install, before any surface exists').to.equal(true);
-    const p = doc.createElement('x3ui-popover');
+    const p = doc.createElement('x3-popover');
     p.setAttribute('presentation', 'popover');
     p.innerHTML = '<button>in</button>';
     doc.body.append(p);

@@ -24,12 +24,12 @@ test('the nook entry holds no tutorial and no tour code; the tutorial entry hold
     };
     const spec = file => JSON.stringify(join(src, file));
     // every chunk but the shipped catalogues (a locale loads on demand and holds every package string: it is not what an app ships
-    // up front). A catalogue chunk is the one with scopes as object keys ("x3ui.nook":{…}); code only passes scopes as arguments.
-    const catalogue = text => /"x3ui\.[\w.-]+":\{/.test(text);
+    // up front). A catalogue chunk is the one with scopes as object keys ("x3.nook":{…}); code only passes scopes as arguments.
+    const catalogue = text => /"x3\.[\w.-]+":\{/.test(text);
     const all = () => readdirSync(join(dir, 'out')).filter(f => f.endsWith('.js')).map(f => readFileSync(join(dir, 'out', f), 'utf8')).filter(t => !catalogue(t)).join('\n');
     bundle(`import {install} from ${spec('core/index.js')}; import * as nook from ${spec('compositions/nook/index.js')}; globalThis.x = [install, nook];`);
     const without = all();
-    for (const needle of ['x3tour', ':tour:', 'Want a quick tour of the nook?', 'x3ui.tutorial']) assert.ok(!without.includes(needle), `the nook entry carries no "${needle}"`);
+    for (const needle of ['x3tour', ':tour:', 'Want a quick tour of the nook?', 'x3.tutorial']) assert.ok(!without.includes(needle), `the nook entry carries no "${needle}"`);
     rmSync(join(dir, 'out'), {recursive: true, force: true});
     bundle(`import {tutorial} from ${spec('compositions/nook/tutorial.js')}; globalThis.x = tutorial;`);
     const withIt = all();

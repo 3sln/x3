@@ -46,7 +46,7 @@ describe('the sheet grip takes no band of its own', () => {
     register(p);
     await p.f.open('menu');
     await frames(10);
-    const pop = p.f.root.querySelector('x3ui-popover.menu'), grip = pop.shadowRoot.querySelector('.grip');
+    const pop = p.f.root.querySelector('x3-popover.menu'), grip = pop.shadowRoot.querySelector('.grip');
     const top = pop.shadowRoot.querySelector('.surface').getBoundingClientRect().top, hd = pop.querySelector('.pk');
     expect(grip.getBoundingClientRect().height).to.be.at.least(44);
     expect(hd.getBoundingClientRect().top - top).to.be.at.most(28);
@@ -76,7 +76,7 @@ describe('the nook menu is spaced by tokens', () => {
     await p.f.setPref({view: 'grid'}); // the grid's gaps (the list's rows are space-1 apart)
     await p.f.open('menu');
     await frames(10);
-    const pop = p.f.root.querySelector('x3ui-popover.menu'), body = pop.querySelector('.body');
+    const pop = p.f.root.querySelector('x3-popover.menu'), body = pop.querySelector('.body');
     const s2 = px(p.win, p.doc, 'var(--x3-space-2)'), s4 = px(p.win, p.doc, 'var(--x3-space-4)'), s6 = px(p.win, p.doc, 'var(--x3-space-6)');
     const secs = [...pop.querySelectorAll('.body .gs:not([hidden])')];
     expect(secs.length, 'quick items and the groups').to.be.at.least(4);

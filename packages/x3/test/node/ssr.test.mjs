@@ -43,16 +43,16 @@ test('base carries the role classes and the density rule; norm keeps UA overlay 
 
 test('head: order style first, then the x3 style, then the optional prepaint, each with the nonce', () => {
   const html = ssr.head({nonce: 'n"1', app: 'tomo'});
-  const i = html.indexOf('<style data-x3ui-order'), j = html.indexOf('<style data-x3ui '), k = html.indexOf('<script');
+  const i = html.indexOf('<style data-x3-order'), j = html.indexOf('<style data-x3 '), k = html.indexOf('<script');
   assert.ok(i === 0 && j > i && k > j);
   assert.equal(html.match(/nonce="n&quot;1"/g).length, 3);
-  assert.ok(html.includes(`<style data-x3ui-order nonce="n&quot;1">${LAYERS}</style>`));
-  assert.ok(html.includes('"x3ui:v1:app:tomo:scheme"'), 'the prepaint reads the app\'s own key');
+  assert.ok(html.includes(`<style data-x3-order nonce="n&quot;1">${LAYERS}</style>`));
+  assert.ok(html.includes('"x3:v1:app:tomo:scheme"'), 'the prepaint reads the app\'s own key');
   assert.ok(!ssr.head().includes('<script'), 'no app, no prepaint');
-  assert.equal(schemeKey('tomo'), 'x3ui:v1:app:tomo:scheme');
+  assert.equal(schemeKey('tomo'), 'x3:v1:app:tomo:scheme');
   assert.equal(ssr.schemeKey, schemeKey);
-  assert.equal(schemeKey(), 'x3ui:v1:app:app:scheme', 'the same default id as install()');
-  assert.ok(ssr.prepaint('plume').includes('"x3ui:v1:app:plume:scheme"'));
+  assert.equal(schemeKey(), 'x3:v1:app:app:scheme', 'the same default id as install()');
+  assert.ok(ssr.prepaint('plume').includes('"x3:v1:app:plume:scheme"'));
   assert.ok(!/shared/.test(ssr.head({app: 'tomo'})), 'no shared scope');
 });
 
@@ -64,7 +64,7 @@ test('anim in the SSR text follows defineMotion', () => {
 test('prepaint script only accepts light or dark', () => {
   const run = stored => {
     const doc = {documentElement: {style: {}}};
-    new Function('localStorage', 'document', ssr.prepaint('k'))({getItem: key => (key === 'x3ui:v1:app:k:scheme' ? stored : null)}, doc);
+    new Function('localStorage', 'document', ssr.prepaint('k'))({getItem: key => (key === 'x3:v1:app:k:scheme' ? stored : null)}, doc);
     return doc.documentElement.style.colorScheme;
   };
   assert.equal(run('dark'), 'dark');

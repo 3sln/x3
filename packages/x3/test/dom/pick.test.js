@@ -461,7 +461,7 @@ describe('pick: toggles stay open; recents are recorded on close', () => {
     expect(heads(p)).to.not.include('Recent');
     for (const [id, top] of before) expect(rel(p, p.list.querySelector(`[id="${id}"]`))).to.equal(top);
     expect(rowsOf(p)[0].getAttribute('aria-checked')).to.equal('true');
-    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:app:pick:r1') ?? '[]'), 'nothing recorded for a stay').to.deep.equal([]);
+    expect(JSON.parse(localStorage.getItem('x3:v1:app:app:pick:r1') ?? '[]'), 'nothing recorded for a stay').to.deep.equal([]);
   });
 
   it('a pick that closes is remembered and shown first, as "Recent", on the next empty query', async () => {
@@ -556,7 +556,7 @@ describe('pick: choice and range steps in the same field', () => {
     await enter(p);
     await enter(p);
     await until(() => !p.dialog.open);
-    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:app:pick:r4')).map(r => [r.source, r.id])).to.deep.equal([['a', 'theme']]);
+    expect(JSON.parse(localStorage.getItem('x3:v1:app:app:pick:r4')).map(r => [r.source, r.id])).to.deep.equal([['a', 'theme']]);
   });
 });
 
@@ -693,8 +693,8 @@ describe('pick: keyboard and no trap (review bug 4)', () => {
 });
 
 describe('pick: localisation', () => {
-  it('chrome text comes from the x3ui.pick scope, and callers translate their own labels', async () => {
-    const off = ui.i18n.add('xx', {'x3ui.pick': {'Show {#} more': 'MORE {#}', Recent: 'REC'}});
+  it('chrome text comes from the x3.pick scope, and callers translate their own labels', async () => {
+    const off = ui.i18n.add('xx', {'x3.pick': {'Show {#} more': 'MORE {#}', Recent: 'REC'}});
     document.documentElement.lang = 'xx';
     const p = mk([src('a', items(60))], {label: tr => tr('Anything')});
     p.open();
@@ -833,7 +833,7 @@ describe('pick: round-1 trial fixes', () => {
     expect(crumb.hidden).to.equal(false);
     expect(crumb.textContent).to.equal('Step one');
     expect(crumb.getAttribute('aria-label')).to.equal('Back from Step one');
-    expect(crumb.querySelector('x3ui-icon').getAttribute('key')).to.equal('back');
+    expect(crumb.querySelector('x3-icon').getAttribute('key')).to.equal('back');
     expect(p.input.placeholder, 'the field names the prompt').to.equal('Step one');
     expect(p.input.getAttribute('aria-label')).to.equal('Step one');
     const down = new MouseEvent('mousedown', {bubbles: true, cancelable: true});
@@ -910,8 +910,8 @@ describe('pick: round-1 trial fixes', () => {
     await until(() => rowsOf(p).length);
     await enter(p);
     const rowFor = t => rowsOf(p).find(r => r.querySelector('.t').textContent === t);
-    expect(rowFor('−1px').querySelector('x3ui-icon').getAttribute('key'), 'a minus, not the Back arrow').to.equal('remove');
-    expect(rowFor('+1px').querySelector('x3ui-icon').getAttribute('key')).to.equal('add');
+    expect(rowFor('−1px').querySelector('x3-icon').getAttribute('key'), 'a minus, not the Back arrow').to.equal('remove');
+    expect(rowFor('+1px').querySelector('x3-icon').getAttribute('key')).to.equal('add');
     rowFor('+1px').click();
     expect(await until(() => seen.length === 1)).to.equal(true);
     expect(await until(() => rowFor('+1px')?.textContent.includes('→ 12px'))).to.equal(true);
@@ -1251,7 +1251,7 @@ describe('pick: round-3 trial fixes', () => {
     const p = mk([src('a', [{id: 'x', title: 'X', act: {icon: 'go-to', label: 'Open X'}}])], {onAction() {}});
     p.open();
     await until(() => p.list.querySelector('.act'));
-    const icon = () => getComputedStyle(p.list.querySelector('.act x3ui-icon')).scale;
+    const icon = () => getComputedStyle(p.list.querySelector('.act x3-icon')).scale;
     expect(icon()).to.equal('none');
     document.body.dir = 'rtl';
     try { expect(icon()).to.equal('-1 1'); } finally { document.body.dir = ''; }

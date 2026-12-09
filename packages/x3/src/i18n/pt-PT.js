@@ -1,4 +1,4 @@
-// Portuguese, Portugal (pt-PT) catalogue for @3sln/x3's own strings. Loaded lazily. Only the wording that differs
+// Portuguese, Portugal (pt-PT) catalogue for x3's own strings. Loaded lazily. Only the wording that differs
 // from Brazilian Portuguese (pt.js) is here; everything else comes from pt.js.
 // Glossary (one term, one word, everywhere): Preferences = Definições; Search = Pesquisar; Back = Voltar;
 // Undo = Desfazer; Reset = Repor; Done = Concluído; Cancel = Cancelar; Close = Fechar; Remove = Remover;
@@ -11,18 +11,18 @@
 import pt from './pt.js';
 
 const PT = {
-  x3ui: {
+  x3: {
     Dismiss: 'Ignorar',
     "Couldn't save your answer. Try again.": 'Não foi possível guardar a sua resposta. Tente novamente.',
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     '{keys} adds a shortcut to the highlighted command': '{keys} adiciona um atalho ao comando realçado',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'A carregar…',
     'Something went wrong': 'Algo correu mal',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'App screenshot': 'Captura de ecrã da app',
     'Attachment limit reached ({n}). Remove a screenshot in the previews, or press Done.': 'Limite de anexos atingido ({n}). Remova uma captura de ecrã nas pré-visualizações ou prima Concluído.',
     'Back to your report, {#} screenshots attached.': {one: 'De volta ao seu relatório, {#} captura de ecrã anexada.', many: 'De volta ao seu relatório, {#} de capturas de ecrã anexadas.', other: 'De volta ao seu relatório, {#} capturas de ecrã anexadas.'},
@@ -58,7 +58,7 @@ const PT = {
     '{name} is not an image. Add it as a file instead.': '{name} não é uma imagem. Adicione-o como ficheiro.',
     '{name} is too large (the limit is {size}).': '{name} é demasiado grande (o limite é {size}).',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'All shortcuts reset': 'Todos os atalhos repostos',
     Backspace: 'Retrocesso',
     'Connect a keyboard to record': 'Ligue um teclado para gravar',
@@ -93,7 +93,7 @@ const PT = {
     '{keys} clashes with {others}, which starts with it or is part of it': '{keys} entra em conflito com {others}, que começa por ele ou o contém',
     '{keys}, waiting for a second key': '{keys}, a aguardar uma segunda tecla',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Click for the menu and search. Hold Alt for shortcuts.": "Clique para o menu e a pesquisa. Mantenha Alt premido para os atalhos.",
     'Menu layout': 'Disposição do menu',
     'The nook menu as a list with every name, or as a grid of icons': 'O menu do nook como lista com todos os nomes, ou como grelha de ícones',
@@ -123,7 +123,7 @@ const PT = {
     'Where the nook sits while the screen is wider than tall': 'Onde fica o nook quando o ecrã é mais largo do que alto',
     'Your order': 'A sua ordem',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'No results for “{q}”': 'Nenhum resultado para «{q}»',
     'Searching…': 'A pesquisar…',
     'Type a color such as #1a2b3c': 'Escreva uma cor, como #1a2b3c',
@@ -136,12 +136,12 @@ const PT = {
     'enter a number of {min} or more': 'introduza um número maior ou igual a {min}',
     'still searching…': 'ainda a pesquisar…',
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Now playing': 'A reproduzir',
     Pause: 'Pausa',
     'Sleep timer': 'Temporizador de suspensão',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'Todas as definições repostas',
     'Back to Preferences': 'Voltar a Definições',
     'Filter preferences': 'Filtrar definições',
@@ -164,16 +164,16 @@ const PT = {
     'Undo reset': 'Desfazer reposição',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} abre a definição realçada onde a app a guarda',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Loading…': 'A carregar…',
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "Terminar visita",
     'Guided tour': 'Visita guiada',
     'Pointing at: {name}': 'A apontar para: {name}',
     "Got it": "Entendido",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Clique no nook ou prima {keys} para abrir o menu.',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Mantenha {alt} premida para ver os seus itens rápidos numerados. {keys} executa um sem abrir nada.',
     'Press {keys} to search every action in the app.': 'Prima {keys} para pesquisar todas as ações da app.',

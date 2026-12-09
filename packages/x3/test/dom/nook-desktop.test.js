@@ -22,14 +22,14 @@ afterEach(async () => {
   for (const fr of iframes.splice(0)) {
     const doc = fr.contentDocument;
     for (const d of doc?.querySelectorAll('dialog[open]') ?? []) d.close();
-    doc?.querySelector('x3ui-nook-frame')?.remove();
+    doc?.querySelector('x3-nook-frame')?.remove();
     for (const d of drivers.get(fr) ?? []) d.dispose();
     drivers.delete(fr);
     doc && install(doc).dispose();
     await sleep(20);
     fr.remove();
   }
-  for (const k of Object.keys(localStorage)) if (k.startsWith('nook:') || k.startsWith('x3ui:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('nook:') || k.startsWith('x3:')) localStorage.removeItem(k);
 });
 
 /** A spoofed-platform document with a nook frame (on) and `cmds` registered; resolves once the keyboard layer is attached. */
@@ -48,10 +48,10 @@ async function rig({mac = false, layout = US, cmds = [], prefs = [], hand, body 
   drivers.set(fr, [nook, keymap]);
   ui.commands.register(cmds);
   ui.prefs.define(prefs);
-  doc.body.innerHTML = `<x3ui-nook-frame app="d"${optional ? ' optional' : ''}${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
-    <input id="field"><div id="host"></div>${body}</main></x3ui-nook-frame>`;
-  const f = doc.querySelector('x3ui-nook-frame');
-  expect(await until(() => f.root.querySelector('x3ui-key-hints') && ui.commands.get('quick.1')), 'keyboard layer attached').to.equal(true);
+  doc.body.innerHTML = `<x3-nook-frame app="d"${optional ? ' optional' : ''}${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
+    <input id="field"><div id="host"></div>${body}</main></x3-nook-frame>`;
+  const f = doc.querySelector('x3-nook-frame');
+  expect(await until(() => f.root.querySelector('x3-key-hints') && ui.commands.get('quick.1')), 'keyboard layer attached').to.equal(true);
   keymap.configure({holdDelay: {Alt: 40, Mod: 900}});
   await sleep(20); // the layout map resolves
   const ev = (C, type) => (init, target = doc.activeElement ?? doc.body) => {
@@ -69,9 +69,9 @@ async function rig({mac = false, layout = US, cmds = [], prefs = [], hand, body 
     altDown: target => down(ALT, target), altUp: () => up({...ALT, altKey: false}),
     card: () => f.root.querySelector('.qh'),
     shown: () => !!f.root.querySelector('.qh:popover-open'),
-    hints: () => f.root.querySelector('x3ui-key-hints'),
-    menu: () => f.root.querySelector('x3ui-popover.menu'),
-    options: () => f.root.querySelector('x3ui-menu'),
+    hints: () => f.root.querySelector('x3-key-hints'),
+    menu: () => f.root.querySelector('x3-popover.menu'),
+    options: () => f.root.querySelector('x3-menu'),
     handle: () => f.root.querySelector('.handle'),
   };
 }
@@ -112,7 +112,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       r.f.close();
       await until(() => !r.options()?.open);
       r.down({key: '?', code: 'Slash', shiftKey: true}, r.doc.body);
-      expect(await until(() => r.doc.querySelector('dialog[open] x3ui-keymap-editor'))).to.not.equal(null);
+      expect(await until(() => r.doc.querySelector('dialog[open] x3-keymap-editor'))).to.not.equal(null);
       r.doc.querySelector('dialog[open]').close();
       await until(() => !r.f.suspended);
       r.down({key: 'k', code: 'KeyK', [mac ? 'metaKey' : 'ctrlKey']: true}, r.doc.body);
@@ -128,7 +128,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(r.alt('KeyM', 'm', 'µ').defaultPrevented).to.equal(false);
       r.alt('KeyJ', 'j', '∆');
       expect(await until(() => r.menu()?.open)).to.equal(true);
-      expect(localStorage.getItem('x3ui:v1:app:d:keys')).to.include('Alt+J');
+      expect(localStorage.getItem('x3:v1:app:d:keys')).to.include('Alt+J');
     });
 
     it('Alt+digit runs slot N directly (no hold); an empty slot leaves the key to the browser', async () => {
@@ -474,7 +474,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(await until(() => r.hints() === null)).to.equal(true);
       r.down({key: 'g', code: 'KeyG'}, r.doc.body);
       await sleep(700);
-      expect(r.f.root.querySelector('x3ui-key-hints'), 'no sequence hints').to.equal(null);
+      expect(r.f.root.querySelector('x3-key-hints'), 'no sequence hints').to.equal(null);
       expect(r.ui.bindings.configure().sequenceTimeout, 'the sequence is back on the ordinary timeout: nothing waits for a hint').to.equal(1500);
       r.down({key: 'Escape', code: 'Escape'}, r.doc.body);
       r.f.setPref({holdHints: true});
@@ -486,7 +486,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
     it('ND-01: the shortcut editor lists quick.1..N (the occupied slots) and finds them by "quick"', async () => {
       const r = await rig({mac, cmds: three()});
       r.down({key: '?', code: 'Slash', shiftKey: true}, r.doc.body);
-      const ed = await (async () => { await until(() => r.doc.querySelector('dialog[open] x3ui-keymap-editor')); return r.doc.querySelector('dialog[open] x3ui-keymap-editor'); })();
+      const ed = await (async () => { await until(() => r.doc.querySelector('dialog[open] x3-keymap-editor')); return r.doc.querySelector('dialog[open] x3-keymap-editor'); })();
       expect(ed).to.not.equal(null);
       const text = () => (ed.shadowRoot ?? ed).textContent;
       expect(await until(() => text().includes('Quick item 1'))).to.equal(true);
@@ -529,7 +529,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       const hints = [...m.querySelectorAll(':scope > button')].find(b => b.textContent.includes('Hints while holding a key'));
       expect(hints.getAttribute('role')).to.equal('menuitemcheckbox');
       expect(hints.getAttribute('aria-checked')).to.equal('true');
-      for (const sub of m.querySelectorAll(':scope > x3ui-menu')) {
+      for (const sub of m.querySelectorAll(':scope > x3-menu')) {
         for (const b of sub.querySelectorAll(':scope > [aria-checked]')) expect(b.getAttribute('role'), b.textContent).to.equal('menuitemradio');
       }
     });
@@ -603,7 +603,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       await open(r, 'ArrowDown');
       const labels = () => rows(r).map(x => x.querySelector('span').textContent);
       expect(labels()).to.deep.equal(['Playback', 'Alerts']);
-      expect(r.f.root.querySelector('.kn x3ui-icon'), 'rows carry icons').to.not.equal(null);
+      expect(r.f.root.querySelector('.kn x3-icon'), 'rows carry icons').to.not.equal(null);
       expect(r.f.root.activeElement?.getAttribute('role'), 'the list has focus').to.equal('menu');
       alt2(r);
       expect(await until(() => labels().join() === 'Loud,Bell')).to.equal(true);
@@ -721,7 +721,7 @@ describe('nook desktop: a mouse drags the nook to move it (P5.52)', () => {
 describe('nook desktop: Escape in the full menu closes it and nothing else opens (P5.52)', () => {
   const menuOpen = r => !!r.menu()?.matches(':popover-open, [open]');
   const nothing = r => !r.shown() && !r.f.root.querySelector('.kn');
-  const escape = async r => { r.down({key: 'Escape', code: 'Escape'}, r.f.root.querySelector('x3ui-popover.menu input, x3ui-popover.menu [tabindex="0"], x3ui-popover.menu button') ?? r.doc.activeElement); await sleep(250); };
+  const escape = async r => { r.down({key: 'Escape', code: 'Escape'}, r.f.root.querySelector('x3-popover.menu input, x3-popover.menu [tabindex="0"], x3-popover.menu button') ?? r.doc.activeElement); await sleep(250); };
   const via = {
     'a click on the nook': async r => { r.handle().click(); },
     'Alt+M': async r => { r.alt('KeyM', 'm', 'µ'); },
@@ -851,7 +851,7 @@ describe('nook desktop: trial round 1', function () {
     expect(tabs(r).find(t => t.dataset.name === 'nook.move').firstChild.getAttribute('key'), 'Move nook has its own glyph').to.equal('move');
     const head = r.menu().querySelector('.pk > div').shadowRoot;
     expect(head.querySelector('.opt'), 'the header button opens them').to.not.equal(null);
-    expect(head.querySelector('x3ui-icon[key=nook]'), 'no nook glyph in the header').to.equal(null);
+    expect(head.querySelector('x3-icon[key=nook]'), 'no nook glyph in the header').to.equal(null);
     const q = () => [...r.menu().querySelectorAll('.qr .tile')].map(t => t.getBoundingClientRect().left);
     const ltr = q();
     expect(ltr.length).to.be.above(1);

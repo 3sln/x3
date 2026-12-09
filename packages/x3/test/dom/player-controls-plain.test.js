@@ -38,9 +38,9 @@ const mount = async (tr, {dir = 'ltr', attrs = ''} = {}) => {
   host = document.createElement('div');
   host.dir = dir;
   host.style.cssText = 'position:fixed;left:50px;top:120px;width:400px';
-  host.innerHTML = `<x3ui-player-scrubber style="width:400px" ${attrs}></x3ui-player-scrubber>`;
+  host.innerHTML = `<x3-player-scrubber style="width:400px" ${attrs}></x3-player-scrubber>`;
   document.body.append(host);
-  const s = host.querySelector('x3ui-player-scrubber');
+  const s = host.querySelector('x3-player-scrubber');
   s.transport = tr;
   await sleep(20);
   const track = s.shadowRoot.querySelector('.track');
@@ -66,7 +66,7 @@ describe('player controls with no options', () => {
     expect(await until(() => !ui.commands.has('player.toggle')), 'released with the scrubber').to.equal(true);
   });
 
-  describe('<x3ui-player-scrubber> over a transport', () => {
+  describe('<x3-player-scrubber> over a transport', () => {
     it('reads the range and value from the cells, and its ARIA value is a duration', async () => {
       const tr = fake({position: 65, duration: 3600});
       const {s, track} = await mount(tr);
@@ -87,7 +87,7 @@ describe('player controls with no options', () => {
       const tr = fake({duration: 100});
       const {s, r} = await mount(tr);
       const seen = [];
-      s.addEventListener('x3ui-scrub', e => seen.push(e.detail));
+      s.addEventListener('x3-scrub', e => seen.push(e.detail));
       await tap(r.left + r.width / 2, r.top + r.height / 2);
       expect(tr.calls).to.have.length(1);
       expect(tr.calls[0][1]).to.be.closeTo(50, 1);

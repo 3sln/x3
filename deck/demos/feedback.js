@@ -62,7 +62,7 @@ export default driver => {
       const g = c.getContext('2d'); g.fillStyle = '#4a6fa5'; g.fillRect(0, 0, 160, 90); g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText('Shared screenshot', 14, 50);
       const blob = await new Promise(r => c.toBlob(r));
       await storeShared(indexedDB, inboxName(ui.app), [new File([blob], `Screenshot-${Date.now() % 10000}.png`, {type: 'image/png'})]);
-      const r = await fb.drainShared(); // what the page does when it opens with ?x3ui-feedback=shared
+      const r = await fb.drainShared(); // what the page does when it opens with ?x3-feedback=shared
       say(`Simulated share: ${r.added} picture added to the draft.`);
     }, {signal});
     signal.addEventListener('abort', () => { fb.dispose(); toast.clear(); container.replaceChildren(); });

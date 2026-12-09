@@ -12,14 +12,14 @@ const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn
 const ui = install(document, {app: 'view'});
 installNook(ui);
 const made = [], offs = [];
-const menuOf = f => f.root.querySelector('x3ui-popover.menu');
+const menuOf = f => f.root.querySelector('x3-popover.menu');
 const tiles = f => [...menuOf(f).querySelectorAll('.tile')];
 const tile = (f, name) => [...menuOf(f).querySelectorAll('.groups .tile')].find(t => t.dataset.name === name);
 const sections = f => [...menuOf(f).querySelectorAll('.gs:not([hidden])')].map(s => [s.querySelector('.gh').textContent, [...s.querySelectorAll('.tile')].map(t => t.dataset.name)]);
 const head = (f, sel) => menuOf(f)?.querySelector('.pk > div')?.shadowRoot?.querySelector(sel);
 const key = (el, k, init = {}) => el.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true, ...init}));
 const view = () => ui.prefs.cell('nook.view').getValue();
-const stored = () => JSON.parse(localStorage.getItem('x3ui:v1:app:view:preferences:nook.view'));
+const stored = () => JSON.parse(localStorage.getItem('x3:v1:app:view:preferences:nook.view'));
 const isList = f => menuOf(f).classList.contains('ls');
 const r = x => x.getBoundingClientRect();
 
@@ -44,16 +44,16 @@ afterEach(async () => {
   for (const f of made) f.root?.querySelectorAll(':popover-open').forEach(p => p.hidePopover());
   offs.splice(0).forEach(f => f());
   for (const el of made.splice(0)) el.remove();
-  for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('x3:v1:')) localStorage.removeItem(k);
   document.documentElement.style.fontSize = '';
   await frames(2);
 });
 
 const open = async ({grid = false} = {}) => {
-  localStorage.setItem('x3ui:v1:app:view:preferences:nook.hinted', 'true');
-  if (grid) localStorage.setItem('x3ui:v1:app:view:preferences:nook.view', '"grid"');
+  localStorage.setItem('x3:v1:app:view:preferences:nook.hinted', 'true');
+  if (grid) localStorage.setItem('x3:v1:app:view:preferences:nook.view', '"grid"');
   sample();
-  const f = document.createElement('x3ui-nook-frame');
+  const f = document.createElement('x3-nook-frame');
   f.setAttribute('app', 'view');
   f.innerHTML = '<main><input id="field"></main>';
   document.body.append(f);
@@ -185,11 +185,11 @@ describe('nook menu: list or grid', () => {
     const f = await open();
     f.close();
     await f.open('options');
-    const opts = () => [...f.root.children].find(e => e.localName === 'x3ui-menu');
+    const opts = () => [...f.root.children].find(e => e.localName === 'x3-menu');
     expect(await until(() => opts()?.open)).to.equal(true);
     const item = [...opts().querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === 'Menu layout');
     expect(item, 'listed').to.be.ok;
-    const sub = item.nextElementSibling?.localName === 'x3ui-menu' ? item.nextElementSibling : opts().querySelector('x3ui-menu');
+    const sub = item.nextElementSibling?.localName === 'x3-menu' ? item.nextElementSibling : opts().querySelector('x3-menu');
     const choices = [...sub.querySelectorAll('[aria-checked]')];
     expect(choices.map(c => [c.textContent.trim(), c.getAttribute('role'), c.getAttribute('aria-checked')])).to.deep.equal([['List', 'menuitemradio', 'true'], ['Grid', 'menuitemradio', 'false']]);
     choices[1].click();
@@ -226,7 +226,7 @@ describe('nook menu: list or grid', () => {
     document.documentElement.dir = 'rtl';
     try {
       const f = await open();
-      const mute = tile(f, 'p.mute'), icon = mute.querySelector('x3ui-icon'), sw = mute.querySelector('.sw');
+      const mute = tile(f, 'p.mute'), icon = mute.querySelector('x3-icon'), sw = mute.querySelector('.sw');
       expect(r(icon).left, 'the icon on the right').to.be.above(r(sw).left);
       expect(r(sw).right, 'the switch at the left end').to.be.below(r(mute).left + r(mute).width / 2);
     } finally { document.documentElement.dir = ''; }

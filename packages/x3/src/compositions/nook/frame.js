@@ -1,4 +1,4 @@
-// <x3ui-nook-frame>: the container that provides the nook, a small handle tucked into an edge of the viewport
+// <x3-nook-frame>: the container that provides the nook, a small handle tucked into an edge of the viewport
 // that the person can move. See deck/nook.md for the contract; the seams for the gesture (mobile.js) and
 // keyboard (desktop.js) layers are described at `use()` below.
 //
@@ -7,7 +7,7 @@
 // so the frame doesn't also open the menu). Gestures and held keys use `frame.interaction()` -> `{signal, end}`; the
 // signal aborts when the nook changes mode, turns off, suspends or disconnects. `frame.runQuick(i, {source, signal})`
 // picks a quick slot and returns `{ok, why}` or `{expand: state}` for an item that asks (the caller presents it).
-// `frame.trace = true` fires an `x3ui-nook-trace` event per touch step (position, phase, slot, lift, distance, angle,
+// `frame.trace = true` fires an `x3-nook-trace` event per touch step (position, phase, slot, lift, distance, angle,
 // time, target, value, how it ended), which the nook lab (deck/dev) draws.
 //
 // The frame never remounts app content: it wraps it in a <slot>, and the app styles its own chrome with CSS on
@@ -32,7 +32,7 @@ export const NOOK_CSS = `
 .sp{--s:var(--x3-nook-size,64px);--hb:max(96px,var(--s));--q:calc(var(--s) / 4);position:fixed;z-index:var(--x3-z-chrome);box-sizing:border-box;inline-size:var(--hb);block-size:var(--hb);padding:0;border:0;background:none;color:var(--x3-nook-fg,var(--x3-fg));display:grid;place-items:center;
   --x3-icon-size:1.25rem;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .sp::before{content:"";position:absolute;inset:calc((var(--hb) - var(--s)) / 2);border-radius:50%;background:var(--x3-nook-bg,var(--x3-surface-float));box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line)}
-.sp x3ui-icon{position:relative;translate:var(--mx) var(--my)}
+.sp x3-icon{position:relative;translate:var(--mx) var(--my)}
 .sp[data-pos$=right]{right:calc(var(--nr) - var(--hb) / 2)}.sp[data-pos$=left]{left:calc(var(--nl) - var(--hb) / 2)}
 .sp[data-pos^=top]{top:calc(var(--nt) - var(--hb) / 2)}.sp[data-pos^=bottom]{bottom:calc(var(--nb) - var(--hb) / 2)}
 .sp[data-pos=bottom-right]{--mx:calc(var(--q) * -1);--my:calc(var(--q) * -1)}
@@ -98,7 +98,7 @@ const btn = doc => {
   b.setAttribute('aria-haspopup', 'dialog');
   b.tabIndex = -1; // out of the Tab order: the keyboard reaches the nook by its shortcuts (and a press never focuses it, see #wire)
   b.setAttribute('aria-expanded', 'false');
-  b.append(doc.createElement('x3ui-icon'));
+  b.append(doc.createElement('x3-icon'));
   b.firstChild.setAttribute('key', 'nook');
   return b;
 };
@@ -119,7 +119,7 @@ function build(win, ui, D) {
   const frames = new Set();
   const adopt = root => { root.adoptedStyleSheets = [...ui.css.shadow, D.css.frame]; };
 
-  win.customElements.define('x3ui-nook-frame', class X3NookFrame extends win.HTMLElement {
+  win.customElements.define('x3-nook-frame', class X3NookFrame extends win.HTMLElement {
     static observedAttributes = ['app', 'default', 'optional', 'hand', 'blocked-portrait', 'blocked-landscape', 'swipe-zone', 'hint'];
     #blocked = null; #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #own = null; #vp = null;
     #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}, position: null});
@@ -158,7 +158,7 @@ function build(win, ui, D) {
     /** The shadow root the handle and surfaces live in (it never moves). */
     get root() { return this.#root; }
     /** Translate nook chrome text. */
-    t(s, p) { return ui.i18n.for(this, 'x3ui.nook')(s, p); }
+    t(s, p) { return ui.i18n.for(this, 'x3.nook')(s, p); }
 
     /**
      * 'portrait' or 'landscape', from the viewport's shape. A height-only resize while a text field has focus (the
@@ -186,7 +186,7 @@ function build(win, ui, D) {
     /** Move the handle to `spot` in the current orientation (it keeps one spot per orientation). Resolves once stored. */
     async setPosition(spot) {
       const o = this.orientation;
-      if (!this.spots.includes(spot)) throw new RangeError(`x3ui-nook-frame: ${spot} is not an allowed spot in ${o}`);
+      if (!this.spots.includes(spot)) throw new RangeError(`x3-nook-frame: ${spot} is not an allowed spot in ${o}`);
       await this.setPref({[o]: spot});
     }
     #view() {
@@ -321,7 +321,7 @@ function build(win, ui, D) {
       if (!view) return this.close();
       const ok = () => this.handle || (anchor && view === 'menu' && this.isConnected && !this.#susp);
       if (!ok()) return null;
-      const asked = view, opened = s => { if (s) this.dispatchEvent(new win.CustomEvent('x3ui-nook-open', {bubbles: true, composed: true, detail: {view: asked}})); return s; };
+      const asked = view, opened = s => { if (s) this.dispatchEvent(new win.CustomEvent('x3-nook-open', {bubbles: true, composed: true, detail: {view: asked}})); return s; };
       if (view === 'find' || view === 'palette') {
         const {search, palette} = this.drivers, other = (view === 'find' && search) || palette;
         if (other) { this.#shut(); other.open(); return opened(other); }
@@ -375,14 +375,14 @@ function build(win, ui, D) {
       if (!D) return;
       const cur = D.frame;
       if (DEV && cur && cur !== this && cur.isConnected && cur.getRootNode() === this.getRootNode())
-        console.warn('x3ui-nook-frame: a second frame in the same tree takes over the nook driver and the nook keys');
+        console.warn('x3-nook-frame: a second frame in the same tree takes over the nook driver and the nook keys');
       D.frame = this;
       frames.add(this);
       this.#offs.push(D.drivers.tutorial?.attach(this, ui) ?? (() => {}));
       adopt(this.#root);
       this.#prefs = null;
       this.#vp = null;
-      const T = s => ui.i18n.cell(this, t => t(s), 'x3ui.nook'), st = this.#state, group = T('Nook');
+      const T = s => ui.i18n.cell(this, t => t(s), 'x3.nook'), st = this.#state, group = T('Nook');
       const off = derive([st, T('Nook is off'), T('Not while a dialog is open')], (s, no, modal) => (s.mode === 'off' ? no : s.suspended ? modal : false));
       // the options are preferences (nook.*): follow them, here and from other tabs or devices
       this.#defaults();
@@ -515,7 +515,7 @@ function build(win, ui, D) {
       if (JSON.stringify(s) !== JSON.stringify(this.#state.getValue())) this.#state.setValue(s);
     }
     #emit() {
-      this.#publish(); this.dispatchEvent(new win.CustomEvent('x3ui-nook-change', {bubbles: true, composed: true, detail: {mode: this.mode, suspended: this.#susp, prefs: this.prefs, position: this.position, orientation: this.orientation}})); }
+      this.#publish(); this.dispatchEvent(new win.CustomEvent('x3-nook-change', {bubbles: true, composed: true, detail: {mode: this.mode, suspended: this.#susp, prefs: this.prefs, position: this.position, orientation: this.orientation}})); }
 
     /* idle fade of the handle: 45% while a mouse is more than 160 px away */
     #idleOn() {

@@ -75,7 +75,7 @@ export function toData(w, flags) {
   return w == null ? null : walk(exprOf(w));
 }
 
-/** `<x3ui-command when="a !b">`: space-separated flag ids that must all hold, `!` negates. Nothing else. */
+/** `<x3-command when="a !b">`: space-separated flag ids that must all hold, `!` negates. Nothing else. */
 export const fromAttribute = (flags, src) => {
   const cs = (src || '').trim().split(/\s+/).filter(Boolean).map(parse).map(p => (p.negated ? not(flags.cell(p.id)) : flags.cell(p.id)));
   return cs.length > 1 ? all(...cs) : cs[0] ?? null;

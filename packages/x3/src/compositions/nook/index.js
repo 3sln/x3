@@ -1,5 +1,5 @@
 // @3sln/x3/nook: `install(ui, {toast, keymap, palette, search, tutorial, hint})` returns the nook driver and defines
-// <x3ui-nook-frame>. The menu, nook options, and the touch and keyboard layers load
+// <x3-nook-frame>. The menu, nook options, and the touch and keyboard layers load
 // on demand (see frame.js).
 import {define, getOverride} from '../../core/icons-registry.js';
 import {single, sheet} from '../../internal/driver.js';
@@ -24,7 +24,7 @@ export function install(ui, options = {}) {
     const {toast, keymap, palette, search, tutorial, hint = 'off'} = options;
     const fields = adaptiveFields(ui), own = nookPreferences(ui, {fields, keymap});
     const driver = {
-      /** The connected `<x3ui-nook-frame>` that owns the nook keys, or null. */
+      /** The connected `<x3-nook-frame>` that owns the nook keys, or null. */
       frame: null,
       drivers: {toast, keymap, palette, search, tutorial},
       /** The adaptive fields the nook's fast paths and steps render with. */
@@ -38,7 +38,7 @@ export function install(ui, options = {}) {
       blocked: own.blocked,
       css: {frame: sheet(ui, NOOK_CSS)},
       scope: (name, defs, o) => scope(ui, name, defs, o),
-      /** Open the nook's menu at an element of the app (`{anchor, placement}`): see `<x3ui-nook-frame>.openMenu`. */
+      /** Open the nook's menu at an element of the app (`{anchor, placement}`): see `<x3-nook-frame>.openMenu`. */
       openMenu: o => driver.frame?.openMenu(o) ?? Promise.resolve(null),
       dispose() { defineNook(ui, null); own.dispose(); },
     };

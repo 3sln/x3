@@ -15,7 +15,7 @@ export function iconSvg(key, {label, size, sets = []} = {}) {
   const r = resolve(key, chainOf(sets));
   let glyph = null, m = DEFAULT_METRICS;
   if (r.kind === 'ready') ({glyph, metrics: m} = r);
-  else warnOnce('ssr:' + key, r.kind === 'unknown' ? `x3ui-icon: unknown key "${key}".` : `x3ui-icon: "${key}" is not loaded yet; await ssr.loadIcons() first.`);
+  else warnOnce('ssr:' + key, r.kind === 'unknown' ? `x3-icon: unknown key "${key}".` : `x3-icon: "${key}" is not loaded yet; await ssr.loadIcons() first.`);
   if (!glyph) { glyph = MISSING; m = DEFAULT_METRICS; }
   const style = [size ? `--x3-icon-size:${esc(size)}` : '', transformOf(m) ? `transform:${transformOf(m)}` : '', m.strokeScale !== 1 ? `--x3-icon-stroke-scale:${m.strokeScale}` : ''].filter(Boolean).join(';');
   return `<svg class="x3-icon" viewBox="${esc(m.viewBox)}" data-paint="${m.paint}"${style ? ` style="${style}"` : ''} ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>${innerSvg(glyph)}</svg>`;

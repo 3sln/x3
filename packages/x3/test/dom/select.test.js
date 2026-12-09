@@ -30,7 +30,7 @@ const FRUIT = ['Apple', 'Banana', 'Cherry', 'Date'].map(v => ({value: v.toLowerC
 const many = n => Array.from({length: n}, (_, i) => ({value: `v${i}`, label: `Item ${i}`}));
 /** A select in a wrapper; `o` sets properties, `attrs` attributes. */
 function mk(options, {attrs = {}, props = {}, html = '', parent = document.body} = {}) {
-  const el = document.createElement('x3ui-select');
+  const el = document.createElement('x3-select');
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   if (html) el.innerHTML = html;
   Object.assign(el, props);
@@ -41,7 +41,7 @@ function mk(options, {attrs = {}, props = {}, html = '', parent = document.body}
 }
 const root = el => el.shadowRoot;
 const trigger = el => root(el).querySelector('.trigger');
-const popup = el => root(el).querySelector('x3ui-popover');
+const popup = el => root(el).querySelector('x3-popover');
 const rows = el => [...root(el).querySelectorAll('.o')];
 const label = r => r.querySelector('.t').textContent;
 const labels = el => rows(el).map(label);
@@ -54,8 +54,8 @@ const events = el => { const out = []; for (const t of ['input', 'change']) el.a
 const same = (a, b, msg) => expect(a === b, msg).to.equal(true);
 
 describe('select: the element and its trigger', () => {
-  it('install(ui) defines <x3ui-select> and returns one driver with its sheet', () => {
-    expect(customElements.get('x3ui-select')).to.be.a('function');
+  it('install(ui) defines <x3-select> and returns one driver with its sheet', () => {
+    expect(customElements.get('x3-select')).to.be.a('function');
     expect(installSelect(ui)).to.equal(drv);
     expect(drv.css.select).to.be.instanceOf(CSSStyleSheet);
     expect(mk(FRUIT).shadowRoot.adoptedStyleSheets.includes(drv.css.select)).to.equal(true);
@@ -77,10 +77,10 @@ describe('select: the element and its trigger', () => {
 
   it('is named by <label for>, aria-labelledby and aria-label, and clicking the label focuses it', async () => {
     const wrap = document.createElement('div');
-    wrap.innerHTML = '<label for="s1">Size</label><x3ui-select id="s1"></x3ui-select><span id="n">Colour name</span><x3ui-select id="s2" aria-labelledby="n"></x3ui-select>';
+    wrap.innerHTML = '<label for="s1">Size</label><x3-select id="s1"></x3-select><span id="n">Colour name</span><x3-select id="s2" aria-labelledby="n"></x3-select>';
     document.body.append(wrap);
     made.push(wrap);
-    const [s1, s2] = wrap.querySelectorAll('x3ui-select');
+    const [s1, s2] = wrap.querySelectorAll('x3-select');
     s1.options = FRUIT; s2.options = FRUIT;
     await frames(2);
     s1.focus(); s2.focus();
@@ -540,7 +540,7 @@ describe('select: options, rendering and groups', () => {
     const node = document.createElement('i');
     node.className = 'dot';
     const el = mk([{value: 'a', label: 'Alpha', icon: 'search', detail: '12 ms'}, {value: 'b', label: 'Beta', icon: node, detail: 'slow'}], {props: {value: 'a'}});
-    expect(root(el).querySelector('.value x3ui-icon').getAttribute('key')).to.equal('search');
+    expect(root(el).querySelector('.value x3-icon').getAttribute('key')).to.equal('search');
     expect(root(el).querySelector('.value .d').textContent).to.equal('12 ms');
     await open(el);
     expect(rows(el)[0].getAttribute('aria-selected')).to.equal('true');
@@ -579,8 +579,8 @@ describe('select: forms', () => {
   };
 
   it('is form-associated: name and value submit, an unnamed or disabled one does not', async () => {
-    const f = form('<x3ui-select name="fruit"></x3ui-select><x3ui-select name="off" disabled></x3ui-select><x3ui-select></x3ui-select>');
-    const [a, off, nameless] = f.querySelectorAll('x3ui-select');
+    const f = form('<x3-select name="fruit"></x3-select><x3-select name="off" disabled></x3-select><x3-select></x3-select>');
+    const [a, off, nameless] = f.querySelectorAll('x3-select');
     for (const s of [a, off, nameless]) s.options = FRUIT;
     expect(new FormData(f).get('fruit'), 'the default is the first option, like native').to.equal('apple');
     a.value = 'date';
@@ -591,8 +591,8 @@ describe('select: forms', () => {
   });
 
   it('required: empty is :invalid with a message, choosing makes it valid; reset goes back to the initial value', async () => {
-    const f = form('<x3ui-select name="s" required placeholder="Choose" aria-label="S"></x3ui-select>');
-    const s = f.querySelector('x3ui-select');
+    const f = form('<x3-select name="s" required placeholder="Choose" aria-label="S"></x3-select>');
+    const s = f.querySelector('x3-select');
     s.options = FRUIT;
     expect(s.matches(':invalid'), ':invalid while empty').to.equal(true);
     expect(s.validity.valueMissing).to.equal(true);
@@ -608,14 +608,14 @@ describe('select: forms', () => {
     f.reset();
     expect(s.value, 'reset to empty').to.equal('');
     expect(s.matches(':invalid')).to.equal(true);
-    const g = form('<x3ui-select name="t" value="cherry"></x3ui-select>');
-    const t = g.querySelector('x3ui-select');
+    const g = form('<x3-select name="t" value="cherry"></x3-select>');
+    const t = g.querySelector('x3-select');
     t.options = FRUIT;
     t.value = 'date';
     g.reset();
     expect(t.value, 'reset to the value attribute').to.equal('cherry');
-    const h = form('<x3ui-select name="u"><option value="a">A</option><option value="b" selected>B</option></x3ui-select>');
-    const u = h.querySelector('x3ui-select');
+    const h = form('<x3-select name="u"><option value="a">A</option><option value="b" selected>B</option></x3-select>');
+    const u = h.querySelector('x3-select');
     await frames(2);
     expect(u.value).to.equal('b');
     u.value = 'a';
@@ -624,8 +624,8 @@ describe('select: forms', () => {
   });
 
   it('a disabled one neither opens nor takes focus; a disabled fieldset disables it', async () => {
-    const f = form('<fieldset disabled><x3ui-select name="a"></x3ui-select></fieldset><x3ui-select name="b" disabled></x3ui-select>');
-    const [a, b] = f.querySelectorAll('x3ui-select');
+    const f = form('<fieldset disabled><x3-select name="a"></x3-select></fieldset><x3-select name="b" disabled></x3-select>');
+    const [a, b] = f.querySelectorAll('x3-select');
     a.options = FRUIT; b.options = FRUIT;
     a.show(); b.show();
     expect(a.open || b.open).to.equal(false);
@@ -662,7 +662,7 @@ describe('select: forced colours and theming', () => {
     expect(a.backgroundColor, 'the active row is not the canvas').to.not.equal(canvas);
     expect(a.color).to.not.equal(a.backgroundColor);
     expect(getComputedStyle(sel.querySelector('.ck')).visibility).to.equal('visible');
-    expect(getComputedStyle(sel.querySelector('.ck x3ui-icon')).color, 'the check is not invisible against its row').to.not.equal(getComputedStyle(sel).backgroundColor);
+    expect(getComputedStyle(sel.querySelector('.ck x3-icon')).color, 'the check is not invisible against its row').to.not.equal(getComputedStyle(sel).backgroundColor);
     expect(act).to.be.ok;
     const t = getComputedStyle(trigger(el));
     expect(t.borderTopColor, 'the trigger border is a system colour').to.not.equal('rgba(0, 0, 0, 0)');
@@ -683,13 +683,13 @@ describe('select: forced colours and theming', () => {
 });
 
 describe('select: in a toolbar and in fields', () => {
-  it('a toolbar folds an x3ui-select into More as a submenu of radio rows, and choosing one changes the select', async () => {
+  it('a toolbar folds an x3-select into More as a submenu of radio rows, and choosing one changes the select', async () => {
     const wrap = document.createElement('div');
     wrap.style.cssText = 'inline-size:600px';
-    wrap.innerHTML = '<x3ui-toolbar aria-label="T"><button type="button" aria-label="A" data-priority="1" style="inline-size:40px;padding:0">A</button><x3ui-select aria-label="Text size"></x3ui-select></x3ui-toolbar>';
+    wrap.innerHTML = '<x3-toolbar aria-label="T"><button type="button" aria-label="A" data-priority="1" style="inline-size:40px;padding:0">A</button><x3-select aria-label="Text size"></x3-select></x3-toolbar>';
     document.body.append(wrap);
     made.push(wrap);
-    const bar = wrap.firstElementChild, sel = bar.querySelector('x3ui-select');
+    const bar = wrap.firstElementChild, sel = bar.querySelector('x3-select');
     sel.options = ['Body', 'Large', 'Heading one'].map(v => ({value: v, label: v}));
     bar.refresh();
     await frames(3);
@@ -697,7 +697,7 @@ describe('select: in a toolbar and in fields', () => {
     wrap.style.inlineSize = '60px';
     expect(await until(() => sel.hidden)).to.equal(true);
     expect(bar.folded).to.include(sel);
-    const menu = bar.shadowRoot.querySelector('x3ui-menu'), more = bar.shadowRoot.querySelector('.more');
+    const menu = bar.shadowRoot.querySelector('x3-menu'), more = bar.shadowRoot.querySelector('.more');
     const row = [...menu.querySelectorAll(':scope>button')].find(r => r.textContent.includes('Text size'));
     expect(row, 'an entry named by aria-label').to.be.ok;
     expect(row.querySelector('.why').textContent, 'shows the current value').to.equal('Body');
@@ -712,13 +712,13 @@ describe('select: in a toolbar and in fields', () => {
     expect(ev).to.deep.equal(['input', 'change']);
   });
 
-  it('a toolbar keeps an x3ui-select in the arrow-key order, with Up and Down left to the select', async () => {
+  it('a toolbar keeps an x3-select in the arrow-key order, with Up and Down left to the select', async () => {
     const wrap = document.createElement('div');
     wrap.style.cssText = 'inline-size:600px';
-    wrap.innerHTML = '<x3ui-toolbar aria-label="T"><button type="button" aria-label="A" style="inline-size:40px;padding:0">A</button><x3ui-select aria-label="S"></x3ui-select><button type="button" aria-label="B" style="inline-size:40px;padding:0">B</button></x3ui-toolbar>';
+    wrap.innerHTML = '<x3-toolbar aria-label="T"><button type="button" aria-label="A" style="inline-size:40px;padding:0">A</button><x3-select aria-label="S"></x3-select><button type="button" aria-label="B" style="inline-size:40px;padding:0">B</button></x3-toolbar>';
     document.body.append(wrap);
     made.push(wrap);
-    const bar = wrap.firstElementChild, sel = bar.querySelector('x3ui-select'), [a, b] = bar.querySelectorAll('button');
+    const bar = wrap.firstElementChild, sel = bar.querySelector('x3-select'), [a, b] = bar.querySelectorAll('button');
     sel.options = FRUIT;
     bar.refresh();
     await frames(3);
@@ -729,13 +729,13 @@ describe('select: in a toolbar and in fields', () => {
     expect(document.activeElement, 'and moves on from it').to.equal(b);
   });
 
-  it('the fields choice control is an x3ui-select over the options cell, written through set() on change only', async () => {
+  it('the fields choice control is an x3-select over the options cell, written through set() on change only', async () => {
     const fl = fields, value = cell('b'), opts = cell([{value: 'a', label: 'A'}, {value: 'b', label: 'B'}]), writes = [];
     const el = fl.control({id: 'f', label: 'Pick', type: 'choice', options: opts}, {cell: value, set: v => { writes.push(v); value.setValue(v); }, surface: 'row'});
-    expect(el.localName).to.equal('x3ui-select');
+    expect(el.localName).to.equal('x3-select');
     document.body.append(el);
     made.push(el);
-    await until(() => customElements.get('x3ui-select') && root(el));
+    await until(() => customElements.get('x3-select') && root(el));
     await frames(3);
     expect(el.value).to.equal('b');
     expect(trigger(el).getAttribute('aria-label')).to.equal('Pick');
@@ -763,7 +763,7 @@ describe('select: in a toolbar and in fields', () => {
     const els = [mkc({id: 't', label: 'T', type: 'text'}, 'x'), mkc({id: 'n', label: 'N', type: 'number'}, 1), mkc({id: 'c', label: 'C', type: 'choice', options: FRUIT}, 'apple'),
       mkc({id: 'r', label: 'R', type: 'range', min: 0, max: 10}, 3), mkc({id: 'k', label: 'K', type: 'color'}, '#336699')];
     wrap.append(...els);
-    await until(() => customElements.get('x3ui-select'));
+    await until(() => customElements.get('x3-select'));
     await frames(3);
     const want = 11 * parseFloat(getComputedStyle(document.documentElement).fontSize);
     for (const e of els) expect(e.getBoundingClientRect().width, e.localName + (e.type ?? '')).to.be.closeTo(want, 1);
@@ -778,10 +778,10 @@ const inView = (el, row) => { const l = root(el).querySelector('.list').getBound
 describe('select: trial round 1 fixes', () => {
   it('a select in a wrapping <label> is named by the label text alone, not by its options; the listbox agrees', async () => {
     const wrap = document.createElement('div');
-    wrap.innerHTML = '<label>Priority <x3ui-select><option>Low</option><option>Normal</option><option>High</option></x3ui-select></label><span id="n">Size <x3ui-select id="in"><option>S</option><option>L</option></x3ui-select></span><x3ui-select id="lb" aria-labelledby="n"></x3ui-select>';
+    wrap.innerHTML = '<label>Priority <x3-select><option>Low</option><option>Normal</option><option>High</option></x3-select></label><span id="n">Size <x3-select id="in"><option>S</option><option>L</option></x3-select></span><x3-select id="lb" aria-labelledby="n"></x3-select>';
     document.body.append(wrap);
     made.push(wrap);
-    const [a] = wrap.querySelectorAll('x3ui-select'), lb = wrap.querySelector('#lb');
+    const [a] = wrap.querySelectorAll('x3-select'), lb = wrap.querySelector('#lb');
     lb.options = FRUIT;
     await frames(2);
     a.focus();
@@ -867,7 +867,7 @@ describe('select: trial round 1 fixes', () => {
     const el = mk(many(12));
     await open(el);
     expect(filter(el).placeholder).to.equal('Search options');
-    const ic = root(el).querySelector('.filter .si x3ui-icon');
+    const ic = root(el).querySelector('.filter .si x3-icon');
     expect(ic.getAttribute('key')).to.equal('search');
     const i = ic.getBoundingClientRect(), f = filter(el).getBoundingClientRect();
     expect(i.width > 0 && i.left >= f.left && i.right <= f.right, 'inside the field').to.equal(true);
@@ -890,10 +890,10 @@ describe('select: trial round 1 fixes', () => {
 
   it('after a failed submit the trigger is marked invalid and described by the reason, until the value is valid; reset clears it', async () => {
     const f = document.createElement('form');
-    f.innerHTML = '<x3ui-select name="s" required placeholder="Choose" aria-label="S"></x3ui-select>';
+    f.innerHTML = '<x3-select name="s" required placeholder="Choose" aria-label="S"></x3-select>';
     document.body.append(f);
     made.push(f);
-    const s = f.querySelector('x3ui-select');
+    const s = f.querySelector('x3-select');
     s.options = FRUIT;
     expect(trigger(s).hasAttribute('aria-invalid'), 'not before the user tries').to.equal(false);
     const base = getComputedStyle(trigger(s)).borderTopColor;
@@ -915,10 +915,10 @@ describe('select: trial round 1 fixes', () => {
 
   it('one Tab from the filter closes the list and moves focus to the next control; Shift+Tab to the previous', async () => {
     const wrap = document.createElement('div');
-    wrap.innerHTML = '<button id="before">before</button><x3ui-select aria-label="L"></x3ui-select><button id="after">after</button>';
+    wrap.innerHTML = '<button id="before">before</button><x3-select aria-label="L"></x3-select><button id="after">after</button>';
     document.body.append(wrap);
     made.push(wrap);
-    const el = wrap.querySelector('x3ui-select');
+    const el = wrap.querySelector('x3-select');
     el.options = many(12);
     await frames(2);
     el.focus();
@@ -1003,15 +1003,15 @@ describe('select: where the cards claim it', () => {
     ps[0](c, ac.signal);
     return {c, ac};
   };
-  afterEach(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui-demo:')) localStorage.removeItem(k); });
+  afterEach(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('x3-demo:')) localStorage.removeItem(k); });
 
-  it('the preferences demo renders its choice preferences as x3ui-select and the whole list opens inside its frame', async () => {
+  it('the preferences demo renders its choice preferences as x3-select and the whole list opens inside its frame', async () => {
     const {c, ac} = mount(preferencesDemo), f = c.querySelector('iframe');
-    await until(() => f.contentDocument.querySelector('x3ui-preferences')?.shadowRoot?.querySelector('.grp'), 4000);
-    const el = f.contentDocument.querySelector('x3ui-preferences');
+    await until(() => f.contentDocument.querySelector('x3-preferences')?.shadowRoot?.querySelector('.grp'), 4000);
+    const el = f.contentDocument.querySelector('x3-preferences');
     el.group = 'Reading';
-    await until(() => el.shadowRoot.querySelector('.row[data-id=size] x3ui-select')?.shadowRoot);
-    const sel = el.shadowRoot.querySelector('.row[data-id=size] x3ui-select');
+    await until(() => el.shadowRoot.querySelector('.row[data-id=size] x3-select')?.shadowRoot);
+    const sel = el.shadowRoot.querySelector('.row[data-id=size] x3-select');
     expect(sel, 'a select, not a native one').to.be.ok;
     await frames(3);
     sel.focus();
@@ -1028,11 +1028,11 @@ describe('select: where the cards claim it', () => {
     ac.abort();
   });
 
-  it('the toolbar demo uses an x3ui-select, not a native select', async () => {
+  it('the toolbar demo uses an x3-select, not a native select', async () => {
     const {c, ac} = mount(toolbarDemo);
     await frames(3);
-    expect(c.querySelector('x3ui-toolbar x3ui-select'), 'an x3ui-select in the bar').to.be.ok;
-    expect(c.querySelector('x3ui-toolbar select'), 'no native select').to.equal(null);
+    expect(c.querySelector('x3-toolbar x3-select'), 'an x3-select in the bar').to.be.ok;
+    expect(c.querySelector('x3-toolbar select'), 'no native select').to.equal(null);
     ac.abort();
   });
 });
@@ -1149,7 +1149,7 @@ describe('select: trial round 2', () => {
     const err = root(el).querySelector('.err');
     expect(getComputedStyle(err).display).to.equal('flex');
     expect(err.textContent).to.equal('Choose a language');
-    expect(err.querySelector('x3ui-icon'), 'an icon').to.be.ok;
+    expect(err.querySelector('x3-icon'), 'an icon').to.be.ok;
     expect(err.getBoundingClientRect().top, 'under the trigger').to.be.at.least(trigger(el).getBoundingClientRect().bottom - 1);
     el.removeAttribute('aria-invalid');
     await frames(2);
@@ -1244,7 +1244,7 @@ describe('select: trial round 2', () => {
     const c = host.appendChild(document.createElement('div')), ac = new AbortController();
     ps[0](c, ac.signal);
     await frames(4);
-    const w = c.querySelector('#w'), bar = c.querySelector('x3ui-toolbar'), sel = bar.querySelector('x3ui-select');
+    const w = c.querySelector('#w'), bar = c.querySelector('x3-toolbar'), sel = bar.querySelector('x3-select');
     host.style.inlineSize = '556px';
     w.value = w.min; w.dispatchEvent(new Event('input'));
     expect(await until(() => bar.folded.includes(sel)), 'the select folded at the slider minimum').to.equal(true);
@@ -1260,21 +1260,21 @@ describe('select: trial round 2', () => {
     const c = host.appendChild(document.createElement('div')), ac = new AbortController();
     ps[0](c, ac.signal);
     const f = c.querySelector('iframe');
-    await until(() => f.contentDocument.querySelector('x3ui-preferences')?.shadowRoot?.querySelector('.grp'), 4000);
+    await until(() => f.contentDocument.querySelector('x3-preferences')?.shadowRoot?.querySelector('.grp'), 4000);
     await frames(6); await sleep(100);
     expect(f.getBoundingClientRect().height, 'shorter than the window').to.be.below(window.innerHeight);
-    const el = f.contentDocument.querySelector('x3ui-preferences');
+    const el = f.contentDocument.querySelector('x3-preferences');
     el.group = 'Reading';
-    await until(() => el.shadowRoot.querySelector('.row[data-id=size] x3ui-select')?.shadowRoot);
+    await until(() => el.shadowRoot.querySelector('.row[data-id=size] x3-select')?.shadowRoot);
     await frames(6); await sleep(100);
-    const h = f.getBoundingClientRect().height, sel = el.shadowRoot.querySelector('.row[data-id=size] x3ui-select');
+    const h = f.getBoundingClientRect().height, sel = el.shadowRoot.querySelector('.row[data-id=size] x3-select');
     trigger(sel).dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'mouse', bubbles: true, composed: true}));
     trigger(sel).click();
     expect(await until(() => sel.open)).to.equal(true);
     await frames(8); await sleep(100);
     expect(f.getBoundingClientRect().height, 'the frame did not grow').to.equal(h);
     expect(getComputedStyle(f).position, 'nor leave the page').to.not.equal('fixed');
-    expect(sel.shadowRoot.querySelector('x3ui-popover').presentation, 'the phone is in touch mode: a mouse press is a finger, so a sheet').to.equal('sheet');
+    expect(sel.shadowRoot.querySelector('x3-popover').presentation, 'the phone is in touch mode: a mouse press is a finger, so a sheet').to.equal('sheet');
     ac.abort();
   });
 });

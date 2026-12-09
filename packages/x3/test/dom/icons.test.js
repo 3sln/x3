@@ -29,7 +29,7 @@ async function until(win, fn, ms = 3000) {
   for (let t = 0; t < ms; t += 25) { if (fn()) return; await wait(25); await raf(win); }
 }
 const icon = (doc, attrs = '', parent = doc.body) => {
-  const el = doc.createElement('x3ui-icon');
+  const el = doc.createElement('x3-icon');
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   parent.append(el);
   return el;
@@ -51,7 +51,7 @@ describe('icons: wiring', () => {
     expect(ui.icons).to.be.an('object');
     for (const m of ['registerSet', 'define', 'preload', 'refresh', 'status', 'registerShard']) expect(ui.icons[m], m).to.be.a('function');
     expect(ui.css.icon).to.be.instanceOf(win.CSSStyleSheet);
-    expect(win.customElements.get('x3ui-icon')).to.be.a('function');
+    expect(win.customElements.get('x3-icon')).to.be.a('function');
     expect(ui.icons.names.length).to.be.at.least(94);
   });
 
@@ -60,7 +60,7 @@ describe('icons: wiring', () => {
     document.body.append(f); frames.push(f);
     const ui = install(f.contentDocument, {elements: false});
     expect(ui.icons).to.be.an('object');
-    expect(f.contentWindow.customElements.get('x3ui-icon')).to.equal(undefined);
+    expect(f.contentWindow.customElements.get('x3-icon')).to.equal(undefined);
   });
 
   it('dispose() stops the service', async () => {
@@ -148,7 +148,7 @@ describe('icons: rendering', () => {
   it('aria-pressed on a button gives the free outline-to-solid toggle', async () => {
     const {doc, win, ui} = await frame();
     await ui.icons.preload(['heart']);
-    doc.body.innerHTML = '<button class="x3-quiet" aria-label="Like" aria-pressed="false"><x3ui-icon key="heart"></x3ui-icon></button>';
+    doc.body.innerHTML = '<button class="x3-quiet" aria-label="Like" aria-pressed="false"><x3-icon key="heart"></x3-icon></button>';
     const btn = doc.querySelector('button'), el = btn.firstElementChild;
     await settle(win);
     expect(cs(shapes(el)[0], 'fill')).to.equal('none');
@@ -217,7 +217,7 @@ describe('icons: lazy shards, pending, error, retry', () => {
     const {doc, win} = await frame();
     const spy = spyWarn();
     const key = uid('nope'), events = [];
-    doc.addEventListener('x3ui-icon-error', e => events.push(e));
+    doc.addEventListener('x3-icon-error', e => events.push(e));
     const host = doc.createElement('div');
     doc.body.append(host);
     const root = host.attachShadow({mode: 'open'});
@@ -240,7 +240,7 @@ describe('icons: lazy shards, pending, error, retry', () => {
     registerIconSet(name, {shards: {s: {keys: [key], load: async () => { if (fail) throw new Error('offline'); return {[key]: 'M3 3'}; }}}});
     doc.body.style.setProperty('--x3-icons', name);
     const spy = spyWarn(), events = [];
-    doc.addEventListener('x3ui-icon-error', e => events.push(e.detail));
+    doc.addEventListener('x3-icon-error', e => events.push(e.detail));
     const el = icon(doc, {key});
     try { await settle(win); } finally { spy.restore(); }
     expect(has(el, 'error')).to.equal(true);
@@ -287,10 +287,10 @@ describe('icons: the --x3-icons chain', () => {
     const {doc, win, ui} = await frame();
     const name = uid('brand');
     ui.icons.registerSet(name, {glyphs: {close: 'M9 9 L3 3'}});
-    doc.body.innerHTML = `<div id="a" style="--x3-icons:${name}"><x3ui-icon key="close"></x3ui-icon><x3ui-icon key="check"></x3ui-icon></div>
-      <div id="b"><x3ui-icon key="close"></x3ui-icon></div>`;
+    doc.body.innerHTML = `<div id="a" style="--x3-icons:${name}"><x3-icon key="close"></x3-icon><x3-icon key="check"></x3-icon></div>
+      <div id="b"><x3-icon key="close"></x3-icon></div>`;
     await settle(win);
-    const [aClose, aCheck] = doc.querySelectorAll('#a x3ui-icon'), bClose = doc.querySelector('#b x3ui-icon');
+    const [aClose, aCheck] = doc.querySelectorAll('#a x3-icon'), bClose = doc.querySelector('#b x3-icon');
     expect(aClose.iconSet).to.equal(name);
     expect(aCheck.iconSet).to.equal('lucide'); // per-key fallback
     expect(bClose.iconSet).to.equal('lucide');
@@ -397,7 +397,7 @@ describe('icons: pins', () => {
   it('an unknown vendor name or an unregistered set is an error with its reason', async () => {
     const {doc, win} = await frame();
     const reasons = [], spy = spyWarn();
-    doc.addEventListener('x3ui-icon-error', e => reasons.push(e.detail.reason));
+    doc.addEventListener('x3-icon-error', e => reasons.push(e.detail.reason));
     const a = icon(doc, {key: 'material:definitely-not-an-icon'}), b = icon(doc, {key: 'ghostset:x'});
     try { await until(win, () => has(a, 'error') && has(b, 'error')); } finally { spy.restore(); }
     expect(has(a, 'error') && has(b, 'error')).to.equal(true);
@@ -410,13 +410,13 @@ describe('icons: batching', () => {
     const {doc, win, ui} = await frame();
     const frag = doc.createDocumentFragment();
     const keys = ['close', 'check', 'add', 'search', 'menu', 'info', 'warning', 'error'];
-    for (let i = 0; i < 500; i++) { const el = doc.createElement('x3ui-icon'); el.setAttribute('key', keys[i % keys.length]); frag.append(el); }
+    for (let i = 0; i < 500; i++) { const el = doc.createElement('x3-icon'); el.setAttribute('key', keys[i % keys.length]); frag.append(el); }
     const before = ui.icons.stats.flushes;
     doc.body.append(frag);
     await raf(win); await raf(win);
     expect(ui.icons.stats.flushes - before).to.equal(1);
     expect(ui.icons.stats.last.count).to.equal(500);
-    expect([...doc.querySelectorAll('x3ui-icon')].every(e => e.shadowRoot.querySelector('svg').childElementCount > 0)).to.equal(true);
+    expect([...doc.querySelectorAll('x3-icon')].every(e => e.shadowRoot.querySelector('svg').childElementCount > 0)).to.equal(true);
     console.log(`[icons] 500 icons, one flush: ${ui.icons.stats.last.ms} ms (${navigator.userAgent.includes('Firefox') ? 'Firefox' : 'Chromium'})`);
     expect(ui.icons.stats.last.ms).to.be.lessThan(250);
   });

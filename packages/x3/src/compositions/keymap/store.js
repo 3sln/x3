@@ -1,6 +1,6 @@
 // Persistence of the user's layer over the binding records. DOM-free, so it runs under Node.
 //
-// Stored under `x3ui:v1:app:<app>:keys` as
+// Stored under `x3:v1:app:<app>:keys` as
 //   {"v":1,
 //    "change": {"<record id>": {"keys"?: ["Mod+K"], "when"?: <when data>, "args"?: …}},  app records: new keys ([] = removed), condition, value
 //    "add": [{"id": "user:…", "command": "<name>", "keys": ["L"], "args"?: …, "when"?: <when data>}]}   records the user created
@@ -9,7 +9,7 @@
 // "nothing changed"; ids are kept even when no record has them right now (a lazy panel or a later release may
 // bring the command back); combos that no longer parse or are now reserved are dropped and reported.
 export const VERSION = 1;
-export const storageKey = app => `x3ui:v1:app:${app}:keys`;
+export const storageKey = app => `x3:v1:app:${app}:keys`;
 export const empty = () => ({change: {}, add: []});
 
 const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);

@@ -30,7 +30,7 @@ describe('i18n: locale from the DOM', () => {
     const root = host.attachShadow({mode: 'open'});
     const btn = document.createElement('button');
     root.append(btn);
-    const render = () => (btn.textContent = i.text(btn, tr => tr('Close'), 'x3ui'));
+    const render = () => (btn.textContent = i.text(btn, tr => tr('Close'), 'x3'));
     i.watch(btn, render);
     render();
     expect(btn.textContent).to.equal('Close');
@@ -48,10 +48,10 @@ describe('i18n: locale from the DOM', () => {
     const root = host.attachShadow({mode: 'open'});
     const btn = document.createElement('button');
     root.append(btn);
-    const stop = i.watch(btn, () => (btn.textContent = i.text(btn, tr => tr('Close'), 'x3ui')));
-    i.add('es', {x3ui: {Close: 'Base'}});
+    const stop = i.watch(btn, () => (btn.textContent = i.text(btn, tr => tr('Close'), 'x3')));
+    i.add('es', {x3: {Close: 'Base'}});
     expect(btn.textContent).to.equal('Base');
-    const off = i.add('es', {x3ui: {Close: 'Override'}});
+    const off = i.add('es', {x3: {Close: 'Override'}});
     expect(btn.textContent).to.equal('Override');
     off();
     expect(btn.textContent).to.equal('Base');

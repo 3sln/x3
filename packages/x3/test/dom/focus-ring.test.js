@@ -13,7 +13,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const ui = install(document, {app: 'ring'});
 const nook = installNook(ui);
-const K = id => `x3ui:v1:app:ring:preferences:nook.${id}`;
+const K = id => `x3:v1:app:ring:preferences:nook.${id}`;
 localStorage.setItem(K('hinted'), 'true');
 ui.commands.register([
   {name: 'r.play', label: 'Play', icon: 'play', group: 'Playback', quick: 90, run() {}},
@@ -60,21 +60,21 @@ describe('focus rings: only for the keyboard', function () {
 
   it('the nook menu, its options and a tile\'s long-press card, opened with the mouse, ring nothing; from the keyboard the tile rings', async () => {
     const app = mk('<button type="button" style="position:fixed;left:20px;top:20px">App</button>');
-    const f = mk('<x3ui-nook-frame app="ring" style="display:block;block-size:100vh"><main></main></x3ui-nook-frame>');
+    const f = mk('<x3-nook-frame app="ring" style="display:block;block-size:100vh"><main></main></x3-nook-frame>');
     await until(() => f.handle);
     const h = f.handle;
     // keyboard first, so the browser's own rule (the new focus inherits the old one's ring) would ring what a click opens
     app.focus();
     await sendKeys({press: 'Shift'});
     await click(...onHandle(h));
-    const menu = () => f.root.querySelector('x3ui-popover.menu');
+    const menu = () => f.root.querySelector('x3-popover.menu');
     expect(await until(() => menu()?.open && f.root.activeElement?.classList.contains('tile')), 'the menu focused a tile').to.equal(true);
     await sleep(50);
     expect(ringed(), 'menu opened with the mouse').to.deep.equal([]);
     // the tile's long-press card (a right-click)
     const tile = [...menu().querySelectorAll('.groups .tile')].find(t => t.dataset.name === 'r.dark');
     await click(...centre(tile), 'right');
-    const card = () => menu().querySelector('x3ui-menu');
+    const card = () => menu().querySelector('x3-menu');
     expect(await until(() => card()?.open), 'the card opened').to.equal(true);
     await sleep(50);
     expect(ringed(), 'card opened with the mouse').to.deep.equal([]);
@@ -82,7 +82,7 @@ describe('focus rings: only for the keyboard', function () {
     await until(() => !menu().open);
     // the options (a right-click on the handle)
     await click(...onHandle(h), 'right');
-    const opts = () => [...f.root.children].find(e => e.localName === 'x3ui-menu');
+    const opts = () => [...f.root.children].find(e => e.localName === 'x3-menu');
     expect(await until(() => opts()?.open), 'the options opened').to.equal(true);
     await sleep(50);
     expect(ringed(), 'options opened with the mouse').to.deep.equal([]);
@@ -107,7 +107,7 @@ describe('focus rings: only for the keyboard', function () {
     await sleep(50);
     expect(ringed(), 'dialog').to.deep.equal([]);
     dlg.close();
-    const pop = mk('<x3ui-popover presentation="sheet" label="Sheet"><p>Sheet</p><button type="button">Act</button></x3ui-popover>');
+    const pop = mk('<x3-popover presentation="sheet" label="Sheet"><p>Sheet</p><button type="button">Act</button></x3-popover>');
     go.onclick = () => pop.show(go);
     await click(...centre(go));
     expect(await until(() => pop.open)).to.equal(true);

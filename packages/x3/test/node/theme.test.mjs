@@ -195,7 +195,7 @@ test('themeCss diff: default is empty of tokens, an accent change is small', () 
 });
 
 test('static generation: write theme CSS to disk, failing the build on contrast', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'x3ui-theme-'));
+  const dir = mkdtempSync(join(tmpdir(), 'x3-theme-'));
   try {
     const themes = {
       'tomo.css': {seeds: schemesFor('#c8581f')},

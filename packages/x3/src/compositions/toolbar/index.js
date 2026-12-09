@@ -1,16 +1,16 @@
-// @3sln/x3/toolbar: <x3ui-toolbar>, a row of actions that folds the least important into a "more" menu.
+// @3sln/x3/toolbar: <x3-toolbar>, a row of actions that folds the least important into a "more" menu.
 //
-//   <x3ui-toolbar aria-label="Format">
+//   <x3-toolbar aria-label="Format">
 //     <button data-command="bold" data-priority="3">...</button>
 //     <hr>
 //     <button data-command="link">...</button>
-//   </x3ui-toolbar>
+//   </x3-toolbar>
 //
 // Light-DOM children are the items. A `<button>` may fold: `data-priority` (a number, default 0, higher
 // stays longer) decides the order of loss, and the fill is strict (the first item that does not fit stops
 // it), so what folds is predictable. Visible items never reorder; ties fold last-in-DOM first. Other
 // children (select, range, fields) are pinned and never fold. An `<hr>` collapses when a neighbour folds.
-// Folded buttons are mirrored into an `x3ui-menu` (labelled from aria-label or text, a toggle becomes a
+// Folded buttons are mirrored into an `x3-menu` (labelled from aria-label or text, a toggle becomes a
 // menuitemcheckbox (menuitemradio for a choice button), a click calls `.click()` on the original), so a `commands.bind`-ed button and its
 // menu entry share one command and one state. A child with `data-command="name"` is bound by the toolbar
 // (to its document's `ui.commands`).
@@ -27,7 +27,7 @@
 // button that was focused in the menu, else the last control.
 // The tab stop always sits on a rendered control (one hidden by CSS or `hidden`, or removed, hands it on).
 // `refresh()` re-measures (after fonts or labels change). Children hidden by CSS (not just `hidden`) are skipped.
-// Event `x3ui-overflow` {folded} when the set changes (bubbles, composed). A disabled entry renders dimmed.
+// Event `x3-overflow` {folded} when the set changes (bubbles, composed). A disabled entry renders dimmed.
 // `install(ui)` defines the element and returns the driver: {css: {toolbar}, dispose()}.
 import {DEV} from '#dev';
 import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
@@ -45,48 +45,48 @@ export const TOOLBAR_CSS = `
 :host{display:flex;align-items:center;gap:var(--x3-space-1);min-inline-size:max(var(--x3-control-h),var(--x3-hit));max-inline-size:100%;overflow:clip;overflow-clip-margin:4px;contain:inline-size}
 slot{display:contents}
 ::slotted(*){flex:none}
-::slotted(:is(select,x3ui-select,textarea,input)){flex:0 1 auto;min-inline-size:0}
-:host(:state(measuring)) ::slotted(:is(select,x3ui-select,textarea,input)){flex:none}
+::slotted(:is(select,x3-select,textarea,input)){flex:0 1 auto;min-inline-size:0}
+:host(:state(measuring)) ::slotted(:is(select,x3-select,textarea,input)){flex:none}
 ::slotted([hidden]),.more[hidden]{display:none!important}
 ::slotted(hr){align-self:stretch!important;block-size:auto!important;inline-size:1px!important;margin:.375rem var(--x3-space-1)!important;border:0!important;border-inline-start:1px solid var(--x3-line)!important}
 .more{flex:none}
 ::slotted(.x3-quiet[aria-disabled=true]){opacity:1!important;color:var(--x3-fg-disabled)!important}
-x3ui-menu>:is(:disabled,[aria-disabled=true]){cursor:default}
-x3ui-menu>:is(:disabled,[aria-disabled=true]) :is(.t>:first-child,x3ui-icon){opacity:.5}
-x3ui-menu:has(>[aria-checked])>button:not([aria-checked])::before{content:"";inline-size:var(--x3-icon-size);flex:none}
+x3-menu>:is(:disabled,[aria-disabled=true]){cursor:default}
+x3-menu>:is(:disabled,[aria-disabled=true]) :is(.t>:first-child,x3-icon){opacity:.5}
+x3-menu:has(>[aria-checked])>button:not([aria-checked])::before{content:"";inline-size:var(--x3-icon-size);flex:none}
 .t{display:flex;flex-direction:column;min-inline-size:0;text-align:start}
 .why{font-size:var(--x3-text-xs);color:var(--x3-fg-muted);white-space:normal}
 ${touch(':host{min-block-size:var(--x3-hit)}::slotted(button),.more{min-block-size:var(--x3-hit);min-inline-size:var(--x3-hit)}')}
 `;
 
-const FIELD = 'select,x3ui-select,textarea,input:not([type=button],[type=checkbox])';
-const STOP = 'button,a[href],[tabindex],[role=button],select,x3ui-select,textarea,input';
+const FIELD = 'select,x3-select,textarea,input:not([type=button],[type=checkbox])';
+const STOP = 'button,a[href],[tabindex],[role=button],select,x3-select,textarea,input';
 const isSep = k => k.localName === 'hr' || k.getAttribute('role') === 'separator';
-const labelOf = b => b.getAttribute('aria-label') || (/^(x3ui-)?select$/.test(b.localName) ? b.labels?.[0]?.textContent ?? '' : b.textContent).trim();
-/** A single choice (a native select or an x3ui-select) as rows: `{text, selected, disabled, pick()}`; null for anything else. */
+const labelOf = b => b.getAttribute('aria-label') || (/^(x3-)?select$/.test(b.localName) ? b.labels?.[0]?.textContent ?? '' : b.textContent).trim();
+/** A single choice (a native select or an x3-select) as rows: `{text, selected, disabled, pick()}`; null for anything else. */
 const choicesOf = (k, win) => {
-  if (k.localName === 'x3ui-select') return k.choices.map(c => ({text: c.label, selected: String(c.value) === String(k.value), disabled: c.disabled, pick: () => k.choose(c.value)}));
+  if (k.localName === 'x3-select') return k.choices.map(c => ({text: c.label, selected: String(c.value) === String(k.value), disabled: c.disabled, pick: () => k.choose(c.value)}));
   if (k.localName !== 'select' || k.multiple) return null;
   return [...k.options].map(o => ({text: o.text, selected: o.selected, disabled: o.disabled, pick: () => { o.selected = true; for (const t of ['input', 'change']) k.dispatchEvent(new win.Event(t, {bubbles: true})); }}));
 };
 const folded = new WeakSet(); // children a toolbar hid (an author's own `hidden` is left alone)
 
-/** The toolbar driver for `ui`: defines `<x3ui-toolbar>`; `{css: {toolbar}, dispose()}`. */
+/** The toolbar driver for `ui`: defines `<x3-toolbar>`; `{css: {toolbar}, dispose()}`. */
 export function install(ui, options = {}) {
   return single('toolbar', ui, options, () => ({css: {toolbar: sheet(ui, TOOLBAR_CSS)}, dispose() {}}), define);
 }
 
 function define(win) {
-  if (win.customElements.get('x3ui-toolbar')) return;
-  win.customElements.define('x3ui-toolbar', class X3Toolbar extends win.HTMLElement {
+  if (win.customElements.get('x3-toolbar')) return;
+  win.customElements.define('x3-toolbar', class X3Toolbar extends win.HTMLElement {
     #more; #menu; #ro; #int = null; #pairs = []; #sig = null; #active = null; #w = -1; #items = []; #skipped = []; #wd = new Map(); #moreW = 0; #gap = 0; #kids = 0; #tipped = new WeakSet(); #binds = new Map(); #warned = false; #warnedW = false; #offCmd; #unwatch; #raf = 0; #ui = null; #cmds = null; #fl = new Map(); #h = 0; #mem = false; #typed = ''; #typedAt = 0; #warnedF = false;
     constructor() {
       super();
       try { this.#int = this.attachInternals(); } catch { /* old engine */ }
       const root = this.attachShadow({mode: 'open'});
-      root.innerHTML = '<slot></slot><button class="x3-quiet more" part="more" aria-haspopup="menu" aria-expanded="false" hidden><x3ui-icon key="more"></x3ui-icon></button><x3ui-menu part="menu" placement="bottom-end"></x3ui-menu>';
+      root.innerHTML = '<slot></slot><button class="x3-quiet more" part="more" aria-haspopup="menu" aria-expanded="false" hidden><x3-icon key="more"></x3-icon></button><x3-menu part="menu" placement="bottom-end"></x3-menu>';
       this.#more = root.querySelector('.more');
-      this.#menu = root.querySelector('x3ui-menu');
+      this.#menu = root.querySelector('x3-menu');
       root.querySelector('slot').addEventListener('slotchange', () => this.refresh());
       this.#more.addEventListener('click', () => this.#menu.toggle(this.#more));
       this.#menu.addEventListener('toggle', e => {
@@ -101,7 +101,7 @@ function define(win) {
         this.#rove();
       });
       this.addEventListener('focusout', e => this.#rove(!this.contains(e.relatedTarget)));
-      this.addEventListener('change', e => { if (/^(x3ui-)?select$/.test(e.target.localName)) this.refresh(); }); // the value (and so the floor) changed
+      this.addEventListener('change', e => { if (/^(x3-)?select$/.test(e.target.localName)) this.refresh(); }); // the value (and so the floor) changed
     }
     /** The buttons currently folded into the menu. */
     get folded() { return this.#pairs.map(p => p[1]); }
@@ -112,7 +112,7 @@ function define(win) {
       this.shadowRoot.adoptedStyleSheets = [...ui.css.shadow, driver?.css.toolbar].filter(Boolean);
       if (!this.hasAttribute('role')) this.setAttribute('role', 'toolbar');
       const label = () => {
-        const text = i18n.text(this, tr => tr('More actions'), 'x3ui');
+        const text = i18n.text(this, tr => tr('More actions'), 'x3');
         this.#menu.setAttribute('label', this.getAttribute('aria-label') || text); // the sheet's header
         this.#more.setAttribute('aria-label', text);
       };
@@ -235,11 +235,11 @@ function define(win) {
           continue;
         }
         if (k.localName !== 'button') { // any other field that cannot keep its floor just hides
-          if (DEV && !this.#warnedF) { this.#warnedF = true; console.warn('x3ui-toolbar: a field is hidden because the bar is too narrow, and only a select can move into More. Give the user another way to reach it.', k); }
+          if (DEV && !this.#warnedF) { this.#warnedF = true; console.warn('x3-toolbar: a field is hidden because the bar is too narrow, and only a select can move into More. Give the user another way to reach it.', k); }
           continue;
         }
         origs.push(k);
-        entries.push({label: labelOf(k), icon: k.querySelector('x3ui-icon')?.getAttribute('key'), run: () => k.click()}); // an unavailable command refuses itself (`ui.commands`' `refused`)
+        entries.push({label: labelOf(k), icon: k.querySelector('x3-icon')?.getAttribute('key'), run: () => k.click()}); // an unavailable command refuses itself (`ui.commands`' `refused`)
       }
       while (entries.at(-1) === '-') entries.pop();
       const moreGone = !origs.length;
@@ -258,7 +258,7 @@ function define(win) {
         }
         const btns = [...this.#menu.children].filter(c => c.localName === 'button');
         this.#pairs = origs.map((k, i) => [btns[i], k]);
-        this.dispatchEvent(new win.CustomEvent('x3ui-overflow', {bubbles: true, composed: true, detail: {folded: this.folded}}));
+        this.dispatchEvent(new win.CustomEvent('x3-overflow', {bubbles: true, composed: true, detail: {folded: this.folded}}));
       }
       this.#sync();
       this.#rove();
@@ -273,13 +273,13 @@ function define(win) {
       if (to) focusTo(to, {preventScroll: true});
       if (DEV && !this.#warnedW && items.some(k => k.localName === 'button') && avail <= parseFloat(getComputedStyle(this).minInlineSize) + 0.5) {
         this.#warnedW = true;
-        console.warn('x3ui-toolbar: the bar is only its minimum width wide, so every action is folded. Its width comes from its container: inside a flex row give it flex: 1.', this);
+        console.warn('x3-toolbar: the bar is only its minimum width wide, so every action is folded. Its width comes from its container: inside a flex row give it flex: 1.', this);
       }
       if (DEV && !this.#warned && !origs.length) {
         const max = this.#ui.env().compact ? 3 : 7;
         if (items.filter(k => !isSep(k)).length > max) {
           this.#warned = true;
-          console.warn(`x3ui-toolbar: more than ${max} actions are visible; the disclosure ladder suggests at most 3 on a phone and 7 on a desktop. Give some a lower data-priority so they fold.`, this);
+          console.warn(`x3-toolbar: more than ${max} actions are visible; the disclosure ladder suggests at most 3 on a phone and 7 on a desktop. Give some a lower data-priority so they fold.`, this);
         }
       }
     }
@@ -349,8 +349,8 @@ function define(win) {
       if (path.includes(this.#menu)) return;
       if (t === this.#more && e.key === 'ArrowDown') { e.preventDefault(); this.#menu.show(this.#more); return; }
       if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) return;
-      const list = this.#members(), at = list.findIndex(m => path.includes(m)); // an x3ui-select's focus is inside its shadow root
-      if (at < 0 || (list[at].matches(FIELD) && !list[at].matches('select:not([multiple]),x3ui-select'))) return; // fields keep their own arrows; a select only Up/Down
+      const list = this.#members(), at = list.findIndex(m => path.includes(m)); // an x3-select's focus is inside its shadow root
+      if (at < 0 || (list[at].matches(FIELD) && !list[at].matches('select:not([multiple]),x3-select'))) return; // fields keep their own arrows; a select only Up/Down
       const rtl = getComputedStyle(this).direction === 'rtl';
       const step = (e.key === 'ArrowRight') === !rtl ? 1 : -1;
       const to = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (at + step + list.length) % list.length;

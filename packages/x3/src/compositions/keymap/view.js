@@ -1,4 +1,4 @@
-// The keymap editor's screen (lazy: loaded when the first <x3ui-keymap-editor> connects), rendered with dodo.
+// The keymap editor's screen (lazy: loaded when the first <x3-keymap-editor> connects), rendered with dodo.
 // Every listed command (and every other binding record), grouped, with its shortcuts and the contexts they apply in
 // (chips; the live ones highlighted). A row holds several shortcuts; an unbound command shows an "Add shortcut"
 // slot. Record a chord or a two-key sequence with the SAME identity rule the matcher uses (kb.identify), see it
@@ -98,7 +98,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
     if (o) { open = null; render(); focus(o.rec ? `k:${o.rec.id}:${o.i}` : `add:${o.row}`); }
   });
   let open = null; // the panel: {row, rec?, i?, combos?, args?, when?} (no rec: a draft for a new record)
-  const tr = (id, params) => String(ui.i18n.for(el, 'x3ui.keymap')(id, params));
+  const tr = (id, params) => String(ui.i18n.for(el, 'x3.keymap')(id, params));
   const fmt = combo => kb.format(combo, {t: w => tr(w)});
   const shown = combos => [].concat(combos).map(fmt).join(', ');
   const btn = (cls, f, kids, click, attrs) => h('button', kids).classes(cls.split(' ')).attrs(defined({type: 'button', 'data-f': f, ...attrs})).on({click});
@@ -165,7 +165,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
     }
     const find = tr('Search keyboard shortcuts');
     reconcile(main, [
-      h('div', h('div', h('x3ui-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
+      h('div', h('div', h('x3-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
         h('input').classes('f').attrs({type: 'search', placeholder: find, 'aria-label': find}).props({value: q})
           .on({input: e => { q = e.target.value; render(); }, keydown: e => { if (e.key === 'Escape' && q) { e.preventDefault(); e.stopPropagation(); q = ''; render(); } }})).classes('fw'),
         h('slot').attrs({name: 'end'})).classes('ff').key('ff'),

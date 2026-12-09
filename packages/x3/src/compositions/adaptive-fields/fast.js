@@ -58,14 +58,14 @@ export function provideFast(fl, ui) {
   if (done.has(fl)) return FAST_CSS;
   done.add(fl);
   const doc = ui.doc, win = ui.win;
-  const T = (s, scope = 'x3ui.nook') => String(ui.i18n.text(doc.body, tr => tr(s), scope));
+  const T = (s, scope = 'x3.nook') => String(ui.i18n.text(doc.body, tr => tr(s), scope));
   const h = (tag, cls, ...kids) => { const e = doc.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
   const at = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; return e; };
-  const icon = key => { const i = h('x3ui-icon'); i.setAttribute('key', key); return i; };
+  const icon = key => { const i = h('x3-icon'); i.setAttribute('key', key); return i; };
   const fmt = (f, v) => fl.format(f, v);
   const label = o => String(read(o.label) ?? o.value);
   // a toggle is a two-option list: On, Off
-  const opts = f => (f.type === 'toggle' ? [{value: true, label: T('On', 'x3ui.pick')}, {value: false, label: T('Off', 'x3ui.pick')}] : read(f.options) ?? []);
+  const opts = f => (f.type === 'toggle' ? [{value: true, label: T('On', 'x3.pick')}, {value: false, label: T('Off', 'x3.pick')}] : read(f.options) ?? []);
   const name = (e, f) => e.setAttribute('aria-label', String(read(f.label) ?? f.id));
   const num = (f, c) => Number(read(c)) || 0;
   const snap = (f, v) => { const lo = f.min ?? -Infinity, st = f.step ?? 1; return Math.max(lo, Math.min(f.max ?? Infinity, Number.isFinite(lo) ? lo + Math.round((v - lo) / st) * st : v)); };

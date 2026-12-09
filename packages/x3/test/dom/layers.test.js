@@ -156,7 +156,7 @@ describe('ui.layers', () => {
     const none = popover('manual');
     none.dataset.x3Layer = 'none';
     none.showPopover();
-    const tip = document.createElement('x3ui-tooltip');
+    const tip = document.createElement('x3-tooltip');
     tip.setAttribute('popover', 'manual');
     document.body.append(tip);
     cleanups.push(() => { try { tip.hidePopover(); } catch {} tip.remove(); });

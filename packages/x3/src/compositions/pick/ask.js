@@ -67,11 +67,11 @@ function form(ui, fl, s, {fields, more}, values, done) {
         const ctl = fl.control(f, {presentation: 'panel', surface: 'palette', cell: c, signal, set: v => c.setValue(v)});
         if (!ctl) return [];
         if (ctl.matches('input.x3f-c')) typed.push([f, ctl]);
-        if (f === (fields.find(x => read(x.default) === undefined) ?? fields[0])) (ctl.matches('input,button,x3ui-select') ? ctl : ctl.querySelector('input,button') ?? ctl).setAttribute('data-first', '');
+        if (f === (fields.find(x => read(x.default) === undefined) ?? fields[0])) (ctl.matches('input,button,x3-select') ? ctl : ctl.querySelector('input,button') ?? ctl).setAttribute('data-first', '');
         return [h('label', '', h('span', '', String(read(f.label) ?? f.id)), ctl)];
       };
       el.append(...fields.flatMap(row));
-      if (more.length) el.append(h('details', '', h('summary', '', ui.i18n.text(doc.body, tr => tr('More options'), 'x3ui.pick')), ...more.flatMap(row)));
+      if (more.length) el.append(h('details', '', h('summary', '', ui.i18n.text(doc.body, tr => tr('More options'), 'x3.pick')), ...more.flatMap(row)));
       const go = h('button', 'x3-primary', String(s.label));
       go.type = 'submit';
       el.append(h('footer', '', go));

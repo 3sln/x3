@@ -1,4 +1,4 @@
-// Ukrainian (uk) catalogue for @3sln/x3's own strings. Loaded lazily.
+// Ukrainian (uk) catalogue for x3's own strings. Loaded lazily.
 // Glossary (one term, one word, everywhere): Preferences = Налаштування; Search = Пошук; Back = Назад;
 // Undo = Відмінити; Cancel = Скасувати; Close = Закрити; Done = Готово; Next = Далі; Skip = Пропустити;
 // Reset = Скинути; On/Off = Увімк./Вимк.; Dismiss = Приховати; shortcut = сполучення клавіш;
@@ -6,7 +6,7 @@
 // attach = прикріпити; attachment = вкладення; feedback = відгук; tour = огляд; current = вибрано; nook = nook.
 // Address: ви.  Keys: Ctrl, Alt, Shift, Win, Пробіл, Esc, Tab, Enter, Backspace, Delete, Home, End, Page Up, Page Down.
 export default {
-  x3ui: {
+  x3: {
     App: 'Програма',
     Cancel: 'Скасувати',
     Close: 'Закрити',
@@ -27,7 +27,7 @@ export default {
     '{#} items': {one: '{#} елемент', few: '{#} елементи', many: '{#} елементів', other: '{#} елемента'},
     '{#} selected': {one: 'Вибрано {#} елемент', few: 'Вибрано {#} елементи', many: 'Вибрано {#} елементів', other: 'Вибрано {#} елемента'},
   },
-  'x3ui.command-palette': {
+  'x3.command-palette': {
     'Add shortcut': 'Додати сполучення клавіш',
     'Command palette': 'Палітра команд',
     Commands: 'Команди',
@@ -35,7 +35,7 @@ export default {
     'Run a command…': 'Виконати команду…',
     '{keys} adds a shortcut to the highlighted command': '{keys} — додати сполучення клавіш для виділеної команди',
   },
-  'x3ui.commands': {
+  'x3.commands': {
     'Loading…': 'Завантаження…',
     'Something went wrong': 'Щось пішло не так',
     'a command surface is open': 'відкрито панель команд',
@@ -46,7 +46,7 @@ export default {
     unavailable: 'недоступна',
     'unknown command': 'невідома команда',
   },
-  'x3ui.feedback': {
+  'x3.feedback': {
     'Add attachment': 'Додати вкладення',
     'Added: {names}.': 'Додано: {names}.',
     'App screenshot': 'Знімок екрана програми',
@@ -122,7 +122,7 @@ export default {
     '{name} is too large (the limit is {size}).': '{name}: завеликий розмір (максимум {size}).',
     '{name} removed.': '{name}: видалено.',
   },
-  'x3ui.keymap': {
+  'x3.keymap': {
     'Add a shortcut for {label}': 'Додати сполучення клавіш для {label}',
     'Add shortcut': 'Додати сполучення клавіш',
     'Add shortcut for {label}': 'Додати сполучення клавіш для {label}',
@@ -236,7 +236,7 @@ export default {
     '{n} more': 'ще {n}',
     '{others} also changed: it held {keys}': '{others} теж змінено: там було {keys}',
   },
-  'x3ui.nook': {
+  'x3.nook': {
     "Move to right side": "Перемістити праворуч",
     "Move to left side": "Перемістити ліворуч",
     "Click for the menu and search. Hold Alt for shortcuts.": "Натисніть, щоб відкрити меню й пошук. Утримуйте Alt, щоб побачити швидкі команди.",
@@ -329,7 +329,7 @@ export default {
     '{n} matches': 'Збігів: {n}',
     '{position}. Arrows move, Enter places, Escape cancels.': '{position}. Стрілки — перемістити, Enter — поставити, Esc — скасувати.',
   },
-  'x3ui.pick': {
+  'x3.pick': {
     'At maximum': 'Максимум',
     'At minimum': 'Мінімум',
     'Back from {title}': 'Назад із розділу {title}',
@@ -365,7 +365,7 @@ export default {
     'use at most {#} characters': {one: 'щонайбільше {#} символ', few: 'щонайбільше {#} символи', many: 'щонайбільше {#} символів', other: 'щонайбільше {#} символу'},
     '{#} results': {one: '{#} результат', few: '{#} результати', many: '{#} результатів', other: '{#} результату'},
   },
-  'x3ui.player-controls': {
+  'x3.player-controls': {
     'Back {#} seconds': {one: 'Назад на {#} секунду', few: 'Назад на {#} секунди', many: 'Назад на {#} секунд', other: 'Назад на {#} секунди'},
     'End of chapter': 'Кінець розділу',
     'Forward {#} seconds': {one: 'Уперед на {#} секунду', few: 'Уперед на {#} секунди', many: 'Уперед на {#} секунд', other: 'Уперед на {#} секунди'},
@@ -382,7 +382,7 @@ export default {
     '{#} minutes': {one: '{#} хвилина', few: '{#} хвилини', many: '{#} хвилин', other: '{#} хвилини'},
     '{current} of {total}': '{current} з {total}',
   },
-  'x3ui.preferences': {
+  'x3.preferences': {
     'All preferences reset': 'Усі налаштування скинуто',
     'Back to Preferences': 'Назад до налаштувань',
     'Filter preferences': 'Фільтр налаштувань',
@@ -406,7 +406,7 @@ export default {
     'Undo reset': 'Відмінити скидання',
     '{keys} opens the highlighted preference where the app keeps it': '{keys} відкриває виділене налаштування там, де воно розташоване в програмі',
   },
-  'x3ui.select': {
+  'x3.select': {
     'Choose an option': 'Виберіть варіант',
     'Could not load options': 'Не вдалося завантажити варіанти',
     'Filter options': 'Фільтр варіантів',
@@ -416,7 +416,7 @@ export default {
     'Search options': 'Пошук варіантів',
     '{#} matches': {one: '{#} збіг', few: '{#} збіги', many: '{#} збігів', other: '{#} збігу'},
   },
-  'x3ui.tour': {
+  'x3.tour': {
     "End tour": "Завершити огляд",
     Done: 'Готово',
     'Guided tour': 'Покроковий огляд',
@@ -424,7 +424,7 @@ export default {
     "Got it": "Зрозуміло",
     "{current} of {total}": "{current} з {total}",
   },
-  'x3ui.tutorial': {
+  'x3.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Щоб відкрити меню, натисніть на nook або натисніть {keys}.',
     'Drag the nook to another spot, or choose Move nook in the nook options ({keys}).': 'Перетягніть nook в інше місце або виберіть «Перемістити nook» у параметрах nook ({keys}).',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Утримуйте {alt}, щоб побачити номери швидких дій. {keys} виконує дію, нічого не відкриваючи.',

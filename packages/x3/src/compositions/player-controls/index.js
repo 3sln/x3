@@ -5,7 +5,7 @@
 //   Transport              the contract (cells + verbs, see transport.js); fromMediaElement(el) adapts <audio>/<video>
 //   mediaSession(ui, tr)   the page's single OS media session owner
 //   install(ui)            the driver: {attach(tr, o), session(tr, o), radios(group, tr, o), css: {scrubber}, dispose()};
-//                          defines <x3ui-player-scrubber>, a seek slider over `scrubber.transport`
+//                          defines <x3-player-scrubber>, a seek slider over `scrubber.transport`
 import {single, sheet} from '../../internal/driver.js';
 import {makeScrubber, SCRUBBER_CSS} from './scrubber.js';
 import {mediaSession} from './session.js';
@@ -17,7 +17,7 @@ export {mediaSession} from './session.js';
 export {KEYS, SCOPED_KEYS} from './commands.js';
 
 /** Media-scope chrome text. */
-const text = (ui, f) => ui.i18n.text(ui.doc.documentElement, f, 'x3ui.player-controls');
+const text = (ui, f) => ui.i18n.text(ui.doc.documentElement, f, 'x3.player-controls');
 
 /**
  * The transport's rate as a radio group inside `group`: role=radiogroup, one role=radio button per rate with
@@ -84,5 +84,5 @@ export function install(ui) {
       css: {scrubber: sheet(ui, SCRUBBER_CSS)},
       dispose() { for (const h of held.values()) h.off(); held.clear(); },
     };
-  }, win => { if (!win.customElements.get('x3ui-player-scrubber')) win.customElements.define('x3ui-player-scrubber', makeScrubber(win)); });
+  }, win => { if (!win.customElements.get('x3-player-scrubber')) win.customElements.define('x3-player-scrubber', makeScrubber(win)); });
 }
