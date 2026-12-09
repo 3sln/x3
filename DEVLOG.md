@@ -4483,12 +4483,12 @@ go-ahead.
     - preferences: steps, every caption. adaptive-fields: steps, the presentations table, the checkbox override toggle, the caption (one option kept: short choices as buttons). feedback: steps, Forget the notice, the "app received" line, captions; notes separated by space; Simulate a shared screenshot quiet. player-controls: the card border, the captions. toolbar: steps, the captions, the pane border and textarea divider (a surface ground); the Pane width slider kept.
     - theme-playground: steps, caption, "Presets:" label; presets quiet. tokens: steps, captions, border. icons: steps, captions, the Stroke knob, the border. i18n: steps, caption, border; Cancel and Close quiet. motion: steps, captions. gesture: steps, captions, border. place-basic: steps, caption, row dividers; date buttons quiet. complex-views: the four steps (one hint per pointer), every restating caption (kept "Cannot move further…"), the outer border.
   - **Examples fixed (wrong against the code):** nook used `gauge` (no such icon; now `speed`) and imported an unused `cell`; install's SSR example now loads `play` before `ssr.iconSvg` (not a core glyph); preferences and toolbar used undeclared `prefs`/`cmd`; feedback used undefined `toFormData`/`toast`; player-controls had no `bindAll` and an unexplained `offs`; the toolbar recipe used an undefined `signal`; theming, tokens, icons, i18n, motion, gesture and place-layers used `ui` without `install`; the dialog card's `ui.confirm` example confirmed a delete (now an irreversible send; delete is Undo). The tooltip demo said a long-press shows the tooltip on touch: it never does.
-  - **Decision (D-pending):** the tag set is one tag per card from `guide`, `core`, `composition` (by where the code lives), `command-system`, `design`, `theming`, `reference`, enforced by the card test. **Why:** the brief's small consistent set; one tag keeps the listing unambiguous. **Alternatives:** core/composition plus topic tags (the old mix).
-  - **Decision (D-pending):** the design cards are `where-actions-go`, `layout` (with one look per job), `type-colour`, `media-empty-states`; principles are seven, the last pairing undo over confirm with the app declares, the system decides. **Why:** the brief's split, one question per card, at most about seven principles. **Alternatives:** one look per job in Principles; eight principles.
-  - **Decision (D-pending):** Commands embeds two demos (commands, app context flags); `key-bindings.js` and `keybinding.js` are deleted. **Why:** each kept demo shows something distinct; the card is not a gallery. **Alternatives:** keep the keybinding element demo as a third.
-  - **Decision (D-pending):** Tooltip, Toast and Media and empty states stay separate though short. **Why:** builders look them up by name, and no other card is their natural parent (the brief asks for Media and empty states). **Alternatives:** Tooltip into Accessibility.
-  - **Decision (D-pending):** demos that drop a test-bench control drop it outright where no dev lab exists (select's RTL, icons' Stroke, the fields' table and checkbox override, feedback's Forget the notice); a command with no visible effect gives real feedback (a toast, a new card) rather than a caption; the reading-app nook starts on. **Why:** demos as app screens. **Alternatives:** new labs for each control; keep the captions.
-  - **Decision (D-pending):** the dialog demo shows undo, not `ui.confirm`; the card keeps confirm for an irreversible action. **Why:** undo over confirm; asking and then offering Restore contradicted itself.
+  - **Decision (D514):**  the tag set is one tag per card from `guide`, `core`, `composition` (by where the code lives), `command-system`, `design`, `theming`, `reference`, enforced by the card test. **Why:** the brief's small consistent set; one tag keeps the listing unambiguous. **Alternatives:** core/composition plus topic tags (the old mix).
+  - **Decision (D515):**  the design cards are `where-actions-go`, `layout` (with one look per job), `type-colour`, `media-empty-states`; principles are seven, the last pairing undo over confirm with the app declares, the system decides. **Why:** the brief's split, one question per card, at most about seven principles. **Alternatives:** one look per job in Principles; eight principles.
+  - **Decision (D516):**  Commands embeds two demos (commands, app context flags); `key-bindings.js` and `keybinding.js` are deleted. **Why:** each kept demo shows something distinct; the card is not a gallery. **Alternatives:** keep the keybinding element demo as a third.
+  - **Decision (D517):**  Tooltip, Toast and Media and empty states stay separate though short. **Why:** builders look them up by name, and no other card is their natural parent (the brief asks for Media and empty states). **Alternatives:** Tooltip into Accessibility.
+  - **Decision (D518):**  demos that drop a test-bench control drop it outright where no dev lab exists (select's RTL, icons' Stroke, the fields' table and checkbox override, feedback's Forget the notice); a command with no visible effect gives real feedback (a toast, a new card) rather than a caption; the reading-app nook starts on. **Why:** demos as app screens. **Alternatives:** new labs for each control; keep the captions.
+  - **Decision (D519):**  the dialog demo shows undo, not `ui.confirm`; the card keeps confirm for an irreversible action. **Why:** undo over confirm; asking and then offering Restore contradicted itself.
   - **Tests:** new `test/node/deck-cards.test.mjs` (4). Changed: shadow-rtl (removed demos' imports and the mailbox block; nook starts on and toggles through `nook.toggle`; nook-touch checks the playback time, not the caption; nook-desktop drops the caption checks; dialog delete asserts Undo and calls `ui.confirm` directly for the RTL order), select (RTL through `form.dir`), overlays-trial-3 (Undo hands focus to the restored note), preferences (the fields demo test checks the buttons option; three tests of the removed table deleted).
   - **Gates** (after the last edit): lint ok; size ok (every entry within its budget, no budget changed); build ok (36 cards); node 372 passed, Bun 372 passed (with the 4 new card tests); DOM Chromium 1954 passed, 0 failed; Firefox 1926 passed, 0 failed, 25 skipped (66 files). WebKit unavailable locally.
   - **Not done:** `.claude/coord/docs-style.md` (local, outside the worktree) still describes `steps`/`narrate` demos; the brief and CONTRIBUTING supersede it. WebKit and a real device not run.
@@ -7107,6 +7107,36 @@ page flow; accent overuse broke "one accent per screen".
 ### D513 — P5.86: the feedback (+) menu's phone form is `ui.env().compact` (the sheet's own signal), and …
 **Decision**: the feedback (+) menu's phone form is `ui.env().compact` (the sheet's own signal), and File stays on a phone when the app sets `accept`. **Alternatives:** `env().touch`; Photo only.
 (Recorded in the P5.86 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D514 — P5.77: the tag set is one tag per card from `guide`, `core`, `composition` (by where the code …
+**Decision**: the tag set is one tag per card from `guide`, `core`, `composition` (by where the code lives), `command-system`, `design`, `theming`, `reference`, enforced by the card test. **Why:** the brief's small consistent set; one tag keeps the listing unambiguous. **Alternatives:** core/composition plus topic tags (the old mix).
+(Recorded in the P5.77 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D515 — P5.77: the design cards are `where-actions-go`, `layout` (with one look per job), `type-colour` …
+**Decision**: the design cards are `where-actions-go`, `layout` (with one look per job), `type-colour`, `media-empty-states`; principles are seven, the last pairing undo over confirm with the app declares, the system decides. **Why:** the brief's split, one question per card, at most about seven principles. **Alternatives:** one look per job in Principles; eight principles.
+(Recorded in the P5.77 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D516 — P5.77: Commands embeds two demos (commands, app context flags); `key-bindings.js` and …
+**Decision**: Commands embeds two demos (commands, app context flags); `key-bindings.js` and `keybinding.js` are deleted. **Why:** each kept demo shows something distinct; the card is not a gallery. **Alternatives:** keep the keybinding element demo as a third.
+(Recorded in the P5.77 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D517 — P5.77: Tooltip, Toast and Media and empty states stay separate though …
+**Decision**: Tooltip, Toast and Media and empty states stay separate though short. **Why:** builders look them up by name, and no other card is their natural parent (the brief asks for Media and empty states). **Alternatives:** Tooltip into Accessibility.
+(Recorded in the P5.77 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D518 — P5.77: demos that drop a test-bench control drop it outright where no dev lab exists (select's …
+**Decision**: demos that drop a test-bench control drop it outright where no dev lab exists (select's RTL, icons' Stroke, the fields' table and checkbox override, feedback's Forget the notice); a command with no visible effect gives real feedback (a toast, a new card) rather than a caption; the reading-app nook starts on. **Why:** demos as app screens. **Alternatives:** new labs for each control; keep the captions.
+(Recorded in the P5.77 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D519 — P5.77: the dialog demo shows undo, not `ui.confirm`; the card keeps confirm for an irreversible …
+**Decision**: the dialog demo shows undo, not `ui.confirm`; the card keeps confirm for an irreversible action. **Why:** undo over confirm; asking and then offering Restore contradicted itself.
+(Recorded in the P5.77 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
