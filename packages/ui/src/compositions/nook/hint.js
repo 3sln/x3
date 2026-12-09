@@ -7,13 +7,14 @@ import {sheet} from '../../internal/driver.js';
 import {mirror, sideOf} from './position.js';
 
 export const HINT_CSS = `
-.hint{inset:auto;margin:0;max-inline-size:min(19rem,calc(100vw - 32px));padding:var(--x3-space-3);border:0;border-radius:var(--x3-radius-float);
+.hint{inset:auto;margin:0;max-inline-size:min(16rem,calc(100vw - 32px));padding:var(--x3-space-3);border:0;border-radius:var(--x3-radius-float);
   background:var(--x3-surface-inverse);color:var(--x3-fg-inverse);box-shadow:var(--x3-elevation-float);font:var(--x3-text-sm)/1.4 var(--x3-font-ui)}
 .hint p{margin:0 0 var(--x3-space-2)}
 .hint div{display:flex;flex-wrap:wrap;gap:var(--x3-space-1)}
-.hint button{min-block-size:2.75rem;padding:0 var(--x3-space-3);border:0;border-radius:var(--x3-radius-2);background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
-.hint button:last-child{margin-inline-start:auto;background:var(--x3-accent);color:var(--x3-accent-ink)}
-@media (forced-colors:active){.hint{border:1px solid CanvasText}}
+.hint[data-paused]{visibility:hidden}
+.hint button{min-block-size:2.75rem;padding:0 var(--x3-space-3);border:1px solid currentColor;border-radius:var(--x3-radius-2);background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.hint button:last-child{margin-inline-start:auto;border-color:transparent;background:var(--x3-accent);color:var(--x3-accent-ink)}
+@media (forced-colors:active){.hint{border:1px solid CanvasText}.hint button,.hint button:last-child{border-color:ButtonText}}
 `;
 
 const make = (doc, tag, text, cls) => { const e = doc.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -56,6 +57,10 @@ export function hint(nook, ui) {
   on(nook, 'x3ui-nook-open', close);
   on(nook, 'x3ui-nook-change', end);
   on(h, 'pointerdown', close);
+  // a strip, the move outlines or an options panel drawn by the nook: the hint waits (hidden) instead of sitting under or behind it
+  const busy = () => { pop.toggleAttribute('data-paused', !!root.querySelector('.ml:popover-open, .qh:popover-open, .mv:popover-open, .nf:popover-open, .kn:popover-open')); };
+  root.addEventListener('toggle', busy, true);
+  offs.push(() => root.removeEventListener('toggle', busy, true));
   root.append(pop);
   pop.showPopover();
   // seen = the nook is on screen for 2 s (a page far below the fold, or a hidden tab, has not shown it to anyone)

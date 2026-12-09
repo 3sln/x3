@@ -371,7 +371,7 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
     expect(f.quick()[0].name).to.equal('go.search', 'back to the app\'s order');
   });
 
-  it('the menu quick row mirrors the strip on touch (1 nearest the thumb) and arrows move along it as drawn', async () => {
+  it('the menu quick row reads in order on touch too (slot 1 first, like the groups) and arrows move along it as drawn', async () => {
     sample();
     hinted();
     const f = mount({on: true});
@@ -380,7 +380,7 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
     await until(() => quickRow(f).length === 4);
     const x = b => b.getBoundingClientRect().left;
     const [one, two] = quickRow(f);
-    expect(x(one)).to.be.greaterThan(x(two), 'right hand: slot 1 is rightmost, like the strip');
+    expect(x(one)).to.be.lessThan(x(two), 'right hand: slot 1 is first in reading order');
     f.close();
     await until(() => !menuOf(f).open);
     await f.open('menu');

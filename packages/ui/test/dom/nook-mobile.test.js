@@ -190,6 +190,7 @@ describe('nook mobile: tap, hold and the menu swipe', () => {
     expect(zones().map(z => z.dataset.pos)).to.have.members(f.spots);
     expect(f.root.querySelector('.mv .z[data-near]').dataset.pos, 'the nearest to the finger').to.equal('top-left');
     expect(f.root.querySelector('.mv .pv').dataset.pos).to.equal('top-left');
+    expect(f.root.querySelector('.mv .cp').textContent, 'the toast names the spot (no raw template)').to.equal('Let go to move to Top left');
     expect(f.handle.getBoundingClientRect().top, 'the live handle stays put').to.equal(before);
     expect(f.root.querySelector('.ml .s'), 'no strip: this is a move, not a swipe').to.equal(null);
     await input('move', innerWidth - 6, 6);
@@ -639,10 +640,10 @@ describe('nook mobile: touch trial round 1', () => {
     expect(status(f).closest('[aria-hidden=true]'), 'outside the drawing layer').to.equal(null);
     expect(status(f).getAttribute('role')).to.equal('status');
     await input('move', slotX(f, 1), c.y);
-    expect(await until(() => status(f).textContent === 'Back 10 s')).to.equal(true);
+    expect(await until(() => status(f).textContent === 'Let go to run Back 10 s')).to.equal(true);
     await input('move', slotX(f, 1) + 4, c.y);
     await sleep(300);
-    expect(status(f).textContent, 'no repeat while it is the same slot').to.equal('Back 10 s');
+    expect(status(f).textContent, 'no repeat while it is the same slot').to.equal('Let go to run Back 10 s');
     await input('move', c.x, c.y);
     expect(await until(() => status(f).textContent === 'Let go to cancel')).to.equal(true);
     await input('up', c.x, c.y);
@@ -883,7 +884,7 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
     await input('up', x, c.y - 6 - 143);
   });
 
-  it('nt2-tab-1: the menu\'s quick row shows every quick item, none cut off or hidden behind a scroll, slot 1 on the thumb\'s side (popover and sheet)', async () => {
+  it('nt2-tab-1: the menu\'s quick row shows every quick item, none cut off or hidden behind a scroll, slot 1 first in reading order (popover and sheet)', async () => {
     for (const [width, hand] of [[820, 'right'], [820, 'left'], [430, 'right']]) {
       const r = await phoneRig({width, hand, height: width > 600 ? 900 : 800, six: true}), f = r.f;
       await f.open('menu');
@@ -899,7 +900,7 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
         expect(b.width, `${width}: item ${i} at least 44 px`).to.be.at.least(44);
       }
       const first = rects[0], second = rects[1];
-      expect(hand === 'right' ? first.left > second.left : first.left < second.left, `${width} ${hand}: slot 1 is on the handle's side`).to.equal(true);
+      expect(first.left < second.left, `${width} ${hand}: slot 1 first, in reading order like the groups below`).to.equal(true);
       r.tidy(); rigs.length = 0;
     }
   });
@@ -1045,14 +1046,18 @@ describe('nook mobile: quick items across, groups down (P5.51)', () => {
       await input('move', c.x, g0.y);
       await sleep(FAST.dwell + 80);
       expect(chips(f)[0].hasAttribute('data-armed'), 'armed').to.equal(true);
+      expect(await until(() => status(f).textContent.startsWith('Let go to open Playback')), status(f).textContent).to.equal(true);
       const x0 = c.x + ix * (FAST.lift + 10);
       await input('move', x0, g0.y);
       expect(strips(f), 'the items strip beside the groups').to.have.length(2);
+      expect([...f.root.querySelectorAll('.ml .c')].at(-1).textContent, 'the group is named, not a cancel, until the finger moves on').to.equal('Playback');
+      expect([...f.root.querySelectorAll('.ml .o')].at(-1).hasAttribute('data-hot'), 'no red cancel ring while expanding').to.equal(false);
       const it = [...strips(f)[1].children];
       expect(it).to.have.length(2); // Play, Back
       const ib = strips(f)[1].getBoundingClientRect(), fy = g0.y;
       expect(x0 >= ib.left && x0 <= ib.right && fy >= ib.top && fy <= ib.bottom, 'the items do not run under the fingertip').to.equal(false);
-      expect(Math.min(Math.abs(ib.top - fy), Math.abs(ib.bottom - fy)), 'clear of the finger').to.be.at.least(60);
+      expect(Math.min(Math.abs(ib.top - fy), Math.abs(ib.bottom - fy)), 'clear of the fingertip').to.be.at.least(30);
+      expect(Math.abs((ib.top + ib.bottom) / 2 - fy), 'beside the rested chip, not far from it').to.be.at.most(70);
       expect(Math.sign(mid(it[0]).x - x0), 'running inward from the finger').to.equal(ix);
       expect(strips(f)[0].hasAttribute('data-dim'), 'the groups dim').to.equal(true);
       const b = mid(it[1]);
@@ -1298,5 +1303,73 @@ describe('nook mobile: hold then drag in a demo-like page of its own (P5.52)', (
       expect(await until(() => p.f.position === 'top-left'), 'placed').to.equal(true);
       expect(p.f.root.querySelector('x3ui-popover.menu'), 'no menu').to.equal(null);
     } finally { await p.dispose(); }
+  });
+});
+
+describe('nook mobile: touch trial round 1', function () {
+  this.timeout(30000);
+  const mid = e => { const r = e.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; };
+  const chipsOf = f => [...strip(f).children];
+
+  it('Move nook from the options on touch says to tap a spot, a tap places it, and nothing else opens', async () => {
+    const r = await phoneRig(), f = r.f;
+    await f.open('move');
+    expect(await until(() => f.root.querySelector('.mv .cp'))).to.not.equal(null);
+    expect(f.root.querySelector('.mv .cp').textContent).to.equal('Tap a spot to place the nook');
+    expect(f.root.querySelector('.mv .cp').textContent).to.not.match(/Arrows|Enter|\{/);
+    const z = mid(f.root.querySelector('.mv .z[data-pos=top-left]'));
+    await input('down', z.x + 3, z.y + 3);
+    await input('up', z.x + 3, z.y + 3);
+    expect(await until(() => f.position === 'top-left')).to.equal(true);
+    await sleep(500);
+    expect(f.root.querySelector('x3ui-popover.menu')?.matches(':popover-open'), 'the menu did not open on the placing tap').to.not.equal(true);
+    expect(f.root.querySelector('.mv'), 'and the move is over').to.equal(null);
+  });
+
+  for (const [label, font] of [['normal text', ''], ['200% text', '200%']]) {
+    it(`group chips are never cut to a few letters (${label}), and each points the way a slide inward goes`, async () => {
+      const r = await phoneRig({groups: true}), f = r.f;
+      r.sp.commands.register({name: 'x.np', label: 'Extra', icon: 'play', group: 'Now playing', run() {}});
+      if (font) r.doc.documentElement.style.fontSize = font;
+      await frames(2);
+      const c = centre(f);
+      await input('down', c.x, c.y);
+      for (const d of [12, 24, 40, 70]) await input('move', c.x, c.y - d);
+      const chips = chipsOf(f);
+      expect(chips.map(e => e.textContent)).to.include('Now playing');
+      for (const e of chips) {
+        const t = e.querySelector('.t');
+        expect(t.scrollWidth, `"${t.textContent}" is not clipped`).to.be.at.most(t.clientWidth + 1);
+        expect(e.getBoundingClientRect().left, 'and on screen').to.be.at.least(0);
+      }
+      expect(strip(f).dataset.cx, 'bottom right: inward is left').to.equal('l');
+      const cs = r.win.getComputedStyle(chips[0], '::after');
+      expect(parseFloat(cs.borderLeftWidth)).to.be.above(0);
+      expect(cs.borderTopWidth, 'a chevron pointing left, not the up caret').to.equal('0px');
+      await input('up', c.x, c.y - 70);
+    });
+  }
+
+  it('the menu sheet keeps its top edge while a search narrows the results', async () => {
+    const r = await phoneRig({groups: true}), f = r.f;
+    await f.open('menu');
+    const pop = f.root.querySelector('x3ui-popover.menu');
+    expect(await until(() => pop.open && pop.presentation === 'sheet'), 'a sheet on a phone').to.equal(true);
+    await sleep(300);
+    const surface = () => pop.shadowRoot.querySelector('[part=surface]');
+    pop.querySelector('.find').click();
+    expect(await until(() => !pop.querySelector('.pk').hidden)).to.equal(true);
+    await sleep(300);
+    const input = pop.querySelector('.pk > div').shadowRoot.querySelector('input');
+    const top0 = surface().getBoundingClientRect().top;
+    input.value = 'spe';
+    input.dispatchEvent(new r.win.Event('input', {bubbles: true}));
+    expect(await until(() => pop.hasAttribute('data-q'))).to.equal(true);
+    await sleep(300);
+    expect(surface().getBoundingClientRect().top, 'the top edge did not move down as the grid went away').to.be.at.most(top0 + 1);
+    input.value = '';
+    input.dispatchEvent(new r.win.Event('input', {bubbles: true}));
+    await until(() => !pop.hasAttribute('data-q'));
+    expect(surface().style.minBlockSize, 'the held height is released with the grid').to.equal('');
   });
 });

@@ -38,7 +38,7 @@ export const DESKTOP_CSS = `
 .qh .hd{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3) var(--x3-space-1);color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
 .qh .row{display:flex;flex-wrap:nowrap;overflow:hidden;padding:0 var(--x3-space-2)}
 .qh .q{flex:0 0 4.5rem;display:grid;justify-items:center;align-content:start;gap:var(--x3-space-1);padding:var(--x3-space-2) var(--x3-space-1) var(--x3-space-1);border-radius:calc(var(--x3-radius-float) - var(--x3-space-2));--x3-icon-size:1.35rem}
-.qh .q i{font:var(--x3-weight-regular) 12px/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-muted)}
+.qh .q i{font:var(--x3-weight-regular) .75rem/1 var(--x3-font-mono);font-style:normal;color:var(--x3-fg-muted)}
 .qh .q span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.25;text-align:center;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .qh .q[data-off]{opacity:.4}
 .qh .q[data-on]{background:var(--x3-surface-3)}
@@ -219,7 +219,9 @@ export default function attach(nook) {
     });
     const mac = !!bindings?.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
     const hd = el('div', 'hd', ...(badge ? [el('kbd', '', alt)] : []), help || tr('Quick items'));
-    const list = rest.length ? el('ul', '', ...rest.slice(0, MAX_REST).map(c => el('li', '', el('span', '', String(c.label ?? '')), el('kbd', '', c.keys)))) : '';
+    const once = []; // one row per command, with all its keys (Alt+Left and Alt+Right are one "Quick items")
+    for (const c of rest) { const m = once.find(o => o.id === c.id && o.label === c.label); if (m) m.keys = `${m.keys} / ${c.keys}`; else once.push({...c}); }
+    const list = rest.length ? el('ul', '', ...once.slice(0, MAX_REST).map(c => el('li', '', el('span', '', String(c.label ?? '')), el('kbd', '', c.keys)))) : '';
     card.replaceChildren(el('div', 'card', hd, ctl ?? row, ctl ? '' : list));
     card.toggleAttribute('inert', kind !== 'hover'); // the hover strip is clickable; every other strip is passive
     card.dataset.kind = shown = kind;

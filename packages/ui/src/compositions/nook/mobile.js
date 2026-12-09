@@ -59,7 +59,7 @@ import {basisOf, touchBasis, inwardOf, NAMES} from './position.js';
  * the cone around the horizontal swipe (quick items) and around the vertical one (groups); the rest, between
  * them, is the diagonal: the menu.
  */
-export const TH = {slop: 10, band: 30, originR: 26, slotW: 56, minSlotW: 44, above: 92, hold: 450, menuCommit: 80, flick: 0.45, hyst: 6};
+export const TH = {slop: 10, band: 30, originR: 26, slotW: 56, minSlotW: 44, above: 92, beside: 64, hold: 450, menuCommit: 80, flick: 0.45, hyst: 6};
 /** Direction-lock distance per swipe sensitivity (the user's pref). */
 export const LOCK = {gentle: 26, normal: 16, quick: 10};
 
@@ -111,9 +111,14 @@ const CSS = `
 .ml .s[data-v]{flex-direction:column;block-size:auto;inline-size:56px;margin:0 0 0 -28px}
 .ml .s[data-rev]{flex-direction:row-reverse}.ml .s[data-v][data-rev]{flex-direction:column-reverse}
 .ml .s[data-dim]{opacity:.35}
-.ml .s[data-g]{inline-size:auto;max-inline-size:min(14rem,60vw);margin:0 0 0 -28px}
+.ml .s[data-g]{inline-size:max-content;max-inline-size:min(14rem,calc(100vw - 24px));margin:0 0 0 -28px}
 .ml .s[data-g][data-flip]{margin:0;transform:translateX(calc(-100% + 28px))}
 .ml .s[data-g] .i{inline-size:auto;padding:0 var(--x3-space-3);gap:var(--x3-space-2);grid-auto-flow:column;justify-content:start}
+.ml .s[data-g] .i[data-more]{padding-inline:var(--x3-space-3)}.ml .s[data-g][data-cx=r] .i[data-more]{padding-inline-end:calc(var(--x3-space-3) + 10px)}.ml .s[data-g][data-cx=l] .i[data-more]{padding-inline-start:calc(var(--x3-space-3) + 10px)}
+.ml .s[data-g] .i[data-more]::after{inset:calc(50% - 3px) auto auto auto;transform:rotate(45deg)}
+.ml .s[data-g][data-cx=r] .i[data-more]::after{inset-inline:auto 6px;border-width:1.5px 1.5px 0 0}
+.ml .s[data-g][data-cx=l] .i[data-more]::after{inset-inline:6px auto;border-width:0 0 1.5px 1.5px}
+.ml .s[data-g][data-cx=r] .i[data-armed]::after{transform:translateX(3px) rotate(45deg)}.ml .s[data-g][data-cx=l] .i[data-armed]::after{transform:translateX(-3px) rotate(45deg)}
 .ml .i .t{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--x3-text-sm)/1.1 var(--x3-font-ui)}
 .ml .i{position:relative;flex:none;display:grid;place-items:center;border-radius:calc(var(--x3-strip-radius,28px) - var(--x3-strip-pad,4px));--x3-icon-size:1.5rem;transition:transform var(--x3-duration-1) var(--x3-ease-standard)}
 .ml .i[data-off]{opacity:.4}
@@ -141,7 +146,7 @@ const uiOf = el => el.ownerDocument?.defaultView?.[Symbol.for('@3sln/ui')]?.pack
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export default function attach(nook) {
-  const ui = uiOf(nook), win = ui.win, doc = ui.doc, T = s => nook.t(s), fl = nook.settings.fields;
+  const ui = uiOf(nook), win = ui.win, doc = ui.doc, T = (s, p) => nook.t(s, p), fl = nook.settings.fields;
   let layer = null;
   const offs = [];
   // swipe sensitivity and vibration are settings; a touch layer attached on a device without a touch screen adds them
@@ -266,11 +271,11 @@ export default function attach(nook) {
       // an expanded group's items are placed the same way, from the finger (never level with it, which runs under the fingertip)
       const line = (g, bx) => {
         if (g.pinned != null) return g.pinned;
-        const n = g.b.away, sg = n.x + n.y, c0 = X(g) ? g.y0 : g.x0, c = X(g) ? g.y : g.x, v = (sg < 0 ? Math.min(c0, c) : Math.max(c0, c)) + sg * TH.above;
+        const n = g.b.away, sg = n.x + n.y, c0 = X(g) ? g.y0 : g.x0, c = X(g) ? g.y : g.x, v = (sg < 0 ? Math.min(c0, c) : Math.max(c0, c)) + sg * (g.sk === 'items' ? TH.beside : TH.above);
         const lo = (X(g) ? bx.t : bx.l) + 40, hi = (X(g) ? bx.b : bx.r) - 40;
         if (v >= lo && v <= hi) return v;
         // no room on the clearance side of the finger: the other side of it (the finger never covers the strip), else the nearest that fits
-        const w = (sg < 0 ? Math.max(c0, c) : Math.min(c0, c)) - sg * TH.above;
+        const w = (sg < 0 ? Math.max(c0, c) : Math.min(c0, c)) - sg * (g.sk === 'items' ? TH.beside : TH.above);
         return w >= lo && w <= hi ? w : clamp(v, lo, hi);
       };
       const lineAt = (g, along, ln = g.sy) => (X(g) ? [along, ln] : [ln, along]);
@@ -304,6 +309,7 @@ export default function attach(nook) {
         g.strip.toggleAttribute('data-v', !X(g));
         g.strip.toggleAttribute('data-g', gs);
         g.strip.toggleAttribute('data-flip', gs && g.b.away.x < 0);
+        if (gs) g.strip.dataset.cx = g.b.away.x < 0 ? 'l' : 'r'; // the chevron on a group chip points the way a slide inward goes
         g.strip.style.setProperty('--ax', g.b.away.x);
         g.strip.style.setProperty('--ay', g.b.away.y);
         g.els = g.slots.map(s => {
@@ -385,9 +391,12 @@ export default function attach(nook) {
         const n = g.b.away;
         const r = g.strip.getBoundingClientRect(), beyond = X(g) ? (n.y < 0 ? r.top - 6 : r.bottom + 6) : (n.x > 0 ? r.right + 6 : r.left - 6); // 6 px past the strip's far side
         const named = s && (group(s) || !s.icon); // its chip already shows its name: no callout repeating it (the live region still says it)
-        caption(g, named ? '' : s ? s.label : T('Let go to cancel'), sub, ...lineAt(g, s ? center(g, g.slot) : g.far ? (X(g) ? g.x : g.y) : (X(g) ? g.x0 : g.y0), beyond));
-        // what a screen reader hears: the slot (and why it is unavailable), or that letting go cancels
-        if (s) say(s.enabled ? [s.label, sub].filter(Boolean).join(', ') : `${s.label}, ${T('Unavailable')}: ${s.unavailable}`);
+        // just after a group's items opened the finger is still on the group: its name, not a cancel, until the finger moves on
+        const from = !s && g.base && !g.far ? g.base.slots[g.base.slot] : null;
+        caption(g, named ? '' : s ? s.label : from ? from.label : T('Let go to cancel'), from ? '' : sub, ...lineAt(g, s ? center(g, g.slot) : g.far ? (X(g) ? g.x : g.y) : (X(g) ? g.x0 : g.y0), beyond));
+        // what a screen reader hears: what letting go does with the slot (and why it is unavailable), or that letting go cancels
+        if (s) say(s.enabled ? [group(s) ? T('Let go to open {name}', {name: s.label}) : T('Let go to run {name}', {name: s.label}), sub].filter(Boolean).join(', ') : `${s.label}, ${T('Unavailable')}: ${s.unavailable}`);
+        else if (from) say(from.label);
         else if (g.sawSlot) say(T('Let go to cancel'));
         if (s) g.sawSlot = true;
       }
@@ -403,7 +412,7 @@ export default function attach(nook) {
           const s = g.slots[g.slot], dwell = t - g.since, expandable = asks(s) || group(s);
           g.armed = expandable && dwell >= FAST.dwell; // the drag options open inward, perpendicular to the strip, beside or above the finger
           g.els.forEach((e, k) => { e.toggleAttribute('data-hot', k === g.slot); e.toggleAttribute('data-armed', k === g.slot && g.armed); });
-          g.o.toggleAttribute('data-hot', g.slot < 0);
+          g.o.toggleAttribute('data-hot', g.slot < 0 && !(g.base && !g.far));
           stripCaption(g);
           win.clearTimeout(g.armT);
           if (g.armed && lift > FAST.lift) return group(s) ? expandGroup(g, s) : expand(g, s);

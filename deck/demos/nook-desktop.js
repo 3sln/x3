@@ -52,13 +52,13 @@ export default driver => {
         html,body{block-size:100%;margin:0}
         body{background:var(--x3-bg);color:var(--x3-fg);font-size:var(--x3-text-sm)}
         x3ui-nook-frame{display:block;block-size:100%}
-        .dk{display:grid;grid-template-rows:auto 1fr auto;gap:12px;block-size:100%;box-sizing:border-box;padding:16px 16px 0}
-        .dk .row{display:flex;gap:8px;flex-wrap:wrap}
+        .dk{display:grid;grid-template-rows:auto 1fr auto;gap:12px;block-size:100%;box-sizing:border-box;padding:calc(16px + var(--x3-nook-inset-top-center,0px)) calc(16px + var(--x3-nook-inset-right-center,0px)) 0 calc(16px + var(--x3-nook-inset-left-center,0px))}
+        .dk .row{display:flex;gap:8px;flex-wrap:wrap;padding-left:var(--x3-nook-inset-top-left,0px);padding-right:var(--x3-nook-inset-top-right,0px)}
         .dk .card{display:grid;place-content:center;text-align:center;gap:6px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);font-size:1.4rem}
         .dk .card small{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
         .dk .card button{justify-self:center}
         .dk footer{display:flex;align-items:center;justify-content:space-between;border-block-start:1px solid var(--x3-line);min-block-size:3rem;color:var(--x3-fg-muted);
-          padding-left:var(--x3-nook-inset-bottom-left,0px);padding-right:var(--x3-nook-inset-bottom-right,0px)}
+          padding-left:var(--x3-nook-inset-bottom-left,0px);padding-right:var(--x3-nook-inset-bottom-right,0px);padding-bottom:var(--x3-nook-inset-bottom-center,0px)}
       </style>
       <x3ui-nook-frame app="nook-desktop-demo" default="on">
         <div class="dk">

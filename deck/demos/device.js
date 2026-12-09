@@ -99,7 +99,11 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
     device.style.cssText = `background:#1c1c1e;border-radius:28px;box-sizing:content-box;padding:${BORDER}px;position:absolute;inset:0 auto auto 0;transform-origin:0 0;${scale < 1 ? `transform:scale(${scale})` : ''}`;
     stage.style.inlineSize = `${fw * scale}px`;
     stage.style.blockSize = `${fh * scale}px`;
-    note.textContent = scale < 1 ? `Shown at ${Math.round(scale * 100)}% of real size` : '';
+    // a narrow screen shows the device far too small to use: the way to try it is full size, so that button leads
+    const tiny = scale < 0.7;
+    open.className = tiny ? 'x3-primary' : 'x3-secondary';
+    open.toggleAttribute('data-prominent', tiny);
+    note.textContent = scale < 1 ? `Shown at ${Math.round(scale * 100)}% of real size${tiny ? ': open it full size to try it' : ''}` : '';
   }
   function setFull(on) {
     if (full === on) return;

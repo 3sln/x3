@@ -79,6 +79,9 @@ A tour ends with one of `'done'` (Done on the last step), `'skipped'` (Skip tour
 | `padding` | Space around a hole, in px. Default 6 |
 | `inert` | `true` makes the holes a spotlight only: the target shows through, presses on it do nothing and it leaves the Tab cycle. Use it to point at something that should not be pressed (a destructive control, an app's tile) |
 | `placement` | Where the callout goes: `side[-align]` like [popovers](./?c=%2Fplace-layers.md). Default `bottom`. It flips and shifts to stay on screen. With no target it is centred |
+| `avoid` | Targets (elements, functions, `{rect}`) the callout stays clear of, besides the step's own target and holes: a gesture's path, an open list. The callout moves to the nearest free spot when its placement would cover one |
+| `far` | A target to keep away from: the callout takes the half of the screen farthest from it (on a phone, the half away from the thumb) |
+| `passEscape` | `(event) => boolean`: `true` lets Escape through to the page instead of leaving the tour (the step shows something Escape closes first) |
 | `annotations` | Arrows, rings, labels and a gesture drawn over the page (below) |
 | `advance` | What moves the tour on, see below. Default `'next'` |
 | `when` | `() => boolean`; a step that answers `false` is skipped, forwards or backwards |
@@ -127,7 +130,7 @@ An arrow runs between the edges of its two targets along a curve that leaves bot
 ## Keyboard, focus and screen readers
 
 - Each step is a `dialog` named by its title and described by its body and the target's name ("Pointing at: Save"). Focus moves to it on every step and returns to where it was when the tour ends. A polite status announces "Step 2 of 5" and the title.
-- Tab cycles through the callout's buttons and the focusable parts of the holes. Keys pressed with focus elsewhere are swallowed unless the step's `keys` allows them. Typing into a spotlit field works.
+- Tab cycles through the callout's buttons and the focusable parts of the holes (an element with `tabindex="-1"` is not a stop). Skip, Back and Next stay on one row, with the step count above them, down to 320 px wide and at large text. Keys pressed with focus elsewhere are swallowed unless the step's `keys` allows them. Typing into a spotlit field works.
 - Escape follows the `escape` option.
 - Callout text and buttons use the interface language ([i18n](./?c=%2Fi18n.md)); `title` and `body` are yours to translate. In forced colours the dim, rings and arrows use system colours. Reduced motion removes the callout's entrance, the arrow draw-on and the finger's travel. The callout scrolls inside the viewport at large text sizes.
 
