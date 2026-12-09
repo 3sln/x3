@@ -28,12 +28,14 @@ afterEach(async () => {
 before(async () => { await input('down', 5, 5); await input('up', 5, 5); await sleep(300); });
 
 /** A phone page in touch mode with three groups; `big` adds a group of seven items (first in the menu's order). */
-async function rig({w = 390, h = H, spot = 'bottom-right', dir = 'ltr', big = false, zone} = {}) {
+async function rig({w = 390, h = H, spot = 'bottom-right', dir = 'ltr', big = false, zone, fillers = 0, view} = {}) {
   const p = await phone(w, h, {input: 'touch', app: `g${made.length}${Math.random().toString(36).slice(2, 6)}`});
   made.push(() => p.dispose());
   p.doc.documentElement.dir = dir;
   const ran = [];
   p.ran = ran;
+  if (fillers) p.sp.commands.register(Array.from({length: fillers * 6}, (_, i) => ({name: `f.${i}`, label: `Filler ${i + 1}`, icon: 'text', group: `Filler group ${Math.floor(i / 6) + 1}`, run() {}})));
+  if (view) await p.f.setPref({view});
   p.sp.commands.register([
     ...(big ? Array.from({length: 7}, (_, i) => ({name: `b.${i}`, label: `Big ${i + 1}`, icon: 'play', group: 'Big', run: () => ran.push(`b.${i}`)})) : []),
     {name: 'g.play', label: 'Play', icon: 'play', quick: 99, group: 'Playback', run: () => ran.push('play')},
@@ -158,6 +160,49 @@ describe('nook gesture: levels at the finger', () => {
     expect(await until(() => menuOpen(p))).to.equal(true);
     expect(p.ran).to.deep.equal([]);
   });
+
+  for (const view of ['list', 'grid']) {
+    it(`More… and letting go on a group open the menu at that group's item, in the ${view} view`, async () => {
+      const p = await rig({w: 320, big: true, fillers: 4, view});
+      const names = p.f.groups().map(g => g.label);
+      expect(names.slice(0, 5)).to.deep.equal(['Filler group 1', 'Filler group 2', 'Filler group 3', 'Filler group 4', 'Big']);
+      const seen = name => { // the tile is on screen inside the menu, not under its header
+        const t = [...p.f.root.querySelectorAll('x3ui-popover.menu .tile')].findLast(e => e.dataset.name === name);
+        if (!t) return false;
+        const r = t.getBoundingClientRect(), hit = p.f.root.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return r.top >= 0 && r.bottom <= p.win.innerHeight && !!hit && t.contains(hit);
+      };
+      expect(seen('b.0'), 'Big is far down the menu when it opens plainly').to.equal(false);
+      // in, turn, slide to Big (the fifth group), in again: More…
+      const s = zoneStart(p, 40);
+      await input('down', s.x, s.y);
+      let f = await slide(s, {x: -12, y: 0}, 3);
+      f = await slide(f, {x: 0, y: -15}, 3);
+      const big = [...lv(p, 'groups').children][4].getBoundingClientRect();
+      f = {x: f.x, y: big.top + big.height / 2};
+      await input('move', f.x, f.y);
+      f = await slide(f, {x: -15, y: 0}, 4);
+      const chips = [...lv(p, 'items').children], more = chips.at(-1).getBoundingClientRect();
+      expect(chips.at(-1).textContent).to.equal('More…');
+      await input('move', more.left + more.width / 2, f.y);
+      await input('up', more.left + more.width / 2, f.y);
+      expect(await until(() => menuOpen(p))).to.equal(true);
+      const first = `b.${chips.length - 1}`; // the first item the row did not show
+      expect(await until(() => seen(first), 3000), `${first} is in view`).to.equal(true);
+      p.f.close();
+      await until(() => !menuOpen(p));
+      await sleep(300);
+      // let go on Big itself: its first item
+      await input('down', s.x, s.y);
+      f = await slide(s, {x: -12, y: 0}, 3);
+      f = await slide(f, {x: 0, y: -15}, 3);
+      const b2 = [...lv(p, 'groups').children][4].getBoundingClientRect();
+      await input('move', f.x, b2.top + b2.height / 2);
+      await input('up', f.x, b2.top + b2.height / 2);
+      expect(await until(() => menuOpen(p))).to.equal(true);
+      expect(await until(() => seen('b.0'), 3000), 'b.0 is in view').to.equal(true);
+    });
+  }
 
   it('a turn on a group\'s item with a control opens the control at the finger, and letting go commits', async () => {
     const p = await rig();
