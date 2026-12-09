@@ -79,6 +79,7 @@ describe('nook menu: list or grid', () => {
     expect(play.querySelector('.d').textContent).to.equal('Start or pause the book');
     expect(getComputedStyle(play.querySelector('.d')).display).to.not.equal('none');
     expect(play.querySelector('.k').textContent, 'its shortcut').to.match(/P/);
+    expect(getComputedStyle(play.querySelector('.k')).display, 'shown in a row wider than 360 px').to.not.equal('none');
     expect(play.dataset.tip, 'no tooltip: the name is there').to.equal(undefined);
     expect(getComputedStyle(tile(f, 'p.speed').querySelector('.v')).display, 'a choice shows its value').to.not.equal('none');
     expect(tile(f, 'p.speed').querySelector('.v').textContent).to.equal('1x');
@@ -199,7 +200,7 @@ describe('nook menu: list or grid', () => {
     f.close();
   });
 
-  it('at 320 px and 200% text the list wraps each name whole: nothing cut off, nothing wider than its row', async () => {
+  it('at 320 px and 200% text the list wraps each name whole (nothing cut off or wider than its row) and drops the shortcuts', async () => {
     await setViewport({width: 320, height: 640});
     document.documentElement.style.fontSize = '200%';
     try {
@@ -214,6 +215,7 @@ describe('nook menu: list or grid', () => {
         expect(r(l).right, `${t.dataset.name}: inside its row`).to.be.at.most(r(t).right + 1);
         expect(r(t).right, `${t.dataset.name}: on screen`).to.be.at.most(321);
       }
+      expect(getComputedStyle(tile(f, 'p.toggle').querySelector('.k')).display, 'a row under 360 px drops its shortcut').to.equal('none');
       const l = tile(f, 'l.offline').querySelector('.l');
       expect(r(l).height, 'the long name wraps').to.be.above(parseFloat(getComputedStyle(l).lineHeight) * 1.5);
     } finally {

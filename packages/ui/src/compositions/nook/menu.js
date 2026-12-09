@@ -54,7 +54,7 @@ ${hover('.tile:hover{background:var(--x3-surface-3)}')}
 :dir(rtl) .bk x3ui-icon{scale:-1 1}
 .cm>.ct{padding-block:var(--x3-space-2);font-size:var(--x3-text-md);font-weight:var(--x3-weight-strong);color:var(--x3-fg);letter-spacing:normal;text-transform:none}
 .cm>.cd{padding:0 var(--x3-space-3) var(--x3-space-2);font-size:var(--x3-text-sm);font-weight:var(--x3-weight-regular);color:var(--x3-fg-muted);letter-spacing:normal;text-transform:none}
-.ls .gg{display:flex;flex-direction:column;gap:var(--x3-space-1)}
+.ls .gg{display:flex;flex-direction:column;gap:var(--x3-space-1);container-type:inline-size}
 .ls .tile{grid-template:"i l e" "i d e"/auto 1fr auto;min-block-size:max(2.75rem,var(--x3-hit,0px));justify-items:start;align-items:center;column-gap:var(--x3-space-3);row-gap:0;padding:var(--x3-space-2) var(--x3-space-3);font-size:var(--x3-text-sm);text-align:start}
 .ls .tile,.ls .tile[aria-pressed=true]{background:none;color:inherit}
 .ls x3ui-icon{grid-area:i}
@@ -62,6 +62,7 @@ ${hover('.tile:hover{background:var(--x3-surface-3)}')}
 .ls .d{grid-area:d;display:block;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .ls .e{grid-area:e;display:flex;align-items:center;gap:var(--x3-space-2)}
 .ls .k{display:block;font-size:var(--x3-text-xs);color:var(--x3-fg-muted);white-space:nowrap}
+@container (max-width:360px){.ls .k{display:none}}
 .ls [aria-pressed] .sw{display:block;inline-size:2.25rem;block-size:1.25rem;padding:.125rem;box-sizing:border-box;border:1px solid var(--x3-line-strong);border-radius:1rem;background:var(--x3-surface-3)}
 .sw::after{content:"";display:block;inline-size:0;border:.4rem solid var(--x3-fg-muted);border-radius:50%}
 .ls [aria-pressed=true] .sw{background:var(--x3-accent);border-color:var(--x3-accent)}
@@ -69,6 +70,7 @@ ${hover('.tile:hover{background:var(--x3-surface-3)}')}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
 @media (forced-colors:active){.tile{border:1px solid ButtonText}.tile[aria-pressed=true]{background:Highlight;color:HighlightText;border-color:Highlight}.tile[aria-pressed=true] .v{color:inherit}}
 `;
+// a list row narrower than 360 px drops its shortcut, so the label keeps its room
 // the list/grid switch shows the other layout (nook's own mark, unless the app defines `grid`)
 const GRID = 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z';
 // the embedded search is part of this one surface, not a card inside it; the results give way to the grid while the field is empty
