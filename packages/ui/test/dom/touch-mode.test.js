@@ -6,6 +6,7 @@ import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {hover} from '../../src/core/tokens.js';
 import {install as installSelect} from '../../src/compositions/select/index.js';
+import {install as installToolbar} from '../../src/compositions/toolbar/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import {medium} from '../../src/compositions/nook/tutorial.js';
 import {phone} from './nook-phone.js';
@@ -128,6 +129,67 @@ describe('touch mode: the document behaves as touch', () => {
     };
     expect(await make('touch')).to.equal('sheet');
     expect(await make()).to.equal('popover');
+  });
+
+  it('the coarse-pointer rules apply in touch mode too: kbd hidden, dialog checkbox rows and toast buttons take the touch size', async () => {
+    const html = '<button id="b" class="x3-secondary">Go <kbd>K</kbd></button><dialog id="d" open><label id="l"><input type="checkbox"> Remember</label></dialog>';
+    const t = await page('touch', html), d = await page(undefined, html, 400);
+    const cs = (p, s) => p.win.getComputedStyle(p.$(s));
+    expect(cs(t, '#b kbd').display, 'no keyboard hints under a finger').to.equal('none');
+    expect(cs(d, '#b kbd').display, 'a mouse keeps them').to.not.equal('none');
+    expect(parseFloat(cs(t, '#l').minBlockSize), 'a checkbox row is a touch target').to.be.at.least(40);
+    expect(parseFloat(cs(d, '#l').minBlockSize) || 0).to.be.below(40);
+    const mins = [];
+    for (const p of [t, d]) {
+      const toasts = installToast(p.ui);
+      made.push(() => { toasts.clear(); toasts.dispose(); });
+      toasts.show('Saved', {action: {label: 'Undo', run() {}}});
+      await until(() => p.doc.querySelector('x3ui-toasts')?.shadowRoot?.querySelector('.t button'));
+      mins.push(parseFloat(p.win.getComputedStyle(p.doc.querySelector('x3ui-toasts').shadowRoot.querySelector('.t button')).minBlockSize) || 0);
+    }
+    expect(mins[0], 'a toast button in touch mode').to.be.at.least(44);
+    expect(mins[1]).to.be.below(44);
+  });
+
+  it('a select opened from the keyboard in touch mode is a sheet; the toolbar takes the touch size; the derived tokens resolve', async () => {
+    const t = await page('touch'), d = await page(undefined, '', 400);
+    for (const p of [t, d]) p.fr.style.inlineSize = '1000px'; // wide: only touch mode can make it a sheet
+    const res = [];
+    for (const p of [t, d]) {
+      installSelect(p.ui);
+      const el = p.doc.createElement('x3ui-select');
+      el.setAttribute('aria-label', 'Items');
+      el.options = [{value: 'a', label: 'Apple'}, {value: 'b', label: 'Banana'}];
+      p.doc.body.append(el);
+      await frames(2);
+      const trig = el.shadowRoot.querySelector('.trigger');
+      trig.focus();
+      trig.dispatchEvent(new p.win.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, composed: true}));
+      expect(await until(() => el.open)).to.equal(true);
+      await frames(3);
+      res.push(el.shadowRoot.querySelector('x3ui-popover').presentation);
+    }
+    expect(res[0], 'touch mode').to.equal('sheet');
+    expect(res[1], 'a wide desktop document').to.equal('popover');
+    const tb = [];
+    for (const p of [t, d]) {
+      installToolbar(p.ui);
+      const bar = p.doc.createElement('x3ui-toolbar');
+      bar.innerHTML = '<button class="x3-quiet" aria-label="A">A</button>';
+      p.doc.body.append(bar);
+      await frames(2);
+      tb.push(parseFloat(p.win.getComputedStyle(bar).minBlockSize) || 0);
+    }
+    expect(tb[0], 'toolbar in touch mode').to.be.at.least(40);
+    expect(tb[1]).to.be.below(40);
+    { // the tokens that replaced component colour mixes resolve to real colours
+      const probe = t.doc.createElement('i');
+      probe.style.cssText = 'color:red;background:var(--x3-tint);text-decoration-color:var(--x3-underline);border-color:var(--x3-fg-disabled);outline-color:var(--x3-inverse-hover)';
+      t.doc.body.append(probe);
+      const c = t.win.getComputedStyle(probe);
+      for (const v of [c.backgroundColor, c.textDecorationColor, c.borderTopColor, c.outlineColor]) expect(v).to.not.equal('rgba(0, 0, 0, 0)');
+      expect(c.backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
+    }
   });
 
   it('a toast keeps running under a hovering mouse in touch mode, and pauses under one without it', async () => {

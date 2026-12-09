@@ -33,6 +33,7 @@ import {DEV} from '#dev';
 import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
 import {i18n} from '../../core/i18n.js';
 import {fillMenu} from '../../core/menu.js';
+import {touch} from '../../core/tokens.js';
 import {showAria} from '../../core/keys-display.js';
 
 // CSS notes: pinned fields may shrink so More stays inside the bar (they measure at natural width; the fold keeps them above a
@@ -48,13 +49,13 @@ slot{display:contents}
 ::slotted([hidden]),.more[hidden]{display:none!important}
 ::slotted(hr){align-self:stretch!important;block-size:auto!important;inline-size:1px!important;margin:.375rem var(--x3-space-1)!important;border:0!important;border-inline-start:1px solid var(--x3-line)!important}
 .more{flex:none}
-::slotted(.x3-quiet[aria-disabled=true]){opacity:1!important;color:color-mix(in oklab,var(--x3-fg-muted) 45%,transparent)!important}
+::slotted(.x3-quiet[aria-disabled=true]){opacity:1!important;color:var(--x3-fg-disabled)!important}
 x3ui-menu>:is(:disabled,[aria-disabled=true]){cursor:default}
 x3ui-menu>:is(:disabled,[aria-disabled=true]) :is(.t>:first-child,x3ui-icon){opacity:.5}
 x3ui-menu:has(>[aria-checked])>button:not([aria-checked])::before{content:"";inline-size:var(--x3-icon-size);flex:none}
 .t{display:flex;flex-direction:column;min-inline-size:0;text-align:start}
 .why{font-size:var(--x3-text-xs);color:var(--x3-fg-muted);white-space:normal}
-@media (pointer:coarse){:host{min-block-size:var(--x3-hit)}::slotted(button),.more{min-block-size:var(--x3-hit);min-inline-size:var(--x3-hit)}}
+${touch(':host{min-block-size:var(--x3-hit)}::slotted(button),.more{min-block-size:var(--x3-hit);min-inline-size:var(--x3-hit)}')}
 `;
 
 const FIELD = 'select,x3ui-select,textarea,input:not([type=button],[type=checkbox])';

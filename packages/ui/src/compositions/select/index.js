@@ -321,7 +321,7 @@ function define(win) {
       this.#q = this.#filter.value = '';
       this.#name();
       const pres = this.getAttribute('presentation'); // auto (default), popover or sheet: forwarded to the popup; a touch opens the sheet under auto
-      this.#touch = this.#via === 'touch';
+      this.#touch = this.#via === 'touch' || this.ownerDocument.documentElement.dataset.x3Input; // touch mode (a kiosk) opens a sheet whatever opened it
       const mouse = this.#via === 'mouse';
       this.#via = '';
       this.#keep = false; this.#pop.style.removeProperty('--x3sel-keep');
