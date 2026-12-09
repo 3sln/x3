@@ -37,7 +37,7 @@ export default driver => {
     const preferences = ui.prefs;
     appSearch.install(ui);
     doc.body.innerHTML = `<style>
-        body{margin:0;padding:16px;background:var(--x3-bg);color:var(--x3-fg)}
+        body{margin:0;padding:calc(16px + var(--x3-inset-top)) calc(16px + var(--x3-inset-right)) calc(16px + var(--x3-inset-bottom)) calc(16px + var(--x3-inset-left));background:var(--x3-bg);color:var(--x3-fg)}
         header{display:flex;gap:8px;flex-wrap:wrap;align-items:start;margin-block-end:12px}
         header label{display:flex;gap:8px;align-items:center;min-block-size:max(2.75rem,var(--x3-hit,0px))}
         header input{inline-size:1.5rem;block-size:1.5rem;margin:0}

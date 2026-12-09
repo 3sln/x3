@@ -15,12 +15,12 @@ const PAGE = `
   body{font:14px/1.4 system-ui,sans-serif;background:var(--x3-bg);color:var(--x3-fg);overflow:hidden}
   x3-nook-frame{display:block;block-size:100%}
   .app{display:grid;grid-template-rows:auto 1fr auto auto;block-size:100dvh}
-  /* the nook overlays the app: nothing here makes room for it */
-  header{padding:12px 16px 6px;font-weight:600;font-size:18px}
-  .list{overflow:hidden;padding:0 16px;display:grid;gap:10px;align-content:start}
+  /* the nook overlays the app: nothing here makes room for it. The bars pad with the safe area (--x3-inset-*), their backgrounds run to the edge */
+  header{padding:calc(12px + var(--x3-inset-top)) calc(16px + var(--x3-inset-right)) 6px calc(16px + var(--x3-inset-left));font-weight:600;font-size:18px}
+  .list{overflow:hidden;padding:0 calc(16px + var(--x3-inset-right)) 0 calc(16px + var(--x3-inset-left));display:grid;gap:10px;align-content:start}
   .book{display:flex;gap:12px;align-items:center;padding:8px;border-radius:12px;background:var(--x3-surface-2)}
   .book i{inline-size:40px;block-size:56px;border-radius:6px;background:var(--x3-surface-3)}
-  .player{box-sizing:border-box;min-block-size:68px;padding:6px 16px 4px;border-block-start:1px solid var(--x3-line);display:grid;gap:6px;background:var(--x3-surface-1)}
+  .player{box-sizing:border-box;min-block-size:68px;padding:6px calc(16px + var(--x3-inset-right)) 4px calc(16px + var(--x3-inset-left));border-block-start:1px solid var(--x3-line);display:grid;gap:6px;background:var(--x3-surface-1)}
   .row{display:flex;align-items:center;gap:10px}
   .row b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .row small{color:var(--x3-fg-muted);font-variant-numeric:tabular-nums}
@@ -29,7 +29,7 @@ const PAGE = `
   .seek i{position:absolute;inset-block:12px;inset-inline-start:0;border-radius:2px;background:var(--x3-accent)}
   .seek b{position:absolute;inset-block-start:6px;inline-size:16px;block-size:16px;margin-inline-start:-8px;border-radius:50%;background:var(--x3-accent)}
   .seek:focus-visible{outline:2px solid var(--x3-focus);outline-offset:2px}
-  .tabs{display:flex;border-block-start:1px solid var(--x3-line);background:var(--x3-surface-1)}
+  .tabs{display:flex;padding:0 var(--x3-inset-right) var(--x3-inset-bottom) var(--x3-inset-left);border-block-start:1px solid var(--x3-line);background:var(--x3-surface-1)}
   .tabs>*{flex:1;display:grid;place-items:center;min-block-size:3.25rem;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer}
   .tabs [aria-current]{color:var(--x3-accent-text)}
   .find{margin:0 16px 8px;padding:10px 12px;border:1px solid var(--x3-line);border-radius:10px;background:var(--x3-surface-1);color:inherit;font:inherit;min-block-size:44px;box-sizing:border-box}
@@ -66,7 +66,7 @@ export default driver => {
     })});
     const $ = s => doc.querySelector(s);
     // the app's own bars (the player and the tab bar) are the room the nook's hint, strips and menus keep clear of
-    const bars = [$('.player'), $('.tabs')], room = () => doc.documentElement.style.setProperty('--x3-app-inset-bottom', `${bars.reduce((sum, b) => sum + b.offsetHeight, 0)}px`);
+    const bars = [$('.player'), $('.tabs')], room = () => doc.documentElement.style.setProperty('--x3-app-inset-bottom', `${bars.reduce((sum, b) => sum + b.offsetHeight, 0) - parseFloat(win.getComputedStyle($('.tabs')).paddingBottom)}px`); // the safe area is core's own reserve: not counted twice
     const watch = new win.ResizeObserver(room);
     bars.forEach(b => watch.observe(b));
     room();

@@ -12,6 +12,7 @@ Three signals decide behaviour. Never use the user agent.
 - **Width decides layout**: rail or tab bar, panel or sheet. Tiers are compact below 40rem, medium below 64rem, expanded above (`ui.breakpoints` in JS). Prefer container queries inside components.
 - **Input decides affordances**: hit size, density, key hints, tooltips, long-press. Ask `ui.env()` and `ui.mq()`, not `matchMedia`; an iPad with a keyboard keeps its key hints.
 - **The visual viewport decides insets.** Safe areas are `--x3-inset-*` (pages need `viewport-fit=cover`); `--x3-keyboard-inset` follows the on-screen keyboard.
+- **A full-screen app pads its bars with the safe area.** The top bar's block-start padding adds `--x3-inset-top`, the bottom tab bar's block-end padding adds `--x3-inset-bottom` (its background still runs to the edge), and inline padding adds `--x3-inset-left` and `--x3-inset-right`.
 
 ## Phone and desktop
 

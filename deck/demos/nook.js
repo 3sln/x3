@@ -30,10 +30,10 @@ export default driver => {
         .rd li span{flex:1}
         .rd.dark li{background:var(--x3-surface-inverse);color:var(--x3-fg-inverse)}
         body{padding:0;display:grid;grid-template-rows:auto 1fr auto;block-size:100dvh}
-        /* the nook overlays the bars: nothing here makes room for it */
-        .appbar{display:flex;align-items:center;min-block-size:3rem;padding:0 var(--x3-space-3);font-weight:600;border-block-end:1px solid var(--x3-line)}
-        .rd{padding:var(--x3-space-3);overflow:auto}
-        .tabbar{display:flex;border-block-start:1px solid var(--x3-line);background:var(--x3-surface-1)}
+        /* the nook overlays the bars: nothing here makes room for it. The bars pad with the safe area (--x3-inset-*), their backgrounds run to the edge */
+        .appbar{display:flex;align-items:center;min-block-size:3rem;padding:var(--x3-inset-top) calc(var(--x3-space-3) + var(--x3-inset-right)) 0 calc(var(--x3-space-3) + var(--x3-inset-left));font-weight:600;border-block-end:1px solid var(--x3-line)}
+        .rd{padding:var(--x3-space-3) calc(var(--x3-space-3) + var(--x3-inset-right)) var(--x3-space-3) calc(var(--x3-space-3) + var(--x3-inset-left));overflow:auto}
+        .tabbar{display:flex;padding:0 var(--x3-inset-right) var(--x3-inset-bottom) var(--x3-inset-left);border-block-start:1px solid var(--x3-line);background:var(--x3-surface-1)}
         .tabbar > *{flex:1;display:grid;place-items:center;min-block-size:3rem;padding:0;border:0;background:none;font:inherit;text-decoration:none;color:inherit;cursor:pointer}
         .tabbar [aria-current]{color:var(--x3-accent-text);font-weight:600}
       </style>
