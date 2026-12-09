@@ -89,11 +89,11 @@ describe('nook demo: the nook overlays, nothing makes room for it', function () 
         expect(l, `${spot}: the nav's padding is symmetric`).to.equal(r);
         expect(m.win.getComputedStyle(m.doc.documentElement).getPropertyValue('--x3-overlay-inset-bottom').trim() || '0px', `${spot}: no overlay reserve`).to.equal('0px');
       }
-      // and a tap on a tab under the sliver is the tab's
+      // and a tap on a tab under the dot is the tab's
       await f.setPosition('bottom-right');
       await frames(3);
       const tabs = [...m.doc.querySelectorAll(`${nav} > *`)], last = tabs.at(-1), r = last.getBoundingClientRect(), h = f.handle.getBoundingClientRect();
-      expect(r.right, 'the last tab runs under the sliver').to.be.above(h.left);
+      expect(r.right, 'the last tab runs under the dot').to.be.above(h.left);
     });
   }
 });

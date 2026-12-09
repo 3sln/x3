@@ -44,13 +44,14 @@ async function rig({mac = false, layout = US, cmds = [], prefs = [], hand, body 
   const win = fr.contentWindow, doc = fr.contentDocument;
   Object.defineProperty(win.navigator, 'platform', {get: () => (mac ? 'MacIntel' : 'Win32'), configurable: true});
   Object.defineProperty(win.navigator, 'keyboard', {value: {getLayoutMap: async () => new Map(Object.entries(layout))}, configurable: true});
-  const ui = install(doc), keymap = installKeymap(ui), nook = installNook(ui, {keymap, hint: 'auto', handle: 'standard'}); // presses on the standard circle (nook-handle.test.js: the sliver)
+  const ui = install(doc), keymap = installKeymap(ui), nook = installNook(ui, {keymap, hint: 'auto'});
   drivers.set(fr, [nook, keymap]);
   ui.commands.register(cmds);
   ui.prefs.define(prefs);
   doc.body.innerHTML = `<x3-nook-frame app="d"${optional ? ' optional' : ''}${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
     <input id="field"><div id="host"></div>${body}</main></x3-nook-frame>`;
   const f = doc.querySelector('x3-nook-frame');
+  await f.setPref({handle: 'large'}); // presses on the large circle (nook-handle.test.js: the dot)
   expect(await until(() => f.root.querySelector('x3-key-hints') && ui.commands.get('quick.1')), 'keyboard layer attached').to.equal(true);
   keymap.configure({holdDelay: {Alt: 40, Mod: 900}});
   await sleep(20); // the layout map resolves

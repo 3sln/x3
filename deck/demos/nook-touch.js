@@ -57,7 +57,7 @@ export default driver => {
     container.append(bar, stage);
     stage.layout();
     const {hint} = explain(container);
-    container.prepend(hint('A touch phone: drag with the mouse as a finger. Tap the sliver at the bottom right, swipe in from it, or hold it.'));
+    container.prepend(hint('A touch phone: drag with the mouse as a finger. Tap the dot at the bottom right, swipe in from it, or hold it.'));
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;

@@ -25,7 +25,7 @@ const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn
 
 const ui = install(document);
 const toaster = installToast(ui);
-installNook(ui, {toast: toaster, handle: 'standard'}); // the gestures on the standard circle (nook-handle.test.js: the sliver)
+installNook(ui, {toast: toaster});
 const made = [], offs = [];
 const ran = [];
 let seek = 600, speed = 1, sub = 'off', bold = false;
@@ -41,6 +41,7 @@ function mount({hand = 'right', quick = true} = {}) {
   f.innerHTML = '<main style="block-size:100vh"><input id="field"></main>';
   document.body.append(f);
   made.push(f);
+  f.setPref({handle: 'large'}); // the gestures on the large circle (nook-handle.test.js: the dot)
   if (quick) {
     // seek and speed are dispatches with one param (the fast path fills it, starting at the param's default, a cell);
     // subtitles is a preference with `quick` (a 2-option choice: it switches on release)
@@ -815,7 +816,7 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
   const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
   document.body.append(fr);
   await loaded;
-  const doc = fr.contentDocument, u = install(doc), t = installToast(u), n = installNook(u, {toast: t, handle: 'standard'});
+  const doc = fr.contentDocument, u = install(doc), t = installToast(u), n = installNook(u, {toast: t});
   if (touch) { const env = u.env; u.env = () => ({...env(), touch: true}); } // the quick slots by room, as on a phone
   const log = [], seekV = cell(600), speedV = cell(1), darkV = cell(false);
   u.commands.register([
@@ -835,6 +836,7 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
   doc.body.innerHTML = `<x3-nook-frame app="p" optional hand="${hand}"><main style="block-size:100vh"></main></x3-nook-frame>`;
   const f = doc.querySelector('x3-nook-frame');
   expect(await until(() => !!f.handle), 'the nook is up').to.equal(true);
+  await f.setPref({handle: 'large'});
   const layer = f.use(attach);
   await frames(2);
   const rig = {fr, win: fr.contentWindow, doc, f, ui: u, log, tidy() {

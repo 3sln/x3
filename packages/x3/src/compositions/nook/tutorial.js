@@ -137,7 +137,8 @@ export function tutorial(options = {}) {
     ]);
     /** The nook steps now: the built-in ones for the medium, then the app's (or what the app's `steps(defaults)` returns). */
     function list() {
-      const m = pick(ui), base = defaults(m).map(s => ({...s, medium: m}));
+      // a hidden handle (`nook.handle`) cannot be pressed or held: its built-in tap and hold steps are left out (the menu step opens the menu itself)
+      const m = pick(ui), hid = frame.prefs?.handle === 'hidden', base = defaults(m).filter(s => !(hid && (s.id === 'tap' || s.id === 'hold'))).map(s => ({...s, medium: m}));
       const mine = typeof options.steps === 'function' ? options.steps(base, {frame, medium: m}) : [...base, ...(options.steps ?? [])];
       const all = mine.flatMap(s => s);
       for (const {step, after, before} of extra) {

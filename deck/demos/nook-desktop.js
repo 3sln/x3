@@ -37,7 +37,7 @@ export default driver => {
       steps: [{id: 'study', target: {command: 'deck.study'}, text: 'Pick a deck, then Study now: the quick items become the grading bar.'}], // the app's own step
     })});
     const alt = bindings.isMac ? '⌥' : 'Alt';
-    container.insertBefore(hint(`Click inside the app, then click the sliver at the bottom right or hold <kbd>${alt}</kbd>. Right-click the sliver for the nook's options.`), wrap);
+    container.insertBefore(hint(`Click inside the app, then click the dot at the bottom right or hold <kbd>${alt}</kbd>. Right-click the dot for the nook's options.`), wrap);
     doc.body.innerHTML = `
       <style>
         html,body{block-size:100%;margin:0}

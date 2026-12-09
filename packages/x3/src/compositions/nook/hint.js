@@ -57,7 +57,7 @@ export function hint(nook, ui, own) {
     if (dy) pop.style.top = `${parseFloat(pop.style.top) + dy}px`;
   };
   // the tail: on the edge facing the handle (the side the placement resolved to, after flips), at the handle mark's centre
-  // along that edge (the visible part of the sliver), kept clear of the corner radius
+  // along that edge (the dot's centre), kept clear of the corner radius
   const aim = placed => {
     const m = nook.handle?.firstChild?.getBoundingClientRect(), r = pop.getBoundingClientRect();
     if (!m) return;
@@ -72,7 +72,7 @@ export function hint(nook, ui, own) {
   const end = () => {
     stop?.();
     const a = nook.handle;
-    if (!a || nook.prefs.hinted) return close(false); // the nook went away, or was found
+    if (!a || nook.prefs.hinted || nook.prefs.handle === 'hidden') return close(false); // the nook went away, was found, or the person hid the handle
     stop = ui.place.track(pop, a, {placement: nook.placement, offset: 14,
       onClose: () => { pop.style.visibility = 'hidden'; }, onPlace: r => { pop.style.visibility = ''; keep(); aim(r.side); }});
   };
