@@ -6200,7 +6200,7 @@ page flow; accent overuse broke "one accent per screen".
 ### D405 — P5.69: the key-bindings driver keeps its low-level `run` records (it works without the commands …
 **Decision**: the key-bindings driver keeps its low-level `run` records (it works without the commands driver; the flags and key-bindings demos use them); every shortcut the library and its compositions register, and every record the keymap editor adds, is a command record. **Why:** removing `run` would break the driver's standalone use; flagged for the maintainer. **Alternatives:** drop `run` records.
 (Recorded in the P5.69 item block.)
-- [ ] **Signed off** (@raystubbs)
+- [x] **Signed off** (@raystubbs) — maintainer 2026-12-09: keeping `run` records for plain functions is fine; the rule only meant preferences don't get key bindings.
 
 ### D406 — P5.69: `invoke` no longer clamps or coerces payloads (the old kinds did); `run` and transports …
 **Decision**: `invoke` no longer clamps or coerces payloads (the old kinds did); `run` and transports own their checks. `bind` coerces a control's text through the field (option value, else the type's parse). **Alternatives:** validate every payload against the params (more code in the commands entry; the palette and nook already ask through the field's controls).
