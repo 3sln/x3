@@ -166,7 +166,7 @@ The nook's options are [preferences](./?c=%2Fpreferences.md) in the group "Nook"
 | `nook.portrait` | the spot while the screen is taller than wide: `bottom-right`, `bottom-left`, `top-left`, `top-right`, `left-center` or `right-center`; `auto` (default) carries the other orientation's corner over |
 | `nook.landscape` | the spot while wider than tall: the four corners, `top-center` or `bottom-center`; `auto` by default |
 | `nook.quick` | the person's quick items: a list (every context), `{[context]: list}`, or `null` for the app's order |
-| `nook.labels` | name every tile in the menu, not only on hover (default off) |
+| `nook.view` | the menu's layout: `list` (default; every item with its name) or `grid` (icons) |
 | `nook.sensitivity` | swipe sensitivity: `gentle`, `normal` (default) or `quick`; touch only |
 | `nook.haptics` | vibration on touch (default on); touch only |
 | `nook.holdHints` | hints while holding a key; with the keymap driver and a keyboard |
@@ -175,7 +175,7 @@ The nook's options are [preferences](./?c=%2Fpreferences.md) in the group "Nook"
 
 ## The nook tour
 
-An app can opt into a guided tour of the nook, built on [guided tours](./?c=%2Ftour.md): a dimmed overlay that points at the nook and its menu one short step at a time, above everything. It is its own import, `@3sln/ui/nook/tutorial`, which the nook never loads, so an app that does not import it ships none of it. Touch gets steps for tap, menu, swipes and moving; desktop gets click or shortcut, grid navigation, the quick-items and groups lists, held Alt, search and moving. The shortcuts shown come from the live keymap. Skip or Escape ends it; it is remembered per app, and **Reset nook for this app** brings it back.
+An app can opt into a guided tour of the nook, built on [guided tours](./?c=%2Ftour.md): a dimmed overlay that points at the nook and its menu one short step at a time, above everything. It is its own import, `@3sln/ui/nook/tutorial`, which the nook never loads, so an app that does not import it ships none of it. Touch gets steps for tap, menu, swipes and moving; desktop gets click or shortcut, moving around the menu, the quick-items and groups lists, held Alt, search and moving. The shortcuts shown come from the live keymap. Skip or Escape ends it; it is remembered per app, and **Reset nook for this app** brings it back.
 
 ```js
 import {tutorial} from '@3sln/ui/nook/tutorial';
@@ -220,7 +220,7 @@ What people do with the nook, the same in every app. It has three depths:
 |---|---|---|---|
 | Quick items: the few things done most here, in fixed places | swipe horizontally | click the nook, then Quick items | Alt+← / Alt+→ (a numbered row), or hold Alt then a digit, or Alt+digit |
 | Groups, then their items | swipe vertically; rest on a group, then slide inward | click the nook, then a group's tiles | Alt+↑ / Alt+↓, then the arrow toward the app, or Alt+digit |
-| Everything: a grid of tiles by command group; unavailable ones dimmed with the reason | tap, or swipe diagonally | click the nook | Alt+M |
+| Everything: a list or grid of items by command group; unavailable ones dimmed with the reason | tap, or swipe diagonally | click the nook | Alt+M |
 | Find: the app's search inside the menu | the search icon, or just type | the search icon, or just type | Mod+K |
 
 Every nook surface has a shortcut the person can remap in the shortcut editor (`?`):
@@ -237,15 +237,22 @@ Every nook surface has a shortcut the person can remap in the shortcut editor (`
 
 On Linux and ChromeOS the browser may take Alt+1 … 9 to switch tabs: the shortcut editor there won't assign Alt+digit to app commands, but always lets the person record Alt+N back onto `quick.N`.
 
-**The menu** is a grid: a header that is the search field itself (borderless, "Search…"), with the nook's options button and (on desktop) a close icon beside it; then the quick items; then one section per command group. Each tile shows its icon (a toggle preference its pressed state, a choice or range preference its value) and is named by a tooltip on desktop and by a long-press on touch; **Show labels** names every tile, and a command without an icon always shows its label. An unavailable tile is dimmed, and picking it shows its reason. Arrow keys move through the grid as drawn, the grid is one Tab stop and Tab cycles the search field, the header's buttons and the grid (focus never leaves into the page behind the menu), typing jumps to the search, and closing puts focus back on the app element that had it. The quick row reads in the same order as the rows below it, in either text direction. The nook's own on/off tile (`nook.toggle`) is in the grid only where the app lets people turn the nook off, and there is no tile for Nook options (the header's button is that); search still finds it. A tile focused by the menu opening or by the search clearing shows no tooltip until a key moves focus. **Mod+K**, when no search or palette is installed, opens the menu with its search field focused; Alt+M opens the plain grid. While a search narrows the results, a bottom sheet keeps its height.
+**The menu** has a header that is the search field itself (borderless, "Search…"), with a list or grid switch, the nook's options button and (on desktop) a close icon beside it; then the quick items; then one section per command group. It shows its items in one of two layouts, the `nook.view` preference:
 
-**Search** inside the menu is the app's own [app search](./?c=%2Fapp-search.md): commands, preferences (with live controls) and the app's sources. Typing in the field, or anywhere in the grid, searches.
+| Layout | Each item |
+|---|---|
+| **List** (the default) | a row: its icon, its whole name (it wraps, never cut short), its description, and at the end its value (a choice or range preference), a switch (a toggle preference) or its shortcut, where there is room |
+| **Grid** | a tile: its icon, with a toggle preference's pressed state or a choice or range preference's value; a tooltip names it on desktop, a long-press on touch; a command without an icon shows its name |
 
-**A long-press on a tile** (or right-click, Shift+F10) opens a small card: the tile's name, its description, then **Add to quick items** or **Remove from quick items**, and **Change shortcut** when the nook has the keymap driver. It never runs the tile.
+The switch in the header shows the other layout ("Show as grid", "Show as list") and changes the preference; the menu keeps its size, focus stays on the same item and the item at the top of the view stays in place. Both layouts have the same sections, order, search, long-press card and keys. An unavailable item is dimmed, and picking it shows its reason. Arrow keys move through the grid as drawn; in the list Up and Down move and Home and End go to its ends. The items are one Tab stop and Tab cycles the search field, the header's buttons and the items (focus never leaves into the page behind the menu), typing jumps to the search, and closing puts focus back on the app element that had it. The quick items read in the same order as the rows below it, in either text direction. The nook's own on/off item (`nook.toggle`) is in the menu only where the app lets people turn the nook off, and there is no item for Nook options (the header's button is that); search still finds it. A grid tile focused by the menu opening or by the search clearing shows no tooltip until a key moves focus. **Mod+K**, when no search or palette is installed, opens the menu with its search field focused; Alt+M opens the menu with no search. While a search narrows the results, a bottom sheet keeps its height.
 
-**Going back.** Search results, a question asked in the field (a choice, a parameter), a tile's card, and the nook's options opened from the menu's header are one level down: each has a **Back** arrow at the start of its header (it points the other way in right-to-left text). Back, Backspace (unless you are editing text in a field) and Android Back go up one level; Escape closes the menu from any level. The grid itself has no Back.
+**Search** inside the menu is the app's own [app search](./?c=%2Fapp-search.md): commands, preferences (with live controls) and the app's sources. Typing in the field, or anywhere in the list or grid, searches.
 
-**Nook options** (hold the handle and let go on touch; right-click, Shift+F10 or Alt+, on desktop) is the nook's own menu: Keyboard shortcuts (with the keymap driver, on a device with a keyboard), Quick items, Show labels, Show the tour, Move nook, Swipe sensitivity and Vibration (touch), Hints while holding a key (keyboard), Turn the nook off (only when `optional`), and Reset nook for this app. Apps cannot add to it.
+**A long-press on an item** (or right-click, Shift+F10) opens a small card: the item's name, its description, then **Add to quick items** or **Remove from quick items**, and **Change shortcut** when the nook has the keymap driver. It never runs the item.
+
+**Going back.** Search results, a question asked in the field (a choice, a parameter), a tile's card, and the nook's options opened from the menu's header are one level down: each has a **Back** arrow at the start of its header (it points the other way in right-to-left text). Back, Backspace (unless you are editing text in a field) and Android Back go up one level; Escape closes the menu from any level. The list or grid itself has no Back.
+
+**Nook options** (hold the handle and let go on touch; right-click, Shift+F10 or Alt+, on desktop) is the nook's own menu: Keyboard shortcuts (with the keymap driver, on a device with a keyboard), Quick items, Menu layout (list or grid), Show the tour, Move nook, Swipe sensitivity and Vibration (touch), Hints while holding a key (keyboard), Turn the nook off (only when `optional`), and Reset nook for this app. Apps cannot add to it.
 
 **Moving it.** With a mouse or pen, press the handle and drag; on touch, hold the handle until the ring fills, then drag. Every spot on offer is outlined and the nearest lit; letting go places it and Escape cancels. From **Move nook** with a touch screen as the main input, tap an outlined spot to place the nook (nothing else opens). By keyboard, choose **Move nook** (or run `nook.move`): arrow keys pick the spot, Enter places it.
 
@@ -286,7 +293,7 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 ## Accessibility
 
 - Nothing needs a gesture or a held key. Tap or Enter opens the menu, which lists every item with its value or reason; the strips and gestures are shortcuts to the same items. The touch layer and hold row are `aria-hidden` and never take focus.
-- The button is named "Nook", with `aria-haspopup` and `aria-expanded`. Every tile is a button named by its item, with `aria-pressed` on a toggle preference and its reason as the description when unavailable; shortcuts go in `aria-keyshortcuts`.
+- The button is named "Nook", with `aria-haspopup` and `aria-expanded`. Every item in the list or grid is a button named by its item, with `aria-pressed` on a toggle preference and its reason as the description when unavailable; shortcuts go in `aria-keyshortcuts`.
 - During a touch gesture a polite status message says what letting go would do ("Let go to run Speed", "Let go to open Playback"), and a moving nook is named by its spot ("Let go to move to Top left"). Forced colours keep the strip's boundary and selection; reduced motion drops the slot and option scale; options and panel controls are at least 44 px.
 
 ## Customising

@@ -6,7 +6,7 @@ import {SPOTS, NAMES} from './position.js';
 import {focusTo} from '../../core/focus.js';
 
 /** Every nook preference and what it is until the person (or the frame's attributes) say otherwise. */
-export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, labels: false};
+export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, view: 'list'};
 
 /**
  * Define nook's preferences for the nook driver: returns `{defs: {key: def}, dispose()}`. Touch-only options
@@ -31,7 +31,7 @@ export function nookPreferences(ui, {preferences, commands, keymap}) {
     {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), when: optional}, // `nook.toggle` (below) flips it, only while the app lets people turn the nook off
     {id: 'portrait', type: 'choice', label: C('Position, portrait'), description: C('Where the nook sits while the screen is taller than wide'), options: spots('portrait')},
     {id: 'landscape', type: 'choice', label: C('Position, landscape'), description: C('Where the nook sits while the screen is wider than tall'), options: spots('landscape')},
-    {id: 'labels', type: 'toggle', label: C('Show labels'), description: C('Name every action in the nook menu, not only on hover')},
+    {id: 'view', type: 'choice', label: C('Menu layout'), description: C('The nook menu as a list with every name, or as a grid of icons'), options: opts([['list', 'List'], ['grid', 'Grid']])},
     {id: 'quick', type: 'nook.slots', label: C('Quick items')},
     {id: 'sensitivity', touch: true, type: 'choice', label: C('Swipe sensitivity'), description: C('How far a swipe travels before it counts'),
       options: opts([['gentle', 'Gentle'], ['normal', 'Normal'], ['quick', 'Quick']])},

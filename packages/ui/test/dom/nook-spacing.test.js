@@ -73,6 +73,7 @@ describe('the nook menu is spaced by tokens', () => {
   it('rows and tiles are one gap (space-2) apart; groups are space-6 apart; a heading sits space-2 above its tiles; every edge is at space-4', async () => {
     p = await phone(390, 844);
     register(p);
+    await p.f.setPref({view: 'grid'}); // the grid's gaps (the list's rows are space-1 apart)
     await p.f.open('menu');
     await frames(10);
     const pop = p.f.root.querySelector('x3ui-popover.menu'), body = pop.querySelector('.body');
