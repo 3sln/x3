@@ -4057,9 +4057,9 @@ go-ahead.
   - **Touch:** move toast and status interpolate (`T` passed no params), status says what letting go does ("Let go to run Speed" / "...open Playback"), group chips size to their label (`max-content`, up to 14 rem) and carry a chevron toward the way in (`data-cx`), the expanded items strip sits 64 px (`TH.beside`) from the finger level with the chip instead of 92 px, the group's name replaces "Let go to cancel" and the red ring until the finger moves on, Move nook from options on touch says "Tap a spot to place the nook" and eats the placing tap's click (no menu after). Desktop: hold panel one row per command with both keys, digit sizes in rem.
   - **Demos:** the reading demo's rows keep their height, every nook demo pads its top bar, sides and bottom with the per-spot `--x3-nook-inset-*`; the device frame's "Open full size" is the primary button when the frame is shown under 70%.
   - **Tests:** nook-tutorial (callout clear of the menu on desktop and a 390x844 phone, one row at 320 and 200%, the handle not a Tab stop, the hint under the tour, options spotlight, list steps, Escape), nook-desktop (Mod+K, Tab cycle and focus leave, enabled tile, glyph, RTL quick order, hint pause, hold panel), nook-mobile (move caption, tap placing, chips not clipped at 100% and 200% with chevron, group name while expanding, sheet height); the old P5.51/P5.35 assertions for 92 px clearance, thumb-side quick row and bare status names updated. Chromium and Firefox.
-  - **Decision (D-pending):** the menu's quick row is no longer mirrored on touch. **Why:** DOM order equals drawn order, and the same commands read the same way in the row and the groups (both trial lenses). **Alternatives:** keep the thumb order only on the swipe strip (this is what remains).
-  - **Decision (D-pending):** raise `nook: menu` 5.55 -> 5.9 KB (5,857 B), `hint` 1.5 -> 1.6 (1,595), `touch` 8.7 -> 8.95 (8,917), `tutorial` 4.3 -> 4.7 (4,696) and `tour` 7.7 -> 8.3 (8,289). **Why:** the fixes above, each measured. **Alternatives:** none cheaper without dropping a trial item.
-  - **Decision (D-pending):** an expanded group's items strip is 64 px from the finger, not level with it or 92 px away. **Why:** the trial wanted it beside the rested chip; level would run under the fingertip. **Alternatives:** level (covered), 92 px (the old rule).
+  - **Decision (D385):**  the menu's quick row is no longer mirrored on touch. **Why:** DOM order equals drawn order, and the same commands read the same way in the row and the groups (both trial lenses). **Alternatives:** keep the thumb order only on the swipe strip (this is what remains).
+  - **Decision (D386):**  raise `nook: menu` 5.55 -> 5.9 KB (5,857 B), `hint` 1.5 -> 1.6 (1,595), `touch` 8.7 -> 8.95 (8,917), `tutorial` 4.3 -> 4.7 (4,696) and `tour` 7.7 -> 8.3 (8,289). **Why:** the fixes above, each measured. **Alternatives:** none cheaper without dropping a trial item.
+  - **Decision (D387):**  an expanded group's items strip is 64 px from the finger, not level with it or 92 px away. **Why:** the trial wanted it beside the rested chip; level would run under the fingertip. **Alternatives:** level (covered), 92 px (the old rule).
   - **Not done:** the hint is narrower (16 rem) but not moved clear of an app's own player bar (no inset the nook knows about); the tour does not shrink to a compact callout when no free spot exists (it takes the least-covered one); focus-leave closing uses `relatedTarget`, so a click on a non-focusable part of the page closes through light dismiss only; phone real-device checks (rotation, on-screen keyboard in search), WebKit.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -6039,6 +6039,21 @@ page flow; accent overuse broke "one accent per screen".
 ### D384 — P5.45: the DEVLOG's older blocks keep the names they were written with (history), and …
 **Decision**: the DEVLOG's older blocks keep the names they were written with (history), and `.claude/coord` files are untouched.
 (Recorded in the P5.45 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D385 — P5.66: the menu's quick row is no longer mirrored on …
+**Decision**: the menu's quick row is no longer mirrored on touch. **Why:** DOM order equals drawn order, and the same commands read the same way in the row and the groups (both trial lenses). **Alternatives:** keep the thumb order only on the swipe strip (this is what remains).
+(Recorded in the P5.66 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D386 — P5.66: raise `nook: menu` 5.55 -> 5.9 KB (5,857 B), `hint` 1.5 -> 1.6 (1,595), `touch` 8.7 -> …
+**Decision**: raise `nook: menu` 5.55 -> 5.9 KB (5,857 B), `hint` 1.5 -> 1.6 (1,595), `touch` 8.7 -> 8.95 (8,917), `tutorial` 4.3 -> 4.7 (4,696) and `tour` 7.7 -> 8.3 (8,289). **Why:** the fixes above, each measured. **Alternatives:** none cheaper without dropping a trial item.
+(Recorded in the P5.66 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D387 — P5.66: an expanded group's items strip is 64 px from the finger, not level with it or 92 px …
+**Decision**: an expanded group's items strip is 64 px from the finger, not level with it or 92 px away. **Why:** the trial wanted it beside the rested chip; level would run under the fingertip. **Alternatives:** level (covered), 92 px (the old rule).
+(Recorded in the P5.66 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
