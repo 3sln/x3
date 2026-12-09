@@ -42,8 +42,8 @@ export default driver => {
         body{padding:0;display:grid;grid-template-rows:auto 1fr auto;block-size:100dvh}
         /* the bars pad themselves where the nook overlays them: one property per spot, 0px unless it sits there */
         .appbar{display:flex;align-items:center;min-block-size:3rem;padding:0 var(--x3-space-3);font-weight:600;border-block-end:1px solid var(--x3-line);
-          padding-left:calc(var(--x3-space-3) + var(--x3-nook-inset-top-left,0px));padding-right:calc(var(--x3-space-3) + var(--x3-nook-inset-top-right,0px));padding-top:var(--x3-nook-inset-top-center,0px)}
-        .rd{padding:var(--x3-space-3);padding-left:calc(var(--x3-space-3) + var(--x3-nook-inset-left-center,0px));padding-right:calc(var(--x3-space-3) + var(--x3-nook-inset-right-center,0px));overflow:auto}
+          padding-left:max(var(--x3-space-3), var(--x3-nook-inset-top-left,0px));padding-right:max(var(--x3-space-3), var(--x3-nook-inset-top-right,0px));padding-top:var(--x3-nook-inset-top-center,0px)}
+        .rd{padding:var(--x3-space-3);padding-left:max(var(--x3-space-3), var(--x3-nook-inset-left-center,0px));padding-right:max(var(--x3-space-3), var(--x3-nook-inset-right-center,0px));overflow:auto}
         .tabbar{display:flex;border-block-start:1px solid var(--x3-line);background:var(--x3-surface-1);
           padding-left:var(--x3-nook-inset-bottom-left,0px);padding-right:var(--x3-nook-inset-bottom-right,0px);padding-bottom:var(--x3-nook-inset-bottom-center,0px)}
         .tabbar > *{flex:1;display:grid;place-items:center;min-block-size:3rem;padding:0;border:0;background:none;font:inherit;text-decoration:none;color:inherit;cursor:pointer}

@@ -15,7 +15,7 @@ It is on in every app. By default people cannot turn it off (it is essential); a
 
 ## Adding the nook to an app
 
-Install the nook, wrap the app in `<x3ui-nook-frame>`, register [commands](./?c=%2Fcommands.md), and give the app's bars a little padding where the nook sits.
+Install the nook, wrap the app in `<x3ui-nook-frame>`, register [commands](./?c=%2Fcommands.md), and have the app's bars pad at least as far as the handle reaches where the nook sits.
 
 ```js
 import {install} from '@3sln/ui';
@@ -53,9 +53,9 @@ cmd.register([
 ```
 
 ```css
-/* the nook overlays the bar; the bar leaves room where it sits */
-.tabbar { padding-left: var(--x3-nook-inset-bottom-left, 0px); padding-right: var(--x3-nook-inset-bottom-right, 0px); }
-.appbar { padding-left: var(--x3-nook-inset-top-left, 0px); padding-right: var(--x3-nook-inset-top-right, 0px); }
+/* the nook overlays the bar: where it sits, the bar pads at least as far as the handle reaches (its own padding if that is more) */
+.tabbar { padding-left: max(8px, var(--x3-nook-inset-bottom-left, 0px)); padding-right: max(8px, var(--x3-nook-inset-bottom-right, 0px)); }
+.appbar { padding-left: max(16px, var(--x3-nook-inset-top-left, 0px)); padding-right: max(16px, var(--x3-nook-inset-top-right, 0px)); }
 ```
 
 ```js
@@ -119,7 +119,7 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | `swipe-zone` | Lets a swipe start within a radius (px, default 72) of the handle instead of only on it. The handle then takes only the part it shows, so a tap beside it reaches the app's own control |
 | `tutorial` | How the nook tour starts: `auto`, `offer`, or absent for never by itself. Needs the `tutorial` option |
 
-**States** for the app's CSS: `:state(on)` or `:state(off)`. **Custom properties** the frame sets on itself, one per spot (`--x3-nook-inset-bottom-right`, `-bottom-left`, `-top-left`, `-top-right`, `-left-center`, `-right-center`, `-top-center`, `-bottom-center`): the handle's footprint (half its size plus 8 px) while the nook is at that spot and on, and `0px` otherwise, so a bar that pads itself with them is never covered, wherever the person puts the nook.
+**States** for the app's CSS: `:state(on)` or `:state(off)`. **Custom properties** the frame sets on itself, one per spot (`--x3-nook-inset-bottom-right`, `-bottom-left`, `-top-left`, `-top-right`, `-left-center`, `-right-center`, `-top-center`, `-bottom-center`): how far the handle reaches into the screen there (half its size plus 8 px of air) while the nook is at that spot and on, and `0px` otherwise. Pad at least this much, not this much more: `max(<your padding>, var(--x3-nook-inset-<spot>, 0px))`. A bar whose own padding already clears the handle doesn't change, and nothing in a tighter bar sits under the handle, wherever the person puts the nook.
 
 | Event (bubbling, composed) | Detail | Fires when |
 |---|---|---|

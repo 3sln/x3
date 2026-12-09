@@ -497,9 +497,9 @@ function build(win, ui, D) {
       if (this.#key) { this.#abort(); for (const s of this.#surf.values()) if (!s.modal) s.close(); }
       this.#key = key;
       setStates(this.#int, {on: mode !== 'off', off: mode === 'off'});
-      // the handle's footprint, one property per spot: `--x3-nook-inset-bottom-right` is half the handle's size plus 8px while
-      // the nook sits there and 0px otherwise, so a bar pads itself where the nook overlays it (`padding-right:
-      // var(--x3-nook-inset-bottom-right)`). Set on the frame, so the app's content inherits them.
+      // the handle's reach, one property per spot: `--x3-nook-inset-bottom-right` is the visible circle's radius (half its size)
+      // plus 8px of air while the nook sits there and 0px otherwise: a minimum clearance, so a bar pads at least that much where
+      // the nook overlays it (`padding-right: max(12px, var(--x3-nook-inset-bottom-right))`). Set on the frame, so the app's content inherits them.
       for (const sp of ALL) this.style.setProperty(`--x3-nook-inset-${sp}`, shown && sp === spot ? 'calc(var(--x3-nook-size, 64px) / 2 + 8px)' : '0px');
       // anchors: hints (the hold strip) and status (toasts, on narrow screens) beside the handle
       this.#provide?.();
