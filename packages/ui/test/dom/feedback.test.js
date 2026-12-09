@@ -10,12 +10,13 @@ const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn
 
 const ui = install(document);
 const drivers = [];
-const make = async (o = {}) => {
+// `at`: the anchor to open at (none: the top-centre fallback)
+const make = async (o = {}, at) => {
   const reports = [];
   const fb = installFeedbackOnce(o, reports);
   drivers.push(fb);
-  await fb.open();
-  return {fb, reports, d: fb.dialog};
+  await fb.open({anchor: at});
+  return {fb, reports, d: fb.surface};
 };
 // each test needs its own driver: dispose the previous one (a second install returns the first)
 function installFeedbackOnce(o, reports) {
@@ -57,10 +58,42 @@ const png = (name = 'a.png') => {
   return new Promise(r => c.toBlob(b => r(new File([b], name, {type: 'image/png'}))));
 };
 const $ = (d, s) => d.querySelector(s);
-const btn = (d, text) => [...d.querySelectorAll('button')].find(b => b.textContent.trim() === text || b.querySelector(':scope>span')?.textContent === text);
-const inputs = d => d.querySelectorAll('input[type=file]');
+const btn = (d, text) => [...d.querySelectorAll('button')].find(b => b.textContent.trim() === text || b.getAttribute('aria-label') === text);
+const inputs = d => d.querySelectorAll('input[type=file]'); // [files, images]
 const bar = () => document.querySelector('.x3fb-bar');
-const send = async d => { btn(d, 'Send feedback').click(); await sleep(30); };
+const shown = d => d.matches(':popover-open');
+const box = d => $(d, 'textarea');
+const plus = d => $(d, '.x3fb-box > button:first-child');
+const sendBtn = d => $(d, '.x3fb-send');
+const more = d => $(d, '.x3fb-head button');
+const menuOf = d => $(d, 'x3ui-menu');
+const attErr = d => $(d, '[id$="-ae"]');
+const formErr = d => $(d, '[id$="-fe"]');
+const names = d => [...$(d, '.x3fb-files').children].map(li => li.title);
+const send = async d => { sendBtn(d).click(); await sleep(30); };
+const type = (d, v) => { box(d).value = v; box(d).dispatchEvent(new Event('input')); };
+/** What (+) offers: the menu's items, or null when it runs a lone choice directly (the menu does not open). */
+const offered = d => {
+  const m = menuOf(d), lone = d.querySelectorAll('input[type=file]');
+  const real = [...lone].map(i => i.click);
+  lone.forEach(i => { i.click = () => {}; }); // a lone picker would open the browser's file chooser
+  try {
+    plus(d).click();
+    if (!m.open) return null;
+    const out = [...m.querySelectorAll(':scope > button, :scope > hr')].map(b => (b.localName === 'hr' ? '-' : b.textContent.trim()));
+    m.hide();
+    return out;
+  } finally { lone.forEach((i, n) => { i.click = real[n]; }); }
+};
+/** Run the (+) choice named `label` (from its menu, or the lone choice (+) runs itself). */
+const choose = (d, label) => {
+  plus(d).click();
+  const m = menuOf(d);
+  if (!m.open) return;
+  const item = [...m.querySelectorAll(':scope > button')].find(b => b.textContent.trim() === label);
+  expect(item, `the (+) menu offers ${label}`).to.be.ok;
+  item.click();
+};
 
 // A capture session double: `capture({signal, name})` answers a PNG, or rejects with the given error name.
 function session({fail, hold} = {}) {
@@ -75,61 +108,60 @@ function session({fail, hold} = {}) {
 }
 
 describe('@3sln/ui/feedback', () => {
-  it('opens a labelled dialog with the kinds, a required message and focus in the message', async () => {
+  it('opens a composer named "Feedback": one box with a neutral placeholder, (+) and Send, focus in the box; no Cancel and no title paragraph', async () => {
     const {d} = await make();
-    expect(d.open).to.equal(true);
-    expect(d.getAttribute('aria-labelledby')).to.be.ok;
-    expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent).to.equal('Send feedback');
-    const labels = [...d.querySelectorAll('.x3fb-type span')].map(s => s.textContent);
-    expect(labels).to.deep.equal(['Bug report', 'UI / usability', 'Feature request', 'Other']);
-    expect(d.querySelectorAll('input[type=radio]:checked')).to.have.length(1);
-    expect(d.getRootNode().activeElement).to.equal($(d, 'textarea'));
-    expect($(d, 'label[for]').textContent, 'the question is the label').to.equal('What happened, and what did you expect?');
-    expect($(d, '.x3fb-help'), 'no separate help line').to.equal(null);
-    expect($(d, '.x3fb-head button'), 'no header close button').to.equal(null);
+    expect(shown(d)).to.equal(true);
+    expect(d.localName).to.equal('x3ui-popover');
+    expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent).to.equal('Feedback');
+    expect(box(d).placeholder).to.equal('Write your feedback…');
+    expect(document.getElementById(box(d).getAttribute('aria-labelledby')).textContent, 'the box is named by the header').to.equal('Feedback');
+    expect(plus(d).getAttribute('aria-label')).to.equal('Add attachment');
+    expect(sendBtn(d).getAttribute('aria-label')).to.equal('Send feedback');
+    expect(await until(() => document.activeElement === box(d))).to.equal(true);
+    expect(btn(d, 'Cancel'), 'no Cancel').to.equal(undefined);
+    expect([...d.querySelectorAll('p:not(:empty):not([role])')].filter(p => p.checkVisibility()), 'no title paragraph or hint').to.have.length(0);
+    expect($(d, '.x3fb-kinds').hidden, 'no kinds unless the app defines them').to.equal(true);
+    expect(more(d).hidden, 'no ⋯ without a draft').to.equal(true);
   });
 
-  it('refuses an empty message: the field is invalid, described by an alert, focused, and nothing is submitted', async () => {
+  it('refuses an empty message: the box is invalid, described by an alert, focused, and nothing is submitted', async () => {
     const {d, reports} = await make();
+    expect(sendBtn(d).getAttribute('aria-disabled'), 'Send is disabled while the message is empty').to.equal('true');
     await send(d);
-    const t = $(d, 'textarea'), err = document.getElementById(t.getAttribute('aria-describedby').split(' ').at(-1));
-    expect(t.getAttribute('aria-describedby').split(' ')).to.have.length(1); // the question is the label; only the error describes it
+    const t = box(d), err = document.getElementById(t.getAttribute('aria-describedby'));
     expect(reports).to.have.length(0);
     expect(t.getAttribute('aria-invalid')).to.equal('true');
     expect(err.getAttribute('role')).to.equal('alert');
     expect(err.textContent).to.equal('Please describe your feedback.');
     expect(document.activeElement).to.equal(t);
-    t.value = 'x'; t.dispatchEvent(new Event('input'));
+    type(d, 'x');
     expect(t.hasAttribute('aria-invalid')).to.equal(false);
+    expect(sendBtn(d).getAttribute('aria-disabled'), 'enabled once there is a message').to.equal('false');
   });
 
   it('submits {type, message, attachments, context}, then shows the thanks state, named by its heading, with focus on it', async () => {
     const {d, reports} = await make({context: {build: '7'}});
-    d.querySelectorAll('input[type=radio]')[2].click();
-    $(d, 'textarea').value = '  It breaks  ';
+    type(d, '  It breaks  ');
     await pickInto(inputs(d)[0], file('log.txt'));
     await send(d);
     expect(reports).to.have.length(1);
     const r = reports[0];
-    expect(r.type).to.equal('feature');
+    expect(r.type, 'no kinds: no type').to.equal(null);
     expect(r.message).to.equal('It breaks');
-    expect(r.attachments).to.have.length(1);
-    expect(r.attachments[0].kind).to.equal('file');
-    expect(r.attachments[0].file.name).to.equal('log.txt');
+    expect(r.attachments.map(a => [a.kind, a.file.name])).to.deep.equal([['file', 'log.txt']]);
     expect(r.context).to.deep.equal({build: '7'});
     expect($(d, '.x3fb-ok').hidden).to.equal(false);
     expect($(d, 'form').hidden).to.equal(true);
     expect(document.activeElement.tagName).to.equal('H2');
     expect(document.getElementById(d.getAttribute('aria-labelledby'))).to.equal(document.activeElement);
     expect(document.activeElement.textContent).to.equal('Thank you for the feedback.');
-    expect(btn(d, 'Send another'), 'only Done on the thanks').to.equal(undefined);
     btn(d, 'Done').click();
-    await until(() => !d.open);
+    expect(await until(() => !shown(d))).to.equal(true);
   });
 
   it('the default context is the page address, title, language and window size', async () => {
     const {d, reports} = await make();
-    $(d, 'textarea').value = 'hi';
+    type(d, 'hi');
     await send(d);
     const c = reports[0].context;
     expect(c.url).to.equal(location.href);
@@ -137,45 +169,47 @@ describe('@3sln/ui/feedback', () => {
     expect(c.time).to.be.a('string');
   });
 
-  it('with a toast driver, success closes the form and toasts instead', async () => {
+  it('with a toast driver, success closes the composer and toasts instead', async () => {
     const toast = installToast(ui);
     const {d} = await make({toast});
-    $(d, 'textarea').value = 'hi';
+    type(d, 'hi');
     await send(d);
-    expect(d.open).to.equal(false);
+    expect(shown(d)).to.equal(false);
     expect(await until(() => toast.region?.shadowRoot.querySelector('.t'))).to.be.ok;
     expect(toast.region.shadowRoot.querySelector('.msg').textContent).to.equal('Thanks, your feedback was sent.');
     toast.clear();
   });
 
-  it('a failed submit keeps the draft and attachments, says so in an alert, and can be retried', async () => {
+  it('a failed submit keeps the draft and attachments, says so in an alert above the box, and can be retried', async () => {
     let fail = true;
-    const {d, reports} = await make({submit: async r => { reports2.push(r); if (fail) throw new Error('Server is down'); }});
-    const reports2 = []; void reports;
-    $(d, 'textarea').value = 'keep me';
+    const sent = [];
+    const {d} = await make({submit: async r => { sent.push(r); if (fail) throw new Error('Server is down'); }});
+    type(d, 'keep me');
     await pickInto(inputs(d)[0], file('a.log'));
     await send(d);
-    const err = $(d, '.x3fb-tail > .x3fb-err');
+    const err = formErr(d);
     expect(err.getAttribute('role')).to.equal('alert');
     expect(err.textContent).to.equal('Could not send feedback: Server is down. Your draft is still here.');
+    expect(err.getBoundingClientRect().bottom, 'above the box').to.be.at.most($(d, '.x3fb-box').getBoundingClientRect().top + 1);
     expect(document.activeElement).to.equal(err);
-    expect($(d, 'textarea').value).to.equal('keep me');
-    expect($(d, '.x3fb-files').children).to.have.length(1);
-    expect(btn(d, 'Send feedback').getAttribute('aria-disabled')).to.equal('false');
+    expect(box(d).value).to.equal('keep me');
+    expect(names(d)).to.deep.equal(['a.log']);
+    expect(sendBtn(d).getAttribute('aria-disabled')).to.equal('false');
     fail = false;
     await send(d);
-    expect(reports2).to.have.length(2);
+    expect(sent).to.have.length(2);
     expect($(d, '.x3fb-ok').hidden).to.equal(false);
   });
 
-  it('never submits twice while sending, and reports the busy state', async () => {
+  it('never submits twice while sending: Send shows progress and ignores presses', async () => {
     let release, calls = 0;
     const {d} = await make({submit: () => { calls++; return new Promise(r => { release = r; }); }});
-    $(d, 'textarea').value = 'hi';
+    type(d, 'hi');
     await send(d);
-    const b = d.querySelector('button[type=submit]');
+    const b = sendBtn(d);
     expect(b.getAttribute('aria-disabled')).to.equal('true');
-    expect(b.querySelector('span').textContent).to.equal('Sending…');
+    expect(b.hasAttribute('data-busy'), 'progress').to.equal(true);
+    expect(getComputedStyle(b, '::before').content, 'a spinner').to.not.equal('none');
     expect($(d, 'form').getAttribute('aria-busy')).to.equal('true');
     b.click(); $(d, 'form').requestSubmit(); await sleep(20);
     expect(calls).to.equal(1);
@@ -183,18 +217,24 @@ describe('@3sln/ui/feedback', () => {
     expect($(d, '.x3fb-ok').hidden).to.equal(false);
   });
 
-  it('Ctrl+Enter in the message sends', async () => {
+  it('Mod+Enter sends; Enter alone adds a line', async () => {
     const {d, reports} = await make();
-    $(d, 'textarea').value = 'quick';
-    $(d, 'textarea').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true}));
-    await sleep(30);
-    expect(reports).to.have.length(1);
+    box(d).focus();
+    await sendKeys({type: 'first'});
+    await sendKeys({press: 'Enter'});
+    await sendKeys({type: 'second'});
+    expect(box(d).value).to.equal('first\nsecond');
+    expect(reports).to.have.length(0);
+    expect(sendBtn(d).getAttribute('aria-keyshortcuts')).to.equal('Control+Enter Meta+Enter');
+    await sendKeys({press: navigator.platform.startsWith('Mac') ? 'Meta+Enter' : 'Control+Enter'});
+    expect(await until(() => reports.length === 1)).to.equal(true);
+    expect(reports[0].message).to.equal('first\nsecond');
   });
 
-  it('uninstalling aborts an outstanding submit and removes the form', async () => {
+  it('uninstalling aborts an outstanding submit and removes the composer', async () => {
     let signal;
     const {fb, d} = await make({submit: (r, o) => { signal = o.signal; return new Promise(() => {}); }});
-    $(d, 'textarea').value = 'hi';
+    type(d, 'hi');
     await send(d);
     expect(signal.aborted).to.equal(false);
     fb.dispose();
@@ -202,56 +242,171 @@ describe('@3sln/ui/feedback', () => {
     expect(d.isConnected).to.equal(false);
   });
 
-  it('closing by accident keeps the draft for the next opening', async () => {
+  it('Escape closes it and keeps the draft for the next opening', async () => {
     const {fb, d} = await make();
-    $(d, 'textarea').value = 'half written';
+    type(d, 'half written');
     await pickInto(inputs(d)[0], file('a.log'));
+    box(d).focus();
     await sendKeys({press: 'Escape'});
-    expect(await until(() => !d.open)).to.equal(true);
+    expect(await until(() => !shown(d))).to.equal(true);
     await fb.open();
-    expect(d.open).to.equal(true);
-    expect($(d, 'textarea').value).to.equal('half written');
-    expect($(d, '.x3fb-files').children).to.have.length(1);
-    expect(document.activeElement).to.equal($(d, 'textarea'));
+    expect(shown(d)).to.equal(true);
+    expect(box(d).value).to.equal('half written');
+    expect(names(d)).to.deep.equal(['a.log']);
+    expect(await until(() => document.activeElement === box(d))).to.equal(true);
+  });
+
+  describe('the box', () => {
+    const lines = n => Array.from({length: n}, (_, i) => `line ${i + 1}`).join('\n');
+    it('grows with each line, then scrolls at about 40% of the visible height above the keyboard', async () => {
+      const root = document.documentElement;
+      root.style.setProperty('--x3-vv-height', '500px');
+      try {
+        const {d} = await make();
+        const t = box(d), h1 = t.getBoundingClientRect().height;
+        type(d, lines(3));
+        await sleep(30);
+        const h3 = t.getBoundingClientRect().height;
+        expect(h3, 'three lines are taller than one').to.be.greaterThan(h1 + 20);
+        expect(t.scrollHeight, 'no scrolling yet').to.be.at.most(t.clientHeight + 1);
+        type(d, lines(40));
+        await sleep(30);
+        const h = t.getBoundingClientRect().height;
+        expect(h, 'capped').to.be.at.most(500 * 0.4 + 1);
+        expect(h).to.be.at.least(500 * 0.4 - 30);
+        expect(t.scrollHeight, 'then it scrolls').to.be.greaterThan(t.clientHeight + 20);
+        type(d, 'short');
+        await sleep(30);
+        expect(t.getBoundingClientRect().height, 'shrinks back').to.be.at.most(h1 + 1);
+      } finally { root.style.removeProperty('--x3-vv-height'); }
+    });
+
+    it('a keyboard inset caps it to 40% of what is above the keyboard', async () => {
+      const root = document.documentElement;
+      root.style.setProperty('--x3-keyboard-inset', `${innerHeight - 300}px`);
+      try {
+        const {d} = await make();
+        type(d, lines(40));
+        await sleep(30);
+        expect(box(d).getBoundingClientRect().height).to.be.at.most(300 * 0.4 + 1);
+      } finally { root.style.removeProperty('--x3-keyboard-inset'); }
+    });
+
+    it('the rest of the composer does not move while it grows: the header and the chips keep their place', async () => {
+      const {d} = await make({types: [{value: 'bug', label: 'Bug'}]});
+      await Promise.all(d.getAnimations().map(a => a.finished.catch(() => {})));
+      const before = [more(d).parentNode, $(d, '.x3fb-kinds')].map(e => e.getBoundingClientRect().top);
+      type(d, lines(4));
+      await sleep(80);
+      const after = [more(d).parentNode, $(d, '.x3fb-kinds')].map(e => e.getBoundingClientRect().top);
+      expect(after).to.deep.equal(before);
+    });
+  });
+
+  describe('(+)', () => {
+    it('offers exactly the supported choices, each with an icon and a label', async () => {
+      const {d} = await make({capture: session()});
+      expect(offered(d)).to.deep.equal(['Capture app view', 'Screenshot', 'File']);
+      plus(d).click();
+      const items = [...menuOf(d).querySelectorAll(':scope > button')];
+      expect(items.map(b => b.querySelector('x3ui-icon')?.getAttribute('key'))).to.deep.equal(['cast', 'image', 'file']);
+      expect(plus(d).getAttribute('aria-expanded')).to.equal('true');
+      menuOf(d).hide();
+      expect(await until(() => plus(d).getAttribute('aria-expanded') === 'false')).to.equal(true);
+    });
+
+    it('without screen capture it offers Screenshot and File', async () => {
+      const {d} = await make();
+      expect(offered(d)).to.deep.equal(['Screenshot', 'File']);
+    });
+
+    it('a lone choice runs directly: with attachments off, (+) starts the capture session', async () => {
+      const {d} = await make({capture: session(), attachments: false});
+      expect(offered(d)).to.equal(null);
+      expect(bar(), 'the session started from the press').to.be.ok;
+      btn(bar(), 'Done').click();
+    });
+
+    it('with nothing to attach there is no (+)', async () => {
+      const {d} = await make({attachments: false});
+      expect(plus(d).hidden).to.equal(true);
+    });
+
+    it('Screenshot opens the image picker, File the file picker', async () => {
+      const {d} = await make();
+      const opened = [];
+      inputs(d).forEach((i, n) => { i.click = () => opened.push(n ? 'images' : 'files'); });
+      choose(d, 'Screenshot');
+      choose(d, 'File');
+      expect(opened).to.deep.equal(['images', 'files']);
+      expect(inputs(d)[1].accept).to.equal('image/*');
+    });
   });
 
   describe('attachments', () => {
-    it('lists each with a preview for images, removes one and moves focus on, and revokes its URL', async () => {
+    it('show as a strip above the box: thumbnails for images, an icon and the name for files; removing one moves focus on and revokes its URL', async () => {
       const revoked = [], real = URL.revokeObjectURL;
       URL.revokeObjectURL = u => { revoked.push(u); real.call(URL, u); };
       try {
         const {d, reports} = await make();
         await pickInto(inputs(d)[1], await png('shot.png'));
         await pickInto(inputs(d)[0], file('notes.txt'));
-        const items = [...$(d, '.x3fb-files').children];
-        expect(items.map(i => i.querySelector('b').textContent)).to.deep.equal(['shot.png', 'notes.txt']);
-        expect(items[0].querySelector('img.x3fb-thumb').src).to.match(/^blob:/);
+        const strip = $(d, '.x3fb-files'), items = [...strip.children];
+        expect(strip.getBoundingClientRect().bottom, 'above the box').to.be.at.most($(d, '.x3fb-box').getBoundingClientRect().top + 1);
+        expect(names(d)).to.deep.equal(['shot.png', 'notes.txt']);
+        expect(items[0].querySelector('img').src).to.match(/^blob:/);
+        expect(items[0].querySelector('img').alt).to.equal('shot.png');
         expect(items[1].querySelector('img')).to.equal(null);
+        expect(items[1].querySelector('x3ui-icon').getAttribute('key')).to.equal('file');
+        expect(items[1].textContent).to.equal('notes.txt');
         const rm = items[0].querySelector('button');
         expect(rm.getAttribute('aria-label')).to.equal('Remove shot.png');
         rm.click();
         expect(revoked).to.have.length(1);
         expect(document.activeElement).to.equal(items[1].querySelector('button'));
-        $(d, 'textarea').value = 'x';
+        items[1].querySelector('button').click();
+        expect(document.activeElement, 'the last one: back to the box').to.equal(box(d));
+        await pickInto(inputs(d)[0], file('notes.txt'));
+        type(d, 'x');
         await send(d);
         expect(reports[0].attachments.map(a => [a.kind, a.file.name])).to.deep.equal([['file', 'notes.txt']]);
       } finally { URL.revokeObjectURL = real; }
     });
 
-    it('an image from the picker is a screenshot; the image picker only accepts images', async () => {
+    it('the strip scrolls sideways when full, and keeps its own horizontal scroll', async () => {
+      const {d} = await make({maxFiles: 9});
+      await pickInto(inputs(d)[0], ...Array.from({length: 8}, (_, i) => file(`a-long-file-name-${i}.log`)));
+      const strip = $(d, '.x3fb-files'), cs = getComputedStyle(strip);
+      expect(strip.scrollWidth, 'more than fits').to.be.greaterThan(strip.clientWidth);
+      expect(cs.overflowX).to.equal('auto');
+      expect(cs.touchAction).to.equal('pan-x');
+      expect(cs.overscrollBehaviorInline ?? cs.overscrollBehaviorX).to.equal('contain');
+      expect(d.getBoundingClientRect().width, 'the composer keeps its width').to.be.at.most(24 * 16 + 1);
+      expect(strip.lastElementChild.getBoundingClientRect().right, 'the newest is scrolled into view').to.be.at.most(strip.getBoundingClientRect().right + 1);
+    });
+
+    it('each × is a 24px circle with a hit area of at least 44px', async () => {
+      const {d} = await make();
+      await pickInto(inputs(d)[1], await png('shot.png'));
+      const rm = $(d, '.x3fb-x'), r = rm.getBoundingClientRect(), hit = getComputedStyle(rm, '::after');
+      expect(r.width).to.be.at.least(23.5);
+      expect(r.width - 2 * parseFloat(hit.left)).to.be.at.least(44);
+    });
+
+    it('an image from the image picker is a screenshot', async () => {
       const {d, reports} = await make();
-      expect(inputs(d)[1].accept).to.equal('image/*');
       await pickInto(inputs(d)[1], await png());
-      $(d, 'textarea').value = 'x';
+      type(d, 'x');
       await send(d);
       expect(reports[0].attachments[0].kind).to.equal('screenshot');
     });
 
-    it('stops at the limit and says why, and refuses a file over the size limit but keeps the rest', async () => {
+    it('stops at the limit and says why in the strip, and refuses a file over the size limit but keeps the rest', async () => {
       const {d} = await make({maxFiles: 2, maxFileBytes: 1024});
       await pickInto(inputs(d)[0], file('a'), file('big', 'text/plain', 4096), file('b'), file('c'));
-      expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['a', 'b']);
-      const err = $(d, '.x3fb-files').previousElementSibling;
+      expect(names(d)).to.deep.equal(['a', 'b']);
+      const err = attErr(d);
+      expect(err.previousElementSibling, 'the message sits with the strip').to.equal($(d, '.x3fb-files'));
       expect(err.getAttribute('role')).to.equal('alert');
       expect(err.textContent).to.equal('Too large: big. Over the 2-file limit: c.');
       await pickInto(inputs(d)[0], file('d'));
@@ -267,10 +422,19 @@ describe('@3sln/ui/feedback', () => {
       const {d} = await make({attach: async (files, {signal}) => { seen.push([files.length, signal instanceof AbortSignal]); if (fail) throw new Error('Upload failed'); return [file('uploaded.txt')]; }});
       await pickInto(inputs(d)[0], file('a'), file('b'));
       expect(seen).to.deep.equal([[2, true]]);
-      expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['uploaded.txt']);
+      expect(names(d)).to.deep.equal(['uploaded.txt']);
       fail = true;
       await pickInto(inputs(d)[0], file('c'));
-      expect($(d, '.x3fb-files').previousElementSibling.textContent).to.equal('Upload failed');
+      expect(attErr(d).textContent).to.equal('Upload failed');
+    });
+
+    it('Screenshot takes images only: a file of another kind is refused with the reason and nothing is added', async () => {
+      const {d} = await make();
+      await pickInto(inputs(d)[1], file('notes.txt'), await png('ok.png'));
+      expect(names(d)).to.deep.equal(['ok.png']);
+      expect(attErr(d).textContent).to.equal('notes.txt is not an image. Add it as a file instead.');
+      await pickInto(inputs(d)[0], file('notes.txt'));
+      expect(names(d)).to.have.length(2);
     });
 
     it('uninstalling revokes the preview URLs', async () => {
@@ -283,23 +447,104 @@ describe('@3sln/ui/feedback', () => {
         expect(revoked).to.have.length(2);
       } finally { URL.revokeObjectURL = real; }
     });
+
+    it('while files are prepared (+) is busy but keeps focus, and focus lost meanwhile returns to it', async () => {
+      let release;
+      const {d} = await make({attach: files => new Promise(r => { release = () => r(files); })});
+      plus(d).focus();
+      await pickInto(inputs(d)[1], await png('one.png'));
+      expect(plus(d).getAttribute('aria-disabled')).to.equal('true');
+      expect(document.activeElement).to.equal(plus(d));
+      plus(d).blur();
+      release(); await sleep(30);
+      expect(plus(d).getAttribute('aria-disabled')).to.equal('false');
+      expect(document.activeElement).to.equal(plus(d));
+      expect($(d, '[role=status]').textContent).to.equal('Added: one.png.');
+    });
+
+    it('removing an attachment is announced by name', async () => {
+      const {d} = await make();
+      await pickInto(inputs(d)[0], file('a.log'), file('b.log'));
+      d.querySelector('button[aria-label="Remove a.log"]').click();
+      expect($(d, '[role=status]').textContent).to.equal('a.log removed.');
+      expect(names(d)).to.deep.equal(['b.log']);
+    });
+
+    it('the grouped limit message names every reason for one pick, once; several oversize files are listed together', async () => {
+      const {d} = await make({maxFiles: 3, maxFileBytes: 1024});
+      await pickInto(inputs(d)[0], file('a'), file('b'));
+      await pickInto(inputs(d)[0], file('c'), file('big.mov', 'text/plain', 4096), file('d.png'), file('e.png'));
+      expect(attErr(d).textContent).to.equal('Too large: big.mov. Over the 3-file limit: d.png, e.png.');
+      for (const e of [...$(d, '.x3fb-files').querySelectorAll('button')]) e.click();
+      await pickInto(inputs(d)[0], file('x', 'text/plain', 4096), file('y', 'text/plain', 4096));
+      expect(attErr(d).textContent).to.equal('Too large: x, y.');
+    });
+  });
+
+  describe('kinds', () => {
+    const KINDS = [{value: 'bug', label: 'Bug', placeholder: 'What happened?'}, {value: 'idea', label: tr => tr('Idea'), placeholder: 'What would make this better?'}, {value: 'other', label: 'Other'}];
+
+    it('are a single-select chip row above the strip and the box; none is chosen unless the app sets a default', async () => {
+      const {d, reports} = await make({types: KINDS});
+      const row = $(d, '.x3fb-kinds'), chips = [...row.querySelectorAll('button')];
+      expect(row.hidden).to.equal(false);
+      expect(row.getAttribute('role')).to.equal('group');
+      expect(row.getAttribute('aria-label')).to.equal('What kind of feedback?');
+      expect(d.querySelector('input[type=radio], fieldset'), 'not radio buttons in a fieldset').to.equal(null);
+      expect(chips.map(c => c.textContent)).to.deep.equal(['Bug', 'Idea', 'Other']);
+      expect(chips.map(c => c.getAttribute('aria-pressed'))).to.deep.equal(['false', 'false', 'false']);
+      expect(row.getBoundingClientRect().bottom).to.be.at.most($(d, '.x3fb-box').getBoundingClientRect().top);
+      expect(box(d).placeholder, 'the neutral placeholder').to.equal('Write your feedback…');
+      chips[0].click();
+      expect(chips.map(c => c.getAttribute('aria-pressed'))).to.deep.equal(['true', 'false', 'false']);
+      expect(box(d).placeholder).to.equal('What happened?');
+      chips[1].click();
+      expect(chips.map(c => c.getAttribute('aria-pressed'))).to.deep.equal(['false', 'true', 'false']);
+      expect(box(d).placeholder).to.equal('What would make this better?');
+      chips[2].click();
+      expect(box(d).placeholder, 'a kind without its own placeholder').to.equal('Write your feedback…');
+      chips[2].click();
+      expect(chips.map(c => c.getAttribute('aria-pressed')), 'pressing the chosen chip again clears the kind').to.deep.equal(['false', 'false', 'false']);
+      type(d, 'no kind');
+      await send(d);
+      expect(reports[0].type, 'a kind is not required').to.equal(null);
+    });
+
+    it('the app default is chosen at first and after a send; the chosen kind is in the report', async () => {
+      const {d, reports} = await make({types: [KINDS[0], {...KINDS[1], default: true}]});
+      const chips = [...$(d, '.x3fb-kinds').querySelectorAll('button')];
+      expect(chips.map(c => c.getAttribute('aria-pressed'))).to.deep.equal(['false', 'true']);
+      expect(box(d).placeholder).to.equal('What would make this better?');
+      chips[0].click();
+      type(d, 'broken');
+      await send(d);
+      expect(reports[0].type).to.equal('bug');
+      btn(d, 'Done').click();
+      await until(() => !shown(d));
+      await drivers.at(-1).open();
+      expect(chips.map(c => c.getAttribute('aria-pressed'))).to.deep.equal(['false', 'true']);
+    });
+
+    it('the kind is part of the draft', async () => {
+      const a = await make({types: KINDS});
+      a.d.querySelectorAll('.x3fb-kinds button')[1].click();
+      type(a.d, 'half');
+      a.fb.dispose(); drivers.pop();
+      await sleep(100);
+      expect((await stored()).type).to.equal('idea');
+      const {d} = await make({types: KINDS});
+      expect(await until(() => d.querySelectorAll('.x3fb-kinds button')[1].getAttribute('aria-pressed') === 'true')).to.equal(true);
+      expect(box(d).placeholder).to.equal('What would make this better?');
+    });
   });
 
   describe('capture session', () => {
-    it('has no Capture button without capture, and no picker hint noise: Add screenshot is always there, with no hint line', async () => {
-      const {d} = await make();
-      expect(btn(d, 'Capture app view').hidden).to.equal(true);
-      expect(btn(d, 'Add screenshot').hidden).to.equal(false);
-      expect(btn(d, 'Add screenshot').hasAttribute('aria-describedby')).to.equal(false);
-      expect(d.querySelector('.x3fb-hint')).to.equal(null);
-    });
-
-    it('the form gets out of the way: a labelled toolbar floats, snapshots count, previews open on the count, Done returns', async () => {
+    it('the composer gets out of the way: a labelled toolbar floats, snapshots count, previews open on the count, Done returns', async () => {
       const s = session();
       const {d, reports} = await make({capture: s});
-      $(d, 'textarea').value = 'look';
-      btn(d, 'Capture app view').click();
-      expect(d.open).to.equal(false);
+      type(d, 'look');
+      choose(d, 'Capture app view');
+      expect(shown(d)).to.equal(false);
       const b = bar(), tb = b.querySelector('[role=toolbar]');
       expect(b.isConnected).to.equal(true);
       expect(tb.getAttribute('aria-label')).to.equal('Screenshot session');
@@ -317,18 +562,15 @@ describe('@3sln/ui/feedback', () => {
       expect(await until(() => review.textContent.trim() === '2')).to.equal(true);
       expect(review.getAttribute('aria-label')).to.equal('2 snapshots');
       expect(s.calls[0].signal).to.be.instanceOf(AbortSignal);
-      // the previews open on the count
       const gal = b.querySelector('.x3fb-gal');
       expect(gal.hidden).to.equal(true);
       review.click();
       expect(gal.hidden).to.equal(false);
       expect(review.getAttribute('aria-expanded')).to.equal('true');
       expect(gal.querySelectorAll('.x3fb-tile')).to.have.length(2);
-      // remove the first snapshot
       gal.querySelector('.x3fb-tile button[aria-label="Remove Screenshot 1"]').click();
       expect(gal.querySelectorAll('.x3fb-tile')).to.have.length(1);
       expect(review.textContent.trim()).to.equal('1');
-      // Escape collapses the previews first, then ends the session
       b.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
       expect(gal.hidden).to.equal(true);
       expect(document.activeElement).to.equal(review);
@@ -337,29 +579,48 @@ describe('@3sln/ui/feedback', () => {
       expect(b.isConnected).to.equal(false);
       expect(s.stopped).to.be.at.least(1);
       expect(s.calls[0].signal.aborted).to.equal(true);
-      expect(d.open).to.equal(true);
-      expect($(d, 'textarea').value).to.equal('look');
-      expect(document.activeElement).to.equal(btn(d, 'Capture app view'));
-      expect($(d, '.x3fb-files').children).to.have.length(1);
+      expect(shown(d), 'the composer comes back').to.equal(true);
+      expect(box(d).value).to.equal('look');
+      expect(document.activeElement, 'focus is back in the box').to.equal(box(d));
+      expect(names(d)).to.deep.equal(['Screenshot 2']);
       await send(d);
       expect(reports[0].attachments.map(a => a.kind)).to.deep.equal(['screenshot']);
     });
 
+    it('a round trip from an anchored composer comes back at its anchor', async () => {
+      const a = document.body.appendChild(Object.assign(document.createElement('button'), {textContent: 'Report'}));
+      a.style.cssText = 'position:fixed;left:40px;top:40px';
+      try {
+        const {d} = await make({capture: session()}, a);
+        await until(() => d.style.top);
+        await sleep(300);
+        const before = d.getBoundingClientRect();
+        choose(d, 'Capture app view');
+        await sleep(30);
+        btn(bar(), 'Done').click();
+        expect(shown(d)).to.equal(true);
+        await sleep(300);
+        const after = d.getBoundingClientRect();
+        expect(Math.abs(after.left - before.left)).to.be.below(1);
+        expect(Math.abs(after.top - before.top)).to.be.below(1);
+      } finally { a.remove(); }
+    });
+
     it('Escape on the toolbar with no previews ends the session; the arrow keys move along the toolbar', async () => {
       const {d} = await make({capture: session()});
-      btn(d, 'Capture app view').click();
+      choose(d, 'Capture app view');
       const b = bar(), shutter = btn(b, 'Capture');
       shutter.focus();
       shutter.dispatchEvent(new KeyboardEvent('keydown', {key: 'End', bubbles: true, cancelable: true}));
       expect(document.activeElement).to.equal(btn(b, 'Done'));
       b.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
       expect(b.isConnected).to.equal(false);
-      expect(d.open).to.equal(true);
+      expect(shown(d)).to.equal(true);
     });
 
     it('stops at the attachment limit: Capture is disabled', async () => {
       const {d} = await make({capture: session(), maxFiles: 1});
-      btn(d, 'Capture app view').click();
+      choose(d, 'Capture app view');
       const b = bar(), shutter = btn(b, 'Capture');
       shutter.focus();
       shutter.click();
@@ -368,35 +629,32 @@ describe('@3sln/ui/feedback', () => {
       btn(b, 'Done').click();
     });
 
-    it('a refusal keeps the draft, says so beside the button and keeps the button', async () => {
+    it('a refusal keeps the draft, says so in the strip and keeps the choice', async () => {
       const s = session({fail: 'NotAllowedError'});
       const {d} = await make({capture: s});
-      $(d, 'textarea').value = 'draft';
-      btn(d, 'Capture app view').click();
+      type(d, 'draft');
+      choose(d, 'Capture app view');
       btn(bar(), 'Capture').click();
-      expect(await until(() => d.open)).to.equal(true);
-      const err = $(d, '.x3fb-err[id$="-ce"]');
+      expect(await until(() => shown(d))).to.equal(true);
+      const err = attErr(d);
       expect(err.getAttribute('role')).to.equal('alert');
       expect(err.textContent).to.equal('Screen capture did not start. Try again, or add a screenshot you took.');
-      expect(btn(d, 'Capture app view').hidden).to.equal(false);
-      expect($(d, 'textarea').value).to.equal('draft');
+      expect(offered(d)).to.include('Capture app view');
+      expect(box(d).value).to.equal('draft');
       expect(bar()).to.equal(null);
-      expect(document.activeElement).to.equal(btn(d, 'Capture app view'));
-      // trying again clears the message
-      btn(d, 'Capture app view').click();
-      expect(err.textContent).to.equal('');
+      choose(d, 'Capture app view');
+      expect(err.textContent, 'trying again clears the message').to.equal('');
       btn(bar(), 'Done').click();
     });
 
-    it('NotSupportedError hides Capture for good and points at the screenshot picker; TypeError too', async () => {
+    it('NotSupportedError takes Capture app view away for good and points at the screenshot picker; TypeError too', async () => {
       for (const name of ['NotSupportedError', 'TypeError']) {
         const {fb, d} = await make({capture: session({fail: name})});
-        btn(d, 'Capture app view').click();
+        choose(d, 'Capture app view');
         btn(bar(), 'Capture').click();
-        expect(await until(() => d.open)).to.equal(true);
-        expect(btn(d, 'Capture app view').hidden).to.equal(true);
-        expect($(d, '.x3fb-err[id$="-ce"]').textContent).to.match(/not available in this browser/);
-        expect(document.activeElement).to.equal(btn(d, 'Add screenshot'));
+        expect(await until(() => shown(d))).to.equal(true);
+        expect(offered(d)).to.deep.equal(['Screenshot', 'File']);
+        expect(attErr(d).textContent).to.match(/not available in this browser/);
         fb.dispose(); drivers.pop();
       }
     });
@@ -412,11 +670,11 @@ describe('@3sln/ui/feedback', () => {
       Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {getDisplayMedia: async o => { calls++; asked = o; return canvas.captureStream(30); }}});
       try {
         const {d, reports} = await make({capture: undefined});
-        expect(btn(d, 'Capture app view').hidden).to.equal(false);
-        btn(d, 'Capture app view').click();
+        expect(offered(d)).to.deep.equal(['Capture app view', 'Screenshot', 'File']);
+        choose(d, 'Capture app view');
         expect(await until(() => bar()?.isConnected)).to.equal(true);
         expect(calls).to.equal(1); // the chooser opened from the press itself
-        expect(d.open).to.equal(false);
+        expect(shown(d)).to.equal(false);
         const b = bar();
         btn(b, 'Capture').click();
         expect(await until(() => b.querySelector('.x3fb-count').textContent === '1', 4000)).to.equal(true);
@@ -425,7 +683,7 @@ describe('@3sln/ui/feedback', () => {
         expect(calls).to.equal(1);
         expect(asked.preferCurrentTab).to.equal(true);
         btn(b, 'Done').click();
-        $(d, 'textarea').value = 'x';
+        type(d, 'x');
         await send(d);
         const files = reports[0].attachments.map(a => a.file);
         expect(files.map(f => f.type)).to.deep.equal(['image/png', 'image/png']);
@@ -437,10 +695,10 @@ describe('@3sln/ui/feedback', () => {
       }
     });
 
-    it('uninstalling during a session aborts it, removes the toolbar and does not reopen the form', async () => {
+    it('uninstalling during a session aborts it, removes the toolbar and does not reopen the composer', async () => {
       const s = session({hold: new Promise(() => {})});
       const {fb, d} = await make({capture: s});
-      btn(d, 'Capture app view').click();
+      choose(d, 'Capture app view');
       btn(bar(), 'Capture').click();
       await sleep(150);
       const signal = s.calls[0].signal;
@@ -450,41 +708,98 @@ describe('@3sln/ui/feedback', () => {
       expect(s.stopped).to.be.at.least(1);
       expect(document.documentElement.hasAttribute('data-x3fb-shot')).to.equal(false);
     });
+
+    it('a full draft says why Capture app view will not start, and the browser is not asked', async () => {
+      const {d} = await make({capture: session(), maxFiles: 1});
+      await pickInto(inputs(d)[0], file('log.txt'));
+      choose(d, 'Capture app view');
+      expect(shown(d)).to.equal(true);
+      expect(attErr(d).textContent).to.equal('Attachment limit reached (1). Remove one to capture more.');
+      expect(bar()).to.equal(null);
+    });
+
+    it('the shortcut during a session moves focus to the toolbar', async () => {
+      const {fb, d} = await make({capture: session()});
+      choose(d, 'Capture app view');
+      const b = bar();
+      btn(b, 'Done').focus();
+      await fb.open();
+      expect(document.activeElement).to.equal(btn(b, 'Capture'));
+      expect(bar()).to.equal(b);
+      btn(b, 'Done').click();
+    });
+
+    it('captures get distinct names that are never reused within a draft', async () => {
+      const {d, reports} = await make({capture: session()});
+      choose(d, 'Capture app view');
+      const b = bar(), shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
+      for (const n of ['1', '2', '3']) { shutter.click(); expect(await until(() => review.textContent.trim() === n)).to.equal(true); }
+      review.click();
+      b.querySelector('button[aria-label="Remove Screenshot 3"]').click();
+      shutter.click();
+      expect(await until(() => review.textContent.trim() === '3')).to.equal(true);
+      expect([...b.querySelectorAll('.x3fb-tile > button:last-child')].map(x => x.getAttribute('aria-label'))).to.deep.equal(['Remove Screenshot 1', 'Remove Screenshot 2', 'Remove Screenshot 4']);
+      btn(b, 'Done').click();
+      type(d, 'x');
+      await send(d);
+      expect(reports[0].attachments.map(a => a.file.name)).to.deep.equal(['app-screenshot-1.png', 'app-screenshot-2.png', 'app-screenshot-4.png']);
+    });
+
+    describe('starts from the press', () => {
+      const startable = o => { const s = session(o); s.calls0 = []; s.start = arg => { s.calls0.push(arg); return o?.startFail ? Promise.reject(new DOMException('x', o.startFail)) : Promise.resolve(); }; return s; };
+      it('asks the browser inside the click; once it agrees the composer steps aside and the toolbar says what to do', async () => {
+        const s = startable();
+        const {d} = await make({capture: s});
+        choose(d, 'Capture app view');
+        expect(s.calls0).to.have.length(1); // synchronously, inside the press
+        expect(await until(() => bar()?.isConnected)).to.equal(true);
+        expect(shown(d)).to.equal(false);
+        expect([...bar().querySelectorAll('.x3fb-note')].map(n => n.textContent)).to.include('Use the app, then press Capture. Done returns to your report.');
+        expect(document.activeElement).to.equal(btn(bar(), 'Capture'));
+        btn(bar(), 'Done').click();
+      });
+
+      it('a refusal keeps the composer open, with the message in the strip and focus on (+)', async () => {
+        const {d} = await make({capture: startable({startFail: 'NotAllowedError'})});
+        type(d, 'draft');
+        choose(d, 'Capture app view');
+        expect(await until(() => attErr(d).textContent !== '')).to.equal(true);
+        expect(shown(d)).to.equal(true);
+        expect(bar()).to.equal(null);
+        expect(attErr(d).textContent).to.match(/did not start/);
+        expect(await until(() => document.activeElement === plus(d))).to.equal(true);
+        expect(box(d).value).to.equal('draft');
+      });
+    });
   });
 
   describe('the draft', () => {
-    const reopen = async (o = {}) => { const x = await make(o); return x; };
-
     it('is kept in IndexedDB: text after a pause, attachments at once', async () => {
-      const {fb, d} = await make();
+      const {fb, d} = await make({types: [{value: 'bug', label: 'Bug'}, {value: 'ui', label: 'UI'}]});
       expect(fb.persistent).to.equal(true);
       await pickInto(inputs(d)[0], file('a.log'));
       expect(await until(async () => { try { return !!(await stored()); } catch { return false; } }, 1500) || (await stored())).to.be.ok;
       expect((await stored()).attachments.map(a => a.name)).to.deep.equal(['a.log']);
-      $(d, 'textarea').value = 'typing'; $(d, 'textarea').dispatchEvent(new Event('input'));
+      type(d, 'typing');
       expect((await stored()).message).to.equal('');
       await sleep(600);
       expect((await stored()).message).to.equal('typing');
-      d.querySelectorAll('input[type=radio]')[1].click();
+      d.querySelectorAll('.x3fb-kinds button')[1].click();
       await sleep(600);
       expect((await stored()).type).to.equal('ui');
     });
 
-    it('is restored when the form opens again, attachments and previews included, in a new page session', async () => {
+    it('is restored when the composer opens again, attachments and previews included, in a new page session', async () => {
       const a = await make();
-      $(a.d, 'textarea').value = 'half done';
-      $(a.d, 'textarea').dispatchEvent(new Event('input'));
-      a.d.querySelectorAll('input[type=radio]')[2].click();
+      type(a.d, 'half done');
       await pickInto(inputs(a.d)[1], await png('shot.png'));
       a.fb.dispose(); drivers.pop(); // the page closes: pending writes finish
       await sleep(100);
-      const {d, reports} = await reopen();
-      expect($(d, 'textarea').value).to.equal('half done');
-      expect(d.querySelectorAll('input[type=radio]:checked')[0].value).to.equal('feature');
-      const items = [...$(d, '.x3fb-files').children];
-      expect(items.map(i => i.querySelector('b').textContent)).to.deep.equal(['shot.png']);
-      expect(items[0].querySelector('img.x3fb-thumb').src).to.match(/^blob:/);
-      expect(btn(d, 'Discard draft').hidden).to.equal(false);
+      const {d, reports} = await make();
+      expect(box(d).value).to.equal('half done');
+      expect(names(d)).to.deep.equal(['shot.png']);
+      expect($(d, '.x3fb-files img').src).to.match(/^blob:/);
+      expect(more(d).hidden).to.equal(false);
       await send(d);
       expect(reports[0].attachments[0].file).to.be.instanceOf(File);
       expect(reports[0].attachments[0].kind).to.equal('screenshot');
@@ -492,46 +807,68 @@ describe('@3sln/ui/feedback', () => {
 
     it('a successful submit clears it', async () => {
       const a = await make();
-      $(a.d, 'textarea').value = 'sent';
+      type(a.d, 'sent');
       await pickInto(inputs(a.d)[0], file('a.log'));
       await send(a.d);
       expect(await stored()).to.equal(null);
       a.fb.dispose(); drivers.pop();
-      const {d} = await reopen();
-      expect($(d, 'textarea').value).to.equal('');
-      expect(btn(d, 'Discard draft').hidden).to.equal(true);
+      const {d} = await make();
+      expect(box(d).value).to.equal('');
+      expect(more(d).hidden).to.equal(true);
     });
 
     it('a failed submit keeps it', async () => {
       const a = await make({submit: async () => { throw new Error('no'); }});
-      $(a.d, 'textarea').value = 'keep';
+      type(a.d, 'keep');
       await send(a.d);
       await sleep(500);
       expect((await stored()).message).to.equal('keep');
     });
 
-    it('Discard draft asks first, then clears the form and the store and focuses the message', async () => {
+    it('Discard draft is in the ⋯ menu while there is a draft: it asks first, then clears the composer and the store and focuses the box', async () => {
       const {d} = await make();
-      $(d, 'textarea').value = 'throw away';
-      $(d, 'textarea').dispatchEvent(new Event('input'));
+      expect(more(d).hidden).to.equal(true);
+      type(d, 'throw away');
       await pickInto(inputs(d)[0], file('a.log'));
-      btn(d, 'Discard draft').click();
-      expect(await until(() => [...document.querySelectorAll('dialog[open]')].some(x => x !== d))).to.equal(true);
-      const confirm = [...document.querySelectorAll('dialog[open]')].find(x => x !== d);
-      expect(confirm.textContent).to.match(/Discard this draft/);
-      // cancelling keeps everything
-      confirm.querySelector('button[value=cancel]').click();
+      expect(more(d).hidden).to.equal(false);
+      expect(more(d).getAttribute('aria-label')).to.equal('More actions');
+      const confirmOpen = () => [...document.querySelectorAll('dialog[open]')][0];
+      const discard = () => {
+        more(d).click();
+        expect(menuOf(d).open).to.equal(true);
+        expect([...menuOf(d).querySelectorAll('button')].map(b => b.textContent.trim())).to.deep.equal(['Discard draft']);
+        btn(menuOf(d), 'Discard draft').click();
+      };
+      discard();
+      expect(await until(() => confirmOpen())).to.equal(true);
+      expect(confirmOpen().textContent).to.match(/Discard this draft/);
+      confirmOpen().querySelector('button[value=cancel]').click(); // cancelling keeps everything
       await sleep(250);
-      expect($(d, 'textarea').value).to.equal('throw away');
-      btn(d, 'Discard draft').click();
-      await until(() => [...document.querySelectorAll('dialog[open]')].some(x => x !== d));
-      [...document.querySelectorAll('dialog[open]')].find(x => x !== d).querySelector('button[value=ok]').click();
-      expect(await until(() => $(d, 'textarea').value === '')).to.equal(true);
-      expect($(d, '.x3fb-files').children).to.have.length(0);
-      expect(btn(d, 'Discard draft').hidden).to.equal(true);
+      expect(box(d).value).to.equal('throw away');
+      expect(shown(d), 'a press in the confirm is not a press outside').to.equal(true);
+      discard();
+      await until(() => confirmOpen());
+      confirmOpen().querySelector('button[value=ok]').click();
+      expect(await until(() => box(d).value === '')).to.equal(true);
+      expect(names(d)).to.have.length(0);
+      expect(more(d).hidden).to.equal(true);
       expect(await stored()).to.equal(null);
-      await until(() => document.activeElement === $(d, 'textarea'));
-      expect(document.activeElement).to.equal($(d, 'textarea'));
+      expect(await until(() => document.activeElement === box(d))).to.equal(true);
+      expect(shown(d)).to.equal(true);
+    });
+
+    it('a real press in the confirm keeps the composer open', async () => {
+      const {d} = await make();
+      type(d, 'throw away');
+      more(d).click();
+      btn(menuOf(d), 'Discard draft').click();
+      expect(await until(() => document.querySelector('dialog[open]'))).to.equal(true);
+      const no = document.querySelector('dialog[open] button[value=cancel]').getBoundingClientRect();
+      await executeServerCommand('mouse', {type: 'click', x: no.left + no.width / 2, y: no.top + no.height / 2});
+      expect(await until(() => !document.querySelector('dialog[open]'))).to.equal(true);
+      await sleep(100);
+      expect(shown(d)).to.equal(true);
+      expect(box(d).value).to.equal('throw away');
     });
 
     it('works without IndexedDB: the draft stays in memory', async () => {
@@ -540,14 +877,13 @@ describe('@3sln/ui/feedback', () => {
       try {
         const {fb, d, reports} = await make();
         expect(fb.persistent).to.equal(false);
-        $(d, 'textarea').value = 'memory';
-        $(d, 'textarea').dispatchEvent(new Event('input'));
+        type(d, 'memory');
         await pickInto(inputs(d)[0], file('a.log'));
         fb.close();
         await sleep(30);
         await fb.open();
-        expect($(d, 'textarea').value).to.equal('memory');
-        expect($(d, '.x3fb-files').children).to.have.length(1);
+        expect(box(d).value).to.equal('memory');
+        expect(names(d)).to.have.length(1);
         await send(d);
         expect(reports[0].message).to.equal('memory');
         expect(reports[0].attachments).to.have.length(1);
@@ -559,7 +895,7 @@ describe('@3sln/ui/feedback', () => {
       indexedDB.open = () => { throw new DOMException('blocked', 'SecurityError'); };
       try {
         const {fb, d, reports} = await make();
-        $(d, 'textarea').value = 'still works';
+        type(d, 'still works');
         await pickInto(inputs(d)[0], file('a.log'));
         await send(d);
         expect(reports[0].message).to.equal('still works');
@@ -567,44 +903,116 @@ describe('@3sln/ui/feedback', () => {
       } finally { indexedDB.open = real; }
     });
 
-    it('addToDraft appends, keeps the first files that fit, says how many were left out and opens the form', async () => {
+    it('addToDraft appends, keeps the first files that fit, says how many were left out and opens with focus in the box and the new attachment in the strip', async () => {
       const {fb, d} = await make({maxFiles: 3});
       fb.close();
       await pickInto(inputs(d)[0], file('first.log'));
       const r = await fb.addToDraft([await png('1.png'), await png('2.png'), await png('3.png'), await png('4.png')]);
       expect(r).to.deep.equal({added: 2, rejected: 2});
-      expect(d.open).to.equal(true);
-      expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['first.log', '1.png', '2.png']);
-      const err = $(d, '.x3fb-aerr, .x3fb-files').previousElementSibling;
-      expect(err.getAttribute('role')).to.equal('alert');
-      expect(err.textContent).to.equal('Not added: 3.png, 4.png, over the limit of 3 files.');
+      expect(shown(d)).to.equal(true);
+      expect(names(d)).to.deep.equal(['first.log', '1.png', '2.png']);
+      expect(attErr(d).getAttribute('role')).to.equal('alert');
+      expect(attErr(d).textContent).to.equal('Not added: 3.png, 4.png, over the limit of 3 files.');
+      expect(await until(() => document.activeElement === box(d))).to.equal(true);
+      const strip = $(d, '.x3fb-files').getBoundingClientRect(), last = $(d, '.x3fb-files li:last-child').getBoundingClientRect();
+      expect(last.right).to.be.at.most(strip.right + 1);
       expect((await stored()).attachments.map(a => [a.name, a.kind])).to.deep.equal([['first.log', 'file'], ['1.png', 'screenshot'], ['2.png', 'screenshot']]);
     });
 
-    it('addToDraft works before the form has ever opened, and its screenshots are in the report', async () => {
+    it('addToDraft works before the composer has ever opened, and its screenshots are in the report', async () => {
       const reports = [];
       const fb = installFeedback(ui, {submit: async r => { reports.push(r); }, capture: false});
       drivers.push(fb);
       const r = await fb.addToDraft([await png('shared.png')], {kind: 'screenshot'});
       expect(r.added).to.equal(1);
-      const d = fb.dialog;
-      expect(d.open).to.equal(true);
-      $(d, 'textarea').value = 'from a share';
+      const d = fb.surface;
+      expect(shown(d)).to.equal(true);
+      type(d, 'from a share');
       await send(d);
       expect(reports[0].attachments.map(a => [a.kind, a.file.name])).to.deep.equal([['screenshot', 'shared.png']]);
     });
 
-    it('another tab\'s change shows when the form opens and when the window regains focus', async () => {
-      const {fb, d} = await make();
+    it('another tab\'s change shows when the composer opens and when the window regains focus', async () => {
+      const {fb, d} = await make({types: [{value: 'bug', label: 'Bug'}, {value: 'ui', label: 'UI'}]});
       fb.close();
       await sleep(30);
       await rawDraft({type: 'ui', message: 'from tab B', attachments: [], updated: Date.now() + 5});
       await fb.open();
-      expect($(d, 'textarea').value).to.equal('from tab B');
-      expect(d.querySelectorAll('input[type=radio]:checked')[0].value).to.equal('ui');
+      expect(box(d).value).to.equal('from tab B');
+      expect(d.querySelectorAll('.x3fb-kinds button')[1].getAttribute('aria-pressed')).to.equal('true');
       await rawDraft({type: 'bug', message: 'tab B again', attachments: [], updated: Date.now() + 9000});
       window.dispatchEvent(new Event('focus'));
-      expect(await until(() => $(d, 'textarea').value === 'tab B again')).to.equal(true);
+      expect(await until(() => box(d).value === 'tab B again')).to.equal(true);
+    });
+
+    it('files that arrive while a send is in flight stay in the draft, and the thanks says so', async () => {
+      let release; const sent = [];
+      const {fb, d} = await make({submit: r => new Promise(res => { sent.push(r); release = res; })});
+      type(d, 'It breaks');
+      await pickInto(inputs(d)[0], file('log.txt'));
+      await send(d);
+      fb.close();
+      const r = await fb.addToDraft([await png('shared.png')]);
+      expect(r.added).to.equal(1);
+      expect(sent[0].attachments.map(a => a.file.name)).to.deep.equal(['log.txt']);
+      release(); await sleep(80);
+      const left = await stored();
+      expect(left.message).to.equal('');
+      expect(left.attachments.map(a => a.name)).to.deep.equal(['shared.png']);
+      expect(names(d)).to.deep.equal(['shared.png']);
+      expect($(d, '.x3fb-ok').hidden).to.equal(false);
+      expect($(d, '.x3fb-ok p:last-of-type').textContent).to.equal('1 screenshot kept for your next report.');
+      btn(d, 'Done').click();
+      await until(() => !shown(d));
+    });
+
+    it('with a toast driver the toast says what was kept', async () => {
+      const toasts = []; let release;
+      const {fb, d} = await make({toast: {show: m => toasts.push(m)}, submit: () => new Promise(r => { release = r; })});
+      type(d, 'hi');
+      await send(d);
+      await fb.addToDraft([file('a.log'), file('b.log')], {kind: 'file'});
+      release(); await sleep(80);
+      expect(toasts).to.deep.equal(['Thanks, your feedback was sent. 2 attachments kept for your next report.']);
+      expect((await stored()).attachments).to.have.length(2);
+    });
+  });
+
+  describe('a send never erases what another tab added', () => {
+    // "Another tab" is a direct write to the shared IndexedDB draft while this tab's send is in flight.
+    const otherTab = async change => { const d = await stored(); await rawDraft({...d, ...change(d), updated: Date.now() + 1}); };
+    it('keeps an attachment another tab added, and says so; the sent one goes', async () => {
+      let release; const toasts = [];
+      const {d} = await make({toast: {show: m => toasts.push(m)}, submit: () => new Promise(r => { release = r; })});
+      type(d, 'It breaks');
+      await pickInto(inputs(d)[0], file('mine.log'));
+      await send(d);
+      await otherTab(x => ({attachments: [...x.attachments, {id: 'from-tab-b', kind: 'file', file: file('theirs.log'), name: 'theirs.log', src: 'file'}]}));
+      release(); await sleep(150);
+      const left = await stored();
+      expect(left.attachments.map(a => a.name)).to.deep.equal(['theirs.log']);
+      expect(left.message).to.equal('');
+      expect(toasts).to.deep.equal(['Thanks, your feedback was sent. 1 attachment kept for your next report.']);
+      expect(names(d)).to.deep.equal(['theirs.log']);
+    });
+
+    it('keeps text another tab typed after the submit', async () => {
+      let release;
+      const {d} = await make({toast: {show() {}}, submit: () => new Promise(r => { release = r; })});
+      type(d, 'It breaks');
+      await send(d);
+      await otherTab(() => ({message: 'It breaks, and also this'}));
+      release(); await sleep(150);
+      expect((await stored()).message).to.equal('It breaks, and also this');
+      expect(box(d).value).to.equal('It breaks, and also this');
+    });
+
+    it('an unchanged draft is deleted', async () => {
+      const {d} = await make({toast: {show() {}}});
+      type(d, 'hi');
+      await pickInto(inputs(d)[0], file('a.log'));
+      await send(d); await sleep(100);
+      expect(await stored()).to.equal(null);
     });
   });
 
@@ -623,7 +1031,6 @@ describe('@3sln/ui/feedback', () => {
       expect(handleShare(e, {action: '/share', app: ui.app, redirect: location.pathname + location.search})).to.equal(true);
       return res;
     };
-    const names = d => [...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent);
 
     it('the service worker answers with a 303 to the app carrying the marker', async () => {
       const res = await share(await png('s.png'));
@@ -631,16 +1038,15 @@ describe('@3sln/ui/feedback', () => {
       expect(new URL(res.headers.get('location')).searchParams.get('x3ui-feedback')).to.equal('shared');
     });
 
-    it('drainShared adds the files to the draft already started and opens the form', async () => {
+    it('drainShared adds the files to the draft already started and opens the composer', async () => {
       const {fb, d} = await make();
-      $(d, 'textarea').value = 'half written';
-      $(d, 'textarea').dispatchEvent(new Event('input'));
+      type(d, 'half written');
       await pickInto(inputs(d)[0], file('first.log'));
       fb.close();
       await share(await png('s1.png'), await png('s2.png'));
       expect(await fb.drainShared()).to.deep.equal({added: 2, rejected: 0});
-      expect(d.open).to.equal(true);
-      expect($(d, 'textarea').value).to.equal('half written');
+      expect(shown(d)).to.equal(true);
+      expect(box(d).value).to.equal('half written');
       expect(names(d)).to.deep.equal(['first.log', 's1.png', 's2.png']);
       expect((await stored()).attachments.map(a => [a.name, a.kind])).to.deep.equal([['first.log', 'file'], ['s1.png', 'screenshot'], ['s2.png', 'screenshot']]);
     });
@@ -651,7 +1057,7 @@ describe('@3sln/ui/feedback', () => {
       await share(await png('1.png'), await png('2.png'), await png('3.png'));
       expect(await fb.drainShared()).to.deep.equal({added: 2, rejected: 1});
       expect(names(d)).to.deep.equal(['1.png', '2.png']);
-      expect($(d, '.x3fb-files').previousElementSibling.textContent).to.equal('Not added: 3.png, over the limit of 2 files.');
+      expect(attErr(d).textContent).to.equal('Not added: 3.png, over the limit of 2 files.');
     });
 
     it('takes each file once, however many callers ask', async () => {
@@ -668,8 +1074,8 @@ describe('@3sln/ui/feedback', () => {
       history.replaceState(null, '', `${location.pathname}?keep=1&x3ui-feedback=shared`);
       const fb = installFeedbackOnce({}, []);
       drivers.push(fb);
-      expect(await until(() => fb.dialog?.open)).to.equal(true);
-      expect(names(fb.dialog)).to.deep.equal(['launch.png']);
+      expect(await until(() => fb.surface && shown(fb.surface))).to.equal(true);
+      expect(names(fb.surface)).to.deep.equal(['launch.png']);
       expect(await until(() => !location.search.includes('x3ui-feedback'))).to.equal(true);
       expect(new URL(location.href).searchParams.get('keep')).to.equal('1');
     });
@@ -696,13 +1102,13 @@ describe('@3sln/ui/feedback', () => {
       drivers.push(fb);
       await share(await png('queued.png'));
       consumer({targetURL: `${location.origin}${location.pathname}?x3ui-feedback=shared`});
-      expect(await until(() => fb.dialog?.open)).to.equal(true);
-      expect(names(fb.dialog)).to.deep.equal(['queued.png']);
+      expect(await until(() => fb.surface && shown(fb.surface))).to.equal(true);
+      expect(names(fb.surface)).to.deep.equal(['queued.png']);
       fb.dispose(); // the consumer is released
       await share(await png('late.png'));
       consumer({targetURL: `${location.origin}${location.pathname}?x3ui-feedback=shared`});
       await sleep(60);
-      expect(document.querySelector('dialog.x3fb')).to.equal(null);
+      expect(document.querySelector('x3ui-popover.x3fb')).to.equal(null);
     });
 
     it('where IndexedDB cannot be opened nothing is added and nothing breaks', async () => {
@@ -712,382 +1118,279 @@ describe('@3sln/ui/feedback', () => {
       indexedDB.open = () => { throw new DOMException('blocked', 'SecurityError'); };
       try {
         expect(await fb.drainShared()).to.deep.equal({added: 0, rejected: 0});
-        expect(d.open).to.equal(false);
+        expect(shown(d)).to.equal(false);
       } finally { indexedDB.open = real; }
     });
   });
 
   describe('command', () => {
-    it('registers feedback.open with Alt+Shift+F and opens the form; disposing removes it', async () => {
+    it('registers feedback.open with Alt+Shift+F and opens the composer at the invoker; disposing removes it', async () => {
       const fb = installFeedback(ui, {submit: async () => {}, capture: false});
       drivers.push(fb);
       const s = ui.commands.get('feedback.open');
       expect(s.label).to.equal('Send feedback');
       expect(ui.commands.keysOf?.('feedback.open') ?? s.keys).to.deep.equal(['Alt+Shift+F']);
-      ui.commands.invoke('feedback.open');
-      expect(await until(() => fb.dialog?.open)).to.equal(true);
-      fb.close();
-      expect(fb.isOpen).to.equal(false);
+      const a = document.body.appendChild(Object.assign(document.createElement('button'), {textContent: 'Feedback'}));
+      a.style.cssText = 'position:fixed;left:30px;top:30px';
+      try {
+        ui.commands.invoke('feedback.open', undefined, {source: 'control', invoker: a});
+        expect(await until(() => fb.surface && shown(fb.surface))).to.equal(true);
+        const r = fb.surface.getBoundingClientRect(), ar = a.getBoundingClientRect();
+        expect(r.top, 'under its invoker').to.be.at.least(ar.bottom);
+        expect(Math.abs(r.left - ar.left), 'lined up with it').to.be.below(2);
+        fb.close();
+        expect(fb.isOpen).to.equal(false);
+      } finally { a.remove(); }
       fb.dispose(); drivers.pop();
       expect(ui.commands.get('feedback.open')).to.equal(null);
     });
   });
 
-  it('is translated: the title follows the page language', async () => {
+  it('is translated: the header follows the page language', async () => {
     document.documentElement.lang = 'es';
     const {d} = await make();
-    expect(await until(() => document.getElementById(d.getAttribute('aria-labelledby')).textContent === 'Enviar comentarios', 3000)).to.equal(true);
+    expect(await until(() => document.getElementById(d.getAttribute('aria-labelledby')).textContent === 'Comentarios', 3000)).to.equal(true);
+    expect(box(d).placeholder).to.equal('Escribe tus comentarios…');
   });
 
-  it('on a narrow screen the form is a bottom sheet', async () => {
-    const {fb, d} = await make();
-    expect(d.dataset.presentation).to.equal(innerWidth < ui.breakpoints.compact ? 'sheet' : 'dialog');
-    fb.close();
-  });
-});
+  describe('closing and focus', () => {
+    const opener = () => { const b = document.body.appendChild(document.createElement('button')); b.textContent = 'Report a problem'; b.style.cssText = 'position:fixed;left:20px;top:20px'; return b; };
 
-describe('@3sln/ui/feedback trial round 1', () => {
-  const live = d => $(d, '[role=status]');
-  const ids = el => (el.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map(i => document.getElementById(i));
-
-  describe('focus never falls to the page', () => {
-    it('a picker keeps focus on the button that opened it, even while files are being prepared, and says what was added', async () => {
-      let release;
-      const {d} = await make({attach: files => new Promise(r => { release = () => r(files); })});
-      const shot = btn(d, 'Add screenshot'), files = btn(d, 'Attach files');
-      shot.focus();
-      await pickInto(inputs(d)[1], await png('one.png'));
-      expect(shot.disabled).to.equal(false);
-      expect(shot.getAttribute('aria-disabled')).to.equal('true');
-      expect(document.activeElement).to.equal(shot);
-      release(); await sleep(30);
-      expect(shot.getAttribute('aria-disabled')).to.equal('false');
-      expect(document.activeElement).to.equal(shot);
-      expect(live(d).textContent).to.equal('Added: one.png.');
-      files.focus();
-      await pickInto(inputs(d)[0], file('log.txt'));
-      release(); await sleep(30);
-      expect(document.activeElement).to.equal(files);
+    it('a click outside closes it and keeps the draft (desktop light dismiss)', async () => {
+      const a = opener();
+      try {
+        a.focus();
+        const {fb, d} = await make({}, a);
+        type(d, 'half');
+        await executeServerCommand('mouse', {type: 'click', x: innerWidth - 20, y: innerHeight - 20});
+        expect(await until(() => !shown(d))).to.equal(true);
+        await fb.open({anchor: a});
+        expect(box(d).value).to.equal('half');
+      } finally { a.remove(); }
     });
 
-    it('focus that was lost while the files were prepared returns to the opener', async () => {
-      const {d} = await make();
-      const files = btn(d, 'Attach files');
-      files.focus();
-      files.blur();
-      await pickInto(inputs(d)[0], file('log.txt'));
-      expect(document.activeElement).to.equal(files);
+    it('Escape returns focus to the anchor, even when something else had focus', async () => {
+      const a = opener(), other = document.body.appendChild(document.createElement('input'));
+      try {
+        other.focus();
+        const {d} = await make({}, a);
+        expect(await until(() => document.activeElement === box(d))).to.equal(true);
+        await sendKeys({press: 'Escape'});
+        expect(await until(() => !shown(d))).to.equal(true);
+        expect(document.activeElement).to.equal(a);
+      } finally { a.remove(); other.remove(); }
     });
 
-    it('Add screenshot takes images only: a file of another kind is refused with the reason and nothing is added', async () => {
-      const {d} = await make();
-      await pickInto(inputs(d)[1], file('notes.txt'), await png('ok.png'));
-      expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['ok.png']);
-      expect($(d, '.x3fb-files').previousElementSibling.textContent).to.equal('notes.txt is not an image. Use Attach files for other files.');
-      await pickInto(inputs(d)[0], file('notes.txt'));
-      expect($(d, '.x3fb-files').children).to.have.length(2);
+    for (const how of ['Escape', 'Send']) {
+      it(`after a capture session, ${how} returns focus to the element that opened it`, async () => {
+        const a = opener();
+        try {
+          a.focus();
+          const fb = installFeedbackOnce({capture: session(), toast: {show() {}}}, []);
+          drivers.push(fb);
+          await fb.open();
+          const d = fb.surface;
+          type(d, 'hi');
+          choose(d, 'Capture app view');
+          const shutter = btn(bar(), 'Capture'), review = bar().querySelector('[aria-controls]');
+          shutter.click(); expect(await until(() => review.textContent.trim() === '1')).to.equal(true);
+          btn(bar(), 'Done').click();
+          await sleep(60);
+          expect(shown(d)).to.equal(true);
+          if (how === 'Escape') box(d).dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+          else await send(d);
+          await sleep(120);
+          expect(shown(d)).to.equal(false);
+          expect(document.activeElement).to.equal(a);
+        } finally { a.remove(); }
+      });
+    }
+
+    it('an opener from an earlier opening is not reused when nothing had focus', async () => {
+      const a = opener();
+      try {
+        a.focus();
+        const {fb} = await make({capture: false});
+        fb.close(); await sleep(50);
+        expect(document.activeElement).to.equal(a);
+        a.blur();
+        await fb.open();
+        fb.close(); await sleep(50);
+        expect(document.activeElement).to.not.equal(a);
+      } finally { a.remove(); }
     });
 
-    it('toolbar: the limit is explained, announced once, and focus moves from Capture to the count; Escape still ends the session', async () => {
-      const {d} = await make({capture: session(), maxFiles: 2});
-      btn(d, 'Capture app view').click();
-      const b = bar(), shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]'), status = b.querySelector('[role=status]');
-      const note = b.querySelectorAll('.x3fb-note')[0];
-      expect(note.textContent).to.equal('');
-      shutter.focus(); shutter.click();
-      expect(await until(() => review.textContent.trim() === '1')).to.equal(true);
-      expect(document.activeElement).to.equal(shutter);
-      shutter.click();
-      expect(await until(() => review.textContent.trim() === '2')).to.equal(true);
-      expect(shutter.getAttribute('aria-disabled')).to.equal('true');
-      expect(note.textContent).to.equal('Attachment limit reached (2). Remove a screenshot in the previews, or press Done.');
-      expect(status.textContent).to.equal(note.textContent);
-      expect(document.activeElement).to.equal(review);
-      b.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
-      expect(b.isConnected).to.equal(false);
-    });
-
-    it('toolbar: previews take focus on open, a removal leaves it on a neighbouring tile, the last removal returns to Capture, and the count gets focus back on close', async () => {
-      const {d} = await make({capture: session()});
-      btn(d, 'Capture app view').click();
-      const b = bar(), shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
-      for (const n of ['1', '2', '3']) { shutter.click(); expect(await until(() => review.textContent.trim() === n)).to.equal(true); }
-      review.click();
-      const gal = b.querySelector('.x3fb-gal'), view = () => [...gal.querySelectorAll('.x3fb-tile > button:first-child')];
-      expect(gal.contains(document.activeElement)).to.equal(true);
-      expect(document.activeElement).to.equal(view()[0]);
-      view()[1].click(); // choosing a tile keeps focus on it although the tiles are rebuilt
-      expect(document.activeElement).to.equal(view()[1]);
-      expect(view()[1].getAttribute('aria-pressed')).to.equal('true');
-      gal.querySelector('button[aria-label="Remove Screenshot 2"]').click();
-      expect(document.activeElement).to.equal(view()[1]); // the tile that took its place
-      expect(view()[1].getAttribute('aria-label')).to.equal('View Screenshot 3');
-      gal.querySelector('button[aria-label="Remove Screenshot 3"]').click();
-      expect(document.activeElement).to.equal(view()[0]); // none after it: the one before
-      gal.querySelector('button[aria-label="Remove Screenshot 1"]').click();
-      expect(gal.hidden).to.equal(true);
-      expect(document.activeElement).to.equal(shutter);
-      shutter.click();
-      expect(await until(() => review.textContent.trim() === '1')).to.equal(true);
-      review.click();
-      expect(gal.contains(document.activeElement)).to.equal(true);
-      b.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
-      expect(document.activeElement).to.equal(review);
-      btn(b, 'Done').click();
-    });
-
-    it('a full draft says why Capture app view will not start, and the browser is not asked', async () => {
-      const {d} = await make({capture: session(), maxFiles: 1});
-      await pickInto(inputs(d)[0], file('log.txt'));
-      btn(d, 'Capture app view').click();
-      expect(d.open).to.equal(true);
-      expect($(d, '.x3fb-err[id$="-ce"]').textContent).to.equal('Attachment limit reached (1). Remove one to capture more.');
-      expect(bar()).to.equal(null);
-    });
-
-    it('the shortcut during a session moves focus to the toolbar', async () => {
-      const {fb, d} = await make({capture: session()});
-      btn(d, 'Capture app view').click();
-      const b = bar();
-      btn(b, 'Done').focus();
-      await fb.open();
-      expect(document.activeElement).to.equal(btn(b, 'Capture'));
-      expect(bar()).to.equal(b);
-      btn(b, 'Done').click();
-    });
-
-    it('sending: the message keeps focus, "Sending…" is a status outside the busy form, and the thanks heading names the dialog', async () => {
-      let release;
-      const {d} = await make({submit: () => new Promise(r => { release = r; })});
-      const textarea = $(d, 'textarea');
-      textarea.value = 'hi';
-      textarea.focus();
-      textarea.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true}));
-      await sleep(30);
-      expect(document.activeElement).to.equal(textarea);
-      expect(textarea.readOnly).to.equal(true);
-      expect(live(d).textContent).to.equal('Sending…');
-      expect($(d, 'form').contains(live(d))).to.equal(false);
-      release(); await sleep(30);
-      expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent).to.equal('Thank you for the feedback.');
-    });
-  });
-
-  describe('capture starts from the press', () => {
-    const startable = o => { const s = session(o); s.calls0 = []; s.start = arg => { s.calls0.push(arg); return o?.startFail ? Promise.reject(new DOMException('x', o.startFail)) : Promise.resolve(); }; return s; };
-
-    it('asks the browser inside the click; once it agrees the form steps aside and the toolbar says what to do', async () => {
-      const s = startable();
-      const {d} = await make({capture: s});
-      btn(d, 'Capture app view').click();
-      expect(s.calls0).to.have.length(1); // synchronously, inside the press
-      expect(await until(() => bar()?.isConnected)).to.equal(true);
-      expect(d.open).to.equal(false);
-      expect([...bar().querySelectorAll('.x3fb-note')].map(n => n.textContent)).to.include('Use the app, then press Capture. Done returns to your report.');
-      expect(document.activeElement).to.equal(btn(bar(), 'Capture'));
-      btn(bar(), 'Done').click();
-    });
-
-    it('a refusal keeps the form open, with the message by the button and focus on it', async () => {
-      const {d} = await make({capture: startable({startFail: 'NotAllowedError'})});
-      $(d, 'textarea').value = 'draft';
-      btn(d, 'Capture app view').click();
-      expect(await until(() => $(d, '.x3fb-err[id$="-ce"]').textContent !== '')).to.equal(true);
-      expect(d.open).to.equal(true);
-      expect(bar()).to.equal(null);
-      expect($(d, '.x3fb-err[id$="-ce"]').textContent).to.match(/did not start/);
-      expect(document.activeElement).to.equal(btn(d, 'Capture app view'));
-      expect(btn(d, 'Capture app view').hidden).to.equal(false);
-      expect($(d, 'textarea').value).to.equal('draft');
-    });
-  });
-
-  describe('the attach row', () => {
-    it('is one row of cells with no hint lines, and Discard is not in the footer', async () => {
-      const {d} = await make({capture: session()});
-      await pickInto(inputs(d)[0], file('a.log'));
-      const row = $(d, '.x3fb-add');
-      const opts = [...row.querySelectorAll('.x3fb-opt')];
-      expect(opts.map(o => o.querySelector('button').textContent.trim())).to.deep.equal(['Capture app view', 'Add screenshot', 'Attach files']);
-      expect(opts.map(o => o.querySelector('p')), 'no hint under any button').to.deep.equal([null, null, null]);
-      expect(getComputedStyle(row).display).to.equal('grid');
-      expect($(d, '.x3fb-foot').contains(btn(d, 'Discard draft'))).to.equal(false);
-      const order = [...d.querySelectorAll('button')].filter(b => !b.hidden);
-      expect(order.indexOf(btn(d, 'Discard draft'))).to.be.lessThan(order.indexOf(btn(d, 'Cancel')));
-      expect(order.indexOf(btn(d, 'Cancel'))).to.be.lessThan(order.indexOf(d.querySelector('button[type=submit]')));
-    });
-
-    it('the message is named by its question and described only by an error', async () => {
-      const {d} = await make();
-      const t = $(d, 'textarea');
-      expect(t.hasAttribute('placeholder')).to.equal(false);
-      expect(t.labels[0].textContent).to.equal('What happened, and what did you expect?');
-      expect(ids(t)).to.deep.equal([]);
-      await send(d);
-      expect(ids(t).map(e => e.textContent)).to.deep.equal(['Please describe your feedback.']);
-    });
-
-    it('Send shows its shortcut', async () => {
-      const {d} = await make();
-      const b = d.querySelector('button[type=submit]');
-      expect(b.getAttribute('aria-keyshortcuts')).to.equal('Control+Enter Meta+Enter');
-      expect(b.querySelector('kbd').textContent).to.match(/Ctrl|⌘/);
-    });
-  });
-
-  describe('sending and closing', () => {
     it('Escape during a send does not lose the result: the thanks come back (no toast)', async () => {
       let release;
       const {fb, d} = await make({submit: () => new Promise(r => { release = r; })});
-      $(d, 'textarea').value = 'hi';
+      type(d, 'hi');
       await send(d);
       fb.close();
-      expect(d.open).to.equal(false);
+      expect(shown(d)).to.equal(false);
       release(); await sleep(60);
-      expect(d.open).to.equal(true);
+      expect(shown(d)).to.equal(true);
       expect($(d, '.x3fb-ok').hidden).to.equal(false);
       expect(document.activeElement).to.equal(document.getElementById(d.getAttribute('aria-labelledby')));
     });
 
-    it('a failure after the form was closed brings it back with the error and the draft', async () => {
+    it('a failure after the composer was closed brings it back with the error and the draft', async () => {
       let fail;
       const {fb, d} = await make({submit: () => new Promise((_, r) => { fail = r; })});
-      $(d, 'textarea').value = 'keep';
+      type(d, 'keep');
       await send(d);
       fb.close();
       fail(new Error('Offline'));
       await sleep(60);
-      expect(d.open).to.equal(true);
-      expect(document.activeElement).to.equal($(d, '.x3fb-tail > .x3fb-err'));
-      expect($(d, 'textarea').value).to.equal('keep');
+      expect(shown(d)).to.equal(true);
+      expect(document.activeElement).to.equal(formErr(d));
+      expect(box(d).value).to.equal('keep');
     });
 
     it('with a toast driver the result of a closed send is a toast', async () => {
       const toasts = [];
       let release;
       const {fb, d} = await make({toast: {show: (m, o) => toasts.push([m, o?.kind])}, submit: () => new Promise(r => { release = r; })});
-      $(d, 'textarea').value = 'hi';
+      type(d, 'hi');
       await send(d);
       fb.close();
       release(); await sleep(60);
       expect(toasts).to.deep.equal([['Thanks, your feedback was sent.', 'success']]);
-      expect(d.open).to.equal(false);
+      expect(shown(d)).to.equal(false);
     });
 
-    it('closing with something in the draft says it was saved; an empty form says nothing', async () => {
+    it('closing with something in the draft says it was saved; an empty composer says nothing; the message goes when it reopens', async () => {
       const toasts = [];
-      const {fb, d} = await make({toast: {show: m => toasts.push(m)}});
+      let gone = 0;
+      const {fb, d} = await make({toast: {show: m => { toasts.push(m); return () => { gone++; }; }}});
       fb.close(); await sleep(60);
       expect(toasts).to.deep.equal([]);
       await fb.open();
-      $(d, 'textarea').value = 'half';
-      $(d, 'textarea').dispatchEvent(new Event('input'));
+      type(d, 'half');
       fb.close(); await sleep(60);
       expect(toasts).to.deep.equal(['Draft saved.']);
+      await fb.open();
+      expect(gone).to.equal(1);
     });
 
     it('without a toast driver the saved draft is announced on the page', async () => {
-      const {d} = await make();
-      $(d, 'textarea').value = 'half';
-      $(d, 'textarea').dispatchEvent(new Event('input'));
-      btn(d, 'Cancel').click();
+      const {fb, d} = await make();
+      type(d, 'half');
+      fb.close();
       await sleep(60);
       expect([...document.querySelectorAll('[role=status]')].map(e => e.textContent)).to.include('Draft saved.');
     });
-  });
 
-  describe('names', () => {
-    it('captures get distinct names that are never reused within a draft', async () => {
-      const {d, reports} = await make({capture: session()});
-      btn(d, 'Capture app view').click();
-      const b = bar(), shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
-      for (const n of ['1', '2', '3']) { shutter.click(); expect(await until(() => review.textContent.trim() === n)).to.equal(true); }
-      review.click();
-      b.querySelector('button[aria-label="Remove Screenshot 3"]').click();
-      shutter.click();
-      expect(await until(() => review.textContent.trim() === '3')).to.equal(true);
-      expect([...b.querySelectorAll('.x3fb-tile > button:last-child')].map(x => x.getAttribute('aria-label'))).to.deep.equal(['Remove Screenshot 1', 'Remove Screenshot 2', 'Remove Screenshot 4']);
-      btn(b, 'Done').click();
-      $(d, 'textarea').value = 'x';
-      await send(d);
-      expect(reports[0].attachments.map(a => a.file.name)).to.deep.equal(['app-screenshot-1.png', 'app-screenshot-2.png', 'app-screenshot-4.png']);
-    });
-  });
-
-  describe('opened by a share', () => {
-    it('shows the top of the form and the new attachment, and focus is on the title, not the message', async () => {
-      const {fb, d} = await make();
-      fb.close();
-      await fb.addToDraft([await png('shared.png')]);
-      expect(d.open).to.equal(true);
-      expect(document.activeElement).to.equal(document.getElementById(d.getAttribute('aria-labelledby')));
-      const r = d.getBoundingClientRect(), t = document.activeElement.getBoundingClientRect(), li = $(d, '.x3fb-files li:last-child').getBoundingClientRect(), body = $(d, '.x3fb-body').getBoundingClientRect();
-      expect(t.top, 'the title is on screen when the form fits').to.be.at.least(r.top - (d.scrollTop > 0 ? t.height : 0));
-      const foot = $(d, '.x3fb-tail').getBoundingClientRect();
-      expect(li.top).to.be.at.least(r.top - 1);
-      expect(li.bottom, 'the new attachment is above the pinned footer').to.be.at.most(foot.top + 1);
-    });
-  });
-
-  describe('layout', () => {
-    const sheetOf = async (o = {}) => {
-      const x = await make(o);
-      x.d.dataset.presentation = 'sheet';
-      return x;
-    };
-
-    it('the footer stays at the bottom while the sheet scrolls, and a keyboard inset shrinks the sheet so the title stays on screen', async () => {
-      const {d} = await sheetOf();
-      for (let i = 0; i < 5; i++) await pickInto(inputs(d)[0], file(`file-${i}.log`));
-      document.documentElement.style.setProperty('--x3-keyboard-inset', '300px');
-      try {
-        await sleep(50);
-        d.scrollTop = 0; // the sheet is the scroller: at its top the title and Close are on screen
-        const r = d.getBoundingClientRect(), body = $(d, '.x3fb-body');
-        expect(r.bottom).to.be.at.most(innerHeight - 300 + 1);
-        expect(r.top).to.be.at.least(0);
-        expect(r.height).to.be.at.most(innerHeight - 300);
-        for (const el of [document.getElementById(d.getAttribute('aria-labelledby'))]) {
-          const e = el.getBoundingClientRect();
-          expect(e.top).to.be.at.least(r.top);
-          expect(e.bottom).to.be.at.most(r.bottom);
-        }
-        expect(d.scrollHeight).to.be.greaterThan(d.clientHeight); // the sheet is the one scroller
-        expect(body.scrollHeight).to.equal(body.clientHeight);
-        const send = d.querySelector('button[type=submit]').getBoundingClientRect();
-        expect(send.bottom).to.be.at.most(r.bottom + 1); // Send and Cancel stay inside the sheet
-        d.scrollTop = 0;
-        expect(d.querySelector('button[type=submit]').getBoundingClientRect().top).to.equal(send.top);
-        d.scrollTop = d.scrollHeight;
-        expect(d.querySelector('button[type=submit]').getBoundingClientRect().top).to.equal(send.top); // pinned: scrolling does not move it
-      } finally { document.documentElement.style.removeProperty('--x3-keyboard-inset'); }
-    });
-
-    it('at 200% text the sheet scrolls only vertically: long labels wrap and nothing is wider than the sheet', async () => {
-      const {d} = await sheetOf({types: [{value: 'a', label: 'An exceptionally long kind of feedback that needs wrapping'}, {value: 'b', label: 'Other'}]});
-      const root = document.documentElement;
-      root.style.fontSize = '200%';
-      try {
-        d.style.inlineSize = '320px';
-        await pickInto(inputs(d)[0], file('a-very-long-file-name-that-would-push-the-sheet-sideways-if-it-could.log'));
-        await sleep(50);
-        const body = $(d, '.x3fb-body');
-        expect(d.scrollWidth).to.be.at.most(d.clientWidth);
-        expect(body.scrollWidth).to.be.at.most(body.clientWidth);
-        for (const el of d.querySelectorAll('.x3fb-body button, .x3fb-body .x3fb-type, .x3fb-body textarea')) {
-          if (el.hidden || !el.offsetParent) continue;
-          const e = el.getBoundingClientRect(), r = body.getBoundingClientRect();
-          expect(e.right, el.className || el.textContent).to.be.at.most(r.right + 1);
-        }
-      } finally { root.style.fontSize = ''; }
+    it('sending: the box keeps focus, "Sending…" is a status outside the busy form, and the thanks heading names the composer', async () => {
+      let release;
+      const {d} = await make({submit: () => new Promise(r => { release = r; })});
+      const t = box(d);
+      type(d, 'hi');
+      t.focus();
+      t.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true}));
+      await sleep(30);
+      expect(document.activeElement).to.equal(t);
+      expect(t.readOnly).to.equal(true);
+      expect($(d, '[role=status]').textContent).to.equal('Sending…');
+      expect($(d, 'form').contains($(d, '[role=status]'))).to.equal(false);
+      release(); await sleep(30);
+      expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent).to.equal('Thank you for the feedback.');
     });
   });
 });
 
-describe('@3sln/ui/feedback trial round 2', () => {
+describe('@3sln/ui/feedback placement', () => {
   const root = document.documentElement;
-  const status = () => [...document.querySelectorAll('[role=status]')].map(e => e.textContent);
-  // A phone: viewport size, text size and the keyboard (the inset and the visible height, as the viewport tracker writes them).
+  const anchorAt = css => { const b = document.body.appendChild(document.createElement('button')); b.textContent = 'Feedback'; b.style.cssText = `position:fixed;${css}`; return b; };
+  const placed = async d => { await until(() => d.style.top); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return d.getBoundingClientRect(); };
+
+  it('is a popover on desktop (no sheet), about 24rem wide, with a header and no grip', async () => {
+    const {d} = await make();
+    expect(d.presentation).to.equal('popover');
+    expect(d.getBoundingClientRect().width).to.be.within(22 * 16, 26 * 16);
+    expect($(d, '.x3fb-head').getBoundingClientRect().height).to.be.greaterThan(0);
+    expect(d.shadowRoot.querySelector('.grip').getBoundingClientRect().height).to.equal(0);
+  });
+
+  it('opens under a button near the top of the screen, lined up with its start edge', async () => {
+    const a = anchorAt('left:40px;top:40px');
+    try {
+      const {d} = await make({}, a);
+      const r = await placed(d), ar = a.getBoundingClientRect();
+      expect(r.top).to.be.at.least(ar.bottom);
+      expect(r.top - ar.bottom).to.be.below(16);
+      expect(Math.abs(r.left - ar.left)).to.be.below(2);
+    } finally { a.remove(); }
+  });
+
+  it('flips at the viewport edges: above a button near the bottom, its end edge lined up near the right, inside the viewport', async () => {
+    const a = anchorAt('right:10px;bottom:10px');
+    try {
+      const {d} = await make({}, a);
+      const r = await placed(d), ar = a.getBoundingClientRect();
+      expect(r.bottom).to.be.at.most(ar.top);
+      expect(ar.top - r.bottom).to.be.below(16);
+      expect(r.right).to.be.at.most(innerWidth);
+      expect(Math.abs(r.right - ar.right)).to.be.below(9); // shifted inside the margin at most
+      expect(r.top).to.be.at.least(0);
+    } finally { a.remove(); }
+  });
+
+  it('follows its anchor as the page scrolls', async () => {
+    const sc = document.body.appendChild(document.createElement('div'));
+    sc.style.cssText = 'position:fixed;left:0;top:0;width:300px;height:300px;overflow:auto';
+    sc.innerHTML = '<div style="height:900px;padding-top:60px"><button>Feedback</button></div>';
+    const a = sc.querySelector('button');
+    try {
+      const {d} = await make({}, a);
+      const r0 = await placed(d);
+      sc.scrollTop = 30;
+      expect(await until(() => Math.abs(d.getBoundingClientRect().top - (r0.top - 30)) < 2)).to.equal(true);
+    } finally { sc.remove(); }
+  });
+
+  it('with no anchor it sits at the top centre of the viewport', async () => {
+    const {d} = await make();
+    const r = d.getBoundingClientRect();
+    expect(Math.abs((r.left + r.right) / 2 - innerWidth / 2)).to.be.below(2);
+    expect(r.top).to.be.within(innerHeight * 0.08, innerHeight * 0.2);
+  });
+
+  it('a hidden anchor falls back to the top centre too', async () => {
+    const a = anchorAt('left:40px;top:40px;display:none');
+    try {
+      const {d} = await make({}, a);
+      const r = d.getBoundingClientRect();
+      expect(Math.abs((r.left + r.right) / 2 - innerWidth / 2)).to.be.below(2);
+    } finally { a.remove(); }
+  });
+
+  it('in RTL it lines up with the anchor\'s start (right) edge, and the Send arrow points the other way', async () => {
+    root.dir = 'rtl';
+    const a = anchorAt('right:40px;top:40px');
+    try {
+      const {d} = await make({}, a);
+      const r = await placed(d), ar = a.getBoundingClientRect();
+      expect(Math.abs(r.right - ar.right)).to.be.below(2);
+      expect(getComputedStyle(sendBtn(d).querySelector('x3ui-icon')).scale).to.equal('-1 1');
+      const plusR = plus(d).getBoundingClientRect(), sendR = sendBtn(d).getBoundingClientRect();
+      expect(plusR.left, '(+) at the start (right) of the box').to.be.greaterThan(sendR.left);
+    } finally { a.remove(); root.dir = ''; }
+  });
+
+  it('inside an open modal dialog it opens in that dialog', async () => {
+    const m = document.body.appendChild(document.createElement('dialog'));
+    m.innerHTML = '<button>ok</button>';
+    m.showModal();
+    try {
+      const {d} = await make({}, m.querySelector('button'));
+      expect(d.parentNode).to.equal(m);
+      expect(shown(d)).to.equal(true);
+    } finally { m.close(); m.remove(); }
+  });
+});
+
+describe('@3sln/ui/feedback on a phone', () => {
+  const root = document.documentElement;
   async function phone(w, h, {text = '', inset = 0} = {}) {
     await setViewport({width: w, height: h});
     await sleep(150);
@@ -1104,238 +1407,110 @@ describe('@3sln/ui/feedback trial round 2', () => {
     await sleep(100);
   }
   const settled = async d => { await Promise.all(d.getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); await sleep(30); };
-  const inside = (el, v, what, pad = 1) => {
-    const r = el.getBoundingClientRect();
-    expect(r.left, `${what} left`).to.be.at.least(-pad);
-    expect(r.right, `${what} right`).to.be.at.most(v.w + pad);
-    expect(r.top, `${what} top`).to.be.at.least(-pad);
-    expect(r.bottom, `${what} bottom`).to.be.at.most(v.vh + pad);
-  };
-  const within = (el, box, what) => {
-    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
-    expect(r.left, `${what} left`).to.be.at.least(b.left - 1);
-    expect(r.right, `${what} right`).to.be.at.most(b.right + 1);
-  };
-  const words = el => {
-    const out = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.parentElement.getClientRects().length) for (const m of n.data.matchAll(/\S+/g)) {
-      const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
-      out.push([m[0], new Set([...r.getClientRects()].map(x => Math.round(x.top / 3))).size]);
-    }
-    return out;
-  };
+  let after = null;
+  afterEach(async () => { after?.(); after = null; await restore(); });
 
-  describe('large text, narrow and landscape phones', () => {
-    const cases = [
-      ['320 wide, 200% text, keyboard', 320, 640, '200%', 200],
-      ['390 wide, 200% text, keyboard', 390, 844, '200%', 300],
-      ['landscape 844x390, 200% text', 844, 390, '200%', 0],
-      ['landscape 844x390, keyboard', 844, 390, '', 200],
-      ['landscape 844x390, 200% text, keyboard', 844, 390, '200%', 150],
-    ];
-    for (const [name, w, h, text, inset] of cases) {
-      it(`the form fits the visible viewport and Send stays reachable: ${name}`, async () => {
-        try {
-          const v = await phone(w, h, {text, inset});
-          const {d} = await make({types: [{value: 'a', label: 'An exceptionally long kind of feedback that needs wrapping'}, {value: 'b', label: 'Other'}]});
-          await pickInto(inputs(d)[0], file('a-very-long-file-name-that-would-push-the-sheet-sideways-if-it-could.log'));
-          await settled(d);
-          const body = $(d, '.x3fb-body'), sendBtn = d.querySelector('button[type=submit]');
-          inside(d, v, 'the dialog');
-          expect(d.scrollWidth, 'no sideways scroll').to.be.at.most(d.clientWidth);
-          expect(body.scrollWidth).to.be.at.most(body.clientWidth);
-          for (const b of d.querySelectorAll('button')) if (b.offsetParent) within(b, d, b.textContent.trim() || 'a button');
-          // the message is reachable: scrolled into view, some of it is inside the visible part of the body
-          const t = $(d, 'textarea');
-          t.scrollIntoView({block: 'nearest'});
-          const tr = t.getBoundingClientRect(), br = body.getBoundingClientRect();
-          expect(Math.min(tr.bottom, br.bottom, v.vh) - Math.max(tr.top, br.top, 0), 'visible part of the message').to.be.at.least(24);
-          // Send and Cancel: on screen (the dialog itself scrolls only when it cannot fit them with a usable body)
-          sendBtn.scrollIntoView({block: 'nearest'});
-          inside(sendBtn, v, 'Send');
-          btn(d, 'Cancel').scrollIntoView({block: 'nearest'});
-          inside(btn(d, 'Cancel'), v, 'Cancel');
-          if (!text) { // default text: nothing needs scrolling to reach Send, and the body keeps a usable height
-            d.scrollTop = 0;
-            expect(sendBtn.getBoundingClientRect().bottom).to.be.at.most(d.getBoundingClientRect().bottom + 1);
-            expect(body.clientHeight, 'the body keeps some height').to.be.at.least(48);
-          }
-        } finally { await restore(); }
-      });
-    }
-
-    it('footer labels never break inside a word: the buttons stack first', async () => {
-      try {
-        for (const [w, h] of [[320, 640], [390, 844]]) {
-          const v = await phone(w, h, {text: '200%'});
-          const {d} = await make();
-          await settled(d);
-          const measured = [...d.querySelectorAll('.x3fb-foot button')].filter(x => x.offsetParent).flatMap(words);
-          expect(measured.map(x => x[0]), 'the footer labels were measured').to.include.members(['Cancel', 'Send', 'feedback']);
-          for (const [word, lines] of measured) expect(lines, `"${word}" at ${w}`).to.equal(1);
-          inside(btn(d, 'Send feedback'), v, 'Send'); inside(btn(d, 'Cancel'), v, 'Cancel');
-          drivers.pop().dispose();
-        }
-      } finally { await restore(); }
-    });
-
-    for (const [name, w, h, text, inset] of cases) {
-      it(`the toolbar and the previews fit the visible viewport and Done stays reachable: ${name}`, async () => {
-        try {
-          const v = await phone(w, h, {text, inset});
-          const {d} = await make({capture: session()});
-          btn(d, 'Capture app view').click();
-          const b = bar(), shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
-          for (const n of ['1', '2', '3']) { shutter.click(); expect(await until(() => review.textContent.trim() === n, 3000), `shot ${n}`).to.equal(true); }
-          await sleep(60);
-          inside(b, v, 'the toolbar');
-          for (const x of b.querySelectorAll('[role=toolbar] button')) { inside(x, v, x.textContent.trim() || 'the count'); within(x, b, x.textContent.trim() || 'the count'); }
-          review.click(); await sleep(60);
-          expect(btn(b, 'Hide previews'), 'no Hide previews: the count toggles them').to.equal(undefined);
-          inside(b, v, 'the previews panel');
-          inside(btn(b, 'Done'), v, 'Done');
-          const pv = $(b, '.x3fb-pv');
-          expect(pv.scrollWidth).to.be.at.most(pv.clientWidth + 1);
-          for (const x of b.querySelectorAll('.x3fb-tile button, img.x3fb-big')) if (x.offsetParent) within(x, pv, 'a tile');
-          review.click();
-        } finally { await restore(); }
-      });
-    }
+  it('is a minimal bottom sheet: the grip, the chips, the strip and the box, docked right above the keyboard, as tall as its content', async () => {
+    const v = await phone(390, 844, {inset: 330});
+    const a = document.body.appendChild(document.createElement('button'));
+    try {
+      const {d} = await make({types: [{value: 'bug', label: 'Bug'}]}, a);
+      await pickInto(inputs(d)[0], file('a.log'));
+      await settled(d);
+      expect(d.presentation).to.equal('sheet');
+      const r = d.getBoundingClientRect();
+      expect(Math.abs(r.bottom - v.vh), 'docked on the keyboard').to.be.below(2);
+      expect(r.left).to.equal(0); expect(r.right).to.equal(v.w);
+      expect(r.height, 'only as tall as its content').to.be.below(260);
+      expect($(d, '.x3fb-head').getBoundingClientRect().height, 'no header').to.equal(0);
+      expect(d.shadowRoot.querySelector('.grip').getBoundingClientRect().height).to.be.at.least(44);
+      expect(d.shadowRoot.querySelector('.head').textContent, 'no sheet title').to.equal('');
+      expect(document.activeElement, 'opening focuses the box').to.equal(box(d));
+      const before = r.height;
+      type(d, 'one\ntwo\nthree');
+      await sleep(60);
+      expect(d.getBoundingClientRect().height, 'it grows with the box').to.be.greaterThan(before + 20);
+      expect(Math.abs(d.getBoundingClientRect().bottom - v.vh)).to.be.below(2);
+    } finally { a.remove(); }
   });
 
-  describe('the attach row', () => {
-    for (const [w, h] of [[1280, 800], [1024, 768], [390, 844], [320, 640]]) {
-      it(`${w} wide: three across, or one under another, never two and one`, async () => {
-        try {
-          await phone(w, h);
-          const {d} = await make({capture: session()});
-          const cells = [...d.querySelectorAll('.x3fb-opt')].filter(c => c.offsetParent);
-          expect(cells).to.have.length(3);
-          const rows = new Set(cells.map(c => Math.round(c.getBoundingClientRect().top / 4)));
-          expect(rows.size, `rows at ${w}`).to.equal(w >= 900 ? 1 : 3);
-        } finally { await restore(); }
-      });
-    }
+  it('Discard draft is the last item of the (+) menu while there is a draft', async () => {
+    await phone(390, 844);
+    const {d} = await make({capture: session()});
+    expect(offered(d)).to.deep.equal(['Capture app view', 'Screenshot', 'File']);
+    type(d, 'draft');
+    expect(offered(d)).to.deep.equal(['Capture app view', 'Screenshot', 'File', '-', 'Discard draft']);
   });
 
-  describe('files that arrive while a send is in flight', () => {
-    it('stay in the persisted draft when the send succeeds, and the thanks says so', async () => {
-      let release; const sent = [];
-      const {fb, d} = await make({submit: r => new Promise(res => { sent.push(r); release = res; })});
-      $(d, 'textarea').value = 'It breaks';
-      await pickInto(inputs(d)[0], file('log.txt'));
-      await send(d);
-      fb.close();
-      const r = await fb.addToDraft([await png('shared.png')]);
-      expect(r.added).to.equal(1);
-      expect(sent[0].attachments.map(a => a.file.name)).to.deep.equal(['log.txt']);
-      release(); await sleep(80);
-      const left = await stored();
-      expect(left.message).to.equal('');
-      expect(left.attachments.map(a => a.name)).to.deep.equal(['shared.png']);
-      expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['shared.png']);
-      expect($(d, '.x3fb-ok').hidden).to.equal(false);
-      expect($(d, '.x3fb-ok .x3fb-note').textContent).to.equal('1 screenshot kept for your next report.');
-      btn(d, 'Done').click();
-      await until(() => !d.open);
-    });
-
-    it('with a toast driver the toast says what was kept', async () => {
-      const toasts = []; let release;
-      const {fb, d} = await make({toast: {show: m => toasts.push(m)}, submit: () => new Promise(r => { release = r; })});
-      $(d, 'textarea').value = 'hi';
-      await send(d);
-      await fb.addToDraft([file('a.log'), file('b.log')], {kind: 'file'});
-      release(); await sleep(80);
-      expect(toasts).to.deep.equal(['Thanks, your feedback was sent. 2 attachments kept for your next report.']);
-      expect((await stored()).attachments).to.have.length(2);
-    });
+  it('a press on the scrim keeps a sheet holding a draft; an empty one closes', async () => {
+    await phone(390, 844);
+    const {fb, d} = await make();
+    await settled(d);
+    type(d, 'half a thought');
+    await executeServerCommand('mouse', {type: 'click', x: 200, y: 40});
+    await sleep(250);
+    expect(shown(d), 'the draft stays in front of the person').to.equal(true);
+    type(d, '');
+    await executeServerCommand('mouse', {type: 'click', x: 200, y: 40});
+    expect(await until(() => !shown(d))).to.equal(true);
+    void fb;
   });
 
-  describe('announcements and names', () => {
-    it('starting a session is announced and the toolbar is described by its instruction; Done says how many screenshots came back', async () => {
-      const {d} = await make({capture: session()});
-      btn(d, 'Capture app view').click();
-      const b = bar(), tb = b.querySelector('[role=toolbar]');
-      expect(status()).to.include('Capturing: use the app, then press Capture.');
-      expect(document.getElementById(tb.getAttribute('aria-describedby')).textContent).to.equal('Use the app, then press Capture. Done returns to your report.');
-      const shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
-      for (const n of ['1', '2']) { shutter.click(); expect(await until(() => review.textContent.trim() === n)).to.equal(true); }
-      btn(b, 'Done').click();
-      await sleep(30);
-      expect($(d, '[role=status]').textContent).to.equal('Back to your report, 2 screenshots attached.');
-    });
-
-    it('Done with nothing taken says only that the report is back', async () => {
-      const {d} = await make({capture: session()});
-      btn(d, 'Capture app view').click();
-      btn(bar(), 'Done').click();
-      await sleep(30);
-      expect($(d, '[role=status]').textContent).to.equal('Back to your report.');
-    });
-
-    it('removing an attachment from the form is announced by name', async () => {
+  it('touch mode on a wide screen is a sheet too', async () => {
+    root.setAttribute('data-x3-input', 'touch');
+    const real = ui.env;
+    ui.env = () => ({...real(), touch: true});
+    try {
       const {d} = await make();
-      await pickInto(inputs(d)[0], file('a.log'), file('b.log'));
-      d.querySelector('button[aria-label="Remove a.log"]').click();
-      expect($(d, '[role=status]').textContent).to.equal('a.log removed.');
-      expect($(d, '.x3fb-files').children).to.have.length(1);
-    });
+      expect(d.presentation).to.equal('sheet');
+    } finally { ui.env = real; root.removeAttribute('data-x3-input'); }
   });
 
-  describe('previews', () => {
-    it('each tile carries its own Remove on a corner, at least 40px (44px with a coarse pointer), named for the screenshot', async () => {
-      const {d} = await make({capture: session()});
-      btn(d, 'Capture app view').click();
-      const b = bar(), shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
-      for (const n of ['1', '2']) { shutter.click(); expect(await until(() => review.textContent.trim() === n)).to.equal(true); }
-      review.click(); await sleep(40);
-      const tiles = [...b.querySelectorAll('.x3fb-tile')];
-      expect(tiles).to.have.length(2);
-      for (const [i, tile] of tiles.entries()) {
-        const rm = tile.querySelector('button[aria-label^="Remove"]'), t = tile.getBoundingClientRect(), r = rm.getBoundingClientRect();
-        expect(rm.getAttribute('aria-label')).to.equal(`Remove Screenshot ${i + 1}`);
-        expect(r.width).to.be.at.least(39.5); expect(r.height).to.be.at.least(39.5);
-        expect(r.right).to.be.at.most(t.right + 1); expect(r.top).to.be.at.least(t.top - 1);
-        expect(r.left, 'in the corner, not beside the tile').to.be.at.least(t.left + t.width / 3);
+  const cases = [
+    ['320 wide, 200% text, keyboard', 320, 640, '200%', 200],
+    ['390 wide, 200% text, keyboard', 390, 844, '200%', 300],
+    ['landscape 844x390, keyboard (touch)', 844, 390, '', 200],
+  ];
+  for (const [name, w, h, text, inset] of cases) {
+    it(`fits the visible viewport with no sideways scroll, and Send stays on screen: ${name}`, async () => {
+      const v = await phone(w, h, {text, inset});
+      const real = ui.env;
+      if (w >= 640) ui.env = () => ({...real(), touch: true}); // a landscape phone is wider than the compact breakpoint: touch decides
+      after = () => { ui.env = real; };
+      const {d} = await make({types: [{value: 'a', label: 'An exceptionally long kind of feedback that needs wrapping'}, {value: 'b', label: 'Other'}]});
+      await pickInto(inputs(d)[0], file('a-very-long-file-name-that-would-push-the-sheet-sideways-if-it-could.log'));
+      type(d, 'one\ntwo\nthree\nfour\nfive\nsix');
+      await settled(d);
+      const r = d.getBoundingClientRect();
+      expect(r.bottom).to.be.at.most(v.vh + 1);
+      expect(r.top).to.be.at.least(-1);
+      const s = d.shadowRoot.querySelector('.surface');
+      expect(s.scrollWidth, 'no sideways scroll').to.be.at.most(s.clientWidth + 1);
+      for (const b of d.querySelectorAll('button')) if (b.offsetParent && !b.closest('.x3fb-files') && !b.closest('x3ui-menu')) expect(b.getBoundingClientRect().right, b.textContent || b.getAttribute('aria-label')).to.be.at.most(v.w + 1);
+      const sr = sendBtn(d).getBoundingClientRect();
+      expect(sr.bottom, 'Send on screen').to.be.at.most(v.vh + 1);
+      expect(sr.top).to.be.at.least(0);
+      const hit = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
+      expect(sendBtn(d).contains(hit), 'Send is on top at its centre').to.equal(true);
+    });
+  }
+
+  it('touch targets are at least 44px with a coarse pointer', async () => {
+    await phone(390, 844);
+    root.style.setProperty('--x3-hit', '2.75rem');
+    try {
+      const {d} = await make({types: [{value: 'a', label: 'A'}]});
+      await pickInto(inputs(d)[0], file('a.log'));
+      for (const b of [plus(d), sendBtn(d), $(d, '.x3fb-kinds button'), $(d, '.x3fb-x')]) {
+        const r = b.getBoundingClientRect(), hit = getComputedStyle(b, '::after');
+        const w = r.width - parseFloat(hit.left) - parseFloat(hit.right), hh = r.height - parseFloat(hit.top) - parseFloat(hit.bottom);
+        expect(Math.min(w, hh), b.className).to.be.at.least(43.5);
       }
-      root.style.setProperty('--x3-hit', '2.75rem');
-      try { await sleep(30); expect(tiles[0].querySelector('button[aria-label^="Remove"]').getBoundingClientRect().height).to.be.at.least(43.5); } finally { root.style.removeProperty('--x3-hit'); }
-    });
-
-    it('on a phone the gallery fills its panel', async () => {
-      try {
-        const v = await phone(390, 844);
-        const {d} = await make({capture: session()});
-        btn(d, 'Capture app view').click();
-        const b = bar(), review = b.querySelector('[aria-controls]');
-        btn(b, 'Capture').click(); expect(await until(() => review.textContent.trim() === '1')).to.equal(true);
-        review.click(); await sleep(40);
-        const g = $(b, '.x3fb-gal').getBoundingClientRect(), br = b.getBoundingClientRect();
-        expect(g.width).to.be.at.least(br.width - 2 * 24);
-        expect(br.width).to.be.at.least(v.w - 48);
-      } finally { await restore(); }
-    });
-  });
-
-  describe('forced colours', () => {
-    it('Send and Capture stay distinguishable from the secondary buttons', async () => {
-      try {
-        await executeServerCommand('media', {forcedColors: 'active'});
-        await sleep(50);
-        const {d} = await make({capture: session()});
-        const cancel = getComputedStyle(btn(d, 'Cancel')), primary = getComputedStyle(btn(d, 'Send feedback'));
-        expect(primary.backgroundColor).to.not.equal(cancel.backgroundColor);
-        expect(parseFloat(primary.borderTopWidth)).to.be.at.least(2);
-        btn(d, 'Capture app view').click();
-        const shutter = getComputedStyle(btn(bar(), 'Capture')), review = getComputedStyle(bar().querySelector('[aria-controls]'));
-        expect(shutter.backgroundColor).to.not.equal(review.backgroundColor);
-      } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
-    });
+    } finally { root.style.removeProperty('--x3-hit'); }
   });
 });
 
-describe('@3sln/ui/feedback trial round 3', () => {
+describe('@3sln/ui/feedback capture toolbar layout', () => {
   const root = document.documentElement;
   const phone = async (w, h, {text = '', inset = 0} = {}) => {
     await setViewport({width: w, height: h});
@@ -1352,291 +1527,231 @@ describe('@3sln/ui/feedback trial round 3', () => {
     await setViewport({width: 800, height: 600});
     await sleep(100);
   };
-  const settled = async d => { await Promise.all(d.getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); await sleep(30); };
+  const inside = (el, v, what, pad = 1) => {
+    const r = el.getBoundingClientRect();
+    expect(r.left, `${what} left`).to.be.at.least(-pad);
+    expect(r.right, `${what} right`).to.be.at.most(v.w + pad);
+    expect(r.top, `${what} top`).to.be.at.least(-pad);
+    expect(r.bottom, `${what} bottom`).to.be.at.most(v.vh + pad);
+  };
+  const within = (el, box, what) => {
+    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    expect(r.left, `${what} left`).to.be.at.least(b.left - 1);
+    expect(r.right, `${what} right`).to.be.at.most(b.right + 1);
+  };
   const shoots = async (b, n) => {
     const shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]');
     for (let i = 1; i <= n; i++) { shutter.click(); expect(await until(() => review.textContent.trim() === String(i), 3000), `shot ${i}`).to.equal(true); }
     return review;
   };
+  const begin = async () => { const {d} = await make({capture: session()}); choose(d, 'Capture app view'); return bar(); };
 
-  describe('a send never erases what another tab added', () => {
-    // "Another tab" is a direct write to the shared IndexedDB draft while this tab's send is in flight.
-    const otherTab = async change => { const d = await stored(); await rawDraft({...d, ...change(d), updated: Date.now() + 1}); };
-    it('keeps an attachment another tab added, and says so; the sent one goes', async () => {
-      let release; const toasts = [];
-      const {d} = await make({toast: {show: m => toasts.push(m)}, submit: () => new Promise(r => { release = r; })});
-      $(d, 'textarea').value = 'It breaks';
-      await pickInto(inputs(d)[0], file('mine.log'));
-      await send(d);
-      await otherTab(x => ({attachments: [...x.attachments, {id: 'from-tab-b', kind: 'file', file: file('theirs.log'), name: 'theirs.log', src: 'file'}]}));
-      release(); await sleep(150);
-      const left = await stored();
-      expect(left.attachments.map(a => a.name)).to.deep.equal(['theirs.log']);
-      expect(left.message).to.equal('');
-      expect(toasts).to.deep.equal(['Thanks, your feedback was sent. 1 attachment kept for your next report.']);
-      expect([...$(d, '.x3fb-files').children].map(i => i.querySelector('b').textContent)).to.deep.equal(['theirs.log']);
-    });
-
-    it('keeps text another tab typed after the submit', async () => {
-      let release;
-      const {d} = await make({toast: {show() {}}, submit: () => new Promise(r => { release = r; })});
-      $(d, 'textarea').value = 'It breaks';
-      await send(d);
-      await otherTab(() => ({message: 'It breaks, and also this'}));
-      release(); await sleep(150);
-      expect((await stored()).message).to.equal('It breaks, and also this');
-      expect($(d, 'textarea').value).to.equal('It breaks, and also this');
-    });
-
-    it('an unchanged draft is deleted', async () => {
-      const {d} = await make({toast: {show() {}}});
-      $(d, 'textarea').value = 'hi';
-      await pickInto(inputs(d)[0], file('a.log'));
-      await send(d); await sleep(100);
-      expect(await stored()).to.equal(null);
-    });
-  });
-
-  describe('focus after a capture session', () => {
-    for (const how of ['Escape', 'Cancel', 'Send']) {
-      it(`${how} returns focus to the element that opened the form`, async () => {
-        const opener = document.body.appendChild(document.createElement('button'));
-        opener.textContent = 'Report a problem';
-        try {
-          opener.focus();
-          const fb = installFeedbackOnce({capture: session(), toast: {show() {}}}, []);
-          drivers.push(fb);
-          await fb.open();
-          const d = fb.dialog;
-          $(d, 'textarea').value = 'hi';
-          btn(d, 'Capture app view').click();
-          await shoots(bar(), 1);
-          btn(bar(), 'Done').click();
-          await sleep(60);
-          expect(d.open).to.equal(true);
-          if (how === 'Escape') d.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
-          else if (how === 'Cancel') btn(d, 'Cancel').click();
-          else await send(d);
-          await sleep(120);
-          expect(d.open).to.equal(false);
-          expect(document.activeElement).to.equal(opener);
-        } finally { opener.remove(); }
-      });
-    }
-
-    it('an opener from an earlier opening is not reused when nothing had focus', async () => {
-      const opener = document.body.appendChild(document.createElement('button'));
+  for (const [name, w, h, text, inset] of [
+    ['320 wide, 200% text, keyboard', 320, 640, '200%', 200],
+    ['390 wide, 200% text, keyboard', 390, 844, '200%', 300],
+    ['landscape 844x390, 200% text', 844, 390, '200%', 0],
+    ['landscape 844x390, keyboard', 844, 390, '', 200],
+    ['landscape 844x390, 200% text, keyboard', 844, 390, '200%', 150],
+  ]) {
+    it(`the toolbar and the previews fit the visible viewport and Done stays reachable: ${name}`, async () => {
       try {
-        opener.focus();
-        const {fb} = await make({capture: false});
-        fb.close(); await sleep(50);
-        expect(document.activeElement).to.equal(opener);
-        opener.blur();
-        await fb.open();
-        fb.close(); await sleep(50);
-        expect(document.activeElement).to.not.equal(opener);
-      } finally { opener.remove(); }
-    });
-  });
-
-  describe('200% text on a small phone with the keyboard up', () => {
-    it('the sheet fills the visible height, Send is on screen without scrolling and the message keeps its label', async () => {
-      try {
-        const v = await phone(320, 640, {text: '200%', inset: 290});
-        const {d} = await make();
-        d.dataset.presentation = 'sheet';
-        await pickInto(inputs(d)[0], file('a.log'));
-        await settled(d);
-        const dr = d.getBoundingClientRect();
-        expect(dr.height, 'the sheet uses the visible height').to.be.at.least(v.vh * 0.85);
-        expect(dr.bottom).to.be.at.most(v.vh + 1);
-        d.scrollTop = 0;
-        const s = d.querySelector('button[type=submit]'), sr = s.getBoundingClientRect();
-        expect(sr.bottom, 'Send inside the sheet').to.be.at.most(dr.bottom + 1);
-        expect(sr.top).to.be.at.least(dr.top);
-        const hit = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
-        expect(s.contains(hit), 'Send is what is on top at its centre').to.equal(true);
-        const t = $(d, 'textarea'), label = $(d, 'label[for]');
-        expect(t.getBoundingClientRect().height, 'the message box is not forced tall').to.be.at.most(150);
-        t.scrollIntoView({block: 'nearest'});
-        const lr = label.getBoundingClientRect(), tr = t.getBoundingClientRect(), now = d.getBoundingClientRect();
-        expect(lr.height).to.be.greaterThan(0);
-        expect(lr.top, 'label visible').to.be.at.least(now.top - 1);
-        expect(lr.bottom, 'label above the box').to.be.at.most(tr.top + 1);
-        expect(lr.bottom).to.be.at.most(sr.top + 1);
-        const over = document.elementFromPoint(lr.left + 4, lr.top + lr.height / 2);
-        expect(over?.closest('label'), `on top of the label: ${over?.outerHTML.slice(0, 80)} (${JSON.stringify([lr, tr, now])})`).to.equal(label);
-      } finally { await restore(); }
-    });
-
-    it('Cancel and Send share a row where they fit, at 100% text with the keyboard up', async () => {
-      try {
-        await phone(390, 844, {inset: 330});
-        const {d} = await make();
-        d.dataset.presentation = 'sheet';
-        await settled(d);
-        const [c, s] = [btn(d, 'Cancel'), d.querySelector('button[type=submit]')].map(b => b.getBoundingClientRect());
-        expect(Math.abs(c.top - s.top)).to.be.at.most(2);
-        expect(s.bottom).to.be.at.most(844 - 330 + 1);
-      } finally { await restore(); }
-    });
-
-    it('the previews of a landscape phone at 200% show each tile\'s Remove button whole', async () => {
-      try {
-        const v = await phone(844, 390, {text: '200%'});
-        const {d} = await make({capture: session()});
-        btn(d, 'Capture app view').click();
-        const b = bar(), review = await shoots(b, 3);
-        review.click(); await sleep(80);
-        const pv = $(b, '.x3fb-pv'), p = pv.getBoundingClientRect();
-        expect(pv.scrollHeight, 'every tile is in view without scrolling').to.be.at.most(pv.clientHeight + 1);
-        const first = b.querySelector('.x3fb-tile > .x3fb-rm').getBoundingClientRect();
-        expect(first.top).to.be.at.least(p.top - 1);
-        expect(first.bottom).to.be.at.most(p.bottom + 1);
-        expect(first.right).to.be.at.most(Math.min(p.right, v.w) + 1);
-        expect(first.height).to.be.at.most(60);
-        btn(b, 'Done').click();
-      } finally { await restore(); }
-    });
-  });
-
-  describe('the grouped limit message', () => {
-    it('names every reason for one pick, once', async () => {
-      const {d} = await make({maxFiles: 3, maxFileBytes: 1024});
-      await pickInto(inputs(d)[0], file('a'), file('b'));
-      const err = $(d, '.x3fb-files').previousElementSibling, writes = [];
-      new MutationObserver(rs => rs.forEach(r => r.addedNodes.forEach(n => writes.push(n.data)))).observe(err, {childList: true});
-      await pickInto(inputs(d)[0], file('c'), file('big.mov', 'text/plain', 4096), file('d.png'), file('e.png'));
-      await sleep(30);
-      expect(err.textContent).to.equal('Too large: big.mov. Over the 3-file limit: d.png, e.png.');
-      expect(writes.filter(Boolean)).to.deep.equal(['Too large: big.mov. Over the 3-file limit: d.png, e.png.']);
-    });
-
-    it('several oversize files are listed together', async () => {
-      const {d} = await make({maxFileBytes: 1024});
-      await pickInto(inputs(d)[0], file('x', 'text/plain', 4096), file('y', 'text/plain', 4096));
-      expect($(d, '.x3fb-files').previousElementSibling.textContent).to.equal('Too large: x, y.');
-    });
-  });
-
-  describe('"Draft saved." and the opening form', () => {
-    it('is dismissed when the form reopens', async () => {
-      let gone = 0;
-      const {fb, d} = await make({toast: {show: () => () => { gone++; }}});
-      $(d, 'textarea').value = 'hi';
-      fb.close(); await sleep(80);
-      expect(gone).to.equal(0);
-      await fb.open();
-      expect(gone).to.equal(1);
-    });
-  });
-
-  describe('announcements', () => {
-    it('one announcement per snapshot', async () => {
-      const {d} = await make({capture: session()});
-      btn(d, 'Capture app view').click();
-      const b = bar(), said = [];
-      new MutationObserver(rs => rs.forEach(r => { if (r.target.getAttribute?.('role') === 'status') r.addedNodes.forEach(n => n.data && said.push(n.data)); })).observe(document.body, {childList: true, subtree: true});
-      await shoots(b, 1);
-      await sleep(80);
-      expect(said).to.deep.equal(['Screenshot 1 added.']);
-      btn(b, 'Done').click();
-    });
-  });
-
-  describe('Done and Discard draft are buttons', () => {
-    it('Done in the toolbar and Discard draft use the secondary button style', async () => {
-      const {d} = await make({capture: session()});
-      $(d, 'textarea').value = 'hi'; $(d, 'textarea').dispatchEvent(new Event('input'));
-      expect(btn(d, 'Discard draft').classList.contains('x3-secondary')).to.equal(true);
-      btn(d, 'Capture app view').click();
-      const done = btn(bar(), 'Done');
-      expect(done.classList.contains('x3-secondary')).to.equal(true);
-      done.click();
-    });
-    it('at 320 wide the toolbar buttons fill their rows: none floats alone and narrow', async () => {
-      try {
-        const v = await phone(320, 640);
-        const {d} = await make({capture: session()});
-        btn(d, 'Capture app view').click();
-        const b = bar();
-        await shoots(b, 1);
-        const rects = [...b.querySelectorAll('[role=toolbar] button')].map(x => x.getBoundingClientRect());
-        const rows = [...new Set(rects.map(r => Math.round(r.top)))];
-        for (const row of rows) {
-          const on = rects.filter(r => Math.round(r.top) === row);
-          if (on.length === 1) expect(on[0].width, 'a button alone on its row spans it').to.be.at.least(v.w * 0.6);
-        }
-        btn(b, 'Done').click();
-      } finally { await restore(); }
-    });
-  });
-  describe('verify leftovers', () => {
-    it('landscape 200% text with a coarse pointer: Remove stays inside its compact row and off the toolbar', async () => {
-      try {
-        await phone(844, 390, {text: '200%'});
-        root.style.setProperty('--x3-hit', '2.75rem'); // what pointer:coarse sets: 88px at 200% text
-        const {d} = await make({capture: session()});
-        btn(d, 'Capture app view').click();
-        const b = bar(), review = await shoots(b, 3);
+        const v = await phone(w, h, {text, inset});
+        const b = await begin(), review = await shoots(b, 3);
+        await sleep(60);
+        inside(b, v, 'the toolbar');
+        for (const x of b.querySelectorAll('[role=toolbar] button')) { inside(x, v, x.textContent.trim() || 'the count'); within(x, b, x.textContent.trim() || 'the count'); }
         review.click(); await sleep(60);
-        const tiles = [...b.querySelectorAll('.x3fb-tile')];
-        expect(tiles).to.have.length(3);
-        for (const tile of tiles) {
-          const t = tile.getBoundingClientRect(), r = tile.querySelector('.x3fb-rm').getBoundingClientRect();
-          expect(r.height, 'a usable target').to.be.at.least(39.5);
-          expect(r.width, 'a usable target').to.be.at.least(39.5);
-          expect(r.top, 'inside the row (top)').to.be.at.least(t.top - 1);
-          expect(r.bottom, 'inside the row (bottom)').to.be.at.most(t.bottom + 1);
-          expect(r.right, 'inside the row (end)').to.be.at.most(t.right + 1);
-        }
-        btn(b, 'Done').click();
-      } finally { root.style.removeProperty('--x3-hit'); await restore(); }
-    });
-
-    it('at 320 and 100% text, Capture and Done share a row: the count is what wraps', async () => {
-      try {
-        await phone(300, 640); // too narrow for all three
-        const {d} = await make({capture: session()});
-        btn(d, 'Capture app view').click();
-        const b = bar();
-        await shoots(b, 1);
-        const cap = btn(b, 'Capture').getBoundingClientRect(), done = btn(b, 'Done').getBoundingClientRect();
-        expect(Math.abs(cap.top - done.top), 'Capture and Done on one row').to.be.below(2);
-        // the arrow keys follow the screen order
-        btn(b, 'Capture').focus();
-        const seen = [];
-        for (let i = 0; i < 2; i++) { await sendKeys({press: 'ArrowRight'}); seen.push(document.activeElement.closest('button').textContent.trim()); }
-        expect(seen).to.deep.equal(['Done', '1']);
-        btn(b, 'Done').click();
+        inside(b, v, 'the previews panel');
+        inside(btn(b, 'Done'), v, 'Done');
+        const pv = $(b, '.x3fb-pv');
+        expect(pv.scrollWidth).to.be.at.most(pv.clientWidth + 1);
+        for (const x of b.querySelectorAll('.x3fb-tile button, img.x3fb-big')) if (x.offsetParent) within(x, pv, 'a tile');
+        review.click();
       } finally { await restore(); }
     });
+  }
 
-    it('the grip bar is centred on the sheet, tall and short', async () => {
-      try {
-        for (const [w, h] of [[390, 844], [320, 350]]) {
-          await phone(w, h);
-          const {d} = await make();
-          await settled(d);
-          const grip = $(d, '.x3-grip'), g = grip.getBoundingClientRect(), r = d.getBoundingClientRect();
-          expect(Math.abs((g.left + g.right) / 2 - (r.left + r.right) / 2), `the grip is centred at ${w}x${h}`).to.be.below(1);
-        }
-      } finally { await restore(); }
-    });
+  it('starting a session is announced and the toolbar is described by its instruction; Done says how many screenshots came back', async () => {
+    const {d} = await make({capture: session()});
+    choose(d, 'Capture app view');
+    const b = bar(), tb = b.querySelector('[role=toolbar]');
+    expect([...document.querySelectorAll('[role=status]')].map(e => e.textContent)).to.include('Capturing: use the app, then press Capture.');
+    expect(document.getElementById(tb.getAttribute('aria-describedby')).textContent).to.equal('Use the app, then press Capture. Done returns to your report.');
+    await shoots(b, 2);
+    btn(b, 'Done').click();
+    await sleep(30);
+    expect($(d, '[role=status]').textContent).to.equal('Back to your report, 2 screenshots attached.');
+  });
 
-    it('at 320 with the keyboard up the sheet and its grip do not scroll sideways', async () => {
-      try {
-        const v = await phone(320, 350); // the keyboard up: a short viewport
-        const {d} = await make();
-        await settled(d);
-        const grip = $(d, '.x3-grip');
-        expect(grip, 'the sheet has a grip').to.exist;
-        expect(d.scrollWidth, 'no sideways scroll').to.be.at.most(d.clientWidth);
-        const g = grip.getBoundingClientRect(), r = d.getBoundingClientRect();
-        expect(g.right).to.be.at.most(r.right + 0.5); expect(g.left).to.be.at.least(r.left - 0.5);
-        expect(r.right).to.be.at.most(v.w + 0.5);
-      } finally { await restore(); }
-    });
+  it('Done with nothing taken says only that the report is back', async () => {
+    const {d} = await make({capture: session()});
+    choose(d, 'Capture app view');
+    btn(bar(), 'Done').click();
+    await sleep(30);
+    expect($(d, '[role=status]').textContent).to.equal('Back to your report.');
+  });
+
+  it('one announcement per snapshot', async () => {
+    const b = await begin(), said = [];
+    new MutationObserver(rs => rs.forEach(r => { if (r.target.getAttribute?.('role') === 'status') r.addedNodes.forEach(n => n.data && said.push(n.data)); })).observe(document.body, {childList: true, subtree: true});
+    await shoots(b, 1);
+    await sleep(80);
+    expect(said).to.deep.equal(['Screenshot 1 added.']);
+    btn(b, 'Done').click();
+  });
+
+  it('toolbar: the limit is explained, announced once, and focus moves from Capture to the count; Escape still ends the session', async () => {
+    const {d} = await make({capture: session(), maxFiles: 2});
+    choose(d, 'Capture app view');
+    const b = bar(), shutter = btn(b, 'Capture'), review = b.querySelector('[aria-controls]'), status = b.querySelector('[role=status]');
+    const note = b.querySelectorAll('.x3fb-note')[0];
+    expect(note.textContent).to.equal('');
+    shutter.focus(); shutter.click();
+    expect(await until(() => review.textContent.trim() === '1')).to.equal(true);
+    expect(document.activeElement).to.equal(shutter);
+    shutter.click();
+    expect(await until(() => review.textContent.trim() === '2')).to.equal(true);
+    expect(shutter.getAttribute('aria-disabled')).to.equal('true');
+    expect(note.textContent).to.equal('Attachment limit reached (2). Remove a screenshot in the previews, or press Done.');
+    expect(status.textContent).to.equal(note.textContent);
+    expect(document.activeElement).to.equal(review);
+    b.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    expect(b.isConnected).to.equal(false);
+  });
+
+  it('toolbar: previews take focus on open, a removal leaves it on a neighbouring tile, the last removal returns to Capture, and the count gets focus back on close', async () => {
+    const b = await begin(), shutter = btn(b, 'Capture'), review = await shoots(b, 3);
+    review.click();
+    const gal = b.querySelector('.x3fb-gal'), view = () => [...gal.querySelectorAll('.x3fb-tile > button:first-child')];
+    expect(gal.contains(document.activeElement)).to.equal(true);
+    expect(document.activeElement).to.equal(view()[0]);
+    view()[1].click();
+    expect(document.activeElement).to.equal(view()[1]);
+    expect(view()[1].getAttribute('aria-pressed')).to.equal('true');
+    gal.querySelector('button[aria-label="Remove Screenshot 2"]').click();
+    expect(document.activeElement).to.equal(view()[1]);
+    expect(view()[1].getAttribute('aria-label')).to.equal('View Screenshot 3');
+    gal.querySelector('button[aria-label="Remove Screenshot 3"]').click();
+    expect(document.activeElement).to.equal(view()[0]);
+    gal.querySelector('button[aria-label="Remove Screenshot 1"]').click();
+    expect(gal.hidden).to.equal(true);
+    expect(document.activeElement).to.equal(shutter);
+    shutter.click();
+    expect(await until(() => review.textContent.trim() === '1')).to.equal(true);
+    review.click();
+    expect(gal.contains(document.activeElement)).to.equal(true);
+    b.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    expect(document.activeElement).to.equal(review);
+    btn(b, 'Done').click();
+  });
+
+  it('each tile carries its own Remove on a corner, at least 40px (44px with a coarse pointer), named for the screenshot', async () => {
+    const b = await begin(), review = await shoots(b, 2);
+    review.click(); await sleep(40);
+    const tiles = [...b.querySelectorAll('.x3fb-tile')];
+    expect(tiles).to.have.length(2);
+    for (const [i, tile] of tiles.entries()) {
+      const rm = tile.querySelector('button[aria-label^="Remove"]'), t = tile.getBoundingClientRect(), r = rm.getBoundingClientRect();
+      expect(rm.getAttribute('aria-label')).to.equal(`Remove Screenshot ${i + 1}`);
+      expect(r.width).to.be.at.least(39.5); expect(r.height).to.be.at.least(39.5);
+      expect(r.right).to.be.at.most(t.right + 1); expect(r.top).to.be.at.least(t.top - 1);
+      expect(r.left, 'in the corner, not beside the tile').to.be.at.least(t.left + t.width / 3);
+    }
+    root.style.setProperty('--x3-hit', '2.75rem');
+    try { await sleep(30); expect(tiles[0].querySelector('button[aria-label^="Remove"]').getBoundingClientRect().height).to.be.at.least(43.5); } finally { root.style.removeProperty('--x3-hit'); }
+  });
+
+  it('on a phone the gallery fills its panel', async () => {
+    try {
+      const v = await phone(390, 844);
+      const b = await begin(), review = await shoots(b, 1);
+      review.click(); await sleep(40);
+      const g = $(b, '.x3fb-gal').getBoundingClientRect(), br = b.getBoundingClientRect();
+      expect(g.width).to.be.at.least(br.width - 2 * 24);
+      expect(br.width).to.be.at.least(v.w - 48);
+    } finally { await restore(); }
+  });
+
+  it('the previews of a landscape phone at 200% show each tile\'s Remove button whole', async () => {
+    try {
+      const v = await phone(844, 390, {text: '200%'});
+      const b = await begin(), review = await shoots(b, 3);
+      review.click(); await sleep(80);
+      const pv = $(b, '.x3fb-pv'), p = pv.getBoundingClientRect();
+      expect(pv.scrollHeight, 'every tile is in view without scrolling').to.be.at.most(pv.clientHeight + 1);
+      const first = b.querySelector('.x3fb-tile > .x3fb-rm').getBoundingClientRect();
+      expect(first.top).to.be.at.least(p.top - 1);
+      expect(first.bottom).to.be.at.most(p.bottom + 1);
+      expect(first.right).to.be.at.most(Math.min(p.right, v.w) + 1);
+      expect(first.height).to.be.at.most(60);
+      btn(b, 'Done').click();
+    } finally { await restore(); }
+  });
+
+  it('Done in the toolbar uses the secondary button style; at 320 wide the toolbar buttons fill their rows', async () => {
+    try {
+      const v = await phone(320, 640);
+      const b = await begin();
+      expect(btn(b, 'Done').classList.contains('x3-secondary')).to.equal(true);
+      await shoots(b, 1);
+      const rects = [...b.querySelectorAll('[role=toolbar] button')].map(x => x.getBoundingClientRect());
+      for (const row of [...new Set(rects.map(r => Math.round(r.top)))]) {
+        const on = rects.filter(r => Math.round(r.top) === row);
+        if (on.length === 1) expect(on[0].width, 'a button alone on its row spans it').to.be.at.least(v.w * 0.6);
+      }
+      btn(b, 'Done').click();
+    } finally { await restore(); }
+  });
+
+  it('landscape 200% text with a coarse pointer: Remove stays inside its compact row and off the toolbar', async () => {
+    try {
+      await phone(844, 390, {text: '200%'});
+      root.style.setProperty('--x3-hit', '2.75rem');
+      const b = await begin(), review = await shoots(b, 3);
+      review.click(); await sleep(60);
+      const tiles = [...b.querySelectorAll('.x3fb-tile')];
+      expect(tiles).to.have.length(3);
+      for (const tile of tiles) {
+        const t = tile.getBoundingClientRect(), r = tile.querySelector('.x3fb-rm').getBoundingClientRect();
+        expect(r.height).to.be.at.least(39.5);
+        expect(r.width).to.be.at.least(39.5);
+        expect(r.top).to.be.at.least(t.top - 1);
+        expect(r.bottom).to.be.at.most(t.bottom + 1);
+        expect(r.right).to.be.at.most(t.right + 1);
+      }
+      btn(b, 'Done').click();
+    } finally { root.style.removeProperty('--x3-hit'); await restore(); }
+  });
+
+  it('at 300 and 100% text, Capture and Done share a row: the count is what wraps', async () => {
+    try {
+      await phone(300, 640);
+      const b = await begin();
+      await shoots(b, 1);
+      const cap = btn(b, 'Capture').getBoundingClientRect(), done = btn(b, 'Done').getBoundingClientRect();
+      expect(Math.abs(cap.top - done.top)).to.be.below(2);
+      btn(b, 'Capture').focus();
+      const seen = [];
+      for (let i = 0; i < 2; i++) { await sendKeys({press: 'ArrowRight'}); seen.push(document.activeElement.closest('button').textContent.trim()); }
+      expect(seen).to.deep.equal(['Done', '1']);
+      btn(b, 'Done').click();
+    } finally { await restore(); }
+  });
+
+  it('forced colours: Send and Capture stay distinguishable from the secondary buttons', async () => {
+    try {
+      await executeServerCommand('media', {forcedColors: 'active'});
+      await sleep(50);
+      const {d} = await make({capture: session()});
+      type(d, 'x');
+      const quiet = getComputedStyle(plus(d)), primary = getComputedStyle(sendBtn(d));
+      expect(primary.backgroundColor).to.not.equal(quiet.backgroundColor);
+      expect(parseFloat(primary.borderTopWidth)).to.be.at.least(2);
+      choose(d, 'Capture app view');
+      const shutter = getComputedStyle(btn(bar(), 'Capture')), review = getComputedStyle(bar().querySelector('[aria-controls]'));
+      expect(shutter.backgroundColor).to.not.equal(review.backgroundColor);
+      btn(bar(), 'Done').click();
+    } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
   });
 
   describe('the capture toolbar is always on top', () => {
@@ -1645,16 +1760,16 @@ describe('@3sln/ui/feedback trial round 3', () => {
     const topmost = b => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + 8); return !!e && b.contains(e); };
     const cleanup = [];
     afterEach(() => { for (const f of cleanup.splice(0)) try { f(); } catch { /* gone */ } });
-    const begin = async o => {
+    const start = async o => {
       const s = session(o), {fb, d} = await make({capture: s});
-      btn(d, 'Capture app view').click();
+      choose(d, 'Capture app view');
       expect(await until(() => bar()?.isConnected && host(bar())?.matches(':popover-open'))).to.equal(true);
       return {s, fb, d, b: bar()};
     };
     const modal = () => { const m = mkEl('<dialog style="inline-size:90vw;block-size:80vh"><p>app dialog</p><button id="appbtn">ok</button></dialog>'); m.showModal(); cleanup.push(() => { m.close(); m.remove(); }); return m; };
 
     it('a modal dialog: the toolbar lives inside it, is clickable, and comes back to the body when it closes', async () => {
-      const {b} = await begin();
+      const {b} = await start();
       const m = modal();
       expect(await until(() => host(b).parentNode === m && topmost(b))).to.equal(true);
       btn(b, 'Capture').click();
@@ -1666,7 +1781,7 @@ describe('@3sln/ui/feedback trial round 3', () => {
     });
 
     it('previews opened before a modal stay open in it, and survive the modal being removed', async () => {
-      const {b} = await begin();
+      const {b} = await start();
       btn(b, 'Capture').click();
       const review = b.querySelector('[aria-controls]');
       expect(await until(() => !review.disabled)).to.equal(true);
@@ -1677,27 +1792,27 @@ describe('@3sln/ui/feedback trial round 3', () => {
       expect(await until(() => host(b).parentNode === m && topmost(b))).to.equal(true);
       expect(gal.hidden).to.equal(false);
       expect(gal.querySelectorAll('.x3fb-tile')).to.have.length(1);
-      m.remove(); // gone with the overlay inside it
+      m.remove();
       expect(await until(() => host(b).parentNode === document.body && host(b).matches(':popover-open'))).to.equal(true);
       expect(gal.hidden).to.equal(false);
       btn(b, 'Done').click();
     });
 
-    it('Escape on the toolbar inside a modal ends the session and never closes the app dialog; the form opens there', async () => {
-      const {d, b} = await begin();
+    it('Escape on the toolbar inside a modal ends the session and never closes the app dialog; the composer opens there', async () => {
+      const {d, b} = await start();
       const m = modal();
       expect(await until(() => host(b).parentNode === m)).to.equal(true);
       btn(b, 'Capture').focus();
       await sendKeys({press: 'Escape'});
       expect(m.open, 'the app dialog stays').to.equal(true);
       expect(b.isConnected).to.equal(false);
-      expect(d.open).to.equal(true);
+      expect(shown(d)).to.equal(true);
       expect(d.parentNode).to.equal(m);
-      d.close(''); m.close(); m.remove();
+      d.hide(); m.close(); m.remove();
     });
 
     it('the shortcut moves focus to the toolbar inside a modal', async () => {
-      const {fb, b} = await begin();
+      const {fb, b} = await start();
       const m = modal();
       expect(await until(() => host(b).parentNode === m)).to.equal(true);
       m.querySelector('#appbtn').focus();
@@ -1707,20 +1822,20 @@ describe('@3sln/ui/feedback trial round 3', () => {
       m.close(); m.remove();
     });
 
-    it('Done inside a modal returns to the form with the draft', async () => {
-      const {d, b} = await begin();
+    it('Done inside a modal returns to the composer with the draft', async () => {
+      const {d, b} = await start();
       const m = modal();
       expect(await until(() => host(b).parentNode === m)).to.equal(true);
       btn(b, 'Done').click();
       expect(b.isConnected).to.equal(false);
       expect(host(b)?.isConnected ?? false).to.equal(false);
-      expect(d.open).to.equal(true);
-      d.close(''); m.close(); m.remove();
+      expect(shown(d)).to.equal(true);
+      d.hide(); m.close(); m.remove();
     });
 
     it('a snapshot hides the toolbar wherever it is hosted, and the app dialog stays visible', async () => {
       const gate = {}; const hold = new Promise(r => { gate.go = r; });
-      const {s, b} = await begin({hold});
+      const {s, b} = await start({hold});
       const m = modal();
       expect(await until(() => host(b).parentNode === m)).to.equal(true);
       btn(b, 'Capture').click();

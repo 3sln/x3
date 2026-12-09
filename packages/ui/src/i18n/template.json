@@ -44,10 +44,9 @@
     "unknown command": null
   },
   "x3ui.feedback": {
-    "Add screenshot": null,
+    "Add attachment": null,
     "Added: {names}.": null,
     "App screenshot": null,
-    "Attach files": null,
     "Attachment": null,
     "Attachment limit reached ({n}). Remove a screenshot in the previews, or press Done.": null,
     "Attachment limit reached ({n}). Remove one to capture more.": null,
@@ -56,7 +55,6 @@
       "other": null
     },
     "Back to your report.": null,
-    "Bug report": null,
     "Capture": null,
     "Capture app view": null,
     "Capture failed. Try again, or press Done.": null,
@@ -69,37 +67,34 @@
     "Discard this draft?": null,
     "Done": null,
     "Draft saved.": null,
-    "Feature request": null,
+    "Feedback": null,
+    "File": null,
     "Not added: {names}, over the limit of {#} files.": {
       "one": null,
       "other": null
     },
-    "Other": null,
     "Over the {#}-file limit: {names}.": {
       "one": null,
       "other": null
     },
     "Please describe your feedback.": null,
-    "Preview unavailable for this attachment.": null,
     "Remove {name}": null,
     "Screen capture did not start. Try again, or add a screenshot you took.": null,
     "Screen capture is not available in this browser. Add a screenshot you took instead.": null,
+    "Screenshot": null,
     "Screenshot session": null,
     "Screenshot {n}": null,
-    "Screenshots and files": null,
     "Send feedback": null,
     "Sending…": null,
     "Thank you for the feedback.": null,
     "Thanks, your feedback was sent.": null,
     "The message and attachments are deleted from this device.": null,
     "Too large: {names}.": null,
-    "UI / usability": null,
     "Use the app, then press Capture. Done returns to your report.": null,
     "View {name}": null,
-    "What happened, and what did you expect?": null,
     "What kind of feedback?": null,
+    "Write your feedback…": null,
     "Your feedback has been sent.": null,
-    "Your message is sent with this page’s address and title, your language, the window size and the time. Screenshots and files are sent only when you press Send.": null,
     "{#} attachments kept for your next report.": {
       "one": null,
       "other": null
@@ -113,7 +108,7 @@
       "other": null
     },
     "{name} added.": null,
-    "{name} is not an image. Use Attach files for other files.": null,
+    "{name} is not an image. Add it as a file instead.": null,
     "{name} is too large (the limit is {size}).": null,
     "{name} removed.": null
   },

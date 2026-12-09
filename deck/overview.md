@@ -51,7 +51,7 @@ Each entry is an import path under `@3sln/ui`. "Options" are what `install(ui, o
 | `/select` | `<x3ui-select>`, a searchable choice control ([card](./?c=%2Fselect.md)) | none |
 | `/toolbar` | `<x3ui-toolbar>`, a row of actions that folds into More ([card](./?c=%2Ftoolbar.md)) | none |
 | `/player-controls` | A seek scrubber and speed radios over a transport, the OS media session, the player commands ([card](./?c=%2Fplayer-controls.md)) | none |
-| `/feedback` | A feedback form with attachments and screenshots ([card](./?c=%2Ffeedback.md)) | `{submit, toast, …}` |
+| `/feedback` | A chat-style feedback composer with attachments and screenshots ([card](./?c=%2Ffeedback.md)) | `{submit, toast, …}` |
 | `/feedback/share` | Android share-target support for a service worker ([Feedback](./?c=%2Ffeedback.md)) | none |
 | `/capture` | Tab screenshot capture ([Feedback](./?c=%2Ffeedback.md)) | none |
 

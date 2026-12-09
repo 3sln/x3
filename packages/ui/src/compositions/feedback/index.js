@@ -1,6 +1,6 @@
 // @3sln/ui/feedback: a feedback form for any app. `install(ui, {submit, ...})` returns the driver
-// `{open(), close(), isOpen, dispose()}` and registers the command `feedback.open` (Alt+Shift+F).
-// The form (a dialog, or a bottom sheet on small screens), its attachments and the screenshot session load on
+// `{open({anchor}), close(), isOpen, dispose()}` and registers the command `feedback.open` (Alt+Shift+F).
+// The composer (a popover at its anchor, or a bottom sheet on a phone), its attachments and the screenshot session load on
 // first open (./view.js). The app owns delivery: `submit(report, {signal})` resolves on success, throws on failure.
 import {DEV} from '#dev';
 import {single} from '../../internal/driver.js';
@@ -13,7 +13,7 @@ export const KEYS = ['Alt+Shift+F'];
  * Options: `submit(report, {signal})` (required; report is `{type, message, attachments: [{kind, file}], context}`),
  * `attach(files, {signal}) -> files` (prepare or upload picked files), `capture` (`false` for none, or a
  * `{capture({signal, name}) -> File, stop?()}` session; default: a tab capture session where the browser offers one),
- * `accept` (file picker hint), `maxFiles` (5), `maxFileBytes` (10 MiB), `types` (`[{value, label}]`),
+ * `accept` (file picker hint), `maxFiles` (5), `maxFileBytes` (10 MiB), `types` (`[{value, label, placeholder?, default?}]`),
  * `context` (object or function for `report.context`), `attachments: false`, `successMessage`,
  * `toast` (the toast driver: success is a toast instead of an in-form message),
  * `shortcuts` (default Alt+Shift+F, `false` for none), `share: false` (do not watch for files shared from the system share sheet).
@@ -28,10 +28,10 @@ function create(ui, options) {
   const options0 = options;
   let view = null, gen = 0, opening = null;
   const api = {
-    /** Open the form (the draft is kept between openings). Resolves once it is on screen. */
-    open() {
+    /** Open the composer (the draft is kept between openings), placed at `anchor` on desktop. Resolves once it is on screen. */
+    open({anchor} = {}) {
       const g = gen;
-      return (opening ??= import('./view.js').then(m => { if (g === gen) view ??= m.mount(ui, options, api); })).then(() => view?.open());
+      return (opening ??= import('./view.js').then(m => { if (g === gen) view ??= m.mount(ui, options, api); })).then(() => view?.open(anchor));
     },
     close() { view?.close(); },
     /**
@@ -56,8 +56,8 @@ function create(ui, options) {
     /** Whether the draft is kept in IndexedDB (false: in memory). */
     get persistent() { return view?.persistent ?? null; },
     get isOpen() { return !!view?.isOpen; },
-    /** The `<dialog>` once the form has opened. */
-    get dialog() { return view?.dialog ?? null; },
+    /** The composer's `<x3ui-popover>` once it has opened. */
+    get surface() { return view?.surface ?? null; },
     get capturing() { return !!view?.capturing; },
     css: {},
     dispose() { gen++; off(); if (options.share !== false) win.launchQueue?.setConsumer?.(() => {}); view?.dispose(); view = opening = null; },
@@ -74,7 +74,7 @@ function create(ui, options) {
   }
   const off = shortcuts === false ? () => {} : ui.commands.register({
     name: 'feedback.open', label: i18n.cell(ui.doc.body, t => t('Send feedback'), 'x3ui.feedback'), icon: 'flag', group: i18n.cell(ui.doc.body, t => t('App'), 'x3ui'), keys: shortcuts,
-    allowInEditable: true, run: () => api.open(),
+    allowInEditable: true, run: (p, meta) => api.open({anchor: meta?.invoker}),
   });
   return api;
 }

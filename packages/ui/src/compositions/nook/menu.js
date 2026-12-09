@@ -394,9 +394,9 @@ function build(nook, ui) {
     empty();
     anchor?.setAttribute('aria-expanded', 'false');
     restoreFocus(doc, back ?? (anchor === nook.handle ? null : anchor), within); // never the handle
-    const name = after;
+    const name = after, from = anchor;
     after = null;
-    if (name) setTimeout(() => cmds.invoke(name, undefined, {source: 'nook'}), 0); // once focus is back
+    if (name) setTimeout(() => cmds.invoke(name, undefined, {source: 'nook', invoker: from}), 0); // once focus is back; what it opens is placed at the nook (or the app's button)
   });
 
   return {

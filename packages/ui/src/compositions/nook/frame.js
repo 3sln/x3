@@ -245,7 +245,7 @@ function build(win, ui, D) {
     async apply(s, value, {source = 'nook'} = {}) {
       if (s.pref) { const r = await ui.prefs.set(s.name, value); return {ok: r.ok, why: r.error}; }
       const f = s.params?.length === 1 ? s.params[0] : null;
-      return ui.commands.invoke(s.name, f && value !== undefined && (typeof value !== 'object' || value === null || !(f.id in value)) ? {[f.id]: value} : value, {source});
+      return ui.commands.invoke(s.name, f && value !== undefined && (typeof value !== 'object' || value === null || !(f.id in value)) ? {[f.id]: value} : value, {source, invoker: this.handle});
     }
     /** Names the menu is narrowed to, or null for everything (nothing narrows it now). */
     scopeNames() { return null; }
@@ -270,7 +270,7 @@ function build(win, ui, D) {
       if (s.type === 'toggle') return this.apply(s, !s.value, {source});
       if (s.type === 'choice' && s.options.length === 2) return this.apply(s, s.options.find(o => String(o.value) !== String(s.value))?.value, {source});
       if (s.pref || s.params?.length) return {ok: false, expand: s};
-      return ui.commands.invoke(s.name, undefined, {source});
+      return this.apply(s, undefined, {source}); // a plain command: its invoker is the handle
     }
 
     /** The drivers nook was installed with: `{toast, keymap, palette, search, tutorial}` (each may be missing). */

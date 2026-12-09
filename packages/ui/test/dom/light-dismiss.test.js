@@ -204,8 +204,9 @@ describe('light dismiss: ui owns it', () => {
     const fb = installFeedback(ui, {submit: async () => {}, capture: {async capture() { return new File([new Uint8Array([137, 80, 78, 71])], 's.png', {type: 'image/png'}); }, stop() {}}});
     cleanup.push(() => fb.dispose());
     await fb.open();
-    const d = fb.dialog;
-    [...d.querySelectorAll('button')].find(b => b.textContent.trim() === 'Capture app view').click();
+    const d = fb.surface;
+    d.querySelector('.x3fb-box > button').click();
+    [...d.querySelectorAll('x3ui-menu > button')].find(b => b.textContent.trim() === 'Capture app view').click();
     const bar = () => document.querySelector('.x3fb-bar');
     expect(await until(() => bar())).to.be.ok;
     const p = pop(); await open(p, {x: 300, y: 300});

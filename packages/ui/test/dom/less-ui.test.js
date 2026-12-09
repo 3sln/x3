@@ -130,21 +130,18 @@ describe('a dialog with unsaved input ignores the scrim', () => {
     expect(await p).to.equal('');
   });
 
-  it('the feedback form holding a draft ignores the scrim and keeps the draft when closed', async function () {
+  it('the feedback composer on desktop closes on a press outside and keeps the draft', async function () {
     this.retries(2);
-    const reports = [];
-    const fb = installFeedback(ui, {submit: async r => { reports.push(r); }, capture: false});
+    const fb = installFeedback(ui, {submit: async () => {}, capture: false});
     try {
       await fb.open();
-      const d = fb.dialog;
+      const d = fb.surface;
       d.querySelector('textarea').value = 'half a thought';
       d.querySelector('textarea').dispatchEvent(new Event('input', {bubbles: true}));
-      expect(await until(() => d.getAttribute('closedby') === 'closerequest')).to.equal(true);
       await click(4, 4);
-      await sleep(250);
-      expect(d.open, 'the draft stays in front of the person').to.equal(true);
-      [...d.querySelectorAll('button')].find(b => b.textContent.trim() === 'Cancel').click();
-      expect(await until(() => !d.open)).to.equal(true);
+      expect(await until(() => !d.matches(':popover-open')), 'light dismiss').to.equal(true);
+      await fb.open();
+      expect(d.querySelector('textarea').value, 'the draft stays').to.equal('half a thought');
     } finally { fb.dispose(); }
   });
 });
@@ -152,18 +149,17 @@ describe('a dialog with unsaved input ignores the scrim', () => {
 describe('the removed controls are gone', () => {
   const find = (root, text) => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === text);
 
-  it('feedback: no header close button, no "Send another"; the question is the message label', async () => {
+  it('feedback: no Cancel, no close button, no "Send another", no field label; the box has a placeholder', async () => {
     const fb = installFeedback(ui, {submit: async () => {}, capture: false});
     try {
       await fb.open();
-      const d = fb.dialog;
-      expect(d.querySelector('.x3fb-head button')).to.equal(null);
-      expect(d.querySelector('[data-close=""]'), 'nothing closes with an empty value but Escape and the grip').to.equal(null);
-      expect(d.querySelector('label[for]').textContent).to.equal('What happened, and what did you expect?');
+      const d = fb.surface;
+      expect([...d.querySelectorAll('.x3fb-head button')].map(b => b.getAttribute('aria-label')), 'only ⋯ in the header').to.deep.equal(['More actions']);
+      expect(d.querySelector('label'), 'no field label').to.equal(null);
+      expect(d.querySelector('textarea').placeholder).to.equal('Write your feedback…');
       expect(d.textContent).to.not.include('Tell us more');
-      expect(d.textContent).to.not.include('Logs or other files.');
       expect(find(d, 'Send another')).to.equal(undefined);
-      expect(find(d, 'Cancel'), 'Cancel stays').to.be.ok;
+      expect(find(d, 'Cancel'), 'no Cancel').to.equal(undefined);
     } finally { fb.dispose(); }
   });
 
@@ -309,8 +305,9 @@ describe('Back (CloseWatcher) steps back inside a surface', function () {
     const w = watchers();
     try {
       await fb.open();
-      const d = fb.dialog;
-      [...d.querySelectorAll('button')].find(b => b.textContent.trim() === 'Capture app view').click();
+      const d = fb.surface;
+      d.querySelector('.x3fb-box > button').click();
+      [...d.querySelectorAll('x3ui-menu > button')].find(b => b.textContent.trim() === 'Capture app view').click();
       const bar = await until(() => document.querySelector('[data-x3-top]:popover-open .x3fb-bar')) && document.querySelector('.x3fb-bar');
       const review = bar.querySelector('[aria-controls]'), shutter = [...bar.querySelectorAll('button')].find(b => b.textContent.trim() === 'Capture');
       shutter.click();

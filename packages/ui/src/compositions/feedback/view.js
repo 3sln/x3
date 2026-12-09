@@ -1,82 +1,61 @@
-// The feedback form (lazy: loaded when the form first opens): a dialog (a bottom sheet on small screens) with a
-// kind, a message, attachments and, where the browser offers screen capture, a capture session. During a
-// session the form closes (its draft stays in the DOM) and a compact toolbar floats over the app. See deck/feedback.md.
+// The feedback composer (lazy: loaded when it first opens): one growing message box with (+) for attachments and Send,
+// an attachment strip above it and, where the app defines kinds, a chip row. It is an <x3ui-popover>: anchored to what opened
+// it on desktop, a bottom sheet over the keyboard on a phone. During a capture session it steps aside (its draft stays in the
+// DOM) and a compact toolbar floats over the app. See deck/feedback.md.
 import {sheet} from '../../internal/driver.js';
 import {createTabCaptureSession, supported} from '../capture/index.js';
-import {ariaKeys, showKeys} from '../../core/keys-display.js';
+import {ariaKeys} from '../../core/keys-display.js';
 import {deepActive, restoreFocus} from '../../core/popover.js';
+import {fillMenu} from '../../core/menu.js';
 import {focusTo} from '../../core/focus.js';
 import {createDraftStore} from './draft.js';
 import {backStep} from '../../internal/back.js';
 import {overlay} from '../../internal/overlay.js';
 
+const P = 'x3ui-popover.x3fb';
 export const FEEDBACK_CSS = `
-dialog.x3fb{inline-size:min(34rem,calc(100vw - 2rem));max-block-size:min(calc(100dvh - 1rem),calc(100dvh - var(--x3-keyboard-inset) - 1rem),calc(var(--x3-vv-height,100dvh) - 1rem))}
-dialog.x3fb>.x3-grip{min-block-size:44px}
-dialog.x3fb:not([data-presentation=sheet]){inset-block-end:var(--x3-keyboard-inset)}
-dialog.x3fb[data-presentation=sheet]{inline-size:100%}
-dialog.x3fb{--x3fb-pt:var(--x3-space-5)}
-dialog.x3fb[data-presentation=sheet]{--x3fb-pt:var(--x3-space-4)}
-dialog.x3fb[open]{display:flex;flex-direction:column;overflow:auto;padding-block:var(--x3fb-pt) 0}
-.x3fb form{display:flex;flex-direction:column;gap:var(--x3-space-4);min-inline-size:0;flex:none}
-.x3fb-body,.x3fb fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-4);min-inline-size:0}
-.x3fb-body{flex:none;overflow-x:clip;container-type:inline-size}
-.x3fb fieldset{border:0;padding:0;margin:0}
-.x3fb-tail{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-3);flex:none;position:sticky;inset-block-end:0;z-index:2;background:var(--x3-surface-float);
-  padding-block:var(--x3-space-2) var(--x3-space-5)}
-dialog.x3fb[data-presentation=sheet] .x3fb-tail{padding-block-end:calc(var(--x3-space-4) + var(--x3-inset-bottom))}
-.x3fb-ok{overflow:auto}
-.x3fb :is(button:not(.x3-grip),legend,label),.x3fb-bar button,.x3fb-type span{white-space:normal;overflow-wrap:break-word;max-inline-size:100%}
-.x3fb-head{display:flex;align-items:center;justify-content:space-between;gap:var(--x3-space-3);flex:none}
-.x3fb h2{font-size:var(--x3-text-lg);font-weight:var(--x3-weight-strong)}
-.x3fb h2:focus{outline:none}
-.x3fb legend,.x3fb-lab{font-size:var(--x3-text-sm);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);padding:0}
-.x3fb legend{margin-block-end:var(--x3-space-2)}
-.x3fb-types{display:flex;flex-wrap:wrap;gap:var(--x3-space-2)}
-.x3fb-type{position:relative;display:inline-flex}
-.x3fb-type input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
-.x3fb-type span{display:inline-flex;align-items:center;min-block-size:max(var(--x3-control-h),var(--x3-hit,0px));padding-inline:var(--x3-space-3);
-  border:1px solid var(--x3-line-strong);border-radius:var(--x3-radius-full);font-size:var(--x3-control-text);background:var(--x3-surface-1);color:var(--x3-fg)}
-.x3fb-type input:checked+span{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);border-color:var(--x3-accent);font-weight:var(--x3-weight-strong)}
-.x3fb-type input:focus-visible+span{outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset)}
-.x3fb-field{display:flex;flex-direction:column;gap:var(--x3-space-2)}
-.x3fb-field>*{min-inline-size:0}
-.x3fb-field>label.x3fb-lab{position:sticky;inset-block-start:calc(-1 * var(--x3fb-pt));z-index:1;background:var(--x3-surface-float)}
-.x3fb textarea{inline-size:100%;block-size:min(calc(5lh + 1em),calc(var(--x3-vv-height,100dvh) * .3));min-block-size:calc(2lh + 1em)}
-.x3fb [aria-invalid=true]{border-color:var(--x3-danger)}
+${P}{--x3ui-popover-max-inline-size:24rem}${P}:not(:state(sheet)){inline-size:24rem}
+${P}:state(free){inset:12dvh 0 auto;margin:0 auto;max-block-size:calc(var(--x3-vv-height,100dvh) - 12dvh - var(--x3-space-4))}
+${P}:not(:state(sheet))::part(surface){padding:var(--x3-space-2) var(--x3-space-3) var(--x3-space-3)}
+${P}:state(sheet)::part(surface){padding-inline:var(--x3-space-3)}
+.x3fb-head{display:flex;align-items:center;justify-content:space-between;gap:var(--x3-space-2);min-block-size:var(--x3-control-h)}
+${P}:state(sheet) .x3fb-head{display:none}
+.x3fb h2{font-size:var(--x3-text-md);font-weight:var(--x3-weight-strong);overflow-wrap:anywhere}
+.x3fb :is(h2,.x3fb-err):focus{outline:none}
+.x3fb form,.x3fb-ok{display:flex;flex-direction:column;gap:var(--x3-space-2);min-inline-size:0}
+.x3fb [hidden]{display:none}
+.x3fb-kinds{display:flex;flex-wrap:wrap;gap:var(--x3-space-2)}
+.x3fb-kinds button{--x3-control-h:2rem;font-size:var(--x3-text-sm);font-weight:var(--x3-weight-regular);white-space:normal;max-inline-size:100%}
+.x3fb-files{display:flex;gap:var(--x3-space-2);overflow-x:auto;overscroll-behavior-inline:contain;touch-action:pan-x;margin:0;padding:var(--x3-space-2) 2px 2px;list-style:none}
+.x3fb-files:empty,.x3fb-err:empty{display:none}
+.x3fb-file{position:relative;flex:none;padding:0;display:flex;align-items:center;block-size:3.5rem;max-inline-size:11rem;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);background:var(--x3-surface-1)}
+.x3fb-file img{inline-size:3.5rem;block-size:100%;object-fit:cover;border-radius:inherit}
+.x3fb-file>span{display:flex;align-items:center;gap:var(--x3-space-2);min-inline-size:0;padding-inline:var(--x3-space-2) var(--x3-space-6);font-size:var(--x3-text-sm)}
+.x3fb-file>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x3fb-file x3ui-icon{flex:none;color:var(--x3-fg-muted)}
+.x3fb-x{position:absolute;inset-block-start:2px;inset-inline-end:2px;display:grid;place-items:center;inline-size:1.5rem;block-size:1.5rem;padding:0;border:0;border-radius:var(--x3-radius-full);
+  background:var(--x3-surface-float);color:var(--x3-fg);box-shadow:0 0 0 1px var(--x3-line-strong);--x3-icon-size:1rem}
+.x3fb-x::after{content:"";position:absolute;inset:-10px}
+.x3fb-x:focus-visible{outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:1px}
 .x3fb-err{color:var(--x3-danger-text);font-size:var(--x3-text-sm);overflow-wrap:anywhere}
-.x3fb-err:empty{display:none}
-.x3fb-err:focus{outline:none}
-.x3fb-add{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:var(--x3-space-3) var(--x3-space-4)}
-@container (min-width:28rem){.x3fb-add{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
-.x3fb-opt{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-1);justify-items:stretch;min-inline-size:0;max-inline-size:100%}
-.x3fb-opt>button{inline-size:100%}
-.x3fb-opt[hidden]{display:none}
-.x3fb kbd{margin-inline-start:var(--x3-space-2)}
-@media (hover:none),(pointer:coarse),(max-width:40rem){.x3fb kbd{display:none}}
-.x3fb-note,.x3fb-size{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
-.x3fb-files{display:grid;gap:var(--x3-space-2)}
-.x3fb-files:empty{display:none}
-.x3fb-file{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--x3-space-3);padding:var(--x3-space-1) var(--x3-space-1) var(--x3-space-1) var(--x3-space-2);
-  border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)}
-.x3fb-thumb{inline-size:2.5rem;block-size:2.5rem;border-radius:var(--x3-radius-1);object-fit:cover;background:var(--x3-surface-2);display:grid;place-items:center;color:var(--x3-fg-muted)}
-.x3fb-name{display:grid;min-inline-size:0;font-size:var(--x3-text-sm)}
-.x3fb-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--x3-weight-regular)}
-.x3fb-foot{display:flex;flex-wrap:wrap;gap:var(--x3-space-2);justify-content:flex-end}
-.x3fb-foot>*{flex:0 1 max-content}
-.x3fb-discard{justify-self:start}
-dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
-@media (max-height:32rem){
-  dialog.x3fb,dialog.x3fb[data-presentation=sheet]{--x3fb-pt:var(--x3-space-2);padding:var(--x3fb-pt) var(--x3-space-3) 0;max-block-size:min(calc(100dvh - var(--x3-keyboard-inset) - .5rem),calc(var(--x3-vv-height,100dvh) - .5rem))}
-  dialog.x3fb>.x3-grip{min-block-size:16px;margin-block-end:0;margin-inline:calc(-1 * var(--x3-space-3));inline-size:calc(100% + 2 * var(--x3-space-3))}
-  .x3fb form,.x3fb-tail{gap:var(--x3-space-1)}
-  dialog.x3fb .x3fb-tail,dialog.x3fb[data-presentation=sheet] .x3fb-tail{padding-block-end:var(--x3-space-2)}
-}
-.x3fb-ok{display:grid;gap:var(--x3-space-3)}
+.x3fb-box{display:flex;align-items:flex-end;gap:var(--x3-space-1);padding:var(--x3-space-1);border:1px solid var(--x3-line-strong);
+  border-radius:calc(var(--x3-control-h) / 2 + var(--x3-space-1));background:var(--x3-surface-1)}
+.x3fb-box:has(textarea:focus){border-color:var(--x3-focus);box-shadow:0 0 0 1px var(--x3-focus)}
+.x3fb-box:has([aria-invalid=true]){border-color:var(--x3-danger)}
+.x3fb-box>button{flex:none}
+.x3fb-box{position:sticky;inset-block-end:0;z-index:1}
+.x3fb textarea{flex:1;min-inline-size:0;min-block-size:var(--x3-control-h);max-block-size:calc(min(var(--x3-vv-height,100dvh),100dvh - var(--x3-keyboard-inset)) * .4);
+  padding:calc((var(--x3-control-h) - 1lh) / 2) var(--x3-space-1);border:0;outline:0;background:none;resize:none;overflow-y:auto;field-sizing:content}
+.x3fb-send[data-busy]{opacity:1;cursor:progress}
+.x3fb-send[data-busy]>x3ui-icon{opacity:0}
+.x3fb-send[data-busy]::before{content:"";position:absolute;inset:30%;border:2px solid;border-inline-end-color:transparent;border-radius:50%;animation:x3fb-spin 1s linear infinite}
+@keyframes x3fb-spin{to{rotate:1turn}}
+@media (prefers-reduced-motion:reduce){.x3fb-send::before{animation:none}}
+:dir(rtl) .x3fb-send x3ui-icon{scale:-1 1}
 .x3fb-ok p{color:var(--x3-fg-muted)}
-.x3fb [aria-disabled=true],.x3fb-bar [aria-disabled=true]{opacity:.6;cursor:default}
-.x3fb form[aria-busy=true] [aria-disabled=true]{cursor:progress}
-
+.x3fb-ok button{align-self:flex-end}
+.x3fb-note{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+.x3fb-bar button{white-space:normal;overflow-wrap:break-word;max-inline-size:100%}
 .x3fb-bar{position:fixed;inset-block:auto calc(var(--x3-space-4) + var(--x3-reserve-bottom) + var(--x3-keyboard-inset));inset-inline:auto var(--x3-space-4);margin:0;
   inline-size:max-content;max-inline-size:calc(100vw - 2 * var(--x3-space-4));max-block-size:calc(var(--x3-vv-height,100dvh) - 2 * var(--x3-space-4) - var(--x3-reserve-bottom));
   padding:var(--x3-space-2);border:0;overflow:visible;
@@ -113,17 +92,18 @@ dialog[data-presentation=sheet] .x3fb-foot>*{flex:1 1 max-content}
 @media (max-height:32rem){.x3fb-tile>.x3fb-rm{align-self:stretch;inline-size:40px;block-size:auto;min-block-size:40px}} /* in a compact row Remove is never taller than the row, even where --x3-hit is scaled by large text */
 .x3fb-bar :is(.x3fb-err,.x3fb-note){max-inline-size:min(22rem,100%);padding-inline:var(--x3-space-1);margin:0;overflow-wrap:break-word}
 .x3fb-bar :is(.x3fb-err,.x3fb-note):empty{display:none}
-:root[data-x3fb-shot] :is(.x3fb-bar,dialog.x3fb,x3ui-toasts,x3ui-popover,x3ui-menu,x3ui-tooltip){visibility:hidden!important}
+:root[data-x3fb-shot] :is(.x3fb-bar,x3ui-toasts,x3ui-popover,x3ui-menu,x3ui-tooltip){visibility:hidden!important}
 :root[data-x3fb-shot] x3ui-nook-frame::part(handle){visibility:hidden!important}
 @media (forced-colors:active){
-  .x3fb-type input:checked+span{background:Highlight;color:HighlightText;border-color:Highlight;forced-color-adjust:none}
+  .x3fb-box:has(textarea:focus){outline:2px solid Highlight}
+  .x3fb-kinds [aria-pressed=true]{background:Highlight;color:HighlightText;forced-color-adjust:none}
+  .x3fb-x{border:1px solid ButtonText}
   .x3fb-bar{border:1px solid CanvasText;background:Canvas}
   .x3fb-tile>button[aria-pressed=true]{border-color:Highlight}
   .x3fb .x3-primary,.x3fb-bar .x3-primary{background:Highlight;color:HighlightText;border:2px solid ButtonText;forced-color-adjust:none}
 }
 `;
 
-const TYPES = [['bug', 'Bug report'], ['ui', 'UI / usability'], ['feature', 'Feature request'], ['other', 'Other']];
 let uid = 0;
 
 export function mount(ui, o, api) {
@@ -135,7 +115,7 @@ export function mount(ui, o, api) {
   const session = o.capture === false ? null : o.capture ?? (supported(win) ? createTabCaptureSession({window: win}) : null);
   let captureOff = !session; // set for good when the browser reports it has no capture
   const labels = [];
-  const T = f => String(ui.i18n.text(doc.body, f, 'x3ui.feedback'));
+  const T = (f, scope = 'x3ui.feedback') => String(ui.i18n.text(doc.body, f, scope));
   /** Set `el`'s text (or an attribute) from a translation, kept current when a catalogue arrives. */
   const L = (el, f, attr) => { labels.push(() => { const v = T(f); attr ? el.setAttribute(attr, v) : (el.textContent = v); }); labels.at(-1)(); return el; };
   const h = (tag, props = {}, ...kids) => {
@@ -146,113 +126,131 @@ export function mount(ui, o, api) {
   };
   const icon = key => h('x3ui-icon', {key});
   const btn = (cls, ...kids) => h('button', {type: 'button', className: cls}, ...kids);
+  const iconBtn = (cls, key, f) => L(btn(cls, icon(key)), f, 'aria-label');
   const textBtn = (cls, key, f) => { const s = h('span'); L(s, f); return btn(cls, ...(key ? [icon(key)] : []), s); };
   const num = n => ui.i18n.number(doc.body, n);
   const sizeText = n => (n >= 1048576 ? `${num(Math.round(n / 104857.6) / 10)} MB` : n >= 1024 ? `${num(Math.round(n / 1024))} KB` : `${num(n)} B`);
 
-  // ---- the form
-  const dlg = h('dialog', {className: 'x3fb', id});
-  dlg.setAttribute('aria-labelledby', `${id}-t`);
-  const title = L(h('h2', {id: `${id}-t`, tabIndex: -1}), t => t('Send feedback'));
-  const types = o.types ?? TYPES.map(([value, label]) => ({value, label: tr => tr(label)}));
-  const radios = types.map((t, i) => {
-    const r = h('input', {type: 'radio', name: `${id}-type`, value: t.value, checked: i === 0}), s = h('span');
-    typeof t.label === 'function' || TYPES.some(x => x[1] === t.label) ? L(s, typeof t.label === 'function' ? t.label : tr => tr(t.label)) : (s.textContent = t.label);
-    return h('label', {className: 'x3fb-type'}, r, s);
+  // ---- the composer
+  const pop = h('x3ui-popover', {className: 'x3fb', id});
+  const title = L(h('h2', {id: `${id}-t`, tabIndex: -1}), t => t('Feedback'));
+  const more = btn('x3-quiet', icon('more')); more.setAttribute('aria-haspopup', 'menu');
+  labels.push(() => more.setAttribute('aria-label', T(t => t('More actions'), 'x3ui')));
+  const head = h('div', {className: 'x3fb-head'}, title, more);
+  const types = (o.types ?? []).map(k => ({...k, name: typeof k.label === 'function' ? () => T(k.label) : () => String(k.label)}));
+  const fallbackType = types.find(k => k.default)?.value ?? null;
+  const chips = types.map(k => {
+    const c = btn('x3-secondary x3-round');
+    labels.push(() => { c.textContent = k.name(); });
+    c.addEventListener('click', () => { if (busy) return; pickType(type === k.value ? null : k.value); changed(false); });
+    return c;
   });
-  const kinds = h('fieldset', {}, L(h('legend'), t => t('What kind of feedback?')), h('div', {className: 'x3fb-types'}, ...radios));
-  const text = h('textarea', {name: 'message', required: true, rows: 5, id: `${id}-m`});
-  const textErr = h('p', {className: 'x3fb-err', id: `${id}-me`, role: 'alert'});
+  const kinds = L(h('div', {className: 'x3fb-kinds', role: 'group', hidden: !types.length}, ...chips), t => t('What kind of feedback?'), 'aria-label');
+  const text = h('textarea', {name: 'message', rows: 1, id: `${id}-m`});
+  text.setAttribute('aria-labelledby', title.id);
+  const textErr = h('p', {className: 'x3fb-err', id: `${id}-me`, role: 'alert', tabIndex: -1});
   const describe = bad => { bad ? text.setAttribute('aria-describedby', textErr.id) : text.removeAttribute('aria-describedby'); bad ? text.setAttribute('aria-invalid', 'true') : text.removeAttribute('aria-invalid'); };
-  describe(false);
-  const field = h('div', {className: 'x3fb-field'}, L(h('label', {htmlFor: text.id, className: 'x3fb-lab'}), t => t('What happened, and what did you expect?')), text, textErr);
   const general = h('input', {type: 'file', multiple: true, hidden: true, accept: o.accept ?? ''}), images = h('input', {type: 'file', multiple: true, hidden: true, accept: 'image/*'});
-  const bCapture = textBtn('x3-secondary', 'cast', t => t('Capture app view')), bShot = textBtn('x3-secondary', 'image', t => t('Add screenshot')), bFiles = textBtn('x3-secondary', 'upload', t => t('Attach files'));
-  const capErr = h('p', {className: 'x3fb-err', role: 'alert', id: `${id}-ce`});
-  const optCapture = h('div', {className: 'x3fb-opt'}, bCapture), optShot = h('div', {className: 'x3fb-opt'}, bShot), optFiles = h('div', {className: 'x3fb-opt'}, bFiles);
-  const attErr = h('p', {className: 'x3fb-err', role: 'alert', id: `${id}-ae`});
-  const list = h('ul', {className: 'x3fb-files', role: 'list'});
-  const attachments = h('div', {className: 'x3fb-field'}, L(h('span', {className: 'x3fb-lab'}), t => t('Screenshots and files')),
-    h('div', {className: 'x3fb-add'}, optCapture, optShot, optFiles, general, images), capErr, attErr, list);
-  const note = L(h('p', {className: 'x3fb-note'}), t => t('Your message is sent with this page’s address and title, your language, the window size and the time. Screenshots and files are sent only when you press Send.'));
-  const discard = L(btn('x3-secondary x3fb-discard'), t => t('Discard draft')); discard.hidden = true;
-  const set = h('fieldset', {}, kinds, field, attachments, note, discard);
-  const formErr = h('p', {className: 'x3fb-err', role: 'alert', tabIndex: -1});
-  const send = textBtn('x3-primary', null, t => t('Send feedback')); send.type = 'submit';
+  const addBtn = iconBtn('x3-quiet x3-round', 'add', t => t('Add attachment')); addBtn.setAttribute('aria-haspopup', 'menu');
+  const send = iconBtn('x3-primary x3-round x3fb-send', 'forward', t => t('Send feedback')); send.type = 'submit';
   send.setAttribute('aria-keyshortcuts', ariaKeys('Mod+Enter'));
-  const sendKeys = h('kbd'); send.append(sendKeys);
-  const cancel = L(btn('x3-secondary'), t => t('Cancel')); cancel.dataset.close = 'cancel';
-  const form = h('form', {noValidate: true}, h('div', {className: 'x3fb-head'}, title), h('div', {className: 'x3fb-body'}, set),
-    h('div', {className: 'x3fb-tail'}, formErr, h('div', {className: 'x3fb-foot'}, cancel, send)));
+  const attErr = h('p', {className: 'x3fb-err', role: 'alert', id: `${id}-ae`, tabIndex: -1});
+  const list = h('ul', {className: 'x3fb-files', role: 'list'});
+  const formErr = h('p', {className: 'x3fb-err', role: 'alert', id: `${id}-fe`, tabIndex: -1});
+  const form = h('form', {noValidate: true}, kinds, formErr, list, attErr, h('div', {className: 'x3fb-box'}, addBtn, text, send), textErr, general, images);
   const okTitle = L(h('h2', {id: `${id}-ok`, tabIndex: -1}), t => t('Thank you for the feedback.')), okText = L(h('p'), t => t('Your feedback has been sent.'));
   if (o.successMessage) okText.textContent = String(typeof o.successMessage === 'function' ? o.successMessage(doc.body) : o.successMessage);
-  const kept = h('p', {className: 'x3fb-note', hidden: true});
-  const done = L(btn('x3-primary'), t => t('Done')); done.dataset.close = 'done';
-  const ok = h('div', {className: 'x3fb-ok', hidden: true}, okTitle, okText, kept, h('div', {className: 'x3fb-foot'}, done));
-  const dlgLive = h('p', {className: 'x3-sr-only', role: 'status'});
-  dlg.append(form, ok, dlgLive);
-  const handle = () => ui.dialog(dlg, {dirty: () => hasContent()}); // a draft in the form: a press on the scrim never closes it
-  const tail = form.querySelector('.x3fb-tail'), msgLabel = field.firstChild;
-  // the sticky footer and message label cover the scroller's edges: scrolling to the caret or a field keeps clear of them
-  const pad = () => {
-    dlg.style.setProperty('scroll-padding-block-end', `${tail.offsetHeight}px`);
-    dlg.style.setProperty('scroll-padding-block-start', `${msgLabel.offsetHeight}px`);
-  };
-  const ro = win.ResizeObserver ? new win.ResizeObserver(pad) : null;
-  ro?.observe(tail); ro?.observe(msgLabel);
+  const kept = h('p', {hidden: true});
+  const done = L(btn('x3-primary'), t => t('Done'));
+  const ok = h('div', {className: 'x3fb-ok', hidden: true}, okTitle, okText, kept, done);
+  const popLive = h('p', {className: 'x3-sr-only', role: 'status'});
+  const menu = h('x3ui-menu');
+  pop.append(head, form, ok, popLive, menu);
   const hasPickers = o.attachments !== false;
-  attachments.hidden = !hasPickers && captureOff;
-  optShot.hidden = optFiles.hidden = !hasPickers;
-  labels.push(() => { sendKeys.textContent = showKeys('Mod+Enter', dlg); });
-  const showForm = () => { ok.hidden = true; kept.hidden = true; form.hidden = false; dlg.setAttribute('aria-labelledby', title.id); };
-  const showOk = () => { form.hidden = true; ok.hidden = false; dlg.setAttribute('aria-labelledby', okTitle.id); };
+  const showForm = () => { ok.hidden = true; kept.hidden = true; form.hidden = false; pop.setAttribute('aria-labelledby', title.id); };
+  const showOk = () => { form.hidden = true; ok.hidden = false; pop.setAttribute('aria-labelledby', okTitle.id); };
+  showForm();
 
   // ---- state
   const entries = []; // {file, kind, src: 'capture' | 'pick', url, li}
-  let opener = null, round = false, unsaid = null, busy = false, finished = false, hold = null, shooting = false, selected = null, op = null, shotSeq = 0, wasFull = false, docLive = null;
+  let opener = null, anchor = null, why = '', round = false, unsaid = null, busy = false, hold = null, shooting = false, selected = null, op = null, shotSeq = 0, wasFull = false, docLive = null, type = null;
   const labelsRun = () => labels.forEach(f => f());
-  const offI18n = ui.i18n.watch(dlg, labelsRun);
-  /** A polite announcement: in the toolbar while it is up, else in the open form, else on the page. */
+  const offI18n = ui.i18n.watch(head, labelsRun); // not the popover: it watches for itself
+  /** A polite announcement: in the toolbar while it is up, else in the open composer, else on the page. */
   const say = (f, page) => {
-    const el = !page && hold && live ? live : !page && dlg.open ? dlgLive : (docLive ??= doc.body.appendChild(h('p', {className: 'x3-sr-only', role: 'status'})));
+    const el = !page && hold && live ? live : !page && pop.open ? popLive : (docLive ??= doc.body.appendChild(h('p', {className: 'x3-sr-only', role: 'status'})));
     el.textContent = ''; el.textContent = T(f);
   };
   const setErr = (el, f) => { el.textContent = f ? (typeof f === 'string' ? f : T(f)) : ''; };
-  const paint = () => { // what depends on busy / capture state
-    bCapture.hidden = captureOff;
-    optCapture.hidden = captureOff;
-    for (const b of [bCapture, bShot, bFiles]) b.setAttribute('aria-disabled', String(busy)); // not `disabled`: the focused button keeps focus
+  const sheetMode = () => pop.presentation === 'sheet' && pop.open;
+  /** The kind: its chip is pressed and the box shows its placeholder (the neutral one without a kind). */
+  function pickType(v) {
+    type = types.some(k => k.value === v) ? v : null;
+    chips.forEach((c, i) => c.setAttribute('aria-pressed', String(types[i].value === type)));
+    labelsRun();
+  }
+  labels.push(() => {
+    const k = types.find(x => x.value === type);
+    text.placeholder = k?.placeholder ? (typeof k.placeholder === 'function' ? T(k.placeholder) : String(k.placeholder)) : T(t => t('Write your feedback…'));
+  });
+  pickType(fallbackType);
+  const paint = () => { // what depends on busy, capture and draft state
+    for (const b of [addBtn, ...chips]) b.setAttribute('aria-disabled', String(busy)); // not `disabled`: the focused button keeps focus
+    addBtn.hidden = !choices().length && !(sheetMode() && hasContent());
+    more.hidden = !hasContent();
     text.readOnly = busy;
     form.setAttribute('aria-busy', String(busy));
-    send.setAttribute('aria-disabled', String(busy));
+    send.toggleAttribute('data-busy', busy);
+    send.setAttribute('aria-disabled', String(busy || !text.value.trim()));
     labelsRun();
   };
-  const sendText = send.querySelector('span');
-  labels.push(() => { sendText.textContent = T(busy ? t => t('Sending…') : t => t('Send feedback')); });
+  /** The box grows with its text where `field-sizing` is missing (it caps itself with its CSS maximum, then scrolls). */
+  const sized = win.CSS?.supports?.('field-sizing', 'content');
+  const grow = () => { if (!sized && pop.open) { text.style.blockSize = 'auto'; text.style.blockSize = `${text.scrollHeight}px`; } };
   const full = () => entries.length >= maxFiles;
+
+  // ---- the (+) choices and the ⋯ menu
+  const choices = () => [
+    !captureOff && {label: T(t => t('Capture app view')), icon: 'cast', run: startSession},
+    hasPickers && {label: T(t => t('Screenshot')), icon: 'image', run: () => images.click()},
+    hasPickers && {label: T(t => t('File')), icon: 'file', run: () => general.click()},
+  ].filter(Boolean);
+  const discardItem = () => ({label: T(t => t('Discard draft')), icon: 'delete', run: discard});
+  /** Open `items` as a menu from `from`, or run a lone choice at once. A second press closes it. */
+  function openMenu(from, items) {
+    if (busy) return;
+    if (menu.open) { const was = menu.anchor; menu.hide(); if (was === from) return; }
+    if (items.length === 1 && from === addBtn) return items[0].run();
+    fillMenu(menu, items);
+    menu.setAttribute('label', from.getAttribute('aria-label'));
+    from.setAttribute('aria-expanded', 'true');
+    menu.addEventListener('x3ui-close', () => from.setAttribute('aria-expanded', 'false'), {once: true});
+    menu.show(from);
+  }
+  addBtn.addEventListener('click', () => openMenu(addBtn, [...choices(), ...(sheetMode() && hasContent() ? ['-', discardItem()] : [])]));
+  more.addEventListener('click', () => openMenu(more, [discardItem()]));
 
   function revoke(e) { if (e.url) win.URL.revokeObjectURL(e.url); }
   function drop(e, byUser = true) {
     const at = entries.indexOf(e);
     if (at < 0) return;
-    const next = (e.li.nextElementSibling ?? e.li.previousElementSibling)?.querySelector('button') ?? bShot;
+    const next = (e.li.nextElementSibling ?? e.li.previousElementSibling)?.querySelector('button') ?? text;
     entries.splice(at, 1);
     revoke(e); e.li.remove();
     if (selected === e) selected = null;
     setErr(attErr, '');
     say(t => t('{name} removed.', {name: e.name}));
     changed(true);
-    if (byUser && !hold) focusTo(next.isConnected ? next : bShot);
+    if (byUser && !hold) focusTo(next.isConnected ? next : text);
     barUpdate();
   }
   function addEntry(file, src, label, id) {
     const name = label || file.name || T(t => t(src === 'capture' ? 'App screenshot' : 'Attachment'));
     const e = {id: id ?? win.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, file, kind: src === 'file' ? 'file' : 'screenshot', src, name, url: null};
     const preview = file instanceof win.Blob && file.type.startsWith('image/') ? (e.url = win.URL.createObjectURL(file)) : null;
-    const rm = h('button', {type: 'button', className: 'x3-quiet'}, icon('close'));
+    const rm = h('button', {type: 'button', className: 'x3fb-x'}, icon('close'));
     rm.setAttribute('aria-label', T(t => t('Remove {name}', {name})));
-    e.li = h('li', {className: 'x3fb-file'}, preview ? h('img', {className: 'x3fb-thumb', src: preview, alt: ''}) : h('span', {className: 'x3fb-thumb'}, icon('file')),
-      h('span', {className: 'x3fb-name'}, h('b', {textContent: name}), h('span', {className: 'x3fb-size', textContent: file.size != null ? sizeText(file.size) : ''})), rm);
+    e.li = h('li', {className: 'x3fb-file', title: name}, preview ? h('img', {src: preview, alt: name}) : h('span', {}, icon('file'), h('span', {textContent: name})), rm);
     rm.addEventListener('click', () => { if (!busy) drop(e); });
     entries.push(e); list.append(e.li);
     return e;
@@ -264,7 +262,7 @@ export function mount(ui, o, api) {
     const over = [], big = [], added = [];
     for (const file of files) {
       if (!file) continue;
-      if (src === 'shot' && !isImage(file)) { rejected++; problem ??= t => t('{name} is not an image. Use Attach files for other files.', {name: file.name || ''}); continue; }
+      if (src === 'shot' && !isImage(file)) { rejected++; problem ??= t => t('{name} is not an image. Add it as a file instead.', {name: file.name || ''}); continue; }
       if (file.size > maxBytes) { rejected++; big.push(file.name || T(t => t('Attachment'))); continue; }
       if (full()) { rejected++; over.push(file.name || T(t => t('Attachment'))); continue; }
       added.push(addEntry(file, src, label).name);
@@ -276,10 +274,10 @@ export function mount(ui, o, api) {
     else if (over.length) problem = t => t('Not added: {names}, over the limit of {#} files.', {names: names(over), count: maxFiles}).singular('Not added: {names}, over the limit of {#} file.');
     setErr(attErr, problem);
     barUpdate();
-    if (added.length) changed(true);
+    if (added.length) { changed(true); list.lastElementChild?.scrollIntoView({block: 'nearest', inline: 'nearest'}); }
     return {added: added.length, rejected, names: added};
   }
-  async function pick(input, src, opener) {
+  async function pick(input, src) {
     const chosen = [...input.files];
     input.value = '';
     if (!chosen.length || busy) return;
@@ -296,19 +294,17 @@ export function mount(ui, o, api) {
       if (!c.signal.aborted) setErr(attErr, e?.message || (t => t('Could not attach those files.')));
     } finally {
       if (op === c) op = null;
-      if (!c.signal.aborted) { busy = false; paint(); if (dlg.open && !dlg.contains(doc.activeElement)) focusTo(opener); }
+      if (!c.signal.aborted) { busy = false; paint(); if (pop.open && !pop.contains(deepActive(doc))) focusTo(addBtn); }
     }
   }
-  general.addEventListener('change', () => pick(general, 'file', bFiles));
-  images.addEventListener('change', () => pick(images, 'shot', bShot));
-  bFiles.addEventListener('click', () => { if (!busy) general.click(); });
-  bShot.addEventListener('click', () => { if (!busy) images.click(); });
+  general.addEventListener('change', () => pick(general, 'file'));
+  images.addEventListener('change', () => pick(images, 'shot'));
 
   const clearUi = () => {
     for (const e of entries.splice(0)) { revoke(e); e.li.remove(); }
     text.value = '';
-    radios[0].firstChild.checked = true;
-    for (const el of [textErr, capErr, attErr, formErr]) setErr(el, '');
+    pickType(fallbackType);
+    for (const el of [textErr, attErr, formErr]) setErr(el, '');
     describe(false);
     selected = null; shotSeq = 0;
     barUpdate();
@@ -317,7 +313,7 @@ export function mount(ui, o, api) {
   const store = createDraftStore(win, `x3ui:v1:app:${ui.app}:feedback`);
   let seen = null, timer = 0, dirty = false; // `seen`: the `updated` of the draft this form shows
   const hasContent = () => !!(text.value.trim() || entries.length);
-  const snapshot = () => ({type: wantType(), message: text.value, attachments: entries.map(e => ({id: e.id, kind: e.kind, file: e.file, name: e.name, src: e.src})), updated: Date.now()});
+  const snapshot = () => ({type, message: text.value, attachments: entries.map(e => ({id: e.id, kind: e.kind, file: e.file, name: e.name, src: e.src})), updated: Date.now()});
   function flush() {
     win.clearTimeout(timer); timer = 0;
     if (!dirty) return Promise.resolve();
@@ -329,7 +325,7 @@ export function mount(ui, o, api) {
   }
   /** The draft changed: text and kind are written after a pause, attachments at once. */
   function changed(now) {
-    discard.hidden = !hasContent();
+    paint();
     dirty = true;
     win.clearTimeout(timer);
     if (now) flush(); else timer = win.setTimeout(flush, 400);
@@ -340,21 +336,21 @@ export function mount(ui, o, api) {
    */
   async function settle(sent, sentText) {
     win.clearTimeout(timer); timer = 0; dirty = false;
-    const d = await store.reconcile(sent.map(e => e.id), sentText, types[0]?.value);
+    const d = await store.reconcile(sent.map(e => e.id), sentText, fallbackType);
     applyDraft(d);
     return d?.attachments?.length ?? 0;
   }
-  const reset = () => { win.clearTimeout(timer); timer = 0; dirty = false; clearUi(); seen = null; discard.hidden = true; return store.clear(); };
+  const reset = () => { win.clearTimeout(timer); timer = 0; dirty = false; clearUi(); seen = null; paint(); return store.clear(); };
   /** Make the form show draft `d` (null: an empty form). */
   function applyDraft(d) {
     clearUi();
     seen = d?.updated ?? null;
     if (d) {
-      const r = radios.find(x => x.firstChild.value === d.type); if (r) r.firstChild.checked = true;
+      pickType(d.type);
       text.value = d.message ?? '';
       for (const a of d.attachments ?? []) if (a?.file) addEntry(a.file, a.src ?? (a.kind === 'file' ? 'file' : 'shot'), a.name, a.id);
     }
-    discard.hidden = !hasContent();
+    paint(); grow();
     barUpdate();
   }
   /** Show the stored draft if it is not the one this form shows (another tab, or the first load). */
@@ -367,14 +363,15 @@ export function mount(ui, o, api) {
   const ready = sync();
   const onFocus = () => { if (!hold && !shooting) sync(); };
   win.addEventListener('focus', onFocus);
-  for (const r of radios) r.firstChild.addEventListener('change', () => changed(false));
-  discard.addEventListener('click', async () => {
+  async function discard() {
     if (busy) return;
-    if (hasContent() && !(await ui.confirm({title: T(t => t('Discard this draft?')), body: T(t => t('The message and attachments are deleted from this device.')), confirm: T(t => t('Discard')), danger: true}))) return;
+    confirming = true; keep(true); // a press in the confirm is not a press outside the composer
+    try {
+      if (hasContent() && !(await ui.confirm({title: T(t => t('Discard this draft?')), body: T(t => t('The message and attachments are deleted from this device.')), confirm: T(t => t('Discard')), danger: true}))) return;
+    } finally { confirming = false; keep(false); }
     reset();
-    focusTo(text);
-  });
-  const wantType = () => radios.find(r => r.firstChild.checked)?.firstChild.value ?? types[0]?.value;
+    if (pop.open) focusTo(text);
+  }
   const context = () => (typeof o.context === 'function' ? o.context() : o.context) ?? {
     url: win.location.href, title: doc.title, lang: doc.documentElement.lang || undefined,
     viewport: {width: win.innerWidth, height: win.innerHeight, pixelRatio: win.devicePixelRatio}, time: new Date().toISOString(),
@@ -398,7 +395,7 @@ export function mount(ui, o, api) {
     changed(true); // the draft is on disk before the attempt
     const sent = entries.slice(), sentText = text.value;
     try {
-      await o.submit({type: wantType(), message, attachments: sent.map(x => ({kind: x.kind, file: x.file})), context: context()}, {signal: c.signal});
+      await o.submit({type, message, attachments: sent.map(x => ({kind: x.kind, file: x.file})), context: context()}, {signal: c.signal});
       if (c.signal.aborted) return;
       const n = await settle(sent, sentText);
       if (c.signal.aborted) return;
@@ -407,34 +404,47 @@ export function mount(ui, o, api) {
       const keptText = n ? T(onlyShots ? t => t('{#} screenshots kept for your next report.', {count: n}).singular('{#} screenshot kept for your next report.') : t => t('{#} attachments kept for your next report.', {count: n}).singular('{#} attachment kept for your next report.')) : '';
       paint();
       if (o.toast) {
-        if (dlg.open) dlg.close('sent');
+        if (pop.open) { why = 'sent'; pop.hide(); }
         unsay(); o.toast.show(`${T(t => t('Thanks, your feedback was sent.'))}${keptText && ` ${keptText}`}`, {kind: 'success'});
       } else {
         kept.textContent = keptText; kept.hidden = !n;
-        showOk(); // closed meanwhile (Escape, Cancel): the result still arrives, in the form
-        dlg.open ? focusTo(okTitle, {quiet: true}) : show(okTitle);
+        showOk(); // closed meanwhile (Escape, a press outside): the result still arrives, in the composer
+        pop.open ? focusTo(okTitle, {quiet: true}) : show(okTitle);
       }
     } catch (err) {
       if (c.signal.aborted) return;
       busy = false; paint();
       setErr(formErr, err?.message ? t => t('Could not send feedback: {reason}. Your draft is still here.', {reason: String(err.message).replace(/[.\s]+$/, '')}) : t => t('Could not send feedback. Your draft is still here.'));
-      dlg.open || hold ? focusTo(formErr, {quiet: true}) : show(formErr);
+      pop.open || hold ? focusTo(formErr, {quiet: true}) : show(formErr);
     } finally {
       if (op === c) op = null;
     }
   });
+  // Mod+Enter sends; Enter alone is a new line (feedback runs to several lines)
   text.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
-  text.addEventListener('input', () => { changed(false); if (textErr.textContent) { setErr(textErr, ''); describe(false); } });
+  text.addEventListener('input', () => { changed(false); grow(); if (textErr.textContent) { setErr(textErr, ''); describe(false); } });
+  done.addEventListener('click', () => { why = 'done'; pop.hide(); });
   const unsay = () => { const f = unsaid; unsaid = null; typeof f === 'function' && f(); };
-  /** The form is really closed: focus goes back to what opened it, even when a capture session came between. */
+  /** The composer is really closing: focus goes back to its anchor, else to what opened it, even when a capture session came between. */
   function giveBack() {
-    const back = opener; opener = null; round = false;
-    if (back) restoreFocus(doc, back, n => n === doc.body || dlg.contains(n));
+    const back = anchor ?? opener; opener = null; round = false;
+    if (back) restoreFocus(doc, back, n => n === doc.body || pop.contains(n));
   }
-  dlg.addEventListener('close', () => { // closing with something in the draft says it was kept (Cancel is not Discard)
-    if (!hold) finished = false;
-    if (dlg.returnValue !== 'capture') giveBack();
-    if (life.aborted || busy || hold || ['capture', 'sent', 'done'].includes(dlg.returnValue) || !hasContent()) return;
+  pop.addEventListener('beforetoggle', e => { if (e.newState === 'closed' && why !== 'capture') giveBack(); });
+  // A sheet holding a draft keeps it in front of the person: a press on the scrim neither closes it (Escape, Back and the grip do)
+  // nor reaches the page behind. `keep` marks the press for light dismiss (data-x3-keep-open on the root, for that press only).
+  let held = false, confirming = false, swallow = false;
+  const keep = on => {
+    const r = doc.documentElement;
+    if (on && !held && !r.hasAttribute('data-x3-keep-open')) { r.setAttribute('data-x3-keep-open', ''); held = true; } else if (!on && held) { r.removeAttribute('data-x3-keep-open'); held = false; }
+  };
+  const outside = e => !e.composedPath().includes(pop);
+  win.addEventListener('pointerdown', e => { if (!confirming) keep(swallow = outside(e) && sheetMode() && hasContent() && !menu.open); }, {capture: true, signal: life});
+  win.addEventListener('click', e => { if (swallow && outside(e)) { e.preventDefault(); e.stopPropagation(); } swallow = false; }, {capture: true, signal: life});
+  pop.addEventListener('x3ui-close', e => { // closing with something in the draft says it was kept
+    if (e.target !== pop) return;
+    if (!confirming) keep(false);
+    if (life.aborted || busy || hold || ['capture', 'sent', 'done'].includes(why) || !hasContent()) return;
     o.toast ? (unsaid = o.toast.show(T(t => t('Draft saved.')))) : say(t => t('Draft saved.'));
   });
 
@@ -542,8 +552,8 @@ export function mount(ui, o, api) {
       if (!shots().length) { // nothing taken: back to the form, with the reason beside the Capture button
         endSession(false);
         paint();
-        setErr(capErr, captureOff ? t => t('Screen capture is not available in this browser. Add a screenshot you took instead.') : t => t('Screen capture did not start. Try again, or add a screenshot you took.'));
-        return reopen(captureOff ? bShot : bCapture);
+        setErr(attErr, captureOff ? t => t('Screen capture is not available in this browser. Add a screenshot you took instead.') : t => t('Screen capture did not start. Try again, or add a screenshot you took.'));
+        return reopen(addBtn);
       }
       setErr(barErr, t => t('Capture failed. Try again, or press Done.'));
     } finally {
@@ -558,8 +568,8 @@ export function mount(ui, o, api) {
   /** Ask the browser straight away (inside the press), then step the form aside; a refusal leaves the form as it was. */
   async function startSession() {
     if (busy || hold || captureOff) return;
-    setErr(capErr, '');
-    if (full()) return setErr(capErr, t => t('Attachment limit reached ({n}). Remove one to capture more.', {n: num(maxFiles)}));
+    setErr(attErr, '');
+    if (full()) return setErr(attErr, t => t('Attachment limit reached ({n}). Remove one to capture more.', {n: num(maxFiles)}));
     const mine = hold = new AbortController();
     try {
       if (session.start) await session.start({signal: mine.signal}); // a session without `start` asks on its first capture
@@ -568,13 +578,13 @@ export function mount(ui, o, api) {
       hold = null; mine.abort(); session.stop?.();
       if (err?.name === 'NotSupportedError' || err?.name === 'TypeError') captureOff = true;
       paint();
-      setErr(capErr, captureOff ? t => t('Screen capture is not available in this browser. Add a screenshot you took instead.') : t => t('Screen capture did not start. Try again, or add a screenshot you took.'));
-      return dlg.open ? focusTo(captureOff ? bShot : bCapture) : reopen(captureOff ? bShot : bCapture);
+      setErr(attErr, captureOff ? t => t('Screen capture is not available in this browser. Add a screenshot you took instead.') : t => t('Screen capture did not start. Try again, or add a screenshot you took.'));
+      return pop.open ? focusTo(addBtn) : reopen(addBtn);
     }
     if (mine.signal.aborted || hold !== mine) return;
     if (!bar) buildBar();
     round = true;
-    dlg.close('capture');
+    why = 'capture'; pop.hide();
     lease = overlay(ui).lease({label: 'feedback capture'});
     lease.root.append(bar);
     bk.set(true);
@@ -593,7 +603,7 @@ export function mount(ui, o, api) {
     lease?.release(); lease = null;
     doc.documentElement.removeAttribute('data-x3fb-shot');
     if (restore) {
-      reopen(bCapture.hidden ? bShot : bCapture);
+      reopen(text);
       const n = entries.filter(e => e.kind === 'screenshot').length;
       say(n ? t => t('Back to your report, {#} screenshots attached.', {count: n}).singular('Back to your report, {#} screenshot attached.') : t => t('Back to your report.'));
     }
@@ -602,35 +612,45 @@ export function mount(ui, o, api) {
     if (life.aborted) return;
     show(focus);
   }
-  bCapture.addEventListener('click', startSession);
 
-  /** Open the form; focus goes to `focus` (default: the message, or the thanks when it is showing). */
+  /** Where an anchored composer opens: toward the larger side of the screen, its edge lined up with the anchor's nearer side. */
+  const placementFor = a => {
+    const r = a.getBoundingClientRect(), rtl = win.getComputedStyle(a).direction === 'rtl';
+    return `${r.top + r.height / 2 > win.innerHeight / 2 ? 'top' : 'bottom'}-${(r.left + r.width / 2 > win.innerWidth / 2) !== rtl ? 'end' : 'start'}`;
+  };
+  const usable = a => !!a?.isConnected && a.checkVisibility?.() !== false && a.getBoundingClientRect().width > 0;
+  /** Open the composer; focus goes to `focus` (default: the box, or the thanks when it is showing). */
   function show(focus) {
-    if (dlg.open) return;
-    unsay(); // a lingering "Draft saved." would sit over the footer
+    if (pop.open) return;
+    unsay(); // a lingering "Draft saved." would sit over the composer
     const ae = deepActive(doc);
-    if (ae && ae !== doc.body && !bar?.contains(ae) && !dlg.contains(ae)) opener = ae; // kept across a capture session, which removes the toolbar button
+    if (ae && ae !== doc.body && !bar?.contains(ae) && !pop.contains(ae)) opener = ae; // kept across a capture session, which removes the toolbar button
     else if (!round) opener = null;
     const host = ui.layers.topModal?.container ?? doc.body;
-    if (dlg.parentNode !== host) host.append(dlg);
-    dlg.returnValue = '';
-    text.autofocus = !focus && !form.hidden;
-    handle().show({presentation: 'auto'});
-    pad();
-    focusTo(focus ?? (form.hidden ? okTitle : text), {quiet: !focus && form.hidden});
+    if (pop.parentNode !== host) host.append(pop);
+    why = '';
+    const env = ui.env(), sheet = env.compact || env.touch, at = !sheet && usable(anchor) ? anchor : null; // a phone, or touch mode: a sheet, as menus and selects
+    pop.setAttribute('presentation', sheet ? 'sheet' : 'popover');
+    if (at) pop.setAttribute('placement', placementFor(at));
+    const target = focus ?? (form.hidden ? okTitle : text), go = () => focusTo(target, {preventScroll: true, quiet: !focus && form.hidden});
+    pop.opened = () => { if (!pop.contains(deepActive(doc))) go(); }; // a sheet would otherwise take focus itself
+    pop.show(at);
+    paint(); grow();
+    go();
   }
   paint();
 
   return {
-    async open() {
+    async open(at) {
       await ready;
       if (life.aborted) return;
       if (hold) { if (bar?.isConnected) focusTo(fit()); return; } // during a session the shortcut goes to the toolbar
       await sync();
-      if (ok.hidden === false && !busy && !dlg.open) showForm();
+      if (!pop.open) anchor = at ?? null;
+      if (ok.hidden === false && !busy && !pop.open) showForm();
       show();
     },
-    /** Append files to the draft (the first ones that fit), then open the form unless a capture session is running. */
+    /** Append files to the draft (the first ones that fit), then open the composer unless a capture session is running. */
     async addToDraft(files, {kind = 'screenshot'} = {}) {
       await ready;
       if (life.aborted) return {added: 0, rejected: 0};
@@ -639,17 +659,16 @@ export function mount(ui, o, api) {
       await flush();
       if (!hold) {
         if (!ok.hidden) showForm();
-        show(title); // the top of the form, not the keyboard; the new attachment is scrolled into view
-        pad();
-        list.lastElementChild?.scrollIntoView({block: 'nearest'});
+        show(text);
+        list.lastElementChild?.scrollIntoView({block: 'nearest', inline: 'nearest'});
       }
       return {added: r.added, rejected: r.rejected};
     },
     /** Whether the draft is kept in IndexedDB (false: in memory until the page closes). */
     get persistent() { return store.persistent; },
-    close() { if (hold) { endSession(false); giveBack(); } if (dlg.open) dlg.close(''); },
-    get isOpen() { return dlg.open || !!hold; },
-    get dialog() { return dlg; },
+    close() { if (hold) { endSession(false); giveBack(); } if (pop.open) { why = ''; pop.hide(); } },
+    get isOpen() { return pop.open || !!hold; },
+    get surface() { return pop; },
     get capturing() { return !!hold; },
     dispose() {
       flush();
@@ -657,11 +676,11 @@ export function mount(ui, o, api) {
       win.removeEventListener('focus', onFocus);
       hold && endSession(false);
       session?.stop?.();
-      offI18n(); ro?.disconnect();
+      offI18n();
       for (const e of entries.splice(0)) revoke(e);
-      try { handle().dispose(); } catch { /* gone */ }
-      dlg.remove(); bar?.remove(); docLive?.remove();
+      pop.remove(); bar?.remove(); docLive?.remove();
       doc.documentElement.removeAttribute('data-x3fb-shot');
+      keep(false);
       doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter(s => s !== css);
       store.close();
     },

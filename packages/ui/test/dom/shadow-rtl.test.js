@@ -380,19 +380,21 @@ for (const mode of MODES) {
     it('feedback: the form opens from the app, sends the report to submit, and keeps the draft when sending fails', async () => {
       m = await mount(feedbackDemo, mode);
       m.$('#open').click();
-      const dlg = await (async () => { await until(() => document.querySelector('dialog.x3fb')?.open); return document.querySelector('dialog.x3fb'); })();
-      expect(dlg.open, 'opens').to.equal(true);
+      const dlg = await (async () => { await until(() => document.querySelector('x3ui-popover.x3fb:popover-open')); return document.querySelector('x3ui-popover.x3fb'); })();
+      expect(dlg.matches(':popover-open'), 'opens').to.equal(true);
       expect(inViewport(dlg.getBoundingClientRect()), 'inside the viewport').to.equal(true);
+      expect(dlg.querySelectorAll('.x3fb-kinds button'), 'the demo\'s kinds').to.have.length(3);
       m.$('#down').checked = true;
       dlg.querySelector('textarea').value = 'It broke';
-      dlg.querySelector('button[type=submit]').click();
-      expect(await until(() => dlg.querySelector('.x3fb-tail > .x3fb-err')?.textContent)).to.be.ok;
+      dlg.querySelector('textarea').dispatchEvent(new Event('input'));
+      dlg.querySelector('.x3fb-send').click();
+      expect(await until(() => dlg.querySelector('[id$="-fe"]')?.textContent)).to.be.ok;
       expect(dlg.querySelector('textarea').value).to.equal('It broke');
       m.$('#down').checked = false;
-      dlg.querySelector('button[type=submit]').click();
+      dlg.querySelector('.x3fb-send').click();
       expect(await until(() => !m.$('#report').hidden, 3000)).to.equal(true);
       expect(JSON.parse(m.$('#report').textContent).message).to.equal('It broke');
-      dlg.querySelector('.x3fb-ok button[data-close]').click();
+      [...dlg.querySelectorAll('.x3fb-ok button')].at(-1).click();
       expect(errors).to.deep.equal([]);
     });
 

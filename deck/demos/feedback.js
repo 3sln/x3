@@ -11,11 +11,11 @@ export default driver => {
     const ui = adopt(container);
     const {steps, narrate} = explain(container);
     container.append(steps(
-      'Press <b>Report a problem</b> (or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>), choose a kind and write a message.',
-      'Press <b>Capture app view</b> (desktop Chrome or Edge) and choose <i>this tab</i> in the browser’s chooser. The form then steps aside and a small toolbar stays over the app ("Use the app, then press Capture. Done returns to your report."): press <b>Capture</b> for each shot, open the count to review or remove, then <b>Done</b>.',
-      'Add an image with <b>Add screenshot</b> or a file with <b>Attach files</b>, then <b>Send</b>. The report appears below.',
-      'Press <b>Simulate a share</b>: it puts a picture in the app\'s share inbox, as the service worker does when someone shares a screenshot to an installed app on Android, then the form opens with the picture attached to your draft. This is a simulation: nothing was shared from a phone.',
-      'Tick <b>Pretend the network is down</b> and send: the error appears and your draft stays.'));
+      'Press <b>Report a problem</b>: the composer opens under the button (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> opens it at the top of the window). Pick a kind if you like and write a message; <kbd>Enter</kbd> starts a new line.',
+      'Press <b>+</b> for <b>Capture app view</b> (desktop Chrome or Edge: choose <i>this tab</i> in the browser’s chooser), <b>Screenshot</b> or <b>File</b>. During a capture the composer steps aside and a small toolbar stays over the app: press <b>Capture</b> for each shot, open the count to review or remove, then <b>Done</b>.',
+      'Send with the arrow, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. The report appears below.',
+      'Press <b>Simulate a share</b>: it puts a picture in the app\'s share inbox, as the service worker does when someone shares a screenshot to an installed app on Android, then the composer opens with the picture attached to your draft. This is a simulation: nothing was shared from a phone.',
+      'Tick <b>Pretend the network is down</b> and send: the error appears above the box and your draft stays.'));
     const app = document.createElement('div');
     app.innerHTML = `
       <style>
@@ -39,6 +39,7 @@ export default driver => {
     const toast = toastDrv.install(ui);
     const fb = feedback.install(ui, {
       toast,
+      types: [{value: 'bug', label: 'Bug', placeholder: 'What happened?'}, {value: 'idea', label: 'Idea', placeholder: 'What would make this better?'}, {value: 'other', label: 'Other'}],
       submit: async (report, {signal: s}) => {
         await new Promise(r => setTimeout(r, 600));
         if (s.aborted) return;
@@ -48,7 +49,7 @@ export default driver => {
         say(`submit received ${report.attachments.length} attachment${report.attachments.length === 1 ? '' : 's'}; the app decides where the report goes.`);
       },
     });
-    $('#open').addEventListener('click', () => fb.open(), {signal});
+    $('#open').addEventListener('click', e => fb.open({anchor: e.currentTarget}), {signal});
     $('#share').addEventListener('click', async () => {
       const c = document.createElement('canvas'); c.width = 160; c.height = 90;
       const g = c.getContext('2d'); g.fillStyle = '#4a6fa5'; g.fillRect(0, 0, 160, 90); g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText('Shared screenshot', 14, 50);
