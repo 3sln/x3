@@ -1135,6 +1135,8 @@ describe('@3sln/ui/feedback', () => {
       try {
         ui.commands.invoke('feedback.open', undefined, {source: 'control', invoker: a});
         expect(await until(() => fb.surface && shown(fb.surface))).to.equal(true);
+        expect(await until(() => fb.surface.style.top), 'placed (the popover places itself on its toggle event, a task later)').to.equal(true);
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         const r = fb.surface.getBoundingClientRect(), ar = a.getBoundingClientRect();
         expect(r.top, 'under its invoker').to.be.at.least(ar.bottom);
         expect(Math.abs(r.left - ar.left), 'lined up with it').to.be.below(2);
