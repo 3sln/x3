@@ -10,7 +10,7 @@ export const CORE = ['close', 'back', 'more', 'more-vertical', 'chevron-down', '
 /** Lazy shards: 10 to 25 icons each (D038), one static import() per shard. */
 export const GROUPS = {
   nav: ['forward', 'home', 'discover', 'library', 'inspector', 'expand', 'collapse', 'external', 'go-to', 'link', 'layers'],
-  actions: ['remove', 'edit', 'delete', 'copy', 'share', 'download', 'upload', 'settings', 'filter', 'sort', 'refresh', 'undo', 'redo', 'drag', 'flag', 'cloud', 'cloud-download'],
+  actions: ['remove', 'edit', 'delete', 'copy', 'share', 'download', 'upload', 'settings', 'filter', 'sort', 'refresh', 'undo', 'redo', 'drag', 'move', 'flag', 'cloud', 'cloud-download'],
   media: ['play', 'pause', 'skip-back', 'skip-forward', 'replay', 'forward-skip', 'volume', 'mute', 'record', 'stop', 'headphones', 'mic', 'speed', 'timer', 'chapters', 'waveform', 'cast'],
   content: ['book', 'bookmark', 'list', 'file', 'folder', 'image', 'text', 'bold', 'italic', 'heading', 'quote', 'code', 'annotate', 'highlight'],
   status: ['success', 'lock', 'unlock', 'show', 'hide', 'star', 'heart', 'bell', 'bell-dot', 'offline'],
@@ -23,7 +23,7 @@ export const LUCIDE = {
   'chevron-left': 'chevron-left', 'chevron-right': 'chevron-right', more: 'ellipsis', 'more-vertical': 'ellipsis-vertical',
   menu: 'menu', search: 'search', add: 'plus', remove: 'minus', check: 'check', edit: 'pencil', delete: 'trash-2', copy: 'copy',
   share: 'share', download: 'download', upload: 'upload', external: 'external-link', 'go-to': 'circle-arrow-right', link: 'link', settings: 'sliders-horizontal',
-  filter: 'list-filter', sort: 'arrow-up-down', refresh: 'refresh-cw', undo: 'undo-2', redo: 'redo-2', drag: 'grip-vertical',
+  filter: 'list-filter', sort: 'arrow-up-down', refresh: 'refresh-cw', undo: 'undo-2', redo: 'redo-2', drag: 'grip-vertical', move: 'move',
   expand: 'maximize-2', collapse: 'minimize-2', play: 'play', pause: 'pause', 'skip-back': 'skip-back', 'skip-forward': 'skip-forward',
   replay: 'rotate-ccw', 'forward-skip': 'rotate-cw', volume: 'volume-2', mute: 'volume-x', record: 'circle', stop: 'square',
   headphones: 'headphones', mic: 'mic', speed: 'gauge', timer: 'timer', chapters: 'list-music', waveform: 'audio-lines', cast: 'cast',
@@ -42,7 +42,7 @@ export const MATERIAL = {
   'chevron-left': 'chevron_left', 'chevron-right': 'chevron_right', more: 'more_horiz', 'more-vertical': 'more_vert', menu: 'menu',
   search: 'search', add: 'add', remove: 'remove', check: 'check', edit: 'edit', delete: 'delete', copy: 'content_copy', share: 'share',
   download: 'download', upload: 'upload', external: 'open_in_new', 'go-to': 'arrow_circle_right', link: 'link', settings: 'settings', filter: 'filter_list', sort: 'sort',
-  refresh: 'refresh', undo: 'undo', redo: 'redo', drag: 'drag_indicator', expand: 'open_in_full', collapse: 'close_fullscreen',
+  refresh: 'refresh', undo: 'undo', redo: 'redo', drag: 'drag_indicator', move: 'open_with', expand: 'open_in_full', collapse: 'close_fullscreen',
   play: 'play_arrow', pause: 'pause', 'skip-back': 'skip_previous', 'skip-forward': 'skip_next', replay: 'replay', 'forward-skip': 'forward_10',
   volume: 'volume_up', mute: 'volume_off', record: 'fiber_manual_record', stop: 'stop', headphones: 'headphones', mic: 'mic', speed: 'speed',
   timer: 'timer', chapters: 'queue_music', waveform: 'graphic_eq', cast: 'cast', book: 'menu_book', library: 'local_library',

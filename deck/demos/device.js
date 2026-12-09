@@ -8,8 +8,8 @@
 //   stage.layout();                 // after the elements are in the page
 //
 // Presets are portrait sizes keyed by their width (320x640, 390x844, 430x932); Rotate swaps width and height
-// (844x390 in landscape). "Open full size" shows the device at 1:1 in a window-sized overlay that scrolls when the
-// window is smaller (Escape or Close returns); the iframe is never reparented or reloaded, so the page keeps its state.
+// (844x390 in landscape). "Open full size" shows the device at 1:1 in a window-sized overlay, under a row of its own for Close,
+// scaled down when the window is smaller than the device (Escape or Close returns); the iframe is never reparented or reloaded, so the page keeps its state.
 // Every page shown here installs through `installOnDevice(doc, options)` (`input: 'touch'`).
 // `beside` (the lab): other content sits next to the device, not under it, so only the bar and `reserve()` count.
 // `reserve()` (optional) is the height the pane keeps for things under the device (the lab's readout). An outer window
@@ -34,9 +34,14 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
   // `veil` is the stage's content: in place it is a plain box the device sits in; at full size it is the window-sized overlay
   const device = el('div', 'background:#1c1c1e;border-radius:28px;box-sizing:content-box;position:absolute;inset:0 auto auto 0;transform-origin:0 0');
   device.append(frame);
+  // at full size the Close control has a row of its own above the device, so it never covers a spot of the page inside
+  const holder = el('div', 'display:contents');
+  holder.append(device);
+  const close = el('button', 'min-block-size:2.75rem', {type: 'button', className: 'x3-secondary', textContent: 'Close (Esc)'});
+  const top = el('div', 'flex:none;display:none;justify-content:flex-end;padding:8px');
+  top.append(close);
   const veil = el('div', 'position:relative');
-  const close = el('button', 'position:fixed;inset-block-start:8px;inset-inline-end:8px;z-index:1;min-block-size:2.75rem', {type: 'button', className: 'x3-secondary', textContent: 'Close (Esc)', hidden: true});
-  veil.append(device, close);
+  veil.append(top, holder);
   veil.setAttribute('role', 'group');
   veil.setAttribute('aria-label', title);
   const stage = el('div', 'position:relative;margin:0 auto');
@@ -46,7 +51,8 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
   const group = el('div', 'display:flex;gap:6px;align-items:center');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', 'Device size');
-  group.append('Width');
+  group.style.flex = 'none'; // the label and the presets wrap as one
+  group.append(Object.assign(el('span', 'white-space:nowrap'), {textContent: 'Width'}));
   const tool = (text, onclick, props) => {
     const b = el('button', 'min-block-size:2.75rem', {type: 'button', className: 'x3-secondary', textContent: text, ...props});
     b.addEventListener('click', onclick, {signal});
@@ -83,12 +89,15 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
     for (const [p, b] of buttons) b.setAttribute('aria-pressed', String(p === preset));
     rotate.setAttribute('aria-pressed', String(land));
     if (full) {
-      scale = 1;
-      veil.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;overflow:auto;overscroll-behavior:contain;background:rgba(0,0,0,.72)';
-      device.style.cssText = `background:#1c1c1e;border-radius:28px;box-sizing:content-box;padding:${BORDER}px;position:relative;margin:auto;flex:none`;
+      // the whole device in the room under the Close row: real size, or scaled down to fit a smaller window
+      veil.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;background:rgba(0,0,0,.72)';
+      scale = Math.min(1, (win.innerWidth - 16) / fw, (win.innerHeight - top.offsetHeight - 8) / fh);
+      holder.style.cssText = `position:relative;flex:none;margin:auto;inline-size:${fw * scale}px;block-size:${fh * scale}px`;
+      device.style.cssText = `background:#1c1c1e;border-radius:28px;box-sizing:content-box;padding:${BORDER}px;position:absolute;inset:0 auto auto 0;transform-origin:0 0;${scale < 1 ? `transform:scale(${scale})` : ''}`;
       note.textContent = '';
       return;
     }
+    holder.style.cssText = 'display:contents';
     const host = container.host ?? container, pane = scroller();
     const availW = Math.max(120, Math.min(stage.parentElement?.clientWidth || 1e4, host.clientWidth || 1e4, pane?.clientWidth || 1e4) - 8);
     // the pane's height less everything else in it (the steps, the bar, the caption); never under 55% of the pane, which then scrolls
@@ -108,7 +117,7 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
   function setFull(on) {
     if (full === on) return;
     full = on;
-    close.hidden = !on;
+    top.style.display = on ? 'flex' : 'none';
     veil.setAttribute('role', on ? 'dialog' : 'group');
     veil.setAttribute('aria-label', on ? `${title}, full size` : title);
     layout();
@@ -131,7 +140,7 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
     const pane = scroller();
     if (pane) ro.observe(pane);
   };
-  const resized = () => { if (!full) layout(); frame.contentWindow?.dispatchEvent(new win.Event('resize')); };
+  const resized = () => { layout(); frame.contentWindow?.dispatchEvent(new win.Event('resize')); };
   win.addEventListener('resize', resized, {signal});
   signal.addEventListener('abort', () => { ro.disconnect(); win.cancelAnimationFrame(raf); });
   stage.scale = () => scale;

@@ -30,7 +30,7 @@ export function hint(nook, ui) {
   pop.setAttribute('role', 'note');
   pop.dataset.x3Layer = 'none';
   const btn = (text, run) => { const b = make(doc, 'button', T(text)); b.type = 'button'; b.addEventListener('click', run); row.append(b); return b; };
-  pop.append(make(doc, 'p', T(touch ? 'This is the nook: tap it for everything here, or swipe sideways for your quick items. Hold, then drag, to move it.' : 'This is the nook: click it for everything here, or hold Alt for your quick items.')), row);
+  pop.append(make(doc, 'p', T(touch ? 'This is the nook: tap it for everything here, or swipe for your quick items.' : 'This is the nook: click it for everything here, or hold Alt for your quick items.')), row);
   // marked as shown once it has been seen: dismissed, or on screen for 2 s (a page that reloads at once shows it again)
   const mark = () => { if (!nook.prefs.hinted) nook.setPref({hinted: true}); };
   const close = seen => { if (seen !== false) mark(); offs.splice(0).forEach(f => f()); if (pop.matches(':popover-open')) pop.hidePopover(); pop.remove(); };
@@ -40,7 +40,14 @@ export function hint(nook, ui) {
   btn('Got it', close);
   // follows the handle as the page scrolls; out of sight while the handle is (it stays for when it is back)
   let stop = null;
-  const vis = v => () => { pop.style.visibility = v; };
+  // the app's own bars (--x3-app-inset-*) are no place for it: it keeps inside what they leave
+  const keep = () => {
+    const cs = win.getComputedStyle(pop), r = pop.getBoundingClientRect(), vp = ui.place.visibleRect(win), g = k => parseFloat(cs.getPropertyValue(`--x3-app-inset-${k}`)) || 0;
+    const dx = Math.min(0, vp.x + vp.w - g('right') - 8 - r.right) || Math.max(0, vp.x + g('left') + 8 - r.left), dy = Math.min(0, vp.y + vp.h - g('bottom') - 8 - r.bottom) || Math.max(0, vp.y + g('top') + 8 - r.top);
+    if (dx) pop.style.left = `${parseFloat(pop.style.left) + dx}px`;
+    if (dy) pop.style.top = `${parseFloat(pop.style.top) + dy}px`;
+  };
+  const vis = v => () => { pop.style.visibility = v; if (!v) keep(); };
   const end = () => {
     stop?.();
     const a = nook.handle;

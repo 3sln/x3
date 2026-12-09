@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {curve, edgePoint, grow, head, holePath, mergeRects} from '../../src/compositions/tour/geometry.js';
+import {curve, edgePoint, fitSpot, grow, head, holePath, mergeRects} from '../../src/compositions/tour/geometry.js';
 
 const rect = (left, top, right, bottom, radius) => ({left, top, right, bottom, radius});
 
@@ -79,4 +79,18 @@ test('an entry that does not import the tour contains none of it', {skip: !bun &
     const withTour = bundle(`import {tour} from ${spec('compositions/tour/index.js')}; globalThis.x = tour;`);
     assert.ok(withTour.includes('x3tour') && withTour.includes(':tour:'), 'the tour entry does carry it, so the check can fail');
   } finally { rmSync(dir, {recursive: true, force: true}); }
+});
+
+test('fitSpot: the biggest room between the obstacles, the card cut to it, clear of every one', () => {
+  const vp = {x: 0, y: 0, w: 320, h: 640};
+  const sheet = {left: 0, top: 150, right: 320, bottom: 640}; // a sheet on a phone leaves a strip above it
+  const f = fitSpot({w: 288, h: 300, vp, obstacles: [sheet]});
+  assert.ok(f, 'a room above the sheet');
+  assert.ok(f.y + f.h <= 150 - 8 + 0.01 && f.y >= 8 && f.x >= 8 && f.x + f.w <= 312, `inside the strip, away from the sheet by the gap: ${JSON.stringify(f)}`);
+  assert.equal(f.w, 288, 'the width it asked for fits');
+  assert.ok(f.h < 300, 'the height is cut to the room');
+  const big = fitSpot({w: 200, h: 100, vp, obstacles: [{left: 100, top: 100, right: 220, bottom: 200}]});
+  assert.ok(big.w === 200 && big.h === 100, 'a card that fits keeps its size');
+  assert.ok(!(big.x < 228 && big.x + big.w > 92 && big.y < 208 && big.y + big.h > 92), 'and clears the obstacle by its gap');
+  assert.equal(fitSpot({w: 288, h: 300, vp, obstacles: [{left: 0, top: 20, right: 320, bottom: 640}]}), null, 'no room worth the name: null');
 });

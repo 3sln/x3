@@ -66,6 +66,7 @@ export default {
   minus: () => import('./cat/minus.js'),
   monitor: () => import('./cat/monitor.js'),
   moon: () => import('./cat/moon.js'),
+  move: () => import('./cat/move.js'),
   "panel-right": () => import('./cat/panel-right.js'),
   pause: () => import('./cat/pause.js'),
   pencil: () => import('./cat/pencil.js'),

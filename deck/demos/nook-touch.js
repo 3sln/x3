@@ -80,6 +80,11 @@ export default driver => {
     replay.addEventListener('click', () => n.frame.tour(), {signal});
     container.append(replay);
     const $ = s => doc.querySelector(s);
+    // the app's own bars (the player and the tab bar) are the room the nook's hint, strips and menus keep clear of
+    const bars = [$('.player'), $('.tabs')], room = () => doc.documentElement.style.setProperty('--x3-app-inset-bottom', `${bars.reduce((sum, b) => sum + b.offsetHeight, 0)}px`);
+    const watch = new win.ResizeObserver(room);
+    bars.forEach(b => watch.observe(b));
+    room();
     // the player's state is cells: the commands read them, so the strip and the seek bar always agree
     const pos = cell(1520), playing = cell(false), speed = cell(1), dark = cell(false);
     let hits = 0;
@@ -145,6 +150,6 @@ export default driver => {
     let spot = n.frame?.position;
     paint();
     // Removing an iframe unloads its document without disconnecting its elements: disconnect the app first.
-    signal.addEventListener('abort', () => { offs.forEach(f => f()); doc.body.replaceChildren(); n.dispose(); toaster.dispose(); ui.dispose(); container.replaceChildren(); });
+    signal.addEventListener('abort', () => { watch.disconnect(); offs.forEach(f => f()); doc.body.replaceChildren(); n.dispose(); toaster.dispose(); ui.dispose(); container.replaceChildren(); });
   });
 };

@@ -5,7 +5,7 @@ export default {
   shards: {
   core: {keys: ["close","back","more","more-vertical","chevron-down","chevron-up","chevron-left","chevron-right","check","add","search","menu","help","error","warning","info"], file: 'material/core.js', load: () => import('./core.js')},
   nav: {keys: ["forward","home","discover","library","inspector","expand","collapse","external","go-to","link","layers"], file: 'material/nav.js', load: () => import('./nav.js')},
-  actions: {keys: ["remove","edit","delete","copy","share","download","upload","settings","filter","sort","refresh","undo","redo","drag","flag","cloud","cloud-download"], file: 'material/actions.js', load: () => import('./actions.js')},
+  actions: {keys: ["remove","edit","delete","copy","share","download","upload","settings","filter","sort","refresh","undo","redo","drag","move","flag","cloud","cloud-download"], file: 'material/actions.js', load: () => import('./actions.js')},
   media: {keys: ["play","pause","skip-back","skip-forward","replay","forward-skip","volume","mute","record","stop","headphones","mic","speed","timer","chapters","waveform","cast"], file: 'material/media.js', load: () => import('./media.js')},
   content: {keys: ["book","bookmark","list","file","folder","image","text","bold","italic","heading","quote","code","annotate","highlight"], file: 'material/content.js', load: () => import('./content.js')},
   status: {keys: ["success","lock","unlock","show","hide","star","heart","bell","bell-dot","offline"], file: 'material/status.js', load: () => import('./status.js')},
@@ -91,6 +91,7 @@ export default {
   notifications_unread: () => import('./cat/notifications_unread.js'),
   open_in_full: () => import('./cat/open_in_full.js'),
   open_in_new: () => import('./cat/open_in_new.js'),
+  open_with: () => import('./cat/open_with.js'),
   pause: () => import('./cat/pause.js'),
   person: () => import('./cat/person.js'),
   play_arrow: () => import('./cat/play_arrow.js'),

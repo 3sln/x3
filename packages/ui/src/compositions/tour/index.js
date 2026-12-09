@@ -6,7 +6,7 @@ import {sheet} from '../../internal/driver.js';
 import {overlay} from '../../internal/overlay.js';
 import {place} from '../../core/place.js';
 import {deepActive} from '../../core/popover.js';
-import {grow, holePath, edgePoint, curve, head, clearSpot} from './geometry.js';
+import {grow, holePath, edgePoint, curve, head, clearSpot, fitSpot} from './geometry.js';
 
 export const TOUR_CSS = `
 .x3tour-dim{position:fixed;inset:0;pointer-events:auto;overscroll-behavior:contain;background:var(--x3ui-tour-dim,var(--x3-scrim))}
@@ -24,16 +24,21 @@ export const TOUR_CSS = `
 .x3tour-finger{position:fixed;inset:0 auto auto 0;inline-size:2rem;block-size:2rem;margin:-1rem 0 0 -1rem;border-radius:50%;box-sizing:border-box;
   background:var(--x3-accent-soft);border:2px solid currentColor;box-shadow:var(--x3-elevation-float);pointer-events:none}
 .x3tour-callout{position:fixed;box-sizing:border-box;inline-size:max-content;max-inline-size:min(var(--x3ui-tour-width,24rem),calc(100vw - 1rem));max-block-size:calc(100dvh - 1rem);overflow:auto;
-  display:grid;gap:var(--x3-space-2);padding:var(--x3-space-4);pointer-events:auto;color:var(--x3-fg);background:var(--x3-surface-float);
+  display:flex;flex-direction:column;gap:var(--x3-space-2);padding:var(--x3-space-4);pointer-events:auto;color:var(--x3-fg);background:var(--x3-surface-float);
   border:1px solid var(--x3-line);border-radius:var(--x3-radius-dialog);box-shadow:var(--x3-elevation-modal);font:var(--x3-weight-regular) var(--x3-text-sm)/var(--x3-leading-normal) var(--x3-font-ui);
   animation:x3tour-in var(--x3-duration-3) var(--x3-ease-enter)}
 .x3tour-callout:focus{outline:none}
 .x3tour-callout h2{margin:0;font-size:var(--x3-text-lg);font-weight:var(--x3-weight-strong)}
-.x3tour-body{overflow-wrap:anywhere}
+.x3tour-callout>*{flex:none}
+.x3tour-callout>.x3tour-body{flex:0 1 auto;min-block-size:0;overflow:auto;overflow-wrap:anywhere}
 .x3tour-body>:first-child{margin-block-start:0}.x3tour-body>:last-child{margin-block-end:0}
-.x3tour-foot{display:grid;gap:var(--x3-space-2);margin-block-start:var(--x3-space-2)}
+.x3tour-foot{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);margin-block-start:var(--x3-space-2)}
 .x3tour-btns{display:flex;flex-wrap:nowrap;align-items:stretch;justify-content:flex-end;gap:var(--x3-space-2)}
-.x3tour-btns button{flex:0 1 auto;min-inline-size:0;padding-inline:var(--x3-space-3);white-space:normal;overflow-wrap:anywhere}
+.x3tour-btns button{flex:none;padding-inline:var(--x3-space-3);white-space:nowrap}
+[data-compact]{padding:12px;gap:6px}[data-compact] .x3tour-foot{margin:0}[data-compact] .x3tour-count{display:none}[data-compact=tight] h2{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}[data-compact] .x3tour-btns{gap:6px}[data-compact] .x3tour-btns button{padding-inline:10px;gap:0;min-inline-size:0;min-block-size:44px}
+[data-compact] [part=back],[data-compact] [part=skip]{font-size:0}
+[data-compact] [part=back]::before{content:"\\2190";font-size:var(--x3-text-lg)}[data-compact] [part=back]:dir(rtl)::before{content:"\\2192"}
+[data-compact] [part=skip]::before{content:attr(data-short);font-size:var(--x3-text-sm)}
 .x3tour-btns [part=skip]{margin-inline-end:auto}
 .x3tour-count{color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
 .x3tour-btns button[hidden]{display:none}
@@ -140,7 +145,7 @@ export function tour(ui, options = {}) {
     const status = el('p', 'x3-sr-only');
     status.setAttribute('role', 'status');
     shadow.append(...dims, hud, callout, status);
-    return {lease, dims, hud, callout, title, bodyEl, nameEl, count, bSkip, bBack, bNext, status, panes, el};
+    return {lease, dims, hud, callout, title, bodyEl, nameEl, count, btns, bSkip, bBack, bNext, status, panes, el};
   }
 
   const last = new WeakMap();
@@ -264,19 +269,52 @@ export function tour(ui, options = {}) {
     for (const a of L.ann) a.update(vp);
     // the callout: beside the target (or its hole), else centred
     if (v.callout.hidden) return;
-    const w = v.callout.offsetWidth, h = v.callout.offsetHeight;
     const t = s.target != null && measure(s.target);
     const anchor = t ? grow(t.rect, pad) : holes[0] ?? null;
-    let x = vp.x + (vp.w - w) / 2, y = vp.y + (vp.h - h) / 2;
-    if (anchor) ({x, y} = place.solve({anchor, size: {w, h}, vp, placement: s.placement ?? 'bottom', rtl: L.rtl, offset: 12, margin: 8}));
-    // clear of what the step shows: its holes, its target and whatever it says to `avoid` (a gesture's path, an open list); a
-    // step with `far` (a target, usually the nook) takes the half of the screen away from it. Else the placement above stands unless it covers one.
-    const obstacles = [...holes, ...(t ? [anchor] : []), ...(s.avoid ?? []).flatMap(a => { const m = measure(a); return m ? [m.rect] : []; })];
+    // clear of what the step shows: its holes, its target and whatever it says to `avoid` (a gesture's path, an open list, the nook's
+    // surfaces: an element, a rect, or a function answering one or several); a step with `far` (a target, usually the nook) takes the half
+    // of the screen away from it. Else the placement below stands unless it covers one.
+    const listed = list => [].concat(list ?? []).flatMap(a => [].concat((typeof a === 'function' ? call(a) : a) ?? []).flatMap(x => { const m = measure(x); return m ? [m.rect] : []; }));
+    const avoid = listed(s.avoid), obstacles = [...holes, ...(t ? [anchor] : []), ...avoid], least = s.reserve ? [...listed(s.reserve), ...avoid] : null; // `reserve`: all a target needs left uncovered when its room is too small for a card
     const fm = s.far != null && measure(s.far);
     const prefer = fm ? (centre(fm.rect).y > vp.y + vp.h / 2 ? 'top' : 'bottom') : null;
-    const hit = r => obstacles.some(o => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom);
-    if (obstacles.length && (prefer || hit({left: x, top: y, right: x + w, bottom: y + h}))) ({x, y} = clearSpot({w, h, vp, anchor, obstacles, prefer}));
-    css(v.callout, {left: px(x), top: px(y)});
+    // placing it costs a layout: only when something it depends on changed
+    const key = JSON.stringify([vp.x, vp.y, vp.w, vp.h, L.rtl, L.i, anchor, obstacles, least, prefer, v.callout.textContent.length, win.getComputedStyle(v.callout).fontSize]);
+    if (key === L.placed) return;
+    L.placed = key;
+    const hit = (r, obs) => obs.some(o => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom);
+    // Skip, Back and Next stay on one row: when they do not fit, Back is an arrow and Skip is short
+    const crowded = () => {
+      const row = [...v.btns.children].filter(b => !b.hidden);
+      return row.reduce((sum, b) => sum + b.offsetWidth, 0) + (row.length - 1) * (parseFloat(win.getComputedStyle(v.btns).columnGap) || 0) > v.btns.clientWidth + 1;
+    };
+    // its natural size, then the first spot with nothing covered; `covered` is what the best spot still overlaps
+    const spot = (compact, obs) => {
+      css(v.callout, {maxInlineSize: '', maxBlockSize: ''});
+      v.callout.toggleAttribute('data-compact', compact);
+      const w = v.callout.offsetWidth, h = v.callout.offsetHeight;
+      let x = vp.x + (vp.w - w) / 2, y = vp.y + (vp.h - h) / 2, covered = 0;
+      if (anchor) ({x, y} = place.solve({anchor, size: {w, h}, vp, placement: s.placement ?? 'bottom', rtl: L.rtl, offset: 12, margin: 8}));
+      if (obs.length && (prefer || hit({left: x, top: y, right: x + w, bottom: y + h}, obs))) ({x, y, covered} = clearSpot({w, h, vp, anchor, obstacles: obs, prefer}));
+      return {x, y, w, h, covered};
+    };
+    // the room left, with the body scrolling in it (the title is spoken, not drawn, so the body has room)
+    const fit = (c, obs) => {
+      const f = fitSpot({w: c.w, h: c.h, vp, obstacles: obs});
+      if (f) { css(v.callout, {maxInlineSize: px(f.w), maxBlockSize: px(f.h)}); v.callout.setAttribute('data-compact', 'tight'); }
+      return f;
+    };
+    let c = spot(false, obstacles);
+    if (c.covered || crowded()) c = spot(true, obstacles); // short of room: the compact card (an arrow, a short Skip, tight padding)
+    if (c.covered) {
+      const f = fit(c, obstacles);
+      if (f && (f.h >= Math.min(c.h, 120) || !least)) c = f;
+      else if (least) { // a target too big to leave room (a sheet on a small screen): what it needs to be read stays clear, the rest may be covered
+        c = spot(true, least);
+        if (c.covered) c = fit(c, least) ?? c;
+      }
+    }
+    css(v.callout, {left: px(c.x), top: px(c.y)});
   }
   const loop = () => {
     if (!live) return;
@@ -332,7 +370,7 @@ export function tour(ui, options = {}) {
     const i = pick(to, dir);
     if (i >= steps.length) return finish('done');
     const s = steps[i], ac = new AbortController();
-    Object.assign(L, {i, step: s, ac, waiting: true});
+    Object.assign(L, {i, step: s, ac, waiting: true, placed: null});
     await call(s.before, ctxOf(L, s));
     if (live !== L || L.token !== token) return;
     const need = required(s);
@@ -367,6 +405,10 @@ export function tour(ui, options = {}) {
       v.count.textContent = T(v.callout, x => x('Step {current} of {total}', {current: ui.i18n.number(v.callout, L.i + 1), total: ui.i18n.number(v.callout, total)}));
       v.bSkip.textContent = T(v.callout, x => x('Skip tour'));
       v.bBack.textContent = T(v.callout, x => x('Back'));
+      v.bBack.setAttribute('aria-label', v.bBack.textContent); // the short forms (an arrow, 'Skip') keep the full names
+      v.bSkip.setAttribute('aria-label', v.bSkip.textContent);
+      v.bSkip.dataset.short = T(v.callout, x => x('Skip'));
+      L.placed = null;
       v.bNext.textContent = T(v.callout, x => isLast ? x('Done') : x('Next'));
       v.bSkip.hidden = isLast;
       v.bBack.hidden = L.i === 0 || pick(0, 1) === L.i;

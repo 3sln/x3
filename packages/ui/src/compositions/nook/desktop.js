@@ -204,7 +204,6 @@ export default function attach(nook) {
     }
     if (card.parentNode !== root) root.append(card);
     const row = el('div', 'row');
-    row.dir = 'ltr'; // 1 is leftmost, like the digit row, in every direction
     // one row, never wrapped: the slots that fit (Alt+N still runs the rest); the digit sits quietly under the icon
     const fit = Math.max(1, Math.floor((Math.min(672, ui.win.innerWidth - 16) - PAD) / ITEM));
     q.slice(0, fit).forEach((s, i) => {

@@ -115,6 +115,23 @@ export function tutorial(options = {}) {
     };
     const moved = ctx => { const at = frame.position; when('x3ui-nook-change', () => frame.position !== at)(ctx); };
 
+    /**
+     * What the nook has up that the callout must stay clear of (it is drawn above the tour, so the card moves instead): a strip and its
+     * caption, the hold panel, a list, the move outlines and their caption, an options panel, the menu's grip, a toast.
+     */
+    const surfaces = () => {
+      const out = [], top = doc.querySelector('x3ui-toasts:popover-open');
+      for (const p of frame.root.querySelectorAll(':popover-open')) {
+        if (p.matches('.tut,.hint')) continue;
+        if (p.matches('.ml')) out.push(...p.children);
+        else if (p.matches('.mv')) out.push(...p.querySelectorAll('.cp,.sp'));
+        else if (p.matches('x3ui-popover.menu')) out.push(p.shadowRoot?.querySelector('[part=grip]')); // the menu itself is the step's target, or not on screen
+        else if (p.matches('x3ui-popover,x3ui-menu')) out.push(part(p));
+        else out.push(p);
+      }
+      return [...out, top].filter(Boolean);
+    };
+
     /** The built-in steps for a medium, as nook steps (see `steps`). */
     const defaults = m => (m === 'touch' ? [
       {id: 'tap', target: {handle: true}, far: {handle: true}, title: () => T('Tap the nook'), body: () => T('This is the nook. Tap it to open the menu: everything this app can do.'), listen: opened('menu')},
@@ -148,7 +165,7 @@ export function tutorial(options = {}) {
       const {listen, gesture, target, far, medium: _m, ...rest} = s, t = aim(target);
       const inMenu = nookTarget(target) && NOOK.some(k => k !== 'handle' && target[k]); // in the menu: a spotlight to look at, not to press
       const ann = [...(rest.annotations ?? []), ...(gesture ? [{type: 'gesture', gesture: {from: mark, to: gesture === true ? undefined : gesture}}] : [])];
-      return {...(inMenu ? {inert: true} : {}), ...rest, target: t, ...(far ? {far: aim(far)} : {}), annotations: ann.length ? ann : undefined,
+      return {...(inMenu ? {inert: true} : {}), ...(nookTarget(target) && target.menu ? {reserve: () => { const m = menu(); return [m?.shadowRoot?.querySelector('[part=grip]'), m?.querySelector('.mhd'), m?.querySelector('.qs:not([hidden])')]; }} : {}), ...rest, avoid: [...(rest.avoid ?? []), surfaces], target: t, ...(far ? {far: aim(far)} : {}), annotations: ann.length ? ann : undefined,
         async before(ctx) {
           if (inMenu) { if (!menuOpen()) await frame.open('menu'); } else {
             // a step that is not about the menu keeps it shut: a swipe that let go on a group opens it a moment after the step began
