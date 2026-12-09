@@ -30,17 +30,23 @@ Rules for every contributor, human or agent:
   the protocol only, never on a cell library: apps, demos and cards make cells
   with dodo's `cell`/`derive`/`constant` (`@3sln/dodo/reactive`); the drivers'
   own cells come from `src/internal/cells.js` (not public).
-* **dodo only where it earns it.** Core, the command system and leaf controls never
-  import dodo. A composition that renders data-driven lists (the preferences
-  screen, the keymap editor) renders with dodo through `src/internal/dodo.js` (`dodoFor(options.dodo)`:
-  the app's instance, else one shared instance imported lazily on first
-  render), and takes `dodo` as an install option. Never import `@3sln/dodo`
-  anywhere else (the import lint enforces it).
-* **Keep core light.** Core (`@3sln/ui`) never imports a composition
-  (`@3sln/ui/<name>`) or the command system (`@3sln/ui/app-context-flags`, `/key-bindings`, `/commands`),
-  and nothing is mounted on `ui` beyond core: app context flags, key bindings, commands and every
-  composition are opt-in drivers (`install(ui, options)`) that take the drivers
-  they depend on as options. Every entry has a size budget; a change that
+* **dodo only where it earns it.** Core and leaf controls never import dodo. A
+  data-driven screen (the preferences screen, the keymap editor) renders with
+  dodo through `src/internal/dodo.js` (`dodoFor(option)`: the app's instance,
+  `install(document, {dodo})` or the composition's `dodo` option, else one shared
+  instance imported lazily on first render). Never import `@3sln/dodo` anywhere
+  else (the import lint enforces it).
+* **The registries are core; compositions are opt-in.** `install(document)`
+  mounts the four registries every app has: `ui.flags` (app context flags),
+  `ui.bindings` (key bindings), `ui.commands` and `ui.prefs` (preferences over
+  stores). Compositions (`@3sln/ui/<name>`) are opt-in drivers
+  (`install(ui, options)`) that read those registries from `ui`; no composition
+  takes a registry as an option, and nothing else is mounted on `ui`. Core
+  never imports a composition, except that its lazy preferences screen
+  (`core/preferences-view.js`, loaded when the first `<x3ui-preferences>`
+  connects) renders with the adaptive fields. A heavy, rarely used part of core
+  loads lazily (the preferences screen, the reserved-chord tables, touch mode,
+  light dismiss's pointer half). Every entry has a size budget; a change that
   breaks one is not done.
 * **Worktrees for parallel work.** Each agent building an item works in its
   own git worktree on its own branch. Never kill processes you did not start.
@@ -61,8 +67,7 @@ Rules for every contributor, human or agent:
 ## Layout
 
 ```
-packages/ui/src/core/**             → "@3sln/ui"
-packages/ui/src/command-system/<x>.js → "@3sln/ui/app-context-flags" | "/key-bindings" | "/commands" (opt-in drivers)
+packages/ui/src/core/**             → "@3sln/ui" (with the registries: flags.js, bindings.js, commands.js, prefs.js, stores.js, fields.js)
 packages/ui/src/compositions/<x>/** → "@3sln/ui/<x>"
 packages/ui/src/theme/**            → "@3sln/ui/theme" (DOM-free)
 packages/ui/src/icons/**            → generated icon sets (lucide: lazy shards; "@3sln/ui/icons/material")
