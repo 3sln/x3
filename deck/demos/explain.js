@@ -1,20 +1,17 @@
-// Demo-local helpers (not library API) that let a demo explain itself.
+// Demo-local helpers (not library API) that let a demo explain itself, quietly.
 //
-//   const {steps, narrate} = explain(container);
-//   container.append(steps('Press <kbd>Alt+B</kbd> to toggle bold.', 'Open the palette with <kbd>Mod+K</kbd>.'));
-//   const say = narrate();             // appends a one-line caption
-//   say('Bold turned on from the keyboard: the toolbar button follows, because both are the same command.');
+//   const {hint, narrate} = explain(container);
+//   container.append(hint('Press <kbd>Alt+B</kbd> to toggle bold.'));   // one quiet line, or none
+//   const say = narrate();             // a caption, only where the screen cannot show what happened
+//   say('Saved to this tab only: reload and it is gone.');
 //
-// `steps` is a short "Try this" list shown beside the demo; `narrate` is a caption that says, in
-// plain words, what just happened and why. Use them instead of event logs and debug readouts.
+// `hint` is the demo's one line of instruction, for what the UI cannot explain itself (a gesture, a
+// key). `narrate` is a caption for something the screen does not show; never restate what just
+// happened on screen.
 
 const CSS = `
-.demo-try{margin:0 0 var(--x3-space-3);padding:var(--x3-space-2) var(--x3-space-3);border-radius:var(--x3-radius-2);
-  background:var(--x3-surface-2);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
-.demo-try b{color:var(--x3-fg);font-weight:600}
-.demo-try ol{margin:var(--x3-space-1) 0 0;padding-inline-start:1.2rem;display:grid;gap:var(--x3-space-1)}
+.demo-hint{margin:0 0 var(--x3-space-3);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
 .demo-say{min-height:1.5em;margin-top:var(--x3-space-3);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
-.demo-say:not(:empty)::before{content:'→ ';color:var(--x3-fg-subtle)}
 `;
 
 export function explain(container) {
@@ -26,11 +23,11 @@ export function explain(container) {
     style.textContent = CSS;
     host.append(style);
   }
-  const steps = (...items) => {
-    const box = document.createElement('div');
-    box.className = 'demo-try';
-    box.innerHTML = `<b>Try this</b><ol>${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
-    return box;
+  const hint = html => {
+    const line = document.createElement('p');
+    line.className = 'demo-hint';
+    line.innerHTML = html;
+    return line;
   };
   const narrate = (parent = container) => {
     const line = document.createElement('p');
@@ -39,5 +36,5 @@ export function explain(container) {
     parent.append(line);
     return text => { line.textContent = text; };
   };
-  return {steps, narrate};
+  return {hint, narrate};
 }

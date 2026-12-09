@@ -23,13 +23,8 @@ export default driver => {
       <section class="news"><header><strong>Notifications</strong><span class="badge">1</span>
         <button class="x3-secondary" id="add"><x3-icon key="add"></x3-icon>Simulate one</button></header>
         <ul></ul></section>`;
-    const {steps, narrate} = explain(container);
-    container.prepend(steps(
-      'Press <b>Simulate one</b>: the row plays <code>enter</code> and the badge plays <code>pop</code> from CSS.',
-      'Dismiss a row with <b>×</b>: it plays <code>exit</code> and is removed when the animation finishes.',
-      'Tick <b>Reduced motion</b> in Properties and repeat: the same calls keep the fade and drop the movement. The CSS badge follows only the OS setting, because a media query cannot read <code>--x3-motion-scale</code>.',
-    ));
-    const say = narrate();
+    const {hint} = explain(container);
+    container.prepend(hint('Simulate and dismiss a few, then tick Reduced motion in Properties and compare.'));
     const $ = s => container.querySelector(s);
     const news = $('.news'), list = news.querySelector('ul'), badge = $('.badge');
     let n = 0;
@@ -41,13 +36,11 @@ export default driver => {
       void badge.offsetWidth; // restart the CSS animation
       badge.classList.add('bump');
     };
-    const how = () => (ui.motion.reduced(news) ? ' Motion is reduced, so only the fade remains.' : '');
     $('#add').addEventListener('click', () => {
       const li = row(NEWS[n++ % NEWS.length]);
       list.prepend(li);
       ui.motion.play(li, 'enter');
       count();
-      say(`ui.motion.play(row, 'enter'): it rises and fades in, timed by the --x3-duration and --x3-ease tokens.${how()}`);
     }, {signal});
     list.addEventListener('click', async e => {
       const li = e.target.closest?.('button')?.closest('li');
@@ -56,7 +49,6 @@ export default driver => {
       await ui.motion.play(li, 'exit').finished.catch(() => {});
       li.remove();
       count();
-      say(`ui.motion.play(row, 'exit'), then remove it once animation.finished resolves.${how()}`);
     }, {signal});
     const sub = reduced$.subscribe(v => news.style.setProperty('--x3-motion-scale', v ? '0' : ''));
     signal.addEventListener('abort', () => { sub.unsubscribe(); container.replaceChildren(); });

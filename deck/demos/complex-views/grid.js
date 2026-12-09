@@ -4,7 +4,7 @@ const CELL = '[role=gridcell],[role=rowheader]';
 // The timeline as one keyboard grid (one tab stop, roving focus), selection with Shift and Mod,
 // long-press selection mode on touch, the clip menu, and pinch / Mod+wheel zoom.
 export function installGrid(app) {
-  const {grid, scroll, cv, say, signal, ui} = app, root = cv.getRootNode(), o = {signal};
+  const {grid, scroll, cv, signal, ui} = app, root = cv.getRootNode(), o = {signal};
   let last = 'mouse', suppress = false, press = null, pinch = null, drag = null;
   const rowCells = el => [...el.closest('.cv-row').querySelectorAll(CELL)];
   const center = c => +c.dataset.t + +c.dataset.d / 2;
@@ -20,7 +20,6 @@ export function installGrid(app) {
   const selectRange = to => {
     const flat = app.flat(), a = flat.indexOf(app.anchor ?? app.sel.getValue()[0] ?? to), b = flat.indexOf(to);
     app.setSel(flat.slice(Math.min(a, b), Math.max(a, b) + 1), flat[a]);
-    say(`${app.sel.getValue().length} selected. Shift extends from the first clip you picked; the toolbar's clip actions now apply to all of them.`);
   };
   const toggle = ids => {
     const s = new Set(app.sel.getValue()), all = ids.every(i => s.has(i));
@@ -77,7 +76,6 @@ export function installGrid(app) {
     app.setSel([]);
     const a = root.activeElement;
     if (!a || a === a.ownerDocument.body) app.refocus(); // focus was in the bar that just went away
-    say('Selection cleared.');
   }, o);
 
   // any key (Tab included) makes the next focus a keyboard one: it is scrolled clear of the sticky header
@@ -92,7 +90,6 @@ export function installGrid(app) {
   const zoomGroup = c => {
     const t = +c.dataset.t, d = +c.dataset.d;
     app.zoomToRange(t, t + d);
-    say('Zoomed in on the merged clips: at this size each has room to show its own state.');
     const into = app.cellFor(c.dataset.ids.split(' ')[0]);
     if (into) app.setActive(into);
   };
@@ -111,7 +108,6 @@ export function installGrid(app) {
       navigator.vibrate?.(8);
       toggle(app.ids(c));
       app.setActive(c, {focus: false});
-      say('Selection mode: tap more clips to add or remove them. The bar below acts on all of them; Done leaves the mode.');
     }, 480)};
   };
   // A drag that starts on a selected clip moves the selection along time: a mouse drags any selected clip,
@@ -146,14 +142,14 @@ export function installGrid(app) {
   };
   const endDrag = commit => {
     if (!drag) return;
-    const {dt, on, cells, snapped, stopped} = drag;
+    const {dt, on, cells} = drag;
     drag = null;
     showGuide(null);
     for (const c of cells) c.style.translate = '';
     if (!on) return;
     suppress = true;
     setTimeout(() => { suppress = false; }, 400);
-    if (commit && dt) { if (app.nudge(dt, {offer: true})) say(`Moved by ${dt} s${stopped ? ', stopped at the neighbouring clip' : snapped ? ', snapped to the playhead or a neighbouring edge' : ''}. Undo puts it back.`); }
+    if (commit && dt) app.nudge(dt, {offer: true});
   };
   const endLong = () => { if (press) { clearTimeout(press.timer); press.c.classList.remove('x3-pressing'); press = null; } };
   grid.addEventListener('pointerdown', e => {
@@ -174,7 +170,7 @@ export function installGrid(app) {
     const tool = e.target.closest('[data-tool]'), c = e.target.closest(CELL);
     if (suppress) { suppress = false; return; }
     if (tool) return app.setFlag([app.cellTrack(tool)], tool.dataset.tool === 'mute' ? 'muted' : 'solo', tool.getAttribute('aria-pressed') !== 'true');
-    if (!c) { if (app.sel.getValue().length) { app.setSel([]); say('Selection cleared.'); } return; }
+    if (!c) { if (app.sel.getValue().length) app.setSel([]); return; }
     const touch = last !== 'mouse' && last !== 'key';
     if (c.matches('[role=rowheader]')) { app.setActive(c, {focus: false}); return app.openDetail({track: app.cellTrack(c)}); }
     if (c.classList.contains('cv-agg')) return zoomGroup(c);
@@ -185,8 +181,8 @@ export function installGrid(app) {
       return app.openDetail({track: app.cellTrack(c), clip: ids[0]});
     }
     if (e.shiftKey) selectRange(ids[0]);
-    else if (e.metaKey || e.ctrlKey) { toggle(ids); say(`${app.sel.getValue().length} selected. Mod-click adds or removes one clip.`); }
-    else { app.setSel(ids); say(`"${app.clip(ids[0]).label}" selected, not opened: the toolbar's clip actions apply to it. Press Enter or double-click for its detail.`); }
+    else if (e.metaKey || e.ctrlKey) toggle(ids);
+    else app.setSel(ids);
   }, o);
   grid.addEventListener('dblclick', e => {
     const c = e.target.closest('[role=gridcell]:not(.cv-agg)');
@@ -196,7 +192,6 @@ export function installGrid(app) {
   app.ruler.addEventListener('click', e => {
     if (e.target.closest('.cv-head')) return;
     app.setPh(Math.round(app.timeAt(app.xsOf(e.clientX))));
-    say('Playhead moved. Split cuts the selected clips here, and zoom can pivot on it.');
   }, o);
 
   // the clip menu: the same commands as the toolbar, at the pointer or under the focused clip
@@ -221,7 +216,6 @@ export function installGrid(app) {
     // one wheel notch (100 px, or 3 lines) is one zoom step, on Ctrl and Meta alike; a pinch's small deltas scale down from it
     const notch = Math.max(-1.5, Math.min(1.5, (e.deltaY * (e.deltaMode === 0 ? 1 : 33)) / 100));
     app.zoomBy(1.4 ** -notch, app.xsOf(e.clientX));
-    say('Zoomed around the pointer: the moment under it stays put, so you do not lose your place.');
   }, {...o, passive: false});
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
   scroll.addEventListener('touchstart', e => {
@@ -236,7 +230,7 @@ export function installGrid(app) {
     const mid = (e.touches[0].clientX + e.touches[1].clientX) / 2;
     app.zoom(pinch.px * (dist(e.touches) / pinch.d), app.xsOf(mid));
   }, {...o, passive: false});
-  const endPinch = e => { if (pinch && e.touches.length < 2) { pinch = null; say('Pinched: the point between your fingers stayed under them.'); } };
+  const endPinch = e => { if (pinch && e.touches.length < 2) pinch = null; };
   scroll.addEventListener('touchend', endPinch, o);
   scroll.addEventListener('touchcancel', endPinch, o);
 

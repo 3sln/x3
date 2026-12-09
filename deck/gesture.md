@@ -1,57 +1,38 @@
 ---
 title: Gesture ownership
-summary: "ui.gesture.drag handles drags so a control reacts only to gestures that start on it, and one owner keeps a pointer until it lifts."
+summary: "ui.gesture.drag builds custom drags that react only to gestures starting on the control, and keep the pointer until it lifts."
 tags: [core]
 slug: gesture
 ---
 
 # Gesture ownership
 
-Use `ui.gesture.drag` for every custom drag: sheets, scrubbers, handles. It applies two rules:
-
-- Origin: a control reacts only to a gesture that starts on it (`pointerdown` on the control, then pointer capture). Hovering over it or dragging onto it from elsewhere does nothing.
-- Exclusive claim: until the pointer travels past the threshold, the browser may still scroll. Once a control claims the pointer, it owns it until the pointer lifts: nothing else can claim it, the click after the drag is swallowed, and the page does not scroll.
-
-Related: a scrim closes a dialog only if the pointer also went down on the scrim; after a long-press opens a context menu, the following click is ignored; system gestures (edge-back) and native long-press text selection are left alone.
+Use `ui.gesture.drag` for every custom drag: sheets, scrubbers, handles. A control reacts only to a drag that starts on it, and once it claims the pointer it owns it until the pointer lifts: nothing else reacts, the page does not scroll, and the click after the drag is swallowed.
 
 <deck-demo id="x3-gesture-basic" src="/demos/gesture.js"></deck-demo>
 
-## API
-
-`ui.gesture.drag(el, options)` returns a disposer.
-
 ```js
-const off = ui.gesture.drag(el, {
-  threshold: 8,        // px of travel before the claim (default 8)
-  axis: 'x',           // 'x' | 'y' | 'both' (default 'both')
-  capture: true,       // capture the pointer on press; false captures it when the drag starts, so taps on controls inside el stay taps
-  underlay: false,     // show a layer that swallows other input during the claim
-  below: () => [menu], // popovers to keep above the underlay
-  onDown(e, g) {},     // pointerdown on el
-  onStart(e, g) {},    // threshold crossed; return false to decline the gesture
-  onMove(e, g) {},     // after the claim
-  onEnd(e, g) {},      // pointerup after a claim
-  onTap(e, g) {},      // pointerup with no claim
-  onCancel(e, g) {},   // pointercancel, or abort() (e is null for abort)
-});
+import {install} from '@3sln/x3';
 
-off.abort(); // end an in-flight gesture: onCancel runs, onEnd does not
-off();       // stop listening (also aborts) and restore touch-action
+const ui = install(document);
+const off = ui.gesture.drag(seekBar, {
+  axis: 'x',                                // a vertical swipe still scrolls the page
+  onMove: e => seekTo(fractionAt(seekBar, e)),
+  onTap: e => seekTo(fractionAt(seekBar, e)),
+});
+// later: off()
 ```
 
-`ui.gesture.active` is a live array of current claims, `{pointerId, owner}`. `ui.gesture.addEventListener('claim' | 'release', fn)` reports changes, with the claim in `event.detail`.
+## Options people set
 
-## Behaviour
+- `axis`: `'x'`, `'y'` or `'both'` (default). It sets `touch-action`, so the other axis still scrolls until the drag claims the pointer.
+- `onStart`, `onMove`, `onEnd`: the drag. Return `false` from `onStart` to decline it (for example, a sheet that is already at the top).
+- `onTap`: a press that never became a drag.
+- `onCancel`: the system, or `off.abort()`, cancelled the drag.
+- `capture: false`: leave taps on buttons inside the element alone; the pointer is captured only once the drag starts.
+- `underlay: true`: cover the page for the length of the drag, for a control that moves or hides itself mid-gesture.
 
-- A pointer has at most one owner. A later claim is refused, and that control's `onMove` never runs.
-- A claim ends when its pointer goes up or is cancelled, wherever that happens.
-- The click after a claimed drag is swallowed, for at most 350 ms and only until the next `pointerdown`, so a quick tap elsewhere still lands. A plain tap is not swallowed and calls `onTap`. This works for controls inside iframes too.
-- `drag()` sets `touch-action`: `axis: 'x'` gives `pan-y` (the page can still scroll vertically until you claim), `'y'` gives `pan-x`, `'both'` gives `none`. The disposer restores the previous value.
-- Each finger is its own pointer. A second finger on a control that already owns one is ignored.
-- With `underlay: true`, a transparent top-layer element covers the page for the length of the claim and swallows other pointers, wheel and hover. Use it when the control moves or hides itself mid-gesture.
+## Gotchas
 
-## Do and don't
-
-- Native `<input type=range>` already follows these rules.
-- Don't listen to `mousemove` or `pointermove` on `window` to build a drag.
-- Don't call `preventDefault` on `click` to hide a drag; the claim already does it.
+- Don't build a drag from `pointermove` on `window`, and don't `preventDefault` the click after it: the claim already swallows it.
+- Each finger is its own pointer; a second finger on a control that already owns one is ignored.

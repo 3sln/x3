@@ -5,11 +5,9 @@ import {explain} from './explain.js';
 import {deviceFrame, installOnDevice} from './device.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 
-// An audiobook app on a phone (an iframe, so the nook's overlay and strip stay inside the phone): a book
-// list, a mini player with a real seek bar, and a tab bar the nook's handle overlays (nothing makes room for it). The seek bar sits right where a swipe along the bottom edge travels, and never reacts to it. The tabs
-// switch views inside the phone (nothing in it navigates the frame). The size presets (320, 390, 430) show 4, 5 and 6
-// quick slots; the phone is always whole, scaled down to fit its pane. The page installs in touch mode, so a mouse
-// drag works like a finger.
+// An audiobook app on a phone (an iframe, so the nook's overlay stays inside the phone): a book list, a mini player with
+// a seek bar a swipe from the nook crosses without moving it, and a tab bar the handle overlays. The page installs in
+// touch mode, so a mouse drag works like a finger.
 const LEN = 4 * 3600 + 12 * 60;
 const PAGE = `
 <style>
@@ -58,24 +56,14 @@ export default driver => {
     const {frame: phone, stage, bar} = deviceFrame(container, signal, {title: 'An audiobook app on a phone'});
     container.append(bar, stage);
     stage.layout();
-    const {steps, narrate} = explain(container);
-    container.append(steps(
-      '<b>Tap</b> the nook, the thin sliver at the corner\'s edge over the tab bar, or anywhere near it that is not a tab: the menu, with everything the app can do. <b>More</b> in the bar opens the same menu.',
-      '<b>Swipe in</b> from the nook (or near it) toward the middle: the quick items appear in a row at your finger. Slide to Back 15 seconds and let go. The seek bar you crossed doesn\'t move.',
-      '<b>Swipe in, then turn up</b>: the groups. Slide to one, then <b>inward again</b> for its items. Or swipe in to Speed and turn up to pick a speed. Moving back the way you came cancels.',
-      '<b>Hold</b> the nook until the ring fills, then let go: the nook\'s own options. <b>Hold, then drag</b>: every spot is outlined and the nearest one lit; let go to place it. Each orientation keeps its own spot. The strip and the menu then run along the new edge.',
-      '<b>Width</b>: 320 shows four quick items, 390 five (the last is a switch: Dark reading), 430 six. <b>Rotate</b> turns the phone on its side; <b>Open full size</b> shows it at real scale.'));
-    const say = narrate();
-    say('The phone is a touch device: drag with the mouse as you would with a finger. Hovering does nothing, as on a phone.');
+    const {hint} = explain(container);
+    container.prepend(hint('A touch phone: drag with the mouse as a finger. Tap the sliver at the bottom right, swipe in from it, or hold it.'));
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
     const ui = installOnDevice(doc, {app: 'nook-touch-demo'}), {commands, prefs: preferences} = ui, toaster = toast.install(ui), n = nook.install(ui, {toast: toaster, tutorial: tutorial({
       steps: [{id: 'speed', target: {command: 'player.speed'}, text: 'Speed: listen faster or slower, per book or for everything.'}], // the app's own step
     })});
-    const replay = Object.assign(container.ownerDocument.createElement('button'), {type: 'button', className: 'x3-secondary', textContent: 'Replay tour'});
-    replay.addEventListener('click', () => n.frame.tour(), {signal});
-    container.append(replay);
     const $ = s => doc.querySelector(s);
     // the app's own bars (the player and the tab bar) are the room the nook's hint, strips and menus keep clear of
     const bars = [$('.player'), $('.tabs')], room = () => doc.documentElement.style.setProperty('--x3-app-inset-bottom', `${bars.reduce((sum, b) => sum + b.offsetHeight, 0)}px`);
@@ -130,22 +118,14 @@ export default driver => {
         params: [{id: 'time', label: 'Seek', type: 'range', min: 0, max: LEN, step: 5, format: clock, default: pos}]},
       {name: 'player.speed', label: 'Speed', icon: 'speed', group: 'Now playing', quick: 70, run: ({rate}) => speed.setValue(rate),
         params: [{id: 'rate', label: 'Speed', type: 'choice', default: speed, options: [0.8, 1, 1.25, 1.5, 2].map(v => ({value: v, label: `${v}×`}))}]},
-      {name: 'player.bookmark', label: 'Bookmark here', icon: 'bookmark', group: 'Now playing', quick: 30, run: () => say(`Bookmarked at ${clock(pos.getValue())}.`)},
+      {name: 'player.bookmark', label: 'Bookmark here', icon: 'bookmark', group: 'Now playing', quick: 30, run: () => toaster.show(`Bookmarked at ${clock(pos.getValue())}`)},
       {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', run: () => go('library')},
       {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', run: () => go('search')},
     ]),
     // a preference with `quick` is a nook item too: a switch that flips in the strip
     preferences.define({id: 'view.dark', label: 'Dark reading', icon: 'dark', group: 'View', type: 'toggle', default: false, quick: 40}));
-    // what just happened, in words (the commands themselves just change the app)
-    const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
-    on(commands, 'invoke', ({detail: d}) => d.source === 'strip' && say(`${commands.get(d.name).label} ran from the quick row. ${d.name === 'player.back'
-      ? 'The seek bar never moved: a swipe that starts on the nook belongs to the nook until you lift your finger.' : 'Letting go runs what is under your finger.'}`));
     const more = $('#more');
     more.addEventListener('click', () => n.openMenu({anchor: more}), {signal});
-    on(n.frame, 'x3-nook-change', () => { if (n.frame.position !== spot) { spot = n.frame.position; say(`Moved to the ${spot.replace('-center', ' edge').replace('-', ' ')}. Swipes now go in from there, and the menu opens away from it.`); } });
-    on(n.frame, 'x3-nook-open', ({detail: {view}}) => view === 'menu' ? say('The menu: everything the app can do, grouped. A tap opens it, and so does letting go on a group.')
-      : view === 'options' && say('Nook options: your own preferences for the nook (side, sensitivity, vibration). Apps can\'t add to it.'));
-    let spot = n.frame?.position;
     paint();
     // Removing an iframe unloads its document without disconnecting its elements: disconnect the app first.
     signal.addEventListener('abort', () => { watch.disconnect(); offs.forEach(f => f()); doc.body.replaceChildren(); n.dispose(); toaster.dispose(); ui.dispose(); container.replaceChildren(); });

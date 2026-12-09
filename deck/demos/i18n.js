@@ -11,15 +11,11 @@ const EPISODES = [{n: 12, secs: 3723, mb: 1234.5}, {n: 11, secs: 2710, mb: 96.25
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     adopt(container);
-    const {steps, narrate} = explain(container);
-    container.append(steps(
-      'Set <b>Language</b> to Español. The app’s words come from its own catalogue; <b>Cancel</b>, <b>Close</b> and the item count come from the library’s, which loads the first time Spanish is needed.',
-      'Compare the sizes and durations: separators and plurals follow the language too.',
-      'Choose 日本語 or العربية: the library’s words come from those shipped catalogues, while the app’s own stay English because the app has no catalogue for them. Then choose Suomi: no catalogue ships for Finnish, so the library text is English, but numbers still use Finnish formatting.',
-    ));
+    const {hint} = explain(container);
+    container.append(hint('Pick a language. Finnish ships no catalogue: the words stay English, the numbers turn Finnish.'));
     const app = document.createElement('div');
     app.innerHTML = `<style>
-        .pods{display:grid;gap:var(--x3-space-2);max-inline-size:28rem;padding:var(--x3-space-3);border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)}
+        .pods{display:grid;gap:var(--x3-space-2);max-inline-size:28rem;padding:var(--x3-space-3);border-radius:var(--x3-radius-2);background:var(--x3-surface-1)}
         .pods header,.pods li,.pods footer{display:flex;gap:var(--x3-space-2);align-items:center;justify-content:space-between;flex-wrap:wrap}
         .pods h4{margin:0} .pods ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--x3-space-1)}
         .pods li span:last-child,.pods footer span{color:var(--x3-fg-muted)}
@@ -28,10 +24,9 @@ export default driver => {
         <header><h4></h4><label><span></span> <select>
           <option value="en">English</option><option value="es">Español</option><option value="ja">日本語</option><option value="ar">العربية</option><option value="fi">Suomi</option></select></label></header>
         <ul></ul>
-        <footer><span></span><span><button class="x3-secondary"></button> <button class="x3-secondary"></button></span></footer>
+        <footer><span></span><span><button class="x3-quiet"></button> <button class="x3-quiet"></button></span></footer>
       </div>`;
     container.append(app);
-    const say = narrate();
     const pods = app.querySelector('.pods'), $ = s => pods.querySelector(s);
     const off = i18n.add('es', APP.es); // the app's own catalogue; off() removes it
 
@@ -52,13 +47,10 @@ export default driver => {
       close.textContent = i18n.text(close, t => t('Close'), 'x3');
     };
     const stop = i18n.watch(pods, fill); // re-runs fill on refresh, and when a shipped catalogue arrives
-    $('select').addEventListener('change', async e => {
+    $('select').addEventListener('change', e => {
       const lang = pods.lang = e.target.value;
       pods.dir = lang === 'ar' ? 'rtl' : 'ltr';
       i18n.refresh(pods); // lang changes are not detected: tell i18n
-      await i18n.ready();
-      if (pods.lang !== lang) return; // changed again meanwhile
-      say(`Now ${i18n.locale(pods)}. ${lang === 'fi' ? 'No Finnish catalogue ships, so the English source text is the fallback.' : 'Every label re-rendered through the same lookup chain.'}`);
     }, {signal});
     fill();
 

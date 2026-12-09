@@ -96,7 +96,8 @@ export default driver => {
     reset.addEventListener('click', () => { zs.value = String(zDefault()); zoneSet(); Object.assign(FAST, DEFAULTS); Object.assign(TH, TH_DEFAULTS); rows.forEach(f => f()); arc.checked = FAST.layout === 'arc'; }, {signal});
     toggles.append(reset);
     knobs.append(toggles);
-    const {steps, narrate} = explain(container);
+    const {narrate} = explain(container);
+    const steps = (...items) => Object.assign(document.createElement('ol'), {className: 'demo-hint', innerHTML: items.map(i => `<li>${i}</li>`).join('')}); // the lab keeps its full checklist
     container.append(steps(
       '<b>Swipe in</b> (toward the middle) from the nook, or from anywhere in the green ring, for the quick items, stop on Speed and <b>let go</b>: its options replace the row. Tap one.',
       '<b>Swipe in to Speed, then turn up</b>: its options appear at your finger. Keep sliding up to move through them; let go to pick. Moving back down past where they began cancels everything.',

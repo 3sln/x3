@@ -31,15 +31,10 @@ export default driver => {
     container.innerHTML = `<style>${CSS}.previews{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:var(--x3-space-3)}
       .presets{display:flex;flex-wrap:wrap;gap:var(--x3-space-2);align-items:center;margin-block-end:var(--x3-space-3)}
       .report{margin:var(--x3-space-3) 0 0;padding-inline-start:0;list-style:none;display:grid;gap:var(--x3-space-2);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}</style>
-      <style id="theme"></style><div class="presets" role="group" aria-label="Presets">Presets: ${PALETTES.map(([name], i) => `<button type="button" class="x3-secondary" data-i="${i}" aria-pressed="false">${name}</button>`).join('')}</div>
+      <style id="theme"></style><div class="presets" role="group" aria-label="Presets">${PALETTES.map(([name], i) => `<button type="button" class="x3-quiet" data-i="${i}" aria-pressed="false">${name}</button>`).join('')}</div>
       <div class="previews"></div><ul class="report"></ul>`;
-    const {steps, narrate} = explain(container);
-    container.prepend(steps(
-      'Pick an Accent in Properties, or a preset: both previews and the report update. A preset sets its own light and dark seeds.',
-      'Try a hard accent such as <code>#ffee00</code>: the report says what the generator adjusted, and warns where it could not.',
-      'Type a Ground colour such as <code>#1d1b22</code> for one fixed scheme; clear it to get light and dark again.',
-    ));
-    const say = narrate();
+    const {hint} = explain(container);
+    container.prepend(hint('Pick an Accent in Properties or a preset; try a hard one such as <code>#ffee00</code>.'));
     const $ = s => container.querySelector(s);
     const state = {accent: '#4d53d9', ground: '', preset: null};
     const render = () => {
@@ -52,9 +47,8 @@ export default driver => {
         $('#theme').textContent = themeCss(input, '.themed');
         $('.previews').innerHTML = schemes.map(([, cs]) => `<div class="themed" style="${cs ? `color-scheme:${cs}` : ''}">${APP}</div>`).join('');
         $('.report').innerHTML = schemes.map(([name, , r]) => summary(name, r)).join('');
-        say(ground ? `One fixed ${t.scheme} scheme from the ground ${ground}.` : state.preset != null ? `The ${PALETTES[state.preset][0]} preset: its own light and dark seeds.` : `Light and dark generated from the accent ${state.accent} alone.`);
       } catch (e) {
-        say(`The generator could not use these seeds: ${e.message}`);
+        $(".report").replaceChildren(Object.assign(document.createElement("li"), {textContent: `The generator could not use these seeds: ${e.message}`}));
       }
     };
     container.querySelector('.presets').addEventListener('click', e => {

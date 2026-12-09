@@ -7,9 +7,9 @@ import * as toast from '@3sln/x3/toast';
 import * as appSearch from '@3sln/x3/app-search';
 import {tutorial} from '@3sln/x3/nook/tutorial';
 
-// A flashcard app driven from the keyboard, with the nook tucked into the corner over its status bar (the bar pads its end). Decks are `g 1`..`g 3`, deck verbs
-// are quick items, and a study session is a takeover scope whose strip is the grade bar. The app is its
-// own page (an iframe) so its nook, keys and commands don't meet the card's other nook demos.
+// A flashcard app driven from the keyboard, with the nook over its status bar. Decks are `g 1`..`g 3`, deck verbs are quick
+// items, and a study session is a takeover scope whose quick items grade the card. The app is its own page (an iframe), so
+// its nook, keys and commands don't meet the card's other nook demos.
 export default driver => {
   driver.panel('Nook on desktop', (container, signal) => {
     const outer = container.ownerDocument ?? document;
@@ -20,7 +20,7 @@ export default driver => {
     wrap.style.cssText = 'position:relative';
     page.style.cssText = `display:block;position:absolute;inset:0 auto auto 0;box-sizing:border-box;inline-size:${W}px;block-size:${H}px;transform-origin:0 0;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3)`;
     wrap.append(page);
-    const {steps, narrate} = explain(container);
+    const {hint} = explain(container);
     container.append(wrap);
     const host = container.host ?? container, fit = () => {
       const k = Math.min(1, ((host.clientWidth || W) - 2) / W);
@@ -36,18 +36,8 @@ export default driver => {
     const ui = install(doc, {app: 'nook-desktop-demo'}), {commands, bindings, prefs: preferences} = ui, keymap = km.install(ui), toaster = toast.install(ui), search = appSearch.install(ui), n = nook.install(ui, {keymap, toast: toaster, search, tutorial: tutorial({
       steps: [{id: 'study', target: {command: 'deck.study'}, text: 'Pick a deck, then Study now: the quick items become the grading bar.'}], // the app's own step
     })});
-    const replay = Object.assign(outer.createElement('button'), {type: 'button', className: 'x3-secondary', textContent: 'Replay tour'});
-    replay.addEventListener('click', () => n.frame.tour(), {signal});
-    container.append(replay);
-    const k = c => `<kbd>${bindings.format(c)}</kbd>`, alt = `<kbd>${bindings.isMac ? '⌥' : 'Alt'}</kbd>`;
-    container.insertBefore(steps(
-      `Click the nook, the thin sliver at the bottom right edge over the status bar (or anywhere near it): everything the app can do, with the quick items in the top row. Or click inside the app, then hold ${alt} for half a second: the quick items appear by the nook, numbered. Press <kbd>1</kbd> while holding to study.`,
-      `In the session, <b>Show answer</b> (or ${k('Space')}) shows the answer and the quick items (or ${k('Alt+1')} … ${k('Alt+4')}) grade it.`,
-      `Press <kbd>g</kbd> and wait: the keys that can follow appear by the nook. Press <kbd>2</kbd> to go to Kanji.`,
-      'Open the menu and type <kbd>size</kbd>: the app\'s preferences answer next to its commands, and <b>Card size</b> changes right in its row.',
-      'Press <kbd>?</kbd> for the shortcuts, pick <b>Study now</b> and record a new key. It works at once, and the app remembers it.',
-      'Right-click the nook and choose <b>Move nook</b>: arrow keys pick a spot, <kbd>Enter</kbd> places it. Nothing in the app moves.'), wrap);
-    const say = narrate();
+    const alt = bindings.isMac ? '⌥' : 'Alt';
+    container.insertBefore(hint(`Click inside the app, then click the sliver at the bottom right or hold <kbd>${alt}</kbd>. Right-click the sliver for the nook's options.`), wrap);
     doc.body.innerHTML = `
       <style>
         html,body{block-size:100%;margin:0}
@@ -93,7 +83,7 @@ export default driver => {
       b.dataset.id = d.id;
       return b;
     }));
-    const end = () => { session?.(); session = null; paint(); say('Session over: the quick strip has the deck\'s items again.'); };
+    const end = () => { session?.(); session = null; paint(); };
     function study() {
       i = 0; revealed = false;
       const grade = g => () => { revealed = false; if (++i >= Math.min(deck.cards.length, preferences.cell('cards.limit').getValue())) end(); else paint(); };
@@ -104,18 +94,13 @@ export default driver => {
         {name: 'study.end', label: 'End session', icon: 'stop', group: 'Study', keys: ['E'], run: end},
       ], {takeover: true});
       paint();
-      say('A study session took over the quick strip: Alt+1 … Alt+4 now grade the card, dimmed until the answer shows. E ends it.');
     }
     const offs = [commands.register([
       {name: 'deck.study', label: 'Study now', icon: 'study', group: 'Deck', quick: 90, keys: ['S'], disabled: when(s => s.studying && 'Already studying'), run: study},
-      {name: 'deck.add', label: 'Add card', icon: 'add', group: 'Deck', quick: 85, keys: ['C C'], run: () => say('Add card ran from c c: by convention c starts something new, g goes somewhere.')},
+      {name: 'deck.add', label: 'Add card', icon: 'add', group: 'Deck', quick: 85, keys: ['C C'], run: () => { deck.cards.push(['nuevo', 'new']); paint(); }},
       {name: 'deck.shuffle', label: 'Shuffle', icon: 'refresh', group: 'Deck', quick: 50, run: () => { deck.cards.reverse(); paint(); }},
       ...decks.map((d, j) => ({name: `go.deck.${d.id}`, label: d.name, icon: 'book', group: 'Go to', keys: [`G ${j + 1}`], current: when(s => s.deck === d), run: () => goTo(d)})),
     ])];
-    const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
-    on(f, 'x3-nook-open', e => e.detail.view === 'quick' && say('Holding Alt shows the quick items, numbered from the left like your digit row. Press a digit while holding, or Alt+digit any time.'));
-    on(keymap, 'sequence', e => e.detail?.candidates && say(`${e.detail.prefix} is waiting for the next key, with no time limit; Escape cancels. The hints beside the nook list what can follow.`));
-    on(keymap, 'change', () => doc.querySelector('x3-keymap-editor') && say('Your new shortcut works now, shows in every hint, and is saved for this app.')); // only while the editor is open: loading saved keys says nothing
     // the app's preferences: the menu's search finds them and changes them in place (type "card size" or "count")
     offs.push(preferences.define([
       {id: 'cards.size', label: 'Card size', group: 'Cards', type: 'choice', default: 'm', keywords: ['font', 'text'], options: [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}]},

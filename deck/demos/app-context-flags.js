@@ -10,17 +10,12 @@ export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
     const {bindings: kb, flags} = ui;
-    const {steps, narrate} = explain(container);
-    const space = `<kbd>${kb.format('Space')}</kbd>`;
-    container.append(steps(
-      `The ${space} badge marks what Space does right now. Press it: the answer shows. Press it again: now it plays the pronunciation.`,
-      `Close <b>Pronunciation</b> and press ${space}: with the player off screen, nothing else wants it.`,
-      `Click the word list, then press ${space}: it moves down the rows, because focus beats everything else.`,
-    ));
+    const {hint, narrate} = explain(container);
+    container.append(hint(`Press <kbd>${kb.format('Space')}</kbd>, then click the word list, or close Pronunciation, and press it again.`));
     const app = document.createElement('div');
     app.innerHTML = `<style>
         .study{display:grid;gap:var(--x3-space-3);max-inline-size:30rem}
-        .study .card{padding:var(--x3-space-3);border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);display:grid;gap:var(--x3-space-2)}
+        .study .card{padding:var(--x3-space-3);background:var(--x3-surface-2);border-radius:var(--x3-radius-2);display:grid;gap:var(--x3-space-2)}
         .study .word{font-size:var(--x3-text-lg);font-weight:600}
         .study [hidden]{display:none}
         .study table{border-collapse:collapse;inline-size:100%;font-size:var(--x3-text-sm)}
@@ -31,8 +26,8 @@ export default driver => {
       </style>
       <div class="study">
         <div class="card"><div class="word"></div><div class="answer" hidden></div>
-          <div><button class="x3-primary" id="reveal">Show answer</button> <button class="x3-secondary" id="next">Next card</button></div></div>
-        <details open><summary>Pronunciation</summary><p id="player"><button class="x3-secondary" id="play"><span>Play</span></button></p></details>
+          <div><button class="x3-primary" id="reveal">Show answer</button> <button class="x3-quiet" id="next">Next card</button></div></div>
+        <details open><summary>Pronunciation</summary><p id="player"><button class="x3-quiet" id="play"><span>Play</span></button></p></details>
         <table tabindex="0" aria-label="Word list"><caption style="text-align:start">Word list</caption><tbody></tbody></table>
       </div>`;
     container.append(app);
@@ -64,7 +59,7 @@ export default driver => {
     for (const b of bindings) {
       offs.push(kb.bind({id: b.id, label: b.label, keys: ['Space'], when: b.when, run: () => {
         const rivals = bindings.filter(o => o !== b && holds(o.when)).map(o => chips(o.when)[0].label);
-        say(`Space: ${b.label}, because “${chips(b.when)[0].label}”${rivals.length ? ` is more specific than “${rivals.join('”, “')}”` : ' is the only condition that holds'}.`);
+        say(`${b.label}: “${chips(b.when)[0].label}”${rivals.length ? ` is more specific than “${rivals.join('”, “')}”` : ' is the only condition that holds'}.`);
         b.run();
       }}));
     }

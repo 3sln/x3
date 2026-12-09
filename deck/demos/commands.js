@@ -11,13 +11,8 @@ export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container);
     const {commands, flags, bindings} = ui;
-    const {steps, narrate} = explain(container);
-    const k = combo => `<kbd>${bindings.format(combo)}</kbd>`;
-    container.append(steps(
-      `Type in the note. <b>Undo</b> lights up: there is now something to undo.`,
-      `Press ${k('Mod+B')} while typing. The note turns bold and the <b>B</b> button turns on with it.`,
-      `Hover a button to see its shortcut, then click <b>Undo</b> or press ${k('Mod+Z')} until it dims again.`,
-    ));
+    const {hint} = explain(container);
+    container.append(hint(`Type in the note, then press <kbd>${bindings.format('Mod+B')}</kbd> or <kbd>${bindings.format('Mod+Z')}</kbd>.`));
     const app = document.createElement('div');
     app.innerHTML = `<style>
         .note{display:grid;gap:var(--x3-space-2);max-inline-size:36rem}
@@ -34,7 +29,6 @@ export default driver => {
         <textarea aria-label="Note">Pick up eggs, milk and coffee on the way home.</textarea>
       </div>`;
     container.append(app);
-    const say = narrate();
     const note = app.querySelector('textarea');
     // The editor's own state, as cells: change a cell and every bound control repaints.
     const fmt = cell({b: false, i: false}), history = cell([]);
@@ -49,7 +43,6 @@ export default driver => {
     const offPaint = fmt.onDirty(paint);
     const remember = () => history.update(h => [...h, {text: note.value, ...fmt.getValue()}]);
     note.addEventListener('beforeinput', () => {
-      if (!history.getValue().length) say('The note has an edit now, so the editor sets its “can undo” flag and Undo becomes available.');
       if (Date.now() - last > 1000) remember(); // one undo step per burst of typing
       last = Date.now();
     }, {signal});
@@ -76,16 +69,6 @@ export default driver => {
     ]);
     const unbind = commands.bindAll(app);
     paint();
-
-    const from = s => (s === 'key' ? 'from the keyboard' : 'from the toolbar');
-    commands.addEventListener('invoke', ({detail: d}) => {
-      if (!d.name.startsWith('note.')) return;
-      if (d.name === 'note.undo') say(history.getValue().length ? `Undone ${from(d.source)}. More edits are left to undo.` : 'Nothing left to undo: the history cell is empty, so the flag that follows it turns off, the button dims and the shortcut stops.');
-      else say(`${d.name === 'note.bold' ? 'Bold' : 'Italic'} turned ${fmt.getValue()[d.name === 'note.bold' ? 'b' : 'i'] ? 'on' : 'off'} ${from(d.source)}. The button follows the editor's format, whichever way the command ran.`);
-    }, {signal});
-    commands.addEventListener('refused', ({detail: d}) => {
-      if (d.name === 'note.undo') say(`Undo is unavailable (“${d.why}”). Edit the note first.`);
-    }, {signal});
 
     signal.addEventListener('abort', () => { unbind(); off(); offPaint(); flags.set('note.canUndo', false); container.replaceChildren(); });
   });

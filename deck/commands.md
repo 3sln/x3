@@ -1,265 +1,178 @@
 ---
 title: Commands
-summary: "Register what your app can do once, so buttons, menus, the command palette and keyboard shortcuts share the same label, availability and parameters."
-tags: [core]
+summary: "Register what your app can do once, and buttons, menus, the palette and keyboard shortcuts all run it with the same label, availability and parameters."
+tags: [command-system]
 slug: commands
 ---
 
 # Commands
 
-A command is something the user asks your app to do: play, add a bookmark, seek to a time. It has a name, a label, an icon, a group, an availability and a handler, and optionally `params`: the values it needs before it runs. It holds no value. A preference is a value the user chooses and keeps (text size, theme): that is the [preferences](./?c=%2Fpreferences.md) registry, not a command. An app that wants "Toggle theme" registers a command that sets the preference.
-
-Register a command once and every way of triggering it (a button, a menu, the palette, the [nook](./?c=%2Fnook.md), a [keyboard shortcut](./?c=%2Fkey-bindings.md)) shows the same label and availability. Labels, icons and availability can be [cells](https://github.com/3sln/dodo/blob/main/deck/reactive.md), so every surface repaints when they change. A `when` cell, usually built from [app context flags](./?c=%2Fapp-context-flags.md), says where it applies. Every surface runs it through `cmd.invoke`.
-
-## Install
-
-`install(document)` sets up the registry as `ui.commands`, with `ui.bindings` for its shortcuts and `ui.flags` for its `when`:
-
-```js
-import {install} from '@3sln/x3';
-
-const ui = install(document);
-const cmd = ui.commands, flags = ui.flags;
-```
-
-`install(document)` also defines `<x3-command>` and `<x3-command-keybinding>`. The [command palette](./?c=%2Fcommand-palette.md), [app search](./?c=%2Fapp-search.md), the [nook](./?c=%2Fnook.md) and the toolbar use `ui.commands` themselves. A command's `params` are checked in development, and the palette, search and nook load the [adaptive fields](./?c=%2Fadaptive-fields.md) to ask for them. `cmd.dispose()` removes every registration and its key bindings.
+A command is something the user asks your app to do: play, add a bookmark, seek to a time. Register it once with `ui.commands`, and every way of running it (a button, a menu, the [command palette](./?c=%2Fcommand-palette.md), the [nook](./?c=%2Fnook.md), a keyboard shortcut) shows the same label and availability and runs the same handler. Where it applies comes from app context flags (`ui.flags`), and its shortcuts live in `ui.bindings`.
 
 <deck-demo id="x3-commands" src="/demos/commands.js"></deck-demo>
 
-## Register
-
 ```js
+import {install} from '@3sln/x3';
 import {cell, derive} from '@3sln/dodo/reactive';
+
+const ui = install(document);
+const playing = cell(false);
+
+ui.commands.register({
+  name: 'player.toggle',
+  label: derive([playing], p => (p ? 'Pause' : 'Play')),
+  icon: derive([playing], p => (p ? 'pause' : 'play')),
+  group: 'Playback',
+  keys: ['Space', 'k'],
+  run: () => playing.setValue(!playing.getValue()),
+});
+
+ui.commands.bindAll(document); // <button data-command="player.toggle"></button>
+```
+
+`register` returns a function that removes the command; `off.update({label: 'New'})` changes it in place. Pass an array to register several at once.
+
+A command holds no value. A value the user chooses and keeps (text size, theme) is a [preference](./?c=%2Fpreferences.md); a "Toggle theme" command sets the preference. Content state, such as whether the player is playing, is your app's: a label or icon may follow it, and a toggle button sets its own `aria-pressed`.
+
+## Options you set
+
+- `name`: the identity, and the id of its default shortcuts.
+- `label`, `icon`, `description`, `group` (default `General`), `aliases`: what lists and buttons show. Each takes a constant or a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md), so every surface repaints when it changes.
+- `run(payload, meta)`: the handler. `meta.source` says who asked (`'key'`, `'control'`, `'palette'`, …). A command with an `href` and no `run` navigates.
+- `keys`: default shortcuts (below).
+- `when`: where it applies (below).
+- `disabled`: truthy text is the reason it cannot run. `unavailable` is the reason shown while it cannot (default: the conditions it needs).
+- `params`: values it needs before it runs (below).
+- `listed: false` keeps it out of lists (a command only for a shortcut). `priority` orders it within its group. `quick` puts it on the [nook](./?c=%2Fnook.md)'s strip.
+- `allowInEditable` lets its keys work in text fields; `repeat` lets them auto-repeat.
+
+## Where it applies: `when` and app context flags
+
+`ui.flags` holds named facts about the app's current context, each a `Cell<boolean>`: `table.focused`, `player.visible`, `history.undo`. A command's `when` is built from them, so it is listed, enabled and bound only where it makes sense.
+
+```js
 import {all, not} from '@3sln/x3';
-const playing = cell(false), book = cell(null);
-const off = cmd.register({
-  name: 'player.toggle',                 // identity, and the key-binding id
-  label: derive([playing], p => (p ? 'Pause' : 'Play')), // a cell or a constant: presentation, not state
-  icon: derive([playing], p => (p ? 'pause' : 'play')), description, group, aliases: ['resume'],
-  keys: ['Space', 'k'],                  // default shortcuts; users can change, remove and add to them
-  when: all(flags.cell('player.visible'), not(flags.cell('player.seeking'))), // a Cell<boolean>
-  disabled: derive([book], b => !b),     // truthy text is the reason
-  unavailable: 'Start a book first',     // reason shown while unavailable
-  run: (payload, meta) => playing.setValue(!playing.getValue()), // meta.source = who asked
-});
-off();                                   // or off.update({label: 'New'}) to change it in place
-```
+const {flags} = ui;
 
-`register([def, def, …])` registers several and returns one function that removes them all (it has no `update()`).
+flags.track(tableEl, 'table');                                   // table.focused: focus is inside
+flags.track(playerEl, 'player', {focus: false, visible: true});  // player.visible: on screen
+flags.define('table.editing', {label: 'Editing a cell'});
+flags.set('table.editing', true);                                // a manual flag
+flags.set('history.undo', derive([history], h => h.length > 0)); // or one that follows an app cell
 
-A command has no `kind`, `value`, `checked`, `options`, `min`, `max` or `step`: in development `register` throws a `TypeError` naming the field. A value the user keeps is a [preference](./?c=%2Fpreferences.md); a value the command needs to run is a param.
-
-### Cells
-
-`label`, `description`, `icon`, `group`, `disabled`, `unavailable`, `current`, `href` and `whenLabel` each take a constant or a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md): any object with `onDirty`, `getValue` and optionally `hasValue` (make one with `cell`, `derive` or `constant` from `@3sln/dodo/reactive`; ngin queries fit too). A function is refused. The registry listens to a command's cells while it is registered, repaints every bound button, toolbar entry, palette row and nook strip when one fires (once per microtask), and stops listening when the command is removed or updated. It listens to each param's `label`, `default`, `min`, `max` and `options` cells too, so a slider whose default is the current position repaints as it moves.
-
-Content state, such as whether Bold is on or the player is playing, is your app's own. A label or icon may follow it (Play/Pause); a pressed button sets its own `aria-pressed` from your cell.
-
-- **No value yet.** While a cell's `hasValue()` is false, the command is unavailable with the reason "Loading…" (`get(name).loading` is true) and does not run.
-- **Errors.** A cell that throws makes the command unavailable with the reason "Something went wrong", and the error is reported once through the `error` event (`detail: {name, error}`).
-
-For a label in the user's language, use `ui.i18n.cell(el, t => t('Bold'), scope)`: a cell that is read again after every i18n refresh.
-
-### When
-
-`when` is a `Cell<boolean>`. Build it from app context flags with `all`, `any` and `not` from `@3sln/x3`, so the palette and keymap editor can show its chips and the key-bindings driver can rank it; or pass any app cell, and name it with `whenLabel` (shown as its chip and in the reason).
-
-### Shortcuts
-
-`keys` is the command's list of default [binding records](./?c=%2Fkey-bindings.md): its plain keys share the command's `when`. An entry `{keys, args?, when?}` is a record of its own, so one command can have several shortcuts that do different things:
-
-```js
-cmd.register({
-  name: 'player.rate', label: 'Speed', icon: 'speed',
-  params: [{id: 'rate', label: 'Speed', type: 'choice', options: RATES, default: rate}],
-  keys: [{keys: 'Shift+1', args: {rate: 1}}, {keys: 'Shift+2', args: {rate: 2}}],  // "Speed: 1×", "Speed: 2×"
-  run: ({rate: r}) => rate.setValue(r),
+ui.commands.register({
+  name: 'table.delete', label: 'Delete row', keys: ['Delete'],
+  when: all(flags.cell('table.focused'), not(flags.cell('table.editing'))),
+  run: () => deleteRow(flags.target('table')),
 });
 ```
 
-`args` is the payload the shortcut runs with: values for some or all of the command's params, by field id. A shortcut without `args` for a command with params asks for them: with the [command palette](./?c=%2Fcommand-palette.md) installed it opens asking for them (as below); without it the command runs with the params' defaults. A record's own `when` replaces the command's for that shortcut (`when: null`: anywhere). Users change these and add their own in the [keymap editor](./?c=%2Fkeymap.md).
+`track` returns a function that stops tracking; with dodo, call it in `$detach`. `flags.target(name)` is the tracked element that holds focus. `flags.cell(id)` is the same cell every time.
 
-### Parameters
+Build a `when` with `all`, `any` and `not` from `@3sln/x3`, so the palette and the [keymap](./?c=%2Fkeymap.md) editor can show its conditions as chips ("Table is focused"). Any other app cell works too; name it with `whenLabel`.
 
-A command that needs values before it runs lists them as `params`: a schema of [adaptive fields](./?c=%2Fadaptive-fields.md) (`toggle`, `choice`, `range`, `number`, `text`, `color` or a type of your own), the same schema preferences use. The values are the payload: `run` gets one value per field, by id, and a value nobody gave is the field's `default`. A `default` may be a cell (a seek's default is the current position); it is where a slider or a list starts, not state the command holds.
+**One key, several meanings.** When two shortcuts share a key, the most specific live `when` wins: a focus flag beats a manual flag, which beats a visibility flag or an app cell. Conditions combined with `all` add up. Ties go to the higher `priority`, then the newest. So Space can show an answer, play audio, or move down a list, depending on where the user is:
+
+<deck-demo id="x3-app-context-flags" src="/demos/app-context-flags.js"></deck-demo>
+
+## Shortcuts: binding records
+
+Every shortcut is a **binding record** in `ui.bindings`: `{keys, command, args?, when?}`. A command's `keys` are its default records. Plain strings are one record that runs the command with no payload and shares its `when`. An object `{keys, args?, when?}` is a record of its own, so one command can have several shortcuts that do different things:
 
 ```js
-cmd.register({
-  name: 'player.sleep', label: 'Sleep timer', icon: 'timer', quick: 50,
+ui.commands.register({
+  name: 'player.rate', label: 'Speed',
+  params: [{id: 'rate', label: 'Speed', type: 'choice', options: RATES, default: 1}],
+  keys: [{keys: 'Shift+1', args: {rate: 1}}, {keys: 'Shift+2', args: {rate: 2}}],
+  run: ({rate}) => player.setRate(rate),
+});
+```
+
+- Keys are chords (`Mod+K`, `Alt+Shift+S`), single keys (`?`) or sequences (`g h`). `Mod` is Cmd on Mac and Ctrl elsewhere.
+- `args` is the payload: values for some or all of the params, by id. A record without `args` for a command with params asks for them (below).
+- A record's own `when` replaces the command's; `when: null` means anywhere.
+- Users change these records and add their own in the [keymap](./?c=%2Fkeymap.md) editor; `ui.bindings.remap(id, keys)` does it from code.
+
+Keys are skipped while the user types in a text field (unless `allowInEditable`), during IME composition, under a modal the command is not in, and when Space, Enter or an arrow lands on a control that uses it. A shortcut matches the same press on any keyboard layout, and `ui.bindings.format('Mod+Shift+P')` shows it as `⇧⌘P` on Mac and `Ctrl+Shift+P` elsewhere.
+
+For a key that runs no command, bind it directly:
+
+```js
+const off = ui.bindings.bind({id: 'mail.next', label: 'Next message', keys: 'j', when: flags.cell('mail.focused'), run: next});
+```
+
+## Parameters and payload
+
+A command that needs values lists them as `params`, a schema of [adaptive fields](./?c=%2Fadaptive-fields.md) (`toggle`, `choice`, `range`, `number`, `text`, `color`). `run` gets one value per field, by id; a value nobody gave is the field's `default`, which may be a cell (a seek starts from the current position).
+
+```js
+ui.commands.register({
+  name: 'player.sleep', label: 'Sleep timer', icon: 'timer',
   params: [
     {id: 'minutes', label: 'Minutes', type: 'range', min: 5, max: 90, step: 5, default: 30},
-    {id: 'fade', label: 'Fade out', type: 'toggle', default: true},
+    {id: 'fade', label: 'Fade out', type: 'toggle', default: true, optional: true},
   ],
-  keys: [{keys: 'z', args: {minutes: 15}}],   // a shortcut gives some or all of them
+  keys: [{keys: 'z', args: {minutes: 15}}],
   run: ({minutes, fade}) => sleep(minutes, {fade}),
 });
-cmd.invoke('player.sleep', {minutes: 45});    // run({minutes: 45, fade: true})
+
+await ui.commands.invoke('player.sleep', {minutes: 45}); // run({minutes: 45, fade: true})
 ```
 
-### How the params are asked
+The palette, [app search](./?c=%2Fapp-search.md) and the nook ask for missing params in a shape that suits them: one field in the surface's own input, two or three choices as steps, anything else as a form. Each starts from the value it last ran with. An `optional` field is never asked as a step. Set `ask: 'steps'` or `ask: 'form'` to choose.
 
-The palette, search, the [nook](./?c=%2Fnook.md) menu and a shortcut without `args` ask in the same way, shaped by the params. Every field starts from the value the command last ran with on this page, else its default.
+A shortcut or a bound button without a payload asks the same way when the command palette is installed, and runs with the defaults when it is not.
 
-| Params | What people see |
-|---|---|
-| none | it runs |
-| one choice, up to 7 options | the options as rows in the surface's own field; the current value is marked and highlighted; 1 to 9 pick a row |
-| one choice, more options (or a `search`) | the field says "Search Chapter…" and filters them; the current value is listed first; rows load a page at a time as the list scrolls |
-| one toggle | On and Off; the one that changes the value is highlighted |
-| one range | the slider's steps (`±step`, `±bigStep`); a typed number jumps to it, Enter runs |
-| one number, text or colour | the field is the input, holding the last value, selected; Enter runs; a value it cannot take says why under the field |
-| two or three choices and toggles | one step each, with Back |
-| anything else | one form in the surface: the fields in order, focus on the first with no default, Enter in a one-line field runs, and the button is the command's label |
+The schema is plain data, so an agent can call your commands: `toJSONSchema(params)` from `@3sln/x3/adaptive-fields/json-schema` gives a tool's input schema, and its handler is `ui.commands.invoke(name, payload, {source: 'agent'})`.
 
-The title is the command's label; the field's label is the field's placeholder. Escape closes, and Backspace in an empty field (or the Back button) goes back a step. A field marked `optional` is never a step: it keeps its value, and in a form it sits under **More options**. A command sets `ask: 'steps'` or `ask: 'form'` to choose for itself:
+## Running and reading
 
-```js
-cmd.register({
-  name: 'notes.export', label: 'Export notes', ask: 'form',
-  params: [
-    {id: 'file', label: 'File name', type: 'text'},
-    {id: 'zip', label: 'Compress', type: 'toggle', default: false, optional: true},
-  ],
-  run: ({file, zip}) => exportNotes(file, {zip}),
-});
-```
+`ui.commands.invoke(name, payload?, {source})` is what every surface calls. It resolves `{ok: true, payload, result}`, or `{ok: false, why}` when the command is unavailable. `ui.commands.get(name)` reads its state now (`label`, `enabled`, `unavailable`, `keys`, `params`, …).
 
-On touch, the nook keeps its fast paths for one choice, toggle or range (the strip and the drag); anything else opens its menu asking as above. `get(name).params` lists the params and `get(name).ask` the override.
+A command is unavailable while its `when` does not hold, while it is `disabled`, while one of its cells has no value yet ("Loading…") or throws, and while a modal it does not belong to is open. Surfaces show the reason.
 
-### Params outside the UI
+### Buttons
 
-The params schema is plain data, so other tools can use it. `toJSONSchema(params, fl?)` from `@3sln/x3/adaptive-fields/json-schema` returns a JSON Schema object (pass the fields driver `fl` when you added types of your own), for example the input schema of an agent's tool:
+`ui.commands.bind(el, name)` binds one control; `bindAll(root)` binds every `[data-command]` under it (call it again for new markup). A bound control runs the command on click, and shows its state: `aria-disabled` and the reason while unavailable (it stays focusable), `aria-keyshortcuts`, and the command's label and icon when it has no content of its own. For a command with one param, a `<button value>` or a range input supplies it.
 
-```js
-import {toJSONSchema} from '@3sln/x3/adaptive-fields/json-schema';
-const s = cmd.get('player.sleep');
-const tool = {name: s.name, description: s.description, inputSchema: toJSONSchema(s.params, fl)};
-// execute: payload => cmd.invoke(s.name, payload, {source: 'agent'})
-```
+### `<x3-command>`
 
-See [Adaptive fields](./?c=%2Fadaptive-fields.md) for how each type maps.
-
-### Other options
-
-- A command with an `href` and no `run` navigates there; `current` (a boolean cell) says whether it is the page the user is on (read via `get()`).
-- `group` defaults to `General`. `quick` orders the nook strip: `true`, a rank, or `{rank, when}` (a cell: the item is a quick item only while it holds; see the [nook](./?c=%2Fnook.md)); `priority` orders within the group and breaks key ties; `listed: false` keeps it out of lists.
-- `allowInEditable`, `repeat` and `overrideControls` pass to the [key binding](./?c=%2Fkey-bindings.md); `overLayers` keeps it available over a modal it is not in.
-
-A command belongs to the dialog or popover it sits in. A `<x3-command>` inside a dialog is available while that dialog is open and the top modal, and suspended while it is closed ("its dialog is closed"), so the palette, app search and key bindings skip it. For a command registered from code, `register(def, {layer})` names its dialog the same way.
-
-## Availability
-
-A command is available when all of these hold:
-
-1. No modal it does not belong to is on top (unless it has `overLayers`, its `layer` is that modal, or its element sits in it).
-2. If it has a `layer`, or its element sits in a dialog or popover, that layer is open.
-3. Every cell has a value and none throws.
-4. It is not `disabled`.
-5. Its `when` holds.
-
-Otherwise it reports the first failed reason: "not while a dialog is open", "its dialog is closed", "Loading…", "Something went wrong", the `disabled` text, or `unavailable` (default: "needs: " and the missing `when` labels). A truthy `unavailable` wins over `disabled` text.
-
-A palette, app search or menu pushed into [layers](./?c=%2Fplace-layers.md) as a surface does not block commands: they stay available to pick from it. Only their keys pause, except `allowInEditable` ones such as `palette.open`.
-
-## Invoke and read
-
-`cmd.invoke(name, payload, {source})` runs a command and resolves `{ok, payload, result}` or `{ok: false, why}`.
-
-- For a command with `params`, the payload is one value per field id; a missing one is the field's default (a cell is read now).
-- From a key (`source: 'key'`) or a bound control (`source: 'control'`) with no payload, a command with params is asked first when an `ask` handler is set (`{ok: true, asked: true}`). The [command palette](./?c=%2Fcommand-palette.md) sets one; `cmd.configure({ask: (name, meta) => …})` sets your own and returns a function that removes it.
-- An unavailable command does not run; a `refused` event carries the reason.
-
-| Call | Returns |
-|---|---|
-| `get(name)` | the state read now: `label`, `icon`, `enabled`, `unavailable`, `loading`, `params`, `keys`, `display`, `whenLabels`, `groupIcon`, and for a quick item `quickRank` and `quickOn` (whether its `when` holds) … |
-| `list()` | every registered command, except suspended ones (`list({all: true})` includes them) |
-| `has(name)` | whether it is registered |
-| `depth(name)` | how many registrations are stacked |
-| `group(name, {icon})` | describe a command group: its `icon` shows on the nook's groups strip and grid headers and in search results. Returns a disposer |
-| `groupInfo(name)` | what `group()` said, or `undefined` |
-
-## Registering the same name again
-
-Registering an existing name stacks the new registration on top, and the newest is live. Removing any registration leaves the others; when the top one goes, the one beneath is live again with its own label, handler and default keys. So route mounts, lazy panels, two palettes and hot reloads are safe. Registering the same definition object twice only adds a reference; it leaves when its last disposer runs.
-
-## `<x3-command>`
-
-Declare a command in HTML:
+Declare a command in HTML. It is registered while the element is in the DOM, and fires `x3-invoke` (bubbling, composed) when run:
 
 ```html
-<x3-command name="fmt.bold" label="Bold" icon="bold" keys="Mod+B" group="Format"></x3-command>
 <x3-command name="edit.undo" label="Undo" keys="Mod+Z" when="editor.focused history.undo"></x3-command>
+<script type="module">
+  document.addEventListener('x3-invoke', e => { if (e.detail.name === 'edit.undo') editor.undo(); });
+</script>
 ```
 
-The command is registered with `ui.commands` of the element's document while the element is in the DOM. The element renders nothing, so `hidden` on it means what your app wants.
+Its `when` attribute lists flag ids that must all hold, with `!` to negate. `keys` is comma separated (`Comma` is the comma key). Use JS for params and changing labels.
 
-Attributes: `name` (or `id`), `label`, `description`, `icon`, `group`, `aliases`, `when`, `quick`, `unlisted` (registered, not listed), `disabled` (its text is the reason), and `keys`, comma separated (`Comma` is the comma key).
+### `<x3-command-keybinding>`
 
-`when` is the one text form: [flag](./?c=%2Fapp-context-flags.md) ids separated by spaces, all of which must hold, with `!` to negate (`when="editor.focused !editor.readonly"`). It reads `ui.flags`. For anything richer, set a cell from JS: `el.when = any(flags.cell('a'), flags.cell('b'))`.
-
-Use a JS registration for params and dynamic labels. Changing an attribute updates the command in place without moving it in the stack.
-
-Triggering the command fires `x3-invoke` on the element (bubbling, composed) with `detail: {name, payload, source, invoker, flags}` (`flags`: the ids of the flags that are on). The event is the handler. `el.invoke(payload)` triggers it from code.
-
-```js
-document.addEventListener('x3-invoke', e => {
-  if (e.detail.name === 'fmt.bold') editor.toggleBold();
-});
-```
-
-Native `commandfor` invokers are not supported.
-
-## `<x3-command-keybinding>`
-
-Shows a command's shortcut in text: in prose, menus, empty states and onboarding.
+Writes a command's current shortcut into text, for the platform and following the user's changes:
 
 ```html
-<p>Press <x3-command-keybinding command="appSearch.open"></x3-command-keybinding> to search.</p>
+<p class="tip">Press <x3-command-keybinding command="notes.new"></x3-command-keybinding> for a new note.</p>
 ```
 
-<deck-demo id="x3-command-keybinding" src="/demos/keybinding.js"></deck-demo>
+`show="all"` lists every shortcut. With none, it renders nothing and matches `:state(unbound)`, so you can hide the sentence: `.tip:has(x3-command-keybinding:state(unbound)) { display: none }`. Style each key with `::part(key)`.
 
-It reads `⌘K` on Mac and `Ctrl+K` elsewhere, a sequence reads `G then H`, and key names follow the element's language. It follows the user's changes (a changed, added or removed shortcut) as they happen. Each chord is a `<kbd part="key">`, so style it with `x3-command-keybinding::part(key)`. Screen readers read its text.
+## Recipes
 
-| Attribute | Default | Meaning |
-|---|---|---|
-| `command` | | the command's name |
-| `show` | `first` | `first`: the first shortcut; `all`: every shortcut; `live`: those whose `when` holds right now |
-| `separator` | " or " | between shortcuts with `show="all"` or `live` |
+**A command that lives in a dialog.** A `<x3-command>` inside a dialog or popover is available only while that layer is open and on top, so the palette and shortcuts skip it otherwise. From code, pass `register(def, {layer: dialogEl})`.
 
-Only shortcuts that run the command as it is are shown (records with `args` are left out). With none, it renders nothing and matches `:state(unbound)`, so you can hide the sentence around it:
-
-```css
-.tip:has(x3-command-keybinding:state(unbound)) { display: none; }
-```
-
-## Buttons: `bind` and `bindAll`
+**Undo that is available only when there is something to undo.** Make a flag follow your history cell and use it as `when`, as in the demo above:
 
 ```js
-cmd.bind(button, 'fmt.bold');          // any element, shadow roots included; returns unbind
-cmd.bindAll(document);                 // binds every [data-command]; call again for new markup
+flags.set('note.canUndo', derive([history], h => h.length > 0));
+ui.commands.register({name: 'note.undo', label: 'Undo', keys: ['Mod+Z'], allowInEditable: true,
+  when: flags.cell('note.canUndo'), unavailable: 'Nothing to undo', run: undo});
 ```
 
-A bound control runs the command on click (a range input on `change`). For a command whose params are one field, a `<button value>` or a range input's value is that field's value: an option's own value for a choice, a number for a range. A range input starts at the field's `default` while nobody is moving it. A `role=button` element also responds to Enter and Space. The control shows the command's availability:
+## Gotchas
 
-- `aria-disabled` and the reason in `aria-description` while unavailable (it stays focusable), plus the `.x3-unavailable` class;
-- `aria-keyshortcuts`;
-- an `aria-label` when the control has no text of its own;
-- the command's `<x3-icon>` when the control is empty. A control with any content of its own is left alone.
-
-Binding a control again replaces its earlier binding. Pressed state is yours: set `aria-pressed` on the button from your own cell.
-
-## Events
-
-| Event | Meaning |
-|---|---|
-| `change` | state changed (a cell fired, or bindings, layers or i18n changed): repaint in place and keep the highlight |
-| `registry` | commands were added, removed or replaced: re-query lists |
-| `invoke`, `refused` | what happened when a command was triggered |
-| `error` | `run` threw, or one of the command's cells did |
-
-`change` and `registry` are batched per microtask.
-
-## Separate registries
-
-There is one `ui.commands` per `ui`, so an iframe's document has its own.
+- `label`, `icon`, `disabled` and the other display fields take a cell or a constant, never a function: `register` throws in development. So do `value`, `checked`, `options`, `min` and `max` on a command: give it `params`, or make the value a preference.
+- Registering a name that exists stacks the new registration on top; removing it brings the previous one back. Route mounts, two palettes and hot reloads are safe, but the newest registration wins.
+- A palette, search box or menu takes focus, which would turn off the focus flags of the place it was opened from. They call `flags.freeze()` while open, so the commands keep the context the user was in. Do the same in your own command surface, or mark it `data-x3-surface`.
+- Each document has its own `ui`, so an iframe has its own commands, flags and bindings.

@@ -6,28 +6,20 @@ import * as toast from '@3sln/x3/toast';
 import * as km from '@3sln/x3/keymap';
 import * as appSearch from '@3sln/x3/app-search';
 
-// A small reading app installed the way an app installs the nook: the frame wraps the app, and the handle, a thin
-// sliver, overlays the app's bars (a top app bar and a bottom tab bar) wherever it sits; nothing in them moves. The tab bar's More tab opens the nook's menu from the app's own
-// button (`openMenu`). The app's commands carry `quick` slots that follow the section (the library or search); the reader
-// is a modal dialog the nook sits under. The menu's search is the app's own search over its commands and preferences. The app is
-// its own page (an iframe) with its own app id, so its nook preferences are its own and the card's other nook demos keep theirs.
+// A small reading app with the nook over its bars (nothing makes room for it). More opens the same menu from the app's
+// own button; the quick items follow the section; the reader is a modal the nook sits under. The app is its own page
+// (an iframe) with its own app id, so its nook preferences are its own.
 export default driver => {
   driver.panel('Reading app', (container, signal) => {
     const {frame: page, stage, bar} = deviceFrame(container, signal, {title: 'A small reading app with the nook'});
-    const {steps, narrate} = explain(container);
-    container.append(bar, stage);
+    const {hint} = explain(container);
+    container.append(hint('Tap or click the sliver at the bottom corner; hold or right-click it to move it. <b>More</b> opens the same menu.'), bar, stage);
     stage.layout();
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
     const ui = installOnDevice(doc, {app: 'nook-reading-demo'}), {commands, prefs: preferences} = ui, toaster = toast.install(ui), keymap = km.install(ui);
     const search = appSearch.install(ui);
     const n = nook.install(ui, {toast: toaster, keymap, search});
-    container.insertBefore(steps(
-      'Press <b>Use the nook</b>: a thin sliver appears at the bottom corner\'s edge, over the tab bar. A banner says what it is until you first open it. A tap on a tab under it is still the tab\'s.',
-      'Click the handle: everything the app can do is a grid of tiles by group. Hover a tile for its name; right-click one (a long-press on touch) to see what it is and pin it to the quick items at the top. Type to search the app\'s commands and preferences: a preference changes right in its row.',
-      'Right-click the handle, then choose <b>Move nook</b>: arrow keys pick another spot, Enter places it. Nothing in the app moves. On a touch screen, hold it, then drag.',
-      '<b>More</b> in the tab bar opens the same menu from the app\'s own button. It is the menu, not the nook: it works with the nook off.',
-      'Press <b>Read</b> on a book: the reader is a modal, so the nook stays in its corner under the scrim, out of reach, until the reader closes.'), bar);
     const app = doc.body;
     app.innerHTML = `
       <style>
@@ -45,19 +37,17 @@ export default driver => {
         .tabbar > *{flex:1;display:grid;place-items:center;min-block-size:3rem;padding:0;border:0;background:none;font:inherit;text-decoration:none;color:inherit;cursor:pointer}
         .tabbar [aria-current]{color:var(--x3-accent-text);font-weight:600}
       </style>
-      <x3-nook-frame app="nook-reading-demo" optional default="off" style="display:contents">
+      <x3-nook-frame app="nook-reading-demo" optional style="display:contents">
         <div class="appbar">Reading</div>
         <div class="rd">
-          <div style="display:flex;gap:var(--x3-space-2);flex-wrap:wrap">
-            <input type="search" placeholder="Search your books" aria-label="Search your books" style="flex:1 1 12rem">
-            <button class="x3-secondary" data-command="nook.toggle">Use the nook</button></div>
+          <input type="search" placeholder="Search your books" aria-label="Search your books">
           <ul aria-label="Books"></ul>
         </div>
         <nav class="tabbar" aria-label="Sections"><a href="#library" aria-current="page">Library</a><a href="#search">Search</a>
           <button type="button" id="more" aria-haspopup="dialog">More</button></nav>
         <dialog aria-label="Reader"><div style="display:grid;gap:var(--x3-space-3);max-inline-size:24rem;padding-block-end:4rem">
           <h2 style="margin:0;font-size:var(--x3-text-lg)"></h2>
-          <p style="margin:0">It was late when the last train left. The nook is still in its corner, under the scrim, until you close the reader.</p></div></dialog>
+          <p style="margin:0">It was late when the last train left, and the station was quiet.</p></div></dialog>
       </x3-nook-frame>`;
     // the tabs are this page's own: they mark the current section and never navigate the deck
     app.addEventListener('click', e => {
@@ -66,10 +56,9 @@ export default driver => {
       e.preventDefault(); // the page is an about:blank frame: a link would navigate it
       goTo(a.hash.slice(1));
     }, {signal});
-    const say = narrate();
-    const $ = s => doc.querySelector(s), frame = $('x3-nook-frame'), reader = $('dialog');
+    const $ = s => doc.querySelector(s), reader = $('dialog');
     const books = ['The Long Road', 'Quiet Rivers', 'Paper Moons'];
-    const last = cell(books[0]), size = cell('M'), section = cell('library');
+    const last = cell(books[0]), section = cell('library');
     const inLibrary = derive([section], v => v === 'library'), inSearch = derive([section], v => v === 'search');
     const read = title => { last.setValue(title); $('h2').textContent = title; ui.dialog(reader).show(); }; // ui.dialog: Escape, a press on the scrim, the sheet's grip and Back close it
     $('ul').append(...books.map(title => {
@@ -99,27 +88,10 @@ export default driver => {
       {id: 'reading.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false},
     ]));
     const look = () => { $('.rd').classList.toggle('dark', !!preferences.cell('shelf.dark').getValue()); const r = $('.rd').style; r.fontSize = {s: '.9rem', m: '', l: '1.2rem'}[preferences.cell('reading.size').getValue()]; r.lineHeight = preferences.cell('reading.spacing').getValue(); r.textAlign = preferences.cell('reading.justify').getValue() ? 'justify' : ''; };
-    // the app's own button shows whether the nook is on (the nook.enabled preference); nook.toggle flips it
-    const use = () => $('[data-command="nook.toggle"]').setAttribute('aria-pressed', String(preferences.cell('nook.enabled').getValue() !== false));
-    offs.push(preferences.cell('nook.enabled').onDirty(use));
-    use();
     for (const id of ['shelf.dark', 'reading.size', 'reading.spacing', 'reading.justify']) offs.push(preferences.cell(id).onDirty(look));
     look();
     // the app's own control opens the nook's menu: the same menu, anchored to it
     $('#more').addEventListener('click', () => n.openMenu({anchor: $('#more')}), {signal});
-    const names = {'bottom-right': 'the bottom right corner', 'bottom-left': 'the bottom left corner', 'top-left': 'the top left corner', 'top-right': 'the top right corner',
-      'left-center': 'the middle of the left edge', 'right-center': 'the middle of the right edge', 'top-center': 'the middle of the top edge', 'bottom-center': 'the middle of the bottom edge'};
-    const state = () => frame.mode;
-    let was = state(), at = frame.position;
-    frame.addEventListener('x3-nook-change', () => {
-      const now = state(), moved = frame.position !== at;
-      at = frame.position;
-      if (now === was && moved && now === 'on') return say(`The nook is in ${names[at]}, over whatever is there. Nothing in the app moved.`);
-      if (now === was) return;
-      was = now;
-      say({on: `The nook sits in ${names[at]}, a thin sliver over the app's bars. A tap on a tab under it is the tab's; a tap or click near it on nothing else opens it.`,
-        off: 'The nook is off. More still opens the same menu.'}[now]);
-    }, {signal});
     // removing an iframe unloads its document without disconnecting its elements: disconnect the app first
     signal.addEventListener('abort', () => { offs.forEach(f => f()); reader.close(); doc.body.replaceChildren(); for (const d of [n, search, keymap, toaster]) d.dispose(); ui.dispose(); container.replaceChildren(); });
   });

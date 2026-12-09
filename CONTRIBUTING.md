@@ -50,7 +50,7 @@ export default driver => {
 - The `id` is unique across the deck. Close the tag; don't self-close it.
 - Expose useful knobs with `driver.property`: placement, presentation, density, seeds.
 - Each panel is a shadow root, so adopt the x3 sheets the demo uses with `deck/demos/adopt.js` (a demo helper, not library API). Paint with tokens only, never literal colours.
-- Keep the first view calm: the component and one line of instructions. No debug borders or logs.
+- A demo is a small app screen, not a test bench: one primary action, quiet chrome, no panels of option toggles, no extra frames. At most one quiet line of instructions (`hint()` from `deck/demos/explain.js`), or none when the UI explains itself; a caption (`narrate()`) only for what the screen cannot show.
 - A component that owns the window (like the nook) runs its demo in an iframe, so it doesn't share keys and corners with other demos.
 - A demo that shows a phone uses `deck/demos/device.js` (`deviceFrame(container, signal, {title})`), which renders the page in an iframe at a real device size (390 by 844 by default), whole and scaled uniformly to its pane, with width presets, **Rotate** and **Open full size**. Give the card's `<deck-demo>` its height with a style attribute, for example `style="height: min(58rem, 92dvh); max-height: none"`: the demo's default height is capped well below a phone's. Don't size the frame in the demo.
 - Add every new demo to the list in `test/dom/shadow-rtl.test.js`, which mounts each demo in an open shadow root and under `dir=rtl`.
@@ -59,15 +59,16 @@ export default driver => {
 
 Cards document what a thing is and how to use it.
 
-- Open with one or two plain sentences: what it is and when to use it. Then the demo, then the smallest working example.
-- Then the API (options, methods, events, CSS hooks, tokens, keys), what users see, keyboard, touch and accessibility notes, phone vs desktop, and a short "See also".
+- Open with one or two plain sentences: what it is, in familiar terms. Then the demo, then the smallest working example, with its imports.
+- Then the options people actually set (a short list, not every member), one or two realistic recipes where they help, and gotchas only if they would really surprise a builder.
+- Leave out member-by-member API tables, thresholds and timings, internals and mechanics, edge-case narration and anything a builder can find by reading the code.
 - Present tense, short sentences, everyday words. Define a term the first time you use it. Prefer a table or example to a paragraph.
 - Design guidance cards use "do this / avoid this" with small examples.
 - Keep every fact a user needs. Leave out history, decisions, rationale essays, status, budgets, test details, internal implementation and marketing words. That belongs in `DEVLOG.md`.
 - State a current limitation once, plainly, as current behaviour.
 - Anything undocumented doesn't exist, so cut what helps nobody: no "not included" or "non-goals" lists, no restating the summary or the card's own rules, no generic accessibility or i18n boilerplate (those rules live once in their own cards), no hedges ("note that", "simply", "out of the box").
 - No indexes: no card lists, tables of contents or "in this card" lists. Deck has its own listing and search. Link to another card inline where the reader needs it.
-- Front matter: `title`, a one-sentence `summary`, `tags` (`core` or `composition`, plus topics) and `slug`.
+- Front matter: `title`, a one-sentence `summary`, one tag and `slug` (the file name). The tags: `guide` (overview, install), `core` and `composition` (by where the code lives), `command-system`, `design`, `theming`, `reference`. `test/node/deck-cards.test.mjs` checks the front matter, every card link and every demo path.
 - Link cards as `[text](./?c=%2Fname.md)`. Cards must read well as plain Markdown on GitHub.
 - Cards are public documentation: library usage, API reference and UI design principles only. Contributor guides, device-test checklists, labs, experiments and project management go in this file, `AGENTS.md` or `DEVLOG.md`, never in `deck/`.
 

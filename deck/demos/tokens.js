@@ -10,7 +10,7 @@ const CARD = `<div class="card">
   <label>Speed <select><option>1×</option><option selected>1.25×</option><option>1.5×</option></select></label>
   <div class="acts"><button class="x3-quiet">Reset</button><button class="x3-primary">Save</button></div></div>`;
 const CSS = `.card{display:grid;gap:var(--x3-control-gap);padding:var(--x3-pad-panel);border-radius:var(--x3-radius-card);
-    background:var(--x3-surface-1);color:var(--x3-fg);border:1px solid var(--x3-line)}
+    background:var(--x3-surface-1);color:var(--x3-fg)}
   .head{display:flex;justify-content:space-between}.meta{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
   .count{color:var(--x3-fg-subtle);font-size:var(--x3-text-sm)}
   label{display:flex;align-items:center;justify-content:space-between;gap:var(--x3-control-gap)}
@@ -34,23 +34,16 @@ export default driver => {
       root.adoptedStyleSheets = [ui.css.norm, ui.css.base, sheet]; // no token sheet: tokens inherit
       root.innerHTML = CARD;
     }
-    const {steps, narrate} = explain(container);
-    container.prepend(steps(
-      'Compare the cards: one markup, one stylesheet. Only <code>--x3-density</code> on each wrapper differs, so control height, padding and gaps change.',
-      'Set Scheme to <b>dark</b> in Properties: <code>color-scheme</code> on the outer element switches all three, inside their shadow roots.',
-      'Tick <b>More contrast</b>: <code>--x3-contrast: 1</code> darkens the muted text, the subtle count “3” and the lines.',
-    ));
-    const say = narrate();
+    const {hint} = explain(container);
+    container.prepend(hint('One markup and stylesheet; only <code>--x3-density</code> differs. Scheme and More contrast are in Properties.'));
     const scopes = container.querySelector('.scopes');
     const subs = [
       scheme$.subscribe(v => {
         const s = (v || '').trim();
         scopes.style.colorScheme = s === 'light' || s === 'dark' ? s : '';
-        if (s) say(`color-scheme: ${s} on one element. Every colour token is a light-dark() value, so everything inside follows, shadow roots included.`);
       }),
       contrast$.subscribe(v => {
         scopes.style.setProperty('--x3-contrast', v ? '1' : '');
-        if (v) say('--x3-contrast: 1 on one element. It inherits into every card, which picks its stronger colours.');
       }),
     ];
     signal.addEventListener('abort', () => { subs.forEach(s => s.unsubscribe()); container.replaceChildren(); });

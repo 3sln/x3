@@ -21,8 +21,7 @@ export default driver => {
   driver.panel('Timeline', (container, signal) => {
     const ui = adopt(container), {flags, bindings} = ui;
     toolbar.install(ui);
-    const {steps, narrate} = explain(container);
-    const k = c => `<kbd>${bindings.format(c)}</kbd>`;
+    const {hint, narrate} = explain(container);
     container.innerHTML = `<style>${STYLE}</style>
       <div class="cv" id="cv">
         <div class="cv-top"><h3>The Burning, chapter 1</h3><span class="cv-clock" id="clock" aria-label="Playhead"></span></div>
@@ -40,11 +39,7 @@ export default driver => {
         <x3-popover id="detail"><div class="cv-detail" id="body"></div></x3-popover>
         <dialog id="sheet" class="cv-sheet"></dialog>
       </div>`;
-    container.prepend(steps(
-      `<span class="fine">Click a clip, then <kbd>Shift</kbd>-click another and <kbd>Mod</kbd>-click a third: they are selected, not opened, and the toolbar acts on all of them. Right-click for the same actions as a menu.</span><span class="touch">Tap a clip: its detail opens as a sheet. Press and hold one to start selecting; tap more clips, use the bar at the bottom, then Done.</span>`,
-      `<span class="fine">Press <kbd>Tab</kbd> once: the whole timeline is one stop. Move with the arrow keys, <kbd>Home</kbd>, <kbd>End</kbd> and <kbd>PageDown</kbd>; <kbd>Enter</kbd> opens a detail with focus inside, <kbd>Esc</kbd> returns to the clip. ${k('M')} mutes the focused track.</span><span class="touch">Open the red clip and tap Retry; the clip shows progress, then the error is gone from it and from its track.</span>`,
-      `<span class="fine">Hold <kbd>Mod</kbd> and scroll over a clip, or press ${k('Mod+-')}: zoom pivots on the pointer or the focused clip. Zoom out until Effects' short clips merge into one counted mark; press <kbd>Enter</kbd> on it.</span><span class="touch">Pinch the timeline, or tap the zoom buttons. Zoomed out, tap the merged mark to zoom into it.</span>`,
-      'Scroll sideways: the track headers shrink to initials, and keep a mark for mute, solo and the worst state.'));
+    container.prepend(hint('<span class="fine">Click, Shift-click and right-click clips; Enter opens one. Scroll sideways to see the headers shrink.</span><span class="touch">Tap a clip for its detail; press and hold to select several. Scroll sideways to see the headers shrink.</span>'));
     const say = narrate();
     const cv = container.querySelector('#cv'), scroll = container.querySelector('#scroll');
     // Undo toasts sit in the strip below the lanes (above the selection bar on a phone), never over them. The deck shares one
@@ -65,20 +60,16 @@ export default driver => {
 
     container.querySelector('#zoom').addEventListener('input', e => {
       app.zoom(app.fit * (app.max / app.fit) ** +e.target.value, app.anchorXs(true));
-      say('Zoomed around the selected clips, or the middle of what you see when nothing is selected.');
     }, {signal});
-    container.querySelector('#done').addEventListener('click', () => { app.setSel([]); app.refocus(); say('Selection mode off.'); }, {signal});
+    container.querySelector('#done').addEventListener('click', () => { app.setSel([]); app.refocus(); }, {signal});
 
     // The header column shrinks over the first part of the scroll (CSS scroll-driven animation; a
     // scroll listener feeds the same CSS where unsupported).
     const fallback = !CSS.supports('animation-timeline: scroll()');
-    let raf = 0, collapsed = false;
+    let raf = 0;
     scroll.addEventListener('scroll', () => { raf ||= requestAnimationFrame(() => {
       raf = 0;
-      const x = Math.abs(scroll.scrollLeft), {full, min} = app.metrics();
-      if (fallback) scroll.style.setProperty('--cv-x', `${x}px`);
-      if (!collapsed && x > (full - min) / 2 && (collapsed = true)) say('The headers shrank while you scrolled, not after: the clips stay glued to their edge. Marks for mute, solo and problems stay. Hover or focus a header to see it in full.');
-      if (collapsed && !x && !(collapsed = false)) say('Back at the start, so the headers are full width again.');
+      if (fallback) scroll.style.setProperty('--cv-x', `${Math.abs(scroll.scrollLeft)}px`);
     }); }, {passive: true, signal});
 
     const ro = new ResizeObserver(() => { app.resize(); cv.querySelectorAll('x3-toolbar').forEach(t => t.refresh?.()); });

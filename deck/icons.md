@@ -7,120 +7,51 @@ slug: icons
 
 # Icons
 
-`<x3-icon>` draws an icon by its meaning (`delete`, `play`), not by a vendor's glyph name. The icon sets chosen with the `--x3-icons` property decide which drawing you get. Lucide is the default.
+`<x3-icon>` draws an icon by its meaning (`delete`, `play`), not by a vendor's glyph name. The `--x3-icons` CSS property picks which icon set draws it; Lucide is the default.
 
 <deck-demo id="x3-icons" src="/demos/icons.js"></deck-demo>
 
 ```html
-<x3-icon key="play"></x3-icon>
-<x3-icon key="delete" label="Delete" size="lg"></x3-icon>
+<button class="x3-quiet" aria-label="Delete"><x3-icon key="delete"></x3-icon></button>
+<x3-icon key="warning" label="Warning" size="lg"></x3-icon>
 ```
 
-| Attribute | Meaning |
-|---|---|
-| `key` | A semantic key (`delete`, not `trash-2`), or a pin such as `lucide:audio-lines` (below) |
-| `label` | When present, the icon is announced with this label (`role="img"`). When absent, it is hidden from screen readers |
-| `size` | `sm` 16px, `md` 20px, `lg` 24px; otherwise `--x3-icon-size` (default `1.25em`) |
+## Attributes and properties
 
-- The icon sits on the text's cap height, so it lines up in text of any size.
-- Strokes keep one weight at every size (`--x3-icon-stroke`, 1.5px).
-- For a big feature icon, put a normal-size icon in a tinted circle instead of scaling it up.
-- Icon-only buttons need an `aria-label` on the button ([Conventions](./?c=%2Fconventions.md)).
+- `key`: a semantic key, or a pin such as `lucide:audio-lines` (below).
+- `label`: announces the icon with this text. Without it the icon is hidden from screen readers, so an icon-only button needs its own `aria-label`.
+- `size`: `sm`, `md` or `lg`; otherwise `--x3-icon-size` (default `1.25em`).
+- `--x3-icon-color` paints the strokes; `--x3-icon-fill` turns on the solid layer (a filled heart or star); `--x3-icon-color-2` and `--x3-icon-fill-2` colour the accent layer (a notification dot).
 
-## Colour and layers
+A pressed toggle fills by itself: `aria-pressed="true"` on a button with a role class (`x3-primary`, `x3-secondary`, `x3-quiet`, `x3-danger`) sets `--x3-icon-fill: currentColor`.
 
-| Property | Default | Paints |
-|---|---|---|
-| `--x3-icon-color` | `currentColor` | the base layer (strokes) |
-| `--x3-icon-fill` | `none` | the solid layer: the icon's filled state |
-| `--x3-icon-color-2` | `--x3-icon-color` | the accent layer (a second colour) |
-| `--x3-icon-fill-2` | `--x3-icon-fill` | fills on accent shapes |
+## Keys
 
-Glyph parts are marked `base`, `accent` or `solid`; unmarked parts use the base colour. A notification dot is accent and solid; heart, star, bookmark and play have a solid layer.
+About 95 semantic keys cover navigation, actions, media, content, status and system; `ui.icons.names` lists them. An unknown key draws a distinct missing-glyph icon and logs a warning. For an app-specific glyph, `ui.icons.define(name, markup)`; a defined icon always wins.
 
-Fill is off until you turn it on. `aria-pressed="true"` on a button with a role class (`x3-primary`, `x3-secondary`, `x3-quiet`, `x3-danger`) sets `--x3-icon-fill: currentColor`, so a toggle goes from outline to solid by itself. Elsewhere, set `--x3-icon-fill` yourself.
-
-## Semantic keys
-
-About 95 keys cover:
-
-- navigation: close, back, chevrons, more, menu, search, home, external (leaves the app), go-to (opens a place inside the app)
-- actions: add, remove, check, edit, delete, copy, share, download, settings, filter, undo
-- media: play, pause, skip, volume, mic, speed
-- content: book, bookmark, file, image, bold, quote, code
-- status: info, warning, error, success, lock, star, heart, bell
-- people and system: user, users, light, dark, keyboard, command, calendar
-
-If no key fits, propose a new semantic key rather than pinning, so it follows every set. For an app-specific glyph, use `ui.icons.define(name, nodes | markup, layers?)`; a defined icon always wins.
-
-An unknown key shows a distinct missing-glyph icon and logs one warning.
-
-## Icon sets and `--x3-icons`
-
-A set maps semantic keys to its own drawings (Material's `bell` is its `notifications`). A set does not need to cover every key.
+## Icon sets
 
 ```js
-ui.icons.registerSet('brand', {
-  metrics: {viewBox: '0 0 24 24', paint: 'stroke', strokeScale: 1.1, scale: 1, shift: 0, layers: ['base', 'accent', 'solid']},
-  shards: {all: {keys: ['play', 'bookmark'], load: () => import('./brand-icons.js')}},
-  catalogue: {'brand-mark': () => import('./brand/mark.js')},   // vendor names, for pins
-});
-import '@3sln/x3/icons/material';   // optional set: Material Symbols Rounded, registers as 'material'
+import '@3sln/x3/icons/material';   // registers the set 'material' (Material Symbols Rounded)
 ```
-
-Set metrics: `viewBox`, `paint` (`stroke` or `fill`), `strokeScale`, `scale` and `shift` (optical adjustments), and `layers`.
-
-Choose sets in CSS. `--x3-icons` inherits, so you can scope it:
 
 ```css
-:root { --x3-icons: brand, material; }
-.discover-card { --x3-icons: brand; }
+:root { --x3-icons: material; }
+.discover-card { --x3-icons: brand, material; }   /* first set that has the key wins, then Lucide */
 ```
 
-For each key, the icon uses the first match in this order:
+Register your own set with `ui.icons.registerSet(name, {metrics, shards})`; a set only needs the keys it draws differently. `themeCss(..., {icons})` can set the chain as part of a theme ([Theming](./?c=%2Ftheming.md)).
 
-1. an icon from `ui.icons.define`
-2. each set in `--x3-icons`, in order
-3. Lucide
-4. the missing-glyph icon
-
-If a set has the key but has not loaded yet, the icon waits for it rather than showing a later set's drawing. An unregistered set name is skipped with one warning.
-
-The chain is read when an icon connects. Browsers fire no event when a custom property changes, so after changing `--x3-icons` call `ui.icons.refresh(root?)` (it reaches shadow roots). Registering a set or shard, or calling `define`, refreshes live icons for you.
-
-## Pins
-
-A pin names one exact vendor glyph: `<x3-icon key="material:notifications">`, `<x3-icon key="lucide:audio-lines">`.
-
-- A pin ignores `--x3-icons`, `define` overrides and themes.
-- By default you can pin the glyphs behind the semantic keys, by vendor name (`lucide:audio-lines` for `waveform`, `lucide:trash-2` for `delete`), plus a short list of Material extras.
-- `import '@3sln/x3/icons/lucide/all'` makes every Lucide icon pinnable (about 2,490, each its own chunk).
-- An unknown vendor name or set shows the error state with `reason: 'unknown'` or `'unknown-set'`.
+A pin names one exact vendor glyph and ignores the chain: `<x3-icon key="material:notifications">`. `import '@3sln/x3/icons/lucide/all'` makes every Lucide icon pinnable.
 
 ## Loading
 
-The 16 most common icons load with the library: close, back, more, more-vertical, the four chevrons, check, add, search, menu, help, error, warning, info. The other keys load on demand in small groups (nav, actions, media, content, status, system), one fetch per group.
+The most common icons ship with the library; the rest load on first use in small groups, keeping their size while empty. A failed one gets `:state(error)` and fires `x3-icon-error`. Use `ui.icons.preload(['play', 'pause'])` before a screen that needs them at once.
 
-- While loading, the icon keeps its size and stays empty. After 100ms it gets `:state(pending)`, so fast loads never flicker.
-- On failure it gets `:state(error)`, fires `x3-icon-error` (composed) with `{key, reason}` (`unknown` or `load`), and tries again on the next connect or preload.
+On the server, `ssr.iconSvg(key, {label, size, sets})` returns an inline `<svg>`; `await ssr.loadIcons(keys, {sets})` first for icons outside the core set. Pass the set chain in `sets`, since a server cannot read CSS.
 
-| API | Does |
-|---|---|
-| `ui.icons.status(name)` | Returns `ready`, `pending`, `error` or `unknown`, synchronously |
-| `ui.icons.preload(['play', 'pause'] \| 'media')` | Loads keys or a group; resolves `{loaded, failed}`, never rejects |
-| `ui.icons.registerShard(id, {keys, load}, set)` | Adds a lazily loaded group of glyphs to a set |
-| `ui.icons.refresh(root?)` | Re-reads `--x3-icons` and redraws |
-| `ui.icons.define(name, nodes \| markup, layers?)` | Registers an app glyph that always wins |
-| `el.retry()` | Retries a failed icon |
+## Gotchas
 
-## On the server
+Browsers fire no event when a custom property changes. After changing `--x3-icons` at runtime, call `ui.icons.refresh(root?)`.
 
-- `ssr.iconSvg(key, {label, size, sets})` returns an inline `<svg class="x3-icon">`. `size` is a CSS length such as `'1rem'`. Pass the set chain in `sets`, since a server cannot read CSS.
-- The 16 core icons render immediately. For others, `await ssr.loadIcons(keys, {sets})` first.
-- `ssr.iconPreloads(keys, {sets, base})` returns `<link rel="modulepreload">` tags for the groups and pins a page will need. `base` is the URL where the package's `src/icons/` is served.
-
-## Licences
-
-Lucide is ISC; Material Symbols Rounded is Apache-2.0. Licence texts and the notice of changes are in `LICENSES/` (`lucide-ISC.txt`, `material-symbols-Apache-2.0.txt`, `NOTICE.txt`).
-
-See also: [Theming](./?c=%2Ftheming.md), [Install and styling](./?c=%2Finstall.md).
+Lucide is ISC and Material Symbols Apache-2.0; the licence texts are in the package's `LICENSES/`.

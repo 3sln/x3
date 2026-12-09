@@ -1,9 +1,9 @@
 // Styles of the audio timeline demo. Sizes come from tokens: --x3-hit makes every hit area 44px on
 // touch, and each clip chooses what to show from its own width (container queries).
 export const STYLE = `
-.demo-try .touch{display:none}
-@media (pointer:coarse){.demo-try .touch{display:inline}.demo-try .fine{display:none}}
-.cv{container:cv/inline-size;display:flex;flex-direction:column;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);overflow:clip;font-size:var(--x3-text-sm);background:var(--x3-bg)}
+.demo-hint .touch{display:none}
+@media (pointer:coarse){.demo-hint .touch{display:inline}.demo-hint .fine{display:none}}
+.cv{container:cv/inline-size;display:flex;flex-direction:column;border-radius:var(--x3-radius-2);overflow:clip;font-size:var(--x3-text-sm);background:var(--x3-bg)}
 .cv[data-phone]{max-inline-size:22rem}
 .cv-top{display:flex;align-items:baseline;gap:var(--x3-space-2);padding:var(--x3-space-2) var(--x3-space-3) 0}
 .cv-top h3{flex:1;min-inline-size:0;margin:0;font-size:inherit}
