@@ -75,7 +75,7 @@ export default driver => {
     const books = ['The Long Road', 'Quiet Rivers', 'Paper Moons'];
     const last = cell(books[0]), size = cell('M'), section = cell('library');
     const inLibrary = derive([section], v => v === 'library'), inSearch = derive([section], v => v === 'search');
-    const read = title => { last.setValue(title); $('h2').textContent = title; reader.showModal(); };
+    const read = title => { last.setValue(title); $('h2').textContent = title; ui.dialog(reader).show(); }; // ui.dialog: Escape, a press on the scrim, the sheet's grip and Back close it
     $('ul').append(...books.map(title => {
       const li = doc.createElement('li');
       li.innerHTML = '<span></span><button class="x3-quiet">Read</button>';
