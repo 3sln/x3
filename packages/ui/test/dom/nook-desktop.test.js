@@ -247,14 +247,24 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(r.shown()).to.equal(false);
     });
 
-    it('1 stays leftmost in a right-to-left page and with the handle on the left', async () => {
-      const r = await rig({mac, cmds: three(), hand: 'left'});
-      r.doc.documentElement.dir = 'rtl';
-      r.altDown();
-      expect(await until(r.shown)).to.equal(true);
-      const xs = [...r.card().querySelectorAll('.q')].map(q => q.getBoundingClientRect().left);
-      expect(xs[0]).to.be.below(xs[2]);
-      r.altUp();
+    it('1 is leftmost in a left-to-right page and rightmost in a right-to-left one (the hold panel mirrors like the menu and the lists), with the handle on either side', async () => {
+      for (const hand of ['left', 'right']) {
+        const r = await rig({mac, cmds: three(), hand});
+        r.doc.documentElement.dir = 'ltr';
+        r.altDown();
+        expect(await until(r.shown)).to.equal(true);
+        const row = () => [...r.card().querySelectorAll('.q')].map(q => q.getBoundingClientRect().left);
+        let xs = row();
+        expect(xs[0], `${hand}: LTR, slot 1 at the start`).to.be.below(xs[2]);
+        r.altUp();
+        await until(() => !r.shown());
+        r.doc.documentElement.dir = 'rtl';
+        r.altDown();
+        expect(await until(r.shown)).to.equal(true);
+        xs = row();
+        expect(xs[0], `${hand}: RTL, slot 1 at the start (the right)`).to.be.above(xs[2]);
+        r.altUp();
+      }
     });
 
     it('a digit while held runs that slot and the strip closes', async () => {
@@ -814,7 +824,9 @@ describe('nook desktop: trial round 1', function () {
     await r.f.open('menu');
     expect(await until(() => r.menu().open && tabs(r).length > 0)).to.equal(true);
     expect(tabs(r).map(t => t.dataset.name), 'no nook.enabled').to.not.include('nook.enabled');
-    expect(tabs(r).filter(t => t.getAttribute('aria-label') === 'Nook options'), 'one Nook options tile').to.have.length(1);
+    expect(tabs(r).filter(t => t.dataset.name === 'nook.options'), 'no Nook options tile: the header has the button').to.have.length(0);
+    expect(tabs(r).find(t => t.dataset.name === 'nook.move').firstChild.getAttribute('key'), 'Move nook has its own glyph').to.equal('move');
+    expect(r.menu().querySelector('.mhd .opt'), 'the header button opens them').to.not.equal(null);
     expect(r.menu().querySelector('.mhd x3ui-icon[key=nook]'), 'no nook glyph in the header').to.equal(null);
     const q = () => [...r.menu().querySelectorAll('.qr .tile')].map(t => t.getBoundingClientRect().left);
     const ltr = q();

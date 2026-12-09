@@ -273,7 +273,7 @@
     "Swipe sensitivity": null,
     "Tap a spot to place the nook": null,
     "This is the nook: click it for everything here, or hold Alt for your quick items.": null,
-    "This is the nook: tap it for everything here, or swipe sideways for your quick items. Hold, then drag, to move it.": null,
+    "This is the nook: tap it for everything here, or swipe for your quick items.": null,
     "Top edge": null,
     "Top left": null,
     "Top right": null,
@@ -388,6 +388,7 @@
     "Guided tour": null,
     "Next": null,
     "Pointing at: {name}": null,
+    "Skip": null,
     "Skip tour": null,
     "Step {current} of {total}": null
   },

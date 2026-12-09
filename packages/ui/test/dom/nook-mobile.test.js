@@ -1046,6 +1046,9 @@ describe('nook mobile: quick items across, groups down (P5.51)', () => {
       await input('move', c.x, g0.y);
       await sleep(FAST.dwell + 80);
       expect(chips(f)[0].hasAttribute('data-armed'), 'armed').to.equal(true);
+      const caret = e => r.win.getComputedStyle(e, '::after');
+      expect([caret(chips(f)[0]).transform, caret(chips(f)[0]).insetInlineStart, caret(chips(f)[0]).insetInlineEnd], 'the armed chip\'s caret sits like the others\'')
+        .to.deep.equal([caret(chips(f)[1]).transform, caret(chips(f)[1]).insetInlineStart, caret(chips(f)[1]).insetInlineEnd]);
       expect(await until(() => status(f).textContent.startsWith('Let go to open Playback')), status(f).textContent).to.equal(true);
       const x0 = c.x + ix * (FAST.lift + 10);
       await input('move', x0, g0.y);
@@ -1056,8 +1059,11 @@ describe('nook mobile: quick items across, groups down (P5.51)', () => {
       expect(it).to.have.length(2); // Play, Back
       const ib = strips(f)[1].getBoundingClientRect(), fy = g0.y;
       expect(x0 >= ib.left && x0 <= ib.right && fy >= ib.top && fy <= ib.bottom, 'the items do not run under the fingertip').to.equal(false);
-      expect(Math.min(Math.abs(ib.top - fy), Math.abs(ib.bottom - fy)), 'clear of the fingertip').to.be.at.least(30);
-      expect(Math.abs((ib.top + ib.bottom) / 2 - fy), 'beside the rested chip, not far from it').to.be.at.most(70);
+      expect((ib[ix > 0 ? 'left' : 'right'] - x0) * ix, 'starts inward of the fingertip').to.be.at.least(18);
+      expect(Math.abs((ib.top + ib.bottom) / 2 - g0.y), 'level with the rested chip').to.be.at.most(4);
+      const mark = [...f.root.querySelectorAll('.ml .o')].at(-1);
+      expect(r.win.getComputedStyle(mark).display, 'no cancel mark where letting go opens the group').to.equal('none');
+      expect(status(f).textContent, 'the status keeps saying what letting go does').to.match(/^Let go to open Playback/);
       expect(Math.sign(mid(it[0]).x - x0), 'running inward from the finger').to.equal(ix);
       expect(strips(f)[0].hasAttribute('data-dim'), 'the groups dim').to.equal(true);
       const b = mid(it[1]);
@@ -1136,6 +1142,41 @@ describe('nook mobile: quick items across, groups down (P5.51)', () => {
     await input('up', c.x, c.y);
     await sleep(40);
     expect(r.log).to.have.length(0);
+  });
+
+  it('the phone menu\'s Nook group: Swipe sensitivity is an icon tile with its value, and there is no Nook options tile repeating the header button', async () => {
+    const r = await phoneRig({groups: true}), f = r.f;
+    await f.open('menu');
+    expect(await until(() => pop(f)?.open)).to.equal(true);
+    const t = name => [...pop(f).querySelectorAll('.groups .tile')].find(x => x.dataset.name === name);
+    expect(await until(() => t('nook.sensitivity'))).to.be.ok;
+    expect(t('nook.sensitivity').firstChild.getAttribute('key'), 'an icon, not a text tile').to.equal('speed');
+    expect(t('nook.sensitivity').hidden || t('nook.sensitivity').querySelector('.v').textContent, 'its value is the secondary line').to.equal('Normal');
+    expect(t('nook.options'), 'no tile for what the header button does').to.equal(undefined);
+    expect(t('nook.move').firstChild.getAttribute('key')).to.equal('move');
+    f.close();
+  });
+
+  it('rest on a group, slide inward, and let go before choosing an item: the group opens (the cancel mark shows only where letting go cancels)', async () => {
+    const r = await phoneRig({groups: true}), f = r.f, c = centre(f);
+    await input('down', c.x, c.y);
+    for (const d of [12, 24, 40, 70]) await input('move', c.x, c.y - d);
+    const g0 = mid(chips(f)[0]);
+    await input('move', c.x, g0.y);
+    await sleep(FAST.dwell + 80);
+    await input('move', c.x - FAST.lift - 10, g0.y);
+    expect(strips(f)).to.have.length(2);
+    const mark = [...f.root.querySelectorAll('.ml .o')].at(-1), say = () => status(f).textContent;
+    expect(r.win.getComputedStyle(mark).display, 'no mark at the origin').to.equal('none');
+    expect(await until(() => say().startsWith('Let go to open Playback')), say()).to.equal(true);
+    const it = [...strips(f)[1].children];
+    await input('move', c.x - FAST.lift - 10 - 190, g0.y); // far past the items
+    expect(r.win.getComputedStyle(mark).display, 'the mark is back where it would cancel').to.not.equal('none');
+    expect(it).to.have.length(2);
+    await input('move', c.x - FAST.lift - 10, g0.y);
+    await input('up', c.x - FAST.lift - 10, g0.y);
+    expect(await until(() => pop(f)?.open), 'let go on the origin: the group\'s menu').to.equal(true);
+    f.close();
   });
 
   it('release on a group opens the menu; release on a dimmed item says why', async () => {

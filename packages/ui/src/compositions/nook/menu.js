@@ -78,7 +78,7 @@ function build(nook, ui) {
     id: 'nook',
     run(text) {
       const words = fold(text).split(/\s+/).filter(Boolean), rows = [];
-      groups().forEach((g, i) => {
+      groups(true).forEach((g, i) => {
         for (const s of g.items) {
           if (words.every(w => fold([s.label, s.group, s.description, ...s.aliases].join(' ')).includes(w)))
             rows.push({...commandRow(cmds, s), section: {id: `g:${g.label}`, label: g.label, order: -i}});
@@ -89,7 +89,8 @@ function build(nook, ui) {
   };
   const close = () => pop.hide();
   // nook's own on/off switch is only offered where the app lets people turn the nook off; without that, a tile for it would be a dead control
-  const groups = () => menuGroups(cmds.list(), {only: nook.scopeNames()}).map(g => ({...g, items: g.items.filter(s => s.name !== 'nook.enabled' || nook.optional)})).filter(g => g.items.length);
+  // the grid leaves out Nook options (the header has its button); search still finds it
+  const groups = all => menuGroups(cmds.list(), {only: nook.scopeNames()}).map(g => ({...g, items: all ? g.items : g.items.filter(s => s.name !== 'nook.options')})).filter(g => g.items.length);
   const surface = () => pop.shadowRoot?.querySelector('[part=surface]');
   // the results replace the grid: a sheet keeps the height it had, so its top edge (and the grip under the thumb) stays put while typing
   const empty = () => {
@@ -141,6 +142,7 @@ function build(nook, ui) {
     pick.input.value = '';
     pop.removeAttribute('data-q');
     surface()?.style.removeProperty('min-block-size');
+    calm = true;
     (at?.isConnected ? at : tiles()[0] ?? find).focus();
   }
   /** Ask `step` (a pick step) in the menu's search field. */
@@ -217,7 +219,10 @@ function build(nook, ui) {
     rove(at?.isConnected ? at : tiles()[0]);
   }
   const rove = b => { at = b ?? null; tiles().forEach(t => { t.tabIndex = t === b ? 0 : -1; }); };
-  pop.addEventListener('focusin', e => e.target.classList?.contains('tile') && rove(e.target));
+  pop.addEventListener('focusin', e => { if (e.target.classList?.contains('tile')) rove(e.target); if (calm) ui.tooltips?.hide(); });
+  // a tile that takes focus on its own (the menu opening, search clearing) names nothing: its tooltip would cover the heading above it; a key or a press ends that
+  let calm = false;
+  for (const t of ['keydown', 'pointerdown']) pop.addEventListener(t, () => { calm = false; }, true);
 
   // arrows move through the grid as it is drawn (physical: Left is left in either direction), Up and Down to the nearest row
   body.addEventListener('keydown', e => {
@@ -351,7 +356,7 @@ function build(nook, ui) {
       from.setAttribute('aria-expanded', 'true');
       if (pick) { pick.input.value = ''; pick.host.setAttribute('data-e', ''); }
       // a keyboard: focus the grid; touch: no keyboard popping up
-      if (!ui.env().touch) { at?.focus(); ui.tooltips?.hide(); win.setTimeout(() => ui.tooltips?.hide(), 0); } // the tile's tooltip would cover the heading above it: keyboard open names nothing until a key moves on
+      if (!ui.env().touch) { calm = true; at?.focus(); }
       else if (pop.presentation !== 'sheet') { pop.tabIndex = -1; pop.focus({preventScroll: true}); }
     },
     close,

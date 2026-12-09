@@ -464,3 +464,122 @@ describe('nook tour: trial round 1', function () {
     q.click('skip');
   });
 });
+
+describe('nook tour: trial round 2', function () {
+  this.timeout(120000);
+  const size = async (r, w, h) => { Object.assign(r.fr.style, {inset: 'auto', left: '0', top: '0', width: `${w}px`, height: `${h}px`}); await frames(4); };
+  const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  const surface = el => (el.shadowRoot?.querySelector('[part=surface]') ?? el).getBoundingClientRect();
+  /** Frames until the card and the menu stop moving (a sheet slides in, the card follows). */
+  const still = async r => {
+    const read = () => [r.callout().getBoundingClientRect(), r.menu()?.open ? surface(r.menu()) : null].map(b => b && [b.left, b.top, b.width, b.height].map(Math.round).join()).join('|');
+    let was = '', n = 0;
+    for (let i = 0; i < 120 && n < 5; i++) { await frames(1); const now = read(); n = now === was ? n + 1 : 0; was = now; }
+  };
+
+  /** What the step shows and the card must not cover: its spotlight holes, and the nook's menu with its grip when it is open. */
+  const targets = (r, whole) => {
+    const out = whole ? [...r.host().shadowRoot.querySelectorAll('.x3tour-hole')].filter(h => !h.hidden).map(h => h.getBoundingClientRect()) : [];
+    if (r.menu()?.open) { // the whole menu where there is room for the card beside it; else its grip, header and quick items at least
+      if (whole) out.push(surface(r.menu()));
+      for (const e of [r.menu().shadowRoot.querySelector('[part=grip]'), r.menu().querySelector('.mhd'), r.menu().querySelector('.qs:not([hidden])')]) { const b = e?.getBoundingClientRect(); if (b?.height) out.push(b); }
+    }
+    return out;
+  };
+
+  for (const [kind, w, h, text] of [['touch', 320, 640, ''], ['touch', 320, 640, '200%'], ['touch', 390, 844, ''], ['desktop', 704, 416, ''], ['desktop', 704, 416, '200%']]) {
+    it(`${kind} ${w}x${h}${text ? ` at ${text} text` : ''}: on every step the card is on screen, clear of what it explains, its scrolling body keeps Skip, Back and Next on one row with whole labels`, async () => {
+      const r = await rig({kind});
+      await size(r, w, h);
+      if (text) r.doc.documentElement.style.fontSize = text;
+      await frames(3);
+      const ids = r.tut.steps(r.f).map(s => s.id);
+      expect(ids.length).to.be.above(5);
+      for (const id of ids) {
+        r.f.tour(id);
+        expect(await until(() => r.showing() && r.q('[part=body]') && !r.callout().hidden), `${id}: shown`).to.equal(true);
+        if (id === 'menu') expect(await until(() => r.menu()?.open), `${id}: the menu is open`).to.equal(true);
+        await still(r);
+        const c = r.callout().getBoundingClientRect(), say = m => `${kind} ${w}x${h} ${text} ${id}: ${m}`;
+        expect(c.left >= -1 && c.top >= -1 && c.right <= w + 1 && c.bottom <= h + 1, say(`on screen (${Math.round(c.left)},${Math.round(c.top)} ${Math.round(c.width)}x${Math.round(c.height)})`)).to.equal(true);
+        for (const t of targets(r, id !== 'menu' || (w >= 390 && !text) || (kind === 'desktop' && !text))) expect(hit(c, t), say(`clear of ${Math.round(t.left)},${Math.round(t.top)} ${Math.round(t.width)}x${Math.round(t.height)}`)).to.equal(false);
+        const btns = ['skip', 'back', 'next'].map(p => r.q(`[part=${p}]`)).filter(b => !b.hidden);
+        const tops = btns.map(b => b.getBoundingClientRect().top);
+        expect(Math.max(...tops) - Math.min(...tops), say('one row')).to.be.below(3);
+        for (const b of btns) {
+          const br = b.getBoundingClientRect();
+          expect(b.scrollWidth <= b.clientWidth + 1 && br.right <= c.right + 1 && br.left >= c.left - 1 && br.bottom <= c.bottom + 1, say(`${b.getAttribute('part')} is whole and inside the card`)).to.equal(true);
+          expect(r.win.getComputedStyle(b).whiteSpace, say('labels never break mid-word')).to.equal('nowrap');
+        }
+        const body = r.q('[part=body]');
+        if (body.scrollHeight > body.clientHeight + 1) expect(r.win.getComputedStyle(body).overflowY, say('a body too tall for its room scrolls')).to.equal('auto');
+        r.click('skip');
+        await until(() => !r.showing());
+      }
+    });
+  }
+
+  it('compact controls keep their names: Back is an arrow with its own label, Skip is short, and they come back when there is room', async () => {
+    const r = await rig({kind: 'touch'});
+    await size(r, 320, 640);
+    r.doc.documentElement.style.fontSize = '200%';
+    r.f.tour('across');
+    expect(await until(r.showing)).to.equal(true);
+    await frames(6);
+    expect(r.callout().hasAttribute('data-compact'), 'compact at 320 px and 200%').to.equal(true);
+    expect(r.q('[part=back]').getAttribute('aria-label')).to.equal('Back');
+    expect(r.q('[part=skip]').getAttribute('aria-label')).to.equal('Skip tour');
+    expect(r.q('[part=skip]').dataset.short).to.equal('Skip');
+    r.doc.documentElement.style.fontSize = '';
+    await size(r, 390, 844);
+    await frames(6);
+    expect(r.callout().hasAttribute('data-compact'), 'whole words when they fit').to.equal(false);
+    r.click('skip');
+  });
+
+  it('nook surfaces opened during a step never cover the card: the hold-Alt panel (Numbered quick items) and the Move nook outlines and caption', async () => {
+    const r = await rig({kind: 'desktop'});
+    await size(r, 704, 416);
+    r.f.tour('digits');
+    expect(await until(() => r.showing() && r.title() === 'Numbered quick items')).to.equal(true);
+    r.key({key: 'Alt', code: 'AltLeft', altKey: true});
+    expect(await until(() => r.f.root.querySelector('.qh:popover-open'), 5000), 'the hold panel is up').to.not.equal(null);
+    await frames(8);
+    const panel = r.f.root.querySelector('.qh .card').getBoundingClientRect();
+    const c0 = r.callout().getBoundingClientRect();
+    expect(hit(c0, panel), 'the card is clear of the panel').to.equal(false);
+    expect(r.topAt(c0.left + c0.width / 2, c0.top + c0.height / 2)?.getRootNode(), 'and nothing paints over it').to.equal(r.host().shadowRoot);
+    r.key({key: 'Alt', code: 'AltLeft', altKey: false}, 'keyup');
+    r.click('skip');
+    await until(() => !r.showing());
+
+    const m = await rig({kind: 'desktop'});
+    await size(m, 704, 416);
+    m.f.tour('move');
+    expect(await until(() => m.showing() && m.title() === 'Move the nook')).to.equal(true);
+    m.f.open('options');
+    expect(await until(() => m.f.root.querySelector('x3ui-menu')?.open)).to.equal(true);
+    [...m.f.root.querySelectorAll('x3ui-menu button')].find(b => b.textContent.includes('Move nook')).click();
+    expect(await until(() => m.f.root.querySelector('.mv:popover-open .cp'), 4000), 'the move caption is up').to.not.equal(null);
+    await frames(8);
+    const cp = m.f.root.querySelector('.mv .cp').getBoundingClientRect(), c = m.callout().getBoundingClientRect();
+    expect(hit(c, cp), 'the card is clear of the caption').to.equal(false);
+    expect(m.topAt(c.left + c.width / 2, c.top + c.height / 2)?.getRootNode(), 'the card is on top').to.equal(m.host().shadowRoot);
+    m.click('skip');
+  });
+
+  it('the first-run hint keeps clear of the app\'s bars (--x3-app-inset-*) and inward of the handle', async () => {
+    const r = await rig({kind: 'touch', plain: true});
+    await size(r, 390, 844);
+    expect(await until(() => r.hint()), 'the hint shows').to.not.equal(null);
+    r.doc.documentElement.style.setProperty('--x3-app-inset-bottom', '200px');
+    r.win.dispatchEvent(new r.win.Event('resize'));
+    expect(await until(() => { const b = r.hint().getBoundingClientRect(); return b.height > 0 && b.bottom <= 844 - 200 - 7; }), 'above the 200 px of bars').to.equal(true);
+    const h = r.hint().getBoundingClientRect();
+    expect(h.left >= 0 && h.right <= 390, 'inside the screen').to.equal(true);
+    r.doc.documentElement.style.setProperty('--x3-app-inset-top', '150px');
+    r.doc.documentElement.style.setProperty('--x3-app-inset-bottom', '0px');
+    r.win.dispatchEvent(new r.win.Event('resize'));
+    expect(await until(() => r.hint().getBoundingClientRect().top >= 150 + 7), 'and below bars at the top').to.equal(true);
+  });
+});

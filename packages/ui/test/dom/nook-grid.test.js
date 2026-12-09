@@ -217,6 +217,31 @@ describe('nook menu: the keyboard', () => {
   });
 });
 
+describe('nook menu: trial round 2', () => {
+  const tipUp = () => [...document.querySelectorAll('x3ui-tooltip')].some(t => t.matches(':popover-open'));
+
+  it('a tile that takes focus on its own (the menu opening, search clearing) shows no tooltip over the heading above it', async () => {
+    const {f} = await open();
+    await sleep(700);
+    expect(tipUp(), 'opened by the keyboard: nothing named until a key moves on').to.equal(false);
+    await sp.commands.invoke('nook.find');
+    expect(await until(() => deep() === menuOf(f).querySelector('.pk > div').shadowRoot.querySelector('input'))).to.equal(true);
+    key(deep(), 'Escape');
+    expect(await until(() => f.root.activeElement?.classList.contains('tile')), 'focus is back on a tile').to.equal(true);
+    await sleep(700);
+    expect(tipUp(), 'clearing the search names nothing either').to.equal(false);
+  });
+
+  it('the Nook group: no Nook options tile (the header has the button), Move nook has its own glyph', async () => {
+    const {f} = await open();
+    expect(tile(f, 'nook.options'), 'no tile').to.equal(undefined);
+    expect(menuOf(f).querySelector('.mhd .opt'), 'the header button').to.not.equal(null);
+    expect(tile(f, 'nook.move').firstChild.getAttribute('key')).to.equal('move');
+    expect(sp.commands.get('nook.options'), 'still a command (the palette, the keymap)').to.be.ok;
+    expect(sp.commands.get('nook.enabled'), 'an optional nook has its on/off command').to.be.ok;
+  });
+});
+
 describe('nook menu: the app\'s search inside it', () => {
   const SIZES = [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}];
   it('detailed results: icon, name, details (group with its icon, description), shortcut; a plain command closes and runs; a setting is changed right in the row', async () => {

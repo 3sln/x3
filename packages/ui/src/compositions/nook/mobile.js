@@ -59,7 +59,7 @@ import {basisOf, touchBasis, inwardOf, NAMES} from './position.js';
  * the cone around the horizontal swipe (quick items) and around the vertical one (groups); the rest, between
  * them, is the diagonal: the menu.
  */
-export const TH = {slop: 10, band: 30, originR: 26, slotW: 56, minSlotW: 44, above: 92, beside: 64, hold: 450, menuCommit: 80, flick: 0.45, hyst: 6};
+export const TH = {slop: 10, band: 30, originR: 26, slotW: 56, minSlotW: 44, above: 92, hold: 450, menuCommit: 80, flick: 0.45, hyst: 6};
 /** Direction-lock distance per swipe sensitivity (the user's pref). */
 export const LOCK = {gentle: 26, normal: 16, quick: 10};
 
@@ -118,7 +118,6 @@ const CSS = `
 .ml .s[data-g] .i[data-more]::after{inset:calc(50% - 3px) auto auto auto;transform:rotate(45deg)}
 .ml .s[data-g][data-cx=r] .i[data-more]::after{inset-inline:auto 6px;border-width:1.5px 1.5px 0 0}
 .ml .s[data-g][data-cx=l] .i[data-more]::after{inset-inline:6px auto;border-width:0 0 1.5px 1.5px}
-.ml .s[data-g][data-cx=r] .i[data-armed]::after{transform:translateX(3px) rotate(45deg)}.ml .s[data-g][data-cx=l] .i[data-armed]::after{transform:translateX(-3px) rotate(45deg)}
 .ml .i .t{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--x3-text-sm)/1.1 var(--x3-font-ui)}
 .ml .i{position:relative;flex:none;display:grid;place-items:center;border-radius:calc(var(--x3-strip-radius,28px) - var(--x3-strip-pad,4px));--x3-icon-size:1.5rem;transition:transform var(--x3-duration-1) var(--x3-ease-standard)}
 .ml .i[data-off]{opacity:.4}
@@ -268,14 +267,15 @@ export default function attach(nook) {
       const X = g => g.b.axis === 'x';
       const center = (g, i) => (X(g) ? g.x0 : g.y0) + g.dir * (TH.originR + g.w * (i + 0.5));
       // where the strip's line sits across its axis: 92 px from the finger (or the origin, whichever is further from the edge), kept in the room;
-      // an expanded group's items are placed the same way, from the finger (never level with it, which runs under the fingertip)
+      // an expanded group's items run level with their chip instead (`chipC`)
       const line = (g, bx) => {
         if (g.pinned != null) return g.pinned;
-        const n = g.b.away, sg = n.x + n.y, c0 = X(g) ? g.y0 : g.x0, c = X(g) ? g.y : g.x, v = (sg < 0 ? Math.min(c0, c) : Math.max(c0, c)) + sg * (g.sk === 'items' ? TH.beside : TH.above);
+        if (g.chipC != null) return clamp(g.chipC, (X(g) ? bx.t : bx.l) + 40, (X(g) ? bx.b : bx.r) - 40); // an expanded group's items: level with its chip
+        const n = g.b.away, sg = n.x + n.y, c0 = X(g) ? g.y0 : g.x0, c = X(g) ? g.y : g.x, v = (sg < 0 ? Math.min(c0, c) : Math.max(c0, c)) + sg * TH.above;
         const lo = (X(g) ? bx.t : bx.l) + 40, hi = (X(g) ? bx.b : bx.r) - 40;
         if (v >= lo && v <= hi) return v;
         // no room on the clearance side of the finger: the other side of it (the finger never covers the strip), else the nearest that fits
-        const w = (sg < 0 ? Math.max(c0, c) : Math.min(c0, c)) - sg * (g.sk === 'items' ? TH.beside : TH.above);
+        const w = (sg < 0 ? Math.max(c0, c) : Math.min(c0, c)) - sg * TH.above;
         return w >= lo && w <= hi ? w : clamp(v, lo, hi);
       };
       const lineAt = (g, along, ln = g.sy) => (X(g) ? [along, ln] : [ln, along]);
@@ -337,13 +337,13 @@ export default function attach(nook) {
         tick(g, 6);
         updateStrip(g);
       }
-      // Rest on a group, then slide inward: its items open as a strip of their own, 92 px clear of the finger like any strip (above
-      // it, or below near the top), running inward from where the finger is (slot 1 nearest it; the same distance rules as any strip).
+      // Rest on a group, then slide inward: its items open as a strip of their own, level with the chip and running inward from where
+      // the finger is (slot 1 nearest it; the same distance rules as any strip).
       function expandGroup(g, grp) {
         const {strip, o, cap, ctl} = g, keepKeys = ['b', 'dir', 'x0', 'y0', 'slots', 'slot', 'w', 'edge', 'sy', 'strip', 'els', 'cap', 'o', 'sk', 'u', 'pinned', 'armed'];
         const base = Object.fromEntries(keepKeys.map(k => [k, g[k]])), a = g.b.away.x, vh = win.visualViewport?.height ?? win.innerHeight;
-        Object.assign(g, {base, b: {axis: 'x', dir: a, away: {x: 0, y: g.y < vh / 2 ? 1 : -1}}, dir: a, x0: g.x, y0: g.y, sk: 'items', u: {x: a, y: 0}, pinned: null, armed: false});
-        if (!buildStrip(g, grp.items)) { Object.assign(g, base, {base: null}); return updateStrip(g); }
+        Object.assign(g, {base, b: {axis: 'x', dir: a, away: {x: 0, y: g.y < vh / 2 ? 1 : -1}}, dir: a, x0: g.x, y0: g.y, sk: 'items', u: {x: a, y: 0}, pinned: null, armed: false, chipC: base.y0 + base.dir * (TH.originR + base.w * (base.slot + 0.5))});
+        if (!buildStrip(g, grp.items)) { Object.assign(g, base, {base: null, chipC: null}); return updateStrip(g); }
         strip.toggleAttribute('data-dim', true);
         cap.hidden = true;
         ctl?.remove();
@@ -354,7 +354,7 @@ export default function attach(nook) {
       // slid back out of the items: the groups strip again
       function collapse(g) {
         g.strip.remove(); g.o.remove(); g.cap.remove(); g.ctl?.remove(); g.ctl = null;
-        Object.assign(g, g.base, {base: null, mode: 'strip'});
+        Object.assign(g, g.base, {base: null, chipC: null, mode: 'strip'});
         g.strip.removeAttribute('data-dim');
         g.cap.hidden = false;
         orient(g.b);
@@ -396,7 +396,7 @@ export default function attach(nook) {
         caption(g, named ? '' : s ? s.label : from ? from.label : T('Let go to cancel'), from ? '' : sub, ...lineAt(g, s ? center(g, g.slot) : g.far ? (X(g) ? g.x : g.y) : (X(g) ? g.x0 : g.y0), beyond));
         // what a screen reader hears: what letting go does with the slot (and why it is unavailable), or that letting go cancels
         if (s) say(s.enabled ? [group(s) ? T('Let go to open {name}', {name: s.label}) : T('Let go to run {name}', {name: s.label}), sub].filter(Boolean).join(', ') : `${s.label}, ${T('Unavailable')}: ${s.unavailable}`);
-        else if (from) say(from.label);
+        else if (from) say(`${T('Let go to open {name}', {name: from.label})}, ${T('Slide inward')}`);
         else if (g.sawSlot) say(T('Let go to cancel'));
         if (s) g.sawSlot = true;
       }
@@ -413,6 +413,7 @@ export default function attach(nook) {
           g.armed = expandable && dwell >= FAST.dwell; // the drag options open inward, perpendicular to the strip, beside or above the finger
           g.els.forEach((e, k) => { e.toggleAttribute('data-hot', k === g.slot); e.toggleAttribute('data-armed', k === g.slot && g.armed); });
           g.o.toggleAttribute('data-hot', g.slot < 0 && !(g.base && !g.far));
+          g.o.style.display = g.base && !g.far ? 'none' : ''; // resting on a group's chip, letting go opens it: the cancel mark is only where letting go cancels
           stripCaption(g);
           win.clearTimeout(g.armT);
           if (g.armed && lift > FAST.lift) return group(s) ? expandGroup(g, s) : expand(g, s);
@@ -464,7 +465,7 @@ export default function attach(nook) {
         updateStrip(g);
       }
       async function endStrip(g, cancelled) {
-        const sig = g.ix.signal, s = g.slots[g.slot];
+        const sig = g.ix.signal, s = g.slots[g.slot] ?? (g.base && !g.far ? g.base.slots[g.base.slot] : null); // on the origin of a group's items: the group
         if (cancelled || !live(sig)) return trace(g, {end: 'cancel'});
         if (g.mode === 'drag') {
           if (!g.ctl) { trace(g, {end: 'open'}); return present(g.item, ...stripAt(g, g.x), nDir(g)); } // no drag control: its tap presentation

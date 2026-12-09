@@ -369,7 +369,7 @@ function build(win, ui, D) {
       this.#offs.push(this.commands.register([
         {name: 'nook.menu', label: T('Open menu'), icon: 'nook', group, listed: false, overLayers: false, disabled: off, run: () => this.open('menu')},
         {name: 'nook.options', label: T('Nook options'), icon: 'settings', group, overLayers: false, disabled: off, run: () => this.open('options')},
-        {name: 'nook.move', label: T('Move nook'), icon: 'drag', group, overLayers: false, disabled: derive([off, T('Every spot is taken by the app')], (o, no) => o || (this.movable ? false : no)), run: () => this.open('move')},
+        {name: 'nook.move', label: T('Move nook'), icon: 'move', group, overLayers: false, disabled: derive([off, T('Every spot is taken by the app')], (o, no) => o || (this.movable ? false : no)), run: () => this.open('move')},
       ]));
       const on = (target, type, fn) => { target.addEventListener(type, fn); this.#offs.push(() => target.removeEventListener(type, fn)); };
       on(ui.layers, 'change', this.#sync);

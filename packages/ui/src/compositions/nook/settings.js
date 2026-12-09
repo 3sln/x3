@@ -24,13 +24,13 @@ export function nookSettings(ui, {settings, commands, keymap}) {
   const group = C('Nook'), optional = cell(false); // whether the app lets people turn the nook off (the frame sets it)
   const offType = fl.type('nook.slots', slotsType(ui, commands));
   const list = [
-    {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), when: optional, command: {icon: 'nook', overLayers: true}},
+    {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), when: optional, command: false}, // its command is registered below, only while the app lets people turn the nook off
     {id: 'portrait', type: 'choice', label: C('Position, portrait'), description: C('Where the nook sits while the screen is taller than wide'), options: spots('portrait')},
     {id: 'landscape', type: 'choice', label: C('Position, landscape'), description: C('Where the nook sits while the screen is wider than tall'), options: spots('landscape')},
     {id: 'labels', type: 'toggle', label: C('Show labels'), description: C('Name every action in the nook menu, not only on hover')},
     {id: 'quick', type: 'nook.slots', label: C('Quick items')},
     {id: 'sensitivity', touch: true, type: 'choice', label: C('Swipe sensitivity'), description: C('How far a swipe travels before it counts'),
-      options: opts([['gentle', 'Gentle'], ['normal', 'Normal'], ['quick', 'Quick']]), command: {overLayers: true}},
+      options: opts([['gentle', 'Gentle'], ['normal', 'Normal'], ['quick', 'Quick']]), command: {icon: 'speed', overLayers: true}},
     {id: 'haptics', touch: true, type: 'toggle', label: C('Vibration')},
     {id: 'holdHints', keys: true, type: 'toggle', label: C('Hints while holding a key'), default: keymap?.configure().holdHints !== false},
     {id: 'hinted', type: 'toggle', label: 'hinted', listed: false},
@@ -43,7 +43,17 @@ export function nookSettings(ui, {settings, commands, keymap}) {
     if (t ? touch && (d.id !== 'haptics' || 'vibrate' in win.navigator) : !k || (keymap && !touchOnly)) now.push(defs[d.id]);
   }
   const off = settings.define(now);
-  return {defs, optional, blocked, dispose() { off(); offType(); }};
+  // the on/off switch is a command (and so a shortcut to bind) only where the nook can be turned off
+  let reg = null;
+  const sync = () => {
+    if (optional.getValue() && !reg && settings.commands) {
+      const d = defs.enabled;
+      reg = settings.commands.register({name: d.id, kind: 'toggle', label: d.label, description: d.description, group: d.group, icon: 'nook', overLayers: true, value: settings.cell(d.id), run: v => settings.set(d.id, v)});
+    } else if (!optional.getValue() && reg) { reg(); reg = null; }
+  };
+  const offOptional = optional.onDirty(sync);
+  sync();
+  return {defs, optional, blocked, dispose() { offOptional(); reg?.(); off(); offType(); }};
 }
 
 const list = v => Array.isArray(v) && v.every(n => typeof n === 'string');

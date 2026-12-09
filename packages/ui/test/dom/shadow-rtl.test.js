@@ -683,6 +683,40 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
+    it('nook-desktop: the menu\'s search lists the app\'s settings with live controls (Card size changes the card, Show card count flips, Cards per session is a range)', async () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
+      m = await mount(nookDesktop, mode);
+      const page = m.$('iframe'), doc = page.contentDocument, f = doc.querySelector('x3ui-nook-frame');
+      expect(await until(() => f.commands?.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000)).to.equal(true);
+      f.setPref({hinted: true});
+      await f.open('menu');
+      const menu = f.root.querySelector('x3ui-popover.menu');
+      expect(await until(() => menu.open)).to.equal(true);
+      menu.querySelector('.find').click();
+      expect(await until(() => menu.querySelector('.pk > div')?.shadowRoot?.querySelector('input'))).to.be.ok;
+      const pk = menu.querySelector('.pk > div'), input = pk.shadowRoot.querySelector('input');
+      const type = text => { input.value = text; input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true})); };
+      const rows = () => [...pk.shadowRoot.querySelectorAll('.row')];
+      type('size');
+      expect(await until(() => rows().some(r => r.textContent.includes('Card size'))), 'the setting is found').to.equal(true);
+      const line = rows().find(r => r.textContent.includes('Card size')).closest('.line'), sel = line.querySelector('.ctl x3ui-select');
+      expect(sel, 'a live control beside it').to.be.ok;
+      await until(() => sel.shadowRoot);
+      sel.choose('l');
+      expect(await until(() => doc.querySelector('.card').style.fontSize === '1.9rem'), 'the card follows').to.equal(true);
+      type('count');
+      expect(await until(() => rows().some(r => r.textContent.includes('Show card count')))).to.equal(true);
+      const sw = rows().find(r => r.textContent.includes('Show card count')).closest('.line').querySelector('.ctl [role=switch]');
+      expect(sw, 'a switch').to.be.ok;
+      sw.click();
+      expect(await until(() => doc.querySelector('.card small').hidden), 'the count is hidden').to.equal(true);
+      type('session');
+      expect(await until(() => rows().some(r => r.textContent.includes('Cards per session')))).to.equal(true);
+      expect(rows().find(r => r.textContent.includes('Cards per session')).closest('.line').querySelector('.ctl'), 'a control for the range').to.be.ok;
+      for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
+      expect(errors).to.deep.equal([]);
+    });
+
     it('tooltip: focus shows the tip next to the control, inside the viewport', async () => {
       m = await mount(tooltip, mode);
       const b = m.$('button[aria-label="Bold"]');
@@ -730,10 +764,12 @@ for (const mode of MODES) {
       expect(m.container.textContent).to.contain('% of real size');
       const open = [...m.container.querySelectorAll('button')].find(b => b.textContent === 'Open full size');
       expect(open, 'an Open full size button').to.not.equal(undefined);
+      const inPane = phone.getBoundingClientRect().width;
       open.click();
       await frames(3);
-      expect(phone.parentElement.style.transform, 'shown at 1:1').to.equal('');
-      expect(phone.getBoundingClientRect().width).to.be.closeTo(phone.offsetWidth, 0.5);
+      const big = phone.getBoundingClientRect();
+      expect(big.width, 'bigger than in its pane').to.be.above(inPane);
+      expect(big.right <= innerWidth + 0.5 && big.bottom <= innerHeight + 0.5 && big.left >= -0.5 && big.top >= -0.5, 'whole in the window: real size, or scaled down to fit it').to.equal(true);
       await sendKeys({press: 'Escape'});
       await frames(3);
       expect(phone.parentElement.style.transform, 'scaled again').to.contain('scale');

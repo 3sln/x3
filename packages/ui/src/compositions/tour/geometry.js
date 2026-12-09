@@ -94,3 +94,23 @@ export function clearSpot({w, h, vp, anchor = null, obstacles = [], prefer = nul
   }
   return best;
 }
+
+/**
+ * The largest room a `w`×`h` callout can have when nothing may be covered: the empty rectangles between `obstacles` (each grown by
+ * `gap`) inside the viewport `vp`, scored by how much of the callout fits (`min(w, room) × min(h, room)`; a room under `minW` × `minH` does
+ * not count). Returns `{x, y, w, h}` (the callout's box: its natural size, cut to the room) or null when no room is big enough.
+ */
+export function fitSpot({w, h, vp, obstacles = [], gap = 8, margin = 8, minW = 160, minH = 88}) {
+  const x0 = vp.x + margin, y0 = vp.y + margin, x1 = vp.x + vp.w - margin, y1 = vp.y + vp.h - margin;
+  const o = obstacles.map(r => grow(r, gap));
+  const cuts = (lo, hi, a, b) => [...new Set([lo, hi, ...o.flatMap(r => [r[a], r[b]]).filter(v => v > lo && v < hi)])].sort((p, q) => p - q);
+  const xs = cuts(x0, x1, 'left', 'right'), ys = cuts(y0, y1, 'top', 'bottom');
+  let best = null;
+  for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) for (let k = 0; k < ys.length; k++) for (let l = k + 1; l < ys.length; l++) {
+    const r = {left: xs[i], right: xs[j], top: ys[k], bottom: ys[l]}, rw = r.right - r.left, rh = r.bottom - r.top;
+    if (rw < Math.min(w, minW) || rh < Math.min(h, minH) || o.some(b => overlap(r, b) > 0)) continue;
+    const bw = Math.min(w, rw), bh = Math.min(h, rh), score = bw * bh + (rw * rh) / 1e6;
+    if (!best || score > best.score) best = {score, x: r.left + (rw - bw) / 2, y: r.top + (rh - bh) / 2, w: bw, h: bh};
+  }
+  return best && {x: best.x, y: best.y, w: best.w, h: best.h};
+}

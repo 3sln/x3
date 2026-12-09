@@ -91,17 +91,18 @@ describe('composition drivers', () => {
     doc.body.innerHTML = '<x3ui-nook-frame app="drv"></x3ui-nook-frame>';
     const el = doc.querySelector('x3ui-nook-frame');
     expect(a.frame).to.equal(el);
-    expect(commands.has('nook.enabled')).to.equal(true);
+    expect(commands.has('nook.options')).to.equal(true);
+    expect(commands.has('nook.enabled'), 'no on/off command where the nook cannot be turned off').to.equal(false);
     a.dispose();
     expect(a.frame).to.equal(null);
-    expect(commands.has('nook.enabled'), 'a disposed driver stops its frames').to.equal(false);
+    expect(commands.has('nook.options'), 'a disposed driver stops its frames').to.equal(false);
     const b = nook.install(ui, {commands, settings});
     expect(b).to.not.equal(a);
     el.remove();
     doc.body.append(el);
     await sleep(0);
     expect(b.frame).to.equal(el);
-    expect(commands.has('nook.enabled')).to.equal(true);
+    expect(commands.has('nook.options')).to.equal(true);
     b.dispose();
   });
 

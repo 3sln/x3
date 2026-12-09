@@ -83,12 +83,13 @@ describe('device frame', () => {
     button('Open full size').click();
     await frames(3);
     expect(stage.isFull()).to.equal(true);
-    const r = frame.getBoundingClientRect(), veil = frame.parentElement.parentElement.getBoundingClientRect();
-    expect(r.width, 'real scale').to.be.closeTo(390, 0.5);
-    expect(veil.width, 'the overlay is as wide as the window').to.be.closeTo(document.documentElement.clientWidth, 1);
-    expect(veil.height).to.be.closeTo(innerHeight, 1);
+    const r = frame.getBoundingClientRect(), veil = frame.closest('[role=dialog]') ?? frame.parentElement.parentElement.parentElement, vr = veil.getBoundingClientRect();
+    const fit = Math.min(1, (innerWidth - 16) / 406, (innerHeight - button('Close').parentElement.offsetHeight - 8) / 860);
+    expect(r.width, 'real scale, or scaled down to the window').to.be.closeTo(390 * fit, 1);
+    expect(vr.width, 'the overlay is as wide as the window').to.be.closeTo(document.documentElement.clientWidth, 1);
+    expect(vr.height).to.be.closeTo(innerHeight, 1);
     expect(frame.contentDocument.body.dataset.kept, 'the page keeps its state').to.equal('yes');
-    expect(button('Close').hidden).to.equal(false);
+    expect(button('Close').getBoundingClientRect().height, 'Close shows').to.be.above(0);
     await sendKeys({press: 'Escape'});
     expect(await until(() => !stage.isFull()), 'Escape closes it').to.equal(true);
     await frames(3);
@@ -99,5 +100,66 @@ describe('device frame', () => {
     button('Close').click();
     await frames(2);
     expect(stage.isFull(), 'the Close button closes it').to.equal(false);
+  });
+
+  describe('in a window smaller than the device (320 x 640)', () => {
+    let fr;
+    const small = async () => {
+      fr = document.body.appendChild(document.createElement('iframe'));
+      fr.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:640px;border:0;background:#fff;z-index:9999';
+      fr.srcdoc = '<!doctype html><body style="margin:0"></body>';
+      await new Promise(r => fr.addEventListener('load', r, {once: true}));
+      const d = fr.contentDocument, box = d.body.appendChild(d.createElement('div'));
+      box.style.cssText = 'width:304px;margin:8px';
+      ac = new AbortController();
+      const parts = deviceFrame(box, ac.signal, {title: 'A test device'});
+      box.append(parts.bar, parts.stage);
+      parts.stage.layout();
+      await frames(3);
+      return {...parts, d, box, btn: t => [...d.querySelectorAll('button')].find(b => b.textContent.startsWith(t))};
+    };
+    afterEach(() => fr?.remove());
+
+    it('the Width label and its presets stay on one line', async () => {
+      const {box} = await small();
+      const label = [...box.querySelectorAll('span')].find(x => x.textContent === 'Width'), first = [...box.querySelectorAll('button')].find(b => b.textContent === '320');
+      expect(label.getClientRects().length, 'the word is not split').to.equal(1);
+      const a = label.getBoundingClientRect(), b = first.getBoundingClientRect();
+      expect(Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2), 'level with the presets').to.be.below(6);
+    });
+
+    it('full size: Close has its own row above the device, and the whole device is scaled to fit the window', async () => {
+      const {frame, stage, d, btn} = await small();
+      btn('Open full size').click();
+      await frames(3);
+      expect(stage.isFull()).to.equal(true);
+      const dev = frame.getBoundingClientRect(), cl = btn('Close').getBoundingClientRect();
+      expect(cl.bottom, 'Close is above the device, not over it').to.be.at.most(dev.top + 0.5);
+      expect(dev.left >= -0.5 && dev.right <= 320.5 && dev.top >= -0.5 && dev.bottom <= 640.5, `the device (${Math.round(dev.width)} x ${Math.round(dev.height)}) is inside the window`).to.equal(true);
+      expect(dev.width, 'scaled down').to.be.below(390);
+      expect(d.elementFromPoint(dev.right - 12, dev.top + 12), 'the corner of the device is the page, not chrome').to.equal(frame);
+      expect([frame.contentWindow.innerWidth, frame.contentWindow.innerHeight], 'the page still sees its own size').to.deep.equal([390, 844]);
+      btn('Close').click();
+      await frames(2);
+      expect(stage.isFull()).to.equal(false);
+    });
+
+    it('a preset that fits shows at real size, and a rotated phone still fits', async () => {
+      const {frame, stage, d, btn} = await small();
+      [...d.querySelectorAll('button')].find(b => b.textContent === '320').click();
+      await frames(2);
+      btn('Open full size').click();
+      await frames(3);
+      let dev = frame.getBoundingClientRect();
+      expect(dev.left >= -0.5 && dev.right <= 320.5 && dev.top >= -0.5 && dev.bottom <= 640.5, 'inside the window').to.equal(true);
+      btn('Close').click();
+      btn('Rotate').click();
+      await frames(2);
+      btn('Open full size').click();
+      await frames(3);
+      dev = frame.getBoundingClientRect();
+      expect(dev.right <= 320.5 && dev.bottom <= 640.5, 'landscape fits').to.equal(true);
+      expect(stage.isFull()).to.equal(true);
+    });
   });
 });
