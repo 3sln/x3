@@ -7,7 +7,7 @@ slug: keymap
 
 # Keymap
 
-`@3sln/ui/keymap` lets users see, change and keep their keyboard shortcuts. Holding a modifier or starting a sequence shows what can follow. The editor lists every command and lets users change, remove and add shortcuts, with a value for a choice or a range and a condition for when each works. Changes are saved for the app.
+`@3sln/ui/keymap` lets users see, change and keep their keyboard shortcuts. Holding a modifier or starting a sequence shows what can follow. The editor lists every command and lets users change, remove and add shortcuts, with a value for a command's parameter and a condition for when each works. Shortcuts run commands; [preferences](./?c=%2Fpreferences.md) are not listed (register a command that sets one to give it a shortcut). Changes are saved for the app.
 
 <deck-demo id="x3ui-keymap" src="/demos/keymap.js"></deck-demo>
 
@@ -21,7 +21,7 @@ import * as keymap from '@3sln/ui/keymap';
 const km = keymap.install(ui, {commands: cmd});   // cmd: the commands driver (see Install)
 km.load();                                         // apply this user's changes for the app id
 document.body.append(document.createElement('x3ui-key-hints'));          // hold Alt, press g...
-settingsPanel.append(document.createElement('x3ui-keymap-editor'));      // a list the user can change
+preferencesPanel.append(document.createElement('x3ui-keymap-editor'));      // a list the user can change
 ```
 
 | Option | |
@@ -39,7 +39,7 @@ The user's changes are a **layer** over the app's [binding records](./?c=%2Fkey-
 |---|---|
 | `load(app?)` | Reads the saved layer, applies it and returns `{applied, dropped}`. `app` defaults to the id given to `install(document, {app})` ([Install](./?c=%2Finstall.md)). Call once at start-up |
 | `add({command, keys, args?, when?})` | A new shortcut for any command. Returns its id. Without `when` it works wherever the command does |
-| `change(id, {keys?, when?, args?})` | New keys, condition or value for a record, an app's or the user's. `when: undefined` goes back to the app's condition; `args: undefined` to the app's value |
+| `change(id, {keys?, when?, args?})` | New keys, condition or payload for a record, an app's or the user's. `when: undefined` goes back to the app's condition; `args: undefined` to the app's payload |
 | `remove(id)` | A user's record goes; an app record loses its keys until reset |
 | `remap(id, keys)` | `change(id, {keys})`; `null` resets |
 | `reset(id?)` | One record back to the app's (a user's record is removed), or everything |
@@ -48,7 +48,7 @@ The user's changes are a **layer** over the app's [binding records](./?c=%2Fkey-
 | `edit(command?)` | Opens the editor in a dialog, at `command` (its Add button focused). Resolves when it closes |
 | `validate(id, keys, {when}?)` | the key-bindings driver's `validate` plus the editor's refusals (below) |
 | `reserve(chord, reason)` | Makes the editor refuse a chord, showing your reason. Returns an undo function |
-| `configure({holdHints, holdMod, holdDelay, seqDelay, holdOverLayers})` | Hint settings (below). Returns the current values |
+| `configure({holdHints, holdMod, holdDelay, seqDelay, holdOverLayers})` | Hint options (below). Returns the current values |
 | `start()` | Starts hold and sequence hints without an element. Counted; returns a stop function |
 | `pause()` | Suspends hints while something else owns the keyboard. Returns a release function |
 | `keyboard` | `true` once a hardware key has been used this session |
@@ -65,8 +65,8 @@ The layer is stored under `x3ui:v1:app:<app>:keys`:
 
 ```json
 {"v": 1,
- "change": {"note.bold": {"keys": ["Alt+B"]}, "player.toggle": {"when": {"all": ["player.focused"]}}, "seek.fwd": {"args": {"by": 15}}},
- "add": [{"id": "user:lq3x1", "command": "player.seek", "keys": ["l"], "args": {"by": 10}}]}
+ "change": {"note.bold": {"keys": ["Alt+B"]}, "player.toggle": {"when": {"all": ["player.focused"]}}, "player.rate#1": {"args": {"rate": 1.5}}},
+ "add": [{"id": "user:lq3x1", "command": "player.rate", "keys": ["Shift+2"], "args": {"rate": 2}}]}
 ```
 
 - Until you call `load()`, changes are kept in memory only.
@@ -79,7 +79,7 @@ The layer is stored under `x3ui:v1:app:<app>:keys`:
 
 Hold **Alt** (Option) to see the Alt shortcuts that would run right now, each with the contexts that make it live; hold **Mod** (Ctrl; Cmd on Mac) for Mod shortcuts. After the first key of a sequence such as `g h`, the overlay lists what can follow. The overlay takes no focus and changes nothing.
 
-| Setting | Default |
+| Option | Default |
 |---|---|
 | `holdHints` | `true` |
 | `holdDelay.Alt` | 450 ms |
@@ -107,7 +107,7 @@ Each row shows its shortcuts as buttons and an **Add shortcut** button. Pressing
 
 A chord with Ctrl, Alt or Cmd is taken at once; a plain key waits about a second for a second key, so `g h` is two presses and `?` is one. What is recorded fires on the same keypress on any layout (AZERTY, QWERTZ, Dvorak, Mac Option). Escape cancels; Backspace removes the shortcut being changed. While recording, no command runs and no hint shows.
 
-A new shortcut for a **choice** asks which option it picks ("Sort by: Date"); for a **range**, how much it changes the value by ("Text size: +1", default the command's `step`). Under **Advanced**, a shortcut can work everywhere, or only when chosen flags are yes, no or either, matching all or any. A condition that is an app cell shows "Set by the app" and cannot be changed.
+A new shortcut for a command whose parameters are one choice, toggle, range or number field first offers that field's value ("Sort by: Date"): an option, On or Off, or a number. **Ask each time** (the default) leaves it out, so pressing the shortcut asks for it. A command with several parameters always asks. Under **Advanced**, a shortcut can work everywhere, or only when chosen flags are yes, no or either, matching all or any. A condition that is an app cell shows "Set by the app" and cannot be changed.
 
 ### Refused shortcuts
 

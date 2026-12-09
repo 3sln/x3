@@ -6,15 +6,15 @@ import * as km from '@3sln/ui/keymap';
 import {cell, derive} from '@3sln/dodo/reactive';
 
 // A notes app whose commands you find in the palette. The app only registers commands; the palette
-// lists them grouped, with their shortcuts, and knows how to run each kind: a plain command closes it,
-// a toggle stays open, a choice or a range asks for the value in the same field.
+// lists them grouped, with their shortcuts, and runs them: a plain command closes it and runs; a command
+// with params asks each one in the same field, then runs with the values.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container), {commands, flags, bindings} = commandSystem(ui), palette = install(ui, {commands, keymap: km.install(ui, {commands})});
     const {steps, narrate} = explain(container);
     container.append(steps(
-      `Press <kbd>${bindings.format('Mod+K')}</kbd> (or click <b>Commands</b>) and type <code>prev</code>. Turn <b>Show previews</b> on: the palette stays open for the next toggle.`,
-      `Pick <b>Sort notes</b> or <b>Text size</b>: the palette asks for the value in the same field. <b>Text size</b> stays open, so you can nudge it again; <b>Back</b> (or <kbd>Esc</kbd>) steps back.`,
+      `Press <kbd>${bindings.format('Mod+K')}</kbd> (or click <b>Commands</b>) and type <code>prev</code>. Pick <b>Show previews</b>: it runs, and its name now reads <b>Hide previews</b>.`,
+      `Pick <b>Sort notes</b> or <b>Text size</b>: each asks for its parameter in the same field, starting from what the list shows now. <b>Back</b> (or <kbd>Esc</kbd>) steps back.`,
       `Pick <b>Export notes</b>: it asks for two values in turn, and <b>Back</b> or <kbd>Esc</kbd> returns to the first one.`,
       `Click a note, then open the palette: <b>Delete note</b> is listed now, with the reason it applies.`,
       `With the mouse on a row, press its keyboard button (or <kbd>${bindings.format('Alt+Enter')}</kbd>): the shortcut editor opens at that command.`,
@@ -59,17 +59,17 @@ export default driver => {
         run: () => { const n = {title: 'Untitled note', body: '', at: notes.length + 1}; notes.push(n); selected.setValue(n); say('Added a note. A plain command closes the palette first, then runs.'); }},
       {name: 'notes.delete', label: 'Delete note', icon: 'delete', group: 'Notes', when: flags.cell('notes.selected'),
         run: () => { const n = selected.getValue(); notes = notes.filter(x => x !== n); say(`Deleted “${n.title}”. With nothing selected, Delete note leaves the palette again.`); selected.setValue(null); }},
-      {name: 'notes.previews', label: 'Show previews', kind: 'toggle', group: 'View', value: previews,
-        run: on => { previews.setValue(on); say(`Previews ${on ? 'on' : 'off'}. A toggle flips in place and the palette stays open.`); }},
-      {name: 'notes.sort', label: 'Sort notes', kind: 'choice', group: 'View', value: sort,
-        options: [{value: 'newest', label: 'Newest first'}, {value: 'title', label: 'By title'}],
-        run: v => { sort.setValue(v); say('Sorted. A choice asks for its value in the palette’s own field.'); }},
+      {name: 'notes.previews', label: derive([previews], on => (on ? 'Hide previews' : 'Show previews')), group: 'View',
+        run: () => { previews.setValue(!previews.getValue()); say(`Previews ${previews.getValue() ? 'on' : 'off'}. The command holds no state: its label follows the app's own cell.`); }},
+      {name: 'notes.sort', label: 'Sort notes', group: 'View', params: [{id: 'order', label: 'Order', type: 'choice', default: sort,
+        options: [{value: 'newest', label: 'Newest first'}, {value: 'title', label: 'By title'}]}],
+        run: ({order}) => { sort.setValue(order); say('Sorted. Its one parameter was asked in the palette’s own field, starting from the current order.'); }},
       {name: 'notes.export', label: 'Export notes', icon: 'download', group: 'Notes', params: [
         {id: 'format', label: 'File format', type: 'choice', options: [{value: 'md', label: 'Markdown'}, {value: 'html', label: 'HTML'}], default: 'md'},
         {id: 'scope', label: 'Which notes', type: 'choice', options: [{value: 'all', label: 'All notes'}, {value: 'sel', label: 'Selected note'}], default: 'all'},
       ], run: v => say(`Exporting ${v.scope === 'all' ? 'all notes' : 'the selected note'} as ${v.format === 'md' ? 'Markdown' : 'HTML'}. Each parameter is its own step in the same field.`)},
-      {name: 'notes.size', label: 'Text size', kind: 'range', group: 'View', min: 12, max: 20, step: 1, bigStep: 4, format: v => `${v}px`, value: size,
-        run: v => { size.setValue(v); say(`Text size ${v}px. A range offers steps up and down, or type a number.`); }},
+      {name: 'notes.size', label: 'Text size', group: 'View', params: [{id: 'px', label: 'Text size', type: 'range', min: 12, max: 20, step: 1, bigStep: 4, format: v => `${v}px`, default: size}],
+        run: ({px}) => { size.setValue(px); say(`Text size ${px}px. A range parameter offers steps up and down, or type a number.`); }},
     ]);
     // Repaint the list after any notes command; the registry repaints the palette rows itself.
     commands.addEventListener('invoke', ({detail}) => { if (detail.name.startsWith('notes.')) paint(); }, {signal});

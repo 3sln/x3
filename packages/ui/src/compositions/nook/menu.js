@@ -9,7 +9,7 @@ import {aria} from '../../core/keys-identity.js';
 import {hover} from '../../core/tokens.js';
 import {fold, install as picker} from '../pick/index.js';
 import {commandRow, runCommand} from '../pick/commands.js';
-import {menuGroups} from './model.js';
+import {menuGroups, valueText} from './model.js';
 
 export const MENU_CSS = `
 .menu:not(:state(sheet)){inline-size:min(28rem,calc(100vw - 16px));--x3ui-popover-max-inline-size:28rem}
@@ -90,7 +90,7 @@ function build(nook, ui) {
   const close = () => pop.hide();
   // nook's own on/off switch is only offered where the app lets people turn the nook off; without that, a tile for it would be a dead control
   // the grid leaves out Nook options (the header has its button); search still finds it
-  const groups = all => menuGroups(cmds.list(), {only: nook.scopeNames()}).map(g => ({...g, items: all ? g.items : g.items.filter(s => s.name !== 'nook.options')})).filter(g => g.items.length);
+  const groups = all => menuGroups(nook.items(), {only: nook.scopeNames()}).map(g => ({...g, items: all ? g.items : g.items.filter(s => s.name !== 'nook.options')})).filter(g => g.items.length);
   const surface = () => pop.shadowRoot?.querySelector('[part=surface]');
   // the results replace the grid: a sheet keeps the height it had, so its top edge (and the grip under the thumb) stays put while typing
   const empty = () => {
@@ -154,7 +154,7 @@ function build(nook, ui) {
 
   /* ---- the grid ---- */
   const tiles = () => [...pop.querySelectorAll('.tile')];
-  const key = s => `${s.name}|${s.icon}|${s.kind}`;
+  const key = s => `${s.name}|${s.icon}|${s.type ?? ''}`;
   let sig = '';
   function tile(s) {
     const b = doc.createElement('button');
@@ -168,7 +168,7 @@ function build(nook, ui) {
   }
   const touch = () => ui.env().touch;
   function fill(b, s) {
-    const v = s.kind === 'choice' ? s.options.find(o => String(o.value) === String(s.value))?.label : s.kind === 'range' && s.value != null ? (s.format ? s.format(s.value) : String(s.value)) : null;
+    const v = valueText(s, (f, x) => nook.preferences.fields.format(f, x));
     const name = v ? `${s.label}: ${v}` : s.label, ic = b.firstChild;
     b.children[1].textContent = s.label;
     b.children[2].textContent = v ?? '';
@@ -184,7 +184,7 @@ function build(nook, ui) {
     if (s.enabled) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
     const d = s.enabled ? s.description : s.unavailable;
     d ? b.setAttribute('aria-description', d) : b.removeAttribute('aria-description');
-    if (s.kind === 'toggle') b.setAttribute('aria-pressed', String(!!s.checked)); else b.removeAttribute('aria-pressed');
+    if (s.type === 'toggle') b.setAttribute('aria-pressed', String(!!s.value)); else b.removeAttribute('aria-pressed');
   }
   function paint() {
     const q = nook.quick(), gs = groups();
@@ -211,7 +211,7 @@ function build(nook, ui) {
       if (held) tiles().find(t => t.dataset.name === held[0] && qr.contains(t) === held[1])?.focus();
     }
     q.forEach((s, i) => fill(qr.children[i], s));
-    for (const t of groupsEl.querySelectorAll('.tile')) { const s = cmds.get(t.dataset.name); if (s) fill(t, s); }
+    for (const t of groupsEl.querySelectorAll('.tile')) { const s = nook.item(t.dataset.name); if (s) fill(t, s); }
     qs.hidden = !q.length;
     qs.firstChild.textContent = T('Quick items');
     qr.setAttribute('aria-label', T('Quick items'));
@@ -258,21 +258,22 @@ function build(nook, ui) {
   };
 
   async function run(b) {
-    const s = cmds.get(b.dataset.name);
+    const s = nook.item(b.dataset.name);
     if (!s) return;
     why.textContent = '';
     if (!s.enabled) { why.textContent = `${s.label}: ${s.unavailable}`; return; }
     // a plain command runs once the menu has closed (focus is back where it was), as from the search
-    if (s.kind === 'do' && !s.params?.length) { after = s.name; close(); return; }
+    if (!s.pref && !s.params?.length) { after = s.name; close(); return; }
     const r = await nook.runState(s, {source: 'menu', say: false});
-    if (r.expand || s.params?.length) { const a = await runCommand(ui, cmds, s.name, {source: 'nook'}); if (a?.ask) ask(a.ask); }
+    if (r.expand && s.pref) { const P = nook.preferences, st = P.fields.control(s.pref, {presentation: 'step', surface: 'nook', cell: P.cell(s.name), set: v => P.set(s.name, v)}); if (st) ask(st); }
+    else if (r.expand) { const a = await runCommand(ui, cmds, s.name, {source: 'nook'}); if (a?.ask) ask(a.ask); }
     else if (!r.ok && r.why) why.textContent = `${s.label}: ${r.why}`;
   }
   body.addEventListener('click', e => { const b = e.target.closest?.('.tile'); if (b) run(b); });
 
   // a long-press (touch), right-click or the menu key on a tile: what it is, and what can be done with it (it never runs the tile)
   const off = ui.contextMenu(body, ctx => {
-    const s = cmds.get(ctx.item.dataset.name), km = nook.drivers.keymap;
+    const s = nook.item(ctx.item.dataset.name), km = nook.drivers.keymap;
     if (!s) return null;
     const mine = nook.quick().some(x => x.name === s.name);
     const el = doc.createElement('x3ui-menu');
@@ -281,7 +282,7 @@ function build(nook, ui) {
       {group: s.label},
       s.description && {group: s.description},
       s.icon && nook.pinnable && {label: T(mine ? 'Remove from quick items' : 'Add to quick items'), icon: mine ? 'close' : 'star', run: () => nook.pinQuick(s.name, !mine)},
-      km?.edit && {label: T('Change shortcut'), icon: 'keyboard', run: () => { close(); setTimeout(() => km.edit(s.name), 0); }},
+      km?.edit && !s.pref && {label: T('Change shortcut'), icon: 'keyboard', run: () => { close(); setTimeout(() => km.edit(s.name), 0); }},
     ].filter(Boolean));
     el.addEventListener('toggle', ev => { if (ev.newState === 'closed') el.remove(); });
     return el;
@@ -344,7 +345,7 @@ function build(nook, ui) {
       finding = false;
       pop.toggleAttribute('data-touch', ui.env().touch);
       paint();
-      const on = (type, fn) => { cmds.addEventListener(type, fn); offs.push(() => cmds.removeEventListener(type, fn)); };
+      const on = (type, fn) => offs.push(nook.listen(type, fn));
       on('change', paint);
       on('registry', paint);
       const lab = () => paint();

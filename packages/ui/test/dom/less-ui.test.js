@@ -283,12 +283,12 @@ describe('Back (CloseWatcher) steps back inside a surface', function () {
     } finally { off(); km.dispose(); w.restore(); }
   });
 
-  it('settings: on a narrow screen a close request leaves a pushed group for the list', async () => {
-    const offDef = sp.settings.define([
+  it('preferences: on a narrow screen a close request leaves a pushed group for the list', async () => {
+    const offDef = sp.preferences.define([
       {id: 'bk.a', label: 'Alpha', group: 'One', type: 'toggle', default: false},
       {id: 'bk.b', label: 'Beta', group: 'Two', type: 'toggle', default: false},
     ]);
-    const host = mk('<div style="inline-size:320px"><x3ui-settings></x3ui-settings></div>');
+    const host = mk('<div style="inline-size:320px"><x3ui-preferences></x3ui-preferences></div>');
     const el = host.firstChild;
     const w = watchers();
     try {
@@ -331,52 +331,52 @@ describe('Back (CloseWatcher) steps back inside a surface', function () {
   });
 });
 
-describe('settings: less on the screen', () => {
+describe('preferences: less on the screen', () => {
   const real = window.matchMedia;
   afterEach(() => { window.matchMedia = real; });
   const view = async (width, attrs = '') => {
-    const host = mk(`<div style="inline-size:${width}px"><x3ui-settings ${attrs}></x3ui-settings></div>`);
+    const host = mk(`<div style="inline-size:${width}px"><x3ui-preferences ${attrs}></x3ui-preferences></div>`);
     const el = host.firstChild;
     await el.ready; await frames(3);
     return {el, $: s => el.shadowRoot.querySelector(s), $$: s => [...el.shadowRoot.querySelectorAll(s)]};
   };
 
-  it('no link icon, no "Changed", "All your devices" only where it differs, and the filter is an icon with a placeholder and a name', async () => {
-    const offDef = sp.settings.define([
+  it('no link icon, no "Changed", a store\'s "where" only where it differs, and the filter is an icon with a placeholder and a name', async () => {
+    const offDef = sp.preferences.define([
       {id: 'lu.a', label: 'Alpha', group: 'Less', type: 'toggle', default: false, link: '/x'},
       {id: 'lu.b', label: 'Beta', group: 'Less', type: 'toggle', default: false},
     ]);
     try {
       const v = await view(700, 'group="Less"');
       expect(v.$$('.row .go')).to.have.length(0);
-      await sp.settings.set('lu.a', true);
+      await sp.preferences.set('lu.a', true);
       await until(() => v.$('.row[data-id="lu.a"] .meta.on .reset'));
       expect(v.$('.row[data-id="lu.a"]').textContent).to.not.include('Changed');
-      expect(v.$$('.where'), 'no persistence line without a synced store').to.have.length(0);
+      expect(v.$$('.where'), 'no where line: every preference is in the default scope').to.have.length(0);
       const f = v.$('.filter');
-      expect(f.getAttribute('placeholder')).to.equal('Filter settings');
-      expect(f.getAttribute('aria-label')).to.equal('Filter settings');
+      expect(f.getAttribute('placeholder')).to.equal('Filter preferences');
+      expect(f.getAttribute('aria-label')).to.equal('Filter preferences');
       expect(v.$('.flab x3ui-icon.si[key=search]'), 'the select\'s filter style').to.be.ok;
       expect(v.$('.flab > span'), 'no visible label').to.equal(null);
     } finally { offDef(); }
   });
 
-  it('a pushed group\'s back button reads "Settings" and is named "Back to Settings"', async () => {
-    const offDef = sp.settings.define({id: 'lu.c', label: 'Gamma', group: 'Less', type: 'toggle', default: false});
+  it('a pushed group\'s back button reads "Preferences" and is named "Back to Preferences"', async () => {
+    const offDef = sp.preferences.define({id: 'lu.c', label: 'Gamma', group: 'Less', type: 'toggle', default: false});
     try {
       const v = await view(320);
       const b = v.$('.back');
-      expect(b.textContent.trim()).to.equal('Settings');
-      expect(b.getAttribute('aria-label')).to.equal('Back to Settings');
+      expect(b.textContent.trim()).to.equal('Preferences');
+      expect(b.getAttribute('aria-label')).to.equal('Back to Preferences');
     } finally { offDef(); }
   });
 
   it('the Keyboard shortcuts row waits for a keyboard: hidden on a touch-only device until a key is seen', async () => {
     window.matchMedia = q => (/any-pointer/.test(q) ? {matches: false, media: q, addEventListener() {}, removeEventListener() {}} : real.call(window, q));
     const kb = Object.assign(new EventTarget(), {keyboard: false, edit() {}});
-    const offDef = sp.settings.define({id: 'lu.d', label: 'Delta', group: 'Less', type: 'toggle', default: false});
-    const was = sp.settings.keymap;
-    sp.settings.keymap = kb;
+    const offDef = sp.preferences.define({id: 'lu.d', label: 'Delta', group: 'Less', type: 'toggle', default: false});
+    const was = sp.preferences.keymap;
+    sp.preferences.keymap = kb;
     try {
       const v = await view(320);
       const has = () => v.$$('.grp').some(b => b.textContent.includes('Keyboard shortcuts'));
@@ -384,7 +384,7 @@ describe('settings: less on the screen', () => {
       kb.keyboard = true;
       kb.dispatchEvent(new Event('keyboard'));
       expect(await until(has), 'a key was used').to.equal(true);
-    } finally { sp.settings.keymap = was; offDef(); }
+    } finally { sp.preferences.keymap = was; offDef(); }
   });
 });
 

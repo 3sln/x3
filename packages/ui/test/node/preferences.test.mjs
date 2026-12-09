@@ -1,11 +1,12 @@
-// Settings and fields, DOM-free: the field schema (types, validation, the presentation rule), the built-in local
-// store, and the prefs registry over stores (the Cell contract, async stores, stacking, commands, links).
+// Preferences and fields, DOM-free: the field schema (types, validation, the presentation rule), the built-in local
+// and memory stores, and the prefs registry over stores (the Cell contract, scopes, async stores, stacking, links).
 // Runs under Node and Bun.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {BUILTIN, validate, format, parse, check, defaultRule, argsField, FALLBACK} from '../../src/compositions/adaptive-fields/schema.js';
-import {localStore} from '../../src/compositions/settings/store.js';
-import {createPrefs} from '../../src/compositions/settings/prefs.js';
+import {BUILTIN, validate, format, parse, check, defaultRule, FALLBACK} from '../../src/compositions/adaptive-fields/schema.js';
+import {localStore, memoryStore} from '../../src/compositions/preferences/store.js';
+import {DEV} from '#dev';
+import {createPrefs} from '../../src/compositions/preferences/prefs.js';
 import {cell} from '../../src/internal/cells.js';
 
 const types = new Map(Object.entries(BUILTIN));
@@ -81,7 +82,7 @@ test('fields: the development check names the field and the problem', () => {
   assert.doesNotThrow(() => check({id: 'a', type: 'range', min: 0, max: 5, default: 2}, types));
 });
 
-test('fields: the default rule, the fallbacks and binding-record args as fields', () => {
+test('fields: the default rule and the fallbacks', () => {
   assert.equal(defaultRule({surface: 'row'}), 'inline');
   assert.equal(defaultRule({surface: 'search'}), 'step');
   assert.equal(defaultRule({surface: 'nook', input: 'touch-drag', type: 'range'}), 'drag');
@@ -89,38 +90,35 @@ test('fields: the default rule, the fallbacks and binding-record args as fields'
   assert.equal(defaultRule({surface: 'nook', input: 'keyboard', type: 'toggle'}), 'hint');
   assert.equal(defaultRule({surface: 'form'}), 'panel');
   assert.deepEqual(FALLBACK.drag, ['strip', 'panel', 'step']);
-  assert.deepEqual(argsField({kind: 'choice', name: 'v.size', label: 'Size', options: SIZES}), {id: 'v.size', label: 'Size', type: 'choice', options: SIZES});
-  assert.deepEqual(argsField({kind: 'range', name: 'p.seek', label: 'Seek', step: 10}), {id: 'p.seek', label: 'Seek', type: 'number', step: 10});
-  assert.equal(argsField({kind: 'do'}), null);
 });
 
 /* ---- the local store ---- */
 
-test('local store: one key per setting, JSON; own writes and storage events for its keys dirty the cell', () => {
+test('local store: one key per preference, JSON; own writes and storage events for its keys dirty the cell', () => {
   const storage = memory(), events = new EventTarget();
-  const s = localStore({storage, events, prefix: 'x3ui:v1:app:a:settings:'});
+  const s = localStore({storage, events, prefix: 'x3ui:v1:app:a:preferences:'});
   const c = s.cell('size');
   let n = 0;
   const off = c.onDirty(() => n++);
   assert.equal(c.getValue(), undefined);
   s.set('size', 'l');
-  assert.equal(storage.getItem('x3ui:v1:app:a:settings:size'), '"l"');
+  assert.equal(storage.getItem('x3ui:v1:app:a:preferences:size'), '"l"');
   assert.equal(c.getValue(), 'l');
   assert.equal(n, 1);
-  storage.setItem('x3ui:v1:app:a:settings:size', '"s"');
-  events.dispatchEvent(Object.assign(new Event('storage'), {key: 'x3ui:v1:app:a:settings:size'}));
+  storage.setItem('x3ui:v1:app:a:preferences:size', '"s"');
+  events.dispatchEvent(Object.assign(new Event('storage'), {key: 'x3ui:v1:app:a:preferences:size'}));
   assert.equal(n, 2, 'another tab wrote it');
   assert.equal(c.getValue(), 's');
-  events.dispatchEvent(Object.assign(new Event('storage'), {key: 'x3ui:v1:app:b:settings:size'}));
+  events.dispatchEvent(Object.assign(new Event('storage'), {key: 'x3ui:v1:app:b:preferences:size'}));
   assert.equal(n, 2, 'another app\'s key is not ours');
   events.dispatchEvent(Object.assign(new Event('storage'), {key: null}));
   assert.equal(n, 3, 'storage cleared');
   s.set('size', undefined);
   assert.equal(storage.m.size, 0, 'undefined removes the key');
-  storage.setItem('x3ui:v1:app:a:settings:list', '[1,2]');
+  storage.setItem('x3ui:v1:app:a:preferences:list', '[1,2]');
   const l = s.cell('list');
   assert.equal(l.getValue(), l.getValue(), 'an object value is the same object until the text changes');
-  storage.setItem('x3ui:v1:app:a:settings:list', '{bad');
+  storage.setItem('x3ui:v1:app:a:preferences:list', '{bad');
   assert.equal(l.getValue(), undefined, 'bad JSON reads as nothing stored');
   off(); off();
   events.dispatchEvent(Object.assign(new Event('storage'), {key: null}));
@@ -132,7 +130,7 @@ test('local store: one key per setting, JSON; own writes and storage events for 
 const make = (o = {}) => {
   const storage = memory(), events = new EventTarget();
   const local = localStore({storage, events, prefix: 'p:'});
-  return {storage, events, local, prefs: createPrefs({fields, stores: {local, ...o.stores}, ...o})};
+  return {storage, events, local, prefs: createPrefs({fields, ...o, stores: {local, ...o.stores}, scope: o.scope ?? 'local'})};
 };
 
 test('prefs: a cell always has a value once defined: stored, else the default; invalid stored values read as the default', async () => {
@@ -174,8 +172,8 @@ test('prefs: `change` is batched per microtask; `registry` fires on define and d
 
 test('prefs: a foreign async store: loading, out-of-band pushes, pending and failed writes, a failing load', async () => {
   const sync = remote();
-  const {prefs} = make({stores: {synced: sync}});
-  prefs.define({id: 'reader.size', type: 'choice', options: SIZES, default: 'm', persist: 'synced'});
+  const {prefs} = make({stores: {account: sync}});
+  prefs.define({id: 'reader.size', type: 'choice', options: SIZES, default: 'm', scope: 'account'});
   const c = prefs.cell('reader.size'), st = prefs.status('reader.size');
   const vals = [], states = [];
   c.onDirty(() => vals.push(c.getValue()));
@@ -215,23 +213,19 @@ test('prefs: a foreign async store: loading, out-of-band pushes, pending and fai
   assert.ok(vals.length >= 6 && states.length >= 6, 'the cells fired along the way');
 });
 
-test('prefs: a store cell that throws shows as an error with its reason; persist falls back to local without a synced store', () => {
-  const {prefs, storage} = make();
-  prefs.define({id: 'a', type: 'toggle', default: false, persist: 'synced'});
-  prefs.set('a', true);
-  assert.equal(storage.getItem('p:a'), 'true', 'no synced store: local');
+test('prefs: a store cell that throws shows as an error with its reason', () => {
   const broken = {cell: () => ({onDirty: () => () => {}, getValue() { throw new Error('quota'); }, hasValue() { throw new Error('quota'); }}), set() {}};
-  const {prefs: p2} = make({stores: {synced: broken}});
-  p2.define({id: 'a', type: 'toggle', default: true, persist: 'synced'});
+  const {prefs: p2} = make({stores: {account: broken}});
+  p2.define({id: 'a', type: 'toggle', default: true, scope: 'account'});
   assert.equal(p2.cell('a').getValue(), true);
   assert.deepEqual(p2.status('a').getValue(), {state: 'error', reason: 'quota'});
 });
 
 test('prefs: definitions stack; the newest is live and disposing it brings the previous back; listeners are released', () => {
   const sync = remote();
-  const {prefs} = make({stores: {synced: sync}});
-  const a = prefs.define({id: 'nook.enabled', type: 'toggle', default: false, persist: 'synced'});
-  const b = prefs.define({id: 'nook.enabled', type: 'toggle', default: true, persist: 'synced'});
+  const {prefs} = make({stores: {account: sync}});
+  const a = prefs.define({id: 'nook.enabled', type: 'toggle', default: false, scope: 'account'});
+  const b = prefs.define({id: 'nook.enabled', type: 'toggle', default: true, scope: 'account'});
   sync.load();
   assert.equal(prefs.cell('nook.enabled').getValue(), true);
   b();
@@ -242,50 +236,40 @@ test('prefs: definitions stack; the newest is live and disposing it brings the p
   assert.equal(sync.listeners(), 0);
 });
 
-test('prefs: with commands, toggles, choices and ranges are commands (unless command: false or unlisted)', async () => {
+test('prefs: preferences are their own registry: defining one registers no command; `command` and `persist` are refused', () => {
   const regs = [];
-  const commands = {register: d => { regs.push(d); return () => regs.splice(regs.indexOf(d), 1); }};
+  const commands = {register: d => { regs.push(d); return () => {}; }};
   const {prefs} = make({commands});
   prefs.define([
-    {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', keywords: 'font', command: {icon: 'text', keys: ['Alt+T']}},
+    {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', keywords: 'font'},
     {id: 'reader.speed', type: 'range', min: 1, max: 3, step: 0.5, default: 1},
-    {id: 'reader.name', type: 'text', default: ''},
-    {id: 'reader.secret', type: 'toggle', default: false, command: false},
-    {id: 'reader.hint', type: 'toggle', default: false, listed: false},
   ]);
-  assert.deepEqual(regs.map(r => r.name), ['reader.size', 'reader.speed']);
-  const size = regs[0];
-  assert.equal(size.kind, 'choice');
-  assert.equal(size.group, 'Reading');
-  assert.deepEqual(size.aliases, ['font']);
-  assert.deepEqual(size.keys, ['Alt+T'], 'command extras pass through');
-  assert.equal(size.value, prefs.cell('reader.size'), 'the command\'s value is the setting\'s cell');
-  await size.run('l');
-  assert.equal(prefs.cell('reader.size').getValue(), 'l');
-  prefs.dispose();
-  assert.deepEqual(regs, [], 'dispose removes the commands');
+  assert.deepEqual(regs, []);
+  if (!DEV) return;
+  assert.throws(() => prefs.define({id: 'x', type: 'toggle', default: false, command: false}), /`command` is gone/);
+  assert.throws(() => prefs.define({id: 'x', type: 'toggle', default: false, persist: 'synced'}), /`persist` is gone.*scope/);
 });
 
-test('prefs: links: the default resolver, a setting\'s own link, null opts out; open follows it', () => {
+test('prefs: links: the default resolver, a preference\'s own link, null opts out; open follows it', () => {
   const went = [];
-  const {prefs} = make({link: d => `/settings#${d.id}`, go: l => went.push(l)});
+  const {prefs} = make({link: d => `/preferences#${d.id}`, go: l => went.push(l)});
   prefs.define([
     {id: 'a', type: 'toggle', default: false},
-    {id: 'b', type: 'toggle', default: false, link: {command: 'settings.open', args: {id: 'b'}}},
+    {id: 'b', type: 'toggle', default: false, link: {command: 'preferences.open', args: {id: 'b'}}},
     {id: 'c', type: 'toggle', default: false, link: null},
   ]);
-  assert.equal(prefs.link('a'), '/settings#a');
-  assert.deepEqual(prefs.link('b'), {command: 'settings.open', args: {id: 'b'}});
+  assert.equal(prefs.link('a'), '/preferences#a');
+  assert.deepEqual(prefs.link('b'), {command: 'preferences.open', args: {id: 'b'}});
   assert.equal(prefs.link('c'), null);
   assert.equal(prefs.open('c'), false);
   assert.equal(prefs.open('a'), true);
-  assert.deepEqual(went, ['/settings#a']);
+  assert.deepEqual(went, ['/preferences#a']);
   const {prefs: none} = make();
   none.define({id: 'a', type: 'toggle', default: false});
   assert.equal(none.link('a'), null, 'no resolver: no link');
 });
 
-test('prefs: list() keeps definition order, hides unlisted settings and those whose `when` does not hold', () => {
+test('prefs: list() keeps definition order, hides unlisted preferences and those whose `when` does not hold', () => {
   const {prefs} = make();
   const touch = cell(false);
   prefs.define([
@@ -316,15 +300,38 @@ test('changed(id): true only while the value differs from the default (a default
   assert.equal(prefs.changed('missing'), false);
 });
 
-test('a synced setting without a synced store warns (development) and is kept locally', async () => {
-  const warned = [], real = console.warn;
-  console.warn = (...a) => warned.push(a.join(' '));
-  try {
-    const prefs = createPrefs({fields, stores: {local: localStore({storage: memory(), prefix: 'w:'})}});
-    prefs.define({id: 's', label: 'S', type: 'toggle', default: false, persist: 'synced'});
-    await prefs.set('s', true);
-    assert.equal(prefs.cell('s').getValue(), true);
-  } finally { console.warn = real; }
-  assert.equal(warned.length, 1);
-  assert.match(warned[0], /stores\.synced/);
+test('scope: a token naming the store a preference lives in; no scope uses the install `scope`, else the only store', async () => {
+  const device = localStore({storage: memory(), prefix: 'd:'}), session = memoryStore({where: 'This visit'}), account = memoryStore();
+  const one = createPrefs({fields, stores: {device}});
+  one.define({id: 'a', type: 'toggle', default: false});
+  await one.set('a', true);
+  assert.equal(one.storeOf('a'), device, 'one store: it is the default');
+  assert.equal(one.scope, 'device');
+  const p = createPrefs({fields, stores: {device, session, account}, scope: 'device'});
+  p.define([{id: 'x', type: 'toggle', default: false}, {id: 'offline', type: 'toggle', default: false, scope: 'session'}, {id: 'theme', type: 'choice', options: SIZES, default: 'm', scope: 'account'}]);
+  await p.set('offline', true); await p.set('theme', 'l');
+  assert.deepEqual([p.storeOf('x'), p.storeOf('offline'), p.storeOf('theme')], [device, session, account]);
+  assert.deepEqual([session.cell('offline').getValue(), account.cell('theme').getValue(), device.cell('offline').getValue()], [true, 'l', undefined]);
+  assert.equal(p.field('x').scope, 'device');
+  assert.equal(p.stores.session.where, 'This visit', 'a store says where it keeps values');
+  if (!DEV) return;
+  const two = createPrefs({fields, stores: {device, session}});
+  assert.throws(() => two.define({id: 'y', type: 'toggle', default: false}), /no `scope`, and no default/);
+  assert.throws(() => p.define({id: 'y', type: 'toggle', default: false, scope: 'workspace'}), /scope "workspace" has no store/);
+  assert.throws(() => createPrefs({fields, stores: {device}, scope: 'nope'}), /default scope "nope" has no store/);
+});
+
+test('memory store: the store contract in memory, dirtying its own cells; nothing outlives it', () => {
+  const s = memoryStore(), c = s.cell('a');
+  let n = 0;
+  const off = c.onDirty(() => n++);
+  assert.equal(c.getValue(), undefined);
+  s.set('a', {x: 1});
+  assert.deepEqual([c.getValue(), n, s.cell('a') === c], [{x: 1}, 1, true]);
+  s.set('a', undefined);
+  assert.equal(c.getValue(), undefined);
+  off();
+  s.set('a', 2);
+  assert.equal(n, 2);
+  assert.equal('where' in s, false);
 });

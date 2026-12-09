@@ -12,16 +12,16 @@ import * as toolbar from '../../src/compositions/toolbar/index.js';
 import * as media from '../../src/compositions/player-controls/index.js';
 import * as nook from '../../src/compositions/nook/index.js';
 import * as fields from '../../src/compositions/adaptive-fields/index.js';
-import * as settings from '../../src/compositions/settings/index.js';
+import * as preferences from '../../src/compositions/preferences/index.js';
 import * as flagsMod from '../../src/command-system/app-context-flags.js';
 import * as keysMod from '../../src/command-system/key-bindings.js';
 import * as commandsMod from '../../src/command-system/commands.js';
 import {commandSystem} from './command-system.js';
 
-const TAGS = ['x3ui-command-palette', 'x3ui-app-search', 'x3ui-key-hints', 'x3ui-keymap-editor', 'x3ui-toasts', 'x3ui-toolbar', 'x3ui-player-scrubber', 'x3ui-nook-frame', 'x3ui-settings'];
-const ALL = {pick, 'command-palette': palette, 'app-search': search, keymap, toast, toolbar, 'player-controls': media, 'adaptive-fields': fields, settings, nook};
+const TAGS = ['x3ui-command-palette', 'x3ui-app-search', 'x3ui-key-hints', 'x3ui-keymap-editor', 'x3ui-toasts', 'x3ui-toolbar', 'x3ui-player-scrubber', 'x3ui-nook-frame', 'x3ui-preferences'];
+const ALL = {pick, 'command-palette': palette, 'app-search': search, keymap, toast, toolbar, 'player-controls': media, 'adaptive-fields': fields, preferences, nook};
 // each composition's driver options: the command-system drivers it takes
-const OPTS = d => ({'command-palette': {commands: d.commands}, 'app-search': {commands: d.commands}, keymap: {bindings: d.bindings}, toolbar: {commands: d.commands}, 'player-controls': {commands: d.commands}, settings: {fields: d.fields, commands: d.commands}, nook: {commands: d.commands, settings: d.settings}});
+const OPTS = d => ({'command-palette': {commands: d.commands}, 'app-search': {commands: d.commands}, keymap: {bindings: d.bindings}, toolbar: {commands: d.commands}, 'player-controls': {commands: d.commands}, preferences: {fields: d.fields, commands: d.commands}, nook: {commands: d.commands, preferences: d.preferences}});
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = [];
 afterEach(() => { for (const f of frames.splice(0)) f.remove(); });
@@ -54,12 +54,12 @@ describe('composition drivers', () => {
     const ui = install(frame().contentDocument), warn = console.warn, seen = [];
     console.warn = (...a) => seen.push(a.join(' '));
     try {
-      const t = toast.install(ui), {bindings: keys, commands, settings} = commandSystem(ui);
+      const t = toast.install(ui), {bindings: keys, commands, preferences} = commandSystem(ui);
       const k = keymap.install(ui, {bindings: keys, tabDigits: true});
       expect(keymap.install(ui, {bindings: keys, tabDigits: true})).to.equal(k);
       expect(seen).to.deep.equal([]);
       expect(keymap.install(ui, {bindings: keys, tabDigits: false})).to.equal(k);
-      expect(nook.install(ui, {commands, settings, toast: t})).to.equal(nook.install(ui, {commands, settings, toast: t}));
+      expect(nook.install(ui, {commands, preferences, toast: t})).to.equal(nook.install(ui, {commands, preferences, toast: t}));
       expect(seen.length).to.equal(1);
       expect(seen[0]).to.include('@3sln/ui/keymap');
     } finally { console.warn = warn; }
@@ -86,17 +86,17 @@ describe('composition drivers', () => {
   });
 
   it('dispose() forgets the driver: the next install makes a new one, and new elements use it', async () => {
-    const f = frame(), doc = f.contentDocument, ui = install(doc), {commands, settings} = commandSystem(ui);
-    const a = nook.install(ui, {commands, settings});
+    const f = frame(), doc = f.contentDocument, ui = install(doc), {commands, preferences} = commandSystem(ui);
+    const a = nook.install(ui, {commands, preferences});
     doc.body.innerHTML = '<x3ui-nook-frame app="drv"></x3ui-nook-frame>';
     const el = doc.querySelector('x3ui-nook-frame');
     expect(a.frame).to.equal(el);
     expect(commands.has('nook.options')).to.equal(true);
-    expect(commands.has('nook.enabled'), 'no on/off command where the nook cannot be turned off').to.equal(false);
+    expect(commands.has('nook.toggle'), 'no on/off command where the nook cannot be turned off').to.equal(false);
     a.dispose();
     expect(a.frame).to.equal(null);
     expect(commands.has('nook.options'), 'a disposed driver stops its frames').to.equal(false);
-    const b = nook.install(ui, {commands, settings});
+    const b = nook.install(ui, {commands, preferences});
     expect(b).to.not.equal(a);
     el.remove();
     doc.body.append(el);

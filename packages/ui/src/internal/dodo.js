@@ -1,4 +1,4 @@
-// The dodo seam for compositions that render with dodo (settings, keymap). `dodoFor(option)` resolves the dodo kit
+// The dodo seam for compositions that render with dodo (preferences, keymap). `dodoFor(option)` resolves the dodo kit
 // `{dodo, watch}`: the instance an app passed (`install(ui, {dodo})`), else one default instance per realm, imported
 // lazily on first use and shared by every dependent. Nothing is loaded until a dodo-rendered element renders.
 // `watch` is built once per instance: a `special`'s identity is its descriptor, so two `watch`es would never

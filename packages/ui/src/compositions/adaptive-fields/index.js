@@ -1,4 +1,4 @@
-// @3sln/ui/adaptive-fields: one field schema and one set of controls for settings, command params and the nook's
+// @3sln/ui/adaptive-fields: one field schema and one set of controls for preferences, command params and the nook's
 // fast paths. `const fl = install(ui)` registers the built-in types; apps add types (`fl.type`), replace
 // controls (`fl.override`, a field's own `control`) and add presentation rules (`fl.resolve`).
 //
@@ -9,9 +9,9 @@ import {DEV} from '#dev';
 import {single, sheet} from '../../internal/driver.js';
 import {isCell} from '../../internal/cells.js';
 import {choiceStep, rangeStep} from '../pick/index.js';
-import {BUILTIN, FALLBACK, PRESENTATIONS, defaultRule, check, validate, format, parse, read, widest} from './schema.js';
+import {BUILTIN, FALLBACK, PRESENTATIONS, defaultRule, check, validate, format, parse, read, widest, resolved} from './schema.js';
 
-export {BUILTIN, FALLBACK, PRESENTATIONS, FAST, defaultRule, argsField, paramsOf, read} from './schema.js';
+export {BUILTIN, FALLBACK, PRESENTATIONS, FAST, defaultRule, paramsOf, read, resolved} from './schema.js';
 
 export const FIELDS_CSS = `
 .x3f-switch{position:relative;flex:none;inline-size:2.75rem;block-size:1.6rem;padding:0;border:1px solid var(--x3-line-strong);border-radius:999px;background:var(--x3-surface-3);cursor:pointer;
@@ -160,7 +160,7 @@ function createFields(ui) {
   };
 
   const api = {
-    /** Add a type: `{validate?, format?, parse?, controls: {[presentation]: control}}`. Returns a disposer (the previous definition comes back). */
+    /** Add a type: `{validate?, format?, parse?, jsonSchema?(field), controls: {[presentation]: control}}`. Returns a disposer (the previous definition comes back). */
     type(name, def) {
       if (DEV && (typeof name !== 'string' || !def || typeof def !== 'object')) throw new TypeError('fields.type(name, {validate, format, parse, controls})');
       if (DEV) for (const p of Object.keys(def.controls ?? {})) if (!PRESENTATIONS.includes(p)) throw new TypeError(`fields.type(${name}): unknown presentation ${p} (${PRESENTATIONS.join(', ')})`);
@@ -189,7 +189,9 @@ function createFields(ui) {
     /** Check a field definition (development builds throw a TypeError naming it). Returns the field. */
     check: f => check(f, types),
     /** `null` when `value` suits `field`, else a reason. */
-    validate: (f, v) => validate(types.get(f.type), f, v),
+    validate: (f, v) => validate(types.get(f.type), resolved(f), v),
+    /** A registered type's definition (`{validate, format, parse, jsonSchema, controls}`), or undefined. */
+    typeOf: name => types.get(name),
     /** `value` as text for `field`. */
     format: fmt,
     /** Why `text` is not a value for `field` (the type's `validate` reason, or "Not a valid value"), else null. */
@@ -215,7 +217,7 @@ function createFields(ui) {
       el.addEventListener('focusout', () => { at = null; vv.forEach(v => v?.removeEventListener('resize', go)); }, {signal});
     },
     /** Text to a valid value for `field`, or undefined. */
-    parse: (f, text) => parse(types.get(f.type), f, text),
+    parse: (f, text) => parse(types.get(f.type), resolved(f), text),
     /**
      * The presentation for `field` on a surface: the rules' choice (newest rule first, then the default rule),
      * then the first fallback the field has a control for. Null when none fits.
@@ -232,6 +234,7 @@ function createFields(ui) {
      * when not given. Returns an element (a step object for `step`), or null when the field has none.
      */
     control(f, ctx = {}) {
+      f = resolved(f);
       const presentation = ctx.presentation ? [ctx.presentation, ...FALLBACK[ctx.presentation] ?? []].find(x => own(f, x)) : api.presentation(f, ctx);
       const c = presentation && own(f, presentation);
       if (!c) return null;

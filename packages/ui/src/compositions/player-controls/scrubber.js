@@ -51,8 +51,14 @@ export function makeScrubber(win) {
     /** Milliseconds between ARIA value updates while the position only ticks (input, jumps, focus and pauses update at once). */
     ariaInterval = 15000;
     get command() { return this.getAttribute('command') || 'player.seek'; }
-    #state() { return this.#cmds?.get(this.command); }
-    /** The slider's current value (the command's, not a drag preview). */
+    /** The command's state with its one range param read now: `min`, `max`, `step`, `bigStep`, `format`, and `value` (the param's default: the position). */
+    #state() {
+      const s = this.#cmds?.get(this.command), f = s?.params?.[0];
+      if (!f) return s && {...s, enabled: false};
+      const r = v => (v && typeof v.onDirty === 'function' ? (v.hasValue?.() === false ? undefined : v.getValue()) : v);
+      return {...s, field: f, min: r(f.min), max: r(f.max), step: f.step, bigStep: f.bigStep, format: f.format, value: r(f.default)};
+    }
+    /** The slider's current value (the param's default: the position; not a drag preview). */
     get value() { return this.#state()?.value; }
     connectedCallback() {
       const ui = this.#ui = uiOf(this);
@@ -149,7 +155,7 @@ export function makeScrubber(win) {
       const s = this.#state();
       if (v == null || !s?.enabled) return;
       this.#force = true;
-      this.#cmds.invoke(s.name, v, {source: 'scrubber', invoker: this});
+      this.#cmds.invoke(s.name, {[s.field.id]: v}, {source: 'scrubber', invoker: this});
       this.dispatchEvent(new win.CustomEvent('x3ui-scrub', {bubbles: true, composed: true, detail: {value: v, previous: s.value}}));
     }
     #key(e) {

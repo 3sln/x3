@@ -33,7 +33,7 @@ import pick from '../../../../deck/demos/pick.js';
 import appSearch from '../../../../deck/demos/app-search.js';
 import feedbackDemo from '../../../../deck/demos/feedback.js';
 import adaptiveFields from '../../../../deck/demos/adaptive-fields.js';
-import settingsDemo from '../../../../deck/demos/settings.js';
+import preferencesDemo from '../../../../deck/demos/preferences.js';
 import popover from '../../../../deck/demos/popover.js';
 import selectDemo from '../../../../deck/demos/select.js';
 import themePlayground from '../../../../deck/demos/theme-playground.js';
@@ -44,7 +44,7 @@ import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
 const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, 'key-bindings': keyBindings, keymap: keymapDemo, keybinding: keybindingDemo, 'player-controls': playerControls, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
-  'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, settings: settingsDemo, feedback: feedbackDemo};
+  'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -302,7 +302,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('command-palette: opens as a centred modal surface with the demo commands, a toggle stays open', async () => {
+    it('command-palette: opens as a centred modal surface with the demo commands; a command runs once it closes, and its label follows the app', async () => {
       m = await mount(commandPalette, mode);
       m.$('#open').click();
       const find = () => [...document.querySelectorAll('body > div[data-x3-surface]')].find(h => h.shadowRoot.querySelector('dialog[open]'));
@@ -312,10 +312,17 @@ for (const mode of MODES) {
       expect(inViewport(dlg.getBoundingClientRect())).to.equal(true);
       expect(await until(() => dlg.querySelectorAll('.row').length >= 4)).to.equal(true);
       const previews = [...dlg.querySelectorAll('.row')].find(r => r.textContent.includes('Show previews'));
+      expect(previews.hasAttribute('aria-checked'), 'a command holds no state').to.equal(false);
       previews.click();
-      expect(await until(() => previews.getAttribute('aria-checked') === 'true')).to.equal(true);
-      expect(dlg.open).to.equal(true);
-      dlg.close();
+      expect(await until(() => !dlg.open), 'it closes').to.equal(true);
+      // the command runs once focus is back (a task after the close); the app's own state then shows on the page
+      expect(await until(() => !!m.root.querySelector('li small')), 'it ran: previews show').to.equal(true);
+      m.$('#open').click();
+      try {
+        expect(await until(find), 'opens again').to.be.ok;
+        const d2 = find().shadowRoot.querySelector('dialog');
+        expect(await until(() => [...d2.querySelectorAll('.row')].some(r => r.textContent.includes('Hide previews'))), 'the label now reads Hide previews').to.equal(true);
+      } finally { find()?.shadowRoot.querySelector('dialog[open]')?.close(); } // never leave a modal open for the next test
       await frames(2);
       expect(errors).to.deep.equal([]);
     });
@@ -451,11 +458,11 @@ for (const mode of MODES) {
       const f = $('x3ui-nook-frame'), field = $('input[type=search]');
       page.scrollIntoView({block: 'center'});
       field.value = 'kept';
-      $('[data-command="nook.enabled"]').click();
+      $('[data-command="nook.toggle"]').click();
       expect(await until(() => f.matches(':state(on)') && !!f.handle), 'on, at the corner').to.equal(true);
       expect($('input[type=search]')).to.equal(field);
       expect(field.value).to.equal('kept');
-      expect(localStorage.getItem('x3ui:v1:app:nook-reading-demo:settings:nook.enabled'), 'its own app id').to.equal('true');
+      expect(localStorage.getItem('x3ui:v1:app:nook-reading-demo:preferences:nook.enabled'), 'its own app id').to.equal('true');
       f.handle.click();
       const menu = () => f.root.querySelector('x3ui-popover.menu');
       expect(await until(() => menu()?.open)).to.equal(true);
@@ -683,7 +690,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook-desktop: the menu\'s search lists the app\'s settings with live controls (Card size changes the card, Show card count flips, Cards per session is a range)', async () => {
+    it('nook-desktop: the menu\'s search lists the app\'s preferences with live controls (Card size changes the card, Show card count flips, Cards per session is a range)', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nookDesktop, mode);
       const page = m.$('iframe'), doc = page.contentDocument, f = doc.querySelector('x3ui-nook-frame');
@@ -698,7 +705,7 @@ for (const mode of MODES) {
       const type = text => { input.value = text; input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true})); };
       const rows = () => [...pk.shadowRoot.querySelectorAll('.row')];
       type('size');
-      expect(await until(() => rows().some(r => r.textContent.includes('Card size'))), 'the setting is found').to.equal(true);
+      expect(await until(() => rows().some(r => r.textContent.includes('Card size'))), 'the preference is found').to.equal(true);
       const line = rows().find(r => r.textContent.includes('Card size')).closest('.line'), sel = line.querySelector('.ctl x3ui-select');
       expect(sel, 'a live control beside it').to.be.ok;
       await until(() => sel.shadowRoot);
@@ -781,7 +788,7 @@ for (const mode of MODES) {
       m = await mount(nook, mode);
       let page = m.$('iframe'), d = page.contentDocument, f = d.querySelector('x3ui-nook-frame');
       page.scrollIntoView({block: 'center'});
-      d.querySelector('[data-command="nook.enabled"]').click();
+      d.querySelector('[data-command="nook.toggle"]').click();
       expect(await until(() => f.matches(':state(on)')), 'on').to.equal(true);
       f.setPref({hinted: true});
       d.querySelector('li button').click(); // Read

@@ -28,7 +28,8 @@ describe('<x3ui-command>: lifecycle', () => {
   it('registers by being in the DOM and unregisters when removed (no observers)', () => {
     const h = mount('<x3ui-command name="t.a" label="Alpha" group="Test" icon="star" description="d" aliases="first, one"></x3ui-command>');
     const s = reg.get('t.a');
-    expect(s).to.include({label: 'Alpha', group: 'Test', icon: 'star', description: 'd', kind: 'do', listed: true});
+    expect(s).to.include({label: 'Alpha', group: 'Test', icon: 'star', description: 'd', listed: true});
+    expect('kind' in s || 'value' in s || 'checked' in s).to.equal(false);
     expect(s.aliases).to.deep.equal(['first', 'one']);
     expect(s.element === h.firstElementChild).to.equal(true);
     h.remove();
@@ -75,23 +76,23 @@ describe('<x3ui-command>: lifecycle', () => {
     expect(reg.get('t.mix').label).to.equal('JS');
   });
 
-  it('review bug 6: toggling checked is state, not a re-registration', async () => {
-    const lower = mount('<x3ui-command name="t.tog" kind="toggle" label="Lower"></x3ui-command>');
-    const h = mount('<x3ui-command name="t.tog" kind="toggle" label="Top"></x3ui-command>');
+  it('review bug 6: a state attribute (disabled) is a patch, not a re-registration', async () => {
+    const lower = mount('<x3ui-command name="t.tog" label="Lower"></x3ui-command>');
+    const h = mount('<x3ui-command name="t.tog" label="Top"></x3ui-command>');
     await tick();
     const registry = count('registry'), change = count('change');
     const rec = reg.get('t.tog');
-    h.firstElementChild.toggleAttribute('checked', true);
-    lower.firstElementChild.toggleAttribute('checked', true); // the buried one, too
+    h.firstElementChild.setAttribute('disabled', 'Not now');
+    lower.firstElementChild.setAttribute('disabled', ''); // the buried one, too
     await tick();
     expect(registry.n).to.equal(0);
     expect(change.n).to.be.greaterThan(0);
     expect(reg.depth('t.tog')).to.equal(2);
     expect(reg.get('t.tog').element === rec.element).to.equal(true); // still the same live registration, same order
     expect(reg.get('t.tog').order).to.equal(rec.order);
-    expect(reg.get('t.tog').checked).to.equal(true);
-    h.firstElementChild.toggleAttribute('checked', false);
-    expect(reg.get('t.tog').checked).to.equal(false);
+    expect(reg.get('t.tog').unavailable).to.equal('Not now');
+    h.firstElementChild.removeAttribute('disabled');
+    expect(reg.get('t.tog').enabled).to.equal(true);
   });
 
   it('a label or keys attribute patches in place and keeps its stack position', async () => {
@@ -121,17 +122,6 @@ describe('<x3ui-command>: lifecycle', () => {
     expect(plain.hasAttribute('hidden')).to.equal(false); // and it never sets it itself
   });
 
-  it('choice options come from <option> children, read when needed (no observer)', () => {
-    const h = mount('<x3ui-command name="t.ch" kind="choice" value="dark" label="Theme"><option value="light">Light</option><option value="dark" data-icon="moon">Dark</option></x3ui-command>');
-    expect(reg.get('t.ch').options).to.deep.equal([{value: 'light', label: 'Light', icon: undefined}, {value: 'dark', label: 'Dark', icon: 'moon'}]);
-    const o = document.createElement('option');
-    o.value = 'auto';
-    o.textContent = 'Auto';
-    h.firstElementChild.append(o);
-    expect(reg.get('t.ch').options.map(x => x.value)).to.deep.equal(['light', 'dark', 'auto']);
-    expect(reg.get('t.ch').value).to.equal('dark');
-  });
-
   it('quick, disabled (its text is the reason), keys with Comma', () => {
     mount('<x3ui-command name="t.q1" quick></x3ui-command><x3ui-command name="t.q2" quick="90" disabled="Start a book first" keys="Mod+Comma, F9"></x3ui-command>');
     expect(reg.get('t.q1').quick).to.equal(true);
@@ -142,7 +132,7 @@ describe('<x3ui-command>: lifecycle', () => {
 });
 
 describe('<x3ui-command>: x3ui-invoke', () => {
-  it('fires a composed, bubbling, cancelable event with the detail, from inside a shadow root too', async () => {
+  it('fires a composed, bubbling event with the detail, from inside a shadow root too', async () => {
     const host = mount('<div></div>').firstElementChild;
     const root = host.attachShadow({mode: 'open'});
     root.innerHTML = '<x3ui-command name="t.sh" label="In shadow"></x3ui-command>';
@@ -152,7 +142,8 @@ describe('<x3ui-command>: x3ui-invoke', () => {
     const r = await reg.invoke('t.sh', 'hello', {source: 'test'});
     expect(r.ok).to.equal(true);
     const e = seen[0];
-    expect(e.composed && e.bubbles && e.cancelable).to.equal(true);
+    expect(e.composed && e.bubbles).to.equal(true);
+    expect(e.cancelable).to.equal(false, 'nothing to prevent: the element holds no state');
     expect(e.detail).to.include({name: 't.sh', payload: 'hello', source: 'test'});
     expect(e.target === host).to.equal(true); // retargeted at the document
     expect(first === root.firstElementChild).to.equal(true); // the element itself inside
@@ -167,23 +158,16 @@ describe('<x3ui-command>: x3ui-invoke', () => {
     expect(detail.payload).to.deep.equal({id: 7});
   });
 
-  it('default action: a toggle flips checked, a choice sets value', async () => {
-    const h = mount('<x3ui-command name="t.d1" kind="toggle"></x3ui-command><x3ui-command name="t.d2" kind="choice" value="a"><option value="a">A</option><option value="b">B</option></x3ui-command>');
-    const [tog, ch] = h.children;
-    await reg.invoke('t.d1');
-    expect(tog.hasAttribute('checked')).to.equal(true);
-    await reg.invoke('t.d1');
-    expect(tog.hasAttribute('checked')).to.equal(false);
-    await reg.invoke('t.d2', 'b');
-    expect(ch.getAttribute('value')).to.equal('b');
-    expect(reg.get('t.d2').value).to.equal('b');
-  });
-
-  it('preventDefault is controlled mode: the app sets the state itself', async () => {
-    const tog = mount('<x3ui-command name="t.ctl" kind="toggle"></x3ui-command>').firstElementChild;
-    tog.addEventListener('x3ui-invoke', e => { e.preventDefault(); expect(e.detail.value).to.equal(true); });
-    await reg.invoke('t.ctl');
-    expect(tog.hasAttribute('checked')).to.equal(false);
+  it('a dispatch: the element holds no state; kind, checked, value and <option> children mean nothing to it', async () => {
+    const h = mount('<x3ui-command name="t.d1" label="Theme" kind="toggle" checked value="a"><option value="a">A</option></x3ui-command>');
+    const el = h.firstElementChild, got = [];
+    el.addEventListener('x3ui-invoke', e => got.push(e.detail));
+    const s = reg.get('t.d1');
+    for (const k of ['kind', 'checked', 'value', 'options']) expect(k in s, k).to.equal(false);
+    await reg.invoke('t.d1', {theme: 'dark'});
+    expect(Object.keys(got[0]).sort()).to.deep.equal(['flags', 'invoker', 'name', 'payload', 'source']);
+    expect(got[0].payload).to.deep.equal({theme: 'dark'});
+    expect(el.hasAttribute('checked')).to.equal(true, 'nothing touches the element');
   });
 
   it('a disabled or flag-gated element is refused and never fires', async () => {
@@ -261,36 +245,34 @@ describe('keys: default bindings, remappable', () => {
     expect(reg.get('t.js.key').label).to.equal('Other');
   });
 
-  it('<x3ui-command>: el.when takes a cell from JS; checked and value attributes repaint without re-registering', async () => {
-    const el = mount('<x3ui-command name="t.cw" kind="toggle" label="Wrap"></x3ui-command>').firstElementChild;
+  it('<x3ui-command>: el.when takes a cell from JS', async () => {
+    const el = mount('<x3ui-command name="t.cw" label="Wrap"></x3ui-command>').firstElementChild;
     const ok = cell(false);
     el.when = ok;
     expect(reg.get('t.cw').enabled).to.equal(false);
     ok.setValue(true);
     expect(reg.get('t.cw').enabled).to.equal(true);
-    await tick();
-    const registry = count('registry'), change = count('change');
-    el.setAttribute('checked', '');
-    await tick();
-    expect(reg.get('t.cw').checked).to.equal(true);
-    expect([registry.n, change.n]).to.deep.equal([0, 1]);
   });
 });
 
 describe('bind and bindAll', () => {
-  it('reflects state onto a button and runs the command on click', async () => {
+  it('reflects availability onto a button and runs the command on click; pressed state is the app\'s own', async () => {
     const on = cell(false);
-    offs.push(reg.register({name: 't.b1', kind: 'toggle', label: 'Bold', keys: ['Alt+Shift+B'], value: on, run: v => on.setValue(v)}));
-    const h = mount('<button data-command="t.b1"><i></i></button>');
+    offs.push(reg.register({name: 't.b1', label: 'Bold', keys: ['Alt+Shift+B'], run: () => on.setValue(!on.getValue())}));
+    const h = mount('<button data-command="t.b1" aria-pressed="false"><i></i></button>');
     const btn = h.firstElementChild;
     offs.push(reg.bind(btn, 't.b1'));
-    expect(btn.getAttribute('aria-pressed')).to.equal('false');
+    offs.push(on.onDirty(() => btn.setAttribute('aria-pressed', String(on.getValue())))); // the app's content state, from its own cell
     expect(btn.getAttribute('aria-label')).to.equal('Bold');
     expect(btn.getAttribute('aria-keyshortcuts')).to.equal('Alt+Shift+B');
     btn.click();
     await tick();
     expect(on.getValue()).to.equal(true);
     expect(btn.getAttribute('aria-pressed')).to.equal('true');
+    const plain = mount('<button>B</button>').firstElementChild;
+    offs.push(reg.bind(plain, 't.b1'));
+    await tick();
+    expect(plain.hasAttribute('aria-pressed')).to.equal(false, 'bind never sets aria-pressed');
   });
 
   it('an unavailable command: aria-disabled, the reason, the class, and no run', async () => {
@@ -308,16 +290,15 @@ describe('bind and bindAll', () => {
     expect([ran, refused.n]).to.deep.equal([0, 1]);
   });
 
-  it('bind twice replaces; unbind detaches; a button value is the payload', async () => {
+  it('bind twice replaces; unbind detaches; a button value fills a one-field command\'s param', async () => {
     const got = [];
-    offs.push(reg.register({name: 't.b3', kind: 'choice', value: 'a', options: [{value: 'a'}, {value: 'b'}], run: v => got.push(v)}));
-    const btn = mount('<button value="b">B</button>').firstElementChild;
+    offs.push(reg.register({name: 't.b3', params: [{id: 'speed', type: 'choice', options: [{value: 1}, {value: 2}], default: 1}], run: v => got.push(v)}));
+    const btn = mount('<button value="2">2×</button>').firstElementChild;
     reg.bind(btn, 't.b3');
     const off = reg.bind(btn, 't.b3');
     btn.click();
     await tick();
-    expect(got).to.deep.equal(['b']); // one invoke, not two
-    expect(btn.getAttribute('aria-pressed')).to.equal('false');
+    expect(got).to.deep.equal([{speed: 2}]); // one invoke, not two; the option's own value (a number)
     off();
     btn.click();
     await tick();
@@ -349,10 +330,10 @@ describe('bind and bindAll', () => {
     expect(btn.getAttribute('aria-label')).to.equal('Under');
   });
 
-  it('review bug 20: a role=switch div is activated with Space and Enter', async () => {
+  it('review bug 20: a role=button div is activated with Space and Enter', async () => {
     const on = cell(false);
-    offs.push(reg.register({name: 't.sw', kind: 'toggle', value: on, run: v => on.setValue(v)}));
-    const sw = mount('<div role="switch" tabindex="0">S</div>').firstElementChild;
+    offs.push(reg.register({name: 't.sw', run: () => on.setValue(!on.getValue())}));
+    const sw = mount('<div role="button" tabindex="0">S</div>').firstElementChild;
     offs.push(reg.bind(sw, 't.sw'));
     sw.focus();
     await sendKeys({press: 'Space'});
@@ -361,17 +342,31 @@ describe('bind and bindAll', () => {
     expect(on.getValue()).to.equal(false);
   });
 
-  it('a range control invokes with its number and takes the state value', async () => {
+  it('a range control fills the one param with its number, and starts at the param\'s default', async () => {
     const got = [];
     const v = cell(3);
-    offs.push(reg.register({name: 't.r', kind: 'range', min: 0, max: 10, value: v, run: x => { got.push(x); v.setValue(x); }}));
+    offs.push(reg.register({name: 't.r', params: [{id: 'level', type: 'range', min: 0, max: 10, default: v}], run: x => { got.push(x); v.setValue(x.level); }}));
     const r = mount('<input type="range" min="0" max="10">').firstElementChild;
     offs.push(reg.bind(r, 't.r'));
     expect(r.value).to.equal('3');
     r.value = '8';
     r.dispatchEvent(new Event('change', {bubbles: true}));
     await tick();
-    expect(got).to.deep.equal([8]);
+    expect(got).to.deep.equal([{level: 8}]);
+    v.setValue(5);
+    await tick();
+    expect(r.value).to.equal('5', 'the default (a cell) moves the control while nobody holds it');
+  });
+
+  it('a bound button for a command with params and no value asks (through the configured ask), never runs with guesses', async () => {
+    const asked = [], ran = [];
+    offs.push(reg.register({name: 't.ask', params: [{id: 'm', type: 'number', default: 30}], run: v => ran.push(v)}));
+    offs.push(reg.configure({ask: name => asked.push(name)}));
+    const btn = mount('<button>Sleep</button>').firstElementChild;
+    offs.push(reg.bind(btn, 't.ask'));
+    btn.click();
+    await tick();
+    expect([asked, ran]).to.deep.equal([['t.ask'], []]);
   });
 });
 

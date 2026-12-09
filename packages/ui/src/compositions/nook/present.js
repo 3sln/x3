@@ -32,12 +32,12 @@ export const PRESENT_CSS = `
 const last = new WeakMap(); // nook -> Map(command name -> values it last ran with)
 
 /**
- * Open the tap presentation for quick item `s` (its command state). `input`: 'touch-tap' | 'keyboard' | 'pointer';
+ * Open the tap presentation for quick item `s` (a command's state or a preference item). `input`: 'touch-tap' | 'keyboard' | 'pointer';
  * `at`: {x, y}, the edge of where it goes that touches the nook, and `dir` the way it grows from there: 'u' (above, the
  * default), 'd', 'l' or 'r'. Resolves to the presentation used.
  */
 export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'}) {
-  const fl = nook.settings.fields, root = nook.root, cmds = nook.commands;
+  const fl = nook.preferences.fields, root = nook.root, cmds = nook.commands;
   const css = [sheet(ui, provideFast(fl, ui)), sheet(ui, PRESENT_CSS), fl.css.fields];
   root.adoptedStyleSheets = [...root.adoptedStyleSheets.filter(x => !css.includes(x)), ...css];
   const fs = paramsOf(s), n = fs.length;
@@ -45,8 +45,10 @@ export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'})
   // the menu opens and asks in its field
   const step = async () => {
     const m = await nook.open('menu');
+    if (!m?.ask) return 'step';
+    if (s.pref) { const P = nook.preferences, st = fl.control(s.pref, {presentation: 'step', surface: 'nook', cell: P.cell(s.name), set: v => P.set(s.name, v)}); if (st) m.ask(st); return 'step'; }
     const {runCommand} = await import('../pick/commands.js');
-    const a = m?.ask && await runCommand(ui, cmds, s.name, {source: 'nook'});
+    const a = await runCommand(ui, cmds, s.name, {source: 'nook'});
     if (a?.ask) m.ask(a.ask);
     return 'step';
   };
@@ -55,13 +57,13 @@ export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'})
   const h = (tag, cls, ...kids) => { const e = doc.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
   const onLeft = () => { const hr = nook.handle?.getBoundingClientRect(); return hr ? hr.left + hr.width / 2 < ui.win.innerWidth / 2 : false; }; // the nook's side of the screen
   const mine = last.get(nook) ?? last.set(nook, new Map()).get(nook);
-  // what each field starts at: the command's own value, else what it last ran with, else the field's default
-  const start = f => (s.params ? mine.get(s.name)?.[f.id] ?? read(f.default) : s.value);
-  const pack = vals => (s.params ? vals : vals[fs[0].id]);
+  // what each field starts at: a preference's value, else what the command last ran with, else the field's default
+  const start = f => (s.pref ? s.value : mine.get(s.name)?.[f.id] ?? read(f.default));
+  const pack = vals => (s.pref ? vals[fs[0].id] : vals);
   const pop = h(p === 'strip' ? 'div' : 'form', p === 'strip' ? 'nf' : 'nf nfp');
   pop.setAttribute('popover', 'manual'); // light dismissed by ui (layers), below
   const close = () => pop.matches(':popover-open') && pop.hidePopover();
-  const run = vals => { if (s.params) mine.set(s.name, vals); return cmds.invoke(s.name, pack(vals), {source: 'nook'}); };
+  const run = vals => { if (!s.pref) mine.set(s.name, vals); return nook.apply(s, pack(vals), {source: 'nook'}); };
   let changed = null;
 
   if (p === 'strip') {

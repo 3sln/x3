@@ -1,7 +1,7 @@
 // Nook's own menu (lazy): what belongs to the nook, never to the app, and the app cannot add to it.
 // Keyboard shortcuts (the keymap editor, only when nook has the keymap driver, the app has bindings
 // and there is a keyboard-class pointer), quick items, move nook, swipe sensitivity and vibration
-// (touch), hold-key hints (keyboard), off, and reset for this app. Each preference is a `nook.*` setting.
+// (touch), hold-key hints (keyboard), off, and reset for this app. Each preference is a `nook.*` preference.
 import {fillMenu} from '../../core/menu.js';
 
 export function open(nook, view, {ui, at, from}) {
@@ -9,8 +9,8 @@ export function open(nook, view, {ui, at, from}) {
   const touchOnly = mq('(any-pointer:coarse)') && !mq('(any-pointer:fine)');
   const km = nook.drivers.keymap, keys = km && !touchOnly && km.bindings.list().length > 0;
   if (view === 'quick-items') {
-    // the quick-items setting's own control: the same one the app's settings screen shows
-    const s = nook.settings, f = s.field('nook.quick');
+    // the quick-items preference's own control: the same one the app's preferences screen shows
+    const s = nook.preferences, f = s.field('nook.quick');
     return dialog(ui, T, T('Quick items'), (p, signal) => p.replaceWith(s.fields.control(f, {cell: s.cell(f.id), set: v => s.set(f.id, v), surface: 'panel', signal})));
   }
   if (view === 'keys') return keys ? dialog(ui, T, T('Keyboard shortcuts'), p => {
@@ -41,7 +41,7 @@ export function open(nook, view, {ui, at, from}) {
     nook.optional && {label: T('Turn the nook off'), run: () => nook.setPref({enabled: false})},
     '-',
     {label: T('Reset nook for this app'), async run() {
-      if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Every nook setting for this app goes back to its default.'), confirm: T('Reset'), danger: true})) nook.reset();
+      if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Every nook preference for this app goes back to its default.'), confirm: T('Reset'), danger: true})) nook.reset();
     }},
   ].filter(Boolean));
   for (const b of menu.querySelectorAll(':scope x3ui-menu>[aria-checked]')) b.setAttribute('role', 'menuitemradio'); // Swipe sensitivity: one of several (Vibration and Hints stay checkboxes)

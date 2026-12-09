@@ -50,13 +50,17 @@
       "development": "./src/compositions/adaptive-fields/index.js",
       "default": "./src/compositions/adaptive-fields/index.js"
     },
+    "./adaptive-fields/json-schema": {
+      "development": "./src/compositions/adaptive-fields/json-schema.js",
+      "default": "./src/compositions/adaptive-fields/json-schema.js"
+    },
     "./adaptive-fields/fast": {
       "development": "./src/compositions/adaptive-fields/fast.js",
       "default": "./src/compositions/adaptive-fields/fast.js"
     },
-    "./settings": {
-      "development": "./src/compositions/settings/index.js",
-      "default": "./src/compositions/settings/index.js"
+    "./preferences": {
+      "development": "./src/compositions/preferences/index.js",
+      "default": "./src/compositions/preferences/index.js"
     },
     "./pick": {
       "development": "./src/compositions/pick/index.js",

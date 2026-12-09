@@ -31,20 +31,21 @@ function rig({app = 'app'} = {}) {
 test('a command\'s keys are its default record; `{keys, args}` entries are records of their own', async () => {
   const {keys, commands} = rig();
   const pos = cell(30), ran = [];
-  commands.register({name: 'seek', label: 'Seek', kind: 'range', min: 0, max: 100, value: pos, keys: ['s', {keys: 'l', args: {by: 10}}, {keys: 'j', args: {by: -10}}],
-    run: v => { ran.push(v); pos.setValue(v); }});
-  const list = keys.list({command: 'seek'});
-  assert.deepEqual(list.map(e => [e.id, e.keys, e.arg]), [['seek', ['s'], null], ['seek#1', ['l'], '+10'], ['seek#2', ['j'], '−10']]);
-  assert.deepEqual(list.map(e => e.label), ['Seek', 'Seek: +10', 'Seek: −10']);
-  assert.deepEqual(keys.keysOf('seek'), ['s'], 'keysOf: the records that run the command as it is');
-  assert.deepEqual(commands.get('seek').keys, ['s']);
-  keys.handle(key('l')); await tick();
+  const speed = [{value: 1, label: 'Normal'}, {value: 2, label: 'Fast'}];
+  commands.register({name: 'rate', label: 'Speed', params: [{id: 'rate', type: 'choice', options: speed, default: 1}], keys: ['s', {keys: 'l', args: {rate: 2}}, {keys: 'j', args: {rate: 1}}],
+    run: v => ran.push(v)});
+  commands.register({name: 'seek', label: 'Seek', params: [{id: 'time', type: 'range', min: 0, max: 100, default: pos, format: v => `${v} s`}], keys: [{keys: 'h', args: {time: 0}}], run: v => ran.push(v)});
+  const list = keys.list({command: 'rate'});
+  assert.deepEqual(list.map(e => [e.id, e.keys, e.arg]), [['rate', ['s'], null], ['rate#1', ['l'], 'Fast'], ['rate#2', ['j'], 'Normal']]);
+  assert.deepEqual(list.map(e => e.label), ['Speed', 'Speed: Fast', 'Speed: Normal']);
+  assert.equal(keys.list({command: 'seek'}).find(e => e.keys[0] === 'h').label, 'Seek: 0 s', 'the field formats the value');
+  assert.deepEqual(keys.keysOf('rate'), ['s'], 'keysOf: the records that run the command as it is');
+  assert.deepEqual(commands.get('rate').keys, ['s']);
   keys.handle(key('l')); await tick();
   keys.handle(key('j')); await tick();
-  assert.deepEqual(ran, [40, 50, 40], '{by} steps from the current value');
-  pos.setValue(95);
-  keys.handle(key('l')); await tick();
-  assert.equal(pos.getValue(), 100, 'clamped to max');
+  keys.handle(key('s')); await tick();
+  keys.handle(key('h')); await tick();
+  assert.deepEqual(ran, [{rate: 2}, {rate: 1}, {rate: 1}, {time: 0}], 'a record\'s args are the payload; none: the defaults (nothing configured to ask)');
 });
 
 test('a record without `when` follows its command\'s; one with its own uses that, even where the command\'s does not hold', async () => {
@@ -152,20 +153,20 @@ test('user conditions are data over the app\'s flags, saved and rebuilt on load'
   if (DEV) assert.throws(() => again.change('bold', {when: cell(true)}), /UI flags/, 'an app cell cannot be saved');
 });
 
-test('user records with args: a choice value and a range step', async () => {
+test('user records with args: a payload for the command\'s params', async () => {
   const {keys, commands, km} = rig();
   km.load('app');
   const sort = cell('name'), size = cell(3);
   commands.register([
-    {name: 'sort', label: 'Sort by', kind: 'choice', value: sort, options: [{value: 'name', label: 'Name'}, {value: 'date', label: 'Date'}], run: v => sort.setValue(v)},
-    {name: 'size', label: 'Text size', kind: 'range', min: 1, max: 5, step: 1, value: size, run: v => size.setValue(v)},
+    {name: 'sort', label: 'Sort by', params: [{id: 'by', type: 'choice', options: [{value: 'name', label: 'Name'}, {value: 'date', label: 'Date'}], default: sort}], run: v => sort.setValue(v.by)},
+    {name: 'size', label: 'Text size', params: [{id: 'size', type: 'range', min: 1, max: 5, default: size}], run: v => size.setValue(v.size)},
   ]);
-  km.add({command: 'sort', keys: 'Alt+D', args: 'date'});
-  km.add({command: 'size', keys: 'Alt+=', args: {by: 1}});
-  assert.deepEqual(keys.list().filter(e => e.user).map(e => e.label), ['Sort by: Date', 'Text size: +1']);
+  km.add({command: 'sort', keys: 'Alt+D', args: {by: 'date'}});
+  km.add({command: 'size', keys: 'Alt+=', args: {size: 5}});
+  assert.deepEqual(keys.list().filter(e => e.user).map(e => e.label), ['Sort by: Date', 'Text size: 5']);
   keys.handle(key('d', {altKey: true})); await tick();
   keys.handle(key('=', {altKey: true, code: 'Equal'})); await tick();
-  assert.deepEqual([sort.getValue(), size.getValue()], ['date', 4]);
+  assert.deepEqual([sort.getValue(), size.getValue()], ['date', 5]);
   assert.deepEqual(keys.keysOf('sort'), [], 'records with args do not count as the command\'s own shortcut');
 });
 
@@ -206,21 +207,22 @@ test('a value override for an app record: runs, labels, persists, reloads and re
   const {keys, commands, km, storage} = rig();
   km.load('app');
   const size = cell(3);
-  commands.register({name: 'size', label: 'Text size', kind: 'range', min: 0, max: 100, step: 1, value: size, run: v => size.setValue(v),
-    keys: [{keys: 'l', args: {by: 10}}, {keys: 'j', args: {by: -10}}]});
+  commands.register({name: 'size', label: 'Text size', params: [{id: 'size', type: 'range', min: 0, max: 100, default: size}], run: v => size.setValue(v.size),
+    keys: [{keys: 'l', args: {size: 10}}, {keys: 'j', args: {size: 1}}]});
   const id = keys.list().find(e => e.keys[0] === 'l').id;
-  km.change(id, {args: {by: 15}});
-  assert.deepEqual(km.user().change[id], {args: {by: 15}});
+  km.change(id, {args: {size: 15}});
+  assert.deepEqual(km.user().change[id], {args: {size: 15}});
   assert.equal(keys.list().find(e => e.id === id).custom, true);
-  assert.equal(keys.list().find(e => e.id === id).label, 'Text size: +15');
+  assert.equal(keys.list().find(e => e.id === id).label, 'Text size: 15');
   keys.handle(key('l')); await tick();
-  assert.equal(size.getValue(), 18);
-  assert.deepEqual(parseLayer(storage.data[storageKey('app')]).layer.change[id], {args: {by: 15}});
+  assert.equal(size.getValue(), 15);
+  assert.deepEqual(parseLayer(storage.data[storageKey('app')]).layer.change[id], {args: {size: 15}});
+  size.setValue(3);
   km.load('app'); // read back
   keys.handle(key('l')); await tick();
-  assert.equal(size.getValue(), 33, 'after a reload');
+  assert.equal(size.getValue(), 15, 'after a reload');
   km.change(id, {args: undefined});
   assert.deepEqual(km.user().change, {}, 'back to the app\'s value: nothing stored');
   keys.handle(key('l')); await tick();
-  assert.equal(size.getValue(), 43);
+  assert.equal(size.getValue(), 10);
 });

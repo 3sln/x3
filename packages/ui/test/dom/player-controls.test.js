@@ -62,9 +62,9 @@ describe('media: a real <audio> element as the Transport', () => {
     await sp.commands.invoke('player.toggle');
     await until(() => !snapshot(tr).playing || snapshot(tr).position >= 19.9);
     audio.pause();
-    await sp.commands.invoke('player.seek', 5);
+    await sp.commands.invoke('player.seek', {time: 5});
     expect(audio.currentTime).to.be.closeTo(5, 0.2);
-    await sp.commands.invoke('player.rate', 1.5);
+    await sp.commands.invoke('player.rate', {rate: 1.5});
     expect(audio.playbackRate).to.equal(1.5);
   });
 

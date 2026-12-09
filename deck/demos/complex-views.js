@@ -57,6 +57,10 @@ export default driver => {
     installDetail(app);
     installGrid(app);
     const offCommands = installCommands(app);
+    // the toolbar's Mute and Solo show the view's own state (the commands hold none)
+    const press = () => { for (const [n, c] of [['mute', app.muted], ['solo', app.soloed]]) cv.querySelectorAll(`[data-command="timeline.${n}"]`).forEach(b => b.setAttribute('aria-pressed', String(c.getValue()))); };
+    const offPress = [app.muted.onDirty(press), app.soloed.onDirty(press)];
+    press();
     const playIcon = app.playing.onDirty(() => cv.querySelectorAll('.cv-bars [data-command="timeline.play"] x3ui-icon, .cv-play x3ui-icon').forEach(i => i.setAttribute('key', app.playing.getValue() ? 'pause' : 'play')));
 
     container.querySelector('#zoom').addEventListener('input', e => {
@@ -83,7 +87,7 @@ export default driver => {
     const subs = [phone$.subscribe(v => { cv.toggleAttribute('data-phone', !!v); app.hideDetail(); app.resize(); }),
       density$.subscribe(v => { cv.style.setProperty('--x3-density', v?.trim() || null); app.resize(); })];
     signal.addEventListener('abort', () => {
-      cancelAnimationFrame(raf); ro.disconnect(); subs.forEach(s => s.unsubscribe()); offCommands(); playIcon();
+      cancelAnimationFrame(raf); ro.disconnect(); subs.forEach(s => s.unsubscribe()); offCommands(); playIcon(); offPress.forEach(f => f());
       app.pause(); app.timers.forEach(clearTimeout); toaster.dispose(); container.replaceChildren();
     });
   });

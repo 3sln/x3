@@ -1,5 +1,5 @@
 // Sheet header space and nook spacing (P5.58): the sheet grip stays a 44 px button but takes no band of its own,
-// the nook menu's rows and groups are spaced by the theme's tokens, and the settings screen's position choices leave out
+// the nook menu's rows and groups are spaced by the theme's tokens, and the preferences screen's position choices leave out
 // the spots the app blocks. Chromium and Firefox.
 import {expect} from 'chai';
 import {executeServerCommand} from '@web/test-runner-commands';
@@ -100,10 +100,10 @@ describe('the nook menu is spaced by tokens', () => {
   });
 });
 
-describe('the settings screen lists only the spots the app allows', () => {
+describe('the preferences screen lists only the spots the app allows', () => {
   it('blocked spots are absent from the portrait and landscape choices, and return when the block lifts', async () => {
     p = await phone(390, 844);
-    const opts = o => p.sp.settings.field(`nook.${o}`).options.getValue().map(x => x.value);
+    const opts = o => p.sp.preferences.field(`nook.${o}`).options.getValue().map(x => x.value);
     expect(opts('portrait'), 'every spot, then Automatic first').to.include('bottom-right');
     expect(opts('portrait')[0]).to.equal('auto');
     p.f.blockedPositions = {portrait: ['bottom-right', 'left-center'], landscape: ['top-left']};

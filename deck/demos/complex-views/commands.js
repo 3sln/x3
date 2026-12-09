@@ -2,7 +2,8 @@ import {derive} from '@3sln/dodo/reactive';
 import {stateOf} from './data.js';
 
 // Every action is registered once as a command. The toolbar, the selection bar, the clip menu and
-// the keyboard all read it, so they always agree on the label, the state and what is available.
+// the keyboard all read it, so they always agree on the label and what is available. Whether the target
+// tracks are muted or soloed is the view's own state (`app.muted`, `app.soloed`): it presses its own buttons.
 export function installCommands(app) {
   const {cmd, flags, doc, sel, playing, history, sec, cursorTrack, zoomRatio} = app;
   // keys work wherever focus is in the view (grid, toolbars); Space stays the grid's, since on a toolbar button it presses the button
@@ -11,15 +12,16 @@ export function installCommands(app) {
   const clips = (d, s) => d.flatMap(t => t.clips).filter(c => s.includes(c.id));
   const needs = 'Select a clip first';
   const flag = (k) => derive([doc, sel, cursorTrack], (d, s, ct) => { const ts = app.targetTracks(d, s, ct).map(i => d.find(t => t.id === i)); return ts.length > 0 && ts.every(t => t[k]); });
+  const muted = app.muted = flag('muted'), soloed = app.soloed = flag('solo');
   return cmd.register([
     {name: 'timeline.play', label: derive([playing], p => (p ? 'Pause' : 'Play')), icon: derive([playing], p => (p ? 'pause' : 'play')), group: 'Timeline',
       keys: [key('Space', inGrid)], run: () => app.togglePlay()},
     {name: 'timeline.split', label: 'Split at playhead', icon: 'chapters', group: 'Timeline', keys: [key('S')],
       disabled: derive([doc, sel, sec], (d, s, at) => (!s.length ? needs : app.splitTargets(s, at, d).length ? false : 'Move the playhead into a selected clip')), run: () => app.split()},
-    {name: 'timeline.mute', label: 'Mute', icon: 'mute', kind: 'toggle', group: 'Timeline', keys: [key('M')], value: flag('muted'),
-      run: v => app.setFlag(app.targetTracks(), 'muted', v)},
-    {name: 'timeline.solo', label: 'Solo', icon: 'headphones', kind: 'toggle', group: 'Timeline', keys: [key('O')], value: flag('solo'),
-      run: v => app.setFlag(app.targetTracks(), 'solo', v)},
+    {name: 'timeline.mute', label: 'Mute', icon: 'mute', group: 'Timeline', keys: [key('M')],
+      run: () => app.setFlag(app.targetTracks(), 'muted', !muted.getValue())},
+    {name: 'timeline.solo', label: 'Solo', icon: 'headphones', group: 'Timeline', keys: [key('O')],
+      run: () => app.setFlag(app.targetTracks(), 'solo', !soloed.getValue())},
     {name: 'timeline.retry', label: 'Retry', icon: 'refresh', group: 'Timeline', keys: [key('R')],
       disabled: derive([doc, sel], (d, s) => (!s.length ? needs : clips(d, s).some(c => stateOf(c) === 'error') ? false : 'None of the selected clips failed')), run: () => app.retry(sel.getValue())},
     {name: 'timeline.inspect', label: 'Inspect', icon: 'inspector', group: 'Timeline', keys: [key('Mod+Enter')],

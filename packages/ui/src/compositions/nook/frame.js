@@ -16,8 +16,8 @@
 // (D042 opt-in), so it is never inert where it is shown.
 import {DEV} from '#dev';
 import {anchors} from '../../internal/anchors.js';
-import {DEFAULTS} from './settings.js';
-import {quickSlots, menuGroups, capFor, quickContext, pinned} from './model.js';
+import {DEFAULTS} from './preferences.js';
+import {quickSlots, menuGroups, capFor, quickContext, pinned, prefItems} from './model.js';
 import {SPOTS, ALL, orientationOf, resolveSpot, allowedSpot, edgeOf, placementOf} from './position.js';
 import {cell, derive} from '../../internal/cells.js';
 
@@ -145,7 +145,7 @@ function build(win, ui, D) {
     get mode() { return this.#prefs && (this.optional ? this.#prefs.enabled : true) ? 'on' : 'off'; }
     /**
      * Whether the app lets people turn the nook off (the `optional` attribute). By default the nook is essential: it is on, there is no
-     * off switch in its options, the settings screen or search, and a remembered "off" is cleared. Allow it only when the app has
+     * off switch in its options, the preferences screen or search, and a remembered "off" is cleared. Allow it only when the app has
      * another way to reach everything the nook offers.
      */
     get optional() { return this.hasAttribute('optional'); }
@@ -203,7 +203,7 @@ function build(win, ui, D) {
     quick() {
       const take = S.scopes.findLast(s => s.takeover);
       if (!this.commands) return []; // the driver was disposed
-      return quickSlots(this.commands.list(), {
+      return quickSlots(this.items(), {
         cap: capFor({touch: ui.env().touch, width: win.innerWidth}),
         only: take?.names ?? this.scopeNames(),
         order: take ? null : this.#prefs?.quick, // the person's quick items; a scope shows its own
@@ -212,7 +212,7 @@ function build(win, ui, D) {
     /** Whether the person's quick-items choice applies now (not inside a takeover scope). */
     get pinnable() { return !S.scopes.some(s => s.takeover); }
     /** The quick items' current context (see `quickContext` in model.js): `''` when no context-bound item applies. */
-    quickContext() { return this.commands ? quickContext(this.commands.list(), {only: this.scopeNames()}) : ''; }
+    quickContext() { return this.commands ? quickContext(this.items(), {only: this.scopeNames()}) : ''; }
     /** Pin (`on`) or unpin command `name` in the current context: the person's choice beats the app's ranks. Resolves once stored. */
     pinQuick(name, on = true) { return this.setPref({quick: pinned(this.#prefs?.quick, this.quickContext(), this.quick(), name, on)}); }
     /**
@@ -221,7 +221,32 @@ function build(win, ui, D) {
      */
     groups() {
       if (!this.commands) return [];
-      return menuGroups(this.commands.list(), {only: this.scopeNames()}).filter(g => !g.own).map(g => ({kind: 'group', name: `group:${g.label}`, label: g.label, icon: g.icon, enabled: true, items: g.items}));
+      return menuGroups(this.items(), {only: this.scopeNames()}).filter(g => !g.own).map(g => ({kind: 'group', name: `group:${g.label}`, label: g.label, icon: g.icon, enabled: true, items: g.items}));
+    }
+    /** Everything the nook shows: the commands (as `commands.list()` states) and the preferences with `quick` (see `prefItem`). */
+    items() {
+      if (!this.commands) return [];
+      const c = this.commands;
+      return [...c.list(), ...prefItems(this.preferences, g => c.groupInfo(g)?.icon)];
+    }
+    /** One item by name: a command's state, else a nook preference's item, else null. */
+    item(name) {
+      return this.commands?.get(name) ?? (this.preferences?.field(name) ? this.items().find(s => s.name === name) ?? null : null);
+    }
+    /** Listen for `change` (repaint) or `registry` (re-list) on both registries the items come from. Returns an off function. */
+    listen(type, fn) {
+      const ts = [this.commands, this.preferences].filter(Boolean);
+      ts.forEach(t => t.addEventListener(type, fn));
+      return () => ts.forEach(t => t.removeEventListener(type, fn));
+    }
+    /**
+     * Operate item `s` with `value`: a preference is set to it; a command runs with it as its params' payload (a bare value
+     * fills a one-field command's field). Resolves like `commands.invoke`.
+     */
+    async apply(s, value, {source = 'nook'} = {}) {
+      if (s.pref) { const r = await this.preferences.set(s.name, value); return {ok: r.ok, why: r.error}; }
+      const f = s.params?.length === 1 ? s.params[0] : null;
+      return this.commands.invoke(s.name, f && value !== undefined && (typeof value !== 'object' || value === null || !(f.id in value)) ? {[f.id]: value} : value, {source});
     }
     /** Names the menu is narrowed to, or null for everything (nothing narrows it now). */
     scopeNames() { return null; }
@@ -229,9 +254,9 @@ function build(win, ui, D) {
     /**
      * Run quick slot `i`. Re-checks at the moment of running that the nook is on, connected and not
      * suspended (or its menu is open at an app's own control), and that the caller's interaction was not aborted
-     * (nook turned off mid-swipe runs nothing). An unavailable slot says why. A 2-option choice flips; a 3+ option
-     * choice, a range or a command with `params` is not run: the result carries `expand` (the state) for the caller's
-     * surface to ask.
+     * (nook turned off mid-swipe runs nothing). An unavailable slot says why. A toggle preference flips and a 2-option
+     * choice preference switches; any other preference and a command with `params` are not run: the result carries
+     * `expand` (the item) for the caller's surface to ask.
      */
     async runQuick(i, {source = 'strip', signal, say = true} = {}) {
       if (signal?.aborted || !(this.handle || this.#anchored?.isOpen)) return {ok: false, why: 'inactive'};
@@ -240,13 +265,13 @@ function build(win, ui, D) {
     /** Run a command state the way a quick slot runs (`runQuick`): the groups strip's items come here. */
     async runState(s, {source = 'strip', signal, say = true} = {}) {
       if (signal?.aborted || !(this.handle || this.#anchored?.isOpen)) return {ok: false, why: 'inactive'};
-      s &&= this.commands?.get(s.name) ?? s;
+      s &&= this.item(s.name) ?? s;
       if (!s) return {ok: false, why: 'empty'};
       if (!s.enabled) { if (say) this.say(`${s.label}: ${s.unavailable}`); return {ok: false, why: s.unavailable}; }
-      let value;
-      if (s.kind === 'choice' && s.options.length === 2) value = s.options.find(o => String(o.value) !== String(s.value))?.value;
-      else if (s.kind === 'choice' || s.kind === 'range' || s.params?.length) return {ok: false, expand: s};
-      return this.commands.invoke(s.name, value, {source});
+      if (s.type === 'toggle') return this.apply(s, !s.value, {source});
+      if (s.type === 'choice' && s.options.length === 2) return this.apply(s, s.options.find(o => String(o.value) !== String(s.value))?.value, {source});
+      if (s.pref || s.params?.length) return {ok: false, expand: s};
+      return this.commands.invoke(s.name, undefined, {source});
     }
 
     /** The drivers nook was installed with: `{commands, toast, keymap, palette, search}` (all but commands may be missing). */
@@ -334,17 +359,17 @@ function build(win, ui, D) {
     tour(at) { return D?.drivers.tutorial?.start(this, at) ?? Promise.resolve('unavailable'); }
     #shut() { for (const s of this.#surf.values()) if (!s.modal) s.close(); }
 
-    /** Nook's setting definitions by preference name (the driver's `settingDefs`). */
-    get settingDefs() { return D?.settingDefs ?? null; }
-    /** The settings driver nook keeps its preferences in. */
-    get settings() { return D?.drivers.settings ?? null; }
-    /** Change preferences (the `nook.*` settings): `{enabled, portrait, landscape, sensitivity, haptics, holdHints, hinted, quick}`. */
+    /** Nook's preference definitions by preference name (the driver's `preferenceDefs`). */
+    get preferenceDefs() { return D?.preferenceDefs ?? null; }
+    /** The preferences driver nook keeps its preferences in. */
+    get preferences() { return D?.drivers.preferences ?? null; }
+    /** Change preferences (the `nook.*` preferences): `{enabled, portrait, landscape, sensitivity, haptics, holdHints, hinted, quick}`. */
     setPref(patch) {
-      const s = this.settings;
+      const s = this.preferences;
       return Promise.all(Object.entries(patch).filter(([k]) => s?.field(`nook.${k}`)).map(([k, v]) => s.set(`nook.${k}`, v)));
     }
-    /** Every nook setting back to its default. */
-    reset() { return Promise.all(Object.keys(DEFAULTS).filter(k => this.settings?.field(`nook.${k}`)).map(k => this.settings.set(`nook.${k}`, undefined))); }
+    /** Every nook preference back to its default. */
+    reset() { return Promise.all(Object.keys(DEFAULTS).filter(k => this.preferences?.field(`nook.${k}`)).map(k => this.preferences.set(`nook.${k}`, undefined))); }
     /** See `scope()` in @3sln/ui/nook. */
     scope(name, defs, opts) { return scope(ui, this.commands, name, defs, opts); }
 
@@ -362,10 +387,10 @@ function build(win, ui, D) {
       this.#vp = null;
       const T = s => ui.i18n.cell(this, t => t(s), 'x3ui.nook'), st = this.#state, group = T('Nook');
       const off = derive([st, T('Nook is off'), T('Not while a dialog is open')], (s, no, modal) => (s.mode === 'off' ? no : s.suspended ? modal : false));
-      // the preferences are settings (nook.*): follow them, here and from other tabs or devices
+      // the options are preferences (nook.*): follow them, here and from other tabs or devices
       this.#defaults();
       this.#offs.push(() => { this.#own?.(); this.#own = null; });
-      for (const k of Object.keys(DEFAULTS)) this.#offs.push(this.settings.cell(`nook.${k}`).onDirty(() => this.#load()));
+      for (const k of Object.keys(DEFAULTS)) this.#offs.push(this.preferences.cell(`nook.${k}`).onDirty(() => this.#load()));
       this.#offs.push(this.commands.register([
         {name: 'nook.menu', label: T('Open menu'), icon: 'nook', group, listed: false, overLayers: false, disabled: off, run: () => this.open('menu')},
         {name: 'nook.options', label: T('Nook options'), icon: 'settings', group, overLayers: false, disabled: off, run: () => this.open('options')},
@@ -425,12 +450,12 @@ function build(win, ui, D) {
     // own). `hand` is the side of the default spot, the bottom corner on the person's side.
     #defaults() {
       this.#own?.(); this.#own = null;
-      const defs = D?.settingDefs;
-      if (defs && this.getAttribute('default') === 'off') this.#own = this.settings.define([{...defs.enabled, default: false}]);
+      const defs = D?.preferenceDefs;
+      if (defs && this.getAttribute('default') === 'off') this.#own = this.preferences.define([{...defs.enabled, default: false}]);
     }
 
     #load() {
-      const s = this.settings, p = {};
+      const s = this.preferences, p = {};
       for (const [k, d] of Object.entries(DEFAULTS)) p[k] = s?.field(`nook.${k}`) ? s.cell(`nook.${k}`).getValue() : d;
       this.#prefs = p;
       const k = this.#key;

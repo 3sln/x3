@@ -3,7 +3,8 @@
 // travel for options and ranges). Node and Bun.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FAST, FALLBACK, defaultRule, paramsOf, dragSpots, dragPick, rangeAt} from '../../src/compositions/adaptive-fields/schema.js';
+import {FAST, FALLBACK, defaultRule, paramsOf, dragSpots, dragPick, rangeAt, check, resolved, BUILTIN} from '../../src/compositions/adaptive-fields/schema.js';
+import {toJSONSchema} from '../../src/compositions/adaptive-fields/json-schema.js';
 import {createCommands} from '../../src/command-system/commands.js';
 import {createFlags} from '../../src/command-system/app-context-flags.js';
 import {createKeys} from '../../src/command-system/key-bindings.js';
@@ -72,16 +73,59 @@ test('resolver: a type without the chosen control falls back drag -> strip -> pa
 
 /* ---- params ---- */
 
-test('paramsOf: a command\'s own params, or the one field a toggle, choice or range is', () => {
-  const opts = [{value: 1, label: '1×'}];
-  assert.deepEqual(paramsOf({name: 'a', kind: 'do'}), []);
+test('paramsOf: a command\'s own params, or the one field a preference item is', () => {
+  assert.deepEqual(paramsOf({name: 'a'}), []);
+  assert.deepEqual(paramsOf({name: 'a', params: null}), []);
   assert.deepEqual(paramsOf(null), []);
-  assert.equal(paramsOf({name: 't', kind: 'toggle', label: 'T'})[0].type, 'toggle');
-  assert.deepEqual(paramsOf({name: 's', kind: 'choice', label: 'Speed', options: opts}).map(f => [f.id, f.type, f.options]), [['s', 'choice', opts]]);
-  const r = paramsOf({name: 'v', kind: 'range', label: 'Volume', min: 0, max: 10, step: 2})[0];
-  assert.deepEqual([r.id, r.type, r.min, r.max, r.step], ['v', 'range', 0, 10, 2]);
+  const pref = {id: 'reading.size', type: 'choice', options: [{value: 's', label: 'Small'}]};
+  assert.deepEqual(paramsOf({name: 'reading.size', pref}), [pref]);
   const params = [{id: 'm', type: 'range', min: 1, max: 9}, {id: 'fade', type: 'toggle'}];
-  assert.equal(paramsOf({name: 'sleep', kind: 'do', params}), params);
+  assert.equal(paramsOf({name: 'sleep', params}), params);
+});
+
+test('toJSONSchema: each built-in type maps to JSON Schema (type, oneOf with titles, bounds, constant defaults, description)', () => {
+  const label = cell('Minutes'), max = cell(90);
+  const params = [
+    {id: 'on', type: 'toggle', label: 'Fade out', default: true},
+    {id: 'speed', type: 'choice', label: 'Speed', description: 'How fast', options: [{value: 1, label: '1×'}, {value: 1.5, label: cell('1.5×')}], default: cell(1)},
+    {id: 'size', type: 'choice', options: [{value: 's', label: 'Small'}, {value: 'l', label: 'Large'}]},
+    {id: 'minutes', type: 'range', label, min: 5, max, step: 5, default: 30},
+    {id: 'count', type: 'number', min: 1},
+    {id: 'note', type: 'text', maxLength: 80, default: ''},
+    {id: 'tint', type: 'color', default: '#336699'},
+  ];
+  const s = toJSONSchema(params);
+  assert.equal(s.type, 'object');
+  assert.equal(s.additionalProperties, false);
+  assert.deepEqual(s.properties.on, {type: 'boolean', title: 'Fade out', default: true});
+  assert.deepEqual(s.properties.speed, {type: 'number', oneOf: [{const: 1, title: '1×'}, {const: 1.5, title: '1.5×'}], title: 'Speed', description: 'How fast'}, 'a cell default is the live value: left out');
+  assert.deepEqual(s.properties.size, {type: 'string', oneOf: [{const: 's', title: 'Small'}, {const: 'l', title: 'Large'}]});
+  assert.deepEqual(s.properties.minutes, {type: 'number', minimum: 5, maximum: 90, multipleOf: 5, title: 'Minutes', default: 30}, 'cells read now');
+  assert.deepEqual(s.properties.count, {type: 'number', minimum: 1});
+  assert.deepEqual(s.properties.note, {type: 'string', maxLength: 80, default: ''});
+  assert.deepEqual(s.properties.tint, {type: 'string', pattern: '^#[0-9a-f]{6}$', default: '#336699'});
+  assert.deepEqual(s.required, ['size', 'count'], 'a field with no default at all is required');
+  assert.deepEqual(toJSONSchema([]), {type: 'object', properties: {}, additionalProperties: false});
+});
+
+test('toJSONSchema: a custom type maps itself with jsonSchema(field), else it is reported', () => {
+  const types = new Map([['date', {jsonSchema: () => ({type: 'string', format: 'date'})}], ['blob', {}]]);
+  assert.deepEqual(toJSONSchema([{id: 'd', type: 'date', default: '2026-01-01'}], types).properties.d, {type: 'string', format: 'date', default: '2026-01-01'});
+  assert.throws(() => toJSONSchema([{id: 'b', type: 'blob'}], types), /field "b" has type "blob", which has no JSON Schema mapping/);
+  assert.throws(() => toJSONSchema([{id: 'b', type: 'blob'}]), TypeError);
+  const fl = {typeOf: name => types.get(name)}; // the fields driver's lookup
+  assert.deepEqual(toJSONSchema([{id: 'd', type: 'date'}], fl).properties.d, {type: 'string', format: 'date'});
+});
+
+test('a range\'s min and max may be cells: check accepts them, resolved() reads them now', () => {
+  const max = cell(60), f = {id: 't', type: 'range', min: 0, max, default: cell(3)};
+  const types = new Map(Object.entries(BUILTIN));
+  assert.equal(check(f, types), f);
+  assert.deepEqual([resolved(f).min, resolved(f).max], [0, 60]);
+  max.setValue(120);
+  assert.equal(resolved(f).max, 120);
+  const plain = {id: 'v', type: 'range', min: 0, max: 10};
+  assert.equal(resolved(plain), plain, 'no cells: the same field');
 });
 
 function rig() {

@@ -14,7 +14,7 @@ const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn
 const ui = install(document, {app: 'grid'});
 const sp = commandSystem(ui);
 const search = installSearch(ui, {commands: sp.commands});
-const nook = installNook(ui, {commands: sp.commands, settings: sp.settings, search});
+const nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences, search});
 const made = [], offs = [];
 const menuOf = f => f.root.querySelector('x3ui-popover.menu');
 const tiles = f => [...menuOf(f).querySelectorAll('.tile')];
@@ -23,8 +23,8 @@ const sections = f => [...menuOf(f).querySelectorAll('.groups .gs')].map(s => [s
 const found = f => [...(menuOf(f)?.querySelector('.pk > div')?.shadowRoot.querySelectorAll('.row') ?? [])];
 const key = (el, k, init = {}) => el.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true, ...init}));
 const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
-const setting = id => sp.settings.cell(id).getValue();
-const stored = id => JSON.parse(localStorage.getItem(`x3ui:v1:app:grid:settings:nook.${id}`));
+const preference = id => sp.preferences.cell(id).getValue();
+const stored = id => JSON.parse(localStorage.getItem(`x3ui:v1:app:grid:preferences:nook.${id}`));
 
 function mount() {
   const f = document.createElement('x3ui-nook-frame');
@@ -35,17 +35,20 @@ function mount() {
   made.push(f);
   return f;
 }
-const playing = cell(false), muted = cell(false), speed = cell('1');
+const playing = cell(false);
 const ran = [];
 function sample() {
+  // Mute and Speed are preferences with `quick`: nook items in their group that keep their fast paths
+  offs.push(sp.preferences.define([
+    {id: 'p.mute', type: 'toggle', label: 'Mute', icon: 'volume', group: 'Playback', quick: {rank: 80, when: playing}, default: false},
+    {id: 'p.speed', type: 'choice', label: 'Speed', icon: 'bold', group: 'Playback', quick: {rank: 70, when: playing}, default: '1',
+      options: [{value: '1', label: '1x'}, {value: '1.5', label: '1.5x'}, {value: '2', label: '2x'}]},
+  ]));
   offs.push(sp.commands.register([
     {name: 'p.toggle', label: 'Play', icon: 'play', group: 'Playback', quick: {rank: 90, when: playing}, run() { ran.push('play'); }},
-    {name: 'p.mute', kind: 'toggle', label: 'Mute', icon: 'volume', group: 'Playback', quick: {rank: 80, when: playing}, value: muted, run: v => muted.setValue(v)},
-    {name: 'p.speed', kind: 'choice', label: 'Speed', icon: 'bold', group: 'Playback', quick: {rank: 70, when: playing}, value: speed, keys: ['Alt+S'],
-      options: [{value: '1', label: '1x'}, {value: '1.5', label: '1.5x'}, {value: '2', label: '2x'}], run: v => speed.setValue(v)},
     {name: 'l.find', label: 'Find a book', description: 'Search the library by title', icon: 'search', group: 'Library', quick: {rank: 90, when: cellNot(playing)}, run() { ran.push('find'); }},
     {name: 'l.sort', label: 'Sort', icon: 'sort', group: 'Library', quick: {rank: 80, when: cellNot(playing)}, run() { ran.push('sort'); }},
-    {name: 'a.theme', label: 'Theme', icon: 'star', group: 'App', quick: 10, run() { ran.push('theme'); }},
+    {name: 'a.theme', label: 'Theme', icon: 'star', group: 'App', quick: 10, keys: ['Alt+S'], run() { ran.push('theme'); }},
     {name: 'a.about', label: 'About this app', group: 'App', description: 'Version and licences', run() { ran.push('about'); }}, // no icon: always labelled
   ]));
   offs.push(sp.commands.group('Playback', {icon: 'play'}), sp.commands.group('Library', {icon: 'library'}));
@@ -59,13 +62,13 @@ afterEach(async () => {
   offs.splice(0).forEach(f => f());
   for (const el of made.splice(0)) el.remove();
   for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:v1:')) localStorage.removeItem(k);
-  playing.setValue(false); muted.setValue(false); speed.setValue('1');
+  playing.setValue(false);
   ran.length = 0;
   await frames(2);
 });
 
 const open = async () => {
-  localStorage.setItem('x3ui:v1:app:grid:settings:nook.hinted', 'true');
+  localStorage.setItem('x3ui:v1:app:grid:preferences:nook.hinted', 'true');
   sample();
   const f = mount();
   await frames(2);
@@ -83,6 +86,8 @@ describe('nook menu: the grid', () => {
     expect(s.find(x => x[0] === 'Playback')[1]).to.equal('play');
     expect(s.find(x => x[0] === 'Library')[1]).to.equal('library');
     expect(s.slice(-2).map(x => x[0]), 'nook own groups last').to.include('Nook');
+    const play = [...menuOf(f).querySelectorAll('.groups .gs')].find(x => x.querySelector('.gh').textContent === 'Playback');
+    expect([...play.querySelectorAll('.tile')].map(t => t.dataset.name), 'preferences with `quick` are tiles in their group, beside its commands').to.deep.equal(['p.toggle', 'p.mute', 'p.speed']);
   });
 
   it('tiles are at least 44px, the columns are even, and a tile has a name for assistive tech', async () => {
@@ -103,16 +108,17 @@ describe('nook menu: the grid', () => {
     const speedTile = tile(f, 'p.speed');
     expect(getComputedStyle(speedTile.querySelector('.l')).display, 'no label').to.equal('none');
     expect(speedTile.dataset.tip).to.equal('Speed: 1x');
-    expect(speedTile.getAttribute('aria-keyshortcuts')).to.contain('Alt+S');
-    expect(speedTile.querySelector('.v').textContent, 'a choice shows its value').to.equal('1x');
+    expect(tile(f, 'a.theme').getAttribute('aria-keyshortcuts')).to.contain('Alt+S');
+    expect(speedTile.hasAttribute('aria-keyshortcuts'), 'a preference has no shortcut').to.equal(false);
+    expect(speedTile.querySelector('.v').textContent, 'a choice preference shows its value').to.equal('1x');
     const about = tile(f, 'a.about');
     expect(getComputedStyle(about.querySelector('.l')).display, 'without an icon the label shows').to.not.equal('none');
     expect(about.dataset.tip, 'and needs no tooltip').to.equal(undefined);
   });
 
-  it('Show labels names every tile and drops the tooltips; it is a setting', async () => {
+  it('Show labels names every tile and drops the tooltips; it is a preference', async () => {
     const {f} = await open();
-    expect(setting('nook.labels')).to.equal(false);
+    expect(preference('nook.labels')).to.equal(false);
     await f.setPref({labels: true});
     expect(await until(() => getComputedStyle(tile(f, 'p.speed').querySelector('.l')).display !== 'none')).to.equal(true);
     expect(tile(f, 'p.speed').dataset.tip).to.equal(undefined);
@@ -121,7 +127,7 @@ describe('nook menu: the grid', () => {
     expect(await until(() => getComputedStyle(tile(f, 'p.speed').querySelector('.l')).display === 'none')).to.equal(true);
   });
 
-  it('a toggle tile is pressed and flips in place; a choice with 3 options asks in the search field; a plain action closes the menu and runs after it', async () => {
+  it('a toggle preference tile is pressed and flips in place; a choice preference with 3 options asks in the search field; a plain action closes the menu and runs after it', async () => {
     const {f, m} = await open();
     const mute = tile(f, 'p.mute');
     expect(mute.getAttribute('aria-pressed')).to.equal('false');
@@ -132,7 +138,8 @@ describe('nook menu: the grid', () => {
     expect(await until(() => menuOf(f).hasAttribute('data-q') && found(f).length === 3), 'the options, in the same field').to.equal(true);
     expect(found(f).map(r => r.querySelector('.t').textContent)).to.deep.equal(['1x', '1.5x', '2x']);
     found(f)[2].click();
-    expect(await until(() => speed.getValue() === '2')).to.equal(true);
+    expect(await until(() => preference('p.speed') === '2')).to.equal(true);
+    expect(preference('p.mute')).to.equal(true, 'the switch set the preference');
     expect(await until(() => !menuOf(f).hasAttribute('data-q')), 'back to the grid').to.equal(true);
     tile(f, 'a.theme').click();
     expect(await until(() => !menuOf(f).open && ran.includes('theme'))).to.equal(true);
@@ -258,18 +265,19 @@ describe('nook menu: trial round 2', () => {
     expect(menuOf(f).querySelector('.mhd .opt'), 'the header button').to.not.equal(null);
     expect(tile(f, 'nook.move').firstChild.getAttribute('key')).to.equal('move');
     expect(sp.commands.get('nook.options'), 'still a command (the palette, the keymap)').to.be.ok;
-    expect(sp.commands.get('nook.enabled'), 'an optional nook has its on/off command').to.be.ok;
+    expect(sp.commands.get('nook.toggle'), 'an optional nook has its on/off command').to.be.ok;
+    expect(sp.commands.get('nook.enabled'), 'nook.enabled is a preference only').to.equal(null);
   });
 });
 
 describe('nook menu: the app\'s search inside it', () => {
   const SIZES = [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}];
-  it('detailed results: icon, name, details (group with its icon, description), shortcut; a plain command closes and runs; a setting is changed right in the row', async () => {
-    offs.push(sp.settings.define([
-      {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', keywords: ['font'], command: false},
-      {id: 'reader.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false, command: false},
+  it('detailed results: icon, name, details (group with its icon, description), shortcut; a plain command closes and runs; a preference is changed right in the row', async () => {
+    offs.push(sp.preferences.define([
+      {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', keywords: ['font']},
+      {id: 'reader.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false},
     ]));
-    offs.push(search.provide(sp.settings.source()));
+    offs.push(search.provide(sp.preferences.source()));
     const {f} = await open();
     menuOf(f).querySelector('.find').click();
     await until(() => menuOf(f).querySelector('.pk > div'));
@@ -289,14 +297,14 @@ describe('nook menu: the app\'s search inside it', () => {
     expect(line.querySelector('.ctl').contains(found(f)[0]), 'never inside the option').to.equal(false);
     await until(() => sel.shadowRoot);
     sel.choose('l');
-    expect(await until(() => setting('reader.size') === 'l')).to.equal(true);
-    expect(menuOf(f).open, 'changing a setting keeps the menu open').to.equal(true);
+    expect(await until(() => preference('reader.size') === 'l')).to.equal(true);
+    expect(menuOf(f).open, 'changing a preference keeps the menu open').to.equal(true);
     type('justify');
     expect(await until(() => found(f).length === 1)).to.equal(true);
     const sw = found(f)[0].closest('.line').querySelector('.ctl [role=switch]');
     expect(sw).to.be.ok;
     sw.click();
-    expect(await until(() => setting('reader.justify') === true)).to.equal(true);
+    expect(await until(() => preference('reader.justify') === true)).to.equal(true);
     type('find a');
     await until(() => found(f).some(r => r.textContent.includes('Find a book')));
     found(f).find(r => r.textContent.includes('Find a book')).click();
@@ -357,7 +365,7 @@ describe('quick items by context', () => {
     await frames(3);
     expect(f.quick().map(s => s.name)).to.deep.equal(['p.toggle', 'p.mute', 'p.speed', 'a.theme']);
     const before = f.quick().map(s => s.name);
-    muted.setValue(true); // a state tick that is not a context change
+    await sp.preferences.set('p.mute', true); // a value change that is not a context change
     await frames(3);
     expect(f.quick().map(s => s.name)).to.deep.equal(before);
     playing.setValue(false);

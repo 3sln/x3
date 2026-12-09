@@ -52,14 +52,17 @@ export default driver => {
     const doc = cell({fmt: {bold: false, italic: false, code: false, quote: false}, past: [], future: []});
     const apply = () => {
       const {fmt} = doc.getValue();
+      // pressed state is the editor's own: it marks its buttons from its format (the toolbar's menu entries follow them)
+      for (const k of Object.keys(fmt)) app.querySelector(`[data-command="note.${k}"]`)?.setAttribute('aria-pressed', String(fmt[k]));
       Object.assign(note.style, {fontWeight: fmt.bold ? '700' : '', fontStyle: fmt.italic || fmt.quote ? 'italic' : '',
         fontFamily: fmt.code ? 'var(--x3-font-mono, monospace)' : '', paddingInlineStart: fmt.quote ? '1em' : ''});
     };
     const offApply = doc.onDirty(apply);
     const set = (k, v) => doc.update(d => ({fmt: {...d.fmt, [k]: v}, past: [...d.past, d.fmt], future: []}));
-    const toggle = (k, label, keys) => ({name: `note.${k}`, label, kind: 'toggle', keys, allowInEditable: true, value: derive([doc], d => d.fmt[k]), run: (v, m) => {
+    const toggle = (k, label, keys) => ({name: `note.${k}`, label, keys, allowInEditable: true, run: (_, m) => {
+      const v = !doc.getValue().fmt[k];
       set(k, v);
-      say(`${label} turned ${v ? 'on' : 'off'} ${m.source === 'key' ? 'from the keyboard' : 'from the toolbar'}. The button and its menu entry follow, because all of them are the same command.`);
+      say(`${label} turned ${v ? 'on' : 'off'} ${m.source === 'key' ? 'from the keyboard' : 'from the toolbar'}. The button and its menu entry follow the editor's format, whichever way the command ran.`);
     }});
     const offs = [commands.register([
       {name: 'note.undo', label: 'Undo', keys: ['Mod+Z'], allowInEditable: true, disabled: derive([doc], d => !d.past.length && 'Nothing to undo'),
@@ -75,6 +78,7 @@ export default driver => {
       say(n ? `${n} button${n > 1 ? 's' : ''} folded into More: the lowest data-priority goes first. A fold never leaves a gap, and More lists them in toolbar order.`
         : 'Everything fits again, so More is gone.');
     }, {signal});
+    apply();
     signal.addEventListener('abort', () => { offs.forEach(o => o()); offApply(); container.replaceChildren(); });
   });
 };

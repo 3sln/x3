@@ -1,13 +1,13 @@
 // playerCommands(ui, transport, {commands, ...options}) -> dispose
 //
 // Registers the player verbs as commands so every surface (buttons through bind(), the palette,
-// the nook strip, the keyboard) shares one state, one availability rule and one set of keys.
-// The verbs' state is the transport's cells (playing, position, duration, rate, sleep), so every
-// surface repaints when the transport moves.
+// the nook strip, the keyboard) shares one availability rule and one set of keys. Commands hold no
+// state: a label follows the transport (Play/Pause), and a verb that takes a value has a param whose
+// default is the transport's current one (seek starts at the position), so a slider or a list starts there.
 // It does NOT touch the OS media session: that is mediaSession(), one owner per page.
 //
-// Verbs: toggle, back, forward (one step each way), backBig, forwardBig, seek (range), rate (choice), plus
-// sleep, next and prev when the transport supports them. Options:
+// Verbs: toggle, back, forward (one step each way), backBig, forwardBig, seek ({time}: a range), rate ({rate}: a
+// choice), plus sleep ({sleep}: a choice), next and prev when the transport supports them. Options:
 //   commands                    the commands driver to register with (required)
 //   prefix  'player'            command names are `${prefix}.toggle`, ...
 //   when    flags terms       e.g. 'player.visible': every verb needs it (a verb is also disabled until loaded)
@@ -58,15 +58,18 @@ export function playerCommands(ui, tr, {commands, prefix = 'player', when, focus
     {verb: 'forward', priority: 90, label: fwd(skip[0]), icon: 'forward-skip', repeat: true, run: () => skipBy(skip[0])},
     {verb: 'backBig', priority: 60, label: back(skip[1]), icon: 'replay', repeat: true, run: () => skipBy(-skip[1])},
     {verb: 'forwardBig', priority: 59, label: fwd(skip[1]), icon: 'forward-skip', repeat: true, run: () => skipBy(skip[1])},
-    {verb: 'seek', priority: 85, kind: 'range', label: T(t => t('Seek')), icon: 'waveform', min: 0, max: tr.duration, step: skip[0], bigStep: skip[1],
-      format: (s, el) => ui.i18n.duration(el ?? root, s), value: tr.position, run: v => tr.seek(v)},
-    {verb: 'rate', priority: 80, kind: 'choice', label: T(t => t('Speed')), icon: 'speed',
-      options: local(() => rates.map(r => ({value: r, label: `${ui.i18n.number(root, r)}×`}))), value: tr.rate, run: v => tr.setRate(Number(v))},
+    {verb: 'seek', priority: 85, label: T(t => t('Seek')), icon: 'waveform', run: p => tr.seek(p.time),
+      params: [{id: 'time', type: 'range', label: T(t => t('Seek')), min: 0, max: tr.duration, step: skip[0], bigStep: skip[1],
+        format: (s, el) => ui.i18n.duration(el ?? root, s), default: tr.position}]},
+    {verb: 'rate', priority: 80, label: T(t => t('Speed')), icon: 'speed', run: p => tr.setRate(Number(p.rate)),
+      params: [{id: 'rate', type: 'choice', label: T(t => t('Speed')), default: tr.rate,
+        options: local(() => rates.map(r => ({value: r, label: `${ui.i18n.number(root, r)}×`})))}]},
   ];
   if (tr.setSleep) {
     const label = v => ui.i18n.text(root, t => (v === 'off' ? t('Off') : v === 'chapter' ? t('End of chapter') : t('{#} minutes', {count: +v}).singular('{#} minute')), 'x3ui.player-controls');
-    defs.push({verb: 'sleep', priority: 61, kind: 'choice', label: T(t => t('Sleep timer')), icon: 'timer',
-      options: local(() => SLEEP.map(value => ({value, label: label(value)}))), value: derive([tr.sleep], s => s ?? 'off'), run: v => tr.setSleep(v)});
+    defs.push({verb: 'sleep', priority: 61, label: T(t => t('Sleep timer')), icon: 'timer', run: p => tr.setSleep(p.sleep),
+      params: [{id: 'sleep', type: 'choice', label: T(t => t('Sleep timer')), default: derive([tr.sleep], s => s ?? 'off'),
+        options: local(() => SLEEP.map(value => ({value, label: label(value)})))}]});
   }
   if (tr.next) defs.push({verb: 'next', priority: 40, label: T(t => t('Next chapter')), icon: 'skip-forward', run: () => tr.next()});
   if (tr.prev) defs.push({verb: 'prev', priority: 39, label: T(t => t('Previous chapter')), icon: 'skip-back', run: () => tr.prev()});

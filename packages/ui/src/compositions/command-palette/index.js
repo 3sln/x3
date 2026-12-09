@@ -3,7 +3,7 @@
 //
 // Sections are command groups (groups that hold something live because of the current flags come first,
 // and such rows carry their flags as chips). Unavailable commands are hidden unless `showUnavailable`.
-// Toggles stay open and show their state; choice and range commands ask in the same field; a plain command
+// A command with params asks them in the same field, one step per field; a plain command
 // runs after the palette has closed (focus and flags are back where the user was). A leading `>` is
 // ignored, so the same text works in a search that offers commands too.
 import {DEV} from '#dev';
@@ -112,11 +112,19 @@ export function createPalette(ui, {commands, keymap = null, shortcuts = KEYS, sh
   const api = {
     commands, keymap,
     open(text = '') { shown = ids(); (pick ?? build()).open(text); },
+    /** Open at command `name`'s params (one step per field), then run it. Keys and bound controls without a payload come here. */
+    async ask(name) {
+      const r = await runCommand(ui, commands, name, {source: 'palette'}); // answered in the palette: it runs from there
+      if (!r?.ask) return;
+      api.open();
+      pick.ask(r.ask);
+    },
     close() { pick?.close(); },
     get pick() { return pick ?? build(); },
     css: {},
     dispose() { offs.splice(0).forEach(f => f()); off(); pick?.dispose(); },
   };
+  offs.push(commands.configure({ask: name => api.ask(name)}));
   const off = shortcuts === false ? () => {} : commands.register({
     name: 'palette.open', label: ui.i18n.cell(ui.doc.body, t => t('Command palette'), 'x3ui.command-palette'), icon: 'command', group: 'App', keys: shortcuts,
     allowInEditable: true, listed: false, run: () => api.open(),

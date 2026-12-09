@@ -4,7 +4,7 @@ import {install} from '../../src/core/install.js';
 import {lexical, install as installSearch} from '../../src/compositions/app-search/index.js';
 import {semantic, hybrid} from '../../src/compositions/app-search/engines.js';
 import {commandSystem} from './command-system.js';
-import {cell} from '../../src/internal/cells.js';
+import {cell, derive} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
@@ -263,23 +263,23 @@ describe('search: commands, top hit and ">"', () => {
     expect(heads(p)).to.deep.equal(['Commands']);
   });
 
-  it('accepting a command runs it with source "search"; a toggle stays open and repaints in place', async () => {
+  it('accepting a command runs it with source "search" and closes; a command row never shows a switch, only its label', async () => {
     const ran = [];
     const on = cell(false);
     cleanup.push(sp.commands.register({name: 't.go', label: 'Go there', run: () => { ran.push('go'); }}));
-    cleanup.push(sp.commands.register({name: 't.flag', label: 'Flag it', kind: 'toggle', value: on, run: () => { on.update(v => !v); ran.push('flag'); }}));
+    cleanup.push(sp.commands.register({name: 't.flag', label: derive([on], v => (v ? 'Unflag it' : 'Flag it')), run: () => { on.update(v => !v); ran.push('flag'); }}));
     sp.commands.addEventListener('invoke', e => ran.push(e.detail.source), {once: true});
     const p = mk({commands: true, presentation: 'dialog'});
     p.open('>flag');
     expect(await until(() => titles(p).includes('Flag it'))).to.equal(true);
     const row = rowsOf(p).find(r => r.textContent.includes('Flag it'));
+    expect(row.querySelector('.sw'), 'a command holds no state: no switch').to.equal(null);
+    expect(row.hasAttribute('aria-checked')).to.equal(false);
     key(p, 'Enter');
-    await sleep(30);
-    expect(on.getValue()).to.equal(true);
-    expect(p.isOpen, 'a toggle stays open').to.equal(true);
-    expect(rowsOf(p).find(r => r.textContent.includes('Flag it')) === row, 'same element').to.equal(true);
-    expect(row.querySelector('.sw').classList.contains('on')).to.equal(true);
-    type(p, '>go there');
+    expect(await until(() => on.getValue() === true), 'it ran').to.equal(true);
+    expect(await until(() => !p.isOpen), 'and closed').to.equal(true);
+    expect(sp.commands.get('t.flag').label, 'the label follows the app\'s cell').to.equal('Unflag it');
+    p.open('>go there');
     expect(await until(() => titles(p).includes('Go there'))).to.equal(true);
     key(p, 'Enter');
     await sleep(30);
@@ -287,6 +287,7 @@ describe('search: commands, top hit and ">"', () => {
     expect(ran).to.include('search');
     expect(p.isOpen).to.equal(false);
   });
+
 });
 
 describe('app search: <x3ui-app-search> and search.open()', () => {

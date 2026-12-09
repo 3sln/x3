@@ -1,19 +1,20 @@
-// Nook's own options as settings, in the settings driver nook is installed with (group "Nook", ids `nook.*`),
+// Nook's own options as preferences, in the preferences driver nook is installed with (group "Nook", ids `nook.*`),
 // and the `nook.slots` field type: which commands fill the quick slots, in what order (null: the app's `quick`).
 import {cell, derive} from '../../internal/cells.js';
-import {quickSlots, isOwn, quickContext, orderFor} from './model.js';
+import {quickSlots, isOwn, quickContext, orderFor, prefItems} from './model.js';
 import {SPOTS, NAMES} from './position.js';
 
 /** Every nook preference and what it is until the person (or the frame's attributes) say otherwise. */
 export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, labels: false};
 
 /**
- * Define nook's settings for the nook driver: returns `{defs: {key: def}, dispose()}`. Touch-only options
+ * Define nook's preferences for the nook driver: returns `{defs: {key: def}, dispose()}`. Touch-only options
  * (swipe sensitivity, vibration) and the keyboard-only one (hints while holding a key) are defined only where
- * they apply; `defs` holds them all. `nook.enabled` and `nook.sensitivity` are commands too (when settings has the commands driver).
+ * they apply; `defs` holds them all. While the frame lets people turn the nook off, nook registers a `nook.toggle` command
+ * that flips `nook.enabled` (so it can have a shortcut).
  */
-export function nookSettings(ui, {settings, commands, keymap}) {
-  const fl = settings.fields, win = ui.win, mq = ui.mq;
+export function nookPreferences(ui, {preferences, commands, keymap}) {
+  const fl = preferences.fields, win = ui.win, mq = ui.mq;
   const C = s => ui.i18n.cell(ui.doc.documentElement, t => t(s), 'x3ui.nook');
   const touch = mq('(any-pointer:coarse)'), touchOnly = touch && !mq('(any-pointer:fine)');
   const opts = list => derive(list.map(([, l]) => C(l)), (...labels) => list.map(([value], i) => ({value, label: labels[i]})));
@@ -22,15 +23,17 @@ export function nookSettings(ui, {settings, commands, keymap}) {
   const spots = o => derive([blocked[o], C('Automatic'), ...SPOTS[o].map(p => C(NAMES[p]))], (b, auto, ...labels) =>
     [{value: 'auto', label: auto}, ...SPOTS[o].map((p, i) => ({value: p, label: labels[i]})).filter(x => !b.split(' ').includes(x.value))]);
   const group = C('Nook'), optional = cell(false); // whether the app lets people turn the nook off (the frame sets it)
-  const offType = fl.type('nook.slots', slotsType(ui, commands));
+  // what can fill a quick slot: the commands and the preferences that ask for the nook (`quick`)
+  const items = () => [...commands.list({all: true}), ...prefItems(preferences, g => commands.groupInfo(g)?.icon)];
+  const offType = fl.type('nook.slots', slotsType(ui, items, [commands, preferences]));
   const list = [
-    {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), when: optional, command: false}, // its command is registered below, only while the app lets people turn the nook off
+    {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), when: optional}, // `nook.toggle` (below) flips it, only while the app lets people turn the nook off
     {id: 'portrait', type: 'choice', label: C('Position, portrait'), description: C('Where the nook sits while the screen is taller than wide'), options: spots('portrait')},
     {id: 'landscape', type: 'choice', label: C('Position, landscape'), description: C('Where the nook sits while the screen is wider than tall'), options: spots('landscape')},
     {id: 'labels', type: 'toggle', label: C('Show labels'), description: C('Name every action in the nook menu, not only on hover')},
     {id: 'quick', type: 'nook.slots', label: C('Quick items')},
     {id: 'sensitivity', touch: true, type: 'choice', label: C('Swipe sensitivity'), description: C('How far a swipe travels before it counts'),
-      options: opts([['gentle', 'Gentle'], ['normal', 'Normal'], ['quick', 'Quick']]), command: {icon: 'speed', overLayers: true}},
+      options: opts([['gentle', 'Gentle'], ['normal', 'Normal'], ['quick', 'Quick']])},
     {id: 'haptics', touch: true, type: 'toggle', label: C('Vibration')},
     {id: 'holdHints', keys: true, type: 'toggle', label: C('Hints while holding a key'), default: keymap?.configure().holdHints !== false},
     {id: 'hinted', type: 'toggle', label: 'hinted', listed: false},
@@ -38,17 +41,19 @@ export function nookSettings(ui, {settings, commands, keymap}) {
   ];
   const defs = {}, now = [];
   for (const {touch: t, keys: k, ...d} of list) {
-    defs[d.id] = {group, command: false, default: DEFAULTS[d.id], ...d, id: `nook.${d.id}`};
+    defs[d.id] = {group, default: DEFAULTS[d.id], ...d, id: `nook.${d.id}`};
     // touch-only options where there is a touch screen (the touch layer adds them when attached elsewhere)
     if (t ? touch && (d.id !== 'haptics' || 'vibrate' in win.navigator) : !k || (keymap && !touchOnly)) now.push(defs[d.id]);
   }
-  const off = settings.define(now);
-  // the on/off switch is a command (and so a shortcut to bind) only where the nook can be turned off
+  const off = preferences.define(now);
+  // turning the nook on or off is a command (and so a shortcut to bind) only where the nook can be turned off
   let reg = null;
   const sync = () => {
-    if (optional.getValue() && !reg && settings.commands) {
-      const d = defs.enabled;
-      reg = settings.commands.register({name: d.id, kind: 'toggle', label: d.label, description: d.description, group: d.group, icon: 'nook', overLayers: true, value: settings.cell(d.id), run: v => settings.set(d.id, v)});
+    if (optional.getValue() && !reg && commands) {
+      const on = preferences.cell('nook.enabled');
+      reg = commands.register({name: 'nook.toggle', group, icon: 'nook', overLayers: true, description: defs.enabled.description,
+        label: derive([on, C('Turn the nook off'), C('Turn the nook on')], (v, off, back) => (v === false ? back : off)),
+        run: () => preferences.set('nook.enabled', on.getValue() === false)});
     } else if (!optional.getValue() && reg) { reg(); reg = null; }
   };
   const offOptional = optional.onDirty(sync);
@@ -59,7 +64,7 @@ export function nookSettings(ui, {settings, commands, keymap}) {
 const list = v => Array.isArray(v) && v.every(n => typeof n === 'string');
 
 /** The quick-items type (the lists are per context: see model.js): a list editor (move up, move down, remove, add, back to automatic). */
-function slotsType(ui, commands) {
+function slotsType(ui, items, sources) {
   const control = (f, {cell, set, signal}) => {
     const doc = ui.doc, box = doc.createElement('div'), T = (s, v) => ui.i18n.text(box, t => t(s, v), 'x3ui.nook');
     const h = (tag, props = {}, ...kids) => { const el = Object.assign(doc.createElement(tag), props); el.append(...kids); return el; };
@@ -67,7 +72,7 @@ function slotsType(ui, commands) {
     box.setAttribute('role', 'group');
     let again = null; // [name, action]: focus returns to that button after the repaint
     const paint = () => {
-      const all = commands.list({all: true}), by = new Map(all.map(s => [s.name, s])), cur = cell.getValue();
+      const all = items(), by = new Map(all.map(s => [s.name, s])), cur = cell.getValue();
       const ctx = quickContext(all), mine = orderFor(cur, ctx);
       const names = (mine ?? quickSlots(all).map(s => s.name)).filter(n => by.has(n));
       const save = (next, focus) => {
@@ -84,7 +89,7 @@ function slotsType(ui, commands) {
         b.addEventListener('click', run);
         return b;
       };
-      const items = names.map((n, i) => {
+      const lis = names.map((n, i) => {
         const s = by.get(n), move = d => { const x = [...names]; x.splice(i, 1); x.splice(i + d, 0, n); save(x, [n, d < 0 ? 'up' : 'down']); };
         const icon = h('x3ui-icon');
         icon.setAttribute('key', s.icon);
@@ -99,7 +104,7 @@ function slotsType(ui, commands) {
       add.addEventListener('change', () => add.value && save([...names, add.value], ['', 'add']));
       box.setAttribute('aria-label', String(f.label?.getValue?.() ?? f.label));
       const at = box.getRootNode().activeElement, held = box.contains(at) ? (at.dataset.f?.split('|') ?? ['', 'add']) : null;
-      box.replaceChildren(h('p', {}, T(mine ? 'Your order' : 'Automatic: the app’s choice')), h('ol', {}, ...items), free.length ? add : '',
+      box.replaceChildren(h('p', {}, T(mine ? 'Your order' : 'Automatic: the app’s choice')), h('ol', {}, ...lis), free.length ? add : '',
         mine ? h('button', {type: 'button', className: 'x3-secondary', onclick: () => save(null, ['', 'auto'])}, T('Automatic')) : '');
       if (again ?? held) { // a repaint keeps keyboard focus on the same item
         const [n, act] = again ?? held;
@@ -109,8 +114,8 @@ function slotsType(ui, commands) {
     };
     paint();
     const off = cell.onDirty(paint);
-    commands.addEventListener('registry', paint);
-    signal?.addEventListener('abort', () => { off(); commands.removeEventListener('registry', paint); }, {once: true});
+    for (const t of sources) t.addEventListener('registry', paint);
+    signal?.addEventListener('abort', () => { off(); for (const t of sources) t.removeEventListener('registry', paint); }, {once: true});
     return box;
   };
   return {

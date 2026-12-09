@@ -14,6 +14,10 @@ import {chips, toData} from '../../command-system/app-context-flags.js';
 import {backStep} from '../../internal/back.js';
 import {hover} from '../../core/tokens.js';
 
+const cellOr = v => (v && typeof v.onDirty === 'function' ? v.getValue() : v);
+/** The one field a shortcut may carry a value for: a command whose params are a single choice, toggle, range or number. */
+const argOf = s => (s?.params?.length === 1 && ['choice', 'toggle', 'range', 'number'].includes(s.params[0].type) ? s.params[0] : null);
+
 export const EDITOR_CSS = `
 :host{display:block;color:var(--x3-fg);container-type:inline-size}
 .ff{position:var(--x3km-sticky,relative);inset-block-start:var(--x3km-pin,0px);z-index:1;display:flex;gap:var(--x3-space-2);align-items:center;background:var(--x3km-bg,transparent);padding-block:var(--x3km-pad,0px) var(--x3-space-2);margin-block-end:var(--x3-space-2)}
@@ -259,7 +263,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
 
   /* ---- the panel: one shortcut (change, remove, value, condition) or a draft for a new one ---- */
   function panel(r, p) {
-    const e = p.rec, kind = r.s?.kind, draft = !e;
+    const e = p.rec, f = argOf(r.s), draft = !e;
     const close = f => { open = null; render(); focus(f); };
     const title = tr('{keys} for {label}', {keys: shown(draft ? p.combos : e.keys[p.i]), label: r.label});
     const recording = !draft && rec?.rec === e.id && rec.i === p.i;
@@ -270,8 +274,8 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
     };
     return h('div',
       h('span', title),
-      // the value a choice or a range runs with (only records that carry one, or a draft for such a command)
-      (draft || e.args !== undefined) && (kind === 'choice' || kind === 'range') ? argField(r, p, draft && save) : null,
+      // the value its one parameter runs with (only records that carry one, or a draft for such a command); none: asked when pressed
+      (draft || e.args !== undefined) && f ? argField(p, f, draft && save) : null,
       condition(r, p),
       draft ? [
         btn('x3-secondary', `save:${r.id}`, tr('Save'), save).key('save'),
@@ -290,17 +294,19 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       .on({keydown: ev => { if (ev.key === 'Escape' && !rec) { ev.preventDefault(); ev.stopPropagation(); close(draft ? `add:${r.id}` : `k:${e.id}:${p.i}`); } }});
   }
 
-  function argField(r, p, save) {
-    const s = r.s, e = p.rec;
-    const set = v => { if (e) km.change(e.id, {args: v}); else p.args = v; };
-    if (s.kind === 'choice') {
-      const cur = e ? e.args : p.args ??= s.options[0]?.value;
-      return h('label', tr('Value'), h('select', s.options.map(o => h('option', String(o.label)).props({value: String(o.value), selected: String(o.value) === String(cur)})))
-        .on({change: ev => set(s.options.find(o => String(o.value) === ev.target.value)?.value)}));
+  // a shortcut's value for the command's one parameter (`args` = {[field id]: value}); empty asks each time it is pressed
+  function argField(p, f, save) {
+    const e = p.rec, cur = (e ? e.args : p.args)?.[f.id];
+    const set = v => { const a = v === undefined ? undefined : {[f.id]: v}; if (e) km.change(e.id, {args: a}); else p.args = a; };
+    const label = cellOr(f.label);
+    if (f.type === 'choice' || f.type === 'toggle') {
+      const opts = f.type === 'toggle' ? [{value: true, label: tr('On')}, {value: false, label: tr('Off')}] : cellOr(f.options) ?? [];
+      return h('label', label ?? tr('Value'), h('select', [h('option', tr('Ask each time')).props({value: '', selected: cur === undefined}),
+        ...opts.map(o => h('option', String(cellOr(o.label))).props({value: String(o.value), selected: cur !== undefined && String(o.value) === String(cur)}))])
+        .on({change: ev => set(ev.target.value === '' ? undefined : opts.find(o => String(o.value) === ev.target.value)?.value)}));
     }
-    const cur = e ? e.args?.by : (p.args ??= {by: s.step ?? 1}).by;
-    const take = input => { const n = Number(input.value); if (Number.isFinite(n) && n) { set({by: n}); return true; } return false; };
-    return h('label', tr('Change by'), h('input').attrs({type: 'number', step: 'any'}).props({value: String(cur ?? '')})
+    const take = input => { const t = input.value.trim(), n = Number(t); if (!t) { set(undefined); return true; } if (Number.isFinite(n)) { set(n); return true; } return false; };
+    return h('label', label ?? tr('Value'), h('input').attrs({type: 'number', step: 'any', placeholder: tr('Ask each time'), min: cellOr(f.min), max: cellOr(f.max)}).props({value: cur === undefined ? '' : String(cur)})
       .on({change: ev => take(ev.target), keydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (take(ev.target) && save) save(); } }}));
   }
 
@@ -467,8 +473,8 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   }
 
   function applyKeys(target, combos, note) {
-    const r = target.row, e = target.rec, kind = r.s?.kind;
-    if (!e && r.command && (kind === 'choice' || kind === 'range')) { // ask for the value first
+    const r = target.row, e = target.rec;
+    if (!e && r.command && argOf(r.s)) { // offer the parameter's value first (or none: asked when pressed)
       open = {row: r.id, combos};
       render();
       return focus(`save:${r.id}`);

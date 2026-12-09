@@ -34,7 +34,7 @@ afterEach(async () => {
 });
 
 /** A spoofed-platform document with a nook frame (on) and `cmds` registered; resolves once the keyboard layer is attached. */
-async function rig({mac = false, layout = US, cmds = [], hand, body = '', optional = true} = {}) {
+async function rig({mac = false, layout = US, cmds = [], prefs = [], hand, body = '', optional = true} = {}) {
   const fr = document.createElement('iframe');
   fr.style.cssText = 'position:fixed;left:0;top:0;width:900px;height:700px;border:0;background:white';
   fr.srcdoc = '<!doctype html><html><head></head><body></body></html>';
@@ -45,9 +45,10 @@ async function rig({mac = false, layout = US, cmds = [], hand, body = '', option
   const win = fr.contentWindow, doc = fr.contentDocument;
   Object.defineProperty(win.navigator, 'platform', {get: () => (mac ? 'MacIntel' : 'Win32'), configurable: true});
   Object.defineProperty(win.navigator, 'keyboard', {value: {getLayoutMap: async () => new Map(Object.entries(layout))}, configurable: true});
-  const ui = install(doc), sp = commandSystem(ui), keymap = installKeymap(ui, {bindings: sp.bindings}), nook = installNook(ui, {commands: sp.commands, settings: sp.settings, keymap});
+  const ui = install(doc), sp = commandSystem(ui), keymap = installKeymap(ui, {bindings: sp.bindings}), nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences, keymap});
   drivers.set(fr, [nook, keymap, sp.commands, sp.bindings, sp.flags]);
   sp.commands.register(cmds);
+  sp.preferences.define(prefs);
   doc.body.innerHTML = `<x3ui-nook-frame app="d"${optional ? ' optional' : ''}${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
     <input id="field"><div id="host"></div>${body}</main></x3ui-nook-frame>`;
   const f = doc.querySelector('x3ui-nook-frame');
@@ -141,10 +142,10 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(r.alt(e.code, e.pc, e.mac).defaultPrevented).to.equal(false);
     });
 
-    it('Alt+digit on a 3+ option choice turns the row into its options, numbered; a digit picks, letting go of Alt picks nothing', async () => {
-      const speed = cell(1);
+    it('Alt+digit on a command with a 3+ option choice param turns the row into its options, numbered (from the param\'s default); a digit dispatches the payload, letting go of Alt picks nothing', async () => {
+      const speed = cell(1), got = [];
       const r = await rig({mac, cmds: [
-        item('p.speed', 90, {kind: 'choice', label: 'Speed', options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), value: speed, run: v => speed.setValue(v)}),
+        item('p.speed', 90, {label: 'Speed', params: [{id: 'rate', label: 'Speed', type: 'choice', options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), default: speed}], run: p => { got.push(p); speed.setValue(p.rate); }}),
       ]});
       const one = digit(1), three_ = digit(3);
       r.alt(one.code, one.pc, one.mac);
@@ -156,6 +157,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(speed.getValue()).to.equal(1, 'nothing guessed');
       expect(r.alt(three_.code, three_.pc, three_.mac).defaultPrevented).to.equal(true);
       expect(await until(() => speed.getValue() === 2)).to.equal(true);
+      expect(got, 'the payload: one value per param').to.deep.equal([{rate: 2}]);
       expect(r.shown()).to.equal(false);
       expect(r.menu(), 'no menu: answered in the row').to.equal(null);
       // again, and let go of Alt without a digit: nothing changes
@@ -167,9 +169,9 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(speed.getValue()).to.equal(2);
     });
 
-    it('Alt+digit on a range: a readout the arrows step (Shift ×10, Home/End); letting go of Alt sets it, Escape reverts', async () => {
-      const vol = cell(50);
-      const r = await rig({mac, cmds: [item('p.vol', 90, {kind: 'range', label: 'Volume', min: 0, max: 100, step: 1, value: vol, run: v => vol.setValue(v)})]});
+    it('Alt+digit on a range preference: a readout the arrows step (Shift ×10, Home/End); letting go of Alt sets it, Escape reverts', async () => {
+      const r = await rig({mac, prefs: [{id: 'p.vol', label: 'Volume', icon: 'volume', quick: 90, type: 'range', min: 0, max: 100, step: 1, default: 50}]});
+      const vol = r.sp.preferences.cell('p.vol');
       const one = digit(1);
       r.alt(one.code, one.pc, one.mac);
       expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
@@ -202,9 +204,9 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(vol.getValue()).to.equal(1);
     });
 
-    it('keyboard only: Alt+arrow opens the row, Enter on a range asks in the row, arrows step it, Enter sets (no Alt held)', async () => {
+    it('keyboard only: Alt+arrow opens the row, Enter on a command\'s range param asks in the row from its default (a cell), arrows step it, Enter dispatches (no Alt held)', async () => {
       const vol = cell(5);
-      const r = await rig({mac, cmds: [item('p.vol', 90, {kind: 'range', label: 'Volume', min: 0, max: 10, step: 1, value: vol, run: v => vol.setValue(v)})]});
+      const r = await rig({mac, cmds: [item('p.vol', 90, {label: 'Volume', params: [{id: 'v', label: 'Volume', type: 'range', min: 0, max: 10, step: 1, default: vol}], run: p => vol.setValue(p.v)})]});
       r.down({key: 'ArrowRight', code: 'ArrowRight', altKey: true});
       expect(await until(() => r.f.root.querySelector('.kn [role=menuitem]'))).to.not.equal(null);
       r.down({key: 'Enter', code: 'Enter'});
@@ -219,7 +221,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
 
     it('a choice with more options than fit (hintMax) asks in the menu instead', async () => {
       const ch = cell(1);
-      const r = await rig({mac, cmds: [item('p.ch', 90, {kind: 'choice', label: 'Chapter', options: Array.from({length: 12}, (_, i) => ({value: i + 1, label: `Chapter ${i + 1}`})), value: ch, run: v => ch.setValue(v)})]});
+      const r = await rig({mac, cmds: [item('p.ch', 90, {label: 'Chapter', params: [{id: 'n', label: 'Chapter', type: 'choice', options: Array.from({length: 12}, (_, i) => ({value: i + 1, label: `Chapter ${i + 1}`})), default: ch}], run: p => ch.setValue(p.n)})]});
       const one = digit(1);
       r.alt(one.code, one.pc, one.mac);
       expect(await until(() => r.menu()?.open && r.menu().querySelector('.pk > div')?.shadowRoot.textContent.includes('Chapter 12'))).to.equal(true);
@@ -314,7 +316,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(await until(() => !r.hints().matches(':popover-open'))).to.equal(true);
     }).timeout(6000);
 
-    it('suspended under an app modal: no nook keys, no hold strip; nook.enabled stays reachable', async () => {
+    it('suspended under an app modal: no nook keys, no hold strip; nook.toggle stays reachable', async () => {
       const r = await rig({mac, cmds: three(), body: '<dialog id="dlg"><button>OK</button></dialog>'});
       r.doc.getElementById('dlg').showModal();
       expect(await until(() => r.f.suspended)).to.equal(true);
@@ -326,7 +328,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(r.shown()).to.equal(false);
       r.altUp();
       expect(runs).to.deep.equal([]);
-      expect(r.sp.commands.get('nook.enabled').enabled).to.equal(true);
+      expect(r.sp.commands.get('nook.toggle').enabled).to.equal(true);
     });
 
 
@@ -510,8 +512,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
     });
 
     it('a hold-Alt choice row says which option is current', async () => {
-      const speed = cell(1);
-      const r = await rig({mac, cmds: [item('p.speed', 90, {kind: 'choice', label: 'Speed', options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), value: speed, run: v => speed.setValue(v)})]});
+      const r = await rig({mac, prefs: [{id: 'p.speed', label: 'Speed', icon: 'speed', quick: 90, type: 'choice', options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), default: 1}]});
       const one = digit(1);
       r.alt(one.code, one.pc, one.mac);
       expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
@@ -568,8 +569,10 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
 // P5.52: arrows instead of swipes (nook/lists.js), and the mouse drag that moves the nook.
 const grouped = () => [
   item('p.play', 90, {label: 'Play', group: 'Playback', icon: 'play'}), item('p.skip', 80, {label: 'Skip', group: 'Playback', icon: 'forward', disabled: 'nothing queued'}),
-  item('p.bell', undefined, {label: 'Bell', group: 'Alerts', icon: 'bell', kind: 'toggle', value: cell(false)}), item('p.loud', undefined, {label: 'Loud', group: 'Alerts', icon: 'bell'}),
+  item('p.loud', undefined, {label: 'Loud', group: 'Alerts', icon: 'bell'}),
 ];
+// Bell is a toggle preference in the nook (`quick` with a context that does not hold here: a tile, not a slot)
+const bell = () => [{id: 'p.bell', label: 'Bell', group: 'Alerts', icon: 'bell', type: 'toggle', default: false, quick: {rank: 1, when: cell(false)}}];
 for (const [name, mac] of [['PC', false], ['Mac', true]]) {
   describe(`nook desktop keys on ${name} (P5.52)`, () => {
     const key = (r, k, init = {}) => r.down({key: k, code: k.length === 1 ? `Key${k.toUpperCase()}` : k, ...init});
@@ -596,7 +599,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
     });
 
     it('Alt+Down: the groups with icons; Alt+digit opens one, whose items are numbered again; Alt+digit runs an item', async () => {
-      const r = await rig({mac, cmds: grouped()});
+      const r = await rig({mac, cmds: grouped(), prefs: bell()});
       r.doc.getElementById('btn').focus();
       await open(r, 'ArrowDown');
       const labels = () => rows(r).map(x => x.querySelector('span').textContent);
@@ -604,9 +607,10 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(r.f.root.querySelector('.kn x3ui-icon'), 'rows carry icons').to.not.equal(null);
       expect(r.f.root.activeElement?.getAttribute('role'), 'the list has focus').to.equal('menu');
       alt2(r);
-      expect(await until(() => labels().join() === 'Bell,Loud')).to.equal(true);
-      expect(rows(r)[0].getAttribute('role')).to.equal('menuitemcheckbox');
-      alt2(r);
+      expect(await until(() => labels().join() === 'Loud,Bell')).to.equal(true);
+      expect(rows(r)[1].getAttribute('role'), 'a toggle preference').to.equal('menuitemcheckbox');
+      expect(rows(r)[1].getAttribute('aria-checked')).to.equal('false');
+      key(r, '1', {altKey: true, code: 'Digit1'});
       expect(await until(() => runs.length)).to.equal(true);
       expect(runs[0][0]).to.equal('p.loud');
       expect(r.doc.activeElement.id, 'focus is back').to.equal('btn');
@@ -618,11 +622,11 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       key(r, 'ArrowDown');
       expect(cur(r)).to.contain('Alerts');
       key(r, 'ArrowLeft', {altKey: true}); // the default spot is bottom-right: inward is left
-      expect(await until(() => rows(r).length && rows(r)[0].textContent.includes('Bell'))).to.equal(true);
+      expect(await until(() => rows(r).length && rows(r)[0].textContent.includes('Loud'))).to.equal(true);
       key(r, 'ArrowUp');
       key(r, 'ArrowRight');
       key(r, 'ArrowLeft');
-      expect(rows(r)[0].textContent, 'arrows stay in the items').to.contain('Bell');
+      expect(rows(r)[0].textContent, 'arrows stay in the items').to.contain('Loud');
       key(r, 'Backspace');
       expect(await until(() => rows(r)[0]?.textContent.includes('Playback'))).to.equal(true);
       expect(cur(r), 'back on the group it came from').to.contain('Alerts');

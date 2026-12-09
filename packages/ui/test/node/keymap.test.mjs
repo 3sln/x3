@@ -36,7 +36,7 @@ test('parse: garbage, other versions and wrong shapes are "nothing changed", nev
 
 test('parse: keeps unknown ids, drops bad entries, reports refused combos, keeps an explicit removal', () => {
   const text = JSON.stringify({v: 1, change: {gone: {keys: ['Mod+J']}, a: {keys: ['Mod+K', 7]}, b: {keys: ['Mod+L']}, c: {keys: []}, d: {keys: ['Mod+W']}, e: {when: {all: ['x', {not: 'y'}]}}, f: {when: {nope: 1}}},
-    add: [{id: 'user:1', command: 'seek', keys: ['L'], args: {by: 10}}, {id: 'user:2', keys: ['J']}, {id: 'user:3', command: 'x', keys: ['Mod+W']}]});
+    add: [{id: 'user:1', command: 'seek', keys: ['L'], args: {time: 10}}, {id: 'user:2', keys: ['J']}, {id: 'user:3', command: 'x', keys: ['Mod+W']}]});
   const check = (id, combo) => (combo === 'Mod+W' ? 'reserved' : null);
   const {layer, dropped} = parseLayer(text, check);
   assert.deepEqual(layer.change.gone, {keys: ['Mod+J']});
@@ -46,7 +46,7 @@ test('parse: keeps unknown ids, drops bad entries, reports refused combos, keeps
   assert.equal('d' in layer.change, false, 'every combo dropped: unchanged');
   assert.deepEqual(layer.change.e, {when: {all: ['x', {not: 'y'}]}});
   assert.equal('f' in layer.change, false, 'a condition that is not when-data');
-  assert.deepEqual(layer.add, [{id: 'user:1', command: 'seek', keys: ['L'], args: {by: 10}}], 'no command, or no keys left: dropped');
+  assert.deepEqual(layer.add, [{id: 'user:1', command: 'seek', keys: ['L'], args: {time: 10}}], 'no command, or no keys left: dropped');
   assert.deepEqual(dropped, [{id: 'd', combo: 'Mod+W', reason: 'reserved'}, {id: 'user:3', combo: 'Mod+W', reason: 'reserved'}]);
 });
 

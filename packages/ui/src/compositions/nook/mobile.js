@@ -145,11 +145,11 @@ const uiOf = el => el.ownerDocument?.defaultView?.[Symbol.for('@3sln/ui')]?.pack
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export default function attach(nook) {
-  const ui = uiOf(nook), win = ui.win, doc = ui.doc, T = (s, p) => nook.t(s, p), fl = nook.settings.fields;
+  const ui = uiOf(nook), win = ui.win, doc = ui.doc, T = (s, p) => nook.t(s, p), fl = nook.preferences.fields;
   let layer = null;
   const offs = [];
-  // swipe sensitivity and vibration are settings; a touch layer attached on a device without a touch screen adds them
-  const S = nook.settings, add = ['sensitivity', 'haptics'].filter(k => S && !S.field(`nook.${k}`)).map(k => nook.settingDefs[k]);
+  // swipe sensitivity and vibration are preferences; a touch layer attached on a device without a touch screen adds them
+  const S = nook.preferences, add = ['sensitivity', 'haptics'].filter(k => S && !S.field(`nook.${k}`)).map(k => nook.preferenceDefs[k]);
   if (add.length) offs.push(S.define(add));
 
   const own = sheets.get(doc) ?? (() => { const s = new win.CSSStyleSheet(); s.replaceSync(CSS); sheets.set(doc, s); return s; })();
@@ -204,8 +204,8 @@ export default function attach(nook) {
   const hide = () => { if (layer?.matches(':popover-open')) layer.hidePopover(); layer?.replaceChildren(); };
   const tick = (G, ms) => { if (G.ptype === 'touch' && nook.prefs.haptics && win.navigator.userActivation?.hasBeenActive) try { win.navigator.vibrate?.(ms); } catch { /* no haptics */ } };
   const live = sig => !sig.aborted && !!nook.handle;
-  const invoke = (s, v, sig) => (live(sig) ? nook.commands.invoke(s.name, v, {source: 'strip'}) : null);
-  const fmt = (s, v) => { try { return s.format ? String(s.format(v)) : String(v); } catch { return String(v); } };
+  const invoke = (s, v, sig) => (live(sig) ? nook.apply(s, v, {source: 'strip'}) : null);
+  const fmt = (s, v) => { const f = paramsOf(s)[0]; try { return f ? fl.format(f, v) : String(v); } catch { return String(v); } };
   // the lab's gesture trace: what the recogniser decided, as events on the frame (only while `nook.trace` is set)
   const trace = (g, d) => { if (nook.trace) nook.dispatchEvent(new win.CustomEvent('x3ui-nook-trace', {detail: {x: g.x, y: g.y, x0: g.x0, y0: g.y0, phase: g.phase, mode: g.mode, slot: g.slot, ...d}})); };
   const present = (s, at, dir) => import('./present.js').then(m => m.present(nook, s, {ui, input: 'touch-tap', at, dir}));
@@ -282,8 +282,8 @@ export default function attach(nook) {
       // the point on the strip's edge nearest the handle, where a presentation that replaces the strip starts (it grows away from there)
       const stripAt = (g, along) => { const [x, y] = lineAt(g, along, g.sy - (X(g) ? g.b.away.y : g.b.away.x) * 28); return [{x, y}]; };
       const nDir = g => (g.b.away.y < 0 ? 'u' : g.b.away.y > 0 ? 'd' : g.b.away.x > 0 ? 'r' : 'l');
-      // an item that asks: a choice, a range, or a command with params (a toggle flips, a 2-option choice too)
-      const asks = s => !!s?.enabled && s.kind !== 'toggle' && (s.kind !== 'choice' || s.options.length > 2) && paramsOf(s).length > 0;
+      // an item that asks: a preference's value, or a command with params (a toggle flips, a 2-option choice too)
+      const asks = s => !!s?.enabled && s.type !== 'toggle' && (s.type !== 'choice' || s.options.length > 2) && paramsOf(s).length > 0;
       const group = s => s?.kind === 'group';
       // Draw the strip of `list` for the gesture's current origin and basis (the groups strip, the quick strip, or an
       // expanded group's items). Returns false when nothing fits.
@@ -318,7 +318,7 @@ export default function attach(nook) {
           if (s.icon) icon(s.icon, i);
           if (!s.icon || group(s)) el('span', 't', i).textContent = s.label; // a group, or an item without an icon, shows its name
           i.toggleAttribute('data-off', !s.enabled);
-          i.toggleAttribute('data-dot', s.kind === 'toggle' && !!s.checked);
+          i.toggleAttribute('data-dot', s.type === 'toggle' && !!s.value);
           i.toggleAttribute('data-more', asks(s) || group(s));
           return i;
         });
@@ -380,10 +380,10 @@ export default function attach(nook) {
         const s = g.slots[g.slot];
         let sub = '';
         if (!s) { /* cancel */ } else if (!s.enabled) sub = s.unavailable;
-        else if (s.kind === 'toggle') sub = T(s.checked ? 'On' : 'Off');
+        else if (s.type === 'toggle') sub = T(s.value ? 'On' : 'Off');
         else if (group(s)) sub = T(g.armed ? 'Slide inward' : 'Rest, then slide inward');
         else if (asks(s)) {
-          const cur = s.params ? '' : s.kind === 'choice' ? s.options.find(o => String(o.value) === String(s.value))?.label : fmt(s, s.value);
+          const cur = !s.pref ? '' : s.type === 'choice' ? read(s.options.find(o => String(o.value) === String(s.value))?.label) : fmt(s, s.value);
           const up = g.b.away.y < 0; // the options open away from the edge: up from the bottom edge, else inward
           sub = `${cur ? `${cur} · ` : ''}${T(g.armed ? (up ? 'Slide up' : 'Slide inward') : up ? 'Rest, then slide up' : 'Rest, then slide inward')}`;
         }
@@ -450,7 +450,7 @@ export default function attach(nook) {
       }
       // Rest, then slide up: the item's drag presentation starts here, where the finger is now.
       function expand(g, s) {
-        const fs = paramsOf(s), f = fs[0], cur = s.params ? read(f.default) : s.value;
+        const fs = paramsOf(s), f = fs[0], cur = s.pref ? s.value : read(f.default);
         const p = fs.length === 1 ? fl.presentation(f, {surface: 'nook', input: 'touch-drag'}) : 'panel';
         g.mode = 'drag'; g.item = s; g.commit = undefined; 
         // away from the thumb: across the way in, towards the middle of the screen (up, on a strip beside an edge middle)
@@ -459,7 +459,7 @@ export default function attach(nook) {
         tick(g, 12);
         g.strip.toggleAttribute('data-dim', true);
         g.ctl = p === 'drag' && fl.control(f, {presentation: 'drag', surface: 'nook', input: 'touch-drag', cell: cur, signal: g.ix.signal,
-          origin: {x: g.x, y: g.y}, inward: g.b.away, side: g.side, tick: () => tick(g, 5), set: v => { g.commit = s.params ? {[f.id]: v} : v; }});
+          origin: {x: g.x, y: g.y}, inward: g.b.away, side: g.side, tick: () => tick(g, 5), set: v => { g.commit = v; }});
         if (g.ctl) { layer.append(g.ctl); g.cap.hidden = true; fitCtl(g); }
         trace(g, {expand: p});
         updateStrip(g);
@@ -474,7 +474,7 @@ export default function attach(nook) {
           trace(g, {end: v === undefined ? 'cancel' : 'commit', value: v});
           if (v === undefined) return;
           const r = await invoke(s0, v, sig);
-          if (r?.ok && s0.kind === 'range') nook.say(`${s0.label}: ${fmt(s0, v)}`, {undo: () => nook.commands.invoke(s0.name, v0, {source: 'strip'})});
+          if (r?.ok && s0.pref && s0.type === 'range') nook.say(`${s0.label}: ${fmt(s0, v)}`, {undo: () => nook.apply(s0, v0, {source: 'strip'})});
         } else if (group(s)) {
           trace(g, {end: 'menu'}); // let go on a group: the menu
           nook.open('menu');

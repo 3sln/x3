@@ -10,6 +10,7 @@
 import {sheet as built} from '../../internal/driver.js';
 import {anchors} from '../../internal/anchors.js';
 import {inwardOf} from './position.js';
+import {valueText} from './model.js';
 
 export const LISTS_CSS = `
 .kn{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--x3-fg)}
@@ -63,11 +64,10 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
     let list;
     if (level === 'quick') list = nook.quick().map((s, i) => ({s, i}));
     else if (level === 'groups') list = nook.groups().map(g => ({g}));
-    else list = (nook.groups().find(g => g.name === group)?.items ?? []).map(s => ({s: nook.commands.get(s.name) ?? s}));
+    else list = (nook.groups().find(g => g.name === group)?.items ?? []).map(s => ({s: nook.item(s.name) ?? s}));
     return list.filter(r => !q || String((r.s ?? r.g).label ?? '').toLowerCase().includes(q));
   }
-  const valueOf = s => (s.kind === 'choice' ? s.options?.find(o => String(o.value) === String(s.value))?.label
-    : s.kind === 'range' && s.value != null ? (s.format ? s.format(s.value) : String(s.value)) : null);
+  const valueOf = s => valueText(s, (f, v) => nook.preferences.fields.format(f, v));
   const heading = () => (level === 'quick' ? T('Quick items') : level === 'groups' ? T('Groups') : String(nook.groups().find(g => g.name === group)?.label ?? ''));
 
   function render() {
@@ -87,8 +87,8 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
       const b = el('div', 'r', ...(row ? [icon, el('i', '', i < fit && i < 9 ? String(i + 1) : ''), el('span', '', String(s.label ?? ''))]
         : [el('i', '', i < 9 ? String(i + 1) : ''), icon, el('span', '', String(s.label ?? '')), ...(v ? [el('small', '', v)] : []), ...(g ? [el('small', '', '›')] : [])]));
       b.id = `kn-${i}`;
-      b.setAttribute('role', s.kind === 'toggle' ? 'menuitemcheckbox' : 'menuitem');
-      if (s.kind === 'toggle') b.setAttribute('aria-checked', String(!!s.checked));
+      b.setAttribute('role', s.type === 'toggle' ? 'menuitemcheckbox' : 'menuitem');
+      if (s.type === 'toggle') b.setAttribute('aria-checked', String(!!s.value));
       b.setAttribute('aria-posinset', String(i + 1));
       b.setAttribute('aria-setsize', String(n));
       if (g) b.setAttribute('aria-haspopup', 'menu');
@@ -141,9 +141,8 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
       on(win, 'pointerdown', e => { if (!e.composedPath().includes(card)) close(false); });
       on(win, 'blur', e => { if (e.target === win) close(false); });
       on(win, 'resize', render);
-      nook.commands.addEventListener('change', render);
-      nook.commands.addEventListener('registry', render);
-      ac.signal.addEventListener('abort', () => { nook.commands.removeEventListener('change', render); nook.commands.removeEventListener('registry', render); });
+      const offs = [nook.listen('change', render), nook.listen('registry', render)];
+      ac.signal.addEventListener('abort', () => offs.forEach(f => f()));
       enter(kind);
       menu.focus({preventScroll: true});
       return true;

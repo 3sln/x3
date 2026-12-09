@@ -100,13 +100,11 @@ function createSearch(ui, cmds) {
 
   // The command registry as a document source of its own (never in the registry: nothing to orphan).
   const reindexCommands = () => { cmdSource.ix = null; };
-  // a source may own commands (settings that are commands too): they show in that source's section only
-  const owned = name => sources().some(s => s.owns?.(name));
   const cmdSource = {
     id: 'commands', label: tr => tr('Commands'), order: 1000, minQuery: 0, engine: lexical(),
     documents: () => cmds.asSource().documents(),
-    toRow: d => { const s = cmds.get(d.id); return s?.enabled && !owned(s.name) ? commandRow(s) : null; },
-    suggest: () => cmds.list().filter(s => s.listed && s.label && s.enabled && !owned(s.name)).sort((a, b) => b.priority - a.priority).slice(0, 6).map(commandRow),
+    toRow: d => { const s = cmds.get(d.id); return s?.enabled ? commandRow(s) : null; },
+    suggest: () => cmds.list().filter(s => s.listed && s.label && s.enabled).sort((a, b) => b.priority - a.priority).slice(0, 6).map(commandRow),
   };
   cmds?.addEventListener('registry', reindexCommands);
   // The top hit comes only from available commands, and is decided in the same turn as the first paint.
@@ -115,7 +113,7 @@ function createSearch(ui, cmds) {
     search(text) {
       let best;
       for (const d of cmds.asSource().documents()) {
-        const s = cmds.get(d.id), r = s?.enabled && !owned(s.name) && score(text, prepare(d, {title: 1}), {title: 1});
+        const s = cmds.get(d.id), r = s?.enabled && score(text, prepare(d, {title: 1}), {title: 1});
         if (r && r.score >= 1.1 && (!best || r.score > best.r.score)) best = {s, r};
       }
       return best ? [{...commandRow(best.s), matches: best.r.matches}] : [];
@@ -124,11 +122,11 @@ function createSearch(ui, cmds) {
 
   const commandRow = s => cmdRow(cmds, s, {cmd: true, noRecent: true, group: s.group, gicon: s.groupIcon});
 
-  // A setting row (`row.setting`, from a source whose `events` is the settings driver) is changed right in the results:
+  // A preference row (`row.preference`, from a source whose `events` is the preferences driver) is changed right in the results:
   // its live control (switch, choice, slider: the fields driver's `row` presentation) sits beside the option.
-  const made = new WeakMap(); // prefs -> setting id -> {key, css, make}
+  const made = new WeakMap(); // prefs -> preference id -> {key, css, make}
   function controlOf(src, row) {
-    const prefs = src?.events, d = row.setting && prefs?.field?.(row.setting);
+    const prefs = src?.events, d = row.preference && prefs?.field?.(row.preference);
     if (!d || !prefs.fields?.presentation(d, {surface: 'row'})) return null;
     const byId = made.get(prefs) ?? made.set(prefs, new Map()).get(prefs);
     return byId.get(d.id) ?? byId.set(d.id, {key: d.id, css: prefs.fields.css.fields, make: signal => prefs.fields.control(d, {cell: prefs.cell(d.id), set: v => prefs.set(d.id, v), surface: 'row', signal})}).get(d.id);
@@ -171,8 +169,8 @@ function createSearch(ui, cmds) {
      * A pick over the registered sources: {sources?: ids, commands?: boolean, onPick(row, {source, doc}), ...pick options}.
      * `>` narrows to commands; the top hit is a command; each source is its own section. `commands: true`
      * needs the search installed with the commands driver. `defer(name)` takes a plain command's name to run once the host
-     * surface has closed (a host that closes on `onDone`); without it the command runs at once. A setting row (`row.setting`)
-     * from a source whose `events` is the settings driver carries its live control beside the option.
+     * surface has closed (a host that closes on `onDone`); without it the command runs at once. A preference row (`row.preference`)
+     * from a source whose `events` is the preferences driver carries its live control beside the option.
      */
     pick({sources: ids, commands: want, onPick, live, onPaint, defer, ...rest} = {}) {
       const withCommands = !!want && !!cmds;

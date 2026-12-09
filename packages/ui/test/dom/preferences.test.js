@@ -1,17 +1,17 @@
-// Fields and settings in the browser: the built-in controls (accessible, cell-driven, released on abort), custom
-// types, overrides and the resolver; the <x3ui-settings> screen (narrow push, wide panes, filter, save states,
-// links, the shortcuts entry); settings as a search source (change in place, the link action). Chromium, Firefox.
+// Fields and preferences in the browser: the built-in controls (accessible, cell-driven, released on abort), custom
+// types, overrides and the resolver; the <x3ui-preferences> screen (narrow push, wide panes, filter, save states,
+// links, the shortcuts entry); preferences as a search source (change in place, the link action). Chromium, Firefox.
 import {expect} from 'chai';
 import {install} from '../../src/core/install.js';
 import * as fieldsDrv from '../../src/compositions/adaptive-fields/index.js';
-import * as settingsDrv from '../../src/compositions/settings/index.js';
+import * as preferencesDrv from '../../src/compositions/preferences/index.js';
 import {install as installSearch} from '../../src/compositions/app-search/index.js';
 import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {dodoFor, defaultLoads} from '../../src/internal/dodo.js';
 import {dodo as makeDodo} from '@3sln/dodo';
-import settingsDemo from '../../../../deck/demos/settings.js';
+import preferencesDemo from '../../../../deck/demos/preferences.js';
 import fieldsDemo from '../../../../deck/demos/adaptive-fields.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -24,7 +24,7 @@ const tap = async el => {
 };
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 const ui = install(document);
-const sp = commandSystem(ui), fl = sp.fields, prefs = sp.settings;
+const sp = commandSystem(ui), fl = sp.fields, prefs = sp.preferences;
 const offs = [], els = [];
 afterEach(() => {
   offs.splice(0).forEach(f => f());
@@ -126,30 +126,30 @@ describe('fields: built-in controls', () => {
   });
 });
 
-describe('<x3ui-settings>', () => {
+describe('<x3ui-preferences>', () => {
   const reading = () => define([
     {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', keywords: ['font']},
-    {id: 'reader.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.settings', args: {id: 'reader.justify'}}},
-    {id: 'look.accent', label: 'Accent', group: 'Appearance', type: 'color', default: '#3366cc', link: '/settings#accent'},
+    {id: 'reader.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.preferences', args: {id: 'reader.justify'}}},
+    {id: 'look.accent', label: 'Accent', group: 'Appearance', type: 'color', default: '#3366cc', link: '/preferences#accent'},
   ]);
   const view = async (width, attrs = '') => {
     const host = put(document.createElement('div'));
     host.style.inlineSize = `${width}px`;
-    host.innerHTML = `<x3ui-settings ${attrs}></x3ui-settings>`;
+    host.innerHTML = `<x3ui-preferences ${attrs}></x3ui-preferences>`;
     const el = host.firstChild;
     await el.ready;
     return {el, $: s => el.shadowRoot.querySelector(s), $$: s => [...el.shadowRoot.querySelectorAll(s)]};
   };
   const shown = x => x.checkVisibility();
 
-  it('installing settings loads no dodo: it loads when the first screen renders', async () => {
+  it('installing preferences loads no dodo: it loads when the first screen renders', async () => {
     expect(defaultLoads()).to.equal(0);
     reading();
     await view(320);
     expect(defaultLoads()).to.equal(1);
   });
 
-  it('real input: focus and scroll stay on a control while settings are added, removed and reordered, and values change', async () => {
+  it('real input: focus and scroll stay on a control while preferences are added, removed and reordered, and values change', async () => {
     const offSkip = prefs.define({id: 'play.skip', label: 'Skip silence', group: 'Playback', type: 'toggle', default: false});
     define([
       {id: 'play.speed', label: 'Speed', group: 'Playback', type: 'range', min: 0.5, max: 3, step: 0.25, default: 1},
@@ -169,7 +169,7 @@ describe('<x3ui-settings>', () => {
     const boost = prefs.define({id: 'play.boost', label: 'Boost', group: 'Playback', type: 'toggle', default: false}); // add
     await sleep(0);
     expect(ids()).to.deep.equal(['play.skip', 'play.speed', 'play.gap', 'play.boost']);
-    offSkip(); // reorder: the setting above the slider moves below it
+    offSkip(); // reorder: the preference above the slider moves below it
     offs.push(prefs.define({id: 'play.skip', label: 'Skip silence', group: 'Playback', type: 'toggle', default: true}));
     await sleep(0);
     expect(ids()).to.deep.equal(['play.speed', 'play.gap', 'play.boost', 'play.skip']);
@@ -192,11 +192,11 @@ describe('<x3ui-settings>', () => {
     const mine = makeDodo(), seen = {n: 0};
     const passed = {...mine, reconcile: (...a) => (seen.n++, mine.reconcile(...a))};
     const u = install(f.contentDocument), fields = fieldsDrv.install(u);
-    const p = settingsDrv.install(u, {fields, dodo: passed});
+    const p = preferencesDrv.install(u, {fields, dodo: passed});
     offs.push(() => p.dispose());
     p.define({id: 'x.one', label: 'One', group: 'X', type: 'toggle', default: false});
-    f.contentDocument.body.innerHTML = '<x3ui-settings></x3ui-settings>';
-    const el = f.contentDocument.querySelector('x3ui-settings');
+    f.contentDocument.body.innerHTML = '<x3ui-preferences></x3ui-preferences>';
+    const el = f.contentDocument.querySelector('x3ui-preferences');
     await el.ready;
     expect(seen.n).to.be.above(0, 'the passed instance rendered the screen');
     expect(!!el.shadowRoot.querySelector('.row[data-id="x.one"] [role=switch]')).to.equal(true);
@@ -227,7 +227,7 @@ describe('<x3ui-settings>', () => {
     expect(v.el.shadowRoot.activeElement?.dataset.g).to.equal('Reading');
   });
 
-  it('wide: two panes, the open group beside the list; controls change the setting; the filter finds across groups', async () => {
+  it('wide: two panes, the open group beside the list; controls change the preference; the filter finds across groups', async () => {
     reading();
     const v = await view(900, 'group="Reading"');
     expect(shown(v.$('nav')) && shown(v.$('.pane'))).to.equal(true);
@@ -236,7 +236,7 @@ describe('<x3ui-settings>', () => {
     await until(() => sel.shadowRoot);
     sel.choose(sel.choices[2].value);
     expect(prefs.cell('reader.size').getValue()).to.equal('l');
-    expect(localStorage.getItem('x3ui:v1:app:app:settings:reader.size')).to.equal('"l"');
+    expect(localStorage.getItem('x3ui:v1:app:app:preferences:reader.size')).to.equal('"l"');
     await prefs.set('reader.justify', true);
     expect(v.$('.row[data-id="reader.justify"] [role=switch]').getAttribute('aria-checked')).to.equal('true', 'a control follows its cell');
     const f = v.$('.filter');
@@ -248,10 +248,10 @@ describe('<x3ui-settings>', () => {
     expect(v.$('.empty').textContent).to.contain('zzz');
   });
 
-  it('the screen shows no link icon on its rows; prefs.open still follows a setting\'s link (search and the palette use it)', async () => {
+  it('the screen shows no link icon on its rows; prefs.open still follows a preference\'s link (search and the palette use it)', async () => {
     reading();
     const ran = [];
-    offs.push(sp.commands.register({name: 'app.settings', label: 'Settings', listed: false, run: a => ran.push(a)}));
+    offs.push(sp.commands.register({name: 'app.preferences', label: 'Preferences', listed: false, run: a => ran.push(a)}));
     const v = await view(700, 'group="Reading"');
     expect(v.$$('.row .go'), 'a row points to itself: no link control').to.have.length(0);
     expect(v.$$('.row').length).to.be.above(0);
@@ -261,10 +261,10 @@ describe('<x3ui-settings>', () => {
     expect(prefs.cell('reader.justify').getValue()).to.equal(false, 'following the link did not change the value');
   });
 
-  it('the whole row operates the setting (real input): a tap on the label flips a toggle, a choice takes focus; nothing navigates', async () => {
+  it('the whole row operates the preference (real input): a tap on the label flips a toggle, a choice takes focus; nothing navigates', async () => {
     reading();
     const ran = [];
-    offs.push(sp.commands.register({name: 'app.settings', label: 'Settings', listed: false, run: a => ran.push(a)}));
+    offs.push(sp.commands.register({name: 'app.preferences', label: 'Preferences', listed: false, run: a => ran.push(a)}));
     for (const width of [320, 700]) {
       const v = await view(width, 'group="Reading"');
       const before = prefs.cell('reader.justify').getValue();
@@ -288,11 +288,11 @@ describe('<x3ui-settings>', () => {
     let fail = null, resolve = null;
     const val = cell(undefined), synced = {cell: () => val, set: (id, v) => new Promise((ok, no) => { resolve = () => { val.setValue(v); ok(); }; fail = no; })};
     const ed = {edited: 0, edit() { this.edited++; }};
-    const p = settingsDrv.install(u, {fields, stores: {synced}, keymap: ed});
-    p.define({id: 'sync.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', persist: 'synced'});
+    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local', keymap: ed});
+    p.define({id: 'sync.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', scope: 'account'});
     p.define({id: 'dev.dense', label: 'Compact', group: 'Reading', type: 'toggle', default: false});
-    f.contentDocument.body.innerHTML = '<x3ui-settings group="Reading" style="display:block;inline-size:900px"></x3ui-settings>';
-    const el = f.contentDocument.querySelector('x3ui-settings');
+    f.contentDocument.body.innerHTML = '<x3ui-preferences group="Reading" style="display:block;inline-size:900px"></x3ui-preferences>';
+    const el = f.contentDocument.querySelector('x3ui-preferences');
     await el.ready;
     const $ = s => el.shadowRoot.querySelector(s);
     expect($('.row[data-id="sync.size"] .where').textContent).to.equal('All your devices');
@@ -324,7 +324,7 @@ describe('<x3ui-settings>', () => {
   });
 });
 
-describe('settings in search', () => {
+describe('preferences in search', () => {
   const search = installSearch(ui, {commands: sp.commands});
   const rowsOf = p => [...p.list.querySelectorAll('.row')];
   const goOf = row => row.nextElementSibling?.matches('button.act') ? row.nextElementSibling : null; // the link button: the option's next sibling
@@ -332,20 +332,20 @@ describe('settings in search', () => {
   const key = (p, k, init = {}) => p.input.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true, ...init}));
   const mk = () => { const p = search.pick({commands: true, presentation: 'dialog'}); offs.push(() => p.dispose()); p.open(); return p; };
 
-  it('finds a setting by keyword, changes it in the same field, and shows it once (not again as a command)', async () => {
+  it('finds a preference by keyword, changes it in the same field, and shows it once (not again as a command)', async () => {
     define([
       {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', keywords: ['font']},
       {id: 'reader.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false},
     ]);
     offs.push(search.provide(prefs.source()));
-    expect(sp.commands.has('reader.size')).to.equal(true, 'a choice setting is a command too');
+    expect(sp.commands.has('reader.size')).to.equal(false, 'a preference is not a command');
     const p = mk();
     type(p, 'font');
     await until(() => rowsOf(p).length);
     const rows = rowsOf(p);
     expect(rows.map(r => r.querySelector('.t').textContent)).to.deep.equal(['Text size']);
     const sel = rows[0].closest('.line').querySelector('.ctl x3ui-select'); // the live control sits beside the option
-    expect(sel, 'the setting is changed right in the results').to.be.ok;
+    expect(sel, 'the preference is changed right in the results').to.be.ok;
     await until(() => sel.shadowRoot);
     expect(sel.selectedOption?.label ?? sel.textContent).to.contain('Medium');
     expect(rows[0].querySelector('.end').textContent).to.not.contain('Medium', 'the value is the control\'s, not repeated');
@@ -360,7 +360,7 @@ describe('settings in search', () => {
     p.open();
     type(p, 'justify');
     await until(() => rowsOf(p).length);
-    expect(rowsOf(p).length).to.equal(1, 'the toggle shows once, in Settings');
+    expect(rowsOf(p).length).to.equal(1, 'the toggle shows once, in Preferences');
     key(p, 'Enter');
     await until(() => prefs.cell('reader.justify').getValue() === true);
     expect(p.isOpen).to.equal(true, 'a toggle stays open');
@@ -368,12 +368,35 @@ describe('settings in search', () => {
     expect(rowsOf(p)[0].getAttribute('aria-checked')).to.equal('true', 'and repaints in place');
   });
 
-  it('a linked setting has a secondary action: the button beside its option and Mod+Enter open it where the app keeps it', async () => {
+  it('preferences keep their live control in their own section; commands run and never show a control', async () => {
+    define([{id: 'view.contrast', label: 'High contrast', group: 'View', type: 'toggle', default: false}]);
     const ran = [];
-    offs.push(sp.commands.register({name: 'app.settings', label: 'Open settings', listed: false, run: a => ran.push(a)}));
+    offs.push(sp.commands.register({name: 'view.check', label: 'Check contrast', group: 'View', run: () => ran.push('check')}));
+    offs.push(search.provide(prefs.source()));
+    const p = mk();
+    type(p, 'contrast');
+    expect(await until(() => rowsOf(p).some(r => r.textContent.includes('High contrast')) && rowsOf(p).some(r => r.textContent.includes('Check contrast'))), `both found: ${rowsOf(p).map(r => r.textContent).join(' | ')}`).to.equal(true);
+    const line = t => rowsOf(p).find(r => r.querySelector('.t')?.textContent === t).closest('.line');
+    expect(line('High contrast').querySelector('.ctl [role=switch]'), 'the preference: its switch').to.be.ok;
+    for (const r of rowsOf(p).filter(x => x.querySelector('.t')?.textContent === 'Check contrast')) {
+      expect(r.closest('.line')?.querySelector('.ctl') ?? null, 'a command: no control').to.equal(null);
+      expect(r.querySelector('.sw')).to.equal(null);
+      expect(r.hasAttribute('aria-checked')).to.equal(false);
+    }
+    const heads = [...p.list.querySelectorAll('.hd')].map(h => h.firstChild.textContent).join('|');
+    expect(heads).to.contain('Preferences');
+    expect(heads).to.contain('Commands');
+    line('High contrast').querySelector('.ctl [role=switch]').click();
+    expect(await until(() => prefs.cell('view.contrast').getValue() === true)).to.equal(true);
+    expect(ran).to.deep.equal([]);
+  });
+
+  it('a linked preference has a secondary action: the button beside its option and Mod+Enter open it where the app keeps it', async () => {
+    const ran = [];
+    offs.push(sp.commands.register({name: 'app.preferences', label: 'Open preferences', listed: false, run: a => ran.push(a)}));
     define([
-      {id: 'reader.night', label: 'Night mode', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.settings', args: {id: 'reader.night'}}},
-      {id: 'reader.font', label: 'Night font', group: 'Reading', type: 'text', default: 'Serif', command: false},
+      {id: 'reader.night', label: 'Night mode', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.preferences', args: {id: 'reader.night'}}},
+      {id: 'reader.font', label: 'Night font', group: 'Reading', type: 'text', default: 'Serif'},
     ]);
     offs.push(search.provide(prefs.source()));
     const p = mk();
@@ -381,10 +404,10 @@ describe('settings in search', () => {
     await until(() => rowsOf(p).length === 2);
     const [night, font] = rowsOf(p);
     const go = goOf(night);
-    expect(go.getAttribute('aria-label')).to.equal('Open Night mode in Settings');
+    expect(go.getAttribute('aria-label')).to.equal('Open Night mode in Preferences');
     expect(go.querySelector('x3ui-icon').getAttribute('key')).to.equal('go-to');
     expect(goOf(font)).to.equal(null, 'no link: no affordance');
-    expect(p.input.getAttribute('aria-description')).to.contain('opens the highlighted setting');
+    expect(p.input.getAttribute('aria-description')).to.contain('opens the highlighted preference');
     key(p, 'Enter', {ctrlKey: true});
     await sleep(0);
     expect(ran).to.deep.equal([{id: 'reader.night'}]);
@@ -399,13 +422,13 @@ describe('settings in search', () => {
     await until(() => rowsOf(p).some(r => r.textContent.includes('Sans')));
     key(p, 'Enter');
     await until(() => prefs.cell('reader.font').getValue() === 'Sans');
-    expect(prefs.cell('reader.font').getValue()).to.equal('Sans', 'a text setting is typed in the same field');
+    expect(prefs.cell('reader.font').getValue()).to.equal('Sans', 'a text preference is typed in the same field');
   });
 
-  it('real input: a tap on a linked toggle\'s label flips it and stays; only the button opens the app\'s settings', async () => {
+  it('real input: a tap on a linked toggle\'s label flips it and stays; only the button opens the app\'s preferences', async () => {
     const ran = [];
-    offs.push(sp.commands.register({name: 'app.settings', label: 'Open settings', listed: false, run: a => ran.push(a)}));
-    define([{id: 'reader.night', label: 'Night mode', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.settings', args: {id: 'reader.night'}}}]);
+    offs.push(sp.commands.register({name: 'app.preferences', label: 'Open preferences', listed: false, run: a => ran.push(a)}));
+    define([{id: 'reader.night', label: 'Night mode', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.preferences', args: {id: 'reader.night'}}}]);
     offs.push(search.provide(prefs.source()));
     const p = mk();
     type(p, 'night');
@@ -432,17 +455,17 @@ describe('settings in search', () => {
     const [linked, plain] = rowsOf(p);
     const go = goOf(linked);
     expect(go.localName, 'a button').to.equal('button');
-    expect(go.getAttribute('aria-label')).to.equal('Open Night two in Settings');
+    expect(go.getAttribute('aria-label')).to.equal('Open Night two in Preferences');
     expect(go.hasAttribute('aria-hidden'), 'seen by assistive tech').to.equal(false);
     expect(linked.contains(go), 'not inside the option').to.equal(false);
     expect(linked.querySelector('button,a,[tabindex]'), 'the option holds nothing interactive').to.equal(null);
     expect(go.previousElementSibling, 'a sibling right after the option').to.equal(linked);
     expect(linked.parentElement.getAttribute('role'), 'a presentational line, so the listbox owns options and groups').to.equal('presentation');
     expect(go.tabIndex, 'Tab from the field skips it (Mod+Enter and → are the keyboard route)').to.equal(-1);
-    expect(linked.getAttribute('aria-description')).to.equal('Has a settings page');
+    expect(linked.getAttribute('aria-description')).to.equal('Has a preferences page');
     expect(plain.hasAttribute('aria-description'), 'unlinked rows say nothing').to.equal(false);
     expect(goOf(plain)).to.equal(null);
-    expect(p.input.getAttribute('aria-description')).to.contain('opens the highlighted setting');
+    expect(p.input.getAttribute('aria-description')).to.contain('opens the highlighted preference');
     for (const o of p.list.querySelectorAll('[role=option]')) expect(o.querySelector('button'), 'no interactive descendant of an option').to.equal(null);
   });
 
@@ -462,26 +485,26 @@ describe('settings in search', () => {
   });
 });
 
-describe('settings: round-1 trial fixes', () => {
+describe('preferences: round-1 trial fixes', () => {
   it('a "#…" link-out navigates inside an iframe document instead of loading the embedding page', async () => {
     const f = document.body.appendChild(document.createElement('iframe'));
     els.push(f);
     const u = install(f.contentDocument), s = commandSystem(u);
-    s.settings.define([{id: 'x.size', label: 'Size', group: 'G', type: 'text', default: 'a', link: '#settings/size'}]);
+    s.preferences.define([{id: 'x.size', label: 'Size', group: 'G', type: 'text', default: 'a', link: '#preferences/size'}]);
     expect(f.contentWindow.location.href).to.equal('about:blank');
-    expect(s.settings.open('x.size')).to.equal(true);
+    expect(s.preferences.open('x.size')).to.equal(true);
     await sleep(50);
-    expect(f.contentWindow.location.hash).to.equal('#settings/size');
+    expect(f.contentWindow.location.hash).to.equal('#preferences/size');
     expect(f.contentWindow.location.href, 'still its own document').to.match(/^about:blank#/);
-    expect(location.hash, 'the parent did not move').to.not.equal('#settings/size');
+    expect(location.hash, 'the parent did not move').to.not.equal('#preferences/size');
   });
 
   it('RTL: the group chevrons and the Back arrow are mirrored', async () => {
-    define([{id: 'rt.size', label: 'Size', group: 'Reading', type: 'toggle', default: false, link: '#settings/size'}]);
+    define([{id: 'rt.size', label: 'Size', group: 'Reading', type: 'toggle', default: false, link: '#preferences/size'}]);
     const host = put(document.createElement('div'));
     host.dir = 'rtl';
     host.style.inlineSize = '320px';
-    host.innerHTML = '<x3ui-settings></x3ui-settings>';
+    host.innerHTML = '<x3ui-preferences></x3ui-preferences>';
     const el = host.firstChild;
     await el.ready;
     const scale = sel => getComputedStyle(el.shadowRoot.querySelector(sel)).scale;
@@ -493,7 +516,7 @@ describe('settings: round-1 trial fixes', () => {
   });
 });
 
-describe('settings: round-1 trial fixes (P5.30)', () => {
+describe('preferences: round-1 trial fixes (P5.30)', () => {
   const pageOf = async () => { // a document of its own (an iframe), the way a demo embeds an app
     const f = document.body.appendChild(document.createElement('iframe'));
     els.push(f);
@@ -505,7 +528,7 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     const box = host.appendChild(document.createElement('div'));
     if (host === document.body) els.push(box);
     box.style.inlineSize = `${width}px`;
-    box.innerHTML = `<x3ui-settings ${attrs}></x3ui-settings>`;
+    box.innerHTML = `<x3ui-preferences ${attrs}></x3ui-preferences>`;
     const el = box.firstChild;
     await el.ready;
     return {el, box, $: s => el.shadowRoot.querySelector(s), $$: s => [...el.shadowRoot.querySelectorAll(s)], row: id => el.shadowRoot.querySelector(`.row[data-id="${id}"]`)};
@@ -529,15 +552,15 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     const f = await pageOf();
     f.contentDocument.head.innerHTML = '<base href="http://localhost:9/elsewhere/">';
     const u = install(f.contentDocument), s = commandSystem(u);
-    s.settings.define([{id: 'l.size', label: 'Size', group: 'G', type: 'toggle', default: false, link: '#settings/size'}]);
-    f.contentDocument.body.innerHTML = '<x3ui-settings group="G"></x3ui-settings>';
-    const el = f.contentDocument.querySelector('x3ui-settings');
+    s.preferences.define([{id: 'l.size', label: 'Size', group: 'G', type: 'toggle', default: false, link: '#preferences/size'}]);
+    f.contentDocument.body.innerHTML = '<x3ui-preferences group="G"></x3ui-preferences>';
+    const el = f.contentDocument.querySelector('x3ui-preferences');
     await el.ready;
     expect(el.shadowRoot.querySelector('.go'), 'no link control on the screen').to.equal(null);
-    s.settings.open('l.size'); // the path search and the palette use
+    s.preferences.open('l.size'); // the path search and the palette use
     await sleep(80);
-    expect(f.contentWindow.location.href, 'the frame stays on its own document').to.match(/^about:blank#settings\/size$/);
-    expect(f.contentWindow.location.hash).to.equal('#settings/size');
+    expect(f.contentWindow.location.href, 'the frame stays on its own document').to.match(/^about:blank#preferences\/size$/);
+    expect(f.contentWindow.location.hash).to.equal('#preferences/size');
   });
 
   it('per-row reset: Reset appears once the value changed (no "Changed" word), 44px on touch; focus lands on the control', async () => {
@@ -573,7 +596,7 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     await until(all);
     all().click();
     const text = await confirmDialog(false);
-    expect(text).to.contain('Settings you changed: 2');
+    expect(text).to.contain('Preferences you changed: 2');
     expect(prefs.cell('p.size').getValue(), 'Cancel changed nothing').to.equal('l');
     expect(v.el.shadowRoot.activeElement, 'focus back on Reset all').to.equal(all());
     all().click();
@@ -584,7 +607,7 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     const undo = v.$('[data-f=undo]');
     expect(undo.textContent).to.equal('Undo reset');
     expect(v.el.shadowRoot.activeElement, 'focus on Undo').to.equal(undo);
-    expect(v.$('.live').textContent).to.equal('All settings reset');
+    expect(v.$('.live').textContent).to.equal('All preferences reset');
     undo.click();
     await until(() => prefs.cell('p.size').getValue() === 'l');
     expect(prefs.cell('p.dense').getValue()).to.equal(true);
@@ -609,7 +632,7 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
       await confirmDialog(true);
       await until(() => shown.length);
       expect(v.$('[data-f=undo]'), 'no inline Undo').to.equal(null);
-      expect(shown[0][0]).to.equal('All settings reset');
+      expect(shown[0][0]).to.equal('All preferences reset');
       expect(prefs.cell('p.dense').getValue()).to.equal(false);
       await shown[0][1].undo();
       expect(prefs.cell('p.dense').getValue()).to.equal(true);
@@ -640,10 +663,10 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
     let fail = null, ok = null;
     const val = cell(undefined), synced = {cell: () => val, set: (id, v) => new Promise((res, no) => { ok = () => { val.setValue(v); res(); }; fail = no; })};
-    const p = settingsDrv.install(u, {fields, stores: {synced}});
-    p.define({id: 'a.size', label: 'Text size', group: 'R', type: 'choice', options: SIZES, default: 'm', persist: 'synced', description: 'How large'});
-    f.contentDocument.body.innerHTML = '<x3ui-settings group="R"></x3ui-settings>';
-    const el = f.contentDocument.querySelector('x3ui-settings');
+    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    p.define({id: 'a.size', label: 'Text size', group: 'R', type: 'choice', options: SIZES, default: 'm', scope: 'account', description: 'How large'});
+    f.contentDocument.body.innerHTML = '<x3ui-preferences group="R"></x3ui-preferences>';
+    const el = f.contentDocument.querySelector('x3ui-preferences');
     await el.ready;
     const root = el.shadowRoot, $ = s => root.querySelector(s), sel = $('x3ui-select');
     await until(() => sel.shadowRoot);
@@ -719,8 +742,8 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     expect(cs.fontFamily).to.equal(page.fontFamily);
     expect(cs.fontSize, 'the system\'s control text, not the UA 13.33px').to.not.equal('13.3333px');
     expect(cs.color, 'the theme\'s colour, not the UA button colour').to.not.equal('rgb(0, 0, 0)').and.not.equal('rgb(255, 255, 255)');
-    expect(back.getAttribute('aria-label'), 'named in full').to.equal('Back to Settings');
-    expect(back.textContent.trim(), 'shown short').to.equal('Settings');
+    expect(back.getAttribute('aria-label'), 'named in full').to.equal('Back to Preferences');
+    expect(back.textContent.trim(), 'shown short').to.equal('Preferences');
     const b = back.getBoundingClientRect();
     expect(b.height).to.be.at.least(43.9);
     for (const y of [b.top + 2, b.bottom - 2]) expect(v.el.shadowRoot.elementFromPoint(b.left + 20, y)?.closest('.back'), `hit-testable at y=${Math.round(y)}`).to.equal(back);
@@ -769,11 +792,11 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     for (const t of ['s', 'si', 'siz']) { f.value = t; f.dispatchEvent(new Event('input')); }
     expect(live.textContent, 'debounced: nothing yet').to.equal('');
     await until(() => live.textContent, 1500);
-    expect(live.textContent).to.equal('Settings found: 2');
+    expect(live.textContent).to.equal('Preferences found: 2');
     expect(v.$$('.crumb').map(c => c.textContent).sort(), 'each result shows its group').to.deep.equal(['Look', 'Other']);
     f.value = 'zzz'; f.dispatchEvent(new Event('input'));
     await until(() => live.textContent.includes('zzz'), 1500);
-    expect(live.textContent).to.equal('No settings match “zzz”');
+    expect(live.textContent).to.equal('No preferences match “zzz”');
   });
 
   it('a slider\'s aria-valuetext uses format() while arrowing; a colour row shows its hex and a visible well border', async () => {
@@ -825,15 +848,36 @@ describe('settings: round-1 trial fixes (P5.30)', () => {
     } finally { window.visualViewport.removeEventListener('scroll', hold); window.visualViewport.removeEventListener('resize', hold); document.documentElement.style.removeProperty('--x3-keyboard-inset'); scrollTo(0, 0); }
   });
 
-  it('a synced setting without a synced store warns the app (development)', async () => {
-    const warned = [], real = console.warn;
-    console.warn = (...a) => warned.push(a.join(' '));
-    try { define([{id: 'w.syn', label: 'S', group: 'W', type: 'toggle', default: false, persist: 'synced'}]); } finally { console.warn = real; }
-    expect(warned.some(w => w.includes('w.syn') && w.includes('stores.synced'))).to.equal(true);
+  it('scope routes a preference to its store: a session scope (memoryStore) says where in the screen, keeps nothing on the device, and resets', async () => {
+    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    const session = preferencesDrv.memoryStore({where: 'Until you close this page'});
+    const p = preferencesDrv.install(u, {fields, app: 'scoped', stores: local => ({local, session}), scope: 'local'});
+    p.define([
+      {id: 's.offline', label: 'Work offline', group: 'S', type: 'toggle', default: false, scope: 'session'},
+      {id: 's.dense', label: 'Compact', group: 'S', type: 'toggle', default: false},
+    ]);
+    expect([p.field('s.offline').scope, p.field('s.dense').scope]).to.deep.equal(['session', 'local']);
+    expect(p.storeOf('s.offline')).to.equal(session);
+    f.contentDocument.body.innerHTML = '<x3ui-preferences group="S"></x3ui-preferences>';
+    const el = f.contentDocument.querySelector('x3ui-preferences');
+    await el.ready;
+    const $ = q => el.shadowRoot.querySelector(q);
+    expect($('.row[data-id="s.offline"] .where').textContent, 'the store\'s own words').to.equal('Until you close this page');
+    expect($('.row[data-id="s.dense"] .where'), 'the default scope says nothing').to.equal(null);
+    $('.row[data-id="s.offline"] [role=switch]').click();
+    await until(() => p.cell('s.offline').getValue() === true);
+    expect(session.cell('s.offline').getValue()).to.equal(true);
+    expect(f.contentWindow.localStorage.getItem('x3ui:v1:app:scoped:preferences:s.offline'), 'nothing on the device').to.equal(null);
+    await until(() => !!$('.row[data-id="s.offline"] .reset'));
+    $('.row[data-id="s.offline"] .reset').click();
+    await until(() => p.cell('s.offline').getValue() === false);
+    expect(session.cell('s.offline').getValue(), 'reset clears it from its store').to.equal(undefined);
+    expect(() => p.define({id: 's.x', label: 'X', type: 'toggle', default: false, scope: 'workspace'})).to.throw(TypeError, /scope "workspace" has no store/);
+    p.dispose(); u.dispose(); // Reset put focus on the switch: its tooltip timer must not outlive the frame
   });
 });
 
-describe('settings and fields demos', () => {
+describe('preferences and fields demos', () => {
   const run = async demo => {
     const ps = [], host = document.body.appendChild(document.createElement('div')), ac = new AbortController();
     els.push(host);
@@ -844,11 +888,11 @@ describe('settings and fields demos', () => {
   };
   afterEach(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui-demo:')) localStorage.removeItem(k); });
 
-  it('the settings demo covers every type with descriptions, and its synced store survives a reload', async () => {
+  it('the preferences demo covers every type with descriptions, and its synced store survives a reload', async () => {
     const mountOnce = async () => {
-      const m = await run(settingsDemo), f = m.c.querySelector('iframe');
-      await until(() => f.contentDocument.querySelector('x3ui-settings')?.shadowRoot?.querySelector('.grp'), 4000);
-      return {...m, f, el: f.contentDocument.querySelector('x3ui-settings')};
+      const m = await run(preferencesDemo), f = m.c.querySelector('iframe');
+      await until(() => f.contentDocument.querySelector('x3ui-preferences')?.shadowRoot?.querySelector('.grp'), 4000);
+      return {...m, f, el: f.contentDocument.querySelector('x3ui-preferences')};
     };
     const a = await mountOnce();
     const types = new Set();
@@ -914,7 +958,7 @@ describe('settings and fields demos', () => {
   });
 });
 
-describe('settings: trial round 2 (P5.34)', () => {
+describe('preferences: trial round 2 (P5.34)', () => {
   const pageOf = async () => {
     const f = document.body.appendChild(document.createElement('iframe'));
     els.push(f);
@@ -926,7 +970,7 @@ describe('settings: trial round 2 (P5.34)', () => {
     const box = host.appendChild(document.createElement('div'));
     if (host === document.body) els.push(box);
     box.style.inlineSize = `${width}px`;
-    box.innerHTML = `<x3ui-settings ${attrs}></x3ui-settings>`;
+    box.innerHTML = `<x3ui-preferences ${attrs}></x3ui-preferences>`;
     const el = box.firstChild;
     await el.ready;
     return {el, box, $: s => el.shadowRoot.querySelector(s), $$: s => [...el.shadowRoot.querySelectorAll(s)], row: id => el.shadowRoot.querySelector(`.row[data-id="${id}"]`)};
@@ -970,10 +1014,10 @@ describe('settings: trial round 2 (P5.34)', () => {
   it('Reset all: focus goes straight to Undo, never through the filter, while a slow store is still answering', async () => {
     const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
     const val = cell(undefined), synced = {cell: () => val, set: (id, x) => new Promise(r => setTimeout(() => { val.setValue(x); r(); }, 400))};
-    const p = settingsDrv.install(u, {fields, stores: {synced}});
-    p.define({id: 'a.on', label: 'Justify', group: 'R', type: 'toggle', default: false, persist: 'synced'});
-    f.contentDocument.body.innerHTML = '<x3ui-settings group="R"></x3ui-settings>';
-    const el = f.contentDocument.querySelector('x3ui-settings');
+    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    p.define({id: 'a.on', label: 'Justify', group: 'R', type: 'toggle', default: false, scope: 'account'});
+    f.contentDocument.body.innerHTML = '<x3ui-preferences group="R"></x3ui-preferences>';
+    const el = f.contentDocument.querySelector('x3ui-preferences');
     await el.ready;
     const root = el.shadowRoot, $ = s => root.querySelector(s);
     await p.set('a.on', true);
@@ -985,7 +1029,7 @@ describe('settings: trial round 2 (P5.34)', () => {
     expect(seen, 'focus never rests on the filter').to.not.include('filter');
     expect(seen[0], 'Undo has focus at once').to.equal('undo');
     expect($('[data-f=undo]'), 'and stays until the next edit').to.not.equal(null);
-    await until(() => $('.live').textContent === 'All settings reset');
+    await until(() => $('.live').textContent === 'All preferences reset');
     p.dispose();
   });
 
@@ -993,13 +1037,13 @@ describe('settings: trial round 2 (P5.34)', () => {
     const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
     let offline = false;
     const val = new Map(), synced = {cell: id => val.get(id) ?? val.set(id, cell(undefined)).get(id), set: (id, x) => new Promise((ok, no) => setTimeout(() => (offline ? no(new Error('you are offline')) : (synced.cell(id).setValue(x), ok())), 20))};
-    const p = settingsDrv.install(u, {fields, stores: {synced}});
+    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
     p.define([
-      {id: 's.on', label: 'Synced', group: 'R', type: 'toggle', default: false, persist: 'synced'},
+      {id: 's.on', label: 'Synced', group: 'R', type: 'toggle', default: false, scope: 'account'},
       {id: 'l.on', label: 'Local', group: 'R', type: 'toggle', default: false},
     ]);
-    f.contentDocument.body.innerHTML = '<x3ui-settings group="R"></x3ui-settings>';
-    const el = f.contentDocument.querySelector('x3ui-settings');
+    f.contentDocument.body.innerHTML = '<x3ui-preferences group="R"></x3ui-preferences>';
+    const el = f.contentDocument.querySelector('x3ui-preferences');
     await el.ready;
     const $ = s => el.shadowRoot.querySelector(s), live = () => $('.live').textContent;
     await p.set('s.on', true); await p.set('l.on', true);
@@ -1007,9 +1051,9 @@ describe('settings: trial round 2 (P5.34)', () => {
     offline = true;
     $('[data-f=all]').click();
     await confirmIn(f.contentDocument);
-    await until(() => live().startsWith('Settings not reset'));
-    expect(live()).to.equal('Settings not reset: 1 (you are offline)');
-    expect($('.foot').textContent).to.contain('Settings not reset: 1 (you are offline)');
+    await until(() => live().startsWith('Preferences not reset'));
+    expect(live()).to.equal('Preferences not reset: 1 (you are offline)');
+    expect($('.foot').textContent).to.contain('Preferences not reset: 1 (you are offline)');
     expect(p.cell('s.on').getValue(), 'the refused one still holds its value').to.equal(true);
     expect(p.cell('l.on').getValue(), 'the local one reset').to.equal(false);
     expect($('.row[data-id="s.on"] .meta.on .reset'), 'Reset stays on the refused row').to.not.equal(null);
@@ -1022,16 +1066,16 @@ describe('settings: trial round 2 (P5.34)', () => {
   it('when every reset is refused there is no Undo, and focus goes to the failed control', async () => {
     const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
     const val = cell(true), synced = {cell: () => val, set: () => new Promise((ok, no) => setTimeout(() => no(new Error('you are offline')), 20))};
-    const p = settingsDrv.install(u, {fields, stores: {synced}});
-    p.define({id: 's.on', label: 'Synced', group: 'R', type: 'toggle', default: false, persist: 'synced'});
-    f.contentDocument.body.innerHTML = '<x3ui-settings group="R"></x3ui-settings>';
-    const el = f.contentDocument.querySelector('x3ui-settings');
+    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    p.define({id: 's.on', label: 'Synced', group: 'R', type: 'toggle', default: false, scope: 'account'});
+    f.contentDocument.body.innerHTML = '<x3ui-preferences group="R"></x3ui-preferences>';
+    const el = f.contentDocument.querySelector('x3ui-preferences');
     await el.ready;
     const $ = s => el.shadowRoot.querySelector(s);
     await until(() => $('[data-f=all]'));
     $('[data-f=all]').click();
     await confirmIn(f.contentDocument);
-    await until(() => $('.live').textContent.startsWith('Settings not reset'));
+    await until(() => $('.live').textContent.startsWith('Preferences not reset'));
     await until(() => !$('[data-f=undo]'));
     expect(el.shadowRoot.activeElement, 'focus on the failed control').to.equal($('.row [role=switch]'));
     p.dispose();
@@ -1084,7 +1128,7 @@ describe('fields: trial round 2 (P5.34)', () => {
   });
 });
 
-describe('settings and fields demos: trial round 2 (P5.34)', () => {
+describe('preferences and fields demos: trial round 2 (P5.34)', () => {
   const run = async demo => {
     const ps = [], host = document.body.appendChild(document.createElement('div')), ac = new AbortController();
     els.push(host);
@@ -1094,15 +1138,15 @@ describe('settings and fields demos: trial round 2 (P5.34)', () => {
     return {c, host, stop: () => ac.abort()};
   };
   afterEach(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui-demo:')) localStorage.removeItem(k); });
-  const mountSettings = async () => {
-    const m = await run(settingsDemo), f = m.c.querySelector('iframe');
-    await until(() => f.contentDocument.querySelector('x3ui-settings')?.shadowRoot?.querySelector('.grp'), 4000);
-    return {...m, f, doc: f.contentDocument, el: f.contentDocument.querySelector('x3ui-settings')};
+  const mountPreferences = async () => {
+    const m = await run(preferencesDemo), f = m.c.querySelector('iframe');
+    await until(() => f.contentDocument.querySelector('x3ui-preferences')?.shadowRoot?.querySelector('.grp'), 4000);
+    return {...m, f, doc: f.contentDocument, el: f.contentDocument.querySelector('x3ui-preferences')};
   };
   const change = (input, value) => { input.value = value; input.dispatchEvent(new Event('change', {bubbles: true})); };
 
-  it('the settings demo\'s sample page follows every setting live', async () => {
-    const a = await mountSettings(), art = a.doc.querySelector('article'), row = id => a.el.shadowRoot.querySelector(`.row[data-id=${id}]`);
+  it('the preferences demo\'s sample page follows every preference live', async () => {
+    const a = await mountPreferences(), art = a.doc.querySelector('article'), row = id => a.el.shadowRoot.querySelector(`.row[data-id=${id}]`);
     a.el.group = 'Reading';
     await until(() => row('zoom'));
     change(row('zoom').querySelector('input'), '2');
@@ -1124,7 +1168,7 @@ describe('settings and fields demos: trial round 2 (P5.34)', () => {
 
   it('a demo frame partly under the fold opens its select on the first tap, and the popup ends up in view', async () => {
     window.scrollTo(0, 0);
-    const a = await mountSettings();
+    const a = await mountPreferences();
     a.host.style.marginTop = `${Math.round(innerHeight * 0.45)}px`;
     a.host.style.paddingBottom = '120vh'; // the page scrolls: the frame is partly below the fold
     a.el.group = 'Reading';
@@ -1149,18 +1193,18 @@ describe('settings and fields demos: trial round 2 (P5.34)', () => {
     a.stop();
   });
 
-  it('the settings demo answers its link: it opens the setting\'s group and flashes the row', async () => {
-    const a = await mountSettings();
+  it('the preferences demo answers its link: it opens the preference\'s group and flashes the row', async () => {
+    const a = await mountPreferences();
     a.el.group = 'Reading';
     await until(() => a.el.shadowRoot.querySelector('h2')?.textContent === 'Reading');
-    a.f.contentWindow.location.hash = '#settings/theme';
+    a.f.contentWindow.location.hash = '#preferences/theme';
     await until(() => a.el.group === 'Appearance');
     expect(await until(() => a.el.shadowRoot.querySelector('.row[data-id=theme]')?.getAnimations().length > 0, 3000), 'the destination row flashes').to.equal(true);
     a.stop();
   });
 
   it('the demo\'s Work offline checkbox is 24px with a 44px target', async () => {
-    const a = await mountSettings(), box = a.doc.querySelector('.off').getBoundingClientRect(), label = a.doc.querySelector('.off').closest('label').getBoundingClientRect();
+    const a = await mountPreferences(), box = a.doc.querySelector('.off').getBoundingClientRect(), label = a.doc.querySelector('.off').closest('label').getBoundingClientRect();
     expect(box.width).to.be.at.least(24);
     expect(box.height).to.be.at.least(24);
     expect(label.height).to.be.at.least(44);
@@ -1214,7 +1258,7 @@ describe('settings and fields demos: trial round 2 (P5.34)', () => {
   });
 });
 
-describe('settings: trial round 3 (P5.36)', () => {
+describe('preferences: trial round 3 (P5.36)', () => {
   const pageOf = async () => {
     const f = document.body.appendChild(document.createElement('iframe'));
     els.push(f);
@@ -1232,7 +1276,7 @@ describe('settings: trial round 3 (P5.36)', () => {
     const box = document.body.appendChild(document.createElement('div'));
     els.push(box);
     box.style.inlineSize = `${width}px`;
-    box.innerHTML = `<x3ui-settings ${attrs}></x3ui-settings>`;
+    box.innerHTML = `<x3ui-preferences ${attrs}></x3ui-preferences>`;
     const el = box.firstChild;
     await el.ready;
     return {el, box, $: s => el.shadowRoot.querySelector(s), row: id => el.shadowRoot.querySelector(`.row[data-id="${id}"]`)};
@@ -1260,24 +1304,24 @@ describe('settings: trial round 3 (P5.36)', () => {
     define({id: 'f.on', label: 'Night', group: 'Look', type: 'toggle', default: false});
     const v = await mountIn(700, 'group="Look"'), input = v.$('.filter');
     expect(input.labels.length, 'no label element').to.equal(0);
-    expect(input.getAttribute('aria-label')).to.equal('Filter settings');
-    expect(input.placeholder).to.equal('Filter settings');
+    expect(input.getAttribute('aria-label')).to.equal('Filter preferences');
+    expect(input.placeholder).to.equal('Filter preferences');
     expect(v.$('.flab x3ui-icon.si')).to.not.equal(null);
     input.value = 'night';
     input.dispatchEvent(new Event('input', {bubbles: true}));
-    expect(input.getAttribute('aria-label'), 'while typing too').to.equal('Filter settings');
+    expect(input.getAttribute('aria-label'), 'while typing too').to.equal('Filter preferences');
   });
 
   it('an edit made while Reset all is still saving ends the inline Undo once the reset settles', async () => {
     const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
     const val = cell(undefined), synced = {cell: () => val, set: (id, x) => new Promise(r => setTimeout(() => { val.setValue(x); r(); }, 300))};
-    const p = settingsDrv.install(u, {fields, stores: {synced}});
+    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
     p.define([
-      {id: 'a.on', label: 'Justify', group: 'R', type: 'toggle', default: false, persist: 'synced'},
+      {id: 'a.on', label: 'Justify', group: 'R', type: 'toggle', default: false, scope: 'account'},
       {id: 'l.on', label: 'Local', group: 'R', type: 'toggle', default: false},
     ]);
-    f.contentDocument.body.innerHTML = '<x3ui-settings group="R"></x3ui-settings>';
-    const el = f.contentDocument.querySelector('x3ui-settings');
+    f.contentDocument.body.innerHTML = '<x3ui-preferences group="R"></x3ui-preferences>';
+    const el = f.contentDocument.querySelector('x3ui-preferences');
     await el.ready;
     const root = el.shadowRoot, $ = s => root.querySelector(s);
     await p.set('a.on', true);
@@ -1286,7 +1330,7 @@ describe('settings: trial round 3 (P5.36)', () => {
     await confirmIn(f.contentDocument);
     expect($('[data-f=undo]'), 'Undo while it is saving').to.not.equal(null);
     $('.row[data-id="l.on"] [role=switch]').click(); // an edit while the reset is still saving
-    await until(() => $('.live').textContent === 'All settings reset');
+    await until(() => $('.live').textContent === 'All preferences reset');
     await sleep(60);
     expect($('[data-f=undo]'), 'the edit ended Undo once the reset settled').to.equal(null);
     expect(p.cell('l.on').getValue(), 'and the edit stands').to.equal(true);
@@ -1294,7 +1338,7 @@ describe('settings: trial round 3 (P5.36)', () => {
   });
 });
 
-describe('settings and fields demos: trial round 3 (P5.36)', () => {
+describe('preferences and fields demos: trial round 3 (P5.36)', () => {
   const run = async demo => {
     const ps = [], host = document.body.appendChild(document.createElement('div')), ac = new AbortController();
     els.push(host);
@@ -1304,10 +1348,10 @@ describe('settings and fields demos: trial round 3 (P5.36)', () => {
     return {c, host, stop: () => ac.abort()};
   };
   afterEach(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui-demo:')) localStorage.removeItem(k); });
-  const mountSettings = async () => {
-    const m = await run(settingsDemo), f = m.c.querySelector('iframe');
-    await until(() => f.contentDocument.querySelector('x3ui-settings')?.shadowRoot?.querySelector('.grp'), 4000);
-    return {...m, f, doc: f.contentDocument, el: f.contentDocument.querySelector('x3ui-settings')};
+  const mountPreferences = async () => {
+    const m = await run(preferencesDemo), f = m.c.querySelector('iframe');
+    await until(() => f.contentDocument.querySelector('x3ui-preferences')?.shadowRoot?.querySelector('.grp'), 4000);
+    return {...m, f, doc: f.contentDocument, el: f.contentDocument.querySelector('x3ui-preferences')};
   };
   // another tab's write: its storage event reaches this page's window (the same key the demo's pretend server uses)
   const elsewhere = (a, id, value) => {
@@ -1316,8 +1360,8 @@ describe('settings and fields demos: trial round 3 (P5.36)', () => {
     w.dispatchEvent(new w.StorageEvent('storage', {key, oldValue: old, newValue: value === undefined ? null : JSON.stringify(value), storageArea: w.localStorage}));
   };
 
-  it('a synced setting changed in another tab shows at once in this one (the row, the cell and the sample), and a reset there does too', async () => {
-    const a = await mountSettings(), art = a.doc.querySelector('article'), row = id => a.el.shadowRoot.querySelector(`.row[data-id=${id}]`);
+  it('a synced preference changed in another tab shows at once in this one (the row, the cell and the sample), and a reset there does too', async () => {
+    const a = await mountPreferences(), art = a.doc.querySelector('article'), row = id => a.el.shadowRoot.querySelector(`.row[data-id=${id}]`);
     a.el.group = 'Reading';
     await until(() => row('size'));
     elsewhere(a, 'size', 'l');
@@ -1335,8 +1379,8 @@ describe('settings and fields demos: trial round 3 (P5.36)', () => {
     a.stop();
   });
 
-  it('the settings demo\'s sample page follows Theme: dark darkens the page and lightens its text, light restores them', async () => {
-    const a = await mountSettings(), art = a.doc.querySelector('article'), w = a.f.contentWindow;
+  it('the preferences demo\'s sample page follows Theme: dark darkens the page and lightens its text, light restores them', async () => {
+    const a = await mountPreferences(), art = a.doc.querySelector('article'), w = a.f.contentWindow;
     a.el.group = 'Appearance';
     await until(() => a.el.shadowRoot.querySelector('.row[data-id=theme] x3ui-select')?.shadowRoot);
     const theme = a.el.shadowRoot.querySelector('.row[data-id=theme] x3ui-select'), pick = label => theme.choose(theme.choices.find(o => o.label === label).value);

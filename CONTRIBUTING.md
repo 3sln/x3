@@ -21,7 +21,7 @@ Run the docs as the [README](README.md) describes.
 5. **Write a card and a demo.** Both are required (see below).
 6. **Run the checks** (below).
 
-Core, the drivers and leaf controls don't use dodo. A composition that renders a list which changes while someone works in it (the settings screen, the keymap editor) renders with dodo through `src/internal/dodo.js`: `dodoFor(options.dodo)` gives the app's instance, else one shared instance loaded on first render. Take `dodo` as an install option. Apps built on dodo use these elements and sheets unchanged.
+Core, the drivers and leaf controls don't use dodo. A composition that renders a list which changes while someone works in it (the preferences screen, the keymap editor) renders with dodo through `src/internal/dodo.js`: `dodoFor(options.dodo)` gives the app's instance, else one shared instance loaded on first render. Take `dodo` as an install option. Apps built on dodo use these elements and sheets unchanged.
 
 ## Card and demo
 
@@ -112,12 +112,12 @@ Knob changes last until you reload; **Reset knobs** restores the defaults.
 
 | Item | Shape | Release on it | Rest, then slide in | Hold Alt + digit |
 |---|---|---|---|---|
-| Speed | choice, 5 options | options replace the strip | options inward of the finger | options numbered 1–5 |
-| Volume | range, 0–100 by 5 | − and + around a slider | value bubble; up is more | value; ← → (Shift ×10), let go of Alt to set |
-| Sleep timer | three parameters | panel, Run at your thumb | "Let go to choose", then the panel | panel at the nook |
-| Chapter | choice, 12 options | the menu asks | "Let go to choose", then the menu | the menu asks |
-| Repeat | toggle | flips | flips on release | flips |
-| Bookmark with a note | text | the menu asks | "Let go to choose", then the menu | the menu asks |
+| Speed | preference, choice, 5 options | options replace the strip | options inward of the finger | options numbered 1–5 |
+| Volume | preference, range, 0–100 by 5 | − and + around a slider | value bubble; up is more | value; ← → (Shift ×10), let go of Alt to set |
+| Sleep timer | command, three parameters | panel, Run at your thumb | "Let go to choose", then the panel | panel at the nook |
+| Chapter | command, one choice parameter, 12 options | the menu asks | "Let go to choose", then the menu | the menu asks |
+| Repeat | preference, toggle | flips | flips on release | flips |
+| Bookmark with a note | command, one text parameter | the menu asks | "Let go to choose", then the menu | the menu asks |
 
 Phones show four to six quick items by width; on a narrow phone the last ones (Repeat, Bookmark) are in the menu instead.
 

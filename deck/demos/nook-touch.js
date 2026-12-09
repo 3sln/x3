@@ -73,7 +73,7 @@ export default driver => {
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = installOnDevice(doc, {app: 'nook-touch-demo'}), {commands, settings} = commandSystem(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster, tutorial: tutorial({
+    const ui = installOnDevice(doc, {app: 'nook-touch-demo'}), {commands, preferences} = commandSystem(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, preferences, toast: toaster, tutorial: tutorial({
       steps: [{id: 'speed', target: {command: 'player.speed'}, title: 'Speed lives here', body: 'Listening faster or slower is one tap away. Set it per book, or for everything.'}], // the app's own step
     })});
     const replay = Object.assign(container.ownerDocument.createElement('button'), {type: 'button', className: 'x3-secondary', textContent: 'Replay tour'});
@@ -85,8 +85,8 @@ export default driver => {
     const watch = new win.ResizeObserver(room);
     bars.forEach(b => watch.observe(b));
     room();
-    // the player's state is cells: the commands read them, so the strip and the seek bar always agree
-    const pos = cell(1520), playing = cell(false), speed = cell(1), dark = cell(false);
+    // the player's state is cells: commands start from them (seek's time starts at the position), so the strip and the seek bar agree
+    const pos = cell(1520), playing = cell(false), speed = cell(1);
     let hits = 0;
     const clock = v => `${Math.floor(v / 3600)}:${String(Math.floor(v / 60) % 60).padStart(2, '0')}:${String(Math.floor(v % 60)).padStart(2, '0')}`;
     const seekBar = $('.seek');
@@ -129,15 +129,16 @@ export default driver => {
       {name: 'player.toggle', label: derive([playing], p => (p ? 'Pause' : 'Play')), icon: derive([playing], p => (p ? 'pause' : 'play')), group: 'Now playing', quick: 99,
         run: () => playing.update(p => !p)},
       {name: 'player.back', label: 'Back 15 seconds', icon: 'replay', group: 'Now playing', quick: 90, run: () => setPos(pos.getValue() - 15)},
-      {name: 'player.seek', kind: 'range', label: 'Seek', icon: 'waveform', group: 'Now playing', quick: 85, min: 0, max: LEN, step: 5,
-        value: pos, format: clock, run: v => setPos(v)},
-      {name: 'player.speed', kind: 'choice', label: 'Speed', icon: 'speed', group: 'Now playing', quick: 70, value: speed,
-        options: [0.8, 1, 1.25, 1.5, 2].map(v => ({value: v, label: `${v}×`})), run: v => speed.setValue(v)},
-      {name: 'view.dark', kind: 'toggle', label: 'Dark reading', icon: 'dark', group: 'View', quick: 40, value: dark, run: v => dark.setValue(v)},
+      {name: 'player.seek', label: 'Seek', icon: 'waveform', group: 'Now playing', quick: 85, run: ({time}) => setPos(time),
+        params: [{id: 'time', label: 'Seek', type: 'range', min: 0, max: LEN, step: 5, format: clock, default: pos}]},
+      {name: 'player.speed', label: 'Speed', icon: 'speed', group: 'Now playing', quick: 70, run: ({rate}) => speed.setValue(rate),
+        params: [{id: 'rate', label: 'Speed', type: 'choice', default: speed, options: [0.8, 1, 1.25, 1.5, 2].map(v => ({value: v, label: `${v}×`}))}]},
       {name: 'player.bookmark', label: 'Bookmark here', icon: 'bookmark', group: 'Now playing', quick: 30, run: () => say(`Bookmarked at ${clock(pos.getValue())}.`)},
       {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', run: () => go('library')},
       {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', run: () => go('search')},
-    ]));
+    ]),
+    // a preference with `quick` is a nook item too: a switch that flips in the strip
+    preferences.define({id: 'view.dark', label: 'Dark reading', icon: 'dark', group: 'View', type: 'toggle', default: false, quick: 40}));
     // what just happened, in words (the commands themselves just change the app)
     const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
     on(commands, 'invoke', ({detail: d}) => d.source === 'strip' && say(`${commands.get(d.name).label} ran from the quick strip. ${d.name === 'player.back'
@@ -146,7 +147,7 @@ export default driver => {
     more.addEventListener('click', () => n.openMenu({anchor: more}), {signal});
     on(n.frame, 'x3ui-nook-change', () => { if (n.frame.position !== spot) { spot = n.frame.position; say(`Moved to the ${spot.replace('-center', ' edge').replace('-', ' ')}. Swipes now run along that edge, and the menu opens away from it.`); } });
     on(n.frame, 'x3ui-nook-open', ({detail: {view}}) => view === 'menu' ? say('The menu: everything the app can do, grouped. A tap and a diagonal swipe both open it.')
-      : view === 'options' && say('Nook options: your own settings for the nook (side, sensitivity, vibration). Apps can\'t add to it.'));
+      : view === 'options' && say('Nook options: your own preferences for the nook (side, sensitivity, vibration). Apps can\'t add to it.'));
     let spot = n.frame?.position;
     paint();
     // Removing an iframe unloads its document without disconnecting its elements: disconnect the app first.

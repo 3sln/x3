@@ -34,7 +34,7 @@ export default driver => {
     fit();
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
-    const ui = install(doc, {app: 'nook-desktop-demo'}), {commands, bindings, settings} = commandSystem(ui), keymap = km.install(ui, {commands}), toaster = toast.install(ui), search = appSearch.install(ui, {commands}), n = nook.install(ui, {commands, settings, keymap, toast: toaster, search, tutorial: tutorial({
+    const ui = install(doc, {app: 'nook-desktop-demo'}), {commands, bindings, preferences} = commandSystem(ui), keymap = km.install(ui, {commands}), toaster = toast.install(ui), search = appSearch.install(ui, {commands}), n = nook.install(ui, {commands, preferences, keymap, toast: toaster, search, tutorial: tutorial({
       steps: [{id: 'study', target: {command: 'deck.study'}, title: 'Study starts here', body: 'Pick a deck, then Study now. The quick items become the grading bar.'}], // the app's own step
     })});
     const replay = Object.assign(outer.createElement('button'), {type: 'button', className: 'x3-secondary', textContent: 'Replay tour'});
@@ -45,7 +45,7 @@ export default driver => {
       `Click the nook, the quarter circle in the bottom right corner over the status bar: everything the app can do, with the quick items in the top row. Or click inside the app, then hold ${alt} for half a second: the quick items appear by the nook, numbered. Press <kbd>1</kbd> while holding to study.`,
       `In the session, <b>Show answer</b> (or ${k('Space')}) shows the answer and the quick items (or ${k('Alt+1')} … ${k('Alt+4')}) grade it.`,
       `Press <kbd>g</kbd> and wait: the keys that can follow appear by the nook. Press <kbd>2</kbd> to go to Kanji.`,
-      'Open the menu and type <kbd>size</kbd>: the app\'s settings answer next to its commands, and <b>Card size</b> changes right in its row.',
+      'Open the menu and type <kbd>size</kbd>: the app\'s preferences answer next to its commands, and <b>Card size</b> changes right in its row.',
       'Press <kbd>?</kbd> for the shortcuts, pick <b>Study now</b> and record a new key. It works at once, and the app remembers it.',
       'Right-click the nook and choose <b>Move nook</b>: arrow keys pick a spot, <kbd>Enter</kbd> places it. The status bar pads itself to match.'), wrap);
     const say = narrate();
@@ -98,7 +98,7 @@ export default driver => {
     const end = () => { session?.(); session = null; paint(); say('Session over: the quick strip has the deck\'s items again.'); };
     function study() {
       i = 0; revealed = false;
-      const grade = g => () => { revealed = false; if (++i >= Math.min(deck.cards.length, settings.cell('cards.limit').getValue())) end(); else paint(); };
+      const grade = g => () => { revealed = false; if (++i >= Math.min(deck.cards.length, preferences.cell('cards.limit').getValue())) end(); else paint(); };
       session = n.scope('study', [
         {name: 'study.reveal', label: 'Show answer', icon: 'show', group: 'Study', keys: ['Space'], disabled: when(s => s.revealed && 'Already shown'), run: reveal},
         ...['Again', 'Hard', 'Good', 'Easy'].map((label, j) => ({name: `study.${label.toLowerCase()}`, label, icon: ['replay', 'flag', 'success', 'star'][j], group: 'Study',
@@ -118,14 +118,14 @@ export default driver => {
     on(f, 'x3ui-nook-open', e => e.detail.view === 'quick' && say('Holding Alt shows the quick items, numbered from the left like your digit row. Press a digit while holding, or Alt+digit any time.'));
     on(keymap, 'sequence', e => e.detail?.candidates && say(`${e.detail.prefix} is waiting for the next key, with no time limit; Escape cancels. The hints beside the nook list what can follow.`));
     on(keymap, 'change', () => doc.querySelector('x3ui-keymap-editor') && say('Your new shortcut works now, shows in every hint, and is saved for this app.')); // only while the editor is open: loading saved keys says nothing
-    // the app's settings: the menu's search finds them and changes them in place (type "card size" or "count")
-    offs.push(settings.define([
-      {id: 'cards.size', label: 'Card size', group: 'Cards', type: 'choice', default: 'm', keywords: ['font', 'text'], options: [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}], command: false},
-      {id: 'cards.count', label: 'Show card count', group: 'Cards', type: 'toggle', default: true, command: false},
-      {id: 'cards.limit', label: 'Cards per session', group: 'Cards', type: 'range', min: 1, max: 3, step: 1, default: 3, command: false},
-    ]), search.provide(settings.source()));
-    const look = () => { $('.card').style.fontSize = {s: '1rem', m: '', l: '1.9rem'}[settings.cell('cards.size').getValue()]; $('.card small').hidden = !settings.cell('cards.count').getValue(); };
-    for (const id of ['cards.size', 'cards.count']) offs.push(settings.cell(id).onDirty(look));
+    // the app's preferences: the menu's search finds them and changes them in place (type "card size" or "count")
+    offs.push(preferences.define([
+      {id: 'cards.size', label: 'Card size', group: 'Cards', type: 'choice', default: 'm', keywords: ['font', 'text'], options: [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}]},
+      {id: 'cards.count', label: 'Show card count', group: 'Cards', type: 'toggle', default: true},
+      {id: 'cards.limit', label: 'Cards per session', group: 'Cards', type: 'range', min: 1, max: 3, step: 1, default: 3},
+    ]), search.provide(preferences.source()));
+    const look = () => { $('.card').style.fontSize = {s: '1rem', m: '', l: '1.9rem'}[preferences.cell('cards.size').getValue()]; $('.card small').hidden = !preferences.cell('cards.count').getValue(); };
+    for (const id of ['cards.size', 'cards.count']) offs.push(preferences.cell(id).onDirty(look));
     look();
     paint();
     // removing an iframe unloads its document without disconnecting its elements: disconnect the app first

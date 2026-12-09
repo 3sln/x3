@@ -1,16 +1,16 @@
-// <x3ui-settings [group]> (lazy: loaded when the first one connects): the settings screen, built from the definitions. Narrow (phone): a grouped list, and a
+// <x3ui-preferences [group]> (lazy: loaded when the first one connects): the preferences screen, built from the definitions. Narrow (phone): a grouped list, and a
 // group opens as a pushed view with Back. Wide (40rem of its own width): two panes, groups beside the open group.
-// A filter field finds settings across groups. Each row shows its control and its save state (pending, error); Reset
-// shows once the setting changed. A click anywhere else on the row
-// operates the control (a switch flips, other controls take focus). Rendered with dodo, keyed by setting id: adding,
-// removing or reordering settings, and value changes, keep the rows, their controls, focus and scroll.
+// A filter field finds preferences across groups. Each row shows its control and its save state (pending, error); Reset
+// shows once the preference changed. A click anywhere else on the row
+// operates the control (a switch flips, other controls take focus). Rendered with dodo, keyed by preference id: adding,
+// removing or reordering preferences, and value changes, keep the rows, their controls, focus and scroll.
 import {sheet} from '../../internal/driver.js';
 import {isCell, ready} from '../../internal/cells.js';
 import {backStep} from '../../internal/back.js';
 import {hover} from '../../core/tokens.js';
 
 export const VIEW_CSS = `
-:host{display:block;container:x3settings/inline-size}
+:host{display:block;container:x3prefs/inline-size}
 udom-special{display:contents}
 .flab{position:relative;display:block;margin-block-end:var(--x3-space-3)}
 .filter{inline-size:100%;box-sizing:border-box;padding-inline-start:2.1rem}
@@ -38,7 +38,7 @@ ${hover('.row:hover{background:var(--x3-state-hover)}')}
 .hint,.err,.meta{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem}
 .hint,.crumb{color:var(--x3-fg-muted)}
 .val{font-variant-numeric:tabular-nums;color:var(--x3-fg-muted)}
-.meta{min-block-size:1.75rem} /* Reset is always laid out (hidden until the setting changes), so a commit never moves the rows below, wrapped or not */
+.meta{min-block-size:1.75rem} /* Reset is always laid out (hidden until the preference changes), so a commit never moves the rows below, wrapped or not */
 .meta:not(.on){visibility:hidden}
 .reset{position:relative;block-size:1.75rem;min-block-size:0;padding-inline:var(--x3-space-2)}
 .reset::after{content:"";position:absolute;inset:min(0px,calc((1.75rem - var(--x3-hit,0px))/2)) 0}
@@ -56,7 +56,7 @@ ${hover('.row:hover{background:var(--x3-state-hover)}')}
 @keyframes x3set-spin{to{rotate:1turn}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 .cols[data-view=list] .pane,.cols[data-view=group] nav{display:none}
-@container x3settings (max-width:30rem){
+@container x3prefs (max-width:30rem){
   .rows{grid-template-columns:minmax(0,1fr) auto}
   .txt{grid-column:1}
   .row udom-special{grid-column:1/-1;grid-row:2;justify-items:start;min-inline-size:0}
@@ -64,7 +64,7 @@ ${hover('.row:hover{background:var(--x3-state-hover)}')}
   .row udom-special>[type=color]{inline-size:3rem}
   .x3f-range input{flex:1;min-inline-size:0}
 }
-@container x3settings (min-width:40rem){
+@container x3prefs (min-width:40rem){
   .cols{grid-template-columns:minmax(11rem,15rem) 1fr}
   .cols[data-view] nav,.cols[data-view] .pane{display:block}
   .back{display:none}
@@ -80,7 +80,7 @@ const OPERABLE = 'button,input,x3ui-select';
 const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null)); // dodo writes every attr it is given
 
 /**
- * Render the settings screen into `el` for prefs `p` with dodo (`{dodo, watch}` from internal/dodo.js):
+ * Render the preferences screen into `el` for prefs `p` with dodo (`{dodo, watch}` from internal/dodo.js):
  * returns `{group, open(group), dispose()}`.
  */
 export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
@@ -90,14 +90,16 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   const last = new Map(), saved = new Set(), savedIds = new Set(), nums = new Map();
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
   root.adoptedStyleSheets = [ui.css.norm, ui.css.base, p.fields.css.fields, sheet(ui, VIEW_CSS)];
-  const T = f => String(ui.i18n.text(el, f, 'x3ui.settings'));
+  const T = f => String(ui.i18n.text(el, f, 'x3ui.preferences'));
+  // where a value lives, in its store's words (`store.where`, text or a cell), shown when it differs from the default scope's
+  const where = d => { const st = p.storeOf(d.id); return st && st !== p.stores[p.scope] && st.where != null ? text(st.where) : ''; };
   const $ = s => root.querySelector(s);
   const icon = key => h('x3ui-icon').attrs({key});
   const num = id => nums.get(id) ?? nums.set(id, nums.size).get(id);
   const say = text => { const s = $('.live'); if (s) { s.textContent = ''; s.textContent = text; } };
   const targetOf = id => [...root.querySelectorAll('.row')].find(r => r.dataset.id === id)?.querySelector('udom-special')?.target;
   const firstTarget = () => root.querySelector('.row udom-special')?.target;
-  // A setting's control: made once per definition (and language), then it follows its cell; aborted on removal.
+  // A preference's control: made once per definition (and language), then it follows its cell; aborted on removal.
   const control = special({
     update(host, [d]) {
       host.ac?.abort();
@@ -168,7 +170,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     const shown = words.length
       ? all.filter(d => { const s = fold([d.label, d.group, d.description, ...d.keywords].map(text).join(' ')); return words.every(w => s.includes(w)); })
       : all.filter(d => text(d.group) === group);
-    const title = T(t => t('Settings')), find = T(t => t('Filter settings'));
+    const title = T(t => t('Preferences')), find = T(t => t('Filter preferences'));
     const changed = all.filter(d => p.changed(d.id));
 
     const item = (label, run, g) => {
@@ -189,9 +191,9 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
       h('div',
         h('nav', h('ul', list)).attrs({'aria-label': title}),
         h('section',
-          h('button', icon('chevron-left'), h('span', title)).classes('back', 'x3-quiet').attrs({type: 'button', 'aria-label': T(t => t('Back to Settings'))}).on({click: back}),
+          h('button', icon('chevron-left'), h('span', title)).classes('back', 'x3-quiet').attrs({type: 'button', 'aria-label': T(t => t('Back to Preferences'))}).on({click: back}),
           h('h2', words.length ? title : group ?? '').attrs({id: 'x3set-h', tabindex: '-1'}),
-          h('div', shown.map(d => row(d, words.length > 0)), words.length && !shown.length ? h('p', T(t => t('No settings match “{q}”', {q}))).classes('empty') : null).classes('rows'),
+          h('div', shown.map(d => row(d, words.length > 0)), words.length && !shown.length ? h('p', T(t => t('No preferences match “{q}”', {q}))).classes('empty') : null).classes('rows'),
         ).classes('pane').attrs({'aria-labelledby': 'x3set-h'}),
       ).classes('cols').data({view: q ? 'group' : view}),
       h('div',
@@ -213,7 +215,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     countT = setTimeout(() => {
       if (!q) return say('');
       const n = root.querySelectorAll('.rows .row').length;
-      say(n ? T(t => t('Settings found: {n}', {n})) : T(t => t('No settings match “{q}”', {q})));
+      say(n ? T(t => t('Preferences found: {n}', {n})) : T(t => t('No preferences match “{q}”', {q})));
     }, 400);
   }
 
@@ -231,17 +233,17 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   async function resetAll() {
     const ids = p.list().filter(d => p.changed(d.id)).map(d => d.id), n = ids.length;
     const old = ids.map(id => [id, p.cell(id).getValue()]);
-    const ok = await ui.confirm({title: T(t => t('Reset all settings?')), body: T(t => t('Settings you changed: {n}. Every one goes back to its default.', {n})), confirm: T(t => t('Reset all')), danger: true});
+    const ok = await ui.confirm({title: T(t => t('Reset all preferences?')), body: T(t => t('Preferences you changed: {n}. Every one goes back to its default.', {n})), confirm: T(t => t('Reset all')), danger: true});
     if (!ok || !el.isConnected) return $('[data-f=all]')?.focus();
     const writes = Promise.all(ids.map(id => p.set(id, undefined)));
-    const back = list => Promise.all(old.filter(([id]) => list.includes(id)).map(([id, v]) => p.set(id, v))).then(() => say(T(t => t('Settings restored'))));
+    const back = list => Promise.all(old.filter(([id]) => list.includes(id)).map(([id, v]) => p.set(id, v))).then(() => say(T(t => t('Preferences restored'))));
     const u = undo = p.toast ? null : {msg: T(t => t('Saving…')), run: () => back(ids)}, r = resetting = {edited: false};
     render();
     (p.toast ? firstTarget() ?? $('.grp') : $('[data-f=undo]'))?.focus();
     const res = await writes, bad = ids.filter((_, i) => !res[i].ok);
     resetting = null;
     if (!el.isConnected) return;
-    const msg = bad.length ? T(t => t('Settings not reset: {n} ({reason})', {n: bad.length, reason: p.status(bad[0]).getValue().reason})) : T(t => t('All settings reset'));
+    const msg = bad.length ? T(t => t('Preferences not reset: {n} ({reason})', {n: bad.length, reason: p.status(bad[0]).getValue().reason})) : T(t => t('All preferences reset'));
     say(msg);
     if (p.toast && !bad.length) return p.toast.show(msg, r.edited ? {} : {undo: () => back(ids)});
     if (!p.toast && undo !== u) return;
@@ -276,7 +278,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
         d.type === 'color' ? h('span', p.fields.format(d, p.cell(d.id).getValue())).classes('val') : null,
         d.description ? h('span', text(d.description)).classes('desc').attrs({id: id('d')}) : null,
         filtering ? h('span', text(d.group)).classes('crumb') : null,
-        p.stores.synced && d.persist === 'synced' ? h('span', T(t => t('All your devices'))).classes('where').attrs({id: id('w')}) : null, // only where it differs from the default (this device)
+        where(d) ? h('span', where(d)).classes('where').attrs({id: id('w')}) : null, // the store's own word (`where`), only when it is not the default scope's store
         mark('hint', st.state === 'pending' ? 'pending' : 'ready', hint).attrs({id: id('s'), role: 'status'}),
         h('span', st.state === 'error' ? icon('error') : null, err ? h('span', err) : null).classes('err').data({state: err ? 'error' : 'ready'}).attrs({id: id('e'), role: 'alert'}),
         h('span',

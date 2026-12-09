@@ -6,7 +6,7 @@ import {install as installToolbar} from '../../src/compositions/toolbar/index.js
 import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 import selectDemo from '../../../../deck/demos/select.js';
-import settingsDemo from '../../../../deck/demos/settings.js';
+import preferencesDemo from '../../../../deck/demos/preferences.js';
 import toolbarDemo from '../../../../deck/demos/toolbar.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1005,10 +1005,10 @@ describe('select: where the cards claim it', () => {
   };
   afterEach(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui-demo:')) localStorage.removeItem(k); });
 
-  it('the settings demo renders its choice settings as x3ui-select and the whole list opens inside its frame', async () => {
-    const {c, ac} = mount(settingsDemo), f = c.querySelector('iframe');
-    await until(() => f.contentDocument.querySelector('x3ui-settings')?.shadowRoot?.querySelector('.grp'), 4000);
-    const el = f.contentDocument.querySelector('x3ui-settings');
+  it('the preferences demo renders its choice preferences as x3ui-select and the whole list opens inside its frame', async () => {
+    const {c, ac} = mount(preferencesDemo), f = c.querySelector('iframe');
+    await until(() => f.contentDocument.querySelector('x3ui-preferences')?.shadowRoot?.querySelector('.grp'), 4000);
+    const el = f.contentDocument.querySelector('x3ui-preferences');
     el.group = 'Reading';
     await until(() => el.shadowRoot.querySelector('.row[data-id=size] x3ui-select')?.shadowRoot);
     const sel = el.shadowRoot.querySelector('.row[data-id=size] x3ui-select');
@@ -1253,17 +1253,17 @@ describe('select: trial round 2', () => {
     ac.abort();
   });
 
-  it('the settings demo frame is bounded by the window, scrolls inside, and does not enlarge itself for a sheet', async () => {
+  it('the preferences demo frame is bounded by the window, scrolls inside, and does not enlarge itself for a sheet', async () => {
     await setViewport({width: 500, height: 560}); await sleep(120);
     const ps = [], host = document.body.appendChild(document.createElement('div')); made.push(host);
-    settingsDemo({property: () => ({subscribe: fn => { fn(undefined); return {unsubscribe() {}}; }}), panel: (n, fn) => ps.push(fn)});
+    preferencesDemo({property: () => ({subscribe: fn => { fn(undefined); return {unsubscribe() {}}; }}), panel: (n, fn) => ps.push(fn)});
     const c = host.appendChild(document.createElement('div')), ac = new AbortController();
     ps[0](c, ac.signal);
     const f = c.querySelector('iframe');
-    await until(() => f.contentDocument.querySelector('x3ui-settings')?.shadowRoot?.querySelector('.grp'), 4000);
+    await until(() => f.contentDocument.querySelector('x3ui-preferences')?.shadowRoot?.querySelector('.grp'), 4000);
     await frames(6); await sleep(100);
     expect(f.getBoundingClientRect().height, 'shorter than the window').to.be.below(window.innerHeight);
-    const el = f.contentDocument.querySelector('x3ui-settings');
+    const el = f.contentDocument.querySelector('x3ui-preferences');
     el.group = 'Reading';
     await until(() => el.shadowRoot.querySelector('.row[data-id=size] x3ui-select')?.shadowRoot);
     await frames(6); await sleep(100);

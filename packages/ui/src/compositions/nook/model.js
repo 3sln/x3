@@ -1,7 +1,8 @@
-// Nook's model: which commands become quick slots and how the full menu groups them. DOM-free: it
-// works on `commands.list()` states, so the rules run under Node.
+// Nook's model: which items become quick slots and how the full menu groups them. DOM-free: it
+// works on `commands.list()` states and preference items (`prefItem`), so the rules run under Node.
 //
-// Items ARE commands. A command with `quick: rank | true | {rank, when}` and an icon is a candidate; a higher
+// Items are commands, and the preferences that ask for it with `quick` (they keep their own fast path: a toggle
+// flips, a choice or a range is set). A command or preference with `quick: rank | true | {rank, when}` and an icon is a candidate; a higher
 // rank comes first, `true` counts as 0, ties keep registration order. `when` (a cell over the app's context
 // flags) makes it a candidate only while it holds: that is the CONTEXT. Inside one context the slots are a
 // pure function of what is registered and which `when`s hold, so they never reshuffle while it lasts; an
@@ -12,6 +13,27 @@ const OWN = /^(nook|quick)\./;
 const rank = s => s.quickRank ?? (s.quick === true ? 0 : s.quick?.rank ?? (Number(s.quick) || 0));
 
 export const isOwn = s => OWN.test(s.name);
+
+const read = v => { try { return v && typeof v.onDirty === 'function' ? (v.hasValue?.() === false ? undefined : v.getValue()) : v; } catch { return undefined; } };
+const qs = q => ({quick: q ?? false, quickRank: q === true ? 0 : q?.rank ?? (Number(q) || 0), quickCtx: !!q?.when, quickOn: !q?.when || !!read(q.when)});
+/**
+ * Preference definition `d` of `prefs` (the preferences driver) as a nook item: the fields the nook reads from a
+ * command's state (name, label, icon, group, enabled, quick…), plus `pref` (its field), `type`, `value` and `options`.
+ * `order` places it after the commands (preferences have no registration order of their own).
+ */
+export function prefItem(prefs, d, order = 0, groupIcon) {
+  const value = prefs.cell(d.id).getValue(), st = prefs.status(d.id).getValue();
+  return {
+    name: d.id, pref: d, type: d.type, value, options: d.type === 'choice' ? read(d.options) ?? [] : undefined,
+    label: read(d.label), description: read(d.description), icon: d.icon, group: read(d.group) ?? 'General', groupIcon,
+    enabled: true, unavailable: null, error: st.state === 'error' ? st.reason : null, listed: d.listed, priority: 0, order: 1e6 + order,
+    when: d.when ?? null, keys: [], display: [], aliases: d.keywords ?? [], params: null, ...qs(d.quick),
+  };
+}
+
+/** The listed preferences of `prefs` that are nook items (they have `quick`), as items. */
+export const prefItems = (prefs, groupIcon = () => undefined) => (prefs?.list() ?? []).filter(d => d.quick != null && d.quick !== false)
+  .map((d, i) => prefItem(prefs, d, i, groupIcon(read(d.group) ?? 'General')));
 export const isQuick = s => !!s.quick && !!s.icon && !isOwn(s);
 
 /** The context's key: the names of the context-bound quick items that hold now (`''` when none do). */
@@ -22,7 +44,7 @@ export const orderFor = (order, context) => (Array.isArray(order) ? order : orde
 
 /**
  * Ordered quick slots. `only` (a Set of names) narrows to a scope: a modal's or a takeover's. `order` (the person's
- * quick-items setting, see `orderFor`) replaces the app's ranking in the current context with those commands, in that
+ * quick-items preference, see `orderFor`) replaces the app's ranking in the current context with those commands, in that
  * order (any listed command with an icon; names not registered are skipped).
  */
 export function quickSlots(list, {cap = 9, only = null, order = null} = {}) {
@@ -65,3 +87,7 @@ export function menuGroups(list, {only = null} = {}) {
     .sort((a, b) => weight(a) - weight(b) || a.at - b.at)
     .map(g => ({...g, items: g.items.sort((a, b) => b.priority - a.priority || a.order - b.order)}));
 }
+
+/** What a preference item shows as its value (`fmt(field, value)` formats it), or null (a toggle, a command). */
+export const valueText = (s, fmt) => (!s.pref || s.type === 'toggle' || s.value == null ? null
+  : s.type === 'choice' ? String(read(s.options?.find(o => String(o.value) === String(s.value))?.label) ?? s.value) : fmt(s.pref, s.value));

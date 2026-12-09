@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createCommands} from '../../src/command-system/commands.js';
 import {createFlags} from '../../src/command-system/app-context-flags.js';
 import {commandsSource} from '../../src/compositions/command-palette/index.js';
-import {cell} from '../../src/internal/cells.js';
+import {cell, derive} from '../../src/internal/cells.js';
 
 // The commands source needs no DOM: a registry, a flags driver and a stand-in translator.
 function make() {
@@ -63,18 +63,16 @@ test('filtering matches label, group, description and aliases, accent-blind; lab
   assert.deepEqual(titles(src.run('file open')), ['Open file']); // every word must hit somewhere
 });
 
-test('row state: toggles carry on/off, choices their current label, ranges their formatted value', () => {
+test('a command row never shows a switch or a value: a command holds none (its label cell may change)', () => {
   const {ui, commands} = make();
-  const on = cell(true);
+  const playing = cell(true);
   commands.register([
-    {name: 't', label: 'Tog', kind: 'toggle', value: on, run() {}},
-    {name: 'c', label: 'Pick', kind: 'choice', options: [{value: 1, label: 'One'}, {value: 2, label: 'Two'}], value: cell(2), run() {}},
-    {name: 'r', label: 'Vol', kind: 'range', value: 40, format: v => `${v}%`, run() {}},
+    {name: 't', label: derive([playing], p => (p ? 'Pause' : 'Play')), run() {}},
+    {name: 'r', label: 'Volume', params: [{id: 'v', type: 'range', min: 0, max: 100, default: 40}], run() {}},
   ]);
-  const by = Object.fromEntries(commandsSource(ui, ui.commands).run('').map(r => [r.title, r]));
-  assert.equal(by.Tog.state, 'on');
-  assert.equal(by.Pick.value, 'Two');
-  assert.equal(by.Vol.value, '40%');
-  on.setValue(false);
-  assert.equal(commandsSource(ui, ui.commands).run('').find(r => r.title === 'Tog').state, 'off');
+  const rows = commandsSource(ui, ui.commands).run('');
+  for (const r of rows) assert.deepEqual([r.state, r.value, r.ctl], [undefined, undefined, undefined], r.title);
+  assert.deepEqual(rows.map(r => r.title).sort(), ['Pause', 'Volume']);
+  playing.setValue(false);
+  assert.ok(commandsSource(ui, ui.commands).run('').some(r => r.title === 'Play'));
 });

@@ -3,7 +3,7 @@ import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {createPalette, install as installPalette} from '../../src/compositions/command-palette/index.js';
 import {commandSystem} from './command-system.js';
-import {cell} from '../../src/internal/cells.js';
+import {cell, derive} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
@@ -152,35 +152,26 @@ describe('palette: the commands view', () => {
     opener.remove();
   });
 
-  it('review bug 6: a toggle stays open, shows its state, moves nothing and is not recorded', async () => {
+  it('a command row shows no switch and no value: commands hold none', async () => {
     const on = cell(false);
-    reg({name: 't.sw', label: 'Switch', kind: 'toggle', value: on, run: v => on.setValue(v)});
-    reg({name: 't.other', label: 'Other', run() {}});
+    reg({name: 't.sw', label: derive([on], v => (v ? 'Unmute' : 'Mute')), run: () => on.setValue(!on.getValue())});
     await open();
-    const before = titles();
-    for (let i = 0; i < 6 && selTitle() !== 'Switch'; i++) key('ArrowDown');
-    const el = row('Switch');
-    expect(el.getAttribute('aria-checked')).to.equal('false');
+    const el = row('Mute');
+    expect([el.hasAttribute('aria-checked'), el.querySelector('.sw'), el.querySelector('.end')?.textContent ?? '']).to.deep.equal([false, null, '']);
     await enter();
-    expect(await until(() => el.getAttribute('aria-checked') === 'true')).to.equal(true);
-    expect(p.pick.isOpen).to.equal(true);
-    expect(titles()).to.deep.equal(before);
-    expect(row('Switch') === el, 'the same element').to.equal(true);
-    expect(selTitle()).to.equal('Switch');
-    await closed();
-    await open();
-    expect(heads()).to.not.include('Recent');
+    expect(await until(() => !p.pick.isOpen)).to.equal(true, 'it runs and closes');
+    expect(await until(() => on.getValue())).to.equal(true);
   });
 
   it('review bug 5: a ticking command repaints in place, the highlight and rows are kept; a registration re-queries', async () => {
     const n = cell(0);
-    reg({name: 't.tick', label: 'Counter', kind: 'range', min: 0, max: 100, value: n, run() {}});
+    reg({name: 't.tick', label: 'Counter', description: derive([n], v => `tick ${v}`), run() {}});
     reg({name: 't.k', label: 'Keep', run() {}});
     await open();
     key('ArrowDown'); key('ArrowDown');
     const was = selTitle(), els = rows();
     for (let i = 1; i <= 5; i++) { n.setValue(i); await sleep(15); }
-    expect(row('Counter').querySelector('.end').textContent).to.contain('5');
+    expect(row('Counter').textContent).to.contain('tick 5');
     expect(selTitle()).to.equal(was);
     expect(rows().every((r, i) => r === els[i])).to.equal(true);
     reg({name: 't.new', label: 'Newcomer', run() {}});
@@ -188,21 +179,22 @@ describe('palette: the commands view', () => {
     expect(selTitle()).to.equal(was);
   });
 
-  it('a choice asks in the same field and runs with the picked value; a range takes a typed number', async () => {
+  it('a command whose param is a choice asks in the same field and runs with the payload; a range param takes a typed number', async () => {
     const theme = cell('dark'), vol = cell(40);
     const seen = [];
-    reg({name: 't.theme', label: 'Theme', kind: 'choice', options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], value: theme, run: v => { theme.setValue(v); seen.push(v); }});
-    reg({name: 't.vol', label: 'Volume', kind: 'range', min: 0, max: 100, step: 5, value: vol, run: v => { vol.setValue(v); seen.push(v); }});
+    reg({name: 't.theme', label: 'Theme', params: [{id: 'theme', label: 'Theme', type: 'choice', options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], default: theme}], run: v => seen.push(v)});
+    reg({name: 't.vol', label: 'Volume', params: [{id: 'vol', label: 'Volume', type: 'range', min: 0, max: 100, step: 5, default: vol}], run: v => seen.push(v)});
     await open();
-    expect(row('Theme').querySelector('.end').textContent).to.contain('Dark');
+    expect(row('Theme').querySelector('.end')?.textContent ?? '').to.not.contain('Dark', 'no value on a command row');
     type('theme');
     await until(() => titles().length === 1);
     await enter();
     expect(await until(() => titles().includes('Light'))).to.equal(true);
     expect(p.pick.isOpen).to.equal(true);
+    expect(row('Dark').textContent, 'the default is the starting point').to.contain('current');
     row('Light').click();
     expect(await until(() => seen.length === 1)).to.equal(true);
-    expect(seen).to.deep.equal(['light']);
+    expect(seen).to.deep.equal([{theme: 'light'}]);
     expect(await until(() => !p.pick.isOpen)).to.equal(true);
     await open('volume');
     await enter();
@@ -211,7 +203,19 @@ describe('palette: the commands view', () => {
     await until(() => /70/.test(titles()[0] ?? ''));
     await enter();
     expect(await until(() => seen.length === 2)).to.equal(true);
-    expect(seen[1]).to.equal(70);
+    expect(seen[1]).to.deep.equal({vol: 70});
+  });
+
+  it('a shortcut for a command with params and no value opens the palette at its params, then runs with them', async () => {
+    const seen = [];
+    reg({name: 't.speed', label: 'Speed', keys: ['Alt+Shift+Y'], params: [{id: 'rate', label: 'Speed', type: 'choice', options: [{value: 1, label: '1×'}, {value: 2, label: '2×'}], default: 1}], run: v => seen.push(v)});
+    p = palette;
+    document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Y', code: 'KeyY', altKey: true, shiftKey: true, bubbles: true, composed: true, cancelable: true}));
+    expect(await until(() => p.pick.isOpen && titles().includes('2×'))).to.equal(true);
+    expect(seen).to.deep.equal([], 'asked, not run with the default');
+    row('2×').click();
+    expect(await until(() => seen.length === 1)).to.equal(true);
+    expect(seen[0]).to.deep.equal({rate: 2});
   });
 
   it('a command with params steps through them in the same field, then runs with them all; next time it starts from those', async () => {
@@ -318,8 +322,8 @@ describe('palette: round-1 trial fixes', () => {
 
   it('step options (choice and range) are enabled: no aria-disabled, no dimming', async () => {
     const theme = cell('dark'), vol = cell(40);
-    reg({name: 't.theme', label: 'Theme', kind: 'choice', options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], value: theme, run: v => theme.setValue(v)});
-    reg({name: 't.vol', label: 'Volume', kind: 'range', min: 0, max: 100, step: 5, value: vol, run: v => vol.setValue(v)});
+    reg({name: 't.theme', label: 'Theme', params: [{id: 'theme', label: 'Theme', type: 'choice', options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], default: theme}], run() {}});
+    reg({name: 't.vol', label: 'Volume', params: [{id: 'vol', label: 'Volume', type: 'range', min: 0, max: 100, step: 5, default: vol}], run() {}});
     await open('theme');
     await enter();
     await until(() => titles().includes('Light'));
@@ -333,25 +337,6 @@ describe('palette: round-1 trial fixes', () => {
     expect(rows().length).to.be.greaterThan(3);
     for (const r of rows()) expect(r.hasAttribute('aria-disabled'), r.textContent).to.equal(false);
     expect(getComputedStyle(rows()[0]).opacity).to.equal('1');
-  });
-
-  it('a range step stays open for repeated nudges, repainting the value; Escape steps back', async () => {
-    const vol = cell(40), seen = [];
-    reg({name: 't.vol', label: 'Volume', kind: 'range', min: 0, max: 100, step: 5, value: vol, run: v => { vol.setValue(v); seen.push(v); }});
-    await open('volume');
-    await enter();
-    await until(() => titles().includes('+5'));
-    row('+5').click();
-    expect(await until(() => seen.length === 1)).to.equal(true);
-    expect(await until(() => row('+5')?.textContent.includes('→ 50'))).to.equal(true);
-    expect(p.pick.isOpen).to.equal(true);
-    row('+5').click();
-    expect(await until(() => seen.length === 2)).to.equal(true);
-    expect(seen).to.deep.equal([45, 50]);
-    expect(p.pick.isOpen).to.equal(true);
-    key('Escape');
-    expect(crumb().hidden, 'Escape steps back to the commands').to.equal(true);
-    expect(p.pick.isOpen).to.equal(true);
   });
 
   it('Escape and Backspace step back one parameter at a time, with the typed text restored', async () => {
@@ -465,7 +450,7 @@ describe('palette: round-2 trial fixes', () => {
 
   it('Back from a step restores the highlight to the command that opened it', async () => {
     reg({name: 't.aa', label: 'Alpha open', run() {}});
-    reg({name: 't.fmt', label: 'Beta format', kind: 'choice', options: [{value: 'a', label: 'A'}, {value: 'b', label: 'B'}], value: cell('a'), run() {}});
+    reg({name: 't.fmt', label: 'Beta format', params: [{id: 'f', label: 'Format', type: 'choice', options: [{value: 'a', label: 'A'}, {value: 'b', label: 'B'}], default: cell('a')}], run() {}});
     reg({name: 't.cc', label: 'Gamma open', run() {}});
     await open('');
     for (let i = 0; i < 10 && selTitle() !== 'Beta format'; i++) key('ArrowDown');
@@ -480,7 +465,7 @@ describe('palette: round-2 trial fixes', () => {
 
   it('nudge rows that change nothing at the limit are disabled', async () => {
     const vol = cell(100);
-    reg({name: 't.vol', label: 'Volume', kind: 'range', min: 0, max: 100, step: 5, value: vol, run: v => vol.setValue(v)});
+    reg({name: 't.vol100', label: 'Volume', params: [{id: 'vol', label: 'Volume', type: 'range', min: 0, max: 100, step: 5, default: vol}], run() {}});
     await open('volume');
     await enter();
     await until(() => titles().includes('+5'));

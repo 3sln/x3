@@ -4,8 +4,9 @@ import {explain} from './explain.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 
 // A note editor. Its state is cells: the format and the undo history. Bold, Italic and Undo are
-// registered once as commands that read those cells; the toolbar buttons and the keyboard shortcuts are
-// two ways of running the same command, so they always agree. Undo's `when` is a UI flag that
+// registered once as commands (dispatches: they hold no state); the toolbar buttons and the keyboard shortcuts are
+// two ways of running the same command. The B and I buttons' pressed state is the editor's own: it sets
+// aria-pressed from its format cell. Undo's `when` is a UI flag that
 // follows the history cell, so it is available only while there is an edit to undo.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
@@ -39,7 +40,13 @@ export default driver => {
     // The editor's own state, as cells: change a cell and every bound control repaints.
     const fmt = cell({b: false, i: false}), history = cell([]);
     let last = 0;
-    const paint = () => { note.classList.toggle('b', fmt.getValue().b); note.classList.toggle('i', fmt.getValue().i); };
+    const paint = () => {
+      const f = fmt.getValue();
+      note.classList.toggle('b', f.b); note.classList.toggle('i', f.i);
+      // content state is the app's: its own buttons show it
+      app.querySelector('[data-command="note.bold"]').setAttribute('aria-pressed', String(f.b));
+      app.querySelector('[data-command="note.italic"]').setAttribute('aria-pressed', String(f.i));
+    };
     const offPaint = fmt.onDirty(paint);
     const remember = () => history.update(h => [...h, {text: note.value, ...fmt.getValue()}]);
     note.addEventListener('beforeinput', () => {
@@ -53,9 +60,8 @@ export default driver => {
     flags.define('note.canUndo', {label: 'There is an edit to undo'});
     flags.set('note.canUndo', derive([history], h => h.length > 0)); // the flag follows the history
     const toggle = (name, label, icon, key, prop) => ({
-      name, label, icon, kind: 'toggle', group: 'Format', keys: [key], allowInEditable: true,
-      value: derive([fmt], f => f[prop]),
-      run: on => { remember(); fmt.update(f => ({...f, [prop]: on})); },
+      name, label, icon, group: 'Format', keys: [key], allowInEditable: true,
+      run: () => { remember(); fmt.update(f => ({...f, [prop]: !f[prop]})); },
     });
     const off = commands.register([
       toggle('note.bold', 'Bold', 'bold', 'Mod+B', 'b'),
@@ -70,12 +76,13 @@ export default driver => {
         }},
     ]);
     const unbind = commands.bindAll(app);
+    paint();
 
     const from = s => (s === 'key' ? 'from the keyboard' : 'from the toolbar');
     commands.addEventListener('invoke', ({detail: d}) => {
       if (!d.name.startsWith('note.')) return;
       if (d.name === 'note.undo') say(history.getValue().length ? `Undone ${from(d.source)}. More edits are left to undo.` : 'Nothing left to undo: the history cell is empty, so the flag that follows it turns off, the button dims and the shortcut stops.');
-      else say(`${d.name === 'note.bold' ? 'Bold' : 'Italic'} turned ${d.value ? 'on' : 'off'} ${from(d.source)}. The button follows because button and key run the same command.`);
+      else say(`${d.name === 'note.bold' ? 'Bold' : 'Italic'} turned ${fmt.getValue()[d.name === 'note.bold' ? 'b' : 'i'] ? 'on' : 'off'} ${from(d.source)}. The button follows the editor's format, whichever way the command ran.`);
     }, {signal});
     commands.addEventListener('refused', ({detail: d}) => {
       if (d.name === 'note.undo') say(`Undo is unavailable (“${d.why}”). Edit the note first.`);

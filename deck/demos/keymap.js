@@ -4,8 +4,8 @@ import {commandSystem} from './command-system.js';
 import * as km from '@3sln/ui/keymap';
 import {cell} from '@3sln/dodo/reactive';
 
-// A voice recorder with its "Keyboard shortcuts" settings. The app registers commands with default
-// shortcuts (Seek has two: L forward, J back, the same command with different values); Export has none.
+// A voice recorder with its "Keyboard shortcuts" preferences. The app registers commands with default
+// shortcuts (Skip has two: L forward, J back, the same command with a different value for its parameter); Export has none.
 // The keymap shows shortcuts while Alt is held or a sequence waits, and the editor lets the user change,
 // remove and add them. Changes are saved for this app ("deck-keymap-demo"), so they survive a reload.
 export default driver => {
@@ -15,7 +15,7 @@ export default driver => {
     const k = c => `<kbd>${bindings.format(c)}</kbd>`;
     const held = fam => (fam === 'Alt' ? (bindings.isMac ? '⌥' : 'Alt') : bindings.isMac ? '⌘' : 'Ctrl');
     container.append(steps(
-      `Press ${k('l')} and ${k('j')}: the playhead jumps 10 s either way. Both are shortcuts of one command, <b>Seek</b>, with a different value.`,
+      `Press ${k('l')} and ${k('j')}: the playhead jumps 10 s either way. Both are shortcuts of one command, <b>Skip</b>, each carrying its own value for the command's one parameter.`,
       `Under <b>Keyboard shortcuts</b>, <b>Export</b> has none: press <b>Add shortcut</b>, then a chord. It works at once and survives a reload. (Recording needs a keyboard.)`,
       `Press a shortcut in the list to change or remove it. Under <b>Advanced</b>, choose when it works (for example only while recording).`,
       `Hold <kbd>${held('Alt')}</kbd> for half a second: the shortcuts that work right now appear.`,
@@ -41,17 +41,20 @@ export default driver => {
     const say = narrate();
     const status = app.querySelector('#status');
     const recording = cell(false), at = cell(60);
-    const paint = () => { status.textContent = `${recording.getValue() ? 'Recording · ' : ''}at ${at.getValue()} s of 300`; };
+    const paint = () => {
+      status.textContent = `${recording.getValue() ? 'Recording · ' : ''}at ${at.getValue()} s of 300`;
+      app.querySelector('[data-command="rec.toggle"]').setAttribute('aria-pressed', String(recording.getValue())); // the recorder's own state
+    };
 
     keymap.load('deck-keymap-demo'); // apply this user's saved changes
     flags.define('rec.recording', {label: 'Recording'});
     flags.set('rec.recording', recording); // the flag follows the recorder's own cell
     const off = commands.register([
-      {name: 'rec.toggle', label: 'Record', kind: 'toggle', group: 'Recorder', keys: ['Alt+R'], value: recording,
-        run: on => { recording.setValue(on); paint(); }},
-      {name: 'rec.seek', label: 'Seek', kind: 'range', group: 'Recorder', min: 0, max: 300, step: 5, value: at, format: v => `${v} s`,
-        keys: [{keys: 'l', args: {by: 10}}, {keys: 'j', args: {by: -10}}],
-        run: v => { at.setValue(v); paint(); say(`Seek ran with its shortcut's own value: now at ${v} s.`); }},
+      {name: 'rec.toggle', label: 'Record', group: 'Recorder', keys: ['Alt+R'],
+        run: () => { recording.setValue(!recording.getValue()); paint(); }},
+      {name: 'rec.skip', label: 'Skip', group: 'Recorder', params: [{id: 'seconds', label: 'Seconds', type: 'number', min: -300, max: 300, default: 10}],
+        keys: [{keys: 'l', args: {seconds: 10}}, {keys: 'j', args: {seconds: -10}}],
+        run: ({seconds}) => { at.setValue(Math.max(0, Math.min(300, at.getValue() + seconds))); paint(); say(`Skip ran with its shortcut's own value (${seconds > 0 ? '+' : ''}${seconds} s): now at ${at.getValue()} s.`); }},
       {name: 'rec.export', label: 'Export', group: 'Recorder', run: () => say('Exported. Your shortcut runs the same command as the button.')},
       {name: 'rec.go.library', label: 'Go to Library', group: 'Navigate', keys: ['g l'], run: () => say('Library.')},
     ]);

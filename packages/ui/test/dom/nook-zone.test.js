@@ -21,7 +21,7 @@ const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn
 
 const ui = install(document);
 const sp = commandSystem(ui);
-installNook(ui, {commands: sp.commands, settings: sp.settings});
+installNook(ui, {commands: sp.commands, preferences: sp.preferences});
 const made = [], offs = [];
 const ran = [];
 

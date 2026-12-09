@@ -27,7 +27,7 @@ const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn
 const ui = install(document);
 const sp = commandSystem(ui);
 const toaster = installToast(ui);
-installNook(ui, {commands: sp.commands, settings: sp.settings, toast: toaster});
+installNook(ui, {commands: sp.commands, preferences: sp.preferences, toast: toaster});
 const made = [], offs = [];
 const ran = [];
 let seek = 600, speed = 1, sub = 'off', bold = false;
@@ -44,15 +44,20 @@ function mount({hand = 'right', quick = true} = {}) {
   document.body.append(f);
   made.push(f);
   if (quick) {
+    // seek and speed are dispatches with one param (the fast path fills it, starting at the param's default, a cell);
+    // subtitles is a preference with `quick` (a 2-option choice: it switches on release)
     offs.push(sp.commands.register([
-      {name: 't.seek', kind: 'range', label: 'Seek', icon: 'forward', quick: 99, min: 0, max: 3600, step: 1, value: cells.seek, format: v => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`, run: v => { put('seek', v); ran.push(['seek', v]); }},
+      {name: 't.seek', label: 'Seek', icon: 'forward', quick: 99, run: p => { put('seek', p.time); ran.push(['seek', p.time]); },
+        params: [{id: 'time', label: 'Seek', type: 'range', min: 0, max: 3600, step: 1, default: cells.seek, format: v => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`}]},
       {name: 't.back', label: 'Back 10 s', icon: 'back', quick: 90, run: () => ran.push(['back'])},
       {name: 't.play', label: 'Play', icon: 'play', quick: 80, run: () => ran.push(['play'])},
-      {name: 't.speed', kind: 'choice', label: 'Speed', icon: 'speed', quick: 70, value: cells.speed,
-        options: [{value: 0.75, label: '0.75×'}, {value: 1, label: '1×'}, {value: 1.5, label: '1.5×'}, {value: 2, label: '2×'}], run: v => { put('speed', v); ran.push(['speed', v]); }},
-      {name: 't.sub', kind: 'choice', label: 'Subtitles', icon: 'text', quick: 60, value: cells.sub,
-        options: [{value: 'off', label: 'Off'}, {value: 'on', label: 'On'}], run: v => { put('sub', v); ran.push(['sub', v]); }},
+      {name: 't.speed', label: 'Speed', icon: 'speed', quick: 70, run: p => { put('speed', p.speed); ran.push(['speed', p.speed]); },
+        params: [{id: 'speed', label: 'Speed', type: 'choice', default: cells.speed, options: [{value: 0.75, label: '0.75×'}, {value: 1, label: '1×'}, {value: 1.5, label: '1.5×'}, {value: 2, label: '2×'}]}]},
     ]));
+    offs.push(sp.preferences.define([{id: 't.sub', type: 'choice', label: 'Subtitles', icon: 'text', quick: 60, default: 'off',
+      options: [{value: 'off', label: 'Off'}, {value: 'on', label: 'On'}]}]));
+    const c = sp.preferences.cell('t.sub');
+    offs.push(c.onDirty(() => { const v = c.getValue(); if (v !== undefined && v !== sub) { put('sub', v); ran.push(['sub', v]); } }));
   }
   return f;
 }
@@ -221,7 +226,7 @@ describe('nook mobile: tap, hold and the menu swipe', () => {
     expect(f.root.querySelector('.mv')).to.equal(null);
     expect(await until(() => f.handle.getBoundingClientRect().top < 0), 'the circle is now clipped at the top edge').to.equal(true);
     expect(optionsOpen(f) || menuOpen(f), 'neither options nor the menu').to.equal(false);
-    expect(JSON.parse(localStorage.getItem(`x3ui:v1:app:app:settings:nook.${f.orientation}`))).to.equal('top-right');
+    expect(JSON.parse(localStorage.getItem(`x3ui:v1:app:app:preferences:nook.${f.orientation}`))).to.equal('top-right');
   });
 
   it('hold, then drag, then cancel (a touch cancel): the nook stays where it was and nothing opens', async () => {
@@ -464,7 +469,7 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
     } finally { FAST.dwell = dwell; }
   });
 
-  it('rest, slide up, travel up: the value bubble follows, release commits once, with Undo when nook has a toast driver', async () => {
+  it('rest, slide up, travel up on a command\'s range param: the value bubble follows, release dispatches once with the payload; a command holds no value, so no Undo', async () => {
     const f = await ready(mount());
     const c = await swipe(f, left(3), {release: false});
     const x = slotX(f, 0), y0 = c.y - 80;
@@ -476,19 +481,43 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
     expect(ran, 'nothing until release').to.deep.equal([]);
     const bubble = f.root.querySelector('.ml .x3f-call');
     expect(bubble.getBoundingClientRect().bottom, 'the bubble sits above the finger').to.be.below(y0 - 60);
-    expect(bubble.textContent).to.not.contain('10:00');
     await input('up', x, y0 - 60);
     expect(await until(() => ran.length > 0)).to.equal(true);
     expect(ran.length).to.equal(1);
-    expect(seek).to.be.above(600); // up = more
+    expect(ran[0][0]).to.equal('seek');
+    expect(seek, 'up = more, from the default (the position)').to.be.above(600);
+    await sleep(120);
+    const toasts = document.querySelector('x3ui-toasts')?.shadowRoot;
+    expect([...(toasts?.querySelectorAll('button') ?? [])].some(b => b.textContent === 'Undo')).to.equal(false);
+  });
+
+  it('rest, slide up, travel up on a range preference: release sets it once, with Undo when nook has a toast driver', async () => {
+    offs.push(sp.preferences.define([{id: 't.vol', type: 'range', label: 'Volume', icon: 'volume', quick: 100, min: 0, max: 100, step: 1, default: 40}]));
+    const vol = () => sp.preferences.cell('t.vol').getValue();
+    const f = await ready(mount());
+    expect(f.quick()[0].name).to.equal('t.vol');
+    const c = await swipe(f, left(3), {release: false});
+    const x = slotX(f, 0), y0 = c.y - 80;
+    await input('move', x, c.y);
+    await sleep(FAST.dwell + 80);
+    await input('move', x, y0);
+    await input('move', x, y0 - 30);
+    await input('move', x, y0 - 60);
+    expect(ran, 'nothing until release').to.deep.equal([]);
+    const bubble = f.root.querySelector('.ml .x3f-call');
+    expect(bubble.getBoundingClientRect().bottom, 'the bubble sits above the finger').to.be.below(y0 - 60);
+    expect(bubble.textContent).to.not.contain('40');
+    await input('up', x, y0 - 60);
+    expect(await until(() => vol() > 40)).to.equal(true); // up = more
+    expect(ran, 'no command ran').to.deep.equal([]);
     const toasts = () => document.querySelector('x3ui-toasts')?.shadowRoot;
-    expect(await until(() => !!toasts()?.textContent.includes('Seek'))).to.equal(true);
+    expect(await until(() => !!toasts()?.textContent.includes('Volume'))).to.equal(true);
     await Promise.all(toasts().getAnimations({subtree: true}).map(a => a.finished.catch(() => {}))); // measure after the enter motion
     await frames(2);
     const u = [...toasts().querySelectorAll('button')].find(b => b.textContent === 'Undo').getBoundingClientRect();
     await input('down', u.left + u.width / 2, u.top + u.height / 2); // a real tap (a fresh pointerdown disarms core's click guard)
     await input('up', u.left + u.width / 2, u.top + u.height / 2);
-    expect(await until(() => seek === 600)).to.equal(true);
+    expect(await until(() => vol() === 40)).to.equal(true);
   });
 });
 
@@ -526,11 +555,12 @@ describe('nook mobile: ownership and guards', () => {
     expect(ran).to.deep.equal([]);
   });
 
-  it('swipe sensitivity: gentle needs 26 px before a swipe counts; it is nook\'s own choice command, stored for this app', async () => {
+  it('swipe sensitivity: gentle needs 26 px before a swipe counts; it is nook\'s own preference (not a command), stored for this app', async () => {
     const f = await ready(mount());
-    expect(sp.commands.get('nook.sensitivity').value).to.equal('normal');
-    await sp.commands.invoke('nook.sensitivity', 'gentle');
-    expect(localStorage.getItem('x3ui:v1:app:app:settings:nook.sensitivity')).to.equal('"gentle"', 'a setting of this app');
+    expect(sp.preferences.cell('nook.sensitivity').getValue()).to.equal('normal');
+    expect(sp.commands.get('nook.sensitivity')).to.equal(null);
+    await sp.preferences.set('nook.sensitivity', 'gentle');
+    expect(localStorage.getItem('x3ui:v1:app:app:preferences:nook.sensitivity')).to.equal('"gentle"', 'a preference of this app');
     const c = await swipe(f, [[-10, 0], [-20, 0]], {release: false});
     expect(strip(f), '20 px: not yet').to.equal(null);
     await input('move', c.x - 30, c.y);
@@ -562,13 +592,12 @@ describe('nook mobile: ownership and guards', () => {
     expect(inp.value).to.equal('食べ');
   });
 
-  it('dispose removes the strip layer, the sheet and the sensitivity command', async () => {
+  it('dispose removes the strip layer and the sheet', async () => {
     const f = mount();
     await frames(2);
     const layer = f.use(attach);
     await swipe(f, left(3));
     layer.dispose();
-    expect(sp.commands.get('nook.sensitivity')).to.equal(null);
     expect(f.root.querySelector('.ml')).to.equal(null);
   });
 });
@@ -612,7 +641,7 @@ describe('nook mobile: touch trial round 1', () => {
   });
 
   it('options too wide for the screen wrap to a second row, too many rows fall back to the menu, and Back is on the thumb side', async () => {
-    const mk = n => ({name: 't.wide', kind: 'choice', label: 'Wide', icon: 'text', quick: 100, value: cell(1), options: Array.from({length: n}, (_, i) => ({value: i + 1, label: `Long option label ${i + 1}`})), run() {}});
+    const mk = n => ({name: 't.wide', label: 'Wide', icon: 'text', quick: 100, params: [{id: 'n', label: 'Wide', type: 'choice', default: 1, options: Array.from({length: n}, (_, i) => ({value: i + 1, label: `Long option label ${i + 1}`}))}], run() {}});
     const old = FAST.stripMax;
     try {
       FAST.stripMax = 12;
@@ -808,7 +837,7 @@ describe('nook mobile: touch trial round 1', () => {
     expect(slider, 'the range strip').to.not.equal(null);
     expect(slider.getBoundingClientRect().height).to.be.at.least(44);
     f.root.querySelector('.nf').hidePopover();
-    await present(f, {name: 't.panel', label: 'Panel', enabled: true, kind: 'do', params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui: u, input: 'touch-tap', at: {x: 300, y: 400}});
+    await present(f, {name: 't.panel', label: 'Panel', enabled: true, params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui: u, input: 'touch-tap', at: {x: 300, y: 400}});
     const rows = [...f.root.querySelectorAll('.nfp label')];
     expect(rows.length).to.equal(2);
     for (const r of rows) expect(r.getBoundingClientRect().height).to.be.at.least(44);
@@ -825,18 +854,23 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
   const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
   document.body.append(fr);
   await loaded;
-  const doc = fr.contentDocument, u = install(doc), s = commandSystem(u), t = installToast(u), n = installNook(u, {commands: s.commands, settings: s.settings, toast: t});
+  const doc = fr.contentDocument, u = install(doc), s = commandSystem(u), t = installToast(u), n = installNook(u, {commands: s.commands, preferences: s.preferences, toast: t});
   if (touch) { const env = u.env; u.env = () => ({...env(), touch: true}); } // the quick slots by room, as on a phone
   const log = [], seekV = cell(600), speedV = cell(1), darkV = cell(false);
   s.commands.register([
     {name: 'r.play', label: 'Play', icon: 'play', quick: 99, ...(groups && {group: 'Playback'}), run: () => log.push(['play'])},
     {name: 'r.back', label: 'Back 15 seconds', icon: 'back', quick: 90, ...(groups && {group: 'Playback'}), run: () => log.push(['back'])},
-    {name: 'r.seek', kind: 'range', label: 'Seek', icon: 'forward', quick: 85, ...(groups && {group: 'Listening'}), min: 0, max: 3600, step: 5, value: seekV, run: v => { seekV.setValue(v); log.push(['seek', v]); }},
-    {name: 'r.speed', kind: 'choice', label: 'Speed', icon: 'speed', quick: 70, ...(groups && {group: 'Listening'}), value: speedV, options: [0.8, 1, 1.25, 1.5, 2].map(v => ({value: v, label: `${v}×`})), run: v => { speedV.setValue(v); log.push(['speed', v]); }},
-    {name: 'r.dark', kind: 'toggle', label: 'Dark reading', icon: 'dark', quick: 40, ...(groups && {group: 'Display'}), value: darkV, run: v => { darkV.setValue(v); log.push(['dark', v]); }},
+    {name: 'r.seek', label: 'Seek', icon: 'forward', quick: 85, ...(groups && {group: 'Listening'}), run: p => { seekV.setValue(p.time); log.push(['seek', p.time]); },
+      params: [{id: 'time', label: 'Seek', type: 'range', min: 0, max: 3600, step: 5, default: seekV}]},
+    {name: 'r.speed', label: 'Speed', icon: 'speed', quick: 70, ...(groups && {group: 'Listening'}), run: p => { speedV.setValue(p.speed); log.push(['speed', p.speed]); },
+      params: [{id: 'speed', label: 'Speed', type: 'choice', default: speedV, options: [0.8, 1, 1.25, 1.5, 2].map(v => ({value: v, label: `${v}×`}))}]},
     ...(six ? [{name: 'r.mark', label: 'Bookmark', icon: 'bookmark', quick: 30, run: () => log.push(['mark'])}] : []),
   ]);
-  localStorage.setItem('x3ui:v1:app:app:settings:nook.hinted', 'true');
+  // Dark reading is a preference with `quick`: a toggle that flips on release
+  s.preferences.define([{id: 'r.dark', type: 'toggle', label: 'Dark reading', icon: 'dark', quick: 40, ...(groups && {group: 'Display'}), default: false}]);
+  const dc = s.preferences.cell('r.dark');
+  dc.onDirty(() => { const v = dc.getValue(); if (v !== darkV.getValue()) { darkV.setValue(v); log.push(['dark', v]); } });
+  localStorage.setItem('x3ui:v1:app:app:preferences:nook.hinted', 'true');
   doc.body.innerHTML = `<x3ui-nook-frame app="p" optional hand="${hand}"><main style="block-size:100vh"></main></x3ui-nook-frame>`;
   const f = doc.querySelector('x3ui-nook-frame');
   expect(await until(() => !!f.handle), 'the nook is up').to.equal(true);
@@ -938,7 +972,7 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
   it('the parameter panel and the option strip use the system\'s buttons and one outline (the nook root adopts the reset)', async () => {
     const r = await phoneRig(), f = r.f;
     const {present} = await import('../../src/compositions/nook/present.js');
-    await present(f, {name: 't.panel', label: 'Panel', enabled: true, kind: 'do', params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui: r.ui, input: 'touch-tap', at: {x: 300, y: 400}});
+    await present(f, {name: 't.panel', label: 'Panel', enabled: true, params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui: r.ui, input: 'touch-tap', at: {x: 300, y: 400}});
     for (const b of f.root.querySelectorAll('.nfp footer button')) expect(getComputedStyle(b).borderTopWidth, b.textContent).to.equal('0px');
     f.root.querySelector('.nfp').hidePopover();
     await present(f, r.sp.commands.get('r.speed'), {ui: r.ui, input: 'touch-tap', at: {x: 300, y: 400}});
@@ -1165,14 +1199,14 @@ describe('nook mobile: quick items across, groups down (P5.51)', () => {
     expect(r.log).to.have.length(0);
   });
 
-  it('the phone menu\'s Nook group: Swipe sensitivity is an icon tile with its value, and there is no Nook options tile repeating the header button', async () => {
+  it('the phone menu\'s Nook group: Swipe sensitivity is a preference (in the options, not a tile), and there is no Nook options tile repeating the header button', async () => {
     const r = await phoneRig({groups: true}), f = r.f;
     await f.open('menu');
     expect(await until(() => pop(f)?.open)).to.equal(true);
     const t = name => [...pop(f).querySelectorAll('.groups .tile')].find(x => x.dataset.name === name);
-    expect(await until(() => t('nook.sensitivity'))).to.be.ok;
-    expect(t('nook.sensitivity').firstChild.getAttribute('key'), 'an icon, not a text tile').to.equal('speed');
-    expect(t('nook.sensitivity').hidden || t('nook.sensitivity').querySelector('.v').textContent, 'its value is the secondary line').to.equal('Normal');
+    expect(await until(() => t('nook.move'))).to.be.ok;
+    expect(t('nook.sensitivity'), 'a preference without `quick`: not in the grid').to.equal(undefined);
+    expect(t('r.dark').getAttribute('aria-pressed'), 'a toggle preference tile, in its group').to.equal('false');
     expect(t('nook.options'), 'no tile for what the header button does').to.equal(undefined);
     expect(t('nook.move').firstChild.getAttribute('key')).to.equal('move');
     f.close();

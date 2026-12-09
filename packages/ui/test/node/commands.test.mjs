@@ -109,23 +109,19 @@ function counted(initial) {
   return Object.defineProperty(c, 'listeners', {get: () => n});
 }
 
-test('state: fields are cells or constants; toggle value, choice options, disabled with reason', () => {
+test('state: presentation fields are cells or constants (a label cell is presentation, not state); disabled with reason', () => {
   const {c} = make();
-  const on = cell(false), label = cell('Bold');
-  c.register({name: 't', kind: 'toggle', label, value: on});
-  c.register({name: 'c', kind: 'choice', value: 'b', options: [{value: 'a', label: 'A'}, {value: 'b', label: 'B'}]});
+  const on = cell(false), label = derive([on], p => (p ? 'Pause' : 'Play'));
+  c.register({name: 't', label});
   c.register({name: 'd', disabled: true, unavailable: 'Start a book first'});
   c.register({name: 'e', disabled: cell('off for now')});
-  c.register({name: 'n', current: cell(true), icon: derive([on], v => (v ? 'bold' : 'text'))});
-  assert.equal(c.get('t').label, 'Bold');
-  label.setValue('Strong');
-  assert.equal(c.get('t').label, 'Strong');
-  assert.equal(c.get('t').checked, false);
+  c.register({name: 'n', current: cell(true), icon: derive([on], v => (v ? 'pause' : 'play'))});
+  assert.equal(c.get('t').label, 'Play');
   on.setValue(true);
-  assert.equal(c.get('t').checked, true);
-  assert.equal(c.get('n').icon, 'bold');
+  assert.equal(c.get('t').label, 'Pause');
+  assert.equal(c.get('n').icon, 'pause');
   assert.equal(c.get('n').current, true);
-  assert.equal(c.get('c').options.length, 2);
+  for (const k of ['kind', 'value', 'checked', 'options', 'min', 'max']) assert.equal(k in c.get('t'), false, `no ${k}: a command holds no value`);
   assert.deepEqual([c.get('d').enabled, c.get('d').unavailable], [false, 'Start a book first']);
   assert.equal(c.get('e').unavailable, 'off for now');
 });
@@ -133,14 +129,14 @@ test('state: fields are cells or constants; toggle value, choice options, disabl
 test('a function where a cell belongs is refused in development', { skip: !DEV }, () => {
   const {c} = make();
   assert.throws(() => c.register({name: 'f', label: () => 'x'}), /`label` takes a cell or a constant/);
-  assert.throws(() => c.register({name: 'g', value: () => true}), /`value` takes a cell/);
+  assert.throws(() => c.register({name: 'g', description: () => 'x'}), /`description` takes a cell/);
   assert.throws(() => c.register({name: 'w', when: 'a.focused'}), /`when` takes a Cell<boolean>/);
 });
 
 test('a cell firing repaints: one change per burst, however many cells fire', async () => {
   const {c} = make();
   const a = cell(1), b = cell(2);
-  c.register({name: 'x', label: a, value: b});
+  c.register({name: 'x', label: a, description: b});
   c.register({name: 'y', label: a});
   await tick();
   const chg = count(c, 'change'), reg = count(c, 'registry');
@@ -153,11 +149,11 @@ test('a cell firing repaints: one change per burst, however many cells fire', as
 test('the registry subscribes while registered and lets go on dispose, update and registry dispose', async () => {
   const {c} = make();
   const a = counted('A'), b = counted(true), d = counted(false);
-  const offA = c.register({name: 'x', label: a, value: b});
+  const offA = c.register({name: 'x', label: a, description: b});
   c.register({name: 'x', label: a}); // stacked: subscribed too, so popping back needs no resubscribe
   assert.equal(a.listeners, 2);
   assert.equal(b.listeners, 1);
-  offA.update({value: d});
+  offA.update({description: d});
   assert.equal(b.listeners, 0, 'update drops the replaced cell');
   assert.equal(d.listeners, 1);
   offA();
@@ -180,7 +176,7 @@ test('a cell with no value yet: unavailable, "Loading…", and it does not run',
   let has = false, ran = 0;
   const src = cell(0);
   const lazy = {onDirty: src.onDirty, getValue: () => src.getValue(), hasValue: () => has};
-  c.register({name: 'l', kind: 'toggle', label: 'Sync', value: lazy, run: () => ran++});
+  c.register({name: 'l', label: 'Sync', description: lazy, run: () => ran++});
   const s = c.get('l');
   assert.deepEqual([s.enabled, s.loading, s.unavailable], [false, true, 'Loading…']);
   assert.equal((await c.invoke('l')).ok, false);
@@ -189,7 +185,7 @@ test('a cell with no value yet: unavailable, "Loading…", and it does not run',
   has = true; src.setValue(1);
   await tick();
   assert.equal(chg.n, 1, 'the cell becoming ready repaints');
-  assert.deepEqual([c.get('l').enabled, c.get('l').loading, c.get('l').checked], [true, false, true]);
+  assert.deepEqual([c.get('l').enabled, c.get('l').loading, c.get('l').description], [true, false, 1]);
 });
 
 test('a throwing cell: unavailable with an error reason, reported once through `error`', async () => {
@@ -243,21 +239,37 @@ test('when is a Cell<boolean>: UI flags with their labels as the reason, or an a
   assert.equal((await c.invoke('p')).ok, true);
 });
 
-test('invoke: toggle flips, string payloads coerce, range clamps, choice matches by string', async () => {
+test('invoke: a command is a dispatch: run gets the payload (params filled from defaults), the invoke event carries it', async () => {
   const {c} = make();
-  const got = [];
-  const on = cell(false);
-  c.register({name: 't', kind: 'toggle', value: on, run: (v, m) => { on.setValue(v); got.push([v, m.previous]); }});
-  c.register({name: 'r', kind: 'range', min: 0, max: cell(10), run: v => { got.push(v); }});
-  c.register({name: 'c', kind: 'choice', options: [{value: 1}, {value: 2}], run: v => { got.push(v); }});
-  await c.invoke('t');
-  await c.invoke('t');
-  await c.invoke('t', 'false');
-  await c.invoke('t', 'on');
-  await c.invoke('r', '99');
-  await c.invoke('r', -5);
-  await c.invoke('c', '2');
-  assert.deepEqual(got, [[true, false], [false, true], [false, false], [true, false], 10, 0, 2]);
+  const got = [], events = [];
+  const pos = cell(42);
+  c.register({name: 'p', run: (v, m) => got.push(['p', v, m.source])});
+  c.register({name: 'seek', params: [{id: 'time', type: 'range', min: 0, max: cell(100), default: pos}], run: v => got.push(['seek', v])});
+  c.addEventListener('invoke', e => events.push(Object.keys(e.detail).sort().join()));
+  await c.invoke('p');
+  await c.invoke('p', 'x', {source: 'key'});
+  await c.invoke('seek');
+  await c.invoke('seek', {time: 7});
+  assert.deepEqual(got, [['p', undefined, undefined], ['p', 'x', 'key'], ['seek', {time: 42}], ['seek', {time: 7}]]);
+  assert.equal(events[0], 'flags,invoker,name,payload,result,source', 'no value or previous: nothing is held');
+});
+
+test('invoke from a key or a bound control with no payload asks for the params when an `ask` is configured', async () => {
+  const {c} = make();
+  const asked = [], ran = [];
+  c.register({name: 'sleep', params: [{id: 'm', type: 'number', default: 30}], run: v => ran.push(v)});
+  c.register({name: 'plain', run: () => ran.push('plain')});
+  const off = c.configure({ask: (name, meta) => asked.push([name, meta.source])});
+  assert.equal((await c.invoke('sleep', undefined, {source: 'key'})).asked, true);
+  await c.invoke('sleep', undefined, {source: 'control'});
+  await c.invoke('sleep', {m: 5}, {source: 'key'}); // a binding's args: runs
+  await c.invoke('sleep'); // from code: the defaults
+  await c.invoke('plain', undefined, {source: 'key'});
+  assert.deepEqual(asked, [['sleep', 'key'], ['sleep', 'control']]);
+  assert.deepEqual(ran, [{m: 5}, {m: 30}, 'plain']);
+  off();
+  await c.invoke('sleep', undefined, {source: 'key'});
+  assert.deepEqual(ran.at(-1), {m: 30}, 'no ask: the defaults');
 });
 
 test('invoke reports errors without throwing', async () => {
@@ -289,12 +301,11 @@ test('change events coalesce per microtask burst; registry fires only for names'
   assert.equal('changed' in c, false, 'no manual repaint: cells say when');
 });
 
-test('invalid definitions throw; kind go folds into do', () => {
+test('invalid definitions throw: a command holds no value (no kind, value, checked, options, min, max, step)', {skip: !DEV}, () => {
   const {c} = make();
   assert.throws(() => c.register({}), /name required/);
-  assert.throws(() => c.register({name: 'x', kind: 'nope'}), /kind must be/);
-  c.register({name: 'g', kind: 'go'});
-  assert.equal(c.get('g').kind, 'do');
+  for (const k of ['kind', 'value', 'checked', 'options', 'min', 'max', 'step']) assert.throws(() => c.register({name: 'x', [k]: 1}), new RegExp(`has no \\\`${k}\\\``));
+  assert.throws(() => c.register({name: 'x', params: {id: 'a'}}), /params.*list of fields/);
 });
 
 test('asSource lists only listed commands with labels and memoises per change', async () => {

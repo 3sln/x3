@@ -6,7 +6,7 @@ import {defaultRule} from '@3sln/ui/adaptive-fields';
 
 // A podcast app's sleep-timer panel, built from field schemas. Fields of every built-in type, plus "Stop after":
 // a `duration` type the app adds once (format, parse, validate and its own control), and from then on every
-// panel, setting or command parameter can use it. Below, a live table of which presentation each type gets on each
+// panel, preference or command parameter can use it. Below, a live table of which presentation each type gets on each
 // surface, with an override and a resolver rule to switch on.
 export default driver => {
   driver.panel('Demo', (container, signal) => {

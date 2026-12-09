@@ -1,8 +1,12 @@
-// Nook's DOM-free model (quick slots, the person's quick order, menu groups); its preferences are settings
-// (test/node/settings.test.mjs, test/dom/nook.test.js). Runs under Node and Bun.
+// Nook's DOM-free model (quick slots, the person's quick order, menu groups); its options are preferences
+// (test/node/preferences.test.mjs, test/dom/nook.test.js). Runs under Node and Bun.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {quickSlots, menuGroups, capFor, isQuick, quickContext, orderFor, pinned} from '../../src/compositions/nook/model.js';
+import {quickSlots, menuGroups, capFor, isQuick, quickContext, orderFor, pinned, prefItems, valueText} from '../../src/compositions/nook/model.js';
+import {createPrefs} from '../../src/compositions/preferences/prefs.js';
+import {memoryStore} from '../../src/compositions/preferences/store.js';
+import {BUILTIN, validate, check, format} from '../../src/compositions/adaptive-fields/schema.js';
+import {cell} from '../../src/internal/cells.js';
 
 const st = (name, o = {}) => ({name, label: name, icon: 'x', quick: false, order: 0, enabled: true, listed: true, group: 'G', priority: 0, when: undefined, ...o});
 
@@ -180,4 +184,30 @@ test('touchBasis: horizontal is the quick strip, vertical the groups strip, the 
   const d = touchBasis('top-right', 'd').away;
   assert.ok(Math.abs(d.x + Math.SQRT1_2) < 1e-12 && Math.abs(d.y - Math.SQRT1_2) < 1e-12);
   assert.deepEqual(touchBasis('left-center', 'd').away, {x: 1, y: 0});
+});
+
+test('model: preferences with `quick` are nook items: ranked with the commands, grouped, carrying their field and value', async () => {
+  const types = new Map(Object.entries(BUILTIN));
+  const fields = {validate: (f, v) => validate(types.get(f.type), f, v), check: f => check(f, types)};
+  const prefs = createPrefs({fields, stores: {m: memoryStore()}});
+  const playing = cell(true);
+  prefs.define([
+    {id: 'reading.size', label: 'Text size', group: 'Reading', icon: 'text', type: 'choice', options: [{value: 's', label: 'Small'}, {value: 'l', label: 'Large'}], default: 's', quick: 60},
+    {id: 'reading.dark', label: 'Dark shelf', group: 'Reading', icon: 'dark', type: 'toggle', default: false, quick: {rank: 95, when: playing}},
+    {id: 'reading.font', label: 'Font', group: 'Reading', type: 'text', default: 'Serif'}, // no quick: not in the nook
+  ]);
+  const items = prefItems(prefs, g => (g === 'Reading' ? 'book' : undefined));
+  assert.deepEqual(items.map(s => [s.name, s.type, s.value, s.groupIcon]), [['reading.size', 'choice', 's', 'book'], ['reading.dark', 'toggle', false, 'book']]);
+  assert.equal(items[0].pref, prefs.field('reading.size'), 'the item carries its field (its fast path)');
+  assert.deepEqual([items[1].quickRank, items[1].quickCtx, items[1].quickOn], [95, true, true]);
+  const list = [st('play', {quick: 99, order: 1}), st('note', {quick: 50, order: 2}), ...items];
+  assert.deepEqual(quickSlots(list).map(s => s.name), ['play', 'reading.dark', 'reading.size', 'note']);
+  playing.setValue(false);
+  assert.deepEqual(quickSlots([...list.slice(0, 2), ...prefItems(prefs)]).map(s => s.name), ['play', 'reading.size', 'note'], 'its `when` holds no longer');
+  assert.deepEqual(menuGroups(list).map(g => [g.label, g.items.map(s => s.name)]), [['G', ['play', 'note']], ['Reading', ['reading.size', 'reading.dark']]]);
+  await prefs.set('reading.size', 'l');
+  const fmt = (f, v) => format(types.get(f.type), f, v);
+  assert.equal(valueText(prefItems(prefs)[0], fmt), 'Large');
+  assert.equal(valueText(items[1], fmt), null, 'a toggle shows its state, not a value');
+  assert.equal(valueText(st('play'), fmt), null, 'a command holds no value');
 });

@@ -210,7 +210,7 @@ export function installGrid(app) {
     return NAMES.map(n => {
       if (n === '-') return '-';
       const s = cmd.get(`timeline.${n}`);
-      return {label: s.label, icon: ICONS[n], keys: s.keys?.[0], disabled: !s.enabled, checked: s.checked, run: () => cmd.invoke(`timeline.${n}`, undefined, {source: 'menu'})};
+      return {label: s.label, icon: ICONS[n], keys: s.keys?.[0], disabled: !s.enabled, checked: n === 'mute' ? app.muted.getValue() : n === 'solo' ? app.soloed.getValue() : undefined, run: () => cmd.invoke(`timeline.${n}`, undefined, {source: 'menu'})};
     });
   }, {for: CELL, label: ({item}) => item.getAttribute('aria-label')});
 

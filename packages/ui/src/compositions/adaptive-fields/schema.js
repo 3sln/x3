@@ -1,11 +1,12 @@
-// The field schema shared by settings, command params and binding-record args. DOM-free, so the rules run
+// The field schema shared by preferences, command params and binding-record args. DOM-free, so the rules run
 // under Node: built-in types (validate, format, parse), the presentation fallbacks and the default resolver.
 //
 //   field = {id, label, type, default?, description?, options?, min?, max?, step?, format?, control?}
 //   type  = {validate?(value, field) -> null | reason, format?(value, field) -> text, parse?(text, field) -> value | undefined,
 //            controls: {[presentation]: control}}
 //
-// `label`, `description` and `options` may be cells (the Cell protocol); `format` and `control` are functions.
+// `label`, `description`, `options`, `min`, `max` and `default` may be cells (the Cell protocol); `format` and
+// `control` are functions. `resolved(field)` reads `min` and `max` now, for code that needs numbers.
 import {DEV} from '#dev';
 import {isCell, ready} from '../../internal/cells.js';
 
@@ -77,7 +78,9 @@ export function parse(type, field, text) {
   return v === undefined || validate(type, field, v) ? undefined : v;
 }
 
-const STATE = ['label', 'description', 'options'];
+const STATE = ['label', 'description', 'options', 'min', 'max'];
+/** The field with its `min` and `max` read now (a slider over a media position has a cell for `max`). */
+export const resolved = f => (isCell(f?.min) || isCell(f?.max) ? {...f, min: read(f.min), max: read(f.max)} : f);
 /**
  * Development check of a field definition against the registered `types` (a Map). Throws a TypeError naming
  * the field. Production builds skip it.
@@ -90,8 +93,8 @@ export function check(field, types) {
   if (!type) throw new TypeError(`${at}: unknown type ${JSON.stringify(field.type)} (known: ${[...types.keys()].join(', ')})`);
   for (const k of STATE) if (typeof field[k] === 'function') throw new TypeError(`${at}: ${k} is a cell or a constant, not a function`);
   if (field.type === 'choice' && !(Array.isArray(field.options) || isCell(field.options))) throw new TypeError(`${at}: a choice needs options [{value, label}] (or a cell of them)`);
-  if (field.type === 'range' && !(num(field.min) && num(field.max))) throw new TypeError(`${at}: a range needs a numeric min and max`);
-  if (field.default !== undefined && !isCell(field.default) && (field.type !== 'choice' || ready(field.options))) {
+  if (field.type === 'range' && !((num(field.min) || isCell(field.min)) && (num(field.max) || isCell(field.max)))) throw new TypeError(`${at}: a range needs a numeric min and max (or cells of them)`);
+  if (field.default !== undefined && !isCell(field.default) && (field.type !== 'choice' || ready(field.options)) && !isCell(field.min) && !isCell(field.max)) {
     const why = validate(type, field, field.default);
     if (why) throw new TypeError(`${at}: default ${JSON.stringify(field.default)} is ${why}`);
   }
@@ -147,15 +150,13 @@ export function defaultRule({surface, input, type, count = 0, fields = 1}) {
 }
 
 /**
- * A command's parameters as fields: its own `params`, or the one field a toggle, choice or range command is
- * (id = the command's name). `[]` for a command that takes nothing.
+ * What a surface item asks for, as fields: a command's `params`, or the one field a preference is (the nook's items
+ * carry it as `pref`). `[]` for a command that takes nothing.
  */
 export function paramsOf(s) {
   if (!s) return [];
-  if (s.params?.length) return s.params;
-  const f = {id: s.name, label: s.label, format: s.format, type: s.kind};
-  return s.kind === 'toggle' ? [f] : s.kind === 'choice' ? [{...f, options: s.options}]
-    : s.kind === 'range' ? [{...f, min: s.min, max: s.max, step: s.step, bigStep: s.bigStep}] : [];
+  if (s.pref) return [s.pref];
+  return s.params ?? [];
 }
 
 /**
@@ -207,14 +208,4 @@ export function rangeAt(dx, dy, {v0, min, max, step = 1}, c = FAST) {
   const px = Math.max(c.stepPx, c.span / Math.max(1, (hi - lo) / step));
   const n = Math.round(Math.pow(a / px, c.accel)) * Math.sign(t);
   return Math.max(lo, Math.min(hi, lo + Math.round((v0 + n * step - lo) / step) * step));
-}
-
-/**
- * A command's binding-record `args` as a field: a choice's option value, or a range's relative step `{by}`
- * edited as a number. The same `{type, options, min, max, step}` names the keymap editor uses.
- */
-export function argsField(state) {
-  if (state?.kind === 'choice') return {id: state.name, label: state.label, type: 'choice', options: state.options};
-  if (state?.kind === 'range') return {id: state.name, label: state.label, type: 'number', step: state.step ?? 1};
-  return null;
 }

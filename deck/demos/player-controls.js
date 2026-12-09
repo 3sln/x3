@@ -67,11 +67,13 @@ export default driver => {
     offs.push(flags.track(app, 'player'), media.radios(q('#rates')));
     // a phone: the speed is one button (the current rate) that opens the choices as a sheet, not a row of five
     const rate = () => commands.get('player.rate'), menu = q('#ratemenu'), rateBtn = q('#ratebtn');
+    // the command's one param (`rate`) lists the options; the current rate is the transport's own
     const paintRate = () => {
-      const s = rate(); if (!s) return;
-      rateBtn.textContent = s.options.find(o => String(o.value) === String(s.value))?.label ?? s.label;
+      const s = rate(), f = s?.params?.[0]; if (!f) return;
+      const opts = f.options.getValue(), cur = tr.rate.getValue();
+      rateBtn.textContent = opts.find(o => String(o.value) === String(cur))?.label ?? s.label;
       rateBtn.setAttribute('aria-label', `${s.label}: ${rateBtn.textContent}`);
-      fillMenu(menu, s.options.map(o => ({label: o.label, checked: String(o.value) === String(s.value), run: () => commands.invoke('player.rate', o.value, {source: 'control', invoker: rateBtn})})));
+      fillMenu(menu, opts.map(o => ({label: o.label, checked: String(o.value) === String(cur), run: () => commands.invoke('player.rate', {rate: o.value}, {source: 'control', invoker: rateBtn})})));
     };
     commands.addEventListener('change', paintRate); commands.addEventListener('registry', paintRate); paintRate();
     offs.push(() => { commands.removeEventListener('change', paintRate); commands.removeEventListener('registry', paintRate); });

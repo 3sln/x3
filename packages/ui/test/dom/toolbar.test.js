@@ -224,19 +224,23 @@ describe('@3sln/ui/toolbar: shared commands', () => {
   const HTML = `<button type="button" data-command="${N('bold')}" data-priority="1" style="inline-size:60px;padding:0"><x3ui-icon key="bold"></x3ui-icon></button>`
     + `<button type="button" data-command="${N('save')}" data-priority="9" style="inline-size:40px;padding:0"><x3ui-icon key="download"></x3ui-icon></button>`;
   function setup() {
-    const state = {bold: cell(false), runs: 0, locked: cell(false)};
+    const state = {bold: cell(false), runs: 0, locked: cell(false), label: cell('Bold')};
     offs.push(sp.commands.register([
-      {name: N('bold'), label: 'Bold', kind: 'toggle', value: state.bold, disabled: derive([state.locked], l => l && 'Locked'), run: v => { state.runs++; state.bold.setValue(v); }},
+      {name: N('bold'), label: state.label, disabled: derive([state.locked], l => l && 'Locked'), run: () => { state.runs++; state.bold.setValue(!state.bold.getValue()); }},
       {name: N('save'), label: 'Save', run: () => {}},
     ]));
+    // Bold is content state: the app sets aria-pressed on its own button from its own cell
+    state.press = b => { const paint = () => b.setAttribute('aria-pressed', String(state.bold.getValue())); paint(); offs.push(state.bold.onDirty(paint)); };
     return state;
   }
 
-  it('binds data-command buttons; the folded entry and the button share one command and its state', async () => {
+  it('binds data-command buttons; the folded entry runs the same command and follows the app\'s own pressed state', async () => {
     const state = setup();
     const m = mount(HTML, {width: 600});
     await frames(3);
     const orig = m.bar.querySelector(`[data-command="${N('bold')}"]`);
+    expect(orig.hasAttribute('aria-pressed'), 'the command holds no state to reflect').to.equal(false);
+    state.press(orig);
     expect(orig.getAttribute('aria-label'), 'label comes from the command').to.equal('Bold');
     expect(orig.getAttribute('aria-pressed')).to.equal('false');
     await m.resize(100);
@@ -260,7 +264,7 @@ describe('@3sln/ui/toolbar: shared commands', () => {
   });
 
   it('a button bound by the app (bindAll) works the same, and removing the bar unbinds its own', async () => {
-    setup();
+    const state = setup();
     const m = mount(HTML.replaceAll('data-command', 'data-cmd'), {width: 600});
     offs.push(sp.commands.bind(m.bar.firstElementChild, N('bold')));
     await m.resize(70);
@@ -270,9 +274,10 @@ describe('@3sln/ui/toolbar: shared commands', () => {
     const b = own.bar.firstElementChild;
     own.wrap.remove();
     await frames(2);
-    await sp.commands.invoke(N('bold'));
+    expect(b.getAttribute('aria-label')).to.equal('Bold');
+    state.label.setValue('Strong');
     await frames(2);
-    expect(b.getAttribute('aria-pressed'), 'unbound once removed: no longer repainted').to.equal('false');
+    expect(b.getAttribute('aria-label'), 'unbound once removed: no longer repainted').to.equal('Bold');
   });
 });
 

@@ -11,7 +11,7 @@ import * as appSearch from '@3sln/ui/app-search';
 // a corner over the app's bars (a top app bar and a bottom tab bar), which pad themselves where it sits with the
 // frame's `--x3-nook-inset-<spot>` properties. The tab bar's More tab opens the nook's menu from the app's own
 // button (`openMenu`). The app's commands carry `quick` slots that follow the section (the library or search); the reader
-// is a modal dialog the nook sits under. The menu's search is the app's own search over its commands and settings. The app is
+// is a modal dialog the nook sits under. The menu's search is the app's own search over its commands and preferences. The app is
 // its own page (an iframe) with its own app id, so its nook preferences are its own and the card's other nook demos keep theirs.
 export default driver => {
   driver.panel('Reading app', (container, signal) => {
@@ -21,12 +21,12 @@ export default driver => {
     stage.layout();
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
-    const ui = installOnDevice(doc, {app: 'nook-reading-demo'}), {commands, settings} = commandSystem(ui), toaster = toast.install(ui), keymap = km.install(ui, {commands});
+    const ui = installOnDevice(doc, {app: 'nook-reading-demo'}), {commands, preferences} = commandSystem(ui), toaster = toast.install(ui), keymap = km.install(ui, {commands});
     const search = appSearch.install(ui, {commands});
-    const n = nook.install(ui, {commands, settings, toast: toaster, keymap, search});
+    const n = nook.install(ui, {commands, preferences, toast: toaster, keymap, search});
     container.insertBefore(steps(
       'Press <b>Use the nook</b>: a small handle tucks into the bottom corner, over the tab bar. The bar has a little padding there, so nothing in it is covered.',
-      'Click the handle: everything the app can do is a grid of tiles by group. Hover a tile for its name; right-click one (a long-press on touch) to see what it is and pin it to the quick items at the top. Type to search the app\'s commands and settings: a setting changes right in its row.',
+      'Click the handle: everything the app can do is a grid of tiles by group. Hover a tile for its name; right-click one (a long-press on touch) to see what it is and pin it to the quick items at the top. Type to search the app\'s commands and preferences: a preference changes right in its row.',
       'Right-click the handle, then choose <b>Move nook</b>: arrow keys pick another spot, Enter places it, and the bars\' padding follows. On a touch screen, hold it, then drag.',
       '<b>More</b> in the tab bar opens the same menu from the app\'s own button. It is the menu, not the nook: it works with the nook off.',
       'Press <b>Read</b> on a book: the reader is a modal, so the nook stays in its corner under the scrim, out of reach, until the reader closes.'), bar);
@@ -54,7 +54,7 @@ export default driver => {
         <div class="rd">
           <div style="display:flex;gap:var(--x3-space-2);flex-wrap:wrap">
             <input type="search" placeholder="Search your books" aria-label="Search your books" style="flex:1 1 12rem">
-            <button class="x3-secondary" data-command="nook.enabled">Use the nook</button></div>
+            <button class="x3-secondary" data-command="nook.toggle">Use the nook</button></div>
           <ul aria-label="Books"></ul>
         </div>
         <nav class="tabbar" aria-label="Sections"><a href="#library" aria-current="page">Library</a><a href="#search">Search</a>
@@ -73,7 +73,7 @@ export default driver => {
     const say = narrate();
     const $ = s => doc.querySelector(s), frame = $('x3ui-nook-frame'), reader = $('dialog');
     const books = ['The Long Road', 'Quiet Rivers', 'Paper Moons'];
-    const last = cell(books[0]), dark = cell(false), size = cell('M'), section = cell('library');
+    const last = cell(books[0]), size = cell('M'), section = cell('library');
     const inLibrary = derive([section], v => v === 'library'), inSearch = derive([section], v => v === 'search');
     const read = title => { last.setValue(title); $('h2').textContent = title; reader.showModal(); };
     $('ul').append(...books.map(title => {
@@ -91,20 +91,23 @@ export default driver => {
     };
     const offs = [commands.register([
       {name: 'shelf.continue', label: derive([last], t => `Continue “${t}”`), icon: 'book', group: 'Reading', quick: {rank: 90, when: inLibrary}, run: () => read(last.getValue())},
-      {name: 'shelf.dark', kind: 'toggle', label: 'Dark shelf', icon: 'dark', group: 'Reading', quick: 50, value: dark,
-        run: v => { dark.setValue(v); $('.rd').classList.toggle('dark', v); }},
       {name: 'shelf.sync', label: 'Sync library', icon: 'refresh', group: 'Reading', quick: {rank: 40, when: inLibrary}, disabled: 'You are offline', run() {}},
       {name: 'go.library', label: 'Library', icon: 'library', group: 'Go to', quick: {rank: 80, when: inSearch}, current: derive([section], v => v === 'library'), run: () => goTo('library')},
       {name: 'go.search', label: 'Search', icon: 'search', group: 'Go to', quick: {rank: 70, when: inLibrary}, run: () => goTo('search')},
     ]), commands.group('Reading', {icon: 'book'}), commands.group('Go to', {icon: 'go-to'}), commands.bindAll(app)];
-    // the app's settings: the menu's search finds them and changes them in place
-    offs.push(settings.define([
-      {id: 'reading.size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', keywords: ['font'], options: [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}], command: false},
-      {id: 'reading.spacing', label: 'Line spacing', group: 'Reading', type: 'range', min: 1, max: 2, step: 0.1, default: 1.4, format: v => `${v}×`, command: false},
-      {id: 'reading.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false, command: false},
-    ]), search.provide(settings.source()));
-    const look = () => { const r = $('.rd').style; r.fontSize = {s: '.9rem', m: '', l: '1.2rem'}[settings.cell('reading.size').getValue()]; r.lineHeight = settings.cell('reading.spacing').getValue(); r.textAlign = settings.cell('reading.justify').getValue() ? 'justify' : ''; };
-    for (const id of ['reading.size', 'reading.spacing', 'reading.justify']) offs.push(settings.cell(id).onDirty(look));
+    // the app's preferences: the menu's search finds them and changes them in place; the dark shelf (with `quick`) is in the nook too
+    offs.push(preferences.define([
+      {id: 'shelf.dark', label: 'Dark shelf', icon: 'dark', group: 'Reading', type: 'toggle', default: false, quick: 50},
+      {id: 'reading.size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', keywords: ['font'], options: [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}]},
+      {id: 'reading.spacing', label: 'Line spacing', group: 'Reading', type: 'range', min: 1, max: 2, step: 0.1, default: 1.4, format: v => `${v}×`},
+      {id: 'reading.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false},
+    ]), search.provide(preferences.source()));
+    const look = () => { $('.rd').classList.toggle('dark', !!preferences.cell('shelf.dark').getValue()); const r = $('.rd').style; r.fontSize = {s: '.9rem', m: '', l: '1.2rem'}[preferences.cell('reading.size').getValue()]; r.lineHeight = preferences.cell('reading.spacing').getValue(); r.textAlign = preferences.cell('reading.justify').getValue() ? 'justify' : ''; };
+    // the app's own button shows whether the nook is on (the nook.enabled preference); nook.toggle flips it
+    const use = () => $('[data-command="nook.toggle"]').setAttribute('aria-pressed', String(preferences.cell('nook.enabled').getValue() !== false));
+    offs.push(preferences.cell('nook.enabled').onDirty(use));
+    use();
+    for (const id of ['shelf.dark', 'reading.size', 'reading.spacing', 'reading.justify']) offs.push(preferences.cell(id).onDirty(look));
     look();
     // the app's own control opens the nook's menu: the same menu, anchored to it
     $('#more').addEventListener('click', () => n.openMenu({anchor: $('#more')}), {signal});

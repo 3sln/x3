@@ -81,9 +81,8 @@ export default function attach(nook) {
   // a slot's occupant follows the nook and the registry's names (never command state: that would loop through `change`)
   const slot = i => ({
     onDirty(fn) {
-      const a = off.onDirty(fn);
-      cmds.addEventListener('registry', fn);
-      return () => { a(); cmds.removeEventListener('registry', fn); };
+      const a = off.onDirty(fn), b = nook.listen('registry', fn);
+      return () => { a(); b(); };
     },
     getValue: () => off.getValue() || (!slots()[i] && tr('No quick item in this slot')),
     hasValue: () => true,
@@ -125,9 +124,9 @@ export default function attach(nook) {
     if (r.expand && nook.handle) await ask(r.expand, source);
     return r;
   }
-  /** A command that asks (a choice, a range, params): the keyboard presentation. */
+  /** An item that asks (a preference's value, a command's params): the keyboard presentation. */
   async function ask(s, source) {
-    const fs = paramsOf(s), f = fs[0], fl = nook.settings.fields;
+    const fs = paramsOf(s), f = fs[0], fl = nook.preferences.fields;
     provideFast(fl, ui);
     if (fs.length === 1 && fl.presentation(f, {surface: 'nook', input: 'keyboard'}) === 'hint') return hint(s, f, source === 'alt-digit');
     const {present} = await import('./present.js');
@@ -148,9 +147,9 @@ export default function attach(nook) {
   function hint(s, f, alt) {
     hinting?.(false);
     const ac = new ui.win.AbortController(), sig = ac.signal, on = (t, type, fn) => t.addEventListener(type, fn, {capture: true, signal: sig});
-    const fl = nook.settings.fields, val = v => (s.params ? {[f.id]: v} : v);
-    const ctl = fl.control(f, {presentation: 'hint', surface: 'nook', input: 'keyboard', cell: s.params ? read(f.default) : s.value, signal: sig,
-      set: v => { cmds.invoke(s.name, val(v), {source: 'hint'}); speak(`${s.label}: ${fl.format(f, v)}`); }});
+    const fl = nook.preferences.fields;
+    const ctl = fl.control(f, {presentation: 'hint', surface: 'nook', input: 'keyboard', cell: s.pref ? s.value : read(f.default), signal: sig,
+      set: v => { nook.apply(s, v, {source: 'hint'}); speak(`${s.label}: ${fl.format(f, v)}`); }});
     const list = f.type !== 'range';
     const help = tr(list ? 'Press a number. Esc cancels' : alt ? 'Let go of Alt to set. Esc cancels' : 'Enter sets. Esc cancels');
     if (!show('hint', [], ctl, help, alt)) return;
@@ -212,7 +211,7 @@ export default function attach(nook) {
       const b = el('div', 'q', icon, el('i', '', kind === 'hold' ? held(i) : String(i + 1)), el('span', '', String(s.label ?? '')));
       b.dataset.name = s.name;
       b.toggleAttribute('data-off', !s.enabled);
-      b.toggleAttribute('data-on', !!s.checked);
+      b.toggleAttribute('data-on', s.type === 'toggle' && !!s.value);
       if (kind === 'hover') b.addEventListener('click', () => { hide(); quick(i, 'hover'); });
       row.append(b);
     });

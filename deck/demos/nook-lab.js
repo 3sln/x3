@@ -97,28 +97,34 @@ export default driver => {
       '<b>Swipe across</b> (horizontally) from the nook for the quick items, stop on Speed and <b>let go</b>: its options replace the strip. Tap one.',
       '<b>Swipe to Speed, rest, then slide inward</b>: the options appear inward of your finger, across the strip. Keep sliding in to move through them; let go to pick, or slide back down to cancel.',
       '<b>Swipe down the edge</b> (vertically) for the groups, one chip each; <b>rest on a group, then slide inward</b> and its items open beside it. Let go on one to run it. A <b>diagonal</b> swipe opens the menu. <b>Move nook</b> (hold, then drag) to try every spot.',
-      'Do the same on <b>Volume</b> (a value bubble), <b>Sleep timer</b> (several settings: a panel) and <b>Chapter</b> (too many options: a list). Change the knobs and try again.',
+      'Do the same on <b>Volume</b> (a value bubble), <b>Sleep timer</b> (several parameters: a panel) and <b>Chapter</b> (too many options: a list). Change the knobs and try again.',
       'Desktop: click in the phone, <b>hold Alt</b> and press 1 (Speed) or 2 (Volume, then ← →, let go of Alt).'));
     const say = narrate();
     say('On a real phone: run `bun run dev -- --host` and open this card at the address it prints. No touch screen? Drag with the mouse.');
     const doc = phone.contentDocument, win = phone.contentWindow;
     doc.documentElement.style.colorScheme = 'light dark';
     doc.body.innerHTML = PAGE;
-    const ui = installOnDevice(doc, {app: 'nook-lab'}), {commands, settings} = commandSystem(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, settings, toast: toaster});
-    const v = {shuffle: cell(false), speed: cell(1), chapter: cell(3), volume: cell(60)};
-    const pct = x => `${x}%`, paint = () => { doc.getElementById('state').textContent = `Speed ${v.speed.getValue()}× · Volume ${v.volume.getValue()}% · Chapter ${v.chapter.getValue()} · Repeat ${v.shuffle.getValue() ? 'on' : 'off'}`; };
-    const offs = Object.values(v).map(c => c.onDirty(paint));
+    const ui = installOnDevice(doc, {app: 'nook-lab'}), {commands, preferences} = commandSystem(ui), toaster = toast.install(ui), n = nook.install(ui, {commands, preferences, toast: toaster});
+    // Speed, Volume and Repeat are preferences (values the person chooses; `quick` puts them in the nook), kept for this
+    // session only; Chapter, Sleep timer and Bookmark are commands whose params the nook asks for
+    const pct = x => `${x}%`, chapter = cell(3);
+    const offs = [preferences.define([
+      {id: 'lab.speed', group: 'Listening', type: 'choice', label: 'Speed', icon: 'speed', quick: 99, scope: 'session', default: 1, options: [0.75, 1, 1.25, 1.5, 2].map(x => ({value: x, label: `${x}×`}))},
+      {id: 'lab.volume', group: 'Listening', type: 'range', label: 'Volume', icon: 'volume', quick: 98, scope: 'session', min: 0, max: 100, step: 5, format: pct, default: 60},
+      {id: 'lab.shuffle', group: 'Player', type: 'toggle', label: 'Repeat', icon: 'refresh', quick: 95, scope: 'session', default: false},
+    ])];
+    const v = {speed: preferences.cell('lab.speed'), volume: preferences.cell('lab.volume'), shuffle: preferences.cell('lab.shuffle'), chapter};
+    const paint = () => { doc.getElementById('state').textContent = `Speed ${v.speed.getValue()}× · Volume ${v.volume.getValue()}% · Chapter ${v.chapter.getValue()} · Repeat ${v.shuffle.getValue() ? 'on' : 'off'}`; };
+    offs.push(...Object.values(v).map(c => c.onDirty(paint)));
+    for (const [k, label, text] of [['speed', 'Speed', x => `${x}×`], ['volume', 'Volume', pct], ['shuffle', 'Repeat', x => (x ? 'on' : 'off')]]) offs.push(v[k].onDirty(() => say(`${label}: ${text(v[k].getValue())}.`)));
     offs.push(commands.register([
-      {name: 'lab.speed', group: 'Listening', kind: 'choice', label: 'Speed', icon: 'speed', quick: 99, value: v.speed, options: [0.75, 1, 1.25, 1.5, 2].map(x => ({value: x, label: `${x}×`})), run: x => v.speed.setValue(x)},
-      {name: 'lab.volume', group: 'Listening', kind: 'range', label: 'Volume', icon: 'volume', quick: 98, min: 0, max: 100, step: 5, format: pct, value: v.volume, run: x => v.volume.setValue(x)},
-      {name: 'lab.sleep', group: 'Player', label: 'Sleep timer', icon: 'timer', quick: 97, run: x => say(`Sleep timer set: ${x.minutes} min, fade ${x.fade ? 'on' : 'off'}, then ${x.then}. Several settings get a panel, Run on your thumb's side.`), params: [
+      {name: 'lab.sleep', group: 'Player', label: 'Sleep timer', icon: 'timer', quick: 97, run: x => say(`Sleep timer set: ${x.minutes} min, fade ${x.fade ? 'on' : 'off'}, then ${x.then}. Several parameters get a panel, Run on your thumb's side.`), params: [
         {id: 'minutes', label: 'Minutes', type: 'range', min: 5, max: 90, step: 5, default: 30}, {id: 'fade', label: 'Fade out', type: 'toggle', default: true},
         {id: 'then', label: 'Then', type: 'choice', options: [{value: 'stop', label: 'Stop'}, {value: 'pause', label: 'Pause'}], default: 'stop'}]},
-      {name: 'lab.chapter', group: 'Library', kind: 'choice', label: 'Chapter', icon: 'chapters', quick: 96, value: v.chapter, options: Array.from({length: 12}, (_, i) => ({value: i + 1, label: `Chapter ${i + 1}`})), run: x => v.chapter.setValue(x)},
-      {name: 'lab.shuffle', group: 'Player', kind: 'toggle', label: 'Repeat', icon: 'refresh', quick: 95, value: v.shuffle, run: x => v.shuffle.setValue(x)},
+      {name: 'lab.chapter', group: 'Library', label: 'Chapter', icon: 'chapters', quick: 96, run: x => { chapter.setValue(x.chapter); say(`Chapter: ${x.chapter}.`); },
+        params: [{id: 'chapter', label: 'Chapter', type: 'choice', default: chapter, options: Array.from({length: 12}, (_, i) => ({value: i + 1, label: `Chapter ${i + 1}`}))}]},
       {name: 'lab.note', group: 'Library', label: 'Bookmark with a note', icon: 'bookmark', quick: 94, params: [{id: 'text', label: 'Note', type: 'text'}], run: x => say(`Bookmarked: “${x.text}”. Text is typed, so it always asks in the menu's field.`)},
     ]));
-    commands.addEventListener('invoke', ({detail: d}) => d.name.startsWith('lab.') && d.name !== 'lab.sleep' && d.name !== 'lab.note' && say(`${commands.get(d.name).label}: ${d.value} (from ${({strip: 'the strip or a drag', nook: 'a tap presentation', hint: 'the Alt row'})[d.source] ?? d.source}).`), {signal});
     // the trace: finger path, where the drag began, its dead zone and one band per option of travel; the readout
     // prints what was measured against the threshold that decides it
     const cv = doc.createElement('canvas'), ctx = cv.getContext('2d');

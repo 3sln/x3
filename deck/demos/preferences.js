@@ -4,31 +4,32 @@ import {commandSystem} from './command-system.js';
 import * as appSearch from '@3sln/ui/app-search';
 import {cell} from '@3sln/dodo/reactive';
 
-// A reader app's settings, as its own page (an iframe) so its stores are its own. Text size follows the person to
-// every device (a synced store over a pretend server that answers later, or refuses while offline); theme and
-// tint stay on this device (localStorage). The header search finds settings; a row operates its setting, and the
-// trailing arrow icon (the only part that navigates) opens the app's own settings page.
+// A reader app's preferences, as its own page (an iframe) so its stores are its own. Each preference's scope names
+// its store: `account` follows the person to every device (a store over a pretend server that answers later, or
+// refuses while offline); `device` (the default) stays on this device (localStorage). The header search finds preferences; a row operates its preference, and the
+// trailing arrow icon (the only part that navigates) opens the app's own preferences page.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
-    const {frame: page, stage, bar} = deviceFrame(container, signal, {title: 'A reader app’s settings'});
+    const {frame: page, stage, bar} = deviceFrame(container, signal, {title: 'A reader app’s preferences'});
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Change <b>Text size</b>: the page follows at once and the row says “Saving…” until the (pretend) server answers.',
       'Tick <b>Work offline</b> and change it again: the server refuses, the size goes back and the row says why.',
-      'Change any setting: its row gets a <b>Changed</b> mark and <b>Reset</b>. <b>Reset all</b> at the foot asks first, then offers <b>Undo</b>. Reload the page: <b>Text size</b> and <b>Justify text</b> (all your devices) keep their values.',
+      'Change any preference: its row gets a <b>Changed</b> mark and <b>Reset</b>. <b>Reset all</b> at the foot asks first, then offers <b>Undo</b>. Reload the page: <b>Text size</b> and <b>Justify text</b> (all your devices) keep their values.',
       'Click or tap the words <b>Justify text</b>, here or in the search: anywhere on the row flips it.',
-      `Type <code>font</code> in the search: Enter changes Text size in the field; the arrow icon (or ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}+Enter, or → at the end of the text) opens it on the app’s own settings page. Page tint has no link, so no icon.`,
+      `Type <code>font</code> in the search: Enter changes Text size in the field; the arrow icon (or ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}+Enter, or → at the end of the text) opens it on the app’s own preferences page. Page tint has no link, so no icon.`,
     ), bar, stage);
     stage.layout();
     const say = narrate(), doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
 
-    // The synced store: the Cell protocol over a pretend server (700 ms per write; refuses while offline). The
+    // The account store: the Cell protocol over a pretend server (700 ms per write; refuses while offline). The
     // server's memory is localStorage under its own key, so a synced value survives a reload like a real one would.
     const cells = new Map(), offline = () => doc.querySelector('.off')?.checked, KEY = 'x3ui-demo:pretend-server:';
     const store = page.contentWindow.localStorage;
     const kept = id => { try { const raw = store.getItem(KEY + id); return raw == null ? undefined : JSON.parse(raw); } catch { return undefined; } };
     const synced = {
+      where: 'All your devices', // what the preferences screen says beside a preference kept here
       cell: id => cells.get(id) ?? cells.set(id, cell(kept(id))).get(id),
       set: (id, v) => new Promise((ok, no) => setTimeout(() => {
         if (offline()) return no(new Error('you are offline'));
@@ -40,7 +41,7 @@ export default driver => {
     const stored = e => { for (const id of e.key == null ? [...cells.keys()] : e.key.startsWith(KEY) ? [e.key.slice(KEY.length)] : []) cells.get(id)?.setValue(kept(id)); };
     page.contentWindow.addEventListener('storage', stored);
     const ui = installOnDevice(doc, {app: 'reader-demo'});
-    const {commands, settings} = commandSystem(ui, {stores: {synced}, link: d => `#settings/${d.id}`});
+    const {commands, preferences} = commandSystem(ui, {stores: device => ({device, account: synced}), scope: 'device', link: d => `#preferences/${d.id}`});
     const search = appSearch.install(ui, {commands});
     doc.body.innerHTML = `<style>
         body{margin:0;padding:16px;background:var(--x3-bg);color:var(--x3-fg)}
@@ -50,23 +51,23 @@ export default driver => {
         x3ui-app-search{flex:1 1 14rem}
         article{margin-block-start:12px;padding:12px;border-radius:var(--x3-radius-3)}
       </style>
-      <header><x3ui-app-search placeholder="Search settings"></x3ui-app-search><label><input type="checkbox" class="off"> Work offline</label></header>
-      <x3ui-settings></x3ui-settings>
+      <header><x3ui-app-search placeholder="Search preferences"></x3ui-app-search><label><input type="checkbox" class="off"> Work offline</label></header>
+      <x3ui-preferences></x3ui-preferences>
       <article>It was the best of times, it was the worst of times… <small class="by"></small></article>`;
     const SIZES = [['s', 'Small', '.9rem'], ['m', 'Medium', '1rem'], ['l', 'Large', '1.25rem']];
-    settings.define([
-      {id: 'size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', persist: 'synced', keywords: ['font'], description: 'How large the text reads.', options: SIZES.map(([value, label]) => ({value, label}))},
-      {id: 'justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false, persist: 'synced', description: 'Align both edges of every paragraph.'},
+    preferences.define([
+      {id: 'size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', scope: 'account', keywords: ['font'], description: 'How large the text reads.', options: SIZES.map(([value, label]) => ({value, label}))},
+      {id: 'justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false, scope: 'account', description: 'Align both edges of every paragraph.'},
       {id: 'zoom', label: 'Line spacing', group: 'Reading', type: 'range', min: 1, max: 2, step: 0.1, default: 1.5, format: v => `${v}×`, description: 'Space between lines.'},
       {id: 'name', label: 'Reader name', group: 'Appearance', type: 'text', default: 'Reader', maxLength: 20, description: 'Signs the sample page.'},
       {id: 'margin', label: 'Page margin', group: 'Appearance', type: 'number', min: 0, max: 8, step: 1, default: 1, description: 'In rem.'},
       {id: 'theme', label: 'Theme', group: 'Appearance', type: 'choice', default: 'system', description: 'Light, dark, or whatever the device uses.', options: [{value: 'system', label: 'Match the system'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]},
       {id: 'tint', label: 'Page tint', group: 'Appearance', type: 'color', default: '#fffdf7', link: null, description: 'The page behind the text.'},
     ]);
-    search.provide(settings.source());
+    search.provide(preferences.source());
 
-    // The page follows the settings' cells: no repaint calls.
-    const article = doc.querySelector('article'), by = doc.querySelector('.by'), v = id => settings.cell(id).getValue();
+    // The page follows the preferences' cells: no repaint calls.
+    const article = doc.querySelector('article'), by = doc.querySelector('.by'), v = id => preferences.cell(id).getValue();
     // the sample follows Theme too: dark (chosen, or the device's under "Match the system") darkens the page and keeps the tint in it
     const system = container.ownerDocument.defaultView.matchMedia('(prefers-color-scheme: dark)');
     const dark = () => v('theme') === 'dark' || (v('theme') === 'system' && system.matches);
@@ -77,21 +78,21 @@ export default driver => {
     };
     system.addEventListener('change', paint);
     const scheme = () => { doc.documentElement.style.colorScheme = v('theme') === 'system' ? 'light dark' : v('theme'); };
-    for (const id of ['size', 'justify', 'tint', 'zoom', 'margin', 'name', 'theme']) settings.cell(id).onDirty(paint);
-    settings.cell('theme').onDirty(scheme);
-    settings.cell('justify').onDirty(() => say(`Justify text is ${v('justify') ? 'on' : 'off'}: the whole row operates the setting; only its arrow icon leaves for the settings page.`));
+    for (const id of ['size', 'justify', 'tint', 'zoom', 'margin', 'name', 'theme']) preferences.cell(id).onDirty(paint);
+    preferences.cell('theme').onDirty(scheme);
+    preferences.cell('justify').onDirty(() => say(`Justify text is ${v('justify') ? 'on' : 'off'}: the whole row operates the preference; only its arrow icon leaves for the preferences page.`));
     paint(); scheme();
-    settings.status('size').onDirty(() => {
-      const s = settings.status('size').getValue();
+    preferences.status('size').onDirty(() => {
+      const s = preferences.status('size').getValue();
       say(s.state === 'pending' ? 'Shown at once; the synced store has not answered, so the row says “Saving…”.'
         : s.state === 'error' ? `The write failed (${s.reason}): the size went back to what the server has, and the row says why.`
           : 'Saved: every device that reads this store now gets the new size.');
     });
-    // the app answers its own link: open the setting's group, bring the row into view and flash it
-    const screen = doc.querySelector('x3ui-settings');
+    // the app answers its own link: open the preference's group, bring the row into view and flash it
+    const screen = doc.querySelector('x3ui-preferences');
     page.contentWindow.addEventListener('hashchange', async () => {
-      const hash = page.contentWindow.location.hash, def = settings.field(hash.replace('#settings/', ''));
-      say(`The link went to ${hash}: the app’s own settings page would open there; here the demo opens the setting and flashes its row.`);
+      const hash = page.contentWindow.location.hash, def = preferences.field(hash.replace('#preferences/', ''));
+      say(`The link went to ${hash}: the app’s own preferences page would open there; here the demo opens the preference and flashes its row.`);
       if (!def) return;
       if (screen.group !== def.group) screen.group = def.group;
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));

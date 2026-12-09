@@ -47,12 +47,12 @@ const off = kb.bind({
 Each `bind()` adds one **record**: `{id?, keys, run | command, args?, when?, whenLabel?}`. A command can have many records, each with its own keys, `when` and `args`:
 
 ```js
-kb.bind({command: 'player.seek', keys: 'l', args: {by: 10}});
-kb.bind({command: 'player.seek', keys: 'j', args: {by: -10}});
+kb.bind({command: 'player.rate', keys: 'Shift+2', args: {rate: 2}});   // runs with this param value
+kb.bind({command: 'player.rate', keys: 'Shift+R'});                    // asks for the rate when pressed
 kb.bind({command: 'player.toggle', keys: 'k', when: null});   // anywhere, even where the command's own `when` does not hold
 ```
 
-A record with `command` runs that command through the [commands driver](./?c=%2Fcommands.md) with `args` as its value, and takes its label, group and availability from the command. Without its own `when` it follows the command's; `when: null` means "always". `args` is a choice's option value, a range's value, or `{by: n}` to step a range from its current value. Records list as "Seek: +10".
+A record with `command` runs that command through the [commands driver](./?c=%2Fcommands.md), and takes its label, group and availability from the command. Without its own `when` it follows the command's; `when: null` means "always". `args` is the payload for the command's params, by field id (`{rate: 2}`); records list with the values as their fields show them ("Speed: 2×"). A record without `args` for a command with params leaves them to be asked: the [command palette](./?c=%2Fcommand-palette.md), when installed, opens at them; otherwise the params' defaults are used.
 
 A command's own `keys` list becomes its **default records**: its plain keys are one record whose id is the command's name, and each `{keys, args?, when?}` entry is a record of its own (`player.seek#1`, …). The [keymap](./?c=%2Fkeymap.md) saves the user's changes to these records and the records users create.
 
@@ -104,7 +104,7 @@ kb.format(combo, {t: ui.i18n.for(el, 'x3ui.keymap')});
 |---|---|
 | `validate(id, keys, {when})` | `{ok, problems}`. Reasons: `invalid`; `reserved`, with a `note` on what the browser or OS does ("closes the tab"); `duplicate` (the same flags, or the same cell, as `when`) and `context` (reported but allowed); `prefix`, such as `g` against `g h`, refused unless the two `when`s can never both be live. `bind()` warns on all but `duplicate` and `context` |
 | `loadReserved()` | resolves once the browser/OS reserved-key table (the common tab, window, developer-tools and system chords; not every one) is loaded. The development build includes it; the default build loads it on demand, so `await kb.loadReserved()` before `validate()` or `reserved` problems are never reported |
-| `configure({sequenceTimeout, layers, reserved})` | settings; `reserved` adds `{combo: reason}` entries |
+| `configure({sequenceTimeout, layers, reserved})` | options; `reserved` adds `{combo: reason}` entries |
 | `candidates({mods, prefix, inField})` | the winning binding per key that could follow the held modifiers or sequence prefix, for hold-to-reveal and sequence hints |
 | `keysOf(name)` | the effective keys (remaps applied) of the records that run command or record `name` as it is (records with `args` left out), ignoring `when` |
 | `list({command}?)` | every record, or one command's: `[{id, command, args, arg, label, group, priority, keys, display, when, own, whenLabels, live, user, custom}]`. `own` is `'record'` or `'user'` when the record has its own condition |

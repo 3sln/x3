@@ -1,13 +1,13 @@
 ---
 title: Adaptive fields
-summary: "Describe one editable value as a field, and get a control for it that adapts to where it appears: a settings row, a form panel, a command parameter, a nook quick adjustment."
+summary: "Describe one editable value as a field, and get a control for it that adapts to where it appears: a preferences row, a form panel, a command parameter, a nook quick adjustment."
 tags: [composition]
 slug: adaptive-fields
 ---
 
 # Adaptive fields
 
-A field describes one value someone can change: its type, label, limits and options. `@3sln/ui/adaptive-fields` turns a field into a control that reads a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md) and writes through a function you give it, and picks the control's shape from where it is shown. [Settings](./?c=%2Fsettings.md) use it for their rows, [command parameters](./?c=%2Fcommands.md) ask through it, and the [nook](./?c=%2Fnook.md) uses it for quick adjustments.
+A field describes one value someone can change: its type, label, limits and options. `@3sln/ui/adaptive-fields` turns a field into a control that reads a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md) and writes through a function you give it, and picks the control's shape from where it is shown. [Preferences](./?c=%2Fpreferences.md) use it for their rows, [command parameters](./?c=%2Fcommands.md) ask through it, and the [nook](./?c=%2Fnook.md) uses it for quick adjustments.
 
 <deck-demo id="x3ui-adaptive-fields" src="/demos/adaptive-fields.js"></deck-demo>
 
@@ -26,7 +26,7 @@ const el = fl.control(
 form.append(el);
 ```
 
-Adopt `fl.css.fields` in the document or shadow root that shows the controls. Inline controls take their width from `--x3-field-inline-size` when a surface sets it, so a settings row's controls line up.
+Adopt `fl.css.fields` in the document or shadow root that shows the controls. Inline controls take their width from `--x3-field-inline-size` when a surface sets it, so a preferences row's controls line up.
 
 ## The schema
 
@@ -36,11 +36,12 @@ Adopt `fl.css.fields` in the document or shadow root that shows the controls. In
 
 | Key | Meaning |
 |---|---|
-| `id` | identity (a setting's id, a parameter's name) |
+| `id` | identity (a preference's id, a parameter's name) |
 | `label`, `description` | text, or a cell of text |
+| `default` | the value until one is chosen, or a cell of it (a seek's default is the current position) |
 | `type` | `toggle`, `choice`, `range`, `number`, `text`, `color`, or a type you added |
 | `options` | for a choice: `[{value, label, icon?, detail?, disabled?, why?, group?}]`, or a cell of them ([Select](./?c=%2Fselect.md)) |
-| `min`, `max`, `step` | for a range (required) or a number |
+| `min`, `max`, `step` | for a range (required) or a number; `min` and `max` may be cells (a seek's `max` is the duration) |
 | `maxLength` | for text |
 | `format(value)` | how the value reads: `v => v + '×'` |
 | `control` | this field's own control (see Controls) |
@@ -54,7 +55,7 @@ Adopt `fl.css.fields` in the document or shadow root that shows the controls. In
 | `text` | a string | a text field |
 | `color` | `#rrggbb` | a colour well |
 
-In development, `fl.check(field)` (and every settings definition) throws a `TypeError` naming the field for an unknown type, a choice without options, a range without `min`/`max`, a function where a cell belongs, or an invalid default.
+In development, `fl.check(field)` (and every preferences definition) throws a `TypeError` naming the field for an unknown type, a choice without options, a range without `min`/`max`, a function where a cell belongs, or an invalid constant default.
 
 Typed controls mark a value they cannot take with `aria-invalid` and say why beside the field. Escape drops a draft back to the stored value.
 
@@ -92,7 +93,7 @@ const off = fl.type('duration', {
 });
 ```
 
-`validate` returns `null` or a short reason. `parse` turns typed text into a value (a quick-pick step that asks for a value uses it). `controls` maps a presentation to a control. `fl.type` returns a disposer.
+`validate` returns `null` or a short reason. `parse` turns typed text into a value (a quick-pick step that asks for a value uses it). `controls` maps a presentation to a control. `jsonSchema(field)` (optional) returns the type's JSON Schema, for `toJSONSchema` below. `fl.type` returns a disposer.
 
 A custom text control marks bad input with `fl.invalid(input, reason)` (using `fl.reason(field, text)` for the words) and stays above the on-screen keyboard with `fl.reveal(input, signal)`.
 
@@ -131,10 +132,32 @@ A control of your own for a type draws `inline` and `panel`; it gets a `step` fr
 | `invalid(el, reason, at?)` | mark `el` invalid (`null` clears): `aria-invalid`, and the reason as an alert after `at` (default `el`) |
 | `reveal(el, signal)` | keep `el`, or what is focused inside it, above the on-screen keyboard while it has focus |
 | `has(name)`, `types()` | registered types |
+| `typeOf(name)` | a registered type's definition (`{validate, format, parse, jsonSchema, controls}`), or `undefined` |
 | `css.fields` | the controls' sheet |
 
-The module also exports `paramsOf(commandState)`, a command's [parameters](./?c=%2Fcommands.md) as fields (its `params`, or the one field a toggle, choice or range command is), and `argsField(commandState)`, a command's shortcut `args` as a field: the shape the [keymap](./?c=%2Fkeymap.md) editor edits.
+The module also exports `paramsOf(item)` (what a surface item asks for: a command's `params`, or the one field a nook preference item is), `resolved(field)` (the field with `min` and `max` read now) and `read(v)` (a cell's value, or a plain value).
+
+## JSON Schema
+
+A list of fields, such as a [command's](./?c=%2Fcommands.md) `params`, maps to a JSON Schema object, so tools outside this UI (an agent's tool API, a server check) can use the same schema. `toJSONSchema(params, fl?)` is its own subpath, `@3sln/ui/adaptive-fields/json-schema`:
+
+```js
+import {toJSONSchema} from '@3sln/ui/adaptive-fields/json-schema';
+toJSONSchema([{id: 'minutes', label: 'Minutes', type: 'range', min: 5, max: 90, step: 5, default: 30}]);
+// {type: 'object', properties: {minutes: {type: 'number', minimum: 5, maximum: 90, multipleOf: 5, title: 'Minutes', default: 30}}, additionalProperties: false}
+```
+
+| Type | JSON Schema |
+|---|---|
+| `toggle` | `{type: 'boolean'}` |
+| `choice` | `oneOf: [{const: value, title: label}]`, and `type` when every value has the same one |
+| `range` | `{type: 'number', minimum, maximum, multipleOf: step}` |
+| `number` | `{type: 'number', minimum?, maximum?}` |
+| `text` | `{type: 'string', maxLength?}` |
+| `color` | `{type: 'string', pattern: '^#[0-9a-f]{6}$'}` |
+
+Every property gets `title` (the label) and `description`; cells are read now. A constant `default` is included; a field without a `default` is `required`; a cell default is left out. A type you added maps with its `jsonSchema(field)`, found through the fields driver you pass as the second argument (`toJSONSchema(params, fl)`); without one, `toJSONSchema` throws a `TypeError` naming the field.
 
 ## See also
 
-[Settings](./?c=%2Fsettings.md), [Commands](./?c=%2Fcommands.md), [Select](./?c=%2Fselect.md), [Nook](./?c=%2Fnook.md).
+[Preferences](./?c=%2Fpreferences.md), [Commands](./?c=%2Fcommands.md), [Select](./?c=%2Fselect.md), [Nook](./?c=%2Fnook.md).

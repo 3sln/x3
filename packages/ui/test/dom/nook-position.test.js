@@ -106,8 +106,8 @@ describe('nook position: orientation and the remembered spot', () => {
     await p.size(800, 390);
     expect(p.f.position, 'a corner carries over').to.equal('top-left');
     await p.f.setPosition('top-center');
-    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:ph:settings:nook.landscape'))).to.equal('top-center');
-    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:ph:settings:nook.portrait'))).to.equal('top-left');
+    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:ph:preferences:nook.landscape'))).to.equal('top-center');
+    expect(JSON.parse(localStorage.getItem('x3ui:v1:app:ph:preferences:nook.portrait'))).to.equal('top-left');
     await p.size(390, 800);
     expect(p.f.position, 'portrait kept its own').to.equal('top-left');
     await p.f.setPosition('left-center');
@@ -251,7 +251,7 @@ describe('nook position: the keyboard layer follows the edge', () => {
 });
 
 describe('nook position: spots the app blocks (P5.52)', () => {
-  const stored = o => JSON.parse(localStorage.getItem(`x3ui:v1:app:ph:settings:nook.${o}`));
+  const stored = o => JSON.parse(localStorage.getItem(`x3ui:v1:app:ph:preferences:nook.${o}`));
   const zones = () => [...p.f.root.querySelectorAll('.mv .z')].map(z => z.dataset.pos);
 
   it('a blocked spot is never offered: not in `spots`, not outlined by Move nook, not reached by its arrows; each orientation has its own list', async () => {
@@ -290,10 +290,10 @@ describe('nook position: spots the app blocks (P5.52)', () => {
   });
 
   it('an unknown stored value (an older version) is treated the same way', async () => {
-    localStorage.setItem('x3ui:v1:app:ph:settings:nook.landscape', JSON.stringify('top-center-ish'));
+    localStorage.setItem('x3ui:v1:app:ph:preferences:nook.landscape', JSON.stringify('top-center-ish'));
     p = await phone(800, 390);
     expect(SPOTS.landscape.includes(p.f.position), 'a real spot').to.equal(true);
-    expect(['auto', ...SPOTS.landscape], 'the settings layer drops a value that is not an option').to.include(p.f.prefs.landscape);
+    expect(['auto', ...SPOTS.landscape], 'the preferences layer drops a value that is not an option').to.include(p.f.prefs.landscape);
   });
 
   it('every spot blocked: the nook stays where the rules put it and cannot be moved', async () => {
@@ -308,7 +308,7 @@ describe('nook position: spots the app blocks (P5.52)', () => {
 });
 
 describe('nook: on by default, and the app decides whether it can be turned off (P5.52)', () => {
-  const key = 'x3ui:v1:app:ph:settings:nook.enabled';
+  const key = 'x3ui:v1:app:ph:preferences:nook.enabled';
   const optionsText = async () => { await p.f.open('options'); await until(() => p.f.root.querySelector('x3ui-menu')); return p.f.root.querySelector('x3ui-menu').textContent; };
 
   it('on by default, with no attribute at all, and not optional', async () => {
@@ -318,20 +318,23 @@ describe('nook: on by default, and the app decides whether it can be turned off 
     expect(p.f.handle).to.not.equal(null);
   });
 
-  it('not optional: no off item in nook options or the settings, and a stored off is ignored and cleared', async () => {
+  it('not optional: no off item in nook options or the preferences, and a stored off is ignored and cleared', async () => {
     localStorage.setItem(key, 'false');
     p = await phone(390, 800);
     expect(p.f.mode, 'a remembered off is ignored').to.equal('on');
     expect(await until(() => localStorage.getItem(key) === null || JSON.parse(localStorage.getItem(key)) !== false), 'and cleared').to.equal(true);
     expect(await optionsText()).to.not.contain('Turn the nook off');
-    expect(p.sp.settings.list().map(f => f.id), 'not in the settings screen').to.not.include('nook.enabled');
+    expect(p.sp.preferences.list().map(f => f.id), 'not in the preferences screen').to.not.include('nook.enabled');
+    expect(p.sp.commands.has('nook.toggle'), 'no on/off command where the nook cannot be turned off').to.equal(false);
   });
 
   it('optional: the off item is there, works, and persists', async () => {
     p = await phone(390, 800);
     p.f.optional = true;
     expect(await optionsText()).to.contain('Turn the nook off');
-    expect(p.sp.settings.list().map(f => f.id), 'in the settings screen').to.include('nook.enabled');
+    expect(p.sp.preferences.list().map(f => f.id), 'in the preferences screen').to.include('nook.enabled');
+    expect(await until(() => p.sp.commands.has('nook.toggle')), 'the nook registers its on/off command').to.equal(true);
+    expect(p.sp.commands.has('nook.enabled'), 'nook.enabled is a preference only').to.equal(false);
     await p.f.setPref({enabled: false});
     expect(await until(() => p.f.mode === 'off')).to.equal(true);
     expect(JSON.parse(localStorage.getItem(key))).to.equal(false);

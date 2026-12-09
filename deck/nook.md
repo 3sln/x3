@@ -23,7 +23,7 @@ import * as appContextFlags from '@3sln/ui/app-context-flags';
 import * as keyBindings from '@3sln/ui/key-bindings';
 import * as adaptiveFields from '@3sln/ui/adaptive-fields';
 import * as commands from '@3sln/ui/commands';
-import * as settings from '@3sln/ui/settings';
+import * as preferences from '@3sln/ui/preferences';
 import * as toast from '@3sln/ui/toast';
 import * as keymap from '@3sln/ui/keymap';
 import * as appSearch from '@3sln/ui/app-search';
@@ -34,9 +34,9 @@ const ui = install(document);
 const playing = cell(false);                          // the app's own state
 const kb = keyBindings.install(ui);
 const cmd = commands.install(ui, {bindings: kb, flags: appContextFlags.install(ui)});
-const prefs = settings.install(ui, {fields: adaptiveFields.install(ui), commands: cmd});
+const prefs = preferences.install(ui, {fields: adaptiveFields.install(ui)});
 const n = nook.install(ui, {
-  commands: cmd, settings: prefs, toast: toast.install(ui),
+  commands: cmd, preferences: prefs, toast: toast.install(ui),
   keymap: keymap.install(ui, {commands: cmd}), search: appSearch.install(ui, {commands: cmd}),
 });
 cmd.register([
@@ -62,25 +62,25 @@ cmd.register([
 more.addEventListener('click', () => n.openMenu({anchor: more}));   // a "More" control that opens the menu
 ```
 
-`nook.install(ui, options)` defines `<x3ui-nook-frame>` and returns the nook driver. Each option is another driver; `commands` and `settings` are required, and `settings` should be installed with the same `commands` so `nook.enabled` and `nook.sensitivity` are commands.
+`nook.install(ui, options)` defines `<x3ui-nook-frame>` and returns the nook driver. Each option is another driver; `commands` and `preferences` are required.
 
 | Option | What the nook does with it | Without it |
 |---|---|---|
-| `commands` | everything it shows and runs | required |
-| `settings` | its options, stored per app | required |
+| `commands` | the commands it shows and runs | required |
+| `preferences` | its options, stored per app, and the app's preferences that have `quick` | required |
 | `toast` | messages beside the nook: why a slot is unavailable, Undo after a range committed from the strip | no message |
 | `keymap` | hold strip, sequence hints beside the nook, the shortcuts editor, the user's saved remaps | the keys still work; no hints or editor |
-| `search` | the menu's search is this [app search](./?c=%2Fapp-search.md) (commands, settings and the app's sources); Find opens it | the menu filters its commands only |
+| `search` | the menu's search is this [app search](./?c=%2Fapp-search.md) (commands, preferences and the app's sources); Find opens it | the menu filters its commands only |
 | `palette` | Find (without `search`) opens this [command palette](./?c=%2Fcommand-palette.md) | Find opens the menu with its search focused |
 | `tutorial` | the nook tour (see below) | no tour, and none of its code |
 
-Nook items are commands, so they share state and availability with toolbar buttons, palette rows and shortcuts. Put the app's actions and destinations in the nook, not its settings pages or panels. Mod+K goes to a mounted app search or an installed palette first; see [App search](./?c=%2Fapp-search.md) for who owns the chord.
+Nook items are the app's commands, and the [preferences](./?c=%2Fpreferences.md) that ask for the nook with `quick`. A command shares its label and availability with toolbar buttons, palette rows and shortcuts; a preference keeps its value and its own fast path (a toggle flips, a choice or range is set). Put the app's actions and destinations in the nook, and only the few preferences people change often; the rest belong in the preferences screen. Mod+K goes to a mounted app search or an installed palette first; see [App search](./?c=%2Fapp-search.md) for who owns the chord.
 
 `n.openMenu({anchor, placement})` (or `frame.openMenu(...)`) opens the same menu against an element of the app, such as a "More" tab: it works while the nook is off and refuses only under an app modal. `placement` is a [place](./?c=%2Fplace-layers.md) placement (default: toward the larger side of the screen). Focus returns to `anchor` when it closes, and `anchor` carries `aria-expanded` meanwhile.
 
 ## Quick items
 
-A command is a quick item when it has an `icon` and sets `quick`: `true` (rank 0), a number (the rank), or `{rank, when}`. A higher rank comes first; ties keep registration order. `when` is a cell over the app's [context flags](./?c=%2Fapp-context-flags.md); the item is a candidate only while it holds, so each context has its own quick items. Inside one context the slots are the top-ranked candidates and never reshuffle; an item that can't run right now stays in its slot, dimmed, with its reason.
+A command or a preference is a quick item when it has an `icon` and sets `quick`: `true` (rank 0), a number (the rank), or `{rank, when}`. A higher rank comes first; ties keep registration order. `when` is a cell over the app's [context flags](./?c=%2Fapp-context-flags.md); the item is a candidate only while it holds, so each context has its own quick items. Inside one context the slots are the top-ranked candidates and never reshuffle; an item that can't run right now stays in its slot, dimmed, with its reason.
 
 ```js
 // an audiobook app: playing, the transport extras; in the library, search and sort
@@ -90,20 +90,20 @@ cmd.register([
   {name: 'player.sleep', icon: 'moon', group: 'Playback', quick: {rank: 80, when: playing}, /* … */},
   {name: 'library.search', icon: 'search', group: 'Library', quick: {rank: 90, when: library}, /* … */},
   {name: 'library.sort', icon: 'sort', group: 'Library', quick: {rank: 80, when: library}, /* … */},
-  {name: 'app.theme', icon: 'palette', group: 'App', quick: 10, run: toggleTheme},   // in every context
 ]);
+prefs.define({id: 'look.dark', label: 'Dark theme', type: 'toggle', default: false, icon: 'dark', group: 'App', quick: 10}); // in every context
 cmd.group('Playback', {icon: 'play'});   // shown on the groups strip, grid headers and in search results
 ```
 
 While a book plays the slots are speed, sleep timer, theme; in the library they are search, sort, theme. The person's choice beats the app's ranks: they pin or unpin an item from its long-press menu, or reorder in **Quick items**. It is stored per app (`nook.quick`) and per context, so what someone arranges while listening doesn't change the library. `frame.quick()` reads the slots; `frame.pinQuick(name, on)` pins one in the current context.
 
-Use a plain action with a function label for an action whose label follows state, like Play/Pause; toggles keep a fixed label. The [player controls](./?c=%2Fplayer-controls.md) driver registers player verbs with quick priorities:
+For an action whose label follows the app's state, like Play/Pause, give the command a label cell. The [player controls](./?c=%2Fplayer-controls.md) driver registers player verbs with quick priorities:
 
 ```js
 controls.commands(transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: flags.cell('player.visible')});
 ```
 
-**What picking a quick item does.** A plain action runs, a toggle flips, and a two-option choice flips. A choice with three or more options, a range, or a command with [parameters](./?c=%2Fcommands.md) asks instead of guessing, in the most direct way for the input: the options in place of the strip, options that follow the finger, a held-key row, a small panel, or the menu's field. The [adaptive fields](./?c=%2Fadaptive-fields.md) resolver chooses which.
+**What picking a quick item does.** A command without params runs. A toggle preference flips and a two-option choice preference switches. Any other preference, and a command with [params](./?c=%2Fcommands.md), asks instead of guessing, in the most direct way for the input: the options in place of the strip, options that follow the finger, a held-key row, a small panel, or the menu's field. The [adaptive fields](./?c=%2Fadaptive-fields.md) resolver chooses which. A preference starts at its value; a command whose params are one choice or range field starts at the field's `default` (a seek starts at the current position) and runs with the value picked on release.
 
 ## `<x3ui-nook-frame>`
 
@@ -112,7 +112,7 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | Attribute | Meaning |
 |---|---|
 | `app` | The id the nook loads saved shortcuts for. Default: the id given to [`install(document, {app})`](./?c=%2Finstall.md), else `app` |
-| `optional` | Lets people turn the nook off in this app (the "Turn the nook off" item, the `nook.enabled` setting). Without it the nook is always on and a remembered "off" is cleared. Also a property |
+| `optional` | Lets people turn the nook off in this app (the "Turn the nook off" item, the `nook.enabled` preference, the `nook.toggle` command). Without it the nook is always on and a remembered "off" is cleared. Also a property |
 | `default` | `off` (with `optional`) makes the nook start off for people who haven't chosen |
 | `hand` | The side of the default spot, the bottom corner: `right` (default) or `left`, until the person places the nook |
 | `blocked-portrait`, `blocked-landscape` | spots the app's own controls would cover (below) |
@@ -126,7 +126,7 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | `x3ui-nook-change` | `{mode, suspended, prefs, position, orientation}` | the mode, suspension, spot or any preference changes |
 | `x3ui-nook-open` | `{view}` | a surface opens: `menu`, `options`, `find`, `palette`, `keys`, `quick` when the hold row shows, or `tour` when the tour starts |
 
-**Commands it registers.** `nook.enabled` is a toggle setting that stays reachable under app dialogs, so a Settings switch is a `<button data-command="nook.enabled">`; it is a command (and so a key to bind) only while the frame is `optional`. `nook.menu`, `nook.options`, `nook.move`, `nook.across`, `nook.down`, `nook.find`, `nook.keys` and `quick.1` … `quick.9` are the nook's shortcuts (see Using the nook); they are unavailable, with a reason, while the nook is off or suspended.
+**Commands it registers.** While the frame is `optional`, `nook.toggle` ("Turn the nook off" / "Turn the nook on") flips the `nook.enabled` preference; it stays available under app dialogs, so it can have a shortcut and a button can bind to it. Without `optional` there is no such command. `nook.menu`, `nook.options`, `nook.move`, `nook.across`, `nook.down`, `nook.find`, `nook.keys` and `quick.1` … `quick.9` are the nook's shortcuts (see Using the nook); they are unavailable, with a reason, while the nook is off or suspended.
 
 ### Where it sits
 
@@ -134,7 +134,7 @@ The handle is a full circle, 64 px across by default (`--x3-nook-size`), centred
 
 There are six spots in each orientation: the four corners, and the middles of the two long edges (left and right in portrait; top and bottom in landscape). The orientation is the viewport's shape (taller than wide is portrait); a height change while a text field has focus, as an on-screen keyboard causes, does not change it. The nook remembers one spot per orientation, for each app; the default is the bottom corner on the person's side (`hand`).
 
-**Blocking spots.** An app whose own controls would sit under the handle blocks those spots, per orientation, with the `blockedPositions` property (`{portrait: [...], landscape: [...]}`) or the attributes above (spot names separated by spaces). A blocked spot is never offered, accepted by `setPosition` or listed in the settings screen; a remembered spot that is blocked is replaced by the nearest allowed one on the same edge.
+**Blocking spots.** An app whose own controls would sit under the handle blocks those spots, per orientation, with the `blockedPositions` property (`{portrait: [...], landscape: [...]}`) or the attributes above (spot names separated by spaces). A blocked spot is never offered, accepted by `setPosition` or listed in the preferences screen; a remembered spot that is blocked is replaced by the nearest allowed one on the same edge.
 
 ```html
 <x3ui-nook-frame app="player" blocked-landscape="bottom-center bottom-left bottom-right">
@@ -158,9 +158,9 @@ Register when the mode starts and dispose when it ends. The frame's `scope(…)`
 
 ## Preferences
 
-The nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", so they appear in the app's settings screen and search and follow other tabs. They are stored under the id the settings driver was given; two apps on one origin need different ids.
+The nook's options are [preferences](./?c=%2Fpreferences.md) in the group "Nook", so they appear in the app's preferences screen and search and follow other tabs. They are stored under the id the preferences driver was given; two apps on one origin need different ids.
 
-| Setting | Holds |
+| Preference | Holds |
 |---|---|
 | `nook.enabled` | on or off (only offered when the frame is `optional`) |
 | `nook.portrait` | the spot while the screen is taller than wide: `bottom-right`, `bottom-left`, `top-left`, `top-right`, `left-center` or `right-center`; `auto` (default) carries the other orientation's corner over |
@@ -171,7 +171,7 @@ The nook's preferences are [settings](./?c=%2Fsettings.md) in the group "Nook", 
 | `nook.haptics` | vibration on touch (default on); touch only |
 | `nook.holdHints` | hints while holding a key; with the keymap driver and a keyboard |
 
-`frame.setPref(patch)` sets several (`{portrait: 'top-left'}`); `frame.reset()` puts every nook setting back to its default.
+`frame.setPref(patch)` sets several (`{portrait: 'top-left'}`); `frame.reset()` puts every nook preference back to its default.
 
 ## The nook tour
 
@@ -180,7 +180,7 @@ An app can opt into a guided tour of the nook, built on [guided tours](./?c=%2Ft
 ```js
 import {tutorial} from '@3sln/ui/nook/tutorial';
 
-const n = nook.install(ui, {commands: cmd, settings: prefs, tutorial: tutorial({
+const n = nook.install(ui, {commands: cmd, preferences: prefs, tutorial: tutorial({
   steps: [   // after the built-in steps: an audiobook app points at its sleep timer
     {id: 'sleep', title: 'Sleep timer lives here', body: 'Set it once and the book stops by itself.', target: {command: 'player.sleep'}},
   ],
@@ -237,9 +237,9 @@ Every nook surface has a shortcut the person can remap in the shortcut editor (`
 
 On Linux and ChromeOS the browser may take Alt+1 … 9 to switch tabs: the shortcut editor there won't assign Alt+digit to app commands, but always lets the person record Alt+N back onto `quick.N`.
 
-**The menu** is a grid: a header with a search icon, the nook's options and (on desktop) a close icon; then the quick items; then one section per command group. Each tile shows its icon (a toggle its pressed state, a choice or range its value) and is named by a tooltip on desktop and by a long-press on touch; **Show labels** names every tile, and a command without an icon always shows its label. An unavailable tile is dimmed, and picking it shows its reason. Arrow keys move through the grid as drawn, the grid is one Tab stop and Tab cycles the header's buttons and the grid (focus never leaves into the page behind the menu), typing jumps to the search, and closing puts focus back on the app element that had it. The quick row reads in the same order as the rows below it, in either text direction. The nook's own on/off tile is in the grid only where the app lets people turn the nook off, and there is no tile for Nook options (the header's button is that); search still finds it. A tile focused by the menu opening or by the search clearing shows no tooltip until a key moves focus. **Mod+K**, when no search or palette is installed, opens the menu with its search field focused; Alt+M opens the plain grid. While a search narrows the results, a bottom sheet keeps its height.
+**The menu** is a grid: a header with a search icon, the nook's options and (on desktop) a close icon; then the quick items; then one section per command group. Each tile shows its icon (a toggle preference its pressed state, a choice or range preference its value) and is named by a tooltip on desktop and by a long-press on touch; **Show labels** names every tile, and a command without an icon always shows its label. An unavailable tile is dimmed, and picking it shows its reason. Arrow keys move through the grid as drawn, the grid is one Tab stop and Tab cycles the header's buttons and the grid (focus never leaves into the page behind the menu), typing jumps to the search, and closing puts focus back on the app element that had it. The quick row reads in the same order as the rows below it, in either text direction. The nook's own on/off tile (`nook.toggle`) is in the grid only where the app lets people turn the nook off, and there is no tile for Nook options (the header's button is that); search still finds it. A tile focused by the menu opening or by the search clearing shows no tooltip until a key moves focus. **Mod+K**, when no search or palette is installed, opens the menu with its search field focused; Alt+M opens the plain grid. While a search narrows the results, a bottom sheet keeps its height.
 
-**Search** inside the menu is the app's own [app search](./?c=%2Fapp-search.md): commands, settings (with live controls) and the app's sources. Escape clears the query, then returns to the grid, then closes the menu.
+**Search** inside the menu is the app's own [app search](./?c=%2Fapp-search.md): commands, preferences (with live controls) and the app's sources. Escape clears the query, then returns to the grid, then closes the menu.
 
 **A long-press on a tile** (or right-click, Shift+F10) opens a small menu: **Add to quick items** or **Remove from quick items**, and **Change shortcut** when the nook has the keymap driver. It never runs the tile.
 
@@ -264,8 +264,8 @@ Every gesture starts on the nook and belongs to it until the finger lifts: nothi
 | Hold until the ring fills, then let go | Opens nook options |
 | Hold until the ring fills, then drag | Moves the nook |
 | Slide back to where you started, or past the end of the strip | Cancels ("Let go to cancel"; the dashed cancel mark shows only where letting go cancels) |
-| Let go on a choice, range or command with parameters | A few options replace the strip as buttons; a range gets − and + around a slider; several parameters open a small panel; many options or typed values open the menu, asking in its field |
-| Rest on a choice or range, then slide inward | Its options (or a gauge) appear inward of your finger; keep sliding to move through them and let go to pick |
+| Let go on a preference that asks, or a command with params | A few options replace the strip as buttons; a range gets − and + around a slider; several parameters open a small panel; many options or typed values open the menu, asking in its field |
+| Rest on a choice or range (a preference, or a command whose one param is one), then slide inward | Its options (or a gauge) appear inward of your finger; keep sliding to move through them and let go to pick |
 
 The same rule holds wherever the nook sits; the spot only decides which way is inward. Touch screens show 4 to 6 quick slots depending on width (4 at 320 px, 5 at 390 px, 6 at 430 px and on tablets); with a keyboard there are up to 9. Interrupted gestures (the nook turns off, the screen rotates, a dialog opens) run nothing. **Swipe sensitivity** changes how far a swipe travels before its direction is decided. To get the touch gestures on a device without a touch screen (a demo, a kiosk), install in touch mode: `install(document, {input: 'touch'})` ([Mobile vs desktop](./?c=%2Fmobile-desktop.md)).
 
@@ -277,14 +277,14 @@ The same rule holds wherever the nook sits; the spot only decides which way is i
 - **The nook button is not a Tab stop** (pressing it never takes focus from the app): the keyboard reaches it by its shortcuts. It stays a named button for screen readers and the pointer.
 - A quick item that asks, picked by key, answers in the same row: a choice becomes its options numbered 1 to n (press a digit to pick); a range becomes its value (← → step it, Shift for ×10; let go of Alt or press Enter to set it, Escape to leave it).
 
-The demo below is a flashcard app with the nook over its status bar, in a 704 px wide window; it defines a few settings (Card size, Show card count, Cards per session), which the menu's search finds and changes in place. Click inside it first: it is its own page.
+The demo below is a flashcard app with the nook over its status bar, in a 704 px wide window; it defines a few preferences (Card size, Show card count, Cards per session), which the menu's search finds and changes in place. Click inside it first: it is its own page.
 
 <deck-demo id="x3ui-nook-desktop" src="/demos/nook-desktop.js"></deck-demo>
 
 ## Accessibility
 
-- Nothing needs a gesture or a held key. Tap or Enter opens the menu, which lists every command with its state and reason; the strips and gestures are shortcuts to the same commands. The touch layer and hold row are `aria-hidden` and never take focus.
-- The button is named "Nook", with `aria-haspopup` and `aria-expanded`. Every tile is a button named by its command, with `aria-pressed` on toggles and its reason as the description when unavailable; shortcuts go in `aria-keyshortcuts`.
+- Nothing needs a gesture or a held key. Tap or Enter opens the menu, which lists every item with its value or reason; the strips and gestures are shortcuts to the same items. The touch layer and hold row are `aria-hidden` and never take focus.
+- The button is named "Nook", with `aria-haspopup` and `aria-expanded`. Every tile is a button named by its item, with `aria-pressed` on a toggle preference and its reason as the description when unavailable; shortcuts go in `aria-keyshortcuts`.
 - During a touch gesture a polite status message says what letting go would do ("Let go to run Speed", "Let go to open Playback"), and a moving nook is named by its spot ("Let go to move to Top left"). Forced colours keep the strip's boundary and selection; reduced motion drops the slot and option scale; options and panel controls are at least 44 px.
 
 ## Customising
@@ -301,8 +301,8 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 | `frame` | the connected `<x3ui-nook-frame>` that owns the nook keys, or null |
 | `scope(name, commands, {takeover})` | a nook scope; returns a disposer |
 | `openMenu({anchor, placement})` | open the menu at an app element |
-| `drivers` | the drivers it was installed with: `{commands, settings, toast, keymap, palette, search}` |
-| `settingDefs` | the nook's setting definitions by preference name |
+| `drivers` | the drivers it was installed with: `{commands, preferences, toast, keymap, palette, search}` |
+| `preferenceDefs` | the nook's preference definitions by preference name |
 | `css.frame` | the frame's stylesheet (the frame adopts it itself) |
 | `dispose()` | stops every frame; frames connected later stay inert until the nook is installed again |
 
@@ -315,14 +315,17 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 | `blockedPositions` | the spots the app blocks, `{portrait: [...], landscape: [...]}`; settable |
 | `setPosition(spot)` | move to a spot, stored for this orientation |
 | `placement` | the [place](./?c=%2Fplace-layers.md) placement that opens inward from the handle |
-| `quick()`, `quickContext()`, `pinQuick(name, on = true)` | the quick slots now, the current context key, and pin or unpin a command in it |
+| `quick()`, `quickContext()`, `pinQuick(name, on = true)` | the quick slots now, the current context key, and pin or unpin an item in it |
+| `items()`, `item(name)` | every item: the commands' states and the `quick` preferences as items (with `pref`, `type`, `value`, `options`); one by name |
+| `apply(item, value, {source})` | operate an item: a preference is set to `value`; a command runs with it as its payload (a bare value fills a one-field command's param) |
+| `listen(type, fn)` | listen for `change` or `registry` on both registries items come from; returns an off function |
 | `openMenu({anchor, placement})` | open the menu at an app element |
 | `open(view, {at})`, `close()`, `toggle(view)` | open `menu`, `options`, `quick-items`, `find`, `palette`, `keys` or `move`; close every surface; toggle a view. `find` opens the search driver, else the palette driver, else the menu's field |
 | `suspended` | true under an app modal |
 | `state` | a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md) of `{mode, suspended, handle, prefs, position}`; commands that depend on the nook follow it |
-| `prefs`, `setPref(patch)`, `reset()` | the resolved preferences; set some by name; every nook setting back to its default |
+| `prefs`, `setPref(patch)`, `reset()` | the resolved preferences; set some by name; every nook preference back to its default |
 | `tutorial`, `tour(at)` | how the tour starts (`auto`, `offer` or `off`); show the tour |
-| `scope(…)`, `drivers`, `settings` | the driver's `scope` and `drivers`, and the settings driver |
+| `scope(…)`, `drivers`, `preferences` | the driver's `scope` and `drivers`, and the preferences driver |
 | `say(message, options)`, `t(text)` | show a toast through the toast driver (nothing without one); translate nook chrome text |
 
 Removing the frame removes its commands, anchors, inset, spot properties and listeners, and the driver's `frame` becomes null.
@@ -333,4 +336,4 @@ From `@3sln/ui/nook`: `install`, `DEFAULTS` (each preference's default), the DOM
 
 ## See also
 
-[Commands](./?c=%2Fcommands.md), [Settings](./?c=%2Fsettings.md), [App search](./?c=%2Fapp-search.md), [Keymap](./?c=%2Fkeymap.md), [Guided tours](./?c=%2Ftour.md), [Mobile vs desktop](./?c=%2Fmobile-desktop.md).
+[Commands](./?c=%2Fcommands.md), [Preferences](./?c=%2Fpreferences.md), [App search](./?c=%2Fapp-search.md), [Keymap](./?c=%2Fkeymap.md), [Guided tours](./?c=%2Ftour.md), [Mobile vs desktop](./?c=%2Fmobile-desktop.md).

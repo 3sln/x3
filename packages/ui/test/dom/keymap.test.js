@@ -9,6 +9,8 @@ import {makeEditor} from '../../src/compositions/keymap/editor.js';
 import {anchors} from '../../src/internal/anchors.js';
 import {storageKey, parseLayer} from '../../src/compositions/keymap/store.js';
 import {createCommands} from '../../src/command-system/commands.js';
+import {createPrefs} from '../../src/compositions/preferences/prefs.js';
+import {memoryStore} from '../../src/compositions/preferences/store.js';
 import {cell, derive} from '../../src/internal/cells.js';
 import {commandSystem} from './command-system.js';
 import {dodoFor, defaultLoads} from '../../src/internal/dodo.js';
@@ -808,8 +810,8 @@ describe('<x3ui-keymap-editor> with commands: user-created bindings, values and 
     later(commands.register([
       {name: 'note.archive', label: 'Archive', group: 'Notes', run() {}},
       {name: 'note.secret', label: 'Secret', group: 'Notes', listed: false, run() {}},
-      {name: 'note.sort', label: 'Sort by', group: 'Notes', kind: 'choice', value: sort, options: [{value: 'name', label: 'Name'}, {value: 'date', label: 'Date'}], run: v => sort.setValue(v)},
-      {name: 'player.seek', label: 'Seek', group: 'Player', kind: 'range', min: 0, max: 100, step: 5, value: pos, when: flags.cell('player.focused'), run: v => pos.setValue(v)},
+      {name: 'note.sort', label: 'Sort by', group: 'Notes', params: [{id: 'by', type: 'choice', options: [{value: 'name', label: 'Name'}, {value: 'date', label: 'Date'}], default: sort}], run: v => sort.setValue(v.by)},
+      {name: 'player.seek', label: 'Seek', group: 'Player', params: [{id: 'time', type: 'range', min: 0, max: 100, step: 5, default: pos}], when: flags.cell('player.focused'), run: v => pos.setValue(v.time)},
       {name: 'app.mystery', label: 'Mystery', group: 'App', keys: ['Alt+Y'], when: derive([], () => true), whenLabel: 'App decides', run() {}},
     ]));
     const n = ++tags;
@@ -849,15 +851,17 @@ describe('<x3ui-keymap-editor> with commands: user-created bindings, values and 
     expect(row(ed, 'note.archive').querySelector('.mine')).to.not.equal(null);
   });
 
-  it('a choice asks for its value before saving ("Sort by: Date")', async () => {
+  it('a one-choice-param command offers its value before saving ("Sort by: Date"), carried as the payload', async () => {
     add(ed, 'note.sort', {key: 'd', code: 'KeyD', alt: true});
     await settle();
     expect(km.user().add, 'nothing saved before the value is chosen').to.deep.equal([]);
     const sel = row(ed, 'note.sort').querySelector('.pan select');
+    expect([...sel.options].map(o => o.textContent)).to.deep.equal(['Ask each time', 'Name', 'Date']);
+    expect(sel.value, 'asking is the starting point').to.equal('');
     sel.value = 'date'; sel.dispatchEvent(new Event('change'));
     $(ed, 'save:note.sort').click();
     await settle();
-    expect(km.user().add[0].args).to.equal('date');
+    expect(km.user().add[0].args).to.deep.equal({by: 'date'});
     expect(keys.list({command: 'note.sort'}).find(e => e.user).label).to.equal('Sort by: Date');
     expect(row(ed, 'note.sort').querySelector('.arg').textContent).to.equal('Date');
     fire('keydown', {key: 'd', code: 'KeyD', altKey: true});
@@ -865,27 +869,53 @@ describe('<x3ui-keymap-editor> with commands: user-created bindings, values and 
     expect(sort.getValue()).to.equal('date');
   });
 
-  it('a range asks for a step: a +/- seek pair, each following the command\'s when', async () => {
+  it('"Ask each time" saves no value: pressing the shortcut asks for the param (the commands driver\'s `ask`)', async () => {
+    const asked = [];
+    later(commands.configure({ask: (name, meta) => asked.push([name, meta.source])}));
+    add(ed, 'note.sort', {key: 'd', code: 'KeyD', alt: true});
+    await settle();
+    expect(row(ed, 'note.sort').querySelector('.pan select').value).to.equal('');
+    $(ed, 'save:note.sort').click();
+    await settle();
+    expect(km.user().add.map(u => [u.command, 'args' in u])).to.deep.equal([['note.sort', false]]);
+    expect(row(ed, 'note.sort').querySelector('.arg'), 'no value shown').to.equal(null);
+    fire('keydown', {key: 'd', code: 'KeyD', altKey: true});
+    await settle();
+    expect(asked).to.deep.equal([['note.sort', 'key']]);
+    expect(sort.getValue(), 'asked, not run').to.equal('name');
+  });
+
+  it('a one-range-param command takes a value (empty asks): a seek pair, each following the command\'s when', async () => {
     flags.set('player.focused', true);
     later(() => flags.set('player.focused', false));
-    for (const [k, by] of [['l', 10], ['j', -10]]) {
+    for (const [k, to] of [['l', 10], ['j', 60]]) {
       add(ed, 'player.seek', {key: k, code: `Key${k.toUpperCase()}`});
-      await sleep(1000);
+      await sleep(1000); // a single key may still start a sequence: the recorder waits out the sequence delay
       const num = row(ed, 'player.seek').querySelector('.pan input[type=number]');
-      expect(num.value, 'the command\'s step is the default').to.equal('5');
-      num.value = String(by); num.dispatchEvent(new Event('change'));
+      expect([num.value, num.placeholder], 'empty: asked each time').to.deep.equal(['', 'Ask each time']);
+      num.value = String(to); num.dispatchEvent(new Event('change'));
       $(ed, 'save:player.seek').click();
       await settle();
     }
-    expect(km.user().add.map(u => u.args)).to.deep.equal([{by: 10}, {by: -10}]);
-    expect([...row(ed, 'player.seek').querySelectorAll('.arg')].map(a => a.textContent)).to.deep.equal(['+10', '−10']);
+    expect(km.user().add.map(u => u.args)).to.deep.equal([{time: 10}, {time: 60}]);
+    expect([...row(ed, 'player.seek').querySelectorAll('.arg')].map(a => a.textContent)).to.deep.equal(['10', '60']);
     fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
-    fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
+    expect(pos.getValue()).to.equal(10);
     fire('keydown', {key: 'j', code: 'KeyJ'}); await settle();
-    expect(pos.getValue()).to.equal(40);
+    expect(pos.getValue()).to.equal(60);
     flags.set('player.focused', false);
     fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
-    expect(pos.getValue(), 'not while the player is unfocused').to.equal(40);
+    expect(pos.getValue(), 'not while the player is unfocused').to.equal(60);
+  });
+
+  it('shortcuts bind commands only: a preference has no row in the editor', async () => {
+    const p = createPrefs({fields: {validate: () => null, check: f => f}, stores: {m: memoryStore()}});
+    p.define({id: 'note.size', label: 'Note size', group: 'Notes', type: 'choice', options: [{value: 's', label: 'Small'}, {value: 'l', label: 'Large'}], default: 's'});
+    later(() => p.dispose());
+    await settle();
+    expect(rows(ed).map(li => li.dataset.id)).to.not.include('note.size');
+    expect(keys.list().some(e => e.command === 'note.size')).to.equal(false);
+    expect(commands.has('note.size'), 'a preference is not a command').to.equal(false);
   });
 
   it('Advanced: pick a condition from the app\'s labelled flags; it is saved as data and works', async () => {
@@ -956,8 +986,8 @@ describe('<x3ui-keymap-editor> with commands: user-created bindings, values and 
 });
 
 describe('<x3ui-keymap-editor> on dodo', () => {
-  it('shares the default dodo with <x3ui-settings>: it is loaded once for both', async () => {
-    const ed = document.createElement('x3ui-keymap-editor'), set = document.createElement('x3ui-settings');
+  it('shares the default dodo with <x3ui-preferences>: it is loaded once for both', async () => {
+    const ed = document.createElement('x3ui-keymap-editor'), set = document.createElement('x3ui-preferences');
     document.body.append(ed, set);
     later(() => { ed.remove(); set.remove(); });
     await Promise.all([ed.ready, set.ready]);
@@ -1384,7 +1414,7 @@ describe('<x3ui-keymap-editor> with commands: trial round 1', () => {
     const pos = cell(30);
     later(commands.register([
       {name: 'note.archive', label: 'Archive', group: 'Notes', run() {}},
-      {name: 'player.seek', label: 'Seek', group: 'Player', kind: 'range', min: 0, max: 100, step: 5, value: pos, run: v => pos.setValue(v)},
+      {name: 'player.seek', label: 'Seek', group: 'Player', params: [{id: 'time', type: 'range', min: 0, max: 100, step: 5, default: pos}], run: v => pos.setValue(v.time)},
       {name: 'note.keep', label: 'Keep', group: 'Notes', keys: ['Alt+K'], run() {}},
     ]));
     const n = ++tags;
@@ -1415,15 +1445,15 @@ describe('<x3ui-keymap-editor> with commands: trial round 1', () => {
     expect(row(ed, 'note.keep').querySelector('.mine'), 'not Customised by an empty condition').to.equal(null);
   });
 
-  it('Enter in "Change by" saves the new shortcut with that value', async () => {
+  it('Enter in the value field saves the new shortcut with that value', async () => {
     add(ed, 'player.seek', {key: 'l', code: 'KeyL'});
-    await sleep(1000);
+    await sleep(1000); // a single key may still start a sequence: the recorder waits out the sequence delay
     const num = row(ed, 'player.seek').querySelector('.pan input[type=number]');
     num.value = '30';
     const e = new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true, composed: true});
     num.dispatchEvent(e);
     await settle();
-    expect(km.user().add.map(u => u.args)).to.deep.equal([{by: 30}]);
+    expect(km.user().add.map(u => u.args)).to.deep.equal([{time: 30}]);
     expect(e.defaultPrevented).to.equal(true);
     expect(row(ed, 'player.seek').querySelector('.pan'), 'the draft closed').to.equal(null);
   });
@@ -1528,8 +1558,8 @@ describe('<x3ui-keymap-editor>: trial round 2', () => {
     pos = cell(60);
     later(commands.register([
       {name: 'rec.toggle', label: 'Record', group: 'Recorder', keys: ['Alt+R'], run() {}},
-      {name: 'rec.seek', label: 'Seek', group: 'Recorder', kind: 'range', min: 0, max: 300, step: 5, value: pos, format: v => `${v} s`,
-        keys: [{keys: 'l', args: {by: 10}}, {keys: 'j', args: {by: -10}}], run: v => pos.setValue(v)},
+      {name: 'rec.seek', label: 'Seek', group: 'Recorder', params: [{id: 'time', type: 'range', min: 0, max: 300, step: 5, default: pos, format: v => `${v} s`}],
+        keys: [{keys: 'l', args: {time: 10}}, {keys: 'j', args: {time: 290}}], run: v => pos.setValue(v.time)},
       {name: 'rec.export', label: 'Export', group: 'Recorder', run() {}},
       {name: 'rec.mark', label: 'Mark', group: 'Recorder', keys: ['Alt+K'], when: flags.cell('recording'), run() {}},
     ]));
@@ -1597,27 +1627,29 @@ describe('<x3ui-keymap-editor>: trial round 2', () => {
     expect(keys.list({command: 'rec.export'}).flatMap(e => e.keys.map(keys.normalize)), 'Export keeps its other key').to.deep.equal([keys.normalize('Alt+E')]);
   });
 
-  it('"Change by" on an app shortcut saves, persists, marks the row Customised and Reset brings the app\'s value back', async () => {
+  it('the value of an app shortcut saves, persists, marks the row Customised and Reset brings the app\'s value back', async () => {
     const l = seekBtn(0);
     l.click();
     const num = row(ed, 'rec.seek').querySelector('.pan input[type=number]');
-    num.value = '15'; num.dispatchEvent(new Event('change'));
+    expect(num.value, 'the record\'s own value').to.equal('10');
+    num.value = '150'; num.dispatchEvent(new Event('change'));
     await settle();
     const id = l.dataset.f.split(':')[1];
-    expect(km.user().change[id]).to.deep.equal({args: {by: 15}});
-    expect(parseLayer(r.storage.data[storageKey('r2')]).layer.change[id].args).to.deep.equal({by: 15});
+    expect(km.user().change[id]).to.deep.equal({args: {time: 150}});
+    expect(parseLayer(r.storage.data[storageKey('r2')]).layer.change[id].args).to.deep.equal({time: 150});
     expect(row(ed, 'rec.seek').querySelector('.mine'), 'Customised').to.not.equal(null);
-    expect(row(ed, 'rec.seek').querySelector('.arg').textContent).to.include('15');
+    expect(row(ed, 'rec.seek').querySelector('.arg').textContent).to.equal('150 s');
     fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
-    expect(pos.getValue(), 'the shortcut runs with the new value').to.equal(75);
+    expect(pos.getValue(), 'the shortcut runs with the new value').to.equal(150);
+    pos.setValue(0);
     km.load('r2'); await settle(); // read back from storage
     fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
-    expect(pos.getValue(), 'after a reload').to.equal(90);
+    expect(pos.getValue(), 'after a reload').to.equal(150);
     $(ed, 'reset:rec.seek').click();
     await settle();
     expect(km.user().change).to.deep.equal({});
     fire('keydown', {key: 'l', code: 'KeyL'}); await settle();
-    expect(pos.getValue()).to.equal(100);
+    expect(pos.getValue()).to.equal(10);
   });
 
   describe('without a keyboard', () => {
@@ -1764,15 +1796,15 @@ describe('<x3ui-keymap-editor>: trial round 2', () => {
     expect(row(ed, 'rec.mark').querySelectorAll('[name=w]')).to.have.length(3);
   });
 
-  it('values keep their sign and unit in order in a right-to-left page', async () => {
+  it('values keep their number and unit in order in a right-to-left page', async () => {
     document.documentElement.dir = 'rtl';
     await settle();
     const arg = row(ed, 'rec.seek').querySelector('.arg');
     expect(getComputedStyle(arg).direction).to.equal('ltr');
     expect(getComputedStyle(arg).unicodeBidi).to.match(/isolate/);
     const t = arg.firstChild, at = i => { const g = document.createRange(); g.setStart(t, i); g.setEnd(t, i + 1); return g.getBoundingClientRect().left; };
-    expect(t.textContent).to.match(/^[+−]\d/);
-    expect(at(0), 'the sign is left of the digits').to.be.lessThan(at(1));
+    expect(t.textContent).to.match(/^\d+ s$/);
+    expect(at(0), 'the digits are left of the unit').to.be.lessThan(at(t.textContent.length - 1));
   });
 
   it('every Add button names its command, and "Customised" is spoken apart from it', async () => {

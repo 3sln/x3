@@ -7,8 +7,8 @@ import {install} from '../../src/core/install.js';
 import {anchors} from '../../src/internal/anchors.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 
-// nook's preferences are settings: one localStorage key per setting, under the settings driver's app ('app' here)
-const K = (id, app = 'app') => `x3ui:v1:app:${app}:settings:nook.${id}`;
+// nook's options are preferences: one localStorage key per preference, under the preferences driver's app ('app' here)
+const K = (id, app = 'app') => `x3ui:v1:app:${app}:preferences:nook.${id}`;
 const stored = id => JSON.parse(localStorage.getItem(K(id)));
 const hinted = () => localStorage.setItem(K('hinted'), 'true');
 import {install as installToast} from '../../src/compositions/toast/index.js';
@@ -23,7 +23,7 @@ const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn
 const ui = install(document);
 const sp = commandSystem(ui);
 const toaster = installToast(ui);
-let nook = installNook(ui, {commands: sp.commands, settings: sp.settings, toast: toaster});
+let nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences, toast: toaster});
 const A = anchors(ui);
 const made = [], offs = [];
 const state = (el, s) => el.matches(`:state(${s})`);
@@ -50,13 +50,14 @@ function mount({app = 't', on = false, hand} = {}) {
   return f;
 }
 function cmds(list) { offs.push(sp.commands.register(list)); }
+function prefs(list) { offs.push(sp.preferences.define(list)); }
 const clearWhy = cell('nothing selected'); // a state cell the tests tick
 const sample = () => {
-  const bold = cell(false);
+  // Bold is a preference with `quick`: a nook item that keeps its toggle fast path
+  prefs([{id: 'fmt.bold', type: 'toggle', label: 'Bold', icon: 'bold', group: 'Format', quick: 70, default: false}]);
   cmds([
     {name: 'go.home', label: 'Home', icon: 'home', group: 'Go to', quick: 50, run() {}},
     {name: 'go.search', label: 'Search books', icon: 'search', group: 'Go to', quick: 90, run() {}},
-    {name: 'fmt.bold', kind: 'toggle', label: 'Bold', icon: 'bold', group: 'Format', quick: 70, value: bold, run: v => bold.setValue(v)},
     {name: 'fmt.clear', label: 'Clear formatting', icon: 'close', group: 'Format', quick: 60, disabled: clearWhy, run() {}},
     {name: 'app.about', label: 'About', group: 'App', run() {}},
   ]);
@@ -74,27 +75,29 @@ afterEach(async () => {
 });
 
 describe('x3ui-nook-frame: opt-in and states', () => {
-  it('is off by default: :state(off), no handle, nook.enabled registered and off, no inset', async () => {
+  it('is off by default: :state(off), no handle, nook.enabled a preference and off, nook.toggle offered, no inset', async () => {
     const f = mount();
     await frames(2);
     expect(states(f)).to.deep.equal(['off']);
     expect(handleOf(f).hidden).to.equal(true);
     expect(f.handle).to.equal(null);
     expect(nook.frame).to.equal(f);
-    const s = sp.commands.get('nook.enabled');
-    expect(s.kind).to.equal('toggle');
-    expect(s.checked).to.equal(false);
+    expect(sp.preferences.cell('nook.enabled').getValue()).to.equal(false);
+    expect(sp.commands.has('nook.enabled'), 'a preference, not a command').to.equal(false);
+    const s = sp.commands.get('nook.toggle');
+    expect(s.label).to.equal('Turn the nook on', 'a plain command: its label follows the preference');
+    expect('value' in s || 'kind' in s).to.equal(false);
     expect(inset()).to.equal('');
   });
 
-  it('nook.enabled turns it on without remounting app content, stores per app and fires x3ui-nook-change', async () => {
+  it('nook.toggle turns it on without remounting app content, stores per app and fires x3ui-nook-change', async () => {
     const f = mount();
     const main = f.querySelector('main'), field = f.querySelector('#field');
     field.value = 'typed';
     field.focus();
     const seen = [];
     f.addEventListener('x3ui-nook-change', e => seen.push(e.detail.mode));
-    await sp.commands.invoke('nook.enabled');
+    await sp.commands.invoke('nook.toggle');
     await frames(2);
     expect(states(f)).to.deep.equal(['on']);
     expect(f.querySelector('main')).to.equal(main);
@@ -102,10 +105,10 @@ describe('x3ui-nook-frame: opt-in and states', () => {
     expect(document.activeElement).to.equal(field, 'focus kept: nothing remounted');
     expect(handleOf(f).hidden).to.equal(false);
     expect(stored('enabled')).to.equal(true);
-    expect(sp.commands.get('nook.enabled').checked).to.equal(true);
+    expect(await until(() => sp.commands.get('nook.toggle').label === 'Turn the nook off')).to.equal(true);
     expect(seen).to.include('on');
     expect(inset()).to.equal('40px', 'a bottom handle reserves its visible half and some air');
-    await sp.commands.invoke('nook.enabled', false);
+    await sp.commands.invoke('nook.toggle');
     await frames(1);
     expect(states(f)).to.deep.equal(['off']);
     expect(inset()).to.equal('');
@@ -122,7 +125,7 @@ describe('x3ui-nook-frame: opt-in and states', () => {
     expect(state(g, 'on')).to.equal(true);
     g.setPref({enabled: false});
     expect(state(g, 'off')).to.equal(true);
-    expect(stored('enabled')).to.equal(false, 'the stored setting wins over default="on"');
+    expect(stored('enabled')).to.equal(false, 'the stored preference wins over default="on"');
     expect(JSON.parse(localStorage.getItem(K('enabled', 'other')))).to.equal(true, 'the other app is untouched');
     expect(Object.keys(localStorage).filter(k => k.startsWith('x3ui:v1:') && !k.startsWith('x3ui:v1:app:'))).to.deep.equal([], 'no key outside an app');
   });
@@ -154,7 +157,7 @@ describe('x3ui-nook-frame: several frames, one app id, events', () => {
     document.body.append(fr);
     await loaded;
     try {
-      const u = install(fr.contentDocument, {app: 'notes'}), n = installNook(u, {commands: commandSystem(u).commands, settings: commandSystem(u).settings});
+      const u = install(fr.contentDocument, {app: 'notes'}), n = installNook(u, {commands: commandSystem(u).commands, preferences: commandSystem(u).preferences});
       expect(u.app).to.equal('notes');
       expect(ui.app).to.equal('app', 'the default id');
       const f = fr.contentDocument.createElement('x3ui-nook-frame');
@@ -163,7 +166,7 @@ describe('x3ui-nook-frame: several frames, one app id, events', () => {
       f.setAttribute('app', 'other');
       expect(f.app).to.equal('other');
       f.setPref({enabled: true});
-      expect(fr.contentWindow.localStorage.getItem(K('enabled', 'notes'))).to.equal('true', 'stored under the settings driver\'s app');
+      expect(fr.contentWindow.localStorage.getItem(K('enabled', 'notes'))).to.equal('true', 'stored under the preferences driver\'s app');
       f.remove();
       n.dispose();
       await frames(2); await sleep(30); // let the detached frame's queued work finish before its window goes
@@ -233,6 +236,30 @@ describe('x3ui-nook-frame: menu and options', () => {
     expect(await until(() => !menuOf(f).open && ran === 1)).to.equal(true);
   });
 
+  it('a command with params asks first (a step in the menu\'s field, from its default), then dispatches the payload; a toggle preference tile flips in place', async () => {
+    const got = [];
+    cmds([{name: 'p.sleep', label: 'Sleep timer', icon: 'timer', group: 'Player', params: [{id: 'minutes', label: 'Minutes', type: 'choice', default: 30,
+      options: [15, 30, 45].map(v => ({value: v, label: `${v} min`}))}], run: p => got.push(p)}]);
+    sample();
+    const f = mount({on: true});
+    await frames(2);
+    await f.open('menu');
+    await until(() => rows(f).length);
+    const bold = rows(f).find(r => r.dataset.name === 'fmt.bold');
+    expect(heads(f), 'the preference is a tile in its group').to.include('Format');
+    expect(bold.getAttribute('aria-pressed')).to.equal('false');
+    bold.click();
+    expect(await until(() => bold.getAttribute('aria-pressed') === 'true')).to.equal(true);
+    expect(sp.preferences.cell('fmt.bold').getValue(), 'its fast path sets the preference').to.equal(true);
+    rows(f).find(r => r.dataset.name === 'p.sleep').click();
+    expect(await until(() => found(f).length === 3), 'the param\'s options, in the menu\'s field').to.equal(true);
+    expect(found(f).map(r => r.querySelector('.t').textContent)).to.deep.equal(['15 min', '30 min', '45 min']);
+    expect(got, 'nothing runs before the answer').to.deep.equal([]);
+    found(f)[2].click();
+    expect(await until(() => got.length === 1)).to.equal(true);
+    expect(got[0]).to.deep.equal({minutes: 45});
+  });
+
   it('typing filters the menu', async () => {
     sample();
     const f = mount({on: true});
@@ -240,10 +267,10 @@ describe('x3ui-nook-frame: menu and options', () => {
     const m = await f.open('menu');
     menuOf(f).querySelector('.find').click();
     expect(await until(() => m.pick?.input)).to.be.ok;
-    m.pick.input.value = 'bold';
+    m.pick.input.value = 'clear form';
     m.pick.input.dispatchEvent(new Event('input'));
     expect(await until(() => found(f).length === 1)).to.equal(true);
-    expect(found(f)[0].textContent).to.contain('Bold');
+    expect(found(f)[0].textContent).to.contain('Clear formatting');
     expect(menuOf(f).hasAttribute('data-q'), 'the grid gives way to the results').to.equal(true);
   });
 
@@ -314,7 +341,7 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
       await frames(2);
       await sleep(30);
       expect(hintOf(f)).to.equal(null, 'off: no hint');
-      await sp.commands.invoke('nook.enabled', true);
+      await sp.preferences.set('nook.enabled', true);
       expect(await until(() => hintOf(f))).to.equal(true);
       const side = [...hintOf(f).querySelectorAll('button')].find(b => b.textContent === 'Left-handed?');
       expect(side, 'a one-tap side switch on touch').to.not.equal(undefined);
@@ -326,7 +353,7 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
     });
   });
 
-  it('preferences are nook.* settings: setPref writes them, every write tells the layers, reset puts them all back', async () => {
+  it('preferences are nook.* preferences: setPref writes them, every write tells the layers, reset puts them all back', async () => {
     hinted();
     const f = mount({on: true});
     await frames(2);
@@ -335,20 +362,20 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
     await f.setPref({portrait: 'top-left', landscape: 'bottom-center', quick: ['go.home']});
     expect(seen.at(-1)).to.deep.include({portrait: 'top-left', landscape: 'bottom-center'});
     expect([stored('portrait'), stored('landscape'), stored('quick'), stored('hinted')]).to.deep.equal(['top-left', 'bottom-center', ['go.home'], true]);
-    expect(sp.settings.cell('nook.portrait').getValue()).to.equal('top-left', 'the same value through the settings driver');
+    expect(sp.preferences.cell('nook.portrait').getValue()).to.equal('top-left', 'the same value through the preferences driver');
     await f.reset();
     expect(f.prefs).to.deep.include({portrait: 'auto', landscape: 'auto', quick: null, hinted: false, enabled: true});
     expect(seen.at(-1)).to.deep.include({portrait: 'auto', hinted: false});
     expect(localStorage.getItem(K('portrait'))).to.equal(null);
   });
 
-  it('the person\'s quick items (a setting) replace the app\'s order; the editor in nook options changes them', async () => {
+  it('the person\'s quick items (a preference) replace the app\'s order; the editor in nook options changes them', async () => {
     sample();
     hinted();
     const f = mount({on: true});
     await frames(2);
     expect(f.quick().map(s => s.name)).to.deep.equal(['go.search', 'fmt.bold', 'fmt.clear', 'go.home']);
-    await sp.settings.set('nook.quick', ['go.home', 'fmt.bold']);
+    await sp.preferences.set('nook.quick', ['go.home', 'fmt.bold']);
     expect(f.quick().map(s => s.name)).to.deep.equal(['go.home', 'fmt.bold']);
     const s = await f.open('quick-items');
     const box = await until(() => document.querySelector('dialog[open] .x3nk-slots')) && document.querySelector('dialog[open] .x3nk-slots');
@@ -356,7 +383,7 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
     expect(finish.textContent, 'live-saving: a quiet Done, not a primary Close').to.equal('Done');
     expect(finish.className).to.equal('x3-secondary');
     expect([...box.querySelectorAll('li span')].map(e => e.textContent)).to.deep.equal(['Home', 'Bold']);
-    const order = () => sp.settings.cell('nook.quick').getValue()[''];
+    const order = () => sp.preferences.cell('nook.quick').getValue()[''];
     box.querySelector('button[aria-label="Move Bold up"]').click();
     expect(order()).to.deep.equal(['fmt.bold', 'go.home']);
     expect(document.activeElement?.getAttribute('aria-label')).to.match(/Move Bold (up|down)/, 'focus stays on the moved item');
@@ -367,7 +394,7 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
     s.close();
     await frames(1);
     expect(f.quick().map(x => x.name)).to.deep.equal(['fmt.bold', 'go.home', 'go.search'], 'the strip follows');
-    await sp.settings.reset('nook.quick');
+    await sp.preferences.reset('nook.quick');
     expect(f.quick()[0].name).to.equal('go.search', 'back to the app\'s order');
   });
 
@@ -431,7 +458,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     expect(A.resolve('status').id).to.equal('viewport');
     expect((await sp.commands.invoke('nook.menu')).ok).to.equal(false);
     expect((await f.runQuick(0)).ok).to.equal(false);
-    expect(sp.commands.get('nook.enabled').enabled).to.equal(true, 'nook.enabled stays reachable (app settings dialog)');
+    expect(sp.commands.get('nook.toggle').enabled).to.equal(true, 'nook.toggle stays reachable (overLayers: an app preferences dialog)');
     d.close();
     expect(await until(() => !f.suspended)).to.equal(true);
     await frames(2);
@@ -495,18 +522,22 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     expect(f.quick().map(s => s.name)).to.deep.equal(['go.search', 'fmt.bold', 'fmt.clear', 'go.home']);
   });
 
-  it('runQuick: unavailable says why and runs nothing; 3+ choices and ranges ask instead of running', async () => {
-    const rate = cell(1);
+  it('runQuick: unavailable says why and runs nothing; a 3+ choice preference and a command with params ask instead of running', async () => {
+    const ran = [];
+    prefs([{id: 'p.rate', type: 'choice', label: 'Speed', icon: 'speed', quick: 9, options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), default: 1}]);
     cmds([
-      {name: 'p.rate', kind: 'choice', label: 'Speed', icon: 'speed', quick: 9, options: [1, 1.5, 2].map(v => ({value: v, label: `${v}x`})), value: rate, run: v => rate.setValue(v)},
+      {name: 'p.sleep', label: 'Sleep', icon: 'timer', quick: 8.5, params: [{id: 'minutes', type: 'choice', options: [15, 30].map(v => ({value: v, label: `${v} min`})), default: 15}], run: v => ran.push(v)},
       {name: 'p.off', label: 'Nope', icon: 'close', quick: 8, disabled: 'not now', run() { throw new Error('ran'); }},
     ]);
     const f = mount({on: true});
     await frames(1);
     const r = await f.runQuick(0);
     expect(r.expand?.name).to.equal('p.rate');
-    expect(rate.getValue()).to.equal(1);
-    expect((await f.runQuick(1)).why).to.equal('not now');
+    expect(r.expand.pref, 'the item carries its preference field').to.equal(sp.preferences.field('p.rate'));
+    expect(sp.preferences.cell('p.rate').getValue()).to.equal(1);
+    expect((await f.runQuick(1)).expand?.name, 'a command with params asks').to.equal('p.sleep');
+    expect(ran).to.deep.equal([]);
+    expect((await f.runQuick(2)).why).to.equal('not now');
     expect(await until(() => toaster.region?.shadowRoot.textContent.includes('Nope: not now'))).to.equal(true);
   });
 
@@ -518,7 +549,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
     const ix = f.interaction();
     let aborted = false;
     ix.signal.addEventListener('abort', () => { aborted = true; });
-    await sp.commands.invoke('nook.enabled', false); // e.g. a Settings switch under a second finger
+    await sp.preferences.set('nook.enabled', false); // e.g. a Preferences switch under a second finger
     expect(aborted).to.equal(true);
     f.setPref({enabled: true});
     expect((await f.runQuick(0, {signal: ix.signal})).ok).to.equal(false);
@@ -554,7 +585,7 @@ describe('x3ui-nook-frame: modals, scopes, interactions', () => {
 describe('x3ui-nook-frame: keymap', () => {
   it('offers keyboard shortcuts once nook has a keymap driver and the app has bindings', async () => {
     nook.dispose();
-    nook = installNook(ui, {commands: sp.commands, settings: sp.settings, toast: toaster, keymap: installKeymap(ui, {bindings: sp.bindings})});
+    nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences, toast: toaster, keymap: installKeymap(ui, {bindings: sp.bindings})});
     cmds([{name: 'k.save', label: 'Save', group: 'File', keys: ['Mod+Shift+S'], run() {}}]);
     const f = mount({on: true});
     await frames(1);
@@ -592,7 +623,7 @@ describe('x3ui-nook-frame: anchors and disconnect', () => {
     expect(nook.frame).to.equal(null);
     expect('nook' in ui).to.equal(false);
     for (const n of ['nook.menu', 'nook.options']) expect(sp.commands.has(n), n).to.equal(false);
-    expect(sp.commands.has('nook.enabled'), 'a setting of the nook driver, not of the frame').to.equal(true);
+    expect(sp.commands.has('nook.toggle'), 'a command of the nook driver, not of the frame').to.equal(true);
     expect(A.ids('hints')).to.not.include('nook');
     expect(inset()).to.equal('');
     expect(f.style.getPropertyValue('--x3-nook-inset-bottom-right'), 'the footprint it set is gone').to.equal('');
@@ -601,7 +632,7 @@ describe('x3ui-nook-frame: anchors and disconnect', () => {
     document.body.append(f);
     await frames(1);
     expect(nook.frame).to.equal(f);
-    expect(sp.commands.has('nook.enabled')).to.equal(true);
+    expect(sp.commands.has('nook.toggle')).to.equal(true);
     expect(A.ids('hints')).to.include('nook');
   });
 });
@@ -682,12 +713,12 @@ describe('x3ui-nook-frame: desktop trial round 1 (P5.35)', () => {
     const f = mount({on: true});
     await frames(2);
     const {present} = await import('../../src/compositions/nook/present.js');
-    await present(f, {name: 't.panel', label: 'Panel', enabled: true, kind: 'do', params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui, input: 'touch-tap', at: {x: 300, y: 400}});
+    await present(f, {name: 't.panel', label: 'Panel', enabled: true, params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui, input: 'touch-tap', at: {x: 300, y: 400}});
     const b = [...f.root.querySelectorAll('.nfp footer button')];
     expect(b.map(x => x.textContent)).to.deep.equal(['Cancel', 'Run']);
     for (const x of b) expect(getComputedStyle(x).borderTopStyle === 'outset' || getComputedStyle(x).borderTopWidth === '2px', 'no UA outset border').to.equal(false);
     f.root.querySelector('.nf').hidePopover();
-    await present(f, {name: 't.pick', label: 'Pick', enabled: true, kind: 'choice', value: 1, options: [1, 2, 3].map(v => ({value: v, label: `N${v}`})), run() {}}, {ui, input: 'touch-tap', at: {x: 300, y: 400}});
+    await present(f, {name: 't.pick', label: 'Pick', enabled: true, params: [{id: 'n', type: 'choice', options: [1, 2, 3].map(v => ({value: v, label: `N${v}`})), default: 1}]}, {ui, input: 'touch-tap', at: {x: 300, y: 400}});
     const nf = [...f.root.querySelectorAll('.nf')].find(x => !x.classList.contains('nfp')), cs = getComputedStyle(nf);
     expect(cs.boxShadow, 'one outline: the strip draws it, not the popover around it').to.equal('none');
     expect(cs.borderRadius).to.equal('0px');

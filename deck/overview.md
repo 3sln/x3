@@ -22,7 +22,7 @@ Read [Principles](./?c=%2Fprinciples.md) for how a 3sln screen should feel, then
 
 - **Core** (`@3sln/ui`) is the baseline every app gets: install, tokens, icons, popover, menu, dialog, tooltips, layers, placement, motion, gestures and i18n. Cards are tagged `core`.
 - The **command system** is three opt-in drivers that keyboard-driven apps build on: [app context flags](./?c=%2Fapp-context-flags.md), [key bindings](./?c=%2Fkey-bindings.md) and [commands](./?c=%2Fcommands.md). Cards are tagged `command-system`.
-- **Compositions** are the larger components, each its own subpath: the quick pick, command palette, app search, keymap editor, nook, toolbar, toasts, select, settings and more. Cards are tagged `composition`.
+- **Compositions** are the larger components, each its own subpath: the quick pick, command palette, app search, keymap editor, nook, toolbar, toasts, select, preferences and more. Cards are tagged `composition`.
 
 Core never imports the command system or a composition. `install(document)` sets up core only; each module has its own `install(ui, options)` that returns a **driver**: its API, its stylesheets in `css`, and `dispose()`. Importing a module has no side effects and adds nothing to `ui`, and an app that never imports `@3sln/ui/nook` ships none of its code. Whatever a driver builds on is an option: pass the driver you need, never look it up on `ui`.
 
@@ -39,16 +39,16 @@ Each entry is an import path under `@3sln/ui`. "Options" are the drivers `instal
 | `/overlay` | The shared top overlay: `overlay(ui).lease()` ([Place and layers](./?c=%2Fplace-layers.md)) | none |
 | `/app-context-flags` | Named facts about the app's context, as cells ([card](./?c=%2Fapp-context-flags.md)) | none |
 | `/key-bindings` | The keyboard shortcut registry ([card](./?c=%2Fkey-bindings.md)) | `{platform, layout}` |
-| `/commands` | What the app can do, once ([card](./?c=%2Fcommands.md)) | `{bindings, flags, fields}` |
+| `/commands` | What the person can ask the app to do, once, with its params ([card](./?c=%2Fcommands.md)) | `{bindings, flags, fields}` |
 | `/adaptive-fields` | One editable value, shown by where it appears ([card](./?c=%2Fadaptive-fields.md)) | none |
 | `/adaptive-fields/fast` | The nook's strip, drag and hint controls; loaded by the nook | none |
-| `/settings` | Persistent preferences, a settings screen, search rows and commands ([card](./?c=%2Fsettings.md)) | `{fields, commands, stores, link, keymap, toast, dodo}` |
+| `/preferences` | Values the person chooses, in stores by scope; a preferences screen and search rows ([card](./?c=%2Fpreferences.md)) | `{fields, stores, scope, commands, link, keymap, toast, dodo}` |
 | `/pick` | The quick pick ([card](./?c=%2Fpick.md)) | none |
 | `/command-palette` | Mod+K list of commands ([card](./?c=%2Fcommand-palette.md)) | `{commands, keymap}` |
 | `/app-search` | App-wide search with pluggable sources ([card](./?c=%2Fapp-search.md)) | `{commands, engine}` |
 | `/app-search/engines` | Ranking engines: `lexical`, `semantic`, `hybrid` | none |
 | `/keymap` | Shortcut editor and hints, saved per app ([card](./?c=%2Fkeymap.md)) | `{commands, storage, toast, dodo}` |
-| `/nook` | The launcher button ([card](./?c=%2Fnook.md)) | `{commands, settings, toast, keymap, search, palette, tutorial}` |
+| `/nook` | The launcher button ([card](./?c=%2Fnook.md)) | `{commands, preferences, toast, keymap, search, palette, tutorial}` |
 | `/nook/touch` | The nook's touch layer; loaded by the nook | none |
 | `/nook/tutorial` | The nook's guided tour ([Nook](./?c=%2Fnook.md)) | passed to `nook` as `tutorial` |
 | `/tour` | Guided tours: `tour(ui, options)` ([card](./?c=%2Ftour.md)) | none |

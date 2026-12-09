@@ -47,7 +47,7 @@ search.provide({id: 'chapters', label: 'Chapters',
 A source's query function is `search(text, {signal})`, not `run`: a [quick pick](./?c=%2Fpick.md) source uses `run`, and the search wraps its sources into pick sources for you. `open(doc, row)` runs when a row is picked (`doc` is the indexed document, or the row for a retrieving source).
 
 - `provide()` returns a disposer. Providing the same `id` again **stacks**: the newest is used, and disposing it restores the one beneath.
-- [Settings](./?c=%2Fsettings.md) provide a source of their own: `search.provide(prefs.source())`. Its rows change a setting in place, and a linked setting gets an "Open in Settings" button (see [Settings](./?c=%2Fsettings.md)).
+- [Preferences](./?c=%2Fpreferences.md) provide a source of their own: `search.provide(prefs.source())`, the "Preferences" section. Its rows keep their live control and change a preference in place, and a linked preference gets an "Open in Preferences" button (see [Preferences](./?c=%2Fpreferences.md)).
 - Pick source options also work: `minQuery` (default 1), `debounce`, `timeout`, `slowAfter`, `limit`.
 - A document source is indexed on its first query, and again after `search.refresh(id)`. If indexing fails, the next query retries it.
 
@@ -60,7 +60,6 @@ A source can handle its rows itself instead of `open`:
 | `accept(row, meta)` | picking a row returns `'close'`, `'stay'` (repaint in place) or `{ask: step}` (ask in the same field, a [pick](./?c=%2Fpick.md) step) |
 | `live(row)` | fields to merge into a row (give rows `from: <source id>`) each time it repaints |
 | `events` | an EventTarget whose `change` repaints the open search |
-| `owns(name)` | true for a command this source shows: it is left out of the Commands section and the top hit |
 | `paint(pick)` | called after each paint, to add row decorations |
 
 ## When a source fails
@@ -85,7 +84,7 @@ search.configure({engine: hybrid([lexical(), semantic({embed})])});
 
 ## Results
 
-Each row shows its icon, its name and its details: for a command, its group (with the group's icon, from `commands.group(name, {icon})`) and description, and its shortcut; for a document, the source's `subtitle`. A setting shows its **live control** in the row (a switch, a choice, a slider: the [adaptive fields](./?c=%2Fadaptive-fields.md) `row` control), so a value changes right in the results. The same search appears wherever it is used: the dialog, `<x3ui-app-search>` and the [nook](./?c=%2Fnook.md)'s menu, which embeds `search.pick({presentation: 'inline', container, commands: true})`.
+Each row shows its icon, its name and its details: for a command, its group (with the group's icon, from `commands.group(name, {icon})`) and description, and its shortcut; for a document, the source's `subtitle`. A preference shows its **live control** in the row (a switch, a choice, a slider: the [adaptive fields](./?c=%2Fadaptive-fields.md) `row` control), so a value changes right in the results. Only preference rows have controls: a command row never shows a switch, a select or a slider, because a command holds no value. The same search appears wherever it is used: the dialog, `<x3ui-app-search>` and the [nook](./?c=%2Fnook.md)'s menu, which embeds `search.pick({presentation: 'inline', container, commands: true})`.
 
 ## Commands and the top hit
 
@@ -94,7 +93,8 @@ With `commands` (an attribute, or an option to `search.pick`), the commands driv
 - A top hit shows one available command, decided with the first paint so it never appears late.
 - Typing `>` narrows to commands; `>` alone suggests some.
 - The lexical engine matches word starts, abbreviations ("cfe" finds Café Society) and one transposition ("tieds" finds Tides).
-- A toggle stays open and updates in place, a choice, a range or a command with parameters asks in the same field (one step per parameter, with Back), and any other command runs and closes.
+- A command with parameters asks for them in the same field (one step per parameter, with Back), then runs; any other command runs and closes.
+- Commands and preferences are separate sections: "Commands" runs, "Preferences" changes values.
 
 ## `<x3ui-app-search>`
 
