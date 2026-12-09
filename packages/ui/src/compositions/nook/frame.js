@@ -120,7 +120,7 @@ function build(win, ui, D) {
   const adopt = (root, norm) => { root.adoptedStyleSheets = [...(norm ? [ui.css.norm] : []), ui.css.base, D.css.frame]; }; // the overlay's buttons and fields need the reset
 
   win.customElements.define('x3ui-nook-frame', class X3NookFrame extends win.HTMLElement {
-    static observedAttributes = ['app', 'default', 'optional', 'hand', 'blocked-portrait', 'blocked-landscape', 'swipe-zone'];
+    static observedAttributes = ['app', 'default', 'optional', 'hand', 'blocked-portrait', 'blocked-landscape', 'swipe-zone', 'hint'];
     #blocked = null; #int; #ov; #root; #handle; #prefs = null; #offs = []; #provide = null; #key = ''; #own = null; #vp = null;
     #state = cell({mode: 'off', suspended: false, handle: false, prefs: {}, position: null});
     #susp = false; #ix = new Set(); #layers = []; #wired = new Map(); #surf = new Map(); #gen = 0; #idle = null; #hint = null; #says = 0;
@@ -489,9 +489,9 @@ function build(win, ui, D) {
       h.setAttribute('aria-label', T('Nook'));
       live && ui.mq('(hover:hover)') ? this.#idleOn() : this.#idleOff();
       ui.overlayInset(shown && edgeOf(spot) === 'bottom' ? RESERVE : null);
-      // first run in this app: one calm hint beside the nook (lazy, never again once shown)
+      // first run in this app, when the app asked for it (`hint`): one calm hint beside the nook (lazy, never again once shown)
       if (p.hinted) this.#hint = null; // shown (or reset since: then it may show again)
-      else if (this.handle && this.tutorial === 'off' && !this.#hint) this.#hint = import('./hint.js').then(m => this.isConnected && m.hint(this, ui));
+      else if (this.handle && this.tutorial === 'off' && !this.#hint && (this.getAttribute('hint') ?? (D?.hint && D.hint !== 'off' ? 'auto' : 'off')) === 'auto') this.#hint = import('./hint.js').then(m => this.isConnected && m.hint(this, ui, D?.hint?.text));
       if (key === this.#key) return;
       // off, moved or suspended mid-interaction: nothing runs, and surfaces close (nook's own dialogs stay)
       if (this.#key) { this.#abort(); for (const s of this.#surf.values()) if (!s.modal) s.close(); }

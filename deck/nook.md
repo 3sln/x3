@@ -62,17 +62,18 @@ cmd.register([
 more.addEventListener('click', () => n.openMenu({anchor: more}));   // a "More" control that opens the menu
 ```
 
-`nook.install(ui, options)` defines `<x3ui-nook-frame>` and returns the nook driver. Each option is another driver; `commands` and `preferences` are required.
+`nook.install(ui, options)` defines `<x3ui-nook-frame>` and returns the nook driver. Each option but `hint` is another driver; `commands` and `preferences` are required.
 
 | Option | What the nook does with it | Without it |
 |---|---|---|
 | `commands` | the commands it shows and runs | required |
 | `preferences` | its options, stored per app, and the app's preferences that have `quick` | required |
-| `toast` | messages beside the nook: why a slot is unavailable, Undo after a range committed from the strip | no message |
+| `toast` | messages beside the nook: why a slot is unavailable, Undo after a range committed from a touch gesture | no message |
 | `keymap` | hold strip, sequence hints beside the nook, the shortcuts editor, the user's saved remaps | the keys still work; no hints or editor |
 | `search` | the menu's search is this [app search](./?c=%2Fapp-search.md) (commands, preferences and the app's sources); Find opens it | the menu filters its commands only |
 | `palette` | Find (without `search`) opens this [command palette](./?c=%2Fcommand-palette.md) | Find opens the menu with its search focused |
 | `tutorial` | the nook tour (see below) | no tour, and none of its code |
+| `hint` | the first-run hint: `'auto'`, or `{text}` with the app's own words (see First run) | `'off'`: no hint |
 
 Nook items are the app's commands, and the [preferences](./?c=%2Fpreferences.md) that ask for the nook with `quick`. A command shares its label and availability with toolbar buttons, palette rows and shortcuts; a preference keeps its value and its own fast path (a toggle flips, a choice or range is set). Put the app's actions and destinations in the nook, and only the few preferences people change often; the rest belong in the preferences screen. Mod+K goes to a mounted app search or an installed palette first; see [App search](./?c=%2Fapp-search.md) for who owns the chord.
 
@@ -92,7 +93,7 @@ cmd.register([
   {name: 'library.sort', icon: 'sort', group: 'Library', quick: {rank: 80, when: library}, /* … */},
 ]);
 prefs.define({id: 'look.dark', label: 'Dark theme', type: 'toggle', default: false, icon: 'dark', group: 'App', quick: 10}); // in every context
-cmd.group('Playback', {icon: 'play'});   // shown on the groups strip, grid headers and in search results
+cmd.group('Playback', {icon: 'play'});   // shown in the touch groups, grid headers and in search results
 ```
 
 While a book plays the slots are speed, sleep timer, theme; in the library they are search, sort, theme. The person's choice beats the app's ranks: they pin or unpin an item from its long-press menu, or reorder in **Quick items**. It is stored per app (`nook.quick`) and per context, so what someone arranges while listening doesn't change the library. `frame.quick()` reads the slots; `frame.pinQuick(name, on)` pins one in the current context.
@@ -103,7 +104,7 @@ For an action whose label follows the app's state, like Play/Pause, give the com
 playerCommands(ui, transport, {commands: cmd, quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: flags.cell('player.visible')});
 ```
 
-**What picking a quick item does.** A command without params runs. A toggle preference flips and a two-option choice preference switches. Any other preference, and a command with [params](./?c=%2Fcommands.md), asks instead of guessing, in the most direct way for the input: the options in place of the strip, options that follow the finger, a held-key row, a small panel, or the menu's field. The [adaptive fields](./?c=%2Fadaptive-fields.md) resolver chooses which. A preference starts at its value; a command whose params are one choice or range field starts at the field's `default` (a seek starts at the current position) and runs with the value picked on release.
+**What picking a quick item does.** A command without params runs. A toggle preference flips and a two-option choice preference switches. Any other preference, and a command with [params](./?c=%2Fcommands.md), asks instead of guessing, in the most direct way for the input: the options in place of the row, options that follow the finger, a held-key row, a small panel, or the menu's field. The [adaptive fields](./?c=%2Fadaptive-fields.md) resolver chooses which. A preference starts at its value; a command whose params are one choice or range field starts at the field's `default` (a seek starts at the current position) and runs with the value picked on release.
 
 ## `<x3ui-nook-frame>`
 
@@ -116,7 +117,8 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | `default` | `off` (with `optional`) makes the nook start off for people who haven't chosen |
 | `hand` | The side of the default spot, the bottom corner: `right` (default) or `left`, until the person places the nook |
 | `blocked-portrait`, `blocked-landscape` | spots the app's own controls would cover (below) |
-| `swipe-zone` | Lets a swipe start within a radius (px, default 72) of the handle instead of only on it. The handle then takes only the part it shows, so a tap beside it reaches the app's own control |
+| `swipe-zone` | The zone around the handle a swipe in may start from, on by default on touch at the corner and side spots: a number sets its radius in px (by default 45% of the screen's short side, at most 200), `off` leaves only the handle. In the zone the handle takes only the part it shows, so a tap beside it reaches the app's own control, and a swipe over anything that scrolls or pans sideways is the page's (see On touch) |
+| `hint` | `auto` or `off`: whether this frame shows the first-run hint (overrides the `hint` option) |
 | `tutorial` | How the nook tour starts: `auto`, `offer`, or absent for never by itself. Needs the `tutorial` option |
 
 **States** for the app's CSS: `:state(on)` or `:state(off)`. **Custom properties** the frame sets on itself, one per spot (`--x3-nook-inset-bottom-right`, `-bottom-left`, `-top-left`, `-top-right`, `-left-center`, `-right-center`, `-top-center`, `-bottom-center`): how far the handle reaches into the screen there (half its size plus 8 px of air) while the nook is at that spot and on, and `0px` otherwise. Pad at least this much, not this much more: `max(<your padding>, var(--x3-nook-inset-<spot>, 0px))`. A bar whose own padding already clears the handle doesn't change, and nothing in a tighter bar sits under the handle, wherever the person puts the nook.
@@ -151,7 +153,7 @@ A **scope** is a set of commands that lives as long as a mode does:
 ```js
 const off = n.scope('study', [
   {name: 'study.again', label: 'Again', icon: 'replay', quick: 1, run},
-], {takeover: true});   // the scope's quick items become the whole strip while it exists
+], {takeover: true});   // the scope's quick items are the only ones while it exists
 ```
 
 Register when the mode starts and dispose when it ends. The frame's `scope(…)` is the same call.
@@ -194,7 +196,7 @@ const n = nook.install(ui, {commands: cmd, preferences: prefs, tutorial: tutoria
 | `tutorial` attribute | The tour |
 |---|---|
 | `auto` | Starts by itself, once, when the app is first on screen and settled |
-| `offer` | A banner beside the nook, "Want a quick tour of the nook?", with **Show me** and **Not now**; it replaces the plain first-run hint |
+| `offer` | A banner beside the nook, "Want a quick tour of the nook?", with **Show me** and **Not now**; it replaces the first-run hint |
 | absent or `off` | Never starts by itself |
 
 With the option given, the tour can always be replayed: **Show the tour** in the nook options, or `frame.tour()` (resolves `'done'`, `'skipped'`, `'stopped'`, `'missing'`, or `'unavailable'` without the option; `frame.tour('sleep')` starts at a step).
@@ -218,9 +220,9 @@ What people do with the nook, the same in every app. It has three depths:
 
 | Depth | Touch | Mouse | Keyboard |
 |---|---|---|---|
-| Quick items: the few things done most here, in fixed places | swipe horizontally | click the nook, then Quick items | Alt+← / Alt+→ (a numbered row), or hold Alt then a digit, or Alt+digit |
-| Groups, then their items | swipe vertically; rest on a group, then slide inward | click the nook, then a group's tiles | Alt+↑ / Alt+↓, then the arrow toward the app, or Alt+digit |
-| Everything: a list or grid of items by command group; unavailable ones dimmed with the reason | tap, or swipe diagonally | click the nook | Alt+M |
+| Quick items: the few things done most here, in fixed places | swipe in | click the nook, then Quick items | Alt+← / Alt+→ (a numbered row), or hold Alt then a digit, or Alt+digit |
+| Groups, then their items | swipe in, turn; then in again from a group | click the nook, then a group's tiles | Alt+↑ / Alt+↓, then the arrow toward the app, or Alt+digit |
+| Everything: a list or grid of items by command group; unavailable ones dimmed with the reason | tap, or swipe diagonally from the nook | click the nook | Alt+M |
 | Find: the app's search inside the menu | the search icon, or just type | the search icon, or just type | Mod+K |
 
 Every nook surface has a shortcut the person can remap in the shortcut editor (`?`):
@@ -256,27 +258,30 @@ The switch in the header shows the other layout ("Show as grid", "Show as list")
 
 **Moving it.** With a mouse or pen, press the handle and drag; on touch, hold the handle until the ring fills, then drag. Every spot on offer is outlined and the nearest lit; letting go places it and Escape cancels. From **Move nook** with a touch screen as the main input, tap an outlined spot to place the nook (nothing else opens). By keyboard, choose **Move nook** (or run `nook.move`): arrow keys pick the spot, Enter places it.
 
-**First run.** The first time the nook appears in an app, a one-line hint beside it says what it is, with **Got it** and, on touch, a one-tap **Left-handed?** switch (both drawn as buttons, with a border in forced colours). It steps aside while a strip, the move outlines or the tour shows. It is remembered once seen.
+**First run.** An app can ask for a first-run hint (the `hint` option or attribute; off by default). The first time the nook appears, a short bubble beside it, with a tail pointing at the handle, says "Tap for the menu and search. Swipe inward for shortcuts." ("Click for the menu and search. Hold Alt for shortcuts." with a mouse), or the app's own `{text}`. It has **Got it** and, on touch, a one-tap **Move to left side** (or right) switch, both drawn as buttons with a border in forced colours, where the bubble and its tail keep a border too. It steps aside while a gesture, the move outlines or the tour shows; the tour's `offer` banner takes its place. It is remembered once seen.
 
 ### On touch
 
-Every gesture starts on the nook and belongs to it until the finger lifts: nothing underneath reacts. Try it in the phone below, an audiobook app with the nook over its tab bar; its width presets show the 4, 5 and 6 slot cases, **Rotate** turns it, and **Open full size** shows it at 1:1 (scaled down to fit a window smaller than the phone), with Close in a row of its own above it.
+A gesture starts on the nook, or near it (the swipe zone), and belongs to it until the finger lifts: nothing underneath reacts. Try it in the phone below, an audiobook app with the nook over its tab bar; its width presets show the 4, 5 and 6 slot cases, **Rotate** turns it, and **Open full size** shows it at 1:1 (scaled down to fit a window smaller than the phone), with Close in a row of its own above it.
 
 <deck-demo id="x3ui-nook-touch" src="/demos/nook-touch.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
 | Gesture | Does |
 |---|---|
 | Tap | Opens the menu (screen readers: double-tap) |
-| Swipe **horizontally** | The **quick items**: a strip of icons beside your finger, away from the edge, slot 1 nearest your thumb. The slot under your finger lights up with its name; let go to run it |
-| Swipe **vertically** | The **groups**: a strip of chips, one per command group. **Rest on a group, then slide inward** and its items open as a strip level with the group, running inward from your finger, with the group's name shown until the finger moves on to an item; each chip points the way to slide; let go on one to run it. Let go on a group, or on the spot the items began from, opens the menu |
-| Swipe **diagonally** | The menu opens when you let go (a quick flick does too) |
+| Swipe **in** (toward the middle) | The **quick items** fade in as a row at your finger's height, running inward from it. The item under your finger lights up and the caption says what letting go does; let go to run it |
+| Then **turn** (up from a bottom spot, down from a top one) | The **groups** appear as a column from where your finger turned, and the row fades out. Slide along it to pick a group; let go on one to open the menu at it |
+| Then **in** again | That group's **items** appear as a row at your finger, and the column fades out; let go on one to run it. When they don't all fit, the last slot is **More…**, which opens the menu at that group |
+| Turn on a choice or range (a preference, or a command whose one param is one) | Its options (or a gauge) open at your finger; keep sliding to move through them and let go to pick. Items with this have a small caret |
+| Move back the way you came, past where the current part began | Cancels the whole gesture: everything fades out and nothing runs. Letting go with nothing picked cancels too ("Let go to cancel") |
+| Swipe **diagonally**, starting on the nook itself | The menu opens when you let go (a quick flick does too) |
 | Hold until the ring fills, then let go | Opens nook options |
 | Hold until the ring fills, then drag | Moves the nook |
-| Slide back to where you started, or past the end of the strip | Cancels ("Let go to cancel"; the dashed cancel mark shows only where letting go cancels) |
-| Let go on a preference that asks, or a command with params | A few options replace the strip as buttons; a range gets − and + around a slider; several parameters open a small panel; many options or typed values open the menu, asking in its field |
-| Rest on a choice or range (a preference, or a command whose one param is one), then slide inward | Its options (or a gauge) appear inward of your finger; keep sliding to move through them and let go to pick |
+| Let go on a preference that asks, or a command with params | A few options replace the row as buttons; a range gets − and + around a slider; several parameters open a small panel; many options or typed values open the menu, asking in its field |
 
-The same rule holds wherever the nook sits; the spot only decides which way is inward. Touch screens show 4 to 6 quick slots depending on width (4 at 320 px, 5 at 390 px, 6 at 430 px and on tablets); with a keyboard there are up to 9. Interrupted gestures (the nook turns off, the screen rotates, a dialog opens) run nothing. **Swipe sensitivity** changes how far a swipe travels before its direction is decided. To get the touch gestures on a device without a touch screen (a demo, a kiosk), install in touch mode: `install(document, {input: 'touch'})` ([Mobile vs desktop](./?c=%2Fmobile-desktop.md)).
+The same model holds wherever the nook sits; the spot decides which way is inward and which way the turn goes. At a side middle the turn goes toward the larger room. At the top and bottom middles inward is up or down, so the parts swap: in vertically, turn sideways for the groups, then vertically again for the items; there, gestures start on the handle only.
+
+**Near the nook, scrolling wins.** A swipe in can start anywhere in the zone, except over something that moves sideways itself: content that scrolls sideways, a page that does, a pinch-zoomed screen, or an element whose `touch-action` handles horizontal panning itself (a carousel, swipe-to-delete rows, a map). There the page gets the swipe, untouched. A gesture another control already owns stays its own. A swipe that starts on the handle is always the nook's. With `frame.trace` on, the trace says why the zone stood aside (`zone: 'yield'` with `why`: `scroll`, `touch-action`, `page` or `zoom`). Touch screens show 4 to 6 quick slots depending on width (4 at 320 px, 5 at 390 px, 6 at 430 px and on tablets); with a keyboard there are up to 9. Interrupted gestures (the nook turns off, the screen rotates, a dialog opens) run nothing. **Swipe sensitivity** changes how far a swipe travels before its direction is decided. To get the touch gestures on a device without a touch screen (a demo, a kiosk), install in touch mode: `install(document, {input: 'touch'})` ([Mobile vs desktop](./?c=%2Fmobile-desktop.md)).
 
 ### On desktop
 
@@ -292,9 +297,9 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 
 ## Accessibility
 
-- Nothing needs a gesture or a held key. Tap or Enter opens the menu, which lists every item with its value or reason; the strips and gestures are shortcuts to the same items. The touch layer and hold row are `aria-hidden` and never take focus.
+- Nothing needs a gesture or a held key. Tap or Enter opens the menu, which lists every item with its value or reason; the gestures are shortcuts to the same items. The touch layer and hold row are `aria-hidden` and never take focus.
 - The button is named "Nook", with `aria-haspopup` and `aria-expanded`. Every item in the list or grid is a button named by its item, with `aria-pressed` on a toggle preference and its reason as the description when unavailable; shortcuts go in `aria-keyshortcuts`.
-- During a touch gesture a polite status message says what letting go would do ("Let go to run Speed", "Let go to open Playback"), and a moving nook is named by its spot ("Let go to move to Top left"). Forced colours keep the strip's boundary and selection; reduced motion drops the slot and option scale; options and panel controls are at least 44 px.
+- During a touch gesture a polite status message says what letting go would do ("Let go to run Speed", "Let go to open Playback", "Let go to cancel"), and so does the caption beside the finger, and a moving nook is named by its spot ("Let go to move to Top left"). Forced colours keep the rows' boundaries and selection; reduced motion switches between parts with no fade and drops the option scale; options and panel controls are at least 44 px.
 
 ## Customising
 

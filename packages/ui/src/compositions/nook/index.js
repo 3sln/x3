@@ -22,7 +22,7 @@ export function install(ui, options = {}) {
   return single('nook', ui, options, () => {
     // the nook mark (an app may define its own `nook` icon first)
     if (!getOverride('nook')) define('nook', 'M12 6.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11zM12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z');
-    const {commands, preferences, toast, keymap, palette, search, tutorial} = options;
+    const {commands, preferences, toast, keymap, palette, search, tutorial, hint = 'off'} = options;
     if (DEV && !commands?.register) throw new TypeError('@3sln/ui/nook: install(ui, {commands}) needs the commands driver');
     if (DEV && !preferences?.define) throw new TypeError('@3sln/ui/nook: install(ui, {preferences}) needs the preferences driver (nook keeps its options there)');
     const own = nookPreferences(ui, {preferences, commands, keymap});
@@ -30,6 +30,8 @@ export function install(ui, options = {}) {
       /** The connected `<x3ui-nook-frame>` that owns the nook keys, or null. */
       frame: null,
       drivers: {commands, preferences, toast, keymap, palette, search, tutorial},
+      /** The first-run hint for every frame: `'off'` (default), `'auto'` or `{text}` (the app's words). A frame's `hint` attribute turns it on or off. */
+      hint,
       /** Nook's preference definitions by preference name (`enabled`, `portrait`, …). */
       preferenceDefs: own.defs,
       /** A cell: whether the connected frame lets people turn the nook off (it gates the `nook.enabled` preference). */

@@ -483,7 +483,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook-touch: a swipe along the bottom edge from the nook crosses the seek bar without moving it, and runs the slot', async () => {
+    it('nook-touch: a swipe in from the nook crosses the seek bar without moving it, and runs the slot', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nookTouch, mode);
       const phone = m.$('iframe'), w = phone.contentWindow, d = phone.contentDocument;
@@ -504,7 +504,7 @@ for (const mode of MODES) {
       const s1 = f.root.querySelectorAll('.ml .s > *')[1].getBoundingClientRect();
       await go('move', off.left + (s1.left + s1.width / 2) * k, y0 - 30 * k);
       await go('up', off.left + (s1.left + s1.width / 2) * k, y0 - 30 * k);
-      expect(await until(() => /^Back 15 seconds ran from the quick strip/.test(m.$('.demo-say').textContent)), 'the caption says what ran').to.equal(true);
+      expect(await until(() => /^Back 15 seconds ran from the quick row/.test(m.$('.demo-say').textContent)), 'the caption says what ran').to.equal(true);
       expect(d.querySelector('.seek').dataset.touches ?? '0', 'the seek bar never saw it').to.equal('0');
       expect(time()).to.not.equal(before); // only the command moved the position (back 15 s)
       expect(w.document.querySelector('x3ui-popover.menu')).to.equal(null);
@@ -568,19 +568,20 @@ for (const mode of MODES) {
     it('nook-lab: every knob shows its value and unit and edits FAST; the readout prints measured values against thresholds', async () => {
       m = await mount(nookLab, mode);
       const {FAST} = await import('../../src/compositions/adaptive-fields/schema.js');
-      const was = {...FAST};
+      const {TH} = await import('../../src/compositions/nook/mobile.js');
+      const was = {...FAST}, wasTH = {...TH};
       try {
         const outs = [...m.container.querySelectorAll('.knobs .knob output')];
-        expect(outs.length).to.equal(17); // the 16 thresholds and the swipe zone's radius
-        expect(outs[0].textContent).to.equal('150 ms');
-        expect(outs[1].textContent).to.equal('60 px');
+        expect(outs.length).to.equal(18); // the 17 thresholds and the swipe zone's radius
+        expect(outs[0].textContent).to.equal('30 °');
+        expect(outs[1].textContent).to.equal('40 px');
         const slider = m.container.querySelector('.knobs .knob input');
-        slider.value = '300';
+        slider.value = '20';
         slider.dispatchEvent(new Event('input', {bubbles: true}));
-        expect(FAST.dwell).to.equal(300);
-        expect(outs[0].textContent).to.equal('300 ms');
+        expect(TH.band).to.equal(20);
+        expect(outs[0].textContent).to.equal('20 °');
         expect(m.container.querySelector('.readout').textContent).to.contain('threshold');
-      } finally { Object.assign(FAST, was); }
+      } finally { Object.assign(FAST, was); Object.assign(TH, wasTH); }
     });
 
     it('nook-desktop: real keys: Alt+1 starts a session, Space reveals, Alt+3 grades from the takeover strip; held Alt shows the badges by the nook', async () => {
@@ -747,7 +748,7 @@ for (const mode of MODES) {
       m.host.style.cssText += ';right:auto;width:300px'; // a pane too small for the phone at full size
       await frames(4);
       const sliders = [...m.container.querySelectorAll('.knobs input[type=range]')];
-      expect(sliders).to.have.length(17);
+      expect(sliders).to.have.length(18);
       for (const s of sliders) {
         const name = s.labels?.[0]?.textContent;
         expect(name, 'a label that names the slider').to.not.equal(undefined);
@@ -756,12 +757,12 @@ for (const mode of MODES) {
         expect(s.getAttribute('aria-valuetext'), name).to.match(/\d/);
         expect(s.getBoundingClientRect().height, `${name}: touch height`).to.be.at.least(43.5);
       }
-      expect(sliders[0].labels[0].textContent).to.equal('Rest before slide in');
-      expect(sliders[0].getAttribute('aria-valuetext')).to.equal('150 ms');
+      expect(sliders[0].labels[0].textContent).to.equal('Entry cone (from inward)');
+      expect(sliders[0].getAttribute('aria-valuetext')).to.equal('30 °');
       // the readout keeps one height from the first touch (the phone must not resize under a finger)
       const readout = m.$('.readout'), phone = m.$('iframe'), f = phone.contentDocument.querySelector('x3ui-nook-frame');
       const h0 = readout.getBoundingClientRect().height, p0 = phone.getBoundingClientRect().height;
-      f.dispatchEvent(new CustomEvent('x3ui-nook-trace', {detail: {x: 10, y: 10, x0: 100, y0: 100, phase: 'strip', mode: 'strip', slot: 0, dist: 80, angle: 3, ms: 120, lift: 4, expand: 'drag', end: 'commit'}}));
+      f.dispatchEvent(new CustomEvent('x3ui-nook-trace', {detail: {x: 10, y: 10, x0: 100, y0: 100, phase: 'level', level: 'control', slot: 0, dist: 80, angle: 3, ms: 120, lift: 4, open: 'control', end: 'commit'}}));
       await frames(3);
       expect(readout.getBoundingClientRect().height, 'the readout').to.equal(h0);
       expect(phone.getBoundingClientRect().height, 'the phone').to.equal(p0);
