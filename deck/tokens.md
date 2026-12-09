@@ -36,6 +36,7 @@ Colour ramps (11 steps per hue) are not emitted as CSS by default. Get them from
 | Accent | `--x3-accent`, `-hover`, `-ink`, `-text`, `-graphic`, `-soft`, `-soft-ink`, `--x3-focus` | Fill; label on the fill; links and accent text; bars, rings, toggles and `accent-color`; selected chips and rows (and their text); the focus ring |
 | Status | `--x3-danger-text` / `-soft`, `--x3-warning-…`, `--x3-success-…`, `--x3-info-…` (same pair), `--x3-danger`, `--x3-danger-ink` | Message text on its tinted background; the destructive fill and its label |
 | Effects | `--x3-shadow-color`, `--x3-scrim`, `--x3-edge-light` | Shadow tint, modal scrim, the top edge on dark surfaces |
+| Brand | `--x3-brand-gradient` | The 3sln logo's gradient, for a brand mark or a hero. Never on a control |
 
 **Text tiers.**
 
@@ -147,7 +148,7 @@ It applies per theme scope (the root, or an element that sets theme tokens), not
 
 ## Light and dark
 
-Every colour token uses `light-dark()`. Set `color-scheme: light` or `dark` on any element to switch everything inside it, including nested shadow roots:
+Every colour token except `--x3-brand-gradient` uses `light-dark()`. Set `color-scheme: light` or `dark` on any element to switch everything inside it, including nested shadow roots:
 
 ```css
 .player { color-scheme: dark; }

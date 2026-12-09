@@ -82,7 +82,6 @@ export default {
     'Screenshots and files': 'نماگرفت‌ها و فایل‌ها',
     'Send feedback': 'ارسال بازخورد',
     'Sending…': 'در حال ارسال…',
-    'Take a screenshot first, then add it here.': 'ابتدا یک نماگرفت بگیرید، سپس آن را اینجا اضافه کنید.',
     'Thank you for the feedback.': 'از بازخورد شما سپاسگزاریم.',
     'Thanks, your feedback was sent.': 'سپاسگزاریم، بازخورد شما ارسال شد.',
     'The message and attachments are deleted from this device.': 'پیام و پیوست‌ها از این دستگاه حذف می‌شوند.',

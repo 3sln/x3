@@ -103,7 +103,6 @@ export default {
     'Screenshots and files': 'Zrzuty ekranu i pliki',
     'Send feedback': 'Wyślij opinię',
     'Sending…': 'Wysyłanie…',
-    'Take a screenshot first, then add it here.': 'Najpierw zrób zrzut ekranu, a potem dodaj go tutaj.',
     'Thank you for the feedback.': 'Dziękujemy za opinię.',
     'Thanks, your feedback was sent.': 'Dziękujemy, opinia została wysłana.',
     'The message and attachments are deleted from this device.': 'Wiadomość i załączniki zostaną usunięte z tego urządzenia.',

@@ -96,7 +96,6 @@ export default {
     'Screenshots and files': 'Знімки екрана та файли',
     'Send feedback': 'Надіслати відгук',
     'Sending…': 'Надсилання…',
-    'Take a screenshot first, then add it here.': 'Спочатку зробіть знімок екрана, потім додайте його сюди.',
     'Thank you for the feedback.': 'Дякуємо за відгук.',
     'Thanks, your feedback was sent.': 'Дякуємо, ваш відгук надіслано.',
     'The message and attachments are deleted from this device.': 'Повідомлення та вкладення буде видалено з цього пристрою.',

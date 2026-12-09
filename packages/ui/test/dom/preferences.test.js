@@ -1384,15 +1384,16 @@ describe('preferences and fields demos: trial round 3 (P5.36)', () => {
     a.el.group = 'Appearance';
     await until(() => a.el.shadowRoot.querySelector('.row[data-id=theme] x3ui-select')?.shadowRoot);
     const theme = a.el.shadowRoot.querySelector('.row[data-id=theme] x3ui-select'), pick = label => theme.choose(theme.choices.find(o => o.label === label).value);
-    pick('Dark');
-    await until(() => w.getComputedStyle(art).color === 'rgb(238, 238, 238)');
     const cx = Object.assign(document.createElement('canvas'), {width: 1, height: 1}).getContext('2d', {willReadFrequently: true});
-    cx.fillStyle = w.getComputedStyle(art).backgroundColor; // any colour syntax, to sRGB
-    cx.fillRect(0, 0, 1, 1);
-    expect(cx.getImageData(0, 0, 1, 1).data.slice(0, 3).reduce((x, n) => x + n, 0), 'a dark page').to.be.below(150);
+    const sum = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return cx.getImageData(0, 0, 1, 1).data.slice(0, 3).reduce((x, n) => x + n, 0); }; // any colour syntax, to sRGB
+    pick('Dark');
+    await until(() => sum(w.getComputedStyle(art).color) > 600);
+    expect(sum(w.getComputedStyle(art).color), 'light text (the theme\'s --x3-fg)').to.be.above(600);
+    expect(sum(w.getComputedStyle(art).backgroundColor), 'a dark page').to.be.below(150);
     pick('Light');
-    await until(() => w.getComputedStyle(art).color === 'rgb(34, 34, 34)');
-    expect(w.getComputedStyle(art).backgroundColor).to.equal('rgb(255, 253, 247)');
+    await until(() => sum(w.getComputedStyle(art).color) < 150);
+    expect(sum(w.getComputedStyle(art).color), 'dark text').to.be.below(150);
+    expect(w.getComputedStyle(art).backgroundColor, 'the default tint').to.equal('rgb(255, 255, 255)');
     a.stop();
   });
 

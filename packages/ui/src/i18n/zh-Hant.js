@@ -81,7 +81,6 @@ export default {
     'Screenshots and files': '螢幕截圖和檔案',
     'Send feedback': '傳送意見回饋',
     'Sending…': '傳送中…',
-    'Take a screenshot first, then add it here.': '請先拍攝螢幕截圖，再將它加入這裡。',
     'Thank you for the feedback.': '感謝你的意見回饋。',
     'Thanks, your feedback was sent.': '謝謝，你的意見回饋已送出。',
     'The message and attachments are deleted from this device.': '訊息和附件會從這部裝置上刪除。',

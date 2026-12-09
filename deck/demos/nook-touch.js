@@ -23,7 +23,7 @@ const PAGE = `
   header{padding:max(12px, var(--x3-nook-inset-top-center,0px)) max(16px, var(--x3-nook-inset-top-right,0px)) 6px max(16px, var(--x3-nook-inset-top-left,0px));font-weight:600;font-size:18px}
   .list{overflow:hidden;padding:0 max(16px, var(--x3-nook-inset-right-center,0px)) 0 max(16px, var(--x3-nook-inset-left-center,0px));display:grid;gap:10px;align-content:start}
   .book{display:flex;gap:12px;align-items:center;padding:8px;border-radius:12px;background:var(--x3-surface-2)}
-  .book i{inline-size:40px;block-size:56px;border-radius:6px;background:var(--x3-accent-soft)}
+  .book i{inline-size:40px;block-size:56px;border-radius:6px;background:var(--x3-surface-3)}
   .player{box-sizing:border-box;min-block-size:68px;padding:6px 16px 4px;border-block-start:1px solid var(--x3-line);display:grid;gap:6px;background:var(--x3-surface-1)}
   .row{display:flex;align-items:center;gap:10px}
   .row b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

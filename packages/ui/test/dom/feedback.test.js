@@ -287,11 +287,12 @@ describe('@3sln/ui/feedback', () => {
   });
 
   describe('capture session', () => {
-    it('has no Capture button without capture, and no picker hint noise: Add screenshot is always there', async () => {
+    it('has no Capture button without capture, and no picker hint noise: Add screenshot is always there, with no hint line', async () => {
       const {d} = await make();
       expect(btn(d, 'Capture app view').hidden).to.equal(true);
       expect(btn(d, 'Add screenshot').hidden).to.equal(false);
-      expect($(d, '.x3fb-hint').textContent).to.equal('Take a screenshot first, then add it here.');
+      expect(btn(d, 'Add screenshot').hasAttribute('aria-describedby')).to.equal(false);
+      expect(d.querySelector('.x3fb-hint')).to.equal(null);
     });
 
     it('the form gets out of the way: a labelled toolbar floats, snapshots count, previews open on the count, Done returns', async () => {
@@ -904,15 +905,13 @@ describe('@3sln/ui/feedback trial round 1', () => {
   });
 
   describe('the attach row', () => {
-    it('is one row of cells; the hints belong to Add screenshot and Attach files, and Discard is not in the footer', async () => {
+    it('is one row of cells with no hint lines, and Discard is not in the footer', async () => {
       const {d} = await make({capture: session()});
       await pickInto(inputs(d)[0], file('a.log'));
       const row = $(d, '.x3fb-add');
       const opts = [...row.querySelectorAll('.x3fb-opt')];
       expect(opts.map(o => o.querySelector('button').textContent.trim())).to.deep.equal(['Capture app view', 'Add screenshot', 'Attach files']);
-      expect(opts[0].querySelector('.x3fb-hint')).to.equal(null);
-      expect(opts[1].querySelector('.x3fb-hint').textContent).to.equal('Take a screenshot first, then add it here.');
-      expect(opts[2].querySelector('.x3fb-hint'), 'no "Logs or other files." hint').to.equal(null);
+      expect(opts.map(o => o.querySelector('p')), 'no hint under any button').to.deep.equal([null, null, null]);
       expect(getComputedStyle(row).display).to.equal('grid');
       expect($(d, '.x3fb-foot').contains(btn(d, 'Discard draft'))).to.equal(false);
       const order = [...d.querySelectorAll('button')].filter(b => !b.hidden);
@@ -1208,7 +1207,7 @@ describe('@3sln/ui/feedback trial round 2', () => {
 
   describe('the attach row', () => {
     for (const [w, h] of [[1280, 800], [1024, 768], [390, 844], [320, 640]]) {
-      it(`${w} wide: three across, or one under another, never two and one; each hint sits under its button`, async () => {
+      it(`${w} wide: three across, or one under another, never two and one`, async () => {
         try {
           await phone(w, h);
           const {d} = await make({capture: session()});
@@ -1216,10 +1215,6 @@ describe('@3sln/ui/feedback trial round 2', () => {
           expect(cells).to.have.length(3);
           const rows = new Set(cells.map(c => Math.round(c.getBoundingClientRect().top / 4)));
           expect(rows.size, `rows at ${w}`).to.equal(w >= 900 ? 1 : 3);
-          for (const c of cells) {
-            const [bt, hint] = [c.querySelector('button').getBoundingClientRect(), c.querySelector('.x3fb-hint')?.getBoundingClientRect()];
-            if (hint) { expect(hint.top).to.be.at.least(bt.bottom - 1); expect(Math.abs(hint.left - bt.left)).to.be.at.most(2); }
-          }
         } finally { await restore(); }
       });
     }

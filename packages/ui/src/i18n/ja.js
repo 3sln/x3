@@ -83,7 +83,6 @@ export default {
     'Screenshots and files': 'スクリーンショットとファイル',
     'Send feedback': 'フィードバックを送信',
     'Sending…': '送信中…',
-    'Take a screenshot first, then add it here.': '先にスクリーンショットを撮ってから、ここに追加してください。',
     'Thank you for the feedback.': 'フィードバックをありがとうございます。',
     'Thanks, your feedback was sent.': 'ありがとうございます。フィードバックを送信しました。',
     'The message and attachments are deleted from this device.': 'メッセージと添付ファイルはこのデバイスから削除されます。',

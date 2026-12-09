@@ -95,7 +95,6 @@ export default {
     'Screenshots and files': 'Captures d’écran et fichiers',
     'Send feedback': 'Envoyer des commentaires',
     'Sending…': 'Envoi…',
-    'Take a screenshot first, then add it here.': 'Faites d’abord une capture d’écran, puis ajoutez-la ici.',
     'Thank you for the feedback.': 'Merci pour vos commentaires.',
     'Thanks, your feedback was sent.': 'Merci, vos commentaires ont été envoyés.',
     'The message and attachments are deleted from this device.': 'Le message et les pièces jointes seront supprimés de cet appareil.',

@@ -82,7 +82,6 @@ export default {
     'Screenshots and files': 'स्क्रीनशॉट और फ़ाइलें',
     'Send feedback': 'फ़ीडबैक भेजें',
     'Sending…': 'भेजा जा रहा है…',
-    'Take a screenshot first, then add it here.': 'पहले स्क्रीनशॉट लें, फिर उसे यहां जोड़ें।',
     'Thank you for the feedback.': 'फ़ीडबैक देने के लिए धन्यवाद।',
     'Thanks, your feedback was sent.': 'धन्यवाद, आपका फ़ीडबैक भेज दिया गया।',
     'The message and attachments are deleted from this device.': 'मैसेज और अटैचमेंट इस डिवाइस से मिटा दिए जाएंगे।',

@@ -1,6 +1,6 @@
 /* CSS generation: token declarations, themeCss, schemesFor. Pure and DOM-free. */
 import {parseColor, fmt} from './color.js';
-import {DEFAULT_SEEDS, deriveTheme, normalize} from './derive.js';
+import {DEFAULT_SEEDS, BRAND_GRADIENT, deriveTheme, normalize} from './derive.js';
 
 /** Normal and more-contrast values for every token (pair seeds folded into light-dark()). */
 function tokenValues(input, level) {
@@ -57,6 +57,6 @@ export function schemesFor(accent) {
     dark: {bg: DEFAULT_SEEDS.dark.bg, accent: fmt({l: Math.max(a.l, 0.72), c: Math.min(a.c, 0.14), h: a.h})},
   };
 }
-/** The runtime's precomputed default token declarations (what the build bakes in). */
-export function defaultDecls() { return themeDecls(DEFAULT_SEEDS).css; }
+/** The runtime's precomputed default token declarations (what the build bakes in), with the brand gradient. */
+export function defaultDecls() { return `${themeDecls(DEFAULT_SEEDS).css}--x3-brand-gradient:${BRAND_GRADIENT};`; }
 

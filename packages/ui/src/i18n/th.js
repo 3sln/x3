@@ -81,7 +81,6 @@ export default {
     'Screenshots and files': 'ภาพหน้าจอและไฟล์',
     'Send feedback': 'ส่งความคิดเห็น',
     'Sending…': 'กำลังส่ง…',
-    'Take a screenshot first, then add it here.': 'ถ่ายภาพหน้าจอก่อน แล้วเพิ่มที่นี่',
     'Thank you for the feedback.': 'ขอบคุณสำหรับความคิดเห็น',
     'Thanks, your feedback was sent.': 'ขอบคุณ ส่งความคิดเห็นของคุณแล้ว',
     'The message and attachments are deleted from this device.': 'ข้อความและไฟล์แนบจะถูกลบออกจากอุปกรณ์นี้',

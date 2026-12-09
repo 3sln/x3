@@ -81,7 +81,6 @@ export default {
     'Screenshots and files': 'Capturas y archivos',
     'Send feedback': 'Enviar comentarios',
     'Sending…': 'Enviando…',
-    'Take a screenshot first, then add it here.': 'Primero haz una captura de pantalla y luego añádela aquí.',
     'Thank you for the feedback.': 'Gracias por tus comentarios.',
     'Thanks, your feedback was sent.': 'Gracias, se enviaron tus comentarios.',
     'The message and attachments are deleted from this device.': 'El mensaje y los adjuntos se borran de este dispositivo.',

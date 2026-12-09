@@ -341,7 +341,6 @@ export const source = {
   feedback10: feedback("Capture app view"),
   feedback11: feedback("Add screenshot"),
   feedback12: feedback("Attach files"),
-  feedback13: feedback("Take a screenshot first, then add it here."),
   feedback14: feedback("Remove {name}", {name: ''}),
   feedback15: feedback("Not added: {names}, over the limit of {#} files.", {count: 2, names: ''}).singular('Not added: {names}, over the limit of {#} file.'),
   feedback16: feedback("{name} is too large (the limit is {size}).", {name: '', size: ''}),

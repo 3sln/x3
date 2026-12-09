@@ -92,7 +92,6 @@ export default {
     'Screenshots and files': 'Skärmbilder och filer',
     'Send feedback': 'Skicka feedback',
     'Sending…': 'Skickar…',
-    'Take a screenshot first, then add it here.': 'Ta en skärmbild först och lägg sedan till den här.',
     'Thank you for the feedback.': 'Tack för din feedback.',
     'Thanks, your feedback was sent.': 'Tack, din feedback har skickats.',
     'The message and attachments are deleted from this device.': 'Meddelandet och bilagorna raderas från den här enheten.',

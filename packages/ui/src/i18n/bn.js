@@ -83,7 +83,6 @@ export default {
     'Screenshots and files': 'স্ক্রিনশট ও ফাইল',
     'Send feedback': 'মতামত পাঠান',
     'Sending…': 'পাঠানো হচ্ছে…',
-    'Take a screenshot first, then add it here.': 'প্রথমে একটি স্ক্রিনশট নিন, তারপর সেটি এখানে যোগ করুন।',
     'Thank you for the feedback.': 'মতামত দেওয়ার জন্য ধন্যবাদ।',
     'Thanks, your feedback was sent.': 'ধন্যবাদ, আপনার মতামত পাঠানো হয়েছে।',
     'The message and attachments are deleted from this device.': 'মেসেজ ও অ্যাটাচমেন্ট এই ডিভাইস থেকে মুছে ফেলা হবে।',

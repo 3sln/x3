@@ -103,7 +103,6 @@ export default {
     "Screenshots and files": "لقطات الشاشة والملفات",
     "Send feedback": "إرسال ملاحظات",
     "Sending…": "جارٍ الإرسال…",
-    "Take a screenshot first, then add it here.": "التقط لقطة شاشة أولًا، ثم أضفها هنا.",
     "Thank you for the feedback.": "شكرًا لك على ملاحظاتك.",
     "Thanks, your feedback was sent.": "شكرًا، تم إرسال ملاحظاتك.",
     "The message and attachments are deleted from this device.": "سيتم حذف الرسالة والمرفقات من هذا الجهاز.",

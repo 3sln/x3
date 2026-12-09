@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
   deriveTheme, themeCss, ramp, schemesFor, contrast, parseColor, fmt, toHex,
-  DEFAULT_SEEDS, FLOORS, CHECKS,
+  DEFAULT_SEEDS, FLOORS, CHECKS, BRAND_GRADIENT, defaultDecls,
 } from '../../src/theme/index.js';
 
 // Deterministic PRNG so a failure names a reproducible seed.
@@ -76,6 +76,48 @@ test('floors hold on the default theme, light and dark, normal and more', () => 
     }
   }
   assert.ok(FLOORS.more.fg > FLOORS.normal.fg);
+});
+
+// The three accents taken from the logo (P5.78): indigo (the default), its blue, its violet.
+const LOGO_ACCENTS = {
+  indigo: DEFAULT_SEEDS,
+  blue: {light: {bg: DEFAULT_SEEDS.light.bg, accent: 'oklch(54% 0.19 262)'}, dark: {bg: DEFAULT_SEEDS.dark.bg, accent: 'oklch(72% 0.13 262)'}},
+  violet: {light: {bg: DEFAULT_SEEDS.light.bg, accent: 'oklch(53% 0.21 293)'}, dark: {bg: DEFAULT_SEEDS.dark.bg, accent: 'oklch(73% 0.13 293)'}},
+};
+const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+test('accent and status colours are 40° of hue or more apart, for each logo accent, both schemes and levels', () => {
+  const accentTokens = ['--x3-accent', '--x3-accent-hover', '--x3-accent-text', '--x3-accent-graphic', '--x3-accent-progress', '--x3-focus', '--x3-accent-soft', '--x3-accent-soft-ink'];
+  for (const [name, seeds] of Object.entries(LOGO_ACCENTS)) for (const level of ['normal', 'more']) {
+    const t = deriveTheme({seeds, contrast: level});
+    for (const scheme of [t.light, t.dark]) {
+      assert.deepEqual(scheme.report.pairs.filter(p => !p.pass).map(p => p.name), [], `${name} ${level} ${scheme.scheme}`);
+      const status = Object.keys(scheme.tokens).filter(k => /^--x3-(danger|warning|success|info)(-text|-soft)?$/.test(k));
+      assert.equal(status.length, 9);
+      for (const a of accentTokens) for (const s of status) {
+        const gap = hueGap(parseColor(scheme.tokens[a]).h, parseColor(scheme.tokens[s]).h);
+        assert.ok(gap >= 40, `${name} ${level} ${scheme.scheme}: ${a} and ${s} are ${gap.toFixed(1)}° apart`);
+      }
+    }
+  }
+});
+test('default palette: slate neutrals, indigo accent, a quiet selection tint (P5.78 values)', () => {
+  const t = deriveTheme({seeds: DEFAULT_SEEDS});
+  const hex = (s, k) => toHex(t[s].tokens[k]);
+  assert.deepEqual(
+    ['--x3-bg', '--x3-fg', '--x3-line', '--x3-accent', '--x3-accent-text', '--x3-accent-soft', '--x3-info-text'].map(k => [hex('light', k), hex('dark', k)]),
+    [['#f9fafd', '#111315'], ['#15161a', '#eff2f8'], ['#dbdde1', '#292a2d'], ['#4d53d9', '#8d9df5'], ['#4a4fd3', '#8d9df5'], ['#dfe5ff', '#232638'], ['#006980', '#009cbe']]);
+  for (const s of ['light', 'dark']) {
+    for (const k of ['--x3-bg', '--x3-surface-1', '--x3-surface-2', '--x3-surface-3', '--x3-line']) {
+      const c = parseColor(t[s].tokens[k]);
+      assert.ok(c.c <= 0.008 && c.h >= 255 && c.h <= 265, `${s} ${k} is a cool grey: ${t[s].tokens[k]}`);
+    }
+    assert.ok(parseColor(t[s].tokens['--x3-accent-soft']).c <= 0.05, `${s} accent-soft is a tint`);
+  }
+});
+test('the brand gradient: the logo\'s three stops, baked with the default theme only', () => {
+  assert.equal(BRAND_GRADIENT, 'linear-gradient(#38bdf8,#3b82f6,#8b5cf6)');
+  assert.ok(defaultDecls().endsWith(`--x3-brand-gradient:${BRAND_GRADIENT};`));
+  assert.doesNotMatch(themeCss({seeds: DEFAULT_SEEDS}), /brand-gradient/);
 });
 
 test('mid-grey grounds snap, and the report offers both directions', () => {

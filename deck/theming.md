@@ -7,7 +7,7 @@ slug: theming
 
 # Theming
 
-A theme is a stylesheet that sets `--x3-*` tokens, on `:root` or on any element. The built-in default theme (terracotta accent, warm neutrals, light and dark) sits in the `x3.tokens` cascade layer, so any sheet you add wins over it. Colour scheme, density and contrast are CSS properties: see [Tokens](./?c=%2Ftokens.md).
+A theme is a stylesheet that sets `--x3-*` tokens, on `:root` or on any element. The built-in default theme (an indigo accent on cool slate greys, light and dark) sits in the `x3.tokens` cascade layer, so any sheet you add wins over it. Colour scheme, density and contrast are CSS properties: see [Tokens](./?c=%2Ftokens.md).
 
 To make a theme, use the generator in `@3sln/ui/theme`. Give it a background and an accent; it returns tokens that meet the contrast floors and a report of anything it had to adjust.
 
@@ -112,7 +112,7 @@ Overrides replace any `--x3-*` colour token. They are checked like derived value
 
 - Text, lines, graphics and the focus ring meet their floors on every surface they can sit on (`bg`, `surface-1..3`, `surface-float`), checked on the emitted string, so rounding cannot break a floor. Floors are listed in [Accessibility and contrast](./?c=%2Faccessibility.md).
 - `accent` keeps your seed if its label colour (`accent-ink`, near white or near black) reaches 4.5:1; otherwise it moves the minimum distance. `accent-text`, `accent-graphic`, `accent-progress` and `focus` are solved separately, so a light accent such as yellow still gives visible scrubbers and readable links.
-- Status colours use fixed hues: danger 27, warning 70, success 152, info 245.
+- Status colours use fixed hues: danger 27, warning 70, success 152, info 220. Keep an accent 40° of hue or more from them, so a selection never reads as a warning or an error.
 - Greys lean toward the background's hue (or the accent's, if the background is grey).
 - The more-contrast set is derived with higher floors and selected by `--x3-contrast`.
 
@@ -160,28 +160,30 @@ for (const [file, input] of Object.entries(themes)) {
 
 ## Default theme values
 
-Seeds: light background `oklch(98.6% .004 75)` with accent `oklch(57% .15 42)`; dark background `oklch(18.5% .006 75)` with accent `oklch(72% .13 48)`.
+Seeds: light background `oklch(98.6% .004 265)` with accent `oklch(52% .2 275)`; dark background `oklch(18.5% .006 265)` with accent `oklch(72% .13 275)`.
 
 | Token | Light | Dark |
 |---|---|---|
-| `--x3-bg` | `#fcfaf7` | `#141210` |
-| `--x3-surface-1` / `-2` / `-3` | `#f3f1ee` / `#e9e7e4` / `#dddbd8` | `#1b1916` / `#22201d` / `#2b2826` |
-| `--x3-surface-float` | `#ffffff` | `#23211e` |
-| `--x3-surface-inverse` | `#23211e` | `#eae7e3` |
-| `--x3-fg` | `#191613` | `#f5f1ec` |
-| `--x3-fg-muted` | `#62605c` | `#928f8c` |
-| `--x3-fg-subtle` | `#7e7b78` | `#74726e` |
-| `--x3-line` / `--x3-line-strong` | `#e0ddd9` / `#7e7b78` | `#2c2a27` / `#74726e` |
-| `--x3-accent` | `#bd5223` | `#e68a58` |
-| `--x3-accent-hover` | `#ae4410` | `#f59866` |
-| `--x3-accent-ink` | `#fffdfc` | `#1e130e` |
-| `--x3-accent-text` | `#a73e04` | `#e68a58` |
-| `--x3-accent-soft` | `#ffdfd2` | `#3e1d0b` |
-| `--x3-danger-text` | `#b72725` | `#f06056` |
+| `--x3-bg` | `#f9fafd` | `#111315` |
+| `--x3-surface-1` / `-2` / `-3` | `#f0f1f4` / `#e6e7ea` / `#dadbde` | `#18191c` / `#1f2023` / `#27292c` |
+| `--x3-surface-float` | `#ffffff` | `#202225` |
+| `--x3-surface-inverse` | `#202225` | `#e6e8ec` |
+| `--x3-fg` | `#15161a` | `#eff2f8` |
+| `--x3-fg-muted` | `#57595d` | `#a0a2a6` |
+| `--x3-fg-subtle` | `#7a7b7f` | `#707276` |
+| `--x3-line` / `--x3-line-strong` | `#dbdde1` / `#7a7b7f` | `#292a2d` / `#707276` |
+| `--x3-accent` | `#4d53d9` | `#8d9df5` |
+| `--x3-accent-hover` | `#4345c9` | `#9cacff` |
+| `--x3-accent-ink` | `#fdfdff` | `#13151f` |
+| `--x3-accent-text` | `#4a4fd3` | `#8d9df5` |
+| `--x3-accent-soft` | `#dfe5ff` | `#232638` |
+| `--x3-danger-text` | `#b72725` | `#f16056` |
 | `--x3-warning-text` | `#875500` | `#c88000` |
 | `--x3-success-text` | `#006f36` | `#38a25f` |
-| `--x3-info-text` | `#0064a0` | `#3e96d8` |
+| `--x3-info-text` | `#006980` | `#009cbe` |
 | `--x3-danger` | `#cc3430` | `#cc3430` |
+
+The default theme also sets `--x3-brand-gradient`: the 3sln logo's gradient, `linear-gradient(#38bdf8, #3b82f6, #8b5cf6)` (sky, blue, violet). Use it for a brand mark or a hero, never on a control. `BRAND_GRADIENT` in `@3sln/ui/theme` is the same value as a string.
 
 ## After switching themes
 

@@ -161,6 +161,18 @@ With **Gesture trace** on, the lab draws the finger's path in pink and, once opt
 
 Any app can watch the same steps: set `frame.trace = true` and listen for `x3ui-nook-trace` on the frame.
 
+## Palette lab
+
+The palette lab compares the default palette with the other accents taken from the 3sln logo. It renders one specimen under each palette (Indigo, the default; Blue; Violet), in light and dark, side by side: primary, secondary and quiet buttons, a focused button and field, a selected row, a switch on and off, a progress bar, a toast of each kind, a field with an error, the nook handle, a select and a link in body text. Under each specimen are its contrast results at both levels and the hue distance from the accent to the nearest status colour. The logo's gradient (`--x3-brand-gradient`) is drawn at the top.
+
+It is a plain page, `deck/dev/palette-lab.html` (`deck/dev/palette-lab.js`); the palettes are in `deck/demos/palettes.js`, which the theme playground's presets also use. Like the nook lab it is left out of the card list and the build.
+
+```sh
+bun run dev            # then open http://localhost:5173/dev/palette-lab.html
+```
+
+**More contrast** sets `--x3-contrast: 1` on the page. For forced colours, emulate them in the browser's developer tools (Chromium: Rendering, Emulate CSS media feature forced-colors).
+
 ## Try it on a phone
 
 Touch behaviour can only be judged on a real phone. Run the deck on your network and open it there:

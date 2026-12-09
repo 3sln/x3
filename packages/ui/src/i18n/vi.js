@@ -81,7 +81,6 @@ export default {
     'Screenshots and files': 'Ảnh chụp màn hình và tệp',
     'Send feedback': 'Gửi phản hồi',
     'Sending…': 'Đang gửi…',
-    'Take a screenshot first, then add it here.': 'Hãy chụp màn hình trước, rồi thêm ảnh vào đây.',
     'Thank you for the feedback.': 'Cảm ơn bạn đã gửi phản hồi.',
     'Thanks, your feedback was sent.': 'Cảm ơn bạn, phản hồi đã được gửi.',
     'The message and attachments are deleted from this device.': 'Tin nhắn và tệp đính kèm sẽ bị xóa khỏi thiết bị này.',

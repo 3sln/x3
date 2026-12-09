@@ -14,7 +14,7 @@ export default driver => {
     container.innerHTML = `<style>
         .pl{display:grid;gap:var(--x3-space-3);max-inline-size:30rem;padding:var(--x3-space-4);border-radius:var(--x3-radius-card);background:var(--x3-surface-1);border:1px solid var(--x3-line)}
         .pl .top{display:flex;align-items:center;gap:var(--x3-space-3)}.pl .top div{flex:1}
-        .pl .art{display:grid;place-items:center;inline-size:3rem;block-size:3rem;border-radius:var(--x3-radius-full);background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink)}
+        .pl .art{display:grid;place-items:center;inline-size:3rem;block-size:3rem;border-radius:var(--x3-radius-full);background:var(--x3-surface-2);color:var(--x3-fg-muted)}
         .pl .meta{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
         .pl .ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--x3-space-1)}
         .pl .bell{--x3-icon-color-2:var(--x3-danger-text);--x3-icon-fill-2:var(--x3-danger-text)}

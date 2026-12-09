@@ -47,7 +47,6 @@ const PT = {
     'Screenshots and files': 'Capturas de ecrã e ficheiros',
     'Send feedback': 'Enviar comentários',
     'Sending…': 'A enviar…',
-    'Take a screenshot first, then add it here.': 'Primeiro faça uma captura de ecrã e depois adicione-a aqui.',
     'Thank you for the feedback.': 'Obrigado pelos comentários.',
     'Thanks, your feedback was sent.': 'Obrigado, os seus comentários foram enviados.',
     'The message and attachments are deleted from this device.': 'A mensagem e os anexos são eliminados deste dispositivo.',

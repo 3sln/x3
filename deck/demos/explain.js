@@ -14,7 +14,7 @@ const CSS = `
 .demo-try b{color:var(--x3-fg);font-weight:600}
 .demo-try ol{margin:var(--x3-space-1) 0 0;padding-inline-start:1.2rem;display:grid;gap:var(--x3-space-1)}
 .demo-say{min-height:1.5em;margin-top:var(--x3-space-3);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
-.demo-say:not(:empty)::before{content:'→ ';color:var(--x3-accent)}
+.demo-say:not(:empty)::before{content:'→ ';color:var(--x3-fg-subtle)}
 `;
 
 export function explain(container) {

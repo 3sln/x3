@@ -83,7 +83,6 @@ export default {
     'Screenshots and files': 'Ekran görüntüleri ve dosyalar',
     'Send feedback': 'Geri bildirim gönder',
     'Sending…': 'Gönderiliyor…',
-    'Take a screenshot first, then add it here.': 'Önce bir ekran görüntüsü alın, ardından buraya ekleyin.',
     'Thank you for the feedback.': 'Geri bildiriminiz için teşekkürler.',
     'Thanks, your feedback was sent.': 'Teşekkürler, geri bildiriminiz gönderildi.',
     'The message and attachments are deleted from this device.': 'Mesaj ve ekler bu cihazdan silinir.',

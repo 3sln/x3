@@ -95,7 +95,6 @@ export default {
     "Screenshots and files": "צילומי מסך וקבצים",
     "Send feedback": "שליחת משוב",
     "Sending…": "בשליחה…",
-    "Take a screenshot first, then add it here.": "קודם צריך לצלם את המסך, ואז להוסיף את הצילום כאן.",
     "Thank you for the feedback.": "תודה על המשוב.",
     "Thanks, your feedback was sent.": "תודה, המשוב נשלח.",
     "The message and attachments are deleted from this device.": "ההודעה והקבצים המצורפים יימחקו מהמכשיר הזה.",

@@ -13,7 +13,7 @@ export default driver => {
     container.innerHTML = `<style>
         .news{max-inline-size:28rem}.news header{display:flex;align-items:center;gap:var(--x3-space-2)}
         .news .badge{min-inline-size:1.5rem;padding-inline:var(--x3-space-1);border-radius:var(--x3-radius-full);text-align:center;
-          font-size:var(--x3-text-xs);background:var(--x3-accent);color:var(--x3-accent-ink)}
+          font-size:var(--x3-text-xs);background:var(--x3-surface-inverse);color:var(--x3-fg-inverse)}
         .news .badge.bump{animation:${ui.motion.shorthand('pop')}}
         .news header button{margin-inline-start:auto}
         .news ul{margin:var(--x3-space-2) 0 0;padding:0;list-style:none;display:grid;gap:var(--x3-space-1)}

@@ -94,7 +94,6 @@ export default {
     'Screenshots and files': 'Screenshot e file',
     'Send feedback': 'Invia feedback',
     'Sending…': 'Invio in corso…',
-    'Take a screenshot first, then add it here.': 'Prima fai uno screenshot, poi aggiungilo qui.',
     'Thank you for the feedback.': 'Grazie per il feedback.',
     'Thanks, your feedback was sent.': 'Grazie, il tuo feedback è stato inviato.',
     'The message and attachments are deleted from this device.': 'Il messaggio e gli allegati verranno eliminati da questo dispositivo.',

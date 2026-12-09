@@ -62,7 +62,7 @@ export default driver => {
       {id: 'name', label: 'Reader name', group: 'Appearance', type: 'text', default: 'Reader', maxLength: 20, description: 'Signs the sample page.'},
       {id: 'margin', label: 'Page margin', group: 'Appearance', type: 'number', min: 0, max: 8, step: 1, default: 1, description: 'In rem.'},
       {id: 'theme', label: 'Theme', group: 'Appearance', type: 'choice', default: 'system', description: 'Light, dark, or whatever the device uses.', options: [{value: 'system', label: 'Match the system'}, {value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}]},
-      {id: 'tint', label: 'Page tint', group: 'Appearance', type: 'color', default: '#fffdf7', link: null, description: 'The page behind the text.'},
+      {id: 'tint', label: 'Page tint', group: 'Appearance', type: 'color', default: '#ffffff', link: null, description: 'The page behind the text.'},
     ]);
     search.provide(preferences.source());
 
@@ -74,7 +74,7 @@ export default driver => {
     const paint = () => {
       by.textContent = `— ${v('name')}`;
       Object.assign(article.style, {lineHeight: v('zoom'), padding: `${v('margin')}rem`, fontSize: SIZES.find(s => s[0] === v('size'))[2], textAlign: v('justify') ? 'justify' : 'start',
-        color: dark() ? '#eee' : '#222', background: dark() ? `color-mix(in oklab, ${v('tint')} 14%, #111)` : v('tint')});
+        color: 'var(--x3-fg)', background: dark() ? `color-mix(in oklab, ${v('tint')} 14%, var(--x3-bg))` : v('tint')});
     };
     system.addEventListener('change', paint);
     const scheme = () => { doc.documentElement.style.colorScheme = v('theme') === 'system' ? 'light dark' : v('theme'); };
@@ -98,7 +98,7 @@ export default driver => {
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       const row = [...screen.shadowRoot.querySelectorAll('.row')].find(r => r.dataset.id === def.id);
       row?.scrollIntoView({block: 'center'});
-      row?.animate([{outline: '3px solid var(--x3-accent)', outlineOffset: '-3px'}, {outline: '3px solid transparent', outlineOffset: '-3px'}], {duration: 1600, easing: 'ease-out'});
+      row?.animate([{outline: '3px solid var(--x3-focus)', outlineOffset: '-3px'}, {outline: '3px solid transparent', outlineOffset: '-3px'}], {duration: 1600, easing: 'ease-out'});
     });
     // once a list or sheet has opened, the frame is brought into view so the popup is whole on screen
     doc.addEventListener('x3ui-open', () => page.scrollIntoView({block: 'nearest'}));

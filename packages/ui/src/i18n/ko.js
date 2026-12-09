@@ -82,7 +82,6 @@ export default {
     'Screenshots and files': '스크린샷 및 파일',
     'Send feedback': '피드백 보내기',
     'Sending…': '보내는 중…',
-    'Take a screenshot first, then add it here.': '먼저 스크린샷을 찍은 다음 여기에 추가하세요.',
     'Thank you for the feedback.': '피드백을 보내 주셔서 감사합니다.',
     'Thanks, your feedback was sent.': '감사합니다. 피드백을 보냈습니다.',
     'The message and attachments are deleted from this device.': '메시지와 첨부 파일이 이 기기에서 삭제됩니다.',

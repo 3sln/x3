@@ -96,7 +96,6 @@ export default {
     'Screenshots and files': 'Снимки экрана и файлы',
     'Send feedback': 'Отправить отзыв',
     'Sending…': 'Отправка…',
-    'Take a screenshot first, then add it here.': 'Сначала сделайте снимок экрана, затем добавьте его сюда.',
     'Thank you for the feedback.': 'Спасибо за отзыв.',
     'Thanks, your feedback was sent.': 'Спасибо, ваш отзыв отправлен.',
     'The message and attachments are deleted from this device.': 'Сообщение и вложения будут удалены с этого устройства.',

@@ -45,17 +45,16 @@ dialog.x3fb[data-presentation=sheet] .x3fb-tail{padding-block-end:calc(var(--x3-
 .x3fb textarea{inline-size:100%;block-size:min(calc(5lh + 1em),calc(var(--x3-vv-height,100dvh) * .3));min-block-size:calc(2lh + 1em)}
 .x3fb [aria-invalid=true]{border-color:var(--x3-danger)}
 .x3fb-err{color:var(--x3-danger-text);font-size:var(--x3-text-sm);overflow-wrap:anywhere}
-.x3fb-err:empty,.x3fb-hint:empty{display:none}
+.x3fb-err:empty{display:none}
 .x3fb-err:focus{outline:none}
 .x3fb-add{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:var(--x3-space-3) var(--x3-space-4)}
 @container (min-width:28rem){.x3fb-add{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
 .x3fb-opt{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-1);justify-items:stretch;min-inline-size:0;max-inline-size:100%}
 .x3fb-opt>button{inline-size:100%}
-.x3fb-opt>.x3fb-hint{justify-self:start}
 .x3fb-opt[hidden]{display:none}
 .x3fb kbd{margin-inline-start:var(--x3-space-2)}
 @media (hover:none),(pointer:coarse),(max-width:40rem){.x3fb kbd{display:none}}
-.x3fb-hint,.x3fb-note,.x3fb-size{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
+.x3fb-note,.x3fb-size{color:var(--x3-fg-muted);font-size:var(--x3-text-sm)}
 .x3fb-files{display:grid;gap:var(--x3-space-2)}
 .x3fb-files:empty{display:none}
 .x3fb-file{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--x3-space-3);padding:var(--x3-space-1) var(--x3-space-1) var(--x3-space-1) var(--x3-space-2);
@@ -170,9 +169,7 @@ export function mount(ui, o, api) {
   const general = h('input', {type: 'file', multiple: true, hidden: true, accept: o.accept ?? ''}), images = h('input', {type: 'file', multiple: true, hidden: true, accept: 'image/*'});
   const bCapture = textBtn('x3-secondary', 'cast', t => t('Capture app view')), bShot = textBtn('x3-secondary', 'image', t => t('Add screenshot')), bFiles = textBtn('x3-secondary', 'upload', t => t('Attach files'));
   const capErr = h('p', {className: 'x3fb-err', role: 'alert', id: `${id}-ce`});
-  const hintShot = L(h('p', {className: 'x3fb-hint', id: `${id}-hs`}), t => t('Take a screenshot first, then add it here.'));
-  bShot.setAttribute('aria-describedby', hintShot.id);
-  const optCapture = h('div', {className: 'x3fb-opt'}, bCapture), optShot = h('div', {className: 'x3fb-opt'}, bShot, hintShot), optFiles = h('div', {className: 'x3fb-opt'}, bFiles);
+  const optCapture = h('div', {className: 'x3fb-opt'}, bCapture), optShot = h('div', {className: 'x3fb-opt'}, bShot), optFiles = h('div', {className: 'x3fb-opt'}, bFiles);
   const attErr = h('p', {className: 'x3fb-err', role: 'alert', id: `${id}-ae`});
   const list = h('ul', {className: 'x3fb-files', role: 'list'});
   const attachments = h('div', {className: 'x3fb-field'}, L(h('span', {className: 'x3fb-lab'}), t => t('Screenshots and files')),

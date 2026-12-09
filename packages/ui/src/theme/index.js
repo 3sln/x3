@@ -4,5 +4,5 @@
  * (`@3sln/ui`) never imports it.
  */
 export {parseColor, contrast, toHex, fmt} from './color.js';
-export {deriveTheme, ramp, DEFAULT_SEEDS, FLOORS, CHECKS} from './derive.js';
+export {deriveTheme, ramp, DEFAULT_SEEDS, FLOORS, CHECKS, BRAND_GRADIENT} from './derive.js';
 export {themeCss, schemesFor, defaultDecls} from './css.js';

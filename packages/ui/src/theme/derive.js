@@ -1,11 +1,15 @@
 /* Derivation: seeds -> tokens, overrides, validation report. Pure and DOM-free. */
 import {clamp, parseColor, contrast, toHex, fmt, gamut, luminance, emitted, solve, minContrast, over} from './color.js';
 
-export const STATUS = {danger: [27, 0.18], warning: [70, 0.15], success: [152, 0.14], info: [245, 0.13]};
+/** Status hues and chromas. Info sits at 220 so it stays 40° or more from every blue-to-violet accent (262-300). */
+export const STATUS = {danger: [27, 0.18], warning: [70, 0.15], success: [152, 0.14], info: [220, 0.13]};
+/** The default theme: cool slate neutrals and an indigo accent, from the 3sln logo. */
 export const DEFAULT_SEEDS = {
-  light: {bg: 'oklch(98.6% 0.004 75)', accent: 'oklch(57% 0.15 42)'},
-  dark: {bg: 'oklch(18.5% 0.006 75)', accent: 'oklch(72% 0.13 48)'},
+  light: {bg: 'oklch(98.6% 0.004 265)', accent: 'oklch(52% 0.2 275)'},
+  dark: {bg: 'oklch(18.5% 0.006 265)', accent: 'oklch(72% 0.13 275)'},
 };
+/** The logo's gradient (sky, blue, violet), for a brand mark or a hero; never on controls. */
+export const BRAND_GRADIENT = 'linear-gradient(#38bdf8,#3b82f6,#8b5cf6)';
 export const FLOORS = {
   normal: {fg: 7, fgTarget: 13, muted: 4.5, subtle: 3, line: 1.3, lineStrong: 3, accentText: 4.5, focus: 3, graphic: 3, progress: 2, ink: 4.5, status: 4.5, inverse: 7},
   more: {fg: 12, fgTarget: 16, muted: 7, subtle: 4.5, line: 1.6, lineStrong: 4.5, accentText: 7, focus: 4.5, graphic: 4.5, progress: 2.5, ink: 7, status: 7, inverse: 12},
@@ -119,7 +123,7 @@ export function deriveTheme(input, opts) {
   set('--x3-accent-progress', solve([rail], {c: acc.c, h: acc.h}, F.progress + MARGIN, dir).col); // past the rail in lightness, so progress reads without hue
   set('--x3-focus', onAll(F.focus));
   R.accentTextNudged = T['--x3-accent-text'] !== fmt(acc);
-  const soft = set('--x3-accent-soft', {l: g.l + dir * (dark ? 0.09 : 0.06), c: clamp(acc.c * 0.45, 0.02, 0.07), h: acc.h});
+  const soft = set('--x3-accent-soft', {l: g.l + dir * (dark ? 0.09 : 0.06), c: clamp(acc.c * 0.25, 0.02, 0.05), h: acc.h}); // quiet: a selected row is a tint, not a second accent
   set('--x3-accent-soft-ink', minContrast(accText, [soft]) >= F.accentText + MARGIN ? accText : solve([soft], {c: acc.c, h: acc.h}, F.accentText + MARGIN, dir).col);
   for (const [name, [h, c]] of Object.entries(STATUS)) {
     const sft = set(`--x3-${name}-soft`, {l: g.l + dir * (dark ? 0.08 : 0.05), c: c * 0.28, h});

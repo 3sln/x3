@@ -83,7 +83,6 @@ export default {
     'Screenshots and files': 'Screenshots en bestanden',
     'Send feedback': 'Feedback versturen',
     'Sending…': 'Versturen…',
-    'Take a screenshot first, then add it here.': 'Maak eerst een screenshot en voeg die hier toe.',
     'Thank you for the feedback.': 'Bedankt voor je feedback.',
     'Thanks, your feedback was sent.': 'Bedankt, je feedback is verstuurd.',
     'The message and attachments are deleted from this device.': 'Het bericht en de bijlagen worden van dit apparaat verwijderd.',

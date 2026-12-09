@@ -68,7 +68,7 @@ Where labels must stay (stats panel, inspector), make labels quiet (`text-xs`, `
 
 - **Never pick shades.** The generator derives every ramp; use the semantic token for the role. No hand-tuned colours, no `color-mix` lightening or darkening in app CSS.
 - **Text on colour uses that colour's ink.** On `accent`: `--x3-accent-ink`. On `accent-soft`: `accent-soft-ink`. On a status tint: `{status}-text`. Never `fg-muted` or translucent white on a coloured surface. Status badges are a soft tint with dark text, not a saturated fill with white.
-- **One accent per screen**, shared by selection, progress and the primary action. Any second highlight is a status colour with a meaning.
+- **One accent per screen**, shared by selection, progress, focus and the primary action. The rest of the chrome stays grey. Any second highlight is a status colour with a meaning.
 - **Colour is never the only signal** ([Accessibility](./?c=%2Faccessibility.md)).
 
 ## Depth

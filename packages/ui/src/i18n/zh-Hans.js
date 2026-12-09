@@ -81,7 +81,6 @@ export default {
     'Screenshots and files': '屏幕截图和文件',
     'Send feedback': '发送反馈',
     'Sending…': '正在发送…',
-    'Take a screenshot first, then add it here.': '请先拍摄屏幕截图，再将其添加到这里。',
     'Thank you for the feedback.': '感谢你的反馈。',
     'Thanks, your feedback was sent.': '谢谢，你的反馈已发送。',
     'The message and attachments are deleted from this device.': '消息和附件将从此设备中删除。',

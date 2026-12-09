@@ -82,7 +82,6 @@ export default {
     'Screenshots and files': 'Tangkapan layar dan file',
     'Send feedback': 'Kirim masukan',
     'Sending…': 'Mengirim…',
-    'Take a screenshot first, then add it here.': 'Ambil tangkapan layar terlebih dahulu, lalu tambahkan di sini.',
     'Thank you for the feedback.': 'Terima kasih atas masukan Anda.',
     'Thanks, your feedback was sent.': 'Terima kasih, masukan Anda telah terkirim.',
     'The message and attachments are deleted from this device.': 'Pesan dan lampiran akan dihapus dari perangkat ini.',
