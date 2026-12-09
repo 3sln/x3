@@ -4332,12 +4332,12 @@ go-ahead.
   - **Shadow roots:** `ui.css.shadow` (`[norm, base]`) is what every library shadow root adopts first (popover, tooltip, the command keybinding, the preferences screen, toast, the nook frame (both roots), toolbar, select, scrubber, keymap view and hints, pick, tour); the role classes also set `border:0`, `padding-block:0` and `font-family:inherit` themselves. A node test fails if any source file outside install.js names `css.base` or `css.norm`.
   - **Decision (maintainer 2026-12-09):** the tour is lighter and moves on by doing: one short line, dots instead of a step count, Got it only on steps that explain, no visible Back, Escape ends it; `'next'` is opt-in; the nook tutorial advances on the nook's own events.
   - **Decision (maintainer 2026-12-09):** Skip stays as a plain text button ("Skip tour", short "Skip") instead of the brief's ✕; core gets the `.x3-plain` role; library shadow roots adopt the reset (`ui.css.shadow`), and the role classes keep `border:0` as well.
-  - **Decision (D-pending):** the step's text field is `text` (was `body`), no alias. **Why:** the brief's word and the one-line model. **Alternatives:** keep `body`.
-  - **Decision (D-pending):** "usable target" = focusable (the tour's Tab-stop selector) or any `[role]`, and not `inert`; the brief's "or that names an `action`" is read as a step with an `advance` (no `action` field). **Why:** the brief's list, the smallest test. **Alternatives:** a list of widget roles (a `role=region` target now waits for a press).
-  - **Decision (D-pending):** `{when: cell}` that is already true when the step starts moves on at once. **Why:** a step that can never finish (no Got it) is worse. **Alternatives:** only on a change to true.
-  - **Decision (D-pending):** the tail is drawn only above or below the target (P5.71's D445 reconsidered). **Why:** the default placements are top/bottom; all four sides cost about 60 B more and the tour has no headroom; left/right cards keep the spotlight ring. **Alternatives:** four sides; none.
-  - **Decision (D-pending):** the desktop list steps move on when the list was opened and then closed, not on opening. **Why:** the next step closes the nook's surfaces in its `before`, so moving on at the open would shut the list the person is trying. **Alternatives:** on the open (the list closes at once).
-  - **Decision (D-pending):** the touch `hold` step also moves on when the nook is moved (hold and drag). **Why:** otherwise a person who drags first is stuck with no Got it.
+  - **Decision (D477):**  the step's text field is `text` (was `body`), no alias. **Why:** the brief's word and the one-line model. **Alternatives:** keep `body`.
+  - **Decision (D478):**  "usable target" = focusable (the tour's Tab-stop selector) or any `[role]`, and not `inert`; the brief's "or that names an `action`" is read as a step with an `advance` (no `action` field). **Why:** the brief's list, the smallest test. **Alternatives:** a list of widget roles (a `role=region` target now waits for a press).
+  - **Decision (D479):**  `{when: cell}` that is already true when the step starts moves on at once. **Why:** a step that can never finish (no Got it) is worse. **Alternatives:** only on a change to true.
+  - **Decision (D480):**  the tail is drawn only above or below the target (P5.71's D445 reconsidered). **Why:** the default placements are top/bottom; all four sides cost about 60 B more and the tour has no headroom; left/right cards keep the spotlight ring. **Alternatives:** four sides; none.
+  - **Decision (D481):**  the desktop list steps move on when the list was opened and then closed, not on opening. **Why:** the next step closes the nook's surfaces in its `before`, so moving on at the open would shut the list the person is trying. **Alternatives:** on the open (the list closes at once).
+  - **Decision (D482):**  the touch `hold` step also moves on when the nook is moved (hold and drag). **Why:** otherwise a person who drags first is stuck with no Got it.
   - **Strings:** `x3ui.tour` new "Got it", "{current} of {total}"; dropped "Next", "Back", "Step {current} of {total}"; kept "Skip tour", "Skip", "Done", "Guided tour", "Pointing at: {name}". `x3ui.tutorial` new the eight lines above; dropped every title ("Tap the nook", "The menu", "Swipe in", "Then turn", "Move the nook", "Open the menu", "Around the menu", "Quick items", "Groups", "Numbered quick items", "Find anything") and the old long bodies. All 24 catalogues (translated here; native review welcome); `node test/node/i18n-check.mjs` complete for each.
   - **Size (measured):** core 43,372 -> 43,419 B on a4e4dc8 (`.x3-plain` +36, the role resets and `ui.css.shadow` +11); after rebasing onto P5.75 (core 43,408 B) it is 43,463 B, so the limit is 43.47 (the maintainer's 43.41 was P5.75's own figure; this needs the coordinator's nod); `tour` 9,867 -> 9,854 B with the lighter card and the tail, then 9,916 B with Skip tour back (limit 9.92); `nook/tutorial` 4,895 -> 4,667 B (limit lowered to 4.67); `nook: touch` 7,928 -> 7,960 B (limit raised to 7.96 for the new event).
   - **Screenshots:** `.claude/coord/review/tour-light/` before/after, desktop (nook-desktop demo) and phone (nook-touch demo, full size), steps 1-3.
@@ -6779,6 +6779,36 @@ page flow; accent overuse broke "one accent per screen".
 ### D476 — P5.75: budgets, measured against origin/main a4e4dc8: core 43.38 -> 43.41 KB (43,408 B, +36: …
 **Decision**: budgets, measured against origin/main a4e4dc8: core 43.38 -> 43.41 KB (43,408 B, +36: `ask` in a command's state, a choice's `search` in `validate` and `check`); `pick` 8.78 -> 9.6 (9,597 B, +825: typed steps and their reason line, digits, the form slot, Escape, paging and scroll loading, choiceStep's options); `adaptive-fields` 4.24 -> 4.34 (4,339 B, +108: `long`, typed steps answering in the field, the step's title); `json-schema` 0.81 -> 0.82 (820 B, +14); lowered `pick/commands` 0.91 -> 0.73 (726 B, -178: steps moved to `ask.js`) and `nook: tap presentations` 2.92 -> 2.3 (2,294 B, -623: the panel); new `pick: ask` (lazy) 1.96 (1,953 B). Catalogues: -12 to +9 B each; ru 9,987 and uk 9,932 of the shared 10.2 KB.
 (Recorded in the P5.75 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D477 — P5.81: the step's text field is `text` (was `body`), no …
+**Decision**: the step's text field is `text` (was `body`), no alias. **Why:** the brief's word and the one-line model. **Alternatives:** keep `body`.
+(Recorded in the P5.81 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D478 — P5.81: "usable target" = focusable (the tour's Tab-stop selector) or any `[role]`, and not …
+**Decision**: "usable target" = focusable (the tour's Tab-stop selector) or any `[role]`, and not `inert`; the brief's "or that names an `action`" is read as a step with an `advance` (no `action` field). **Why:** the brief's list, the smallest test. **Alternatives:** a list of widget roles (a `role=region` target now waits for a press).
+(Recorded in the P5.81 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D479 — P5.81: `{when: cell}` that is already true when the step starts moves on at …
+**Decision**: `{when: cell}` that is already true when the step starts moves on at once. **Why:** a step that can never finish (no Got it) is worse. **Alternatives:** only on a change to true.
+(Recorded in the P5.81 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D480 — P5.81: the tail is drawn only above or below the target (P5.71's D445 …
+**Decision**: the tail is drawn only above or below the target (P5.71's D445 reconsidered). **Why:** the default placements are top/bottom; all four sides cost about 60 B more and the tour has no headroom; left/right cards keep the spotlight ring. **Alternatives:** four sides; none.
+(Recorded in the P5.81 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D481 — P5.81: the desktop list steps move on when the list was opened and then closed, not on …
+**Decision**: the desktop list steps move on when the list was opened and then closed, not on opening. **Why:** the next step closes the nook's surfaces in its `before`, so moving on at the open would shut the list the person is trying. **Alternatives:** on the open (the list closes at once).
+(Recorded in the P5.81 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D482 — P5.81: the touch `hold` step also moves on when the nook is moved (hold and …
+**Decision**: the touch `hold` step also moves on when the nook is moved (hold and drag). **Why:** otherwise a person who drags first is stuck with no Got it.
+(Recorded in the P5.81 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
