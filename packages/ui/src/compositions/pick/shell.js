@@ -10,6 +10,7 @@
 //  - Tab is never captured; a polite live region says the counts, failures and "still searching…".
 import {DEV} from '#dev';
 import {runSources, fold} from './sources.js';
+import {focusTo} from '../../core/focus.js';
 
 const SCOPE = 'x3ui.pick';
 let uid = 0;
@@ -431,7 +432,7 @@ export function createPick(ui, options, sheet, live) {
     labels();
     expanded.clear();
     query();
-    input.focus();
+    focusTo(input);
   }
   /** Back out of the current step: to the step before it (and what was typed there), else to the first query. */
   function back() {
@@ -469,7 +470,7 @@ export function createPick(ui, options, sheet, live) {
     e.stopPropagation(); // keys typed in the field never reach app shortcuts
   });
   crumb.addEventListener('mousedown', e => e.preventDefault()); // keep focus (and the on-screen keyboard) in the field
-  crumb.addEventListener('click', () => { back(); input.focus(); });
+  crumb.addEventListener('click', () => { back(); focusTo(input); });
   // the popup is collapsed (and has no active option) while an inline field is not focused
   if (box && o.collapsible) {
     const sync = on => { shown = on; input.setAttribute('aria-expanded', String(on)); select(active); };
@@ -533,7 +534,7 @@ export function createPick(ui, options, sheet, live) {
         release = o.flags?.freeze() ?? null;
         ui.dialog(dlg).show({presentation: o.presentation === 'auto' ? 'auto' : o.presentation});
       }
-      input.focus();
+      focusTo(input);
       query();
     },
     close() { dlg?.close(''); },

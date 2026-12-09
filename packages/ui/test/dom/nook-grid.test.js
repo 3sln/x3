@@ -1,6 +1,7 @@
 // The nook menu as a grid (P5.48): tiles by command group, icon-only by default, the app's own search embedded,
 // quick items by context, and the long-press menu on a tile. Chromium and Firefox.
 import {expect} from 'chai';
+import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installSearch} from '../../src/compositions/app-search/index.js';
@@ -246,7 +247,7 @@ describe('nook menu: trial round 2', () => {
     const tip = () => [...document.querySelectorAll('x3ui-tooltip')].find(t => t.matches(':popover-open'));
     let seen = 0;
     for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowLeft']) {
-      key(deep() ?? f.root.activeElement, k);
+      await sendKeys({press: k}); // real keys: focus a key moved rings (a synthetic one is not a key to the browser)
       await until(() => tip(), 1500);
       const t = tip(), on = f.root.activeElement;
       if (!t || !on?.classList.contains('tile')) continue;

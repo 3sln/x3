@@ -8,6 +8,7 @@ import {sheet} from '../../internal/driver.js';
 import {isCell, ready} from '../../internal/cells.js';
 import {backStep} from '../../internal/back.js';
 import {hover} from '../../core/tokens.js';
+import {focusTo} from '../../core/focus.js';
 
 export const VIEW_CSS = `
 :host{display:block;container:x3prefs/inline-size}
@@ -181,7 +182,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     };
     const list = groups.map(g => item(g, () => {
       q = ''; $('.filter').value = ''; open(g);
-      if ($('.back').checkVisibility?.()) $('h2').focus(); // pushed: focus moves to the group's heading
+      if ($('.back').checkVisibility?.()) focusTo($('h2'), {quiet: true}); // pushed: focus moves to the group's heading
     }, g));
     if (p.keymap && (p.keymap.keyboard || fine())) list.push(item(T(t => t('Keyboard shortcuts')), () => p.keymap.edit()));
 
@@ -222,7 +223,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   function back() {
     const was = group;
     q = ''; $('.filter').value = ''; view = 'list'; render();
-    [...root.querySelectorAll('.grp')].find(b => b.dataset.g === was)?.focus();
+    focusTo([...root.querySelectorAll('.grp')].find(b => b.dataset.g === was));
   }
 
   /**
@@ -234,12 +235,12 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     const ids = p.list().filter(d => p.changed(d.id)).map(d => d.id), n = ids.length;
     const old = ids.map(id => [id, p.cell(id).getValue()]);
     const ok = await ui.confirm({title: T(t => t('Reset all preferences?')), body: T(t => t('Preferences you changed: {n}. Every one goes back to its default.', {n})), confirm: T(t => t('Reset all')), danger: true});
-    if (!ok || !el.isConnected) return $('[data-f=all]')?.focus();
+    if (!ok || !el.isConnected) return focusTo($('[data-f=all]'));
     const writes = Promise.all(ids.map(id => p.set(id, undefined)));
     const back = list => Promise.all(old.filter(([id]) => list.includes(id)).map(([id, v]) => p.set(id, v))).then(() => say(T(t => t('Preferences restored'))));
     const u = undo = p.toast ? null : {msg: T(t => t('Saving…')), run: () => back(ids)}, r = resetting = {edited: false};
     render();
-    (p.toast ? firstTarget() ?? $('.grp') : $('[data-f=undo]'))?.focus();
+    focusTo(p.toast ? firstTarget() ?? $('.grp') : $('[data-f=undo]'));
     const res = await writes, bad = ids.filter((_, i) => !res[i].ok);
     resetting = null;
     if (!el.isConnected) return;
@@ -250,14 +251,14 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     const good = ids.filter(id => !bad.includes(id)), lost = root.activeElement?.dataset.f === 'undo';
     undo = {msg, run: good.length && !r.edited ? () => back(good) : null, snap: snap()};
     render();
-    if (lost && !good.length) (targetOf(bad[0]) ?? $('.grp'))?.focus();
+    if (lost && !good.length) focusTo(targetOf(bad[0]) ?? $('.grp'));
   }
   function restore() {
     const u = undo;
     undo = null;
     u.run();
     render();
-    (firstTarget() ?? $('.grp'))?.focus();
+    focusTo(firstTarget() ?? $('.grp'));
   }
 
   function row(d, filtering) {
@@ -269,9 +270,9 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
       const c = e.currentTarget.querySelector('udom-special'), target = c?.target;
       if (!target || c.contains(e.target) || e.target.closest('.reset')) return;
       if (target.getAttribute('role') === 'switch') target.click();
-      target.focus();
+      focusTo(target);
     };
-    const reset = e => { e.stopPropagation(); edit(); targetOf(d.id)?.focus(); p.set(d.id, undefined); };
+    const reset = e => { e.stopPropagation(); edit(); focusTo(targetOf(d.id)); p.set(d.id, undefined); };
     return h('div',
       h('div',
         h('span', name).classes('lab'),

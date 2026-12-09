@@ -768,7 +768,7 @@ describe('x3ui-nook-frame: touch round 3 + desktop round 2 (P5.37)', () => {
     f.close();
   });
 
-  it('nt3-tab-3: a menu opened without a key shows no focus ring until a key is pressed', async () => {
+  it('nt3-tab-3: a menu opened without a key shows no focus ring; one opened after a key does', async () => {
     hinted();
     const f = mount({on: true});
     await frames(2);
@@ -776,13 +776,16 @@ describe('x3ui-nook-frame: touch round 3 + desktop round 2 (P5.37)', () => {
     await f.open('options');
     const m = optionsMenu(f);
     await until(() => m.open);
-    const ov = f.root.host;
-    expect(ov.hasAttribute('data-kb'), 'opened by a pointer').to.equal(false);
     const row = m.querySelector(':scope > button');
-    row.focus();
-    expect(getComputedStyle(row).outlineStyle, 'no ring on a row a finger opened').to.equal('none');
+    expect(await until(() => f.root.activeElement === row), 'the first row has focus').to.equal(true);
+    expect(row.matches(':focus-visible'), 'no ring on a row a finger opened').to.equal(false);
+    f.close();
+    await until(() => !m.isConnected);
     window.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}));
-    expect(ov.hasAttribute('data-kb'), 'a key').to.equal(true);
+    await f.open('options');
+    const m2 = optionsMenu(f);
+    await until(() => m2.open && f.root.activeElement === m2.querySelector(':scope > button'));
+    expect(m2.querySelector(':scope > button').matches(':focus-visible'), 'a key: the row rings').to.equal(true);
     f.close();
   });
 

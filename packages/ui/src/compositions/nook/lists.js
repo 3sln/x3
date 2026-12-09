@@ -11,6 +11,7 @@ import {sheet as built} from '../../internal/driver.js';
 import {anchors} from '../../internal/anchors.js';
 import {inwardOf} from './position.js';
 import {valueText} from './model.js';
+import {focusTo} from '../../core/focus.js';
 
 export const LISTS_CSS = `
 .kn{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--x3-fg)}
@@ -144,7 +145,7 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
       const offs = [nook.listen('change', render), nook.listen('registry', render)];
       ac.signal.addEventListener('abort', () => offs.forEach(f => f()));
       enter(kind);
-      menu.focus({preventScroll: true});
+      focusTo(menu, {preventScroll: true, quiet: true});
       return true;
     }
     enter(kind);
@@ -159,7 +160,7 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
     ac.abort(); ix.end(); ac = ix = null;
     if (c.matches(':popover-open')) c.hidePopover();
     c.remove();
-    if (refocus && b?.isConnected) b.focus({preventScroll: true});
+    if (refocus && b?.isConnected) focusTo(b, {preventScroll: true});
   }
 
   /** Activate row i: a group opens, a quick item or command runs (and the lists close; one that asks is asked afterwards). */

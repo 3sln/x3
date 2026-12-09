@@ -4,6 +4,7 @@
 // query is active the grid gives way to its detailed results. Unavailable commands stay in the grid, dimmed, with their reason.
 import {sheet} from '../../internal/driver.js';
 import {restoreFocus} from '../../core/popover.js';
+import {focusTo} from '../../core/focus.js';
 import {fillMenu} from '../../core/menu.js';
 import {aria} from '../../core/keys-identity.js';
 import {hover} from '../../core/tokens.js';
@@ -122,7 +123,7 @@ function build(nook, ui) {
   }
   /** Search mode: the field above the grid; the grid gives way while it holds a query (or a step). */
   function enter(text = '') {
-    if (finding && !text) { pick.input.focus(); return; }
+    if (finding && !text) { focusTo(pick.input); return; }
     pick ??= makePick();
     finding = true;
     pk.hidden = false;
@@ -143,7 +144,7 @@ function build(nook, ui) {
     pop.removeAttribute('data-q');
     surface()?.style.removeProperty('min-block-size');
     calm = true;
-    (at?.isConnected ? at : tiles()[0] ?? find).focus();
+    focusTo(at?.isConnected ? at : tiles()[0] ?? find);
   }
   /** Ask `step` (a pick step) in the menu's search field. */
   function ask(step) {
@@ -208,7 +209,7 @@ function build(nook, ui) {
         return sec;
       }));
       at = null;
-      if (held) tiles().find(t => t.dataset.name === held[0] && qr.contains(t) === held[1])?.focus();
+      if (held) focusTo(tiles().find(t => t.dataset.name === held[0] && qr.contains(t) === held[1]));
     }
     q.forEach((s, i) => fill(qr.children[i], s));
     for (const t of groupsEl.querySelectorAll('.tile')) { const s = nook.item(t.dataset.name); if (s) fill(t, s); }
@@ -360,8 +361,8 @@ function build(nook, ui) {
       from.setAttribute('aria-expanded', 'true');
       if (pick) { pick.input.value = ''; pick.host.setAttribute('data-e', ''); }
       // a keyboard: focus the grid; touch: no keyboard popping up
-      if (!ui.env().touch) { calm = true; at?.focus(); }
-      else if (pop.presentation !== 'sheet') { pop.tabIndex = -1; pop.focus({preventScroll: true}); }
+      if (!ui.env().touch) { calm = true; focusTo(at); }
+      else if (pop.presentation !== 'sheet') { pop.tabIndex = -1; focusTo(pop, {preventScroll: true, quiet: true}); }
     },
     close,
     dispose() { offs.splice(0).forEach(f => f()); close(); off(); pick?.dispose(); pop.remove(); menus.delete(nook); }, // listeners first: nothing paints into a window that is going away

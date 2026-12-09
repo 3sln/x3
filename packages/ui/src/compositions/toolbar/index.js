@@ -35,6 +35,7 @@ import {i18n} from '../../core/i18n.js';
 import {fillMenu} from '../../core/menu.js';
 import {touch} from '../../core/tokens.js';
 import {showAria} from '../../core/keys-display.js';
+import {focusTo} from '../../core/focus.js';
 
 // CSS notes: pinned fields may shrink so More stays inside the bar (they measure at natural width; the fold keeps them above a
 // readable floor or hides them); `!important` on the hr and the disabled button because the page's own rules (outer context) would beat ::slotted;
@@ -272,7 +273,7 @@ function define(win) {
         : focus.more && focus.entry >= 0 ? (row ?? (was && !folded.has(was) ? was : this.#stops().at(-1)))
         : focus.more && moreGone ? this.#stops().at(-1) : null;
       if (moreGone || (focus.entry >= 0 && !row)) this.#menu.hide();
-      if (to) to.focus({preventScroll: true});
+      if (to) focusTo(to, {preventScroll: true});
       if (DEV && !this.#warnedW && items.some(k => k.localName === 'button') && avail <= parseFloat(getComputedStyle(this).minInlineSize) + 0.5) {
         this.#warnedW = true;
         console.warn('x3ui-toolbar: the bar is only its minimum width wide, so every action is folded. Its width comes from its container: inside a flex row give it flex: 1.', this);

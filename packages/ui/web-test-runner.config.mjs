@@ -13,8 +13,8 @@ function inputPlugin() {
       const page = session.browser.getPage(session.id);
       if (command === 'media') { await page.emulateMedia(payload); return true; } // e.g. {forcedColors: 'active'}
       if (command === 'mouse') {
-        const {type, x, y} = payload;
-        if (type === 'click') { await page.mouse.click(x, y); return true; } // move, press and release in one go: no round trip for a hover timer to race
+        const {type, x, y, button} = payload;
+        if (type === 'click') { await page.mouse.click(x, y, {button}); return true; } // move, press and release in one go: no round trip for a hover timer to race
         await page.mouse.move(x, y);
         if (type === 'down') await page.mouse.down();
         if (type === 'up') await page.mouse.up();

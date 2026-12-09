@@ -6,6 +6,7 @@ import {sheet} from '../../internal/driver.js';
 import {overlay} from '../../internal/overlay.js';
 import {place} from '../../core/place.js';
 import {deepActive} from '../../core/popover.js';
+import {focusTo} from '../../core/focus.js';
 import {grow, holePath, edgePoint, curve, head, clearSpot, fitSpot} from './geometry.js';
 
 export const TOUR_CSS = `
@@ -419,7 +420,7 @@ export function tour(ui, options = {}) {
     render(L, s, i);
     L.v.callout.hidden = false;
     sync();
-    L.v.callout.focus({preventScroll: true});
+    focusTo(L.v.callout, {preventScroll: true, quiet: true});
     advance(L, s, token, ac.signal);
   }
   function render(L, s, i) {
@@ -479,7 +480,7 @@ export function tour(ui, options = {}) {
     if (reason === 'done' || reason === 'skipped') { seen = true; if (persist) call(store.write, true); }
     L.v.lease.release();
     const was = L.opener;
-    if (was?.isConnected) was.focus({preventScroll: true});
+    if (was?.isConnected) focusTo(was, {preventScroll: true});
     return Promise.resolve(L.step && call(L.step.after, ctxOf(L, L.step))).then(() => { call(onEnd, reason, api); L.resolve(reason); });
   }
   function next() { return live ? go(live.i + 1, 1) : Promise.resolve(); }

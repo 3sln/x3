@@ -6,6 +6,7 @@
 // `closedby` (a small fallback where it does not), a layers entry, and a promise that settles
 // with `returnValue`. `<form method="dialog">`, `autofocus` and `returnValue` stay native.
 import {uiOf} from './popover.js';
+import {focusTo, byKey} from './focus.js';
 
 /** The dialog API for one package: `dialog(el, opts)` and `confirm(opts)` (loaded on first use). */
 export function createDialogs(ui) {
@@ -43,6 +44,9 @@ export function createDialogs(ui) {
         if (sheet || legacy || o.dirty) import('./dialog-sheet.js').then(m => { if (g === gen && dlg.open) off = m.enhance(ui, dlg, sheet ? grip : null, legacy, o.dirty); });
         dlg.returnValue = '';
         dlg.showModal();
+        // the browser's own focus may ring after a press (it carries the ring of what had focus): focus it again, our way
+        const a = dlg.getRootNode().activeElement;
+        if (a?.matches(':focus-visible') && (a === dlg || !byKey(win))) { a.blur(); focusTo(a, {quiet: a === dlg}); }
         ui.layers.push(o.layer, {modal: true, container: dlg});
         const mine = pending = new Promise(resolve => {
           const done = () => {

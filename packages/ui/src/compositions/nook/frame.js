@@ -49,7 +49,6 @@ export const NOOK_CSS = `
 .handle[hidden]{display:none}
 .handle[data-idle]:not(:hover,:focus-visible){opacity:.45}
 .handle[data-moving]{opacity:.4}
-:host(:not([data-kb])) :is(x3ui-menu,.menu):focus-visible,:host(:not([data-kb])) :is(x3ui-menu,.menu) :focus-visible{outline:none}
 @media (forced-colors:active){.sp::before{border:1px solid CanvasText}}
 `;
 const RESERVE = 40; // a bottom handle's visible half (32 px) and 8 px of air, for what sits above it
@@ -404,12 +403,6 @@ function build(win, ui, D) {
       if (tree !== doc && tree.host) this.#offs.push(ui.layers.observe(tree));
       on(win, 'resize', this.#sync);
       on(win, 'focusout', () => queueMicrotask(this.#sync)); // a field that lost focus ends the keyboard's hold on the orientation
-      // a ring on a row or popover is a keyboard cue: a menu a finger or mouse opened shows none until a key is pressed
-      for (const t of ['keydown', 'pointerdown']) {
-        const kb = e => this.#ov.toggleAttribute('data-kb', e.type === 'keydown');
-        win.addEventListener(t, kb, true);
-        this.#offs.push(() => win.removeEventListener(t, kb, true));
-      }
       this.#offs.push(ui.i18n.watch(this.#ov, () => { this.#key = ''; this.#sync(); }));
       this.#load();
       const g = this.#gen, mq = ui.mq;

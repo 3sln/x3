@@ -7,6 +7,7 @@
 // time taken (later on top). The overlay itself ignores the pointer (the app stays usable); each lease root takes it back for its
 // own content. A lease root is `display: contents`: position what you render (usually `position: fixed`).
 import {DEV} from '#dev';
+import {focusTo} from '../core/focus.js';
 
 const all = new WeakMap(); // document -> overlay
 const RAISES = 6; // re-raises per second made in answer to another element's open, then it stops (a backstop against tools doing the same)
@@ -39,7 +40,7 @@ export function overlay(ui) {
     if (el.parentNode !== host) host.append(el); // moving it closes the popover
     else if (el.matches(':popover-open')) el.hidePopover();
     el.showPopover(); // one task: no frame is painted in between
-    if (kept?.isConnected && !el.contains(doc.activeElement)) kept.focus();
+    if (kept?.isConnected && !el.contains(doc.activeElement)) focusTo(kept);
   }
   // In answer to another element's open: at most once a frame (the rest wait for the next one) and RAISES a second.
   function react() {
