@@ -9,13 +9,13 @@ slug: nook
 
 The nook is an app-wide launcher: a small floating button tucked into a corner or an edge of the screen, like a floating action button, that opens everything the app can **do** or **go to** (its [commands](./?c=%2Fcommands.md)), with swipeable quick actions and a search. It works the same in every 3sln app, so people learn it once, and they can move it to wherever is least intrusive.
 
-It is on in every app. By default people cannot turn it off (it is essential); an app that sets `optional` lets each person switch it off, which is only right when the app has another way to reach everything the nook offers. It overlays the app's bars instead of lifting above them, and a bar pads itself a little where the nook sits.
+It is on in every app. By default people cannot turn it off (it is essential); an app that sets `optional` lets each person switch it off, which is only right when the app has another way to reach everything the nook offers. Its handle is a thin sliver at the edge of the screen that overlays the app: nothing in the app needs to make room for it, and a tap on one of the app's own controls under or near it stays the app's.
 
 <deck-demo id="x3-nook" src="/demos/nook.js" style="height: min(58rem, 92dvh); max-height: none"></deck-demo>
 
 ## Adding the nook to an app
 
-Install the nook, wrap the app in `<x3-nook-frame>`, register [commands](./?c=%2Fcommands.md), and have the app's bars pad at least as far as the handle reaches where the nook sits.
+Install the nook, wrap the app in `<x3-nook-frame>`, register [commands](./?c=%2Fcommands.md), and keep a menu button of the app's own, such as a "More" tab, that opens the same menu: it is how screen-reader users reach the nook, and it works while the nook is off.
 
 ```js
 import {install} from '@3sln/x3';
@@ -42,17 +42,11 @@ cmd.register([
 </x3-nook-frame>
 ```
 
-```css
-/* the nook overlays the bar: where it sits, the bar pads at least as far as the handle reaches (its own padding if that is more) */
-.tabbar { padding-left: max(8px, var(--x3-nook-inset-bottom-left, 0px)); padding-right: max(8px, var(--x3-nook-inset-bottom-right, 0px)); }
-.appbar { padding-left: max(16px, var(--x3-nook-inset-top-left, 0px)); padding-right: max(16px, var(--x3-nook-inset-top-right, 0px)); }
-```
-
 ```js
 more.addEventListener('click', () => n.openMenu({anchor: more}));   // a "More" control that opens the menu
 ```
 
-`nook.install(ui, options)` defines `<x3-nook-frame>` and returns the nook driver. Each option but `hint` is another driver. It shows and runs `ui.commands`, and keeps its options and the app's preferences that have `quick` in `ui.prefs`.
+`nook.install(ui, options)` defines `<x3-nook-frame>` and returns the nook driver. Each option but `hint` and `handle` is another driver. It shows and runs `ui.commands`, and keeps its options and the app's preferences that have `quick` in `ui.prefs`.
 
 | Option | What the nook does with it | Without it |
 |---|---|---|
@@ -61,7 +55,8 @@ more.addEventListener('click', () => n.openMenu({anchor: more}));   // a "More" 
 | `search` | the menu's search is this [app search](./?c=%2Fapp-search.md) (commands, preferences and the app's sources); Find opens it | the menu filters its commands only |
 | `palette` | Find (without `search`) opens this [command palette](./?c=%2Fcommand-palette.md) | Find opens the menu with its search focused |
 | `tutorial` | the nook tour (see below) | no tour, and none of its code |
-| `hint` | the first-run hint: `'auto'`, or `{text}` with the app's own words (see First run) | `'off'`: no hint |
+| `hint` | the first-run banner: `'auto'`, `'off'`, or `{text}` with the app's own words (see First run) | `'auto'`: the banner shows until the nook is first opened |
+| `handle` | the handle people see until they choose: `'minimal'`, a thin sliver, or `'standard'`, a round button (see Where it sits) | `'minimal'` |
 
 Nook items are the app's commands, and the [preferences](./?c=%2Fpreferences.md) that ask for the nook with `quick`. A command shares its label and availability with toolbar buttons, palette rows and shortcuts; a preference keeps its value and its own fast path (a toggle flips, a choice or range is set). Put the app's actions and destinations in the nook, and only the few preferences people change often; the rest belong in the preferences screen. Mod+K goes to a mounted app search or an installed palette first; see [App search](./?c=%2Fapp-search.md) for who owns the chord.
 
@@ -106,10 +101,10 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | `hand` | The side of the default spot, the bottom corner: `right` (default) or `left`, until the person places the nook |
 | `blocked-portrait`, `blocked-landscape` | spots the app's own controls would cover (below) |
 | `swipe-zone` | The zone around the handle a swipe in may start from, on by default on touch at the corner and side spots: a number sets its radius in px (by default 45% of the screen's short side, at most 200), `off` leaves only the handle. In the zone the handle takes only the part it shows, so a tap beside it reaches the app's own control, and a swipe over anything that scrolls or pans sideways is the page's (see On touch) |
-| `hint` | `auto` or `off`: whether this frame shows the first-run hint (overrides the `hint` option) |
+| `hint` | `auto` or `off`: whether this frame shows the first-run banner (overrides the `hint` option) |
 | `tutorial` | How the nook tour starts: `auto`, `offer`, or absent for never by itself. Needs the `tutorial` option |
 
-**States** for the app's CSS: `:state(on)` or `:state(off)`. **Custom properties** the frame sets on itself, one per spot (`--x3-nook-inset-bottom-right`, `-bottom-left`, `-top-left`, `-top-right`, `-left-center`, `-right-center`, `-top-center`, `-bottom-center`): how far the handle reaches into the screen there (half its size plus 8 px of air) while the nook is at that spot and on, and `0px` otherwise. Pad at least this much, not this much more: `max(<your padding>, var(--x3-nook-inset-<spot>, 0px))`. A bar whose own padding already clears the handle doesn't change, and nothing in a tighter bar sits under the handle, wherever the person puts the nook.
+**States** for the app's CSS: `:state(on)` or `:state(off)`. **Custom properties** the frame sets on itself, one per spot (`--x3-nook-inset-bottom-right`, `-bottom-left`, `-top-left`, `-top-right`, `-left-center`, `-right-center`, `-top-center`, `-bottom-center`): how far the handle reaches into the screen there while the nook is at that spot and on (the sliver's 7 px depth; the standard handle's radius plus 8 px of air), and `0px` otherwise. The nook overlays the app, so nothing needs them. They are for the rare control flush against the very edge where the sliver sits: `padding-right: max(<your padding>, var(--x3-nook-inset-bottom-right, 0px))`.
 
 | Event (bubbling, composed) | Detail | Fires when |
 |---|---|---|
@@ -120,7 +115,16 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 
 ### Where it sits
 
-The handle is a full circle, 64 px across by default (`--x3-nook-size`), centred on a corner of the screen or on the line of an edge, so the screen clips it to a quarter or half. Its hit area is the part that shows, at least 48 px each way. A corner is a physical side: right stays right on a right-to-left page.
+The handle is one of two shapes, the `nook.handle` preference (the app's `handle` option is its default):
+
+| Handle | What shows | What takes a press |
+|---|---|---|
+| `minimal` (default) | a thin sliver, 7 px deep and `--x3-nook-size` long (64 px by default), centred on the spot's point: along the side edge at the corners and side middles (half of it shows at a corner), along the top or bottom edge at those middles | the sliver itself, and its tap zone (below) |
+| `standard` | a full circle `--x3-nook-size` across, centred on a corner of the screen or on the line of an edge, so the screen clips it to a quarter or half, with the nook mark in the part that shows | the part that shows, at least 48 px each way |
+
+**The tap zone.** Around the sliver, an area at least 44 px each way (the sliver's visible part, grown inward from the edge, inside the screen and its safe area) takes a tap or a click as a tap on the handle: it opens the menu. Nothing covers it, and the app's own controls win: a press on anything interactive in that area goes to the app and the nook stays shut. Interactive is a link, a button, a form field or its label, a `summary`, editable text, an embedded frame, an element with an interactive ARIA role (button, link, menu item, tab, option, switch, checkbox, radio, slider and the like), one in the Tab order (`tabindex` other than -1) or with an `onclick`, and anything with `cursor: pointer` (how an element with a script click handler shows it is one). A gesture another control has claimed is that control's too. A tap on plain content opens the nook and its click goes nowhere. A tap is a press and release that moves less than 10 px, is shorter than a long-press and has no scroll in between; a drag or scroll that starts in the zone is the page's (or a swipe in, on touch). Hovering shows the quick items only over the sliver itself.
+
+A corner is a physical side: right stays right on a right-to-left page.
 
 There are six spots in each orientation: the four corners, and the middles of the two long edges (left and right in portrait; top and bottom in landscape). The orientation is the viewport's shape (taller than wide is portrait); a height change while a text field has focus, as an on-screen keyboard causes, does not change it. The nook remembers one spot per orientation, for each app; the default is the bottom corner on the person's side (`hand`).
 
@@ -130,7 +134,7 @@ There are six spots in each orientation: the four corners, and the middles of th
 <x3-nook-frame app="player" blocked-landscape="bottom-center bottom-left bottom-right">
 ```
 
-While the handle is on a bottom spot, the nook reserves 40 px of `--x3-overlay-inset-bottom`, so toasts and mini players sit above it ([Place and layers](./?c=%2Fplace-layers.md)). It answers the `hints` anchor (the keymap's hold overlay sits beside it) and `status` ([toasts](./?c=%2Ftoast.md) appear beside the thumb that just acted). `--x3-app-inset-*` keeps the nook's strips, menus and first-run hint clear of the app's bars (set `--x3-app-inset-bottom` to the height of a player and tab bar, and the hint sits above them).
+While the standard handle is on a bottom spot, the nook reserves 40 px of `--x3-overlay-inset-bottom`, so toasts and mini players sit above it ([Place and layers](./?c=%2Fplace-layers.md)); the sliver reserves nothing. It answers the `hints` anchor (the keymap's hold overlay sits beside it) and `status` ([toasts](./?c=%2Ftoast.md) appear beside the thumb that just acted). `--x3-app-inset-*` keeps the nook's strips, menus and first-run banner clear of the app's bars (set `--x3-app-inset-bottom` to the height of a player and tab bar, and the banner sits above them).
 
 ### Dialogs and scopes
 
@@ -155,6 +159,7 @@ The nook's options are [preferences](./?c=%2Fpreferences.md) in the group "Nook"
 | `nook.enabled` | on or off (only offered when the frame is `optional`) |
 | `nook.portrait` | the spot while the screen is taller than wide: `bottom-right`, `bottom-left`, `top-left`, `top-right`, `left-center` or `right-center`; `auto` (default) carries the other orientation's corner over |
 | `nook.landscape` | the spot while wider than tall: the four corners, `top-center` or `bottom-center`; `auto` by default |
+| `nook.handle` | the handle: `minimal` (a thin sliver) or `standard` (a round button); the app's `handle` option by default |
 | `nook.quick` | the person's quick items: a list (every context), `{[context]: list}`, or `null` for the app's order |
 | `nook.view` | the menu's layout: `list` (default; every item with its name) or `grid` (icons) |
 | `nook.sensitivity` | swipe sensitivity: `gentle`, `normal` (default) or `quick`; touch only |
@@ -184,7 +189,7 @@ const n = nook.install(ui, {tutorial: tutorial({
 | `tutorial` attribute | The tour |
 |---|---|
 | `auto` | Starts by itself, once, when the app is first on screen and settled |
-| `offer` | A banner beside the nook, "Want a quick tour of the nook?", with **Show me** and **Not now**; it replaces the first-run hint |
+| `offer` | A banner beside the nook, "Want a quick tour of the nook?", with **Show me** and **Not now**; it replaces the first-run banner |
 | absent or `off` | Never starts by itself |
 
 With the option given, the tour can always be replayed: **Show the tour** in the nook options, or `frame.tour()` (resolves `'done'`, `'skipped'`, `'stopped'`, `'missing'`, or `'unavailable'` without the option; `frame.tour('sleep')` starts at a step).
@@ -242,11 +247,11 @@ The switch in the header shows the other layout ("Show as grid", "Show as list")
 
 **Going back.** Search results, a question asked in the field (a choice, a parameter), a tile's card, and the nook's options opened from the menu's header are one level down: each has a **Back** arrow at the start of its header (it points the other way in right-to-left text). Back, Backspace (unless you are editing text in a field) and Android Back go up one level; Escape closes the menu from any level. The list or grid itself has no Back.
 
-**Nook options** (hold the handle and let go on touch; right-click, Shift+F10 or Alt+, on desktop) is the nook's own menu: Keyboard shortcuts (with the keymap driver, on a device with a keyboard), Quick items, Menu layout (list or grid), Show the tour, Move nook, Swipe sensitivity and Vibration (touch), Hints while holding a key (keyboard), Turn the nook off (only when `optional`), and Reset nook for this app. Apps cannot add to it.
+**Nook options** (hold the handle and let go on touch; right-click, Shift+F10 or Alt+, on desktop) is the nook's own menu: Keyboard shortcuts (with the keymap driver, on a device with a keyboard), Quick items, Menu layout (list or grid), Show the tour, Move nook, Handle (minimal or standard), Swipe sensitivity and Vibration (touch), Hints while holding a key (keyboard), Turn the nook off (only when `optional`), and Reset nook for this app. Apps cannot add to it.
 
 **Moving it.** With a mouse or pen, press the handle and drag; on touch, hold the handle until the ring fills, then drag. Every spot on offer is outlined and the nearest lit; letting go places it and Escape cancels. From **Move nook** with a touch screen as the main input, tap an outlined spot to place the nook (nothing else opens). By keyboard, choose **Move nook** (or run `nook.move`): arrow keys pick the spot, Enter places it.
 
-**First run.** An app can ask for a first-run hint (the `hint` option or attribute; off by default). The first time the nook appears, a short bubble beside it, with a tail pointing at the handle, says "Tap for the menu and search. Swipe inward for shortcuts." ("Click for the menu and search. Hold Alt for shortcuts." with a mouse), or the app's own `{text}`. It has **Got it** and, on touch, a one-tap **Move to left side** (or right) switch, both drawn as buttons with a border in forced colours, where the bubble and its tail keep a border too. It steps aside while a gesture, the move outlines or the tour shows; the tour's `offer` banner takes its place. It is remembered once seen.
+**First run.** Until the nook is opened for the first time, a small banner beside it, with a tail pointing at the handle, says what it is: "This is nook. Tap or swipe in to open." on touch, "This is nook. Click or press Alt+M to open." with a keyboard (the keys are the menu's as bound now, so a remapped key shows), or the app's own `{text}`. An ✕ at its end (named "Dismiss", a 44 px target) puts it away. Once the nook has been opened by any route (a tap, a swipe, a key, the app's own menu button) or the banner dismissed, it never shows again in that app; **Reset nook for this app** brings it back. It is a note, not an announcement, keeps clear of the app's bars (`--x3-app-inset-*`), and steps aside while a strip, the move outlines or the tour shows; the tour's `offer` banner takes its place. In forced colours the banner and its tail keep a border. Turn it off with `hint: 'off'`.
 
 ### On touch
 
@@ -256,7 +261,7 @@ A gesture starts on the nook, or near it (the swipe zone), and belongs to it unt
 
 | Gesture | Does |
 |---|---|
-| Tap | Opens the menu (screen readers: double-tap) |
+| Tap the sliver, or near it on nothing of the app's | Opens the menu (screen readers: double-tap) |
 | Swipe **in** (toward the middle) | The **quick items** fade in as a row at your finger's height, running inward from it. The item under your finger lights up and the caption says what letting go does; let go to run it |
 | Then **turn** (up from a bottom spot, down from a top one) | The **groups** appear as a column from where your finger turned, and the row fades out. Slide along it to pick a group; let go on one to open the menu at it |
 | Then **in** again | That group's **items** appear as a row at your finger, and the column fades out; let go on one to run it. When they don't all fit, the last slot is **More…**, which opens the menu at that group |
@@ -276,7 +281,7 @@ The same model holds wherever the nook sits; the spot decides which way is inwar
 - **Hold Alt (⌥)** for about half a second: the quick items appear beside the nook in one row, numbered 1 to N from left to right, with the nook's other live Alt shortcuts listed once each below it. Press a digit while holding to run that item. **Alt+digit** runs one without waiting.
 - **Alt+← / → and Alt+↑ / ↓** open the quick items and the groups as numbered lists that screen readers can read. Move with the arrows, Enter or Alt+digit picks, the arrow toward the app opens a group, typing filters, Backspace goes back one level, Escape closes.
 - **Sequences** such as `g d`: after a short pause, the keys that can follow appear beside the nook.
-- **The nook button is not a Tab stop** (pressing it never takes focus from the app): the keyboard reaches it by its shortcuts. It stays a named button for screen readers and the pointer.
+- **The nook button is not a Tab stop** (pressing it never takes focus from the app): the keyboard reaches it by its shortcuts. It stays a named button for screen readers and the pointer. A click on the sliver, or near it on nothing of the app's, opens the menu.
 - A quick item that asks, picked by key, answers in the same row: a choice becomes its options numbered 1 to n (press a digit to pick); a range becomes its value (← → step it, Shift for ×10; let go of Alt or press Enter to set it, Escape to leave it).
 
 The demo below is a flashcard app with the nook over its status bar, in a 704 px wide window; it defines a few preferences (Card size, Show card count, Cards per session), which the menu's search finds and changes in place. Click inside it first: it is its own page.
@@ -285,13 +290,15 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 
 ## Accessibility
 
-- Nothing needs a gesture or a held key. Tap or Enter opens the menu, which lists every item with its value or reason; the gestures are shortcuts to the same items. The touch layer and hold row are `aria-hidden` and never take focus.
+- Nothing needs a gesture or a held key. A single tap or click opens the menu, which lists every item with its value or reason; the gestures are shortcuts to the same items. The touch layer and hold row are `aria-hidden` and never take focus.
+- Screen readers reach the nook through the app's own menu button (`openMenu`), so every app keeps one, such as a "More" tab. The handle stays a named button out of the Tab order; the keys (Alt+M and the rest) are the keyboard's way in.
+- People who need a bigger target choose the standard handle (`nook.handle`) in the nook options or the preferences screen. In forced colours the sliver keeps a visible outline.
 - The button is named "Nook", with `aria-haspopup` and `aria-expanded`. Every item in the list or grid is a button named by its item, with `aria-pressed` on a toggle preference and its reason as the description when unavailable; shortcuts go in `aria-keyshortcuts`.
 - During a touch gesture a polite status message says what letting go would do ("Let go to run Speed", "Let go to open Playback", "Let go to cancel"), and so does the caption beside the finger, and a moving nook is named by its spot ("Let go to move to Top left"). Forced colours keep the rows' boundaries and selection; reduced motion switches between parts with no fade and drops the option scale; options and strip controls are at least 44 px.
 
 ## Customising
 
-- Theme with the shared tokens, plus `--x3-nook-size`, `--x3-nook-bg`, `--x3-nook-fg`. `::part(handle)` is the button. For your own mark, define a `nook` icon with `ui.icons.define('nook', …)` before installing the nook.
+- Theme with the shared tokens, plus `--x3-nook-size` (the circle's size, the sliver's length), `--x3-nook-bg` (the circle's or the sliver's fill), `--x3-nook-fg`. `::part(handle)` is the button. For your own mark, define a `nook` icon with `ui.icons.define('nook', …)` before installing the nook.
 - Chrome text is in the `x3.nook` i18n scope (English and Spanish ship). Add a catalogue for that scope to translate or reword it.
 
 ## Reference

@@ -34,7 +34,7 @@ const LAB_CSS = `
 `;
 const PAGE = `<style>
   html,body{margin:0;block-size:100%}body{font:15px/1.4 system-ui,sans-serif;background:var(--x3-bg);color:var(--x3-fg);overflow:hidden}
-  x3-nook-frame{display:block;block-size:100%}main{padding:max(16px, var(--x3-nook-inset-top-center,0px)) max(16px, var(--x3-nook-inset-top-right,0px), var(--x3-nook-inset-right-center,0px)) 16px max(16px, var(--x3-nook-inset-top-left,0px), var(--x3-nook-inset-left-center,0px));display:grid;gap:8px}main h1{font-size:18px;margin:0}
+  x3-nook-frame{display:block;block-size:100%}main{padding:16px;display:grid;gap:8px}main h1{font-size:18px;margin:0}
   main p{margin:0;color:var(--x3-fg-muted);font-variant-numeric:tabular-nums}
   #feed{block-size:34dvh;overflow:auto;border:1px solid var(--x3-line);border-radius:8px;padding:0 12px;font-size:13px}#feed p{margin:10px 0}
   #row,#carousel{display:flex;gap:8px;block-size:64px;padding:4px;border:1px solid var(--x3-line);border-radius:8px;font-size:13px}#row{overflow-x:auto}#carousel{touch-action:pan-y;overflow:hidden}

@@ -25,7 +25,7 @@ const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn
 
 const ui = install(document);
 const toaster = installToast(ui);
-installNook(ui, {toast: toaster});
+installNook(ui, {toast: toaster, handle: 'standard'}); // the gestures on the standard circle (nook-handle.test.js: the sliver)
 const made = [], offs = [];
 const ran = [];
 let seek = 600, speed = 1, sub = 'off', bold = false;
@@ -815,7 +815,7 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
   const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
   document.body.append(fr);
   await loaded;
-  const doc = fr.contentDocument, u = install(doc), t = installToast(u), n = installNook(u, {toast: t});
+  const doc = fr.contentDocument, u = install(doc), t = installToast(u), n = installNook(u, {toast: t, handle: 'standard'});
   if (touch) { const env = u.env; u.env = () => ({...env(), touch: true}); } // the quick slots by room, as on a phone
   const log = [], seekV = cell(600), speedV = cell(1), darkV = cell(false);
   u.commands.register([
@@ -952,7 +952,7 @@ describe('nook mobile: touch trial round 3 (P5.37)', () => {
     expect(vib.getAttribute('role'), 'an on/off option').to.equal('menuitemcheckbox');
     expect(vib.getAttribute('aria-checked')).to.equal('true');
     const groups = [...m.querySelectorAll(':scope > x3-menu')].filter(sub => sub.querySelector(':scope > [aria-checked]'));
-    expect(groups.map(g => g.getAttribute('label')).sort()).to.deep.equal(['Menu layout', 'Swipe sensitivity']);
+    expect(groups.map(g => g.getAttribute('label')).sort()).to.deep.equal(['Handle', 'Menu layout', 'Swipe sensitivity']);
     for (const g of groups) for (const b of g.querySelectorAll(':scope > [aria-checked]')) expect(b.getAttribute('role'), `${g.getAttribute('label')}: ${b.textContent}`).to.equal('menuitemradio');
     vib.click();
     expect(await until(() => f.prefs.haptics === false), 'it flips').to.equal(true);

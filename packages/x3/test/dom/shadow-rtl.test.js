@@ -459,7 +459,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook: the switch turns it on without remounting; the handle overlays the padded tab bar and opens the menu inside the viewport; More opens the same menu; it keeps the physical side', async () => {
+    it('nook: the switch turns it on without remounting; the handle overlays the tab bar, which makes no room for it, and opens the menu inside the viewport; More opens the same menu; it keeps the physical side', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3:')) localStorage.removeItem(k);
       m = await mount(nook, mode);
       // the demo is its own page (an iframe): its own window, package, app id and nook
@@ -482,8 +482,8 @@ for (const mode of MODES) {
       menu().hide();
       const mark = f.handle.firstChild.getBoundingClientRect(), bar = $('.tabbar'), more = $('#more').getBoundingClientRect();
       expect(mark.left + mark.width / 2 > w.innerWidth / 2, 'the default corner is the physical right, in rtl too').to.equal(true);
-      expect(parseFloat(w.getComputedStyle(bar).paddingRight), 'the bar pads its end where the handle sits').to.be.at.least(32);
-      expect(more.right, 'so the last tab is not covered').to.be.at.most(w.innerWidth - 32 + 1);
+      expect(w.getComputedStyle(bar).paddingRight, 'the bar makes no room: the nook overlays it').to.equal(w.getComputedStyle(bar).paddingLeft);
+      expect(more.right, 'the last tab runs under the sliver').to.be.above(f.handle.getBoundingClientRect().left);
       expect(w.getComputedStyle(bar).display, 'nothing is hidden: the bar stays').to.not.equal('none');
       $('#more').click(); // the app's own control opens the same menu
       expect(await until(() => menu()?.open)).to.equal(true);
@@ -544,7 +544,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook-touch: the nook overlays the tab bar, which pads its end; a press on the handle opens the menu and never reaches the seek bar', async function () {
+    it('nook-touch: the nook overlays the tab bar, which makes no room for it; a press on the handle opens the menu and never reaches the seek bar', async function () {
       if (navigator.userAgent.includes('Firefox')) this.skip(); // needs real touch (Playwright injects none in Firefox)
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3:')) localStorage.removeItem(k);
       m = await mount(nookTouch, mode);
@@ -557,7 +557,7 @@ for (const mode of MODES) {
       const tabs = d.querySelector('.tabs').getBoundingClientRect(), more = d.querySelector('#more').getBoundingClientRect();
       const r = f.handle.firstChild.getBoundingClientRect();
       expect(r.top + r.height / 2, 'the mark is over the tab bar').to.be.within(tabs.top, tabs.bottom);
-      expect(more.right, 'More is clear of the handle\'s visible part').to.be.at.most(d.defaultView.innerWidth - 32 + 1);
+      expect(more.right, 'More runs under the sliver').to.be.above(f.handle.getBoundingClientRect().left);
       const off = phone.getBoundingClientRect(), b = 0, k = off.width / phone.offsetWidth;
       const TOUCH = !navigator.userAgent.includes('Firefox');
       const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };

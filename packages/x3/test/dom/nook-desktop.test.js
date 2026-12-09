@@ -44,7 +44,7 @@ async function rig({mac = false, layout = US, cmds = [], prefs = [], hand, body 
   const win = fr.contentWindow, doc = fr.contentDocument;
   Object.defineProperty(win.navigator, 'platform', {get: () => (mac ? 'MacIntel' : 'Win32'), configurable: true});
   Object.defineProperty(win.navigator, 'keyboard', {value: {getLayoutMap: async () => new Map(Object.entries(layout))}, configurable: true});
-  const ui = install(doc), keymap = installKeymap(ui), nook = installNook(ui, {keymap, hint: 'auto'});
+  const ui = install(doc), keymap = installKeymap(ui), nook = installNook(ui, {keymap, hint: 'auto', handle: 'standard'}); // presses on the standard circle (nook-handle.test.js: the sliver)
   drivers.set(fr, [nook, keymap]);
   ui.commands.register(cmds);
   ui.prefs.define(prefs);
@@ -884,8 +884,9 @@ describe('nook desktop: trial round 1', function () {
     expect(await until(() => !hint().hasAttribute('data-paused'))).to.equal(true);
     expect(r.win.getComputedStyle(hint()).visibility).to.not.equal('hidden');
     strip.remove();
-    // its buttons are buttons (a border, kept in forced colours)
-    expect(r.win.getComputedStyle(hint().querySelector('button')).borderTopWidth).to.equal('1px');
+    // its ✕ is a 44 px button named Dismiss
+    expect(hint().querySelector('button').getAttribute('aria-label')).to.equal('Dismiss');
+    expect(hint().querySelector('button').getBoundingClientRect().width).to.be.at.least(44);
     r.altDown();
     expect(await until(r.shown)).to.equal(true);
     expect(await until(() => !hint()), 'the hold strip is a surface: the hint is gone').to.equal(true);

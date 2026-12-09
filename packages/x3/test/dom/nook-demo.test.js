@@ -1,5 +1,5 @@
 // The deck's nook demos, driven as a person would (P5.70): the reading app's reader (a book picked) closes every usual
-// way, and the bars pad themselves at least as far as the handle reaches, never their own padding plus it.
+// way, and the nook overlays the app: nothing in a demo moves when it moves (P5.87).
 // Real mouse and keys, Chromium and Firefox.
 import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
@@ -65,48 +65,35 @@ describe('nook demo: the reader a book opens', function () {
   });
 });
 
-describe('nook demo: the bars pad at least as far as the handle reaches', function () {
-  this.timeout(20000);
+describe('nook demo: the nook overlays, nothing makes room for it', function () {
+  this.timeout(30000);
   let m;
   afterEach(() => m?.stop());
-  const pad = (el, side) => parseFloat(m.win.getComputedStyle(el)[`padding${side}`]);
-  /** The handle's visible circle: centre and radius, in the page's own px. */
-  const circle = f => { const r = f.handle.getBoundingClientRect(), s = parseFloat(m.win.getComputedStyle(f.handle, '::before').width); return {x: r.left + r.width / 2, y: r.top + r.height / 2, r: s / 2}; };
-  /** Does a box overlap the circle? */
-  const under = (b, c) => { const x = Math.max(b.left, Math.min(c.x, b.right)), y = Math.max(b.top, Math.min(c.y, b.bottom)); return Math.hypot(x - c.x, y - c.y) < c.r; };
+  const boxes = doc => [...doc.body.querySelectorAll('*')].filter(e => e.localName !== 'style' && e.localName !== 'script').map(e => { const r = e.getBoundingClientRect(); return `${e.localName}.${e.className}#${e.id} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`; });
+  const pads = (win, el) => { const cs = win.getComputedStyle(el); return [cs.paddingLeft, cs.paddingRight, cs.paddingTop, cs.paddingBottom]; };
 
-  it('the inset is the visible radius plus 8 px of air; a roomy bar keeps its padding, a tight one clears the handle', async () => {
-    m = await mount(nookTouch);
-    const f = m.$('x3-nook-frame');
-    expect(await until(() => f.handle)).to.equal(true);
-    const header = m.$('header'), list = m.$('.list');
-    for (const spot of ['top-right', 'right-center', 'top-left']) {
-      await f.setPosition(spot);
-      await frames(2);
-      const c = circle(f), probe = m.doc.createElement('i');
-      probe.style.cssText = `position:absolute;inline-size:var(--x3-nook-inset-${spot})`;
-      f.append(probe);
-      const inset = probe.getBoundingClientRect().width;
-      probe.remove();
-      expect(inset, `${spot}: the visible radius + 8 px of air`).to.be.closeTo(c.r + 8, 0.5);
-      const bar = spot === 'right-center' ? list : header, side = spot.endsWith('left') ? 'Left' : 'Right', other = side === 'Left' ? 'Right' : 'Left';
-      expect(pad(bar, side), `${spot}: at least the inset, not the bar's padding plus it`).to.be.closeTo(Math.max(16, inset), 0.5);
-      // a roomy bar: its own padding (48px) covers the reach, so nothing changes and it stays symmetric
-      const was = bar.style.cssText;
-      bar.style.paddingLeft = `max(48px, var(--x3-nook-inset-${spot}, 0px))`;
-      bar.style.paddingRight = `max(48px, var(--x3-nook-inset-${spot}, 0px))`;
-      expect(pad(bar, side), `${spot}: roomy bar unchanged`).to.equal(48);
-      expect(pad(bar, other), `${spot}: and symmetric`).to.equal(48);
-      bar.style.cssText = was;
-    }
-    // the tab bar at the default corner: no tab sits under the visible circle, and a press on each reaches it
-    await f.setPosition('bottom-right');
-    await frames(2);
-    const c = circle(f);
-    for (const t of m.doc.querySelectorAll('.tabs > *')) {
-      const b = t.getBoundingClientRect();
-      expect(under(b, c), `${t.textContent} clear of the handle`).to.equal(false);
-      expect(m.doc.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), `${t.textContent} reachable`).to.equal(t);
-    }
-  });
+  for (const [name, demo, nav] of [['the audiobook phone', nookTouch, '.tabs'], ['the reading app', nookDemo, '.tabbar']]) {
+    it(`${name}: moving the nook between spots changes no element's box, and the bottom nav's padding is symmetric at every spot`, async () => {
+      m = await mount(demo);
+      const f = m.$('x3-nook-frame');
+      await f.setPref({enabled: true, hinted: true});
+      expect(await until(() => f.handle)).to.equal(true);
+      await f.setPosition('bottom-right');
+      await frames(3);
+      const base = boxes(m.doc), bar = m.$(nav);
+      for (const spot of f.spots) {
+        await f.setPosition(spot);
+        await frames(3);
+        expect(boxes(m.doc), `${spot}: nothing moved`).to.deep.equal(base);
+        const [l, r] = pads(m.win, bar);
+        expect(l, `${spot}: the nav's padding is symmetric`).to.equal(r);
+        expect(m.win.getComputedStyle(m.doc.documentElement).getPropertyValue('--x3-overlay-inset-bottom').trim() || '0px', `${spot}: no overlay reserve`).to.equal('0px');
+      }
+      // and a tap on a tab under the sliver is the tab's
+      await f.setPosition('bottom-right');
+      await frames(3);
+      const tabs = [...m.doc.querySelectorAll(`${nav} > *`)], last = tabs.at(-1), r = last.getBoundingClientRect(), h = f.handle.getBoundingClientRect();
+      expect(r.right, 'the last tab runs under the sliver').to.be.above(h.left);
+    });
+  }
 });

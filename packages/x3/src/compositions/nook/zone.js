@@ -14,6 +14,13 @@
 //
 // The always-on listeners are passive and on the window (capture); the one that can block the scroll lives only while a
 // touch that started in the zone does. A touch that starts on the handle or in a nook surface is left to them.
+//
+// The tap zone (`tap`, loaded by the frame while the handle is the minimal sliver): a tap or click within TAP.min px of the
+// sliver (its visible part grown inward to at least TAP.min each way, inside the visual viewport and the safe area) opens the
+// nook as a tap on the handle would. No element covers it: the listeners share the swipe zone's plumbing, on the window,
+// capture and passive. The app's controls win: a press whose composed path holds anything interactive (`interactive`) or
+// that a gesture claims is the app's. A tap is a press and release within TAP.slop px, shorter than TAP.hold ms, with no
+// scroll between; its click is swallowed (plain content has no default action: everything that has one is interactive).
 import {claim} from '../../core/gesture.js';
 
 export const ZONE = {share: 0.45, max: 200, jitter: 3, claimAt: 8};
@@ -38,6 +45,23 @@ export function yieldsFor(path, win) {
   return (win.visualViewport?.scale ?? 1) > 1.01 ? 'zoom' : '';
 }
 
+const viewportOf = win => { const v = win.visualViewport; return {l: v?.offsetLeft ?? 0, t: v?.offsetTop ?? 0, w: v?.width ?? win.innerWidth, h: v?.height ?? win.innerHeight}; };
+// the safe-area insets the platform reports, [left, right, top, bottom] (nothing is excluded where it reports none); one probe per nook
+const probes = new WeakMap();
+function insetsOf(nook, win) {
+  if (!win.CSS?.supports?.('padding-left', 'env(safe-area-inset-left)')) return [0, 0, 0, 0];
+  let p = probes.get(nook);
+  if (!p) { p = win.document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;inline-size:0;block-size:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; probes.set(nook, p); }
+  if (p.parentNode !== nook.root) nook.root.append(p);
+  const cs = win.getComputedStyle(p);
+  return ['Left', 'Right', 'Top', 'Bottom'].map(k => parseFloat(cs[`padding${k}`]) || 0);
+}
+/** Listen on `win` (capture, passive) for each `{type: fn}`; returns the off function. */
+function listen(win, on) {
+  for (const [t, f] of Object.entries(on)) win.addEventListener(t, f, {capture: true, passive: true});
+  return () => { for (const [t, f] of Object.entries(on)) win.removeEventListener(t, f, true); };
+}
+
 /** Whether (x, y) is in the zone around (cx, cy): inside the radius, the visual viewport `vv` and clear of the side insets. */
 export const inZone = (x, y, cx, cy, r, vv, [il, ir] = [0, 0]) =>
   Math.hypot(x - cx, y - cy) <= r && x >= vv.l + il && x <= vv.l + vv.w - ir && y >= vv.t && y <= vv.t + vv.h;
@@ -48,19 +72,10 @@ export const inZone = (x, y, cx, cy, r, vv, [il, ir] = [0, 0]) =>
  * a handle gesture is live, `classify(dx, dy)` whether a movement is a nook swipe. Returns `{abort, dispose}`.
  */
 export function zone(nook, {win, h, origin, busy, cb, classify}) {
-  const doc = win.document;
-  let Z = null, probe = null;
+  let Z = null;
   const radius = () => { const v = parseFloat(nook.getAttribute('swipe-zone')); return v > 0 ? v : radiusFor(viewport()); };
   const trace = (what, d) => { if (nook.trace) nook.dispatchEvent(new win.CustomEvent('x3-nook-trace', {detail: {phase: 'zone', zone: what, x: Z?.x, y: Z?.y, x0: Z?.x0, y0: Z?.y0, blocked: !!Z?.blocked, r: radius(), c: origin(), ...d}})); };
-  // the left and right safe-area insets the platform reports (nothing is excluded where it reports none)
-  const insets = () => {
-    if (!win.CSS?.supports?.('padding-left', 'env(safe-area-inset-left)')) return [0, 0];
-    if (!probe) { probe = doc.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;inline-size:0;block-size:0;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)'; }
-    if (probe.parentNode !== nook.root) nook.root.append(probe);
-    const cs = win.getComputedStyle(probe);
-    return [parseFloat(cs.paddingLeft) || 0, parseFloat(cs.paddingRight) || 0];
-  };
-  const viewport = () => { const v = win.visualViewport; return {l: v?.offsetLeft ?? 0, t: v?.offsetTop ?? 0, w: v?.width ?? win.innerWidth, h: v?.height ?? win.innerHeight}; };
+  const viewport = () => viewportOf(win);
 
   const tm = e => {
     if (!Z) return stop();
@@ -97,7 +112,7 @@ export function zone(nook, {win, h, origin, busy, cb, classify}) {
     if (e.pointerType === 'mouse' && !nook.zoneMouse) return; // a mouse never swipes from the zone (the lab and the tests may)
     if (e.composedPath().includes(nook.root)) return; // the handle's own press, or one in a nook surface
     const [cx, cy] = origin();
-    if (!inZone(e.clientX, e.clientY, cx, cy, radius(), viewport(), insets())) return;
+    if (!inZone(e.clientX, e.clientY, cx, cy, radius(), viewport(), insetsOf(nook, win))) return;
     const why = yieldsFor(e.composedPath(), win);
     if (why) return trace('yield', {why, x0: e.clientX, y0: e.clientY}); // scroll always wins: the page gets this touch untouched
     Z = {id: e.pointerId, type: e.pointerType, touch: e.pointerType === 'touch', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, phase: 'watch', claim: null, blocked: false};
@@ -115,14 +130,68 @@ export function zone(nook, {win, h, origin, busy, cb, classify}) {
   };
   const cancel = e => { if (Z && e.pointerId === Z.id) finish(Z.phase === 'claimed' ? 'cancel' : 'scroll'); };
 
-  const on = {pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel};
-  for (const [t, f] of Object.entries(on)) win.addEventListener(t, f, {capture: true, passive: true});
+  const off = listen(win, {pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel});
   return {
     abort() { if (Z) finish(''); },
-    dispose() {
-      if (Z) finish('');
-      for (const [t, f] of Object.entries(on)) win.removeEventListener(t, f, true);
-      probe?.remove();
-    },
+    dispose() { if (Z) finish(''); off(); },
   };
+}
+
+export const TAP = {min: 44, slop: 10, hold: 450};
+
+/**
+ * What makes a press the app's: the first element in `path` (a composed path) that is interactive, or null. Interactive is
+ * anything with a default action or a way in for assistive tech (links, buttons, form fields and their labels, `summary`,
+ * editable text, an embedded frame), an interactive ARIA role, a place in the Tab order (`tabindex` other than -1), an
+ * inline click handler, or computed `cursor: pointer`, which is how delegated script handlers show themselves.
+ */
+const PICK = 'a[href],area[href],button,input,select,textarea,label,summary,iframe,[contenteditable]:not([contenteditable=false]),[tabindex]:not([tabindex="-1"]),[onclick]';
+const ROLE = /^(button|link|menuitem\w*|tab|option|switch|checkbox|radio|slider|spinbutton|combobox|textbox|searchbox|treeitem|gridcell)\b/;
+export function interactive(path, win) {
+  for (const e of path) if (e.nodeType === 1 && (e.matches(PICK) || ROLE.test(e.getAttribute('role') ?? '') || win.getComputedStyle(e).cursor === 'pointer')) return e;
+  return null;
+}
+
+/** The tap zone of `nook`'s handle now, `{l, t, r, b}` in client px: its visible part grown inward to TAP.min each way, in the safe area. */
+export function tapArea(nook, win) {
+  const r = nook.handle.getBoundingClientRect(), v = viewportOf(win), [il, ir, it, ib] = insetsOf(nook, win);
+  const fit = (a, b, lo, hi) => {
+    a = Math.max(a, lo); b = Math.min(b, hi);
+    if (b - a < TAP.min) {
+      if (b >= hi - 1) a = b - TAP.min; else if (a <= lo + 1) b = a + TAP.min; else { const c = (a + b) / 2; a = c - TAP.min / 2; b = c + TAP.min / 2; }
+    }
+    return [Math.max(a, lo), Math.min(b, hi)];
+  };
+  const [l, rr] = fit(r.left, r.right, v.l + il, v.l + v.w - ir), [t, b] = fit(r.top, r.bottom, v.t + it, v.t + v.h - ib);
+  return {l, t, r: rr, b};
+}
+
+/** Watch `ui.win` for taps in `nook`'s tap zone (while its handle is the minimal sliver). Returns the off function. */
+export function tap(nook, ui) {
+  const win = ui.win;
+  let T = null;
+  const surface = () => [...nook.root.querySelectorAll(':popover-open')].some(p => !p.matches('.hint'));
+  const down = e => {
+    T = null;
+    const h = nook.handle, p = e.composedPath();
+    if (!h || nook.prefs.handle === 'standard' || h.hasAttribute('data-kb') || !e.isPrimary || e.button > 0 || p.includes(nook.root) || surface()) return;
+    const a = tapArea(nook, win), x = e.clientX, y = e.clientY;
+    if (x < a.l || x > a.r || y < a.t || y > a.b || interactive(p, win)) return; // outside, or the app's own control
+    T = {id: e.pointerId, x, y, t: e.timeStamp};
+  };
+  const move = e => { if (T?.id === e.pointerId && Math.hypot(e.clientX - T.x, e.clientY - T.y) > TAP.slop) T = null; };
+  const up = e => {
+    const t = T;
+    T = null;
+    if (t?.id !== e.pointerId || e.timeStamp - t.t > TAP.hold || ui.gesture.active.some(c => c.pointerId === e.pointerId) || !nook.handle) return;
+    // the tap's click goes nowhere (only the one that trails it: a new press means the click is someone else's)
+    const kill = c => { c.preventDefault(); c.stopImmediatePropagation(); off(); };
+    const off = () => { win.removeEventListener('click', kill, true); win.removeEventListener('pointerdown', off, true); };
+    win.addEventListener('click', kill, true);
+    win.addEventListener('pointerdown', off, true);
+    win.setTimeout(off, 350);
+    nook.toggle('menu');
+  };
+  const drop = () => { T = null; };
+  return listen(win, {pointerdown: down, pointermove: move, pointerup: up, pointercancel: drop, scroll: drop});
 }

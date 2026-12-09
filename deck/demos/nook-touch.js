@@ -6,8 +6,7 @@ import {deviceFrame, installOnDevice} from './device.js';
 import {cell, derive} from '@3sln/dodo/reactive';
 
 // An audiobook app on a phone (an iframe, so the nook's overlay and strip stay inside the phone): a book
-// list, a mini player with a real seek bar, and a tab bar the nook's handle overlays (the bar pads its end where the
-// handle sits). The seek bar sits right where a swipe along the bottom edge travels, and never reacts to it. The tabs
+// list, a mini player with a real seek bar, and a tab bar the nook's handle overlays (nothing makes room for it). The seek bar sits right where a swipe along the bottom edge travels, and never reacts to it. The tabs
 // switch views inside the phone (nothing in it navigates the frame). The size presets (320, 390, 430) show 4, 5 and 6
 // quick slots; the phone is always whole, scaled down to fit its pane. The page installs in touch mode, so a mouse
 // drag works like a finger.
@@ -18,9 +17,9 @@ const PAGE = `
   body{font:14px/1.4 system-ui,sans-serif;background:var(--x3-bg);color:var(--x3-fg);overflow:hidden}
   x3-nook-frame{display:block;block-size:100%}
   .app{display:grid;grid-template-rows:auto 1fr auto auto;block-size:100dvh}
-  /* every spot pads what it would cover: the header's ends and top, the sides, the bar's ends and bottom */
-  header{padding:max(12px, var(--x3-nook-inset-top-center,0px)) max(16px, var(--x3-nook-inset-top-right,0px)) 6px max(16px, var(--x3-nook-inset-top-left,0px));font-weight:600;font-size:18px}
-  .list{overflow:hidden;padding:0 max(16px, var(--x3-nook-inset-right-center,0px)) 0 max(16px, var(--x3-nook-inset-left-center,0px));display:grid;gap:10px;align-content:start}
+  /* the nook overlays the app: nothing here makes room for it */
+  header{padding:12px 16px 6px;font-weight:600;font-size:18px}
+  .list{overflow:hidden;padding:0 16px;display:grid;gap:10px;align-content:start}
   .book{display:flex;gap:12px;align-items:center;padding:8px;border-radius:12px;background:var(--x3-surface-2)}
   .book i{inline-size:40px;block-size:56px;border-radius:6px;background:var(--x3-surface-3)}
   .player{box-sizing:border-box;min-block-size:68px;padding:6px 16px 4px;border-block-start:1px solid var(--x3-line);display:grid;gap:6px;background:var(--x3-surface-1)}
@@ -32,8 +31,7 @@ const PAGE = `
   .seek i{position:absolute;inset-block:12px;inset-inline-start:0;border-radius:2px;background:var(--x3-accent)}
   .seek b{position:absolute;inset-block-start:6px;inline-size:16px;block-size:16px;margin-inline-start:-8px;border-radius:50%;background:var(--x3-accent)}
   .seek:focus-visible{outline:2px solid var(--x3-focus);outline-offset:2px}
-  /* the bar pads its ends where the handle overlays it: 0px unless the nook sits at that corner */
-  .tabs{display:flex;border-block-start:1px solid var(--x3-line);background:var(--x3-surface-1);padding-left:var(--x3-nook-inset-bottom-left,0px);padding-right:var(--x3-nook-inset-bottom-right,0px);padding-bottom:var(--x3-nook-inset-bottom-center,0px)}
+  .tabs{display:flex;border-block-start:1px solid var(--x3-line);background:var(--x3-surface-1)}
   .tabs>*{flex:1;display:grid;place-items:center;min-block-size:3.25rem;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer}
   .tabs [aria-current]{color:var(--x3-accent-text)}
   .find{margin:0 16px 8px;padding:10px 12px;border:1px solid var(--x3-line);border-radius:10px;background:var(--x3-surface-1);color:inherit;font:inherit;min-block-size:44px;box-sizing:border-box}
@@ -62,7 +60,7 @@ export default driver => {
     stage.layout();
     const {steps, narrate} = explain(container);
     container.append(steps(
-      '<b>Tap</b> the nook, the quarter circle in the corner over the tab bar: the menu, with everything the app can do. <b>More</b> in the bar opens the same menu.',
+      '<b>Tap</b> the nook, the thin sliver at the corner\'s edge over the tab bar, or anywhere near it that is not a tab: the menu, with everything the app can do. <b>More</b> in the bar opens the same menu.',
       '<b>Swipe in</b> from the nook (or near it) toward the middle: the quick items appear in a row at your finger. Slide to Back 15 seconds and let go. The seek bar you crossed doesn\'t move.',
       '<b>Swipe in, then turn up</b>: the groups. Slide to one, then <b>inward again</b> for its items. Or swipe in to Speed and turn up to pick a speed. Moving back the way you came cancels.',
       '<b>Hold</b> the nook until the ring fills, then let go: the nook\'s own options. <b>Hold, then drag</b>: every spot is outlined and the nearest one lit; let go to place it. Each orientation keeps its own spot. The strip and the menu then run along the new edge.',
