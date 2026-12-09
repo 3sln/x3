@@ -4180,12 +4180,12 @@ go-ahead.
   - **Found and fixed:** the sheet's held height while searching was an inline `min-block-size` on the popover's surface part; any `::part(surface)` rule from nook's sheet beats an inline style inside the shadow root (outer context wins), so adding one silently cancelled the hold. Both holds are now custom properties on the popover (`--x3nk-q`, `--x3nk-hold`) read by one `::part(surface)` rule.
   - **Tests:** new `nook-view.test.js` (11): list by default with label, description, value, switch and shortcut and no tooltip; both views render every section with the same items in the same order; the header switch is beside the options, named for the other layout, switches, saves and reopens as left; focus and the focused item's position and the menu's height kept across a switch both ways; list keys (Up/Down through every item, Left/Right inert, Home/End); grid keys; Menu layout in the options as radios setting the preference; at 320 px and 200% text no list label is cut off or wider than its row and a long one wraps; RTL order; a toggle row flips and its switch follows; in forced colours (emulated) the switch keeps its outline and its knob moves to show the state. Grid-geometry tests (nook-grid, nook-spacing, the quick-row order and Tab-stop tests in nook, nook-desktop, nook-mobile) now set `nook.view` to `grid`; the Tab-cycle and options-radio tests include the new controls; the old Show labels test is gone. Full run after rebasing onto P5.73 (148ed3a): node 325 and Bun 325; DOM Chromium 1741 passed; Firefox 1715 passed, 25 skipped.
   - **Not done:** WebKit and a real device. Forced colours are emulated in tests, not seen in a real high-contrast session.
-  - **Decision (D-pending):** the list replaces **Show labels**: `nook.labels`, its option and its two strings are removed (no alias). **Why:** a labelled grid and the list do the same job; the maintainer's framing is list to learn the names, grid once you know the icons. **Alternatives:** keep both (two settings for one need, and a third layout to test).
-  - **Decision (D-pending):** the header switch changes its name ("Show as grid" / "Show as list") and icon with the state and has no `aria-pressed`. **Why:** a name that says the action plus a pressed state would contradict itself; the name is the state (the brief's "or an equivalent state"). **Alternatives:** a fixed name "List view" with `aria-pressed`.
-  - **Decision (D-pending):** the brief's "the group's description" is read as each item's description (groups have none: `commands.group` takes only an icon); the shortcut shown is the command's first, from its state's `display`. **Alternatives:** add group descriptions to the commands driver (out of scope).
-  - **Decision (D-pending):** the list's "inline control" for a preference is drawn inside the row button (a value, or a switch for a toggle) and the row stays one button doing what the tile does (a toggle flips in place, a choice or range asks in the field). **Why:** a real control nested in the row would be a second Tab stop per row and break the one-button-per-item model the keys, the long-press card and the tour build on. **Alternatives:** live `x3ui-select`/switch controls per row, as app search shows.
-  - **Decision (D-pending):** the grid icon is nook's own `grid` glyph (four squares) defined by the menu with `icons.define` unless the app defines `grid`; it is not in the icon vocabulary. **Why:** adding a key to a shard grows core's manifest, and core is at its budget. **Alternatives:** add `grid` to `scripts/icons-data.mjs` (a few bytes of core) when core has room; worth doing then.
-  - **Decision (D-pending):** budgets, measured against origin/main f52ee9e: `nook: menu` 6.63 -> 7.28 KB (7,271 B, +650): the list CSS, the switch, layout and scroll keeping, list keys, the narrow-row shortcut rule; within budget: `nook` 10,278 -> 10,307 (+29, the preference), `nook: options` 1,952 -> 1,970 (+18). Core unchanged (27,529 B). **Alternatives:** none cheaper without dropping a requested part (the switch drawing and the shortcut are about 150 B).
+  - **Decision (D424):**  the list replaces **Show labels**: `nook.labels`, its option and its two strings are removed (no alias). **Why:** a labelled grid and the list do the same job; the maintainer's framing is list to learn the names, grid once you know the icons. **Alternatives:** keep both (two settings for one need, and a third layout to test).
+  - **Decision (D425):**  the header switch changes its name ("Show as grid" / "Show as list") and icon with the state and has no `aria-pressed`. **Why:** a name that says the action plus a pressed state would contradict itself; the name is the state (the brief's "or an equivalent state"). **Alternatives:** a fixed name "List view" with `aria-pressed`.
+  - **Decision (D426):**  the brief's "the group's description" is read as each item's description (groups have none: `commands.group` takes only an icon); the shortcut shown is the command's first, from its state's `display`. **Alternatives:** add group descriptions to the commands driver (out of scope).
+  - **Decision (D427):**  the list's "inline control" for a preference is drawn inside the row button (a value, or a switch for a toggle) and the row stays one button doing what the tile does (a toggle flips in place, a choice or range asks in the field). **Why:** a real control nested in the row would be a second Tab stop per row and break the one-button-per-item model the keys, the long-press card and the tour build on. **Alternatives:** live `x3ui-select`/switch controls per row, as app search shows.
+  - **Decision (D428):**  the grid icon is nook's own `grid` glyph (four squares) defined by the menu with `icons.define` unless the app defines `grid`; it is not in the icon vocabulary. **Why:** adding a key to a shard grows core's manifest, and core is at its budget. **Alternatives:** add `grid` to `scripts/icons-data.mjs` (a few bytes of core) when core has room; worth doing then.
+  - **Decision (D429):**  budgets, measured against origin/main f52ee9e: `nook: menu` 6.63 -> 7.28 KB (7,271 B, +650): the list CSS, the switch, layout and scroll keeping, list keys, the narrow-row shortcut rule; within budget: `nook` 10,278 -> 10,307 (+29, the preference), `nook: options` 1,952 -> 1,970 (+18). Core unchanged (27,529 B). **Alternatives:** none cheaper without dropping a requested part (the switch drawing and the shortcut are about 150 B).
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
 - [!] **P6.3 — donki** (desktop, grading takeover). Needs maintainer.
@@ -6359,6 +6359,36 @@ page flow; accent overuse broke "one accent per screen".
 ### D423 — P5.74: budgets, measured: `@3sln/ui/player-controls` lowered 6.12 -> 5.04 KB (5,039 B); new …
 **Decision**: budgets, measured: `@3sln/ui/player-controls` lowered 6.12 -> 5.04 KB (5,039 B); new `@3sln/ui/player-controls/commands` 1.44 KB (1,432 B, with `loaded` and `RATES` from transport.js). Core 27,529 -> 27,513 B (budget unchanged at 27.53).
 (Recorded in the P5.74 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D424 — P5.72: the list replaces **Show labels**: `nook.labels`, its option and its two strings are …
+**Decision**: the list replaces **Show labels**: `nook.labels`, its option and its two strings are removed (no alias). **Why:** a labelled grid and the list do the same job; the maintainer's framing is list to learn the names, grid once you know the icons. **Alternatives:** keep both (two settings for one need, and a third layout to test).
+(Recorded in the P5.72 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D425 — P5.72: the header switch changes its name ("Show as grid" / "Show as list") and icon with the …
+**Decision**: the header switch changes its name ("Show as grid" / "Show as list") and icon with the state and has no `aria-pressed`. **Why:** a name that says the action plus a pressed state would contradict itself; the name is the state (the brief's "or an equivalent state"). **Alternatives:** a fixed name "List view" with `aria-pressed`.
+(Recorded in the P5.72 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D426 — P5.72: the brief's "the group's description" is read as each item's description (groups have …
+**Decision**: the brief's "the group's description" is read as each item's description (groups have none: `commands.group` takes only an icon); the shortcut shown is the command's first, from its state's `display`. **Alternatives:** add group descriptions to the commands driver (out of scope).
+(Recorded in the P5.72 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D427 — P5.72: the list's "inline control" for a preference is drawn inside the row button (a value, or …
+**Decision**: the list's "inline control" for a preference is drawn inside the row button (a value, or a switch for a toggle) and the row stays one button doing what the tile does (a toggle flips in place, a choice or range asks in the field). **Why:** a real control nested in the row would be a second Tab stop per row and break the one-button-per-item model the keys, the long-press card and the tour build on. **Alternatives:** live `x3ui-select`/switch controls per row, as app search shows.
+(Recorded in the P5.72 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D428 — P5.72: the grid icon is nook's own `grid` glyph (four squares) defined by the menu with …
+**Decision**: the grid icon is nook's own `grid` glyph (four squares) defined by the menu with `icons.define` unless the app defines `grid`; it is not in the icon vocabulary. **Why:** adding a key to a shard grows core's manifest, and core is at its budget. **Alternatives:** add `grid` to `scripts/icons-data.mjs` (a few bytes of core) when core has room; worth doing then.
+(Recorded in the P5.72 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D429 — P5.72: budgets, measured against origin/main f52ee9e: `nook: menu` 6.63 -> 7.28 KB (7,271 B …
+**Decision**: budgets, measured against origin/main f52ee9e: `nook: menu` 6.63 -> 7.28 KB (7,271 B, +650): the list CSS, the switch, layout and scroll keeping, list keys, the narrow-row shortcut rule; within budget: `nook` 10,278 -> 10,307 (+29, the preference), `nook: options` 1,952 -> 1,970 (+18). Core unchanged (27,529 B). **Alternatives:** none cheaper without dropping a requested part (the switch drawing and the shortcut are about 150 B).
+(Recorded in the P5.72 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
