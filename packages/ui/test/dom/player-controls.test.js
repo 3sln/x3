@@ -2,14 +2,18 @@ import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {gesture} from '../../src/core/index.js';
-import {fromMediaElement, playerCommands, mediaSession, snapshot, install as installMedia} from '../../src/compositions/player-controls/index.js';
+import {fromMediaElement, mediaSession, snapshot, install as installMedia} from '../../src/compositions/player-controls/index.js';
+import {playerCommands} from '../../src/compositions/player-controls/commands.js';
 import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 import mediaDemo from '../../../../deck/demos/player-controls.js';
 
 const ui = install(document);
 const sp = commandSystem(ui);
-const media = installMedia(ui, {commands: sp.commands});
+const media = installMedia(ui);
+const bridge = (t, o) => playerCommands(ui, t, {commands: sp.commands, ...o});
+/** The scrubbers under `root` seek `t`. */
+const wire = (root, t = tr) => root.querySelectorAll('x3ui-player-scrubber').forEach(s => { s.transport = t; });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(20); return !!fn(); };
 const mouse = (type, x, y) => executeServerCommand('mouse', {type, x, y});
@@ -31,7 +35,7 @@ async function setup({title = 'Test tone', parent = document.body, opts} = {}) {
   audio.title = title;
   audio.src = wavUrl(20);
   tr = fromMediaElement(audio);
-  offs = [() => tr.dispose(), media.commands(tr, opts)];
+  offs = [() => tr.dispose(), bridge(tr, opts)];
   await until(() => snapshot(tr).duration > 0);
 }
 // Chromium refuses play() until the page has had real input.
@@ -131,20 +135,20 @@ describe('<x3ui-player-scrubber>', () => {
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:100px;width:400px';
     host.innerHTML = html;
-    document.body.append(host);
+    document.body.append(host); wire(host);
     await sleep(40);
     const s = host.querySelector('x3ui-player-scrubber'), track = s.shadowRoot.querySelector('.track');
     return {s, track, r: track.getBoundingClientRect()};
   };
 
   it('install(ui) defines it and returns the media driver; the scrubber adopts the driver\'s sheet', async () => {
-    expect(installMedia(ui, {commands: sp.commands})).to.equal(media);
+    expect(installMedia(ui)).to.equal(media);
     expect('media' in ui).to.equal(false);
     const {s} = await mount();
     expect(s.shadowRoot.adoptedStyleSheets.includes(media.css.scrubber)).to.equal(true);
   });
 
-  it('is a labelled slider with localised value text, and follows the command', async () => {
+  it('is a labelled slider with localised value text, and follows the transport', async () => {
     const {s, track} = await mount();
     expect(track.getAttribute('role')).to.equal('slider');
     expect(track.getAttribute('aria-label')).to.equal('Seek');
@@ -262,7 +266,7 @@ describe('<x3ui-player-scrubber>', () => {
     host = document.createElement('div');
     document.body.append(host);
     const root = host.attachShadow({mode: 'open'});
-    root.innerHTML = '<x3ui-player-scrubber style="display:block;width:400px"></x3ui-player-scrubber>';
+    root.innerHTML = '<x3ui-player-scrubber style="display:block;width:400px"></x3ui-player-scrubber>'; wire(root);
     await sleep(40);
     const s = root.querySelector('x3ui-player-scrubber'), track = s.shadowRoot.querySelector('.track');
     expect(track.getAttribute('aria-valuemax')).to.equal('20');
@@ -285,7 +289,7 @@ describe('<x3ui-player-scrubber>: the time bubble, drift, Escape', () => {
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
     host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>';
-    document.body.append(host);
+    document.body.append(host); wire(host);
     await sleep(40);
     const s = host.querySelector('x3ui-player-scrubber'), track = s.shadowRoot.querySelector('.track');
     return {s, track, tip: s.shadowRoot.querySelector('.tip'), knob: s.shadowRoot.querySelector('.knob'), r: track.getBoundingClientRect()};
@@ -351,7 +355,7 @@ describe('<x3ui-player-scrubber>: the time bubble, drift, Escape', () => {
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:0;width:400px';
     host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>';
-    document.body.append(host);
+    document.body.append(host); wire(host);
     await sleep(40);
     const track = host.querySelector('x3ui-player-scrubber').shadowRoot.querySelector('.track'), tip = host.querySelector('x3ui-player-scrubber').shadowRoot.querySelector('.tip');
     const r = track.getBoundingClientRect(), y = r.top + r.height / 2;
@@ -371,7 +375,7 @@ describe('<x3ui-player-scrubber>: the time bubble, drift, Escape', () => {
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px;height:60px;overflow:hidden';
     host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>';
-    document.body.append(host);
+    document.body.append(host); wire(host);
     await sleep(40);
     const s = host.querySelector('x3ui-player-scrubber'), r = s.shadowRoot.querySelector('.track').getBoundingClientRect();
     await mouse('down', r.left + 10, r.top + 20);
@@ -488,11 +492,11 @@ describe('<x3ui-player-scrubber>: ARIA value updates', () => {
     const st = {playing: cell(false), position: cell(30), duration: cell(600), rate: cell(1), title: cell('Book')};
     tr2 = {...st, play() {}, pause() {}, seek(v) { st.position.setValue(v); }, setRate() {}};
     pos = st.position;
-    offs = [media.commands(tr2)];
+    offs = [bridge(tr2)];
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
     host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>';
-    document.body.append(host);
+    document.body.append(host); wire(host, tr2);
     await sleep(40);
     scrubber = host.querySelector('x3ui-player-scrubber'); track = scrubber.shadowRoot.querySelector('.track');
     muts = [];
@@ -566,7 +570,7 @@ describe('player keys are scoped to the player', () => {
     player = host.querySelector('#player');
     off = sp.flags.track(player, 'player');
     focused = scoped ? sp.flags.cell('player.focused') : undefined;
-    offs = [media.commands(tr, {focused}), off];
+    offs = [bridge(tr, {focused}), off];
     document.activeElement?.blur();
     scrollTo(0, 0);
   };
@@ -650,7 +654,7 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
     host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber><button class="x3-quiet" id="b" data-tip-placement="bottom" data-command="player.toggle"></button><button class="x3-quiet" id="c" data-command="player.forward"></button>';
-    document.body.append(host);
+    document.body.append(host); wire(host);
     sp.commands.bindAll(host);
     await sleep(60);
     const scrub = host.querySelector('x3ui-player-scrubber').getBoundingClientRect();
@@ -680,13 +684,13 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
     const mountGroup = async (dir = 'ltr') => {
       await setup();
       // arrows would seek if the radios did not keep them: bind the arrow keys everywhere, as an app owning the page would
-      offs.push(media.commands(tr, {focused: {onDirty: () => () => {}, getValue: () => true}}));
+      offs.push(bridge(tr, {focused: {onDirty: () => () => {}, getValue: () => true}}));
       host = document.createElement('div');
       host.dir = dir;
       host.innerHTML = '<div id="g"></div>';
       document.body.append(host);
       group = host.querySelector('#g');
-      offs.push(media.radios(group));
+      offs.push(media.radios(group, tr));
       await sleep(40);
     };
 
@@ -747,7 +751,7 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
       host = document.createElement('div');
       host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
       host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>';
-      document.body.append(host);
+      document.body.append(host); wire(host);
       await sleep(40);
       const s = host.querySelector('x3ui-player-scrubber');
       return {s, knob: s.shadowRoot.querySelector('.knob'), rail: s.shadowRoot.querySelector('.rail'), fill: s.shadowRoot.querySelector('.fill')};

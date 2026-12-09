@@ -1,9 +1,9 @@
-// <x3ui-player-scrubber command="player.seek">: a slider over a range command.
+// <x3ui-player-scrubber>: a seek slider over a transport (`scrubber.transport = tr`, see transport.js).
 //
 // Gesture ownership: it reacts only to a pointer that went down on its own track (never a drag that began
 // elsewhere), through the package's gesture.drag. Horizontal travel of 4 px claims the pointer; before that the
-// page can still scroll vertically. While dragging it previews; on release it commits ONCE (one command run, so one
-// undo), like a native range's `change`. A tap commits where it landed. A preview that was shown is never lost:
+// page can still scroll vertically. While dragging it previews; on release it commits ONCE (one transport.seek),
+// like a native range's `change`. A tap commits where it landed. A preview that was shown is never lost:
 // if the browser takes the touch for scrolling mid-drag (pointercancel) the preview commits; Escape cancels it.
 // The time tip is a top-layer popover (so a scrolling pane never clips it) above the thumb and clear of the finger;
 // a mouse resting on the track shows the time under it before any click.
@@ -12,11 +12,13 @@
 // Time runs left to right in every direction. The visual position follows every tick, but the ARIA value only
 // follows the user, jumps, focus and pauses, and otherwise moves at most every 15 s (a screen reader would speak
 // each change). Events: `x3ui-scrub` (bubbles, composed) with {value, previous} on each commit.
-// Attributes: command (default player.seek), label. Custom states: :state(dragging), :state(disabled).
+// The range is 0 to the duration, the value the position; it is disabled until the transport is loaded.
+// Attributes: label, step (10), big-step (30). Custom states: :state(dragging), :state(disabled).
 // Parts: track, rail, fill, knob, tip.
 import {setState} from '../../core/popover.js';
 import {place} from '../../core/place.js';
 import {uiOf, driverOf} from '../../internal/driver.js';
+import {snapshot, loaded} from './transport.js';
 
 /** Media-scope chrome text for the scrubber's own labels. */
 const text = (ui, f) => ui.i18n.text(ui.doc.documentElement, f, 'x3ui.player-controls');
@@ -45,25 +47,35 @@ export function makeScrubber(win) {
   return class X3MediaScrubber extends win.HTMLElement {
     #internals = this.attachInternals?.();
     #ui = null;
-    #cmds = null;
+    #tr = null; #watch = []; #queued = false;
     #track; #tip; #off = []; #preview = null; #drag = null; #dragging = false;
     #aria = new Map(); #ariaAt = 0; #seen = null; #max = null; #force = true; #settle = 0; #fine = true; #pct = '';
     /** Milliseconds between ARIA value updates while the position only ticks (input, jumps, focus and pauses update at once). */
     ariaInterval = 15000;
-    get command() { return this.getAttribute('command') || 'player.seek'; }
-    /** The command's state with its one range param read now: `min`, `max`, `step`, `bigStep`, `format`, and `value` (the param's default: the position). */
-    #state() {
-      const s = this.#cmds?.get(this.command), f = s?.params?.[0];
-      if (!f) return s && {...s, enabled: false};
-      const r = v => (v && typeof v.onDirty === 'function' ? (v.hasValue?.() === false ? undefined : v.getValue()) : v);
-      return {...s, field: f, min: r(f.min), max: r(f.max), step: f.step, bigStep: f.bigStep, format: f.format, value: r(f.default)};
+    /** The transport it seeks (see transport.js); without one it is disabled. */
+    get transport() { return this.#tr; }
+    set transport(tr) {
+      if (tr === this.#tr) return;
+      this.#tr = tr ?? null;
+      if (this.isConnected && this.#ui) { this.#bind(); this.#force = true; this.#paint(); }
     }
-    /** The slider's current value (the param's default: the position; not a drag preview). */
+    /** The transport read now: `max` (the duration), `value` (the position), `enabled` (loaded), and the steps. Disabled without one. */
+    #state() {
+      const s = this.#tr ? snapshot(this.#tr) : {}, n = k => Number(this.getAttribute(k)) || undefined;
+      return {min: 0, max: s.duration || 0, value: s.position || 0, enabled: !!this.#tr && loaded(s), step: n('step') ?? 10, bigStep: n('big-step') ?? 30};
+    }
+    /** Repaint once per batch of cell changes (a media event sets several). */
+    #bind() {
+      this.#watch.splice(0).forEach(f => f?.());
+      const tr = this.#tr, paint = () => { if (!this.#queued) { this.#queued = true; queueMicrotask(() => { this.#queued = false; if (this.isConnected) this.#paint(); }); } };
+      if (tr) this.#watch = ['position', 'duration', 'title'].map(k => tr[k]?.onDirty?.(paint));
+    }
+    /** The slider's current value (the position; not a drag preview). */
     get value() { return this.#state()?.value; }
     connectedCallback() {
       const ui = this.#ui = uiOf(this);
       const driver = driverOf('player-controls', this);
-      this.#cmds = driver?.registry ?? null;
+      if (Object.hasOwn(this, 'transport')) { const tr = this.transport; delete this.transport; this.#tr = tr ?? null; } // set before the element was defined
       if (!ui) return;
       if (!this.#track) {
         const root = this.attachShadow({mode: 'open'});
@@ -99,11 +111,9 @@ export function makeScrubber(win) {
         // a real cancel (the browser took the touch to scroll) keeps the seek that was shown; abort() (Escape) drops it
         onCancel: e => { const v = this.#preview; this.#clear(); if (e && v != null) this.#commit(v); else this.#paint(); },
       });
-      const paint = () => this.#paint();
-      const cmds = this.#cmds;
-      cmds?.addEventListener('change', paint);
-      const unwatch = ui.i18n.watch(this, () => { this.#force = true; this.#aria.clear(); paint(); });
-      this.#off = [() => cmds?.removeEventListener('change', paint), unwatch];
+      this.#bind();
+      const unwatch = ui.i18n.watch(this, () => { this.#force = true; this.#aria.clear(); this.#paint(); });
+      this.#off = [() => this.#watch.splice(0).forEach(f => f?.()), unwatch];
       this.#force = true;
       this.#paint();
     }
@@ -113,7 +123,7 @@ export function makeScrubber(win) {
       win.clearTimeout(this.#settle);
       this.#clear();
     }
-    static get observedAttributes() { return ['command', 'label']; }
+    static get observedAttributes() { return ['label', 'step', 'big-step']; }
     attributeChangedCallback() { if (this.isConnected) { this.#force = true; this.#paint(); } }
     /** Escape during a drag cancels it, and only it: the page, a dialog and the keys never see that key. */
     #esc = e => {
@@ -135,7 +145,7 @@ export function makeScrubber(win) {
       const s = this.#state(), r = this.#track.getBoundingClientRect(), lo = s.min ?? 0, hi = s.max ?? 100;
       return lo + Math.max(0, Math.min(1, (x - r.left) / (r.width || 1))) * (hi - lo);
     }
-    #fmt(x) { const s = this.#state(); return s.format ? s.format(x, this) : this.#ui.i18n.number(this, Math.round(x)); }
+    #fmt(x) { return this.#ui.i18n.duration(this, x); }
     /** The time tip above client x: clear of a finger, never clipped by a scrolling pane. */
     #tipAt(v, x, hover) {
       const tip = this.#tip, r = this.#track.getBoundingClientRect(), cy = r.top + r.height / 2;
@@ -155,7 +165,7 @@ export function makeScrubber(win) {
       const s = this.#state();
       if (v == null || !s?.enabled) return;
       this.#force = true;
-      this.#cmds.invoke(s.name, {[s.field.id]: v}, {source: 'scrubber', invoker: this});
+      this.#tr.seek(v);
       this.dispatchEvent(new win.CustomEvent('x3ui-scrub', {bubbles: true, composed: true, detail: {value: v, previous: s.value}}));
     }
     #key(e) {
@@ -183,7 +193,7 @@ export function makeScrubber(win) {
         this.#tipAt(v, r.left + r.width * this.#frac(v), false);
       }
       setState(this.#internals, 'disabled', !s.enabled);
-      this.#attr('aria-label', this.getAttribute('label') || s.label || text(this.#ui, t => t('Seek')));
+      this.#attr('aria-label', this.getAttribute('label') || text(this.#ui, t => t('Seek')));
       this.#attr('aria-valuemin', lo); this.#attr('aria-valuemax', hi); this.#attr('aria-disabled', !s.enabled);
       const jump = this.#seen == null || Math.abs(now - this.#seen) > 3;
       this.#seen = now;

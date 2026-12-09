@@ -97,10 +97,10 @@ cmd.group('Playback', {icon: 'play'});   // shown on the groups strip, grid head
 
 While a book plays the slots are speed, sleep timer, theme; in the library they are search, sort, theme. The person's choice beats the app's ranks: they pin or unpin an item from its long-press menu, or reorder in **Quick items**. It is stored per app (`nook.quick`) and per context, so what someone arranges while listening doesn't change the library. `frame.quick()` reads the slots; `frame.pinQuick(name, on)` pins one in the current context.
 
-For an action whose label follows the app's state, like Play/Pause, give the command a label cell. The [player controls](./?c=%2Fplayer-controls.md) driver registers player verbs with quick priorities:
+For an action whose label follows the app's state, like Play/Pause, give the command a label cell. The [player commands](./?c=%2Fplayer-controls.md) register player verbs with quick priorities:
 
 ```js
-controls.commands(transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: flags.cell('player.visible')});
+playerCommands(ui, transport, {commands: cmd, quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: flags.cell('player.visible')});
 ```
 
 **What picking a quick item does.** A command without params runs. A toggle preference flips and a two-option choice preference switches. Any other preference, and a command with [params](./?c=%2Fcommands.md), asks instead of guessing, in the most direct way for the input: the options in place of the strip, options that follow the finger, a held-key row, a small panel, or the menu's field. The [adaptive fields](./?c=%2Fadaptive-fields.md) resolver chooses which. A preference starts at its value; a command whose params are one choice or range field starts at the field's `default` (a seek starts at the current position) and runs with the value picked on release.

@@ -126,6 +126,10 @@
       "development": "./src/compositions/player-controls/index.js",
       "default": "./src/compositions/player-controls/index.js"
     },
+    "./player-controls/commands": {
+      "development": "./src/compositions/player-controls/commands.js",
+      "default": "./src/compositions/player-controls/commands.js"
+    },
     "./package.json": "./package.json"
   },
   "files": ["src", "LICENSES"],

@@ -8,10 +8,12 @@
 // A cell is {onDirty(fn) -> unsubscribe, getValue(), hasValue?()} (dodo's cell/derive, ngin…).
 // `play` and `pause` are explicit and idempotent: nothing in this package ever calls a toggle,
 // so a lock-screen "pause" can never start playback. A transport is "loaded" while it has a
-// title or a known duration; commands are unavailable until then.
+// title or a known duration; the controls are disabled until then.
 import {cell, constant, isCell, ready} from '../../internal/cells.js';
 
 export const FIELDS = ['playing', 'position', 'duration', 'rate', 'title', 'sleep'];
+/** The default playback rates (the speed radios and `player.rate`). */
+export const RATES = [0.8, 1, 1.25, 1.5, 2];
 
 /** A plain snapshot of a transport's cells: {playing, position, …}. A cell without a value (or failing) reads as undefined. */
 export function snapshot(tr) {

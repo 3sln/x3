@@ -21,7 +21,7 @@ import {commandSystem} from './command-system.js';
 const TAGS = ['x3ui-command-palette', 'x3ui-app-search', 'x3ui-key-hints', 'x3ui-keymap-editor', 'x3ui-toasts', 'x3ui-toolbar', 'x3ui-player-scrubber', 'x3ui-nook-frame', 'x3ui-preferences'];
 const ALL = {pick, 'command-palette': palette, 'app-search': search, keymap, toast, toolbar, 'player-controls': media, 'adaptive-fields': fields, preferences, nook};
 // each composition's driver options: the command-system drivers it takes
-const OPTS = d => ({'command-palette': {commands: d.commands}, 'app-search': {commands: d.commands}, keymap: {bindings: d.bindings}, toolbar: {commands: d.commands}, 'player-controls': {commands: d.commands}, preferences: {fields: d.fields, commands: d.commands}, nook: {commands: d.commands, preferences: d.preferences}});
+const OPTS = d => ({'command-palette': {commands: d.commands}, 'app-search': {commands: d.commands}, keymap: {bindings: d.bindings}, toolbar: {commands: d.commands}, preferences: {fields: d.fields, commands: d.commands}, nook: {commands: d.commands, preferences: d.preferences}});
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = [];
 afterEach(() => { for (const f of frames.splice(0)) f.remove(); });

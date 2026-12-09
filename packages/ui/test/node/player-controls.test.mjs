@@ -1,5 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {dirname, relative, resolve, sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {createCommands} from '../../src/command-system/commands.js';
 import {createFlags} from '../../src/command-system/app-context-flags.js';
 import {cell} from '../../src/internal/cells.js';
@@ -221,4 +224,28 @@ test('mediaSession: single owner, and dispose clears handlers and state', () => 
 test('mediaSession: no MediaSession in this environment is a harmless no-op', () => {
   const {ui} = makeUi();
   assert.equal(typeof mediaSession(ui, fakeTransport(), {mediaSession: null}), 'function');
+});
+
+/** Every module `entry` loads up front (static imports, `#dev` resolved to its default), as paths relative to src. */
+function staticGraph(entry) {
+  const src = fileURLToPath(new URL('../../src/', import.meta.url)), seen = new Set(), todo = [resolve(src, entry)];
+  while (todo.length) {
+    const f = todo.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    const code = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    for (const [, spec] of code.matchAll(/(?:^|[;\s])(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]/gm)) {
+      if (spec?.startsWith('.')) todo.push(resolve(dirname(f), spec));
+      else if (spec === '#dev') todo.push(resolve(src, 'internal/dev-off.js'));
+    }
+  }
+  return [...seen].map(f => relative(src, f).split(sep).join('/'));
+}
+
+test('import graph: @3sln/ui/player-controls loads no command-system module and not the commands bridge', () => {
+  const graph = staticGraph('compositions/player-controls/index.js');
+  assert.ok(graph.includes('compositions/player-controls/scrubber.js') && graph.includes('compositions/player-controls/session.js'), graph.join(', '));
+  assert.deepEqual(graph.filter(f => f.startsWith('command-system/') || f === 'compositions/player-controls/commands.js'), []);
+  // the bridge is its own entry (@3sln/ui/player-controls/commands), and it too takes the registry as an argument
+  assert.deepEqual(staticGraph('compositions/player-controls/commands.js').filter(f => f.startsWith('command-system/')), []);
 });

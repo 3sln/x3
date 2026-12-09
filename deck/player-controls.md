@@ -1,46 +1,42 @@
 ---
 title: Player controls
-summary: "Player verbs as commands, the OS media session and a seek scrubber, for any audio or video player."
+summary: "A seek scrubber, speed radios and the OS media session over a transport, for any audio or video player, and optionally the player verbs as commands."
 tags: [composition]
 slug: player-controls
 ---
 
 # Player controls
 
-`@3sln/ui/player-controls` connects any player (an `<audio>` element, a custom engine) to commands, the OS media controls and a scrubber.
+`@3sln/ui/player-controls` connects any player (an `<audio>` element, a custom engine) to a scrubber, a speed control and the OS media controls. They talk to a transport and need nothing else. With the [command system](./?c=%2Fcommands.md), `@3sln/ui/player-controls/commands` adds the player's verbs as commands, for keys, the palette and the [nook](./?c=%2Fnook.md).
 
 <deck-demo id="x3ui-player-controls" src="/demos/player-controls.js"></deck-demo>
 
 ```js
 import * as playerControls from '@3sln/ui/player-controls';
 
-const controls = playerControls.install(ui, {commands: cmd});   // cmd: the commands driver (see Install)
+const controls = playerControls.install(ui);
 const transport = playerControls.fromMediaElement(audio);
-playerElement.tabIndex = -1;                  // a click on the player's own text puts focus in it
-flags.track(playerElement, 'player');         // player.focused: focus is inside the player
+scrubber.transport = transport;               // <x3ui-player-scrubber>
 const offs = [
-  controls.commands(transport, {quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}),
-  controls.session(transport),
-  controls.radios(speedGroup),                // the speed as a radio group
+  controls.radios(speedGroup, transport),     // the speed as a radio group
+  controls.session(transport),                // the OS media controls
 ];
 ```
 
-`install(ui, {commands})` takes the [commands](./?c=%2Fcommands.md) driver, defines `<x3ui-player-scrubber>` and returns the driver:
+`install(ui)` defines `<x3ui-player-scrubber>` and returns the driver:
 
 | Member | |
 |---|---|
-| `commands(transport, options)` | register the player verbs; returns a disposer |
+| `radios(group, transport, options)` | the transport's speed as a radio group; returns a disposer |
 | `session(transport, options)` | connect the OS media session; returns a disposer |
-| `radios(group, options)` | a command whose param is a choice, as a radio group; returns a disposer |
-| `registry` | the commands driver it was installed with, or `null` |
 | `css.scrubber` | the scrubber's stylesheet (it adopts it itself) |
 | `dispose()` | |
 
-`playerCommands(ui, transport, {commands, ...options})` and `mediaSession(ui, transport, options)` are the same two functions unbound, for use without `install()`.
+`mediaSession(ui, transport, options)` is `session` unbound, for use without `install()`. `RATES` is the default list of speeds, `[0.8, 1, 1.25, 1.5, 2]`.
 
 ## Transport
 
-Anything that can play implements this. Its state is [cells](https://github.com/3sln/dodo/blob/main/deck/reactive.md), so the player commands, the scrubber and the OS media session follow it without being told:
+Anything that can play implements this. Its state is [cells](https://github.com/3sln/dodo/blob/main/deck/reactive.md), so the scrubber, the speed radios, the OS media session and the player commands follow it without being told:
 
 ```js
 transport.playing, transport.position, transport.duration, transport.rate, transport.title  // cells
@@ -54,38 +50,37 @@ transport.setRate(rate)
 
 `snapshot(transport)` reads them all into a plain object, `{playing, position, …}`.
 
-A transport is **loaded** once it has a `title` or a known `duration`. Until then every verb is disabled with the reason "Nothing is loaded". Your own `when` cell is checked separately, so its reasons show too.
+A transport is **loaded** once it has a `title` or a known `duration`. Until then the scrubber and the speed radios are disabled, and so are the player commands.
 
 For a media element, use `fromMediaElement(audioOrVideo, {title})`: its cells follow the element's media events. `title` is a cell or a string (default: the element's `title` attribute). Add anything the element can't know with `Object.assign(fromMediaElement(el), {next, prev})`. Call `transport.dispose()` to detach its listeners.
 
-## `controls.commands(transport, options) -> dispose`
+## `<x3ui-player-scrubber>`
 
-Registers the player verbs with the commands driver passed as `commands`, so buttons (`bind()` or `data-command`), the command palette, the [nook](./?c=%2Fnook.md) and the keyboard share one availability and one set of keys. The commands hold no state: Play/Pause is a label cell, and a verb that takes a value has one [param](./?c=%2Fcommands.md) whose `default` is the transport's current value, so a slider, a list or the nook's strip starts there. It doesn't touch the OS media session.
+A seek slider over a transport: set its `transport` property. Its range is 0 to the `duration`, its value the `position`, and a commit calls `transport.seek(seconds)`. Without a transport, or until it is loaded, it is disabled.
 
-| Command | Params | Default keys |
+```html
+<x3ui-player-scrubber label="Seek" step="10" big-step="30"></x3ui-player-scrubber>
+```
+
+| Attribute | Default | |
 |---|---|---|
-| `player.toggle` | none (its label and icon follow the transport: Play, Pause) | `Space`, `K`, `MediaPlayPause` |
-| `player.back` | none (Back 10 seconds) | `J`, `ArrowLeft` |
-| `player.forward` | none (Forward 10 seconds) | `L`, `ArrowRight` |
-| `player.backBig`, `player.forwardBig` | none (30 seconds) | `Shift+J`, `Shift+ArrowLeft`; `Shift+L`, `Shift+ArrowRight` |
-| `player.seek` | `time`: a range from 0 to the duration, steps 10 and 30 seconds, default the position | none (use the scrubber) |
-| `player.rate` | `rate`: a choice of 0.8, 1, 1.25, 1.5, 2, default the current rate | none |
-| `player.sleep` | `sleep`: a choice of `off`, `15`, `30`, `chapter`, default the current timer; only if the transport has `setSleep` | none |
-| `player.next`, `player.prev` | none; only if the transport has them | `MediaTrackNext`, `Shift+N`; `MediaTrackPrevious`, `Shift+P` |
+| `label` | "Seek" | the slider's accessible name |
+| `step` | `10` | seconds for an arrow key |
+| `big-step` | `30` | seconds for Shift with an arrow, `PageUp` and `PageDown` |
 
-`cmd.invoke('player.seek', {time: 90})` seeks to 1:30; a shortcut can carry the same payload (`{keys: 'Shift+1', args: {rate: 1}}`). The rate is the transport's: to keep a speed across sessions, define a [preference](./?c=%2Fpreferences.md) and set the transport from it.
+- It reacts only to a pointer that went down on its track ([gesture ownership](./?c=%2Fgesture.md)). A time bubble shows the value while dragging and while a mouse hovers.
+- While dragging it previews the value and seeks once, on release. A tap seeks where it landed. Escape cancels the drag. The `x3ui-scrub` event (bubbles, composed) reports `{value, previous}` on each commit; `scrubber.value` is the position.
+- Arrow keys move by `step`, Shift and `PageUp`/`PageDown` by `big-step`, and `Home` and `End` jump to the ends.
+- Time runs left to right in right-to-left pages too: the rail, the knob and the arrow keys are not mirrored (nor are transport icons; keep a transport row left to right). Isolate an "elapsed / total" readout as left to right too (`direction:ltr; unicode-bidi:isolate`).
+- `role="slider"`, with `aria-valuenow` in seconds and an `aria-valuetext` such as "1:05 of 1:00:00". The ARIA value updates on your input, on a jump, on focus, when playback pauses, and otherwise at most every 15 seconds, so a screen reader is not reading the time aloud.
+- Style hooks: `--x3-scrubber-halo` paints the gap cut around the knob a colour instead of following the surface.
+- States `:state(dragging)` and `:state(disabled)`; parts `track`, `rail`, `fill`, `knob` and `tip`; hit area size `--x3-hit`.
 
-| Option | Default | Meaning |
-|---|---|---|
-| `prefix` | `player` | Command name prefix |
-| `when` | none | A `Cell<boolean>` every verb needs, in addition to a loaded transport (e.g. `flags.cell('player.visible')`) |
-| `focused` | none | A `Cell<boolean>`, true while focus is inside the player (`flags.track(el, 'player')`, then `flags.cell('player.focused')`). `Space`, the arrows and their Shift forms work only then; without it they stay unbound, so the page keeps them |
-| `skip` | `[10, 30]` | One step in seconds (back, forward, the scrubber's arrows) and the big step (Shift, `PageUp`, `PageDown`) |
-| `rates` | `[0.8, 1, 1.25, 1.5, 2]` | Options for `player.rate` |
-| `quick` | none | Nook quick priorities by verb, e.g. `{toggle: 99, seek: 85}` |
-| `keys` | defaults above | `false` for no keys, or per-verb overrides such as `{toggle: ['Space']}` |
+## `controls.radios(group, transport, {rates, label, className}) -> off`
 
-Labels are translated under the `x3ui.player-controls` i18n scope, and durations are formatted for the page's locale. Left and right are symmetric: the arrows, `J` and `L` all move 10 seconds, and Shift makes it 30. `Space` and the arrows are also how a page scrolls, so they act on the player only while focus is inside it; `K`, `J`, `L`, `Shift+N`, `Shift+P` and the hardware media keys work wherever the player is the active one. People can remap the keys in the [keymap](./?c=%2Fkeymap.md) editor. The usual [key rules](./?c=%2Fkey-bindings.md) apply: no shortcuts while typing in a field, a focused slider or radio keeps its arrow keys, and keys pause under a dialog.
+Fills `group` with one button per speed in `rates` (default `RATES`), the transport's `rate` checked, and sets the rate with `transport.setRate(rate)`: `role="radiogroup"` named `label` (default "Speed"), `role="radio"` buttons (class `className`, default `x3-quiet`) with `aria-checked` and one tab stop. Each label reads left to right, so "1.25×" keeps its order in right-to-left pages. The arrow keys move and select (following what you see in right-to-left rows), `Home` and `End` jump, and the player's own arrow shortcuts leave them alone. Until the transport is loaded the radios are `aria-disabled`.
+
+On a phone, show the current rate as one button that opens the choices (a [menu](./?c=%2Fmenu.md) or a [select](./?c=%2Fselect.md)) and keep `radios` for desktop, as the demo does. Style the checked radio with something besides colour (`[role="radio"][aria-checked="true"]`).
 
 ## `controls.session(transport, options) -> dispose`
 
@@ -97,26 +92,44 @@ Connects the transport to the OS media controls (lock screen, headset buttons, n
 - `metadata: snapshot => ({title, artist, album, artwork})` (default: the title) is sent with playback state on every change. Position is sent when it jumps or when the rate, duration or play state changes, and never while the duration is unknown.
 - Disposing clears every handler, the metadata, the position and the playback state.
 
-## `<x3ui-player-scrubber>`
+## With the command system: `playerCommands(ui, transport, options) -> dispose`
 
-A slider over a command whose one param is a range, from the commands driver the player-controls driver was installed with. `command` defaults to `player.seek`. Its value is the param's `default` (the position); `min`, `max`, `step`, `bigStep` and `format` come from the param.
+`@3sln/ui/player-controls/commands` registers the player verbs with a [commands](./?c=%2Fcommands.md) driver, so buttons (`bind()` or `data-command`), the command palette, the [nook](./?c=%2Fnook.md) and the keyboard run the same transport. The scrubber, the radios and the session don't need it.
 
-```html
-<x3ui-player-scrubber command="player.seek"></x3ui-player-scrubber>
+```js
+import {playerCommands} from '@3sln/ui/player-controls/commands';
+
+playerElement.tabIndex = -1;                  // a click on the player's own text puts focus in it
+flags.track(playerElement, 'player');         // player.focused: focus is inside the player
+offs.push(playerCommands(ui, transport, {commands: cmd, quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}));
 ```
 
-- It reacts only to a pointer that went down on its track ([gesture ownership](./?c=%2Fgesture.md)). A time bubble shows the value while dragging and while a mouse hovers.
-- While dragging it previews the value and runs the command once on release, so one Undo undoes it. A tap commits where it landed. Escape cancels the drag. The `x3ui-scrub` event (bubbles, composed) reports `{value, previous}` on each commit.
-- Arrow keys move by the param's `step` (10 s for `player.seek`), Shift and `PageUp`/`PageDown` by its big step (30 s), and `Home` and `End` jump to the ends.
-- Time runs left to right in right-to-left pages too: the rail, the knob and the arrow keys are not mirrored (nor are transport icons; keep a transport row left to right). Isolate an "elapsed / total" readout as left to right too (`direction:ltr; unicode-bidi:isolate`).
-- `role="slider"`, named by the command's label, with `aria-valuenow` in seconds and an `aria-valuetext` such as "1:05 of 1:00:00". The ARIA value updates on your input, on a jump, on focus, when playback pauses, and otherwise at most every 15 seconds, so a screen reader is not reading the time aloud.
-- Style hooks: `--x3-scrubber-halo` paints the gap cut around the knob a colour instead of following the surface.
-- States `:state(dragging)` and `:state(disabled)`; parts `track`, `rail`, `fill`, `knob` and `tip`; hit area size `--x3-hit`.
+The commands hold no state: Play/Pause is a label cell, and a verb that takes a value has one [param](./?c=%2Fcommands.md) whose `default` is the transport's current value, so the palette or the nook's strip starts there. Every verb is disabled with the reason "Nothing is loaded" until the transport is loaded; your own `when` cell is checked separately, so its reasons show too. It doesn't touch the OS media session.
 
-## `controls.radios(group, {command, className}) -> off`
+| Command | Params | Default keys |
+|---|---|---|
+| `player.toggle` | none (its label and icon follow the transport: Play, Pause) | `Space`, `K`, `MediaPlayPause` |
+| `player.back` | none (Back 10 seconds) | `J`, `ArrowLeft` |
+| `player.forward` | none (Forward 10 seconds) | `L`, `ArrowRight` |
+| `player.backBig`, `player.forwardBig` | none (30 seconds) | `Shift+J`, `Shift+ArrowLeft`; `Shift+L`, `Shift+ArrowRight` |
+| `player.seek` | `time`: a range from 0 to the duration, steps 10 and 30 seconds, default the position | none |
+| `player.rate` | `rate`: a choice of `RATES`, default the current rate | none |
+| `player.sleep` | `sleep`: a choice of `off`, `15`, `30`, `chapter`, default the current timer; only if the transport has `setSleep` | none |
+| `player.next`, `player.prev` | none; only if the transport has them | `MediaTrackNext`, `Shift+N`; `MediaTrackPrevious`, `Shift+P` |
 
-Fills `group` with one button per option of a command whose param is a choice (`player.rate` by default) as a radio group, the param's `default` checked: `role="radiogroup"` named by the command, `role="radio"` buttons with `aria-checked` and one tab stop. Each label reads left to right, so "1.25×" keeps its order in right-to-left pages. The arrow keys move and select (following what you see in right-to-left rows), `Home` and `End` jump, and the player's own arrow shortcuts leave them alone.
+`cmd.invoke('player.seek', {time: 90})` seeks to 1:30; a shortcut can carry the same payload (`{keys: 'Shift+1', args: {rate: 1}}`). The rate is the transport's: to keep a speed across sessions, define a [preference](./?c=%2Fpreferences.md) and set the transport from it.
 
-On a phone, show the current rate as one button that opens the choices (a [menu](./?c=%2Fmenu.md) or a [select](./?c=%2Fselect.md)) and keep `radios` for desktop, as the demo does. Style the checked radio with something besides colour (`[role="radio"][aria-checked="true"]`).
+| Option | Default | Meaning |
+|---|---|---|
+| `commands` | required | The commands driver |
+| `prefix` | `player` | Command name prefix |
+| `when` | none | A `Cell<boolean>` every verb needs, in addition to a loaded transport (e.g. `flags.cell('player.visible')`) |
+| `focused` | none | A `Cell<boolean>`, true while focus is inside the player (`flags.track(el, 'player')`, then `flags.cell('player.focused')`). `Space`, the arrows and their Shift forms work only then; without it they stay unbound, so the page keeps them |
+| `skip` | `[10, 30]` | One step in seconds (back, forward) and the big step (Shift) |
+| `rates` | `RATES` | Options for `player.rate` |
+| `quick` | none | Nook quick priorities by verb, e.g. `{toggle: 99, seek: 85}` |
+| `keys` | defaults above | `false` for no keys, or per-verb overrides such as `{toggle: ['Space']}` |
+
+Labels are translated under the `x3ui.player-controls` i18n scope, and durations are formatted for the page's locale. Left and right are symmetric: the arrows, `J` and `L` all move 10 seconds, and Shift makes it 30. `Space` and the arrows are also how a page scrolls, so they act on the player only while focus is inside it; `K`, `J`, `L`, `Shift+N`, `Shift+P` and the hardware media keys work wherever the player is the active one. People can remap the keys in the [keymap](./?c=%2Fkeymap.md) editor. The usual [key rules](./?c=%2Fkey-bindings.md) apply: no shortcuts while typing in a field, a focused slider or radio keeps its arrow keys, and keys pause under a dialog.
 
 See also [Tooltips](./?c=%2Ftooltip.md).
