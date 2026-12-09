@@ -263,6 +263,16 @@ describe('search: commands, top hit and ">"', () => {
     expect(heads(p)).to.deep.equal(['Commands']);
   });
 
+  it('closed and opened again in the same turn (before the dialog\'s close event), it still finds commands', async () => {
+    cleanup.push(sp.commands.register({name: 't.go', label: 'Go there', run() {}}));
+    const p = mk({commands: true, presentation: 'dialog'});
+    for (let i = 0; i < 4; i++) {
+      p.open('>go there');
+      expect(await until(() => titles(p).includes('Go there')), `open ${i + 1}`).to.equal(true);
+      p.close(); // the close event is queued: the next open comes first
+    }
+  });
+
   it('accepting a command runs it with source "search" and closes; a command row never shows a switch, only its label', async () => {
     const ran = [];
     const on = cell(false);
