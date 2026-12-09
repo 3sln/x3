@@ -4081,10 +4081,10 @@ go-ahead.
   - **Device frame:** the Width label and its presets are one group that wraps its presets (never clips) at 320 px wide, 100% and 200% text.
   - **Tile tooltip:** below its tile, or beside it (`end`) on its section's last row, where the next section's heading is; never above. It is set when a tile is focused or hovered.
   - **Nook options panel:** Move nook uses `move` and Swipe sensitivity `speed`, as the grid does (test with real touch in Chromium, a real mouse in Firefox).
-  - **Decision (D-pending):** the tour's menu-step rule is: beside the target if a card fits; else a one-line bar in the largest free strip along the screen edge (the title opens the body, which is also the description); else the step shrinks the target by `cap(px)` until a strip fits; only then the old behaviour (cover all but what `reserve` names). **Why:** a card over a sheet's tiles hid the very thing the step explains on short and large-text screens. **Alternatives:** a small scrolling card over the sheet's bottom (covers content), always capping the sheet (shrinks a menu that has room).
-  - **Decision (D-pending):** the device frame's preset row wraps instead of compressing. **Why:** buttons keep their 44 px target at 200% text. **Alternatives:** shrink the buttons.
-  - **Decision (D-pending):** a tile's tooltip is placed per tile (below, or beside on a section's last row) from nook's menu through `data-tip-placement`; core's tooltip is unchanged. **Why:** the row below the quick items is the next heading, 24 px away, less than a tooltip is tall. **Alternatives:** always below (covers the next heading), always above (covers the tile's own heading).
-  - **Decision (D-pending):** raise `nook: menu` 5.9 -> 5.98 KB (5,970 B), `tutorial` 4.9 -> 4.94 (4,931 B), `tour` 9.35 -> 9.85 (9,845 B). **Why:** the fixes above, each measured. **Alternatives:** none cheaper without dropping a requested behaviour.
+  - **Decision (D394):**  the tour's menu-step rule is: beside the target if a card fits; else a one-line bar in the largest free strip along the screen edge (the title opens the body, which is also the description); else the step shrinks the target by `cap(px)` until a strip fits; only then the old behaviour (cover all but what `reserve` names). **Why:** a card over a sheet's tiles hid the very thing the step explains on short and large-text screens. **Alternatives:** a small scrolling card over the sheet's bottom (covers content), always capping the sheet (shrinks a menu that has room).
+  - **Decision (D395):**  the device frame's preset row wraps instead of compressing. **Why:** buttons keep their 44 px target at 200% text. **Alternatives:** shrink the buttons.
+  - **Decision (D396):**  a tile's tooltip is placed per tile (below, or beside on a section's last row) from nook's menu through `data-tip-placement`; core's tooltip is unchanged. **Why:** the row below the quick items is the next heading, 24 px away, less than a tooltip is tall. **Alternatives:** always below (covers the next heading), always above (covers the tile's own heading).
+  - **Decision (D397):**  raise `nook: menu` 5.9 -> 5.98 KB (5,970 B), `tutorial` 4.9 -> 4.94 (4,931 B), `tour` 9.35 -> 9.85 (9,845 B). **Why:** the fixes above, each measured. **Alternatives:** none cheaper without dropping a requested behaviour.
   - **Not done:** WebKit and a real device. The bar is not placed against a sheet that is still sliding in until it settles (it re-places as the sheet moves).
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -6109,6 +6109,26 @@ page flow; accent overuse broke "one accent per screen".
 ### D393 — P5.67: raise `nook: hint` 1.6 -> 1.8 KB (1,780 B), `touch` 8.95 -> 8.96 (8,957), `tutorial` 4.7 …
 **Decision**: raise `nook: hint` 1.6 -> 1.8 KB (1,780 B), `touch` 8.95 -> 8.96 (8,957), `tutorial` 4.7 -> 4.9 (4,878) and `tour` 8.3 -> 9.35 (9,345). **Why:** the fixes above, each measured. **Alternatives:** none cheaper without dropping a trial item.
 (Recorded in the P5.67 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D394 — P5.68: the tour's menu-step rule is: beside the target if a card fits; else a one-line bar in …
+**Decision**: the tour's menu-step rule is: beside the target if a card fits; else a one-line bar in the largest free strip along the screen edge (the title opens the body, which is also the description); else the step shrinks the target by `cap(px)` until a strip fits; only then the old behaviour (cover all but what `reserve` names). **Why:** a card over a sheet's tiles hid the very thing the step explains on short and large-text screens. **Alternatives:** a small scrolling card over the sheet's bottom (covers content), always capping the sheet (shrinks a menu that has room).
+(Recorded in the P5.68 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D395 — P5.68: the device frame's preset row wraps instead of …
+**Decision**: the device frame's preset row wraps instead of compressing. **Why:** buttons keep their 44 px target at 200% text. **Alternatives:** shrink the buttons.
+(Recorded in the P5.68 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D396 — P5.68: a tile's tooltip is placed per tile (below, or beside on a section's last row) from …
+**Decision**: a tile's tooltip is placed per tile (below, or beside on a section's last row) from nook's menu through `data-tip-placement`; core's tooltip is unchanged. **Why:** the row below the quick items is the next heading, 24 px away, less than a tooltip is tall. **Alternatives:** always below (covers the next heading), always above (covers the tile's own heading).
+(Recorded in the P5.68 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D397 — P5.68: raise `nook: menu` 5.9 -> 5.98 KB (5,970 B), `tutorial` 4.9 -> 4.94 (4,931 B), `tour` …
+**Decision**: raise `nook: menu` 5.9 -> 5.98 KB (5,970 B), `tutorial` 4.9 -> 4.94 (4,931 B), `tour` 9.35 -> 9.85 (9,845 B). **Why:** the fixes above, each measured. **Alternatives:** none cheaper without dropping a requested behaviour.
+(Recorded in the P5.68 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
