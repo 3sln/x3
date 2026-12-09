@@ -4203,10 +4203,10 @@ go-ahead.
   - **Palette lab:** `deck/dev/palette-lab.html`, dev-only like the nook lab (under `dev/**`, so out of the card list and the build). Same specimen under A, B and C, light and dark: buttons, a focused button and field, a selected row, switches, a progress bar, a toast of each kind (the real toast sheet), an error field, the nook handle (drawn with its tokens), `x3ui-select`, a link, and each palette's contrast and hue-gap figures. A More contrast toggle; forced colours through DevTools. Documented in CONTRIBUTING.md.
   - **Feedback form:** the "Take a screenshot first, then add it here." line under Add screenshot is gone, with its `aria-describedby`, its CSS (`.x3fb-hint`), its source entry and all 24 catalogues (template 406 messages).
   - **Screenshots** (`.claude/coord/review/palette/`): `before-*` and `after-*` for overview, buttons (the install demo), toast, select, nook, feedback and theming, light and dark; `lab.png`, `lab-more.png`, `lab-forced.png`. The deck's own chrome (sidebar, page ground) is deck's warm palette, not ours; it now sits beside slate demo panels.
-  - **Decision (D-pending):** the default seeds are light `oklch(98.6% 0.004 265)` + `oklch(52% 0.2 275)`, dark `oklch(18.5% 0.006 265)` + `oklch(72% 0.13 275)` (candidate A, indigo), with the token values above. **Why:** see "Default" above. **Alternatives:** B blue (generic, near info), C violet (in the lab for comparison).
-  - **Decision (D-pending):** info hue 245 -> 220. **Why:** 40° from every logo accent. **Alternatives:** keep 245 and limit accents to hues past 285 (rules out the logo's blue and indigo).
-  - **Decision (D-pending):** `accent-soft` chroma `× 0.25` capped at 0.05 for every theme. **Why:** "the highlight colour looks like errors"; a selection is a tint. **Alternatives:** tune only the default's seeds (the soft chroma follows the accent's, so a vivid accent always gave a loud tint).
-  - **Decision (D-pending):** `--x3-brand-gradient` is baked with the default declarations only and runs top to bottom. **Why:** a brand constant, not a derived colour; fits core's budget. **Alternatives:** a static token in `tokens.js` (hand-written core, outside "generated values only"), the logo's 161° angle (+3 B over the limit).
+  - **Decision (D430):**  the default seeds are light `oklch(98.6% 0.004 265)` + `oklch(52% 0.2 275)`, dark `oklch(18.5% 0.006 265)` + `oklch(72% 0.13 275)` (candidate A, indigo), with the token values above. **Why:** see "Default" above. **Alternatives:** B blue (generic, near info), C violet (in the lab for comparison).
+  - **Decision (D431):**  info hue 245 -> 220. **Why:** 40° from every logo accent. **Alternatives:** keep 245 and limit accents to hues past 285 (rules out the logo's blue and indigo).
+  - **Decision (D432):**  `accent-soft` chroma `× 0.25` capped at 0.05 for every theme. **Why:** "the highlight colour looks like errors"; a selection is a tint. **Alternatives:** tune only the default's seeds (the soft chroma follows the accent's, so a vivid accent always gave a loud tint).
+  - **Decision (D433):**  `--x3-brand-gradient` is baked with the default declarations only and runs top to bottom. **Why:** a brand constant, not a derived colour; fits core's budget. **Alternatives:** a static token in `tokens.js` (hand-written core, outside "generated values only"), the logo's 161° angle (+3 B over the limit).
   - **Tests:** theme node tests: new hue-gap test (3 candidates × 2 schemes × 2 levels), default palette values and slate chroma, brand gradient baked in `defaultDecls` and absent from `themeCss`; feedback DOM tests expect no hint and no `aria-describedby`; the preferences demo test reads the sample page's colours as token colours (light text on dark, dark on light, white default tint). Final run after rebasing onto 86447a9: node 335 passed, Bun 335 passed, DOM Chromium 1752 passed, Firefox 1726 passed and 25 skipped (WebKit unavailable locally).
   - **Not done:** WebKit; a real-device look at the indigo on phone screens; tomo and plume keep the slate default greys (see above).
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
@@ -6412,6 +6412,26 @@ page flow; accent overuse broke "one accent per screen".
 ### D429 — P5.72: budgets, measured against origin/main f52ee9e: `nook: menu` 6.63 -> 7.28 KB (7,271 B …
 **Decision**: budgets, measured against origin/main f52ee9e: `nook: menu` 6.63 -> 7.28 KB (7,271 B, +650): the list CSS, the switch, layout and scroll keeping, list keys, the narrow-row shortcut rule; within budget: `nook` 10,278 -> 10,307 (+29, the preference), `nook: options` 1,952 -> 1,970 (+18). Core unchanged (27,529 B). **Alternatives:** none cheaper without dropping a requested part (the switch drawing and the shortcut are about 150 B).
 (Recorded in the P5.72 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D430 — P5.78: the default seeds are light `oklch(98.6% 0.004 265)` + `oklch(52% 0.2 275)`, dark …
+**Decision**: the default seeds are light `oklch(98.6% 0.004 265)` + `oklch(52% 0.2 275)`, dark `oklch(18.5% 0.006 265)` + `oklch(72% 0.13 275)` (candidate A, indigo), with the token values above. **Why:** see "Default" above. **Alternatives:** B blue (generic, near info), C violet (in the lab for comparison).
+(Recorded in the P5.78 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D431 — P5.78: info hue 245 -> …
+**Decision**: info hue 245 -> 220. **Why:** 40° from every logo accent. **Alternatives:** keep 245 and limit accents to hues past 285 (rules out the logo's blue and indigo).
+(Recorded in the P5.78 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D432 — P5.78: `accent-soft` chroma `× 0.25` capped at 0.05 for every …
+**Decision**: `accent-soft` chroma `× 0.25` capped at 0.05 for every theme. **Why:** "the highlight colour looks like errors"; a selection is a tint. **Alternatives:** tune only the default's seeds (the soft chroma follows the accent's, so a vivid accent always gave a loud tint).
+(Recorded in the P5.78 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D433 — P5.78: `--x3-brand-gradient` is baked with the default declarations only and runs top to …
+**Decision**: `--x3-brand-gradient` is baked with the default declarations only and runs top to bottom. **Why:** a brand constant, not a derived colour; fits core's budget. **Alternatives:** a static token in `tokens.js` (hand-written core, outside "generated values only"), the logo's 161° angle (+3 B over the limit).
+(Recorded in the P5.78 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
