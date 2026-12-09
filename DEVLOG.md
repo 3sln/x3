@@ -4503,11 +4503,11 @@ go-ahead.
   - **The banner and the tour with a hidden handle.** The frame never loads the banner while the handle is hidden, and an open banner closes (without storing `hinted`) when the person hides the handle; it comes back if they bring the handle back before finding the nook. The tour leaves out its built-in steps that press the handle: touch `tap` and `hold`, desktop `tap` (the menu step opens the menu itself); the swipe and key steps stay.
   - **The safe-area hook:** core's `--x3-inset-*` tokens (`env(safe-area-inset-*, 0px)` on `:root` in the tokens layer) already are the hook the brief asked for, so no `--x3-safe-*` was added. The handle's CSS read them already; the tap and swipe zones' probe (`zone.js insetsOf`) read `env()` directly and now reads `--x3-inset-*`, so emulated or overridden insets move the zones with the dot. The card says in one line to set `--x3-inset-*` on the root to emulate or override the safe area.
   - **Decision (D-pending): core's `--x3-inset-*` is the safe-area override, not new `--x3-safe-*` properties.** **Why:** the brief's own fallback ("if core already has a safe-area hook, use it"); one name for the safe area across the system (sheets, toasts and the tour read it too), so an emulated inset moves them as well. **Alternatives:** `--x3-safe-*` read by the nook only (two names for one thing).
-  - **Decision (D-pending): an inner mark on the small dot.** A 6 px centre dot in `--x3-bg` (a radial gradient in the fill). **Why:** in the close-ups (light and dark, `after-*-close.png`) the plain disc read as a stray blob or a scrollbar end; with the centre it reads as a control and stays quiet. **Alternatives:** none (plain disc); the `nook` icon at ~12 px (not tried).
-  - **Decision (D-pending): 22 px.** The middle of the brief's 20–24 px. **Alternatives:** 20 or 24 px.
-  - **Decision (D-pending): a hidden handle is the dot's box with `visibility:hidden`, not `display:none`.** **Why:** everything that measures from the handle (the swipe zone, the menus' placement, the hold strip, the move flow, `nook.handle` as the "live" signal for commands) keeps working unchanged; `visibility` also takes it out of hit testing and the accessibility tree. **Alternatives:** no element and a separate anchor point for each consumer.
-  - **Decision (D-pending): the tour drops its handle-press steps for a hidden handle** (touch tap and hold, desktop click). **Why:** the brief's "or skip the handle step"; a spotlight on nothing teaches nothing. **Alternatives:** keep them pointed at the empty spot.
-  - **Decision (D-pending): the demo phone frame emulates a phone's safe area and display corner.** `device.js`: the screen's radius is 44 px (was 20; the bezel 52, was 28) and the screen clips to it; the page inside gets `--x3-inset-*` on its root: portrait top 47 (the island), bottom 34 (the home indicator), sides 0; landscape sides 47, bottom 21, top 0 (re-applied on Rotate). Every phone demo gets it (nook, nook touch, the lab, preferences), so sheets and toasts inside them pad for it too. **Why:** the values an iPhone-class phone reports; with them a corner dot sits inside the 44 px corner, as on the device. **Alternatives:** keep 20 px and no insets.
+  - **Decision (D520):** an inner mark on the small dot. A 6 px centre dot in `--x3-bg` (a radial gradient in the fill). **Why:** in the close-ups (light and dark, `after-*-close.png`) the plain disc read as a stray blob or a scrollbar end; with the centre it reads as a control and stays quiet. **Alternatives:** none (plain disc); the `nook` icon at ~12 px (not tried).
+  - **Decision (D521):** 22 px. The middle of the brief's 20–24 px. **Alternatives:** 20 or 24 px.
+  - **Decision (D522):** a hidden handle is the dot's box with `visibility:hidden`, not `display:none`. **Why:** everything that measures from the handle (the swipe zone, the menus' placement, the hold strip, the move flow, `nook.handle` as the "live" signal for commands) keeps working unchanged; `visibility` also takes it out of hit testing and the accessibility tree. **Alternatives:** no element and a separate anchor point for each consumer.
+  - **Decision (D523):** the tour drops its handle-press steps for a hidden handle (touch tap and hold, desktop click). **Why:** the brief's "or skip the handle step"; a spotlight on nothing teaches nothing. **Alternatives:** keep them pointed at the empty spot.
+  - **Decision (D524):** the demo phone frame emulates a phone's safe area and display corner. `device.js`: the screen's radius is 44 px (was 20; the bezel 52, was 28) and the screen clips to it; the page inside gets `--x3-inset-*` on its root: portrait top 47 (the island), bottom 34 (the home indicator), sides 0; landscape sides 47, bottom 21, top 0 (re-applied on Rotate). Every phone demo gets it (nook, nook touch, the lab, preferences), so sheets and toasts inside them pad for it too. **Why:** the values an iPhone-class phone reports; with them a corner dot sits inside the 44 px corner, as on the device. **Alternatives:** keep 20 px and no insets.
   - [ ] **Signed off** (@raystubbs) (the demo frame's emulated safe area; the hidden handle's tour steps)
   - **Banner:** the tail aims at the dot's centre, clamped clear of the banner's own radius (~17 px off at a bottom corner, was ~25 from the sliver), still over the tap zone; with an emulated safe area it follows the dot (test). It still keeps clear of the app's bars (existing tests).
   - **Demos and docs:** "sliver" → "dot" in the three nook demos' hints and CONTRIBUTING's checklist (standard → large; a new item for the hidden handle). `deck/nook.md`: the `handle` option line became the person's choice (small, large, hidden; the banner does not show while hidden), the inset gotcha's word, and one gotcha line on `--x3-inset-*` as the way to emulate or override the safe area.
@@ -7163,6 +7163,31 @@ page flow; accent overuse broke "one accent per screen".
 ### D519 — P5.77: the dialog demo shows undo, not `ui.confirm`; the card keeps confirm for an irreversible …
 **Decision**: the dialog demo shows undo, not `ui.confirm`; the card keeps confirm for an irreversible action. **Why:** undo over confirm; asking and then offering Restore contradicted itself.
 (Recorded in the P5.77 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D520 — P5.88: an inner mark on the small dot. A 6 px centre dot in `--x3-bg` (a radial gradient in the …
+**Decision**: an inner mark on the small dot. A 6 px centre dot in `--x3-bg` (a radial gradient in the fill). **Why:** in the close-ups (light and dark, `after-*-close.png`) the plain disc read as a stray blob or a scrollbar end; with the centre it reads as a control and stays quiet. **Alternatives:** none (plain disc); the `nook` icon at ~12 px (not tried).
+(Recorded in the P5.88 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D521 — P5.88: 22 px. The middle of the brief's 20–24 px. **Alternatives:** 20 or 24 …
+**Decision**: 22 px. The middle of the brief's 20–24 px. **Alternatives:** 20 or 24 px.
+(Recorded in the P5.88 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D522 — P5.88: a hidden handle is the dot's box with `visibility:hidden`, not …
+**Decision**: a hidden handle is the dot's box with `visibility:hidden`, not `display:none`. **Why:** everything that measures from the handle (the swipe zone, the menus' placement, the hold strip, the move flow, `nook.handle` as the "live" signal for commands) keeps working unchanged; `visibility` also takes it out of hit testing and the accessibility tree. **Alternatives:** no element and a separate anchor point for each consumer.
+(Recorded in the P5.88 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D523 — P5.88: the tour drops its handle-press steps for a hidden handle (touch tap and hold, desktop …
+**Decision**: the tour drops its handle-press steps for a hidden handle (touch tap and hold, desktop click). **Why:** the brief's "or skip the handle step"; a spotlight on nothing teaches nothing. **Alternatives:** keep them pointed at the empty spot.
+(Recorded in the P5.88 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D524 — P5.88: the demo phone frame emulates a phone's safe area and display corner. `device.js`: the …
+**Decision**: the demo phone frame emulates a phone's safe area and display corner. `device.js`: the screen's radius is 44 px (was 20; the bezel 52, was 28) and the screen clips to it; the page inside gets `--x3-inset-*` on its root: portrait top 47 (the island), bottom 34 (the home indicator), sides 0; landscape sides 47, bottom 21, top 0 (re-applied on Rotate). Every phone demo gets it (nook, nook touch, the lab, preferences), so sheets and toasts inside them pad for it too. **Why:** the values an iPhone-class phone reports; with them a corner dot sits inside the 44 px corner, as on the device. **Alternatives:** keep 20 px and no insets.
+(Recorded in the P5.88 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
