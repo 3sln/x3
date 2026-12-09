@@ -181,6 +181,8 @@ const PT = {
     'Step {current} of {total}': 'Passo {current} de {total}',
   },
   'x3ui.tutorial': {
+    "Swipe in, then turn toward the middle of the screen for the groups. Slide to one, then inward again for its items.": "Deslize para dentro e depois vire em direção ao meio do ecrã para ver os grupos. Deslize até um e depois novamente para dentro para ver os itens dele.",
+    "Swipe from the nook toward the middle of the screen for your quick items. Slide to one and let go to run it.": "Deslize do nook em direção ao meio do ecrã para ver os seus itens rápidos. Deslize até um e solte para o executar.",
     'Click the nook, or press {keys}, to open the menu.': 'Clique no nook ou prima {keys} para abrir o menu.',
     'Hold the nook until the ring fills, then drag it to another spot and let go.': 'Mantenha o nook premido até o anel ficar completo, arraste-o para outra posição e solte.',
     'Hold {alt} to see your quick items numbered. {keys} runs one without opening anything.': 'Mantenha {alt} premida para ver os seus itens rápidos numerados. {keys} executa um sem abrir nada.',
@@ -188,8 +190,6 @@ const PT = {
     'Press {keys} to step through the groups. {open} opens one, Backspace goes back. The list stays open: try it, then choose Next.': 'Prima {keys} para percorrer os grupos. {open} abre um e Retrocesso volta. A lista continua aberta: experimente e escolha Seguinte.',
     'Press {keys} to step through your quick items. Type to narrow them down, Enter runs one. The list stays open: try it, then choose Next.': 'Prima {keys} para percorrer os seus itens rápidos. Escreva para filtrar; Enter executa um. A lista continua aberta: experimente e escolha Seguinte.',
     'Show the tour': 'Ver a visita guiada',
-    'Swipe from the nook toward the middle of the screen, along the edge, for your quick items. Slide to one and let go to run it.': 'Deslize do nook em direção ao meio do ecrã, ao longo da margem, para ver os seus itens rápidos. Deslize até um e solte para o executar.',
-    'Swipe straight toward the middle of the screen, up or down, for the groups. Slide inward to open one.': 'Deslize a direito em direção ao meio do ecrã, para cima ou para baixo, para ver os grupos. Deslize para dentro para abrir um.',
     'The arrow keys move between items. Start typing to search, press Backspace to go back and Escape to close.': 'As setas movem entre os itens. Comece a escrever para pesquisar, prima Retrocesso para voltar e Esc para fechar.',
     'This is the nook. Tap it to open the menu: everything this app can do.': 'Este é o nook. Toque nele para abrir o menu: tudo o que esta app pode fazer.',
     'Want a quick tour of the nook?': 'Quer fazer uma visita rápida ao nook?',

@@ -276,7 +276,7 @@ describe('nook tour: the steps', function () {
 
   it('the medium decides the steps, by input capability: touch gets the swipes, desktop the shortcuts', async () => {
     const t = await rig({kind: 'touch'});
-    expect(t.nook.drivers.tutorial.steps(t.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'down', 'diagonal', 'move']);
+    expect(t.nook.drivers.tutorial.steps(t.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'turn', 'move']);
     const d = await rig({kind: 'desktop'});
     expect(d.nook.drivers.tutorial.steps(d.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'down', 'digits', 'find', 'move']);
     expect(medium({env: () => ({touch: true})}), 'one function chooses').to.equal('touch');
@@ -284,10 +284,10 @@ describe('nook tour: the steps', function () {
     t.f.tour();
     await until(t.showing);
     expect(t.title()).to.equal('Tap the nook');
-    expect(t.q('[part=count]').textContent).to.match(/Step 1 of 6/);
+    expect(t.q('[part=count]').textContent).to.match(/Step 1 of 5/);
   });
 
-  it('touch: doing the gesture advances the step (tap, then a swipe across), with Next always there', async () => {
+  it('touch: doing the gesture advances the step (tap, a swipe in, then a turn), with Next always there', async () => {
     const r = await rig({kind: 'touch', touchLayer: true});
     await r.f.setPref({hinted: true});
     r.f.tour();
@@ -300,7 +300,7 @@ describe('nook tour: the steps', function () {
     await input('up', m.x, m.y);
     expect(await until(() => r.title() === 'The menu'), 'a tap opened the menu and the step moved on ').to.equal(true);
     r.click('next');
-    expect(await until(() => r.title() === 'Swipe across')).to.equal(true);
+    expect(await until(() => r.title() === 'Swipe in')).to.equal(true);
     expect(r.menu().open).to.equal(false);
     await until(() => r.q('.x3tour-finger'));
     expect(r.q('.x3tour-finger'), 'the finger path loops').to.not.equal(null);
@@ -316,20 +316,14 @@ describe('nook tour: the steps', function () {
     for (let i = 1; i <= 8; i++) await input('move', p.x - i * 14, p.y);
     expect(r.f.trace, 'the nook is asked for its swipe trace while the step waits').to.equal(true);
     await input('up', p.x - 8 * 14, p.y);
-    expect(await until(() => r.title() === 'Swipe up or down'), 'the swipe advanced it').to.equal(true);
-    // straight up, toward the middle: the groups
+    expect(await until(() => r.title() === 'Then turn'), 'the swipe advanced it').to.equal(true);
+    // in, then up toward the middle: the groups (letting go on one opens the menu, which the next step shuts)
     await sleep(300);
     await input('down', p.x, p.y);
-    for (let i = 1; i <= 8; i++) await input('move', p.x, p.y - i * 14);
-    await input('up', p.x, p.y - 8 * 14);
-    expect(await until(() => r.title() === 'Swipe diagonally'), 'the vertical swipe advanced it').to.equal(true);
-    await sleep(400);
-    expect(r.title(), 'the menu a release on a group opened does not advance the diagonal step').to.equal('Swipe diagonally');
-    expect(r.menu()?.open ?? false, 'and it is shut again').to.equal(false);
-    await input('down', p.x, p.y);
-    for (let i = 1; i <= 8; i++) await input('move', p.x - i * 12, p.y - i * 12);
-    await input('up', p.x - 8 * 12, p.y - 8 * 12);
-    expect(await until(() => r.title() === 'Move the nook'), 'the diagonal swipe advanced it').to.equal(true);
+    for (let i = 1; i <= 3; i++) await input('move', p.x - i * 14, p.y);
+    for (let i = 1; i <= 6; i++) await input('move', p.x - 42, p.y - i * 14);
+    await input('up', p.x - 42, p.y - 6 * 14);
+    expect(await until(() => r.title() === 'Move the nook'), 'the turn advanced it').to.equal(true);
     expect(r.f.trace, 'the trace is switched off again when the swipe steps are left').to.equal(undefined);
   });
 });
@@ -494,7 +488,7 @@ describe('nook tour: trial round 2', function () {
       if (text) r.doc.documentElement.style.fontSize = text;
       await frames(3);
       const ids = r.tut.steps(r.f).map(s => s.id);
-      expect(ids.length).to.be.above(5);
+      expect(ids.length).to.be.above(4);
       for (const id of ids) {
         r.f.tour(id);
         expect(await until(() => r.showing() && r.q('[part=body]') && !r.callout().hidden), `${id}: shown`).to.equal(true);

@@ -67,19 +67,19 @@ export function tutorial(options = {}) {
       if (t.options) return () => menu()?.querySelector('.opt');
       return () => frame.handle;
     };
-    /** A rectangle around the handle's mark as far as a swipe may start from it (the swipe zone, when the frame has one). */
+    /** A rectangle around the handle's mark as far as a swipe may start from it (the swipe zone: on at the corner and side spots unless `off`). */
     const reach = () => {
-      const c = mark(), h = frame.handle?.getBoundingClientRect();
+      const c = mark(), h = frame.handle?.getBoundingClientRect(), v = frame.getAttribute('swipe-zone');
       if (!c || !h) return null;
-      const z = frame.hasAttribute('swipe-zone') ? parseFloat(frame.getAttribute('swipe-zone')) || 72 : 0;
+      const z = v === 'off' || !inwardOf(frame.position).x ? 0 : parseFloat(v) || Math.min(200, 0.45 * Math.min(win.innerWidth, win.innerHeight)); // zone.js `radiusFor`
       return {rect: z ? {left: c.x - z, top: c.y - z, right: c.x + z, bottom: c.y + z} : h};
     };
-    /** Where a finger travels from the mark for a swipe `across`, `down` (up or down: toward the middle) or `diagonal`. */
+    /** Where a finger travels from the mark: `in` (toward the middle along the edge's inward axis), then `turn` (from there, toward the middle across it). */
     const along = kind => () => {
       const c = mark();
       if (!c) return null;
       const i = inwardOf(frame.position), sx = i.x || (c.x < win.innerWidth / 2 ? 1 : -1), sy = i.y || (c.y < win.innerHeight / 2 ? 1 : -1);
-      const d = kind === 'across' ? [150, 0] : kind === 'down' ? [0, 150] : [110, 110];
+      const d = i.x ? (kind === 'in' ? [150, 0] : [150, 120]) : kind === 'in' ? [0, 150] : [120, 150];
       return {x: Math.max(8, Math.min(win.innerWidth - 8, c.x + sx * d[0])), y: Math.max(8, Math.min(win.innerHeight - 8, c.y + sy * d[1]))};
     };
 
@@ -102,16 +102,16 @@ export function tutorial(options = {}) {
     };
     const opened = (...views) => Object.assign(when('x3ui-nook-open', e => views.includes(e.detail?.view)), {menu: views.includes('menu')});
     /**
-     * A swipe of this kind (`'quick'`, `'groups'` or `'menu'`: the diagonal), finished: the touch layer's own trace says what the recogniser
-     * decided. A swipe that lets go on an item or group runs it or opens the menu after the step has moved on, which is why the menu
-     * is not what the groups and diagonal steps wait for.
+     * A swipe that reached this level (`'quick'` or `'groups'`), finished: the touch layer's own trace says what the recogniser decided.
+     * A swipe that lets go on an item or a group runs it or opens the menu after the step has moved on, which is why the menu is not what
+     * the steps wait for.
      */
     const swiped = kind => ctx => {
       const was = frame.trace;
       frame.trace = true;
       ctx.signal.addEventListener('abort', () => { frame.trace = was; });
       let seen = false;
-      when('x3ui-nook-trace', e => { if (kind === 'menu' ? e.detail.phase === 'menu' : e.detail.strip === kind) seen = true; return seen && e.detail.end !== undefined; })(ctx);
+      when('x3ui-nook-trace', e => { if (e.detail.level === kind) seen = true; return seen && e.detail.end !== undefined; })(ctx);
     };
     const moved = ctx => { const at = frame.position; when('x3ui-nook-change', () => frame.position !== at)(ctx); };
 
@@ -136,9 +136,8 @@ export function tutorial(options = {}) {
     const defaults = m => (m === 'touch' ? [
       {id: 'tap', target: {handle: true}, far: {handle: true}, title: () => T('Tap the nook'), body: () => T('This is the nook. Tap it to open the menu: everything this app can do.'), listen: opened('menu')},
       {id: 'menu', target: {menu: true}, far: {handle: true}, placement: 'top', title: () => T('The menu'), body: () => T('Your quick items are on top, then everything else in groups. Press and hold an item to pin it as a quick item.')},
-      {id: 'across', target: reach, gesture: along('across'), far: {handle: true}, avoid: [swipeBox('across')], title: () => T('Swipe across'), body: () => T('Swipe from the nook toward the middle of the screen, along the edge, for your quick items. Slide to one and let go to run it.'), listen: swiped('quick')},
-      {id: 'down', target: reach, gesture: along('down'), far: {handle: true}, avoid: [swipeBox('down')], title: () => T('Swipe up or down'), body: () => T('Swipe straight toward the middle of the screen, up or down, for the groups. Slide inward to open one.'), listen: swiped('groups')},
-      {id: 'diagonal', target: reach, gesture: along('diagonal'), far: {handle: true}, avoid: [swipeBox('diagonal')], title: () => T('Swipe diagonally'), body: () => T('Swipe toward the middle at an angle to open the menu.'), listen: swiped('menu')},
+      {id: 'across', target: reach, gesture: along('in'), far: {handle: true}, avoid: [swipeBox('in')], title: () => T('Swipe in'), body: () => T('Swipe from the nook toward the middle of the screen for your quick items. Slide to one and let go to run it.'), listen: swiped('quick')},
+      {id: 'turn', target: reach, gesture: along('in'), annotations: [{type: 'arrow', from: along('in'), to: along('turn')}], far: {handle: true}, avoid: [swipeBox('turn')], title: () => T('Then turn'), body: () => T('Swipe in, then turn toward the middle of the screen for the groups. Slide to one, then inward again for its items.'), listen: swiped('groups')},
       {id: 'move', target: reach, gesture: true, far: {handle: true}, title: () => T('Move the nook'), body: () => T('Hold the nook until the ring fills, then drag it to another spot and let go.'), listen: moved},
     ] : [
       {id: 'tap', target: {handle: true}, keys: allow('nook.menu'), title: () => T('Open the menu'), body: () => T('Click the nook, or press {keys}, to open the menu.', {keys: show('nook.menu')}), listen: opened('menu')},

@@ -68,14 +68,13 @@ async function release(f, i) {
   await input('move', slotX(f, i), c.y);
   await input('up', slotX(f, i), c.y);
 }
-/** Swipe onto slot i, rest, slide up to `lift`: the drag presentation starts there. Resolves {x, y0}. */
-async function arm(f, i, lift = FAST.lift + 10) {
+/** Swipe onto slot i, then turn up to `lift`: the drag presentation starts there. Resolves {x, y0}. */
+async function arm(f, i, lift = TH.turn + 10) {
   const c = centre(f);
   await input('down', c.x, c.y);
   for (const d of [12, 24, 36]) await input('move', c.x - d, c.y);
   const x = slotX(f, i);
   await input('move', x, c.y);
-  await sleep(FAST.dwell + 80);
   await input('move', x, c.y - lift);
   return {x, y0: c.y - lift};
 }
@@ -98,7 +97,7 @@ before(async () => { await input('down', 5, 5); await input('up', 5, 5); await s
 describe('fast paths: the drag presentation (touch)', () => {
   it('picks by travel from where the drag began, not by what is under the finger: two different starts, the same pick', async () => {
     const f = await ready(mount());
-    for (const lift of [FAST.lift + 10, FAST.lift + 60]) {
+    for (const lift of [TH.turn + 10, TH.turn + 60]) {
       speed.setValue(1);
       ran.length = 0;
       const {x, y0} = await arm(f, 0, lift);
@@ -129,11 +128,14 @@ describe('fast paths: the drag presentation (touch)', () => {
     expect(speed.getValue()).to.equal(1);
   });
 
-  it('several params have no drag control: letting go opens their panel', async () => {
+  it('several params have no drag control: letting go on it opens their panel', async () => {
     const f = await ready(mount());
-    const {x, y0} = await arm(f, 2);
-    expect(f.root.querySelector('.ml .c').textContent).to.contain('Let go to choose');
-    await input('up', x, y0);
+    const c = centre(f);
+    await input('down', c.x, c.y);
+    for (const d of [12, 24, 36]) await input('move', c.x - d, c.y);
+    await input('move', slotX(f, 2), c.y);
+    expect(f.root.querySelector('.ml .c').textContent).to.equal('Let go to run Sleep timer');
+    await input('up', slotX(f, 2), c.y);
     expect(await until(() => !!pop(f)?.matches('form'))).to.equal(true);
   });
 
@@ -169,8 +171,8 @@ describe('fast paths: the drag presentation (touch)', () => {
     await input('move', x, y0 + (FAST.dead + 4)); // a row down from the current option (1×, level with the finger): 0.75×
     await input('up', x, y0 + (FAST.dead + 4));
     expect(await until(() => log.some(d => d.end))).to.equal(true);
-    expect(log.some(d => d.phase === 'strip' && d.slot === 0)).to.equal(true);
-    expect(log.find(d => d.expand)?.expand).to.equal('drag');
+    expect(log.some(d => d.phase === 'level' && d.level === 'quick' && d.slot === 0)).to.equal(true);
+    expect(log.some(d => d.open === 'control'), 'the control opened').to.equal(true);
     expect(log.some(d => d.target === 0)).to.equal(true);
     expect(log.at(-1)).to.include({end: 'commit', value: 0.75});
   });
@@ -290,8 +292,8 @@ describe('fast paths: tuning is data', () => {
       expect(pop(f)).to.equal(null);
     } finally { FAST.stripMax = was; }
   });
-  it('TH stays the recogniser\'s own (the strip still locks sideways)', () => {
-    expect(TH.band).to.equal(30);
+  it('TH stays the recogniser\'s own', () => {
+    expect([TH.band, TH.turn, TH.back, TH.slotW]).to.deep.equal([30, 40, 16, 56]);
   });
 });
 

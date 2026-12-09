@@ -104,32 +104,11 @@ export function placementOf(spot, rtl = false) {
   return `${toward}-${(s === 'right') !== rtl ? 'end' : 'start'}`;
 }
 
-/** The geometry of the strip along the edge a spot sits against, and `away` from it (the keyboard layer reads `away`). */
-export function basisOf(spot) {
-  const e = edgeOf(spot), s = sideOf(spot);
-  const away = {bottom: {x: 0, y: -1}, top: {x: 0, y: 1}, left: {x: 1, y: 0}, right: {x: -1, y: 0}}[e];
-  return {axis: e === 'left' || e === 'right' ? 'y' : 'x', dir: s === 'center' || e === 'left' || e === 'right' ? 0 : s === 'right' ? -1 : 1, away};
-}
-
 /**
  * Which way is inward along each screen axis at a spot: 1 (towards larger x or y), -1, or 0 for "either way"
  * (the axis that runs along the edge at an edge middle).
  */
 export const inwardOf = spot => ({x: {left: 1, right: -1}[sideOf(spot)] ?? 0, y: {top: 1, bottom: -1}[edgeOf(spot)] ?? 0});
-
-/**
- * The geometry of a touch swipe at a spot. Horizontal is always the quick items ('q': `axis` x), vertical always
- * the groups ('g': `axis` y), the diagonal between them the menu ('d': `away` is the unit vector into the screen).
- * `dir` is the strip's direction along its axis: inward, or (along the edge) the way the swipe `dx`, `dy` went.
- * `away` is where the strip's line and its options lie: inward across the strip (up when the spot has no vertical
- * inward, right when it has no horizontal one).
- */
-export function touchBasis(spot, kind, dx = 0, dy = 0) {
-  const i = inwardOf(spot), l = Math.hypot(i.x, i.y);
-  return kind === 'q' ? {axis: 'x', dir: i.x || Math.sign(dx) || 1, away: {x: 0, y: i.y || -1}}
-    : kind === 'g' ? {axis: 'y', dir: i.y || Math.sign(dy) || 1, away: {x: i.x || 1, y: 0}}
-    : {axis: 'x', dir: 0, away: {x: i.x / l, y: i.y / l}};
-}
 
 /**
  * Where a tap presentation (options, a panel) opens from a handle: the point on the handle's inward side

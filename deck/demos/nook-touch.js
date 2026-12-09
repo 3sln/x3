@@ -41,7 +41,7 @@ const PAGE = `
   .find[hidden]{display:none}
   .empty{color:var(--x3-fg-muted);padding:8px 4px}
 </style>
-<x3ui-nook-frame app="nook-touch-demo" default="on" swipe-zone>
+<x3ui-nook-frame app="nook-touch-demo" default="on">
   <div class="app">
     <header>Library</header>
     <div class="list"><input class="find" type="search" placeholder="Search your books" aria-label="Search your books" hidden><div class="books" style="display:grid;gap:10px"></div></div>
@@ -64,8 +64,8 @@ export default driver => {
     const {steps, narrate} = explain(container);
     container.append(steps(
       '<b>Tap</b> the nook, the quarter circle in the corner over the tab bar: the menu, with everything the app can do. <b>More</b> in the bar opens the same menu.',
-      '<b>Swipe along the edge</b> from the nook toward the middle: the quick strip shows above your finger. Slide to Back 15 seconds and let go. The seek bar you crossed doesn\'t move.',
-      '<b>Swipe diagonally</b> (up and toward the middle): the menu again. Swipe along the other edge for a strip up the side. Or rest on Speed in the strip, then slide up to pick a speed.',
+      '<b>Swipe in</b> from the nook (or near it) toward the middle: the quick items appear in a row at your finger. Slide to Back 15 seconds and let go. The seek bar you crossed doesn\'t move.',
+      '<b>Swipe in, then turn up</b>: the groups. Slide to one, then <b>inward again</b> for its items. Or swipe in to Speed and turn up to pick a speed. Moving back the way you came cancels.',
       '<b>Hold</b> the nook until the ring fills, then let go: the nook\'s own options. <b>Hold, then drag</b>: every spot is outlined and the nearest one lit; let go to place it. Each orientation keeps its own spot. The strip and the menu then run along the new edge.',
       '<b>Width</b>: 320 shows four quick items, 390 five (the last is a switch: Dark reading), 430 six. <b>Rotate</b> turns the phone on its side; <b>Open full size</b> shows it at real scale.'));
     const say = narrate();
@@ -141,12 +141,12 @@ export default driver => {
     preferences.define({id: 'view.dark', label: 'Dark reading', icon: 'dark', group: 'View', type: 'toggle', default: false, quick: 40}));
     // what just happened, in words (the commands themselves just change the app)
     const on = (t, type, fn) => { t.addEventListener(type, fn); offs.push(() => t.removeEventListener(type, fn)); };
-    on(commands, 'invoke', ({detail: d}) => d.source === 'strip' && say(`${commands.get(d.name).label} ran from the quick strip. ${d.name === 'player.back'
-      ? 'The seek bar never moved: a swipe that starts on the nook belongs to the nook until you lift your finger.' : 'Actions close the strip; switches keep it open.'}`));
+    on(commands, 'invoke', ({detail: d}) => d.source === 'strip' && say(`${commands.get(d.name).label} ran from the quick row. ${d.name === 'player.back'
+      ? 'The seek bar never moved: a swipe that starts on the nook belongs to the nook until you lift your finger.' : 'Letting go runs what is under your finger.'}`));
     const more = $('#more');
     more.addEventListener('click', () => n.openMenu({anchor: more}), {signal});
-    on(n.frame, 'x3ui-nook-change', () => { if (n.frame.position !== spot) { spot = n.frame.position; say(`Moved to the ${spot.replace('-center', ' edge').replace('-', ' ')}. Swipes now run along that edge, and the menu opens away from it.`); } });
-    on(n.frame, 'x3ui-nook-open', ({detail: {view}}) => view === 'menu' ? say('The menu: everything the app can do, grouped. A tap and a diagonal swipe both open it.')
+    on(n.frame, 'x3ui-nook-change', () => { if (n.frame.position !== spot) { spot = n.frame.position; say(`Moved to the ${spot.replace('-center', ' edge').replace('-', ' ')}. Swipes now go in from there, and the menu opens away from it.`); } });
+    on(n.frame, 'x3ui-nook-open', ({detail: {view}}) => view === 'menu' ? say('The menu: everything the app can do, grouped. A tap opens it, and so does letting go on a group.')
       : view === 'options' && say('Nook options: your own preferences for the nook (side, sensitivity, vibration). Apps can\'t add to it.'));
     let spot = n.frame?.position;
     paint();

@@ -1,18 +1,42 @@
-// Nook's swipe zone (lazy; the touch layer loads it while the frame has `swipe-zone`). A swipe that starts anywhere
-// within ZONE.radius of the handle's mark (and inside the visual viewport and the safe-area insets) can run the nook's
-// swipes, so the handle itself can shrink to what it shows and a tap in the zone reaches the app's own control.
+// Nook's swipe zone (lazy; the touch layer loads it at the corner and side spots unless the frame has `swipe-zone="off"`).
+// A swipe in that starts within the zone's radius of the handle's mark (and inside the visual viewport and the safe-area
+// insets) runs the nook's gesture, so the handle itself can shrink to what it shows and a tap in the zone reaches the app.
+// The radius is ZONE.share of the visual viewport's short side, at most ZONE.max px (a comfortable thumb arc), or the
+// attribute's number.
 //
-//   press in the zone       -> nothing is inspected beyond the start check; the page sees the press as usual
+//   press in the zone       -> scroll always wins: when anything under the finger scrolls sideways (the entry axis: an
+//                              element with overflow-x auto or scroll that overflows, the page, a pinch-zoomed viewport) or
+//                              takes horizontal panning away with `touch-action`, the zone yields (`yield` in the trace,
+//                              with `why`) and the page gets the touch untouched
 //   move past ZONE.jitter   -> a touch holds the page's scroll (a non-passive `touchmove`, added now, removed at the end)
-//   move past ZONE.claimAt  -> a nook swipe by direction (`classify`: quick items, groups or the menu): the pointer is
-//                              claimed and the touch layer's recogniser runs from here, anchored on the finger.
-//                              Anything else lets the scroll go (the claim point is a few px in) and stops watching
+//   move past ZONE.claimAt  -> a swipe in (`classify`): the pointer is claimed (unless another gesture owns it) and the touch
+//                              layer's recogniser runs from here. Anything else lets the scroll go and stops watching
 //
 // The always-on listeners are passive and on the window (capture); the one that can block the scroll lives only while a
 // touch that started in the zone does. A touch that starts on the handle or in a nook surface is left to them.
 import {claim} from '../../core/gesture.js';
 
-export const ZONE = {radius: 72, jitter: 3, claimAt: 8};
+export const ZONE = {share: 0.45, max: 200, jitter: 3, claimAt: 8};
+
+/** The default radius for a visual viewport `vv` ({w, h}). */
+export const radiusFor = vv => Math.min(ZONE.max, ZONE.share * Math.min(vv.w, vv.h));
+
+/**
+ * Why a press at the start of `path` (a composed path) must be left to the page for a horizontal swipe, or '': `scroll` (an
+ * element scrolls sideways), `touch-action` (an element handles horizontal panning itself), `page` (the document scrolls
+ * sideways) or `zoom` (the visual viewport is pinch-zoomed and pans).
+ */
+export function yieldsFor(path, win) {
+  const doc = win.document, cs = e => win.getComputedStyle(e), se = doc.scrollingElement;
+  for (const e of path) {
+    if (e.nodeType !== 1) continue;
+    const c = cs(e), ta = c.touchAction;
+    if (e !== se && /auto|scroll/.test(c.overflowX) && e.scrollWidth > e.clientWidth) return 'scroll';
+    if (ta && ta !== 'auto' && ta !== 'manipulation' && !ta.includes('pan-x')) return 'touch-action';
+  }
+  if (se && se.scrollWidth > se.clientWidth && ![doc.documentElement, doc.body].some(e => e && /hidden|clip/.test(cs(e).overflowX))) return 'page';
+  return (win.visualViewport?.scale ?? 1) > 1.01 ? 'zoom' : '';
+}
 
 /** Whether (x, y) is in the zone around (cx, cy): inside the radius, the visual viewport `vv` and clear of the side insets. */
 export const inZone = (x, y, cx, cy, r, vv, [il, ir] = [0, 0]) =>
@@ -26,7 +50,7 @@ export const inZone = (x, y, cx, cy, r, vv, [il, ir] = [0, 0]) =>
 export function zone(nook, {win, h, origin, busy, cb, classify}) {
   const doc = win.document;
   let Z = null, probe = null;
-  const radius = () => { const v = parseFloat(nook.getAttribute('swipe-zone')); return v > 0 ? v : ZONE.radius; };
+  const radius = () => { const v = parseFloat(nook.getAttribute('swipe-zone')); return v > 0 ? v : radiusFor(viewport()); };
   const trace = (what, d) => { if (nook.trace) nook.dispatchEvent(new win.CustomEvent('x3ui-nook-trace', {detail: {phase: 'zone', zone: what, x: Z?.x, y: Z?.y, x0: Z?.x0, y0: Z?.y0, blocked: !!Z?.blocked, r: radius(), c: origin(), ...d}})); };
   // the left and right safe-area insets the platform reports (nothing is excluded where it reports none)
   const insets = () => {
@@ -74,6 +98,8 @@ export function zone(nook, {win, h, origin, busy, cb, classify}) {
     if (e.composedPath().includes(nook.root)) return; // the handle's own press, or one in a nook surface
     const [cx, cy] = origin();
     if (!inZone(e.clientX, e.clientY, cx, cy, radius(), viewport(), insets())) return;
+    const why = yieldsFor(e.composedPath(), win);
+    if (why) return trace('yield', {why, x0: e.clientX, y0: e.clientY}); // scroll always wins: the page gets this touch untouched
     Z = {id: e.pointerId, type: e.pointerType, touch: e.pointerType === 'touch', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, phase: 'watch', claim: null, blocked: false};
     if (Z.touch) win.addEventListener('touchmove', tm, {passive: false, capture: true}); // added for this touch only
     trace('down');

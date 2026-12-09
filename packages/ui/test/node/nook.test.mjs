@@ -114,7 +114,7 @@ test('model: menu groups: live-here groups first, app groups in order, nook last
   assert.deepEqual(menuGroups(list, {only: new Set(['fmt.it'])}).map(x => x.label), ['Format', 'Nook'], 'a scope keeps nook\'s own');
 });
 
-import {SPOTS, orientationOf, resolveSpot, cornerOf, nearest, step, cycle, placementOf, basisOf, touchBasis, inwardOf, mirror, dockPoint, edgeOf} from '../../src/compositions/nook/position.js';
+import {SPOTS, orientationOf, resolveSpot, cornerOf, nearest, step, cycle, placementOf, inwardOf, mirror, dockPoint, edgeOf} from '../../src/compositions/nook/position.js';
 
 test('position: the spots are the four corners plus the middles of the two long edges', () => {
   assert.deepEqual(SPOTS.portrait.slice(4), ['left-center', 'right-center']);
@@ -160,30 +160,15 @@ test('position: menus open inward; the swipe geometry follows the edge', () => {
   assert.equal(placementOf('left-center'), 'right');
   assert.equal(placementOf('right-center'), 'left');
   assert.equal(placementOf('top-center'), 'bottom');
-  assert.deepEqual(basisOf('bottom-right'), {axis: 'x', dir: -1, away: {x: 0, y: -1}});
-  assert.deepEqual(basisOf('top-left'), {axis: 'x', dir: 1, away: {x: 0, y: 1}});
-  assert.deepEqual(basisOf('left-center'), {axis: 'y', dir: 0, away: {x: 1, y: 0}});
-  assert.deepEqual(basisOf('bottom-center'), {axis: 'x', dir: 0, away: {x: 0, y: -1}});
   assert.equal(edgeOf('top-right'), 'top');
   assert.deepEqual(dockPoint('left-center', {left: 0, top: 100, width: 48, height: 64}).dir, 'r');
 });
 
-test('touchBasis: horizontal is the quick strip, vertical the groups strip, the diagonal the menu, at every spot', () => {
+test('inwardOf: which way is inward on each axis at every spot', () => {
   assert.deepEqual(inwardOf('bottom-right'), {x: -1, y: -1});
   assert.deepEqual(inwardOf('top-left'), {x: 1, y: 1});
   assert.deepEqual(inwardOf('left-center'), {x: 1, y: 0}, 'an edge middle is free along its edge');
   assert.deepEqual(inwardOf('top-center'), {x: 0, y: 1});
-  assert.deepEqual(touchBasis('bottom-right', 'q'), {axis: 'x', dir: -1, away: {x: 0, y: -1}});
-  assert.deepEqual(touchBasis('top-right', 'g'), {axis: 'y', dir: 1, away: {x: -1, y: 0}});
-  assert.deepEqual(touchBasis('bottom-left', 'g'), {axis: 'y', dir: -1, away: {x: 1, y: 0}});
-  assert.deepEqual(touchBasis('left-center', 'q'), {axis: 'x', dir: 1, away: {x: 0, y: -1}}, 'across: inward; its options go up');
-  assert.deepEqual(touchBasis('left-center', 'g', 0, 5), {axis: 'y', dir: 1, away: {x: 1, y: 0}}, 'along the edge the swipe decides');
-  assert.equal(touchBasis('left-center', 'g', 0, -5).dir, -1);
-  assert.equal(touchBasis('bottom-center', 'q', -4, 0).dir, -1);
-  assert.deepEqual(touchBasis('bottom-center', 'g'), {axis: 'y', dir: -1, away: {x: 1, y: 0}});
-  const d = touchBasis('top-right', 'd').away;
-  assert.ok(Math.abs(d.x + Math.SQRT1_2) < 1e-12 && Math.abs(d.y - Math.SQRT1_2) < 1e-12);
-  assert.deepEqual(touchBasis('left-center', 'd').away, {x: 1, y: 0});
 });
 
 test('model: preferences with `quick` are nook items: ranked with the commands, grouped, carrying their field and value', async () => {
