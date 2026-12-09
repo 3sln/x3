@@ -4069,12 +4069,12 @@ go-ahead.
   - **Touch groups:** an expanded group's items run level with their chip (from the finger inward), the origin mark is hidden while resting on a chip (it shows again past the end of the items), the status keeps "Let go to open Go to, Slide inward" and letting go on the origin opens the group (it used to cancel while saying the opposite), the armed chip's caret sits where the others' do.
   - **Device frame:** at full size Close has a row of its own above the device (no spot is covered), the device scales down to fit a window smaller than it (320x640), a resize re-lays it out, and the width presets with their label wrap as one unit.
   - **Tests:** nook-tutorial (every step at 320x640 at 100% and 200%, 390x844 and the 704x416 desktop frame at 100% and 200%: card on screen, clear of its holes and of the menu, one row, whole labels, scrolling body; compact names; hold-Alt panel and Move nook caption never cover the card and nothing paints over it; the hint inside `--x3-app-inset-*`), nook-desktop (RTL hold panel both hands), nook-grid (no tooltip over the heading, no options tile, Move glyph, optional command), nook-mobile (level items, cancel mark, status, caret, origin opens the group, Nook group tiles), drivers (no `nook.enabled` where it cannot be turned off), device (Width label, Close row, scaled to fit at 320x640, rotated), shadow-rtl (the desktop demo's live settings; full size fits), node (`fitSpot`, icon vocabulary 96). Chromium and Firefox.
-  - **Decision (D-pending):** the tour stays topmost over nook surfaces by placing the card clear of them (`avoid`), not by raising the lease above them or by out-stacking them. **Why:** the lease already has the highest order, but a surface the nook shows later is above it in the top layer (and the overlay's re-raise only hears light-DOM `toggle`s); raising would put the tour's dim over the strip or panel the person is practising with. **Alternatives:** re-raise on every nook `toggle` (the dim then covers the gesture's strip), a second lease for the card alone.
-  - **Decision (D-pending):** an expanded group's items strip runs level with its chip, inward from the finger (supersedes D387's 64 px offset), and letting go on the strip's origin opens the group. **Why:** the trial found the offset strip disconnected from the chip and over the next chip; the quick-item drag controls already open level with the finger, so level is the same mechanic; the status said "Let go to open Go to" while letting go cancelled. **Alternatives:** keep 64 px (the trial's finding), start the strip beyond the chip column (the finger would have to travel its whole width).
-  - **Decision (D-pending):** one new semantic icon key `move` (Lucide `move`, Material `open_with`), 96 keys; core grows by the key's manifest entry (core 27,396 of 27,400 B). **Why:** the Move nook tile showed a bare dot grid (`drag`); no existing key says "move". **Alternatives:** reuse `expand` or `sort` (wrong meaning).
-  - **Decision (D-pending):** `nook.enabled` is registered by nook's settings driver while the frame is `optional` (its setting definition has `command: false`). **Why:** the setting's own command could not follow the frame's `optional`, so the keymap editor listed a dead on/off command. **Alternatives:** unlisting it in the keymap editor (a hack per consumer).
-  - **Decision (D-pending):** device frame full size scales to fit the window instead of scrolling. **Why:** at 320x640 the phone, its Close button and its bottom bar were off screen. **Alternatives:** offer only presets that fit.
-  - **Decision (D-pending):** raise `nook: hint` 1.6 -> 1.8 KB (1,780 B), `touch` 8.95 -> 8.96 (8,957), `tutorial` 4.7 -> 4.9 (4,878) and `tour` 8.3 -> 9.35 (9,345). **Why:** the fixes above, each measured. **Alternatives:** none cheaper without dropping a trial item.
+  - **Decision (D388):**  the tour stays topmost over nook surfaces by placing the card clear of them (`avoid`), not by raising the lease above them or by out-stacking them. **Why:** the lease already has the highest order, but a surface the nook shows later is above it in the top layer (and the overlay's re-raise only hears light-DOM `toggle`s); raising would put the tour's dim over the strip or panel the person is practising with. **Alternatives:** re-raise on every nook `toggle` (the dim then covers the gesture's strip), a second lease for the card alone.
+  - **Decision (D389):**  an expanded group's items strip runs level with its chip, inward from the finger (supersedes D387's 64 px offset), and letting go on the strip's origin opens the group. **Why:** the trial found the offset strip disconnected from the chip and over the next chip; the quick-item drag controls already open level with the finger, so level is the same mechanic; the status said "Let go to open Go to" while letting go cancelled. **Alternatives:** keep 64 px (the trial's finding), start the strip beyond the chip column (the finger would have to travel its whole width).
+  - **Decision (D390):**  one new semantic icon key `move` (Lucide `move`, Material `open_with`), 96 keys; core grows by the key's manifest entry (core 27,396 of 27,400 B). **Why:** the Move nook tile showed a bare dot grid (`drag`); no existing key says "move". **Alternatives:** reuse `expand` or `sort` (wrong meaning).
+  - **Decision (D391):**  `nook.enabled` is registered by nook's settings driver while the frame is `optional` (its setting definition has `command: false`). **Why:** the setting's own command could not follow the frame's `optional`, so the keymap editor listed a dead on/off command. **Alternatives:** unlisting it in the keymap editor (a hack per consumer).
+  - **Decision (D392):**  device frame full size scales to fit the window instead of scrolling. **Why:** at 320x640 the phone, its Close button and its bottom bar were off screen. **Alternatives:** offer only presets that fit.
+  - **Decision (D393):**  raise `nook: hint` 1.6 -> 1.8 KB (1,780 B), `touch` 8.95 -> 8.96 (8,957), `tutorial` 4.7 -> 4.9 (4,878) and `tour` 8.3 -> 9.35 (9,345). **Why:** the fixes above, each measured. **Alternatives:** none cheaper without dropping a trial item.
   - **Not done:** a real-device check (on-screen keyboard, rotation) and WebKit; the hint is nudged inside the app's insets after the place module sizes it, so it can sit farther from the handle than beside it when a tall bar is in between; at 200% text on a 320x640 phone the menu step's card is a small scrolling card above or below the quick items (the sheet leaves no more room), the menu's groups may be covered there.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
@@ -6069,6 +6069,36 @@ page flow; accent overuse broke "one accent per screen".
 ### D387 — P5.66: an expanded group's items strip is 64 px from the finger, not level with it or 92 px …
 **Decision**: an expanded group's items strip is 64 px from the finger, not level with it or 92 px away. **Why:** the trial wanted it beside the rested chip; level would run under the fingertip. **Alternatives:** level (covered), 92 px (the old rule).
 (Recorded in the P5.66 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D388 — P5.67: the tour stays topmost over nook surfaces by placing the card clear of them (`avoid`) …
+**Decision**: the tour stays topmost over nook surfaces by placing the card clear of them (`avoid`), not by raising the lease above them or by out-stacking them. **Why:** the lease already has the highest order, but a surface the nook shows later is above it in the top layer (and the overlay's re-raise only hears light-DOM `toggle`s); raising would put the tour's dim over the strip or panel the person is practising with. **Alternatives:** re-raise on every nook `toggle` (the dim then covers the gesture's strip), a second lease for the card alone.
+(Recorded in the P5.67 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D389 — P5.67: an expanded group's items strip runs level with its chip, inward from the finger …
+**Decision**: an expanded group's items strip runs level with its chip, inward from the finger (supersedes D387's 64 px offset), and letting go on the strip's origin opens the group. **Why:** the trial found the offset strip disconnected from the chip and over the next chip; the quick-item drag controls already open level with the finger, so level is the same mechanic; the status said "Let go to open Go to" while letting go cancelled. **Alternatives:** keep 64 px (the trial's finding), start the strip beyond the chip column (the finger would have to travel its whole width).
+(Recorded in the P5.67 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D390 — P5.67: one new semantic icon key `move` (Lucide `move`, Material `open_with`), 96 keys; core …
+**Decision**: one new semantic icon key `move` (Lucide `move`, Material `open_with`), 96 keys; core grows by the key's manifest entry (core 27,396 of 27,400 B). **Why:** the Move nook tile showed a bare dot grid (`drag`); no existing key says "move". **Alternatives:** reuse `expand` or `sort` (wrong meaning).
+(Recorded in the P5.67 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D391 — P5.67: `nook.enabled` is registered by nook's settings driver while the frame is `optional` (its …
+**Decision**: `nook.enabled` is registered by nook's settings driver while the frame is `optional` (its setting definition has `command: false`). **Why:** the setting's own command could not follow the frame's `optional`, so the keymap editor listed a dead on/off command. **Alternatives:** unlisting it in the keymap editor (a hack per consumer).
+(Recorded in the P5.67 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D392 — P5.67: device frame full size scales to fit the window instead of …
+**Decision**: device frame full size scales to fit the window instead of scrolling. **Why:** at 320x640 the phone, its Close button and its bottom bar were off screen. **Alternatives:** offer only presets that fit.
+(Recorded in the P5.67 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D393 — P5.67: raise `nook: hint` 1.6 -> 1.8 KB (1,780 B), `touch` 8.95 -> 8.96 (8,957), `tutorial` 4.7 …
+**Decision**: raise `nook: hint` 1.6 -> 1.8 KB (1,780 B), `touch` 8.95 -> 8.96 (8,957), `tutorial` 4.7 -> 4.9 (4,878) and `tour` 8.3 -> 9.35 (9,345). **Why:** the fixes above, each measured. **Alternatives:** none cheaper without dropping a trial item.
+(Recorded in the P5.67 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
