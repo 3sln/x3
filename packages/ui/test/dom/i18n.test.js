@@ -7,7 +7,7 @@ describe('i18n: locale from the DOM', () => {
   afterEach(() => host?.remove());
 
   it('uses the nearest [lang], through a shadow root, else <html lang>', () => {
-    const i = createI18n({shipped: {es: async () => ({default: es})}});
+    const i = createI18n({shipped: tag => (tag === 'es' ? Promise.resolve({default: es}) : undefined)});
     host = document.createElement('div');
     host.lang = 'es';
     document.body.append(host);
@@ -23,7 +23,7 @@ describe('i18n: locale from the DOM', () => {
   });
 
   it('refresh(root) re-renders watchers in a shadow root once the shipped catalogue lands', async () => {
-    const i = createI18n({shipped: {es: async () => ({default: es})}});
+    const i = createI18n({shipped: tag => (tag === 'es' ? Promise.resolve({default: es}) : undefined)});
     host = document.createElement('div');
     host.lang = 'es';
     document.body.append(host);

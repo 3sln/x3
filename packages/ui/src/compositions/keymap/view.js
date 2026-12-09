@@ -444,7 +444,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
     const label = id => kb.list().find(x => x.id === id)?.label ?? id;
     const hard = v.problems.find(x => HARD.includes(x.reason));
     if (!hard) return null;
-    return hard.reason === 'reserved' ? tr('{keys} cannot be used: {reason}', {keys: text, reason: hard.note ?? tr('the browser or system uses it')})
+    return hard.reason === 'reserved' ? tr('{keys} cannot be used: {reason}', {keys: text, reason: hard.note ? tr(hard.note) : tr('the browser or system uses it')})
       : hard.reason === 'prefix' ? tr('{keys} clashes with {others}, which starts with it or is part of it', {keys: text, others: hard.with.map(label).join(', ')})
       : tr('{keys} is not a valid shortcut', {keys: text});
   }

@@ -23,8 +23,10 @@ test('the nook entry holds no tutorial and no tour code; the tutorial entry hold
       return execFileSync('bun', ['build', entry, '--target=browser', '--conditions=development', '--minify', '--splitting', '--outdir', join(dir, 'out')], {encoding: 'utf8', maxBuffer: 1 << 26});
     };
     const spec = file => JSON.stringify(join(src, file));
-    // every chunk but the Spanish catalogue (a locale loads on demand and holds every package string: it is not what an app ships up front)
-    const all = () => readdirSync(join(dir, 'out')).filter(f => f.endsWith('.js') && !f.startsWith('es-')).map(f => readFileSync(join(dir, 'out', f), 'utf8')).join('\n');
+    // every chunk but the shipped catalogues (a locale loads on demand and holds every package string: it is not what an app ships
+    // up front). A catalogue chunk is the one with scopes as object keys ("x3ui.nook":{…}); code only passes scopes as arguments.
+    const catalogue = text => /"x3ui\.[\w.-]+":\{/.test(text);
+    const all = () => readdirSync(join(dir, 'out')).filter(f => f.endsWith('.js')).map(f => readFileSync(join(dir, 'out', f), 'utf8')).filter(t => !catalogue(t)).join('\n');
     bundle(`import {install} from ${spec('core/index.js')}; import * as nook from ${spec('compositions/nook/index.js')}; globalThis.x = [install, nook];`);
     const without = all();
     for (const needle of ['x3tour', ':tour:', 'Want a quick tour of the nook?', 'x3ui.tutorial']) assert.ok(!without.includes(needle), `the nook entry carries no "${needle}"`);

@@ -255,7 +255,7 @@ function define(win) {
       const keys = (g('keys') ?? 'Mod+K').split(',').map(k => k.trim()).filter(Boolean);
       const cmds = search.commands;
       this.off = keys.length && cmds ? cmds.register({
-        name: `appSearch.open${this.id ? `.${this.id}` : ''}`, label: ui.i18n.cell(this, tr => tr('Search'), 'x3ui'), icon: 'search', group: 'App',
+        name: `appSearch.open${this.id ? `.${this.id}` : ''}`, label: ui.i18n.cell(this, tr => tr('Search'), 'x3ui'), icon: 'search', group: ui.i18n.cell(this, tr => tr('App'), 'x3ui'),
         keys, allowInEditable: true, listed: false, run: () => {
           if (!inline) return p.open();
           // An inline field the page hides (a phone layout) cannot take focus: the palette, if loaded, answers.

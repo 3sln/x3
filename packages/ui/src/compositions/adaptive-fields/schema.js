@@ -22,6 +22,9 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
 const same = (a, b) => Object.is(a, b) || String(a) === String(b);
 const optionsOf = f => read(f.options) ?? [];
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+// A built-in reason: the English text, carrying its message id (scope x3ui.pick), params and singular form, so the
+// fields driver shows it translated.
+const why = (id, p, one) => Object.assign(new String(p ? (p.count === 1 ? one : id).replace(/\{#?(\w*)\}/g, (_, k) => p[k || 'count']) : id), {id, p, one});
 const within = (v, f) => !(v < f.min) && !(v > f.max);
 const hex = t => {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(t).trim());
@@ -31,28 +34,28 @@ const hex = t => {
 /** The built-in types (their controls are added by the fields driver). */
 export const BUILTIN = {
   toggle: {
-    validate: v => (typeof v === 'boolean' ? null : 'not on or off'),
+    validate: v => (typeof v === 'boolean' ? null : why('not on or off')),
     parse: t => (/^(1|true|on|yes)$/i.test(t) ? true : /^(0|false|off|no)$/i.test(t) ? false : undefined),
   },
   choice: {
-    validate: (v, f) => (optionsOf(f).some(o => same(o.value, v)) ? null : 'not one of the options'),
+    validate: (v, f) => (optionsOf(f).some(o => same(o.value, v)) ? null : why('not one of the options')),
     format: (v, f) => String(read(optionsOf(f).find(o => same(o.value, v))?.label) ?? v ?? ''),
     parse: (t, f) => optionsOf(f).find(o => String(o.value) === t || fold(read(o.label)) === fold(t))?.value,
   },
   range: {
-    validate: (v, f) => (num(v) && within(v, f) ? null : 'out of range'),
+    validate: (v, f) => (num(v) && within(v, f) ? null : why('out of range')),
     parse: t => (String(t).trim() ? Number(t) : undefined),
   },
   number: {
-    validate: (v, f) => (num(v) && within(v, f) ? null : `enter a number${num(f.min) && num(f.max) ? ` from ${f.min} to ${f.max}` : num(f.min) ? ` of ${f.min} or more` : num(f.max) ? ` of ${f.max} or less` : ''}`),
+    validate: (v, f) => (num(v) && within(v, f) ? null : why(num(f.min) && num(f.max) ? 'enter a number from {min} to {max}' : num(f.min) ? 'enter a number of {min} or more' : num(f.max) ? 'enter a number of {max} or less' : 'enter a number', f)),
     parse: t => (String(t).trim() ? Number(t) : undefined),
   },
   text: {
-    validate: (v, f) => (typeof v !== 'string' ? 'not text' : f.maxLength != null && v.length > f.maxLength ? `use at most ${f.maxLength} characters` : null),
+    validate: (v, f) => (typeof v !== 'string' ? why('not text') : f.maxLength != null && v.length > f.maxLength ? why('use at most {#} characters', {count: f.maxLength}, 'use at most {#} character') : null),
     parse: t => String(t),
   },
   color: {
-    validate: v => (hex(v) === v ? null : 'not a #rrggbb colour'),
+    validate: v => (hex(v) === v ? null : why('not a #rrggbb colour')),
     parse: hex,
   },
 };

@@ -207,7 +207,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
   const entry = b => {
     const i = info(b);
     return {
-      id: b.id, command: b.command ?? null, args: argsOf(b), arg: i?.arg ?? null, label: labelOf(b, i), group: b.group ?? i?.group ?? 'General',
+      id: b.id, command: b.command ?? null, args: argsOf(b), arg: i?.arg ?? null, label: labelOf(b, i), group: b.group ?? i?.group ?? String(tw.t('General')),
       priority: pri(b), keys: [...combosOf(b)], display: combosOf(b).map(c => { try { return fmt(c); } catch { return c; } }),
       when: whenOf(b), base: b.when !== undefined ? b.when : i?.when, own: own(b), whenLabels: whenLabels(b), live: live(b),
       user: !!b.user, custom: !!b.user || overrides.has(b.id),

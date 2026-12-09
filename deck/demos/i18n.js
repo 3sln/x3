@@ -15,7 +15,7 @@ export default driver => {
     container.append(steps(
       'Set <b>Language</b> to Español. The app’s words come from its own catalogue; <b>Cancel</b>, <b>Close</b> and the item count come from the library’s, which loads the first time Spanish is needed.',
       'Compare the sizes and durations: separators and plurals follow the language too.',
-      'Choose Français. Nothing is translated for it, so the English text shows, but numbers still use French formatting.',
+      'Choose 日本語 or العربية: the library’s words come from those shipped catalogues, while the app’s own stay English because the app has no catalogue for them. Then choose Suomi: no catalogue ships for Finnish, so the library text is English, but numbers still use Finnish formatting.',
     ));
     const app = document.createElement('div');
     app.innerHTML = `<style>
@@ -26,7 +26,7 @@ export default driver => {
       </style>
       <div class="pods" lang="en">
         <header><h4></h4><label><span></span> <select>
-          <option value="en">English</option><option value="es">Español</option><option value="fr">Français</option></select></label></header>
+          <option value="en">English</option><option value="es">Español</option><option value="ja">日本語</option><option value="ar">العربية</option><option value="fi">Suomi</option></select></label></header>
         <ul></ul>
         <footer><span></span><span><button class="x3-secondary"></button> <button class="x3-secondary"></button></span></footer>
       </div>`;
@@ -54,10 +54,11 @@ export default driver => {
     const stop = i18n.watch(pods, fill); // re-runs fill on refresh, and when a shipped catalogue arrives
     $('select').addEventListener('change', async e => {
       const lang = pods.lang = e.target.value;
+      pods.dir = lang === 'ar' ? 'rtl' : 'ltr';
       i18n.refresh(pods); // lang changes are not detected: tell i18n
       await i18n.ready();
       if (pods.lang !== lang) return; // changed again meanwhile
-      say(`Now ${i18n.locale(pods)}. ${lang === 'fr' ? 'No French catalogue exists, so the English source text is the fallback.' : 'Every label re-rendered through the same lookup chain.'}`);
+      say(`Now ${i18n.locale(pods)}. ${lang === 'fi' ? 'No Finnish catalogue ships, so the English source text is the fallback.' : 'Every label re-rendered through the same lookup chain.'}`);
     }, {signal});
     fill();
 

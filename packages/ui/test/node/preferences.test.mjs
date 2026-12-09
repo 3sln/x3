@@ -52,18 +52,20 @@ function remote() {
 test('fields: built-in types validate, format and parse', () => {
   const f = (type, o = {}) => ({id: 'x', type, ...o});
   assert.equal(validate(BUILTIN.toggle, f('toggle'), true), null);
-  assert.match(validate(BUILTIN.toggle, f('toggle'), 'yes'), /not/);
+  assert.match(String(validate(BUILTIN.toggle, f('toggle'), 'yes')), /not/);
   assert.equal(validate(BUILTIN.choice, f('choice', {options: SIZES}), 'm'), null);
-  assert.match(validate(BUILTIN.choice, f('choice', {options: SIZES}), 'xl'), /options/);
+  assert.match(String(validate(BUILTIN.choice, f('choice', {options: SIZES}), 'xl')), /options/);
   assert.equal(validate(BUILTIN.choice, f('choice', {options: cell(SIZES)}), 'l'), null, 'options may be a cell');
   assert.equal(format(BUILTIN.choice, f('choice', {options: SIZES}), 'm'), 'Medium');
-  assert.equal(validate(BUILTIN.range, f('range', {min: 0, max: 10}), 11), 'out of range');
+  assert.equal(String(validate(BUILTIN.range, f('range', {min: 0, max: 10}), 11)), 'out of range');
   assert.equal(validate(BUILTIN.number, f('number'), 1e9), null, 'a number without bounds');
-  assert.equal(validate(BUILTIN.text, f('text', {maxLength: 3}), 'abcd'), 'use at most 3 characters');
-  assert.equal(validate(BUILTIN.number, f('number', {min: 1, max: 20}), 21), 'enter a number from 1 to 20', 'the reason names the range');
-  assert.equal(validate(BUILTIN.number, f('number', {min: 1}), 0), 'enter a number of 1 or more');
-  assert.equal(validate(BUILTIN.number, f('number', {max: 5}), 6), 'enter a number of 5 or less');
-  assert.equal(validate(BUILTIN.number, f('number'), NaN), 'enter a number');
+  assert.equal(String(validate(BUILTIN.text, f('text', {maxLength: 3}), 'abcd')), 'use at most 3 characters');
+  assert.equal(String(validate(BUILTIN.text, f('text', {maxLength: 1}), 'ab')), 'use at most 1 character');
+  assert.deepEqual({...validate(BUILTIN.text, f('text', {maxLength: 3}), 'abcd')}.id, 'use at most {#} characters', 'a built-in reason carries its message id');
+  assert.equal(String(validate(BUILTIN.number, f('number', {min: 1, max: 20}), 21)), 'enter a number from 1 to 20', 'the reason names the range');
+  assert.equal(String(validate(BUILTIN.number, f('number', {min: 1}), 0)), 'enter a number of 1 or more');
+  assert.equal(String(validate(BUILTIN.number, f('number', {max: 5}), 6)), 'enter a number of 5 or less');
+  assert.equal(String(validate(BUILTIN.number, f('number'), NaN)), 'enter a number');
   assert.equal(validate(BUILTIN.color, f('color'), '#aabbcc'), null);
   assert.equal(parse(BUILTIN.color, f('color'), '#ABC'), '#aabbcc');
   assert.equal(parse(BUILTIN.range, f('range', {min: 0, max: 10}), '12'), undefined, 'parse validates');

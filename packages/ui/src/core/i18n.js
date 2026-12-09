@@ -1,7 +1,7 @@
 /**
  * i18n on the @3sln/bab contract. One chain per window, owned here:
  *
- *   app catalogues -> shipped @3sln/ui catalogue (lazy) -> source text
+ *   app catalogues -> shipped @3sln/ui catalogue (lazy, matched by i18n/index.js) -> source text
  *
  * Scopes are hierarchical: `x3ui.nook` is looked up as `x3ui.nook`, then
  * `x3ui`, then `''`, within each catalogue in turn. The locale comes from the
@@ -58,28 +58,28 @@ export const localeOf = (el, fallback = 'en') => {
 
 /**
  * @param {object} [o]
- * @param {Record<string, () => Promise<{default: object}>>} [o.shipped]  lazy per-language catalogues
+ * @param {(locale: string) => Promise<object | undefined>} [o.shipped]  loads the shipped catalogue for a locale tag (undefined: none)
  * @param {(scope: string, id: string, locale: string) => void} [o.onMissing]  dev coverage hook
  * @param {string} [o.sourceLocale='en']  language whose source text is already right; never reported missing
  */
-export function createI18n({shipped = {}, onMissing, sourceLocale = 'en'} = {}) {
+export function createI18n({shipped, onMissing, sourceLocale = 'en'} = {}) {
   const apps = new Map(); // locale tag -> {c, priority, seq}[], kept in winning order
   let seq = 0;
-  const loaded = new Map(); // language -> catalogue | 'pending' | 'failed'
+  const loaded = new Map(); // locale tag -> catalogue | 'pending' | undefined (none shipped, or the load failed)
   const translators = new Map();
   const watchers = new Map(); // el -> fn
   const dirty = new Set(); // listeners of text cells: every refresh
   const reported = new Set();
   let missingHook = onMissing;
 
-  const load = lang => {
-    if (loaded.has(lang) || !shipped[lang]) return;
-    loaded.set(lang, 'pending');
-    Promise.resolve()
-      .then(shipped[lang])
+  const load = tag => {
+    if (loaded.has(tag) || !shipped) return;
+    loaded.set(tag, 'pending');
+    Promise.resolve(tag)
+      .then(shipped)
       .then(
-        m => loaded.set(lang, exact(m.default ?? m)),
-        () => loaded.set(lang, 'failed'),
+        m => loaded.set(tag, m && exact(m.default ?? m)),
+        () => loaded.set(tag),
       )
       .then(() => api.refresh());
   };
@@ -91,10 +91,10 @@ export function createI18n({shipped = {}, onMissing, sourceLocale = 'en'} = {}) 
       const sources = [];
       for (const t of tags) for (const e of apps.get(t) ?? []) sources.push(e.c);
       const lang = tags[tags.length - 1];
-      load(lang);
-      const s = loaded.get(lang);
+      if (lang !== sourceLocale) load(locale);
+      const s = loaded.get(locale);
       const pending = s === 'pending';
-      if (s && !pending && s !== 'failed') sources.push(s);
+      if (s && !pending) sources.push(s);
       for (const c of sources)
         for (const sc of scopes) {
           const found = c.lookup(sc, id, category);
@@ -202,6 +202,4 @@ export function createI18n({shipped = {}, onMissing, sourceLocale = 'en'} = {}) 
 }
 
 /** The window's chain. */
-export const i18n = createI18n({
-  shipped: {es: () => import('../i18n/es.js')},
-});
+export const i18n = createI18n({shipped: tag => import('../i18n/index.js').then(m => m.default(tag))});

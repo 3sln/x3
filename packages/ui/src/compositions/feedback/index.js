@@ -73,7 +73,7 @@ function create(ui, options) {
     win.launchQueue?.setConsumer?.(p => { if (p?.targetURL && marked(p.targetURL)) drain(); });
   }
   const off = !commands?.register || shortcuts === false ? () => {} : commands.register({
-    name: 'feedback.open', label: i18n.cell(ui.doc.body, t => t('Send feedback'), 'x3ui.feedback'), icon: 'flag', group: 'App', keys: shortcuts,
+    name: 'feedback.open', label: i18n.cell(ui.doc.body, t => t('Send feedback'), 'x3ui.feedback'), icon: 'flag', group: i18n.cell(ui.doc.body, t => t('App'), 'x3ui'), keys: shortcuts,
     allowInEditable: true, run: () => api.open(),
   });
   return api;

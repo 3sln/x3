@@ -32,7 +32,7 @@ export function install(ui, options = {}) {
     const map = typeof stores === 'function' ? stores(local()) : stores ?? {local: local()};
     // a '#…' link stays in the surface's own document (its base may be the embedding page's)
     const go = l => (typeof l === 'string' ? (l.startsWith('#') ? ui.win.location.hash = l : ui.win.location.assign(l)) : commands?.invoke(l.command, l.args, {source: 'preferences'}));
-    const prefs = createPrefs({fields, commands, stores: map, scope, link, go});
+    const prefs = createPrefs({fields, commands, stores: map, scope, link, go, group: ui.i18n.cell(ui.doc.documentElement, t => t('General'), 'x3ui')});
     return Object.assign(prefs, {
       keymap, dodo, toast,
       /** A search source over the listed preferences: `search.provide(prefs.source())`. */

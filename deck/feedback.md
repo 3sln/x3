@@ -153,7 +153,7 @@ To use your own renderer instead, pass `capture: {capture: async ({signal, name}
 
 - The dialog is labelled by its title (by the thank-you heading once sent); the message, attachments and errors are named and described (`aria-invalid`, `aria-describedby`, `role="alert"`). Progress ("Sending…", "Added: a.png.", "Screenshot 2 added.", "Draft saved.") is announced politely from a status outside the busy form.
 - Focus never lands on the page behind: pickers, the toolbar and the previews keep it on a control that still works.
-- Strings are in the `x3ui.feedback` i18n scope, with Spanish shipped; see [i18n](./?c=%2Fi18n.md).
+- Strings are in the `x3ui.feedback` i18n scope, translated in every [shipped language](./?c=%2Fi18n.md).
 - Controls use the theme, density, coarse-pointer sizes and forced-colours styles of the rest of ui (Send and Capture stay distinguishable as the primary action), and the toolbar sits above the keyboard.
 
 ## See also

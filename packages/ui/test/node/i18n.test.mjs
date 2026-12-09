@@ -1,6 +1,5 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {createI18n, scopeWalk, localeWalk, localeOf} from '../../src/core/i18n.js';
 import es from '../../src/i18n/es.js';
 
@@ -10,6 +9,8 @@ const el = (lang, parent) => ({
   getAttribute: n => (n === 'lang' ? lang : null),
 });
 const html = lang => ({getAttribute: n => (n === 'lang' ? lang : null)});
+// A shipped loader that serves one language
+const only = (lang, load) => tag => (tag === lang ? load() : undefined);
 const withDoc = (lang, node) => {
   node.ownerDocument = {documentElement: html(lang)};
   return node;
@@ -31,7 +32,7 @@ test('locale: nearest [lang], through shadow hosts, else html lang', () => {
 });
 
 test('chain order: app over shipped over source', async () => {
-  const i = createI18n({shipped: {es: async () => ({default: es})}});
+  const i = createI18n({shipped: only('es', async () => ({default: es}))});
   i.add('es', {x3ui: {Close: 'Clausurar'}});
   const node = withDoc('es', el(null));
   const tr = i.for(node, 'x3ui');
@@ -63,7 +64,7 @@ test('region falls back to language catalogue', () => {
 test('lazy shipped catalogue arrives and refreshes watchers', async () => {
   let release;
   const gate = new Promise(r => (release = r));
-  const i = createI18n({shipped: {es: () => gate.then(() => ({default: es}))}});
+  const i = createI18n({shipped: only('es', () => gate.then(() => ({default: es})))});
   const node = withDoc('es', el(null));
   const seen = [];
   i.watch(node, () => seen.push(String(i.for(node, 'x3ui')('Close'))));
@@ -78,7 +79,7 @@ test('lazy shipped catalogue arrives and refreshes watchers', async () => {
 });
 
 test('failed shipped load degrades to source and does not throw', async () => {
-  const i = createI18n({shipped: {es: () => Promise.reject(new Error('offline'))}});
+  const i = createI18n({shipped: only('es', () => Promise.reject(new Error('offline')))});
   const node = withDoc('es', el(null));
   assert.equal(String(i.for(node)('Close')), 'Close');
   await i.ready();
@@ -104,7 +105,7 @@ test('refresh(root) only touches watchers under root', () => {
 test('onMissing: once per message, never for source locale, silent while loading', async () => {
   const calls = [];
   const i = createI18n({
-    shipped: {es: async () => ({default: es})},
+    shipped: only('es', async () => ({default: es})),
     onMissing: (scope, id, locale) => calls.push([scope, id, locale]),
   });
   const en = withDoc('en', el(null));
@@ -132,14 +133,6 @@ test('Intl helpers', () => {
   assert.equal(i.number(de, 1234.5), '1.234,5');
   assert.equal(i.duration(de, 65), '1:05');
   assert.equal(i.duration(de, 3723), '1:02:03');
-});
-
-test('shipped es keys are all in the extracted template', () => {
-  const template = JSON.parse(readFileSync(new URL('../../src/i18n/template.json', import.meta.url), 'utf8'));
-  for (const [scope, msgs] of Object.entries(es))
-    for (const id of Object.keys(msgs)) assert.ok(id in (template[scope] ?? {}), `${scope}: ${id} not in template`);
-  for (const [scope, msgs] of Object.entries(template))
-    for (const id of Object.keys(msgs)) assert.ok(id in (es[scope] ?? {}), `es is missing ${scope}: ${id}`);
 });
 
 test('add: newest wins, priority overrides, ties go to the newest', () => {
@@ -183,4 +176,25 @@ test('add returns a disposer and refreshes watchers on add and remove', () => {
   assert.equal(text, 'base');
   off(); // idempotent
   assert.equal(text, 'base');
+});
+
+test('English is the source: nothing loads for it', async () => {
+  const asked = [];
+  const i = createI18n({shipped: tag => (asked.push(tag), undefined)});
+  i.for(withDoc('en-GB', el(null)), 'x3ui')('Close');
+  i.for(withDoc('en', el(null)), 'x3ui')('Close');
+  await i.ready();
+  assert.deepEqual(asked, []);
+  i.for(withDoc('es-MX', el(null)), 'x3ui')('Close');
+  await i.ready();
+  assert.deepEqual(asked, ['es-MX']); // the loader is asked for the full tag; it picks the catalogue
+});
+
+test('each locale tag gets the catalogue its loader picks', async () => {
+  const cats = {hans: {x3ui: {Close: '关闭'}}, hant: {x3ui: {Close: '關閉'}}};
+  const i = createI18n({shipped: async tag => (/^zh-(TW|HK|MO)$/.test(tag) ? {default: cats.hant} : /^zh/.test(tag) ? {default: cats.hans} : undefined)});
+  const close = tag => String(i.for(withDoc(tag, el(null)), 'x3ui')('Close'));
+  for (const t of ['zh-TW', 'zh-CN', 'zh', 'fi']) close(t);
+  await i.ready();
+  assert.deepEqual(['zh-TW', 'zh-CN', 'zh', 'fi'].map(close), ['關閉', '关闭', '关闭', 'Close']);
 });

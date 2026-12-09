@@ -61,7 +61,7 @@ export function createCommands({flags = null, bindings = null, fields = null, la
   const hookLayers = l => { if (l?.addEventListener) { l.addEventListener('change', changed); return () => l.removeEventListener('change', changed); } };
   let unlayers = hookLayers(layers);
 
-  const tx = w => String(i18n?.for?.((doc ?? globalThis.document)?.documentElement, 'x3ui.commands')?.(w) ?? w);
+  const tx = (w, p) => String(i18n?.for?.((doc ?? globalThis.document)?.documentElement, 'x3ui.commands')?.(w, p) ?? w.replace('{list}', p?.list)); // no i18n: the English text
   const live = name => stacks.get(name)?.at(-1);
   const groups = new Map(); // group name -> {icon}
 
@@ -99,22 +99,22 @@ export function createCommands({flags = null, bindings = null, fields = null, la
     // A command surface (palette, search, menu) exists to run commands: under it they stay available
     // to pick, and only their keys pause (except allowInEditable ones, e.g. palette.open).
     if (top && host.isSurface?.(top.el)) {
-      if (forKeys && !d.allowInEditable) return {ok: false, why: 'a command surface is open'};
+      if (forKeys && !d.allowInEditable) return {ok: false, why: tx('a command surface is open')};
       top = [...host.all].reverse().find(l => l.modal && !host.isSurface(l.el)) ?? null;
     }
     const L = rec.layer, el = rec.element;
     const mine = l => L && (within(l, L) || L.contains?.(l.el));
     const placed = l => within(l, el); // an element-defined command belongs to the layer it sits in
-    if (top && !d.overLayers && !mine(top) && !placed(top)) return {ok: false, why: 'not while a dialog is open', suspended: true};
+    if (top && !d.overLayers && !mine(top) && !placed(top)) return {ok: false, why: tx('not while a dialog is open'), suspended: true};
     // a command registered for a layer, or placed inside one, exists only while that layer is open
-    if ((L && host?.all && !host.all.some(mine)) || (el && host?.inClosed?.(el))) return {ok: false, why: 'its dialog is closed', suspended: true};
+    if ((L && host?.all && !host.all.some(mine)) || (el && host?.inClosed?.(el))) return {ok: false, why: tx('its dialog is closed'), suspended: true};
     if (s.err) return {ok: false, why: tx('Something went wrong'), error: true};
     if (s.wait) return {ok: false, why: tx('Loading…'), loading: true};
     const off = s.disabled;
-    if (off) return {ok: false, why: s.unavailable || (typeof off === 'string' ? off : 'unavailable'), disabled: true};
+    if (off) return {ok: false, why: s.unavailable || (typeof off === 'string' ? off : tx('unavailable')), disabled: true};
     if (!forKeys && !holds(d.when)) {
       const missing = labelsOf(d, s).filter(c => !c.live).map(c => c.label);
-      return {ok: false, why: s.unavailable || (missing.length ? `needs: ${missing.join(', ')}` : 'not available here'), gated: true};
+      return {ok: false, why: s.unavailable || (missing.length ? tx('needs: {list}', {list: missing.join(', ')}) : tx('not available here')), gated: true};
     }
     return {ok: true};
   }
@@ -130,7 +130,7 @@ export function createCommands({flags = null, bindings = null, fields = null, la
     const d = rec.def, s = snap(rec), a = availability(rec, {}, s);
     const ks = bindings?.keysOf?.(name) ?? [];
     return {
-      name, group: s.group ?? 'General', priority: d.priority ?? 0, order: rec.order,
+      name, group: s.group ?? tx('General'), priority: d.priority ?? 0, order: rec.order,
       label: s.label, description: s.description, icon: s.icon,
       enabled: a.ok, unavailable: a.ok ? null : a.why, suspended: !!a.suspended, contextual: !!a.gated, loading: !!a.loading,
       href: s.href, current: !!s.current,
@@ -171,7 +171,7 @@ export function createCommands({flags = null, bindings = null, fields = null, la
       if (!rec) return null;
       const d = rec.def, s = snap(rec);
       return {
-        label: String(s.label ?? name), arg: argText(d, args), group: String(s.group ?? 'General'), when: d.when, whenLabel: s.whenLabel,
+        label: String(s.label ?? name), arg: argText(d, args), group: String(s.group ?? tx('General')), when: d.when, whenLabel: s.whenLabel,
         enabled: availability(rec, {forKeys: true}, s).ok, priority: d.priority ?? 0, repeat: !!d.repeat,
         allowInEditable: !!d.allowInEditable, overrideControls: !!d.overrideControls,
       };
@@ -246,7 +246,7 @@ export function createCommands({flags = null, bindings = null, fields = null, la
    */
   async function invoke(name, payload, meta = {}) {
     const rec = live(name);
-    if (!rec) return {ok: false, why: 'unknown command'};
+    if (!rec) return {ok: false, why: tx('unknown command')};
     // from a key, the binding record's own `when` already held (it may differ from the command's)
     const s = snap(rec), a = availability(rec, {forKeys: meta.source === 'key'}, s);
     if (!a.ok) {

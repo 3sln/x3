@@ -75,6 +75,15 @@ Cards document what a thing is and how to use it.
 
 Core keeps programmer-error checks (argument validation, console warnings) behind `import {DEV} from '#dev'`. It resolves to `src/internal/dev.js` under the `development` condition and to a constant `false` otherwise, so bundlers remove the checks. Anything an app needs at run time (errors from a failed load, `keys.validate`) must not sit behind `DEV`.
 
+## Library strings
+
+Every word the library shows (text, `aria-label`, `title`, placeholders, live-region and status text, reasons) goes through `i18n.for(el, 'x3ui…')` or `i18n.text`/`i18n.cell`, never a bare literal. A reason or label that is built in a DOM-free module carries its message id (see `adaptive-fields/schema.js`) and is translated where it is shown.
+
+- Add each new string to `src/i18n/source.js` in its scope, then run `bun run i18n` to regenerate `template.json`.
+- A change that adds or rewords a library string adds it to **every** catalogue in `src/i18n/` in the same change, with each language's plural forms. `node test/node/i18n-check.mjs <tag>` (in `packages/ui`) lists what a catalogue lacks; the node suite fails until every catalogue is complete.
+- Each catalogue keeps a glossary at the top: reuse its terms, address form and key names.
+- A new language is a catalogue file plus a line in `src/i18n/index.js` (with any region or script aliases); its size entry follows from the index.
+
 ## Checks
 
 | Command | What it does |

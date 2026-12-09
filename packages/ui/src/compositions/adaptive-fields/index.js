@@ -200,7 +200,9 @@ function createFields(ui) {
       let v;
       try { const t = types.get(f.type); v = t?.parse ? t.parse(String(text), f) : text; } catch { v = undefined; }
       const why = v === undefined ? null : validate(types.get(f.type), f, v);
-      return why ? why[0].toUpperCase() + why.slice(1) : String(P(tr => tr('Not a valid value')));
+      if (!why) return String(P(tr => tr('Not a valid value')));
+      const s = String(why.id ? P(tr => tr(why.id, why.p).singular(why.one)) : why); // a built-in reason, translated
+      return s[0].toLocaleUpperCase(ui.i18n.locale(doc.body)) + s.slice(1);
     },
     /**
      * Mark `el` invalid with `reason` (null clears it): `aria-invalid`, plus a polite alert after `at` (default `el`)

@@ -21,11 +21,12 @@ const add = (set, fn) => { set.add(fn); let on = true; return () => { if (on) { 
 const reason = e => String(e?.message ?? e ?? 'failed');
 
 /**
- * `{fields, commands?, stores: {[scope]: store}, scope?, link?(def) -> link, go(link)}` -> the prefs API (an EventTarget:
+ * `{fields, commands?, stores: {[scope]: store}, scope?, link?(def) -> link, go(link), group?}` -> the prefs API (an EventTarget:
  * `change` when any value, status or `when` moves, batched per microtask; `registry` on define/dispose; `error`).
- * A preference without a `scope` uses `scope`, else the only store when there is exactly one.
+ * A preference without a `scope` uses `scope`, else the only store when there is exactly one; one without a `group`
+ * is in `group` (a label or a cell, default `General`).
  */
-export function createPrefs({fields, commands = null, stores, scope = null, link = null, go = () => {}}) {
+export function createPrefs({fields, commands = null, stores, scope = null, link = null, go = () => {}, group = 'General'}) {
   const t = new EventTarget();
   const tokens = Object.keys(stores), fallback = scope ?? (tokens.length === 1 ? tokens[0] : null);
   if (DEV && scope != null && !stores[scope]) throw new TypeError(`@3sln/ui/preferences: the default scope ${JSON.stringify(scope)} has no store (stores: ${tokens.join(', ')})`);
@@ -79,7 +80,7 @@ export function createPrefs({fields, commands = null, stores, scope = null, link
   }
 
   function norm(def) {
-    const d = {...def, group: def.group ?? 'General', scope: def.scope ?? fallback, listed: def.listed !== false, keywords: [].concat(def.keywords ?? [])};
+    const d = {...def, group: def.group ?? group, scope: def.scope ?? fallback, listed: def.listed !== false, keywords: [].concat(def.keywords ?? [])};
     if (DEV && ('persist' in def || 'command' in def)) throw new TypeError(`preferences.define(${d.id}): \`${'persist' in def ? 'persist' : 'command'}\` is gone: ${'persist' in def ? 'a preference names its store with `scope`' : 'a preference is not a command; register a command that sets it'}`);
     if (DEV && d.scope == null) throw new TypeError(`preferences.define(${d.id}): no \`scope\`, and no default (install with {scope}, or give one store)`);
     if (DEV && !stores[d.scope]) throw new TypeError(`preferences.define(${d.id}): scope ${JSON.stringify(d.scope)} has no store (stores: ${tokens.join(', ')})`);
