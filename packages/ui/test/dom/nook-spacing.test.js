@@ -47,10 +47,10 @@ describe('the sheet grip takes no band of its own', () => {
     await p.f.open('menu');
     await frames(10);
     const pop = p.f.root.querySelector('x3ui-popover.menu'), grip = pop.shadowRoot.querySelector('.grip');
-    const top = pop.shadowRoot.querySelector('.surface').getBoundingClientRect().top, hd = pop.querySelector('.mhd');
+    const top = pop.shadowRoot.querySelector('.surface').getBoundingClientRect().top, hd = pop.querySelector('.pk');
     expect(grip.getBoundingClientRect().height).to.be.at.least(44);
     expect(hd.getBoundingClientRect().top - top).to.be.at.most(28);
-    const opt = pop.querySelector('.opt');
+    const opt = pop.querySelector('.pk > div').shadowRoot.querySelector('.opt');
     // the sheet slides in: measure where to press only once it has stopped moving (under load it can still be moving here)
     for (let last = NaN, i = 0; i < 120; i++) { await new Promise(r => requestAnimationFrame(r)); const t = opt.getBoundingClientRect().top; if (t === last) break; last = t; }
     const b = opt.getBoundingClientRect();

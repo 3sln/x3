@@ -11,6 +11,7 @@ import {sheet as built} from '../../internal/driver.js';
 import {anchors} from '../../internal/anchors.js';
 import {inwardOf} from './position.js';
 import {valueText} from './model.js';
+import {focusTo} from '../../core/focus.js';
 
 export const LISTS_CSS = `
 .kn{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--x3-fg)}
@@ -21,6 +22,8 @@ export const LISTS_CSS = `
 .kn .hd b{font-weight:600;color:var(--x3-fg)}
 .kn .hd u{margin-inline-start:auto;text-decoration:none;font-family:var(--x3-font-mono);color:var(--x3-fg)}
 .kn .hd u:empty{display:none}
+.kn .bk{display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;margin-block:calc(-1 * var(--x3-space-2));margin-inline-start:calc(-1 * var(--x3-space-2));padding:0;border:0;border-radius:var(--x3-radius-2);background:none;color:inherit;cursor:pointer}
+.kn .bk[hidden]{display:none}:dir(rtl) .kn .bk x3ui-icon{scale:-1 1}
 .kn [role=menu]{display:grid;margin:0;padding:0 var(--x3-space-1);max-block-size:min(22rem,60vh);overflow:auto;outline:none}
 .kn [role=menu].row{display:flex;flex-wrap:nowrap;overflow:hidden;padding:0 var(--x3-space-2)}
 .kn .r{display:flex;align-items:center;gap:var(--x3-space-2);min-block-size:2.25rem;padding:0 var(--x3-space-2);border-radius:calc(var(--x3-radius-float) - var(--x3-space-1));cursor:pointer}
@@ -50,7 +53,7 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
   const win = ui.win, doc = ui.doc, root = nook.root, T = (s, p) => String(nook.t(s, p));
   const el = (tag, cls, ...kids) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
   const sheet = built(ui, LISTS_CSS);
-  let card = null, menu = null, title = null, typed = null, ac = null, ix = null, back = null;
+  let card = null, menu = null, title = null, typed = null, bk = null, ac = null, ix = null, back = null;
   let level = null, filter = '', at = 0, group = null; // level: 'quick' | 'groups' | 'items'; group: the name of the open group
   let shownRows = [];
 
@@ -101,6 +104,8 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
     }), ...(n ? [] : [el('div', 'none', T('Nothing matches'))]));
     if (n) { menu.setAttribute('aria-activedescendant', `kn-${at}`); menu.children[at]?.scrollIntoView?.({block: 'nearest', inline: 'nearest'}); } else menu.removeAttribute('aria-activedescendant');
     title.textContent = heading();
+    bk.hidden = level !== 'items';
+    bk.setAttribute('aria-label', T('Back'));
     typed.textContent = filter;
     anchors(ui).place(card, 'hints', {shape: row ? 'row' : 'column'});
   }
@@ -133,7 +138,12 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
       title = el('b');
       typed = el('u');
       typed.setAttribute('aria-hidden', 'true');
-      card.append(el('div', 'card', el('div', 'hd', title, typed), menu));
+      bk = el('button', 'bk', el('x3ui-icon')); // a group's items: Back to the groups (Backspace does the same)
+      bk.type = 'button';
+      bk.firstChild.setAttribute('key', 'back');
+      bk.tabIndex = -1; // the list keeps the keyboard
+      bk.addEventListener('click', () => { up(); focusTo(menu, {preventScroll: true, quiet: true}); });
+      card.append(el('div', 'card', el('div', 'hd', bk, title, typed), menu));
       root.append(card);
       card.showPopover();
       const on = (t, type, fn) => t.addEventListener(type, fn, {capture: true, signal: ac.signal});
@@ -144,7 +154,7 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
       const offs = [nook.listen('change', render), nook.listen('registry', render)];
       ac.signal.addEventListener('abort', () => offs.forEach(f => f()));
       enter(kind);
-      menu.focus({preventScroll: true});
+      focusTo(menu, {preventScroll: true, quiet: true});
       return true;
     }
     enter(kind);
@@ -159,7 +169,7 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
     ac.abort(); ix.end(); ac = ix = null;
     if (c.matches(':popover-open')) c.hidePopover();
     c.remove();
-    if (refocus && b?.isConnected) b.focus({preventScroll: true});
+    if (refocus && b?.isConnected) focusTo(b, {preventScroll: true});
   }
 
   /** Activate row i: a group opens, a quick item or command runs (and the lists close; one that asks is asked afterwards). */
@@ -175,6 +185,9 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
     nook.runState(s, {source: 'list'}).then(res => res?.expand && ask(res.expand, 'list'));
   }
 
+  /** From a group's items back to the groups, on that group. */
+  function up() { enter('groups', {keep: true}); at = Math.max(0, nook.groups().findIndex(g => g.name === group)); render(); }
+
   const MOVE = {quick: ['ArrowLeft', 'ArrowRight'], groups: ['ArrowUp', 'ArrowDown'], items: ['ArrowUp', 'ArrowDown']};
   function onKey(e) {
     if (!card) return;
@@ -188,7 +201,7 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
     if (chord || key === 'Tab' || (e.altKey && !arrow && !/^Digit[1-9]$/.test(e.code))) return close(); // another chord or Tab: not ours
     if (key === 'Backspace') {
       take();
-      if (filter) { filter = filter.slice(0, -1); at = 0; render(); } else if (level === 'items') { enter('groups', {keep: true}); at = Math.max(0, nook.groups().findIndex(g => g.name === group)); render(); } else close();
+      if (filter) { filter = filter.slice(0, -1); at = 0; render(); } else if (level === 'items') up(); else close();
       return;
     }
     if (e.altKey && /^Digit[1-9]$/.test(e.code)) { take(); const i = +e.code.slice(5) - 1; if (shownRows[i]) pick(i); return; }

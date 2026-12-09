@@ -10,6 +10,7 @@ import {i18n} from './i18n.js';
 import {ariaKeys, showKeys} from './keys-display.js';
 import {claim} from './gesture.js';
 import {uiOf} from './popover.js';
+import {focusTo} from './focus.js';
 
 
 const ENABLED = ':is(button,[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio]):not(:disabled,[aria-disabled=true],[hidden])';
@@ -113,7 +114,7 @@ export function makeMenu(win, Popover) {
       }
       if (quiet) return;
       if (this.presentation === 'sheet') super.opened();
-      else this.items[0]?.focus({preventScroll: true});
+      else focusTo(this.items[0], {preventScroll: true});
     }
 
     #owns = e => e.composedPath().find(isMenu) === this;
@@ -147,7 +148,7 @@ export function makeMenu(win, Popover) {
       if (e.pointerType === 'touch' || !this.#owns(e)) return;
       const item = e.composedPath().find(n => n.parentNode === this && n.matches?.('button,[role^=menuitem]'));
       if (!item || !this.#live) return;
-      if (item.matches(ENABLED)) item.focus({preventScroll: true});
+      if (item.matches(ENABLED)) focusTo(item, {preventScroll: true, quiet: true}); // hover: never a ring
       const run = () => {
         if (performance.now() - this.#aim < 250) return void (this.#hover = setTimeout(run, 100));
         for (const s of this.querySelectorAll(':scope > x3ui-menu')) if (s !== this.#sub(item)) s.hide();

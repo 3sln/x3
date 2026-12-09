@@ -13,6 +13,7 @@ import {sheet} from '../../internal/driver.js';
 import {chips, toData} from '../../command-system/app-context-flags.js';
 import {backStep} from '../../internal/back.js';
 import {hover} from '../../core/tokens.js';
+import {focusTo} from '../../core/focus.js';
 
 const cellOr = v => (v && typeof v.onDirty === 'function' ? v.getValue() : v);
 /** The one field a shortcut may carry a value for: a command whose params are a single choice, toggle, range or number. */
@@ -105,7 +106,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   // what describes a recorder: the row's message (a refusal, a clash, why it is off), else the footer's reason
   const aria = r => ({'aria-describedby': msgs.has(r.id) ? msgId(r) : canRecord() ? (r.recs.some(e => e.keys.length) ? null : `ns:${r.id}`) : 'note', 'aria-disabled': canRecord() ? null : 'true', title: canRecord() ? null : tr('Connect a keyboard to record')});
   const say = text => { status.textContent = ''; status.textContent = text; };
-  const focus = f => (root.querySelector(`[data-f="${CSS.escape(f)}"]`) ?? root.querySelector('.f'))?.focus();
+  const focus = f => focusTo(root.querySelector(`[data-f="${CSS.escape(f)}"]`) ?? root.querySelector('.f'));
   // recording needs a keyboard: a fine pointer (a desktop), or a hardware key seen this session
   const canRecord = () => km.keyboard || ui.mq('(any-pointer: fine)');
   const schedule = () => {
@@ -130,7 +131,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
       if (q) { q = ''; render(); }
       const b = root.querySelector(`[data-f="add:${CSS.escape(name)}"]`);
       b?.scrollIntoView?.({block: 'nearest'});
-      b?.focus();
+      focusTo(b);
     },
     dispose() {
       endRec(); bk.dispose();
@@ -428,7 +429,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
     r.off = () => { doc.removeEventListener('keydown', onKey, true); doc.removeEventListener('pointerdown', cancel, true); win.removeEventListener('blur', cancel); };
     r.offUp = () => doc.removeEventListener('keyup', onUp, true);
     render();
-    b.focus();
+    focusTo(b);
     say(tr('Recording. Press the shortcut. Escape cancels and Backspace unassigns.'));
   }
   // where focus goes after an outcome: `to`, else the button that started it

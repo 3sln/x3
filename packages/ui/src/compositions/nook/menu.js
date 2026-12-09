@@ -1,9 +1,12 @@
 // Nook's full menu (lazy: loaded on first open). An <x3ui-popover surface> above the handle (a bottom sheet
-// on compact screens): a header (search, nook options, close), the quick items and one grid of tiles per command
-// group. Search is the app's own search embedded (the search driver, else a filter over the commands): while a
-// query is active the grid gives way to its detailed results. Unavailable commands stay in the grid, dimmed, with their reason.
+// on compact screens): a header that is the search field itself (with Back while it holds a query or a step, nook options
+// and close), the quick items and one grid of tiles per command group. Search is the app's own search embedded (the search
+// driver, else a filter over the commands): while a query is active the grid gives way to its detailed results. Unavailable
+// commands stay in the grid, dimmed, with their reason. Back, Backspace (outside a text field with text) and Android Back go
+// back one level (a step, the results, a tile's card); Escape closes.
 import {sheet} from '../../internal/driver.js';
 import {restoreFocus} from '../../core/popover.js';
+import {focusTo} from '../../core/focus.js';
 import {fillMenu} from '../../core/menu.js';
 import {aria} from '../../core/keys-identity.js';
 import {hover} from '../../core/tokens.js';
@@ -18,15 +21,10 @@ export const MENU_CSS = `
 .menu[data-q]::part(surface){block-size:min(36rem,80dvh)}
 .menu::part(head){display:none}
 .menu::part(grip){margin-block:0 -1.25rem;padding-block-end:1.25rem}
-.mhd{flex:none;display:flex;align-items:center;gap:var(--x3-space-1);padding:0 var(--x3-space-2) 0 var(--x3-space-4);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
-.mhd span{flex:1}
-.mhd button{display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg-muted);cursor:pointer}
-${hover('.mhd button:hover,.tile:hover{background:var(--x3-surface-3)}')}
-.mhd button[aria-pressed=true]{background:var(--x3-surface-3);color:var(--x3-fg)}
-.menu:state(sheet) .cl{display:none}
+${hover('.tile:hover{background:var(--x3-surface-3)}')}
 .body{flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--x3-space-3) var(--x3-space-4) var(--x3-space-5)}
 .body,.groups{display:flex;flex-direction:column;gap:var(--x3-space-6)}
-.menu[data-q] .body,.pk[hidden]{display:none}
+.menu[data-q] .body{display:none}
 .why{flex:none;padding:0 var(--x3-space-4) var(--x3-space-2);font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
 .why:empty{display:none}
 .gh{display:flex;align-items:center;gap:var(--x3-space-2);margin:0 0 var(--x3-space-2);padding:0;font-size:var(--x3-text-xs);font-weight:var(--x3-weight-strong);color:var(--x3-fg-muted);text-transform:uppercase;letter-spacing:.04em;--x3-icon-size:1rem}
@@ -43,16 +41,32 @@ ${hover('.mhd button:hover,.tile:hover{background:var(--x3-surface-3)}')}
 .tile[aria-disabled=true]{opacity:.45}
 .tile.x3-pressing{background:var(--x3-surface-3)}
 .qr[hidden]{display:none}
-.pk{display:flex;flex-direction:column;min-block-size:0;flex:1;border-block-start:1px solid var(--x3-line)}
-.menu:not([data-q]) .pk{flex:none}
+.pk{display:flex;flex-direction:column;min-block-size:0;flex:none}
+.menu[data-q] .pk{flex:1}
+.sub::part(head){display:none}
+.sub::part(surface){display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:var(--x3-space-1)}
+.sub::part(grip),.sub>*{grid-column:1/-1}
+.sub>.bk{grid-column:1;inline-size:2.75rem;min-block-size:2.75rem;padding:0;justify-content:center}
+.sub>.bk+[role=presentation]{grid-column:2;padding-inline-start:0}
+:dir(rtl) .bk x3ui-icon{scale:-1 1}
+.cm>.ct{padding-block:var(--x3-space-2);font-size:var(--x3-text-md);font-weight:var(--x3-weight-strong);color:var(--x3-fg);letter-spacing:normal;text-transform:none}
+.cm>.cd{padding:0 var(--x3-space-3) var(--x3-space-2);font-size:var(--x3-text-sm);font-weight:var(--x3-weight-regular);color:var(--x3-fg-muted);letter-spacing:normal;text-transform:none}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
 @media (forced-colors:active){.tile{border:1px solid ButtonText}.tile[aria-pressed=true]{background:Highlight;color:HighlightText;border-color:Highlight}.tile[aria-pressed=true] .v{color:inherit}.mhd button[aria-pressed=true]{outline:1px solid Highlight}}
 `;
 // the embedded search is part of this one surface, not a card inside it; the results give way to the grid while the field is empty
 // (forced colours: a shortcut chip keeps a light ground in the highlighted row, so it gets its own text colour)
-const FLAT = ':host([data-e]) .list{display:none}.inline .shell{background:none;border-radius:0;box-shadow:none}@media (forced-colors:active){.row[aria-selected=true] kbd{color:CanvasText;background:Canvas}}';
+// it is the menu's header: no border at rest, an underline only for keyboard focus; Back (which also leaves a step: the pick's own crumb
+// would be a second one), nook options and close sit in its row
+const FLAT = `:host([data-e]) .list{display:none}.inline .shell{background:none;border-radius:0;box-shadow:none}
+.bar{padding-inline:var(--x3-space-2)}.bar:focus-within{box-shadow:none}.bar:has(input:focus-visible){box-shadow:inset 0 -2px 0 var(--x3-line-strong)}
+:host([data-sub]) .bar>x3ui-icon,.nb[hidden],.crumb{display:none}
+.nb{flex:none;display:grid;place-items:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:0;border-radius:var(--x3-radius-3);background:none;color:var(--x3-fg-muted);cursor:pointer}
+${hover('.nb:hover{background:var(--x3-surface-3)}')}:dir(rtl) .bk x3ui-icon{scale:-1 1}
+@media (forced-colors:active){.row[aria-selected=true] kbd{color:CanvasText;background:Canvas}}`;
 
 const menus = new WeakMap(); // frame -> controller
+
 
 export function open(nook, view, {ui, from, anchor, placement, find}) {
   const m = menus.get(nook) ?? menus.set(nook, build(nook, ui)).get(nook);
@@ -68,10 +82,10 @@ function build(nook, ui) {
   const pop = doc.createElement('x3ui-popover');
   pop.className = 'menu';
   pop.setAttribute('surface', '');
-  pop.innerHTML = '<div class="mhd"><span></span><button type="button" class="find" aria-pressed="false"><x3ui-icon key="search"></x3ui-icon></button><button type="button" class="opt"><x3ui-icon key="settings"></x3ui-icon></button><button type="button" class="cl"><x3ui-icon key="close"></x3ui-icon></button></div><div class="why" role="status"></div><div class="pk" hidden></div><div class="body"><div class="gs qs" hidden><h3 class="gh"></h3><div class="gg qr" role="group"></div></div><div class="groups"></div></div>';
+  pop.innerHTML = '<div class="pk"></div><div class="why" role="status"></div><div class="body"><div class="gs qs" hidden><h3 class="gh"></h3><div class="gg qr" role="group"></div></div><div class="groups"></div></div>';
   root.append(pop);
-  const $ = s => pop.querySelector(s), qr = $('.qr'), qs = $('.qs'), find = $('.find'), why = $('.why'), groupsEl = $('.groups'), pk = $('.pk'), body = $('.body');
-  let after = null, offs = [], anchor = null, back = null, pick = null, finding = false, watcher = null, at = null; // at: the tile that is the grid's one Tab stop
+  const $ = s => pop.querySelector(s), qr = $('.qr'), qs = $('.qs'), why = $('.why'), groupsEl = $('.groups'), pk = $('.pk'), body = $('.body');
+  let after = null, offs = [], anchor = null, back = null, pick = null, bk = null, opt = null, cl = null, finding = false, watcher = null, at = null; // at: the tile that is the grid's one Tab stop; finding: a query or a step is showing
 
   /* ---- search: the app's own, embedded; else a filter over the commands ---- */
   const source = {
@@ -88,23 +102,30 @@ function build(nook, ui) {
     },
   };
   const close = () => pop.hide();
+  const btn = (cls, icon, fn) => { const b = doc.createElement('button'); b.type = 'button'; b.className = cls; b.innerHTML = `<x3ui-icon key="${icon}"></x3ui-icon>`; b.addEventListener('click', fn); return b; };
   // nook's own on/off switch is only offered where the app lets people turn the nook off; without that, a tile for it would be a dead control
   // the grid leaves out Nook options (the header has its button); search still finds it
   const groups = all => menuGroups(nook.items(), {only: nook.scopeNames()}).map(g => ({...g, items: all ? g.items : g.items.filter(s => s.name !== 'nook.options')})).filter(g => g.items.length);
   const surface = () => pop.shadowRoot?.querySelector('[part=surface]');
   // the results replace the grid: a sheet keeps the height it had, so its top edge (and the grip under the thumb) stays put while typing
   const empty = () => {
-    pick?.host.toggleAttribute('data-e', !pick.input.value && !pick.step);
-    const q = !!pick && finding && (!!pick.input.value || !!pick.step), sf = surface();
+    const q = !!pick && (!!pick.input.value || !!pick.step), sf = surface();
+    pick?.host.toggleAttribute('data-e', !q);
+    pick?.host.toggleAttribute('data-sub', q);
+    if (bk) bk.hidden = !q;
     if (sf) { if (q && !pop.hasAttribute('data-q') && pop.presentation === 'sheet') sf.style.minBlockSize = `${sf.offsetHeight}px`; else if (!q) sf.style.removeProperty('min-block-size'); }
     pop.toggleAttribute('data-q', q);
+    finding = q;
+    // Android Back steps back one level (a step, then the results); created per level, on top of the popover's own
+    if (q && !watcher && pop.open && win.CloseWatcher) { try { watcher = new win.CloseWatcher(); watcher.onclose = () => { watcher = null; up(); }; } catch { /* needs a user gesture in some engines */ } }
+    else if (!q && watcher) { watcher.destroy(); watcher = null; }
   };
   function makePick() {
     const search = nook.drivers.search, shared = {
-      presentation: 'inline', container: pk, label: () => T('Search'), placeholder: () => T('Search'),
+      presentation: 'inline', container: pk, label: () => T('Search'), placeholder: () => T('Search…'),
       // a plain command runs once the menu is closed (focus and flags back where they were); a step's answer returns to the grid
       onDone: (row, meta) => (meta.step ? leave() : close()),
-      onEscape: () => leave(),
+      onEscape: close,
       onPaint: empty, // a query or a step ended without an input event (Escape, Back): the grid returns
     };
     const p = search
@@ -118,32 +139,29 @@ function build(nook, ui) {
     const pr = p.host.shadowRoot;
     pr.adoptedStyleSheets = [...pr.adoptedStyleSheets, sheet(ui, FLAT)];
     p.input.addEventListener('input', empty);
+    // Escape closes the menu from anywhere in it, the field included (Back and Backspace are the way back)
+    pk.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); close(); } }, true);
     return p;
   }
-  /** Search mode: the field above the grid; the grid gives way while it holds a query (or a step). */
+  /** The field: focused with `text` in it (typing in the grid, Mod+K). Its query or step replaces the grid. */
   function enter(text = '') {
-    if (finding && !text) { pick.input.focus(); return; }
-    pick ??= makePick();
-    finding = true;
-    pk.hidden = false;
-    find.setAttribute('aria-pressed', 'true');
+    if (!text && finding) { focusTo(pick.input); return; }
     pick.open(text);
     empty();
-    // one Back (Android) or Escape step: search -> grid -> closed
-    if (!watcher && win.CloseWatcher) { try { watcher = new win.CloseWatcher(); watcher.onclose = () => { watcher = null; leave(); }; } catch { /* needs a user gesture in some engines */ } }
   }
+  const grid = () => { calm = true; focusTo(at?.isConnected ? at : tiles()[0] ?? pick.input); };
+  /** Back to the grid: every step and the query go. */
   function leave() {
-    if (!finding) return;
-    finding = false;
-    watcher?.destroy();
-    watcher = null;
-    pk.hidden = true;
-    find.setAttribute('aria-pressed', 'false');
+    while (pick.step) pick.back();
     pick.input.value = '';
-    pop.removeAttribute('data-q');
-    surface()?.style.removeProperty('min-block-size');
-    calm = true;
-    (at?.isConnected ? at : tiles()[0] ?? find).focus();
+    empty();
+    grid();
+  }
+  /** One level back: a step to what led to it, the results to the grid. */
+  function up() {
+    if (pick.step) pick.back(); else pick.input.value = '';
+    empty();
+    if (!finding) grid(); else if (!ui.env().touch) focusTo(pick.input);
   }
   /** Ask `step` (a pick step) in the menu's search field. */
   function ask(step) {
@@ -208,7 +226,7 @@ function build(nook, ui) {
         return sec;
       }));
       at = null;
-      if (held) tiles().find(t => t.dataset.name === held[0] && qr.contains(t) === held[1])?.focus();
+      if (held) focusTo(tiles().find(t => t.dataset.name === held[0] && qr.contains(t) === held[1]));
     }
     q.forEach((s, i) => fill(qr.children[i], s));
     for (const t of groupsEl.querySelectorAll('.tile')) { const s = nook.item(t.dataset.name); if (s) fill(t, s); }
@@ -250,10 +268,9 @@ function build(nook, ui) {
   });
 
   const label = () => {
-    $('.mhd span').textContent = T('Menu');
-    $('.opt').setAttribute('aria-label', T('Nook options'));
-    $('.cl').setAttribute('aria-label', ui.i18n.text(pop, tr => tr('Close'), 'x3ui'));
-    find.setAttribute('aria-label', T('Search'));
+    bk.setAttribute('aria-label', T('Back'));
+    opt.setAttribute('aria-label', T('Nook options'));
+    cl.setAttribute('aria-label', ui.i18n.text(pop, tr => tr('Close'), 'x3ui'));
     pop.setAttribute('label', T('Menu'));
   };
 
@@ -277,26 +294,42 @@ function build(nook, ui) {
     if (!s) return null;
     const mine = nook.quick().some(x => x.name === s.name);
     const el = doc.createElement('x3ui-menu');
+    el.className = 'sub cm';
     pop.append(el); // inside the nook's popover: opening it does not light-dismiss the menu
+    // Back, the item's name (the one heading), its description (quieter), then what can be done with it
     fillMenu(el, [
-      {group: s.label},
-      s.description && {group: s.description},
       s.icon && nook.pinnable && {label: T(mine ? 'Remove from quick items' : 'Add to quick items'), icon: mine ? 'close' : 'star', run: () => nook.pinQuick(s.name, !mine)},
       km?.edit && !s.pref && {label: T('Change shortcut'), icon: 'keyboard', run: () => { close(); setTimeout(() => km.edit(s.name), 0); }},
     ].filter(Boolean));
-    el.addEventListener('toggle', ev => { if (ev.newState === 'closed') el.remove(); });
+    const div = (cls, text) => { const d = doc.createElement('div'); d.className = cls; d.setAttribute('role', 'presentation'); d.textContent = text; return d; };
+    const b = btn('bk', 'back', () => el.hide());
+    b.setAttribute('aria-label', T('Back'));
+    el.prepend(b, div('ct', s.label), ...(s.description ? [div('cd', s.description)] : []));
+    el.noFocus = true; // the first action takes focus, not Back
+    el.addEventListener('toggle', ev => { if (ev.newState === 'closed') el.remove(); else focusTo(el.items[1] ?? el.items[0], {preventScroll: true}); });
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Backspace') { e.preventDefault(); el.hide(); } // back to the grid
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } // closes the whole menu
+    }, true);
     return el;
   }, {for: '.tile', placement: 'bottom-start', label: ctx => ctx.item.getAttribute('aria-label')});
 
-  // Tab cycles the header's buttons and the grid (one Tab stop); it never walks out into the page behind the menu
+  // Tab cycles the field, the header's buttons and the grid (one Tab stop); it never walks out into the page behind the menu
   pop.addEventListener('keydown', e => {
     if (e.key !== 'Tab' || e.defaultPrevented || finding || e.altKey || e.ctrlKey || e.metaKey) return;
-    const head = [find, $('.opt'), $('.cl')].filter(b => b.checkVisibility?.() !== false), stops = [...head, ...(at?.isConnected ? [at] : [])];
-    const i = stops.indexOf(root.activeElement);
+    const head = [pick.input, opt, cl].filter(b => b.checkVisibility?.() !== false), stops = [...head, ...(at?.isConnected ? [at] : [])];
+    const i = stops.indexOf(root.activeElement === pick.host ? pick.host.shadowRoot.activeElement : root.activeElement);
     if (i < 0) return;
     const to = stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length];
     e.preventDefault();
     to.focus();
+  });
+  // Backspace goes back one level, unless it is editing text
+  pop.addEventListener('keydown', e => {
+    const t = e.composedPath()[0];
+    if (e.key !== 'Backspace' || e.defaultPrevented || !finding || (t.matches?.('input:not([type=range],[type=checkbox],[type=radio]),textarea,[contenteditable]') && (t.value ?? t.textContent))) return;
+    e.preventDefault();
+    up();
   });
   // focus that goes elsewhere on its own (a click or a script, not Tab) closes it, like any popover
   pop.addEventListener('focusout', e => {
@@ -304,21 +337,22 @@ function build(nook, ui) {
     if (pop.open && to && !within(to) && !to.closest?.('[data-x3-keep-open]')) close();
   });
   pop.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing) { e.preventDefault(); e.stopPropagation(); close(); } }); // the pick's own Escape (clear, step back, leave search) never gets here
-  $('.opt').addEventListener('click', () => nook.open('options'));
-  $('.cl').addEventListener('click', close);
-  find.addEventListener('click', () => (finding ? leave() : enter()));
+  // the header: the search field, with Back before it and nook options and close after it, all in the field's own row
+  pick = makePick();
+  const bar = pick.host.shadowRoot.querySelector('.bar');
+  bk = btn('nb bk', 'back', up); opt = btn('nb opt', 'settings', () => nook.open('options', {back: true})); cl = btn('nb cl', 'close', close);
+  bk.hidden = true;
+  bar.prepend(bk);
+  bar.append(opt, cl);
 
   // closing returns focus to where it was (the field inside is in another shadow tree, which the popover's own restore does not see through)
   const within = n => { for (; n; n = n.parentNode ?? n.host) if (n === pop) return true; return false; };
   pop.addEventListener('x3ui-close', e => {
     if (e.target !== pop) return; // a tile's own menu closing is not this one
     offs.splice(0).forEach(f => f());
-    watcher?.destroy();
-    watcher = finding = null;
-    pk.hidden = true;
-    find.setAttribute('aria-pressed', 'false');
-    pop.removeAttribute('data-q');
-    surface()?.style.removeProperty('min-block-size');
+    while (pick.step) pick.back();
+    pick.input.value = '';
+    empty();
     anchor?.setAttribute('aria-expanded', 'false');
     restoreFocus(doc, back ?? (anchor === nook.handle ? null : anchor), within); // never the handle
     const name = after;
@@ -342,7 +376,7 @@ function build(nook, ui) {
       pop.setAttribute('placement', place ?? (external ? (r.top + r.height / 2 > win.innerHeight / 2 ? 'top' : 'bottom') : nook.placement));
       why.textContent = '';
       sig = '';
-      finding = false;
+      cl.hidden = false;
       pop.toggleAttribute('data-touch', ui.env().touch);
       paint();
       const on = (type, fn) => offs.push(nook.listen(type, fn));
@@ -358,12 +392,13 @@ function build(nook, ui) {
       pop.show(from);
       back = pop.invoker; // the focus to come back to: the nook itself when it was clicked, else whatever had it
       from.setAttribute('aria-expanded', 'true');
-      if (pick) { pick.input.value = ''; pick.host.setAttribute('data-e', ''); }
+      cl.hidden = pop.presentation === 'sheet'; // a sheet closes from its grip and scrim
+      empty();
       // a keyboard: focus the grid; touch: no keyboard popping up
-      if (!ui.env().touch) { calm = true; at?.focus(); }
-      else if (pop.presentation !== 'sheet') { pop.tabIndex = -1; pop.focus({preventScroll: true}); }
+      if (!ui.env().touch) { calm = true; focusTo(at); }
+      else if (pop.presentation !== 'sheet') { pop.tabIndex = -1; focusTo(pop, {preventScroll: true, quiet: true}); }
     },
     close,
-    dispose() { offs.splice(0).forEach(f => f()); close(); off(); pick?.dispose(); pop.remove(); menus.delete(nook); }, // listeners first: nothing paints into a window that is going away
+    dispose() { offs.splice(0).forEach(f => f()); close(); off(); pick.dispose(); pop.remove(); menus.delete(nook); }, // listeners first: nothing paints into a window that is going away
   };
 }

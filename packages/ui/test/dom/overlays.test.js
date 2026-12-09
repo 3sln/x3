@@ -835,31 +835,18 @@ describe('tooltips', () => {
     expect(b).to.be.ok;
   });
 
-  (FIREFOX ? it.skip : it)('a touch tooltip goes above the finger whatever the placement says, and stays about 1.5 s after the lift', async () => {
-    const {a} = pair();
-    const r = a.getBoundingClientRect(), x = r.left + 20, y = r.top + 20;
-    await touch('down', x, y);
-    try {
-      expect(await until(visible, 1500), 'opens on the long-press').to.equal(true);
-      expect(tip().getBoundingClientRect().bottom, 'above the control (placement bottom is ignored)').to.be.at.most(r.top + 1);
-    } finally { await touch('up', x, y); }
-    await sleep(900);
-    expect(visible(), 'still there after the lift').to.equal(true);
-    expect(await until(() => !visible(), 1500), 'gone after about 1.5 s').to.equal(true);
-  });
-
-  (FIREFOX ? it.skip : it)('a touch tooltip survives the focus move the release causes, and still stays about 1.5 s', async () => {
+  (FIREFOX ? it.skip : it)('a touch never opens a tooltip: not a long-press, not the focus its release causes', async () => {
     const {a, b} = pair();
-    a.focus(); // focus sits on another control, as after a tap on a neighbour
+    a.focus();
     const r = b.getBoundingClientRect();
     b.setAttribute('aria-label', 'Beta name'); b.textContent = ''; b.append(document.createElement('i'));
     await touch('down', r.left + 20, r.top + 10);
-    expect(await until(visible, 1500), 'opens on the long-press').to.equal(true);
-    await touch('up', r.left + 20, r.top + 10);
-    b.focus(); // the browser's compat mousedown at the lift focuses the pressed button
     await sleep(900);
-    expect(visible(), 'focus leaving the old control does not close it').to.equal(true);
-    expect(await until(() => !visible(), 1500), 'the 1.5 s hold then ends it').to.equal(true);
+    expect(visible(), 'no tooltip on a long-press').to.equal(false);
+    await touch('up', r.left + 20, r.top + 10);
+    b.focus();
+    await sleep(400);
+    expect(visible(), 'none after the lift either').to.equal(false);
   });
 
   it('a tooltip entered from its trigger closes once the pointer leaves its box, even along an element that spans both', async () => {
@@ -876,15 +863,6 @@ describe('tooltips', () => {
     for (let x = t.right + 5; x < t.right + 120; x += 15) await mouse('move', x, t.top + t.height / 2); // along the rail, away
     expect(await until(() => !visible(), 900), 'closed although no element boundary was crossed').to.equal(true);
     expect(rail).to.be.ok;
-  });
-
-  (FIREFOX ? it.skip : it)('a touch tooltip flips below only when there is no room above', async () => {
-    const a = mk('<button aria-label="Top edge" style="position:absolute;left:200px;top:4px;width:40px;height:40px"><i aria-hidden="true"></i></button>');
-    const r = a.getBoundingClientRect();
-    await touch('down', r.left + 20, r.top + 20);
-    expect(await until(visible, 1500)).to.equal(true);
-    expect(tip().getBoundingClientRect().top).to.be.at.least(r.bottom);
-    await touch('up', r.left + 20, r.top + 20);
   });
 
   it('moves into an open modal (outside it, the tooltip would be inert)', async () => {

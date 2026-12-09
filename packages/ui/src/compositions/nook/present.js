@@ -11,6 +11,7 @@ import {sheet} from '../../internal/driver.js';
 import {cell} from '../../internal/cells.js';
 import {paramsOf, read} from '../adaptive-fields/schema.js';
 import {provideFast} from '../adaptive-fields/fast.js';
+import {focusTo} from '../../core/focus.js';
 
 export const PRESENT_CSS = `
 .nf{scroll-padding:var(--x3-inset-top) var(--x3-inset-right) var(--x3-inset-bottom) var(--x3-inset-left);position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;box-shadow:none;border-radius:0;overflow:visible;color:var(--x3-fg);max-inline-size:calc(100vw - 16px - var(--x3-inset-left) - var(--x3-inset-right))}
@@ -128,6 +129,6 @@ export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'})
   pop.style.left = `${Math.max(lo, Math.min(hi - r.width, x))}px`;
   pop.style.top = `${Math.max(tlo, Math.min(thi - r.height, y))}px`;
   const first = p === 'strip' ? pop.querySelector('[aria-pressed=true]') ?? pop.querySelector('input') : pop.querySelector('label :is(input,select,x3ui-select,button,textarea)');
-  (first ?? pop.querySelector('button'))?.focus();
+  focusTo(first ?? pop.querySelector('button'));
   return p;
 }

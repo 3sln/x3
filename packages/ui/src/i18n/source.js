@@ -70,6 +70,7 @@ export const source = {
   items: tr('{#} items', {count: 2}).singular('{#} item'),
   nookMenu: nook('Menu'),
   nookBack: nook('Back'),
+  nookFind: nook('Search…'),
   nook0: nook("Nook"),
   nook1: nook("More"),
   nook2: nook("Nook is off"),

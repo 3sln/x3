@@ -1,6 +1,7 @@
 // The nook menu as a grid (P5.48): tiles by command group, icon-only by default, the app's own search embedded,
 // quick items by context, and the long-press menu on a tile. Chromium and Firefox.
 import {expect} from 'chai';
+import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installSearch} from '../../src/compositions/app-search/index.js';
@@ -20,6 +21,7 @@ const menuOf = f => f.root.querySelector('x3ui-popover.menu');
 const tiles = f => [...menuOf(f).querySelectorAll('.tile')];
 const tile = (f, name, quick = false) => [...menuOf(f).querySelectorAll(quick ? '.qr .tile' : '.groups .tile')].find(t => t.dataset.name === name);
 const sections = f => [...menuOf(f).querySelectorAll('.groups .gs')].map(s => [s.querySelector('.gh').textContent, s.querySelector('.gh x3ui-icon')?.getAttribute('key') ?? null]);
+const head = (f, sel) => menuOf(f)?.querySelector('.pk > div')?.shadowRoot?.querySelector(sel); // the header: the search field's row
 const found = f => [...(menuOf(f)?.querySelector('.pk > div')?.shadowRoot.querySelectorAll('.row') ?? [])];
 const key = (el, k, init = {}) => el.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true, ...init}));
 const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
@@ -195,7 +197,7 @@ describe('nook menu: the keyboard', () => {
     } finally { document.documentElement.dir = ''; }
   });
 
-  it('typing jumps to the search with the character; Escape clears, then leaves the search, then closes the menu', async () => {
+  it('typing jumps to the search with the character; Back and Backspace step back to the grid; Escape closes the menu', async () => {
     const {f} = await open();
     tiles(f)[0].focus();
     key(f.root.activeElement, 'b');
@@ -204,22 +206,40 @@ describe('nook menu: the keyboard', () => {
     expect(await until(() => input.value === 'b')).to.equal(true);
     expect(await until(() => document.activeElement && deep() === input)).to.equal(true);
     expect(menuOf(f).hasAttribute('data-q'), 'the grid gives way to the results').to.equal(true);
+    const bk = head(f, '.bk');
+    expect(bk.hidden, 'a Back control while results show').to.equal(false);
+    expect(bk.getAttribute('aria-label')).to.equal('Back');
+    bk.click();
+    expect(await until(() => !menuOf(f).hasAttribute('data-q')), 'Back: the grid again').to.equal(true);
+    expect(input.value).to.equal('');
+    expect(bk.hidden, 'none at the top level').to.equal(true);
+    expect(f.root.activeElement?.classList.contains('tile'), 'focus back on the grid').to.equal(true);
+    key(f.root.activeElement, 'b');
+    expect(await until(() => menuOf(f).hasAttribute('data-q'))).to.equal(true);
+    bk.focus();
+    key(bk, 'Backspace'); // not in a text field: one level back
+    expect(await until(() => !menuOf(f).hasAttribute('data-q')), 'Backspace: the grid again').to.equal(true);
+    key(f.root.activeElement, 'b');
+    expect(await until(() => deep() === input)).to.equal(true);
     key(input, 'Escape');
-    expect(await until(() => input.value === '')).to.equal(true);
-    expect(menuOf(f).hasAttribute('data-q'), 'an empty field shows the grid again').to.equal(false);
-    key(input, 'Escape');
-    expect(await until(() => menuOf(f).querySelector('.pk').hidden), 'out of the search, back in the grid').to.equal(true);
-    expect(menuOf(f).open).to.equal(true);
-    expect(f.root.activeElement?.classList.contains('tile')).to.equal(true);
-    key(f.root.activeElement, 'Escape');
-    expect(await until(() => !menuOf(f).open)).to.equal(true);
+    expect(await until(() => !menuOf(f).open), 'Escape closes, even from the field').to.equal(true);
+  });
+
+  it('the header is the search field: no title, no separate search button, the options button and placeholder "Search…"', async () => {
+    const {f} = await open();
+    const m = menuOf(f), input = head(f, 'input');
+    expect(input.placeholder).to.equal('Search…');
+    expect(m.querySelector('.mhd,.find'), 'no title row, no search button').to.equal(null);
+    expect(head(f, '.opt').getAttribute('aria-label')).to.equal('Nook options');
+    expect(getComputedStyle(head(f, '.bar')).boxShadow, 'no border at rest').to.equal('none');
+    expect(getComputedStyle(m.querySelector('.pk')).borderTopWidth).to.equal('0px');
+    expect(m.textContent.includes('Menu'), 'no "Menu" title').to.equal(false);
   });
 
   it('Mod+K focuses the menu\'s own search while it is open', async () => {
     const {f} = await open();
     expect(sp.commands.get('nook.find')?.keys).to.include('Mod+K');
     await sp.commands.invoke('nook.find');
-    expect(await until(() => !menuOf(f).querySelector('.pk').hidden)).to.equal(true);
     expect(await until(() => deep() === menuOf(f).querySelector('.pk > div').shadowRoot.querySelector('input'))).to.equal(true);
   });
 });
@@ -233,7 +253,10 @@ describe('nook menu: trial round 2', () => {
     expect(tipUp(), 'opened by the keyboard: nothing named until a key moves on').to.equal(false);
     await sp.commands.invoke('nook.find');
     expect(await until(() => deep() === menuOf(f).querySelector('.pk > div').shadowRoot.querySelector('input'))).to.equal(true);
-    key(deep(), 'Escape');
+    const input = deep();
+    input.value = 'x';
+    input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true}));
+    head(f, '.bk').click();
     expect(await until(() => f.root.activeElement?.classList.contains('tile')), 'focus is back on a tile').to.equal(true);
     await sleep(700);
     expect(tipUp(), 'clearing the search names nothing either').to.equal(false);
@@ -246,7 +269,7 @@ describe('nook menu: trial round 2', () => {
     const tip = () => [...document.querySelectorAll('x3ui-tooltip')].find(t => t.matches(':popover-open'));
     let seen = 0;
     for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowLeft']) {
-      key(deep() ?? f.root.activeElement, k);
+      await sendKeys({press: k}); // real keys: focus a key moved rings (a synthetic one is not a key to the browser)
       await until(() => tip(), 1500);
       const t = tip(), on = f.root.activeElement;
       if (!t || !on?.classList.contains('tile')) continue;
@@ -262,7 +285,7 @@ describe('nook menu: trial round 2', () => {
   it('the Nook group: no Nook options tile (the header has the button), Move nook has its own glyph', async () => {
     const {f} = await open();
     expect(tile(f, 'nook.options'), 'no tile').to.equal(undefined);
-    expect(menuOf(f).querySelector('.mhd .opt'), 'the header button').to.not.equal(null);
+    expect(head(f, '.opt'), 'the header button').to.not.equal(null);
     expect(tile(f, 'nook.move').firstChild.getAttribute('key')).to.equal('move');
     expect(sp.commands.get('nook.options'), 'still a command (the palette, the keymap)').to.be.ok;
     expect(sp.commands.get('nook.toggle'), 'an optional nook has its on/off command').to.be.ok;
@@ -279,8 +302,6 @@ describe('nook menu: the app\'s search inside it', () => {
     ]));
     offs.push(search.provide(sp.preferences.source()));
     const {f} = await open();
-    menuOf(f).querySelector('.find').click();
-    await until(() => menuOf(f).querySelector('.pk > div'));
     const input = menuOf(f).querySelector('.pk > div').shadowRoot.querySelector('input');
     const type = text => { input.value = text; input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true})); };
     type('find a');
@@ -315,7 +336,88 @@ describe('nook menu: the app\'s search inside it', () => {
 describe('nook menu: a tile\'s own menu', () => {
   const context = t => t.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, composed: true, clientX: 10, clientY: 10}));
   const tileMenu = f => menuOf(f).querySelector('x3ui-menu');
-  const items = f => [...(tileMenu(f)?.querySelectorAll('[role^=menuitem]') ?? [])].map(b => b.textContent.trim());
+  const items = f => [...(tileMenu(f)?.querySelectorAll('[role^=menuitem]:not(.bk)') ?? [])].map(b => b.textContent.trim());
+
+  it('the card: Back, then the name once as its only heading, then the description, smaller and quieter, then the actions', async () => {
+    const {f} = await open();
+    context(tile(f, 'l.find'));
+    expect(await until(() => tileMenu(f)?.open)).to.equal(true);
+    const m = tileMenu(f), kids = [...m.children];
+    expect(kids[0].classList.contains('bk'), 'Back first').to.equal(true);
+    expect(kids[0].getAttribute('aria-label')).to.equal('Back');
+    const ct = m.querySelector('.ct'), cd = m.querySelector('.cd');
+    expect(ct.textContent).to.equal('Find a book');
+    expect(cd.textContent).to.equal('Search the library by title');
+    expect([...m.querySelectorAll('[role=presentation]')], 'no other heading or label').to.deep.equal([ct, cd]);
+    expect(m.textContent.split('Find a book').length - 1, 'the name shows once').to.equal(1);
+    const a = getComputedStyle(ct), b = getComputedStyle(cd);
+    expect(parseFloat(b.fontSize), 'the description is smaller').to.be.below(parseFloat(a.fontSize));
+    expect(b.color, 'and quieter').to.not.equal(a.color);
+    expect(a.textTransform).to.equal('none');
+    const r0 = kids[0].getBoundingClientRect(), rt = ct.getBoundingClientRect();
+    expect(Math.abs(r0.top + r0.height / 2 - (rt.top + rt.height / 2)), 'Back sits in the title row').to.be.below(4);
+    expect(r0.right, 'at its start').to.be.at.most(rt.left + 1);
+    expect(cd.getBoundingClientRect().top, 'the description under the title').to.be.at.least(rt.bottom - 1);
+  });
+
+  it('the card: its first action has focus; Back and Backspace go back to the grid; Escape closes the menu', async () => {
+    const {f} = await open();
+    const t = tile(f, 'l.find');
+    t.focus();
+    context(t);
+    expect(await until(() => tileMenu(f)?.open && f.root.activeElement?.textContent.includes('Remove from quick items')), 'the first action has focus').to.equal(true);
+    key(f.root.activeElement, 'Backspace');
+    expect(await until(() => !tileMenu(f)), 'Backspace closes the card').to.equal(true);
+    expect(menuOf(f).open, 'the grid stays').to.equal(true);
+    expect(await until(() => f.root.activeElement === t), 'focus back on the tile').to.equal(true);
+    context(t);
+    expect(await until(() => tileMenu(f)?.open)).to.equal(true);
+    tileMenu(f).querySelector('.bk').click();
+    expect(await until(() => !tileMenu(f)), 'Back closes the card').to.equal(true);
+    expect(menuOf(f).open).to.equal(true);
+    context(t);
+    expect(await until(() => tileMenu(f)?.open && f.root.activeElement?.closest?.('x3ui-menu'))).to.be.ok;
+    key(f.root.activeElement, 'Escape');
+    expect(await until(() => !menuOf(f).open), 'Escape closes the whole menu').to.equal(true);
+  });
+
+  it('the options from the menu\'s header: Back and Backspace return to the menu; opened by themselves they have no Back', async () => {
+    const {f} = await open();
+    head(f, '.opt').click();
+    const opts = () => [...f.root.children].find(e => e.localName === 'x3ui-menu');
+    expect(await until(() => opts()?.open)).to.equal(true);
+    expect(menuOf(f).open, 'the menu gave way').to.equal(false);
+    const bk = opts().querySelector(':scope > .bk');
+    expect(bk?.getAttribute('aria-label')).to.equal('Back');
+    expect(await until(() => f.root.activeElement && f.root.activeElement !== bk && opts().contains(f.root.activeElement)), 'the first option has focus, not Back').to.equal(true);
+    key(f.root.activeElement, 'Backspace');
+    expect(await until(() => menuOf(f).open && !opts()), 'Backspace: the menu again').to.equal(true);
+    head(f, '.opt').click();
+    expect(await until(() => opts()?.open)).to.equal(true);
+    opts().querySelector(':scope > .bk').click();
+    expect(await until(() => menuOf(f).open && !opts()), 'Back: the menu again').to.equal(true);
+    f.close();
+    await f.open('options');
+    expect(await until(() => opts()?.open)).to.equal(true);
+    expect(opts().querySelector(':scope > .bk'), 'the top level has none').to.equal(null);
+    f.close();
+  });
+
+  it('a step in the field: Back steps back to the grid; RTL mirrors the arrow', async () => {
+    const {f} = await open();
+    tile(f, 'p.speed').click(); // a choice with 3 options asks in the search field
+    expect(await until(() => menuOf(f).hasAttribute('data-q'))).to.equal(true);
+    const bk = head(f, '.bk');
+    expect(bk.hidden).to.equal(false);
+    expect(head(f, '.crumb').checkVisibility(), 'one Back: the field\'s own crumb is not shown').to.equal(false);
+    expect(head(f, 'input').placeholder, 'the field names the question').to.not.equal('Search…');
+    expect(getComputedStyle(bk.querySelector('x3ui-icon')).scale, 'not mirrored in LTR').to.be.oneOf(['none', '1']);
+    document.documentElement.dir = 'rtl';
+    try { expect(getComputedStyle(bk.querySelector('x3ui-icon')).scale, 'mirrored in RTL').to.equal('-1 1'); } finally { document.documentElement.dir = ''; }
+    bk.click();
+    expect(await until(() => !menuOf(f).hasAttribute('data-q')), 'back to the grid').to.equal(true);
+    expect(menuOf(f).open).to.equal(true);
+  });
 
   it('names the tile, its description and what can be done; never runs it; the nook menu stays open', async () => {
     const {f} = await open();

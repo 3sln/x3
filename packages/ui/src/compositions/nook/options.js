@@ -3,8 +3,9 @@
 // and there is a keyboard-class pointer), quick items, move nook, swipe sensitivity and vibration
 // (touch), hold-key hints (keyboard), off, and reset for this app. Each preference is a `nook.*` preference.
 import {fillMenu} from '../../core/menu.js';
+import {focusTo} from '../../core/focus.js';
 
-export function open(nook, view, {ui, at, from}) {
+export function open(nook, view, {ui, at, from, back}) {
   const T = s => nook.t(s), mq = ui.mq;
   const touchOnly = mq('(any-pointer:coarse)') && !mq('(any-pointer:fine)');
   const km = nook.drivers.keymap, keys = km && !touchOnly && km.bindings.list().length > 0;
@@ -48,6 +49,30 @@ export function open(nook, view, {ui, at, from}) {
   // a sheet covers the rows under it: its sub-sheets open on a press only, never as the pointer travels down the list
   for (const type of ['pointerover', 'pointermove']) menu.addEventListener(type, e => { if (menu.presentation === 'sheet' && e.pointerType !== 'touch' && !e.buttons) e.stopImmediatePropagation(); }, true);
   menu.addEventListener('x3ui-close', e => { if (e.target === menu) menu.remove(); }); // not a Side/Button submenu's close, which bubbles here
+  if (back) { // opened from the nook's menu: a subpanel, with Back (and Backspace, Android Back) to the menu
+    let w = null;
+    const up = () => { menu.hide(); nook.open('menu'); }, b = ui.doc.createElement('button');
+    b.type = 'button';
+    b.className = 'bk';
+    b.setAttribute('aria-label', T('Back'));
+    b.innerHTML = '<x3ui-icon key="back"></x3ui-icon>';
+    b.addEventListener('click', up);
+    menu.prepend(b);
+    menu.classList.add('sub');
+    menu.noFocus = true; // the first option takes focus, not Back
+    menu.addEventListener('keydown', e => {
+      if (e.key !== 'Backspace') return;
+      e.preventDefault();
+      const m = e.composedPath().find(n => n.localName === 'x3ui-menu');
+      m === menu ? up() : m?.hide(); // in a submenu: back to its parent
+    });
+    menu.addEventListener('x3ui-close', e => { if (e.target === menu) w?.destroy(); });
+    menu.addEventListener('toggle', e => {
+      if (e.newState !== 'open') return;
+      focusTo(menu.items[1], {preventScroll: true});
+      if (ui.win.CloseWatcher) { try { w = new ui.win.CloseWatcher(); w.onclose = up; } catch { /* needs a user gesture in some engines */ } } // on top of the popover's own
+    }, {once: true});
+  }
   menu.setAttribute('placement', at ? 'bottom-start' : nook.placement);
   menu.show(at ?? from);
   return {get isOpen() { return menu.open; }, close: () => menu.hide()};

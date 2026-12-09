@@ -12,6 +12,7 @@ import {DEV} from '#dev';
 import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
 import {isCell} from '../../internal/cells.js';
 import {i18n} from '../../core/i18n.js';
+import {focusTo} from '../../core/focus.js';
 import {fold} from '../pick/sources.js';
 
 export const SELECT_CSS = `
@@ -150,7 +151,7 @@ function define(win) {
       this.#pop.opened = () => this.#opened();
       this.#pop.addEventListener('toggle', e => this.#toggled(e.newState === 'open'));
       this.#trigger.addEventListener('pointerdown', e => { this.#was = this.#pop.open; this.#via = e.pointerType; });
-      this.#trigger.addEventListener('mousedown', e => { if (e.button === 0 && !this.disabled && !this.#fsOff) { e.preventDefault(); this.#trigger.focus({preventScroll: true}); } }); // focus without scrolling: a trigger partly under the edge still opens, like a native select
+      this.#trigger.addEventListener('mousedown', e => { if (e.button === 0 && !this.disabled && !this.#fsOff) { e.preventDefault(); focusTo(this.#trigger, {preventScroll: true, quiet: true}); } }); // focus without scrolling: a trigger partly under the edge still opens, like a native select
       this.#trigger.addEventListener('click', () => { const was = this.#was; this.#was = false; if (was || this.#pop.open) this.hide(); else this.show(); });
       this.#list.addEventListener('mousedown', e => e.preventDefault()); // focus stays where it is
       this.#list.addEventListener('click', e => { const i = this.#rowAt(e); if (i >= 0) this.#pick(this.#view[i]); });
@@ -337,7 +338,7 @@ function define(win) {
       if (sheetMode) this.#pop.setAttribute('label', this.#trigger.getAttribute('aria-label') || ''); else this.#pop.removeAttribute('label');
       this.#owner = this.#searchable && !(sheetMode && this.#touch) ? this.#filter : sheetMode ? this.#list : this.#trigger; // a touch never raises the keyboard unasked
       if (this.#owner === this.#list) this.#list.tabIndex = -1;
-      if (this.#owner !== this.#trigger) this.#owner.focus({preventScroll: true});
+      if (this.#owner !== this.#trigger) focusTo(this.#owner, {preventScroll: true, quiet: this.#owner === this.#list});
       this.#active(this.#at, true);
       this.#settle();
     }

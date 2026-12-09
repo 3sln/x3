@@ -15,6 +15,7 @@ import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
+const hd = (m, sel) => m.querySelector('.pk > div')?.shadowRoot?.querySelector(sel); // the menu's header: the search field's row
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 // Chromium delivers touch moves aligned to animation frames: wait one before looking.
@@ -573,7 +574,6 @@ describe('nook mobile: ownership and guards', () => {
     const f = await ready(mount());
     await swipe(f, [[-15, -15], [-45, -45], [-75, -75]]);
     expect(await until(() => menuOpen(f))).to.equal(true);
-    f.root.querySelector('x3ui-popover.menu .find').dispatchEvent(new MouseEvent('click', {bubbles: true})); // the search field is there once the search icon is pressed
     const field = () => f.root.querySelector('x3ui-popover.menu .pk > div')?.shadowRoot?.querySelector('input');
     expect(await until(() => !!field())).to.equal(true);
     const inp = field();
@@ -807,8 +807,8 @@ describe('nook mobile: touch trial round 1', () => {
       m.setAttribute('presentation', 'sheet');
       await f.open('menu');
       expect(await until(() => m.matches(':state(sheet)'))).to.equal(true);
-      expect(m.querySelector('.cl').checkVisibility(), 'no ✕ on a phone sheet').to.equal(false);
-      expect(m.querySelector('.find').getBoundingClientRect().width, 'the header icons are 44 px').to.be.at.least(44);
+      expect(hd(m, '.cl').checkVisibility(), 'no ✕ on a phone sheet').to.equal(false);
+      expect(hd(m, '.opt').getBoundingClientRect().width, 'the header icons are 44 px').to.be.at.least(44);
     } finally { off(); }
   });
 
@@ -1018,7 +1018,7 @@ describe('nook mobile: touch trial round 3 (P5.37)', () => {
     const pop = f.root.querySelector('x3ui-popover.menu');
     expect(await until(() => pop.open)).to.equal(true);
     expect(pop.presentation).to.equal('popover');
-    const close = pop.querySelector('.cl');
+    const close = hd(pop, '.cl');
     expect(close.checkVisibility(), 'shown on touch').to.equal(true);
     expect(close.getAttribute('aria-label')).to.equal('Close');
     expect(close.getBoundingClientRect().height).to.be.at.least(44);
@@ -1031,7 +1031,7 @@ describe('nook mobile: touch trial round 3 (P5.37)', () => {
     await f.open('menu');
     const pop = f.root.querySelector('x3ui-popover.menu');
     expect(await until(() => pop.open)).to.equal(true);
-    expect(pop.querySelector('.cl').checkVisibility()).to.equal(true);
+    expect(hd(pop, '.cl').checkVisibility()).to.equal(true);
   });
 });
 
@@ -1453,8 +1453,6 @@ describe('nook mobile: touch trial round 1', function () {
     expect(await until(() => pop.open && pop.presentation === 'sheet'), 'a sheet on a phone').to.equal(true);
     await sleep(300);
     const surface = () => pop.shadowRoot.querySelector('[part=surface]');
-    pop.querySelector('.find').click();
-    expect(await until(() => !pop.querySelector('.pk').hidden)).to.equal(true);
     await sleep(300);
     const input = pop.querySelector('.pk > div').shadowRoot.querySelector('input');
     const top0 = surface().getBoundingClientRect().top;

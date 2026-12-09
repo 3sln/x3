@@ -637,6 +637,25 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(await until(() => !list(r))).to.equal(true);
     });
 
+    it('a group\'s items have a visible Back (named, at the start of the header) that goes back to the groups; the groups have none', async () => {
+      const r = await rig({mac, cmds: grouped()});
+      await open(r, 'ArrowUp');
+      const bk = () => r.f.root.querySelector('.kn .bk');
+      expect(bk().hidden, 'the top level has no Back').to.equal(true);
+      key(r, 'ArrowDown');
+      key(r, 'ArrowLeft', {altKey: true});
+      expect(await until(() => rows(r)[0]?.textContent.includes('Loud'))).to.equal(true);
+      expect(bk().hidden).to.equal(false);
+      expect(bk().getAttribute('aria-label')).to.equal('Back');
+      expect(bk().getBoundingClientRect().left, 'at the start of the header').to.be.below(r.f.root.querySelector('.kn .hd b').getBoundingClientRect().left);
+      bk().click();
+      expect(await until(() => rows(r)[0]?.textContent.includes('Playback')), 'back to the groups').to.equal(true);
+      expect(cur(r), 'on the group it came from').to.contain('Alerts');
+      expect(r.f.root.activeElement?.getAttribute('role'), 'the list keeps the keyboard').to.equal('menu');
+      key(r, 'Escape');
+      expect(await until(() => !list(r))).to.equal(true);
+    });
+
     it('typing filters the showing list; Backspace edits the filter before it goes back', async () => {
       const r = await rig({mac, cmds: grouped()});
       await open(r, 'ArrowDown');
@@ -797,14 +816,13 @@ describe('nook desktop: trial round 1', function () {
     const r = await rig({cmds: three()});
     r.down({key: 'k', code: 'KeyK', ctrlKey: true}, r.doc.body);
     expect(await until(() => r.menu()?.open)).to.equal(true);
-    expect(await until(() => r.menu().querySelector('.pk') && !r.menu().querySelector('.pk').hidden), 'the search field is showing').to.equal(true);
-    expect(await until(() => deep(r.doc)?.localName === 'input'), 'and has focus').to.equal(true);
+    expect(await until(() => deep(r.doc)?.localName === 'input'), 'the search field has focus').to.equal(true);
     r.f.close();
     expect(await until(() => !r.menu().open)).to.equal(true);
     await r.f.open('menu');
     expect(await until(() => r.menu().open)).to.equal(true);
-    expect(r.menu().querySelector('.pk').hidden, 'the plain grid').to.equal(true);
-    expect(r.f.root.activeElement?.classList.contains('tile')).to.equal(true);
+    expect(r.menu().hasAttribute('data-q'), 'the plain grid').to.equal(false);
+    expect(await until(() => r.f.root.activeElement?.classList.contains('tile')), 'focus on the grid').to.equal(true);
   });
 
   it('Tab cycles the header and the grid (one Tab stop) and never leaves; focus that goes elsewhere closes the menu', async () => {
@@ -812,10 +830,11 @@ describe('nook desktop: trial round 1', function () {
     await r.f.open('menu');
     expect(await until(() => r.menu().open && r.f.root.activeElement?.classList.contains('tile'))).to.equal(true);
     expect(tabs(r).filter(t => t.tabIndex === 0), 'one tab stop in the grid').to.have.length(1);
-    const press = shift => r.down({key: 'Tab', code: 'Tab', shiftKey: shift}, r.f.root.activeElement);
+    const press = shift => r.down({key: 'Tab', code: 'Tab', shiftKey: shift}, deep(r.doc));
+    const name = e => (e.localName === 'input' ? 'field' : ['opt', 'cl', 'tile'].find(c => e.classList.contains(c)));
     const seq = [];
-    for (let i = 0; i < 5; i++) { press(false); seq.push(r.f.root.activeElement?.className.split(' ')[0]); }
-    expect(seq, 'forward: find, options, close, the grid, and round again').to.deep.equal(['find', 'opt', 'cl', 'tile', 'find']);
+    for (let i = 0; i < 5; i++) { press(false); seq.push(name(deep(r.doc))); }
+    expect(seq, 'forward: the search field, options, close, the grid, and round again').to.deep.equal(['field', 'opt', 'cl', 'tile', 'field']);
     press(true);
     expect(r.f.root.activeElement.classList.contains('tile'), 'Shift+Tab from the first control wraps to the grid').to.equal(true);
     expect(r.menu().open, 'the menu stayed open throughout').to.equal(true);
@@ -830,8 +849,9 @@ describe('nook desktop: trial round 1', function () {
     expect(tabs(r).map(t => t.dataset.name), 'no nook.enabled').to.not.include('nook.enabled');
     expect(tabs(r).filter(t => t.dataset.name === 'nook.options'), 'no Nook options tile: the header has the button').to.have.length(0);
     expect(tabs(r).find(t => t.dataset.name === 'nook.move').firstChild.getAttribute('key'), 'Move nook has its own glyph').to.equal('move');
-    expect(r.menu().querySelector('.mhd .opt'), 'the header button opens them').to.not.equal(null);
-    expect(r.menu().querySelector('.mhd x3ui-icon[key=nook]'), 'no nook glyph in the header').to.equal(null);
+    const head = r.menu().querySelector('.pk > div').shadowRoot;
+    expect(head.querySelector('.opt'), 'the header button opens them').to.not.equal(null);
+    expect(head.querySelector('x3ui-icon[key=nook]'), 'no nook glyph in the header').to.equal(null);
     const q = () => [...r.menu().querySelectorAll('.qr .tile')].map(t => t.getBoundingClientRect().left);
     const ltr = q();
     expect(ltr.length).to.be.above(1);

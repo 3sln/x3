@@ -15,6 +15,7 @@ import {DEV} from '#dev';
 import {commandRow as cmdRow, runCommand} from '../pick/commands.js'; // shared with the palette
 import {lexical, prepare, score} from './lexical.js';
 import {deepActive} from '../../core/popover.js';
+import {focusTo} from '../../core/focus.js';
 
 export {lexical} from './lexical.js';
 
@@ -258,7 +259,7 @@ function define(win) {
         keys, allowInEditable: true, listed: false, run: () => {
           if (!inline) return p.open();
           // An inline field the page hides (a phone layout) cannot take focus: the palette, if loaded, answers.
-          if (this.checkVisibility()) { const a = deepActive(ui.doc); if (a !== p.input && a !== ui.doc.body) from = a; p.input.focus(); } else if (cmds.has('palette.open')) cmds.invoke('palette.open');
+          if (this.checkVisibility()) { const a = deepActive(ui.doc); if (a !== p.input && a !== ui.doc.body) from = a; focusTo(p.input); } else if (cmds.has('palette.open')) cmds.invoke('palette.open');
         },
       }) : null;
     }

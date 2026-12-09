@@ -5,6 +5,7 @@ import {sheet} from '../../internal/driver.js';
 import {createTabCaptureSession, supported} from '../capture/index.js';
 import {ariaKeys, showKeys} from '../../core/keys-display.js';
 import {deepActive, restoreFocus} from '../../core/popover.js';
+import {focusTo} from '../../core/focus.js';
 import {createDraftStore} from './draft.js';
 import {backStep} from '../../internal/back.js';
 import {overlay} from '../../internal/overlay.js';
@@ -244,7 +245,7 @@ export function mount(ui, o, api) {
     setErr(attErr, '');
     say(t => t('{name} removed.', {name: e.name}));
     changed(true);
-    if (byUser && !hold) (next.isConnected ? next : bShot).focus();
+    if (byUser && !hold) focusTo(next.isConnected ? next : bShot);
     barUpdate();
   }
   function addEntry(file, src, label, id) {
@@ -298,7 +299,7 @@ export function mount(ui, o, api) {
       if (!c.signal.aborted) setErr(attErr, e?.message || (t => t('Could not attach those files.')));
     } finally {
       if (op === c) op = null;
-      if (!c.signal.aborted) { busy = false; paint(); if (dlg.open && !dlg.contains(doc.activeElement)) opener.focus(); }
+      if (!c.signal.aborted) { busy = false; paint(); if (dlg.open && !dlg.contains(doc.activeElement)) focusTo(opener); }
     }
   }
   general.addEventListener('change', () => pick(general, 'file', bFiles));
@@ -374,7 +375,7 @@ export function mount(ui, o, api) {
     if (busy) return;
     if (hasContent() && !(await ui.confirm({title: T(t => t('Discard this draft?')), body: T(t => t('The message and attachments are deleted from this device.')), confirm: T(t => t('Discard')), danger: true}))) return;
     reset();
-    text.focus();
+    focusTo(text);
   });
   const wantType = () => radios.find(r => r.firstChild.checked)?.firstChild.value ?? types[0]?.value;
   const context = () => (typeof o.context === 'function' ? o.context() : o.context) ?? {
@@ -390,7 +391,7 @@ export function mount(ui, o, api) {
     if (!message) {
       setErr(textErr, t => t('Please describe your feedback.'));
       describe(true);
-      return text.focus();
+      return focusTo(text);
     }
     describe(false); setErr(textErr, '');
     const c = op = new AbortController();
@@ -414,13 +415,13 @@ export function mount(ui, o, api) {
       } else {
         kept.textContent = keptText; kept.hidden = !n;
         showOk(); // closed meanwhile (Escape, Cancel): the result still arrives, in the form
-        dlg.open ? okTitle.focus() : show(okTitle);
+        dlg.open ? focusTo(okTitle, {quiet: true}) : show(okTitle);
       }
     } catch (err) {
       if (c.signal.aborted) return;
       busy = false; paint();
       setErr(formErr, err?.message ? t => t('Could not send feedback: {reason}. Your draft is still here.', {reason: String(err.message).replace(/[.\s]+$/, '')}) : t => t('Could not send feedback. Your draft is still here.'));
-      dlg.open || hold ? formErr.focus() : show(formErr);
+      dlg.open || hold ? focusTo(formErr, {quiet: true}) : show(formErr);
     } finally {
       if (op === c) op = null;
     }
@@ -478,13 +479,13 @@ export function mount(ui, o, api) {
     shutter.addEventListener('click', shoot);
     review.addEventListener('click', () => {
       gallery.hidden = !gallery.hidden; review.setAttribute('aria-expanded', String(!gallery.hidden)); barUpdate();
-      if (!gallery.hidden) (selected?.tile?.view ?? review).focus(); // into the previews; the count (which toggles them) keeps its place on close
+      if (!gallery.hidden) focusTo(selected?.tile?.view ?? review); // into the previews; the count (which toggles them) keeps its place on close
     });
     endBtn.addEventListener('click', () => endSession());
     labels.push(() => barUpdate());
   }
   const shots = () => entries.filter(e => e.src === 'capture');
-  const collapse = () => { gallery.hidden = true; review.setAttribute('aria-expanded', 'false'); review.focus(); };
+  const collapse = () => { gallery.hidden = true; review.setAttribute('aria-expanded', 'false'); focusTo(review); };
   /** Where focus goes when the control it was on stops being usable: Capture while it works, else the count, else Done. */
   const fit = () => (!full() ? shutter : review.disabled ? endBtn : review);
   const limitText = t => t('Attachment limit reached ({n}). Remove a screenshot in the previews, or press Done.', {n: num(maxFiles)});
@@ -505,14 +506,14 @@ export function mount(ui, o, api) {
       tiles.replaceChildren(...mine.map(e => {
         const name = e.name, view = h('button', {type: 'button'}, h('img', {src: e.url ?? '', alt: ''}), h('span', {textContent: name}));
         view.setAttribute('aria-label', T(t => t('View {name}', {name}))); view.setAttribute('aria-pressed', String(e === selected));
-        view.addEventListener('click', () => { selected = e; barUpdate(); e.tile?.view.focus(); });
+        view.addEventListener('click', () => { selected = e; barUpdate(); focusTo(e.tile?.view); });
         const rm = h('button', {type: 'button', className: 'x3fb-rm', disabled: shooting}, icon('close'));
         rm.setAttribute('aria-label', T(t => t('Remove {name}', {name})));
         rm.addEventListener('click', () => {
           const at = shots().indexOf(e);
           drop(e, false);
           const rest = shots();
-          if (rest.length) rest[Math.min(at, rest.length - 1)].tile?.view.focus(); else fit().focus();
+          focusTo(rest.length ? rest[Math.min(at, rest.length - 1)].tile?.view : fit());
         });
         e.tile = {view, rm};
         return h('div', {className: 'x3fb-tile'}, view, rm);
@@ -521,7 +522,7 @@ export function mount(ui, o, api) {
       selected?.url ? (big.src = selected.url) : big.removeAttribute('src');
     }
     const cur = doc.activeElement;
-    if (had && (!bar.contains(cur) || cur.disabled || (cur === shutter && isFull))) fit().focus();
+    if (had && (!bar.contains(cur) || cur.disabled || (cur === shutter && isFull))) focusTo(fit());
   }
   const frames = n => new Promise(r => { const f = () => (n-- > 0 ? win.requestAnimationFrame(f) : r()); f(); });
   async function shoot() {
@@ -551,7 +552,7 @@ export function mount(ui, o, api) {
     } finally {
       doc.documentElement.removeAttribute('data-x3fb-shot');
       shooting = false;
-      if (hold) { barUpdate(); if (within && bar.isConnected && !bar.contains(doc.activeElement)) fit().focus(); }
+      if (hold) { barUpdate(); if (within && bar.isConnected && !bar.contains(doc.activeElement)) focusTo(fit()); }
     }
   }
   // Android Back during a session steps back as Escape does: the previews close first, then the session ends (never the page)
@@ -571,7 +572,7 @@ export function mount(ui, o, api) {
       if (err?.name === 'NotSupportedError' || err?.name === 'TypeError') captureOff = true;
       paint();
       setErr(capErr, captureOff ? t => t('Screen capture is not available in this browser. Add a screenshot you took instead.') : t => t('Screen capture did not start. Try again, or add a screenshot you took.'));
-      return dlg.open ? (captureOff ? bShot : bCapture).focus() : reopen(captureOff ? bShot : bCapture);
+      return dlg.open ? focusTo(captureOff ? bShot : bCapture) : reopen(captureOff ? bShot : bCapture);
     }
     if (mine.signal.aborted || hold !== mine) return;
     if (!bar) buildBar();
@@ -582,7 +583,7 @@ export function mount(ui, o, api) {
     bk.set(true);
     barErr.textContent = ''; live.textContent = ''; wasFull = full();
     barUpdate();
-    shutter.focus();
+    focusTo(shutter);
     say(t => t('Capturing: use the app, then press Capture.'), true);
   }
   function endSession(restore = true) {
@@ -619,7 +620,7 @@ export function mount(ui, o, api) {
     text.autofocus = !focus && !form.hidden;
     handle().show({presentation: 'auto'});
     pad();
-    (focus ?? (form.hidden ? okTitle : text)).focus();
+    focusTo(focus ?? (form.hidden ? okTitle : text), {quiet: !focus && form.hidden});
   }
   paint();
 
@@ -627,7 +628,7 @@ export function mount(ui, o, api) {
     async open() {
       await ready;
       if (life.aborted) return;
-      if (hold) { if (bar?.isConnected) fit().focus(); return; } // during a session the shortcut goes to the toolbar
+      if (hold) { if (bar?.isConnected) focusTo(fit()); return; } // during a session the shortcut goes to the toolbar
       await sync();
       if (ok.hidden === false && !busy && !dlg.open) showForm();
       show();

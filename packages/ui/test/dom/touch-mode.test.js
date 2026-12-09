@@ -74,17 +74,23 @@ describe('touch mode: the document behaves as touch', () => {
     }
   });
 
-  it('a mouse hover opens no tooltip; a press-hold names the button like a long-press; outside touch mode a hover still does', async () => {
-    const t = await page('touch', ICON), d = await page(undefined, ICON, 400);
+  it('no tooltip in touch mode: not on hover (light DOM or a shadow root, moving between two buttons), not on a held press; outside touch mode a hover still does', async () => {
+    const t = await page('touch', `${ICON}<div id="host"></div>`), d = await page(undefined, ICON, 400);
     let c = d.at(d.$('#b'));
     await mouse('move', c.x, c.y);
     expect(await until(() => tipOpen(d.doc)), 'a mouse hover shows the tooltip').to.equal(true);
-    c = t.at(t.$('#b'));
-    await mouse('move', c.x, c.y);
-    await sleep(900);
-    expect(tipOpen(t.doc), 'no hover tooltip in touch mode').to.equal(false);
+    // two icon buttons in one shadow root: an over/out between them never reaches the window, where touch mode rewrites the pointer
+    const root = t.$('#host').attachShadow({mode: 'open'});
+    root.innerHTML = '<button id="x" aria-label="One" style="width:60px;height:44px"></button><button id="y" aria-label="Two" style="width:60px;height:44px"></button>';
+    for (const el of [t.$('#b'), root.getElementById('x'), root.getElementById('y')]) {
+      c = t.at(el);
+      await mouse('move', c.x, c.y);
+      await sleep(800);
+      expect(tipOpen(t.doc), `no hover tooltip in touch mode (${el.id})`).to.equal(false);
+    }
     await mouse('down', c.x, c.y);
-    expect(await until(() => tipOpen(t.doc), 1500), 'a held press names it').to.equal(true);
+    await sleep(900);
+    expect(tipOpen(t.doc), 'a held press names nothing').to.equal(false);
     await mouse('up', c.x, c.y);
   });
 

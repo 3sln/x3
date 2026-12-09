@@ -15,6 +15,7 @@ import {gesture} from './gesture.js';
 import './overlays.js'; // registers the baseline overlays through the seams below
 import {registered, applySheet, startService} from './registry.js';
 import {registerIcons} from './icons.js';
+import {trackKeys} from './focus.js';
 
 registerIcons(); // sheet + ui.icons + <x3ui-icon>, through the same seams as the overlays
 
@@ -82,7 +83,7 @@ function build(doc, options) {
       reg.packages.delete(doc);
     },
   };
-  disposers.push(trackViewport(doc), () => ui.layers.dispose());
+  disposers.push(trackViewport(doc), trackKeys(win), () => ui.layers.dispose());
   if (touchMode) {
     const root = doc.documentElement;
     root.setAttribute('data-x3-input', 'touch');

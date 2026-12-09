@@ -2,6 +2,7 @@
 // dialog.js on the first call (confirm is async anyway), so it stays out of the core bundle.
 import {i18n} from './i18n.js';
 import {deepActive} from './popover.js';
+import {focusTo} from './focus.js';
 
 let ids = 0;
 
@@ -65,6 +66,6 @@ function refocus(doc, from, up) {
   // climb (through shadow hosts) until an ancestor holds a visible control; never leave focus on <body>
   for (const n of up.slice(1)) {
     const hit = n.nodeType === 1 && n.matches(FOCUSABLE) && seen(n) ? n : [...(n.querySelectorAll?.(FOCUSABLE) ?? [])].find(seen);
-    if (hit) return hit.focus();
+    if (hit) return focusTo(hit);
   }
 }

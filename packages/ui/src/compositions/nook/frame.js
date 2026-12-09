@@ -49,7 +49,6 @@ export const NOOK_CSS = `
 .handle[hidden]{display:none}
 .handle[data-idle]:not(:hover,:focus-visible){opacity:.45}
 .handle[data-moving]{opacity:.4}
-:host(:not([data-kb])) :is(x3ui-menu,.menu):focus-visible,:host(:not([data-kb])) :is(x3ui-menu,.menu) :focus-visible{outline:none}
 @media (forced-colors:active){.sp::before{border:1px solid CanvasText}}
 `;
 const RESERVE = 40; // a bottom handle's visible half (32 px) and 8 px of air, for what sits above it
@@ -318,7 +317,7 @@ function build(win, ui, D) {
      * `{anchor}` opens the menu at an element of the app (see `openMenu`). Resolves the surface, or null when
      * the nook is off, suspended or disconnected (also re-checked after the lazy load).
      */
-    async open(view, {at, anchor, placement} = {}) {
+    async open(view, {at, anchor, placement, back} = {}) {
       if (!view) return this.close();
       const ok = () => this.handle || (anchor && view === 'menu' && this.isConnected && !this.#susp);
       if (!ok()) return null;
@@ -333,7 +332,7 @@ function build(win, ui, D) {
       const mod = await (view === 'menu' ? import('./menu.js') : view === 'move' ? import('./move.js') : import('./options.js'));
       if (g !== this.#gen || !ok()) return null;
       this.#shut(); // the menu or options; nook's own dialogs stay (a keyboard-shortcuts dialog stays)
-      const s = mod.open(this, view, {ui, at, from, anchor: !!anchor, placement, find: asked === 'find'});
+      const s = mod.open(this, view, {ui, at, from, anchor: !!anchor, placement, find: asked === 'find', back});
       if (s) this.#surf.set(view, s);
       if (view === 'menu') this.#anchored = anchor ? s : null;
       return opened(s);
@@ -404,12 +403,6 @@ function build(win, ui, D) {
       if (tree !== doc && tree.host) this.#offs.push(ui.layers.observe(tree));
       on(win, 'resize', this.#sync);
       on(win, 'focusout', () => queueMicrotask(this.#sync)); // a field that lost focus ends the keyboard's hold on the orientation
-      // a ring on a row or popover is a keyboard cue: a menu a finger or mouse opened shows none until a key is pressed
-      for (const t of ['keydown', 'pointerdown']) {
-        const kb = e => this.#ov.toggleAttribute('data-kb', e.type === 'keydown');
-        win.addEventListener(t, kb, true);
-        this.#offs.push(() => win.removeEventListener(t, kb, true));
-      }
       this.#offs.push(ui.i18n.watch(this.#ov, () => { this.#key = ''; this.#sync(); }));
       this.#load();
       const g = this.#gen, mq = ui.mq;
@@ -504,9 +497,9 @@ function build(win, ui, D) {
       if (this.#key) { this.#abort(); for (const s of this.#surf.values()) if (!s.modal) s.close(); }
       this.#key = key;
       setStates(this.#int, {on: mode !== 'off', off: mode === 'off'});
-      // the handle's footprint, one property per spot: `--x3-nook-inset-bottom-right` is half the handle's size plus 8px while
-      // the nook sits there and 0px otherwise, so a bar pads itself where the nook overlays it (`padding-right:
-      // var(--x3-nook-inset-bottom-right)`). Set on the frame, so the app's content inherits them.
+      // the handle's reach, one property per spot: `--x3-nook-inset-bottom-right` is the visible circle's radius (half its size)
+      // plus 8px of air while the nook sits there and 0px otherwise: a minimum clearance, so a bar pads at least that much where
+      // the nook overlays it (`padding-right: max(12px, var(--x3-nook-inset-bottom-right))`). Set on the frame, so the app's content inherits them.
       for (const sp of ALL) this.style.setProperty(`--x3-nook-inset-${sp}`, shown && sp === spot ? 'calc(var(--x3-nook-size, 64px) / 2 + 8px)' : '0px');
       // anchors: hints (the hold strip) and status (toasts, on narrow screens) beside the handle
       this.#provide?.();

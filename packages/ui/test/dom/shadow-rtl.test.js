@@ -699,7 +699,6 @@ for (const mode of MODES) {
       await f.open('menu');
       const menu = f.root.querySelector('x3ui-popover.menu');
       expect(await until(() => menu.open)).to.equal(true);
-      menu.querySelector('.find').click();
       expect(await until(() => menu.querySelector('.pk > div')?.shadowRoot?.querySelector('input'))).to.be.ok;
       const pk = menu.querySelector('.pk > div'), input = pk.shadowRoot.querySelector('input');
       const type = text => { input.value = text; input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true})); };

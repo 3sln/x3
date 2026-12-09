@@ -3,6 +3,7 @@
 import {cell, derive} from '../../internal/cells.js';
 import {quickSlots, isOwn, quickContext, orderFor, prefItems} from './model.js';
 import {SPOTS, NAMES} from './position.js';
+import {focusTo} from '../../core/focus.js';
 
 /** Every nook preference and what it is until the person (or the frame's attributes) say otherwise. */
 export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, labels: false};
@@ -109,7 +110,7 @@ function slotsType(ui, items, sources) {
       if (again ?? held) { // a repaint keeps keyboard focus on the same item
         const [n, act] = again ?? held;
         again = null;
-        (box.querySelector(`[data-f="${ui.win.CSS.escape(`${n}|${act}`)}"]`) ?? box.querySelector(act === 'add' ? 'select' : `[data-f^="${ui.win.CSS.escape(`${n}|`)}"]`) ?? box.querySelector('button,select'))?.focus();
+        focusTo(box.querySelector(`[data-f="${ui.win.CSS.escape(`${n}|${act}`)}"]`) ?? box.querySelector(act === 'add' ? 'select' : `[data-f^="${ui.win.CSS.escape(`${n}|`)}"]`) ?? box.querySelector('button,select'));
       }
     };
     paint();

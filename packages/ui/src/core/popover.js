@@ -12,6 +12,7 @@
 // anchor (id of the anchor, same tree), label (sheet title), popover (auto: light dismiss by ui, the default|manual), surface.
 // Custom states: :state(sheet), :state(top), :state(flip) (placed on the far side), :state(free) (no anchor: centred).
 import {place} from './place.js';
+import {focusTo} from './focus.js';
 
 export const KEY = Symbol.for('@3sln/ui');
 /** The package installed for the element's document, or null. */
@@ -27,7 +28,7 @@ export const setState = (internals, name, on) => {
 /** Focus `el` again once an overlay closes, unless the user already moved focus somewhere real. */
 export function restoreFocus(doc, el, within) {
   const ae = deepActive(doc);
-  if (el?.isConnected && el.checkVisibility?.() !== false && (!ae || ae === doc.body || within(ae))) el.focus({preventScroll: true});
+  if (el?.isConnected && el.checkVisibility?.() !== false && (!ae || ae === doc.body || within(ae))) focusTo(el, {preventScroll: true});
 }
 
 export const POPOVER_CSS = `
@@ -125,7 +126,7 @@ export function makePopover(win) {
     get dragArea() { return this.shadowRoot.querySelector('.grip'); }
     dragSlop = 4;
     /** Called once the popover is open and placed (menus focus here). A sheet takes focus. */
-    opened() { if (this.#pres === 'sheet') { this.tabIndex = -1; this.focus({preventScroll: true}); } }
+    opened() { if (this.#pres === 'sheet') { this.tabIndex = -1; focusTo(this, {preventScroll: true, quiet: true}); } }
 
     // Escape that closes this popover is consumed, so app keys under it never see it. Listening here
     // (bubble) lets content inside handle Escape first; the document capture listener covers focus

@@ -15,7 +15,7 @@ It is on in every app. By default people cannot turn it off (it is essential); a
 
 ## Adding the nook to an app
 
-Install the nook, wrap the app in `<x3ui-nook-frame>`, register [commands](./?c=%2Fcommands.md), and give the app's bars a little padding where the nook sits.
+Install the nook, wrap the app in `<x3ui-nook-frame>`, register [commands](./?c=%2Fcommands.md), and have the app's bars pad at least as far as the handle reaches where the nook sits.
 
 ```js
 import {install} from '@3sln/ui';
@@ -53,9 +53,9 @@ cmd.register([
 ```
 
 ```css
-/* the nook overlays the bar; the bar leaves room where it sits */
-.tabbar { padding-left: var(--x3-nook-inset-bottom-left, 0px); padding-right: var(--x3-nook-inset-bottom-right, 0px); }
-.appbar { padding-left: var(--x3-nook-inset-top-left, 0px); padding-right: var(--x3-nook-inset-top-right, 0px); }
+/* the nook overlays the bar: where it sits, the bar pads at least as far as the handle reaches (its own padding if that is more) */
+.tabbar { padding-left: max(8px, var(--x3-nook-inset-bottom-left, 0px)); padding-right: max(8px, var(--x3-nook-inset-bottom-right, 0px)); }
+.appbar { padding-left: max(16px, var(--x3-nook-inset-top-left, 0px)); padding-right: max(16px, var(--x3-nook-inset-top-right, 0px)); }
 ```
 
 ```js
@@ -119,7 +119,7 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | `swipe-zone` | Lets a swipe start within a radius (px, default 72) of the handle instead of only on it. The handle then takes only the part it shows, so a tap beside it reaches the app's own control |
 | `tutorial` | How the nook tour starts: `auto`, `offer`, or absent for never by itself. Needs the `tutorial` option |
 
-**States** for the app's CSS: `:state(on)` or `:state(off)`. **Custom properties** the frame sets on itself, one per spot (`--x3-nook-inset-bottom-right`, `-bottom-left`, `-top-left`, `-top-right`, `-left-center`, `-right-center`, `-top-center`, `-bottom-center`): the handle's footprint (half its size plus 8 px) while the nook is at that spot and on, and `0px` otherwise, so a bar that pads itself with them is never covered, wherever the person puts the nook.
+**States** for the app's CSS: `:state(on)` or `:state(off)`. **Custom properties** the frame sets on itself, one per spot (`--x3-nook-inset-bottom-right`, `-bottom-left`, `-top-left`, `-top-right`, `-left-center`, `-right-center`, `-top-center`, `-bottom-center`): how far the handle reaches into the screen there (half its size plus 8 px of air) while the nook is at that spot and on, and `0px` otherwise. Pad at least this much, not this much more: `max(<your padding>, var(--x3-nook-inset-<spot>, 0px))`. A bar whose own padding already clears the handle doesn't change, and nothing in a tighter bar sits under the handle, wherever the person puts the nook.
 
 | Event (bubbling, composed) | Detail | Fires when |
 |---|---|---|
@@ -237,11 +237,13 @@ Every nook surface has a shortcut the person can remap in the shortcut editor (`
 
 On Linux and ChromeOS the browser may take Alt+1 … 9 to switch tabs: the shortcut editor there won't assign Alt+digit to app commands, but always lets the person record Alt+N back onto `quick.N`.
 
-**The menu** is a grid: a header with a search icon, the nook's options and (on desktop) a close icon; then the quick items; then one section per command group. Each tile shows its icon (a toggle preference its pressed state, a choice or range preference its value) and is named by a tooltip on desktop and by a long-press on touch; **Show labels** names every tile, and a command without an icon always shows its label. An unavailable tile is dimmed, and picking it shows its reason. Arrow keys move through the grid as drawn, the grid is one Tab stop and Tab cycles the header's buttons and the grid (focus never leaves into the page behind the menu), typing jumps to the search, and closing puts focus back on the app element that had it. The quick row reads in the same order as the rows below it, in either text direction. The nook's own on/off tile (`nook.toggle`) is in the grid only where the app lets people turn the nook off, and there is no tile for Nook options (the header's button is that); search still finds it. A tile focused by the menu opening or by the search clearing shows no tooltip until a key moves focus. **Mod+K**, when no search or palette is installed, opens the menu with its search field focused; Alt+M opens the plain grid. While a search narrows the results, a bottom sheet keeps its height.
+**The menu** is a grid: a header that is the search field itself (borderless, "Search…"), with the nook's options button and (on desktop) a close icon beside it; then the quick items; then one section per command group. Each tile shows its icon (a toggle preference its pressed state, a choice or range preference its value) and is named by a tooltip on desktop and by a long-press on touch; **Show labels** names every tile, and a command without an icon always shows its label. An unavailable tile is dimmed, and picking it shows its reason. Arrow keys move through the grid as drawn, the grid is one Tab stop and Tab cycles the search field, the header's buttons and the grid (focus never leaves into the page behind the menu), typing jumps to the search, and closing puts focus back on the app element that had it. The quick row reads in the same order as the rows below it, in either text direction. The nook's own on/off tile (`nook.toggle`) is in the grid only where the app lets people turn the nook off, and there is no tile for Nook options (the header's button is that); search still finds it. A tile focused by the menu opening or by the search clearing shows no tooltip until a key moves focus. **Mod+K**, when no search or palette is installed, opens the menu with its search field focused; Alt+M opens the plain grid. While a search narrows the results, a bottom sheet keeps its height.
 
-**Search** inside the menu is the app's own [app search](./?c=%2Fapp-search.md): commands, preferences (with live controls) and the app's sources. Escape clears the query, then returns to the grid, then closes the menu.
+**Search** inside the menu is the app's own [app search](./?c=%2Fapp-search.md): commands, preferences (with live controls) and the app's sources. Typing in the field, or anywhere in the grid, searches.
 
-**A long-press on a tile** (or right-click, Shift+F10) opens a small menu: **Add to quick items** or **Remove from quick items**, and **Change shortcut** when the nook has the keymap driver. It never runs the tile.
+**A long-press on a tile** (or right-click, Shift+F10) opens a small card: the tile's name, its description, then **Add to quick items** or **Remove from quick items**, and **Change shortcut** when the nook has the keymap driver. It never runs the tile.
+
+**Going back.** Search results, a question asked in the field (a choice, a parameter), a tile's card, and the nook's options opened from the menu's header are one level down: each has a **Back** arrow at the start of its header (it points the other way in right-to-left text). Back, Backspace (unless you are editing text in a field) and Android Back go up one level; Escape closes the menu from any level. The grid itself has no Back.
 
 **Nook options** (hold the handle and let go on touch; right-click, Shift+F10 or Alt+, on desktop) is the nook's own menu: Keyboard shortcuts (with the keymap driver, on a device with a keyboard), Quick items, Show labels, Show the tour, Move nook, Swipe sensitivity and Vibration (touch), Hints while holding a key (keyboard), Turn the nook off (only when `optional`), and Reset nook for this app. Apps cannot add to it.
 

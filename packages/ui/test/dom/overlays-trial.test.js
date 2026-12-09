@@ -445,20 +445,15 @@ describe('trial: tooltips (D6, D7, D10, phone-icon-longpress-activates)', () => 
     expect(visible()).to.equal(true);
   });
 
-  it('a touch long-press on an icon button shows its name and does not activate it', async function () {
+  it('a touch long-press on an icon button shows no tooltip', async function () {
     if (FIREFOX) this.skip(); // no touch injection in Firefox
     const [b] = bar();
-    let clicks = 0;
-    b.addEventListener('click', () => clicks++);
     const [x, y] = mid(b);
     await touch('down', x, y);
-    await until(visible, 1200);
-    expect(visible()).to.equal(true);
-    expect(label()).to.equal('Bold');
+    await sleep(900);
+    expect(visible()).to.equal(false);
     await touch('up', x, y);
-    await until(() => !visible());
     await sleep(100);
-    expect(clicks).to.equal(0);
     expect(visible()).to.equal(false);
   });
 });
