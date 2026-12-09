@@ -17,7 +17,7 @@ export const isOwn = s => OWN.test(s.name);
 const read = v => { try { return v && typeof v.onDirty === 'function' ? (v.hasValue?.() === false ? undefined : v.getValue()) : v; } catch { return undefined; } };
 const qs = q => ({quick: q ?? false, quickRank: q === true ? 0 : q?.rank ?? (Number(q) || 0), quickCtx: !!q?.when, quickOn: !q?.when || !!read(q.when)});
 /**
- * Preference definition `d` of `prefs` (the preferences driver) as a nook item: the fields the nook reads from a
+ * Preference definition `d` of `prefs` (`ui.prefs`) as a nook item: the fields the nook reads from a
  * command's state (name, label, icon, group, enabled, quick…), plus `pref` (its field), `type`, `value` and `options`.
  * `order` places it after the commands (preferences have no registration order of their own).
  */

@@ -3,7 +3,7 @@ import {sendKeys, executeServerCommand, setViewport} from '@web/test-runner-comm
 import {install} from '../../src/core/install.js';
 import {install as installSelect} from '../../src/compositions/select/index.js';
 import {install as installToolbar} from '../../src/compositions/toolbar/index.js';
-import {commandSystem} from './command-system.js';
+import {install as installFields} from '../../src/compositions/adaptive-fields/index.js';
 import {cell} from '../../src/internal/cells.js';
 import selectDemo from '../../../../deck/demos/select.js';
 import preferencesDemo from '../../../../deck/demos/preferences.js';
@@ -13,9 +13,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const ui = install(document);
-const sp = commandSystem(ui);
 const drv = installSelect(ui);
-installToolbar(ui, {commands: sp.commands});
+installToolbar(ui);
+const fields = installFields(ui);
 
 const made = [];
 afterEach(async () => {
@@ -730,7 +730,7 @@ describe('select: in a toolbar and in fields', () => {
   });
 
   it('the fields choice control is an x3ui-select over the options cell, written through set() on change only', async () => {
-    const fl = sp.fields, value = cell('b'), opts = cell([{value: 'a', label: 'A'}, {value: 'b', label: 'B'}]), writes = [];
+    const fl = fields, value = cell('b'), opts = cell([{value: 'a', label: 'A'}, {value: 'b', label: 'B'}]), writes = [];
     const el = fl.control({id: 'f', label: 'Pick', type: 'choice', options: opts}, {cell: value, set: v => { writes.push(v); value.setValue(v); }, surface: 'row'});
     expect(el.localName).to.equal('x3ui-select');
     document.body.append(el);
@@ -757,7 +757,7 @@ describe('select: in a toolbar and in fields', () => {
     wrap.style.cssText = '--x3-field-inline-size:11rem;display:grid;justify-items:start;gap:4px';
     document.body.append(wrap);
     made.push(wrap);
-    const fl = sp.fields;
+    const fl = fields;
     if (!document.adoptedStyleSheets.includes(fl.css.fields)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, fl.css.fields];
     const mkc = (f, v) => fl.control(f, {cell: cell(v), set() {}, surface: 'panel'});
     const els = [mkc({id: 't', label: 'T', type: 'text'}, 'x'), mkc({id: 'n', label: 'N', type: 'number'}, 1), mkc({id: 'c', label: 'C', type: 'choice', options: FRUIT}, 'apple'),

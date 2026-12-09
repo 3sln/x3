@@ -27,15 +27,19 @@ test('dynamic and bare-specifier imports fail', () => {
   assert.equal(lintImports(tree("export * from '@3sln/ui/nook';")).length, 1);
 });
 
-test('core -> command system fails, command system -> composition fails', () => {
-  const root = tree("import '../command-system/key-bindings.js';");
-  mkdirSync(join(root, 'command-system'));
-  writeFileSync(join(root, 'command-system/key-bindings.js'), "import '../compositions/pick/index.js';");
-  assert.equal(lintImports(root).length, 2);
-  assert.equal(lintImports(tree("import {install} from '@3sln/ui/commands';")).length, 1);
+test('the registries are core; only the lazy preferences screen may import a composition, and only the adaptive fields', () => {
+  const root = tree("import './commands.js'; import './prefs.js';");
+  mkdirSync(join(root, 'compositions/adaptive-fields'));
+  writeFileSync(join(root, 'compositions/adaptive-fields/index.js'), 'export {};');
+  writeFileSync(join(root, 'core/preferences-view.js'), "import '../compositions/adaptive-fields/index.js';");
+  assert.deepEqual(lintImports(root), []);
+  writeFileSync(join(root, 'core/preferences-view.js'), "import '../compositions/adaptive-fields/index.js'; import '../compositions/pick/index.js';");
+  assert.deepEqual(lintImports(root), ["core/preferences-view.js: core/preferences-view.js imports composition '../compositions/pick/index.js'"]);
+  writeFileSync(join(root, 'core/prefs.js'), "import '../compositions/adaptive-fields/index.js';");
+  assert.equal(lintImports(root).length, 2, 'any other core module may not');
 });
 
-test('dodo only through the internal seam: core, the command system and compositions may not import it', () => {
+test('dodo only through the internal seam: core and compositions may not import it', () => {
   assert.equal(lintImports(tree("await import('@3sln/dodo');")).length, 1);
   const root = tree('export {};');
   mkdirSync(join(root, 'internal'));

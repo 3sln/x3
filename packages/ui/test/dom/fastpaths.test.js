@@ -11,7 +11,7 @@ import {install as installToast} from '../../src/compositions/toast/index.js';
 import attach, {TH} from '../../src/compositions/nook/mobile.js';
 import {FAST} from '../../src/compositions/adaptive-fields/schema.js';
 import {toJSONSchema} from '../../src/compositions/adaptive-fields/json-schema.js';
-import {commandSystem} from './command-system.js';
+import {install as installFields} from '../../src/compositions/adaptive-fields/index.js';
 import {cell} from '../../src/internal/cells.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
@@ -25,12 +25,12 @@ const tap = async el => { const r = el.getBoundingClientRect(); await input('dow
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
-const sp = commandSystem(ui);
 const toaster = installToast(ui);
-installNook(ui, {commands: sp.commands, preferences: sp.preferences, toast: toaster});
+const fields = installFields(ui);
+installNook(ui, {toast: toaster});
 const made = [], offs = [], ran = [];
 // Speed is a command whose one param is a choice (its default follows the app's cell); Volume is a preference with `quick`
-const speed = cell(1), vol = {getValue: () => sp.preferences.cell('f.vol').getValue()};
+const speed = cell(1), vol = {getValue: () => ui.prefs.cell('f.vol').getValue()};
 
 function mount() {
   const f = document.createElement('x3ui-nook-frame');
@@ -39,7 +39,7 @@ function mount() {
   f.innerHTML = '<main style="block-size:100vh"></main>';
   document.body.append(f);
   made.push(f);
-  offs.push(sp.commands.register([
+  offs.push(ui.commands.register([
     {name: 'f.speed', label: 'Speed', icon: 'speed', quick: 99, run: v => { speed.setValue(v.speed); ran.push(['speed', v.speed]); },
       params: [{id: 'speed', label: 'Speed', type: 'choice', default: speed, options: [0.75, 1, 1.5, 2].map(v => ({value: v, label: `${v}×`}))}]},
     {name: 'f.sleep', label: 'Sleep timer', icon: 'timer', quick: 80, run: v => ran.push(['sleep', v]), params: [
@@ -48,7 +48,7 @@ function mount() {
       {id: 'then', label: 'Then', type: 'choice', options: [{value: 'stop', label: 'Stop'}, {value: 'pause', label: 'Pause'}], default: 'stop'},
     ]},
     {name: 'f.note', label: 'Bookmark note', icon: 'edit', quick: 70, run: v => ran.push(['note', v]), params: [{id: 'text', label: 'Note', type: 'text'}]},
-  ]), sp.preferences.define({id: 'f.vol', label: 'Volume', icon: 'volume', quick: 90, type: 'range', min: 0, max: 100, step: 5, default: 50}));
+  ]), ui.prefs.define({id: 'f.vol', label: 'Volume', icon: 'volume', quick: 90, type: 'range', min: 0, max: 100, step: 5, default: 50}));
   return f;
 }
 async function ready(f) {
@@ -142,7 +142,7 @@ describe('fast paths: the drag presentation (touch)', () => {
   it('an app override of a type\'s drag control is used, with the finger\'s origin, side and moves', async () => {
     const f = await ready(mount());
     const seen = [];
-    offs.push(sp.fields.override('choice', 'drag', (field, {origin, side, set}) => {
+    offs.push(fields.override('choice', 'drag', (field, {origin, side, set}) => {
       const el = document.createElement('div');
       el.className = 'my-drag';
       seen.push(['make', field.id, side, typeof origin.x]);
@@ -248,8 +248,8 @@ describe('fast paths: keyboard (accessibility)', () => {
   beforeEach(clickGuard);
   it('several params from the keyboard: the panel takes focus, Tab moves between fields, Enter runs, Escape backs out', async () => {
     const f = await ready(mount());
-    expect(await until(() => sp.commands.has('quick.3')), 'the keyboard layer (the frame loads it with a fine pointer)').to.equal(true);
-    sp.commands.invoke('quick.3');
+    expect(await until(() => ui.commands.has('quick.3')), 'the keyboard layer (the frame loads it with a fine pointer)').to.equal(true);
+    ui.commands.invoke('quick.3');
     expect(await until(() => !!pop(f))).to.equal(true);
     const p = pop(f);
     expect(f.root.activeElement, 'the first field has focus').to.equal(p.querySelector('input[type=range]'));
@@ -261,7 +261,7 @@ describe('fast paths: keyboard (accessibility)', () => {
     expect(await until(() => ran.length)).to.equal(true);
     expect(ran).to.deep.equal([['sleep', {minutes: 35, fade: false, then: 'stop'}]]);
     expect(await until(() => !pop(f))).to.equal(true);
-    sp.commands.invoke('quick.3');
+    ui.commands.invoke('quick.3');
     expect(await until(() => !!pop(f))).to.equal(true);
     await sendKeys({press: 'Escape'});
     expect(await until(() => !pop(f))).to.equal(true);
@@ -299,18 +299,18 @@ describe('fast paths: tuning is data', () => {
 
 describe('adaptive fields: params as JSON Schema through the driver', () => {
   it('toJSONSchema(params, fl) maps the built-ins and a type registered with its own jsonSchema; a type without one is reported', () => {
-    const off = sp.fields.type('fp.date', {validate: v => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? null : 'not a date'), jsonSchema: () => ({type: 'string', format: 'date'}), controls: {}});
-    const off2 = sp.fields.type('fp.blob', {controls: {}});
+    const off = fields.type('fp.date', {validate: v => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? null : 'not a date'), jsonSchema: () => ({type: 'string', format: 'date'}), controls: {}});
+    const off2 = fields.type('fp.blob', {controls: {}});
     offs.push(off, off2);
     const s = toJSONSchema([
       {id: 'speed', label: 'Speed', type: 'choice', options: [{value: 1, label: '1×'}, {value: 2, label: '2×'}], default: 1},
       {id: 'until', label: 'Until', type: 'fp.date'},
-    ], sp.fields);
+    ], fields);
     expect(s).to.deep.equal({type: 'object', additionalProperties: false, required: ['until'], properties: {
       speed: {type: 'number', oneOf: [{const: 1, title: '1×'}, {const: 2, title: '2×'}], title: 'Speed', default: 1},
       until: {type: 'string', format: 'date', title: 'Until'},
     }});
-    expect(() => toJSONSchema([{id: 'b', type: 'fp.blob'}], sp.fields)).to.throw(TypeError, /no JSON Schema mapping/);
-    expect(toJSONSchema([{id: 'x', type: 'toggle'}], sp.fields).type).to.equal('object');
+    expect(() => toJSONSchema([{id: 'b', type: 'fp.blob'}], fields)).to.throw(TypeError, /no JSON Schema mapping/);
+    expect(toJSONSchema([{id: 'x', type: 'toggle'}], fields).type).to.equal('object');
   });
 });

@@ -8,7 +8,6 @@ import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import attach from '../../src/compositions/nook/mobile.js';
 import {inZone, radiusFor, yieldsFor} from '../../src/compositions/nook/zone.js';
-import {commandSystem} from './command-system.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -20,8 +19,7 @@ const input = async (type, x, y) => {
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
-const sp = commandSystem(ui);
-installNook(ui, {commands: sp.commands, preferences: sp.preferences});
+installNook(ui);
 const made = [], offs = [];
 const ran = [];
 
@@ -36,7 +34,7 @@ function mount({zone = '', quick = true} = {}) {
   document.body.append(f);
   made.push(f);
   if (quick) {
-    offs.push(sp.commands.register([
+    offs.push(ui.commands.register([
       {name: 'z.play', label: 'Play', icon: 'play', quick: 99, group: 'Playback', run: () => ran.push('play')},
       {name: 'z.back', label: 'Back 10 s', icon: 'back', quick: 90, group: 'Playback', run: () => ran.push('back')},
       {name: 'z.dark', label: 'Dark', icon: 'dark', quick: 80, group: 'Display', run: () => ran.push('dark')},

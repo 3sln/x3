@@ -2,9 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {parseLayer, stringifyLayer, storageKey} from '../../src/compositions/keymap/store.js';
 import {createKeymap} from '../../src/compositions/keymap/index.js';
-import {createKeys} from '../../src/command-system/key-bindings.js';
-import {createFlags, all, not} from '../../src/command-system/app-context-flags.js';
-import {createCommands} from '../../src/command-system/commands.js';
+import {createKeys} from '../../src/core/bindings.js';
+import {createFlags, all, not} from '../../src/core/flags.js';
+import {createCommands} from '../../src/core/commands.js';
 import {cell} from '../../src/internal/cells.js';
 import {DEV} from '#dev';
 
@@ -12,12 +12,12 @@ const memory = (init = {}) => {
   const data = {...init};
   return {data, getItem: k => data[k] ?? null, setItem: (k, v) => { data[k] = String(v); }, removeItem: k => { delete data[k]; }};
 };
-// a DOM-free "ui": the registry (it never touches the DOM until it must) and the globals Node has
-const make = (storage, {mac = false, tabDigits = !mac, app, flags = null, commands = false} = {}) => {
+// a DOM-free "ui": the registries (they never touch the DOM until they must) and the globals Node has
+const make = (storage, {mac = false, tabDigits = !mac, app, flags = createFlags({window: {}})} = {}) => {
   const keys = createKeys({platform: mac, window: {}});
-  const ui = {win: globalThis, doc: {}, keys, layers: {blocking: false}, app};
-  const cmds = commands ? createCommands({bindings: keys, flags, i18n: null}) : null;
-  return {ui, keys, cmds, km: createKeymap(ui, cmds ? {commands: cmds, storage, tabDigits} : {bindings: keys, flags, storage, tabDigits})};
+  const cmds = createCommands({bindings: keys, flags, i18n: null});
+  const ui = {win: globalThis, doc: {}, bindings: keys, flags, commands: cmds, layers: {blocking: false}, app};
+  return {ui, keys, cmds, km: createKeymap(ui, {storage, tabDigits})};
 };
 const bind = (keys, id, ks, extra = {}) => keys.bind({id, keys: ks, run() {}, label: id, ...extra});
 // stored text for plain key changes, and the plain key changes of stored text

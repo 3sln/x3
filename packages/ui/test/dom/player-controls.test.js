@@ -3,15 +3,11 @@ import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {gesture} from '../../src/core/index.js';
 import {fromMediaElement, mediaSession, snapshot, install as installMedia} from '../../src/compositions/player-controls/index.js';
-import {playerCommands} from '../../src/compositions/player-controls/commands.js';
-import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 import mediaDemo from '../../../../deck/demos/player-controls.js';
 
 const ui = install(document);
-const sp = commandSystem(ui);
 const media = installMedia(ui);
-const bridge = (t, o) => playerCommands(ui, t, {commands: sp.commands, ...o});
 /** The scrubbers under `root` seek `t`. */
 const wire = (root, t = tr) => root.querySelectorAll('x3ui-player-scrubber').forEach(s => { s.transport = t; });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -35,7 +31,7 @@ async function setup({title = 'Test tone', parent = document.body, opts} = {}) {
   audio.title = title;
   audio.src = wavUrl(20);
   tr = fromMediaElement(audio);
-  offs = [() => tr.dispose(), bridge(tr, opts)];
+  offs = [() => tr.dispose(), media.attach(tr, opts)];
   await until(() => snapshot(tr).duration > 0);
 }
 // Chromium refuses play() until the page has had real input.
@@ -55,39 +51,39 @@ describe('media: a real <audio> element as the Transport', () => {
     await setup();
     expect(snapshot(tr)).to.include({playing: false, position: 0, rate: 1, title: 'Test tone'});
     expect(snapshot(tr).duration).to.be.closeTo(20, 0.1);
-    expect(sp.commands.get('player.toggle').enabled).to.equal(true);
-    await sp.commands.invoke('player.toggle');
+    expect(ui.commands.get('player.toggle').enabled).to.equal(true);
+    await ui.commands.invoke('player.toggle');
     expect(await until(() => snapshot(tr).playing)).to.equal(true);
-    expect(sp.commands.get('player.toggle').label).to.equal('Pause');
-    await sp.commands.invoke('player.forward');
+    expect(ui.commands.get('player.toggle').label).to.equal('Pause');
+    await ui.commands.invoke('player.forward');
     expect(snapshot(tr).position).to.be.at.least(9.9, 'forward is one 10 s step');
-    await sp.commands.invoke('player.forwardBig');
+    await ui.commands.invoke('player.forwardBig');
     expect(snapshot(tr).position).to.be.at.least(19.9, 'the big step clamps to the end');
-    await sp.commands.invoke('player.toggle');
+    await ui.commands.invoke('player.toggle');
     await until(() => !snapshot(tr).playing || snapshot(tr).position >= 19.9);
     audio.pause();
-    await sp.commands.invoke('player.seek', {time: 5});
+    await ui.commands.invoke('player.seek', {time: 5});
     expect(audio.currentTime).to.be.closeTo(5, 0.2);
-    await sp.commands.invoke('player.rate', {rate: 1.5});
+    await ui.commands.invoke('player.rate', {rate: 1.5});
     expect(audio.playbackRate).to.equal(1.5);
   });
 
   it('an untitled element with no media is "nothing playing": commands are unavailable', async () => {
     const bare = document.createElement('audio');
     const t = fromMediaElement(bare);
-    const off = playerCommands(ui, t, {commands: sp.commands});
-    expect(sp.commands.get('player.toggle').enabled).to.equal(false);
-    expect(sp.commands.get('player.seek').enabled).to.equal(false);
-    expect(sp.commands.get('player.toggle').unavailable, 'the reason names what is missing').to.equal('Nothing is loaded');
+    const off = media.attach(t);
+    expect(ui.commands.get('player.toggle').enabled).to.equal(false);
+    expect(ui.commands.get('player.seek').enabled).to.equal(false);
+    expect(ui.commands.get('player.toggle').unavailable, 'the reason names what is missing').to.equal('Nothing is loaded');
     off(); t.dispose();
   });
 
   it('a UI flag `when` keeps its label and specificity on every verb', async () => {
     const bare = document.createElement('audio');
     const t = fromMediaElement(bare, {title: 'Book'});
-    sp.flags.define('player.visible', {label: 'Player on screen'});
-    const off = playerCommands(ui, t, {commands: sp.commands, when: sp.flags.cell('player.visible')});
-    const s = sp.commands.get('player.toggle');
+    ui.flags.define('player.visible', {label: 'Player on screen'});
+    const off = media.attach(t, {when: ui.flags.cell('player.visible')});
+    const s = ui.commands.get('player.toggle');
     expect(s.enabled).to.equal(false);
     expect(s.whenLabels).to.deep.equal(['Player on screen']);
     off(); t.dispose();
@@ -120,12 +116,98 @@ describe('media: a real <audio> element as the Transport', () => {
     offs.push(off);
     expect(ms.playbackState).to.equal('paused');
     if (window.MediaMetadata) expect(ms.metadata.title).to.equal('Test tone');
-    await sp.commands.invoke('player.toggle');
+    await ui.commands.invoke('player.toggle');
     await until(() => snapshot(tr).playing);
     expect(ms.playbackState).to.equal('playing');
     off();
     expect(ms.playbackState).to.equal('none');
     expect(ms.metadata).to.equal(null);
+  });
+});
+
+describe('player commands register themselves while a transport is attached', () => {
+  const fake = () => {
+    const st = {playing: cell(false), position: cell(0), duration: cell(60), rate: cell(1), title: cell('Book')};
+    return {...st, play() { st.playing.setValue(true); }, pause() { st.playing.setValue(false); }, seek(v) { st.position.setValue(v); }, setRate(r) { st.rate.setValue(r); }};
+  };
+  const has = () => ui.commands.has('player.toggle');
+  const scrubberFor = t => {
+    host ??= document.body.appendChild(document.createElement('div'));
+    const s = host.appendChild(document.createElement('x3ui-player-scrubber'));
+    s.transport = t;
+    return s;
+  };
+
+  it('no player commands exist before anything attaches', () => {
+    expect(has()).to.equal(false);
+  });
+
+  it('a connected scrubber with a transport registers the player.* commands; removing it removes them', async () => {
+    const t = fake(), s = scrubberFor(t);
+    expect(await until(() => has())).to.equal(true);
+    for (const v of ['toggle', 'back', 'forward', 'backBig', 'forwardBig', 'seek', 'rate']) expect(ui.commands.has(`player.${v}`), v).to.equal(true);
+    await ui.commands.invoke('player.toggle');
+    expect(t.playing.getValue(), 'the command drives this transport').to.equal(true);
+    s.remove();
+    expect(await until(() => !has()), 'gone once the scrubber disconnects').to.equal(true);
+  });
+
+  it('a scrubber without a transport registers nothing; setting one later attaches it, clearing it releases', async () => {
+    host = document.body.appendChild(document.createElement('div'));
+    const s = host.appendChild(document.createElement('x3ui-player-scrubber'));
+    await sleep(20);
+    expect(has()).to.equal(false);
+    s.transport = fake();
+    expect(await until(() => has())).to.equal(true);
+    s.transport = null;
+    expect(await until(() => !has())).to.equal(true);
+  });
+
+  it('radios() and session() register them too, and their release removes them', async () => {
+    const t = fake(), g = document.createElement('div');
+    const offR = media.radios(g, t);
+    expect(has(), 'radios').to.equal(true);
+    offR();
+    expect(has()).to.equal(false);
+    const offS = media.session(t);
+    expect(has(), 'session').to.equal(true);
+    offS();
+    expect(has()).to.equal(false);
+  });
+
+  it('attachments of one transport are refcounted: the commands stay until the last is released', async () => {
+    const t = fake(), g = document.createElement('div');
+    const s = scrubberFor(t);
+    expect(await until(() => has())).to.equal(true);
+    const offR = media.radios(g, t), offA = media.attach(t);
+    expect(ui.commands.depth('player.toggle'), 'one registration for the transport, however many hold it').to.equal(1);
+    offR();
+    expect(has(), 'the scrubber and attach() still hold it').to.equal(true);
+    s.remove();
+    await sleep(20);
+    expect(has(), 'attach() still holds it').to.equal(true);
+    offA();
+    expect(has(), 'the last release removes them').to.equal(false);
+    offA(); // releasing twice is harmless
+    const offB = media.attach(t);
+    expect(has(), 'attaching again registers again').to.equal(true);
+    offB();
+    expect(has()).to.equal(false);
+  });
+
+  it('attach(tr, opts) replaces the defaults of a transport already attached, in place', async () => {
+    const t = fake();
+    const s = scrubberFor(t);
+    expect(await until(() => has())).to.equal(true);
+    expect(ui.commands.get('player.toggle').whenLabels).to.deep.equal([]);
+    ui.flags.define('pc.visible', {label: 'Player on screen'});
+    const off = media.attach(t, {when: ui.flags.cell('pc.visible')});
+    expect(ui.commands.depth('player.toggle'), 'replaced, not stacked').to.equal(1);
+    expect(ui.commands.get('player.toggle').whenLabels).to.deep.equal(['Player on screen']);
+    off();
+    expect(has(), 'the scrubber still holds the transport').to.equal(true);
+    s.remove();
+    expect(await until(() => !has())).to.equal(true);
   });
 });
 
@@ -492,7 +574,7 @@ describe('<x3ui-player-scrubber>: ARIA value updates', () => {
     const st = {playing: cell(false), position: cell(30), duration: cell(600), rate: cell(1), title: cell('Book')};
     tr2 = {...st, play() {}, pause() {}, seek(v) { st.position.setValue(v); }, setRate() {}};
     pos = st.position;
-    offs = [bridge(tr2)];
+    offs = [media.attach(tr2)];
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
     host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber>';
@@ -568,9 +650,9 @@ describe('player keys are scoped to the player', () => {
     host.innerHTML = '<div id="page" style="height:3000px"></div><div id="player"><div id="title" tabindex="0">Title</div><button id="b">b</button></div>';
     document.body.append(host);
     player = host.querySelector('#player');
-    off = sp.flags.track(player, 'player');
-    focused = scoped ? sp.flags.cell('player.focused') : undefined;
-    offs = [bridge(tr, {focused}), off];
+    off = ui.flags.track(player, 'player');
+    focused = scoped ? ui.flags.cell('player.focused') : undefined;
+    offs = [media.attach(tr, {focused}), off];
     document.activeElement?.blur();
     scrollTo(0, 0);
   };
@@ -655,7 +737,7 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
     host.innerHTML = '<x3ui-player-scrubber style="width:400px"></x3ui-player-scrubber><button class="x3-quiet" id="b" data-tip-placement="bottom" data-command="player.toggle"></button><button class="x3-quiet" id="c" data-command="player.forward"></button>';
     document.body.append(host); wire(host);
-    sp.commands.bindAll(host);
+    ui.commands.bindAll(host);
     await sleep(60);
     const scrub = host.querySelector('x3ui-player-scrubber').getBoundingClientRect();
     const tipEl = () => document.querySelector('x3ui-tooltip');
@@ -684,7 +766,7 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
     const mountGroup = async (dir = 'ltr') => {
       await setup();
       // arrows would seek if the radios did not keep them: bind the arrow keys everywhere, as an app owning the page would
-      offs.push(bridge(tr, {focused: {onDirty: () => () => {}, getValue: () => true}}));
+      offs.push(media.attach(tr, {focused: {onDirty: () => () => {}, getValue: () => true}}));
       host = document.createElement('div');
       host.dir = dir;
       host.innerHTML = '<div id="g"></div>';

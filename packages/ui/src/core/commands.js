@@ -1,7 +1,7 @@
-// @3sln/ui/commands: the one registry of what an app can do. A command is a dispatch: WHAT (name, label, params,
-// run); it holds no value (preferences are their own registry). Keys are HOW (key-bindings driver, remappable); `when` is WHEN (a Cell<boolean>, usually UI flags);
+// `ui.commands`: the one registry of what an app can do. A command is a dispatch: WHAT (name, label, params,
+// run); it holds no value (preferences are their own registry). Keys are HOW (`ui.bindings`, remappable); `when` is WHEN (a Cell<boolean>, usually UI flags);
 // surfaces (buttons, palette, strip) are WHERE. Every surface calls `invoke`.
-// `install(ui, {bindings, flags})` returns the commands driver for that document and defines <x3ui-command>.
+// `install(document)` makes one per document over `ui.bindings` and `ui.flags`, and defines <x3ui-command>.
 //
 // Registrations STACK per name: the newest is live, and disposing it (or any other) leaves
 // the rest intact, so a route mount, a lazy panel or an HMR reload cannot orphan a survivor.
@@ -13,11 +13,12 @@
 // DOM-free apart from `bind()` (duck-typed elements) and `defineCommand()` (the element), so
 // the registry runs under Node with a stub `bindings`.
 import {DEV} from '#dev';
-import {i18n as defaultI18n} from '../core/i18n.js';
-import {aria} from '../core/keys-identity.js';
-import {single, driverOf, uiOf} from '../internal/driver.js';
+import {i18n as defaultI18n} from './i18n.js';
+import {aria} from './keys-identity.js';
+import {uiOf} from './popover.js';
 import {isCell, ready} from '../internal/cells.js';
-import {holds, chips, fromAttribute} from './app-context-flags.js';
+import {holds, chips, fromAttribute} from './flags.js';
+import {createSchema} from './fields.js';
 
 /** The fields that may be cells (`when` is one too, read on its own). */
 const STATE = ['label', 'description', 'icon', 'group', 'disabled', 'unavailable', 'current', 'href', 'whenLabel'];
@@ -29,14 +30,15 @@ const list = v => (v == null || v === false ? [] : [].concat(v));
 const isNative = el => el.matches?.('button,a[href],input,select,summary,textarea');
 
 /**
- * Options (all optional): `bindings` (the key-bindings driver: without it commands have no shortcuts), `flags`
- * (the flags driver: surfaces freeze it, `<x3ui-command when>` reads it), `layers` (a ui.layers instance, or set it later
- * with `configure({layers})`), `i18n` (translates the registry's own reasons; its refresh repaints).
+ * Options (all optional): `bindings` (the key bindings: without them commands have no shortcuts), `flags`
+ * (`<x3ui-command when>` reads them, `invoke` reports the live ones), `fields` (the field schema `params` are checked,
+ * formatted and parsed with), `layers` (a ui.layers instance, or set it later with `configure({layers})`), `i18n`
+ * (translates the registry's own reasons; its refresh repaints).
  */
-export function createCommands({flags = null, bindings = null, fields = null, layers = null, i18n = defaultI18n, doc = null} = {}) {
+export function createCommands({flags = null, bindings = null, fields = createSchema(), layers = null, i18n = defaultI18n, doc = null} = {}) {
   const t = new EventTarget();
   const stacks = new Map(); // name -> rec[] (last = live)
-  let order = 0, pendState = false, pendReg = false, ver = 0, docs = null, docsVer = -1, host = layers;
+  let order = 0, pendState = false, pendReg = false, host = layers;
   const askers = []; // configure({ask}) stacks: the newest answers, removing it brings the previous back
   const cleanups = [];
   const bound = new WeakMap(); // control -> unbind
@@ -44,7 +46,7 @@ export function createCommands({flags = null, bindings = null, fields = null, la
   const changed = () => {
     if (pendState) return;
     pendState = true;
-    queueMicrotask(() => { pendState = false; ver++; t.dispatchEvent(new CustomEvent('change')); });
+    queueMicrotask(() => { pendState = false; t.dispatchEvent(new CustomEvent('change')); });
   };
   const regChanged = () => {
     if (!pendReg) {
@@ -91,7 +93,7 @@ export function createCommands({flags = null, bindings = null, fields = null, la
     return s;
   }
 
-  /** Availability = layer rule + cells ready + disabled + flags `when`. `forKeys` skips `when` (the key-bindings driver ranks it). */
+  /** Availability = layer rule + cells ready + disabled + flags `when`. `forKeys` skips `when` (`ui.bindings` ranks it). */
   const within = (l, node) => { for (let n = node; n; n = n.parentNode || n.host) if (n === l.el || n === l.container) return true; return false; };
   function availability(rec, {forKeys = false} = {}, s = snap(rec)) {
     const d = rec.def;
@@ -158,13 +160,12 @@ export function createCommands({flags = null, bindings = null, fields = null, la
   // what a record's `args` (a payload for the command's params) reads as: each given value as its field shows it
   const argText = (d, a) => {
     if (a === undefined || a === null) return null;
-    const rd = v => (isCell(v) ? v.getValue() : v);
-    const fs = d.params ?? [], txt = (f, v) => { try { return fields ? fields.format(f, v) : String(rd(rd(f.options)?.find(o => String(o.value) === String(v))?.label) ?? (f.format ? f.format(v) : v)); } catch { return String(v); } };
+    const fs = d.params ?? [], txt = (f, v) => fields.format(f, v);
     if (typeof a !== 'object') return String(a);
     const out = fs.filter(f => a[f.id] !== undefined).map(f => txt(f, a[f.id]));
     return out.length ? out.join(', ') : JSON.stringify(a);
   };
-  // the key-bindings driver's command source: records with `command` read labels and availability here and run through invoke
+  // `ui.bindings`' command source: records with `command` read labels and availability here and run through invoke
   if (bindings?.provide) cleanups.push(bindings.provide({
     info(name, args) {
       const rec = live(name);
@@ -184,11 +185,11 @@ export function createCommands({flags = null, bindings = null, fields = null, la
     if (DEV && !def?.name) throw new TypeError('commands.register: name required');
     if (DEV) for (const k of STATE) if (typeof def[k] === 'function') throw new TypeError(`commands.register(${def.name}): \`${k}\` takes a cell or a constant, not a function`);
     if (DEV && def.quick?.when != null && !isCell(def.quick.when)) throw new TypeError(`commands.register(${def.name}): \`quick.when\` takes a Cell<boolean>`);
-    if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`commands.register(${def.name}): \`when\` takes a Cell<boolean> (flags.cell('x'), all/any/not from @3sln/ui/app-context-flags)`);
-    if (DEV) for (const k of GONE) if (k in def) throw new TypeError(`commands.register(${def.name}): a command has no \`${k}\`: it is a dispatch that holds no value. Give it \`params\` (fields its run receives), or make the value a preference (@3sln/ui/preferences)`);
+    if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`commands.register(${def.name}): \`when\` takes a Cell<boolean> (flags.cell('x'), all/any/not from @3sln/ui)`);
+    if (DEV) for (const k of GONE) if (k in def) throw new TypeError(`commands.register(${def.name}): a command has no \`${k}\`: it is a dispatch that holds no value. Give it \`params\` (fields its run receives), or make the value a preference (ui.prefs)`);
     const d = {...def};
     if (DEV && d.params && !Array.isArray(d.params)) throw new TypeError(`commands.register(${d.name}): \`params\` is a list of fields`);
-    if (DEV && d.params) d.params.forEach(f => fields?.check(f));
+    if (DEV && d.params) d.params.forEach(fields.check);
     return d;
   };
 
@@ -350,7 +351,7 @@ export function createCommands({flags = null, bindings = null, fields = null, la
     const f = ps?.length === 1 ? ps[0] : null;
     if (!f) return undefined;
     const opts = isCell(f.options) ? f.options.getValue() : f.options, o = opts?.find(x => String(x.value) === raw);
-    const v = o ? o.value : fields?.parse ? fields.parse(f, raw) : f.type === 'range' || f.type === 'number' ? Number(raw) : raw;
+    const v = o ? o.value : fields.parse(f, raw);
     return {[f.id]: v ?? raw};
   };
 
@@ -359,12 +360,6 @@ export function createCommands({flags = null, bindings = null, fields = null, la
     ((offs) => () => offs.forEach(f => f()))([...root.querySelectorAll(`[${attr}]`)].map(el => bind(el, el.getAttribute(attr))));
 
   return Object.defineProperties(t, {
-    /** The key-bindings driver shortcuts bind through, or null. */
-    bindings: {get: () => bindings},
-    /** The fields driver that describes `params` (the nook's fast paths and the palette's steps use it), or null. */
-    fields: {get: () => fields},
-    /** The flags driver (surfaces freeze it; `<x3ui-command when>` reads its flags), or null. */
-    flags: {get: () => flags},
     register: {value: register},
     /** Describe a command group: `group(name, {icon})`. Returns a disposer. */
     group: {value(name, meta) {
@@ -391,35 +386,11 @@ export function createCommands({flags = null, bindings = null, fields = null, la
       if (l !== undefined) { unlayers?.(); host = l; unlayers = hookLayers(l); changed(); }
       if (ask) { askers.push(ask); return () => { const i = askers.lastIndexOf(ask); if (i >= 0) askers.splice(i, 1); }; }
     }},
-    /** The registry as a search source (documents memoised per change). */
-    asSource: {value(opts = {}) {
-      return {
-        id: 'commands', label: 'Commands', icon: 'command', priority: 1000, minQuery: 0, ...opts,
-        documents() {
-          if (docsVer !== ver || !docs) {
-            docsVer = ver;
-            docs = t.list().filter(s => s.listed && s.label).map(s => ({id: s.name, title: s.label, subtitle: s.description, keywords: [s.group, ...s.aliases].join(' '), icon: s.icon, command: s}));
-          }
-          return docs;
-        },
-        suggest: () => t.list().filter(s => s.listed && s.label && s.enabled).sort((a, b) => b.priority - a.priority).slice(0, 6)
-          .map(s => ({id: s.name, title: s.label, subtitle: s.description, icon: s.icon, command: s})),
-      };
-    }},
     dispose: {value() {
       for (const rec of [...stacks.values()].flat()) { rec.keyOff?.(); unwatch(rec); }
       stacks.clear(); unlayers?.(); cleanups.splice(0).forEach(f => f?.());
-    }, writable: true}, // writable: the driver seam wraps it
+    }},
   });
-}
-
-/**
- * The commands driver for `ui`: `createCommands`'s API, paused by `ui.layers`, and `<x3ui-command>` for
- * its window. Options: `bindings` (shortcuts), `flags` (frozen by surfaces, read by `<x3ui-command when>`) and `fields` (describes `params`), all optional drivers.
- */
-export function install(ui, options = {}) {
-  return single('commands', ui, options, () => createCommands({bindings: options.bindings ?? null, flags: options.flags ?? null, fields: options.fields ?? null, layers: ui.layers, doc: ui.doc}),
-    win => { defineCommand({window: win}); defineKeybinding(win); });
 }
 
 const KB_SHEET = ':host{display:inline}';
@@ -427,17 +398,18 @@ const KB_SHEET = ':host{display:inline}';
  * `<x3ui-command-keybinding command="note.bold" show="first|all|live" separator=" or ">`: the shortcut(s) that run a
  * command as it is, as text for the platform and the element's language (⌘B / Ctrl+B, "G then H"), one `<kbd part="key">`
  * per chord. Follows remaps, added and removed records and (with `show="live"`) each record's `when`. Unbound, it
- * renders nothing and matches `:state(unbound)`. `install()` defines it; it reads the commands driver of its document.
+ * renders nothing and matches `:state(unbound)`. `install()` defines it; it reads its document's `ui.bindings`.
  */
-export function defineKeybinding(win, of = el => driverOf('commands', el)?.bindings) {
+export function defineKeybinding(win) {
   if (win.customElements.get('x3ui-command-keybinding')) return;
   win.customElements.define('x3ui-command-keybinding', class extends win.HTMLElement {
     static observedAttributes = ['command', 'show', 'separator'];
     #in = this.attachInternals?.(); #offs = []; #bindings = null; #sig = null;
     connectedCallback() {
-      this.#bindings = of(this);
+      const u = uiOf(this);
+      this.#bindings = u?.bindings ?? null;
       if (!this.shadowRoot) {
-        const root = this.attachShadow({mode: 'open'}), u = uiOf(this);
+        const root = this.attachShadow({mode: 'open'});
         try { const s = new win.CSSStyleSheet(); s.replaceSync(KB_SHEET); root.adoptedStyleSheets = [u?.css.base, s].filter(Boolean); } catch { /* older engines: unstyled */ }
       }
       if (this.#bindings) this.#offs.push(this.#bindings.bindings.onDirty(() => this.#paint()));
@@ -475,8 +447,8 @@ const SHEET = ':host{display:none !important}';
 const attrList = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
 
 /**
- * Define `<x3ui-command>` on a window. `install()` calls it; each element registers with the commands
- * driver of its own document (or with `commands`, a fixed registry, when given).
+ * Define `<x3ui-command>` on a window. `install()` calls it; each element registers with its own document's
+ * `ui.commands` (or with `commands`, a fixed registry, when given).
  * Returns the element class (the existing one when the tag is already defined).
  *
  * The element registers by being in the DOM (its own connected/disconnected callbacks, no observers)
@@ -492,7 +464,7 @@ export function defineCommand({commands: fixed = null, window: win = globalThis,
     static observedAttributes = ['name', 'label', 'description', 'icon', 'group', 'keys', 'when', 'quick', 'unlisted', 'aliases', 'disabled'];
     #off = null;
     #r = null;
-    get #registry() { return this.#r ??= fixed ?? driverOf('commands', this); }
+    get #registry() { return this.#r ??= fixed ?? uiOf(this)?.commands; }
     #when;
     get name() { return this.getAttribute('name') || this.id; }
     /** A Cell<boolean> that replaces the `when` attribute (undefined: use the attribute). */
@@ -519,12 +491,11 @@ export function defineCommand({commands: fixed = null, window: win = globalThis,
     }
     #def() {
       const g = a => this.getAttribute(a) || undefined;
-      if (DEV && g('when') && this.#when === undefined && !this.#registry?.flags) console.warn(`<x3ui-command name="${this.name}">: \`when\` is ignored: the commands driver has no flags (install it with {flags})`);
       const quick = this.getAttribute('quick');
       return {
         label: g('label') ?? this.name, description: g('description'), icon: g('icon'), group: g('group'),
         keys: attrList(this.getAttribute('keys')).map(k => k.replace(/\bComma\b/g, ',')),
-        when: this.#when ?? (g('when') && this.#registry?.flags ? fromAttribute(this.#registry.flags, g('when')) : undefined), quick: quick == null ? false : quick === '' ? true : Number(quick),
+        when: this.#when ?? (g('when') && uiOf(this) ? fromAttribute(uiOf(this).flags, g('when')) : undefined), quick: quick == null ? false : quick === '' ? true : Number(quick),
         listed: !this.hasAttribute('unlisted'), aliases: attrList(this.getAttribute('aliases')),
         disabled: this.hasAttribute('disabled') ? (this.getAttribute('disabled') || true) : false,
       };

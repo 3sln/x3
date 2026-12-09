@@ -3,7 +3,6 @@ import {sendKeys, setViewport, executeServerCommand} from '@web/test-runner-comm
 import {install} from '../../src/core/install.js';
 import {install as installFeedback} from '../../src/compositions/feedback/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
-import {commandSystem} from './command-system.js';
 import {handleShare} from '../../src/compositions/feedback/share.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -720,18 +719,17 @@ describe('@3sln/ui/feedback', () => {
 
   describe('command', () => {
     it('registers feedback.open with Alt+Shift+F and opens the form; disposing removes it', async () => {
-      const sp = commandSystem(ui);
-      const fb = installFeedback(ui, {submit: async () => {}, capture: false, commands: sp.commands});
+      const fb = installFeedback(ui, {submit: async () => {}, capture: false});
       drivers.push(fb);
-      const s = sp.commands.get('feedback.open');
+      const s = ui.commands.get('feedback.open');
       expect(s.label).to.equal('Send feedback');
-      expect(sp.commands.keysOf?.('feedback.open') ?? s.keys).to.deep.equal(['Alt+Shift+F']);
-      sp.commands.invoke('feedback.open');
+      expect(ui.commands.keysOf?.('feedback.open') ?? s.keys).to.deep.equal(['Alt+Shift+F']);
+      ui.commands.invoke('feedback.open');
       expect(await until(() => fb.dialog?.open)).to.equal(true);
       fb.close();
       expect(fb.isOpen).to.equal(false);
       fb.dispose(); drivers.pop();
-      expect(sp.commands.get('feedback.open')).to.equal(null);
+      expect(ui.commands.get('feedback.open')).to.equal(null);
     });
   });
 

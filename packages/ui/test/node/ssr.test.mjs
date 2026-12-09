@@ -78,3 +78,22 @@ test('ssr and sheet sources touch no DOM globals', () => {
     assert.ok(!/\b(window|document|navigator|CSSStyleSheet)\b/.test(src), f);
   }
 });
+
+test('the server entry loads none of the registries (flags, key bindings, commands, preferences)', async () => {
+  const {fileURLToPath} = await import('node:url'), {dirname, resolve, relative, sep} = await import('node:path');
+  const src = fileURLToPath(new URL('../../src/', import.meta.url)), seen = new Set(), todo = [resolve(src, 'ssr/index.js')];
+  while (todo.length) {
+    const f = todo.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    const code = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    for (const m of code.matchAll(/(?:^|[;\s])(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]/gm)) {
+      const spec = m[1] ?? m[2];
+      if (spec?.startsWith('.')) todo.push(resolve(dirname(f), spec));
+    }
+  }
+  const graph = [...seen].map(f => relative(src, f).split(sep).join('/'));
+  assert.ok(graph.includes('core/sheets.js'), graph.join(', '));
+  const registries = ['flags', 'bindings', 'commands', 'prefs', 'stores', 'fields', 'registries', 'install'].map(n => `core/${n}.js`);
+  assert.deepEqual(graph.filter(f => registries.includes(f)), []);
+});

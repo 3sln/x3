@@ -1,16 +1,16 @@
-// Preferences as a search source: `search.provide(prefs.source())`. Rows show the value (a toggle its switch); picking
+// `ui.prefs` as a search source (app search provides it at install, id `preferences`). Rows show the value (a toggle its switch); picking
 // one (anywhere on the row, any input) changes it in the same field: a toggle flips and stays, other types ask as a
 // step. A preference with a link back to the app's preferences UI gets an "Open … in Preferences" button beside its option
 // (the pick draws it from the row's `act`; a sibling of the option, never inside it) and Mod+Enter or ArrowRight at
 // the end of the text; nothing else on the row navigates.
-import {isCell, ready} from '../../internal/cells.js';
+import {read} from '../../core/fields.js';
+import {install as adaptiveFields} from '../adaptive-fields/index.js';
 
-const read = v => { try { return isCell(v) ? (ready(v) ? v.getValue() : undefined) : v; } catch { return undefined; } };
 const text = v => String(read(v) ?? '');
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function preferencesSource(ui, prefs, {id = 'preferences', label, order = 50} = {}) {
-  const fl = prefs.fields, S = f => ui.i18n.text(ui.doc.body, f, 'x3ui.preferences'), wired = new WeakSet();
+export function preferencesSource(ui, {id = 'preferences', label, order = 50} = {}) {
+  const prefs = ui.prefs, fl = adaptiveFields(ui), S = f => ui.i18n.text(ui.doc.body, f, 'x3ui.preferences'), wired = new WeakSet();
   const toRow = d => {
     const v = prefs.cell(d.id).getValue(), st = prefs.status(d.id).getValue();
     const hint = st.state === 'pending' ? S(t => t('Saving…')) : st.state === 'error' ? S(t => t('Not saved: {reason}', {reason: st.reason})) : '';
@@ -51,7 +51,7 @@ export function preferencesSource(ui, prefs, {id = 'preferences', label, order =
       const root = p.host.shadowRoot;
       if (!wired.has(p)) {
         wired.add(p);
-        const keys = prefs.commands?.bindings?.format('Mod+Enter') ?? 'Mod+Enter';
+        const keys = ui.bindings.format('Mod+Enter');
         p.hint(t => t('{keys} opens the highlighted preference where the app keeps it', {keys}), 'x3ui.preferences');
         root.addEventListener('keydown', e => {
           const r = p.active, i = p.input, end = i.selectionStart === i.value.length && i.selectionEnd === i.value.length;

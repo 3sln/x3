@@ -180,7 +180,7 @@ describe('nook position: moving it by keyboard and mouse', () => {
     [...m.querySelectorAll(':scope > button')].find(b => b.textContent.trim() === 'Move nook').click();
     expect(await until(() => p.f.root.querySelector('.mv .z'))).to.not.equal(null);
     p.key('Escape');
-    expect(p.sp.commands.get('nook.move').label).to.equal('Move nook');
+    expect(p.ui.commands.get('nook.move').label).to.equal('Move nook');
   });
 
   it('opening another surface, or turning the nook off, ends the move', async () => {
@@ -195,7 +195,7 @@ describe('nook position: moving it by keyboard and mouse', () => {
 describe('nook position: openMenu({anchor}) reuses the menu from an app\'s own control', () => {
   it('opens the nook\'s menu against the anchor, works while the nook is off, and gives focus back to the anchor', async () => {
     p = await phone(390, 800, {on: false});
-    p.sp.commands.register([{name: 'go.home', label: 'Home', icon: 'home', group: 'Go to', quick: 5, run() { p.ran = true; }}]);
+    p.ui.commands.register([{name: 'go.home', label: 'Home', icon: 'home', group: 'Go to', quick: 5, run() { p.ran = true; }}]);
     const more = p.doc.createElement('button');
     more.textContent = 'More';
     more.style.cssText = 'position:fixed;left:300px;bottom:0;inline-size:80px;block-size:48px';
@@ -324,17 +324,17 @@ describe('nook: on by default, and the app decides whether it can be turned off 
     expect(p.f.mode, 'a remembered off is ignored').to.equal('on');
     expect(await until(() => localStorage.getItem(key) === null || JSON.parse(localStorage.getItem(key)) !== false), 'and cleared').to.equal(true);
     expect(await optionsText()).to.not.contain('Turn the nook off');
-    expect(p.sp.preferences.list().map(f => f.id), 'not in the preferences screen').to.not.include('nook.enabled');
-    expect(p.sp.commands.has('nook.toggle'), 'no on/off command where the nook cannot be turned off').to.equal(false);
+    expect(p.ui.prefs.list().map(f => f.id), 'not in the preferences screen').to.not.include('nook.enabled');
+    expect(p.ui.commands.has('nook.toggle'), 'no on/off command where the nook cannot be turned off').to.equal(false);
   });
 
   it('optional: the off item is there, works, and persists', async () => {
     p = await phone(390, 800);
     p.f.optional = true;
     expect(await optionsText()).to.contain('Turn the nook off');
-    expect(p.sp.preferences.list().map(f => f.id), 'in the preferences screen').to.include('nook.enabled');
-    expect(await until(() => p.sp.commands.has('nook.toggle')), 'the nook registers its on/off command').to.equal(true);
-    expect(p.sp.commands.has('nook.enabled'), 'nook.enabled is a preference only').to.equal(false);
+    expect(p.ui.prefs.list().map(f => f.id), 'in the preferences screen').to.include('nook.enabled');
+    expect(await until(() => p.ui.commands.has('nook.toggle')), 'the nook registers its on/off command').to.equal(true);
+    expect(p.ui.commands.has('nook.enabled'), 'nook.enabled is a preference only').to.equal(false);
     await p.f.setPref({enabled: false});
     expect(await until(() => p.f.mode === 'off')).to.equal(true);
     expect(JSON.parse(localStorage.getItem(key))).to.equal(false);

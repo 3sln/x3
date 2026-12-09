@@ -2,18 +2,15 @@ import {expect} from 'chai';
 import {install} from '../../src/core/install.js';
 import {createPalette} from '../../src/compositions/command-palette/index.js';
 import {install as installSearch} from '../../src/compositions/app-search/index.js';
-import {commandSystem} from './command-system.js';
 
 // Both compositions default to Mod+K. Binding priority, not import or registration order, decides:
 // with both loaded Mod+K opens search; the palette keeps Mod+Shift+P.
 const ui = install(document);
-const sp = commandSystem(ui);
-const search = installSearch(ui, {commands: sp.commands});
-search.provide(sp.preferences.source());
+const search = installSearch(ui);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 const press = init => document.body.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, composed: true, cancelable: true, ...init}));
-const MOD = () => (sp.bindings.isMac ? {metaKey: true} : {ctrlKey: true});
+const MOD = () => (ui.bindings.isMac ? {metaKey: true} : {ctrlKey: true});
 const cleanup = [];
 afterEach(() => { cleanup.splice(0).forEach(f => f()); localStorage.clear(); });
 
@@ -29,7 +26,7 @@ for (const order of ['search registered after the palette', 'search registered b
   describe(`Mod+K with both loaded (${order})`, () => {
     let search, palette;
     beforeEach(() => {
-      if (order.includes('before')) { search = mountSearch(); palette = createPalette(ui, {commands: sp.commands}); } else { palette = createPalette(ui, {commands: sp.commands}); search = mountSearch(); }
+      if (order.includes('before')) { search = mountSearch(); palette = createPalette(ui); } else { palette = createPalette(ui); search = mountSearch(); }
       cleanup.push(() => { palette.close(); palette.dispose(); });
     });
 
@@ -51,7 +48,7 @@ for (const order of ['search registered after the palette', 'search registered b
 
 describe('Mod+K with only the palette', () => {
   it('the palette owns it when no search is present', async () => {
-    const palette = createPalette(ui, {commands: sp.commands});
+    const palette = createPalette(ui);
     cleanup.push(() => { palette.close(); palette.dispose(); });
     press({key: 'k', code: 'KeyK', ...MOD()});
     await sleep(60);
@@ -67,18 +64,18 @@ describe('search: commands and preferences are separate sections', () => {
   const lineOf = r => r.closest('.line') ?? r.parentElement;
   beforeEach(() => {
     const ran = [];
-    cleanup.push(sp.preferences.define([
+    cleanup.push(ui.prefs.define([
       {id: 't.size', label: 'Text size', group: 'Reading', type: 'choice', default: 'm', options: [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}]},
       {id: 't.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false},
     ]));
-    cleanup.push(sp.commands.register([
+    cleanup.push(ui.commands.register([
       {name: 't.bigger', label: 'Make text bigger', group: 'Reading', run: () => ran.push('bigger')},
       {name: 't.textsize', label: 'Set text size for this page', group: 'Reading', run: v => ran.push(v),
         params: [{id: 'size', label: 'Size', type: 'choice', options: [{value: 's', label: 'Small'}, {value: 'l', label: 'Large'}], default: 's'}]},
     ]));
     p = search.pick({commands: true, presentation: 'dialog'});
     p.ran = ran;
-    cleanup.push(() => { p.close(); p.dispose(); sp.preferences.reset(); });
+    cleanup.push(() => { p.close(); p.dispose(); ui.prefs.reset(); });
   });
 
   it('a preference row keeps its live control; a command row never shows a switch, select or slider', async () => {
@@ -106,6 +103,6 @@ describe('search: commands and preferences are separate sections', () => {
     row('Large').click();
     expect(await until(() => p.ran.length === 1)).to.equal(true);
     expect(p.ran[0]).to.deep.equal({size: 'l'});
-    expect(sp.preferences.cell('t.size').getValue()).to.equal('m', 'a command is not the preference');
+    expect(ui.prefs.cell('t.size').getValue()).to.equal('m', 'a command is not the preference');
   });
 });

@@ -194,12 +194,15 @@ describe('install: wiring of the merged modules', () => {
     expect(doc.documentElement.style.getPropertyValue('--x3-overlay-inset-bottom')).to.equal('');
   });
 
-  it('place, i18n, gesture, env and breakpoints are on the package; flags, keys and commands are not', async () => {
+  it('place, i18n, gesture, env and breakpoints are on the package, and the four registries', async () => {
     const {doc} = await frame();
-    const ui = install(doc);
+    const ui = install(doc), win = doc.defaultView;
     expect(ui.place).to.be.a('function');
-    for (const n of ['context', 'keys', 'commands']) expect(ui[n], n).to.equal(undefined);
-    expect(doc.defaultView.customElements.get('x3ui-command'), 'x3ui-command comes with the commands driver').to.equal(undefined);
+    expect(ui.flags.cell).to.be.a('function');
+    expect(ui.bindings.bind).to.be.a('function');
+    expect(ui.commands.register).to.be.a('function');
+    expect(ui.prefs.define).to.be.a('function');
+    for (const t of ['x3ui-command', 'x3ui-command-keybinding', 'x3ui-preferences']) expect(win.customElements.get(t), t).to.be.a('function');
     expect(ui.i18n.t || ui.i18n.translator || ui.i18n).to.exist;
     expect(ui.gesture.drag).to.be.a('function');
     expect(ui.breakpoints).to.deep.equal({compact: 640, expanded: 1024});

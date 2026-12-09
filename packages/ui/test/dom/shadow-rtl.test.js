@@ -591,7 +591,7 @@ for (const mode of MODES) {
       const page = m.$('iframe'), w = page.contentWindow, doc = page.contentDocument, ui = install(doc);
       m.$ = sel => doc.querySelector(sel);
       const f = m.$('x3ui-nook-frame');
-      expect(await until(() => f.commands?.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000), 'keyboard layer attached').to.equal(true);
+      expect(await until(() => install(doc).commands.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000), 'keyboard layer attached').to.equal(true);
       page.scrollIntoView({block: 'center'});
       w.focus();
       doc.activeElement?.blur?.();
@@ -599,7 +599,7 @@ for (const mode of MODES) {
       expect(await until(() => m.$('#status').textContent.startsWith('Studying'))).to.equal(true);
       expect(f.quick().map(s => s.name)).to.deep.equal(['study.again', 'study.hard', 'study.good', 'study.easy'], 'the session took the strip over');
       await sendKeys({press: 'Space'});
-      expect(await until(() => f.commands.get('study.good')?.enabled)).to.equal(true);
+      expect(await until(() => install(doc).commands.get('study.good')?.enabled)).to.equal(true);
       await sendKeys({press: 'Alt+3'});
       expect(await until(() => m.$('.card small').textContent === 'Card 2 of 3'), 'graded: on to the next card').to.equal(true);
       f.drivers.keymap.configure({holdDelay: {Alt: 60, Mod: 900}});
@@ -677,13 +677,13 @@ for (const mode of MODES) {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nookDesktop, mode);
       const page = m.$('iframe'), doc = page.contentDocument, w = page.contentWindow, f = doc.querySelector('x3ui-nook-frame');
-      expect(await until(() => f.commands?.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000)).to.equal(true);
+      expect(await until(() => install(doc).commands.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000)).to.equal(true);
       expect(w[Symbol.for('@3sln/ui')].packages.get(doc).app, 'its own app id').to.equal('nook-desktop-demo');
       await sleep(200);
       expect(m.container.querySelector('.demo-say').textContent, 'the caption tells the truth on load').to.not.match(/new shortcut/);
       const reveal = doc.querySelector('#reveal');
       expect(reveal.hidden, 'nothing to reveal outside a session').to.equal(true);
-      await f.commands.invoke('deck.study');
+      await install(doc).commands.invoke('deck.study');
       expect(await until(() => !reveal.hidden)).to.equal(true);
       reveal.click();
       expect(await until(() => reveal.hidden && /^to |^taberu|thigh|forearm/.test(doc.querySelector('.card small').textContent)), 'the answer shows').to.equal(true);
@@ -695,7 +695,7 @@ for (const mode of MODES) {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3ui:')) localStorage.removeItem(k);
       m = await mount(nookDesktop, mode);
       const page = m.$('iframe'), doc = page.contentDocument, f = doc.querySelector('x3ui-nook-frame');
-      expect(await until(() => f.commands?.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000)).to.equal(true);
+      expect(await until(() => install(doc).commands.get('quick.1') && f.root.querySelector('x3ui-key-hints'), 3000)).to.equal(true);
       f.setPref({hinted: true});
       await f.open('menu');
       const menu = f.root.querySelector('x3ui-popover.menu');

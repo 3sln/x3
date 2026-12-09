@@ -16,7 +16,7 @@ afterEach(async () => { try { p?.f.close(); } catch { /* gone */ } await frames(
 
 function register(p) {
   const mk = (group, labels, quick) => labels.map((l, i) => ({name: `${group}.${l}`, label: l, icon: 'star', group, quick: quick ? 90 - i : undefined, run() {}}));
-  p.sp.commands.register([...mk('Alpha', ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'], true), ...mk('Beta', ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9']), ...mk('Gamma', ['g1', 'g2'])]);
+  p.ui.commands.register([...mk('Alpha', ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'], true), ...mk('Beta', ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9']), ...mk('Gamma', ['g1', 'g2'])]);
 }
 
 describe('the sheet grip takes no band of its own', () => {
@@ -104,7 +104,7 @@ describe('the nook menu is spaced by tokens', () => {
 describe('the preferences screen lists only the spots the app allows', () => {
   it('blocked spots are absent from the portrait and landscape choices, and return when the block lifts', async () => {
     p = await phone(390, 844);
-    const opts = o => p.sp.preferences.field(`nook.${o}`).options.getValue().map(x => x.value);
+    const opts = o => p.ui.prefs.field(`nook.${o}`).options.getValue().map(x => x.value);
     expect(opts('portrait'), 'every spot, then Automatic first').to.include('bottom-right');
     expect(opts('portrait')[0]).to.equal('auto');
     p.f.blockedPositions = {portrait: ['bottom-right', 'left-center'], landscape: ['top-left']};

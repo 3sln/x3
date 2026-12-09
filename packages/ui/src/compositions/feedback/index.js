@@ -1,5 +1,5 @@
 // @3sln/ui/feedback: a feedback form for any app. `install(ui, {submit, ...})` returns the driver
-// `{open(), close(), isOpen, dispose()}` and, with the commands driver, registers `feedback.open` (Alt+Shift+F).
+// `{open(), close(), isOpen, dispose()}` and registers the command `feedback.open` (Alt+Shift+F).
 // The form (a dialog, or a bottom sheet on small screens), its attachments and the screenshot session load on
 // first open (./view.js). The app owns delivery: `submit(report, {signal})` resolves on success, throws on failure.
 import {DEV} from '#dev';
@@ -15,7 +15,7 @@ export const KEYS = ['Alt+Shift+F'];
  * `{capture({signal, name}) -> File, stop?()}` session; default: a tab capture session where the browser offers one),
  * `accept` (file picker hint), `maxFiles` (5), `maxFileBytes` (10 MiB), `types` (`[{value, label}]`),
  * `context` (object or function for `report.context`), `attachments: false`, `successMessage`,
- * `commands` (the commands driver), `toast` (the toast driver: success is a toast instead of an in-form message),
+ * `toast` (the toast driver: success is a toast instead of an in-form message),
  * `shortcuts` (default Alt+Shift+F, `false` for none), `share: false` (do not watch for files shared from the system share sheet).
  */
 export function install(ui, options = {}) {
@@ -23,7 +23,7 @@ export function install(ui, options = {}) {
 }
 
 function create(ui, options) {
-  const {commands = null, shortcuts = KEYS} = options;
+  const {shortcuts = KEYS} = options;
   if (DEV && typeof options.submit !== 'function') throw new TypeError('@3sln/ui/feedback: install(ui, {submit}) needs a submit function');
   const options0 = options;
   let view = null, gen = 0, opening = null;
@@ -72,7 +72,7 @@ function create(ui, options) {
     if (marked(win.location.href)) drain();
     win.launchQueue?.setConsumer?.(p => { if (p?.targetURL && marked(p.targetURL)) drain(); });
   }
-  const off = !commands?.register || shortcuts === false ? () => {} : commands.register({
+  const off = shortcuts === false ? () => {} : ui.commands.register({
     name: 'feedback.open', label: i18n.cell(ui.doc.body, t => t('Send feedback'), 'x3ui.feedback'), icon: 'flag', group: i18n.cell(ui.doc.body, t => t('App'), 'x3ui'), keys: shortcuts,
     allowInEditable: true, run: () => api.open(),
   });

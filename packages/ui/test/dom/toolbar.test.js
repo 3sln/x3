@@ -2,15 +2,13 @@ import {expect} from 'chai';
 import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installToolbar} from '../../src/compositions/toolbar/index.js';
-import {commandSystem} from './command-system.js';
 import {cell, derive} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const ui = install(document);
-const sp = commandSystem(ui);
-const toolbar = installToolbar(ui, {commands: sp.commands});
+const toolbar = installToolbar(ui);
 
 const made = [], offs = [];
 afterEach(() => {
@@ -47,7 +45,7 @@ describe('@3sln/ui/toolbar: registration', () => {
   it('install(ui) defines the element and returns its sheet; the bar adopts it and is a labelled toolbar', async () => {
     expect(customElements.get('x3ui-toolbar')).to.be.a('function');
     expect(toolbar.css.toolbar).to.be.instanceOf(CSSStyleSheet);
-    expect(installToolbar(ui, {commands: sp.commands})).to.equal(toolbar);
+    expect(installToolbar(ui)).to.equal(toolbar);
     expect('toolbar' in ui.css).to.equal(false);
     const {bar} = mount(FIVE);
     await frames(2);
@@ -225,7 +223,7 @@ describe('@3sln/ui/toolbar: shared commands', () => {
     + `<button type="button" data-command="${N('save')}" data-priority="9" style="inline-size:40px;padding:0"><x3ui-icon key="download"></x3ui-icon></button>`;
   function setup() {
     const state = {bold: cell(false), runs: 0, locked: cell(false), label: cell('Bold')};
-    offs.push(sp.commands.register([
+    offs.push(ui.commands.register([
       {name: N('bold'), label: state.label, disabled: derive([state.locked], l => l && 'Locked'), run: () => { state.runs++; state.bold.setValue(!state.bold.getValue()); }},
       {name: N('save'), label: 'Save', run: () => {}},
     ]));
@@ -255,7 +253,7 @@ describe('@3sln/ui/toolbar: shared commands', () => {
     expect(state.bold.getValue()).to.equal(true);
     expect(await until(() => orig.getAttribute('aria-pressed') === 'true' && entry.getAttribute('aria-checked') === 'true'), 'state shows in both').to.equal(true);
     // an invocation from elsewhere (an API call or a key) repaints both too
-    await sp.commands.invoke(N('bold'));
+    await ui.commands.invoke(N('bold'));
     expect(await until(() => orig.getAttribute('aria-pressed') === 'false' && entry.getAttribute('aria-checked') === 'false')).to.equal(true);
     expect(state.runs).to.equal(2);
     state.locked.setValue(true);
@@ -266,7 +264,7 @@ describe('@3sln/ui/toolbar: shared commands', () => {
   it('a button bound by the app (bindAll) works the same, and removing the bar unbinds its own', async () => {
     const state = setup();
     const m = mount(HTML.replaceAll('data-command', 'data-cmd'), {width: 600});
-    offs.push(sp.commands.bind(m.bar.firstElementChild, N('bold')));
+    offs.push(ui.commands.bind(m.bar.firstElementChild, N('bold')));
     await m.resize(70);
     expect(menuOf(m.bar).querySelector('button').textContent.trim()).to.equal('Bold');
     const own = mount(HTML, {width: 600});
@@ -728,7 +726,7 @@ describe('@3sln/ui/toolbar: round 3', () => {
 
   it('choosing a command that disables itself (Undo) closes the menu and focus returns to More', async () => {
     const can = cell(true);
-    offs.push(sp.commands.register([{name: 'tb3.undo', label: 'Undo', disabled: derive([can], c => !c && 'Nothing to undo'), run: () => can.setValue(false)}]));
+    offs.push(ui.commands.register([{name: 'tb3.undo', label: 'Undo', disabled: derive([can], c => !c && 'Nothing to undo'), run: () => can.setValue(false)}]));
     const m = mount(BTN('Undo', 'data-command="tb3.undo" data-priority="1"') + BTN('Other', 'data-priority="8"') + BTN('Keep', 'data-priority="9"'), {width: 100});
     await frames(4);
     expect(m.bar.folded[0].getAttribute('aria-label')).to.equal('Undo');

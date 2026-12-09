@@ -38,7 +38,7 @@ const last = new WeakMap(); // nook -> Map(command name -> values it last ran wi
  * default), 'd', 'l' or 'r'. Resolves to the presentation used.
  */
 export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'}) {
-  const fl = nook.preferences.fields, root = nook.root, cmds = nook.commands;
+  const fl = nook.fields, root = nook.root;
   const css = [sheet(ui, provideFast(fl, ui)), sheet(ui, PRESENT_CSS), fl.css.fields];
   root.adoptedStyleSheets = [...root.adoptedStyleSheets.filter(x => !css.includes(x)), ...css];
   const fs = paramsOf(s), n = fs.length;
@@ -47,9 +47,9 @@ export async function present(nook, s, {ui, input = 'touch-tap', at, dir = 'u'})
   const step = async () => {
     const m = await nook.open('menu');
     if (!m?.ask) return 'step';
-    if (s.pref) { const P = nook.preferences, st = fl.control(s.pref, {presentation: 'step', surface: 'nook', cell: P.cell(s.name), set: v => P.set(s.name, v)}); if (st) m.ask(st); return 'step'; }
+    if (s.pref) { const P = ui.prefs, st = fl.control(s.pref, {presentation: 'step', surface: 'nook', cell: P.cell(s.name), set: v => P.set(s.name, v)}); if (st) m.ask(st); return 'step'; }
     const {runCommand} = await import('../pick/commands.js');
-    const a = await runCommand(ui, cmds, s.name, {source: 'nook'});
+    const a = await runCommand(ui, s.name, {source: 'nook'});
     if (a?.ask) m.ask(a.ask);
     return 'step';
   };

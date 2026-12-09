@@ -1,9 +1,9 @@
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
-import {createCommands, defineCommand} from '../../src/command-system/commands.js';
-import {createFlags} from '../../src/command-system/app-context-flags.js';
+import {createCommands, defineCommand} from '../../src/core/commands.js';
+import {createFlags} from '../../src/core/flags.js';
 import {cell} from '../../src/internal/cells.js';
-import {createKeys} from '../../src/command-system/key-bindings.js';
+import {createKeys} from '../../src/core/bindings.js';
 import {createLayers} from '../../src/core/layers.js';
 
 const tick = () => new Promise(r => setTimeout(r, 30));
@@ -114,7 +114,7 @@ describe('<x3ui-command>: lifecycle', () => {
     const h = mount('<x3ui-command name="t.hid" label="Hidden attr" hidden></x3ui-command><x3ui-command name="t.unl" label="Unlisted" unlisted></x3ui-command>');
     expect(reg.get('t.hid').listed).to.equal(true);
     expect(reg.get('t.unl').listed).to.equal(false);
-    expect(reg.asSource().documents().map(d => d.id)).to.include('t.hid').and.not.include('t.unl');
+    expect(reg.list().filter(s => s.listed).map(s => s.name)).to.include('t.hid').and.not.include('t.unl');
     const plain = h.firstElementChild.cloneNode();
     plain.removeAttribute('hidden');
     h.append(plain);
@@ -186,7 +186,8 @@ describe('<x3ui-command>: x3ui-invoke', () => {
 
   it('when reads flags; JS registrations use run, not the event', async () => {
     flags.define('t.flag', {label: 'Flag is up'});
-    mount('<x3ui-command name="t.when" when="t.flag" label="Gated"></x3ui-command>');
+    // the `when` attribute reads the document's ui.flags (see install() below); this registry's flags come in as a cell
+    mount('<x3ui-command name="t.when" label="Gated"></x3ui-command>').firstElementChild.when = flags.cell('t.flag');
     expect(reg.get('t.when')).to.include({enabled: false, unavailable: 'needs: Flag is up'});
     flags.set('t.flag');
     offs.push(() => flags.set('t.flag', false));
@@ -384,7 +385,7 @@ describe('background churn (review bug 5, registry level)', () => {
   });
 });
 
-describe('install(): the flags, keys and commands drivers, and the element', () => {
+describe('install(): ui.flags, ui.bindings and ui.commands, and the element', () => {
   const iframe = async () => {
     const f = document.createElement('iframe');
     const loaded = new Promise(r => f.addEventListener('load', r, {once: true}));
@@ -395,99 +396,93 @@ describe('install(): the flags, keys and commands drivers, and the element', () 
     return {doc: f.contentDocument, win: f.contentWindow};
   };
 
-  it('yields working drivers per document and defines <x3ui-command>, which uses its own document\'s driver', async () => {
+  it('each document has its own registries and <x3ui-command>, which uses its own document\'s; ui.dispose() disposes them', async () => {
     const {install} = await import('../../src/core/install.js');
-    const {commandSystem} = await import('./command-system.js');
     const {doc, win} = await iframe();
     const ui = install(doc);
-    expect(win.customElements.get('x3ui-command'), 'not before the commands driver').to.equal(undefined);
-    const d = commandSystem(ui);
-    expect(typeof d.bindings.bind).to.equal('function');
-    expect(typeof d.commands.register).to.equal('function');
-    expect(d.bindings === keys).to.equal(false);
-    expect(d.commands.bindings === d.bindings && d.commands.flags === d.flags && !('context' in d.bindings)).to.equal(true);
+    expect(typeof ui.bindings.bind).to.equal('function');
+    expect(typeof ui.commands.register).to.equal('function');
+    expect(typeof ui.flags.define).to.equal('function');
+    expect(ui.bindings === keys).to.equal(false);
+    expect(!('bindings' in ui.commands) && !('flags' in ui.commands) && !('context' in ui.bindings)).to.equal(true);
+    expect(install(doc) === ui, 'one ui, so one set of registries, per document').to.equal(true);
     expect(win.customElements.get('x3ui-command')).to.be.a('function');
-    // a second document gets its own drivers; its element registers there, not here
-    const other = await iframe(), ui2 = install(other.doc), d2 = commandSystem(ui2);
+    // a second document gets its own registries; its element registers there, not here
+    const other = await iframe(), ui2 = install(other.doc);
+    expect(ui2.commands === ui.commands).to.equal(false);
     other.doc.body.innerHTML = '<x3ui-command name="i.other" label="Other"></x3ui-command>';
     doc.body.innerHTML = '<x3ui-command name="i.a" label="Installed" keys="Alt+Shift+Q"></x3ui-command><button data-command="i.a">x</button>';
-    expect(d.commands.get('i.a').label).to.equal('Installed');
-    expect(d.commands.get('i.a').element.ownerDocument === doc).to.equal(true);
-    expect(d.commands.has('i.other')).to.equal(false);
-    expect(d2.commands.has('i.other')).to.equal(true);
+    expect(ui.commands.get('i.a').label).to.equal('Installed');
+    expect(ui.commands.get('i.a').element.ownerDocument === doc).to.equal(true);
+    expect(ui.commands.has('i.other')).to.equal(false);
+    expect(ui2.commands.has('i.other')).to.equal(true);
     let fired = 0;
     doc.addEventListener('x3ui-invoke', () => fired++);
     doc.dispatchEvent(new win.KeyboardEvent('keydown', {key: 'Q', code: 'KeyQ', altKey: true, shiftKey: true, bubbles: true, cancelable: true}));
     await tick();
     expect(fired).to.equal(1);
-    offs.push(d.commands.bindAll(doc));
+    offs.push(ui.commands.bindAll(doc));
     doc.querySelector('button').click();
     await tick();
     expect(fired).to.equal(2);
-    d.commands.dispose(); d.bindings.dispose(); d.flags.dispose();
-    expect(d.commands.has('i.a')).to.equal(false);
-    for (const x of [d2.commands, d2.bindings, d2.flags]) x.dispose();
+    ui.dispose();
+    expect(ui.commands.has('i.a')).to.equal(false);
+    doc.dispatchEvent(new win.KeyboardEvent('keydown', {key: 'Q', code: 'KeyQ', altKey: true, shiftKey: true, bubbles: true, cancelable: true}));
+    await tick();
+    expect(fired, 'its key is gone with it').to.equal(2);
+    const again = install(doc);
+    expect(again !== ui && again.commands !== ui.commands, 'a new install gets new registries').to.equal(true);
+    again.dispose(); ui2.dispose();
   });
 
-  it('one driver per ui: a repeat install returns it, a development build warns on different options; dispose forgets it', async () => {
+  it('<x3ui-command when> reads its document\'s ui.flags', async () => {
     const {install} = await import('../../src/core/install.js');
-    const ctxMod = await import('../../src/command-system/app-context-flags.js');
-    const keysMod = await import('../../src/command-system/key-bindings.js');
-    const cmdMod = await import('../../src/command-system/commands.js');
     const {doc} = await iframe();
     const ui = install(doc);
-    const c = ctxMod.install(ui), k = keysMod.install(ui), m = cmdMod.install(ui, {keys: k, flags: c});
-    expect(ctxMod.install(ui)).to.equal(c);
-    expect(keysMod.install(ui)).to.equal(k);
-    expect(cmdMod.install(ui, {keys: k, flags: c})).to.equal(m);
-    const warn = console.warn, said = [];
-    console.warn = x => said.push(String(x));
-    try {
-      expect(keysMod.install(ui, {platform: 'MacIntel'})).to.equal(k);
-      expect(cmdMod.install(ui, {keys: k})).to.equal(m);
-    } finally { console.warn = warn; }
-    expect(said.filter(x => /installed again with different options/.test(x)).length).to.equal(2);
-    m.dispose(); k.dispose(); c.dispose();
-    const k2 = keysMod.install(ui);
-    expect(k2).to.not.equal(k);
-    k2.dispose();
+    ui.flags.define('i.flag', {label: 'Flag is up'});
+    doc.body.innerHTML = '<x3ui-command name="i.when" when="i.flag" label="Gated"></x3ui-command>';
+    expect(ui.commands.get('i.when')).to.include({enabled: false, unavailable: 'needs: Flag is up'});
+    ui.flags.set('i.flag');
+    expect(ui.commands.get('i.when').enabled).to.equal(true);
+    ui.dispose();
   });
 
-  it('keys and commands take a when cell without any flags; commands without keys have no shortcuts', async () => {
+  it('keys and commands take a plain when cell, no flag needed; a command\'s keys are ui.bindings records', async () => {
     const {install} = await import('../../src/core/install.js');
-    const keysMod = await import('../../src/command-system/key-bindings.js');
-    const cmdMod = await import('../../src/command-system/commands.js');
     const {doc, win} = await iframe();
-    const ui = install(doc), k = keysMod.install(ui), m = cmdMod.install(ui);
-    let ran = 0;
+    const ui = install(doc), k = ui.bindings, m = ui.commands;
+    let ran = 0, cmd = 0;
     const yes = cell(true);
     k.bind({id: 'w', keys: 'Alt+Shift+W', when: yes, run: () => ran++});
-    m.register({name: 'n.a', label: 'A', keys: ['Alt+Shift+A'], when: yes});
-    doc.dispatchEvent(new win.KeyboardEvent('keydown', {key: 'W', code: 'KeyW', altKey: true, shiftKey: true, bubbles: true, cancelable: true}));
+    m.register({name: 'n.a', label: 'A', keys: ['Alt+Shift+A'], when: yes, run: () => cmd++});
+    const press = (key) => doc.dispatchEvent(new win.KeyboardEvent('keydown', {key, code: `Key${key}`, altKey: true, shiftKey: true, bubbles: true, cancelable: true}));
+    press('W');
     expect(ran).to.equal(1);
     expect(m.get('n.a').enabled).to.equal(true);
-    expect(m.get('n.a').keys).to.deep.equal([]);
-    expect(k.keysOf('n.a')).to.deep.equal([]);
-    m.dispose(); k.dispose();
+    expect(m.get('n.a').keys).to.deep.equal(['Alt+Shift+A']);
+    expect(k.keysOf('n.a').map(k.normalize)).to.deep.equal([k.normalize('Alt+Shift+A')]);
+    press('A');
+    await tick();
+    expect(cmd).to.equal(1);
+    ui.dispose();
   });
 
   it('a command registered for a modal layer is unlisted and its key does nothing while the modal is closed', async () => {
     const {install} = await import('../../src/core/install.js');
-    const {commandSystem} = await import('./command-system.js');
     const palette = await import('../../src/compositions/command-palette/index.js');
     const {doc, win} = await iframe();
-    const ui = install(doc), d = commandSystem(ui);
-    const src = palette.commandsSource(ui, d.commands);
+    const ui = install(doc);
+    const src = palette.commandsSource(ui);
     const dlg = doc.createElement('dialog');
     dlg.innerHTML = '<button>in</button>';
     doc.body.append(dlg);
     let ran = 0;
-    d.commands.register({name: 'reader.next', label: 'Next page', keys: ['Alt+Shift+N'], run: () => ran++}, {layer: dlg});
-    d.commands.register({name: 'app.home', label: 'Home', run() {}});
+    ui.commands.register({name: 'reader.next', label: 'Next page', keys: ['Alt+Shift+N'], run: () => ran++}, {layer: dlg});
+    ui.commands.register({name: 'app.home', label: 'Home', run() {}});
     const titles = () => src.run('').map(r => r.title);
     const press = () => doc.dispatchEvent(new win.KeyboardEvent('keydown', {key: 'N', code: 'KeyN', altKey: true, shiftKey: true, bubbles: true, cancelable: true}));
     expect(titles()).to.deep.equal(['Home']);
-    expect(d.commands.get('reader.next')).to.include({enabled: false, suspended: true, unavailable: 'its dialog is closed'});
+    expect(ui.commands.get('reader.next')).to.include({enabled: false, suspended: true, unavailable: 'its dialog is closed'});
     press();
     expect(ran).to.equal(0);
     dlg.showModal();
@@ -500,7 +495,7 @@ describe('install(): the flags, keys and commands drivers, and the element', () 
     press();
     expect(ran).to.equal(1);
     expect(titles()).to.deep.equal(['Home']);
-    for (const x of [d.commands, d.bindings, d.flags]) x.dispose();
+    ui.dispose();
   });
 });
 

@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {sendKeys, sendMouse} from '@web/test-runner-commands';
-import {createKeys} from '../../src/command-system/key-bindings.js';
-import {createFlags, fromAttribute} from '../../src/command-system/app-context-flags.js';
+import {createKeys} from '../../src/core/bindings.js';
+import {createFlags, fromAttribute} from '../../src/core/flags.js';
 import {createLayers} from '../../src/core/layers.js';
 
 // Platform spoofing that really reaches the module: navigator.platform is redefined

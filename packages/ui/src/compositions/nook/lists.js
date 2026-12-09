@@ -70,7 +70,7 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
     else list = (nook.groups().find(g => g.name === group)?.items ?? []).map(s => ({s: nook.item(s.name) ?? s}));
     return list.filter(r => !q || String((r.s ?? r.g).label ?? '').toLowerCase().includes(q));
   }
-  const valueOf = s => valueText(s, (f, v) => nook.preferences.fields.format(f, v));
+  const valueOf = s => valueText(s, (f, v) => nook.fields.format(f, v));
   const heading = () => (level === 'quick' ? T('Quick items') : level === 'groups' ? T('Groups') : String(nook.groups().find(g => g.name === group)?.label ?? ''));
 
   function render() {

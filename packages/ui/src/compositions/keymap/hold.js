@@ -11,14 +11,14 @@
 //            Windows/Firefox do not open the menu bar for the Alt that showed the hint
 //
 // preventDefault is never called on a keydown. The caller supplies what "show" means.
-import {editable, originOf} from '../../command-system/key-bindings.js';
+import {editable, originOf} from '../../core/bindings.js';
 
 const TRAVEL = 8;
 
 /**
  * @param {object} o
  * @param {Window} o.win
- * @param {object} o.bindings the key-bindings driver (isMac, addEventListener)
+ * @param {object} o.bindings `ui.bindings` (isMac, addEventListener)
  * @param {() => boolean} o.blocked   an app modal is open
  * @param {() => {hold: boolean, mod: boolean, delay: {Alt: number, Mod: number}}} o.config  read at each arm
  * @param {{setTimeout: Function, clearTimeout: Function}} o.timers

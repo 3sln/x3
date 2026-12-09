@@ -65,7 +65,7 @@ export default function attach(nook) {
   const doc = nook.ownerDocument, ui = install(doc), root = nook.root;
   const tr = (s, p) => String(ui.i18n.for(nook, 'x3ui.nook')(s, p));
   const el = (tag, cls, ...kids) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
-  const sheet = built(ui, DESKTOP_CSS), km = nook.drivers.keymap, cmds = nook.commands, bindings = cmds.bindings;
+  const sheet = built(ui, DESKTOP_CSS), km = nook.drivers.keymap, cmds = ui.commands, bindings = ui.bindings;
   if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
   const fast = [built(ui, FAST_CSS)];
 
@@ -126,7 +126,7 @@ export default function attach(nook) {
   }
   /** An item that asks (a preference's value, a command's params): the keyboard presentation. */
   async function ask(s, source) {
-    const fs = paramsOf(s), f = fs[0], fl = nook.preferences.fields;
+    const fs = paramsOf(s), f = fs[0], fl = nook.fields;
     provideFast(fl, ui);
     if (fs.length === 1 && fl.presentation(f, {surface: 'nook', input: 'keyboard'}) === 'hint') return hint(s, f, source === 'alt-digit');
     const {present} = await import('./present.js');
@@ -147,7 +147,7 @@ export default function attach(nook) {
   function hint(s, f, alt) {
     hinting?.(false);
     const ac = new ui.win.AbortController(), sig = ac.signal, on = (t, type, fn) => t.addEventListener(type, fn, {capture: true, signal: sig});
-    const fl = nook.preferences.fields;
+    const fl = nook.fields;
     const ctl = fl.control(f, {presentation: 'hint', surface: 'nook', input: 'keyboard', cell: s.pref ? s.value : read(f.default), signal: sig,
       set: v => { nook.apply(s, v, {source: 'hint'}); speak(`${s.label}: ${fl.format(f, v)}`); }});
     const list = f.type !== 'range';
@@ -163,7 +163,7 @@ export default function attach(nook) {
       hide();
     };
     x.signal.addEventListener('abort', () => finish(false));
-    // this layer owns the keyboard until it finishes: nothing reaches the key-bindings driver or the hold controller
+    // this layer owns the keyboard until it finishes: nothing reaches `ui.bindings` or the hold controller
     on(ui.win, 'keydown', e => {
       if (/^(Alt|Shift|Control|Meta)$/.test(e.key)) { if (e.key === 'Alt') e.stopImmediatePropagation(); return; }
       const res = ctl.key(e);
@@ -181,7 +181,7 @@ export default function attach(nook) {
   /* ---- the badged strip: passive, beside the nook ---- */
   // what runs slot i while Alt is held: its digit, or (once remapped) the key it now has, so the label never promises a dead digit
   const held = i => {
-    const name = `quick.${i + 1}`, ks = bindings?.keysOf(name);
+    const name = `quick.${i + 1}`, ks = bindings.keysOf(name);
     return !ks || ks.includes(`Alt+${i + 1}`) ? String(i + 1) : String(cmds.get(name)?.display[0] ?? '');
   };
   function show(kind, rest = [], ctl = null, help = '', badge = kind === 'hold') {
@@ -215,7 +215,7 @@ export default function attach(nook) {
       if (kind === 'hover') b.addEventListener('click', () => { hide(); quick(i, 'hover'); });
       row.append(b);
     });
-    const mac = !!bindings?.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
+    const mac = !!bindings.isMac, alt = mac ? '⌥' : String(ui.i18n.for(nook, 'x3ui.keymap')('Alt'));
     const hd = el('div', 'hd', ...(badge ? [el('kbd', '', alt)] : []), help || tr('Quick items'));
     const once = []; // one row per command, with all its keys (Alt+Left and Alt+Right are one "Quick items")
     for (const c of rest) { const m = once.find(o => o.id === c.id && o.label === c.label); if (m) m.keys = `${m.keys} / ${c.keys}`; else once.push({...c}); }
@@ -254,12 +254,12 @@ export default function attach(nook) {
     if (km && typeof hh === 'boolean' && hh !== km.configure().holdHints) km.configure({holdHints: hh}); // the person's switch
     const want = ready && nook.isConnected && nook.mode !== 'off' && km.configure().holdHints; // it turns the sequence hints off too
     if (want && !hints) {
-      seq = km.bindings.configure().sequenceTimeout;
-      km.bindings.configure({sequenceTimeout: Infinity});
+      seq = bindings.configure().sequenceTimeout;
+      bindings.configure({sequenceTimeout: Infinity});
       root.append(hints = doc.createElement('x3ui-key-hints'));
     } else if (!want && hints) {
       hints.remove(); hints = null;
-      km.bindings.configure({sequenceTimeout: seq});
+      bindings.configure({sequenceTimeout: seq});
     }
     if (!nook.handle) hide();
   }
@@ -278,12 +278,12 @@ export default function attach(nook) {
 
   /* ---- each handle element: shortcuts named, the tooltip beside it, a mouse drag moves it ---- */
   const label = h => {
-    const v = (bindings?.keysOf('nook.menu') ?? []).filter(k => !/\s/.test(k.trim())).map(k => { try { return aria(k, {mac: bindings.isMac}); } catch { return ''; } }).filter(Boolean);
+    const v = (bindings.keysOf('nook.menu') ?? []).filter(k => !/\s/.test(k.trim())).map(k => { try { return aria(k, {mac: bindings.isMac}); } catch { return ''; } }).filter(Boolean);
     v.length ? h.setAttribute('aria-keyshortcuts', v.join(' ')) : h.removeAttribute('aria-keyshortcuts');
   };
   const relabel = () => wired.forEach(label);
-  bindings?.addEventListener('change', relabel);
-  offs.push(() => bindings?.removeEventListener('change', relabel));
+  bindings.addEventListener('change', relabel);
+  offs.push(() => bindings.removeEventListener('change', relabel));
 
   return {
     close() { lsts?.close(); },
@@ -353,7 +353,7 @@ export default function attach(nook) {
       sr?.remove();
       hide();
       card?.remove();
-      if (hints) { hints.remove(); hints = null; km.bindings.configure({sequenceTimeout: seq}); }
+      if (hints) { hints.remove(); hints = null; bindings.configure({sequenceTimeout: seq}); }
       offs.splice(0).forEach(f => f());
     },
   };

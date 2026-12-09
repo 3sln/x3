@@ -73,9 +73,9 @@ export function shared(ui) {
  * A nook scope: commands that live as long as the returned disposer. `{takeover: true}` makes the
  * scope's quick items the whole strip while it lives.
  */
-export function scope(ui, commands, name, defs, {takeover = false} = {}) {
+export function scope(ui, name, defs, {takeover = false} = {}) {
   const S = shared(ui), list = [].concat(defs);
-  const off = commands.register(list);
+  const off = ui.commands.register(list);
   const rec = {name, names: new Set(list.map(d => d.name)), takeover};
   S.scopes.push(rec);
   S.ping();
@@ -201,7 +201,7 @@ function build(win, ui, D) {
     /** The quick slots, in strip order: stable, unavailable ones dimmed in place (see model.js). */
     quick() {
       const take = S.scopes.findLast(s => s.takeover);
-      if (!this.commands) return []; // the driver was disposed
+      if (!D) return []; // the driver was disposed
       return quickSlots(this.items(), {
         cap: capFor({touch: ui.env().touch, width: win.innerWidth}),
         only: take?.names ?? this.scopeNames(),
@@ -211,7 +211,7 @@ function build(win, ui, D) {
     /** Whether the person's quick-items choice applies now (not inside a takeover scope). */
     get pinnable() { return !S.scopes.some(s => s.takeover); }
     /** The quick items' current context (see `quickContext` in model.js): `''` when no context-bound item applies. */
-    quickContext() { return this.commands ? quickContext(this.items(), {only: this.scopeNames()}) : ''; }
+    quickContext() { return D ? quickContext(this.items(), {only: this.scopeNames()}) : ''; }
     /** Pin (`on`) or unpin command `name` in the current context: the person's choice beats the app's ranks. Resolves once stored. */
     pinQuick(name, on = true) { return this.setPref({quick: pinned(this.#prefs?.quick, this.quickContext(), this.quick(), name, on)}); }
     /**
@@ -219,22 +219,22 @@ function build(win, ui, D) {
      * icon, enabled, items}` (`icon` is the one given to `commands.group(name, {icon})`, if any).
      */
     groups() {
-      if (!this.commands) return [];
+      if (!D) return [];
       return menuGroups(this.items(), {only: this.scopeNames()}).filter(g => !g.own).map(g => ({kind: 'group', name: `group:${g.label}`, label: g.label, icon: g.icon, enabled: true, items: g.items}));
     }
-    /** Everything the nook shows: the commands (as `commands.list()` states) and the preferences with `quick` (see `prefItem`). */
+    /** Everything the nook shows: `ui.commands` (as `list()` states) and the preferences of `ui.prefs` with `quick` (see `prefItem`). */
     items() {
-      if (!this.commands) return [];
-      const c = this.commands;
-      return [...c.list(), ...prefItems(this.preferences, g => c.groupInfo(g)?.icon)];
+      if (!D) return [];
+      const c = ui.commands;
+      return [...c.list(), ...prefItems(ui.prefs, g => c.groupInfo(g)?.icon)];
     }
     /** One item by name: a command's state, else a nook preference's item, else null. */
     item(name) {
-      return this.commands?.get(name) ?? (this.preferences?.field(name) ? this.items().find(s => s.name === name) ?? null : null);
+      return ui.commands.get(name) ?? (ui.prefs.field(name) ? this.items().find(s => s.name === name) ?? null : null);
     }
     /** Listen for `change` (repaint) or `registry` (re-list) on both registries the items come from. Returns an off function. */
     listen(type, fn) {
-      const ts = [this.commands, this.preferences].filter(Boolean);
+      const ts = [ui.commands, ui.prefs];
       ts.forEach(t => t.addEventListener(type, fn));
       return () => ts.forEach(t => t.removeEventListener(type, fn));
     }
@@ -243,9 +243,9 @@ function build(win, ui, D) {
      * fills a one-field command's field). Resolves like `commands.invoke`.
      */
     async apply(s, value, {source = 'nook'} = {}) {
-      if (s.pref) { const r = await this.preferences.set(s.name, value); return {ok: r.ok, why: r.error}; }
+      if (s.pref) { const r = await ui.prefs.set(s.name, value); return {ok: r.ok, why: r.error}; }
       const f = s.params?.length === 1 ? s.params[0] : null;
-      return this.commands.invoke(s.name, f && value !== undefined && (typeof value !== 'object' || value === null || !(f.id in value)) ? {[f.id]: value} : value, {source});
+      return ui.commands.invoke(s.name, f && value !== undefined && (typeof value !== 'object' || value === null || !(f.id in value)) ? {[f.id]: value} : value, {source});
     }
     /** Names the menu is narrowed to, or null for everything (nothing narrows it now). */
     scopeNames() { return null; }
@@ -270,13 +270,13 @@ function build(win, ui, D) {
       if (s.type === 'toggle') return this.apply(s, !s.value, {source});
       if (s.type === 'choice' && s.options.length === 2) return this.apply(s, s.options.find(o => String(o.value) !== String(s.value))?.value, {source});
       if (s.pref || s.params?.length) return {ok: false, expand: s};
-      return this.commands.invoke(s.name, undefined, {source});
+      return ui.commands.invoke(s.name, undefined, {source});
     }
 
-    /** The drivers nook was installed with: `{commands, toast, keymap, palette, search}` (all but commands may be missing). */
+    /** The drivers nook was installed with: `{toast, keymap, palette, search, tutorial}` (each may be missing). */
     get drivers() { return D?.drivers ?? {}; }
-    /** The commands driver nook shows and runs. */
-    get commands() { return D?.drivers.commands ?? null; }
+    /** The adaptive fields the nook's fast paths and steps render with. */
+    get fields() { return D?.fields ?? null; }
     /** A short message beside the nook, through the `toast` driver (nothing without one). */
     say(message, options) {
       const toast = this.drivers.toast;
@@ -360,17 +360,15 @@ function build(win, ui, D) {
 
     /** Nook's preference definitions by preference name (the driver's `preferenceDefs`). */
     get preferenceDefs() { return D?.preferenceDefs ?? null; }
-    /** The preferences driver nook keeps its preferences in. */
-    get preferences() { return D?.drivers.preferences ?? null; }
-    /** Change preferences (the `nook.*` preferences): `{enabled, portrait, landscape, sensitivity, haptics, holdHints, hinted, quick, view}`. */
+    /** Change preferences (the `nook.*` preferences in `ui.prefs`): `{enabled, portrait, landscape, sensitivity, haptics, holdHints, hinted, quick, view}`. */
     setPref(patch) {
-      const s = this.preferences;
-      return Promise.all(Object.entries(patch).filter(([k]) => s?.field(`nook.${k}`)).map(([k, v]) => s.set(`nook.${k}`, v)));
+      const s = ui.prefs;
+      return Promise.all(Object.entries(patch).filter(([k]) => s.field(`nook.${k}`)).map(([k, v]) => s.set(`nook.${k}`, v)));
     }
     /** Every nook preference back to its default. */
-    reset() { return Promise.all(Object.keys(DEFAULTS).filter(k => this.preferences?.field(`nook.${k}`)).map(k => this.preferences.set(`nook.${k}`, undefined))); }
+    reset() { return Promise.all(Object.keys(DEFAULTS).filter(k => ui.prefs.field(`nook.${k}`)).map(k => ui.prefs.set(`nook.${k}`, undefined))); }
     /** See `scope()` in @3sln/ui/nook. */
-    scope(name, defs, opts) { return scope(ui, this.commands, name, defs, opts); }
+    scope(name, defs, opts) { return scope(ui, name, defs, opts); }
 
     /* ---- lifecycle ---- */
     connectedCallback() {
@@ -389,8 +387,8 @@ function build(win, ui, D) {
       // the options are preferences (nook.*): follow them, here and from other tabs or devices
       this.#defaults();
       this.#offs.push(() => { this.#own?.(); this.#own = null; });
-      for (const k of Object.keys(DEFAULTS)) this.#offs.push(this.preferences.cell(`nook.${k}`).onDirty(() => this.#load()));
-      this.#offs.push(this.commands.register([
+      for (const k of Object.keys(DEFAULTS)) this.#offs.push(ui.prefs.cell(`nook.${k}`).onDirty(() => this.#load()));
+      this.#offs.push(ui.commands.register([
         {name: 'nook.menu', label: T('Open menu'), icon: 'nook', group, listed: false, overLayers: false, disabled: off, run: () => this.open('menu')},
         {name: 'nook.options', label: T('Nook options'), icon: 'settings', group, overLayers: false, disabled: off, run: () => this.open('options')},
         {name: 'nook.move', label: T('Move nook'), icon: 'move', group, overLayers: false, disabled: derive([off, T('Every spot is taken by the app')], (o, no) => o || (this.movable ? false : no)), run: () => this.open('move')},
@@ -444,12 +442,12 @@ function build(win, ui, D) {
     #defaults() {
       this.#own?.(); this.#own = null;
       const defs = D?.preferenceDefs;
-      if (defs && this.getAttribute('default') === 'off') this.#own = this.preferences.define([{...defs.enabled, default: false}]);
+      if (defs && this.getAttribute('default') === 'off') this.#own = ui.prefs.define([{...defs.enabled, default: false}]);
     }
 
     #load() {
-      const s = this.preferences, p = {};
-      for (const [k, d] of Object.entries(DEFAULTS)) p[k] = s?.field(`nook.${k}`) ? s.cell(`nook.${k}`).getValue() : d;
+      const s = ui.prefs, p = {};
+      for (const [k, d] of Object.entries(DEFAULTS)) p[k] = s.field(`nook.${k}`) ? s.cell(`nook.${k}`).getValue() : d;
       this.#prefs = p;
       const k = this.#key;
       this.#sync();

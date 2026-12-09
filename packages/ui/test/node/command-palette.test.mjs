@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createCommands} from '../../src/command-system/commands.js';
-import {createFlags} from '../../src/command-system/app-context-flags.js';
+import {createCommands} from '../../src/core/commands.js';
+import {createFlags} from '../../src/core/flags.js';
 import {commandsSource} from '../../src/compositions/command-palette/index.js';
 import {cell, derive} from '../../src/internal/cells.js';
 
@@ -22,8 +22,8 @@ test('unavailable and unlisted commands are hidden by default, shown dimmed with
     {name: 'b', label: 'Off', disabled: 'no way', run() {}},
     {name: 'c', label: 'Hidden', listed: false, run() {}},
   ]);
-  assert.deepEqual(titles(commandsSource(ui, ui.commands).run('')), ['Alpha']);
-  const shown = commandsSource(ui, ui.commands, {showUnavailable: true}).run('');
+  assert.deepEqual(titles(commandsSource(ui).run('')), ['Alpha']);
+  const shown = commandsSource(ui, {showUnavailable: true}).run('');
   assert.deepEqual(titles(shown), ['Alpha', 'Off']);
   assert.equal(shown[1].disabled, true);
   assert.equal(shown[1].why, 'no way');
@@ -36,7 +36,7 @@ test('groups become sections and groups live because of the flags come first, wi
     {name: 'a', label: 'Plain', group: 'Aaa', run() {}},
     {name: 'b', label: 'Special', group: 'Zzz', when: flags.cell('mode'), run() {}},
   ]);
-  const src = commandsSource(ui, ui.commands);
+  const src = commandsSource(ui);
   assert.deepEqual(titles(src.run('')), ['Plain']); // not live yet
   flags.set('mode', true);
   const rows = src.run('');
@@ -54,7 +54,7 @@ test('filtering matches label, group, description and aliases, accent-blind; lab
     {name: 'b', label: 'Reveal', group: 'Misc', aliases: ['open folder'], run() {}},
     {name: 'c', label: 'Café', group: 'Misc', run() {}},
   ]);
-  const src = commandsSource(ui, ui.commands);
+  const src = commandsSource(ui);
   assert.deepEqual(titles(src.run('open')), ['Open file', 'Reveal']);
   assert.deepEqual(titles(src.run('> open')), ['Open file', 'Reveal']);
   assert.deepEqual(titles(src.run('cafe')), ['Café']);
@@ -70,9 +70,9 @@ test('a command row never shows a switch or a value: a command holds none (its l
     {name: 't', label: derive([playing], p => (p ? 'Pause' : 'Play')), run() {}},
     {name: 'r', label: 'Volume', params: [{id: 'v', type: 'range', min: 0, max: 100, default: 40}], run() {}},
   ]);
-  const rows = commandsSource(ui, ui.commands).run('');
+  const rows = commandsSource(ui).run('');
   for (const r of rows) assert.deepEqual([r.state, r.value, r.ctl], [undefined, undefined, undefined], r.title);
   assert.deepEqual(rows.map(r => r.title).sort(), ['Pause', 'Volume']);
   playing.setValue(false);
-  assert.ok(commandsSource(ui, ui.commands).run('').some(r => r.title === 'Play'));
+  assert.ok(commandsSource(ui).run('').some(r => r.title === 'Play'));
 });

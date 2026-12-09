@@ -1,5 +1,5 @@
-// @3sln/ui/app-context-flags: named, labelled UI flags that `when` clauses on keys and commands read.
-// `install(ui)` returns the flags driver for that document (one per ui). Every flag is a cell
+// `ui.flags`, the app context flags: named, labelled UI flags that `when` clauses on keys and commands read.
+// `install(document)` makes one per document. Every flag is a cell
 // (`flags.cell(id)`, one per id); a manual flag may follow an app cell (`flags.set(id, cell)`). Flag
 // cells notify at once (so memoised combinators never read stale), and only when their value moved.
 // A `when` is data, not text: a Cell<boolean>, usually built with `all`, `any` and `not` over flag
@@ -8,8 +8,7 @@
 // document and per shadow root focus has entered, decided from composedPath), visibility (one
 // IntersectionObserver per tracked element) and manual flags. Nothing touches the
 // DOM until the first track().
-import {delegate} from '../core/delegate.js';
-import {single} from '../internal/driver.js';
+import {delegate} from './delegate.js';
 import {DEV} from '#dev';
 import {isCell, ready, derive} from '../internal/cells.js';
 
@@ -165,7 +164,7 @@ export function createFlags({window: win = globalThis} = {}) {
       }};
       cells.set(id, r);
       // a typo: nothing defines, sets or tracks the flag once the page has had a turn
-      if (DEV) win.setTimeout?.(() => { if (!known(id)) console.warn(`@3sln/ui/app-context-flags: flag "${id}" is not defined, set or tracked (a typo?)`); }, 0);
+      if (DEV) win.setTimeout?.(() => { if (!known(id)) console.warn(`@3sln/ui flags: flag "${id}" is not defined, set or tracked (a typo?)`); }, 0);
     }
     return r.c;
   }
@@ -298,6 +297,3 @@ export function createFlags({window: win = globalThis} = {}) {
   });
   return t;
 }
-
-/** The flags driver for `ui`: `createFlags`'s API for its window. Takes no options. */
-export const install = (ui, options = {}) => single('app-context-flags', ui, options, () => createFlags({window: ui.win}));

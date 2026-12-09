@@ -1,4 +1,4 @@
-// The player controls with only core, install(ui) and a transport: no command system anywhere in this page.
+// The player controls with only core, install(ui) and a transport: no options anywhere in this page.
 import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
@@ -47,14 +47,23 @@ const mount = async (tr, {dir = 'ltr', attrs = ''} = {}) => {
   return {s, track, r: track.getBoundingClientRect()};
 };
 
-describe('player controls without the command system', () => {
-  it('no command-system module and not the commands bridge were loaded in this page', () => {
-    const loaded = performance.getEntriesByType('resource').map(e => new URL(e.name).pathname);
-    expect(loaded.some(p => p.endsWith('/compositions/player-controls/scrubber.js')), 'the module list is visible here').to.equal(true);
-    // the development build's `#dev` (core's dev-only checks) carries the reserved-chords table, a data file that happens to
-    // live beside the key bindings; the default build never loads it here. Every other command-system module stays out.
-    const devData = p => p.endsWith('/command-system/key-bindings-reserved.js');
-    expect(loaded.filter(p => (p.includes('/command-system/') && !devData(p)) || p.endsWith('/player-controls/commands.js'))).to.deep.equal([]);
+describe('player controls with no options', () => {
+  it('the registries come with core: install(ui) takes nothing and the player verbs land in ui.commands', async () => {
+    for (const r of ['flags', 'bindings', 'commands', 'prefs']) expect(ui[r]?.dispose, r).to.be.a('function');
+    expect(installMedia(ui), 'one driver per ui').to.equal(media);
+    expect(ui.commands.has('player.toggle'), 'nothing before a transport attaches').to.equal(false);
+    const tr = fake();
+    await mount(tr);
+    expect(ui.commands.has('player.toggle'), 'the connected scrubber attached its transport').to.equal(true);
+    await ui.commands.invoke('player.toggle');
+    expect(tr.playing.getValue()).to.equal(true);
+    await ui.commands.invoke('player.seek', {time: 42});
+    expect(tr.calls).to.deep.include(['seek', 42]);
+    document.body.focus();
+    await sendKeys({press: 'k'});
+    expect(await until(() => !tr.playing.getValue()), 'the default K key pauses').to.equal(true);
+    host.remove(); host = null;
+    expect(await until(() => !ui.commands.has('player.toggle')), 'released with the scrubber').to.equal(true);
   });
 
   describe('<x3ui-player-scrubber> over a transport', () => {

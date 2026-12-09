@@ -4,9 +4,8 @@
 import {expect} from 'chai';
 import {install} from '../../src/core/install.js';
 import * as fieldsDrv from '../../src/compositions/adaptive-fields/index.js';
-import * as preferencesDrv from '../../src/compositions/preferences/index.js';
+import {memoryStore} from '../../src/core/index.js';
 import {install as installSearch} from '../../src/compositions/app-search/index.js';
-import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {dodoFor, defaultLoads} from '../../src/internal/dodo.js';
@@ -24,7 +23,7 @@ const tap = async el => {
 };
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 const ui = install(document);
-const sp = commandSystem(ui), fl = sp.fields, prefs = sp.preferences;
+const fl = fieldsDrv.install(ui), prefs = ui.prefs;
 const offs = [], els = [];
 afterEach(() => {
   offs.splice(0).forEach(f => f());
@@ -191,9 +190,8 @@ describe('<x3ui-preferences>', () => {
     await new Promise(r => { if (f.contentDocument.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
     const mine = makeDodo(), seen = {n: 0};
     const passed = {...mine, reconcile: (...a) => (seen.n++, mine.reconcile(...a))};
-    const u = install(f.contentDocument), fields = fieldsDrv.install(u);
-    const p = preferencesDrv.install(u, {fields, dodo: passed});
-    offs.push(() => p.dispose());
+    const u = install(f.contentDocument, {dodo: passed}), p = u.prefs;
+    offs.push(() => u.dispose());
     p.define({id: 'x.one', label: 'One', group: 'X', type: 'toggle', default: false});
     f.contentDocument.body.innerHTML = '<x3ui-preferences></x3ui-preferences>';
     const el = f.contentDocument.querySelector('x3ui-preferences');
@@ -251,7 +249,7 @@ describe('<x3ui-preferences>', () => {
   it('the screen shows no link icon on its rows; prefs.open still follows a preference\'s link (search and the palette use it)', async () => {
     reading();
     const ran = [];
-    offs.push(sp.commands.register({name: 'app.preferences', label: 'Preferences', listed: false, run: a => ran.push(a)}));
+    offs.push(ui.commands.register({name: 'app.preferences', label: 'Preferences', listed: false, run: a => ran.push(a)}));
     const v = await view(700, 'group="Reading"');
     expect(v.$$('.row .go'), 'a row points to itself: no link control').to.have.length(0);
     expect(v.$$('.row').length).to.be.above(0);
@@ -264,7 +262,7 @@ describe('<x3ui-preferences>', () => {
   it('the whole row operates the preference (real input): a tap on the label flips a toggle, a choice takes focus; nothing navigates', async () => {
     reading();
     const ran = [];
-    offs.push(sp.commands.register({name: 'app.preferences', label: 'Preferences', listed: false, run: a => ran.push(a)}));
+    offs.push(ui.commands.register({name: 'app.preferences', label: 'Preferences', listed: false, run: a => ran.push(a)}));
     for (const width of [320, 700]) {
       const v = await view(width, 'group="Reading"');
       const before = prefs.cell('reader.justify').getValue();
@@ -284,11 +282,13 @@ describe('<x3ui-preferences>', () => {
     const f = document.body.appendChild(document.createElement('iframe'));
     els.push(f);
     await new Promise(r => { if (f.contentDocument.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
-    const u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    const u = install(f.contentDocument);
     let fail = null, resolve = null;
     const val = cell(undefined), synced = {cell: () => val, set: (id, v) => new Promise((ok, no) => { resolve = () => { val.setValue(v); ok(); }; fail = no; })};
-    const ed = {edited: 0, edit() { this.edited++; }};
-    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local', keymap: ed});
+    const ed = (await import('../../src/compositions/keymap/index.js')).install(u); // <x3ui-preferences> finds it itself
+    ed.edited = 0; ed.edit = () => { ed.edited++; };
+    u.prefs.configure({stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    const p = u.prefs;
     p.define({id: 'sync.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', scope: 'account'});
     p.define({id: 'dev.dense', label: 'Compact', group: 'Reading', type: 'toggle', default: false});
     f.contentDocument.body.innerHTML = '<x3ui-preferences group="Reading" style="display:block;inline-size:900px"></x3ui-preferences>';
@@ -320,12 +320,12 @@ describe('<x3ui-preferences>', () => {
     const keys = [...el.shadowRoot.querySelectorAll('.grp')].find(b => b.textContent.includes('Keyboard shortcuts'));
     keys.click();
     expect(ed.edited).to.equal(1, 'the shortcuts entry opens the keymap editor');
-    p.dispose();
+    u.dispose();
   });
 });
 
 describe('preferences in search', () => {
-  const search = installSearch(ui, {commands: sp.commands});
+  const search = installSearch(ui);
   const rowsOf = p => [...p.list.querySelectorAll('.row')];
   const goOf = row => row.nextElementSibling?.matches('button.act') ? row.nextElementSibling : null; // the link button: the option's next sibling
   const type = (p, text) => { p.input.value = text; p.input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true})); };
@@ -337,8 +337,7 @@ describe('preferences in search', () => {
       {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', keywords: ['font']},
       {id: 'reader.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false},
     ]);
-    offs.push(search.provide(prefs.source()));
-    expect(sp.commands.has('reader.size')).to.equal(false, 'a preference is not a command');
+    expect(ui.commands.has('reader.size')).to.equal(false, 'a preference is not a command');
     const p = mk();
     type(p, 'font');
     await until(() => rowsOf(p).length);
@@ -371,8 +370,7 @@ describe('preferences in search', () => {
   it('preferences keep their live control in their own section; commands run and never show a control', async () => {
     define([{id: 'view.contrast', label: 'High contrast', group: 'View', type: 'toggle', default: false}]);
     const ran = [];
-    offs.push(sp.commands.register({name: 'view.check', label: 'Check contrast', group: 'View', run: () => ran.push('check')}));
-    offs.push(search.provide(prefs.source()));
+    offs.push(ui.commands.register({name: 'view.check', label: 'Check contrast', group: 'View', run: () => ran.push('check')}));
     const p = mk();
     type(p, 'contrast');
     expect(await until(() => rowsOf(p).some(r => r.textContent.includes('High contrast')) && rowsOf(p).some(r => r.textContent.includes('Check contrast'))), `both found: ${rowsOf(p).map(r => r.textContent).join(' | ')}`).to.equal(true);
@@ -393,12 +391,11 @@ describe('preferences in search', () => {
 
   it('a linked preference has a secondary action: the button beside its option and Mod+Enter open it where the app keeps it', async () => {
     const ran = [];
-    offs.push(sp.commands.register({name: 'app.preferences', label: 'Open preferences', listed: false, run: a => ran.push(a)}));
+    offs.push(ui.commands.register({name: 'app.preferences', label: 'Open preferences', listed: false, run: a => ran.push(a)}));
     define([
       {id: 'reader.night', label: 'Night mode', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.preferences', args: {id: 'reader.night'}}},
       {id: 'reader.font', label: 'Night font', group: 'Reading', type: 'text', default: 'Serif'},
     ]);
-    offs.push(search.provide(prefs.source()));
     const p = mk();
     type(p, 'night');
     await until(() => rowsOf(p).length === 2);
@@ -427,9 +424,8 @@ describe('preferences in search', () => {
 
   it('real input: a tap on a linked toggle\'s label flips it and stays; only the button opens the app\'s preferences', async () => {
     const ran = [];
-    offs.push(sp.commands.register({name: 'app.preferences', label: 'Open preferences', listed: false, run: a => ran.push(a)}));
+    offs.push(ui.commands.register({name: 'app.preferences', label: 'Open preferences', listed: false, run: a => ran.push(a)}));
     define([{id: 'reader.night', label: 'Night mode', group: 'Reading', type: 'toggle', default: false, link: {command: 'app.preferences', args: {id: 'reader.night'}}}]);
-    offs.push(search.provide(prefs.source()));
     const p = mk();
     type(p, 'night');
     await until(() => goOf(rowsOf(p)[0]));
@@ -448,7 +444,6 @@ describe('preferences in search', () => {
 
   it('the link button is a real, labelled button beside the option: not inside it, not hidden, off the Tab order, with a per-row description', async () => {
     define([{id: 'reader.night2', label: 'Night two', group: 'Reading', type: 'toggle', default: false, link: '#night'}, {id: 'reader.plain', label: 'Night plain', group: 'Reading', type: 'toggle', default: false, link: null}]);
-    offs.push(search.provide(prefs.source()));
     const p = mk();
     type(p, 'night');
     await until(() => rowsOf(p).length === 2);
@@ -471,7 +466,6 @@ describe('preferences in search', () => {
 
   it('the link button is reachable by touch: its box is on top at its centre and at least 24px square', async () => {
     define([{id: 'reader.night3', label: 'Night three', group: 'Reading', type: 'toggle', default: false, link: '#night'}]);
-    offs.push(search.provide(prefs.source()));
     const p = mk();
     type(p, 'night three');
     await until(() => goOf(rowsOf(p)[0]));
@@ -489,10 +483,10 @@ describe('preferences: round-1 trial fixes', () => {
   it('a "#…" link-out navigates inside an iframe document instead of loading the embedding page', async () => {
     const f = document.body.appendChild(document.createElement('iframe'));
     els.push(f);
-    const u = install(f.contentDocument), s = commandSystem(u);
-    s.preferences.define([{id: 'x.size', label: 'Size', group: 'G', type: 'text', default: 'a', link: '#preferences/size'}]);
+    const u = install(f.contentDocument);
+    u.prefs.define([{id: 'x.size', label: 'Size', group: 'G', type: 'text', default: 'a', link: '#preferences/size'}]);
     expect(f.contentWindow.location.href).to.equal('about:blank');
-    expect(s.preferences.open('x.size')).to.equal(true);
+    expect(u.prefs.open('x.size')).to.equal(true);
     await sleep(50);
     expect(f.contentWindow.location.hash).to.equal('#preferences/size');
     expect(f.contentWindow.location.href, 'still its own document').to.match(/^about:blank#/);
@@ -551,13 +545,13 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
   it('a followed link never navigates the frame: prefs.open, in a document with a <base>', async () => {
     const f = await pageOf();
     f.contentDocument.head.innerHTML = '<base href="http://localhost:9/elsewhere/">';
-    const u = install(f.contentDocument), s = commandSystem(u);
-    s.preferences.define([{id: 'l.size', label: 'Size', group: 'G', type: 'toggle', default: false, link: '#preferences/size'}]);
+    const u = install(f.contentDocument);
+    u.prefs.define([{id: 'l.size', label: 'Size', group: 'G', type: 'toggle', default: false, link: '#preferences/size'}]);
     f.contentDocument.body.innerHTML = '<x3ui-preferences group="G"></x3ui-preferences>';
     const el = f.contentDocument.querySelector('x3ui-preferences');
     await el.ready;
     expect(el.shadowRoot.querySelector('.go'), 'no link control on the screen').to.equal(null);
-    s.preferences.open('l.size'); // the path search and the palette use
+    u.prefs.open('l.size'); // the path search and the palette use
     await sleep(80);
     expect(f.contentWindow.location.href, 'the frame stays on its own document').to.match(/^about:blank#preferences\/size$/);
     expect(f.contentWindow.location.hash).to.equal('#preferences/size');
@@ -621,22 +615,27 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
   });
 
   it('Reset all with a toast driver offers Undo there, not inline', async () => {
-    two();
-    await prefs.set('p.dense', true);
-    const shown = [], toasting = prefs; // the driver reads its toast live
-    toasting.toast = {show: (m, o) => shown.push([m, o])};
-    try {
-      const v = await mount(700, 'group="Look"');
-      await until(() => v.$('[data-f=all]'));
-      v.$('[data-f=all]').click();
-      await confirmDialog(true);
-      await until(() => shown.length);
-      expect(v.$('[data-f=undo]'), 'no inline Undo').to.equal(null);
-      expect(shown[0][0]).to.equal('All preferences reset');
-      expect(prefs.cell('p.dense').getValue()).to.equal(false);
-      await shown[0][1].undo();
-      expect(prefs.cell('p.dense').getValue()).to.equal(true);
-    } finally { toasting.toast = null; }
+    const f = await pageOf(), u = install(f.contentDocument), p = u.prefs;
+    const toast = (await import('../../src/compositions/toast/index.js')).install(u); // <x3ui-preferences> finds it itself
+    const shown = [];
+    toast.show = (m, o) => shown.push([m, o]);
+    p.define({id: 'p.dense', label: 'Compact', group: 'Look', type: 'toggle', default: false});
+    await p.set('p.dense', true);
+    f.contentDocument.body.innerHTML = '<x3ui-preferences group="Look"></x3ui-preferences>';
+    const el = f.contentDocument.querySelector('x3ui-preferences');
+    await el.ready;
+    const $ = q => el.shadowRoot.querySelector(q), doc = f.contentDocument;
+    await until(() => $('[data-f=all]'));
+    $('[data-f=all]').click();
+    expect(await until(() => doc.querySelector('dialog[open] button[value=ok]'), 3000), 'a confirmation opens').to.equal(true);
+    doc.querySelector('dialog[open] button[value=ok]').click();
+    await until(() => shown.length);
+    expect($('[data-f=undo]'), 'no inline Undo').to.equal(null);
+    expect(shown[0][0]).to.equal('All preferences reset');
+    expect(p.cell('p.dense').getValue()).to.equal(false);
+    await shown[0][1].undo();
+    expect(p.cell('p.dense').getValue()).to.equal(true);
+    u.dispose();
   });
 
   it('rows share one grid: controls line up across rows at every width, the link icon never wraps under the label', async () => {
@@ -660,10 +659,11 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
   });
 
   it('save state is the control\'s description: describedby, aria-invalid + alert on failure, "Saved" announced politely once', async () => {
-    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    const f = await pageOf(), u = install(f.contentDocument);
     let fail = null, ok = null;
     const val = cell(undefined), synced = {cell: () => val, set: (id, v) => new Promise((res, no) => { ok = () => { val.setValue(v); res(); }; fail = no; })};
-    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    u.prefs.configure({stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    const p = u.prefs;
     p.define({id: 'a.size', label: 'Text size', group: 'R', type: 'choice', options: SIZES, default: 'm', scope: 'account', description: 'How large'});
     f.contentDocument.body.innerHTML = '<x3ui-preferences group="R"></x3ui-preferences>';
     const el = f.contentDocument.querySelector('x3ui-preferences');
@@ -687,7 +687,7 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
     expect(sel.getAttribute('aria-invalid'), 'cleared with the failure').to.equal(null);
     expect($('.err').textContent).to.equal('');
     await until(() => $('.hint').textContent === '', 4000);
-    p.dispose();
+    u.dispose();
   });
 
   it('validate() reasons: shown beside the field and announced, linked by aria-errormessage; a good value clears them', async () => {
@@ -849,9 +849,8 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
   });
 
   it('scope routes a preference to its store: a session scope (memoryStore) says where in the screen, keeps nothing on the device, and resets', async () => {
-    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
-    const session = preferencesDrv.memoryStore({where: 'Until you close this page'});
-    const p = preferencesDrv.install(u, {fields, app: 'scoped', stores: local => ({local, session}), scope: 'local'});
+    const f = await pageOf(), session = memoryStore({where: 'Until you close this page'});
+    const u = install(f.contentDocument, {app: 'scoped', prefs: {stores: local => ({local, session}), scope: 'local'}}), p = u.prefs;
     p.define([
       {id: 's.offline', label: 'Work offline', group: 'S', type: 'toggle', default: false, scope: 'session'},
       {id: 's.dense', label: 'Compact', group: 'S', type: 'toggle', default: false},
@@ -873,7 +872,52 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
     await until(() => p.cell('s.offline').getValue() === false);
     expect(session.cell('s.offline').getValue(), 'reset clears it from its store').to.equal(undefined);
     expect(() => p.define({id: 's.x', label: 'X', type: 'toggle', default: false, scope: 'workspace'})).to.throw(TypeError, /scope "workspace" has no store/);
-    p.dispose(); u.dispose(); // Reset put focus on the switch: its tooltip timer must not outlive the frame
+    u.dispose(); // Reset put focus on the switch: its tooltip timer must not outlive the frame
+  });
+
+  it('ui.prefs.configure after preferences are defined: values re-read from the new store, an unscoped one follows the new default scope, the screen says where', async () => {
+    const f = await pageOf(), u = install(f.contentDocument, {app: 'late'}), p = u.prefs;
+    const local = p.stores.local;
+    expect(Object.keys(p.stores), 'one local store to start').to.deep.equal(['local']);
+    expect(p.scope).to.equal('local');
+    p.define([
+      {id: 'c.on', label: 'On', group: 'C', type: 'toggle', default: false},
+      {id: 'c.off', label: 'Off', group: 'C', type: 'toggle', default: false},
+      {id: 'c.dev', label: 'Device', group: 'C', type: 'toggle', default: false, scope: 'local'},
+    ]);
+    await p.set('c.on', true);
+    expect(f.contentWindow.localStorage.getItem('x3ui:v1:app:late:preferences:c.on')).to.equal('true');
+    f.contentDocument.body.innerHTML = '<x3ui-preferences group="C"></x3ui-preferences>';
+    const el = f.contentDocument.querySelector('x3ui-preferences');
+    await el.ready;
+    const $ = q => el.shadowRoot.querySelector(q), checked = id => $(`.row[data-id="${id}"] [role=switch]`).getAttribute('aria-checked');
+    expect(checked('c.on')).to.equal('true');
+    const account = memoryStore({where: 'All your devices'});
+    account.set('c.off', true); // a value already in the new store
+    const seen = [];
+    const off = p.cell('c.off').onDirty(() => seen.push(p.cell('c.off').getValue()));
+    p.configure({stores: l => ({local: l, account}), scope: 'account'});
+    expect(p.stores.local, 'the function form is given the built-in local store').to.equal(local);
+    expect(p.scope).to.equal('account');
+    expect([p.field('c.on').scope, p.field('c.off').scope, p.field('c.dev').scope], 'unscoped ones follow the default; a named scope stays').to.deep.equal(['account', 'account', 'local']);
+    expect(p.storeOf('c.on')).to.equal(account);
+    expect(p.cell('c.on').getValue(), 'read from the new store (nothing there: the default)').to.equal(false);
+    expect(p.cell('c.off').getValue(), 'the new store\'s value').to.equal(true);
+    expect(seen, 'the cell told its listeners').to.include(true);
+    off();
+    expect(await until(() => checked('c.on') === 'false' && checked('c.off') === 'true'), 'the screen follows').to.equal(true);
+    expect($('.row[data-id="c.on"] .where'), 'the default scope says nothing').to.equal(null);
+    await p.set('c.on', true);
+    expect(account.cell('c.on').getValue(), 'a write goes to the new store').to.equal(true);
+    p.define({id: 'c.sync', label: 'Synced', group: 'C', type: 'toggle', default: false, scope: 'account'});
+    p.configure({scope: 'local'}); // the default moves back: unscoped ones follow it, c.sync keeps its store
+    expect([p.field('c.on').scope, p.field('c.sync').scope]).to.deep.equal(['local', 'account']);
+    expect(p.cell('c.on').getValue(), 'the device value again').to.equal(true);
+    expect(p.cell('c.off').getValue(), 'nothing on the device: the default').to.equal(false);
+    expect(await until(() => $('.row[data-id="c.sync"] .where')?.textContent === 'All your devices'), 'a store\'s `where` shows in the screen').to.equal(true);
+    expect($('.row[data-id="c.on"] .where')).to.equal(null);
+    expect(() => p.configure({scope: 'workspace'})).to.throw(TypeError, /default scope "workspace" has no store/);
+    u.dispose();
   });
 });
 
@@ -1012,9 +1056,10 @@ describe('preferences: trial round 2 (P5.34)', () => {
   });
 
   it('Reset all: focus goes straight to Undo, never through the filter, while a slow store is still answering', async () => {
-    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    const f = await pageOf(), u = install(f.contentDocument);
     const val = cell(undefined), synced = {cell: () => val, set: (id, x) => new Promise(r => setTimeout(() => { val.setValue(x); r(); }, 400))};
-    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    u.prefs.configure({stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    const p = u.prefs;
     p.define({id: 'a.on', label: 'Justify', group: 'R', type: 'toggle', default: false, scope: 'account'});
     f.contentDocument.body.innerHTML = '<x3ui-preferences group="R"></x3ui-preferences>';
     const el = f.contentDocument.querySelector('x3ui-preferences');
@@ -1030,14 +1075,15 @@ describe('preferences: trial round 2 (P5.34)', () => {
     expect(seen[0], 'Undo has focus at once').to.equal('undo');
     expect($('[data-f=undo]'), 'and stays until the next edit').to.not.equal(null);
     await until(() => $('.live').textContent === 'All preferences reset');
-    p.dispose();
+    u.dispose();
   });
 
   it('Reset all reports what a refusing store did not reset: the words, the Reset marks, and Undo for the rest only', async () => {
-    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    const f = await pageOf(), u = install(f.contentDocument);
     let offline = false;
     const val = new Map(), synced = {cell: id => val.get(id) ?? val.set(id, cell(undefined)).get(id), set: (id, x) => new Promise((ok, no) => setTimeout(() => (offline ? no(new Error('you are offline')) : (synced.cell(id).setValue(x), ok())), 20))};
-    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    u.prefs.configure({stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    const p = u.prefs;
     p.define([
       {id: 's.on', label: 'Synced', group: 'R', type: 'toggle', default: false, scope: 'account'},
       {id: 'l.on', label: 'Local', group: 'R', type: 'toggle', default: false},
@@ -1060,13 +1106,14 @@ describe('preferences: trial round 2 (P5.34)', () => {
     expect($('.row[data-id="l.on"] .meta.on .chg')).to.equal(null);
     $('[data-f=undo]').click(); // restores only what did reset
     await until(() => p.cell('l.on').getValue() === true);
-    p.dispose();
+    u.dispose();
   });
 
   it('when every reset is refused there is no Undo, and focus goes to the failed control', async () => {
-    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    const f = await pageOf(), u = install(f.contentDocument);
     const val = cell(true), synced = {cell: () => val, set: () => new Promise((ok, no) => setTimeout(() => no(new Error('you are offline')), 20))};
-    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    u.prefs.configure({stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    const p = u.prefs;
     p.define({id: 's.on', label: 'Synced', group: 'R', type: 'toggle', default: false, scope: 'account'});
     f.contentDocument.body.innerHTML = '<x3ui-preferences group="R"></x3ui-preferences>';
     const el = f.contentDocument.querySelector('x3ui-preferences');
@@ -1078,7 +1125,7 @@ describe('preferences: trial round 2 (P5.34)', () => {
     await until(() => $('.live').textContent.startsWith('Preferences not reset'));
     await until(() => !$('[data-f=undo]'));
     expect(el.shadowRoot.activeElement, 'focus on the failed control').to.equal($('.row [role=switch]'));
-    p.dispose();
+    u.dispose();
   });
 
   it('the slider exposes its formatted value as aria-valuetext on the input itself', () => {
@@ -1313,9 +1360,10 @@ describe('preferences: trial round 3 (P5.36)', () => {
   });
 
   it('an edit made while Reset all is still saving ends the inline Undo once the reset settles', async () => {
-    const f = await pageOf(), u = install(f.contentDocument), fields = fieldsDrv.install(u);
+    const f = await pageOf(), u = install(f.contentDocument);
     const val = cell(undefined), synced = {cell: () => val, set: (id, x) => new Promise(r => setTimeout(() => { val.setValue(x); r(); }, 300))};
-    const p = preferencesDrv.install(u, {fields, stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    u.prefs.configure({stores: local => ({local, account: Object.assign(synced, {where: 'All your devices'})}), scope: 'local'});
+    const p = u.prefs;
     p.define([
       {id: 'a.on', label: 'Justify', group: 'R', type: 'toggle', default: false, scope: 'account'},
       {id: 'l.on', label: 'Local', group: 'R', type: 'toggle', default: false},
@@ -1334,7 +1382,7 @@ describe('preferences: trial round 3 (P5.36)', () => {
     await sleep(60);
     expect($('[data-f=undo]'), 'the edit ended Undo once the reset settled').to.equal(null);
     expect(p.cell('l.on').getValue(), 'and the edit stands').to.equal(true);
-    p.dispose();
+    u.dispose();
   });
 });
 

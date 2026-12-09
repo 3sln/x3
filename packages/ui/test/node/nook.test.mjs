@@ -3,9 +3,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {quickSlots, menuGroups, capFor, isQuick, quickContext, orderFor, pinned, prefItems, valueText} from '../../src/compositions/nook/model.js';
-import {createPrefs} from '../../src/compositions/preferences/prefs.js';
-import {memoryStore} from '../../src/compositions/preferences/store.js';
-import {BUILTIN, validate, check, format} from '../../src/compositions/adaptive-fields/schema.js';
+import {createPrefs} from '../../src/core/prefs.js';
+import {memoryStore} from '../../src/core/stores.js';
+import {BUILTIN, validate, check, format} from '../../src/core/fields.js';
 import {cell} from '../../src/internal/cells.js';
 
 const st = (name, o = {}) => ({name, label: name, icon: 'x', quick: false, order: 0, enabled: true, listed: true, group: 'G', priority: 0, when: undefined, ...o});

@@ -4,15 +4,13 @@ import {expect} from 'chai';
 import {setViewport, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
-import {commandSystem} from './command-system.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document, {app: 'view'});
-const sp = commandSystem(ui);
-installNook(ui, {commands: sp.commands, preferences: sp.preferences});
+installNook(ui);
 const made = [], offs = [];
 const menuOf = f => f.root.querySelector('x3ui-popover.menu');
 const tiles = f => [...menuOf(f).querySelectorAll('.tile')];
@@ -20,26 +18,26 @@ const tile = (f, name) => [...menuOf(f).querySelectorAll('.groups .tile')].find(
 const sections = f => [...menuOf(f).querySelectorAll('.gs:not([hidden])')].map(s => [s.querySelector('.gh').textContent, [...s.querySelectorAll('.tile')].map(t => t.dataset.name)]);
 const head = (f, sel) => menuOf(f)?.querySelector('.pk > div')?.shadowRoot?.querySelector(sel);
 const key = (el, k, init = {}) => el.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true, ...init}));
-const view = () => sp.preferences.cell('nook.view').getValue();
+const view = () => ui.prefs.cell('nook.view').getValue();
 const stored = () => JSON.parse(localStorage.getItem('x3ui:v1:app:view:preferences:nook.view'));
 const isList = f => menuOf(f).classList.contains('ls');
 const r = x => x.getBoundingClientRect();
 
 const LONG = 'Download every chapter of this book for reading offline';
 function sample() {
-  offs.push(sp.preferences.define([
+  offs.push(ui.prefs.define([
     {id: 'p.mute', type: 'toggle', label: 'Mute', icon: 'volume', group: 'Playback', quick: 80, default: false},
     {id: 'p.speed', type: 'choice', label: 'Speed', icon: 'speed', group: 'Playback', quick: 70, default: '1',
       options: [{value: '1', label: '1x'}, {value: '2', label: '2x'}]},
   ]));
   const many = Array.from({length: 14}, (_, i) => ({name: `l.item${i}`, label: `Shelf ${i + 1}`, icon: 'book', group: 'Library', run() {}}));
-  offs.push(sp.commands.register([
+  offs.push(ui.commands.register([
     {name: 'p.toggle', label: 'Play', icon: 'play', group: 'Playback', quick: 90, keys: ['Alt+P'], description: 'Start or pause the book', run() {}},
     {name: 'l.offline', label: LONG, icon: 'download', group: 'Library', description: 'Keeps a copy on this device', run() {}},
     ...many,
     {name: 'a.about', label: 'About this app', group: 'App', run() {}},
   ]));
-  offs.push(sp.commands.group('Playback', {icon: 'play'}), sp.commands.group('Library', {icon: 'library'}));
+  offs.push(ui.commands.group('Playback', {icon: 'play'}), ui.commands.group('Library', {icon: 'library'}));
 }
 
 afterEach(async () => {
@@ -196,7 +194,7 @@ describe('nook menu: list or grid', () => {
     expect(choices.map(c => [c.textContent.trim(), c.getAttribute('role'), c.getAttribute('aria-checked')])).to.deep.equal([['List', 'menuitemradio', 'true'], ['Grid', 'menuitemradio', 'false']]);
     choices[1].click();
     expect(await until(() => view() === 'grid')).to.equal(true);
-    expect(sp.preferences.field('nook.view').group?.getValue?.() ?? sp.preferences.field('nook.view').group, 'in the Nook group').to.equal('Nook');
+    expect(ui.prefs.field('nook.view').group?.getValue?.() ?? ui.prefs.field('nook.view').group, 'in the Nook group').to.equal('Nook');
     f.close();
   });
 

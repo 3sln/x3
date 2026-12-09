@@ -95,7 +95,7 @@ export function open(nook, view, {ui, from, anchor, placement, find}) {
 }
 
 function build(nook, ui) {
-  const doc = ui.doc, root = nook.root, T = s => nook.t(s), cmds = nook.commands, win = ui.win;
+  const doc = ui.doc, root = nook.root, T = s => nook.t(s), cmds = ui.commands, win = ui.win;
   const css = sheet(ui, MENU_CSS);
   if (!root.adoptedStyleSheets.includes(css)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, css];
   const pop = doc.createElement('x3ui-popover');
@@ -115,7 +115,7 @@ function build(nook, ui) {
       groups(true).forEach((g, i) => {
         for (const s of g.items) {
           if (words.every(w => fold([s.label, s.group, s.description, ...s.aliases].join(' ')).includes(w)))
-            rows.push({...commandRow(cmds, s), section: {id: `g:${g.label}`, label: g.label, order: -i}});
+            rows.push({...commandRow(s), section: {id: `g:${g.label}`, label: g.label, order: -i}});
         }
       });
       return rows;
@@ -152,8 +152,8 @@ function build(nook, ui) {
       ? search.pick({...shared, commands: true, defer: n => { after = n; }})
       : picker(ui).create({
         ...shared, sources: [source],
-        live: row => { if (p.step) return null; const s = cmds.get(row.id); return s ? commandRow(cmds, s) : {disabled: true, why: ''}; }, // a step's rows are not commands
-        onAccept: async row => (await runCommand(ui, cmds, row.id, {source: 'nook', defer: n => { after = n; }})),
+        live: row => { if (p.step) return null; const s = cmds.get(row.id); return s ? commandRow(s) : {disabled: true, why: ''}; }, // a step's rows are not commands
+        onAccept: async row => (await runCommand(ui, row.id, {source: 'nook', defer: n => { after = n; }})),
       });
     if (!search) offs.push(p.track(cmds));
     const pr = p.host.shadowRoot;
@@ -207,7 +207,7 @@ function build(nook, ui) {
   }
   const touch = () => ui.env().touch;
   function fill(b, s) {
-    const v = valueText(s, (f, x) => nook.preferences.fields.format(f, x));
+    const v = valueText(s, (f, x) => nook.fields.format(f, x));
     const name = v ? `${s.label}: ${v}` : s.label, ic = b.firstChild, [, l, dl, e] = b.children, [val, k] = e.children;
     l.textContent = s.label;
     val.textContent = v ?? '';
@@ -320,8 +320,8 @@ function build(nook, ui) {
     // a plain command runs once the menu has closed (focus is back where it was), as from the search
     if (!s.pref && !s.params?.length) { after = s.name; close(); return; }
     const r = await nook.runState(s, {source: 'menu', say: false});
-    if (r.expand && s.pref) { const P = nook.preferences, st = P.fields.control(s.pref, {presentation: 'step', surface: 'nook', cell: P.cell(s.name), set: v => P.set(s.name, v)}); if (st) ask(st); }
-    else if (r.expand) { const a = await runCommand(ui, cmds, s.name, {source: 'nook'}); if (a?.ask) ask(a.ask); }
+    if (r.expand && s.pref) { const P = ui.prefs, st = nook.fields.control(s.pref, {presentation: 'step', surface: 'nook', cell: P.cell(s.name), set: v => P.set(s.name, v)}); if (st) ask(st); }
+    else if (r.expand) { const a = await runCommand(ui, s.name, {source: 'nook'}); if (a?.ask) ask(a.ask); }
     else if (!r.ok && r.why) why.textContent = `${s.label}: ${r.why}`;
   }
   body.addEventListener('click', e => { const b = e.target.closest?.('.tile'); if (b) run(b); });
@@ -426,7 +426,7 @@ function build(nook, ui) {
       offs.push(() => nook.removeEventListener('x3ui-nook-change', lab));
       // Mod+K reaches the menu's own search while it is open
       offs.push(cmds.register({name: 'nook.find', label: T('Search'), icon: 'search', group: undefined, keys: ['Mod+K'], allowInEditable: true, overLayers: true, listed: false, priority: 100, run: () => enter()}));
-      const thaw = cmds.flags?.freeze();
+      const thaw = ui.flags.freeze();
       if (thaw) offs.push(thaw);
       pop.show(from);
       back = pop.invoker; // the focus to come back to: the nook itself when it was clicked, else whatever had it

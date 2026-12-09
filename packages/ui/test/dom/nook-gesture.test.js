@@ -34,9 +34,9 @@ async function rig({w = 390, h = H, spot = 'bottom-right', dir = 'ltr', big = fa
   p.doc.documentElement.dir = dir;
   const ran = [];
   p.ran = ran;
-  if (fillers) p.sp.commands.register(Array.from({length: fillers * 6}, (_, i) => ({name: `f.${i}`, label: `Filler ${i + 1}`, icon: 'text', group: `Filler group ${Math.floor(i / 6) + 1}`, run() {}})));
+  if (fillers) p.ui.commands.register(Array.from({length: fillers * 6}, (_, i) => ({name: `f.${i}`, label: `Filler ${i + 1}`, icon: 'text', group: `Filler group ${Math.floor(i / 6) + 1}`, run() {}})));
   if (view) await p.f.setPref({view});
-  p.sp.commands.register([
+  p.ui.commands.register([
     ...(big ? Array.from({length: 7}, (_, i) => ({name: `b.${i}`, label: `Big ${i + 1}`, icon: 'play', group: 'Big', run: () => ran.push(`b.${i}`)})) : []),
     {name: 'g.play', label: 'Play', icon: 'play', quick: 99, group: 'Playback', run: () => ran.push('play')},
     {name: 'g.back', label: 'Back', icon: 'back', quick: 90, group: 'Playback', run: () => ran.push('back')},

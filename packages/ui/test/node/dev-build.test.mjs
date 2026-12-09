@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DEV} from '#dev';
-import {reserved, loadReserved} from '../../src/command-system/reserved.js';
+import {reserved, loadReserved} from '../../src/core/reserved.js';
 
 const PC = {mac: false};
 

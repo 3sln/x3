@@ -55,7 +55,7 @@ test('the window chain translates through the index: zh-TW is Traditional, zh-CN
 test('every literal the code translates is in the template', () => {
   const known = new Set(Object.values(template).flatMap(m => Object.keys(m)));
   const walk = d => readdirSync(d).flatMap(f => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : f.endsWith('.js') ? [join(d, f)] : []));
-  const files = ['core', 'compositions', 'command-system', 'internal'].flatMap(d => walk(join(src, d))).filter(f => !f.endsWith('/feedback/draft.js')); // draft.js's tx() is an IndexedDB transaction
+  const files = ['core', 'compositions', 'internal'].flatMap(d => walk(join(src, d))).filter(f => !f.endsWith('/feedback/draft.js')); // draft.js's tx() is an IndexedDB transaction
   const call = /(?<![\w.$])(?:tr|t|T|C|tx|S|P)\(\s*(['"])((?:(?!\1)[^\\]|\\.)*)\1/g;
   const missing = [];
   for (const f of files)

@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createKeys} from '../../src/command-system/key-bindings.js';
+import {createKeys} from '../../src/core/bindings.js';
 import {DEV} from '#dev';
-import {createFlags, fromAttribute} from '../../src/command-system/app-context-flags.js';
+import {createFlags, fromAttribute} from '../../src/core/flags.js';
 import {cell} from '../../src/internal/cells.js';
 import {
   canonOf, identify, keyOf, matches, normalize, format, aria, formatAria, parseCombo,
 } from '../../src/core/keys-identity.js';
-import {reserved} from '../../src/command-system/reserved.js';
+import {reserved} from '../../src/core/reserved.js';
 
 const PC = {mac: false}, MAC = {mac: true};
 const ev = (init = {}) => ({

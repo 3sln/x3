@@ -5,34 +5,36 @@
 //   search.provide({id, label, documents: () => docs, open(doc)})    a source of documents an engine indexes
 //   search.configure({engine})                                       lexical() by default; the APP decides
 //   search.open(text)  /  <x3ui-app-search commands>                      the dialog / the inline field
-//   install(ui, {commands})                                           commands as results (`>`, top hit)
 //
+// `ui.commands` are results (`>`, the top hit) and `ui.prefs` a section of their own, with their live controls.
 // Sources are sections: scores are never compared across them. Failure, timeout and "still searching"
 // are the pick's contract (one final per source), so a failing source reads "unavailable", never "No results".
 import {single, driverOf, uiOf} from '../../internal/driver.js';
 import {install as picker} from '../pick/index.js';
 import {DEV} from '#dev';
 import {commandRow as cmdRow, runCommand} from '../pick/commands.js'; // shared with the palette
+import {install as adaptiveFields} from '../adaptive-fields/index.js';
 import {lexical, prepare, score} from './lexical.js';
+import {preferencesSource} from './preferences.js';
 import {deepActive} from '../../core/popover.js';
 import {focusTo} from '../../core/focus.js';
 
 export {lexical} from './lexical.js';
 
 /**
- * The search for `ui`: `{provide, configure, sources, refresh, pick, open, engine, commands, css, dispose}`.
- * Options: {engine, commands (the commands driver: commands as results and `<x3ui-app-search keys>`)}.
+ * The search for `ui`: `{provide, configure, sources, refresh, pick, open, engine, css, dispose}`. Options: {engine}.
+ * The preferences (`ui.prefs`) are a source from the start (id `preferences`; providing another with that id replaces it).
  */
 export function install(ui, options = {}) {
   return single('app-search', ui, options, () => {
-    const s = createSearch(ui, options.commands ?? null);
+    const s = createSearch(ui);
     s.configure(options);
     return s;
   }, define);
 }
 
-function createSearch(ui, cmds) {
-  const t = new EventTarget();
+function createSearch(ui) {
+  const t = new EventTarget(), cmds = ui.commands;
   const stacks = new Map(); // id -> [source]: the newest is live, disposing pops back
   const picks = new Set();
   let engine = lexical(), main = null;
@@ -87,7 +89,7 @@ function createSearch(ui, cmds) {
     const run = runner(s);
     return {...toPick(s), run(text, o) {
       const dup = new Set();
-      for (const d of cmds.asSource().documents()) {
+      for (const d of docs()) {
         const c = d.command;
         if (c.enabled && score(text, prepare(d, FIELDS), FIELDS)?.score >= 0.2) { dup.add(c.name); if (c.href) dup.add(`href:${c.href}`); }
       }
@@ -99,21 +101,26 @@ function createSearch(ui, cmds) {
     }};
   }
 
-  // The command registry as a document source of its own (never in the registry: nothing to orphan).
+  // The command registry as a document source of its own (never in the registry: nothing to orphan). Its documents
+  // are made once per state change of the registry.
+  let cmdDocs = null;
   const reindexCommands = () => { cmdSource.ix = null; };
+  const restate = () => { cmdDocs = null; };
+  const docs = () => (cmdDocs ??= cmds.list().filter(s => s.listed && s.label).map(s => ({id: s.name, title: s.label, subtitle: s.description, keywords: [s.group, ...s.aliases].join(' '), icon: s.icon, command: s})));
   const cmdSource = {
     id: 'commands', label: tr => tr('Commands'), order: 1000, minQuery: 0, engine: lexical(),
-    documents: () => cmds.asSource().documents(),
+    documents: docs,
     toRow: d => { const s = cmds.get(d.id); return s?.enabled ? commandRow(s) : null; },
     suggest: () => cmds.list().filter(s => s.listed && s.label && s.enabled).sort((a, b) => b.priority - a.priority).slice(0, 6).map(commandRow),
   };
-  cmds?.addEventListener('registry', reindexCommands);
+  cmds.addEventListener('registry', reindexCommands);
+  cmds.addEventListener('change', restate);
   // The top hit comes only from available commands, and is decided in the same turn as the first paint.
   const top = {
     id: 'top', label: tr => tr('Top hit'), order: 2e4, limit: 1,
     search(text) {
       let best;
-      for (const d of cmds.asSource().documents()) {
+      for (const d of docs()) {
         const s = cmds.get(d.id), r = s?.enabled && score(text, prepare(d, {title: 1}), {title: 1});
         if (r && r.score >= 1.1 && (!best || r.score > best.r.score)) best = {s, r};
       }
@@ -121,21 +128,19 @@ function createSearch(ui, cmds) {
     },
   };
 
-  const commandRow = s => cmdRow(cmds, s, {cmd: true, noRecent: true, group: s.group, gicon: s.groupIcon});
+  const commandRow = s => cmdRow(s, {cmd: true, noRecent: true, group: s.group, gicon: s.groupIcon});
 
-  // A preference row (`row.preference`, from a source whose `events` is the preferences driver) is changed right in the results:
-  // its live control (switch, choice, slider: the fields driver's `row` presentation) sits beside the option.
-  const made = new WeakMap(); // prefs -> preference id -> {key, css, make}
+  // A preference row (`row.preference`, from a source whose `events` is `ui.prefs`) is changed right in the results:
+  // its live control (switch, choice, slider: the adaptive fields' `row` presentation) sits beside the option.
+  const made = new Map(); // preference id -> {key, css, make}
   function controlOf(src, row) {
-    const prefs = src?.events, d = row.preference && prefs?.field?.(row.preference);
-    if (!d || !prefs.fields?.presentation(d, {surface: 'row'})) return null;
-    const byId = made.get(prefs) ?? made.set(prefs, new Map()).get(prefs);
-    return byId.get(d.id) ?? byId.set(d.id, {key: d.id, css: prefs.fields.css.fields, make: signal => prefs.fields.control(d, {cell: prefs.cell(d.id), set: v => prefs.set(d.id, v), surface: 'row', signal})}).get(d.id);
+    const prefs = ui.prefs, fl = adaptiveFields(ui), d = src?.events === prefs && row.preference && prefs.field(row.preference);
+    if (!d || !fl.presentation(d, {surface: 'row'})) return null;
+    return made.get(d.id) ?? made.set(d.id, {key: d.id, css: fl.css.fields, make: signal => fl.control(d, {cell: prefs.cell(d.id), set: v => prefs.set(d.id, v), surface: 'row', signal})}).get(d.id);
   }
 
   Object.defineProperty(t, 'engine', {get: () => engine});
-  return Object.assign(t, {
-    commands: cmds,
+  const api = Object.assign(t, {
     css: {},
     /** The app decides the engine for every document source that does not name its own. */
     configure({engine: e} = {}) {
@@ -147,7 +152,7 @@ function createSearch(ui, cmds) {
     provide(source) {
       if (DEV && (!source?.id || !(source.search || source.documents))) throw new TypeError('search.provide: {id, label} and search() or documents()');
       const s = {...source}, list = stacks.get(s.id) ?? stacks.set(s.id, []).get(s.id);
-      const tick = () => t.dispatchEvent(new Event('state'));
+      const tick = s.tick = () => t.dispatchEvent(new Event('state'));
       s.events?.addEventListener('change', tick);
       list.push(s);
       changed();
@@ -168,15 +173,14 @@ function createSearch(ui, cmds) {
     },
     /**
      * A pick over the registered sources: {sources?: ids, commands?: boolean, onPick(row, {source, doc}), ...pick options}.
-     * `>` narrows to commands; the top hit is a command; each source is its own section. `commands: true`
-     * needs the search installed with the commands driver. `defer(name)` takes a plain command's name to run once the host
-     * surface has closed (a host that closes on `onDone`); without it the command runs at once. A preference row (`row.preference`)
-     * from a source whose `events` is the preferences driver carries its live control beside the option.
+     * `commands: true` adds `ui.commands`: `>` narrows to them and the top hit is one; each source is its own section.
+     * `defer(name)` takes a plain command's name to run once the host surface has closed (a host that closes on `onDone`);
+     * without it the command runs at once. A preference row (`row.preference`) carries its live control beside the option.
      */
     pick({sources: ids, commands: want, onPick, live, onPaint, defer, ...rest} = {}) {
-      const withCommands = !!want && !!cmds;
+      const withCommands = !!want;
       const p = picker(ui).create({
-        label: tr => tr('Search'), flags: cmds?.flags, ...rest,
+        label: tr => tr('Search'), ...rest,
         sources: text => {
           if (withCommands && text.startsWith('>')) return [toPick(cmdSource, true)];
           const all = sources().filter(s => !ids || ids.includes(s.id)).map(s => (withCommands ? deduped(s) : toPick(s)));
@@ -190,7 +194,7 @@ function createSearch(ui, cmds) {
         onPaint: p => { for (const s of sources()) s.paint?.(p); onPaint?.(p); },
         onAction: (row, meta) => stacks.get(meta.source)?.at(-1)?.act?.(row, meta.pick),
         async onAccept(row, meta) {
-          if (row.cmd) return runCommand(ui, cmds, row.id, {source: 'search', defer});
+          if (row.cmd) return runCommand(ui, row.id, {source: 'search', defer});
           const s = stacks.get(meta.source)?.at(-1);
           if (s?.accept) return s.accept(row, meta); // the source answers itself: 'close' | 'stay' | {ask}
           const doc = (await s?.ix?.p)?.get(String(row.id)) ?? row;
@@ -215,10 +219,14 @@ function createSearch(ui, cmds) {
     },
     dispose() {
       for (const p of [...picks]) p.dispose();
-      cmds?.removeEventListener('registry', reindexCommands);
+      cmds.removeEventListener('registry', reindexCommands);
+      cmds.removeEventListener('change', restate);
+      for (const l of stacks.values()) for (const s of l) s.events?.removeEventListener('change', s.tick);
       stacks.clear();
     },
   });
+  api.provide(preferencesSource(ui));
+  return api;
 }
 
 // <x3ui-app-search [commands] [sources="a,b"] [presentation="inline|dialog|sheet"] [keys="Mod+K"] [placeholder] [label]>
@@ -253,8 +261,8 @@ function define(win) {
       });
       this.sheet = () => sheet;
       const keys = (g('keys') ?? 'Mod+K').split(',').map(k => k.trim()).filter(Boolean);
-      const cmds = search.commands;
-      this.off = keys.length && cmds ? cmds.register({
+      const cmds = ui.commands;
+      this.off = keys.length ? cmds.register({
         name: `appSearch.open${this.id ? `.${this.id}` : ''}`, label: ui.i18n.cell(this, tr => tr('Search'), 'x3ui'), icon: 'search', group: ui.i18n.cell(this, tr => tr('App'), 'x3ui'),
         keys, allowInEditable: true, listed: false, run: () => {
           if (!inline) return p.open();

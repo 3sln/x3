@@ -3,10 +3,11 @@
 // Runs under Node and Bun.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {BUILTIN, validate, format, parse, check, defaultRule, FALLBACK} from '../../src/compositions/adaptive-fields/schema.js';
-import {localStore, memoryStore} from '../../src/compositions/preferences/store.js';
+import {defaultRule, FALLBACK} from '../../src/compositions/adaptive-fields/schema.js';
+import {BUILTIN, validate, format, parse, check} from '../../src/core/fields.js';
+import {localStore, memoryStore} from '../../src/core/stores.js';
 import {DEV} from '#dev';
-import {createPrefs} from '../../src/compositions/preferences/prefs.js';
+import {createPrefs} from '../../src/core/prefs.js';
 import {cell} from '../../src/internal/cells.js';
 
 const types = new Map(Object.entries(BUILTIN));

@@ -2,11 +2,11 @@
 // the composition's custom elements (defined once per window) find the driver of their own document.
 import {DEV} from '#dev';
 import {componentCss} from '../core/sheets.js';
+import {uiOf} from '../core/popover.js';
+
+export {uiOf}; // the package that owns `el`'s document
 
 const all = new WeakMap(); // ui -> Map(name -> {driver, options})
-
-/** The package that owns `el`'s document (core/popover.js `uiOf`). */
-export const uiOf = el => el.ownerDocument?.defaultView?.[Symbol.for('@3sln/ui')]?.packages.get(el.ownerDocument) ?? null;
 
 /** The `name` driver installed for `el`'s document, or null. */
 export const driverOf = (name, el) => all.get(uiOf(el))?.get(name)?.driver ?? null;

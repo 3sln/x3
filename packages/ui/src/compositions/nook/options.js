@@ -8,11 +8,11 @@ import {focusTo} from '../../core/focus.js';
 export function open(nook, view, {ui, at, from, back}) {
   const T = s => nook.t(s), mq = ui.mq;
   const touchOnly = mq('(any-pointer:coarse)') && !mq('(any-pointer:fine)');
-  const km = nook.drivers.keymap, keys = km && !touchOnly && km.bindings.list().length > 0;
+  const km = nook.drivers.keymap, keys = km && !touchOnly && ui.bindings.list().length > 0;
   if (view === 'quick-items') {
     // the quick-items preference's own control: the same one the app's preferences screen shows
-    const s = nook.preferences, f = s.field('nook.quick');
-    return dialog(ui, T, T('Quick items'), (p, signal) => p.replaceWith(s.fields.control(f, {cell: s.cell(f.id), set: v => s.set(f.id, v), surface: 'panel', signal})));
+    const s = ui.prefs, f = s.field('nook.quick');
+    return dialog(ui, T, T('Quick items'), (p, signal) => p.replaceWith(nook.fields.control(f, {cell: s.cell(f.id), set: v => s.set(f.id, v), surface: 'panel', signal})));
   }
   if (view === 'keys') return keys ? dialog(ui, T, T('Keyboard shortcuts'), p => {
     // quick.N rows only for the slots that hold an item (an empty slot's Alt+N does nothing); counted now: the editor's own dialog suspends the nook

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createFlags, all, any, not, holds, specificity, compare, terms, chips, fromAttribute, WEIGHT} from '../../src/command-system/app-context-flags.js';
+import {createFlags, all, any, not, holds, specificity, compare, terms, chips, fromAttribute, WEIGHT} from '../../src/core/flags.js';
 import {cell} from '../../src/internal/cells.js';
 
 // No DOM: manual flags, flag cells, combinators, weights and labels are pure.

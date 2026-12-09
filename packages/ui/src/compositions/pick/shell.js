@@ -89,7 +89,6 @@ mark{text-decoration:underline}
  *   recents?: {key, max?: 8, store?: {get(), set(list)}}   recorded when a pick closes the surface
  *   limit: 50, settle: 250, announce: 350, onClose?, onEscape?
  *   onDone?(row, {…meta, step})                an inline pick: a row (or a step's answer) was accepted and the field reset
- *   flags?                                     a flags driver to freeze while the dialog is open
  * }
  * step: {title, sources: source[], onPick(row) -> result}    a nested question in the same field
  */
@@ -527,11 +526,11 @@ export function createPick(ui, options, sheet, live) {
       reset(); expanded.clear();
       input.value = text;
       if (dlg && !dlg.open) {
-        // The surface is registered and the app's flags frozen BEFORE focus moves into it, or the
+        // The surface is registered and the app's flags (ui.flags) frozen BEFORE focus moves into it, or the
         // flags the palette was opened for would vanish with the focus.
         ui.layers.push(dlg, {modal: true, surface: true});
         release?.(); // a close event still in flight must not leak its hold
-        release = o.flags?.freeze() ?? null;
+        release = ui.flags.freeze();
         ui.dialog(dlg).show({presentation: o.presentation === 'auto' ? 'auto' : o.presentation});
       }
       focusTo(input);

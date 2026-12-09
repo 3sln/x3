@@ -7,7 +7,6 @@ import {install} from '../../src/core/install.js';
 import {backStep} from '../../src/internal/back.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {install as installFeedback} from '../../src/compositions/feedback/index.js';
-import {commandSystem} from './command-system.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -17,7 +16,6 @@ const click = async (x, y) => { await mouse('move', x, y); await mouse('down', x
 const HAS_CLOSE_WATCHER = 'CloseWatcher' in window;
 
 const ui = install(document);
-const sp = commandSystem(ui);
 const made = [];
 const mk = html => {
   const t = document.createElement('template');
@@ -170,8 +168,8 @@ describe('the removed controls are gone', () => {
   });
 
   it('keymap editor: Done (secondary) in the header; the panel has no Done; the filter has the search icon', async () => {
-    const km = installKeymap(ui, {bindings: sp.bindings});
-    const off = sp.bindings.bind({id: 'less.a', keys: 'Alt+Shift+9', label: 'Less A', group: 'Less', run() {}});
+    const km = installKeymap(ui);
+    const off = ui.bindings.bind({id: 'less.a', keys: 'Alt+Shift+9', label: 'Less A', group: 'Less', run() {}});
     try {
       const done = km.edit();
       await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
@@ -193,9 +191,9 @@ describe('the removed controls are gone', () => {
   });
 
   it('keymap editor on a phone sheet: the grip is visible above the pinned search row', async () => {
-    const km = installKeymap(ui, {bindings: sp.bindings});
+    const km = installKeymap(ui);
     const offs = [];
-    for (let i = 0; i < 30; i++) offs.push(sp.bindings.bind({id: `grip.${i}`, keys: `Alt+Shift+${i % 10}`, label: `Row ${i}`, group: 'Grip', run() {}}));
+    for (let i = 0; i < 30; i++) offs.push(ui.bindings.bind({id: `grip.${i}`, keys: `Alt+Shift+${i % 10}`, label: `Row ${i}`, group: 'Grip', run() {}}));
     try {
       const done = km.edit();
       await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
@@ -215,8 +213,8 @@ describe('the removed controls are gone', () => {
 
 describe('Escape steps back inside a surface before it closes the surface', () => {
   it('keymap: Escape closes an open panel first, then the dialog', async () => {
-    const km = installKeymap(ui, {bindings: sp.bindings});
-    const off = sp.bindings.bind({id: 'esc.a', keys: 'Alt+Shift+8', label: 'Esc A', group: 'Esc', run() {}});
+    const km = installKeymap(ui);
+    const off = ui.bindings.bind({id: 'esc.a', keys: 'Alt+Shift+8', label: 'Esc A', group: 'Esc', run() {}});
     try {
       const done = km.edit();
       await until(() => document.querySelector('dialog[open] x3ui-keymap-editor'));
@@ -263,8 +261,8 @@ describe('Back (CloseWatcher) steps back inside a surface', function () {
   });
 
   it('keymap: a close request closes the open panel, not the dialog; the next one closes the dialog', async () => {
-    const km = installKeymap(ui, {bindings: sp.bindings});
-    const off = sp.bindings.bind({id: 'back.a', keys: 'Alt+Shift+7', label: 'Back A', group: 'Back', run() {}});
+    const km = installKeymap(ui);
+    const off = ui.bindings.bind({id: 'back.a', keys: 'Alt+Shift+7', label: 'Back A', group: 'Back', run() {}});
     const w = watchers();
     try {
       const done = km.edit();
@@ -284,7 +282,7 @@ describe('Back (CloseWatcher) steps back inside a surface', function () {
   });
 
   it('preferences: on a narrow screen a close request leaves a pushed group for the list', async () => {
-    const offDef = sp.preferences.define([
+    const offDef = ui.prefs.define([
       {id: 'bk.a', label: 'Alpha', group: 'One', type: 'toggle', default: false},
       {id: 'bk.b', label: 'Beta', group: 'Two', type: 'toggle', default: false},
     ]);
@@ -342,14 +340,14 @@ describe('preferences: less on the screen', () => {
   };
 
   it('no link icon, no "Changed", a store\'s "where" only where it differs, and the filter is an icon with a placeholder and a name', async () => {
-    const offDef = sp.preferences.define([
+    const offDef = ui.prefs.define([
       {id: 'lu.a', label: 'Alpha', group: 'Less', type: 'toggle', default: false, link: '/x'},
       {id: 'lu.b', label: 'Beta', group: 'Less', type: 'toggle', default: false},
     ]);
     try {
       const v = await view(700, 'group="Less"');
       expect(v.$$('.row .go')).to.have.length(0);
-      await sp.preferences.set('lu.a', true);
+      await ui.prefs.set('lu.a', true);
       await until(() => v.$('.row[data-id="lu.a"] .meta.on .reset'));
       expect(v.$('.row[data-id="lu.a"]').textContent).to.not.include('Changed');
       expect(v.$$('.where'), 'no where line: every preference is in the default scope').to.have.length(0);
@@ -362,7 +360,7 @@ describe('preferences: less on the screen', () => {
   });
 
   it('a pushed group\'s back button reads "Preferences" and is named "Back to Preferences"', async () => {
-    const offDef = sp.preferences.define({id: 'lu.c', label: 'Gamma', group: 'Less', type: 'toggle', default: false});
+    const offDef = ui.prefs.define({id: 'lu.c', label: 'Gamma', group: 'Less', type: 'toggle', default: false});
     try {
       const v = await view(320);
       const b = v.$('.back');
@@ -373,18 +371,17 @@ describe('preferences: less on the screen', () => {
 
   it('the Keyboard shortcuts row waits for a keyboard: hidden on a touch-only device until a key is seen', async () => {
     window.matchMedia = q => (/any-pointer/.test(q) ? {matches: false, media: q, addEventListener() {}, removeEventListener() {}} : real.call(window, q));
-    const kb = Object.assign(new EventTarget(), {keyboard: false, edit() {}});
-    const offDef = sp.preferences.define({id: 'lu.d', label: 'Delta', group: 'Less', type: 'toggle', default: false});
-    const was = sp.preferences.keymap;
-    sp.preferences.keymap = kb;
+    const km = installKeymap(ui); // a fresh keymap: no hardware key seen yet
+    const offDef = ui.prefs.define({id: 'lu.d', label: 'Delta', group: 'Less', type: 'toggle', default: false});
     try {
+      expect(km.keyboard).to.equal(false);
       const v = await view(320);
       const has = () => v.$$('.grp').some(b => b.textContent.includes('Keyboard shortcuts'));
       expect(has(), 'no keyboard seen').to.equal(false);
-      kb.keyboard = true;
-      kb.dispatchEvent(new Event('keyboard'));
+      document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true, composed: true}));
+      expect(km.keyboard, 'the keymap saw a hardware key').to.equal(true);
       expect(await until(has), 'a key was used').to.equal(true);
-    } finally { sp.preferences.keymap = was; offDef(); }
+    } finally { offDef(); km.dispose(); }
   });
 });
 

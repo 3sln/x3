@@ -2,23 +2,21 @@ import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {createPalette, install as installPalette} from '../../src/compositions/command-palette/index.js';
-import {commandSystem} from './command-system.js';
 import {cell, derive} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 
 const ui = install(document);
-const sp = commandSystem(ui);
-const palette = installPalette(ui, {commands: sp.commands});
-const cmds = sp.commands;
+const palette = installPalette(ui);
+const cmds = ui.commands;
 const offs = [];
 const made = [];
 let p = null; // the palette under test
 const reg = (def, opts) => { const off = cmds.register({group: 'Test', ...def}, opts); offs.push(off); return off; };
 /** Open a palette (the shared one, or a private one with options) and wait for rows. */
 const open = async (text = '', o) => {
-  p = o ? createPalette(ui, {commands: sp.commands, shortcuts: false, ...o}) : palette;
+  p = o ? createPalette(ui, {shortcuts: false, ...o}) : palette;
   if (o) made.push(p);
   p.open(text);
   await until(() => p.pick.isOpen);
@@ -44,21 +42,21 @@ const closed = async () => { p.close(); await until(() => !p.pick.isOpen); };
 describe('palette: the commands view', () => {
   it('install(ui) returns the palette, defines the element and palette.open with remappable default keys', () => {
     expect(palette.open).to.be.a('function');
-    expect(installPalette(ui, {commands: sp.commands})).to.equal(palette);
+    expect(installPalette(ui)).to.equal(palette);
     expect('palette' in ui).to.equal(false);
     expect(customElements.get('x3ui-command-palette')).to.be.a('function');
     expect(cmds.has('palette.open')).to.equal(true);
-    expect(sp.bindings.keysOf('palette.open')).to.deep.equal(['Mod+K', 'Mod+Shift+P']);
-    sp.bindings.remap('palette.open', ['Alt+Shift+J']);
-    expect(sp.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+J']);
-    sp.bindings.remap('palette.open', null);
-    expect(sp.bindings.keysOf('palette.open')).to.deep.equal(['Mod+K', 'Mod+Shift+P']);
+    expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Mod+K', 'Mod+Shift+P']);
+    ui.bindings.remap('palette.open', ['Alt+Shift+J']);
+    expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+J']);
+    ui.bindings.remap('palette.open', null);
+    expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Mod+K', 'Mod+Shift+P']);
   });
 
   it('the real shortcut opens it, even from a text field, and Escape closes it', async () => {
     const field = document.body.appendChild(document.createElement('input'));
     field.focus();
-    await sendKeys({press: sp.bindings.isMac ? 'Meta+k' : 'Control+k'});
+    await sendKeys({press: ui.bindings.isMac ? 'Meta+k' : 'Control+k'});
     expect(await until(() => palette.pick.isOpen), 'the shortcut opens it').to.equal(true);
     await sendKeys({press: 'Escape'});
     expect(await until(() => !palette.pick.isOpen)).to.equal(true);
@@ -78,7 +76,7 @@ describe('palette: the commands view', () => {
     expect(titles()).to.not.include('Off');
     const a = row('Alpha');
     expect(a.querySelector('.s').textContent).to.equal('First one');
-    expect(a.querySelector('kbd').textContent).to.equal(sp.bindings.format('Alt+Shift+A'));
+    expect(a.querySelector('kbd').textContent).to.equal(ui.bindings.format('Alt+Shift+A'));
     expect(a.firstElementChild.tagName).to.not.equal('SPAN'); // the icon
   });
 
@@ -93,17 +91,17 @@ describe('palette: the commands view', () => {
   });
 
   it('context chips: a contextual command shows its flags as a chip and its group first; it goes away with the context', async () => {
-    sp.flags.define('t.mode', {label: 'Test mode'});
+    ui.flags.define('t.mode', {label: 'Test mode'});
     reg({name: 't.plain', label: 'Plain', group: 'Aaa', priority: 5, run() {}});
-    reg({name: 't.ctx', label: 'Needs mode', group: 'Zzz', when: sp.flags.cell('t.mode'), run() {}});
+    reg({name: 't.ctx', label: 'Needs mode', group: 'Zzz', when: ui.flags.cell('t.mode'), run() {}});
     await open();
     expect(titles()).to.not.include('Needs mode');
     await closed();
-    sp.flags.set('t.mode', true);
+    ui.flags.set('t.mode', true);
     await open();
     expect(heads()[0], 'contextual group first').to.equal('Zzz');
     expect([...row('Needs mode').querySelectorAll('.chip')].map(c => c.textContent)).to.deep.equal(['Test mode']);
-    sp.flags.set('t.mode', false); // a manual flag flips while open: the row goes, the rest stays
+    ui.flags.set('t.mode', false); // a manual flag flips while open: the row goes, the rest stays
     expect(await until(() => !row('Needs mode'))).to.equal(true);
     expect(row('Plain')).to.not.equal(undefined);
   });
@@ -111,8 +109,8 @@ describe('palette: the commands view', () => {
   it('opened from a focused table, the table commands are still there (the surface froze the flags)', async () => {
     const table = document.body.appendChild(document.createElement('div'));
     table.tabIndex = 0;
-    const un = sp.flags.track(table, 'ptable');
-    reg({name: 't.next', label: 'Next row', when: sp.flags.cell('ptable.focused'), run() {}});
+    const un = ui.flags.track(table, 'ptable');
+    reg({name: 't.next', label: 'Next row', when: ui.flags.cell('ptable.focused'), run() {}});
     table.focus();
     await sleep(30);
     await open();
@@ -282,7 +280,7 @@ describe('palette: <x3ui-command-palette>', () => {
   it('is hidden, registers palette.open from its keys and opens', async () => {
     const el = mount('<x3ui-command-palette keys="Alt+Shift+J"></x3ui-command-palette>');
     expect(getComputedStyle(el).display).to.equal('none');
-    expect(sp.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+J']);
+    expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+J']);
     reg({name: 't.el', label: 'From element', run() {}});
     el.open();
     p = el.palette;
@@ -296,11 +294,11 @@ describe('palette: <x3ui-command-palette>', () => {
     const a = mount('<x3ui-command-palette keys="Alt+Shift+J"></x3ui-command-palette>');
     const b = mount('<x3ui-command-palette keys="Alt+Shift+K"></x3ui-command-palette>');
     expect(cmds.depth('palette.open')).to.equal(3); // the service's, a's and b's
-    expect(sp.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+K']);
+    expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+K']);
     b.remove();
-    expect(sp.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+J']);
+    expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Alt+Shift+J']);
     a.remove();
-    expect(sp.bindings.keysOf('palette.open')).to.deep.equal(['Mod+K', 'Mod+Shift+P']);
+    expect(ui.bindings.keysOf('palette.open')).to.deep.equal(['Mod+K', 'Mod+Shift+P']);
     expect((await cmds.invoke('palette.open')).ok).to.equal(true);
     p = palette;
     expect(await until(() => p.pick.isOpen)).to.equal(true);
@@ -401,11 +399,11 @@ describe('palette: round-1 trial fixes', () => {
   it('the opening chord closes the open palette (and restores focus)', async () => {
     const opener = document.body.appendChild(document.createElement('button'));
     opener.focus();
-    await sendKeys({press: sp.bindings.isMac ? 'Meta+k' : 'Control+k'});
+    await sendKeys({press: ui.bindings.isMac ? 'Meta+k' : 'Control+k'});
     expect(await until(() => palette.pick.isOpen), 'opens').to.equal(true);
     p = palette;
     await sleep(60);
-    await sendKeys({press: sp.bindings.isMac ? 'Meta+k' : 'Control+k'});
+    await sendKeys({press: ui.bindings.isMac ? 'Meta+k' : 'Control+k'});
     expect(await until(() => !palette.pick.isOpen), 'the same chord closes').to.equal(true);
     await sleep(50);
     expect(document.activeElement).to.equal(opener);
@@ -426,7 +424,7 @@ describe('palette: the Add shortcut action', () => {
   it('meets the 24px target minimum', async () => {
     const km = await import('../../src/compositions/keymap/index.js');
     reg({name: 't.k1', label: 'Keyed', run() {}});
-    await open('keyed', {keymap: km.install(ui, {commands: sp.commands})});
+    await open('keyed', {keymap: km.install(ui)});
     expect(await until(() => p.pick.list.querySelector('.act'))).to.equal(true);
     const r = p.pick.list.querySelector('.act').getBoundingClientRect();
     expect(r.width, 'width').to.be.at.least(24);

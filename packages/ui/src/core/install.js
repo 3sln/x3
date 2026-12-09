@@ -16,6 +16,7 @@ import './overlays.js'; // registers the baseline overlays through the seams bel
 import {registered, applySheet, startService} from './registry.js';
 import {registerIcons} from './icons.js';
 import {trackKeys} from './focus.js';
+import {registries, defineRegistryElements} from './registries.js';
 
 registerIcons(); // sheet + ui.icons + <x3ui-icon>, through the same seams as the overlays
 
@@ -103,16 +104,20 @@ function build(doc, options) {
     try { const face = new win.FontFace(f.family, f.src, f.descriptors); doc.fonts.add(face); face.load().catch(() => {}); } catch { /* bad font: skip */ }
   }
 
+  // the registries: ui.flags, ui.bindings, ui.commands, ui.prefs
+  disposers.push(registries(ui, options));
   reg.packages.set(doc, ui);
   for (const [name, factory] of registered.services) startService(ui, name, factory);
-  if (options.elements !== false) for (const define of registered.definers) define(ui, win);
+  if (options.elements !== false) { for (const define of registered.definers) define(ui, win); defineRegistryElements(win); }
   return ui;
 }
 
 /**
  * @param {Document} doc
  * @param {{app?: string, fonts?: {family: string, src: string, descriptors?: object}[], elements?: boolean,
- *   tooltips?: boolean, norm?: boolean, nonce?: string}} [options]
+ *   tooltips?: boolean, norm?: boolean, nonce?: string, input?: 'touch', dodo?: object,
+ *   bindings?: {platform?: boolean | string, layout?: {get(code): string}},
+ *   prefs?: {stores?: object | Function, scope?: string, link?: Function}}} [options]
  */
 export function install(doc = globalThis.document, options = {}) {
   const win = doc?.defaultView;

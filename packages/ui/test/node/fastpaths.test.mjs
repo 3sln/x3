@@ -3,11 +3,12 @@
 // travel for options and ranges). Node and Bun.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FAST, FALLBACK, defaultRule, paramsOf, dragSpots, dragPick, rangeAt, check, resolved, BUILTIN} from '../../src/compositions/adaptive-fields/schema.js';
+import {FAST, FALLBACK, defaultRule, paramsOf, dragSpots, dragPick, rangeAt} from '../../src/compositions/adaptive-fields/schema.js';
+import {check, resolved, BUILTIN} from '../../src/core/fields.js';
 import {toJSONSchema} from '../../src/compositions/adaptive-fields/json-schema.js';
-import {createCommands} from '../../src/command-system/commands.js';
-import {createFlags} from '../../src/command-system/app-context-flags.js';
-import {createKeys} from '../../src/command-system/key-bindings.js';
+import {createCommands} from '../../src/core/commands.js';
+import {createFlags} from '../../src/core/flags.js';
+import {createKeys} from '../../src/core/bindings.js';
 import {cell} from '../../src/internal/cells.js';
 
 const tick = () => new Promise(r => setTimeout(r, 0));

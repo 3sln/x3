@@ -10,7 +10,7 @@
 // Recording needs a keyboard: without a fine pointer, and until the session has seen a key (km.keyboard), the recorders are
 // aria-disabled (still focusable) and say why when pressed.
 import {sheet} from '../../internal/driver.js';
-import {chips, toData} from '../../command-system/app-context-flags.js';
+import {chips, toData} from '../../core/flags.js';
 import {backStep} from '../../internal/back.js';
 import {hover} from '../../core/tokens.js';
 import {focusTo} from '../../core/focus.js';
@@ -83,7 +83,7 @@ const unpick = ({mode, terms}) => ({[mode]: Object.entries(terms).filter(([, v])
  * returns `{render(), reveal(name), dispose()}`. `el.filter` (a `(row) => boolean`) hides rows.
  */
 export function mount(el, ui, km, {dodo: {h, reconcile}}) {
-  const doc = el.ownerDocument, win = doc.defaultView, kb = km.bindings;
+  const doc = el.ownerDocument, win = doc.defaultView, kb = ui.bindings;
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
   root.adoptedStyleSheets = [ui.css.base, sheet(ui, EDITOR_CSS)];
   const main = doc.createElement('div'), status = doc.createElement('p');
@@ -116,7 +116,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
   };
   const on = (target, type, fn) => { if (target) { target.addEventListener(type, fn); offs.push(() => target.removeEventListener(type, fn)); } };
   // bindings, the layer, registrations and flags (live chips) all re-render: rows are keyed, so nothing is lost
-  on(kb, 'change', schedule); on(km.commands, 'registry', schedule); on(kb, 'live', schedule);
+  on(kb, 'change', schedule); on(ui.commands, 'registry', schedule); on(kb, 'live', schedule);
   on(km, 'change', () => { const u = km.user(); if (undo && (Object.keys(u.change).length || u.add.length)) undo = null; schedule(); }); // the next edit ends Undo
   on(km, 'keyboard', () => { for (const [id, m] of msgs) if (m.kb) msgs.delete(id); schedule(); }); // the reason to connect one is over
   offs.push(ui.i18n.watch(el, () => render()));
@@ -143,7 +143,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
 
   /** The rows: one per command the user may bind (listed, or with keys), then one per record of no command. */
   function rowsOf() {
-    const cmds = km.commands, all = kb.list(), rows = [];
+    const cmds = ui.commands, all = kb.list(), rows = [];
     for (const s of cmds?.list({all: true}) ?? []) {
       const recs = all.filter(e => e.command === s.name);
       if (s.label && (s.listed || recs.some(e => e.keys.length || e.custom))) rows.push({id: s.name, command: s.name, label: String(s.label), group: s.group, s, recs});
@@ -313,7 +313,7 @@ export function mount(el, ui, km, {dodo: {h, reconcile}}) {
 
   /** Advanced: the condition, as data over the app's labelled flags. An app cell (no data) is shown, not edited. */
   function condition(r, p) {
-    const ctx = km.flags, e = p.rec, base = e ? e.base : r.s?.when;
+    const ctx = ui.flags, e = p.rec, base = e ? e.base : r.s?.when;
     const stored = e ? (e.user ? km.user().add.find(x => x.id === e.id)?.when : km.user().change[e.id]?.when) : p.when;
     const mine = stored !== undefined;
     // the app's own condition must be data to start from; an app cell is shown, not edited

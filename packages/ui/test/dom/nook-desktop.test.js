@@ -2,13 +2,12 @@
 // Alt+digit, the Alt-hold badged strip over the keymap driver's hold controller, the sequence overlay beside the
 // nook, the handle's keyboard affordances, and the nook review's desktop bugs D1-D10 as regressions.
 // Every test runs on a spoofed PC and a spoofed Mac: a fresh iframe whose navigator says the platform
-// (and a fixed keyboard layout map), so its own key-bindings driver detects it. Chromium and Firefox.
+// (and a fixed keyboard layout map), so its own ui.bindings detects it. Chromium and Firefox.
 import {expect} from 'chai';
 import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
-import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -45,14 +44,14 @@ async function rig({mac = false, layout = US, cmds = [], prefs = [], hand, body 
   const win = fr.contentWindow, doc = fr.contentDocument;
   Object.defineProperty(win.navigator, 'platform', {get: () => (mac ? 'MacIntel' : 'Win32'), configurable: true});
   Object.defineProperty(win.navigator, 'keyboard', {value: {getLayoutMap: async () => new Map(Object.entries(layout))}, configurable: true});
-  const ui = install(doc), sp = commandSystem(ui), keymap = installKeymap(ui, {bindings: sp.bindings}), nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences, keymap, hint: 'auto'});
-  drivers.set(fr, [nook, keymap, sp.commands, sp.bindings, sp.flags]);
-  sp.commands.register(cmds);
-  sp.preferences.define(prefs);
+  const ui = install(doc), keymap = installKeymap(ui), nook = installNook(ui, {keymap, hint: 'auto'});
+  drivers.set(fr, [nook, keymap]);
+  ui.commands.register(cmds);
+  ui.prefs.define(prefs);
   doc.body.innerHTML = `<x3ui-nook-frame app="d"${optional ? ' optional' : ''}${hand ? ` hand="${hand}"` : ''}><main><button id="btn">A button</button>
     <input id="field"><div id="host"></div>${body}</main></x3ui-nook-frame>`;
   const f = doc.querySelector('x3ui-nook-frame');
-  expect(await until(() => f.root.querySelector('x3ui-key-hints') && sp.commands.get('quick.1')), 'keyboard layer attached').to.equal(true);
+  expect(await until(() => f.root.querySelector('x3ui-key-hints') && ui.commands.get('quick.1')), 'keyboard layer attached').to.equal(true);
   keymap.configure({holdDelay: {Alt: 40, Mod: 900}});
   await sleep(20); // the layout map resolves
   const ev = (C, type) => (init, target = doc.activeElement ?? doc.body) => {
@@ -63,7 +62,7 @@ async function rig({mac = false, layout = US, cmds = [], prefs = [], hand, body 
   const down = ev(win.KeyboardEvent, 'keydown'), up = ev(win.KeyboardEvent, 'keyup');
   const ALT = {key: 'Alt', code: 'AltLeft', altKey: true};
   return {
-    win, doc, ui, sp, keymap, nook, f, mac, down, up,
+    win, doc, ui, keymap, nook, f, mac, down, up,
     pointer: type => doc.dispatchEvent(new win.PointerEvent(type, {bubbles: true, composed: true, clientX: 10, clientY: 10})),
     /** Alt + a key, the way the platform reports it (Option mangles e.key on Mac). */
     alt: (code, pc, macKey, target) => down({key: mac ? macKey : pc, code, altKey: true}, target),
@@ -84,21 +83,21 @@ beforeEach(() => { runs.length = 0; });
 
 for (const [name, mac] of [['PC', false], ['Mac', true]]) {
   describe(`nook desktop on ${name}: default keys`, () => {
-    it('is on the platform it says it is on (the spoof reached the key-bindings driver)', async () => {
+    it('is on the platform it says it is on (the spoof reached ui.bindings)', async () => {
       const r = await rig({mac});
-      expect(r.sp.bindings.isMac).to.equal(mac);
+      expect(r.ui.bindings.isMac).to.equal(mac);
     });
 
     it('registers a remappable key for every nook surface and quick.1..9, displayed for the platform', async () => {
       const r = await rig({mac});
-      const ids = r.sp.bindings.list().map(e => e.id);
+      const ids = r.ui.bindings.list().map(e => e.id);
       for (const id of ['nook.menu', 'nook.options', 'nook.find', 'nook.keys', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `quick.${n}`)]) expect(ids, id).to.include(id);
-      const disp = n => r.sp.commands.get(n).display[0];
+      const disp = n => r.ui.commands.get(n).display[0];
       expect(disp('nook.menu')).to.equal(mac ? '⌥M' : 'Alt+M');
       expect(disp('nook.options')).to.equal(mac ? '⌥,' : 'Alt+,');
       expect(disp('nook.find')).to.equal(mac ? '⌘K' : 'Ctrl+K');
       expect(disp('quick.3')).to.equal(mac ? '⌥3' : 'Alt+3');
-      expect(r.sp.commands.get('quick.1').listed).to.equal(false, 'quick.N stay out of the palette');
+      expect(r.ui.commands.get('quick.1').listed).to.equal(false, 'quick.N stay out of the palette');
       expect(r.keymap.app).to.equal('d', 'the user\'s remaps for this app are loaded');
     });
 
@@ -171,7 +170,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
 
     it('Alt+digit on a range preference: a readout the arrows step (Shift ×10, Home/End); letting go of Alt sets it, Escape reverts', async () => {
       const r = await rig({mac, prefs: [{id: 'p.vol', label: 'Volume', icon: 'volume', quick: 90, type: 'range', min: 0, max: 100, step: 1, default: 50}]});
-      const vol = r.sp.preferences.cell('p.vol');
+      const vol = r.ui.prefs.cell('p.vol');
       const one = digit(1);
       r.alt(one.code, one.pc, one.mac);
       expect(await until(() => r.card()?.dataset.kind === 'hint' && r.shown())).to.equal(true);
@@ -305,7 +304,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
   describe(`nook desktop on ${name}: sequences, handle, modals, lifecycle`, () => {
     it('a pending sequence shows its candidates beside the nook and waits for the next key (review D9)', async () => {
       const r = await rig({mac, cmds: [{name: 'go.deck', label: 'Go to deck', keys: ['G D'], run: () => runs.push(['go.deck'])}]});
-      expect(r.sp.bindings.configure().sequenceTimeout).to.equal(Infinity);
+      expect(r.ui.bindings.configure().sequenceTimeout).to.equal(Infinity);
       r.down({key: 'g', code: 'KeyG'}, r.doc.body);
       expect(await until(() => r.hints().matches(':popover-open'))).to.equal(true);
       expect(r.hints().dataset.anchoredBy).to.equal('nook');
@@ -328,7 +327,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(r.shown()).to.equal(false);
       r.altUp();
       expect(runs).to.deep.equal([]);
-      expect(r.sp.commands.get('nook.toggle').enabled).to.equal(true);
+      expect(r.ui.commands.get('nook.toggle').enabled).to.equal(true);
     });
 
 
@@ -357,15 +356,15 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       const r = await rig({mac, cmds: three()});
       r.f.setPref({enabled: false});
       expect(await until(() => !r.hints())).to.equal(true);
-      expect(r.sp.bindings.configure().sequenceTimeout).to.equal(1500);
+      expect(r.ui.bindings.configure().sequenceTimeout).to.equal(1500);
       const d = digit(1);
       expect(r.alt(d.code, d.pc, d.mac).defaultPrevented).to.equal(false);
       r.f.setPref({enabled: true});
       expect(await until(() => r.hints())).to.equal(true);
       r.f.remove();
-      for (const n of ['nook.find', 'nook.keys', 'quick.1', 'quick.9']) expect(r.sp.commands.has(n), n).to.equal(false);
-      expect(r.sp.bindings.configure().sequenceTimeout).to.equal(1500);
-      expect(r.sp.bindings.list().some(e => e.id === 'nook.menu' && e.keys.length)).to.equal(false);
+      for (const n of ['nook.find', 'nook.keys', 'quick.1', 'quick.9']) expect(r.ui.commands.has(n), n).to.equal(false);
+      expect(r.ui.bindings.configure().sequenceTimeout).to.equal(1500);
+      expect(r.ui.bindings.list().some(e => e.id === 'nook.menu' && e.keys.length)).to.equal(false);
     });
   });
 
@@ -436,14 +435,14 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
 
     it('D7/D8: Find goes to search when loaded (its top-hit and paint rules are tested in search.test.js)', async () => {
       const r = await rig({mac});
-      const searchKeys = () => r.sp.bindings.list().filter(e => e.keys.includes('Mod+K')).map(e => e.id);
+      const searchKeys = () => r.ui.bindings.list().filter(e => e.keys.includes('Mod+K')).map(e => e.id);
       expect(searchKeys()).to.include('nook.find');
-      expect(r.sp.bindings.list().find(e => e.id === 'nook.find').priority).to.be.below(-10, 'below the palette and search');
+      expect(r.ui.bindings.list().find(e => e.id === 'nook.find').priority).to.be.below(-10, 'below the palette and search');
     });
 
     it('D9: (see the sequence test above) no timeout while the overlay can show', async () => {
       const r = await rig({mac});
-      expect(r.sp.bindings.configure().sequenceTimeout).to.equal(Infinity);
+      expect(r.ui.bindings.configure().sequenceTimeout).to.equal(Infinity);
     });
 
     it('D10: slot N keeps its meaning while an item\'s `when` flips (dimmed in place, says why)', async () => {
@@ -476,7 +475,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       r.down({key: 'g', code: 'KeyG'}, r.doc.body);
       await sleep(700);
       expect(r.f.root.querySelector('x3ui-key-hints'), 'no sequence hints').to.equal(null);
-      expect(r.sp.bindings.configure().sequenceTimeout, 'the sequence is back on the ordinary timeout: nothing waits for a hint').to.equal(1500);
+      expect(r.ui.bindings.configure().sequenceTimeout, 'the sequence is back on the ordinary timeout: nothing waits for a hint').to.equal(1500);
       r.down({key: 'Escape', code: 'Escape'}, r.doc.body);
       r.f.setPref({holdHints: true});
       expect(await until(() => r.hints() !== null)).to.equal(true);
@@ -544,7 +543,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(labels()).to.deep.equal(['1', '2', '3']);
       r.altUp();
       await until(() => !r.shown());
-      r.sp.bindings.remap('quick.1', 'Ctrl+9');
+      r.ui.bindings.remap('quick.1', 'Ctrl+9');
       r.altDown();
       expect(await until(r.shown)).to.equal(true);
       const [one, two] = labels();
@@ -552,7 +551,7 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(two).to.equal('2');
       r.altUp();
       await until(() => !r.shown());
-      r.sp.bindings.remap('quick.1', null);
+      r.ui.bindings.remap('quick.1', null);
       r.altDown();
       expect(await until(r.shown)).to.equal(true);
       expect(labels()[0]).to.equal('1');

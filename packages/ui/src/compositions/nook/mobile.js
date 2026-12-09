@@ -117,11 +117,11 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const nOf = v => (v.y < 0 ? 'u' : v.y > 0 ? 'd' : v.x > 0 ? 'r' : 'l');
 
 export default function attach(nook) {
-  const ui = uiOf(nook), win = ui.win, doc = ui.doc, T = (s, p) => nook.t(s, p), fl = nook.preferences.fields;
+  const ui = uiOf(nook), win = ui.win, doc = ui.doc, T = (s, p) => nook.t(s, p), fl = nook.fields;
   let layer = null;
   const offs = [];
   // swipe sensitivity and vibration are preferences; a touch layer attached on a device without a touch screen adds them
-  const S = nook.preferences, add = ['sensitivity', 'haptics'].filter(k => S && !S.field(`nook.${k}`)).map(k => nook.preferenceDefs[k]);
+  const S = ui.prefs, add = ['sensitivity', 'haptics'].filter(k => !S.field(`nook.${k}`)).map(k => nook.preferenceDefs[k]);
   if (add.length) offs.push(S.define(add));
 
   const own = sheets.get(doc) ?? (() => { const s = new win.CSSStyleSheet(); s.replaceSync(CSS); sheets.set(doc, s); return s; })();

@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createCommands} from '../../src/command-system/commands.js';
-import {createFlags, all, not} from '../../src/command-system/app-context-flags.js';
+import {createCommands} from '../../src/core/commands.js';
+import {createFlags, all, not} from '../../src/core/flags.js';
 import {cell, derive} from '../../src/internal/cells.js';
-import {createKeys} from '../../src/command-system/key-bindings.js';
+import {createKeys} from '../../src/core/bindings.js';
 import {DEV} from '#dev';
 
 // No DOM: the registry runs against a fresh flags and a recording stand-in for ui.keys
@@ -308,22 +308,6 @@ test('invalid definitions throw: a command holds no value (no kind, value, check
   assert.throws(() => c.register({name: 'x', params: {id: 'a'}}), /params.*list of fields/);
 });
 
-test('asSource lists only listed commands with labels and memoises per change', async () => {
-  const {c} = make();
-  c.register({name: 'a', label: 'Alpha', aliases: ['first']});
-  c.register({name: 'b', label: 'Hidden', listed: false});
-  c.register({name: 'c'});
-  const src = c.asSource();
-  const d1 = src.documents();
-  assert.deepEqual(d1.map(d => d.id), ['a']);
-  assert.match(d1[0].keywords, /first/);
-  assert.equal(src.documents(), d1);
-  await tick();
-  c.register({name: 'd', label: 'Delta'});
-  await tick();
-  assert.deepEqual(src.documents().map(d => d.id), ['a', 'd']);
-});
-
 test('a layer rule: under a modal, only commands of that layer (or overLayers) are available', () => {
   const dialog = {contains: () => false}, other = {contains: () => false};
   const layers = Object.assign(new EventTarget(), {
@@ -391,8 +375,6 @@ test('without bindings: no shortcuts; without flags: `when` still works (it is a
   let s = c.get('a');
   assert.equal(s.enabled, false);
   assert.deepEqual([s.keys, s.display, s.whenLabels], [[], [], ['Editor ready']]);
-  assert.equal(c.bindings, null);
-  assert.equal(c.flags, null);
   ok.setValue(true);
   s = c.get('a');
   assert.equal(s.enabled, true);

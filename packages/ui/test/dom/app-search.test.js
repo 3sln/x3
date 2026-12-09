@@ -3,15 +3,13 @@ import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {lexical, install as installSearch} from '../../src/compositions/app-search/index.js';
 import {semantic, hybrid} from '../../src/compositions/app-search/engines.js';
-import {commandSystem} from './command-system.js';
 import {cell, derive} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 
 const ui = install(document);
-const sp = commandSystem(ui);
-const search = installSearch(ui, {commands: sp.commands});
+const search = installSearch(ui);
 const cleanup = [];
 const made = [];
 afterEach(() => {
@@ -22,7 +20,7 @@ afterEach(() => {
 });
 
 const provide = s => { cleanup.push(search.provide(s)); return s; };
-const command = (name, def) => { cleanup.push(sp.commands.register({name, label: name, ...def})); };
+const command = (name, def) => { cleanup.push(ui.commands.register({name, label: name, ...def})); };
 const mk = (o = {}) => {
   const accepted = [];
   const p = search.pick({announce: 20, onPick: (row, meta) => accepted.push({id: row.id, ...meta}), ...o});
@@ -50,19 +48,28 @@ const books = [
 describe('search: the registry', () => {
   it('install(ui) returns the search driver and defines <x3ui-app-search>; ui gains nothing', () => {
     expect(search.provide).to.be.a('function');
-    expect(installSearch(ui, {commands: sp.commands})).to.equal(search);
+    expect(installSearch(ui)).to.equal(search);
     expect('search' in ui).to.equal(false);
     expect(customElements.get('x3ui-app-search')).to.be.a('function');
+  });
+
+  it('ui.prefs is a source from the start: preferences are searchable with no provide()', async () => {
+    expect(search.sources().map(s => s.id)).to.include('preferences');
+    cleanup.push(ui.prefs.define({id: 't.contrast', label: 'High contrast', type: 'toggle', default: false}));
+    const p = mk();
+    p.open('contrast');
+    expect(await until(() => titles(p).includes('High contrast'))).to.equal(true);
   });
 
   it('the same id stacks: the newest is live, disposing pops back to the one beneath', () => {
     const a = search.provide({id: 'dup', label: 'A', search: () => []});
     const b = search.provide({id: 'dup', label: 'B', search: () => []});
-    expect(search.sources().map(s => s.label)).to.deep.equal(['B']);
+    const dup = () => search.sources().filter(s => s.id === 'dup'); // the built-in preferences source is there too
+    expect(dup().map(s => s.label)).to.deep.equal(['B']);
     b();
-    expect(search.sources().map(s => s.label), 'popped back to A').to.deep.equal(['A']);
+    expect(dup().map(s => s.label), 'popped back to A').to.deep.equal(['A']);
     a();
-    expect(search.sources()).to.deep.equal([]);
+    expect(dup()).to.deep.equal([]);
     b(); // disposing twice is harmless
   });
 
@@ -208,7 +215,7 @@ describe('search: engines', () => {
 describe('search: commands, top hit and ">"', () => {
   it('the top hit comes only from available commands, and is there at the first paint', async () => {
     command('t.zoom', {label: 'Zoom to fit', run() {}});
-    command('t.zoomed', {label: 'Zoom everything', when: sp.flags.cell('never.true'), run() {}});
+    command('t.zoomed', {label: 'Zoom everything', when: ui.flags.cell('never.true'), run() {}});
     await sleep(10);
     const p = mk({commands: true});
     p.open();
@@ -221,7 +228,7 @@ describe('search: commands, top hit and ">"', () => {
   });
 
   it('a command that is not available never becomes the top hit even with an exact title', async () => {
-    command('t.exact', {label: 'Exact', when: sp.flags.cell('never.true'), run() {}});
+    command('t.exact', {label: 'Exact', when: ui.flags.cell('never.true'), run() {}});
     await sleep(10);
     const p = mk({commands: true});
     p.open('Exact');
@@ -264,7 +271,7 @@ describe('search: commands, top hit and ">"', () => {
   });
 
   it('closed and opened again in the same turn (before the dialog\'s close event), it still finds commands', async () => {
-    cleanup.push(sp.commands.register({name: 't.go', label: 'Go there', run() {}}));
+    cleanup.push(ui.commands.register({name: 't.go', label: 'Go there', run() {}}));
     const p = mk({commands: true, presentation: 'dialog'});
     for (let i = 0; i < 4; i++) {
       p.open('>go there');
@@ -276,9 +283,9 @@ describe('search: commands, top hit and ">"', () => {
   it('accepting a command runs it with source "search" and closes; a command row never shows a switch, only its label', async () => {
     const ran = [];
     const on = cell(false);
-    cleanup.push(sp.commands.register({name: 't.go', label: 'Go there', run: () => { ran.push('go'); }}));
-    cleanup.push(sp.commands.register({name: 't.flag', label: derive([on], v => (v ? 'Unflag it' : 'Flag it')), run: () => { on.update(v => !v); ran.push('flag'); }}));
-    sp.commands.addEventListener('invoke', e => ran.push(e.detail.source), {once: true});
+    cleanup.push(ui.commands.register({name: 't.go', label: 'Go there', run: () => { ran.push('go'); }}));
+    cleanup.push(ui.commands.register({name: 't.flag', label: derive([on], v => (v ? 'Unflag it' : 'Flag it')), run: () => { on.update(v => !v); ran.push('flag'); }}));
+    ui.commands.addEventListener('invoke', e => ran.push(e.detail.source), {once: true});
     const p = mk({commands: true, presentation: 'dialog'});
     p.open('>flag');
     expect(await until(() => titles(p).includes('Flag it'))).to.equal(true);
@@ -288,7 +295,7 @@ describe('search: commands, top hit and ">"', () => {
     key(p, 'Enter');
     expect(await until(() => on.getValue() === true), 'it ran').to.equal(true);
     expect(await until(() => !p.isOpen), 'and closed').to.equal(true);
-    expect(sp.commands.get('t.flag').label, 'the label follows the app\'s cell').to.equal('Unflag it');
+    expect(ui.commands.get('t.flag').label, 'the label follows the app\'s cell').to.equal('Unflag it');
     p.open('>go there');
     expect(await until(() => titles(p).includes('Go there'))).to.equal(true);
     key(p, 'Enter');
@@ -354,7 +361,7 @@ describe('app search: <x3ui-app-search> and search.open()', () => {
     const host = mount('<x3ui-app-search style="display:none" keys="Mod+Alt+F7"></x3ui-app-search>');
     let opened = 0;
     command('palette.open', {label: 'Palette', run() { opened++; }});
-    await sp.commands.invoke('appSearch.open');
+    await ui.commands.invoke('appSearch.open');
     expect(opened).to.equal(1);
     host.remove();
   });
@@ -376,22 +383,22 @@ describe('app search: <x3ui-app-search> and search.open()', () => {
   it('`keys` registers a command that focuses the field; removing the element unregisters it', async () => {
     const host = mount('<x3ui-app-search keys="Mod+Alt+F9" id="finder"></x3ui-app-search>');
     const el = host.querySelector('x3ui-app-search');
-    expect(sp.commands.has('appSearch.open.finder')).to.equal(true);
-    await sp.commands.invoke('appSearch.open.finder');
+    expect(ui.commands.has('appSearch.open.finder')).to.equal(true);
+    await ui.commands.invoke('appSearch.open.finder');
     expect(el.pick.input.getRootNode().activeElement).to.equal(el.pick.input);
     host.remove();
-    expect(sp.commands.has('appSearch.open.finder')).to.equal(false);
+    expect(ui.commands.has('appSearch.open.finder')).to.equal(false);
     expect(document.querySelectorAll('div[data-x3-surface]').length, 'the pick is disposed with the element').to.equal(0);
   });
 
   it('two elements with the same name stack: removing the second does not orphan the first', async () => {
     const a = mount('<x3ui-app-search keys="Mod+Alt+F8"></x3ui-app-search>');
     const b = mount('<x3ui-app-search keys="Mod+Alt+F8"></x3ui-app-search>');
-    expect(sp.commands.depth('appSearch.open')).to.equal(2);
+    expect(ui.commands.depth('appSearch.open')).to.equal(2);
     b.remove();
-    expect(sp.commands.has('appSearch.open'), 'the first is still live').to.equal(true);
+    expect(ui.commands.has('appSearch.open'), 'the first is still live').to.equal(true);
     a.remove();
-    expect(sp.commands.has('appSearch.open')).to.equal(false);
+    expect(ui.commands.has('appSearch.open')).to.equal(false);
   });
 
   it('presentation="dialog" opens a modal from open(); Escape closes', async () => {
@@ -493,7 +500,7 @@ describe('search: round-1 trial fixes', () => {
     const host = mount('<x3ui-app-search keys="Mod+Alt+F8"></x3ui-app-search><button id="from">from</button>');
     const el = host.querySelector('x3ui-app-search');
     host.querySelector('#from').focus();
-    await sp.commands.invoke('appSearch.open');
+    await ui.commands.invoke('appSearch.open');
     expect(el.pick.input.getRootNode().activeElement).to.equal(el.pick.input);
     type(el.pick, 'o');
     await sleep(20);
@@ -507,7 +514,7 @@ describe('search: round-1 trial fixes', () => {
     const f = document.body.appendChild(document.createElement('iframe'));
     f.style.cssText = 'width:390px;height:600px;border:0';
     cleanup.push(() => f.remove());
-    const u = install(f.contentDocument), s = commandSystem(u), srch = installSearch(u, {commands: s.commands});
+    const u = install(f.contentDocument), srch = installSearch(u);
     f.contentWindow.matchMedia = q => ({matches: /coarse/.test(q), addEventListener() {}, removeEventListener() {}});
     cleanup.push(srch.provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0}));
     f.contentDocument.body.innerHTML = '<x3ui-app-search keys=""></x3ui-app-search>';
@@ -555,7 +562,7 @@ describe('search: round-2 trial fixes', () => {
     const el = mount('<x3ui-app-search keys="Mod+Alt+F8"></x3ui-app-search>').querySelector('x3ui-app-search');
     const btn = shadowOpener();
     btn.focus();
-    await sp.commands.invoke('appSearch.open');
+    await ui.commands.invoke('appSearch.open');
     expect(deep()).to.equal(el.pick.input);
     type(el.pick, 'o');
     await sleep(20);
@@ -590,7 +597,7 @@ describe('search: round-2 trial fixes', () => {
     const f = document.body.appendChild(document.createElement('iframe'));
     f.style.cssText = 'width:844px;height:390px;border:0';
     cleanup.push(() => f.remove());
-    const u = install(f.contentDocument), s = commandSystem(u), srch = installSearch(u, {commands: s.commands});
+    const u = install(f.contentDocument), srch = installSearch(u);
     f.contentWindow.matchMedia = q => ({matches: /coarse/.test(q), addEventListener() {}, removeEventListener() {}});
     cleanup.push(srch.provide({id: 'a', label: 'A', search: () => [{id: 1, title: 'one'}], minQuery: 0}));
     f.contentDocument.body.innerHTML = '<x3ui-app-search keys=""></x3ui-app-search>';

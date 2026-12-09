@@ -5,7 +5,6 @@ import {sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installSearch} from '../../src/compositions/app-search/index.js';
-import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -13,9 +12,8 @@ const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestA
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document, {app: 'grid'});
-const sp = commandSystem(ui);
-const search = installSearch(ui, {commands: sp.commands});
-const nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences, search});
+const search = installSearch(ui);
+const nook = installNook(ui, {search});
 const made = [], offs = [];
 const menuOf = f => f.root.querySelector('x3ui-popover.menu');
 const tiles = f => [...menuOf(f).querySelectorAll('.tile')];
@@ -25,7 +23,7 @@ const head = (f, sel) => menuOf(f)?.querySelector('.pk > div')?.shadowRoot?.quer
 const found = f => [...(menuOf(f)?.querySelector('.pk > div')?.shadowRoot.querySelectorAll('.row') ?? [])];
 const key = (el, k, init = {}) => el.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true, ...init}));
 const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
-const preference = id => sp.preferences.cell(id).getValue();
+const preference = id => ui.prefs.cell(id).getValue();
 
 function mount() {
   const f = document.createElement('x3ui-nook-frame');
@@ -40,19 +38,19 @@ const playing = cell(false);
 const ran = [];
 function sample() {
   // Mute and Speed are preferences with `quick`: nook items in their group that keep their fast paths
-  offs.push(sp.preferences.define([
+  offs.push(ui.prefs.define([
     {id: 'p.mute', type: 'toggle', label: 'Mute', icon: 'volume', group: 'Playback', quick: {rank: 80, when: playing}, default: false},
     {id: 'p.speed', type: 'choice', label: 'Speed', icon: 'bold', group: 'Playback', quick: {rank: 70, when: playing}, default: '1',
       options: [{value: '1', label: '1x'}, {value: '1.5', label: '1.5x'}, {value: '2', label: '2x'}]},
   ]));
-  offs.push(sp.commands.register([
+  offs.push(ui.commands.register([
     {name: 'p.toggle', label: 'Play', icon: 'play', group: 'Playback', quick: {rank: 90, when: playing}, run() { ran.push('play'); }},
     {name: 'l.find', label: 'Find a book', description: 'Search the library by title', icon: 'search', group: 'Library', quick: {rank: 90, when: cellNot(playing)}, run() { ran.push('find'); }},
     {name: 'l.sort', label: 'Sort', icon: 'sort', group: 'Library', quick: {rank: 80, when: cellNot(playing)}, run() { ran.push('sort'); }},
     {name: 'a.theme', label: 'Theme', icon: 'star', group: 'App', quick: 10, keys: ['Alt+S'], run() { ran.push('theme'); }},
     {name: 'a.about', label: 'About this app', group: 'App', description: 'Version and licences', run() { ran.push('about'); }}, // no icon: always labelled
   ]));
-  offs.push(sp.commands.group('Playback', {icon: 'play'}), sp.commands.group('Library', {icon: 'library'}));
+  offs.push(ui.commands.group('Playback', {icon: 'play'}), ui.commands.group('Library', {icon: 'library'}));
 }
 // a Cell<boolean> that follows another one, negated (the protocol: onDirty and getValue)
 function cellNot(c) { return {onDirty: fn => c.onDirty(fn), getValue: () => !c.getValue(), hasValue: () => true}; }
@@ -138,7 +136,7 @@ describe('nook menu: the grid', () => {
 
   it('an unavailable tile stays in place, dimmed, and says why', async () => {
     const off = cell('Offline');
-    offs.push(sp.commands.register({name: 'x.sync', label: 'Sync', icon: 'refresh', group: 'App', disabled: off, run() { ran.push('sync'); }}));
+    offs.push(ui.commands.register({name: 'x.sync', label: 'Sync', icon: 'refresh', group: 'App', disabled: off, run() { ran.push('sync'); }}));
     const {f} = await open();
     const t = tile(f, 'x.sync');
     expect(t.getAttribute('aria-disabled')).to.equal('true');
@@ -227,8 +225,8 @@ describe('nook menu: the keyboard', () => {
 
   it('Mod+K focuses the menu\'s own search while it is open', async () => {
     const {f} = await open();
-    expect(sp.commands.get('nook.find')?.keys).to.include('Mod+K');
-    await sp.commands.invoke('nook.find');
+    expect(ui.commands.get('nook.find')?.keys).to.include('Mod+K');
+    await ui.commands.invoke('nook.find');
     expect(await until(() => deep() === menuOf(f).querySelector('.pk > div').shadowRoot.querySelector('input'))).to.equal(true);
   });
 });
@@ -240,7 +238,7 @@ describe('nook menu: trial round 2', () => {
     const {f} = await open();
     await sleep(700);
     expect(tipUp(), 'opened by the keyboard: nothing named until a key moves on').to.equal(false);
-    await sp.commands.invoke('nook.find');
+    await ui.commands.invoke('nook.find');
     expect(await until(() => deep() === menuOf(f).querySelector('.pk > div').shadowRoot.querySelector('input'))).to.equal(true);
     const input = deep();
     input.value = 'x';
@@ -276,20 +274,19 @@ describe('nook menu: trial round 2', () => {
     expect(tile(f, 'nook.options'), 'no tile').to.equal(undefined);
     expect(head(f, '.opt'), 'the header button').to.not.equal(null);
     expect(tile(f, 'nook.move').firstChild.getAttribute('key')).to.equal('move');
-    expect(sp.commands.get('nook.options'), 'still a command (the palette, the keymap)').to.be.ok;
-    expect(sp.commands.get('nook.toggle'), 'an optional nook has its on/off command').to.be.ok;
-    expect(sp.commands.get('nook.enabled'), 'nook.enabled is a preference only').to.equal(null);
+    expect(ui.commands.get('nook.options'), 'still a command (the palette, the keymap)').to.be.ok;
+    expect(ui.commands.get('nook.toggle'), 'an optional nook has its on/off command').to.be.ok;
+    expect(ui.commands.get('nook.enabled'), 'nook.enabled is a preference only').to.equal(null);
   });
 });
 
 describe('nook menu: the app\'s search inside it', () => {
   const SIZES = [{value: 's', label: 'Small'}, {value: 'm', label: 'Medium'}, {value: 'l', label: 'Large'}];
   it('detailed results: icon, name, details (group with its icon, description), shortcut; a plain command closes and runs; a preference is changed right in the row', async () => {
-    offs.push(sp.preferences.define([
+    offs.push(ui.prefs.define([
       {id: 'reader.size', label: 'Text size', group: 'Reading', type: 'choice', options: SIZES, default: 'm', keywords: ['font']},
       {id: 'reader.justify', label: 'Justify text', group: 'Reading', type: 'toggle', default: false},
     ]));
-    offs.push(search.provide(sp.preferences.source()));
     const {f} = await open();
     const input = menuOf(f).querySelector('.pk > div').shadowRoot.querySelector('input');
     const type = text => { input.value = text; input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true})); };
@@ -456,7 +453,7 @@ describe('quick items by context', () => {
     await frames(3);
     expect(f.quick().map(s => s.name)).to.deep.equal(['p.toggle', 'p.mute', 'p.speed', 'a.theme']);
     const before = f.quick().map(s => s.name);
-    await sp.preferences.set('p.mute', true); // a value change that is not a context change
+    await ui.prefs.set('p.mute', true); // a value change that is not a context change
     await frames(3);
     expect(f.quick().map(s => s.name)).to.deep.equal(before);
     playing.setValue(false);
@@ -466,7 +463,7 @@ describe('quick items by context', () => {
 
   it('an unavailable item keeps its slot; the strip and the menu\'s quick items agree', async () => {
     const down = cell('Offline');
-    offs.push(sp.commands.register({name: 'q.sync', label: 'Sync', icon: 'refresh', group: 'App', quick: 95, disabled: down, run() {}}));
+    offs.push(ui.commands.register({name: 'q.sync', label: 'Sync', icon: 'refresh', group: 'App', quick: 95, disabled: down, run() {}}));
     const {f} = await open();
     expect(f.quick().map(s => s.name)[0]).to.equal('q.sync');
     expect(tile(f, 'q.sync', true).getAttribute('aria-disabled')).to.equal('true');

@@ -1,108 +1,15 @@
-// The field schema shared by preferences, command params and binding-record args. DOM-free, so the rules run
-// under Node: built-in types (validate, format, parse), the presentation fallbacks and the default resolver.
-//
-//   field = {id, label, type, default?, description?, options?, min?, max?, step?, format?, control?}
-//   type  = {validate?(value, field) -> null | reason, format?(value, field) -> text, parse?(text, field) -> value | undefined,
-//            controls: {[presentation]: control}}
-//
-// `label`, `description`, `options`, `min`, `max` and `default` may be cells (the Cell protocol); `format` and
-// `control` are functions. `resolved(field)` reads `min` and `max` now, for code that needs numbers.
-import {DEV} from '#dev';
-import {isCell, ready} from '../../internal/cells.js';
+// The adaptive fields' presentation rules, DOM-free, so they run under Node: the presentation fallbacks, the default
+// resolver and the fast paths' geometry. The field schema itself (types, validate, format, parse) is core's
+// (core/fields.js): `ui.prefs` and `ui.commands` validate with it, and this composition adds each type's controls.
+export {BUILTIN, read, resolved} from '../../core/fields.js';
 
 export const PRESENTATIONS = ['inline', 'panel', 'step', 'strip', 'drag', 'hint'];
 
 /** What to try, in order, when a field's type has no control for a presentation. `step` never falls back to an element. */
 export const FALLBACK = {drag: ['strip', 'panel', 'step'], strip: ['panel', 'step'], hint: ['step', 'panel'], step: [], panel: ['inline'], inline: ['panel']};
 
-/** A cell's value, or a plain value; undefined while a cell has none or throws. */
-export const read = v => { try { return isCell(v) ? (ready(v) ? v.getValue() : undefined) : v; } catch { return undefined; } };
-
-const num = v => typeof v === 'number' && Number.isFinite(v);
-const same = (a, b) => Object.is(a, b) || String(a) === String(b);
-const optionsOf = f => read(f.options) ?? [];
-const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-// A built-in reason: the English text, carrying its message id (scope x3ui.pick), params and singular form, so the
-// fields driver shows it translated.
-const why = (id, p, one) => Object.assign(new String(p ? (p.count === 1 ? one : id).replace(/\{#?(\w*)\}/g, (_, k) => p[k || 'count']) : id), {id, p, one});
-const within = (v, f) => !(v < f.min) && !(v > f.max);
-const hex = t => {
-  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(t).trim());
-  return m ? `#${(m[1].length === 3 ? m[1].replace(/./g, c => c + c) : m[1]).toLowerCase()}` : undefined;
-};
-
-/** The built-in types (their controls are added by the fields driver). */
-export const BUILTIN = {
-  toggle: {
-    validate: v => (typeof v === 'boolean' ? null : why('not on or off')),
-    parse: t => (/^(1|true|on|yes)$/i.test(t) ? true : /^(0|false|off|no)$/i.test(t) ? false : undefined),
-  },
-  choice: {
-    validate: (v, f) => (optionsOf(f).some(o => same(o.value, v)) ? null : why('not one of the options')),
-    format: (v, f) => String(read(optionsOf(f).find(o => same(o.value, v))?.label) ?? v ?? ''),
-    parse: (t, f) => optionsOf(f).find(o => String(o.value) === t || fold(read(o.label)) === fold(t))?.value,
-  },
-  range: {
-    validate: (v, f) => (num(v) && within(v, f) ? null : why('out of range')),
-    parse: t => (String(t).trim() ? Number(t) : undefined),
-  },
-  number: {
-    validate: (v, f) => (num(v) && within(v, f) ? null : why(num(f.min) && num(f.max) ? 'enter a number from {min} to {max}' : num(f.min) ? 'enter a number of {min} or more' : num(f.max) ? 'enter a number of {max} or less' : 'enter a number', f)),
-    parse: t => (String(t).trim() ? Number(t) : undefined),
-  },
-  text: {
-    validate: (v, f) => (typeof v !== 'string' ? why('not text') : f.maxLength != null && v.length > f.maxLength ? why('use at most {#} characters', {count: f.maxLength}, 'use at most {#} character') : null),
-    parse: t => String(t),
-  },
-  color: {
-    validate: v => (hex(v) === v ? null : why('not a #rrggbb colour')),
-    parse: hex,
-  },
-};
-
-/** `null` when `value` suits `field` (of `type`), else a short reason. */
-export function validate(type, field, value) {
-  if (value === undefined) return 'no value';
-  try { return type?.validate?.(value, field) || null; } catch (e) { return String(e?.message ?? e); }
-}
-
-/** A value as text: the field's own `format`, else its type's, else `String(value)`. */
 /** The widest readout a range can show (its ends and one step in from each), so the readout can reserve its width. */
 export const widest = (f, fmt) => [f.min, f.max, f.min + (f.step ?? 1), f.max - (f.step ?? 1)].map(v => fmt(f, v)).reduce((a, b) => (b.length > a.length ? b : a));
-
-export function format(type, field, value) {
-  try { return String(field.format ? field.format(value) : type?.format ? type.format(value, field) : value ?? ''); } catch { return String(value ?? ''); }
-}
-
-/** Text to a value of the field's type, or undefined when it does not parse or validate. */
-export function parse(type, field, text) {
-  let v;
-  try { v = type?.parse ? type.parse(String(text), field) : text; } catch { return undefined; }
-  return v === undefined || validate(type, field, v) ? undefined : v;
-}
-
-const STATE = ['label', 'description', 'options', 'min', 'max'];
-/** The field with its `min` and `max` read now (a slider over a media position has a cell for `max`). */
-export const resolved = f => (isCell(f?.min) || isCell(f?.max) ? {...f, min: read(f.min), max: read(f.max)} : f);
-/**
- * Development check of a field definition against the registered `types` (a Map). Throws a TypeError naming
- * the field. Production builds skip it.
- */
-export function check(field, types) {
-  if (!DEV) return field;
-  const at = `@3sln/ui/adaptive-fields: field ${JSON.stringify(field?.id)}`;
-  if (!field || typeof field.id !== 'string' || !field.id) throw new TypeError('@3sln/ui/adaptive-fields: a field needs a string id');
-  const type = types.get(field.type);
-  if (!type) throw new TypeError(`${at}: unknown type ${JSON.stringify(field.type)} (known: ${[...types.keys()].join(', ')})`);
-  for (const k of STATE) if (typeof field[k] === 'function') throw new TypeError(`${at}: ${k} is a cell or a constant, not a function`);
-  if (field.type === 'choice' && !(Array.isArray(field.options) || isCell(field.options))) throw new TypeError(`${at}: a choice needs options [{value, label}] (or a cell of them)`);
-  if (field.type === 'range' && !((num(field.min) || isCell(field.min)) && (num(field.max) || isCell(field.max)))) throw new TypeError(`${at}: a range needs a numeric min and max (or cells of them)`);
-  if (field.default !== undefined && !isCell(field.default) && (field.type !== 'choice' || ready(field.options)) && !isCell(field.min) && !isCell(field.max)) {
-    const why = validate(type, field, field.default);
-    if (why) throw new TypeError(`${at}: default ${JSON.stringify(field.default)} is ${why}`);
-  }
-  return field;
-}
 
 /**
  * The fast paths' tunables, in CSS px, ms and option counts: one object, read live, so tuning is data (the nook

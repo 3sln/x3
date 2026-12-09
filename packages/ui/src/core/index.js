@@ -9,3 +9,5 @@ export {install, KEY as REGISTRY_KEY, BREAKPOINTS} from './install.js';
 export {normCss, baseCss, styleText} from './sheets.js';
 export {registerSet as registerIconSet, define as defineIcon} from './icons-registry.js';
 export {fillMenu} from './menu.js';
+export {all, any, not, holds, chips, compare, toData} from './flags.js';
+export {localStore, memoryStore} from './stores.js';

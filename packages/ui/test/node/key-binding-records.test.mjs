@@ -2,9 +2,9 @@
 // (add, change, remove, reset), saved per app as data. DOM-free: keys, commands, flags and keymap under Node.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createKeys} from '../../src/command-system/key-bindings.js';
-import {createCommands} from '../../src/command-system/commands.js';
-import {createFlags, all, any, not, toData} from '../../src/command-system/app-context-flags.js';
+import {createKeys} from '../../src/core/bindings.js';
+import {createCommands} from '../../src/core/commands.js';
+import {createFlags, all, any, not, toData} from '../../src/core/flags.js';
 import {createKeymap} from '../../src/compositions/keymap/index.js';
 import {storageKey, parseLayer} from '../../src/compositions/keymap/store.js';
 import {cell, derive} from '../../src/internal/cells.js';
@@ -23,9 +23,9 @@ function rig({app = 'app'} = {}) {
   const keys = createKeys({platform: false, window: {}});
   const commands = createCommands({bindings: keys, flags: ctx, i18n: null});
   const storage = memory();
-  const ui = {win: globalThis, doc: {}, layers: {blocking: false}, app};
-  const km = createKeymap(ui, {commands, storage});
-  return {ctx, keys, commands, km, storage};
+  const ui = {win: globalThis, doc: {}, layers: {blocking: false}, app, bindings: keys, flags: ctx, commands};
+  const km = createKeymap(ui, {storage});
+  return {ctx, keys, commands, km, storage, ui};
 }
 
 test('a command\'s keys are its default record; `{keys, args}` entries are records of their own', async () => {
@@ -126,7 +126,7 @@ test('user layer: a default record can be removed and reset; reset() restores ev
 });
 
 test('user conditions are data over the app\'s flags, saved and rebuilt on load', async () => {
-  const {ctx, keys, commands, km, storage} = rig();
+  const {ctx, keys, commands, km, storage, ui} = rig();
   ctx.define('editor.focused', {label: 'Editor is focused'}).define('reading', {label: 'Reading'});
   km.load('app');
   let n = 0;
@@ -142,7 +142,7 @@ test('user conditions are data over the app\'s flags, saved and rebuilt on load'
   keys.handle(key('b', {ctrlKey: true})); await tick();
   assert.equal(n, 1);
   // a new driver over the same storage rebuilds the condition from the data
-  const again = createKeymap({win: globalThis, doc: {}, layers: {blocking: false}}, {commands, storage});
+  const again = createKeymap(ui, {storage});
   ctx.set('editor.focused', false);
   km.dispose();
   again.load('app');
@@ -168,15 +168,6 @@ test('user records with args: a payload for the command\'s params', async () => 
   keys.handle(key('=', {altKey: true, code: 'Equal'})); await tick();
   assert.deepEqual([sort.getValue(), size.getValue()], ['date', 5]);
   assert.deepEqual(keys.keysOf('sort'), [], 'records with args do not count as the command\'s own shortcut');
-});
-
-test('a saved condition is dropped without a flags driver', () => {
-  const keys = createKeys({platform: false, window: {}});
-  const storage = memory();
-  storage.setItem(storageKey('app'), JSON.stringify({v: 1, change: {a: {when: 'x'}}, add: [{id: 'user:1', command: 'c', keys: ['L'], when: 'x'}]}));
-  const km = createKeymap({win: globalThis, doc: {}, layers: {blocking: false}}, {bindings: keys, storage});
-  const r = km.load('app');
-  assert.deepEqual(r.dropped.map(d => [d.id, d.reason]), [['a', 'condition'], ['user:1', 'condition']]);
 });
 
 test('context: toData / fromData round-trip flag structures; an app cell has no data', () => {

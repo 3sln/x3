@@ -1,17 +1,20 @@
 // @3sln/ui/player-controls: the generic player pieces any audio or video source can share. They talk to a
-// transport only; the command system is an optional layer (@3sln/ui/player-controls/commands).
+// transport; while one is attached (a connected scrubber's, the radios', the session's, or `attach(tr, o)`), its verbs
+// are commands in `ui.commands` (commands.js: play, seek, speed, sleep…), so keys, the palette and the nook reach them.
 //
 //   Transport              the contract (cells + verbs, see transport.js); fromMediaElement(el) adapts <audio>/<video>
 //   mediaSession(ui, tr)   the page's single OS media session owner
-//   install(ui)            the driver: {session(tr, o), radios(group, tr, o), css: {scrubber}, dispose()};
+//   install(ui)            the driver: {attach(tr, o), session(tr, o), radios(group, tr, o), css: {scrubber}, dispose()};
 //                          defines <x3ui-player-scrubber>, a seek slider over `scrubber.transport`
 import {single, sheet} from '../../internal/driver.js';
 import {makeScrubber, SCRUBBER_CSS} from './scrubber.js';
 import {mediaSession} from './session.js';
 import {loaded, snapshot, RATES} from './transport.js';
+import {playerCommands} from './commands.js';
 
 export {fromMediaElement, loaded, snapshot, RATES} from './transport.js';
 export {mediaSession} from './session.js';
+export {KEYS, SCOPED_KEYS} from './commands.js';
 
 /** Media-scope chrome text. */
 const text = (ui, f) => ui.i18n.text(ui.doc.documentElement, f, 'x3ui.player-controls');
@@ -57,13 +60,29 @@ function radios(ui, group, tr, {rates = RATES, className = 'x3-quiet', label} = 
 }
 
 /**
- * The player-controls driver for `ui`. `session(tr, o)` is `mediaSession` bound to it; `radios(group, tr, o)` the speed.
+ * The player-controls driver for `ui`. `attach(tr, o)` makes the transport's verbs commands (options as commands.js:
+ * `prefix`, `when`, `focused`, `skip`, `rates`, `quick`, `keys`); the scrubber, the radios and the session attach their
+ * transport themselves, with the defaults. Attachments of one transport share one registration (an `attach` with
+ * options replaces the defaults); the commands go when the last is released. `session(tr, o)` is `mediaSession` bound
+ * to it; `radios(group, tr, o)` the speed. Each returns its release.
  */
 export function install(ui) {
-  return single('player-controls', ui, {}, () => ({
-    session: (tr, o) => mediaSession(ui, tr, o),
-    radios: (group, tr, o) => radios(ui, group, tr, o),
-    css: {scrubber: sheet(ui, SCRUBBER_CSS)},
-    dispose() {},
-  }), win => { if (!win.customElements.get('x3ui-player-scrubber')) win.customElements.define('x3ui-player-scrubber', makeScrubber(win)); });
+  return single('player-controls', ui, {}, () => {
+    const held = new Map(); // transport -> {n, off}
+    const attach = (tr, o) => {
+      let h = held.get(tr), on = true;
+      if (!h) held.set(tr, h = {n: 0, off: playerCommands(ui, tr, o)});
+      else if (o) { h.off(); h.off = playerCommands(ui, tr, o); }
+      h.n++;
+      return () => { if (on) { on = false; if (!--h.n) { h.off(); held.delete(tr); } } };
+    };
+    const both = (a, b) => () => { a(); b(); };
+    return {
+      attach,
+      session: (tr, o) => both(mediaSession(ui, tr, o), attach(tr)),
+      radios: (group, tr, o) => both(radios(ui, group, tr, o), attach(tr)),
+      css: {scrubber: sheet(ui, SCRUBBER_CSS)},
+      dispose() { for (const h of held.values()) h.off(); held.clear(); },
+    };
+  }, win => { if (!win.customElements.get('x3ui-player-scrubber')) win.customElements.define('x3ui-player-scrubber', makeScrubber(win)); });
 }

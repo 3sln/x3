@@ -34,18 +34,6 @@
     },
     "./icons/material": {"development": "./src/icons/material/index.js", "default": "./src/icons/material/index.js"},
     "./icons/lucide/all": {"development": "./src/icons/lucide/all.js", "default": "./src/icons/lucide/all.js"},
-    "./app-context-flags": {
-      "development": "./src/command-system/app-context-flags.js",
-      "default": "./src/command-system/app-context-flags.js"
-    },
-    "./key-bindings": {
-      "development": "./src/command-system/key-bindings.js",
-      "default": "./src/command-system/key-bindings.js"
-    },
-    "./commands": {
-      "development": "./src/command-system/commands.js",
-      "default": "./src/command-system/commands.js"
-    },
     "./adaptive-fields": {
       "development": "./src/compositions/adaptive-fields/index.js",
       "default": "./src/compositions/adaptive-fields/index.js"
@@ -57,10 +45,6 @@
     "./adaptive-fields/fast": {
       "development": "./src/compositions/adaptive-fields/fast.js",
       "default": "./src/compositions/adaptive-fields/fast.js"
-    },
-    "./preferences": {
-      "development": "./src/compositions/preferences/index.js",
-      "default": "./src/compositions/preferences/index.js"
     },
     "./pick": {
       "development": "./src/compositions/pick/index.js",
@@ -125,10 +109,6 @@
     "./player-controls": {
       "development": "./src/compositions/player-controls/index.js",
       "default": "./src/compositions/player-controls/index.js"
-    },
-    "./player-controls/commands": {
-      "development": "./src/compositions/player-controls/commands.js",
-      "default": "./src/compositions/player-controls/commands.js"
     },
     "./package.json": "./package.json"
   },

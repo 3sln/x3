@@ -10,7 +10,6 @@ import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import attach from '../../src/compositions/nook/mobile.js';
 import {tutorial, medium} from '../../src/compositions/nook/tutorial.js';
-import {commandSystem} from './command-system.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -52,12 +51,12 @@ async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [
   await loaded;
   const win = fr.contentWindow, doc = fr.contentDocument;
   Object.defineProperty(win.navigator, 'platform', {get: () => 'Win32', configurable: true});
-  const app = `tut${uid++}`, ui = install(doc, {app}), sp = commandSystem(ui), keymap = installKeymap(ui, {bindings: sp.bindings});
+  const app = `tut${uid++}`, ui = install(doc, {app}), keymap = installKeymap(ui);
   const tut = plain ? undefined : tutorial({medium: () => kind, steps});
-  const nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences, keymap, tutorial: tut, hint: 'auto'});
-  const rec = {fr, drivers: [nook, keymap, sp.commands, sp.bindings, sp.flags]};
+  const nook = installNook(ui, {keymap, tutorial: tut, hint: 'auto'});
+  const rec = {fr, drivers: [nook, keymap]};
   iframes.push(rec);
-  sp.commands.register([
+  ui.commands.register([
     {name: 't.play', label: 'Play', icon: 'play', group: 'Playback', quick: 90, run: () => ran.push('play')},
     {name: 't.back', label: 'Back 10 s', icon: 'back', group: 'Playback', quick: 80, run: () => ran.push('back')},
     {name: 't.sleep', label: 'Sleep timer', icon: 'timer', group: 'Playback', run: () => ran.push('sleep')},
@@ -72,7 +71,7 @@ async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [
   const host = () => overlay(ui).element?.querySelector('[data-x3-tour]');
   const q = s => host()?.shadowRoot?.querySelector(s);
   return {
-    fr, win, doc, ui, sp, nook, f, keymap, tut, host, q,
+    fr, win, doc, ui, nook, f, keymap, tut, host, q,
     callout: () => q('.x3tour-callout'),
     title: () => (q('[part=title]')?.hidden ? '' : q('[part=title]')?.textContent ?? ''),
     showing: () => !!q('.x3tour-callout') && !q('.x3tour-callout').hidden,

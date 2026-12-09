@@ -1,10 +1,9 @@
 import {expect} from 'chai';
 import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import {createFlags} from '../../src/command-system/app-context-flags.js';
-import {createCommands} from '../../src/command-system/commands.js';
+import {createFlags} from '../../src/core/flags.js';
+import {createCommands} from '../../src/core/commands.js';
 import {choiceStep, rangeStep, install as installPick} from '../../src/compositions/pick/index.js';
-import {commandSystem} from './command-system.js';
 import {cell, derive} from '../../src/internal/cells.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -12,7 +11,6 @@ const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestA
 const until = async (fn, ms = 1500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 
 const ui = install(document);
-const sp = commandSystem(ui);
 const picker = installPick(ui);
 const made = [];
 afterEach(() => {
@@ -122,22 +120,22 @@ describe('pick: wiring and presentation', () => {
 });
 
 describe('pick: surface layer and context', () => {
-  it('pushes a surface layer before showModal and freezes the flags driver it is given while open', async () => {
+  it('pushes a surface layer before showModal and freezes ui.flags while open', async () => {
     const t = ui.doc.body.appendChild(document.createElement('input'));
-    const off = sp.flags.track(t, 'pickt', {focus: true});
+    const off = ui.flags.track(t, 'pickt', {focus: true});
     t.focus();
     await sleep(20);
-    expect(sp.flags.has('pickt.focused')).to.equal(true);
-    const p = mk([src('a', items(3))], {flags: sp.flags});
+    expect(ui.flags.has('pickt.focused')).to.equal(true);
+    const p = mk([src('a', items(3))]);
     p.open();
     const top = ui.layers.all.at(-1);
     expect(top).to.include({modal: true, surface: true});
-    expect(sp.flags.frozen).to.equal(true);
+    expect(ui.flags.frozen).to.equal(true);
     await sleep(30);
-    expect(sp.flags.has('pickt.focused'), 'focus moved into the surface, the app flags did not drop').to.equal(true);
+    expect(ui.flags.has('pickt.focused'), 'focus moved into the surface, the app flags did not drop').to.equal(true);
     p.close();
-    await until(() => !sp.flags.frozen);
-    expect(sp.flags.frozen, 'released on close').to.equal(false);
+    await until(() => !ui.flags.frozen);
+    expect(ui.flags.frozen, 'released on close').to.equal(false);
     off();
     t.remove();
   });
@@ -705,13 +703,13 @@ describe('pick: localisation', () => {
 
 describe('pick: lifecycle', () => {
   it('dispose removes the host, listeners and the layer; reopening a closed pick runs afresh', async () => {
-    const p = mk([src('a', items(2))], {flags: sp.flags});
+    const p = mk([src('a', items(2))]);
     p.open();
-    expect(sp.flags.frozen, 'frozen while open').to.equal(true);
+    expect(ui.flags.frozen, 'frozen while open').to.equal(true);
     p.dispose();
     expect(document.body.contains(p.host), 'host').to.equal(false);
     expect(ui.layers.all.some(l => l.surface), 'layer').to.equal(false);
-    expect(sp.flags.frozen, 'frozen').to.equal(false);
+    expect(ui.flags.frozen, 'frozen').to.equal(false);
   });
 
   it('onClose fires, results are aborted, and a source signal is aborted when the pick closes', async () => {

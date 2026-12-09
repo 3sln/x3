@@ -8,16 +8,14 @@ import {focusTo} from '../../src/core/focus.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {tour} from '../../src/compositions/tour/index.js';
 import {overlay} from '../../src/internal/overlay.js';
-import {commandSystem} from './command-system.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const ui = install(document, {app: 'ring'});
-const sp = commandSystem(ui);
-const nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences});
+const nook = installNook(ui);
 const K = id => `x3ui:v1:app:ring:preferences:nook.${id}`;
 localStorage.setItem(K('hinted'), 'true');
-sp.commands.register([
+ui.commands.register([
   {name: 'r.play', label: 'Play', icon: 'play', group: 'Playback', quick: 90, run() {}},
   {name: 'r.dark', label: 'Dark', icon: 'dark', group: 'Display', run() {}},
 ]);

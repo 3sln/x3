@@ -1,5 +1,5 @@
-// The preferences registry over stores, DOM-free (the fields driver and stores are passed in). A preference is a
-// value the person chooses; its `scope` is a token naming the store it lives in (the library reads nothing into it).
+// `ui.prefs`, the preferences registry over stores, DOM-free (the field schema and the stores are passed in). A preference
+// is a value the person chooses; its `scope` is a token naming the store it lives in (the library reads nothing into it).
 //
 //   prefs.define({id, label, type, default, group?, description?, keywords?, icon?, options?, min?, max?, step?,
 //                 format?, scope?, link?, when?, listed?, quick?, control?}) -> disposer
@@ -8,29 +8,41 @@
 //   prefs.set(id, v)  -> Promise<{ok, error?}>   (never rejects; a failed write shows in status and fires `error`)
 //   prefs.reset(id?)  back to the default (every defined preference without an id)
 //   prefs.changed(id) whether the value differs from the default
+//   prefs.configure({stores, scope, link})   the stores by scope token, the default scope, the default link
 //
 // Defining an id again stacks: the newest definition is live, disposing it brings the previous one back.
 import {DEV} from '#dev';
-import {isCell, ready} from '../../internal/cells.js';
+import {isCell, ready, listeners} from '../internal/cells.js';
+import {createSchema, read} from './fields.js';
 
 const NONE = Symbol('none');
 const READY = Object.freeze({state: 'ready'}), PENDING = Object.freeze({state: 'pending'});
-const read = v => { try { return isCell(v) ? (ready(v) ? v.getValue() : undefined) : v; } catch { return undefined; } };
-const safe = fn => { try { fn(); } catch (e) { console.error(e); } };
-const add = (set, fn) => { set.add(fn); let on = true; return () => { if (on) { on = false; set.delete(fn); } }; };
 const reason = e => String(e?.message ?? e ?? 'failed');
 
 /**
- * `{fields, commands?, stores: {[scope]: store}, scope?, link?(def) -> link, go(link), group?}` -> the prefs API (an EventTarget:
+ * `{fields, local?, stores: {[scope]: store}, scope?, link?(def) -> link, go(link), group?}` -> the prefs API (an EventTarget:
  * `change` when any value, status or `when` moves, batched per microtask; `registry` on define/dispose; `error`).
  * A preference without a `scope` uses `scope`, else the only store when there is exactly one; one without a `group`
- * is in `group` (a label or a cell, default `General`).
+ * is in `group` (a label or a cell, default `General`). `configure` changes the stores, the default scope and the
+ * default link later; defined preferences follow (their values are read from the store they now live in).
  */
-export function createPrefs({fields, commands = null, stores, scope = null, link = null, go = () => {}, group = 'General'}) {
+export function createPrefs({fields = createSchema(), local = null, stores = local ? {local} : {}, scope = null, link = null, go = () => {}, group = 'General'} = {}) {
   const t = new EventTarget();
-  const tokens = Object.keys(stores), fallback = scope ?? (tokens.length === 1 ? tokens[0] : null);
-  if (DEV && scope != null && !stores[scope]) throw new TypeError(`@3sln/ui/preferences: the default scope ${JSON.stringify(scope)} has no store (stores: ${tokens.join(', ')})`);
-  const defs = new Map(), ents = new Map();
+  let tokens, fallback;
+  const defs = new Map(), ents = new Map(), own = new WeakMap(); // own: a definition -> the scope it named (undefined: the default)
+  const known = (d, at) => { if (DEV && !stores[d.scope]) throw new TypeError(`${at}(${d.id}): ${d.scope == null ? 'no `scope`, and no default (configure a `scope`, or give one store)' : `scope ${JSON.stringify(d.scope)} has no store (stores: ${tokens.join(', ')})`}`); };
+  /** Stores by token (or `local => stores` given the built-in local store), the default scope, the default link. */
+  function configure(o = {}) {
+    if (o.stores) stores = typeof o.stores === 'function' ? o.stores(local) : {...o.stores};
+    if ('scope' in o) scope = o.scope;
+    if ('link' in o) link = o.link;
+    tokens = Object.keys(stores);
+    fallback = scope ?? (tokens.length === 1 ? tokens[0] : null);
+    if (DEV && scope != null && !stores[scope]) throw new TypeError(`@3sln/ui prefs: the default scope ${JSON.stringify(scope)} has no store (stores: ${tokens.join(', ')})`);
+    for (const s of defs.values()) for (const d of s) { d.scope = own.get(d) ?? fallback; known(d, 'prefs.configure'); }
+    for (const id of defs.keys()) retop(id, true);
+    if (defs.size) changed();
+  }
   let queued = false;
   const emit = (type, detail) => t.dispatchEvent(Object.assign(new Event(type), {detail}));
   const changed = () => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; emit('change'); }); } };
@@ -41,11 +53,11 @@ export function createPrefs({fields, commands = null, stores, scope = null, link
   function ent(id) {
     let e = ents.get(id);
     if (e) return e;
-    const fns = new Set(), sfns = new Set();
+    const v = listeners(), st = listeners();
     e = {id, d: null, pend: NONE, werr: null, tok: 0, sc: null, offs: [], err: null};
-    e.notify = () => { for (const f of [...fns]) safe(f); for (const f of [...sfns]) safe(f); changed(); };
-    e.cell = {onDirty: fn => add(fns, fn), getValue: () => valueOf(e), hasValue: () => !!top(id)};
-    e.status = {onDirty: fn => add(sfns, fn), getValue: () => statusOf(e), hasValue: () => true};
+    e.notify = () => { v.notify(); st.notify(); changed(); };
+    e.cell = {onDirty: v.add, getValue: () => valueOf(e), hasValue: () => !!top(id)};
+    e.status = {onDirty: st.add, getValue: () => statusOf(e), hasValue: () => true};
     ents.set(id, e);
     return e;
   }
@@ -65,10 +77,10 @@ export function createPrefs({fields, commands = null, stores, scope = null, link
     return e.err?.reason === why ? e.err : (e.err = Object.freeze({state: 'error', reason: why}));
   }
 
-  // The live definition of an id changed: follow its store cell (and its default and `when` cells).
-  function retop(id) {
+  // The live definition of an id changed (or its store did): follow its store cell (and its default and `when` cells).
+  function retop(id, moved) {
     const e = ent(id), d = top(id);
-    if (e.d === d) return;
+    if (e.d === d && !moved) return;
     e.offs.splice(0).forEach(f => f());
     e.d = d; e.sc = null;
     if (d) {
@@ -81,17 +93,15 @@ export function createPrefs({fields, commands = null, stores, scope = null, link
 
   function norm(def) {
     const d = {...def, group: def.group ?? group, scope: def.scope ?? fallback, listed: def.listed !== false, keywords: [].concat(def.keywords ?? [])};
-    if (DEV && ('persist' in def || 'command' in def)) throw new TypeError(`preferences.define(${d.id}): \`${'persist' in def ? 'persist' : 'command'}\` is gone: ${'persist' in def ? 'a preference names its store with `scope`' : 'a preference is not a command; register a command that sets it'}`);
-    if (DEV && d.scope == null) throw new TypeError(`preferences.define(${d.id}): no \`scope\`, and no default (install with {scope}, or give one store)`);
-    if (DEV && !stores[d.scope]) throw new TypeError(`preferences.define(${d.id}): scope ${JSON.stringify(d.scope)} has no store (stores: ${tokens.join(', ')})`);
+    if (DEV && ('persist' in def || 'command' in def)) throw new TypeError(`prefs.define(${d.id}): \`${'persist' in def ? 'persist' : 'command'}\` is gone: ${'persist' in def ? 'a preference names its store with `scope`' : 'a preference is not a command; register a command that sets it'}`);
+    known(d, 'prefs.define');
+    own.set(d, def.scope);
     return fields.check(d);
   }
 
   const visible = d => d.listed && (!d.when || !!read(d.when));
   const api = {
-    fields, commands,
-    /** The stores by scope token, and the scope a preference without one uses. */
-    stores, scope: fallback,
+    configure,
     /** The store preference `id` lives in, or null. */
     storeOf: id => (top(id) ? storeOf(top(id)) : null),
     /** Define preferences (one or a list). Returns a disposer; the same id stacks. */
@@ -128,7 +138,7 @@ export function createPrefs({fields, commands = null, stores, scope = null, link
     set(id, value) {
       const d = top(id), bad = !d ? 'not defined' : value !== undefined && fields.validate(d, value);
       if (bad) {
-        if (DEV) throw new TypeError(`preferences.set(${JSON.stringify(id)}): ${bad === 'not defined' ? bad : `${JSON.stringify(value)} is ${bad}`}`);
+        if (DEV) throw new TypeError(`prefs.set(${JSON.stringify(id)}): ${bad === 'not defined' ? bad : `${JSON.stringify(value)} is ${bad}`}`);
         return Promise.resolve({ok: false, error: bad});
       }
       const e = ent(id), tok = ++e.tok;
@@ -168,5 +178,11 @@ export function createPrefs({fields, commands = null, stores, scope = null, link
       ents.clear();
     },
   };
+  configure();
+  Object.defineProperties(t, {
+    /** The stores by scope token, and the scope a preference without one uses. */
+    stores: {get: () => stores},
+    scope: {get: () => fallback},
+  });
   return Object.assign(t, api);
 }

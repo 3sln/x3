@@ -3,7 +3,6 @@
 // landscape on demand), safe-area insets and focus.
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
-import {commandSystem} from './command-system.js';
 
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 
@@ -14,8 +13,8 @@ export async function phone(w, h, {on = true, app = 'ph', hand, input} = {}) {
   const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
   document.body.append(fr);
   await loaded;
-  const doc = fr.contentDocument, win = fr.contentWindow, ui = install(doc, {app, input}), sp = commandSystem(ui);
-  const nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences});
+  const doc = fr.contentDocument, win = fr.contentWindow, ui = install(doc, {app, input});
+  const nook = installNook(ui);
   const f = doc.createElement('x3ui-nook-frame');
   f.setAttribute('app', app);
   if (!on) f.setAttribute('optional', '');
@@ -31,5 +30,5 @@ export async function phone(w, h, {on = true, app = 'ph', hand, input} = {}) {
     for (const k of Object.keys(localStorage)) if (k.startsWith(`x3ui:v1:app:${app}:`)) localStorage.removeItem(k);
     await frames(2);
   };
-  return {fr, doc, win, ui, sp, nook, f, size, dispose, handle: () => f.root.querySelector('.handle'), key: (key, init = {}) => win.dispatchEvent(new win.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, composed: true, ...init}))};
+  return {fr, doc, win, ui, nook, f, size, dispose, handle: () => f.root.querySelector('.handle'), key: (key, init = {}) => win.dispatchEvent(new win.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, composed: true, ...init}))};
 }

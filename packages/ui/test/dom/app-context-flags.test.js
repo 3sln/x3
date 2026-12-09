@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {createFlags, all, not, holds, compare} from '../../src/command-system/app-context-flags.js';
+import {createFlags, all, not, holds, compare} from '../../src/core/flags.js';
 
 const tick = () => new Promise(r => setTimeout(r, 40));
 const mount = html => {

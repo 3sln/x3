@@ -1,19 +1,18 @@
-// @3sln/ui/key-bindings: the keyboard registry. Identity (core/keys-identity.js) is pure; this is the
+// `ui.bindings`, the key bindings: the keyboard registry. Identity (keys-identity.js) is pure; this is the
 // dispatcher on top of it: binding records `{id?, keys, run | command, args?, when?}` (many per command;
 // `when` is a Cell<boolean>, usually from UI flags; a command record without one uses its command's),
 // sequences, guards (editable, IME, repeat, activatable controls, blocking layers) and the events
 // that nook-style hint UIs listen to. Nothing touches the DOM until the first bind().
-// `install(ui)` returns the key-bindings driver for that document (one per ui).
+// `install(document)` makes one per document, paused by `ui.layers`.
 import {DEV} from '#dev';
-import {i18n} from '../core/i18n.js';
-import {delegate} from '../core/delegate.js';
-import {single} from '../internal/driver.js';
+import {i18n} from './i18n.js';
+import {delegate} from './delegate.js';
 import {isCell} from '../internal/cells.js';
-import {holds, compare, terms, chips} from './app-context-flags.js';
+import {holds, compare, terms, chips} from './flags.js';
 import {reserved as reservedFor, loadReserved} from './reserved.js';
 import {
   MODS, aria, canonOf, eventMods, format, formatAria, identify, isMac, keyOf, normalize, parseCombo,
-} from '../core/keys-identity.js';
+} from './keys-identity.js';
 
 const MAX_TIMER = 2 ** 31 - 1; // setTimeout wraps larger delays to 0, so Infinity (and these) mean "no timer"
 const NAV = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
@@ -220,13 +219,13 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     /**
      * bind(record) -> unbind. A record is {id?, keys, run | command, args?, when?, whenLabel?, label?, group?, enabled?,
      * priority?, target?, allowInEditable?, overLayers?, repeat?, overrideControls?, user?}. Rebinding an id replaces it.
-     * `when` is a Cell<boolean> (UI flags and `all`/`any`/`not` from @3sln/ui/app-context-flags, or any app cell;
+     * `when` is a Cell<boolean> (UI flags and `all`/`any`/`not` from @3sln/ui, or any app cell;
      * `whenLabel` names an app cell's chip). A `command` record runs that command with `args` through the command
-     * source (the commands driver) and reads its label, group, availability and, without its own, its `when`.
+     * source (`ui.commands`) and reads its label, group, availability and, without its own, its `when`.
      */
     bind: {value(def) {
       if (DEV && typeof def?.run !== 'function' && !def?.command) throw new TypeError('keys.bind needs {run} or {command}');
-      if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`keys.bind("${def.id}"): \`when\` takes a Cell<boolean> (flags.cell('x'), all/any/not from @3sln/ui/app-context-flags)`);
+      if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`keys.bind("${def.id}"): \`when\` takes a Cell<boolean> (flags.cell('x'), all/any/not from @3sln/ui)`);
       const b = {...def, id: def.id ?? `${def.command ?? ''}#${order + 1}`, keys: [].concat(def.keys ?? []), order: ++order};
       if (DEV) {
         const bad = validate(b.id, b.keys, {when: whenOf(b)}).problems.filter(p => !['duplicate', 'context'].includes(p.reason));
@@ -258,7 +257,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     /**
      * The command source `command` records run through: {info(name, args) -> {label, arg, group, when, whenLabel,
      * enabled, priority, repeat, allowInEditable, overrideControls} | null, run(name, args, event), subscribe(fn) -> off}.
-     * The commands driver provides itself. Returns a function that removes it.
+     * `ui.commands` provides itself. Returns a function that removes it.
      */
     provide: {value(p) {
       srcOff?.(); src = p; srcOff = p.subscribe?.(onLive);
@@ -330,12 +329,6 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     dispose: {value() {
       reset(); cleanups.splice(0).forEach(f => f()); binds.forEach(drop); binds.clear(); overrides.clear();
       ovOffs.forEach(f => f()); ovOffs.clear(); srcOff?.(); src = null; wired = false;
-    }, writable: true}, // writable: the driver seam wraps it
+    }},
   });
 }
-
-/**
- * The key-bindings driver for `ui`: `createKeys`'s API for its window, paused by `ui.layers`. Options:
- * `platform`, `layout`.
- */
-export const install = (ui, options = {}) => single('key-bindings', ui, options, () => createKeys({...options, window: ui.win, layers: ui.layers}));

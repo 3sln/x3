@@ -4,11 +4,15 @@
 // shows once the preference changed. A click anywhere else on the row
 // operates the control (a switch flips, other controls take focus). Rendered with dodo, keyed by preference id: adding,
 // removing or reordering preferences, and value changes, keep the rows, their controls, focus and scroll.
-import {sheet} from '../../internal/driver.js';
-import {isCell, ready} from '../../internal/cells.js';
-import {backStep} from '../../internal/back.js';
-import {hover} from '../../core/tokens.js';
-import {focusTo} from '../../core/focus.js';
+// Core loads this module, with dodo and the adaptive fields, when the first <x3ui-preferences> connects; it shows
+// `ui.prefs`. It links to the shortcuts editor when the keymap is installed, and offers Undo in a toast when toasts are.
+import {sheet, driverOf} from '../internal/driver.js';
+import {isCell, ready} from '../internal/cells.js';
+import {backStep} from '../internal/back.js';
+import {dodoFor} from '../internal/dodo.js';
+import {install as adaptiveFields} from '../compositions/adaptive-fields/index.js';
+import {hover} from './tokens.js';
+import {focusTo} from './focus.js';
 
 export const VIEW_CSS = `
 :host{display:block;container:x3prefs/inline-size}
@@ -80,17 +84,16 @@ const WORST = {ready: 0, pending: 1, error: 2};
 const OPERABLE = 'button,input,x3ui-select';
 const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null)); // dodo writes every attr it is given
 
-/**
- * Render the preferences screen into `el` for prefs `p` with dodo (`{dodo, watch}` from internal/dodo.js):
- * returns `{group, open(group), dispose()}`.
- */
-export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
-  const offs = [], win = ui.win;
+/** Render the preferences screen into `el` with dodo (the app's `install(document, {dodo})`, else the shared one): resolves `{group, open(group), dispose()}`, or null once `live()` says the element left. */
+export const connect = (el, ui, live) => dodoFor(ui.options.dodo).then(kit => (live() ? mount(el, ui, kit) : null));
+
+function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
+  const offs = [], win = ui.win, p = ui.prefs, fl = adaptiveFields(ui), km = driverOf('keymap', el), toast = driverOf('toast', el);
   let group = null, view = 'list', q = '', gen = 0, narrow = false, undo = null, countT = 0, resetting = null;
   const ac = new win.AbortController();
   const last = new Map(), saved = new Set(), savedIds = new Set(), nums = new Map();
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
-  root.adoptedStyleSheets = [ui.css.norm, ui.css.base, p.fields.css.fields, sheet(ui, VIEW_CSS)];
+  root.adoptedStyleSheets = [ui.css.norm, ui.css.base, fl.css.fields, sheet(ui, VIEW_CSS)];
   const T = f => String(ui.i18n.text(el, f, 'x3ui.preferences'));
   // where a value lives, in its store's words (`store.where`, text or a cell), shown when it differs from the default scope's
   const where = d => { const st = p.storeOf(d.id); return st && st !== p.stores[p.scope] && st.where != null ? text(st.where) : ''; };
@@ -105,11 +108,11 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     update(host, [d]) {
       host.ac?.abort();
       const ac = host.ac = new ui.win.AbortController(), cell = p.cell(d.id);
-      const c = p.fields.control(d, {cell, set: v => { edit(); return p.set(d.id, v); }, surface: 'row', signal: ac.signal});
+      const c = fl.control(d, {cell, set: v => { edit(); return p.set(d.id, v); }, surface: 'row', signal: ac.signal});
       host.target = c && (c.matches(OPERABLE) ? c : c.querySelector(OPERABLE));
       // its description, where it is kept, the save state and the error
       host.target?.setAttribute('aria-describedby', ['d', 'w', 's', 'e'].map(k => `x3set-${k}${num(d.id)}`).join(' '));
-      if (c) host.replaceChildren(c); else reconcile(host, [watch(cell, v => h('span', p.fields.format(d, v)).classes('desc'))]);
+      if (c) host.replaceChildren(c); else reconcile(host, [watch(cell, v => h('span', fl.format(d, v)).classes('desc'))]);
     },
     detach(host) { host.ac?.abort(); reconcile(host, []); },
   });
@@ -121,7 +124,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   const open = g => { group = g; view = 'group'; render(); };
   const on = (type, fn) => { p.addEventListener(type, fn); offs.push(() => p.removeEventListener(type, fn)); };
   on('registry', () => render());
-  const kb = () => render(), km = p.keymap;
+  const kb = () => render();
   if (km?.addEventListener) { km.addEventListener('keyboard', kb); offs.push(() => km.removeEventListener('keyboard', kb)); }
   const snap = () => JSON.stringify(p.list().map(d => p.cell(d.id).getValue()));
   on('change', () => { // values, save states and `when` (batched per microtask); the next edit ends an inline Undo
@@ -140,7 +143,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   offs.push(() => { clearTimeout(countT); saved.forEach(clearTimeout); ac.abort(); });
   narrow = isNarrow();
   if (el.hasAttribute('group')) open(el.getAttribute('group')); else render();
-  p.fields.reveal($('.filter'), ac.signal);
+  fl.reveal($('.filter'), ac.signal);
   return {
     get group() { return group; },
     open,
@@ -155,6 +158,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
   function btn(cls, f, kids, click, attrs) { return h('button', kids).classes(...cls.split(' ')).attrs(defined({type: 'button', 'data-f': f, ...attrs})).on({click}); }
 
   function render() {
+    if (ui.disposed) return; // the registries went with the ui (a demo frame torn down): its document may be gone
     const all = p.list(), groups = [...new Set(all.map(d => text(d.group)))], worst = new Map();
     if (!groups.includes(group)) group = groups[0] ?? null;
     for (const d of all) {
@@ -184,7 +188,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
       q = ''; $('.filter').value = ''; open(g);
       if ($('.back').checkVisibility?.()) focusTo($('h2'), {quiet: true}); // pushed: focus moves to the group's heading
     }, g));
-    if (p.keymap && (p.keymap.keyboard || fine())) list.push(item(T(t => t('Keyboard shortcuts')), () => p.keymap.edit()));
+    if (km && (km.keyboard || fine())) list.push(item(T(t => t('Keyboard shortcuts')), () => km.edit()));
 
     reconcile(root, [
       h('div', h('x3ui-icon').classes('si').attrs({key: 'search', 'aria-hidden': 'true'}),
@@ -238,16 +242,16 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     if (!ok || !el.isConnected) return focusTo($('[data-f=all]'));
     const writes = Promise.all(ids.map(id => p.set(id, undefined)));
     const back = list => Promise.all(old.filter(([id]) => list.includes(id)).map(([id, v]) => p.set(id, v))).then(() => say(T(t => t('Preferences restored'))));
-    const u = undo = p.toast ? null : {msg: T(t => t('Saving…')), run: () => back(ids)}, r = resetting = {edited: false};
+    const u = undo = toast ? null : {msg: T(t => t('Saving…')), run: () => back(ids)}, r = resetting = {edited: false};
     render();
-    focusTo(p.toast ? firstTarget() ?? $('.grp') : $('[data-f=undo]'));
+    focusTo(toast ? firstTarget() ?? $('.grp') : $('[data-f=undo]'));
     const res = await writes, bad = ids.filter((_, i) => !res[i].ok);
     resetting = null;
     if (!el.isConnected) return;
     const msg = bad.length ? T(t => t('Preferences not reset: {n} ({reason})', {n: bad.length, reason: p.status(bad[0]).getValue().reason})) : T(t => t('All preferences reset'));
     say(msg);
-    if (p.toast && !bad.length) return p.toast.show(msg, r.edited ? {} : {undo: () => back(ids)});
-    if (!p.toast && undo !== u) return;
+    if (toast && !bad.length) return toast.show(msg, r.edited ? {} : {undo: () => back(ids)});
+    if (!toast && undo !== u) return;
     const good = ids.filter(id => !bad.includes(id)), lost = root.activeElement?.dataset.f === 'undo';
     undo = {msg, run: good.length && !r.edited ? () => back(good) : null, snap: snap()};
     render();
@@ -276,7 +280,7 @@ export function mount(el, ui, p, {dodo: {h, reconcile, special}, watch}) {
     return h('div',
       h('div',
         h('span', name).classes('lab'),
-        d.type === 'color' ? h('span', p.fields.format(d, p.cell(d.id).getValue())).classes('val') : null,
+        d.type === 'color' ? h('span', fl.format(d, p.cell(d.id).getValue())).classes('val') : null,
         d.description ? h('span', text(d.description)).classes('desc').attrs({id: id('d')}) : null,
         filtering ? h('span', text(d.group)).classes('crumb') : null,
         where(d) ? h('span', where(d)).classes('where').attrs({id: id('w')}) : null, // the store's own word (`where`), only when it is not the default scope's store

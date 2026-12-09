@@ -1,5 +1,4 @@
-// @3sln/ui/keymap: the UI over the key-bindings driver. `install(ui, {commands, dodo?} | {bindings, flags?, dodo?})` returns the driver
-// and defines the elements:
+// @3sln/ui/keymap: the UI over `ui.bindings`. `install(ui, {dodo?, toast?})` returns the driver and defines the elements:
 //
 //   keymap               the user's layer over the binding records (add, change, remove, reset; saved per app),
 //                        reserved-key policy, hold + sequence hints
@@ -10,9 +9,9 @@
 // only watches for a first hardware key (`keyboard`).
 import {single, sheet} from '../../internal/driver.js';
 import {DEV} from '#dev';
-import {editable} from '../../command-system/key-bindings.js';
+import {editable} from '../../core/bindings.js';
 import {isCell} from '../../internal/cells.js';
-import {toData} from '../../command-system/app-context-flags.js';
+import {toData} from '../../core/flags.js';
 import {storageKey, parseLayer, stringifyLayer, webStorage, empty} from './store.js';
 import {createHold} from './hold.js';
 import {HINTS_CSS, makeKeyHints} from './hints.js';
@@ -28,17 +27,15 @@ const num = (v, d) => (typeof v === 'number' && v >= 0 && !Number.isNaN(v) ? v :
 
 /**
  * @param {object} ui  the install() package (ui.layers, ui.win)
- * @param {{commands?: object, bindings?: object, flags?: object, storage?: {getItem, setItem, removeItem}|null, timers?: object, tabDigits?: boolean, dodo?: object}} options
- *   `commands`: the commands driver (the editor lists every listed command; its `bindings` and `flags` are used).
- *   `bindings`: the key-bindings driver, when there is no commands driver. `flags`: the flags driver user conditions are
- *   built from (default `commands.flags`); without one, saved conditions are dropped.
+ * @param {{storage?: {getItem, setItem, removeItem}|null, timers?: object, tabDigits?: boolean, dodo?: object}} options
+ *   The editor lists every listed command of `ui.commands`; shortcuts are `ui.bindings` records; user conditions are
+ *   built from `ui.flags`.
  *   `tabDigits`: does the browser take Alt+digit here (default: Linux and ChromeOS, never Mac)?
  *   `dodo`: the dodo instance the editor renders with (default: one shared instance, loaded when the first editor renders).
  *   `toast`: the toast driver; "Reset all" offers Undo there (without one, the editor shows Undo inline).
  */
-export function createKeymap(ui, {commands = null, bindings = commands?.bindings, flags = commands?.flags ?? null, storage, timers, tabDigits, dodo = null, toast = null} = {}) {
-  if (DEV && !bindings?.bind) throw new TypeError('@3sln/ui/keymap: install(ui, {commands} or {bindings}) needs the key-bindings driver');
-  const win = ui.win, doc = ui.doc;
+export function createKeymap(ui, {storage, timers, tabDigits, dodo = null, toast = null} = {}) {
+  const {win, doc, bindings, flags} = ui;
   const t = new win.EventTarget();
   const emit = (type, detail) => t.dispatchEvent(new win.CustomEvent(type, {detail}));
   const tm = timers ?? {setTimeout: (f, ms) => win.setTimeout(f, ms), clearTimeout: id => win.clearTimeout(id)};
@@ -68,8 +65,8 @@ export function createKeymap(ui, {commands = null, bindings = commands?.bindings
   const refusal = (id, combo) => validate(id, combo).problems.find(p => p.reason === 'invalid' || p.reason === 'reserved')?.reason ?? null;
 
   /* ---- the user's layer ---- */
-  // a stored condition as a cell: undefined keeps the record's own; data the flags driver cannot build is refused (null)
-  const cond = d => (d === undefined ? undefined : flags?.fromData(d) ?? null);
+  // a stored condition as a cell: undefined keeps the record's own; data `ui.flags` cannot build is refused (null)
+  const cond = d => (d === undefined ? undefined : flags.fromData(d) ?? null);
   // a condition the caller passes: data, or a cell built from this context's flags
   const data = w => {
     const d = isCell(w) ? toData(w, flags) : w;
@@ -77,7 +74,7 @@ export function createKeymap(ui, {commands = null, bindings = commands?.bindings
     return d;
   };
   const user = id => layer.add.find(r => r.id === id);
-  // put the layer into the key-bindings driver; returns what it could not apply
+  // put the layer into `ui.bindings`; returns what it could not apply
   function sync(next) {
     const dropped = [];
     for (const id of Object.keys(layer.change)) if (!(id in next.change)) bindings.remap(id, null);
@@ -237,8 +234,8 @@ export function createKeymap(ui, {commands = null, bindings = commands?.bindings
     hold: {get: () => (hold ? {state: hold.state, fam: hold.fam} : {state: 'idle', fam: null})},
   });
   return Object.assign(t, {
-    /** The drivers this keymap works on (commands and flags may be null), and the dodo the editor renders with. */
-    bindings, commands, flags, dodo, toast,
+    /** The dodo the editor renders with, and the toast driver "Reset all" offers Undo in. */
+    dodo, toast,
     load, change, add, remove, reset, restore, validate, candidates, start,
     /** Sets record `id`'s keys (`null` resets it): `change(id, {keys})`. */
     remap: (id, combos) => (combos == null ? reset(id) : change(id, {keys: combos})),
@@ -313,7 +310,7 @@ export function createKeymap(ui, {commands = null, bindings = commands?.bindings
 
 /**
  * The keymap for `ui`: `createKeymap`'s API plus `css: {hints}`; defines `<x3ui-key-hints>` and
- * `<x3ui-keymap-editor>`, which use it. Options as `createKeymap` (`bindings`, the key-bindings driver, is required).
+ * `<x3ui-keymap-editor>`, which use it. Options as `createKeymap`.
  */
 export function install(ui, options = {}) {
   return single('keymap', ui, options, () => Object.assign(createKeymap(ui, options), {css: {hints: sheet(ui, HINTS_CSS)}}), win => {

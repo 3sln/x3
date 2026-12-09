@@ -220,7 +220,7 @@ describe('touch mode: the nook', () => {
   it('a mouse press-drag on the handle works like a finger: the strip opens, no touch layer is attached by hand', async () => {
     const p = await phone(390, 560, {input: 'touch', app: 'tm-nook'});
     made.push(() => p.dispose());
-    const off = p.sp.commands.register([
+    const off = p.ui.commands.register([
       {name: 'tm.a', label: 'Back', icon: 'back', quick: 90, run() {}},
       {name: 'tm.b', label: 'Play', icon: 'play', quick: 80, run() {}},
     ]);
@@ -237,7 +237,7 @@ describe('touch mode: the nook', () => {
   it('a mouse hovering the handle shows no hover strip', async () => {
     const p = await phone(390, 560, {input: 'touch', app: 'tm-nook2'});
     made.push(() => p.dispose());
-    p.sp.commands.register([{name: 'tm.a', label: 'Back', icon: 'back', quick: 90, run() {}}]);
+    p.ui.commands.register([{name: 'tm.a', label: 'Back', icon: 'back', quick: 90, run() {}}]);
     const c = centre(p.f.handle.firstChild);
     await mouse('move', c.x - 10, c.y - 10);
     await mouse('move', c.x, c.y);

@@ -13,7 +13,8 @@ export const isCell = v => v != null && typeof v.onDirty === 'function' && typeo
 /** Readiness of a cell or plain value (a plain value, and a cell without hasValue, are ready). Throws what the cell throws. */
 export const ready = v => !isCell(v) || typeof v.hasValue !== 'function' || !!v.hasValue();
 
-function listeners() {
+/** A listener set: `add(fn)` -> unsubscribe, `notify()` (each listener guarded). */
+export function listeners() {
   const set = new Set();
   return {
     set,

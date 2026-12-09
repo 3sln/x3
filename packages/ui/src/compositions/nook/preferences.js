@@ -1,4 +1,4 @@
-// Nook's own options as preferences, in the preferences driver nook is installed with (group "Nook", ids `nook.*`),
+// Nook's own options as preferences in `ui.prefs` (group "Nook", ids `nook.*`),
 // and the `nook.slots` field type: which commands fill the quick slots, in what order (null: the app's `quick`).
 import {cell, derive} from '../../internal/cells.js';
 import {quickSlots, isOwn, quickContext, orderFor, prefItems} from './model.js';
@@ -14,8 +14,8 @@ export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', sen
  * they apply; `defs` holds them all. While the frame lets people turn the nook off, nook registers a `nook.toggle` command
  * that flips `nook.enabled` (so it can have a shortcut).
  */
-export function nookPreferences(ui, {preferences, commands, keymap}) {
-  const fl = preferences.fields, win = ui.win, mq = ui.mq;
+export function nookPreferences(ui, {fields: fl, keymap}) {
+  const {win, mq, prefs: preferences, commands} = ui;
   const C = s => ui.i18n.cell(ui.doc.documentElement, t => t(s), 'x3ui.nook');
   const touch = mq('(any-pointer:coarse)'), touchOnly = touch && !mq('(any-pointer:fine)');
   const opts = list => derive(list.map(([, l]) => C(l)), (...labels) => list.map(([value], i) => ({value, label: labels[i]})));
@@ -50,7 +50,7 @@ export function nookPreferences(ui, {preferences, commands, keymap}) {
   // turning the nook on or off is a command (and so a shortcut to bind) only where the nook can be turned off
   let reg = null;
   const sync = () => {
-    if (optional.getValue() && !reg && commands) {
+    if (optional.getValue() && !reg) {
       const on = preferences.cell('nook.enabled');
       reg = commands.register({name: 'nook.toggle', group, icon: 'nook', overLayers: true, description: defs.enabled.description,
         label: derive([on, C('Turn the nook off'), C('Turn the nook on')], (v, off, back) => (v === false ? back : off)),

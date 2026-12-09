@@ -10,7 +10,6 @@ import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installToast} from '../../src/compositions/toast/index.js';
 import attach, {entryAt, turnAt, rowOf, perpLift, slotAt, TH, LOCK} from '../../src/compositions/nook/mobile.js';
 import {FAST} from '../../src/compositions/adaptive-fields/schema.js';
-import {commandSystem} from './command-system.js';
 import {cell} from '../../src/internal/cells.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
@@ -25,9 +24,8 @@ const input = async (type, x, y) => {
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
-const sp = commandSystem(ui);
 const toaster = installToast(ui);
-installNook(ui, {commands: sp.commands, preferences: sp.preferences, toast: toaster});
+installNook(ui, {toast: toaster});
 const made = [], offs = [];
 const ran = [];
 let seek = 600, speed = 1, sub = 'off', bold = false;
@@ -46,7 +44,7 @@ function mount({hand = 'right', quick = true} = {}) {
   if (quick) {
     // seek and speed are dispatches with one param (the fast path fills it, starting at the param's default, a cell);
     // subtitles is a preference with `quick` (a 2-option choice: it switches on release)
-    offs.push(sp.commands.register([
+    offs.push(ui.commands.register([
       {name: 't.seek', label: 'Seek', icon: 'forward', quick: 99, run: p => { put('seek', p.time); ran.push(['seek', p.time]); },
         params: [{id: 'time', label: 'Seek', type: 'range', min: 0, max: 3600, step: 1, default: cells.seek, format: v => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`}]},
       {name: 't.back', label: 'Back 10 s', icon: 'back', quick: 90, run: () => ran.push(['back'])},
@@ -54,9 +52,9 @@ function mount({hand = 'right', quick = true} = {}) {
       {name: 't.speed', label: 'Speed', icon: 'speed', quick: 70, run: p => { put('speed', p.speed); ran.push(['speed', p.speed]); },
         params: [{id: 'speed', label: 'Speed', type: 'choice', default: cells.speed, options: [{value: 0.75, label: '0.75×'}, {value: 1, label: '1×'}, {value: 1.5, label: '1.5×'}, {value: 2, label: '2×'}]}]},
     ]));
-    offs.push(sp.preferences.define([{id: 't.sub', type: 'choice', label: 'Subtitles', icon: 'text', quick: 60, default: 'off',
+    offs.push(ui.prefs.define([{id: 't.sub', type: 'choice', label: 'Subtitles', icon: 'text', quick: 60, default: 'off',
       options: [{value: 'off', label: 'Off'}, {value: 'on', label: 'On'}]}]));
-    const c = sp.preferences.cell('t.sub');
+    const c = ui.prefs.cell('t.sub');
     offs.push(c.onDirty(() => { const v = c.getValue(); if (v !== undefined && v !== sub) { put('sub', v); ran.push(['sub', v]); } }));
   }
   return f;
@@ -406,7 +404,7 @@ describe('nook mobile: the quick strip', () => {
 
   it('a disabled slot stays in place, dimmed, and says why when picked', async () => {
     const f = mount();
-    offs.push(sp.commands.register({name: 't.dl', label: 'Download', icon: 'download', quick: 100, disabled: 'offline', run: () => ran.push(['dl'])}));
+    offs.push(ui.commands.register({name: 't.dl', label: 'Download', icon: 'download', quick: 100, disabled: 'offline', run: () => ran.push(['dl'])}));
     await ready(f);
     const c = await swipe(f, left(3), {release: false});
     expect(slots(f)[0].hasAttribute('data-off')).to.equal(true);
@@ -419,7 +417,7 @@ describe('nook mobile: the quick strip', () => {
 
   it('M9: with no quick items the row is one More slot, and letting go on it opens the menu (no dead gesture)', async () => {
     const f = mount({quick: false});
-    offs.push(sp.commands.register({name: 't.about', label: 'About', run() {}}));
+    offs.push(ui.commands.register({name: 't.about', label: 'About', run() {}}));
     await ready(f);
     const c = await swipe(f, left(4), {release: false});
     expect(slots(f).map(e => e.textContent)).to.deep.equal(['More…']);
@@ -476,8 +474,8 @@ describe('nook mobile: ranges (D018 safeguards)', () => {
   });
 
   it('turn up, travel up on a range preference: release sets it once, with Undo when nook has a toast driver', async () => {
-    offs.push(sp.preferences.define([{id: 't.vol', type: 'range', label: 'Volume', icon: 'volume', quick: 100, min: 0, max: 100, step: 1, default: 40}]));
-    const vol = () => sp.preferences.cell('t.vol').getValue();
+    offs.push(ui.prefs.define([{id: 't.vol', type: 'range', label: 'Volume', icon: 'volume', quick: 100, min: 0, max: 100, step: 1, default: 40}]));
+    const vol = () => ui.prefs.cell('t.vol').getValue();
     const f = await ready(mount());
     expect(f.quick()[0].name).to.equal('t.vol');
     const c = await swipe(f, left(3), {release: false});
@@ -540,9 +538,9 @@ describe('nook mobile: ownership and guards', () => {
 
   it('swipe sensitivity: gentle needs 26 px before a swipe counts; it is nook\'s own preference (not a command), stored for this app', async () => {
     const f = await ready(mount());
-    expect(sp.preferences.cell('nook.sensitivity').getValue()).to.equal('normal');
-    expect(sp.commands.get('nook.sensitivity')).to.equal(null);
-    await sp.preferences.set('nook.sensitivity', 'gentle');
+    expect(ui.prefs.cell('nook.sensitivity').getValue()).to.equal('normal');
+    expect(ui.commands.get('nook.sensitivity')).to.equal(null);
+    await ui.prefs.set('nook.sensitivity', 'gentle');
     expect(localStorage.getItem('x3ui:v1:app:app:preferences:nook.sensitivity')).to.equal('"gentle"', 'a preference of this app');
     const c = await swipe(f, [[-10, 0], [-20, 0]], {release: false});
     expect(strip(f), '20 px: not yet').to.equal(null);
@@ -614,7 +612,7 @@ describe('nook mobile: touch trial round 1', () => {
     const old = FAST.stripMax;
     try {
       FAST.stripMax = 12;
-      let off = sp.commands.register([mk(6)]);
+      let off = ui.commands.register([mk(6)]);
       let f = await ready(mount());
       let c = await swipe(f, left(3), {release: false});
       await input('move', slotX(f, 0), c.y);
@@ -631,7 +629,7 @@ describe('nook mobile: touch trial round 1', () => {
       off();
       f.remove();
 
-      off = sp.commands.register([mk(12)]);
+      off = ui.commands.register([mk(12)]);
       f = await ready(mount());
       c = await swipe(f, left(3), {release: false});
       await input('move', slotX(f, 0), c.y);
@@ -762,7 +760,7 @@ describe('nook mobile: touch trial round 1', () => {
   });
 
   it('the quick row exposes an unavailable command as aria-disabled with its reason; a sheet has no close icon (its grip closes it)', async () => {
-    const off = sp.commands.register([{name: 't.off', label: 'Sync', icon: 'refresh', quick: 50, disabled: 'You are offline', run() {}}]);
+    const off = ui.commands.register([{name: 't.off', label: 'Sync', icon: 'refresh', quick: 50, disabled: 'You are offline', run() {}}]);
     try {
       const f = await ready(mount());
       await f.open('menu');
@@ -800,7 +798,7 @@ describe('nook mobile: touch trial round 1', () => {
     const f = await ready(mount());
     const {present} = await import('../../src/compositions/nook/present.js');
     const u = ui;
-    await present(f, sp.commands.get('t.seek'), {ui: u, input: 'touch-tap', at: {x: 300, y: 400}});
+    await present(f, ui.commands.get('t.seek'), {ui: u, input: 'touch-tap', at: {x: 300, y: 400}});
     const slider = f.root.querySelector('.nf input[type=range]');
     expect(slider, 'the range strip').to.not.equal(null);
     expect(slider.getBoundingClientRect().height).to.be.at.least(44);
@@ -822,10 +820,10 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
   const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
   document.body.append(fr);
   await loaded;
-  const doc = fr.contentDocument, u = install(doc), s = commandSystem(u), t = installToast(u), n = installNook(u, {commands: s.commands, preferences: s.preferences, toast: t});
+  const doc = fr.contentDocument, u = install(doc), t = installToast(u), n = installNook(u, {toast: t});
   if (touch) { const env = u.env; u.env = () => ({...env(), touch: true}); } // the quick slots by room, as on a phone
   const log = [], seekV = cell(600), speedV = cell(1), darkV = cell(false);
-  s.commands.register([
+  u.commands.register([
     {name: 'r.play', label: 'Play', icon: 'play', quick: 99, ...(groups && {group: 'Playback'}), run: () => log.push(['play'])},
     {name: 'r.back', label: 'Back 15 seconds', icon: 'back', quick: 90, ...(groups && {group: 'Playback'}), run: () => log.push(['back'])},
     {name: 'r.seek', label: 'Seek', icon: 'forward', quick: 85, ...(groups && {group: 'Listening'}), run: p => { seekV.setValue(p.time); log.push(['seek', p.time]); },
@@ -835,8 +833,8 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
     ...(six ? [{name: 'r.mark', label: 'Bookmark', icon: 'bookmark', quick: 30, run: () => log.push(['mark'])}] : []),
   ]);
   // Dark reading is a preference with `quick`: a toggle that flips on release
-  s.preferences.define([{id: 'r.dark', type: 'toggle', label: 'Dark reading', icon: 'dark', quick: 40, ...(groups && {group: 'Display'}), default: false}]);
-  const dc = s.preferences.cell('r.dark');
+  u.prefs.define([{id: 'r.dark', type: 'toggle', label: 'Dark reading', icon: 'dark', quick: 40, ...(groups && {group: 'Display'}), default: false}]);
+  const dc = u.prefs.cell('r.dark');
   dc.onDirty(() => { const v = dc.getValue(); if (v !== darkV.getValue()) { darkV.setValue(v); log.push(['dark', v]); } });
   localStorage.setItem('x3ui:v1:app:app:preferences:nook.hinted', 'true');
   doc.body.innerHTML = `<x3ui-nook-frame app="p" optional hand="${hand}"><main style="block-size:100vh"></main></x3ui-nook-frame>`;
@@ -844,10 +842,10 @@ async function phoneRig({width = 390, height = 700, hand = 'right', touch = true
   expect(await until(() => !!f.handle), 'the nook is up').to.equal(true);
   const layer = f.use(attach);
   await frames(2);
-  const rig = {fr, win: fr.contentWindow, doc, f, ui: u, log, sp: s, tidy() {
+  const rig = {fr, win: fr.contentWindow, doc, f, ui: u, log, tidy() {
     t.clear(); // a toast still showing would time out after its window is gone
     layer.dispose(); f.remove();
-    for (const d of [n, t, s.commands, s.bindings, s.flags]) d.dispose();
+    for (const d of [n, t]) d.dispose();
     install(doc).dispose();
     fr.remove();
   }};
@@ -943,7 +941,7 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
     await present(f, {name: 't.panel', label: 'Panel', enabled: true, params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui: r.ui, input: 'touch-tap', at: {x: 300, y: 400}});
     for (const b of f.root.querySelectorAll('.nfp footer button')) expect(getComputedStyle(b).borderTopWidth, b.textContent).to.equal('0px');
     f.root.querySelector('.nfp').hidePopover();
-    await present(f, r.sp.commands.get('r.speed'), {ui: r.ui, input: 'touch-tap', at: {x: 300, y: 400}});
+    await present(f, r.ui.commands.get('r.speed'), {ui: r.ui, input: 'touch-tap', at: {x: 300, y: 400}});
     const nf = [...f.root.querySelectorAll('.nf')].find(x => !x.classList.contains('nfp'));
     expect(getComputedStyle(nf).boxShadow).to.equal('none');
     expect(getComputedStyle(nf).borderRadius).to.equal('0px');
@@ -1047,7 +1045,7 @@ describe('nook mobile: touch trial round 1', function () {
   for (const [label, font] of [['normal text', ''], ['200% text', '200%']]) {
     it(`group chips are never cut to a few letters (${label})`, async () => {
       const r = await phoneRig({groups: true}), f = r.f;
-      r.sp.commands.register({name: 'x.np', label: 'Extra', icon: 'play', group: 'Now playing', run() {}});
+      r.ui.commands.register({name: 'x.np', label: 'Extra', icon: 'play', group: 'Now playing', run() {}});
       if (font) r.doc.documentElement.style.fontSize = font;
       await frames(2);
       const c = centre(f);

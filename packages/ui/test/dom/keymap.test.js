@@ -1,24 +1,22 @@
 import {expect} from 'chai';
 import {sendKeys, setViewport} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
-import {createKeys} from '../../src/command-system/key-bindings.js';
-import {createFlags, fromAttribute} from '../../src/command-system/app-context-flags.js';
+import {createKeys} from '../../src/core/bindings.js';
+import {createFlags, fromAttribute} from '../../src/core/flags.js';
 import {createKeymap, install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {makeKeyHints} from '../../src/compositions/keymap/hints.js';
 import {makeEditor} from '../../src/compositions/keymap/editor.js';
 import {anchors} from '../../src/internal/anchors.js';
 import {storageKey, parseLayer} from '../../src/compositions/keymap/store.js';
-import {createCommands} from '../../src/command-system/commands.js';
-import {createPrefs} from '../../src/compositions/preferences/prefs.js';
-import {memoryStore} from '../../src/compositions/preferences/store.js';
+import {createCommands} from '../../src/core/commands.js';
+import {createPrefs} from '../../src/core/prefs.js';
+import {memoryStore} from '../../src/core/stores.js';
 import {cell, derive} from '../../src/internal/cells.js';
-import {commandSystem} from './command-system.js';
 import {dodoFor, defaultLoads} from '../../src/internal/dodo.js';
 import {dodo as makeDodo} from '@3sln/dodo';
 
 const base = install(document);
-const sp = commandSystem(base);
-const keymap = installKeymap(base, {bindings: sp.bindings});
+const keymap = installKeymap(base);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(10); return !!fn(); };
 const frames = (n = 2) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -54,20 +52,22 @@ function rig({mac = false, storage = memory(), tabDigits = !mac} = {}) {
   const flags = createFlags();
   const keys = createKeys({platform: mac});
   keys.configure({layers: base.layers});
+  const commands = createCommands({bindings: keys, flags, i18n: null, layers: base.layers});
   const timers = clock();
-  const ui = base;
-  const km = Object.assign(createKeymap(ui, {bindings: keys, storage, timers, tabDigits}), {css: keymap.css});
+  // this document's ui with the rig's own registries in place of ui.bindings/ui.flags/ui.commands (the platform is spoofed per rig)
+  const ui = Object.create(base, {bindings: {value: keys}, flags: {value: flags}, commands: {value: commands}});
+  const km = Object.assign(createKeymap(ui, {storage, timers, tabDigits}), {css: keymap.css});
   const n = ++tags, hintsTag = `x3ui-key-hints-t${n}`, editorTag = `x3ui-keymap-editor-t${n}`;
   customElements.define(hintsTag, makeKeyHints(window, () => ({ui, km})));
   customElements.define(editorTag, makeEditor(window, () => ({ui, km})));
-  later(() => { km.dispose(); keys.dispose(); });
+  later(() => { km.dispose(); commands.dispose(); keys.dispose(); });
   // when: 'a' is shorthand for the context's flag cell
   const when = w => (typeof w === 'string' ? fromAttribute(flags, w) : w);
   const bind = (id, ks, extra = {}) => { const off = keys.bind({id, keys: ks, run: () => ran.push(id), label: `Label ${id}`, ...extra, when: when(extra.when)}); later(off); return off; };
   const ran = [];
   const mount = tag => { const el = document.createElement(tag); document.body.append(el); later(() => el.remove()); return el; };
   // the editor renders once its screen and dodo have loaded
-  return {ui, keys, km, timers, flags, storage, bind, ran, hints: () => mount(hintsTag), editor: async () => { const el = mount(editorTag); await el.ready; return el; }};
+  return {ui, keys, commands, km, timers, flags, storage, bind, ran, hints: () => mount(hintsTag), editor: async () => { const el = mount(editorTag); await el.ready; return el; }};
 }
 
 const fire = (type, init, target = document) => {
@@ -800,9 +800,9 @@ describe('<x3ui-keymap-editor> with commands: user-created bindings, values and 
   beforeEach(async () => {
     r = rig();
     flags = r.flags; keys = r.keys;
-    commands = createCommands({bindings: keys, flags, i18n: null, layers: base.layers});
-    km = Object.assign(createKeymap(base, {commands, storage: r.storage, timers: r.timers}), {css: keymap.css});
-    later(() => { km.dispose(); commands.dispose(); });
+    commands = r.commands;
+    km = Object.assign(createKeymap(r.ui, {storage: r.storage, timers: r.timers}), {css: keymap.css});
+    later(() => km.dispose());
     await keys.loadReserved();
     km.load('cmds');
     flags.define('player.focused', {label: 'Player is focused'}).define('reading', {label: 'Reading'});
@@ -815,7 +815,7 @@ describe('<x3ui-keymap-editor> with commands: user-created bindings, values and 
       {name: 'app.mystery', label: 'Mystery', group: 'App', keys: ['Alt+Y'], when: derive([], () => true), whenLabel: 'App decides', run() {}},
     ]));
     const n = ++tags;
-    customElements.define(`x3ui-keymap-editor-c${n}`, makeEditor(window, () => ({ui: base, km})));
+    customElements.define(`x3ui-keymap-editor-c${n}`, makeEditor(window, () => ({ui: r.ui, km})));
     ed = document.createElement(`x3ui-keymap-editor-c${n}`);
     document.body.append(ed);
     later(() => ed.remove());
@@ -1001,10 +1001,11 @@ describe('<x3ui-keymap-editor> on dodo', () => {
     await new Promise(res => { if (f.contentDocument.readyState === 'complete') res(); else f.addEventListener('load', res, {once: true}); });
     const mine = makeDodo(), seen = {n: 0};
     const passed = {...mine, reconcile: (...a) => (seen.n++, mine.reconcile(...a))};
-    const u = install(f.contentDocument), s = commandSystem(u), loads = defaultLoads();
-    const k = installKeymap(u, {commands: s.commands, dodo: passed});
+    const u = install(f.contentDocument), loads = defaultLoads();
+    later(() => u.dispose());
+    const k = installKeymap(u, {dodo: passed});
     later(() => k.dispose());
-    later(s.commands.register({name: 'x.one', label: 'One', group: 'X', keys: ['Alt+O'], run() {}}));
+    later(u.commands.register({name: 'x.one', label: 'One', group: 'X', keys: ['Alt+O'], run() {}}));
     f.contentDocument.body.innerHTML = '<x3ui-keymap-editor></x3ui-keymap-editor>';
     const el = f.contentDocument.querySelector('x3ui-keymap-editor');
     await el.ready;
@@ -1019,7 +1020,7 @@ describe('install() wiring and real keys', () => {
   it('install(ui) returns the keymap driver and defines both elements; ui gains nothing', () => {
     // plain typeof checks: a failing chai assertion would try to inspect the whole package object
     expect(typeof keymap.configure).to.equal('function');
-    expect(installKeymap(base, {bindings: sp.bindings}) === keymap).to.equal(true);
+    expect(installKeymap(base) === keymap).to.equal(true);
     expect('keymap' in base).to.equal(false);
     expect(typeof customElements.get('x3ui-key-hints')).to.equal('function');
     expect(typeof customElements.get('x3ui-keymap-editor')).to.equal('function');
@@ -1027,7 +1028,7 @@ describe('install() wiring and real keys', () => {
   });
 
   it('really holding Alt shows the shared <x3ui-key-hints>, and releasing hides it', async () => {
-    const off = sp.bindings.bind({id: 'wire.alt', keys: 'Alt+J', label: 'Wire test', run() {}});
+    const off = base.bindings.bind({id: 'wire.alt', keys: 'Alt+J', label: 'Wire test', run() {}});
     later(off);
     const prev = keymap.configure({holdDelay: {Alt: 40}}).holdDelay;
     later(() => keymap.configure({holdDelay: prev}));
@@ -1047,7 +1048,7 @@ describe('install() wiring and real keys', () => {
   });
 
   it('a real quick tap of Alt never shows anything', async () => {
-    const off = sp.bindings.bind({id: 'wire.tap', keys: 'Alt+J', label: 'Wire tap', run() {}});
+    const off = base.bindings.bind({id: 'wire.tap', keys: 'Alt+J', label: 'Wire tap', run() {}});
     later(off);
     const el = document.createElement('x3ui-key-hints');
     document.body.append(el);
@@ -1194,12 +1195,12 @@ describe('<x3ui-keymap-editor>: trial round 1', () => {
   it('with a toast driver, Undo goes there instead of inline', async () => {
     const shown = [];
     const rr = rig();
-    const km2 = createKeymap(base, {bindings: rr.keys, storage: memory(), timers: rr.timers, toast: {show: (m, o) => shown.push([m, o])}});
+    const km2 = createKeymap(rr.ui, {storage: memory(), timers: rr.timers, toast: {show: (m, o) => shown.push([m, o])}});
     later(() => km2.dispose());
     rr.bind('x', 'Alt+X', {label: 'X', group: 'G'});
     await rr.keys.loadReserved();
     const n = ++tags;
-    customElements.define(`x3ui-keymap-editor-u${n}`, makeEditor(window, () => ({ui: base, km: km2})));
+    customElements.define(`x3ui-keymap-editor-u${n}`, makeEditor(window, () => ({ui: rr.ui, km: km2})));
     const e2 = document.createElement(`x3ui-keymap-editor-u${n}`);
     document.body.append(e2); later(() => e2.remove());
     await e2.ready; await settle();
@@ -1405,9 +1406,9 @@ describe('<x3ui-keymap-editor> with commands: trial round 1', () => {
   beforeEach(async () => {
     r = rig();
     flags = r.flags; keys = r.keys;
-    commands = createCommands({bindings: keys, flags, i18n: null, layers: base.layers});
-    km = Object.assign(createKeymap(base, {commands, storage: r.storage, timers: r.timers}), {css: keymap.css});
-    later(() => { km.dispose(); commands.dispose(); });
+    commands = r.commands;
+    km = Object.assign(createKeymap(r.ui, {storage: r.storage, timers: r.timers}), {css: keymap.css});
+    later(() => km.dispose());
     await keys.loadReserved();
     km.load('cmds');
     flags.define('reading', {label: 'Reading'});
@@ -1418,7 +1419,7 @@ describe('<x3ui-keymap-editor> with commands: trial round 1', () => {
       {name: 'note.keep', label: 'Keep', group: 'Notes', keys: ['Alt+K'], run() {}},
     ]));
     const n = ++tags;
-    customElements.define(`x3ui-keymap-editor-d${n}`, makeEditor(window, () => ({ui: base, km})));
+    customElements.define(`x3ui-keymap-editor-d${n}`, makeEditor(window, () => ({ui: r.ui, km})));
     ed = document.createElement(`x3ui-keymap-editor-d${n}`);
     document.body.append(ed);
     later(() => ed.remove());
@@ -1471,7 +1472,7 @@ describe('<x3ui-keymap-editor> with commands: trial round 1', () => {
 describe('keymap.edit(): the search row stays pinned', () => {
   const longList = () => {
     const offs = [];
-    for (let i = 0; i < 40; i++) offs.push(sp.bindings.bind({id: `pin.${i}`, keys: `Alt+Shift+${i % 10}`, label: `Row ${i}`, group: 'Pins', run() {}}));
+    for (let i = 0; i < 40; i++) offs.push(base.bindings.bind({id: `pin.${i}`, keys: `Alt+Shift+${i % 10}`, label: `Row ${i}`, group: 'Pins', run() {}}));
     later(() => offs.forEach(o => o()));
   };
   const open = async () => {
@@ -1537,7 +1538,7 @@ describe('<x3ui-keymap-editor>: trial round 2', () => {
   const touchOnly = () => { window.matchMedia = q => (/any-pointer/.test(q) ? {matches: false, media: q, addEventListener() {}, removeEventListener() {}} : real.call(window, q)); };
   const open = async () => {
     const n = ++tags;
-    customElements.define(`x3ui-keymap-editor-r${n}`, makeEditor(window, () => ({ui: base, km})));
+    customElements.define(`x3ui-keymap-editor-r${n}`, makeEditor(window, () => ({ui: r.ui, km})));
     const el = document.createElement(`x3ui-keymap-editor-r${n}`);
     document.body.append(el);
     later(() => el.remove());
@@ -1549,9 +1550,9 @@ describe('<x3ui-keymap-editor>: trial round 2', () => {
   beforeEach(async () => {
     r = rig();
     flags = r.flags; keys = r.keys;
-    commands = createCommands({bindings: keys, flags, i18n: null, layers: base.layers});
-    km = Object.assign(createKeymap(base, {commands, storage: r.storage, timers: r.timers}), {css: keymap.css});
-    later(() => { km.dispose(); commands.dispose(); });
+    commands = r.commands;
+    km = Object.assign(createKeymap(r.ui, {storage: r.storage, timers: r.timers}), {css: keymap.css});
+    later(() => km.dispose());
     await keys.loadReserved();
     km.load('r2');
     flags.define('reading', {label: 'Reading'}).define('recording', {label: 'Recording'});

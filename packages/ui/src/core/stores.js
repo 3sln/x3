@@ -1,9 +1,11 @@
-// The built-in local store: one localStorage key per preference, `<prefix><id>` holding JSON. DOM-free (the storage
+// The built-in stores `ui.prefs` keeps values in. The local store: one localStorage key per preference, `<prefix><id>` holding JSON. DOM-free (the storage
 // and the event target are passed in), so it runs under Node.
 //
 // Store contract (any app store fits): {cell(id) -> Cell, set(id, value) -> void | Promise}. `undefined` means
 // "nothing stored" (set(id, undefined) removes it). A store cell without a value yet (hasValue() false) is still
 // loading; one that throws failed to load. Changes from elsewhere (another tab, device or app) just fire the cell.
+
+import {cell} from '../internal/cells.js';
 
 /**
  * A store over `storage` (a Web Storage), dirtied by its own writes and by `storage` events on `events`
@@ -61,16 +63,10 @@ export function localStore({storage, events = null, prefix = ''} = {}) {
  * `{where}` is passed through as the store's `where` (what the preferences screen says about where values live).
  */
 export function memoryStore({where} = {}) {
-  const vals = new Map(), fns = new Map();
-  const notify = id => { for (const fn of [...fns.get(id) ?? []]) { try { fn(); } catch (e) { console.error(e); } } };
-  const cells = new Map();
+  const cells = new Map(), c = id => cells.get(id) ?? cells.set(id, cell()).get(id);
   return {
     ...(where !== undefined && {where}),
-    cell: id => cells.get(id) ?? cells.set(id, {
-      onDirty(fn) { const s = fns.get(id) ?? fns.set(id, new Set()).get(id); s.add(fn); return () => s.delete(fn); },
-      getValue: () => vals.get(id),
-      hasValue: () => true,
-    }).get(id),
-    set(id, value) { if (value === undefined) vals.delete(id); else vals.set(id, value); notify(id); },
+    cell: c,
+    set: (id, value) => c(id).setValue(value),
   };
 }

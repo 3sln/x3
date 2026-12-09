@@ -5,7 +5,6 @@ import {expect} from 'chai';
 import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
-import {commandSystem} from './command-system.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
@@ -22,8 +21,8 @@ async function page({w = 390, h = 560, hint, attr, dir = 'ltr', touch = false, a
   const loaded = new Promise(r => fr.addEventListener('load', r, {once: true}));
   document.body.append(fr);
   await loaded;
-  const doc = fr.contentDocument, win = fr.contentWindow, ui = install(doc, {app, ...(touch ? {input: 'touch'} : {})}), sp = commandSystem(ui);
-  const nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences, ...(hint !== undefined ? {hint} : {})});
+  const doc = fr.contentDocument, win = fr.contentWindow, ui = install(doc, {app, ...(touch ? {input: 'touch'} : {})});
+  const nook = installNook(ui, {...(hint !== undefined ? {hint} : {})});
   const f = doc.createElement('x3ui-nook-frame');
   f.setAttribute('app', app);
   if (attr) f.setAttribute('hint', attr);

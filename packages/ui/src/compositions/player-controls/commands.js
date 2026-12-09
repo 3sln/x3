@@ -1,6 +1,5 @@
-// @3sln/ui/player-controls/commands: playerCommands(ui, transport, {commands, ...options}) -> dispose
-//
-// The optional bridge to the command system (the player's controls never need it). Registers the player verbs as commands so every surface (buttons through bind(), the palette,
+// playerCommands(ui, transport, options) -> dispose: the player verbs as commands in `ui.commands` (the driver's
+// `attach` registers them for every attached transport), so every surface (buttons through bind(), the palette,
 // the nook strip, the keyboard) shares one availability rule and one set of keys. Commands hold no
 // state: a label follows the transport (Play/Pause), and a verb that takes a value has a param whose
 // default is the transport's current one (seek starts at the position), so the palette or the nook starts there.
@@ -8,7 +7,6 @@
 //
 // Verbs: toggle, back, forward (one step each way), backBig, forwardBig, seek ({time}: a range), rate ({rate}: a
 // choice), plus sleep ({sleep}: a choice), next and prev when the transport supports them. Options:
-//   commands                    the commands driver to register with (required)
 //   prefix  'player'            command names are `${prefix}.toggle`, ...
 //   when    flags terms       e.g. 'player.visible': every verb needs it (a verb is also disabled until loaded)
 //   focused Cell<boolean>       true while focus is inside the player (flags.track(el, 'player') -> flags.cell('player.focused')):
@@ -18,7 +16,6 @@
 //   rates   [0.8, 1, 1.25, 1.5, 2]
 //   quick   {toggle: 99, seek: 85}   nook-strip priorities by verb (the rest stay out of the strip)
 //   keys    false | {toggle: [...]}  disable default keys, or override per verb
-import {DEV} from '#dev';
 import {derive} from '../../internal/cells.js';
 import {loaded, RATES} from './transport.js';
 
@@ -36,7 +33,7 @@ const SLEEP = ['off', '15', '30', 'chapter'];
 /** `text(tr => tr('Play'))` in the media scope as a cell: re-read after every i18n refresh. */
 const playerText = ui => f => ui.i18n.cell(ui.doc.documentElement, f, 'x3ui.player-controls');
 
-export function playerCommands(ui, tr, {commands, prefix = 'player', when, focused, skip = [10, 30], rates = RATES, quick, keys = {}} = {}) {
+export function playerCommands(ui, tr, {prefix = 'player', when, focused, skip = [10, 30], rates = RATES, quick, keys = {}} = {}) {
   const T = playerText(ui), root = ui.doc.documentElement;
   // a value that follows the locale (number formats): a text cell's notifications with our own read
   const local = read => ({...T(''), getValue: read});
@@ -74,8 +71,7 @@ export function playerCommands(ui, tr, {commands, prefix = 'player', when, focus
   if (tr.next) defs.push({verb: 'next', priority: 40, label: T(t => t('Next chapter')), icon: 'skip-forward', run: () => tr.next()});
   if (tr.prev) defs.push({verb: 'prev', priority: 39, label: T(t => t('Previous chapter')), icon: 'skip-back', run: () => tr.prev()});
 
-  if (DEV && !commands?.register) throw new TypeError('playerCommands: pass {commands}, the commands driver');
-  return commands.register(defs.map(({verb, ...d}) => ({
+  return ui.commands.register(defs.map(({verb, ...d}) => ({
     ...common, ...d, name: `${prefix}.${verb}`,
     keys: keys === false ? [] : keys[verb] ?? [...(KEYS[verb] ?? []), ...(focused && SCOPED_KEYS[verb] ? [{keys: SCOPED_KEYS[verb], when: focused}] : [])],
     quick: quick?.[verb] ?? false,

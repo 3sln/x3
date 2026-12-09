@@ -13,7 +13,7 @@
 // Folded buttons are mirrored into an `x3ui-menu` (labelled from aria-label or text, a toggle becomes a
 // menuitemcheckbox (menuitemradio for a choice button), a click calls `.click()` on the original), so a `commands.bind`-ed button and its
 // menu entry share one command and one state. A child with `data-command="name"` is bound by the toolbar
-// (to the commands driver the toolbar was installed with).
+// (to its document's `ui.commands`).
 //
 // Width: the bar is `contain: inline-size`, so its width comes from its container (a grid track, a % or
 // auto-width parent, a flex item with `flex:1`), never from its items. Item widths are measured once (and on
@@ -28,7 +28,7 @@
 // The tab stop always sits on a rendered control (one hidden by CSS or `hidden`, or removed, hands it on).
 // `refresh()` re-measures (after fonts or labels change). Children hidden by CSS (not just `hidden`) are skipped.
 // Event `x3ui-overflow` {folded} when the set changes (bubbles, composed). A disabled entry renders dimmed.
-// `install(ui, {commands})` defines the element and returns the driver: {commands, css: {toolbar}, dispose()}.
+// `install(ui)` defines the element and returns the driver: {css: {toolbar}, dispose()}.
 import {DEV} from '#dev';
 import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
 import {i18n} from '../../core/i18n.js';
@@ -71,12 +71,9 @@ const choicesOf = (k, win) => {
 };
 const folded = new WeakSet(); // children a toolbar hid (an author's own `hidden` is left alone)
 
-/**
- * The toolbar driver for `ui`: defines `<x3ui-toolbar>`; `{commands, css: {toolbar}, dispose()}`. Option:
- * `commands` (the commands driver `data-command` children bind to; optional).
- */
+/** The toolbar driver for `ui`: defines `<x3ui-toolbar>`; `{css: {toolbar}, dispose()}`. */
 export function install(ui, options = {}) {
-  return single('toolbar', ui, options, () => ({commands: options.commands ?? null, css: {toolbar: sheet(ui, TOOLBAR_CSS)}, dispose() {}}), define);
+  return single('toolbar', ui, options, () => ({css: {toolbar: sheet(ui, TOOLBAR_CSS)}, dispose() {}}), define);
 }
 
 function define(win) {
@@ -111,7 +108,7 @@ function define(win) {
     connectedCallback() {
       const ui = this.#ui = uiOf(this);
       if (!ui) return;
-      const driver = driverOf('toolbar', this), cmds = this.#cmds = driver?.commands ?? null;
+      const driver = driverOf('toolbar', this), cmds = this.#cmds = ui.commands;
       this.shadowRoot.adoptedStyleSheets = [ui.css.norm, ui.css.base, driver?.css.toolbar].filter(Boolean);
       if (!this.hasAttribute('role')) this.setAttribute('role', 'toolbar');
       const label = () => {
@@ -122,8 +119,8 @@ function define(win) {
       label();
       this.#unwatch = i18n.watch(this, label);
       const onCmd = () => queueMicrotask(() => this.#sync()); // after the commands' own repaint of the buttons
-      cmds?.addEventListener('change', onCmd);
-      this.#offCmd = () => cmds?.removeEventListener('change', onCmd);
+      cmds.addEventListener('change', onCmd);
+      this.#offCmd = () => cmds.removeEventListener('change', onCmd);
       // The bar's width comes from its container (contain: inline-size), so folding never changes it: a resize
       // only folds again against the cached item widths. Folding can change the bar's height, hence next frame.
       this.#ro = new win.ResizeObserver(() => {
@@ -242,7 +239,7 @@ function define(win) {
           continue;
         }
         origs.push(k);
-        entries.push({label: labelOf(k), icon: k.querySelector('x3ui-icon')?.getAttribute('key'), run: () => k.click()}); // an unavailable command refuses itself (the commands driver's `refused`)
+        entries.push({label: labelOf(k), icon: k.querySelector('x3ui-icon')?.getAttribute('key'), run: () => k.click()}); // an unavailable command refuses itself (`ui.commands`' `refused`)
       }
       while (entries.at(-1) === '-') entries.pop();
       const moreGone = !origs.length;

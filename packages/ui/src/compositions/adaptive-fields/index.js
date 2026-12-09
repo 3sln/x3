@@ -9,7 +9,8 @@ import {DEV} from '#dev';
 import {single, sheet} from '../../internal/driver.js';
 import {isCell} from '../../internal/cells.js';
 import {choiceStep, rangeStep} from '../pick/index.js';
-import {BUILTIN, FALLBACK, PRESENTATIONS, defaultRule, check, validate, format, parse, read, widest, resolved} from './schema.js';
+import {FALLBACK, PRESENTATIONS, defaultRule, widest} from './schema.js';
+import {schemaOf, validate, read, resolved} from '../../core/fields.js';
 
 export {BUILTIN, FALLBACK, PRESENTATIONS, FAST, defaultRule, paramsOf, read, resolved} from './schema.js';
 
@@ -36,7 +37,7 @@ export const FIELDS_CSS = `
 export const install = (ui, options = {}) => single('adaptive-fields', ui, options, () => createFields(ui));
 
 function createFields(ui) {
-  const types = new Map(), overrides = new Map(), rules = [];
+  const schema = schemaOf(ui), types = schema.types, overrides = new Map(), rules = []; // the types are core's: ui.prefs and ui.commands validate with them
   let lazySelect = null;
   const doc = ui.doc;
   const P = f => ui.i18n.text(doc.body, f, 'x3ui.pick');
@@ -60,7 +61,7 @@ function createFields(ui) {
     const d = read(f.description);
     d ? el.setAttribute('aria-description', String(d)) : el.removeAttribute('aria-description');
   });
-  const fmt = (f, v) => format(types.get(f.type), f, v);
+  const fmt = schema.format;
 
   // A text-ish input that commits on change. A value it cannot take is marked invalid and says why (a polite alert
   // beside it, named by aria-errormessage). Escape drops a draft: back to the stored value, and consumed; with no
@@ -150,7 +151,7 @@ function createFields(ui) {
     text: {inline: input('text', f => ({maxLength: f.maxLength})), step: typed},
     color: {inline: input('color', () => ({className: 'x3f-color'})), step: typed},
   };
-  for (const [name, t] of Object.entries(BUILTIN)) types.set(name, {...t, controls: BUILT[name]});
+  for (const [name, c] of Object.entries(BUILT)) types.get(name).controls ??= c;
 
   /** The control for `field` in presentation `p` (no fallback): the field's own, an app override, the type's. */
   const own = (f, p) => {
@@ -187,9 +188,9 @@ function createFields(ui) {
     /** The registered type names. */
     types: () => [...types.keys()],
     /** Check a field definition (development builds throw a TypeError naming it). Returns the field. */
-    check: f => check(f, types),
+    check: schema.check,
     /** `null` when `value` suits `field`, else a reason. */
-    validate: (f, v) => validate(types.get(f.type), resolved(f), v),
+    validate: schema.validate,
     /** A registered type's definition (`{validate, format, parse, jsonSchema, controls}`), or undefined. */
     typeOf: name => types.get(name),
     /** `value` as text for `field`. */
@@ -219,7 +220,7 @@ function createFields(ui) {
       el.addEventListener('focusout', () => { at = null; vv.forEach(v => v?.removeEventListener('resize', go)); }, {signal});
     },
     /** Text to a valid value for `field`, or undefined. */
-    parse: (f, text) => parse(types.get(f.type), resolved(f), text),
+    parse: schema.parse,
     /**
      * The presentation for `field` on a surface: the rules' choice (newest rule first, then the default rule),
      * then the first fallback the field has a control for. Null when none fits.
