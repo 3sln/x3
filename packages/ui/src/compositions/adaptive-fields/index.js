@@ -4,11 +4,13 @@
 //
 // A control is `(field, {cell, set, surface, presentation, signal}) -> Element` (or a custom-element tag, whose
 // element gets those as properties): it reads the value from `cell`, writes with `set(value)` and lets go on
-// `signal`. A `step` control returns a quick-pick step ({title, sources, onPick}) instead of an element.
+// `signal`. A `step` control returns a quick-pick step ({title, placeholder, sources, onPick} or, for a typed value,
+// {value, enter(text)}) instead of an element; `title` in its context names the step (a command's label).
 import {DEV} from '#dev';
 import {single, sheet} from '../../internal/driver.js';
 import {isCell} from '../../internal/cells.js';
 import {choiceStep, rangeStep} from '../pick/index.js';
+import {long} from '../pick/plan.js';
 import {FALLBACK, PRESENTATIONS, defaultRule, widest} from './schema.js';
 import {schemaOf, validate, read, resolved} from '../../core/fields.js';
 
@@ -126,25 +128,28 @@ function createFields(ui) {
     return h('span', {className: 'x3f-range'}, r, out);
   };
 
-  // Steps: the same field answered in a quick pick's field.
-  const choice = (f, {cell, set}) => choiceStep(ui, {title: read(f.label), options: (read(f.options) ?? []).map(o => ({...o, label: String(read(o.label))})), value: read(cell), onPick: v => { set(v); return 'close'; }});
-  const range = (f, {cell, set}) => rangeStep(ui, {title: read(f.label), value: read(cell), min: f.min, max: f.max, step: f.step ?? 1, bigStep: f.bigStep, format: v => fmt(f, v), onPick: v => { set(v); return 'close'; }});
-  // a typed value: the field shows the current value, and the empty panel says the format
+  // Steps: the same field answered in a quick pick's field. The step is titled by `title` (a command's label), else the
+  // field's label, which is then the field's placeholder: "Search {field}…" over a long choice, whose rows load as it scrolls;
+  // a short one numbers its first nine rows.
+  const lab = o => ({...o, label: String(read(o.label) ?? o.value)}), done = set => v => { set(v); return 'close'; };
+  const choice = (f, {cell, set, title = read(f.label), start}) => {
+    const L = long(f), name = read(f.label);
+    return choiceStep(ui, {title, label: name, placeholder: L ? P(tr => tr('Search {field}…', {field: name})) : name, options: (read(f.options) ?? []).map(lab), value: read(cell), start, digits: !L, long: L,
+      search: f.search && ((t, o) => Promise.resolve(f.search(t, o)).then(os => (os ?? []).map(lab))), onPick: done(set)});
+  };
+  const range = (f, {cell, set, title = read(f.label)}) => rangeStep(ui, {title, label: read(f.label), placeholder: read(f.label), value: read(cell), min: f.min, max: f.max, step: f.step ?? 1, bigStep: f.bigStep, format: v => fmt(f, v), onPick: done(set)});
+  // a typed value: the field is the input, holding the current value (selected); Enter sets it, or says why it cannot
   const HINT = {color: tr => tr('Type a color such as #1a2b3c'), number: tr => tr('Type a number')};
-  const typed = (f, {cell, set}) => ({
-    title: read(f.label),
-    placeholder: `${read(f.label)} · ${fmt(f, read(cell)) || '—'}`,
-    empty: () => `${P(tr => tr('Currently {v}', {v: fmt(f, read(cell)) || '—'}))}. ${P(HINT[f.type] ?? (tr => tr('Type the new value')))}`,
-    sources: [{id: 'value', label: `${read(f.label)} · ${fmt(f, read(cell))}`, run: text => {
-      const v = text.trim() ? api.parse(f, text.trim()) : undefined;
-      return v === undefined ? [] : [{id: 'set', title: P(tr => tr('Set to {v}', {v: fmt(f, v)})), icon: 'check', v}];
-    }}],
-    onPick: row => { set(row.v); return 'close'; },
+  const typed = (f, {cell, set, title = read(f.label)}) => ({
+    title, placeholder: read(f.label), value: String(read(cell) ?? ''), inputMode: f.type === 'number' ? 'decimal' : undefined,
+    empty: () => P(HINT[f.type] ?? (tr => tr('Type the new value'))),
+    sources: [],
+    enter: text => { const v = api.parse(f, text); return v === undefined ? {why: api.reason(f, text)} : done(set)(v); },
   });
 
   const onOff = f => ({...f, options: [true, false].map(value => ({value, label: P(tr => tr(value ? 'On' : 'Off'))}))});
   const BUILT = {
-    toggle: {inline: switchControl, panel: switchControl, step: (f, c) => choice(onOff(f), c)},
+    toggle: {inline: switchControl, panel: switchControl, step: (f, c) => choice(onOff(f), {...c, start: !read(c.cell)})}, // the other value is highlighted first
     choice: {inline: selectControl, panel: selectControl, step: choice},
     range: {inline: rangeControl, panel: rangeControl, step: range},
     number: {inline: input('number', bounds), step: typed},

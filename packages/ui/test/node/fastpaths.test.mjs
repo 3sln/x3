@@ -106,6 +106,8 @@ test('toJSONSchema: each built-in type maps to JSON Schema (type, oneOf with tit
   assert.deepEqual(s.properties.note, {type: 'string', maxLength: 80, default: ''});
   assert.deepEqual(s.properties.tint, {type: 'string', pattern: '^#[0-9a-f]{6}$', default: '#336699'});
   assert.deepEqual(s.required, ['size', 'count'], 'a field with no default at all is required');
+  assert.deepEqual(toJSONSchema([{id: 'q', type: 'text', optional: true}, {id: 'r', type: 'text'}]).required, ['r'], 'an optional field is never required');
+  assert.deepEqual(toJSONSchema([{id: 'c', type: 'choice', search: () => []}]).properties.c, {}, 'a searched choice is open-ended');
   assert.deepEqual(toJSONSchema([]), {type: 'object', properties: {}, additionalProperties: false});
 });
 

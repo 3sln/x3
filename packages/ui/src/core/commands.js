@@ -137,7 +137,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
       enabled: a.ok, unavailable: a.ok ? null : a.why, suspended: !!a.suspended, contextual: !!a.gated, loading: !!a.loading,
       href: s.href, current: !!s.current,
       // `quick`: true | rank | {rank, when}: `quickOn` is whether its context holds now (no `when`: always)
-      quick: d.quick ?? false, quickRank: d.quick === true ? 0 : d.quick?.rank ?? (Number(d.quick) || 0), quickCtx: !!d.quick?.when, quickOn: !d.quick?.when || holds(d.quick.when), groupIcon: groups.get(s.group ?? 'General')?.icon, listed: d.listed !== false, params: d.params ?? null,
+      quick: d.quick ?? false, quickRank: d.quick === true ? 0 : d.quick?.rank ?? (Number(d.quick) || 0), quickCtx: !!d.quick?.when, quickOn: !d.quick?.when || holds(d.quick.when), groupIcon: groups.get(s.group ?? 'General')?.icon, listed: d.listed !== false, params: d.params ?? null, ask: d.ask,
       keys: ks, display: displayOf(ks),
       when: d.when, whenLabel: s.whenLabel, whenLabels: labelsOf(d, s).map(c => c.label),
       aliases: list(d.aliases), element: rec.element ?? null, depth: stacks.get(name).length,
@@ -190,6 +190,7 @@ export function createCommands({flags = null, bindings = null, fields = createSc
     const d = {...def};
     if (DEV && d.params && !Array.isArray(d.params)) throw new TypeError(`commands.register(${d.name}): \`params\` is a list of fields`);
     if (DEV && d.params) d.params.forEach(fields.check);
+    if (DEV && d.ask != null && d.ask !== 'steps' && d.ask !== 'form') throw new TypeError(`commands.register(${d.name}): \`ask\` is 'steps' or 'form'`);
     return d;
   };
 

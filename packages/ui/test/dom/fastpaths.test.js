@@ -1,6 +1,6 @@
 // Nook argument fast paths (P5.11) with real input: the drag presentation (relative travel, commit, cancel by
-// returning to where it began or dragging off), the tap presentations (strip with a range, a panel for several
-// params with Run on the thumb's side, a step in the menu for text), the keyboard panel, app-overridden drag
+// returning to where it began or dragging off), the tap presentations (strip with a range; the menu's form for several
+// params, its field for text), the keyboard path to the same form, app-overridden drag
 // controls, and the lab's trace events. Chromium: real touch (CDP); Firefox: a real mouse. The hold-Alt hint
 // flows are in nook-desktop.test.js; the palette's param steps in palette.test.js.
 import {expect} from 'chai';
@@ -79,6 +79,8 @@ async function arm(f, i, lift = TH.turn + 10) {
   return {x, y0: c.y - lift};
 }
 const pop = f => f.root.querySelector('.nf:popover-open');
+const menuPick = f => f.root.querySelector('x3ui-popover.menu .pk > div')?.shadowRoot; // the menu's search field and what it asks
+const menuForm = f => menuPick(f)?.querySelector('.form form');
 
 afterEach(async () => {
   if (TOUCH) await executeServerCommand('touch', {type: 'cancel', id: 1, x: 0, y: 0});
@@ -128,7 +130,7 @@ describe('fast paths: the drag presentation (touch)', () => {
     expect(speed.getValue()).to.equal(1);
   });
 
-  it('several params have no drag control: letting go on it opens their panel', async () => {
+  it('several params have no drag control: letting go on it opens the menu at their form', async () => {
     const f = await ready(mount());
     const c = centre(f);
     await input('down', c.x, c.y);
@@ -136,7 +138,8 @@ describe('fast paths: the drag presentation (touch)', () => {
     await input('move', slotX(f, 2), c.y);
     expect(f.root.querySelector('.ml .c').textContent).to.equal('Let go to run Sleep timer');
     await input('up', slotX(f, 2), c.y);
-    expect(await until(() => !!pop(f)?.matches('form'))).to.equal(true);
+    expect(await until(() => !!menuForm(f))).to.equal(true);
+    expect(pop(f), 'no panel at the nook').to.equal(null);
   });
 
   it('an app override of a type\'s drag control is used, with the finger\'s origin, side and moves', async () => {
@@ -200,41 +203,42 @@ describe('fast paths: tap presentations', () => {
     expect(await until(() => !!toasts()?.textContent.includes('Volume: 50'))).to.equal(true);
   });
 
-  it('several params released on: a panel above the nook (one control per field, last values or defaults), Run at the thumb', async () => {
+  it('several params released on: the menu asks them as one form (a control per field, last values or defaults), the button is the command', async () => {
     const f = await ready(mount());
     await release(f, 2);
-    expect(await until(() => !!pop(f))).to.equal(true);
-    const p = pop(f), r = p.getBoundingClientRect(), h = centre(f);
-    expect(p.getAttribute('role')).to.equal('dialog');
-    expect(p.getAttribute('aria-label')).to.equal('Sleep timer');
-    expect(r.bottom, 'above the nook').to.be.below(h.y);
-    expect([...p.querySelectorAll('label > span:first-child')].map(s => s.textContent)).to.deep.equal(['Minutes', 'Fade out', 'Then']);
-    const [cancel, run] = p.querySelectorAll('footer button');
-    expect(run.getBoundingClientRect().left, 'right hand: Run on the right').to.be.above(cancel.getBoundingClientRect().left);
-    const sel = p.querySelector('x3ui-select');
+    expect(await until(() => !!menuForm(f))).to.equal(true);
+    const form = menuForm(f), root = menuPick(f);
+    expect(pop(f), 'no panel at the nook').to.equal(null);
+    expect(root.querySelector('.ftl').textContent, 'the title is the command').to.equal('Sleep timer');
+    expect([...form.querySelectorAll('label > span:first-child')].map(s => s.textContent)).to.deep.equal(['Minutes', 'Fade out', 'Then']);
+    const run = form.querySelector('footer button');
+    expect(run.textContent).to.equal('Sleep timer');
+    const sel = form.querySelector('x3ui-select');
     await until(() => sel.shadowRoot);
     sel.choose(sel.choices[1].value);
-    await tap(p.querySelector('[role=switch]'));
+    await tap(form.querySelector('[role=switch]'));
     await tap(run);
     expect(await until(() => ran.length)).to.equal(true);
     expect(ran).to.deep.equal([['sleep', {minutes: 30, fade: false, then: 'pause'}]]);
-    expect(await until(() => !pop(f))).to.equal(true);
+    expect(await until(() => !menuForm(f))).to.equal(true);
     // again: it starts from what it last ran with
+    f.root.querySelector('x3ui-popover.menu')?.hide();
+    await sleep(60);
     await release(f, 2);
-    expect(await until(() => !!pop(f))).to.equal(true);
-    expect(pop(f).querySelector('[role=switch]').getAttribute('aria-checked')).to.equal('false');
-    expect(pop(f).querySelector('x3ui-select').selectedOption.label).to.equal('Pause');
+    expect(await until(() => !!menuForm(f))).to.equal(true);
+    expect(menuForm(f).querySelector('[role=switch]').getAttribute('aria-checked')).to.equal('false');
+    const sel2 = menuForm(f).querySelector('x3ui-select');
+    await until(() => sel2.selectedOption);
+    expect(sel2.selectedOption.label).to.equal('Pause');
   });
 
-  it('a text param released on: the menu asks in its field; typing and Enter runs it', async () => {
+  it('a text param released on: the menu asks in its field (the field is the input); typing and Enter runs it', async () => {
     const f = await ready(mount());
     await release(f, 3);
-    const host = () => f.root.querySelector('x3ui-popover.menu .pk > div')?.shadowRoot;
-    expect(await until(() => host()?.textContent.includes('Note'))).to.equal(true);
-    const field = host().querySelector('input');
+    expect(await until(() => menuPick(f)?.querySelector('input')?.placeholder === 'Note')).to.equal(true);
+    const field = menuPick(f).querySelector('input');
     field.value = 'Chapter 4 twist';
     field.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true}));
-    expect(await until(() => host().textContent.includes('Set to Chapter 4 twist'))).to.equal(true);
     field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, composed: true, cancelable: true}));
     expect(await until(() => ran.length)).to.equal(true);
     expect(ran).to.deep.equal([['note', {text: 'Chapter 4 twist'}]]);
@@ -246,25 +250,30 @@ describe('fast paths: keyboard (accessibility)', () => {
   // a keyboard Enter or Space right after a touch test would be eaten, so these wait it out first
   const clickGuard = () => sleep(400);
   beforeEach(clickGuard);
-  it('several params from the keyboard: the panel takes focus, Tab moves between fields, Enter runs, Escape backs out', async () => {
+  it('several params from the keyboard: the menu\'s form takes focus, Tab moves between fields, Enter in a field runs, Escape closes', async () => {
     const f = await ready(mount());
     expect(await until(() => ui.commands.has('quick.3')), 'the keyboard layer (the frame loads it with a fine pointer)').to.equal(true);
     ui.commands.invoke('quick.3');
-    expect(await until(() => !!pop(f))).to.equal(true);
-    const p = pop(f);
-    expect(f.root.activeElement, 'the first field has focus').to.equal(p.querySelector('input[type=range]'));
+    expect(await until(() => !!menuForm(f))).to.equal(true);
+    const form = menuForm(f), root = menuPick(f);
+    expect(await until(() => root.activeElement === form.querySelector('input[type=range]')), 'the first field has focus').to.equal(true);
     await sendKeys({press: 'ArrowRight'});
     await sendKeys({press: 'Tab'});
-    expect(f.root.activeElement).to.equal(p.querySelector('[role=switch]'));
+    const sw = form.querySelector('[role=switch]'), fade = sw.getAttribute('aria-checked') === 'true'; // the last run's value (this page)
+    expect(root.activeElement).to.equal(sw);
     await sendKeys({press: 'Space'});
+    await sendKeys({press: 'Shift+Tab'});
     await sendKeys({press: 'Enter'});
     expect(await until(() => ran.length)).to.equal(true);
-    expect(ran).to.deep.equal([['sleep', {minutes: 35, fade: false, then: 'stop'}]]);
-    expect(await until(() => !pop(f))).to.equal(true);
+    expect(ran[0][1]).to.include({minutes: 35, fade: !fade});
+    expect(await until(() => !menuForm(f))).to.equal(true);
+    f.root.querySelector('x3ui-popover.menu')?.hide();
+    await sleep(60);
     ui.commands.invoke('quick.3');
-    expect(await until(() => !!pop(f))).to.equal(true);
+    expect(await until(() => !!menuForm(f))).to.equal(true);
+    await until(() => menuPick(f).activeElement);
     await sendKeys({press: 'Escape'});
-    expect(await until(() => !pop(f))).to.equal(true);
+    expect(await until(() => !f.root.querySelector('x3ui-popover.menu')?.open), 'Escape closes the menu').to.equal(true);
     expect(ran.length).to.equal(1);
   });
 

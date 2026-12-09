@@ -77,7 +77,7 @@ cmd.register({
 });
 ```
 
-`args` is the payload the shortcut runs with: values for some or all of the command's params, by field id. A shortcut without `args` for a command with params asks for them: with the [command palette](./?c=%2Fcommand-palette.md) installed it opens at the first param; without it the command runs with the params' defaults. A record's own `when` replaces the command's for that shortcut (`when: null`: anywhere). Users change these and add their own in the [keymap editor](./?c=%2Fkeymap.md).
+`args` is the payload the shortcut runs with: values for some or all of the command's params, by field id. A shortcut without `args` for a command with params asks for them: with the [command palette](./?c=%2Fcommand-palette.md) installed it opens asking for them (as below); without it the command runs with the params' defaults. A record's own `when` replaces the command's for that shortcut (`when: null`: anywhere). Users change these and add their own in the [keymap editor](./?c=%2Fkeymap.md).
 
 ### Parameters
 
@@ -96,7 +96,35 @@ cmd.register({
 cmd.invoke('player.sleep', {minutes: 45});    // run({minutes: 45, fade: true})
 ```
 
-The palette and search ask each param in turn in their field (starting from the values it last ran with, else the default), then run. The [nook](./?c=%2Fnook.md) asks with its fast paths: a command whose params are one choice or range fills it with the strip's drag, and runs on release. `get(name).params` lists them.
+### How the params are asked
+
+The palette, search, the [nook](./?c=%2Fnook.md) menu and a shortcut without `args` ask in the same way, shaped by the params. Every field starts from the value the command last ran with on this page, else its default.
+
+| Params | What people see |
+|---|---|
+| none | it runs |
+| one choice, up to 7 options | the options as rows in the surface's own field; the current value is marked and highlighted; 1 to 9 pick a row |
+| one choice, more options (or a `search`) | the field says "Search Chapter…" and filters them; the current value is listed first; rows load a page at a time as the list scrolls |
+| one toggle | On and Off; the one that changes the value is highlighted |
+| one range | the slider's steps (`±step`, `±bigStep`); a typed number jumps to it, Enter runs |
+| one number, text or colour | the field is the input, holding the last value, selected; Enter runs; a value it cannot take says why under the field |
+| two or three choices and toggles | one step each, with Back |
+| anything else | one form in the surface: the fields in order, focus on the first with no default, Enter in a one-line field runs, and the button is the command's label |
+
+The title is the command's label; the field's label is the field's placeholder. Escape closes, and Backspace in an empty field (or the Back button) goes back a step. A field marked `optional` is never a step: it keeps its value, and in a form it sits under **More options**. A command sets `ask: 'steps'` or `ask: 'form'` to choose for itself:
+
+```js
+cmd.register({
+  name: 'notes.export', label: 'Export notes', ask: 'form',
+  params: [
+    {id: 'file', label: 'File name', type: 'text'},
+    {id: 'zip', label: 'Compress', type: 'toggle', default: false, optional: true},
+  ],
+  run: ({file, zip}) => exportNotes(file, {zip}),
+});
+```
+
+On touch, the nook keeps its fast paths for one choice, toggle or range (the strip and the drag); anything else opens its menu asking as above. `get(name).params` lists the params and `get(name).ask` the override.
 
 ### Params outside the UI
 

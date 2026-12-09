@@ -6,15 +6,16 @@ import {cell, derive} from '@3sln/dodo/reactive';
 
 // A notes app whose commands you find in the palette. The app only registers commands; the palette
 // lists them grouped, with their shortcuts, and runs them: a plain command closes it and runs; a command
-// with params asks each one in the same field, then runs with the values.
+// with params asks for them the way their shape suits (in the field, as steps, or as a form), then runs with the values.
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container), {commands, flags, bindings} = ui, palette = install(ui, {keymap: km.install(ui)});
     const {steps, narrate} = explain(container);
     container.append(steps(
       `Press <kbd>${bindings.format('Mod+K')}</kbd> (or click <b>Commands</b>) and type <code>prev</code>. Pick <b>Show previews</b>: it runs, and its name now reads <b>Hide previews</b>.`,
-      `Pick <b>Sort notes</b> or <b>Text size</b>: each asks for its parameter in the same field, starting from what the list shows now. <b>Back</b> (or <kbd>Esc</kbd>) steps back.`,
-      `Pick <b>Export notes</b>: it asks for two values in turn, and <b>Back</b> or <kbd>Esc</kbd> returns to the first one.`,
+      `Pick <b>Sort notes</b> or <b>Text size</b>: each asks for its one parameter in the same field, starting from what the list shows now (<kbd>1</kbd> and <kbd>2</kbd> pick a sort order). <kbd>Esc</kbd> closes.`,
+      `Pick <b>Go to chapter</b> (a long list: the field searches it) or <b>Rename note</b> (the field is the name).`,
+      `Pick <b>Export notes</b>: it asks for two values in turn, and <b>Back</b> or <kbd>Backspace</kbd> returns to the first one. <b>Share note</b> has several kinds of values, so it asks in one form.`,
       `Click a note, then open the palette: <b>Delete note</b> is listed now, with the reason it applies.`,
       `With the mouse on a row, press its keyboard button (or <kbd>${bindings.format('Alt+Enter')}</kbd>): the shortcut editor opens at that command.`,
     ));
@@ -67,6 +68,16 @@ export default driver => {
         {id: 'format', label: 'File format', type: 'choice', options: [{value: 'md', label: 'Markdown'}, {value: 'html', label: 'HTML'}], default: 'md'},
         {id: 'scope', label: 'Which notes', type: 'choice', options: [{value: 'all', label: 'All notes'}, {value: 'sel', label: 'Selected note'}], default: 'all'},
       ], run: v => say(`Exporting ${v.scope === 'all' ? 'all notes' : 'the selected note'} as ${v.format === 'md' ? 'Markdown' : 'HTML'}. Each parameter is its own step in the same field.`)},
+      {name: 'notes.chapter', label: 'Go to chapter', group: 'View', params: [{id: 'n', label: 'Chapter', type: 'choice', default: 1,
+        options: Array.from({length: 120}, (_, i) => ({value: i + 1, label: `Chapter ${i + 1}`}))}],
+        run: ({n}) => say(`Chapter ${n}. More than seven options: the field says what it searches, and the rows load as the list scrolls.`)},
+      {name: 'notes.rename', label: 'Rename note', icon: 'edit', group: 'Notes', when: flags.cell('notes.selected'), params: [{id: 'title', label: 'Title', type: 'text', maxLength: 60}],
+        run: ({title}) => { const n = selected.getValue(); if (n) n.title = title; paint(); say('Renamed. One text parameter: the palette’s field is the input.'); }},
+      {name: 'notes.share', label: 'Share note', icon: 'share', group: 'Notes', params: [
+        {id: 'to', label: 'Email', type: 'text'},
+        {id: 'days', label: 'Link lasts (days)', type: 'number', min: 1, max: 30, default: 7},
+        {id: 'edit', label: 'Can edit', type: 'toggle', default: false, optional: true},
+      ], run: v => say(`Shared with ${v.to || 'nobody'} for ${v.days} days${v.edit ? ', with editing' : ''}. Mixed parameters are one form; the optional one waits under More options.`)},
       {name: 'notes.size', label: 'Text size', group: 'View', params: [{id: 'px', label: 'Text size', type: 'range', min: 12, max: 20, step: 1, bigStep: 4, format: v => `${v}px`, default: size}],
         run: ({px}) => { size.setValue(px); say(`Text size ${px}px. A range parameter offers steps up and down, or type a number.`); }},
     ]);

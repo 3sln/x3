@@ -794,7 +794,7 @@ describe('nook mobile: touch trial round 1', () => {
     }
   });
 
-  it('range and panel controls in the tap presentations are 44 px high', async () => {
+  it('the range strip\'s slider is 44 px high', async () => {
     const f = await ready(mount());
     const {present} = await import('../../src/compositions/nook/present.js');
     const u = ui;
@@ -802,11 +802,6 @@ describe('nook mobile: touch trial round 1', () => {
     const slider = f.root.querySelector('.nf input[type=range]');
     expect(slider, 'the range strip').to.not.equal(null);
     expect(slider.getBoundingClientRect().height).to.be.at.least(44);
-    f.root.querySelector('.nf').hidePopover();
-    await present(f, {name: 't.panel', label: 'Panel', enabled: true, params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui: u, input: 'touch-tap', at: {x: 300, y: 400}});
-    const rows = [...f.root.querySelectorAll('.nfp label')];
-    expect(rows.length).to.equal(2);
-    for (const r of rows) expect(r.getBoundingClientRect().height).to.be.at.least(44);
     f.root.querySelector('.nf').hidePopover();
   });
 });
@@ -935,14 +930,11 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
     expect(await until(() => f.root.activeElement === pop), 'focus is in the menu, not left on the nook').to.equal(true);
   });
 
-  it('the parameter panel and the option strip use the system\'s buttons and one outline (the nook root adopts the reset)', async () => {
+  it('the option strip uses one outline (the nook root adopts the reset)', async () => {
     const r = await phoneRig(), f = r.f;
     const {present} = await import('../../src/compositions/nook/present.js');
-    await present(f, {name: 't.panel', label: 'Panel', enabled: true, params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui: r.ui, input: 'touch-tap', at: {x: 300, y: 400}});
-    for (const b of f.root.querySelectorAll('.nfp footer button')) expect(getComputedStyle(b).borderTopWidth, b.textContent).to.equal('0px');
-    f.root.querySelector('.nfp').hidePopover();
     await present(f, r.ui.commands.get('r.speed'), {ui: r.ui, input: 'touch-tap', at: {x: 300, y: 400}});
-    const nf = [...f.root.querySelectorAll('.nf')].find(x => !x.classList.contains('nfp'));
+    const nf = f.root.querySelector('.nf');
     expect(getComputedStyle(nf).boxShadow).to.equal('none');
     expect(getComputedStyle(nf).borderRadius).to.equal('0px');
   });

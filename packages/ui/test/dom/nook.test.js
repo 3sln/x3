@@ -709,20 +709,16 @@ describe('x3ui-nook-frame: desktop trial round 1 (P5.35)', () => {
     expect(stored('hinted'), 'on screen for 2 s: seen').to.equal(true);
   }).timeout(6000);
 
-  it('the panel and every nook surface use the system\'s button styles (the nook\'s root adopts the reset)', async () => {
+  it('the option strip uses one outline (the nook\'s root adopts the reset)', async () => {
     sample(); hinted();
     const f = mount({on: true});
     await frames(2);
     const {present} = await import('../../src/compositions/nook/present.js');
-    await present(f, {name: 't.panel', label: 'Panel', enabled: true, params: [{id: 'a', label: 'Amount', type: 'range', min: 0, max: 10, default: 3}, {id: 'b', label: 'On', type: 'toggle', default: true}], run() {}}, {ui, input: 'touch-tap', at: {x: 300, y: 400}});
-    const b = [...f.root.querySelectorAll('.nfp footer button')];
-    expect(b.map(x => x.textContent)).to.deep.equal(['Cancel', 'Run']);
-    for (const x of b) expect(getComputedStyle(x).borderTopStyle === 'outset' || getComputedStyle(x).borderTopWidth === '2px', 'no UA outset border').to.equal(false);
-    f.root.querySelector('.nf').hidePopover();
     await present(f, {name: 't.pick', label: 'Pick', enabled: true, params: [{id: 'n', type: 'choice', options: [1, 2, 3].map(v => ({value: v, label: `N${v}`})), default: 1}]}, {ui, input: 'touch-tap', at: {x: 300, y: 400}});
-    const nf = [...f.root.querySelectorAll('.nf')].find(x => !x.classList.contains('nfp')), cs = getComputedStyle(nf);
+    const nf = f.root.querySelector('.nf'), cs = getComputedStyle(nf);
     expect(cs.boxShadow, 'one outline: the strip draws it, not the popover around it').to.equal('none');
     expect(cs.borderRadius).to.equal('0px');
+    for (const x of nf.querySelectorAll('button')) expect(getComputedStyle(x).borderTopStyle === 'outset', 'no UA outset border').to.equal(false);
     nf.hidePopover();
   });
 });

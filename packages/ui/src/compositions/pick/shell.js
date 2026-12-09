@@ -27,6 +27,7 @@ dialog>.x3-grip{margin:0 0 -1.25rem}
 .bar{display:flex;align-items:center;gap:var(--x3-space-2);padding:0 var(--x3-space-3);min-block-size:3.25rem}
 .bar:focus-within{box-shadow:inset 0 -2px 0 var(--x3-line-strong)}
 .inline[data-c]:not(:focus-within) .list{display:none}
+.why{margin:0 var(--x3-space-4) var(--x3-space-2);color:var(--x3-danger-text);font-size:var(--x3-text-sm)}
 .bar x3ui-icon{color:var(--x3-fg-muted)}
 .crumb{display:inline-flex;align-items:center;gap:.25rem;min-inline-size:0;max-inline-size:50%;margin:0;border:0;color:inherit;font:inherit;font-size:var(--x3-text-sm);min-block-size:max(1.75rem,var(--x3-hit,0px));padding:.15rem .6rem .15rem .35rem;border-radius:var(--x3-radius-2);background:var(--x3-surface-3);white-space:nowrap;cursor:pointer}
 .crumb[hidden]{display:none}
@@ -90,7 +91,10 @@ mark{text-decoration:underline}
  *   limit: 50, settle: 250, announce: 350, onClose?, onEscape?
  *   onDone?(row, {…meta, step})                an inline pick: a row (or a step's answer) was accepted and the field reset
  * }
- * step: {title, sources: source[], onPick(row) -> result}    a nested question in the same field
+ * step: {title, placeholder?, sources: source[], onPick(row) -> result,   a nested question in the same field
+ *        digits?,                     1-9 in the empty field pick the first nine rows
+ *        value?, inputMode?, enter?(text) -> result | {why},   the field is the input: prefilled and selected, Enter answers
+ *        form?(signal, answer) -> Element, css?}   a form in place of the list (`answer(result)` when it is submitted)
  */
 export function createPick(ui, options, sheet, live) {
   const o = {limit: 50, settle: 250, announce: 350, presentation: 'auto', ...options};
@@ -114,7 +118,8 @@ export function createPick(ui, options, sheet, live) {
   const crumb = h('button', {class: 'crumb', type: 'button', hidden: ''});
   const list = h('div', {class: 'list', id: listId, role: 'listbox'});
   const status = h('div', {class: 'x3-sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true'});
-  const shell = h('div', {class: 'shell'}, h('div', {class: 'bar'}, icon('search'), crumb, input), list, status);
+  const why = h('div', {class: 'why', role: 'alert', id: `${listId}-why`, hidden: ''}), ttl = h('span', {class: 'ftl'}), formBox = h('div', {class: 'form'});
+  const shell = h('div', {class: 'shell'}, h('div', {class: 'bar'}, icon('search'), crumb, input), why, list, formBox, status);
   const dlg = inline ? null : h('dialog', {}, shell);
   const box = dlg ? null : h('div', {class: 'inline'}, shell);
   if (box && o.collapsible) { box.setAttribute('data-c', ''); input.addEventListener('focus', () => srcs || query()); }
@@ -125,8 +130,8 @@ export function createPick(ui, options, sheet, live) {
   let ac = null, token = 0, done = false, qtext = '', step = null, origin = null, release = null, trail = [], shown = true, restore = null, lead = '', hintF = null;
   let srcs, secs, segs, els = new Map(), secEls = new Map(), want = new Map(), order = [];
   let frozen = false, follow = true, settling = false, queued = false, active = null, selEl = null, growing = new Set();
-  let settleT, annT, composing = false, dirs;
-  const expanded = new Set();
+  let settleT, annT, composing = false, dirs, formAc = null;
+  const expanded = new Map(); // section id -> rows shown past its limit (a page per "Show more")
   const offs = [];
   const recents = o.recents && {
     key: `x3ui:v1:app:${ui.app}:pick:${o.recents.key}`,
@@ -223,7 +228,7 @@ export function createPick(ui, options, sheet, live) {
     // 1. what should be visible
     want = new Map();
     for (const sec of secs.values()) {
-      const lim = expanded.has(sec.id) ? Infinity : sec.limit;
+      const lim = sec.limit + (expanded.get(sec.id) ?? 0);
       let n = 0;
       for (const [id, row] of sec.rows) {
         if (n++ >= lim) break;
@@ -231,11 +236,11 @@ export function createPick(ui, options, sheet, live) {
         const from = row.recent && [...secs.values()].find(x => x.st.s.id === row.recent.source && x.rows.has(String(row.recent.id)))?.rows.get(String(row.recent.id));
         want.set(`${sec.id}\0${id}`, {sec, row: {...row, ...(from && {disabled: from.disabled, why: from.why}), ...o.live?.(row.recent ? {...row, id: row.recent.id} : row)}});
       }
-      if (sec.rows.size > lim) want.set(`${sec.id}\0more`, {sec, row: {more: sec.id, title: C(tr => tr('Show {#} more', {count: sec.rows.size - lim})), icon: 'more'}});
+      if (sec.rows.size > lim) want.set(`${sec.id}\0more`, {sec, row: {more: sec.id, title: C(tr => tr('Show {#} more', {count: Math.min(sec.limit, sec.rows.size - lim)})), icon: 'more'}});
     }
     // 2. where: before the first interaction or settle everything may sort; after, nothing moves
     if (!frozen) segs = [...secs.values()].sort((a, b) => b.order - a.order).map(sec => ({sec}));
-    for (const g of segs) g.keys = frozen ? g.keys.filter(k => want.has(k)) : [];
+    for (const g of segs) g.keys = frozen ? g.keys.filter(k => want.has(k) && !(growing.has(g.sec.id) && want.get(k).row.more)) : []; // a growing section's "Show more" moves to its new end
     const have = new Set(segs.flatMap(g => g.keys));
     for (const [k, {sec}] of want) {
       if (have.has(k)) continue;
@@ -276,6 +281,7 @@ export function createPick(ui, options, sheet, live) {
         let r = els.get(k);
         if (!r) els.set(k, r = rowEl(k));
         fill(r, want.get(k).row);
+        r.toggleAttribute('data-more', !!want.get(k).row.more);
         kids.push(lineOf(r, want.get(k).row.act, want.get(k).row.ctl));
       }
       const last = g.sec.id === st.s.id && segs.findLast(x => x.sec === g.sec) === g;
@@ -392,16 +398,29 @@ export function createPick(ui, options, sheet, live) {
   async function accept() {
     const x = want.get(active);
     if (!x) { if (!everySettled()) queued = true; return; }
-    if (x.row.more) { expanded.add(x.row.more); growing.add(x.row.more); paint(); return; }
+    if (x.row.more) return grow(x);
     if (x.row.disabled) return; // an unavailable row does nothing (Enter, click and tap alike); the pick stays open
     freeze();
     let row = x.row, meta = {source: x.sec.st.s.id, section: x.sec.id, pick: api};
     if (row.recent) { meta = {...meta, source: row.recent.source, section: row.recent.source, recent: true}; row = {...row, id: row.recent.id}; }
-    const res = step ? await step.onPick(row, meta) : await o.onAccept?.(row, meta);
+    return answer(step ? await step.onPick(row, meta) : await o.onAccept?.(row, meta), row, meta);
+  }
+  /** "Show more": the section shows one more page of its rows. */
+  function grow(x) { expanded.set(x.row.more, (expanded.get(x.row.more) ?? 0) + x.sec.limit); growing.add(x.row.more); paint(); }
+  /** What a row, a typed value or a form answered: a reason (shown under the field), a next step, stay, or done. */
+  function answer(res, row, meta) {
+    if (res?.why) { err(res.why); return; }
     if (res && typeof res === 'object' && res.ask) { origin ??= {row, meta, text: qtext, key: active}; return ask(res.ask); }
-    if (res === 'stay') { if (step) { lead = T(step.sources[0].label); query({keep: true}); } else paint(); return; } // switches stay open: repaint in place, nothing moves (a step asks its sources again)
+    if (res === 'stay') { if (step) { if (step.sources?.length) lead = T(step.sources[0].label); query({keep: true}); } else paint(); return; } // switches stay open: repaint in place, nothing moves (a step asks its sources again)
     record(...(step ? [origin?.row, origin?.meta] : [row, meta])); // no origin: a step asked from outside (pick.ask)
-    if (inline) { const asked = !!step; reset(); input.value = ''; query(); o.onDone?.(row, {...meta, step: asked}); } else api.close();
+    if (inline) { const asked = !!step, from = row ?? origin?.row; reset(); input.value = ''; query(); o.onDone?.(from, {...meta, step: asked}); } else api.close();
+  }
+  /** A value the field cannot take says why under it (null clears). */
+  function err(text) {
+    why.textContent = text ?? '';
+    why.hidden = !text;
+    text ? input.setAttribute('aria-invalid', 'true') : input.removeAttribute('aria-invalid');
+    text ? input.setAttribute('aria-errormessage', why.id) : input.removeAttribute('aria-errormessage');
   }
   function record(row, meta) {
     if (!recents || !row || row.more || row.noRecent) return;
@@ -415,13 +434,19 @@ export function createPick(ui, options, sheet, live) {
   });
   function ask(next) {
     if (step) trail.push({step, text: qtext, key: active});
-    show(next, '');
+    show(next, next.value ?? '');
   }
   function show(next, text, key = null) {
+    unform();
     step = next;
     restore = key;
-    const title = T(next.title);
+    const title = T(next.title), fm = !!next.form;
     crumb.hidden = false;
+    ttl.textContent = title;
+    for (const c of [next.css ?? []].flat()) if (!root.adoptedStyleSheets.includes(c)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, c];
+    shell.toggleAttribute('data-form', fm);
+    if (fm) { crumb.after(ttl); formBox.append(next.form((formAc = new ui.win.AbortController()).signal, r => answer(r, null))); } // the form's own CSS (`css`) lays it out
+    next.inputMode ? input.setAttribute('inputmode', next.inputMode) : input.removeAttribute('inputmode');
     // a direction change under an open step re-runs it (a range's signs and arrows follow the direction)
     dirs ??= new ui.win.MutationObserver(() => query({keep: true}));
     for (const e of [ui.doc.documentElement, ui.doc.body]) dirs.observe(e, {attributes: true, attributeFilter: ['dir']});
@@ -431,12 +456,23 @@ export function createPick(ui, options, sheet, live) {
     labels();
     expanded.clear();
     query();
-    focusTo(input);
+    focusTo(fm ? formBox.querySelector('[data-first]') ?? formBox : input);
+    if (next.value != null && text === next.value) input.select();
+  }
+  /** Leave a form step: its controls let go, and the field is back. */
+  function unform() {
+    formAc?.abort(); formAc = null;
+    formBox.replaceChildren();
+    ttl.remove();
+    shell.removeAttribute('data-form');
+    input.removeAttribute('inputmode');
+    err(null);
   }
   /** Back out of the current step: to the step before it (and what was typed there), else to the first query. */
   function back() {
     if (!step) return false;
-    const t = trail.pop();
+    const t = trail.pop(), fm = !!step.form;
+    if (fm) focusTo(input); // the form's controls go: focus stays in the surface
     if (t) show(t.step, t.text, t.key);
     else {
       const text = origin?.text ?? '';
@@ -449,7 +485,7 @@ export function createPick(ui, options, sheet, live) {
     }
     return true;
   }
-  function reset() { step = origin = restore = null; trail = []; crumb.hidden = true; dirs?.disconnect(); labels(); }
+  function reset() { unform(); step = origin = restore = null; trail = []; crumb.hidden = true; dirs?.disconnect(); labels(); }
 
   // ---- events ----
   input.addEventListener('compositionstart', () => { composing = true; });
@@ -460,14 +496,34 @@ export function createPick(ui, options, sheet, live) {
     const k = e.key;
     if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); follow = false; move(k === 'ArrowDown' ? 1 : -1); }
     else if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); follow = false; move(k === 'PageDown' ? 8 : -8, true); }
-    else if (k === 'Enter') { e.preventDefault(); accept(); }
+    else if (k === 'Enter') { e.preventDefault(); if (step?.enter) (async () => answer(await step.enter(input.value), null))(); else accept(); }
     else if (k === 'Backspace' && !input.value && back()) e.preventDefault();
-    else if (k === 'Escape') {
-      if (back()) e.preventDefault();
-      else if (inline) { e.preventDefault(); if (input.value) { input.value = ''; query(); } else o.onEscape?.(); }
+    else if (k === 'Escape') escape(e);
+    else if (step?.digits && !input.value && /^[1-9]$/.test(k) && !e.ctrlKey && !e.metaKey && !e.altKey) { // a digit picks that row
+      const at = order.filter(x => !want.get(x).row.more)[k - 1];
+      if (at) { e.preventDefault(); freeze(); select(at); accept(); }
     }
     e.stopPropagation(); // keys typed in the field never reach app shortcuts
   });
+  input.addEventListener('input', () => err(null));
+  // Escape closes: a dialog by its own cancel; an inline field leaves its step and its text (then onEscape)
+  function escape(e) {
+    if (!inline) return;
+    e.preventDefault();
+    if (step || !input.value) { reset(); input.value = ''; query(); o.onEscape?.(); } else { input.value = ''; query(); }
+  }
+  // in a form: Escape closes, Backspace outside text goes back a step; keys never reach app shortcuts
+  formBox.addEventListener('keydown', e => {
+    if (e.isComposing || e.key === 'Tab') return;
+    if (e.key === 'Escape' && !e.defaultPrevented) escape(e);
+    else if (e.key === 'Backspace' && !String(e.composedPath()[0].value ?? '') && back()) e.preventDefault();
+    e.stopPropagation();
+  });
+  // a step's long list grows a page at a time as it scrolls to its end
+  list.addEventListener('scroll', () => {
+    const m = step && list.querySelector('.row[data-more]');
+    if (m && m.getBoundingClientRect().top < list.getBoundingClientRect().bottom + 120 && want.has(m.k)) grow(want.get(m.k));
+  }, {passive: true});
   crumb.addEventListener('mousedown', e => e.preventDefault()); // keep focus (and the on-screen keyboard) in the field
   crumb.addEventListener('click', () => { back(); focusTo(input); });
   // the popup is collapsed (and has no active option) while an inline field is not focused
@@ -504,6 +560,7 @@ export function createPick(ui, options, sheet, live) {
     list.setAttribute('aria-label', T(o.label ?? (tr => tr('Results'))));
     dlg?.setAttribute('aria-label', T(o.label ?? (tr => tr('Search'))));
     if (srcs && (inline || dlg.open)) paint();
+    if (step) ttl.textContent = T(step.title);
   }
   offs.push(ui.i18n.watch(host, localize));
   if (dlg) {
@@ -558,7 +615,7 @@ export function createPick(ui, options, sheet, live) {
     dispose() {
       live.delete(api);
       ac?.abort(); token++;
-      dirs?.disconnect(); clearTimeout(settleT); clearTimeout(annT);
+      dirs?.disconnect(); clearTimeout(settleT); clearTimeout(annT); unform();
       for (const off of offs.splice(0)) off();
       release?.(); release = null;
       for (const c of ctls) c.abort();
@@ -571,29 +628,35 @@ export function createPick(ui, options, sheet, live) {
   return api;
 }
 
-/** A choice as a step: type to filter the options; picking one runs `onPick(value, option)`. */
-export function choiceStep(ui, {title, options, value, onPick}) {
-  const cur = ui.i18n.text(ui.doc.body, tr => tr('current'), SCOPE);
+/**
+ * A choice as a step: type to filter the options; picking one runs `onPick(value, option)`. The current `value` is
+ * marked; `start` (default: the current value) is highlighted first. `digits`: 1-9 pick the first nine rows. `search(text,
+ * {signal}) -> options | Promise<options>` finds options instead of filtering `options` (a large or remote set). `long`:
+ * the current value is listed first until something is typed.
+ */
+export function choiceStep(ui, {title, placeholder, label = title, options = [], value, start = value, digits = false, long = false, search, onPick}) {
+  const cur = ui.i18n.text(ui.doc.body, tr => tr('current'), SCOPE), is = (o, v) => String(o.value) === String(v);
+  const rows = (os, q) => {
+    const r = os.map((o, i) => ({id: String(o.value), title: o.label, icon: o.icon ?? (is(o, value) ? 'check' : undefined), value: is(o, value) ? cur : null, start: is(o, start), opt: o,
+      ...(digits && i < 9 && {kbd: [String(i + 1)], aria: String(i + 1)})}));
+    return long && !q ? r.sort((a, b) => !!b.value - !!a.value) : r;
+  };
   return {
-    title,
-    sources: [{id: 'options', label: title, run: text => {
-      const q = fold(text);
-      return options.filter(o => !q || fold(o.label).includes(q)).map(o => {
-        const on = String(o.value) === String(value);
-        return {id: String(o.value), title: o.label, icon: o.icon ?? (on ? 'check' : undefined), value: on ? cur : null, start: on, opt: o};
-      });
-    }}],
+    title, placeholder, digits,
+    sources: [{id: 'options', label, run: search
+      ? (text, {signal} = {}) => Promise.resolve(search(text, {signal})).then(os => rows(os ?? [], text.trim()))
+      : text => { const q = fold(text); return rows(options.filter(o => !q || fold(o.label).includes(q)), q); }}],
     onPick: row => onPick(row.opt.value, row.opt),
   };
 }
 
 /** A range as a step: type a number, or step it by `step` and `bigStep`. `onPick(value)`. */
-export function rangeStep(ui, {title, value = 0, min = -Infinity, max = Infinity, step = 1, bigStep = step * 10, format = String, onPick}) {
+export function rangeStep(ui, {title, placeholder, label = title, value = 0, min = -Infinity, max = Infinity, step = 1, bigStep = step * 10, format = String, onPick}) {
   const clamp = v => Math.min(max, Math.max(min, v));
   const t = f => ui.i18n.text(ui.doc.body, f, SCOPE);
   return {
-    title,
-    sources: [{id: 'range', label: tr => `${typeof title === 'function' ? title(tr) : title} · ${format(value)}`, run: text => {
+    title, placeholder,
+    sources: [{id: 'range', label: tr => `${typeof label === 'function' ? label(tr) : label} · ${format(value)}`, run: text => {
       const rows = [];
       const typed = clamp(Number(text));
       if (text.trim() && Number.isFinite(typed)) rows.push({id: 'set', title: t(tr => tr('Set to {v}', {v: format(typed)})), v: typed, icon: 'check'});

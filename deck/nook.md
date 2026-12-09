@@ -92,7 +92,7 @@ For an action whose label follows the app's state, like Play/Pause, give the com
 controls.attach(transport, {quick: {toggle: 99, back: 95, forward: 90, seek: 85, rate: 80}, when: flags.cell('player.visible')}); // controls: the player-controls driver
 ```
 
-**What picking a quick item does.** A command without params runs. A toggle preference flips and a two-option choice preference switches. Any other preference, and a command with [params](./?c=%2Fcommands.md), asks instead of guessing, in the most direct way for the input: the options in place of the row, options that follow the finger, a held-key row, a small panel, or the menu's field. The [adaptive fields](./?c=%2Fadaptive-fields.md) resolver chooses which. A preference starts at its value; a command whose params are one choice or range field starts at the field's `default` (a seek starts at the current position) and runs with the value picked on release.
+**What picking a quick item does.** A command without params runs. A toggle preference flips and a two-option choice preference switches. Any other preference, and a command with [params](./?c=%2Fcommands.md), asks instead of guessing, in the most direct way for the input: the options in place of the row, options that follow the finger, or a held-key row, for one choice, toggle or range whose options fit; anything else opens the menu, asking there the way the params suit ([how the params are asked](./?c=%2Fcommands.md): in its field, as steps, or as a form). The [adaptive fields](./?c=%2Fadaptive-fields.md) resolver chooses which. A preference starts at its value; a command whose params are one choice or range field starts at the field's `default` (a seek starts at the current position) and runs with the value picked on release.
 
 ## `<x3ui-nook-frame>`
 
@@ -265,7 +265,7 @@ A gesture starts on the nook, or near it (the swipe zone), and belongs to it unt
 | Swipe **diagonally**, starting on the nook itself | The menu opens when you let go (a quick flick does too) |
 | Hold until the ring fills, then let go | Opens nook options |
 | Hold until the ring fills, then drag | Moves the nook |
-| Let go on a preference that asks, or a command with params | A few options replace the row as buttons; a range gets − and + around a slider; several parameters open a small panel; many options or typed values open the menu, asking in its field |
+| Let go on a preference that asks, or a command with params | A few options replace the row as buttons; a range gets − and + around a slider; anything else (many options, typed values, several parameters) opens the menu, asking there |
 
 The same model holds wherever the nook sits; the spot decides which way is inward and which way the turn goes. At a side middle the turn goes toward the larger room. At the top and bottom middles inward is up or down, so the parts swap: in vertically, turn sideways for the groups, then vertically again for the items; there, gestures start on the handle only.
 
@@ -287,7 +287,7 @@ The demo below is a flashcard app with the nook over its status bar, in a 704 px
 
 - Nothing needs a gesture or a held key. Tap or Enter opens the menu, which lists every item with its value or reason; the gestures are shortcuts to the same items. The touch layer and hold row are `aria-hidden` and never take focus.
 - The button is named "Nook", with `aria-haspopup` and `aria-expanded`. Every item in the list or grid is a button named by its item, with `aria-pressed` on a toggle preference and its reason as the description when unavailable; shortcuts go in `aria-keyshortcuts`.
-- During a touch gesture a polite status message says what letting go would do ("Let go to run Speed", "Let go to open Playback", "Let go to cancel"), and so does the caption beside the finger, and a moving nook is named by its spot ("Let go to move to Top left"). Forced colours keep the rows' boundaries and selection; reduced motion switches between parts with no fade and drops the option scale; options and panel controls are at least 44 px.
+- During a touch gesture a polite status message says what letting go would do ("Let go to run Speed", "Let go to open Playback", "Let go to cancel"), and so does the caption beside the finger, and a moving nook is named by its spot ("Let go to move to Top left"). Forced colours keep the rows' boundaries and selection; reduced motion switches between parts with no fade and drops the option scale; options and strip controls are at least 44 px.
 
 ## Customising
 

@@ -216,9 +216,9 @@ describe('palette: the commands view', () => {
     expect(seen[0]).to.deep.equal({rate: 2});
   });
 
-  it('a command with params steps through them in the same field, then runs with them all; next time it starts from those', async () => {
+  it('a command set to ask in steps steps through them in the same field, then runs with them all; next time it starts from those', async () => {
     const seen = [];
-    reg({name: 't.sleep', label: 'Sleep timer', run: v => seen.push(v), params: [
+    reg({name: 't.sleep', label: 'Sleep timer', ask: 'steps', run: v => seen.push(v), params: [
       {id: 'then', label: 'Then', type: 'choice', options: [{value: 'stop', label: 'Stop'}, {value: 'pause', label: 'Pause'}], default: 'stop'},
       {id: 'fade', label: 'Fade out', type: 'toggle', default: true},
       {id: 'note', label: 'Note', type: 'text'},
@@ -232,7 +232,6 @@ describe('palette: the commands view', () => {
     row('Off').click();
     expect(await until(() => p.pick.input.getRootNode().querySelector('.crumb').textContent.includes('Note'))).to.equal(true);
     type('night');
-    await until(() => /night/.test(titles()[0] ?? ''));
     await enter();
     expect(await until(() => seen.length === 1)).to.equal(true);
     expect(seen[0]).to.deep.equal({then: 'pause', fade: false, note: 'night'});
@@ -337,9 +336,9 @@ describe('palette: round-1 trial fixes', () => {
     expect(getComputedStyle(rows()[0]).opacity).to.equal('1');
   });
 
-  it('Escape and Backspace step back one parameter at a time, with the typed text restored', async () => {
+  it('Backspace and the crumb step back one parameter at a time, with the typed text restored', async () => {
     const seen = [];
-    reg({name: 't.sleep', label: 'Sleep timer', run: v => seen.push(v), params: [
+    reg({name: 't.sleep', label: 'Sleep timer', ask: 'steps', run: v => seen.push(v), params: [
       {id: 'then', label: 'Then', type: 'choice', options: [{value: 'stop', label: 'Stop'}, {value: 'pause', label: 'Pause'}], default: 'stop'},
       {id: 'fade', label: 'Fade out', type: 'toggle', default: true},
       {id: 'note', label: 'Note', type: 'text'},
@@ -352,12 +351,12 @@ describe('palette: round-1 trial fixes', () => {
     row('Off').click();
     expect(await until(() => crumb().textContent.includes('Note'))).to.equal(true);
     expect(p.pick.input.placeholder).to.contain('Note');
-    key('Escape');
+    crumb().click();
     expect(crumb().textContent, 'back to Fade out, not the list').to.contain('Fade out');
     expect(crumb().hidden).to.equal(false);
     key('Backspace');
     expect(crumb().textContent, 'back to Then').to.contain('Then');
-    key('Escape');
+    key('Backspace');
     expect(crumb().hidden).to.equal(true);
     expect(p.pick.input.value, 'the command query is back').to.equal('sleep');
     expect(await until(() => titles().includes('Sleep timer'))).to.equal(true);
@@ -456,7 +455,7 @@ describe('palette: round-2 trial fixes', () => {
     expect(opener).to.equal('Beta format');
     await enter();
     await until(() => titles().join() === 'A,B');
-    key('Escape');
+    key('Backspace');
     await until(() => titles().length > 2);
     expect(selTitle(), 'Enter would run the same command again').to.equal(opener);
   });

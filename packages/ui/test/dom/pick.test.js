@@ -419,16 +419,20 @@ describe('pick: state ticks vs registry changes (components review bug 5)', () =
 });
 
 describe('pick: Show N more past 50 (review bug 3)', () => {
-  it('shows 50, then a "Show N more" row that expands the section in place and keeps going', () => {
+  it('shows 50, then a "Show N more" row that adds a page of the section in place, and keeps going', () => {
     const p = mk([src('a', items(120)), src('b', items(2, 'B'), {order: -1})]);
     p.open();
     expect(rowsOf(p).length).to.equal(50 + 1 + 2);
     const more = rowsOf(p)[50];
-    expect(more.querySelector('.t').textContent).to.equal('Show 70 more');
+    expect(more.querySelector('.t').textContent, 'a page at a time').to.equal('Show 50 more');
     for (let i = 0; i < 50; i++) key(p, 'ArrowDown');
     same(selected(p), more);
     key(p, 'Enter');
     expect(p.accepted, 'expanding is not an accept').to.deep.equal([]);
+    expect(rowsOf(p).length).to.equal(100 + 1 + 2);
+    const more2 = rowsOf(p)[100];
+    expect(more2.querySelector('.t').textContent).to.equal('Show 20 more');
+    more2.click();
     expect(rowsOf(p).length).to.equal(120 + 2);
     expect(p.list.querySelector('.row .t').textContent).to.equal('Item 0');
     expect(titles(p).at(-1)).to.equal('B 1');
@@ -437,7 +441,7 @@ describe('pick: Show N more past 50 (review bug 3)', () => {
   it('a per-source limit is honoured', () => {
     const p = mk([src('a', items(10), {limit: 3})]);
     p.open();
-    expect(titles(p)).to.deep.equal(['Item 0', 'Item 1', 'Item 2', 'Show 7 more']);
+    expect(titles(p)).to.deep.equal(['Item 0', 'Item 1', 'Item 2', 'Show 3 more']);
   });
 });
 
@@ -494,7 +498,7 @@ describe('pick: toggles stay open; recents are recorded on close', () => {
 });
 
 describe('pick: choice and range steps in the same field', () => {
-  it('a choice asks in the same field with a crumb; picking runs it and closes; Backspace and Escape go back', async () => {
+  it('a choice asks in the same field with a crumb; picking runs it and closes; Backspace goes back, Escape closes', async () => {
     const chosen = [];
     const options = [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}, {value: 'auto', label: 'Auto'}];
     const p = mk([src('a', [{id: 'theme', title: 'Theme'}])], {
@@ -517,8 +521,8 @@ describe('pick: choice and range steps in the same field', () => {
     expect(p.host.shadowRoot.querySelector('.crumb').hidden).to.equal(true);
     expect(titles(p)).to.deep.equal(['Theme']);
     await enter(p);
-    expect(key(p, 'Escape').defaultPrevented, 'Escape goes back one step first').to.equal(true);
-    expect(p.dialog.open).to.equal(true);
+    expect(key(p, 'Escape').defaultPrevented, 'Escape is the dialog\'s: it closes, even inside a step').to.equal(false);
+    p.host.shadowRoot.querySelector('.crumb').click();
     await enter(p);
     expect(rowsOf(p).find(r => r.getAttribute('aria-selected') === 'true').querySelector('.t').textContent, 'a step starts on the current value').to.equal('Dark');
     key(p, 'ArrowDown');
@@ -843,8 +847,9 @@ describe('pick: round-1 trial fixes', () => {
     expect(titles(p)).to.deep.equal(['Command']);
   });
 
-  it('Escape and Backspace-on-empty step back exactly one step each, then Escape closes', async () => {
-    for (const k of ['Escape', 'Backspace']) {
+  it('Backspace-on-empty and the crumb step back exactly one step each; Escape closes from inside a step', async () => {
+    const go = (p, k) => (k === 'crumb' ? crumbOf(p).click() : key(p, k));
+    for (const k of ['Backspace', 'crumb']) {
       const p = twoSteps();
       p.open('com');
       await until(() => rowsOf(p).length);
@@ -852,20 +857,24 @@ describe('pick: round-1 trial fixes', () => {
       expect(crumbOf(p).textContent).to.equal('Step one');
       await enter(p); // One -> step two
       expect(crumbOf(p).textContent, k).to.equal('Step two');
-      key(p, k);
+      go(p, k);
       expect(crumbOf(p).hidden, `${k}: still in a step`).to.equal(false);
       expect(crumbOf(p).textContent, `${k}: back to step one, not the root`).to.equal('Step one');
       expect(titles(p)).to.deep.equal(['One']);
-      key(p, k);
+      go(p, k);
       expect(crumbOf(p).hidden, `${k}: root`).to.equal(true);
       expect(p.input.value).to.equal('com');
       expect(p.dialog.open).to.equal(true);
-      if (k === 'Escape') {
-        await sleep(30);
-        await sendKeys({press: 'Escape'});
-        expect(await until(() => !p.dialog.open), 'Escape at the root closes').to.equal(true);
-      }
     }
+    const p = twoSteps();
+    p.open('com');
+    await until(() => rowsOf(p).length);
+    await enter(p);
+    await enter(p);
+    expect(crumbOf(p).textContent).to.equal('Step two');
+    await sleep(30);
+    await sendKeys({press: 'Escape'});
+    expect(await until(() => !p.dialog.open), 'Escape inside a step closes').to.equal(true);
   });
 
   it('Page Down and Page Up clamp at the ends and never lose the highlight, even on a short list', async () => {
@@ -1009,7 +1018,7 @@ describe('pick: round-2 trial fixes', () => {
     expect(await until(() => deep() === btn), 'back on the shadow-root control, not the host or body').to.equal(true);
   });
 
-  it('Back restores the highlight to the row that opened the step (Escape, then Enter runs the same row)', async () => {
+  it('Back restores the highlight to the row that opened the step (Backspace, then Enter runs the same row)', async () => {
     const p = mk([src('a', items(3))], {onAccept: row => ({ask: choiceStep(ui, {title: 'Pick', options: [{value: 1, label: 'One'}], onPick() { return 'close'; }, value: row.id})})});
     p.open();
     await until(() => rowsOf(p).length === 3);
@@ -1017,7 +1026,7 @@ describe('pick: round-2 trial fixes', () => {
     expect(selected(p).querySelector('.t').textContent).to.equal('Item 1');
     await enter(p);
     await until(() => titles(p)[0] === 'One');
-    key(p, 'Escape');
+    key(p, 'Backspace');
     await until(() => rowsOf(p).length === 3);
     expect(selected(p).querySelector('.t').textContent, 'the row that opened the step').to.equal('Item 1');
   });
@@ -1033,26 +1042,39 @@ describe('pick: round-2 trial fixes', () => {
     key(p, 'ArrowDown');
     await enter(p);
     await until(() => titles(p)[0] === 'X');
-    key(p, 'Escape');
+    key(p, 'Backspace');
     await until(() => titles(p).join() === 'A,B');
     expect(selected(p).querySelector('.t').textContent).to.equal('B');
   });
 
-  it('a typed value step names the current value in its field and the format in its empty panel', async () => {
+  it('a typed value step: the field holds the current value (selected), the empty panel says the format, Enter sets it or says why not', async () => {
     const {install: fieldsInstall} = await import('../../src/compositions/adaptive-fields/index.js');
-    const fl = fieldsInstall(ui);
-    const st = fl.control({id: 'tint', label: 'Page tint', type: 'color'}, {presentation: 'step', cell: cell('#fffdf7'), set() {}});
+    const fl = fieldsInstall(ui), got = [];
+    const st = fl.control({id: 'tint', label: 'Page tint', type: 'color'}, {presentation: 'step', cell: cell('#fffdf7'), set: v => got.push(v)});
     const p = withStep(st);
     p.open();
     await until(() => rowsOf(p).length);
     await enter(p);
-    await until(() => p.input.placeholder.includes('Page tint'));
-    expect(p.input.placeholder).to.equal('Page tint · #fffdf7');
-    expect(p.input.getAttribute('aria-label')).to.equal('Page tint · #fffdf7');
+    await until(() => p.input.placeholder === 'Page tint');
+    expect(p.input.value).to.equal('#fffdf7');
+    expect([p.input.selectionStart, p.input.selectionEnd], 'selected: typing replaces it').to.deep.equal([0, 7]);
+    expect(p.input.getAttribute('aria-label')).to.equal('Page tint');
     expect(await until(() => p.list.querySelector('.empty')?.textContent.includes('Type a color such as #1a2b3c'))).to.equal(true);
-    expect(p.list.querySelector('.empty').textContent).to.contain('Currently #fffdf7');
     await sleep(60);
     expect(p.status.textContent, 'the live region says what the panel says').to.equal(p.list.querySelector('.empty').textContent);
+    type(p, 'teal');
+    await enter(p);
+    const why = p.host.shadowRoot.querySelector('.why');
+    expect(why.hidden, 'a value it cannot take says why, under the field').to.equal(false);
+    expect(why.textContent).to.equal('Not a valid value');
+    expect(p.input.getAttribute('aria-invalid')).to.equal('true');
+    expect(p.input.getAttribute('aria-errormessage')).to.equal(why.id);
+    expect(p.dialog.open).to.equal(true);
+    type(p, '#0a0b0c');
+    expect(why.hidden, 'typing clears it').to.equal(true);
+    await enter(p);
+    expect(got).to.deep.equal(['#0a0b0c']);
+    expect(await until(() => !p.dialog.open)).to.equal(true);
   });
 
   it('the live region and the panel agree when an inline pick resets after a choice', async () => {
@@ -1100,7 +1122,7 @@ describe('pick: round-2 trial fixes', () => {
     await enter(p);
     await until(() => titles(p).includes('+1px'));
     expect(p.input.hasAttribute('aria-description'), 'not inside a step').to.equal(false);
-    key(p, 'Escape');
+    key(p, 'Backspace');
     await until(() => titles(p).length === 1);
     if (fine) expect(p.input.getAttribute('aria-description'), 'back at the root').to.contain('adds a shortcut');
     const mm = window.matchMedia;

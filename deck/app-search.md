@@ -93,7 +93,7 @@ With `commands` (an attribute, or an option to `search.pick`), `ui.commands` bec
 - A top hit shows one available command, decided with the first paint so it never appears late.
 - Typing `>` narrows to commands; `>` alone suggests some.
 - The lexical engine matches word starts, abbreviations ("cfe" finds Café Society) and one transposition ("tieds" finds Tides).
-- A command with parameters asks for them in the same field (one step per parameter, with Back), then runs; any other command runs and closes.
+- A command with parameters asks for them in the same field, as steps with Back, or as a form in place of the results ([how the params are asked](./?c=%2Fcommands.md)), then runs; any other command runs and closes.
 - Commands and preferences are separate sections: "Commands" runs, "Preferences" changes values.
 
 ## `<x3ui-app-search>`

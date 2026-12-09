@@ -123,7 +123,7 @@ Knob changes last until you reload; **Reset knobs** restores the defaults.
 |---|---|---|---|---|
 | Speed | preference, choice, 5 options | options replace the strip | options inward of the finger | options numbered 1–5 |
 | Volume | preference, range, 0–100 by 5 | − and + around a slider | value bubble; up is more | value; ← → (Shift ×10), let go of Alt to set |
-| Sleep timer | command, three parameters | panel, Run at your thumb | the groups (it has no control) | panel at the nook |
+| Sleep timer | command, three parameters | the menu asks (a form) | the groups (it has no control) | the menu asks (a form) |
 | Chapter | command, one choice parameter, 12 options | the menu asks | the groups (too many options for a control) | the menu asks |
 | Repeat | preference, toggle | flips | the groups | flips |
 | Bookmark with a note | command, one text parameter | the menu asks | the groups | the menu asks |

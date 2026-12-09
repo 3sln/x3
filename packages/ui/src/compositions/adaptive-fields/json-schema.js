@@ -9,7 +9,8 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
  * `params` (a list of fields) as a JSON Schema object, for tools outside this UI (an agent's tool API takes
  * `{type: 'object', properties, required}`). Built-in types map themselves; another type maps with its own
  * `jsonSchema(field)`, found through `types` (the fields driver, or a Map of type definitions), else a TypeError
- * names the field. Cells are read now, except `default`, which is included only when it is a constant.
+ * names the field. Cells are read now, except `default`, which is included only when it is a constant. A field is
+ * `required` when it has no default and is not marked `optional` (a missing value runs with the default).
  */
 export function toJSONSchema(params = [], types = null) {
   const properties = {}, required = [];
@@ -19,7 +20,7 @@ export function toJSONSchema(params = [], types = null) {
     else if (f.type === 'choice') {
       const opts = read(f.options) ?? [], kinds = new Set(opts.map(o => typeof o.value));
       if (kinds.size === 1 && ['string', 'number', 'boolean'].includes([...kinds][0])) p.type = [...kinds][0];
-      p.oneOf = opts.map(o => ({const: o.value, title: String(read(o.label) ?? o.value)}));
+      if (!f.search) p.oneOf = opts.map(o => ({const: o.value, title: String(read(o.label) ?? o.value)})); // a searched set is open-ended
     } else if (f.type === 'range' || f.type === 'number') {
       const lo = read(f.min), hi = read(f.max);
       p.type = 'number';
@@ -36,7 +37,7 @@ export function toJSONSchema(params = [], types = null) {
     if (label != null) p.title = String(label);
     if (description != null) p.description = String(description);
     if (f.default !== undefined && !isCell(f.default)) p.default = f.default;
-    else if (f.default === undefined) required.push(f.id);
+    else if (f.default === undefined && !f.optional) required.push(f.id);
     properties[f.id] = p;
   }
   return {type: 'object', properties, ...(required.length && {required}), additionalProperties: false};

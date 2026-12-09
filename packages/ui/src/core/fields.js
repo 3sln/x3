@@ -3,7 +3,11 @@
 // undefined}`; the adaptive fields (`@3sln/ui/adaptive-fields`) add each type's controls and register app types here
 // (`fl.type(name, def)`), so `ui.prefs` validates with them.
 //
-//   field = {id, label, type, default?, description?, options?, min?, max?, step?, format?, control?}
+//   field = {id, label, type, default?, optional?, description?, options?, search?, min?, max?, step?, format?, control?}
+//
+// `optional`: the field keeps its default unless someone changes it (asked under "More options", never as a step).
+// A choice's `search(text, {signal}) -> options | Promise<options>` finds options in a set too large to list (any
+// value it returns is valid); `options` are then the known ones, for labels.
 //
 // `label`, `description`, `options`, `min`, `max` and `default` may be cells (the Cell protocol). `resolved(field)`
 // reads `min` and `max` now, for code that needs numbers.
@@ -34,7 +38,7 @@ export const BUILTIN = {
     parse: t => (/^(1|true|on|yes)$/i.test(t) ? true : /^(0|false|off|no)$/i.test(t) ? false : undefined),
   },
   choice: {
-    validate: (v, f) => (optionsOf(f).some(o => same(o.value, v)) ? null : why('not one of the options')),
+    validate: (v, f) => (f.search || optionsOf(f).some(o => same(o.value, v)) ? null : why('not one of the options')),
     format: (v, f) => String(read(optionsOf(f).find(o => same(o.value, v))?.label) ?? v ?? ''),
     parse: (t, f) => optionsOf(f).find(o => String(o.value) === t || fold(read(o.label)) === fold(t))?.value,
   },
@@ -89,7 +93,7 @@ export function check(field, types) {
   const type = types.get(field.type);
   if (!type) throw new TypeError(`${at}: unknown type ${JSON.stringify(field.type)} (known: ${[...types.keys()].join(', ')})`);
   for (const k of STATE) if (typeof field[k] === 'function') throw new TypeError(`${at}: ${k} is a cell or a constant, not a function`);
-  if (field.type === 'choice' && !(Array.isArray(field.options) || isCell(field.options))) throw new TypeError(`${at}: a choice needs options [{value, label}] (or a cell of them)`);
+  if (field.type === 'choice' && !(Array.isArray(field.options) || isCell(field.options) || typeof field.search === 'function')) throw new TypeError(`${at}: a choice needs options [{value, label}] (or a cell of them, or a search)`);
   if (field.type === 'range' && !((num(field.min) || isCell(field.min)) && (num(field.max) || isCell(field.max)))) throw new TypeError(`${at}: a range needs a numeric min and max (or cells of them)`);
   if (field.default !== undefined && !isCell(field.default) && (field.type !== 'choice' || ready(field.options)) && !isCell(field.min) && !isCell(field.max)) {
     const r = validate(type, field, field.default);

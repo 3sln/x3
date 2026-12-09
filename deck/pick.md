@@ -96,7 +96,7 @@ After `slowAfter` ms without a result, the header says "still searching…". Aft
 - Rows don't move once painted. Sections may reorder as they arrive until the user interacts (arrows, hover, click) or `settle` ms pass. After that, late sections append below, late rows of an earlier section go in a continuation group at the end, and a repeated `id` updates in place.
 - The highlight follows the first row until the user moves it, then stays on that row. Enter pressed before any row exists runs the first row to arrive, or does nothing if every source finishes empty.
 - `refresh()` re-reads `live(row)` and patches only changed rows: same elements, highlight kept, nothing re-announced. Only `requery()` runs the sources again. `track(cmd)` wires both to a [commands](./?c=%2Fcommands.md) driver.
-- A section shows its first `limit` rows and then a "Show N more" row; Enter on it expands the section in place.
+- A section shows its first `limit` rows and then a "Show N more" row; Enter on it adds the next `limit` rows in place. In a step, the next page also comes as the list scrolls to its end, so a long list of options never builds every row.
 - `'stay'` from `onAccept` keeps the surface open, repaints in place and records nothing in recents.
 - A `disabled` row does nothing on Enter, click or tap, and the surface stays open. It is never the default highlight. A Recent row copies `disabled` and `why` from its source row, so a destination that is unavailable now is unavailable in Recent too.
 - The active row has a bar at its start as well as a tint, so it shows in light and dark themes. Key hints (`kbd`) are hidden when no fine pointer exists.
@@ -105,7 +105,15 @@ After `slowAfter` ms without a result, the header says "still searching…". Aft
 
 ## Steps
 
-A step asks a follow-up in the same field. Return `{ask: step}` from `onAccept`: the field clears, a Back button shows the step's title (it never takes focus from the field, so the on-screen keyboard stays up), the field's placeholder and label become the step's title, and typing queries the step's sources. A step that asks another step stacks: Back, Escape, and Backspace on an empty field each go back exactly one step, restoring the text typed there, and from the first step return to the original query. Going back restores the highlight to the row that opened the step. The Back button truncates a long title (its name keeps the whole title) and the field keeps at least 8em. Picking runs the step's `onPick`, whose return works like `onAccept`'s. A step may set `empty` to say what its empty panel reads (a typed value step names the current value and the format); the live region says the same text as the panel.
+A step asks a follow-up in the same field. Return `{ask: step}` from `onAccept`: the field clears, a Back button shows the step's title (it never takes focus from the field, so the on-screen keyboard stays up), the field's placeholder and label become the step's title, and typing queries the step's sources. A step that asks another step stacks: Back and Backspace on an empty field each go back exactly one step, restoring the text typed there, and from the first step return to the original query. Escape closes, from a step too. Going back restores the highlight to the row that opened the step. The Back button truncates a long title (its name keeps the whole title) and the field keeps at least 8em. Picking runs the step's `onPick`, whose return works like `onAccept`'s; `{why}` instead keeps the step open and says why under the field. A step may set `empty` to say what its empty panel reads (a typed value step says the format); the live region says the same text as the panel.
+
+| Step key | |
+|---|---|
+| `title`, `placeholder` | the Back button's text; the field's placeholder and label (default: the title) |
+| `sources`, `onPick(row, meta)` | what the field lists, and what picking a row does |
+| `digits` | 1 to 9 in the empty field pick the first nine rows (their key hints show the digit) |
+| `value`, `inputMode`, `enter(text)` | the field is the answer: it starts holding `value`, selected; Enter calls `enter` with the text |
+| `form(signal, answer)`, `css` | an element shown in place of the list, with the title in the bar; call `answer(result)` when it is submitted. `css` sheets are adopted for it; its controls let go on `signal` |
 
 ```js
 import {choiceStep, rangeStep} from '@3sln/ui/pick';
@@ -114,8 +122,8 @@ onAccept: row => row.id === 'theme' && {ask: choiceStep(ui, {title: 'Theme', val
   options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], onPick: v => { setTheme(v); return 'close'; }})}
 ```
 
-- `choiceStep(ui, {title, options, value, onPick})` filters options as you type and marks the current value.
-- `rangeStep(ui, {title, value, min, max, step, bigStep, format, onPick})` offers `±step` and `±bigStep` rows, each showing where it lands. A nudge runs `onPick` and stays open, with the new value in the section header and the rows, so a value can be adjusted repeatedly; the live region announces the new value ("Text size · 15px"). A nudge that would change nothing (at `min` or `max`) is disabled, with "At maximum" or "At minimum" as its reason. Signed values are isolated left-to-right in right-to-left documents ("−4px"), and the arrow in each row's subtitle follows the direction. An open step follows a change of the document's `dir` attribute. Typing a number adds a "Set to N" row, clamped to `min` and `max`, which runs `onPick` and returns its result. `format` formats the value.
+- `choiceStep(ui, {title, placeholder, label, options, value, start, digits, long, search, onPick})` filters options as you type and marks the current `value`; `start` (default: the current value) is highlighted first. `digits` numbers the first nine. `long` lists the current value first until something is typed. `search(text, {signal})` returns options (or a promise of them) instead of filtering `options`, for a set too large to list. `label` names the section (default: the title).
+- `rangeStep(ui, {title, placeholder, label, value, min, max, step, bigStep, format, onPick})` offers `±step` and `±bigStep` rows, each showing where it lands. A nudge runs `onPick` and stays open, with the new value in the section header and the rows, so a value can be adjusted repeatedly; the live region announces the new value ("Text size · 15px"). A nudge that would change nothing (at `min` or `max`) is disabled, with "At maximum" or "At minimum" as its reason. Signed values are isolated left-to-right in right-to-left documents ("−4px"), and the arrow in each row's subtitle follows the direction. An open step follows a change of the document's `dir` attribute. Typing a number adds a "Set to N" row, clamped to `min` and `max`, which runs `onPick` and returns its result. `format` formats the value.
 
 ## Recents
 
@@ -127,9 +135,9 @@ With `recents: {key: 'palette'}`, picks that close the surface are remembered an
 
 ## Presentation
 
-- Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (after stepping back), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip and no title (the field's icon and placeholder say what it is); on a short screen (under 32rem tall, a phone in landscape) the sheet drops the grip so the list keeps room above the keyboard. The dialog presentation fits the visual viewport too: with the on-screen keyboard up (a phone in landscape), it anchors to the top, is capped to the space above the keyboard, and its list scrolls.
+- Dialog and sheet: a native modal `<dialog>` via [`ui.dialog`](./?c=%2Fdialog.md): Escape closes (from a step too), clicking outside dismisses, focus returns on close. Below the compact breakpoint it is a bottom sheet above the keyboard, with a drag-down grip and no title (the field's icon and placeholder say what it is); on a short screen (under 32rem tall, a phone in landscape) the sheet drops the grip so the list keeps room above the keyboard. The dialog presentation fits the visual viewport too: with the on-screen keyboard up (a phone in landscape), it anchors to the top, is capped to the space above the keyboard, and its list scrolls.
 - While open, the pick is a [layer](./?c=%2Fplace-layers.md) surface (host has `data-x3-surface`) and a dialog or sheet freezes `ui.flags`, so focusing the field does not turn off flags such as `table.focused`. Commands stay listed; only their shortcuts pause.
-- `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3ui-popover>`). Escape clears the field, then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
+- `presentation: 'inline'` renders into `container` without a top layer, for a pick inside another surface (such as the nook's menu in an `<x3ui-popover>`). Escape clears the field (and leaves a step), then calls `onEscape`. Add `collapsible` to show results only while the field has focus.
 
 **Row actions.** A row with `act: {icon, label, hint}` gets a button beside its option (`onAction(row, {source, section, pick})` runs on click). Rows sit in a presentational line (`role="presentation"`) inside their group, so the listbox owns only groups and options, and an option never contains a control: the button is the option's next sibling, named by `label`, outside the Tab order, with a touch-sized hit area; the option's description is `hint`.
 
@@ -141,9 +149,10 @@ With `recents: {key: 'palette'}`, picks that close the surface are remembered an
 |---|---|
 | Up, Down | Move the highlight (wraps) |
 | Page Up, Page Down | Move by 8, stopping at the first or last row (no wrap) |
-| Enter | Run the highlighted row (or expand "Show N more") |
-| Escape | Back one step, else close (inline: clear, then `onEscape`) |
-| Backspace on an empty field | Back one step |
+| Enter | Run the highlighted row (or show the next page of "Show N more"); in a step that is typed, answer with the field's text |
+| 1 to 9 on an empty field | In a step with `digits`, run that row |
+| Escape | Close, from a step too (inline: leave the step and clear, then `onEscape`) |
+| Backspace on an empty field | Back one step (in a form step: on a control with no text) |
 | Tab | Leaves the field; never captured |
 
 Keys typed in the field do not trigger app shortcuts. Hovering a row highlights it and stops rows moving; a tap or click runs it.

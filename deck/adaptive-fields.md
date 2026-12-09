@@ -31,7 +31,7 @@ Adopt `fl.css.fields` in the document or shadow root that shows the controls. In
 ## The schema
 
 ```js
-{id, label, type, default?, description?, options?, min?, max?, step?, maxLength?, format?, control?}
+{id, label, type, default?, optional?, description?, options?, search?, min?, max?, step?, maxLength?, format?, control?}
 ```
 
 | Key | Meaning |
@@ -39,8 +39,10 @@ Adopt `fl.css.fields` in the document or shadow root that shows the controls. In
 | `id` | identity (a preference's id, a parameter's name) |
 | `label`, `description` | text, or a cell of text |
 | `default` | the value until one is chosen, or a cell of it (a seek's default is the current position) |
+| `optional` | `true`: a command asks for it only under **More options**, and it is never `required` in JSON Schema |
 | `type` | `toggle`, `choice`, `range`, `number`, `text`, `color`, or a type you added |
 | `options` | for a choice: `[{value, label, icon?, detail?, disabled?, why?, group?}]`, or a cell of them ([Select](./?c=%2Fselect.md)) |
+| `search(text, {signal})` | for a choice too large to list (or remote): returns the matching options, or a promise of them. Any value it returns is valid; `options` are then the known ones, for labels |
 | `min`, `max`, `step` | for a range (required) or a number; `min` and `max` may be cells (a seek's `max` is the duration) |
 | `maxLength` | for text |
 | `format(value)` | how the value reads: `v => v + '×'` |
@@ -74,6 +76,7 @@ fl.control(field, {cell, set, surface, input, signal})
 | `surface` | where it is shown: `row`, `panel`, `palette`, `search` or `nook` (default `panel`) |
 | `input` | `touch-drag`, `touch-tap`, `keyboard` or `pointer`, for surfaces that differ by input |
 | `signal` | an `AbortSignal`; the control lets go of everything when it aborts |
+| `title` | for a `step`: what the step is called (a command's label); default the field's label |
 
 A field can carry its own control, or you can write one for a type. A control is a function `(field, {cell, set, surface, presentation, signal}) -> Element`: read from `cell`, write with `set`, name the control by the field's label, keep it keyboard reachable, and release everything on `signal`. Instead of a function, give a custom element's tag name: the element is created with those values as properties.
 
@@ -105,7 +108,7 @@ The same field takes a different shape depending on where it is:
 |---|---|
 | `row` | one line in a list: label on one side, control on the other (`inline`) |
 | `panel` | a field in a form or panel |
-| `palette`, `search` | a step in the [quick pick](./?c=%2Fpick.md): the field asks in its own input |
+| `palette`, `search` | a step in the [quick pick](./?c=%2Fpick.md): the field asks in its own input. A choice lists its options (numbered up to 7; past that the field says "Search {label}…"), a toggle lists On and Off, a range its steps; a number, text or colour is typed into the field itself. The step's `title` comes from the context (a command's label), else the field's label |
 | `nook` | a button strip, a gesture or a held-key hint, depending on the input and how many options there are; a field the nook cannot show quickly opens as a step |
 
 `fl.presentation(field, {surface, input, count, fields})` returns the shape that will be used: one of `inline`, `panel`, `step`, `strip`, `drag`, `hint`, or `null` when the type has no control for it. When a type has no control for the shape asked for, the nearest it has is used (`drag` falls back to `strip`, then `panel`, then `step`; `hint` to `step`, then `panel`; `panel` and `inline` to each other). Change the choice for your own cases with a rule: it gets `{field, type, surface, input, count, fields}`, newest rule first, and returns a presentation or `undefined` to pass on.
@@ -114,7 +117,7 @@ The same field takes a different shape depending on where it is:
 fl.resolve(({type, surface, count}) => (type === 'choice' && surface === 'row' && count <= 3 ? 'panel' : undefined));
 ```
 
-A control of your own for a type draws `inline` and `panel`; it gets a `step` from `fl.provide('step', {duration: durationStep})` if you want the palette to ask for it, or the palette skips the field.
+A control of your own for a type draws `inline` and `panel`; it gets a `step` from `fl.provide('step', {duration: durationStep})` if you want the palette to ask for it in its field. Without one, a command whose only param it is asks for it in a form, and among steps it keeps its value. A `step` control returns a [pick step](./?c=%2Fpick.md) instead of an element.
 
 ## The driver
 
@@ -156,7 +159,7 @@ toJSONSchema([{id: 'minutes', label: 'Minutes', type: 'range', min: 5, max: 90, 
 | `text` | `{type: 'string', maxLength?}` |
 | `color` | `{type: 'string', pattern: '^#[0-9a-f]{6}$'}` |
 
-Every property gets `title` (the label) and `description`; cells are read now. A constant `default` is included; a field without a `default` is `required`; a cell default is left out. A type you added maps with its `jsonSchema(field)`, found through the fields driver you pass as the second argument (`toJSONSchema(params, fl)`); without one, `toJSONSchema` throws a `TypeError` naming the field.
+Every property gets `title` (the label) and `description`; cells are read now. A constant `default` is included; a field without a `default` is `required` unless it is `optional`; a cell default is left out. A choice with `search` has no `oneOf`. A type you added maps with its `jsonSchema(field)`, found through the fields driver you pass as the second argument (`toJSONSchema(params, fl)`); without one, `toJSONSchema` throws a `TypeError` naming the field.
 
 ## See also
 
