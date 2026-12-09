@@ -15,8 +15,8 @@
 // The always-on listeners are passive and on the window (capture); the one that can block the scroll lives only while a
 // touch that started in the zone does. A touch that starts on the handle or in a nook surface is left to them.
 //
-// The tap zone (`tap`, loaded by the frame while the handle is the minimal sliver): a tap or click within TAP.min px of the
-// sliver (its visible part grown inward to at least TAP.min each way, inside the visual viewport and the safe area) opens the
+// The tap zone (`tap`, loaded by the frame while the handle is the small dot): a tap or click within TAP.min px of the
+// dot (its box grown to at least TAP.min each way, inward from the edge it touches, inside the visual viewport and the safe area) opens the
 // nook as a tap on the handle would. No element covers it: the listeners share the swipe zone's plumbing, on the window,
 // capture and passive. The app's controls win: a press whose composed path holds anything interactive (`interactive`) or
 // that a gesture claims is the app's. A tap is a press and release within TAP.slop px, shorter than TAP.hold ms, with no
@@ -46,12 +46,12 @@ export function yieldsFor(path, win) {
 }
 
 const viewportOf = win => { const v = win.visualViewport; return {l: v?.offsetLeft ?? 0, t: v?.offsetTop ?? 0, w: v?.width ?? win.innerWidth, h: v?.height ?? win.innerHeight}; };
-// the safe-area insets the platform reports, [left, right, top, bottom] (nothing is excluded where it reports none); one probe per nook
+// the safe-area insets, [left, right, top, bottom]: core's `--x3-inset-*` (the platform's, or what the page set to emulate or
+// override them; nothing is excluded where there are none); one probe per nook
 const probes = new WeakMap();
 function insetsOf(nook, win) {
-  if (!win.CSS?.supports?.('padding-left', 'env(safe-area-inset-left)')) return [0, 0, 0, 0];
   let p = probes.get(nook);
-  if (!p) { p = win.document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;inline-size:0;block-size:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; probes.set(nook, p); }
+  if (!p) { p = win.document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;inline-size:0;block-size:0;padding:var(--x3-inset-top) var(--x3-inset-right) var(--x3-inset-bottom) var(--x3-inset-left)'; probes.set(nook, p); }
   if (p.parentNode !== nook.root) nook.root.append(p);
   const cs = win.getComputedStyle(p);
   return ['Left', 'Right', 'Top', 'Bottom'].map(k => parseFloat(cs[`padding${k}`]) || 0);
@@ -152,7 +152,7 @@ export function interactive(path, win) {
   return null;
 }
 
-/** The tap zone of `nook`'s handle now, `{l, t, r, b}` in client px: its visible part grown inward to TAP.min each way, in the safe area. */
+/** The tap zone of `nook`'s handle now, `{l, t, r, b}` in client px: the dot grown inward to TAP.min each way, in the safe area. */
 export function tapArea(nook, win) {
   const r = nook.handle.getBoundingClientRect(), v = viewportOf(win), [il, ir, it, ib] = insetsOf(nook, win);
   const fit = (a, b, lo, hi) => {
@@ -166,7 +166,7 @@ export function tapArea(nook, win) {
   return {l, t, r: rr, b};
 }
 
-/** Watch `ui.win` for taps in `nook`'s tap zone (while its handle is the minimal sliver). Returns the off function. */
+/** Watch `ui.win` for taps in `nook`'s tap zone (while its handle is the small dot). Returns the off function. */
 export function tap(nook, ui) {
   const win = ui.win;
   let T = null;
@@ -174,7 +174,7 @@ export function tap(nook, ui) {
   const down = e => {
     T = null;
     const h = nook.handle, p = e.composedPath();
-    if (!h || nook.prefs.handle === 'standard' || h.hasAttribute('data-kb') || !e.isPrimary || e.button > 0 || p.includes(nook.root) || surface()) return;
+    if (!h || nook.prefs.handle !== 'small' || h.hasAttribute('data-kb') || !e.isPrimary || e.button > 0 || p.includes(nook.root) || surface()) return;
     const a = tapArea(nook, win), x = e.clientX, y = e.clientY;
     if (x < a.l || x > a.r || y < a.t || y > a.b || interactive(p, win)) return; // outside, or the app's own control
     T = {id: e.pointerId, x, y, t: e.timeStamp};

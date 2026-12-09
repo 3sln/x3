@@ -186,6 +186,19 @@ describe('nook first-run banner: gone for good', () => {
     await found(p, 'the menu button');
   });
 
+  it('never shows while the person has hidden the handle, and is back if they bring it back', async () => {
+    const p = await page();
+    expect(await until(() => p.hint())).to.equal(true);
+    await p.f.setPref({handle: 'hidden'});
+    expect(await until(() => gone(p)), 'gone when hidden').to.equal(true);
+    expect(p.f.prefs.hinted, 'not marked found').to.equal(false);
+    await p.again();
+    await sleep(200);
+    expect(p.hint(), 'not on a new page either').to.equal(null);
+    await p.f.setPref({handle: 'small'});
+    expect(await until(() => p.hint()), 'back with the dot').to.equal(true);
+  });
+
   it('opened by a swipe in', async () => {
     const p = await page({touch: true});
     p.ui.commands.register({name: 'h.play', label: 'Play', icon: 'play', quick: 9, run() {}});
@@ -204,7 +217,7 @@ describe('nook first-run banner: gone for good', () => {
 
 describe('nook first-run banner: where it is', () => {
   for (const dir of ['ltr', 'rtl']) {
-    it(`the tail points at the sliver at each of the six spots (${dir})`, async () => {
+    it(`the tail points at the dot at each of the six spots (${dir})`, async () => {
       const p = await page({dir, w: 390, h: 560});
       expect(await until(() => p.hint())).to.equal(true);
       for (const spot of ['bottom-right', 'bottom-left', 'top-left', 'top-right', 'left-center', 'right-center']) {
@@ -215,6 +228,19 @@ describe('nook first-run banner: where it is', () => {
       }
     });
   }
+
+  it('with a safe area the dot moves in to its corner and the tail follows it', async () => {
+    const p = await page({w: 390, h: 560});
+    expect(await until(() => p.hint())).to.equal(true);
+    for (const [k, v] of Object.entries({left: 12, right: 20, top: 47, bottom: 34})) p.doc.documentElement.style.setProperty(`--x3-inset-${k}`, `${v}px`);
+    for (const spot of ['bottom-right', 'bottom-left', 'top-left', 'top-right']) {
+      await p.f.setPosition(spot);
+      await frames(4);
+      const r = p.f.handle.getBoundingClientRect();
+      expect(spot.startsWith('top') ? r.top : p.win.innerHeight - r.bottom, `${spot}: on the end safe edge`).to.be.closeTo(spot.startsWith('top') ? 47 : 34, 1);
+      aimed(p, `safe ${spot}`);
+    }
+  });
 
   it('the tail points at it at the top and bottom middles too (landscape)', async () => {
     const p = await page({w: 640, h: 360});

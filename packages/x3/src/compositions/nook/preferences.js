@@ -5,16 +5,16 @@ import {prefItems} from './model.js';
 import {SPOTS, NAMES} from './position.js';
 
 /** Every nook preference and what it is until the person (or the frame's attributes) say otherwise. */
-export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', handle: 'minimal', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, view: 'list'};
+export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', handle: 'small', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, view: 'list'};
 
 /**
  * Define nook's preferences for the nook driver: returns `{defs: {key: def}, dispose()}`. Touch-only options
  * (swipe sensitivity, vibration) and the keyboard-only one (hints while holding a key) are defined only where
  * they apply; `defs` holds them all. While the frame lets people turn the nook off, nook registers a `nook.toggle` command
- * that flips `nook.enabled` (so it can have a shortcut). `handle` is the app's default handle (`nook.handle`): the person may always
- * change it (a larger target is theirs to choose).
+ * that flips `nook.enabled` (so it can have a shortcut). The handle (`nook.handle`: small, large or hidden) is
+ * the person's alone: the app does not choose it.
  */
-export function nookPreferences(ui, {fields: fl, keymap, handle = DEFAULTS.handle}) {
+export function nookPreferences(ui, {fields: fl, keymap}) {
   const {win, mq, prefs: preferences, commands} = ui;
   const C = s => ui.i18n.cell(ui.doc.documentElement, t => t(s), 'x3.nook');
   const touch = mq('(any-pointer:coarse)'), touchOnly = touch && !mq('(any-pointer:fine)');
@@ -27,11 +27,18 @@ export function nookPreferences(ui, {fields: fl, keymap, handle = DEFAULTS.handl
   // what can fill a quick slot: the commands and the preferences that ask for the nook (`quick`)
   const items = () => [...commands.list({all: true}), ...prefItems(preferences, g => commands.groupInfo(g)?.icon)];
   const offType = fl.type('nook.slots', slotsType(ui, items, [commands, preferences]));
+  // the handle's description says how to open the nook without one, with the menu's keys as they are bound now
+  const keys = cell(''), rekey = () => keys.setValue(commands.get('nook.menu')?.display?.[0] ?? '');
+  for (const [t, type] of [[ui.bindings, 'change'], [commands, 'registry']]) t.addEventListener(type, rekey);
+  rekey();
+  const howTo = derive([keys, ui.i18n.cell(ui.doc.documentElement, t => (keys.getValue()
+    ? t('A small dot, a large round button, or none. With none, open the nook with {keys} or swipe in from the edge.', {keys: keys.getValue()})
+    : t('A small dot, a large round button, or none. With none, swipe in from the edge to open the nook.')), 'x3.nook')], (k, s) => s);
   const list = [
     {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), when: optional}, // `nook.toggle` (below) flips it, only while the app lets people turn the nook off
     {id: 'portrait', type: 'choice', label: C('Position, portrait'), description: C('Where the nook sits while the screen is taller than wide'), options: spots('portrait')},
     {id: 'landscape', type: 'choice', label: C('Position, landscape'), description: C('Where the nook sits while the screen is wider than tall'), options: spots('landscape')},
-    {id: 'handle', type: 'choice', default: handle, label: C('Handle'), description: C('A thin sliver at the edge of the screen, or a larger round button'), options: opts([['minimal', 'Minimal'], ['standard', 'Standard']])},
+    {id: 'handle', type: 'choice', label: C('Handle'), description: howTo, options: opts([['small', 'Small'], ['large', 'Large'], ['hidden', 'Hidden']])},
     {id: 'view', type: 'choice', label: C('Menu layout'), description: C('The nook menu as a list with every name, or as a grid of icons'), options: opts([['list', 'List'], ['grid', 'Grid']])},
     {id: 'quick', type: 'nook.slots', label: C('Quick items')},
     {id: 'sensitivity', touch: true, type: 'choice', label: C('Swipe sensitivity'), description: C('How far a swipe travels before it counts'),
@@ -60,7 +67,7 @@ export function nookPreferences(ui, {fields: fl, keymap, handle = DEFAULTS.handl
   };
   const offOptional = optional.onDirty(sync);
   sync();
-  return {defs, optional, blocked, dispose() { offOptional(); reg?.(); off(); offType(); }};
+  return {defs, optional, blocked, dispose() { offOptional(); reg?.(); off(); offType(); for (const [t, type] of [[ui.bindings, 'change'], [commands, 'registry']]) t.removeEventListener(type, rekey); }};
 }
 
 const list = v => Array.isArray(v) && v.every(n => typeof n === 'string');

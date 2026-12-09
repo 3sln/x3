@@ -43,7 +43,7 @@ Keep a menu button of the app's own, such as a "More" tab, that calls `openMenu`
 ## Options
 
 - **`hint`** (install option): the first-run banner beside the nook that says what it is, with a ✕. It shows until the nook is first opened. `'auto'` (default), `'off'`, or `{text}` for the app's own words.
-- **`handle`** (install option): the handle people see until they choose their own in the nook options (the `nook.handle` preference). `'minimal'` (default) is a thin sliver along the edge; `'standard'` is a round button clipped by the screen edge.
+- **The handle is the person's choice** (`nook.handle`, in the nook options and the preferences screen; the app does not set it): `'small'` (default), a small dot inside the safe area touching its edge (at a corner, where two safe edges meet); `'large'`, a round button clipped by the screen edge; `'hidden'`, nothing drawn, and the nook opens by a swipe in from the edge, its keys, holding Alt or the app's `openMenu`. While it is hidden the first-run banner does not show.
 - **`tutorial`** (install option) and the `tutorial` attribute: the nook tour (below).
 - **Spots.** The nook sits in a corner or at the middle of a long edge. It starts in the bottom corner on the `hand` side (`right` by default, or `left`), and people move it from there. It remembers one spot per orientation.
 - **Blocked spots.** Block the spots where the app's own controls would sit under the handle with `blocked-portrait` and `blocked-landscape` (spot names separated by spaces), or the `blockedPositions` property:
@@ -116,7 +116,8 @@ Nothing needs a gesture or a held key: a single tap or click opens the menu, whi
 
 - While an app's modal dialog or sheet is open, the nook sits under it, inert. A modal in a shadow root other than the frame's needs `ui.layers.observe(root)`.
 - Use one `<x3-nook-frame>` per document. Two apps on one origin need different app ids, or they share nook preferences.
-- A control flush against the very edge where the sliver sits can pad itself with the frame's `--x3-nook-inset-<spot>` property (for example `--x3-nook-inset-bottom-right`). Nothing else needs it.
+- A control flush against the very edge where the dot sits can pad itself with the frame's `--x3-nook-inset-<spot>` property (for example `--x3-nook-inset-bottom-right`). Nothing else needs it.
+- The handle trusts the safe area (`--x3-inset-*`, from `env(safe-area-inset-*)`). To emulate or override it, as a demo phone frame does, set `--x3-inset-top`, `-right`, `-bottom` and `-left` on the root.
 - To get the touch gestures on a device without a touch screen, such as a kiosk, install with `install(document, {input: 'touch'})`.
 
 See also: [Keymap](./?c=%2Fkeymap.md), [Mobile and desktop](./?c=%2Fmobile-desktop.md).

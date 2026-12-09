@@ -1,11 +1,14 @@
-// The minimal nook handle and its tap zone (P5.87): a sliver at the edge, a 44 px zone around it that opens the nook on a
-// tap or click on plain content and yields to anything of the app's that is interactive, insets sized to the sliver,
-// and the standard handle through the `nook.handle` preference. Chromium: real touch (CDP); Firefox: a real mouse.
+// The minimal nook handle and its tap zone (P5.87, the dot from P5.88): a small whole dot inside the safe area, against the
+// safe edge a swipe in starts from (a corner dot where two safe edges meet), a 44 px zone around it that
+// opens the nook on a tap or click on plain content and yields to anything of the app's that is interactive, insets sized
+// to the dot, and the standard handle through the `nook.handle` preference. Chromium: real touch (CDP); Firefox: a real mouse.
 import {expect} from 'chai';
 import {executeServerCommand} from '@web/test-runner-commands';
 import {phone} from './nook-phone.js';
 import {claim} from '../../src/core/gesture.js';
 import {interactive, tapArea, TAP} from '../../src/compositions/nook/zone.js';
+import {DOT} from '../../src/compositions/nook/frame.js';
+import attach from '../../src/compositions/nook/mobile.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -30,7 +33,7 @@ before(async () => { await input('down', 5, 5); await input('up', 5, 5); await s
 
 /** A phone (an iframe at the page's top-left, so its points are the page's) with the nook at `spot`; `dir` the page's direction. */
 async function rig({w = 390, h = 580, spot = 'bottom-right', dir = 'ltr', handle} = {}) {
-  p = await phone(w, h, {app: `hd${Math.random().toString(36).slice(2, 7)}`, handle: handle ?? 'minimal'});
+  p = await phone(w, h, {app: `hd${Math.random().toString(36).slice(2, 7)}`, handle: handle ?? 'small'});
   p.doc.getElementById('field').remove();
   p.doc.documentElement.dir = dir;
   await p.f.setPosition(spot);
@@ -40,10 +43,20 @@ async function rig({w = 390, h = 580, spot = 'bottom-right', dir = 'ltr', handle
   return p;
 }
 const menuOpen = () => !!p.f.root.querySelector('x3-popover.menu')?.matches(':popover-open');
-/** The centre of the tap zone: off the sliver (it is 7 px deep, the zone 44). */
-const zoneCentre = () => { const a = tapArea(p.f, p.win); return {x: (a.l + a.r) / 2, y: (a.t + a.b) / 2}; };
-/** A point on the sliver's visible part. */
-const onSliver = () => { const m = p.f.handle.firstChild.getBoundingClientRect(); return {x: m.left + m.width / 2, y: m.top + m.height / 2}; };
+/** The mark's centre (where the tail, the zone and the swipe measure from): the dot's centre. */
+const onDot = () => { const m = p.f.handle.firstChild.getBoundingClientRect(); return {x: m.left + m.width / 2, y: m.top + m.height / 2}; };
+/** A point in the tap zone off the dot: the zone corner 5 px in that is farthest from it. */
+const zoneCentre = () => {
+  const a = tapArea(p.f, p.win), c = onDot(), pts = [[a.l + 5, a.t + 5], [a.r - 5, a.t + 5], [a.l + 5, a.b - 5], [a.r - 5, a.b - 5]];
+  const [x, y] = pts.reduce((b, q) => (Math.hypot(q[0] - c.x, q[1] - c.y) > Math.hypot(b[0] - c.x, b[1] - c.y) ? q : b));
+  return {x, y};
+};
+/** The dot as a circle {x, y, r} (client px). */
+const circle = () => { const r = p.f.handle.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2, box: r}; };
+/** Emulate the safe area as a page can: core's `--x3-inset-*` on the root (null: the platform's again). */
+const safe = ins => { for (const k of ['left', 'right', 'top', 'bottom']) ins ? p.doc.documentElement.style.setProperty(`--x3-inset-${k}`, `${ins[k]}px`) : p.doc.documentElement.style.removeProperty(`--x3-inset-${k}`); };
+/** The edge a swipe in starts from at `spot`: the side edge at the corners and side middles, the top or bottom at those middles. */
+const edgeAt = spot => (spot === 'top-center' ? 'top' : spot === 'bottom-center' ? 'bottom' : spot.includes('left') ? 'left' : 'right');
 /** An app element filling the zone (fixed, under the nook), made from `html`; counts its clicks. */
 function under(html) {
   const a = tapArea(p.f, p.win), box = p.doc.createElement('div');
@@ -57,28 +70,58 @@ function under(html) {
 }
 const px = v => { const e = p.doc.createElement('i'); e.style.cssText = `position:absolute;inline-size:${v}`; p.f.append(e); const n = e.getBoundingClientRect().width; e.remove(); return n; };
 
-describe('nook handle: the sliver', () => {
-  it('is the default: a sliver 7 px deep along the side edge, the mark hidden, and only its pixels take a press', async () => {
+describe('nook handle: the dot', () => {
+  it('is the default: a whole dot in the corner of the safe area, the mark at its centre, and only its pixels take a press', async () => {
     await rig();
-    const h = p.f.handle, r = h.getBoundingClientRect(), W = p.win.innerWidth, H = p.win.innerHeight;
-    expect(p.f.prefs.handle).to.equal('minimal');
-    expect(r.width, 'the box is the ellipse: twice the depth across').to.be.closeTo(14, 0.5);
-    expect(r.height, 'and --x3-nook-size along the edge').to.be.closeTo(64, 0.5);
-    expect(Math.min(r.right, W) - Math.max(r.left, 0), 'what shows is 7 px deep').to.be.closeTo(7, 0.5);
-    expect(p.win.getComputedStyle(h.firstChild).visibility, 'no mark').to.equal('hidden');
-    const s = onSliver();
-    expect(s.x, 'the mark (where the tail and the zone measure from) is on the visible part').to.be.within(W - 7, W);
-    expect(s.y).to.be.within(H - 32, H);
-    expect(p.f.root.elementFromPoint(W - 3, H - 10), 'the sliver takes a press').to.equal(h);
-    expect(p.f.root.elementFromPoint(W - 12, H - 10), 'beside it, the box does not').to.not.equal(h);
+    const h = p.f.handle, c = circle(), W = p.win.innerWidth, H = p.win.innerHeight;
+    expect(p.f.prefs.handle).to.equal('small');
+    await p.ui.prefs.set('nook.handle', undefined);
+    expect(p.f.prefs.handle, 'the default: nothing stored, no app option').to.equal('small');
+    expect(DOT, 'small').to.be.within(20, 24);
+    expect(c.box.width, 'a circle DOT px across').to.be.closeTo(DOT, 0.5);
+    expect(c.box.height).to.be.closeTo(DOT, 0.5);
+    expect(c.box.right, 'against the side edge (no inset)').to.be.closeTo(W, 1);
+    expect(c.box.bottom, 'and the bottom edge: the corner is the real corner').to.be.closeTo(H, 1);
+    const m = onDot();
+    expect(m.x, 'the mark is at its centre').to.be.closeTo(c.x, 0.5);
+    expect(m.y).to.be.closeTo(c.y, 0.5);
+    expect(p.win.getComputedStyle(h.firstChild).visibility, 'the mark is not drawn').to.equal('hidden');
+    expect(p.f.root.elementFromPoint(c.x, c.y), 'the dot takes a press').to.equal(h);
+    expect(p.f.root.elementFromPoint(c.box.left + 1, c.box.top + 1), 'the corner of its box does not').to.not.equal(h);
   });
 
-  it('a tap on the sliver opens the nook', async () => {
+  it('a tap on the dot opens the nook', async () => {
     await rig();
-    const s = onSliver();
+    const s = onDot();
     await tapAt(s.x, s.y);
     expect(await until(menuOpen)).to.equal(true);
   });
+
+  for (const dir of ['ltr', 'rtl']) {
+    it(`at every spot (${dir}), with no insets and with insets, it is whole, inside the safe area and touches its safe edge`, async () => {
+      for (const [w, h] of [[390, 580], [700, 390]]) {
+        await rig({w, h, dir});
+        for (const ins of [{left: 0, right: 0, top: 0, bottom: 0}, {left: 12, right: 20, top: 47, bottom: 34}]) {
+          safe(ins);
+          for (const spot of p.f.spots) {
+            await p.f.setPosition(spot);
+            await frames(2);
+            const c = circle(), W = p.win.innerWidth, H = p.win.innerHeight, at = `${dir} ${w}x${h} insets ${Object.values(ins).join('/')} ${spot}`;
+            const gap = {left: c.box.left - ins.left, right: W - ins.right - c.box.right, top: c.box.top - ins.top, bottom: H - ins.bottom - c.box.bottom};
+            expect(c.box.width, `${at}: whole`).to.be.closeTo(DOT, 0.5);
+            expect(Object.values(gap).every(g => g >= -0.5), `${at}: inside the safe area`).to.equal(true);
+            expect(gap[edgeAt(spot)], `${at}: touches its safe edge`).to.be.within(-0.5, 1);
+            if (!spot.includes('-c')) expect(gap[spot.split('-')[0]], `${at}: and the end safe edge (where they meet)`).to.be.within(-0.5, 1);
+            else if (edgeAt(spot) === 'left' || edgeAt(spot) === 'right') expect(gap.top - gap.bottom, `${at}: centred in the safe area`).to.be.closeTo(0, 1);
+            else expect(gap.left - gap.right, `${at}: centred in the safe area`).to.be.closeTo(0, 1);
+            const o = onDot();
+            expect(Math.hypot(o.x - c.x, o.y - c.y), `${at}: the mark at the centre`).to.be.below(0.6);
+          }
+        }
+        await p.dispose(); p = null;
+      }
+    });
+  }
 
   it('in forced colours it keeps a visible outline', async () => {
     await rig();
@@ -89,15 +132,12 @@ describe('nook handle: the sliver', () => {
     } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
   });
 
-  it('the insets are the sliver\'s depth at its spot, 0 elsewhere, and it reserves no overlay inset', async () => {
+  it('the insets are the dot\'s reach at its spot, 0 elsewhere, and it reserves no overlay inset', async () => {
     await rig();
     for (const spot of ['bottom-right', 'left-center', 'top-left']) {
       await p.f.setPosition(spot);
       await frames(2);
-      const r = p.f.handle.getBoundingClientRect(), W = p.win.innerWidth;
-      const depth = spot.includes('left') ? Math.min(r.right, W) - Math.max(r.left, 0) : Math.min(r.right, W) - Math.max(r.left, 0);
-      expect(px(`var(--x3-nook-inset-${spot})`), spot).to.be.closeTo(depth, 0.5);
-      expect(px(`var(--x3-nook-inset-${spot})`), spot).to.equal(7);
+      expect(px(`var(--x3-nook-inset-${spot})`), spot).to.equal(DOT);
       expect(px('var(--x3-nook-inset-bottom-center)'), `${spot}: another spot`).to.equal(0);
     }
     await p.f.setPosition('bottom-left');
@@ -107,7 +147,7 @@ describe('nook handle: the sliver', () => {
 });
 
 describe('nook handle: the tap zone', () => {
-  it('is at least 44 px each way, grown inward from the edge and clipped to the screen, at every spot', async () => {
+  it('is at least 44 px each way, grown inward from the edge and clipped to the screen, around the dot at every spot', async () => {
     for (const [w, h] of [[390, 580], [700, 390]]) {
       await rig({w, h});
       for (const spot of p.f.spots) {
@@ -118,16 +158,29 @@ describe('nook handle: the tap zone', () => {
         expect(a.b - a.t, `${spot}: tall`).to.be.at.least(TAP.min - 0.5);
         expect(a.l >= 0 && a.t >= 0 && a.r <= w && a.b <= h, `${spot}: on screen`).to.equal(true);
         const r = p.f.handle.getBoundingClientRect();
-        expect(Math.max(r.left, 0) >= a.l - 0.5 && Math.min(r.right, w) <= a.r + 0.5, `${spot}: holds the sliver`).to.equal(true);
+        expect(r.left >= a.l - 0.5 && r.right <= a.r + 0.5 && r.top >= a.t - 0.5 && r.bottom <= a.b + 0.5, `${spot}: holds the dot`).to.equal(true);
       }
       await p.dispose(); p = null;
+    }
+  });
+
+  it('keeps inside an emulated safe area and still holds the dot', async () => {
+    await rig();
+    const ins = {left: 12, right: 20, top: 47, bottom: 34};
+    safe(ins);
+    for (const spot of p.f.spots) {
+      await p.f.setPosition(spot);
+      await frames(2);
+      const a = tapArea(p.f, p.win), r = p.f.handle.getBoundingClientRect(), W = p.win.innerWidth, H = p.win.innerHeight;
+      expect(a.l >= ins.left - 0.5 && a.r <= W - ins.right + 0.5 && a.t >= ins.top - 0.5 && a.b <= H - ins.bottom + 0.5, `${spot}: in the safe area`).to.equal(true);
+      expect(r.left >= a.l - 0.5 && r.right <= a.r + 0.5 && r.top >= a.t - 0.5 && r.bottom <= a.b + 0.5, `${spot}: holds the dot`).to.equal(true);
     }
   });
 
   it('a tap on plain content in the zone opens the nook, and its click goes nowhere', async () => {
     await rig();
     const plain = under('<div style="background:#eee"></div>'), c = zoneCentre();
-    expect(p.f.root.elementFromPoint(c.x, c.y), 'off the sliver').to.not.equal(p.f.handle);
+    expect(p.f.root.elementFromPoint(c.x, c.y), 'off the dot').to.not.equal(p.f.handle);
     await tapAt(c.x, c.y);
     expect(await until(menuOpen), 'opened').to.equal(true);
     await sleep(80);
@@ -238,14 +291,14 @@ describe('nook handle: the tap zone', () => {
   });
 });
 
-describe('nook handle: standard, through the preference', () => {
+describe('nook handle: large, through the preference', () => {
   it('the person can choose the round button; it has no tap zone, its own inset and overlay reserve', async () => {
     await rig();
     expect(p.ui.prefs.field('nook.handle'), 'a nook preference').to.be.ok;
-    await p.f.setPref({handle: 'standard'});
+    await p.f.setPref({handle: 'large'});
     await frames(3);
     const h = p.f.handle, r = h.getBoundingClientRect();
-    expect(p.f.root.host.dataset.handle).to.equal('standard');
+    expect(p.f.root.host.dataset.handle).to.equal('large');
     expect(r.width, 'the 96 px box').to.be.closeTo(96, 0.5);
     expect(p.win.getComputedStyle(h.firstChild).visibility, 'the mark shows').to.equal('visible');
     expect(px('var(--x3-nook-inset-bottom-right)'), 'radius + 8').to.be.closeTo(40, 0.5);
@@ -261,21 +314,91 @@ describe('nook handle: standard, through the preference', () => {
     expect(await until(menuOpen), 'the circle opens it').to.equal(true);
     p.f.close();
     await until(() => !menuOpen());
-    await p.f.setPref({handle: 'minimal'});
+    await p.f.setPref({handle: 'small'});
     await frames(3);
     await sleep(80);
     const c = zoneCentre();
     await tapAt(c.x, c.y);
-    expect(await until(menuOpen), 'back to the sliver and its zone').to.equal(true);
+    expect(await until(menuOpen), 'back to the dot and its zone').to.equal(true);
   });
 
-  it('the app\'s `handle` option is the default; the nook options list the choice', async () => {
+  it('the large circle is centred on the safe area\'s corner point', async () => {
+    await rig({handle: 'large'});
+    safe({left: 12, right: 20, top: 47, bottom: 34});
+    const W = p.win.innerWidth, H = p.win.innerHeight;
+    for (const [spot, ex, ey] of [['bottom-right', W - 20, H - 34], ['top-left', 12, 47]]) {
+      await p.f.setPosition(spot);
+      await frames(2);
+      const r = p.f.handle.getBoundingClientRect();
+      expect(r.left + r.width / 2, spot).to.be.closeTo(ex, 0.6);
+      expect(r.top + r.height / 2, spot).to.be.closeTo(ey, 0.6);
+    }
+  });
+
+  it('the nook options list Small, Large and Hidden', async () => {
     await rig();
     const o = await p.f.open('options');
     await frames(4);
     const menu = p.f.root.querySelector('x3-menu');
-    const item = [...menu.querySelectorAll('*')].find(e => e.textContent.trim().startsWith('Handle'));
-    expect(item, 'Handle in the nook options').to.be.ok;
+    const text = [...menu.querySelectorAll('*')].map(e => e.textContent.trim());
+    expect(text.some(t => t.startsWith('Handle')), 'Handle in the nook options').to.equal(true);
     o.close();
+    expect(p.ui.prefs.field('nook.handle').options.getValue().map(o => o.value)).to.deep.equal(['small', 'large', 'hidden']);
+  });
+});
+
+describe('nook handle: hidden, through the preference', () => {
+  it('draws nothing, has no tap zone, no inset, and its description says how to open the nook with the live keys', async () => {
+    await rig();
+    const c = zoneCentre(), plain = under('<div style="background:#eee"></div>');
+    await p.f.setPref({handle: 'hidden'});
+    await frames(3);
+    await sleep(80);
+    const h = p.f.handle, r = h.getBoundingClientRect();
+    expect(p.f.root.host.dataset.handle).to.equal('hidden');
+    expect(p.win.getComputedStyle(h).visibility, 'not drawn').to.equal('hidden');
+    expect(p.f.root.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), 'nothing to press').to.not.equal(h);
+    expect(px('var(--x3-nook-inset-bottom-right)'), 'no inset').to.equal(0);
+    await tapAt(c.x, c.y);
+    await tapAt(r.left + r.width / 2, r.top + r.height / 2);
+    await sleep(200);
+    expect(menuOpen(), 'no tap zone, nothing on the spot').to.equal(false);
+    expect(plain.clicks, 'the app keeps its taps').to.equal(2);
+    const d = () => String(p.ui.prefs.field('nook.handle').description.getValue());
+    const keys = p.ui.commands.get('nook.menu')?.display?.[0];
+    expect(keys, 'nook.menu has keys').to.be.ok;
+    expect(d(), 'the live keys').to.include(keys);
+    expect(d(), 'and the swipe').to.include('swipe in from the edge');
+  });
+
+  it('the keys and the app\'s menu button still open the nook', async () => {
+    await rig();
+    await p.f.setPref({handle: 'hidden'});
+    await frames(3);
+    await p.ui.commands.invoke('nook.menu');
+    expect(await until(menuOpen), 'nook.menu').to.equal(true);
+    p.f.close();
+    await until(() => !menuOpen());
+    const more = p.doc.createElement('button');
+    more.textContent = 'More';
+    p.doc.body.append(more);
+    await p.f.openMenu({anchor: more});
+    expect(await until(menuOpen), 'openMenu').to.equal(true);
+  });
+
+  it('a swipe in from where it sits still opens the quick items', async () => {
+    await rig();
+    p.ui.commands.register({name: 'h.play', label: 'Play', icon: 'play', quick: 9, run() {}});
+    await p.f.setPref({handle: 'hidden'});
+    const l = p.f.use(attach);
+    p.f.zoneMouse = true;
+    await frames(3);
+    await sleep(700); // the touch layer swallows a click in the first 600 ms of a window's life
+    const m = onDot();
+    await input('down', m.x - 4, m.y);
+    for (let i = 1; i <= 8; i++) await input('move', m.x - 4 - i * 10, m.y);
+    expect(await until(() => p.f.root.querySelector('.ml .s')), 'the quick row').to.equal(true);
+    await input('up', m.x - 84, m.y);
+    l.dispose();
   });
 });

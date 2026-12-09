@@ -21,7 +21,11 @@ import {adopt} from './adopt.js';
 export const installOnDevice = (doc, options) => install(doc, {...options, input: 'touch'});
 
 export const PRESETS = [[320, 640], [390, 844], [430, 932]];
-const BORDER = 8;
+// the bezel, the screen's corner radius (the screen clips to it), and the safe area a phone reports for it (the island at the
+// top and the home indicator at the bottom in portrait; the island's side, both sides, and the indicator in landscape), given to
+// the page inside as core's `--x3-inset-*` because a page cannot set `env(safe-area-inset-*)`
+const BORDER = 8, RADIUS = 44;
+const SAFE = {portrait: {top: 47, right: 0, bottom: 34, left: 0}, landscape: {top: 0, right: 47, bottom: 21, left: 47}};
 
 export function deviceFrame(container, signal, {title, size = 390, presets = PRESETS, landscape = false, beside = false, reserve = () => 0} = {}) {
   adopt(container); // the buttons use the system's button styles
@@ -30,9 +34,9 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
   let preset = presets.find(p => p[0] === size) ?? presets[0], land = landscape, full = false;
   const dims = () => (land ? [preset[1], preset[0]] : [preset[0], preset[1]]);
 
-  const frame = el('iframe', 'display:block;border:0;background:#fff;border-radius:20px', {title});
+  const frame = el('iframe', `display:block;border:0;background:#fff;border-radius:${RADIUS}px;overflow:hidden`, {title});
   // `veil` is the stage's content: in place it is a plain box the device sits in; at full size it is the window-sized overlay
-  const device = el('div', 'background:#1c1c1e;border-radius:28px;box-sizing:content-box;position:absolute;inset:0 auto auto 0;transform-origin:0 0');
+  const device = el('div', `background:#1c1c1e;border-radius:${RADIUS + BORDER}px;box-sizing:content-box;position:absolute;inset:0 auto auto 0;transform-origin:0 0`);
   device.append(frame);
   // at full size the Close control has a row of its own above the device, so it never covers a spot of the page inside
   const holder = el('div', 'display:contents');
@@ -65,7 +69,7 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
     group.append(b);
     return [p, b];
   });
-  const rotate = tool('Rotate', () => { land = !land; layout(); }, {title: 'Swap width and height'});
+  const rotate = tool('Rotate', () => { land = !land; watch(); layout(); }, {title: 'Swap width and height'});
   const open = tool('Open full size', () => setFull(true), {}, 'x3-plain');
   const note = el('span');
   bar.append(group, rotate, open, note);
@@ -94,7 +98,7 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
       veil.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;background:rgba(0,0,0,.72)';
       scale = Math.min(1, (win.innerWidth - 16) / fw, (win.innerHeight - top.offsetHeight - 8) / fh);
       holder.style.cssText = `position:relative;flex:none;margin:auto;inline-size:${fw * scale}px;block-size:${fh * scale}px`;
-      device.style.cssText = `background:#1c1c1e;border-radius:28px;box-sizing:content-box;padding:${BORDER}px;position:absolute;inset:0 auto auto 0;transform-origin:0 0;${scale < 1 ? `transform:scale(${scale})` : ''}`;
+      device.style.cssText = `background:#1c1c1e;border-radius:${RADIUS + BORDER}px;box-sizing:content-box;padding:${BORDER}px;position:absolute;inset:0 auto auto 0;transform-origin:0 0;${scale < 1 ? `transform:scale(${scale})` : ''}`;
       note.textContent = '';
       return;
     }
@@ -106,7 +110,7 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
     const availH = Math.max(200, Math.min(own, win.innerHeight * 0.9 - bar.offsetHeight - reserve()));
     scale = Math.min(1, availW / fw, availH / fh);
     veil.style.cssText = 'position:relative';
-    device.style.cssText = `background:#1c1c1e;border-radius:28px;box-sizing:content-box;padding:${BORDER}px;position:absolute;inset:0 auto auto 0;transform-origin:0 0;${scale < 1 ? `transform:scale(${scale})` : ''}`;
+    device.style.cssText = `background:#1c1c1e;border-radius:${RADIUS + BORDER}px;box-sizing:content-box;padding:${BORDER}px;position:absolute;inset:0 auto auto 0;transform-origin:0 0;${scale < 1 ? `transform:scale(${scale})` : ''}`;
     stage.style.inlineSize = `${fw * scale}px`;
     stage.style.blockSize = `${fh * scale}px`;
     // a narrow screen shows the device far too small to use: the way to try it is full size, so that button leads
@@ -128,14 +132,19 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
   const esc = e => { if (full && e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setFull(false); } };
   win.addEventListener('keydown', esc, {signal});
   // keys typed in the page inside do not reach the outer window
-  const watch = () => { try { frame.contentWindow.addEventListener('keydown', esc, {signal}); } catch { /* the frame navigated away */ } };
+  const watch = () => {
+    try {
+      frame.contentWindow.addEventListener('keydown', esc, {signal});
+      for (const [k, v] of Object.entries(SAFE[land ? 'landscape' : 'portrait'])) frame.contentDocument.documentElement.style.setProperty(`--x3-inset-${k}`, `${v}px`);
+    } catch { /* the frame navigated away */ }
+  };
   frame.addEventListener('load', watch, {signal});
 
   let raf = 0; // lay out after the observer's turn: the device's own size changes the container's, and must never loop it
   const ro = new win.ResizeObserver(() => { raf ||= win.requestAnimationFrame(() => { raf = 0; if (!full) layout(); }); });
   stage.layout = () => {
-    layout();
     watch();
+    layout();
     ro.observe(container.host ?? container);
     if (stage.parentElement) ro.observe(stage.parentElement);
     const pane = scroller();

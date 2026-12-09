@@ -19,7 +19,7 @@ const input = async (type, x, y) => {
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
-installNook(ui, {handle: 'standard'}); // the swipe zone around the standard circle (nook-handle.test.js: the sliver)
+installNook(ui);
 const made = [], offs = [];
 const ran = [];
 
@@ -33,6 +33,7 @@ function mount({zone = '', quick = true} = {}) {
   f.innerHTML = '<main style="block-size:100vh"><button id="app" type="button" style="position:fixed;inline-size:60px;block-size:44px;margin:0;padding:0">App</button></main>';
   document.body.append(f);
   made.push(f);
+  f.setPref({handle: 'large'}); // the swipe zone around the large circle (nook-handle.test.js: the dot)
   if (quick) {
     offs.push(ui.commands.register([
       {name: 'z.play', label: 'Play', icon: 'play', quick: 99, group: 'Playback', run: () => ran.push('play')},

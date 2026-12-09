@@ -13,6 +13,7 @@ export const MOVE_CSS = `
 .mv{position:fixed;inset:0;inline-size:auto;block-size:auto;max-inline-size:none;max-block-size:none;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;color:var(--x3-fg)}
 .mv[data-click] .z{pointer-events:auto;cursor:pointer}
 .mv .sp{--s:calc(var(--x3-nook-size,64px) * 1.25)}
+:host(:not([data-handle=large])) .mv .sp{--d:28px}
 .mv .z::before{background:none;box-shadow:none;border:2px dashed var(--x3-accent)}
 .mv .z[data-near]::before{border-style:solid;background:var(--x3-accent-soft)}
 .mv .pv{pointer-events:none;color:var(--x3-accent-ink)}

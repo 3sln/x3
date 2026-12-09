@@ -106,7 +106,7 @@ describe('x3-nook-frame: opt-in and states', () => {
     expect(stored('enabled')).to.equal(true);
     expect(await until(() => ui.commands.get('nook.toggle').label === 'Turn the nook off')).to.equal(true);
     expect(seen).to.include('on');
-    expect(inset()).to.equal('', 'a bottom sliver reserves nothing (the standard circle\'s 40 px: nook-handle.test.js)');
+    expect(inset()).to.equal('', 'a bottom dot reserves nothing (the standard circle\'s 40 px: nook-handle.test.js)');
     await ui.commands.invoke('nook.toggle');
     await frames(1);
     expect(states(f)).to.deep.equal(['off']);
@@ -706,8 +706,8 @@ describe('x3-nook-frame: anchors and disconnect', () => {
     const f = mount({on: true});
     await frames(2);
     await f.open('menu');
-    expect(inset()).to.equal('', 'the sliver reserves no overlay inset');
-    expect(f.style.getPropertyValue('--x3-nook-inset-bottom-right')).to.equal('7px');
+    expect(inset()).to.equal('', 'the dot reserves no overlay inset');
+    expect(f.style.getPropertyValue('--x3-nook-inset-bottom-right')).to.equal('22px');
     f.remove();
     expect(nook.frame).to.equal(null);
     expect('nook' in ui).to.equal(false);

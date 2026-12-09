@@ -31,7 +31,7 @@ const active = () => { let a = document.activeElement; while (a?.shadowRoot?.act
 const click = (x, y, button = 'left') => executeServerCommand('mouse', {type: 'click', x: Math.round(x), y: Math.round(y), button});
 const centre = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 /** A point on the handle's visible part (the circle is mostly off screen). */
-const onHandle = h => { const r = h.firstChild.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }; // the mark: the visible part's centre (the sliver's, or the circle's)
+const onHandle = h => { const r = h.firstChild.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }; // the mark: the visible part's centre (the dot's, or the circle's)
 
 const made = [];
 const mk = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); const el = t.content.firstChild; document.body.append(el); made.push(el); return el; };

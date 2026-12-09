@@ -13,7 +13,7 @@ export default driver => {
   driver.panel('Reading app', (container, signal) => {
     const {frame: page, stage, bar} = deviceFrame(container, signal, {title: 'A small reading app with the nook'});
     const {hint} = explain(container);
-    container.append(hint('Tap or click the sliver at the bottom corner; hold or right-click it to move it. <b>More</b> opens the same menu.'), bar, stage);
+    container.append(hint('Tap or click the dot at the bottom corner; hold or right-click it to move it. <b>More</b> opens the same menu.'), bar, stage);
     stage.layout();
     const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';

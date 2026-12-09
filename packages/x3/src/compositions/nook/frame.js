@@ -21,28 +21,25 @@ import {quickSlots, menuGroups, capFor, quickContext, pinned, prefItems} from '.
 import {SPOTS, ALL, orientationOf, resolveSpot, allowedSpot, edgeOf, placementOf} from './position.js';
 import {cell, derive} from '../../internal/cells.js';
 
-// Two handles (`nook.handle`). Standard: a full circle (`--x3-nook-size` across, 64px by default) centred on the viewport's corner
-// point or on the line of an edge, so the viewport clips it to the quarter or half that shows; the element is a 96px square
-// around the same centre (its hit area: 48px or more of it is on screen), the circle is its ::before and the mark sits in the
-// middle of the visible part (`--mx`, `--my`). Minimal (the default): a sliver, an ellipse DEPTH px deep and `--x3-nook-size`
-// long, on the same point, along the edge a swipe in starts from (the side edge at the corners and side middles, the top or
-// bottom edge at those middles); the element is the ellipse's box, only its drawn pixels take presses, and the mark is hidden
-// at the visible part's centre (where the hint's tail, the hold ring and the swipe zone measure from). A tap near it is the
-// tap zone's (zone.js). The point is on the safe-area edge, so near a notch or rounded corner more of it shows. It overlays
-// the app. The move preview and the landing outlines use the same shapes, a little bigger.
-export const DEPTH = 7;
+// Three handles (`nook.handle`, the person's choice). Large: a full circle (`--x3-nook-size` across, 64px by default) centred on the safe area's
+// corner point or on the line of a safe edge, so the viewport clips it to the quarter or half that shows; the element is a
+// 96px square around the same centre (its hit area: 48px or more of it is on screen), the circle is its ::before and the mark
+// sits in the middle of the visible part (`--mx`, `--my`). Hidden: the small dot's box, not drawn and with no tap zone (the
+// swipe zone, the keys, hold-Alt and `openMenu` still open the nook). Small (the default): a whole dot DOT px across, wholly inside the
+// safe area (`--x3-inset-*`, core's safe-area tokens), touching the safe edge a swipe in starts from (the side edge at the
+// corners and side middles, the top or bottom edge at those middles); a corner dot sits where the two safe edges meet. The
+// safe area is the only source of truth: nothing guesses where a rounded corner is. Its fill has a small centre dot in the
+// page's background (so it reads as a control at that size). The element is the dot's box, only its drawn pixels take
+// presses, and the mark (hidden) is at its centre, where the hint's tail, the hold ring and the swipe zone measure from. A
+// tap near it is the tap zone's (zone.js). They overlay the app. The move preview and the landing outlines use the same
+// shapes, a little bigger, on the same centres.
+export const DOT = 22;
 export const NOOK_CSS = `
 :host{display:contents;--nl:var(--x3-inset-left);--nr:var(--x3-inset-right);--nt:var(--x3-inset-top);--nb:var(--x3-inset-bottom)}
 .sp{--s:var(--x3-nook-size,64px);--bw:max(96px,var(--s));--bh:var(--bw);--qx:calc(var(--s) / 4);--qy:var(--qx);--pi:calc((var(--bw) - var(--s)) / 2);position:fixed;z-index:var(--x3-z-chrome);box-sizing:border-box;inline-size:var(--bw);block-size:var(--bh);padding:0;border:0;background:none;color:var(--x3-nook-fg,var(--x3-fg));display:grid;place-items:center;
   --x3-icon-size:1.25rem;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .sp::before{content:"";position:absolute;inset:var(--pi);border-radius:50%;background:var(--x3-nook-bg,var(--x3-surface-float));box-shadow:var(--x3-elevation-float),0 0 0 1px var(--x3-line)}
 .sp x3-icon{position:relative;translate:var(--mx) var(--my)}
-:host([data-handle=minimal]) .sp{--d:${DEPTH}px;--x3-icon-size:0px;--bw:calc(var(--d) * 2);--bh:var(--s);--qx:calc(var(--d) / 2);--qy:calc(var(--s) / 4);--pi:0px}
-:host([data-handle=minimal]) .sp:is([data-pos=top-center],[data-pos=bottom-center]){--bw:var(--s);--bh:calc(var(--d) * 2);--qy:calc(var(--d) / 2)}
-:host([data-handle=minimal]) .sp x3-icon{visibility:hidden}
-:host([data-handle=minimal]) .handle{pointer-events:none}
-:host([data-handle=minimal]) .handle::before{pointer-events:auto;background:var(--x3-nook-bg,var(--x3-fg-muted));box-shadow:0 0 0 1px var(--x3-bg)}
-@media (hover:hover){:host([data-handle=minimal]) .handle:hover::before{background:var(--x3-accent)}}
 .sp[data-pos$=right]{right:calc(var(--nr) - var(--bw) / 2)}.sp[data-pos$=left]{left:calc(var(--nl) - var(--bw) / 2)}
 .sp[data-pos^=top]{top:calc(var(--nt) - var(--bh) / 2)}.sp[data-pos^=bottom]{bottom:calc(var(--nb) - var(--bh) / 2)}
 .sp[data-pos=bottom-right]{--mx:calc(var(--qx) * -1);--my:calc(var(--qy) * -1)}
@@ -55,13 +52,23 @@ export const NOOK_CSS = `
 .sp[data-pos=left-center],.sp[data-pos=right-center]{top:calc(50% + (var(--nt) - var(--nb)) / 2 - var(--bh) / 2)}
 .sp[data-pos=left-center]{left:calc(var(--nl) - var(--bw) / 2);--mx:var(--qx);--my:0px}
 .sp[data-pos=right-center]{right:calc(var(--nr) - var(--bw) / 2);--mx:calc(var(--qx) * -1);--my:0px}
+:host(:not([data-handle=large])) .sp{--d:${DOT}px;--e:calc(${DOT / 2}px - var(--d) / 2);--x3-icon-size:0px;--bw:var(--d);--bh:var(--d);--pi:0px;--mx:0px;--my:0px}
+:host(:not([data-handle=large])) .sp[data-pos*=right]{right:calc(var(--nr) + var(--e))}
+:host(:not([data-handle=large])) .sp[data-pos*=left]{left:calc(var(--nl) + var(--e))}
+:host(:not([data-handle=large])) .sp[data-pos^=top]{top:calc(var(--nt) + var(--e))}
+:host(:not([data-handle=large])) .sp[data-pos^=bo]{bottom:calc(var(--nb) + var(--e))}
+:host(:not([data-handle=large])) .sp x3-icon{visibility:hidden}
+:host([data-handle=hidden]) .handle{visibility:hidden}
+:host([data-handle=small]) .handle{pointer-events:none}
+:host([data-handle=small]) .handle::before{pointer-events:auto;background:radial-gradient(circle,var(--x3-bg) 0 3px,#0000 3.5px) var(--x3-nook-bg,var(--x3-fg-muted));box-shadow:0 0 0 1px var(--x3-bg),var(--x3-elevation-raised)}
+@media (hover:hover){:host([data-handle=small]) .handle:hover::before{background-color:var(--x3-accent)}}
 .handle{cursor:pointer;transition:opacity var(--x3-duration-3) var(--x3-ease-standard)}
 .handle[hidden]{display:none}
 .handle[data-idle]:not(:hover,:focus-visible){opacity:.45}
 .handle[data-moving]{opacity:.4}
 @media (forced-colors:active){.sp::before{border:1px solid CanvasText}}
 `;
-const RESERVE = 40; // a bottom standard handle's visible half (32 px) and 8 px of air, for what sits above it (a sliver reserves nothing)
+const RESERVE = 40; // a bottom large handle's visible half (32 px) and 8 px of air, for what sits above it (the dot reserves nothing)
 
 /* ---- per-package state shared by frames, docks and scopes (no DOM scanning) ---- */
 const states = new WeakMap();
@@ -490,7 +497,7 @@ function build(win, ui, D) {
       this.#susp = !!top; // a modal dialog or sheet: the handle stays in its spot under the scrim, inert
       this.#migrate();
       const mode = this.mode, h = this.#handle, spot = this.position;
-      const thin = p.handle !== 'standard', key = `${mode}|${this.#susp}|${spot}|${thin}`;
+      const kind = p.handle === 'large' || p.handle === 'hidden' ? p.handle : 'small', key = `${mode}|${this.#susp}|${spot}|${kind}`;
 
       this.#wire(h);
       if (this.#ov.parentNode !== this.shadowRoot) this.shadowRoot.append(this.#ov);
@@ -499,13 +506,13 @@ function build(win, ui, D) {
       h.hidden = !shown;
       h.dataset.pos = spot;
       h.setAttribute('aria-label', T('Nook'));
-      this.#ov.dataset.handle = thin ? 'minimal' : 'standard';
-      // the sliver's tap zone (zone.js, lazy): a tap near it on nothing of the app's opens the nook
-      if (thin && live && !this.#tap) { const g = this.#gen; this.#tap = import('./zone.js').then(m => (g === this.#gen && this.isConnected ? m.tap(this, ui) : null)); }
+      this.#ov.dataset.handle = kind; // hidden: the small dot's box, not drawn, so the swipe zone, the menus and the hold strip still have a place to start from
+      // the dot's tap zone (zone.js, lazy): a tap near it on nothing of the app's opens the nook
+      if (kind === 'small' && live && !this.#tap) { const g = this.#gen; this.#tap = import('./zone.js').then(m => (g === this.#gen && this.isConnected ? m.tap(this, ui) : null)); }
       live && ui.mq('(hover:hover)') ? this.#idleOn() : this.#idleOff();
-      ui.overlayInset(shown && !thin && edgeOf(spot) === 'bottom' ? RESERVE : null);
+      ui.overlayInset(shown && kind === 'large' && edgeOf(spot) === 'bottom' ? RESERVE : null);
       // first run in this app, when the app asked for it (`hint`): one calm hint beside the nook (lazy, never again once shown)
-      if (p.hinted) this.#hint = null; // shown (or reset since: then it may show again)
+      if (p.hinted || kind === 'hidden') this.#hint = null; // found (or reset since: then it may show again); never for a handle the person hid
       else if (this.handle && this.tutorial === 'off' && !this.#hint && (this.getAttribute('hint') ?? (D?.hint && D.hint !== 'off' ? 'auto' : 'off')) === 'auto') this.#hint = import('./hint.js').then(m => this.isConnected && m.hint(this, ui, D?.hint?.text));
       if (key === this.#key) return;
       // off, moved or suspended mid-interaction: nothing runs, and surfaces close (nook's own dialogs stay)
@@ -513,9 +520,9 @@ function build(win, ui, D) {
       this.#key = key;
       setStates(this.#int, {on: mode !== 'off', off: mode === 'off'});
       // the handle's reach, one property per spot, for an app with a control flush against the very edge (the nook overlays the
-      // app; nothing else needs to make room): `--x3-nook-inset-bottom-right` is the sliver's depth (DEPTH px), or the standard
-      // circle's radius plus 8px of air, while the nook sits there, and 0px otherwise. Set on the frame, so the app's content inherits them.
-      for (const sp of ALL) this.style.setProperty(`--x3-nook-inset-${sp}`, shown && sp === spot ? (thin ? `${DEPTH}px` : 'calc(var(--x3-nook-size, 64px) / 2 + 8px)') : '0px');
+      // app; nothing else needs to make room): `--x3-nook-inset-bottom-right` is the dot's reach from the side edge (DOT px), or the large
+      // circle's radius plus 8px of air, while the nook sits there, and 0px otherwise (and always for a hidden handle). Set on the frame, so the app's content inherits them.
+      for (const sp of ALL) this.style.setProperty(`--x3-nook-inset-${sp}`, shown && sp === spot ? (kind === 'small' ? `${DOT}px` : kind === 'large' ? 'calc(var(--x3-nook-size, 64px) / 2 + 8px)' : '0px') : '0px');
       // anchors: hints (the hold strip) and status (toasts, on narrow screens) beside the handle
       this.#provide?.();
       const pl = this.placement;

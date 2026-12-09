@@ -471,7 +471,7 @@ for (const mode of MODES) {
       const mark = f.handle.firstChild.getBoundingClientRect(), bar = $('.tabbar'), more = $('#more').getBoundingClientRect();
       expect(mark.left + mark.width / 2 > w.innerWidth / 2, 'the default corner is the physical right, in rtl too').to.equal(true);
       expect(w.getComputedStyle(bar).paddingRight, 'the bar makes no room: the nook overlays it').to.equal(w.getComputedStyle(bar).paddingLeft);
-      expect(more.right, 'the last tab runs under the sliver').to.be.above(f.handle.getBoundingClientRect().left);
+      expect(more.right, 'the last tab runs under the dot').to.be.above(f.handle.getBoundingClientRect().left);
       expect(w.getComputedStyle(bar).display, 'nothing is hidden: the bar stays').to.not.equal('none');
       $('#more').click(); // the app's own control opens the same menu
       expect(await until(() => menu()?.open)).to.equal(true);
@@ -545,7 +545,7 @@ for (const mode of MODES) {
       const tabs = d.querySelector('.tabs').getBoundingClientRect(), more = d.querySelector('#more').getBoundingClientRect();
       const r = f.handle.firstChild.getBoundingClientRect();
       expect(r.top + r.height / 2, 'the mark is over the tab bar').to.be.within(tabs.top, tabs.bottom);
-      expect(more.right, 'More runs under the sliver').to.be.above(f.handle.getBoundingClientRect().left);
+      expect(more.right, 'More runs under the dot').to.be.above(f.handle.getBoundingClientRect().left);
       const off = phone.getBoundingClientRect(), b = 0, k = off.width / phone.offsetWidth;
       const TOUCH = !navigator.userAgent.includes('Firefox');
       const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };

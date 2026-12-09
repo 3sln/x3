@@ -279,6 +279,12 @@ describe('nook tour: the steps', function () {
     expect(t.nook.drivers.tutorial.steps(t.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'turn', 'hold']);
     const d = await rig({kind: 'desktop'});
     expect(d.nook.drivers.tutorial.steps(d.f).map(s => s.id)).to.deep.equal(['tap', 'menu', 'across', 'down', 'digits', 'find', 'move']);
+    await t.f.setPref({handle: 'hidden'});
+    await d.f.setPref({handle: 'hidden'});
+    expect(t.nook.drivers.tutorial.steps(t.f).map(s => s.id), 'a hidden handle: no tap or hold').to.deep.equal(['menu', 'across', 'turn']);
+    expect(d.nook.drivers.tutorial.steps(d.f).map(s => s.id), 'a hidden handle: no click').to.deep.equal(['menu', 'across', 'down', 'digits', 'find', 'move']);
+    await t.f.setPref({handle: undefined});
+    await d.f.setPref({handle: undefined});
     expect(medium({env: () => ({touch: true})}), 'one function chooses').to.equal('touch');
     expect(medium({env: () => ({touch: false})})).to.equal('desktop');
     t.f.tour();

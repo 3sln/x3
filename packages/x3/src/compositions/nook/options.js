@@ -1,6 +1,6 @@
 // Nook's own menu (lazy): what belongs to the nook, never to the app, and the app cannot add to it.
 // Keyboard shortcuts (the keymap editor, only when nook has the keymap driver, the app has bindings
-// and there is a keyboard-class pointer), quick items, the menu layout (list or grid), move nook, the handle (minimal or standard), swipe sensitivity and vibration
+// and there is a keyboard-class pointer), quick items, the menu layout (list or grid), move nook, the handle (small, large or hidden), swipe sensitivity and vibration
 // (touch), hold-key hints (keyboard), off, and reset for this app. Each preference is a `nook.*` preference.
 import {fillMenu} from '../../core/menu.js';
 import {focusTo} from '../../core/focus.js';
@@ -36,7 +36,7 @@ export function open(nook, view, {ui, at, from, back}) {
     {label: T('Menu layout'), icon: 'list', items: pick('view', [['list', T('List')], ['grid', T('Grid')]])},
     '-',
     nook.movable && {label: T('Move nook'), icon: 'move', run: () => nook.open('move')},
-    {label: T('Handle'), icon: 'nook', items: pick('handle', [['minimal', T('Minimal')], ['standard', T('Standard')]])},
+    {label: T('Handle'), icon: 'nook', items: pick('handle', [['small', T('Small')], ['large', T('Large')], ['hidden', T('Hidden')]])},
     touch && {label: T('Swipe sensitivity'), icon: 'speed', items: pick('sensitivity', [['gentle', T('Gentle')], ['normal', T('Normal')], ['quick', T('Quick')]])},
     touch && 'vibrate' in ui.win.navigator && flip('haptics', 'Vibration', p.haptics),
     km && !touchOnly && flip('holdHints', 'Hints while holding a key', p.holdHints ?? km.configure().holdHints),
