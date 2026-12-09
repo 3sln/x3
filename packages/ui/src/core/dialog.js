@@ -20,14 +20,14 @@ export function createDialogs(ui) {
     const o = {presentation: dlg.dataset.presentation || 'auto', layer: dlg, ...opts};
     let pending = null, settle = null, grip = null, off = null, gen = 0;
     const stop = () => { gen++; off?.(); off = null; };
-    const onClose = () => ui.layers.remove(o.layer);
+    const onClose = () => { stop(); ui.layers.remove(o.layer); };
 
     h = {
       el: dlg, opts: o,
       /** Open modally. Resolves with `returnValue` when it closes. */
       show(over) {
         if (pending && dlg.open) return pending;
-        settle?.(true); // closed and reopened in the same turn: the earlier promise settles now (its layer stays)
+        settle?.(); // closed and reopened in the same turn: the earlier promise settles now (its layer stays)
         const want = over?.presentation ?? o.presentation;
         const sheet = want === 'sheet' || (want === 'auto' && ui.env().compact);
         dlg.dataset.presentation = sheet ? 'sheet' : 'dialog';
@@ -49,10 +49,13 @@ export function createDialogs(ui) {
         if (a?.matches(':focus-visible') && (a === dlg || !byKey(win))) { a.blur(); focusTo(a, {quiet: a === dlg}); }
         ui.layers.push(o.layer, {modal: true, container: dlg});
         const mine = pending = new Promise(resolve => {
-          const done = again => {
+          // `e`: the close event; none when a reopen settles this open (its layer stays: the reopen holds it).
+          // A close event that lands after a reopen belongs to the earlier open: ignored (a reopen settles while closed).
+          const done = e => {
+            if (dlg.open) return;
             dlg.removeEventListener('close', done);
-            stop();
-            if (pending === mine) { pending = settle = null; if (again !== true) onClose(); }
+            pending = settle = null; // only the latest open listens: a reopen settles the earlier one first
+            e && onClose();
             resolve(dlg.returnValue);
           };
           settle = done;
@@ -62,7 +65,7 @@ export function createDialogs(ui) {
       },
       close: v => dlg.close(v),
       dispose() {
-        stop(); grip?.remove();
+        grip?.remove();
         grip = null;
         if (dlg.open) dlg.close('');
         onClose();
@@ -73,7 +76,7 @@ export function createDialogs(ui) {
     // `[data-close]` buttons close the dialog unless they submit a method=dialog form (which closes it anyway)
     dlg.addEventListener('click', e => {
       const b = e.target.closest?.('button[data-close]');
-      if (b && !(b.type === 'submit' && /dialog/i.test(b.form?.method ?? ''))) dlg.close(b.value || b.dataset.close || '');
+      if (b && !(b.type === 'submit' && /dialog/i.test(b.form?.method))) dlg.close(b.value || b.dataset.close || '');
     });
     // Escape closes it and is consumed, so app keys under the dialog never see it (content may take it first)
     dlg.addEventListener('keydown', e => {
@@ -100,6 +103,6 @@ export function makeDialog(win) {
     get presentation() { return this.getAttribute('presentation') || 'auto'; }
     get open() { return !!this.querySelector(':scope > dialog')?.open; }
     show() { return uiOf(this).dialog(this.dialog, {layer: this}).show({presentation: this.presentation}); }
-    close(v = '') { this.querySelector(':scope > dialog')?.close(v); }
+    close(v = '') { if (this.open) this.dialog.close(v); }
   };
 }

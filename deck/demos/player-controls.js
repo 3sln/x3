@@ -2,12 +2,13 @@ import {fillMenu} from '@3sln/ui';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {commandSystem} from './command-system.js';
-import {fromMediaElement, snapshot, install} from '@3sln/ui/player-controls';
+import {fromMediaElement, snapshot, install, RATES} from '@3sln/ui/player-controls';
+import {playerCommands} from '@3sln/ui/player-controls/commands';
 import {derive} from '@3sln/dodo/reactive';
 
 // A small audiobook player: one <audio> element (a generated 90 s tone in three 30 s chapters, no files)
-// wrapped in a transport. The buttons, keys, scrubber, speed control and the OS media controls are all
-// driven by that one transport, through the player commands.
+// wrapped in a transport. The scrubber, the speed control and the OS media controls talk to that transport
+// directly; the buttons and keys are player commands (the optional command-system layer) over the same transport.
 const wav = seconds => {
   const rate = 8000, n = seconds * rate, b = new DataView(new ArrayBuffer(44 + n));
   const put = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
@@ -17,11 +18,11 @@ const wav = seconds => {
   return URL.createObjectURL(new Blob([b], {type: 'audio/wav'}));
 };
 const SAY = {toggle: 'Play/pause', back: 'Back 10 seconds', forward: 'Forward 10 seconds', backBig: 'Back 30 seconds', forwardBig: 'Forward 30 seconds', next: 'Next chapter', prev: 'Previous chapter', seek: 'A seek', rate: 'The speed change'};
-const FROM = {key: 'from the keyboard', control: 'from a button', scrubber: 'from the scrubber'};
+const FROM = {key: 'from the keyboard', control: 'from a button'};
 
 export default driver => {
   driver.panel('Player', (container, signal) => {
-    const ui = adopt(container), {commands, flags} = commandSystem(ui), media = install(ui, {commands});
+    const ui = adopt(container), {commands, flags} = commandSystem(ui), media = install(ui);
     const {steps, narrate} = explain(container);
     container.append(steps(
       'Press <b>Play</b>. The time, the scrubber and your system\'s media controls (lock screen, headset, media keys) all follow.',
@@ -63,20 +64,20 @@ export default driver => {
       next() { const c = chapters.find(x => x > audio.currentTime + 0.5); if (c != null) base.seek(c); },
       prev() { base.seek(chapters.findLast(x => x < audio.currentTime - 3) ?? 0); },
     });
-    const offs = [() => base.dispose(), media.commands(tr, {quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}), media.session(tr, {policy: 'chapter'}), commands.bindAll(app)];
-    offs.push(flags.track(app, 'player'), media.radios(q('#rates')));
+    // the plain controls: they need only the transport
+    q('x3ui-player-scrubber').transport = tr;
+    const offs = [() => base.dispose(), media.session(tr, {policy: 'chapter'}), media.radios(q('#rates'), tr)];
+    // the optional command layer: buttons, keys, the palette and the nook run the same transport's verbs
+    offs.push(playerCommands(ui, tr, {commands, quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}), commands.bindAll(app), flags.track(app, 'player'));
     // a phone: the speed is one button (the current rate) that opens the choices as a sheet, not a row of five
-    const rate = () => commands.get('player.rate'), menu = q('#ratemenu'), rateBtn = q('#ratebtn');
-    // the command's one param (`rate`) lists the options; the current rate is the transport's own
+    const menu = q('#ratemenu'), rateBtn = q('#ratebtn'), x = r => `${ui.i18n.number(container, r)}×`;
     const paintRate = () => {
-      const s = rate(), f = s?.params?.[0]; if (!f) return;
-      const opts = f.options.getValue(), cur = tr.rate.getValue();
-      rateBtn.textContent = opts.find(o => String(o.value) === String(cur))?.label ?? s.label;
-      rateBtn.setAttribute('aria-label', `${s.label}: ${rateBtn.textContent}`);
-      fillMenu(menu, opts.map(o => ({label: o.label, checked: String(o.value) === String(cur), run: () => commands.invoke('player.rate', {rate: o.value}, {source: 'control', invoker: rateBtn})})));
+      const cur = tr.rate.getValue();
+      rateBtn.textContent = x(cur);
+      rateBtn.setAttribute('aria-label', `Speed: ${x(cur)}`);
+      fillMenu(menu, RATES.map(r => ({label: x(r), checked: r === cur, run: () => tr.setRate(r)})));
     };
-    commands.addEventListener('change', paintRate); commands.addEventListener('registry', paintRate); paintRate();
-    offs.push(() => { commands.removeEventListener('change', paintRate); commands.removeEventListener('registry', paintRate); });
+    offs.push(tr.rate.onDirty(paintRate)); paintRate();
     let lastRun = 0, wasPlaying = false;
     const onInvoke = ({detail: d}) => {
       const verb = d.name.replace(/^player\./, '');
@@ -85,6 +86,8 @@ export default driver => {
       say(`${SAY[verb]} ran ${FROM[d.source] ?? 'from the nook or palette'}. Every surface changed with it, because they all read one transport.`);
     };
     commands.addEventListener('invoke', onInvoke);
+    // the scrubber is not a command: it seeks the transport itself
+    app.addEventListener('x3ui-scrub', () => { lastRun = performance.now(); say('A seek ran from the scrubber. Every surface changed with it, because they all read one transport.'); }, {signal});
     // the transport is cells: the time line follows them like every command does
     const now = derive([tr.playing, tr.position, tr.duration], () => snapshot(tr));
     const paint = () => {

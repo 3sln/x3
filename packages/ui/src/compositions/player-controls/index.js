@@ -1,50 +1,46 @@
-// @3sln/ui/player-controls: the generic player pieces any audio or video source can share.
+// @3sln/ui/player-controls: the generic player pieces any audio or video source can share. They talk to a
+// transport only; the command system is an optional layer (@3sln/ui/player-controls/commands).
 //
 //   Transport              the contract (cells + verbs, see transport.js); fromMediaElement(el) adapts <audio>/<video>
-//   playerCommands(ui, tr, {commands})  player verbs as commands, with default keys and contexts
 //   mediaSession(ui, tr)   the page's single OS media session owner
-//   install(ui, {commands})  the driver: {commands(tr, o), session(tr, o), radios(group, o), registry, css: {scrubber}, dispose()};
-//                          defines <x3ui-player-scrubber>, a slider over a command whose one param is a range
+//   install(ui)            the driver: {session(tr, o), radios(group, tr, o), css: {scrubber}, dispose()};
+//                          defines <x3ui-player-scrubber>, a seek slider over `scrubber.transport`
 import {single, sheet} from '../../internal/driver.js';
 import {makeScrubber, SCRUBBER_CSS} from './scrubber.js';
-import {playerCommands} from './commands.js';
 import {mediaSession} from './session.js';
+import {loaded, snapshot, RATES} from './transport.js';
 
-export {fromMediaElement, loaded, snapshot} from './transport.js';
-export {playerCommands, KEYS as PLAYER_KEYS, SCOPED_KEYS as PLAYER_SCOPED_KEYS} from './commands.js';
+export {fromMediaElement, loaded, snapshot, RATES} from './transport.js';
 export {mediaSession} from './session.js';
 
+/** Media-scope chrome text. */
+const text = (ui, f) => ui.i18n.text(ui.doc.documentElement, f, 'x3ui.player-controls');
+
 /**
- * A command whose one param is a choice (the speed) as a radio group inside `group` (the checked radio is the param's
- * default: the transport's current value): role=radiogroup, one role=radio button per option with
- * aria-checked and a roving tab stop; arrows (visually: mirrored in RTL), Home and End move and select. Returns an off function.
- * Options: `command` ('player.rate'), `className` ('x3-quiet').
+ * The transport's rate as a radio group inside `group`: role=radiogroup, one role=radio button per rate with
+ * aria-checked and a roving tab stop; arrows (visually: mirrored in RTL), Home and End move and select through
+ * `transport.setRate`. Disabled until the transport is loaded. Returns an off function.
+ * Options: `rates` (RATES), `className` ('x3-quiet'), `label` (the group's name, default "Speed").
  */
-function radios(ui, cmds, group, {command = 'player.rate', className = 'x3-quiet'} = {}) {
+function radios(ui, group, tr, {rates = RATES, className = 'x3-quiet', label} = {}) {
   const ac = new AbortController(), on = (type, f) => group.addEventListener(type, f, {signal: ac.signal});
-  let key = '', items = [];
+  let items = [], queued = false;
   group.setAttribute('role', 'radiogroup');
+  const build = () => {
+    const root = ui.doc.documentElement;
+    group.setAttribute('aria-label', label ?? text(ui, t => t('Speed')));
+    items = rates.map(r => Object.assign(group.ownerDocument.createElement('button'), {type: 'button', className, value: r, textContent: `${ui.i18n.number(root, r)}×`, dir: 'auto'})); // dir=auto isolates each label: "1.25×" stays in order in RTL
+    items.forEach(b => b.setAttribute('role', 'radio'));
+    group.replaceChildren(...items);
+    paint();
+  };
   const paint = () => {
-    const s = cmds.get(command);
-    if (!s) return;
-    group.setAttribute('aria-label', s.label);
-    const f = s.params?.[0], val = v => (v && typeof v.onDirty === 'function' ? v.getValue() : v);
-    const opts = val(f?.options) ?? [], cur = val(f?.default), k = JSON.stringify(opts);
-    if (k !== key) {
-      key = k;
-      items = opts.map(o => Object.assign(group.ownerDocument.createElement('button'), {type: 'button', className, value: o.value, textContent: o.label, dir: 'auto'})); // dir=auto isolates each label: "1.25×" stays in order in RTL
-      items.forEach(b => b.setAttribute('role', 'radio'));
-      group.replaceChildren(...items);
-    }
-    const on = items.find(b => String(b.value) === String(cur)) ?? items[0];
-    for (const b of items) { b.setAttribute('aria-checked', String(b === on && cur != null)); b.tabIndex = b === on ? 0 : -1; if (s.enabled) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); }
+    const s = snapshot(tr), cur = s.rate, enabled = loaded(s);
+    const at = items.find((b, i) => rates[i] === cur) ?? items[0];
+    for (const b of items) { b.setAttribute('aria-checked', String(b === at && cur != null)); b.tabIndex = b === at ? 0 : -1; if (enabled) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); }
   };
-  const pick = b => {
-    const s = cmds.get(command), f = s?.params?.[0];
-    if (!s?.enabled || !f) return;
-    const opts = typeof f.options?.onDirty === 'function' ? f.options.getValue() : f.options ?? [];
-    cmds.invoke(command, {[f.id]: opts.find(o => String(o.value) === b.value)?.value ?? b.value}, {source: 'control', invoker: b});
-  };
+  const later = () => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; if (!ac.signal.aborted) paint(); }); } };
+  const pick = b => { if (loaded(snapshot(tr))) tr.setRate(rates[items.indexOf(b)]); };
   on('click', e => { const b = e.target.closest?.('[role=radio]'); if (b) pick(b); });
   on('keydown', e => {
     const i = items.indexOf(e.target), n = items.length;
@@ -54,21 +50,19 @@ function radios(ui, cmds, group, {command = 'player.rate', className = 'x3-quiet
     if (to < 0) return;
     e.preventDefault(); items[to].focus(); pick(items[to]);
   });
-  cmds.addEventListener('change', paint); cmds.addEventListener('registry', paint);
-  paint();
-  return () => { ac.abort(); cmds.removeEventListener('change', paint); cmds.removeEventListener('registry', paint); };
+  const offs = ['rate', 'title', 'duration'].map(k => tr[k]?.onDirty?.(later));
+  const unwatch = ui.i18n.watch(group, () => { const f = group.contains(group.ownerDocument.activeElement) ? items.indexOf(group.ownerDocument.activeElement) : -1; build(); items[f]?.focus(); });
+  build();
+  return () => { ac.abort(); offs.forEach(o => o?.()); unwatch(); };
 }
 
 /**
- * The player-controls driver for `ui`. Option: `commands` (the commands driver player verbs and the scrubber use).
- * `commands(tr, o)` and `session(tr, o)` are `playerCommands` and `mediaSession` bound to it.
+ * The player-controls driver for `ui`. `session(tr, o)` is `mediaSession` bound to it; `radios(group, tr, o)` the speed.
  */
-export function install(ui, options = {}) {
-  return single('player-controls', ui, options, () => ({
-    registry: options.commands ?? null,
-    commands: (tr, o) => playerCommands(ui, tr, {commands: options.commands, ...o}),
+export function install(ui) {
+  return single('player-controls', ui, {}, () => ({
     session: (tr, o) => mediaSession(ui, tr, o),
-    radios: (group, o) => radios(ui, options.commands, group, o),
+    radios: (group, tr, o) => radios(ui, group, tr, o),
     css: {scrubber: sheet(ui, SCRUBBER_CSS)},
     dispose() {},
   }), win => { if (!win.customElements.get('x3ui-player-scrubber')) win.customElements.define('x3ui-player-scrubber', makeScrubber(win)); });

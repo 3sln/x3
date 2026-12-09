@@ -522,6 +522,27 @@ describe('ui.dialog and x3ui-dialog', () => {
     expect(await p2).to.equal('');
   });
 
+  it('closed and reopened before the close event: the earlier open settles, the layer (as its opener pushed it) stays, the late event is ignored', async () => {
+    const d = mk('<dialog><p>x</p></dialog>');
+    const h = ui.dialog(d);
+    ui.layers.push(d, {modal: true, surface: true}); // a command surface registers itself first, as the pick shell does
+    const p1 = h.show();
+    d.close('first');
+    ui.layers.push(d, {modal: true, surface: true});
+    let second = false;
+    h.show().then(() => { second = true; });
+    expect(await p1, 'the earlier open settles with its own value').to.equal('first');
+    await sleep(50); // the first close's event has fired by now
+    expect(d.open).to.equal(true);
+    expect(second, 'the late close event did not settle the new open').to.equal(false);
+    expect(ui.layers.all.filter(l => l.el === d), 'still one layer, the surface its opener pushed').to.have.length(1);
+    expect(ui.layers.isSurface(d)).to.equal(true);
+    d.close();
+    await until(() => second);
+    expect(second).to.equal(true);
+    expect(ui.layers.all.some(l => l.el === d)).to.equal(false);
+  });
+
   it('data-close buttons close outside a form; closedby=any is set where supported', async () => {
     const d = mk('<dialog><button data-close="x" id="c" type="button">x</button></dialog>');
     const p = ui.dialog(d).show();

@@ -1,9 +1,9 @@
-// playerCommands(ui, transport, {commands, ...options}) -> dispose
+// @3sln/ui/player-controls/commands: playerCommands(ui, transport, {commands, ...options}) -> dispose
 //
-// Registers the player verbs as commands so every surface (buttons through bind(), the palette,
+// The optional bridge to the command system (the player's controls never need it). Registers the player verbs as commands so every surface (buttons through bind(), the palette,
 // the nook strip, the keyboard) shares one availability rule and one set of keys. Commands hold no
 // state: a label follows the transport (Play/Pause), and a verb that takes a value has a param whose
-// default is the transport's current one (seek starts at the position), so a slider or a list starts there.
+// default is the transport's current one (seek starts at the position), so the palette or the nook starts there.
 // It does NOT touch the OS media session: that is mediaSession(), one owner per page.
 //
 // Verbs: toggle, back, forward (one step each way), backBig, forwardBig, seek ({time}: a range), rate ({rate}: a
@@ -14,13 +14,13 @@
 //   focused Cell<boolean>       true while focus is inside the player (flags.track(el, 'player') -> flags.cell('player.focused')):
 //                               the keys that would otherwise take the page's scrolling (Space, the arrows) work only then;
 //                               without it they stay unbound and the page keeps them
-//   skip    [10, 30]            seconds for one step (back, forward, the scrubber's arrows) and the big step (Shift)
+//   skip    [10, 30]            seconds for one step (back, forward) and the big step (Shift)
 //   rates   [0.8, 1, 1.25, 1.5, 2]
 //   quick   {toggle: 99, seek: 85}   nook-strip priorities by verb (the rest stay out of the strip)
 //   keys    false | {toggle: [...]}  disable default keys, or override per verb
 import {DEV} from '#dev';
 import {derive} from '../../internal/cells.js';
-import {loaded} from './transport.js';
+import {loaded, RATES} from './transport.js';
 
 /** Keys that work wherever the player is the active one. */
 export const KEYS = {
@@ -31,12 +31,12 @@ export const KEYS = {
 export const SCOPED_KEYS = {
   toggle: ['Space'], back: ['ArrowLeft'], forward: ['ArrowRight'], backBig: ['Shift+ArrowLeft'], forwardBig: ['Shift+ArrowRight'],
 };
-export const SLEEP = ['off', '15', '30', 'chapter'];
+const SLEEP = ['off', '15', '30', 'chapter'];
 
 /** `text(tr => tr('Play'))` in the media scope as a cell: re-read after every i18n refresh. */
-export const playerText = ui => f => ui.i18n.cell(ui.doc.documentElement, f, 'x3ui.player-controls');
+const playerText = ui => f => ui.i18n.cell(ui.doc.documentElement, f, 'x3ui.player-controls');
 
-export function playerCommands(ui, tr, {commands, prefix = 'player', when, focused, skip = [10, 30], rates = [0.8, 1, 1.25, 1.5, 2], quick, keys = {}} = {}) {
+export function playerCommands(ui, tr, {commands, prefix = 'player', when, focused, skip = [10, 30], rates = RATES, quick, keys = {}} = {}) {
   const T = playerText(ui), root = ui.doc.documentElement;
   // a value that follows the locale (number formats): a text cell's notifications with our own read
   const local = read => ({...T(''), getValue: read});
