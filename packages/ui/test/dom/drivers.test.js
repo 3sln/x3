@@ -32,7 +32,7 @@ describe('composition drivers', () => {
     const ui = install(document);
     for (const t of TAGS) expect(customElements.get(t), t).to.equal(undefined);
     const keys = Object.keys(ui.css).sort();
-    expect(keys).to.deep.equal(['anim', 'base', 'icon', 'norm', 'popover', 'tooltip']);
+    expect(keys).to.deep.equal(['anim', 'base', 'icon', 'norm', 'popover', 'shadow', 'tooltip']); // shadow: [norm, base], what every library shadow root adopts
   });
 
   it('install(ui) returns one driver per package with css and dispose; ui gains nothing', () => {
