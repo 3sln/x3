@@ -190,28 +190,32 @@ bun run dev -- --host
 
 Use the address it prints on the phone (same Wi-Fi). Test on real **Android Chrome** and real **iOS Safari**; a desktop browser's touch emulation is not the same thing.
 
-### Nook swipe gesture and zone
+### Nook handle, tap zone, swipe gesture and zone
 
-Open the [nook lab](#nook-lab) and the [nook touch demo](http://localhost:5173/?c=%2Fnook.md) on the phone, on the page itself and not in an emulator. The lab draws the zone (a dotted ring around the handle), where each press started, what the zone decided (`claim`, `yield` with its reason, `void`, `scroll`, `tap`) and whether the page's scroll was held. Use the lab's **Swipe zone** checkbox and radius slider to compare with the handle-only behaviour, and move the nook (hold, then drag) to try each spot.
+Open the [nook lab](#nook-lab) and the [nook touch demo](http://localhost:5173/?c=%2Fnook.md) on the phone, on the page itself and not in an emulator. The handle is the thin sliver at the edge (the default); the standard round handle is under **Handle** in the nook options. The lab draws the swipe zone (a dotted ring around the handle), where each press started, what the zone decided (`claim`, `yield` with its reason, `void`, `scroll`, `tap`) and whether the page's scroll was held. Use the lab's **Swipe zone** checkbox and radius slider to compare with the handle-only behaviour, and move the nook (hold, then drag) to try each spot.
 
 For each browser, check all of these:
 
-1. **Tap beside the handle.** Tap a control that sits inside the ring but not on the handle (a tab bar button). The control runs; the nook does not open.
-2. **Tap the handle.** The visible quarter circle opens the menu. A tap on the ring just outside it does not.
-3. **Swipe in from the ring.** Start in the ring but off the handle and swipe toward the middle. The quick row fades in at your finger's height, running inward from it; letting go on an item runs it.
-4. **Turn, then in again.** Swipe in, then turn up (down at a top spot): the groups column appears where you turned and the row fades. Slide to a group, then inward: its items appear as a row at your finger and the column fades. Letting go runs the item under your finger. On a 320 px wide phone, a long group ends in **More…**, which opens the menu at that group.
-5. **A control from an item.** Swipe in to Speed (or a group's choice or range) and turn: its options open at your finger; slide through them and let go to pick.
-6. **One way only.** At each level, move back the way you came past where it began: everything fades and nothing runs, even if you slide forward again. Letting go before the first slot runs nothing. The caption always says what letting go does.
-7. **The page behind does not scroll or bounce** during a claimed swipe (the readout says `page scroll HELD`). Watch for the whole page rubber-banding on iOS and for pull-to-refresh on Android when swiping down from near the top edge.
-8. **Scrolling wins.** Start a swipe in inside the ring over the lab's sideways row: the row scrolls and no nook surface appears (`yield (scroll)`). Over the carousel: nothing of the nook (`yield (touch-action)`). Start over the vertical list and swipe up or down: the list scrolls (`void`), with no visible hitch or skipped first pixels. Pinch-zoom the page and swipe in: the page pans (`yield (zoom)`).
-9. **Slow starts.** Begin a swipe very slowly, then speed up in each direction (in, up, down, outward). A swipe the nook does not claim must still scroll.
-10. **The handle always works.** Start on the handle itself over the sideways row: the quick row opens. A diagonal swipe from the handle opens the menu on release; from the ring it does nothing.
-11. **Edge gestures.** Swipe in from the screen edge at the handle's corner. The system's own back gesture (Android gesture navigation, the iOS left-edge swipe) must still work, and the nook must not fight it.
-12. **Landscape and the middles.** Rotate, check the ring follows the handle and nothing under it is blocked on a notched phone. Move the nook to the bottom or top middle: there is no ring, a swipe starts only on the handle, goes in vertically, and turns sideways for the groups.
-13. **Hold on the handle.** Hold until the ring fills and let go (options); hold and drag (move the nook). Both are unchanged.
-14. **Outside the ring.** Swipes that start farther than the radius do nothing to the nook.
-15. **With a dialog open or the nook off,** swipes from the ring scroll the page as usual.
-16. **Reduced motion** (system setting): levels switch with no fade.
+1. **Tap a control beside the sliver.** In the touch demo, tap the last tab (More), which runs under the sliver at the bottom right. The tab runs; the nook does not open. Do the same on the seek bar and a book row near the sliver at the other spots.
+2. **Tap the sliver, and near it.** A tap on the sliver opens the menu. So does a tap within about a thumb's width of it (the 44 px tap zone) on plain content, and nothing under it reacts. A tap farther away does nothing. Find the sliver without looking for it: say whether it is too thin to hit, or too easy to hit by accident while using the tab bar. At each corner, check the screen's rounded corner does not hide it.
+3. **The first-run banner.** With a fresh app (Reset nook for this app), the banner "This is nook. Tap or swipe in to open." points at the sliver. It goes for good after the nook is first opened (a tap, a swipe, the More tab) or after its ✕, and does not cover the tab bar.
+4. **Scrolls and drags near the sliver.** A scroll or a slow drag that starts in the tap zone scrolls, and never opens the nook; a long press there does nothing.
+5. **Standard handle.** Switch to the standard handle in the nook options: the round button is back, and a tap beside it on plain content no longer opens the nook.
+6. **Swipe zone and handle taps (standard handle).** Tap a control that sits inside the ring but not on the handle (a tab bar button). The control runs; the nook does not open. The visible quarter circle opens the menu.
+7. **Swipe in from the ring.** Start in the ring but off the handle and swipe toward the middle. The quick row fades in at your finger's height, running inward from it; letting go on an item runs it.
+8. **Turn, then in again.** Swipe in, then turn up (down at a top spot): the groups column appears where you turned and the row fades. Slide to a group, then inward: its items appear as a row at your finger and the column fades. Letting go runs the item under your finger. On a 320 px wide phone, a long group ends in **More…**, which opens the menu at that group.
+9. **A control from an item.** Swipe in to Speed (or a group's choice or range) and turn: its options open at your finger; slide through them and let go to pick.
+10. **One way only.** At each level, move back the way you came past where it began: everything fades and nothing runs, even if you slide forward again. Letting go before the first slot runs nothing. The caption always says what letting go does.
+11. **The page behind does not scroll or bounce** during a claimed swipe (the readout says `page scroll HELD`). Watch for the whole page rubber-banding on iOS and for pull-to-refresh on Android when swiping down from near the top edge.
+12. **Scrolling wins.** Start a swipe in inside the ring over the lab's sideways row: the row scrolls and no nook surface appears (`yield (scroll)`). Over the carousel: nothing of the nook (`yield (touch-action)`). Start over the vertical list and swipe up or down: the list scrolls (`void`), with no visible hitch or skipped first pixels. Pinch-zoom the page and swipe in: the page pans (`yield (zoom)`).
+13. **Slow starts.** Begin a swipe very slowly, then speed up in each direction (in, up, down, outward). A swipe the nook does not claim must still scroll.
+14. **The handle always works.** Start on the handle itself over the sideways row: the quick row opens. A diagonal swipe from the handle opens the menu on release; from the ring it does nothing.
+15. **Edge gestures.** Swipe in from the screen edge at the handle's corner. The system's own back gesture (Android gesture navigation, the iOS left-edge swipe) must still work, and the nook must not fight it.
+16. **Landscape and the middles.** Rotate, check the ring follows the handle and nothing under it is blocked on a notched phone. Move the nook to the bottom or top middle: there is no ring, a swipe starts only on the handle, goes in vertically, and turns sideways for the groups.
+17. **Hold on the handle.** Hold until the ring fills and let go (options); hold and drag (move the nook). Both are unchanged.
+18. **Outside the ring.** Swipes that start farther than the radius do nothing to the nook.
+19. **With a dialog open or the nook off,** swipes from the ring scroll the page as usual.
+20. **Reduced motion** (system setting): levels switch with no fade.
 
 Record the radius that felt right per phone (the readout prints it) with the report.
 

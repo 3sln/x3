@@ -466,7 +466,7 @@ describe('nook tour: trial round 1', function () {
     expect(await until(() => r.hint()), 'the hint shows').to.not.equal(null);
     r.f.tour();
     expect(await until(r.showing)).to.equal(true);
-    expect(await until(() => !r.hint()), 'and is gone under the tour').to.equal(true);
+    expect(await until(() => !r.hint() || r.win.getComputedStyle(r.hint()).visibility === 'hidden'), 'and is out of sight under the tour').to.equal(true);
     r.click('end');
   });
 

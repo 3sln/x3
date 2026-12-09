@@ -41,25 +41,24 @@ export default driver => {
     container.append(replay);
     const k = c => `<kbd>${bindings.format(c)}</kbd>`, alt = `<kbd>${bindings.isMac ? '⌥' : 'Alt'}</kbd>`;
     container.insertBefore(steps(
-      `Click the nook, the quarter circle in the bottom right corner over the status bar: everything the app can do, with the quick items in the top row. Or click inside the app, then hold ${alt} for half a second: the quick items appear by the nook, numbered. Press <kbd>1</kbd> while holding to study.`,
+      `Click the nook, the thin sliver at the bottom right edge over the status bar (or anywhere near it): everything the app can do, with the quick items in the top row. Or click inside the app, then hold ${alt} for half a second: the quick items appear by the nook, numbered. Press <kbd>1</kbd> while holding to study.`,
       `In the session, <b>Show answer</b> (or ${k('Space')}) shows the answer and the quick items (or ${k('Alt+1')} … ${k('Alt+4')}) grade it.`,
       `Press <kbd>g</kbd> and wait: the keys that can follow appear by the nook. Press <kbd>2</kbd> to go to Kanji.`,
       'Open the menu and type <kbd>size</kbd>: the app\'s preferences answer next to its commands, and <b>Card size</b> changes right in its row.',
       'Press <kbd>?</kbd> for the shortcuts, pick <b>Study now</b> and record a new key. It works at once, and the app remembers it.',
-      'Right-click the nook and choose <b>Move nook</b>: arrow keys pick a spot, <kbd>Enter</kbd> places it. The status bar pads itself to match.'), wrap);
+      'Right-click the nook and choose <b>Move nook</b>: arrow keys pick a spot, <kbd>Enter</kbd> places it. Nothing in the app moves.'), wrap);
     const say = narrate();
     doc.body.innerHTML = `
       <style>
         html,body{block-size:100%;margin:0}
         body{background:var(--x3-bg);color:var(--x3-fg);font-size:var(--x3-text-sm)}
         x3-nook-frame{display:block;block-size:100%}
-        .dk{display:grid;grid-template-rows:auto 1fr auto;gap:12px;block-size:100%;box-sizing:border-box;padding:max(16px, var(--x3-nook-inset-top-center,0px)) max(16px, var(--x3-nook-inset-right-center,0px)) 0 max(16px, var(--x3-nook-inset-left-center,0px))}
-        .dk .row{display:flex;gap:8px;flex-wrap:wrap;padding-left:var(--x3-nook-inset-top-left,0px);padding-right:var(--x3-nook-inset-top-right,0px)}
+        .dk{display:grid;grid-template-rows:auto 1fr auto;gap:12px;block-size:100%;box-sizing:border-box;padding:16px 16px 0}
+        .dk .row{display:flex;gap:8px;flex-wrap:wrap}
         .dk .card{display:grid;place-content:center;text-align:center;gap:6px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);font-size:1.4rem}
         .dk .card small{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
         .dk .card button{justify-self:center}
-        .dk footer{display:flex;align-items:center;justify-content:space-between;border-block-start:1px solid var(--x3-line);min-block-size:3rem;color:var(--x3-fg-muted);
-          padding-left:var(--x3-nook-inset-bottom-left,0px);padding-right:var(--x3-nook-inset-bottom-right,0px);padding-bottom:var(--x3-nook-inset-bottom-center,0px)}
+        .dk footer{display:flex;align-items:center;justify-content:space-between;border-block-start:1px solid var(--x3-line);min-block-size:3rem;color:var(--x3-fg-muted)}
       </style>
       <x3-nook-frame app="nook-desktop-demo" default="on">
         <div class="dk">

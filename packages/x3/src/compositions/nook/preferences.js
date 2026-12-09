@@ -6,15 +6,16 @@ import {SPOTS, NAMES} from './position.js';
 import {focusTo} from '../../core/focus.js';
 
 /** Every nook preference and what it is until the person (or the frame's attributes) say otherwise. */
-export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, view: 'list'};
+export const DEFAULTS = {enabled: true, portrait: 'auto', landscape: 'auto', handle: 'minimal', sensitivity: 'normal', haptics: true, holdHints: undefined, hinted: false, toured: false, quick: null, view: 'list'};
 
 /**
  * Define nook's preferences for the nook driver: returns `{defs: {key: def}, dispose()}`. Touch-only options
  * (swipe sensitivity, vibration) and the keyboard-only one (hints while holding a key) are defined only where
  * they apply; `defs` holds them all. While the frame lets people turn the nook off, nook registers a `nook.toggle` command
- * that flips `nook.enabled` (so it can have a shortcut).
+ * that flips `nook.enabled` (so it can have a shortcut). `handle` is the app's default handle (`nook.handle`): the person may always
+ * change it (a larger target is theirs to choose).
  */
-export function nookPreferences(ui, {fields: fl, keymap}) {
+export function nookPreferences(ui, {fields: fl, keymap, handle = DEFAULTS.handle}) {
   const {win, mq, prefs: preferences, commands} = ui;
   const C = s => ui.i18n.cell(ui.doc.documentElement, t => t(s), 'x3.nook');
   const touch = mq('(any-pointer:coarse)'), touchOnly = touch && !mq('(any-pointer:fine)');
@@ -31,6 +32,7 @@ export function nookPreferences(ui, {fields: fl, keymap}) {
     {id: 'enabled', type: 'toggle', label: group, description: C('Show the nook, a small handle at the edge of the screen'), when: optional}, // `nook.toggle` (below) flips it, only while the app lets people turn the nook off
     {id: 'portrait', type: 'choice', label: C('Position, portrait'), description: C('Where the nook sits while the screen is taller than wide'), options: spots('portrait')},
     {id: 'landscape', type: 'choice', label: C('Position, landscape'), description: C('Where the nook sits while the screen is wider than tall'), options: spots('landscape')},
+    {id: 'handle', type: 'choice', default: handle, label: C('Handle'), description: C('A thin sliver at the edge of the screen, or a larger round button'), options: opts([['minimal', 'Minimal'], ['standard', 'Standard']])},
     {id: 'view', type: 'choice', label: C('Menu layout'), description: C('The nook menu as a list with every name, or as a grid of icons'), options: opts([['list', 'List'], ['grid', 'Grid']])},
     {id: 'quick', type: 'nook.slots', label: C('Quick items')},
     {id: 'sensitivity', touch: true, type: 'choice', label: C('Swipe sensitivity'), description: C('How far a swipe travels before it counts'),

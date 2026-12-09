@@ -106,7 +106,7 @@ describe('x3-nook-frame: opt-in and states', () => {
     expect(stored('enabled')).to.equal(true);
     expect(await until(() => ui.commands.get('nook.toggle').label === 'Turn the nook off')).to.equal(true);
     expect(seen).to.include('on');
-    expect(inset()).to.equal('40px', 'a bottom handle reserves its visible half and some air');
+    expect(inset()).to.equal('', 'a bottom sliver reserves nothing (the standard circle\'s 40 px: nook-handle.test.js)');
     await ui.commands.invoke('nook.toggle');
     await frames(1);
     expect(states(f)).to.deep.equal(['off']);
@@ -313,20 +313,18 @@ const withTouch = async fn => { // ui.env().touch as on a phone (the media queri
 };
 
 describe('x3-nook-frame: first-run hint, preferences (P3.4)', () => {
-  it('the first time the nook appears in an app: one calm hint beside it, stored as shown, gone on Got it, never again', async () => {
+  it('until the nook is found, a banner beside it on every page; gone on Dismiss, never again', async () => {
     const f = mount({on: true});
-    expect(await until(() => hintOf(f)?.matches(':popover-open'), 300), 'off by default').to.equal(false);
-    f.setAttribute('hint', 'auto');
-    expect(await until(() => hintOf(f)?.matches(':popover-open'))).to.equal(true);
-    expect(f.prefs.hinted).to.equal(false, 'not stored yet: a page that goes away at once shows it again');
+    expect(await until(() => hintOf(f)?.dataset.side), 'on by default').to.equal(true);
+    expect(f.prefs.hinted).to.equal(false, 'not stored: shown is not found');
     expect(hintOf(f).getAttribute('role')).to.equal('note');
-    const labels = [...hintOf(f).querySelectorAll('button')].map(b => b.textContent);
-    expect(labels).to.deep.equal(['Got it'], 'no side switch without touch');
+    const labels = [...hintOf(f).querySelectorAll('button')].map(b => b.getAttribute('aria-label'));
+    expect(labels).to.deep.equal(['Dismiss'], 'only the ✕');
     const h = handleOf(f).getBoundingClientRect(), r = hintOf(f).getBoundingClientRect();
     expect(r.bottom).to.be.at.most(h.top + 1, 'above the handle');
-    hintOf(f).querySelector('button:last-child').click();
+    hintOf(f).querySelector('button').click();
     expect(hintOf(f)).to.equal(null);
-    expect(await until(() => f.prefs.hinted), 'stored once it has been seen and dismissed').to.equal(true);
+    expect(await until(() => f.prefs.hinted), 'stored once dismissed').to.equal(true);
     expect(stored('hinted')).to.equal(true);
     f.remove();
     const g = mount({on: true, hint: 'auto'});
@@ -335,21 +333,18 @@ describe('x3-nook-frame: first-run hint, preferences (P3.4)', () => {
     expect(hintOf(g)).to.equal(null, 'never intrudes again');
   });
 
-  it('the hint waits for the nook to appear, goes when a nook surface opens, and on touch mirrors the spot in one tap', async () => {
+  it('the banner waits for the nook to appear and goes for good when a nook surface opens; on touch it has no side switch', async () => {
     await withTouch(async () => {
       const f = mount({hint: 'auto'});
       await frames(2);
       await sleep(30);
-      expect(hintOf(f)).to.equal(null, 'off: no hint');
+      expect(hintOf(f)).to.equal(null, 'off: no banner');
       await ui.prefs.set('nook.enabled', true);
       expect(await until(() => hintOf(f))).to.equal(true);
-      const side = [...hintOf(f).querySelectorAll('button')].find(b => b.textContent === 'Move to left side');
-      expect(side, 'a one-tap side switch on touch').to.not.equal(undefined);
-      side.click();
-      expect(await until(() => f.position === 'bottom-left'), 'mirrored to the other side').to.equal(true);
-      expect(await until(() => side.textContent === 'Move to right side')).to.equal(true);
+      expect(hintOf(f).querySelectorAll('button').length, 'only the ✕').to.equal(1);
       await f.open('menu');
       expect(hintOf(f)).to.equal(null, 'any surface opening dismisses it');
+      expect(await until(() => f.prefs.hinted), 'and the nook is found').to.equal(true);
     });
   });
 
@@ -618,8 +613,8 @@ describe('x3-nook-frame: anchors and disconnect', () => {
     const f = mount({on: true});
     await frames(2);
     await f.open('menu');
-    expect(inset()).to.equal('40px');
-    expect(f.style.getPropertyValue('--x3-nook-inset-bottom-right')).to.contain('64px');
+    expect(inset()).to.equal('', 'the sliver reserves no overlay inset');
+    expect(f.style.getPropertyValue('--x3-nook-inset-bottom-right')).to.equal('7px');
     f.remove();
     expect(nook.frame).to.equal(null);
     expect('nook' in ui).to.equal(false);
@@ -698,15 +693,16 @@ describe('x3-nook-frame: desktop trial round 1 (P5.35)', () => {
     expect(await until(() => A.resolve('status').id === plain)).to.equal(true);
   });
 
-  it('the first-run hint is stored as shown only once it was seen: dismissed, or on screen for 2 s (a page that goes away at once shows it again)', async () => {
+  it('the first-run banner is stored only once the nook is found or it is dismissed: being on screen is not finding it', async () => {
     const f = mount({on: true, hint: 'auto'});
     expect(await until(() => hintOf(f)?.matches(':popover-open'))).to.equal(true);
     expect(stored('hinted')).to.not.equal(true);
-    f.remove(); // the page goes away before it was seen
+    f.remove(); // the page goes away
     const g = mount({on: true, hint: 'auto'});
     expect(await until(() => hintOf(g)?.matches(':popover-open')), 'shown again').to.equal(true);
     await sleep(2100);
-    expect(stored('hinted'), 'on screen for 2 s: seen').to.equal(true);
+    expect(stored('hinted'), 'on screen for 2 s: still not found').to.not.equal(true);
+    expect(hintOf(g)?.matches(':popover-open'), 'still there').to.equal(true);
   }).timeout(6000);
 
   it('the option strip uses one outline (the nook\'s root adopts the reset)', async () => {

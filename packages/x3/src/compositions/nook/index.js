@@ -1,4 +1,4 @@
-// @3sln/x3/nook: `install(ui, {toast, keymap, palette, search, tutorial, hint})` returns the nook driver and defines
+// @3sln/x3/nook: `install(ui, {toast, keymap, palette, search, tutorial, hint, handle})` returns the nook driver and defines
 // <x3-nook-frame>. The menu, nook options, and the touch and keyboard layers load
 // on demand (see frame.js).
 import {define, getOverride} from '../../core/icons-registry.js';
@@ -21,15 +21,15 @@ export function install(ui, options = {}) {
   return single('nook', ui, options, () => {
     // the nook mark (an app may define its own `nook` icon first)
     if (!getOverride('nook')) define('nook', 'M12 6.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11zM12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z');
-    const {toast, keymap, palette, search, tutorial, hint = 'off'} = options;
-    const fields = adaptiveFields(ui), own = nookPreferences(ui, {fields, keymap});
+    const {toast, keymap, palette, search, tutorial, hint = 'auto', handle} = options;
+    const fields = adaptiveFields(ui), own = nookPreferences(ui, {fields, keymap, handle: handle === 'standard' ? handle : 'minimal'});
     const driver = {
       /** The connected `<x3-nook-frame>` that owns the nook keys, or null. */
       frame: null,
       drivers: {toast, keymap, palette, search, tutorial},
       /** The adaptive fields the nook's fast paths and steps render with. */
       fields,
-      /** The first-run hint for every frame: `'off'` (default), `'auto'` or `{text}` (the app's words). A frame's `hint` attribute turns it on or off. */
+      /** The first-run hint for every frame: `'auto'` (default), `'off'` or `{text}` (the app's words). A frame's `hint` attribute turns it on or off. */
       hint,
       /** Nook's preference definitions by preference name (`enabled`, `portrait`, …). */
       preferenceDefs: own.defs,

@@ -19,7 +19,7 @@ const input = async (type, x, y) => {
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 
 const ui = install(document);
-installNook(ui);
+installNook(ui, {handle: 'standard'}); // the swipe zone around the standard circle (nook-handle.test.js: the sliver)
 const made = [], offs = [];
 const ran = [];
 
