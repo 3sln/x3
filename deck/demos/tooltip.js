@@ -10,9 +10,9 @@ export default driver => {
   driver.panel('Editor', (container, signal) => {
     adopt(container);
     container.innerHTML = `<style>
-        .ed{max-inline-size:32rem;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);background:var(--x3-surface-1)}
-        .ed [role=toolbar]{display:flex;flex-wrap:wrap;align-items:center;gap:var(--x3-space-1);padding:var(--x3-space-1);border-block-end:1px solid var(--x3-line)}
-        .ed .sep{inline-size:1px;align-self:stretch;margin:var(--x3-space-1);background:var(--x3-line)}
+        .ed{max-inline-size:32rem;border-radius:var(--x3-radius-2);background:var(--x3-surface-1)}
+        .ed [role=toolbar]{display:flex;flex-wrap:wrap;align-items:center;gap:var(--x3-space-1);padding:var(--x3-space-1)}
+        .ed .sep{inline-size:var(--x3-space-3)}
         .ed .count{margin-inline-start:auto;padding-inline:var(--x3-space-2);font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
         .ed textarea{display:block;inline-size:100%;border:0;background:none;resize:vertical}
         .ed textarea.b{font-weight:var(--x3-weight-strong)}.ed textarea.i{font-style:italic}
@@ -21,20 +21,13 @@ export default driver => {
         ${TOOLS.map(t => (t ? `<button class="x3-quiet" data-tool="${t[0]}" aria-label="${t[1]}" aria-keyshortcuts="${t[2]}"${t[0] === 'bold' || t[0] === 'italic' ? ' aria-pressed="false"' : ''}><x3-icon key="${t[0]}"></x3-icon></button>` : '<span class="sep"></span>')).join('')}
         <span class="count" tabindex="0" data-tip="About 1 minute to read" data-tip-placement="bottom">19 words</span>
       </div><textarea rows="4" aria-label="Note">Follow up with the design team about the launch date. Bring the revenue numbers and the draft press release.</textarea></div>`;
-    const {steps, narrate} = explain(container);
-    container.prepend(steps(
-      'Hover a toolbar button with a mouse: the tooltip is its aria-label plus the shortcut, written for your platform (⌘B on a Mac).',
-      'Slide along to the next button: once one tooltip has shown, the next appears at once.',
-      'Press <kbd>Tab</kbd> into the toolbar: keyboard focus shows tooltips too. Hover the word count: any element with data-tip gets one.',
-      'On touch (device toolbar with touch), a tap just presses. Press and hold a button to see its name (no shortcut, there is no keyboard); lifting does not press it.',
-    ));
-    const say = narrate();
+    const {hint} = explain(container);
+    container.prepend(hint('Hover a button, or <kbd>Tab</kbd> into the toolbar.'));
     const area = container.querySelector('textarea');
     const toggle = tool => {
       const b = container.querySelector(`[data-tool=${tool}]`), on = b.getAttribute('aria-pressed') !== 'true';
       b.setAttribute('aria-pressed', String(on));
       area.classList.toggle(tool[0], on);
-      say(`${b.getAttribute('aria-label')} is ${on ? 'on' : 'off'}. The button looks pressed from aria-pressed; its tooltip still says "${b.getAttribute('aria-label')}", because a label names the action, not its state.`);
     };
     // Add link wraps the selection as a Markdown link; the button and its shortcut run the same function.
     const link = () => {
@@ -42,7 +35,6 @@ export default driver => {
       area.setRangeText(`[${value.slice(a, z) || 'link'}](https://example.com)`, a, z, 'select');
       area.focus();
       area.dispatchEvent(new Event('input'));
-      say('Add link wrapped the selection as a Markdown link. The button and its shortcut run the same function.');
     };
     container.querySelector('[role=toolbar]').addEventListener('click', e => {
       const tool = e.target.closest?.('[data-tool]')?.dataset.tool;

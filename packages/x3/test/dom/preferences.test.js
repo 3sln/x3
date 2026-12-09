@@ -966,21 +966,18 @@ describe('preferences and fields demos', () => {
     b.stop();
   });
 
-  it('the fields demo shows all types and the live presentation table; a resolver rule and an override change it', async () => {
+  it('the fields demo shows all types; its one option (a resolver rule and an override) remakes the controls', async () => {
     const m = await run(fieldsDemo);
     const root = m.c, labels = [...root.querySelectorAll('span')].map(s => s.textContent);
     for (const l of ['Stop after', 'Speed', 'Fade out', 'When it stops', 'Title', 'Retries', 'Tint']) expect(labels, l).to.include(l);
-    const cellOf = (type, col) => [...root.querySelectorAll('table tr')].find(r => r.cells[0].textContent === type).cells[col].textContent;
-    expect(cellOf('toggle', 1)).to.equal('inline');
-    expect(cellOf('text', 2)).to.equal('step');
-    expect(cellOf('choice', 1)).to.equal('inline');
-    const [resolve, override] = root.querySelectorAll('label input[type=checkbox]');
-    resolve.click();
-    expect(cellOf('choice', 1), 'the rule changed the table').to.equal('panel');
-    resolve.click();
-    expect(cellOf('choice', 1)).to.equal('inline');
-    override.click();
-    expect(root.querySelector('input[type=checkbox][aria-label="Fade out"]'), 'the override replaced the toggle control').to.not.equal(null);
+    await until(() => root.querySelector('x3-select')?.shadowRoot);
+    expect(root.querySelector('x3-select'), 'an x3-select by default').to.not.equal(null);
+    const option = root.querySelector('label input[type=checkbox]');
+    option.click();
+    expect(root.querySelector('[role=group][aria-label="When it stops"] button'), 'the panel presentation draws buttons').to.not.equal(null);
+    expect(root.querySelector('x3-select'), 'the select is gone').to.equal(null);
+    option.click();
+    expect(root.querySelector('x3-select')).to.not.equal(null);
     const retries = root.querySelector('input[type=number]');
     retries.value = '12'; retries.dispatchEvent(new Event('change'));
     expect(root.querySelector('.x3f-reason')?.textContent).to.equal('Enter a number from 1 to 9');
@@ -1275,38 +1272,6 @@ describe('preferences and fields demos: trial round 2 (P5.34)', () => {
     expect(m.c.querySelector('.x3f-reason'), 'and the reason goes').to.equal(null);
     m.stop();
   });
-
-  it('the fields demo: the resolver rule visibly changes the control, and the table says when a fallback applies', async () => {
-    const m = await run(fieldsDemo), root = m.c;
-    const cellOf = (type, col) => [...root.querySelectorAll('table tr')].find(r => r.cells[0].textContent === type).cells[col].textContent;
-    expect(cellOf('range', 3), 'no strip control on this page: panel, said with what was asked').to.equal('panel ← strip');
-    expect(cellOf('toggle', 1)).to.equal('inline');
-    await until(() => root.querySelector('x3-select')?.shadowRoot);
-    expect(root.querySelector('x3-select'), 'an x3-select by default').to.not.equal(null);
-    const [resolve] = root.querySelectorAll('label input[type=checkbox]');
-    resolve.click();
-    expect(root.querySelector('[role=group][aria-label="When it stops"] button'), 'the panel presentation draws buttons').to.not.equal(null);
-    expect(root.querySelector('x3-select'), 'the select is gone').to.equal(null);
-    expect(cellOf('choice', 1), 'asked for by the rule: no fallback marker').to.equal('panel');
-    resolve.click();
-    expect(root.querySelector('x3-select')).to.not.equal(null);
-    m.stop();
-  });
-
-  it('the fields demo\'s table keeps words whole at 320 and scrolls sideways instead', async () => {
-    const m = await run(fieldsDemo);
-    m.host.style.inlineSize = '256px';
-    await sleep(50);
-    const table = m.c.querySelector('table');
-    expect(getComputedStyle(table).whiteSpace).to.equal('nowrap');
-    expect(getComputedStyle(table.parentElement).overflowX, 'its own scroller').to.equal('auto');
-    for (const c of table.querySelectorAll('th,td')) {
-      const r = document.createRange();
-      r.selectNodeContents(c);
-      expect(r.getClientRects().length, `${c.textContent} on one line`).to.be.at.most(1);
-    }
-    m.stop();
-  });
 });
 
 describe('preferences: trial round 3 (P5.36)', () => {
@@ -1447,16 +1412,5 @@ describe('preferences and fields demos: trial round 3 (P5.36)', () => {
     expect(sum(w.getComputedStyle(art).color), 'dark text').to.be.below(150);
     expect(w.getComputedStyle(art).backgroundColor, 'the default tint').to.equal('rgb(255, 255, 255)');
     a.stop();
-  });
-
-  it('the fields demo\'s table says it scrolls (edge cue, a named focusable region) and explains its dash', async () => {
-    const m = await run(fieldsDemo), scroller = m.c.querySelector('table').parentElement, legend = scroller.nextElementSibling;
-    expect(scroller.tabIndex, 'keyboard users can scroll it').to.equal(0);
-    expect(scroller.getAttribute('aria-label')).to.equal('Presentations by surface');
-    expect(scroller.getAttribute('role')).to.equal('region');
-    expect(getComputedStyle(scroller).backgroundImage, 'edge shadows while it can scroll').to.contain('gradient');
-    expect(legend.textContent, 'the legend explains the dash').to.contain('“—”');
-    expect([...m.c.querySelectorAll('td')].some(td => td.textContent === '—'), 'a dash cell exists to explain').to.equal(true);
-    m.stop();
   });
 });

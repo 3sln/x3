@@ -11,21 +11,16 @@ export default driver => {
     const ui = adopt(container), {commands, bindings} = ui;
     toolbar.install(ui);
     select.install(ui);
-    const {steps, narrate} = explain(container);
-    const mod = bindings.format('Mod+B');
-    container.append(steps(
-      'Drag <b>Pane width</b> down: the least important buttons fold into <b>More</b> (⋯), always in the same order. The text size select goes last, into a Text size submenu of <b>More</b>.',
-      `<span class="fine">Click in the note and press <kbd>${mod}</kbd>: Bold turns on, and the B button (or its entry in More) shows it. Then press <kbd>${bindings.format('Mod+Z')}</kbd> to undo it.</span><span class="touch">Tap <b>Bold</b>: the note turns bold and the button shows it. Tap <b>⋯</b> for the folded buttons: tapping one runs it.</span>`,
-      '<span class="fine">Hover a dimmed button to read why it is unavailable, and press <kbd>Tab</kbd> into the toolbar to move along it with the arrow keys.</span><span class="touch">Undo and Redo are dimmed until there is something to undo or redo. Open <b>⋯</b> and press a dimmed entry to read its reason, or press and hold a dimmed button on the bar; hold any button to read its name.</span>'));
+    const {hint} = explain(container);
+    container.append(hint(`Narrow the pane: the least important buttons fold into More. In the note, <kbd>${bindings.format('Mod+B')}</kbd> is Bold.`));
     const app = document.createElement('div');
     app.innerHTML = `
       <style>
-        .demo-try .touch{display:none}
-        @media (pointer:coarse){.demo-try .touch{display:inline}.demo-try .fine{display:none}}
-        .ed{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);font-size:var(--x3-text-sm)}
+        .ed{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-3);font-size:var(--x3-text-sm)}
+        .ed label{display:flex;gap:var(--x3-space-2);align-items:center;color:var(--x3-fg-muted)}
         @media (pointer:coarse){.ed input[type=range]{min-block-size:var(--x3-hit)}}
-        .ed .pane{inline-size:100%;max-inline-size:100%;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2);padding:var(--x3-space-1)}
-        .ed textarea{display:block;inline-size:100%;box-sizing:border-box;border:0;border-block-start:1px solid var(--x3-line);border-radius:0;resize:none;background:none}
+        .ed .pane{inline-size:100%;max-inline-size:100%;box-sizing:border-box;background:var(--x3-surface-2);border-radius:var(--x3-radius-2);padding:var(--x3-space-1)}
+        .ed textarea{display:block;inline-size:100%;box-sizing:border-box;margin-block-start:var(--x3-space-1);border:0;resize:none;background:none}
       </style>
       <div class="ed">
         <label>Pane width <input type="range" id="w" min="15" max="100" value="100"></label>
@@ -45,7 +40,6 @@ export default driver => {
         </div>
       </div>`;
     container.append(app);
-    const say = narrate();
     const $ = s => app.querySelector(s), note = $('textarea');
     // the editor's state is one cell: the format plus its undo and redo stacks; commands derive from it
     const doc = cell({fmt: {bold: false, italic: false, code: false, quote: false}, past: [], future: []});
@@ -58,11 +52,7 @@ export default driver => {
     };
     const offApply = doc.onDirty(apply);
     const set = (k, v) => doc.update(d => ({fmt: {...d.fmt, [k]: v}, past: [...d.past, d.fmt], future: []}));
-    const toggle = (k, label, keys) => ({name: `note.${k}`, label, keys, allowInEditable: true, run: (_, m) => {
-      const v = !doc.getValue().fmt[k];
-      set(k, v);
-      say(`${label} turned ${v ? 'on' : 'off'} ${m.source === 'key' ? 'from the keyboard' : 'from the toolbar'}. The button and its menu entry follow the editor's format, whichever way the command ran.`);
-    }});
+    const toggle = (k, label, keys) => ({name: `note.${k}`, label, keys, allowInEditable: true, run: () => set(k, !doc.getValue().fmt[k])});
     const offs = [commands.register([
       {name: 'note.undo', label: 'Undo', keys: ['Mod+Z'], allowInEditable: true, disabled: derive([doc], d => !d.past.length && 'Nothing to undo'),
         run: () => doc.update(d => ({fmt: d.past.at(-1), past: d.past.slice(0, -1), future: [...d.future, d.fmt]}))},
@@ -70,13 +60,7 @@ export default driver => {
         run: () => doc.update(d => ({fmt: d.future.at(-1), future: d.future.slice(0, -1), past: [...d.past, d.fmt]}))},
       toggle('bold', 'Bold', ['Mod+B']), toggle('italic', 'Italic', ['Mod+I']), toggle('code', 'Code', ['Mod+E']), toggle('quote', 'Quote', ['Mod+>']),
     ])];
-    const bar = $('x3-toolbar');
     $('#w').addEventListener('input', e => { $('.pane').style.inlineSize = `${e.target.value}%`; }, {signal});
-    bar.addEventListener('x3-overflow', e => {
-      const n = e.detail.folded.length;
-      say(n ? `${n} button${n > 1 ? 's' : ''} folded into More: the lowest data-priority goes first. A fold never leaves a gap, and More lists them in toolbar order.`
-        : 'Everything fits again, so More is gone.');
-    }, {signal});
     apply();
     signal.addEventListener('abort', () => { offs.forEach(o => o()); offApply(); container.replaceChildren(); });
   });

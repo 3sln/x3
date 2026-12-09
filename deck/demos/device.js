@@ -53,8 +53,9 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
   group.setAttribute('aria-label', 'Device size');
   group.style.flex = '0 1 auto'; // the label and the presets move together; a row too narrow for them wraps the presets, nothing is clipped
   group.append(Object.assign(el('span', 'white-space:nowrap'), {textContent: 'Width'}));
-  const tool = (text, onclick, props) => {
-    const b = el('button', 'min-block-size:2.75rem', {type: 'button', className: 'x3-secondary', textContent: text, ...props});
+  // quiet chrome: the presets and Rotate are quiet toggles (their pressed state shows), Open full size is plain text
+  const tool = (text, onclick, props, className = 'x3-quiet') => {
+    const b = el('button', 'min-block-size:2.75rem', {type: 'button', className, textContent: text, ...props});
     b.addEventListener('click', onclick, {signal});
     return b;
   };
@@ -65,7 +66,7 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
     return [p, b];
   });
   const rotate = tool('Rotate', () => { land = !land; layout(); }, {title: 'Swap width and height'});
-  const open = tool('Open full size', () => setFull(true));
+  const open = tool('Open full size', () => setFull(true), {}, 'x3-plain');
   const note = el('span');
   bar.append(group, rotate, open, note);
 
@@ -110,7 +111,7 @@ export function deviceFrame(container, signal, {title, size = 390, presets = PRE
     stage.style.blockSize = `${fh * scale}px`;
     // a narrow screen shows the device far too small to use: the way to try it is full size, so that button leads
     const tiny = scale < 0.7;
-    open.className = tiny ? 'x3-primary' : 'x3-secondary';
+    open.className = tiny ? 'x3-primary' : 'x3-plain';
     open.toggleAttribute('data-prominent', tiny);
     note.textContent = scale < 1 ? `Shown at ${Math.round(scale * 100)}% of real size${tiny ? ': open it full size to try it' : ''}` : '';
   }

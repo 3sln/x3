@@ -17,12 +17,8 @@ const STORE = ['Coffee and Cardamom', 'The Tide Clock', 'Garden of Small Things'
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const ui = adopt(container), {commands} = ui, preferences = sessionScope(ui), search = appSearch.install(ui);
-    const {steps, narrate} = explain(container);
-    container.append(steps(
-      'Type <code>cafe</code>. Your library answers at once (accents don’t matter); the store’s results arrive a moment later in their own section, and nothing already shown moves.',
-      'Type <code>offline</code>: <b>Work offline</b> is a preference, so it shows in its own section with its switch. Turn it on and search <code>cafe</code> again: the store says it is unavailable, while the library still answers.',
-      'Type <code>&gt;</code> to search commands only, and pick <b>Play the next book</b>. Pick a book to play it.',
-    ));
+    const {hint, narrate} = explain(container);
+    container.append(hint('Try <code>cafe</code>, <code>offline</code>, or <code>&gt;</code> for commands.'));
     const app = document.createElement('div');
     app.innerHTML = `<style>
         .books{display:grid;gap:var(--x3-space-2);max-inline-size:36rem}
@@ -32,7 +28,7 @@ export default driver => {
       </style>
       <div class="books">
         <header><x3-app-search commands placeholder="Search books, preferences and commands"></x3-app-search>
-          <button class="x3-secondary" data-command="books.next">Play the next book</button></header>
+          <button class="x3-quiet" data-command="books.next">Play the next book</button></header>
         <p id="now">Nothing playing</p>
       </div>`;
     container.append(app);
@@ -46,8 +42,7 @@ export default driver => {
     const has = (title, q) => title.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(q.toLowerCase());
 
     offs.push(
-      search.provide({id: 'library', label: 'Your library', order: 9, documents: () => LIBRARY,
-        open: doc => { play(doc.title); say(`“${doc.title}” is in your library, so it plays straight away.`); }}),
+      search.provide({id: 'library', label: 'Your library', order: 9, documents: () => LIBRARY, open: doc => play(doc.title)}),
       search.provide({id: 'store', label: 'Store', order: 5, minQuery: 2, slowAfter: 1200,
         search: async (text, {signal: stop}) => {
           await sleep(700);
@@ -55,10 +50,9 @@ export default driver => {
           if (offline.getValue()) throw new Error('offline');
           return STORE.filter(t => has(t, text)).map(t => ({id: t, title: t, subtitle: 'In the store'}));
         },
-        open: doc => say(`“${doc.title}” is in the store: the app would open its store page.`)}),
+        open: doc => say(`The app would open the store page for “${doc.title}”.`)}),
       commands.register({name: 'books.next', label: 'Play the next book', group: 'Library', icon: 'play',
-        run: () => { const b = LIBRARY[next++ % LIBRARY.length]; play(b.title); say(`A command runs when asked: now playing “${b.title}”.`); }}),
-      offline.onDirty(() => say(offline.getValue() ? 'Offline: the store can’t answer now, and the search shows that instead of “No results”.' : 'Back online: the store answers again.')),
+        run: () => play(LIBRARY[next++ % LIBRARY.length].title)}),
     );
     const unbind = commands.bindAll(app);
 

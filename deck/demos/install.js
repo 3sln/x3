@@ -9,7 +9,7 @@ import {explain} from './explain.js';
 const page = () => `<!doctype html><html><head>${ssr.head()}<style>
   body{margin:0;padding:12px;display:grid;gap:12px;background:var(--x3-bg);color:var(--x3-fg)}
   .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.bar input{flex:1;min-inline-size:8rem}
-  #card{padding:12px;border:1px dashed var(--x3-line-strong);border-radius:var(--x3-radius-2);color:var(--x3-fg-muted)}</style></head>
+  #card{color:var(--x3-fg-muted)}</style></head>
   <body><div class="bar"><button class="x3-primary">${ssr.iconSvg('play')} Listen</button><input placeholder="Search episodes">
     <button class="x3-quiet" aria-label="Share"><x3-icon key="share"></x3-icon></button><button class="x3-quiet" aria-label="More"><x3-icon key="more"></x3-icon></button></div>
   <div class="x3-prose"><p>Episode 12 is about designing for thumbs. <a href="#">Show notes</a></p></div>
@@ -21,13 +21,8 @@ export default driver => {
     container.innerHTML = `<style>.in iframe{display:block;inline-size:100%;border:1px solid var(--x3-line);border-radius:var(--x3-radius-2)}
       .in .bar{display:flex;gap:12px;align-items:center;margin-block-end:8px}</style>
       <div class="in"><div class="bar"><button class="x3-primary" id="go">Run install()</button></div><iframe title="A server-rendered page"></iframe></div>`;
-    const {steps, narrate} = explain(container);
-    container.prepend(steps(
-      'Look at the page below before running anything: buttons, the field, the play icon and the link are styled by ssr.head() alone, with no JavaScript.',
-      'Hover the two icon buttons on the right: nothing yet. Their &lt;x3-icon&gt;s are empty and there are no tooltips.',
-      'Press <b>Run install()</b>: the server styles stay (no flash), the icons draw, tooltips start, and the app\'s card renders in a shadow root that lists its own sheets.',
-    ));
-    const say = narrate();
+    const {hint} = explain(container);
+    container.prepend(hint('The page is styled by <code>ssr.head()</code> alone. Run <code>install()</code> and its icons, tooltips and the card appear without a flash.'));
     const frame = container.querySelector('iframe'), go = container.querySelector('#go');
     let ui = null, ro = null;
     const fit = () => { const d = frame.contentDocument; if (d?.body) frame.style.blockSize = `${d.documentElement.scrollHeight}px`; };
@@ -45,7 +40,6 @@ export default driver => {
       root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.sheet`.up{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--x3-fg)}`];
       root.innerHTML = '<div class="up"><span>Up next: Episode 13, Colour that works in the dark</span><button class="x3-secondary">Queue</button></div>';
       go.disabled = true;
-      say(`install() kept the server's styles and adopted only the anim sheet (${doc.adoptedStyleSheets.length} adopted). It defined <x3-icon>, so the icons drew, and started tooltips. The card's shadow root adopted ui.css.norm and ui.css.base itself, because shadow roots do not inherit document styles.`);
     }, {signal});
     signal.addEventListener('abort', () => { ro?.disconnect(); ui?.dispose(); container.replaceChildren(); });
   });

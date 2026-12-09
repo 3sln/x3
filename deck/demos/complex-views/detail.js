@@ -1,11 +1,10 @@
 import {detailHtml} from './view.js';
-import {stateOf} from './data.js';
 
 // The detail of a clip or track: an anchored <x3-popover> on a wide window with a fine pointer, a modal
 // <dialog> bottom sheet otherwise (the browser makes the whole page behind it inert). Opening it moves focus
 // inside; Tab stays in it; Escape or its Close button closes it and focus returns to the clip that opened it.
 export function installDetail(app) {
-  const {cv, say, signal} = app, root = cv.getRootNode();
+  const {cv, signal} = app, root = cv.getRootNode();
   const detail = cv.querySelector('#detail'), body = cv.querySelector('#body'), sheet = cv.querySelector('#sheet');
   const sheetH = app.ui.dialog(sheet);
   let pending = null, undoScroll = null, gen = 0, openedAt = 0;
@@ -61,8 +60,6 @@ export function installDetail(app) {
     ++gen;
     openedAt = performance.now();
     if (asS) { sheetH.show({presentation: 'sheet'}); opened(); } else detail.show(opener());
-    say(clip ? `${clip.label}: the timeline showed an icon and a tint; ${stateOf(clip) ? 'what is wrong' : 'the details'} and the fix are here. Focus moved into this panel; Escape closes it and returns to the clip.`
-      : `${track.name}: its problems are listed here, worst first. Choosing one opens that clip.`);
   };
   app.hideDetail = () => { detail.hide(); if (sheet.open) sheetH.close(''); };
 
@@ -112,7 +109,7 @@ export function installDetail(app) {
     else if (act === 'solo') app.setFlag([track], 'solo', !app.tracks().find(t => t.id === track).solo);
     else if (act === 'show') {
       app.hideDetail();
-      queueMicrotask(() => { const c = app.cellFor(clip); if (c) { app.setActive(c); say('Back on the clip in the timeline.'); } });
+      queueMicrotask(() => { const c = app.cellFor(clip); if (c) app.setActive(c); });
     } else if (act === 'open') {
       const id = b.dataset.clip, c = app.cellFor(id);
       app.reveal(c);

@@ -29,14 +29,10 @@ export default driver => {
         <main><ul id="list"><li><button class="x3-quiet">Trip plan</button></li><li><button class="x3-quiet">Reading list</button></li><li><button class="x3-quiet">Quarterly notes</button></li></ul>
           <section id="preview" aria-label="Preview">Select or create a note to see it here.</section></main>
         <div class="row"><button class="x3-secondary" id="start">Take the tour</button>
-          <button class="x3-quiet" id="forget">Forget that I saw it</button></div>
+          <button class="x3-plain" id="forget">Forget that I saw it</button></div>
       </div>`;
-    const {steps, narrate} = explain(container);
-    container.prepend(steps(
-      'Press <b>Take the tour</b>. A step that points at a control moves on when you use it; a step that only explains has <b>Got it</b> (or <kbd>Enter</kbd>). <kbd>Esc</kbd> or the <b>✕</b> in the corner ends it.',
-      'Press the real <b>New note</b> and <b>Filter</b> buttons, and tick <b>Pinned only</b>: each moves the tour on.',
-      'Finish or skip, then press the button again: the tour remembers it was seen (see the line below).'));
-    const say = narrate();
+    const {hint} = explain(container);
+    container.prepend(hint('Press <b>Take the tour</b>; each step moves on when you do what it says.'));
     const $ = s => container.querySelector(s);
     const pop = $('#fp');
     const pinned = cell(false); // "Pinned only" as a cell: the step over the popover moves on when it turns true
@@ -57,13 +53,11 @@ export default driver => {
           annotations: [{type: 'ring', target: () => pop.querySelector('#pinned'), padding: 4}], after: () => pop.hide()},
         {id: 'done', text: 'That is it. Replay it from the button below the list.'},
       ],
-      onEnd: reason => say(reason === 'done' ? 'Finished: the tour is remembered as seen, so an app would not offer it again.'
-        : reason === 'skipped' ? 'Skipped (also remembered as seen).' : 'Stopped (not remembered).'),
     });
     const show = () => { $('#forget').disabled = !t.seen; };
     show();
     $('#start').addEventListener('click', async () => { await t.start(); show(); }, {signal});
-    $('#forget').addEventListener('click', () => { t.reset(); show(); say('Forgotten: tour.seen is false again.'); }, {signal});
+    $('#forget').addEventListener('click', () => { t.reset(); show(); }, {signal});
     const open = (name, row) => {
       $('#preview').textContent = name;
       for (const b of container.querySelectorAll('#list button')) b.toggleAttribute('aria-current', b === row);

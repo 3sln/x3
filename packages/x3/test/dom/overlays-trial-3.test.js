@@ -185,14 +185,10 @@ describe('trial r3: the dialog demo keeps focus where the user is (desktop-r3-re
   };
   afterEach(() => ac?.abort());
 
-  it('Restore hands focus to the restored note\'s Delete button', async () => {
+  it('Undo hands focus to the restored note\'s Delete button', async () => {
     const $ = mount();
     await frames(3);
     $('#delete').click();
-    const confirm = () => document.querySelector('dialog[open]:not(#d)');
-    expect(await until(confirm)).to.equal(true);
-    const [, yes] = confirm().querySelectorAll('button');
-    yes.click();
     expect(await until(() => document.activeElement === $('#restore'))).to.equal(true);
     $('#restore').click();
     expect(await until(() => document.activeElement === $('#delete'))).to.equal(true);

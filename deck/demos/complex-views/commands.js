@@ -39,6 +39,6 @@ export function installCommands(app) {
     {name: 'timeline.zoom-out', label: 'Zoom out', icon: 'remove', group: 'Timeline', keys: [key('Mod+-')],
       disabled: derive([zoomRatio], r => (r <= 1.001 ? 'The whole piece is showing' : false)), run: () => app.zoomBy(1 / 1.4)},
     {name: 'timeline.fit', label: 'Show the whole piece', icon: 'expand', group: 'Timeline', keys: [key('Mod+0')],
-      disabled: derive([zoomRatio], r => (r <= 1.001 ? 'The whole piece is showing' : false)), run: () => { app.zoomFit(); app.say('Fit: the whole piece in view. Nearby short clips merge into one mark with a count.'); }},
+      disabled: derive([zoomRatio], r => (r <= 1.001 ? 'The whole piece is showing' : false)), run: () => app.zoomFit()},
   ]);
 }

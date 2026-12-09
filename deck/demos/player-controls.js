@@ -15,24 +15,17 @@ const wav = seconds => {
   for (let i = 0; i < n; i++) b.setUint8(44 + i, 128 + Math.round(6 * Math.sin((2 * Math.PI * (220 + 110 * Math.floor(i / rate / 30)) * i) / rate)));
   return URL.createObjectURL(new Blob([b], {type: 'audio/wav'}));
 };
-const SAY = {toggle: 'Play/pause', back: 'Back 10 seconds', forward: 'Forward 10 seconds', backBig: 'Back 30 seconds', forwardBig: 'Forward 30 seconds', next: 'Next chapter', prev: 'Previous chapter', seek: 'A seek', rate: 'The speed change'};
-const FROM = {key: 'from the keyboard', control: 'from a button'};
 
 export default driver => {
   driver.panel('Player', (container, signal) => {
     const ui = adopt(container), {commands, flags} = ui, media = install(ui);
-    const {steps, narrate} = explain(container);
-    container.append(steps(
-      'Press <b>Play</b>. The time, the scrubber and your system\'s media controls (lock screen, headset, media keys) all follow.',
-      'With a keyboard, press <kbd>K</kbd> to pause, <kbd>J</kbd> and <kbd>L</kbd> to skip 10 seconds (<kbd>Shift</kbd> for 30): the same commands as the buttons. <kbd>Space</kbd> and the arrow keys work while focus is in the player: click anywhere on it, even the title.',
-      'Drag the scrubber with a finger or the mouse: the time bubble follows (above your finger), <kbd>Esc</kbd> cancels, and it seeks once, when you let go. With a mouse, hover the scrubber to see the time under the pointer.',
-      'Long-press a button with a finger, or hover it with a mouse, to see its name; on a phone the name stays for a moment after you lift.',
-      'Pause from your system\'s media controls: the page follows them too.'));
+    const {hint} = explain(container);
+    container.append(hint('Keys: <kbd>K</kbd> plays and pauses, <kbd>J</kbd> and <kbd>L</kbd> skip 10 seconds; <kbd>Space</kbd> and the arrows work once you click the player.'));
     const app = document.createElement('div');
     app.innerHTML = `
       <style>
         .pl:focus{outline:none}
-        .pl{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);max-inline-size:30rem;padding:var(--x3-space-3);border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);font-size:var(--x3-text-sm)}
+        .pl{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);max-inline-size:30rem;font-size:var(--x3-text-sm)}
         .pl .row{display:flex;gap:var(--x3-space-1);align-items:center;flex-wrap:wrap}
         .pl .transport{flex-wrap:nowrap;gap:0;justify-content:center;direction:ltr}
         .pl .transport button{flex:0 1 auto;min-inline-size:2.75rem;padding-inline:0}
@@ -53,7 +46,7 @@ export default driver => {
         <button class="x3-secondary" id="ratebtn" popovertarget="ratemenu"></button><x3-menu id="ratemenu" label="Speed" placement="top"></x3-menu>
       </div>`;
     container.append(app);
-    const say = narrate(), q = s => app.querySelector(s);
+    const q = s => app.querySelector(s);
     const audio = Object.assign(new Audio(), {src: wav(90), title: 'Three Tones', preload: 'auto'});
     const chapters = [0, 30, 60], chapterAt = t => chapters.findLastIndex(c => c <= t + 0.5);
     const base = fromMediaElement(audio);
@@ -76,33 +69,16 @@ export default driver => {
       fillMenu(menu, RATES.map(r => ({label: x(r), checked: r === cur, run: () => tr.setRate(r)})));
     };
     offs.push(tr.rate.onDirty(paintRate)); paintRate();
-    let lastRun = 0, wasPlaying = false;
-    const onInvoke = ({detail: d}) => {
-      const verb = d.name.replace(/^player\./, '');
-      if (!SAY[verb]) return;
-      lastRun = performance.now();
-      say(`${SAY[verb]} ran ${FROM[d.source] ?? 'from the nook or palette'}. Every surface changed with it, because they all read one transport.`);
-    };
-    commands.addEventListener('invoke', onInvoke);
-    // the scrubber is not a command: it seeks the transport itself
-    app.addEventListener('x3-scrub', () => { lastRun = performance.now(); say('A seek ran from the scrubber. Every surface changed with it, because they all read one transport.'); }, {signal});
     // the transport is cells: the time line follows them like every command does
     const now = derive([tr.playing, tr.position, tr.duration], () => snapshot(tr));
     const paint = () => {
       const s = now.getValue(), f = x => ui.i18n.duration(container, x);
       q('#time').textContent = `${f(s.position)} / ${f(s.duration)}`;
       q('#chapter').textContent = `Chapter ${chapterAt(s.position) + 1} of 3`;
-      // a play state change no command asked for came from outside the page (or the end of the book)
-      if (s.playing !== wasPlaying) {
-        const at = performance.now(), {playing} = s;
-        setTimeout(() => { if (lastRun < at - 50 && !signal.aborted) say(audio.ended ? 'The end of the book.' : `${playing ? 'Playing' : 'Paused'} from your system's media controls: the page follows the same transport.`); }, 300);
-      }
-      wasPlaying = s.playing;
     };
     offs.push(now.onDirty(paint)); paint();
     signal.addEventListener('abort', () => {
       audio.pause(); URL.revokeObjectURL(audio.src); audio.removeAttribute('src');
-      commands.removeEventListener('invoke', onInvoke);
       offs.forEach(f => f());
       container.replaceChildren();
     });

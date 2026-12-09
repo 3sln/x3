@@ -1081,7 +1081,7 @@ describe('select: the deck demo', () => {
       panels[0](c, ac.signal);
       await frames(3);
       const form = c.querySelector('form');
-      if (rtl) { form.querySelector('#rtl').click(); expect(form.dir).to.equal('rtl'); }
+      if (rtl) form.dir = 'rtl';
       const lang = form.querySelector('[name=language]');
       expect(lang.validity.valueMissing, 'required and empty').to.equal(true);
       lang.focus();

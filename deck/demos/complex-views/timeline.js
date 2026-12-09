@@ -97,7 +97,7 @@ export function createApp({ui, say, cv, signal, toast, keyHints = {}}) {
   let seq = 0, toastOff = null, toastId = 0;
   const syncToast = () => { if (toastOff && toastId !== app.undoId()) toastOff(); };
   app.undoId = () => app.history.getValue().at(-1)?.id;
-  app.commit = (fn, message) => {
+  app.commit = fn => {
     const cur = app.doc.getValue(), next = structuredClone(cur), id = ++seq;
     fn(next);
     app.history.setValue([...app.history.getValue(), {id, doc: cur}].slice(-30));
@@ -106,7 +106,6 @@ export function createApp({ui, say, cv, signal, toast, keyHints = {}}) {
     app.setSel(app.sel.getValue().filter(i => live.has(i)));
     app.layout();
     syncToast();
-    if (message) say(message);
     return id;
   };
   /** Undo the latest edit, or (with an id) only that edit, and only while it is the latest. Returns whether it undid. */
@@ -119,7 +118,6 @@ export function createApp({ui, say, cv, signal, toast, keyHints = {}}) {
     app.setSel(app.sel.getValue().filter(i => live.has(i)));
     app.layout();
     syncToast();
-    say('Undone.');
     return true;
   };
   app.setSel = (ids, anchor = app.anchor) => {
@@ -130,21 +128,18 @@ export function createApp({ui, say, cv, signal, toast, keyHints = {}}) {
   };
   const names = ids => (ids.length === 1 ? `"${app.clip(ids[0])?.label}"` : `${ids.length} clips`);
   app.setFlag = (trackIds, key, on) => {
-    const label = key === 'muted' ? 'Muted' : 'Solo';
-    app.commit(d => d.filter(t => trackIds.includes(t.id)).forEach(t => { t[key] = on; }),
-      `${label} ${on ? 'on' : 'off'} for ${trackIds.map(i => app.tracks().find(t => t.id === i).name).join(', ')}. The header keeps a mark for it, even when it is too narrow to show the button.`);
+    app.commit(d => d.filter(t => trackIds.includes(t.id)).forEach(t => { t[key] = on; }));
   };
   app.retry = ids => {
     const bad = ids.filter(i => stateOf(app.clip(i) ?? {}) === 'error');
     if (!bad.length) return;
-    app.commit(d => d.forEach(t => t.clips.forEach(c => { if (bad.includes(c.id)) c.working = true; })), `Retrying ${names(bad)}: the clip shows progress while it works.`);
+    app.commit(d => d.forEach(t => t.clips.forEach(c => { if (bad.includes(c.id)) c.working = true; })));
     const t = setTimeout(() => {
       app.timers.delete(t);
       const next = structuredClone(app.doc.getValue());
       next.forEach(tr => tr.clips.forEach(c => { if (bad.includes(c.id) && c.working) Object.assign(c, {working: false, state: '', issues: []}); }));
       app.doc.setValue(next);
       app.layout();
-      say(`${names(bad)} narrated again. The error is gone from the clip and from its track's header.`);
     }, 1400);
     app.timers.add(t);
   };
@@ -181,7 +176,7 @@ export function createApp({ui, say, cv, signal, toast, keyHints = {}}) {
   app.remove = ids => {
     const keepAt = scroll.scrollLeft, to = successor(ids), what = names(ids), was = app.cellFor(app.active)?.dataset.key;
     app.active = to;
-    const entry = app.commit(d => d.forEach(t => { t.clips = t.clips.filter(c => !ids.includes(c.id)); }), `Deleted ${what}. Undo brings ${ids.length > 1 ? 'them' : 'it'} back.`);
+    const entry = app.commit(d => d.forEach(t => { t.clips = t.clips.filter(c => !ids.includes(c.id)); }));
     app.active = app.cellFor(to) ? to : was;
     app.paint();
     scroll.scrollLeft = keepAt;
@@ -195,7 +190,7 @@ export function createApp({ui, say, cv, signal, toast, keyHints = {}}) {
     const entry = app.commit(d => d.forEach(t => {
       t.clips = t.clips.flatMap(c => (ids.includes(c.id) && c.t < at && at < c.t + c.d
         ? [{...c, d: at - c.t}, {...c, id: `${c.id}s${at}`, t: at, d: c.t + c.d - at, label: `${c.label} (2)`, state: '', issues: []}] : [c]));
-    }), `Split ${names(ids)} at ${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}.`);
+    }));
     app.toastUndo(`Split ${names(ids)}.`, entry);
   };
   /**
@@ -219,11 +214,10 @@ export function createApp({ui, say, cv, signal, toast, keyHints = {}}) {
   app.nudge = (by, {offer} = {}) => {
     const ids = app.sel.getValue(), cs = ids.map(i => app.clip(i)).filter(Boolean);
     if (!cs.length) return 0;
-    const {lo, hi} = app.moveRange(ids), asked = by;
+    const {lo, hi} = app.moveRange(ids);
     by = Math.max(lo, Math.min(hi, by));
     if (!by) { say('Cannot move further: a neighbouring clip or the end of the piece is in the way.'); return 0; }
-    const id = app.commit(d => d.forEach(t => t.clips.forEach(c => { if (ids.includes(c.id)) c.t += by; })),
-      `Moved ${names(ids)} by ${by} s${by !== asked ? ', where a neighbouring clip or the end stopped it' : ''}.`);
+    const id = app.commit(d => d.forEach(t => t.clips.forEach(c => { if (ids.includes(c.id)) c.t += by; })));
     if (offer) app.toastUndo(`Moved ${names(ids)}.`, id);
     return id;
   };
@@ -260,7 +254,6 @@ export function createApp({ui, say, cv, signal, toast, keyHints = {}}) {
     app.playing.setValue(true);
     last = performance.now();
     raf = requestAnimationFrame(tick);
-    say('Playing at 5x so the playhead is easy to follow.');
   };
   app.playFrom = t => { setPh(t); if (!app.playing.getValue()) app.togglePlay(); };
 

@@ -17,9 +17,7 @@ import gesture from '../../../../deck/demos/gesture.js';
 import i18nDemo from '../../../../deck/demos/i18n.js';
 import icons from '../../../../deck/demos/icons.js';
 import installDemo from '../../../../deck/demos/install.js';
-import keyBindings from '../../../../deck/demos/key-bindings.js';
 import keymapDemo from '../../../../deck/demos/keymap.js';
-import keybindingDemo from '../../../../deck/demos/keybinding.js';
 import playerControls from '../../../../deck/demos/player-controls.js';
 import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
@@ -43,7 +41,7 @@ import tourDemo from '../../../../deck/demos/tour.js';
 import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
-const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, 'key-bindings': keyBindings, keymap: keymapDemo, keybinding: keybindingDemo, 'player-controls': playerControls, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
+const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keymap: keymapDemo, 'player-controls': playerControls, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
   'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -196,24 +194,6 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('key-bindings: the mailbox is a named listbox and J/K move aria-activedescendant to the current option', async () => {
-      m = await mount(keyBindings, mode);
-      const box = m.$('[role=listbox]');
-      expect(box.getAttribute('aria-label'), 'keeps its name').to.equal('Mailbox');
-      const options = () => [...box.querySelectorAll('[role=option]')];
-      options()[0].click();
-      await frames(2);
-      expect(box.matches(':focus'), 'clicking an option focuses the list').to.equal(true);
-      expect(box.getAttribute('aria-activedescendant')).to.equal(options()[0].id);
-      await sendKeys({press: 'j'});
-      await until(() => options()[1].getAttribute('aria-selected') === 'true');
-      expect(box.getAttribute('aria-activedescendant'), 'follows J').to.equal(options()[1].id);
-      expect(options().filter(o => o.getAttribute('aria-selected') === 'true')).to.have.length(1);
-      await sendKeys({press: 'k'});
-      await until(() => options()[0].getAttribute('aria-selected') === 'true');
-      expect(box.getAttribute('aria-activedescendant'), 'follows K').to.equal(options()[0].id);
-    });
-
     it('place-basic: the tracked popover opens beside its anchor', async () => {
       m = await mount(placeBasic, mode);
       m.$('#a').click();
@@ -327,7 +307,7 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('dialog: opens centred, the sheet docks bottom, confirm resolves', async () => {
+    it('dialog: opens centred, the sheet docks bottom, Delete offers Undo; confirm lays out in the writing direction', async () => {
       m = await mount(dialog, mode);
       const d = m.$('#d');
       m.$('#edit').click(); // presentation auto: a centred dialog from 40rem up
@@ -347,7 +327,12 @@ for (const mode of MODES) {
       expect(d.querySelector('.x3-grip'), 'grip is inserted').to.be.ok;
       d.close('cancel');
       await frames(2);
-      m.$('#delete').click();
+      m.$('#delete').click(); // undo over confirm: it acts at once
+      expect(m.$('.note').hidden && !m.$('#gone').hidden, 'deleted, with Undo').to.equal(true);
+      m.$('#restore').click();
+      expect(m.$('.note').hidden, 'Undo brings it back').to.equal(false);
+      m.$('#edit').focus();
+      const asked = ui.confirm({title: 'Send the invoice?', confirm: 'Send'});
       expect(await until(() => document.querySelector('dialog[open]:not(#d)') || m.root.querySelector?.('dialog[open]:not(#d)'))).to.be.ok;
       const c = document.querySelector('dialog[open]:not(#d)') ?? m.root.querySelector('dialog[open]:not(#d)');
       expect(inViewport(c.getBoundingClientRect())).to.equal(true);
@@ -356,7 +341,7 @@ for (const mode of MODES) {
       // flex-end: the confirm button sits at the end, i.e. the right in ltr and the left in rtl
       if (mode.rtl) expect(yr.left).to.be.below(nr.left); else expect(yr.left).to.be.above(nr.left);
       yes.click();
-      expect(await until(() => /Note deleted/.test(m.$('.demo-say').textContent))).to.equal(true);
+      expect(await asked).to.equal(true);
       expect(errors).to.deep.equal([]);
     });
 
@@ -459,16 +444,19 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook: the switch turns it on without remounting; the handle overlays the tab bar, which makes no room for it, and opens the menu inside the viewport; More opens the same menu; it keeps the physical side', async () => {
+    it('nook: on by default; nook.toggle turns it off and on without remounting; the handle overlays the tab bar, which makes no room for it, and opens the menu inside the viewport; More opens the same menu; it keeps the physical side', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3:')) localStorage.removeItem(k);
       m = await mount(nook, mode);
       // the demo is its own page (an iframe): its own window, package, app id and nook
       const page = m.$('iframe'), w = page.contentWindow, d = page.contentDocument, $ = s => d.querySelector(s);
       const f = $('x3-nook-frame'), field = $('input[type=search]');
       page.scrollIntoView({block: 'center'});
-      field.value = 'kept';
-      $('[data-command="nook.toggle"]').click();
       expect(await until(() => f.matches(':state(on)') && !!f.handle), 'on, at the corner').to.equal(true);
+      field.value = 'kept';
+      await install(d).commands.invoke('nook.toggle');
+      expect(await until(() => f.matches(':state(off)')), 'off').to.equal(true);
+      await install(d).commands.invoke('nook.toggle');
+      expect(await until(() => f.matches(':state(on)') && !!f.handle), 'on again').to.equal(true);
       expect($('input[type=search]')).to.equal(field);
       expect(field.value).to.equal('kept');
       expect(localStorage.getItem('x3:v1:app:nook-reading-demo:preferences:nook.enabled'), 'its own app id').to.equal('true');
@@ -513,7 +501,7 @@ for (const mode of MODES) {
       const s1 = f.root.querySelectorAll('.ml .s > *')[1].getBoundingClientRect();
       await go('move', off.left + (s1.left + s1.width / 2) * k, y0 - 30 * k);
       await go('up', off.left + (s1.left + s1.width / 2) * k, y0 - 30 * k);
-      expect(await until(() => /^Back 15 seconds ran from the quick row/.test(m.$('.demo-say').textContent)), 'the caption says what ran').to.equal(true);
+      expect(await until(() => time() !== before), 'Back 15 seconds ran').to.equal(true);
       expect(d.querySelector('.seek').dataset.touches ?? '0', 'the seek bar never saw it').to.equal('0');
       expect(time()).to.not.equal(before); // only the command moved the position (back 15 s)
       expect(w.document.querySelector('x3-popover.menu')).to.equal(null);
@@ -615,7 +603,6 @@ for (const mode of MODES) {
       await sendKeys({down: 'Alt'});
       const card = () => f.root.querySelector('.qh:popover-open');
       expect(await until(card), 'held Alt shows the strip').to.be.ok;
-      expect(m.container.querySelector('.demo-say').textContent, 'the caption explains the hold row').to.match(/^Holding Alt/);
       await settle(card());
       const xs = [...card().querySelectorAll('.q')].map(q => q.getBoundingClientRect().left);
       expect(xs[0]).to.be.below(xs[3], '1 is leftmost in rtl too');
@@ -682,14 +669,12 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('nook-desktop: an app id of its own, a Show answer button in a session, and no "your new shortcut" caption before anything is remapped', async () => {
+    it('nook-desktop: an app id of its own, and a Show answer button in a session', async () => {
       for (const k of Object.keys(localStorage)) if (k.startsWith('x3:')) localStorage.removeItem(k);
       m = await mount(nookDesktop, mode);
       const page = m.$('iframe'), doc = page.contentDocument, w = page.contentWindow, f = doc.querySelector('x3-nook-frame');
       expect(await until(() => install(doc).commands.get('quick.1') && f.root.querySelector('x3-key-hints'), 3000)).to.equal(true);
       expect(w[Symbol.for('@3sln/x3')].packages.get(doc).app, 'its own app id').to.equal('nook-desktop-demo');
-      await sleep(200);
-      expect(m.container.querySelector('.demo-say').textContent, 'the caption tells the truth on load').to.not.match(/new shortcut/);
       const reveal = doc.querySelector('#reveal');
       expect(reveal.hidden, 'nothing to reveal outside a session').to.equal(true);
       await install(doc).commands.invoke('deck.study');
@@ -797,7 +782,6 @@ for (const mode of MODES) {
       m = await mount(nook, mode);
       let page = m.$('iframe'), d = page.contentDocument, f = d.querySelector('x3-nook-frame');
       page.scrollIntoView({block: 'center'});
-      d.querySelector('[data-command="nook.toggle"]').click();
       expect(await until(() => f.matches(':state(on)')), 'on').to.equal(true);
       f.setPref({hinted: true});
       d.querySelector('li button').click(); // Read

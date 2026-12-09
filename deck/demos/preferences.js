@@ -5,21 +5,15 @@ import {cell} from '@3sln/dodo/reactive';
 
 // A reader app's preferences, as its own page (an iframe) so its stores are its own. Each preference's scope names
 // its store: `account` follows the person to every device (a store over a pretend server that answers later, or
-// refuses while offline); `device` (the default) stays on this device (localStorage). The header search finds preferences; a row operates its preference, and the
-// trailing arrow icon (the only part that navigates) opens the app's own preferences page.
+// refuses while offline); `device` (the default) stays on this device (localStorage). The header search finds
+// preferences; a linked one's arrow opens it on the app's own preferences page (here: its group, with the row flashed).
 export default driver => {
   driver.panel('Demo', (container, signal) => {
     const {frame: page, stage, bar} = deviceFrame(container, signal, {title: 'A reader app’s preferences'});
-    const {steps, narrate} = explain(container);
-    container.append(steps(
-      'Change <b>Text size</b>: the page follows at once and the row says “Saving…” until the (pretend) server answers.',
-      'Tick <b>Work offline</b> and change it again: the server refuses, the size goes back and the row says why.',
-      'Change any preference: its row gets a <b>Changed</b> mark and <b>Reset</b>. <b>Reset all</b> at the foot asks first, then offers <b>Undo</b>. Reload the page: <b>Text size</b> and <b>Justify text</b> (all your devices) keep their values.',
-      'Click or tap the words <b>Justify text</b>, here or in the search: anywhere on the row flips it.',
-      `Type <code>font</code> in the search: Enter changes Text size in the field; the arrow icon (or ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}+Enter, or → at the end of the text) opens it on the app’s own preferences page. Page tint has no link, so no icon.`,
-    ), bar, stage);
+    const {hint} = explain(container);
+    container.append(hint('Tick <b>Work offline</b>, then change <b>Text size</b>: the write fails, the size goes back and the row says why.'), bar, stage);
     stage.layout();
-    const say = narrate(), doc = page.contentDocument;
+    const doc = page.contentDocument;
     doc.documentElement.style.colorScheme = 'light dark';
 
     // The account store: the Cell protocol over a pretend server (700 ms per write; refuses while offline). The
@@ -78,19 +72,11 @@ export default driver => {
     const scheme = () => { doc.documentElement.style.colorScheme = v('theme') === 'system' ? 'light dark' : v('theme'); };
     const offs = ['size', 'justify', 'tint', 'zoom', 'margin', 'name', 'theme'].map(id => preferences.cell(id).onDirty(paint));
     offs.push(preferences.cell('theme').onDirty(scheme));
-    offs.push(preferences.cell('justify').onDirty(() => say(`Justify text is ${v('justify') ? 'on' : 'off'}: the whole row operates the preference; only its arrow icon leaves for the preferences page.`)));
     paint(); scheme();
-    offs.push(preferences.status('size').onDirty(() => {
-      const s = preferences.status('size').getValue();
-      say(s.state === 'pending' ? 'Shown at once; the synced store has not answered, so the row says “Saving…”.'
-        : s.state === 'error' ? `The write failed (${s.reason}): the size went back to what the server has, and the row says why.`
-          : 'Saved: every device that reads this store now gets the new size.');
-    }));
     // the app answers its own link: open the preference's group, bring the row into view and flash it
     const screen = doc.querySelector('x3-preferences');
     page.contentWindow.addEventListener('hashchange', async () => {
       const hash = page.contentWindow.location.hash, def = preferences.field(hash.replace('#preferences/', ''));
-      say(`The link went to ${hash}: the app’s own preferences page would open there; here the demo opens the preference and flashes its row.`);
       if (!def) return;
       if (screen.group !== def.group) screen.group = def.group;
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
