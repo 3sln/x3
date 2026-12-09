@@ -35,11 +35,16 @@ export const TOUR_CSS = `
 .x3tour-foot{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--x3-space-2);margin-block-start:var(--x3-space-2)}
 .x3tour-btns{display:flex;flex-wrap:nowrap;align-items:stretch;justify-content:flex-end;gap:var(--x3-space-2)}
 .x3tour-btns button{flex:none;padding-inline:var(--x3-space-3);white-space:nowrap}
-[data-compact]{padding:12px;gap:6px}[data-compact] .x3tour-foot{margin:0}[data-compact] .x3tour-count{display:none}[data-compact=tight] h2{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}[data-compact] .x3tour-btns{gap:6px}[data-compact] .x3tour-btns button{padding-inline:10px;gap:0;min-inline-size:0;min-block-size:44px}
+[data-compact]{padding:12px;gap:6px}[data-compact] .x3tour-foot{margin:0}[data-compact] .x3tour-count{display:none}[data-compact=tight] h2,[data-compact=bar] h2{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}[data-compact] .x3tour-btns{gap:6px}[data-compact] .x3tour-btns button{padding-inline:10px;gap:0;min-inline-size:0;min-block-size:44px}
 [data-compact] [part=back],[data-compact] [part=skip]{font-size:0}
 [data-compact] [part=back]::before{content:"\\2190";font-size:var(--x3-text-lg)}[data-compact] [part=back]:dir(rtl)::before{content:"\\2192"}
 [data-compact] [part=skip]::before{content:attr(data-short);font-size:var(--x3-text-sm)}
 .x3tour-btns [part=skip]{margin-inline-end:auto}
+.x3tour-btns [part=more]{display:none}
+[data-compact=bar] .x3tour-btns [part=more]:not([hidden]){display:block;flex:1 1 0;min-inline-size:44px;padding-inline:4px;border:0;overflow:hidden;text-overflow:ellipsis;text-align:start;font-weight:var(--x3-weight-strong)}
+[data-compact=bar] .x3tour-btns [part=more]::after{content:" \\2304"}[data-compact=bar][data-open] .x3tour-btns [part=more]::after{content:" \\2303"}
+[data-compact=bar]{padding:6px 8px}[data-compact=bar][data-nomore] [part=more]{display:none!important}
+[data-compact=bar] .x3tour-body{display:none}[data-compact=bar][data-open] .x3tour-body{display:block}
 .x3tour-count{color:var(--x3-fg-muted);font-size:var(--x3-text-xs)}
 .x3tour-btns button[hidden]{display:none}
 @keyframes x3tour-in{from{opacity:0;translate:0 calc(var(--x3-motion-scale) * 8px)}}
@@ -136,16 +141,16 @@ export function tour(ui, options = {}) {
     title.id = `${callout.id}-t`; bodyEl.id = `${callout.id}-b`; nameEl.id = `${callout.id}-n`;
     const count = el('span', 'x3tour-count', 'count');
     const btn = (cls, part) => { const b = el('button', cls, part); b.type = 'button'; return b; };
-    const bSkip = btn('x3-quiet', 'skip'), bBack = btn('x3-secondary', 'back'), bNext = btn('x3-primary', 'next');
+    const bMore = btn('x3-quiet', 'more'), bSkip = btn('x3-quiet', 'skip'), bBack = btn('x3-secondary', 'back'), bNext = btn('x3-primary', 'next');
     const foot = el('div', 'x3tour-foot', 'actions');
     const btns = el('div', 'x3tour-btns');
-    btns.append(bSkip, bBack, bNext);
+    btns.append(bMore, bSkip, bBack, bNext);
     foot.append(count, btns);
     callout.append(title, bodyEl, nameEl, foot);
     const status = el('p', 'x3-sr-only');
     status.setAttribute('role', 'status');
     shadow.append(...dims, hud, callout, status);
-    return {lease, dims, hud, callout, title, bodyEl, nameEl, count, btns, bSkip, bBack, bNext, status, panes, el};
+    return {lease, dims, hud, callout, title, bodyEl, nameEl, count, btns, bMore, bSkip, bBack, bNext, status, panes, el};
   }
 
   const last = new WeakMap();
@@ -279,7 +284,7 @@ export function tour(ui, options = {}) {
     const fm = s.far != null && measure(s.far);
     const prefer = fm ? (centre(fm.rect).y > vp.y + vp.h / 2 ? 'top' : 'bottom') : null;
     // placing it costs a layout: only when something it depends on changed
-    const key = JSON.stringify([vp.x, vp.y, vp.w, vp.h, L.rtl, L.i, anchor, obstacles, least, prefer, v.callout.textContent.length, win.getComputedStyle(v.callout).fontSize]);
+    const key = JSON.stringify([vp.x, vp.y, vp.w, vp.h, L.rtl, L.i, L.open, anchor, obstacles, least, prefer, v.callout.textContent.length, win.getComputedStyle(v.callout).fontSize]);
     if (key === L.placed) return;
     L.placed = key;
     const hit = (r, obs) => obs.some(o => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom);
@@ -304,14 +309,42 @@ export function tour(ui, options = {}) {
       if (f) { css(v.callout, {maxInlineSize: px(f.w), maxBlockSize: px(f.h)}); v.callout.setAttribute('data-compact', 'tight'); }
       return f;
     };
+    // the bar: the title (which opens the body), Skip, Back and Next on one line; where it goes is the largest empty strip, or null
+    let b0 = 0;
+    const bar = obs => {
+      css(v.callout, {maxInlineSize: '', maxBlockSize: ''});
+      v.callout.removeAttribute('data-open');
+      v.callout.setAttribute('data-compact', 'bar');
+      v.callout.removeAttribute('data-nomore');
+      if (crowded()) v.callout.setAttribute('data-nomore', ''); // a row too narrow for the title's button keeps the three buttons
+      const w = v.callout.offsetWidth, h = v.callout.offsetHeight;
+      // the tallest the target may be and leave the bar a strip: it now is, less what the strip on its roomier side lacks (hole padding, gap, margins)
+      if (anchor) b0 = Math.floor(anchor.bottom - anchor.top - 2 * pad - Math.max(0, h - Math.max(anchor.top - vp.y, vp.y + vp.h - anchor.bottom) + 16) - 2);
+      const f = fitSpot({w, h, vp, obstacles: obs, minW: w, minH: h});
+      if (!f) return null;
+      let y = f.y;
+      if (L.open) { // the body on demand: grows from the edge the bar sits on, and may cover what it covers
+        v.callout.setAttribute('data-open', '');
+        css(v.callout, {maxBlockSize: px(vp.h - 16)});
+        const oh = v.callout.offsetHeight;
+        y = f.y < vp.y + vp.h / 2 ? f.y : Math.max(vp.y + 8, f.y + f.h - oh);
+      }
+      return {x: f.x, y, w, h, covered: 0};
+    };
     let c = spot(false, obstacles);
     if (c.covered || crowded()) c = spot(true, obstacles); // short of room: the compact card (an arrow, a short Skip, tight padding)
     if (c.covered) {
       const f = fit(c, obstacles);
       if (f && (f.h >= Math.min(c.h, 120) || !least)) c = f;
-      else if (least) { // a target too big to leave room (a sheet on a small screen): what it needs to be read stays clear, the rest may be covered
-        c = spot(true, least);
-        if (c.covered) c = fit(c, least) ?? c;
+      else if (least) { // a target too big to leave room (a sheet on a small screen): a one-line bar in the free strip along the screen's edge
+        const b = bar(obstacles);
+        if (b) c = b;
+        else {
+          // no strip is big enough: the step may be asked to shrink (a sheet's height) so one fits; until it has, what the target needs to be read stays clear
+          if (s.cap && b0 > 120 && (!L.capped || b0 < L.capped)) { L.capped = b0; call(s.cap, b0); }
+          c = spot(true, least);
+          if (c.covered) c = fit(c, least) ?? c;
+        }
       }
     }
     css(v.callout, {left: px(c.x), top: px(c.y)});
@@ -370,7 +403,8 @@ export function tour(ui, options = {}) {
     const i = pick(to, dir);
     if (i >= steps.length) return finish('done');
     const s = steps[i], ac = new AbortController();
-    Object.assign(L, {i, step: s, ac, waiting: true, placed: null});
+    Object.assign(L, {i, step: s, ac, waiting: true, placed: null, open: false, capped: 0});
+    L.v.callout.removeAttribute('data-open');
     await call(s.before, ctxOf(L, s));
     if (live !== L || L.token !== token) return;
     const need = required(s);
@@ -403,6 +437,10 @@ export function tour(ui, options = {}) {
       v.callout.setAttribute('aria-describedby', [b != null && v.bodyEl.id, name && v.nameEl.id].filter(Boolean).join(' '));
       const total = steps.length, isLast = pick(L.i + 1, 1) >= total;
       v.count.textContent = T(v.callout, x => x('Step {current} of {total}', {current: ui.i18n.number(v.callout, L.i + 1), total: ui.i18n.number(v.callout, total)}));
+      v.bMore.textContent = t ?? T(v.callout, x => x('Guided tour'));
+      v.bMore.setAttribute('aria-expanded', 'false');
+      v.bMore.setAttribute('aria-controls', v.bodyEl.id);
+      v.bMore.hidden = b == null;
       v.bSkip.textContent = T(v.callout, x => x('Skip tour'));
       v.bBack.textContent = T(v.callout, x => x('Back'));
       v.bBack.setAttribute('aria-label', v.bBack.textContent); // the short forms (an arrow, 'Skip') keep the full names
@@ -463,6 +501,7 @@ export function tour(ui, options = {}) {
       const v = L.v = open();
       const sig = {signal: L.off.signal, capture: true};
       for (const type of ['keydown', 'keyup', 'keypress']) win.addEventListener(type, onKey, sig);
+      v.bMore.addEventListener('click', () => { L.open = !L.open; v.bMore.setAttribute('aria-expanded', String(L.open)); L.placed = null; }, {signal: L.off.signal});
       v.bSkip.addEventListener('click', () => finish('skipped'), {signal: L.off.signal});
       v.bBack.addEventListener('click', () => back(), {signal: L.off.signal});
       v.bNext.addEventListener('click', () => next(), {signal: L.off.signal});

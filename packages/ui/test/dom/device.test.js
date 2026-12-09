@@ -128,6 +128,23 @@ describe('device frame', () => {
       expect(Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2), 'level with the presets').to.be.below(6);
     });
 
+    it('the Width row never clips at 320 px wide, at 100% and at 200% text: the presets wrap and the label stays whole', async () => {
+      const {box, d} = await small();
+      for (const fs of ['', '200%']) {
+        d.documentElement.style.fontSize = fs;
+        await frames(3);
+        const room = box.getBoundingClientRect(), label = [...box.querySelectorAll('span')].find(x => x.textContent === 'Width');
+        for (const e of [label, ...[...box.querySelectorAll('button')].filter(b => b.offsetWidth)]) {
+          const r = e.getBoundingClientRect();
+          expect(r.left >= room.left - 0.5 && r.right <= room.right + 0.5, `${fs || '100%'}: ${e.textContent} is inside the 304 px box (${Math.round(r.left)}..${Math.round(r.right)})`).to.equal(true);
+        }
+        const presets = [...box.querySelectorAll('[role=group] button')].filter(b => /^\d+$/.test(b.textContent));
+        expect(presets.map(b => b.textContent), 'every preset is there').to.deep.equal(['320', '390', '430']);
+        expect(label.getClientRects().length, 'the word is not split').to.equal(1);
+        expect(label.scrollWidth, 'the word is not cut').to.be.at.most(label.clientWidth + 1);
+      }
+    });
+
     it('full size: Close has its own row above the device, and the whole device is scaled to fit the window', async () => {
       const {frame, stage, d, btn} = await small();
       btn('Open full size').click();
