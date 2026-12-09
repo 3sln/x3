@@ -44,6 +44,8 @@ export const source = {
   close: tr('Close'),
   cancel: tr('Cancel'),
   ok: tr('OK'),
+  agree: tr('Agree'),
+  ackFail: tr("Couldn't save your answer. Try again."),
   dismiss: tr('Dismiss'),
   undo: tr('Undo'),
   notifications: tr('Notifications'),

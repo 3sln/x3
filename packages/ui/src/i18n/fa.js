@@ -20,6 +20,8 @@ export default {
     'No results': 'نتیجه‌ای یافت نشد',
     Notifications: 'اعلان‌ها',
     OK: 'تأیید',
+    Agree: 'موافقم',
+    "Couldn't save your answer. Try again.": 'پاسخ شما ذخیره نشد. دوباره امتحان کنید.',
     Search: 'جستجو',
     'Top hit': 'بهترین نتیجه',
     Undo: 'واگرد',

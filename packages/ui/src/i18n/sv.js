@@ -21,6 +21,8 @@ export default {
     'No results': 'Inga resultat',
     Notifications: 'Aviseringar',
     OK: 'OK',
+    Agree: 'Godkänn',
+    "Couldn't save your answer. Try again.": 'Det gick inte att spara ditt svar. Försök igen.',
     Search: 'Sök',
     'Top hit': 'Bästa träff',
     Undo: 'Ångra',

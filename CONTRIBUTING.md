@@ -75,6 +75,10 @@ Cards document what a thing is and how to use it.
 
 Core keeps programmer-error checks (argument validation, console warnings) behind `import {DEV} from '#dev'`. It resolves to `src/internal/dev.js` under the `development` condition and to a constant `false` otherwise, so bundlers remove the checks. Anything an app needs at run time (errors from a failed load, `keys.validate`) must not sit behind `DEV`.
 
+## Things a person accepts once
+
+Anything a person must see or accept once (a privacy notice, terms, a first-use explanation) is a one-time acknowledgement through `ui.acknowledge(id, {text, version})`, asked when it first matters (feedback's `notice` asks on the first Send), never a permanent line of UI. A composition that needs one takes the text as an option and passes it through; the decision reaches the app as the `x3ui-acknowledge` event and `record`. A hint that only points the way is not an acceptance: the nook's first-run hint stays a dismissable hint.
+
 ## Library strings
 
 Every word the library shows (text, `aria-label`, `title`, placeholders, live-region and status text, reasons) goes through `i18n.for(el, 'x3ui…')` or `i18n.text`/`i18n.cell`, never a bare literal. A reason or label that is built in a DOM-free module carries its message id (see `adaptive-fields/schema.js`) and is translated where it is shown.
@@ -102,7 +106,7 @@ Prefixes and naming are in [Conventions](deck/conventions.md). Also:
 
 - Icon keys are semantic, never glyph names.
 - No product names in shared tokens (`--x3-overlay-inset-bottom`, not a nook token).
-- `ui.flags`, `ui.bindings`, `ui.commands`, `ui.prefs`, `ui.layers`, `ui.place`, `ui.motion`, `ui.icons` and the `--x3-*` tokens are stable API. Announce any rename or removal.
+- `ui.flags`, `ui.bindings`, `ui.commands`, `ui.prefs`, `ui.acknowledge`, `ui.layers`, `ui.place`, `ui.motion`, `ui.icons` and the `--x3-*` tokens are stable API. Announce any rename or removal.
 
 ## Nook lab
 

@@ -20,6 +20,8 @@ export default {
     "No results": "لا توجد نتائج",
     "Notifications": "الإشعارات",
     "OK": "حسنًا",
+    "Agree": "موافق",
+    "Couldn't save your answer. Try again.": "تعذّر حفظ إجابتك. حاول مرة أخرى.",
     "Search": "بحث",
     "Top hit": "أفضل نتيجة",
     "Undo": "تراجع",

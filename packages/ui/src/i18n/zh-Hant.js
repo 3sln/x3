@@ -19,6 +19,8 @@ export default {
     'No results': '沒有結果',
     Notifications: '通知',
     OK: '好',
+    Agree: '同意',
+    "Couldn't save your answer. Try again.": '無法儲存你的回答。請再試一次。',
     Search: '搜尋',
     'Top hit': '最佳結果',
     Undo: '還原',

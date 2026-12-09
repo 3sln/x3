@@ -19,6 +19,8 @@ export default {
     'No results': 'Нет результатов',
     Notifications: 'Уведомления',
     OK: 'ОК',
+    Agree: 'Принимаю',
+    "Couldn't save your answer. Try again.": 'Не удалось сохранить ваш ответ. Попробуйте ещё раз.',
     Search: 'Поиск',
     'Top hit': 'Лучший результат',
     Undo: 'Отменить',

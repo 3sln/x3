@@ -13,6 +13,7 @@ import {backStep} from '../../internal/back.js';
 import {overlay} from '../../internal/overlay.js';
 
 const P = 'x3ui-popover.x3fb';
+const NOTICE = 'feedback.notice'; // the acknowledgement id of the app's notice
 export const FEEDBACK_CSS = `
 ${P}{--x3ui-popover-max-inline-size:24rem}${P}:not(:state(sheet)){inline-size:24rem}
 ${P}:state(free){inset:12dvh 0 auto;margin:0 auto;max-block-size:calc(var(--x3-vv-height,100dvh) - 12dvh - var(--x3-space-4))}
@@ -377,6 +378,7 @@ export function mount(ui, o, api) {
     viewport: {width: win.innerWidth, height: win.innerHeight, pixelRatio: win.devicePixelRatio}, time: new Date().toISOString(),
   };
 
+  let acking = false, noticed = null; // noticed: this session's acceptance (the stored one wins)
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (busy) return;
@@ -388,6 +390,12 @@ export function mount(ui, o, api) {
       return focusTo(text);
     }
     describe(false); setErr(textErr, '');
+    if (o.notice) { // the app's notice is accepted once, before the first send; declined, the draft stays and nothing is sent
+      if (acking) return;
+      acking = true;
+      try { if (!(await ui.acknowledge(NOTICE, {...o.notice, onDecide: d => { if (d.accepted) noticed = d; o.notice.onDecide?.(d); }}))) return; } finally { acking = false; }
+      if (busy || life.aborted) return;
+    }
     const c = op = new AbortController();
     life.addEventListener('abort', () => c.abort(), {once: true});
     busy = true; paint();
@@ -395,7 +403,8 @@ export function mount(ui, o, api) {
     changed(true); // the draft is on disk before the attempt
     const sent = entries.slice(), sentText = text.value;
     try {
-      await o.submit({type, message, attachments: sent.map(x => ({kind: x.kind, file: x.file})), context: context()}, {signal: c.signal});
+      const ack = o.notice && (ui.prefs.cell(`ack.${NOTICE}`).getValue() ?? noticed), ctx = context();
+      await o.submit({type, message, attachments: sent.map(x => ({kind: x.kind, file: x.file})), context: ack ? {...ctx, notice: {id: NOTICE, version: ack.version, hash: ack.hash}} : ctx}, {signal: c.signal});
       if (c.signal.aborted) return;
       const n = await settle(sent, sentText);
       if (c.signal.aborted) return;

@@ -21,6 +21,8 @@ export default {
     'No results': 'Nenhum resultado',
     Notifications: 'Notificações',
     OK: 'OK',
+    Agree: 'Concordo',
+    "Couldn't save your answer. Try again.": 'Não foi possível salvar sua resposta. Tente novamente.',
     Search: 'Pesquisar',
     'Top hit': 'Melhor resultado',
     Undo: 'Desfazer',

@@ -19,6 +19,8 @@ export default {
     'No results': 'Không có kết quả',
     Notifications: 'Thông báo',
     OK: 'OK',
+    Agree: 'Đồng ý',
+    "Couldn't save your answer. Try again.": 'Không lưu được câu trả lời của bạn. Hãy thử lại.',
     Search: 'Tìm kiếm',
     'Top hit': 'Kết quả hàng đầu',
     Undo: 'Hoàn tác',

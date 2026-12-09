@@ -13,6 +13,7 @@ import pt from './pt.js';
 const PT = {
   x3ui: {
     Dismiss: 'Ignorar',
+    "Couldn't save your answer. Try again.": 'Não foi possível guardar a sua resposta. Tente novamente.',
   },
   'x3ui.command-palette': {
     '{keys} adds a shortcut to the highlighted command': '{keys} adiciona um atalho ao comando realçado',

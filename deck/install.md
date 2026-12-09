@@ -63,7 +63,7 @@ The [feedback](./?c=%2Ffeedback.md) draft lives in IndexedDB under `x3ui:v1:app:
 | `ui.layers` | Open-overlay stack: `depth, top, all, modal, topModal, blocking, contains(node), isSurface(node), push(el, {modal, passive, container, surface}), remove(el), observe(shadowRoot)`, plus a `change` event ([Place and layers](./?c=%2Fplace-layers.md)) |
 | `ui.place(el, anchorOrPoint, opts)` | Viewport-aware placement; returns `{side, x, y, maxInline, maxBlock, flipped}`, or `null` when the anchor is gone or hidden |
 | `ui.dialog(dialogEl, {presentation})` | Enhances a native `<dialog>`; `show()` resolves with its return value |
-| `ui.confirm(...)`, `ui.contextMenu(...)` | Helpers. `contextMenu` returns a disposer and supports delegation with `for: '.row'` |
+| `ui.confirm(...)`, `ui.acknowledge(id, ...)`, `ui.contextMenu(...)` | Helpers ([Dialog and confirm](./?c=%2Fdialog.md)). `contextMenu` returns a disposer and supports delegation with `for: '.row'` |
 | `ui.tooltips` | The tooltip controller (`hide()`); absent with `tooltips: false` or `elements: false` ([Tooltips](./?c=%2Ftooltip.md)) |
 | `ui.env()`, `ui.breakpoints` | `{touch, hover, compact, expanded, reducedMotion}`; `{compact: 640, expanded: 1024}` |
 | `ui.mq(query)` | `matchMedia` for the input queries (`pointer`, `any-pointer`, `hover`): with `input: 'touch'` they answer for a finger. Components ask this, not `matchMedia` |

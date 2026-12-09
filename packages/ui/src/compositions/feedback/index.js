@@ -16,7 +16,9 @@ export const KEYS = ['Alt+Shift+F'];
  * `accept` (file picker hint), `maxFiles` (5), `maxFileBytes` (10 MiB), `types` (`[{value, label, placeholder?, default?}]`),
  * `context` (object or function for `report.context`), `attachments: false`, `successMessage`,
  * `toast` (the toast driver: success is a toast instead of an in-form message),
- * `shortcuts` (default Alt+Shift+F, `false` for none), `share: false` (do not watch for files shared from the system share sheet).
+ * `shortcuts` (default Alt+Shift+F, `false` for none), `share: false` (do not watch for files shared from the system share sheet),
+ * `notice` (`{text, title?, version?, accept?, decline?, record?, onDecide?, scope?}`: accepted once through `ui.acknowledge`
+ * before the first send; the report's `context.notice` is then `{id, version, hash}`).
  */
 export function install(ui, options = {}) {
   return single('feedback', ui, options, () => create(ui, options));

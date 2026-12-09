@@ -21,6 +21,8 @@ export default {
     'No results': 'Geen resultaten',
     Notifications: 'Meldingen',
     OK: 'OK',
+    Agree: 'Akkoord',
+    "Couldn't save your answer. Try again.": 'Je antwoord kon niet worden opgeslagen. Probeer het opnieuw.',
     Search: 'Zoeken',
     'Top hit': 'Topresultaat',
     Undo: 'Ongedaan maken',

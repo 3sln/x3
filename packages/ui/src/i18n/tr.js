@@ -21,6 +21,8 @@ export default {
     'No results': 'Sonuç yok',
     Notifications: 'Bildirimler',
     OK: 'Tamam',
+    Agree: 'Kabul ediyorum',
+    "Couldn't save your answer. Try again.": 'Yanıtınız kaydedilemedi. Tekrar deneyin.',
     Search: 'Ara',
     'Top hit': 'En iyi sonuç',
     Undo: 'Geri al',

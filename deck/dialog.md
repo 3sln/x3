@@ -1,13 +1,13 @@
 ---
 title: Dialog and confirm
-summary: "ui.dialog() and <x3ui-dialog> enhance a native <dialog> with a mobile bottom sheet and a promise result; ui.confirm() asks a yes/no question."
+summary: "ui.dialog() and <x3ui-dialog> enhance a native <dialog> with a mobile bottom sheet and a promise result; ui.confirm() asks a yes/no question; ui.acknowledge() asks once for agreement to a notice."
 tags: [core]
 slug: dialog
 ---
 
 # Dialog and confirm
 
-Write a native `<dialog>` and enhance it with `ui.dialog()` or `<x3ui-dialog>`, which add a bottom sheet on small screens, drag to dismiss and a promise for the result. `<form method="dialog">`, `autofocus` and `returnValue` keep their native behaviour. For a yes/no question use `ui.confirm()`.
+Write a native `<dialog>` and enhance it with `ui.dialog()` or `<x3ui-dialog>`, which add a bottom sheet on small screens, drag to dismiss and a promise for the result. `<form method="dialog">`, `autofocus` and `returnValue` keep their native behaviour. For a yes/no question use `ui.confirm()`; for something a person must accept once, `ui.acknowledge()`.
 
 <deck-demo id="x3ui-dialog" src="/demos/dialog.js"></deck-demo>
 
@@ -66,3 +66,40 @@ Resolves `true` on confirm and `false` on cancel, Escape or a scrim click. It is
 | `danger` | Styles the confirm button as destructive and puts initial focus on **Cancel** |
 
 It works when called from inside another open dialog. On a sheet its two buttons fill the row. Focus returns to the button that asked; if your answer hides or removes that button (a deleted row), focus moves to the first visible control of the nearest ancestor that has one (through shadow roots), never to `<body>`.
+
+## ui.acknowledge
+
+For anything a person must see or accept once (a privacy notice, terms, a first-use explanation). The first call asks in a small modal; once accepted, every later call resolves `true` at once with no UI.
+
+```js
+if (!(await ui.acknowledge('sync.terms', {title: 'Sync', text: 'Your notes are stored on our servers.', version: 2}))) return;
+```
+
+| Option | Meaning |
+|---|---|
+| `text` | The notice; a string or `tr => message`. Line breaks show |
+| `title` | Optional heading; a string or `tr => message` |
+| `accept`, `decline` | Button labels. Default the translated "Agree" and "Cancel" |
+| `version` | What was accepted (default `1`). A different version asks again |
+| `scope` | The preferences store the answer lives in. Default the default scope |
+| `record(detail)` | Awaited before an acceptance is stored. If it throws, the modal stays open and says "Couldn't save your answer. Try again." |
+| `onDecide(detail)` | Called with every decision |
+
+- **Accept** resolves `true`. **Decline**, Escape or the scrim resolve `false`, and the next call asks again.
+- It is a sheet on a phone and a centred dialog elsewhere. Concurrent calls with one id share one modal.
+- The answer is the preference `ack.<id>` in [`ui.prefs`](./?c=%2Fpreferences.md), `{version, hash}`. It is unlisted: never in the preferences screen or its search. To ask again, remove it from its store (`ui.prefs.stores.local.set('ack.<id>', undefined)` for the built-in one).
+
+Every decision fires `x3ui-acknowledge` on the document (it bubbles and is composed), and `onDecide` and `record` get the same `detail`:
+
+| Field | Meaning |
+|---|---|
+| `id`, `version` | As passed |
+| `accepted` | `true` for accept; `false` for decline, Escape or the scrim |
+| `text`, `title`, `accept` | The exact strings shown, translated (`title` is null without one) |
+| `locale` | The locale they were shown in |
+| `hash` | SHA-256 of `text`, as hex; null where the page has no `crypto.subtle` (an insecure origin) |
+| `time` | ISO timestamp |
+
+```js
+ui.acknowledge('privacy', {text: tr => tr('We keep your email to reply.'), record: d => fetch('/consent', {method: 'POST', body: JSON.stringify(d)}).then(r => { if (!r.ok) throw r; })});
+```

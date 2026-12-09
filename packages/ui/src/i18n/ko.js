@@ -20,6 +20,8 @@ export default {
     'No results': '결과 없음',
     Notifications: '알림',
     OK: '확인',
+    Agree: '동의',
+    "Couldn't save your answer. Try again.": '응답을 저장하지 못했습니다. 다시 시도하세요.',
     Search: '검색',
     'Top hit': '가장 일치하는 항목',
     Undo: '실행 취소',

@@ -21,6 +21,8 @@ export default {
     'No results': 'কোনও ফলাফল নেই',
     Notifications: 'বিজ্ঞপ্তি',
     OK: 'ঠিক আছে',
+    Agree: 'সম্মত',
+    "Couldn't save your answer. Try again.": 'আপনার উত্তর সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
     Search: 'সার্চ করুন',
     'Top hit': 'সেরা ফলাফল',
     Undo: 'আগের অবস্থায় ফেরান',

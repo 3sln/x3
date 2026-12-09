@@ -20,6 +20,8 @@ export default {
     'No results': 'कोई नतीजा नहीं मिला',
     Notifications: 'सूचनाएं',
     OK: 'ठीक है',
+    Agree: 'सहमत हूँ',
+    "Couldn't save your answer. Try again.": 'आपका जवाब सहेजा नहीं जा सका। फिर से कोशिश करें।',
     Search: 'खोजें',
     'Top hit': 'सबसे सही नतीजा',
     Undo: 'पहले जैसा करें',

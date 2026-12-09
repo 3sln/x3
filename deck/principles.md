@@ -30,6 +30,8 @@ slug: principles
 
 **Moving up a level.** Move an action up only if it is used in most sessions of the view *and* hiding it would break a flow while looking at the content. Never promote an action because it is important: destructive actions move *down*, behind a confirmation or into L3. Where L1 has a limit, set `data-priority` and let the width decide. Don't write a breakpoint per button.
 
+**Once, then never again.** Anything a person must see or accept once (a privacy notice, terms, a first-use explanation) is a one-time acknowledgement through [`ui.acknowledge`](./?c=%2Fdialog.md), asked when it first matters, never a permanent line of UI. A hint that only points the way, such as the nook's first-run hint, is not an acceptance: it stays a dismissable hint.
+
 **Two doors.** Every hidden action has a visible way in (overflow button, row button, tab) and, on desktop, a keyboard shortcut or palette entry. Long-press and right-click are shortcuts, never the only way in.
 
 ## Do and avoid
@@ -44,6 +46,7 @@ slug: principles
 | A `<details>` menu that opens off-screen | `x3ui-menu`, which flips, shifts and caps height to the visual viewport |
 | Actions that cannot be taken yet | Render them when they can be (ratings appear after the answer is revealed) |
 | A disabled "coming soon" control | Nothing, until the feature exists |
+| A permanent line of small print ("By sending you agree…") | `ui.acknowledge` the first time it matters |
 | Hand-written outside-click, Escape and arrow handling | `popover="auto"` for light dismiss and Escape, `x3ui-menu` for arrow keys |
 | A keydown switch per app | [Key bindings](./?c=%2Fkey-bindings.md) driver bindings, which handle editable targets, IME and key repeat |
 

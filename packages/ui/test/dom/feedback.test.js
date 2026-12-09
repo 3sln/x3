@@ -159,6 +159,57 @@ describe('@3sln/ui/feedback', () => {
     expect(await until(() => !shown(d))).to.equal(true);
   });
 
+  describe('a notice', () => {
+    const ACK = `x3ui:v1:app:${ui.app}:preferences:ack.feedback.notice`;
+    const ask = () => document.querySelector('dialog[open]');
+    beforeEach(() => localStorage.removeItem(ACK));
+    afterEach(() => localStorage.removeItem(ACK));
+
+    it('asks on the first send only (not on open), then sends with the acceptance in the context; never asks again', async () => {
+      const {fb, d, reports} = await make({notice: {text: 'Reports go to the support team.', version: 3}});
+      await sleep(60);
+      expect(ask(), 'not on open').to.equal(null);
+      type(d, 'It breaks');
+      sendBtn(d).click();
+      expect(await until(ask)).to.be.ok;
+      expect(ask().textContent).to.include('Reports go to the support team.');
+      expect(reports, 'nothing sent before the answer').to.have.length(0);
+      [...ask().querySelectorAll('button')].find(b => b.textContent === 'Agree').click();
+      expect(await until(() => reports.length === 1)).to.equal(true);
+      const hash = JSON.parse(localStorage.getItem(ACK)).hash;
+      expect(hash).to.match(/^[0-9a-f]{64}$/);
+      expect(reports[0].context.notice).to.deep.equal({id: 'feedback.notice', version: 3, hash});
+      expect(reports[0].context.url, 'the default context stays').to.equal(location.href);
+      btn(d, 'Done').click();
+      await until(() => !shown(d));
+      await fb.open();
+      type(d, 'Again');
+      await send(d);
+      expect(await until(() => reports.length === 2)).to.equal(true);
+      expect(ask(), 'never asks again').to.equal(null);
+      expect(reports[1].context.notice).to.deep.equal({id: 'feedback.notice', version: 3, hash});
+    });
+
+    it('declining sends nothing and keeps the draft; the next send asks again', async () => {
+      const {d, reports} = await make({notice: {text: 'Reports go to the support team.'}});
+      type(d, 'Keep me');
+      sendBtn(d).click();
+      expect(await until(ask)).to.be.ok;
+      [...ask().querySelectorAll('button')].find(b => b.textContent === 'Cancel').click();
+      await until(() => !ask());
+      await sleep(60);
+      expect(reports).to.have.length(0);
+      expect(box(d).value).to.equal('Keep me');
+      expect(shown(d), 'the composer stays open').to.equal(true);
+      expect(localStorage.getItem(ACK)).to.equal(null);
+      sendBtn(d).click();
+      expect(await until(ask), 'asks again').to.be.ok;
+      [...ask().querySelectorAll('button')].find(b => b.textContent === 'Agree').click();
+      expect(await until(() => reports.length === 1)).to.equal(true);
+      expect(reports[0].message).to.equal('Keep me');
+    });
+  });
+
   it('the default context is the page address, title, language and window size', async () => {
     const {d, reports} = await make();
     type(d, 'hi');

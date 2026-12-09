@@ -21,6 +21,8 @@ export default {
     'No results': '結果なし',
     Notifications: '通知',
     OK: 'OK',
+    Agree: '同意する',
+    "Couldn't save your answer. Try again.": '回答を保存できませんでした。もう一度お試しください。',
     Search: '検索',
     'Top hit': 'トップヒット',
     Undo: '取り消す',

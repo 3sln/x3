@@ -20,6 +20,8 @@ export default {
     'No results': 'Tidak ada hasil',
     Notifications: 'Notifikasi',
     OK: 'OK',
+    Agree: 'Setuju',
+    "Couldn't save your answer. Try again.": 'Jawaban Anda tidak dapat disimpan. Coba lagi.',
     Search: 'Cari',
     'Top hit': 'Hasil teratas',
     Undo: 'Urungkan',

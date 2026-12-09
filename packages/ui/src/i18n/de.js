@@ -20,6 +20,8 @@ export default {
     'No results': 'Keine Ergebnisse',
     Notifications: 'Mitteilungen',
     OK: 'OK',
+    Agree: 'Zustimmen',
+    "Couldn't save your answer. Try again.": 'Deine Antwort konnte nicht gespeichert werden. Versuch es noch mal.',
     Search: 'Suchen',
     'Top hit': 'Top-Treffer',
     Undo: 'Rückgängig',

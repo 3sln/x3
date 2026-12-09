@@ -1,4 +1,4 @@
-// ui.dialog(el), <x3ui-dialog> and ui.confirm().
+// ui.dialog(el), <x3ui-dialog>, ui.confirm() and ui.acknowledge().
 //
 // Dialogs are the native light-DOM <dialog>, styled by the base sheet; this module only
 // enhances one: `data-presentation` (a native element cannot carry custom states) resolved at
@@ -8,7 +8,7 @@
 import {uiOf} from './popover.js';
 import {focusTo, byKey} from './focus.js';
 
-/** The dialog API for one package: `dialog(el, opts)` and `confirm(opts)` (loaded on first use). */
+/** The dialog API for one package: `dialog(el, opts)`, and `confirm(opts)` and `acknowledge(id, opts)` (loaded on first use). */
 export function createDialogs(ui) {
   const win = ui.win, doc = ui.doc;
   const handles = new WeakMap();
@@ -88,7 +88,7 @@ export function createDialogs(ui) {
   }
 
   const dispose = () => { for (const d of [...disposers]) d(); };
-  return {dialog: Object.assign(dialog, {dispose}), confirm: opts => import('./confirm.js').then(m => m.confirm(ui, dialog, opts))};
+  return {dialog: Object.assign(dialog, {dispose}), confirm: (...a) => import('./confirm.js').then(m => m.confirm(ui, dialog, ...a)), acknowledge: (...a) => import('./confirm.js').then(m => m.acknowledge(ui, dialog, ...a))};
 }
 
 export function makeDialog(win) {

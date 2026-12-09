@@ -377,7 +377,8 @@ for (const mode of MODES) {
       expect(errors).to.deep.equal([]);
     });
 
-    it('feedback: the form opens from the app, sends the report to submit, and keeps the draft when sending fails', async () => {
+    it('feedback: the form opens from the app, asks for its notice once, sends the report to submit, and keeps the draft when sending fails', async () => {
+      for (const k of Object.keys(localStorage)) if (k.endsWith(':preferences:ack.feedback.notice')) localStorage.removeItem(k);
       m = await mount(feedbackDemo, mode);
       m.$('#open').click();
       const dlg = await (async () => { await until(() => document.querySelector('x3ui-popover.x3fb:popover-open')); return document.querySelector('x3ui-popover.x3fb'); })();
@@ -388,12 +389,18 @@ for (const mode of MODES) {
       dlg.querySelector('textarea').value = 'It broke';
       dlg.querySelector('textarea').dispatchEvent(new Event('input'));
       dlg.querySelector('.x3fb-send').click();
+      expect(await until(() => document.querySelector('dialog[open]')), 'the first send asks for the notice').to.be.ok;
+      const notice = document.querySelector('dialog[open]');
+      [...notice.querySelectorAll('button')].find(b => b.textContent === 'Agree').click();
       expect(await until(() => dlg.querySelector('[id$="-fe"]')?.textContent)).to.be.ok;
       expect(dlg.querySelector('textarea').value).to.equal('It broke');
       m.$('#down').checked = false;
       dlg.querySelector('.x3fb-send').click();
       expect(await until(() => !m.$('#report').hidden, 3000)).to.equal(true);
-      expect(JSON.parse(m.$('#report').textContent).message).to.equal('It broke');
+      expect(document.querySelector('dialog[open]'), 'never asks again').to.equal(null);
+      const report = JSON.parse(m.$('#report').textContent);
+      expect(report.message).to.equal('It broke');
+      expect(report.context.notice).to.include({id: 'feedback.notice', version: 1});
       [...dlg.querySelectorAll('.x3fb-ok button')].at(-1).click();
       expect(errors).to.deep.equal([]);
     });

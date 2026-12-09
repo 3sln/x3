@@ -1,9 +1,11 @@
 {
   "x3ui": {
+    "Agree": null,
     "App": null,
     "Cancel": null,
     "Close": null,
     "Commands": null,
+    "Couldn't save your answer. Try again.": null,
     "Dismiss": null,
     "General": null,
     "Menu": null,

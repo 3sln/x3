@@ -21,6 +21,8 @@ export default {
     "No results": "אין תוצאות",
     "Notifications": "התראות",
     "OK": "אישור",
+    "Agree": "הסכמה",
+    "Couldn't save your answer. Try again.": "לא ניתן היה לשמור את התשובה. יש לנסות שוב.",
     "Search": "חיפוש",
     "Top hit": "התוצאה המובילה",
     "Undo": "ביטול פעולה",

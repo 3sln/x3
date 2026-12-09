@@ -1,6 +1,6 @@
 // Registers the baseline overlays through install()'s seams (D036): their sheets, their custom
 // elements (defined per window from that window's own HTMLElement) and the services
-// `ui.dialog`, `ui.confirm`, `ui.contextMenu` and `ui.tooltips`. Imported by install.js for its
+// `ui.dialog`, `ui.confirm`, `ui.acknowledge`, `ui.contextMenu` and `ui.tooltips`. Imported by install.js for its
 // side effect; the package marks this file as the only one with side effects.
 import {registerSheet, registerElements, registerService} from './registry.js';
 import {POPOVER_CSS, makePopover} from './popover.js';
@@ -20,9 +20,10 @@ registerElements((ui, win) => {
   win.customElements.define('x3ui-tooltip', makeTooltip(win));
 });
 
-const dialogs = new WeakMap(); // ui -> {dialog, confirm}
+const dialogs = new WeakMap(); // ui -> {dialog, confirm, acknowledge}
 const of = ui => dialogs.get(ui) ?? dialogs.set(ui, createDialogs(ui)).get(ui);
 registerService('dialog', ui => of(ui).dialog);
 registerService('confirm', ui => of(ui).confirm);
+registerService('acknowledge', ui => of(ui).acknowledge);
 registerService('contextMenu', ui => (target, menu, options) => contextMenu(ui, target, menu, options));
 registerService('tooltips', (ui, options) => (options.tooltips === false || options.elements === false ? undefined : startTooltips(ui)));

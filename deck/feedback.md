@@ -44,6 +44,7 @@ fb.open({anchor: button});   // placed at the button that opened it
 | `toast` | The [toast](./?c=%2Ftoast.md) driver: success is a toast and the composer closes | success shows in the composer |
 | `shortcuts` | Keys for `feedback.open`; `false` for none | `['Alt+Shift+F']` |
 | `share` | `false` to ignore files shared to the app (see Screenshots shared from Android) | watch for them |
+| `notice` | A notice people agree to once, before their first send: `{text, version?, title?, accept?, decline?, record?, onDecide?}` (see A notice) | none |
 
 Driver members: `open({anchor})` (a promise; the composer loads on first use; `anchor` is the element it opens at on desktop), `close()`, `addToDraft(files, {kind})`, `drainShared()`, `isOpen`, `capturing`, `persistent`, `surface` (the composer's `<x3ui-popover>` once opened) and `dispose()`. Disposing aborts a pending submit or capture, releases the screenshots and removes the composer.
 
@@ -58,6 +59,8 @@ Driver members: `open({anchor})` (a promise; the composer loads on first use; `a
 }
 ```
 
+Once a `notice` has been accepted, `context` also has `notice: {id: 'feedback.notice', version, hash}`.
+
 `kind` is `screenshot` for images from a capture or **Screenshot**, and `file` for **File**. `type` is null when the app defines no kinds or none is chosen: a kind is optional.
 
 ## What people see
@@ -71,6 +74,14 @@ Driver members: `open({anchor})` (a promise; the composer loads on first use; `a
 - **On a phone** (and in touch mode) it is a bottom sheet with only the grip, the chips, the strip and the box, right above the keyboard and only as tall as its content. Opening it focuses the box, which brings up the keyboard. **Discard draft** is the last item of the (+) menu while there is a draft.
 - **Closing.** Escape, Android Back, a click outside and, on a phone, the grip close it and keep the draft; on a phone a press outside closes it only while it is empty. Focus returns to the anchor. Closing with a draft says "Draft saved." (a toast with the `toast` driver; else a screen-reader announcement, so pass `toast`). **Discard draft** asks first, then clears the composer.
 - Success shows a thank-you with **Done**, or a toast when you pass `toast`. If the composer is closed while a send is in flight, the result still arrives: a toast, else the composer reopens on the thank-you or the error.
+
+## A notice
+
+Pass `notice` when people must agree to something before their feedback is sent (where it goes, what it includes). The first Send asks with [`ui.acknowledge`](./?c=%2Fdialog.md) (id `feedback.notice`); after they agree it never asks again until you change `version`. If they decline, nothing is sent and the draft stays. Opening the composer and typing never wait for it.
+
+```js
+feedback.install(ui, {submit, notice: {text: 'Your message goes to our support team with this page\'s address.', version: 1}});
+```
 
 ## The draft
 

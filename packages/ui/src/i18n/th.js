@@ -19,6 +19,8 @@ export default {
     'No results': 'ไม่พบผลลัพธ์',
     Notifications: 'การแจ้งเตือน',
     OK: 'ตกลง',
+    Agree: 'ยอมรับ',
+    "Couldn't save your answer. Try again.": 'บันทึกคำตอบไม่สำเร็จ ลองอีกครั้ง',
     Search: 'ค้นหา',
     'Top hit': 'ผลลัพธ์ที่ตรงที่สุด',
     Undo: 'เลิกทำ',
