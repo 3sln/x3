@@ -30,6 +30,8 @@ const STATIC_TOKENS = `--x3-font-sans:${FONT.sans};--x3-font-serif:${FONT.serif}
 --x3-shadow-2:0 1px 2px color-mix(in oklch,var(--x3-shadow-color) 10%,transparent),0 6px 16px color-mix(in oklch,var(--x3-shadow-color) 14%,transparent);
 --x3-shadow-3:0 2px 4px color-mix(in oklch,var(--x3-shadow-color) 8%,transparent),0 14px 32px color-mix(in oklch,var(--x3-shadow-color) 18%,transparent);
 --x3-shadow-4:0 4px 8px color-mix(in oklch,var(--x3-shadow-color) 8%,transparent),0 24px 60px color-mix(in oklch,var(--x3-shadow-color) 26%,transparent);
+--x3-tint:color-mix(in oklch,currentColor 10%,transparent);--x3-underline:color-mix(in oklch,currentColor 45%,transparent);
+--x3-fg-disabled:color-mix(in oklab,var(--x3-fg-muted) 45%,transparent);--x3-inverse-hover:color-mix(in oklch,var(--x3-fg-inverse) 12%,transparent);
 --x3-elevation-raised:var(--x3-shadow-1);--x3-elevation-float:var(--x3-shadow-2);
 --x3-elevation-sheet:var(--x3-shadow-3);--x3-elevation-modal:var(--x3-shadow-4);
 --x3-duration-1:80ms;--x3-duration-2:140ms;--x3-duration-3:220ms;--x3-duration-4:320ms;--x3-duration-5:480ms;
@@ -76,12 +78,18 @@ export const DENSITY_DERIVED = `--x3-control-h:calc(2.5rem + .5rem * var(--x3-de
 /** The density rule, for the base layer or any shadow root. */
 export const densityCss = () => `:where(*,:host){${DENSITY_DERIVED}}`;
 
+// Whether the browser parses custom-property style queries; one that does not keeps its hover styles (and loses only the touch-mode guard). Not a browser (SSR): assume it does.
+const SQ = typeof CSSStyleSheet == 'undefined' || (() => { try { new CSSStyleSheet().insertRule('@container style(--a:b){}'); return true; } catch { return false; } })();
+
 /**
  * The x3.tokens layer: static scales, the baked default theme, and the input/preference
  * defaults. Starts with the layer order so any subset a shadow root adopts orders correctly.
  */
 /** A hover style: only where something hovers (`@media (hover:hover)`, so a tap leaves no sticky hover) and not in touch mode (`install(doc, {input: 'touch'})` sets `--x3-input`, which reaches shadow roots). */
-export const hover = css => `@media (hover:hover){@container not style(--x3-input:touch){${css}}}`;
+export const hover = (css, sq = SQ) => `@media (hover:hover){${sq ? `@container not style(--x3-input:touch){${css}}` : css}}`;
+
+/** A touch style: where the media query holds (default a coarse pointer) or in touch mode, which a media query cannot see. */
+export const touch = (css, media = '(pointer:coarse)', sq = SQ) => `@media ${media}{${css}}${sq ? `@container style(--x3-input:touch){${css}}` : ''}`;
 
 export const tokensCss = () => `${LAYERS}@layer x3.tokens{:root{${STATIC_TOKENS}${DEFAULT_DECLS}${INHERITED_DEFAULTS}}
 @media (pointer:coarse){:root{--x3-density:1;--x3-hit:2.75rem}}

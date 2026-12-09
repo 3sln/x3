@@ -32,6 +32,7 @@ Colour ramps (11 steps per hue) are not emitted as CSS by default. Get them from
 | Text | `--x3-fg`, `--x3-fg-muted`, `--x3-fg-subtle`, `--x3-fg-inverse`, `--x3-fg-inverse-muted` | Main, secondary, tertiary, and text on `surface-inverse` |
 | Lines | `--x3-line`, `--x3-line-strong` | Separators; field borders |
 | State | `--x3-state-hover`, `--x3-state-press` | Translucent overlays for hover and press |
+| Tints | `--x3-tint`, `--x3-underline`, `--x3-fg-disabled`, `--x3-inverse-hover` | Mixes of the current or muted text colour: a keycap on a button, a link underline, a disabled quiet button, a hovered toast button |
 | Accent | `--x3-accent`, `-hover`, `-ink`, `-text`, `-graphic`, `-soft`, `-soft-ink`, `--x3-focus` | Fill; label on the fill; links and accent text; bars, rings, toggles and `accent-color`; selected chips and rows (and their text); the focus ring |
 | Status | `--x3-danger-text` / `-soft`, `--x3-warning-…`, `--x3-success-…`, `--x3-info-…` (same pair), `--x3-danger`, `--x3-danger-ink` | Message text on its tinted background; the destructive fill and its label |
 | Effects | `--x3-shadow-color`, `--x3-scrim`, `--x3-edge-light` | Shadow tint, modal scrim, the top edge on dark surfaces |

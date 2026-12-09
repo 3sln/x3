@@ -1,7 +1,7 @@
 // The x3 sheets that are plain text (D004): `norm` and `base`, each opening with the full
 // layer-order statement so any subset a shadow root adopts orders correctly. DOM-free, so the
 // SSR entry emits exactly the strings install() constructs sheets from.
-import {LAYERS, densityCss, tokensCss, hover} from './tokens.js';
+import {LAYERS, densityCss, tokensCss, hover, touch} from './tokens.js';
 import {animCss} from './motion.js';
 
 // Custom-element hosts position only; their surfaces live on an inner part. The native-overlay
@@ -62,12 +62,12 @@ const BASE = `@layer x3.base{
     border-radius:var(--x3-radius-1);box-shadow:inset 0 -1px 0 var(--x3-line);direction:ltr;}
   :where(hr){border-color:var(--x3-line);}
   :where([role^=menuitem]) kbd{margin-inline-start:auto;}
-  @media not (any-pointer:fine){:where(button,[role=menuitem]) kbd{display:none}}
+  ${touch(':where(button,[role=menuitem]) kbd{display:none}', 'not (any-pointer:fine)')}
   :is([role^=menuitem],.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):dir(rtl)>kbd{margin-inline:0 auto;}
-  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:color-mix(in oklch,currentColor 10%,transparent);color:inherit;box-shadow:none;opacity:.8}
+  :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger) kbd{margin-inline-start:auto;font-weight:var(--x3-weight-regular);background:var(--x3-tint);color:inherit;box-shadow:none;opacity:.8}
 
   :where(.x3-prose a:not([class]),.x3-link){color:var(--x3-accent-text);text-decoration:underline;
-    text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:color-mix(in oklch,currentColor 45%,transparent);}
+    text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:var(--x3-underline);}
 
   :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger){position:relative;display:inline-flex;align-items:center;justify-content:center;
     gap:var(--x3-control-gap);min-block-size:var(--x3-control-h);padding-inline:var(--x3-control-px);
@@ -146,8 +146,7 @@ const BASE = `@layer x3.base{
   :where(.x3-pressing){background-color:var(--x3-state-press);}
   :where(.x3-lock){overflow:hidden;scrollbar-gutter:stable;}
   :where(dialog,[popover]) :where(.x3-secondary){background-color:var(--x3-state-press);}
-  @media (pointer:coarse){:where(dialog,[popover]) :where(label:has(>[type=checkbox],>[type=radio])){display:flex;align-items:center;gap:var(--x3-space-3);min-block-size:var(--x3-hit);}
-    :where(dialog,[popover]) :where([type=checkbox],[type=radio]){inline-size:1.25rem;block-size:1.25rem;}}
+  ${touch(':where(dialog,[popover]) :where(label:has(>[type=checkbox],>[type=radio])){display:flex;align-items:center;gap:var(--x3-space-3);min-block-size:var(--x3-hit);}:where(dialog,[popover]) :where([type=checkbox],[type=radio]){inline-size:1.25rem;block-size:1.25rem;}')}
 
   ${M}>${I}{display:flex;align-items:center;gap:var(--x3-space-3);inline-size:100%;min-block-size:var(--x3-row-h);padding:0 var(--x3-space-3);
     border-radius:calc(var(--x3-radius-float) - var(--x3-space-1));text-align:start;font-size:var(--x3-control-text);color:var(--x3-fg);

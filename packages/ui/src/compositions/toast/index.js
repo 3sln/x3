@@ -6,7 +6,7 @@
 // default, or wherever a provider such as nook answers.
 import {single, sheet, driverOf, uiOf} from '../../internal/driver.js';
 import {i18n} from '../../core/i18n.js';
-import {hover} from '../../core/tokens.js';
+import {hover, touch} from '../../core/tokens.js';
 import {anchors} from '../../internal/anchors.js';
 
 export const TOAST_CSS = `
@@ -27,9 +27,9 @@ export const TOAST_CSS = `
 .t.out{opacity:0;transition-duration:var(--x3-duration-2);transition-timing-function:var(--x3-ease-exit);}
 .msg{flex:1;min-inline-size:0;overflow-wrap:anywhere;padding-inline-end:.5rem}
 button{font:inherit;font-weight:var(--x3-weight-strong);color:var(--x3-fg-inverse);padding:.4rem .7rem;border:0;background:none;border-radius:var(--x3-radius-2);cursor:pointer;}
-${hover('button:hover{background:color-mix(in oklch,var(--x3-fg-inverse) 12%,transparent);}')}
+${hover('button:hover{background:var(--x3-inverse-hover);}')}
 button:focus-visible{outline:2px solid var(--x3-fg-inverse);outline-offset:1px}
-@media (pointer:coarse){button{min-block-size:2.75rem;min-inline-size:2.75rem}}
+${touch('button{min-block-size:2.75rem;min-inline-size:2.75rem}')}
 @media (forced-colors:active){.t{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}button{color:CanvasText}}
 `;
 
