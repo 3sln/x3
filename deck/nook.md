@@ -62,7 +62,7 @@ cmd.register([
 more.addEventListener('click', () => n.openMenu({anchor: more}));   // a "More" control that opens the menu
 ```
 
-`nook.install(ui, options)` defines `<x3ui-nook-frame>` and returns the nook driver. Each option is another driver; `commands` and `preferences` are required.
+`nook.install(ui, options)` defines `<x3ui-nook-frame>` and returns the nook driver. Each option but `hint` is another driver; `commands` and `preferences` are required.
 
 | Option | What the nook does with it | Without it |
 |---|---|---|
@@ -73,6 +73,7 @@ more.addEventListener('click', () => n.openMenu({anchor: more}));   // a "More" 
 | `search` | the menu's search is this [app search](./?c=%2Fapp-search.md) (commands, preferences and the app's sources); Find opens it | the menu filters its commands only |
 | `palette` | Find (without `search`) opens this [command palette](./?c=%2Fcommand-palette.md) | Find opens the menu with its search focused |
 | `tutorial` | the nook tour (see below) | no tour, and none of its code |
+| `hint` | the first-run hint: `'auto'`, or `{text}` with the app's own words (see First run) | `'off'`: no hint |
 
 Nook items are the app's commands, and the [preferences](./?c=%2Fpreferences.md) that ask for the nook with `quick`. A command shares its label and availability with toolbar buttons, palette rows and shortcuts; a preference keeps its value and its own fast path (a toggle flips, a choice or range is set). Put the app's actions and destinations in the nook, and only the few preferences people change often; the rest belong in the preferences screen. Mod+K goes to a mounted app search or an installed palette first; see [App search](./?c=%2Fapp-search.md) for who owns the chord.
 
@@ -117,6 +118,7 @@ Wraps the app (its content is slotted, so the app's elements stay where they are
 | `hand` | The side of the default spot, the bottom corner: `right` (default) or `left`, until the person places the nook |
 | `blocked-portrait`, `blocked-landscape` | spots the app's own controls would cover (below) |
 | `swipe-zone` | The zone around the handle a swipe in may start from, on by default on touch at the corner and side spots: a number sets its radius in px (by default 45% of the screen's short side, at most 200), `off` leaves only the handle. In the zone the handle takes only the part it shows, so a tap beside it reaches the app's own control, and a swipe over anything that scrolls or pans sideways is the page's (see On touch) |
+| `hint` | `auto` or `off`: whether this frame shows the first-run hint (overrides the `hint` option) |
 | `tutorial` | How the nook tour starts: `auto`, `offer`, or absent for never by itself. Needs the `tutorial` option |
 
 **States** for the app's CSS: `:state(on)` or `:state(off)`. **Custom properties** the frame sets on itself, one per spot (`--x3-nook-inset-bottom-right`, `-bottom-left`, `-top-left`, `-top-right`, `-left-center`, `-right-center`, `-top-center`, `-bottom-center`): how far the handle reaches into the screen there (half its size plus 8 px of air) while the nook is at that spot and on, and `0px` otherwise. Pad at least this much, not this much more: `max(<your padding>, var(--x3-nook-inset-<spot>, 0px))`. A bar whose own padding already clears the handle doesn't change, and nothing in a tighter bar sits under the handle, wherever the person puts the nook.
@@ -194,7 +196,7 @@ const n = nook.install(ui, {commands: cmd, preferences: prefs, tutorial: tutoria
 | `tutorial` attribute | The tour |
 |---|---|
 | `auto` | Starts by itself, once, when the app is first on screen and settled |
-| `offer` | A banner beside the nook, "Want a quick tour of the nook?", with **Show me** and **Not now**; it replaces the plain first-run hint |
+| `offer` | A banner beside the nook, "Want a quick tour of the nook?", with **Show me** and **Not now**; it replaces the first-run hint |
 | absent or `off` | Never starts by itself |
 
 With the option given, the tour can always be replayed: **Show the tour** in the nook options, or `frame.tour()` (resolves `'done'`, `'skipped'`, `'stopped'`, `'missing'`, or `'unavailable'` without the option; `frame.tour('sleep')` starts at a step).
@@ -256,7 +258,7 @@ The switch in the header shows the other layout ("Show as grid", "Show as list")
 
 **Moving it.** With a mouse or pen, press the handle and drag; on touch, hold the handle until the ring fills, then drag. Every spot on offer is outlined and the nearest lit; letting go places it and Escape cancels. From **Move nook** with a touch screen as the main input, tap an outlined spot to place the nook (nothing else opens). By keyboard, choose **Move nook** (or run `nook.move`): arrow keys pick the spot, Enter places it.
 
-**First run.** The first time the nook appears in an app, a one-line hint beside it says what it is, with **Got it** and, on touch, a one-tap **Left-handed?** switch (both drawn as buttons, with a border in forced colours). It steps aside while a strip, the move outlines or the tour shows. It is remembered once seen.
+**First run.** An app can ask for a first-run hint (the `hint` option or attribute; off by default). The first time the nook appears, a short bubble beside it, with a tail pointing at the handle, says "Tap for the menu and search. Swipe inward for shortcuts." ("Click for the menu and search. Hold Alt for shortcuts." with a mouse), or the app's own `{text}`. It has **Got it** and, on touch, a one-tap **Move to left side** (or right) switch, both drawn as buttons with a border in forced colours, where the bubble and its tail keep a border too. It steps aside while a gesture, the move outlines or the tour shows; the tour's `offer` banner takes its place. It is remembered once seen.
 
 ### On touch
 

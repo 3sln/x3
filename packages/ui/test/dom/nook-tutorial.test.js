@@ -54,7 +54,7 @@ async function rig({attrs = {}, kind = 'desktop', steps, plain = false, cmds = [
   Object.defineProperty(win.navigator, 'platform', {get: () => 'Win32', configurable: true});
   const app = `tut${uid++}`, ui = install(doc, {app}), sp = commandSystem(ui), keymap = installKeymap(ui, {bindings: sp.bindings});
   const tut = plain ? undefined : tutorial({medium: () => kind, steps});
-  const nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences, keymap, tutorial: tut});
+  const nook = installNook(ui, {commands: sp.commands, preferences: sp.preferences, keymap, tutorial: tut, hint: 'auto'});
   const rec = {fr, drivers: [nook, keymap, sp.commands, sp.bindings, sp.flags]};
   iframes.push(rec);
   sp.commands.register([

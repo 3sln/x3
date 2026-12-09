@@ -98,6 +98,7 @@ const PT = {
     '{keys}, waiting for a second key': '{keys}, a aguardar uma segunda tecla',
   },
   'x3ui.nook': {
+    "Click for the menu and search. Hold Alt for shortcuts.": "Clique para o menu e a pesquisa. Mantenha Alt premido para os atalhos.",
     'Menu layout': 'Disposição do menu',
     'The nook menu as a list with every name, or as a grid of icons': 'O menu do nook como lista com todos os nomes, ou como grelha de ícones',
     Grid: 'Grelha',
@@ -121,8 +122,6 @@ const PT = {
     'Right edge': 'Margem direita',
     'Show the nook, a small handle at the edge of the screen': 'Mostra o nook, uma pequena pega na margem do ecrã',
     'Tap a spot to place the nook': 'Toque numa posição para colocar o nook',
-    'This is the nook: click it for everything here, or hold Alt for your quick items.': 'Este é o nook: clique nele para ver tudo o que há aqui ou mantenha Alt premida para ver os seus itens rápidos.',
-    'This is the nook: tap it for everything here, or swipe for your quick items.': 'Este é o nook: toque nele para ver tudo o que há aqui ou deslize para ver os seus itens rápidos.',
     'Top edge': 'Margem superior',
     'Where the nook sits while the screen is taller than wide': 'Onde fica o nook quando o ecrã é mais alto do que largo',
     'Where the nook sits while the screen is wider than tall': 'Onde fica o nook quando o ecrã é mais largo do que alto',

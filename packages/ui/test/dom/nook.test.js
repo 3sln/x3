@@ -37,9 +37,10 @@ const quickRow = f => [...(menuOf(f)?.querySelectorAll('.qr .tile') ?? [])];
 const found = f => [...(menuOf(f)?.querySelector('.pk > div')?.shadowRoot.querySelectorAll('.row') ?? [])]; // the embedded search's results
 const optionsMenu = f => f.root.querySelector('x3ui-menu');
 
-function mount({app = 't', on = false, hand} = {}) {
+function mount({app = 't', on = false, hand, hint} = {}) {
   const f = document.createElement('x3ui-nook-frame');
   f.setAttribute('app', app);
+  if (hint) f.setAttribute('hint', hint);
   f.setAttribute('optional', ''); // these tests turn the nook on and off
   if (!on) f.setAttribute('default', 'off');
   if (hand) f.setAttribute('hand', hand);
@@ -316,6 +317,8 @@ const withTouch = async fn => { // ui.env().touch as on a phone (the media queri
 describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
   it('the first time the nook appears in an app: one calm hint beside it, stored as shown, gone on Got it, never again', async () => {
     const f = mount({on: true});
+    expect(await until(() => hintOf(f)?.matches(':popover-open'), 300), 'off by default').to.equal(false);
+    f.setAttribute('hint', 'auto');
     expect(await until(() => hintOf(f)?.matches(':popover-open'))).to.equal(true);
     expect(f.prefs.hinted).to.equal(false, 'not stored yet: a page that goes away at once shows it again');
     expect(hintOf(f).getAttribute('role')).to.equal('note');
@@ -328,7 +331,7 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
     expect(await until(() => f.prefs.hinted), 'stored once it has been seen and dismissed').to.equal(true);
     expect(stored('hinted')).to.equal(true);
     f.remove();
-    const g = mount({on: true});
+    const g = mount({on: true, hint: 'auto'});
     await frames(3);
     await sleep(50);
     expect(hintOf(g)).to.equal(null, 'never intrudes again');
@@ -336,17 +339,17 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
 
   it('the hint waits for the nook to appear, goes when a nook surface opens, and on touch mirrors the spot in one tap', async () => {
     await withTouch(async () => {
-      const f = mount();
+      const f = mount({hint: 'auto'});
       await frames(2);
       await sleep(30);
       expect(hintOf(f)).to.equal(null, 'off: no hint');
       await sp.preferences.set('nook.enabled', true);
       expect(await until(() => hintOf(f))).to.equal(true);
-      const side = [...hintOf(f).querySelectorAll('button')].find(b => b.textContent === 'Left-handed?');
+      const side = [...hintOf(f).querySelectorAll('button')].find(b => b.textContent === 'Move to left side');
       expect(side, 'a one-tap side switch on touch').to.not.equal(undefined);
       side.click();
       expect(await until(() => f.position === 'bottom-left'), 'mirrored to the other side').to.equal(true);
-      expect(await until(() => side.textContent === 'Right-handed?')).to.equal(true);
+      expect(await until(() => side.textContent === 'Move to right side')).to.equal(true);
       await f.open('menu');
       expect(hintOf(f)).to.equal(null, 'any surface opening dismisses it');
     });
@@ -698,11 +701,11 @@ describe('x3ui-nook-frame: desktop trial round 1 (P5.35)', () => {
   });
 
   it('the first-run hint is stored as shown only once it was seen: dismissed, or on screen for 2 s (a page that goes away at once shows it again)', async () => {
-    const f = mount({on: true});
+    const f = mount({on: true, hint: 'auto'});
     expect(await until(() => hintOf(f)?.matches(':popover-open'))).to.equal(true);
     expect(stored('hinted')).to.not.equal(true);
     f.remove(); // the page goes away before it was seen
-    const g = mount({on: true});
+    const g = mount({on: true, hint: 'auto'});
     expect(await until(() => hintOf(g)?.matches(':popover-open')), 'shown again').to.equal(true);
     await sleep(2100);
     expect(stored('hinted'), 'on screen for 2 s: seen').to.equal(true);
