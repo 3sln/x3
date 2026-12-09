@@ -1,6 +1,6 @@
-# @3sln/ui — DEVLOG
+# x3 — DEVLOG
 
-The live tracker. The deck cards in `deck/` say what @3sln/ui is; this file
+The live tracker. The deck cards in `deck/` say what x3 is; this file
 says what is being built, in what order, and why that order. Steps, findings
 and decisions are added here as work happens. Modelled on snug's and emon's
 `DEVLOG.md`.
@@ -38,7 +38,7 @@ Claude subagents.
 2. [ ] **P1 — Core runtime** in `packages/ui` (≤ 30 KB min+gz).
 3. [ ] **P2 — Compositions**: pick, palette, search, keymap, toast, toolbar, media.
 4. [ ] **P3 — Nook** rebuilt on core + compositions.
-5. [!] **P4 — `@3sln/audiobook` + `<x3ui-audiobook>`** — needs maintainer
+5. [!] **P4 — `@3sln/audiobook` + `<x3-audiobook>`** — needs maintainer
    (moving the player source out of storia).
 6. [!] **P5 — Deck demo review → publish** — needs maintainer.
 7. [!] **P6 — App migrations** — needs maintainer, per app.
@@ -1643,7 +1643,7 @@ core patches.
   maintainer (changes storia). Plan: components CONCEPT §9.2.
 - [ ] **P4.2 — `@3sln/audiobook`** (DOM-free core, media, lpf; `node:test`).
   *Needs*: P4.1.
-- [ ] **P4.3 — `<x3ui-audiobook>`** at `@3sln/ui/audiobook` on tokens, icons,
+- [ ] **P4.3 — `<x3-audiobook>`** at `@3sln/x3/audiobook` on tokens, icons,
   commands, media parts; slots kept, render hooks replaced by commands.
   *Needs*: P4.2, P2.7.
 
@@ -4378,6 +4378,36 @@ go-ahead.
   - **Screenshots:** `.claude/coord/review/tour-x/`: `before-demo-*` (main) and `after-demo-*` (tour demo, steps 1-5, each with a `-close` close-up), `after-demo-{dark,forced,200,rtl}-*`; `before-nook-*` (P5.81's after shots, main) and `after-nook-{desktop,phone}-*` (nook demos, each step).
   - **Tests:** new or rewritten: no dots; only the line and Got it in the callout, no Skip, no Back; the ✕ is in the overlay not the callout, named End tour, 44 px, takes presses, ends with `'skipped'` like Escape; its corner (top-end, the app insets, RTL top-left, a target in the corner sends it to top-left, both top corners taken sends it bottom-right, clear of holes and the callout); Tab: Got it, ✕, hole; Enter on the ✕; the tail on all four sides at the target's middle; the tail stays on the grown box after the text wraps; a label's arrow starts on the label's edge and ends 2-6 px outside the hole outline, before and after the target grows and moves; no stub arrow; the demo's notes open on a press before, during and after the tour and a filter option ticks; the nook tour at every spot keeps the ✕ off the handle's hole; the trial runs check the ✕ is on screen, off the card and off the holes. Counts in the commit message.
   - **Not done:** WebKit and a real phone.
+- [x] **P5.85 Renamed to x3.** Brief `.claude/coord/briefs/rename-x3.md`. The maintainer (2026-12-09): "this is becoming an actual UI framework rather than just guidelines/documentation and a design system... what if we call it x3?"; approved the package name `@3sln/x3` and the GitHub repo 3sln/x3 (the coordinator renames the repo and the local folder). A straight rename with no aliases, since nothing has shipped. Commit: see branch.
+  - **Mapping:**
+
+    | Was | Now |
+    |---|---|
+    | package `@3sln/ui`, every import and `exports` subpath, `Symbol.for('@3sln/ui')` | `@3sln/x3`, `Symbol.for('@3sln/x3')` |
+    | folder `packages/ui` | `packages/x3` |
+    | workspace `3sln-ui-workspace`, deck package `ui-deck` | `x3-workspace`, `x3-deck` |
+    | repository `github.com/3sln/ui.git` | `github.com/3sln/x3.git` |
+    | elements `<x3ui-*>` (`x3ui-dialog`, `x3ui-popover`, `x3ui-nook-frame`, `x3ui-command`, `x3ui-preferences`, …) | `<x3-*>` |
+    | events `x3ui-*` (`x3ui-invoke`, `x3ui-nook-open`, `x3ui-acknowledge`, `x3ui-open`, …) | `x3-*` |
+    | element knobs `--x3ui-<el>-*` (`--x3ui-popover-max-inline-size`, `--x3ui-tour-{accent,dim,width}`) | `--x3-<el>-*` |
+    | SSR attributes `data-x3ui`, `data-x3ui-order`, `data-x3ui-anim` | `data-x3`, `data-x3-order`, `data-x3-anim` |
+    | i18n scopes `x3ui`, `x3ui.*` (source.js, template.json, 24 catalogues, every `i18n.for`/`text`/`cell` call, cards) | `x3`, `x3.*` |
+    | storage `x3ui:v1:app:<app>:…` (localStorage keys and the IndexedDB draft and inbox names) | `x3:v1:app:<app>:…` |
+    | type id `x3ui.ack` | `x3.ack` |
+    | share redirect query `?x3ui-feedback=shared` | `?x3-feedback=shared` |
+    | console prefixes (`x3ui tour:`, `x3ui overlay:`, `@3sln/ui install:`) | `x3 tour:`, `x3 overlay:`, `@3sln/x3 install:` |
+    | deck demo ids `x3ui-*`, demo storage `x3ui-demo:` | `x3-*`, `x3-demo:` |
+    | deck title "3sln UI"; prose "@3sln/ui", "ui's popovers" | "x3"; the prose names the framework x3, an import path stays `@3sln/x3` |
+
+  - **Clashes:** none. Every new `x3-*` name was checked against the existing `x3-*` classes, tokens, keyframes and data attributes. The overlaps are in different selector or name spaces and keep their meaning: the `<x3-icon>` element and the `.x3-icon` class on the SSR `<svg>` (`sheets.js` already selects `>x3-icon` and `>svg.x3-icon` side by side); the `x3-icons` and `x3-tour` demo ids beside the `--x3-icons` token and `[data-x3-tour]`; the `@keyframes x3-<motion>` names. No element knob shares a token's name (`--x3-popover-*` and `--x3-tour-*` had no tokens). The conventions card now says elements and classes share the prefix but never a selector, and a knob never takes a token's name. i18n scope `x3.*` and the cascade layers `x3.*` are separate namespaces.
+  - **Left alone:** the internal class prefixes (`x3fb-`, `x3f-`, `x3nk-`, `x3km-`, `x3tour-`, …), `deck/out`, `.claude/`, and the DEVLOG's history (item blocks and decisions keep the names they were written with). Updated in DEVLOG: the title and intro, and the open plans (P4, P4.3, two Future work lines). The deck's `url` stays `https://ui.3sln.com` until the coordinator gives the new one.
+  - **Leftovers** (grep for `x3ui`, `@3sln/ui`, "3sln UI" outside `deck/out`, `node_modules`, `.claude/` and DEVLOG history): none. `ui.css.anim` and the `ui` object keep their names (the install result, not the framework).
+  - **Generated files:** `template.json` regenerated with `bun run i18n` (identical to the scripted rename); `bake-icons.mjs`'s NOTICE header changed with `LICENSES/NOTICE.txt`, `bake-tokens.mjs`'s header with `tokens.generated.js`; `lint` checks both. `bun.lock` relinked with `bun install`.
+  - **Decision (D493):** the folder is renamed too, `packages/ui` -> `packages/x3`. **Why:** clean: it is named only in the root scripts, `bun.lock`, AGENTS.md, CONTRIBUTING.md and two script comments, with no CI config; a folder that matches the package avoids a permanent "ui means x3" note. **Alternatives:** keep `packages/ui`.
+  - **Decision (D494):** element knobs become `--x3-<el>-*`, the same prefix as the tokens, with the rule that a knob never takes a token's name. **Why:** no clash exists, and the brief's fallback (`--x3-<component>-*`) is the same shape. **Alternatives:** a distinct knob prefix (`--x3k-`).
+  - **Decision (D495):** budget: core 43.49 -> 43.48 KB (43,490 -> 43,478 B; the shorter names). Other entries shrank 0 to 13 B and keep their limits.
+  - **Size (measured, against the package-only rename):** core 43,491 -> 43,478 B, ssr 11,429 -> 11,417, tour 10,420 -> 10,413, nook 10,247 -> 10,240, compositions and catalogues -1 to -7 B, command-palette +1 (gzip).
+  - **Gates** (after the last code edit, on main 8a8f657): lint ok; size ok (core 43,478 B of 43,480); build ok; node 368 passed, Bun 368 passed; DOM Chromium 1898 passed, 0 failed; Firefox 1870 passed, 0 failed, 25 skipped (WebKit unavailable locally); `node test/node/i18n-check.mjs <tag>` complete for all 24 tags.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
 - [!] **P6.3 — donki** (desktop, grading takeover). Needs maintainer.
@@ -6894,6 +6924,20 @@ page flow; accent overuse broke "one accent per screen".
 (Recorded in the P5.84 item block.)
 - [ ] **Signed off** (@raystubbs)
 
+### D493 — P5.85: the folder is renamed too, `packages/ui` -> `packages/x3` …
+**Decision**: the package folder follows the package, `packages/ui` -> `packages/x3`. **Why:** it is named only in the root scripts, `bun.lock`, AGENTS.md, CONTRIBUTING.md and two script comments, with no CI config; a folder that matches the package needs no "ui means x3" note. **Alternatives:** keep `packages/ui`.
+(Recorded in the P5.85 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D494 — P5.85: element knobs become `--x3-<el>-*`, the tokens' prefix …
+**Decision**: element knobs become `--x3-<el>-*`, with the rule that a knob never takes a token's name. **Why:** no clash exists, and the brief's fallback (`--x3-<component>-*`) is the same shape. **Alternatives:** a distinct knob prefix (`--x3k-`).
+(Recorded in the P5.85 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D495 — P5.85: budget: core 43.49 -> 43.48 KB …
+**Decision**: budget: core 43.49 -> 43.48 KB (43,490 -> 43,478 B; the shorter names). Other entries shrank 0 to 13 B and keep their limits.
+(Recorded in the P5.85 item block.)
+
 ---
 
 ## Findings
@@ -6947,7 +6991,7 @@ Not ours to fix here; file or note, never edit the sibling repo.
 - Deck link fix (#7); drop the `./?c=` workaround when it lands.
 - Not yet built (concept gaps; deck/open-decisions.md): drag-to-dismiss beyond the grip, top-layer exit animation,
   `navigator.virtualKeyboard` inset (`ui.prompt`/`ui.choose` and logical sides are in the line above).
-- Core budget (26.6 KB after P5.6): ship `ui.color`, `ui.prompt`, `ui.choose` as small opt-in drivers (`@3sln/ui/color`, `@3sln/ui/prompt`); raise core's budget only for first-paint needs (from deck/open-decisions.md).
+- Core budget (26.6 KB after P5.6): ship `ui.color`, `ui.prompt`, `ui.choose` as small opt-in drivers (`@3sln/x3/color`, `@3sln/x3/prompt`); raise core's budget only for first-paint needs (from deck/open-decisions.md).
 - `light-dark()` fallback for public pages on old Safari: optional `@supports not (color: light-dark(red, red))` light block in the SSR sheet (~1 KB).
 - Icon shard granularity for app packs: groups of 10-25 icons; nook's icons as one shard, preloaded when its handle first renders.
 - Complex views (P5.4) for plume's rebuild, not built: a virtualised list/window primitive (render near the viewport,
@@ -6955,7 +6999,7 @@ Not ours to fix here; file or note, never edit the sibling repo.
   focus over clips), a selection bar element docked above `--x3-keyboard-inset`, a margin-mark layer for text editors
   (anchors that follow paragraph geometry), and a `ui.color()` resolver for canvas waveforms (already listed above).
 - Register commands as WebMCP tools (P5.69): name, description, inputSchema from `toJSONSchema`, execute = invoke.
-- Audiobook player (`@3sln/audiobook`, `<x3ui-audiobook>` on the media parts) gets its own deck card when it lands.
+- Audiobook player (`@3sln/audiobook`, `<x3-audiobook>` on the media parts) gets its own deck card when it lands.
 
 ### D337 — P5.52: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer …
 **Decision**: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer or a dialog, inert behind the scrim, own surface keys dead while a modal is open, `overLayers` keys still work). **Why not done:** it removes the nook scope's `layer` mode (P5.42), which the guide's practice nook, the nook scope tests and `nook.scope(..., {layer})` build on; it needs a decision on the guide (practice items would need another host) before it is safe. **Observed today:** a modal with a nook scope re-hosts the overlay into the dialog and the handle is placed against the dialog's box; a plain modal hides the handle (nook off).
