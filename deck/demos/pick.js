@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {install} from '@3sln/ui/pick';
+import {install} from '@3sln/x3/pick';
 
 // A file browser's "Move to…" picker. Two sources fill it: your folders (a local list, instant) and
 // shared drives (a server call that answers later). The folder a file is already in is listed but

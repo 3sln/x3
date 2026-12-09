@@ -7,7 +7,7 @@ slug: keymap
 
 # Keymap
 
-`@3sln/ui/keymap` lets users see, change and keep their keyboard shortcuts. Holding a modifier or starting a sequence shows what can follow. The editor lists every command and lets users change, remove and add shortcuts, with a value for a command's parameter and a condition for when each works. Shortcuts run commands; [preferences](./?c=%2Fpreferences.md) are not listed (register a command that sets one to give it a shortcut). Changes are saved for the app.
+`@3sln/x3/keymap` lets users see, change and keep their keyboard shortcuts. Holding a modifier or starting a sequence shows what can follow. The editor lists every command and lets users change, remove and add shortcuts, with a value for a command's parameter and a condition for when each works. Shortcuts run commands; [preferences](./?c=%2Fpreferences.md) are not listed (register a command that sets one to give it a shortcut). Changes are saved for the app.
 
 <deck-demo id="x3ui-keymap" src="/demos/keymap.js"></deck-demo>
 
@@ -16,7 +16,7 @@ slug: keymap
 `install(ui, options)` returns the keymap driver over `ui.commands`, `ui.bindings` and `ui.flags` ([commands](./?c=%2Fcommands.md)). It defines `<x3ui-key-hints>` and `<x3ui-keymap-editor>`, which use the driver of their own document.
 
 ```js
-import * as keymap from '@3sln/ui/keymap';
+import * as keymap from '@3sln/x3/keymap';
 
 const km = keymap.install(ui);
 km.load();                                         // apply this user's changes for the app id

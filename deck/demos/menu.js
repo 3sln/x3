@@ -1,4 +1,4 @@
-import {fillMenu} from '@3sln/ui';
+import {fillMenu} from '@3sln/x3';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 

@@ -7,12 +7,12 @@ slug: adaptive-fields
 
 # Adaptive fields
 
-A field describes one value someone can change: its type, label, limits and options. `@3sln/ui/adaptive-fields` turns a field into a control that reads a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md) and writes through a function you give it, and picks the control's shape from where it is shown. [Preferences](./?c=%2Fpreferences.md) use it for their rows, [command parameters](./?c=%2Fcommands.md) ask through it, and the [nook](./?c=%2Fnook.md) uses it for quick adjustments.
+A field describes one value someone can change: its type, label, limits and options. `@3sln/x3/adaptive-fields` turns a field into a control that reads a [cell](https://github.com/3sln/dodo/blob/main/deck/reactive.md) and writes through a function you give it, and picks the control's shape from where it is shown. [Preferences](./?c=%2Fpreferences.md) use it for their rows, [command parameters](./?c=%2Fcommands.md) ask through it, and the [nook](./?c=%2Fnook.md) uses it for quick adjustments.
 
 <deck-demo id="x3ui-adaptive-fields" src="/demos/adaptive-fields.js"></deck-demo>
 
 ```js
-import * as adaptiveFields from '@3sln/ui/adaptive-fields';
+import * as adaptiveFields from '@3sln/x3/adaptive-fields';
 import {cell} from '@3sln/dodo/reactive';
 
 const fl = adaptiveFields.install(ui);
@@ -142,10 +142,10 @@ The module also exports `paramsOf(item)` (what a surface item asks for: a comman
 
 ## JSON Schema
 
-A list of fields, such as a [command's](./?c=%2Fcommands.md) `params`, maps to a JSON Schema object, so tools outside this UI (an agent's tool API, a server check) can use the same schema. `toJSONSchema(params, fl?)` is its own subpath, `@3sln/ui/adaptive-fields/json-schema`:
+A list of fields, such as a [command's](./?c=%2Fcommands.md) `params`, maps to a JSON Schema object, so tools outside this UI (an agent's tool API, a server check) can use the same schema. `toJSONSchema(params, fl?)` is its own subpath, `@3sln/x3/adaptive-fields/json-schema`:
 
 ```js
-import {toJSONSchema} from '@3sln/ui/adaptive-fields/json-schema';
+import {toJSONSchema} from '@3sln/x3/adaptive-fields/json-schema';
 toJSONSchema([{id: 'minutes', label: 'Minutes', type: 'range', min: 5, max: 90, step: 5, default: 30}]);
 // {type: 'object', properties: {minutes: {type: 'number', minimum: 5, maximum: 90, multipleOf: 5, title: 'Minutes', default: 30}}, additionalProperties: false}
 ```

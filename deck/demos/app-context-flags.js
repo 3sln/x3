@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {not, holds, compare, chips} from '@3sln/ui';
+import {not, holds, compare, chips} from '@3sln/x3';
 
 // A vocabulary study screen where Space means three things: show the answer (while it is hidden),
 // play the pronunciation (while the player is on screen) and move down the word list (while it has

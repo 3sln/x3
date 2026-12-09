@@ -7,14 +7,14 @@ slug: feedback
 
 # Feedback and screenshots
 
-`@3sln/ui/feedback` is a composer people use to report a bug or suggest a change. They write a message in one box, as in a chat app, and attach files or screenshots of your app as it looks to them. The composer gives your `submit` function one report object; your app decides where it goes. `@3sln/ui/capture` is the screenshot part on its own, documented under Capture below.
+`@3sln/x3/feedback` is a composer people use to report a bug or suggest a change. They write a message in one box, as in a chat app, and attach files or screenshots of your app as it looks to them. The composer gives your `submit` function one report object; your app decides where it goes. `@3sln/x3/capture` is the screenshot part on its own, documented under Capture below.
 
 The demo below sends nothing anywhere: `submit` prints the report it received.
 
 <deck-demo id="x3ui-feedback" src="/demos/feedback.js"></deck-demo>
 
 ```js
-import * as feedback from '@3sln/ui/feedback';
+import * as feedback from '@3sln/x3/feedback';
 
 const fb = feedback.install(ui, {
   toast,
@@ -96,7 +96,7 @@ A draft, screenshots and files included, stays on this device until it is sent o
 
 On Android, an installed web app can appear in the system share sheet. Someone takes a screenshot, taps Share in the preview, picks your app, and the screenshot is added to their current feedback draft; the composer opens with their message and earlier attachments intact. Where the browser does not offer share targets (for example iOS), nothing changes: the app is not listed and the composer works as before.
 
-Add the share target to the web app manifest. `shareTarget()` from `@3sln/ui/feedback/share` returns the member:
+Add the share target to the web app manifest. `shareTarget()` from `@3sln/x3/feedback/share` returns the member:
 
 ```json
 "share_target": {
@@ -110,7 +110,7 @@ Add the share target to the web app manifest. `shareTarget()` from `@3sln/ui/fee
 The share arrives as a POST to your service worker, not to the page. Two lines in the worker's `fetch` handler take it:
 
 ```js
-import {handleShare} from '@3sln/ui/feedback/share';
+import {handleShare} from '@3sln/x3/feedback/share';
 
 self.addEventListener('fetch', event => {
   if (handleShare(event, {action: '/share', app: 'notes', redirect: '/'})) return;
@@ -146,10 +146,10 @@ The demo's **Simulate a share** button writes a picture to the inbox and calls `
 - Each shot hides ui's own surfaces (the toolbar, the composer, toasts, popovers, the nook's button) while it is taken; your app stays in the picture.
 - **Done** brings the composer back, where it was, with the snapshots in the strip, and stops the sharing. If the browser refuses (cancelled, or not allowed), the composer stays with a message in the strip and the draft untouched. If it reports it cannot capture (`NotSupportedError` or `TypeError`), **Capture app view** goes away until the page reloads.
 
-### @3sln/ui/capture
+### @3sln/x3/capture
 
 ```js
-import {createTabCaptureSession, supported} from '@3sln/ui/capture';
+import {createTabCaptureSession, supported} from '@3sln/x3/capture';
 
 supported(window);                          // true when getDisplayMedia exists
 const session = createTabCaptureSession({window});

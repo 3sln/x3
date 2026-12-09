@@ -7,12 +7,12 @@ slug: player-controls
 
 # Player controls
 
-`@3sln/ui/player-controls` connects any player (an `<audio>` element, a custom engine) to a scrubber, a speed control and the OS media controls. They talk to a transport and need nothing else. The player's verbs are [commands](./?c=%2Fcommands.md) too, for keys, the palette and the [nook](./?c=%2Fnook.md).
+`@3sln/x3/player-controls` connects any player (an `<audio>` element, a custom engine) to a scrubber, a speed control and the OS media controls. They talk to a transport and need nothing else. The player's verbs are [commands](./?c=%2Fcommands.md) too, for keys, the palette and the [nook](./?c=%2Fnook.md).
 
 <deck-demo id="x3ui-player-controls" src="/demos/player-controls.js"></deck-demo>
 
 ```js
-import * as playerControls from '@3sln/ui/player-controls';
+import * as playerControls from '@3sln/x3/player-controls';
 
 const controls = playerControls.install(ui);
 const transport = playerControls.fromMediaElement(audio);

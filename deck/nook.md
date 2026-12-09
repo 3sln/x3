@@ -1,6 +1,6 @@
 ---
 title: Nook
-summary: "@3sln/ui/nook: a launcher button, like a floating action button, tucked into a screen edge and the same in every 3sln app; everything the app can do or go to is behind it."
+summary: "@3sln/x3/nook: a launcher button, like a floating action button, tucked into a screen edge and the same in every 3sln app; everything the app can do or go to is behind it."
 tags: [composition]
 slug: nook
 ---
@@ -18,11 +18,11 @@ It is on in every app. By default people cannot turn it off (it is essential); a
 Install the nook, wrap the app in `<x3ui-nook-frame>`, register [commands](./?c=%2Fcommands.md), and have the app's bars pad at least as far as the handle reaches where the nook sits.
 
 ```js
-import {install} from '@3sln/ui';
-import * as toast from '@3sln/ui/toast';
-import * as keymap from '@3sln/ui/keymap';
-import * as appSearch from '@3sln/ui/app-search';
-import * as nook from '@3sln/ui/nook';
+import {install} from '@3sln/x3';
+import * as toast from '@3sln/x3/toast';
+import * as keymap from '@3sln/x3/keymap';
+import * as appSearch from '@3sln/x3/app-search';
+import * as nook from '@3sln/x3/nook';
 import {cell, derive} from '@3sln/dodo/reactive';
 
 const ui = install(document);
@@ -165,10 +165,10 @@ The nook's options are [preferences](./?c=%2Fpreferences.md) in the group "Nook"
 
 ## The nook tour
 
-An app can opt into a guided tour of the nook, built on [guided tours](./?c=%2Ftour.md): a dimmed overlay that points at the nook and its menu one short step at a time, above everything. It is its own import, `@3sln/ui/nook/tutorial`, which the nook never loads, so an app that does not import it ships none of it. Each step is one short line and moves on when the person does what it says. Touch: tap the nook (moves on when the menu opens), what the menu holds (**Got it**), swipe in (when the quick row opens), then turn (when the groups open), and hold (when the nook options open, or the nook moves). Desktop: click or press the shortcut (the menu opens), moving around the menu (**Got it**), the quick-items and groups lists (each when it has been opened and closed again), held Alt (the numbered row shows), search (**Got it**) and moving (the nook moves). The shortcuts shown come from the live keymap. The ✕ in the corner or Escape ends it; it is remembered per app, and **Reset nook for this app** brings it back.
+An app can opt into a guided tour of the nook, built on [guided tours](./?c=%2Ftour.md): a dimmed overlay that points at the nook and its menu one short step at a time, above everything. It is its own import, `@3sln/x3/nook/tutorial`, which the nook never loads, so an app that does not import it ships none of it. Each step is one short line and moves on when the person does what it says. Touch: tap the nook (moves on when the menu opens), what the menu holds (**Got it**), swipe in (when the quick row opens), then turn (when the groups open), and hold (when the nook options open, or the nook moves). Desktop: click or press the shortcut (the menu opens), moving around the menu (**Got it**), the quick-items and groups lists (each when it has been opened and closed again), held Alt (the numbered row shows), search (**Got it**) and moving (the nook moves). The shortcuts shown come from the live keymap. The ✕ in the corner or Escape ends it; it is remembered per app, and **Reset nook for this app** brings it back.
 
 ```js
-import {tutorial} from '@3sln/ui/nook/tutorial';
+import {tutorial} from '@3sln/x3/nook/tutorial';
 
 const n = nook.install(ui, {tutorial: tutorial({
   steps: [   // after the built-in steps: an audiobook app points at its sleep timer
@@ -334,7 +334,7 @@ Removing the frame removes its commands, anchors, inset, spot properties and lis
 
 ### Module exports
 
-From `@3sln/ui/nook`: `install`, `DEFAULTS` (each preference's default), the DOM-free model `quickSlots`, `menuGroups`, `capFor`, `isQuick`, and the position rules `SPOTS`, `orientationOf`, `resolveSpot`. `@3sln/ui/nook/touch` exports the touch layer factory. `@3sln/ui/nook/tutorial` exports `tutorial(options)`, `medium(ui)` and `TUTORIAL_CSS`.
+From `@3sln/x3/nook`: `install`, `DEFAULTS` (each preference's default), the DOM-free model `quickSlots`, `menuGroups`, `capFor`, `isQuick`, and the position rules `SPOTS`, `orientationOf`, `resolveSpot`. `@3sln/x3/nook/touch` exports the touch layer factory. `@3sln/x3/nook/tutorial` exports `tutorial(options)`, `medium(ui)` and `TUTORIAL_CSS`.
 
 ## See also
 

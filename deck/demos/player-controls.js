@@ -1,7 +1,7 @@
-import {fillMenu} from '@3sln/ui';
+import {fillMenu} from '@3sln/x3';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {fromMediaElement, snapshot, install, RATES} from '@3sln/ui/player-controls';
+import {fromMediaElement, snapshot, install, RATES} from '@3sln/x3/player-controls';
 import {derive} from '@3sln/dodo/reactive';
 
 // A small audiobook player: one <audio> element (a generated 90 s tone in three 30 s chapters, no files)

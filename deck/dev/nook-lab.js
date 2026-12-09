@@ -1,4 +1,4 @@
-import {install} from '@3sln/ui';
+import {install} from '@3sln/x3';
 import lab from '../demos/nook-lab.js';
 
 // Dev-only page: mounts the lab demo with a minimal stand-in for the deck-demo driver

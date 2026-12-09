@@ -1,6 +1,6 @@
-# Working in @3sln/ui
+# Working in @3sln/x3
 
-@3sln/ui is the shared design system, styling runtime and custom elements for
+@3sln/x3 is the shared design system, styling runtime and custom elements for
 3sln apps. Read `DEVLOG.md` (what is being built, in what order, and the
 decisions) and the deck cards in `deck/` (what the system is) before changing
 anything.
@@ -39,7 +39,7 @@ Rules for every contributor, human or agent:
 * **The registries are core; compositions are opt-in.** `install(document)`
   mounts the four registries every app has: `ui.flags` (app context flags),
   `ui.bindings` (key bindings), `ui.commands` and `ui.prefs` (preferences over
-  stores). Compositions (`@3sln/ui/<name>`) are opt-in drivers
+  stores). Compositions (`@3sln/x3/<name>`) are opt-in drivers
   (`install(ui, options)`) that read those registries from `ui`; no composition
   takes a registry as an option, and nothing else is mounted on `ui`. Core
   never imports a composition, except that its lazy preferences screen
@@ -67,11 +67,11 @@ Rules for every contributor, human or agent:
 ## Layout
 
 ```
-packages/ui/src/core/**             → "@3sln/ui" (with the registries: flags.js, bindings.js, commands.js, prefs.js, stores.js, fields.js)
-packages/ui/src/compositions/<x>/** → "@3sln/ui/<x>"
-packages/ui/src/theme/**            → "@3sln/ui/theme" (DOM-free)
-packages/ui/src/icons/**            → generated icon sets (lucide: lazy shards; "@3sln/ui/icons/material")
-packages/ui/src/internal/**         → not public (cells.js: the drivers' cells; dodo.js: the dodo seam)
+packages/x3/src/core/**             → "@3sln/x3" (with the registries: flags.js, bindings.js, commands.js, prefs.js, stores.js, fields.js)
+packages/x3/src/compositions/<x>/** → "@3sln/x3/<x>"
+packages/x3/src/theme/**            → "@3sln/x3/theme" (DOM-free)
+packages/x3/src/icons/**            → generated icon sets (lucide: lazy shards; "@3sln/x3/icons/material")
+packages/x3/src/internal/**         → not public (cells.js: the drivers' cells; dodo.js: the dodo seam)
 deck/                               → cards (*.md) and demos (deck/demos/)
 ```
 

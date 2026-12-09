@@ -1,4 +1,4 @@
-import {install, memoryStore} from '@3sln/ui';
+import {install, memoryStore} from '@3sln/x3';
 
 // Demo-local helper (not library API). The deck mounts every demo panel in a shadow root, which
 // does not inherit the document's x3 sheets, so each demo adopts what it uses explicitly:

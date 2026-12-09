@@ -77,7 +77,7 @@ These custom properties are kept on the root element:
 
 ## Top overlay
 
-`import {overlay} from '@3sln/ui/overlay'`. One popover per document that stays above everything else in the top layer while anything holds a lease on it: something floating that must stay reachable whatever the app opens (the feedback capture toolbar uses it).
+`import {overlay} from '@3sln/x3/overlay'`. One popover per document that stays above everything else in the top layer while anything holds a lease on it: something floating that must stay reachable whatever the app opens (the feedback capture toolbar uses it).
 
 ```js
 const lease = overlay(ui).lease({label: 'my widget', order: 0});
@@ -100,7 +100,7 @@ ui's popovers and menus close on a press outside them. Put `data-x3-keep-open` o
 `install()` sets these up for you. To wire them yourself:
 
 ```js
-import {place, createLayers, trackViewport, setOverlayInset} from '@3sln/ui';
+import {place, createLayers, trackViewport, setOverlayInset} from '@3sln/x3';
 
 const layers = createLayers(document);          // what ui.layers is
 const stopViewport = trackViewport(document);   // keyboard inset and viewport height

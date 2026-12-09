@@ -1,5 +1,5 @@
-import {install} from '@3sln/ui';
-import {ssr} from '@3sln/ui/ssr';
+import {install} from '@3sln/x3';
+import {ssr} from '@3sln/x3/ssr';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 

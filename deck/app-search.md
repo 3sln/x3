@@ -7,13 +7,13 @@ slug: app-search
 
 # App search
 
-`@3sln/ui/app-search` is an app-wide search. Parts of your app register result sources, and `<x3ui-app-search>` (or a dialog) shows what they find, one section per source. It is built on the [quick pick](./?c=%2Fpick.md) and follows its rules.
+`@3sln/x3/app-search` is an app-wide search. Parts of your app register result sources, and `<x3ui-app-search>` (or a dialog) shows what they find, one section per source. It is built on the [quick pick](./?c=%2Fpick.md) and follows its rules.
 
 <deck-demo id="x3ui-app-search" src="/demos/app-search.js"></deck-demo>
 
 ```js
-import {install} from '@3sln/ui';
-import * as appSearch from '@3sln/ui/app-search';
+import {install} from '@3sln/x3';
+import * as appSearch from '@3sln/x3/app-search';
 
 const ui = install(document);
 const search = appSearch.install(ui);   // also defines <x3ui-app-search>
@@ -71,14 +71,14 @@ Sources fail independently, as in [pick](./?c=%2Fpick.md): "Books: unavailable (
 An engine ranks document sources. Set it for all sources with `search.configure({engine})`, or per source with `engine`. An engine is `{id, label, index(sourceId, docs), query(text, {source, signal, limit})}`; `query` returns hits `{id, score, matches, why}`, or a promise or async iterable of them.
 
 ```js
-import {lexical, semantic, hybrid} from '@3sln/ui/app-search/engines';
+import {lexical, semantic, hybrid} from '@3sln/x3/app-search/engines';
 
 search.configure({engine: hybrid([lexical(), semantic({embed})])});
 ```
 
 | Engine | |
 |---|---|
-| `lexical({fields, threshold})` | The default (also exported from `@3sln/ui/app-search`). Local and synchronous. Ignores case and accents; matches word starts, substrings, loose subsequences ("fzy" finds "FuzzyThing") and CJK. `fields` are weights, default `{title: 1, keywords: .8, subtitle: .5}` |
+| `lexical({fields, threshold})` | The default (also exported from `@3sln/x3/app-search`). Local and synchronous. Ignores case and accents; matches word starts, substrings, loose subsequences ("fzy" finds "FuzzyThing") and CJK. `fields` are weights, default `{title: 1, keywords: .8, subtitle: .5}` |
 | `semantic({embed, threshold, text})` | You supply `embed(text, {signal}) -> number[]`; a document may carry a precomputed `vector`. Ranks by cosine similarity |
 | `hybrid([engines], {k})` | Reciprocal-rank fusion. The first engine's hits show as soon as they exist, then the fused list replaces them. An engine that throws, rejects or fails to index is dropped, and the section still finishes with the others' rows plus a note ("Semantic unavailable"). If every engine fails, the source shows "unavailable" |
 

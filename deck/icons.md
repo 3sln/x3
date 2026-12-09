@@ -65,7 +65,7 @@ ui.icons.registerSet('brand', {
   shards: {all: {keys: ['play', 'bookmark'], load: () => import('./brand-icons.js')}},
   catalogue: {'brand-mark': () => import('./brand/mark.js')},   // vendor names, for pins
 });
-import '@3sln/ui/icons/material';   // optional set: Material Symbols Rounded, registers as 'material'
+import '@3sln/x3/icons/material';   // optional set: Material Symbols Rounded, registers as 'material'
 ```
 
 Set metrics: `viewBox`, `paint` (`stroke` or `fill`), `strokeScale`, `scale` and `shift` (optical adjustments), and `layers`.
@@ -94,7 +94,7 @@ A pin names one exact vendor glyph: `<x3ui-icon key="material:notifications">`, 
 
 - A pin ignores `--x3-icons`, `define` overrides and themes.
 - By default you can pin the glyphs behind the semantic keys, by vendor name (`lucide:audio-lines` for `waveform`, `lucide:trash-2` for `delete`), plus a short list of Material extras.
-- `import '@3sln/ui/icons/lucide/all'` makes every Lucide icon pinnable (about 2,490, each its own chunk).
+- `import '@3sln/x3/icons/lucide/all'` makes every Lucide icon pinnable (about 2,490, each its own chunk).
 - An unknown vendor name or set shows the error state with `reason: 'unknown'` or `'unknown-set'`.
 
 ## Loading

@@ -1,8 +1,8 @@
-import {install} from '@3sln/ui';
-import {deriveTheme, themeCss, parseColor, BRAND_GRADIENT} from '@3sln/ui/theme';
-import * as select from '@3sln/ui/select';
-import {TOAST_CSS} from '@3sln/ui/toast';
-import {FIELDS_CSS} from '@3sln/ui/adaptive-fields';
+import {install} from '@3sln/x3';
+import {deriveTheme, themeCss, parseColor, BRAND_GRADIENT} from '@3sln/x3/theme';
+import * as select from '@3sln/x3/select';
+import {TOAST_CSS} from '@3sln/x3/toast';
+import {FIELDS_CSS} from '@3sln/x3/adaptive-fields';
 import {PALETTES} from '../demos/palettes.js';
 
 // Dev-only page: the same specimen under each logo palette, light and dark, side by side.

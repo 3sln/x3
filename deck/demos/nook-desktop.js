@@ -1,11 +1,11 @@
-import {install} from '@3sln/ui';
+import {install} from '@3sln/x3';
 import {explain} from './explain.js';
 import {cell, derive} from '@3sln/dodo/reactive';
-import * as nook from '@3sln/ui/nook';
-import * as km from '@3sln/ui/keymap';
-import * as toast from '@3sln/ui/toast';
-import * as appSearch from '@3sln/ui/app-search';
-import {tutorial} from '@3sln/ui/nook/tutorial';
+import * as nook from '@3sln/x3/nook';
+import * as km from '@3sln/x3/keymap';
+import * as toast from '@3sln/x3/toast';
+import * as appSearch from '@3sln/x3/app-search';
+import {tutorial} from '@3sln/x3/nook/tutorial';
 
 // A flashcard app driven from the keyboard, with the nook tucked into the corner over its status bar (the bar pads its end). Decks are `g 1`..`g 3`, deck verbs
 // are quick items, and a study session is a takeover scope whose strip is the grade bar. The app is its

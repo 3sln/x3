@@ -14,7 +14,7 @@
 // `beside` (the lab): other content sits next to the device, not under it, so only the bar and `reserve()` count.
 // `reserve()` (optional) is the height the pane keeps for things under the device (the lab's readout). An outer window
 // resize is forwarded to the page inside as a `resize`, so a gesture it is tracking cancels as it would on a phone.
-import {install} from '@3sln/ui';
+import {install} from '@3sln/x3';
 import {adopt} from './adopt.js';
 
 /** Installs the system into a phone page: it behaves as touch (no hover, a mouse is a finger), whatever drives the demo. */

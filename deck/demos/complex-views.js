@@ -1,5 +1,5 @@
-import * as toolbar from '@3sln/ui/toolbar';
-import * as toastDrv from '@3sln/ui/toast';
+import * as toolbar from '@3sln/x3/toolbar';
+import * as toastDrv from '@3sln/x3/toast';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {STYLE} from './complex-views/style.js';

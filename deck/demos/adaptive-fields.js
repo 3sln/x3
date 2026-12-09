@@ -1,7 +1,7 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {cell} from '@3sln/dodo/reactive';
-import {install as installFields, defaultRule} from '@3sln/ui/adaptive-fields';
+import {install as installFields, defaultRule} from '@3sln/x3/adaptive-fields';
 
 // A podcast app's sleep-timer panel, built from field schemas. Fields of every built-in type, plus "Stop after":
 // a `duration` type the app adds once (format, parse, validate and its own control), and from then on every

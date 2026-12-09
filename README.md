@@ -1,4 +1,4 @@
-# @3sln/ui
+# @3sln/x3
 
 Shared design system, styling runtime and custom elements for 3sln apps.
 

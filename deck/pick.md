@@ -14,8 +14,8 @@ A quick pick is a text field with grouped results underneath: the user types, se
 <deck-demo id="x3ui-pick" src="/demos/pick.js"></deck-demo>
 
 ```js
-import {install} from '@3sln/ui';
-import * as quickPick from '@3sln/ui/pick';
+import {install} from '@3sln/x3';
+import * as quickPick from '@3sln/x3/pick';
 
 const ui = install(document);
 const picker = quickPick.install(ui);
@@ -116,7 +116,7 @@ A step asks a follow-up in the same field. Return `{ask: step}` from `onAccept`:
 | `form(signal, answer)`, `css` | an element shown in place of the list, with the title in the bar; call `answer(result)` when it is submitted. `css` sheets are adopted for it; its controls let go on `signal` |
 
 ```js
-import {choiceStep, rangeStep} from '@3sln/ui/pick';
+import {choiceStep, rangeStep} from '@3sln/x3/pick';
 
 onAccept: row => row.id === 'theme' && {ask: choiceStep(ui, {title: 'Theme', value: 'dark',
   options: [{value: 'light', label: 'Light'}, {value: 'dark', label: 'Dark'}], onPick: v => { setTheme(v); return 'close'; }})}

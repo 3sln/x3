@@ -1,6 +1,6 @@
-import * as nook from '@3sln/ui/nook';
-import * as toast from '@3sln/ui/toast';
-import {tutorial} from '@3sln/ui/nook/tutorial';
+import * as nook from '@3sln/x3/nook';
+import * as toast from '@3sln/x3/toast';
+import {tutorial} from '@3sln/x3/nook/tutorial';
 import {explain} from './explain.js';
 import {deviceFrame, installOnDevice} from './device.js';
 import {cell, derive} from '@3sln/dodo/reactive';

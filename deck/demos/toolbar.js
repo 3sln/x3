@@ -1,7 +1,7 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import * as toolbar from '@3sln/ui/toolbar';
-import * as select from '@3sln/ui/select';
+import * as toolbar from '@3sln/x3/toolbar';
+import * as select from '@3sln/x3/select';
 import {cell, derive} from '@3sln/dodo/reactive';
 
 // A note editor with a format toolbar. Every button is a command, so the keyboard, the button and its

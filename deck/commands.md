@@ -16,7 +16,7 @@ Register a command once and every way of triggering it (a button, a menu, the pa
 `install(document)` sets up the registry as `ui.commands`, with `ui.bindings` for its shortcuts and `ui.flags` for its `when`:
 
 ```js
-import {install} from '@3sln/ui';
+import {install} from '@3sln/x3';
 
 const ui = install(document);
 const cmd = ui.commands, flags = ui.flags;
@@ -30,7 +30,7 @@ const cmd = ui.commands, flags = ui.flags;
 
 ```js
 import {cell, derive} from '@3sln/dodo/reactive';
-import {all, not} from '@3sln/ui';
+import {all, not} from '@3sln/x3';
 const playing = cell(false), book = cell(null);
 const off = cmd.register({
   name: 'player.toggle',                 // identity, and the key-binding id
@@ -62,7 +62,7 @@ For a label in the user's language, use `ui.i18n.cell(el, t => t('Bold'), scope)
 
 ### When
 
-`when` is a `Cell<boolean>`. Build it from app context flags with `all`, `any` and `not` from `@3sln/ui`, so the palette and keymap editor can show its chips and the key-bindings driver can rank it; or pass any app cell, and name it with `whenLabel` (shown as its chip and in the reason).
+`when` is a `Cell<boolean>`. Build it from app context flags with `all`, `any` and `not` from `@3sln/x3`, so the palette and keymap editor can show its chips and the key-bindings driver can rank it; or pass any app cell, and name it with `whenLabel` (shown as its chip and in the reason).
 
 ### Shortcuts
 
@@ -128,10 +128,10 @@ On touch, the nook keeps its fast paths for one choice, toggle or range (the str
 
 ### Params outside the UI
 
-The params schema is plain data, so other tools can use it. `toJSONSchema(params, fl?)` from `@3sln/ui/adaptive-fields/json-schema` returns a JSON Schema object (pass the fields driver `fl` when you added types of your own), for example the input schema of an agent's tool:
+The params schema is plain data, so other tools can use it. `toJSONSchema(params, fl?)` from `@3sln/x3/adaptive-fields/json-schema` returns a JSON Schema object (pass the fields driver `fl` when you added types of your own), for example the input schema of an agent's tool:
 
 ```js
-import {toJSONSchema} from '@3sln/ui/adaptive-fields/json-schema';
+import {toJSONSchema} from '@3sln/x3/adaptive-fields/json-schema';
 const s = cmd.get('player.sleep');
 const tool = {name: s.name, description: s.description, inputSchema: toJSONSchema(s.params, fl)};
 // execute: payload => cmd.invoke(s.name, payload, {source: 'agent'})

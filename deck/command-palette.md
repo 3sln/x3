@@ -7,15 +7,15 @@ slug: command-palette
 
 # Command palette
 
-`@3sln/ui/command-palette` lists the app's [commands](./?c=%2Fcommands.md) in a [quick pick](./?c=%2Fpick.md): press Mod+K, type, press Enter. Commands appear grouped as the app grouped them, with their icons and shortcuts.
+`@3sln/x3/command-palette` lists the app's [commands](./?c=%2Fcommands.md) in a [quick pick](./?c=%2Fpick.md): press Mod+K, type, press Enter. Commands appear grouped as the app grouped them, with their icons and shortcuts.
 
 `install(ui)` returns the palette over `ui.commands` ([commands](./?c=%2Fcommands.md)), registers the `palette.open` command and defines the `<x3ui-command-palette>` element. It lists commands only; [preferences](./?c=%2Fpreferences.md) are found and changed in [app search](./?c=%2Fapp-search.md).
 
 <deck-demo id="x3ui-command-palette" src="/demos/command-palette.js"></deck-demo>
 
 ```js
-import {install} from '@3sln/ui';
-import * as commandPalette from '@3sln/ui/command-palette';
+import {install} from '@3sln/x3';
+import * as commandPalette from '@3sln/x3/command-palette';
 
 const ui = install(document, {app: 'docs'});
 const palette = commandPalette.install(ui);

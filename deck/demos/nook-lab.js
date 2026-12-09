@@ -1,7 +1,7 @@
-import * as nook from '@3sln/ui/nook';
-import * as toast from '@3sln/ui/toast';
-import {TH, LOCK} from '@3sln/ui/nook/touch';
-import {FAST} from '@3sln/ui/adaptive-fields';
+import * as nook from '@3sln/x3/nook';
+import * as toast from '@3sln/x3/toast';
+import {TH, LOCK} from '@3sln/x3/nook/touch';
+import {FAST} from '@3sln/x3/adaptive-fields';
 import {cell} from '@3sln/dodo/reactive';
 import {explain} from './explain.js';
 import {sessionScope} from './adopt.js';

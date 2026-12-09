@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import * as km from '@3sln/ui/keymap';
+import * as km from '@3sln/x3/keymap';
 
 // A notes app's empty state and help tip, written as prose. The shortcuts in the text are
 // <x3ui-command-keybinding> elements: they show the user's current keys for this platform, follow

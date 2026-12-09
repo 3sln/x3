@@ -1,5 +1,5 @@
 {
-  "name": "3sln-ui-workspace",
+  "name": "x3-workspace",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,7 +8,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/3sln/ui.git"
+    "url": "https://github.com/3sln/x3.git"
   },
   "workspaces": [
     "packages/*",
@@ -21,10 +21,10 @@
   "scripts": {
     "dev": "bun run --cwd deck dev",
     "build": "bun run --cwd deck build",
-    "test": "bun run --cwd packages/ui test",
-    "size": "bun run --cwd packages/ui size",
-    "lint": "bun run --cwd packages/ui lint",
-    "bake": "bun run --cwd packages/ui bake",
-    "i18n": "bun run --cwd packages/ui i18n"
+    "test": "bun run --cwd packages/x3 test",
+    "size": "bun run --cwd packages/x3 size",
+    "lint": "bun run --cwd packages/x3 lint",
+    "bake": "bun run --cwd packages/x3 bake",
+    "i18n": "bun run --cwd packages/x3 i18n"
   }
 }

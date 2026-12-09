@@ -1,6 +1,6 @@
 ---
 title: Select
-summary: "<x3ui-select> from @3sln/ui/select replaces the native <select>: searchable when the list is long, options with icons and details, custom rows, form-associated."
+summary: "<x3ui-select> from @3sln/x3/select replaces the native <select>: searchable when the list is long, options with icons and details, custom rows, form-associated."
 tags: [composition]
 slug: select
 ---
@@ -12,8 +12,8 @@ slug: select
 <deck-demo id="x3ui-select" src="/demos/select.js"></deck-demo>
 
 ```js
-import {install} from '@3sln/ui';
-import * as select from '@3sln/ui/select';
+import {install} from '@3sln/x3';
+import * as select from '@3sln/x3/select';
 
 const ui = install(document);
 select.install(ui);   // defines <x3ui-select>; returns {css: {select}, dispose()}

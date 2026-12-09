@@ -1,6 +1,6 @@
 ---
 title: Toasts
-summary: "@3sln/ui/toast shows a short status message, with an optional Undo or action."
+summary: "@3sln/x3/toast shows a short status message, with an optional Undo or action."
 tags: [composition]
 slug: toast
 ---
@@ -12,8 +12,8 @@ A toast is a short message that confirms something happened and, when it can be 
 <deck-demo id="x3ui-toast" src="/demos/toast.js"></deck-demo>
 
 ```js
-import {install} from '@3sln/ui';
-import * as toast from '@3sln/ui/toast';
+import {install} from '@3sln/x3';
+import * as toast from '@3sln/x3/toast';
 
 const ui = install(document);
 const toaster = toast.install(ui);

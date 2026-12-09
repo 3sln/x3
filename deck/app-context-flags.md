@@ -10,7 +10,7 @@ slug: app-context-flags
 `ui.flags` holds named facts about the app's current context, so one key can mean different things in different places. Flag names look like `table.focused` or `player.visible`. Every flag is a cell of booleans. [Key bindings](./?c=%2Fkey-bindings.md) and [commands](./?c=%2Fcommands.md) take a `when` built from those cells, and when several bindings apply, the most specific one wins.
 
 ```js
-import {install} from '@3sln/ui';
+import {install} from '@3sln/x3';
 const flags = install(document).flags;
 ```
 
@@ -63,7 +63,7 @@ A development build warns, one turn after `flags.cell(id)`, about an id that not
 A `when` is a `Cell<boolean>`. Build one from flag cells:
 
 ```js
-import {all, any, not} from '@3sln/ui';
+import {all, any, not} from '@3sln/x3';
 when: flags.cell('table.focused')
 when: all(flags.cell('table.focused'), not(flags.cell('table.editing')))
 when: any(flags.cell('player.visible'), flags.cell('mini.visible'))
@@ -116,7 +116,7 @@ A palette, search box or menu takes focus, which would change the flags its comm
 | `target(name)` | the tracked element holding focus for `name`, or `null` |
 | `dispose()` | stops focus listeners, visibility observers and followed cells |
 
-`@3sln/ui` also exports, for any `when`:
+`@3sln/x3` also exports, for any `when`:
 
 | Export | Returns |
 |---|---|

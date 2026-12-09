@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {i18n} from '@3sln/ui';
+import {i18n} from '@3sln/x3';
 
 // A podcast app's downloads panel with a language picker. The app's own words come from a catalogue
 // the app adds; "Cancel", "Close" and "{#} items" are library text from the shipped catalogue; numbers

@@ -16,7 +16,7 @@ For actions that also appear in menus, toolbars or a palette, register a [comman
 ## Setup
 
 ```js
-import {install} from '@3sln/ui';
+import {install} from '@3sln/x3';
 const ui = install(document, {bindings: {platform, layout}});   // `bindings` is optional
 const kb = ui.bindings;
 ```

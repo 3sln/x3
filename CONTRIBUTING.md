@@ -3,10 +3,10 @@
 This is a bun workspace.
 
 ```
-packages/ui/src/core/**             @3sln/ui
-packages/ui/src/compositions/<x>/** @3sln/ui/<x>
-packages/ui/src/theme/**            @3sln/ui/theme (no DOM)
-packages/ui/src/internal/**         not public
+packages/x3/src/core/**             @3sln/x3
+packages/x3/src/compositions/<x>/** @3sln/x3/<x>
+packages/x3/src/theme/**            @3sln/x3/theme (no DOM)
+packages/x3/src/internal/**         not public
 deck/                               these cards; demos in deck/demos/
 ```
 
@@ -14,7 +14,7 @@ Run the docs as the [README](README.md) describes.
 
 ## Adding a component
 
-1. **Choose core or composition.** Prefer native HTML and a role class where they suffice. Decide whether it is a core primitive or a composition (`src/compositions/<name>/`, exported as `@3sln/ui/<name>`). Keep core light: core never imports a composition.
+1. **Choose core or composition.** Prefer native HTML and a role class where they suffice. Decide whether it is a core primitive or a composition (`src/compositions/<name>/`, exported as `@3sln/x3/<name>`). Keep core light: core never imports a composition.
 2. **Write the element** following [Conventions](deck/conventions.md): an `x3ui-` name, native light-DOM parts where possible, hosts position and inner parts paint, composed prefixed events, state as custom states, knobs as `--x3ui-<el>-*`. Extend the window's own `HTMLElement` (`win.HTMLElement`) so it works in iframes. A composition exports `install(ui, options)` returning its driver (`{...api, css, dispose()}`); it defines its elements there, once per window, and its elements find the driver of their own document.
 3. **Add its sheet** to the driver's `css`, built in that `ui`'s document and starting with the layer order like core's sheets. Use only semantic tokens. Elements adopt their own sheets into their shadow roots.
 4. **Make it accessible**: name, keyboard, focus ring, forced colours, reduced motion, hit targets ([Accessibility and contrast](deck/accessibility.md)). Test it inside a shadow root as well as the document.
@@ -84,7 +84,7 @@ Anything a person must see or accept once (a privacy notice, terms, a first-use 
 Every word the library shows (text, `aria-label`, `title`, placeholders, live-region and status text, reasons) goes through `i18n.for(el, 'x3ui…')` or `i18n.text`/`i18n.cell`, never a bare literal. A reason or label that is built in a DOM-free module carries its message id (see `adaptive-fields/schema.js`) and is translated where it is shown.
 
 - Add each new string to `src/i18n/source.js` in its scope, then run `bun run i18n` to regenerate `template.json`.
-- A change that adds or rewords a library string adds it to **every** catalogue in `src/i18n/` in the same change, with each language's plural forms. `node test/node/i18n-check.mjs <tag>` (in `packages/ui`) lists what a catalogue lacks; the node suite fails until every catalogue is complete.
+- A change that adds or rewords a library string adds it to **every** catalogue in `src/i18n/` in the same change, with each language's plural forms. `node test/node/i18n-check.mjs <tag>` (in `packages/x3`) lists what a catalogue lacks; the node suite fails until every catalogue is complete.
 - Each catalogue keeps a glossary at the top: reuse its terms, address form and key names.
 - A new language is a catalogue file plus a line in `src/i18n/index.js` (with any region or script aliases); its size entry follows from the index.
 
@@ -93,7 +93,7 @@ Every word the library shows (text, `aria-label`, `title`, placeholders, live-re
 | Command | What it does |
 |---|---|
 | `bun run test` | Node, Bun and DOM tests (web-test-runner, Chromium and Firefox), using the `development` build |
-| `X3_BUILD=default bun run test:dom` and `bun run test:node:default` (in `packages/ui`) | The suite against the default build; tests of dev-only checks fail there by design |
+| `X3_BUILD=default bun run test:dom` and `bun run test:node:default` (in `packages/x3`) | The suite against the default build; tests of dev-only checks fail there by design |
 | `bun run lint` | Core does not import a composition; baked tokens and icons are up to date |
 | `bun run size` | Every entry stays within its gzipped size budget |
 | `bun run bake` | Regenerates baked tokens and icons |
@@ -136,7 +136,7 @@ Phones show four to six quick items by width; on a narrow phone the last ones (R
 
 ### The knobs
 
-The gesture's own knobs are keys of `TH` from `@3sln/ui/nook/touch`; the controls' are keys of `FAST` from `@3sln/ui/adaptive-fields`. The values are read on every gesture, so an app tunes them by setting the object.
+The gesture's own knobs are keys of `TH` from `@3sln/x3/nook/touch`; the controls' are keys of `FAST` from `@3sln/x3/adaptive-fields`. The values are read on every gesture, so an app tunes them by setting the object.
 
 | Knob | Key | Default | What it changes |
 |---|---|---|---|

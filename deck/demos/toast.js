@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import * as toast from '@3sln/ui/toast';
+import * as toast from '@3sln/x3/toast';
 
 // A notes list: Save confirms with a toast that leaves by itself, Delete removes the note at once and
 // offers Undo instead of asking first, and a failed save keeps its error up with a Retry action.

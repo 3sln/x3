@@ -1,5 +1,5 @@
 {
-  "name": "ui-deck",
+  "name": "x3-deck",
   "private": true,
   "version": "0.0.1",
   "type": "module",
@@ -10,7 +10,7 @@
   "dependencies": {
     "@3sln/deck": "0.0.20",
     "@3sln/dodo": "^0.1.0",
-    "@3sln/ui": "workspace:*"
+    "@3sln/x3": "workspace:*"
   },
   "devDependencies": {
     "vite": "^5.4.20"

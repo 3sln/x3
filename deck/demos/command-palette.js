@@ -1,7 +1,7 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import {install} from '@3sln/ui/command-palette';
-import * as km from '@3sln/ui/keymap';
+import {install} from '@3sln/x3/command-palette';
+import * as km from '@3sln/x3/keymap';
 import {cell, derive} from '@3sln/dodo/reactive';
 
 // A notes app whose commands you find in the palette. The app only registers commands; the palette

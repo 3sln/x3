@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import * as select from '@3sln/ui/select';
+import * as select from '@3sln/x3/select';
 
 // An "Add a task" form built from <x3ui-select>: a short list (no search), a long list with icons and details (search
 // appears), async options, options drawn by the app (colour swatches), and a required field with Reset. The toggle

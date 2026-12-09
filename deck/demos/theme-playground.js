@@ -1,4 +1,4 @@
-import {deriveTheme, themeCss, schemesFor} from '@3sln/ui/theme';
+import {deriveTheme, themeCss, schemesFor} from '@3sln/x3/theme';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {PALETTES} from './palettes.js';

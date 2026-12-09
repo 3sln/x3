@@ -1,8 +1,8 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import * as feedback from '@3sln/ui/feedback';
-import * as toastDrv from '@3sln/ui/toast';
-import {storeShared, inboxName} from '@3sln/ui/feedback/share';
+import * as feedback from '@3sln/x3/feedback';
+import * as toastDrv from '@3sln/x3/toast';
+import {storeShared, inboxName} from '@3sln/x3/feedback/share';
 
 // A small notes app with "Report a problem": the form's submit hook receives the report and the demo prints it.
 // Nothing is sent anywhere.

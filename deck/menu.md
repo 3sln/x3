@@ -44,7 +44,7 @@ Several buttons can open one shared menu with `popovertarget`. While it is open,
 ## Building items from data
 
 ```js
-import {fillMenu} from '@3sln/ui';
+import {fillMenu} from '@3sln/x3';
 fillMenu(menuEl, [
   {group: 'Item'},
   {label: 'Open', value: 'open', icon: 'open', run: e => open()},

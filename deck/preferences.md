@@ -85,7 +85,7 @@ Events: `change` (any value, status or `when` moved; once per microtask), `regis
 A scope is a token you choose; the library reads nothing into it. `stores` maps each token to a store, and a preference's `scope` names one:
 
 ```js
-import {memoryStore} from '@3sln/ui';
+import {memoryStore} from '@3sln/x3';
 
 prefs.configure({
   stores: local => ({device: local, account: accountStore, session: memoryStore()}),

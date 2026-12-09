@@ -1,6 +1,6 @@
 import {adopt, sessionScope} from './adopt.js';
 import {explain} from './explain.js';
-import * as appSearch from '@3sln/ui/app-search';
+import * as appSearch from '@3sln/x3/app-search';
 
 // An audiobook app's header search. Two parts of the app provide results: the library (documents the
 // search engine ranks locally) and the store (a server call that answers later, or fails while the

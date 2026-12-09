@@ -1,6 +1,6 @@
 import {explain} from './explain.js';
 import {deviceFrame, installOnDevice} from './device.js';
-import * as appSearch from '@3sln/ui/app-search';
+import * as appSearch from '@3sln/x3/app-search';
 import {cell} from '@3sln/dodo/reactive';
 
 // A reader app's preferences, as its own page (an iframe) so its stores are its own. Each preference's scope names

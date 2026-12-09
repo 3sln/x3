@@ -1,4 +1,4 @@
-import '@3sln/ui/icons/material';
+import '@3sln/x3/icons/material';
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 

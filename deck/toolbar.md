@@ -1,13 +1,13 @@
 ---
 title: Toolbar
-summary: "<x3ui-toolbar> from @3sln/ui/toolbar is a row of actions that folds its lowest-priority buttons into a More menu when space runs out."
+summary: "<x3ui-toolbar> from @3sln/x3/toolbar is a row of actions that folds its lowest-priority buttons into a More menu when space runs out."
 tags: [composition]
 slug: toolbar
 ---
 
 # Toolbar
 
-A toolbar is a row of actions that never wraps or overflows. When space runs out, the lowest-priority buttons fold into a **More** menu. `install(ui)` from `@3sln/ui/toolbar` defines `<x3ui-toolbar>` and returns its driver (`css.toolbar`, the bar's stylesheet, which it adopts itself; `dispose()`). Its `data-command` buttons bind to `ui.commands` ([commands](./?c=%2Fcommands.md)).
+A toolbar is a row of actions that never wraps or overflows. When space runs out, the lowest-priority buttons fold into a **More** menu. `install(ui)` from `@3sln/x3/toolbar` defines `<x3ui-toolbar>` and returns its driver (`css.toolbar`, the bar's stylesheet, which it adopts itself; `dispose()`). Its `data-command` buttons bind to `ui.commands` ([commands](./?c=%2Fcommands.md)).
 
 <deck-demo id="x3ui-toolbar" src="/demos/toolbar.js"></deck-demo>
 
@@ -22,8 +22,8 @@ A toolbar is a row of actions that never wraps or overflows. When space runs out
 ```
 
 ```js
-import {install} from '@3sln/ui';
-import * as toolbar from '@3sln/ui/toolbar';
+import {install} from '@3sln/x3';
+import * as toolbar from '@3sln/x3/toolbar';
 import {cell} from '@3sln/dodo/reactive';
 
 const ui = install(document);

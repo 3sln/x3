@@ -1,10 +1,10 @@
 import {explain} from './explain.js';
 import {deviceFrame, installOnDevice} from './device.js';
 import {cell, derive} from '@3sln/dodo/reactive';
-import * as nook from '@3sln/ui/nook';
-import * as toast from '@3sln/ui/toast';
-import * as km from '@3sln/ui/keymap';
-import * as appSearch from '@3sln/ui/app-search';
+import * as nook from '@3sln/x3/nook';
+import * as toast from '@3sln/x3/toast';
+import * as km from '@3sln/x3/keymap';
+import * as appSearch from '@3sln/x3/app-search';
 
 // A small reading app installed the way an app installs the nook: the frame wraps the app, the handle tucks into
 // a corner over the app's bars (a top app bar and a bottom tab bar), which pad themselves where it sits with the

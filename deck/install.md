@@ -1,16 +1,16 @@
 ---
 title: Install and styling
-summary: "Call install(document) to set up @3sln/ui; it returns the stylesheets and services your app uses, and works with shadow roots, iframes and server rendering."
+summary: "Call install(document) to set up @3sln/x3; it returns the stylesheets and services your app uses, and works with shadow roots, iframes and server rendering."
 tags: [core, guide]
 slug: install
 ---
 
 # Install and styling
 
-`@3sln/ui` ships no CSS files. Call `install(document)` once at startup. It styles the document, defines core's custom elements, starts core's services, and returns the **`ui` object** with the stylesheets and services your app uses.
+`@3sln/x3` ships no CSS files. Call `install(document)` once at startup. It styles the document, defines core's custom elements, starts core's services, and returns the **`ui` object** with the stylesheets and services your app uses.
 
 ```js
-import {install} from '@3sln/ui';
+import {install} from '@3sln/x3';
 
 const ui = install(document, {app: 'notes'});   // the usual call; every option below is optional
 ```
@@ -35,7 +35,7 @@ There are no theme options: a theme is your own stylesheet ([Theming](./?c=%2Fth
 
 ## App id and saved state
 
-`app` becomes `ui.app`. Everything @3sln/ui saves for your app is keyed by it: [preferences](./?c=%2Fpreferences.md) in the built-in local store (nook's options among them), the [keymap](./?c=%2Fkeymap.md) driver's `load()` (its argument overrides it), the feedback draft and quick pick recents. Give each app its own id. Apps on the same origin with the same id share saved state.
+`app` becomes `ui.app`. Everything @3sln/x3 saves for your app is keyed by it: [preferences](./?c=%2Fpreferences.md) in the built-in local store (nook's options among them), the [keymap](./?c=%2Fkeymap.md) driver's `load()` (its argument overrides it), the feedback draft and quick pick recents. Give each app its own id. Apps on the same origin with the same id share saved state.
 
 Saved state lives in `localStorage` under `x3ui:v1:app:<app>:<what>`. Every key belongs to one app:
 
@@ -88,7 +88,7 @@ The sheets:
 
 ### One instance per window
 
-`install(document)` is idempotent: calling it again for the same document returns the same `ui` object, and the first call's options apply. If an app and a library each load a copy of `@3sln/ui`, the second copy uses the first: one set of sheets and one `ui` object per document. Libraries should depend on `@3sln/ui` and call `install(document)`, not bundle their own copy.
+`install(document)` is idempotent: calling it again for the same document returns the same `ui` object, and the first call's options apply. If an app and a library each load a copy of `@3sln/x3`, the second copy uses the first: one set of sheets and one `ui` object per document. Libraries should depend on `@3sln/x3` and call `install(document)`, not bundle their own copy.
 
 ### Iframes
 
@@ -99,7 +99,7 @@ A constructed sheet only works in the document that built it, and elements must 
 `install()` also sets up the registries: `ui.flags` ([app context flags](./?c=%2Fapp-context-flags.md)), `ui.bindings` ([key bindings](./?c=%2Fkey-bindings.md)), `ui.commands` ([commands](./?c=%2Fcommands.md)) and `ui.prefs` ([preferences](./?c=%2Fpreferences.md)).
 
 ```js
-import {install, memoryStore} from '@3sln/ui';
+import {install, memoryStore} from '@3sln/x3';
 
 const ui = install(document, {
   bindings: {platform, layout},                                   // optional: the keyboard
@@ -110,7 +110,7 @@ ui.commands.register({name: 'doc.save', label: 'Save', keys: ['Mod+S'], run: sav
 
 `ui.prefs.configure({stores, scope, link})` changes the stores later.
 
-Each composition (`@3sln/ui/toast`, `@3sln/ui/nook`, …) has its own `install(ui, options)` and uses `ui.commands`, `ui.bindings`, `ui.flags` and `ui.prefs` itself (`commandPalette.install(ui)`). Every install returns a driver with its API, its sheets in `css` and `dispose()`. The [Overview](./?c=%2Foverview.md) lists each module and its options. A driver's install defines its own elements even with `elements: false`.
+Each composition (`@3sln/x3/toast`, `@3sln/x3/nook`, …) has its own `install(ui, options)` and uses `ui.commands`, `ui.bindings`, `ui.flags` and `ui.prefs` itself (`commandPalette.install(ui)`). Every install returns a driver with its API, its sheets in `css` and `dispose()`. The [Overview](./?c=%2Foverview.md) lists each module and its options. A driver's install defines its own elements even with `elements: false`.
 
 ## Cascade layers
 
@@ -146,8 +146,8 @@ Document rules beat `:host` rules, whatever the specificity or layer, so a reset
 ## Server rendering and no-JS
 
 ```js
-import {ssr} from '@3sln/ui/ssr';        // strings only, no DOM
-import {themeCss} from '@3sln/ui/theme';
+import {ssr} from '@3sln/x3/ssr';        // strings only, no DOM
+import {themeCss} from '@3sln/x3/theme';
 
 `<head>${ssr.head({nonce, app: 'tomo'})}
    <style nonce="${nonce}">${themeCss({seeds})}</style></head>
@@ -155,7 +155,7 @@ import {themeCss} from '@3sln/ui/theme';
 ```
 
 - `ssr.head({nonce, app})` emits the layer order style, then `<style data-x3ui>` with `ssr.styleText()` (norm, default tokens, base, anim). With `app`, it adds a script that applies the app's stored `color-scheme` before first paint. Each tag carries the nonce. `ssr.orderStyle()` and `ssr.prepaint(app)` give you the parts. Pass the same `app` id as `install()`.
-- Your app stores the scheme: write `'light'` or `'dark'` to `localStorage` under `schemeKey(app)` (`x3ui:v1:app:<app>:scheme`, exported from `@3sln/ui/ssr`), or remove the key to follow the system.
+- Your app stores the scheme: write `'light'` or `'dark'` to `localStorage` under `schemeKey(app)` (`x3ui:v1:app:<app>:scheme`, exported from `@3sln/x3/ssr`), or remove the key to follow the system.
 - `install()` keeps the server's `<style data-x3ui>` and theme style and adopts only `anim`, so the page does not flash on hydration.
 - Icons on the server: `ssr.iconSvg`, `ssr.iconPreloads` ([Icons](./?c=%2Ficons.md)).
 - **Without JS**, native `<dialog>` and `[popover]` open with `popovertarget` / `commandfor` invokers, with light dismiss and Escape. They are centred; a popover with class `x3-anchored` is anchored to its invoker where CSS anchor positioning is supported (Chromium, Safari 26) and centred elsewhere.

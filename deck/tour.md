@@ -1,6 +1,6 @@
 ---
 title: Guided tours
-summary: "@3sln/ui/tour walks people through your UI with a spotlight, a callout and arrows between elements."
+summary: "@3sln/x3/tour walks people through your UI with a spotlight, a callout and arrows between elements."
 tags: [composition]
 slug: tour
 ---
@@ -12,8 +12,8 @@ A tour is a list of steps. Each step spotlights part of the page, says one short
 <deck-demo id="x3ui-tour" src="/demos/tour.js"></deck-demo>
 
 ```js
-import {install} from '@3sln/ui';
-import {tour} from '@3sln/ui/tour';
+import {install} from '@3sln/x3';
+import {tour} from '@3sln/x3/tour';
 
 const ui = install(document);
 const t = tour(ui, {

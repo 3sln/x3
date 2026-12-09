@@ -7,7 +7,7 @@ slug: conventions
 
 # Conventions
 
-The rules every @3sln/ui element follows, and that your app code should follow too.
+The rules every @3sln/x3 element follows, and that your app code should follow too.
 
 ## Prefixes
 

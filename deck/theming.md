@@ -1,6 +1,6 @@
 ---
 title: Theming
-summary: "A theme is a stylesheet that sets --x3-* tokens; @3sln/ui/theme generates contrast-checked ones from a background and an accent."
+summary: "A theme is a stylesheet that sets --x3-* tokens; @3sln/x3/theme generates contrast-checked ones from a background and an accent."
 tags: [core]
 slug: theming
 ---
@@ -9,14 +9,14 @@ slug: theming
 
 A theme is a stylesheet that sets `--x3-*` tokens, on `:root` or on any element. The built-in default theme (an indigo accent on cool slate greys, light and dark) sits in the `x3.tokens` cascade layer, so any sheet you add wins over it. Colour scheme, density and contrast are CSS properties: see [Tokens](./?c=%2Ftokens.md).
 
-To make a theme, use the generator in `@3sln/ui/theme`. Give it a background and an accent; it returns tokens that meet the contrast floors and a report of anything it had to adjust.
+To make a theme, use the generator in `@3sln/x3/theme`. Give it a background and an accent; it returns tokens that meet the contrast floors and a report of anything it had to adjust.
 
 <deck-demo id="x3ui-theme-playground" src="/demos/theme-playground.js"></deck-demo>
 
 ## Apply a theme
 
 ```js
-import {themeCss, schemesFor} from '@3sln/ui/theme';
+import {themeCss, schemesFor} from '@3sln/x3/theme';
 
 // whole app: a constructed sheet from this document (or a <style> element)
 document.adoptedStyleSheets.push(ui.sheet`${themeCss({seeds: schemesFor('#c8581f')})}`);
@@ -42,7 +42,7 @@ To switch themes, replace that one sheet. Static CSS files work too (see Build-t
 
 ### Bundled app sheets
 
-`@3sln/ui/theme/apps/` has four ready-made adjustment sheets. Each module's default export is the CSS text.
+`@3sln/x3/theme/apps/` has four ready-made adjustment sheets. Each module's default export is the CSS text.
 
 | Sheet | Look |
 |---|---|
@@ -52,18 +52,18 @@ To switch themes, replace that one sheet. Static CSS files work too (see Build-t
 | `plume` | brick accent, tighter shapes, compact workbench |
 
 ```js
-import donki from '@3sln/ui/theme/apps/donki';
+import donki from '@3sln/x3/theme/apps/donki';
 
 document.adoptedStyleSheets.push(ui.sheet`${donki}`);   // client
 `<style>${donki}</style>`;                               // server-rendered head, after ssr.head()
 ```
 
-## The generator: `@3sln/ui/theme`
+## The generator: `@3sln/x3/theme`
 
 The generator has no DOM dependency: it runs in a page, a Worker, Node or Bun.
 
 ```js
-import {deriveTheme, themeCss, ramp, schemesFor, contrast, parseColor, toHex, fmt} from '@3sln/ui/theme';
+import {deriveTheme, themeCss, ramp, schemesFor, contrast, parseColor, toHex, fmt} from '@3sln/x3/theme';
 
 deriveTheme({
   seeds: {bg, accent},          // one fixed scheme, or {light: {bg, accent}, dark: {bg, accent}}
@@ -143,7 +143,7 @@ Generate theme CSS in a build script and fail the build on contrast. Runs under 
 ```js
 // scripts/themes.mjs
 import {writeFileSync} from 'node:fs';
-import {themeCss, deriveTheme, schemesFor} from '@3sln/ui/theme';
+import {themeCss, deriveTheme, schemesFor} from '@3sln/x3/theme';
 
 const themes = {
   'tomo.css': {seeds: schemesFor('#c8581f')},
@@ -183,7 +183,7 @@ Seeds: light background `oklch(98.6% .004 265)` with accent `oklch(52% .2 275)`;
 | `--x3-info-text` | `#006980` | `#009cbe` |
 | `--x3-danger` | `#cc3430` | `#cc3430` |
 
-The default theme also sets `--x3-brand-gradient`: the 3sln logo's gradient, `linear-gradient(#38bdf8, #3b82f6, #8b5cf6)` (sky, blue, violet). Use it for a brand mark or a hero, never on a control. `BRAND_GRADIENT` in `@3sln/ui/theme` is the same value as a string.
+The default theme also sets `--x3-brand-gradient`: the 3sln logo's gradient, `linear-gradient(#38bdf8, #3b82f6, #8b5cf6)` (sky, blue, violet). Use it for a brand mark or a hero, never on a control. `BRAND_GRADIENT` in `@3sln/x3/theme` is the same value as a string.
 
 ## After switching themes
 

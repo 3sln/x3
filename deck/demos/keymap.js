@@ -1,6 +1,6 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
-import * as km from '@3sln/ui/keymap';
+import * as km from '@3sln/x3/keymap';
 import {cell} from '@3sln/dodo/reactive';
 
 // A voice recorder with its "Keyboard shortcuts" preferences. The app registers commands with default

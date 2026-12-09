@@ -1,7 +1,7 @@
 import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 import {cell} from '@3sln/dodo/reactive';
-import {tour} from '@3sln/ui/tour';
+import {tour} from '@3sln/x3/tour';
 
 // A small notes app with a six-step onboarding tour: a welcome, a press on New note, a label with an arrow to the
 // panel a note opens in, a press on Filter, a step over the popover it opened that moves on when a box is ticked (a cell), and a goodbye.
