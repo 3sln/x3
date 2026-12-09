@@ -1,6 +1,6 @@
 // Nook's own menu (lazy): what belongs to the nook, never to the app, and the app cannot add to it.
 // Keyboard shortcuts (the keymap editor, only when nook has the keymap driver, the app has bindings
-// and there is a keyboard-class pointer), quick items, move nook, swipe sensitivity and vibration
+// and there is a keyboard-class pointer), quick items, the menu layout (list or grid), move nook, swipe sensitivity and vibration
 // (touch), hold-key hints (keyboard), off, and reset for this app. Each preference is a `nook.*` preference.
 import {fillMenu} from '../../core/menu.js';
 import {focusTo} from '../../core/focus.js';
@@ -32,7 +32,7 @@ export function open(nook, view, {ui, at, from, back}) {
     {group: T('Nook · for this app')},
     keys && {label: T('Keyboard shortcuts'), icon: 'keyboard', run: () => nook.open('keys')},
     {label: T('Quick items'), icon: 'star', run: () => nook.open('quick-items')},
-    flip('labels', 'Show labels', !!p.labels),
+    {label: T('Menu layout'), icon: 'list', items: pick('view', [['list', T('List')], ['grid', T('Grid')]])},
     '-',
     nook.movable && {label: T('Move nook'), icon: 'move', run: () => nook.open('move')},
     touch && {label: T('Swipe sensitivity'), icon: 'speed', items: pick('sensitivity', [['gentle', T('Gentle')], ['normal', T('Normal')], ['quick', T('Quick')]])},
@@ -45,7 +45,7 @@ export function open(nook, view, {ui, at, from, back}) {
       if (await ui.confirm({title: T('Reset nook for this app?'), body: T('Every nook preference for this app goes back to its default.'), confirm: T('Reset'), danger: true})) nook.reset();
     }},
   ].filter(Boolean));
-  for (const b of menu.querySelectorAll(':scope x3ui-menu>[aria-checked]')) b.setAttribute('role', 'menuitemradio'); // Swipe sensitivity: one of several (Vibration and Hints stay checkboxes)
+  for (const b of menu.querySelectorAll(':scope x3ui-menu>[aria-checked]')) b.setAttribute('role', 'menuitemradio'); // Menu layout, Swipe sensitivity: one of several (Vibration and Hints stay checkboxes)
   // a sheet covers the rows under it: its sub-sheets open on a press only, never as the pointer travels down the list
   for (const type of ['pointerover', 'pointermove']) menu.addEventListener(type, e => { if (menu.presentation === 'sheet' && e.pointerType !== 'touch' && !e.buttons) e.stopImmediatePropagation(); }, true);
   menu.addEventListener('x3ui-close', e => { if (e.target === menu) menu.remove(); }); // not a Side/Button submenu's close, which bubbles here

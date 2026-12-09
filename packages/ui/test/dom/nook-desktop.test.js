@@ -831,10 +831,10 @@ describe('nook desktop: trial round 1', function () {
     expect(await until(() => r.menu().open && r.f.root.activeElement?.classList.contains('tile'))).to.equal(true);
     expect(tabs(r).filter(t => t.tabIndex === 0), 'one tab stop in the grid').to.have.length(1);
     const press = shift => r.down({key: 'Tab', code: 'Tab', shiftKey: shift}, deep(r.doc));
-    const name = e => (e.localName === 'input' ? 'field' : ['opt', 'cl', 'tile'].find(c => e.classList.contains(c)));
+    const name = e => (e.localName === 'input' ? 'field' : ['vw', 'opt', 'cl', 'tile'].find(c => e.classList.contains(c)));
     const seq = [];
-    for (let i = 0; i < 5; i++) { press(false); seq.push(name(deep(r.doc))); }
-    expect(seq, 'forward: the search field, options, close, the grid, and round again').to.deep.equal(['field', 'opt', 'cl', 'tile', 'field']);
+    for (let i = 0; i < 6; i++) { press(false); seq.push(name(deep(r.doc))); }
+    expect(seq, 'forward: the search field, list or grid, options, close, the items, and round again').to.deep.equal(['field', 'vw', 'opt', 'cl', 'tile', 'field']);
     press(true);
     expect(r.f.root.activeElement.classList.contains('tile'), 'Shift+Tab from the first control wraps to the grid').to.equal(true);
     expect(r.menu().open, 'the menu stayed open throughout').to.equal(true);
@@ -844,6 +844,7 @@ describe('nook desktop: trial round 1', function () {
 
   it('no on/off tile where the nook cannot be turned off, no glyph in the header, and the quick row reads in the text direction', async () => {
     const r = await rig({cmds: three(), optional: false});
+    await r.f.setPref({view: 'grid'}); // the quick row as drawn in the grid
     await r.f.open('menu');
     expect(await until(() => r.menu().open && tabs(r).length > 0)).to.equal(true);
     expect(tabs(r).map(t => t.dataset.name), 'no nook.enabled').to.not.include('nook.enabled');

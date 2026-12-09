@@ -98,6 +98,10 @@ const PT = {
     '{keys}, waiting for a second key': '{keys}, a aguardar uma segunda tecla',
   },
   'x3ui.nook': {
+    'Menu layout': 'Disposição do menu',
+    'The nook menu as a list with every name, or as a grid of icons': 'O menu do nook como lista com todos os nomes, ou como grelha de ícones',
+    Grid: 'Grelha',
+    'Show as grid': 'Mostrar como grelha',
     'Automatic: the app’s choice': 'Automático: a app escolhe',
     'Bottom edge': 'Margem inferior',
     'Every nook preference for this app goes back to its default.': 'Todas as definições do nook para esta app voltam à predefinição.',
@@ -186,10 +190,10 @@ const PT = {
     'Show the tour': 'Ver a visita guiada',
     'Swipe from the nook toward the middle of the screen, along the edge, for your quick items. Slide to one and let go to run it.': 'Deslize do nook em direção ao meio do ecrã, ao longo da margem, para ver os seus itens rápidos. Deslize até um e solte para o executar.',
     'Swipe straight toward the middle of the screen, up or down, for the groups. Slide inward to open one.': 'Deslize a direito em direção ao meio do ecrã, para cima ou para baixo, para ver os grupos. Deslize para dentro para abrir um.',
-    'The arrow keys move between tiles. Start typing to search, press Backspace to go back and Escape to close.': 'As setas movem entre os mosaicos. Comece a escrever para pesquisar, prima Retrocesso para voltar e Esc para fechar.',
+    'The arrow keys move between items. Start typing to search, press Backspace to go back and Escape to close.': 'As setas movem entre os itens. Comece a escrever para pesquisar, prima Retrocesso para voltar e Esc para fechar.',
     'This is the nook. Tap it to open the menu: everything this app can do.': 'Este é o nook. Toque nele para abrir o menu: tudo o que esta app pode fazer.',
     'Want a quick tour of the nook?': 'Quer fazer uma visita rápida ao nook?',
-    'Your quick items are on top, then everything else in groups. Press and hold a tile to pin it as a quick item.': 'Os seus itens rápidos ficam no topo e o resto, em grupos. Toque sem soltar num mosaico para o fixar como item rápido.',
+    'Your quick items are on top, then everything else in groups. Press and hold an item to pin it as a quick item.': 'Os seus itens rápidos ficam no topo e o resto, em grupos. Toque sem soltar num item para o fixar como item rápido.',
   },
 };
 

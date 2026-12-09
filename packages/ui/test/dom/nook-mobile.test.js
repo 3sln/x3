@@ -942,6 +942,7 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
   it('nt2-tab-1: the menu\'s quick row shows every quick item, none cut off or hidden behind a scroll, slot 1 first in reading order (popover and sheet)', async () => {
     for (const [width, hand] of [[820, 'right'], [820, 'left'], [430, 'right']]) {
       const r = await phoneRig({width, hand, height: width > 600 ? 900 : 800, six: true}), f = r.f;
+      await f.setPref({view: 'grid'}); // the quick row as drawn in the grid
       await f.open('menu');
       const q = f.root.querySelector('x3ui-popover.menu .qr');
       expect(await until(() => q.getBoundingClientRect().width > 0 && f.root.querySelector('x3ui-popover.menu').open)).to.equal(true);
@@ -983,7 +984,7 @@ describe('nook mobile: touch trial round 2 (P5.35)', () => {
 });
 
 describe('nook mobile: touch trial round 3 (P5.37)', () => {
-  it('nt3-a11y-1 / nt3-tab-2: Vibration is a checkbox item that flips; Swipe sensitivity is a radio group', async () => {
+  it('nt3-a11y-1 / nt3-tab-2: Vibration is a checkbox item that flips; Menu layout and Swipe sensitivity are radio groups', async () => {
     const r = await phoneRig(), f = r.f;
     r.win.matchMedia = q => ({matches: /any-pointer:\s*coarse/.test(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}});
     Object.defineProperty(r.win.navigator, 'vibrate', {value: () => true, configurable: true});
@@ -994,7 +995,7 @@ describe('nook mobile: touch trial round 3 (P5.37)', () => {
     expect(vib.getAttribute('role'), 'an on/off option').to.equal('menuitemcheckbox');
     expect(vib.getAttribute('aria-checked')).to.equal('true');
     const groups = [...m.querySelectorAll(':scope > x3ui-menu')].filter(sub => sub.querySelector(':scope > [aria-checked]'));
-    expect(groups.map(g => g.getAttribute('label')).sort()).to.deep.equal(['Swipe sensitivity']);
+    expect(groups.map(g => g.getAttribute('label')).sort()).to.deep.equal(['Menu layout', 'Swipe sensitivity']);
     for (const g of groups) for (const b of g.querySelectorAll(':scope > [aria-checked]')) expect(b.getAttribute('role'), `${g.getAttribute('label')}: ${b.textContent}`).to.equal('menuitemradio');
     vib.click();
     expect(await until(() => f.prefs.haptics === false), 'it flips').to.equal(true);
@@ -1464,6 +1465,6 @@ describe('nook mobile: touch trial round 1', function () {
     input.value = '';
     input.dispatchEvent(new r.win.Event('input', {bubbles: true}));
     await until(() => !pop.hasAttribute('data-q'));
-    expect(surface().style.minBlockSize, 'the held height is released with the grid').to.equal('');
+    expect(pop.style.getPropertyValue('--x3nk-q'), 'the held height is released with the grid').to.equal('');
   });
 });

@@ -1,4 +1,4 @@
-// The nook menu as a grid (P5.48): tiles by command group, icon-only by default, the app's own search embedded,
+// The nook menu as a grid (P5.48; the list is nook-view.test.js): tiles by command group, icon-only, the app's own search embedded,
 // quick items by context, and the long-press menu on a tile. Chromium and Firefox.
 import {expect} from 'chai';
 import {sendKeys} from '@web/test-runner-commands';
@@ -26,7 +26,6 @@ const found = f => [...(menuOf(f)?.querySelector('.pk > div')?.shadowRoot.queryS
 const key = (el, k, init = {}) => el.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true, cancelable: true, ...init}));
 const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
 const preference = id => sp.preferences.cell(id).getValue();
-const stored = id => JSON.parse(localStorage.getItem(`x3ui:v1:app:grid:preferences:nook.${id}`));
 
 function mount() {
   const f = document.createElement('x3ui-nook-frame');
@@ -71,6 +70,7 @@ afterEach(async () => {
 
 const open = async () => {
   localStorage.setItem('x3ui:v1:app:grid:preferences:nook.hinted', 'true');
+  localStorage.setItem('x3ui:v1:app:grid:preferences:nook.view', '"grid"'); // this file is the grid layout (nook-view.test.js: the list)
   sample();
   const f = mount();
   await frames(2);
@@ -116,17 +116,6 @@ describe('nook menu: the grid', () => {
     const about = tile(f, 'a.about');
     expect(getComputedStyle(about.querySelector('.l')).display, 'without an icon the label shows').to.not.equal('none');
     expect(about.dataset.tip, 'and needs no tooltip').to.equal(undefined);
-  });
-
-  it('Show labels names every tile and drops the tooltips; it is a preference', async () => {
-    const {f} = await open();
-    expect(preference('nook.labels')).to.equal(false);
-    await f.setPref({labels: true});
-    expect(await until(() => getComputedStyle(tile(f, 'p.speed').querySelector('.l')).display !== 'none')).to.equal(true);
-    expect(tile(f, 'p.speed').dataset.tip).to.equal(undefined);
-    expect(stored('labels')).to.equal(true);
-    await f.setPref({labels: false});
-    expect(await until(() => getComputedStyle(tile(f, 'p.speed').querySelector('.l')).display === 'none')).to.equal(true);
   });
 
   it('a toggle preference tile is pressed and flips in place; a choice preference with 3 options asks in the search field; a plain action closes the menu and runs after it', async () => {

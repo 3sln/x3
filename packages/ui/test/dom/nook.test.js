@@ -400,6 +400,7 @@ describe('x3ui-nook-frame: first-run hint, preferences (P3.4)', () => {
   it('the menu quick row reads in order on touch too (slot 1 first, like the groups) and arrows move along it as drawn', async () => {
     sample();
     hinted();
+    localStorage.setItem(K('view'), '"grid"'); // the quick row as drawn in the grid
     const f = mount({on: true});
     await frames(2);
     await withTouch(() => f.open('menu'));
@@ -813,6 +814,7 @@ describe('x3ui-nook-frame: desktop trial round 3 (P5.38)', () => {
 
   it('R3-D3: the menu\'s quick row is one Tab stop; arrow keys move along it and the stop follows', async () => {
     hinted();
+    localStorage.setItem(K('view'), '"grid"'); // the quick row as drawn in the grid
     const f = mount({on: true});
     sample();
     await frames(2);

@@ -362,7 +362,7 @@ function build(win, ui, D) {
     get preferenceDefs() { return D?.preferenceDefs ?? null; }
     /** The preferences driver nook keeps its preferences in. */
     get preferences() { return D?.drivers.preferences ?? null; }
-    /** Change preferences (the `nook.*` preferences): `{enabled, portrait, landscape, sensitivity, haptics, holdHints, hinted, quick}`. */
+    /** Change preferences (the `nook.*` preferences): `{enabled, portrait, landscape, sensitivity, haptics, holdHints, hinted, quick, view}`. */
     setPref(patch) {
       const s = this.preferences;
       return Promise.all(Object.entries(patch).filter(([k]) => s?.field(`nook.${k}`)).map(([k, v]) => s.set(`nook.${k}`, v)));
