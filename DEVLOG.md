@@ -4520,9 +4520,9 @@ go-ahead.
   - **Not done:** a real phone and WebKit. The demo apps' own bars do not pad for the emulated safe area (the top bar runs under the island, the tab bar under the indicator), so a dot at a top spot sits over the app bar; padding them is a demo layout change left to the cards' owner. No screenshots of the hidden handle (nothing is drawn).
 - [x] **P5.89 Demo apps respect the emulated safe area.** Follows P5.88's "Not done". Every phone demo pads its bars and content with core's `--x3-inset-*`, as a `viewport-fit=cover` app does. Scope: `deck/demos/{nook,nook-touch,nook-lab,preferences,nook-desktop}.js`, `deck/mobile-desktop.md` and `deck/complex-views.md` (one line each), `packages/x3/test/dom/demo-safe-area.test.js`. Commit: see branch.
   - **Reading app (`nook.js`):** `.appbar` block-start padding adds the top inset (min height 3rem stays the content's); `.tabbar` block-end padding adds the bottom inset, its background runs to the edge; the bars and the list add the side insets (physical `left`/`right`, because the insets are). **Audiobook (`nook-touch.js`):** the header adds top and sides, the list, player and tab bar the sides, the tab bar the bottom. **Lab and preferences:** the page padding adds all four. **Desktop flashcards (`nook-desktop.js`):** not in a phone frame (insets are 0 there); padded the same way so it stays right on a real phone's `env()`.
-  - **Decision (D-pending): the audiobook's `--x3-app-inset-bottom` (its bars' height, the room the nook keeps clear of) excludes the tab bar's bottom padding.** **Why:** `--x3-reserve-bottom` already adds `--x3-inset-bottom` to the app's inset, so counting the padded tab bar would count the safe area twice. **Alternatives:** leave the sum as is (the hint and menus would sit 34 px too high).
-  - **Decision (D-pending): the bars' background runs to the edge; only their content pads.** **Why:** it is what a `viewport-fit=cover` app looks like on a phone; the brief asked for it. **Alternatives:** an inset-sized spacer outside each bar.
-  - **Decision (D-pending): side insets are added to the bars' own padding, not as a page margin.** **Why:** a margin would pull the bars' backgrounds and borders off the edge in landscape. **Alternatives:** a body margin.
+  - **Decision (D525):** the audiobook's `--x3-app-inset-bottom` (its bars' height, the room the nook keeps clear of) excludes the tab bar's bottom padding. **Why:** `--x3-reserve-bottom` already adds `--x3-inset-bottom` to the app's inset, so counting the padded tab bar would count the safe area twice. **Alternatives:** leave the sum as is (the hint and menus would sit 34 px too high).
+  - **Decision (D526):** the bars' background runs to the edge; only their content pads. **Why:** it is what a `viewport-fit=cover` app looks like on a phone; the brief asked for it. **Alternatives:** an inset-sized spacer outside each bar.
+  - **Decision (D527):** side insets are added to the bars' own padding, not as a page margin. **Why:** a margin would pull the bars' backgrounds and borders off the edge in landscape. **Alternatives:** a body margin.
   - **Cards:** `deck/mobile-desktop.md` (the safe-area bullet's neighbour) and `deck/complex-views.md` (the phone layout bullet's neighbour) each say in one line that a full-screen app pads its bars with `--x3-inset-*`. `nook.md` already says how to emulate the insets.
   - **Screenshots:** `.claude/coord/review/nook-dot/p589-*`: light theme, the reading app (`nook-*`) and the audiobook (`nook-touch-*`), full size in the frame, portrait at six spots and `p589-land-*` landscape at six, each with a `-close` crop. Script `.scratch/dotshots.mjs` (rewritten: the P5.88 one was gone; drives the deck dev server). Reading them: at the bottom spots the dot sits in the home-indicator strip under the tab bar's labels (no longer over the tabs); in landscape it sits below the tabs and clear of the side edges; at the top spots it sits on the top safe edge at the top of the bar's content row (the bar's content starts at the inset, so the dot touches the top of the title row; at the top-left in portrait it also overlaps the 16 px left padding, since the sides are 0 there).
   - **Gates** (after the last edit, on 613b07d + this branch): lint ok; size ok; build ok (36 cards); node 372 passed, Bun 372 passed; DOM Chromium 1965 passed, 0 failed; Firefox 1937 passed, 0 failed, 25 skipped (67 files; WebKit unavailable locally).
@@ -7197,6 +7197,21 @@ page flow; accent overuse broke "one accent per screen".
 ### D524 — P5.88: the demo phone frame emulates a phone's safe area and display corner. `device.js`: the …
 **Decision**: the demo phone frame emulates a phone's safe area and display corner. `device.js`: the screen's radius is 44 px (was 20; the bezel 52, was 28) and the screen clips to it; the page inside gets `--x3-inset-*` on its root: portrait top 47 (the island), bottom 34 (the home indicator), sides 0; landscape sides 47, bottom 21, top 0 (re-applied on Rotate). Every phone demo gets it (nook, nook touch, the lab, preferences), so sheets and toasts inside them pad for it too. **Why:** the values an iPhone-class phone reports; with them a corner dot sits inside the 44 px corner, as on the device. **Alternatives:** keep 20 px and no insets.
 (Recorded in the P5.88 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D525 — P5.89: the audiobook's `--x3-app-inset-bottom` (its bars' height, the room the nook keeps clear …
+**Decision**: the audiobook's `--x3-app-inset-bottom` (its bars' height, the room the nook keeps clear of) excludes the tab bar's bottom padding. **Why:** `--x3-reserve-bottom` already adds `--x3-inset-bottom` to the app's inset, so counting the padded tab bar would count the safe area twice. **Alternatives:** leave the sum as is (the hint and menus would sit 34 px too high).
+(Recorded in the P5.89 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D526 — P5.89: the bars' background runs to the edge; only their content …
+**Decision**: the bars' background runs to the edge; only their content pads. **Why:** it is what a `viewport-fit=cover` app looks like on a phone; the brief asked for it. **Alternatives:** an inset-sized spacer outside each bar.
+(Recorded in the P5.89 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D527 — P5.89: side insets are added to the bars' own padding, not as a page …
+**Decision**: side insets are added to the bars' own padding, not as a page margin. **Why:** a margin would pull the bars' backgrounds and borders off the edge in landscape. **Alternatives:** a body margin.
+(Recorded in the P5.89 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
