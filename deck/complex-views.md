@@ -14,6 +14,7 @@ Patterns, not a component, for views where the content is a structure people edi
 ## Give the content the space
 
 - The content gets most of the screen. On a phone, one top bar that can hide on scroll; on desktop, a title, a [toolbar](./?c=%2Ftoolbar.md) and an optional inspector.
+- A full-screen app pads its bars with the safe area: `--x3-inset-top` on the top bar, `--x3-inset-bottom` under the bottom bar's content, `--x3-inset-left` and `-right` at the sides.
 - No per-row controls on show. On desktop a row's button appears on hover and focus; on touch the row itself, or a long-press, opens its menu.
 - Phones get fewer, bigger controls; a desktop workbench can opt into `--x3-density: -1`.
 

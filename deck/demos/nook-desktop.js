@@ -43,12 +43,12 @@ export default driver => {
         html,body{block-size:100%;margin:0}
         body{background:var(--x3-bg);color:var(--x3-fg);font-size:var(--x3-text-sm)}
         x3-nook-frame{display:block;block-size:100%}
-        .dk{display:grid;grid-template-rows:auto 1fr auto;gap:12px;block-size:100%;box-sizing:border-box;padding:16px 16px 0}
+        .dk{display:grid;grid-template-rows:auto 1fr auto;gap:12px;block-size:100%;box-sizing:border-box;padding:calc(16px + var(--x3-inset-top)) calc(16px + var(--x3-inset-right)) 0 calc(16px + var(--x3-inset-left))}
         .dk .row{display:flex;gap:8px;flex-wrap:wrap}
         .dk .card{display:grid;place-content:center;text-align:center;gap:6px;border:1px solid var(--x3-line);border-radius:var(--x3-radius-3);font-size:1.4rem}
         .dk .card small{font-size:var(--x3-text-sm);color:var(--x3-fg-muted)}
         .dk .card button{justify-self:center}
-        .dk footer{display:flex;align-items:center;justify-content:space-between;border-block-start:1px solid var(--x3-line);min-block-size:3rem;color:var(--x3-fg-muted)}
+        .dk footer{display:flex;align-items:center;padding-block-end:var(--x3-inset-bottom);justify-content:space-between;border-block-start:1px solid var(--x3-line);min-block-size:3rem;color:var(--x3-fg-muted)}
       </style>
       <x3-nook-frame app="nook-desktop-demo" default="on">
         <div class="dk">
