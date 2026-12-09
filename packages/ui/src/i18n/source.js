@@ -19,8 +19,7 @@ const tutorial = tr.scope('tutorial');
 
 export const source = {
   tour0: tour('Got it'),
-  tour1: tour('Skip tour'),
-  tour2: tour('Skip'),
+  tour1: tour('End tour'),
   tour3: tour('Done'),
   tour4: tour('{current} of {total}'),
   tour5: tour('Guided tour'),

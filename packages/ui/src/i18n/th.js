@@ -390,13 +390,12 @@ export default {
     '{#} matches': {other: 'ตรงกัน {#} รายการ'},
   },
   'x3ui.tour': {
+    "End tour": "จบทัวร์แนะนำ",
     Done: 'เสร็จสิ้น',
     'Guided tour': 'ทัวร์แนะนำ',
     'Pointing at: {name}': 'กำลังชี้ที่: {name}',
     "Got it": "เข้าใจแล้ว",
     "{current} of {total}": "{current} จาก {total}",
-    Skip: 'ข้าม',
-    'Skip tour': 'ข้ามทัวร์แนะนำ',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'คลิก nook หรือกด {keys} เพื่อเปิดเมนู',

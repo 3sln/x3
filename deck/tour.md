@@ -55,7 +55,7 @@ if (!t.seen) t.start();
 | `reset()` | Forgets that it was seen |
 | `active`, `step` | Whether it is showing, and the id of the current step |
 
-A tour ends with one of `'done'` (the last step), `'skipped'` (Skip tour or Escape), `'stopped'` (`stop()`) or `'missing'` (`missing: 'end'` and a target that never came). Only `'done'` and `'skipped'` set `seen`. `start()` always runs, whether or not it was seen: you decide when to offer it.
+A tour ends with one of `'done'` (the last step), `'skipped'` (the ✕ or Escape), `'stopped'` (`stop()`) or `'missing'` (`missing: 'end'` and a target that never came). Only `'done'` and `'skipped'` set `seen`. `start()` always runs, whether or not it was seen: you decide when to offer it.
 
 ## Steps
 
@@ -74,7 +74,7 @@ A tour ends with one of `'done'` (the last step), `'skipped'` (Skip tour or Esca
 | `inert` | `true` makes the holes a spotlight only: the target shows through, presses on it do nothing and it leaves the Tab cycle. Use it to point at something that should not be pressed (a destructive control, an app's tile) |
 | `placement` | Where the callout goes: `side[-align]` like [popovers](./?c=%2Fplace-layers.md). Default `bottom`. It flips and shifts to stay on screen. With no target it is centred |
 | `avoid` | Targets (elements, functions, `{rect}`, or functions returning several) the callout stays clear of, besides the step's own target and holes: a gesture's path, an open list. The callout moves to the nearest free spot when its placement would cover one; with none free it takes the largest room left, its line scrolling |
-| `reserve` | What a big target needs left uncovered to be read (its header, say), as `avoid` does. Used only when the room beside the whole target is too small for a card: the callout then becomes a one-line bar (the line, cut to fit, then Skip and Got it) in the free strip along the top or bottom edge, so it never covers the target. Pressing the line shows all of it |
+| `reserve` | What a big target needs left uncovered to be read (its header, say), as `avoid` does. Used only when the room beside the whole target is too small for a card: a step with **Got it** then becomes a one-line bar (the line, cut to fit, then Got it) in the free strip along the top or bottom edge, so it never covers the target; pressing the line shows all of it. Any other step keeps clear of what `reserve` names, its line scrolling in the room left |
 | `cap` | `cap(px)`: called with the tallest the target may be when no strip is big enough for the bar, so the step can shrink it (the nook caps its menu's height while its step runs and lifts the cap when the step ends) |
 | `far` | A target to keep away from: the callout takes the half of the screen farthest from it (on a phone, the half away from the thumb) |
 | `passEscape` | `(event) => boolean`: `true` lets Escape through to the page instead of leaving the tour (the step shows something Escape closes first) |
@@ -111,7 +111,8 @@ The backdrop and the callout carry `data-x3-keep-open` ([Place and layers](./?c=
 
 ```js
 annotations: [
-  {from: '#new', to: '#preview', label: 'Opens here'},   // an arrow
+  {from: '#new', to: '#preview'},                         // an arrow
+  {text: 'Opens here', target: '#preview', placement: 'bottom', arrow: true}, // a label with an arrow to its target
   {type: 'ring', target: '#filter'},                      // a highlight ring
   {text: 'Tap here first', target: '#menu', placement: 'bottom'}, // a label
   {gesture: {from: '#card', to: '#trash'}},               // a finger
@@ -122,22 +123,24 @@ Each annotation uses the same kinds of target as a step and tracks it live; one 
 
 | Annotation | Fields |
 |---|---|
-| Arrow | `from`, `to`, `label?`, `bend?` (sideways pull as a share of the length, default 0.25, negative bends the other way), `gap?` (px off each element, default 6), `draw?` (`false` skips the draw-on animation) |
+| Arrow | `from`, `to`, `bend?` (sideways pull as a share of the length, default 0.25, negative bends the other way), `gap?` (px off each element, default 6), `draw?` (`false` skips the draw-on animation) |
 | Ring | `type: 'ring'`, `target`, `padding?`, `radius?` |
-| Label | `text`, `target`, `placement?` (`top`, `bottom`, `start`, `end`, `left`, `right`; default `top`), `padding?` |
+| Label | `text`, `target`, `placement?` (`top`, `bottom`, `start`, `end`, `left`, `right`; default `top`), `padding?`. With `arrow: true` it stands `distance?` px off (default 48) and an arrow runs from its edge to the target (`bend?`, default 0.15; `gap?`, default 4; `draw?`) |
 | Gesture | `gesture: {from, to?}`: a finger moving from one target to the other on a loop; with no `to` it taps in place. Static at the end point under reduced motion |
 
-An arrow runs between the edges of its two targets along a curve that leaves both clear, and its head and `label` follow. In a right-to-left page the curve bends the other way, so it looks mirrored. `from` and `to` can be points, so an arrow can point at a spot with no element.
+An arrow runs between the edges of its two targets along a curve that leaves both clear. An end inside a spotlight hole stops just outside the hole's outline, with the head pointing along the curve. A label's arrow starts on the label's edge nearest the target; when there is no room for an arrow at least 24 px long, the label shows without one. The callout keeps clear of labels and arrows. In a right-to-left page the curve bends the other way, so it looks mirrored. `from` and `to` can be points, so an arrow can point at a spot with no element.
 
 ## What people see
 
-The callout is one short line. Under it are small dots for the progress, **Skip tour** as plain text (`.x3-plain`; "Skip" in the bar) and, on a step that only explains, **Got it**. When it sits just beside its target it points at it with a tail. In a very small room the line scrolls; beside a target too big to leave room it is a one-line bar along the screen's edge.
+The callout is one short line, with **Got it** under it on a step that only explains; a step to do is just the text. When it sits just beside its target, above, below or to either side, it points at it with a tail. In a very small room the line scrolls; a step with Got it beside a target too big to leave room is a one-line bar along the screen's edge.
+
+An **✕** (named "End tour") on the dimmed overlay ends the tour. It sits in the top corner at the end of the line (top right, top left in a right-to-left page), inside the safe area and the app's bars (`--x3-app-inset-*`). When a step's target or a hole is there, it moves to the other top corner, then to the bottom corners. The callout never covers it.
 
 ## Keyboard, focus and screen readers
 
-- Each step is a `dialog`, named by its title (or "Guided tour") and described by its text and the target's name ("Pointing at: Save"). Focus moves to it on every step and returns to where it was when the tour ends. A polite status says the line and the position ("2 of 5"); the dots are hidden from screen readers.
+- Each step is a `dialog`, named by its title (or "Guided tour") and described by its text and the target's name ("Pointing at: Save"). Focus moves to it on every step and returns to where it was when the tour ends. A polite status says the position and the line ("2 of 5. …").
 - On the callout, Enter is Got it, and Backspace or Alt+← goes back a step (there is no Back button). Escape follows the `escape` option.
-- Tab cycles through the callout's buttons and the focusable parts of the holes (an element with `tabindex="-1"` is not a stop). Keys pressed with focus elsewhere are swallowed unless the step's `keys` allows them. Typing into a spotlit field works.
+- Tab cycles through the callout's buttons, the ✕ and the focusable parts of the holes (an element with `tabindex="-1"` is not a stop). Keys pressed with focus elsewhere are swallowed unless the step's `keys` allows them. Typing into a spotlit field works.
 - Callout text and buttons use the interface language ([i18n](./?c=%2Fi18n.md)); `title` and `text` are yours to translate. In forced colours the dim, rings and arrows use system colours. Reduced motion removes the callout's entrance, the arrow draw-on and the finger's travel.
 
 ## Theming
@@ -148,8 +151,9 @@ The tour renders in a shadow root on `[data-x3-tour]`, so page CSS does not leak
 |---|---|
 | `backdrop` | The dim (or each of the four panes) |
 | `hole` | The outline around a hole |
-| `callout`, `title`, `text`, `dots`, `actions` | The callout and its pieces |
-| `skip`, `next` | Skip tour and Got it |
+| `callout`, `title`, `text`, `actions` | The callout and its pieces |
+| `next` | Got it |
+| `end` | The ✕ that ends the tour |
 | `arrow`, `label`, `ring`, `finger`, `trail` | Annotations |
 
 ```css

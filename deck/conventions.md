@@ -38,7 +38,7 @@ Style with one role class on the native element:
 
 | Class | Use |
 |---|---|
-| `.x3-primary`, `.x3-secondary`, `.x3-quiet`, `.x3-danger`, `.x3-plain` | Button roles on `<button>` or `<a>`. `.x3-plain` is the lightest: muted text with no ground or box that underlines on hover, for an action nobody needs to notice first (Skip tour). Its hit area stays 44 px |
+| `.x3-primary`, `.x3-secondary`, `.x3-quiet`, `.x3-danger`, `.x3-plain` | Button roles on `<button>` or `<a>`. `.x3-plain` is the lightest: muted text with no ground or box that underlines on hover, for an action nobody needs to notice first (Not now). Its hit area stays 44 px |
 | `.x3-round` | Round shape (transport buttons) |
 | `.x3-link` | A standalone text link. Links are styled only with this class or inside `.x3-prose` |
 | `.x3-tone-danger` | Danger text, inside a destructive action's own confirmation step |

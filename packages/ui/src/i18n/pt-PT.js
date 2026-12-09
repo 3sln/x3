@@ -167,11 +167,10 @@ const PT = {
     'Loading…': 'A carregar…',
   },
   'x3ui.tour': {
+    "End tour": "Terminar visita",
     'Guided tour': 'Visita guiada',
     'Pointing at: {name}': 'A apontar para: {name}',
     "Got it": "Entendido",
-    Skip: 'Saltar',
-    'Skip tour': 'Saltar visita',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Clique no nook ou prima {keys} para abrir o menu.',

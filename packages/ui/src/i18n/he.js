@@ -412,13 +412,12 @@ export default {
     "{#} matches": {one: "התאמה אחת", two: "{#} התאמות", other: "{#} התאמות"},
   },
   'x3ui.tour': {
+    "End tour": "סיום הסיור",
     "Done": "סיום",
     "Guided tour": "סיור מודרך",
     "Pointing at: {name}": "מצביע על: {name}",
     "Got it": "הבנתי",
     "{current} of {total}": "{current} מתוך {total}",
-    "Skip": "דילוג",
-    "Skip tour": "דילוג על הסיור",
   },
   'x3ui.tutorial': {
     "Click the nook, or press {keys}, to open the menu.": "כדי לפתוח את התפריט, יש ללחוץ על ה-nook או על {keys}.",

@@ -122,11 +122,11 @@ describe('nook tour: optional, and how it starts', function () {
     item.click();
     expect(await until(r.showing)).to.equal(true);
     expect(r.text()).to.match(/^Click the nook/);
-    r.click('skip');
+    r.click('end');
     expect(await until(() => !r.showing())).to.equal(true);
     const again = r.f.tour();
     expect(await until(r.showing), 'frame.tour() replays it after it was seen').to.equal(true);
-    r.click('skip');
+    r.click('end');
     expect(await again).to.equal('skipped');
   });
 
@@ -137,7 +137,7 @@ describe('nook tour: optional, and how it starts', function () {
     expect(await until(r.showing, 6000), 'starts by itself').to.equal(true);
     expect(r.text()).to.match(/^Click the nook/);
     expect(r.callout().getAttribute('role')).to.equal('dialog');
-    r.click('skip');
+    r.click('end');
     expect(await until(() => !r.showing())).to.equal(true);
     expect(toured(r.f)).to.equal(true, 'remembered for this app');
     expect(r.f.prefs.hinted, 'the plain hint is not owed afterwards').to.equal(true);
@@ -194,7 +194,7 @@ describe('nook tour: the steps', function () {
     r.f.tour();
     expect(await until(r.showing)).to.equal(true);
     expect(r.text(), 'the text follows the remap').to.match(/Alt\+J/);
-    r.click('skip');
+    r.click('end');
     await until(() => !r.showing());
     r.keymap.remap('nook.menu', 'Alt+M');
     const done = r.f.tour();
@@ -269,7 +269,7 @@ describe('nook tour: the steps', function () {
     const c = r.callout();
     expect(c.getAttribute('aria-label')).to.equal('Guided tour');
     expect(c.getRootNode().activeElement, 'focus is in the callout').to.equal(c);
-    expect(r.q('[part=dots]').children.length).to.equal(7);
+    expect(r.q('[part=dots]'), 'no dots').to.equal(null);
     expect(r.q('[role=status]').textContent).to.match(/^1 of 7\. Click the nook/);
     expect(c.getAttribute('aria-describedby')).to.include(r.q('[part=text]').id);
   });
@@ -284,7 +284,6 @@ describe('nook tour: the steps', function () {
     t.f.tour();
     await until(t.showing);
     expect(t.text()).to.match(/^Tap the nook/);
-    expect(t.q('[part=dots]').children.length).to.equal(5);
   });
 
   it('touch: every step moves on by doing it: a tap opens the menu, a swipe in opens the quick row, a turn the groups, a hold the options', async () => {
@@ -399,7 +398,7 @@ describe('nook tour: trial round 1', function () {
       expect(await until(() => r.showing() && r.menu()?.open), `${kind}: the menu step`).to.equal(true);
       expect(await until(() => !hit(r.callout().getBoundingClientRect(), surface(r.menu()))), `${kind}: the callout is clear of the menu`).to.equal(true);
       if (kind === 'touch') expect(r.callout().getBoundingClientRect().bottom, 'phone: the nook is at the bottom, the card is in the top half').to.be.below(h / 2 + 8);
-      r.click('skip');
+      r.click('end');
       await until(() => !r.showing());
     }
   });
@@ -416,24 +415,39 @@ describe('nook tour: trial round 1', function () {
     for (const id of ['across', 'hold']) {
       if (id !== 'across') { r.f.tour(id); await until(() => r.showing() && /^Hold/.test(r.text())); }
       await frames(4);
-      const c = r.callout().getBoundingClientRect(), line = r.q('.x3tour-line'), x = r.q('[part=skip]').getBoundingClientRect(), d = r.q('[part=dots]').getBoundingClientRect();
+      const c = r.callout().getBoundingClientRect(), line = r.q('.x3tour-line'), x = r.q('[part=end]').getBoundingClientRect();
       expect(c.left >= -1 && c.right <= 321 && c.top >= -1 && c.bottom <= 641, `${id}: on screen`).to.equal(true);
-      expect(x.left >= c.left - 1 && x.right <= c.right + 1 && x.bottom <= c.bottom + 1, `${id}: Skip tour inside the card`).to.equal(true);
-      expect(Math.abs((x.top + x.bottom) / 2 - (d.top + d.bottom) / 2) < 3, `${id}: Skip tour on the dots' row`).to.equal(true);
-      expect(r.q('[part=skip]').scrollWidth <= r.q('[part=skip]').clientWidth + 1, `${id}: Skip tour whole`).to.equal(true);
+      expect(x.left >= -1 && x.right <= 321 && x.top >= -1 && x.bottom <= 641, `${id}: the ✕ on screen`).to.equal(true);
+      expect(x.right <= c.left || c.right <= x.left || x.bottom <= c.top || c.bottom <= x.top, `${id}: the ✕ is off the card`).to.equal(true);
+      expect(r.callout().querySelectorAll('button:not([hidden])').length, `${id}: a step to do is just the text`).to.equal(0);
       expect(line.scrollWidth <= line.clientWidth + 1, `${id}: no text cut off sideways`).to.equal(true);
       if (line.scrollHeight > line.clientHeight + 1) expect(r.win.getComputedStyle(line).overflowY, `${id}: a line too tall scrolls`).to.equal('auto');
-      r.click('skip');
+      r.click('end');
       await until(() => !r.showing());
     }
     r.f.tour('menu');
     expect(await until(() => r.showing() && !r.q('[part=next]').hidden)).to.equal(true);
     await frames(6);
-    const c = r.callout().getBoundingClientRect(), btns = ['skip', 'next'].map(p => r.q(`[part=${p}]`));
-    const d = r.q('[part=dots]').getBoundingClientRect(), g = btns[1].getBoundingClientRect();
-    if (d.height) expect(Math.abs((d.top + d.bottom) / 2 - (g.top + g.bottom) / 2), 'the dots and Got it on one row').to.be.below(3);
+    const c = r.callout().getBoundingClientRect(), btns = ['next'].map(p => r.q(`[part=${p}]`));
     for (const b of btns) { const br = b.getBoundingClientRect(); expect(b.scrollWidth <= b.clientWidth + 1 && br.left >= c.left - 1 && br.right <= c.right + 1, `${b.getAttribute('part')} whole and inside`).to.equal(true); }
-    r.click('skip');
+    r.click('end');
+  });
+
+  it('at every nook spot the ✕ stays off the handle\'s hole: a top-end handle sends it to the other top corner', async () => {
+    const r = await rig();
+    const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    for (const spot of r.f.spots) {
+      await r.f.setPosition(spot);
+      r.f.tour('tap');
+      expect(await until(() => r.showing() && r.q('.x3tour-hole:not([hidden])')), `${spot}: shown`).to.not.equal(null);
+      await frames(3);
+      const x = r.q('[part=end]').getBoundingClientRect(), hole = r.q('.x3tour-hole:not([hidden])').getBoundingClientRect(), w = r.win.innerWidth;
+      expect(hit(x, hole), `${spot}: the ✕ is off the hole`).to.equal(false);
+      const corner = `${x.top < r.win.innerHeight / 2 ? 'top' : 'bottom'}-${x.left < w / 2 ? 'left' : 'right'}`;
+      expect(corner, `${spot}: its corner`).to.equal(spot === 'top-right' ? 'top-left' : 'top-right');
+      r.click('end');
+      await until(() => !r.showing());
+    }
   });
 
   it('the handle is never a Tab stop in the tour', async () => {
@@ -444,7 +458,7 @@ describe('nook tour: trial round 1', function () {
     for (let i = 0; i < 7; i++) { r.key({key: 'Tab', code: 'Tab'}); await frames(1); const a = deep(r.doc); seen.add(a?.classList?.contains('handle') ? 'handle' : a?.getAttribute?.('part') ?? a?.localName); }
     expect([...seen]).to.not.include('handle');
     expect(seen.size, 'it did cycle').to.be.above(1);
-    r.click('skip');
+    r.click('end');
   });
 
   it('the first-run hint steps aside when the tour starts', async () => {
@@ -453,7 +467,7 @@ describe('nook tour: trial round 1', function () {
     r.f.tour();
     expect(await until(r.showing)).to.equal(true);
     expect(await until(() => !r.hint()), 'and is gone under the tour').to.equal(true);
-    r.click('skip');
+    r.click('end');
   });
 
   it('the move step spotlights the nook options once they open, and the callout stays off them; Escape closes an open list before it skips the tour', async () => {
@@ -465,7 +479,7 @@ describe('nook tour: trial round 1', function () {
     const row = [...r.f.root.querySelectorAll('x3ui-menu button')].find(b => b.textContent.includes('Move nook'));
     expect(await until(() => { const h = r.q('.x3tour-hole')?.getBoundingClientRect(), b = row.getBoundingClientRect(); return h && !r.q('.x3tour-hole').hidden && h.left <= b.left && h.right >= b.right && h.top <= b.top && h.bottom >= b.bottom; }), 'the Move nook row is in the hole').to.equal(true);
     expect(await until(() => !hit(r.callout().getBoundingClientRect(), row.getBoundingClientRect())), 'the card is not over the row').to.equal(true);
-    r.click('skip');
+    r.click('end');
     await until(() => !r.showing());
     const q = await rig();
     q.f.tour('across');
@@ -476,7 +490,7 @@ describe('nook tour: trial round 1', function () {
     expect(await until(() => !q.f.root.querySelector('.kn:popover-open')), 'the list closed').to.equal(true);
     expect(q.showing(), 'the tour is still up').to.equal(true);
     expect(await until(() => /for the groups/.test(q.text())), 'and moved on: the list was tried').to.equal(true);
-    q.click('skip');
+    q.click('end');
   });
 });
 
@@ -518,21 +532,25 @@ describe('nook tour: trial round 2', function () {
         const c = r.callout().getBoundingClientRect(), say = m => `${kind} ${w}x${h} ${text} ${id}: ${m}`;
         expect(c.left >= -1 && c.top >= -1 && c.right <= w + 1 && c.bottom <= h + 1, say(`on screen (${Math.round(c.left)},${Math.round(c.top)} ${Math.round(c.width)}x${Math.round(c.height)})`)).to.equal(true);
         for (const t of targets(r, true)) expect(hit(c, t), say(`clear of ${Math.round(t.left)},${Math.round(t.top)} ${Math.round(t.width)}x${Math.round(t.height)}`)).to.equal(false);
-        const btns = ['skip', 'next'].map(p => r.q(`[part=${p}]`)).filter(b => !b.hidden);
+        const xb = r.q('[part=end]').getBoundingClientRect();
+        expect(xb.left >= -1 && xb.top >= -1 && xb.right <= w + 1 && xb.bottom <= h + 1, say('the ✕ is on screen')).to.equal(true);
+        expect(hit(c, xb), say('the card is clear of the ✕')).to.equal(false);
+        for (const t of targets(r, true).slice(0, r.host().shadowRoot.querySelectorAll('.x3tour-hole:not([hidden])').length)) expect(hit(xb, t), say('the ✕ is clear of the holes')).to.equal(false);
+        const btns = ['next'].map(p => r.q(`[part=${p}]`)).filter(b => !b.hidden);
         for (const b of btns) {
           const br = b.getBoundingClientRect();
-          expect(b.scrollWidth <= b.clientWidth + 1 && br.right <= c.right + 1 && br.left >= c.left - 1 && br.bottom <= c.bottom + 1, say(`${b.getAttribute('part')} is whole and inside the card ${JSON.stringify([b.scrollWidth, b.clientWidth, br.left, br.right, br.top, br.bottom, c.left, c.right, c.top, c.bottom, r.callout().getAttribute('data-compact'), r.callout().style.maxBlockSize, r.callout().style.maxInlineSize])}`)).to.equal(true);
+          expect(b.scrollWidth <= b.clientWidth + 1 && br.right <= c.right + 1 && br.left >= c.left - 1 && br.bottom <= c.bottom + 1, say(`${b.getAttribute('part')} is whole and inside the card ${JSON.stringify([b.scrollWidth, b.clientWidth, br.left, br.right, br.top, br.bottom, c.left, c.right, c.top, c.bottom, r.callout().hasAttribute('data-bar'), r.callout().style.maxBlockSize, r.callout().style.maxInlineSize])}`)).to.equal(true);
           expect(r.win.getComputedStyle(b).whiteSpace, say('labels never break mid-word')).to.equal('nowrap');
         }
         const body = r.q('.x3tour-line');
         if (body.scrollHeight > body.clientHeight + 1) expect(r.win.getComputedStyle(body).overflowY, say('a body too tall for its room scrolls')).to.equal('auto');
-        r.click('skip');
+        r.click('end');
         await until(() => !r.showing());
       }
     });
   }
 
-  for (const [kind, w, h, text] of [['touch', 320, 640, ''], ['touch', 320, 640, '200%'], ['touch', 390, 844, '200%'], ['desktop', 704, 416, '200%']]) {
+  for (const [kind, w, h, text] of [['touch', 320, 640, ''], ['desktop', 704, 416, '200%']]) { // at 200% text on a phone the lighter card fits beside the menu: no bar
     it(`${kind} ${w}x${h}${text ? ` at ${text} text` : ''}: with no room beside the menu the card is a one-line bar in the free strip, all of its line on a press, and the sheet is capped only when no strip is big enough`, async () => {
       const r = await rig({kind});
       await size(r, w, h);
@@ -542,7 +560,7 @@ describe('nook tour: trial round 2', function () {
       expect(await until(() => r.showing() && r.menu()?.open)).to.equal(true);
       await still(r);
       const card = () => r.callout().getBoundingClientRect(), say = m => `${kind} ${w}x${h} ${text}: ${m}`;
-      expect(r.callout().getAttribute('data-compact'), say('a bar')).to.equal('bar');
+      expect(r.callout().hasAttribute('data-bar'), say('a bar')).to.equal(true);
       expect(r.callout().hasAttribute('data-side'), say('a bar has no tail')).to.equal(false);
       const line = r.q('.x3tour-line');
       expect(r.win.getComputedStyle(line).whiteSpace, say('the line is cut to one row')).to.equal('nowrap');
@@ -562,7 +580,7 @@ describe('nook tour: trial round 2', function () {
       r.click('next');
       await until(() => !/^(Arrow keys move|Your quick items are on top)/.test(r.text()));
       expect(r.menu()?.style.getPropertyValue('--x3nk-cap') ?? '', say('the cap is gone with the step')).to.equal('');
-      r.click('skip');
+      r.click('end');
     });
   }
 
@@ -572,9 +590,9 @@ describe('nook tour: trial round 2', function () {
     r.f.tour('menu');
     expect(await until(() => r.showing() && r.menu()?.open)).to.equal(true);
     await still(r);
-    expect(r.callout().getAttribute('data-compact')).to.not.equal('bar');
+    expect(r.callout().hasAttribute('data-bar')).to.equal(false);
     expect(r.menu().style.getPropertyValue('--x3nk-cap')).to.equal('');
-    r.click('skip');
+    r.click('end');
   });
 
   it('nook surfaces opened during a step never cover the card: the hold-Alt panel (Numbered quick items) and the Move nook outlines and caption', async () => {
@@ -590,7 +608,7 @@ describe('nook tour: trial round 2', function () {
     expect(hit(c0, panel), 'the card is clear of the panel').to.equal(false);
     expect(r.topAt(c0.left + c0.width / 2, c0.top + c0.height / 2)?.getRootNode(), 'and nothing paints over it').to.equal(r.host().shadowRoot);
     r.key({key: 'Alt', code: 'AltLeft', altKey: false}, 'keyup');
-    r.click('skip');
+    r.click('end');
     await until(() => !r.showing());
 
     const m = await rig({kind: 'desktop'});
@@ -605,7 +623,7 @@ describe('nook tour: trial round 2', function () {
     const cp = m.f.root.querySelector('.mv .cp').getBoundingClientRect(), c = m.callout().getBoundingClientRect();
     expect(hit(c, cp), 'the card is clear of the caption').to.equal(false);
     expect(m.topAt(c.left + c.width / 2, c.top + c.height / 2)?.getRootNode(), 'the card is on top').to.equal(m.host().shadowRoot);
-    m.click('skip');
+    m.click('end');
   });
 
   it('the first-run hint keeps clear of the app\'s bars (--x3-app-inset-*) and inward of the handle', async () => {

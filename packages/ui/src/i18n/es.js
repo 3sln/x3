@@ -390,13 +390,12 @@ export default {
     '{#} matches': {one: '{#} coincidencia', many: '{#} de coincidencias', other: '{#} coincidencias'},
   },
   'x3ui.tour': {
+    "End tour": "Terminar recorrido",
     Done: 'Listo',
     'Guided tour': 'Recorrido guiado',
     'Pointing at: {name}': 'Señalando: {name}',
     "Got it": "Entendido",
     "{current} of {total}": "{current} de {total}",
-    Skip: 'Omitir',
-    'Skip tour': 'Omitir recorrido',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Haz clic en el nook o pulsa {keys} para abrir el menú.',

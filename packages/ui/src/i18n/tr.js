@@ -392,13 +392,12 @@ export default {
     '{#} matches': {one: '{#} eşleşme', other: '{#} eşleşme'},
   },
   'x3ui.tour': {
+    "End tour": "Turu bitir",
     Done: 'Bitti',
     'Guided tour': 'Rehberli tur',
     'Pointing at: {name}': 'Gösterilen: {name}',
     "Got it": "Anladım",
     "{current} of {total}": "{current}/{total}",
-    Skip: 'Atla',
-    'Skip tour': 'Turu atla',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Menüyü açmak için nook’a tıklayın veya {keys} tuşlarına basın.',

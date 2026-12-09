@@ -390,13 +390,12 @@ export default {
     '{#} matches': {other: '{#} 個符合項目'},
   },
   'x3ui.tour': {
+    "End tour": "結束導覽",
     Done: '完成',
     'Guided tour': '導覽',
     'Pointing at: {name}': '目前指向：{name}',
     "Got it": "我知道了",
     "{current} of {total}": "{current}/{total}",
-    Skip: '略過',
-    'Skip tour': '略過導覽',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': '按一下 nook 或按 {keys} 開啟選單。',

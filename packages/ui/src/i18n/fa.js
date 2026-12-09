@@ -391,13 +391,12 @@ export default {
     '{#} matches': {one: '{#} مورد مطابق', other: '{#} مورد مطابق'},
   },
   'x3ui.tour': {
+    "End tour": "پایان راهنما",
     Done: 'انجام شد',
     'Guided tour': 'راهنمای گام‌به‌گام',
     'Pointing at: {name}': 'اشاره به: {name}',
     "Got it": "متوجه شدم",
     "{current} of {total}": "{current} از {total}",
-    Skip: 'رد شدن',
-    'Skip tour': 'رد شدن از راهنما',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'برای باز کردن منو، روی nook کلیک کنید یا {keys} را فشار دهید.',

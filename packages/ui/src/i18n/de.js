@@ -391,13 +391,12 @@ export default {
     '{#} matches': {one: '{#} Treffer', other: '{#} Treffer'},
   },
   'x3ui.tour': {
+    "End tour": "Tour beenden",
     Done: 'Fertig',
     'Guided tour': 'Geführte Tour',
     'Pointing at: {name}': 'Zeigt auf: {name}',
     "Got it": "Verstanden",
     "{current} of {total}": "{current} von {total}",
-    Skip: 'Überspringen',
-    'Skip tour': 'Tour überspringen',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Klicke auf den nook oder drücke {keys}, um das Menü zu öffnen.',

@@ -392,13 +392,12 @@ export default {
     '{#} matches': {other: '{#} 件一致'},
   },
   'x3ui.tour': {
+    "End tour": "ツアーを終了",
     Done: '完了',
     'Guided tour': 'ガイドツアー',
     'Pointing at: {name}': '指している項目：{name}',
     "Got it": "OK",
     "{current} of {total}": "{current}/{total}",
-    Skip: 'スキップ',
-    'Skip tour': 'ツアーをスキップ',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'nook をクリックするか {keys} を押すと、メニューが開きます。',

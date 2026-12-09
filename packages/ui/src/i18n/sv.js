@@ -407,13 +407,12 @@ export default {
     '{#} matches': {one: '{#} träff', other: '{#} träffar'},
   },
   'x3ui.tour': {
+    "End tour": "Avsluta rundturen",
     Done: 'Klar',
     'Guided tour': 'Guidad rundtur',
     'Pointing at: {name}': 'Pekar på: {name}',
     "Got it": "Uppfattat",
     "{current} of {total}": "{current} av {total}",
-    Skip: 'Hoppa över',
-    'Skip tour': 'Hoppa över rundturen',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Klicka på nooken eller tryck på {keys} för att öppna menyn.',

@@ -392,13 +392,12 @@ export default {
     '{#} matches': {one: '{#}টি বিকল্প মিলেছে', other: '{#}টি বিকল্প মিলেছে'},
   },
   'x3ui.tour': {
+    "End tour": "ট্যুর শেষ করুন",
     Done: 'হয়ে গেছে',
     'Guided tour': 'গাইডেড ট্যুর',
     'Pointing at: {name}': 'যেটি দেখানো হচ্ছে: {name}',
     "Got it": "বুঝেছি",
     "{current} of {total}": "{total}-এর মধ্যে {current}",
-    Skip: 'এড়িয়ে যান',
-    'Skip tour': 'ট্যুর এড়িয়ে যান',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'মেনু খুলতে nook-এ ক্লিক করুন বা {keys} টিপুন।',

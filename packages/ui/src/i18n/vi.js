@@ -390,13 +390,12 @@ export default {
     '{#} matches': {other: '{#} kết quả khớp'},
   },
   'x3ui.tour': {
+    "End tour": "Kết thúc hướng dẫn",
     Done: 'Xong',
     'Guided tour': 'Hướng dẫn',
     'Pointing at: {name}': 'Đang chỉ vào: {name}',
     "Got it": "Đã hiểu",
     "{current} of {total}": "{current}/{total}",
-    Skip: 'Bỏ qua',
-    'Skip tour': 'Bỏ qua hướng dẫn',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'Nhấp vào nook hoặc nhấn {keys} để mở menu.',

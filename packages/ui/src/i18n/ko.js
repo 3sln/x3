@@ -391,13 +391,12 @@ export default {
     '{#} matches': {other: '일치 항목 {#}개'},
   },
   'x3ui.tour': {
+    "End tour": "둘러보기 끝내기",
     Done: '완료',
     'Guided tour': '둘러보기',
     'Pointing at: {name}': '가리키는 항목: {name}',
     "Got it": "확인",
     "{current} of {total}": "{current}/{total}",
-    Skip: '건너뛰기',
-    'Skip tour': '둘러보기 건너뛰기',
   },
   'x3ui.tutorial': {
     'Click the nook, or press {keys}, to open the menu.': 'nook을 클릭하거나 {keys}을(를) 누르면 메뉴가 열립니다.',

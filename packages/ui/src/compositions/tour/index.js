@@ -23,20 +23,22 @@ export const TOUR_CSS = `
   font:var(--x3-weight-strong) var(--x3-text-sm)/1.35 var(--x3-font-ui);overflow-wrap:anywhere;pointer-events:none}
 .x3tour-finger{position:fixed;inset:0 auto auto 0;inline-size:2rem;block-size:2rem;margin:-1rem 0 0 -1rem;border-radius:50%;box-sizing:border-box;
   background:var(--x3-accent-soft);border:2px solid currentColor;box-shadow:var(--x3-elevation-float);pointer-events:none}
-.x3tour-callout{position:fixed;box-sizing:border-box;display:grid;grid:"l" minmax(0,1fr) "f" auto/minmax(0,1fr);gap:0 var(--x3-space-2);
-  inline-size:max-content;max-inline-size:min(var(--x3ui-tour-width,18rem),calc(100vw - 1rem));max-block-size:calc(100dvh - 1rem);padding:var(--x3-space-1) var(--x3-space-1) var(--x3-space-1) var(--x3-space-3);
+.x3tour-callout{position:fixed;box-sizing:border-box;display:grid;grid:"l" minmax(0,1fr) "f" auto/minmax(0,1fr);gap:var(--x3-space-2);
+  inline-size:max-content;max-inline-size:min(var(--x3ui-tour-width,18rem),calc(100vw - 1rem));max-block-size:calc(100dvh - 1rem);padding:var(--x3-space-2) var(--x3-space-3);
   pointer-events:auto;color:var(--x3-fg);background:var(--x3-surface-float);border-radius:var(--x3-radius-float);filter:drop-shadow(0 1px 2px rgb(0 0 0/.12)) drop-shadow(0 6px 12px rgb(0 0 0/.16));
   font:var(--x3-weight-regular) var(--x3-text-md)/1.4 var(--x3-font-ui);animation:x3tour-in var(--x3-duration-3) var(--x3-ease-enter)}
 .x3tour-callout:focus{outline:none}
-.x3tour-line{grid-area:l;overflow:auto;overflow-wrap:anywhere;padding:.3rem var(--x3-space-2) 0 0}
+.x3tour-line{grid-area:l;overflow:auto;overflow-wrap:anywhere}
 .x3tour-line b{margin-inline-end:.3em}
 .x3tour-callout button{--x3-control-h:2rem}
-.x3tour-foot{grid-area:f;display:flex;align-items:center;gap:var(--x3-space-2)}
-.x3tour-foot [part=skip]{margin-inline-start:auto}
-.x3tour-dots{display:flex;gap:4px}.x3tour-dots i{inline-size:6px;block-size:6px;border-radius:50%;background:var(--x3-line-strong)}.x3tour-dots [data-on]{background:var(--x3-accent-graphic)}
-[data-compact=bar]{grid:"l f" auto/minmax(0,1fr) auto;align-items:center}[data-compact] [part=skip]{font-size:0}[data-compact] [part=skip]::before{content:attr(data-short);font-size:var(--x3-text-md)}[data-compact] .x3tour-dots{min-inline-size:0;overflow:hidden}[data-compact=bar] .x3tour-dots{display:none}
-[data-compact=bar]:not([data-open]) .x3tour-line{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.x3tour-callout[data-side]::before{content:"";position:absolute;inline-size:12px;block-size:12px;box-sizing:border-box;background:inherit;border:0 solid CanvasText;left:var(--x3-tail);top:0;transform:translate(-50%,-50%) rotate(45deg)}.x3tour-callout[data-side=t]::before{top:100%}
+.x3tour-foot{grid-area:f;display:flex;justify-content:flex-end;margin-inline-end:calc(-1 * var(--x3-space-1))}
+[data-bar]{grid:"l f" auto/minmax(0,1fr) auto;align-items:center;padding-block:var(--x3-space-1)}[data-bar]:not([data-open]) .x3tour-line{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.x3tour-callout[data-side]::before{content:"";position:absolute;inline-size:12px;block-size:12px;box-sizing:border-box;background:inherit;border:0 solid CanvasText;left:var(--x3-tail);top:0;transform:translate(-50%,-50%) rotate(45deg)}
+.x3tour-callout[data-side=t]::before{top:100%}.x3tour-callout:is([data-side=l],[data-side=r])::before{left:0;top:var(--x3-tail)}.x3tour-callout[data-side=l]::before{left:100%}
+.x3tour-x{position:fixed;inset:0 auto auto 0;display:grid;place-items:center;inline-size:44px;block-size:44px;padding:6px;border:0;border-radius:50%;background:var(--x3-surface-float) content-box;color:var(--x3-fg-muted);
+  cursor:pointer;pointer-events:auto;--x3-icon-size:1.25rem;scroll-margin:calc(var(--x3-inset-top) + var(--x3-app-inset-top,0px)) calc(var(--x3-inset-right) + var(--x3-app-inset-right,0px))
+  calc(var(--x3-inset-bottom) + var(--x3-app-inset-bottom,0px)) calc(var(--x3-inset-left) + var(--x3-app-inset-left,0px))}
+@media (hover:hover){.x3tour-x:hover{color:var(--x3-fg)}}
 @keyframes x3tour-in{from{opacity:0;translate:0 calc(var(--x3-motion-scale) * 8px)}}
 @media (prefers-reduced-motion:reduce){.x3tour-callout{animation:none}}
 @media (forced-colors:active){
@@ -45,8 +47,8 @@ export const TOUR_CSS = `
   .x3tour-arrow,.x3tour-trail{filter:none}
   .x3tour-finger{background:Canvas}
   .x3tour-label,.x3tour-callout{background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none}
-  .x3tour-callout{border:1px solid;filter:none}.x3tour-dots{forced-color-adjust:none}.x3tour-dots i{background:GrayText}.x3tour-dots [data-on]{background:Highlight}
-  [data-side=t]::before{border-width:0 1px 1px 0}[data-side=b]::before{border-width:1px 0 0 1px}
+  .x3tour-callout{border:1px solid;filter:none}
+  [data-side=t]::before{border-width:0 1px 1px 0}[data-side=b]::before{border-width:1px 0 0 1px}[data-side=l]::before{border-width:1px 1px 0 0}[data-side=r]::before{border-width:0 0 1px 1px}
 }
 `;
 
@@ -129,19 +131,22 @@ export function tour(ui, options = {}) {
     callout.setAttribute('role', 'dialog');
     callout.tabIndex = -1;
     callout.hidden = true;
-    // one line (a bold title, if any, then the text); under it the progress dots, Skip tour (plain text) and, on a step the person reads, Got it
+    // one line (a bold title, if any, then the text) and, on a step the person reads, Got it under it
     const line = el('div', 'x3tour-line'), title = el('b', '', 'title'), textEl = el('span', '', 'text'), nameEl = el('span', 'x3-sr-only');
     title.id = `${callout.id}-t`; textEl.id = `${callout.id}-b`; nameEl.id = `${callout.id}-n`;
     line.append(title, textEl, nameEl);
     const btn = (cls, part) => { const b = el('button', cls, part); b.type = 'button'; return b; };
-    const bSkip = btn('x3-plain', 'skip'), bNext = btn('x3-primary', 'next'), dots = el('span', 'x3tour-dots', 'dots'), foot = el('div', 'x3tour-foot', 'actions');
-    dots.setAttribute('aria-hidden', 'true');
-    foot.append(dots, bSkip, bNext);
+    const bNext = btn('x3-primary', 'next'), foot = el('div', 'x3tour-foot', 'actions');
+    foot.append(bNext);
     callout.append(line, foot);
+    // End tour: an ✕ on the overlay, not in the callout (placed in a corner of the screen by sync)
+    const x = btn('x3tour-x', 'end'), icon = el('x3ui-icon');
+    icon.setAttribute('key', 'close');
+    x.append(icon);
     const status = el('p', 'x3-sr-only');
     status.setAttribute('role', 'status');
-    shadow.append(...dims, hud, callout, status);
-    return {lease, dims, hud, callout, line, title, textEl, nameEl, dots, foot, bSkip, bNext, status, panes, el};
+    shadow.append(...dims, hud, callout, x, status);
+    return {lease, dims, hud, callout, line, title, textEl, nameEl, foot, bNext, x, status, panes, el};
   }
 
   const last = new WeakMap();
@@ -157,10 +162,32 @@ export function tour(ui, options = {}) {
     const made = [];
     const add = (e, parent = hud) => { parent.append(e); made.push(e); return e; };
     const labelOf = text => { const e = add(el('div', 'x3tour-label', 'label')); e.textContent = typeof text === 'function' ? call(text) : text; return e; };
-    const stand = (lab, p, normal, vp) => { // the label beside a point, on the side `normal` faces, kept in view
-      const w = lab.offsetWidth, h = lab.offsetHeight, off = 8 + (Math.abs(normal.x) * w + Math.abs(normal.y) * h) / 2;
+    const stand = (lab, p, normal, vp, gap = 8) => { // the label beside a point, on the side `normal` faces, kept in view; returns its box
+      const w = lab.offsetWidth, h = lab.offsetHeight, off = gap + (Math.abs(normal.x) * w + Math.abs(normal.y) * h) / 2;
       const x = Math.max(vp.x + 4, Math.min(vp.x + vp.w - w - 4, p.x + normal.x * off - w / 2)), y = Math.max(vp.y + 4, Math.min(vp.y + vp.h - h - 4, p.y + normal.y * off - h / 2));
       css(lab, {left: px(x), top: px(y)});
+      return {left: x, top: y, right: x + w, bottom: y + h};
+    };
+    // a spotlit end is measured from its hole's outline, so a line and its head stop clear of the outline instead of sitting on it
+    const outline = r => (r.right > r.left && L.holes?.find(h => h.left <= r.left && h.top <= r.top && h.right >= r.right && h.bottom >= r.bottom)) || r;
+    // an arrow: a curve and an open head along its end; `draw(start, end, bend)` paints it (drawn on the first time) and answers the
+    // room it takes, which the callout keeps off
+    const arrow = () => {
+      const svg = add(el('svg', 'x3tour-arrow', 'arrow', true)), line = el('path', '', '', true), tip = el('path', '', '', true);
+      svg.append(line, tip);
+      let drawn = false;
+      return {svg, draw(a, b, bend) {
+        const c = curve(a, b, bend * (L.rtl ? -1 : 1));
+        attr(line, 'd', c.d);
+        attr(tip, 'd', head(b, c.angle));
+        if (!drawn && spec.draw !== false && motionOk() && line.animate && line.getTotalLength) {
+          const len = line.getTotalLength(), d = {duration: 500, easing: 'ease-out'};
+          line.animate([{strokeDasharray: `${len} ${len}`, strokeDashoffset: len}, {strokeDasharray: `${len} ${len}`, strokeDashoffset: 0}], d);
+          tip.animate([{opacity: 0}, {opacity: 0, offset: .8}, {opacity: 1}], d);
+        }
+        drawn = true;
+        return grow({left: Math.min(a.x, b.x, c.c.x), top: Math.min(a.y, b.y, c.c.y), right: Math.max(a.x, b.x, c.c.x), bottom: Math.max(a.y, b.y, c.c.y)}, 4);
+      }};
     };
     if (type === 'ring') {
       const ring = add(el('div', 'x3tour-ring', 'ring'));
@@ -171,16 +198,26 @@ export function tour(ui, options = {}) {
       }};
     }
     if (type === 'label') {
-      const lab = labelOf(spec.text);
-      return {made, update(vp) {
+      // a label beside its target; with `arrow: true` it stands farther off and an arrow runs from its edge to the target's outline
+      const lab = labelOf(spec.text), ar = spec.arrow ? arrow() : null;
+      const it = {made, update(vp) {
         const t = measure(spec.target);
         lab.hidden = !t;
+        it.room = null;
+        if (ar) ar.svg.hidden = true;
         if (!t) return;
         const side = String(spec.placement ?? 'top').split('-')[0];
         const r = grow(t.rect, spec.padding ?? 6), c = centre(r);
         const dir = {top: {x: 0, y: -1}, bottom: {x: 0, y: 1}, left: {x: -1, y: 0}, right: {x: 1, y: 0}, start: {x: L.rtl ? 1 : -1, y: 0}, end: {x: L.rtl ? -1 : 1, y: 0}}[side] ?? {x: 0, y: -1};
-        stand(lab, {x: dir.x ? (dir.x < 0 ? r.left : r.right) : c.x, y: dir.y ? (dir.y < 0 ? r.top : r.bottom) : c.y}, dir, vp);
+        const lr = stand(lab, {x: dir.x ? (dir.x < 0 ? r.left : r.right) : c.x, y: dir.y ? (dir.y < 0 ? r.top : r.bottom) : c.y}, dir, vp, ar ? spec.distance ?? 48 : 8);
+        it.room = [lr];
+        if (!ar) return;
+        const to = outline(t.rect), a = edgePoint(lr, centre(to), 2), b = edgePoint(to, centre(lr), spec.gap ?? 4);
+        if (Math.hypot(b.x - a.x, b.y - a.y) < 24 || (a.x - b.x) * (centre(lr).x - centre(to).x) + (a.y - b.y) * (centre(lr).y - centre(to).y) <= 0) return; // no room for a real arrow: none
+        ar.svg.hidden = false;
+        it.room.push(ar.draw(a, b, spec.bend ?? 0.15));
       }};
+      return it;
     }
     if (type === 'gesture') {
       const g = spec.gesture === true ? {} : spec.gesture, from = g.from ?? spec.target ?? spec.from, to = g.to ?? spec.to;
@@ -210,29 +247,16 @@ export function tour(ui, options = {}) {
       }};
     }
     // an arrow from one target or point to another
-    const svg = add(el('svg', 'x3tour-arrow', 'arrow', true)), line = el('path', '', '', true), tip = el('path', '', '', true);
-    svg.append(line, tip);
-    const lab = spec.label != null ? labelOf(spec.label) : null;
-    let drawn = false;
-    return {made, update(vp) {
+    const ar = arrow();
+    const it = {made, update() {
       const a = measure(spec.from), b = measure(spec.to);
-      svg.hidden = !a || !b;
-      if (lab) lab.hidden = svg.hidden;
+      ar.svg.hidden = !a || !b;
+      it.room = null;
       if (!a || !b) return;
-      const ca = centre(a.rect), cb = centre(b.rect), gap = spec.gap ?? 6;
-      const c = curve(edgePoint(a.rect, cb, gap), edgePoint(b.rect, ca, gap), (spec.bend ?? 0.25) * (L.rtl ? -1 : 1));
-      const end = edgePoint(b.rect, ca, gap);
-      attr(line, 'd', c.d);
-      attr(tip, 'd', head(end, c.angle));
-      if (lab) stand(lab, c.mid, c.normal, vp);
-      if (!drawn && spec.draw !== false && motionOk() && line.animate && line.getTotalLength) {
-        drawn = true;
-        const len = line.getTotalLength(), d = {duration: 500, easing: 'ease-out'};
-        line.animate([{strokeDasharray: `${len} ${len}`, strokeDashoffset: len}, {strokeDasharray: `${len} ${len}`, strokeDashoffset: 0}], d);
-        tip.animate([{opacity: 0}, {opacity: 0, offset: .8}, {opacity: 1}], d);
-      }
-      drawn = true;
+      const ra = outline(a.rect), rb = outline(b.rect), gap = spec.gap ?? 6;
+      it.room = [ar.draw(edgePoint(ra, centre(rb), gap), edgePoint(rb, centre(ra), gap), spec.bend ?? 0.25)];
     }};
+    return it;
   }
 
   // ---- one frame of the view: backdrop, rings, annotations and callout from the live rects
@@ -262,30 +286,35 @@ export function tour(ui, options = {}) {
     }
     while (L.rings.length < holes.length) { const r = v.el('div', 'x3tour-hole', 'hole'); v.hud.append(r); L.rings.push(r); }
     L.rings.forEach((r, i) => { r.hidden = !holes[i]; if (holes[i]) { box(r, holes[i]); css(r, {borderRadius: px(holes[i].radius), pointerEvents: s.inert ? 'auto' : ''}); } });
+    L.holes = holes;
     for (const a of L.ann) a.update(vp);
-    // the callout: beside the target (or its hole), else centred
-    if (v.callout.hidden) return;
     const t = s.target != null && measure(s.target);
     const anchor = t ? grow(t.rect, pad) : holes[0] ?? null;
-    // clear of what the step shows: its holes, its target and whatever it says to `avoid` (a gesture's path, an open list, the nook's
-    // surfaces: an element, a rect, or a function answering one or several); a step with `far` (a target, usually the nook) takes the half
-    // of the screen away from it. Else the placement below stands unless it covers one.
+    const hit = (r, obs) => obs.some(o => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom);
+    // End tour (✕): the top-end corner of the visible viewport inside the safe area and the app's bars (its scroll-margin resolves
+    // them), else the first other corner that covers neither the target nor a hole: top-start, bottom-end, bottom-start
+    const xs = win.getComputedStyle(v.x), xw = v.x.offsetWidth, mg = k => parseFloat(xs[`scrollMargin${k}`]) || 0;
+    const xl = vp.x + mg('Left') + 4, xr = vp.x + vp.w - mg('Right') - xw - 4, xt = vp.y + mg('Top') + 4, xb = vp.y + vp.h - mg('Bottom') - xw - 4;
+    const corners = [[L.rtl ? xl : xr, xt], [L.rtl ? xr : xl, xt], [L.rtl ? xl : xr, xb], [L.rtl ? xr : xl, xb]].map(([x, y]) => ({left: x, top: y, right: x + xw, bottom: y + xw}));
+    const xbox = corners.find(r => !hit(r, [...holes, ...(t ? [anchor] : [])])) ?? corners[0];
+    css(v.x, {left: px(xbox.left), top: px(xbox.top)});
+    // the callout: beside the target (or its hole), else centred
+    if (v.callout.hidden) return;
+    // clear of what the step shows: its holes, its target, its arrows, the ✕ and whatever it says to `avoid` (a gesture's path, an open
+    // list, the nook's surfaces: an element, a rect, or a function answering one or several); a step with `far` (a target, usually the
+    // nook) takes the half of the screen away from it. Else the placement below stands unless it covers one.
     const listed = list => [].concat(list ?? []).flatMap(a => [].concat((typeof a === 'function' ? call(a) : a) ?? []).flatMap(x => { const m = measure(x); return m ? [m.rect] : []; }));
-    const avoid = listed(s.avoid), obstacles = [...holes, ...(t ? [anchor] : []), ...avoid], least = s.reserve ? [...listed(s.reserve), ...avoid] : null; // `reserve`: all a target needs left uncovered when its room is too small for a card
+    const avoid = [...listed(s.avoid), xbox], obstacles = [...holes, ...(t ? [anchor] : []), ...L.ann.flatMap(a => a.room ?? []), ...avoid], least = s.reserve ? [...listed(s.reserve), ...avoid] : null; // `reserve`: all a target needs left uncovered when its room is too small for a card
     const fm = s.far != null && measure(s.far);
     const prefer = fm ? (centre(fm.rect).y > vp.y + vp.h / 2 ? 'top' : 'bottom') : null;
     // placing it costs a layout: only when something it depends on changed
     const key = JSON.stringify([vp.x, vp.y, vp.w, vp.h, L.rtl, L.i, L.open, anchor, obstacles, least, prefer, v.callout.textContent.length, win.getComputedStyle(v.callout).fontSize]);
     if (key === L.placed) return;
     L.placed = key;
-    const hit = (r, obs) => obs.some(o => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom);
     // its natural size, then the first spot with nothing covered; `covered` is what the best spot still overlaps
-    // a foot row too wide for the card says "Skip" (its name stays "Skip tour") and lets the dots give way
-    const shorten = () => v.foot.scrollWidth > v.foot.clientWidth + 1 && v.callout.setAttribute('data-compact', 'short');
     const spot = obs => {
       css(v.callout, {maxInlineSize: '', maxBlockSize: ''});
-      v.callout.removeAttribute('data-compact');
-      shorten();
+      v.callout.removeAttribute('data-bar');
       const w = v.callout.offsetWidth, h = v.callout.offsetHeight;
       let x = vp.x + (vp.w - w) / 2, y = vp.y + (vp.h - h) / 2, covered = 0;
       if (anchor) ({x, y} = place.solve({anchor, size: {w, h}, vp, placement: s.placement ?? 'bottom', rtl: L.rtl, offset: 12, margin: 8}));
@@ -295,15 +324,16 @@ export function tour(ui, options = {}) {
     // the room left, with the line scrolling in it
     const fit = (c, obs) => {
       const f = fitSpot({w: c.w, h: c.h, vp, obstacles: obs});
-      if (f) { css(v.callout, {maxInlineSize: px(f.w), maxBlockSize: px(f.h)}); shorten(); }
+      if (f) css(v.callout, {maxInlineSize: px(f.w), maxBlockSize: px(f.h)});
       return f;
     };
-    // the bar: the line (cut to one row; a press shows all of it), Skip and Got it in a row; where it goes is the largest empty strip, or null
+    // the bar, for a step with Got it: the line (cut to one row; a press shows all of it) and Got it in a row; where it goes is the
+    // largest empty strip, or null
     let b0 = 0;
     const bar = obs => {
       css(v.callout, {maxInlineSize: '', maxBlockSize: ''});
       v.callout.removeAttribute('data-open');
-      v.callout.setAttribute('data-compact', 'bar');
+      v.callout.setAttribute('data-bar', '');
       const w = v.callout.offsetWidth, h = v.callout.offsetHeight;
       // the tallest the target may be and leave the bar a strip: it now is, less what the strip on its roomier side lacks (hole padding, gap, margins)
       if (anchor) b0 = Math.floor(anchor.bottom - anchor.top - 2 * pad - Math.max(0, h - Math.max(anchor.top - vp.y, vp.y + vp.h - anchor.bottom) + 16) - 2);
@@ -322,8 +352,8 @@ export function tour(ui, options = {}) {
     if (c.covered) {
       const f = fit(c, obstacles);
       if (f && (f.h >= Math.min(c.h, 120) || !least)) c = f;
-      else if (least) { // a target too big to leave room (a sheet on a small screen): a one-line bar in the free strip along the screen's edge
-        const b = bar(obstacles);
+      else if (least) { // a target too big to leave room (a sheet on a small screen): a step with Got it becomes a one-line bar in the free strip along the screen's edge
+        const b = L.mode === 'next' && bar(obstacles);
         if (b) c = b;
         else {
           // no strip is big enough: the step may be asked to shrink (a sheet's height) so one fits; until it has, what the target needs to be read stays clear
@@ -334,11 +364,15 @@ export function tour(ui, options = {}) {
       }
     }
     css(v.callout, {left: px(c.x), top: px(c.y)});
-    // the tail: on the edge that faces the target when the card sits just above or below it, at the middle of what they share
+    // the tail: on the edge that faces the target when the card sits just beside it (above, below, left or right), at the middle of
+    // what they share along that edge, clear of the corners
     v.callout.removeAttribute('data-side');
     if (!anchor || c.bar) return;
-    const k = [anchor.top - c.y - c.h, c.y - anchor.bottom].findIndex(g => g > -2 && g < 24), a0 = Math.max(anchor.left, c.x + 18), a1 = Math.min(anchor.right, c.x + c.w - 18);
-    if (k >= 0 && a0 <= a1) { v.callout.dataset.side = 'tb'[k]; v.callout.style.setProperty('--x3-tail', px((a0 + a1) / 2 - c.x)); }
+    const gaps = [anchor.top - c.y - c.h, c.y - anchor.bottom, anchor.left - c.x - c.w, c.x - anchor.right];
+    for (let k = 0; k < 4; k++) {
+      const across = k < 2, lo = across ? c.x : c.y, a0 = Math.max(across ? anchor.left : anchor.top, lo + 16), a1 = Math.min(across ? anchor.right : anchor.bottom, lo + (across ? c.w : c.h) - 16);
+      if (gaps[k] > -2 && gaps[k] < 24 && a0 <= a1) { v.callout.dataset.side = 'tblr'[k]; v.callout.style.setProperty('--x3-tail', px((a0 + a1) / 2 - lo)); break; }
+    }
   }
   const loop = () => {
     if (!live) return;
@@ -348,7 +382,7 @@ export function tour(ui, options = {}) {
 
   // ---- keyboard: the callout and the holes get keys; Tab cycles among them; Escape leaves or steps back
   function trap(e) {
-    const L = live, inside = [...L.v.callout.querySelectorAll(FOCUSABLE)];
+    const L = live, inside = [...L.v.callout.querySelectorAll(FOCUSABLE), L.v.x];
     const stops = [...inside, ...L.holeEls.flatMap(h => (h.matches(FOCUSABLE) ? [h] : [...h.querySelectorAll(FOCUSABLE)]))].filter(x => x.checkVisibility?.() !== false && x.tabIndex >= 0); // never a tabindex="-1" (the nook's handle)
     if (!stops.length) return e.preventDefault();
     const act = deepActive(doc), at = stops.indexOf(act), step = e.shiftKey ? -1 : 1;
@@ -373,7 +407,7 @@ export function tour(ui, options = {}) {
       if (go) { e.preventDefault(); e.stopImmediatePropagation(); if (e.type === 'keydown') go(); }
       return;
     }
-    if ((L.holeEls ?? []).some(h => path.includes(h))) return;
+    if (path.includes(L.v.x) || (L.holeEls ?? []).some(h => path.includes(h))) return;
     if (!ok) { e.preventDefault(); e.stopImmediatePropagation(); }
   }
 
@@ -436,12 +470,9 @@ export function tour(ui, options = {}) {
       v.nameEl.textContent = name ? T(v.callout, x => x('Pointing at: {name}', {name})) : '';
       v.callout.setAttribute('aria-describedby', [b != null && v.textEl.id, name && v.nameEl.id].filter(Boolean).join(' '));
       const total = steps.length, num = k => ui.i18n.number(v.callout, k);
-      v.dots.replaceChildren(...steps.map((_, k) => { const d = doc.createElement('i'); if (k === L.i) d.dataset.on = ''; return d; }));
-      v.bSkip.textContent = T(v.callout, x => x('Skip tour'));
-      v.bSkip.setAttribute('aria-label', v.bSkip.textContent); // the bar shows the short form
-      v.bSkip.dataset.short = T(v.callout, x => x('Skip'));
+      v.x.setAttribute('aria-label', T(v.callout, x => x('End tour')));
       v.bNext.textContent = T(v.callout, x => (pick(L.i + 1, 1) >= total ? x('Done') : x('Got it')));
-      v.bNext.hidden = L.mode !== 'next';
+      v.foot.hidden = v.bNext.hidden = L.mode !== 'next';
       L.placed = null;
       v.status.textContent = [T(v.callout, x => x('{current} of {total}', {current: num(L.i + 1), total: num(total)})), t ?? (typeof b === 'string' ? b : '')].filter(Boolean).join('. ');
     };
@@ -499,8 +530,8 @@ export function tour(ui, options = {}) {
       const v = L.v = open();
       const sig = {signal: L.off.signal, capture: true};
       for (const type of ['keydown', 'keyup', 'keypress']) win.addEventListener(type, onKey, sig);
-      v.line.addEventListener('click', () => { if (v.callout.dataset.compact === 'bar') { L.open = !L.open; L.placed = null; } }, {signal: L.off.signal});
-      v.bSkip.addEventListener('click', () => finish('skipped'), {signal: L.off.signal});
+      v.line.addEventListener('click', () => { if (v.callout.hasAttribute('data-bar')) { L.open = !L.open; L.placed = null; } }, {signal: L.off.signal});
+      v.x.addEventListener('click', () => finish('skipped'), {signal: L.off.signal});
       v.bNext.addEventListener('click', () => next(), {signal: L.off.signal});
       L.raf = win.requestAnimationFrame(loop);
       const idx = typeof at === 'number' ? at : Math.max(0, steps.findIndex(s => s.id === at));
