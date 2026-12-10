@@ -96,6 +96,19 @@ describe('focus rings: only for the keyboard', function () {
     f.close();
   });
 
+  it('a sheet keeps focus that its content took before the open settled (the toggle lands a task after show)', async () => {
+    const pop = mk('<x3-popover presentation="sheet" label="Sheet"><input type="text"></x3-popover>');
+    pop.show();
+    expect(pop.open).to.equal(true);
+    const input = pop.querySelector('input');
+    input.focus(); // content that shows at once and focuses itself, before the toggle event runs opened()
+    expect(active()).to.equal(input);
+    expect(await until(() => pop.matches(':popover-open'))).to.equal(true);
+    await new Promise(r => pop.addEventListener('x3-open', r, {once: true}));
+    expect(active(), 'the content keeps focus').to.equal(input);
+    pop.hide();
+  });
+
   it('a dialog, a sheet and a tour opened with the mouse ring nothing', async () => {
     const go = mk('<button type="button" style="position:fixed;left:20px;top:20px">Open</button>');
     const dlg = mk('<dialog><p>Text</p><button type="button" data-close>OK</button></dialog>');

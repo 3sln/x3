@@ -128,7 +128,9 @@ export function makePopover(win) {
     get dragArea() { return this.shadowRoot.querySelector('.grip'); }
     dragSlop = 4;
     /** Called once the popover is open and placed (menus focus here). A sheet takes focus. */
-    opened() { if (this.#pres === 'sheet') { this.tabIndex = -1; focusTo(this, {preventScroll: true, quiet: true}); } }
+    /** Focus is already inside (content took it before the `toggle` task ran `opened()`). */
+    get focusInside() { let n = deepActive(this.ownerDocument); while (n && n !== this) n = n.parentNode ?? n.host; return !!n; }
+    opened() { if (this.#pres === 'sheet') { this.tabIndex = -1; this.focusInside || focusTo(this, {preventScroll: true, quiet: true}); } }
 
     // Escape that closes this popover is consumed, so app keys under it never see it. Listening here
     // (bubble) lets content inside handle Escape first; the document capture listener covers focus
