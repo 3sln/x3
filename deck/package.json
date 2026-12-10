@@ -17,7 +17,7 @@
   },
   "@3sln/deck": {
     "title": "x3",
-    "url": "https://ui.3sln.com",
+    "url": "https://x3.3sln.com",
     "description": "x3, the UI framework and design system for 3sln apps: principles, tokens, theming and custom elements.",
     "pinned": [
       "/overview.md",
