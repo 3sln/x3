@@ -422,7 +422,6 @@ export default {
     },
     "Next chapter": "الفصل التالي",
     "Nothing is loaded": "لم يتم تحميل أي شيء",
-    "Now playing": "قيد التشغيل الآن",
     "Off": "إيقاف",
     "Pause": "إيقاف مؤقت",
     "Play": "تشغيل",

@@ -359,7 +359,6 @@ export default {
     'Forward {#} seconds': {other: 'Maju {#} detik'},
     'Next chapter': 'Bab berikutnya',
     'Nothing is loaded': 'Tidak ada yang dimuat',
-    'Now playing': 'Sedang diputar',
     Off: 'Nonaktif',
     Pause: 'Jeda',
     Play: 'Putar',

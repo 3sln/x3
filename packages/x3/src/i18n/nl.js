@@ -360,7 +360,6 @@ export default {
     'Forward {#} seconds': {one: '{#} seconde vooruit', other: '{#} seconden vooruit'},
     'Next chapter': 'Volgend hoofdstuk',
     'Nothing is loaded': 'Niets geladen',
-    'Now playing': 'Wordt nu afgespeeld',
     Off: 'Uit',
     Pause: 'Pauzeren',
     Play: 'Afspelen',

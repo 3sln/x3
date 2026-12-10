@@ -360,7 +360,6 @@ export default {
     'Forward {#} seconds': {one: '{#} সেকেন্ড এগিয়ে যান', other: '{#} সেকেন্ড এগিয়ে যান'},
     'Next chapter': 'পরবর্তী চ্যাপ্টার',
     'Nothing is loaded': 'কিছুই লোড করা নেই',
-    'Now playing': 'এখন চলছে',
     Off: 'বন্ধ',
     Pause: 'পজ করুন',
     Play: 'চালান',

@@ -38,6 +38,7 @@ A file without `chapters` is one chapter named by its `title`. `duration` and `s
 
 - `load(book, {position, autoplay})`: the book and where to start. Returns a promise that settles once the first file is loaded.
 - `downloads`: a downloads store (below). With one, the player shows **Download** and plays a downloaded file from the device.
+- `media-session` (or `player.mediaSession = true`): this player's book owns the OS media controls (lock screen, headset buttons). Off by default; a page has one set, so set it on the one player that should have them.
 - `player`: the engine. It is a [player controls](./?c=%2Fplayer-controls.md) transport (`playing`, `position`, `duration`, `rate`, `title` and `sleep` cells, plus `chapter`, `chapters` and `status`), so your own mini player, a lock screen or a tab bar can show and drive the same book.
 
 Save progress from its events:
@@ -49,15 +50,7 @@ addEventListener('pagehide', () => player.player.flush());
 
 The progress event fires at most every 10 seconds while playing, and at once on pause and at the end.
 
-The buttons are the player [commands](./?c=%2Fcommands.md), so `K`, `J`, `L`, the palette and the [nook](./?c=%2Fnook.md) work too. Space and the arrows act while focus is in the player. To put the player in the nook's quick items, attach it again with your options:
-
-```js
-import * as playerControls from '@3sln/x3/player-controls';
-
-playerControls.install(ui).attach(player.player, {
-  quick: {toggle: 99, back: 95}, skip: [10, 30], focused: ui.flags.cell('player.focused'),
-});
-```
+The player's buttons act on its own book, so a page can show several players. It registers no [commands](./?c=%2Fcommands.md) and binds no keys: to make keys, the palette and the [nook](./?c=%2Fnook.md) reach a player, register commands over its `player` yourself, as [player controls](./?c=%2Fplayer-controls.md) shows.
 
 ## Downloads
 
@@ -89,4 +82,4 @@ Downloaded files live in Cache Storage under `MEDIA_CACHE`, keyed by `offlineKey
 
 - Only a downloaded book plays offline. Show the rest of your library as needing a connection.
 - Moving the element in the page keeps it playing; removing it pauses and saves progress.
-- One page has one set of OS media controls: the most recently loaded player owns them.
+- One page has one set of OS media controls: give `media-session` to one player. If several have it, the most recently loaded one owns them.

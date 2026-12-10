@@ -75,45 +75,18 @@ describe('uiOf and ui.componentSheet', () => {
   });
 });
 
-describe('player labels follow the language of the attached element', () => {
-  it('a lang="de" player in an English page, through a shadow root, and back when it is released', async () => {
-    const tr = transport(), {host, root} = shadowed('de', '<div><button data-command="player.toggle"></button><x3-player-scrubber></x3-player-scrubber></div>');
-    const offBind = ui.commands.bindAll(root);
-    const off = controls.attach(tr, {element: root.querySelector('div')});
-    try {
-      i18n.text(host, t => t('Play'), 'x3.player-controls'); // starts the German load
-      await i18n.ready();
-      expect(ui.commands.get('player.toggle').label).to.equal('Wiedergabe');
-      expect(root.querySelector('button').getAttribute('aria-label')).to.equal('Wiedergabe');
-      expect(ui.commands.get('player.seek').label).to.equal('Wiedergabeposition');
-      // the scrubber in the same root speaks German too (its own labels follow its own element)
-      const sc = root.querySelector('x3-player-scrubber');
-      sc.transport = tr;
-      await until(() => sc.shadowRoot?.querySelector('.track')?.getAttribute('aria-label') === 'Wiedergabeposition');
-      expect(sc.shadowRoot.querySelector('.track').getAttribute('aria-label')).to.equal('Wiedergabeposition');
-      // the language changes: refresh, as for any lang change
-      host.setAttribute('lang', 'en');
-      i18n.refresh();
-      expect(ui.commands.get('player.toggle').label).to.equal('Play');
-      host.setAttribute('lang', 'de');
-      i18n.refresh();
-      expect(ui.commands.get('player.toggle').label).to.equal('Wiedergabe');
-      sc.transport = null;
-    } finally { off(); offBind(); }
-    // a document-level attachment: the document's language
-    const off2 = controls.attach(tr);
-    try { expect(ui.commands.get('player.toggle').label).to.equal('Play'); } finally { off2(); }
-  });
-
-  it('an element-only attach keeps the options of the registration', () => {
-    const tr = transport();
-    const a = controls.attach(tr, {prefix: 'p2', skip: [5, 15]});
-    const {root} = shadowed('de', '<div></div>');
-    const b = controls.attach(tr, {element: root.firstChild});
-    try {
-      expect(ui.commands.get('p2.back'), 'still the prefixed registration').to.not.equal(null);
-      expect(ui.commands.get('p2.back').label).to.equal('5 Sekunden zurück');
-    } finally { b(); a(); }
+describe('player views speak the language of their element', () => {
+  it('a lang="de" scrubber in an English page, through a shadow root', async () => {
+    const tr = transport(), {host, root} = shadowed('de', '<div><x3-player-scrubber></x3-player-scrubber></div>');
+    const sc = root.querySelector('x3-player-scrubber');
+    sc.transport = tr;
+    i18n.text(host, t => t('Seek'), 'x3.player-controls'); // starts the German load
+    await i18n.ready();
+    expect(await until(() => sc.shadowRoot?.querySelector('.track')?.getAttribute('aria-label') === 'Wiedergabeposition')).to.equal(true);
+    host.setAttribute('lang', 'en');
+    i18n.refresh();
+    expect(await until(() => sc.shadowRoot.querySelector('.track').getAttribute('aria-label') === 'Seek')).to.equal(true);
+    sc.transport = null;
   });
 });
 

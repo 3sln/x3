@@ -360,7 +360,6 @@ export default {
     'Forward {#} seconds': {other: '{#} 秒進む'},
     'Next chapter': '次のチャプター',
     'Nothing is loaded': '何も読み込まれていません',
-    'Now playing': '再生中',
     Off: 'オフ',
     Pause: '一時停止',
     Play: '再生',

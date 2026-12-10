@@ -405,7 +405,6 @@ export default {
     },
     'Next chapter': 'Następny rozdział',
     'Nothing is loaded': 'Nic nie załadowano',
-    'Now playing': 'Teraz odtwarzane',
     Off: 'Wyłączone',
     Pause: 'Wstrzymaj',
     Play: 'Odtwórz',

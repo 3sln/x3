@@ -359,7 +359,6 @@ export default {
     'Forward {#} seconds': {one: '{#} Sekunde vor', other: '{#} Sekunden vor'},
     'Next chapter': 'Nächstes Kapitel',
     'Nothing is loaded': 'Nichts geladen',
-    'Now playing': 'Aktuelle Wiedergabe',
     Off: 'Aus',
     Pause: 'Pause',
     Play: 'Wiedergabe',

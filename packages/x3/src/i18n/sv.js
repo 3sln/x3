@@ -375,7 +375,6 @@ export default {
     'Forward {#} seconds': {one: 'Framåt {#} sekund', other: 'Framåt {#} sekunder'},
     'Next chapter': 'Nästa kapitel',
     'Nothing is loaded': 'Inget har lästs in',
-    'Now playing': 'Spelas nu',
     Off: 'Av',
     Pause: 'Pausa',
     Play: 'Spela upp',

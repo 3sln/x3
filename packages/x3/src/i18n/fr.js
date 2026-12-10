@@ -384,7 +384,6 @@ export default {
     'Forward {#} seconds': {one: 'Avancer de {#} seconde', many: 'Avancer de {#} de secondes', other: 'Avancer de {#} secondes'},
     'Next chapter': 'Chapitre suivant',
     'Nothing is loaded': 'Aucun contenu chargé',
-    'Now playing': 'En cours de lecture',
     Off: 'Désactivé',
     Pause: 'Pause',
     Play: 'Lecture',

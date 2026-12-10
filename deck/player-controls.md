@@ -1,13 +1,13 @@
 ---
 title: Player controls
-summary: "A seek scrubber, speed control, OS media controls and player commands for any audio or video player, all driven by one transport."
+summary: "A seek scrubber, speed control and OS media controls for any audio or video player, each driven by its own transport."
 tags: [composition]
 slug: player-controls
 ---
 
 # Player controls
 
-`@3sln/x3/player-controls` connects any player (an `<audio>` element, a custom engine) to a seek scrubber, a speed control and the OS media controls (lock screen, headset buttons). They all talk to one **transport**, and while it is attached its verbs (play, skip, seek, speed) are [commands](./?c=%2Fcommands.md), so keys, the palette and the [nook](./?c=%2Fnook.md) reach them too.
+`@3sln/x3/player-controls` connects any player (an `<audio>` element, a custom engine) to a seek scrubber, a speed control and the OS media controls (lock screen, headset buttons). Each view talks to its own **transport**, so a page can show several players and none acts on another. Keys, the palette and the [nook](./?c=%2Fnook.md) reach a player only through [commands](./?c=%2Fcommands.md) your app registers for the player it chooses.
 
 <deck-demo id="x3-player-controls" src="/demos/player-controls.js"></deck-demo>
 
@@ -27,10 +27,13 @@ controls.session(transport);                                     // the OS media
 ```html
 <x3-player-scrubber></x3-player-scrubber>
 <div id="speed"></div>
-<button class="x3-primary" data-command="player.toggle"></button>
 ```
 
-Each call returns a disposer. Buttons with `data-command` bind with `ui.commands.bindAll(root)`.
+Each call returns a disposer.
+
+## Views and commands
+
+The scrubber seeks its own `transport`, the radios set its rate, and [`<x3-audiobook>`](./?c=%2Faudiobook.md)'s buttons call its own engine. None of them registers a command, binds a key or takes the OS media controls. Their labels (Seek, Speed, …) are in the language of the element they sit in.
 
 ## The transport
 
@@ -42,32 +45,36 @@ const transport = Object.assign(playerControls.fromMediaElement(audio), {next: n
 
 Until the transport has a `title` or a known `duration`, the controls and commands are disabled.
 
-## The commands
+## Commands for a player
 
-The scrubber, the radios and the session each register the player commands while they hold a transport. Call `controls.attach(transport, options)` to register them with options instead:
+Which player a key should reach is your app's call, so x3 registers no player commands. Register your own with [`ui.commands.register`](./?c=%2Fcommands.md) for the transport you choose, with your own labels and keys. For example:
 
 ```js
-ui.flags.track(playerElement, 'player');   // player.focused: focus is inside the player
-controls.attach(transport, {focused: ui.flags.cell('player.focused'), quick: {toggle: 99, seek: 85}});
+import {derive} from '@3sln/dodo/reactive';
+
+const playerCommands = transport => {
+  const {playing, position} = transport;
+  const skip = d => transport.seek(Math.max(0, position.getValue() + d));
+  return ui.commands.register([
+    {name: 'player.toggle', group: 'Player', keys: ['K', 'MediaPlayPause'],
+      label: derive([playing], p => (p ? 'Pause' : 'Play')), icon: derive([playing], p => (p ? 'pause' : 'play')),
+      run: () => (playing.getValue() ? transport.pause() : transport.play())},
+    {name: 'player.forward', group: 'Player', label: 'Forward 10 seconds', icon: 'forward-skip', keys: ['L'], repeat: true,
+      run: () => skip(10)},
+  ]);
+};
+
+let release = playerCommands(transport);   // later, for another player: release(); release = playerCommands(other);
 ```
 
-The verbs are `player.toggle` (`K`, `Space`), `player.back` and `player.forward` (`J`, `L`, the arrows; with Shift, the big step), `player.seek`, `player.rate`, and `player.next`, `player.prev` and `player.sleep` when the transport has them. `ui.commands.invoke('player.seek', {time: 90})` seeks to 1:30.
+`<button data-command="player.toggle">` then binds with `ui.commands.bindAll(root)`. Keys such as Space and the arrows, which the page uses to scroll, are best bound with a `when` that holds only while focus is in the player (`ui.flags.track(el, 'player')` makes `player.focused`).
 
-Options people set:
+## The OS media controls
 
-- `focused`: a `Cell<boolean>` that is true while focus is in the player. `Space` and the arrows act only then, so the page keeps scrolling; without it they stay unbound.
-- `quick`: nook priorities by verb.
-- `when`: a `Cell<boolean>` every verb also needs.
-- `skip`: the step and big step in seconds, default `[10, 30]`.
-- `keys`: `false`, or per-verb keys such as `{toggle: ['Space']}`.
-
-The labels (Play, Speed, …) are in the language of the element the player is attached for: pass `element` in the options (`controls.attach(transport, {element: playerElement})`), so a player inside `lang="de"` speaks German in an English page. The scrubber and the radios pass themselves. Passing only `element` keeps the other options as they are. Without one, labels follow the document.
-
-In `controls.session(transport, {policy: 'chapter'})`, the policy makes the previous and next buttons move between chapters; the default skips by seconds, which suits an audiobook that is one long track. `metadata: s => ({title, artist, artwork})` sets what the lock screen shows.
+A page has one OS media session (lock screen, headset buttons), so it is also your call: `controls.session(transport, options)` gives it to one transport, and starting a new one disposes the old. With `{policy: 'chapter'}` the previous and next buttons move between chapters; the default skips by seconds, which suits an audiobook that is one long track. `metadata: s => ({title, artist, artwork})` sets what the lock screen shows.
 
 ## Gotchas
 
-- A page has one OS media session: starting a new one disposes the old.
 - The scrubber's rail is inset half the thumb (0.5rem) from each side, so the thumb stays inside it at 0 and 100%; pad an "elapsed / left" row by the same 0.5rem to line up with the rail's ends.
 - Time runs left to right in right-to-left pages too: keep the transport row and an "elapsed / total" readout left to right (`direction: ltr; unicode-bidi: isolate`).
 - On a phone, show the speed as one button that opens a [menu](./?c=%2Fmenu.md) rather than a row of radios, as the demo does.

@@ -358,7 +358,6 @@ export default {
     'Forward {#} seconds': {other: 'Tiến {#} giây'},
     'Next chapter': 'Chương tiếp theo',
     'Nothing is loaded': 'Chưa tải nội dung nào',
-    'Now playing': 'Đang phát',
     Off: 'Tắt',
     Pause: 'Tạm dừng',
     Play: 'Phát',

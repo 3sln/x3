@@ -144,7 +144,6 @@ const PT = {
     'still searching…': 'ainda a pesquisar…',
   },
   'x3.player-controls': {
-    'Now playing': 'A reproduzir',
     Pause: 'Pausa',
     'Sleep timer': 'Temporizador de suspensão',
   },

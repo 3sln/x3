@@ -359,7 +359,6 @@ export default {
     'Forward {#} seconds': {other: '{#}초 앞으로'},
     'Next chapter': '다음 챕터',
     'Nothing is loaded': '불러온 항목 없음',
-    'Now playing': '지금 재생 중',
     Off: '끔',
     Pause: '일시 정지',
     Play: '재생',

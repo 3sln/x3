@@ -164,11 +164,10 @@ describe('the registries are core', () => {
     // the nook shows ui.commands and keeps its options in ui.prefs
     expect(n.frame.items().some(x => x.name === 'bare.hello')).to.equal(true);
     expect(ui.prefs.field('nook.portrait')).to.be.ok;
-    // the player controls register their verbs while a transport is attached
-    const tr = transport(), off = m.attach(tr);
-    expect(ui.commands.has('player.toggle')).to.equal(true);
-    off();
+    // the player controls register nothing: a session is the app's explicit call, and adds no command
+    const off = m.session(transport());
     expect(ui.commands.has('player.toggle')).to.equal(false);
+    off();
     // feedback registers its opener; fields render a control for a preference
     expect(ui.commands.has('feedback.open')).to.equal(true);
     expect(fl.control(ui.prefs.field('bare.dense'), {cell: ui.prefs.cell('bare.dense'), set: v => ui.prefs.set('bare.dense', v), surface: 'row'})).to.be.instanceOf(win.HTMLElement);
