@@ -1669,7 +1669,7 @@ Plan: `.claude/coord/briefs/audiobook-plan.md` (local).
   - **Left out** (Future work): m4b/moov chapter parsing, faststart, fMP4/MSE, LPF packages, ID3 (the app passes
     files and chapters, as tomo's server already does); the progress/bookmark outbox and merge; bookmarks; ebooks
     and read-along; the app shell's precache.
-  - **Decision (D-pending): the package split.** `packages/audiobook` is `@3sln/audiobook`, DOM-free and
+  - **Decision (D540):** the package split. `packages/audiobook` is `@3sln/audiobook`, DOM-free and
     dependency-free (standard web APIs: Blob, Response, fetch, Cache Storage, AbortController, URL), with
     `@3sln/audiobook/sw` for the service worker; `<x3-audiobook>` is the composition `@3sln/x3/audiobook` on the
     player controls. `@3sln/x3` depends on `@3sln/audiobook` (`workspace:*`). **Why:** D028 (tomo's server and worker
@@ -1733,17 +1733,17 @@ Plan: `.claude/coord/briefs/audiobook-plan.md` (local).
     catalogues (pt-PT overrides five: transferir, reproduzir); speed, sleep and chapter-step words reuse
     `x3.player-controls`. `node test/node/i18n-check.mjs <tag>` complete for every tag. Machine-translated like the
     rest, pending native review.
-  - **Decision (D-pending): the element's API.** `load(book, {position, autoplay})`, `downloads` (a property, feature
+  - **Decision (D541):** the element's API. `load(book, {position, autoplay})`, `downloads` (a property, feature
     detected through `downloads.supported`), `player` (the engine, for the app's own surfaces); no attributes and no
     install options (the registries are core). Back and forward are 10 and 30 s (`player.back`, `player.forwardBig`).
     **Why:** a book is an object, not text; the app's mini player and lock screen need the same transport. **Alternatives:**
     `src` attributes per file (a book is several files with chapters); a `book` property that loads on set (no
     promise to await, no start position).
     - [ ] **Signed off** (@raystubbs)
-  - **Decision (D-pending):** the speed is a preference (`audiobook.rate`, unlisted), not app state. **Why:** tomo
+  - **Decision (D542):**  the speed is a preference (`audiobook.rate`, unlisted), not app state. **Why:** tomo
     remembers it across books (`prefs.rate`); a listed one would sit beside the `player.rate` command in search.
     **Alternatives:** listed in Preferences; the app's own state.
-  - **Decision (D-pending):** remaining time is book time left, not divided by the speed. **Why:** it matches the
+  - **Decision (D543):**  remaining time is book time left, not divided by the speed. **Why:** it matches the
     scrubber and does not jump when the speed changes. **Alternatives:** time left at the current speed.
   - **Size (measured, D-pending):** `@3sln/x3/audiobook` 3,740 B (budget 3.74 KB), the engine and the player controls
     left external (their own entries; `.size-limit.mjs` marks `@3sln/audiobook` and `player-controls/index.js` external
@@ -7449,6 +7449,26 @@ page flow; accent overuse broke "one accent per screen".
 ### D539 — P5.93: budgets: core 43.85 -> 43.98 KB (43,973 B, +132) …
 **Decision**: core 43.85 -> 43.98 KB; theme 5,095 -> 5,960 B within its 6 KB.
 (Recorded in the P5.93 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D540 — P4.1: the package split. `packages/audiobook` is `@3sln/audiobook`, DOM-free and …
+**Decision**: the package split. `packages/audiobook` is `@3sln/audiobook`, DOM-free and dependency-free (standard web APIs: Blob, Response, fetch, Cache Storage, AbortController, URL), with `@3sln/audiobook/sw` for the service worker; `<x3-audiobook>` is the composition `@3sln/x3/audiobook` on the player controls. `@3sln/x3` depends on `@3sln/audiobook` (`workspace:*`). **Why:** D028 (tomo's server and worker import the engine; the element is DOM); a worker gets no import map, so the sw half imports only its own modules. **Alternatives:** the engine inside `@3sln/x3` (a server or worker would load a UI package); the sw half in the app (every app would rewrite the Range and re-sign logic). - [ ] **Signed off** (@raystubbs)
+(Recorded in the P4.1 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D541 — P4.3: the element's API. `load(book, {position, autoplay})`, `downloads` (a property, feature …
+**Decision**: the element's API. `load(book, {position, autoplay})`, `downloads` (a property, feature detected through `downloads.supported`), `player` (the engine, for the app's own surfaces); no attributes and no install options (the registries are core). Back and forward are 10 and 30 s (`player.back`, `player.forwardBig`). **Why:** a book is an object, not text; the app's mini player and lock screen need the same transport. **Alternatives:** `src` attributes per file (a book is several files with chapters); a `book` property that loads on set (no promise to await, no start position). - [ ] **Signed off** (@raystubbs)
+(Recorded in the P4.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D542 — P4.3: the speed is a preference (`audiobook.rate`, unlisted), not app …
+**Decision**: the speed is a preference (`audiobook.rate`, unlisted), not app state. **Why:** tomo remembers it across books (`prefs.rate`); a listed one would sit beside the `player.rate` command in search. **Alternatives:** listed in Preferences; the app's own state.
+(Recorded in the P4.3 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D543 — P4.3: remaining time is book time left, not divided by the …
+**Decision**: remaining time is book time left, not divided by the speed. **Why:** it matches the scrubber and does not jump when the speed changes. **Alternatives:** time left at the current speed.
+(Recorded in the P4.3 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---
