@@ -4567,6 +4567,12 @@ go-ahead.
   - [ ] **Signed off** (@raystubbs) (the budget raise: nook +49 B)
   - **Gates** (after the last code edit, on 2d63eca + this branch): lint ok; size ok; build ok (36 cards); node 381 passed, Bun 381 passed; DOM Chromium 1981 passed, 0 failed; Firefox 1952 passed, 1 failed, 25 skipped (68 files; WebKit unavailable locally). The Firefox failure is `nook.test.js` "a tile's card offers Change shortcut only with a keyboard" (a context-menu item without its label span yet); rerun alone it failed 1 of 3 (flaky, about the menu's render timing, not the handle).
   - **Not done:** a real phone and WebKit; no first-run pulse (above); the flaky Firefox test above is not fixed.
+- [x] **P5.92 Flaky nook context-menu test.** "a tile's card offers Change shortcut only with a keyboard" failed about 1 run in 3 in Firefox (`TypeError: b.querySelector(...) is null` at the label read).
+  - **Cause (the test, not the library):** the test waited for the card menu's `.open` (`:popover-open`), then read `:scope > [role=menuitem]` and took each item's `span`. The Back button is a plain button; `x3-menu.opened()` (run from the `toggle` event, a later task than `:popover-open`) gives it `role=menuitem`. Where the poll ran before `toggle` (Chromium always, Firefox sometimes) Back was not yet a menuitem and was missed; where `toggle` had run, Back was read and has no label span. The action items always carry their label (`fillMenu` sets role and label together), so no user ever sees an unlabelled action; Back is a named icon button (`aria-label`).
+  - **Fix:** the read excludes Back (`:not(.bk)`): it is not an action, whatever the timing. No timeouts added.
+  - **Running one file in one browser:** `X3_BROWSER=firefox bunx web-test-runner --files test/dom/nook.test.js` (`web-test-runner.config.mjs` reads `X3_BROWSER`, comma separated, default both; the CLI `--browsers` flag is refused when the config defines browsers).
+  - **Repeats:** before, 2 failures in 6 Firefox runs; after, 15/15 Firefox and 5/5 Chromium.
+  - **Gates:** lint ok; size ok; build ok; node 381 passed, Bun 381 passed; DOM Chromium 1981 passed, 0 failed; Firefox 1953 passed, 0 failed, 25 skipped. Commit: see branch.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
 - [!] **P6.3 — donki** (desktop, grading takeover). Needs maintainer.

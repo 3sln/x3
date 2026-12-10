@@ -64,13 +64,13 @@ const cloneSafe = `<script>(() => {
   };
 })();</script>`;
 
-// Real browsers for DOM modules (D043). WebKit is unavailable locally.
+// Real browsers for DOM modules (D043). One file in one browser: `X3_BROWSER=firefox bunx web-test-runner --files test/dom/nook.test.js`. WebKit is unavailable locally.
 export default {
   files: ['test/dom/**/*.test.js'],
   rootDir: '../..', // the shadow-root/RTL pass imports the deck demos (deck/demos/)
   // X3_BUILD=default runs the suite against the default (production) build: dev-only checks are folded away.
   nodeResolve: {exportConditions: process.env.X3_BUILD === 'default' ? [] : ['development']},
-  browsers: [playwrightLauncher({product: 'chromium'}), playwrightLauncher({product: 'firefox'})],
+  browsers: (process.env.X3_BROWSER ? process.env.X3_BROWSER.split(',') : ['chromium', 'firefox']).map(product => playwrightLauncher({product})), // X3_BROWSER=firefox narrows a run
   plugins: [inputPlugin()],
   // Real mouse/keyboard input reaches only one page at a time in Firefox, so test
   // files run one at a time per browser (D070).
