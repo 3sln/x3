@@ -9,6 +9,7 @@ import {install} from '../../src/core/install.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
 import {cell} from '../../src/internal/cells.js';
+import {expectAimed} from './callout-helpers.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
@@ -905,5 +906,28 @@ describe('nook desktop: trial round 1', function () {
     if (li) expect(li.querySelector('kbd').textContent).to.match(/\/.+/);
     expect(parseFloat(r.win.getComputedStyle(r.card().querySelector('.q i')).fontSize), 'digits follow the root size').to.be.at.least(20);
     r.altUp();
+  });
+});
+
+describe('nook desktop: the dot\'s arrowed tooltip lands on the dot', () => {
+  it('at corners and a long-edge middle, the arrow aims at the dot\'s centre', async () => {
+    const r = await rig();
+    await r.f.setPref({handle: 'small', hinted: true});
+    for (const spot of ['bottom-right', 'top-left', 'bottom-center']) {
+      await r.f.setPosition(spot);
+      await sleep(60);
+      const h = r.handle();
+      h.focus({focusVisible: true});
+      h.dispatchEvent(new r.win.FocusEvent('focusin', {bubbles: true, composed: true}));
+      const tip = () => r.doc.querySelector('x3-tooltip');
+      expect(await until(() => tip()?.matches(':popover-open') && tip().dataset.x3Arrow), `${spot}: shown with an arrow`).to.equal(true);
+      await sleep(60);
+      const b = h.getBoundingClientRect();
+      expect(b.width, `${spot}: the 16 px dot`).to.be.closeTo(16, 0.5);
+      expectAimed(tip(), b, {x: b.left + b.width / 2, y: b.top + b.height / 2}, 2, `${spot} tooltip`);
+      h.blur();
+      r.ui.tooltips?.hide();
+      await until(() => !tip()?.matches(':popover-open'));
+    }
   });
 });
