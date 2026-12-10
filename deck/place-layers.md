@@ -27,12 +27,27 @@ picker.addEventListener('toggle', e => {
 
 ## Options
 
-- `placement`: `side[-align]`, such as `bottom-start` or `top-end`. `start` and `end` follow the text direction, so `bottom-start` mirrors in right-to-left text.
+- `placement`: `side[-align]`, such as `bottom-start` or `top-end`. `start` and `end` follow the text direction, so `bottom-start` mirrors in right-to-left text. The sides can also be logical: `block-start`, `block-end`, `inline-start`, `inline-end`.
 - `offset` and `margin`: the gap to the anchor and to the viewport edges.
 - `anchor` can be an element, a function returning one, or a point `{x, y}` for a context menu.
 - `onClose`: what to do when the anchor goes away (default: hide the popover). `onPlace(result)` reports the side used.
 
 The element flips to the other side only when the preferred one is too small. The space left is published as `--x3-place-max-inline` and `--x3-place-max-block`; use them with your own limit: `max-block-size: min(24rem, var(--x3-place-max-block))`.
+
+## Callouts
+
+With `arrow`, the element becomes a callout: a box with an arrow that points at the anchor, like the nook's first-run banner, the tour's card and a tooltip with `data-tip-arrow`.
+
+```js
+ui.place.track(note, saveButton, {placement: 'block-end', arrow: {size: 8, gap: 4}});
+```
+
+- `arrow`: `true`, or `{size, gap, aim}`. `size` is the arrow's length and half its base (8 px); `gap` is the space from its tip to the anchor (4 px); `aim` is the point inside the anchor it points at, or a function returning one (the anchor's centre by default).
+- `placement` can be a list of sides to try in order. A single side tries its opposite, then the two sides across.
+- The arrow sits straight across from the aim when it can. When the box had to shift to stay on screen, the arrow leans so its tip still lands on the aim. If a side would need a lean past 45°, a side that needs less wins. An arrow longer than three times its size is not drawn.
+- The callout stays inside the visible viewport and the safe area (`--x3-inset-*`).
+- The result has `arrow`: `{side, base, tip, lean, length}`, or null when there is none.
+- An SVG drawn behind the content, as its first child, paints the box and its arrow as one shape. Give the box `background: none` and set `--x3-arrow-bg` to its colour. `--x3-arrow-line` and `--x3-arrow-shadow` set the outline and the shadow. The box gets `data-x3-arrow`, with the arrow's side as its value. In forced colours the outline is CanvasText.
 
 ## ui.layers
 

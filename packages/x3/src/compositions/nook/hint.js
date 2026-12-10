@@ -5,22 +5,21 @@
 // or press {keys} to open." otherwise, with the live keys of the menu), and an ✕ (Dismiss). It shows on every page until the
 // person opens the nook by any route (the frame then stores `hinted`) or dismisses it; after that it never shows again.
 import {sheet} from '../../internal/driver.js';
+import '../../core/callout.js'; // the banner is a callout: its part is here before the first placement
 
-// The tail is a square turned 45° that shares the card's background (and, in forced colours, its border on its two outer
-// sides), half outside the edge that faces the handle; the shadow is a drop-shadow so it follows the tail too. The ✕ is a
-// 44 px button whose box overhangs the card's padding, so the card stays one slim line.
+// The banner is a callout (`ui.place` with `arrow`): one SVG shape behind its line draws the card and its arrow, which aims at the
+// handle's centre; it keeps inside the safe area and clear of the app's bars (the shape's scroll-margin). The ✕ is a 44 px button
+// whose box overhangs the card's padding, so the card stays one slim line.
 export const HINT_CSS = `
 .hint{inset:auto;margin:0;display:flex;align-items:center;gap:var(--x3-space-1);inline-size:max-content;max-inline-size:min(22rem,calc(100vw - 32px));padding:var(--x3-space-2) var(--x3-space-1) var(--x3-space-2) var(--x3-space-3);border:0;border-radius:var(--x3-radius-float);overflow:visible;box-shadow:none;
-  background:var(--x3-surface-inverse);color:var(--x3-fg-inverse);filter:drop-shadow(0 1px 2px rgb(0 0 0/.12)) drop-shadow(0 6px 12px rgb(0 0 0/.16));font:var(--x3-text-sm)/1.4 var(--x3-font-ui)}
+  background:none;--x3-arrow-bg:var(--x3-surface-inverse);color:var(--x3-fg-inverse);font:var(--x3-text-sm)/1.4 var(--x3-font-ui)}
+.hint .x3-arrow{scroll-margin:calc(var(--x3-inset-top) + var(--x3-app-inset-top,0px)) calc(var(--x3-inset-right) + var(--x3-app-inset-right,0px)) calc(var(--x3-inset-bottom) + var(--x3-app-inset-bottom,0px)) calc(var(--x3-inset-left) + var(--x3-app-inset-left,0px))}
 .hint:not(:popover-open){display:none}
-.hint::before{content:"";position:absolute;inline-size:12px;block-size:12px;box-sizing:border-box;background:inherit;border:0 solid CanvasText;left:var(--x3-tail-x,50%);top:var(--x3-tail-y,100%);transform:translate(-50%,-50%) rotate(45deg)}
-.hint[data-side=top]::before{--x3-tail-y:100%}.hint[data-side=bottom]::before{--x3-tail-y:0px}.hint[data-side=left]::before{--x3-tail-x:100%}.hint[data-side=right]::before{--x3-tail-x:0px}
 .hint p{flex:1;margin:0}
 .hint[data-paused]{visibility:hidden}
 .hint button{flex:none;display:grid;place-items:center;inline-size:44px;block-size:44px;margin:-12px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--x3-fg-inverse-muted);cursor:pointer;--x3-icon-size:1rem}
 @media (hover:hover){.hint button:hover{color:var(--x3-fg-inverse)}}
-@media (forced-colors:active){.hint{border:1px solid CanvasText;filter:none}.hint button{color:ButtonText}
-.hint[data-side=top]::before{border-width:0 1px 1px 0}.hint[data-side=bottom]::before{border-width:1px 0 0 1px}.hint[data-side=left]::before{border-width:1px 1px 0 0}.hint[data-side=right]::before{border-width:0 0 1px 1px}}
+@media (forced-colors:active){.hint{border:0}.hint button{color:ButtonText}}
 `;
 
 const make = (doc, tag, cls) => { const e = doc.createElement(tag); if (cls) e.className = cls; return e; };
@@ -49,32 +48,15 @@ export function hint(nook, ui, own) {
   const close = dismissed => { if (dismissed) nook.setPref({hinted: true}); offs.splice(0).forEach(f => f()); if (pop.matches(':popover-open')) pop.hidePopover(); pop.remove(); };
   const on = (t, type, fn, o) => { t.addEventListener(type, fn, o); offs.push(() => t.removeEventListener(type, fn, o)); };
   on(x, 'click', () => close(true));
-  // the app's bars (--x3-app-inset-*) are no place for it: it keeps inside what they leave
-  const keep = () => {
-    const cs = win.getComputedStyle(pop), r = pop.getBoundingClientRect(), vp = ui.place.visibleRect(win), g = k => parseFloat(cs.getPropertyValue(`--x3-app-inset-${k}`)) || 0;
-    const dx = Math.min(0, vp.x + vp.w - g('right') - 8 - r.right) || Math.max(0, vp.x + g('left') + 8 - r.left), dy = Math.min(0, vp.y + vp.h - g('bottom') - 8 - r.bottom) || Math.max(0, vp.y + g('top') + 8 - r.top);
-    if (dx) pop.style.left = `${parseFloat(pop.style.left) + dx}px`;
-    if (dy) pop.style.top = `${parseFloat(pop.style.top) + dy}px`;
-  };
-  // the tail: on the edge facing the handle (the side the placement resolved to, after flips), at the handle mark's centre
-  // along that edge (the dot's centre), kept clear of the corner radius
-  const aim = placed => {
-    const m = nook.handle?.firstChild?.getBoundingClientRect(), r = pop.getBoundingClientRect();
-    if (!m) return;
-    const across = placed === 'top' || placed === 'bottom', len = across ? r.width : r.height, lo = (parseFloat(win.getComputedStyle(pop).borderTopLeftRadius) || 0) + 9;
-    const at = Math.max(lo, Math.min(len - lo, across ? m.left + m.width / 2 - r.left : m.top + m.height / 2 - r.top));
-    pop.dataset.side = placed;
-    pop.style.setProperty(across ? '--x3-tail-x' : '--x3-tail-y', `${at}px`);
-    pop.style.removeProperty(across ? '--x3-tail-y' : '--x3-tail-x');
-  };
   // follows the handle as it moves; out of sight while the handle is (it stays for when it is back)
   let stop = null;
   const end = () => {
     stop?.();
     const a = nook.handle;
     if (!a || nook.prefs.hinted || nook.prefs.handle === 'hidden') return close(false); // the nook went away, was found, or the person hid the handle
-    stop = ui.place.track(pop, a, {placement: nook.placement, offset: 14,
-      onClose: () => { pop.style.visibility = 'hidden'; }, onPlace: r => { pop.style.visibility = ''; keep(); aim(r.side); }});
+    // a callout aimed at the handle mark's centre (the dot's, or the visible part of the large circle)
+    stop = ui.place.track(pop, a, {placement: nook.placement, arrow: {aim: () => { const m = nook.handle?.firstChild?.getBoundingClientRect(); return m && {x: m.left + m.width / 2, y: m.top + m.height / 2}; }},
+      onClose: () => { pop.style.visibility = 'hidden'; }, onPlace: () => { pop.style.visibility = ''; }});
   };
   offs.push(() => stop?.());
   // a surface the person opened: found (the frame stores it); the tour: it waits, hidden, until the tour marks it found

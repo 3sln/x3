@@ -3,6 +3,7 @@ import {sendKeys, executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {overlay} from '../../src/internal/overlay.js';
 import {tour} from '../../src/compositions/tour/index.js';
+import {expectAimed, shapeOf} from './callout-helpers.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 2500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
@@ -32,6 +33,8 @@ const qa = sel => [...sr().querySelectorAll(sel)];
 const topAt = (x, y) => { let e = document.elementFromPoint(x, y); while (e?.shadowRoot) { const i = e.shadowRoot.elementFromPoint(x, y); if (!i || i === e) break; e = i; } return e; };
 const active = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
 const callout = () => q('.x3tour-callout');
+/** The callout's entry animation (a short rise) has finished: its box is where it was placed. */
+const settled = () => Promise.all(callout().getAnimations().map(x => x.finished.catch(() => {})));
 const shown = () => { const c = callout(); return !!c && !c.hidden; };
 const begin = async (opts, at0) => {
   const t = tour(ui, {id: fresh(), ...opts});
@@ -193,55 +196,67 @@ describe('@3sln/x3/tour: steps', () => {
     expect(c.getBoundingClientRect().width, 'about 18rem at most').to.be.at.most(18 * 16 + 1);
   });
 
-  it('points at its target with a tail on whichever side faces it (below, above, left, right), and not when it is centred', async () => {
+  it('points at its target with an arrow on whichever side faces it (below, above, left, right, logical sides), and not when it is centred', async () => {
     const a = at('a', 360, 220);
     const {t} = await begin({steps: [{id: 'b', text: 'Below.', target: a, placement: 'bottom'}, {id: 't', text: 'Above.', target: a, placement: 'top'},
-      {id: 'l', text: 'Left.', target: a, placement: 'left'}, {id: 'r', text: 'Right.', target: a, placement: 'right'}, {id: 'none', text: 'Nowhere.'}]});
-    // the tail's centre (a square turned 45°): on the callout's edge facing the target, at the target's middle along that edge
-    const tail = () => { const c = callout(), cs = getComputedStyle(c, '::before'), r = c.getBoundingClientRect(); return {side: c.dataset.side, x: r.left + parseFloat(cs.left), y: r.top + parseFloat(cs.top), r, content: cs.content}; };
-    const ar = a.getBoundingClientRect(), mid = centre(a);
-    for (const [id, side] of [['b', 'b'], ['t', 't'], ['l', 'l'], ['r', 'r']]) {
+      {id: 'l', text: 'Left.', target: a, placement: 'left'}, {id: 'r', text: 'Right.', target: a, placement: 'right'},
+      {id: 'ie', text: 'Inline end.', target: a, placement: 'inline-end'}, {id: 'bs', text: 'Block start.', target: a, placement: 'block-start'}, {id: 'none', text: 'Nowhere.'}]});
+    const grown = () => { const r = a.getBoundingClientRect(); return {left: r.left - 6, top: r.top - 6, right: r.right + 6, bottom: r.bottom + 6}; };
+    for (const [id, side] of [['b', 'bottom'], ['t', 'top'], ['l', 'left'], ['r', 'right'], ['ie', 'right'], ['bs', 'top']]) {
       if (t.step !== id) { await t.goTo(id); await until(() => t.step === id); }
       await frames(3);
-      const k = tail();
-      expect(k.side, `${id}: the tail's side`).to.equal(side);
-      expect(k.content, `${id}: drawn`).to.not.equal('none');
-      if (side === 'b' || side === 't') {
-        expect(k.y, `${id}: on the edge facing the target`).to.be.closeTo(side === 'b' ? k.r.top : k.r.bottom, 1);
-        expect(k.x, `${id}: at the target's middle`).to.be.closeTo(mid.x, 4);
-        expect(side === 'b' ? k.r.top - ar.bottom : ar.top - k.r.bottom, `${id}: just beside the target`).to.be.within(0, 24);
-      } else {
-        expect(k.x, `${id}: on the edge facing the target`).to.be.closeTo(side === 'l' ? k.r.right : k.r.left, 1);
-        expect(k.y, `${id}: at the target's middle`).to.be.closeTo(mid.y, 4);
-        expect(side === 'l' ? ar.left - k.r.right : k.r.left - ar.right, `${id}: just beside the target`).to.be.within(0, 24);
-      }
+      await settled();
+      expect(callout().dataset.x3Arrow, `${id}: the arrow's side`).to.equal(side);
+      const s = expectAimed(callout(), grown(), centre(a), 4, id);
+      expect(s.tip && Math.abs((side === 'top' || side === 'bottom' ? s.tip.x - centre(a).x : s.tip.y - centre(a).y)), `${id}: straight across from the target's middle`).to.be.below(1);
     }
     await t.goTo('none'); await until(() => t.step === 'none'); await frames(3);
-    expect(callout().hasAttribute('data-side'), 'no target: no tail').to.equal(false);
+    expect(callout().dataset.x3Arrow, 'no target: no arrow').to.equal('');
+    expect(shapeOf(callout()).tip, 'the box alone').to.equal(null);
   });
 
-  it('keeps the tail at the target as the text wraps and the callout grows', async () => {
+  it('keeps the arrow at the target as the text wraps and the callout grows', async () => {
     const a = at('a', 300, 160);
     const text = {v: 'Short.'};
     await begin({steps: [{id: 'one', text: () => text.v, target: a, placement: 'top'}]});
     await frames(3);
     q('[part=text]').textContent = 'A much longer line that wraps onto two or three rows inside the callout, so it grows.';
     await frames(4);
-    const c = callout(), cs = getComputedStyle(c, '::before'), r = c.getBoundingClientRect();
+    await settled();
+    const c = callout(), r = c.getBoundingClientRect(), ar = a.getBoundingClientRect();
     expect(r.height, 'wrapped').to.be.above(50);
-    expect(c.dataset.side).to.equal('t');
-    expect(r.top + parseFloat(cs.top), 'the tail is on the bottom edge of the grown box').to.be.closeTo(r.bottom, 1);
-    expect(a.getBoundingClientRect().top - r.bottom, 'and the box still sits just above the target').to.be.within(0, 24);
-    expect(r.left + parseFloat(cs.left)).to.be.closeTo(centre(a).x, 4);
+    expect(c.dataset.x3Arrow).to.equal('top');
+    expectAimed(c, {left: ar.left - 6, top: ar.top - 6, right: ar.right + 6, bottom: ar.bottom + 6}, centre(a), 4, 'grown');
+    expect(ar.top - r.bottom, 'and the box still sits just above the target').to.be.within(0, 24);
+  });
+
+  it('at a target by the screen\'s edge its arrow leans to reach it (45° at most here), and the card stays on screen', async () => {
+    const a = at('a', 2, 200, 24, 24);
+    const {t} = await begin({steps: [{id: 'one', text: 'A target at the very edge, with a card wider than the room beside it.', target: a, placement: 'bottom'}]});
+    await frames(3);
+    await settled();
+    const ar = a.getBoundingClientRect(), g = {left: ar.left - 6, top: ar.top - 6, right: ar.right + 6, bottom: ar.bottom + 6};
+    const s = expectAimed(callout(), g, centre(a), 4, 'edge');
+    // the card is held 8 px in from the edge, and its base clear of the corner radius: the arrow leans toward the target
+    const mid = {x: (s.base[0].x + s.base[1].x) / 2, y: (s.base[0].y + s.base[1].y) / 2}, n = Math.abs(s.side === 'bottom' || s.side === 'top' ? s.tip.y - mid.y : s.tip.x - mid.x);
+    const lean = Math.atan2(Math.abs(s.side === 'bottom' || s.side === 'top' ? s.tip.x - mid.x : s.tip.y - mid.y), n) * 180 / Math.PI;
+    expect(lean, 'it leans').to.be.above(5);
+    expect(lean, 'not too sharply').to.be.at.most(45.5);
+    const r = callout().getBoundingClientRect();
+    expect(r.left >= 8 && r.right <= innerWidth - 8 && r.top >= 8 && r.bottom <= innerHeight - 8, 'inside the viewport').to.equal(true);
+    expect(t.step).to.equal('one');
   });
 
   it('places the callout beside its target inside the viewport, and centres it with no target', async () => {
     const a = at('a', 60, 140);
     const {t} = await begin({steps: [{id: 'one', title: 'One', target: a, placement: 'bottom-start'}, {id: 'two', title: 'Two'}]});
     await until(() => callout().getBoundingClientRect().top > 100);
+    await settled();
     const r = callout().getBoundingClientRect(), ar = a.getBoundingClientRect();
     expect(r.top).to.be.at.least(ar.bottom);
-    expect(r.left).to.be.closeTo(ar.left - 6, 3);
+    // bottom-start, slid along only as far as its arrow needs to sit straight across from the target's middle
+    expect(r.left).to.be.within(ar.left - 6 - 1, centre(a).x - 20 + 1);
+    expectAimed(callout(), {left: ar.left - 6, top: ar.top - 6, right: ar.right + 6, bottom: ar.bottom + 6}, centre(a), 4, 'bottom-start');
     await t.next();
     await until(() => t.step === 'two');
     await frames(3);

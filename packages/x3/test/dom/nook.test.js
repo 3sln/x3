@@ -315,7 +315,7 @@ const withTouch = async fn => { // ui.env().touch as on a phone (the media queri
 describe('x3-nook-frame: first-run hint, preferences (P3.4)', () => {
   it('until the nook is found, a banner beside it on every page; gone on Dismiss, never again', async () => {
     const f = mount({on: true});
-    expect(await until(() => hintOf(f)?.dataset.side), 'on by default').to.equal(true);
+    expect(await until(() => hintOf(f)?.dataset.x3Arrow), 'on by default').to.equal(true);
     expect(f.prefs.hinted).to.equal(false, 'not stored: shown is not found');
     expect(hintOf(f).getAttribute('role')).to.equal('note');
     const labels = [...hintOf(f).querySelectorAll('button')].map(b => b.getAttribute('aria-label'));

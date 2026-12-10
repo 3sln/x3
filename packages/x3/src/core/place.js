@@ -8,9 +8,9 @@
 const OPPOSITE = {top: 'bottom', bottom: 'top', left: 'right', right: 'left'};
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-/** `side[-align]`: sides top|bottom|left|right or logical start|end; align start|center|end. */
+/** `side[-align]`: sides top|bottom|left|right, logical start|end, block-start|block-end|inline-start|inline-end; align start|center|end. */
 export function parsePlacement(placement, rtl) {
-  let [side, align = 'center'] = String(placement).split('-');
+  let [side, align = 'center'] = String(placement).replace(/^block-(.)\w*/, (_, c) => (c === 's' ? 'top' : 'bottom')).replace(/^inline-/, '').split('-');
   if (side === 'start') side = rtl ? 'right' : 'left';
   else if (side === 'end') side = rtl ? 'left' : 'right';
   if (!(side in OPPOSITE)) side = 'bottom';
@@ -113,18 +113,32 @@ function rectOf(anchor) {
 }
 const usable = anchor => !!anchor && (isElement(anchor) ? anchor.isConnected : Number.isFinite(anchor.x) && Number.isFinite(anchor.y));
 
+// callouts (`arrow`) live in a lazy part, callout.js, which registers itself here when it loads
+let callout = null, loading = null;
+export const useCallout = c => { callout = c; };
+const load = () => (loading ||= import('./callout.js'));
+/** Fetch the callout part ahead of an arrowed placement: a promise while it loads, null once it is here. */
+export const loadCallout = () => (callout ? null : load());
+
 /**
  * Position `el` (an open popover, or any element) next to `anchor`: an element, or a
  * point `{x, y, width?, height?}` such as a context-menu click. Returns
  * `{side, x, y, maxInline, maxBlock, flipped}` or null when there is nothing to place
  * against. Options: placement (`bottom-start`), offset (6), margin (8), flip (true),
- * viewport (override the visible rect).
+ * viewport (override the visible rect), arrow (`true` or `{size, gap, aim}`: a callout; `placement` may then be a list, and the
+ * result has `arrow`; the first one loads callout.js and is placed when it has).
  */
 function placeOnce(el, anchor, opts = {}) {
   if (!el?.isConnected || !usable(anchor)) return null;
   const win = el.ownerDocument.defaultView;
   const vp = opts.viewport || visibleRect(win);
   const rtl = win.getComputedStyle(isElement(anchor) ? anchor : el).direction === 'rtl';
+  if (opts.arrow) {
+    if (callout) return callout.place(el, rectOf(anchor), opts, rtl);
+    load().then(() => placeOnce(el, anchor, opts));
+    return null;
+  }
+  callout?.drop(el);
   const s = el.style;
   s.position = 'fixed'; s.inset = 'auto'; s.margin = '0';
   s.removeProperty('--x3-place-max-block');
@@ -169,6 +183,7 @@ function track(el, anchor, {onPlace, onClose, ...opts} = {}) {
     if (!usable(a) || !anchorVisible(win, a, opts.viewport)) { close(); return; }
     const r = placeOnce(el, a, opts);
     if (r) onPlace?.(r);
+    else if (opts.arrow && !callout) load().then(schedule); // placed (and reported) once the callout part is here
   };
   const schedule = () => { if (!raf && !dead) raf = win.requestAnimationFrame(run); };
   const a0 = get();

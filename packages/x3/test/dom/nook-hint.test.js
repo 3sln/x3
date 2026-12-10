@@ -9,6 +9,7 @@ import {install as installNook} from '../../src/compositions/nook/index.js';
 import {tutorial} from '../../src/compositions/nook/tutorial.js';
 import attach from '../../src/compositions/nook/mobile.js';
 import {tapArea} from '../../src/compositions/nook/zone.js';
+import {expectAimed, shapeOf} from './callout-helpers.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -56,26 +57,16 @@ async function page({w = 390, h = 560, hint, attr, dir = 'ltr', touch = false, t
   p.again = async () => { p.f.remove(); p.f = mk(); await until(() => p.f.handle); await sleep(250); };
   return p;
 }
-/** Where the tail's tip is (the outer corner of the turned square) and the side it is on. */
-function tail(p) {
-  const e = p.hint(), r = e.getBoundingClientRect(), cs = p.win.getComputedStyle(e, '::before'), side = e.dataset.side;
-  const x = r.left + (parseFloat(cs.left) || 0), y = r.top + (parseFloat(cs.top) || 0), half = 12 * Math.SQRT2 / 2;
-  const tip = {top: {x, y: y + half}, bottom: {x, y: y - half}, left: {x: x + half, y}, right: {x: x - half, y}}[side];
-  return {side, tip, r, radius: parseFloat(p.win.getComputedStyle(e).borderTopLeftRadius) || 0};
-}
 const markOf = p => { const m = p.f.handle.firstChild.getBoundingClientRect(); return {x: m.left + m.width / 2, y: m.top + m.height / 2}; };
-/** The tail faces the handle, points at its visible centre along that edge (clamped clear of the corner radius), and into its tap zone. */
+/** The arrow faces the handle and its tip lands on the handle's centre less the gap (4 px off the handle's box); the banner is on screen. */
 function aimed(p, label) {
-  const {side, tip, r, radius} = tail(p), m = markOf(p), lo = radius + 9, a = tapArea(p.f, p.win);
-  const facing = {top: m.y > r.bottom, bottom: m.y < r.top, left: m.x > r.right, right: m.x < r.left}[side];
-  expect(facing, `${label}: the tail is on the side facing the handle (${side})`).to.equal(true);
-  if (side === 'top' || side === 'bottom') {
-    expect(Math.abs(tip.x - Math.max(r.left + lo, Math.min(r.right - lo, m.x))), `${label}: at the handle's centre`).to.be.below(3);
-    expect(tip.x, `${label}: over the tap zone`).to.be.within(a.l - 1, a.r + 1);
-  } else {
-    expect(Math.abs(tip.y - Math.max(r.top + lo, Math.min(r.bottom - lo, m.y))), `${label}: at the handle's centre`).to.be.below(3);
-    expect(tip.y, `${label}: beside the tap zone`).to.be.within(a.t - 1, a.b + 1);
-  }
+  const s = expectAimed(p.hint(), p.f.handle.getBoundingClientRect(), markOf(p), 4, label), a = tapArea(p.f, p.win), m = markOf(p);
+  expect(Math.hypot(s.tip.x - m.x, s.tip.y - m.y), `${label}: the tip is by the dot`).to.be.below(24);
+  expect(s.tip.x, `${label}: toward the tap zone`).to.be.within(a.l - 6, a.r + 6);
+  expect(s.tip.y, `${label}: toward the tap zone`).to.be.within(a.t - 6, a.b + 6);
+  const r = p.hint().getBoundingClientRect();
+  expect(r.left >= 0 && r.top >= 0 && r.right <= p.win.innerWidth && r.bottom <= p.win.innerHeight, `${label}: on screen`).to.equal(true);
+  return s;
 }
 const gone = p => p.hint() === null;
 const found = async (p, label) => {
@@ -223,7 +214,7 @@ describe('nook first-run banner: where it is', () => {
       for (const spot of ['bottom-right', 'bottom-left', 'top-left', 'top-right', 'left-center', 'right-center']) {
         await p.f.setPosition(spot);
         await frames(4);
-        expect(await until(() => p.hint()?.dataset.side), spot).to.equal(true);
+        expect(await until(() => p.hint()?.dataset.x3Arrow), spot).to.equal(true);
         aimed(p, `${dir} ${spot}`);
       }
     });
@@ -242,6 +233,21 @@ describe('nook first-run banner: where it is', () => {
     }
   });
 
+  it('the arrow points at the dot at every spot, LTR and RTL, portrait and landscape, with emulated safe areas', async () => {
+    for (const dir of ['ltr', 'rtl']) for (const [w, h, ins] of [[390, 560, {left: 0, right: 0, top: 47, bottom: 34}], [640, 360, {left: 47, right: 47, top: 0, bottom: 21}]]) {
+      const p = await page({dir, w, h});
+      expect(await until(() => p.hint())).to.equal(true);
+      for (const [k, v] of Object.entries(ins)) p.doc.documentElement.style.setProperty(`--x3-inset-${k}`, `${v}px`);
+      for (const spot of ['bottom-right', 'bottom-left', 'top-left', 'top-right', 'left-center', 'right-center', 'top-center', 'bottom-center']) {
+        try { await p.f.setPosition(spot); } catch { continue; } // a spot this orientation does not offer
+        await frames(4);
+        const r = p.hint().getBoundingClientRect();
+        expect(r.left >= ins.left && r.top >= ins.top && r.right <= w - ins.right && r.bottom <= h - ins.bottom, `${dir} ${w}x${h} ${spot}: inside the safe area`).to.equal(true);
+        aimed(p, `${dir} ${w}x${h} ${spot}`);
+      }
+    }
+  });
+
   it('the tail points at it at the top and bottom middles too (landscape)', async () => {
     const p = await page({w: 640, h: 360});
     expect(await until(() => p.hint())).to.equal(true);
@@ -254,10 +260,10 @@ describe('nook first-run banner: where it is', () => {
 
   it('after a flip the tail moves to the side that now faces the handle', async () => {
     const p = await page({w: 390, h: 560});
-    expect(await until(() => p.hint()?.dataset.side)).to.equal(true);
+    expect(await until(() => p.hint()?.dataset.x3Arrow)).to.equal(true);
     await p.f.setPosition('top-right');
     await frames(4);
-    expect(p.hint().dataset.side, 'below the handle at the top').to.equal('bottom');
+    expect(p.hint().dataset.x3Arrow, 'below the handle at the top').to.equal('bottom');
     aimed(p, 'top');
     p.hint().querySelector('p').style.blockSize = '700px';
     p.fr.style.blockSize = '760px';
@@ -269,7 +275,7 @@ describe('nook first-run banner: where it is', () => {
   it('it keeps clear of the app\'s bars', async () => {
     const p = await page({w: 390, h: 560});
     p.doc.documentElement.style.setProperty('--x3-app-inset-bottom', '120px');
-    expect(await until(() => p.hint()?.dataset.side)).to.equal(true);
+    expect(await until(() => p.hint()?.dataset.x3Arrow)).to.equal(true);
     await p.f.setPosition('bottom-left');
     await frames(4);
     expect(p.hint().getBoundingClientRect().bottom).to.be.at.most(560 - 120);
@@ -304,28 +310,33 @@ describe('nook first-run banner: where it is', () => {
     expect(await until(() => gone(p) && p.f.prefs.hinted), 'the tour ended: found').to.equal(true);
   });
 
-  it('in forced colours the banner and its tail keep a border, and no shadow filter', async () => {
+  it('in forced colours one CanvasText outline runs round the banner and its arrow, and no shadow', async () => {
     const p = await page();
-    expect(await until(() => p.hint()?.dataset.side)).to.equal(true);
+    expect(await until(() => p.hint()?.dataset.x3Arrow)).to.equal(true);
     try {
       await executeServerCommand('media', {forcedColors: 'active'});
       await frames(3);
-      const box = p.win.getComputedStyle(p.hint()), t = p.win.getComputedStyle(p.hint(), '::before');
-      expect(box.borderTopWidth).to.equal('1px');
-      expect(box.filter).to.equal('none');
-      expect(p.hint().dataset.side).to.equal('top');
-      expect([t.borderTopWidth, t.borderRightWidth, t.borderBottomWidth, t.borderLeftWidth], 'the two outer sides of the turned square').to.deep.equal(['0px', '1px', '1px', '0px']);
-      expect(t.borderRightColor).to.equal(box.borderTopColor);
+      const {svg} = shapeOf(p.hint()), box = p.win.getComputedStyle(p.hint()), path = p.win.getComputedStyle(svg.firstChild);
+      expect(box.borderTopWidth, 'the box\'s own border steps aside').to.equal('0px');
+      expect(path.stroke, 'the outline is CanvasText (the forced text colour)').to.equal(box.color);
+      expect(p.win.getComputedStyle(svg).filter).to.equal('none');
+      expect(p.hint().dataset.x3Arrow).to.equal('top');
     } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
   });
 
-  it('outside forced colours the tail has no border and the shadow is a drop-shadow (so it covers the tail)', async () => {
+  it('outside forced colours the surface is one SVG shape with the drop shadow; the box draws nothing itself', async () => {
     const p = await page();
-    expect(await until(() => p.hint()?.dataset.side)).to.equal(true);
-    const box = p.win.getComputedStyle(p.hint()), t = p.win.getComputedStyle(p.hint(), '::before');
-    expect(t.borderRightWidth).to.equal('0px');
+    expect(await until(() => p.hint()?.dataset.x3Arrow)).to.equal(true);
+    const {svg, d} = shapeOf(p.hint()), box = p.win.getComputedStyle(p.hint()), path = p.win.getComputedStyle(svg.firstChild);
+    expect(p.hint().firstChild, 'the surface is the first child').to.equal(svg);
+    expect(svg.getAttribute('aria-hidden')).to.equal('true');
+    expect(p.win.getComputedStyle(svg).pointerEvents).to.equal('none');
+    expect(d.match(/M/g).length, 'one path: box and arrow together').to.equal(1);
+    expect(box.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
     expect(box.boxShadow).to.equal('none');
-    expect(box.filter).to.contain('drop-shadow');
-    expect(t.backgroundColor).to.equal(box.backgroundColor);
+    expect(box.filter).to.equal('none');
+    expect(p.win.getComputedStyle(svg).filter).to.contain('drop-shadow');
+    expect(path.stroke).to.equal('none');
+    expect(path.fill).to.not.equal('none');
   });
 });
