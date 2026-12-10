@@ -292,7 +292,8 @@ export default function attach(nook) {
       wired.add(h);
       label(h);
       // the tooltip goes beside the handle, toward the page along its edge, so the strip inward of it stays clear
-      const side = () => { h.dataset.tipPlacement = sideOf(nook.position) === 'right' ? 'left' : 'right'; };
+      // with an arrow: the dot is small and sits at the screen's edge
+      const side = () => { h.dataset.tipPlacement = sideOf(nook.position) === 'right' ? 'left' : 'right'; h.dataset.tipArrow = ''; };
       side();
       nook.addEventListener('x3-nook-change', side, o); // it moves
       h.addEventListener('pointerenter', side, o);
@@ -343,7 +344,7 @@ export default function attach(nook) {
         on(ui.win, 'keydown', k => { if (k.key === 'Escape' && (mv || ix)) { k.preventDefault(); k.stopImmediatePropagation(); end(false); } });
         on(ui.win, 'selectstart', s => { if (mv || ix) s.preventDefault(); });
       }, o);
-      return () => { ac.abort(); drag?.abort(); drag = null; wired.delete(h); h.removeAttribute('aria-keyshortcuts'); delete h.dataset.tipPlacement; if (shown === 'focus') hide(); };
+      return () => { ac.abort(); drag?.abort(); drag = null; wired.delete(h); h.removeAttribute('aria-keyshortcuts'); delete h.dataset.tipPlacement; delete h.dataset.tipArrow; if (shown === 'focus') hide(); };
     },
     dispose() {
       dead = true;

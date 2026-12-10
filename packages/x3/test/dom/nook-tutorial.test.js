@@ -3,6 +3,7 @@
 // modal, names and focus, keys from the live keymap. Every test runs in its own iframe (own window, ui, nook and storage keys).
 // Chromium: touch steps with real CDP touch; Firefox: a real mouse on the same handle.
 import {expect} from 'chai';
+import {shapeOf} from './callout-helpers.js';
 import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {overlay} from '../../src/internal/overlay.js';
@@ -538,6 +539,12 @@ describe('nook tour: trial round 2', function () {
         const c = r.callout().getBoundingClientRect(), say = m => `${kind} ${w}x${h} ${text} ${id}: ${m}`;
         expect(c.left >= -1 && c.top >= -1 && c.right <= w + 1 && c.bottom <= h + 1, say(`on screen (${Math.round(c.left)},${Math.round(c.top)} ${Math.round(c.width)}x${Math.round(c.height)})`)).to.equal(true);
         for (const t of targets(r, true)) expect(hit(c, t), say(`clear of ${Math.round(t.left)},${Math.round(t.top)} ${Math.round(t.width)}x${Math.round(t.height)}`)).to.equal(false);
+        // an arrow, when the card has one, ends by a spotlit target: its tip is the gap (4 px) off a hole's outline
+        const sh = shapeOf(r.callout());
+        if (sh?.tip) {
+          const off = h0 => { const b = h0.getBoundingClientRect(); return Math.hypot(Math.max(b.left - sh.tip.x, 0, sh.tip.x - b.right), Math.max(b.top - sh.tip.y, 0, sh.tip.y - b.bottom)); };
+          expect([...r.host().shadowRoot.querySelectorAll('.x3tour-hole:not([hidden])')].some(h0 => Math.abs(off(h0) - 4) <= 1.5), say('the arrow ends 4 px off a spotlit target')).to.equal(true);
+        }
         const xb = r.q('[part=end]').getBoundingClientRect();
         expect(xb.left >= -1 && xb.top >= -1 && xb.right <= w + 1 && xb.bottom <= h + 1, say('the ✕ is on screen')).to.equal(true);
         expect(hit(c, xb), say('the card is clear of the ✕')).to.equal(false);
@@ -567,7 +574,7 @@ describe('nook tour: trial round 2', function () {
       await still(r);
       const card = () => r.callout().getBoundingClientRect(), say = m => `${kind} ${w}x${h} ${text}: ${m}`;
       expect(r.callout().hasAttribute('data-bar'), say('a bar')).to.equal(true);
-      expect(r.callout().hasAttribute('data-side'), say('a bar has no tail')).to.equal(false);
+      expect(r.callout().dataset.x3Arrow, say('a bar has no arrow')).to.equal('');
       const line = r.q('.x3tour-line');
       expect(r.win.getComputedStyle(line).whiteSpace, say('the line is cut to one row')).to.equal('nowrap');
       expect(r.callout().getAttribute('aria-describedby').split(' '), say('the whole text describes the card')).to.include(r.q('[part=text]').id);

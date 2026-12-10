@@ -5,6 +5,7 @@
 import {sheet} from '../../internal/driver.js';
 import {overlay} from '../../internal/overlay.js';
 import {place} from '../../core/place.js';
+import {tail, drawArrow, keepOut, solveCallout} from '../../core/callout.js';
 import {deepActive} from '../../core/popover.js';
 import {focusTo} from '../../core/focus.js';
 import {grow, holePath, edgePoint, curve, head, clearSpot, fitSpot} from './geometry.js';
@@ -25,7 +26,7 @@ export const TOUR_CSS = `
   background:var(--x3-accent-soft);border:2px solid currentColor;box-shadow:var(--x3-elevation-float);pointer-events:none}
 .x3tour-callout{position:fixed;box-sizing:border-box;display:grid;grid:"l" minmax(0,1fr) "f" auto/minmax(0,1fr);gap:var(--x3-space-2);
   inline-size:max-content;max-inline-size:min(var(--x3-tour-width,18rem),calc(100vw - 1rem));max-block-size:calc(100dvh - 1rem);padding:var(--x3-space-2) var(--x3-space-3);
-  pointer-events:auto;color:var(--x3-fg);background:var(--x3-surface-float);border-radius:var(--x3-radius-float);filter:drop-shadow(0 1px 2px rgb(0 0 0/.12)) drop-shadow(0 6px 12px rgb(0 0 0/.16));
+  pointer-events:auto;color:var(--x3-fg);background:none;--x3-arrow-bg:var(--x3-surface-float);border-radius:var(--x3-radius-float);
   font:var(--x3-weight-regular) var(--x3-text-md)/1.4 var(--x3-font-ui);animation:x3tour-in var(--x3-duration-3) var(--x3-ease-enter)}
 .x3tour-callout:focus{outline:none}
 .x3tour-line{grid-area:l;overflow:auto;overflow-wrap:anywhere}
@@ -33,8 +34,6 @@ export const TOUR_CSS = `
 .x3tour-callout button{--x3-control-h:2rem}
 .x3tour-foot{grid-area:f;display:flex;justify-content:flex-end;margin-inline-end:calc(-1 * var(--x3-space-1))}
 [data-bar]{grid:"l f" auto/minmax(0,1fr) auto;align-items:center;padding-block:var(--x3-space-1)}[data-bar]:not([data-open]) .x3tour-line{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.x3tour-callout[data-side]::before{content:"";position:absolute;inline-size:12px;block-size:12px;box-sizing:border-box;background:inherit;border:0 solid CanvasText;left:var(--x3-tail);top:0;transform:translate(-50%,-50%) rotate(45deg)}
-.x3tour-callout[data-side=t]::before{top:100%}.x3tour-callout:is([data-side=l],[data-side=r])::before{left:0;top:var(--x3-tail)}.x3tour-callout[data-side=l]::before{left:100%}
 .x3tour-x{position:fixed;inset:0 auto auto 0;display:grid;place-items:center;inline-size:44px;block-size:44px;padding:6px;border:0;border-radius:50%;background:var(--x3-surface-float) content-box;color:var(--x3-fg-muted);
   cursor:pointer;pointer-events:auto;--x3-icon-size:1.25rem;scroll-margin:calc(var(--x3-inset-top) + var(--x3-app-inset-top,0px)) calc(var(--x3-inset-right) + var(--x3-app-inset-right,0px))
   calc(var(--x3-inset-bottom) + var(--x3-app-inset-bottom,0px)) calc(var(--x3-inset-left) + var(--x3-app-inset-left,0px))}
@@ -47,8 +46,7 @@ export const TOUR_CSS = `
   .x3tour-arrow,.x3tour-trail{filter:none}
   .x3tour-finger{background:Canvas}
   .x3tour-label,.x3tour-callout{background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none}
-  .x3tour-callout{border:1px solid;filter:none}
-  [data-side=t]::before{border-width:0 1px 1px 0}[data-side=b]::before{border-width:1px 0 0 1px}[data-side=l]::before{border-width:1px 1px 0 0}[data-side=r]::before{border-width:0 0 1px 1px}
+  .x3tour-callout{background:none}
 }
 `;
 
@@ -307,8 +305,9 @@ export function tour(ui, options = {}) {
     const avoid = [...listed(s.avoid), xbox], obstacles = [...holes, ...(t ? [anchor] : []), ...L.ann.flatMap(a => a.room ?? []), ...avoid], least = s.reserve ? [...listed(s.reserve), ...avoid] : null; // `reserve`: all a target needs left uncovered when its room is too small for a card
     const fm = s.far != null && measure(s.far);
     const prefer = fm ? (centre(fm.rect).y > vp.y + vp.h / 2 ? 'top' : 'bottom') : null;
-    // placing it costs a layout: only when something it depends on changed
-    const key = JSON.stringify([vp.x, vp.y, vp.w, vp.h, L.rtl, L.i, L.open, anchor, obstacles, least, prefer, v.callout.textContent.length, win.getComputedStyle(v.callout).fontSize]);
+    // placing it costs a layout: only when something it depends on changed. It keeps inside the safe area; its arrow aims at the target's centre
+    const cvp = keepOut(win, vp, v.callout), A = anchor && {aim: centre(anchor), radius: parseFloat(win.getComputedStyle(v.callout).borderTopLeftRadius) || 0};
+    const key = JSON.stringify([cvp, L.rtl, L.i, L.open, anchor, obstacles, least, prefer, v.callout.textContent.length, win.getComputedStyle(v.callout).fontSize]);
     if (key === L.placed) return;
     L.placed = key;
     // its natural size, then the first spot with nothing covered; `covered` is what the best spot still overlaps
@@ -316,14 +315,14 @@ export function tour(ui, options = {}) {
       css(v.callout, {maxInlineSize: '', maxBlockSize: ''});
       v.callout.removeAttribute('data-bar');
       const w = v.callout.offsetWidth, h = v.callout.offsetHeight;
-      let x = vp.x + (vp.w - w) / 2, y = vp.y + (vp.h - h) / 2, covered = 0;
-      if (anchor) ({x, y} = place.solve({anchor, size: {w, h}, vp, placement: s.placement ?? 'bottom', rtl: L.rtl, offset: 12, margin: 8}));
-      if (obs.length && (prefer || hit({left: x, top: y, right: x + w, bottom: y + h}, obs))) ({x, y, covered} = clearSpot({w, h, vp, anchor, obstacles: obs, prefer}));
+      let x = cvp.x + (cvp.w - w) / 2, y = cvp.y + (cvp.h - h) / 2, covered = 0;
+      if (anchor) ({x, y} = solveCallout({anchor, size: {w, h}, vp: cvp, placement: s.placement ?? 'bottom', rtl: L.rtl, arrow: A}));
+      if (obs.length && (prefer || hit({left: x, top: y, right: x + w, bottom: y + h}, obs))) ({x, y, covered} = clearSpot({w, h, vp: cvp, anchor, obstacles: obs, prefer}));
       return {x, y, w, h, covered};
     };
     // the room left, with the line scrolling in it
     const fit = (c, obs) => {
-      const f = fitSpot({w: c.w, h: c.h, vp, obstacles: obs});
+      const f = fitSpot({w: c.w, h: c.h, vp: cvp, obstacles: obs});
       if (f) css(v.callout, {maxInlineSize: px(f.w), maxBlockSize: px(f.h)});
       return f;
     };
@@ -337,7 +336,7 @@ export function tour(ui, options = {}) {
       const w = v.callout.offsetWidth, h = v.callout.offsetHeight;
       // the tallest the target may be and leave the bar a strip: it now is, less what the strip on its roomier side lacks (hole padding, gap, margins)
       if (anchor) b0 = Math.floor(anchor.bottom - anchor.top - 2 * pad - Math.max(0, h - Math.max(anchor.top - vp.y, vp.y + vp.h - anchor.bottom) + 16) - 2);
-      const f = fitSpot({w, h, vp, obstacles: obs, minW: w, minH: h});
+      const f = fitSpot({w, h, vp: cvp, obstacles: obs, minW: w, minH: h});
       if (!f) return null;
       let y = f.y;
       if (L.open) { // all of the line on demand: grows from the edge the bar sits on, and may cover what it covers
@@ -364,15 +363,9 @@ export function tour(ui, options = {}) {
       }
     }
     css(v.callout, {left: px(c.x), top: px(c.y)});
-    // the tail: on the edge that faces the target when the card sits just beside it (above, below, left or right), at the middle of
-    // what they share along that edge, clear of the corners
-    v.callout.removeAttribute('data-side');
-    if (!anchor || c.bar) return;
-    const gaps = [anchor.top - c.y - c.h, c.y - anchor.bottom, anchor.left - c.x - c.w, c.x - anchor.right];
-    for (let k = 0; k < 4; k++) {
-      const across = k < 2, lo = across ? c.x : c.y, a0 = Math.max(across ? anchor.left : anchor.top, lo + 16), a1 = Math.min(across ? anchor.right : anchor.bottom, lo + (across ? c.w : c.h) - 16);
-      if (gaps[k] > -2 && gaps[k] < 24 && a0 <= a1) { v.callout.dataset.side = 'tblr'[k]; v.callout.style.setProperty('--x3-tail', px((a0 + a1) / 2 - lo)); break; }
-    }
+    // the surface, with an arrow at the target when the card sits beside it (wherever it was put: the arrow leans to reach) and not in the bar
+    const cb = {x: c.x, y: c.y, w: v.callout.offsetWidth, h: v.callout.offsetHeight};
+    drawArrow(v.callout, A && !c.bar ? ['top', 'bottom', 'left', 'right'].map(k => tail(cb, k, anchor, A.aim, A)).find(Boolean) : null, c.x, c.y);
   }
   const loop = () => {
     if (!live) return;

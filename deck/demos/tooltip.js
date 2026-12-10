@@ -2,7 +2,7 @@ import {adopt} from './adopt.js';
 import {explain} from './explain.js';
 
 // A note editor's format toolbar. No tooltip is written anywhere: each icon-only button has an
-// aria-label (and aria-keyshortcuts), and the word count has data-tip.
+// aria-label (and aria-keyshortcuts), with an arrow (data-tip-arrow) in this dense row; the word count has data-tip.
 const TOOLS = [['bold', 'Bold', 'Control+B Meta+B'], ['italic', 'Italic', 'Control+I Meta+I'], ['link', 'Add link', 'Control+K Meta+K'],
   null, ['undo', 'Undo', 'Control+Z Meta+Z'], ['redo', 'Redo', 'Control+Shift+Z Meta+Shift+Z']];
 
@@ -18,7 +18,7 @@ export default driver => {
         .ed textarea.b{font-weight:var(--x3-weight-strong)}.ed textarea.i{font-style:italic}
       </style>
       <div class="ed"><div role="toolbar" aria-label="Format">
-        ${TOOLS.map(t => (t ? `<button class="x3-quiet" data-tool="${t[0]}" aria-label="${t[1]}" aria-keyshortcuts="${t[2]}"${t[0] === 'bold' || t[0] === 'italic' ? ' aria-pressed="false"' : ''}><x3-icon key="${t[0]}"></x3-icon></button>` : '<span class="sep"></span>')).join('')}
+        ${TOOLS.map(t => (t ? `<button class="x3-quiet" data-tool="${t[0]}" data-tip-arrow aria-label="${t[1]}" aria-keyshortcuts="${t[2]}"${t[0] === 'bold' || t[0] === 'italic' ? ' aria-pressed="false"' : ''}><x3-icon key="${t[0]}"></x3-icon></button>` : '<span class="sep"></span>')).join('')}
         <span class="count" tabindex="0" data-tip="About 1 minute to read" data-tip-placement="bottom">19 words</span>
       </div><textarea rows="4" aria-label="Note">Follow up with the design team about the launch date. Bring the revenue numbers and the draft press release.</textarea></div>`;
     const {hint} = explain(container);

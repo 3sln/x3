@@ -43,7 +43,7 @@ The tour renders above popovers, menus and modals. `start()` always runs, whethe
 - **`text`**: the step's one line (a string, a function or a node; never parsed as HTML). **`title`** is optional, shown in bold before it.
 - **`target`**: what the step is about, as an element, a selector, a function returning one, or a point `{x, y}`. It is spotlit and the callout sits beside it. A selector reads the document; for something in a shadow root, pass a function.
 - **`holes`**: several targets to spotlight instead of one. **`inert: true`** makes the spotlight look-only, for something that should not be pressed.
-- **`placement`**: where the callout goes, as for [popovers](./?c=%2Fplace-layers.md). It flips to stay on screen.
+- **`placement`**: where the callout goes, as for [callouts](./?c=%2Fplace-layers.md): a side such as `bottom` or `inline-end`, or a list of sides to try in order. The callout points at the target with an arrow, flips or turns to another side to keep it short, and stays on screen inside the safe area. With no room beside the target it becomes a card or a one-line bar with no arrow.
 - **`advance`**: what moves the tour on. A step whose target is something to use (a button, a link, a field) moves on when it is pressed; any other step shows **Got it**. Otherwise:
   - `{command: 'name'}` when that [command](./?c=%2Fcommands.md) runs, from anywhere;
   - `{when: cell}` when a cell turns true;

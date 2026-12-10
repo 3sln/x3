@@ -7,7 +7,7 @@
 // press. It is hoverable (WCAG 1.4.13: the pointer may rest over it; leaving its box closes it) but never takes a
 // press (pointer-events:none: the control underneath gets it, and the press dismisses the tooltip), dismissed by
 // Escape (consumed), scroll, press, pointer capture and the pointer leaving the window, and is a `popover=manual` so it never closes an open menu and nothing light-dismisses it.
-import {place} from './place.js';
+import {place, loadCallout} from './place.js';
 import {showAria} from './keys-display.js';
 import {gesture} from './gesture.js';
 import {delegate} from './delegate.js';
@@ -21,6 +21,7 @@ export const TOOLTIP_CSS = `
 .k:empty{display:none}
 .k{color:var(--x3-fg-inverse-muted);font-family:var(--x3-font-sans);letter-spacing:.04em;direction:ltr;}
 @media (forced-colors:active){.b{border:1px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}.k{color:CanvasText}}
+:host([data-x3-arrow]){border-radius:var(--x3-radius-2);--x3-arrow-bg:var(--x3-surface-inverse)}:host([data-x3-arrow]) .b{margin:0;background:none;box-shadow:none;border:0}
 `;
 
 export function makeTooltip(win) {
@@ -39,7 +40,8 @@ export function makeTooltip(win) {
       this.shadowRoot.querySelector('.l').textContent = label;
       this.shadowRoot.querySelector('.k').textContent = shortcut || '';
       if (!this.matches(':popover-open')) this.showPopover();
-      place(this, target, {placement: target.dataset.tipPlacement || 'top-center', offset: 0});
+      // `data-tip-arrow` on the target: a callout whose arrow points at it (a small control in a dense row)
+      place(this, target, {placement: target.dataset.tipPlacement || 'top-center', offset: 0, arrow: target.hasAttribute('data-tip-arrow') && {size: 6, gap: 2}});
     }
     hide() { if (this.matches(':popover-open')) this.hidePopover(); }
   };
@@ -50,7 +52,7 @@ export function startTooltips(ui) {
   // timers run on the document's own window, so they end with it (an iframe removed while a tooltip is pending): never this module's realm
   const doc = ui.doc, W = ui.win;
   // touch mode: nothing hovers (an over/out inside one shadow root never reaches the window, where touch mode makes every pointer a finger)
-  let tip = null, timer = 0, hideTimer = 0, warmUntil = 0, current = null, lastPointer = ui.options.input || 'mouse', viaFocus = false;
+  let tip = null, pend = null, timer = 0, hideTimer = 0, warmUntil = 0, current = null, lastPointer = ui.options.input || 'mouse', viaFocus = false;
   const get = () => {
     if (!tip) { tip = doc.createElement('x3-tooltip'); tip.adopt([...ui.css.shadow, ui.css.tooltip].filter(Boolean)); }
     const host = ui.layers.topModal?.container ?? doc.body; // a modal makes everything outside it inert
@@ -65,7 +67,10 @@ export function startTooltips(ui) {
   const show = (el, delay, focus) => {
     stop();
     viaFocus = focus;
+    pend = el;
+    const wait = el.hasAttribute('data-tip-arrow') && loadCallout(); // an arrowed one needs the callout part: fetched while it waits
     timer = W.setTimeout(() => { // a target gone since names nothing
+      if (wait) return void wait.then(() => pend === el && show(el, 0, focus));
       const l = el.isConnected && labelOf(el), ks = el.getAttribute('aria-keyshortcuts');
       if (!l) return;
       current = el;
@@ -74,15 +79,16 @@ export function startTooltips(ui) {
   };
   const hide = () => {
     stop();
+    pend = null;
     if (current) warmUntil = performance.now() + 400, current = null;
     tip?.hide();
   };
 
   const over = e => {
     if (e.pointerType === 'touch' || ui.options.input || gesture.active.length) return;
-    const b = current && tip.getBoundingClientRect(), t = findTarget(e.composedPath());
-    // hoverable: a pointer over the tooltip's box (its margin bridges the gap to the target), or back on the target, keeps it
-    if (b && e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom || t && t === current) keep();
+    const b = current && tip.getBoundingClientRect(), t = findTarget(e.composedPath()), g = current && tip.hasAttribute('data-x3-arrow') ? 9 : 0;
+    // hoverable: a pointer over the tooltip's box (its margin, or for an arrowed one the arrow's reach, bridges the gap to the target), or back on the target, keeps it
+    if (b && e.clientX > b.left - g && e.clientX < b.right + g && e.clientY > b.top - g && e.clientY < b.bottom + g || t && t === current) keep();
     else if (t) show(t, 550);
     else if (!viaFocus) { W.clearTimeout(timer); if (current) hideTimer ||= W.setTimeout(hide, 150); } // left the trigger and the tooltip: the pointer must not keep it open
   };
