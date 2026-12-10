@@ -28,6 +28,18 @@ export default {
     '{#} items': {one: '{#} आइटम', other: '{#} आइटम'},
     '{#} selected': {one: '{#} चुना गया', other: '{#} चुने गए'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "यह किताब अभी नहीं चल सकती।",
+    "Cancel download": "डाउनलोड रद्द करें",
+    "Chapters": "अध्याय",
+    "Download": "डाउनलोड करें",
+    "Downloading {percent}": "डाउनलोड हो रहा है {percent}",
+    "On this device": "इस डिवाइस पर",
+    "Remove from this device": "इस डिवाइस से हटाएं",
+    "Resume download": "डाउनलोड फिर से शुरू करें",
+    "Try again": "फिर से कोशिश करें",
+    "{time} left": "{time} बाकी",
+  },
   'x3.command-palette': {
     'Add shortcut': 'शॉर्टकट जोड़ें',
     'Command palette': 'कमांड पैलेट',

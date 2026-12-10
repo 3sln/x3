@@ -1,0 +1,25 @@
+{
+  "name": "@3sln/audiobook",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A DOM-free audiobook engine: a book timeline, a player over any media element, signed-URL renewal, Cache Storage downloads and service-worker streaming.",
+  "license": "MIT",
+  "author": "Ray Stubbs",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.js",
+    "./sw": "./src/sw.js"
+  },
+  "scripts": {
+    "test": "bun run test:node && bun run test:bun",
+    "test:node": "node --test test/*.test.mjs",
+    "test:bun": "bun test test/",
+    "lint": "node scripts/lint.mjs",
+    "size": "size-limit"
+  },
+  "devDependencies": {
+    "@size-limit/preset-small-lib": "^11.2.0",
+    "size-limit": "^11.2.0"
+  }
+}

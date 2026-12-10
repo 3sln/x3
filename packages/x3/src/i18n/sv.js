@@ -29,6 +29,18 @@ export default {
     '{#} items': {one: '{#} objekt', other: '{#} objekt'},
     '{#} selected': {one: '{#} markerad', other: '{#} markerade'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "Boken går inte att spela upp just nu.",
+    "Cancel download": "Avbryt nedladdningen",
+    "Chapters": "Kapitel",
+    "Download": "Ladda ned",
+    "Downloading {percent}": "Laddar ned {percent}",
+    "On this device": "På den här enheten",
+    "Remove from this device": "Ta bort från den här enheten",
+    "Resume download": "Återuppta nedladdningen",
+    "Try again": "Försök igen",
+    "{time} left": "{time} kvar",
+  },
   'x3.command-palette': {
     'Add shortcut': 'Lägg till kortkommando',
     'Command palette': 'Kommandopalett',

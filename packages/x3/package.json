@@ -46,6 +46,10 @@
       "development": "./src/compositions/adaptive-fields/fast.js",
       "default": "./src/compositions/adaptive-fields/fast.js"
     },
+    "./audiobook": {
+      "development": "./src/compositions/audiobook/index.js",
+      "default": "./src/compositions/audiobook/index.js"
+    },
     "./pick": {
       "development": "./src/compositions/pick/index.js",
       "default": "./src/compositions/pick/index.js"
@@ -137,6 +141,7 @@
     "size-limit": "^11.2.0"
   },
   "dependencies": {
+    "@3sln/audiobook": "workspace:*",
     "@3sln/bab": "0.2.0",
     "@3sln/dodo": "^0.1.0"
   }

@@ -27,6 +27,18 @@ export default {
     '{#} items': {other: '{#} 個項目'},
     '{#} selected': {other: '已選取 {#} 個'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "現在無法播放這本書。",
+    "Cancel download": "取消下載",
+    "Chapters": "章節",
+    "Download": "下載",
+    "Downloading {percent}": "正在下載 {percent}",
+    "On this device": "已在此裝置上",
+    "Remove from this device": "從此裝置移除",
+    "Resume download": "繼續下載",
+    "Try again": "再試一次",
+    "{time} left": "剩餘 {time}",
+  },
   'x3.command-palette': {
     'Add shortcut': '新增快速鍵',
     'Command palette': '指令面板',

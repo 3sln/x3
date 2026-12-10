@@ -27,6 +27,18 @@ export default {
     '{#} items': {other: '{#} รายการ'},
     '{#} selected': {other: 'เลือกแล้ว {#} รายการ'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "ยังเล่นหนังสือเล่มนี้ไม่ได้ในขณะนี้",
+    "Cancel download": "ยกเลิกการดาวน์โหลด",
+    "Chapters": "บท",
+    "Download": "ดาวน์โหลด",
+    "Downloading {percent}": "กำลังดาวน์โหลด {percent}",
+    "On this device": "อยู่ในอุปกรณ์นี้",
+    "Remove from this device": "นำออกจากอุปกรณ์นี้",
+    "Resume download": "ดาวน์โหลดต่อ",
+    "Try again": "ลองอีกครั้ง",
+    "{time} left": "เหลือ {time}",
+  },
   'x3.command-palette': {
     'Add shortcut': 'เพิ่มปุ่มลัด',
     'Command palette': 'ชุดคำสั่ง',

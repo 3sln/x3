@@ -15,6 +15,13 @@ const PT = {
     Dismiss: 'Ignorar',
     "Couldn't save your answer. Try again.": 'Não foi possível guardar a sua resposta. Tente novamente.',
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "Não é possível reproduzir este livro agora.",
+    "Cancel download": "Cancelar transferência",
+    "Download": "Transferir",
+    "Downloading {percent}": "A transferir {percent}",
+    "Resume download": "Retomar transferência",
+  },
   'x3.command-palette': {
     '{keys} adds a shortcut to the highlighted command': '{keys} adiciona um atalho ao comando realçado',
   },

@@ -29,6 +29,18 @@ export default {
     '{#} items': {one: '{#} item', many: '{#} de itens', other: '{#} itens'},
     '{#} selected': {one: '{#} selecionado', many: '{#} selecionados', other: '{#} selecionados'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "Não é possível tocar este livro agora.",
+    "Cancel download": "Cancelar download",
+    "Chapters": "Capítulos",
+    "Download": "Baixar",
+    "Downloading {percent}": "Baixando {percent}",
+    "On this device": "Neste dispositivo",
+    "Remove from this device": "Remover deste dispositivo",
+    "Resume download": "Retomar download",
+    "Try again": "Tentar novamente",
+    "{time} left": "Faltam {time}",
+  },
   'x3.command-palette': {
     'Add shortcut': 'Adicionar atalho',
     'Command palette': 'Paleta de comandos',

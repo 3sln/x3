@@ -8,6 +8,7 @@
     "build": "deck-build"
   },
   "dependencies": {
+    "@3sln/audiobook": "workspace:*",
     "@3sln/deck": "0.0.20",
     "@3sln/dodo": "^0.1.0",
     "@3sln/x3": "workspace:*"

@@ -31,5 +31,6 @@ Start with [Principles](./?c=%2Fprinciples.md) for how a 3sln screen should feel
 | `@3sln/x3/select` | A searchable choice control ([Select](./?c=%2Fselect.md)) |
 | `@3sln/x3/toolbar` | A row of actions that folds into More ([Toolbar](./?c=%2Ftoolbar.md)) |
 | `@3sln/x3/player-controls` | Scrubber, speed and media session over a transport ([Player controls](./?c=%2Fplayer-controls.md)) |
+| `@3sln/x3/audiobook` | An audiobook player with chapters, sleep timer and downloads, on the `@3sln/audiobook` engine ([Audiobook](./?c=%2Faudiobook.md)) |
 | `@3sln/x3/adaptive-fields` | One value, edited by where it appears ([Adaptive fields](./?c=%2Fadaptive-fields.md)) |
 | `@3sln/x3/feedback` | The feedback composer ([Feedback](./?c=%2Ffeedback.md)) |

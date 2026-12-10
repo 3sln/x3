@@ -9,6 +9,7 @@
       "name": "x3-deck",
       "version": "0.0.1",
       "dependencies": {
+        "@3sln/audiobook": "workspace:*",
         "@3sln/deck": "0.0.20",
         "@3sln/dodo": "^0.1.0",
         "@3sln/x3": "workspace:*",
@@ -17,10 +18,19 @@
         "vite": "^5.4.20",
       },
     },
+    "packages/audiobook": {
+      "name": "@3sln/audiobook",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@size-limit/preset-small-lib": "^11.2.0",
+        "size-limit": "^11.2.0",
+      },
+    },
     "packages/x3": {
       "name": "@3sln/x3",
       "version": "0.0.0",
       "dependencies": {
+        "@3sln/audiobook": "workspace:*",
         "@3sln/bab": "0.2.0",
         "@3sln/dodo": "^0.1.0",
       },
@@ -43,6 +53,8 @@
     "playwright-core": "1.64.1",
   },
   "packages": {
+    "@3sln/audiobook": ["@3sln/audiobook@workspace:packages/audiobook"],
+
     "@3sln/bab": ["@3sln/bab@0.2.0", "", {}, "sha512-/uzeiRn2Neo8UMzMUJTrPfj7vFWnoYHFELnezMQrWZb8EAfW7+EM8ZZ7Sq9EqD7YjVwjYVc/IlkNkIXLxu3U9w=="],
 
     "@3sln/bab-extract": ["@3sln/bab-extract@0.2.0", "", { "dependencies": { "acorn": "^8.15.0", "acorn-jsx": "^5.3.2", "tinyglobby": "^0.2.15" }, "bin": { "bab-extract": "cli.js" } }, "sha512-4uko83GN4fuDd0UTn1Ll41jnnyoZRXTJu9cqe+g5dMArSP+VSwYVM6vipsSx9/eNIi068+X6bPBxW7XEdU/hPw=="],

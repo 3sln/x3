@@ -27,6 +27,18 @@ export default {
     '{#} items': {one: '{#} елемент', few: '{#} елементи', many: '{#} елементів', other: '{#} елемента'},
     '{#} selected': {one: 'Вибрано {#} елемент', few: 'Вибрано {#} елементи', many: 'Вибрано {#} елементів', other: 'Вибрано {#} елемента'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "Зараз не вдається відтворити цю книжку.",
+    "Cancel download": "Скасувати завантаження",
+    "Chapters": "Розділи",
+    "Download": "Завантажити",
+    "Downloading {percent}": "Завантаження {percent}",
+    "On this device": "На цьому пристрої",
+    "Remove from this device": "Вилучити з цього пристрою",
+    "Resume download": "Продовжити завантаження",
+    "Try again": "Спробувати ще раз",
+    "{time} left": "Залишилося {time}",
+  },
   'x3.command-palette': {
     'Add shortcut': 'Додати сполучення клавіш',
     'Command palette': 'Палітра команд',
