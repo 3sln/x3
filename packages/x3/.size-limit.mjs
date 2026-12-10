@@ -107,6 +107,6 @@ export default [
   // i18n: the locale index core imports on first non-English use, and each shipped catalogue (one shared limit; P5.73)
   entry('i18n: locale index (lazy)', 'src/i18n/index.js', 0.8), // 779 B: the tag -> import map and the alias match
   ...Object.keys(shipped).map(tag => entry(`i18n: ${tag} catalogue (lazy)`, `src/i18n/${tag}.js`, CATALOGUE)),
-  entry('@3sln/x3/audiobook', 'src/compositions/audiobook/index.js', 3.74), // 3.74 (3,740 B): <x3-audiobook>, with the engine (@3sln/audiobook) and the player controls counted in their own entries (P4.3, D-pending)
+  entry('@3sln/x3/audiobook', 'src/compositions/audiobook/index.js', 3.78), // 3.78 (+recover, P4.4): <x3-audiobook>, with the engine (@3sln/audiobook) and the player controls counted in their own entries (P4.3, D-pending)
   entry('@3sln/x3/player-controls', 'src/compositions/player-controls/index.js', 6.22), // 6.22 (6,211 B): + the player verbs as commands (attach; the /player-controls/commands subpath folded in) (P5.76, D-pending; was 5,039 B); 5.04 (5,039 B): the controls talk to the transport; playerCommands moved to its own entry (P5.74, D-pending; was 6.12); 6.12 (6,115 B): seek/rate/sleep params; the scrubber and radios read the param (P5.69, D-pending; was 6); 5.90: + knob gap via masks, preview ARIA, bubble pinned, aria-hidden (P5.24; was 5.9); 5.81: time tip popover + hover, commit on cancel, Escape, throttled ARIA, scoped keys, big-step verbs, radios (P5.22; was 4.5); 4.46: the transport is cells; verbs derive from them (P5.8; was 4.3)
 ];

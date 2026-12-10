@@ -7,7 +7,7 @@ slug: audiobook
 
 # Audiobook
 
-`<x3-audiobook>` plays a book made of one or more audio files: it shows the chapter you are in, seeks and skips across files, remembers the speed, has a sleep timer, and can keep the book on the device for offline listening. Its engine, `@3sln/audiobook`, has no DOM, so the same player logic runs in a page, a service worker or a test.
+`<x3-audiobook>` plays a book made of one or more audio files: it shows the chapter you are in, seeks and skips across files, remembers the speed, has a sleep timer, and can keep the book on the device for offline listening. Its engine, `@3sln/audiobook`, has no DOM, so the same player logic runs in a page, a worker or a test.
 
 <deck-demo id="x3-audiobook" src="/demos/audiobook.js"></deck-demo>
 
@@ -73,22 +73,17 @@ A book downloads one file at a time into Cache Storage, straight to disk as the 
 
 When files come from presigned URLs, pass `sign: id => api.signBook(id)`: each file is fetched with a freshly signed URL.
 
-## Streaming through a service worker
+## Signed URLs
 
-Point the files at stable URLs on your own origin, `/stream/<book id>/<file index>`, and let your service worker answer them. It serves a downloaded file from Cache Storage (with seeking), and otherwise forwards the request to your storage with a presigned URL it keeps fresh, retrying once with a new signature if one is refused:
+When files come from presigned URLs, keep them fresh with `signedUrls(sign)` from `@3sln/audiobook`, and set the element's `recover` to return the book with new URLs, so a refused URL is re-signed and playback carries on:
 
 ```js
-// sw.js (bundled with your worker)
-import {streamer} from '@3sln/audiobook/sw';
-
-const media = streamer({sign: id => fetch(`/api/books/${id}/play`).then(r => r.json()), owner: () => currentUserId});
-self.addEventListener('fetch', e => {
-  const m = media.match(e.request.url);
-  if (m) e.respondWith(media.handle(e.request, m.id, m.index));
-});
+player.recover = book => api.signBook(book.id).then(s => ({...book, files: book.files.map((f, i) => ({...f, url: s.files[i].url}))}));
 ```
 
-`sign` returns `{issuedAt, expiresAt, files: [{url}]}`. In the page, `signedUrls(sign)` from `@3sln/audiobook` keeps the same signatures fresh for downloads and for players without a service worker.
+With the engine alone, pass the same function as `createPlayer`'s `onRecover`. `sign` returns `{issuedAt, expiresAt, files: [{url}]}`.
+
+Downloaded files live in Cache Storage under `MEDIA_CACHE`, keyed by `offlineKey(id, index, owner)`, if your own service worker wants to serve them.
 
 ## Gotchas
 

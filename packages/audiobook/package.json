@@ -3,13 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "A DOM-free audiobook engine: a book timeline, a player over any media element, signed-URL renewal, Cache Storage downloads and service-worker streaming.",
+  "description": "A DOM-free audiobook engine: a book timeline, a player over any media element, signed-URL renewal and Cache Storage downloads.",
   "license": "MIT",
   "author": "Ray Stubbs",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.js",
-    "./sw": "./src/sw.js"
+    ".": "./src/index.js"
   },
   "scripts": {
     "test": "bun run test:node && bun run test:bun",

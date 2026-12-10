@@ -1760,6 +1760,9 @@ Plan: `.claude/coord/briefs/audiobook-plan.md` (local).
   - **Not done:** WebKit and a real device; a real service worker in a test (the sw module is tested under node with
     Request/Response doubles); a cover in the demo (it would need an image or literal colours).
 
+- [x] **P4.4 No service worker in x3.** Maintainer (2026-12-10): "doesn't seem like x3 has any business shipping service workers". Removed `@3sln/audiobook/sw` (`streamer`) and `rangeResponse` with their tests; the engine keeps `signedUrls`, downloads into Cache Storage played back as Blobs through `resolve`, and exports `offlineKey`/`MEDIA_CACHE` so an app's own service worker can read the same cache. `<x3-audiobook>` gains `recover` (passed to the engine's `onRecover`) so a refused presigned URL is re-signed in the page; DOM test added. `@3sln/audiobook` budget 5.13 -> 4.9 KB. The card's service-worker section became "Signed URLs".
+  - **Decision (maintainer, 2026-12-10):** x3 ships no service-worker code; streaming through a worker is the app's business.
+
 ## Phase 5 — Deck demo and publish
 
 - [x] **P5.1 — Demo pack.** Every card and demo complete; deck builds;

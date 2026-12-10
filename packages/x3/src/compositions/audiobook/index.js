@@ -65,13 +65,14 @@ export function install(ui) {
 function define(win) {
   if (win.customElements.get('x3-audiobook')) return;
   win.customElements.define('x3-audiobook', class X3Audiobook extends win.HTMLElement {
-    #audio; #player; #ui = null; #offs = []; #downloads = null; #book = null; #session = null; #shown = 0;
+    #audio; #player; #recover = null; #ui = null; #offs = []; #downloads = null; #book = null; #session = null; #shown = 0;
     constructor() {
       super();
       this.#audio = Object.assign(this.ownerDocument.createElement('audio'), {preload: 'metadata'});
       this.#player = createPlayer({
         media: audioPort(this.#audio),
         resolve: (i, b) => this.#downloads?.blobFor(b.id, i) ?? null,
+        onRecover: b => this.#recover?.(b),
         onProgress: p => this.dispatchEvent(new win.CustomEvent('x3-audiobook-progress', {detail: p, bubbles: true, composed: true})),
         onEnded: b => this.dispatchEvent(new win.CustomEvent('x3-audiobook-ended', {detail: {id: b.id}, bubbles: true, composed: true})),
       });
@@ -88,6 +89,9 @@ function define(win) {
     /** The engine: a transport (cells and verbs) over this element's audio. */
     get player() { return this.#player; }
     get book() { return this.#book; }
+    /** Before a retry: `book => book with fresh URLs` (or update it in place), e.g. re-signing presigned URLs. */
+    get recover() { return this.#recover; }
+    set recover(f) { this.#recover = typeof f === 'function' ? f : null; }
     /** Offline copies (`createDownloads`): shows Download, and a downloaded file plays from the device. */
     get downloads() { return this.#downloads; }
     set downloads(d) { this.#downloads = d ?? null; if (this.#ui) this.#wire(); }

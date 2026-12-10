@@ -1,7 +1,6 @@
 // Downloads: a book's files straight into Cache Storage. Cache Storage and not IndexedDB because `cache.put` takes a
 // stream, so a 900 MB file goes to disk as it arrives instead of being assembled in memory (on a phone, the
-// difference between working and the tab being killed). A service worker serves them back with Range support
-// (sw.js), and the player gets them as disk-backed Blobs (`blobFor`).
+// difference between working and the tab being killed). The player gets them back as disk-backed Blobs (`blobFor`).
 //
 // One book at a time, one file at a time, each file freshly signed (a slow book can outlive a URL). A cancelled or
 // failed book resumes at its first unfinished file.
@@ -24,7 +23,7 @@ export function memoryRecords() {
  * @param {typeof fetch} [o.fetch]
  * @param {object} [o.records]           {all(), put(record), delete(id)}: where records persist (default: memory)
  * @param {(id, book) => Promise<{files: [{url, type?, size?}]}>} [o.sign]   fresh URLs per file (default: the book's own)
- * @param {string} [o.owner]             whose downloads these are (the service worker answers only for them)
+ * @param {string} [o.owner]             whose downloads these are (keys are per owner)
  * @param {StorageManager} [o.storage]   asked to persist on the first download (default: navigator.storage, if any)
  */
 export function createDownloads({caches = globalThis.caches, fetch = globalThis.fetch?.bind(globalThis), records = memoryRecords(), sign, owner = null, cacheName = MEDIA_CACHE, storage = globalThis.navigator?.storage, clock = Date.now} = {}) {

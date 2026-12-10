@@ -213,6 +213,21 @@ describe('<x3-audiobook>', () => {
     expect($('.retry').textContent).to.equal('Try again');
   });
 
+  it('recover: a refused URL is replaced through the element\'s recover, and playback carries on', async () => {
+    const b = book();
+    b.files[0].url = urls[0] + '-expired';
+    const asked = [];
+    host = document.createElement('div');
+    document.body.append(host);
+    const el = document.createElement('x3-audiobook');
+    el.recover = bk => (asked.push(bk.id), {...bk, files: bk.files.map((f, i) => ({...f, url: urls[i]}))});
+    host.append(el);
+    await el.load(b, {autoplay: true});
+    expect(await until(() => asked.length > 0, 8000)).to.equal(true);
+    expect(asked[0]).to.equal('tones');
+    expect(await until(() => el.player.status.getValue() === 'ready' && el.player.playing.getValue() && el.player.position.getValue() > 0, 8000)).to.equal(true);
+  });
+
   it('progress events on pause; a move keeps playing, a removal pauses', async () => {
     const {el, $, p} = await mount();
     const got = [];

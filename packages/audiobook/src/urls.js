@@ -9,7 +9,7 @@ export const renewAt = info => info.expiresAt - Math.max(10 * 60_000, Math.max(0
 
 /**
  * @param {(id) => Promise<object>} sign
- * @param {object} [o]  {clock, timers, onSigned(id, info)}: onSigned hears every signature (to tell a service worker)
+ * @param {object} [o]  {clock, timers, onSigned(id, info)}: onSigned hears every signature
  */
 export function signedUrls(sign, {clock = Date.now, timers = globalThis, onSigned = () => {}} = {}) {
   const cache = new Map(), inflight = new Map(), armed = new Map();
