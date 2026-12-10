@@ -359,7 +359,6 @@ export default {
     'Forward {#} seconds': {one: '{#} ثانیه جلو', other: '{#} ثانیه جلو'},
     'Next chapter': 'فصل بعدی',
     'Nothing is loaded': 'چیزی بارگیری نشده است',
-    'Now playing': 'در حال پخش',
     Off: 'خاموش',
     Pause: 'مکث',
     Play: 'پخش',

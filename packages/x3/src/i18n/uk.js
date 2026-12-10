@@ -383,7 +383,6 @@ export default {
     'Forward {#} seconds': {one: 'Уперед на {#} секунду', few: 'Уперед на {#} секунди', many: 'Уперед на {#} секунд', other: 'Уперед на {#} секунди'},
     'Next chapter': 'Наступний розділ',
     'Nothing is loaded': 'Нічого не завантажено',
-    'Now playing': 'Зараз грає',
     Off: 'Вимк.',
     Pause: 'Пауза',
     Play: 'Відтворити',

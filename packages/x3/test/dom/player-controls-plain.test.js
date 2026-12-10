@@ -48,22 +48,19 @@ const mount = async (tr, {dir = 'ltr', attrs = ''} = {}) => {
 };
 
 describe('player controls with no options', () => {
-  it('the registries come with core: install(ui) takes nothing and the player verbs land in ui.commands', async () => {
+  it('install(ui) takes nothing, and a connected scrubber registers no command and binds no key', async () => {
     for (const r of ['flags', 'bindings', 'commands', 'prefs']) expect(ui[r]?.dispose, r).to.be.a('function');
     expect(installMedia(ui), 'one driver per ui').to.equal(media);
-    expect(ui.commands.has('player.toggle'), 'nothing before a transport attaches').to.equal(false);
     const tr = fake();
-    await mount(tr);
-    expect(ui.commands.has('player.toggle'), 'the connected scrubber attached its transport').to.equal(true);
-    await ui.commands.invoke('player.toggle');
-    expect(tr.playing.getValue()).to.equal(true);
-    await ui.commands.invoke('player.seek', {time: 42});
-    expect(tr.calls).to.deep.include(['seek', 42]);
+    const {track} = await mount(tr);
+    expect(ui.commands.list({all: true}).filter(c => c.name.startsWith('player.')), 'no player.* commands').to.deep.equal([]);
     document.body.focus();
     await sendKeys({press: 'k'});
-    expect(await until(() => !tr.playing.getValue()), 'the default K key pauses').to.equal(true);
-    host.remove(); host = null;
-    expect(await until(() => !ui.commands.has('player.toggle')), 'released with the scrubber').to.equal(true);
+    await sleep(40);
+    expect(tr.playing.getValue(), 'no default K key').to.equal(false);
+    track.focus();
+    await sendKeys({press: 'ArrowRight'});
+    expect(await until(() => tr.calls.some(c => c[0] === 'seek' && c[1] === 10)), 'the scrubber seeks its own transport').to.equal(true);
   });
 
   describe('<x3-player-scrubber> over a transport', () => {

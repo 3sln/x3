@@ -12,8 +12,8 @@
 // Time runs left to right in every direction. The visual position follows every tick, but the ARIA value only
 // follows the user, jumps, focus and pauses, and otherwise moves at most every 15 s (a screen reader would speak
 // each change). Events: `x3-scrub` (bubbles, composed) with {value, previous} on each commit.
-// The range is 0 to the duration, the value the position; it is disabled until the transport is loaded. While it is
-// connected with a transport, the player's verbs are commands (the driver's `attach`).
+// The range is 0 to the duration, the value the position; it is disabled until the transport is loaded. It seeks its
+// own transport and registers no commands (an app exposes a transport as commands with the driver's `attach`).
 // Attributes: label, step (10), big-step (30). Custom states: :state(dragging), :state(disabled).
 // Parts: track, rail, fill, knob, tip.
 import {setState} from '../../core/popover.js';
@@ -44,7 +44,7 @@ export function makeScrubber(win) {
   return class X3MediaScrubber extends win.HTMLElement {
     #internals = this.attachInternals?.();
     #ui = null;
-    #tr = null; #watch = []; #queued = false; #held = null;
+    #tr = null; #watch = []; #queued = false;
     #track; #tip; #knob; #off = []; #preview = null; #drag = null; #dragging = false;
     #aria = new Map(); #ariaAt = 0; #seen = null; #max = null; #force = true; #settle = 0; #fine = true; #pct = '';
     /** Milliseconds between ARIA value updates while the position only ticks (input, jumps, focus and pauses update at once). */
@@ -64,7 +64,6 @@ export function makeScrubber(win) {
     /** Repaint once per batch of cell changes (a media event sets several). */
     #bind() {
       this.#watch.splice(0).forEach(f => f?.());
-      this.#held?.(); this.#held = this.#tr ? driverOf('player-controls', this)?.attach(this.#tr, {element: this}) : null;
       const tr = this.#tr, paint = () => { if (!this.#queued) { this.#queued = true; queueMicrotask(() => { this.#queued = false; if (this.isConnected) this.#paint(); }); } };
       if (tr) this.#watch = ['position', 'duration', 'title'].map(k => tr[k]?.onDirty?.(paint));
     }
@@ -118,7 +117,6 @@ export function makeScrubber(win) {
     disconnectedCallback() {
       this.#drag?.(); this.#drag = null;
       this.#off.splice(0).forEach(f => f());
-      this.#held?.(); this.#held = null;
       win.clearTimeout(this.#settle);
       this.#clear();
     }

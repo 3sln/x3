@@ -1,4 +1,4 @@
-// <x3-audiobook>: a real <audio> over generated WAV files, real clicks, the commands, menus, downloads, errors, RTL.
+// <x3-audiobook>: a real <audio> over generated WAV files, real clicks, its own buttons, menus, downloads, errors, RTL.
 import {expect} from 'chai';
 import {executeServerCommand} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
@@ -76,7 +76,7 @@ describe('<x3-audiobook>', () => {
     expect(el.shadowRoot.adoptedStyleSheets).to.include(driver.css.audiobook);
   });
 
-  it('shows the book, the chapter it is in, and the time; the buttons are the player commands', async () => {
+  it('shows the book, the chapter it is in, and the time; the buttons are its own, and it registers no command', async () => {
     const {$, p} = await mount();
     expect($('.title').textContent).to.equal('Three Tones');
     expect($('.author').textContent).to.equal('The Tester');
@@ -84,24 +84,25 @@ describe('<x3-audiobook>', () => {
     expect($('.chapter span').textContent).to.equal('Low');
     expect($('.at').textContent).to.equal('0:00');
     expect($('.left').textContent).to.equal('0:40 left');
-    const label = c => $(`[data-command="player.${c}"]`).getAttribute('aria-label');
+    const label = c => $(`[data-verb="${c}"]`).getAttribute('aria-label');
     expect([label('prev'), label('back'), label('toggle'), label('forwardBig'), label('next')]).to.deep.equal(['Previous chapter', 'Back 10 seconds', 'Play', 'Forward 30 seconds', 'Next chapter']);
     expect($('x3-player-scrubber').transport).to.equal(p);
-    expect(ui.commands.has('player.sleep')).to.equal(true);
+    expect(ui.commands.list({all: true}).filter(c => c.name.startsWith('player.')), 'no player.* commands').to.deep.equal([]);
+    expect($('[data-verb="toggle"] x3-icon').getAttribute('key')).to.equal('play');
   });
 
   it('plays a real file on a click, and crosses into the next file by chapter', async () => {
     const {$, p} = await mount();
-    await click($('[data-command="player.toggle"]'));
+    await click($('[data-verb="toggle"]'));
     expect(await until(() => p.playing.getValue()), 'playing').to.equal(true);
-    expect(await until(() => $('[data-command="player.toggle"]').getAttribute('aria-label') === 'Pause')).to.equal(true);
-    await click($('[data-command="player.next"]'));
+    expect(await until(() => $('[data-verb="toggle"]').getAttribute('aria-label') === 'Pause')).to.equal(true);
+    await click($('[data-verb="next"]'));
     expect(await until(() => p.chapter.getValue()?.title === 'Low, held')).to.equal(true);
-    await click($('[data-command="player.next"]'));
+    await click($('[data-verb="next"]'));
     expect(await until(() => p.chapter.getValue()?.title === 'Middle')).to.equal(true);
     expect(await until(() => $('.chapter span').textContent === 'Middle')).to.equal(true);
     expect(await until(() => p.playing.getValue() && p.position.getValue() >= 20), 'still playing, in book time').to.equal(true);
-    await click($('[data-command="player.back"]'));
+    await click($('[data-verb="back"]'));
     expect(await until(() => p.position.getValue() < 20)).to.equal(true);
     expect(p.chapter.getValue().title).to.equal('Low, held');
   });
@@ -232,13 +233,13 @@ describe('<x3-audiobook>', () => {
     const {el, $, p} = await mount();
     const got = [];
     document.addEventListener('x3-audiobook-progress', e => got.push(e.detail), {once: true});
-    await click($('[data-command="player.toggle"]'));
+    await click($('[data-verb="toggle"]'));
     expect(await until(() => p.playing.getValue())).to.equal(true);
-    await click($('[data-command="player.toggle"]'));
+    await click($('[data-verb="toggle"]'));
     expect(await until(() => got.length === 1)).to.equal(true);
     expect(got[0].id).to.equal('tones');
     expect(got[0].finished).to.equal(false);
-    await click($('[data-command="player.toggle"]'));
+    await click($('[data-verb="toggle"]'));
     expect(await until(() => p.playing.getValue())).to.equal(true);
     const other = document.createElement('div');
     host.append(other);
@@ -251,13 +252,44 @@ describe('<x3-audiobook>', () => {
 
   it('works inside a shadow root and in RTL, with the transport row left to right', async () => {
     const {$, p} = await mount({dir: 'rtl', shadow: true});
-    const order = [...$('.transport').children].map(b => b.dataset.command);
+    const order = [...$('.transport').children].map(b => b.dataset.verb);
     const xs = [...$('.transport').children].map(b => b.getBoundingClientRect().left);
-    expect(order).to.deep.equal(['player.prev', 'player.back', 'player.toggle', 'player.forwardBig', 'player.next']);
+    expect(order).to.deep.equal(['prev', 'back', 'toggle', 'forwardBig', 'next']);
     expect(xs).to.deep.equal([...xs].sort((a, b) => a - b), 'previous on the left in RTL too');
     expect(getComputedStyle($('.times')).direction).to.equal('ltr');
-    await click($('[data-command="player.toggle"]'));
+    await click($('[data-verb="toggle"]'));
     expect(await until(() => p.playing.getValue())).to.equal(true);
+  });
+
+  it('two players on one page: each one\'s buttons drive only its own book', async () => {
+    const a = await mount();
+    const second = document.createElement('x3-audiobook');
+    host.append(second);
+    await second.load(book({id: 'second'}));
+    await sleep(30);
+    const $b = sel => second.shadowRoot.querySelector(sel);
+    await click($b('[data-verb="toggle"]'));
+    expect(await until(() => second.player.playing.getValue()), 'the second player plays').to.equal(true);
+    expect(a.p.playing.getValue(), 'the first does not').to.equal(false);
+    expect(await until(() => $b('[data-verb="toggle"]').getAttribute('aria-label') === 'Pause')).to.equal(true);
+    expect(a.$('[data-verb="toggle"]').getAttribute('aria-label'), 'each button shows its own player').to.equal('Play');
+    await click(a.$('[data-verb="forwardBig"]'));
+    expect(await until(() => a.p.position.getValue() >= 29)).to.equal(true);
+    expect(second.player.position.getValue(), 'the skip moved only the first').to.be.below(10);
+    second.player.pause();
+    expect(ui.commands.list({all: true}).filter(c => c.name.startsWith('player.'))).to.deep.equal([]);
+  });
+
+  it('the OS media session is opt-in: `media-session` claims it, its removal releases it', async () => {
+    const ms = navigator.mediaSession;
+    if (!ms || !window.MediaMetadata) return;
+    const {el} = await mount();
+    expect(ms.metadata, 'no claim by default').to.equal(null);
+    el.mediaSession = true;
+    expect(el.hasAttribute('media-session')).to.equal(true);
+    expect(ms.metadata?.title).to.equal('Three Tones');
+    el.mediaSession = false;
+    expect(ms.metadata).to.equal(null);
   });
 
   it('speaks the page\'s language', async () => {

@@ -359,7 +359,6 @@ export default {
     'Forward {#} seconds': {one: '{#} सेकंड आगे जाएं', other: '{#} सेकंड आगे जाएं'},
     'Next chapter': 'अगला चैप्टर',
     'Nothing is loaded': 'कुछ भी लोड नहीं है',
-    'Now playing': 'अभी चल रहा है',
     Off: 'बंद',
     Pause: 'रोकें',
     Play: 'चलाएं',

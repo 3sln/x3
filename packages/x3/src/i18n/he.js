@@ -380,7 +380,6 @@ export default {
     "Forward {#} seconds": {one: "שנייה אחת קדימה", two: "{#} שניות קדימה", other: "{#} שניות קדימה"},
     "Next chapter": "הפרק הבא",
     "Nothing is loaded": "לא נטען דבר",
-    "Now playing": "מתנגן כעת",
     "Off": "כבוי",
     "Pause": "השהיה",
     "Play": "ניגון",

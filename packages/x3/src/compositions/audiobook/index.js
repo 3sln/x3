@@ -3,18 +3,20 @@
 //   install(ui)  the driver {css: {audiobook}, dispose()}; installs the player controls and defines <x3-audiobook>
 //
 // The element owns a detached <audio> (moving the element in the page does not stop the book) and an engine over it.
-// Its verbs are the player commands (player-controls' `attach`): the buttons are those commands, so keys, the palette
-// and the nook run the same thing. The speed is remembered in `ui.prefs` (`audiobook.rate`, unlisted).
+// Its buttons call its own engine and it registers no commands: an app that wants keys, the palette or the nook on a
+// player attaches the one it chooses (player-controls' `attach(el.player)`). The OS media session is opt-in
+// (`media-session`), since a page has one. The speed is remembered in `ui.prefs` (`audiobook.rate`, unlisted).
 //
 //   el.load(book, {position, autoplay})   a promise; book as @3sln/audiobook's timeline
 //   el.downloads = createDownloads(…)      optional: shows Download, and a downloaded file plays from the device
 //   el.player                              the engine (a transport) for the app's own surfaces
+//   media-session / el.mediaSession        this player's book owns the OS media controls (lock screen, headset)
 // Events (bubbling, composed): x3-audiobook-progress {id, position, progress, finished, at}; x3-audiobook-ended {id}.
 // Parts: cover, title, chapter, times, transport, tools.
 import {createPlayer, audioPort} from '@3sln/audiobook';
 import {fillMenu} from '../../core/menu.js';
 import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
-import {install as installControls, RATES} from '../player-controls/index.js';
+import {install as installControls, RATES, loaded, snapshot} from '../player-controls/index.js';
 
 const SLEEP = ['off', '15', '30', 'chapter'];
 
@@ -44,8 +46,8 @@ const HTML = `<div class="top"><img class="cover" part="cover" alt=""><div class
 <button class="x3-plain chapter" part="chapter" popovertarget="chapters" hidden><span></span><x3-icon key="chevron-down"></x3-icon></button></div></div>
 <x3-player-scrubber big-step="30"></x3-player-scrubber>
 <div class="times" part="times"><span class="at"></span><span class="left"></span></div>
-<div class="transport" part="transport"><button class="x3-quiet" data-command="player.prev"></button><button class="x3-quiet" data-command="player.back"></button>
-<button class="x3-primary" data-command="player.toggle"></button><button class="x3-quiet" data-command="player.forwardBig"></button><button class="x3-quiet" data-command="player.next"></button></div>
+<div class="transport" part="transport"><button class="x3-quiet" data-verb="prev"><x3-icon key="skip-back"></x3-icon></button><button class="x3-quiet" data-verb="back"><x3-icon key="replay"></x3-icon></button>
+<button class="x3-primary" data-verb="toggle"><x3-icon></x3-icon></button><button class="x3-quiet" data-verb="forwardBig"><x3-icon key="forward-skip"></x3-icon></button><button class="x3-quiet" data-verb="next"><x3-icon key="skip-forward"></x3-icon></button></div>
 <div class="tools" part="tools"><button class="x3-quiet rate" popovertarget="rates"></button><button class="x3-quiet sleep" popovertarget="sleep"><x3-icon key="timer"></x3-icon><span></span></button>
 <button class="x3-quiet dl" hidden><x3-icon></x3-icon><span></span></button></div>
 <p class="err" role="status" hidden><span></span><button class="x3-secondary retry"></button></p>
@@ -65,6 +67,7 @@ export function install(ui) {
 function define(win) {
   if (win.customElements.get('x3-audiobook')) return;
   win.customElements.define('x3-audiobook', class X3Audiobook extends win.HTMLElement {
+    static observedAttributes = ['media-session'];
     #audio; #player; #recover = null; #ui = null; #offs = []; #downloads = null; #book = null; #session = null; #shown = 0;
     constructor() {
       super();
@@ -81,6 +84,9 @@ function define(win) {
       const q = s => root.querySelector(s);
       q('x3-player-scrubber').transport = this.#player;
       q('.retry').addEventListener('click', () => this.#player.retry());
+      // the transport row acts on this player's own engine
+      const p = this.#player, verbs = {toggle: () => (p.playing.getValue() ? p.pause() : p.play()), back: () => p.skipBy(-10), forwardBig: () => p.skipBy(30), prev: () => p.prev(), next: () => p.next()};
+      q('.transport').addEventListener('click', e => { const b = e.target.closest?.('[data-verb]'); if (b && b.getAttribute('aria-disabled') !== 'true') verbs[b.dataset.verb](); });
       q('.dl').addEventListener('click', e => this.#download(e.currentTarget));
       // a menu is filled as it opens, so ticking time never rebuilds one under the pointer
       for (const [id, fill] of [['chapters', () => this.#chapters()], ['rates', () => this.#rates()], ['sleep', () => this.#sleeps()]])
@@ -92,6 +98,10 @@ function define(win) {
     /** Before a retry: `book => book with fresh URLs` (or update it in place), e.g. re-signing presigned URLs. */
     get recover() { return this.#recover; }
     set recover(f) { this.#recover = typeof f === 'function' ? f : null; }
+    /** Whether this player's book owns the page's OS media session (the `media-session` attribute). Off by default. */
+    get mediaSession() { return this.hasAttribute('media-session'); }
+    set mediaSession(on) { this.toggleAttribute('media-session', !!on); }
+    attributeChangedCallback() { if (this.#ui) this.#claim(); }
     /** Offline copies (`createDownloads`): shows Download, and a downloaded file plays from the device. */
     get downloads() { return this.#downloads; }
     set downloads(d) { this.#downloads = d ?? null; if (this.#ui) this.#wire(); }
@@ -115,12 +125,9 @@ function define(win) {
       const saved = pref?.getValue();
       if (RATES.includes(saved)) p.setRate(saved);
       this.#offs.push(
-        drv?.controls.attach(p, {focused: ui.flags.cell('player.focused'), skip: [10, 30], element: this}) ?? (() => {}),
-        ui.flags.track(this, 'player'),
-        ui.commands.bindAll(root),
         p.rate.onDirty(() => { const r = p.rate.getValue(); if (pref && pref.getValue() !== r) ui.prefs.set('audiobook.rate', r); }),
         ui.i18n.watch(this, () => this.#paint()),
-        ...['position', 'duration', 'rate', 'chapter', 'chapters', 'sleep', 'sleepLeft', 'status'].map(k => p[k].onDirty(() => this.#later())),
+        ...['playing', 'buffering', 'title', 'position', 'duration', 'rate', 'chapter', 'chapters', 'sleep', 'sleepLeft', 'status'].map(k => p[k].onDirty(() => this.#later())),
       );
       this.#wire();
       if (this.#book) this.#claim();
@@ -140,11 +147,12 @@ function define(win) {
         this.#ui = null;
       });
     }
-    // the OS media controls follow the book in this player
+    // with `media-session`, the OS media controls follow the book in this player
     #claim() {
       const b = this.#book, drv = driverOf('audiobook', this);
       this.#session?.();
-      this.#session = drv?.controls.session(this.#player, {metadata: () => ({title: b.title ?? '', artist: b.author ?? '', artwork: b.cover ? [{src: b.cover}] : []})}) ?? null;
+      this.#session = null;
+      if (b && this.mediaSession) this.#session = drv?.controls.session(this.#player, {metadata: () => ({title: b.title ?? '', artist: b.author ?? '', artwork: b.cover ? [{src: b.cover}] : []})}) ?? null;
     }
     #wire() {
       this.#offDl?.();
@@ -182,6 +190,22 @@ function define(win) {
       sb.lastChild.textContent = left != null ? dur(left) : '';
       sb.setAttribute('aria-label', sleep === 'off' ? pc(tr => tr('Sleep timer')) : `${pc(tr => tr('Sleep timer'))}: ${left != null ? dur(left) : this.#sleepText(sleep)}`);
       sb.setAttribute('aria-pressed', String(sleep !== 'off'));
+      // the transport row: labels from x3's player strings, state from the engine; disabled until something is loaded
+      const on = loaded(snapshot(p)), playing = p.playing.getValue(), why = pc(tr => tr('Nothing is loaded'));
+      const labels = {
+        toggle: playing ? pc(tr => tr('Pause')) : pc(tr => tr('Play')),
+        back: pc(tr => tr('Back {#} seconds', {count: 10}).singular('Back {#} second')),
+        forwardBig: pc(tr => tr('Forward {#} seconds', {count: 30}).singular('Forward {#} second')),
+        prev: pc(tr => tr('Previous chapter')), next: pc(tr => tr('Next chapter')),
+      };
+      for (const b of q('.transport').children) {
+        b.setAttribute('aria-label', labels[b.dataset.verb]);
+        if (on) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
+        if (on) b.removeAttribute('aria-description'); else b.setAttribute('aria-description', why);
+      }
+      const tb = q('[data-verb=toggle]');
+      tb.firstChild.setAttribute('key', playing ? 'pause' : 'play');
+      if (playing && p.buffering.getValue()) tb.setAttribute('aria-busy', 'true'); else tb.removeAttribute('aria-busy');
       this.#paintDownload();
       // a book that cannot be reached says so, with a way to try again
       const err = q('.err'), failed = p.status.getValue() === 'error';

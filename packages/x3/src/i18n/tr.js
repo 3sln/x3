@@ -360,7 +360,6 @@ export default {
     'Forward {#} seconds': {one: '{#} saniye ileri', other: '{#} saniye ileri'},
     'Next chapter': 'Sonraki bölüm',
     'Nothing is loaded': 'Hiçbir şey yüklenmedi',
-    'Now playing': 'Şimdi oynatılıyor',
     Off: 'Kapalı',
     Pause: 'Duraklat',
     Play: 'Oynat',

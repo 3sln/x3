@@ -6,7 +6,7 @@ import {derive} from '@3sln/dodo/reactive';
 
 // A small audiobook player: one <audio> element (a generated 90 s tone in three 30 s chapters, no files)
 // wrapped in a transport. The scrubber, the speed control and the OS media controls talk to that transport
-// directly; the buttons and keys are the player commands attached to the same transport.
+// directly; the buttons and keys are the demo's own commands, registered for this one transport.
 const wav = seconds => {
   const rate = 8000, n = seconds * rate, b = new DataView(new ArrayBuffer(44 + n));
   const put = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
@@ -58,8 +58,17 @@ export default driver => {
     // the plain controls: they need only the transport
     q('x3-player-scrubber').transport = tr;
     const offs = [() => base.dispose(), media.session(tr, {policy: 'chapter'}), media.radios(q('#rates'), tr)];
-    // the player commands: buttons, keys, the palette and the nook run the same transport's verbs
-    offs.push(media.attach(tr, {quick: {toggle: 99, seek: 85}, focused: flags.cell('player.focused')}), commands.bindAll(app), flags.track(app, 'player'));
+    // the app's own commands for this player: buttons, keys, the palette and the nook run the same verbs.
+    // Space and the arrows act only while focus is in the player, so the page keeps scrolling otherwise.
+    const focused = flags.cell('player.focused'), playing = tr.playing, step = d => tr.seek(Math.max(0, tr.position.getValue() + d));
+    offs.push(flags.track(app, 'player'), commands.register([
+      {name: 'player.toggle', label: derive([playing], p => (p ? 'Pause' : 'Play')), icon: derive([playing], p => (p ? 'pause' : 'play')), quick: 99,
+        keys: ['K', 'MediaPlayPause', {keys: ['Space'], when: focused}], run: () => (playing.getValue() ? tr.pause() : tr.play())},
+      {name: 'player.back', label: 'Back 10 seconds', icon: 'replay', repeat: true, keys: ['J', {keys: ['ArrowLeft'], when: focused}], run: () => step(-10)},
+      {name: 'player.forward', label: 'Forward 10 seconds', icon: 'forward-skip', repeat: true, keys: ['L', {keys: ['ArrowRight'], when: focused}], run: () => step(10)},
+      {name: 'player.prev', label: 'Previous chapter', icon: 'skip-back', run: () => tr.prev()},
+      {name: 'player.next', label: 'Next chapter', icon: 'skip-forward', run: () => tr.next()},
+    ].map(d => ({group: 'Player', ...d}))), commands.bindAll(app));
     // a phone: the speed is one button (the current rate) that opens the choices as a sheet, not a row of five
     const menu = q('#ratemenu'), rateBtn = q('#ratebtn'), x = r => `${ui.i18n.number(container, r)}×`;
     const paintRate = () => {

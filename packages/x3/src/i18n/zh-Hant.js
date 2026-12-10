@@ -358,7 +358,6 @@ export default {
     'Forward {#} seconds': {other: '快轉 {#} 秒'},
     'Next chapter': '下一章',
     'Nothing is loaded': '尚未載入任何內容',
-    'Now playing': '正在播放',
     Off: '關閉',
     Pause: '暫停',
     Play: '播放',

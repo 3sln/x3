@@ -28,6 +28,7 @@ export default driver => {
     };
     const player = document.createElement('x3-audiobook');
     player.style.maxInlineSize = '30rem';
+    player.mediaSession = true; // the only player on the page: it has the lock screen
     const downloads = createDownloads({cacheName: 'x3-demo-audiobook', storage: null});
     player.downloads = downloads;
     container.append(player);

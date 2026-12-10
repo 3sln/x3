@@ -358,7 +358,6 @@ export default {
     'Forward {#} seconds': {other: 'ข้ามไปข้างหน้า {#} วินาที'},
     'Next chapter': 'บทถัดไป',
     'Nothing is loaded': 'ยังไม่ได้โหลดสื่อ',
-    'Now playing': 'กำลังเล่น',
     Off: 'ปิด',
     Pause: 'หยุดชั่วคราว',
     Play: 'เล่น',

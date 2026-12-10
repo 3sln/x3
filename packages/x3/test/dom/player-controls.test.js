@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
 import {install} from '../../src/core/install.js';
 import {gesture} from '../../src/core/index.js';
-import {fromMediaElement, mediaSession, snapshot, install as installMedia} from '../../src/compositions/player-controls/index.js';
+import {fromMediaElement, mediaSession, snapshot, loaded, install as installMedia} from '../../src/compositions/player-controls/index.js';
 import {cell} from '../../src/internal/cells.js';
 import mediaDemo from '../../../../deck/demos/player-controls.js';
 
@@ -13,6 +13,13 @@ const wire = (root, t = tr) => root.querySelectorAll('x3-player-scrubber').forEa
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(20); return !!fn(); };
 const mouse = (type, x, y) => executeServerCommand('mouse', {type, x, y});
+/** What an app writes when it wants player commands: x3 registers none. `arrows` binds the arrow keys everywhere. */
+const appCommands = (t, {arrows = false} = {}) => ui.commands.register([
+  {name: 'player.toggle', label: 'Play', keys: ['K', 'MediaPlayPause'], run: () => (t.playing.getValue() ? t.pause() : t.play())},
+  {name: 'player.forward', label: 'Forward', keys: ['L', ...(arrows ? ['ArrowRight'] : [])], run: () => t.seek(t.position.getValue() + 10)},
+  {name: 'player.back', label: 'Back', keys: ['J', ...(arrows ? ['ArrowLeft'] : [])], run: () => t.seek(Math.max(0, t.position.getValue() - 10))},
+]);
+const playerNames = () => ui.commands.list({all: true}).map(c => c.name).filter(n => n.startsWith('player.'));
 
 /** A tiny real WAV: `seconds` of silence, 8 kHz, 8-bit mono, built in memory. */
 function wavUrl(seconds) {
@@ -25,13 +32,13 @@ function wavUrl(seconds) {
 }
 
 let audio, tr, offs, host;
-async function setup({title = 'Test tone', parent = document.body, opts} = {}) {
+async function setup({title = 'Test tone'} = {}) {
   audio = document.createElement('audio');
   audio.muted = true; // muted autoplay is allowed everywhere
   audio.title = title;
   audio.src = wavUrl(20);
   tr = fromMediaElement(audio);
-  offs = [() => tr.dispose(), media.attach(tr, opts)];
+  offs = [() => tr.dispose()];
   await until(() => snapshot(tr).duration > 0);
 }
 // Chromium refuses play() until the page has had real input.
@@ -47,66 +54,26 @@ afterEach(async () => {
 });
 
 describe('media: a real <audio> element as the Transport', () => {
-  it('reports state, and the commands drive it', async () => {
+  it('reports state, and its verbs drive the element', async () => {
     await setup();
     expect(snapshot(tr)).to.include({playing: false, position: 0, rate: 1, title: 'Test tone'});
     expect(snapshot(tr).duration).to.be.closeTo(20, 0.1);
-    expect(ui.commands.get('player.toggle').enabled).to.equal(true);
-    await ui.commands.invoke('player.toggle');
+    tr.play();
     expect(await until(() => snapshot(tr).playing)).to.equal(true);
-    expect(ui.commands.get('player.toggle').label).to.equal('Pause');
-    await ui.commands.invoke('player.forward');
-    expect(snapshot(tr).position).to.be.at.least(9.9, 'forward is one 10 s step');
-    await ui.commands.invoke('player.forwardBig');
-    expect(snapshot(tr).position).to.be.at.least(19.9, 'the big step clamps to the end');
-    await ui.commands.invoke('player.toggle');
-    await until(() => !snapshot(tr).playing || snapshot(tr).position >= 19.9);
-    audio.pause();
-    await ui.commands.invoke('player.seek', {time: 5});
+    tr.pause();
+    expect(await until(() => !snapshot(tr).playing)).to.equal(true);
+    tr.seek(5);
     expect(audio.currentTime).to.be.closeTo(5, 0.2);
-    await ui.commands.invoke('player.rate', {rate: 1.5});
+    tr.seek(99);
+    expect(audio.currentTime, 'a seek clamps to the end').to.be.closeTo(20, 0.2);
+    tr.setRate(1.5);
     expect(audio.playbackRate).to.equal(1.5);
   });
 
-  it('an untitled element with no media is "nothing playing": commands are unavailable', async () => {
-    const bare = document.createElement('audio');
-    const t = fromMediaElement(bare);
-    const off = media.attach(t);
-    expect(ui.commands.get('player.toggle').enabled).to.equal(false);
-    expect(ui.commands.get('player.seek').enabled).to.equal(false);
-    expect(ui.commands.get('player.toggle').unavailable, 'the reason names what is missing').to.equal('Nothing is loaded');
-    off(); t.dispose();
-  });
-
-  it('a UI flag `when` keeps its label and specificity on every verb', async () => {
-    const bare = document.createElement('audio');
-    const t = fromMediaElement(bare, {title: 'Book'});
-    ui.flags.define('player.visible', {label: 'Player on screen'});
-    const off = media.attach(t, {when: ui.flags.cell('player.visible')});
-    const s = ui.commands.get('player.toggle');
-    expect(s.enabled).to.equal(false);
-    expect(s.whenLabels).to.deep.equal(['Player on screen']);
-    off(); t.dispose();
-  });
-
-  it('default keys: k toggles, j and l skip, and they pause while a text field has focus', async () => {
-    await setup({opts: {skip: [2, 3]}});
-    document.body.focus();
-    await sendKeys({press: 'k'});
-    expect(await until(() => snapshot(tr).playing), 'k plays').to.equal(true);
-    await sendKeys({press: 'k'});
-    expect(await until(() => !snapshot(tr).playing), 'k pauses').to.equal(true);
-    await sendKeys({press: 'l'});
-    expect(await until(() => snapshot(tr).position >= 1.9), 'l skips one step (2 s here)').to.equal(true);
-    await sendKeys({press: 'j'});
-    expect(await until(() => snapshot(tr).position < 0.5), 'j skips back the same step').to.equal(true);
-    const input = Object.assign(document.createElement('input'), {type: 'text'});
-    document.body.append(input);
-    input.focus();
-    await sendKeys({press: 'k'});
-    await sleep(60);
-    expect(snapshot(tr).playing, 'typing k in a field is not a command').to.equal(false);
-    input.remove();
+  it('an untitled element with no media is "nothing playing"', async () => {
+    const t = fromMediaElement(document.createElement('audio'));
+    expect(loaded(snapshot(t))).to.equal(false);
+    t.dispose();
   });
 
   it('mediaSession on the real navigator.mediaSession: state, handlers, position and cleanup', async () => {
@@ -116,7 +83,7 @@ describe('media: a real <audio> element as the Transport', () => {
     offs.push(off);
     expect(ms.playbackState).to.equal('paused');
     if (window.MediaMetadata) expect(ms.metadata.title).to.equal('Test tone');
-    await ui.commands.invoke('player.toggle');
+    tr.play();
     await until(() => snapshot(tr).playing);
     expect(ms.playbackState).to.equal('playing');
     off();
@@ -125,89 +92,50 @@ describe('media: a real <audio> element as the Transport', () => {
   });
 });
 
-describe('player commands register themselves while a transport is attached', () => {
+describe('views act on their own transport and register nothing', () => {
   const fake = () => {
-    const st = {playing: cell(false), position: cell(0), duration: cell(60), rate: cell(1), title: cell('Book')};
-    return {...st, play() { st.playing.setValue(true); }, pause() { st.playing.setValue(false); }, seek(v) { st.position.setValue(v); }, setRate(r) { st.rate.setValue(r); }};
-  };
-  const has = () => ui.commands.has('player.toggle');
-  const scrubberFor = t => {
-    host ??= document.body.appendChild(document.createElement('div'));
-    const s = host.appendChild(document.createElement('x3-player-scrubber'));
-    s.transport = t;
-    return s;
+    const st = {playing: cell(false), position: cell(0), duration: cell(60), rate: cell(1), title: cell('Book')}, calls = [];
+    return {...st, calls, play() { calls.push('play'); st.playing.setValue(true); }, pause() { calls.push('pause'); st.playing.setValue(false); },
+      seek(v) { calls.push(['seek', v]); st.position.setValue(v); }, setRate(r) { calls.push(['rate', r]); st.rate.setValue(r); }};
   };
 
-  it('no player commands exist before anything attaches', () => {
-    expect(has()).to.equal(false);
-  });
-
-  it('a connected scrubber with a transport registers the player.* commands; removing it removes them', async () => {
-    const t = fake(), s = scrubberFor(t);
-    expect(await until(() => has())).to.equal(true);
-    for (const v of ['toggle', 'back', 'forward', 'backBig', 'forwardBig', 'seek', 'rate']) expect(ui.commands.has(`player.${v}`), v).to.equal(true);
-    await ui.commands.invoke('player.toggle');
-    expect(t.playing.getValue(), 'the command drives this transport').to.equal(true);
-    s.remove();
-    expect(await until(() => !has()), 'gone once the scrubber disconnects').to.equal(true);
-  });
-
-  it('a scrubber without a transport registers nothing; setting one later attaches it, clearing it releases', async () => {
-    host = document.body.appendChild(document.createElement('div'));
-    const s = host.appendChild(document.createElement('x3-player-scrubber'));
-    await sleep(20);
-    expect(has()).to.equal(false);
-    s.transport = fake();
-    expect(await until(() => has())).to.equal(true);
-    s.transport = null;
-    expect(await until(() => !has())).to.equal(true);
-  });
-
-  it('radios() and session() register them too, and their release removes them', async () => {
-    const t = fake(), g = document.createElement('div');
-    const offR = media.radios(g, t);
-    expect(has(), 'radios').to.equal(true);
-    offR();
-    expect(has()).to.equal(false);
-    const offS = media.session(t);
-    expect(has(), 'session').to.equal(true);
-    offS();
-    expect(has()).to.equal(false);
-  });
-
-  it('attachments of one transport are refcounted: the commands stay until the last is released', async () => {
-    const t = fake(), g = document.createElement('div');
-    const s = scrubberFor(t);
-    expect(await until(() => has())).to.equal(true);
-    const offR = media.radios(g, t), offA = media.attach(t);
-    expect(ui.commands.depth('player.toggle'), 'one registration for the transport, however many hold it').to.equal(1);
-    offR();
-    expect(has(), 'the scrubber and attach() still hold it').to.equal(true);
-    s.remove();
-    await sleep(20);
-    expect(has(), 'attach() still holds it').to.equal(true);
-    offA();
-    expect(has(), 'the last release removes them').to.equal(false);
-    offA(); // releasing twice is harmless
-    const offB = media.attach(t);
-    expect(has(), 'attaching again registers again').to.equal(true);
-    offB();
-    expect(has()).to.equal(false);
-  });
-
-  it('attach(tr, opts) replaces the defaults of a transport already attached, in place', async () => {
+  it('a scrubber, the radios and the session add no player.* command', async () => {
     const t = fake();
-    const s = scrubberFor(t);
-    expect(await until(() => has())).to.equal(true);
-    expect(ui.commands.get('player.toggle').whenLabels).to.deep.equal([]);
-    ui.flags.define('pc.visible', {label: 'Player on screen'});
-    const off = media.attach(t, {when: ui.flags.cell('pc.visible')});
-    expect(ui.commands.depth('player.toggle'), 'replaced, not stacked').to.equal(1);
-    expect(ui.commands.get('player.toggle').whenLabels).to.deep.equal(['Player on screen']);
-    off();
-    expect(has(), 'the scrubber still holds the transport').to.equal(true);
-    s.remove();
-    expect(await until(() => !has())).to.equal(true);
+    host = document.body.appendChild(document.createElement('div'));
+    host.innerHTML = '<x3-player-scrubber style="width:400px"></x3-player-scrubber><div id="g"></div>';
+    wire(host, t);
+    offs = [media.radios(host.querySelector('#g'), t), media.session(t)];
+    await sleep(40);
+    expect(playerNames()).to.deep.equal([]);
+  });
+
+  it('two players on one page: each view drives only its own transport', async () => {
+    const a = fake(), b = fake();
+    host = document.body.appendChild(document.createElement('div'));
+    host.style.cssText = 'position:fixed;left:50px;top:100px;width:400px';
+    host.innerHTML = '<div id="a"><x3-player-scrubber></x3-player-scrubber><div class="g"></div></div><div id="b"><x3-player-scrubber></x3-player-scrubber><div class="g"></div></div>';
+    const [pa, pb] = [host.querySelector('#a'), host.querySelector('#b')];
+    wire(pa, a); wire(pb, b);
+    offs = [media.radios(pa.querySelector('.g'), a), media.radios(pb.querySelector('.g'), b)];
+    await sleep(40);
+    // the second player's scrubber: a key seeks b, never a
+    pb.querySelector('x3-player-scrubber').shadowRoot.querySelector('.track').focus();
+    await sendKeys({press: 'ArrowRight'});
+    expect(await until(() => b.position.getValue() === 10)).to.equal(true);
+    expect(a.calls, 'the first player is untouched').to.deep.equal([]);
+    // the first player's speed: a click sets a's rate only
+    pa.querySelector('.g [role=radio]:last-child').click();
+    expect(a.rate.getValue()).to.equal(2);
+    expect(b.calls.some(c => c[0] === 'rate'), 'the second player\'s rate is untouched').to.equal(false);
+    expect(playerNames()).to.deep.equal([]);
+  });
+
+  it('an app\'s own commands run the transport it chose', async () => {
+    const a = fake(), b = fake();
+    offs = [appCommands(b)];
+    await ui.commands.invoke('player.toggle');
+    expect(b.playing.getValue()).to.equal(true);
+    expect(a.calls).to.deep.equal([]);
   });
 });
 
@@ -574,7 +502,7 @@ describe('<x3-player-scrubber>: ARIA value updates', () => {
     const st = {playing: cell(false), position: cell(30), duration: cell(600), rate: cell(1), title: cell('Book')};
     tr2 = {...st, play() {}, pause() {}, seek(v) { st.position.setValue(v); }, setRate() {}};
     pos = st.position;
-    offs = [media.attach(tr2)];
+    offs = [];
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
     host.innerHTML = '<x3-player-scrubber style="width:400px"></x3-player-scrubber>';
@@ -641,95 +569,6 @@ describe('<x3-player-scrubber>: ARIA value updates', () => {
   });
 });
 
-describe('player keys are scoped to the player', () => {
-  let player, focused, off;
-  const mkPlayer = async ({scoped = true} = {}) => {
-    const st = {playing: cell(false), position: cell(100), duration: cell(600), rate: cell(1), title: cell('Book')};
-    tr = {...st, play() { st.playing.setValue(true); }, pause() { st.playing.setValue(false); }, seek(v) { st.position.setValue(v); }, setRate(r) { st.rate.setValue(r); }};
-    host = document.createElement('div');
-    host.innerHTML = '<div id="page" style="height:3000px"></div><div id="player"><div id="title" tabindex="0">Title</div><button id="b">b</button></div>';
-    document.body.append(host);
-    player = host.querySelector('#player');
-    off = ui.flags.track(player, 'player');
-    focused = scoped ? ui.flags.cell('player.focused') : undefined;
-    offs = [media.attach(tr, {focused}), off];
-    document.activeElement?.blur();
-    scrollTo(0, 0);
-  };
-  afterEach(() => scrollTo(0, 0));
-  const keydowns = [];
-  const watch = e => keydowns.push({key: e.key, prevented: e.defaultPrevented});
-
-  it('the focused cell drops the moment focus leaves the player, so a Space straight after a click outside scrolls', async () => {
-    await mkPlayer();
-    host.insertAdjacentHTML('beforeend', '<p id="prose" style="margin:0;padding:20px">prose</p>');
-    const seen = [];
-    const spy = e => { if (!e.relatedTarget) seen.push(focused.getValue()); }; // runs after the flags' own focusout handler, before any timer
-    document.addEventListener('focusout', spy, true);
-    try {
-      host.querySelector('#title').scrollIntoView({block: 'center'});
-      const t = host.querySelector('#title').getBoundingClientRect();
-      await mouse('click', t.left + 5, t.top + 5);
-      expect(focused.getValue(), 'focus is in the player').to.equal(true);
-      const p = host.querySelector('#prose').getBoundingClientRect();
-      await mouse('click', p.left + 5, p.top + 5);
-      expect(seen.at(-1), 'already false inside the focusout that left the player').to.equal(false);
-    } finally { document.removeEventListener('focusout', spy, true); }
-  });
-
-  it('Space scrolls the page when focus is outside the player, and toggles when it is inside', async () => {
-    await mkPlayer();
-    window.addEventListener('keydown', watch);
-    keydowns.length = 0;
-    try {
-      document.body.focus();
-      await sendKeys({press: 'Space'});
-      await sleep(60);
-      expect(tr.playing.getValue(), 'Space outside the player does not start it').to.equal(false);
-      expect(keydowns.at(-1).prevented, 'and the page\'s own scrolling is left alone').to.equal(false);
-      expect(window.scrollY, 'the page scrolled').to.be.above(0);
-      scrollTo(0, 0);
-      host.querySelector('#title').focus();
-      await sendKeys({press: 'Space'});
-      expect(await until(() => tr.playing.getValue())).to.equal(true);
-      expect(keydowns.at(-1).prevented).to.equal(true);
-    } finally { window.removeEventListener('keydown', watch); }
-  });
-
-  it('the arrows seek only from inside the player; Shift takes the big step; K and J and L work from anywhere', async () => {
-    await mkPlayer();
-    const pos = () => tr.position.getValue();
-    document.body.focus();
-    await sendKeys({press: 'ArrowRight'});
-    await sleep(50);
-    expect(pos(), 'an arrow outside leaves the position alone').to.equal(100);
-    host.querySelector('#title').focus();
-    await sendKeys({press: 'ArrowRight'});
-    expect(await until(() => pos() === 110)).to.equal(true);
-    await sendKeys({press: 'ArrowLeft'});
-    expect(await until(() => pos() === 100), 'symmetric: back is the same ten').to.equal(true);
-    await sendKeys({press: 'Shift+ArrowRight'});
-    expect(await until(() => pos() === 130)).to.equal(true);
-    document.activeElement.blur();
-    await sendKeys({press: 'l'});
-    expect(await until(() => pos() === 140), 'L skips from anywhere').to.equal(true);
-    await sendKeys({press: 'j'});
-    expect(await until(() => pos() === 130)).to.equal(true);
-    await sendKeys({press: 'k'});
-    expect(await until(() => tr.playing.getValue()), 'K toggles from anywhere').to.equal(true);
-  });
-
-  it('without a `focused` cell the page keeps Space and the arrows altogether', async () => {
-    await mkPlayer({scoped: false});
-    host.querySelector('#title').focus();
-    await sendKeys({press: 'ArrowRight'});
-    await sendKeys({press: 'Space'});
-    await sleep(60);
-    expect(tr.position.getValue()).to.equal(100);
-    expect(tr.playing.getValue()).to.equal(false);
-  });
-});
-
 describe('media chrome: tooltips, key names, the speed radio group, motion, RTL', () => {
   it('transport tooltips placed below never cover the scrubber, and media keys read as words', async () => {
     await setup();
@@ -737,7 +576,7 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
     host.style.cssText = 'position:fixed;left:50px;top:200px;width:400px';
     host.innerHTML = '<x3-player-scrubber style="width:400px"></x3-player-scrubber><button class="x3-quiet" id="b" data-tip-placement="bottom" data-command="player.toggle"></button><button class="x3-quiet" id="c" data-command="player.forward"></button>';
     document.body.append(host); wire(host);
-    ui.commands.bindAll(host);
+    offs.push(appCommands(tr), ui.commands.bindAll(host));
     await sleep(60);
     const scrub = host.querySelector('x3-player-scrubber').getBoundingClientRect();
     const tipEl = () => document.querySelector('x3-tooltip');
@@ -766,7 +605,7 @@ describe('media chrome: tooltips, key names, the speed radio group, motion, RTL'
     const mountGroup = async (dir = 'ltr') => {
       await setup();
       // arrows would seek if the radios did not keep them: bind the arrow keys everywhere, as an app owning the page would
-      offs.push(media.attach(tr, {focused: {onDirty: () => () => {}, getValue: () => true}}));
+      offs.push(appCommands(tr, {arrows: true}));
       host = document.createElement('div');
       host.dir = dir;
       host.innerHTML = '<div id="g"></div>';
