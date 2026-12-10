@@ -7,7 +7,6 @@ packages/x3/src/core/**             @3sln/x3
 packages/x3/src/compositions/<x>/** @3sln/x3/<x>
 packages/x3/src/theme/**            @3sln/x3/theme (no DOM)
 packages/x3/src/internal/**         not public
-packages/audiobook/src/**           @3sln/audiobook (DOM-free; node:test)
 deck/                               these cards; demos in deck/demos/
 ```
 

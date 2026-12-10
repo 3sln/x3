@@ -1,13 +1,9 @@
-// What a library built on x3 uses from it (P5.95): focusTo, uiOf and ui.componentSheet, player labels in the
-// language of the element the player is attached for, the busy look of a button, and the scrubber's thumb at either end.
+// What a library built on x3 uses from it (P5.95): focusTo, uiOf and ui.componentSheet, and the busy look of a button.
 import {expect} from 'chai';
 import {executeServerCommand, sendKeys} from '@web/test-runner-commands';
-import {install, focusTo, uiOf, i18n} from '../../src/core/index.js';
-import {install as installControls} from '../../src/compositions/player-controls/index.js';
-import {cell} from '../../src/internal/cells.js';
+import {install, focusTo, uiOf} from '../../src/core/index.js';
 
 const ui = install(document);
-const controls = installControls(ui);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const click = (x, y) => executeServerCommand('mouse', {type: 'click', x: Math.round(x), y: Math.round(y)});
@@ -21,11 +17,6 @@ const shadowed = (lang, html) => {
   root.innerHTML = html;
   return {host, root};
 };
-/** A transport over plain cells, loaded (it has a title and a duration). */
-const transport = () => ({
-  title: cell('Tone'), duration: cell(100), playing: cell(false), position: cell(0), rate: cell(1),
-  play() { this.playing.setValue(true); }, pause() { this.playing.setValue(false); }, seek(s) { this.position.setValue(s); }, setRate(r) { this.rate.setValue(r); },
-});
 afterEach(() => { for (const el of made.splice(0)) el.remove(); document.activeElement?.blur?.(); });
 
 describe('focusTo (exported)', () => {
@@ -75,21 +66,6 @@ describe('uiOf and ui.componentSheet', () => {
   });
 });
 
-describe('player views speak the language of their element', () => {
-  it('a lang="de" scrubber in an English page, through a shadow root', async () => {
-    const tr = transport(), {host, root} = shadowed('de', '<div><x3-player-scrubber></x3-player-scrubber></div>');
-    const sc = root.querySelector('x3-player-scrubber');
-    sc.transport = tr;
-    i18n.text(host, t => t('Seek'), 'x3.player-controls'); // starts the German load
-    await i18n.ready();
-    expect(await until(() => sc.shadowRoot?.querySelector('.track')?.getAttribute('aria-label') === 'Wiedergabeposition')).to.equal(true);
-    host.setAttribute('lang', 'en');
-    i18n.refresh();
-    expect(await until(() => sc.shadowRoot.querySelector('.track').getAttribute('aria-label') === 'Seek')).to.equal(true);
-    sc.transport = null;
-  });
-});
-
 describe('a busy button', () => {
   afterEach(() => media({forcedColors: 'none', reducedMotion: 'no-preference'}));
 
@@ -127,49 +103,5 @@ describe('a busy button', () => {
     expect(getComputedStyle(yes).cursor).to.equal('progress');
     release();
     expect(await answer).to.equal(true);
-  });
-});
-
-describe('the scrubber thumb fits at both ends', () => {
-  for (const dir of ['ltr', 'rtl']) {
-    it(`${dir}: the thumb is inside the scrubber at 0, 50 and 100%, the hit target 44 px or more on touch`, async () => {
-      // --x3-hit as a coarse pointer (or touch mode) sets it
-      const tr = transport(), wrap = mk(`<div dir="${dir}" style="inline-size:320px;padding:0;margin:20px;--x3-hit:2.75rem"><x3-player-scrubber></x3-player-scrubber></div>`);
-      const sc = wrap.firstChild;
-      sc.transport = tr;
-      await until(() => sc.shadowRoot?.querySelector('.knob'));
-      const knob = sc.shadowRoot.querySelector('.knob'), track = sc.shadowRoot.querySelector('.track'), rail = sc.shadowRoot.querySelector('.rail');
-      const box = sc.getBoundingClientRect();
-      expect(track.getBoundingClientRect().height).to.be.at.least(44);
-      expect(track.getBoundingClientRect().width, 'the hit target spans the scrubber').to.be.closeTo(box.width, 0.5);
-      for (const [at, f] of [[0, 0], [50, 0.5], [100, 1]]) {
-        tr.position.setValue(at);
-        await until(() => track.style.getPropertyValue('--f') === String(f));
-        const k = knob.getBoundingClientRect(), r = rail.getBoundingClientRect();
-        expect(k.left, `${at}%: left edge`).to.be.at.least(box.left - 0.5);
-        expect(k.right, `${at}%: right edge`).to.be.at.most(box.right + 0.5);
-        // time runs left to right in every direction: the thumb's centre is at f along the rail
-        expect(k.left + k.width / 2, `${at}%: centre`).to.be.closeTo(r.left + r.width * f, 1);
-      }
-      // the rail ends half a thumb in from each side
-      const k = knob.getBoundingClientRect(), r = rail.getBoundingClientRect();
-      expect(r.left - box.left).to.be.closeTo(k.width / 2, 0.5);
-      expect(box.right - r.right).to.be.closeTo(k.width / 2, 0.5);
-      sc.transport = null;
-    });
-  }
-
-  it('a click at the rail end seeks to the end, and on the inset before it to 0', async () => {
-    const tr = transport(), sc = mk('<div style="inline-size:300px;margin:20px"><x3-player-scrubber></x3-player-scrubber></div>').firstChild;
-    sc.transport = tr;
-    await until(() => sc.shadowRoot?.querySelector('.rail'));
-    const r = sc.shadowRoot.querySelector('.rail').getBoundingClientRect(), y = r.top + r.height / 2, box = sc.getBoundingClientRect();
-    await click(r.right, y);
-    expect(await until(() => tr.position.getValue() > 99)).to.equal(true);
-    await click(box.left + 2, y);
-    expect(await until(() => tr.position.getValue() === 0)).to.equal(true);
-    await click(r.left + r.width / 2, y);
-    expect(await until(() => Math.abs(tr.position.getValue() - 50) < 1)).to.equal(true);
-    sc.transport = null;
   });
 });

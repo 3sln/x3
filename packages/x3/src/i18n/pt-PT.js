@@ -15,13 +15,6 @@ const PT = {
     Dismiss: 'Ignorar',
     "Couldn't save your answer. Try again.": 'Não foi possível guardar a sua resposta. Tente novamente.',
   },
-  'x3.audiobook': {
-    "Can't play this book right now.": "Não é possível reproduzir este livro agora.",
-    "Cancel download": "Cancelar transferência",
-    "Download": "Transferir",
-    "Downloading {percent}": "A transferir {percent}",
-    "Resume download": "Retomar transferência",
-  },
   'x3.command-palette': {
     '{keys} adds a shortcut to the highlighted command': '{keys} adiciona um atalho ao comando realçado',
   },
@@ -142,10 +135,6 @@ const PT = {
     'enter a number of {max} or less': 'introduza um número menor ou igual a {max}',
     'enter a number of {min} or more': 'introduza um número maior ou igual a {min}',
     'still searching…': 'ainda a pesquisar…',
-  },
-  'x3.player-controls': {
-    Pause: 'Pausa',
-    'Sleep timer': 'Temporizador de suspensão',
   },
   'x3.preferences': {
     'All preferences reset': 'Todas as definições repostas',

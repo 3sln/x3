@@ -40,6 +40,7 @@ Claude subagents.
 4. [ ] **P3 — Nook** rebuilt on core + compositions.
 5. [x] **P4 — `@3sln/audiobook` + `<x3-audiobook>`**, implemented in x3 from tomo's streaming and
    download logic (maintainer 2026-12-10); tomo and storia keep their own players until the maintainer says otherwise.
+   Since moved to 3sln/wme; x3's copy is deleted (P5.97).
 6. [!] **P5 — Deck demo review → publish** — needs maintainer.
 7. [!] **P6 — App migrations** — needs maintainer, per app.
 
@@ -4735,6 +4736,13 @@ go-ahead.
   - **Decision (D552):**  budgets: player-controls 6.43 -> 5.09 KB (6,423 -> 5,084 B, -1,339: the commands dropped); audiobook 3.79 -> 4.2 KB (3,784 -> 4,191 B, +407: its own transport row and the `media-session` opt-in). Net -932 B. Core unchanged (44,325 B).
   - **Gates:** lint ok; size ok; build ok; audiobook package node 33 / Bun 33 passed; x3 node 384 passed, Bun 384 passed; DOM Chromium 2002 passed, 0 failed; Firefox 1973 passed, 1 failed, 25 skipped. The Firefox failure is `app-context-flags.test.js` "focus (4) beats manual (2) beats visible (1) on one key" (a visibility observer under full-run load; no player code on its path); the file alone in Firefox passed 3 of 3.
   - **For wme:** drop the `data-command` buttons in wme-transport and call the player directly (`play`/`pause`/`skipBy`); don't attach commands by default (`controls.attach` no longer exists); if the wme element should own the lock screen, call `controls.session(player, {metadata})` only when the app opts in (an attribute like the audiobook's `media-session`). An app that wants keys registers its own `player.*` commands for the player it chooses (Player controls card).
+- [x] **P5.97 x3 deletes its media code; it lives in wme.** The maintainer, after P5.96: "Why were the player commands in x3 anyway, seems like they would've been in wme... what else are we mixing between the projects that shouldn't be?", and on the proposal to move the media code to wme: "Okay." wme took everything over in its W15 (wme `51a2cb7`: `<wme-scrubber>`, `@3sln/wme-player/media-element`, one media session in `@3sln/wme-player/session`, its own copies of the 15 player strings) and imports nothing from these modules any more; its lint fails any import of them. Scope: deletions only. Commit: see branch.
+  - **Decision (D553):**  x3 ships no media code. `@3sln/x3/player-controls` (`<x3-player-scrubber>`, the speed radios, the `<audio>` transport adapter, the media session), `@3sln/x3/audiobook` (`<x3-audiobook>`) and the `@3sln/audiobook` workspace package (the DOM-free engine, with `offlineKey`/`MEDIA_CACHE`) are deleted, with no alias, shim or re-export; they live in 3sln/wme. The maintainer: "Why were the player commands in x3 anyway, seems like they would've been in wme... what else are we mixing between the projects that shouldn't be?" and then "Okay." **Why:** x3 is the design system and the app chrome every 3sln app shares; playing media is a domain, and keeping half of it in x3 split one feature across two repos (wme had to work around x3's player commands and labels in P5.95 and P5.96). **Alternatives:** keep the scrubber in x3 as a generic range control (nothing but wme uses it; wme owns its look).
+  - **Deleted:** `packages/x3/src/compositions/{player-controls,audiobook}/`; the `./player-controls` and `./audiobook` exports and the `@3sln/audiobook` dependency in `packages/x3/package.json`; their size entries and the player-controls external in `.size-limit.mjs`; their alternatives in the composition pattern of `scripts/lint-imports.mjs`; `packages/audiobook` whole, with its place in the root `test`, `size` and `lint` scripts, the deck's dependency and `bun.lock` (the root `workspaces` glob `packages/*` needs no change); the `x3.player-controls` and `x3.audiobook` scopes in `src/i18n/source.js`, all 24 catalogues and the template (`bun run i18n`: 372 messages); the cards `deck/{player-controls,audiobook}.md`, their demos and their rows in `deck/overview.md`; the layout lines in AGENTS.md and CONTRIBUTING.md and the README's mention. `--x3-scrubber-halo` was only ever set and read inside the scrubber's own CSS, so it went with it; `--x3-accent-progress`, `--x3-accent-graphic`, `--x3-line-strong`, `--x3-surface-inverse`, `--x3-fg-inverse` and `--x3-hit` stay (wme reads them).
+  - **Tests:** deleted `test/dom/{player-controls,player-controls-plain,audiobook}.test.js` and `test/node/player-controls.test.mjs` (wme ported the scrubber and session tests in W15.7); the player-controls import, tag, driver and session check in `drivers.test.js`; the player-controls and audiobook demos in `shadow-rtl.test.js`; in `library-seams.test.js` "player views speak the language of their element" and "the scrubber thumb fits at both ends" with their transport helper (focusTo, uiOf/componentSheet and the busy button stay).
+  - **Kept, on purpose:** general uses of the words. Commands, nook and app-context-flags cards and tests use `player.*` as an example app's command and flag names (an app's own commands, not x3's); the nook-touch demo, app search demo and complex-views data are an "audiobook app" as sample content; `derive.js` describes `--x3-accent-progress`/`--x3-accent-graphic` as for scrubbers and progress bars (true of any app's); storia's theme comment mentions its book player; the lucide and material `media` icon shards (semantic play/pause glyphs any app uses); `ui.i18n.duration`; `ui.gesture.drag`'s horizontal claim. DEVLOG history is unchanged.
+  - **Decision (D554):**  budgets: the shared catalogue limit 10.2 -> 9 KB (the largest now ru 8,922 B, was about 9,380 B; every catalogue 0.3-0.46 KB smaller). The player-controls (5.09 KB) and audiobook (4.2 KB) entries and `@3sln/audiobook` (4.9 KB) are gone with their code. Core (44,325 B), SSR (11,613 B) and every other entry unchanged.
+  - **Gates:** `bun run lint` ok; `bun run size` ok; `bun run build` ok (35 cards); `bun run test` (now x3 only): node 378 passed, Bun 378 passed; DOM Chromium 1920 passed, 0 failed; Firefox 1892 passed, 0 failed, 25 skipped (67 files each; WebKit unavailable locally). No flaky reruns needed.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
 - [!] **P6.3 — donki** (desktop, grading takeover). Needs maintainer.
@@ -7549,6 +7557,16 @@ page flow; accent overuse broke "one accent per screen".
 (Recorded in the P5.96 item block.)
 - [ ] **Signed off** (@raystubbs)
 
+### D553 — P5.97: x3 ships no media code. `@3sln/x3/player-controls` (`<x3-player-scrubber>`, the speed …
+**Decision**: x3 ships no media code. `@3sln/x3/player-controls` (`<x3-player-scrubber>`, the speed radios, the `<audio>` transport adapter, the media session), `@3sln/x3/audiobook` (`<x3-audiobook>`) and the `@3sln/audiobook` workspace package (the DOM-free engine, with `offlineKey`/`MEDIA_CACHE`) are deleted, with no alias, shim or re-export; they live in 3sln/wme. The maintainer: "Why were the player commands in x3 anyway, seems like they would've been in wme... what else are we mixing between the projects that shouldn't be?" and then "Okay." **Why:** x3 is the design system and the app chrome every 3sln app shares; playing media is a domain, and keeping half of it in x3 split one feature across two repos (wme had to work around x3's player commands and labels in P5.95 and P5.96). **Alternatives:** keep the scrubber in x3 as a generic range control (nothing but wme uses it; wme owns its look).
+(Recorded in the P5.97 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D554 — P5.97: budgets: the shared catalogue limit 10.2 -> 9 KB (the largest now ru 8,922 B, was about …
+**Decision**: budgets: the shared catalogue limit 10.2 -> 9 KB (the largest now ru 8,922 B, was about 9,380 B; every catalogue 0.3-0.46 KB smaller). The player-controls (5.09 KB) and audiobook (4.2 KB) entries and `@3sln/audiobook` (4.9 KB) are gone with their code. Core (44,325 B), SSR (11,613 B) and every other entry unchanged.
+(Recorded in the P5.97 item block.)
+- [ ] **Signed off** (@raystubbs)
+
 ---
 
 ## Findings
@@ -7610,9 +7628,10 @@ Not ours to fix here; file or note, never edit the sibling repo.
   focus over clips), a selection bar element docked above `--x3-keyboard-inset`, a margin-mark layer for text editors
   (anchors that follow paragraph geometry), and a `ui.color()` resolver for canvas waveforms (already listed above).
 - Register commands as WebMCP tools (P5.69): name, description, inputSchema from `toJSONSchema`, execute = invoke.
-- Audiobook (after P4): client-side parsing (m4b/moov chapters, faststart, fMP4/MSE streaming, LPF packages, ID3)
+- [x] ~~Audiobook (after P4): client-side parsing (m4b/moov chapters, faststart, fMP4/MSE streaming, LPF packages, ID3)
   when an app needs it (storia-player has it); bookmarks; the progress outbox and merge (tomo's ProgressStore) if a
-  second app wants it; a real service worker in the DOM suite; migrating tomo and storia onto it (P6, maintainer).
+  second app wants it; a real service worker in the DOM suite; migrating tomo and storia onto it (P6, maintainer).~~
+  Done elsewhere: the audiobook moved to 3sln/wme (its W1-W15), and x3's copy is deleted (P5.97).
 
 ### D337 — P5.52: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer …
 **Decision**: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer or a dialog, inert behind the scrim, own surface keys dead while a modal is open, `overLayers` keys still work). **Why not done:** it removes the nook scope's `layer` mode (P5.42), which the guide's practice nook, the nook scope tests and `nook.scope(..., {layer})` build on; it needs a decision on the guide (practice items would need another host) before it is safe. **Observed today:** a modal with a nook scope re-hosts the overlay into the dialog and the handle is placed against the dialog's box; a plain modal hides the handle (nook off).

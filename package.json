@@ -21,9 +21,9 @@
   "scripts": {
     "dev": "bun run --cwd deck dev",
     "build": "bun run --cwd deck build",
-    "test": "bun run --cwd packages/audiobook test && bun run --cwd packages/x3 test",
-    "size": "bun run --cwd packages/audiobook size && bun run --cwd packages/x3 size",
-    "lint": "bun run --cwd packages/audiobook lint && bun run --cwd packages/x3 lint",
+    "test": "bun run --cwd packages/x3 test",
+    "size": "bun run --cwd packages/x3 size",
+    "lint": "bun run --cwd packages/x3 lint",
     "bake": "bun run --cwd packages/x3 bake",
     "i18n": "bun run --cwd packages/x3 i18n"
   }

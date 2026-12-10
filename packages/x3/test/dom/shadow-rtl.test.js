@@ -18,8 +18,6 @@ import i18nDemo from '../../../../deck/demos/i18n.js';
 import icons from '../../../../deck/demos/icons.js';
 import installDemo from '../../../../deck/demos/install.js';
 import keymapDemo from '../../../../deck/demos/keymap.js';
-import playerControls from '../../../../deck/demos/player-controls.js';
-import audiobookDemo from '../../../../deck/demos/audiobook.js';
 import menu from '../../../../deck/demos/menu.js';
 import motion from '../../../../deck/demos/motion.js';
 import nook from '../../../../deck/demos/nook.js';
@@ -42,7 +40,7 @@ import tourDemo from '../../../../deck/demos/tour.js';
 import toolbar from '../../../../deck/demos/toolbar.js';
 import tooltip from '../../../../deck/demos/tooltip.js';
 
-const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keymap: keymapDemo, 'player-controls': playerControls, audiobook: audiobookDemo, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
+const DEMOS = {commands, 'app-context-flags': appContextFlags, 'complex-views': complexViews, dialog, gesture, i18n: i18nDemo, icons, install: installDemo, keymap: keymapDemo, menu, motion, nook, 'nook-desktop': nookDesktop, 'nook-touch': nookTouch, 'nook-lab': nookLab, 'place-basic': placeBasic,
   'command-palette': commandPalette, pick, popover, 'theme-playground': themePlayground, toast, tour: tourDemo, tokens, tooltip, toolbar, 'app-search': appSearch, 'adaptive-fields': adaptiveFields, select: selectDemo, preferences: preferencesDemo, feedback: feedbackDemo};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

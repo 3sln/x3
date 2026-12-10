@@ -26,18 +26,6 @@
       "other": null
     }
   },
-  "x3.audiobook": {
-    "Can't play this book right now.": null,
-    "Cancel download": null,
-    "Chapters": null,
-    "Download": null,
-    "Downloading {percent}": null,
-    "On this device": null,
-    "Remove from this device": null,
-    "Resume download": null,
-    "Try again": null,
-    "{time} left": null
-  },
   "x3.command-palette": {
     "Add shortcut": null,
     "Command palette": null,
@@ -377,31 +365,6 @@
       "one": null,
       "other": null
     }
-  },
-  "x3.player-controls": {
-    "Back {#} seconds": {
-      "one": null,
-      "other": null
-    },
-    "End of chapter": null,
-    "Forward {#} seconds": {
-      "one": null,
-      "other": null
-    },
-    "Next chapter": null,
-    "Nothing is loaded": null,
-    "Off": null,
-    "Pause": null,
-    "Play": null,
-    "Previous chapter": null,
-    "Seek": null,
-    "Sleep timer": null,
-    "Speed": null,
-    "{#} minutes": {
-      "one": null,
-      "other": null
-    },
-    "{current} of {total}": null
   },
   "x3.preferences": {
     "All preferences reset": null,
