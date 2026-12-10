@@ -658,7 +658,7 @@ describe('x3-nook-frame: keymap', () => {
       const t = await until(() => rows(f).find(r => r.dataset.name === 'k.save')) && rows(f).find(r => r.dataset.name === 'k.save'), b = t.getBoundingClientRect();
       t.dispatchEvent(new MouseEvent('contextmenu', {clientX: b.left + 8, clientY: b.top + 8, bubbles: true, composed: true, cancelable: true}));
       const m = await until(() => menuOf(f).querySelector('x3-menu.cm')?.open) && menuOf(f).querySelector('x3-menu.cm');
-      const items = [...m.querySelectorAll(':scope > [role=menuitem]')].map(b => b.querySelector('span').textContent);
+      const items = [...m.querySelectorAll(':scope > [role=menuitem]:not(.bk)')].map(b => b.querySelector('span').textContent); // Back is a menuitem once the menu's toggle has run (a later task than :popover-open): it is no action
       f.close();
       await until(() => !menuOf(f).open);
       return items;
