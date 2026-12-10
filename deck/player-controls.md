@@ -61,11 +61,14 @@ Options people set:
 - `skip`: the step and big step in seconds, default `[10, 30]`.
 - `keys`: `false`, or per-verb keys such as `{toggle: ['Space']}`.
 
+The labels (Play, Speed, …) are in the language of the element the player is attached for: pass `element` in the options (`controls.attach(transport, {element: playerElement})`), so a player inside `lang="de"` speaks German in an English page. The scrubber and the radios pass themselves. Passing only `element` keeps the other options as they are. Without one, labels follow the document.
+
 In `controls.session(transport, {policy: 'chapter'})`, the policy makes the previous and next buttons move between chapters; the default skips by seconds, which suits an audiobook that is one long track. `metadata: s => ({title, artist, artwork})` sets what the lock screen shows.
 
 ## Gotchas
 
 - A page has one OS media session: starting a new one disposes the old.
+- The scrubber's rail is inset half the thumb (0.5rem) from each side, so the thumb stays inside it at 0 and 100%; pad an "elapsed / left" row by the same 0.5rem to line up with the rail's ends.
 - Time runs left to right in right-to-left pages too: keep the transport row and an "elapsed / total" readout left to right (`direction: ltr; unicode-bidi: isolate`).
 - On a phone, show the speed as one button that opens a [menu](./?c=%2Fmenu.md) rather than a row of radios, as the demo does.
 - To keep a speed across sessions, store it in a [preference](./?c=%2Fpreferences.md) and set the transport from it.

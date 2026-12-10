@@ -11,3 +11,5 @@ export {registerSet as registerIconSet, define as defineIcon} from './icons-regi
 export {fillMenu} from './menu.js';
 export {all, any, not, holds, chips, compare, toData} from './flags.js';
 export {localStore, memoryStore} from './stores.js';
+export {focusTo} from './focus.js';
+export {uiOf} from './popover.js';

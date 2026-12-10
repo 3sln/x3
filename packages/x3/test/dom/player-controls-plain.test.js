@@ -44,7 +44,7 @@ const mount = async (tr, {dir = 'ltr', attrs = ''} = {}) => {
   s.transport = tr;
   await sleep(20);
   const track = s.shadowRoot.querySelector('.track');
-  return {s, track, r: track.getBoundingClientRect()};
+  return {s, track, r: track.getBoundingClientRect(), rail: s.shadowRoot.querySelector('.rail').getBoundingClientRect()};
 };
 
 describe('player controls with no options', () => {
@@ -135,7 +135,7 @@ describe('player controls with no options', () => {
 
     it('rtl: time runs left to right (taps and arrows are not mirrored)', async () => {
       const tr = fake({duration: 100, position: 50});
-      const {track, r} = await mount(tr, {dir: 'rtl'});
+      const {track, rail: r} = await mount(tr, {dir: 'rtl'}); // a quarter along the rail (inset half a thumb from the track)
       await tap(r.left + r.width / 4, r.top + r.height / 2);
       expect(tr.calls[0][1]).to.be.closeTo(25, 1);
       track.focus();

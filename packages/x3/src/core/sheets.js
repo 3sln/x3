@@ -53,6 +53,7 @@ const NORM = `@layer x3.norm{
 //  Native popovers (SSR / no-JS menus): a float surface; anchored with CSS where supported.
 //  Prose recipe: descriptions, markdown cards, manuscript. Not a utility class.
 //  SSR icons: same look as <x3-icon> without JS.
+//  Busy (aria-busy=true on a role class): dimmed with a progress cursor, still focusable; nothing moves; a dashed border in forced colours.
 //  Forced colors: boundaries and states that were drawn with shadow or tint.
 const BASE = `@layer x3.base{
   ${densityCss()}
@@ -90,6 +91,7 @@ const BASE = `@layer x3.base{
   :where(.x3-round){border-radius:var(--x3-radius-full);}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-pressed=true]){background-color:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain):is(:disabled,[aria-disabled=true])){opacity:.45;cursor:not-allowed;}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain)[aria-busy=true]){opacity:.7;cursor:progress;}
   :where(.x3-tone-danger){color:var(--x3-danger-text);}
 
   :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],[type=submit]),select,textarea){
@@ -170,6 +172,7 @@ const BASE = `@layer x3.base{
   @media (forced-colors:active){
     :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger){border:1px solid ButtonText;}
     :where(.x3-plain){color:LinkText;}
+    :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-busy=true]){border-style:dashed;}
     :where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true],[aria-selected=true]){
       forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}
     :where(dialog,[popover]:not(${X3_HOSTS})){border:1px solid CanvasText;}

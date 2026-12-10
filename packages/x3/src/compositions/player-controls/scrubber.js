@@ -21,22 +21,18 @@ import {place} from '../../core/place.js';
 import {uiOf, driverOf} from '../../internal/driver.js';
 import {snapshot, loaded} from './transport.js';
 
-/** Media-scope chrome text for the scrubber's own labels. */
-const text = (ui, f) => ui.i18n.text(ui.doc.documentElement, f, 'x3.player-controls');
-
 export const SCRUBBER_CSS = `
-:host{display:block;padding-inline:.5rem}
-.track{position:relative;display:flex;align-items:center;block-size:var(--x3-hit,2.75rem);cursor:pointer;touch-action:pan-y;outline:none;user-select:none;direction:ltr}
-.rail,.fill{position:absolute;border-radius:999px}
-.track{--k:.5rem}
-.rail,.fill{mask:radial-gradient(circle at var(--c,100%) 50%,#0000 calc(var(--k) + 3px),#000 calc(var(--k) + 3.5px))}
-.rail{inset-inline:0;block-size:.2rem;background:var(--x3-line-strong);--c:var(--p)}
-.fill{inset-inline-start:0;inline-size:var(--p);block-size:.4rem;background:var(--x3-accent-progress)}
-.knob{position:absolute;inset-inline-start:var(--p);inline-size:1rem;block-size:1rem;margin-inline-start:-.5rem;border-radius:50%;background:var(--x3-accent-progress);
+:host{display:block}
+.track{position:relative;display:flex;align-items:center;block-size:var(--x3-hit,2.75rem);cursor:pointer;touch-action:pan-y;outline:none;user-select:none;direction:ltr;--k:.5rem;--at:calc(var(--k) + (100% - 2 * var(--k)) * var(--f,0))}
+.rail,.fill{position:absolute;border-radius:999px;mask:radial-gradient(circle at var(--c,100%) 50%,#0000 calc(var(--r) + 3px),#000 calc(var(--r) + 3.5px))}
+.track{--r:var(--k)}
+.rail{inset-inline:var(--k);block-size:.2rem;background:var(--x3-line-strong);--c:calc(var(--f,0) * 100%)}
+.fill{inset-inline-start:var(--k);inline-size:calc(var(--at) - var(--k));block-size:.4rem;background:var(--x3-accent-progress)}
+.knob{position:absolute;inset-inline-start:var(--at);inline-size:calc(2 * var(--k));block-size:calc(2 * var(--k));margin-inline-start:calc(-1 * var(--k));border-radius:50%;background:var(--x3-accent-progress);
   box-shadow:0 0 0 3px var(--x3-scrubber-halo,#0000);transition:scale calc(.12s * var(--x3-motion-scale,1))}
 .track:focus-visible .knob{outline:var(--x3-focus-width,2px) solid var(--x3-focus);outline-offset:2px}
 :host(:state(dragging)) .knob{scale:1.3}
-:host(:state(dragging)) .track{--k:.65rem}
+:host(:state(dragging)) .track{--r:.65rem}
 .tip{margin:0;border:0;inset:auto;overflow:visible;pointer-events:none;padding:.25rem .4rem;border-radius:var(--x3-radius-2,4px);direction:ltr;
   font:600 var(--x3-text-xs,.75rem)/1 var(--x3-font-mono,monospace);font-variant-numeric:tabular-nums;background:var(--x3-surface-inverse);color:var(--x3-fg-inverse)}
 .tip[data-hover]{font-weight:500;opacity:.85}
@@ -49,7 +45,7 @@ export function makeScrubber(win) {
     #internals = this.attachInternals?.();
     #ui = null;
     #tr = null; #watch = []; #queued = false; #held = null;
-    #track; #tip; #off = []; #preview = null; #drag = null; #dragging = false;
+    #track; #tip; #knob; #off = []; #preview = null; #drag = null; #dragging = false;
     #aria = new Map(); #ariaAt = 0; #seen = null; #max = null; #force = true; #settle = 0; #fine = true; #pct = '';
     /** Milliseconds between ARIA value updates while the position only ticks (input, jumps, focus and pauses update at once). */
     ariaInterval = 15000;
@@ -68,7 +64,7 @@ export function makeScrubber(win) {
     /** Repaint once per batch of cell changes (a media event sets several). */
     #bind() {
       this.#watch.splice(0).forEach(f => f?.());
-      this.#held?.(); this.#held = this.#tr ? driverOf('player-controls', this)?.attach(this.#tr) : null;
+      this.#held?.(); this.#held = this.#tr ? driverOf('player-controls', this)?.attach(this.#tr, {element: this}) : null;
       const tr = this.#tr, paint = () => { if (!this.#queued) { this.#queued = true; queueMicrotask(() => { this.#queued = false; if (this.isConnected) this.#paint(); }); } };
       if (tr) this.#watch = ['position', 'duration', 'title'].map(k => tr[k]?.onDirty?.(paint));
     }
@@ -83,7 +79,7 @@ export function makeScrubber(win) {
         const root = this.attachShadow({mode: 'open'});
         root.adoptedStyleSheets = [...ui.css.shadow, driver?.css.scrubber].filter(Boolean);
         const mk = (cls, tag = 'span') => Object.assign(win.document.createElement(tag), {className: cls, part: cls});
-        const rail = mk('rail'), fill = mk('fill'), knob = mk('knob'), tip = this.#tip = mk('tip');
+        const rail = mk('rail'), fill = mk('fill'), knob = this.#knob = mk('knob'), tip = this.#tip = mk('tip');
         tip.setAttribute('popover', 'manual');
         tip.setAttribute('aria-hidden', 'true'); // the slider's value is the one announcement
         const track = this.#track = mk('track', 'div');
@@ -144,8 +140,13 @@ export function makeScrubber(win) {
       const s = this.#state(), lo = s.min ?? 0, hi = s.max ?? 100;
       return hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : 0;
     }
+    /** The rail's ends in client x: inset from the track by half the thumb, so the thumb fits at 0 and 100%. */
+    #rail() {
+      const r = this.#track.getBoundingClientRect(), k = this.#knob.offsetWidth / 2;
+      return {left: r.left + k, width: Math.max(0, r.width - 2 * k)};
+    }
     #at(x) {
-      const s = this.#state(), r = this.#track.getBoundingClientRect(), lo = s.min ?? 0, hi = s.max ?? 100;
+      const s = this.#state(), r = this.#rail(), lo = s.min ?? 0, hi = s.max ?? 100;
       return lo + Math.max(0, Math.min(1, (x - r.left) / (r.width || 1))) * (hi - lo);
     }
     #fmt(x) { return this.#ui.i18n.duration(this, x); }
@@ -189,14 +190,14 @@ export function makeScrubber(win) {
       const s = this.#state(), track = this.#track;
       if (!s || !track) return;
       const lo = s.min ?? 0, hi = s.max ?? 100, now = Number(s.value) || 0, v = this.#preview ?? now;
-      const pct = `${this.#frac(v) * 100}%`;
-      if (this.#pct !== pct) { this.#pct = pct; track.style.setProperty('--p', pct); }
+      const f = String(this.#frac(v));
+      if (this.#pct !== f) { this.#pct = f; track.style.setProperty('--f', f); }
       if (this.#dragging && this.#preview != null) {
-        const r = track.getBoundingClientRect();
+        const r = this.#rail();
         this.#tipAt(v, r.left + r.width * this.#frac(v), false);
       }
       setState(this.#internals, 'disabled', !s.enabled);
-      this.#attr('aria-label', this.getAttribute('label') || text(this.#ui, t => t('Seek')));
+      this.#attr('aria-label', this.getAttribute('label') || this.#ui.i18n.text(this, t => t('Seek'), 'x3.player-controls'));
       this.#attr('aria-valuemin', lo); this.#attr('aria-valuemax', hi); this.#attr('aria-disabled', !s.enabled);
       const jump = this.#seen == null || Math.abs(now - this.#seen) > 3;
       this.#seen = now;
@@ -212,7 +213,7 @@ export function makeScrubber(win) {
       this.#force = false; this.#max = hi; this.#ariaAt = win.performance.now(); this.#seen = now;
       win.clearTimeout(this.#settle);
       this.#attr('aria-valuenow', Math.round(now));
-      this.#attr('aria-valuetext', text(this.#ui, t => t('{current} of {total}', {current: this.#fmt(now), total: this.#fmt(hi)})));
+      this.#attr('aria-valuetext', this.#ui.i18n.text(this, t => t('{current} of {total}', {current: this.#fmt(now), total: this.#fmt(hi)}), 'x3.player-controls'));
     }
   };
 }

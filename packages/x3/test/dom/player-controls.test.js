@@ -327,7 +327,7 @@ describe('<x3-player-scrubber>', () => {
 
   it('rtl: time still runs left to right (rail, taps, knob and keys are not mirrored)', async () => {
     const {s} = await mount('<div dir="rtl"><x3-player-scrubber style="width:400px"></x3-player-scrubber></div>');
-    const track = s.shadowRoot.querySelector('.track'), rr = track.getBoundingClientRect();
+    const track = s.shadowRoot.querySelector('.track'), rr = s.shadowRoot.querySelector('.rail').getBoundingClientRect(); // the rail: inset half a thumb from the track
     await mouse('down', rr.left + rr.width * 0.25, rr.top + rr.height / 2);
     await mouse('up', rr.left + rr.width * 0.25, rr.top + rr.height / 2);
     await sleep(60);
@@ -592,9 +592,9 @@ describe('<x3-player-scrubber>: ARIA value updates', () => {
     await mk();
     expect(track.getAttribute('aria-valuenow')).to.equal('30');
     expect(track.getAttribute('aria-valuetext')).to.equal('0:30 of 10:00');
-    const fill0 = track.style.getPropertyValue('--p');
+    const fill0 = track.style.getPropertyValue('--f');
     for (const v of [31, 32, 33, 34]) { pos.setValue(v); await sleep(25); }
-    expect(track.style.getPropertyValue('--p'), 'the visual position follows every tick').to.not.equal(fill0);
+    expect(track.style.getPropertyValue('--f'), 'the visual position follows every tick').to.not.equal(fill0);
     expect(muts, 'no aria-* attribute written, not even unchanged ones').to.deep.equal([]);
     expect(track.getAttribute('aria-valuenow')).to.equal('30');
   });

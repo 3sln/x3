@@ -50,9 +50,8 @@ ${P}:state(sheet) .x3fb-top>button{display:none}
 .x3fb-box{position:sticky;inset-block-end:0;z-index:1}
 .x3fb textarea{flex:1;min-inline-size:0;min-block-size:var(--x3-control-h);max-block-size:calc(min(var(--x3-vv-height,100dvh),100dvh - var(--x3-keyboard-inset)) * .4);
   padding:calc((var(--x3-control-h) - 1lh) / 2) var(--x3-space-1);border:0;outline:0;background:none;resize:none;overflow-y:auto;field-sizing:content}
-.x3fb-send[data-busy]{opacity:1;cursor:progress}
-.x3fb-send[data-busy]>x3-icon{opacity:0}
-.x3fb-send[data-busy]::before{content:"";position:absolute;inset:30%;border:2px solid;border-inline-end-color:transparent;border-radius:50%;animation:x3fb-spin 1s linear infinite}
+.x3fb-send[aria-busy=true]>x3-icon{opacity:0}
+.x3fb-send[aria-busy=true]::before{content:"";position:absolute;inset:30%;border:2px solid;border-inline-end-color:transparent;border-radius:50%;animation:x3fb-spin 1s linear infinite}
 @keyframes x3fb-spin{to{rotate:1turn}}
 @media (prefers-reduced-motion:reduce){.x3fb-send::before{animation:none}}
 :dir(rtl) .x3fb-send x3-icon{scale:-1 1}
@@ -204,7 +203,7 @@ export function mount(ui, o, api) {
     more.hidden = !hasContent();
     text.readOnly = busy;
     form.setAttribute('aria-busy', String(busy));
-    send.toggleAttribute('data-busy', busy);
+    if (busy) send.setAttribute('aria-busy', 'true'); else send.removeAttribute('aria-busy');
     send.setAttribute('aria-disabled', String(busy || !text.value.trim()));
     // a sheet holding a draft stays in front of the person: a press on its scrim does not close it (Escape, Back and the grip do)
     pop.toggleAttribute('data-x3-keep-open', sheetMode() && hasContent());
