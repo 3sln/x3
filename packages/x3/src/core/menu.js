@@ -114,7 +114,7 @@ export function makeMenu(win, Popover) {
       }
       if (quiet) return;
       if (this.presentation === 'sheet') super.opened();
-      else focusTo(this.items[0], {preventScroll: true});
+      else this.focusInside || focusTo(this.items[0], {preventScroll: true});
     }
 
     #owns = e => e.composedPath().find(isMenu) === this;

@@ -351,10 +351,10 @@ describe('nook tour: app steps', function () {
     expect(await until(r.showing)).to.equal(true);
     expect(r.title()).to.equal('Sleep timer lives here');
     expect(r.menu().open, 'the tour opened the menu').to.equal(true);
-    const tile = r.menu().querySelector('.tile[data-name="t.sleep"]'), c = centre(tile);
-    await frames(3);
-    const top = r.topAt(c.x, c.y);
-    expect(top.getAttribute?.('part'), 'the tile is in a spotlight').to.equal('hole');
+    const tile = r.menu().querySelector('.tile[data-name="t.sleep"]');
+    const spot = () => { const p = centre(tile); return r.topAt(p.x, p.y)?.getAttribute?.('part'); }; // null while the menu is still moving into place
+    expect(await until(() => spot() === 'hole'), 'the tile is in a spotlight').to.equal(true);
+    const c = centre(tile);
     const ring = r.q('.x3tour-hole').getBoundingClientRect(), tr = tile.getBoundingClientRect();
     expect(ring.left <= tr.left && ring.right >= tr.right && ring.top <= tr.top && ring.bottom >= tr.bottom, 'the hole holds the tile').to.equal(true);
     await executeServerCommand('mouse', {type: 'click', ...c});
