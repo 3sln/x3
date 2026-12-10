@@ -39,15 +39,22 @@ const alias = {
   'pt-ao': ptPT, 'pt-cv': ptPT, 'pt-gw': ptPT, 'pt-mo': ptPT, 'pt-mz': ptPT, 'pt-st': ptPT, 'pt-tl': ptPT, 'pt-ch': ptPT, 'pt-lu': ptPT, 'pt-gq': ptPT,
   iw: 'he', in: 'id',
 };
-const keys = Object.fromEntries(Object.keys(shipped).map(k => [k.toLowerCase(), k]));
+const lower = map => Object.assign(Object.create(null), Object.fromEntries(Object.keys(map).map(k => [k.toLowerCase(), k])));
+const keys = lower(shipped);
 
-/** The shipped catalogue tag that serves `tag` (`zh-TW` -> `zh-Hant`, `es-MX` -> `es`), or undefined. */
-export const match = tag => {
+/** The key of a tag-keyed map (its keys lowercased: `ks`) that serves `tag` (`zh-TW` -> `zh-Hant`, `es-MX` -> `es`), or undefined. */
+const matchIn = (ks, tag) => {
   for (let t = String(tag ?? '').toLowerCase().replace(/_/g, '-'); t; t = t.slice(0, Math.max(0, t.lastIndexOf('-')))) {
-    const hit = keys[t] ?? alias[t];
+    const hit = ks[t] ?? ks[alias[t]?.toLowerCase()];
     if (hit) return hit;
   }
 };
+
+/** The shipped catalogue tag that serves `tag`, or undefined. */
+export const match = tag => matchIn(keys, tag);
+
+/** A library's loader map (`{de: () => import('./de.js')}`): the entry that serves `tag`, loaded, or undefined. */
+export const pick = (map, tag) => { const k = matchIn(lower(map), tag); return k && map[k](); };
 
 /** The catalogue module for `tag`, or undefined when none is shipped. */
 export default tag => {

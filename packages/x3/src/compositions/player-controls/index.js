@@ -11,13 +11,11 @@ import {makeScrubber, SCRUBBER_CSS} from './scrubber.js';
 import {mediaSession} from './session.js';
 import {loaded, snapshot, RATES} from './transport.js';
 import {playerCommands} from './commands.js';
+import {cell} from '../../internal/cells.js';
 
 export {fromMediaElement, loaded, snapshot, RATES} from './transport.js';
 export {mediaSession} from './session.js';
 export {KEYS, SCOPED_KEYS} from './commands.js';
-
-/** Media-scope chrome text. */
-const text = (ui, f) => ui.i18n.text(ui.doc.documentElement, f, 'x3.player-controls');
 
 /**
  * The transport's rate as a radio group inside `group`: role=radiogroup, one role=radio button per rate with
@@ -30,9 +28,8 @@ function radios(ui, group, tr, {rates = RATES, className = 'x3-quiet', label} = 
   let items = [], queued = false;
   group.setAttribute('role', 'radiogroup');
   const build = () => {
-    const root = ui.doc.documentElement;
-    group.setAttribute('aria-label', label ?? text(ui, t => t('Speed')));
-    items = rates.map(r => Object.assign(group.ownerDocument.createElement('button'), {type: 'button', className, value: r, textContent: `${ui.i18n.number(root, r)}×`, dir: 'auto'})); // dir=auto isolates each label: "1.25×" stays in order in RTL
+    group.setAttribute('aria-label', label ?? ui.i18n.text(group, t => t('Speed'), 'x3.player-controls'));
+    items = rates.map(r => Object.assign(group.ownerDocument.createElement('button'), {type: 'button', className, value: r, textContent: `${ui.i18n.number(group, r)}×`, dir: 'auto'})); // dir=auto isolates each label: "1.25×" stays in order in RTL
     items.forEach(b => b.setAttribute('role', 'radio'));
     group.replaceChildren(...items);
     paint();
@@ -63,24 +60,32 @@ function radios(ui, group, tr, {rates = RATES, className = 'x3-quiet', label} = 
  * The player-controls driver for `ui`. `attach(tr, o)` makes the transport's verbs commands (options as commands.js:
  * `prefix`, `when`, `focused`, `skip`, `rates`, `quick`, `keys`); the scrubber, the radios and the session attach their
  * transport themselves, with the defaults. Attachments of one transport share one registration (an `attach` with
- * options replaces the defaults); the commands go when the last is released. `session(tr, o)` is `mediaSession` bound
- * to it; `radios(group, tr, o)` the speed. Each returns its release.
+ * options replaces the defaults); the commands go when the last is released. `o.element` is not an option of the
+ * registration: the labels follow the language of the latest held attachment's element (else the document's).
+ * `session(tr, o)` is `mediaSession` bound to it; `radios(group, tr, o)` the speed. Each returns its release.
  */
 export function install(ui) {
   return single('player-controls', ui, {}, () => {
-    const held = new Map(); // transport -> {n, off}
-    const attach = (tr, o) => {
+    const held = new Map(); // transport -> {n, off, els: the attachments' elements, at: Cell<the latest>}
+    const attach = (tr, {element, ...o} = {}) => {
       let h = held.get(tr), on = true;
-      if (!h) held.set(tr, h = {n: 0, off: playerCommands(ui, tr, o)});
-      else if (o) { h.off(); h.off = playerCommands(ui, tr, o); }
+      const opts = Object.keys(o).length ? o : undefined, at = () => h.at.setValue(h.els.at(-1) ?? null);
+      if (!h) { held.set(tr, h = {n: 0, els: [], at: cell(null)}); h.off = playerCommands(ui, tr, opts, h.at); }
+      else if (opts) { h.off(); h.off = playerCommands(ui, tr, opts, h.at); }
       h.n++;
-      return () => { if (on) { on = false; if (!--h.n) { h.off(); held.delete(tr); } } };
+      if (element) { h.els.push(element); at(); }
+      return () => {
+        if (!on) return;
+        on = false;
+        if (element) { h.els.splice(h.els.lastIndexOf(element), 1); at(); }
+        if (!--h.n) { h.off(); held.delete(tr); }
+      };
     };
     const both = (a, b) => () => { a(); b(); };
     return {
       attach,
       session: (tr, o) => both(mediaSession(ui, tr, o), attach(tr)),
-      radios: (group, tr, o) => both(radios(ui, group, tr, o), attach(tr)),
+      radios: (group, tr, o) => both(radios(ui, group, tr, o), attach(tr, {element: group})),
       css: {scrubber: sheet(ui, SCRUBBER_CSS)},
       dispose() { for (const h of held.values()) h.off(); held.clear(); },
     };

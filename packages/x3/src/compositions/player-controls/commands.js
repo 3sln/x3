@@ -16,6 +16,8 @@
 //   rates   [0.8, 1, 1.25, 1.5, 2]
 //   quick   {toggle: 99, seek: 85}   nook-strip priorities by verb (the rest stay out of the strip)
 //   keys    false | {toggle: [...]}  disable default keys, or override per verb
+// `at` is a Cell<Element> (the driver's: the element the transport is attached for): labels and formats follow its
+// language, so a player inside `lang="de"` says "Abspielen" in an English page. Without one, the document's.
 import {derive} from '../../internal/cells.js';
 import {loaded, RATES} from './transport.js';
 
@@ -30,11 +32,13 @@ export const SCOPED_KEYS = {
 };
 const SLEEP = ['off', '15', '30', 'chapter'];
 
-/** `text(tr => tr('Play'))` in the media scope as a cell: re-read after every i18n refresh. */
-const playerText = ui => f => ui.i18n.cell(ui.doc.documentElement, f, 'x3.player-controls');
-
-export function playerCommands(ui, tr, {prefix = 'player', when, focused, skip = [10, 30], rates = RATES, quick, keys = {}} = {}) {
-  const T = playerText(ui), root = ui.doc.documentElement;
+export function playerCommands(ui, tr, {prefix = 'player', when, focused, skip = [10, 30], rates = RATES, quick, keys = {}} = {}, at) {
+  const root = () => at?.getValue() ?? ui.doc.documentElement;
+  // `text(tr => tr('Play'))` in the media scope as a cell, read at `root()`: re-read after every i18n refresh and move
+  const T = f => {
+    const c = ui.i18n.cell(null, f);
+    return {...c, onDirty(fn) { const a = c.onDirty(fn), b = at?.onDirty(fn); return () => { a(); b?.(); }; }, getValue: () => ui.i18n.text(root(), f, 'x3.player-controls')};
+  };
   // a value that follows the locale (number formats): a text cell's notifications with our own read
   const local = read => ({...T(''), getValue: read});
   const back = n => T(t => t('Back {#} seconds', {count: n}).singular('Back {#} second'));
@@ -57,13 +61,13 @@ export function playerCommands(ui, tr, {prefix = 'player', when, focused, skip =
     {verb: 'forwardBig', priority: 59, label: fwd(skip[1]), icon: 'forward-skip', repeat: true, run: () => skipBy(skip[1])},
     {verb: 'seek', priority: 85, label: T(t => t('Seek')), icon: 'waveform', run: p => tr.seek(p.time),
       params: [{id: 'time', type: 'range', label: T(t => t('Seek')), min: 0, max: tr.duration, step: skip[0], bigStep: skip[1],
-        format: (s, el) => ui.i18n.duration(el ?? root, s), default: tr.position}]},
+        format: (s, el) => ui.i18n.duration(el ?? root(), s), default: tr.position}]},
     {verb: 'rate', priority: 80, label: T(t => t('Speed')), icon: 'speed', run: p => tr.setRate(Number(p.rate)),
       params: [{id: 'rate', type: 'choice', label: T(t => t('Speed')), default: tr.rate,
-        options: local(() => rates.map(r => ({value: r, label: `${ui.i18n.number(root, r)}×`})))}]},
+        options: local(() => rates.map(r => ({value: r, label: `${ui.i18n.number(root(), r)}×`})))}]},
   ];
   if (tr.setSleep) {
-    const label = v => ui.i18n.text(root, t => (v === 'off' ? t('Off') : v === 'chapter' ? t('End of chapter') : t('{#} minutes', {count: +v}).singular('{#} minute')), 'x3.player-controls');
+    const label = v => ui.i18n.text(root(), t => (v === 'off' ? t('Off') : v === 'chapter' ? t('End of chapter') : t('{#} minutes', {count: +v}).singular('{#} minute')), 'x3.player-controls');
     defs.push({verb: 'sleep', priority: 61, label: T(t => t('Sleep timer')), icon: 'timer', run: p => tr.setSleep(p.sleep),
       params: [{id: 'sleep', type: 'choice', label: T(t => t('Sleep timer')), default: derive([tr.sleep], s => s ?? 'off'),
         options: local(() => SLEEP.map(value => ({value, label: label(value)})))}]});

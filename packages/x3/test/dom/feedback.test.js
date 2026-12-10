@@ -259,7 +259,8 @@ describe('@3sln/x3/feedback', () => {
     await send(d);
     const b = sendBtn(d);
     expect(b.getAttribute('aria-disabled')).to.equal('true');
-    expect(b.hasAttribute('data-busy'), 'progress').to.equal(true);
+    expect(b.getAttribute('aria-busy'), 'progress').to.equal('true');
+    expect(getComputedStyle(b).cursor, 'the busy look').to.equal('progress');
     expect(getComputedStyle(b, '::before').content, 'a spinner').to.not.equal('none');
     expect($(d, 'form').getAttribute('aria-busy')).to.equal('true');
     b.click(); $(d, 'form').requestSubmit(); await sleep(20);

@@ -5,7 +5,7 @@
 // bundled its own) delegates to the first. Each document, an iframe included, gets its own
 // sheets because a constructed sheet can only be adopted by the realm that built it.
 import {LAYERS, tokensCss, registerProperties} from './tokens.js';
-import {normCss, baseCss} from './sheets.js';
+import {normCss, baseCss, componentCss} from './sheets.js';
 import {motion as sharedMotion, createMotion, animSheet, defineMotion} from './motion.js';
 import {createLayers} from './layers.js';
 import {trackViewport, setOverlayInset} from './viewport.js';
@@ -41,6 +41,7 @@ function build(doc, options) {
   if (existing) return existing; // the first call's options win
 
   const make = text => { const s = new win.CSSStyleSheet(); s.replaceSync(text); return s; };
+  const parts = new Map(); // css -> component sheet
   const disposers = [];
   registerProperties(win);
   ensureOrder(doc, options.nonce);
@@ -65,6 +66,8 @@ function build(doc, options) {
     app: String(options.app ?? 'app'),
     /** Tagged template (or plain string): a sheet built in THIS document's realm. Raw text, so CSS escapes survive. */
     sheet: (strings, ...values) => make(typeof strings === 'string' ? strings : String.raw(strings, ...values)),
+    /** A shared sheet for a component's shadow root (one per text), opening with x3's layer order. Don't mutate it. */
+    componentSheet: css => parts.get(css) ?? parts.set(css, make(componentCss(css))).get(css),
     breakpoints: BREAKPOINTS,
     /** `matchMedia` for the input queries: with `input: 'touch'` the pointer is a finger whatever the device really has. */
     mq,

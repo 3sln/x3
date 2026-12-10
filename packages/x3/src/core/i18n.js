@@ -1,7 +1,7 @@
 /**
  * i18n on the @3sln/bab contract. One chain per window, owned here:
  *
- *   app catalogues -> shipped x3 catalogue (lazy, matched by i18n/index.js) -> source text
+ *   app catalogues -> library catalogues (lazy, addLoader) -> shipped x3 catalogue (lazy, matched by i18n/index.js) -> source text
  *
  * Scopes are hierarchical: `x3.nook` is looked up as `x3.nook`, then
  * `x3`, then `''`, within each catalogue in turn. The locale comes from the
@@ -61,11 +61,14 @@ export const localeOf = (el, fallback = 'en') => {
  * @param {(locale: string) => Promise<object | undefined>} [o.shipped]  loads the shipped catalogue for a locale tag (undefined: none)
  * @param {(scope: string, id: string, locale: string) => void} [o.onMissing]  dev coverage hook
  * @param {string} [o.sourceLocale='en']  language whose source text is already right; never reported missing
+ * @param {(map: object, locale: string) => Promise<object | undefined>} [o.pick]  loads the entry of a loader's map that serves a locale
  */
-export function createI18n({shipped, onMissing, sourceLocale = 'en'} = {}) {
+export function createI18n({shipped, onMissing, sourceLocale = 'en', pick} = {}) {
   const apps = new Map(); // locale tag -> {c, priority, seq}[], kept in winning order
   let seq = 0;
   const loaded = new Map(); // locale tag -> catalogue | 'pending' | undefined (none shipped, or the load failed)
+  const libs = new Set(); // addLoader: {scope, load, got: Map(locale tag -> catalogue | 'pending' | undefined)}
+  let waiting = 0; // library loads in flight
   const translators = new Map();
   const watchers = new Set(); // [el, fn]: several per element
   const dirty = new Set(); // listeners of text cells: every refresh
@@ -84,17 +87,39 @@ export function createI18n({shipped, onMissing, sourceLocale = 'en'} = {}) {
       .then(() => api.refresh());
   };
 
+  // a failed load is forgotten, so the next lookup tries again; a loaded one refreshes what is shown
+  const fetch = (l, tag) => {
+    l.got.set(tag, 'pending');
+    waiting++;
+    Promise.resolve(tag)
+      .then(t => (typeof l.load === 'function' ? l.load(t) : pick?.(l.load, t)))
+      .then(
+        m => { l.got.set(tag, m && asCatalogue(m.default ?? m)); api.refresh(); },
+        () => l.got.delete(tag),
+      )
+      .finally(() => waiting--);
+  };
+
   const chain = locale => ({
     lookup(scope, id, category) {
       const scopes = scopeWalk(scope);
       const tags = localeWalk(locale);
       const sources = [];
       for (const t of tags) for (const e of apps.get(t) ?? []) sources.push(e.c);
-      const lang = tags[tags.length - 1];
-      if (lang !== sourceLocale) load(locale);
+      const lang = tags[tags.length - 1], own = lang !== sourceLocale;
+      let pending = false;
+      // library catalogues: below every app catalogue, each loaded the first time its scope needs this locale
+      for (const l of libs)
+        if (own && scopes.includes(l.scope)) {
+          if (!l.got.has(locale)) fetch(l, locale);
+          const c = l.got.get(locale);
+          if (c === 'pending') pending = true;
+          else if (c) sources.push(c);
+        }
+      if (own) load(locale);
       const s = loaded.get(locale);
-      const pending = s === 'pending';
-      if (s && !pending) sources.push(s);
+      pending ||= s === 'pending';
+      if (s && s !== 'pending') sources.push(s);
       for (const c of sources)
         for (const sc of scopes) {
           const found = c.lookup(sc, id, category);
@@ -146,6 +171,19 @@ export function createI18n({shipped, onMissing, sourceLocale = 'en'} = {}) {
         api.refresh();
       };
     },
+    /**
+     * Load a library's catalogues lazily: `load` is called the first time a locale is needed in `scope` (or a scope
+     * under it), once per locale tag, and resolves to the messages for that locale (a catalogue, or a module whose
+     * default is one; undefined for none). It is a function of the tag, or a map of tags to loaders (`{de: () =>
+     * import('./de.js')}`) matched as x3 matches its own (`es-MX` -> `es`, `zh-TW` -> `zh-Hant`). Until it settles the
+     * text falls back, then shown text refreshes. These catalogues sit below every `add`ed one. A failed load is tried
+     * again on the next lookup. Not called for the source language. Returns a disposer.
+     */
+    addLoader(scope, load) {
+      const l = {scope, load, got: new Map()};
+      libs.add(l);
+      return () => { if (libs.delete(l)) api.refresh(); };
+    },
     /** Replace the dev coverage hook `(scope, id, locale)`. */
     onMissing(fn) {
       missingHook = fn;
@@ -181,9 +219,9 @@ export function createI18n({shipped, onMissing, sourceLocale = 'en'} = {}) {
       watchers.add(w);
       return () => watchers.delete(w);
     },
-    /** Resolves when every shipped catalogue requested so far has settled. */
+    /** Resolves when every shipped and library catalogue requested so far has settled. */
     async ready() {
-      while ([...loaded.values()].includes('pending')) await new Promise(r => setTimeout(r, 0));
+      while (waiting || [...loaded.values()].includes('pending')) await new Promise(r => setTimeout(r, 0));
     },
     /** Format a number in `el`'s locale. */
     number: (el, n, opts) => new Intl.NumberFormat(localeOf(el), opts).format(n),
@@ -203,4 +241,5 @@ export function createI18n({shipped, onMissing, sourceLocale = 'en'} = {}) {
 }
 
 /** The window's chain. */
-export const i18n = createI18n({shipped: tag => import('../i18n/index.js').then(m => m.default(tag))});
+const index = () => import('../i18n/index.js');
+export const i18n = createI18n({shipped: tag => index().then(m => m.default(tag)), pick: (map, tag) => index().then(m => m.pick(map, tag))});

@@ -23,6 +23,7 @@ The theme generator ([Theming](./?c=%2Ftheming.md)) solves every colour token ag
 
 - **Colour is never the only signal.** Errors get an icon and words; a selected row also gets `aria-selected` and a check or weight change; chart series differ in lightness.
 - **Focus is always visible.** Never remove an outline without replacing it.
+- **Move focus with `focusTo(el, options)`** (from `@3sln/x3`) when your code moves it, for example after the focused element is removed. It rings only when the last input was a key; `{quiet: true}` never rings, for a container or heading focused so it is read out. Other options pass to `el.focus()`.
 - **Modals are native** `<dialog>.showModal()`: inert background, Escape, focus back to the opener. A danger confirmation focuses Cancel.
 - **Every action has a keyboard path.** Use [commands](./?c=%2Fcommands.md) and their bindings, not a keydown switch per app: they handle editable targets, IME, repeat and layouts. Use `x3-menu` and `popover="auto"`, not hand-written outside-click, Escape and arrow handling.
 - **Name icon-only buttons with `aria-label`** (and `aria-keyshortcuts`): they drive the [tooltip](./?c=%2Ftooltip.md). Never a native `title`.

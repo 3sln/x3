@@ -215,3 +215,88 @@ test('each locale tag gets the catalogue its loader picks', async () => {
   await i.ready();
   assert.deepEqual(['zh-TW', 'zh-CN', 'zh', 'fi'].map(close), ['關閉', '关闭', '关闭', 'Close']);
 });
+
+// addLoader: a library's catalogues, loaded the first time its scope needs a locale
+const settle = () => new Promise(r => setTimeout(r, 0));
+
+test('addLoader: called once per tag, only for its scope, never for the source language', async () => {
+  const i = createI18n(), calls = [];
+  i.addLoader('lib', tag => { calls.push(tag); return {lib: {Play: tag === 'de' ? 'Abspielen' : 'Lire'}}; });
+  const de = withDoc('de', el(null)), fr = withDoc('fr', el(null)), en = withDoc('en', el(null));
+  assert.equal(i.text(de, t => t('Play'), 'other'), 'Play'); // another scope: not loaded
+  assert.deepEqual(calls, []);
+  i.text(de, t => t('Play'), 'lib.part'); // a scope under it: loaded
+  i.text(de, t => t('Play'), 'lib');
+  i.text(en, t => t('Play'), 'lib');
+  await i.ready();
+  i.text(de, t => t('Play'), 'lib');
+  i.text(fr, t => t('Play'), 'lib');
+  await i.ready();
+  assert.deepEqual(calls, ['de', 'fr']);
+  assert.equal(i.text(de, t => t('Play'), 'lib'), 'Abspielen');
+  assert.equal(i.text(fr, t => t('Play'), 'lib'), 'Lire');
+});
+
+test('addLoader: the fallback while loading, then watchers refresh', async () => {
+  const i = createI18n();
+  let release;
+  i.addLoader('lib', () => new Promise(r => { release = r; }));
+  const node = withDoc('de', el(null)), seen = [];
+  i.watch(node, () => seen.push(i.text(node, t => t('Play'), 'lib')));
+  assert.equal(i.text(node, t => t('Play'), 'lib'), 'Play');
+  await settle();
+  assert.equal(i.text(node, t => t('Play'), 'lib'), 'Play', 'still loading');
+  release({default: {lib: {Play: 'Abspielen'}}});
+  await i.ready();
+  assert.deepEqual(seen, ['Abspielen']);
+});
+
+test('addLoader: below every added catalogue of any tag and priority, above the shipped one', async () => {
+  const i = createI18n({shipped: async tag => (tag.startsWith('es') ? {lib: {Play: 'shipped', Stop: 'Parar (x3)', Back: 'Atrás (x3)'}} : undefined)});
+  i.addLoader('lib', () => ({lib: {Play: 'Reproducir (lib)', Stop: 'Detener (lib)', Next: 'Siguiente (lib)'}}));
+  i.add('es', {lib: {Play: 'Reproducir (app)'}}); // the app's, on the language: beats the library's region load
+  const node = withDoc('es-MX', el(null));
+  i.text(node, t => t('Play'), 'lib');
+  await i.ready();
+  assert.equal(i.text(node, t => t('Play'), 'lib'), 'Reproducir (app)');
+  assert.equal(i.text(node, t => t('Stop'), 'lib'), 'Detener (lib)');
+  assert.equal(i.text(node, t => t('Back'), 'lib'), 'Atrás (x3)');
+  i.add('es-MX', {lib: {Next: 'Siguiente (app)'}}, {priority: -1}); // even a low-priority app catalogue
+  assert.equal(i.text(node, t => t('Next'), 'lib'), 'Siguiente (app)');
+});
+
+test('addLoader: a failed load falls back and is tried again on the next lookup', async () => {
+  const i = createI18n();
+  let n = 0;
+  i.addLoader('lib', async () => { if (++n === 1) throw new Error('offline'); return {lib: {Play: 'Abspielen'}}; });
+  const node = withDoc('de', el(null));
+  assert.equal(i.text(node, t => t('Play'), 'lib'), 'Play');
+  await settle(); await settle();
+  assert.equal(n, 1);
+  assert.equal(i.text(node, t => t('Play'), 'lib'), 'Play'); // tried again
+  await i.ready();
+  assert.equal(n, 2);
+  assert.equal(i.text(node, t => t('Play'), 'lib'), 'Abspielen');
+  assert.equal(n, 2);
+});
+
+test('addLoader: a map of tags, matched as the shipped catalogues are; the disposer removes it', async () => {
+  const {pick} = await import('../../src/i18n/index.js');
+  const i = createI18n({pick}), got = [];
+  const off = i.addLoader('lib', {
+    de: () => (got.push('de'), {lib: {Play: 'Abspielen'}}),
+    'zh-Hant': () => (got.push('zh-Hant'), Promise.resolve({default: {lib: {Play: '播放'}}})),
+  });
+  const de = withDoc('de-AT', el(null)), tw = withDoc('zh-TW', el(null)), fr = withDoc('fr', el(null));
+  for (const n of [de, tw, fr]) i.text(n, t => t('Play'), 'lib');
+  await i.ready();
+  assert.equal(i.text(de, t => t('Play'), 'lib'), 'Abspielen');
+  assert.equal(i.text(tw, t => t('Play'), 'lib'), '播放');
+  assert.equal(i.text(fr, t => t('Play'), 'lib'), 'Play');
+  assert.deepEqual(got, ['de', 'zh-Hant']);
+  let ran = 0;
+  i.watch(de, () => ran++);
+  off();
+  assert.equal(ran, 1, 'removing refreshes');
+  assert.equal(i.text(de, t => t('Play'), 'lib'), 'Play');
+});

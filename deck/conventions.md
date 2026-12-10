@@ -30,6 +30,7 @@ Use `<button>`, `<a>`, `<input>`, `<dialog>` and `[popover]` directly, and add o
 ## State and settings
 
 - Show state with ARIA and native attributes: `aria-pressed`, `aria-current`, `disabled`.
+- While a button's action runs, set `aria-busy="true"` on it: a role-class button dims and shows a progress cursor, stays focusable, and has a dashed border in forced colours. Nothing animates; add your own indicator if the wait is long.
 - Settings for a region are inherited custom properties, not attributes: `color-scheme`, `--x3-density`, `--x3-contrast`, `--x3-icons`. They reach into shadow roots.
 - An element's own current state is a custom state, styled with `:state()`: `x3-popover:state(sheet)`, `x3-icon:state(error)`.
 - Data attributes carry behaviour: `data-tip` (tooltip), `data-close` (a dialog's return value), `data-priority` (toolbar overflow).

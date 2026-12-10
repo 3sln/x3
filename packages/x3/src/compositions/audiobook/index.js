@@ -115,7 +115,7 @@ function define(win) {
       const saved = pref?.getValue();
       if (RATES.includes(saved)) p.setRate(saved);
       this.#offs.push(
-        drv?.controls.attach(p, {focused: ui.flags.cell('player.focused'), skip: [10, 30]}) ?? (() => {}),
+        drv?.controls.attach(p, {focused: ui.flags.cell('player.focused'), skip: [10, 30], element: this}) ?? (() => {}),
         ui.flags.track(this, 'player'),
         ui.commands.bindAll(root),
         p.rate.onDirty(() => { const r = p.rate.getValue(); if (pref && pref.getValue() !== r) ui.prefs.set('audiobook.rate', r); }),

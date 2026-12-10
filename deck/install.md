@@ -51,6 +51,26 @@ Tokens inherit, so don't adopt them. Add `ui.css.anim` only if the root's CSS na
 
 A host element should only position itself; put background, padding and shadow on an inner part. Document rules beat `:host` rules, so a page reset would otherwise reach the host.
 
+## Building a library on x3
+
+A library's elements find the app's `ui` from themselves, and share one sheet per component:
+
+```js
+import {uiOf} from '@3sln/x3';
+
+class MyCard extends HTMLElement {
+  connectedCallback() {
+    const ui = uiOf(this);   // the ui installed for this element's document, or null before install
+    if (!ui) return;
+    this.shadowRoot.adoptedStyleSheets = [...ui.css.shadow, ui.componentSheet(CARD_CSS)];
+  }
+}
+```
+
+- `uiOf(node)`: the `ui` for an element's document (from inside a shadow root too) or for a document.
+- `ui.componentSheet(css)`: one shared sheet per text, opening with x3's layer order, so it ranks correctly in whatever order a root adopts sheets. Don't change it; use `` ui.sheet`…` `` for a sheet you edit.
+- Library strings: `ui.i18n.addLoader(scope, catalogues)` ([i18n](./?c=%2Fi18n.md)).
+
 ## Server rendering
 
 ```js

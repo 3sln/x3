@@ -15,8 +15,8 @@ import {place} from './place.js';
 import {focusTo} from './focus.js';
 
 export const KEY = Symbol.for('@3sln/x3');
-/** The package installed for the element's document, or null. */
-export const uiOf = el => el.ownerDocument?.defaultView?.[KEY]?.packages.get(el.ownerDocument) ?? null;
+/** The `ui` installed for the node's document (an element anywhere, in a shadow root too, or the document itself), or null. */
+export const uiOf = n => { const d = n?.ownerDocument ?? n; return d?.defaultView?.[KEY]?.packages.get(d) ?? null; };
 export const deepActive = root => {
   let a = root.activeElement;
   while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;

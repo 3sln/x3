@@ -1,7 +1,6 @@
 // Composition drivers: `install(ui, options)` in each composition returns one driver per package, and
 // the composition's custom elements (defined once per window) find the driver of their own document.
 import {DEV} from '#dev';
-import {componentCss} from '../core/sheets.js';
 import {uiOf} from '../core/popover.js';
 
 export {uiOf}; // the package that owns `el`'s document
@@ -11,14 +10,8 @@ const all = new WeakMap(); // ui -> Map(name -> {driver, options})
 /** The `name` driver installed for `el`'s document, or null. */
 export const driverOf = (name, el) => all.get(uiOf(el))?.get(name)?.driver ?? null;
 
-const sheets = new WeakMap(); // ui -> Map(css -> sheet)
 /** A component sheet built in `ui`'s realm, opening with the layer order (one per package and text). */
-export function sheet(ui, css) {
-  const m = sheets.get(ui) ?? sheets.set(ui, new Map()).get(ui);
-  let s = m.get(css);
-  if (!s) { s = new ui.win.CSSStyleSheet(); s.replaceSync(componentCss(css)); m.set(css, s); }
-  return s;
-}
+export const sheet = (ui, css) => ui.componentSheet(css);
 
 const same = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(n => Object.is(a[n], b[n])); };
 
