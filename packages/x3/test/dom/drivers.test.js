@@ -11,21 +11,17 @@ import * as search from '../../src/compositions/app-search/index.js';
 import * as keymap from '../../src/compositions/keymap/index.js';
 import * as toast from '../../src/compositions/toast/index.js';
 import * as toolbar from '../../src/compositions/toolbar/index.js';
-import * as media from '../../src/compositions/player-controls/index.js';
 import * as nook from '../../src/compositions/nook/index.js';
 import * as fields from '../../src/compositions/adaptive-fields/index.js';
 import * as select from '../../src/compositions/select/index.js';
 import * as feedback from '../../src/compositions/feedback/index.js';
 
-const TAGS = ['x3-command-palette', 'x3-app-search', 'x3-key-hints', 'x3-keymap-editor', 'x3-toasts', 'x3-toolbar', 'x3-player-scrubber', 'x3-nook-frame'];
-const ALL = {pick, 'command-palette': palette, 'app-search': search, keymap, toast, toolbar, 'player-controls': media, 'adaptive-fields': fields, nook};
+const TAGS = ['x3-command-palette', 'x3-app-search', 'x3-key-hints', 'x3-keymap-editor', 'x3-toasts', 'x3-toolbar', 'x3-nook-frame'];
+const ALL = {pick, 'command-palette': palette, 'app-search': search, keymap, toast, toolbar, 'adaptive-fields': fields, nook};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = [];
 afterEach(() => { for (const f of frames.splice(0)) f.remove(); });
 const frame = () => { const f = document.body.appendChild(document.createElement('iframe')); frames.push(f); return f; };
-// a transport the player controls can attach: cells and verbs
-const cellOf = v => { const fns = new Set(); return {onDirty: f => { fns.add(f); return () => fns.delete(f); }, getValue: () => v, hasValue: () => true, setValue(x) { v = x; fns.forEach(f => f()); }}; };
-const transport = () => ({playing: cellOf(false), position: cellOf(0), duration: cellOf(60), rate: cellOf(1), title: cellOf('T'), play() {}, pause() {}, seek() {}, setRate() {}});
 
 describe('composition drivers', () => {
   it('importing a composition defines none of its elements and adds no sheet', () => {
@@ -145,7 +141,7 @@ describe('the registries are core', () => {
     const f = frame(), doc = f.contentDocument, win = f.contentWindow, ui = install(doc, {app: 'bare'});
     const fl = fields.install(ui), p = palette.install(ui), s = search.install(ui), k = keymap.install(ui), t = toast.install(ui);
     toolbar.install(ui); select.install(ui); pick.install(ui);
-    const n = nook.install(ui), m = media.install(ui), fb = feedback.install(ui, {submit: async () => {}});
+    const n = nook.install(ui), fb = feedback.install(ui, {submit: async () => {}});
     ui.commands.register({name: 'bare.hello', label: 'Hello', group: 'Bare', icon: 'check', quick: true, run() {}});
     // the palette lists ui.commands and registers its opener
     expect(ui.commands.has('palette.open')).to.equal(true);
@@ -164,10 +160,6 @@ describe('the registries are core', () => {
     // the nook shows ui.commands and keeps its options in ui.prefs
     expect(n.frame.items().some(x => x.name === 'bare.hello')).to.equal(true);
     expect(ui.prefs.field('nook.portrait')).to.be.ok;
-    // the player controls register nothing: a session is the app's explicit call, and adds no command
-    const off = m.session(transport());
-    expect(ui.commands.has('player.toggle')).to.equal(false);
-    off();
     // feedback registers its opener; fields render a control for a preference
     expect(ui.commands.has('feedback.open')).to.equal(true);
     expect(fl.control(ui.prefs.field('bare.dense'), {cell: ui.prefs.cell('bare.dense'), set: v => ui.prefs.set('bare.dense', v), surface: 'row'})).to.be.instanceOf(win.HTMLElement);
