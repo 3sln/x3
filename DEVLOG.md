@@ -4573,6 +4573,22 @@ go-ahead.
   - **Running one file in one browser:** `X3_BROWSER=firefox bunx web-test-runner --files test/dom/nook.test.js` (`web-test-runner.config.mjs` reads `X3_BROWSER`, comma separated, default both; the CLI `--browsers` flag is refused when the config defines browsers).
   - **Repeats:** before, 2 failures in 6 Firefox runs; after, 15/15 Firefox and 5/5 Chromium.
   - **Gates:** lint ok; size ok; build ok; node 381 passed, Bun 381 passed; DOM Chromium 1981 passed, 0 failed; Firefox 1953 passed, 0 failed, 25 skipped. Commit: see branch.
+- [x] **P5.93 App themes may set their own ground.** Brief `.claude/coord/briefs/app-grounds.md`. Scope: `src/theme/{color,derive,css,index}.js`, `scripts/bake-tokens.mjs` and the baked `src/core/tokens.generated.js` and `src/theme/apps/{tomo,plume,donki}.js`, `test/node/{theme,tokens}.test.mjs`, `deck/demos/{theme-playground,palettes}.js`, `deck/{theming,tokens}.md`, `.size-limit.mjs`. Commit: see branch.
+  - **Maintainer decision (2026-12-10):** app themes may keep warm neutrals; tomo and plume need not sit on slate (P5.78 had made every app sheet a diff over the slate default and the per-app test forbade restating the ground).
+  - **Decision (D535):** the seed is a pair-level `ground: {h, c}` (hue, and the light ground's chroma; the dark ground takes 1.5 c, the default's own .004/.006 ratio): two numbers for both schemes, not two per scheme (D-pending). `schemesFor(accent, ground)`; `DEFAULT_SEEDS.ground` is `{h: 265, c: 0.004}`; presets `GROUNDS.slate`, `.warm` (`{h: 75, c: 0.004}`) and `.neutral` (chroma 0). A scheme seed with its own `bg` keeps the old full solve and literal values (publisher grounds are untouched). **Alternatives:** per-scheme hue and chroma (four custom properties, and core bytes for each); a `bg` per scheme, which the diff then restates as about 20 neutral tokens (measured: 4,618 B for tomo's sheet against 1,803).
+  - **Decision (D536):** the generator expands the seed in CSS, not in the sheet: the default declarations write every neutral as `oklch(L var(--x3-ground-chroma)·k var(--x3-ground-hue))` (bg, surfaces, float, text, lines, state, inverse, shadow, scrim; chroma `calc(var(--x3-ground-chroma)*k)` with fixed k: surfaces 1 light / 1.5 dark, text and lines 1.5, fg 1.95, shadow 2.25, which reproduce the default's old chromas exactly), and the two numbers are declared with them. A ground change is then `--x3-ground-hue:75;` in the sheet. For that, a ground seed's lightnesses must not depend on the seed: the solver (`solveAll`, new beside `solve`) solves each neutral, accent and status lightness over 25 sampled grounds (grey, and 24 hues at chroma 0.006, each with its own surfaces, hover tints and rail) instead of the one seed. So every ground seed gives the same lightnesses and the diff of a ground change has no colour token in it (test: `diff(GROUNDS.warm) === ':root{--x3-ground-hue:75;}'`). (D-pending.) **Why:** the brief's "a seed of one or two numbers, not a restated block". **Alternatives:** relative colour syntax over `--x3-bg` (still one rule per token in the sheet); exact per-seed solve with a fallback restatement (the lightnesses differ by 0.1% between hues, so most neutrals would come back).
+  - **Decision (D537):** ground chroma is clamped to 0 to `GROUND_CHROMA_MAX` = 0.006, the most every hue keeps inside sRGB at the light ground's L 0.986 (minimum over hues 0.0065), so the browser never gamut-maps a ground. Above that, `--x3-ground-chroma` set by hand is outside what the generator checks (said on the Theming card). (D-pending.)
+  - **Decision (D538):** the light `surface-float` is white (L 1) on every ground, so it is written as the literal `oklch(100.0% 0.000 0.0)`, not through the variables. (D-pending.)
+  - **Decision (D539):** budgets: core 43.85 -> 43.98 KB (43,841 -> 43,973 B, +132: the var() references in the baked default, generated values only; the chroma variable is about 37 B of it, measured on the generated file alone). `@3sln/x3/theme` 5,095 -> 5,960 B within its unchanged 6 KB (the sampled solve and the var() emission). (D-pending.) **Alternatives:** shorter names (`--x3-gh`/`--x3-gc` saved about 24 B gzipped; rejected as unreadable); hue only (saves about 37 B, loses the neutral preset).
+  - **Default token shifts:** solving over the samples moves some default lightnesses by 0.1 to 0.4 points, always toward more contrast (light fg 20.2 -> 20.1%, accent-text 50.5 -> 50.4%, dark fg-muted 71.2 -> 71.3%, more-contrast light progress 27.3 -> 26.9%, …). The P5.78 hex test moved with them (`#15161a` -> `#14161a`, `#4a4fd3` -> `#494ed3`, dark info `#009cbe` -> `#009dbe`).
+  - **tomo and plume:** both on `GROUNDS.warm`, hue 75 chroma 0.004 light / 0.006 dark: exactly the default ground before P5.78 (`DEFAULT_SEEDS` at 26eba7c^ was `oklch(98.6% 0.004 75)` / `oklch(18.5% 0.006 75)`, and both apps were `schemesFor(accent)` on it; neither had its own seed or sheet ground). Their sheets gain one line, `--x3-ground-hue:75;`. donki and storia stay on the default (donki never had its own ground).
+  - **Sheet sizes (CSS text, before -> after):** tomo 1,764 -> 1,803 B (+39: the ground line and 16 B of comment); plume 1,835 -> 1,874 B (+39); donki 1,735 B (same size; its accent values moved 0.1 to 0.3 points with the sampled solve) and storia 201 B unchanged.
+  - **Per-app test:** a sheet may set `--x3-ground-hue`/`--x3-ground-chroma` and may not restate any neutral token (`bg`, `surface-*`, `fg*`, `line*`, `state-*`, `shadow-color`, `scrim`); tomo and plume are on hue 75, donki and storia set no ground; `outputs()` is deterministic.
+  - **Contrast:** a node test resolves the CSS as the browser does (substituting the two numbers) for 4 accents x normal and more x light and dark x 120 hues x chroma 0, 0.003, 0.006, and checks every CHECKS pair against its floor: no failures. A wider sweep (every degree, chroma 0 to 0.006 in 0.001 steps; 645,120 pairs) also had none; the smallest margins were fg-inverse at more contrast (+0.016 over 12:1, light, hue 356) and accent-progress (+0.030). At the seed's own numbers the CSS equals the generator's concrete tokens. `--x3-contrast: 1` is the `more` solve, so it is covered by the same sweep. Forced colours do not read the tokens.
+  - **Playground:** a Ground row (Slate, Warm, Neutral, hue and chroma sliders, and the two declarations it produces) under the palette presets; the free-text property is now "Background", which wins over the row.
+  - **Gates:** lint ok; size ok; build ok; node 383 passed, Bun 383 passed; DOM Chromium 1981 passed, 0 failed; Firefox 1952 passed, 1 failed, 25 skipped. The Firefox failure is `params-ui.test.js` "mixed fields: … focus on the first field with no default" (focus timing under the full run; no theme code on its path); the file alone in Firefox passed 3 of 3.
+  - **D047 (revisit):** not done. The ground seed fixes the grounds' lightness at the default's, so it never meets the snap; publisher grounds still come in as `bg` and take the D047 guard. Shrinking surface-3's offset under more contrast is a separate change to the `bg` path (and to every publisher theme), so it did not fall out of this item. The future-work line stays.
+  - **Screenshots** (`.claude/coord/review/app-grounds/` in this worktree, Chromium, 1280x1000, deck dev server, the app sheet added to the page and to the phone frame): `theming-{tomo,plume,default}-{light,dark}.png` and `nook-{tomo,plume,default}-{light,dark}.png` (the reading app in the phone frame); `playground-{warm,neutral}-{light,dark}.png` and `playground-warm-more-{light,dark}.png` (the Ground row, warm and neutral, and warm with `--x3-contrast: 1`). Looked at: theming tomo light and dark, nook plume light and dark, nook tomo light and dark, playground warm light, playground warm more-contrast dark.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
 - [!] **P6.3 — donki** (desktop, grading takeover). Needs maintainer.
@@ -7293,6 +7309,32 @@ page flow; accent overuse broke "one accent per screen".
 ### D534 — P5.91: the small dot is a 16 px accent target. An accent ring (2.5 px) and centre (5 px across) …
 **Decision**: the small dot is a 16 px accent target. An accent ring (2.5 px) and centre (5 px across) around a core in `--x3-bg`, ringed by 1.5 px of `--x3-bg` and `--x3-elevation-raised`. The accent is `--x3-nook-bg`, else `--x3-accent-graphic` (the accent token meant for graphics, which the generator keeps at 3:1 or more on every surface; for the default theme it equals `--x3-accent`). **Why:** best on all four questions in the sheet (above); 16 rather than 14 because the rings crowd at 14, and rather than 18 because 16 is visibly smaller than 22 while the target still reads. **Alternatives:** the other four looks; 14 or 18 px.
 (Recorded in the P5.91 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+
+### D535 — P5.93: the ground seed is a pair-level `ground: {h, c}` (two numbers; the dark ground takes 1.5 c) …
+**Decision**: the ground seed is a pair-level `ground: {h, c}`; presets slate, warm, neutral; a `bg` seed keeps the full solve.
+(Recorded in the P5.93 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D536 — P5.93: neutrals are written through `--x3-ground-hue` and `--x3-ground-chroma`; lightnesses are solved over 25 sampled grounds …
+**Decision**: the default declarations write the neutrals through the two variables, and a ground seed's lightnesses are solved over sampled grounds so a ground change is a two-number diff.
+(Recorded in the P5.93 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D537 — P5.93: ground chroma 0 to 0.006 …
+**Decision**: ground chroma is clamped to 0 to 0.006, the most every hue keeps in sRGB at L 0.986.
+(Recorded in the P5.93 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D538 — P5.93: the light float surface is a literal white …
+**Decision**: the light `surface-float` (L 1) is written as a literal white, not through the variables.
+(Recorded in the P5.93 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D539 — P5.93: budgets: core 43.85 -> 43.98 KB (43,973 B, +132) …
+**Decision**: core 43.85 -> 43.98 KB; theme 5,095 -> 5,960 B within its 6 KB.
+(Recorded in the P5.93 item block.)
 - [ ] **Signed off** (@raystubbs)
 
 ---

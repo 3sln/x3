@@ -6,10 +6,15 @@ import {DEFAULT_SEEDS, BRAND_GRADIENT, deriveTheme, normalize} from './derive.js
 function tokenValues(input, level) {
   const t = deriveTheme({...normalize(input), contrast: level});
   if (t.scheme === 'light-dark') {
-    const L = t.light.tokens, D = t.dark.tokens;
+    const L = t.light.css, D = t.dark.css;
     return {theme: t, scheme: 'light dark', values: Object.fromEntries(Object.keys(L).map(k => [k, `light-dark(${L[k]},${D[k]})`]))};
   }
-  return {theme: t, scheme: t.scheme, values: t.tokens};
+  return {theme: t, scheme: t.scheme, values: t.css};
+}
+/** A ground seed's two numbers, which the neutrals read through var(). */
+function groundDecls(t) {
+  const g = (t.scheme === 'light-dark' ? t.light.seeds.ground || t.dark.seeds.ground : t.seeds.ground);
+  return g ? `--x3-ground-hue:${+g.h.toFixed(1)};--x3-ground-chroma:${+g.c.toFixed(4)};` : '';
 }
 /**
  * Declarations for one scope. Contrast is a NUMBER, not a second block: each colour is
@@ -24,7 +29,7 @@ export function themeDecls(input) {
     const a = n.values[k], b = m.values[k];
     return `${k}:${a === b ? a : `color-mix(in oklch,${a},${b} calc(var(--x3-contrast,0) * 100%))`};`;
   }).join('');
-  return {css: `color-scheme:${n.scheme};${decls}`, theme: n.theme};
+  return {css: `color-scheme:${n.scheme};${groundDecls(n.theme)}${decls}`, theme: n.theme};
 }
 function rampDecls(t) {
   const r = t.scheme === 'light-dark' ? t.light.ramps : t.ramps;
@@ -48,13 +53,17 @@ export function themeCss(input, selector = ':root', {ramps = false, icons, diff 
   const chain = icons ? `--x3-icons:${[].concat(icons).join(', ')};` : '';
   return `${selector}{${d.css}${chain}${ramps ? rampDecls(d.theme) : ''}}`;
 }
-/** Seeds for both schemes from one accent (the common app case). */
-export function schemesFor(accent) {
-  if (!accent) return DEFAULT_SEEDS;
+/**
+ * Seeds for both schemes from one accent (the common app case), on the default ground or on
+ * `ground` ({h, c}: hue and chroma, e.g. GROUNDS.warm).
+ */
+export function schemesFor(accent, ground = DEFAULT_SEEDS.ground) {
+  if (!accent) return {...DEFAULT_SEEDS, ground};
   const a = parseColor(accent);
   return {
-    light: {bg: DEFAULT_SEEDS.light.bg, accent: fmt(a)},
-    dark: {bg: DEFAULT_SEEDS.dark.bg, accent: fmt({l: Math.max(a.l, 0.72), c: Math.min(a.c, 0.14), h: a.h})},
+    ground,
+    light: {accent: fmt(a)},
+    dark: {accent: fmt({l: Math.max(a.l, 0.72), c: Math.min(a.c, 0.14), h: a.h})},
   };
 }
 /** The runtime's precomputed default token declarations (what the build bakes in), with the brand gradient. */

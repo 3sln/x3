@@ -5,8 +5,9 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
   deriveTheme, themeCss, ramp, schemesFor, contrast, parseColor, fmt, toHex,
-  DEFAULT_SEEDS, FLOORS, CHECKS, BRAND_GRADIENT, defaultDecls,
+  DEFAULT_SEEDS, GROUNDS, GROUND_CHROMA_MAX, FLOORS, CHECKS, BRAND_GRADIENT, defaultDecls,
 } from '../../src/theme/index.js';
+import {over} from '../../src/theme/color.js';
 
 // Deterministic PRNG so a failure names a reproducible seed.
 function rng(seed) {
@@ -81,8 +82,8 @@ test('floors hold on the default theme, light and dark, normal and more', () => 
 // The three accents taken from the logo (P5.78): indigo (the default), its blue, its violet.
 const LOGO_ACCENTS = {
   indigo: DEFAULT_SEEDS,
-  blue: {light: {bg: DEFAULT_SEEDS.light.bg, accent: 'oklch(54% 0.19 262)'}, dark: {bg: DEFAULT_SEEDS.dark.bg, accent: 'oklch(72% 0.13 262)'}},
-  violet: {light: {bg: DEFAULT_SEEDS.light.bg, accent: 'oklch(53% 0.21 293)'}, dark: {bg: DEFAULT_SEEDS.dark.bg, accent: 'oklch(73% 0.13 293)'}},
+  blue: {light: {accent: 'oklch(54% 0.19 262)'}, dark: {accent: 'oklch(72% 0.13 262)'}},
+  violet: {light: {accent: 'oklch(53% 0.21 293)'}, dark: {accent: 'oklch(73% 0.13 293)'}},
 };
 const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
 test('accent and status colours are 40° of hue or more apart, for each logo accent, both schemes and levels', () => {
@@ -100,12 +101,12 @@ test('accent and status colours are 40° of hue or more apart, for each logo acc
     }
   }
 });
-test('default palette: slate neutrals, indigo accent, a quiet selection tint (P5.78 values)', () => {
+test('default palette: slate neutrals, indigo accent, a quiet selection tint (P5.78 values, P5.93 ground solve)', () => {
   const t = deriveTheme({seeds: DEFAULT_SEEDS});
   const hex = (s, k) => toHex(t[s].tokens[k]);
   assert.deepEqual(
     ['--x3-bg', '--x3-fg', '--x3-line', '--x3-accent', '--x3-accent-text', '--x3-accent-soft', '--x3-info-text'].map(k => [hex('light', k), hex('dark', k)]),
-    [['#f9fafd', '#111315'], ['#15161a', '#eff2f8'], ['#dbdde1', '#292a2d'], ['#4d53d9', '#8d9df5'], ['#4a4fd3', '#8d9df5'], ['#dfe5ff', '#232638'], ['#006980', '#009cbe']]);
+    [['#f9fafd', '#111315'], ['#14161a', '#eff2f8'], ['#dbdde1', '#292a2d'], ['#4d53d9', '#8d9df5'], ['#494ed3', '#8d9df5'], ['#dfe5ff', '#232638'], ['#006980', '#009dbe']]);
   for (const s of ['light', 'dark']) {
     for (const k of ['--x3-bg', '--x3-surface-1', '--x3-surface-2', '--x3-surface-3', '--x3-line']) {
       const c = parseColor(t[s].tokens[k]);
@@ -113,6 +114,56 @@ test('default palette: slate neutrals, indigo accent, a quiet selection tint (P5
     }
     assert.ok(parseColor(t[s].tokens['--x3-accent-soft']).c <= 0.05, `${s} accent-soft is a tint`);
   }
+});
+// A ground seed's declarations as the browser resolves them for one --x3-ground-hue and --x3-ground-chroma.
+const expand = (css, h, c) => Object.fromEntries(Object.entries(css).map(([k, v]) => [k, parseColor(v
+  .replace(/calc\(var\(--x3-ground-chroma\)\*([\d.]+)\)/g, (_, f) => (c * f).toFixed(6))
+  .replace(/var\(--x3-ground-chroma\)/g, c.toFixed(6)).replace(/var\(--x3-ground-hue\)/g, String(h)))]));
+test('ground seeds: every floor holds as the CSS resolves, any hue, chroma 0 to the maximum, light and dark, normal and more', {timeout: 60_000}, () => {
+  const fails = [];
+  for (const accent of ['#4d53d9', '#c8581f', '#a34a37', '#3b82f6']) for (const level of ['normal', 'more']) {
+    const t = deriveTheme({seeds: schemesFor(accent, GROUNDS.warm), contrast: level});
+    for (const s of ['light', 'dark']) {
+      for (let h = 0; h < 360; h += 3) for (const c of [0, GROUND_CHROMA_MAX / 2, GROUND_CHROMA_MAX]) {
+        const col = expand(t[s].css, h, c);
+        for (const k of ['--x3-bg', '--x3-surface-1', '--x3-surface-2', '--x3-surface-3', '--x3-surface-float']) col[k + '+hover'] = over(col['--x3-fg'], s === 'dark' ? 0.08 : 0.055, col[k]);
+        for (const [name, token, grounds, floorKey] of CHECKS) {
+          const min = Math.min(...grounds.map(g => contrast(col[token], col[g])));
+          if (min < FLOORS[level][floorKey]) fails.push(`${accent} ${level} ${s} h${h} c${c}: ${name} ${min.toFixed(2)}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(fails, []);
+});
+test('ground seeds: the neutrals read the two numbers; a ground change is a two-number diff', () => {
+  const t = deriveTheme({seeds: DEFAULT_SEEDS});
+  assert.match(t.light.css['--x3-bg'], /^oklch\(98\.6% var\(--x3-ground-chroma\) var\(--x3-ground-hue\)\)$/);
+  assert.match(t.dark.css['--x3-fg-muted'], /calc\(var\(--x3-ground-chroma\)\*1\.5\) var\(--x3-ground-hue\)/);
+  assert.doesNotMatch(t.light.css['--x3-accent-text'], /ground/);
+  assert.match(defaultDecls(), /^color-scheme:light dark;--x3-ground-hue:265;--x3-ground-chroma:0\.004;/);
+  // the CSS at the seed's own numbers is what the generator derived for it
+  for (const s of ['light', 'dark']) {
+    const col = expand(t[s].css, 265, 0.004);
+    for (const k of Object.keys(t[s].tokens)) assert.ok(contrast(col[k], t[s].tokens[k]) < 1.01, `${s} ${k}`);
+  }
+  const diff = g => themeCss({seeds: {...DEFAULT_SEEDS, ground: g}}, ':root', {diff: true});
+  assert.equal(diff(GROUNDS.slate), ':root{}');
+  assert.equal(diff(GROUNDS.warm), ':root{--x3-ground-hue:75;}');
+  assert.equal(diff(GROUNDS.neutral), ':root{--x3-ground-chroma:0;}');
+  assert.equal(diff({h: 140, c: 1}), `:root{--x3-ground-hue:140;--x3-ground-chroma:${GROUND_CHROMA_MAX};}`, 'chroma is clamped to the maximum');
+  // an accent on a ground: the accent's tokens and the ground's numbers, never a neutral token
+  const tomo = themeCss({seeds: schemesFor('#c8581f', GROUNDS.warm)}, ':root', {diff: true});
+  assert.match(tomo, /--x3-ground-hue:75;/);
+  assert.doesNotMatch(tomo, /--x3-(bg|surface-[\w-]+|fg(-[\w-]+)?|line(-strong)?|state-\w+|shadow-color|scrim):/);
+  assert.equal(tomo, themeCss({seeds: schemesFor('#c8581f', GROUNDS.warm)}, ':root', {diff: true}), 'deterministic');
+  // warm: the pre-P5.78 default ground (hue 75)
+  const warm = deriveTheme({seeds: schemesFor(null, GROUNDS.warm)});
+  assert.deepEqual([warm.light.tokens['--x3-bg'], warm.dark.tokens['--x3-bg']], ['oklch(98.6% 0.004 75.0)', 'oklch(18.5% 0.006 75.0)']);
+  // a seed with its own bg keeps the full solve and writes literal values
+  const own = deriveTheme({seeds: {light: {bg: '#fbf7ee', accent: '#2a6f97'}, dark: {bg: '#1d1a17', accent: '#e08a6f'}}});
+  assert.equal(own.light.css['--x3-bg'], own.light.tokens['--x3-bg']);
+  assert.doesNotMatch(themeCss({seeds: {bg: '#fbf7ee', accent: '#2a6f97'}}), /ground/);
 });
 test('the brand gradient: the logo\'s three stops, baked with the default theme only', () => {
   assert.equal(BRAND_GRADIENT, 'linear-gradient(#38bdf8,#3b82f6,#8b5cf6)');

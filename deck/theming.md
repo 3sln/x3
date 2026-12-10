@@ -23,19 +23,25 @@ Any sheet you add wins over the default theme; to switch themes, replace that on
 
 ## Seeds and options
 
-- `schemesFor(accent)`: light and dark seeds from one accent, on the default grounds. The common case.
-- `{light: {bg, accent}, dark: {bg, accent}}`: your own grounds for each scheme.
+- `schemesFor(accent)`: light and dark seeds from one accent, on the default ground. The common case.
+- `schemesFor(accent, ground)`: the same on another ground. `ground` is `{h, c}`, the hue and chroma of the neutrals (background, surfaces, text, lines), from `0` to `GROUND_CHROMA_MAX` (0.006) for chroma. `GROUNDS` has `slate` (the default, `{h: 265, c: 0.004}`), `warm` (`{h: 75, c: 0.004}`) and `neutral` (chroma 0). Lightness stays the default's, so contrast holds on any ground.
+- `{light: {bg, accent}, dark: {bg, accent}}`: your own grounds for each scheme, any colour.
 - `{bg, accent}`: one fixed scheme that ignores the reader's light or dark setting (a publisher's page, a sepia preset).
 - `overrides`: replace any colour token, for example `{'--x3-accent-text': '#7a2e2e'}`. Overrides are checked like derived values; a failing one is kept and reported, or replaced with the nearest passing value when `fixOverrides: true`.
 
 `themeCss(input, selector = ':root', options)` takes:
 
 - `selector`: theme one part of the page, such as `'[data-publisher="midnight-press"]'`.
-- `diff: true`: emit only what differs from the default theme (an accent change is a handful of lines).
+- `diff: true`: emit only what differs from the default theme (an accent change is a handful of lines; a `ground` change is `--x3-ground-hue` and `--x3-ground-chroma`).
 - `ramps: true`: also emit the 11-step colour ramps as `--x3-ramp-<name>-<1..11>`.
 - `icons`: an icon set name or list for the scope ([Icons](./?c=%2Ficons.md)).
 
-`@3sln/x3/theme/apps/storia`, `tomo`, `donki` and `plume` are ready-made diff sheets; each module's default export is the CSS text.
+`@3sln/x3/theme/apps/storia`, `tomo`, `donki` and `plume` are ready-made diff sheets; each module's default export is the CSS text. tomo and plume are on the warm ground.
+
+```css
+/* a ground change, by hand: the neutrals read these two numbers */
+:root { --x3-ground-hue: 75; --x3-ground-chroma: 0.004; }
+```
 
 ## The report
 
@@ -67,5 +73,6 @@ for (const [file, input] of Object.entries(themes)) {
 ## Gotchas
 
 - The generator may move your accent fill so its label stays readable, and moves a mid-tone background to a lighter or darker one (`report.groundAdjusted`). Read the warnings.
+- `--x3-ground-hue` and `--x3-ground-chroma` are read where the theme is declared (`:root`, or the theme's selector), like `--x3-contrast`; setting them on an element inside does nothing. Chroma above 0.006 is outside what the generator checks.
 - Status colours have fixed hues (red, amber, green, cyan). Keep the accent well away from them, so a selection never reads as a warning or an error.
 - After switching themes, call `ui.icons.refresh()` if `--x3-icons` changed, and re-read any colours your canvas code resolved.

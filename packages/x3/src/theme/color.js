@@ -82,9 +82,21 @@ export const emitted = col => gamut(parseColor(fmt(col)));
  * against EVERY ground in `grounds`, measured on the emitted string (so rounding
  * can never drop a value below its floor). Returns {col, ok}.
  */
-export function solve(grounds, {c, h}, target, dir, from) {
-  const ok = L => grounds.every(g => contrast(emitted({l: L, c, h}), g) >= target);
-  const start = from ?? grounds.reduce((a, g) => (dir < 0 ? Math.max(a, g.l) : Math.min(a, g.l)), dir < 0 ? 0 : 1);
+export const solve = (grounds, {c, h}, target, dir, from) => solveAll([{grounds, c, h}], target, dir, from);
+/**
+ * solve() over variants [{grounds, c, h}]: one lightness that meets `target` for every
+ * variant (the token at that variant's chroma and hue, against that variant's grounds).
+ * A ground seed solves over sampled grounds this way, so its lightnesses hold for any hue.
+ */
+export function solveAll(variants, target, dir, from) {
+  const ys = variants.map(v => v.grounds.map(g => luminance(parseColor(g))));
+  const ok = L => variants.every(({c, h}, i) => {
+    const y = luminance(emitted({l: L, c, h}));
+    return ys[i].every(g => (Math.max(y, g) + 0.05) / (Math.min(y, g) + 0.05) >= target);
+  });
+  const ls = variants.flatMap(v => v.grounds.map(g => parseColor(g).l));
+  const start = from ?? (dir < 0 ? Math.max(0, ...ls) : Math.min(1, ...ls));
+  const {c, h} = variants[0];
   let near = start, far = dir < 0 ? 0 : 1;
   if (!ok(far)) return {col: {l: far, c, h}, ok: false};
   for (let i = 0; i < 24; i++) {
