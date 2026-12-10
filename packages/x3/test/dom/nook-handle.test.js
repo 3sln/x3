@@ -77,7 +77,7 @@ describe('nook handle: the dot', () => {
     expect(p.f.prefs.handle).to.equal('small');
     await p.ui.prefs.set('nook.handle', undefined);
     expect(p.f.prefs.handle, 'the default: nothing stored, no app option').to.equal('small');
-    expect(DOT, 'small').to.be.within(20, 24);
+    expect(DOT, 'small').to.equal(16);
     expect(c.box.width, 'a circle DOT px across').to.be.closeTo(DOT, 0.5);
     expect(c.box.height).to.be.closeTo(DOT, 0.5);
     expect(c.box.right, 'against the side edge (no inset)').to.be.closeTo(W, 1);
@@ -123,12 +123,30 @@ describe('nook handle: the dot', () => {
     });
   }
 
-  it('in forced colours it keeps a visible outline', async () => {
+  it('is a target in the accent: ring and centre in --x3-accent-graphic around a core in --x3-bg, ringed in --x3-bg; --x3-nook-bg overrides the accent', async () => {
+    await rig();
+    const cs = () => p.win.getComputedStyle(p.f.handle, '::before');
+    /** the colour of `prop` (a custom property's value) as the page resolves it */
+    const col = v => { const e = p.doc.createElement('i'); e.style.color = v; p.doc.body.append(e); const c = p.win.getComputedStyle(e).color; e.remove(); return c; };
+    const stops = () => cs().backgroundImage.match(/(rgba?|oklch|oklab|lch|lab|color)\([^)]*\)/g).filter((c, i, a) => c !== a[i - 1]); // each stop's colour, repeats folded
+    const [accent, bg] = [col('var(--x3-accent-graphic)'), col('var(--x3-bg)')];
+    expect(stops(), 'centre, core, ring').to.deep.equal([accent, bg, accent]);
+    expect(cs().boxShadow.startsWith(bg), 'an outer ring in the background').to.equal(true);
+    p.doc.documentElement.style.setProperty('--x3-nook-bg', 'rgb(1, 2, 3)');
+    await frames(2);
+    expect(stops(), 'the override').to.deep.equal(['rgb(1, 2, 3)', bg, 'rgb(1, 2, 3)']);
+    p.doc.documentElement.style.removeProperty('--x3-nook-bg');
+  });
+
+  it('in forced colours it keeps a visible outline and its target in system colours', async () => {
     await rig();
     try {
       await executeServerCommand('media', {forcedColors: 'active'});
       await frames(3);
-      expect(p.win.getComputedStyle(p.f.handle, '::before').borderTopWidth).to.equal('1px');
+      const cs = p.win.getComputedStyle(p.f.handle, '::before');
+      expect(cs.borderTopWidth).to.equal('1px');
+      expect(cs.forcedColorAdjust, 'drawn as authored, in system colours').to.equal('none');
+      expect(cs.backgroundImage, 'the target is still drawn').to.include('radial-gradient');
     } finally { await executeServerCommand('media', {forcedColors: 'none'}).catch(() => {}); }
   });
 

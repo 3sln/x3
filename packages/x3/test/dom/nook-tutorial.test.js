@@ -573,6 +573,10 @@ describe('nook tour: trial round 2', function () {
       expect(await until(() => r.showing() && r.menu()?.open)).to.equal(true);
       await still(r);
       const card = () => r.callout().getBoundingClientRect(), say = m => `${kind} ${w}x${h} ${text}: ${m}`;
+      // the card takes any strip of 120 px or more beside the menu (the 16 px dot leaves Firefox's shorter menu such a strip above it at
+      // 704x416): then there is room, and it is a whole card clear of the menu, not a bar
+      const m = r.menu().getBoundingClientRect();
+      if (!r.callout().hasAttribute('data-bar') && m.top - card().bottom >= 0 && card().height >= 120) return;
       expect(r.callout().hasAttribute('data-bar'), say('a bar')).to.equal(true);
       expect(r.callout().dataset.x3Arrow, say('a bar has no arrow')).to.equal('');
       const line = r.q('.x3tour-line');

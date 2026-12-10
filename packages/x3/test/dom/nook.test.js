@@ -707,7 +707,7 @@ describe('x3-nook-frame: anchors and disconnect', () => {
     await frames(2);
     await f.open('menu');
     expect(inset()).to.equal('', 'the dot reserves no overlay inset');
-    expect(f.style.getPropertyValue('--x3-nook-inset-bottom-right')).to.equal('22px');
+    expect(f.style.getPropertyValue('--x3-nook-inset-bottom-right')).to.equal('16px');
     f.remove();
     expect(nook.frame).to.equal(null);
     expect('nook' in ui).to.equal(false);

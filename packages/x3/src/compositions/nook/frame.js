@@ -28,12 +28,13 @@ import {cell, derive} from '../../internal/cells.js';
 // swipe zone, the keys, hold-Alt and `openMenu` still open the nook). Small (the default): a whole dot DOT px across, wholly inside the
 // safe area (`--x3-inset-*`, core's safe-area tokens), touching the safe edge a swipe in starts from (the side edge at the
 // corners and side middles, the top or bottom edge at those middles); a corner dot sits where the two safe edges meet. The
-// safe area is the only source of truth: nothing guesses where a rounded corner is. Its fill has a small centre dot in the
-// page's background (so it reads as a control at that size). The element is the dot's box, only its drawn pixels take
+// safe area is the only source of truth: nothing guesses where a rounded corner is. It is drawn as a small target: an
+// accent ring and centre (`--x3-nook-bg`, else `--x3-accent-graphic`) around a core in the page's background, with a ring of
+// the background outside it, so it stays apart from accent-coloured controls under it. The element is the dot's box, only its drawn pixels take
 // presses, and the mark (hidden) is at its centre, where the hint's tail, the hold ring and the swipe zone measure from. A
 // tap near it is the tap zone's (zone.js). They overlay the app. The move preview and the landing outlines use the same
 // shapes, a little bigger, on the same centres.
-export const DOT = 22;
+export const DOT = 16;
 export const NOOK_CSS = `
 :host{display:contents;--nl:var(--x3-inset-left);--nr:var(--x3-inset-right);--nt:var(--x3-inset-top);--nb:var(--x3-inset-bottom)}
 .sp{--s:var(--x3-nook-size,64px);--bw:max(96px,var(--s));--bh:var(--bw);--qx:calc(var(--s) / 4);--qy:var(--qx);--pi:calc((var(--bw) - var(--s)) / 2);position:fixed;z-index:var(--x3-z-chrome);box-sizing:border-box;inline-size:var(--bw);block-size:var(--bh);padding:0;border:0;background:none;color:var(--x3-nook-fg,var(--x3-fg));display:grid;place-items:center;
@@ -60,13 +61,15 @@ export const NOOK_CSS = `
 :host(:not([data-handle=large])) .sp x3-icon{visibility:hidden}
 :host([data-handle=hidden]) .handle{visibility:hidden}
 :host([data-handle=small]) .handle{pointer-events:none}
-:host([data-handle=small]) .handle::before{pointer-events:auto;background:radial-gradient(circle,var(--x3-bg) 0 3px,#0000 3.5px) var(--x3-nook-bg,var(--x3-fg-muted));box-shadow:0 0 0 1px var(--x3-bg),var(--x3-elevation-raised)}
-@media (hover:hover){:host([data-handle=small]) .handle:hover::before{background-color:var(--x3-accent)}}
+:host([data-handle=small]) .handle::before{pointer-events:auto;--r:var(--x3-nook-bg,var(--x3-accent-graphic));--c:var(--x3-bg);--m:var(--r);background:radial-gradient(var(--m) 2.5px,var(--c) 3px 5px,var(--r) 5.5px);box-shadow:0 0 0 1.5px var(--c),var(--x3-elevation-raised)}
+@media (hover:hover){:host([data-handle=small]) .handle:hover::before{--c:var(--r);--m:var(--x3-bg)}}
+:host([data-handle=small]) .handle:active::before{--c:var(--r);--m:var(--r)}
 .handle{cursor:pointer;transition:opacity var(--x3-duration-3) var(--x3-ease-standard)}
 .handle[hidden]{display:none}
 .handle[data-idle]:not(:hover,:focus-visible){opacity:.45}
 .handle[data-moving]{opacity:.4}
-@media (forced-colors:active){.sp::before{border:1px solid CanvasText}}
+@media (forced-colors:active){.sp::before{border:1px solid CanvasText}
+:host([data-handle=small]) .handle::before{forced-color-adjust:none;--r:CanvasText;--c:Canvas}}
 `;
 const RESERVE = 40; // a bottom large handle's visible half (32 px) and 8 px of air, for what sits above it (the dot reserves nothing)
 
