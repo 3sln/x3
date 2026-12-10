@@ -29,6 +29,18 @@ export default {
     '{#} items': {one: '{#}টি আইটেম', other: '{#}টি আইটেম'},
     '{#} selected': {one: '{#}টি বেছে নেওয়া হয়েছে', other: '{#}টি বেছে নেওয়া হয়েছে'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "এই বইটি এখন চালানো যাচ্ছে না।",
+    "Cancel download": "ডাউনলোড বাতিল করুন",
+    "Chapters": "অধ্যায়",
+    "Download": "ডাউনলোড করুন",
+    "Downloading {percent}": "ডাউনলোড হচ্ছে {percent}",
+    "On this device": "এই ডিভাইসে আছে",
+    "Remove from this device": "এই ডিভাইস থেকে সরান",
+    "Resume download": "ডাউনলোড আবার শুরু করুন",
+    "Try again": "আবার চেষ্টা করুন",
+    "{time} left": "{time} বাকি",
+  },
   'x3.command-palette': {
     'Add shortcut': 'শর্টকাট যোগ করুন',
     'Command palette': 'কমান্ড প্যালেট',

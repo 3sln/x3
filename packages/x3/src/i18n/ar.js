@@ -28,6 +28,18 @@ export default {
     "{#} items": {zero: "{#} عنصر", one: "عنصر واحد", two: "عنصران", few: "{#} عناصر", many: "{#} عنصرًا", other: "{#} عنصر"},
     "{#} selected": {zero: "{#} عنصر محدد", one: "عنصر واحد محدد", two: "عنصران محددان", few: "{#} عناصر محددة", many: "{#} عنصرًا محددًا", other: "{#} عنصر محدد"},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "تعذّر تشغيل هذا الكتاب الآن.",
+    "Cancel download": "إلغاء التنزيل",
+    "Chapters": "الفصول",
+    "Download": "تنزيل",
+    "Downloading {percent}": "جارٍ التنزيل {percent}",
+    "On this device": "على هذا الجهاز",
+    "Remove from this device": "إزالة من هذا الجهاز",
+    "Resume download": "استئناف التنزيل",
+    "Try again": "حاول مرة أخرى",
+    "{time} left": "متبقٍ {time}",
+  },
   'x3.command-palette': {
     "Add shortcut": "إضافة اختصار",
     "Command palette": "لوحة الأوامر",

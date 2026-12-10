@@ -34,6 +34,18 @@ export default {
       other: 'Zaznaczono {#} elementu',
     },
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "Nie można teraz odtworzyć tej książki.",
+    "Cancel download": "Anuluj pobieranie",
+    "Chapters": "Rozdziały",
+    "Download": "Pobierz",
+    "Downloading {percent}": "Pobieranie {percent}",
+    "On this device": "Na tym urządzeniu",
+    "Remove from this device": "Usuń z tego urządzenia",
+    "Resume download": "Wznów pobieranie",
+    "Try again": "Spróbuj ponownie",
+    "{time} left": "Pozostało {time}",
+  },
   'x3.command-palette': {
     'Add shortcut': 'Dodaj skrót',
     'Command palette': 'Paleta poleceń',

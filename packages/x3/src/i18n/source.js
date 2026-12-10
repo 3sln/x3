@@ -8,6 +8,7 @@ const tr = createTranslator().scope('x3');
 const nook = tr.scope('nook');
 const keymap = tr.scope('keymap');
 const media = tr.scope('player-controls');
+const audiobook = tr.scope('audiobook');
 const pick = tr.scope('pick');
 const palette = tr.scope('command-palette');
 const commands = tr.scope('commands');
@@ -236,6 +237,16 @@ export const source = {
   mediaBack: media('Back {#} seconds', {count: 2}).singular('Back {#} second'),
   mediaForward: media('Forward {#} seconds', {count: 2}).singular('Forward {#} second'),
   mediaMinutes: media('{#} minutes', {count: 2}).singular('{#} minute'),
+  bookChapters: audiobook('Chapters'),
+  bookLeft: audiobook('{time} left'),
+  bookDownload: audiobook('Download'),
+  bookDownloading: audiobook('Downloading {percent}'),
+  bookCancel: audiobook('Cancel download'),
+  bookResume: audiobook('Resume download'),
+  bookOnDevice: audiobook('On this device'),
+  bookRemove: audiobook('Remove from this device'),
+  bookFailed: audiobook("Can't play this book right now."),
+  bookRetry: audiobook('Try again'),
   pickMore: pick('Show {#} more', {count: 2}),
   pickSlow: pick('still searching…'),
   pickDown: pick('unavailable'),

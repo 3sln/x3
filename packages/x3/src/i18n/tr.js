@@ -29,6 +29,18 @@ export default {
     '{#} items': {one: '{#} öğe', other: '{#} öğe'},
     '{#} selected': {one: '{#} seçili', other: '{#} seçili'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "Bu kitap şu anda çalınamıyor.",
+    "Cancel download": "İndirmeyi iptal et",
+    "Chapters": "Bölümler",
+    "Download": "İndir",
+    "Downloading {percent}": "İndiriliyor {percent}",
+    "On this device": "Bu cihazda",
+    "Remove from this device": "Bu cihazdan kaldır",
+    "Resume download": "İndirmeyi sürdür",
+    "Try again": "Tekrar dene",
+    "{time} left": "{time} kaldı",
+  },
   'x3.command-palette': {
     'Add shortcut': 'Kısayol ekle',
     'Command palette': 'Komut paleti',

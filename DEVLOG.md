@@ -38,8 +38,8 @@ Claude subagents.
 2. [ ] **P1 — Core runtime** in `packages/ui` (≤ 30 KB min+gz).
 3. [ ] **P2 — Compositions**: pick, palette, search, keymap, toast, toolbar, media.
 4. [ ] **P3 — Nook** rebuilt on core + compositions.
-5. [!] **P4 — `@3sln/audiobook` + `<x3-audiobook>`** — needs maintainer
-   (moving the player source out of storia).
+5. [x] **P4 — `@3sln/audiobook` + `<x3-audiobook>`**, implemented in x3 from tomo's streaming and
+   download logic (maintainer 2026-12-10); tomo and storia keep their own players until the maintainer says otherwise.
 6. [!] **P5 — Deck demo review → publish** — needs maintainer.
 7. [!] **P6 — App migrations** — needs maintainer, per app.
 
@@ -61,8 +61,10 @@ lint exist from P1.1, so core cannot drift heavy.
 **4. Docs ship with the code.** An item without its card and demo is not done.
 The deck demo (P5) is therefore a review of finished cards, not a docs sprint.
 
-**5. Other repos last, and only on the maintainer's word.** P4's source move
-and P6's migrations change sibling repos; they wait for the maintainer.
+**5. Other repos last, and only on the maintainer's word.** P6's migrations
+change sibling repos; they wait for the maintainer. P4 is built in x3 without
+touching tomo or storia (maintainer 2026-12-10); retiring their players is a
+migration.
 
 ### Parallel batches (P1)
 
@@ -1639,13 +1641,124 @@ core patches.
 
 ## Phase 4 — Audiobook
 
-- [!] **P4.1 — Move the storia player source into this repo.** Needs
-  maintainer (changes storia). Plan: components CONCEPT §9.2.
-- [ ] **P4.2 — `@3sln/audiobook`** (DOM-free core, media, lpf; `node:test`).
-  *Needs*: P4.1.
-- [ ] **P4.3 — `<x3-audiobook>`** at `@3sln/x3/audiobook` on tokens, icons,
-  commands, media parts; slots kept, render hooks replaced by commands.
-  *Needs*: P4.2, P2.7.
+Plan: `.claude/coord/briefs/audiobook-plan.md` (local).
+
+- [x] **P4.1 — Implement the audiobook in x3 from tomo's logic; the apps keep theirs until the maintainer says
+  otherwise.** (Was: "move the storia player source into this repo", blocked on the maintainer.)
+  - **Maintainer decision (2026-12-10):** "Truth be told tomo's streaming/download logic ended up being more sound
+    than storias, so if we've moving any of it into x3 then I'd take from tomo more than storia ~/Projects/tomo; we
+    can implement the audiobook stuff in x3, don't _move_ it yet (don't remove the old one yet)."
+  - So nothing in tomo or storia changes: their code is read, and re-implemented here (no imports, no symlinks).
+    Retiring the apps' own players is a migration (P6), on the maintainer's word.
+  - **Taken from tomo** (its ports around the transport it runs): streaming through stable same-origin
+    `/stream/<book>/<file>` URLs answered by the service worker (local Cache Storage first with real Range support;
+    else the bucket with a presigned URL renewed in the background in its last quarter, and a 400/401/403 re-signed
+    and retried once inside the same fetch event); signed-URL renewal (`media-urls.js`: renew at max(10 min, a quarter
+    of the life) before expiry, one shared in-flight request, `keepFresh` re-arming through offline failures);
+    downloads (`downloads.js`: Cache Storage because `cache.put` takes a stream, one book and one file at a time,
+    each file freshly signed, progress every 250 ms, resume at the first unfinished file, owner-keyed entries,
+    evicted bytes detected on load, half-done records back as paused, `blobFor` for the player, persistence asked
+    on the first download); the recovery and progress ports (`onRecover` re-signs and swaps URLs in place; pointers
+    every 10 s, at once on pause, end and flush); its sleep timer (minutes with a 10 s fade, or end of chapter) and
+    `FINISHED_AT = 0.995`. From the storia-player transport tomo runs: chapters as spans of files (same file: a seek;
+    another file: a load), the next file fetched ahead 5 min before the end (at most half the file) into a Blob up to
+    64 MB, nothing deferred at a file boundary, recovery with backoff 0.4/1.2/3 s, `NotAllowedError` as a "blocked"
+    state, load tickets, "previous" restarting the chapter after 3 s.
+  - **Taken from storia** (UI only): the chapter's title as the label and the way into the chapter list, the
+    asymmetric skips (back 10, forward 30), Download as a per-book action.
+  - **Left out** (Future work): m4b/moov chapter parsing, faststart, fMP4/MSE, LPF packages, ID3 (the app passes
+    files and chapters, as tomo's server already does); the progress/bookmark outbox and merge; bookmarks; ebooks
+    and read-along; the app shell's precache.
+  - **Decision (D-pending): the package split.** `packages/audiobook` is `@3sln/audiobook`, DOM-free and
+    dependency-free (standard web APIs: Blob, Response, fetch, Cache Storage, AbortController, URL), with
+    `@3sln/audiobook/sw` for the service worker; `<x3-audiobook>` is the composition `@3sln/x3/audiobook` on the
+    player controls. `@3sln/x3` depends on `@3sln/audiobook` (`workspace:*`). **Why:** D028 (tomo's server and worker
+    import the engine; the element is DOM); a worker gets no import map, so the sw half imports only its own modules.
+    **Alternatives:** the engine inside `@3sln/x3` (a server or worker would load a UI package); the sw half in the app
+    (every app would rewrite the Range and re-sign logic).
+    - [ ] **Signed off** (@raystubbs)
+- [x] **P4.2 — `@3sln/audiobook`** (DOM-free core; `node:test` under Node and Bun). Commit: see branch.
+  - **Built** (`packages/audiobook/src/`): `timeline(book)` (files end to end; chapters as spans of a file; book time
+    to and from `{file, time}`; unmeasured files hold the rest until the element measures them), `createPlayer`
+    (the engine, a player-controls transport over a media port), `audioPort(el)`, `signedUrls`, `createDownloads` +
+    `memoryRecords`, `rangeResponse`, `offlineKey`/`MEDIA_CACHE`; `sw.js`: `streamer({sign, owner, caches, prefix})`
+    -> `{match, handle, remember, forget}`. Its own `cell.js` (the Cell protocol in 15 lines), so it depends on
+    nothing of x3.
+  - **API** (D-pending, sign-off below): `createPlayer({media, resolve(index, book), onRecover(book), onProgress,
+    onEnded, fetch, timers, clock})` -> cells `playing, position, duration, rate, title, sleep` (the transport
+    contract, in book time) plus `sleepLeft, chapter ({index, title, at, duration}), chapters, status
+    (idle|loading|ready|blocked|error), error ({code: no-source|network|media}), buffering`; verbs `load(book,
+    {position, autoplay})`, `play, pause, seek, skipBy, setRate, toChapter(i), next, prev, setSleep('off'|'chapter'|
+    minutes), retry, flush, dispose`. A book is `{id, title, author?, cover?, files: [{url, duration?, size?, type?,
+    title?, chapters?: [{title, start}]}]}`.
+  - **Wired** like x3: workspace package; root `test`, `lint` and `size` run it first; `scripts/lint.mjs` (only `./`
+    imports, no `document`/`window`/`localStorage`/`indexedDB`/`process`/`Buffer`/`require`); `.size-limit.mjs`.
+  - **Learnt:** a media element's load resets `playbackRate` to `defaultPlaybackRate`, so the port sets both (a file
+    boundary would otherwise drop the person's speed). A same-file seek must also take a load ticket, or a slower
+    cross-file load started before it lands afterwards (test). Error events raised by a recovery's own reloads must
+    not start a second recovery (that loop never reaches "error"; a `recovering` flag). A chapter-sleep at a file
+    boundary loads the next file and waits for a tap.
+  - **Size (measured, D-pending):** `@3sln/audiobook` 5,119 B (budget 5.13 KB), `@3sln/audiobook/sw` 1,185 B (1.19).
+  - **Tests:** 42 under Node and 42 under Bun: timeline (4), ranges (3), player (20: parking, book time, seeks within
+    and across files, skips, chapter steps and the 3 s rule, the boundary in one task, priming into a Blob, local
+    copies first, recovery with fresh URLs, giving up and `retry`, blocked autoplay, stale load tickets, progress
+    throttling and the end pointer, both sleep modes and the fade, measuring a file, rate, no source, flush and
+    dispose), signed URLs (3), downloads (6: owner keys, resume with per-file signing, cancel and remove, paused and
+    evicted on load, evicted re-download, persistence asked once and feature detection), service worker (6: match,
+    local Range, owner scoping, the bucket with safe headers, re-sign once, background renewal, 503).
+- [x] **P4.3 — `<x3-audiobook>`** at `@3sln/x3/audiobook` on the player controls, commands, prefs and the media
+  session. Commit: see branch.
+  - **Built:** `install(ui)` -> `{controls, css: {audiobook}, dispose}` (installs the player controls; defines the
+    element; defines the unlisted preference `audiobook.rate`). The element owns a detached `<audio>` (a move in the
+    page keeps playing; a removal pauses and flushes after a task) and an engine; `load(book, o)`, `downloads`,
+    `player`, `book`; events `x3-audiobook-progress` and `x3-audiobook-ended` (bubbling, composed). Shadow root adopts
+    `ui.css.shadow` and its sheet. Layout: cover, title, author, the chapter title as a plain button opening the
+    chapter menu; `<x3-player-scrubber>` over the engine (book time); elapsed and "{time} left" (left to right); the
+    transport row (prev, back 10, Play as the one primary, forward 30, next; left to right in RTL); one quiet row: the
+    speed (a menu), the sleep timer (a menu; pressed and counting down when set), Download (Download, the percentage
+    while downloading (press to cancel), Resume download, On this device (a one-item menu: Remove from this device));
+    an inline "Can't play this book right now." with Try again on an error. Menus are filled as they open
+    (`beforetoggle`), so ticking time never rebuilds one under the pointer; their choices are `menuitemradio`.
+  - **Commands:** the buttons are `player.prev/back/toggle/forwardBig/next` bound with `ui.commands.bindAll`, from
+    `controls.attach(player, {focused: ui.flags.cell('player.focused'), skip: [10, 30]})`, with
+    `ui.flags.track(el, 'player')`, so keys, the palette and the nook run the same verbs. Media session:
+    `controls.session(player, {metadata})` from the book (title, author, cover) when a book loads.
+  - **Card and demo:** `deck/audiobook.md` (what it is, the smallest example, `load`/`downloads`/`player`, saving
+    progress, the nook recipe, downloads, streaming through a service worker, gotchas) and `deck/demos/audiobook.js`
+    (a three-file book of generated tones, two chapters in the first file, real Cache Storage downloads removed when
+    the demo closes); added to `shadow-rtl.test.js`. Screenshots (Chromium, desktop light and phone dark) looked at:
+    `.scratch/ab-*.png` (worktree, gitignored).
+  - **Strings:** ten in `x3.audiobook` (Chapters, {time} left, Download, Downloading {percent}, Cancel download,
+    Resume download, On this device, Remove from this device, Can't play this book right now., Try again), in all 24
+    catalogues (pt-PT overrides five: transferir, reproduzir); speed, sleep and chapter-step words reuse
+    `x3.player-controls`. `node test/node/i18n-check.mjs <tag>` complete for every tag. Machine-translated like the
+    rest, pending native review.
+  - **Decision (D-pending): the element's API.** `load(book, {position, autoplay})`, `downloads` (a property, feature
+    detected through `downloads.supported`), `player` (the engine, for the app's own surfaces); no attributes and no
+    install options (the registries are core). Back and forward are 10 and 30 s (`player.back`, `player.forwardBig`).
+    **Why:** a book is an object, not text; the app's mini player and lock screen need the same transport. **Alternatives:**
+    `src` attributes per file (a book is several files with chapters); a `book` property that loads on set (no
+    promise to await, no start position).
+    - [ ] **Signed off** (@raystubbs)
+  - **Decision (D-pending):** the speed is a preference (`audiobook.rate`, unlisted), not app state. **Why:** tomo
+    remembers it across books (`prefs.rate`); a listed one would sit beside the `player.rate` command in search.
+    **Alternatives:** listed in Preferences; the app's own state.
+  - **Decision (D-pending):** remaining time is book time left, not divided by the speed. **Why:** it matches the
+    scrubber and does not jump when the speed changes. **Alternatives:** time left at the current speed.
+  - **Size (measured, D-pending):** `@3sln/x3/audiobook` 3,740 B (budget 3.74 KB), the engine and the player controls
+    left external (their own entries; `.size-limit.mjs` marks `@3sln/audiobook` and `player-controls/index.js` external
+    for it). No other entry changed.
+  - **Tests:** new `test/dom/audiobook.test.js`, 12 in Chromium and 12 in Firefox: install and sheets; title, author,
+    chapter, times and the five command buttons' names; a real WAV playing on a click and crossing files by chapter in
+    book time; the chapter menu (radio items, checked, picking one); the speed menu and the remembered preference; the
+    sleep menu, pressed and counting; the download button through every state with a store double, and hidden when
+    unsupported; a real download into Cache Storage, then the file served from the device; the error line; progress on
+    pause, a move keeps playing, a removal pauses; a shadow root in RTL with the transport row left to right; German.
+  - **Gates** (after the last code edit, on main 20a17a4): `bun run lint` ok (audiobook lint and x3's); `bun run size` ok;
+    `bun run build` ok (37 cards); `bun run test`: audiobook Node 42 and Bun 42; x3 Node 381 and Bun 381; DOM Chromium
+    1997 passed, 0 failed; Firefox 1969 passed, 0 failed, 25 skipped (WebKit unavailable locally).
+  - **Not done:** WebKit and a real device; a real service worker in a test (the sw module is tested under node with
+    Request/Response doubles); a cover in the demo (it would need an image or literal colours).
 
 ## Phase 5 — Deck demo and publish
 
@@ -4687,7 +4800,8 @@ Decided by the maintainer, 2026-12-01.
 ### D022 — Nook and the storia player move into this repo
 **Decision**: both live here. The cross-repo steps (moving source out of
 storia, deprecating `../nook`) still wait for the maintainer (P3.5, P4.1).
-Decided by the maintainer, 2026-12-01.
+Decided by the maintainer, 2026-12-01. For the player, superseded by the maintainer's 2026-12-10 word (P4.1): it is
+implemented here from tomo's logic, not moved; storia and tomo keep theirs.
 
 ### D023 — Refactoring UI distilled in our own words only
 **Decision**: no copied text in cards.
@@ -7356,7 +7470,9 @@ Not ours to fix here; file or note, never edit the sibling repo.
   focus over clips), a selection bar element docked above `--x3-keyboard-inset`, a margin-mark layer for text editors
   (anchors that follow paragraph geometry), and a `ui.color()` resolver for canvas waveforms (already listed above).
 - Register commands as WebMCP tools (P5.69): name, description, inputSchema from `toJSONSchema`, execute = invoke.
-- Audiobook player (`@3sln/audiobook`, `<x3-audiobook>` on the media parts) gets its own deck card when it lands.
+- Audiobook (after P4): client-side parsing (m4b/moov chapters, faststart, fMP4/MSE streaming, LPF packages, ID3)
+  when an app needs it (storia-player has it); bookmarks; the progress outbox and merge (tomo's ProgressStore) if a
+  second app wants it; a real service worker in the DOM suite; migrating tomo and storia onto it (P6, maintainer).
 
 ### D337 — P5.52: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer …
 **Decision**: the nook sits under modals with the page (maintainer's final rule: no re-hosting into the top layer or a dialog, inert behind the scrim, own surface keys dead while a modal is open, `overLayers` keys still work). **Why not done:** it removes the nook scope's `layer` mode (P5.42), which the guide's practice nook, the nook scope tests and `nook.scope(..., {layer})` build on; it needs a decision on the guide (practice items would need another host) before it is safe. **Observed today:** a modal with a nook scope re-hosts the overlay into the dialog and the handle is placed against the dialog's box; a plain modal hides the handle (nook off).

@@ -29,6 +29,18 @@ export default {
     "{#} items": {one: "פריט אחד", two: "{#} פריטים", other: "{#} פריטים"},
     "{#} selected": {one: "פריט אחד נבחר", two: "{#} פריטים נבחרו", other: "{#} פריטים נבחרו"},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "לא ניתן לנגן את הספר הזה כרגע.",
+    "Cancel download": "ביטול ההורדה",
+    "Chapters": "פרקים",
+    "Download": "הורדה",
+    "Downloading {percent}": "בהורדה {percent}",
+    "On this device": "במכשיר הזה",
+    "Remove from this device": "הסרה מהמכשיר הזה",
+    "Resume download": "המשך ההורדה",
+    "Try again": "יש לנסות שוב",
+    "{time} left": "נותרו {time}",
+  },
   'x3.command-palette': {
     "Add shortcut": "הוספת קיצור",
     "Command palette": "לוח הפקודות",

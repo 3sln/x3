@@ -4,7 +4,7 @@ The UI framework for 3sln apps: a design system, a styling runtime, custom eleme
 
 The documentation lives in the deck cards under [`deck/`](deck/). Read them as Markdown on GitHub (start with [`deck/overview.md`](deck/overview.md)), or run the deck site with search and demos (below).
 
-Status: core (with the commands, key bindings, app context flags and preferences registries), the theme generator and the compositions (quick pick, command palette, app search, keymap, toolbar, toasts, select, player controls, nook, tours, feedback) are built. The package is private and unpublished.
+Status: core (with the commands, key bindings, app context flags and preferences registries), the theme generator and the compositions (quick pick, command palette, app search, keymap, toolbar, toasts, select, player controls, audiobook, nook, tours, feedback) are built, with the DOM-free audiobook engine `@3sln/audiobook` beside the package. The package is private and unpublished.
 
 ## Run the docs
 

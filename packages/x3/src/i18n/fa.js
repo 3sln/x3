@@ -28,6 +28,18 @@ export default {
     '{#} items': {one: '{#} مورد', other: '{#} مورد'},
     '{#} selected': {one: '{#} مورد انتخاب شد', other: '{#} مورد انتخاب شد'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "اکنون نمی‌توان این کتاب را پخش کرد.",
+    "Cancel download": "لغو بارگیری",
+    "Chapters": "فصل‌ها",
+    "Download": "بارگیری",
+    "Downloading {percent}": "در حال بارگیری {percent}",
+    "On this device": "روی این دستگاه",
+    "Remove from this device": "حذف از این دستگاه",
+    "Resume download": "ادامهٔ بارگیری",
+    "Try again": "دوباره امتحان کنید",
+    "{time} left": "{time} مانده",
+  },
   'x3.command-palette': {
     'Add shortcut': 'افزودن میان‌بر',
     'Command palette': 'پالت فرمان',

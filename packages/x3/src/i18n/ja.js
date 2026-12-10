@@ -29,6 +29,18 @@ export default {
     '{#} items': {other: '{#} 項目'},
     '{#} selected': {other: '{#} 件選択'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "この本は今は再生できません。",
+    "Cancel download": "ダウンロードをキャンセル",
+    "Chapters": "チャプター",
+    "Download": "ダウンロード",
+    "Downloading {percent}": "ダウンロード中 {percent}",
+    "On this device": "このデバイスに保存済み",
+    "Remove from this device": "このデバイスから削除",
+    "Resume download": "ダウンロードを再開",
+    "Try again": "もう一度試す",
+    "{time} left": "残り {time}",
+  },
   'x3.command-palette': {
     'Add shortcut': 'ショートカットを追加',
     'Command palette': 'コマンドパレット',

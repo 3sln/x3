@@ -28,6 +28,18 @@ export default {
     '{#} items': {other: '{#} item'},
     '{#} selected': {other: '{#} dipilih'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "Buku ini tidak dapat diputar sekarang.",
+    "Cancel download": "Batalkan unduhan",
+    "Chapters": "Bab",
+    "Download": "Unduh",
+    "Downloading {percent}": "Mengunduh {percent}",
+    "On this device": "Di perangkat ini",
+    "Remove from this device": "Hapus dari perangkat ini",
+    "Resume download": "Lanjutkan unduhan",
+    "Try again": "Coba lagi",
+    "{time} left": "Sisa {time}",
+  },
   'x3.command-palette': {
     'Add shortcut': 'Tambahkan pintasan',
     'Command palette': 'Palet perintah',

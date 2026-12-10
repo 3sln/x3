@@ -17,6 +17,8 @@ const coreExternal = {
   setup(build) {
     // dodo itself (the app's instance, or the shared default the seam imports on demand) is never counted
     build.onResolve({filter: /^@3sln\/dodo(\/|$)/}, args => ({path: args.path, external: true}));
+    // the audiobook engine is its own package with its own budget (packages/audiobook/.size-limit.mjs)
+    build.onResolve({filter: /^@3sln\/audiobook(\/|$)/}, args => ({path: args.path, external: true}));
     build.onResolve({filter: /^\.\.?\//}, args => {
       const file = resolve(args.resolveDir, args.path);
       const from = args.resolveDir + '/';
@@ -35,8 +37,9 @@ const coreExternal = {
       const overlay = /\/src\/internal\/overlay\.js$/.test(file); // the shared top overlay (feedback's toolbar, apps): its own entry
       const position = /\/nook\/position\.js$/.test(file); // nook's DOM-free position rules, shared by its frame and layers: their own entry
       const capture = /\/compositions\/capture\/index\.js$/.test(file) && !/\/compositions\/capture\//.test(from); // the capture session: its own entry
+      const controls = /\/compositions\/player-controls\/index\.js$/.test(file) && !/\/compositions\/player-controls\//.test(from); // the player controls the audiobook builds on: their own entry
       const tourModule = /\/compositions\/tour\/index\.js$/.test(file) && !/\/compositions\/tour\//.test(from); // the tour module the nook tutorial builds on: its own entry
-      return overlay || position || capture || tourModule || shared || pick || commands || shell || driver || fields || cells || fast || dodo || back ? {path: stable(file), external: true} : undefined;
+      return controls || overlay || position || capture || tourModule || shared || pick || commands || shell || driver || fields || cells || fast || dodo || back ? {path: stable(file), external: true} : undefined;
     });
   },
 };
@@ -104,5 +107,6 @@ export default [
   // i18n: the locale index core imports on first non-English use, and each shipped catalogue (one shared limit; P5.73)
   entry('i18n: locale index (lazy)', 'src/i18n/index.js', 0.8), // 779 B: the tag -> import map and the alias match
   ...Object.keys(shipped).map(tag => entry(`i18n: ${tag} catalogue (lazy)`, `src/i18n/${tag}.js`, CATALOGUE)),
+  entry('@3sln/x3/audiobook', 'src/compositions/audiobook/index.js', 3.74), // 3.74 (3,740 B): <x3-audiobook>, with the engine (@3sln/audiobook) and the player controls counted in their own entries (P4.3, D-pending)
   entry('@3sln/x3/player-controls', 'src/compositions/player-controls/index.js', 6.22), // 6.22 (6,211 B): + the player verbs as commands (attach; the /player-controls/commands subpath folded in) (P5.76, D-pending; was 5,039 B); 5.04 (5,039 B): the controls talk to the transport; playerCommands moved to its own entry (P5.74, D-pending; was 6.12); 6.12 (6,115 B): seek/rate/sleep params; the scrubber and radios read the param (P5.69, D-pending; was 6); 5.90: + knob gap via masks, preview ARIA, bubble pinned, aria-hidden (P5.24; was 5.9); 5.81: time tip popover + hover, commit on cancel, Escape, throttled ARIA, scoped keys, big-step verbs, radios (P5.22; was 4.5); 4.46: the transport is cells; verbs derive from them (P5.8; was 4.3)
 ];

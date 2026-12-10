@@ -27,6 +27,18 @@ export default {
     '{#} items': {other: '{#} mục'},
     '{#} selected': {other: 'Đã chọn {#}'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "Hiện không phát được cuốn sách này.",
+    "Cancel download": "Hủy tải xuống",
+    "Chapters": "Chương",
+    "Download": "Tải xuống",
+    "Downloading {percent}": "Đang tải xuống {percent}",
+    "On this device": "Trên thiết bị này",
+    "Remove from this device": "Xóa khỏi thiết bị này",
+    "Resume download": "Tiếp tục tải xuống",
+    "Try again": "Thử lại",
+    "{time} left": "Còn {time}",
+  },
   'x3.command-palette': {
     'Add shortcut': 'Thêm phím tắt',
     'Command palette': 'Bảng lệnh',

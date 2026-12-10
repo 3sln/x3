@@ -28,6 +28,18 @@ export default {
     '{#} items': {other: '항목 {#}개'},
     '{#} selected': {other: '{#}개 선택됨'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "지금은 이 책을 재생할 수 없습니다.",
+    "Cancel download": "다운로드 취소",
+    "Chapters": "챕터",
+    "Download": "다운로드",
+    "Downloading {percent}": "다운로드 중 {percent}",
+    "On this device": "이 기기에 있음",
+    "Remove from this device": "이 기기에서 삭제",
+    "Resume download": "다운로드 재개",
+    "Try again": "다시 시도",
+    "{time} left": "{time} 남음",
+  },
   'x3.command-palette': {
     'Add shortcut': '단축키 추가',
     'Command palette': '명령 팔레트',

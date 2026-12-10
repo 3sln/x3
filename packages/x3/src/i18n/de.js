@@ -28,6 +28,18 @@ export default {
     '{#} items': {one: '{#} Element', other: '{#} Elemente'},
     '{#} selected': {one: '{#} ausgewählt', other: '{#} ausgewählt'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "Dieses Buch lässt sich gerade nicht abspielen.",
+    "Cancel download": "Download abbrechen",
+    "Chapters": "Kapitel",
+    "Download": "Herunterladen",
+    "Downloading {percent}": "Wird heruntergeladen: {percent}",
+    "On this device": "Auf diesem Gerät",
+    "Remove from this device": "Von diesem Gerät entfernen",
+    "Resume download": "Download fortsetzen",
+    "Try again": "Noch mal versuchen",
+    "{time} left": "Noch {time}",
+  },
   'x3.command-palette': {
     'Add shortcut': 'Tastenkürzel hinzufügen',
     'Command palette': 'Befehlspalette',

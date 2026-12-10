@@ -29,6 +29,18 @@ export default {
     '{#} items': {one: '{#} item', other: '{#} items'},
     '{#} selected': {one: '{#} geselecteerd', other: '{#} geselecteerd'},
   },
+  'x3.audiobook': {
+    "Can't play this book right now.": "Dit boek kan nu niet worden afgespeeld.",
+    "Cancel download": "Download annuleren",
+    "Chapters": "Hoofdstukken",
+    "Download": "Downloaden",
+    "Downloading {percent}": "Downloaden: {percent}",
+    "On this device": "Op dit apparaat",
+    "Remove from this device": "Van dit apparaat verwijderen",
+    "Resume download": "Download hervatten",
+    "Try again": "Opnieuw proberen",
+    "{time} left": "Nog {time}",
+  },
   'x3.command-palette': {
     'Add shortcut': 'Sneltoets toevoegen',
     'Command palette': 'Opdrachtenpalet',

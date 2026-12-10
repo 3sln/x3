@@ -26,6 +26,18 @@
       "other": null
     }
   },
+  "x3.audiobook": {
+    "Can't play this book right now.": null,
+    "Cancel download": null,
+    "Chapters": null,
+    "Download": null,
+    "Downloading {percent}": null,
+    "On this device": null,
+    "Remove from this device": null,
+    "Resume download": null,
+    "Try again": null,
+    "{time} left": null
+  },
   "x3.command-palette": {
     "Add shortcut": null,
     "Command palette": null,
