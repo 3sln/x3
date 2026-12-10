@@ -32,6 +32,7 @@ Names follow `--x3-{category}-{role}[-{variant}]`. Numbered scales grow with the
 | Status | `danger-text`, `danger-soft` (likewise `warning`, `success`, `info`), `danger`, `danger-ink` | Message text on its tinted background; the destructive fill and its label |
 | Effects | `shadow-color`, `scrim`, `edge-light` | Shadow tint, modal scrim, the top edge of raised dark surfaces |
 | Brand | `brand-gradient` | The 3sln logo's gradient, for a brand mark or hero, never a control |
+| Ground | `ground-hue`, `ground-chroma` | Two numbers the neutral colours read: the hue and chroma of the background, surfaces, text and lines ([Theming](./?c=%2Ftheming.md)) |
 
 ## Type, space and shape
 

@@ -7,11 +7,12 @@
 import {mkdirSync, readFileSync, writeFileSync, existsSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {defaultDecls, themeCss, schemesFor} from '../src/theme/index.js';
+import {defaultDecls, themeCss, schemesFor, GROUNDS} from '../src/theme/index.js';
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
-const accent = hex => themeCss({seeds: schemesFor(hex)}, ':root', {diff: true});
+// an accent on the default ground, or on its own ground seed (two numbers: --x3-ground-hue and --x3-ground-chroma)
+const accent = (hex, ground) => themeCss({seeds: schemesFor(hex, ground)}, ':root', {diff: true});
 // Pretty-print `:root{a;b;}` one declaration per line (the diff keeps token order).
 const pretty = css => css.replace(/\{/, '{\n  ').replace(/;(?=--)/g, ';\n  ').replace(/;\}/, ';\n}');
 const rule = (sel, decls) => `${sel}{\n  ${decls.join('\n  ')}\n}`;
@@ -23,8 +24,8 @@ export const APPS = {
     rule(':root', ['--x3-roundness:1.25;']),
   ].join('\n'),
   'tomo.js': [
-    '/* tomo: its own terracotta, serif display type, softer shapes. */',
-    pretty(accent('#c8581f')),
+    '/* tomo: its own terracotta on a warm ground, serif display type, softer shapes. */',
+    pretty(accent('#c8581f', GROUNDS.warm)),
     rule(':root', ['--x3-roundness:1.25;', '--x3-font-display:"Iowan Old Style",var(--x3-font-serif);']),
   ].join('\n'),
   'donki.js': [
@@ -32,8 +33,8 @@ export const APPS = {
     pretty(accent('#3b82f6')),
   ].join('\n'),
   'plume.js': [
-    '/* plume: a brick accent, tighter shapes, a compact workbench, serif manuscript text. */',
-    pretty(accent('#a34a37')),
+    '/* plume: a brick accent on a warm ground, tighter shapes, a compact workbench, serif manuscript text. */',
+    pretty(accent('#a34a37', GROUNDS.warm)),
     rule(':root', ['--x3-roundness:.75;', '--x3-font-reading:"Iowan Old Style",var(--x3-font-serif);']),
     rule('.st-workbench,.st-inspector', ['--x3-density:-1;']),
   ].join('\n'),

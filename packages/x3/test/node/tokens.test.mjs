@@ -49,12 +49,17 @@ test('registered properties: typed numbers and lengths only, never colours', () 
   assert.match(DENSITY_DERIVED, /--x3-control-h:calc\(2\.5rem \+ \.5rem \* var\(--x3-density\)\)/);
 });
 
-test('per-app sheets: small diffs over the default', () => {
+test('per-app sheets: small diffs over the default; a ground only through its seed', () => {
   assert.deepEqual(Object.keys(APPS).sort(), ['donki.js', 'plume.js', 'storia.js', 'tomo.js']);
   for (const [name, css] of Object.entries(APPS)) {
     assert.ok(css.length < 2048, `${name} is a small adjustment sheet`);
-    assert.ok(!css.includes('--x3-bg:'), `${name} does not restate the ground`);
+    // the ground may change through --x3-ground-hue and --x3-ground-chroma, never by restating a neutral token
+    assert.doesNotMatch(css, /--x3-(bg|surface-[\w-]+|fg(-[\w-]+)?|line(-strong)?|state-\w+|shadow-color|scrim):/, `${name} restates no neutral token`);
   }
+  for (const name of ['tomo.js', 'plume.js']) assert.match(APPS[name], /^ {2}--x3-ground-hue:75;$/m, `${name} is on the warm ground`);
+  for (const name of ['donki.js', 'storia.js']) assert.doesNotMatch(APPS[name], /--x3-ground-/, `${name} is on the default ground`);
+  assert.deepEqual(outputs(), outputs(), 'the sheets regenerate deterministically');
+  assert.match(DEFAULT_DECLS, /--x3-bg:light-dark\(oklch\(98\.6% var\(--x3-ground-chroma\) var\(--x3-ground-hue\)\),/);
   assert.match(APPS['plume.js'], /--x3-roundness:\.75/);
   assert.match(APPS['plume.js'], /\.st-workbench,\.st-inspector\{\n {2}--x3-density:-1;/);
 });

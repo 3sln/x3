@@ -1,12 +1,13 @@
 /* Derivation: seeds -> tokens, overrides, validation report. Pure and DOM-free. */
-import {clamp, parseColor, contrast, toHex, fmt, gamut, luminance, emitted, solve, minContrast, over} from './color.js';
+import {clamp, parseColor, contrast, toHex, fmt, gamut, luminance, emitted, solve, solveAll, minContrast, over} from './color.js';
 
 /** Status hues and chromas. Info sits at 220 so it stays 40° or more from every blue-to-violet accent (262-300). */
 export const STATUS = {danger: [27, 0.18], warning: [70, 0.15], success: [152, 0.14], info: [220, 0.13]};
-/** The default theme: cool slate neutrals and an indigo accent, from the 3sln logo. */
+/** The default theme: a cool slate ground (a ground seed: hue and chroma) and an indigo accent, from the 3sln logo. */
 export const DEFAULT_SEEDS = {
-  light: {bg: 'oklch(98.6% 0.004 265)', accent: 'oklch(52% 0.2 275)'},
-  dark: {bg: 'oklch(18.5% 0.006 265)', accent: 'oklch(72% 0.13 275)'},
+  ground: {h: 265, c: 0.004},
+  light: {scheme: 'light', accent: 'oklch(52% 0.2 275)'},
+  dark: {scheme: 'dark', accent: 'oklch(72% 0.13 275)'},
 };
 /** The logo's gradient (sky, blue, violet), for a brand mark or a hero; never on controls. */
 export const BRAND_GRADIENT = 'linear-gradient(#38bdf8,#3b82f6,#8b5cf6)';
@@ -25,6 +26,30 @@ const MARGIN = 0.03;
  */
 const GROUND_MIN = 17;
 const SNAP = {light: 0.94, dark: 0.2};
+/**
+ * A ground seed {h, c}: the neutrals' hue and chroma, at fixed lightnesses (the default's).
+ * c is the light ground's chroma, 0 to GROUND_CHROMA_MAX (the most every hue keeps in sRGB at
+ * L 0.986); the dark ground takes 1.5 c. The other neutrals' chromas are fixed multiples of c
+ * (GROUND_K), so CSS can write them as calc(var(--x3-ground-chroma) * k).
+ */
+export const GROUND_CHROMA_MAX = 0.006;
+const GROUND_L = {light: 0.986, dark: 0.185};
+const GROUND_K = {light: {ground: 1, float: 0.5, ink: 1.5, fg: 1.95, shadow: 2.25}, dark: {ground: 1.5, float: 1.5, ink: 1.5, fg: 1.95, shadow: 2.25}};
+/** Ground presets for a pair seed's `ground`. Warm is the default ground before the P5.78 palette. */
+export const GROUNDS = {slate: {h: 265, c: 0.004}, warm: {h: 75, c: 0.004}, neutral: {h: 265, c: 0}};
+const groundSeed = x => ({h: ((+x.h % 360) + 360) % 360 || 0, c: clamp(+x.c || 0, 0, GROUND_CHROMA_MAX), scheme: x.scheme === 'dark' ? 'dark' : 'light'});
+/** A ground and its surfaces: the solver's grounds for one hue and chroma. ch: each neutral's chroma. */
+function sample(g, h, ch, dark) {
+  const dir = dark ? 1 : -1, at = dl => ({l: clamp(g.l + dir * dl, 0, 1), c: ch.surf, h});
+  const cols = [g, at(0.028), at(0.058), at(0.095), dark ? {l: g.l + 0.065, c: g.c, h: g.h} : {l: Math.min(1, g.l + 0.04), c: g.c * 0.5, h: g.h}];
+  return {g, h, ch, cols, surf: cols.map(emitted)};
+}
+function groundSample(h, c, dark) {
+  const k = GROUND_K[dark ? 'dark' : 'light'], gc = c * k.ground;
+  return sample({l: GROUND_L[dark ? 'dark' : 'light'], c: gc, h}, h, {surf: gc, ink: c * k.ink, fg: c * k.fg, shadow: c * k.shadow}, dark);
+}
+/** What a ground seed solves over: grey, and the hue circle every 15 degrees at the maximum chroma. */
+const SAMPLES = Object.fromEntries(['light', 'dark'].map(s => [s, [groundSample(0, 0, s === 'dark'), ...Array.from({length: 24}, (_, i) => groundSample(i * 15, GROUND_CHROMA_MAX, s === 'dark'))]]));
 const SURF = ['--x3-bg', '--x3-surface-1', '--x3-surface-2', '--x3-surface-3', '--x3-surface-float'];
 /** Each surface under the hover tint (the fill of a hovered or focused menu row, list row or quiet button): virtual grounds, named `<surface>+hover`. */
 const HOVER = SURF.map(k => k + '+hover');
@@ -53,8 +78,11 @@ export function normalize(input, opts = {}) {
 const pick = (o, scheme) => (o && (o.light || o.dark) ? o[scheme] || {} : o || {});
 
 /**
- * deriveTheme({seeds: {bg, accent}, overrides?, contrast?, fixOverrides?}) -> {scheme, tokens, ramps, report}
- *   seeds:     {bg, accent} — one fixed scheme. ({light, dark} pairs: use themeCss, or call per scheme.)
+ * deriveTheme({seeds: {bg, accent}, overrides?, contrast?, fixOverrides?}) -> {scheme, tokens, css, ramps, report}
+ *   seeds:     {bg, accent} — one fixed scheme on that ground; or {scheme, accent, ground?} — a ground seed
+ *              ({h, c}, default DEFAULT_SEEDS.ground) at the scheme's lightness; or a pair
+ *              {ground?, light: {accent} | {bg, accent}, dark: …}.
+ *   tokens: concrete values; css: the same as written (a ground seed's neutrals read var(--x3-ground-*)).
  *   overrides: {'--x3-accent-text': '#…', …, ramps: {accent: ['#…', …]}} — re-validated, never trusted.
  *   contrast:  'normal' | 'more' (prefers-contrast level)
  *   fixOverrides: true => a failing override is replaced by the solver's nearest passing value.
@@ -62,78 +90,107 @@ const pick = (o, scheme) => (o && (o.light || o.dark) ? o[scheme] || {} : o || {
 export function deriveTheme(input, opts) {
   const {seeds, overrides, contrast: level, fixOverrides} = normalize(input, opts);
   if (seeds.light || seeds.dark) {
-    const scheme = s => deriveTheme({seeds: seeds[s] || DEFAULT_SEEDS[s], overrides: pick(overrides, s), contrast: level, fixOverrides});
+    const scheme = s => {
+      const own = seeds[s] || DEFAULT_SEEDS[s];
+      return deriveTheme({seeds: own.bg ? own : {ground: seeds.ground, ...own, scheme: s}, overrides: pick(overrides, s), contrast: level, fixOverrides});
+    };
     return {scheme: 'light-dark', light: scheme('light'), dark: scheme('dark')};
   }
   const F = FLOORS[level] || FLOORS.normal;
-  const groundIn = parseColor(seeds.bg);
   const acc = parseColor(seeds.accent);
   const white = {l: 1, c: 0, h: 0}, black = {l: 0, c: 0, h: 0};
   const R = {pairs: [], warnings: [], groundAdjusted: false, overridden: []};
-  let g = groundIn;
-  const best = x => Math.max(contrast(white, x), contrast(black, x));
-  if (seeds.guard !== false && best(g) < GROUND_MIN) {
-    const snaps = {light: {...g, l: Math.max(g.l, SNAP.light)}, dark: {...g, l: Math.min(g.l, SNAP.dark)}};
-    const toLight = contrast(black, g) >= contrast(white, g);
-    g = snaps[toLight ? 'light' : 'dark'];
-    R.groundAdjusted = true;
-    R.groundAlternatives = {light: fmt(snaps.light), dark: fmt(snaps.dark), chosen: toLight ? 'light' : 'dark'};
-    R.warnings.push(`Ground ${toHex(groundIn)} can't carry readable text; snapped to ${toHex(g)} (alternative: ${toHex(snaps[toLight ? 'dark' : 'light'])}).`);
+  const gs = seeds.bg == null && groundSeed({...(seeds.ground || DEFAULT_SEEDS.ground), scheme: seeds.scheme});
+  let groundIn, g, dark, ref, S;
+  if (gs) {
+    // A ground seed: hue and chroma at the scheme's lightness. Every lightness below is solved
+    // over SAMPLES (the whole hue circle, chroma 0 to the maximum), not this seed, so it holds
+    // for any ground: the CSS writes the neutrals with var(--x3-ground-*) and a sheet that
+    // changes the ground restates only those two numbers.
+    dark = gs.scheme === 'dark';
+    ref = groundSample(gs.h, gs.c, dark);
+    S = SAMPLES[dark ? 'dark' : 'light'];
+    groundIn = g = ref.g;
+  } else {
+    groundIn = g = parseColor(seeds.bg);
+    const best = x => Math.max(contrast(white, x), contrast(black, x));
+    if (seeds.guard !== false && best(g) < GROUND_MIN) {
+      const snaps = {light: {...g, l: Math.max(g.l, SNAP.light)}, dark: {...g, l: Math.min(g.l, SNAP.dark)}};
+      const toLight = contrast(black, g) >= contrast(white, g);
+      g = snaps[toLight ? 'light' : 'dark'];
+      R.groundAdjusted = true;
+      R.groundAlternatives = {light: fmt(snaps.light), dark: fmt(snaps.dark), chosen: toLight ? 'light' : 'dark'};
+      R.warnings.push(`Ground ${toHex(groundIn)} can't carry readable text; snapped to ${toHex(g)} (alternative: ${toHex(snaps[toLight ? 'dark' : 'light'])}).`);
+    }
+    dark = contrast(white, g) > contrast(black, g);
+    const nc = clamp(g.c * 0.8, 0.006, 0.022);
+    ref = sample(g, g.c > 0.003 ? g.h : acc.h, {surf: Math.max(g.c, nc * 0.6), ink: nc, fg: nc * 1.3, shadow: nc * 1.5}, dark);
+    S = [ref];
   }
-  const dark = contrast(white, g) > contrast(black, g);
   const dir = dark ? 1 : -1;
-  const nh = g.c > 0.003 ? g.h : acc.h;
-  const nc = clamp(g.c * 0.8, 0.006, 0.022);
-  const N = {c: nc, h: nh};
-  const at = dl => ({l: clamp(g.l + dir * dl, 0, 1), c: Math.max(g.c, nc * 0.6), h: nh});
-  const T = {};
-  const set = (k, col, alpha) => { T[k] = fmt(col, alpha); return emitted(col); };
+  const T = {}, G = {};
+  // kc: the token's chroma as a multiple of the ground chroma (a ground seed's neutrals are written relative to it)
+  const set = (k, col, alpha, kc) => {
+    T[k] = fmt(col, alpha);
+    if (gs && kc != null) G[k] = col.l >= 0.999 ? fmt(white, alpha) : `oklch(${(col.l * 100).toFixed(1)}% ${kc === 1 ? 'var(--x3-ground-chroma)' : `calc(var(--x3-ground-chroma)*${kc})`} var(--x3-ground-hue)${alpha == null ? '' : ` / ${+alpha.toFixed(3)}`})`;
+    return emitted(col);
+  };
+  const K = gs ? GROUND_K[dark ? 'dark' : 'light'] : {};
+  const tok = (key, l) => ({l, c: ref.ch[key], h: ref.h});
+  // every variant: the token at each sample's chroma and hue, against that sample's grounds
+  const V = (key, grounds) => S.map(s => ({grounds: grounds(s), c: s.ch[key], h: s.h}));
+  const accV = grounds => S.map(s => ({grounds: grounds(s), c: acc.c, h: acc.h}));
 
-  const bg = set('--x3-bg', g);
-  const s1 = set('--x3-surface-1', at(0.028));
-  const s2 = set('--x3-surface-2', at(0.058));
-  const s3 = set('--x3-surface-3', at(0.095));
-  const fl = set('--x3-surface-float', dark ? {l: g.l + 0.065, c: g.c, h: g.h} : {l: Math.min(1, g.l + 0.04), c: g.c * 0.5, h: g.h});
-  const surf = [bg, s1, s2, s3, fl];
-  let fgCol = solve(surf, {c: nc * 1.3, h: nh}, F.fgTarget, dir);
-  if (!fgCol.ok) fgCol = solve(surf, {c: nc * 1.3, h: nh}, F.fg + MARGIN, dir);
-  const fg = set('--x3-fg', fgCol.col);
-  const hovered = surf.map(s => emitted(over(fg, dark ? 0.08 : 0.055, s))); // what a hover tint makes of each surface
-  set('--x3-fg-muted', solve([...surf, ...hovered], N, F.muted + MARGIN, dir).col);
-  set('--x3-fg-subtle', solve(surf, N, F.subtle + MARGIN, dir).col);
-  set('--x3-line', solve([bg], N, F.line, dir).col);
-  const rail = set('--x3-line-strong', solve(surf, N, F.lineStrong + MARGIN, dir).col);
-  set('--x3-state-hover', fg, dark ? 0.08 : 0.055);
-  set('--x3-state-press', fg, dark ? 0.14 : 0.1);
-  const inv = set('--x3-surface-inverse', {l: dark ? 0.93 : 0.25, c: nc, h: nh});
-  set('--x3-fg-inverse', solve([inv], N, 12, dark ? -1 : 1).col);
-  set('--x3-fg-inverse-muted', solve([inv], N, F.muted + 1 + MARGIN, dark ? -1 : 1).col);
+  SURF.forEach((k, i) => set(k, ref.cols[i], null, i < 4 ? K.ground : K.float));
+  let fgL = solveAll(V('fg', s => s.surf), F.fgTarget, dir);
+  if (!fgL.ok) fgL = solveAll(V('fg', s => s.surf), F.fg + MARGIN, dir);
+  fgL = fgL.col.l;
+  const fg = set('--x3-fg', tok('fg', fgL), null, K.fg);
+  const hoverA = dark ? 0.08 : 0.055;
+  const HV = new Map();
+  for (const s of new Set([...S, ref])) HV.set(s, s.surf.map(x => emitted(over(emitted({l: fgL, c: s.ch.fg, h: s.h}), hoverA, x)))); // what a hover tint makes of each surface
+  const hovered = HV.get(ref);
+  const ink = (k, grounds, target, d = dir) => set(k, tok('ink', solveAll(V('ink', grounds), target, d).col.l), null, K.ink);
+  ink('--x3-fg-muted', s => [...s.surf, ...HV.get(s)], F.muted + MARGIN);
+  ink('--x3-fg-subtle', s => s.surf, F.subtle + MARGIN);
+  ink('--x3-line', s => [s.surf[0]], F.line);
+  const railL = solveAll(V('ink', s => s.surf), F.lineStrong + MARGIN, dir).col.l;
+  set('--x3-line-strong', tok('ink', railL), null, K.ink);
+  const rail = s => emitted({l: railL, c: s.ch.ink, h: s.h});
+  set('--x3-state-hover', fg, hoverA, K.fg);
+  set('--x3-state-press', fg, dark ? 0.14 : 0.1, K.fg);
+  const invL = dark ? 0.93 : 0.25;
+  set('--x3-surface-inverse', tok('ink', invL), null, K.ink);
+  const inv = s => [emitted({l: invL, c: s.ch.ink, h: s.h})];
+  ink('--x3-fg-inverse', inv, 12, -dir);
+  ink('--x3-fg-inverse-muted', inv, F.muted + 1 + MARGIN, -dir);
   const inkLight = {l: 0.995, c: 0.003, h: acc.h}, inkDark = {l: 0.2, c: 0.02, h: acc.h};
   const lightInk = contrast(inkLight, acc) >= contrast(inkDark, acc);
-  const ink = lightInk ? inkLight : inkDark;
+  const accInk = lightInk ? inkLight : inkDark;
   let fillCol = acc;
-  if (minContrast(acc, [ink]) < F.ink + MARGIN) fillCol = solve([ink], {c: acc.c, h: acc.h}, F.ink + MARGIN, lightInk ? -1 : 1, acc.l).col;
+  if (minContrast(acc, [accInk]) < F.ink + MARGIN) fillCol = solve([accInk], {c: acc.c, h: acc.h}, F.ink + MARGIN, lightInk ? -1 : 1, acc.l).col;
   set('--x3-accent', fillCol);
   set('--x3-accent-hover', {...fillCol, l: fillCol.l + (lightInk ? -0.045 : 0.045)});
-  set('--x3-accent-ink', ink);
+  set('--x3-accent-ink', accInk);
   R.accentNudged = fillCol !== acc;
-  const onAll = floor => (minContrast(acc, surf) >= floor + MARGIN ? acc : solve(surf, {c: acc.c, h: acc.h}, floor + MARGIN, dir).col);
+  const allSurf = S.flatMap(s => s.surf);
+  const onAll = floor => (minContrast(acc, allSurf) >= floor + MARGIN ? acc : solveAll(accV(s => s.surf), floor + MARGIN, dir).col);
   const accText = set('--x3-accent-text', onAll(F.accentText));
   set('--x3-accent-graphic', onAll(F.graphic));
-  set('--x3-accent-progress', solve([rail], {c: acc.c, h: acc.h}, F.progress + MARGIN, dir).col); // past the rail in lightness, so progress reads without hue
+  set('--x3-accent-progress', solveAll(accV(s => [rail(s)]), F.progress + MARGIN, dir).col); // past the rail in lightness, so progress reads without hue
   set('--x3-focus', onAll(F.focus));
   R.accentTextNudged = T['--x3-accent-text'] !== fmt(acc);
   const soft = set('--x3-accent-soft', {l: g.l + dir * (dark ? 0.09 : 0.06), c: clamp(acc.c * 0.25, 0.02, 0.05), h: acc.h}); // quiet: a selected row is a tint, not a second accent
   set('--x3-accent-soft-ink', minContrast(accText, [soft]) >= F.accentText + MARGIN ? accText : solve([soft], {c: acc.c, h: acc.h}, F.accentText + MARGIN, dir).col);
   for (const [name, [h, c]] of Object.entries(STATUS)) {
     const sft = set(`--x3-${name}-soft`, {l: g.l + dir * (dark ? 0.08 : 0.05), c: c * 0.28, h});
-    set(`--x3-${name}-text`, solve([...surf, sft], {c, h}, F.status + MARGIN, dir).col);
+    set(`--x3-${name}-text`, solveAll(S.map(s => ({grounds: [...s.surf, sft], c, h})), F.status + MARGIN, dir).col);
   }
   const danger = {l: 0.56, c: 0.19, h: STATUS.danger[0]};
   set('--x3-danger', minContrast(danger, [inkLight]) >= F.ink + MARGIN ? danger : solve([inkLight], {c: 0.19, h: STATUS.danger[0]}, F.ink + MARGIN, -1, danger.l).col);
   set('--x3-danger-ink', inkLight);
-  set('--x3-shadow-color', {l: 0.18, c: nc * 1.5, h: nh}, dark ? 1 : 0.55);
-  set('--x3-scrim', {l: 0.12, c: nc, h: nh}, dark ? 0.62 : 0.36);
+  set('--x3-shadow-color', tok('shadow', 0.18), dark ? 1 : 0.55, K.shadow);
+  set('--x3-scrim', tok('ink', 0.12), dark ? 0.62 : 0.36, K.ink);
   set('--x3-edge-light', {l: 1, c: 0, h: 0}, dark ? 0.07 : 0.6);
 
   // Overrides: applied as given, then validated by the same CHECKS as derived values.
@@ -173,11 +230,13 @@ export function deriveTheme(input, opts) {
 
   // Primitive ramps (for charts; emitted only on request). Overridable, not contrast-checked.
   const ramps = {
-    neutral: ramp({l: 0.55, c: 0.02, h: nh}), accent: ramp(acc),
+    neutral: ramp({l: 0.55, c: 0.02, h: ref.h}), accent: ramp(acc),
     ...Object.fromEntries(Object.entries(STATUS).map(([n, [h, c]]) => [n, ramp({l: 0.6, c, h})])),
   };
   for (const [n, list] of Object.entries(rampOverrides || {})) ramps[n] = list.map(x => fmt(parseColor(x)));
-  return {scheme: dark ? 'dark' : 'light', tokens: T, ramps, report: R, level, seeds: {bg: fmt(groundIn), accent: fmt(acc)}, ground: fmt(g)};
+  // css: the declarations as written, a ground seed's neutrals relative to var(--x3-ground-hue) and var(--x3-ground-chroma)
+  const css = Object.fromEntries(Object.keys(T).map(k => [k, G[k] && !R.overridden.includes(k) ? G[k] : T[k]]));
+  return {scheme: dark ? 'dark' : 'light', tokens: T, css, ramps, report: R, level, seeds: {bg: fmt(groundIn), accent: fmt(acc), ...(gs && {ground: {h: gs.h, c: gs.c}})}, ground: fmt(g)};
 }
 
 export function ramp(seed, steps = [0.97, 0.93, 0.86, 0.77, 0.67, 0.58, 0.5, 0.42, 0.34, 0.26, 0.19]) {
