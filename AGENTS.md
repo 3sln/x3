@@ -72,7 +72,7 @@ packages/x3/src/compositions/<x>/** → "@3sln/x3/<x>"
 packages/x3/src/theme/**            → "@3sln/x3/theme" (DOM-free)
 packages/x3/src/icons/**            → generated icon sets (lucide: lazy shards; "@3sln/x3/icons/material")
 packages/x3/src/internal/**         → not public (cells.js: the drivers' cells; dodo.js: the dodo seam)
-packages/audiobook/src/**           → "@3sln/audiobook" (DOM-free audiobook engine; "./sw" for service workers)
+packages/audiobook/src/**           → "@3sln/audiobook" (DOM-free audiobook engine; moving to 3sln/wme)
 deck/                               → cards (*.md) and demos (deck/demos/)
 ```
 
