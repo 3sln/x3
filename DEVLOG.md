@@ -7567,6 +7567,12 @@ page flow; accent overuse broke "one accent per screen".
 (Recorded in the P5.97 item block.)
 - [ ] **Signed off** (@raystubbs)
 
+### D555 — Persist feedback attachment bytes
+
+WebKit 26 lost a feedback draft after navigation when the IndexedDB record held `File` objects. Save attachment bytes with the filename, media type, and modification time, then rebuild a `File` when the composer reads the draft. Await the pending save when `addToDraft` resolves. The 3sln.me Worker browser check verified that WebKit 26 could restore a draft and submit both files after switching accounts.
+
+The lazy composer measures 10,924 bytes gzipped with attachment serialization. Its budget is 10.93 kB.
+
 ---
 
 ## Findings
