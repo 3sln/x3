@@ -318,16 +318,17 @@ export function mount(ui, o, api) {
   // ---- the draft: kept on this device (IndexedDB, else memory) until it is sent or discarded
   const store = createDraftStore(win, `x3:v1:app:${ui.app}:feedback`);
   let seen = null, timer = 0, dirty = false; // `seen`: the `updated` of the draft this form shows
+  let saving = Promise.resolve();
   const hasContent = () => !!(text.value.trim() || entries.length);
   const snapshot = () => ({type, message: text.value, attachments: entries.map(e => ({id: e.id, kind: e.kind, file: e.file, name: e.name, src: e.src})), updated: Date.now()});
   function flush() {
     win.clearTimeout(timer); timer = 0;
-    if (!dirty) return Promise.resolve();
+    if (!dirty) return saving;
     dirty = false;
-    if (!hasContent()) { seen = null; return store.clear(); }
+    if (!hasContent()) { seen = null; return saving = store.clear(); }
     const d = snapshot();
     seen = d.updated;
-    return store.save(d);
+    return saving = store.save(d);
   }
   /** The draft changed: text and kind are written after a pause, attachments at once. */
   function changed(now) {

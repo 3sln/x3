@@ -183,7 +183,7 @@ describe('nook menu: the keyboard', () => {
     } finally { document.documentElement.dir = ''; }
   });
 
-  it('typing jumps to the search with the character; Back and Backspace step back to the grid; Escape closes the menu', async () => {
+  it('typing jumps to the search with the character; Back, Backspace and Escape step back to the grid; Escape then closes the menu', async () => {
     const {f} = await open();
     tiles(f)[0].focus();
     key(f.root.activeElement, 'b');
@@ -208,7 +208,11 @@ describe('nook menu: the keyboard', () => {
     key(f.root.activeElement, 'b');
     expect(await until(() => deep() === input)).to.equal(true);
     key(input, 'Escape');
-    expect(await until(() => !menuOf(f).open), 'Escape closes, even from the field').to.equal(true);
+    expect(await until(() => !menuOf(f).hasAttribute('data-q')), 'Escape with a query: back to the grid (shell trial)').to.equal(true);
+    expect(input.value, 'the query is cleared').to.equal('');
+    expect(menuOf(f).open, 'the menu stays').to.equal(true);
+    key(f.root.activeElement, 'Escape');
+    expect(await until(() => !menuOf(f).open), 'a second Escape closes').to.equal(true);
   });
 
   it('the header is the search field: no title, no separate search button, the options button and placeholder "Search…"', async () => {

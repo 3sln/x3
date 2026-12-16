@@ -48,26 +48,29 @@ export function nookPreferences(ui, {fields: fl, keymap}) {
     {id: 'hinted', type: 'toggle', label: 'hinted', listed: false},
     {id: 'toured', type: 'toggle', label: 'toured', listed: false}, // the nook tour was finished, skipped or declined (nook/tutorial.js)
   ];
-  const defs = {}, now = [];
+  const defs = {}, now = [], on = derive([preferences.cell('nook.enabled')], v => v !== false); // while the nook is off, its own options are hidden
   for (const {touch: t, keys: k, ...d} of list) {
-    defs[d.id] = {group, default: DEFAULTS[d.id], ...d, id: `nook.${d.id}`};
+    defs[d.id] = {group, default: DEFAULTS[d.id], ...(d.id === 'enabled' ? {} : {when: on}), ...d, id: `nook.${d.id}`};
     // touch-only options where there is a touch screen (the touch layer adds them when attached elsewhere)
     if (t ? touch && (d.id !== 'haptics' || 'vibrate' in win.navigator) : !k || (keymap && !touchOnly)) now.push(defs[d.id]);
   }
   const off = preferences.define(now);
   // turning the nook on or off is a command (and so a shortcut to bind) only where the nook can be turned off
+  // its label says what it does now; no description (the preference's "Show the nook…" would contradict "Turn the nook off");
+  // "classic navigation" (the app's own menus while the nook is off) finds it, in the page's language
   let reg = null;
-  const sync = () => {
+  const sync = (again = false) => {
+    if (again && reg) { reg(); reg = null; }
     if (optional.getValue() && !reg) {
       const on = preferences.cell('nook.enabled');
-      reg = commands.register({name: 'nook.toggle', group, icon: 'nook', overLayers: true, description: defs.enabled.description,
+      reg = commands.register({name: 'nook.toggle', group, icon: 'nook', overLayers: true, aliases: [ui.i18n.text(ui.doc.documentElement, t => t('Classic navigation'), 'x3.nook')],
         label: derive([on, C('Turn the nook off'), C('Turn the nook on')], (v, off, back) => (v === false ? back : off)),
         run: () => preferences.set('nook.enabled', on.getValue() === false)});
     } else if (!optional.getValue() && reg) { reg(); reg = null; }
   };
-  const offOptional = optional.onDirty(sync);
+  const offOptional = optional.onDirty(() => sync()), unwatch = ui.i18n.watch(ui.doc.documentElement, () => sync(true));
   sync();
-  return {defs, optional, blocked, dispose() { offOptional(); reg?.(); off(); offType(); for (const [t, type] of [[ui.bindings, 'change'], [commands, 'registry']]) t.removeEventListener(type, rekey); }};
+  return {defs, optional, blocked, dispose() { offOptional(); unwatch(); reg?.(); off(); offType(); for (const [t, type] of [[ui.bindings, 'change'], [commands, 'registry']]) t.removeEventListener(type, rekey); }};
 }
 
 const list = v => Array.isArray(v) && v.every(n => typeof n === 'string');

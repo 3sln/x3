@@ -1,7 +1,7 @@
 // Nook's keyboard lists (lazy: loaded the first time Alt+arrow is pressed). The desktop's counterpart of the touch
 // strips: Alt+Left/Right opens the quick items as a numbered row, Alt+Up/Down the command groups as a numbered list,
 // and the arrow toward the app (inward) on a group opens its items, numbered again. Typing filters the list showing,
-// Alt+digit (or Enter) picks, Backspace goes back one level, Escape closes everything.
+// a digit (with nothing typed), Alt+digit or Enter picks, Backspace goes back one level, Escape closes everything.
 //
 // One card at the nook's `hints` anchor holds one `role=menu` that has focus (rows are `aria-activedescendant`
 // targets, each with its position, state and reason); focus returns to where it was when the card closes. While it
@@ -215,6 +215,7 @@ export function lists(nook, {ui, quick, ask, speak, hide}) {
     }
     if (key === 'Home' || key === 'End') { take(); at = key === 'Home' ? 0 : shownRows.length - 1; render(); return; }
     if (key === 'Enter' || (key === ' ' && !filter)) { take(); pick(at); return; }
+    if (!filter && /^[1-9]$/.test(key) && !e.altKey) { take(); return pick(key - 1); } // the number beside a row picks it (once a filter is typed, digits filter)
     if (key.length === 1 && !e.altKey) { take(); filter += key; at = 0; render(); speak(T('{n} matches', {n: shownRows.length})); return; }
     take(); // anything else is not for the page while the list has the keyboard
   }

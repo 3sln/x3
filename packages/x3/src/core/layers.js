@@ -93,6 +93,7 @@ export function createLayers(doc) {
   const hideAbove = (c, only) => { const L = shown(); for (const e of L.slice(L.indexOf(c) + 1).reverse()) if (!only || only.includes(e)) e.hidePopover(); };
   const arm = () => { armed = true; light.then(m => disposed || cleanups.push(m.pointers(doc, near, shown, hideAbove))); };
   const light = import('./light.js'); // the press code is fetched with the page, so even the very first surface finds it loaded
+  light.then(m => disposed || cleanups.push(m.menuKey(win))); // and the general context-menu key with it
   watch(doc);
   last = signature(list());
   mark = counter;
