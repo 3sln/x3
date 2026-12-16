@@ -62,12 +62,13 @@ export function open(nook, view, {ui, at, from, back}) {
     menu.prepend(b);
     menu.classList.add('sub');
     menu.noFocus = true; // the first option takes focus, not Back
+    // Backspace and Escape step back one level: to the menu, or from a submenu to its parent (whose own Escape does that)
     menu.addEventListener('keydown', e => {
-      if (e.key !== 'Backspace') return;
-      e.preventDefault();
-      const m = e.composedPath().find(n => n.localName === 'x3-menu');
-      m === menu ? up() : m?.hide(); // in a submenu: back to its parent
-    });
+      const m = e.composedPath().find(n => n.localName === 'x3-menu'), esc = e.key === 'Escape';
+      if ((e.key !== 'Backspace' && !esc) || (esc && m !== menu)) return;
+      e.preventDefault(); e.stopPropagation();
+      m === menu ? up() : m?.hide();
+    }, true);
     menu.addEventListener('x3-close', e => { if (e.target === menu) w?.destroy(); });
     menu.addEventListener('toggle', e => {
       if (e.newState !== 'open') return;

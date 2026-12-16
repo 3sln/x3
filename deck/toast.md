@@ -36,5 +36,6 @@ toaster.show('Could not save: you are offline', {kind: 'error', timeout: 0, acti
 
 ## Gotchas
 
+- While a toast with an action shows, **F6** moves focus to the action and **Mod+Z** (outside text fields) runs the newest Undo. When the toast goes, focus returns to where it was before it entered the toast.
 - While a modal is open, toasts show inside it so they stay clickable.
 - App chrome such as the [nook](./?c=%2Fnook.md) can move toasts beside it on narrow screens, so Undo appears under the thumb that just acted. To place them under a view's own header, install with `anchor: () => element`.

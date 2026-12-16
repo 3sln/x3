@@ -7,7 +7,7 @@ slug: popover
 
 # Popover
 
-`<x3-popover>` shows a panel next to a button or a point, such as a filter panel; on a narrow screen it becomes a bottom sheet. It closes on a press outside, Escape or Android Back, and stays on screen as the page scrolls. The [menu](./?c=%2Fmenu.md) is built on it.
+`<x3-popover>` shows a panel next to a button or a point, such as a filter panel; on a narrow screen it becomes a bottom sheet. It closes on a press outside, Escape or Android Back, and stays on screen as the page scrolls. A press outside a popover still reaches the page, but a press outside a [menu](./?c=%2Fmenu.md) only closes the menu. The [menu](./?c=%2Fmenu.md) is built on it.
 
 <deck-demo id="x3-popover" src="/demos/popover.js"></deck-demo>
 

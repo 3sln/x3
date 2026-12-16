@@ -86,15 +86,20 @@ function createSearch(ui) {
   // Same thing = the row's `dedupe` is the command's name, or both have the same `href`.
   const FIELDS = {title: 1, keywords: 0.8, subtitle: 0.5};
   function deduped(s) {
-    const run = runner(s);
-    return {...toPick(s), run(text, o) {
+    return filtered(s, text => {
       const dup = new Set();
       for (const d of docs()) {
         const c = d.command;
         if (c.enabled && score(text, prepare(d, FIELDS), FIELDS)?.score >= 0.2) { dup.add(c.name); if (c.href) dup.add(`href:${c.href}`); }
       }
-      const keep = r => !(dup.has(r?.dedupe) || (r?.href && dup.has(`href:${r.href}`)));
-      const f = p => (Array.isArray(p) ? p.filter(keep) : p?.rows ? {...p, rows: p.rows.filter(keep)} : p);
+      return r => !(dup.has(r?.dedupe) || (r?.href && dup.has(`href:${r.href}`)));
+    });
+  }
+  /** Source `s` whose rows pass `keepFor(text)`, whatever shape its results come in. */
+  function filtered(s, keepFor, strip) {
+    const run = runner(s, strip);
+    return {...toPick(s, strip), run(text, o) {
+      const keep = keepFor(text), f = p => (Array.isArray(p) ? p.filter(keep) : p?.rows ? {...p, rows: p.rows.filter(keep)} : p);
       const out = run(text, o);
       if (out?.[Symbol.asyncIterator]) return (async function* () { for await (const p of out) yield f(p); })();
       return out?.then ? out.then(f) : f(out);
@@ -184,7 +189,8 @@ function createSearch(ui) {
         sources: text => {
           if (withCommands && text.startsWith('>')) return [toPick(cmdSource, true)];
           const all = sources().filter(s => !ids || ids.includes(s.id)).map(s => (withCommands ? deduped(s) : toPick(s)));
-          return withCommands ? [toPick(top), ...all, toPick(cmdSource)] : all;
+          // the top hit is not listed again under Commands
+          return withCommands ? [toPick(top), ...all, filtered(cmdSource, t => { const id = top.search(t)[0]?.id; return r => r?.id !== id; })] : all;
         },
         live: row => {
           if (row.cmd) return cmds.get(row.id) && commandRow(cmds.get(row.id));

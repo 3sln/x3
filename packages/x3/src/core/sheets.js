@@ -34,7 +34,6 @@ const NORM = `@layer x3.norm{
   textarea{resize:vertical;}
   ::placeholder{opacity:1;color:var(--x3-fg-subtle);}
   table{border-collapse:collapse;text-indent:0;}
-  [hidden]:where(:not([hidden=until-found])){display:none!important;}
   :where(dialog,[popover]):not(${X3_HOSTS}){margin:auto;}
   }`;
 
@@ -54,9 +53,13 @@ const NORM = `@layer x3.norm{
 //  Prose recipe: descriptions, markdown cards, manuscript. Not a utility class.
 //  SSR icons: same look as <x3-icon> without JS.
 //  Busy (aria-busy=true on a role class): dimmed with a progress cursor, still focusable; nothing moves; a dashed border in forced colours.
+//  Role colours go through --x3-role-fg, so a role class on <a> keeps its colour (!important) against an app's element rule such as a{color}.
+//  [hidden] lives in base, not norm: it holds with `norm: false` too.
 //  Forced colors: boundaries and states that were drawn with shadow or tint.
+//  Forced colors: the one primary action keeps a filled system-colour face; the other roles are outlined.
 const BASE = `@layer x3.base{
   ${densityCss()}
+  [hidden]:not([hidden=until-found]){display:none!important}
   :where(:root,:host){accent-color:var(--x3-accent-graphic);scrollbar-color:var(--x3-line-strong) transparent;}
   ::selection{background:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);}
   :where(:focus-visible){outline:var(--x3-focus-width) solid var(--x3-focus);outline-offset:var(--x3-focus-offset);}
@@ -75,24 +78,25 @@ const BASE = `@layer x3.base{
   :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain){position:relative;display:inline-flex;align-items:center;justify-content:center;
     gap:var(--x3-control-gap);min-block-size:var(--x3-control-h);padding:0 var(--x3-control-px);border:0;
     font-family:inherit;font-size:var(--x3-control-text);font-weight:var(--x3-weight-strong);line-height:1;white-space:nowrap;
-    border-radius:var(--x3-radius-control);color:var(--x3-fg);background-color:var(--x3-surface-2);text-decoration:none;
+    border-radius:var(--x3-radius-control);--x3-role-fg:var(--x3-fg);color:var(--x3-role-fg);background-color:var(--x3-surface-2);text-decoration:none;
     --x3-icon-size:var(--x3-icon-control);user-select:none;
     transition:background-color var(--x3-duration-2) var(--x3-ease-standard),scale var(--x3-duration-1) var(--x3-ease-standard),color var(--x3-duration-2);}
   :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain)::after{content:"";position:absolute;
     inset:min(0px,calc((var(--x3-control-h) - var(--x3-hit)) / 2));}
   ${hover(':where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):where(:hover:not(:disabled)){background-image:linear-gradient(var(--x3-state-hover),var(--x3-state-hover));}:where(.x3-link):hover{text-decoration-color:currentColor;}')}
   :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger):where(:active:not(:disabled)){background-image:linear-gradient(var(--x3-state-press),var(--x3-state-press));scale:calc(1 - .03 * var(--x3-motion-scale));}
-  :where(.x3-primary){background-color:var(--x3-accent);color:var(--x3-accent-ink);}
-  :where(.x3-quiet,.x3-plain){background-color:transparent;color:var(--x3-fg-muted);}
-  :where(.x3-danger){background-color:var(--x3-danger);color:var(--x3-danger-ink);}
+  :where(.x3-primary){background-color:var(--x3-accent);--x3-role-fg:var(--x3-accent-ink);}
+  :where(.x3-quiet,.x3-plain){background-color:transparent;--x3-role-fg:var(--x3-fg-muted);}
+  :where(.x3-danger){background-color:var(--x3-danger);--x3-role-fg:var(--x3-danger-ink);}
+  a:where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain){color:var(--x3-role-fg)!important}
   :where(.x3-plain){padding:0 .25em;font:inherit;}
-  ${hover(':where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}:where(.x3-quiet,.x3-plain):where(:hover){color:var(--x3-fg);}:where(.x3-plain:hover){text-decoration:underline;}')}
+  ${hover(':where(.x3-primary:hover:not(:disabled)){background-color:var(--x3-accent-hover);background-image:none;}:where(.x3-quiet,.x3-plain):where(:hover){--x3-role-fg:var(--x3-fg);}:where(.x3-plain:hover){text-decoration:underline;}')}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-label]:has(>x3-icon:only-child,>svg.x3-icon:only-child)){inline-size:var(--x3-control-h);padding:0;}
   :where(.x3-round){border-radius:var(--x3-radius-full);}
-  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-pressed=true]){background-color:var(--x3-accent-soft);color:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
+  :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-pressed=true]){background-color:var(--x3-accent-soft);--x3-role-fg:var(--x3-accent-soft-ink);--x3-icon-fill:currentColor;}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain):is(:disabled,[aria-disabled=true])){opacity:.45;cursor:not-allowed;}
   :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger,.x3-plain)[aria-busy=true]){opacity:.7;cursor:progress;}
-  :where(.x3-tone-danger){color:var(--x3-danger-text);}
+  :where(.x3-tone-danger){color:var(--x3-danger-text);--x3-role-fg:var(--x3-danger-text);}
 
   :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],[type=submit]),select,textarea){
     min-block-size:var(--x3-control-h);padding:0 calc(var(--x3-control-px) * .75);max-inline-size:100%;
@@ -171,7 +175,9 @@ const BASE = `@layer x3.base{
 
   @media (forced-colors:active){
     :where(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger){border:1px solid ButtonText;}
-    :where(.x3-plain){color:LinkText;}
+    :where(.x3-plain){--x3-role-fg:LinkText;}
+    :where(.x3-primary){forced-color-adjust:none;background:ButtonText;--x3-role-fg:ButtonFace}
+    :where(.x3-primary:focus-visible){outline-color:Highlight}
     :where(:is(.x3-primary,.x3-secondary,.x3-quiet,.x3-danger)[aria-busy=true]){border-style:dashed;}
     :where([aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true],[aria-selected=true]){
       forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important;}

@@ -657,6 +657,19 @@ for (const [name, mac] of [['PC', false], ['Mac', true]]) {
       expect(await until(() => !list(r))).to.equal(true);
     });
 
+    it('a plain digit picks the row it numbers while nothing is typed: a group opens, an item runs (shell trial)', async () => {
+      const r = await rig({mac, cmds: grouped(), prefs: bell()});
+      r.doc.getElementById('btn').focus();
+      await open(r, 'ArrowUp');
+      const labels = () => rows(r).map(x => x.querySelector('span').textContent);
+      key(r, '2', {code: 'Digit2'});
+      expect(await until(() => labels().join() === 'Loud,Bell'), 'group 2 opened, not a filter').to.equal(true);
+      expect(list(r).textContent, 'nothing was typed').to.not.contain('Nothing matches');
+      key(r, '1', {code: 'Digit1'});
+      expect(await until(() => runs.length)).to.equal(true);
+      expect(runs[0][0]).to.equal('p.loud');
+    });
+
     it('typing filters the showing list; Backspace edits the filter before it goes back', async () => {
       const r = await rig({mac, cmds: grouped()});
       await open(r, 'ArrowDown');
