@@ -18,7 +18,9 @@ const same = (a, b) => { const k = Object.keys(a); return k.length === Object.ke
 /**
  * The `name` driver for `ui`: made by `make()` on the first call, the same one on every later call
  * (a development build warns when the options differ). Its `dispose()` forgets it, so a later install makes a new one.
- * `define(win, driver)` runs once the driver is findable, so elements already in the page upgrade with it.
+ * `define(win, driver)` runs once the driver is findable, so elements already in the page upgrade with it; not for
+ * a document that has lost its window (a removed iframe, reached by a lazy install that resolved late), where
+ * upgrading its elements throws in Firefox.
  */
 export function single(name, ui, options, make, define) {
   if (DEV && !ui?.win) throw new TypeError(`@3sln/x3/${name}: install(ui) takes the package install(document) returned`);
@@ -30,6 +32,6 @@ export function single(name, ui, options, make, define) {
   const driver = make(), end = driver.dispose;
   driver.dispose = () => { if (m.get(name)?.driver === driver) { m.delete(name); end?.(); } };
   m.set(name, {driver, options});
-  define?.(ui.win, driver);
+  if (ui.doc.defaultView) define?.(ui.win, driver);
   return driver;
 }
