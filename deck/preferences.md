@@ -73,7 +73,7 @@ When the value changes elsewhere (another tab, another device), fire the cell. A
 
 ## The screen
 
-`<x3-preferences>` lays itself out by its own width: a list of groups that open one at a time when narrow, the groups beside the open group when wide. It has a filter (unless app search is installed), a Reset button on each changed row, and "Reset all" at the foot (it asks first, then offers Undo). Set `group` to open a group by its label.
+`<x3-preferences>` lays itself out by its own width: a list of groups that open one at a time when narrow, the groups beside the open group when wide. It has a filter (unless app search is installed), a Reset button on each changed row, and "Reset all" at the foot, which resets at once and offers Undo. Set `group` to open a group by its label, or `null` to go back to the list. Set `reset-all="none"` to leave the button out and place your own, which calls `el.resetAll()`. The element fires a bubbling `x3-preferences-group` event, with `detail.group` set to the group showing (`null` for the list), whenever that changes, so an app header can follow it. Saves and errors are announced in one live region for the whole screen.
 
 ## Recipe: a shortcut for a preference
 

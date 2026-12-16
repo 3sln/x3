@@ -35,13 +35,15 @@ export function defineRegistryElements(win) {
   defineCommand({window: win});
   defineKeybinding(win);
   if (win.customElements.get('x3-preferences')) return;
-  // <x3-preferences [group]>: the screen
+  // <x3-preferences [group] [reset-all=none]>: the screen; `x3-preferences-group` says which group it shows
   win.customElements.define('x3-preferences', class extends win.HTMLElement {
     static observedAttributes = ['group'];
     #v = null; #gen = 0; #ready = Promise.resolve();
     /** The open group's label. Setting it opens that group. */
     get group() { return this.#v?.group ?? this.getAttribute('group'); }
     set group(g) { this.#v ? this.#v.open(g) : this.setAttribute('group', g); }
+    /** Reset every changed preference, with Undo (for an app that places the action itself, with `reset-all="none"`). */
+    resetAll() { return this.#v?.resetAll(); }
     /** Resolves once the screen has rendered (it loads on first connect). */
     get ready() { return this.#ready; }
     connectedCallback() {

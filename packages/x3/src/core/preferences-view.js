@@ -90,7 +90,7 @@ export const connect = (el, ui, live) => dodoFor(ui.options.dodo).then(kit => (l
 
 function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   const offs = [], win = ui.win, p = ui.prefs, fl = adaptiveFields(ui), km = driverOf('keymap', el), toast = driverOf('toast', el);
-  let group = null, view = 'list', q = '', gen = 0, narrow = false, undo = null, countT = 0, resetting = null;
+  let group = null, view = 'list', q = '', gen = 0, narrow = false, undo = null, countT = 0, resetting = null, showing; // showing: the group on screen (null: the list), as `x3-preferences-group` last said
   const ac = new win.AbortController();
   const last = new Map(), saved = new Set(), savedIds = new Set(), nums = new Map();
   const root = el.shadowRoot ?? el.attachShadow({mode: 'open'});
@@ -101,7 +101,8 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   const $ = s => root.querySelector(s);
   const icon = key => h('x3-icon').attrs({key});
   const num = id => nums.get(id) ?? nums.set(id, nums.size).get(id);
-  const say = text => { const s = $('.live'); if (s) { s.textContent = ''; s.textContent = text; } };
+  // one polite region and one alert for the whole screen (a region per row would be dozens of empty ones)
+  const say = (text, c = '.live') => { const s = $(c); if (s) { s.textContent = ''; s.textContent = text; } };
   const targetOf = id => [...root.querySelectorAll('.row')].find(r => r.dataset.id === id)?.querySelector('udom-special')?.target;
   const firstTarget = () => root.querySelector('.row udom-special')?.target;
   // A preference's control: made once per definition (and language), then it follows its cell; aborted on removal.
@@ -122,7 +123,7 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   const bk = backStep(win, () => back()); // Android Back leaves a pushed group like the Back button, before it leaves the screen
   offs.push(() => bk.dispose());
   const edit = () => { if (resetting) resetting.edited = true; }; // an edit while Reset all is still saving: no Undo once it settles
-  const open = g => { group = g; view = 'group'; render(); };
+  const open = g => { if (g == null) view = 'list'; else { group = g; view = 'group'; } render(); }; // null: back to the list of groups (narrow)
   const on = (type, fn) => { p.addEventListener(type, fn); offs.push(() => p.removeEventListener(type, fn)); };
   on('registry', () => render());
   const kb = () => render();
@@ -148,6 +149,7 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   return {
     get group() { return group; },
     open,
+    resetAll,
     dispose() { offs.splice(0).forEach(f => f()); reconcile(root, null); },
   };
 
@@ -160,13 +162,15 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
 
   function render() {
     if (ui.disposed) return; // the registries went with the ui (a demo frame torn down): its document may be gone
-    const all = p.list(), groups = [...new Set(all.map(d => text(d.group)))], worst = new Map();
+    const all = p.list(), groups = [...new Set(all.map(d => text(d.group)))], worst = new Map(), news = [];
     if (!groups.includes(group)) group = groups[0] ?? null;
     for (const d of all) {
       const g = text(d.group), s = p.status(d.id).getValue().state;
       if (WORST[s] > WORST[worst.get(g) ?? 'ready']) worst.set(g, s);
+      if (s === 'error' && last.get(d.id) !== 'error') news.push([`${text(d.label)}: ${T(t => t('Not saved: {reason}', {reason: p.status(d.id).getValue().reason}))}`, '.alert']);
       if (last.get(d.id) === 'pending' && s === 'ready') { // "Saved": shown for a moment, announced once
         savedIds.add(d.id);
+        news.push([`${text(d.label)}: ${T(t => t('Saved'))}`]);
         const t = setTimeout(() => { savedIds.delete(d.id); saved.delete(t); if (el.isConnected) render(); }, 2500);
         saved.add(t);
       }
@@ -205,9 +209,18 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
       ).classes('cols').data({view: q ? 'group' : view}),
       h('div',
         undo ? h('p', undo.msg, undo.run ? btn('x3-quiet', 'undo', T(t => t('Undo reset')), restore) : null).classes('undo').key('undo') : null,
-        changed.length ? btn('x3-quiet', 'all', T(t => t('Reset all')), resetAll).key('all') : null).classes('foot'),
+        changed.length && el.getAttribute('reset-all') !== 'none' ? btn('x3-quiet', 'all', T(t => t('Reset all')), resetAll).key('all') : null).classes('foot'),
       h('p').classes('x3-sr-only', 'live').attrs({role: 'status'}),
+      h('p').classes('x3-sr-only', 'alert').attrs({role: 'alert'}),
     ]);
+    for (const [t, c] of news) say(t, c);
+    // the group showing changed (null: the list of groups): an app that keeps its own history or Back follows it
+    const now = narrow && view === 'list' && !q ? null : group;
+    if (now !== showing) {
+      const first = showing === undefined;
+      showing = now;
+      if (!first) el.dispatchEvent(new win.CustomEvent('x3-preferences-group', {bubbles: true, composed: true, detail: {group: now}}));
+    }
     bk.set(narrow && view === 'group' && !q);
     // a failed save marks the control invalid (once per failure: a control's own invalid mark is left alone)
     for (const r of root.querySelectorAll('.row')) {
@@ -235,15 +248,14 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
   }
 
   /**
-   * Reset all: ask first (naming how many); the cells show their defaults at once, focus goes to Undo (a toast when the
-   * app has one, else an inline line until the next edit) without waiting for the stores, and the outcome is said
+   * Reset all, at once (no question: Undo is the way back): the cells show their defaults, focus goes to Undo (a toast when
+   * the app has one, else an inline line until the next edit) without waiting for the stores, and the outcome is said
    * once every write has settled: what did not reset keeps its Reset, and only what did reset can be undone.
    */
   async function resetAll() {
-    const ids = p.list().filter(d => p.changed(d.id)).map(d => d.id), n = ids.length;
+    const ids = p.list().filter(d => p.changed(d.id)).map(d => d.id);
+    if (!ids.length) return;
     const old = ids.map(id => [id, p.cell(id).getValue()]);
-    const ok = await ui.confirm({title: T(t => t('Reset all preferences?')), body: T(t => t('Preferences you changed: {n}. Every one goes back to its default.', {n})), confirm: T(t => t('Reset all')), danger: true});
-    if (!ok || !el.isConnected) return focusTo($('[data-f=all]'));
     const writes = Promise.all(ids.map(id => p.set(id, undefined)));
     const back = list => Promise.all(old.filter(([id]) => list.includes(id)).map(([id, v]) => p.set(id, v))).then(() => say(T(t => t('Preferences restored'))));
     const u = undo = toast ? null : {msg: T(t => t('Saving…')), run: () => back(ids)}, r = resetting = {edited: false};
@@ -289,8 +301,8 @@ function mount(el, ui, {dodo: {h, reconcile, special}, watch}) {
         d.description ? h('span', text(d.description)).classes('desc').attrs({id: id('d')}) : null,
         filtering ? h('span', text(d.group)).classes('crumb') : null,
         where(d) ? h('span', where(d)).classes('where').attrs({id: id('w')}) : null, // the store's own word (`where`), only when it is not the default scope's store
-        mark('hint', st.state === 'pending' ? 'pending' : 'ready', hint).attrs({id: id('s'), role: 'status'}),
-        h('span', st.state === 'error' ? icon('error') : null, err ? h('span', err) : null).classes('err').data({state: err ? 'error' : 'ready'}).attrs({id: id('e'), role: 'alert'}),
+        mark('hint', st.state === 'pending' ? 'pending' : 'ready', hint).attrs({id: id('s')}),
+        h('span', st.state === 'error' ? icon('error') : null, err ? h('span', err) : null).classes('err').data({state: err ? 'error' : 'ready'}).attrs({id: id('e')}),
       ).classes('txt'),
       control(d, gen),
     ).classes('row').data({id: d.id}).attrs(defined({'data-i': d.type === 'toggle' || d.type === 'color' ? '' : null})).key(d.id).on({click});

@@ -53,7 +53,7 @@ Keep a menu button of the app's own, such as a "More" tab, that calls `openMenu`
   ```
 
 - **`optional`**: lets people turn the nook off. Without it the nook is always on. Add `default="off"` to start it off for people who haven't chosen. Use `optional` only when the app has another way to reach everything the nook offers.
-- **`swipe-zone`**: on touch, a swipe in may start anywhere near the handle, not just on it. A number sets the zone's radius in px; `off` leaves only the handle. Near the handle, a tap on one of the app's own controls stays the app's, and so does a swipe over something that scrolls sideways.
+- **`swipe-zone`**: on touch, a swipe in may start anywhere near the handle, not just on it. A number sets the zone's radius in px; `off` leaves only the handle. Near the handle, a tap goes to whichever it is nearer to, each measured against its own size: a tap squarely on a small control stays the control's, while a tap near the handle over a row or another large control opens the nook. A swipe over something that scrolls sideways stays the app's.
 - **`app`**: the id its preferences and shortcuts are saved under. It defaults to the `app` given to `install(document, {app})`.
 
 ## Quick items
@@ -105,6 +105,8 @@ The frame's `tutorial` attribute decides how it starts: `auto` starts it once by
 - **Swipe in** from the handle for the quick items, **turn** for the groups, then **in** again for a group's items; let go to run one. Moving back the way you came cancels.
 - **Hold** the handle for the nook options; hold and drag to move it.
 - On desktop, **hold Alt** for the numbered quick items, or press **Alt+1** to **Alt+9**. **Alt+M** opens the menu and **Mod+K** searches. Every nook key can be remapped in the shortcut editor (`?`).
+- In the menu, **1** to **9** run the numbered rows while nothing is typed. **Escape** steps back one level (it clears a search, leaves the nook options), then closes.
+- A press outside the open nook only closes it: the link or button under it is not activated.
 
 Nothing needs a gesture or a held key: a single tap or click opens the menu, which lists everything.
 

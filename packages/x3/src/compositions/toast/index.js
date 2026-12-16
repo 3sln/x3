@@ -3,11 +3,13 @@
 // polite live region. It mounts inside the topmost modal while one is open (anything outside a modal is
 // inert, so an Undo there would not be clickable), moves back to <body> when the modal closes, and is
 // placed through the internal anchors seam by purpose `status`: bottom-centre of the visible viewport by
-// default, or wherever a provider such as nook answers.
+// default, or wherever a provider such as nook answers. While an action shows, F6 moves focus to it and Mod+Z runs an Undo;
+// focus that went into a toast goes back where it was when the toast goes.
 import {single, sheet, driverOf, uiOf} from '../../internal/driver.js';
 import {i18n} from '../../core/i18n.js';
 import {hover, touch} from '../../core/tokens.js';
 import {anchors} from '../../internal/anchors.js';
+import {focusTo} from '../../core/focus.js';
 
 export const TOAST_CSS = `
 :host{position:fixed;inset:auto;margin:0;border:0;background:none;overflow:visible;pointer-events:none;
@@ -70,8 +72,15 @@ function createToasts(ui, {anchor} = {}) {
   // `anchor: () => Element|null`: while it answers an element with a box, toasts sit just below it, at its inline end
   if (anchor) A.provide('status', {id: 'toast-anchor', priority: 1, element: anchor, placement: 'bottom-end', offset: 0});
   let region = null, stopTracking = null;
-  const items = new Set();
+  const items = new Set(), acts = []; // acts: the shown toasts' action buttons, oldest first
   const t = (el, l) => i18n.text(el, l, 'x3');
+  // the keys while an action shows: F6 moves focus to the newest action, Mod+Z (outside text fields) runs the newest Undo
+  const keys = {}, KEYS = [['toast.focus', 'F6', 'Notifications', b => b, focusTo], ['toast.undo', 'Mod+Z', 'Undo', b => b.undo, b => b.click()]];
+  const rekey = () => KEYS.forEach(([name, key, label, ok, go]) => {
+    const b = acts.findLast(ok);
+    if (b && !keys[name]) keys[name] = ui.commands.register({name, keys: [key], label: i18n.cell(doc.documentElement, tr => tr(label), 'x3'), listed: false, overLayers: true, run: () => go(acts.findLast(ok))});
+    else if (!b && keys[name]) keys[name] = keys[name](); // the disposer returns nothing
+  });
 
   const host = () => ui.layers.topModal?.container ?? doc.body;
   const open = () => region?.matches(':popover-open');
@@ -130,12 +139,14 @@ function createToasts(ui, {anchor} = {}) {
     if (undo) action = {label: tr => tr('Undo'), run: undo};
     const life = timeout ?? (action ? 10000 : 5000); // actions need time (WCAG 2.2.1)
     const persistent = !(life > 0) || life === Infinity;
-    let timer = 0, gone = false;
+    let timer = 0, gone = false, from = null; // from: what had focus before it came into this toast
     const dismiss = () => {
       if (gone) return;
       gone = true;
       clearTimeout(timer);
       items.delete(dismiss);
+      if (act) { acts.splice(acts.indexOf(act), 1); rekey(); }
+      if (el.matches(':focus-within') && from?.isConnected) focusTo(from); // focus goes back where it was, not to <body>
       unwatch();
       onClose?.();
       el.classList.add('out');
@@ -150,6 +161,7 @@ function createToasts(ui, {anchor} = {}) {
       return b;
     };
     const act = action ? button('', () => { if (!gone) { dismiss(); action.run?.(); } }) : null;
+    if (act) { act.undo = !!undo; acts.push(act); rekey(); }
     const x = persistent ? button('', dismiss) : null;
     if (x) x.innerHTML = '<x3-icon key="close"></x3-icon>';
     // chrome text is re-rendered when a catalogue arrives late (the shipped ones load on first use)
@@ -164,7 +176,7 @@ function createToasts(ui, {anchor} = {}) {
     // paused while hovered or focused (WCAG 2.2.1), then a short grace period
     el.addEventListener('pointerenter', () => ui.env().hover && clearTimeout(timer)); // hover only: a tap pauses nothing
     el.addEventListener('pointerleave', () => ui.env().hover && arm(2000));
-    el.addEventListener('focusin', () => clearTimeout(timer));
+    el.addEventListener('focusin', e => { clearTimeout(timer); if (!from && e.relatedTarget && !el.contains(e.relatedTarget)) from = e.relatedTarget; });
     el.addEventListener('focusout', () => arm(2000));
     el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); dismiss(); } });
     items.add(dismiss);
@@ -184,6 +196,8 @@ function createToasts(ui, {anchor} = {}) {
     dispose() {
       ui.layers.removeEventListener('change', onLayers);
       items.clear();
+      acts.length = 0;
+      rekey();
       hide();
       region?.remove();
       region = null;

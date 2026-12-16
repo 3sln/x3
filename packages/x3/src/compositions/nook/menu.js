@@ -4,7 +4,7 @@
 // description, value or shortcut) or a grid of tiles (`nook.view`): the same elements, laid out by CSS. Search is the app's own
 // search embedded (the search driver, else a filter over the commands): while a query is active the grid gives way to its detailed results. Unavailable
 // commands stay in the grid, dimmed, with their reason. Back, Backspace (outside a text field with text) and Android Back go
-// back one level (a step, the results, a tile's card); Escape closes.
+// back one level (a step, the results, a tile's card). Escape clears a typed query first, and otherwise (in a step too) closes.
 import {sheet} from '../../internal/driver.js';
 import {restoreFocus} from '../../core/popover.js';
 import {focusTo} from '../../core/focus.js';
@@ -56,6 +56,7 @@ ${hover('.tile:hover{background:var(--x3-surface-3)}')}
 .ls .gg{display:flex;flex-direction:column;gap:var(--x3-space-1);container-type:inline-size}
 .ls .tile{grid-template:"i l e" "i d e"/auto 1fr auto;min-block-size:max(2.75rem,var(--x3-hit,0px));justify-items:start;align-items:center;column-gap:var(--x3-space-3);row-gap:0;padding:var(--x3-space-2) var(--x3-space-3);font-size:var(--x3-text-sm);text-align:start}
 .ls .tile,.ls .tile[aria-pressed=true]{background:none;color:inherit}
+${hover('.ls .tile:hover{background:var(--x3-state-hover)}')}.ls .tile.x3-pressing{background:var(--x3-state-press)}
 .ls x3-icon{grid-area:i}
 .ls .l{grid-area:l;display:block;overflow-wrap:anywhere;text-align:start}
 .ls .d{grid-area:d;display:block;font-size:var(--x3-text-xs);color:var(--x3-fg-muted)}
@@ -98,6 +99,7 @@ function build(nook, ui) {
   const pop = doc.createElement('x3-popover');
   pop.className = 'menu';
   pop.setAttribute('surface', '');
+  pop.toggleAttribute('data-x3-menu', true); // a press outside that closes it does nothing else
   pop.innerHTML = '<div class="pk"></div><div class="why" role="status"></div><div class="body"><div class="gs qs" hidden><h3 class="gh"></h3><div class="gg qr" role="group"></div></div><div class="groups"></div></div>';
   root.append(pop);
   const $ = s => pop.querySelector(s), qr = $('.qr'), qs = $('.qs'), why = $('.why'), groupsEl = $('.groups'), pk = $('.pk'), body = $('.body');
@@ -155,8 +157,8 @@ function build(nook, ui) {
     const pr = p.host.shadowRoot;
     pr.adoptedStyleSheets = [...pr.adoptedStyleSheets, sheet(ui, FLAT)];
     p.input.addEventListener('input', empty);
-    // Escape closes the menu from anywhere in it, the field included (Back and Backspace are the way back)
-    pk.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); close(); } }, true);
+    // Escape clears a typed query (the grid returns); otherwise, in a step too, it closes the menu
+    pk.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); finding && !pick.step ? up() : close(); } }, true);
     return p;
   }
   /** The field: focused with `text` in it (typing in the grid, Mod+K). Its query or step replaces the grid. */

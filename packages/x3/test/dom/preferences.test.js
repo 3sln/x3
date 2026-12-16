@@ -309,7 +309,8 @@ describe('<x3-preferences>', () => {
     await until(() => !!$('.row[data-id="sync.size"] .err')?.textContent);
     const err = $('.row[data-id="sync.size"] .err');
     expect(err.textContent).to.equal('Not saved: offline');
-    expect(err.getAttribute('role')).to.equal('alert');
+    expect(err.getAttribute('role'), 'no live region per row').to.equal(null);
+    expect(await until(() => $('.alert').textContent.includes('Not saved: offline')), 'the screen\'s alert says it').to.equal(true);
     expect(err.querySelector('x3-icon').getAttribute('key')).to.equal('error');
     expect($('.grp[data-g="Reading"] .mark').dataset.state).to.equal('error', 'the group shows its worst state');
     expect(p.cell('sync.size').getValue()).to.equal('m', 'reverted');
@@ -529,14 +530,7 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
     await el.ready;
     return {el, box, $: s => el.shadowRoot.querySelector(s), $$: s => [...el.shadowRoot.querySelectorAll(s)], row: id => el.shadowRoot.querySelector(`.row[data-id="${id}"]`)};
   };
-  const confirmDialog = async ok => {
-    expect(await until(() => document.querySelector('dialog[open] button[value=ok]'), 3000), 'a confirmation opens').to.equal(true);
-    const body = document.querySelector('dialog[open]').textContent;
-    document.querySelector(ok ? 'dialog[open] button[value=ok]' : 'dialog[open] button[value=cancel]').click();
-    await until(() => !document.querySelector('dialog[open]'), 3000);
-    await sleep(40);
-    return body;
-  };
+  const confirmDialog = async () => { await sleep(40); expect(document.querySelector('dialog[open]'), 'Reset all asks nothing').to.equal(null); };
   const active = v => v.el.shadowRoot.activeElement;
   const two = () => define([
     {id: 'p.dense', label: 'Compact', group: 'Look', type: 'toggle', default: false, description: 'Tighter rows.'},
@@ -584,19 +578,14 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
     expect(prefs.changed('p.dense')).to.equal(false);
   });
 
-  it('Reset all: confirm names the count, resets, Undo inline restores, focus is never lost; Cancel changes nothing', async () => {
+  it('Reset all: resets at once with no question, Undo inline restores, focus is never lost (shell trial: undo over confirm)', async () => {
     two();
     await prefs.set('p.dense', true); await prefs.set('p.size', 'l');
     const v = await mount(700, 'group="Look"');
     const all = () => v.$('[data-f=all]');
     await until(all);
     all().click();
-    const text = await confirmDialog(false);
-    expect(text).to.contain('Preferences you changed: 2');
-    expect(prefs.cell('p.size').getValue(), 'Cancel changed nothing').to.equal('l');
-    expect(v.el.shadowRoot.activeElement, 'focus back on Reset all').to.equal(all());
-    all().click();
-    await confirmDialog(true);
+    await confirmDialog();
     await until(() => prefs.cell('p.size').getValue() === 'm');
     expect(prefs.cell('p.dense').getValue()).to.equal(false);
     expect(all(), 'nothing left to reset').to.equal(null);
@@ -610,7 +599,7 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
     expect(v.$('[data-f=undo]')).to.equal(null);
     expect(v.el.shadowRoot.activeElement, 'focus on a control after Undo').to.not.equal(null);
     // the next edit ends an inline Undo
-    all().click(); await confirmDialog(true);
+    all().click(); await confirmDialog();
     await until(() => v.$('[data-f=undo]'));
     await prefs.set('p.name', 'Zed');
     await until(() => !v.$('[data-f=undo]'));
@@ -629,9 +618,8 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
     const $ = q => el.shadowRoot.querySelector(q), doc = f.contentDocument;
     await until(() => $('[data-f=all]'));
     $('[data-f=all]').click();
-    expect(await until(() => doc.querySelector('dialog[open] button[value=ok]'), 3000), 'a confirmation opens').to.equal(true);
-    doc.querySelector('dialog[open] button[value=ok]').click();
     await until(() => shown.length);
+    expect(doc.querySelector('dialog[open]'), 'no confirmation').to.equal(null);
     expect($('[data-f=undo]'), 'no inline Undo').to.equal(null);
     expect(shown[0][0]).to.equal('All preferences reset');
     expect(p.cell('p.dense').getValue()).to.equal(false);
@@ -660,7 +648,7 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
     expect(sel.top, 'narrow: the control moves below the label').to.be.at.least(lab.bottom - 1);
   });
 
-  it('save state is the control\'s description: describedby, aria-invalid + alert on failure, "Saved" announced politely once', async () => {
+  it('save state is the control\'s description: describedby, aria-invalid, the screen\'s alert on failure, "Saved" announced politely once', async () => {
     const f = await pageOf(), u = install(f.contentDocument);
     let fail = null, ok = null;
     const val = cell(undefined), synced = {cell: () => val, set: (id, v) => new Promise((res, no) => { ok = () => { val.setValue(v); res(); }; fail = no; })};
@@ -675,17 +663,18 @@ describe('preferences: round-1 trial fixes (P5.30)', () => {
     const named = () => sel.getAttribute('aria-describedby').split(' ').map(i => root.getElementById(i)).filter(Boolean);
     expect(named().map(n => n.className), 'description, where it is kept, status, error: all present, even empty').to.deep.equal(['desc', 'where', 'hint', 'err']);
     expect(named()[1].textContent).to.equal('All your devices');
-    expect($('.hint').getAttribute('role')).to.equal('status');
-    expect($('.err').getAttribute('role')).to.equal('alert');
-    expect(f.contentWindow.getComputedStyle($('.hint')).display, 'the live region is not display:none while empty').to.not.equal('none');
+    expect($('.hint').getAttribute('role'), 'no live region per row (NVDA read them all on render)').to.equal(null);
+    expect($('.err').getAttribute('role')).to.equal(null);
     sel.choose(sel.choices[0].value);
     await until(() => $('.hint').textContent === 'Saving…');
     fail(new Error('offline'));
     await until(() => $('.err').textContent.includes('offline'));
     expect(sel.getAttribute('aria-invalid')).to.equal('true');
+    expect(await until(() => $('.alert').textContent === 'Text size: Not saved: offline'), 'one alert for the screen').to.equal(true);
     sel.choose(sel.choices[2].value);
     ok();
     await until(() => $('.hint').textContent === 'Saved');
+    expect(await until(() => $('.live').textContent === 'Text size: Saved'), 'announced politely, once, in the screen\'s status').to.equal(true);
     expect(sel.getAttribute('aria-invalid'), 'cleared with the failure').to.equal(null);
     expect($('.err').textContent).to.equal('');
     await until(() => $('.hint').textContent === '', 4000);
@@ -1020,11 +1009,9 @@ describe('preferences: trial round 2 (P5.34)', () => {
     await el.ready;
     return {el, box, $: s => el.shadowRoot.querySelector(s), $$: s => [...el.shadowRoot.querySelectorAll(s)], row: id => el.shadowRoot.querySelector(`.row[data-id="${id}"]`)};
   };
-  const confirmIn = async doc => { // press OK on the confirmation in `doc`
-    expect(await until(() => doc.querySelector('dialog[open] button[value=ok]'), 3000), 'a confirmation opens').to.equal(true);
-    doc.querySelector('dialog[open] button[value=ok]').click();
-    await until(() => !doc.querySelector('dialog[open]'), 3000);
+  const confirmIn = async doc => { // Reset all asks nothing (Undo is the way back): no confirmation opens in `doc`
     await sleep(40);
+    expect(doc.querySelector('dialog[open]'), 'no confirmation').to.equal(null);
   };
   const mixed = () => define([
     {id: 'r.name', label: 'Reader name', group: 'Look', type: 'text', default: 'Reader', link: '#name', description: 'Signs the sample page.'},
@@ -1068,6 +1055,7 @@ describe('preferences: trial round 2 (P5.34)', () => {
     const root = el.shadowRoot, $ = s => root.querySelector(s);
     await p.set('a.on', true);
     await until(() => $('[data-f=all]'));
+    $('[data-f=all]').focus(); // as a real press does
     $('[data-f=all]').click();
     await confirmIn(f.contentDocument);
     const seen = [], t = performance.now();
@@ -1096,6 +1084,7 @@ describe('preferences: trial round 2 (P5.34)', () => {
     await p.set('s.on', true); await p.set('l.on', true);
     await until(() => $('[data-f=all]'));
     offline = true;
+    $('[data-f=all]').focus(); // as a real press does
     $('[data-f=all]').click();
     await confirmIn(f.contentDocument);
     await until(() => live().startsWith('Preferences not reset'));
@@ -1121,6 +1110,7 @@ describe('preferences: trial round 2 (P5.34)', () => {
     await el.ready;
     const $ = s => el.shadowRoot.querySelector(s);
     await until(() => $('[data-f=all]'));
+    $('[data-f=all]').focus(); // as a real press does
     $('[data-f=all]').click();
     await confirmIn(f.contentDocument);
     await until(() => $('.live').textContent.startsWith('Preferences not reset'));
@@ -1282,11 +1272,9 @@ describe('preferences: trial round 3 (P5.36)', () => {
     await new Promise(r => { if (f.contentDocument.readyState === 'complete') r(); else f.addEventListener('load', r, {once: true}); });
     return f;
   };
-  const confirmIn = async doc => {
-    expect(await until(() => doc.querySelector('dialog[open] button[value=ok]'), 3000), 'a confirmation opens').to.equal(true);
-    doc.querySelector('dialog[open] button[value=ok]').click();
-    await until(() => !doc.querySelector('dialog[open]'), 3000);
+  const confirmIn = async doc => { // Reset all asks nothing (Undo is the way back): no confirmation opens in `doc`
     await sleep(40);
+    expect(doc.querySelector('dialog[open]'), 'no confirmation').to.equal(null);
   };
   const mountIn = async (width, attrs = '') => {
     const box = document.body.appendChild(document.createElement('div'));
@@ -1343,6 +1331,7 @@ describe('preferences: trial round 3 (P5.36)', () => {
     const root = el.shadowRoot, $ = s => root.querySelector(s);
     await p.set('a.on', true);
     await until(() => $('[data-f=all]'));
+    $('[data-f=all]').focus(); // as a real press does
     $('[data-f=all]').click();
     await confirmIn(f.contentDocument);
     expect($('[data-f=undo]'), 'Undo while it is saving').to.not.equal(null);

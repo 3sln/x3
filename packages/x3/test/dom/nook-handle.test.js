@@ -3,7 +3,7 @@
 // opens the nook on a tap or click on plain content and yields to anything of the app's that is interactive, insets sized
 // to the dot, and the standard handle through the `nook.handle` preference. Chromium: real touch (CDP); Firefox: a real mouse.
 import {expect} from 'chai';
-import {executeServerCommand} from '@web/test-runner-commands';
+import {executeServerCommand, setViewport} from '@web/test-runner-commands';
 import {phone} from './nook-phone.js';
 import {claim} from '../../src/core/gesture.js';
 import {interactive, tapArea, TAP} from '../../src/compositions/nook/zone.js';
@@ -233,6 +233,62 @@ describe('nook handle: the tap zone', () => {
       expect(menuOpen(), 'the nook stayed shut').to.equal(false);
     });
   }
+
+  // the shell trials (390 x 844): a tap 10-16 px off the dot opened the row under it. The press goes to whichever it was
+  // aimed at, the control's middle or the dot's, each measured by its own size
+  describe('near the dot, over the app\'s controls (390 x 844)', () => {
+    before(() => setViewport({width: 390, height: 844})); // the whole phone on screen, so real touch reaches its bottom
+    after(() => setViewport({width: 800, height: 600}));
+    /** An app control at (x, y, w, h) in client px, counting its clicks. */
+    const control = (html, x, y, w, h) => {
+      const b = p.doc.createElement('div');
+      b.innerHTML = html;
+      const e = b.firstElementChild;
+      e.style.cssText += `;position:fixed;left:${x}px;top:${y}px;inline-size:${w}px;block-size:${h}px;margin:0;box-sizing:border-box`;
+      e.clicks = 0;
+      e.addEventListener('click', ev => { e.clicks++; ev.preventDefault(); });
+      p.doc.body.append(e);
+      return e;
+    };
+    for (const [dx, dy] of [[-10, -10], [-16, 0], [0, -16], [-6, -4]]) {
+      it(`a tap ${dx},${dy} px off the dot over a full-width row opens the nook; the row gets nothing`, async () => {
+        await rig({w: 390, h: 844});
+        const c = onDot(), row = control('<a href="#row">Agents</a>', 0, c.y - 28, p.win.innerWidth, 56);
+        const a = tapArea(p.f, p.win);
+        expect(c.x + dx >= a.l && c.y + dy >= a.t, 'in the tap zone').to.equal(true);
+        await tapAt(c.x + dx, c.y + dy);
+        expect(await until(menuOpen), 'the nook opened').to.equal(true);
+        await sleep(120);
+        expect(row.clicks, 'the row was not followed').to.equal(0);
+      });
+    }
+    it('a tap squarely on a small control beside the dot is the control\'s', async () => {
+      await rig({w: 390, h: 844});
+      const d = circle().box, b = control('<button type="button">More</button>', d.left - 46, d.top + d.height / 2 - 20, 40, 40);
+      const r = b.getBoundingClientRect(), a = tapArea(p.f, p.win), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      expect(x >= a.l, 'its middle is in the tap zone').to.equal(true);
+      await tapAt(x, y);
+      expect(await until(() => b.clicks === 1), 'the control ran').to.equal(true);
+      await sleep(150);
+      expect(menuOpen(), 'the nook stayed shut').to.equal(false);
+    });
+    it('a tap at the edge of that small control, nearer the dot\'s middle than its own, opens the nook', async () => {
+      await rig({w: 390, h: 844});
+      const d = circle().box, b = control('<button type="button">More</button>', d.left - 46, d.top + d.height / 2 - 20, 40, 40);
+      await tapAt(d.left - 8, d.top + d.height / 2);
+      expect(await until(menuOpen), 'the nook opened').to.equal(true);
+      await sleep(120);
+      expect(b.clicks).to.equal(0);
+    });
+    it('a tap on a small tab that runs under the dot, on the tab\'s side of it, is the tab\'s', async () => {
+      await rig({w: 390, h: 844});
+      const d = circle().box, W = p.win.innerWidth, tab = control('<a href="#more">More</a>', W - 78, d.top - 20, 78, 56);
+      await tapAt(W - 64, d.top + d.height / 2 - 4);
+      expect(await until(() => tab.clicks === 1), 'the tab ran').to.equal(true);
+      await sleep(150);
+      expect(menuOpen()).to.equal(false);
+    });
+  });
 
   it('a press another gesture has claimed is that gesture\'s', async () => {
     await rig();

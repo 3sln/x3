@@ -224,7 +224,23 @@ describe('search: commands, top hit and ">"', () => {
     expect(titles(p)[0]).to.equal('Zoom to fit');
     await sleep(30);
     expect(titles(p).filter(t => t === 'Zoom everything'), 'unavailable commands are hidden').to.deep.equal([]);
+    expect(heads(p), 'the top hit is not listed again under Commands').to.deep.equal(['Top hit']);
+  });
+
+  it('the top hit is listed once: Commands leaves it out and keeps the rest (shell trial)', async () => {
+    command('t.another', {label: 'Sign in to another account', run() {}});
+    command('t.out', {label: 'Sign out of this account', run() {}});
+    await sleep(10);
+    const p = mk({commands: true});
+    p.open();
+    type(p, 'sign in');
+    await sleep(60);
     expect(heads(p)).to.deep.equal(['Top hit', 'Commands']);
+    expect(titles(p).filter(t => t === 'Sign in to another account'), 'once').to.have.length(1);
+    type(p, 'account');
+    await sleep(60);
+    const t = titles(p);
+    expect(new Set(t).size, `no row twice: ${t}`).to.equal(t.length);
   });
 
   it('a command that is not available never becomes the top hit even with an exact title', async () => {
@@ -245,7 +261,7 @@ describe('search: commands, top hit and ">"', () => {
     const p = mk({commands: true});
     p.open('spanish');
     expect(await until(() => heads(p).includes('Decks') && heads(p).includes('Remote'))).to.equal(true);
-    expect(titles(p).filter(t => t === 'Spanish verbs')).to.have.length(2, 'the top hit and its Commands row; neither source repeats it');
+    expect(titles(p).filter(t => t === 'Spanish verbs')).to.have.length(1, 'the top hit only: Commands and neither source repeat it');
     expect(titles(p)).to.include.members(['Spanish nouns', 'Spanish idioms']);
     type(p, 'kana');
     expect(await until(() => titles(p).includes('Japanese kana'))).to.equal(true);
