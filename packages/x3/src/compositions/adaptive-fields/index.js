@@ -9,6 +9,7 @@
 import {DEV} from '#dev';
 import {single, sheet} from '../../internal/driver.js';
 import {isCell} from '../../internal/cells.js';
+import {ownInput} from '../../core/owned-input.js';
 import {choiceStep, rangeStep} from '../pick/index.js';
 import {long} from '../pick/plan.js';
 import {FALLBACK, PRESENTATIONS, defaultRule, widest} from './schema.js';
@@ -65,7 +66,7 @@ function createFields(ui) {
   });
   const fmt = schema.format;
 
-  // A text-ish input that commits on change. A value it cannot take is marked invalid and says why (a polite alert
+  // A text-ish input that commits on change (blur, Enter). A value it cannot take is marked invalid and says why (a polite alert
   // beside it, named by aria-errormessage). Escape drops a draft: back to the stored value, and consumed; with no
   // draft it passes on.
   let uid = 0;
@@ -80,17 +81,21 @@ function createFields(ui) {
     const el = h('input', {type, ...extra(f)});
     if (type !== 'color') el.classList.add('x3f-c');
     named(el, f, signal);
+    const commit = v => { const why = api.reason(f, v); invalid(el, why); if (!why) set(api.parse(f, v)); };
+    if (type === 'color') {
+      follow(signal, [cell], () => { el.value = read(cell) ?? ''; });
+      el.addEventListener('change', () => commit(el.value), {signal});
+      return el;
+    }
+    // owned (core/owned-input.js): a value the store sends back late, or a render mid-typing, never overwrites the draft
+    const own = ownInput(el, {onCommit: commit});
+    signal?.addEventListener('abort', () => own.dispose(), {once: true});
     const stored = () => String(read(cell) ?? '');
-    follow(signal, [cell], () => { if (doc.activeElement !== el || type === 'color') el.value = read(cell) ?? ''; });
-    el.addEventListener('change', () => {
-      const why = api.reason(f, el.value);
-      invalid(el, why);
-      if (!why) set(api.parse(f, el.value));
-    }, {signal});
+    follow(signal, [cell], () => own.set(stored()));
     el.addEventListener('keydown', e => {
-      if (e.key !== 'Escape' || type === 'color' || (el.value === stored() && el.getAttribute('aria-invalid') !== 'true')) return;
+      if (e.key !== 'Escape' || (el.value === stored() && el.getAttribute('aria-invalid') !== 'true')) return;
       e.preventDefault(); e.stopPropagation();
-      el.value = stored();
+      own.revert();
       invalid(el, null);
       el.removeAttribute('aria-invalid');
     }, {signal});

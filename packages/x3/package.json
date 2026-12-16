@@ -24,6 +24,10 @@
       "default": "./src/theme/index.js"
     },
     "./theme/apps/*": "./src/theme/apps/*.js",
+    "./owned-input": {
+      "development": "./src/core/owned-input.js",
+      "default": "./src/core/owned-input.js"
+    },
     "./overlay": {
       "development": "./src/internal/overlay.js",
       "default": "./src/internal/overlay.js"
