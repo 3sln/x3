@@ -18,8 +18,8 @@
 // The tap zone (`tap`, loaded by the frame while the handle is the small dot): a tap or click within TAP.min px of the
 // dot (its box grown to at least TAP.min each way, inward from the edge it touches, inside the visual viewport and the safe area) opens the
 // nook as a tap on the handle would. No element covers it: the listeners share the swipe zone's plumbing, on the window,
-// capture and passive. The app's controls win: a press whose composed path holds anything interactive (`interactive`) or
-// that a gesture claims is the app's. A tap is a press and release within TAP.slop px, shorter than TAP.hold ms, with no
+// capture and passive. A press on one of the app's controls (anything interactive in its composed path, `interactive`) goes to
+// whichever it was aimed at (`aimed`: the control's centre or the dot's, each by its own size); one a gesture claims is the app's. A tap is a press and release within TAP.slop px, shorter than TAP.hold ms, with no
 // scroll between; its click is swallowed (plain content has no default action: everything that has one is interactive).
 import {claim} from '../../core/gesture.js';
 
@@ -152,6 +152,18 @@ export function interactive(path, win) {
   return null;
 }
 
+/**
+ * Whether a press at (x, y) in the tap zone was aimed at the app's control `c` (the element hit) rather than at the dot `h`.
+ * Each is scored by how far from its middle the press landed, as a share of its own reach: half its size each way for the
+ * control (0 at its centre, 1 at its edge), TAP.min / 2 for the dot. The lower score wins, so a press squarely on a small
+ * control is the control's, and a press near the dot over a large target (a row, a card: its middle is far away) is the nook's.
+ */
+export function aimed(c, x, y, h) {
+  if (!c) return false;
+  const r = c.getBoundingClientRect(), d = h.getBoundingClientRect(), w = r.width / 2, v = r.height / 2;
+  return Math.max(Math.abs(x - r.left - w) / w, Math.abs(y - r.top - v) / v) <= Math.hypot(x - d.left - d.width / 2, y - d.top - d.height / 2) * 2 / TAP.min;
+}
+
 /** The tap zone of `nook`'s handle now, `{l, t, r, b}` in client px: the dot grown inward to TAP.min each way, in the safe area. */
 export function tapArea(nook, win) {
   const r = nook.handle.getBoundingClientRect(), v = viewportOf(win), [il, ir, it, ib] = insetsOf(nook, win);
@@ -176,7 +188,7 @@ export function tap(nook, ui) {
     const h = nook.handle, p = e.composedPath();
     if (!h || nook.prefs.handle !== 'small' || h.hasAttribute('data-kb') || !e.isPrimary || e.button > 0 || p.includes(nook.root) || surface()) return;
     const a = tapArea(nook, win), x = e.clientX, y = e.clientY;
-    if (x < a.l || x > a.r || y < a.t || y > a.b || interactive(p, win)) return; // outside, or the app's own control
+    if (x < a.l || x > a.r || y < a.t || y > a.b || aimed(interactive(p, win), x, y, h)) return; // outside, or aimed at the app's own control
     T = {id: e.pointerId, x, y, t: e.timeStamp};
   };
   const move = e => { if (T?.id === e.pointerId && Math.hypot(e.clientX - T.x, e.clientY - T.y) > TAP.slop) T = null; };

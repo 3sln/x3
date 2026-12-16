@@ -4743,6 +4743,31 @@ go-ahead.
   - **Kept, on purpose:** general uses of the words. Commands, nook and app-context-flags cards and tests use `player.*` as an example app's command and flag names (an app's own commands, not x3's); the nook-touch demo, app search demo and complex-views data are an "audiobook app" as sample content; `derive.js` describes `--x3-accent-progress`/`--x3-accent-graphic` as for scrubbers and progress bars (true of any app's); storia's theme comment mentions its book player; the lucide and material `media` icon shards (semantic play/pause glyphs any app uses); `ui.i18n.duration`; `ui.gesture.drag`'s horizontal claim. DEVLOG history is unchanged.
   - **Decision (D554):**  budgets: the shared catalogue limit 10.2 -> 9 KB (the largest now ru 8,922 B, was about 9,380 B; every catalogue 0.3-0.46 KB smaller). The player-controls (5.09 KB) and audiobook (4.2 KB) entries and `@3sln/audiobook` (4.9 KB) are gone with their code. Core (44,325 B), SSR (11,613 B) and every other entry unchanged.
   - **Gates:** `bun run lint` ok; `bun run size` ok; `bun run build` ok (35 cards); `bun run test` (now x3 only): node 378 passed, Bun 378 passed; DOM Chromium 1920 passed, 0 failed; Firefox 1892 passed, 0 failed, 25 skipped (67 files each; WebKit unavailable locally). No flaky reruns needed.
+- [x] **P5.98 Consumer trial round 1: the bugs bindle and 3sln.me found.** The first app consumers' trial (FEEDBACK.md "Bugs", plus the Reset all confirm-and-Undo contradiction). Each was reproduced first in `test/dom/consumer-trial.test.js` (new; 15 of its 21 cases fail on main) or an existing suite, then fixed. Scope: `src/core/{sheets,light,layers,menu,preferences-view,registries}.js`, `src/compositions/{toast/index,app-search/index}.js`, `src/compositions/nook/{zone,menu,lists,options,preferences}.js`, `src/i18n/*` (two confirm strings removed, "Classic navigation" added), tests (`test/dom/{consumer-trial,nook-handle,nook-desktop,nook-grid,app-search,preferences}.test.js`), `deck/{install,conventions,nook,toast,preferences,popover,menu}.md`, `.size-limit.mjs`. Commit: see branch.
+  - **Learnt:** a rule in `x3.norm` is not a floor: `install(doc, {norm: false})` drops it, and any role class with a `display` beat the UA's `[hidden]` (bindle's secret field and status line showed while hidden). `[hidden]` now lives at the top of `x3.base` with `!important`, so it holds in every install, SSR and shadow root.
+  - **Learnt:** an app's unlayered `a {color}` beats every layered role colour, so `<a class="x3-primary">` turned link-blue. A role's colour is now `--x3-role-fg`, set by the role, hover, pressed and danger rules, and `a:where(<roles>)` applies it `!important` (a layered `!important` beats unlayered normal rules); an app recolours a role by setting `--x3-role-fg`.
+  - **Learnt:** in forced colours every button turns ButtonFace on ButtonText alike, so the primary action was indistinguishable. `.x3-primary` opts out (`forced-color-adjust: none`) and fills with ButtonText, ButtonFace text, Highlight focus ring.
+  - **Learnt:** native light dismiss lets the dismissing press through, which is right for a popover but wrong for a menu: the press that closed bindle's row menu also opened the inbox row under it. light.js now swallows the click after a press outside every surface when one of the open surfaces is a menu (`x3-menu` or `[data-x3-menu]`, which the nook's menu carries). Restricting it to presses outside every surface keeps a click on a parent menu working when a submenu closes.
+  - **Learnt:** Shift+F10 only worked where `ui.contextMenu` was wired, so an app's own `contextmenu` handlers (3sln.me's rows) had no keyboard route. The key is now general (`menuKey` in light.js, installed with layers): after everything else had the key, the focused element (through shadow roots) gets an untrusted, cancelable `contextmenu` at its box; `ui.contextMenu` reads `isTrusted` to report source `keyboard` and no longer listens for the key itself, so it opens once.
+  - **Learnt:** a toast's Undo had no keyboard route and, once clicked, focus fell to `<body>`. While an action toast shows, the toast driver registers unlisted, over-layer commands `toast.focus` (F6) and `toast.undo` (Mod+Z, which the commands layer already leaves to text fields), and a toast that took focus gives it back to the element focus came from.
+  - **Learnt (tap zone):** the extended touch zone near the dot stole taps from small app controls under it, but making the control always win broke the near-handle taps over list rows the zone exists for. `aimed()` compares how squarely the tap hit each target: the control's offset from its centre normalised by its half-size (Chebyshev), against the distance from the dot's centre normalised by half the 44 px minimum. The control wins when its score is the smaller. A row (large) almost never wins near the dot; a 40 px button tapped near its centre does; its edge nearest the dot goes to the nook. Verified with CDP touch at 390 x 844 (`nook-handle.test.js`, "near the dot, over the app's controls"): 4 of its cases fail with the old rule in Chromium.
+  - **Learnt:** small nook and preferences issues: the list layout's `background: none` reset also cleared the row hover; Escape in the pick closed the whole nook instead of clearing a typed query (inside a step it still closes, as params-ui requires); Escape in Nook options closed everything; plain digits were dead in the menu; the top hit was listed twice (Top hit and Commands); the nook options showed while the nook was off; `nook.toggle`'s description ("Show the nook") contradicted its label ("Turn the nook off"); per-row `role=status`/`role=alert` regions announced every row on render in NVDA.
+  - **Decision (D556):** Reset all resets at once and offers Undo, with no confirmation (undo over confirm, as the toast card says). Apps place or omit the button: `reset-all="none"` leaves it out and `el.resetAll()` runs it; `x3-preferences-group` (bubbles, composed, `detail.group`, `null` for the list) lets an app header follow the screen, and `group = null` goes back to the list. One `.live` status and one `.alert` region announce saves and errors for the whole screen.
+  - **Decision (D557):** Shift+F10 and the menu key dispatch a `contextmenu` at any focused element, not just `ui.contextMenu` targets; the code sits in light.js beside the pointer half, so core grows by 5 B.
+  - **Decision (D558):** budgets, approved by the maintainer via the coordinator: eight entries raised to the measured size plus about 2.5%. Core stays at 44.33 kB (44,330 B; CSS trimmed to fit), every catalogue shrank.
+
+    | entry | was | now | limit |
+    |---|---|---|---|
+    | preferences screen (lazy) | 5,502 B | 5,617 B | 5.51 -> 5.76 |
+    | app-search | 5,164 B | 5,212 B | 5.17 -> 5.34 |
+    | nook | 10,167 B | 10,260 B | 10.17 -> 10.52 |
+    | nook: menu (lazy) | 6,992 B | 7,029 B | 7 -> 7.2 |
+    | nook: options (lazy) | 2,079 B | 2,107 B | 2.08 -> 2.16 |
+    | nook: swipe zone (lazy) | 2,659 B | 2,753 B | 2.66 -> 2.82 |
+    | nook: keyboard lists (lazy) | 4,507 B | 4,526 B | 4.51 -> 4.64 |
+    | toast | 3,073 B | 3,378 B | 3.08 -> 3.46 |
+  - **Not changed (app code):** bindle's `secret()` and its `.field`/`.ceremony-status` classes; once `[hidden]` holds they hide correctly.
+  - **Gates:** `bun run lint` ok; `bun run size` ok; `bun run build` ok (35 cards); `bun run test`: node 378 passed, Bun 378 passed; DOM Chromium 1951 passed, 0 failed; Firefox 1923 passed, 0 failed, 25 skipped (68 files each; WebKit unavailable locally). The first full run caught five regressions, fixed before this run: Escape inside a nook step must still close (only a typed query clears first), a toast dismissed after the driver's region went (`:focus-within` instead of the region's active element), and three preferences tests that assumed per-row live regions or the confirm dialog's focus.
 - [!] **P6.1 — storia** (SSR, publisher themes, player). Needs maintainer.
 - [!] **P6.2 — tomo** (tab bar + nook "More" cell, player). Needs maintainer.
 - [!] **P6.3 — donki** (desktop, grading takeover). Needs maintainer.
@@ -7572,6 +7597,21 @@ page flow; accent overuse broke "one accent per screen".
 WebKit 26 lost a feedback draft after navigation when the IndexedDB record held `File` objects. Save attachment bytes with the filename, media type, and modification time, then rebuild a `File` when the composer reads the draft. Await the pending save when `addToDraft` resolves. The 3sln.me Worker browser check verified that WebKit 26 could restore a draft and submit both files after switching accounts.
 
 The lazy composer measures 10,924 bytes gzipped with attachment serialization. Its budget is 10.93 kB.
+
+### D556 — P5.98: Reset all resets at once and offers Undo, with no confirmation; apps place or omit the button …
+**Decision**: Reset all resets at once and offers Undo, with no confirmation. `reset-all="none"` leaves the button out and `el.resetAll()` runs it; `x3-preferences-group` (`detail.group`, `null` for the list) lets an app header follow the screen; `group = null` returns to the list; one status and one alert region per screen replace the per-row regions. Considered: keeping the confirm and dropping Undo (the toast card's rule is undo over confirm).
+(Recorded in the P5.98 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D557 — P5.98: Shift+F10 and the menu key send a `contextmenu` to any focused element …
+**Decision**: Shift+F10 and the menu key dispatch an untrusted, cancelable `contextmenu` at the focused element's box after everything else had the key, so app handlers get a keyboard route; `ui.contextMenu` no longer handles the key itself. Considered: a nook-specific or `ui.contextMenu`-only route (leaves apps' own handlers keyboard-dead). The code sits in light.js, loaded with layers.
+(Recorded in the P5.98 item block.)
+- [ ] **Signed off** (@raystubbs)
+
+### D558 — P5.98: budgets: eight entries raised to the measured size plus about 2.5% …
+**Decision**: budgets, approved by the maintainer through the coordinator: preferences screen 5.51 -> 5.76, app-search 5.17 -> 5.34, nook 10.17 -> 10.52, nook menu 7 -> 7.2, nook options 2.08 -> 2.16, swipe zone 2.66 -> 2.82, keyboard lists 4.51 -> 4.64, toast 3.08 -> 3.46 KB. Core unchanged at 44.33 kB (44,330 B); catalogues 4-35 B smaller.
+(Recorded in the P5.98 item block.)
+- [ ] **Signed off** (@raystubbs)
 
 ---
 

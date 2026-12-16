@@ -23,7 +23,7 @@ Use `<button>`, `<a>`, `<input>`, `<dialog>` and `[popover]` directly, and add o
 <a class="x3-link" href="/help">Help</a>
 ```
 
-- Buttons: `.x3-primary` (one per view), `.x3-secondary`, `.x3-quiet`, `.x3-danger`, and `.x3-plain` for an action nobody needs to notice first (Not now). Add `.x3-round` for transport buttons.
+- Buttons: `.x3-primary` (one per view), `.x3-secondary`, `.x3-quiet`, `.x3-danger`, and `.x3-plain` for an action nobody needs to notice first (Not now). A role class looks the same on an `<a>` as on a `<button>`. In forced colours `.x3-primary` stays filled, so the main action still stands out. Add `.x3-round` for transport buttons.
 - Text: `.x3-link` for a standalone link, `.x3-prose` for long-form text, `.x3-sr-only` for text only screen readers read.
 - An icon-only button is a role class, an `aria-label` and one icon.
 

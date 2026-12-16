@@ -37,7 +37,7 @@ There are no theme options: a theme is your own stylesheet ([Theming](./?c=%2Fth
 
 `ui.css` holds the constructed stylesheets (`ui.css.shadow` is what a shadow root adopts first), and `` ui.sheet`…` `` builds one of your own. Beside them are the core services: `ui.commands`, `ui.bindings`, `ui.flags` ([Commands](./?c=%2Fcommands.md)), `ui.prefs`, `ui.dialog`, `ui.confirm`, `ui.acknowledge` ([Dialog](./?c=%2Fdialog.md)), `ui.place` and `ui.layers` ([Place and layers](./?c=%2Fplace-layers.md)), `ui.motion`, `ui.gesture`, `ui.i18n`, `ui.icons`, and `ui.env()` for the device's input and width.
 
-`base` styles native elements and the button roles `.x3-primary`, `.x3-secondary`, `.x3-quiet`, `.x3-plain` and `.x3-danger`, plus `.x3-link`, `.x3-prose` and `.x3-sr-only`. Your CSS always wins: x3's sheets are in the cascade layers `x3.norm, x3.tokens, x3.base`.
+`base` styles native elements and the button roles `.x3-primary`, `.x3-secondary`, `.x3-quiet`, `.x3-plain` and `.x3-danger`, plus `.x3-link`, `.x3-prose` and `.x3-sr-only`. x3's sheets are in the cascade layers `x3.norm, x3.tokens, x3.base`, so your CSS wins, with two exceptions: `[hidden]` always hides (with or without `norm`), and a link with a role class keeps its role's colour over an app's `a {color}` rule. Recolour a role through `--x3-role-fg`.
 
 ## Shadow roots
 

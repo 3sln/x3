@@ -40,11 +40,12 @@ You can also write the menu as HTML: buttons are items, `<hr>` is a separator, a
 const off = ui.contextMenu(list, ({item}) => itemsFor(item), {for: 'li', label: ({item}) => item.dataset.name});
 ```
 
-`menu` is an `<x3-menu>`, an item list, or a function called at open time. `for` is a selector, so one call covers every row of a long list. It works inside dialogs.
+`menu` is an `<x3-menu>`, an item list, or a function called at open time. `for` is a selector, so one call covers every row of a long list. It works inside dialogs. Shift+F10 and the menu key open it for the focused row: x3 sends any focused element a `contextmenu` at its box, so a plain `contextmenu` handler of your own works from the keyboard too.
 
 ## Gotchas
 
 - A menu inside a shadow root needs `ui.css.base` adopted there for its item styles.
 - `keys` only shows the hint and sets `aria-keyshortcuts`; make the shortcut itself work where the item is offered.
 - Several buttons can share one menu through `popovertarget`; fill it for the right row in the button's click handler, before it opens.
+- A press outside an open menu only closes it; the thing under the press is not activated.
 - A destructive item looks like any other; prefer [undo](./?c=%2Ftoast.md) to a confirmation.

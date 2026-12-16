@@ -243,7 +243,7 @@ export function contextMenu(ui, target, menu, {onOpen, for: selector, placement 
     const item = pick(e);
     if (!item) return;
     e.preventDefault();
-    open({x: e.clientX, y: e.clientY}, item, 'pointer');
+    open({x: e.clientX, y: e.clientY}, item, e.isTrusted ? 'pointer' : 'keyboard'); // Shift+F10 and the menu key come as an untrusted one (light.js)
   }, o);
 
   target.addEventListener('pointerdown', e => {
@@ -267,15 +267,6 @@ export function contextMenu(ui, target, menu, {onOpen, for: selector, placement 
   target.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) stop(); }, o);
   target.addEventListener('pointerup', stop, o);
   target.addEventListener('pointercancel', stop, o);
-
-  target.addEventListener('keydown', e => {
-    if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
-    const item = pick(e);
-    if (!item) return;
-    e.preventDefault();
-    const r = (e.composedPath()[0] ?? item).getBoundingClientRect();
-    open({x: r.left + 16, y: r.bottom}, item, 'keyboard');
-  }, o);
 
   return () => {
     clearTimeout(timer);
