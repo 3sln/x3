@@ -7613,6 +7613,41 @@ The lazy composer measures 10,924 bytes gzipped with attachment serialization. I
 (Recorded in the P5.98 item block.)
 - [ ] **Signed off** (@raystubbs)
 
+### D559 — Synchronize the Firefox feedback and timeline tests
+
+Thirty Firefox runs per file on `origin/main` under load produced 13 failed
+feedback runs and 14 failed complex-views runs. The Chromium suite ran
+alongside the baseline, and the Firefox runs overlapped.
+
+- Feedback success waits for IndexedDB reconciliation before showing thanks
+  or closing for a toast. Delaying transaction completion reproduced the
+  failures caused by assertions after fixed sleeps. The submit tests now
+  wait for the Send button to leave its busy state. The capture cancellation
+  test waits for the mock capture to start before inspecting its signal, and
+  the anchor round-trip test waits for the composer to reach its position.
+  The draft test now awaits the IndexedDB predicate itself. A pending
+  promise previously counted as a successful check before the draft existed.
+- Firefox can deliver a visual viewport resize after the test writes a
+  simulated keyboard inset. An explicit resize reproduced the overwrite.
+  The phone fixtures set the simulated inset and height on the composer and
+  capture toolbar, which protects them from the root viewport writer.
+- A timeline tooltip can open on keyboard focus while Playwright delivers
+  Escape. The tooltip consumes the first Escape, as it should. The failing
+  key trace showed the tooltip open at keydown. The timeline fixture
+  disables the tooltip service so the selection tests exercise timeline
+  handling with real keys.
+
+The final Firefox proof passed all 61 loaded feedback runs. The timeline's
+Escape cases passed all 60 runs. The whole timeline file passed 56 runs,
+with four five-second timeouts in the separate arrows, Home, End and Page
+navigation case.
+
+Lint, size and build passed (35 cards). Node and Bun passed 378 tests each.
+Chromium passed 1,951 tests. Firefox passed 1,922, failed 1 and skipped 25.
+Both engines ran all 68 files. The Firefox failure was the separate
+1,000-option select benchmark, where filtering took 2,986 ms against a
+1,500 ms limit.
+
 ---
 
 ## Findings

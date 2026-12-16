@@ -10,7 +10,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 2500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const MOD = navigator.platform.includes('Mac') ? 'Meta' : 'Control';
-install(document);
+// Tooltips consume Escape when visible. Exercise the timeline with that handler disabled.
+install(document, {tooltips: false});
 
 const errors = [];
 const onError = e => errors.push(e.error?.message ?? e.message ?? String(e));
