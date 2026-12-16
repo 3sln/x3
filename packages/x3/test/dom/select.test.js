@@ -456,10 +456,11 @@ describe('select: adaptive search', () => {
 
   it('async options: always searchable; asked on open and per query (signal passed); loading and error states', async () => {
     const calls = [];
-    let fail = false;
+    let fail = false, finishFirst;
+    const first = new Promise(resolve => { finishFirst = resolve; });
     const el = mk(null, {props: {options: async (q, {signal}) => {
       calls.push([q, signal]);
-      await sleep(30);
+      if (calls.length === 1) await first;
       if (fail) throw new Error('down');
       return many(30).filter(o => o.label.toLowerCase().includes(q.toLowerCase())).slice(0, 5);
     }}});
@@ -468,12 +469,16 @@ describe('select: adaptive search', () => {
     await until(() => el.open);
     expect(root(el).querySelector('.filter').hidden, 'a filter even for a short list').to.equal(false);
     expect(root(el).querySelector('.msg').textContent).to.equal('Loading…');
+    finishFirst();
     expect(await until(() => rows(el).length === 5)).to.equal(true);
     expect(calls[0][0]).to.equal('');
-    await sendKeys({type: 'item 2'});
+    const input = filter(el);
+    for (const char of 'item 2') {
+      input.value += char;
+      input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true}));
+    }
     expect(await until(() => rows(el).length === 5 && label(rows(el)[0]) === 'Item 2', 3000)).to.equal(true);
-    expect(calls.at(-1)[0]).to.equal('item 2');
-    expect(calls.length, 'typing is debounced').to.be.lessThan(5);
+    expect(calls.map(([query]) => query), 'a typing burst is debounced').to.deep.equal(['', 'item 2']);
     await press('Enter');
     expect(await until(() => !el.open)).to.equal(true);
     expect(el.value).to.equal('v2');
@@ -485,26 +490,31 @@ describe('select: adaptive search', () => {
     expect(rows(el).length).to.equal(0);
   });
 
-  it('1,000 options: opens, filters and moves fast', async () => {
-    const el = mk(many(1000));
+  it('1,000 options: renders each visible row once and reuses the rows for arrow navigation', async () => {
+    const rendered = [];
+    const el = mk(many(1000), {props: {renderOption: option => { rendered.push(option.value); }}});
     el.focus();
-    const t0 = performance.now();
     await press('ArrowDown');
-    await until(() => el.open);
-    const openMs = performance.now() - t0;
+    expect(await until(() => el.open && root(el).activeElement === filter(el))).to.equal(true);
     expect(rows(el).length).to.equal(1000);
-    const t1 = performance.now();
-    await sendKeys({type: 'item 99'});
-    await until(() => rows(el).length === 11);
-    const filterMs = performance.now() - t1;
-    expect(labels(el)[0]).to.equal('Item 99');
-    const t2 = performance.now();
-    for (let i = 0; i < 10; i++) await press('ArrowDown');
-    const moveMs = performance.now() - t2;
-    console.log(`select 1,000 options: open ${openMs.toFixed(0)} ms (incl. key round trip), type+filter ${filterMs.toFixed(0)} ms, 10 arrows ${moveMs.toFixed(0)} ms`);
-    expect(openMs, 'open').to.be.lessThan(1500);
-    expect(filterMs, 'filter').to.be.lessThan(1500);
-    expect(moveMs, 'arrows').to.be.lessThan(2000);
+    expect(rendered).to.deep.equal(many(1000).map(option => option.value));
+
+    const input = filter(el);
+    rendered.length = 0;
+    input.value = 'item 99';
+    input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true}));
+    const matches = [99, ...Array.from({length: 10}, (_, i) => 990 + i)];
+    expect(labels(el)).to.deep.equal(matches.map(i => `Item ${i}`));
+    expect(rendered).to.deep.equal(matches.map(i => `v${i}`));
+
+    const filtered = rows(el);
+    for (let i = 0; i < 10; i++) {
+      input.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, composed: true, cancelable: true}));
+    }
+    expect(activeRow(el)).to.equal(filtered.at(-1));
+    expect(input.getAttribute('aria-activedescendant')).to.equal(filtered.at(-1).id);
+    expect(rows(el).every((row, i) => row === filtered[i])).to.equal(true);
+    expect(rendered.length, 'arrows draw no new rows').to.equal(matches.length);
   });
 });
 

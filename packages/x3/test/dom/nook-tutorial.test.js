@@ -9,7 +9,7 @@ import {install} from '../../src/core/install.js';
 import {overlay} from '../../src/internal/overlay.js';
 import {install as installNook} from '../../src/compositions/nook/index.js';
 import {install as installKeymap} from '../../src/compositions/keymap/index.js';
-import attach from '../../src/compositions/nook/mobile.js';
+import attach, {TH} from '../../src/compositions/nook/mobile.js';
 import {tutorial, medium} from '../../src/compositions/nook/tutorial.js';
 
 const TOUCH = !navigator.userAgent.includes('Firefox');
@@ -302,8 +302,17 @@ describe('nook tour: the steps', function () {
     expect(r.q('[part=next]').hidden, 'a step to do has no Got it').to.equal(true);
     expect(r.q('.x3tour-finger'), 'a finger shows only on a gesture step').to.equal(null);
     const m = centre(r.f.handle.firstElementChild);
-    await input('down', m.x, m.y);
-    await input('up', m.x, m.y);
+    // Real input crosses the runner between press and release or the first move.
+    // The explicit hold at the end uses the production duration.
+    const shortPress = async (point, next, dx = 0) => {
+      const hold = TH.hold;
+      TH.hold = 60_000;
+      try {
+        await input('down', point.x, point.y);
+        await input(next, point.x + dx, point.y);
+      } finally { TH.hold = hold; }
+    };
+    await shortPress(m, 'up');
     expect(await until(() => /^Your quick items are on top/.test(r.text())), 'a tap opened the menu and the step moved on').to.equal(true);
     expect(r.q('[part=next]').textContent).to.equal('Got it');
     r.click('next');
@@ -319,14 +328,14 @@ describe('nook tour: the steps', function () {
     await executeServerCommand('mouse', {type: 'click', x: 60, y: 40});
     expect(clicks, 'the tour blocks the app outside the hole').to.equal(0);
     // swipe in for real: the step moves on as soon as the quick row opens, while the finger is still down
-    await input('down', p.x, p.y);
-    for (let i = 1; i <= 8; i++) await input('move', p.x - i * 14, p.y);
+    await shortPress(p, 'move', -14);
+    for (let i = 2; i <= 8; i++) await input('move', p.x - i * 14, p.y);
     expect(await until(() => /^Swipe in, then turn/.test(r.text())), 'the quick row opened and the step moved on').to.equal(true);
     await input('up', p.x - 8 * 14, p.y);
     // in, then up toward the middle: the groups open and the step moves on (letting go on one opens the menu, which the next step shuts)
     await sleep(300);
-    await input('down', p.x, p.y);
-    for (let i = 1; i <= 3; i++) await input('move', p.x - i * 14, p.y);
+    await shortPress(p, 'move', -14);
+    for (let i = 2; i <= 3; i++) await input('move', p.x - i * 14, p.y);
     for (let i = 1; i <= 6; i++) await input('move', p.x - 42, p.y - i * 14);
     expect(await until(() => /^Hold the nook/.test(r.text())), 'the groups opened and the step moved on').to.equal(true);
     await input('up', p.x - 42, p.y - 6 * 14);
@@ -334,7 +343,7 @@ describe('nook tour: the steps', function () {
     expect(r.f.trace, 'the tour never needs the gesture trace').to.equal(undefined);
     // hold the handle until the ring fills, then let go: the nook options open and the tour is done
     await input('down', m.x, m.y);
-    await sleep(700);
+    expect(await until(() => r.f.root.querySelector('.ml .rg[data-held]')), 'the hold ring filled').to.equal(true);
     await input('up', m.x, m.y);
     expect(await done).to.equal('done');
   });

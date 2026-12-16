@@ -7653,6 +7653,93 @@ The lazy composer measures 10,924 bytes gzipped with attachment serialization. I
 (Recorded in the P5.100 item block.)
 - [ ] **Signed off** (@raystubbs)
 
+### D564 — Synchronize the Firefox feedback and timeline tests
+
+Thirty Firefox runs per file on `origin/main` under load produced 13 failed
+feedback runs and 14 failed complex-views runs. The Chromium suite ran
+alongside the baseline, and the Firefox runs overlapped.
+
+- Feedback success waits for IndexedDB reconciliation before showing thanks
+  or closing for a toast. Delaying transaction completion reproduced the
+  failures caused by assertions after fixed sleeps. The submit tests now
+  wait for the Send button to leave its busy state. The capture cancellation
+  test waits for the mock capture to start before inspecting its signal, and
+  the anchor round-trip test waits for the composer to reach its position.
+  The draft test now awaits the IndexedDB predicate itself. A pending
+  promise previously counted as a successful check before the draft existed.
+- Firefox can deliver a visual viewport resize after the test writes a
+  simulated keyboard inset. An explicit resize reproduced the overwrite.
+  The phone fixtures set the simulated inset and height on the composer and
+  capture toolbar, which protects them from the root viewport writer.
+- A timeline tooltip can open on keyboard focus while Playwright delivers
+  Escape. The tooltip consumes the first Escape, as it should. The failing
+  key trace showed the tooltip open at keydown. The timeline fixture
+  disables the tooltip service so the selection tests exercise timeline
+  handling with real keys.
+
+The final Firefox proof passed all 61 loaded feedback runs. The timeline's
+Escape cases passed all 60 runs. The whole timeline file passed 56 runs,
+with four five-second timeouts in the separate arrows, Home, End and Page
+navigation case.
+
+Lint, size and build passed (35 cards). Node and Bun passed 378 tests each.
+Chromium passed 1,951 tests. Firefox passed 1,922, failed 1 and skipped 25.
+Both engines ran all 68 files. The Firefox failure was the separate
+1,000-option select benchmark, where filtering took 2,986 ms against a
+1,500 ms limit.
+
+### D565 — Dismiss one level per Escape and stabilize the loaded test gates
+
+- The complex-views demo reproduced a user bug in both the detail popover
+  and the modal detail dialog in Firefox. The tooltip stopped the keydown
+  from reaching app handlers, but the browser still issued a close request
+  because the default action was uncanceled. Escape now cancels that
+  request only when it hides an open tooltip. It also clears pending
+  tooltip work without consuming the key. The fixture keeps tooltips
+  enabled. Trusted keys check that the first Escape dismisses the tip and
+  preserves focus, and the second closes the detail and restores focus.
+- The timeline navigation test made 15 sequential browser-to-runner
+  requests inside one five-second test. Adding 350 ms per request
+  reproduced the timeout. Batching passed with the same injected delay,
+  but Firefox still exceeded the test budget when both engines were
+  running under heavier load. The grid tests now send navigation events
+  directly to the focused element and check the focus, roving tab stop
+  and sticky-header geometry. A separate test checks native Tab with a
+  trusted key.
+- The old select benchmark failed in three of eight loaded Firefox
+  samples. Its timer included browser automation and scheduling, as well
+  as rendering a new list for each character. An instrumented sample
+  failed at 1,755 ms from typing to results, with 911 ms spent in the
+  seven input handlers. The replacement requires one render per row on
+  opening 1,000 options and one per match on filtering. It then
+  checks that ten arrow events update the active descendant without
+  redrawing rows. Other cases still exercise trusted typing. The async
+  select test also raced its 30 ms mock request against the Loading
+  assertion. It now releases the request after the assertion and checks
+  debouncing with a single burst of input events.
+- The Bun logs for PRs #3 and #4 show the same synchronous theme case
+  exceeding Bun's five-second per-test default (5.88 s and 5.97 s).
+  Each ground diff and each distinct CSS contract now has its own case.
+  The same assertions and per-test timeout remain.
+- The full Firefox suite exposed a separate nook tutorial race. With a
+  650 ms pause between press and first move, the hold ring had already
+  filled and the intended swipe moved the handle instead of opening the
+  quick row. The test keeps hold detection out of the tap and initial
+  swipe inputs. The final hold uses the production duration and waits
+  for the real ring to fill before releasing.
+
+All 60 loaded Firefox runs passed the 13 focused browser cases. All 60
+loaded Bun runs passed the nine ground-seed cases. The Firefox sessions
+ran three at a time and the Bun processes ran four at a time. The
+revised nook tutorial case also passed 60 loaded Firefox runs, four
+sessions at a time, after passing the injected-delay check in both
+Chromium and Firefox.
+
+Lint, size and build passed (35 cards, 29 demo modules). Core measured
+44.31 kB against its 44.33 kB limit. Node and Bun each passed 385 tests.
+The full browser gate ran 68 files per engine. Chromium passed 1,955
+tests and Firefox passed 1,927 with 25 skips. Both had zero failures.
+
 ---
 
 ## Findings

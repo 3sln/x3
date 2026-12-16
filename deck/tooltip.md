@@ -22,6 +22,7 @@ You don't write tooltips: an icon-only button with an `aria-label` gets one, sho
 - Any other element gets one from `data-tip`; `data-tip-placement` picks the side.
 - `data-tip-arrow` gives it an arrow that points at the control: use it for small icons in a dense row, where a plain tooltip could seem to belong to the neighbour.
 - Declare both chords (`Control+K Meta+K`): the tooltip shows only this platform's, `⌘K` on a Mac and `Ctrl+K` elsewhere.
+- Escape dismisses a visible tooltip and keeps focus where it is. The next Escape can close the underlying popover or dialog.
 
 `install(document, {tooltips: false})` turns them off; `ui.tooltips.hide()` hides the current one.
 

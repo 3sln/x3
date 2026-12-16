@@ -33,7 +33,6 @@ export function makeTooltip(win) {
     connectedCallback() {
       this.setAttribute('popover', 'manual'); // closes itself: no light dismiss, and it never closes an open menu
       this.setAttribute('role', 'tooltip');
-      this.dataset.x3Layer = 'none'; // never a layer: it blocks nothing
     }
     adopt(sheets) { this.shadowRoot.adoptedStyleSheets = sheets; }
     showFor(target, label, shortcut) {
@@ -43,7 +42,7 @@ export function makeTooltip(win) {
       // `data-tip-arrow` on the target: a callout whose arrow points at it (a small control in a dense row)
       place(this, target, {placement: target.dataset.tipPlacement || 'top-center', offset: 0, arrow: target.hasAttribute('data-tip-arrow') && {size: 6, gap: 2}});
     }
-    hide() { if (this.matches(':popover-open')) this.hidePopover(); }
+    hide() { if (this.matches(':popover-open')) { this.hidePopover(); return true; } }
   };
 }
 
@@ -59,7 +58,6 @@ export function startTooltips(ui) {
     if (tip.parentNode !== host) { tip.hide(); host.append(tip); }
     return tip;
   };
-  const labelOf = n => n.getAttribute('data-tip') || n.getAttribute('aria-label');
   const findTarget = path => {
     for (const n of path) if (n.nodeType === 1 && (n.hasAttribute('data-tip') || n.matches('button[aria-label],a[aria-label],[role=button][aria-label]') && !n.textContent.trim())) return n;
   };
@@ -71,7 +69,7 @@ export function startTooltips(ui) {
     const wait = el.hasAttribute('data-tip-arrow') && loadCallout(); // an arrowed one needs the callout part: fetched while it waits
     timer = W.setTimeout(() => { // a target gone since names nothing
       if (wait) return void wait.then(() => pend === el && show(el, 0, focus));
-      const l = el.isConnected && labelOf(el), ks = el.getAttribute('aria-keyshortcuts');
+      const l = el.isConnected && (el.getAttribute('data-tip') || el.getAttribute('aria-label')), ks = el.getAttribute('aria-keyshortcuts');
       if (!l) return;
       current = el;
       get().showFor(el, l, ks ? showAria(ks, el) : '');
@@ -81,7 +79,7 @@ export function startTooltips(ui) {
     stop();
     pend = null;
     if (current) warmUntil = performance.now() + 400, current = null;
-    tip?.hide();
+    return tip?.hide();
   };
 
   const over = e => {
@@ -98,7 +96,10 @@ export function startTooltips(ui) {
     // a pressed or captured pointer (a drag) names nothing; nor does one that left the window (a handle at the screen's edge)
     gotpointercapture: hide,
     pointerout: e => e.relatedTarget || hide(),
-    keydown: e => { if (e.key === 'Escape' && current) { e.stopPropagation(); hide(); } }, // closes only the tooltip: focus stays, the app never sees it
+    keydown: e => {
+      // Cancel pending tips too. Block the browser's close request only if a visible tip was dismissed.
+      if (e.key === 'Escape' && hide()) { e.preventDefault(); e.stopPropagation(); }
+    },
     scroll: hide,
     // per-event pointerType: an iPad with a trackpad gets tooltips, a finger never does. Move too: sliding along a rail away from the tooltip crosses no element
     pointerover: over, pointermove: e => current && over(e),

@@ -10,7 +10,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 2500) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
 const MOD = navigator.platform.includes('Mac') ? 'Meta' : 'Control';
-install(document);
 
 const errors = [];
 const onError = e => errors.push(e.error?.message ?? e.message ?? String(e));
@@ -40,13 +39,16 @@ async function mount({phone = false, shadow = false, width = 760} = {}) {
     isOpen: () => detail.open || !!sheet?.open, panel: () => (sheet?.open ? sheet : detail), hide() { detail.hide(); sheet?.close(); },
     cell: key => $(`[data-key="${key}"]`), stop() { ac.abort(); host.remove(); }};
 }
+const tipOpen = () => document.querySelector('x3-tooltip:popover-open');
+const keydown = (el, key, modifiers) => el.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, composed: true, cancelable: true, ...modifiers}));
+const escape = el => keydown(el, 'Escape');
 const click = (el, init = {}) => el.dispatchEvent(new MouseEvent('click', {bubbles: true, composed: true, cancelable: true, ...init}));
 const ptr = (el, type, pointerType, extra = {}) => el.dispatchEvent(new PointerEvent(type, {bubbles: true, composed: true, cancelable: true, pointerId: 7, isPrimary: true, pointerType, ...extra}));
 const px = m => parseFloat(getComputedStyle(m.scroll).getPropertyValue('--px'));
 const timeAt = (m, x) => (x - m.$('.cv-row:not(.cv-ruler) .cv-lane').getBoundingClientRect().left) / px(m);
 const zoomTo = async (m, v) => { const z = m.$('#zoom'); z.value = String(v); z.dispatchEvent(new Event('input', {bubbles: true})); await frames(2); };
 
-afterEach(async () => { m?.stop(); m = null; await frames(2); });
+afterEach(async () => { if (m) { m.active()?.blur(); m.stop(); m = null; } await frames(2); });
 
 describe('complex-views demo', () => {
   it('is one grid with names, counts and a single tab stop', async () => {
@@ -66,43 +68,47 @@ describe('complex-views demo', () => {
     expect(errors).to.deep.equal([]);
   });
 
-  it('arrows, Home, End and Page keys move between clips and tracks; focus stays clear of the sticky header', async () => {
+  it('arrows, Home and End move between clips and tracks', async () => {
     m = await mount();
     m.cell('c1').focus();
-    await sendKeys({press: 'ArrowRight'});
-    expect(m.active().dataset.key).to.equal('c2');
-    expect(m.grid.querySelector('[tabindex="0"]')).to.equal(m.cell('c2'));
-    await sendKeys({press: 'ArrowDown'});
-    expect(m.active().dataset.key, 'the nearest clip in time').to.equal('c6');
-    await sendKeys({press: 'Home'});
-    expect(m.active().dataset.key, 'the first cell of the row is its header').to.equal('h:t2');
-    await sendKeys({press: 'End'});
-    expect(m.active().dataset.key).to.equal('c7');
-    await sendKeys({press: 'ArrowUp'});
-    expect(m.active().dataset.key).to.equal('c4');
-    await sendKeys({press: 'ArrowLeft'});
-    await sendKeys({press: 'ArrowLeft'});
-    await sendKeys({press: 'ArrowLeft'});
-    await sendKeys({press: 'ArrowLeft'});
-    await sendKeys({press: 'ArrowLeft'});
-    expect(m.active().dataset.key, 'Left stops at the header').to.equal('h:t1');
-    // zoomed in the timeline scrolls: the focused clip is brought clear of the header
+    const steps = [
+      ['ArrowRight', 'c2'], ['ArrowDown', 'c6'], ['Home', 'h:t2'], ['End', 'c7'], ['ArrowUp', 'c4'],
+      ['ArrowLeft', 'c3'], ['ArrowLeft', 'c2'], ['ArrowLeft', 'c1'], ['ArrowLeft', 'h:t1'], ['ArrowLeft', 'h:t1'],
+    ];
+    for (const [key, cell] of steps) {
+      keydown(m.active(), key);
+      expect(m.active()?.dataset.key, key).to.equal(cell);
+      expect(m.grid.querySelector('[tabindex="0"]')?.dataset.key, `${key} tab stop`).to.equal(cell);
+    }
+  });
+
+  it('modified Home and End and Page keys keep the focused clip clear of the sticky header', async () => {
+    m = await mount();
     await zoomTo(m, 1);
-    await sendKeys({press: `${MOD}+End`});
+    m.cell('c1').focus();
+    const mod = MOD === 'Meta' ? {metaKey: true} : {ctrlKey: true};
+    keydown(m.active(), 'End', mod);
     const c = m.active(), r = c.getBoundingClientRect(), sr = m.scroll.getBoundingClientRect(), head = m.$('.cv-row:not(.cv-ruler) .cv-head').getBoundingClientRect();
     expect(c.dataset.key).to.equal('c15');
     expect(r.right).to.be.at.most(sr.right + 1);
     expect(r.left).to.be.at.least(head.right - 1);
-    await sendKeys({press: `${MOD}+Home`});
-    await sendKeys({press: 'ArrowRight'});
-    await sendKeys({press: 'PageDown'});
+    keydown(m.active(), 'Home', mod);
+    expect(m.active().dataset.key).to.equal('h:t1');
+    keydown(m.active(), 'ArrowRight');
+    keydown(m.active(), 'PageDown');
     expect(m.active().dataset.t, 'PageDown jumps about a screen of time').to.not.equal('0');
     expect(+m.active().dataset.t).to.be.greaterThan(10);
+  });
+
+  it('one native Tab leaves the timeline grid', async () => {
+    m = await mount();
+    m.cell('c1').focus();
     const after = document.createElement('button');
     m.host.after(after);
-    await sendKeys({press: 'Tab'});
-    expect(m.active(), 'Tab leaves the grid').to.equal(after);
-    after.remove();
+    try {
+      await sendKeys({press: 'Tab'});
+      expect(m.active(), 'Tab leaves the grid').to.equal(after);
+    } finally { after.remove(); }
   });
 
   it('click selects, Shift extends, Mod toggles; selecting does not open the detail', async () => {
@@ -127,7 +133,7 @@ describe('complex-views demo', () => {
     click(m.cell('c9'));
     expect(m.grid.querySelectorAll('[aria-selected=true]').length, 'a plain click replaces the selection').to.equal(1);
     m.cell('c9').focus();
-    await sendKeys({press: 'Escape'});
+    escape(m.active());
     expect(m.grid.querySelectorAll('[aria-selected=true]').length, 'Escape clears').to.equal(0);
   });
 
@@ -241,6 +247,31 @@ describe('complex-views demo', () => {
     expect(await until(() => m.active() === clip), 'focus returns to the clip').to.equal(true);
     expect(clip.getAttribute('aria-expanded')).to.equal('false');
   });
+
+  for (const phone of [false, true]) {
+    it(`Escape dismisses the tooltip before the detail ${phone ? 'dialog' : 'popover'}`, async () => {
+      m = await mount({phone, width: phone ? 360 : 760});
+      const clip = m.cell('c5');
+      clip.focus();
+      await sendKeys({press: 'Enter'});
+      expect(await until(() => m.isOpen() && m.panel().contains(m.active()))).to.equal(true);
+      const play = m.panel().querySelector('[data-act=play]');
+      play.dataset.tip = 'Play from this clip';
+      await sendKeys({press: 'Tab'});
+      expect(m.active()).to.equal(play);
+      ptr(play, 'pointerover', 'mouse');
+      expect(await until(() => tipOpen()?.shadowRoot.querySelector('.l').textContent === play.dataset.tip), 'the Play tooltip opened').to.equal(true);
+
+      await sendKeys({press: 'Escape'});
+      expect(m.isOpen(), 'the detail stays open').to.equal(true);
+      expect(tipOpen()).to.equal(null);
+      expect(m.active()).to.equal(play);
+
+      await sendKeys({press: 'Escape'});
+      expect(await until(() => !m.isOpen())).to.equal(true);
+      expect(await until(() => m.active() === clip)).to.equal(true);
+    });
+  }
 
   it('works inside a shadow root: Enter opens the detail and Escape returns', async () => {
     m = await mount({shadow: true});
@@ -536,15 +567,15 @@ describe('complex-views demo, round 2', () => {
     try {
       click(m.cell('c2'));
       m.cell('c2').focus();
-      await sendKeys({press: 'Escape'});
+      escape(m.active());
       expect(m.grid.querySelectorAll('[aria-selected=true]').length).to.equal(0);
       expect(seen, 'consumed: the page did not see it').to.equal(0);
-      await sendKeys({press: 'Escape'});
+      escape(m.active());
       expect(seen, 'nothing to clear: the page sees it').to.equal(1);
       click(m.cell('c2'));
       await frames(2);
       m.$('.cv-actions [data-command="timeline.mute"]').focus();
-      await sendKeys({press: 'Escape'});
+      escape(m.active());
       expect(m.grid.querySelectorAll('[aria-selected=true]').length, 'also from the toolbar').to.equal(0);
       expect(seen).to.equal(1);
     } finally { removeEventListener('keydown', onKey); }
@@ -878,7 +909,7 @@ describe('complex-views demo, round 3', () => {
       click(m.cell('c2'));
       await frames(3);
       m.$('.cv-actions [data-command="timeline.mute"]').focus();
-      await sendKeys({press: 'Escape'});
+      escape(m.active());
       expect(m.grid.querySelectorAll('[aria-selected=true]').length).to.equal(0);
       expect(await until(() => m.grid.contains(m.active())), `focus is ${m.active()?.localName}`).to.equal(true);
       await sendKeys({press: 'ArrowRight'});

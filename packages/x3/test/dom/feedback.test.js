@@ -6,7 +6,14 @@ import {install as installToast} from '../../src/compositions/toast/index.js';
 import {handleShare} from '../../src/compositions/feedback/share.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
+const until = async (fn, ms = 2000) => {
+  const start = performance.now();
+  do {
+    if (await fn()) return true;
+    await sleep(15);
+  } while (performance.now() - start < ms);
+  return false;
+};
 
 const ui = install(document);
 const drivers = [];
@@ -70,7 +77,21 @@ const menuOf = d => $(d, 'x3-menu');
 const attErr = d => $(d, '[id$="-ae"]');
 const formErr = d => $(d, '[id$="-fe"]');
 const names = d => [...$(d, '.x3fb-files').children].map(li => li.title);
-const send = async d => { sendBtn(d).click(); await sleep(30); };
+// Success is shown after the draft transaction commits.
+const waitForSend = async d => {
+  expect(await until(() => !sendBtn(d).hasAttribute('aria-busy')), 'the send finishes').to.equal(
+    true,
+  );
+};
+const send = async d => {
+  sendBtn(d).click();
+  await waitForSend(d);
+};
+// The real visual viewport can still dispatch resize after setViewport resolves.
+function mockKeyboard(surface, {h, vh}) {
+  surface.style.setProperty('--x3-keyboard-inset', `${h - vh}px`);
+  surface.style.setProperty('--x3-vv-height', `${vh}px`);
+}
 const type = (d, v) => { box(d).value = v; box(d).dispatchEvent(new Event('input')); };
 /** What (+) offers: the menu's items, or null when it runs a lone choice directly (the menu does not open). */
 const offered = d => {
@@ -176,6 +197,7 @@ describe('@3sln/x3/feedback', () => {
       expect(reports, 'nothing sent before the answer').to.have.length(0);
       [...ask().querySelectorAll('button')].find(b => b.textContent === 'Agree').click();
       expect(await until(() => reports.length === 1)).to.equal(true);
+      await waitForSend(d);
       const hash = JSON.parse(localStorage.getItem(ACK)).hash;
       expect(hash).to.match(/^[0-9a-f]{64}$/);
       expect(reports[0].context.notice).to.deep.equal({id: 'feedback.notice', version: 3, hash});
@@ -256,7 +278,7 @@ describe('@3sln/x3/feedback', () => {
     let release, calls = 0;
     const {d} = await make({submit: () => { calls++; return new Promise(r => { release = r; }); }});
     type(d, 'hi');
-    await send(d);
+    sendBtn(d).click();
     const b = sendBtn(d);
     expect(b.getAttribute('aria-disabled')).to.equal('true');
     expect(b.getAttribute('aria-busy'), 'progress').to.equal('true');
@@ -265,7 +287,8 @@ describe('@3sln/x3/feedback', () => {
     expect($(d, 'form').getAttribute('aria-busy')).to.equal('true');
     b.click(); $(d, 'form').requestSubmit(); await sleep(20);
     expect(calls).to.equal(1);
-    release(); await sleep(30);
+    release();
+    await waitForSend(d);
     expect($(d, '.x3fb-ok').hidden).to.equal(false);
   });
 
@@ -287,7 +310,7 @@ describe('@3sln/x3/feedback', () => {
     let signal;
     const {fb, d} = await make({submit: (r, o) => { signal = o.signal; return new Promise(() => {}); }});
     type(d, 'hi');
-    await send(d);
+    sendBtn(d).click();
     expect(signal.aborted).to.equal(false);
     fb.dispose();
     expect(signal.aborted).to.equal(true);
@@ -658,15 +681,18 @@ describe('@3sln/x3/feedback', () => {
       a.style.cssText = 'position:fixed;left:40px;top:40px';
       try {
         const {d} = await make({capture: session()}, a);
-        await until(() => d.style.top);
-        await sleep(300);
-        const before = d.getBoundingClientRect();
+        const positioned = async () => {
+          const placed = await until(
+            () => Math.abs(d.getBoundingClientRect().top - parseFloat(d.style.top)) < 0.5,
+          );
+          expect(placed, 'the composer has reached its anchored position').to.equal(true);
+          return d.getBoundingClientRect();
+        };
+        const before = await positioned();
         choose(d, 'Capture app view');
-        await sleep(30);
         btn(bar(), 'Done').click();
         expect(shown(d)).to.equal(true);
-        await sleep(300);
-        const after = d.getBoundingClientRect();
+        const after = await positioned();
         expect(Math.abs(after.left - before.left)).to.be.below(1);
         expect(Math.abs(after.top - before.top)).to.be.below(1);
       } finally { a.remove(); }
@@ -766,7 +792,7 @@ describe('@3sln/x3/feedback', () => {
       const {fb, d} = await make({capture: s});
       choose(d, 'Capture app view');
       btn(bar(), 'Capture').click();
-      await sleep(150);
+      expect(await until(() => s.calls.length === 1), 'capture has started').to.equal(true);
       const signal = s.calls[0].signal;
       fb.dispose();
       expect(signal.aborted).to.equal(true);
@@ -844,15 +870,14 @@ describe('@3sln/x3/feedback', () => {
       const {fb, d} = await make({types: [{value: 'bug', label: 'Bug'}, {value: 'ui', label: 'UI'}]});
       expect(fb.persistent).to.equal(true);
       await pickInto(inputs(d)[0], file('a.log'));
-      expect(await until(async () => { try { return !!(await stored()); } catch { return false; } }, 1500) || (await stored())).to.be.ok;
-      expect((await stored()).attachments.map(a => a.name)).to.deep.equal(['a.log']);
+      let draft;
+      expect(await until(async () => (draft = await stored()) !== null, 1500)).to.equal(true);
+      expect(draft.attachments.map(a => a.name)).to.deep.equal(['a.log']);
       type(d, 'typing');
       expect((await stored()).message).to.equal('');
-      await sleep(600);
-      expect((await stored()).message).to.equal('typing');
+      expect(await until(async () => (await stored()).message === 'typing')).to.equal(true);
       d.querySelectorAll('.x3fb-kinds button')[1].click();
-      await sleep(600);
-      expect((await stored()).type).to.equal('ui');
+      expect(await until(async () => (await stored()).type === 'ui')).to.equal(true);
     });
 
     it('is restored when the composer opens again, attachments and previews included, in a new page session', async () => {
@@ -1019,12 +1044,13 @@ describe('@3sln/x3/feedback', () => {
       const {fb, d} = await make({submit: r => new Promise(res => { sent.push(r); release = res; })});
       type(d, 'It breaks');
       await pickInto(inputs(d)[0], file('log.txt'));
-      await send(d);
+      sendBtn(d).click();
       fb.close();
       const r = await fb.addToDraft([await png('shared.png')]);
       expect(r.added).to.equal(1);
       expect(sent[0].attachments.map(a => a.file.name)).to.deep.equal(['log.txt']);
-      release(); await sleep(80);
+      release();
+      await waitForSend(d);
       const left = await stored();
       expect(left.message).to.equal('');
       expect(left.attachments.map(a => a.name)).to.deep.equal(['shared.png']);
@@ -1039,9 +1065,10 @@ describe('@3sln/x3/feedback', () => {
       const toasts = []; let release;
       const {fb, d} = await make({toast: {show: m => toasts.push(m)}, submit: () => new Promise(r => { release = r; })});
       type(d, 'hi');
-      await send(d);
+      sendBtn(d).click();
       await fb.addToDraft([file('a.log'), file('b.log')], {kind: 'file'});
-      release(); await sleep(80);
+      release();
+      await waitForSend(d);
       expect(toasts).to.deep.equal(['Thanks, your feedback was sent. 2 attachments kept for your next report.']);
       expect((await stored()).attachments).to.have.length(2);
     });
@@ -1055,9 +1082,11 @@ describe('@3sln/x3/feedback', () => {
       const {d} = await make({toast: {show: m => toasts.push(m)}, submit: () => new Promise(r => { release = r; })});
       type(d, 'It breaks');
       await pickInto(inputs(d)[0], file('mine.log'));
-      await send(d);
+      sendBtn(d).click();
+      await sleep(30);
       await otherTab(x => ({attachments: [...x.attachments, {id: 'from-tab-b', kind: 'file', file: file('theirs.log'), name: 'theirs.log', src: 'file'}]}));
-      release(); await sleep(150);
+      release();
+      await waitForSend(d);
       const left = await stored();
       expect(left.attachments.map(a => a.name)).to.deep.equal(['theirs.log']);
       expect(left.message).to.equal('');
@@ -1069,9 +1098,11 @@ describe('@3sln/x3/feedback', () => {
       let release;
       const {d} = await make({toast: {show() {}}, submit: () => new Promise(r => { release = r; })});
       type(d, 'It breaks');
-      await send(d);
+      sendBtn(d).click();
+      await sleep(30);
       await otherTab(() => ({message: 'It breaks, and also this'}));
-      release(); await sleep(150);
+      release();
+      await waitForSend(d);
       expect((await stored()).message).to.equal('It breaks, and also this');
       expect(box(d).value).to.equal('It breaks, and also this');
     });
@@ -1080,7 +1111,7 @@ describe('@3sln/x3/feedback', () => {
       const {d} = await make({toast: {show() {}}});
       type(d, 'hi');
       await pickInto(inputs(d)[0], file('a.log'));
-      await send(d); await sleep(100);
+      await send(d);
       expect(await stored()).to.equal(null);
     });
   });
@@ -1295,10 +1326,11 @@ describe('@3sln/x3/feedback', () => {
       let release;
       const {fb, d} = await make({submit: () => new Promise(r => { release = r; })});
       type(d, 'hi');
-      await send(d);
+      sendBtn(d).click();
       fb.close();
       expect(shown(d)).to.equal(false);
-      release(); await sleep(60);
+      release();
+      await waitForSend(d);
       expect(shown(d)).to.equal(true);
       expect($(d, '.x3fb-ok').hidden).to.equal(false);
       expect(document.activeElement).to.equal(document.getElementById(d.getAttribute('aria-labelledby')));
@@ -1308,10 +1340,10 @@ describe('@3sln/x3/feedback', () => {
       let fail;
       const {fb, d} = await make({submit: () => new Promise((_, r) => { fail = r; })});
       type(d, 'keep');
-      await send(d);
+      sendBtn(d).click();
       fb.close();
       fail(new Error('Offline'));
-      await sleep(60);
+      await waitForSend(d);
       expect(shown(d)).to.equal(true);
       expect(document.activeElement).to.equal(formErr(d));
       expect(box(d).value).to.equal('keep');
@@ -1322,9 +1354,10 @@ describe('@3sln/x3/feedback', () => {
       let release;
       const {fb, d} = await make({toast: {show: (m, o) => toasts.push([m, o?.kind])}, submit: () => new Promise(r => { release = r; })});
       type(d, 'hi');
-      await send(d);
+      sendBtn(d).click();
       fb.close();
-      release(); await sleep(60);
+      release();
+      await waitForSend(d);
       expect(toasts).to.deep.equal([['Thanks, your feedback was sent.', 'success']]);
       expect(shown(d)).to.equal(false);
     });
@@ -1358,12 +1391,12 @@ describe('@3sln/x3/feedback', () => {
       type(d, 'hi');
       t.focus();
       t.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true}));
-      await sleep(30);
       expect(document.activeElement).to.equal(t);
       expect(t.readOnly).to.equal(true);
       expect($(d, '[role=status]').textContent).to.equal('Sending…');
       expect($(d, 'form').contains($(d, '[role=status]'))).to.equal(false);
-      release(); await sleep(30);
+      release();
+      await waitForSend(d);
       expect(document.getElementById(d.getAttribute('aria-labelledby')).textContent).to.equal('Thank you for the feedback.');
     });
   });
@@ -1476,14 +1509,10 @@ describe('@3sln/x3/feedback on a phone', () => {
     await setViewport({width: w, height: h});
     await sleep(150);
     root.style.fontSize = text;
-    root.style.setProperty('--x3-keyboard-inset', `${inset}px`);
-    root.style.setProperty('--x3-vv-height', `${h - inset}px`);
     return {w, h, vh: h - inset};
   }
   async function restore() {
     root.style.fontSize = '';
-    root.style.removeProperty('--x3-keyboard-inset');
-    root.style.removeProperty('--x3-vv-height');
     await setViewport({width: 800, height: 600});
     await sleep(100);
   }
@@ -1496,6 +1525,7 @@ describe('@3sln/x3/feedback on a phone', () => {
     const a = document.body.appendChild(document.createElement('button'));
     try {
       const {d} = await make({types: [{value: 'bug', label: 'Bug'}]}, a);
+      mockKeyboard(d, v);
       await pickInto(inputs(d)[0], file('a.log'));
       await settled(d);
       expect(d.presentation).to.equal('sheet');
@@ -1604,6 +1634,7 @@ describe('@3sln/x3/feedback on a phone', () => {
       if (w >= 640) ui.env = () => ({...real(), touch: true}); // a landscape phone is wider than the compact breakpoint: touch decides
       after = () => { ui.env = real; };
       const {d} = await make({types: [{value: 'a', label: 'An exceptionally long kind of feedback that needs wrapping'}, {value: 'b', label: 'Other'}]});
+      mockKeyboard(d, v);
       await pickInto(inputs(d)[0], file('a-very-long-file-name-that-would-push-the-sheet-sideways-if-it-could.log'));
       type(d, 'one\ntwo\nthree\nfour\nfive\nsix');
       await settled(d);
@@ -1642,14 +1673,10 @@ describe('@3sln/x3/feedback capture toolbar layout', () => {
     await setViewport({width: w, height: h});
     await sleep(150);
     root.style.fontSize = text;
-    root.style.setProperty('--x3-keyboard-inset', `${inset}px`);
-    root.style.setProperty('--x3-vv-height', `${h - inset}px`);
     return {w, h, vh: h - inset};
   };
   const restore = async () => {
     root.style.fontSize = '';
-    root.style.removeProperty('--x3-keyboard-inset');
-    root.style.removeProperty('--x3-vv-height');
     await setViewport({width: 800, height: 600});
     await sleep(100);
   };
@@ -1682,7 +1709,9 @@ describe('@3sln/x3/feedback capture toolbar layout', () => {
     it(`the toolbar and the previews fit the visible viewport and Done stays reachable: ${name}`, async () => {
       try {
         const v = await phone(w, h, {text, inset});
-        const b = await begin(), review = await shoots(b, 3);
+        const b = await begin();
+        mockKeyboard(b, v);
+        const review = await shoots(b, 3);
         await sleep(60);
         inside(b, v, 'the toolbar');
         for (const x of b.querySelectorAll('[role=toolbar] button')) { inside(x, v, x.textContent.trim() || 'the count'); within(x, b, x.textContent.trim() || 'the count'); }
