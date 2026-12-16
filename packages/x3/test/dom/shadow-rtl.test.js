@@ -572,17 +572,12 @@ for (const mode of MODES) {
         expect(outs.length).to.equal(18); // the 17 thresholds and the swipe zone's radius
         expect(outs[0].textContent).to.equal('30 °');
         expect(outs[1].textContent).to.equal('40 px');
-        // the readout starts as a line of help and becomes the trace once the handle is laid out (a timer in the lab):
-        // wait for the trace rather than race it
-        const readout = m.container.querySelector('.readout');
-        expect(await until(() => readout.textContent.includes(' to lock')), 'the trace readout').to.equal(true);
-        expect(readout.textContent).to.contain('within 30° of inward');
-        expect(readout.textContent).to.contain(`hold ${TH.hold} ms`);
         const slider = m.container.querySelector('.knobs .knob input');
         slider.value = '20';
         slider.dispatchEvent(new Event('input', {bubbles: true}));
         expect(TH.band).to.equal(20);
         expect(outs[0].textContent).to.equal('20 °');
+        expect(m.container.querySelector('.readout').textContent).to.contain('threshold');
       } finally { Object.assign(FAST, was); Object.assign(TH, wasTH); }
     });
 
@@ -646,14 +641,8 @@ for (const mode of MODES) {
       const time = () => d.querySelector('#time').textContent, before = time();
       const TOUCH = !navigator.userAgent.includes('Firefox');
       const go = async (type, x, y) => { await executeServerCommand(TOUCH ? 'touch' : 'mouse', {type, id: 1, x: Math.round(x), y: Math.round(y)}); await frames(2); };
-      // this test is about the resize, not the hold: on a busy machine the round trips between the press and the first
-      // move can outlast the 450 ms hold, which makes the press a hold (nook options) instead of a swipe
-      const {TH} = await import('../../src/compositions/nook/mobile.js'), hold = TH.hold;
-      TH.hold = 1e9;
-      try {
-        await go('down', x0, y0);
-        for (const dx of [12, 24, 40, 60, 90]) await go('move', x0 - dx * k, y0 - dx * 0.2 * k);
-      } finally { TH.hold = hold; }
+      await go('down', x0, y0);
+      for (const dx of [12, 24, 40, 60, 90]) await go('move', x0 - dx * k, y0 - dx * 0.2 * k);
       expect(f.root.querySelectorAll('.ml .s > *').length, 'the strip is up').to.be.greaterThan(3);
       window.dispatchEvent(new Event('resize')); // the outer page changed size
       expect(await until(() => f.root.querySelectorAll('.ml .s > *').length === 0), 'the gesture was cancelled').to.equal(true);

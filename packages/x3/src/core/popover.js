@@ -166,8 +166,6 @@ export function makePopover(win) {
 
     #toggled(e) {
       const ui = uiOf(this), win = this.ownerDocument.defaultView;
-      // the document lost its window (a removed iframe) before this queued event ran: let go, open nothing, tell no one
-      if (!win) { this.#close(); return; }
       if (e.newState === 'open') {
         ui?.layers.push(this, {passive: !this.#light, surface: this.hasAttribute('surface')});
         this.ownerDocument.addEventListener('keydown', this.#esc, true);
