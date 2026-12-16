@@ -58,7 +58,7 @@ export default [
   entry('icons: lucide pin index (semantic glyphs)', 'src/icons/lucide/catalogue.js', 3),
   entry('icons: lucide pin index (all 2,490)', 'src/icons/lucide/catalogue-all.js', 30),
   entry('icons: material shard (media)', 'src/icons/material/media.js', 4),
-  entry('internal: composition drivers (shared by every composition)', 'src/internal/driver.js', 0.48), // 0.48 (470 B): the sheet cache moved into core as `ui.componentSheet` (P5.95; was 543 B); 0.55 (542 B): measured after the registries moved into core (P5.76, D-pending; was 570 B);
+  entry('internal: composition drivers (shared by every composition)', 'src/internal/driver.js', 0.49), // 0.49 (483 B): no define into a document that has lost its window (P5.100, D563; was 470 B); 0.48 (470 B): the sheet cache moved into core as `ui.componentSheet` (P5.95; was 543 B); 0.55 (542 B): measured after the registries moved into core (P5.76, D-pending; was 570 B);
   entry('internal: cells (shared by the drivers)', 'src/internal/cells.js', 0.6), // 0.48: cell, derive, constant, isCell, ready (P5.8; was the public @3sln/x3/cell)
   entry('internal: back stepper (CloseWatcher levels, shared by keymap, preferences and feedback)', 'src/internal/back.js', 0.3),
   entry('@3sln/x3/overlay (shared top overlay)', 'src/internal/overlay.js', 1.3),
