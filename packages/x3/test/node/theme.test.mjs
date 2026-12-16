@@ -136,7 +136,7 @@ test('ground seeds: every floor holds as the CSS resolves, any hue, chroma 0 to 
   }
   assert.deepEqual(fails, []);
 });
-test('ground seeds: the neutrals read the two numbers; a ground change is a two-number diff', () => {
+test('ground seeds: neutral CSS matches the solved tokens', () => {
   const t = deriveTheme({seeds: DEFAULT_SEEDS});
   assert.match(t.light.css['--x3-bg'], /^oklch\(98\.6% var\(--x3-ground-chroma\) var\(--x3-ground-hue\)\)$/);
   assert.match(t.dark.css['--x3-fg-muted'], /calc\(var\(--x3-ground-chroma\)\*1\.5\) var\(--x3-ground-hue\)/);
@@ -147,19 +147,30 @@ test('ground seeds: the neutrals read the two numbers; a ground change is a two-
     const col = expand(t[s].css, 265, 0.004);
     for (const k of Object.keys(t[s].tokens)) assert.ok(contrast(col[k], t[s].tokens[k]) < 1.01, `${s} ${k}`);
   }
-  const diff = g => themeCss({seeds: {...DEFAULT_SEEDS, ground: g}}, ':root', {diff: true});
-  assert.equal(diff(GROUNDS.slate), ':root{}');
-  assert.equal(diff(GROUNDS.warm), ':root{--x3-ground-hue:75;}');
-  assert.equal(diff(GROUNDS.neutral), ':root{--x3-ground-chroma:0;}');
-  assert.equal(diff({h: 140, c: 1}), `:root{--x3-ground-hue:140;--x3-ground-chroma:${GROUND_CHROMA_MAX};}`, 'chroma is clamped to the maximum');
+});
+for (const [name, ground, declarations] of [
+  ['slate', GROUNDS.slate, ''],
+  ['warm', GROUNDS.warm, '--x3-ground-hue:75;'],
+  ['neutral', GROUNDS.neutral, '--x3-ground-chroma:0;'],
+  ['clamped', {h: 140, c: 1}, `--x3-ground-hue:140;--x3-ground-chroma:${GROUND_CHROMA_MAX};`],
+]) {
+  test(`ground seeds: ${name} changes only the ground declarations`, () => {
+    assert.equal(themeCss({seeds: {...DEFAULT_SEEDS, ground}}, ':root', {diff: true}), `:root{${declarations}}`);
+  });
+}
+test('ground seeds: a new accent leaves the neutral tokens alone', () => {
   // an accent on a ground: the accent's tokens and the ground's numbers, never a neutral token
   const tomo = themeCss({seeds: schemesFor('#c8581f', GROUNDS.warm)}, ':root', {diff: true});
   assert.match(tomo, /--x3-ground-hue:75;/);
   assert.doesNotMatch(tomo, /--x3-(bg|surface-[\w-]+|fg(-[\w-]+)?|line(-strong)?|state-\w+|shadow-color|scrim):/);
   assert.equal(tomo, themeCss({seeds: schemesFor('#c8581f', GROUNDS.warm)}, ':root', {diff: true}), 'deterministic');
+});
+test('ground seeds: warm reproduces the previous default', () => {
   // warm: the pre-P5.78 default ground (hue 75)
   const warm = deriveTheme({seeds: schemesFor(null, GROUNDS.warm)});
   assert.deepEqual([warm.light.tokens['--x3-bg'], warm.dark.tokens['--x3-bg']], ['oklch(98.6% 0.004 75.0)', 'oklch(18.5% 0.006 75.0)']);
+});
+test('ground seeds: an explicit background keeps literal values', () => {
   // a seed with its own bg keeps the full solve and writes literal values
   const own = deriveTheme({seeds: {light: {bg: '#fbf7ee', accent: '#2a6f97'}, dark: {bg: '#1d1a17', accent: '#e08a6f'}}});
   assert.equal(own.light.css['--x3-bg'], own.light.tokens['--x3-bg']);
