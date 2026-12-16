@@ -858,7 +858,8 @@ describe('@3sln/x3/feedback', () => {
     it('is restored when the composer opens again, attachments and previews included, in a new page session', async () => {
       const a = await make();
       type(a.d, 'half done');
-      await pickInto(inputs(a.d)[1], await png('shot.png'));
+      const screenshot = await png('shot.png');
+      await pickInto(inputs(a.d)[1], screenshot);
       a.fb.dispose(); drivers.pop(); // the page closes: pending writes finish
       await sleep(100);
       const {d, reports} = await make();
@@ -869,6 +870,8 @@ describe('@3sln/x3/feedback', () => {
       await send(d);
       expect(reports[0].attachments[0].file).to.be.instanceOf(File);
       expect(reports[0].attachments[0].kind).to.equal('screenshot');
+      expect(new Uint8Array(await reports[0].attachments[0].file.arrayBuffer())).to.deep.equal(
+        new Uint8Array(await screenshot.arrayBuffer()));
     });
 
     it('a successful submit clears it', async () => {
