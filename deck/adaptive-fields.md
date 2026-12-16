@@ -44,6 +44,8 @@ The keys people set: `id`, `label`, `type`, `default`, `description`, `options` 
 
 A choice too large to list takes `search(text, {signal})`, which returns the matching options.
 
+Text and number fields save when the person leaves the field or presses Enter, and they are [owned inputs](./?c=%2Fowned-input.md): a cell that changes while someone types, or answers late, never overwrites the draft.
+
 The `surface` in the control's context says where it is shown: `row` (label one side, control the other), `panel` (a form), `palette` or `search` (a step in the [quick pick](./?c=%2Fpick.md)), or `nook`.
 
 ## Recipe: a type of your own
@@ -57,7 +59,7 @@ const off = fl.type('duration', {
 });
 ```
 
-A control is `(field, {cell, set, signal}) => Element`: read from `cell`, write with `set`, name it by the field's label and let go of everything on `signal`. A custom text control can mark bad input with `fl.invalid(input, fl.reason(field, input.value))`. Once the type exists, every preference, panel and command parameter can use it.
+A control is `(field, {cell, set, signal}) => Element`: read from `cell`, write with `set`, name it by the field's label and let go of everything on `signal`. A custom text control can mark bad input with `fl.invalid(input, fl.reason(field, input.value))`, and bind its field with [`ownInput`](./?c=%2Fowned-input.md). Once the type exists, every preference, panel and command parameter can use it.
 
 To change controls app-wide, `fl.override('toggle', 'inline', myToggle)` replaces a built-in one, and `fl.resolve(rule)` picks a different shape for your own cases. Both return disposers.
 
