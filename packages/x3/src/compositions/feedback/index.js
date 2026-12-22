@@ -2,7 +2,6 @@
 // `{open({anchor}), close(), isOpen, dispose()}` and registers the command `feedback.open` (Alt+Shift+F; `command: false` for none).
 // The composer (a popover at its anchor, or a bottom sheet on a phone), its attachments and the screenshot session load on
 // first open (./view.js). The app owns delivery: `submit(report, {signal})` resolves on success, throws on failure.
-import {DEV} from '#dev';
 import {single} from '../../internal/driver.js';
 import {i18n} from '../../core/i18n.js';
 import {MARKER, inboxName, takeShared} from './inbox.js';
@@ -28,7 +27,7 @@ export function install(ui, options = {}) {
 
 function create(ui, options) {
   const {shortcuts = KEYS, command = true} = options;
-  if (DEV && typeof options.submit !== 'function') throw new TypeError('@3sln/x3/feedback: install(ui, {submit}) needs a submit function');
+  if (typeof options.submit !== 'function') throw new TypeError('@3sln/x3/feedback: install(ui, {submit}) needs a submit function');
   const options0 = options;
   let view = null, gen = 0, opening = null;
   const api = {

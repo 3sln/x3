@@ -1,11 +1,8 @@
-// Chords the browser or OS takes, by platform. The tables are bundled in the development build and
-// loaded on demand by the default build (`loadReserved()`).
-import {RESERVED} from '#dev';
+// Chords the browser or OS takes, by platform. The tables load on demand (`loadReserved()`): the keymap
+// editor's refusals and, with `install(doc, {dev: true})`, the bind-time warnings.
 import {normalize} from './keys-identity.js';
 
-let TABLES = RESERVED; // null in the default build until loadReserved() resolves
-
-/** Load the reserved-chord tables. The default build ships them lazily; the development build has them already. */
+let TABLES = null;
 export const loadReserved = () => (TABLES ? Promise.resolve() : import('./reserved-tables.js').then(m => { TABLES = m.RESERVED; }));
 
 /**

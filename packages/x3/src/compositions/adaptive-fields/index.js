@@ -6,7 +6,6 @@
 // element gets those as properties): it reads the value from `cell`, writes with `set(value)` and lets go on
 // `signal`. A `step` control returns a quick-pick step ({title, placeholder, sources, onPick} or, for a typed value,
 // {value, enter(text)}) instead of an element; `title` in its context names the step (a command's label).
-import {DEV} from '#dev';
 import {single, sheet} from '../../internal/driver.js';
 import {isCell} from '../../internal/cells.js';
 import {ownInput} from '../../core/owned-input.js';
@@ -165,8 +164,8 @@ function createFields(ui) {
   const api = {
     /** Add a type: `{validate?, format?, parse?, jsonSchema?(field), controls: {[presentation]: control}}`. Returns a disposer (the previous definition comes back). */
     type(name, def) {
-      if (DEV && (typeof name !== 'string' || !def || typeof def !== 'object')) throw new TypeError('fields.type(name, {validate, format, parse, controls})');
-      if (DEV) for (const p of Object.keys(def.controls ?? {})) if (!PRESENTATIONS.includes(p)) throw new TypeError(`fields.type(${name}): unknown presentation ${p} (${PRESENTATIONS.join(', ')})`);
+      if (typeof name !== 'string' || !def || typeof def !== 'object') throw new TypeError('fields.type(name, {validate, format, parse, controls})');
+      for (const p of Object.keys(def.controls ?? {})) if (!PRESENTATIONS.includes(p)) throw new TypeError(`fields.type(${name}): unknown presentation ${p} (${PRESENTATIONS.join(', ')})`);
       const prev = types.get(name), t = {...def, controls: {...def.controls}};
       types.set(name, t);
       return () => { if (types.get(name) === t) prev ? types.set(name, prev) : types.delete(name); };
@@ -189,7 +188,7 @@ function createFields(ui) {
     has: name => types.has(name),
     /** The registered type names. */
     types: () => [...types.keys()],
-    /** Check a field definition (development builds throw a TypeError naming it). Returns the field. */
+    /** Check a field definition (throws a TypeError naming it). Returns the field. */
     check: schema.check,
     /** `null` when `value` suits `field`, else a reason. */
     validate: schema.validate,

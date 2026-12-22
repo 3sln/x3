@@ -87,4 +87,4 @@ ui.commands.register({name: 'look.toggleTheme', label: 'Toggle theme', keys: ['A
 ## Gotchas
 
 - Keep device-specific values (density, a button's position) on a device store even when you have an account store.
-- In development, `define` throws for a scope with no store, or for no scope when there are several stores and no default.
+- `define` throws for a scope with no store, or for no scope when there are several stores and no default.

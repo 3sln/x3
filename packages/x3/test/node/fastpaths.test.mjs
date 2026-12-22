@@ -163,7 +163,7 @@ test('params: a binding record\'s args map onto the params (missing ones from de
   assert.deepEqual(ran, [{minutes: 10, fade: true}, {minutes: 60, fade: false}]);
 });
 
-test('params: only on a do command (development check)', () => {
+test('params: only on a do command (check)', () => {
   const {commands} = rig();
   assert.throws(() => commands.register({name: 'x', kind: 'range', min: 0, max: 1, params: [{id: 'a', type: 'toggle'}]}), /params/);
 });

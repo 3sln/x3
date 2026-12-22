@@ -30,6 +30,7 @@ Calling `install(document)` again returns the same `ui`. Each composition is the
 - `prefs: {stores, scope}`: more places to keep preferences than the built-in local store ([Preferences](./?c=%2Fpreferences.md)).
 - `input: 'touch'`: the page behaves as touch whatever pointer it has, for a phone demo or a kiosk ([Mobile vs desktop](./?c=%2Fmobile-desktop.md)).
 - `norm: false`: skip the reset, for a script-tag embed that shares its host page. `nonce` for a strict CSP.
+- `dev: true`: console warnings for mistakes that don't break anything: a flag nothing defines, sets or tracks, an unknown icon key or icon set, a shortcut that can't be parsed or that the browser takes first, a second nook frame, a composition installed again with other options. Turn it on in development and tests; `ui.dev` reads it. Wrong arguments to `register`, `bind`, `define` and the other registry calls throw whether or not it is on.
 
 There are no theme options: a theme is your own stylesheet ([Theming](./?c=%2Ftheming.md)).
 
@@ -88,4 +89,4 @@ const play = ssr.iconSvg('play');
 - **Iframes** need their own `install(iframe.contentDocument)`: a stylesheet and an element class work only in the window that made them.
 - **One copy per window.** If an app and a library each bundle `@3sln/x3`, the second uses the first's `ui`. Libraries depend on `@3sln/x3` and call `install(document)`.
 - `ui.dispose()` doesn't dispose compositions: call each driver's `dispose()` when tearing down.
-- **Tests in web-test-runner.** Resolve `@3sln/x3` with `nodeResolve: {exportConditions: ['development']}` (the development build adds x3's own checks) rather than an import map. Firefox ignores an import map that comes after a module script, so if your setup needs one, put it in `testRunnerHtml` before the test framework's script.
+- **Tests in web-test-runner.** Resolve `@3sln/x3` with `nodeResolve: true` rather than an import map, and install with `dev: true`. Firefox ignores an import map that comes after a module script, so if your setup needs one, put it in `testRunnerHtml` before the test framework's script.

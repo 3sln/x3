@@ -7,7 +7,7 @@ import {cell, derive} from '../../src/internal/cells.js';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frames = (n = 3) => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn() && performance.now() - t < ms) await sleep(15); return !!fn(); };
-const ui = install(document);
+const ui = install(document, {dev: true});
 const toolbar = installToolbar(ui);
 
 const made = [], offs = [];
@@ -608,7 +608,7 @@ describe('@3sln/x3/toolbar: round 2', () => {
     expect(b.getBoundingClientRect().left - a.getBoundingClientRect().right, 'the gap is space-3').to.be.closeTo(.75 * root, 1.5);
   });
 
-  it('a bar in a flex row without flex: 1 keeps More visible and warns once in development', async () => {
+  it('a bar in a flex row without flex: 1 keeps More visible and warns once', async () => {
     const calls = [], orig = console.warn;
     console.warn = (...a) => calls.push(a.join(' '));
     try {

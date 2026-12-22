@@ -3,7 +3,6 @@
 // compiled to `@keyframes x3-<name>` in a per-document `anim` sheet that
 // `define()` rewrites live. Reduced motion swaps both. Importing is side-effect
 // free and DOM-free; the DOM is touched only inside calls.
-import {DEV} from '#dev';
 import {compileAnim, reduceFrames} from './motion-css.js';
 
 // Fallbacks for before the token sheet is present (the values the tokens bake).
@@ -21,7 +20,7 @@ const liveApis = new Set(); // WeakRef<api>, so define() on one exposes the name
 const sheets = new WeakMap(); // Document -> CSSStyleSheet
 
 function register(name, frames, tim, reduced) {
-  if (DEV && (!Array.isArray(frames) || !frames.length)) throw new TypeError(`motion: "${name}" needs an array of keyframes`);
+  if (!Array.isArray(frames) || !frames.length) throw new TypeError(`motion: "${name}" needs an array of keyframes`);
   registry.set(name, {
     frames: frames.map(f => ({...f})),
     timing: {...tim},

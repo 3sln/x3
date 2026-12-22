@@ -17,9 +17,9 @@ export const prefsPrefix = app => `x3:v1:app:${app}:preferences:`;
  * (as `ui.prefs.configure`). Returns the disposer.
  */
 export function registries(ui, {bindings, prefs} = {}) {
-  const {win, doc, layers} = ui, fields = schemaOf(ui);
-  const flags = ui.flags = createFlags({window: win});
-  const keys = ui.bindings = createKeys({...bindings, window: win, layers});
+  const {win, doc, layers, dev} = ui, fields = schemaOf(ui);
+  const flags = ui.flags = createFlags({dev, window: win});
+  const keys = ui.bindings = createKeys({...bindings, dev, window: win, layers});
   const commands = ui.commands = createCommands({flags, bindings: keys, fields, layers, doc});
   let storage = null;
   try { storage = win.localStorage; } catch { /* blocked: values last for the page */ }

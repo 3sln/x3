@@ -8,7 +8,6 @@
 // The hint handlers do not listen until a <x3-key-hints> is connected (or start() is called); the driver itself
 // only watches for a first hardware key (`keyboard`).
 import {single, sheet} from '../../internal/driver.js';
-import {DEV} from '#dev';
 import {editable} from '../../core/bindings.js';
 import {isCell} from '../../internal/cells.js';
 import {toData} from '../../core/flags.js';
@@ -70,7 +69,7 @@ export function createKeymap(ui, {storage, timers, tabDigits, dodo = null, toast
   // a condition the caller passes: data, or a cell built from this context's flags
   const data = w => {
     const d = isCell(w) ? toData(w, flags) : w;
-    if (DEV && w != null && d == null) throw new TypeError('@3sln/x3/keymap: a user condition must be built from UI flags (all/any/not over flags.cell(id))');
+    if (w != null && d == null) throw new TypeError('@3sln/x3/keymap: a user condition must be built from UI flags (all/any/not over flags.cell(id))');
     return d;
   };
   const user = id => layer.add.find(r => r.id === id);
@@ -142,7 +141,7 @@ export function createKeymap(ui, {storage, timers, tabDigits, dodo = null, toast
   }
   /** add({command, keys, args?, when?}) -> the new record's id: a binding the user created. Saved at once. */
   function add({command, keys: ks, args, when}) {
-    if (DEV && typeof command !== 'string') throw new TypeError('@3sln/x3/keymap: add({command, keys}) needs a command name');
+    if (typeof command !== 'string') throw new TypeError('@3sln/x3/keymap: add({command, keys}) needs a command name');
     const next = copy(), id = `user:${Date.now().toString(36)}${(++n).toString(36)}`, d = data(when);
     next.add.push({id, command, keys: [].concat(ks), ...(args !== undefined && {args}), ...(d !== undefined && {when: d})});
     commit(next);

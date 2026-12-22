@@ -7,7 +7,7 @@ import {install, memoryStore} from '@3sln/x3';
 // `container` may also be a shadow root the demo built itself (nested hosts need the sheets too).
 export function adopt(container, ...names) {
   const root = typeof ShadowRoot !== 'undefined' && container instanceof ShadowRoot ? container : container.getRootNode();
-  const ui = install(root.host?.ownerDocument ?? container.ownerDocument ?? document);
+  const ui = install(root.host?.ownerDocument ?? container.ownerDocument ?? document, {dev: true});
   if (typeof ShadowRoot === 'undefined' || !(root instanceof ShadowRoot)) return ui;
   const want = [ui.css.norm, ui.css.base, ui.css.anim, ...names.map(n => ui.css[n])].filter(Boolean);
   root.adoptedStyleSheets = [...want, ...root.adoptedStyleSheets.filter(s => !want.includes(s))];

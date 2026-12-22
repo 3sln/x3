@@ -11,7 +11,6 @@
 //
 // `label`, `description`, `options`, `min`, `max` and `default` may be cells (the Cell protocol). `resolved(field)`
 // reads `min` and `max` now, for code that needs numbers.
-import {DEV} from '#dev';
 import {isCell, ready} from '../internal/cells.js';
 
 /** A cell's value, or a plain value; undefined while a cell has none or throws. */
@@ -83,18 +82,17 @@ const STATE = ['label', 'description', 'options', 'min', 'max'];
 export const resolved = f => (isCell(f?.min) || isCell(f?.max) ? {...f, min: read(f.min), max: read(f.max)} : f);
 
 /**
- * Development check of a field definition against the registered `types` (a Map). Throws a TypeError naming
- * the field. Production builds skip it.
+ * Check of a field definition against the registered `types` (a Map). Throws a TypeError naming
+ * the field.
  */
 export function check(field, types) {
-  if (!DEV) return field;
   const at = `@3sln/x3/adaptive-fields: field ${JSON.stringify(field?.id)}`;
   if (!field || typeof field.id !== 'string' || !field.id) throw new TypeError('@3sln/x3/adaptive-fields: a field needs a string id');
   const type = types.get(field.type);
-  if (!type) throw new TypeError(`${at}: unknown type ${JSON.stringify(field.type)} (known: ${[...types.keys()].join(', ')})`);
+  if (!type) throw new TypeError(`${at}: unknown type ${JSON.stringify(field.type)}`);
   for (const k of STATE) if (typeof field[k] === 'function') throw new TypeError(`${at}: ${k} is a cell or a constant, not a function`);
-  if (field.type === 'choice' && !(Array.isArray(field.options) || isCell(field.options) || typeof field.search === 'function')) throw new TypeError(`${at}: a choice needs options [{value, label}] (or a cell of them, or a search)`);
-  if (field.type === 'range' && !((num(field.min) || isCell(field.min)) && (num(field.max) || isCell(field.max)))) throw new TypeError(`${at}: a range needs a numeric min and max (or cells of them)`);
+  if (field.type === 'choice' && !(Array.isArray(field.options) || isCell(field.options) || typeof field.search === 'function')) throw new TypeError(`${at}: a choice needs options or search`);
+  if (field.type === 'range' && !((num(field.min) || isCell(field.min)) && (num(field.max) || isCell(field.max)))) throw new TypeError(`${at}: a range needs a numeric min and max`);
   if (field.default !== undefined && !isCell(field.default) && (field.type !== 'choice' || ready(field.options)) && !isCell(field.min) && !isCell(field.max)) {
     const r = validate(type, field, field.default);
     if (r) throw new TypeError(`${at}: default ${JSON.stringify(field.default)} is ${r}`);

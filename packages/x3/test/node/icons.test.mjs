@@ -118,11 +118,13 @@ test('per-key fallback: a set without the key falls through to Lucide, then unkn
   assert.equal(calls.length, 1);
 });
 
-test('an unregistered set in the chain is skipped with one warning', () => {
+test('an unregistered set in the chain is skipped, with one warning when dev is on', () => {
   const warn = console.warn, seen = [];
   console.warn = m => seen.push(m);
   try {
-    for (let i = 0; i < 3; i++) assert.equal(R.resolve('close', ['ghost-set', 'lucide']).set.name, 'lucide');
+    assert.equal(R.resolve('close', ['ghost-set', 'lucide']).set.name, 'lucide');
+    assert.equal(seen.length, 0, 'silent without dev');
+    for (let i = 0; i < 3; i++) assert.equal(R.resolve('close', ['ghost-set', 'lucide'], true).set.name, 'lucide');
   } finally { console.warn = warn; }
   assert.equal(seen.filter(m => m.includes('ghost-set')).length, 1);
 });

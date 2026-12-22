@@ -80,4 +80,4 @@ For a type you added, give it a `jsonSchema(field)` and pass the driver: `toJSON
 
 - Adopt `fl.css.fields` in each document or shadow root that shows the controls.
 - `fl.control` returns `null` when the type has no control for that surface.
-- In development, an unknown type, a choice without options or a range without `min` and `max` throws a `TypeError` naming the field.
+- An unknown type, a choice without options or a range without `min` and `max` throws a `TypeError` naming the field.

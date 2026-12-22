@@ -16,7 +16,7 @@ const until = async (fn, ms = 2000) => { const t = performance.now(); while (!fn
 const mouse = (type, x, y) => executeServerCommand('mouse', {type, x, y});
 const mid = el => { const r = el.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };
 
-const ui = install(document, {app: 'consumer-trial'});
+const ui = install(document, {dev: true, app: 'consumer-trial'});
 const toaster = installToast(ui);
 const actionOf = () => toaster.region?.shadowRoot.querySelector('.t:not(.out) button');
 const cleanup = [];
@@ -561,7 +561,7 @@ describe('consumer trial 3: registrations replace by name', () => {
       c();
       expect(ui.commands.has('ct3.dup')).to.equal(false);
       await sleep(0);
-      expect(said.filter(s => s.includes('ct3.dup')), 'nothing said in development').to.deep.equal([]);
+      expect(said.filter(s => s.includes('ct3.dup')), 'nothing said with dev on').to.deep.equal([]);
     } finally { console.warn = warn; }
   });
 
@@ -618,11 +618,13 @@ describe('consumer trial 3: the feedback composition is explicit', () => {
 });
 
 describe('consumer trial 3: a view can take Escape first', () => {
-  it('Escape is not reserved: binding it says nothing in development and validates clean', () => {
+  it('Escape is not reserved: binding it says nothing with dev on and validates clean', async () => {
     const warn = console.warn, said = [];
     console.warn = (...a) => said.push(a.join(' '));
     try {
       cleanup.push(ui.bindings.bind({id: 'ct3.clear', keys: 'Escape', run() {}}));
+      await ui.bindings.loadReserved();
+      await sleep(0); // the bind-time check runs once the tables are in
       expect(said.filter(s => s.includes('ct3.clear')), 'no reserved warning').to.deep.equal([]);
       expect(ui.bindings.validate('ct3.other', 'Escape').problems.map(p => p.reason)).to.not.include('reserved');
     } finally { console.warn = warn; }

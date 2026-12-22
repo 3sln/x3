@@ -11,7 +11,6 @@
 // are the pick's contract (one final per source), so a failing source reads "unavailable", never "No results".
 import {single, driverOf, uiOf, turn} from '../../internal/driver.js';
 import {install as picker} from '../pick/index.js';
-import {DEV} from '#dev';
 import {commandRow as cmdRow, runCommand} from '../pick/commands.js'; // shared with the palette
 import {install as adaptiveFields} from '../adaptive-fields/index.js';
 import {lexical, prepare, score} from './lexical.js';
@@ -155,7 +154,7 @@ function createSearch(ui) {
     },
     /** Add a source. The same id stacks (the newest is live); the disposer pops back to the previous one. */
     provide(source) {
-      if (DEV && (!source?.id || !(source.search || source.documents))) throw new TypeError('search.provide: {id, label} and search() or documents()');
+      if (!source?.id || !(source.search || source.documents)) throw new TypeError('search.provide: {id, label} and search() or documents()');
       const s = {...source}, list = stacks.get(s.id) ?? stacks.set(s.id, []).get(s.id);
       const tick = s.tick = () => t.dispatchEvent(new Event('state'));
       s.events?.addEventListener('change', tick);

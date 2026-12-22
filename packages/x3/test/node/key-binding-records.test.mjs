@@ -8,7 +8,6 @@ import {createFlags, all, any, not, toData} from '../../src/core/flags.js';
 import {createKeymap} from '../../src/compositions/keymap/index.js';
 import {storageKey, parseLayer} from '../../src/compositions/keymap/store.js';
 import {cell, derive} from '../../src/internal/cells.js';
-import {DEV} from '#dev';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 const memory = () => {
@@ -150,7 +149,7 @@ test('user conditions are data over the app\'s flags, saved and rebuilt on load'
   assert.equal(n, 1, 'still conditioned after reload');
   again.change('bold', {when: undefined});
   assert.deepEqual(again.user().change, {}, 'back to the app\'s: nothing stored');
-  if (DEV) assert.throws(() => again.change('bold', {when: cell(true)}), /UI flags/, 'an app cell cannot be saved');
+  assert.throws(() => again.change('bold', {when: cell(true)}), /UI flags/, 'an app cell cannot be saved');
 });
 
 test('user records with args: a payload for the command\'s params', async () => {

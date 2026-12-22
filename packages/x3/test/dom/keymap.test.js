@@ -50,7 +50,7 @@ const later = fn => cleanups.push(fn);
 /** A keymap over its own registry for `mac`, plus <x3-key-hints> and <x3-keymap-editor> defined under unique tags. */
 function rig({mac = false, storage = memory(), tabDigits = !mac} = {}) {
   const flags = createFlags();
-  const keys = createKeys({platform: mac});
+  const keys = createKeys({dev: true, platform: mac});
   keys.configure({layers: base.layers});
   const commands = createCommands({bindings: keys, flags, i18n: null, layers: base.layers});
   const timers = clock();

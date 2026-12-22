@@ -1,13 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createKeys} from '../../src/core/bindings.js';
-import {DEV} from '#dev';
 import {createFlags, fromAttribute} from '../../src/core/flags.js';
 import {cell} from '../../src/internal/cells.js';
 import {
   canonOf, identify, keyOf, matches, normalize, format, aria, formatAria, parseCombo,
 } from '../../src/core/keys-identity.js';
-import {reserved} from '../../src/core/reserved.js';
+import {loadReserved, reserved} from '../../src/core/reserved.js';
 
 const PC = {mac: false}, MAC = {mac: true};
 const ev = (init = {}) => ({
@@ -107,7 +106,8 @@ test('aria and formatAria', () => {
   assert.equal(formatAria('Control+K Meta+K', PC), 'Ctrl+K / Win+K');
 });
 
-test('reserved: platform tables with reasons', () => {
+test('reserved: platform tables with reasons', async () => {
+  await loadReserved();
   assert.equal(reserved(PC)['Ctrl+w'], 'closes the tab');
   assert.equal(reserved(MAC)['Meta+w'], 'closes the tab');
   assert.equal(reserved(PC)['Alt+F4'], 'closes the window');
@@ -364,18 +364,20 @@ test('candidates: held modifiers and sequence prefix, live winners only', () => 
   assert.equal(r.k.candidates({mods: ['Alt']}).find(c => c.id === 'a.s').keys, 'Alt+S');
 });
 
-test('reserved: tab switching, developer tools and window cycling are refused', () => {
-  const r = rig();
+test('reserved: tab switching, developer tools and window cycling are refused', async () => {
+  const r = rig({dev: true});
+  await r.k.loadReserved();
   const bad = (k, why) => assert.equal(r.k.validate('new', k).problems[0]?.reason, 'reserved', `${k}: ${why}`);
   bad('Ctrl+PageDown', 'next tab'); bad('Ctrl+PageUp', 'previous tab');
   bad('Ctrl+Shift+I', 'developer tools (PC)'); bad('Ctrl+Shift+PageDown', 'moves the tab');
   assert.equal(r.k.validate('new', 'Alt+x').problems.length, 0, 'an ordinary chord is fine');
-  const mac = rig({platform: true});
+  const mac = rig({dev: true, platform: true});
   for (const k of ['Meta+}', 'Meta+{', 'Meta+Alt+i', 'Meta+`']) assert.equal(mac.k.validate('new', k).problems[0]?.reason, 'reserved', `${k} on Mac`);
 });
 
-test('validate: invalid, reserved with reasons, duplicate, context, prefix', () => {
-  const r = rig();
+test('validate: invalid, reserved with reasons, duplicate, context, prefix', async () => {
+  const r = rig({dev: true});
+  await r.k.loadReserved();
   r.bind('open', 'Mod+o', {when: 'a'});
   r.bind('go', 'g h');
   const v = (keys, o) => r.k.validate('new', keys, o && {when: r.W(o.when)});
@@ -431,11 +433,11 @@ test('remap, keysOf, list, unbind and rebinding', () => {
   assert.deepEqual(r.k.keysOf('nope'), []);
 });
 
-test('bind warns on invalid combos instead of throwing at dispatch', () => {
-  const r = rig();
+test('bind warns on invalid combos instead of throwing at dispatch', async () => {
+  const r = rig({dev: true});
   const warn = console.warn; const seen = [];
   console.warn = (...a) => seen.push(a.join(' '));
-  try { r.bind('bad', ['Hyper+K', 'ok']); r.fire('o', {code: 'KeyO'}); r.fire('k'); } finally { console.warn = warn; }
+  try { r.bind('bad', ['Hyper+K', 'ok']); r.fire('o', {code: 'KeyO'}); r.fire('k'); await r.k.loadReserved(); } finally { console.warn = warn; }
   assert.ok(seen.some(s => /bad.*invalid|Hyper/.test(s)), seen.join('|'));
   assert.deepEqual(r.ran, [], 'no crash, no accidental match');
 });
@@ -490,7 +492,7 @@ test('when is a cell: the key-bindings driver needs no flags; `live` fires when 
   assert.equal(subs, 1);
   k.dispose();
   assert.equal(subs, 0);
-  if (DEV) assert.throws(() => k.bind({id: 'x', keys: ['X'], when: 'editor.focused', run() {}}), /`when` takes a Cell<boolean>/);
+  assert.throws(() => k.bind({id: 'x', keys: ['X'], when: 'editor.focused', run() {}}), /`when` takes a Cell<boolean>/);
 });
 
 /* ---------- a shifted symbol is bound by the character it types ---------- */

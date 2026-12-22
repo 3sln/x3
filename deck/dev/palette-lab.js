@@ -7,7 +7,7 @@ import {PALETTES} from '../demos/palettes.js';
 
 // Dev-only page: the same specimen under each logo palette, light and dark, side by side.
 // Not part of the deck: no card, no search entry, not in the build.
-const ui = install(document);
+const ui = install(document, {dev: true});
 select.install(ui);
 const fields = ui.sheet`${FIELDS_CSS}`, toasts = ui.sheet`${TOAST_CSS}`;
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, ...[ui.css.norm, ui.css.base, ui.css.anim, fields].filter(Boolean)];

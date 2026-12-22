@@ -6,7 +6,6 @@
 // Resolution of a semantic key: define() override -> each set in the chain, in order -> Lucide (always
 // last) -> unknown. A set that HAS the key but has not loaded wins over a later ready set, so the
 // icon stays pending rather than flashing a fallback.
-import {DEV} from '#dev';
 import lucide from '../icons/lucide/core.js';
 
 export const DEFAULT_SET = 'lucide';
@@ -89,7 +88,7 @@ export function registerShard(id, def, setName = DEFAULT_SET) {
 /** Register a glyph above every set. `def` is nodes, markup, a path `d` or {nodes, layers}. */
 export function define(name, def, layers, metrics) {
   const glyph = glyphOf(def);
-  if (DEV && !glyph) throw new Error(`icons.define("${name}"): expected nodes, markup or a path`);
+  if (!glyph) throw new Error(`icons.define("${name}"): expected nodes, markup or a path`);
   OVERRIDES.set(name, {glyph: layers ? {...glyph, layers} : glyph, metrics: {...DEFAULT_METRICS, ...metrics}});
   emit({key: name});
 }
@@ -149,10 +148,10 @@ export function loadPin(set, vendor) {
 /**
  * Resolve a key through a chain (names). Synchronous.
  * -> {kind: 'ready', glyph, metrics, set} | {kind: 'pending' | 'error', set, id, run, metrics}
- *  | {kind: 'unknown', reason, pinned?}
+ *  | {kind: 'unknown', reason, pinned?}. `dev` warns once about a name in the chain that is not a registered set.
  * Pins `<set>:<vendor-name>` read one set's catalogue only: they bypass the chain, overrides and theming.
  */
-export function resolve(key, chain = [DEFAULT_SET]) {
+export function resolve(key, chain = [DEFAULT_SET], dev = false) {
   const pin = PIN.exec(key || '');
   if (pin) {
     const set = SETS.get(pin[1]), vendor = pin[2];
@@ -169,7 +168,7 @@ export function resolve(key, chain = [DEFAULT_SET]) {
   if (over) return {kind: 'ready', set: null, glyph: over.glyph, metrics: over.metrics};
   for (const name of chain) {
     const set = SETS.get(name);
-    if (!set) { if (DEV) warnOnce('set:' + name, `x3-icon: unknown icon set "${name}" in --x3-icons (skipped).`); continue; }
+    if (!set) { if (dev) warnOnce('set:' + name, `x3-icon: unknown icon set "${name}" in --x3-icons (skipped).`); continue; }
     if (key in set.glyphs) return {kind: 'ready', set, glyph: set.glyphs[key], metrics: set.metrics};
     const id = set.manifest[key];
     if (id) return {kind: set.shards[id].status === 'error' ? 'error' : 'pending', set, id: `${set.name}/${id}`, run: () => loadShard(set, id), metrics: set.metrics};

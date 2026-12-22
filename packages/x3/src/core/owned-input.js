@@ -15,7 +15,6 @@
 // where the text around it did not change. Nothing is written while an IME composes; the last value held back is
 // applied after compositionend. Echoes are expected in the order the edits were sent, as a store answers them.
 // DOM only; works in any document and inside shadow roots; no ui needed.
-import {DEV} from '#dev';
 import {cell} from '../internal/cells.js';
 
 const MAX = 64; // edits kept while waiting for their echoes; older ones count as answered
@@ -34,7 +33,7 @@ const shift = (a, b, c) => {
 
 /** Owns `el` (an input or textarea): see the module comment and deck/owned-input.md. */
 export function ownInput(el, {onEdit, onCommit} = {}) {
-  if (DEV && !(el && 'value' in el && 'selectionStart' in el))
+  if (!(el && 'value' in el && 'selectionStart' in el))
     throw new TypeError('ownInput: expected an input or textarea');
   const ac = new AbortController(),
     on = {signal: ac.signal};

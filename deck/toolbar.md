@@ -60,5 +60,5 @@ bar.append(fl.control(ui.prefs.field(id), {cell: ui.prefs.cell(id), set: v => ui
 ## Gotchas
 
 - The bar takes its width from its container, never from its items. In a flex row give it `flex: 1`, or it measures zero and shows only More.
-- Aim for at most 3 visible actions on a phone and 7 on a desktop (see [Where actions go](./?c=%2Fwhere-actions-go.md)); in development the bar warns when it shows more.
+- Aim for at most 3 visible actions on a phone and 7 on a desktop (see [Where actions go](./?c=%2Fwhere-actions-go.md)); with `install(document, {dev: true})` the bar warns when it shows more.
 - Pressed state is yours: the toolbar reads `aria-pressed`, it never sets it.

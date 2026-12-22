@@ -4,7 +4,6 @@ import {createCommands} from '../../src/core/commands.js';
 import {createFlags, all, not} from '../../src/core/flags.js';
 import {cell, derive} from '../../src/internal/cells.js';
 import {createKeys} from '../../src/core/bindings.js';
-import {DEV} from '#dev';
 
 // No DOM: the registry runs against a fresh flags and a recording stand-in for ui.keys
 // (plus one test against the real createKeys, which touches the document only on first dispatch).
@@ -131,7 +130,7 @@ test('state: presentation fields are cells or constants (a label cell is present
   assert.equal(c.get('e').unavailable, 'off for now');
 });
 
-test('a function where a cell belongs is refused in development', { skip: !DEV }, () => {
+test('a function where a cell belongs is refused', () => {
   const {c} = make();
   assert.throws(() => c.register({name: 'f', label: () => 'x'}), /`label` takes a cell or a constant/);
   assert.throws(() => c.register({name: 'g', description: () => 'x'}), /`description` takes a cell/);
@@ -307,7 +306,7 @@ test('change events coalesce per microtask burst; registry fires only for names'
   assert.equal('changed' in c, false, 'no manual repaint: cells say when');
 });
 
-test('invalid definitions throw: a command holds no value (no kind, value, checked, options, min, max, step)', {skip: !DEV}, () => {
+test('invalid definitions throw: a command holds no value (no kind, value, checked, options, min, max, step)', () => {
   const {c} = make();
   assert.throws(() => c.register({}), /name required/);
   for (const k of ['kind', 'value', 'checked', 'options', 'min', 'max', 'step']) assert.throws(() => c.register({name: 'x', [k]: 1}), new RegExp(`has no \\\`${k}\\\``));

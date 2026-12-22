@@ -72,9 +72,9 @@ Cards document what a thing is and how to use it.
 - Link cards as `[text](./?c=%2Fname.md)`. Cards must read well as plain Markdown on GitHub.
 - Cards are public documentation: library usage, API reference and UI design principles only. Contributor guides, device-test checklists, labs, experiments and project management go in this file, `AGENTS.md` or `DEVLOG.md`, never in `deck/`.
 
-## Dev-only checks
+## Checks and warnings
 
-Core keeps programmer-error checks (argument validation, console warnings) behind `import {DEV} from '#dev'`. It resolves to `src/internal/dev.js` under the `development` condition and to a constant `false` otherwise, so bundlers remove the checks. Anything an app needs at run time (errors from a failed load, `keys.validate`) must not sit behind `DEV`.
+Argument checks for programming errors (a bad `register`, `bind`, `define`, `type`, `provide` or `ownInput` call) always run and throw a `TypeError`; keep their messages short, since they ship in every build. Warnings about mistakes that break nothing sit behind `ui.dev` (`install(document, {dev: true})`; DOM-free modules take a `dev` option from their caller). There is no build condition and no `#dev` import. Anything an app needs at run time (errors from a failed load, `keys.validate`, the reserved tables the keymap editor loads) must not sit behind `ui.dev`.
 
 ## Things a person accepts once
 
@@ -93,8 +93,7 @@ Every word the library shows (text, `aria-label`, `title`, placeholders, live-re
 
 | Command | What it does |
 |---|---|
-| `bun run test` | Node, Bun and DOM tests (web-test-runner, Chromium and Firefox), using the `development` build |
-| `X3_BUILD=default bun run test:dom` and `bun run test:node:default` (in `packages/x3`) | The suite against the default build; tests of dev-only checks fail there by design |
+| `bun run test` | Node, Bun and DOM tests (web-test-runner, Chromium and Firefox) |
 | `bun run lint` | Core does not import a composition; baked tokens and icons are up to date |
 | `bun run size` | Every entry stays within its gzipped size budget |
 | `bun run bake` | Regenerates baked tokens and icons |

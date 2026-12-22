@@ -1,5 +1,5 @@
-// Chords the browser or OS takes before the page sees them, with the reason. Loaded lazily by
-// the default build (`keys.loadReserved()`); the `development` build bundles it.
+// Chords the browser or OS takes before the page sees them, with the reason. Loaded on demand
+// (`loadReserved()` in reserved.js).
 export const RESERVED = {
   shared: {
     'Mod+W': 'closes the tab', 'Mod+T': 'opens a new tab', 'Mod+N': 'opens a new window',

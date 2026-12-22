@@ -35,7 +35,7 @@ export default driver => {
     go.addEventListener('click', () => {
       const doc = frame.contentDocument;
       if (!doc?.body || ui) return;
-      ui = install(doc);
+      ui = install(doc, {dev: true});
       const root = doc.getElementById('card').attachShadow({mode: 'open'});
       root.adoptedStyleSheets = [ui.css.norm, ui.css.base, ui.sheet`.up{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--x3-fg)}`];
       root.innerHTML = '<div class="up"><span>Up next: Episode 13, Colour that works in the dark</span><button class="x3-secondary">Queue</button></div>';

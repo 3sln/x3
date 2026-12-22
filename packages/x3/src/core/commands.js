@@ -12,7 +12,6 @@
 //
 // DOM-free apart from `bind()` (duck-typed elements) and `defineCommand()` (the element), so
 // the registry runs under Node with a stub `bindings`.
-import {DEV} from '#dev';
 import {i18n as defaultI18n} from './i18n.js';
 import {aria} from './keys-identity.js';
 import {uiOf} from './popover.js';
@@ -23,7 +22,7 @@ import {delegate} from './delegate.js';
 
 /** The fields that may be cells (`when` is one too, read on its own). */
 const STATE = ['label', 'description', 'icon', 'group', 'disabled', 'unavailable', 'current', 'href', 'whenLabel'];
-/** What commands no longer carry (a value is a preference): register throws on these in development. */
+/** What commands no longer carry (a value is a preference): register throws on these. */
 const GONE = ['kind', 'value', 'checked', 'options', 'min', 'max', 'step'];
 /** A params field's cells: a change repaints (a slider's default is often the current position). */
 const FIELD = ['label', 'default', 'min', 'max', 'options'];
@@ -185,15 +184,15 @@ export function createCommands({flags = null, bindings = null, fields = createSc
   }));
 
   const normalize = def => {
-    if (DEV && !def?.name) throw new TypeError('commands.register: name required');
-    if (DEV) for (const k of STATE) if (typeof def[k] === 'function') throw new TypeError(`commands.register(${def.name}): \`${k}\` takes a cell or a constant, not a function`);
-    if (DEV && def.quick?.when != null && !isCell(def.quick.when)) throw new TypeError(`commands.register(${def.name}): \`quick.when\` takes a Cell<boolean>`);
-    if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`commands.register(${def.name}): \`when\` takes a Cell<boolean> (flags.cell('x'), all/any/not from @3sln/x3)`);
-    if (DEV) for (const k of GONE) if (k in def) throw new TypeError(`commands.register(${def.name}): a command has no \`${k}\`: it is a dispatch that holds no value. Give it \`params\` (fields its run receives), or make the value a preference (ui.prefs)`);
+    if (!def?.name) throw new TypeError('commands.register: name required');
+    for (const k of STATE) if (typeof def[k] === 'function') throw new TypeError(`commands.register(${def.name}): \`${k}\` takes a cell or a constant, not a function`);
+    if (def.quick?.when != null && !isCell(def.quick.when)) throw new TypeError(`commands.register(${def.name}): \`quick.when\` takes a Cell<boolean>`);
+    if (def.when != null && !isCell(def.when)) throw new TypeError(`commands.register(${def.name}): \`when\` takes a Cell<boolean>`);
+    for (const k of GONE) if (k in def) throw new TypeError(`commands.register(${def.name}): has no \`${k}\` (use params or a preference)`);
     const d = {...def};
-    if (DEV && d.params && !Array.isArray(d.params)) throw new TypeError(`commands.register(${d.name}): \`params\` is a list of fields`);
-    if (DEV && d.params) d.params.forEach(fields.check);
-    if (DEV && d.ask != null && d.ask !== 'steps' && d.ask !== 'form') throw new TypeError(`commands.register(${d.name}): \`ask\` is 'steps' or 'form'`);
+    if (d.params && !Array.isArray(d.params)) throw new TypeError(`commands.register(${d.name}): \`params\` is a list of fields`);
+    if (d.params) d.params.forEach(fields.check);
+    if (d.ask != null && d.ask !== 'steps' && d.ask !== 'form') throw new TypeError(`commands.register(${d.name}): \`ask\` is 'steps' or 'form'`);
     return d;
   };
 

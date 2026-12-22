@@ -27,7 +27,7 @@ A pressed toggle fills by itself: `aria-pressed="true"` on a button with a role 
 
 ## Keys
 
-About 95 semantic keys cover navigation, actions, media, content, status and system; `ui.icons.names` lists them. An unknown key draws a distinct missing-glyph icon and logs a warning. For an app-specific glyph, `ui.icons.define(name, markup)`; a defined icon always wins.
+About 95 semantic keys cover navigation, actions, media, content, status and system; `ui.icons.names` lists them. An unknown key draws a distinct missing-glyph icon, and with `install(document, {dev: true})` logs a warning. For an app-specific glyph, `ui.icons.define(name, markup)`; a defined icon always wins.
 
 ## Icon sets
 

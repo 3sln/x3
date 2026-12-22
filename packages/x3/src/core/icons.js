@@ -1,6 +1,5 @@
 // <x3-icon>, the per-document `ui.icons` service and the icon sheet (D014, D038). Plugs into
 // install() through core's registry seams (registerSheet / registerService / registerElements). Sets, resolution and loading are in icons-registry.js.
-import {DEV} from '#dev';
 import {setState} from './popover.js';
 import {registerSheet, registerElements, registerService} from './registry.js';
 import {
@@ -152,16 +151,16 @@ function defineElement(ui, win) {
       this.#state('pending', false);
       this.#state('error', true);
       this.#failed = reason === 'load';
-      if (DEV) warnOnce(reason + ':' + key, reason === 'load' ? `x3-icon: the icon shard for "${key}" failed to load; it is retried on the next connect, refresh or preload.`
+      if (ui.dev) warnOnce(reason + ':' + key, reason === 'load' ? `x3-icon: the icon shard for "${key}" failed to load.`
         : reason === 'unknown-set' ? `x3-icon: "${key}" pins an unregistered icon set.`
-          : `x3-icon: unknown key "${key}". Propose a semantic key, or add it with ui.icons.define() or a set.`);
+          : `x3-icon: unknown key "${key}".`);
       this.dispatchEvent(new win.CustomEvent('x3-icon-error', {bubbles: true, composed: true, detail: {key, reason}}));
     }
     /** @private Called by the per-frame flush with this element's computed --x3-icons. */
     _resolve(chainValue, force) {
       const key = this.getAttribute('key') ?? '';
       if (!key) { this.#sig = null; this.iconSet = null; this.#svg.replaceChildren(); return; } // no key yet: a quiet empty box
-      const r = resolve(key, chainOf(chainValue));
+      const r = resolve(key, chainOf(chainValue), ui.dev);
       const sig = `${r.kind}|${r.set?.name ?? (r.kind === 'ready' ? '@override' : '')}|${key}`;
       if (!force && sig === this.#sig) return;
       this.#sig = sig;

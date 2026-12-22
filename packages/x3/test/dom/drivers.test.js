@@ -1,5 +1,5 @@
 // Composition drivers: importing a composition does nothing; `install(ui, options)` returns one driver
-// per package (the same on every call, a development warning when the options differ), adds nothing to
+// per package (the same on every call, a warning with ui.dev when the options differ), adds nothing to
 // `ui`, and the composition's elements (defined once per window) use the driver of their own document.
 // The registries (ui.flags, ui.bindings, ui.commands, ui.prefs) are core: every composition works on a plain
 // `install(document)` with no options.
@@ -45,8 +45,8 @@ describe('composition drivers', () => {
     for (const t of TAGS) expect(typeof customElements.get(t), t).to.equal('function');
   });
 
-  it('warns in development when installed again with different options, and returns the first driver', () => {
-    const ui = install(frame().contentDocument), warn = console.warn, seen = [];
+  it('warns when installed again with different options, and returns the first driver', () => {
+    const ui = install(frame().contentDocument, {dev: true}), warn = console.warn, seen = [];
     console.warn = (...a) => seen.push(a.join(' '));
     try {
       const t = toast.install(ui);

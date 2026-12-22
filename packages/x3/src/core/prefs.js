@@ -11,7 +11,6 @@
 //   prefs.configure({stores, scope, link})   the stores by scope token, the default scope, the default link
 //
 // Defining an id again replaces its definition (in place in the list); disposing a replaced definition does nothing.
-import {DEV} from '#dev';
 import {isCell, ready, listeners} from '../internal/cells.js';
 import {createSchema, read} from './fields.js';
 
@@ -30,7 +29,7 @@ export function createPrefs({fields = createSchema(), local = null, stores = loc
   const t = new EventTarget();
   let tokens, fallback;
   const defs = new Map(), ents = new Map(), own = new WeakMap(); // own: a definition -> the scope it named (undefined: the default)
-  const known = (d, at) => { if (DEV && !stores[d.scope]) throw new TypeError(`${at}(${d.id}): ${d.scope == null ? 'no `scope`, and no default (configure a `scope`, or give one store)' : `scope ${JSON.stringify(d.scope)} has no store (stores: ${tokens.join(', ')})`}`); };
+  const known = (d, at) => { if (!stores[d.scope]) throw new TypeError(`${at}(${d.id}): ${d.scope == null ? 'no `scope`, and no default' : `scope ${JSON.stringify(d.scope)} has no store`}`); };
   /** Stores by token (or `local => stores` given the built-in local store), the default scope, the default link. */
   function configure(o = {}) {
     if (o.stores) stores = typeof o.stores === 'function' ? o.stores(local) : {...o.stores};
@@ -38,7 +37,7 @@ export function createPrefs({fields = createSchema(), local = null, stores = loc
     if ('link' in o) link = o.link;
     tokens = Object.keys(stores);
     fallback = scope ?? (tokens.length === 1 ? tokens[0] : null);
-    if (DEV && scope != null && !stores[scope]) throw new TypeError(`@3sln/x3 prefs: the default scope ${JSON.stringify(scope)} has no store (stores: ${tokens.join(', ')})`);
+    if (scope != null && !stores[scope]) throw new TypeError(`@3sln/x3 prefs: the default scope ${JSON.stringify(scope)} has no store`);
     for (const d of defs.values()) { d.scope = own.get(d) ?? fallback; known(d, 'prefs.configure'); }
     for (const id of defs.keys()) retop(id, true);
     if (defs.size) changed();
@@ -93,7 +92,7 @@ export function createPrefs({fields = createSchema(), local = null, stores = loc
 
   function norm(def) {
     const d = {...def, group: def.group ?? group, scope: def.scope ?? fallback, listed: def.listed !== false, keywords: [].concat(def.keywords ?? [])};
-    if (DEV && ('persist' in def || 'command' in def)) throw new TypeError(`prefs.define(${d.id}): \`${'persist' in def ? 'persist' : 'command'}\` is gone: ${'persist' in def ? 'a preference names its store with `scope`' : 'a preference is not a command; register a command that sets it'}`);
+    if ('persist' in def || 'command' in def) throw new TypeError(`prefs.define(${d.id}): \`${'persist' in def ? 'persist' : 'command'}\` is gone: ${'persist' in def ? 'use `scope`' : 'register a command separately'}`);
     known(d, 'prefs.define');
     own.set(d, def.scope);
     return fields.check(d);
@@ -131,10 +130,7 @@ export function createPrefs({fields = createSchema(), local = null, stores = loc
      */
     set(id, value) {
       const d = top(id), bad = !d ? 'not defined' : value !== undefined && fields.validate(d, value);
-      if (bad) {
-        if (DEV) throw new TypeError(`prefs.set(${JSON.stringify(id)}): ${bad === 'not defined' ? bad : `${JSON.stringify(value)} is ${bad}`}`);
-        return Promise.resolve({ok: false, error: bad});
-      }
+      if (bad) return Promise.resolve({ok: false, error: bad});
       const e = ent(id), tok = ++e.tok;
       const done = err => {
         if (tok === e.tok) { e.pend = NONE; e.werr = err ? reason(err) : null; e.notify(); }

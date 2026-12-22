@@ -6,7 +6,6 @@ import {createKeys} from '../../src/core/bindings.js';
 import {createFlags, all, not} from '../../src/core/flags.js';
 import {createCommands} from '../../src/core/commands.js';
 import {cell} from '../../src/internal/cells.js';
-import {DEV} from '#dev';
 
 const memory = (init = {}) => {
   const data = {...init};
@@ -14,7 +13,7 @@ const memory = (init = {}) => {
 };
 // a DOM-free "ui": the registries (they never touch the DOM until they must) and the globals Node has
 const make = (storage, {mac = false, tabDigits = !mac, app, flags = createFlags({window: {}})} = {}) => {
-  const keys = createKeys({platform: mac, window: {}});
+  const keys = createKeys({dev: true, platform: mac, window: {}});
   const cmds = createCommands({bindings: keys, flags, i18n: null});
   const ui = {win: globalThis, doc: {}, bindings: keys, flags, commands: cmds, layers: {blocking: false}, app};
   return {ui, keys, cmds, km: createKeymap(ui, {storage, tabDigits})};

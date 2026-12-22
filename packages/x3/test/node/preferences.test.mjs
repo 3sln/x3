@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 import {defaultRule, FALLBACK} from '../../src/compositions/adaptive-fields/schema.js';
 import {BUILTIN, validate, format, parse, check} from '../../src/core/fields.js';
 import {localStore, memoryStore} from '../../src/core/stores.js';
-import {DEV} from '#dev';
 import {createPrefs} from '../../src/core/prefs.js';
 import {cell} from '../../src/internal/cells.js';
 
@@ -75,7 +74,7 @@ test('fields: built-in types validate, format and parse', () => {
   assert.equal(format(BUILTIN.range, f('range', {min: 0, max: 9, format: v => `${v} min`}), 3), '3 min', 'the field\'s own format wins');
 });
 
-test('fields: the development check names the field and the problem', () => {
+test('fields: the check names the field and the problem', () => {
   assert.throws(() => check({type: 'toggle'}, types), /string id/);
   assert.throws(() => check({id: 'a', type: 'date'}, types), /unknown type "date"/);
   assert.throws(() => check({id: 'a', type: 'choice'}, types), /options/);
@@ -156,8 +155,10 @@ test('prefs: a cell always has a value once defined: stored, else the default; i
   await prefs.reset('reader.size');
   assert.equal(c.getValue(), 'm');
   assert.equal(storage.getItem('p:reader.size'), null, 'reset removes the stored value');
-  assert.throws(() => prefs.set('reader.size', 'xl'), /not one of the options/, 'development: a wrong value is a TypeError');
-  assert.throws(() => prefs.set('nope', 1), /not defined/);
+  const bad = await prefs.set('reader.size', 'xl');
+  assert.equal(bad.ok, false);
+  assert.equal(String(bad.error), 'not one of the options');
+  assert.deepEqual(await prefs.set('nope', 1), {ok: false, error: 'not defined'});
 });
 
 test('prefs: `change` is batched per microtask; `registry` fires on define and dispose', async () => {
@@ -248,7 +249,6 @@ test('prefs: preferences are their own registry: defining one registers no comma
     {id: 'reader.speed', type: 'range', min: 1, max: 3, step: 0.5, default: 1},
   ]);
   assert.deepEqual(regs, []);
-  if (!DEV) return;
   assert.throws(() => prefs.define({id: 'x', type: 'toggle', default: false, command: false}), /`command` is gone/);
   assert.throws(() => prefs.define({id: 'x', type: 'toggle', default: false, persist: 'synced'}), /`persist` is gone.*scope/);
 });
@@ -317,7 +317,6 @@ test('scope: a token naming the store a preference lives in; no scope uses the i
   assert.deepEqual([session.cell('offline').getValue(), account.cell('theme').getValue(), device.cell('offline').getValue()], [true, 'l', undefined]);
   assert.equal(p.field('x').scope, 'device');
   assert.equal(p.stores.session.where, 'This visit', 'a store says where it keeps values');
-  if (!DEV) return;
   const two = createPrefs({fields, stores: {device, session}});
   assert.throws(() => two.define({id: 'y', type: 'toggle', default: false}), /no `scope`, and no default/);
   assert.throws(() => p.define({id: 'y', type: 'toggle', default: false, scope: 'workspace'}), /scope "workspace" has no store/);

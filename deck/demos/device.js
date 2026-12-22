@@ -18,7 +18,7 @@ import {install} from '@3sln/x3';
 import {adopt} from './adopt.js';
 
 /** Installs the system into a phone page: it behaves as touch (no hover, a mouse is a finger), whatever drives the demo. */
-export const installOnDevice = (doc, options) => install(doc, {...options, input: 'touch'});
+export const installOnDevice = (doc, options) => install(doc, {...options, dev: true, input: 'touch'});
 
 export const PRESETS = [[320, 640], [390, 844], [430, 932]];
 // the bezel, the screen's corner radius (the screen clips to it), and the safe area a phone reports for it (the island at the

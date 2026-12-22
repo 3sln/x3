@@ -191,6 +191,6 @@ ui.commands.register({name: 'note.undo', label: 'Undo', keys: ['Mod+Z'], allowIn
 
 ## Gotchas
 
-- `label`, `icon`, `disabled` and the other display fields take a cell or a constant, never a function: `register` throws in development. So do `value`, `checked`, `options`, `min` and `max` on a command: give it `params`, or make the value a preference.
+- `label`, `icon`, `disabled` and the other display fields take a cell or a constant, never a function: `register` throws. So do `value`, `checked`, `options`, `min` and `max` on a command: give it `params`, or make the value a preference.
 - A palette, search box or menu takes focus, which would turn off the focus flags of the place it was opened from. They call `flags.freeze()` while open, so the commands keep the context the user was in. Do the same in your own command surface, or mark it `data-x3-surface`.
 - Each document has its own `ui`, so an iframe has its own commands, flags and bindings.

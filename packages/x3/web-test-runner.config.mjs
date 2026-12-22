@@ -68,8 +68,7 @@ const cloneSafe = `<script>(() => {
 export default {
   files: ['test/dom/**/*.test.js'],
   rootDir: '../..', // the shadow-root/RTL pass imports the deck demos (deck/demos/)
-  // X3_BUILD=default runs the suite against the default (production) build: dev-only checks are folded away.
-  nodeResolve: {exportConditions: process.env.X3_BUILD === 'default' ? [] : ['development']},
+  nodeResolve: true,
   browsers: (process.env.X3_BROWSER ? process.env.X3_BROWSER.split(',') : ['chromium', 'firefox']).map(product => playwrightLauncher({product})), // X3_BROWSER=firefox narrows a run
   plugins: [inputPlugin()],
   // Real mouse/keyboard input reaches only one page at a time in Firefox, so test

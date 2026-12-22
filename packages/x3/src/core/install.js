@@ -60,7 +60,9 @@ function build(doc, options) {
   const touchMode = options.input === 'touch';
   const mq = q => touchMode && /pointer|hover/.test(q) ? /coarse|none/.test(q) : !!win.matchMedia?.(q)?.matches;
 
+  const dev = options.dev === true;
   const ui = {
+    get dev() { return dev; },
     version: VERSION, doc, win, options, css, disposed: false,
     /** The app id saved state is keyed by (`x3:v1:app:<app>:…`): nook preferences, keymap remaps, pick recents. */
     app: String(options.app ?? 'app'),
@@ -118,7 +120,7 @@ function build(doc, options) {
 
 /**
  * @param {Document} doc
- * @param {{app?: string, fonts?: {family: string, src: string, descriptors?: object}[], elements?: boolean,
+ * @param {{dev?: boolean, app?: string, fonts?: {family: string, src: string, descriptors?: object}[], elements?: boolean,
  *   tooltips?: boolean, norm?: boolean, nonce?: string, input?: 'touch', dodo?: object,
  *   bindings?: {platform?: boolean | string, layout?: {get(code): string}},
  *   prefs?: {stores?: object | Function, scope?: string, link?: Function}}} [options]

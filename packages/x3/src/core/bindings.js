@@ -4,7 +4,6 @@
 // sequences, guards (editable, IME, repeat, activatable controls, blocking layers) and the events
 // that nook-style hint UIs listen to. Nothing touches the DOM until the first bind().
 // `install(document)` makes one per document, paused by `ui.layers`.
-import {DEV} from '#dev';
 import {i18n} from './i18n.js';
 import {delegate} from './delegate.js';
 import {isCell} from '../internal/cells.js';
@@ -38,10 +37,11 @@ export function originOf(e) {
  *    `overLayers` bindings run. Can be set later with `configure({layers})`;
  *  - `layout`: anything with `get(code)` (default `navigator.keyboard.getLayoutMap()`, when it exists).
  */
-export function createKeys({window: win = globalThis, layers = null, platform, layout = null, timers = null} = {}) {
+export function createKeys({dev = false, window: win = globalThis, layers = null, platform, layout = null, timers = null} = {}) {
   const setT = (fn, ms) => (timers?.setTimeout ?? win.setTimeout.bind(win))(fn, ms), clearT = id => (timers?.clearTimeout ?? win.clearTimeout?.bind(win))?.(id);
   const t = new EventTarget();
   const binds = new Map(), overrides = new Map(), ovOffs = new Map(), table = new Set();
+  const ready = dev && loadReserved();
   const cfg = {sequenceTimeout: 1500, reserved: {}};
   let away = null, order = 0, pending = null, depth = 0, timer = 0, wired = false, liveSoon = false, mac = null, blocker = layers, src = null, srcOff = null;
   const cleanups = [];
@@ -78,7 +78,7 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     const list = [];
     for (const combo of src) {
       try { list.push({combo, chords: parseCombo(combo, env)}); }
-      catch (err) { if (DEV) console.warn(`keys: "${b.id}" ignores "${combo}": ${err.message}`); }
+      catch (err) { if (dev) console.warn(`keys: "${b.id}" ignores "${combo}": ${err.message}`); }
     }
     b.cache = {key, mac: env.mac, list};
     return list;
@@ -242,13 +242,13 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
      * source (`ui.commands`) and reads its label, group, availability and, without its own, its `when`.
      */
     bind: {value(def) {
-      if (DEV && typeof def?.run !== 'function' && !def?.command) throw new TypeError('keys.bind needs {run} or {command}');
-      if (DEV && def.when != null && !isCell(def.when)) throw new TypeError(`keys.bind("${def.id}"): \`when\` takes a Cell<boolean> (flags.cell('x'), all/any/not from @3sln/x3)`);
+      if (typeof def?.run !== 'function' && !def?.command) throw new TypeError('keys.bind needs {run} or {command}');
+      if (def.when != null && !isCell(def.when)) throw new TypeError(`keys.bind("${def.id}"): \`when\` takes a Cell<boolean>`);
       const b = {...def, id: def.id ?? `${def.command ?? ''}#${order + 1}`, keys: [].concat(def.keys ?? []), order: ++order};
-      if (DEV) {
+      if (dev) ready.then(() => {
         const bad = validate(b.id, b.keys, {when: whenOf(b)}).problems.filter(p => !['duplicate', 'context'].includes(p.reason));
         if (bad.length) console.warn(`keys.bind("${b.id}"):`, bad.map(p => `${p.combo} ${p.reason}${p.note ? ` (${p.note})` : ''}${p.with.length ? ` with ${p.with.join(',')}` : ''}`).join('; '));
-      }
+      });
       const was = binds.get(b.id);
       if (was) drop(was);
       if (isCell(b.when)) b.off = b.when.onDirty(onLive);
@@ -285,13 +285,13 @@ export function createKeys({window: win = globalThis, layers = null, platform, l
     /** The binding table (`list()`) as a Cell: dirty when a record, a remap, a `when` or a command's state moves. */
     bindings: {value: {onDirty: fn => { table.add(fn); return () => table.delete(fn); }, getValue: () => t.list(), hasValue: () => true}},
     validate: {value: validate},
-    /** Resolves once the reserved-chord tables `validate` checks against are loaded (the default build loads them on demand). */
+    /** Loads the reserved-chord tables `validate` checks against, on demand (a dev install loads them at once). */
     loadReserved: {value: loadReserved},
     /** configure({sequenceTimeout, layers, reserved}) -> the current settings. sequenceTimeout may be Infinity. */
     configure: {value(o = {}) {
       if ('sequenceTimeout' in o) {
         const v = o.sequenceTimeout;
-        if (DEV && (typeof v !== 'number' || Number.isNaN(v) || v < 0)) throw new RangeError('sequenceTimeout must be a number >= 0 (Infinity waits for ever)');
+        if (typeof v !== 'number' || Number.isNaN(v) || v < 0) throw new RangeError('sequenceTimeout must be a number >= 0');
         cfg.sequenceTimeout = v;
         if (pending) arm(pending);
       }

@@ -7,117 +7,41 @@
   "license": "MIT",
   "author": "Ray Stubbs",
   "sideEffects": ["./src/core/overlays.js", "./src/icons/material/index.js", "./src/icons/lucide/all.js"],
-  "imports": {
-    "#dev": {"development": "./src/internal/dev.js", "default": "./src/internal/dev-off.js"}
-  },
   "exports": {
-    ".": {
-      "development": "./src/core/index.js",
-      "default": "./src/core/index.js"
-    },
-    "./ssr": {
-      "development": "./src/ssr/index.js",
-      "default": "./src/ssr/index.js"
-    },
-    "./theme": {
-      "development": "./src/theme/index.js",
-      "default": "./src/theme/index.js"
-    },
+    ".": "./src/core/index.js",
+    "./ssr": "./src/ssr/index.js",
+    "./theme": "./src/theme/index.js",
     "./theme/apps/*": "./src/theme/apps/*.js",
-    "./owned-input": {
-      "development": "./src/core/owned-input.js",
-      "default": "./src/core/owned-input.js"
-    },
-    "./overlay": {
-      "development": "./src/internal/overlay.js",
-      "default": "./src/internal/overlay.js"
-    },
-    "./internal/anchors": {
-      "development": "./src/internal/anchors.js",
-      "default": "./src/internal/anchors.js"
-    },
-    "./icons/material": {"development": "./src/icons/material/index.js", "default": "./src/icons/material/index.js"},
-    "./icons/lucide/all": {"development": "./src/icons/lucide/all.js", "default": "./src/icons/lucide/all.js"},
-    "./adaptive-fields": {
-      "development": "./src/compositions/adaptive-fields/index.js",
-      "default": "./src/compositions/adaptive-fields/index.js"
-    },
-    "./adaptive-fields/json-schema": {
-      "development": "./src/compositions/adaptive-fields/json-schema.js",
-      "default": "./src/compositions/adaptive-fields/json-schema.js"
-    },
-    "./adaptive-fields/fast": {
-      "development": "./src/compositions/adaptive-fields/fast.js",
-      "default": "./src/compositions/adaptive-fields/fast.js"
-    },
-    "./pick": {
-      "development": "./src/compositions/pick/index.js",
-      "default": "./src/compositions/pick/index.js"
-    },
-    "./command-palette": {
-      "development": "./src/compositions/command-palette/index.js",
-      "default": "./src/compositions/command-palette/index.js"
-    },
-    "./app-search": {
-      "development": "./src/compositions/app-search/index.js",
-      "default": "./src/compositions/app-search/index.js"
-    },
-    "./app-search/engines": {
-      "development": "./src/compositions/app-search/engines.js",
-      "default": "./src/compositions/app-search/engines.js"
-    },
-    "./keymap": {
-      "development": "./src/compositions/keymap/index.js",
-      "default": "./src/compositions/keymap/index.js"
-    },
-    "./nook": {
-      "development": "./src/compositions/nook/index.js",
-      "default": "./src/compositions/nook/index.js"
-    },
-    "./nook/touch": {
-      "development": "./src/compositions/nook/mobile.js",
-      "default": "./src/compositions/nook/mobile.js"
-    },
-    "./nook/tutorial": {
-      "development": "./src/compositions/nook/tutorial.js",
-      "default": "./src/compositions/nook/tutorial.js"
-    },
-    "./capture": {
-      "development": "./src/compositions/capture/index.js",
-      "default": "./src/compositions/capture/index.js"
-    },
-    "./feedback": {
-      "development": "./src/compositions/feedback/index.js",
-      "default": "./src/compositions/feedback/index.js"
-    },
-    "./feedback/share": {
-      "development": "./src/compositions/feedback/share.js",
-      "default": "./src/compositions/feedback/share.js"
-    },
-    "./tour": {
-      "development": "./src/compositions/tour/index.js",
-      "default": "./src/compositions/tour/index.js"
-    },
-    "./toast": {
-      "development": "./src/compositions/toast/index.js",
-      "default": "./src/compositions/toast/index.js"
-    },
-    "./select": {
-      "development": "./src/compositions/select/index.js",
-      "default": "./src/compositions/select/index.js"
-    },
-    "./toolbar": {
-      "development": "./src/compositions/toolbar/index.js",
-      "default": "./src/compositions/toolbar/index.js"
-    },
+    "./owned-input": "./src/core/owned-input.js",
+    "./overlay": "./src/internal/overlay.js",
+    "./internal/anchors": "./src/internal/anchors.js",
+    "./icons/material": "./src/icons/material/index.js",
+    "./icons/lucide/all": "./src/icons/lucide/all.js",
+    "./adaptive-fields": "./src/compositions/adaptive-fields/index.js",
+    "./adaptive-fields/json-schema": "./src/compositions/adaptive-fields/json-schema.js",
+    "./adaptive-fields/fast": "./src/compositions/adaptive-fields/fast.js",
+    "./pick": "./src/compositions/pick/index.js",
+    "./command-palette": "./src/compositions/command-palette/index.js",
+    "./app-search": "./src/compositions/app-search/index.js",
+    "./app-search/engines": "./src/compositions/app-search/engines.js",
+    "./keymap": "./src/compositions/keymap/index.js",
+    "./nook": "./src/compositions/nook/index.js",
+    "./nook/touch": "./src/compositions/nook/mobile.js",
+    "./nook/tutorial": "./src/compositions/nook/tutorial.js",
+    "./capture": "./src/compositions/capture/index.js",
+    "./feedback": "./src/compositions/feedback/index.js",
+    "./feedback/share": "./src/compositions/feedback/share.js",
+    "./tour": "./src/compositions/tour/index.js",
+    "./toast": "./src/compositions/toast/index.js",
+    "./select": "./src/compositions/select/index.js",
+    "./toolbar": "./src/compositions/toolbar/index.js",
     "./package.json": "./package.json"
   },
   "files": ["src", "LICENSES"],
   "scripts": {
     "test": "bun run test:node && bun run test:bun && bun run test:dom",
-    "test:node": "node --conditions=development --test test/node/*.test.mjs",
-    "test:node:default": "node --test test/node/*.test.mjs",
-    "test:bun": "bun test --conditions=development test/node/",
+    "test:node": "node --test test/node/*.test.mjs",
+    "test:bun": "bun test test/node/",
     "test:dom": "web-test-runner",
     "size": "size-limit",
     "lint": "node scripts/lint-imports.mjs && node scripts/bake-tokens.mjs --check && node scripts/bake-icons.mjs --check",

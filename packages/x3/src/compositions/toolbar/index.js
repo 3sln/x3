@@ -30,7 +30,6 @@
 // `refresh()` re-measures (after fonts or labels change). Children hidden by CSS (not just `hidden`) are skipped.
 // Event `x3-overflow` {folded} when the set changes (bubbles, composed). A disabled entry renders dimmed.
 // `install(ui)` defines the element and returns the driver: {css: {toolbar}, dispose()}.
-import {DEV} from '#dev';
 import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
 import {i18n} from '../../core/i18n.js';
 import {fillMenu} from '../../core/menu.js';
@@ -243,7 +242,7 @@ function define(win) {
           continue;
         }
         if (k.localName !== 'button') { // any other field that cannot keep its floor just hides
-          if (DEV && !this.#warnedF) { this.#warnedF = true; console.warn('x3-toolbar: a field is hidden because the bar is too narrow, and only a select can move into More. Give the user another way to reach it.', k); }
+          if (this.#ui.dev && !this.#warnedF) { this.#warnedF = true; console.warn('x3-toolbar: a field is hidden (too narrow; only a select folds into More)', k); }
           continue;
         }
         origs.push(k);
@@ -280,15 +279,15 @@ function define(win) {
         : focus.more && moreGone ? this.#stops().at(-1) : null;
       if (moreGone || (focus.entry >= 0 && !row)) this.#menu.hide();
       if (to) focusTo(to, {preventScroll: true});
-      if (DEV && !this.#warnedW && items.some(k => k.localName === 'button') && avail <= parseFloat(getComputedStyle(this).minInlineSize) + 0.5) {
+      if (this.#ui.dev && !this.#warnedW && items.some(k => k.localName === 'button') && avail <= parseFloat(getComputedStyle(this).minInlineSize) + 0.5) {
         this.#warnedW = true;
-        console.warn('x3-toolbar: the bar is only its minimum width wide, so every action is folded. Its width comes from its container: inside a flex row give it flex: 1.', this);
+        console.warn('x3-toolbar: at its minimum width, all folded (in a flex row, give it flex: 1)', this);
       }
-      if (DEV && !this.#warned && !origs.length) {
+      if (this.#ui.dev && !this.#warned && !origs.length) {
         const max = this.#ui.env().compact ? 3 : 7;
         if (items.filter(k => !isSep(k)).length > max) {
           this.#warned = true;
-          console.warn(`x3-toolbar: more than ${max} actions are visible; the disclosure ladder suggests at most 3 on a phone and 7 on a desktop. Give some a lower data-priority so they fold.`, this);
+          console.warn(`x3-toolbar: over ${max} visible actions (lower some data-priority)`, this);
         }
       }
     }

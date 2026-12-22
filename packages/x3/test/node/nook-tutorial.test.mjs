@@ -20,7 +20,7 @@ test('the nook entry holds no tutorial and no tour code; the tutorial entry hold
       const entry = join(dir, 'entry.js');
       writeFileSync(entry, body);
       // dynamic imports stay out of the bundle (the lazy parts of the nook are measured on their own), so the check is on what an app loads up front
-      return execFileSync('bun', ['build', entry, '--target=browser', '--conditions=development', '--minify', '--splitting', '--outdir', join(dir, 'out')], {encoding: 'utf8', maxBuffer: 1 << 26});
+      return execFileSync('bun', ['build', entry, '--target=browser', '--minify', '--splitting', '--outdir', join(dir, 'out')], {encoding: 'utf8', maxBuffer: 1 << 26});
     };
     const spec = file => JSON.stringify(join(src, file));
     // every chunk but the shipped catalogues (a locale loads on demand and holds every package string: it is not what an app ships

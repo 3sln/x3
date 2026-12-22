@@ -165,11 +165,12 @@ test('unknown flags a typo but not defined or set names', () => {
   assert.deepEqual(c.unknown(all(f('a'), not(f('b')), not(f('typo')))), ['typo']);
 });
 
-test('development warns about a flag id nothing defines, sets or tracks (a typo)', async () => {
+test('dev warns about a flag id nothing defines, sets or tracks (a typo)', async () => {
   const warn = console.warn, seen = [];
   console.warn = m => seen.push(String(m));
   try {
-    const c = createFlags({window: {setTimeout}});
+    createFlags().cell('quiet');
+    const c = createFlags({dev: true, window: {setTimeout}});
     c.define('card.revealed');
     c.cell('card.revealed');
     c.cell('card.reveald');

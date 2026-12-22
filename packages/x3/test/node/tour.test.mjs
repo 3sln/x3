@@ -70,7 +70,7 @@ test('an entry that does not import the tour contains none of it', {skip: !bun &
     const bundle = body => {
       const entry = join(dir, 'entry.js');
       writeFileSync(entry, body);
-      return execFileSync('bun', ['build', entry, '--target=browser', '--conditions=development', '--minify'], {encoding: 'utf8', maxBuffer: 1 << 26});
+      return execFileSync('bun', ['build', entry, '--target=browser', '--minify'], {encoding: 'utf8', maxBuffer: 1 << 26});
     };
     const spec = file => JSON.stringify(join(src, file));
     const without = bundle(`import {install} from ${spec('core/index.js')}; import {overlay} from ${spec('internal/overlay.js')}; globalThis.x = [install, overlay];`);

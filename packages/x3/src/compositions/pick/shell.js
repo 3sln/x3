@@ -8,7 +8,6 @@
 //  - Enter runs exactly the highlighted row, or is queued and runs the first row that arrives;
 //  - state ticks (`refresh()`) repaint rows in place; only `requery({keep: true})` runs the sources again;
 //  - Tab is never captured; a polite live region says the counts, failures and "still searching…".
-import {DEV} from '#dev';
 import {runSources, fold} from './sources.js';
 import {focusTo} from '../../core/focus.js';
 
@@ -388,7 +387,7 @@ export function createPick(ui, options, sheet, live) {
     active = sticky;
     const all = [...(step ? step.sources : typeof o.sources === 'function' ? o.sources(qtext) : o.sources)];
     if (recents && !step && !qtext) all.unshift(recentSource());
-    if (DEV) {
+    if (ui.dev) {
       const ids = all.map(s => s.id);
       if (all.some(s => !s.id || typeof s.run !== 'function')) console.warn('@3sln/x3/pick: every source needs an id and a run()');
       if (new Set(ids).size !== ids.length) console.warn('@3sln/x3/pick: duplicate source ids', ids);

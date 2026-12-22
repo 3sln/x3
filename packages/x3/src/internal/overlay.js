@@ -6,7 +6,6 @@
 // `overlay(ui).lease({label?, order?}) -> {root, release()}`. Leases stack by `order` (lower first, default 0), then by the
 // time taken (later on top). The overlay itself ignores the pointer (the app stays usable); each lease root takes it back for its
 // own content. A lease root is `display: contents`: position what you render (usually `position: fixed`).
-import {DEV} from '#dev';
 import {focusTo} from '../core/focus.js';
 
 const all = new WeakMap(); // document -> overlay
@@ -49,7 +48,7 @@ export function overlay(ui) {
     const now = win.performance.now();
     while (stamps.length && now - stamps[0] > 1000) stamps.shift();
     if (stamps.length >= RAISES) {
-      if (DEV && !warned) { warned = true; console.warn('x3 overlay: stopped re-raising (something else keeps taking the top layer).'); }
+      if (ui.dev && !warned) { warned = true; console.warn('x3 overlay: stopped re-raising (another top layer)'); }
       return;
     }
     stamps.push(now);

@@ -8,7 +8,6 @@
 // The trigger is `role=combobox` (select-only pattern); focus stays on it while the popup is open, with
 // `aria-activedescendant` into the listbox. With a filter, the filter field owns focus instead. A sheet with no filter
 // focuses its listbox. `install(ui)` defines the element and returns {css: {select}, dispose()}.
-import {DEV} from '#dev';
 import {single, sheet, uiOf, driverOf} from '../../internal/driver.js';
 import {isCell} from '../../internal/cells.js';
 import {i18n} from '../../core/i18n.js';
@@ -221,7 +220,7 @@ function define(win) {
         this.#ready = true;
         this.shadowRoot.adoptedStyleSheets = [...ui.css.shadow, driverOf('select', this)?.css.select].filter(Boolean);
         this.#unwatch = i18n.watch(this, () => this.#sync());
-      } else if (DEV && !ui) console.warn('x3-select: install(document) from @3sln/x3, then @3sln/x3/select, first.');
+      } else if (!ui) console.warn('x3-select: install @3sln/x3/select first');
       if (isCell(this.#src)) this.#off = this.#src.onDirty(() => this.#fromSrc());
       this.#mo = new win.MutationObserver(() => { if (!this.#src) this.#fromKids(); });
       this.#mo.observe(this, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['value', 'label', 'disabled', 'selected', 'data-detail', 'data-icon', 'data-why']});

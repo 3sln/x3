@@ -15,7 +15,7 @@ async function frame({body = ''} = {}) {
   frames.push(f);
   await loaded;
   const doc = f.contentDocument, win = f.contentWindow;
-  const ui = install(doc);
+  const ui = install(doc, {dev: true});
   return {f, doc, win, ui};
 }
 afterEach(() => { while (frames.length) frames.pop().remove(); });

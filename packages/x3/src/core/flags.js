@@ -9,7 +9,6 @@
 // IntersectionObserver per tracked element) and manual flags. Nothing touches the
 // DOM until the first track().
 import {delegate} from './delegate.js';
-import {DEV} from '#dev';
 import {isCell, ready, derive} from '../internal/cells.js';
 
 /** Weight of a flag by what it tests (D027). A negation weighs like its term; an app cell weighs 1. */
@@ -81,7 +80,7 @@ export const fromAttribute = (flags, src) => {
   return cs.length > 1 ? all(...cs) : cs[0] ?? null;
 };
 
-export function createFlags({window: win = globalThis} = {}) {
+export function createFlags({dev = false, window: win = globalThis} = {}) {
   const t = {};
   const defs = new Map();     // id -> {label, not, kind, default}
   const manual = new Map();   // id -> boolean | Cell
@@ -164,7 +163,7 @@ export function createFlags({window: win = globalThis} = {}) {
       }};
       cells.set(id, r);
       // a typo: nothing defines, sets or tracks the flag once the page has had a turn
-      if (DEV) win.setTimeout?.(() => { if (!known(id)) console.warn(`@3sln/x3 flags: flag "${id}" is not defined, set or tracked (a typo?)`); }, 0);
+      if (dev) win.setTimeout?.(() => { if (!known(id)) console.warn(`@3sln/x3 flags: flag "${id}" is not defined, set or tracked`); }, 0);
     }
     return r.c;
   }

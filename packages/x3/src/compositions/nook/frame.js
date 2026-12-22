@@ -14,7 +14,6 @@
 // `:state(on|off)`. The handle and nook's surfaces live in one overlay host (a span with its own shadow
 // root) that normally sits in the frame's shadow root and moves into a modal that registered a nook scope
 // (D042 opt-in), so it is never inert where it is shown.
-import {DEV} from '#dev';
 import {anchors} from '../../internal/anchors.js';
 import {DEFAULTS} from './preferences.js';
 import {quickSlots, menuGroups, capFor, quickContext, pinned, prefItems} from './model.js';
@@ -401,8 +400,8 @@ function build(win, ui, D) {
     connectedCallback() {
       if (!D) return;
       const cur = D.frame;
-      if (DEV && cur && cur !== this && cur.isConnected && cur.getRootNode() === this.getRootNode())
-        console.warn('x3-nook-frame: a second frame in the same tree takes over the nook driver and the nook keys');
+      if (ui.dev && cur && cur !== this && cur.isConnected && cur.getRootNode() === this.getRootNode())
+        console.warn('x3-nook-frame: a second frame took over');
       D.frame = this;
       frames.add(this);
       this.#offs.push(D.drivers.tutorial?.attach(this, ui) ?? (() => {}));
